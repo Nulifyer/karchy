@@ -398,16 +398,22 @@ Item {
       // Section content. The page's padding at the top and bottom is the
       // view's own margin, not part of what scrolls: a long page (the
       // keybindings, the notification apps, a disk's parts) ends at the
-      // padding, and no row is cut by the window's border.
+      // padding, and no row is cut by the window's border. A page that
+      // scrolls gets room after its last row, so the end can be scrolled up
+      // from the window's bottom edge, as Windows Settings does; a page that
+      // fits gets none, so it never scrolls for nothing.
       Flickable {
         id: content
+        readonly property real endRoom: Style.spacing.panelPadding * 4
         Layout.fillWidth: true
         Layout.fillHeight: true
         Layout.topMargin: Style.spacing.panelPadding
         Layout.bottomMargin: Style.spacing.panelPadding
         clip: true
         contentWidth: width
-        contentHeight: sectionLoader.implicitHeight
+        contentHeight: sectionLoader.implicitHeight > height
+          ? sectionLoader.implicitHeight + endRoom
+          : sectionLoader.implicitHeight
         boundsBehavior: Flickable.StopAtBounds
 
         Loader {
