@@ -34,6 +34,7 @@ lua tests/window-stacking.lua      # which window is in front, where Alt+Tab goe
 bun tests/window-switcher.js "$PWD"   # the Alt+Tab switcher's reading of those events: the target, minimized windows, somebody else's event, the rows of tiles
 bun tests/menu-search.js "$PWD"    # the menu: the root rows, every search alias finds its Settings page, what loose typing no longer finds (D-136), en/menu.json agrees
 bun tests/notifications-panel.js "$PWD"   # the notifications panel: sections, groups, the names apps are listed under
+bun tests/polkit-model.js "$PWD"   # the password prompt: what it says it is for, whose password, the order of several requests (D-193)
 bun tests/storage-model.js "$PWD"  # Settings › Storage: sizes, the live figures, the overview's tiles, the stack and subvolume rows
 bun tests/clipboard-history.js "$PWD"   # the clipboard history's rules (D-167): one entry per copy, pins, the limits, which files go, the picker's and the panel's rows
 tests/clipboard-capture.sh         # what a copy becomes (shell/plugins/clipboard/capture.sh) against a stand-in wl-paste: text, image or files, the size limit, a stalled app, and that a password manager's copy is left out

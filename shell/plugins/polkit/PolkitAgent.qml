@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Polkit
@@ -8,6 +9,9 @@ import qs.Commons as Commons
 import qs.Ui
 import "PolkitModel.js" as PolkitModel
 
+// The password prompt for actions that need an administrator (polkit's
+// authentication agent). One request is asked at a time, in a card that names
+// the action; the others wait their turn (D-193).
 Item {
   id: root
 
@@ -18,25 +22,41 @@ Item {
   property color foreground: Commons.Color.polkit.text
   property color border: Commons.Color.polkit.border
   property color borderError: Commons.Color.polkit.borderError
-  property var borderSpec: Border.surfaceSpec("polkit", errorFlash ? "border-error" : "border", errorFlash ? borderError : border, Math.max(1, Style.space(2)), "border-alpha")
+  property var borderSpec: Border.surfaceSpec("polkit", failed ? "border-error" : "border", failed ? borderError : border, Math.max(1, Style.space(2)), "border-alpha")
   property color scrim: Commons.Color.polkit.scrim
-  readonly property color selectionTint: Util.alpha(accent, 0.45)
   readonly property int cornerRadius: Style.cornerRadius
-  property int contentMargin: Style.spacing.panelPadding
-  property int fieldHeight: Math.max(Style.space(42), Style.spacing.controlHeight)
+
+  // Every request that has not been answered or cancelled, oldest first. The
+  // last one is the one asked (`shown`).
+  //
+  // Quickshell 0.3.2 has a queue, but starts each request the moment it
+  // arrives (agentimpl.cpp, initiateAuthentication: the running request is
+  // not in the queue it counts), so `polkitAgent.flow` becomes the newest and
+  // the older flows are left running with nobody holding them. Each flow has
+  // its own PAM conversation and answers on its own, so they are kept here.
+  // The newest has to be finished first: a flow that completes while a newer
+  // one is Quickshell's active flow makes Quickshell drop the newer one
+  // unanswered (finishAuthenticationRequest ends whichever is active).
+  property var requests: []
+  property var shown: null
+  readonly property int waiting: Math.max(0, requests.length - 1)
 
   property bool closing: false
   property bool submitted: false
   property string currentMessage: ""
   property string currentPrompt: ""
-  property string currentSupplementary: ""
   // Whose password is asked for (polkit's identity): the person's own when
   // they are an administrator, an administrator's when they are not.
   property string currentIdentity: ""
   property bool responseRequired: false
   property bool responseVisible: false
+  // The last answer was refused. Stays until the person types again.
   property bool failed: false
-  property bool errorFlash: false
+  // A request that arrives while another is being answered is asked first
+  // (see `requests`). For a moment after it takes the prompt nothing typed
+  // counts, so the end of a password meant for the request before is not
+  // sent as this one's.
+  property bool settling: false
   // pam_fprintd appears in the polkit PAM stack (a sensor is enrolled).
   property bool fingerprintConfigured: false
   // Lid shut right now — the reader is physically unreachable, so we fall back
@@ -44,16 +64,12 @@ Item {
   property bool laptopClosed: false
   property int shakeOffset: 0
 
-  readonly property bool dialogVisible: polkitAgent.isActive || closing
+  readonly property bool dialogVisible: shown !== null || closing
   // We show one method at a time. Fingerprint owns the dialog while PAM is
   // waiting on the reader (lid open, sensor enrolled); the moment PAM asks for
   // a password — including immediately when the lid is shut and the clamshell
   // gate skips pam_fprintd — we switch to the password field instead.
-  readonly property bool fingerprintMode: fingerprintConfigured && !laptopClosed && dialogVisible && !responseRequired && !submitted && !errorFlash
-  readonly property int cardHeight: panel.height > 0 ? Math.min(fieldHeight + contentMargin * 2, panel.height - Style.gapsOut * 2) : fieldHeight + contentMargin * 2
-  // Password mode is a wide field; fingerprint mode collapses to a square that
-  // just frames the centered sensor icon.
-  readonly property int cardWidth: fingerprintMode ? cardHeight : Math.min(Style.space(312), Math.max(Style.space(260), panel.width - Style.gapsOut * 2))
+  readonly property bool fingerprintMode: fingerprintConfigured && !laptopClosed && dialogVisible && !responseRequired && !submitted
 
   function authorizationLabel(message) {
     return message ? PolkitModel.authorizationLabel(message, I18n.t) : I18n.t("polkit.authenticationNeeded")
@@ -70,34 +86,59 @@ Item {
   function resetSnapshot() {
     currentMessage = ""
     currentPrompt = ""
-    currentSupplementary = ""
     currentIdentity = ""
     responseRequired = false
     responseVisible = false
     failed = false
-    errorFlash = false
     submitted = false
     passwordInput.text = ""
   }
 
   function syncFromFlow() {
-    var flow = polkitAgent.flow
+    var flow = root.shown
     if (!flow) return
 
     currentMessage = String(flow.message || "")
     currentPrompt = String(flow.inputPrompt || "")
-    currentSupplementary = String(flow.supplementaryMessage || "")
     currentIdentity = PolkitModel.identityName(flow.selectedIdentity)
     responseRequired = !!flow.isResponseRequired
     responseVisible = !!flow.responseVisible
-    failed = !!flow.failed
 
     if (responseRequired) submitted = false
   }
 
-  function beginFlow() {
+  // A request arrived. It is asked now; the one that was being asked waits.
+  function addRequest(flow) {
+    if (!flow || requests.indexOf(flow) !== -1) return
+    var interrupted = shown !== null
+    requests = PolkitModel.withRequest(requests, flow)
+    show(flow)
+    if (interrupted) {
+      settling = true
+      settleTimer.restart()
+    }
+  }
+
+  // A request was answered or cancelled: the newest of those still waiting
+  // comes back (see `requests`).
+  function removeRequest(flow) {
+    requests = PolkitModel.withoutRequest(requests, flow)
+    if (flow !== shown) return
+    var next = PolkitModel.current(requests)
+    if (next) {
+      show(next)
+    } else {
+      shown = null
+      closing = true
+      closeTimer.restart()
+    }
+  }
+
+  function show(flow) {
     closeTimer.stop()
     closing = false
+    shown = flow
+    failed = false
     submitted = false
     passwordInput.text = ""
     refreshLidState()
@@ -107,39 +148,40 @@ Item {
 
   function refocus() {
     if (!dialogVisible) return
-    // In fingerprint mode there is no field to type into — park focus on the
-    // key catcher so Escape still cancels; otherwise focus the password field.
-    if (fingerprintMode) keyCatcher.forceActiveFocus()
+    // In fingerprint mode there is no field to type into: the card holds the
+    // keyboard, so Escape cancels and Tab reaches Cancel.
+    if (fingerprintMode) keys.forceActiveFocus()
     else passwordInput.forceActiveFocus()
   }
 
   function submitResponse() {
-    var flow = polkitAgent.flow
-    if (!flow || !flow.isResponseRequired) return
+    var flow = root.shown
+    if (!flow || !flow.isResponseRequired || settling || submitted) return
     // An empty password is checked and counted as a failed login; Enter on
     // an empty field does nothing, as on the lock and login screens.
-    if (passwordInput.text.length === 0) return
+    if (passwordInput.text.length === 0) {
+      refocus()
+      return
+    }
     submitted = true
-    errorFlash = false
-    flow.submit(passwordInput.text)
+    failed = false
+    var answer = passwordInput.text
     passwordInput.text = ""
-    keyCatcher.forceActiveFocus()
+    flow.submit(answer)
   }
 
+  // Cancels the request that is asked, and only that one.
   function cancelRequest() {
-    var flow = polkitAgent.flow
-    passwordInput.text = ""
-    submitted = false
-    closing = true
-    closeTimer.restart()
-    if (flow) flow.cancelAuthenticationRequest()
+    var flow = root.shown
+    if (!flow) return
+    removeRequest(flow)
+    flow.cancelAuthenticationRequest()
   }
 
   function triggerFailureFeedback() {
     submitted = false
-    errorFlash = true
+    failed = true
     passwordInput.text = ""
-    errorTimer.restart()
     shakeAnimation.restart()
     Qt.callLater(refocus)
   }
@@ -155,10 +197,13 @@ Item {
   }
 
   Timer {
-    id: errorTimer
-    interval: 1200
+    id: settleTimer
+    interval: 800
     repeat: false
-    onTriggered: root.errorFlash = false
+    onTriggered: {
+      root.settling = false
+      passwordInput.text = ""
+    }
   }
 
   SequentialAnimation {
@@ -187,11 +232,7 @@ Item {
     id: polkitAgent
     path: "/org/karchy/PolkitAgent"
 
-    onAuthenticationRequestStarted: root.beginFlow()
-    onIsActiveChanged: {
-      if (isActive) root.syncFromFlow()
-      else if (!root.closing) root.resetSnapshot()
-    }
+    onAuthenticationRequestStarted: root.addRequest(polkitAgent.flow)
     onIsRegisteredChanged: {
       if (isRegistered) console.log("karchy polkit agent registered")
       else console.warn("karchy polkit agent is not registered; another agent may be running")
@@ -199,33 +240,25 @@ Item {
   }
 
   Connections {
-    target: polkitAgent.flow
+    target: root.shown
 
     function onIsResponseRequiredChanged() {
       root.syncFromFlow()
-      if (!polkitAgent.flow || !polkitAgent.flow.isResponseRequired) passwordInput.text = ""
       Qt.callLater(root.refocus)
     }
 
     function onInputPromptChanged() { root.syncFromFlow() }
     function onResponseVisibleChanged() { root.syncFromFlow() }
-    function onSupplementaryMessageChanged() { root.syncFromFlow() }
-    function onFailedChanged() { root.syncFromFlow() }
 
     function onAuthenticationFailed() {
       root.syncFromFlow()
       root.triggerFailureFeedback()
     }
 
-    function onAuthenticationSucceeded() {
-      root.closing = true
-      closeTimer.restart()
-    }
+    function onAuthenticationSucceeded() { root.removeRequest(root.shown) }
 
-    function onAuthenticationRequestCancelled() {
-      root.closing = true
-      closeTimer.restart()
-    }
+    // The program that asked went away, or polkit withdrew the request.
+    function onAuthenticationRequestCancelled() { root.removeRequest(root.shown) }
   }
 
   PanelWindow {
@@ -254,201 +287,165 @@ Item {
 
     BorderSurface {
       id: card
-      width: root.cardWidth
-      height: root.cardHeight
+      width: Math.min(Style.space(420), panel.width - Style.gapsOut * 2)
+      height: card.contentTopInset + card.contentBottomInset + column.implicitHeight
       radius: root.cornerRadius
       anchors.centerIn: parent
       anchors.horizontalCenterOffset: root.shakeOffset
       color: root.background
       borderSpec: root.borderSpec
-      padding: root.contentMargin
+      padding: Style.spacing.huge
 
       MouseArea { anchors.fill: parent; onClicked: root.refocus() }
 
-      Item {
-        id: keyCatcher
-        anchors.fill: parent
-        focus: true
-
-        Keys.priority: Keys.BeforeItem
-        Keys.onPressed: function(event) {
-          if (event.key === Qt.Key_Escape) {
-            root.cancelRequest()
-            event.accepted = true
-          } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
-            if (root.responseRequired) root.submitResponse()
-            event.accepted = true
-          }
-        }
-      }
-
-      // Fingerprint mode shows just the sensor icon, centered and alone \u2014 no
-      // padlock, no field, no prompt text.
-      OpticalGlyph {
-        anchors.centerIn: parent
-        width: Math.round(root.fieldHeight * 0.7)
-        height: width
-        visible: root.fingerprintMode
-        text: Icons.glyph("security.fingerprint")
-        fontFamily: Icons.family
-        fontSize: Math.round(root.fieldHeight * 0.7)
-        color: root.errorFlash ? Commons.Color.polkit.textError : root.accent
-      }
-
-      Row {
-        id: cardRow
-        visible: !root.fingerprintMode
+      // Escape cancels from wherever the keyboard is in the card. Enter is
+      // the field's (OK) or the focused button's.
+      FocusScope {
+        id: keys
         anchors.fill: parent
         anchors.topMargin: card.contentTopInset
         anchors.rightMargin: card.contentRightInset
         anchors.bottomMargin: card.contentBottomInset
         anchors.leftMargin: card.contentLeftInset
-        spacing: Style.space(14)
+        focus: true
 
-        Text {
-          text: Icons.glyph("system.lock")
-          color: root.errorFlash ? Commons.Color.polkit.textError : root.accent
-          font.family: Icons.family
-          font.pixelSize: Style.font.iconLarge
-          width: Style.space(26)
-          height: root.fieldHeight
-          horizontalAlignment: Text.AlignHCenter
-          verticalAlignment: Text.AlignVCenter
+        Keys.onPressed: function(event) {
+          if (event.key === Qt.Key_Escape) {
+            root.cancelRequest()
+            event.accepted = true
+          }
         }
 
-        Item {
-          width: parent.width - Style.space(40)
-          height: root.fieldHeight
+        ColumnLayout {
+          id: column
+          width: parent.width
+          spacing: Style.spacing.xl
 
-          TextInput {
+          // What the password approves, whole: a long request wraps instead
+          // of losing its middle. Under it, whose password it is.
+          ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Style.spacing.xxs
+
+            Text {
+              textFormat: Text.PlainText
+              Layout.fillWidth: true
+              text: root.authorizationLabel(root.currentMessage)
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.subtitle
+              wrapMode: Text.Wrap
+              maximumLineCount: 6
+              elide: Text.ElideRight
+              Accessible.role: Accessible.Heading
+              Accessible.name: text
+            }
+
+            Text {
+              visible: text !== ""
+              textFormat: Text.PlainText
+              Layout.fillWidth: true
+              text: root.fingerprintMode ? I18n.t("polkit.touchFingerprint")
+                : root.currentIdentity !== "" ? I18n.t("polkit.passwordFor").arg(root.currentIdentity) : ""
+              color: Commons.Color.secondaryText(root.foreground, root.background)
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
+              wrapMode: Text.Wrap
+            }
+          }
+
+          OpticalGlyph {
+            Layout.alignment: Qt.AlignHCenter
+            Layout.preferredWidth: Style.space(40)
+            Layout.preferredHeight: Style.space(40)
+            visible: root.fingerprintMode
+            text: Icons.glyph("security.fingerprint")
+            fontFamily: Icons.family
+            fontSize: Style.space(40)
+            color: root.failed ? Commons.Color.polkit.textError : root.accent
+          }
+
+          TextField {
             id: passwordInput
-            anchors.fill: parent
-            verticalAlignment: TextInput.AlignVCenter
-            activeFocusOnPress: true
-            clip: true
-            selectionColor: root.responseVisible ? root.selectionTint : "transparent"
-            selectedTextColor: root.foreground
-            // A hidden answer is the dots every password field draws
-            // (Ui/PasswordDots), sized from this field's text and the same
-            // in every text font.
-            font.family: root.responseVisible ? root.fontFamily : dots.family
-            font.pixelSize: root.responseVisible ? Style.font.iconLarge : dots.size
-            font.letterSpacing: root.responseVisible ? 0 : dots.gap
-            echoMode: root.responseVisible ? TextInput.Normal : TextInput.Password
-            passwordCharacter: dots.glyph
-            color: root.errorFlash ? Commons.Color.polkit.textError : root.foreground
-            cursorVisible: activeFocus && !root.submitted && !root.errorFlash
-            cursorDelegate: root.responseVisible ? null : dots.cursor
-            topPadding: dots.offGrid(height - contentHeight) ? 1 : 0
-            readOnly: root.submitted || root.errorFlash
+            visible: !root.fingerprintMode
+            Layout.fillWidth: true
+            password: !root.responseVisible
+            foreground: root.foreground
+            accent: root.accent
+            // A question that isn't for a password (a code from a key or an
+            // app) is PAM's own; a password is asked in karchy's words.
+            placeholderText: root.responseVisible && root.currentPrompt !== "" ? root.currentPrompt : I18n.t("password.enter")
+            readOnly: root.submitted || root.settling
             enabled: root.dialogVisible
+            Accessible.name: placeholderText
+            onTextEdited: if (text.length > 0) root.failed = false
             onAccepted: root.submitResponse()
-            Keys.onPressed: function(event) {
-              if (event.key === Qt.Key_Escape) {
-                root.cancelRequest()
-                event.accepted = true
+          }
+
+          // Stays until the person types again.
+          Text {
+            visible: root.failed
+            textFormat: Text.PlainText
+            Layout.fillWidth: true
+            text: I18n.t("password.wrong")
+            color: Commons.Color.polkit.textError
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.body
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
+          }
+
+          Item {
+            Layout.fillWidth: true
+            implicitHeight: buttons.implicitHeight
+
+            // The requests that come back when this one is answered or
+            // cancelled.
+            Text {
+              visible: root.waiting > 0
+              textFormat: Text.PlainText
+              anchors.left: parent.left
+              anchors.right: buttons.left
+              anchors.rightMargin: Style.spacing.md
+              anchors.verticalCenter: parent.verticalCenter
+              text: I18n.tn("polkit.waiting", root.waiting).arg(I18n.formatNumber(root.waiting))
+              color: Commons.Color.secondaryText(root.foreground, root.background)
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
+              wrapMode: Text.Wrap
+            }
+
+            Row {
+              id: buttons
+              anchors.right: parent.right
+              spacing: Style.spacing.controlGap
+
+              Button {
+                text: I18n.t("common.cancel")
+                width: Math.max(implicitWidth, Style.space(88))
+                fontFamily: root.fontFamily
+                foreground: root.foreground
+                accent: root.accent
+                bordered: true
+                focusable: true
+                onClicked: root.cancelRequest()
+              }
+
+              Button {
+                visible: !root.fingerprintMode
+                text: I18n.t("common.ok")
+                width: Math.max(implicitWidth, Style.space(88))
+                fontFamily: root.fontFamily
+                foreground: root.foreground
+                accent: root.accent
+                variant: "primary"
+                focusable: true
+                busy: root.submitted
+                onClicked: root.submitResponse()
               }
             }
-
-            // The cursor is a bar of the size the empty field of a shown
-            // answer has (below), before the first character and after.
-            PasswordDots {
-              id: dots
-              active: !root.responseVisible
-              textSize: Style.font.iconLarge
-              lineHeight: Style.space(24)
-              color: passwordInput.color
-              selectionColor: root.selectionTint
-              cursorWidth: Math.max(1, Style.space(2))
-              blink: false
-            }
           }
-
-          Text {
-            textFormat: Text.PlainText
-            anchors.left: parent.left
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.errorFlash ? I18n.t("polkit.wrong") : (root.submitted ? I18n.t("polkit.checking") : I18n.t("polkit.enterPassword"))
-            color: root.errorFlash ? Commons.Color.polkit.textError : root.foreground
-            opacity: root.errorFlash ? 1 : 0.36
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.iconLarge
-            elide: Text.ElideRight
-            visible: passwordInput.text.length === 0
-          }
-
-          // The empty field's cursor when the answer is shown as typed. A
-          // hidden answer has its own (PasswordDots), where the dots begin.
-          Rectangle {
-            width: Math.max(1, Style.space(2))
-            height: Style.space(24)
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-            color: root.errorFlash ? Commons.Color.polkit.textError : root.foreground
-            visible: root.responseVisible && passwordInput.visible && passwordInput.activeFocus && passwordInput.text.length === 0 && !root.submitted && !root.errorFlash
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            acceptedButtons: Qt.LeftButton
-            enabled: passwordInput.visible
-            onClicked: passwordInput.forceActiveFocus()
-          }
-        }
-      }
-    }
-
-    // What the password approves, whole: a long request wraps instead of
-    // losing its middle. Under it, whose password it is. The box has the
-    // card's border: without one its text read as part of the page behind
-    // it, colliding with that page's own lines.
-    BorderSurface {
-      id: justification
-      readonly property real room: Math.min(Style.space(560), panel.width - Style.gapsOut * 2)
-      readonly property real textRoom: room - Style.space(24)
-      width: Math.min(Math.max(justificationText.implicitWidth, identityText.implicitWidth) + Style.space(24), room)
-      height: justificationColumn.height + Style.space(14)
-      anchors.horizontalCenter: card.horizontalCenter
-      anchors.bottom: card.top
-      anchors.bottomMargin: Style.space(10)
-      radius: root.cornerRadius
-      color: root.background
-      borderSpec: Border.surfaceSpec("polkit", "border", root.border, Math.max(1, Style.space(1)), "border-alpha")
-
-      Column {
-        id: justificationColumn
-        anchors.centerIn: parent
-        width: parent.width - Style.space(24)
-        spacing: Style.spacing.xxs
-
-        Text {
-          id: justificationText
-          textFormat: Text.PlainText
-          width: parent.width
-          text: root.authorizationLabel(root.currentMessage)
-          color: root.foreground
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-          horizontalAlignment: Text.AlignHCenter
-          wrapMode: Text.Wrap
-          maximumLineCount: 6
-          elide: Text.ElideRight
-        }
-
-        Text {
-          id: identityText
-          visible: text !== ""
-          textFormat: Text.PlainText
-          width: parent.width
-          text: root.currentIdentity !== "" && !root.fingerprintMode
-            ? I18n.t("polkit.passwordFor").arg(root.currentIdentity) : ""
-          color: root.foreground
-          opacity: 0.7
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.body
-          horizontalAlignment: Text.AlignHCenter
-          elide: Text.ElideRight
         }
       }
     }

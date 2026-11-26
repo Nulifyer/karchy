@@ -175,7 +175,7 @@ A control whose own action is running is **busy**. One rule for every control (D
 - **Every run ends on screen.** Done: the result is where the person is looking (the knob's track fills, the row's status changes, the list has the item). Failed: the control is back as it was and an `InlineMessage` says what failed; a closed password prompt is not a failure. A place that was being read shows its content, or its empty state after a read that succeeded, or the failure with a way to try again.
 - **Reduced motion:** the arc stands still; the ring and arc still read as "working".
 
-The lock screen, the login screen and the password dialog say "Checking…" where their field's caption is, and the field keeps what is typed; they hold no button to spin.
+The lock screen and the login screen say "Checking…" where their field's caption is, and the field keeps what is typed; they hold no button to spin. The password dialog's OK button is busy while the password is checked.
 
 `tools/busy-check` (in CI) fails on a turning or endless animation outside `Spinner`, the busy pointer, the icon font's loading glyph, a shared control with `busy` and no `Spinner`, `enabled` or `text` bound to the same run as `busy`, and a loading `EmptyState` without `busy`. `tools/shell-render ../tools/shell-render.d/BusyGallery.qml gallery:0x0` draws every shared control idle, busy, busy while disabled by its caller, and disabled.
 

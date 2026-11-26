@@ -35,7 +35,7 @@ Each helper is run through `pkexec` by the command in the second column. Call th
 
 "None" applies to an active, local session of a member of `wheel`. A remote session, such as SSH, gets a password prompt for the same action. If a helper fails over SSH with an authentication error, that is the cause. Ask the user to run the command at the computer.
 
-The password prompt for these appears in the shell's own dialog on the desktop, not in your terminal. A command that waits with no output may be waiting for the user to answer that dialog. Tell the user to look for it.
+The password prompt for these appears in the shell's own dialog on the desktop, not in your terminal. A command that waits with no output may be waiting for the user to answer that dialog. Tell the user to look for it. The dialog names the action it is for. When several commands ask at once, it asks for one at a time, the newest first, and says how many are waiting; cancelling one leaves the others.
 
 The helpers accept fixed lists of choices and Quick install catalog ids only. If the change you need is not in the list, the helper is the wrong tool. Use sudo in a terminal and treat the change as system-level.
 

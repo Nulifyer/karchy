@@ -35,9 +35,27 @@ function identityName(identity) {
   return /^\d*$/.test(name) ? "" : name
 }
 
+// The requests waiting for an answer, oldest first; the last is the one asked
+// (PolkitAgent.qml says why the newest goes first).
+function withRequest(requests, flow) {
+  if (!flow || requests.indexOf(flow) !== -1) return requests
+  return requests.concat([flow])
+}
+
+function withoutRequest(requests, flow) {
+  return requests.filter(function(other) { return other !== flow })
+}
+
+function current(requests) {
+  return requests.length > 0 ? requests[requests.length - 1] : null
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     identityName: identityName,
+    withRequest: withRequest,
+    withoutRequest: withoutRequest,
+    current: current,
     promptLooksFingerprint: promptLooksFingerprint,
     fingerprintConfiguredFromPamConfig: fingerprintConfiguredFromPamConfig,
     authorizationLabel: authorizationLabel
