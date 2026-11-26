@@ -1183,6 +1183,23 @@ ShellRoot {
       return shell.summon(id, payloadJson) ? "ok" : "unknown"
     }
 
+    // The windows open now (Settings, Updates, Quick install…), each with
+    // what opens it at the same place (a plugin's reopenPayload(), else
+    // "{}"): karchy-restart-shell opens them again after a restart.
+    function openWindows(): string {
+      var out = []
+      for (var id in shell.panelLoaders) {
+        var item = shell.panelLoaders[id] ? shell.panelLoaders[id].item : null
+        if (!item || !item.windowTitle || !shell.isPluginOpen(id)) continue
+        var payload = "{}"
+        if (typeof item.reopenPayload === "function") {
+          try { payload = JSON.stringify(item.reopenPayload() || {}) } catch (e) { payload = "{}" }
+        }
+        out.push({ id: id, payload: payload })
+      }
+      return JSON.stringify(out)
+    }
+
     function hide(id: string): void {
       shell.hide(id)
     }

@@ -93,6 +93,9 @@ Item {
   // The open page left the list (the Bluetooth adapter was taken out).
   onSectionsChanged: if (!root.hasSection(root.section)) root.section = root.sections[0].id
 
+  // After a shell restart (an update), the window opens again at its page.
+  function reopenPayload() { return { section: root.section } }
+
   function open(payloadJson) {
     var payload = {}
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) {}

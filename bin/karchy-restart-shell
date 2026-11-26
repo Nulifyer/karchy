@@ -76,6 +76,13 @@ if notifications_ready; then
   notifications_were_running=1
 fi
 
+# The karchy windows open now (Settings, Updates, Quick install…) open again
+# after the restart, at their page, and the window that had the keyboard
+# gets it back (an update's terminal waiting for its restart question).
+reopen=$(KARCHY_PATH="$session_karchy_path" KARCHY_SHELL_IPC_TIMEOUT=1s karchy-shell shell openWindows 2>/dev/null |
+  jq -c 'if type == "array" then . else [] end' 2>/dev/null) || reopen="[]"
+active_window=$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty' 2>/dev/null)
+
 # Each kill stops the oldest matching instance and only returns once it has
 # fully exited. A large bar can take longer than a few seconds to tear down,
 # so the client gets time to see that through, and the wait below covers a
@@ -147,4 +154,21 @@ fi
 # reappears on the new shell. Answered invitations have already exited
 # and been collected, so the glob no longer matches them.
 systemctl --user try-restart 'karchy-*-invitation.service' 2>/dev/null || true
+
+if [[ ${reopen:-[]} != "[]" ]]; then
+  while IFS=$'\t' read -r id payload; do
+    KARCHY_PATH="$session_karchy_path" karchy-shell -q shell summon "$id" "$payload" >/dev/null 2>&1 || true
+  done < <(jq -r '.[] | [.id, .payload] | @tsv' <<<"$reopen")
+  # The windows map a moment later and take the keyboard as they do; once
+  # they are up (bounded, like the waits above), it goes back.
+  wanted=$(jq length <<<"$reopen")
+  for (( attempt = 0; attempt < 30; attempt++ )); do
+    shown=$(hyprctl clients -j 2>/dev/null | jq '[.[] | select(.class == "karchy-shell")] | length' 2>/dev/null)
+    (( ${shown:-0} >= wanted )) && break
+    sleep 0.1
+  done
+  if [[ -n $active_window ]]; then
+    hyprctl dispatch "o.focus_window(\"address:$active_window\")" >/dev/null 2>&1 || true
+  fi
+fi
 exit 0
