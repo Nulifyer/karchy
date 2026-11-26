@@ -70,11 +70,12 @@ ColumnLayout {
 
   Component.onCompleted: refresh()
 
-  // A choice made in the panel shows here too.
+  // A choice made in the panel shows here too, and an app shows up as soon
+  // as its first notification is saved: the list is read from that file.
   Connections {
     target: root.service
     function onAppRulesChanged() { root.refresh() }
-    function onSendersChanged() { root.refresh() }
+    function onSendersSaved() { root.refresh() }
   }
 
   Process {

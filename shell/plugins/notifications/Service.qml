@@ -1295,6 +1295,9 @@ Item {
   property var appRules: ({})
   property var senders: ({})
   property bool sendersLoaded: false
+  // senders.json was written: what karchy-settings-notifications reads,
+  // some time after `senders` changed (saves are batched).
+  signal sendersSaved()
 
   // What already waits follows the choice: Silent moves an app's to the
   // Silent section, Off takes them out of the panel.
@@ -1580,6 +1583,7 @@ Item {
     }
     onLoaded: take(text())
     onLoadFailed: take("")
+    onSaved: service.sendersSaved()
   }
 
   // The user's per-app choices; karchy-settings-notifications writes it.
