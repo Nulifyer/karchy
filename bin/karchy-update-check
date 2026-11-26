@@ -11,8 +11,9 @@
 #   - the channel's "release" file names the newest karchy release
 # The result goes to ~/.local/state/karchy/updates.json for the bar's updates
 # indicator. A new karchy release is announced once, with an Update button
-# (--quiet skips the announcement). When a repository can't be reached the
-# previous result stays.
+# (--quiet skips the announcement), and the announcement is taken back once
+# that release is installed. When a repository can't be reached the previous
+# result stays.
 
 set -euo pipefail
 
@@ -56,6 +57,14 @@ previous_notified=$(jq -r '.notified // ""' "$state" 2>/dev/null || true)
 notified=$previous_notified
 tmp=$(mktemp "$state.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
+
+# The announcement of a release that is installed now, or that a newer one
+# replaces, is taken back (D-194): its "Update now" has nothing left to do.
+if [[ -n $previous_notified && $available != "$previous_notified" ]] &&
+  { [[ -z $available ]] || [[ $quiet == "false" ]]; }; then
+  karchy-shell -q notifications withdraw "karchy $previous_notified is available" >/dev/null 2>&1 || true
+  [[ -n $available ]] || notified=""
+fi
 
 if [[ -n $available && $available != "$previous_notified" && $quiet == "false" ]]; then
   karchy-notification-send -g update -t 0 "karchy $available is available" \

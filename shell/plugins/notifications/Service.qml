@@ -1767,6 +1767,24 @@ Item {
       return keys.length || service.historyEntries !== before ? "ok" : "none"
     }
 
+    // Take back what is no longer true, by summary substring: the cards on
+    // screen and the entries in the panel and the history, so it doesn't
+    // come back with the history key or after a restart. karchy-update-check
+    // withdraws "karchy … is available" once that release is installed.
+    function withdraw(summary: string): string {
+      var needle = String(summary || "")
+      if (!needle) return "none"
+      var found = dismiss(needle) === "ok"
+      var kept = service.historyEntries.filter(function(entry) {
+        return String(entry.summary || "").indexOf(needle) === -1
+      })
+      if (kept.length !== service.historyEntries.length) {
+        service.setHistory(kept)
+        found = true
+      }
+      return found ? "ok" : "none"
+    }
+
     function count(): string { return String(toasts.count) }
 
     // Open the deck as hovering would, or close it again. A headless session
