@@ -1,11 +1,48 @@
 #!/bin/bash
 
 # karchy:summary=Launch a floating terminal with the Karchy presentation wrapper
-# karchy:args=<command line> | <program> <arg>...
+# karchy:args=<command line> | <program> <arg>... | --focus <key>
 
 # Export the current theme's gum styling so gum widgets match the active theme
 # even after a theme switch (the inherited environment is captured at login).
 source karchy-restart-gum
+
+# One window per command line (D-194). While a command runs in its window, a
+# second launch of the same command brings that window forward instead of
+# opening an identical one exactly on top of it, as a second click on a
+# Settings button or on Install did. A window that is finished (Done or Failed,
+# waiting for a key) is closed and a fresh one opened.
+#
+# The window is known by its first title, "Karchy [<key>]" (<key> from the
+# command line), which Hyprland keeps as initialTitle; the script inside sets
+# the title it shows back to "Karchy". The command runs with
+# KARCHY_TERMINAL_KEY set, so it can name its window to others (karchy-update
+# does, for the Updates window). `--focus <key>` brings that window forward,
+# exit 1 when it isn't open.
+#
+# While the command runs, the script inside holds $XDG_RUNTIME_DIR/karchy/
+# terminals/<key>.lock; the launcher marks a start it hasn't seen take the
+# lock yet, so a double click opens one window too.
+
+terminals="${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy/terminals"
+
+window_of() {
+  hyprctl clients -j 2>/dev/null |
+    jq -r --arg title "Karchy [$1]" 'first(.[] | select(.initialTitle == $title) | .address) // empty' 2>/dev/null
+}
+
+focus() {
+  local address
+  address=$(window_of "$1")
+  [[ -n $address ]] || return 1
+  hyprctl dispatch "o.focus_window(\"address:$address\")" >/dev/null 2>&1
+}
+
+if [[ ${1:-} == "--focus" ]]; then
+  (($# == 2)) || { echo "Usage: karchy-launch-floating-terminal-with-presentation --focus <key>" >&2; exit 2; }
+  focus "$2"
+  exit
+fi
 
 # One argument is a shell command line, written by the caller. Two or more
 # are a program and its arguments, quoted word by word, so a file name passed
@@ -14,10 +51,40 @@ if (($# == 1)); then
   cmd=$1
 else
   printf -v cmd '%q ' "$@"
+  cmd=${cmd% }
 fi
+
+key=$(printf '%s' "$cmd" | sha256sum | cut -c1-12)
+lock="$terminals/$key.lock"
+starting="$terminals/$key.starting"
+mkdir -p "$terminals"
+
+if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  running=false
+  if [[ -e $lock ]] && ! flock -n "$lock" true 2>/dev/null; then
+    running=true
+  elif [[ -e $starting ]] && (($(date +%s) - $(stat -c %Y "$starting" 2>/dev/null || echo 0) < 10)); then
+    # Started a moment ago and not running yet: the same click twice.
+    running=true
+  fi
+  if [[ $running == "true" ]]; then
+    focus "$key"
+    exit 0
+  fi
+  # Finished and waiting for a key: this run takes its place.
+  address=$(window_of "$key")
+  [[ -z $address ]] || hyprctl dispatch "hl.dsp.window.close({ window = \"address:$address\" })" >/dev/null 2>&1 || true
+  touch "$starting"
+fi
+
 # 130 is the user cancelling: Ctrl-C, or a script whose prompt was cancelled
 # (Esc) or declined, which exits 130 by karchy's convention. The window closes
-# at once; anything else gets the Done/Failed prompt.
-presentation_script="karchy-show-logo; $cmd; code=\$?; if (( code != 130 )); then karchy-show-done \$code; fi"
+# at once; anything else gets the Done/Failed prompt. The lock is let go
+# before that prompt: a window waiting for a key is no longer running.
+printf -v presentation_script '%s' \
+  "printf '\\e]2;Karchy\\a'; " \
+  "exec 9>$(printf '%q' "$lock"); flock -n 9 || exit 0; rm -f $(printf '%q' "$starting"); " \
+  "export KARCHY_TERMINAL_KEY=$key; karchy-show-logo; { $cmd" $'\n'"} 9>&-; code=\$?; exec 9>&-; " \
+  "if (( code != 130 )); then karchy-show-done \$code; fi"
 
-exec setsid uwsm-app -- xdg-terminal-exec --app-id=org.karchy.terminal --title=Karchy -e bash -c "$presentation_script"
+exec setsid uwsm-app -- xdg-terminal-exec --app-id=org.karchy.terminal --title="Karchy [$key]" -e bash -c "$presentation_script"
