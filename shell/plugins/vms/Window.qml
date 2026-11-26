@@ -53,6 +53,12 @@ Item {
   property string error: ""
   property string notice: ""
   property string busy: ""
+  // The shell keeps the plugin loaded while an action or the ISO chooser
+  // runs (`isoTarget` is set until the chooser answers; D-192): closing the
+  // window doesn't cut a create or a restore off, a follow-up (starting the
+  // VM just created) still runs, and an ISO chosen for a VM's settings or to
+  // boot once is still used.
+  readonly property bool actionRunning: busy !== "" || isoTarget !== ""
   // The sidebar's name filter (Ctrl+F).
   property string filter: ""
   // What to do with the next ISO the file chooser returns: "create", "set" or "boot".

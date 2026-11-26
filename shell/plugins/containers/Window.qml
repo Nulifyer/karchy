@@ -69,6 +69,10 @@ Item {
   property var images: []
   // Container id, project or image -> the action under way.
   property var busy: ({})
+  // The shell keeps the plugin loaded while an action runs (D-192): a stop
+  // the window started finishes when the window is closed, and opening it
+  // again shows the action still under way.
+  readonly property bool actionRunning: Object.keys(busy).length > 0
   property string errorText: ""
   property string errorDetails: ""
   property string logsText: ""

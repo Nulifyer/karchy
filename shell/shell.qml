@@ -669,9 +669,29 @@ ShellRoot {
       // The manifest can be replaced on a rescan without the entry changing.
       readonly property var manifest: shell.pluginRegistry.installedPlugins[pluginId]
 
+      // A window that started an action (an install, a container's stop)
+      // says so with `actionRunning`, and stays loaded, hidden, until the
+      // action ends: closing the window doesn't kill the command or lose
+      // what it does when it finishes, and opening it again shows the same
+      // run (D-192), as closing the Store on Windows doesn't cancel a
+      // download. It is unloaded a moment after the action ends, so what
+      // runs on from the action's end (the last output, a follow-up that
+      // starts on the next turn) runs on a live plugin.
+      readonly property bool actionRunning: panelLoader.item !== null && panelLoader.item.actionRunning === true
+      property bool actionHold: false
+      onActionRunningChanged: {
+        if (actionRunning) { actionRelease.stop(); actionHold = true }
+        else actionRelease.restart()
+      }
+      property Timer actionRelease: Timer {
+        interval: 2000
+        onTriggered: panelEntry.actionHold = false
+      }
+
       property Loader panelLoader: Loader {
         source: panelEntry.sourceUrl
-        active: panelEntry.sourceUrl !== "" && (panelEntry.keepLoaded || shell.openPanelIds[panelEntry.pluginId] === true)
+        active: panelEntry.sourceUrl !== "" && (panelEntry.keepLoaded || shell.openPanelIds[panelEntry.pluginId] === true
+          || panelEntry.actionHold)
         asynchronous: true
         onLoaded: {
           if (!item) return

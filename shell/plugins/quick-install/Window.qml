@@ -93,6 +93,10 @@ Item {
   }), root.applyVerb)
   property bool applying: false
   property string applyVerb: ""
+  // The shell keeps the plugin loaded while a run is on (D-192): closing the
+  // window leaves `apply` running with this window's state, its user-level
+  // setup and its refresh still to come, and opening it again shows the run.
+  readonly property bool actionRunning: applying
   // The running install is the picked apps' (the bar's button spins for it),
   // not one row's.
   property bool applyingPicked: false
@@ -371,9 +375,6 @@ Item {
     Quickshell.execDetached(["karchy-quick-install", "open", app.id])
   }
 
-  // The terminal runs under a shell that outlives it here, so closing this
-  // window (which unloads the plugin and kills its processes) leaves a
-  // running install alone.
   function run(app, action) {
     root.applyIds(action, [app.id])
   }
@@ -430,8 +431,8 @@ Item {
 
   // One per install or removal. A terminal it opens for AUR apps and
   // features runs on its own (setsid), so this ends when the window's part
-  // is done. Closing the window kills it; the root helper it started keeps
-  // going (pkexec runs it apart), and the next status shows the result.
+  // is done. Closing the window leaves it running: the plugin stays loaded
+  // until it ends (`actionRunning`).
   Component {
     id: applyComponent
     Process {
