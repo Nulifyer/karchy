@@ -17,6 +17,9 @@ ColumnLayout {
   spacing: Style.spacing.xxl
 
   property var settings: null
+  // A change of this page's still running: Settings keeps the page while it
+  // does (D-192), so leaving the page or closing the window doesn't cut it off.
+  readonly property bool actionRunning: changeProc.running || terminalProc.running
   property var server: ({})
   property var agent: ({})
   property var authorized: []

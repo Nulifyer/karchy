@@ -159,8 +159,14 @@ ColumnLayout {
 
   // The first person's password is the one typed into the installer, which
   // also opens the disk: everyone who starts the computer has to know it.
+  // Asked when the page is on screen: an add that ends after the page was
+  // left (Settings keeps the page while it runs, D-192) asks on coming back.
+  property string offerFor: ""
+  onVisibleChanged: if (visible && root.offerFor !== "") Qt.callLater(function() { root.offerPasswordChange(root.offerFor) })
   function offerPasswordChange(added) {
     if (!root.settings) return
+    if (!root.visible) { root.offerFor = added; return }
+    root.offerFor = ""
     root.settings.ask(
       added + " was added. The login screen now shows at startup, after the disk password, and each person signs in as themselves.\n\n"
         + "Your password is still the disk password, which everyone who starts this computer has to know. "

@@ -38,8 +38,22 @@ Item {
   property string section: "network"
   // What the section was opened at, from the summon payload.
   property var target: ({})
+  // The page on screen: the Loader of the open section, and what it loaded.
+  property Loader shownLoader: null
+  readonly property Item page: shownLoader ? shownLoader.item : null
+  // Pages with an action running (D-192). A page whose action runs stays
+  // loaded, out of sight, when it is left or the window is closed, until the
+  // action is done and the page was seen again; the shell keeps the plugin
+  // loaded meanwhile (`actionRunning`). So a command is never cut off, its
+  // result waits on its page, and a file chosen after its page was left is
+  // still imported.
+  property int busyPages: 0
+  readonly property bool actionRunning: busyPages > 0
   onSectionChanged: {
     if (!root.target || root.target.section !== root.section) root.target = ({})
+    // A question belongs to the page that asked it: leaving the page counts
+    // as Cancel, as closing the window does (a display change goes back).
+    if (confirmDialog.opened) confirmDialog.canceled()
     // The keyboard was in the page list, on another page's row: it goes with
     // the page, however that was opened.
     var focused = frame.Window.activeFocusItem
@@ -89,7 +103,7 @@ Item {
     var listed = root.hasSection(wanted)
     root.section = listed ? wanted : root.sections[0].id
     root.target = listed && payload ? payload : {}
-    if (sectionLoader.item && "target" in sectionLoader.item) sectionLoader.item.target = root.target
+    if (root.page && "target" in root.page) root.page.target = root.target
     // Already open: move the keyboard to the section asked for (or let the
     // section put it on the item it was opened at).
     if (root.opened && !root.targetsItem()) Qt.callLater(function() { root.focusSection(root.currentSectionIndex()) })
@@ -100,9 +114,9 @@ Item {
   function close() {
     // shell.hide() calls back into close(); stop the second time round.
     if (!root.opened) return
-    // Closing while a change waits to be kept counts as "Go back", as the
-    // timer would.
-    if (confirmDialog.opened && typeof confirmDialog.onNo === "function") confirmDialog.canceled()
+    // Closing counts as Cancel, and while a change waits to be kept as "Go
+    // back", as the timer would.
+    if (confirmDialog.opened) confirmDialog.canceled()
     root.opened = false
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
@@ -110,7 +124,7 @@ Item {
   // Sections that show live state reload it on open and on Hyprland's monitor
   // and config events, so the window never shows a stale screen layout.
   function refresh() {
-    if (sectionLoader.item && typeof sectionLoader.item.refresh === "function") sectionLoader.item.refresh()
+    if (root.page && typeof root.page.refresh === "function") root.page.refresh()
   }
 
   Connections {
@@ -166,6 +180,7 @@ Item {
     confirmDialog.onYes = action
     confirmDialog.onNo = null
     confirmDialog.countdown = 0
+    confirmDialog.owner = root.shownLoader
     confirmDialog.opened = true
   }
 
@@ -174,6 +189,9 @@ Item {
   // undo it. `messageFor(n)` gives the question with n seconds left. Opens on
   // the undo button, so a stray Enter undoes.
   function askToKeep(messageFor, keepText, undoText, seconds, onUndo) {
+    // The window was closed before the change was made: nobody can keep it,
+    // so it goes back, as closing during the question does.
+    if (!root.opened) { if (typeof onUndo === "function") onUndo(); return }
     confirmDialog.returnFocus = frame.Window.activeFocusItem
     confirmDialog.messageFor = messageFor
     confirmDialog.countdown = seconds
@@ -183,6 +201,7 @@ Item {
     confirmDialog.destructive = false
     confirmDialog.onYes = null
     confirmDialog.onNo = onUndo
+    confirmDialog.owner = root.shownLoader
     confirmDialog.opened = true
   }
 
@@ -218,6 +237,28 @@ Item {
     return 0
   }
 
+  function pageSource(id) {
+    switch (id) {
+      case "input": return "InputSection.qml"
+      case "keybindings": return "KeybindingsSection.qml"
+      case "power": return "PowerSection.qml"
+      case "notifications": return "NotificationsSection.qml"
+      case "storage": return "StorageSection.qml"
+      case "users": return "UsersSection.qml"
+      case "security": return "SecuritySection.qml"
+      case "ssh": return "SshSection.qml"
+      case "datetime": return "DateTimeSection.qml"
+      case "appearance": return "AppearanceSection.qml"
+      case "fonts": return "FontsSection.qml"
+      case "apps": return "DefaultAppsSection.qml"
+      case "about": return "AboutSection.qml"
+      case "displays": return "DisplaysSection.qml"
+      case "bluetooth": return "BluetoothSection.qml"
+      case "sound": return "SoundSection.qml"
+      default: return "NetworkSection.qml"
+    }
+  }
+
   // Keep the focused control on screen as Tab walks down a long page.
   //
   // A control that holds the keyboard for something else says what to show
@@ -227,7 +268,7 @@ Item {
   // Without it the whole list was "revealed": a click on a row scrolled the
   // page to the list's end or start, and the next click hit another row.
   function revealFocused(item) {
-    var page = sectionLoader.item
+    var page = root.page
     if (!item || !page) return
     for (var p = item; p && p !== page; p = p.parent) {}
     if (!p) return
@@ -411,43 +452,49 @@ Item {
         Layout.bottomMargin: Style.spacing.panelPadding
         clip: true
         contentWidth: width
-        contentHeight: sectionLoader.implicitHeight > height
-          ? sectionLoader.implicitHeight + endRoom
-          : sectionLoader.implicitHeight
+        readonly property real pageHeight: root.shownLoader ? root.shownLoader.implicitHeight : 0
+        contentHeight: pageHeight > height ? pageHeight + endRoom : pageHeight
         boundsBehavior: Flickable.StopAtBounds
 
-        Loader {
-          id: sectionLoader
-          // Less room at the sides in a narrow window, where the page needs it.
-          // In a window wider than the page grows, the page stands in the middle.
-          readonly property real side: root.narrow ? Style.spacing.panelPadding : Style.spacing.panelPadding * 2
-          x: Math.max(side, Math.round((content.width - width) / 2))
-          width: Math.min(content.width - side * 2, Style.spacing.pageMaxWidth)
-          active: root.opened
-          source: {
-            switch (root.section) {
-              case "input": return "InputSection.qml"
-              case "keybindings": return "KeybindingsSection.qml"
-              case "power": return "PowerSection.qml"
-              case "notifications": return "NotificationsSection.qml"
-              case "storage": return "StorageSection.qml"
-              case "users": return "UsersSection.qml"
-              case "security": return "SecuritySection.qml"
-              case "ssh": return "SshSection.qml"
-              case "datetime": return "DateTimeSection.qml"
-              case "appearance": return "AppearanceSection.qml"
-              case "fonts": return "FontsSection.qml"
-              case "apps": return "DefaultAppsSection.qml"
-              case "about": return "AboutSection.qml"
-              case "displays": return "DisplaysSection.qml"
-              case "bluetooth": return "BluetoothSection.qml"
-              case "sound": return "SoundSection.qml"
-              default: return "NetworkSection.qml"
+        // One Loader per page; only the open one is shown.
+        Repeater {
+          model: root.allSections
+          delegate: Loader {
+            id: pageLoader
+            required property var modelData
+            readonly property string sectionId: modelData.id
+            // NetworkAction counts its runs on the nearest page host.
+            readonly property bool settingsPageHost: true
+            property int actions: 0
+            readonly property bool shown: root.opened && root.section === sectionId
+            // A page with a command of its own running says so with
+            // `actionRunning`, as a window does to the shell.
+            readonly property bool busy: actions > 0 || (item !== null && item.actionRunning === true)
+            // Left (or the window closed) while busy: kept until seen again.
+            property bool held: false
+            // Less room at the sides in a narrow window, where the page needs it.
+            // In a window wider than the page grows, the page stands in the middle.
+            readonly property real side: root.narrow ? Style.spacing.panelPadding : Style.spacing.panelPadding * 2
+            x: Math.max(side, Math.round((content.width - width) / 2))
+            width: Math.min(content.width - side * 2, Style.spacing.pageMaxWidth)
+            visible: shown
+            active: shown || busy || held || confirmDialog.owner === pageLoader
+            source: root.pageSource(sectionId)
+            onShownChanged: {
+              held = !shown && busy
+              if (!shown) return
+              var kept = item !== null
+              root.shownLoader = pageLoader
+              // A page kept from before shows what is true now.
+              if (kept && typeof item.refresh === "function") item.refresh()
             }
-          }
-          onLoaded: {
-            if ("settings" in item) item.settings = root
-            if ("target" in item) item.target = root.target
+            onBusyChanged: root.busyPages += busy ? 1 : -1
+            Component.onDestruction: if (busy) root.busyPages -= 1
+            onLoaded: {
+              if ("settings" in item) item.settings = root
+              if ("target" in item) item.target = root.target
+              if (shown) root.shownLoader = pageLoader
+            }
           }
         }
       }
@@ -465,6 +512,10 @@ Item {
       property int countdown: 0
       property var messageFor: null
       property real closedAt: 0
+      // The page that asked. It stays loaded until its answer has run, so
+      // an answer given as the page goes (Cancel on leaving it) still acts
+      // on a live page.
+      property Loader owner: null
       function finish() {
         closedAt = Date.now()
         opened = false
@@ -475,16 +526,14 @@ Item {
         if (returnFocus) returnFocus.forceActiveFocus()
         returnFocus = null
       }
-      onCanceled: {
-        var action = onNo
+      function answer(action) {
         finish()
         if (typeof action === "function") action()
+        // Unless the answer asked again.
+        if (!opened) owner = null
       }
-      onConfirmed: {
-        var action = onYes
-        finish()
-        if (typeof action === "function") action()
-      }
+      onCanceled: answer(onNo)
+      onConfirmed: answer(onYes)
       Timer {
         interval: 1000
         repeat: true

@@ -14,10 +14,26 @@ Item {
   id: root
 
   property bool polkit: false
-  // True from start to the answer, through both stages of an elevated run:
-  // a control that is busy for it stays busy without a gap.
-  readonly property bool running: proc.running || _between
+  // True from start to the answer, through both stages of an elevated run
+  // and the streams that end after the exit: a control that is busy for it
+  // stays busy without a gap.
+  readonly property bool running: proc.running || _between || _waiting
   property bool _between: false
+  property bool _waiting: false
+  // While it runs, the Settings page it is on stays loaded (D-192): the
+  // page's Loader counts its runs (`settingsPageHost`, Settings.qml), so
+  // leaving the page or closing the window doesn't cut the command off.
+  property Item _host: null
+  onRunningChanged: {
+    if (running) {
+      for (var p = root.parent; p && !_host; p = p.parent) if (p.settingsPageHost === true) _host = p
+      if (_host) _host.actions += 1
+    } else if (_host) {
+      _host.actions -= 1
+      _host = null
+    }
+  }
+  Component.onDestruction: if (_host) { _host.actions -= 1; _host = null }
   // The command's own words when it failed, "" otherwise (karchy's commands
   // write one sentence for people on stderr).
   property string error: ""
@@ -54,6 +70,7 @@ Item {
     _exited = false
     _streams = 0
     _then = null
+    _waiting = true
     if (polkit && cmd.length > 1 && cmd[1] === "set" && _elevated[cmd[0]]) {
       _then = [cmd[0]].concat(_elevated[cmd[0]])
       cmd = ["pkexec", "/usr/bin/" + cmd[0]].concat(cmd.slice(1))
@@ -88,6 +105,9 @@ Item {
     error = _code === 0 || cancelled ? "" : (errText.text.trim() || "The command stopped with code " + _code + ".")
     var done = _done
     _done = null
+    // The page holds on to its host through the answer: `held` in
+    // Settings.qml keeps a page that was left while this ran.
+    _waiting = false
     if (typeof done === "function") done(_code === 0, outText.text, cancelled)
   }
 
