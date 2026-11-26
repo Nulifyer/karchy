@@ -46,6 +46,10 @@ profile a fixed listen port, the VPN's DNS for every name
 (`ipv4.dns-search ~.`, `ipv4.dns-priority -100`) and no autoconnect, writes
 the VPN's configuration from the profile, and hands it to `karchy-vpn setup`,
 whose root helper checks it and installs it as `/etc/karchy-vpn/config`.
+The configuration names the profile by its UUID (`VPN_CONNECTION`), since
+two NetworkManager profiles can share a name; one written earlier by name
+still works. Importing a file whose name a profile already has is refused:
+remove that profile first, as Windows and WireGuard's own app ask.
 
 By hand:
 
@@ -127,7 +131,7 @@ polling:
 {"version": 1, "mode": "auto", "state": "protecting", "reason": "tunnel-up",
  "network": {"device": "wlan0", "name": "CoffeeBar", "uuid": "…", "type": "wifi",
              "trusted": false, "trust": "not trusted"},
- "tunnel": {"name": "wgclient", "interface": "wgclient"},
+ "tunnel": {"name": "<VPN_CONNECTION: the profile's UUID>", "interface": "wgclient"},
  "until": null, "since": 1794700000}
 ```
 

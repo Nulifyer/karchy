@@ -41,9 +41,8 @@ config_value() {
   sed -n "s/^$1=//p" "$CONFIG" | head -n 1 | sed "s/^'\(.*\)'$/\1/"
 }
 
-# The profile the VPN uses: VPN_CONNECTION names it by its name, or
-# by its UUID when the name had characters the VPN's configuration
-# doesn't take.
+# The profile the VPN uses: VPN_CONNECTION names it by its UUID (setup
+# writes that); configurations written before named it by its name.
 in_use() {  # in_use <uuid> <name>
   local connection
   connection=$(config_value VPN_CONNECTION)
@@ -98,6 +97,12 @@ import_conf() {
   dir=$(mktemp -d)
   # Expanded now: $dir is local, and gone by the time the trap runs.
   trap "rm -rf '$dir'" EXIT
+  # NetworkManager would make a second profile with the same name, which
+  # nothing can then tell apart. As Windows and WireGuard's own app do, a
+  # name that is taken is refused: the old profile is removed first.
+  if nmcli -t -e no -f NAME connection show 2>/dev/null | grep -qxF -- "$base"; then
+    refuse "A VPN profile named $base is already here. To import this file again, remove that profile first."
+  fi
   install -m 600 "$file" "$dir/$base.conf"
   if ! out=$(nmcli connection import type wireguard file "$dir/$base.conf" 2>&1); then
     refuse "NetworkManager couldn't import it: ${out#Error: }"
@@ -146,15 +151,13 @@ profile_field() { nmcli --escape no -g "$2" connection show uuid "$1" 2>/dev/nul
 # profile here (no password: it is the user's own profile), and what can't be
 # set is refused in plain words before anyone is asked for a password.
 setup() {
-  local uuid=${1:-} dns=${2:-} name interface port peers endpoint host endpoint_port tmp key value
+  local uuid=${1:-} dns=${2:-} interface port peers endpoint host endpoint_port tmp key value
   [[ $uuid =~ $UUID_RE ]] || refuse "Not a connection UUID: $uuid"
   command -v karchy-vpn >/dev/null || refuse "The VPN isn't installed (karchy-settings is too old)."
   [[ $(profile_field "$uuid" connection.type) == wireguard ]] || refuse "Choose a WireGuard profile."
-  name=$(profile_field "$uuid" connection.id)
   interface=$(profile_field "$uuid" connection.interface-name)
   peers=$(profile_field "$uuid" wireguard.peers)
   [[ -n $interface ]] || refuse "This profile has no interface name."
-  [[ $name =~ ^[A-Za-z0-9][A-Za-z0-9\ _.-]*$ ]] || name=$uuid
 
   (( $(grep -o 'allowed-ips=' <<<"$peers" | wc -l) == 1 )) ||
     refuse "The VPN needs a profile with exactly one server (peer); this one has $(grep -o 'allowed-ips=' <<<"$peers" | wc -l)."
@@ -190,7 +193,8 @@ setup() {
   if [[ -r $CONFIG ]]; then
     grep -vE '^(VPN_CONNECTION|VPN_INTERFACE|VPN_ENDPOINT_HOST|VPN_ENDPOINT_PORT|VPN_CLIENT_PORT|VPN_DNS)=' "$CONFIG" >"$tmp" || true
   fi
-  for key in VPN_CONNECTION:"$name" VPN_INTERFACE:"$interface" VPN_ENDPOINT_HOST:"$host" \
+  # By UUID: a name can be shared by two profiles, and nmcli then refuses it.
+  for key in VPN_CONNECTION:"$uuid" VPN_INTERFACE:"$interface" VPN_ENDPOINT_HOST:"$host" \
     VPN_ENDPOINT_PORT:"$endpoint_port" VPN_CLIENT_PORT:"$port" VPN_DNS:"$dns"; do
     value=${key#*:}
     printf '%s=%q\n' "${key%%:*}" "$value" >>"$tmp"

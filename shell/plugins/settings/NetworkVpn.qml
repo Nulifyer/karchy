@@ -38,6 +38,14 @@ ColumnLayout {
       if (wireguardProfiles[i].uuid === setupUuid) return wireguardProfiles[i]
     return wireguardProfiles.length > 0 ? wireguardProfiles[0] : null
   }
+  // A profile's name for what the VPN's configuration and status call it:
+  // its UUID, or its name in a configuration written before (D-195).
+  function profileName(ref) {
+    var profiles = info.profiles || []
+    for (var i = 0; i < profiles.length; i++)
+      if (profiles[i].uuid === ref) return profiles[i].name
+    return String(ref || "")
+  }
   // A profile that names no DNS server needs one typed in.
   readonly property bool setupNeedsDns: !!setupProfile && setupProfile.has_dns !== true
 
@@ -108,7 +116,7 @@ ColumnLayout {
     if (vpn.since) rows.push({ label: "Since", value: since(vpn.since) })
     if (vpn.network) rows.push({ label: "Network", value: (vpn.network.name || vpn.network.device)
       + (vpn.network.trusted ? ", trusted" : ", not trusted") })
-    if (vpn.tunnel) rows.push({ label: "Tunnel", value: vpn.tunnel.name + (vpn.tunnel.interface ? " (" + vpn.tunnel.interface + ")" : "") })
+    if (vpn.tunnel) rows.push({ label: "Tunnel", value: profileName(vpn.tunnel.name) + (vpn.tunnel.interface ? " (" + vpn.tunnel.interface + ")" : "") })
     return rows
   }
 
@@ -498,8 +506,8 @@ ColumnLayout {
     readonly property bool other: root.packaged && root.info.configured
     kind: "info"
     text: root.imported === "" ? ""
-      : other ? "Imported as " + root.imported + ". The VPN uses " + (root.info.connection || "another profile") + "."
-      : root.packaged ? ""
+      : other ? "Imported as " + root.imported + ". The VPN uses " + (root.profileName(root.info.connection) || "another profile") + "."
+      : root.packaged ? "Imported as " + root.imported + ". Choose Set up VPN to use it."
       : "Imported as " + root.imported + ". Switch it on above to connect."
     actionText: other && root.setupProfile ? "Use " + root.imported + " instead" : ""
     onAction: root.setUp(root.setupProfile)

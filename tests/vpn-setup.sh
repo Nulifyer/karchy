@@ -20,6 +20,12 @@ for ((i = 0; i < ${#args[@]}; i++)); do
 done
 [[ ${args[0]} == connection && ${args[1]} == modify ]] && printf '%s\n' "${args[*]}" >"$WORK/modified"
 [[ ${args[0]} == connection && ${args[1]} == delete ]] && printf '%s\n' "${args[*]}" >>"$WORK/log"
+# connection show (the names): one per line of $work/names.
+[[ " ${args[*]} " == *" NAME connection show "* ]] && cat "$WORK/names" 2>/dev/null
+if [[ ${args[0]} == connection && ${args[1]} == import ]]; then
+  echo "import" >>"$WORK/log"
+  echo "Connection 'x' (99999999-2222-3333-4444-555555555555) successfully added."
+fi
 exit 0
 STUB
 cat >"$work/bin/karchy-vpn" <<'STUB'
@@ -48,7 +54,7 @@ peer="KEY= allowed-ips=0.0.0.0/0 endpoint=vpn.example.org:51820"
 # A provider's file as imported: no listen port, DNS present.
 profile "${base[@]}" ipv4.dns=10.0.0.1,10.0.0.2 "wireguard.peers=$peer"
 run "$uuid"
-for line in "VPN_CONNECTION=Home\\ VPN" VPN_INTERFACE=wg0 VPN_ENDPOINT_HOST=vpn.example.org VPN_ENDPOINT_PORT=51820 \
+for line in "VPN_CONNECTION=$uuid" VPN_INTERFACE=wg0 VPN_ENDPOINT_HOST=vpn.example.org VPN_ENDPOINT_PORT=51820 \
   VPN_CLIENT_PORT=51820 VPN_DNS=10.0.0.1; do
   grep -qxF "$line" "$work/config" || { echo "FAIL: config lacks $line"; cat "$work/config"; exit 1; }
 done
@@ -106,4 +112,16 @@ code=0; "$root/bin/karchy-network-vpn" remove "$uuid" 2>"$work/err" || code=$?
 [[ $code == 2 && ! -e $work/log ]] || { echo "FAIL: a Wi-Fi profile was removed"; exit 1; }
 code=0; "$root/bin/karchy-network-vpn" remove "Home VPN" 2>"$work/err" || code=$?
 [[ $code == 2 ]] && grep -q "Not a connection UUID" "$work/err" || { echo "FAIL: remove took a name"; exit 1; }
+# import: a name a profile already has is refused (two profiles with one
+# name can't be told apart); another name is imported.
+printf '[Interface]\nPrivateKey = x\n[Peer]\nPublicKey = y\n' >"$work/testvpn.conf"
+printf 'Wired connection 1\ntestvpn\n' >"$work/names"
+rm -f "$work/log"
+code=0; "$root/bin/karchy-network-vpn" import "$work/testvpn.conf" >/dev/null 2>"$work/err" || code=$?
+[[ $code == 2 ]] && grep -q "named testvpn is already here" "$work/err" && ! grep -q import "$work/log" 2>/dev/null ||
+  { echo "FAIL: a second testvpn was imported: $(cat "$work/err")"; exit 1; }
+printf 'Wired connection 1\ntestvpn2\n' >"$work/names"
+"$root/bin/karchy-network-vpn" import "$work/testvpn.conf" >"$work/out" 2>"$work/err" ||
+  { echo "FAIL: import refused: $(cat "$work/err")"; exit 1; }
+grep -q '"name":"testvpn"' "$work/out" || { echo "FAIL: import said $(cat "$work/out")"; exit 1; }
 echo "vpn setup ok"
