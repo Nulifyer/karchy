@@ -684,8 +684,18 @@ case "${1:-window}" in
   status) status ;;
   info) [[ -n ${2:-} ]] || die "Usage: karchy-quick-install info <id>"; info "$2" ;;
   apply) shift; (($# >= 2)) || die "Usage: karchy-quick-install apply install|remove <id>..."; apply "$@" ;;
-  install) [[ -n ${2:-} ]] || die "Usage: karchy-quick-install install <id>"; install_app "$2" ;;
-  remove) [[ -n ${2:-} ]] || die "Usage: karchy-quick-install remove <id>"; remove_app "$2" ;;
+  # In the terminal: held while pacman or paru changes packages, so the power
+  # menu asks before stopping it (D-194).
+  install)
+    [[ -n ${2:-} ]] || die "Usage: karchy-quick-install install <id>"
+    exec {inhibit_fd}> >(exec karchy-system-installing hold "Installing apps" >/dev/null 2>&1)
+    install_app "$2"
+    ;;
+  remove)
+    [[ -n ${2:-} ]] || die "Usage: karchy-quick-install remove <id>"
+    exec {inhibit_fd}> >(exec karchy-system-installing hold "Removing apps" >/dev/null 2>&1)
+    remove_app "$2"
+    ;;
   open) [[ -n ${2:-} ]] || die "Usage: karchy-quick-install open <id>"; open_app "$2" ;;
   -h | --help) sed -n 's/^# karchy:args=/Usage: karchy-quick-install /p' "$0" ;;
   -*) sed -n 's/^# karchy:args=/Usage: karchy-quick-install /p' "$0" >&2; exit 1 ;;

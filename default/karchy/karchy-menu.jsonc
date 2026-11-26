@@ -51,8 +51,8 @@
 
   // Power (the id stays "system": Super+Escape and the power key open it)
   "system.lock": {"iconName":"system.lock","label":"Lock","action":"karchy-system-lock"},
-  "system.suspend": {"iconName":"system.suspend","label":"Suspend","when":"! karchy-toggle-enabled suspend-off && ! karchy-sleep-disabled","action":"systemctl suspend"},
-  "system.hibernate": {"iconName":"system.hibernate","label":"Hibernate","when":"karchy-hibernation-available && ! karchy-sleep-disabled","action":"systemctl hibernate"},
+  "system.suspend": {"iconName":"system.suspend","label":"Suspend","when":"! karchy-toggle-enabled suspend-off && ! karchy-sleep-disabled","action":"karchy-system suspend"},
+  "system.hibernate": {"iconName":"system.hibernate","label":"Hibernate","when":"karchy-hibernation-available && ! karchy-sleep-disabled","action":"karchy-system hibernate"},
   "system.logout": {"iconName":"system.logout","label":"Log Out","aliases":["logout","sign out"],"action":"karchy-system logout"},
   "system.reboot": {"iconName":"system.reboot","label":"Reboot","aliases":["restart"],"action":"karchy-system reboot"},
   "system.shutdown": {"iconName":"system.power","label":"Shutdown","aliases":["power off"],"action":"karchy-system shutdown"},

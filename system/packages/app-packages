@@ -119,6 +119,13 @@ if [[ -e /var/lib/pacman/db.lck ]]; then
   exit 1
 fi
 
+# A restart, shut down or sleep now would stop pacman partway: logind refuses
+# one that doesn't ignore this, and the power menu asks first (D-194,
+# karchy-system-installing). Held until this helper ends.
+if [[ $verb == install ]]; then why="Installing apps"; else why="Removing apps"; fi
+# shellcheck disable=SC2034 # held open, never written
+exec {inhibit_fd}> >(exec /usr/bin/systemd-inhibit --what=shutdown:sleep --who=karchy --why="$why" --mode=block /usr/bin/cat >/dev/null 2>&1)
+
 # The 32-bit graphics driver games need (karchy-quick-install's
 # gpu32_packages, kept in step).
 gpu32_packages() {

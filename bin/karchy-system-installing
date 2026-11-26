@@ -1,0 +1,81 @@
+#!/bin/bash
+
+# karchy:summary=Show what is installing software right now, which a restart or shut down would break
+# karchy:group=system
+# karchy:name=installing
+# karchy:args=[list [--packages] | wait [--packages] | hold <reason>]
+# karchy:examples=karchy system installing | karchy system installing wait
+
+# karchy's updates and installs hold a logind block inhibitor for shutdown and
+# sleep while they change packages (D-194): `karchy update` from the
+# password on, Quick install's root helper (/usr/lib/karchy/app-packages,
+# which takes its own) and Quick install's terminal installs. While one is
+# held, logind refuses a restart, shut down or suspend that doesn't ignore
+# inhibitors, and the power menu (karchy-system) asks first.
+#
+#   list   (the default) one line per running install, in words: the
+#          inhibitor's reason ("Installing updates"), another program's as
+#          "<who>: <why>", and pacman running outside them ("Installing or
+#          removing packages (pacman)"). Prints nothing and exits 1 when none.
+#   wait   returns once nothing is installing. It waits on the processes
+#          themselves (waitpid), so nothing polls.
+#   --packages  only karchy's installs and pacman, not another program's
+#          inhibitor (what karchy update waits for before it starts).
+#   hold   takes the inhibitor for <reason> until its standard input closes.
+#          A script holds it for the rest of its run with
+#            exec {fd}> >(karchy-system-installing hold "Installing apps")
+#
+# Code that root runs calls systemd-inhibit itself (D-50); this is for the
+# desktop user.
+
+set -uo pipefail
+
+# pid<TAB>reason for each block inhibitor of shutdown, and for pacman when no
+# inhibitor of karchy's covers it.
+entries() {
+  local json pacman_pids pid karchy=0
+  json=$(systemd-inhibit --list --json=short --mode=block 2>/dev/null) || json="[]"
+  jq -r --argjson packages "$packages" '.[] | select(.what | split(":") | index("shutdown")) |
+    select(($packages | not) or .who == "karchy") |
+    [(.pid | tostring), (if .who == "karchy" then .why else .who + ": " + .why end)] | @tsv' <<<"$json" 2>/dev/null
+  jq -e 'any(.[]; .who == "karchy" and (.what | split(":") | index("shutdown")))' <<<"$json" >/dev/null 2>&1 && karchy=1
+  # pacman run by hand, or by a tool that takes no inhibitor (paru, pamac).
+  if [[ -e /var/lib/pacman/db.lck ]] && ((karchy == 0)); then
+    pacman_pids=$(pgrep -x pacman 2>/dev/null | head -n 1)
+    for pid in $pacman_pids; do
+      printf '%s\t%s\n' "$pid" "Installing or removing packages (pacman)"
+    done
+  fi
+}
+
+packages=false
+[[ ${2:-} == "--packages" ]] && packages=true
+
+case ${1:-list} in
+  list)
+    out=$(entries | cut -f2 | awk 'NF && !seen[$0]++')
+    [[ -n $out ]] || exit 1
+    printf '%s\n' "$out"
+    ;;
+  wait)
+    # A new install can start as one ends (the update's AUR step after its
+    # pacman step), so look again after each.
+    while pids=$(entries | cut -f1 | sort -u) && [[ -n $pids ]]; do
+      # The first of them to end. One already gone fails the wait at once
+      # (waitpid can't both allow that and count), so look again a second later.
+      # shellcheck disable=SC2086
+      waitpid --count=1 $pids 2>/dev/null || sleep 1
+    done
+    ;;
+  hold)
+    (($# == 2)) || { echo "Usage: karchy-system-installing hold <reason>" >&2; exit 2; }
+    exec systemd-inhibit --what=shutdown:sleep --who=karchy --why="$2" --mode=block cat >/dev/null
+    ;;
+  -h | --help)
+    echo "Usage: karchy-system-installing [list [--packages] | wait [--packages] | hold <reason>]"
+    ;;
+  *)
+    echo "Usage: karchy-system-installing [list [--packages] | wait [--packages] | hold <reason>]" >&2
+    exit 2
+    ;;
+esac

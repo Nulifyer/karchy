@@ -26,7 +26,7 @@ Power       ›  Lock · Suspend · Hibernate · Log Out · Reboot · Shutdown
 - **Update:** the Updates window (`karchy updates`; D-81) [New]
 - **Settings:** opens the karchy Settings window (D-27) [New]
 - **Reload:** restart or reload one part of the desktop: Shell, Hyprland, Audio, Wi-Fi, Bluetooth (with an adapter), Trackpad (with a touchpad) [O]
-- **Power:** Lock, Suspend, Hibernate (only if available), Log Out, Reboot, Shutdown; Super+Escape and the power key open it [O]
+- **Power:** Lock, Suspend, Hibernate (only if available), Log Out, Reboot, Shutdown; Super+Escape and the power key open it [O]. While an update or install runs, the last five ask first: when it's done, now anyway, or cancel (D-194) [New]
 
 One card width at every level; the header shows where you are ("Reload"), or "Search…" at the top; Title Case throughout. The root is eight rows. A list ends in a cut-off row only when it is more than one row over 70% of the screen's height.
 
