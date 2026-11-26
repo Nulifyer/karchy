@@ -1590,22 +1590,23 @@ Item {
   // A reload or a clean exit inside the save delay still writes.
   Component.onDestruction: flushStore()
 
+  // The keys it put on screen.
   function restoreRows(rows, replay) {
+    var shown = []
     // Restore is oldest first; history is newest first. Both insert at zero.
     for (var i = replay ? rows.length - 1 : 0;
          replay ? i >= 0 : i < rows.length; i += replay ? -1 : 1) {
       var row = Store.restored(rows[i])
       if (!row) continue
-      if (liveKeys[row.key]) {
-        // Startup must not overwrite a newer live arrival. Replaying the same
-        // entry deliberately creates a separate card.
-        if (!replay) continue
-        row.key = nextKey()
-        row.groupKey = Markup.regroup(row)
-      }
+      // Startup must not overwrite a newer live arrival, and a replay must
+      // not show a second copy of a card that is on screen already: keys
+      // are unique, so a live one is the same notification.
+      if (liveKeys[row.key]) continue
       if (!reserveLive(row.key)) break
       showRow(row)
+      shown.push(row.key)
     }
+    return shown
   }
 
   // ------------------------------------------------------------- server
@@ -1625,22 +1626,35 @@ Item {
   //
   // The last few come back as restored rows: no live sender, a short grace.
   readonly property int replayCount: 6
+  // The cards the last replay put on screen. The key is a toggle, as
+  // Windows' Win+N is: pressed again while any of them is still there, it
+  // takes them away instead of adding the history a second time.
+  property var replayed: []
 
   function replayHistory() {
+    var still = replayed.filter(function(key) { return !!service.liveKeys[key] && !service.leaving[key] })
+    replayed = []
+    if (still.length > 0) {
+      closeToasts(still, "dismissed")
+      return
+    }
     var rows = currentHistory().slice(0, replayCount)
     // Replaying nothing at all looks like a dead keybinding, so say so.
-    if (rows.length === 0) showPlaceholder(I18n.t("notifications.noneRecent"))
-    else restoreRows(rows, true)
+    if (rows.length === 0) {
+      var key = showPlaceholder(I18n.t("notifications.noneRecent"))
+      replayed = key ? [key] : []
+    } else replayed = restoreRows(rows, true)
   }
 
   function showPlaceholder(summary) {
     var key = "placeholder" + nextKey()
-    if (!reserveLive(key)) return
+    if (!reserveLive(key)) return ""
     var row = Store.normalise({ key: key, app: "karchy-action", summary: summary, glyph: Icons.glyph("notify.bell"),
                                 urgency: NotificationUrgency.Low, ts: Date.now() / 1000 })
     row.duration = lowDuration
     row.restored = true
     showRow(row)
+    return key
   }
 
   // ------------------------------------------------------------- IPC
@@ -1702,7 +1716,7 @@ Item {
       return service.startKeyboard() ? "on" : "none"
     }
 
-    // Put the last few back on screen.
+    // Put the last few back on screen, or take them away again.
     function showHistory(): string { service.replayHistory(); return "ok" }
 
     // Take cards off the screen by summary substring, used by the first-run
