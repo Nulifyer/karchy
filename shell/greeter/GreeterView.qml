@@ -59,7 +59,7 @@ Item {
   readonly property string caption: failure.length > 0 && !busy ? failure
     : phase === "checking" ? Commons.I18n.t("greeter.checking")
     : phase === "starting" ? Commons.I18n.t("greeter.starting")
-    : Commons.I18n.t("greeter.enterPassword")
+    : Commons.I18n.t("password.enter")
 
   function focusPassword() {
     if (passwordInput.enabled) passwordInput.forceActiveFocus()
@@ -193,7 +193,7 @@ Item {
       textSize: root.captionSize
       Accessible.name: root.user
         ? Commons.I18n.t("greeter.passwordFor").arg(root.user.label)
-        : Commons.I18n.t("greeter.enterPassword")
+        : Commons.I18n.t("password.enter")
       Accessible.description: root.caption
 
       onTextChanged: root.passwordEdited(text)

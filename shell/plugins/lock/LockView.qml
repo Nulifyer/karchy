@@ -23,7 +23,7 @@ Item {
   property bool clockTwelveHour: false
   property date now: new Date()
 
-  readonly property string placeholderText: Commons.I18n.t("lock.enterPassword")
+  readonly property string placeholderText: Commons.I18n.t("password.enter")
   readonly property int fieldWidth: 381
   readonly property int fieldHeight: 67
   readonly property int outlineThickness: 3
@@ -227,7 +227,6 @@ Item {
         color: root.authenticatingPassword ? Commons.Color.lock.text : (root.failureMessage.length > 0 ? Commons.Color.lock.textError : Commons.Color.lock.placeholder)
         font.family: Style.font.family
         font.pixelSize: root.fieldFontSize
-        font.italic: !root.authenticatingPassword && root.failureMessage.length > 0
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight

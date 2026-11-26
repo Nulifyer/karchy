@@ -189,7 +189,7 @@ ShellRoot {
     }
 
     function onAuthFailure(message) {
-      root.fail(root.pamNotes.length > 0 ? root.pamNotes.join(" ") : Commons.I18n.t("greeter.wrongPassword"))
+      root.fail(root.pamNotes.length > 0 ? root.pamNotes.join(" ") : Commons.I18n.t("password.wrong"))
     }
 
     function onReadyToLaunch() {
@@ -233,7 +233,7 @@ ShellRoot {
     onTriggered: {
       if (root.pendingPassword === "karchy-test") { root.phase = "starting"; root.queuedPassword = ""; root.passwordText = "" }
       else if (root.pendingPassword === "locked") root.fail("The account is locked due to 10 failed logins. (2 minutes left to unlock)")
-      else root.fail(Commons.I18n.t("greeter.wrongPassword"))
+      else root.fail(Commons.I18n.t("password.wrong"))
     }
   }
 

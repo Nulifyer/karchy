@@ -496,7 +496,7 @@ Item {
     enteredPassword = ""
     pendingPassword = ""
     failedAttempts += 1
-    failureMessage = I18n.t("lock.authenticationFailed").arg(I18n.formatNumber(failedAttempts))
+    failureMessage = I18n.t("password.wrong")
     runWake()
   }
 
