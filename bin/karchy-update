@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Preview and install all updates: karchy, system packages and AUR, with one password
-# karchy:args=[-y | --plan]
+# karchy:args=[-y | --plan | --confirmed <checked> | --status | --focus]
 
 # karchy is delivered as pacman packages (D-51, D-61). An update:
 #   1. checks without root (a copy of pacman's databases, paru for AUR, the
@@ -31,19 +31,73 @@
 # available karchy release, every change with its kind (karchy, app, system,
 # aur) and whether it needs a restart, the download size, and Arch news since
 # the last update. It installs nothing and takes no lock. When the
-# repositories can't be reached, the JSON's "error" says so.
+# repositories can't be reached, the JSON's "error" says so and "details"
+# has what the check printed. The plan is also kept in
+# ~/.local/state/karchy/update-plan.json for --confirmed.
+#
+# --confirmed <checked> is Install in the Updates window (D-194): the person
+# has read that plan (its "checked" time) and chosen Install, so the update
+# doesn't ask again. It checks once more against the window's copy of the
+# databases (only what changed since is fetched) and, when the plan is the
+# same, goes on to the password; when it changed, it says what changed and
+# asks. paru's review of AUR build files and the restart question stay.
+#
+# While it runs, $XDG_RUNTIME_DIR/karchy/update.json says so, for the Updates
+# window: the step, the terminal it runs in, and at the end the result
+# (done, failed or cancelled, whether a restart finishes it). --status
+# prints it ({"state":"none"} when there is none, and "stopped" for a run
+# that ended without saying so). --focus brings the running update's
+# terminal forward. From the password on it holds a block inhibitor for
+# shutdown and sleep (karchy-system-installing), so the power menu asks
+# before stopping it.
+#
+# Exit status: 0 done or nothing to do, 130 cancelled (Not now, Esc, Ctrl+C,
+# or another update already running, which is brought forward), 1 failed.
 
 set -euo pipefail
 
 assume_yes=false
 plan_only=false
+confirmed=""
 case ${1:-} in
   -y) assume_yes=true ;;
   --plan) plan_only=true ;;
+  --confirmed)
+    confirmed=${2:-}
+    [[ -n $confirmed ]] || { echo "Usage: karchy-update --confirmed <checked>" >&2; exit 2; }
+    ;;
+  --status | --focus) ;;
+  "") ;;
+  *) echo "Usage: karchy-update [-y | --plan | --confirmed <checked> | --status | --focus]" >&2; exit 2 ;;
 esac
 
 state_dir="${XDG_STATE_HOME:-$HOME/.local/state}/karchy"
 mkdir -p "$state_dir"
+run_state="${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy/update.json"
+saved_plan="$state_dir/update-plan.json"
+
+# The run in progress, or the last one's result. A run that was killed
+# without a word (its terminal closed under it) reads as stopped.
+read_status() {
+  local json pid
+  json=$(jq -c . "$run_state" 2>/dev/null) || { echo '{"state":"none"}'; return; }
+  if [[ $(jq -r .state <<<"$json") == running ]]; then
+    pid=$(jq -r '.pid // 0' <<<"$json")
+    if ! kill -0 "$pid" 2>/dev/null; then
+      json=$(jq -c '.state = "stopped"' <<<"$json")
+    fi
+  fi
+  echo "$json"
+}
+
+case ${1:-} in
+  --status) read_status; exit 0 ;;
+  --focus)
+    key=$(read_status | jq -r 'select(.state == "running") | .terminal // empty')
+    [[ -n $key ]] && karchy-launch-floating-terminal-with-presentation --focus "$key"
+    exit
+    ;;
+esac
 
 # --plan: the JSON goes to the caller's stdout (fd 3); the terminal's report
 # goes nowhere.
@@ -64,20 +118,96 @@ good() { printf '      %s✓%s %s\n' "$green" "$reset" "$*"; }
 warn() { printf '      %s!%s %s\n' "$yellow" "$reset" "$*"; }
 fail() { printf '\n%s✗ %s%s\n' "$red$bold" "$*" "$reset" >&2; }
 
-# Names the step that failed, since an early one may print nothing itself.
+# Names the step that failed, since an early one may print nothing itself,
+# and says whether anything was changed: pacman logs "transaction started"
+# before it changes a package (A-7 of the 2026-11-25 review).
 failed_command=""
-trap 'fail "The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Fix the cause and run karchy update again. Snapshots from before the update are in the boot menu."' ERR
+failed_reason=""
+log_start=$(wc -l </var/log/pacman.log 2>/dev/null || echo 0)
+transaction_started() {
+  tail -n +"$((log_start + 1))" /var/log/pacman.log 2>/dev/null | grep -q '\[ALPM\] transaction started'
+}
+# NetworkManager's own check: "none" is no network, "limited" no internet.
+network_down() {
+  local state
+  state=$(timeout 10 nmcli -t networking connectivity check 2>/dev/null) || return 1
+  [[ $state == none || $state == limited ]]
+}
+on_error() {
+  local message
+  if [[ $failed_reason == network ]] && ! transaction_started; then
+    message="The network went away. Nothing was changed. Run karchy update again when you're back online."
+  elif [[ $failed_reason == network ]]; then
+    message="The network went away during the update. What was installed before stays; run karchy update again when you're back online to finish."
+  elif transaction_started; then
+    message="The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Some packages may already be updated; snapshots from before the update are in the boot menu. Fix the cause and run karchy update again."
+  else
+    message="The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Nothing was changed. Fix the cause and run karchy update again."
+  fi
+  fail "$message"
+  run_result=failed run_message=$message
+  write_state
+}
+trap on_error ERR
 
 # ---------------------------------------------------------------------- lock
 # /run/lock/karchy-update is created world-writable at boot (tmpfiles.d) and
 # shared with the weekly mirror ranking; the state-dir lock is a fallback.
 if [[ $plan_only != "true" ]]; then
   { exec {lock_fd}>"/run/lock/karchy-update"; } 2>/dev/null || exec {lock_fd}>"$state_dir/update.lock"
-  flock -n "$lock_fd" || {
-    fail "Another update is running."
-    exit 1
-  }
+  if ! flock -n "$lock_fd"; then
+    if [[ $(read_status | jq -r .state) == running ]]; then
+      # Not a failure: the update asked for is running. Its terminal comes
+      # forward and this one closes.
+      note "An update is already running in another window."
+      karchy-update --focus >/dev/null 2>&1 || true
+      exit 130
+    fi
+    note "Waiting for karchy's mirror ranking to finish…"
+    flock "$lock_fd"
+  fi
 fi
+
+# ------------------------------------------------------------------ run state
+# What the Updates window shows while this runs (update.json, above).
+run_step="Checking for updates" run_result="" run_message="" run_restart=false
+run_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+write_state() {
+  [[ $plan_only != "true" ]] || return 0
+  local tmp
+  mkdir -p "${run_state%/*}" 2>/dev/null || return 0
+  tmp=$(mktemp "$run_state.XXXXXX" 2>/dev/null) || return 0
+  jq -n --argjson pid "$$" --arg terminal "${KARCHY_TERMINAL_KEY:-}" \
+    --arg state "${run_result:-running}" --arg step "$run_step" --arg message "$run_message" \
+    --arg started "$run_started" --arg before "${before:-}" --arg after "${after:-}" \
+    --argjson restart "$run_restart" \
+    --arg finished "$([[ -n $run_result ]] && date -u +%Y-%m-%dT%H:%M:%SZ)" \
+    '{state: $state, pid: $pid, terminal: $terminal, step: $step, message: $message,
+      started: $started, finished: $finished, before: $before, after: $after, restart: $restart}' >"$tmp" 2>/dev/null &&
+    mv "$tmp" "$run_state" || rm -f "$tmp"
+}
+step_state() {
+  run_step=$1
+  write_state
+}
+keepalive=""
+# The result, when the run didn't name it itself: 130 is a cancel, a closed
+# terminal (SIGHUP, 129) stops it.
+finish() {
+  local code=$1
+  [[ -z $keepalive ]] || kill "$keepalive" 2>/dev/null || true
+  if [[ -z $run_result ]]; then
+    case $code in
+      0) run_result="done" ;;
+      130) run_result=cancelled ;;
+      129) run_result=stopped run_message="The update's window was closed before it finished." ;;
+      *) run_result=failed ;;
+    esac
+  fi
+  write_state
+}
+[[ $plan_only == "true" ]] || trap 'finish $?' EXIT
+step_state "Checking for updates"
 
 # A missing file (a dev checkout has no release file) reads as unknown.
 release_version() {
@@ -100,7 +230,7 @@ notes_url() {
 # --plan's output. Globals: before, latest, channel, size, changes (name, new,
 # old), news_tsv (date, title), and the classifiers below.
 emit_plan() {
-  local error=${1:-} items
+  local error=${1:-} details=${2:-} items
   items=$(
     while IFS=$'\t' read -r name new old; do
       [[ -n $name ]] || continue
@@ -119,15 +249,17 @@ emit_plan() {
         restart: (.[5] == "1"), label: .[6]}]'
   )
   jq -n --arg channel "$channel" --arg installed "$before" --arg available "$latest" \
-    --arg notes "$(notes_url "$latest")" --arg size "${size:-}" --arg error "$error" \
+    --arg notes "$(notes_url "$latest")" --arg size "${size:-}" --arg error "$error" --arg details "$details" \
     --arg checked "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson changes "${items:-[]}" \
     --argjson news "$(jq -Rn '[inputs | select(length > 0) | split("\t") | {date: .[0], title: .[1]}]' <<<"${news_tsv:-}")" \
     --argjson retire "$(jq -n '$ARGS.positional' --args "${retire_remove[@]}")" \
     --argjson keep "$(jq -n '$ARGS.positional' --args "${retire_keep[@]}")" \
     '{checked: $checked, channel: $channel, release: {installed: $installed, available: $available, notes: $notes},
-      size: $size, error: $error, changes: $changes, news: $news,
+      size: $size, error: $error, details: $details, changes: $changes, news: $news,
       retired: {remove: $retire, keep: $keep},
-      restart: ($changes | any(.restart))}' >&3
+      restart: ($changes | any(.restart))}' | tee "$saved_plan.tmp" >&3
+  # What the window showed, for --confirmed; a failed check keeps the last.
+  if [[ -z $error ]]; then mv "$saved_plan.tmp" "$saved_plan"; else rm -f "$saved_plan.tmp"; fi
 }
 
 printf '%skarchy update%s  %s%s, %s channel%s\n' "$bold" "$reset" "$dim" "${before:-unknown}" "${channel:-unknown}" "$reset"
@@ -135,17 +267,48 @@ printf '%skarchy update%s  %s%s, %s channel%s\n' "$bold" "$reset" "$dim" "${befo
 # ------------------------------------------------------------ 1. check, no root
 step 1 "Checking for updates"
 db="${TMPDIR:-/tmp}/karchy-update-db-$UID"
-# A plan reads its own copy, so it never races an update's.
-[[ $plan_only == "true" ]] && db+="-plan"
+# A plan reads its own copy, so it never races an update's. Install in the
+# Updates window reads that same copy: it is minutes old at most, so the sync
+# fetches only what changed since.
+[[ $plan_only == "true" || -n $confirmed ]] && db+="-plan"
 latest="" size="" changes="" news_tsv=""
+
+# Another install (Quick install, pacman in a terminal) holds pacman's lock:
+# wait for it here, before anything is asked, and say what it is.
+wait_for_installs() {
+  local what
+  if what=$(karchy-system-installing list --packages 2>/dev/null); then
+    step_state "Waiting for another install to finish"
+    note "Waiting for another install to finish: $(head -n 1 <<<"$what")…"
+    karchy-system-installing wait --packages
+    good "It finished"
+  fi
+  if [[ -e /var/lib/pacman/db.lck ]] && ! pgrep -x pacman >/dev/null; then
+    fail "pacman's lock file is left from an install that stopped (/var/lib/pacman/db.lck). Nothing is installing now, so remove it: sudo rm /var/lib/pacman/db.lck, then run karchy update again."
+    run_result=failed run_message="pacman's lock file is left from an install that stopped. Remove /var/lib/pacman/db.lck, then try again."
+    exit 1
+  fi
+}
+[[ $plan_only == "true" ]] || wait_for_installs
+
 rc=0
-repo_updates=$(CHECKUPDATES_DB="$db" checkupdates 2>/dev/null) || rc=$?
+check_errors=$(mktemp)
+repo_updates=$(CHECKUPDATES_DB="$db" checkupdates 2>"$check_errors") || rc=$?
+check_details=$(head -c 4000 "$check_errors")
+rm -f "$check_errors"
 if ((rc != 0 && rc != 2)); then
+  if network_down; then
+    check_message="Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
+  else
+    check_message="Couldn't reach the package repositories. Check the network and try again."
+  fi
   if [[ $plan_only == "true" ]]; then
-    emit_plan "Couldn't reach the package repositories. Check the network and try again."
+    emit_plan "$check_message" "$check_details"
     exit 0
   fi
-  fail "Couldn't reach the package repositories. Check the network and try again."
+  [[ -z $check_details ]] || note "$check_details"
+  fail "$check_message"
+  run_result=failed run_message=$check_message
   exit 1
 fi
 aur_updates=$(paru -Qua 2>/dev/null || true)
@@ -175,6 +338,7 @@ if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
     exit 0
   fi
   good "Everything is up to date."
+  run_result="done" run_message="Everything was already up to date."
   # A feature added or removed since the last run gains or loses its skill,
   # and an agent's skills folder is brought into ~/.agents/skills.
   while read -r line; do
@@ -335,13 +499,58 @@ if [[ $plan_only == "true" ]]; then
   emit_plan
   exit 0
 fi
-if [[ -n $news_tsv ]]; then
+# The window showed the news already.
+if [[ -n $news_tsv && -z $confirmed ]]; then
   printf '\n      %sArch news since your last update%s (read before updating: https://archlinux.org/news/)\n' "$yellow$bold" "$reset"
   while IFS=$'\t' read -r date title; do printf '        %s  %s\n' "$date" "$title"; done <<<"$news_tsv"
 fi
 
+# What differs from the plan the Updates window showed (--confirmed): one
+# line each, nothing when it is the same. name<TAB>new for each change and
+# removal, compared as sets.
+plan_lines() {
+  {
+    printf '%s\n' "$changes" | cut -f1,2
+    printf '%s\tremoved\n' "${retire_remove[@]}"
+  } | awk -F'\t' 'NF && $1 != ""' | sort -u
+}
+plan_difference() {
+  local shown now
+  [[ $(jq -r '.checked // ""' "$saved_plan" 2>/dev/null) == "$confirmed" ]] || {
+    echo "The list the Updates window showed is gone; here is the list as it is now."
+    return
+  }
+  shown=$(jq -r '(.changes[] | [.name, .new] | @tsv), ((.retired.remove // [])[] | [., "removed"] | @tsv)' "$saved_plan" | sort -u)
+  now=$(plan_lines)
+  [[ $shown != "$now" ]] || return 0
+  join -t $'\t' -a1 -a2 -e '' -o 0,1.2,2.2 <(printf '%s\n' "$shown") <(printf '%s\n' "$now") |
+    while IFS=$'\t' read -r name was is; do
+      [[ $was != "$is" ]] || continue
+      if [[ -z $was ]]; then
+        echo "New since the check: $name ${is/removed/(removed)}"
+      elif [[ -z $is ]]; then
+        echo "No longer part of the update: $name"
+      else
+        echo "$name: now $is (the check found $was)"
+      fi
+    done
+}
+
 # --------------------------------------------------- 2. approve, password once
-if [[ $assume_yes != "true" ]]; then
+ask=true
+[[ $assume_yes == "true" ]] && ask=false
+if [[ -n $confirmed ]]; then
+  difference=$(plan_difference)
+  if [[ -z $difference ]]; then
+    ask=false
+  else
+    printf '\n'
+    warn "Since the Updates window checked, the list changed:"
+    sed 's/^/        /' <<<"$difference"
+  fi
+fi
+if [[ $ask == "true" ]]; then
+  step_state "Waiting for your answer"
   source karchy-restart-gum 2>/dev/null || true
   while :; do
     echo
@@ -350,19 +559,44 @@ if [[ $assume_yes != "true" ]]; then
     case "$choice" in
       Update) break ;;
       "Show details") show_details ;;
-      *) note "Nothing was changed."; exit 0 ;;
+      # Declined or Esc: the window closes (130, AGENTS.md).
+      *) note "Nothing was changed."; exit 130 ;;
     esac
   done
 fi
 
-if ! sudo -v; then
+# The password once. Its prompt closed (Ctrl+C, or Enter on an empty
+# password) is a cancel; sudo's own three wrong tries are a failure.
+step_state "Waiting for your password"
+sudo_errors=$(mktemp)
+if ! LC_MESSAGES=C sudo -v 2> >(tee "$sudo_errors" >&2); then
+  wait 2>/dev/null || true
   note "Nothing was changed."
-  exit 1
+  if grep -q "incorrect password attempt" "$sudo_errors"; then
+    rm -f "$sudo_errors"
+    run_result=failed run_message="The password was wrong three times. Nothing was changed."
+    exit 1
+  fi
+  rm -f "$sudo_errors"
+  exit 130
 fi
+rm -f "$sudo_errors"
 # Keep the password for the rest of the run (pacman, paru, hooks).
 ( while sleep 50; do kill -0 $$ 2>/dev/null || exit 0; sudo -n -v 2>/dev/null || exit 0; done ) &
 keepalive=$!
-trap 'kill "$keepalive" 2>/dev/null || true' EXIT
+
+# An install that started while the question was open goes first.
+wait_for_installs
+# A restart, shut down or sleep now would stop the update partway: logind
+# refuses one that doesn't ignore this, and the power menu asks first.
+exec {inhibit_fd}> >(exec karchy-system-installing hold "Installing updates" >/dev/null 2>&1)
+# What decides, after the packages, whether the shell restarts (A-18): its
+# own files, and Quickshell and Qt, which the running shell has loaded.
+shell_files() {
+  find "${KARCHY_PATH:-/usr/share/karchy}/shell" -type f -print0 2>/dev/null | sort -z | xargs -0 cksum 2>/dev/null | cksum
+  pacman -Q quickshell qt6-base qt6-declarative qt6-wayland 2>/dev/null || true
+}
+shell_before=$(shell_files)
 
 # pacman for the two steps that download, with a way round a mirror caught in
 # the middle of a sync. pacman tries the next mirror when one lacks a package,
@@ -375,6 +609,12 @@ trap 'kill "$keepalive" 2>/dev/null || true' EXIT
 pacman_sync() {
   local out conf try
   sudo pacman --color auto "$@" && return 0
+  # No network: no mirror will do better, and the message says so.
+  if network_down; then
+    failed_command="sudo pacman $*"
+    failed_reason=network
+    return 1
+  fi
   out=$(mktemp)
   conf=""
   for ((try = 1; try <= 5; try++)); do
@@ -393,6 +633,11 @@ pacman_sync() {
     fi
   done
   [[ -z $conf ]] || sudo rm -rf "${conf%/*}"
+  # Every download refused by name resolution or connection: the network.
+  if grep -qE "Could not resolve host|Couldn't resolve host|Failed to connect|Network is unreachable|Resolving timed out" "$out" &&
+    ! grep -qE "error: failed retrieving file .* \(HTTP|returned error: 4" "$out"; then
+    failed_reason=network
+  fi
   rm -f "$out"
   # For the message of the trap above, which would name "return 1".
   failed_command="sudo pacman $*"
@@ -401,6 +646,7 @@ pacman_sync() {
 
 # ----------------------------------------------------------------- 3. keyrings
 step 2 "Signing keys"
+step_state "Signing keys"
 mapfile -t keyrings < <(awk '{ print $1 }' <<<"$repo_updates" | grep -E '^(archlinux|cachyos|omarchy|karchy)-keyring$' || true)
 if ((${#keyrings[@]} > 0)); then
   pacman_sync -Sy --needed --noconfirm "${keyrings[@]}"
@@ -411,6 +657,7 @@ fi
 
 # ---------------------------------------------------------- 4. system packages
 step 3 "System packages"
+step_state "System packages"
 if [[ -n $repo_updates ]]; then
   note "snapper takes a snapshot before and after; both appear in the boot menu"
   log_lines=$(wc -l </var/log/pacman.log 2>/dev/null || echo 0)
@@ -453,6 +700,7 @@ fi
 
 # ------------------------------------------------------------- 5. AUR packages
 step 4 "AUR packages"
+step_state "AUR packages"
 if [[ -n $aur_updates ]]; then
   if [[ $assume_yes == "true" ]]; then
     paru --color auto -Sua --noconfirm --skipreview
@@ -469,6 +717,7 @@ fi
 
 # ----------------------------------------------------- 6. config files, desktop
 step 5 "Config files"
+step_state "Config files"
 # Config files that an update could not replace because they were changed
 # here: pacman leaves the new version beside them as .pacnew (or keeps the old
 # one as .pacsave). Merging them is a person's call, so say so.
@@ -482,12 +731,13 @@ if ((${#pacnew[@]} > 0)); then
     note "Review them with: DIFFPROG='diff -u' pacdiff -s"
   fi
   karchy-notification-send -g config "Config files to review" \
-    "${#pacnew[@]} updated config file(s) are waiting beside your changed ones. Run: pacdiff -s" || true
+    "${#pacnew[@]} updated config file(s) are waiting beside your changed ones. Run: pacdiff -s" {inhibit_fd}>&- || true
 else
   good "No config files to review"
 fi
 
 step 6 "Desktop"
+step_state "Desktop"
 # Migrations (karchy-migrate): one that fails is reported and tried again at
 # the next update; the update itself carries on.
 failed_migrations=()
@@ -501,7 +751,7 @@ while read -r result name; do
 done < <(karchy-migrate run || true)
 if ((${#failed_migrations[@]} > 0)); then
   karchy-notification-send -u critical -g update "An update step failed" \
-    "${#failed_migrations[@]} karchy migration(s) failed and will run again at the next update. Logs: $state_dir/migrations" || true
+    "${#failed_migrations[@]} karchy migration(s) failed and will run again at the next update. Logs: $state_dir/migrations" {inhibit_fd}>&- || true
 fi
 # Agent skills (karchy-agent-skills): a feature package this update added or
 # removed gains or loses its skill in the user's agent folders, and an
@@ -512,20 +762,27 @@ while read -r line; do
   note "agent skills: $line"
   [[ $line == "brought "* ]] && agent_skills_moved+=("$line")
 done < <(karchy-agent-skills --move 2>&1 || true)
-if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  karchy-reload-desktop
+# The shell restarts only when what it runs changed: a restart closes the
+# karchy windows that are open (they come back, karchy-restart-shell), so an
+# update of other packages leaves them be (A-18). Hyprland reloads its own
+# configuration after a karchy package (the reload-guard pacman hook).
+if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  good "Done (no desktop session to reload)"
+elif [[ $(shell_files) != "$shell_before" ]]; then
+  karchy-reload-desktop {inhibit_fd}>&-
   good "Desktop reloaded"
 else
-  good "Done (no desktop session to reload)"
+  good "Nothing on the desktop to reload"
 fi
 # The user's own post-update hook (~/.config/karchy/hooks/post-update and
 # post-update.d/), as Omarchy runs it: as the user, with no arguments, after
 # the packages, migrations and reload, while sudo still holds the password so
 # a hook that calls sudo isn't asked again. A failing hook is reported and
 # doesn't fail the update.
-karchy-hook post-update || true
+karchy-hook post-update {inhibit_fd}>&- || true
 kill "$keepalive" 2>/dev/null || true
-karchy-update-check --quiet >/dev/null 2>&1 || true
+# Also takes back "karchy … is available" now that it is installed.
+karchy-update-check --quiet {inhibit_fd}>&- >/dev/null 2>&1 || true
 date +%s >"$state_dir/last-update"
 
 # ------------------------------------------------------------------- summary
@@ -554,6 +811,17 @@ if ((${#orphans[@]} > 0)); then
 fi
 # The running kernel's modules are gone once its package was replaced.
 if [[ ! -d /usr/lib/modules/$(uname -r) ]] || [[ $needs_restart == "true" ]]; then
+  run_restart=true
+fi
+run_result="done"
+if ((${#failed_migrations[@]} > 0)); then
+  run_message="Installed, but ${#failed_migrations[@]} migration(s) failed; they run again at the next update."
+fi
+write_state
+# Everything is written: a restart from here on stops nothing (one that
+# waited for this update starts now).
+exec {inhibit_fd}>&-
+if [[ $run_restart == "true" ]]; then
   echo
   if [[ $assume_yes != "true" ]] && karchy-gum confirm --affirmative "Restart now" --negative "Later" "Restart to finish the update?"; then
     systemctl reboot

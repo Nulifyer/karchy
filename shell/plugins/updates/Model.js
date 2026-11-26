@@ -118,3 +118,50 @@ function versionPair(oldVersion, newVersion) {
   if (a === b) return { old: String(oldVersion || ""), next: String(newVersion || ""), tails: true }
   return { old: a, next: b, tails: false }
 }
+
+// `karchy-update --status` and $XDG_RUNTIME_DIR/karchy/update.json: the
+// update running now, or the last one's result (bin/karchy-update).
+// { state: running|done|failed|cancelled|stopped|none, step, message,
+//   terminal, started, finished, before, after, restart }
+function parseRun(text) {
+  try {
+    var run = JSON.parse(text)
+    if (run && typeof run === "object" && typeof run.state === "string") return run
+  } catch (e) {}
+  return { state: "none" }
+}
+
+// What the page says about the run: null for nothing to say, else
+// { kind, text, action } with action "show" (bring the terminal forward) or
+// "restart". A finished run is told for half an hour; one that needs a
+// restart until the restart, which clears the file.
+function runMessage(run, now) {
+  if (!run) return null
+  if (run.state === "running") {
+    if (run.step === "Waiting for your password")
+      return { kind: "info", text: "Installing updates: the terminal is waiting for your password.", action: "show" }
+    if (run.step === "Waiting for your answer")
+      return { kind: "info", text: "Installing updates: the terminal is waiting for your answer.", action: "show" }
+    if (run.step === "Waiting for another install to finish")
+      return { kind: "info", text: "Installing updates: waiting for another install to finish first.", action: "show" }
+    return { kind: "info", text: "Installing updates" + (run.step ? ": " + run.step.toLowerCase() : "") + "… Keep the computer on.", action: "show" }
+  }
+  var finished = Date.parse(run.finished || "")
+  var recent = !isNaN(finished) && now - finished < 30 * 60000
+  if (run.state === "done" && run.restart)
+    return { kind: "warning", text: "Restart to finish installing the updates.", action: "restart" }
+  if (!recent) return null
+  if (run.state === "done" && run.message && run.message.indexOf("Installed, but") === 0)
+    return { kind: "warning", text: run.message, action: "" }
+  if (run.state === "done" && run.before && run.after && run.before !== run.after) {
+    var pair = versionPair(run.before, run.after)
+    return { kind: "info", text: "Updates installed " + ago(run.finished, now) + ": karchy " + pair.old + " → " + pair.next + ".", action: "" }
+  }
+  if (run.state === "done" && run.message === "")
+    return { kind: "info", text: "Updates installed " + ago(run.finished, now) + ".", action: "" }
+  if (run.state === "failed")
+    return { kind: "error", text: run.message || "The update stopped before it finished. Its terminal says why.", action: "" }
+  if (run.state === "stopped")
+    return { kind: "warning", text: run.message || "The update stopped before it finished.", action: "" }
+  return null
+}

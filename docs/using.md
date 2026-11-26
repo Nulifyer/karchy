@@ -87,8 +87,10 @@ In a terminal, `pacman` and `paru` work as on any Arch system.
 Open the Updates window (menu › Update, or the bar's update icon) and press **Install**, or run `karchy update` in a terminal.
 
 1. karchy first shows what would change: each package with its old and new version, the download size, whether a restart is needed, and Arch's news since your last update.
-2. Nothing is installed until you agree.
-3. One pass updates karchy, the system packages and your AUR packages, with a snapshot before and after.
+2. Nothing is installed until you agree. Install in the Updates window is that agreement: the terminal asks for your password and goes on, and says so if the list changed since the window checked.
+3. One pass updates karchy, the system packages and your AUR packages, with a snapshot before and after. The Updates window shows how it is going, and at the end how it went.
+
+While an update or an install from Quick install runs, Restart, Shut down, Log Out, Suspend and Hibernate ask first: when it's done, now anyway, or cancel.
 
 If an update breaks something, start the snapshot from before it: see [An update broke the system](recovery.md#an-update-broke-the-system).
 

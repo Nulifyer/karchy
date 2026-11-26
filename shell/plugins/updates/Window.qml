@@ -14,10 +14,16 @@ import "Model.js" as Model
 // menu (Update), Settings › About and `karchy updates`.
 //
 // It checks with `karchy-update --plan` (no root, nothing installed) when it
-// opens and on Check now (F5). Install runs `karchy update` in the floating
-// terminal, which keeps the password prompt, AUR build review, config merges
-// and the restart question where they work today; the window closes then.
-// Switching channel runs `karchy channel set` the same way, after asking.
+// opens and on Check now (F5). Install runs `karchy-update --confirmed
+// <checked>` in the floating terminal (D-194): no second check and question
+// there, only the password, AUR build review, config merges and the restart
+// question. The window stays open and follows the run through
+// $XDG_RUNTIME_DIR/karchy/update.json, whoever started it (the notification,
+// the menu, a terminal): while it runs there is no Install or Check, a line
+// says what it is doing with a way to its terminal, and at the end it says
+// how it went (a restart to finish, a failure) and checks again. A failed
+// check keeps the list it had. Switching channel runs `karchy channel set`
+// in the terminal, after asking.
 //
 // Page: a PageHeader with the release, channel and check time, Check now and
 // the one primary action; then Arch news (read before updating), karchy,
@@ -38,6 +44,14 @@ Item {
 
   property var plan: null
   property bool checking: false
+  // The last check's failure, beside the list it leaves standing.
+  property var checkError: null
+  // The update running now, or the last one's result (Model.parseRun).
+  property var run: ({ state: "none" })
+  readonly property bool updating: run.state === "running" || launching
+  // Install pressed, the terminal not yet started.
+  property bool launching: false
+  readonly property var runNote: Model.runMessage(run, now)
   property double now: Date.now()
   // Channels with a release, from `karchy channel available`.
   property var channels: []
@@ -47,7 +61,7 @@ Item {
   property var pendingConfirm: null
 
   readonly property string channel: plan && plan.channel ? plan.channel : ""
-  readonly property bool hasError: plan !== null && !!plan.error
+  readonly property bool hasError: checkError !== null
   readonly property int total: Model.count(plan)
   readonly property var karchyChanges: Model.ofKind(plan, "karchy")
   readonly property var appChanges: Model.apps(plan)
@@ -67,7 +81,11 @@ Item {
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) {}
     root.opened = true
     root.showAllSystem = false
+    root.now = Date.now()
     if (payload && payload.section === "firmware") revealFirmware.restart()
+    // An update started elsewhere, or one that was killed: the file says
+    // running either way, so ask the command, which knows.
+    statusProc.running = true
     // A check a minute old is still the answer; otherwise check again.
     if (!root.plan || root.hasError || Date.now() - Date.parse(root.plan.checked || "") > 60000) root.check()
     if (root.channels.length === 0) channelsProc.running = true
@@ -82,16 +100,38 @@ Item {
   }
 
   function check() {
-    if (planProc.running) return
+    // During an update the list is what it is installing.
+    if (planProc.running || root.updating) return
     root.checking = true
     planProc.running = true
   }
 
+  // The plan on the page is the one agreed to: the terminal installs it
+  // without asking again, and says so if it changed since (D-194).
   function install() {
-    if (root.total === 0) return
-    // Detached: the update reloads the shell, which ends its own children.
-    Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-update"])
-    root.close()
+    if (root.total === 0 || root.updating || root.hasError || !root.plan.checked) return
+    root.launching = true
+    launchTimeout.restart()
+    // Detached: the update can restart the shell, which ends its own children.
+    Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation",
+      "karchy-update", "--confirmed", root.plan.checked])
+  }
+
+  function runAction(action) {
+    if (action === "show") Quickshell.execDetached(["karchy-update", "--focus"])
+    else if (action === "restart") Quickshell.execDetached(["karchy-system", "reboot"])
+  }
+
+  function setRun(next) {
+    var wasRunning = root.run.state === "running"
+    root.run = next
+    root.now = Date.now()
+    if (next.state === "running") root.launching = false
+    // Done (or stopped): the list on the page is history now.
+    if (wasRunning && next.state !== "running" && root.opened) {
+      root.launching = false
+      root.check()
+    }
   }
 
   function askSwitch(to) {
@@ -108,18 +148,50 @@ Item {
     command: ["karchy-update", "--plan"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: {
-        root.plan = Model.parse(text)
-        root.checking = false
-        root.now = Date.now()
-      }
+      onStreamFinished: root.takeCheck(Model.parse(text))
     }
     onExited: function(code) {
-      if (code !== 0 && root.checking) {
-        root.plan = { error: "The update check stopped before it finished.", changes: [], news: [], release: {} }
-        root.checking = false
-      }
+      if (code !== 0 && root.checking)
+        root.takeCheck({ error: "The update check stopped before it finished.", changes: [], news: [], release: {} })
     }
+  }
+
+  // A failed check says so and leaves the last good list where it was.
+  function takeCheck(next) {
+    root.checking = false
+    root.now = Date.now()
+    if (next.error) {
+      root.checkError = { error: next.error, details: next.details || "" }
+      if (!root.plan || root.plan.error) root.plan = next
+    } else {
+      root.checkError = null
+      root.plan = next
+    }
+  }
+
+  Process {
+    id: statusProc
+    command: ["karchy-update", "--status"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.setRun(Model.parseRun(text))
+    }
+  }
+
+  // Follows the run as it writes each step and its result.
+  FileView {
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/karchy/update.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: if (root.opened) root.setRun(Model.parseRun(text()))
+  }
+
+  // The terminal didn't start the update (a command it couldn't run).
+  Timer {
+    id: launchTimeout
+    interval: 20000
+    onTriggered: root.launching = false
   }
 
   // Firmware updates come through fwupd, which needs UEFI firmware to talk
@@ -316,27 +388,34 @@ Item {
           var parts = []
           if (root.plan && root.plan.release.installed) parts.push("karchy " + Model.shortVersion(root.plan.release.installed))
           if (root.channel !== "") parts.push(root.channel + " channel")
-          if (root.checking) parts.push("checking…")
+          if (root.updating) parts.push("installing…")
+          else if (root.checking) parts.push("checking…")
+          else if (root.hasError) parts.push("couldn't check")
           else if (root.plan && root.plan.checked) parts.push("checked " + Model.ago(root.plan.checked, root.now))
           return Model.statusLine(parts)
         }
-        explanation: "Install runs karchy update in a terminal: it asks for your password once, takes a snapshot before and after (both appear in the boot menu), lets you review AUR build files, and offers a restart when the kernel or drivers changed."
+        explanation: "Install runs karchy update in a terminal: it asks for your password once, takes a snapshot before and after (both appear in the boot menu), lets you review AUR build files, and offers a restart when the kernel or drivers changed. This window shows how it is going."
 
         Button {
           id: checkButton
           focusable: true
+          // The icon is where the spinner goes, so the label stays (D-181).
+          iconText: Icons.glyph("ui.refresh")
           text: "Check now"
           tooltipText: "Check for updates again (F5)"
           busy: root.checking
+          enabled: !root.updating
           onClicked: root.check()
         }
         Button {
           id: primaryButton
           // Nothing to install: the page says so instead.
-          visible: root.total > 0
+          visible: root.total > 0 && !root.hasError
           focusable: true
           variant: "primary"
+          iconText: Icons.glyph("package.install")
           text: Model.installLabel(root.plan)
+          busy: root.updating
           enabled: !root.checking
           onClicked: root.install()
         }
@@ -360,13 +439,24 @@ Item {
           width: Math.min(content.width - root.pagePadding * 2, Style.spacing.pageMaxWidth)
           spacing: Style.spacing.xxl
 
+          // The update running now, or how the last one went.
+          InlineMessage {
+            Layout.fillWidth: true
+            kind: root.runNote ? root.runNote.kind : "info"
+            text: root.runNote ? root.runNote.text : ""
+            actionText: !root.runNote ? "" : root.runNote.action === "show" ? "Show terminal"
+              : root.runNote.action === "restart" ? "Restart now" : ""
+            onAction: root.runAction(root.runNote.action)
+          }
+
+          // Check now, in the header, is the way to try again.
           InlineMessage {
             Layout.fillWidth: true
             kind: "error"
-            text: root.hasError ? root.plan.error : ""
-            details: root.hasError && root.plan.details ? root.plan.details : ""
-            actionText: "Try again"
-            onAction: root.check()
+            text: !root.hasError ? ""
+              : root.checkError.error + (root.total > 0 && root.plan.checked
+                ? " The list below is from the check " + Model.ago(root.plan.checked, root.now) + "." : "")
+            details: root.hasError ? root.checkError.details : ""
           }
 
           // First check, nothing to show yet.
@@ -383,7 +473,7 @@ Item {
           EmptyState {
             Layout.fillWidth: true
             Layout.topMargin: Style.space(40)
-            visible: root.plan !== null && !root.hasError && root.total === 0
+            visible: root.plan !== null && !root.hasError && root.total === 0 && !root.updating
             centered: true
             iconName: "update"
             title: "Everything is up to date"

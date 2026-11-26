@@ -24,19 +24,24 @@ An AUR package runs a stranger's build script with the user's rights.
 `karchy update` (`karchy-update`) is the only update path. It runs these steps:
 
 1. Checks without root and shows the plan: the karchy release change, each package with old and new version, the download size, Arch news since the last update, and whether a restart is needed.
-2. Asks once, then asks for the password once.
+2. Asks once, then asks for the password once. Before asking, it waits for another install that holds pacman's lock and names it.
 3. Installs keyrings first, then runs the full `pacman -Syu`. snap-pac takes a snapshot before and after.
 4. Removes core packages karchy has retired, when nothing else needs them.
 5. Updates AUR packages with paru.
-6. Lists `.pacnew` files, runs karchy's migrations, and reloads the desktop.
+6. Lists `.pacnew` files and runs karchy's migrations. It restarts the shell only when the shell's files, Quickshell or Qt changed; the karchy windows that were open come back.
+
+From the password on, the update holds a logind block inhibitor for shutdown and sleep ("Installing updates"). A restart, shut down or suspend that does not ignore it is refused, and the power menu asks first. Quick install holds one too ("Installing apps", "Removing apps"). `karchy-system-installing` lists what holds one, and `karchy-system-installing wait` returns when they end.
 
 - `karchy-update --plan` prints the plan as JSON and installs nothing. Use it to answer "what would an update change?".
 - `karchy-update -y` skips the question and paru's review. Use it only when the user asks for an unattended update.
-- `karchy updates` opens the Updates window, which shows the same plan.
+- `karchy-update --confirmed <checked>` is the Updates window's Install: no question when the plan is still the one with that `checked` time (`~/.local/state/karchy/update-plan.json`). Do not use it yourself; the user agrees in the window.
+- `karchy-update --status` prints the run in progress or the last result as JSON (`state`: running, done, failed, cancelled, stopped or none; `step`, `message`, `restart`). It reads `$XDG_RUNTIME_DIR/karchy/update.json`. `karchy-update --focus` brings the running update's terminal forward.
+- Exit status: 0 done, 130 cancelled (or another update was already running), 1 failed.
+- `karchy updates` opens the Updates window, which shows the same plan and follows an update while it runs.
 - If the plan lists Arch news, tell the user to read it before the update. Arch announces manual steps there.
 - After the update, report `.pacnew` files and tell the user to merge them with `pacdiff -s`. Do not merge them without the user.
 - If the summary says a restart is needed, say so. The running kernel's modules are gone after a kernel update.
-- `karchy-update-check` only checks. It writes `~/.local/state/karchy/updates.json` for the bar.
+- `karchy-update-check` only checks. It writes `~/.local/state/karchy/updates.json` for the bar. It announces a new karchy release once and takes the announcement back when that release is installed.
 
 An update is a large change that already takes its own snapshots. If an update breaks the system, read `snapshots.md`.
 
