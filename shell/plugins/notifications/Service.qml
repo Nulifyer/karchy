@@ -1480,10 +1480,28 @@ Item {
     }
   }
 
+  // Summaries dismissed (ipc dismiss) before the saved cards were read: a
+  // login check that replaces its own card runs that early. They apply to
+  // what is read back, never to what arrives meanwhile.
+  property var dismissedEarly: []
+
+  function dismissedEarlyMatch(entry) {
+    var summary = String((entry && entry.summary) || "")
+    return dismissedEarly.some(function(needle) { return summary.indexOf(needle) !== -1 })
+  }
+
+  function forgetDismissedEarly() {
+    if (liveLoaded && historyLoaded) dismissedEarly = []
+  }
+
   function loadLive(text) {
     if (liveLoaded) return
     var stored = Store.parseLive(text)
+    var gone = stored.filter(function(entry) { return service.dismissedEarlyMatch(entry) })
+    if (gone.length > 0) stored = stored.filter(function(entry) { return !service.dismissedEarlyMatch(entry) })
     liveLoaded = true
+    for (var g = 0; g < gone.length; g++) storeRecord(gone[g], "dismissed")
+    forgetDismissedEarly()
     restoreRows(stored, false)
     // A row with no room to come back is not on screen to close later, and
     // anything that arrived while the file was being read is newer.
@@ -1494,7 +1512,12 @@ Item {
   function loadHistory(text) {
     if (historyLoaded) return
     historyEntries = Store.retain(historyEntries.concat(Store.parseHistory(text)), Date.now() / 1000)
+    if (dismissedEarly.length > 0)
+      historyEntries = Store.patchHistory(historyEntries, function(entry) {
+        return entry.waiting && service.dismissedEarlyMatch(entry)
+      }, { waiting: false, seen: true })
     historyLoaded = true
+    forgetDismissedEarly()
     if (unsaved.history || Store.serialise(historyEntries) !== String(text)) saveSoon("history")
   }
 
@@ -1719,17 +1742,25 @@ Item {
     // Put the last few back on screen, or take them away again.
     function showHistory(): string { service.replayHistory(); return "ok" }
 
-    // Take cards off the screen by summary substring, used by the first-run
-    // notifications once their action has been clicked.
+    // Take notifications away by summary substring: the cards on screen,
+    // and the ones waiting in the panel. Used by the first-run notifications
+    // once their action has been clicked, and by a sender about to say the
+    // same thing again, so it doesn't pile up.
     function dismiss(summary: string): string {
       var needle = String(summary || "")
       if (!needle) return "none"
+      if (!service.liveLoaded || !service.historyLoaded)
+        service.dismissedEarly = service.dismissedEarly.concat([needle])
       var keys = []
       for (var i = 0; i < toasts.count; i++)
         if (String(toasts.get(i).summary || "").indexOf(needle) !== -1)
           keys.push(String(toasts.get(i).key))
-      for (var k = 0; k < keys.length; k++) service.closeToast(keys[k], "dismissed")
-      return keys.length ? "ok" : "none"
+      service.closeToasts(keys, "dismissed")
+      var before = service.historyEntries
+      service.setHistory(Store.patchHistory(before, function(entry) {
+        return entry.waiting && !service.isOngoing(entry) && String(entry.summary || "").indexOf(needle) !== -1
+      }, { waiting: false, seen: true }))
+      return keys.length || service.historyEntries !== before ? "ok" : "none"
     }
 
     function count(): string { return String(toasts.count) }

@@ -87,9 +87,12 @@ case "${1:-}" in
     probe || exit 0
     is_software || exit 0
     diagnose
-    # Stays until acted on or closed: it has a choice to make.
+    # Stays until acted on or closed: it has a choice to make. One card,
+    # however many logins it is left unanswered: this one replaces the last.
+    title="The desktop is drawing on the processor"
+    karchy-shell -q notifications dismiss "$title" >/dev/null 2>&1 || true
     karchy-notification-send -u normal -t 0 -g display \
-      "The desktop is drawing on the processor" \
+      "$title" \
       "Everything works, but it will feel slow. $reason" \
       --action "Open Settings" karchy-settings about \
       --action "Don't show again" karchy-hw-renderer stop-warning
