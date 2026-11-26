@@ -81,8 +81,10 @@ function portsText(ports) {
   return (ports || []).map(portLabel).join("  ")
 }
 
+// A container Podman left "stopping" (its stop was cut off) still runs: it
+// offers Stop, which finishes the stop, and not Start, which would fail.
 function isRunning(c) {
-  return c && c.state === "running"
+  return !!c && (c.state === "running" || c.state === "stopping")
 }
 
 // The icon name (default/karchy/icons.json) for a container state.
@@ -98,7 +100,7 @@ function stateIcon(state) {
 function statusRole(c) {
   if (!c) return ""
   if (c.state === "running") return "success"
-  if (c.state === "paused" || c.state === "restarting") return "warning"
+  if (c.state === "paused" || c.state === "restarting" || c.state === "stopping") return "warning"
   return ""
 }
 
