@@ -294,9 +294,16 @@ function runText(entries, verb) {
   return capitalized(list(parts)) + "." + (n.failed > 0 ? " The log has every step." : "")
 }
 
-// The selection bar's words.
-function selectionText(count, inTerminal, applying, verb, lastRun) {
-  if (applying) return verb === "remove" ? "Removing…" : "Installing… the password prompt comes first."
+// The selection bar's words. While a run is on: what it does to which apps
+// (`names`), and that the password prompt comes first until it was answered
+// (`awaitingPassword`).
+function selectionText(count, inTerminal, applying, verb, lastRun, names, awaitingPassword) {
+  if (applying) {
+    var n = (names || []).length
+    var what = n === 1 ? names[0] : n > 1 ? plural(n, "app", "apps") : ""
+    var doing = (verb === "remove" ? "Removing" : "Installing") + (what ? " " + what : "") + "…"
+    return awaitingPassword ? doing + " The password prompt comes first." : doing
+  }
   if (count === 0) return lastRun || ""
   var text = plural(count, "app", "apps") + " picked."
   if (inTerminal > 0) text += " " + (inTerminal === 1 ? "One" : inTerminal) + " of them " + (inTerminal === 1 ? "opens" : "open") + " in a terminal after the rest, to show the AUR's build files or karchy's setup."

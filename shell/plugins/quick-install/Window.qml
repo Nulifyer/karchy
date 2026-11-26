@@ -93,10 +93,21 @@ Item {
   }), root.applyVerb)
   property bool applying: false
   property string applyVerb: ""
+  // The run's password was given: the root helper's first line came. Until
+  // then the bar says the prompt comes first.
+  property bool applyAuthorized: false
   // The shell keeps the plugin loaded while a run is on (D-192): closing the
   // window leaves `apply` running with this window's state, its user-level
   // setup and its refresh still to come, and opening it again shows the run.
   readonly property bool actionRunning: applying
+  readonly property var lastRunNames: root.lastRun.map(function(id) {
+    var app = Model.find(root.apps, id)
+    return app ? app.name : id
+  })
+  // Apps of the run wait for the password prompt: queued, and the helper
+  // hasn't spoken yet (the terminal's apps and refusals are never queued).
+  readonly property bool awaitingPassword: root.applying && !root.applyAuthorized
+    && root.lastRun.some(function(id) { return !!root.progress[id] && root.progress[id].state === "queued" })
   // The running install is the picked apps' (the bar's button spins for it),
   // not one row's.
   property bool applyingPicked: false
@@ -285,6 +296,7 @@ Item {
     root.lastRun = ids.slice()
     root.applying = true
     root.applyVerb = verb
+    root.applyAuthorized = false
     applyComponent.createObject(root, {
       command: ["karchy-quick-install", "apply", verb].concat(ids)
     }).running = true
@@ -296,6 +308,8 @@ Item {
     if (m[1] === "log") { root.logPath = m[2] || ""; return }
     if (m[1] === "finished") return
     if (["queued", "working", "done", "failed", "cancelled", "terminal"].indexOf(m[1]) < 0 || !m[2]) return
+    // Only the root helper says queued or working, so the password was given.
+    if (m[1] === "queued" || m[1] === "working") root.applyAuthorized = true
     var next = Object.assign({}, root.progress)
     next[m[2]] = { state: m[1], reason: m[3] || "", verb: root.applyVerb }
     root.progress = next
@@ -966,7 +980,8 @@ Item {
             Text {
               Layout.fillWidth: true
               textFormat: Text.PlainText
-              text: Model.selectionText(root.selectedApps.length, root.selectedInTerminal, root.applying, root.applyVerb, root.lastRunText)
+              text: Model.selectionText(root.selectedApps.length, root.selectedInTerminal, root.applying, root.applyVerb, root.lastRunText,
+                root.lastRunNames, root.awaitingPassword)
               color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.body
