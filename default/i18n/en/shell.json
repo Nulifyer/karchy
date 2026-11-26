@@ -506,7 +506,7 @@
   "power.timeToFull": "Time to full",
   "reminders.invalidBody": "Enter the number of minutes",
   "reminders.invalidTitle": "Invalid reminder",
-  "reminders.messagePrompt": "Reminder message…",
+  "reminders.messagePrompt": "Message (optional)…",
   "reminders.minutesPrompt": "Remind in minutes…",
   "speedtest.download": "DOWNLOAD",
   "speedtest.failed": "Speed test failed",

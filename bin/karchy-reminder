@@ -171,6 +171,7 @@ if [[ -z $minutes ]] || [[ ! $minutes =~ ^[0-9]+$ ]] || ((minutes == 0)); then
   usage
   exit 1
 fi
+minutes=$((10#$minutes))
 
 if [[ -z $message ]]; then
   message=$(karchy-i18n --count "$minutes" reminder.minutesUp "$minutes")
@@ -178,13 +179,31 @@ fi
 
 set_at=$(date +%s)
 remind_at=$(date -d "+${minutes} minutes" +%H:%M)
-unit="karchy-reminder-${minutes}m-$set_at"
+# The process id too: two reminders set in the same second are two units.
+unit="karchy-reminder-${minutes}m-$set_at-$$"
 reminder_dir="${XDG_RUNTIME_DIR:-/tmp}/karchy-reminders"
 message_file="$reminder_dir/$unit.message"
 confirmation=$(karchy-i18n reminder.willRemindAt "$remind_at")
 confirmation_title=$(karchy-i18n --count "$minutes" reminder.setForMinutes "$minutes")
 
 mkdir -p "$reminder_dir"
+
+# The same reminder set again (the person wasn't sure the first one took):
+# same minutes and words, set less than a minute after one that is waiting.
+# It stays one.
+while IFS=$'\t' read -r timer next; do
+  existing=${timer#karchy-reminder-}
+  [[ ${existing%%m-*} == "$minutes" ]] || continue
+  existing_message=""
+  [[ -f $reminder_dir/${timer%.timer}.message ]] && existing_message=$(<"$reminder_dir/${timer%.timer}.message")
+  [[ $existing_message == "$custom_message" ]] || continue
+  due=$((set_at + minutes * 60))
+  if (( due - next < 60 )); then
+    karchy-notification-send -g reminder "$(karchy-i18n reminder.alreadySet)" \
+      "$(karchy-i18n reminder.willRemindAt "$(date -d "@$next" +%-H:%M)")"
+    exit 0
+  fi
+done < <(active_reminder_timers "$set_at")
 
 if [[ -n $custom_message ]]; then
   printf "%s" "$custom_message" >"$message_file"
