@@ -72,6 +72,63 @@ as_root() {
   exec pkexec "$HELPER" "$@"
 }
 
+# Your own password, asked as karchy's other terminal questions are: Esc
+# closes the window with nothing changed (exit 130), and a wrong or refused
+# password is asked again, the reason above the question. passwd makes the
+# change, so PAM's rules hold and the keyring's password changes with it;
+# it gets the answers on its stdin because its own prompt takes neither Esc
+# nor a second try. Without a terminal this is plain passwd.
+change_own_password() {
+  local user current="" new confirmation problem="" out
+  [[ -t 0 && -t 1 ]] || exec passwd
+  user=$(id -un)
+
+  ask() {
+    local header=$1
+    [[ -z $problem ]] || header="$problem"$'\n'"$header"
+    karchy-gum input --password --header "$header"
+  }
+  # unix_chkpwd is what PAM itself asks about your own password. An account
+  # with no password is not asked for one.
+  password_is() { printf '%s\0' "$1" | /usr/bin/unix_chkpwd "$user" nullok 2>/dev/null; }
+
+  if ! password_is ""; then
+    while true; do
+      current=$(ask "$(karchy-i18n users.currentPassword)") || exit 130
+      [[ -n $current ]] && password_is "$current" && break
+      problem=$(karchy-i18n users.wrongPassword)
+    done
+  fi
+  problem=""
+
+  while true; do
+    new=$(ask "$(karchy-i18n users.newPassword)") || exit 130
+    if [[ -z $new ]]; then
+      problem=$(karchy-i18n users.passwordEmpty)
+      continue
+    elif [[ $new == "$current" ]]; then
+      problem=$(karchy-i18n users.passwordSame)
+      continue
+    fi
+    problem=""
+    confirmation=$(ask "$(karchy-i18n users.confirmPassword)") || exit 130
+    if [[ $new != "$confirmation" ]]; then
+      problem=$(karchy-i18n users.passwordMismatch)
+      continue
+    fi
+    if [[ -n $current ]]; then
+      out=$(printf '%s\n%s\n%s\n' "$current" "$new" "$new" | LC_ALL=C passwd 2>&1) && break
+    else
+      out=$(printf '%s\n%s\n' "$new" "$new" | LC_ALL=C passwd 2>&1) && break
+    fi
+    # What PAM said against the new password, without passwd's own lines.
+    problem=$(sed -E 's/^((Current|New|Retype new) password: )+//' <<<"$out" |
+      grep -v -E '^(passwd: |Changing password for |Password change has been aborted|$)' | head -n 1)
+    [[ -n $problem ]] || problem=$(karchy-i18n users.passwordRefused)
+  done
+  karchy-i18n users.passwordChanged
+}
+
 case "${1:-}" in
   "") exec karchy-settings users ;;
   status)
@@ -81,7 +138,7 @@ case "${1:-}" in
   add | remove | full-name | role | reset-password | autologin) as_root "$@" ;;
   password)
     (($# == 1)) || usage
-    exec passwd
+    change_own_password
     ;;
   *) usage ;;
 esac
