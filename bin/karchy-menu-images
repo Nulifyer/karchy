@@ -205,13 +205,16 @@ generate_thumbnail() {
   [[ -f $thumbnail ]] && return
 
   # Callers fan out one generator per file, so keep each image conversion
-  # single-threaded. ffmpegthumbnailer provides a still preview for videos.
+  # single-threaded. ImageMagick (a dependency of karchy) fills 1536x864 from
+  # the centre; [0] takes an animation's first frame. ffmpegthumbnailer
+  # provides a still preview for videos.
   if is_video_path "$image"; then
     # Videos are generated before the picker opens, so one unreadable or
     # stalled file must not hold it shut. A failed run drops the row.
     thumbnail_command=(timeout -k 5 10 ffmpegthumbnailer -i "$image" -o "$tmp" -s 1536 -q 8)
   else
-    thumbnail_command=(env VIPS_CONCURRENCY=1 vipsthumbnail "$image" --size 1536x864 --smartcrop=centre --path "$tmp[Q=82,strip]")
+    thumbnail_command=(env MAGICK_THREAD_LIMIT=1 magick "$image[0]" -auto-orient -thumbnail '1536x864^'
+      -gravity center -extent 1536x864 -strip -quality 82 "jpg:$tmp")
   fi
 
   # Close the lock fd for the converter: an orphaned or hung child must not
@@ -276,7 +279,7 @@ thumbnail_for() {
   printf '%s' "$thumbnail"
 }
 
-# Each vips run is single-threaded. Eager preparation can fill every core;
+# Each image conversion is single-threaded. Eager preparation can fill every core;
 # lazy preparation leaves CPU and I/O capacity for the interactive shell.
 # ffmpegthumbnailer leaves FFmpeg's automatic threading on, so a full-width fan
 # out of those would put a codec thread pool on every core at once.
@@ -366,7 +369,11 @@ elif [[ $rows_cache_hit != true ]]; then
     while IFS=$'\t' read -r row_image row_thumbnail; do
       if [[ ! -e $row_thumbnail ]]; then
         rows_cacheable=false
-        continue
+        # A picture whose thumbnail couldn't be made is still offered: the
+        # picker draws the file itself, as a lazy row does. A video has no
+        # such stand-in, so its row goes.
+        is_video_path "$row_image" && continue
+        row_thumbnail=$row_image
       fi
 
       if [[ -z $pruned ]]; then
