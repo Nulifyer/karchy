@@ -76,7 +76,7 @@ ColumnLayout {
     page.settings.ask(
       "Remove " + user.name + " and delete their home folder with everything in it? This can't be undone.",
       "Remove and delete",
-      function() { page.change("remove:" + user.name, ["remove", user.name]) })
+      function() { page.change("remove:" + user.name, ["remove", user.name], undefined, page.removed) })
   }
 
   // ---- the row itself ----

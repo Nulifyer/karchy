@@ -26,7 +26,10 @@
 #                       the second person turns automatic login off and
 #                       prints "autologin=off"
 #   remove              Removes the account and its data: /home/<name> with
-#                       everything in it is deleted for good
+#                       everything in it is deleted for good. Prints
+#                       "autologin=offer" when one person is left who logged
+#                       in automatically until a second was added; `autologin
+#                       on` turns it back on
 #   full-name, role     Another person's shown name, or administrator or not
 #   reset-password      Another person's password (stdin or the terminal).
 #                       Where the login screen asks for passwords, their

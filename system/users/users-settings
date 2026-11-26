@@ -18,7 +18,11 @@
 #                                        A new account. Its password is one
 #                                        line on stdin
 #   remove <name>                        Remove an account and its data: the
-#                                        home folder with everything in it
+#                                        home folder with everything in it.
+#                                        Prints "autologin=offer" when it
+#                                        leaves one person who logged in
+#                                        automatically until the second was
+#                                        added
 #   full-name <name> [full name]         The name shown at the login screen
 #   role <name> admin|standard           Administrator (group wheel) or not
 #   reset-password <name>                Another person's password: one line
@@ -112,7 +116,7 @@
 #   caller's is sourced or evaluated.
 # - Files written: the account databases through shadow's own tools;
 #   /etc/greetd/config.toml and /etc/pam.d/passwd, each only when it is a
-#   regular file owned by root, by a temporary file and a rename; the two
+#   regular file owned by root, by a temporary file and a rename; the three
 #   marks in /etc/karchy; keys in /etc/credstore (root only), which are made
 #   by keyring-key and only ever deleted here.
 #   A removed account's home is deleted with it (userdel --remove), so no
@@ -138,6 +142,11 @@ KEYRING_MARK=/etc/karchy/keyring-login-password
 # The one person who asked for automatic login while their keyring opens
 # with the password: turned on at their next login (keyring-login).
 AUTOLOGIN_WANTED=/etc/karchy/autologin-pending
+# Who logged in automatically before `add` turned it off for a second
+# person: when a removal leaves only them, `remove` says "autologin=offer"
+# and Settings offers to turn it back on (D-195). Any choice about
+# automatic login takes the mark away.
+AUTOLOGIN_BEFORE_ADD=/etc/karchy/autologin-before-add
 PAM_PASSWD=/etc/pam.d/passwd
 LOGIN_SERVICE=karchy-login
 USER_SETUP=/usr/lib/karchy/user-setup
@@ -542,7 +551,31 @@ enter_login_model() {
 autologin_off() {
   enter_login_model
   write_autologin ""
-  rm -f -- "$AUTOLOGIN_WANTED"
+  rm -f -- "$AUTOLOGIN_WANTED" "$AUTOLOGIN_BEFORE_ADD"
+}
+
+# $1 logged in automatically until a second person was added. Not worth
+# failing the add over: without the mark, the switch is still there.
+remember_autologin() {
+  local tmp
+  tmp=$(mktemp "${AUTOLOGIN_BEFORE_ADD%/*}/.autologin-before-add.XXXXXX") || return 0
+  if echo "$1" >"$tmp" && chmod 644 "$tmp"; then
+    mv -f -- "$tmp" "$AUTOLOGIN_BEFORE_ADD" || rm -f -- "$tmp"
+  else
+    rm -f -- "$tmp"
+  fi
+}
+
+# After a removal: the person left alone had automatic login before a
+# second person was added, and it can be turned on again here.
+offer_autologin() {
+  local before=""
+  [[ -f $AUTOLOGIN_BEFORE_ADD && ! -L $AUTOLOGIN_BEFORE_ADD ]] || return 0
+  (($(people_count) == 1)) || return 0
+  IFS= read -r before <"$AUTOLOGIN_BEFORE_ADD" || true
+  rm -f -- "$AUTOLOGIN_BEFORE_ADD"
+  [[ $before == "$(people | head -n 1 | cut -d: -f1)" && -z $(autologin_refusal) && -z $(autologin_user) ]] || return 0
+  echo "autologin=offer"
 }
 
 # Automatic login on for the one person. Their keyring has to open without
@@ -610,8 +643,12 @@ add() {
   # keyrings open with the login password. The key made a moment ago is
   # for a keyring that doesn't exist yet.
   if (($(people_count) > 1)); then
-    if [[ -n $(autologin_user) || -n $(autologin_wanted) ]]; then
+    local before
+    before=$(autologin_user)
+    [[ -n $before ]] || before=$(autologin_wanted)
+    if [[ -n $before ]]; then
       autologin_off
+      remember_autologin "$before"
       echo "autologin=off"
     elif [[ ! -e $KEYRING_MARK ]]; then
       enter_login_model
@@ -635,6 +672,7 @@ remove() {
   # No key outlives its account (D-142): nobody else is to open that
   # keyring, and a later account with the same user number must not get it.
   rm -f -- "$key" "$key.next" "$key.before-import"
+  offer_autologin
 }
 
 case $verb in add | reset-password) read_password ;; esac
@@ -663,6 +701,7 @@ case $verb in
     ;;
   autologin)
     if [[ $choice == on ]]; then autologin_on; else autologin_off; fi
+    rm -f -- "$AUTOLOGIN_BEFORE_ADD"
     ;;
   autologin-finish)
     # Their keyring must open without a password before the computer logs

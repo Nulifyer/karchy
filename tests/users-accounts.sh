@@ -47,6 +47,7 @@ out=$(printf 'pw:two with spaces \n' | $H add sam standard 2>&1); rc=$?
 t "add sam (standard): exit 0 and autologin=off" test "$rc:$out" = "0:autologin=off"
 t "the config lost [initial_session]" bash -c '! grep -q initial_session /etc/greetd/config.toml && grep -q "^\[default_session\]" /etc/greetd/config.toml && grep -q "^# top" /etc/greetd/config.toml'
 t "sam is not in wheel" bash -c '! id -nG sam | grep -qw wheel'
+t "the add remembers that ada logged in automatically" test "$(cat /etc/karchy/autologin-before-add 2>/dev/null)" = ada
 suid=$(id -u sam)
 # A second person: the login screen is in force, keyrings open with the
 # login password, and no key is made any more. Ada's stays until her next
@@ -91,6 +92,9 @@ cp "/etc/credstore/karchy.keyring.$suid" "/etc/credstore/karchy.keyring.$suid.ne
 out=$(PKEXEC_UID=$uid $H remove sam 2>&1); rc=$?
 t "remove sam: exit 0 [$out]" test "$rc" = 0
 t "sam is gone" bash -c '! getent passwd sam >/dev/null && ! grep -q "^sam:" /etc/shadow'
+# Ada is alone again, but the disk isn't encrypted here: nothing to offer,
+# and the mark has done its job (the offer itself is tried in a VM).
+t "no autologin=offer without disk encryption, and the mark is gone" bash -c "! grep -q autologin=offer <<<'$out' && ! test -e /etc/karchy/autologin-before-add"
 t "the home and its file are gone with the account" bash -c '! test -e /home/sam'
 t "no key outlives the account, and none is set aside" bash -c "! ls /etc/credstore | grep -v '^karchy.keyring.$uid\$' | grep ."
 printf 'x\n' | $H add pat standard >/dev/null 2>&1

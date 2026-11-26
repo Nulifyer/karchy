@@ -176,6 +176,21 @@ ColumnLayout {
       false, "Not now")
   }
 
+  // Removing the last other person leaves automatic login off; the helper
+  // says so when it was on before that person was added (D-195). Turning
+  // it back on is the person's choice: the next start then skips the
+  // login screen.
+  function removed(ok, out) {
+    if (!ok || !root.settings || !/^autologin=offer$/m.test(String(out || ""))) return
+    root.settings.ask(
+      "Turn automatic login back on?\n\n"
+        + "You're the only person on this computer again. Automatic login was turned off when the second account was added, "
+        + "so the login screen still shows at startup, after the disk password. Turned back on, the disk password is the only one asked.",
+      "Turn on",
+      function() { root.change("autologin", ["autologin", "on"]) },
+      false, "Keep it off")
+  }
+
   Component.onCompleted: refresh()
 
   Process {
