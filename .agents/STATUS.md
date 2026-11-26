@@ -382,6 +382,14 @@ Branch `t3/audit-shell-busy-states`, merged to `main` and released in rc.15. The
 - **Not seen live:** Containers and VMs busy (drawn offscreen with stand-ins), Bluetooth, Wi-Fi, the Fonts picker installing, real hardware.
 - **Open:** a button with no icon shows the spinner in place of its label while busy (the label is hidden for that time); sibling controls are disabled during another control's run on Date & Time and DNS but not on a saved network's page; a focusable button with a tooltip shows its focus ring after a click once the tooltip opens (older than this work).
 
+## A run outlives its window (D-192), 2026-11-25
+
+Branch `t3/shell-command-lifecycle`, for the parent to review and merge. Flow-review findings A-8, A-9, B-3, B-4, B-8.
+- **Built:** the shell keeps a window plugin loaded while it says `actionRunning` (Quick install, Containers, VMs); Settings has one Loader per page, keeps a busy page until it is seen again, and cancels a page's question when the page goes; Quick install's bar names the run and says the password prompt comes first only until it is answered; a `stopping` container offers Stop. Rule in `docs/architecture.md` › Panels and windows.
+- **Seen in VM `win`** (rc.19 snapshot `rc19-review`, then this branch's `karchy` package, dev mode off, download slowed with `tc`): before, each of A-8 (reopened window offered Install while pacman ran; `apply` ended in "Broken pipe" after pacman), B-8 (Podman left `stopping`, Start offered) and B-4 (the question over Sound, Remove did nothing, `TypeError` at NetworkVpn.qml:162). After: A-8 reopened at "Installing…", ended at "Ncdu installed." with no broken pipe; A-9 "Installing ncdu…" once the password was given; B-8 reopened at "Stopping…", then Exited, the plugin unloaded after (`shell call` answered `unknown`); the stuck container offered Stop; B-4 the question closed with its page, no error, a normal Remove still removes; B-3 the WireGuard file chosen after switching to Sound was imported; Users: the add went on after leaving the page and the follow-up question came on return; a remove finished after Settings was closed, and Settings then unloaded; leaving Displays during "Keep these display settings?" put the scale back.
+- **Checks:** `bun tests/quick-install-model.js` (new), `tools/quick-install-search-check`, `tools/busy-check`, `tools/shell-render` of Settings (page switching), Quick install, Containers and VMs.
+- **Not seen:** the VMs window live (no nested KVM in the test VM); an app with user services installed with the window closed (ncdu has none: the end of `apply` was seen, not a service); Settings pages other than Network, Users, Displays and Sound with their action cut short.
+
 ## Current batch
 
 None: everything is merged.
