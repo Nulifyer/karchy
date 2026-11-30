@@ -13,7 +13,7 @@
 #   root only
 #   an fstab line tagged "# karchy-kept-mount" that mounts the share at
 #   /mnt/<share> (an automount: nofail, _netdev, so boot never waits for a
-#   NAS that is away), listed in the file manager's Devices as a mapped drive
+#   NAS that is away), listed in Files' Drives and file dialogs as a mapped drive
 #   is on Windows: "<share> on <server>" with a network folder's icon. It
 #   stays connected wherever its server answers and is let go wherever it
 #   doesn't, on every network change (/usr/lib/karchy/kept-shares).

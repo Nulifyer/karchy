@@ -303,7 +303,7 @@ share_modes() {
   if [[ $1 == everyone ]]; then printf 'file_mode=0777,dir_mode=0777'; else printf 'file_mode=0700,dir_mode=0700'; fi
 }
 
-# How the file manager lists a kept share: under Devices, as a mapped drive,
+# How file dialogs list a kept share (Files lists it under Drives), as a mapped drive,
 # "<share> on <server>" with a network folder's icon (D-191).
 device_options() {
   local host=$server
