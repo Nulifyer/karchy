@@ -947,7 +947,7 @@ Item {
               : root.category === "installed" ? (!root.statusLoaded ? "Reading what's installed"
                 : root.statusFailed ? "What is installed couldn't be read" : "Nothing from this list is installed yet")
               : "This category is empty"
-            body: root.searching ? "Any other package can be installed from the menu: Packages › Install Package." : ""
+            body: root.searching ? "Any other package can be installed from the menu: Packages › Install package." : ""
             actionText: root.searching ? "Search all packages…" : ""
             onAction: Quickshell.execDetached(["xdg-terminal-exec", "--app-id=org.karchy.terminal", "karchy-pkg-install"])
           }

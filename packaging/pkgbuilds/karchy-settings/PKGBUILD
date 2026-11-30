@@ -270,7 +270,7 @@ package() {
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.wireguard-status.policy"
 
   # Settings › Users (D-139): the root helper that owns what an account is
-  # and when the computer logs in by itself, with its polkit action (an
+  # and when the computer signs in by itself, with its polkit action (an
   # administrator's password for every change). The installer makes the first
   # account with it, so it comes with the base.
   install -Dm755 users/users-settings "$pkgdir/usr/lib/karchy/users-settings"
@@ -280,7 +280,7 @@ package() {
   install -Dm755 keyring/keyring-key "$pkgdir/usr/lib/karchy/keyring-key"
   # The login keyring follows how its owner gets in (D-142): the root hook
   # karchy-login's PAM file runs, the part of it that runs as the person
-  # logging in, and the session bus that part gets.
+  # signing in, and the session bus that part gets.
   install -Dm755 -t "$pkgdir/usr/lib/karchy" keyring/keyring-login keyring/keyring-rekey
   install -Dm644 keyring/rekey-bus.conf "$pkgdir/usr/lib/karchy/keyring-rekey-bus.conf"
   install -Dm644 keyring/rekey-secrets.service \

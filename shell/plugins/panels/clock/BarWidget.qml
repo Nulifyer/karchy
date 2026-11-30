@@ -57,7 +57,7 @@ BarWidget {
   }
 
   // Day and month names follow the Karchy language, not the system locale,
-  // which only catches up at the next login.
+  // which only catches up at the next sign-in.
   readonly property var formatLocale: Qt.locale(I18n.formatLocale)
 
   // The ISO week goes in as a literal, so its digits are localized here the

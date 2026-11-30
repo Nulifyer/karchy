@@ -187,7 +187,7 @@ ColumnLayout {
         id: nameField
         Layout.fillWidth: true
         text: root.user.fullName || ""
-        placeholderText: "Shown at the login screen"
+        placeholderText: "Shown at the sign-in screen"
         // A long name shows its start, not its end.
         Component.onCompleted: cursorPosition = 0
         Accessible.name: "Full name of " + root.user.name
@@ -296,8 +296,8 @@ ColumnLayout {
           font.pixelSize: Style.font.body
           wrapMode: Text.Wrap
         }
-        // Where the login screen is in force the keyring opens with the
-        // login password (D-142), and a reset can't give it the new one.
+        // Where the sign-in screen is in force the keyring opens with the
+        // sign-in password (D-142), and a reset can't give it the new one.
         Text {
           visible: !!root.page && root.page.keyringPassword === true
           Layout.fillWidth: true

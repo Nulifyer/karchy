@@ -15,7 +15,7 @@ import qs.Ui
 // with the helper's reason beside it, and a refused name comes back under
 // its field in the helper's words.
 //
-// Adding the second person on an encrypted computer turns automatic login
+// Adding the second person on an encrypted computer turns automatic sign-in
 // off; the page then asks the first person to change their password, which
 // until then is also the disk password, and keeps a note until they have.
 ColumnLayout {
@@ -35,7 +35,7 @@ ColumnLayout {
   property string you: ""
   property bool admin: false
   property bool encrypted: true
-  // Keyrings open with the login password here (the login screen is in
+  // Keyrings open with the sign-in password here (the sign-in screen is in
   // force, D-142): a reset password leaves that person's keyring locked.
   property bool keyringPassword: false
 
@@ -50,7 +50,7 @@ ColumnLayout {
   property string nameError: ""
   property string fullNameError: ""
   property string passwordError: ""
-  // Adding now makes it more than one person on a computer that logs in by
+  // Adding now makes it more than one person on a computer that signs in by
   // itself: that stops.
   readonly property bool addEndsAutologin: autologin.on === true && users.length === 1
 
@@ -168,7 +168,7 @@ ColumnLayout {
     if (!root.visible) { root.offerFor = added; return }
     root.offerFor = ""
     root.settings.ask(
-      added + " was added. The login screen now shows at startup, after the disk password, and each person signs in as themselves.\n\n"
+      added + " was added. The sign-in screen now shows at startup, after the disk password, and each person signs in as themselves.\n\n"
         + "Your password is still the disk password, which everyone who starts this computer has to know. "
         + "Change yours so only you can sign in as you. The disk password itself stays as it is.",
       "Change my password…",
@@ -176,16 +176,16 @@ ColumnLayout {
       false, "Not now")
   }
 
-  // Removing the last other person leaves automatic login off; the helper
+  // Removing the last other person leaves automatic sign-in off; the helper
   // says so when it was on before that person was added (D-195). Turning
   // it back on is the person's choice: the next start then skips the
-  // login screen.
+  // sign-in screen.
   function removed(ok, out) {
     if (!ok || !root.settings || !/^autologin=offer$/m.test(String(out || ""))) return
     root.settings.ask(
-      "Turn automatic login back on?\n\n"
-        + "You're the only person on this computer again. Automatic login was turned off when the second account was added, "
-        + "so the login screen still shows at startup, after the disk password. Turned back on, the disk password is the only one asked.",
+      "Turn automatic sign-in back on?\n\n"
+        + "You're the only person on this computer again. Automatic sign-in was turned off when the second account was added, "
+        + "so the sign-in screen still shows at startup, after the disk password. Turned back on, the disk password is the only one asked.",
       "Turn on",
       function() { root.change("autologin", ["autologin", "on"]) },
       false, "Keep it off")
@@ -363,7 +363,7 @@ ColumnLayout {
       Layout.fillWidth: true
       Layout.maximumWidth: Style.space(620)
       textFormat: Text.PlainText
-      text: "Automatic login turns off: the login screen shows at startup, after the disk password."
+      text: "Automatic sign-in turns off: the sign-in screen shows at startup, after the disk password."
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -398,14 +398,14 @@ ColumnLayout {
     title: "Signing in"
 
     SettingRow {
-      label: "Log in automatically"
+      label: "Sign in automatically"
       // Off can always be chosen; on only where the helper allows it. Asked
-      // for while saved passwords open with the login password, it waits
+      // for while saved passwords open with the sign-in password, it waits
       // for a login, which is when they can be given a key instead.
       readonly property bool wanted: root.autologin.on === true || root.autologin.pending === true
       enabled: root.admin && (wanted || (root.autologin.cannotTurnOn || "") === "")
-      info: "On: after the disk password the computer starts your desktop without asking for yours. Off: the login screen asks for it too. A change applies the next time the computer starts."
-      note: root.autologin.pending === true ? "Starts after you next log in at the login screen."
+      info: "On: after the disk password the computer starts your desktop without asking for yours. Off: the sign-in screen asks for it too. A change applies the next time the computer starts."
+      note: root.autologin.pending === true ? "Starts after you next sign in at the sign-in screen."
         : root.autologin.on === true ? "" : (root.autologin.cannotTurnOn || "")
       checked: wanted
       busy: root.busy("autologin")

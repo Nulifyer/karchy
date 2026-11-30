@@ -14,7 +14,7 @@ import qs.Ui
 // or a typed secret. It reads the state again when a window closes, which is
 // when the terminal is done.
 //
-// Saved passwords (the login keyring, D-142) open by themselves at login and
+// Saved passwords (the login keyring, D-142) open by themselves at sign-in and
 // have no prompt of their own. The row shows whether they did, and Reset
 // erases them (karchy-keyring reset), which is the one way out when they are
 // locked with a password nobody has any more.
@@ -73,7 +73,7 @@ ColumnLayout {
     root.settings.ask(
       "Erase your saved passwords? Everything apps keep there is gone for good, such as Brave's saved passwords and sign-ins, "
         + "VS Code's sign-ins and passwords for network shares. Apps will ask you to sign in again.\n\n"
-        + "Wi-Fi passwords, your files and your login password are not touched.",
+        + "Wi-Fi passwords, your files and your sign-in password are not touched.",
       "Erase saved passwords", function() {
         root.keyringError = ""
         keyringReset.running = true
@@ -169,7 +169,7 @@ ColumnLayout {
       value: (root.password.user || "") + (root.changedText(root.password.changed) !== "" ? ", " + root.changedText(root.password.changed) : "")
       info: root.drive.encrypted === true
         ? "For the lock screen, sudo and password prompts. The drive password is a separate one."
-        : "For the login screen, the lock screen, sudo and password prompts."
+        : "For the sign-in screen, the lock screen, sudo and password prompts."
       Button {
         focusable: true
         bordered: true
@@ -186,7 +186,7 @@ ColumnLayout {
         : "Encrypted" + (root.drive.others > 0 ? ", and " + root.drive.others + (root.drive.others === 1 ? " other drive" : " other drives") : "")
       info: root.drive.encrypted === true
         ? "Asked when the computer starts. Other encrypted drives that open with the same password are offered the new one."
-        : "The system disk was installed without encryption, so there is no drive password. The login screen asks for your password instead."
+        : "The system disk was installed without encryption, so there is no drive password. The sign-in screen asks for your password instead."
       Button {
         visible: root.drive.encrypted === true
         focusable: true
@@ -203,22 +203,22 @@ ColumnLayout {
       value: !root.loaded ? ""
         : root.keyring.state === "open" ? "Open"
         : root.keyring.state === "locked" ? "Locked"
-        : root.keyring.state === "none" ? "Empty until next login"
+        : root.keyring.state === "none" ? "Empty until next sign-in"
         : ""
       info: root.keyring.state === "locked" && root.keyring.opensWith === "key"
-          ? "The key of this computer that opens them at login doesn't fit. Log out and in once at the login screen. If they stay locked, Reset erases them so apps can save again."
+          ? "The key of this computer that opens them at sign-in doesn't fit. Sign out and in once at the sign-in screen. If they stay locked, Reset erases them so apps can save again."
         : root.keyring.state === "locked"
           ? "They were saved under another password and can't be opened. That happens when a password is reset without the old one. Reset erases them so apps can save again."
         : root.keyring.state === "none"
-          ? "They were reset. Apps can save again after you log out and in."
-        : "What apps keep for you, such as Brave's saved passwords and sign-ins. They open when you log in"
-          + (root.keyring.opensWith === "key" ? "." : ", with your login password.")
+          ? "They were reset. Apps can save again after you sign out and in."
+        : "What apps keep for you, such as Brave's saved passwords and sign-ins. They open when you sign in"
+          + (root.keyring.opensWith === "key" ? "." : ", with your sign-in password.")
       Button {
         visible: root.keyring.state === "none"
         focusable: true
         bordered: true
-        text: "Log out"
-        accessibleName: "Log out, to start saving passwords again"
+        text: "Sign out"
+        accessibleName: "Sign out, to start saving passwords again"
         onClicked: Quickshell.execDetached(["karchy-system", "logout"])
       }
       Button {
@@ -237,7 +237,7 @@ ColumnLayout {
   Section {
     visible: root.showFingerprint
     title: "Fingerprint"
-    info: "Unlocks the lock screen and answers password prompts from apps. sudo in a terminal and the login screen keep asking for the password."
+    info: "Unlocks the lock screen and answers password prompts from apps. sudo in a terminal and the sign-in screen keep asking for the password."
 
     StateRow {
       label: "Fingerprint"

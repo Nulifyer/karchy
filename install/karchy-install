@@ -48,7 +48,7 @@ while (($#)); do
 done
 
 preflight() {
-  ((EUID == 0)) || die "run as root (the live ISO logs in as root)"
+  ((EUID == 0)) || die "run as root (the live ISO signs in as root)"
   [[ -d /sys/firmware/efi/efivars ]] || die "karchy needs UEFI boot; this system booted in BIOS mode"
   # With answers from a file nobody is there to pick a network; otherwise
   # the Wi-Fi list is offered (install/network.sh).
@@ -123,7 +123,7 @@ finish() {
   elapsed=$(ui_duration $((SECONDS - UI_STARTED)))
   if [[ $KARCHY_UI != tui ]]; then
     log "karchy is installed."
-    [[ $reboot_after == "true" ]] || log "Reboot, and take the install media out once the screen goes dark."
+    [[ $reboot_after == "true" ]] || log "Restart, and take the install media out once the screen goes dark."
     return 0
   fi
   echo "$(date +%H:%M:%S) karchy is installed." >>"$KARCHY_INSTALL_LOG"
@@ -146,7 +146,7 @@ finish() {
     ui_line "3  Type your password at the disk-password screen. It is the one"
     ui_line "   you chose here; it unlocks the disk and logs $KARCHY_USER in."
   else
-    ui_line "3  Type your password at the login screen. It is the one you chose"
+    ui_line "3  Type your password at the sign-in screen. It is the one you chose"
     ui_line "   here."
   fi
   if ((${#KARCHY_NOTES[@]})); then

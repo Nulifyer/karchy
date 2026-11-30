@@ -4,7 +4,7 @@
 # karchy:args=<command line> | <program> <arg>... | --focus <key>
 
 # Export the current theme's gum styling so gum widgets match the active theme
-# even after a theme switch (the inherited environment is captured at login).
+# even after a theme switch (the inherited environment is captured at sign-in).
 source karchy-restart-gum
 
 # One window per command line (D-194). While a command runs in its window, a

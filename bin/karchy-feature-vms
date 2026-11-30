@@ -45,7 +45,7 @@ install_feature() {
     echo "Note: /dev/kvm is missing. Turn on virtualization (Intel VT-x or AMD-V) in the firmware settings."
   elif [[ ! -w /dev/kvm ]]; then
     # Only when this machine's udev rules don't open /dev/kvm to everyone.
-    echo "Giving $USER access to /dev/kvm through the kvm group (takes effect at the next login)."
+    echo "Giving $USER access to /dev/kvm through the kvm group (takes effect at the next sign-in)."
     sudo gpasswd -a "$USER" kvm
   fi
 

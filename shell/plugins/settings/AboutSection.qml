@@ -86,7 +86,7 @@ ColumnLayout {
   // The login warning can be turned back on after "Don't show again".
   SettingRow {
     visible: root.renderer.software === true || root.renderer.warn === false
-    label: "Warn at login when drawing on the processor"
+    label: "Warn at sign-in when drawing on the processor"
     checked: root.renderer.warn !== false
     onToggled: {
       warnProc.command = ["karchy-hw-renderer", checked ? "stop-warning" : "warn-again"]
@@ -100,7 +100,7 @@ ColumnLayout {
     Button {
       focusable: true
       variant: "primary"
-      text: "Updates and Channel…"
+      text: "Updates and channel…"
       // The Updates window: what's waiting, Install, and the release channel.
       // It takes Settings' place: Settings steps aside, where it would float
       // in front of it or halve its tile.

@@ -195,8 +195,8 @@ console_font() {
 }
 
 # The answer to the form's question about disk encryption (KARCHY_ENCRYPT,
-# D-130): encrypted (LUKS2; the disk password also logs in) or login (a plain
-# disk, and karchy's login screen asks for the password at every boot). The
+# D-130): encrypted (LUKS2; the disk password also signs in) or login (a plain
+# disk, and karchy's sign-in screen asks for the password at every boot). The
 # steps ask this, never the value.
 install_encrypted() {
   [[ ${KARCHY_ENCRYPT:-encrypted} == encrypted ]]

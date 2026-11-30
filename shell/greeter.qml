@@ -171,7 +171,7 @@ ShellRoot {
     function onAuthMessage(message, error, responseRequired, echoResponse) {
       if (!responseRequired) {
         // Something PAM wants said, such as "The account is locked due to 10
-        // failed logins." It is the reason if this try fails.
+        // failed sign-ins." It is the reason if this try fails.
         var note = String(message || "").trim()
         if (note !== "") root.pamNotes = root.pamNotes.concat([note])
         return
@@ -232,7 +232,7 @@ ShellRoot {
     interval: 900
     onTriggered: {
       if (root.pendingPassword === "karchy-test") { root.phase = "starting"; root.queuedPassword = ""; root.passwordText = "" }
-      else if (root.pendingPassword === "locked") root.fail("The account is locked due to 10 failed logins. (2 minutes left to unlock)")
+      else if (root.pendingPassword === "locked") root.fail("The account is locked due to 10 failed sign-ins. (2 minutes left to unlock)")
       else root.fail(Commons.I18n.t("password.wrong"))
     }
   }

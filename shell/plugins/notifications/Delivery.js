@@ -6,7 +6,7 @@
 var CRITICAL = 2
 
 // Karchy's own action toasts and bare notify-send critical alerts get through
-// Do Not Disturb. Critical alone is not enough: chat apps send
+// Do not disturb. Critical alone is not enough: chat apps send
 // critical to force visibility, under their own app name.
 function bypassesQuiet(row) {
   var app = String((row && row.app) || "")
@@ -51,12 +51,12 @@ function isSystem(row) {
 // Why a notification gets no popup, or "" when it gets one. `mode` is the
 // sender's setting: "silent", "off", or anything else for Allow.
 //   blocked   its app is turned off: it is dropped
-//   silenced  Do Not Disturb is on
+//   silenced  Do not disturb is on
 //   muted     its app is set to Silent
 //   low       it came with a low urgency (an app's own "no need to look")
 // A verification code always shows: it was asked for a moment ago and expires
 // in minutes. Critical gets past an app's Silent setting and its own low
-// urgency, but not past Do Not Disturb: chat apps send critical to force
+// urgency, but not past Do not disturb: chat apps send critical to force
 // visibility (bypassesQuiet has the ones that do pass).
 function verdict(row, doNotDisturb, mode) {
   if (mode === "off") return "blocked"

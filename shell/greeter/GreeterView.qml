@@ -3,7 +3,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The login screen as one display shows it. It continues the boot splash
+// The sign-in screen as one display shows it. It continues the boot splash
 // (system/plymouth/karchy, D-122): the same mark in the same place, the same
 // password box with its lock and one dot per character, and one line under
 // the box that says what is going on. The sizes below are that theme's

@@ -17,9 +17,9 @@
 #                  keyring opens; takes effect at the next sign-in. The key
 #                  it replaces is kept beside it in /etc/credstore.
 #
-# Where karchy's login screen asks for your password (no disk encryption, or
-# automatic login off) there is no such key: the keyring opens with the
-# login password (D-131, D-142).
+# Where karchy's sign-in screen asks for your password (no disk encryption, or
+# automatic sign-in off) there is no such key: the keyring opens with the
+# sign-in password (D-131, D-142).
 #
 # The installer takes one too: KARCHY_KEYRING_KEY_FILE=<file> in an unattended
 # config (docs/installing.md).
@@ -36,8 +36,8 @@ fail() {
 valid() { [[ $1 =~ ^[A-Za-z0-9+/]{43}=$ ]]; }
 
 if [[ -e /etc/karchy/keyring-login-password ]]; then
-  echo "Your keyring opens with your login password here, not with a key, so there is no key to save or restore."
-  echo "A restored home folder's keyring opens here if your login password is the one it had."
+  echo "Your keyring opens with your sign-in password here, not with a key, so there is no key to save or restore."
+  echo "A restored home folder's keyring opens here if your sign-in password is the one it had."
   exit 0
 fi
 

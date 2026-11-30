@@ -20,7 +20,7 @@ Panel {
   property string activeProfile: ""
   property int profileIndex: 0
   property bool cursorActive: false
-  // The keyboard cursor walks the profiles and then the Stay Awake switch.
+  // The keyboard cursor walks the profiles and then the Stay awake switch.
   property bool stayAwakeCursor: false
   readonly property bool showPercentage: setting("showPercentage", false) === true
   // With the percentage shown the button paints a text block wider than an
@@ -45,7 +45,7 @@ Panel {
     profileIndex = Model.selectProfileIndex(profileIndex, delta, profiles)
   }
 
-  // One line of stops: each profile, then Stay Awake.
+  // One line of stops: each profile, then Stay awake.
   function moveCursor(delta) {
     if (stayAwakeCursor) {
       if (delta < 0) stayAwakeCursor = false
@@ -56,7 +56,7 @@ Panel {
     }
   }
 
-  // Stay Awake belongs to the idle service, which keeps it across restarts
+  // Stay awake belongs to the idle service, which keeps it across restarts
   // (~/.local/state/karchy/indicators/stay-awake); the bar's indicator shows
   // while it is on.
   readonly property var idle: bar && bar.shell ? bar.shell.serviceFor("karchy.idle") : null
@@ -509,7 +509,7 @@ Panel {
           }
         }
 
-        // ---------- Stay Awake ----------
+        // ---------- Stay awake ----------
         Toggle {
           flat: true
           visible: root.idle !== null

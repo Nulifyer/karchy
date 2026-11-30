@@ -12,10 +12,10 @@
 # so every snapshot of the system holds it: a new key would leave the existing
 # keyring unopenable, so a key exists before any keyring does.
 #
-# A key is only for automatic login. Wherever karchy's login screen is how
+# A key is only for automatic sign-in. Wherever karchy's sign-in screen is how
 # people get in (an install without disk encryption, D-131; an encrypted one
-# with automatic login off or more than one person, D-142), the keyring opens
-# with the login password and no key is made: a key would open the keyring
+# with automatic sign-in off or more than one person, D-142), the keyring opens
+# with the sign-in password and no key is made: a key would open the keyring
 # for anyone who can read /etc/credstore. /etc/karchy/keyring-login-password
 # marks such an install; the installer and /usr/lib/karchy/users-settings
 # write it.
@@ -25,7 +25,7 @@
 #                                 karchy-keyring-key@<uid>.service)
 #        keyring-key <uid> next   Make <key>.next, whatever the mark says: the
 #                                 key a keyring is about to be locked with
-#                                 when automatic login is turned on
+#                                 when automatic sign-in is turned on
 #                                 (/usr/lib/karchy/keyring-login, which
 #                                 renames it once the keyring has taken it).
 #                                 One that is there already is kept.

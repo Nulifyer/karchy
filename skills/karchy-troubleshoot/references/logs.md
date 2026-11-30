@@ -16,7 +16,7 @@
 | The VPN policy, once the VPN is set up | `journalctl -t karchy-vpn` |
 | Package changes | `/var/log/pacman.log` |
 
-The shell logs to the journal because `karchy-launch-shell` starts Quickshell through `systemd-cat -t karchy-shell`. Quickshell's own log file lives in a runtime folder that a reboot clears, so use the journal. The same tag carries the launcher's lines: "Karchy shell exited with status N; relaunching." and "Giving up on the Karchy shell after N relaunches in under a minute." The second line means the shell stays down until `karchy-restart-shell` or the next login.
+The shell logs to the journal because `karchy-launch-shell` starts Quickshell through `systemd-cat -t karchy-shell`. Quickshell's own log file lives in a runtime folder that a reboot clears, so use the journal. The same tag carries the launcher's lines: "Karchy shell exited with status N; relaunching." and "Giving up on the Karchy shell after N relaunches in under a minute." The second line means the shell stays down until `karchy-restart-shell` or the next sign-in.
 
 karchy's user units: `karchy-nightlight.service`, `karchy-sleep-lock.service`, `karchy-recover-internal-monitor.service`, `karchy-update-check.service` with its timer, `karchy-disk-health.service`, `karchy-sleep-shares.service` and `karchy-clipboard-persist.service` (wl-clip-persist: what was copied stays pasteable after the app that copied closes; if a paste comes up empty once that app is gone, check this unit). The clipboard history is not a unit: it is part of the shell (`journalctl -t karchy-shell`), fed by one `wl-paste --watch` process (`pgrep -af 'wl-paste --watch'`). If copies stop showing in the history, check that process and that `~/.config/karchy/shell.json` does not set `clipboard.history` to `false` (the panel's "Keep a history" switch); an empty history after a restart or a new login is how it works, since only pinned entries are kept. List what is on the machine with `systemctl --user list-units 'karchy-*'` and `systemctl list-units 'karchy-*'`.
 
@@ -42,7 +42,7 @@ hyprctl version
 hyprctl monitors
 ```
 
-Hyprland's own log is `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log`. It is gone after a logout, so copy the relevant lines before the user logs out.
+Hyprland's own log is `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprland.log`. It is gone after a logout, so copy the relevant lines before the user signs out.
 
 A config error after an edit to `~/.config/hypr/` is the user's file. Fix the file, then `karchy-restart-hyprctl`. karchy's packages pause Hyprland's auto-reload during a pacman transaction (`karchy-hyprland-reload-guard`), so a config error that appears only during an update and clears after it is not a fault.
 

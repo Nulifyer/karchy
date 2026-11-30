@@ -10,7 +10,7 @@
 # when the firmware is in Setup Mode; on an installed system the same command
 # turns Secure Boot on later.
 #
-# check   at login: if the firmware is back in Setup Mode (a firmware update or
+# check   at sign-in: if the firmware is back in Setup Mode (a firmware update or
 #         reset cleared the keys), offer to enroll karchy's keys again; if
 #         Secure Boot is off otherwise, say how to turn it on.
 # setup   set Secure Boot up from nothing, with the firmware in Setup Mode:

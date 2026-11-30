@@ -38,7 +38,7 @@ Panel {
   property string nightLightUntil: ""
   readonly property bool nightLightBusy: nightLightSetProc.running
 
-  // Stay Awake lives in the power panel, which a computer without a battery
+  // Stay awake lives in the power panel, which a computer without a battery
   // doesn't have, so there it is offered here. It belongs to the idle service.
   readonly property var idle: bar && bar.shell ? bar.shell.serviceFor("karchy.idle") : null
   readonly property bool stayAwake: idle ? idle.stayAwake === true : false
@@ -877,7 +877,7 @@ Panel {
             }
           }
 
-          // ---------- Stay Awake (computers without a battery) ----------
+          // ---------- Stay awake (computers without a battery) ----------
           Toggle {
             flat: true
             id: stayAwakeRow

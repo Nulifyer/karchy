@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 
-// The masked password entry of the lock screen and the login screen (the
+// The masked password entry of the lock screen and the sign-in screen (the
 // greeter): what typing a password does, in one place. The surface around it
 // (border, placeholder, icons) belongs to the screen that uses it.
 //

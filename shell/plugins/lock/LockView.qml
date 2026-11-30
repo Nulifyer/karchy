@@ -184,7 +184,7 @@ Item {
       clip: true
 
       // The entry itself is the shared one (Ui/PasswordInput), as on the
-      // login screen.
+      // sign-in screen.
       PasswordInput {
         id: passwordInput
         anchors.fill: parent

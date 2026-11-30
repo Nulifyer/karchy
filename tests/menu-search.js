@@ -31,15 +31,15 @@ const top = (query, n) => search(query).slice(0, n).map(r => r.reads)
 // The root as it lists: eight rows, Power last. Theme and Background are
 // found, not listed.
 const listed = parent => order.filter(id => items[id].parent === parent && !items[id].searchOnly).map(id => items[id].label)
-assert.deepStrictEqual(listed("root"), ["Apps", "Packages", "Recording", "Keybinds", "Update", "Settings", "Reload", "Power"])
-assert.deepStrictEqual(listed("packages"), ["Quick Install", "Install Package", "Remove Package", "Install Web App", "Remove Web App"])
+assert.deepStrictEqual(listed("root"), ["Apps", "Packages", "Recording", "Keybindings", "Updates", "Settings", "Reload", "Power"])
+assert.deepStrictEqual(listed("packages"), ["Quick install", "Install package", "Remove package", "Install web app", "Remove web app"])
 assert.deepStrictEqual(listed("reload"), ["Shell", "Hyprland", "Audio", "Wi-Fi", "Bluetooth", "Trackpad"])
-assert.deepStrictEqual(listed("system"), ["Lock", "Suspend", "Hibernate", "Log Out", "Reboot", "Shutdown"])
+assert.deepStrictEqual(listed("system"), ["Lock", "Sleep", "Hibernate", "Sign out", "Restart", "Shut down"])
 assert.deepStrictEqual(order.filter(id => items[id].searchOnly).map(id => items[id].label), ["Theme", "Background"])
 // Rows under a row that runs an action never list: Settings' pages, in the window's order.
 assert.strictEqual(items.settings.kind, "action")
 assert.strictEqual(items.update.kind, "action")
-assert.deepStrictEqual(listed("settings"), ["Network", "Bluetooth", "Displays", "Sound", "Input", "Appearance", "Fonts", "Notifications", "Default Apps", "Power", "Storage", "Date & Time", "Users", "Security", "SSH & Git", "About"])
+assert.deepStrictEqual(listed("settings"), ["Network", "Bluetooth", "Displays", "Sound", "Input", "Appearance", "Fonts", "Notifications", "Default apps", "Power", "Storage", "Date and time", "Users", "Security", "SSH & Git", "About"])
 const sections = fs.readFileSync(root + "/bin/karchy-settings", "utf8").match(/^sections=\(([^)]*)\)/m)[1].split(" ")
 assert.deepStrictEqual(order.filter(id => items[id].parent === "settings").map(id => id.split(".")[1]), sections.filter(id => id !== "keybindings"), "the search rows follow karchy-settings' order")
 for (const id of order) assert.ok(!/^(appearance|setup|about|restart)(\.|$)|^packages\.aur$|^update\.(restart|password|time|timezone|system)/.test(id), id + " should be gone")
@@ -48,11 +48,11 @@ for (const id of order) assert.ok(items[id].label.indexOf("›") < 0, id)
 
 const finds = {
   "Settings › Security": ["security", "fingerprint", "fido2", "yubikey", "security key", "password", "passwd", "change password", "drive password", "luks", "encryption", "keyring", "saved passwords"],
-  "Settings › Users": ["user", "users", "account", "accounts", "add user", "login", "auto-login"],
-  "Settings › Date & Time": ["timezone", "time", "clock", "date", "ntp"],
+  "Settings › Users": ["user", "users", "account", "accounts", "add user", "login", "auto-login", "sign in", "automatic sign-in"],
+  "Settings › Date and time": ["timezone", "time", "clock", "date", "ntp"],
   "Settings › SSH & Git": ["ssh", "git", "github"],
   "Settings › Storage": ["disk", "storage", "space", "bees", "smart", "nas", "smb", "samba", "share", "mount"],
-  "Settings › Power": ["battery", "sleep", "lid", "idle"],
+  "Settings › Power": ["battery", "lid", "idle"],
   "Settings › About": ["about", "version", "system info", "fastfetch", "hyprland config"],
   "Settings › Displays": ["displays", "monitors", "resolution", "scale", "settings displays"],
   // "sound" and "bluetooth" are the pages, with the Reload rows after them.
@@ -63,27 +63,27 @@ const finds = {
   "Settings › Notifications": ["notifications", "do not disturb"],
   "Settings › Appearance": ["appearance", "workspace layout", "bar style"],
   "Settings › Fonts": ["font", "fonts", "text size"],
-  "Settings › Default Apps": ["default apps", "default browser"],
-  "Update › Firmware": ["firmware", "fwupd", "bios", "update firmware"],
+  "Settings › Default apps": ["default apps", "default browser"],
+  "Updates › Firmware": ["firmware", "fwupd", "bios", "update firmware"],
   // The menu's own rows win their names.
   "Settings": ["settings", "preferences"],
   "Power": ["power"],
-  "Keybinds": ["keybinds", "keybindings", "shortcuts", "keys"],
-  "Update": ["update", "updates", "upgrade", "channel"],
+  "Keybindings": ["keybinds", "keybindings", "shortcuts", "keys"],
+  "Updates": ["update", "updates", "upgrade", "channel"],
   "Reload": ["reload"],
   "Recording": ["recording", "record screen", "screenrecord"],
   "Theme": ["theme", "themes"],
   "Background": ["background", "wallpaper"],
-  "Packages › Install Package": ["install package", "aur", "pacman"],
-  "Packages › Quick Install": ["quick install"],
+  "Packages › Install package": ["install package", "aur", "pacman"],
+  "Packages › Quick install": ["quick install"],
   "Reload › Hyprland": ["hyprland", "reload hyprland"],
   "Reload › Shell": ["shell", "restart shell", "quickshell"],
   "Reload › Audio": ["restart audio", "pipewire"],
-  "Power › Reboot": ["reboot", "restart", "power restart", "power reboot"],
-  "Power › Suspend": ["suspend"],
+  "Power › Restart": ["reboot", "restart", "power restart", "power reboot"],
+  "Power › Sleep": ["suspend", "sleep"],
   "Power › Hibernate": ["hibernate"],
   "Power › Lock": ["lock"],
-  "Power › Shutdown": ["shutdown", "power off"]
+  "Power › Shut down": ["shutdown", "power off"]
 }
 const problems = []
 for (const reads in finds) for (const query of finds[reads]) {
@@ -94,9 +94,9 @@ assert.deepStrictEqual(problems, [])
 
 // "update" offers the window, then the Settings page that shows the version
 // and channel, then the firmware part.
-assert.deepStrictEqual(top("update", 3), ["Update", "Settings › About", "Update › Firmware"])
+assert.deepStrictEqual(top("update", 3), ["Updates", "Settings › About", "Updates › Firmware"])
 // An action keeps its own name, and the page that sets it up comes right after.
-for (const query of ["power", "suspend", "hibernate"])
+for (const query of ["power", "sleep", "hibernate"])
   assert.ok(top(query, 2).indexOf("Settings › Power") >= 0, query + " offers Settings › Power")
 // "sound" and "bluetooth" offer the page, then the restart of that part; "audio" is Reload › Audio's own name.
 assert.deepStrictEqual(top("sound", 2), ["Settings › Sound", "Reload › Audio"])
@@ -107,7 +107,7 @@ assert.ok(top("restart", 8).indexOf("Reload › Shell") > 0 && search("restart")
 // "settings" lists the window, then every page.
 assert.strictEqual(search("settings").length, 17)
 // D-77's rule holds: a name match comes before a row matched only by an alias.
-assert.deepStrictEqual(top("install package", 1), ["Packages › Install Package"])
+assert.deepStrictEqual(top("install package", 1), ["Packages › Install package"])
 
 // Loose matches are gone: a word typed is found at the start of a word (of a
 // name or a path; of an alias from two letters on), and inside a word only
@@ -140,18 +140,18 @@ const found = (query, reads) => searchAll(query).indexOf(reads) >= 0
 // "cleanup"), "the" gave Settings › Network ("ethernet").
 for (const [query, reads] of [["sc", "Apps › Disks"], ["sc", "Apps › Mission Center"], ["b", "Settings › About"],
   ["b", "Power › Hibernate"], ["up", "Apps › Disks"], ["up", "Apps › disktree"], ["the", "Settings › Network"],
-  ["a", "Power › Shutdown"], ["he", "Settings › Network"], ["in", "Apps › Thunar File Manager"]])
+  ["a", "Power › Shut down"], ["he", "Settings › Network"], ["in", "Apps › Thunar File Manager"]])
   assert.ok(!found(query, reads), JSON.stringify(query) + " should not find " + reads + " (" + searchAll(query).join(", ") + ")")
 // What they give now, best first.
 assert.deepStrictEqual(searchAll("sc"), ["Recording", "Settings › Displays", "Settings › Appearance"])
-assert.deepStrictEqual(searchAll("up").slice(0, 3), ["Update", "Update › Firmware", "Settings › About"])
+assert.deepStrictEqual(searchAll("up").slice(0, 3), ["Updates", "Updates › Firmware", "Settings › About"])
 assert.deepStrictEqual(searchAll("the"), ["Theme"])
 // One letter finds names only: no Disks for "backup", no Settings › Power for "battery".
 assert.deepStrictEqual(searchAll("b"), ["Apps › btop++", "Background", "Settings › Bluetooth", "Reload › Bluetooth"])
 assert.ok(found("ba", "Settings › Power") && found("ba", "Apps › Disks") && searchAll("ba")[0] === "Background")
 // An exact alias, then names, then other aliases; a word start before the inside of a word.
 assert.deepStrictEqual(searchAll("disk").slice(0, 3), ["Settings › Storage", "Apps › Disks", "Apps › disktree"])
-assert.deepStrictEqual(searchAll("pack").slice(0, 3), ["Packages", "Packages › Install Package", "Packages › Remove Package"])
+assert.deepStrictEqual(searchAll("pack").slice(0, 3), ["Packages", "Packages › Install package", "Packages › Remove package"])
 assert.strictEqual(searchAll("net")[0], "Settings › Network")
 assert.strictEqual(searchAll("ethernet")[0], "Settings › Network")
 assert.strictEqual(searchAll("browser")[0], "Apps › Firefox")
@@ -165,7 +165,7 @@ assert.deepStrictEqual(searchAll("ernet"), [])
 // Several words, in any order, each at a word's start; a hyphen in an alias or in what is typed.
 assert.strictEqual(searchAll("manager file")[0], "Apps › Thunar File Manager")
 assert.ok(found("wi fi", "Reload › Wi-Fi") && found("wi-fi", "Settings › Network"))
-assert.ok(found("quick-install", "Packages › Quick Install") && found("screen record", "Recording"))
+assert.ok(found("quick-install", "Packages › Quick install") && found("screen record", "Recording"))
 
 // The English catalog names every row as the menu does.
 const catalog = JSON.parse(fs.readFileSync(root + "/default/i18n/en/menu.json", "utf8"))

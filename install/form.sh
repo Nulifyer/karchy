@@ -77,7 +77,7 @@ form_disk() {
 # the computer still asks for the password at every boot: no install starts
 # without one (user, 2026-11-19).
 FORM_PROTECT_ENCRYPTED="Encrypted: the disk password at boot also logs you in"
-FORM_PROTECT_LOGIN="Not encrypted: a login screen asks for your password at boot"
+FORM_PROTECT_LOGIN="Not encrypted: a sign-in screen asks for your password at boot"
 
 form_protection() {
   local choice
@@ -89,7 +89,7 @@ form_protection() {
       return
     fi
     ui_line "Without encryption, anyone who has this computer or its disk can read" "$UI_RED"
-    ui_line "your files. The login screen only keeps people out of the desktop." "$UI_RED"
+    ui_line "your files. The sign-in screen only keeps people out of the desktop." "$UI_RED"
     ui_line
     if form_yes_no --default=false --affirmative "Don't encrypt" --negative "Choose again" \
       "Install without disk encryption?"; then
@@ -104,7 +104,7 @@ form_protection() {
 form_protection_label() {
   case "$KARCHY_ENCRYPT" in
     encrypted) echo "encrypted; the disk password also logs you in" ;;
-    login) echo "not encrypted; login screen at boot" ;;
+    login) echo "not encrypted; sign-in screen at boot" ;;
   esac
 }
 
@@ -327,11 +327,11 @@ form_load() {
   KARCHY_KEYMAP=${KARCHY_KEYMAP:-us}
   KARCHY_BEES=${KARCHY_BEES:-yes}
   # The form's question about disk encryption (D-130): encrypted (the
-  # default) or login (no encryption, a login screen at boot). There is no
+  # default) or login (no encryption, a sign-in screen at boot). There is no
   # install that starts without a password.
   KARCHY_ENCRYPT=${KARCHY_ENCRYPT:-encrypted}
   [[ $KARCHY_ENCRYPT =~ ^(encrypted|login)$ ]] ||
-    die "KARCHY_ENCRYPT is \"$KARCHY_ENCRYPT\"; it must be encrypted (the default) or login (no disk encryption, a login screen at boot). karchy has no install that starts without a password; nothing was changed."
+    die "KARCHY_ENCRYPT is \"$KARCHY_ENCRYPT\"; it must be encrypted (the default) or login (no disk encryption, a sign-in screen at boot). karchy has no install that starts without a password; nothing was changed."
   # Other internal disks to erase and encrypt (D-132), separated by spaces.
   KARCHY_ENCRYPT_DISKS=${KARCHY_ENCRYPT_DISKS:-}
   local disk
@@ -341,7 +341,7 @@ form_load() {
     [[ $disk != "$KARCHY_DISK" ]] || die "$file names $disk both as the system disk and in KARCHY_ENCRYPT_DISKS; nothing was changed."
   done
   [[ -z ${KARCHY_KEYRING_KEY_FILE:-} || $KARCHY_ENCRYPT != login ]] ||
-    die "KARCHY_KEYRING_KEY_FILE can't be used with KARCHY_ENCRYPT=login: there the keyring opens with the login password, not with a key; nothing was changed."
+    die "KARCHY_KEYRING_KEY_FILE can't be used with KARCHY_ENCRYPT=login: there the keyring opens with the sign-in password, not with a key; nothing was changed."
   # dev: a local packaging/build, for VM tests only.
   KARCHY_CHANNEL=${KARCHY_CHANNEL:-stable}
   [[ $KARCHY_CHANNEL =~ ^(stable|rc|nightly|dev)$ ]] || die "KARCHY_CHANNEL must be stable, rc or nightly"

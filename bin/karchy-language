@@ -63,7 +63,7 @@ locale_generated() {
 }
 
 # The session's LANG lives with the user, beside the language choice:
-# uwsm sources this at login and exports it to every app it launches.
+# uwsm sources this at sign-in and exports it to every app it launches.
 session_env=${XDG_CONFIG_HOME:-$HOME/.config}/uwsm/env.d/50-karchy-language
 
 # karchy ships English only (D-49), and the installer generates en_US.UTF-8,
@@ -75,7 +75,7 @@ generate_locale() {
   return 1
 }
 
-# Sets LANG for the next login, and for the apps opened from now on. uwsm-app
+# Sets LANG for the next sign-in, and for the apps opened from now on. uwsm-app
 # runs apps in a scope, which keeps the environment of whatever launched it:
 # Hyprland for bindings, the shell for the launcher. So Hyprland takes the new
 # value, its third argument passing it on to the systemd and D-Bus activation

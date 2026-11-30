@@ -26,7 +26,7 @@ its own idle_inhibit window rules. Three other routes never reach Hyprland:
 and publishes the combined list as org.karchy.IdleInhibit (List, Changed). It
 runs as a transient user unit of its own, so the cookies apps hold outlive a
 shell restart. Chromium looks for the names when it starts, so the service
-has to be up before the browser is; the shell starts it at login. `watch` is what the shell's idle service runs: it starts the
+has to be up before the browser is; the shell starts it at sign-in. `watch` is what the shell's idle service runs: it starts the
 service when it is missing and prints the list, one JSON line per change.
 `list` (the default) prints who is holding idle right now, the Wayland
 inhibitors included, for a person to read.

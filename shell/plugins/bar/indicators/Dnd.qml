@@ -2,9 +2,9 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 
-// Shows while Do Not Disturb is on, on a bar without the notifications bell:
+// Shows while Do not disturb is on, on a bar without the notifications bell:
 // the bell says it itself (its glyph changes), and one state gets one sign.
-// A click turns Do Not Disturb off, since this bar has no panel with the
+// A click turns Do not disturb off, since this bar has no panel with the
 // switch.
 BarIndicator {
   id: root

@@ -6,8 +6,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Settings › Notifications (D-112): Do Not Disturb, and what each app's
-// notifications do. Do Not Disturb is the notification service's, read live
+// Settings › Notifications (D-112): Do not disturb, and what each app's
+// notifications do. Do not disturb is the notification service's, read live
 // from it (the panel has the same switch). The app list and its choices go
 // through karchy-settings-notifications, which keeps them in
 // ~/.config/karchy/notifications.json; the service watches that file.
@@ -104,7 +104,7 @@ ColumnLayout {
   }
 
   SettingRow {
-    label: "Do Not Disturb"
+    label: "Do not disturb"
     enabled: root.service !== null
     checked: root.doNotDisturb
     // What the choice costs, said only while it applies.

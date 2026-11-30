@@ -20,16 +20,16 @@
 #   remove <name>                        Remove an account and its data: the
 #                                        home folder with everything in it.
 #                                        Prints "autologin=offer" when it
-#                                        leaves one person who logged in
+#                                        leaves one person who signed in
 #                                        automatically until the second was
 #                                        added
-#   full-name <name> [full name]         The name shown at the login screen
+#   full-name <name> [full name]         The name shown at the sign-in screen
 #   role <name> admin|standard           Administrator (group wheel) or not
 #   reset-password <name>                Another person's password: one line
 #                                        on stdin
 #   autologin on|off                     Whether the computer logs its one
 #                                        person in after the disk password
-#   autologin-finish <name>              Turn automatic login on for the
+#   autologin-finish <name>              Turn automatic sign-in on for the
 #                                        person who asked, once their keyring
 #                                        opens with a key (run by
 #                                        /usr/lib/karchy/keyring-login)
@@ -39,48 +39,48 @@
 # way, with what was and wasn't done on stderr.
 #
 # A person is an account in /etc/passwd with a user number from 1000 to
-# 59999 and a login shell: the accounts karchy's login screen offers
+# 59999 and a login shell: the accounts karchy's sign-in screen offers
 # (shell/greeter.qml reads the same). An administrator is a person in the
 # group wheel (karchy's sudo and polkit policy).
 #
 # What `add` makes: the account with its home (from /etc/skel: karchy's
 # starter configs and migration marks), fish as its shell, wheel for an
 # administrator, the password, the home closed to everyone else (0700), the
-# login keyring's key where automatic login is on (/usr/lib/karchy/keyring-key;
+# login keyring's key where automatic sign-in is on (/usr/lib/karchy/keyring-key;
 # see the keyring below), and the desktop's files that are made rather than
 # copied (/usr/lib/karchy/user-setup, run as the new account, where the
 # desktop is installed). If a step fails the account is taken away again, so
 # nothing half-made is left.
 #
-# Automatic login (D-13) is only for an encrypted computer with one person:
+# Automatic sign-in (D-13) is only for an encrypted computer with one person:
 # the disk password stands in for theirs. `add` turns it off when a second
 # person is added, and says so with the line "autologin=off" on stdout;
 # `autologin on` is refused with more than one person, and without disk
 # encryption (no karchy computer starts into a desktop without a password,
 # D-130). In /etc/greetd/config.toml the [initial_session] part is written,
-# and the two `service` lines that send a login at the login screen through
+# and the two `service` lines that send a login at the sign-in screen through
 # karchy's PAM service are added where they are missing; it applies the next
 # time the computer starts.
 #
 # The keyring (D-142). A person's login keyring is locked with their login
-# password whenever the login screen is how they get in; only automatic
+# password whenever the sign-in screen is how they get in; only automatic
 # login keeps a random key for it in /etc/credstore (D-57), since no
 # password is typed there. This helper owns which of the two an install is
 # in, and /usr/lib/karchy/keyring-login changes a keyring from one lock to
-# the other at its owner's next login, the one moment their password is at
+# the other at its owner's next sign-in, the one moment their password is at
 # hand:
-# - Automatic login off (`autologin off`, or `add` making a second person):
+# - Automatic sign-in off (`autologin off`, or `add` making a second person):
 #   /etc/karchy/keyring-login-password is written, which stops keys being
 #   made, and /etc/pam.d/passwd gets oo7's line, so passwd changes the
 #   keyring's password too. The first person's key stays until their next
-#   login at the login screen gives their keyring the password; then it is
+#   login at the sign-in screen gives their keyring the password; then it is
 #   deleted.
-# - Automatic login on: while the key is still there (nobody logged in since
-#   it was turned off), the mark is taken away and automatic login is written
+# - Automatic sign-in on: while the key is still there (nobody signed in since
+#   it was turned off), the mark is taken away and automatic sign-in is written
 #   at once. Otherwise the keyring opens with the password, which only a
 #   login has: /etc/karchy/autologin-pending records the wish, "autologin=
 #   pending" is printed, and keyring-login gives the keyring a new key at
-#   the next login and calls `autologin-finish`, which writes automatic
+#   the next sign-in and calls `autologin-finish`, which writes automatic
 #   login. Nothing is written that the keyring can't follow.
 # - An account that is removed loses its key, if it still had one. A reset
 #   password changes nothing about a keyring: one locked with the old
@@ -91,7 +91,7 @@
 # may use the machine. Assume the caller is any program in a user's session.
 # - What it can reach with that password: making an account (and so an
 #   administrator), removing one with or without its files, a person's shown
-#   name, role and password, and automatic login. That is the whole purpose,
+#   name, role and password, and automatic sign-in. That is the whole purpose,
 #   and equal to what sudo already gives the same administrator.
 # - What it refuses whoever asks: removing the account that is asking, a
 #   person who is signed in, the only administrator or the only person;
@@ -99,7 +99,7 @@
 #   your own password here (passwd asks for the current one, and changes
 #   the keyring's with it); a name that isn't a person's (root and the
 #   system's accounts can't be removed, renamed or given a password);
-#   automatic login where the rules above forbid it.
+#   automatic sign-in where the rules above forbid it.
 # - Input is argv plus, for add and reset-password, one line on stdin. A
 #   verb from the fixed list; an account name matching the installer's rule
 #   (^[a-z_][a-z0-9_-]{0,31}$); a role from a fixed list; a
@@ -137,15 +137,15 @@ GREETD_CONF=/etc/greetd/config.toml
 SESSION=/usr/lib/karchy/session
 KEY_MAKER=/usr/lib/karchy/keyring-key
 KEY_STORE=/etc/credstore
-# Keyrings open with the login password; no key is made (D-131, D-142).
+# Keyrings open with the sign-in password; no key is made (D-131, D-142).
 KEYRING_MARK=/etc/karchy/keyring-login-password
-# The one person who asked for automatic login while their keyring opens
-# with the password: turned on at their next login (keyring-login).
+# The one person who asked for automatic sign-in while their keyring opens
+# with the password: turned on at their next sign-in (keyring-login).
 AUTOLOGIN_WANTED=/etc/karchy/autologin-pending
-# Who logged in automatically before `add` turned it off for a second
+# Who signed in automatically before `add` turned it off for a second
 # person: when a removal leaves only them, `remove` says "autologin=offer"
 # and Settings offers to turn it back on (D-195). Any choice about
-# automatic login takes the mark away.
+# automatic sign-in takes the mark away.
 AUTOLOGIN_BEFORE_ADD=/etc/karchy/autologin-before-add
 PAM_PASSWD=/etc/pam.d/passwd
 LOGIN_SERVICE=karchy-login
@@ -201,7 +201,7 @@ other_admins() {
 
 # Signed in: logind has a login session of theirs (the desktop, a console,
 # SSH). Their user manager's own session and background ones (a job run for
-# them) don't count: those linger a while after a log out. None in the
+# them) don't count: those linger a while after a sign out. None in the
 # installer, where no logind answers.
 signed_in() {
   local id
@@ -233,7 +233,7 @@ autologin_user() {
     }' "$GREETD_CONF"
 }
 
-# Who asked for automatic login and waits for their next login, or nothing.
+# Who asked for automatic sign-in and waits for their next sign-in, or nothing.
 autologin_wanted() {
   local name=""
   [[ -f $AUTOLOGIN_WANTED && ! -L $AUTOLOGIN_WANTED && -r $AUTOLOGIN_WANTED ]] || return 0
@@ -288,7 +288,7 @@ remove_refusal() {
   elif is_admin "$name" && (($(other_admins "$name") == 0)); then
     echo "$name is the only administrator. Make someone else an administrator first."
   elif signed_in "$name"; then
-    echo "$name is signed in. They have to log out first."
+    echo "$name is signed in. They have to sign out first."
   fi
 }
 
@@ -306,14 +306,14 @@ reset_refusal() {
   [[ $1 != "$2" ]] || echo "Change your own password in Settings › Security: it asks for the current one."
 }
 
-# Why automatic login can't be turned on, or nothing.
+# Why automatic sign-in can't be turned on, or nothing.
 autologin_refusal() {
   if ! encrypted; then
-    echo "The disk isn't encrypted, so the login screen always asks for a password."
+    echo "The disk isn't encrypted, so the sign-in screen always asks for a password."
   elif (($(people_count) > 1)); then
     echo "Off while more than one person uses this computer: each signs in as themselves."
   elif (($(people_count) == 0)); then
-    echo "There is no account to log in."
+    echo "There is no account to sign in."
   fi
 }
 
@@ -432,7 +432,7 @@ judge() {
       existing_person "$name"
       reason=$(autologin_refusal)
       [[ -z $reason ]] || refuse "$reason"
-      [[ $(autologin_wanted) == "$name" ]] || refuse "Automatic login was not asked for by $name."
+      [[ $(autologin_wanted) == "$name" ]] || refuse "Automatic sign-in was not asked for by $name."
       ;;
     *) usage ;;
   esac
@@ -468,17 +468,17 @@ read_password() {
 set_password() { printf '%s:%s\n' "$name" "$password" | chpasswd; }
 
 # /etc/greetd/config.toml without its [initial_session] part, plus one for
-# $1 when given. A login at the login screen goes through karchy's PAM
+# $1 when given. A login at the sign-in screen goes through karchy's PAM
 # service, which looks after the keyring (D-142): `service` is added to
 # [general] where the file names none, and greetd's own to the greeter's
 # session. Comments and every other part stay as they are.
 write_autologin() {
   local user=$1
   [[ -f $GREETD_CONF && ! -L $GREETD_CONF && $(stat -c %u "$GREETD_CONF") == 0 ]] ||
-    fail "Automatic login was not changed: $GREETD_CONF is not a regular file owned by root."
+    fail "Automatic sign-in was not changed: $GREETD_CONF is not a regular file owned by root."
   grep -Eq '^[[:space:]]*\[default_session\]' "$GREETD_CONF" ||
-    fail "Automatic login was not changed: $GREETD_CONF names no login screen ([default_session])."
-  tmp=$(mktemp "${GREETD_CONF%/*}/.config.toml.XXXXXX") || fail "Automatic login was not changed: ${GREETD_CONF%/*} can't be written."
+    fail "Automatic sign-in was not changed: $GREETD_CONF names no sign-in screen ([default_session])."
+  tmp=$(mktemp "${GREETD_CONF%/*}/.config.toml.XXXXXX") || fail "Automatic sign-in was not changed: ${GREETD_CONF%/*} can't be written."
   awk -v user="$user" -v session="$SESSION" -v service="$LOGIN_SERVICE" '
     function header(line) { gsub(/[[:space:]]/, "", line); return line }
     function flush() { while (blank > 0) { print ""; blank-- } }
@@ -519,16 +519,16 @@ write_autologin() {
         print "command = \"" session "\""
         print "user = \"" user "\""
       }
-    }' "$GREETD_CONF" "$GREETD_CONF" >"$tmp" || fail "Automatic login was not changed."
+    }' "$GREETD_CONF" "$GREETD_CONF" >"$tmp" || fail "Automatic sign-in was not changed."
   chmod 644 "$tmp"
-  mv -f -- "$tmp" "$GREETD_CONF" || fail "Automatic login was not changed."
+  mv -f -- "$tmp" "$GREETD_CONF" || fail "Automatic sign-in was not changed."
   tmp=""
 }
 
-# The login screen is how people get in from now on: keyrings open with the
-# login password (D-142). No key is made any more, and passwd changes a
+# The sign-in screen is how people get in from now on: keyrings open with the
+# sign-in password (D-142). No key is made any more, and passwd changes a
 # keyring's password with the account's. A key that is still in the store
-# stays until its owner's next login gives their keyring the password
+# stays until its owner's next sign-in gives their keyring the password
 # (/usr/lib/karchy/keyring-login).
 enter_login_model() {
   if [[ -f $PAM_PASSWD && ! -L $PAM_PASSWD && $(stat -c %u "$PAM_PASSWD") == 0 ]]; then
@@ -547,14 +547,14 @@ enter_login_model() {
     fail "The keyring was not changed: $KEYRING_MARK could not be written."
 }
 
-# Automatic login off, and the wish for it with it.
+# Automatic sign-in off, and the wish for it with it.
 autologin_off() {
   enter_login_model
   write_autologin ""
   rm -f -- "$AUTOLOGIN_WANTED" "$AUTOLOGIN_BEFORE_ADD"
 }
 
-# $1 logged in automatically until a second person was added. Not worth
+# $1 signed in automatically until a second person was added. Not worth
 # failing the add over: without the mark, the switch is still there.
 remember_autologin() {
   local tmp
@@ -566,7 +566,7 @@ remember_autologin() {
   fi
 }
 
-# After a removal: the person left alone had automatic login before a
+# After a removal: the person left alone had automatic sign-in before a
 # second person was added, and it can be turned on again here.
 offer_autologin() {
   local before=""
@@ -578,9 +578,9 @@ offer_autologin() {
   echo "autologin=offer"
 }
 
-# Automatic login on for the one person. Their keyring has to open without
+# Automatic sign-in on for the one person. Their keyring has to open without
 # a password from then on, so it happens here only while it still has its
-# key; otherwise at their next login.
+# key; otherwise at their next sign-in.
 autologin_on() {
   local user uid
   user=$(people | head -n 1 | cut -d: -f1)
@@ -591,7 +591,7 @@ autologin_on() {
     autologin_now "$user"
   else
     tmp=$(mktemp "${AUTOLOGIN_WANTED%/*}/.autologin-pending.XXXXXX") && echo "$user" >"$tmp" && chmod 644 "$tmp" &&
-      mv -f -- "$tmp" "$AUTOLOGIN_WANTED" || fail "Automatic login was not changed: $AUTOLOGIN_WANTED could not be written."
+      mv -f -- "$tmp" "$AUTOLOGIN_WANTED" || fail "Automatic sign-in was not changed: $AUTOLOGIN_WANTED could not be written."
     tmp=""
     echo "autologin=pending"
   fi
@@ -600,7 +600,7 @@ autologin_on() {
 # The keyring of $1 opens with a key (or will be made with one): the mark
 # goes first, so a key is made at the next start where there is none yet.
 autologin_now() {
-  rm -f -- "$KEYRING_MARK" || fail "Automatic login was not changed: $KEYRING_MARK could not be removed."
+  rm -f -- "$KEYRING_MARK" || fail "Automatic sign-in was not changed: $KEYRING_MARK could not be removed."
   write_autologin "$1"
   rm -f -- "$AUTOLOGIN_WANTED"
 }
@@ -626,7 +626,7 @@ add() {
   chmod 0700 -- "$home" || undo_add "$uid" "its home folder couldn't be closed to others"
   out=$(set_password 2>&1) || undo_add "$uid" "the password wasn't accepted (${out##*$'\n'})"
   # The login keyring's key, before the first login and the next snapshot.
-  # Where the login screen is in force this makes none (D-131, D-142).
+  # Where the sign-in screen is in force this makes none (D-131, D-142).
   [[ ! -x $KEY_MAKER ]] || "$KEY_MAKER" "$uid" || undo_add "$uid" "its keyring key couldn't be made"
   # The desktop's made files (the theme), as the new account. Absent while
   # the installer makes the first account, before the desktop is installed:
@@ -640,7 +640,7 @@ add() {
       undo_add "$uid" "its desktop couldn't be set up (${out##*$'\n'})"
   fi
   # A second person: everyone signs in as themselves from now on, and
-  # keyrings open with the login password. The key made a moment ago is
+  # keyrings open with the sign-in password. The key made a moment ago is
   # for a keyring that doesn't exist yet.
   if (($(people_count) > 1)); then
     local before

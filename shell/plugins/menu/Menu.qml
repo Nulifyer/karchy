@@ -776,7 +776,7 @@ Item {
         if (!root.isDescendantOf(entry.id, active)) continue
         if (!root.matchesQuery(entry, query)) continue
 
-        // A result from a submenu reads as its path, "Power › Reboot": the
+        // A result from a submenu reads as its path, "Power › Restart": the
         // row draws the parent, dimmed, before the label (from `path`), so
         // labels stay short and no second line is needed.
         var row = root.displayRow(entry, "", root.searchScore(entry, query))
@@ -793,7 +793,7 @@ Item {
       drilldownRows.sort(searchSort)
       // This level's rows come first, unless a deeper row matches in a better
       // tier (its name, against a row matched only by an alias or its
-      // description): "install package" puts Install Package above the
+      // description): "install package" puts Install package above the
       // Packages submenu, whose alias is "install". The second group sits
       // below the divider ("drilldown" names that section).
       var tier = function(rowsOf) { return rowsOf.length ? Math.floor(rowsOf[0].score / 1000) : Infinity }
@@ -1651,7 +1651,7 @@ Item {
                   width: parent.width
 
                   // In search, where the row lives: "Power › " before
-                  // "Reboot", dimmed so the item itself leads.
+                  // "Restart", dimmed so the item itself leads.
                   Text {
                     id: prefixText
                     readonly property string parentPath: root.filterText && !row.isApp && row.kind !== "dmenu" && row.path.length > row.label.length

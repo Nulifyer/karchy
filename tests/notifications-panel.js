@@ -21,7 +21,7 @@ assert.strictEqual(D.verdict(n("Signal", NORMAL), false, "silent"), "muted")
 assert.strictEqual(D.verdict(n("Signal", CRITICAL), false, "silent"), "")
 assert.strictEqual(D.verdict(n("Signal", CRITICAL), false, "off"), "blocked")
 assert.strictEqual(D.verdict(n("Signal", NORMAL, { code: "123456" }), false, "off"), "blocked")
-// Do Not Disturb: everything but sign-in codes, karchy's own toasts and bare critical notify-send.
+// Do not disturb: everything but sign-in codes, karchy's own toasts and bare critical notify-send.
 assert.strictEqual(D.verdict(n("Signal", NORMAL), true, undefined), "silenced")
 assert.strictEqual(D.verdict(n("Signal", CRITICAL), true, undefined), "silenced")
 assert.strictEqual(D.verdict(n("Signal", NORMAL, { code: "123456" }), true, "silent"), "")

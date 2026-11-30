@@ -285,15 +285,15 @@ base_locale() {
 }
 
 base_user() {
-  # The login keyring (D-57, D-131, D-142). It opens with the login password
-  # wherever karchy's login screen asks for one (PAM,
+  # The login keyring (D-57, D-131, D-142). It opens with the sign-in password
+  # wherever karchy's sign-in screen asks for one (PAM,
   # system/pam.d/karchy-login), and no key is made there: a key would open
   # the keyring for anyone who can read it, which on a plain disk is anyone
   # who has the disk. An install without disk encryption is such a place
   # from the start, and this file says so to whatever would make a key
   # (users-settings below, karchy-keyring-key@.service) and to
   # karchy-keyring-key. It comes before the account. An encrypted install
-  # starts with automatic login and a key; Settings › Users writes the file
+  # starts with automatic sign-in and a key; Settings › Users writes the file
   # when that is turned off.
   if ! install_encrypted; then
     install -d -m 0755 "$KARCHY_MNT/etc/karchy"
@@ -364,7 +364,7 @@ base_install_conf() {
 # Limine (D-12), zswap on (D-10). An encrypted disk is unlocked in the
 # initramfs by systemd (rd.luks.uuid + sd-encrypt); a plain one (D-130) has no
 # rd.luks.* words, so sd-encrypt has nothing to do and Plymouth asks nothing:
-# the splash shows its tiles until the login screen or the desktop.
+# the splash shows its tiles until the sign-in screen or the desktop.
 base_bootloader() {
   local cmdline resume_uuid resume_offset
   # Hibernation resumes from the swap file: the btrfs filesystem's UUID and the

@@ -3,7 +3,7 @@
 # karchy:summary=Offer to mount internal data disks that have no mount yet (D-24)
 # karchy:hidden=true
 
-# Runs at login. For each internal data partition not in fstab and not
+# Runs at sign-in. For each internal data partition not in fstab and not
 # dismissed before, a notification offers to keep it mounted at /mnt/<label>.
 
 set -euo pipefail

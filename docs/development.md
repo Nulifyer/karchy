@@ -12,7 +12,7 @@ To try changes on one machine without building packages, clone karchy and point 
 KARCHY_PATH=/home/you/Projects/karchy
 ```
 
-The session then runs the shell, Hyprland layer and commands from the checkout after the next login. Anything root runs still uses the packaged copy in `/usr/share/karchy` (D-55).
+The session then runs the shell, Hyprland layer and commands from the checkout after the next sign-in. Anything root runs still uses the packaged copy in `/usr/share/karchy` (D-55).
 
 ## Building the packages
 
@@ -65,7 +65,7 @@ To test an update, change the checkout, run `packaging/build` again and run `kar
 
 Local VMs draw in software (llvmpipe), so anything that needs a GPU can't be tested in them. With `--pve <ssh-target>` (or `KARCHY_VM_PVE`), `tools/vm` drives a VM on a Proxmox VE host instead, with VirGL (`vga: virtio-gl`) rendering on the host's GPU. The host must accept `ssh <ssh-target>` as root with a key and have `libgl1` and `libegl1` installed. The VM is the Proxmox VM named `karchy-<name>`, tagged `temp`; it boots with an empty CD drive unless started with `run --iso`.
 
-The guest is on the host's LAN bridge, so it can't see `10.0.2.2`. Instead, `repo` serves `out/` on this machine's loopback and opens an SSH reverse tunnel into the guest, through the Proxmox host. The guest reads the repository at `http://127.0.0.1:8090`, and this machine's firewall stays closed. `ssh`, `push` and `repo` log in with a throwaway key (`~/.local/state/karchy-vm/pve/`), which the guest agent installs for root along with starting sshd and, until the next reboot, an iptables rule that lets the Proxmox host through the installed system's ufw. Rerun `repo` after each guest reboot.
+The guest is on the host's LAN bridge, so it can't see `10.0.2.2`. Instead, `repo` serves `out/` on this machine's loopback and opens an SSH reverse tunnel into the guest, through the Proxmox host. The guest reads the repository at `http://127.0.0.1:8090`, and this machine's firewall stays closed. `ssh`, `push` and `repo` sign in with a throwaway key (`~/.local/state/karchy-vm/pve/`), which the guest agent installs for root along with starting sshd and, until the next reboot, an iptables rule that lets the Proxmox host through the installed system's ufw. Rerun `repo` after each guest reboot.
 
 ```sh
 pve="tools/vm --pve root@pve --name test"
@@ -105,7 +105,7 @@ If a firmware update clears the keys, the machine still boots, without Secure Bo
 
 Saved passwords (the keyring) keep working when people are added or removed and when automatic login is turned on or off, and nothing ever asks for a keyring password (D-142). The rule: a person's keyring is locked with their login password whenever the login screen is how they get in. Only automatic login keeps a random key for it in `/etc/credstore` (D-57), because no password is typed there; the disk password is the lock.
 
-- **Automatic login turned off, or a second person added.** The first person's keyring changes from its key to their login password at their next login at the login screen, by itself, and the key is deleted. From then on nobody else can open it: not a standard user, and not an administrator either, who could read the key before. A person added now never gets a key.
-- **Automatic login turned on again** (one person left). While nobody has logged in since it was turned off, it is on at once. Otherwise the page says "Starts after you next log in at the login screen": that login gives the keyring a new key, and the computer logs in by itself from the next start.
-- **Without disk encryption** the login password opens each keyring from the first login, as before (D-131).
-- **A password reset by an administrator** can't give the keyring the new password. That person's saved passwords stay locked, a notification says so at their next login, and Settings › Security › Saved passwords › Reset… erases them so apps can save again ([Recovery](recovery.md#someone-cant-sign-in)). A password changed by its owner (Settings › Security, or `passwd`) changes the keyring's with it.
+- **Automatic sign-in turned off, or a second person added.** The first person's keyring changes from its key to their sign-in password at their next sign-in at the sign-in screen, by itself, and the key is deleted. From then on nobody else can open it: not a standard user, and not an administrator either, who could read the key before. A person added now never gets a key.
+- **Automatic sign-in turned on again** (one person left). While nobody has signed in since it was turned off, it is on at once. Otherwise the page says "Starts after you next sign in at the sign-in screen": that sign-in gives the keyring a new key, and the computer signs in by itself from the next start.
+- **Without disk encryption** the sign-in password opens each keyring from the first login, as before (D-131).
+- **A password reset by an administrator** can't give the keyring the new password. That person's saved passwords stay locked, a notification says so at their next sign-in, and Settings › Security › Saved passwords › Reset… erases them so apps can save again ([Recovery](recovery.md#someone-cant-sign-in)). A password changed by its owner (Settings › Security, or `passwd`) changes the keyring's with it.

@@ -10,5 +10,5 @@ systemctl --user disable --now gcr-ssh-agent.socket
 systemctl --user stop gcr-ssh-agent.service 2>/dev/null || true
 rm -f "$ENV_FILE"
 
-echo "SSH agent has been turned off. Log out and back in so apps stop looking for it."
+echo "SSH agent has been turned off. Sign out and back in so apps stop looking for it."
 echo "Passphrases remembered in the keyring stay there."

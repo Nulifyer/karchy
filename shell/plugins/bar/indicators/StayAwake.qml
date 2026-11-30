@@ -2,7 +2,7 @@ import QtQuick
 import qs.Commons
 import qs.Ui
 
-// Shows while Stay Awake is on: the screen stays on and the computer doesn't
+// Shows while Stay awake is on: the screen stays on and the computer doesn't
 // lock or sleep by itself, which should not go unnoticed. The switch is in
 // the power panel (the display panel on a computer without a battery);
 // clicking this turns it off.

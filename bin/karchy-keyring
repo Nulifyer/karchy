@@ -9,8 +9,8 @@
 # shares, SSH key passphrases you chose to remember. Wi-Fi and VPN passwords
 # are not in it; NetworkManager keeps those for the whole computer.
 #
-# It opens by itself when you log in: with your login password where karchy's
-# login screen asks for it, with a key of this install where the computer
+# It opens by itself when you sign in: with your sign-in password where karchy's
+# sign-in screen asks for it, with a key of this install where the computer
 # logs you in after the disk password (D-142). Nothing ever asks for a
 # keyring password. That leaves one way to lose access: when your password
 # was changed without the old one (an administrator reset it in Settings ›
@@ -21,19 +21,19 @@
 #
 #   status   One word:
 #              open    apps can read and save
-#              locked  there is a keyring and it could not be opened at login
+#              locked  there is a keyring and it could not be opened at sign-in
 #              none    there is no keyring; a new one starts at your next
-#                      login (after a reset, where the login password opens
+#                      login (after a reset, where the sign-in password opens
 #                      it)
 #            --json adds what opens it:
 #              {"state": "open", "opensWith": "password"}  (or "key")
 #   reset    Erase the keyring: stops the keyring service, deletes every
 #            keyring file in ~/.local/share/keyrings and starts the service
 #            again. Asks first (--yes skips the question). Everything saved
-#            in it is gone for good; your files, your login password and the
+#            in it is gone for good; your files, your sign-in password and the
 #            apps themselves are untouched, and apps ask you to sign in
 #            again. Says whether the new keyring is ready or starts at your
-#            next login.
+#            next sign-in.
 #   check    At login (karchy/hypr/autostart.lua): when the keyring is locked,
 #            one notification that opens Settings › Security. Once per locked
 #            keyring, not at every login.
@@ -53,7 +53,7 @@ usage() {
 keyring_files() { find "$FOLDER" -maxdepth 2 -type f -name '*.keyring' 2>/dev/null; }
 
 # The key of this install reaches the keyring service as a credential of the
-# session; without one the login password opens the keyring.
+# session; without one the sign-in password opens the keyring.
 opens_with() {
   if [[ -e /run/credentials/user@$(id -u).service/oo7.keyring-encryption-password ]]; then echo key
   elif [[ -e $MARK ]]; then echo password
@@ -87,7 +87,7 @@ reset() {
     echo "This erases your saved passwords: everything apps keep in your login keyring,"
     echo "such as Brave's saved passwords and sign-ins, VS Code's sign-ins and passwords"
     echo "for network shares. It can't be undone. Wi-Fi passwords, your files and your"
-    echo "login password are not touched."
+    echo "sign-in password are not touched."
     echo
     karchy-gum confirm --default=false "Erase your saved passwords?" --affirmative "Erase" --negative "Keep them" || exit 130
   fi
@@ -102,7 +102,7 @@ reset() {
   if [[ $(state) == open ]]; then
     echo "Your saved passwords were erased. A new, empty keyring is ready."
   else
-    echo "Your saved passwords were erased. A new keyring starts the next time you log in."
+    echo "Your saved passwords were erased. A new keyring starts the next time you sign in."
   fi
 }
 
@@ -111,7 +111,7 @@ check() {
   karchy-notifications-wait || exit 0
   # The keyring service takes its name on the bus once it has tried its
   # secret. A password handed to a service that was already running (a
-  # quick log out and in) arrives a moment later.
+  # quick sign out and in) arrives a moment later.
   gdbus wait --session --timeout 30 org.freedesktop.secrets || exit 0
   now=$(state)
   if [[ $now == locked ]]; then
@@ -129,9 +129,9 @@ check() {
   echo "$id" >"$TOLD"
   # Two lines of this show until it is pointed at.
   local body="Your new password can't open them. Reset them in Security so apps can save again."
-  # With a key of this computer (automatic login) a login at the login
-  # screen can put it right, when the keyring has the login password.
-  [[ $(opens_with) != key ]] || body="Log out and back in at the login screen. If they stay locked, see Security."
+  # With a key of this computer (automatic sign-in) a login at the login
+  # screen can put it right, when the keyring has the sign-in password.
+  [[ $(opens_with) != key ]] || body="Sign out and back in at the sign-in screen. If they stay locked, see Security."
   karchy-notification-send -g security -u critical -t 0 --transient \
     "Your saved passwords are locked" "$body" \
     --action "Open Security" karchy-settings security \

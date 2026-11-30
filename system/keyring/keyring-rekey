@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy (D-142): the part of /usr/lib/karchy/keyring-login that touches a
-# person's home, run as that person (never as root) while they log in. It
+# person's home, run as that person (never as root) while they sign in. It
 # looks at their login keyring and gives it another secret with oo7-cli.
 #
 #   has      Exit 0 when a login keyring file is there, 44 when there is

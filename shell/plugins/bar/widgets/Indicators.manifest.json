@@ -38,13 +38,13 @@
           },
           {
             "value": "Dnd",
-            "label": "Do Not Disturb",
-            "description": "Shows while Do Not Disturb is on; click to turn it off"
+            "label": "Do not disturb",
+            "description": "Shows while Do not disturb is on; click to turn it off"
           },
           {
             "value": "StayAwake",
-            "label": "Stay Awake",
-            "description": "Shows while Stay Awake is on; click to turn it off"
+            "label": "Stay awake",
+            "description": "Shows while Stay awake is on; click to turn it off"
           },
           {
             "value": "Reminder",
@@ -79,13 +79,13 @@
           },
           {
             "value": "Dnd",
-            "label": "Do Not Disturb",
-            "description": "Shows while Do Not Disturb is on; click to turn it off"
+            "label": "Do not disturb",
+            "description": "Shows while Do not disturb is on; click to turn it off"
           },
           {
             "value": "StayAwake",
-            "label": "Stay Awake",
-            "description": "Shows while Stay Awake is on; click to turn it off"
+            "label": "Stay awake",
+            "description": "Shows while Stay awake is on; click to turn it off"
           },
           {
             "value": "Reminder",

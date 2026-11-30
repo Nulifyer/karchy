@@ -12,9 +12,9 @@ import "PanelModel.js" as Model
 // rest, then a Silent section (PanelModel.js); several from one app fold into
 // a group showing the newest; a notification keeps its buttons; ⋯ sets what
 // its app's notifications do. Dismissed and answered ones are a click away
-// under History for a day. Do Not Disturb is switched here.
+// under History for a day. Do not disturb is switched here.
 //
-// The notifications, their senders and Do Not Disturb belong to the
+// The notifications, their senders and Do not disturb belong to the
 // notification service (Service.qml), which this reads and calls. Opening the
 // panel marks everything seen.
 //
@@ -22,7 +22,7 @@ import "PanelModel.js" as Model
 // buttons under them; Left/Right (h/l) move through one notification's
 // controls; Enter uses the one the cursor is on (on the notification itself
 // it opens it, or unfolds its text when there is nothing to open); x or
-// Delete dismisses; d switches Do Not Disturb; Tab goes to the next panel;
+// Delete dismisses; d switches Do not disturb; Tab goes to the next panel;
 // Escape closes the menu, then the history, then the panel.
 Panel {
   id: root

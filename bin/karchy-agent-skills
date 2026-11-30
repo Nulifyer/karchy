@@ -119,7 +119,7 @@
 # passed by `karchy update` (which shows each line and repeats what moved in
 # its summary) and Quick install after it adds an AI app in a terminal; by
 # hand, the terminal is enough. With --no-move: the session's
-# karchy-agent-skills.service at login and whenever karchy's skills folder
+# karchy-agent-skills.service at sign-in and whenever karchy's skills folder
 # gains or loses a skill (karchy-agent-skills.path), karchy-feature-vms,
 # Quick install's window, and the new account's setup. It changes nothing
 # when everything is in place, and prints only what it changed.

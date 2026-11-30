@@ -30,7 +30,7 @@ An AUR package runs a stranger's build script with the user's rights.
 5. Updates AUR packages with paru.
 6. Lists `.pacnew` files and runs karchy's migrations. It restarts the shell only when the shell's files, Quickshell or Qt changed; the karchy windows that were open come back.
 
-From the password on, the update holds a logind block inhibitor for shutdown and sleep ("Installing updates"). A restart, shut down or suspend that does not ignore it is refused, and the power menu asks first. Quick install holds one too ("Installing apps", "Removing apps"). `karchy-system-installing` lists what holds one, and `karchy-system-installing wait` returns when they end.
+From the password on, the update holds a logind block inhibitor for shutdown and sleep ("Installing updates"). A restart, shut down or sleep that does not ignore it is refused, and the power menu asks first. Quick install holds one too ("Installing apps", "Removing apps"). `karchy-system-installing` lists what holds one, and `karchy-system-installing wait` returns when they end.
 
 - `karchy-update --plan` prints the plan as JSON and installs nothing. Use it to answer "what would an update change?".
 - `karchy-update -y` skips the question and paru's review. Use it only when the user asks for an unattended update.

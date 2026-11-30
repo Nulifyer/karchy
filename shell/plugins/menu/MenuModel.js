@@ -336,7 +336,7 @@ function leafIdFor(id) {
 
 // What a row is also known by: its aliases, search terms and the last part
 // of its id, as words. An alias with a hyphen or a dot is there both ways,
-// so "auto-login" and "auto login" find it.
+// so "automatic sign-in" and "auto login" find it.
 function aliasSearchText(entry) {
   if (!entry) return ""
   var aliases = []

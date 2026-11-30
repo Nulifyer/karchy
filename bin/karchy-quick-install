@@ -41,7 +41,7 @@
 #                 gpu32       add the 32-bit graphics driver this machine needs
 #                 services    system units to enable and start
 #                 userServices user units to enable and start
-#                 groups      groups to add you to (applies at next login)
+#                 groups      groups to add you to (applies at next sign-in)
 #                 modules     kernel modules to load now; the app's package
 #                             loads them at each start (DroidCam's camera)
 #                 run         commands to run as you afterwards

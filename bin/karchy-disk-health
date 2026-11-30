@@ -9,7 +9,7 @@
 # writes them; its header describes the file).
 #
 #   watch              What karchy-disk-health.service runs in every session:
-#                      `check` at login, for warnings from before, and again
+#                      `check` at sign-in, for warnings from before, and again
 #                      each time a file appears in or leaves that folder
 #                      (inotify, so nothing polls). A systemd path unit would
 #                      need no process, but it drops a change that arrives

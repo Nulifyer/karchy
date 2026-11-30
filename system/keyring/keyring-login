@@ -1,32 +1,32 @@
 #!/bin/bash
 
 # karchy (D-142): the login keyring follows how its owner gets in. Run by PAM
-# as root while someone logs in at karchy's login screen:
+# as root while someone signs in at karchy's sign-in screen:
 #
 #   /etc/pam.d/karchy-login
 #     auth [success=1 default=ignore] pam_exec.so expose_authtok quiet quiet_log /usr/lib/karchy/keyring-login
 #     auth optional pam_oo7.so
 #
-# The rule: a keyring is locked with its owner's login password whenever the
-# login screen is how they get in. Only automatic login (an encrypted disk
+# The rule: a keyring is locked with its owner's sign-in password whenever the
+# sign-in screen is how they get in. Only automatic sign-in (an encrypted disk
 # with one person) keeps a random key in /etc/credstore, because nobody types
 # a password there. This hook is where a keyring changes from one lock to the
 # other, because a login is the one moment the password is at hand:
 #
 #   to the password   /etc/karchy/keyring-login-password marks an install
-#                     whose keyrings open with the login password. A key that
+#                     whose keyrings open with the sign-in password. A key that
 #                     is still in /etc/credstore for the person logging in is
-#                     left over from automatic login: their keyring is given
-#                     the login password in the key's place, and the key is
+#                     left over from automatic sign-in: their keyring is given
+#                     the sign-in password in the key's place, and the key is
 #                     deleted.
 #   to a key          /etc/karchy/autologin-pending names the one person who
-#                     asked for automatic login. Their keyring is given a new
+#                     asked for automatic sign-in. Their keyring is given a new
 #                     random key in the password's place, the key goes into
 #                     /etc/credstore, and users-settings turns automatic
 #                     login on (it starts at the next boot).
-#   back to its key   Automatic login is in force and the key stopped opening
+#   back to its key   Automatic sign-in is in force and the key stopped opening
 #                     the keyring while the password does: the system went
-#                     back to a snapshot from before automatic login was
+#                     back to a snapshot from before automatic sign-in was
 #                     turned off, and the home folder, where the keyring has
 #                     the password since, did not. The keyring is given the
 #                     key that is there.
@@ -55,7 +55,7 @@
 # a keyring is locked with it. A key is deleted only once the keyring is
 # known to open with the password, or when there is no keyring at all. An
 # interrupted run leaves the keyring opening with the old secret or with the
-# new one, and the next login finds out which and finishes.
+# new one, and the next sign-in finds out which and finishes.
 #
 # Threat reasoning. This runs as root inside every login at the login
 # screen, with the password just typed on its stdin.
@@ -102,7 +102,7 @@ TOTAL_LIMIT=20
 
 note() { logger -t karchy-keyring -p auth.info -- "$1" 2>/dev/null || true; }
 
-# ---- who is logging in ----
+# ---- who is signing in ----
 
 name=${PAM_USER:-}
 [[ $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || exit 1
@@ -215,7 +215,7 @@ key_opens() {
   printf '%s\n' "$secret" | as_person opens
 }
 
-# ---- automatic login was asked for: the keyring goes to a key ----
+# ---- automatic sign-in was asked for: the keyring goes to a key ----
 
 to_key() {
   local found=0 allowed=0
@@ -224,21 +224,21 @@ to_key() {
   timeout 10 "$USERS" check autologin on >/dev/null 2>&1 || allowed=$?
   if ((allowed == 65)); then
     rm -f -- "$WANTED"
-    note "$name: automatic login is no longer possible here; the request was dropped"
+    note "$name: automatic sign-in is no longer possible here; the request was dropped"
     return 1
   elif ((allowed != 0)); then
-    note "$name: automatic login could not be checked; it waits"
+    note "$name: automatic sign-in could not be checked; it waits"
     return 1
   fi
   if [[ ! -e $key ]]; then
     has_keyring || found=$?
-    ((found == 0 || found == NONE)) || { note "$name: the keyring could not be looked at; automatic login waits"; return 1; }
+    ((found == 0 || found == NONE)) || { note "$name: the keyring could not be looked at; automatic sign-in waits"; return 1; }
     # The new key is on the disk before any keyring is locked with it, and
     # one from an interrupted run is used again, never replaced.
-    "$KEY_MAKER" "$uid" next && [[ -s $next ]] || { note "$name: no key could be made; automatic login waits"; return 1; }
+    "$KEY_MAKER" "$uid" next && [[ -s $next ]] || { note "$name: no key could be made; automatic sign-in waits"; return 1; }
     if ((found == 0)) && ! key_opens "$next"; then
-      usable_password || { note "$name: this password can't be handed to the keyring; automatic login waits"; return 1; }
-      change to-key "$next" || { note "$name: the keyring did not take its key; automatic login waits"; return 1; }
+      usable_password || { note "$name: this password can't be handed to the keyring; automatic sign-in waits"; return 1; }
+      change to-key "$next" || { note "$name: the keyring did not take its key; automatic sign-in waits"; return 1; }
     fi
     mv -f -- "$next" "$key" && sync "$STORE" || return 1
     note "$name: the keyring now opens with a key in $STORE"
@@ -246,13 +246,13 @@ to_key() {
   rm -f -- "$next"
   # (It waits for the lock of a change being made in Settings › Users.)
   if timeout --kill-after=2 15 "$USERS" autologin-finish "$name" >/dev/null 2>&1 9>&-; then
-    note "$name: automatic login is on from the next start"
+    note "$name: automatic sign-in is on from the next start"
   else
-    note "$name: automatic login could not be turned on; it is tried again at the next login"
+    note "$name: automatic sign-in could not be turned on; it is tried again at the next sign-in"
   fi
 }
 
-# ---- the login screen is in force: the keyring goes to the password ----
+# ---- the sign-in screen is in force: the keyring goes to the password ----
 
 # One left-over key file: gone when the keyring opens with the password.
 retire() {
@@ -266,27 +266,27 @@ retire() {
     note "$name: the keyring could not be looked at; its key stays for now"
   elif usable_password && change to-password "$file"; then
     rm -f -- "$file"
-    note "$name: the keyring now opens with the login password; the key in $STORE was deleted"
+    note "$name: the keyring now opens with the sign-in password; the key in $STORE was deleted"
   elif password_opens; then
     # It was given the password already (an interrupted run, or the system
     # went back to a snapshot from before): the key opens nothing.
     rm -f -- "$file"
-    note "$name: the keyring already opens with the login password; the stale key was deleted"
+    note "$name: the keyring already opens with the sign-in password; the stale key was deleted"
   else
-    note "$name: the keyring did not take the login password; its key stays and the next login tries again"
+    note "$name: the keyring did not take the sign-in password; its key stays and the next sign-in tries again"
   fi
 }
 
-# ---- automatic login is in force: the key must still open the keyring ----
+# ---- automatic sign-in is in force: the key must still open the keyring ----
 
 restore() {
   has_keyring || return 0
   key_opens "$key" && return 0
   password_opens || return 0
   if usable_password && change to-key "$key"; then
-    note "$name: the keyring opened with the login password and not with its key (a snapshot from before?); it has its key again"
+    note "$name: the keyring opened with the sign-in password and not with its key (a snapshot from before?); it has its key again"
   else
-    note "$name: the keyring opens with the login password and not with its key; it could not be given the key"
+    note "$name: the keyring opens with the sign-in password and not with its key; it could not be given the key"
   fi
 }
 
@@ -297,7 +297,7 @@ if [[ $wanted == "$name" ]]; then
 fi
 if [[ -e $MARK ]]; then
   retire "$key"
-  # A key that an interrupted change to automatic login left behind.
+  # A key that an interrupted change to automatic sign-in left behind.
   retire "$next"
 elif [[ -e $key ]]; then
   restore

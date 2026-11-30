@@ -12,10 +12,10 @@
     "label": "Recording"
   },
   "keybindings": {
-    "label": "Keybinds"
+    "label": "Keybindings"
   },
   "update": {
-    "label": "Update"
+    "label": "Updates"
   },
   "settings": {
     "label": "Settings"
@@ -57,7 +57,7 @@
     "label": "Notifications"
   },
   "settings.apps": {
-    "label": "Default Apps"
+    "label": "Default apps"
   },
   "settings.power": {
     "label": "Power"
@@ -66,7 +66,7 @@
     "label": "Storage"
   },
   "settings.datetime": {
-    "label": "Date & Time"
+    "label": "Date and time"
   },
   "settings.users": {
     "label": "Users"
@@ -87,49 +87,49 @@
     "label": "Lock"
   },
   "system.suspend": {
-    "label": "Suspend"
+    "label": "Sleep"
   },
   "system.hibernate": {
     "label": "Hibernate"
   },
   "system.logout": {
-    "label": "Log Out"
+    "label": "Sign out"
   },
   "system.reboot": {
-    "label": "Reboot"
+    "label": "Restart"
   },
   "system.shutdown": {
-    "label": "Shutdown"
+    "label": "Shut down"
   },
   "record.stop": {
     "label": "Stop"
   },
   "record.silent": {
-    "label": "No Audio"
+    "label": "No audio"
   },
   "record.desktop": {
-    "label": "Desktop Audio"
+    "label": "Desktop audio"
   },
   "record.microphone": {
-    "label": "Desktop + Microphone"
+    "label": "Desktop + microphone"
   },
   "record.webcam": {
-    "label": "Desktop + Microphone + Webcam"
+    "label": "Desktop + microphone + webcam"
   },
   "packages.quick-install": {
-    "label": "Quick Install"
+    "label": "Quick install"
   },
   "packages.install": {
-    "label": "Install Package"
+    "label": "Install package"
   },
   "packages.remove": {
-    "label": "Remove Package"
+    "label": "Remove package"
   },
   "packages.webapp": {
-    "label": "Install Web App"
+    "label": "Install web app"
   },
   "packages.webapp-remove": {
-    "label": "Remove Web App"
+    "label": "Remove web app"
   },
   "reload.shell": {
     "label": "Shell"

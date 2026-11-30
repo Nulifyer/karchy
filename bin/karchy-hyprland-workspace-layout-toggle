@@ -64,7 +64,7 @@ case $NEW_MODE in
 esac
 
 # Saving a mode that did not apply would leave the file naming one layout while
-# the screen shows another, and restore it at the next login.
+# the screen shows another, and restore it at the next sign-in.
 APPLIED=0
 if hyprctl eval "$APPLY" >/dev/null 2>&1; then
   APPLIED=1

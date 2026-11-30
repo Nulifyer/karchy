@@ -14,11 +14,11 @@ is named by the key the service groups it under: "app:<name>" for an app,
 "web:<host>" for a site notifying through a browser. The service lists who
 has sent a notification in ~/.local/state/karchy/notifications/senders.json.
 
-  status                    JSON: Do Not Disturb, and every app that has sent
+  status                    JSON: Do not disturb, and every app that has sent
                             a notification or has a setting, with its mode
   set <app> <mode> [name]   allow (popup and panel), silent (panel only, no
                             popup) or off (dropped); name is what to call it
-  dnd <on|off>              Do Not Disturb
+  dnd <on|off>              Do not disturb
 """
 
 import json

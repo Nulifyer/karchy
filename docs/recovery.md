@@ -198,7 +198,7 @@ Boot the karchy ISO or the Arch Linux ISO. On the karchy ISO, press Esc at the i
    cryptsetup close "$name"
    ```
 
-## The login screen does not appear
+## The sign-in screen does not appear
 
 After logging out (and at boot on an install without disk encryption) karchy shows its own login screen. When it can't start, greetd's text login takes its place by itself: type your username and password there. `journalctl -t karchy-greeter` says why the screen fell back.
 
@@ -212,15 +212,15 @@ Ctrl+Alt+F2 opens a text console with its own login at any time.
 ## Someone can't sign in
 
 - **A person forgot their password.** An administrator opens Settings › Users, opens that person's row and chooses "Reset password…" (or runs `sudo passwd <name>`). They can sign in again with the new one.
-- **Saved passwords after a reset.** Where the login screen asks for a password (every install but an encrypted one that logs in by itself), the keyring (saved passwords) is locked with the login password. A reset can't give it the new one, so it stays locked with the old: saved passwords can't be read and apps can't save new ones. At their next login the person gets a notification, "Your saved passwords are locked", and Settings › Security shows "Locked". Two ways out, both in their own session:
-  - they don't remember the old password: Settings › Security › Saved passwords › Reset… (or `karchy keyring reset`) erases the keyring. What apps saved in it is gone for good: Brave's saved passwords and its sign-ins, VS Code's sign-ins, passwords for network shares, remembered SSH key passphrases. Files, Wi-Fi passwords and the login password are not touched. The page then says "Empty until you log in again" and offers Log out; the next login starts an empty keyring;
-  - they remember it: before resetting, `oo7-cli change-secret --keyring ~/.local/share/keyrings/v1/login.keyring` asks for the keyring's secret (the old password) and the new one (the new password). Then log out and in, and nothing is lost.
+- **Saved passwords after a reset.** Where the sign-in screen asks for a password (every install but an encrypted one that signs in by itself), the keyring (saved passwords) is locked with the sign-in password. A reset can't give it the new one, so it stays locked with the old: saved passwords can't be read and apps can't save new ones. At their next sign-in the person gets a notification, "Your saved passwords are locked", and Settings › Security shows "Locked". Two ways out, both in their own session:
+  - they don't remember the old password: Settings › Security › Saved passwords › Reset… (or `karchy keyring reset`) erases the keyring. What apps saved in it is gone for good: Brave's saved passwords and its sign-ins, VS Code's sign-ins, passwords for network shares, remembered SSH key passphrases. Files, Wi-Fi passwords and the sign-in password are not touched. The page then says "Empty until you sign in again" and offers Sign out; the next sign-in starts an empty keyring;
+  - they remember it: before resetting, `oo7-cli change-secret --keyring ~/.local/share/keyrings/v1/login.keyring` asks for the keyring's secret (the old password) and the new one (the new password). Then sign out and in, and nothing is lost.
 - **Saved passwords are locked and no password was reset.** `karchy keyring status` says `locked`; `journalctl -b -t karchy-keyring` says what the login did about the keyring. This is what taking the system back to a snapshot can leave, because the keyring is in the home folder, which a snapshot doesn't take back, while the password and the keyring's key are in the system. Don't reset the keyring for this; nothing is lost yet:
-  - the computer logs in by itself again, and the keyring got the login password after the snapshot was taken (automatic login was turned off since): log out and in once at the login screen. That login gives the keyring its key back;
-  - the password went back to an older one: change it to the newer one again (Settings › Security), then log out and in;
+  - the computer signs in by itself again, and the keyring got the sign-in password after the snapshot was taken (automatic sign-in was turned off since): sign out and in once at the sign-in screen. That login gives the keyring its key back;
+  - the password went back to an older one: change it to the newer one again (Settings › Security), then sign out and in;
   - the key changed after the snapshot was taken (automatic login was turned off and on again since): the newer key is in the system the restore replaced, which is kept as a snapshot. `sudo cat /.snapshots/<number>/snapshot/etc/credstore/karchy.keyring.$(id -u)` shows it; save it to a file, run `karchy keyring-key import <file>` and restart.
 - **Too many wrong tries.** The account unlocks by itself after two minutes. A reset from Settings › Users also clears the count; so does `sudo faillock --user <name> --reset`.
-- **The only administrator forgot theirs.** On an encrypted computer that logs in by itself, the desktop still starts; sudo and Settings need the password, so set a new one from the install media: follow [Get into the system from the install media](#get-into-the-system-from-the-install-media) up to `arch-chroot`, then `passwd <name>`. The disk password is a separate one and still opens the disk.
+- **The only administrator forgot theirs.** On an encrypted computer that signs in by itself, the desktop still starts; sudo and Settings need the password, so set a new one from the install media: follow [Get into the system from the install media](#get-into-the-system-from-the-install-media) up to `arch-chroot`, then `passwd <name>`. The disk password is a separate one and still opens the disk.
 - **Automatic login, by hand.** Whether the computer logs someone in after the disk password is the `[initial_session]` part of `/etc/greetd/config.toml` (`command = "/usr/lib/karchy/session"`, `user = "<name>"`). Settings › Users writes it; taking the part out gives the login screen at every start, and it is read when the computer starts. karchy only offers it on an encrypted disk with one account.
 
 ## A data disk the installer encrypted

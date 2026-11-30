@@ -1,8 +1,8 @@
 #!/bin/bash
 # The login keyring follows how its owner gets in (D-142): the root hook a
-# login at karchy's login screen runs (system/keyring/keyring-login), the
+# login at karchy's sign-in screen runs (system/keyring/keyring-login), the
 # part of it that runs as the person (keyring-rekey), the key maker, and what
-# Settings › Users' root helper decides about automatic login and the keyring.
+# Settings › Users' root helper decides about automatic sign-in and the keyring.
 # Usage: tests/keyring-login.sh [repo root]
 #
 # Runs as an ordinary user and changes nothing on the machine: everything
@@ -162,7 +162,7 @@ key=$store/karchy.keyring.1100
 KEY_A="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
 KEY_B="BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB="
 
-# One user plays everyone: the person logging in is whoever /run/home/now
+# One user plays everyone: the person signing in is whoever /run/home/now
 # points at, which is this "root"'s home in the made-up passwd file.
 accounts() {
   rm -f /etc/passwd
@@ -219,7 +219,7 @@ first=$(<"$key"); "$maker" 1100; t "keyring-key: made once" test "$(<"$key")" = 
 "$maker" 999; t "keyring-key: none for a system account" test ! -e "$store/karchy.keyring.999"
 "$maker" 1100 again 2>/dev/null; t "keyring-key: an unknown word is refused" test $? = 1
 rm -f "$key"; mark
-"$maker" 1100; t "keyring-key: none where keyrings open with the login password" test ! -e "$key"
+"$maker" 1100; t "keyring-key: none where keyrings open with the sign-in password" test ! -e "$key"
 "$maker" 1100 next; t "keyring-key next: the key a keyring is about to get, whatever the mark" test "$(stat -c '%a %s' "$key.next")" = "600 44"
 kept=$(<"$key.next"); "$maker" 1100 next; t "keyring-key next: one that is there is kept" test "$(<"$key.next")" = "$kept"
 t "keyring-key next: and the key itself is not made" test ! -e "$key"
@@ -257,12 +257,12 @@ t "no secret was ever an argument" bash -c "! grep -qF -e '$KEY_A' -e '$KEY_B' -
 
 # ---- the hook: what it leaves alone ----
 fresh ada "$KEY_A"; echo "$KEY_A" >"$key"
-t "automatic login (a key, no mark): the key is in force (0)" test "$(login ada 'pw ada 1')" = 0
+t "automatic sign-in (a key, no mark): the key is in force (0)" test "$(login ada 'pw ada 1')" = 0
 t "...and nothing changed" bash -c "test \"$(secret_of)\" = '$KEY_A' && test \"\$(<$key)\" = '$KEY_A' && test ! -e /run/t/log"
 rm -f "$key"
 t "no mark and no key yet: still the key's turn (one is made at the start)" test "$(login ada 'pw ada 1')" = 0
 mark
-t "the login password is in force and no key is left: the password (1)" test "$(login ada 'pw ada 1')" = 1
+t "the sign-in password is in force and no key is left: the password (1)" test "$(login ada 'pw ada 1')" = 1
 t "a second person who never had a key: the password (1)" test "$(login sam 'pw sam 1')" = 1
 t "...and no key was made for them" bash -c "! ls -A $store | grep ."
 code=0; PAM_TYPE=auth "$hook" </dev/null >/dev/null 2>&1 || code=$?; t "no user from PAM: 1" test "$code" = 1
@@ -271,7 +271,7 @@ code=0; printf 'x\0' | PAM_USER='ada;id' PAM_TYPE=auth "$hook" >/dev/null 2>&1 |
 code=0; printf 'x\0' | PAM_USER='../ada' PAM_TYPE=auth "$hook" >/dev/null 2>&1 || code=$?; t "a path as the user: 1" test "$code" = 1
 t "someone PAM knows and the passwd file doesn't: 1" test "$(login pat x)" = 1
 
-# Automatic login in force, and a keyring that has the login password: the
+# Automatic sign-in in force, and a keyring that has the sign-in password: the
 # system went back to a snapshot from before it was turned off.
 fresh ada "pw ada 1"; echo "$KEY_A" >"$key"
 t "a key in force that no longer opens the keyring, and the password does: the keyring gets the key back (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test \"$(secret_of)\" = '$KEY_A' && test $(entries_of) = 2 && test \"\$(<$key)\" = '$KEY_A'"
@@ -322,10 +322,10 @@ t "a password with a control character: the key stays (0)" test "$(login ada $'p
 echo "pw ada 1" >/run/t/password.ada
 
 # ---- to the password ----
-t "the next login gives the keyring the password (1)" test "$(login ada 'pw ada 1')" = 1
+t "the next sign-in gives the keyring the password (1)" test "$(login ada 'pw ada 1')" = 1
 t "...the keyring opens with the password, with both entries" bash -c "test \"$(secret_of)\" = 'pw ada 1' && test $(entries_of) = 2"
 t "...and the key is gone" bash -c "! ls -A $store | grep ."
-said "now opens with the login password" && ok "...and said so" || bad "log: $(cat /run/t/log)"
+said "now opens with the sign-in password" && ok "...and said so" || bad "log: $(cat /run/t/log)"
 t "no copy of the keyring is left" bash -c "! ls -A /run/home/ada/.local/share/keyrings/v1 | grep -v '^login.keyring\$' | grep ."
 t "nothing of the hook's is left in /run" bash -c "! ls -d /run/karchy-keyring.* 2>/dev/null | grep ."
 t "a login after that changes nothing (1)" bash -c "test $(login ada 'pw ada 1') = 1 && test \"$(secret_of)\" = 'pw ada 1'"
@@ -343,18 +343,18 @@ t "a copy left by an interrupted run: the change is made again (1)" bash -c "tes
 fresh ada "an old password"; echo "$KEY_A" >"$key"; mark
 t "neither the key nor the password opens it: nothing is deleted (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test -e $key && test \"$(secret_of)\" = 'an old password'"
 fresh ada "$KEY_B"; echo "$KEY_B" >"$key.next"; mark
-t "a key left by an interrupted change to automatic login: back to the password (1)" bash -c "test $(login ada 'pw ada 1') = 1 && test \"$(secret_of)\" = 'pw ada 1' && ! ls -A $store | grep ."
+t "a key left by an interrupted change to automatic sign-in: back to the password (1)" bash -c "test $(login ada 'pw ada 1') = 1 && test \"$(secret_of)\" = 'pw ada 1' && ! ls -A $store | grep ."
 fresh ada "$KEY_A"; echo "not a key" >"$key"; mark
 t "a key file that holds no key is not used (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test \"$(secret_of)\" = '$KEY_A' && test -e $key"
 
 # ---- Settings › Users' helper: the mark, the wish, the config ----
 as() { PKEXEC_UID=1100 "$users" "$@"; }
 fresh ada "$KEY_A"; echo "$KEY_A" >"$key"; config "[initial_session]" 'command = "/usr/lib/karchy/session"' 'user = "ada"' ""
-out=$(as autologin off 2>&1); t "automatic login off: exit 0, nothing printed" test "$?:$out" = "0:"
-t "...marks the install, and leaves the key for the next login" bash -c "test -f $MARK && test \"\$(<$key)\" = '$KEY_A'"
+out=$(as autologin off 2>&1); t "automatic sign-in off: exit 0, nothing printed" test "$?:$out" = "0:"
+t "...marks the install, and leaves the key for the next sign-in" bash -c "test -f $MARK && test \"\$(<$key)\" = '$KEY_A'"
 t "...passwd changes the keyring too" test "$(grep -c pam_oo7 /etc/pam.d/passwd)" = 1
 t "...and the config sends logins through karchy's PAM service, without [initial_session]" bash -c '! grep -q initial_session /etc/greetd/config.toml && grep -qxF "service = \"karchy-login\"" /etc/greetd/config.toml'
-t "status: keyrings open with the login password, nothing pending" test "$(as status | jq -c '[.keyringPassword, .autologin.on, .autologin.pending]')" = "[true,false,false]"
+t "status: keyrings open with the sign-in password, nothing pending" test "$(as status | jq -c '[.keyringPassword, .autologin.on, .autologin.pending]')" = "[true,false,false]"
 out=$(as autologin on 2>&1); t "on again before any login (the key is still there): at once" test "$?:$out" = "0:"
 t "...the mark is gone, the key kept, the config logs ada in, nothing waits" bash -c "! test -e $MARK && test \"\$(<$key)\" = '$KEY_A' && grep -qxF 'user = \"ada\"' /etc/greetd/config.toml && ! test -e $WANTED"
 
@@ -371,31 +371,31 @@ out=$("$users" autologin-finish ada 2>&1); t "autologin-finish that nobody asked
 rm -f "$key"
 out=$("$users" check autologin-finish sam 2>&1); t "autologin-finish for nobody here: refused (65)" test $? = 65
 touch /run/t/plain-disk
-out=$(as autologin on 2>&1); t "no automatic login without disk encryption (65)" test $? = 65
+out=$(as autologin on 2>&1); t "no automatic sign-in without disk encryption (65)" test $? = 65
 rm -f /run/t/plain-disk
 
 # ---- to a key ----
 as autologin on >/dev/null 2>&1
-t "a wrong password while automatic login waits: the password stays in force (1)" bash -c "test $(login ada 'nope') = 1 && test \"$(secret_of)\" = 'pw ada 1' && ! ls -A $store | grep ."
+t "a wrong password while automatic sign-in waits: the password stays in force (1)" bash -c "test $(login ada 'nope') = 1 && test \"$(secret_of)\" = 'pw ada 1' && ! ls -A $store | grep ."
 touch /run/t/session-runs
 t "their session still running: it waits (1)" bash -c "test $(login ada 'pw ada 1') = 1 && test \"$(secret_of)\" = 'pw ada 1' && test -f $WANTED"
 rm -f /run/t/session-runs; touch /run/t/change-fails
 t "oo7-cli fails: it waits, with the new key kept for the next try (1)" bash -c "test $(login ada 'pw ada 1') = 1 && test \"$(secret_of)\" = 'pw ada 1' && test -f $WANTED && test -s $key.next && ! test -e $key"
 rm -f /run/t/change-fails; made=$(<"$key.next")
-t "the next login gives the keyring a key (0)" test "$(login ada 'pw ada 1')" = 0
+t "the next sign-in gives the keyring a key (0)" test "$(login ada 'pw ada 1')" = 0
 t "...the key made at the first try, now in the store" bash -c "test \"\$(<$key)\" = '$made' && ! test -e $key.next && test \"\$(stat -c %a $key)\" = 600"
 t "...the keyring opens with it, with both entries" bash -c "test \"$(secret_of)\" = '$made' && test $(entries_of) = 2"
 t "...the mark and the wish are gone, and the config logs ada in" bash -c "! test -e $MARK && ! test -e $WANTED && grep -qxF 'user = \"ada\"' /etc/greetd/config.toml"
-said "automatic login is on from the next start" && ok "...and said so" || bad "log: $(cat /run/t/log)"
+said "automatic sign-in is on from the next start" && ok "...and said so" || bad "log: $(cat /run/t/log)"
 t "a login after that: the key is in force and nothing changes (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test \"$(secret_of)\" = '$made'"
 t "no secret was ever an argument, or logged" bash -c "! grep -qF -e '$made' -e 'pw ada 1' /run/t/oo7-argv /run/t/log"
 
 fresh ada "$KEY_B"; mark; echo ada >"$WANTED"; echo "$KEY_B" >"$key.next"
-t "interrupted after the keyring took its key: the next login finishes (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test \"\$(<$key)\" = '$KEY_B' && test \"$(secret_of)\" = '$KEY_B' && ! test -e $MARK && ! test -e $WANTED"
+t "interrupted after the keyring took its key: the next sign-in finishes (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test \"\$(<$key)\" = '$KEY_B' && test \"$(secret_of)\" = '$KEY_B' && ! test -e $MARK && ! test -e $WANTED"
 fresh ada "$KEY_B"; mark; echo ada >"$WANTED"; echo "$KEY_B" >"$key"
 t "interrupted after the key was put in place: finished, and not turned back (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test \"\$(<$key)\" = '$KEY_B' && test \"$(secret_of)\" = '$KEY_B' && ! test -e $MARK && grep -qxF 'user = \"ada\"' /etc/greetd/config.toml"
 fresh ada ""; mark; echo ada >"$WANTED"
-t "no keyring yet: a key is made and automatic login turned on (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test -s $key && ! test -e $MARK && ! test -e $WANTED"
+t "no keyring yet: a key is made and automatic sign-in turned on (0)" bash -c "test $(login ada 'pw ada 1') = 0 && test -s $key && ! test -e $MARK && ! test -e $WANTED"
 fresh ada "pw ada 1"; mark; echo ada >"$WANTED"; accounts "$ada" "$sam"
 t "a second person since: the wish is dropped and the password stays (1)" bash -c "test $(login ada 'pw ada 1') = 1 && ! test -e $WANTED && test -f $MARK && test \"$(secret_of)\" = 'pw ada 1' && ! ls -A $store | grep . && ! grep -q initial_session /etc/greetd/config.toml"
 fresh ada "pw ada 1"; mark; echo sam >"$WANTED"

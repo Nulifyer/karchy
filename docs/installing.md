@@ -82,7 +82,7 @@ If the installer's boot menu comes up again, the computer started from the stick
 ## The first start
 
 - On an encrypted install, karchy asks for the disk password, then goes straight to the desktop.
-- Without encryption, karchy's login screen asks for your password.
+- Without encryption, karchy's sign-in screen asks for your password.
 
 Then:
 
@@ -100,7 +100,7 @@ One question decides how the disk is protected and how you get in.
 | Answer | The disk | At boot |
 | --- | --- | --- |
 | **Encrypted** (the default) | Encrypted with LUKS2. Nobody reads it without the password. | You type the disk password. The same password logs you in. |
-| **Not encrypted** | Plain. Anyone who has the computer or the disk can read your files. | karchy's login screen asks for your password. |
+| **Not encrypted** | Plain. Anyone who has the computer or the disk can read your files. | karchy's sign-in screen asks for your password. |
 
 Every install asks for a password at boot. Your saved passwords (the keyring) stay protected in both cases.
 
@@ -133,7 +133,7 @@ karchy can set up Secure Boot with its own keys. Microsoft's keys are enrolled b
 
 Outside Setup Mode the command changes nothing and says how to get there. If a step fails, the computer boots as before and you can run the command again.
 
-If a firmware update clears the keys, the computer still boots, without Secure Boot. A notification at login offers to enroll the keys again.
+If a firmware update clears the keys, the computer still boots, without Secure Boot. A notification at sign-in offers to enroll the keys again.
 
 ### Laptops and NVIDIA
 

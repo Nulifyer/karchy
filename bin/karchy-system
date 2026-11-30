@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Log out, restart, shut down or sleep, asking first while an update or install runs
+# karchy:summary=Sign out, restart, shut down or sleep, asking first while an update or install runs
 # karchy:args=<logout|reboot|shutdown|suspend|hibernate>
 # karchy:examples=karchy system logout | karchy system reboot | karchy system shutdown | karchy system suspend
 # karchy:aliases=karchy logout | karchy reboot | karchy shutdown
@@ -11,7 +11,7 @@
 # while updates install: do it when the install is done (the default), do it
 # now anyway, or don't. Now anyway asks for the administrator's password,
 # because logind refuses to restart, shut down or sleep past an install's
-# block inhibitor without it; logging out has no inhibitor, so it doesn't.
+# block inhibitor without it; signing out has no inhibitor, so it doesn't.
 # A restart or shut down waiting for an install is a user unit
 # (karchy-power-pending.service), with a notification to call it off.
 

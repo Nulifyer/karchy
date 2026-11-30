@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=List, add, change and remove this computer's accounts, and set automatic login (Settings › Users)
+# karchy:summary=List, add, change and remove this computer's accounts, and set automatic sign-in (Settings › Users)
 # karchy:args=[status | add <name> admin|standard [full name] | remove <name> | full-name <name> [full name] | role <name> admin|standard | reset-password <name> | autologin on|off | password]
 # karchy:examples=karchy settings users | karchy-settings-users status | karchy-settings-users add sam standard "Sam Example" | karchy-settings-users remove sam
 # karchy:hidden=true
@@ -8,22 +8,22 @@
 # The page's side of Settings › Users. Nothing here runs as root: every
 # change goes to /usr/lib/karchy/users-settings through pkexec, which asks
 # for an administrator's password each time. That helper owns the rules (what
-# a name may be, who can't be removed, when automatic login is allowed); this
+# a name may be, who can't be removed, when automatic sign-in is allowed); this
 # asks it to judge a change first, as you, so a change it would refuse says
 # why without asking for a password.
 #
 #   (nothing)           Open the Settings window at Users
 #   status              JSON: you, whether you are an administrator, whether
-#                       the disk is encrypted, automatic login (on, for whom,
+#                       the disk is encrypted, automatic sign-in (on, for whom,
 #                       pending: asked for and waiting for a login, why it
 #                       can't be turned on), keyringPassword (keyrings open
-#                       with the login password here), each person (name, full
+#                       with the sign-in password here), each person (name, full
 #                       name, administrator, signed in, why they can't be
 #                       removed or change role)
 #   add                 A new account; "admin" is an administrator (group
 #                       wheel). The password is one line on stdin, or asked
 #                       for at a terminal. On an encrypted computer, adding
-#                       the second person turns automatic login off and
+#                       the second person turns automatic sign-in off and
 #                       prints "autologin=off"
 #   remove              Removes the account and its data: /home/<name> with
 #                       everything in it is deleted for good. Prints
@@ -32,16 +32,16 @@
 #                       on` turns it back on
 #   full-name, role     Another person's shown name, or administrator or not
 #   reset-password      Another person's password (stdin or the terminal).
-#                       Where the login screen asks for passwords, their
+#                       Where the sign-in screen asks for passwords, their
 #                       saved passwords (the keyring) stay locked with the
 #                       old one; they reset them with `karchy-keyring reset`
 #                       or in Settings › Security (D-142)
 #   autologin on|off    On an encrypted computer with one person: start the
 #                       desktop after the disk password, or show the login
 #                       screen. Applies at the next start. Off locks saved
-#                       passwords with the login password from that person's
-#                       next login. On prints "autologin=pending" when it has
-#                       to wait for their next login at the login screen,
+#                       passwords with the sign-in password from that person's
+#                       next sign-in. On prints "autologin=pending" when it has
+#                       to wait for their next sign-in at the sign-in screen,
 #                       where saved passwords get a key of this computer
 #                       instead (D-142)
 #   password            Change your own password (passwd)

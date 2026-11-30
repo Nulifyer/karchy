@@ -4,7 +4,7 @@
   "name": "Notifications",
   "version": "2.1.0",
   "author": "Karchy",
-  "description": "Notification daemon: grouped stacks, inline actions, Do Not Disturb, and history, with a bar bell and panel",
+  "description": "Notification daemon: grouped stacks, inline actions, Do not disturb, and history, with a bar bell and panel",
   "kinds": [
     "service",
     "bar-widget"
@@ -16,7 +16,7 @@
   },
   "barWidget": {
     "displayName": "Notifications",
-    "description": "Bell with a dot for missed notifications; history and Do Not Disturb",
+    "description": "Bell with a dot for missed notifications; history and Do not disturb",
     "category": "System",
     "allowMultiple": false
   }

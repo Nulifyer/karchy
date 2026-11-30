@@ -52,7 +52,7 @@ Use `set` so that each value lands where the system reads it. The files matter w
 - A laptop suspends when the lid closes and hibernates after 2 hours asleep on battery. Plugged in it stays asleep, and the 2 hours start when the charger is pulled (`hibernate.ac`). Docked with an external display, the lid does nothing.
 - `karchy-hibernation-available` exits 0 when the machine can hibernate. Check it before you offer hibernation. On NVIDIA machines karchy turns hibernation off on purpose. Do not turn it back on.
 - To turn hibernation off, create `/etc/systemd/sleep.conf.d/90-no-hibernate.conf` with `AllowHibernation=no`, `AllowSuspendThenHibernate=no` and `AllowHybridSleep=no` under `[Sleep]`. This is a `/etc` change: get the user's agreement. Warn that a closed laptop then drains its battery over days. Delete the file to undo.
-- `karchy-toggle suspend-off on` hides Suspend from the menu and stops idle sleep for this user. `karchy-toggle suspend-off off` brings them back. `karchy-toggle-enabled suspend-off` tests the flag.
+- `karchy-toggle suspend-off on` hides Sleep from the menu and stops idle sleep for this user. `karchy-toggle suspend-off off` brings them back. `karchy-toggle-enabled suspend-off` tests the flag.
 - The session locks before every sleep (`karchy-sleep-lock.service`). Do not disable it.
 - If the computer does not sleep or the screen does not lock, run `karchy system idle-inhibit` first. It lists what holds the screen or sleep.
 
@@ -90,8 +90,8 @@ Power profiles exist where `power-profiles-daemon` is installed, which karchy do
 
 `karchy-settings-notifications` is the Settings › Notifications page's command.
 
-- `karchy-settings-notifications status` prints Do Not Disturb and every app that has sent a notification, with its mode.
+- `karchy-settings-notifications status` prints Do not disturb and every app that has sent a notification, with its mode.
 - `karchy-settings-notifications set <app> <allow|silent|off> [name]` sets one app. `silent` keeps the notification in the panel without a popup. `off` drops it. Take the app key from `status`: `app:<name>` or `web:<host>`.
-- `karchy-settings-notifications dnd <on|off>` switches Do Not Disturb.
+- `karchy-settings-notifications dnd <on|off>` switches Do not disturb.
 - The settings are in `~/.config/karchy/notifications.json`, which the notification service watches. Only `silent` and `off` entries are written.
 - To send a notification from a script, use `karchy-notification-send`. Read its header for the options.

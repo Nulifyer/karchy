@@ -107,7 +107,7 @@ The rest are tuning choices, all decided (the remaining skips accepted by the us
 | `system.conf.d/20-mount-events.conf` | Higher mount-event rate limit | Rare boot delays with many mounts | Done 2026-11-14 |
 | `system.conf.d`, `user.conf.d/20-*-nofile.conf` | Higher open-file limits | Some games and dev tools hit the default limit | Done 2026-11-14 |
 | `udev/rules.d/60-*-io-scheduler.rules` | Kyber I/O scheduler on whole disks | Interactive reads can stall behind big writes (updates, copies) | Done 2026-11-14 as CachyOS's per-type rules (Kyber NVMe, mq-deadline SSD, BFQ HDD) |
-| `security/faillock.conf` | 10 failed logins before lockout instead of 3 | Three typos lock sudo and the TTY for 10 min (the lock screen already allows 10) | Done 2026-11-14 (installer sets `deny = 10`; the lock screen shares the tally) |
+| `security/faillock.conf` | 10 failed sign-ins before lockout instead of 3 | Three typos lock sudo and the TTY for 10 min (the lock screen already allows 10) | Done 2026-11-14 (installer sets `deny = 10`; the lock screen shares the tally) |
 | `mpv/mpv.conf` | GPU video decoding in mpv | Higher CPU use playing video | Done 2026-11-14 (`/etc/mpv/mpv.conf`) |
 | `gnupg/dirmngr.conf` | Several keyservers, short timeouts | Key fetches (gpg, pacman-key) fail when one keyserver is down | Done 2026-11-14 (`/etc/gnupg/dirmngr.conf`) |
 | `mkinitcpio.conf.d/thunderbolt_module.conf` | Thunderbolt in the initramfs | A dock keyboard may not type at the disk password prompt | Done 2026-11-14 |

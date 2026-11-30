@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Show which GPU draws the desktop, and warn at login when it falls back to the processor
+# karchy:summary=Show which GPU draws the desktop, and warn at sign-in when it falls back to the processor
 # karchy:args=[--json] | check | stop-warning | warn-again
 # karchy:examples=karchy hw renderer | karchy hw renderer --json
 
@@ -17,7 +17,7 @@
 #   (no args)      renderer and whether it's software, for people
 #   --json         the same for Settings › About: renderer, vendor, software,
 #                  reason, fix, warn (whether the login warning is on)
-#   check          at login: notify once per session when drawing in software,
+#   check          at sign-in: notify once per session when drawing in software,
 #                  unless the warning was turned off
 #   stop-warning   "Don't show again"
 #   warn-again     turn the login warning back on

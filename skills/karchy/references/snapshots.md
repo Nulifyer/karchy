@@ -47,9 +47,9 @@ A rollback returns `/` to the snapshot. Packages and `/etc` go back. The home fo
 
 1. Restart. In the Limine boot menu, open `Snapshots`, open the snapshot, and boot `linux-cachyos` inside it. The menu shows each snapshot's number, date and description.
 2. Check that the system works. The snapshot runs on a writable layer in memory. Every change outside the home folder is lost at the next boot until you restore.
-3. A notification names the running snapshot and offers "Restore this snapshot" (`karchy-snapshot-boot check` at login). The button runs `karchy-snapshot-boot restore` in a terminal. By hand, run `sudo limine-snapper-restore`.
+3. A notification names the running snapshot and offers "Restore this snapshot" (`karchy-snapshot-boot check` at sign-in). The button runs `karchy-snapshot-boot restore` in a terminal. By hand, run `sudo limine-snapper-restore`.
 4. In `limine-snapper-restore`, check the number and date, press `r`, and type a description for the backup. The system being replaced is kept as a new snapshot under that description.
-5. Reboot. The normal entry now boots the restored system.
+5. Restart. The normal entry now boots the restored system.
 
 - Run `limine-snapper-restore` only from a booted snapshot. It decides what to restore from the kernel command line.
 - If the restored system is worse, boot the backup snapshot from `Snapshots` and restore it the same way.
@@ -76,7 +76,7 @@ Never delete the newest pre-update snapshot while the user still judges an updat
 - With Secure Boot on, the boot menu's entry editor is off. The user cannot add kernel parameters for one boot from the menu.
 - Snapshot entries are signed with the rest: Limine's hooks sign and re-enroll after every change. Do not edit `/boot/limine.conf` by hand. Change `/etc/default/limine` and run `sudo limine-update`. This is a bootloader change: plan it, and take a snapshot first.
 - The install media is not signed. To boot it, the user turns Secure Boot off in the firmware settings and must not erase the keys.
-- `karchy-secureboot check` runs at login. If a firmware update cleared the keys, it offers to enroll them again (`karchy-secureboot enroll`, which asks for the password). `karchy-secureboot setup` turns Secure Boot on from Setup Mode. Both change firmware keys: run them only at the user's request.
+- `karchy-secureboot check` runs at sign-in. If a firmware update cleared the keys, it offers to enroll them again (`karchy-secureboot enroll`, which asks for the password). `karchy-secureboot setup` turns Secure Boot on from Setup Mode. Both change firmware keys: run them only at the user's request.
 
 ## Source
 

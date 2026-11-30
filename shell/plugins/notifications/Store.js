@@ -328,7 +328,7 @@ function parseHistory(text) { return parseStored(text, HISTORY_LIMIT, HISTORY_RO
 
 function serialise(entries) { return JSON.stringify(entries) + "\n" }
 
-// quiet.json: whether Do Not Disturb is on. null when there is nothing usable
+// quiet.json: whether Do not disturb is on. null when there is nothing usable
 // in it.
 function parseQuiet(text) {
   var raw = String(text || "")

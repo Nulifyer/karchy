@@ -15,7 +15,7 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 | `Super` + `1` … `0` | Go to a workspace. With `Shift`, take the window along |
 | `Super` + `Shift` + `S` | Screenshot of a region |
 | `Super` + `L` | Lock |
-| `Super` + `Escape` | Power menu: lock, suspend, log out, restart, shut down |
+| `Super` + `Escape` | Power menu: lock, sleep, sign out, restart, shut down |
 
 [Keybindings](keybindings.md) has the complete list.
 
@@ -26,13 +26,13 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 | Row | What it holds |
 | --- | --- |
 | Apps | Your installed apps |
-| Packages | Quick Install, Install Package, Remove Package, web apps |
+| Packages | Quick install, Install package, Remove package, web apps |
 | Recording | Record the screen, with or without sound, microphone and webcam |
-| Keybinds | Opens Settings › Keybindings |
-| Update | Opens the Updates window |
+| Keybindings | Opens Settings › Keybindings |
+| Updates | Opens the Updates window |
 | Settings | Opens Settings |
 | Reload | Restart one part of the desktop: shell, Hyprland, audio, Wi-Fi, Bluetooth, trackpad |
-| Power | Lock, suspend, hibernate, log out, restart, shut down |
+| Power | Lock, sleep, hibernate, sign out, restart, shut down |
 
 ## Settings
 
@@ -42,7 +42,7 @@ Its pages:
 
 - Network, Bluetooth, Displays, Sound, Input, Keybindings
 - Appearance, Fonts, Notifications, Default apps
-- Power, Storage, Date & Time
+- Power, Storage, Date and time
 - Users, Security, SSH & Git
 - About
 
@@ -63,34 +63,34 @@ The clipboard works as on Windows.
 
 - `Ctrl` + `C`, `Ctrl` + `X` and `Ctrl` + `V` copy, cut and paste in apps. What you copied stays after you close the app it came from.
 - In a terminal `Ctrl` + `C` stops the running program, so copy and paste are `Ctrl` + `Shift` + `C` and `Ctrl` + `Shift` + `V` there.
-- `Super` + `Ctrl` + `V` opens the clipboard history: everything you copied since you logged in, text, pictures and files. Type to search, and press `Enter` or click an entry to paste it where your cursor is.
+- `Super` + `Ctrl` + `V` opens the clipboard history: everything you copied since you signed in, text, pictures and files. Type to search, and press `Enter` or click an entry to paste it where your cursor is.
 - In the history, `Ctrl` + `P` pins an entry, `Delete` removes it and `Shift` + `Delete` clears everything that is not pinned.
 - The same list is in the bar: point at the arrow beside the tray and click the clipboard icon.
 
-The history is kept in memory and is empty again after a restart or after you log out. A pinned entry stays until you unpin or delete it. What a password manager copies is never put in the history. To stop recording altogether, turn off "Keep a history" in the bar's clipboard panel.
+The history is kept in memory and is empty again after a restart or after you sign out. A pinned entry stays until you unpin or delete it. What a password manager copies is never put in the history. To stop recording altogether, turn off "Keep a history" in the bar's clipboard panel.
 
 ## Install and remove apps
 
-**Quick install** (menu › Packages › Quick Install) lists about 720 apps, fonts and optional features by category. In a category the apps sit under headings that say what they are for, such as Coding agents or Read and write email. Select what you want and press Install; installed apps show as installed, and you remove them the same way.
+**Quick install** (menu › Packages › Quick install) lists about 720 apps, fonts and optional features by category. In a category the apps sit under headings that say what they are for, such as Coding agents or Read and write email. Select what you want and press Install; installed apps show as installed, and you remove them the same way.
 
 - Apps from the signed repositories install in the window, with progress for each.
 - Apps from the AUR are built on your computer from a community script. They install in a terminal, where you can read the build files first.
 - Optional features, under **System**: Printers & scanners, and a container engine, Podman or Docker (one of the two; karchy sets Podman up without root, with the `docker` command).
 - karchy's own apps, under **karchy**: Containers (a window for your containers, with whichever engine you installed), Virtual machines and the project picker.
 
-For anything not in the list, use menu › Packages › **Install Package**, which searches every package in the repositories and the AUR. **Remove Package** lists what you installed.
+For anything not in the list, use menu › Packages › **Install package**, which searches every package in the repositories and the AUR. **Remove package** lists what you installed.
 
 In a terminal, `pacman` and `paru` work as on any Arch system.
 
 ## Update
 
-Open the Updates window (menu › Update, or the bar's update icon) and press **Install**, or run `karchy update` in a terminal.
+Open the Updates window (menu › Updates, or the bar's update icon) and press **Install**, or run `karchy update` in a terminal.
 
 1. karchy first shows what would change: each package with its old and new version, the download size, whether a restart is needed, and Arch's news since your last update.
 2. Nothing is installed until you agree. Install in the Updates window is that agreement: the terminal asks for your password and goes on, and says so if the list changed since the window checked.
 3. One pass updates karchy, the system packages and your AUR packages, with a snapshot before and after. The Updates window shows how it is going, and at the end how it went.
 
-While an update or an install from Quick install runs, Restart, Shut down, Log Out, Suspend and Hibernate ask first: when it's done, now anyway, or cancel.
+While an update or an install from Quick install runs, Restart, Shut down, Sign out, Sleep and Hibernate ask first: when it's done, now anyway, or cancel.
 
 If an update breaks something, start the snapshot from before it: see [An update broke the system](recovery.md#an-update-broke-the-system).
 
@@ -134,10 +134,10 @@ What you see when the computer starts:
 
 | Install | One person | More than one |
 | --- | --- | --- |
-| Encrypted | The disk password, then the desktop. "Log in automatically" on the Users page can turn that off | The disk password, then the login screen, where each person signs in |
-| Not encrypted | The login screen | The login screen |
+| Encrypted | The disk password, then the desktop. "Sign in automatically" on the Users page can turn that off | The disk password, then the sign-in screen, where each person signs in |
+| Not encrypted | The sign-in screen | The sign-in screen |
 
-On an encrypted install, everyone who starts the computer has to know the disk password, which is the first person's install password. When you add a second person, change your own login password in **Settings › Security**, so that it differs from the disk password. **Settings › Security › Drive password** changes the disk password itself.
+On an encrypted install, everyone who starts the computer has to know the disk password, which is the first person's install password. When you add a second person, change your own sign-in password in **Settings › Security**, so that it differs from the disk password. **Settings › Security › Drive password** changes the disk password itself.
 
 Each person's saved passwords stay their own. If someone forgets a password, see [Someone can't sign in](recovery.md#someone-cant-sign-in).
 

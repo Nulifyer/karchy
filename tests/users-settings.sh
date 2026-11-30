@@ -86,12 +86,12 @@ out=$("$helper" check add "$free" standard "Sam Example" 2>&1 </dev/null) || cod
 if ((code == 0)) && [[ -z $out ]]; then ok "check: a good new account"; else bad "check add: exit $code [$out]"; fi
 code=0
 out=$("$helper" check autologin off 2>&1 </dev/null) || code=$?
-if ((code == 0)) && [[ -z $out ]]; then ok "check: automatic login off"; else bad "check autologin off: exit $code [$out]"; fi
+if ((code == 0)) && [[ -z $out ]]; then ok "check: automatic sign-in off"; else bad "check autologin off: exit $code [$out]"; fi
 expect "check refuses as the call would" 65 "signed in with" check remove "$me"
 if ((EUID != 0)); then
   expect "a good new account, not as root" 77 "root" add "$free" standard "Sam Example"
   expect "a good name change, not as root" 77 "root" full-name "$me" "Sam Example"
-  expect "automatic login off, not as root" 77 "root" autologin off
+  expect "automatic sign-in off, not as root" 77 "root" autologin off
 fi
 if getent passwd "$free" >/dev/null; then bad "an account named $free exists after the checks"; else ok "no account was made"; fi
 
@@ -108,17 +108,17 @@ if command -v jq >/dev/null; then
   if ((EUID != 0)) && [[ $(jq '.users | length' <<<"$status") == 1 ]]; then
     if jq -e '.users[0].cannotRemove | test("signed in with")' <<<"$status" >/dev/null; then ok "status: the only person can't be removed"; else bad "status: $status"; fi
   fi
-  # Automatic login can be turned on exactly when status gives no reason.
+  # Automatic sign-in can be turned on exactly when status gives no reason.
   code=0
   "$helper" check autologin on >/dev/null 2>&1 </dev/null || code=$?
   reason=$(jq -r .autologin.cannotTurnOn <<<"$status")
-  if { ((code == 0)) && [[ -z $reason ]]; } || { ((code == 65)) && [[ -n $reason ]]; }; then ok "automatic login: status and the check agree"
+  if { ((code == 0)) && [[ -z $reason ]]; } || { ((code == 65)) && [[ -n $reason ]]; }; then ok "automatic sign-in: status and the check agree"
   else bad "autologin on: exit $code, status says [$reason]"; fi
 else
   echo "skip status (no jq)"
 fi
 
-# The rules between several people, and the one file automatic login
+# The rules between several people, and the one file automatic sign-in
 # writes, in a made-up /etc: a user namespace where this user plays root and
 # an overlay stands over /etc, so nothing of the machine's is read as
 # another person's or written at all. Skipped where the kernel doesn't allow
@@ -198,12 +198,12 @@ as 1100 "the administrator resets the other's password" 0 "" check reset-passwor
 as 1101 "the only administrator can't be removed" 65 "only administrator" check remove ada
 as 1101 "the only administrator keeps the role" 65 "only administrator" check role ada standard
 as 1101 "making an administrator one again is no change to refuse" 0 "" check role ada admin
-as 1100 "no second automatic login with two people" 65 "" check autologin on
+as 1100 "no second automatic sign-in with two people" 65 "" check autologin on
 as 1100 "a taken name, as another person asks" 65 "already has an account" check add sam standard
 as 1100 "a service account's name" 65 "the system uses" check add svc standard
 
-# Automatic login off: the [initial_session] part goes, and a login at the
-# login screen is sent through karchy's PAM service (the keyring, D-142).
+# Automatic sign-in off: the [initial_session] part goes, and a login at the
+# sign-in screen is sent through karchy's PAM service (the keyring, D-142).
 before='# a comment at the top
 [terminal]
 vt = 1
@@ -215,23 +215,23 @@ service = "karchy-login"
 service = "greetd"
 command = "/usr/lib/karchy/greeter"
 user = "greeter"'
-as 1100 "automatic login off" 0 "" autologin off
+as 1100 "automatic sign-in off" 0 "" autologin off
 if [[ $(</etc/greetd/config.toml) == "$before" ]]; then ok "the config lost its [initial_session] and gained the login service, nothing else"
 else bad "the config after off: $(</etc/greetd/config.toml)"; fi
 [[ -f /etc/karchy/keyring-login-password ]] && ok "off marks keyrings as opening with the login password" || bad "no keyring mark after off"
 [[ $(grep -c pam_oo7 /etc/pam.d/passwd) == 1 ]] && ok "passwd changes the keyring too" || bad "passwd file: $(</etc/pam.d/passwd)"
-[[ $(PKEXEC_UID=1100 "$helper" status | jq -r .autologin.on) == false ]] && ok "status: automatic login is off" || bad "status still says on"
-as 1100 "automatic login off again changes nothing" 0 "" autologin off
+[[ $(PKEXEC_UID=1100 "$helper" status | jq -r .autologin.on) == false ]] && ok "status: automatic sign-in is off" || bad "status still says on"
+as 1100 "automatic sign-in off again changes nothing" 0 "" autologin off
 [[ $(</etc/greetd/config.toml) == "$before" ]] && ok "the config is the same after a second off" || bad "a second off changed the config"
 [[ $(grep -c pam_oo7 /etc/pam.d/passwd) == 1 ]] && ok "...and the passwd file" || bad "passwd file after a second off: $(</etc/pam.d/passwd)"
 # Service lines someone wrote are theirs.
 config "[general]" 'service = "mine"' ""
 sed -i 's/^user = "greeter"$/&\nservice = "other"/' /etc/greetd/config.toml
-as 1100 "automatic login off with service lines there" 0 "" autologin off
+as 1100 "automatic sign-in off with service lines there" 0 "" autologin off
 [[ $(grep -c '^service' /etc/greetd/config.toml) == 2 ]] && grep -qxF 'service = "mine"' /etc/greetd/config.toml &&
   grep -qxF 'service = "other"' /etc/greetd/config.toml && ok "service lines that are there are kept" || bad "service lines: $(</etc/greetd/config.toml)"
 config
-as 1100 "automatic login off again" 0 "" autologin off
+as 1100 "automatic sign-in off again" 0 "" autologin off
 
 # A second administrator: either can go, neither by their own hand.
 accounts "$ada" "$sam" "$pat"
@@ -241,37 +241,37 @@ as 1102 "...or takes the role" 0 "" check role ada standard
 as 1102 "...but not their own" 65 "your own role" check role pat standard
 as 1102 "...and not themselves" 65 "signed in with" check remove pat
 
-# One person: the only account stays, and automatic login is theirs to set
+# One person: the only account stays, and automatic sign-in is theirs to set
 # where the disk is encrypted.
 accounts "$ada"
 groups "wheel:x:998:ada"
 as 1101 "the only account can't be removed" 65 "only account" check remove ada
 status=$(PKEXEC_UID=1100 "$helper" status)
 if [[ $(jq -r .encrypted <<<"$status") == true ]]; then
-  # (Their keyring still has its key: nobody logged in since it went off.)
+  # (Their keyring still has its key: nobody signed in since it went off.)
   echo "a-key-as-keyring-key-makes-them-0000000000000=" >/etc/credstore/karchy.keyring.1100
-  as 1100 "automatic login on" 0 "" autologin on
+  as 1100 "automatic sign-in on" 0 "" autologin on
   status=$(PKEXEC_UID=1100 "$helper" status)
   if jq -e '.autologin.on and .autologin.user == "ada"' <<<"$status" >/dev/null &&
     [[ $(grep -c '^\[initial_session\]' /etc/greetd/config.toml) == 1 ]] &&
     grep -qxF 'command = "/usr/lib/karchy/session"' /etc/greetd/config.toml &&
     [[ $(grep -c '^\[default_session\]' /etc/greetd/config.toml) == 1 ]]
   then ok "the config logs ada in, and keeps its login screen"; else bad "the config after on: $(</etc/greetd/config.toml)"; fi
-  as 1100 "automatic login on again" 0 "" autologin on
+  as 1100 "automatic sign-in on again" 0 "" autologin on
   [[ $(grep -c '^\[initial_session\]' /etc/greetd/config.toml) == 1 ]] && ok "one [initial_session] after a second on" || bad "a second on added another part"
   as 1100 "and off" 0 "" autologin off
   [[ $(</etc/greetd/config.toml) == "$before" ]] && ok "off again gives the same config" || bad "the config after on and off: $(</etc/greetd/config.toml)"
 else
-  as 1100 "no automatic login without disk encryption" 65 "isn't encrypted" check autologin on
+  as 1100 "no automatic sign-in without disk encryption" 65 "isn't encrypted" check autologin on
   jq -e '.autologin.cannotTurnOn | test("encrypted")' <<<"$status" >/dev/null && ok "status says why" || bad "status: $status"
-  echo "skip automatic login on (this machine's disk is not encrypted)"
+  echo "skip automatic sign-in on (this machine's disk is not encrypted)"
 fi
 
-# A config that isn't root's own file, or has no login screen, is left alone.
+# A config that isn't root's own file, or has no sign-in screen, is left alone.
 config "${initial[@]}"
 sed -i '/default_session/d' /etc/greetd/config.toml
 sum=$(sha256sum </etc/greetd/config.toml)
-as 1100 "a config without a login screen is not written" 1 "no login screen" autologin off
+as 1100 "a config without a sign-in screen is not written" 1 "no sign-in screen" autologin off
 mv /etc/greetd/config.toml /etc/greetd/real.toml && ln -s real.toml /etc/greetd/config.toml
 as 1100 "a config that is a link is not written" 1 "not a regular file" autologin off
 [[ $(sha256sum </etc/greetd/real.toml) == "$sum" ]] && ok "both were left as they were" || bad "a refused config was changed"

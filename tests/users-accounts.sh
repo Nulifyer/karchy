@@ -49,8 +49,8 @@ t "the config lost [initial_session]" bash -c '! grep -q initial_session /etc/gr
 t "sam is not in wheel" bash -c '! id -nG sam | grep -qw wheel'
 t "the add remembers that ada logged in automatically" test "$(cat /etc/karchy/autologin-before-add 2>/dev/null)" = ada
 suid=$(id -u sam)
-# A second person: the login screen is in force, keyrings open with the
-# login password, and no key is made any more. Ada's stays until her next
+# A second person: the sign-in screen is in force, keyrings open with the
+# sign-in password, and no key is made any more. Ada's stays until her next
 # login gives her keyring the password (tests/keyring-login.sh).
 t "the install is marked: keyrings open with the login password" test -f /etc/karchy/keyring-login-password
 t "passwd changes the keyring's password too" test "$(grep -c pam_oo7 /etc/pam.d/passwd)" = 1
@@ -121,7 +121,7 @@ install -Dm755 "$KEY_MAKER" /usr/lib/karchy/keyring-key
 printf 'x\n' | $H add lee standard >/dev/null 2>&1
 t "with the login-password mark, no key for lee" bash -c "getent passwd lee >/dev/null && ! test -e /etc/credstore/karchy.keyring.\$(id -u lee)"
 out=$($H autologin on 2>&1); rc=$?
-t "automatic login on is refused here ($rc: $out)" test "$rc" = 65
+t "automatic sign-in on is refused here ($rc: $out)" test "$rc" = 65
 out=$($H autologin off 2>&1); rc=$?
 t "automatic login off again: exit 0, and one oo7 line in passwd's file" bash -c "test '$rc:$out' = '0:' && test \$(grep -c pam_oo7 /etc/pam.d/passwd) = 1"
 t "status lists the two who are left" test "$($H status | jq -c '[.users[].name]')" = '["ada","lee"]'
