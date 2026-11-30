@@ -243,10 +243,18 @@
   "dock.uninstall": "Uninstall",
   "emojis.noMatches": "No matches for “%1”",
   "emojis.search": "Search emojis…",
+  "greeter.anyway.poweroff": "Shut down anyway",
+  "greeter.anyway.reboot": "Restart anyway",
+  "greeter.anyway.suspend": "Sleep anyway",
   "greeter.checking": "Checking…",
   "greeter.keyboardLayout": "Keyboard: %1",
   "greeter.loginError": "Signing in failed: %1",
   "greeter.needsMore": "This account needs more than a password to sign in. Use a text console (Ctrl+Alt+F2).",
+  "greeter.namesMore": {
+    "one": "%1 and %2 other",
+    "other": "%1 and %2 others"
+  },
+  "greeter.namesTwo": "%1 and %2",
   "greeter.nextUser": "Next person",
   "greeter.passwordFor": "Password for %1",
   "greeter.powerFailed.poweroff": "Could not shut down.",
@@ -255,6 +263,13 @@
   "greeter.previousUser": "Previous person",
   "greeter.restart": "Restart",
   "greeter.shutDown": "Shut down",
+  "greeter.signedIn": {
+    "one": "%1 is still signed in to this PC.",
+    "other": "%1 are still signed in to this PC."
+  },
+  "greeter.signedInDetail.poweroff": "If you shut down now, they could lose unsaved work.",
+  "greeter.signedInDetail.reboot": "If you restart now, they could lose unsaved work.",
+  "greeter.signedInDetail.suspend": "Their apps pause until the computer wakes.",
   "greeter.signingInAs": "Signing in as %1",
   "greeter.starting": "Starting the desktop…",
   "greeter.suspend": "Sleep",

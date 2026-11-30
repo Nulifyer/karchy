@@ -1,0 +1,53 @@
+#!/bin/bash
+
+# karchy:summary=Show who else is signed in to this computer, whom a restart or shut down would sign out
+# karchy:group=system
+# karchy:name=signed-in
+# karchy:examples=karchy system signed-in
+
+# One line per other person with a session on this computer, by the name
+# people see (the account's full name, else its name), in logind's order.
+# Prints nothing and exits 1 when nobody else is signed in. Restart, Shut down,
+# Sleep and Hibernate ask first when someone is (D-201): karchy-system in the
+# desktop, the login screen (shell/greeter.qml) at its power buttons.
+#
+# Someone is a session of class "user" (a desktop, a text console, SSH) of
+# another account than the caller's, not one closing after its person signed
+# out. The caller's own other sessions don't count, and the login screen and
+# user managers aren't people. Read when asked, never watched.
+
+set -uo pipefail
+
+case ${1:-} in
+  -h | --help)
+    echo "Usage: karchy-system-signed-in"
+    exit 0
+    ;;
+  "") ;;
+  *)
+    echo "Usage: karchy-system-signed-in" >&2
+    exit 2
+    ;;
+esac
+
+me=$(id -u)
+sessions=$(loginctl list-sessions --json=short 2>/dev/null) || exit 1
+
+names=()
+seen=" "
+while IFS=$'\t' read -r id uid user; do
+  [[ -n $id ]] || continue
+  [[ $seen == *" $uid "* ]] && continue
+  # A session whose person signed out lingers as closing while a process of
+  # theirs lives on; they are gone.
+  [[ $(loginctl show-session "$id" --property=State --value 2>/dev/null) == "closing" ]] && continue
+  seen+="$uid "
+  name=$(getent passwd "$uid" | cut -d: -f5 | cut -d, -f1)
+  name=${name#"${name%%[![:space:]]*}"}
+  name=${name%"${name##*[![:space:]]}"}
+  names+=("${name:-$user}")
+done < <(jq -r --argjson me "$me" '.[] | select(.class == "user" and .uid != $me) |
+  [.session, (.uid | tostring), .user] | @tsv' <<<"$sessions" 2>/dev/null)
+
+((${#names[@]} > 0)) || exit 1
+printf '%s\n' "${names[@]}"

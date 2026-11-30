@@ -12,7 +12,9 @@ import qs.Ui
 //
 // Keyboard: typing goes to the password; Enter signs in; Up and Down pick
 // another person when there are several (the buttons beside the name point
-// the same way); Tab walks to the power buttons and back. While a password is
+// the same way); Tab walks to the power buttons and back. A power button
+// pressed while someone else is signed in asks in their place, naming them:
+// "… anyway" or Cancel (Esc). While a password is
 // being tried the box still takes typing, so a retry begun before "Wrong
 // password" shows is not lost. This view only shows state and reports intent;
 // shell/greeter.qml talks to greetd.
@@ -30,11 +32,17 @@ Item {
   property string keyboardLayout: ""
   property bool canSuspend: true
   property string passwordText: ""
+  // "reboot", "poweroff" or "suspend" waiting for "… anyway" while the
+  // people in othersSignedIn are signed in; empty when nothing waits.
+  property string powerPending: ""
+  property var othersSignedIn: []
 
   signal passwordEdited(string password)
   signal submitted(string password)
   signal userStepped(int delta)
   signal powerRequested(string action)
+  signal powerConfirmed()
+  signal powerCancelled()
 
   readonly property bool severalUsers: users.length > 1
   readonly property var user: users.length > 0 ? users[Math.min(userIndex, users.length - 1)] : null
@@ -60,6 +68,23 @@ Item {
     : phase === "checking" ? Commons.I18n.t("greeter.checking")
     : phase === "starting" ? Commons.I18n.t("greeter.starting")
     : Commons.I18n.t("password.enter")
+
+  readonly property bool asking: powerPending !== "" && othersSignedIn.length > 0
+  // "kid", "kid and Alex Adult", "kid and 2 others".
+  readonly property string othersPhrase: {
+    var n = othersSignedIn.length
+    if (n === 0) return ""
+    if (n === 1) return othersSignedIn[0]
+    if (n === 2) return Commons.I18n.t("greeter.namesTwo").arg(othersSignedIn[0]).arg(othersSignedIn[1])
+    return Commons.I18n.tn("greeter.namesMore", n - 1).arg(othersSignedIn[0]).arg(Commons.I18n.formatNumber(n - 1))
+  }
+
+  onAskingChanged: if (asking) Qt.callLater(function() { anywayButton.forceActiveFocus() })
+
+  function cancelPower() {
+    powerCancelled()
+    focusPassword()
+  }
 
   function focusPassword() {
     if (passwordInput.enabled) passwordInput.forceActiveFocus()
@@ -260,6 +285,7 @@ Item {
 
   // Power, apart from signing in and quiet until wanted.
   Row {
+    id: powerRow
     anchors.right: parent.right
     anchors.bottom: parent.bottom
     anchors.margins: 16
@@ -291,6 +317,62 @@ Item {
       focusable: true
       enabled: root.phase !== "starting"
       onClicked: root.powerRequested("poweroff")
+    }
+  }
+
+  // Above the power buttons while someone else is signed in: who, what
+  // they could lose, and the two answers, as Windows' sign-in screen asks.
+  // Not in the buttons' place: a double click on Restart would land on
+  // "Restart anyway".
+  Column {
+    anchors.right: parent.right
+    anchors.rightMargin: 16
+    anchors.bottom: powerRow.top
+    anchors.bottomMargin: Style.spacing.huge
+    spacing: Style.spacing.md
+    visible: root.asking
+
+    // Lined up with the button labels' text, not their edges.
+    Text {
+      anchors.right: parent.right
+      anchors.rightMargin: Style.spacing.controlPaddingX
+      width: Math.min(root.width - 32, 480)
+      textFormat: Text.PlainText
+      text: root.asking
+        ? Commons.I18n.tn("greeter.signedIn", root.othersSignedIn.length).arg(root.othersPhrase)
+          + "\n" + Commons.I18n.t("greeter.signedInDetail." + root.powerPending)
+        : ""
+      color: root.softText
+      font.family: Style.font.family
+      font.pixelSize: root.captionSize
+      horizontalAlignment: Text.AlignRight
+      wrapMode: Text.WordWrap
+    }
+
+    Row {
+      anchors.right: parent.right
+      spacing: Style.spacing.md
+
+      Button {
+        id: anywayButton
+        text: root.asking ? Commons.I18n.t("greeter.anyway." + root.powerPending) : ""
+        iconText: Icons.glyph(root.powerPending === "suspend" ? "system.suspend"
+          : root.powerPending === "reboot" ? "system.reboot" : "system.power")
+        foreground: root.softText
+        bordered: true
+        focusable: true
+        enabled: root.phase !== "starting"
+        onClicked: root.powerConfirmed()
+        Keys.onEscapePressed: root.cancelPower()
+      }
+
+      Button {
+        text: Commons.I18n.t("common.cancel")
+        foreground: root.softText
+        focusable: true
+        onClicked: root.cancelPower()
+        Keys.onEscapePressed: root.cancelPower()
+      }
     }
   }
 }

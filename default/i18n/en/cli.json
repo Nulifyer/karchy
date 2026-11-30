@@ -396,6 +396,33 @@
   "system.suspendPending": "Going to sleep when the install is done",
   "system.suspendWhenDone": "Sleep when it's done",
   "system.whenDoneDetail": "Waits for it to finish; nothing is stopped",
+  "system.hibernateSignedInAnyway": "Hibernate anyway",
+  "system.namesMore": {
+    "one": "%1 and %2 other",
+    "other": "%1 and %2 others"
+  },
+  "system.namesTwo": "%1 and %2",
+  "system.rebootSignedInAnyway": "Restart anyway",
+  "system.shutdownSignedInAnyway": "Shut down anyway",
+  "system.signedIn": {
+    "one": "%1 is still signed in to this PC",
+    "other": "%1 are still signed in to this PC"
+  },
+  "system.signedInDetailHibernate": "Their apps pause until the computer starts again",
+  "system.signedInDetailReboot": "If you restart now, they could lose unsaved work",
+  "system.signedInDetailShutdown": "If you shut down now, they could lose unsaved work",
+  "system.signedInDetailSuspend": "Their apps pause until the computer wakes",
+  "system.suspendSignedInAnyway": "Sleep anyway",
+  "system.anywaySignedInLose": "Stops it partway and asks for your password. %1 could lose unsaved work",
+  "system.anywaySignedInPause": {
+    "one": "Pauses it and asks for your password. %1 is still signed in",
+    "other": "Pauses it and asks for your password. %1 are still signed in"
+  },
+  "system.whenDoneSignedInLose": "Waits for it to finish. %1 could lose unsaved work",
+  "system.whenDoneSignedInPause": {
+    "one": "Waits for it to finish. %1 is still signed in",
+    "other": "Waits for it to finish. %1 are still signed in"
+  },
   "t3code.nightly": "Nightly",
   "t3code.selectChannel": "Install T3 Code from which channel?",
   "t3code.stable": "Stable",

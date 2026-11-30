@@ -24,6 +24,8 @@ import "greeter"
 //
 // KARCHY_GREETER_PREVIEW=1 runs it without greetd, as a window, to look at:
 // "karchy-test" is the right password, the power buttons do nothing.
+// KARCHY_GREETER_PREVIEW_SIGNED_IN="kid,Alex Adult" makes them ask as they
+// do while those people are signed in.
 ShellRoot {
   id: root
 
@@ -48,6 +50,10 @@ ShellRoot {
   property bool answered: false
   property var pamNotes: []
   property bool canSuspend: true
+  // A power button pressed while someone else is signed in (D-201): the
+  // action that waits for "… anyway", and who they are.
+  property string powerPending: ""
+  property var othersSignedIn: []
   property bool readyMarked: false
 
   readonly property var user: users.length > 0 ? users[Math.min(userIndex, users.length - 1)] : null
@@ -106,10 +112,26 @@ ShellRoot {
     passwordText = ""
   }
 
+  // Restart, Shut down and Sleep ask first while someone else is signed in
+  // (a text console, another desktop), as the desktop's power menu does:
+  // they could lose unsaved work. Asked at the press, from logind.
   function power(action) {
-    if (phase === "starting" || powerProc.running) return
+    if (phase === "starting" || powerProc.running || signedInProc.running) return
     failure = ""
-    if (preview) return
+    powerPending = ""
+    if (preview) {
+      var others = (Quickshell.env("KARCHY_GREETER_PREVIEW_SIGNED_IN") || "").split(",").filter(function(n) { return n !== "" })
+      if (others.length > 0) { othersSignedIn = others; powerPending = action }
+      return
+    }
+    signedInProc.action = action
+    signedInProc.running = true
+  }
+
+  function powerAnyway() {
+    var action = powerPending
+    powerPending = ""
+    if (action === "" || preview || powerProc.running) return
     powerProc.action = action
     powerProc.command = ["systemctl", action, "--no-wall"]
     powerProc.running = true
@@ -248,6 +270,20 @@ ShellRoot {
     }
   }
 
+  // Who else is signed in, one name per line; exit 1 when nobody is.
+  Process {
+    id: signedInProc
+    property string action: ""
+    command: ["karchy-system-signed-in"]
+    stdout: StdioCollector { id: signedInOut }
+    onExited: function(exitCode) {
+      var others = exitCode === 0 ? String(signedInOut.text || "").split("\n").filter(function(n) { return n.trim() !== "" }) : []
+      root.othersSignedIn = others
+      root.powerPending = signedInProc.action
+      if (others.length === 0) root.powerAnyway()
+    }
+  }
+
   // Sleep is offered unless karchy turned it off on this machine.
   Process {
     command: ["karchy-sleep-disabled"]
@@ -278,6 +314,8 @@ ShellRoot {
       failure: root.failure
       keyboardLayout: root.keyboardLayout
       canSuspend: root.canSuspend
+      powerPending: root.powerPending
+      othersSignedIn: root.othersSignedIn
       passwordText: root.passwordText
 
       onPasswordEdited: function(password) {
@@ -287,6 +325,8 @@ ShellRoot {
       onSubmitted: function(password) { root.submit(password) }
       onUserStepped: function(delta) { root.stepUser(delta) }
       onPowerRequested: function(action) { root.power(action) }
+      onPowerConfirmed: root.powerAnyway()
+      onPowerCancelled: root.powerPending = ""
     }
   }
 

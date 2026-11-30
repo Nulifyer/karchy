@@ -1,0 +1,128 @@
+#!/bin/bash
+# Restart, shut down and sleep while someone else is signed in (D-201):
+# karchy-system-signed-in names the other people from logind's sessions, and
+# karchy-system asks before it closes anything, in one question with an
+# install's (D-194). Stand-ins for loginctl, getent, the menu and everything
+# that would act.
+# Usage: tests/system-signed-in.sh [checkout]   (default: this checkout)
+root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
+fails=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fails=1; }
+check() {
+  local name=$1 want=$2 got=$3
+  if [[ $got == "$want" ]]; then ok "$name"; else bad "$name: got [$got], want [$want]"; fi
+}
+
+stubs=$(mktemp -d)
+trap 'rm -rf "$stubs"' EXIT
+export KARCHY_PATH=$root LOG=$stubs/log SESSIONS=$stubs/sessions.json CLOSING=$stubs/closing
+export PATH="$stubs:$root/bin:$PATH" LANG=C.UTF-8 LC_ALL=C.UTF-8 LANGUAGE=en
+me=$(id -u)
+
+cat >"$stubs/loginctl" <<'STUB'
+#!/bin/bash
+case $1 in
+  list-sessions) cat "$SESSIONS" ;;
+  show-session) grep -qx "$2" "$CLOSING" 2>/dev/null && echo closing || echo active ;;
+esac
+STUB
+cat >"$stubs/getent" <<'STUB'
+#!/bin/bash
+case $2 in
+  2001) echo "kid:x:2001:2001::/home/kid:/bin/bash" ;;
+  2002) echo "adult:x:2002:2002:Alex Adult,,,:/home/adult:/bin/bash" ;;
+  2003) echo "visitor:x:2003:2003: Sam :/home/visitor:/bin/bash" ;;
+esac
+STUB
+chmod +x "$stubs"/*
+
+sessions() {
+  local list="" s
+  for s in "$@"; do list+=${list:+,}$s; done
+  echo "[$list]" >"$SESSIONS"
+}
+user() { printf '{"session":"%s","uid":%s,"user":"%s","seat":null,"leader":1,"class":"%s","tty":"tty3","idle":false,"since":null}' "$1" "$2" "$3" "${4:-user}"; }
+
+# --- who is signed in ---
+sessions "$(user 1 "$me" me)" "$(user 2 "$me" me manager)" "$(user c1 0 greeter greeter)"
+got=$(karchy-system-signed-in); status=$?
+check "only me, a manager and the login screen: nobody" "" "$got"
+check "nobody: exit 1" 1 "$status"
+
+sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)" "$(user 4 2002 adult)" "$(user 5 2002 adult)" \
+  "$(user 6 2002 adult manager)" "$(user 7 2003 visitor)"
+check "others by full name, else account name, once each" $'kid\nAlex Adult\nSam' "$(karchy-system-signed-in)"
+echo 7 >"$CLOSING"
+check "a session closing after sign-out is nobody" $'kid\nAlex Adult' "$(karchy-system-signed-in)"
+: >"$CLOSING"
+
+# --- the question in karchy-system ---
+# The menu answers with $ANSWER (a row's label, or nothing for Esc) and logs
+# its prompt and rows; acting is logged, never done.
+cat >"$stubs/karchy-menu-select" <<'STUB'
+#!/bin/bash
+{ echo "prompt: $1"; shift; for row in "$@"; do [[ $row == -- ]] && break; echo "row: ${row#*	}"; done; } >>"$LOG"
+[[ -n $ANSWER ]] || exit 1
+echo "$ANSWER"
+STUB
+cat >"$stubs/karchy-system-installing" <<'STUB'
+#!/bin/bash
+[[ -n $INSTALLING ]] || exit 1
+echo "$INSTALLING"
+STUB
+cat >"$stubs/systemd-run" <<'STUB'
+#!/bin/bash
+echo "run: ${*: -1}" >>"$LOG"
+STUB
+for cmd in karchy-notification-send systemctl; do
+  printf '#!/bin/bash\necho "%s $*" >>"$LOG"\n' "$cmd" >"$stubs/$cmd"
+done
+chmod +x "$stubs"/*
+export HYPRLAND_INSTANCE_SIGNATURE=test
+
+run() {
+  : >"$LOG"
+  ANSWER=$1 INSTALLING=$2 "$root/bin/karchy-system" "$3" >/dev/null 2>&1
+  echo "exit $?" >>"$LOG"
+  cat "$LOG"
+}
+
+sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
+check "restart with kid signed in names kid and asks" \
+  $'prompt: kid is still signed in to this PC\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nexit 130' \
+  "$(run "" "" reboot)"
+check "Restart anyway goes ahead, no install wait" $'prompt: kid is still signed in to this PC\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nrun: --execute\nexit 0' \
+  "$(run $'Restart anyway\tIf you restart now, they could lose unsaved work' "" reboot)"
+check "Cancel does nothing" $'prompt: kid is still signed in to this PC\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nexit 130' \
+  "$(run Cancel "" reboot)"
+got=$(run "" "" sleep)
+check "the power key's Sleep reads as Sleep" $'row: Sleep anyway\tTheir apps pause until the computer wakes' "$(grep -m1 '^row' <<<"$got")"
+got=$(run "" "" logout)
+check "signing out doesn't ask: it ends only my session" $'run: --execute\nexit 0' "$got"
+
+sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)" "$(user 4 2002 adult)"
+check "two people" "prompt: kid and Alex Adult are still signed in to this PC" "$(run "" "" shutdown | head -n 1)"
+sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)" "$(user 4 2002 adult)" "$(user 7 2003 visitor)"
+check "three people" "prompt: kid and 2 others are still signed in to this PC" "$(run "" "" shutdown | head -n 1)"
+
+sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
+check "an install and kid: one question, the install's, naming kid" \
+  $'prompt: Installing updates\nrow: Shut down when it\'s done\tWaits for it to finish. kid could lose unsaved work\nrow: Shut down now anyway\tStops it partway and asks for your password. kid could lose unsaved work\nrow: Cancel\nexit 130' \
+  "$(run "" "Installing updates" shutdown)"
+got=$(run "Shut down when it's done" "Installing updates" shutdown)
+check "…when it's done waits for the install" "run: --after-installs" "$(grep -m1 '^run' <<<"$got")"
+got=$(run "" "Installing updates" hibernate)
+check "…sleep says they're still in" $'row: Hibernate when it\'s done\tWaits for it to finish. kid is still signed in\nrow: Hibernate now anyway\tPauses it and asks for your password. kid is still signed in' \
+  "$(grep '^row' <<<"$got" | head -n 2)"
+
+sessions "$(user 1 "$me" me)"
+check "an install alone: D-194's question as it was" \
+  $'prompt: Installing updates\nrow: Restart when it\'s done\tWaits for it to finish; nothing is stopped\nrow: Restart now anyway\tStops it partway, which can break apps or the system. Asks for your password\nrow: Cancel\nexit 130' \
+  "$(run "" "Installing updates" reboot)"
+check "nobody and nothing: no question" $'run: --execute\nexit 0' "$(run "" "" reboot)"
+
+sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
+unset HYPRLAND_INSTANCE_SIGNATURE
+check "outside a desktop: no menu to ask in" $'run: --execute\nexit 0' "$(run "" "" reboot)"
+exit "$fails"

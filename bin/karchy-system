@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Sign out, restart, shut down or sleep, asking first while an update or install runs
+# karchy:summary=Sign out, restart, shut down or sleep, asking first while an update or install runs or someone else is signed in
 # karchy:args=<logout|reboot|shutdown|suspend|sleep|hibernate>
 # karchy:examples=karchy system logout | karchy system reboot | karchy system shutdown | karchy system suspend
 # karchy:aliases=karchy logout | karchy reboot | karchy shutdown
@@ -14,6 +14,12 @@
 # block inhibitor without it; signing out has no inhibitor, so it doesn't.
 # A restart or shut down waiting for an install is a user unit
 # (karchy-power-pending.service), with a notification to call it off.
+#
+# Restart, shut down and sleep also ask while someone else is signed in
+# (karchy-system-signed-in, D-201), naming them, as Windows warns that they
+# could lose unsaved work; going ahead needs no password. With an install
+# running too it is one question: the install's, saying who else is in.
+# Both are asked before any window closes.
 
 usage="Usage: karchy-system <logout|reboot|shutdown|suspend|sleep|hibernate>"
 for arg in "$@"; do
@@ -94,10 +100,40 @@ exit_session() {
   "${command[@]}"
 }
 
-# The question, in the menu the action came from. Prints wait, now or
+# The people signed in, as one phrase: "Kid", "Kid and Alex", "Kid and 2
+# others".
+people() {
+  local -a names
+  mapfile -t names <<<"$1"
+  case ${#names[@]} in
+    1) printf '%s\n' "${names[0]}" ;;
+    2) karchy-i18n system.namesTwo "${names[0]}" "${names[1]}" ;;
+    *) karchy-i18n --count "$((${#names[@]} - 1))" system.namesMore "${names[0]}" "$((${#names[@]} - 1))" ;;
+  esac
+}
+
+# The question, in the menu the action came from. Prints wait, now, go or
 # nothing (called off).
 ask() {
-  local installing=$1 first count prompt choice
+  local installing=$1 others=$2 first count prompt choice who many=0 loss
+  local done_detail anyway_detail
+  if [[ -n $others ]]; then
+    who=$(people "$others")
+    many=$(grep -c . <<<"$others")
+    # Restarting or shutting down ends their apps; sleep only pauses them.
+    case $action in
+      reboot | shutdown) loss=lose ;;
+      *) loss=pause ;;
+    esac
+  fi
+  if [[ -z $installing ]]; then
+    choice=$(karchy-menu-select "$(karchy-i18n --count "$many" system.signedIn "$who")" \
+      "$icon	$(karchy-i18n "system.${words}SignedInAnyway")	$(karchy-i18n "system.signedInDetail${words^}")" \
+      "ui.close	$(karchy-i18n system.dontStop)" \
+      -- --width 520) || return 0
+    [[ ${choice%%$'\t'*} == "$(karchy-i18n "system.${words}SignedInAnyway")" ]] && echo go
+    return 0
+  fi
   first=$(head -n 1 <<<"$installing")
   count=$(grep -c . <<<"$installing")
   if ((count > 1)); then
@@ -105,9 +141,15 @@ ask() {
   else
     prompt=$first
   fi
+  done_detail=$(karchy-i18n system.whenDoneDetail)
+  anyway_detail=$(karchy-i18n "system.anywayDetail${words^}")
+  if [[ -n $others ]]; then
+    done_detail=$(karchy-i18n --count "$many" "system.whenDoneSignedIn${loss^}" "$who")
+    anyway_detail=$(karchy-i18n --count "$many" "system.anywaySignedIn${loss^}" "$who")
+  fi
   choice=$(karchy-menu-select "$prompt" \
-    "$icon	$(karchy-i18n "system.${words}WhenDone")	$(karchy-i18n system.whenDoneDetail)" \
-    "ui.warning	$(karchy-i18n "system.${words}Anyway")	$(karchy-i18n "system.anywayDetail${words^}")" \
+    "$icon	$(karchy-i18n "system.${words}WhenDone")	$done_detail" \
+    "ui.warning	$(karchy-i18n "system.${words}Anyway")	$anyway_detail" \
     "ui.close	$(karchy-i18n system.dontStop)" \
     -- --width 520) || return 0
   case ${choice%%$'\t'*} in
@@ -162,10 +204,15 @@ case ${2:-} in
     ;;
   "")
     mode=--execute
-    if installing=$(karchy-system-installing list) && [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-      case $(ask "$installing") in
+    installing=$(karchy-system-installing list) || installing=""
+    others=""
+    # Signing out ends only the caller's own session.
+    [[ $action != "logout" ]] && { others=$(karchy-system-signed-in) || others=""; }
+    if [[ -n $installing$others && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+      case $(ask "$installing" "$others") in
         wait) mode=--after-installs ;;
         now) mode=--anyway ;;
+        go) ;;
         *) exit 130 ;;
       esac
     fi
