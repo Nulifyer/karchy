@@ -84,6 +84,20 @@ eq(M.pathText(M.resultFolder("smb://nas/media", "Films 100%"), home), "nas › m
 eq(M.searchText(1, false, false), "1 result")
 eq(M.searchText(5000, false, true), "The first 5,000 results")
 
+// The drive a window is on, and when it went away.
+const system = { path: "/dev/vda2", target: "/", name: "System", state: "open" }
+const stick = { path: "/dev/sda1", target: "/run/media/ann/PHOTOS", name: "PHOTOS", state: "open" }
+eq(M.driveOf("/run/media/ann/PHOTOS/Holiday", [system, stick]), { path: "/dev/sda1", target: "/run/media/ann/PHOTOS", name: "PHOTOS" })
+eq(M.driveOf(home + "/Documents", [system, stick]), null)
+// A name that only starts like the drive's folder isn't on it.
+eq(M.driveOf("/run/media/ann/PHOTOS2", [system, stick]), null)
+const on = M.driveOf("/run/media/ann/PHOTOS", [system, stick])
+eq(M.driveGone(on, "/run/media/ann/PHOTOS", [system]), true)
+eq(M.driveGone(on, "/run/media/ann/PHOTOS", [system, Object.assign({}, stick, { state: "unlock" })]), true)
+eq(M.driveGone(on, "/run/media/ann/PHOTOS", [system, stick]), false)
+// Left already: nothing to do.
+eq(M.driveGone(on, home, [system]), false)
+
 // The window's title follows its folder.
 eq(M.windowTitle(home + "/Documents", home), "Documents – Files")
 eq(M.windowTitle(home, home), "Home – Files")

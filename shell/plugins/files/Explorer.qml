@@ -540,7 +540,24 @@ Item {
     active: root.opened
     onOpened: function(location) { root.go(location) }
     onFailed: function(message) { root.toast(message, false) }
+    // The drive this window shows went away (ejected, unplugged, locked):
+    // the window goes to Drives and says so, as Explorer goes back to This
+    // PC, rather than showing a folder that doesn't exist.
+    onDevicesChanged: {
+      const was = root.onDrive
+      if (Model.driveGone(was, root.location, drives.devices)) {
+        root.onDrive = null
+        root.toast("“" + was.name + "” isn't connected anymore", false)
+        root.go(Model.drives)
+        return
+      }
+      root.onDrive = root.driveOf(root.location)
+    }
   }
+  // { path, target, name } of the drive (not the system's) this window is on.
+  property var onDrive: null
+  onLocationChanged: root.onDrive = root.driveOf(root.location)
+  function driveOf(location) { return Model.driveOf(location, drives.devices) }
 
   Connections {
     target: Mounts

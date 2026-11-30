@@ -212,6 +212,24 @@ function resultFolder(location, rel) {
   return base + "/" + rel.split("/").map(encodeURIComponent).join("/")
 }
 
+// The drive (not the system's) a location is on: { path, target, name }, or
+// null. `devices` are Drives' places.
+function driveOf(location, devices) {
+  for (var i = 0; i < devices.length; i++) {
+    var d = devices[i]
+    if (d.state !== "open" || !d.target || d.target === "/") continue
+    if (location === d.target || location.indexOf(d.target + "/") === 0) return { path: d.path, target: d.target, name: d.name }
+  }
+  return null
+}
+
+// The drive a window was on went away (ejected, unplugged, locked) while the
+// window still shows it.
+function driveGone(was, location, devices) {
+  if (!was || (location !== was.target && location.indexOf(was.target + "/") !== 0)) return false
+  return !devices.some(function(d) { return d.path === was.path && d.state === "open" })
+}
+
 // The status line of a search: how many it found, and whether it goes on.
 function searchText(count, searching, limited) {
   if (searching) return "Searching… " + (count === 1 ? "1 result" : number(count) + " results")
@@ -324,6 +342,7 @@ if (typeof module !== "undefined") {
     crumbs: crumbs, pathText: pathText, placeName: placeName, parseBookmarks: parseBookmarks,
     bookmarksText: bookmarksText, uriFor: uriFor, pinIndex: pinIndex, jobDetail: jobDetail, fileFacts: fileFacts,
     dropAction: dropAction, emptyState: emptyState, searchText: searchText, windowTitle: windowTitle, resultFolder: resultFolder,
+    driveOf: driveOf, driveGone: driveGone,
     appActions: appActions, accessOf: accessOf, accessOptions: accessOptions, withAccess: withAccess,
     withRun: withRun, totalsText: totalsText, containsText: containsText, typeLine: typeLine, openAction: openAction
   }
