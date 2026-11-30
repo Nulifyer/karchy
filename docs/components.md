@@ -58,7 +58,7 @@ A workspace tiles or floats (Settings › Appearance › Workspace layout sets t
 
 - App windows share the workspace and never overlap.
 - A floating window is drawn in front of every tiled one, and nothing can put a tiled window in front of it. So only a window you deal with and close floats here: a dialog, a file chooser, karchy's floating terminal, About, the calculator. A window you keep open and switch to tiles, the image viewer, the video player and the document viewer among them (D-165), and karchy's own windows: Settings, Quick install, Updates, Virtual machines and Containers (D-175, which replaces D-114's "every shell window floats" here). Each of the five lays itself out for the width its tile has: under 720 wide its sidebar is one dropdown across the top, under 560 a page's labels go above their controls, and it stays whole down to a fourth window on a 1280×800 screen (`architecture.md`, "Narrow windows").
-- Among the floating windows, the one with the keyboard is in front, whether a click, Alt+Tab or a command gave it the keyboard. Focus follows the pointer here, and focus that only followed the pointer raises nothing.
+- Among the floating windows, the one with the keyboard is in front, whether a click, Alt+Tab or a command gave it the keyboard. Focus follows the pointer here when it enters another window, not while it moves inside one, so a window opened by a click keeps the keyboard (D-196); focus that only followed the pointer raises nothing.
 - Super+T floats one window, or tiles it again. A floated window gets a comfortable size in the middle of the screen, karchy's own windows too, and is then in front of the tiles until it is tiled or closed.
 
 **Floating (as on Windows)**

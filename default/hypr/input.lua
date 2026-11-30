@@ -14,6 +14,12 @@ hl.config({
     kb_options = xkb.options,
     kb_rules = "",
     follow_mouse = 1,
+    -- Focus follows the pointer when it crosses into another window, not
+    -- whenever it moves. With Hyprland's default (true) a window opened by a
+    -- click -- a terminal from a Settings button -- got the keyboard and lost
+    -- it at once to the window under the pointer, so typing and Alt+F4 went
+    -- to Settings instead (D-196).
+    mouse_refocus = false,
     sensitivity = 0,
 
     repeat_rate = 40,
