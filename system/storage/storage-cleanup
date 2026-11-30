@@ -146,25 +146,8 @@ fi
 
 failed=0
 
-if ((cache)); then
-  before=$(du -sB1 -- "$cache_dir" 2>/dev/null | cut -f1)
-  if [[ ! $before =~ ^[0-9]+$ ]]; then
-    echo "failed cache The package cache ($cache_dir) could not be read."
-    failed=1
-  elif [[ -e /var/lib/pacman/db.lck ]]; then
-    # An install is downloading into the cache right now.
-    echo "failed cache Another install or update is running. Try again when it's done."
-    failed=1
-  elif paccache -rk1 >&2 && paccache -ruk0 >&2; then
-    after=$(du -sB1 -- "$cache_dir" 2>/dev/null | cut -f1)
-    [[ $after =~ ^[0-9]+$ ]] || after=$before
-    echo "done cache $((before > after ? before - after : 0))"
-  else
-    echo "failed cache The package cache could not be cleaned (paccache stopped with an error)."
-    failed=1
-  fi
-fi
-
+# The packages first: their files in the cache are then ones of packages no
+# longer installed, and go with the cache.
 if ((orphans)); then
   lines=$(orphan_lines)
   now=$(cut -f1 <<<"$lines" | grep . | sort -u)
@@ -195,6 +178,25 @@ if ((orphans)); then
     cat "$out" >&2
     rm -f -- "$out"
     exec {inhibit_fd}>&-
+  fi
+fi
+
+if ((cache)); then
+  before=$(du -sB1 -- "$cache_dir" 2>/dev/null | cut -f1)
+  if [[ ! $before =~ ^[0-9]+$ ]]; then
+    echo "failed cache The package cache ($cache_dir) could not be read."
+    failed=1
+  elif [[ -e /var/lib/pacman/db.lck ]]; then
+    # An install is downloading into the cache right now.
+    echo "failed cache Another install or update is running. Try again when it's done."
+    failed=1
+  elif paccache -rk1 >&2 && paccache -ruk0 >&2; then
+    after=$(du -sB1 -- "$cache_dir" 2>/dev/null | cut -f1)
+    [[ $after =~ ^[0-9]+$ ]] || after=$before
+    echo "done cache $((before > after ? before - after : 0))"
+  else
+    echo "failed cache The package cache could not be cleaned (paccache stopped with an error)."
+    failed=1
   fi
 fi
 

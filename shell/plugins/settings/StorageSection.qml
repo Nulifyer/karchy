@@ -788,6 +788,8 @@ ColumnLayout {
     Button {
       focusable: true
       bordered: true
+      // The icon is where the spinner goes, so the label stays (D-181).
+      iconText: Icons.glyph("ui.delete")
       text: Model.cleanupLabel(root.cleanupRows)
       accessibleName: text
       enabled: (Model.cleanupArgs(root.cleanupRows).length > 0 && root.acting === "") || busy
