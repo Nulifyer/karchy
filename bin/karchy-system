@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Sign out, restart, shut down or sleep, asking first while an update or install runs
-# karchy:args=<logout|reboot|shutdown|suspend|hibernate>
+# karchy:args=<logout|reboot|shutdown|suspend|sleep|hibernate>
 # karchy:examples=karchy system logout | karchy system reboot | karchy system shutdown | karchy system suspend
 # karchy:aliases=karchy logout | karchy reboot | karchy shutdown
 
@@ -15,7 +15,7 @@
 # A restart or shut down waiting for an install is a user unit
 # (karchy-power-pending.service), with a notification to call it off.
 
-usage="Usage: karchy-system <logout|reboot|shutdown|suspend|hibernate>"
+usage="Usage: karchy-system <logout|reboot|shutdown|suspend|sleep|hibernate>"
 for arg in "$@"; do
   case $arg in
     -h | --help) echo "$usage"; exit 0 ;;
@@ -32,12 +32,18 @@ case $action in
   reboot) command=(systemctl reboot --no-wall) ;;
   shutdown) command=(systemctl poweroff --no-wall) ;;
   suspend) command=(systemctl suspend) ;;
+  # The power key's Sleep: logind's own choice of sleep (suspend-then-hibernate
+  # where hibernation is set up). It asks and reads as Suspend does.
+  sleep) command=(systemctl sleep) ;;
   hibernate) command=(systemctl hibernate) ;;
   *) echo "$usage" >&2; exit 2 ;;
 esac
+# The words and icon an action shares with another.
+words=$action
+[[ $action == "sleep" ]] && words=suspend
 pending_unit=karchy-power-pending
 case $action in
-  reboot | logout | suspend | hibernate) icon="system.$action" ;;
+  reboot | logout | suspend | sleep | hibernate) icon="system.$words" ;;
   shutdown) icon=system.power ;;
 esac
 
@@ -58,15 +64,15 @@ case $action in
     failed_title=$(karchy-i18n system.shutdownFailed)
     failed_body=$(karchy-i18n system.shutdownRetry)
     ;;
-  suspend | hibernate)
-    failed_title=$(karchy-i18n "system.${action}Failed")
+  suspend | sleep | hibernate)
+    failed_title=$(karchy-i18n "system.${words}Failed")
     failed_body=$(karchy-i18n system.sleepRetry)
     ;;
 esac
 
 exit_session() {
   # Sleep keeps the session and its windows.
-  if [[ $action == "suspend" || $action == "hibernate" ]]; then
+  if [[ $action == "suspend" || $action == "sleep" || $action == "hibernate" ]]; then
     "${command[@]}"
     return
   fi
@@ -100,13 +106,13 @@ ask() {
     prompt=$first
   fi
   choice=$(karchy-menu-select "$prompt" \
-    "$icon	$(karchy-i18n "system.${action}WhenDone")	$(karchy-i18n system.whenDoneDetail)" \
-    "ui.warning	$(karchy-i18n "system.${action}Anyway")	$(karchy-i18n "system.anywayDetail${action^}")" \
+    "$icon	$(karchy-i18n "system.${words}WhenDone")	$(karchy-i18n system.whenDoneDetail)" \
+    "ui.warning	$(karchy-i18n "system.${words}Anyway")	$(karchy-i18n "system.anywayDetail${words^}")" \
     "ui.close	$(karchy-i18n system.dontStop)" \
     -- --width 520) || return 0
   case ${choice%%$'\t'*} in
-    "$(karchy-i18n "system.${action}WhenDone")") echo wait ;;
-    "$(karchy-i18n "system.${action}Anyway")") echo now ;;
+    "$(karchy-i18n "system.${words}WhenDone")") echo wait ;;
+    "$(karchy-i18n "system.${words}Anyway")") echo now ;;
   esac
 }
 
@@ -151,7 +157,7 @@ case ${2:-} in
     ;;
   --after-installs)
     karchy-system-installing wait
-    karchy-shell -q notifications withdraw "$(karchy-i18n "system.${action}Pending")" >/dev/null 2>&1 || true
+    karchy-shell -q notifications withdraw "$(karchy-i18n "system.${words}Pending")" >/dev/null 2>&1 || true
     exec "$0" "$action" --execute
     ;;
   "")
@@ -168,7 +174,7 @@ case ${2:-} in
       systemctl --user stop "$pending_unit.service" 2>/dev/null || true
       run_detached "$mode" --unit="$pending_unit"
       karchy-notification-send -g "$icon" -t 0 --transient \
-        "$(karchy-i18n "system.${action}Pending")" "$(karchy-i18n system.pendingBody "$(head -n 1 <<<"$installing")")" \
+        "$(karchy-i18n "system.${words}Pending")" "$(karchy-i18n system.pendingBody "$(head -n 1 <<<"$installing")")" \
         --action "$(karchy-i18n system.pendingCancel)" systemctl --user stop "$pending_unit.service" || true
     else
       # Bounded: an action that hangs (a window that won't close) gives up;

@@ -112,8 +112,8 @@ POWER_KEY=XF86PowerOff
 
 # What the power button runs for each choice, and its name among the keybindings.
 declare -A POWER_KEY_COMMAND=(
-  [sleep]="systemctl sleep"
-  [hibernate]="systemctl hibernate"
+  [sleep]="karchy-system sleep"
+  [hibernate]="karchy-system hibernate"
   [shutdown]="karchy-system shutdown"
 )
 declare -A POWER_KEY_NAME=([sleep]="Sleep" [hibernate]="Hibernate" [shutdown]="Shut down")
