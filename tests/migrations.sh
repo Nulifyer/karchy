@@ -97,6 +97,8 @@ check "status lists both" "$(migrate status | grep -c 1900000000-both.sh)" "2"
 echo 'echo nope; false' >"$mm/1900000100-fails.sh"
 out=$(migrate run); check "run: computer's failure" "$?:$out" "1:failed machine/1900000100-fails.sh"
 check "computer's log" "$(cat "$machine_marks/1900000100-fails.sh.log")" "nope"
+check "computer's log is root's alone" "$(stat -c %a "$machine_marks/1900000100-fails.sh.log")" "600"
+check "computer's marks are readable" "$(stat -c %a "$machine_marks/1900000000-both.sh")" "644"
 # A new computer: baseline --machine marks every shipped one.
 rm -rf "$machine_marks"
 migrate baseline --machine

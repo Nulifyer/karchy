@@ -80,6 +80,8 @@ run_pending() {
     # the migration; a failure must not stop the rest, and must not mark it
     # done.
     status=0
+    # A log can name files only root reads: the computer's are root's alone.
+    [[ $prefix != machine/ ]] || install -m 600 /dev/null "$marks/$name.log"
     bash -euo pipefail "$dir/$name" 3> >(sed -u 's/^/      /' >&2) >"$marks/$name.log" 2>&1 </dev/null 9>&- || status=$?
     # The fd 3 lines are all out before the result line.
     wait "$!" 2>/dev/null || true
@@ -152,8 +154,6 @@ run_machine() {
   fi
   exec 9>"$machine_marks/.lock"
   flock 9
-  # Logs can name files only root reads.
-  umask 077
   run_pending "$machine_migrations" "$machine_marks" "machine/"
 }
 
