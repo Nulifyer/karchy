@@ -310,7 +310,8 @@ accept_label (GtkDialog *dialog, gint response)
 /* -------------------------------------------------- the app's extra widget */
 
 /* The text a label beside a widget gives it: its mnemonic label, else the
- * label just before it in the same box, or left of it on its grid row. */
+ * label just before it in the same box, or left of it on its grid's or
+ * table's row. */
 static char *
 label_for (GtkWidget *widget)
 {
@@ -322,10 +323,21 @@ label_for (GtkWidget *widget)
   if (text)
     return text;
   GtkWidget *parent = gtk_widget_get_parent (widget);
+  /* Out of wrappers that hold just this one (an event box for a tooltip,
+   * as Geany has). */
+  while (parent && GTK_IS_BIN (parent) && !GTK_IS_EXPANDER (parent) && !GTK_IS_FRAME (parent)
+         && !GTK_IS_BUTTON (parent) && !GTK_IS_WINDOW (parent))
+    {
+      widget = parent;
+      parent = gtk_widget_get_parent (widget);
+    }
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  gboolean rows = parent && (GTK_IS_GRID (parent) || GTK_IS_TABLE (parent));
+  G_GNUC_END_IGNORE_DEPRECATIONS
   if (parent && GTK_IS_CONTAINER (parent))
     {
       GList *children = gtk_container_get_children (GTK_CONTAINER (parent));
-      if (!GTK_IS_GRID (parent))
+      if (!rows)
         {
           GtkWidget *before = NULL;
           for (GList *l = children; l; l = l->next)
@@ -339,7 +351,7 @@ label_for (GtkWidget *widget)
         }
       else
         {
-          /* In a grid: the label to its left on the same row. */
+          /* In a grid or table: the label to its left on the same row. */
           gint top = 0, left = 0;
           gtk_container_child_get (GTK_CONTAINER (parent), widget, "top-attach", &top, "left-attach", &left, NULL);
           for (GList *l = children; l && !text; l = l->next)
