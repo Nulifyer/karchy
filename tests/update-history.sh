@@ -119,6 +119,22 @@ printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.5.arch1-1" "archlinux-keyring 2026
 check "undone only behind an undone one" "$(history | jq -c '[.updates[].undone]')" '[false,false]'
 printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" >"$tmp/installed"
 
+# After the restore, a later update: the log upgrades karchy from rc19, the
+# version before the downgrade, which only going back explains. The
+# downgrade stays undone under the new update; the run before it does not.
+cp "$tmp/pacman.log" "$tmp/pacman.log.kept"
+cat >>"$tmp/pacman.log" <<'LOG'
+[2026-11-24T09:00:00+0100] [PACMAN] Running 'pacman -Syu'
+[2026-11-24T09:00:02+0100] [ALPM] transaction started
+[2026-11-24T09:00:03+0100] [ALPM] upgraded karchy (0.1.0rc19-1 -> 0.1.0rc20-1)
+[2026-11-24T09:00:04+0100] [ALPM] transaction completed
+LOG
+printf '%s\n' "karchy 0.1.0rc20-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" >"$tmp/installed"
+check "undone under a later update" "$(history | jq -c '[.updates[] | [.karchy.after, .undone]]')" \
+  '[["0.1.0rc20",false],["0.1.0rc18",true],["0.1.0rc19",false]]'
+mv "$tmp/pacman.log.kept" "$tmp/pacman.log"
+printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" >"$tmp/installed"
+
 check "the limit" "$(history --limit 1 | jq -c '[.updates[].time]')" "[$(date -d '2026-11-23T08:00:02+0100' +%s)]"
 check "no log" "$(KARCHY_PACMAN_LOG=$tmp/none KARCHY_UPDATE_SNAPSHOTS=none "$root/bin/karchy-update-history")" '{"updates":[]}'
 code=0
