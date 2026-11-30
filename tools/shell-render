@@ -16,7 +16,7 @@
 #              separated by spaces:
 #                Tab Shift+Tab Up Down Left Right Return Escape Space Home End
 #                PageUp PageDown Backspace Delete F5      a key
-#                Ctrl+f                                    a chord
+#                Ctrl+f  Alt+Return                        a chord
 #                j                                         one character
 #                text=firefox                              typed text (no spaces)
 #                click=120,48  right=120,48  move=120,48   the pointer, in the
@@ -35,6 +35,9 @@
 #                      engine that fails, a command that sleeps to hold a
 #                      busy state for the picture
 #   --real             no stand-ins: the checkout's own commands on this host
+#   --home <dir>       a made-up home folder for the window: HOME, and its
+#                      .config as XDG_CONFIG_HOME (Files' folders, pins and
+#                      templates come from there, not from yours)
 #   --repo <dir>       draw another checkout's shell with this tool: the same
 #                      window before a change, from an export of main
 #                      (`git archive main | tar -x -C <dir>`)
@@ -87,7 +90,7 @@ here=$root/tools/shell-render.d
 
 usage() { sed -n '3,/^# Needs/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 
-repo=$root theme=tokyo-night out="" payload='{}' wait=2500 limit=60 log=0 real=0
+repo=$root theme=tokyo-night out="" payload='{}' wait=2500 limit=60 log=0 real=0 home=""
 extra=()
 while (( $# > 0 )); do
   case "$1" in
@@ -96,6 +99,7 @@ while (( $# > 0 )); do
     --out) out=${2:?}; shift 2 ;;
     --bin) extra+=("$(realpath "${2:?}")"); shift 2 ;;
     --real) real=1; shift ;;
+    --home) home=$(realpath "${2:?}"); shift 2 ;;
     --repo) repo=$(realpath "${2:?}"); shift 2 ;;
     --wait) wait=${2:?}; shift 2 ;;
     --timeout) limit=${2:?}; shift 2 ;;
@@ -146,9 +150,13 @@ path=$repo/bin:$PATH
 for dir in "${extra[@]}"; do path=$dir:$path; done
 
 shots=$(printf '%s\n' "$@")
+homes=()
+[[ -n $home ]] && homes=(HOME="$home")
+xdg_config=$work/xdg-config
+[[ -n $home ]] && xdg_config=$home/.config
 set -m
 env PATH="$path" KARCHY_PATH="$repo" KARCHY_THEME_DIR="$repo/themes/$theme" \
-  XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$work/xdg-config" \
+  XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$xdg_config" "${homes[@]}" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   RENDER_PLUGIN="file://$repo/shell/$plugin" RENDER_PAYLOAD="$payload" RENDER_SHOTS="$shots" \
   RENDER_OUT="$out" RENDER_WAIT="$wait" RENDER_STATE="$work/state" RENDER_MACHINE="${RENDER_MACHINE:-laptop}" \

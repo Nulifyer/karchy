@@ -51,9 +51,10 @@ ShellRoot {
     onStatusChanged: if (status === Loader.Error) { console.log("RENDER error: the window didn't load"); Qt.exit(1) }
   }
 
-  // The plugin's FloatingWindow is among the loaded item's resources.
+  // The plugin's FloatingWindow is among the loaded item's resources, or
+  // among those of its window in front when it holds several (Files).
   function findWindow() {
-    var all = loader.item.resources
+    var all = (loader.item.activeWindow || loader.item).resources
     for (var i = 0; i < all.length; i++)
       if (all[i] && all[i].title !== undefined && all[i].implicitWidth !== undefined && all[i].contentItem !== undefined) return all[i]
     return null
@@ -105,10 +106,12 @@ ShellRoot {
       return Number(step.slice(5))
     } else if (step === "Backtab" || step === "Shift+Tab") {
       events.keyClick(Qt.Key_Backtab, Qt.ShiftModifier, 0)
-    } else if (step.indexOf("Ctrl+") === 0) {
-      var name = step.slice(5)
-      if (shell.keyNames[name] !== undefined) events.keyClick(shell.keyNames[name], Qt.ControlModifier, 0)
-      else events.keyClickChar(name, Qt.ControlModifier, 0)
+    } else if (step.indexOf("Ctrl+") === 0 || step.indexOf("Alt+") === 0) {
+      var plus = step.indexOf("+")
+      var name = step.slice(plus + 1)
+      var mod = step.charAt(0) === "C" ? Qt.ControlModifier : Qt.AltModifier
+      if (shell.keyNames[name] !== undefined) events.keyClick(shell.keyNames[name], mod, 0)
+      else events.keyClickChar(name, mod, 0)
     } else if (shell.keyNames[step] !== undefined) {
       events.keyClick(shell.keyNames[step], Qt.NoModifier, 0)
     } else if (step.length === 1) {
