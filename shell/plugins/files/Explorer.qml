@@ -182,7 +182,9 @@ Item {
     if (target === "") { root.pickerError = "“" + typed + "” can't be a file's name."; return }
     root.whenAnswered(FileOps.lookup(target), function(r) {
       if (r.isDir) { root.go(target); nameField.text = ""; return }
-      if (!r.exists) { root.pickerFinish([target]); return }
+      // A GTK 3 app that asks this itself says so (confirmOverwrite false,
+      // D-209), so the question isn't asked twice.
+      if (!r.exists || root.picker.confirmOverwrite === false) { root.pickerFinish([target]); return }
       root.confirm({
         message: "“" + FileOps.nameOf(target) + "” already exists. Do you want to replace it?",
         confirmText: "Replace",

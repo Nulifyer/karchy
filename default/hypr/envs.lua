@@ -17,6 +17,12 @@ hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
 -- "automatic" setting follows this), and Chromium and Electron apps ask the
 -- portal with this set. GTK 4 apps do so by themselves.
 hl.env("GTK_USE_PORTAL", "1")
+-- GTK 3 apps that build GTK's file chooser dialog themselves (Mousepad, GIMP,
+-- Geany) show Files too, through karchy-file-chooser, a GTK 3 module in the
+-- karchy-files package (D-209). GTK3_MODULES, not GTK_MODULES: GTK 2 apps
+-- would look for a GTK 2 module of that name. Without Files' shell running,
+-- GTK's own dialog shows; KARCHY_FILE_CHOOSER=gtk turns the module off.
+hl.env("GTK3_MODULES", "karchy-file-chooser")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("OZONE_PLATFORM", "wayland")
 hl.env("XDG_SESSION_TYPE", "wayland")

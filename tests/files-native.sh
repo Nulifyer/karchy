@@ -41,3 +41,17 @@ picker=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$b
   _ "$repo" 2>&1 | grep -E "PASS|FAIL")
 echo "$picker"
 [[ $picker == *"ALL PASS"* ]]
+
+# karchy-file-chooser, the GTK 3 module (D-209): real GtkFileChooserDialogs
+# against a stand-in FilePicker on a private session bus, drawn by GTK's
+# broadway backend (no screen needed).
+log="$t/gtk3.log"
+# shellcheck disable=SC2016 # $1 and $2 are the inner shell's
+gtk3=$(timeout 120 dbus-run-session -- bash -c '
+  broadwayd :47 >/dev/null 2>&1 & bp=$!
+  sleep 0.5
+  GDK_BACKEND=broadway BROADWAY_DISPLAY=:47 GTK3_MODULES="$1/gtk-3.0/modules/libkarchy-file-chooser.so" \
+    python3 -u "$2/tests/files-native/gtk3-dialogs.py" "$2/tests/files-native/gtk3-picker-stub.py" "$3"
+  kill "$bp"' _ "$build" "$repo" "$log" 2>&1 | grep -E "PASS|FAIL")
+echo "$gtk3"
+[[ $gtk3 == *"ALL PASS"* ]]

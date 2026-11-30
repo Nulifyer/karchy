@@ -5,7 +5,7 @@ cmake_minimum_required(VERSION 3.21)
 # operations with progress, the file clipboard, GIO mounts (network shares,
 # phones) and thumbnails. Only Qt's public API and GIO, so a Qt 6 update
 # doesn't need a rebuild.
-project(karchy-files LANGUAGES CXX)
+project(karchy-files LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,3 +51,14 @@ install(FILES
   ${CMAKE_BINARY_DIR}/qml/Karchy/Files/qmldir
   ${CMAKE_BINARY_DIR}/qml/Karchy/Files/karchyfiles.qmltypes
   DESTINATION ${KARCHY_QML_DIR}/Karchy/Files)
+
+# karchy-file-chooser: the GTK 3 module that shows Files as GTK 3 apps' own
+# Open and Save dialogs (D-209), loaded through GTK3_MODULES.
+pkg_check_modules(GTK3 REQUIRED IMPORTED_TARGET gtk+-3.0 json-glib-1.0)
+add_library(karchy-file-chooser MODULE gtk3/karchy-file-chooser.c)
+set_target_properties(karchy-file-chooser PROPERTIES
+  C_STANDARD 11 C_VISIBILITY_PRESET hidden
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/gtk-3.0/modules)
+target_compile_options(karchy-file-chooser PRIVATE -Wall -Wno-deprecated-declarations)
+target_link_libraries(karchy-file-chooser PRIVATE PkgConfig::GTK3)
+install(TARGETS karchy-file-chooser LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/gtk-3.0/modules)
