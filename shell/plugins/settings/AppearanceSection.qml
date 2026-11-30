@@ -27,12 +27,15 @@ ColumnLayout {
     actionProc.running = true
   }
 
-  Process { id: actionProc }
+  Process { id: actionProc; onExited: root.refresh() }
 
   // The layout of workspaces without one of their own: dwindle (tiling),
   // scrolling or floating, read and saved by its own command.
   property string workspaceLayout: ""
-  function refresh() { if (!layoutProc.running) layoutProc.running = true }
+  function refresh() {
+    if (!layoutProc.running) layoutProc.running = true
+    if (!backgroundProc.running) backgroundProc.running = true
+  }
   Component.onCompleted: refresh()
   Process {
     id: layoutProc
@@ -51,9 +54,59 @@ ColumnLayout {
     path: Quickshell.env("HOME") + "/.local/state/karchy/current/theme.name"
     watchChanges: true
     onFileChanged: reload()
-    onLoaded: root.themeName = text().trim()
-      .replace(/(^|-)([a-z])/g, function(m, dash, letter) { return dash + letter.toUpperCase() })
-      .replace(/-/g, " ")
+    onLoaded: {
+      root.themeName = text().trim()
+        .replace(/(^|-)([a-z])/g, function(m, dash, letter) { return dash + letter.toUpperCase() })
+        .replace(/-/g, " ")
+      root.refresh()
+    }
+  }
+
+  // The background in use, by its file's name without the ending
+  // ("2-mountain-lake"). It is a link that a new choice replaces, read again
+  // when this page's own picker is done, when the theme changes (a theme
+  // brings its own) and when the page is shown again.
+  property string backgroundName: ""
+  Process {
+    id: backgroundProc
+    command: ["readlink", "-f", Quickshell.env("HOME") + "/.local/state/karchy/current/background"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.backgroundName = text.trim().replace(/^.*\//, "").replace(/\.[A-Za-z0-9]+$/, "")
+    }
+  }
+
+  // What is set, then "Change…". Both rows give the value the same room, so
+  // the two buttons stand in one line.
+  component ValueThenChange: RowLayout {
+    id: row
+    property string value: ""
+    property string what: ""
+    readonly property real valueWidth: valueText.implicitWidth
+    signal change()
+    Layout.fillWidth: true
+    spacing: Style.spacing.xxl
+
+    Text {
+      id: valueText
+      Layout.preferredWidth: Math.ceil(Math.max(themeRow.valueWidth, backgroundRow.valueWidth))
+      Layout.maximumWidth: Math.max(Style.space(60), row.width - changeButton.implicitWidth - row.spacing)
+      textFormat: Text.PlainText
+      text: row.value
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      elide: Text.ElideMiddle
+    }
+    Button {
+      id: changeButton
+      focusable: true
+      bordered: true
+      text: "Change…"
+      accessibleName: "Change the " + row.what
+      onClicked: row.change()
+    }
+    Item { Layout.fillWidth: true; implicitHeight: 1 }
   }
 
   PageHeader {
@@ -69,20 +122,21 @@ ColumnLayout {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
 
+    // The value, then the button that opens its picker, as Security's rows.
     SettingsLabel { text: "Theme" }
-    Button {
-      focusable: true
-      text: root.themeName !== "" ? root.themeName + "…" : "Choose theme…"
-      bordered: true
-      onClicked: root.run("karchy-shell shell summon karchy.image-picker '{\"source\":\"themes\"}'")
+    ValueThenChange {
+      id: themeRow
+      value: root.themeName
+      what: "theme"
+      onChange: root.run("karchy-shell shell summon karchy.image-picker '{\"source\":\"themes\"}'")
     }
 
     SettingsLabel { text: "Background" }
-    Button {
-      focusable: true
-      text: "Choose background…"
-      bordered: true
-      onClicked: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
+    ValueThenChange {
+      id: backgroundRow
+      value: root.backgroundName
+      what: "background"
+      onChange: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
     }
 
     SettingsLabel { text: "Bar" }
