@@ -215,4 +215,45 @@ eq(M.placeAction(tiles[0]), "Open System in Files"); eq(M.placeAction(tiles[2]),
 eq(M.placeAction(tiles[3]), "Unlock Encrypted volume…"); eq(M.placeAction(tiles[7]), "files can't be reached")
 eq(M.places([], [], {}), []); eq(M.places(null, null, null), [])
 
+// Cleanup recommendations (karchy-storage-cleanup, D-199).
+const scanned = M.cleanupItems([
+  '{"id":"cache","bytes":1132468433,"count":280}',
+  '{"id":"orphans","bytes":48200000,"count":2,"packages":[{"name":"gtest","version":"1.17.0-1","bytes":2200000},{"name":"lua51","version":"5.1.5-12","bytes":46000000}]}',
+  '{"id":"trash","bytes":734003200,"count":34}',
+  'not json', '{"id":"other","bytes":1}'].join("\n"))
+eq(Object.keys(scanned).sort(), ["cache", "orphans", "trash"])
+// The rows keep their order; one not counted yet is not known, and what
+// comes back by itself is ticked while what is the person's to judge is not.
+let rows = M.cleanupRows(scanned, {})
+eq(rows.map(r => r.id), ["cache", "temp", "trash", "orphans"])
+eq(rows.map(r => r.known), [true, false, true, true])
+eq(rows.map(r => r.checked), [true, false, false, false])
+eq(rows.map(r => r.size), ["1.13 GB", "", "734 MB", "48.2 MB"])
+eq(M.cleanupLabel(rows), "Clean up 1.13 GB"); eq(M.cleanupArgs(rows), ["cache"]); eq(M.cleanupQuestion(rows), "")
+// The person's ticks win; the packages go by the names that were listed.
+rows = M.cleanupRows(scanned, { cache: false, trash: true, orphans: true })
+eq(rows.map(r => r.checked), [false, false, true, true])
+eq(M.cleanupTotal(rows), 734003200 + 48200000); eq(M.cleanupLabel(rows), "Clean up 782 MB")
+eq(M.cleanupArgs(rows), ["trash", "orphans=gtest,lua51"])
+eq(M.cleanupQuestion(rows), "Clean up 782 MB? Everything in the Trash is deleted for good, and 2 packages are removed (gtest, lua51).")
+// Nothing to remove can't be ticked, whatever was ticked before.
+rows = M.cleanupRows({ trash: { id: "trash", bytes: 0, count: 0 }, temp: { id: "temp", bytes: 0, count: 0, inUse: [] } }, { trash: true })
+eq(rows.map(r => r.checked), [false, false, false, false]); eq(rows[2].detail, "The Trash is empty.")
+eq(M.cleanupLabel(rows), "Clean up"); eq(M.cleanupArgs(rows), [])
+eq(M.cleanupRows({ temp: { id: "temp", bytes: 5, count: 2, inUse: ["mesa_shader_cache"] } }, {})[1].detail,
+  "Files apps keep to start and load faster; they make them again when needed. What open apps are using stays.")
+eq(M.cleanupRows({ trash: { id: "trash", bytes: 5, count: 1 } }, {})[2].detail, "1 item you deleted. Emptying the Trash deletes it for good.")
+// How a clean went: the total freed, the reasons of what failed, and
+// nothing at all for a closed password prompt.
+eq(M.cleanupOutcome("done cache 1132468433\ndone temp 2000000000\n"), { cancelled: false, freed: 3132468433, failures: [], text: "Freed 3.13 GB.", kind: "info" })
+eq(M.cleanupOutcome("done trash 5000000\nfailed orphans The list of unneeded packages changed since it was shown.").text,
+  "Freed 5 MB. The list of unneeded packages changed since it was shown.")
+eq(M.cleanupOutcome("failed cache Another install or update is running. Try again when it's done.").kind, "error")
+eq(M.cleanupOutcome("cancelled\n"), { cancelled: true, freed: 0, failures: [], text: "", kind: "info" })
+// The snapshots' line: how many, and what they hold once it was measured.
+const noon = new Date(2026, 10, 29, 12, 0).getTime(), measuredAt = new Date(2026, 10, 29, 4, 12).getTime() / 1000
+eq(M.snapshotsLine(null, null, null, noon), ""); eq(M.snapshotsLine([], null, null, noon), "")
+eq(M.snapshotsLine([{}, {}], null, null, noon), "2 system snapshots, taken before and after updates. Measure now, under the system disk, counts what they hold.")
+eq(M.snapshotsLine([{}], { referenced: 9, uncompressed: 9, disk: 9, snapshots: 2.1e9 }, measuredAt, noon),
+  "1 system snapshot, taken before and after updates. 2.1 GB is held only by snapshots (measured today at 04:12).")
 console.log("storage model ok")

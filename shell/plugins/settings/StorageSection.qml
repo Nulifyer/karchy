@@ -12,6 +12,14 @@ import "StorageModel.js" as Model
 // shares kept mounted, and the drives plugged in, through
 // karchy-settings-storage.
 //
+//   Cleanup              what takes space for nothing, each with its size and
+//   recommendations      a checkbox, and one "Clean up" button with the
+//                        total (D-199, as Windows' Storage has them): the
+//                        package cache, temporary files (~/.cache), the
+//                        Trash and packages nothing needs any more, through
+//                        karchy-storage-cleanup. Measured when the page
+//                        opens. Snapshots are only counted here; the Updates
+//                        window's history is where one is gone back to.
 //   the overview         a tile for each place files are opened from: the
 //                        system, the other volumes, USB drives and kept
 //                        shares, each with its name, how full it is now and
@@ -50,7 +58,7 @@ ColumnLayout {
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
-  readonly property bool actionRunning: actionProc.running
+  readonly property bool actionRunning: actionProc.running || cleanProc.running
   // Labels beside their controls where the page has room, above them where
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
@@ -88,6 +96,26 @@ ColumnLayout {
   // The time the page was last read at, for "Measured today at …".
   property double nowMs: Date.now()
 
+  // Cleanup recommendations: what `karchy-storage-cleanup scan` counted, by
+  // id, as each line arrives; the person's own ticks; and how the last
+  // clean went ({ kind, text }).
+  property var cleanup: ({})
+  property var cleanupPicked: ({})
+  readonly property var cleanupRows: Model.cleanupRows(cleanup, cleanupPicked)
+  readonly property bool cleaning: cleanProc.running
+  property var cleanupNote: null
+  property bool orphansOpen: false
+  // karchy-settings-storage snapshots: the system's snapshots, or null.
+  property var snapshots: null
+  // The system disk's measurement, for what the snapshots hold.
+  readonly property var systemMeasured: {
+    for (var name in root.diskMap) {
+      var volumes = root.diskMap[name].volumes || []
+      for (var i = 0; i < volumes.length; i++) if (volumes[i].role === "system") return volumes[i].measured || null
+    }
+    return null
+  }
+
   // The action under way ("unmount /dev/sdb1"); "" when none.
   property string acting: ""
   // Why the last action didn't work, and the volume, disk or share it is
@@ -101,6 +129,39 @@ ColumnLayout {
     subvolumesQuery.request()
     sharesQuery.request()
     beesQuery.request()
+    snapshotsQuery.request()
+    root.scanCleanup()
+  }
+
+  // Counts again what can be removed. Not while a clean runs: it reads what
+  // that is removing.
+  function scanCleanup() {
+    if (cleanProc.running) return
+    cleanupScan.request()
+  }
+
+  function pickCleanup(id, on) {
+    var next = {}
+    for (var key in root.cleanupPicked) next[key] = root.cleanupPicked[key]
+    next[id] = on
+    root.cleanupPicked = next
+    // The packages are shown before they can be removed.
+    if (id === "orphans" && on) root.orphansOpen = true
+  }
+
+  // What can't be taken back is asked first (the Trash, packages).
+  function cleanUp() {
+    if (cleanProc.running || Model.cleanupArgs(root.cleanupRows).length === 0) return
+    var args = Model.cleanupArgs(root.cleanupRows)
+    var question = Model.cleanupQuestion(root.cleanupRows)
+    var start = function() {
+      if (cleanProc.running) return
+      root.cleanupNote = null
+      cleanProc.command = ["karchy-storage-cleanup", "clean"].concat(args)
+      cleanProc.running = true
+    }
+    if (question !== "" && root.settings) root.settings.ask(question, "Clean up", start)
+    else start()
   }
 
   function syncPlaces() {
@@ -255,6 +316,56 @@ ColumnLayout {
   // say so, and the rest of the page doesn't wait for it.
   Query { id: sharesQuery; command: ["karchy-settings-storage", "shares"]; onResult: function(text) { root.loadShares(text) } }
   Query { id: beesQuery; command: ["karchy-settings-storage", "bees"]; onResult: function(text) { root.loadBees(text) } }
+  Query {
+    id: snapshotsQuery
+    command: ["karchy-settings-storage", "snapshots"]
+    onResult: function(text) { try { root.snapshots = JSON.parse(text) } catch (e) {} }
+  }
+
+  // Each row's figures land as they are counted: ~/.cache is walked, which
+  // can take a while, and the others don't wait for it.
+  Process {
+    id: cleanupScan
+    property bool again: false
+    property string seen: ""
+    function request() {
+      if (running) { again = true; return }
+      seen = ""
+      running = true
+    }
+    command: ["karchy-storage-cleanup", "scan"]
+    stdout: SplitParser {
+      onRead: function(line) {
+        cleanupScan.seen += line + "\n"
+        var found = Model.cleanupItems(cleanupScan.seen)
+        // Rows not counted yet keep the figures they had.
+        var next = {}
+        for (var key in root.cleanup) next[key] = root.cleanup[key]
+        for (var id in found) next[id] = found[id]
+        root.cleanup = next
+      }
+    }
+    onExited: if (again) { again = false; request() }
+  }
+
+  // The clean itself (D-192: it goes on when the page is left). Its lines
+  // say what each row freed, or why not.
+  Process {
+    id: cleanProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var outcome = Model.cleanupOutcome(text)
+        root.cleanupNote = outcome.text !== "" ? { kind: outcome.kind, text: outcome.text } : null
+        // What was ticked is done; the next clean starts from the defaults.
+        if (!outcome.cancelled) { root.cleanupPicked = ({}); root.orphansOpen = false }
+      }
+    }
+    onExited: {
+      root.scanCleanup()
+      usageQuery.request()
+    }
+  }
 
   // A change prints nothing, or bees' new state; when it fails, stderr says
   // why. The exit and the end of stderr arrive in either order.
@@ -566,6 +677,143 @@ ColumnLayout {
     Repeater {
       model: root.placeKeys
       delegate: PlaceTile {}
+    }
+  }
+
+  // What can be removed, as Windows' Storage › Cleanup recommendations:
+  // tick, see the total on the button, clean up.
+  component CleanupRow: ColumnLayout {
+    id: cleanupRow
+    required property int index
+    readonly property var row: root.cleanupRows[index]
+    // The lines under the checkbox start where its label does.
+    readonly property real indent: Style.space(18) + Style.spacing.lg
+    Layout.fillWidth: true
+    spacing: Style.spacing.xxs
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: Style.spacing.lg
+      CheckBox {
+        Layout.fillWidth: true
+        bold: true
+        text: cleanupRow.row.title
+        accessibleName: cleanupRow.row.title + (cleanupRow.row.known ? ", " + cleanupRow.row.size : "")
+        checked: cleanupRow.row.checked
+        enabled: !cleanupRow.row.empty && !root.cleaning
+        onToggled: root.pickCleanup(cleanupRow.row.id, !cleanupRow.row.checked)
+      }
+      Text {
+        textFormat: Text.PlainText
+        text: cleanupRow.row.known ? cleanupRow.row.size : "Calculating…"
+        color: cleanupRow.row.known && !cleanupRow.row.empty ? Commons.Color.foreground : Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        font.features: { "tnum": 1 }
+      }
+    }
+    Text {
+      visible: text !== ""
+      Layout.fillWidth: true
+      Layout.leftMargin: cleanupRow.indent
+      Layout.maximumWidth: Style.space(620)
+      textFormat: Text.PlainText
+      wrapMode: Text.Wrap
+      text: cleanupRow.row.detail
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.bodySmall
+    }
+
+    // The packages by name, before they can be removed.
+    Button {
+      visible: cleanupRow.row.id === "orphans" && cleanupRow.row.packages.length > 0
+      focusable: true
+      leftAlign: true
+      Layout.leftMargin: cleanupRow.indent - horizontalPadding
+      iconText: Icons.glyph(root.orphansOpen ? "ui.chevron.down" : "ui.chevron.right")
+      text: root.orphansOpen ? "Hide packages" : "Show packages"
+      accessibleName: (root.orphansOpen ? "Hide" : "Show") + " the unneeded packages"
+      onClicked: root.orphansOpen = !root.orphansOpen
+    }
+    GridLayout {
+      visible: cleanupRow.row.id === "orphans" && root.orphansOpen && cleanupRow.row.packages.length > 0
+      Layout.fillWidth: true
+      Layout.leftMargin: cleanupRow.indent
+      Layout.maximumWidth: Style.space(620)
+      columns: root.wide ? 3 : 2
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.sm
+      Repeater {
+        model: visible ? cleanupRow.row.packages.length * 3 : 0
+        delegate: Text {
+          required property int index
+          readonly property var pkg: cleanupRow.row.packages[Math.floor(index / 3)]
+          readonly property int column: index % 3
+          // The version is what a narrow page leaves out.
+          visible: column !== 1 || root.wide
+          Layout.fillWidth: column === 0
+          Layout.alignment: column === 2 ? Qt.AlignRight : Qt.AlignLeft
+          textFormat: Text.PlainText
+          text: !pkg ? "" : column === 0 ? pkg.name : column === 1 ? pkg.version : Model.bytes(pkg.bytes)
+          color: column === 0 ? Commons.Color.foreground : Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+          font.features: { "tnum": 1 }
+          elide: Text.ElideRight
+        }
+      }
+    }
+  }
+
+  SettingsHeader { text: "Cleanup recommendations" }
+
+  InlineMessage {
+    Layout.fillWidth: true
+    kind: root.cleanupNote ? root.cleanupNote.kind : "info"
+    text: root.cleanupNote ? root.cleanupNote.text : ""
+    dismissible: true
+    onDismissed: root.cleanupNote = null
+  }
+
+  ColumnLayout {
+    Layout.fillWidth: true
+    spacing: Style.spacing.xl
+
+    Repeater {
+      model: root.cleanupRows.length
+      delegate: CleanupRow {}
+    }
+
+    Button {
+      focusable: true
+      bordered: true
+      text: Model.cleanupLabel(root.cleanupRows)
+      accessibleName: text
+      enabled: (Model.cleanupArgs(root.cleanupRows).length > 0 && root.acting === "") || busy
+      busy: root.cleaning
+      onClicked: root.cleanUp()
+    }
+  }
+
+  // Snapshots are not removed here: karchy keeps the newest few by itself,
+  // and an update is gone back to from the Updates window's history.
+  RowLayout {
+    visible: snapshotsNote.text !== ""
+    Layout.fillWidth: true
+    spacing: Style.spacing.lg
+    Note {
+      id: snapshotsNote
+      font.pixelSize: Style.font.bodySmall
+      text: Model.snapshotsLine(root.snapshots, root.systemMeasured, root.measurement.time, root.nowMs)
+    }
+    Button {
+      focusable: true
+      bordered: true
+      Layout.alignment: Qt.AlignTop
+      text: "Update history"
+      accessibleName: "Open the update history, where a snapshot is gone back to"
+      onClicked: Quickshell.execDetached(["karchy-updates", "history"])
     }
   }
 

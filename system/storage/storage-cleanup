@@ -1,0 +1,201 @@
+#!/bin/bash
+
+# karchy: the root side of "Cleanup recommendations" in Settings › Storage
+# (D-199). Installed as /usr/lib/karchy/storage-cleanup and run through
+#   pkexec /usr/lib/karchy/storage-cleanup [cache] [orphans=<name>,<name>...]
+# by karchy-storage-cleanup clean (polkit action org.karchy.storage-cleanup),
+# and, without root, as
+#   /usr/lib/karchy/storage-cleanup list
+# by karchy-storage-cleanup scan.
+#
+#   list       No root needed, changes nothing. Prints what the two requests
+#              below would remove, tab separated:
+#                cache <file name> <bytes>      a package file in the cache
+#                orphan <name> <version> <bytes>  a package nothing needs
+#   cache      Remove downloaded package files from pacman's cache, keeping
+#              the newest version of every installed package (to reinstall
+#              or go back one) and nothing of packages no longer installed:
+#              `paccache -rk1` and `paccache -ruk0` (pacman-contrib). The
+#              weekly paccache.timer keeps three versions; this is the
+#              stricter clean a person asks for.
+#   orphans=…  Remove the packages that were installed for another package
+#              and that nothing needs any more (`pacman -Qdtq`), with the
+#              dependencies that only they needed. The names given must be
+#              exactly the list this helper would remove now: what the
+#              person was shown is what goes, and a list that changed since
+#              is refused, nothing removed.
+#
+# Output, one line per request on stdout:
+#   done <cache|orphans> <bytes freed>
+#   failed <cache|orphans> <reason>     one line of plain text for a person
+# pacman's and paccache's own output goes to stderr.
+#
+# What is never removed. karchy owns its core package set (D-108): the
+# packages `karchy`, `karchy-desktop`, `karchy-settings` and karchy's other
+# packages depend on, however deep. pacman lists none of them as unneeded
+# while those are installed, and this helper checks it itself: a package in
+# that set, a karchy package, or `base` is never on the list, and neither is
+# an unneeded package whose removal would take one of them along. Packages a
+# person installed by name are never unneeded to pacman, so they stay. pacman
+# removes without force (-Rn, no -dd): what something still requires stays.
+#
+# Threat reasoning. polkit asks for an administrator's password for every
+# call that changes something (auth_admin_keep; no rule waives it). Assume
+# the caller is any program in that user's session.
+# - What it can reach: deleting package files pacman can download again, and
+#   removing packages pacman itself counts as unneeded. Neither touches a
+#   person's files; a removed package is one `pacman -S` away.
+# - Input is argv only: one or two requests from the fixed list above, the
+#   orphan names matching pacman's own name pattern, at most 400 of them.
+#   The names choose nothing: they are compared with the helper's own list
+#   and the call fails unless they are the same. Nothing is read from the
+#   caller's files or environment, and no argument is used as a path.
+# - Only packaged, root-owned programs are run, from a fixed PATH.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+
+usage() {
+  echo "usage: storage-cleanup list | [cache] [orphans=<name>,<name>...]" >&2
+  exit 64
+}
+
+# The request first, before who is asking.
+(($# >= 1 && $# <= 2)) || usage
+list=0 cache=0 orphans=0 named=""
+if [[ $# == 1 && $1 == list ]]; then
+  list=1
+else
+  for request in "$@"; do
+    case $request in
+      cache) ((cache == 0)) || usage; cache=1 ;;
+      orphans=*)
+        ((orphans == 0)) || usage
+        orphans=1
+        named=${request#orphans=}
+        [[ $named =~ ^[a-z0-9@_+][a-z0-9@._+-]*(,[a-z0-9@_+][a-z0-9@._+-]*){0,399}$ ]] || usage
+        ;;
+      *) usage ;;
+    esac
+  done
+fi
+
+# ------------------------------------------------------------ what would go
+
+# The cache's files that both paccache runs would remove, one name per line.
+cache_dir=$(pacman-conf CacheDir 2>/dev/null | head -n 1)
+cache_dir=${cache_dir%/}
+cache_files() {
+  [[ -n $cache_dir && -d $cache_dir ]] || return 0
+  { paccache -dvk1 2>/dev/null; paccache -dvuk0 2>/dev/null; } | grep -E '\.pkg\.tar\.[a-z0-9.]+$' | sed 's:.*/::' | sort -u
+}
+
+# karchy's core set, and what else must never go: every installed karchy
+# package with everything it depends on, and base.
+protected() {
+  local name
+  {
+    echo base
+    while IFS= read -r name; do
+      pactree -lu -- "$name" 2>/dev/null
+    done < <(pacman -Qq 2>/dev/null | grep -E '^karchy(-|$)')
+  } | sort -u
+}
+
+# What removing the given unneeded packages takes with it: themselves and
+# the dependencies only they needed, as "name version bytes" lines.
+removal() {
+  (($# > 0)) || return 0
+  pacman -Rsp --print-format '%n	%v	%s' -- "$@" 2>/dev/null | grep -E '^[a-z0-9@_+][a-z0-9@._+-]*	[^	]+	[0-9]+$' | sort -u
+}
+
+# The unneeded packages that may go, with what goes with them. One whose
+# removal would reach a protected package is left out, alone.
+orphan_lines() {
+  local -a roots=() safe=()
+  local keep name lines
+  keep=$(protected)
+  mapfile -t roots < <(pacman -Qdtq 2>/dev/null | grep -vxFf <(printf '%s\n' "$keep") | sort -u)
+  ((${#roots[@]} > 0)) || return 0
+  lines=$(removal "${roots[@]}")
+  if cut -f1 <<<"$lines" | grep -qxFf <(printf '%s\n' "$keep"); then
+    for name in "${roots[@]}"; do
+      removal "$name" | cut -f1 | grep -qxFf <(printf '%s\n' "$keep") || safe+=("$name")
+    done
+    ((${#safe[@]} > 0)) || return 0
+    lines=$(removal "${safe[@]}")
+    # Together they may still reach one; then nothing is offered.
+    ! cut -f1 <<<"$lines" | grep -qxFf <(printf '%s\n' "$keep") || return 0
+  fi
+  [[ -z $lines ]] || printf '%s\n' "$lines"
+}
+
+if ((list)); then
+  while IFS= read -r file; do
+    [[ -f $cache_dir/$file && ! -L $cache_dir/$file ]] || continue
+    printf 'cache\t%s\t%s\n' "$file" "$(stat -c %s -- "$cache_dir/$file")"
+  done < <(cache_files)
+  orphan_lines | sed 's/^/orphan\t/'
+  exit 0
+fi
+
+((EUID == 0)) || { echo "storage-cleanup: must run as root (through pkexec)" >&2; exit 77; }
+
+failed=0
+
+if ((cache)); then
+  before=$(du -sB1 -- "$cache_dir" 2>/dev/null | cut -f1)
+  if [[ ! $before =~ ^[0-9]+$ ]]; then
+    echo "failed cache The package cache ($cache_dir) could not be read."
+    failed=1
+  elif [[ -e /var/lib/pacman/db.lck ]]; then
+    # An install is downloading into the cache right now.
+    echo "failed cache Another install or update is running. Try again when it's done."
+    failed=1
+  elif paccache -rk1 >&2 && paccache -ruk0 >&2; then
+    after=$(du -sB1 -- "$cache_dir" 2>/dev/null | cut -f1)
+    [[ $after =~ ^[0-9]+$ ]] || after=$before
+    echo "done cache $((before > after ? before - after : 0))"
+  else
+    echo "failed cache The package cache could not be cleaned (paccache stopped with an error)."
+    failed=1
+  fi
+fi
+
+if ((orphans)); then
+  lines=$(orphan_lines)
+  now=$(cut -f1 <<<"$lines" | grep . | sort -u)
+  asked=$(tr ',' '\n' <<<"$named" | sort -u)
+  if [[ -z $now ]]; then
+    echo "failed orphans Nothing is unneeded any more. Nothing was removed."
+    failed=1
+  elif [[ $now != "$asked" ]]; then
+    echo "failed orphans The list of unneeded packages changed since it was shown. Nothing was removed; look at the new list."
+    failed=1
+  elif [[ -e /var/lib/pacman/db.lck ]]; then
+    echo "failed orphans Another install or update is running. Try again when it's done."
+    failed=1
+  else
+    bytes=$(awk -F '\t' '{ sum += $3 } END { printf "%d", sum }' <<<"$lines")
+    mapfile -t names <<<"$now"
+    # A restart, shut down or sleep now would stop pacman partway (D-194).
+    # shellcheck disable=SC2034 # held open, never written
+    exec {inhibit_fd}> >(exec /usr/bin/systemd-inhibit --what=shutdown:sleep --who=karchy --why="Removing apps" --mode=block /usr/bin/cat >/dev/null 2>&1)
+    out=$(mktemp)
+    if pacman -Rn --noconfirm -- "${names[@]}" >"$out" 2>&1; then
+      echo "done orphans $bytes"
+    else
+      reason=$(grep -E '^(error|::) ' "$out" | tail -n 1 | sed -E 's/^(error:|::) //')
+      echo "failed orphans ${reason:-pacman stopped with an error.} Nothing was removed."
+      failed=1
+    fi
+    cat "$out" >&2
+    rm -f -- "$out"
+    exec {inhibit_fd}>&-
+  fi
+fi
+
+exit "$failed"

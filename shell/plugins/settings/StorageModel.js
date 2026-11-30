@@ -472,6 +472,133 @@ function split(disks) {
   return { internal: internal, removable: removable }
 }
 
+// --------------------------------------------------- cleanup recommendations
+
+// The rows of "Cleanup recommendations", in the order shown, from
+// `karchy-storage-cleanup scan` (one JSON object per line, each as it is
+// counted). `picked` is the person's own ticks by id; a row they haven't
+// touched has its default: on for what comes back by itself (the package
+// cache, temporary files), off for what is theirs to judge (the Trash,
+// packages). A row with nothing to remove can't be ticked.
+//   { id, title, detail, bytes, size, known, empty, checked, packages }
+// known is false until that row's line has arrived.
+var cleanupOrder = ["cache", "temp", "trash", "orphans"]
+var cleanupTitles = { cache: "Package cache", temp: "Temporary files", trash: "Trash", orphans: "Unneeded packages" }
+var cleanupOnByDefault = { cache: true, temp: true }
+
+function cleanupItems(text) {
+  var items = {}
+  String(text || "").split("\n").forEach(function(line) {
+    try {
+      var item = JSON.parse(line)
+      if (item && typeof item.id === "string" && cleanupOrder.indexOf(item.id) >= 0) items[item.id] = item
+    } catch (e) {}
+  })
+  return items
+}
+
+function cleanupDetail(id, item) {
+  var count = item ? Number(item.count) || 0 : 0
+  switch (id) {
+    case "cache":
+      return count === 0 ? "Downloaded copies of packages. Nothing here is old: the newest version of each installed package is kept."
+        : plural(count, "downloaded file") + " of older versions and of packages no longer installed. The newest version of each installed package is kept."
+    case "temp":
+      return count === 0 ? "Files apps keep to start and load faster. Nothing to remove right now."
+        : "Files apps keep to start and load faster; they make them again when needed."
+          + (item.inUse && item.inUse.length > 0 ? " What open apps are using stays." : "")
+    case "trash":
+      return count === 0 ? "The Trash is empty."
+        : plural(count, "item") + " you deleted. Emptying the Trash deletes " + (count === 1 ? "it" : "them") + " for good."
+    case "orphans":
+      return count === 0 ? "No packages are left over from something you removed."
+        : plural(count, "package") + " that came with something else and that nothing needs any more."
+  }
+  return ""
+}
+
+function cleanupRows(items, picked) {
+  return cleanupOrder.map(function(id) {
+    var item = items ? items[id] : null
+    var bytesNow = item ? Number(item.bytes) || 0 : 0
+    var empty = !item || (Number(item.count) || 0) === 0
+    var choice = picked && picked[id] !== undefined ? picked[id] === true : cleanupOnByDefault[id] === true
+    return {
+      id: id, title: cleanupTitles[id], detail: item ? cleanupDetail(id, item) : "",
+      bytes: bytesNow, size: item ? bytes(bytesNow) : "", known: !!item, empty: empty,
+      checked: !empty && choice, packages: item && Array.isArray(item.packages) ? item.packages : []
+    }
+  })
+}
+
+function cleanupChecked(rows) {
+  return (rows || []).filter(function(row) { return row.checked })
+}
+
+function cleanupTotal(rows) {
+  return cleanupChecked(rows).reduce(function(sum, row) { return sum + row.bytes }, 0)
+}
+
+// The button: "Clean up 1.25 GB", or "Clean up" with nothing ticked (it is
+// disabled then). Packages are counted by their installed size.
+function cleanupLabel(rows) {
+  return cleanupChecked(rows).length === 0 ? "Clean up" : "Clean up " + bytes(cleanupTotal(rows))
+}
+
+// `karchy-storage-cleanup clean`'s arguments for the ticked rows. The
+// packages go by name: the ones listed are the ones removed.
+function cleanupArgs(rows) {
+  return cleanupChecked(rows).map(function(row) {
+    return row.id === "orphans" ? "orphans=" + row.packages.map(function(p) { return p.name }).join(",") : row.id
+  })
+}
+
+// What can't be taken back is asked first: "" when the ticked rows need no
+// question (the cache and temporary files come back by themselves).
+function cleanupQuestion(rows) {
+  var parts = []
+  cleanupChecked(rows).forEach(function(row) {
+    if (row.id === "trash") parts.push("everything in the Trash is deleted for good")
+    if (row.id === "orphans") parts.push(plural(row.packages.length, "package") + " "
+      + (row.packages.length === 1 ? "is" : "are") + " removed (" + row.packages.map(function(p) { return p.name }).join(", ") + ")")
+  })
+  if (parts.length === 0) return ""
+  var text = parts.join(", and ")
+  return "Clean up " + bytes(cleanupTotal(rows)) + "? " + text.charAt(0).toUpperCase() + text.slice(1) + "."
+}
+
+// What `clean` printed, as the page says it:
+//   { cancelled, freed, failures: ["…"], text, kind }
+// text is "" for a cancel (the password prompt was closed: nothing happened,
+// nothing to say).
+function cleanupOutcome(text) {
+  var freed = 0, failures = [], cancelled = false, done = 0
+  String(text || "").split("\n").forEach(function(line) {
+    var words = line.split(" ")
+    if (words[0] === "cancelled") cancelled = true
+    else if (words[0] === "done" && words.length === 3) { done++; freed += Number(words[2]) || 0 }
+    else if (words[0] === "failed" && words.length > 2) failures.push(words.slice(2).join(" "))
+  })
+  var said = cancelled ? "" : done > 0 ? "Freed " + bytes(freed) + "." : ""
+  return { cancelled: cancelled, freed: freed, failures: failures,
+    text: failures.length > 0 ? (said !== "" ? said + " " : "") + failures.join(" ") : said,
+    kind: failures.length > 0 ? "error" : "info" }
+}
+
+// The line about the system's snapshots under the cleanup rows, which are
+// never removed here: how many there are (`karchy-settings-storage
+// snapshots`; null when it may not be asked) and what only they hold, when
+// "Measure now" counted it for the system disk (`measured`, with its time).
+// "" when there are none to speak of.
+function snapshotsLine(list, measured, measuredAt, nowMs) {
+  if (!Array.isArray(list) || list.length === 0) return ""
+  var text = plural(list.length, "system snapshot") + ", taken before and after updates"
+  var held = figures(measured)
+  if (held && held.snapshots !== null && measuredAt)
+    return text + ". " + bytes(held.snapshots) + " is held only by snapshots (measured " + when(measuredAt, nowMs) + ")."
+  return text + ". Measure now, under the system disk, counts what they hold."
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     bytes: bytes, diskSize: diskSize, live: live, liveLine: liveLine, figures: figures, bars: bars, fsName: fsName,
@@ -480,6 +607,8 @@ if (typeof module !== "undefined") {
     beesLine: beesLine, beesTotal: beesTotal, shareName: shareName, shareState: shareState,
     volumeActions: volumeActions, split: split, stackText: stackText, otherPartitionText: otherPartitionText,
     partitionKind: partitionKind, subvolumeRows: subvolumeRows, subvolumeSummary: subvolumeSummary,
-    opensAsPlace: opensAsPlace, places: places, placeAction: placeAction, plural: plural
+    opensAsPlace: opensAsPlace, places: places, placeAction: placeAction, plural: plural,
+    cleanupItems: cleanupItems, cleanupRows: cleanupRows, cleanupTotal: cleanupTotal, cleanupLabel: cleanupLabel,
+    cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome, snapshotsLine: snapshotsLine
   }
 }

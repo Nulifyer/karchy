@@ -93,7 +93,7 @@ The window installs repo apps through the root helper `/usr/lib/karchy/app-packa
 - The apps a fresh install adds (the catalog's `default` entries) belong to the user. Remove them when the user asks. An update never reinstalls them.
 - `/usr/share/karchy/default/karchy/retired-packages` lists core packages karchy dropped. `karchy update` removes one only when it is installed as a dependency and nothing needs it. A copy the user installed explicitly stays.
 - `karchy-package-retire plan` shows what the next update would remove or keep.
-- The update summary names other orphans and leaves them. Remove them only when the user agrees.
+- The update summary names other orphans and leaves them. Remove them only when the user agrees: Settings › Storage › Cleanup recommendations lists them as "Unneeded packages" (`karchy-storage-cleanup`, see `storage.md`).
 
 ## Migrations
 

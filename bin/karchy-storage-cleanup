@@ -1,0 +1,232 @@
+#!/bin/bash
+
+# karchy:summary=Find and remove what takes space for nothing: package cache, unneeded packages, Trash, temporary files
+# karchy:args=scan | clean [cache] [orphans=<name>,<name>...] [trash] [temp]
+# karchy:examples=karchy-storage-cleanup scan | karchy-storage-cleanup clean trash temp
+# karchy:hidden=true
+
+# "Cleanup recommendations" in Settings › Storage (D-199), as Windows has
+# them under System › Storage. Four things that can be removed:
+#
+#   cache    Downloaded package files in pacman's cache. The newest version
+#            of every installed package is kept (to reinstall it, or go back
+#            one); older versions and packages no longer installed go.
+#   orphans  Packages that came with something else and that nothing needs
+#            any more (`pacman -Qdtq`), with the dependencies only they
+#            needed. Never a package karchy is made of (D-108).
+#   trash    Everything in the Trash: the home folder's, and the one a drive
+#            keeps for you (.Trash-<uid>) on the mounted disks.
+#   temp     ~/.cache: copies apps keep to start and load faster, and make
+#            again when they are gone. Left alone: what a running program has
+#            open (its folder is kept whole), karchy's and the shell's own
+#            folders, and anything holding a socket.
+#
+# cache and orphans are root's to remove: /usr/lib/karchy/storage-cleanup,
+# after an administrator's password (its header has the rules). trash and
+# temp are this user's own files and need none.
+#
+#   scan     Measures, changes nothing. One JSON object per line, each as
+#            soon as it is counted (~/.cache is walked, which can take a
+#            while):
+#              {"id":"cache","bytes":N,"count":N}
+#              {"id":"orphans","bytes":N,"count":N,"packages":[{"name":…,"version":…,"bytes":N}]}
+#              {"id":"trash","bytes":N,"count":N}
+#              {"id":"temp","bytes":N,"count":N,"inUse":["mesa_shader_cache",…]}
+#            count is files (cache), packages, things in the Trash, and
+#            folders or files of ~/.cache that would go.
+#   clean    Removes what is named. The root part runs first: a password
+#            prompt that is closed cancels the whole clean, nothing removed
+#            (exit 130, a line "cancelled"). One line per item:
+#              done <id> <bytes freed>
+#              failed <id> <reason>
+#            Exit 1 when an item failed. `orphans=` takes the names scan
+#            listed: what was shown is what goes, and a list that changed
+#            since is refused.
+
+set -euo pipefail
+
+ROOT_HELPER=/usr/lib/karchy/storage-cleanup
+CACHE=${XDG_CACHE_HOME:-$HOME/.cache}
+DATA=${XDG_DATA_HOME:-$HOME/.local/share}
+# Folders of ~/.cache that are always left: the running desktop's own.
+KEPT=(karchy quickshell)
+
+usage() {
+  sed -n 's/^# karchy:args=/Usage: karchy-storage-cleanup /p' "$0" >&2
+  exit 2
+}
+
+# The bytes the given files and folders take on the disk, 0 for none.
+disk_bytes() {
+  (($# > 0)) || { echo 0; return; }
+  { du -scxB1 -- "$@" 2>/dev/null || true; } | awk 'END { printf "%d\n", $1 }'
+}
+
+# ----------------------------------------------------------------- the Trash
+
+# Every Trash folder of this user: the home one, and the one on each mounted
+# disk (a block device; a network share is never asked, which could hang).
+trash_dirs() {
+  local target
+  [[ ! -d $DATA/Trash ]] || printf '%s\n' "$DATA/Trash"
+  while IFS= read -r target; do
+    target=$(printf '%b' "$target")
+    [[ ! -d $target/.Trash-$UID || -L $target/.Trash-$UID ]] || printf '%s\n' "$target/.Trash-$UID"
+    [[ ! -d $target/.Trash/$UID || -L $target/.Trash ]] || printf '%s\n' "$target/.Trash/$UID"
+  done < <(findmnt -rn -o TARGET,SOURCE | awk '$2 ~ /^\/dev\// { print $1 }')
+}
+
+trash_scan() {
+  local -a dirs=()
+  local dir count=0
+  mapfile -t dirs < <(trash_dirs)
+  for dir in "${dirs[@]}"; do
+    [[ -d $dir/files ]] && count=$((count + $(find "$dir/files" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l)))
+  done
+  jq -n -c --argjson bytes "$(disk_bytes "${dirs[@]}")" --argjson count "$count" '{id: "trash", bytes: $bytes, count: $count}'
+}
+
+# Emptied as the file manager does: the files and the notes of where each
+# came from. The Trash folders themselves stay.
+trash_clean() {
+  local -a dirs=()
+  local dir before after
+  mapfile -t dirs < <(trash_dirs)
+  before=$(disk_bytes "${dirs[@]}")
+  for dir in "${dirs[@]}"; do
+    for part in files info expunged; do
+      [[ -d $dir/$part && ! -L $dir/$part ]] || continue
+      find "$dir/$part" -mindepth 1 -maxdepth 1 -exec rm -rf --one-file-system -- {} + 2>/dev/null || true
+    done
+    rm -f -- "$dir/directorysizes" 2>/dev/null || true
+  done
+  after=$(disk_bytes "${dirs[@]}")
+  if (($(trash_scan | jq .count) > 0)); then
+    echo "failed trash Some things in the Trash could not be deleted."
+    return 1
+  fi
+  echo "done trash $((before > after ? before - after : 0))"
+}
+
+# ------------------------------------------------------------------ ~/.cache
+
+# The names in ~/.cache a running program of this user has open: a file
+# descriptor, a mapped file (a shader cache) or its working folder.
+cache_in_use() {
+  {
+    find /proc/[0-9]*/fd /proc/[0-9]*/cwd -maxdepth 1 -lname "$CACHE/*" -printf '%l\n' 2>/dev/null || true
+    # cat, not awk, reads the files: awk stops at the first one it may not open.
+    { cat /proc/[0-9]*/maps 2>/dev/null || true; } |
+      awk -v prefix="$CACHE/" '{ at = index($0, prefix); if (at) print substr($0, at) }'
+  } | awk -v prefix="$CACHE/" '{ rest = substr($0, length(prefix) + 1); sub(/\/.*/, "", rest); if (rest != "") print rest }' | sort -u
+}
+
+# Sets `removable` (paths) and `in_use` (names): each thing directly in
+# ~/.cache goes unless it is in use, karchy's own, not a plain file or
+# folder, or holds a socket or a pipe a program listens on.
+removable=()
+in_use=()
+cache_sort() {
+  local entry name used
+  removable=() in_use=()
+  [[ -d $CACHE && ! -L $CACHE ]] || return 0
+  used=$(cache_in_use)
+  for entry in "$CACHE"/* "$CACHE"/.[!.]* "$CACHE"/..?*; do
+    name=${entry##*/}
+    [[ -e $entry || -L $entry ]] || continue
+    [[ " ${KEPT[*]} " != *" $name "* ]] || continue
+    if grep -qxF -- "$name" <<<"$used"; then
+      in_use+=("$name")
+      continue
+    fi
+    [[ ! -L $entry && (-f $entry || -d $entry) ]] || continue
+    if [[ -d $entry && -n $(find "$entry" -xdev \( -type s -o -type p \) -print -quit 2>/dev/null) ]]; then
+      in_use+=("$name")
+      continue
+    fi
+    removable+=("$entry")
+  done
+}
+
+temp_scan() {
+  cache_sort
+  jq -n -c --argjson bytes "$(disk_bytes "${removable[@]}")" --argjson count "${#removable[@]}" \
+    --argjson inUse "$(printf '%s\n' "${in_use[@]}" | jq -R -s -c 'split("\n") | map(select(. != ""))')" \
+    '{id: "temp", bytes: $bytes, count: $count, inUse: $inUse}'
+}
+
+temp_clean() {
+  local before after left=0 entry
+  cache_sort
+  before=$(disk_bytes "${removable[@]}")
+  for entry in "${removable[@]}"; do
+    rm -rf --one-file-system -- "$entry" 2>/dev/null || left=1
+  done
+  after=$(disk_bytes "${removable[@]}")
+  if ((left)); then
+    echo "failed temp Some temporary files could not be deleted."
+    return 1
+  fi
+  echo "done temp $((before > after ? before - after : 0))"
+}
+
+# -------------------------------------------------------------- root's items
+
+# The helper's list, as the two JSON lines of scan.
+root_scan() {
+  local lines=""
+  [[ ! -x $ROOT_HELPER ]] || lines=$("$ROOT_HELPER" list 2>/dev/null || true)
+  jq -R -s -c '[split("\n")[] | select(. != "") | split("\t")] as $rows
+    | [$rows[] | select(.[0] == "cache")] as $files
+    | {id: "cache", bytes: ($files | map(.[2] | tonumber) | add // 0), count: ($files | length)}' <<<"$lines"
+  jq -R -s -c '[split("\n")[] | select(. != "") | split("\t") | select(.[0] == "orphan")
+      | {name: .[1], version: .[2], bytes: (.[3] | tonumber)}] as $packages
+    | {id: "orphans", bytes: ($packages | map(.bytes) | add // 0), count: ($packages | length), packages: $packages}' <<<"$lines"
+}
+
+# pkexec exits 126 when the password prompt is dismissed and 127 when the
+# request is refused: both cancel the clean. Otherwise the helper's own
+# lines are the result.
+root_clean() {
+  local code=0
+  [[ -x $ROOT_HELPER ]] || {
+    for item in "$@"; do echo "failed ${item%%=*} $ROOT_HELPER is missing; update karchy-settings."; done
+    return 1
+  }
+  pkexec "$ROOT_HELPER" "$@" 2>/dev/null || code=$?
+  case $code in
+    0) ;;
+    126 | 127) echo "cancelled"; exit 130 ;;
+    *) return 1 ;;
+  esac
+}
+
+scan() {
+  root_scan
+  trash_scan
+  temp_scan
+}
+
+clean() {
+  local -a for_root=()
+  local trash=0 temp=0 failed=0 item
+  (($# >= 1 && $# <= 4)) || usage
+  for item in "$@"; do
+    case $item in
+      cache | orphans=?*) for_root+=("$item") ;;
+      trash) trash=1 ;;
+      temp) temp=1 ;;
+      *) usage ;;
+    esac
+  done
+  if ((${#for_root[@]} > 0)); then root_clean "${for_root[@]}" || failed=1; fi
+  if ((trash)); then trash_clean || failed=1; fi
+  if ((temp)); then temp_clean || failed=1; fi
+  return "$failed"
+}
+
+case ${1:-} in
+  scan) (($# == 1)) || usage; scan ;;
+  clean) shift; clean "$@" ;;
+  *) usage ;;
+esac

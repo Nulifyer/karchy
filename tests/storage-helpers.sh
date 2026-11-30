@@ -12,7 +12,7 @@
 # It never sends a good request as root.
 dir=${1:-/usr/lib/karchy}
 settings=$dir/storage-settings measure=$dir/storage-measure health=$dir/storage-health summary=$dir/bees-summary
-subvolumes=$dir/storage-subvolumes snapshots=$dir/storage-snapshots
+subvolumes=$dir/storage-subvolumes snapshots=$dir/storage-snapshots cleanup=$dir/storage-cleanup
 fails=0
 scratch=$(mktemp)
 stubs=$(mktemp -d)
@@ -28,6 +28,9 @@ state() {
   systemctl is-active karchy-bees.service 2>&1
   systemctl show karchy-storage-measure.service -P ExecMainStartTimestamp 2>&1
   stat -c '%Y %s' /var/lib/karchy/storage/measurement.json 2>&1
+  # Cleanup's two: the installed packages and the package cache.
+  pacman -Qq 2>/dev/null | sha256sum
+  find /var/cache/pacman/pkg -maxdepth 1 -type f 2>/dev/null | wc -l
 }
 
 # refused <name> <helper> [arguments...]: exit 64, a usage line, no output.
@@ -72,6 +75,22 @@ refused "snapshots of one folder" "$settings" show=snapshots=/home
 refused "the snapshot lister with a path" "$snapshots" /.snapshots
 refused "the snapshot lister with an option" "$snapshots" -a
 
+# Cleanup recommendations' root side (D-199): one or two requests from a
+# fixed list, the packages by pacman's own names.
+refused "cleanup: no request" "$cleanup"
+refused "cleanup: an unknown request" "$cleanup" everything
+refused "cleanup: a path" "$cleanup" /var/cache
+refused "cleanup: the cache twice" "$cleanup" cache cache
+refused "cleanup: three requests" "$cleanup" cache orphans=a list
+refused "cleanup: list with another request" "$cleanup" list cache
+refused "cleanup: packages without names" "$cleanup" orphans=
+refused "cleanup: a package name with a space" "$cleanup" "orphans=a b"
+refused "cleanup: a package name that is an option" "$cleanup" orphans=--noconfirm
+refused "cleanup: a package name with a path" "$cleanup" orphans=../etc
+refused "cleanup: a package name with a command" "$cleanup" 'orphans=a;id'
+refused "cleanup: an empty name in the list" "$cleanup" orphans=a,,b
+refused "cleanup: an option" "$cleanup" --help
+
 # Nothing counts files in the background (D-123): no timer for the
 # measurement ships, and only "Measure now" starts it.
 if [[ $dir == /usr/lib/karchy ]]; then
@@ -107,6 +126,22 @@ else
   code=0
   "$snapshots" >/dev/null 2>&1 || code=$?
   if ((code == 77)); then ok "needs root: the snapshot lister"; else bad "the snapshot lister as a user: exit $code"; fi
+  for request in cache orphans=gtest "cache orphans=gtest,lua51"; do
+    code=0
+    # shellcheck disable=SC2086 # one or two requests
+    out=$("$cleanup" $request 2>/dev/null) || code=$?
+    if ((code == 77)) && [[ -z $out ]]; then ok "needs root: cleanup $request"; else bad "cleanup $request as a user: exit $code, stdout [$out]"; fi
+  done
+  # The list is for everyone and changes nothing: only cache and orphan lines.
+  if command -v pacman-conf >/dev/null; then
+    code=0
+    out=$("$cleanup" list 2>/dev/null) || code=$?
+    if ((code == 0)) && ! grep -qvE $'^(cache\t[^\t/]+\t[0-9]+|orphan\t[^\t]+\t[^\t]+\t[0-9]+)$' <<<"${out:-cache	x	0}"; then
+      ok "cleanup: the list, as a user"
+    else
+      bad "cleanup list as a user: exit $code, stdout [$(head -n 3 <<<"$out")]"
+    fi
+  fi
 fi
 
 # bees-summary: status files as bees writes them (karchy's fork 0.11, taken

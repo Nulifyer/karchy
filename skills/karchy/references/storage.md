@@ -10,6 +10,7 @@ Read this before you mount or unmount storage, change `/etc/fstab`, switch backg
 - `karchy-settings-storage usage` prints only the space figures, by filesystem UUID: `fsSize`, `fsUsed`, `fsAvail`, and for btrfs `onDisk` with `data` and `metadata` in bytes. It is instant and needs no root.
 - `karchy-settings-storage health` prints each disk's SMART health, wear and temperature, asked of the disks now. No password for the person at the computer.
 - `karchy-settings-storage subvolumes` prints, for each mounted btrfs filesystem by UUID, its top-level subvolumes with where each is mounted, and how many snapshots and nested subvolumes it has. btrfs lets only root list them: the person at the computer gets the full list without a password; anyone else gets the mounted ones and `null` counts. No size per subvolume exists: they share the filesystem's space.
+- `karchy-settings-storage snapshots` prints the system's snapshots (snapper's, of `/`): number, kind (`pre`, `post`, `single`), date and description. `null` when the session may not ask without a password. Read `snapshots.md` before you act on one.
 - `karchy-settings-storage shares` prints the network shares kept at `/mnt`, each `connected`, `idle` or `unreachable`. It never waits on a server that is away. Prefer it to `df` or `ls /mnt/<share>`, which can block for about 30 seconds on an unreachable share.
 - `karchy-settings-storage bees` prints whether deduplication is on, running, and how far it is. Switched on but not running, it says why: `waitsForPower` (a laptop on battery; it starts again on the charger) or `failed` (it ended with an error; `karchy-settings-storage bees log` prints the end of its log). Neither set means it was stopped by hand.
 - `karchy settings storage` opens the page.
@@ -30,6 +31,18 @@ btrfs shares and compresses data, so `du` and `df` disagree.
 - The breakdown of where the space goes is not kept by btrfs and has to be counted from every file's metadata. Nothing counts it in the background. `karchy-settings-storage measure` starts the count (the page's "Measure now"); it takes from half a minute to many minutes and writes `/var/lib/karchy/storage/measurement.json`, which `status` then shows as `measured` with `measurement.time`. Ask the user before starting it on a large disk, and say how old the figures are when you quote them.
 - "Your files" is what files reference. "Files on disk" is what those extents take. "Saved by sharing" covers reflink copies and all deduplication, not only bees. "Held only by snapshots" is space that returns when snapper deletes old snapshots.
 - When the disk is full, check "Held only by snapshots" before you delete user files. Read `snapshots.md` to remove snapshots.
+
+## Freeing space
+
+Settings › Storage has "Cleanup recommendations": four rows with a size and a checkbox, and one "Clean up" button. `karchy-storage-cleanup` is its command.
+
+- `karchy-storage-cleanup scan` measures and changes nothing. It prints one JSON object per line: `cache` (downloaded package files), `orphans` (packages nothing needs any more, with their names in `packages`), `trash`, and `temp` (`~/.cache`). Use it to answer "what can I free?".
+- `karchy-storage-cleanup clean [cache] [orphans=<name>,<name>...] [trash] [temp]` removes what is named and prints `done <id> <bytes>` or `failed <id> <reason>` per item. `cache` and `orphans` ask for an administrator's password; a closed prompt cancels the whole clean (exit 130).
+- `cache` keeps the newest version of every installed package and removes the rest (`paccache -rk1` and `paccache -ruk0`). The weekly `paccache.timer` already keeps three versions.
+- `orphans=` takes exactly the names `scan` listed. A different list is refused and nothing is removed. Packages karchy is made of are never listed. Show the user the names before you remove them.
+- `trash` empties the Trash for good. Ask the user first.
+- `temp` removes what is in `~/.cache`, except what a running program has open, karchy's own folders, and anything holding a socket. Apps make these files again.
+- Snapshots are never removed by a clean. The page only says how many there are and what they hold once "Measure now" has counted it.
 
 ## bees (background deduplication)
 

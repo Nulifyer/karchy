@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Show disks, mounted storage and how full it is (Settings › Storage)
-# karchy:args=[status | usage | health | subvolumes | shares | bees [on|off|log] | measure | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | check <mount point> | watch]
+# karchy:args=[status | usage | health | subvolumes | snapshots | shares | bees [on|off|log] | measure | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | check <mount point> | watch]
 # karchy:examples=karchy settings storage | karchy-settings-storage status | karchy-settings-storage bees off
 # karchy:hidden=true
 
@@ -31,6 +31,9 @@
 #                      each is mounted, and how many snapshots and other
 #                      subvolumes it has (the root helper; without it, only
 #                      the mounted ones, from the mount table)
+#   snapshots          JSON: the system's snapshots (snapper's, of /): each
+#                      one's number, kind, date and description (the root
+#                      helper), or null when this session may not ask
 #   shares             JSON: the network shares kept mounted at /mnt, each
 #                      "connected" (with its space), "idle" (it connects when
 #                      opened) or "unreachable". A share is only asked for its
@@ -312,6 +315,14 @@ subvolumes() {
     | from_entries'
 }
 
+# The system's snapshots, from the root helper: a JSON array, or null when
+# the helper is missing or this session may not ask without a password.
+snapshots() {
+  local out
+  out=$(root_read show=snapshots)
+  jq -c 'if type == "array" then . else null end' <<<"$out" 2>/dev/null | head -n 1 | grep . || echo null
+}
+
 # The file system mounted at a folder ("cifs", "autofs" under it, …), one per
 # line, from the mount table alone: nothing here touches the mount.
 mounted_types() {
@@ -590,6 +601,7 @@ case "${1:-}" in
   usage) (( $# == 1 )) || usage; usage_now ;;
   health) (( $# == 1 )) || usage; health ;;
   subvolumes) (( $# == 1 )) || usage; subvolumes ;;
+  snapshots) (( $# == 1 )) || usage; snapshots ;;
   shares) (( $# == 1 )) || usage; shares ;;
   bees) (( $# <= 2 )) || usage; bees "${2:-}" ;;
   measure) (( $# == 1 )) || usage; as_root measure=now ;;
