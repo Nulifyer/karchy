@@ -588,19 +588,24 @@ unmount_volume() {
 # Every mounted volume of the disk is unmounted and every opened encrypted
 # volume locked before the power goes; the first one that is busy stops it.
 eject() {
-  local disk path type mounts
+  local disk path type mounts parent
   disk=$(device_arg "${1:-}")
   [[ $(lsblk -dno TYPE "$disk") == disk ]] || fail "$disk is not a whole disk."
-  # Deepest first: a filesystem before the encrypted volume it is in.
-  while IFS=$'\t' read -r path type mounts; do
+  # Deepest first: a filesystem before the encrypted volume it is in, which
+  # is locked through its partition (the parent in lsblk's tree; lsblk's
+  # PKNAME is empty for an opened volume udisks unlocked).
+  while IFS=$'\t' read -r path type parent mounts; do
     if [[ -n $mounts ]]; then
       udisks unmount -b "$path" || fail "$(lsblk -dno LABEL "$path" | grep . || echo "$path") is in use, so the disk was not ejected. Close what has it open and try again."
     fi
-    if [[ $type == crypt ]]; then
-      udisks lock -b "$(lsblk -dno PKNAME -p "$path" 2>/dev/null | head -n 1)" || true
+    if [[ $type == crypt && -n $parent ]]; then
+      udisks lock -b "$parent" || true
     fi
-  done < <(lsblk -J -o PATH,TYPE,MOUNTPOINTS "$disk" |
-    jq -r '[.. | objects | select(.path != null)] | reverse | .[] | [.path, .type, ((.mountpoints // []) | map(select(. != null)) | join(","))] | @tsv')
+  done < <(lsblk -J --tree -o PATH,TYPE,MOUNTPOINTS "$disk" |
+    jq -r 'def rows(parent): . as $n
+        | ((($n.children // []) | map(rows($n.path)) | add) // [])
+          + [[$n.path, $n.type, parent, (($n.mountpoints // []) | map(select(. != null)) | join(","))]];
+      .blockdevices[0] | rows("") | .[] | @tsv')
   udisks power-off -b "$disk"
 }
 
