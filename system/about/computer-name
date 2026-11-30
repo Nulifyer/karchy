@@ -1,0 +1,99 @@
+#!/bin/bash
+
+# karchy: the computer's name, as Settings › About's "Rename this PC" changes
+# it (D-196). Installed as /usr/lib/karchy/computer-name. Settings runs
+#   /usr/lib/karchy/computer-name check <name>
+#   pkexec /usr/lib/karchy/computer-name set <name>
+# (polkit action org.karchy.computer-name, an administrator's password).
+#
+#   check <name>   Judge a name without changing anything; needs no root.
+#                  Exit 0, or the refusal `set` would give
+#   set <name>     Make it the computer's name: systemd-hostnamed's static
+#                  hostname (/etc/hostname) and the running one, through
+#                  `hostnamectl hostname`; the installer's 127.0.1.1 line
+#                  in /etc/hosts; and Avahi, which announces the name on the
+#                  local network as <name>.local, restarted to take it
+#
+# Exit status: 0 done; 64 not a request this takes; 65 a name it refuses,
+# with one sentence for a person on stderr; 77 not root; 1 it failed, with
+# what was and wasn't done on stderr.
+#
+# Threat reasoning. polkit asks for an administrator's password for every
+# `set` (auth_admin; no rule waives it): the name is how the computer is
+# known on the network. Assume the caller is any program in the session.
+# - Input is argv only: a verb from the fixed list and a name of 1 to 63
+#   letters, digits and hyphens, not starting or ending with one (a host name
+#   label, RFC 1123). It is checked before anything else, so it can never be
+#   an option, a path, a pattern or a second word, and is passed after "--".
+# - Files written: /etc/hostname by hostnamed; /etc/hosts only when it is a
+#   regular file owned by root, through a temporary file and a rename, and
+#   only the name on 127.0.1.1 lines. Nothing of the caller's is read except
+#   the arguments. Only packaged programs are run, from a fixed PATH.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+cd / || exit 1
+
+HOSTS=/etc/hosts
+
+fail() {
+  echo "$1" >&2
+  exit "${2:-1}"
+}
+
+usage() {
+  fail "Usage: computer-name check|set <name>" 64
+}
+
+# One sentence for each way a name can be wrong, in the order a person
+# would fix them.
+check_name() {
+  local name=$1
+  [[ -n $name ]] || fail "Type a name." 65
+  ((${#name} <= 63)) || fail "Use at most 63 characters." 65
+  [[ $name =~ ^[A-Za-z0-9-]+$ ]] || fail "Use only letters, numbers and hyphens." 65
+  [[ $name != -* && $name != *- ]] || fail "The name can't start or end with a hyphen." 65
+}
+
+(($# == 2)) || usage
+verb=$1 name=$2
+case $verb in
+  check | set) ;;
+  *) usage ;;
+esac
+check_name "$name"
+[[ $verb == check ]] && exit 0
+
+((EUID == 0)) || fail "This must run as root, through pkexec." 77
+
+old=$(hostnamectl hostname --static 2>/dev/null) || old=$(cat /etc/hostname 2>/dev/null) || old=""
+
+hostnamectl hostname -- "$name" || fail "The name couldn't be changed: hostnamectl refused it. Nothing was changed."
+new=$(hostnamectl hostname --static 2>/dev/null) || new=$name
+
+# The installer wrote "127.0.1.1 <name>"; a name looked up there should be
+# this computer's new one. Other lines are the person's own.
+if [[ -n $old && $old != "$new" && -f $HOSTS && ! -L $HOSTS && $(stat -c %u "$HOSTS") == 0 ]]; then
+  tmp=$(mktemp "$HOSTS.karchy.XXXXXX") || fail "The computer is now called $new, but /etc/hosts couldn't be updated."
+  if awk -v old="$old" -v new="$new" '
+    $1 == "127.0.1.1" {
+      line = $0
+      for (i = 2; i <= NF; i++) if (tolower($i) == tolower(old)) { $i = new; line = $0 }
+      print line
+      next
+    }
+    { print }' "$HOSTS" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$HOSTS"; then
+    :
+  else
+    rm -f "$tmp"
+    fail "The computer is now called $new, but /etc/hosts couldn't be updated."
+  fi
+fi
+
+# Avahi reads the name when it starts.
+systemctl try-restart avahi-daemon.service >/dev/null 2>&1 || true
+
+echo "$new"

@@ -31,7 +31,7 @@ Every command prints JSON for `status`. Read `status` before a change, and read 
 | Users | `karchy-settings-users status \| add <name> admin\|standard [full name] \| remove <name> \| full-name <name> [full name] \| role <name> admin\|standard \| reset-password <name> \| autologin on\|off \| password` | `/etc/passwd`, `/etc/group`, `/etc/shadow`, the `[initial_session]` part of `/etc/greetd/config.toml` | see below |
 | Security | `karchy-settings-security status` (read only); saved passwords: `karchy-keyring status [--json] \| reset` | `/etc/pam.d`, `/etc/fido2`, the LUKS header; `~/.local/share/keyrings` | see below |
 | SSH & Git (section `ssh`) | `karchy-settings-ssh status \| authorized add\|remove ... \| key copy\|new \| agent on\|off` | `~/.ssh`, `~/.gitconfig` | see below |
-| About | none | read only | `karchy version`, `karchy channel` |
+| About | `/usr/lib/karchy/computer-name check <name>`; Rename this PC: `pkexec /usr/lib/karchy/computer-name set <name>` | `/etc/hostname` (through `hostnamectl hostname`), the `127.0.1.1` line of `/etc/hosts`; Avahi is restarted to announce `<name>.local` | `karchy version`, `karchy channel` |
 
 The valid settings and values for each command are in its header comment. Read it with `sed -n 1,60p /usr/share/karchy/bin/karchy-settings-<area>`.
 

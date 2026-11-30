@@ -20,6 +20,74 @@ ColumnLayout {
     rendererProc.running = true
   }
 
+  // Rename this PC (D-196): the name is checked by the root helper itself
+  // (no password for a name it would refuse), then set through pkexec.
+  readonly property string nameHelper: "/usr/lib/karchy/computer-name"
+  readonly property string computerName: {
+    for (var i = 0; i < facts.length; i++) if (facts[i].label === "Computer") return facts[i].value
+    return ""
+  }
+  readonly property bool wide: width >= Style.spacing.formWide
+  property bool renaming: false
+  property string nameError: ""
+  property string renameFailure: ""
+
+  function startRenaming() {
+    root.renaming = true
+    root.nameError = ""
+    root.renameFailure = ""
+    newName.text = root.computerName
+    Qt.callLater(function() { newName.forceActiveFocus(); newName.selectAll() })
+  }
+
+  function stopRenaming() {
+    root.renaming = false
+    root.nameError = ""
+    root.renameFailure = ""
+    Qt.callLater(function() { renameButton.forceActiveFocus() })
+  }
+
+  // The helper's sentence: its last line.
+  function sentence(text) {
+    var lines = String(text || "").split("\n").map(function(l) { return l.trim() }).filter(function(l) { return l !== "" })
+    return lines.length === 0 ? "" : lines[lines.length - 1]
+  }
+
+  function rename() {
+    if (renameAct.running) return
+    var name = newName.text.trim()
+    root.nameError = ""
+    root.renameFailure = ""
+    if (name === root.computerName) { root.stopRenaming(); return }
+    renameAct.start([root.nameHelper, "check", name], function(ok) {
+      if (!ok) {
+        root.nameError = root.sentence(renameAct.error) || "This name can't be used."
+        newName.forceActiveFocus()
+        return
+      }
+      Qt.callLater(function() {
+        renameAct.start(["pkexec", root.nameHelper, "set", name], function(done, out, cancelled) {
+          if (cancelled) return
+          if (!done) { root.renameFailure = root.sentence(renameAct.error); factsProc.running = true; return }
+          factsProc.running = true
+          root.stopRenaming()
+        })
+      })
+    })
+  }
+
+  NetworkAction { id: renameAct; polkit: true }
+
+  component FieldError: Text {
+    visible: text !== ""
+    Layout.fillWidth: true
+    textFormat: Text.PlainText
+    color: Commons.Color.status.error
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    wrapMode: Text.Wrap
+  }
+
   // What draws the desktop (karchy-hw-renderer): the GPU, or the processor
   // when no driver could be used.
   property var renderer: ({})
@@ -110,6 +178,16 @@ ColumnLayout {
       }
     }
 
+    // Windows' System › About has the same button (D-196).
+    Button {
+      id: renameButton
+      focusable: true
+      bordered: true
+      enabled: !root.renaming
+      text: "Rename this PC"
+      onClicked: root.startRenaming()
+    }
+
     // fastfetch in its own window: what the list above leaves out (uptime,
     // packages, disks, the local address, the desktop's parts).
     Button {
@@ -118,6 +196,81 @@ ColumnLayout {
       text: "More details…"
       accessibleName: "More details about this system, from fastfetch"
       onClicked: Quickshell.execDetached(["karchy-launch-about"])
+    }
+  }
+
+  Section {
+    visible: root.renaming
+    title: "Rename your PC"
+    contentSpacing: Style.spacing.xxl
+
+    GridLayout {
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      SettingsLabel { text: "Current name" }
+      Text {
+        Layout.fillWidth: true
+        Layout.minimumHeight: root.wide ? Style.spacing.controlHeight : 0
+        verticalAlignment: Text.AlignVCenter
+        textFormat: Text.PlainText
+        text: root.computerName
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        elide: Text.ElideRight
+      }
+
+      SettingsLabel { text: "New name" }
+      TextField {
+        id: newName
+        Layout.fillWidth: true
+        Layout.maximumWidth: Style.space(460)
+        Accessible.name: "New name for this PC"
+        enabled: !renameAct.running
+        onTextEdited: { root.nameError = ""; root.renameFailure = "" }
+        onAccepted: root.rename()
+      }
+
+      Item { visible: root.wide; implicitWidth: 1; implicitHeight: 1 }
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: "Use letters, numbers and hyphens, up to 63 characters."
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        wrapMode: Text.Wrap
+      }
+
+      Item { visible: root.wide && root.nameError !== ""; implicitWidth: 1; implicitHeight: 1 }
+      FieldError { text: root.nameError }
+    }
+
+    InlineMessage {
+      Layout.fillWidth: true
+      kind: "error"
+      text: root.renameFailure
+    }
+
+    RowLayout {
+      spacing: Style.spacing.controlGap
+      Button {
+        focusable: true
+        variant: "primary"
+        text: "Rename"
+        busy: renameAct.running
+        onClicked: root.rename()
+      }
+      Button {
+        focusable: true
+        bordered: true
+        text: "Cancel"
+        enabled: !renameAct.running
+        onClicked: root.stopRenaming()
+      }
     }
   }
 }
