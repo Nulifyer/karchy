@@ -73,6 +73,23 @@ QtObject {
     return ensureContrastToward(Util.mix(fg, bg, 0.45), fg, bg, 2.0)
   }
 
+  // The opacity at which `c` drawn over `surface` reaches `ratio` on it:
+  // `least` where that is already enough, and also where even the solid
+  // color falls short (it is then drawn on some other surface than this). A control's border is the text color at a theme's opacity; this is
+  // its floor, so the outline of a button or a field reads in every theme
+  // (WCAG asks 3:1 of what shows where a control is).
+  function alphaForContrast(c, surface, ratio, least) {
+    if (Util.contrast(Util.mix(c, surface, least), surface) >= ratio) return least
+    if (Util.contrast(c, surface) < ratio) return least
+    var lo = least, hi = 1
+    for (var i = 0; i < 10; i++) {
+      var m = (lo + hi) / 2
+      if (Util.contrast(Util.mix(c, surface, m), surface) >= ratio) hi = m
+      else lo = m
+    }
+    return hi
+  }
+
   // On the theme's own text and background, which every surface uses unless
   // its shell.toml section overrides them.
   readonly property color textSecondary: secondaryText(foreground, background)

@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import qs.Commons
+import qs.Commons as Commons
 import qs.Ui
 
 BarWidget {
@@ -300,6 +301,16 @@ BarWidget {
 
   readonly property real trailingGap: root.vertical ? 0 : Style.spaceReal(1.5)
 
+  // What the bar's text stands on: its own color, or, where the bar is clear
+  // or glassy and the text color was picked against the wallpaper, the end
+  // of the scale that color was picked against.
+  readonly property color barSurface: {
+    var bg = root.bar.background
+    if (bg.a >= 0.5) return Qt.rgba(bg.r, bg.g, bg.b, 1)
+    return Util.luminance(root.bar.barForeground) > 0.18 ? Qt.rgba(0, 0, 0, 1) : Qt.rgba(1, 1, 1, 1)
+  }
+  readonly property color emptyForeground: Commons.Color.secondaryText(root.bar.barForeground, root.barSurface)
+
   implicitWidth: grid.implicitWidth + trailingGap
   implicitHeight: grid.implicitHeight
 
@@ -332,7 +343,9 @@ BarWidget {
         bar: root.bar
         text: shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot))
         active: urgent
-        opacity: occupied || shown ? 1 : 0.5
+        // An empty workspace's number is quieter than a used one's and still
+        // text: 4.5:1 on the bar, where half opacity was 2.3:1 on a light one.
+        foreground: occupied || shown ? root.bar.barForeground : root.emptyForeground
         horizontalMargin: 6
         verticalPadding: 6
         fixedWidth: root.vertical ? root.barSize : Style.space(20)

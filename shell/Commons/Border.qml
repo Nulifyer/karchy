@@ -184,11 +184,23 @@ QtObject {
     return Style.normalStateColor(foreground, accent, urgent)
   }
 
-  function controlAlpha(prefix) {
+  // A control's outline is what shows where it is, so its opacity is the
+  // theme's or what 3:1 on the background takes, whichever is more (D-197):
+  // 0.4 of a light theme's text is 1.8:1.
+  readonly property real normalAlphaFloor: Commons.Color.alphaForContrast(
+    Style.normalStateColor(), Commons.Color.background, 3.0, Style.normalBorderAlpha)
+  readonly property real hoverAlphaFloor: Commons.Color.alphaForContrast(
+    Style.hoverStateColor(), Commons.Color.background, 3.0, Style.hoverBorderAlpha)
+
+  function controlAlpha(prefix, color) {
     if (prefix === "focus") return Style.focusBorderAlpha
-    if (prefix === "hover-cursor") return Style.hoverBorderAlpha
     if (prefix === "selected") return Style.selectedBorderAlpha
-    return Style.normalBorderAlpha
+    var hover = prefix === "hover-cursor"
+    // The page's own text color, as nearly every control passes: counted once.
+    if (!color || sameColor(color, hover ? Style.hoverStateColor() : Style.normalStateColor()))
+      return hover ? root.hoverAlphaFloor : root.normalAlphaFloor
+    return Commons.Color.alphaForContrast(color, Commons.Color.background, 3.0,
+      hover ? Style.hoverBorderAlpha : Style.normalBorderAlpha)
   }
 
   function controlFallbackWidth(prefix) {
@@ -218,10 +230,11 @@ QtObject {
 
   function controlSpec(state, foreground, accent, urgent) {
     var prefix = controlPrefix(state)
+    var base = controlColor(prefix, foreground, accent, urgent)
     var resolved = borderValue(
       Style.styleOverrides[prefix + "-border"],
-      controlColor(prefix, foreground, accent, urgent),
-      controlAlpha(prefix),
+      base,
+      controlAlpha(prefix, base),
       Style.styleOverrides[prefix + "-border-gradient"]
     )
 
