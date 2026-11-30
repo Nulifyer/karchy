@@ -176,4 +176,33 @@ eq(M.totalsText(true, 0, null), "Counting…")
 eq(M.totalsText(true, 0, { bytes: 2.4e6, files: 3, folders: 1, done: false }), "2.4 MB…")
 eq(M.containsText({ bytes: 0, files: 1, folders: 2, done: true }), "1 file, 2 folders")
 
+// A drive that is plugged in (D-208): the notification, and its actions.
+const plugged = M.driveNotice({ name: "PHOTOS", location: "/run/media/ann/PHOTOS", drive: "/dev/sdb", size: 16e9, ok: true })
+eq(plugged.headline, "“PHOTOS” is connected")
+eq(plugged.body, "A 16 GB drive. Select to open it in Files.")
+eq(plugged.actions.map(a => a.label), ["Open in Files", "Eject"])
+eq(plugged.actions[0].argv, ["karchy-files", "/run/media/ann/PHOTOS"])
+eq(plugged.actions[1].argv, ["karchy-shell", "karchy.drives", "eject", "/dev/sdb", "PHOTOS"])
+// The card's click is the first action: Open in Files.
+eq(M.noticeArgv(plugged).slice(0, 9), ["karchy-notification-send", "--app-name", "karchy-drives", "-u", "normal", "-g", "disk.usb", plugged.headline, plugged.body])
+eq(M.noticeArgv(plugged).slice(9, 13), ["--action", "Open in Files", "karchy-files", "/run/media/ann/PHOTOS"])
+// No drive to power off: only Open. No size: no size said.
+eq(M.driveNotice({ name: "X", location: "/m/X", ok: true }).actions.length, 1)
+eq(M.driveNotice({ name: "X", location: "/m/X", ok: true }).body, "Select to open it in Files.")
+// A canceled password says nothing; another failure says why.
+eq(M.driveNotice({ name: "SECRET", ok: false, error: "canceled" }), null)
+eq(M.driveNotice({ name: "SECRET", ok: false, error: "Not authorized" }).headline, "“SECRET” couldn't be opened")
+eq(M.driveNotice({ name: "SECRET", ok: false, error: "Not authorized" }).body, "Not authorized")
+// Eject: safe to remove, or what still has it open.
+eq(M.ejectNotice("PHOTOS", true, ""), { headline: "Safe to remove “PHOTOS”", body: "It can be unplugged now." })
+eq(M.ejectNotice("", true, "").headline, "Safe to remove the drive")
+eq(M.ejectNotice("PHOTOS", false, "PHOTOS is in use, so the disk was not ejected.\n").body, "PHOTOS is in use, so the disk was not ejected.")
+eq(M.ejectNotice("PHOTOS", false, "").body, "Close what has it open and try again.")
+// The unlock prompt, in Windows' words.
+eq(M.unlockWords({ name: "SECRET", retry: false, canRemember: true }),
+  { title: "SECRET", message: "Enter the password to unlock this drive.", error: "", remember: "Automatically unlock on this PC" })
+eq(M.unlockWords({ name: "", retry: true, canRemember: false }).error, "The password is incorrect. Try again.")
+eq(M.unlockWords({ name: "", retry: true, canRemember: false }).title, "Encrypted drive")
+eq(M.unlockWords({ name: "", retry: true, canRemember: false }).remember, "")
+
 console.log("files-model: ok")

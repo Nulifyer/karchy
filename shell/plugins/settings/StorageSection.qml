@@ -187,7 +187,7 @@ ColumnLayout {
     if (!place || place.state === "unreachable") return
     if (place.state === "open") Quickshell.execDetached(["xdg-open", place.target])
     else if (place.state === "mount") root.act("mount " + place.path, "", ["mount", place.path])
-    else if (place.state === "unlock") root.inTerminal(["karchy-settings-storage", "unlock", place.path])
+    else if (place.state === "unlock") root.unlock(place.path)
   }
 
   function loadStatus(text) {
@@ -249,6 +249,13 @@ ColumnLayout {
     Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation"].concat(words))
   }
 
+  // The password is asked in the shell's unlock prompt (Files' service,
+  // D-208), which says in a notification when the drive is open; without
+  // Files (no karchy-files package) it is udisks' prompt in a terminal.
+  function unlock(device) {
+    Quickshell.execDetached(["sh", "-c", 'karchy-shell karchy.drives unlock "$1" >/dev/null 2>&1 || exec karchy-launch-floating-terminal-with-presentation karchy-settings-storage unlock "$1"', "unlock", device])
+  }
+
   function measure(where) {
     root.act("measure", where, ["measure"], function() { statusQuery.request() })
   }
@@ -268,7 +275,7 @@ ColumnLayout {
       case "open": Quickshell.execDetached(["xdg-open", Model.mainMount(volume)]); break
       case "mount": root.act("mount " + volume.path, volume.path, ["mount", volume.path]); break
       case "unmount": root.act("unmount " + volume.path, volume.path, ["unmount", volume.path]); break
-      case "unlock": root.inTerminal(["karchy-settings-storage", "unlock", volume.path]); break
+      case "unlock": root.unlock(volume.path); break
       case "keep": root.act("keep " + volume.path, volume.path, ["keep", volume.path]); break
       case "unkeep":
         // Takes it out of /etc/fstab, so it asks first; the terminal then

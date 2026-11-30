@@ -62,9 +62,9 @@ bees deduplicates the system disk as `karchy-bees.service`, with limits set by t
 | --- | --- |
 | Mount or unmount one volume | `karchy-settings-storage mount <device>`, `unmount <device>` |
 | Unmount and power off a removable disk | `karchy-settings-storage eject <disk>` |
-| Unlock an encrypted volume | `karchy-settings-storage unlock <device>` (opens a terminal for the password) |
+| Unlock an encrypted volume | `karchy shell karchy.drives unlock <device>` (the shell's password prompt, then a notification; D-208). In a terminal: `karchy-settings-storage unlock <device>` |
 
-USB drives mount by themselves through udisks. Do not add fstab lines for removable drives.
+USB drives mount by themselves: the shell's Files service (`karchy-files`, D-208) mounts each drive udisks says to mount automatically when it is plugged in, says so in a notification ("“PHOTOS” is connected", with Open in Files and Eject), and asks for an encrypted one's password in its own prompt. Only the person whose session is on screen gets it mounted. udiskie is not used. Do not add fstab lines for removable drives.
 
 ## Kept mounts
 

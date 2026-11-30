@@ -6,7 +6,10 @@ import QtQuick
 // which Bus.qml answers while Files is the app that opens folders (Settings ›
 // Default apps); with another chosen, that one answers it.
 //
-// Bus.qml needs the karchy-files package's Karchy.Files module. Without it
+// And drives that are plugged in (PluggedDrives.qml, D-208): opened, said in
+// a notification, and an encrypted one's password asked.
+//
+// Both need the karchy-files package's Karchy.Files module. Without it
 // this loads nothing and says nothing.
 Item {
   id: root
@@ -20,6 +23,12 @@ Item {
     onLoaded: item.shell = Qt.binding(function() { return root.shell })
   }
 
+  Loader {
+    id: drives
+    active: false
+    source: "PluggedDrives.qml"
+  }
+
   Component.onCompleted: {
     try {
       Qt.createQmlObject("import QtQml; import Karchy.Files; QtObject {}", root, "probe").destroy()
@@ -27,5 +36,6 @@ Item {
       return
     }
     loader.active = true
+    drives.active = true
   }
 }

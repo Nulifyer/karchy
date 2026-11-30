@@ -65,8 +65,12 @@ QtObject {
     if (!place || place.state === "unreachable") return
     if (place.state === "open") { root.opened(place.target); return }
     if (place.gio) { root.mounting = place.path; root.mountingVolume = place.name; Mounts.mountVolume(place.name); return }
+    // The password is asked in the shell's unlock prompt (PluggedDrives),
+    // and the drive opens here once it is unlocked.
     if (place.state === "unlock") {
-      Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-settings-storage", "unlock", place.path])
+      root.mounting = place.path
+      root.unlocking = place.path
+      AutoMount.unlock(place.path)
       return
     }
     root.mounting = place.path
@@ -88,6 +92,20 @@ QtObject {
       ? ["karchy-settings-storage", "eject", disk.path]
       : ["karchy-settings-storage", "unmount", place.path]
     ejectProc.running = true
+  }
+
+  // The encrypted volume being unlocked ("/dev/sdb1").
+  property string unlocking: ""
+  property Connections unlocks: Connections {
+    target: AutoMount
+    function onMounted(result) {
+      if (result.plugged || result.device !== root.unlocking) return
+      root.unlocking = ""
+      root.mounting = ""
+      root.refresh()
+      if (result.ok) root.opened(result.location)
+      else if (result.error !== "canceled") root.failed(result.error)
+    }
   }
 
   property Connections mounts: Connections {

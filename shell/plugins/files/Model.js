@@ -401,6 +401,50 @@ function openAction(e) {
   return "open"
 }
 
+// A drive that is plugged in (D-208): the notification that says it was
+// opened, as Windows names "USB Drive (E:)", or why it wasn't. Its card
+// opens the drive in Files; Eject is the other action. `result` is
+// AutoMount's: { name, location, drive, size, ok, error }. Null when there
+// is nothing to say (the person canceled the password).
+function driveNotice(result) {
+  var quoted = result.name ? "“" + result.name + "”" : "The drive"
+  if (!result.ok) {
+    if (result.error === "canceled") return null
+    return { headline: quoted + " couldn't be opened", body: String(result.error || ""), actions: [] }
+  }
+  var size = result.size > 0 ? "A " + Format.bytes(result.size) + " drive. " : ""
+  var actions = [{ label: "Open in Files", argv: ["karchy-files", result.location] }]
+  if (result.drive) actions.push({ label: "Eject", argv: ["karchy-shell", "karchy.drives", "eject", result.drive, String(result.name || "")] })
+  return { headline: quoted + " is connected", body: size + "Select to open it in Files.", actions: actions }
+}
+
+// The notification after Eject: Windows' "Safe to remove hardware", or what
+// still has it open.
+function ejectNotice(name, ok, error) {
+  var quoted = name ? "“" + name + "”" : "The drive"
+  if (ok) return { headline: "Safe to remove " + (name ? quoted : "the drive"), body: "It can be unplugged now." }
+  return { headline: quoted + " wasn't ejected", body: String(error || "").trim() || "Close what has it open and try again." }
+}
+
+// karchy-notification-send's arguments for a notice: shown as it comes
+// (normal urgency; a low one goes straight to the Silent list).
+function noticeArgv(notice) {
+  var argv = ["karchy-notification-send", "--app-name", "karchy-drives", "-u", "normal", "-g", "disk.usb", notice.headline, notice.body]
+  ;(notice.actions || []).forEach(function(a) { argv = argv.concat(["--action", a.label]).concat(a.argv) })
+  return argv
+}
+
+// The unlock prompt for an encrypted drive, in Windows' words for a
+// BitLocker drive.
+function unlockWords(question) {
+  return {
+    title: String(question.name || "") || "Encrypted drive",
+    message: "Enter the password to unlock this drive.",
+    error: question.retry ? "The password is incorrect. Try again." : "",
+    remember: question.canRemember ? "Automatically unlock on this PC" : ""
+  }
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     drives: drives, trash: trash, isServer: isServer, glyphName: glyphName, number: number, countText: countText,
@@ -411,6 +455,7 @@ if (typeof module !== "undefined") {
     driveOf: driveOf, driveGone: driveGone,
     pickerWords: pickerWords, pickerStart: pickerStart, pickerNameText: pickerNameText, pickerNames: pickerNames,
     pickerTarget: pickerTarget, pickerFilterOptions: pickerFilterOptions,
+    driveNotice: driveNotice, ejectNotice: ejectNotice, noticeArgv: noticeArgv, unlockWords: unlockWords,
     appActions: appActions, accessOf: accessOf, accessOptions: accessOptions, withAccess: withAccess,
     withRun: withRun, totalsText: totalsText, containsText: containsText, typeLine: typeLine, openAction: openAction
   }

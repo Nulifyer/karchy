@@ -36,6 +36,7 @@ qt_add_qml_module(karchyfiles
     src/fileinfo.h src/fileinfo.cpp
     src/filemanagerbus.h src/filemanagerbus.cpp
     src/filepicker.h src/filepicker.cpp
+    src/automount.h src/automount.cpp
 )
 
 # GLib's headers use `signals` as a name; Qt's keywords stay off.
