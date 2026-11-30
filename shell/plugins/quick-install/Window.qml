@@ -639,12 +639,10 @@ Item {
             }
             Text {
               Layout.fillWidth: true
-              text: root.countsText.toUpperCase()
+              text: root.countsText
               color: Commons.Color.textSecondary
               font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              font.bold: true
-              font.letterSpacing: Style.font.labelSpacing
+              font.pixelSize: Style.font.bodySmall
               elide: Text.ElideRight
             }
           }

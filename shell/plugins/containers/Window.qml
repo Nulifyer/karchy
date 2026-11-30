@@ -403,12 +403,10 @@ Item {
             Text {
               visible: root.engine !== ""
               Layout.fillWidth: true
-              text: root.engineLine.toUpperCase()
+              text: root.engineLine
               color: root.runningCount > 0 ? Commons.Color.status.success : Commons.Color.textSecondary
               font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              font.bold: true
-              font.letterSpacing: Style.font.labelSpacing
+              font.pixelSize: Style.font.bodySmall
               elide: Text.ElideRight
             }
             // Both engines: which one this is, and why.

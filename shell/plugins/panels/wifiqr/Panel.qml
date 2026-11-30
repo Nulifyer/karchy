@@ -253,7 +253,7 @@ Item {
 
           Text {
             textFormat: Text.PlainText
-            text: (root.ssid || "Wi-Fi").toUpperCase()
+            text: root.ssid || "Wi-Fi"
             color: root.onScrimDim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption

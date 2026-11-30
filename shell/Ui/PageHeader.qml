@@ -4,7 +4,7 @@ import qs.Commons
 import qs.Commons as Commons
 
 // The top of a window page (Settings sections, the Containers and VMs
-// windows): the page title, an optional caps status under it (two lines at
+// windows): the page title, an optional status line under it (two lines at
 // most), an optional icon before it and trailing controls after it.
 //
 //   PageHeader {
@@ -115,12 +115,10 @@ Item {
           visible: root.status !== ""
           Layout.fillWidth: true
           textFormat: Text.PlainText
-          text: root.status.toUpperCase()
+          text: root.status
           color: root.statusColor
           font.family: Style.font.family
-          font.pixelSize: Style.font.caption
-          font.bold: true
-          font.letterSpacing: Style.font.labelSpacing
+          font.pixelSize: Style.font.bodySmall
           wrapMode: Text.Wrap
           maximumLineCount: 2
           elide: Text.ElideRight

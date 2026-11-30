@@ -392,7 +392,8 @@ QtObject {
     // Type roles (docs/architecture.md, "Shell design foundations"):
     // pageTitle = heading bold, one per view; title = title bold; body;
     // secondary = bodySmall in Color.secondaryText; label = caption bold caps
-    // with `labelSpacing`, for section headers and hero status lines.
+    // with `labelSpacing`, for section headers. A status line (a page header's, a
+    // panel hero's) is the secondary role, written as a sentence.
     // Nothing people read is smaller than caption, 11px at the default size.
     readonly property int caption:      root.fontToken("caption",       root.fontPx(0.917))   // 11
     readonly property int bodySmall:    root.fontToken("body-small",    root.fontPx(0.917))   // 11

@@ -2,8 +2,8 @@ import QtQuick
 import qs.Commons
 import qs.Commons as Commons
 
-// The top of a bar panel: a large icon, the panel's title, a caps status
-// line ("2 RUNNING", "CONNECTED") and an optional control on the trailing
+// The top of a bar panel: a large icon, the panel's title, a status line
+// as written ("2 running", "Connected") and an optional control on the trailing
 // edge (a master switch, the battery percentage).
 //
 //   PanelHero {
@@ -126,13 +126,11 @@ Item {
       id: metaText
       textFormat: Text.PlainText
       width: parent.width
-      text: root.meta.toUpperCase()
+      text: root.meta
       visible: text !== ""
       color: root.metaColor
       font.family: root.fontFamily
-      font.pixelSize: Style.font.caption
-      font.bold: true
-      font.letterSpacing: Style.font.labelSpacing
+      font.pixelSize: Style.font.bodySmall
       elide: Text.ElideRight
     }
   }
