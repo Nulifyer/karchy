@@ -375,6 +375,21 @@ Item {
     armBlankTimer()
   }
 
+  // This session is on screen again after someone switched to another
+  // console or another person's desktop (karchy-session-lock-watch). Hyprland
+  // shows the last frame it drew before the switch, which is the desktop
+  // when the session locked while away, until something redraws: so the lock
+  // screen comes up, the screen on, and Hyprland draws everything again
+  // (D-198).
+  property bool redrawAfterWake: false
+  function returnToSession() {
+    if (!currentlyLocked()) return
+    logEvent("session-on-screen-again")
+    // The redraw follows the screen coming on (wakeProcess).
+    redrawAfterWake = true
+    runWake()
+  }
+
   function runWake() {
     hideSaver()
     screenDark = false
@@ -916,6 +931,13 @@ Item {
   Process {
     id: wakeProcess
     command: ["bash", "-c", "karchy-system-wake"]
+    onExited: if (root.redrawAfterWake) redrawProcess.running = true
+  }
+
+  Process {
+    id: redrawProcess
+    command: ["hyprctl", "dispatch", "hl.dsp.force_renderer_reload()"]
+    onRunningChanged: if (running) root.redrawAfterWake = false
   }
 
   Process {
@@ -1072,6 +1094,12 @@ Item {
       if (!root.currentlyLocked() && !root.beginLock()) return "failed"
       // karchy-system-sleep-lock asks for the lock before every suspend.
       root.watchForSleep()
+      return "ok"
+    }
+
+    // karchy-session-lock-watch: this session is the active one again.
+    function returned(): string {
+      root.returnToSession()
       return "ok"
     }
 

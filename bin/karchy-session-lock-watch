@@ -12,6 +12,10 @@
 #   - logind asks it to lock (`loginctl lock-session`, `lock-sessions`), or
 #   - the session stops being the active one: Ctrl+Alt+F<n> to another
 #     console or another person's desktop.
+# When the session is the active one again, a locked screen comes up with
+# its password field and Hyprland draws it afresh (karchy-shell lock
+# returned): Hyprland would otherwise show its last frame from before the
+# switch, the desktop.
 # It reacts to logind's D-Bus signals (gdbus monitor), never polls. Run by
 # karchy-session-lock-watch.service in each session.
 #
@@ -57,5 +61,6 @@ while IFS= read -r line; do
   case $line in
     *": org.freedesktop.login1.Session.Lock ()"*) lock "logind asked" ;;
     *"PropertiesChanged ('org.freedesktop.login1.Session', {"*"'Active': <false>"*) lock "another session is on screen" ;;
+    *"PropertiesChanged ('org.freedesktop.login1.Session', {"*"'Active': <true>"*) karchy-shell -q lock returned ;;
   esac
 done < <(exec gdbus monitor --system --dest org.freedesktop.login1 --object-path "$path")
