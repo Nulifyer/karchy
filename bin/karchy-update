@@ -746,17 +746,26 @@ fi
 # Asked again after the upgrade, without waiting for the plan: the release
 # just installed may have retired a package (its list and the dropped
 # dependency both arrive with it), and the plan read the old list.
-mapfile -t removable < <(karchy-package-retire removable 2>/dev/null || true)
-if ((${#removable[@]} > 0)); then
+# Asked again after each removal: a retired package that only another
+# retired one needed (thunar, under thunar-archive-plugin) can go once that
+# one has.
+removed=()
+for _round in 1 2 3; do
+  mapfile -t removable < <(karchy-package-retire removable 2>/dev/null || true)
+  ((${#removable[@]} > 0)) || break
   if sudo pacman --color auto -Rn --noconfirm -- "${removable[@]}"; then
-    good "Removed what karchy no longer uses: ${removable[*]}"
+    removed+=("${removable[@]}")
   else
     warn "Couldn't remove ${removable[*]}; the next update tries again"
+    break
   fi
+done
+if ((${#removed[@]} > 0)); then
+  good "Removed what karchy no longer uses: ${removed[*]}"
 fi
 if ((${#retire_remove[@]} > 0)); then
   for name in "${retire_remove[@]}"; do
-    printf '%s\n' "${removable[@]:-}" | grep -qxF -- "$name" && continue
+    printf '%s\n' "${removed[@]:-}" | grep -qxF -- "$name" && continue
     pacman -Qq -- "$name" >/dev/null 2>&1 && note "$name stays: another installed package still needs it"
   done
 fi
