@@ -472,13 +472,16 @@ void FileOps::finished(Job *job) {
   QPointer<FileOps> guard(this);
   QMetaObject::invokeMethod(qApp, [guard, this, id = job->id] {
     if (!guard) return;
-    for (auto &j : m_jobs) {
-      if (j->id != id) continue;
-      bool ok;
+    for (const auto &found : std::as_const(m_jobs)) {
+      if (found->id != id) continue;
+      // Held here: a jobFinished handler may start a job, and m_jobs grows.
+      const std::shared_ptr<Job> j = found;
+      bool ok, canceled;
       QString message;
       {
         QMutexLocker l(&j->mutex);
         ok = j->state == "done";
+        canceled = j->state == "canceled";
         message = j->message;
       }
       if (ok && !j->undoKind.isEmpty() && !j->undoPairs.isEmpty()) {
@@ -490,7 +493,7 @@ void FileOps::finished(Job *job) {
       Q_EMIT jobFinished(id, ok, message, j->touched);
       // A job that went as asked leaves nothing to look at; one that failed
       // stays until dismissed.
-      if (ok || j->state == "canceled") dismiss(id);
+      if (ok || canceled) dismiss(id);
       break;
     }
   }, Qt::QueuedConnection);
