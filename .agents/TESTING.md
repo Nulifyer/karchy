@@ -13,7 +13,7 @@ Environment: QEMU/KVM on this host, UEFI (OVMF), virtio-gpu with 3D (virgl), and
 
 - [ ] From the stock Arch ISO, the karchy installer form runs an unattended install with no other manual steps.
 - [ ] After reboot: the LUKS text prompt, then greetd auto-login, then Hyprland with the Omarchy shell bar.
-- [ ] Super+Return opens foot, Super+E opens Thunar, Super+Space opens the menu, and Alt+F4 closes a window.
+- [ ] Super+Return opens foot, Super+E opens Files, Super+Space opens the menu, and Alt+F4 closes a window.
 - [ ] Super+L locks and unlocking works; Super+Escape opens the power menu.
 - [ ] Print and Super+Shift+S take screenshots.
 - [ ] A notification and a polkit password prompt both appear.
@@ -166,7 +166,7 @@ Framework 13 AMD (commands and pass criteria for most lines: `.agents/research/p
 - s2idle reaches hardware sleep: on battery, `systemctl suspend`, wait 10 minutes, wake; `cat /sys/power/suspend_stats/last_hw_sleep` is close to 600000000.
 - Power profiles: each profile in the power panel changes `energy_performance_preference`; `powerprofilesctl list-actions` shows `amdgpu_panel_power` disabled.
 - bees follows the charger: `systemctl is-active karchy-bees` is active on AC, inactive 10 seconds after unplugging, active again when plugged in.
-- Plug in a USB stick: a notification appears and Thunar shows it; eject it. Plug in a phone: Thunar shows its storage (MTP).
+- Plug in a USB stick: a notification appears and Files shows it under Drives; eject it. Plug in a phone: Files shows its storage (MTP).
 - External monitor: plug, unplug, mirror, close the lid, undock while asleep.
 - Start one app that adds itself to autostart; log out and in: it starts and shows in the tray.
 - After the snapshot boot above, make the snapshot permanent with `sudo limine-snapper-restore` (`docs/recovery.md`) and reboot: a package installed after the snapshot is gone and the system boots.
@@ -212,7 +212,7 @@ Framework 13 AMD (commands and pass criteria for most lines: `.agents/research/p
   - Critical battery: "Critical battery level" 4% and back to 3%: `/etc/UPower/UPower.conf.d/60-karchy-settings.conf` appears and goes, no password is asked, `systemctl status upower` shows a fresh start each time, and the battery in the bar keeps its reading and its "on battery" state through it, with no new battery warning and no change of power mode or brightness. "Critical battery action" Shut down: `busctl call org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower GetCriticalAction` says `PowerOff`; back to Hibernate: `Hibernate`. The page refuses "Critical battery at" 5% with the second warning at 5% (it is not in the list), and `karchy-settings-power set criticalBattery.level 5` says why.
   - The level itself, once: with "Low battery warning" 30%, "Second warning" 25% and "Critical battery level" 20% (`karchy-settings-power set battery.low 30`, `battery.critical 25`, `criticalBattery.level 20`) on a battery just above 20%, run on battery: about 20 s after 20% it hibernates and resumes with the session. Put the three back.
 - Stay Awake on: the screen stays on past the idle times; off: it locks again. Do Not Disturb on: a chat notification stays off screen.
-- Sleep with a share open: open a NAS share in Thunar, play a file from it in mpv, close the lid on Wi-Fi: it sleeps, and the share opens again after wake. After wake, `ip -4 addr` shows an address.
+- Sleep with a share open: open a NAS share in Files, play a file from it in mpv, close the lid on Wi-Fi: it sleeps, and the share opens again after wake. After wake, `ip -4 addr` shows an address.
 - Disk warnings: `sudo smartd -q onecheck` with `-M test` appended to the DEVICESCAN line in `/etc/smartd.conf` shows a "Disk warning test" notification per disk.
 - Share a whole screen and a single window from a call in Brave; the picker lists both.
 - Steam at the panel's scale is neither tiny nor blurry; one Proton game runs, and the screen doesn't lock while it is fullscreen.

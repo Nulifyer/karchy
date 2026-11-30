@@ -5,8 +5,8 @@
 """Default applications for karchy Settings (D-37).
 
 karchy's defaults live in /etc/xdg/mimeapps.list. Choices made here go into
-~/.config/mimeapps.list through xdg-mime, the same file Thunar's "Set Default
-Application" writes, so the two always agree. The terminal is the first entry
+~/.config/mimeapps.list through xdg-mime, the same file Files' Open with ›
+Always writes, so the two always agree. The terminal is the first entry
 of ~/.config/xdg-terminals.list, which xdg-terminal-exec reads.
 
   status                    JSON: for each role, the current default and the

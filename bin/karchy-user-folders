@@ -26,11 +26,11 @@ if [[ $desktop != "$HOME" ]]; then
   rmdir "$desktop" 2>/dev/null || true
 fi
 
-# Starter files for the file manager's Create Document: Text File and
-# Markdown Document. Only into an empty Templates folder.
+# Starter files for the file manager's New menu: Text File and Markdown
+# Document. Only into an empty Templates folder.
 templates=$(xdg-user-dir TEMPLATES)
 if [[ $templates != "$HOME" && -d $templates && -z $(ls -A "$templates") ]]; then
-  cp -n "${KARCHY_PATH:-/usr/share/karchy}/default/thunar/templates/"* "$templates/" || true
+  cp -n "${KARCHY_PATH:-/usr/share/karchy}/default/templates/"* "$templates/" || true
 fi
 
 mkdir -p "${bookmarks%/*}"

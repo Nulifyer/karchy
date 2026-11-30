@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Run a file action from Thunar's right-click menu (copy path, wallpaper)
+# karchy:summary=Run a file action from the file manager's right-click menu (copy path, wallpaper)
 # karchy:args=copy-path <file>... | wallpaper <image>
 # karchy:hidden=true
 

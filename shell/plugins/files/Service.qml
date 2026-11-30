@@ -4,7 +4,7 @@ import QtQuick
 // in folder", an editor's "Reveal in file manager", the desktop portal's
 // OpenDirectory. They call org.freedesktop.FileManager1 on the session bus,
 // which Bus.qml answers while Files is the app that opens folders (Settings ›
-// Default apps); with Thunar chosen, Thunar answers it as before.
+// Default apps); with another chosen, that one answers it.
 //
 // Bus.qml needs the karchy-files package's Karchy.Files module. Without it
 // this loads nothing and says nothing.

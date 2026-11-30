@@ -16,8 +16,6 @@ hl.on("hyprland.start", function()
   -- session's bus: the theme applied at install could not set them. Applying
   -- them at each login keeps GTK apps matching the current theme.
   hl.exec_cmd("karchy-theme-set-gnome")
-  -- karchy's Thunar right-click actions, merged beside the user's own (D-36).
-  hl.exec_cmd("karchy-thunar-actions")
   -- Once, at the first login: Downloads, Projects, Pictures and Videos in the
   -- file manager's sidebar, Desktop pointed at home, and starter templates.
   hl.exec_cmd("karchy-user-folders")

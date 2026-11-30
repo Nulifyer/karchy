@@ -1,6 +1,6 @@
 # karchy default apps (D-37). Your choices in ~/.config/mimeapps.list win.
 [Default Applications]
-inode/directory=thunar.desktop
+inode/directory=karchy-files.desktop
 image/png=imv.desktop
 image/jpeg=imv.desktop
 image/webp=imv.desktop

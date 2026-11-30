@@ -74,7 +74,7 @@ Super+Ctrl+V opens the history of what was copied: text, images and file copies.
 | Key | Action | Tag |
 |---|---|---|
 | Super+Return | Terminal (foot) | [O] |
-| Super+E | File manager (Thunar) | [New] (Omarchy: Super+Shift+F) |
+| Super+E | File manager (Files) | [New] (Omarchy: Super+Shift+F) |
 | Ctrl+Alt+P | Project picker (only while the karchy-project-picker package is installed) | [New] |
 
 ## Capture

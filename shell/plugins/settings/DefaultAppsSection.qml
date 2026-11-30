@@ -7,7 +7,7 @@ import qs.Commons as Commons
 import qs.Ui
 
 // Settings › Default apps (D-37), through karchy-settings-default-apps. Writes
-// ~/.config/mimeapps.list, the same file Thunar's "Set Default Application"
+// ~/.config/mimeapps.list, the same file Files' Open with › Always
 // uses, so both always agree.
 ColumnLayout {
   id: root
@@ -55,7 +55,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Default apps"
-    explanation: "What opens links and files. Thunar's \"Set Default Application\" changes the same list, mimeapps.list."
+    explanation: "What opens links and files. Open with › Always in Files changes the same list, mimeapps.list."
     ConfigFileLink { closes: root.settings; file: ".config/mimeapps.list" }
   }
 

@@ -172,9 +172,6 @@ pacman_free() {
 
 refresh_window() {
   command -v karchy-shell >/dev/null && karchy-shell -q shell call karchy.quick-install finished "" >/dev/null 2>&1
-  # Thunar's right-click actions follow what is installed (Open in VS Code,
-  # Disktree, LocalSend).
-  command -v karchy-thunar-actions >/dev/null && karchy-thunar-actions >/dev/null 2>&1
   # A code editor installed just now (VS Code, VSCodium, Cursor) gets the
   # generated "Karchy" color theme without waiting for a theme switch (D-88).
   command -v karchy-theme-set-vscode >/dev/null && karchy-theme-set-vscode >/dev/null 2>&1

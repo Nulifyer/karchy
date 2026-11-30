@@ -7,8 +7,8 @@
 # Files is a shell window (shell/plugins/files) on the Karchy.Files module,
 # which the karchy-files package builds from native/files. Each folder given
 # opens in a window of its own, as Explorer and Thunar do; a file opens its
-# folder with the file selected. Without that package this opens the default
-# file manager instead, so nothing that calls it is left with no window.
+# folder with the file selected. karchy-desktop depends on that package; a
+# checkout's shell can name a module built elsewhere in QML_IMPORT_PATH.
 
 set -euo pipefail
 
@@ -22,7 +22,8 @@ module_found() {
 }
 
 if ! module_found; then
-  exec setsid uwsm-app -- thunar.desktop "${@:-$HOME}"
+  echo "karchy-files: the Karchy.Files module isn't installed (the karchy-files package)" >&2
+  exit 1
 fi
 
 open_one() {

@@ -9,6 +9,11 @@
 # default and karchy never turned them on.
 thunar-volman
 
+# v0.1.0-rc.21: Files is karchy's file manager (D-201). A Thunar the person
+# installed themselves stays.
+thunar
+thunar-archive-plugin
+
 # v0.1.0-rc.14: the VPN is part of karchy-settings (D-156); karchy-vpn is the
 # empty package the add-on became, marked as a dependency by a migration.
 karchy-vpn

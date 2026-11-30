@@ -3,7 +3,8 @@
 # (folder listings read off the drawing thread, copies and moves with
 # progress and undo, the file clipboard, GIO mounts for network shares and
 # phones, thumbnails), and the Files launcher entry. The window itself ships
-# with karchy's shell; `karchy-files` opens Thunar while this isn't installed.
+# with karchy's shell. karchy-desktop depends on it: Files is karchy's file
+# manager (D-201).
 #
 # It uses only Qt's public API and GIO, so a Qt 6 update doesn't need a
 # rebuild (docs/maintenance.md).

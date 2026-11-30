@@ -10731,7 +10731,7 @@
         "du"
       ],
       "setup": {
-        "note": "Right-click a folder in Thunar and choose Open in Disktree."
+        "note": "Right-click a folder in Files and choose Open in Disktree."
       }
     },
     {
@@ -11502,14 +11502,12 @@
       "name": "Thunar",
       "category": "utilities",
       "group": "files",
-      "description": "The file manager",
+      "description": "Xfce's file manager",
       "icon": "thunar",
       "packages": [
         "thunar"
       ],
       "source": "arch",
-      "default": true,
-      "required": "the desktop opens folders, drives and downloads in it",
       "keywords": [
         "files",
         "file manager"
@@ -11586,7 +11584,7 @@
       ],
       "source": "arch",
       "default": true,
-      "required": "Thunar's Extract and Compress menu items use it",
+      "required": "Files' Extract and Compress menu items use it",
       "keywords": [
         "zip",
         "archive",
