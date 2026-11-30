@@ -206,15 +206,17 @@ function historyRelease(update) {
   return pair.tails ? null : { old: pair.old, next: pair.next }
 }
 
-// The line beside an update's date: "karchy 0.1.0rc18 → 0.1.0rc19 · 43
+// The line beside an update's date: "karchy 0.1.0rc18 to 0.1.0rc19 · 43
 // packages", the release only when it changed, and not at all where the
 // row has no room for it (`brief`): the opened row's package list has it.
+// "to" in words: an arrow in running text is drawn by the text font and
+// changes with it (tools/icon-check).
 function historySummary(update, brief) {
   var parts = []
   var release = historyRelease(update)
   // The system went back to before it (a snapshot restored).
   if (update.undone === true) parts.push("Undone")
-  if (release && !brief) parts.push("karchy " + release.old + " → " + release.next)
+  if (release && !brief) parts.push("karchy " + release.old + " to " + release.next)
   parts.push(plural(update.packages.length, "package", "packages"))
   return statusLine(parts)
 }

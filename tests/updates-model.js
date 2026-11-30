@@ -60,7 +60,7 @@ assert.strictEqual(M.historyDate(update.time, at(25, 23.9)), "Today, 23:33")
 assert.strictEqual(M.historyDate(update.time, at(26, 1)), "Yesterday, 23:33")
 assert.strictEqual(M.historyDate(update.time, at(29, 12)), "25 Nov 2026, 23:33")
 // The release only when it changed; two dev builds of one commit didn't.
-assert.strictEqual(M.historySummary(update), "karchy\u00a00.1.0rc18\u00a0→\u00a00.1.0rc19\u00a0· 4\u00a0packages")
+assert.strictEqual(M.historySummary(update), "karchy\u00a00.1.0rc18\u00a0to\u00a00.1.0rc19\u00a0· 4\u00a0packages")
 assert.strictEqual(M.historySummary(update, true), "4\u00a0packages")
 assert.strictEqual(M.historyRelease({ karchy: { before: "0.1.0rc19", after: "0.1.0rc19" } }), null)
 assert.strictEqual(M.historyRelease({ karchy: { before: "", after: "0.1.0rc19" } }), null)
