@@ -163,7 +163,7 @@ all_names() {
 }
 
 human() {
-  numfmt --to=iec-i --suffix=B "${1:-0}" 2>/dev/null || echo "$1"
+  karchy-format-size --memory "${1:-0}" 2>/dev/null || echo "$1"
 }
 
 cmd_list() {

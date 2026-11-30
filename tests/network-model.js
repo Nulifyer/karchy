@@ -1,7 +1,7 @@
 // The network panel's model: the internet through a VPN, and a WireGuard
 // tunnel's health. Usage: node tests/network-model.js "$PWD"
 const assert = require("assert")
-const M = require(process.argv[2] + "/shell/plugins/panels/network/Model.js")
+const M = require("./lib/qml-js.js").load(process.argv[2] + "/shell/plugins/panels/network/Model.js")
 const eq = (a, b) => assert.deepStrictEqual(a, b)
 const vpn = state => M.parseVpnStatus(JSON.stringify({ mode: "auto", state, reason: "", network: { trusted: false } }))
 const none = M.parseVpnStatus("")
@@ -63,7 +63,7 @@ eq(M.wireguardHealthText(M.wireguardHealth(peer, 1200)), "The server stopped ans
 eq(M.wireguardHealthText({ state: "unknown" }), "")
 eq(M.formatAge(2), "just now"); eq(M.formatAge(59), "59 s ago"); eq(M.formatAge(3599), "59 min ago")
 eq(M.formatAge(7200), "2 h ago"); eq(M.formatAge(200000), "2 days ago")
-eq(M.formatBytes(0), "0 B"); eq(M.formatBytes(999), "999 B"); eq(M.formatBytes(1234567), "1.23 MB")
+eq(M.formatBytes(0), "0 B"); eq(M.formatBytes(999), "999 B"); eq(M.formatBytes(1234567), "1.2 MB")
 eq(M.formatBytes(1e9), "1 GB"); eq(M.formatBytes(-1), ""); eq(M.formatBytes("x"), "")
 // The VPN's line says why it isn't up, where the VPN could tell.
 const why = (state, reason) => M.vpnStatusLine(M.parseVpnStatus(JSON.stringify({ mode: "on", state, reason, network: { trusted: true } })))

@@ -99,6 +99,13 @@ Item {
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
 
+  // A news post's "2026-11-20" as the short date.
+  function newsDate(day) {
+    var parts = String(day || "").split("-")
+    if (parts.length !== 3) return String(day || "")
+    return Commons.I18n.shortDate(new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2])))
+  }
+
   function check() {
     // During an update the list is what it is installing.
     if (planProc.running || root.updating) return
@@ -391,7 +398,7 @@ Item {
           if (root.updating) parts.push("installing…")
           else if (root.checking) parts.push("checking…")
           else if (root.hasError) parts.push("couldn't check")
-          else if (root.plan && root.plan.checked) parts.push("checked " + Model.ago(root.plan.checked, root.now))
+          else if (root.plan && root.plan.checked) parts.push("checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
           return Model.statusLine(parts)
         }
         explanation: "Install runs karchy update in a terminal: it asks for your password once, takes a snapshot before and after (both appear in the boot menu), lets you review AUR build files, and offers a restart when the kernel or drivers changed. This window shows how it is going."
@@ -455,7 +462,7 @@ Item {
             kind: "error"
             text: !root.hasError ? ""
               : root.checkError.error + (root.total > 0 && root.plan.checked
-                ? " The list below is from the check " + Model.ago(root.plan.checked, root.now) + "." : "")
+                ? " The list below is from the check " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate) + "." : "")
             details: root.hasError ? root.checkError.details : ""
           }
 
@@ -477,7 +484,7 @@ Item {
             centered: true
             iconName: "update"
             title: "Everything is up to date"
-            body: root.plan && root.plan.checked ? "Checked " + Model.ago(root.plan.checked, root.now) + ". karchy checks by itself every 6 hours." : ""
+            body: root.plan && root.plan.checked ? "Checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate) + ". karchy checks by itself every 6 hours." : ""
           }
 
           // Arch's own announcements: some ask for a manual step before or
@@ -497,7 +504,7 @@ Item {
               delegate: ChangeRow {
                 required property var modelData
                 name: modelData.title
-                detail: modelData.date
+                detail: root.newsDate(modelData.date)
               }
             }
           }

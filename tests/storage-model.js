@@ -1,12 +1,12 @@
 // Settings › Storage's sums and words. Usage: node tests/storage-model.js "$PWD"
 const assert = require("assert")
-const M = require(process.argv[2] + "/shell/plugins/settings/StorageModel.js")
+const M = require("./lib/qml-js.js").load(process.argv[2] + "/shell/plugins/settings/StorageModel.js")
 const eq = (a, b) => assert.deepStrictEqual(a, b)
 const GB = 1e9, MB = 1e6
 
 // Sizes: decimal units, three significant digits, no trailing zeros.
 eq(M.bytes(0), "0 B"); eq(M.bytes(999), "999 B"); eq(M.bytes(1000), "1 kB")
-eq(M.bytes(1.21e12), "1.21 TB"); eq(M.bytes(819e9), "819 GB"); eq(M.bytes(70.34e9), "70.3 GB")
+eq(M.bytes(1.21e12), "1.2 TB"); eq(M.bytes(819e9), "819 GB"); eq(M.bytes(70.34e9), "70.3 GB")
 eq(M.bytes(2.6e9), "2.6 GB"); eq(M.bytes(4e9), "4 GB"); eq(M.bytes(999.6e6), "1 GB"); eq(M.bytes(727e6), "727 MB")
 eq(M.bytes(-1), ""); eq(M.bytes("x"), ""); eq(M.bytes(null), "0 B")
 eq(M.diskSize(1000204886016), "1 TB"); eq(M.diskSize(42949672960), "43 GB"); eq(M.diskSize(4000787030016), "4 TB")
@@ -49,8 +49,8 @@ eq(M.live({ fsSize: 0, fsUsed: 5 }), null); eq(M.live({ fsSize: 1, fsUsed: 5, fs
 // btrfs: what is on the disk is its data and metadata, not statfs's figure.
 const btrfs = { fsSize: 40 * GB, fsUsed: 8.1 * GB, fsAvail: 31 * GB, onDisk: { data: 7 * GB, metadata: 1 * GB } }
 eq(M.live(btrfs), { size: 40 * GB, used: 8 * GB, data: 7 * GB, metadata: 1 * GB, free: 31 * GB, share: 0.2 })
-eq(M.liveLine(M.live(btrfs)), "8 GB on disk of 40 GB · data 7 GB, metadata 1 GB")
-eq(M.liveLine(M.live({ fsSize: 4.29 * GB, fsUsed: 1.62 * GB, fsAvail: 2.6 * GB })), "1.62 GB used of 4.29 GB"); eq(M.liveLine(null), "")
+eq(M.liveLine(M.live(btrfs)), "8 GB used of 40 GB · data 7 GB, metadata 1 GB")
+eq(M.liveLine(M.live({ fsSize: 4.29 * GB, fsUsed: 1.62 * GB, fsAvail: 2.6 * GB })), "1.6 GB used of 4.3 GB"); eq(M.liveLine(null), "")
 // A newer reading replaces the volume's own figures, whole.
 eq(M.live(btrfs, { fsSize: 40 * GB, fsUsed: 9 * GB, fsAvail: 30 * GB, onDisk: { data: 8 * GB, metadata: 1 * GB } }).used, 9 * GB)
 eq(M.live(btrfs, { fsSize: 40 * GB, fsUsed: 9 * GB, fsAvail: 30 * GB, onDisk: null }).used, 9 * GB)
@@ -203,14 +203,14 @@ const overviewShares = [
 const tiles = M.places(overviewDisks, overviewShares, {})
 eq(tiles.map(t => t.name + ":" + t.kind + ":" + t.state), ["System:system:open", "Photos:disk:open", "200 GB volume:disk:mount",
   "Encrypted volume:disk:unlock", "STICK:usb:mount", "media:share:open", "backup:share:open", "files:share:unreachable"])
-eq(tiles[0].target, "/"); eq(tiles[0].line, "27 GB free of 40 GB"); eq(tiles[0].space.share, 11 / 40)
-eq(tiles[1].target, "/mnt/photos"); eq(tiles[1].line, "380 GB free of 500 GB")
+eq(tiles[0].target, "/"); eq(tiles[0].line, "11 GB used of 40 GB"); eq(tiles[0].space.share, 11 / 40)
+eq(tiles[1].target, "/mnt/photos"); eq(tiles[1].line, "100 GB used of 500 GB")
 eq(tiles[2].line, "Not mounted · 200 GB"); eq(tiles[2].space, null); eq(tiles[2].target, "")
 eq(tiles[3].line, "Locked · 100 GB")
-eq(tiles[5].line, "2 TB free of 8 TB"); eq(tiles[5].space.share, 0.75)
+eq(tiles[5].line, "6 TB used of 8 TB"); eq(tiles[5].space.share, 0.75)
 eq(tiles[6].line, "Connects when opened"); eq(tiles[7].line, "Not reachable")
 // The newest reading replaces the figures status came with.
-eq(M.places(overviewDisks, [], { p: { fsSize: 500 * GB, fsUsed: 300 * GB, fsAvail: 180 * GB } })[1].line, "180 GB free of 500 GB")
+eq(M.places(overviewDisks, [], { p: { fsSize: 500 * GB, fsUsed: 300 * GB, fsAvail: 180 * GB } })[1].line, "300 GB used of 500 GB")
 eq(M.placeAction(tiles[0]), "Open System in Files"); eq(M.placeAction(tiles[2]), "Mount 200 GB volume")
 eq(M.placeAction(tiles[3]), "Unlock Encrypted volume…"); eq(M.placeAction(tiles[7]), "files can't be reached")
 eq(M.places([], [], {}), []); eq(M.places(null, null, null), [])

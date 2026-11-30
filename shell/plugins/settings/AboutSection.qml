@@ -45,7 +45,7 @@ ColumnLayout {
       "printf 'Computer\\t%s\\n' \"$(cat /etc/hostname)\"",
       "printf 'Kernel\\t%s\\n' \"$(uname -r)\"",
       "printf 'Processor\\t%s\\n' \"$(sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n1)\"",
-      "printf 'Memory\\t%s\\n' \"$(free -h --si | awk '/^Mem:/ { print $2 }')\"",
+      "printf 'Memory\\t%s\\n' \"$(karchy-format-size --memory \"$(awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo)\")\"",
       "printf 'Graphics\\t%s\\n' \"$(lspci 2>/dev/null | sed -n 's/.*\\(VGA\\|3D\\)[^:]*: //p' | head -n1)\"",
       "printf 'karchy\\t%s\\n' \"$(v=$(sed -n 's/^VERSION=//p' /usr/share/karchy/release 2>/dev/null); echo \"${v:-unknown version}\")\"",
       // The release channel (D-61), changed in the Updates window.

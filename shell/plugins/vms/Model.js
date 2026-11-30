@@ -1,4 +1,5 @@
 .pragma library
+.import "../../Commons/Format.js" as Format
 
 // The VMs plugin's one model, shared by the bar panel and the window so both
 // say the same thing: a VM's name, icon (osIcon), status line (statusLine) and
@@ -40,12 +41,11 @@ function find(vms, name) {
   return null
 }
 
+// A VM's memory and its disk, as Commons/Format.js writes memory: vm.conf
+// sets both in binary units ("4G", "64G"), so the size someone chose reads
+// as they chose it, "64 GB".
 function formatBytes(bytes) {
-  var n = Number(bytes) || 0
-  if (n >= 1073741824) return (n / 1073741824).toFixed(n >= 10737418240 ? 0 : 1) + " GiB"
-  if (n >= 1048576) return Math.round(n / 1048576) + " MiB"
-  if (n >= 1024) return Math.round(n / 1024) + " KiB"
-  return n + " B"
+  return Format.memory(Number(bytes) || 0)
 }
 
 // vm.conf sizes: "4G", "512M" or plain MiB.
@@ -59,7 +59,7 @@ function ramBytes(ram) {
 function ramLabel(ram) {
   var m = /^(\d+)([MG]?)$/.exec(String(ram || ""))
   if (!m) return String(ram || "")
-  return m[2] === "G" ? m[1] + " GiB" : m[1] + " MiB"
+  return Format.memory(ramBytes(ram))
 }
 
 // CPU use between two polls, as a share of the VM's own CPUs. `prev` maps a
@@ -161,8 +161,3 @@ function validRam(ram) {
   return /^[1-9][0-9]*[MG]?$/.test(String(ram || ""))
 }
 
-function formatDate(seconds) {
-  var d = new Date((Number(seconds) || 0) * 1000)
-  function pad(n) { return n < 10 ? "0" + n : String(n) }
-  return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes())
-}

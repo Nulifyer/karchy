@@ -94,6 +94,7 @@ Don't dim text with `Qt.darker()` or a hand-picked alpha: `Qt.darker()` makes da
 
 | Token | Values | Use |
 |---|---|---|
+| Sizes and dates | `Commons/Format.js` (`bytes`, `memory`), `I18n.shortDate`, `I18n.longDate`; `karchy-format-size` for commands | One way to write each (D-197): "25.5 GB", a space and one decimal at most; decimal units for files, disks and downloads, binary ones named GB for memory and a VM's disk. "Nov 24, 2026" and "Tuesday, November 24, 2026", in the language's own order. A bar's line is "X used of Y". |
 | Type roles | `pageTitle` = heading bold, `title` = title bold, `body`, `secondary` = bodySmall in `secondaryText`, `label` = caption bold caps with `font.labelSpacing`, for section headings only | A status line is the `secondary` role, written as a sentence: capitals turn "0.1.0rc13" into something it is not (D-197). `caption` is 11px at the default size; nothing people read is smaller. One page title per view. |
 | `font.iconSmall` / `icon` / `iconLarge` / `iconHero` | 10 / 13 / 16 / 22 at base 12 | Inline with body / rows and buttons / dialogs and cards / panel and page heroes. A Symbols Mono icon fills its em, so one step above the adjacent text matches its capitals. |
 | `radius.surface` / `radius.control` | Hyprland rounding / `min(rounding, 4)` | Cards, windows, panels, popups, tooltips / buttons, rows, fields inside them. |

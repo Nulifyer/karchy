@@ -76,7 +76,7 @@ ColumnLayout {
     if (minutes < 1) return "Just now"
     if (minutes < 60) return minutes + " min ago"
     if (minutes < 24 * 60) return Math.round(minutes / 60) + " h ago"
-    return Qt.formatDate(new Date(then), "d MMM yyyy")
+    return Commons.I18n.shortDate(new Date(then))
   }
 
   // The presets a right-click on the clock walks through, and the format in
@@ -155,8 +155,8 @@ ColumnLayout {
       Layout.fillWidth: true
       textFormat: Text.PlainText
       // 12-hour when the bar's clock is, so the two never disagree.
-      text: root.now.toLocaleString(Qt.locale(Commons.I18n.formatLocale),
-        "dddd d MMMM yyyy, " + (/AP/i.test(root.clockFormat.replace(/'[^']*'?/g, "")) ? "h:mm AP" : "HH:mm"))
+      text: Commons.I18n.longDate(root.now) + ", " + root.now.toLocaleString(Commons.I18n.dateLocale,
+        /AP/i.test(root.clockFormat.replace(/'[^']*'?/g, "")) ? "h:mm AP" : "HH:mm")
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body

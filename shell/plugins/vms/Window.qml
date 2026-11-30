@@ -86,6 +86,12 @@ Item {
   }
 
   // The keyboard on the VM list, or on the menu button that stands for it.
+  // When a snapshot was taken: the short date and the time.
+  function snapshotDate(seconds) {
+    var date = new Date((Number(seconds) || 0) * 1000)
+    return Commons.I18n.shortDate(date) + ", " + date.toLocaleTimeString(Commons.I18n.dateLocale, "HH:mm")
+  }
+
   function focusList() {
     if (root.narrow) switcher.takeFocus()
     else vmList.forceActiveFocus()
@@ -917,7 +923,7 @@ Item {
               Layout.row: root.wide ? 0 : 1
               Layout.column: root.wide ? 2 : 1
               Layout.columnSpan: root.wide ? 1 : 3
-              text: Model.formatDate(modelData.date)
+              text: root.snapshotDate(modelData.date)
               color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall

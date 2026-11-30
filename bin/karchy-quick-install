@@ -22,7 +22,7 @@
 #                 open the Quick install window (the default), searching for
 #                 the given text, or at a category with `window @<category>`
 #   status        {"installed": {"<id>": "<desktop file or empty>"}}
-#   info <id>     {"download": "412 MiB", "installed": "1.9 GiB", "count": 37,
+#   info <id>     {"download": "412 MB", "installed": "1.9 GB", "count": 37,
 #                 "repo": "extra"}: what installing it would add, with the
 #                 packages it needs that aren't here yet, and the repository
 #                 pacman takes it from; for an installed app, what its own
@@ -244,14 +244,12 @@ status() {
   } | jq -Rsc '{installed: (split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] // "")}) | add // {})}'
 }
 
-# "412 MiB" from a count of bytes.
+# "412 MB" from a count of bytes; nothing for none.
 human_size() {
-  awk -v b="${1:-0}" 'BEGIN {
-    if (b >= 1073741824) printf "%.1f GiB", b / 1073741824
-    else if (b >= 10485760) printf "%.0f MiB", b / 1048576
-    else if (b >= 1048576) printf "%.1f MiB", b / 1048576
-    else if (b > 0) printf "%.0f KiB", (b < 1024 ? 1024 : b) / 1024
-  }'
+  local bytes=${1:-0}
+  bytes=${bytes%%.*}
+  ((bytes > 0)) && karchy-format-size "$bytes"
+  return 0
 }
 
 # "86.65 MiB" on stdin to bytes.
@@ -269,7 +267,7 @@ installed_bytes() {
 
 # An app that isn't installed: everything pacman would install for it, its
 # dependencies that aren't here yet included, which is what the download and
-# the disk space come to (Steam is 2 MiB by itself and far more with its
+# the disk space come to (Steam is 2 MB by itself and far more with its
 # 32-bit libraries). An installed app: what its own packages take now. For an
 # AUR app, the part that comes from the repositories.
 info() {

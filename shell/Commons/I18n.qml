@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "Plural.js" as Plural
 import "Numbers.js" as Numbers
+import "Format.js" as Format
 
 // Display-language strings for the shell. The selected code lives in
 // ~/.config/karchy/language (karchy-language owns it); a missing file
@@ -63,6 +64,21 @@ QtObject {
   // without them the value is written as it is.
   function formatNumber(value, decimals) {
     return Numbers.format(value, decimals, root.decimal, root.zeroDigit)
+  }
+
+  // karchy's two dates (D-197), in the language's own order and words:
+  // shortDate is "Nov 24, 2026" (never all digits: "11/12/26" reads two
+  // ways), longDate "Tuesday, November 24, 2026". dayDate is the long one
+  // without its year, for a clock face.
+  readonly property var dateLocale: Qt.locale(root.formatLocale)
+  function shortDate(date) {
+    return date.toLocaleDateString(root.dateLocale, Format.shortDateFormat(root.dateLocale.dateFormat(Locale.LongFormat)))
+  }
+  function longDate(date) {
+    return date.toLocaleDateString(root.dateLocale, Locale.LongFormat)
+  }
+  function dayDate(date) {
+    return date.toLocaleDateString(root.dateLocale, Format.dayFormat(root.dateLocale.dateFormat(Locale.LongFormat)))
   }
 
   function parseCatalog(raw) {

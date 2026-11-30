@@ -79,15 +79,16 @@ function statusLine(parts) {
   return parts.map(function(part) { return String(part).replace(/ /g, "\u00a0") }).join("\u00a0· ")
 }
 
-// "just now", "5 min ago", "3 h ago", or the date.
-function ago(iso, now) {
+// "just now", "5 min ago", "3 h ago", or the date as `shortDate` writes it
+// (I18n.shortDate).
+function ago(iso, now, shortDate) {
   var t = Date.parse(iso || "")
   if (isNaN(t)) return ""
   var minutes = Math.round((now - t) / 60000)
   if (minutes < 1) return "just now"
   if (minutes < 60) return minutes + " min ago"
   if (minutes < 24 * 60) return Math.round(minutes / 60) + " h ago"
-  return new Date(t).toLocaleDateString()
+  return shortDate ? shortDate(new Date(t)) : new Date(t).toISOString().slice(0, 10)
 }
 
 var channelText = {

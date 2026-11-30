@@ -1,0 +1,29 @@
+#!/bin/bash
+
+# A size as karchy writes it everywhere (D-197): a space before the unit and
+# one decimal at most. "25.5 GB", "4 GB", "819 GB", "277 MB", "6 kB".
+#
+#   karchy-format-size <bytes>            files, disks, downloads: decimal
+#                                         units, as disks are sold
+#   karchy-format-size --memory <bytes>   RAM and a VM's disk: binary units
+#                                         written GB, as memory is sold
+#                                         ("16 GB")
+#
+# The shell's own is shell/Commons/Format.js; the two give the same text
+# (tests/format.sh).
+
+base=1000 kilo=kB
+if [[ ${1:-} == --memory ]]; then
+  base=1024 kilo=KB
+  shift
+fi
+[[ ${1:-} =~ ^[0-9]+$ ]] || { echo "Usage: karchy-format-size [--memory] <bytes>" >&2; exit 2; }
+
+awk -v n="$1" -v base="$base" -v kilo="$kilo" 'BEGIN {
+  split("B " kilo " MB GB TB PB", units, " ")
+  unit = 1
+  while (unit < 6 && n >= base - 0.5) { n /= base; unit++ }
+  if (unit < 3 || n >= 99.95) text = sprintf("%d", n + 0.5)
+  else { text = sprintf("%.1f", n); sub(/\.0$/, "", text) }
+  print text " " units[unit]
+}'

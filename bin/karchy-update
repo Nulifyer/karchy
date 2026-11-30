@@ -357,7 +357,7 @@ if [[ -n $repo_updates ]]; then
   plan=$(pacman -Sup --dbpath "$db" --logfile /dev/null --print-format '%n	%v	%s' 2>/dev/null || true)
   bytes=$(awk -F'\t' '{ s += $3 } END { print s + 0 }' <<<"$plan")
   # Nothing to say when everything is already in pacman's cache.
-  if ((bytes > 0)); then size=$(numfmt --to=iec --suffix=B "$bytes" 2>/dev/null || true); fi
+  if ((bytes > 0)); then size=$(karchy-format-size "$bytes" 2>/dev/null || true); fi
 fi
 
 mapfile -t karchy_names < <(pacman -Slq karchy 2>/dev/null)

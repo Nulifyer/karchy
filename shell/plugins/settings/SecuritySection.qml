@@ -58,14 +58,14 @@ ColumnLayout {
     Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", command])
   }
 
-  // "2026-11-19" as "today" or "19 Nov 2026".
+  // "2026-11-19" as "today" or the short date.
   function changedText(day) {
     var parts = String(day || "").split("-")
     if (parts.length !== 3) return ""
     var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
     var today = new Date()
     if (date.toDateString() === today.toDateString()) return "changed today"
-    return "changed " + Qt.formatDate(date, "d MMM yyyy")
+    return "changed " + Commons.I18n.shortDate(date)
   }
 
   function resetKeyring() {

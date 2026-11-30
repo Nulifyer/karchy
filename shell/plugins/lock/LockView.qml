@@ -166,7 +166,7 @@ Item {
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
         textFormat: Text.PlainText
-        text: root.now.toLocaleString(Qt.locale(Commons.I18n.formatLocale), "dddd d MMMM")
+        text: Commons.I18n.dayDate(root.now)
         color: Commons.Color.lock.text
         font.family: Style.font.family
         font.pixelSize: Style.font.display

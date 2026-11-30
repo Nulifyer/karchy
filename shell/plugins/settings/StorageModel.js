@@ -1,19 +1,12 @@
+.import "../../Commons/Format.js" as Format
+
 // The sums and the words of Settings › Storage, apart from the page so they
 // can be checked on their own (tests/storage-model.js). Everything here works
 // on what `karchy-settings-storage status`, `shares` and `bees` print.
 
-// A size in decimal units, as disks are sold and named ("1 TB"): three
-// significant digits, without trailing zeros. "1.21 TB", "70.3 GB", "819 GB".
+// A size as karchy writes one: Commons/Format.js.
 function bytes(value) {
-  var n = Number(value)
-  if (!isFinite(n) || n < 0) return ""
-  var units = ["B", "kB", "MB", "GB", "TB", "PB"]
-  var unit = 0
-  while (n >= 999.5 && unit < units.length - 1) { n /= 1000; unit++ }
-  var decimals = unit === 0 || n >= 100 ? 0 : n >= 10 ? 1 : 2
-  var text = n.toFixed(decimals)
-  if (decimals > 0) text = text.replace(/\.?0+$/, "")
-  return text + " " + units[unit]
+  return Format.bytes(value)
 }
 
 // A whole disk's size the way its box says it: "1 TB", "500 GB", "43 GB".
@@ -58,12 +51,12 @@ function live(volume, space) {
   }
 }
 
-// "7.83 GB on disk of 39.6 GB · data 7.21 GB, metadata 620 MB" for btrfs,
-// "1.62 GB used of 4.29 GB" elsewhere.
+// "1.6 GB used of 4.3 GB" under every bar; btrfs's own detail follows it:
+// "7.8 GB used of 39.6 GB · data 7.2 GB, metadata 620 MB".
 function liveLine(figures) {
   if (!figures) return ""
   if (figures.data === null) return bytes(figures.used) + " used of " + bytes(figures.size)
-  return bytes(figures.used) + " on disk of " + bytes(figures.size)
+  return bytes(figures.used) + " used of " + bytes(figures.size)
     + " · data " + bytes(figures.data) + ", metadata " + bytes(figures.metadata)
 }
 
@@ -439,7 +432,7 @@ function places(disks, shares, usage) {
       out.push({
         key: volume.path, kind: system ? "system" : kind, name: volumeName(volume), state: state,
         target: !mounted ? "" : system ? "/" : mainMount(volume), path: volume.path, space: space,
-        line: space ? bytes(space.free) + " free of " + bytes(space.size)
+        line: space ? bytes(space.share * space.size) + " used of " + bytes(space.size)
           : state === "unlock" ? "Locked · " + bytes(volume.size)
           : state === "mount" ? "Not mounted · " + bytes(volume.size) : bytes(volume.size)
       })
@@ -456,7 +449,7 @@ function places(disks, shares, usage) {
     out.push({
       key: "share:" + share.target, kind: "share", name: names.name,
       state: share.state === "unreachable" ? "unreachable" : "open", target: share.target, path: "", space: space,
-      line: space ? bytes(space.free) + " free of " + bytes(space.size)
+      line: space ? bytes(space.share * space.size) + " used of " + bytes(space.size)
         : share.state === "unreachable" ? "Not reachable" : share.state === "connected" ? "On " + names.server : "Connects when opened"
     })
   })

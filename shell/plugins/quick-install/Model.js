@@ -198,7 +198,7 @@ function setupLines(app, multilibOn) {
 }
 
 // The Size line, from `karchy-quick-install info`: for an app that isn't
-// installed, everything pacman would add for it ("412 MiB download, 1.9 GiB
+// installed, everything pacman would add for it ("412 MB download, 1.9 GB
 // installed, 37 packages with what it needs"); for an installed one, what its
 // own packages take. An AUR app's figure covers only what comes from the
 // repositories. `multilibPending`: the app needs Arch's 32-bit repository

@@ -104,7 +104,7 @@ ColumnLayout {
     var date = new Date(epoch * 1000)
     var today = new Date()
     return date.toDateString() === today.toDateString() ? formatTime(epoch)
-      : Qt.formatDateTime(date, Qt.locale().dateTimeFormat(Locale.ShortFormat))
+      : Commons.I18n.shortDate(date) + ", " + formatTime(epoch)
   }
 
   readonly property var facts: {

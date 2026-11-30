@@ -1,3 +1,5 @@
+.import "../../../Commons/Format.js" as Format
+
 // Display numbers go through the shell's I18n.formatNumber when QML passes
 // it; Node tests leave it out and get plain English digits.
 function formatter(fmt) {
@@ -247,14 +249,9 @@ function wireguardHealthText(health) {
   return ""
 }
 
-// "1.2 GB", "340 kB": decimal units, three significant figures.
+// "1.2 GB", "340 kB": Commons/Format.js.
 function formatBytes(bytes) {
-  var b = Number(bytes)
-  if (!isFinite(b) || b < 0) return ""
-  var units = ["B", "kB", "MB", "GB", "TB"]
-  var i = 0
-  while (b >= 1000 && i < units.length - 1) { b /= 1000; i++ }
-  return (i === 0 ? String(Math.round(b)) : String(Number(b.toPrecision(3)))) + " " + units[i]
+  return Format.bytes(bytes)
 }
 
 // ---- Radios and airplane mode (rfkill) --------------------------------------

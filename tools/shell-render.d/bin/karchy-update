@@ -2,7 +2,7 @@
 # A made-up update plan for tools/shell-render.
 [[ $1 == --plan ]] || exit 0
 cat <<'J'
-{"checked":"2026-11-24T14:52:44-05:00","channel":"nightly","release":{"installed":"0.1.0rc13.r12.g29ad7a5-1","available":"0.1.0rc14","notes":"https://example.org/notes"},"size":"412 MiB","restart":true,
+{"checked":"2026-11-24T14:52:44-05:00","channel":"nightly","release":{"installed":"0.1.0rc13.r12.g29ad7a5-1","available":"0.1.0rc14","notes":"https://example.org/notes"},"size":"432 MB","restart":true,
 "news":[{"date":"2026-11-20","title":"plasma 6.6 will need manual intervention before the upgrade"},{"date":"2026-11-12","title":"linux-firmware >= 20261110 splits its packages"}],
 "changes":[
 {"name":"karchy","old":"0.1.0rc13.r12.g29ad7a5-1","new":"0.1.0rc14-1","kind":"karchy","app":"","restart":false,"label":"karchy"},

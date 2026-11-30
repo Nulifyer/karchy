@@ -38,6 +38,7 @@ bun tests/notifications-panel.js "$PWD"   # the notifications panel: sections, g
 bun tests/polkit-model.js "$PWD"   # the password prompt: what it says it is for, whose password, the order of several requests (D-193)
 bun tests/updates-model.js "$PWD"   # the Updates window's reading of a running or finished update (D-194): what it says, its action, how long a result stays
 tests/system-installing.sh         # what counts as an install in progress for the power menu and karchy update (D-194), against stand-in logind inhibitors
+tests/format.sh                    # how a size and a date are written (D-197): shell/Commons/Format.js and karchy-format-size give the same text, decimal for files and disks, binary for memory, and the short date from a locale's long one
 bun tests/storage-model.js "$PWD"  # Settings › Storage: sizes, the live figures, the overview's tiles, the stack and subvolume rows
 bun tests/clipboard-history.js "$PWD"   # the clipboard history's rules (D-167): one entry per copy, pins, the limits, which files go, the picker's and the panel's rows
 tests/clipboard-capture.sh         # what a copy becomes (shell/plugins/clipboard/capture.sh) against a stand-in wl-paste: text, image or files, the size limit, a stalled app, and that a password manager's copy is left out
