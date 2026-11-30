@@ -338,6 +338,18 @@ Item {
     return !!target && target.visible !== false && target.opacity !== 0 && target.tooltipHovered === true
   }
 
+  // A tooltip that would open over the notification popups stays away while
+  // they are there: they hang under a top bar's right end, and what they say
+  // matters more than a module's name (D-197).
+  readonly property var notifications: shell && shell.serviceFor ? shell.serviceFor("karchy.notifications") : null
+  function tooltipUnderToasts(target, window, tooltipWidth) {
+    if (!notifications || root.position !== "top" || !target || !window || !window.screen) return false
+    var reach = notifications.deckReach(String(window.screen.name))
+    if (reach <= 0) return false
+    var center = target.mapToItem(null, target.width / 2, 0).x
+    return center + tooltipWidth / 2 > window.width - reach
+  }
+
   function clearTooltip() {
     tooltipTimer.stop()
     if (tooltipShown) tooltipWarmTimer.restart()
@@ -1764,6 +1776,7 @@ Item {
       id: tooltipWindow
 
       visible: root.tooltipShown && root.tooltipTarget !== null && root.tooltipText !== "" && root.targetBelongsToWindow(root.tooltipTarget, barWindow)
+        && !root.tooltipUnderToasts(root.tooltipTarget, barWindow, implicitWidth)
       color: "transparent"
       implicitWidth: Math.ceil(tooltipBubble.implicitWidth)
       implicitHeight: Math.ceil(tooltipBubble.implicitHeight)

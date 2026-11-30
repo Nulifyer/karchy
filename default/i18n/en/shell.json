@@ -411,6 +411,7 @@
   "notifications.clearHistory": "Clear history",
   "notifications.copyCode": "Copy code",
   "notifications.copyThisCode": "Copy %1",
+  "notifications.critical": "Critical",
   "notifications.dismiss": "Dismiss",
   "notifications.doNotDisturb": "Do not disturb",
   "notifications.doNotDisturbOn": "Notifications wait here. Sign-in codes and system alerts still show.",

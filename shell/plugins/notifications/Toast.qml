@@ -394,12 +394,30 @@ Item {
           height: Math.max(title.implicitHeight, rightSide.height)
           opacity: card.contentOpacity
 
+          // A critical notification says so with a mark before its title,
+          // not by its border's color alone.
+          Text {
+            id: criticalMark
+            visible: card.critical
+            anchors.left: parent.left
+            anchors.verticalCenter: title.verticalCenter
+            textFormat: Text.PlainText
+            text: Icons.glyph("ui.error")
+            color: Commons.Color.status.error
+            font.family: Icons.family
+            font.pixelSize: Style.font.icon
+            Accessible.role: Accessible.StaticText
+            Accessible.name: I18n.t("notifications.critical")
+          }
+
           Text {
             textFormat: Text.PlainText
             id: title
-            anchors.left: parent.left
+            anchors.left: criticalMark.visible ? criticalMark.right : parent.left
+            anchors.leftMargin: criticalMark.visible ? Style.space(6) : 0
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(1, parent.width - rightSide.width
+                   - (criticalMark.visible ? criticalMark.width + Style.space(6) : 0)
                    - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0)
                    - Style.space(8))
             text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
@@ -445,54 +463,47 @@ Item {
             anchors.verticalCenter: title.verticalCenter
             spacing: Style.space(5)
 
-            // The time and the hover close mark share one square and
-            // crossfade, so nothing in the headline moves.
-            Item {
-              width: Math.max(stamp.implicitWidth, shut.implicitWidth)
-              height: Math.max(stamp.implicitHeight, shut.implicitHeight)
+            // When it arrived (a card that has stayed a while), then the
+            // close button, always there: a toast that covers something can
+            // be put away without first finding out that hovering shows how.
+            Text {
+              textFormat: Text.PlainText
+              id: stamp
               anchors.verticalCenter: parent.verticalCenter
+              text: card.ago()
+              visible: text !== ""
+              color: card.dimColor
+              font.family: Style.font.family
+              font.pixelSize: Style.font.bodySmall
+            }
+
+            Item {
+              id: shut
+              anchors.verticalCenter: parent.verticalCenter
+              implicitWidth: closeMark.implicitWidth + Style.space(6)
+              implicitHeight: closeMark.implicitHeight
+              readonly property bool hot: card.pointerOver(shut)
+              Accessible.role: Accessible.Button
+              Accessible.name: I18n.t("notifications.dismiss")
+              Accessible.onPressAction: card.dismissed()
 
               Text {
-                textFormat: Text.PlainText
-                id: stamp
+                id: closeMark
                 anchors.centerIn: parent
-                text: card.ago()
-                color: card.dimColor
-                opacity: card.hovered ? 0 : 1
-                visible: opacity > 0.01
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-                Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
+                textFormat: Text.PlainText
+                text: Icons.glyph("ui.close")
+                color: shut.hot ? Commons.Color.notifications.text : card.dimColor
+                font.family: Icons.family
+                font.pixelSize: Style.font.icon
               }
 
-              Item {
-                id: shut
-                anchors.right: parent.right
-                anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: closeMark.implicitWidth + Style.space(6)
-                implicitHeight: closeMark.implicitHeight
-                enabled: card.hovered
-                opacity: card.hovered ? 1 : 0
-                visible: opacity > 0.01
-                readonly property bool hot: card.pointerOver(shut)
-                Behavior on opacity { NumberAnimation { duration: card.fade; easing.type: Easing.InOutQuad } }
-
-                Text {
-                  id: closeMark
-                  anchors.centerIn: parent
-                  textFormat: Text.PlainText
-                  text: Icons.glyph("ui.close")
-                  color: shut.hot ? Commons.Color.notifications.text : card.dimColor
-                  font.family: Icons.family
-                  font.pixelSize: Style.font.icon
-                }
-
-                MouseArea {
-                  anchors.fill: parent
-                  anchors.margins: -Style.space(3)
-                  cursorShape: Qt.PointingHandCursor
-                  onClicked: card.dismissed()
-                }
+              // 24 by 24 at the least, whatever the mark's own size.
+              MouseArea {
+                anchors.centerIn: parent
+                width: Math.max(Style.space(24), parent.width)
+                height: Math.max(Style.space(24), parent.height)
+                cursorShape: Qt.PointingHandCursor
+                onClicked: card.dismissed()
               }
             }
           }

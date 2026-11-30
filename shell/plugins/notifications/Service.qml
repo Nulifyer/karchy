@@ -51,6 +51,14 @@ Item {
     return name === targetDisplayName
   }
 
+  // For the bar, whose tooltips open where the deck hangs: how far in from
+  // the screen's right edge popups are on that screen now, 0 with none. A
+  // tooltip there would draw over them (a popup is above every layer).
+  function deckReach(name) {
+    if (toasts.count === 0 || !showsOn(name)) return 0
+    return notificationWidth + marginsFor(name).right
+  }
+
   // ------------------------------------------------------------- quiet
   //
   property bool doNotDisturb: false
