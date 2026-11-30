@@ -170,6 +170,10 @@ eq(M.volumeActions({ role: "data", fstype: "ext4", mounts: [], kept: "/mnt/big" 
 eq(M.volumeActions({ role: "data", fstype: "btrfs", mounts: [], kept: "", keepable: true }, disk), ["mount", "keep"])
 eq(M.volumeActions({ role: "data", fstype: "btrfs", mounts: ["/run/media/me/x"], kept: "", keepable: false, size: 8 * GB, writable: "" }, disk), ["open", "unmount", "keep", "check"])
 eq(M.volumeActions({ role: "data", fstype: "vfat", mounts: ["/run/media/me/x"], size: 0.5 * GB }, disk), ["open", "unmount"])
+// A standard user isn't offered keeping a disk, or stopping: only an administrator changes fstab.
+eq(M.volumeActions({ role: "data", fstype: "ext4", mounts: ["/mnt/big"], kept: "/mnt/big", writable: "/mnt/big" }, disk, false), ["open", "unmount", "speedtest"])
+eq(M.volumeActions({ role: "data", fstype: "btrfs", mounts: [], kept: "", keepable: true }, disk, false), ["mount"])
+eq(M.volumeActions({ role: "data", fstype: "btrfs", mounts: [], kept: "", keepable: true }, disk, true), ["mount", "keep"])
 eq(M.volumeActions({ role: "data", fstype: "vfat", mounts: ["/efi2"], size: 2 * GB, parttype: "c12a7328-f81f-11d2-ba4b-00a0c93ec93b" }, disk), ["open", "unmount"])
 eq(M.volumeActions({ role: "data", fstype: "exfat", mounts: ["/run/media/me/STICK"], size: 8 * GB, keepable: false, writable: "/run/media/me/STICK" }, usb), ["open", "unmount", "speedtest"])
 eq(M.volumeActions({ role: "data", fstype: "exfat", mounts: [], size: 8 * GB, keepable: true }, usb), ["mount"])

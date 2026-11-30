@@ -338,7 +338,10 @@ function accessLabel(choice) {
 //   check      check a btrfs filesystem for errors
 //   speedtest  measure read and write speed (needs a folder it may write to)
 //   password   change the encryption password (the system disk)
-function volumeActions(volume, disk) {
+// Keeping a disk changes the computer's fstab, which only an administrator
+// may do (karchy-disk-keep runs sudo): `administrator` false leaves keep and
+// unkeep out, as Windows shows a standard user no drive letter controls.
+function volumeActions(volume, disk, administrator) {
   var out = []
   if (!volume || volume.role === "swap") return out
   if (volume.locked) return ["unlock"]
@@ -347,7 +350,7 @@ function volumeActions(volume, disk) {
   if (!system) {
     if (mounted) out.push("open", "unmount")
     else out.push("mount")
-    if (!(disk && disk.removable)) {
+    if (!(disk && disk.removable) && administrator !== false) {
       if (volume.kept) out.push("unkeep")
       // karchy-disk-fstab decides which volumes count as data disks; one the
       // file manager has mounted counts once it is unmounted.

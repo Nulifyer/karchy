@@ -46,7 +46,7 @@ ColumnLayout {
   // rebuild the buttons (and take the keyboard out of them).
   property var actions: []
   function syncActions() {
-    var next = Model.volumeActions(root.volume, root.disk)
+    var next = Model.volumeActions(root.volume, root.disk, root.administrator)
     if (next.join(" ") === root.actions.join(" ")) return
     // The keyboard was on one of the buttons (Unmount, just pressed): it
     // goes to the first of the new ones instead of nowhere.
@@ -59,6 +59,9 @@ ColumnLayout {
       if (first) first.forceActiveFocus(Qt.TabFocusReason)
     })
   }
+  // Whether the person may keep a disk (the page asks once; false until then).
+  readonly property bool administrator: !!page && page.administrator === true
+  onAdministratorChanged: syncActions()
   onVolumeChanged: syncActions()
   onDiskChanged: syncActions()
   Component.onCompleted: syncActions()
