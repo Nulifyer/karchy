@@ -36,7 +36,11 @@ Before rc.14, 2026-11-24 (branch `t3/fix-rc14-release-gate`, four commits, not o
 
 Update flow and installs protected (D-194), 2026-11-26 (branch `t3/fix-update-flow-inhibitors`, not on `main`): the flow review's A-1 to A-7, A-10, A-13, A-18 and B-6.
 - Checked in VM `rc11` (rc.19, `[karchy]` pointed at a file:// copy of this branch's packages): each finding before and after (DECISIONS D-194 has the list); `tests/updates-model.js`, `tests/system-installing.sh`, `tests/menu-search.js`, `tests/agent-skills.sh`.
-- Open: on a tiling workspace a terminal opened from a tiled window (Settings, Updates) doesn't get the keyboard while the pointer is over that window: Hyprland's `float_switch_override_focus = 1` gives it back at once (seen in the Hyprland events). Not changed here (a desktop-wide input setting). The power key's Sleep and Hibernate choices still run `systemctl` directly (a generated file in the home), so during an install logind refuses them without a question.
+- Open: none of its own; the two left here (focus after a click, the power key) are fixed by D-196.
+
+Five small system changes (D-196), 2026-11-30 (branch `t3/fix-floating-focus-power-hostname`, not on `main`): focus after a click (`mouse_refocus = false`; `float_switch_override_focus` was not the cause), the power key through `karchy-system`, battery warnings on a weak charger, Rename this PC, the session slice kept out of swap.
+- Checked in VM `win` (rc.19 `rc19-review`, packages from this branch, dev mode off): each item before and after, as D-196's row lists; `tests/battery-warnings.js`, `tests/agent-skills.sh`; Settings › About rendered with `tools/shell-render` wide and narrow.
+- Not tested: a real weak charger, a real power button, performance under memory pressure.
 
 Small fixes, 2026-11-19 (local commits on `main`, not pushed), checked in VM `inst` on the fresh nightly install with locally built `karchy`, `karchy-settings` and `karchy-containers`:
 - VMs and Containers are apps in the launcher, not menu rows (D-116). Seen: Containers listed with its icon after `pacman -U karchy-containers`; Virtual Machines absent without QEMU and present, with no shell restart, once a `qemu-system-x86_64` existed (a stub; the real feature install was not run); it opens the window; removing the Containers app runs `karchy-feature-containers remove`.
