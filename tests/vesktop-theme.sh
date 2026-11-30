@@ -181,7 +181,7 @@ check "a theme with a colour missing is not published" "$([[ -e $(theme_file) ]]
 # ---- the migration ----------------------------------------------------------
 # karchy-theme-refresh is a stand-in that says it ran; the real one sets the
 # whole theme again.
-migration=$(ls "$root"/migrations/*-vesktop-theme.sh)
+migration=$(ls "$root"/migrations/user/*-vesktop-theme.sh)
 # shellcheck disable=SC2016
 printf '#!/bin/bash\necho refreshed >>"$HOME/refresh-ran"\n' >"$tmp/bin/karchy-theme-refresh"
 chmod +x "$tmp/bin/karchy-theme-refresh"

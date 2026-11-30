@@ -12,8 +12,8 @@ old_greeter="command = \"agreety --cmd '$session'\""
 old_session="command = \"$session >/dev/null\""
 
 if grep -qsxF "$old_greeter" "$config"; then
-  sudo sed -i "s|^$old_greeter\$|command = \"/usr/lib/karchy/greeter\"|" "$config"
+  sed -i "s|^$old_greeter\$|command = \"/usr/lib/karchy/greeter\"|" "$config"
 fi
 if grep -qsxF "$old_session" "$config"; then
-  sudo sed -i "s|^$old_session\$|command = \"/usr/lib/karchy/session\"|" "$config"
+  sed -i "s|^$old_session\$|command = \"/usr/lib/karchy/session\"|" "$config"
 fi

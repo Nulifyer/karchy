@@ -18,7 +18,7 @@
 
 The shell logs to the journal because `karchy-launch-shell` starts Quickshell through `systemd-cat -t karchy-shell`. Quickshell's own log file lives in a runtime folder that a reboot clears, so use the journal. The same tag carries the launcher's lines: "Karchy shell exited with status N; relaunching." and "Giving up on the Karchy shell after N relaunches in under a minute." The second line means the shell stays down until `karchy-restart-shell` or the next sign-in.
 
-karchy's user units: `karchy-nightlight.service`, `karchy-sleep-lock.service`, `karchy-recover-internal-monitor.service`, `karchy-update-check.service` with its timer, `karchy-disk-health.service`, `karchy-sleep-shares.service` and `karchy-clipboard-persist.service` (wl-clip-persist: what was copied stays pasteable after the app that copied closes; if a paste comes up empty once that app is gone, check this unit). The clipboard history is not a unit: it is part of the shell (`journalctl -t karchy-shell`), fed by one `wl-paste --watch` process (`pgrep -af 'wl-paste --watch'`). If copies stop showing in the history, check that process and that `~/.config/karchy/shell.json` does not set `clipboard.history` to `false` (the panel's "Keep a history" switch); an empty history after a restart or a new login is how it works, since only pinned entries are kept. List what is on the machine with `systemctl --user list-units 'karchy-*'` and `systemctl list-units 'karchy-*'`.
+karchy's user units: `karchy-nightlight.service`, `karchy-sleep-lock.service`, `karchy-migrate.service` (the user's migrations at each login), `karchy-recover-internal-monitor.service`, `karchy-update-check.service` with its timer, `karchy-disk-health.service`, `karchy-sleep-shares.service` and `karchy-clipboard-persist.service` (wl-clip-persist: what was copied stays pasteable after the app that copied closes; if a paste comes up empty once that app is gone, check this unit). The clipboard history is not a unit: it is part of the shell (`journalctl -t karchy-shell`), fed by one `wl-paste --watch` process (`pgrep -af 'wl-paste --watch'`). If copies stop showing in the history, check that process and that `~/.config/karchy/shell.json` does not set `clipboard.history` to `false` (the panel's "Keep a history" switch); an empty history after a restart or a new login is how it works, since only pinned entries are kept. List what is on the machine with `systemctl --user list-units 'karchy-*'` and `systemctl list-units 'karchy-*'`.
 
 Narrow a search by time with `--since "10 min ago"`. Reproduce the fault while `journalctl -f -t karchy-shell` runs to see only the new lines.
 
@@ -28,11 +28,11 @@ All are under `~/.local/state/karchy/`.
 
 | File | Content |
 | --- | --- |
-| `migrations/<name>.log` | Output of a migration that failed. A migration that succeeds leaves an empty mark file `migrations/<name>` and no log. |
+| `migrations/<name>.log` | Output of one of the user's migrations that failed. A migration that succeeds leaves an empty mark file `migrations/<name>` and no log. The computer's migrations keep the same files in `/var/lib/karchy/migrations/`, readable with sudo. |
 | `quick-install.log` | The last Quick install action from the window, with pacman's errors. |
 | `last-update` | Unix time of the last finished `karchy update`. |
 
-`karchy update` writes no log file of its own. Its package steps are in `/var/log/pacman.log`, and a failed migration is named in the update's summary and retried at the next update. `karchy-migrate status` prints `done` or `pending` per migration.
+`karchy update` writes no log file of its own. Its package steps are in `/var/log/pacman.log`, and a failed migration is named in the update's summary and retried at the next update (a user's also at the next login: `journalctl --user -u karchy-migrate`). `karchy-migrate status` prints `done` or `pending` per migration, the computer's as `machine/<name>`.
 
 ## Hyprland
 

@@ -3,8 +3,7 @@
 # connected wherever their server answers and let go wherever it doesn't
 # (/usr/lib/karchy/kept-shares, on every network change). Their lines lose
 # the 10-minute idle unmount, which left the file manager to mount them
-# itself as the user and fail on the root-only credentials. Every user of
-# the machine runs it; only the first changes anything.
+# itself as the user and fail on the root-only credentials.
 fstab=/etc/fstab
 marker='# karchy-kept-mount'
 
@@ -37,13 +36,13 @@ PY
 ) || { echo "couldn't read $fstab"; exit 1; }
 
 if [[ $new != "$(cat "$fstab")" ]]; then
-  if ! { printf '%s\n' "$new" | sudo tee "$fstab.karchy-new" >/dev/null &&
-    sudo chmod 644 "$fstab.karchy-new" && sudo mv "$fstab.karchy-new" "$fstab"; }; then
+  if ! { printf '%s\n' "$new" >"$fstab.karchy-new" &&
+    chmod 644 "$fstab.karchy-new" && mv "$fstab.karchy-new" "$fstab"; }; then
     echo "couldn't update $fstab"
     exit 1
   fi
-  sudo systemctl daemon-reload
+  systemctl daemon-reload
 fi
 if [[ -x /usr/lib/karchy/kept-shares ]]; then
-  sudo /usr/lib/karchy/kept-shares || true
+  /usr/lib/karchy/kept-shares || true
 fi

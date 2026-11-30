@@ -28,7 +28,7 @@ An AUR package runs a stranger's build script with the user's rights.
 3. Installs keyrings first, then runs the full `pacman -Syu`. snap-pac takes a snapshot before and after.
 4. Removes core packages karchy has retired, when nothing else needs them.
 5. Updates AUR packages with paru.
-6. Lists `.pacnew` files and runs karchy's migrations. It restarts the shell only when the shell's files, Quickshell or Qt changed; the karchy windows that were open come back.
+6. Lists `.pacnew` files and runs karchy's migrations: the computer's as root, then the user's own. It runs them even when there is nothing to install. It restarts the shell only when the shell's files, Quickshell or Qt changed; the karchy windows that were open come back.
 
 From the password on, the update holds a logind block inhibitor for shutdown and sleep ("Installing updates"). A restart, shut down or sleep that does not ignore it is refused, and the power menu asks first. Quick install holds one too ("Installing apps", "Removing apps"). `karchy-system-installing` lists what holds one, and `karchy-system-installing wait` returns when they end.
 
@@ -97,10 +97,12 @@ The window installs repo apps through the root helper `/usr/lib/karchy/app-packa
 
 ## Migrations
 
-A migration is a script that changes what pacman cannot: files in the home folder, or files in `/etc` that the package no longer owns. `karchy update` runs pending migrations in step 6.
+A migration is a script that changes what pacman cannot: files in the home folder, or files in `/etc` that the package no longer owns. There are two kinds.
 
-- `karchy-migrate status` lists each migration as done or pending.
-- A failed migration does not stop the update. Its output is in `~/.local/state/karchy/migrations/<name>.log`. The next update runs it again.
+- The computer's (`/usr/share/karchy/migrations/machine`) run once per computer, as root, in step 6 of every `karchy update`. Their marks are in `/var/lib/karchy/migrations/`. A standard user's update cannot run them; an administrator's does.
+- Each person's (`/usr/share/karchy/migrations/user`) run as that person at each login (`karchy-migrate.service`) and in their own `karchy update`. Their marks are in `~/.local/state/karchy/migrations/`.
+- `karchy-migrate status` lists each migration as done or pending; the computer's are shown as `machine/<name>`.
+- A failed migration does not stop the update. Its output is in `<marks>/<name>.log`; the computer's logs need root to read. The next update runs it again, and a person's also runs at the next login.
 - Do not mark a migration done by hand, and do not run `karchy-migrate baseline` on an installed system. It marks every migration done without running it.
 
 ## Mirrors and firmware

@@ -6,4 +6,4 @@
 # helper changes nothing the second time.
 [[ -x /usr/lib/karchy/polkit-pam && -f /etc/pam.d/karchy-polkit-auth ]] ||
   { echo "karchy-settings has no polkit password check yet"; exit 1; }
-sudo /usr/lib/karchy/polkit-pam
+/usr/lib/karchy/polkit-pam

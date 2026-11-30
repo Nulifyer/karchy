@@ -205,7 +205,7 @@ check "a theme with a colour missing is not published" "$([[ -e $(theme_file) ]]
 check "nor selected" "$(selected)" "none"
 
 # ---- the migration ----------------------------------------------------------
-migration=$(ls "$root"/migrations/*-t3code-theme.sh)
+migration=$(ls "$root"/migrations/user/*-t3code-theme.sh)
 # shellcheck disable=SC2016
 printf '#!/bin/bash\necho refreshed >>"$HOME/refresh-ran"\n' >"$tmp/bin/karchy-theme-refresh"
 chmod +x "$tmp/bin/karchy-theme-refresh"

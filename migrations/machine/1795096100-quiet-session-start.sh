@@ -5,4 +5,4 @@
 config=/etc/greetd/config.toml
 old='command = "uwsm start -g -1 -e -D Hyprland hyprland.desktop"'
 grep -qsxF "$old" "$config" || exit 0
-sudo sed -i "s|^$old\$|${old%\"} >/dev/null\"|" "$config"
+sed -i "s|^$old\$|${old%\"} >/dev/null\"|" "$config"

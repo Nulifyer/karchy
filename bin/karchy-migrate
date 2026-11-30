@@ -1,89 +1,228 @@
 #!/bin/bash
 
-# karchy:summary=Run karchy's migrations for this user, or mark them all done
-# karchy:args=run | baseline | status
+# karchy:summary=Finish karchy's changes to this computer and to your home folder
+# karchy:args=run [--machine | --user] | baseline [--machine] | status [--machine | --user]
 # karchy:hidden=true
 
-# A migration changes what pacman can't: files in a user's home, or files in
-# /etc that are no longer the package's own. Each is a bash script in
-# $KARCHY_PATH/migrations (the repository's migrations/, installed by the
-# karchy package), named <unix time>-<what it does>.sh so the names sort in
-# the order they were written. The rules are in docs/maintenance.md.
+# A migration changes what pacman can't: files in a person's home, or files
+# in /etc that are no longer the package's own. Each is a bash script named
+# <unix time>-<what it does>.sh, so the names sort in the order they were
+# written, in one of two folders of the karchy package (D-198; the rules are
+# in docs/maintenance.md):
 #
-# Which ones ran is kept per user: an empty file per migration in
-# $XDG_STATE_HOME/karchy/migrations.
+#   migrations/machine/  the computer's part: run once per computer, as root,
+#                        from the packaged /usr/share/karchy only (D-50).
+#                        Marks: /var/lib/karchy/migrations/<name>.
+#   migrations/user/     each person's part: run as that person, in their
+#                        home, never with sudo. Marks:
+#                        $XDG_STATE_HOME/karchy/migrations/<name>.
 #
-#   run       runs each migration not yet done, in name order (karchy update,
-#             step 6), under `bash -euo pipefail`. One that fails is not
-#             marked done, so the next update tries it again; the others still run. Each one's output goes to
-#             migrations/<name>.log. Prints one line per migration
-#             ("done <name>" or "failed <name>") and exits 1 if any failed.
-#             A line a migration writes to file descriptor 3 is shown as it
-#             runs, indented as karchy update's own notes, on this command's
-#             standard error, which karchy update leaves on the terminal: for
-#             a slow step, so the update doesn't look stuck. (Standard output
-#             can't carry it: an update that started on an older karchy reads
-#             only done and failed lines there.) Written as
-#             `echo "..." 2>/dev/null >&3 || true`, it does nothing where fd 3
-#             isn't open.
+# A change that needs both ships one of each under the same name.
+#
+#   run       the computer's pending migrations, then this person's.
+#             The computer's run through `sudo -n /usr/bin/karchy-migrate run
+#             --machine` when sudo needs no password now (karchy update
+#             holds it); otherwise they wait for an administrator's update.
+#             As root, only the computer's. Each runs under `bash -euo
+#             pipefail` with its output in <marks>/<name>.log; one that fails
+#             is not marked done and runs again next time; the others still
+#             run. Prints one line per migration, "done <name>" or "failed
+#             <name>", a computer's as machine/<name>, and exits 1 if any
+#             failed. A line a migration writes to file descriptor 3 is shown
+#             as it runs, indented as karchy update's own notes, on standard
+#             error: for a slow step, so the update doesn't look stuck.
+#             Written as `echo "..." 2>/dev/null >&3 || true`, it does
+#             nothing where fd 3 isn't open.
+#   run --user     this person's only: karchy-migrate.service runs it at each
+#             login, so every person's home gets them, not only the home of
+#             whoever updated.
+#   run --machine  the computer's only, as root.
 #   baseline  marks every migration shipped now as done without running it:
-#             for a user whose files were made by this karchy, so older
-#             fixes don't apply. The installer runs it for the first user;
-#             /etc/skel carries the same marks for users created later.
-#   status    lists each migration as done or pending.
+#             for a home made by this karchy, so older fixes don't apply.
+#             user-setup runs it for each new account (and /etc/skel carries
+#             the same marks). --machine (root) does the same for the
+#             computer: the installer runs it.
+#   status    lists each migration as done or pending, a computer's as
+#             machine/<name>. Needs no root.
+#
+# The computer's marks before D-198 were in the home of whoever updated. The
+# first `run --machine` on such a computer (no /var/lib/karchy/migrations yet)
+# counts a computer migration as done when some home has its mark and no home
+# has its failure log; everything else runs, which is safe because every
+# migration is idempotent.
 
 set -euo pipefail
 
-migrations_dir="${KARCHY_PATH:-/usr/share/karchy}/migrations"
-done_dir="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/migrations"
+# tests/migrations.sh puts the computer's folders under a folder of its own
+# and runs the computer's part without root. sudo doesn't pass it on.
+test_root=${KARCHY_MIGRATE_TEST_ROOT:-}
+machine_migrations=$test_root/usr/share/karchy/migrations/machine
+machine_marks=$test_root/var/lib/karchy/migrations
+user_migrations="${KARCHY_PATH:-/usr/share/karchy}/migrations/user"
+user_marks="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/migrations"
 
 shipped() {
-  [[ -d $migrations_dir ]] || return 0
+  [[ -d $1 ]] || return 0
   local migration
-  for migration in "$migrations_dir"/*.sh; do
+  for migration in "$1"/*.sh; do
     [[ -f $migration ]] && printf '%s\n' "${migration##*/}"
   done
   return 0
 }
 
-case ${1:-} in
-  run)
-    mkdir -p "$done_dir"
+# Every pending migration of one folder, in name order. $3 goes before each
+# name in the result lines.
+run_pending() {
+  local dir=$1 marks=$2 prefix=$3 name status failed=0
+  while IFS= read -r name; do
+    [[ -n $name && ! -e $marks/$name ]] || continue
+    # Run in a bash of its own with errexit, so any failing command fails
+    # the migration; a failure must not stop the rest, and must not mark it
+    # done.
+    status=0
+    bash -euo pipefail "$dir/$name" 3> >(sed -u 's/^/      /' >&2) >"$marks/$name.log" 2>&1 </dev/null 9>&- || status=$?
+    # The fd 3 lines are all out before the result line.
+    wait "$!" 2>/dev/null || true
+    if ((status == 0)); then
+      touch "$marks/$name"
+      rm -f "$marks/$name.log"
+      echo "done $prefix$name"
+    else
+      echo "failed $prefix$name"
+      failed=1
+    fi
+  done < <(shipped "$dir")
+  return "$failed"
+}
+
+pending_machine() {
+  local name
+  while IFS= read -r name; do
+    [[ -e $machine_marks/$name ]] || return 0
+  done < <(shipped "$machine_migrations")
+  return 1
+}
+
+# The homes of the people on this computer, for the first run's marks.
+homes() {
+  local uid_min uid_max name uid home
+  if [[ -n $test_root ]]; then
+    for home in "$test_root"/home/*; do
+      [[ -d $home/.local/state/karchy/migrations ]] && printf '%s\n' "$home/.local/state/karchy/migrations"
+    done
+    return 0
+  fi
+  uid_min=$(awk '$1 == "UID_MIN" { print $2 }' /etc/login.defs 2>/dev/null || true)
+  uid_max=$(awk '$1 == "UID_MAX" { print $2 }' /etc/login.defs 2>/dev/null || true)
+  while IFS=: read -r name _ uid _ _ home _; do
+    ((uid >= ${uid_min:-1000} && uid <= ${uid_max:-60000})) || continue
+    [[ -d $home/.local/state/karchy/migrations ]] && printf '%s\n' "$home/.local/state/karchy/migrations"
+  done < <(getent passwd)
+  return 0
+}
+
+# The first run of the computer's part on a computer from before D-198 (see
+# the header).
+first_machine_marks() {
+  local name dir marked logged dirs
+  mapfile -t dirs < <(homes)
+  while IFS= read -r name; do
+    marked=0 logged=0
+    for dir in "${dirs[@]}"; do
+      [[ -e $dir/$name ]] && marked=1
+      [[ -e $dir/$name.log ]] && logged=1
+    done
+    ((marked && !logged)) && touch "$machine_marks/$name"
+  done < <(shipped "$machine_migrations")
+  return 0
+}
+
+run_machine() {
+  if [[ -z $test_root ]]; then
+    ((EUID == 0)) || { echo "karchy-migrate: run --machine needs root" >&2; exit 2; }
+    # Root resolves nothing out of a checkout (a dev link prepends one to
+    # sudo's secure_path): the packaged commands only.
+    export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin
+    export KARCHY_PATH=/usr/share/karchy
+    cd /
+  fi
+  if [[ ! -d $machine_marks ]]; then
+    install -d -m 755 "$machine_marks"
+    first_machine_marks
+  fi
+  exec 9>"$machine_marks/.lock"
+  flock 9
+  # Logs can name files only root reads.
+  umask 077
+  run_pending "$machine_migrations" "$machine_marks" "machine/"
+}
+
+run_user() {
+  # At login (karchy-migrate.service) the commands a migration calls find
+  # karchy where the session would.
+  export KARCHY_PATH=${KARCHY_PATH:-/usr/share/karchy}
+  mkdir -p "$user_marks"
+  exec 9>"$user_marks/.lock"
+  flock 9
+  run_pending "$user_migrations" "$user_marks" ""
+}
+
+status_of() {
+  local dir=$1 marks=$2 prefix=$3 name
+  while IFS= read -r name; do
+    [[ -n $name ]] || continue
+    if [[ -e $marks/$name ]]; then echo "done $prefix$name"; else echo "pending $prefix$name"; fi
+  done < <(shipped "$dir")
+}
+
+scope=${2:-}
+case ${1:-}:$scope in
+  run:--machine) run_machine ;;
+  run:--user)
+    ((EUID != 0)) || { echo "karchy-migrate: run --user is for a person, not root" >&2; exit 2; }
+    run_user
+    ;;
+  run:)
+    if ((EUID == 0)); then
+      run_machine
+      exit
+    fi
     failed=0
-    while IFS= read -r name; do
-      [[ -n $name && ! -e $done_dir/$name ]] || continue
-      # Run in a bash of its own with errexit, so any failing command fails
-      # the migration; a failure must not stop the rest, and must not mark it
-      # done.
-      status=0
-      bash -euo pipefail "$migrations_dir/$name" 3> >(sed -u 's/^/      /' >&2) >"$done_dir/$name.log" 2>&1 || status=$?
-      # The fd 3 lines are all out before the result line.
-      wait "$!" 2>/dev/null || true
-      if ((status == 0)); then
-        touch "$done_dir/$name"
-        rm -f "$done_dir/$name.log"
-        echo "done $name"
+    if pending_machine; then
+      if [[ -n $test_root ]]; then
+        "$0" run --machine || failed=1
+      elif sudo -n true 2>/dev/null; then
+        sudo -n /usr/bin/karchy-migrate run --machine || failed=1
       else
-        echo "failed $name"
-        failed=1
+        while IFS= read -r line; do
+          [[ $line == "pending "* ]] && echo "waiting ${line#pending }"
+        done < <(status_of "$machine_migrations" "$machine_marks" "machine/")
       fi
-    done < <(shipped)
+    fi
+    run_user || failed=1
     exit "$failed"
     ;;
-  baseline)
-    mkdir -p "$done_dir"
+  baseline:)
+    mkdir -p "$user_marks"
     while IFS= read -r name; do
-      [[ -n $name ]] && touch "$done_dir/$name"
-    done < <(shipped)
+      [[ -n $name ]] && touch "$user_marks/$name"
+    done < <(shipped "$user_migrations")
     ;;
-  status)
+  baseline:--machine)
+    [[ -n $test_root ]] || ((EUID == 0)) || { echo "karchy-migrate: baseline --machine needs root" >&2; exit 2; }
+    install -d -m 755 "$machine_marks"
     while IFS= read -r name; do
-      [[ -n $name ]] || continue
-      if [[ -e $done_dir/$name ]]; then echo "done $name"; else echo "pending $name"; fi
-    done < <(shipped)
+      [[ -n $name ]] && touch "$machine_marks/$name"
+    done < <(shipped "$machine_migrations")
     ;;
+  status:)
+    status_of "$machine_migrations" "$machine_marks" "machine/"
+    status_of "$user_migrations" "$user_marks" ""
+    ;;
+  status:--machine) status_of "$machine_migrations" "$machine_marks" "machine/" ;;
+  status:--user) status_of "$user_migrations" "$user_marks" "" ;;
   *)
-    echo "Usage: karchy-migrate run | baseline | status" >&2
+    echo "Usage: karchy-migrate run [--machine | --user] | baseline [--machine] | status [--machine | --user]" >&2
     exit 2
     ;;
 esac

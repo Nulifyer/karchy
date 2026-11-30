@@ -159,6 +159,9 @@ setup_services() {
 # runs for accounts added later.
 setup_user() {
   as_user /usr/lib/karchy/user-setup ${KARCHY_THEME:+"$KARCHY_THEME"}
+  # The computer is made by this karchy too: its migrations, written for
+  # older installs, are done (D-198).
+  in_target karchy-migrate baseline --machine
 }
 
 # bees (D-86), on unless declined in the form: deduplicates the system's btrfs

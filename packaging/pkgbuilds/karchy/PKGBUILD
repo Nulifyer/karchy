@@ -62,13 +62,15 @@ package() {
   cp -a skills/karchy skills/karchy-troubleshoot skills/karchy-vms "$share/agents/skills/"
   install -d "$share/install"
   cp -a install/helpers install/provisioning "$share/install/"
-  # Migrations (karchy-migrate), and /etc/skel marks for each one shipped, so
+  # Migrations (karchy-migrate, D-198): the computer's (machine/) and each
+  # person's (user/), and /etc/skel marks for each person's one shipped, so
   # a user created later counts them as done, as the installer does for the
-  # first user.
+  # first user. The computer's marks are in /var/lib/karchy/migrations,
+  # written by the installer and karchy update.
   if [[ -d migrations ]]; then
     cp -a migrations "$share/"
     install -d "$pkgdir/etc/skel/.local/state/karchy/migrations"
-    for migration in migrations/*.sh; do
+    for migration in migrations/user/*.sh; do
       if [[ -f $migration ]]; then : >"$pkgdir/etc/skel/.local/state/karchy/migrations/${migration##*/}"; fi
     done
   fi

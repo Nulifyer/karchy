@@ -1,0 +1,16 @@
+# karchy: finish karchy's changes to this person's home (karchy-migrate run
+# --user, D-198) when their session starts, so every person on the computer
+# gets them, not only the one whose update installed them. The computer's
+# part runs as root in karchy update. Changes nothing when none is pending;
+# one that fails runs again at the next login (karchy-migrate status, and its
+# log in ~/.local/state/karchy/migrations).
+[Unit]
+Description=Finish karchy's changes to your home folder
+ConditionPathExists=/usr/bin/karchy-migrate
+# Not the login screen's own account.
+ConditionUser=!@system
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/karchy-migrate run --user

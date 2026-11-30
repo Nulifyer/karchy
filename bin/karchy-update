@@ -15,7 +15,8 @@
 #   4. system packages (pacman -Syu; snap-pac takes snapshots before and after,
 #      and karchy-settings' hooks pause Hyprland's auto-reload meanwhile)
 #   5. AUR packages (paru)
-#   6. config files left as .pacnew, then karchy migrations, the agent skills
+#   6. config files left as .pacnew, then karchy migrations (the computer's
+#      part as root, then the person's own; D-198), the agent skills
 #      of the installed packages, with an agent's own skills folder brought
 #      into ~/.agents/skills (karchy-agent-skills), a desktop reload and
 #      the user's post-update hook (karchy-hook);
@@ -117,6 +118,34 @@ note() { printf '      %s%s%s\n' "$dim" "$*" "$reset"; }
 good() { printf '      %s✓%s %s\n' "$green" "$reset" "$*"; }
 warn() { printf '      %s!%s %s\n' "$yellow" "$reset" "$*"; }
 fail() { printf '\n%s✗ %s%s\n' "$red$bold" "$*" "$reset" >&2; }
+
+# Migrations (karchy-migrate, D-198): the computer's part as root, through
+# the password the update holds, then this person's own. Every run does it,
+# even one that finds nothing to install. One that fails is reported and
+# runs again at the next update (a person's also at their next login); the
+# update itself carries on. Any fd given is closed for karchy-migrate.
+failed_migrations=()
+run_migrations() {
+  local result name log
+  while read -r result name; do
+    case $result in
+      done) note "migration $name" ;;
+      # The computer's part, where sudo has no password now.
+      waiting) ;;
+      *)
+        log=$state_dir/migrations/$name.log
+        [[ $name == machine/* ]] && log=/var/lib/karchy/migrations/${name#machine/}.log
+        warn "migration $name failed; it runs again at the next update (log: $log)"
+        failed_migrations+=("$name")
+        ;;
+    esac
+  done < <(karchy-migrate run || true)
+}
+notify_failed_migrations() {
+  ((${#failed_migrations[@]} > 0)) || return 0
+  karchy-notification-send -u critical -g update "An update step failed" \
+    "${#failed_migrations[@]} karchy migration(s) failed and will run again at the next update." || true
+}
 
 # Names the step that failed, since an early one may print nothing itself,
 # and says whether anything was changed: pacman logs "transaction started"
@@ -357,6 +386,22 @@ if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
   fi
   good "Everything is up to date."
   run_result="done" run_message="Everything was already up to date."
+  # karchy's changes to this computer that haven't run yet (one failed, or
+  # the computer was updated with pacman alone) need the password; a
+  # person's own run without it.
+  if karchy-migrate status --machine 2>/dev/null | grep -q '^pending '; then
+    if id -nG | grep -qw wheel; then
+      note "karchy has changes to finish on this computer."
+      LC_MESSAGES=C sudo -v || note "They wait for the next update."
+    else
+      note "An administrator's karchy update finishes karchy's changes to this computer."
+    fi
+  fi
+  run_migrations
+  notify_failed_migrations
+  if ((${#failed_migrations[@]} > 0)); then
+    run_message="Everything was already up to date, but ${#failed_migrations[@]} migration(s) failed; they run again at the next update."
+  fi
   # A feature added or removed since the last run gains or loses its skill,
   # and an agent's skills folder is brought into ~/.agents/skills.
   while read -r line; do
@@ -756,21 +801,8 @@ fi
 
 step 6 "Desktop"
 step_state "Desktop"
-# Migrations (karchy-migrate): one that fails is reported and tried again at
-# the next update; the update itself carries on.
-failed_migrations=()
-while read -r result name; do
-  if [[ $result == "done" ]]; then
-    note "migration $name"
-  else
-    warn "migration $name failed; it runs again at the next update (log: $state_dir/migrations/$name.log)"
-    failed_migrations+=("$name")
-  fi
-done < <(karchy-migrate run || true)
-if ((${#failed_migrations[@]} > 0)); then
-  karchy-notification-send -u critical -g update "An update step failed" \
-    "${#failed_migrations[@]} karchy migration(s) failed and will run again at the next update. Logs: $state_dir/migrations" {inhibit_fd}>&- || true
-fi
+run_migrations
+notify_failed_migrations {inhibit_fd}>&-
 # Agent skills (karchy-agent-skills): a feature package this update added or
 # removed gains or loses its skill in the user's agent folders, and an
 # agent's own skills folder is brought into ~/.agents/skills (D-168). What
@@ -809,7 +841,7 @@ echo
 if ((${#failed_migrations[@]} > 0)); then
   printf '%s! Update complete, but %s migration(s) failed:%s\n' "$yellow$bold" "${#failed_migrations[@]}" "$reset"
   printf '    %s\n' "${failed_migrations[@]}"
-  printf '  %sThey run again at the next update. Logs: %s/migrations%s\n' "$dim" "$state_dir" "$reset"
+  printf '  %sThey run again at the next update; the log of each is named above.%s\n' "$dim" "$reset"
 else
   printf '%s✓ Update complete%s\n' "$green$bold" "$reset"
 fi

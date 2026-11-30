@@ -12,8 +12,6 @@ helper=/usr/lib/karchy/users-settings
 [[ ! -e /etc/karchy/keyring-login-password ]] || exit 0
 status=$("$helper" status)
 [[ $(jq -r '.encrypted and (.autologin.on | not)' <<<"$status") == true ]] || exit 0
-# An administrator's update does it; a standard user has no sudo.
-id -nG | grep -qw wheel || exit 0
 # "Off" is what it is already: this writes the mark, passwd's keyring line
 # and the login screen's PAM service, and changes nothing else.
-sudo "$helper" autologin off
+"$helper" autologin off

@@ -176,7 +176,7 @@ karchy-font-app-set reset
 check "app set reset" "$(ls "$FAKE_GSETTINGS")" ""
 
 # ---- the migration --------------------------------------------------------
-migration=$(ls "$root"/migrations/*-font-choice-state.sh)
+migration=$(ls "$root"/migrations/user/*-font-choice-state.sh)
 mkdir -p "${legacy%/*}"
 printf '<!-- Written by karchy-font-set (Settings › Appearance). -->\n<fontconfig><match><edit name="family" mode="prepend_first"><string>Adwaita Mono</string></edit></match></fontconfig>\n' >"$legacy"
 bash -euo pipefail "$migration"

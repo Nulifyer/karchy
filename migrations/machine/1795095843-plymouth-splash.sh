@@ -2,7 +2,7 @@
 # packages bring Plymouth, the theme and the initramfs hook; this adds what
 # the installer wrote for earlier machines: the theme as Plymouth's default
 # and "splash" on the kernel line, then builds the boot images once with
-# both. Every user of the machine runs it; only the first changes anything.
+# both.
 limine=/etc/default/limine
 plymouthd=/etc/plymouth/plymouthd.conf
 changed=0
@@ -12,7 +12,7 @@ command -v plymouth-set-default-theme >/dev/null || { echo "plymouth is not inst
 
 # A theme someone chose stays.
 if ! grep -qs '^Theme=' "$plymouthd"; then
-  sudo plymouth-set-default-theme karchy
+  plymouth-set-default-theme karchy
   changed=1
 fi
 
@@ -25,9 +25,9 @@ if [[ -n $line && ! " ${line#*=\"} " =~ [\ \"]splash[\ \"] ]]; then
   add="splash"
   [[ $line == *systemd.tty.term.console=* ]] || add+=" systemd.tty.term.console=dumb"
   if [[ $line == *'="quiet '* ]]; then
-    sudo sed -i "0,/^KERNEL_CMDLINE\[default\]=\"quiet /s//KERNEL_CMDLINE[default]=\"quiet $add /" "$limine"
+    sed -i "0,/^KERNEL_CMDLINE\[default\]=\"quiet /s//KERNEL_CMDLINE[default]=\"quiet $add /" "$limine"
   else
-    sudo sed -i "0,/^KERNEL_CMDLINE\[default\]=\"/s//KERNEL_CMDLINE[default]=\"$add /" "$limine"
+    sed -i "0,/^KERNEL_CMDLINE\[default\]=\"/s//KERNEL_CMDLINE[default]=\"$add /" "$limine"
   fi
   changed=1
 elif [[ -z $line ]]; then
@@ -42,11 +42,11 @@ say="Building the boot images again with karchy's boot splash; this takes about 
 echo "$say"
 # Shown in the update as it runs (karchy-migrate's fd 3), so it doesn't look stuck.
 echo "$say" 2>/dev/null >&3 || true
-sudo limine-mkinitcpio
+limine-mkinitcpio
 
 # limine-mkinitcpio carries on past a kernel it could not build and still
 # exits 0. Done means the boot menu has an entry with splash; otherwise the
 # next update tries again.
 esp=$(sed -n 's/^ESP_PATH=["'\'']\?\([^"'\'']*\).*/\1/p' "$limine" | tail -n 1)
-sudo grep -Eq '^[[:space:]]*cmdline:.* splash( |$)' "${esp:-/boot}/limine.conf" ||
+grep -Eq '^[[:space:]]*cmdline:.* splash( |$)' "${esp:-/boot}/limine.conf" ||
   { echo "The boot menu has no entry with splash after the rebuild"; exit 1; }

@@ -8,13 +8,13 @@ timer=karchy-storage-measure.timer
 
 # systemd may already have dropped it when its unit file went ("failed").
 case $(systemctl show "$timer" -P ActiveState 2>/dev/null) in
-  active | activating) sudo systemctl stop "$timer" ;;
-  failed) sudo systemctl reset-failed "$timer" ;;
+  active | activating) systemctl stop "$timer" ;;
+  failed) systemctl reset-failed "$timer" ;;
 esac
 if [[ -L /etc/systemd/system/$timer && $(readlink "/etc/systemd/system/$timer") == /dev/null ]]; then
-  sudo rm -f "/etc/systemd/system/$timer"
-  sudo systemctl daemon-reload
+  rm -f "/etc/systemd/system/$timer"
+  systemctl daemon-reload
 fi
 if [[ -e /var/lib/systemd/timers/stamp-$timer ]]; then
-  sudo rm -f "/var/lib/systemd/timers/stamp-$timer"
+  rm -f "/var/lib/systemd/timers/stamp-$timer"
 fi

@@ -27,7 +27,7 @@ Read these to learn how a feature works.
 | `/usr/share/karchy/shell` | the Quickshell shell and its built-in plugins |
 | `/usr/share/karchy/plugins`, `/usr/share/karchy/hypr.d` | shell UI and Hyprland drop-ins that add-on packages install |
 | `/usr/share/karchy/themes` | the packaged themes |
-| `/usr/share/karchy/migrations` | scripts that `karchy update` runs once for each user |
+| `/usr/share/karchy/migrations` | `machine/`: scripts `karchy update` runs once for the computer, as root; `user/`: scripts run once for each user, at login and in their update |
 | `/usr/share/karchy/release` | the installed karchy version and commit. `karchy version` prints it |
 
 ## The user's files
@@ -61,7 +61,7 @@ Do not edit these files. Find the command that writes them.
 | `~/.local/state/karchy/terminal/{foot.ini,kitty.conf,ghostty.conf,alacritty.toml}` | `karchy display text size`: the terminals' font size, included by their starter configs |
 | `~/.local/state/karchy/hypr/{displays,input,power}.lua` | `karchy-settings-displays`, `-input`, `-power` |
 | `~/.local/state/karchy/toggles/` | `karchy toggle`, `karchy hyprland toggle` |
-| `~/.local/state/karchy/migrations/` | `karchy-migrate`: one mark for each migration done, and a `.log` for each run |
+| `~/.local/state/karchy/migrations/` | `karchy-migrate`: one mark for each of the user's migrations done, and a `.log` for each that failed. The computer's are in `/var/lib/karchy/migrations/` |
 | `~/.local/state/karchy/clipboard/` | the clipboard history's pinned entries (`pinned.json` and one file each). Pin, unpin and delete them in the history (Super+Ctrl+V) or the bar's clipboard panel. The entries that are not pinned are in memory, in `$XDG_RUNTIME_DIR/karchy/clipboard`, and are gone at logout |
 
 ## Hooks
