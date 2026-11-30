@@ -1,0 +1,21 @@
+# karchy: answer NetworkManager when it needs the password of a Wi-Fi network
+# that is this person's own (karchy-network-agent, D-202). A standard user's
+# networks are saved for them alone, with the password in their login
+# keyring; NetworkManager connects them once this has registered. An
+# administrator with no network of their own doesn't need it (ExecCondition),
+# and karchy-network-profile starts it when it makes the first one.
+[Unit]
+Description=Passwords of your own Wi-Fi networks
+After=dbus.socket oo7-daemon.service
+Requires=dbus.socket
+PartOf=graphical-session.target
+ConditionUser=!@system
+ConditionPathExists=/usr/bin/karchy-network-agent
+
+[Service]
+Type=notify
+NotifyAccess=main
+ExecCondition=/usr/bin/karchy-network-agent needed
+ExecStart=/usr/bin/karchy-network-agent serve
+Restart=on-failure
+RestartSec=2

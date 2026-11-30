@@ -1,0 +1,315 @@
+#!/usr/bin/env python3
+# karchy:summary=Keep the passwords of your own Wi-Fi networks in your login keyring (a service)
+# karchy:group=network
+# karchy:name=agent
+# karchy:args=serve | needed
+# karchy:hidden=true
+"""NetworkManager's secret agent for a karchy session (D-202).
+
+A network an administrator joins is saved for everyone, password included, in
+NetworkManager's own root-only file. A network a standard user joins is their
+own (connection.permissions user:<name>), and its password is "agent-owned"
+(psk-flags 1): NetworkManager keeps none of it and asks the person's session
+for it every time it connects. This is who answers.
+
+- SaveSecrets: NetworkManager hands over the agent-owned secrets of a
+  connection that was added or changed (karchy-network-profile join types the
+  password into nmcli; nothing else writes it). They go into the login
+  keyring, one item per secret, under the attributes nm-applet, GNOME and
+  Plasma use (connection-uuid, setting-name, setting-key), so those read them
+  too.
+- GetSecrets: answered from the keyring. When NetworkManager asks for *new*
+  secrets (the saved password was refused) the answer is "none": nothing here
+  asks a person; the network panel does, and saves again.
+- DeleteSecrets: the network was forgotten; its items go.
+
+A keyring that is locked or missing never blocks a join: secrets are also
+held in memory until sign-out, so the network works now and asks again at the
+next sign-in.
+
+`serve` registers once the keyring service has its name (so a connect at
+sign-in finds the password), tells systemd it is ready, and registers again
+whenever NetworkManager restarts. NetworkManager tries a person's own
+networks again by itself when their agent registers. `needed` is the unit's
+ExecCondition: an administrator with no network of their own doesn't need an
+agent, and doesn't get a Python process.
+
+Everything here reacts to D-Bus calls and signals; nothing polls.
+"""
+
+import os
+import pwd
+import socket
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+gi.require_version("Secret", "1")
+from gi.repository import Gio, GLib, Secret  # noqa: E402
+
+NM = "org.freedesktop.NetworkManager"
+AGENT_PATH = "/org/freedesktop/NetworkManager/SecretAgent"
+AGENT_IFACE = NM + ".SecretAgent"
+NO_SECRETS = AGENT_IFACE + ".NoSecrets"
+IDENTIFIER = "org.karchy.NetworkAgent"
+SECRETS = "org.freedesktop.secrets"
+# Wait this long for the keyring service at sign-in, then register without it.
+KEYRING_WAIT_S = 30
+
+AGENT_OWNED = 0x1
+REQUEST_NEW = 0x2
+
+AGENT_XML = """
+<node>
+  <interface name="org.freedesktop.NetworkManager.SecretAgent">
+    <method name="GetSecrets">
+      <arg type="a{sa{sv}}" name="connection" direction="in"/>
+      <arg type="o" name="connection_path" direction="in"/>
+      <arg type="s" name="setting_name" direction="in"/>
+      <arg type="as" name="hints" direction="in"/>
+      <arg type="u" name="flags" direction="in"/>
+      <arg type="a{sa{sv}}" name="secrets" direction="out"/>
+    </method>
+    <method name="CancelGetSecrets">
+      <arg type="o" name="connection_path" direction="in"/>
+      <arg type="s" name="setting_name" direction="in"/>
+    </method>
+    <method name="SaveSecrets">
+      <arg type="a{sa{sv}}" name="connection" direction="in"/>
+      <arg type="o" name="connection_path" direction="in"/>
+    </method>
+    <method name="DeleteSecrets">
+      <arg type="a{sa{sv}}" name="connection" direction="in"/>
+      <arg type="o" name="connection_path" direction="in"/>
+    </method>
+  </interface>
+</node>
+"""
+
+SCHEMA = Secret.Schema.new(
+    "org.freedesktop.NetworkManager.Connection",
+    Secret.SchemaFlags.DONT_MATCH_NAME,
+    {
+        "connection-uuid": Secret.SchemaAttributeType.STRING,
+        "setting-name": Secret.SchemaAttributeType.STRING,
+        "setting-key": Secret.SchemaAttributeType.STRING,
+    },
+)
+
+
+def user_name():
+    return pwd.getpwuid(os.getuid()).pw_name
+
+
+def is_administrator():
+    """In wheel by the group database, which is what polkit reads."""
+    name = user_name()
+    import grp
+
+    try:
+        wheel = grp.getgrnam("wheel")
+    except KeyError:
+        return False
+    return name in wheel.gr_mem or pwd.getpwnam(name).pw_gid == wheel.gr_gid
+
+
+def own_connections(bus):
+    """Whether NetworkManager has a connection that is this person's alone."""
+    mine = "user:" + user_name() + ":"
+    try:
+        paths = bus.call_sync(
+            NM, "/org/freedesktop/NetworkManager/Settings", NM + ".Settings", "ListConnections",
+            None, GLib.VariantType("(ao)"), Gio.DBusCallFlags.NONE, 5000, None,
+        ).unpack()[0]
+        for path in paths:
+            settings = bus.call_sync(
+                NM, path, NM + ".Settings.Connection", "GetSettings",
+                None, GLib.VariantType("(a{sa{sv}})"), Gio.DBusCallFlags.NONE, 5000, None,
+            ).unpack()[0]
+            if mine in settings.get("connection", {}).get("permissions", []):
+                return True
+    except GLib.Error:
+        pass
+    return False
+
+
+class Keyring:
+    """The login keyring through libsecret, with the session's memory behind it."""
+
+    def __init__(self):
+        self.memory = {}  # (uuid, setting, key) -> secret
+
+    def save(self, uuid, name, setting, key, value):
+        self.memory[(uuid, setting, key)] = value
+        try:
+            Secret.password_store_sync(
+                SCHEMA,
+                {"connection-uuid": uuid, "setting-name": setting, "setting-key": key},
+                Secret.COLLECTION_DEFAULT,
+                "Network password for %s (%s.%s)" % (name, setting, key),
+                value,
+                None,
+            )
+        except GLib.Error as error:
+            print("The keyring didn't take the password for %s: %s" % (name, error.message), file=sys.stderr)
+
+    def lookup(self, uuid, setting):
+        found = {key: value for (u, s, key), value in self.memory.items() if u == uuid and s == setting}
+        try:
+            # No UNLOCK: a locked keyring answers with nothing instead of
+            # asking for a password nobody is there to type.
+            items = Secret.password_search_sync(
+                SCHEMA,
+                {"connection-uuid": uuid, "setting-name": setting},
+                Secret.SearchFlags.ALL | Secret.SearchFlags.LOAD_SECRETS,
+                None,
+            )
+            for item in items:
+                key = item.get_attributes().get("setting-key")
+                value = item.retrieve_secret_sync(None)
+                text = value.get_text() if value else None
+                if key and text and key not in found:
+                    found[key] = text
+        except GLib.Error as error:
+            print("The keyring didn't answer: %s" % error.message, file=sys.stderr)
+        return found
+
+    def forget(self, uuid):
+        for entry in [entry for entry in self.memory if entry[0] == uuid]:
+            del self.memory[entry]
+        try:
+            Secret.password_clear_sync(SCHEMA, {"connection-uuid": uuid}, None)
+        except GLib.Error as error:
+            print("The keyring kept a forgotten network's password: %s" % error.message, file=sys.stderr)
+
+
+class Agent:
+    def __init__(self):
+        self.loop = GLib.MainLoop()
+        self.keyring = Keyring()
+        self.system = Gio.bus_get_sync(Gio.BusType.SYSTEM, None)
+        self.ready = False
+        self.keyring_seen = False
+        self.nm_owner = ""
+        interface = Gio.DBusNodeInfo.new_for_xml(AGENT_XML).interfaces[0]
+        self.system.register_object(AGENT_PATH, interface, self.on_call, None, None)
+
+    def serve(self):
+        Gio.bus_watch_name(Gio.BusType.SESSION, SECRETS, Gio.BusNameWatcherFlags.NONE, self.on_keyring, None)
+        GLib.timeout_add_seconds(KEYRING_WAIT_S, self.on_keyring_timeout)
+        Gio.bus_watch_name_on_connection(
+            self.system, NM, Gio.BusNameWatcherFlags.NONE, self.on_nm_appeared, self.on_nm_vanished
+        )
+        self.loop.run()
+
+    # --- registration ---
+
+    def on_keyring(self, *_args):
+        self.keyring_seen = True
+        self.register()
+
+    def on_keyring_timeout(self):
+        if not self.keyring_seen:
+            print("The keyring service didn't start; passwords are kept until sign-out only.", file=sys.stderr)
+            self.keyring_seen = True
+            self.register()
+        return GLib.SOURCE_REMOVE
+
+    def on_nm_appeared(self, _connection, _name, owner):
+        self.nm_owner = owner
+        self.register()
+
+    def on_nm_vanished(self, *_args):
+        self.nm_owner = ""
+
+    def register(self):
+        if not (self.keyring_seen and self.nm_owner):
+            # Without NetworkManager there is nothing to wait for either:
+            # the unit is up, and registers when NetworkManager comes.
+            if self.keyring_seen:
+                self.notify_ready()
+            return
+        try:
+            self.system.call_sync(
+                NM, "/org/freedesktop/NetworkManager/AgentManager", NM + ".AgentManager", "Register",
+                GLib.Variant("(s)", (IDENTIFIER,)), None, Gio.DBusCallFlags.NONE, 10000, None,
+            )
+        except GLib.Error as error:
+            print("NetworkManager refused the agent: %s" % error.message, file=sys.stderr)
+        self.notify_ready()
+
+    def notify_ready(self):
+        if self.ready:
+            return
+        self.ready = True
+        address = os.environ.get("NOTIFY_SOCKET")
+        if not address:
+            return
+        if address.startswith("@"):
+            address = "\0" + address[1:]
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as sock:
+            try:
+                sock.sendto(b"READY=1", address)
+            except OSError:
+                pass
+
+    # --- NetworkManager's calls ---
+
+    def on_call(self, _connection, sender, _path, _interface, method, parameters, invocation):
+        # The bus lets only root call this interface; of root's, only
+        # NetworkManager gets an answer.
+        if sender != self.nm_owner:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.AccessDenied", "Only NetworkManager may ask.")
+            return
+        if method == "GetSecrets":
+            connection, _object, setting, _hints, flags = parameters.unpack()
+            self.get_secrets(invocation, connection, setting, flags)
+        elif method == "SaveSecrets":
+            self.save_secrets(parameters.unpack()[0])
+            invocation.return_value(None)
+        elif method == "DeleteSecrets":
+            uuid = parameters.unpack()[0].get("connection", {}).get("uuid", "")
+            if uuid:
+                self.keyring.forget(uuid)
+            invocation.return_value(None)
+        else:  # CancelGetSecrets: answers are immediate, nothing is pending.
+            invocation.return_value(None)
+
+    def get_secrets(self, invocation, connection, setting, flags):
+        uuid = connection.get("connection", {}).get("uuid", "")
+        found = {} if flags & REQUEST_NEW or not uuid else self.keyring.lookup(uuid, setting)
+        if not found:
+            invocation.return_dbus_error(NO_SECRETS, "No saved password for this network.")
+            return
+        secrets = {setting: {key: GLib.Variant("s", value) for key, value in found.items()}}
+        invocation.return_value(GLib.Variant("(a{sa{sv}})", (secrets,)))
+
+    def save_secrets(self, connection):
+        uuid = connection.get("connection", {}).get("uuid", "")
+        name = connection.get("connection", {}).get("id", uuid)
+        if not uuid:
+            return
+        for setting, values in connection.items():
+            for key, value in values.items():
+                if not isinstance(value, str) or not value:
+                    continue
+                if values.get(key + "-flags", 0) & AGENT_OWNED:
+                    self.keyring.save(uuid, name, setting, key, value)
+
+
+def main():
+    command = sys.argv[1] if len(sys.argv) == 2 else ""
+    if command == "needed":
+        if not is_administrator():
+            return 0
+        return 0 if own_connections(Gio.bus_get_sync(Gio.BusType.SYSTEM, None)) else 1
+    if command == "serve":
+        Agent().serve()
+        return 0
+    print("Usage: karchy-network-agent serve | needed", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
