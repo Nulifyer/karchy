@@ -22,6 +22,14 @@ libexif
 libgtop
 startup-notification
 
+# v0.1.0-rc.23: the shell opens drives that are plugged in and asks for an
+# encrypted one's password (D-208). A udiskie the person installed
+# themselves stays. python-docopt came with udiskie alone; python-yaml goes
+# only when nothing else installed needs it.
+udiskie
+python-docopt
+python-yaml
+
 # v0.1.0-rc.14: the VPN is part of karchy-settings (D-156); karchy-vpn is the
 # empty package the add-on became, marked as a dependency by a migration.
 karchy-vpn

@@ -31,6 +31,5 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("karchy-hw-renderer check")
   hl.exec_cmd("karchy-powerprofiles-init")
   hl.exec_cmd(o.launch("karchy-hyprland-monitor-watch"))
-  -- USB drives automount with a notification (D-24).
-  hl.exec_cmd(o.launch("udiskie --automount --notify --no-tray"))
+  -- USB drives are opened by the shell's Files service (D-208).
 end)
