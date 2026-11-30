@@ -57,6 +57,16 @@ Item {
     return w
   }
 
+  // After a restart of the shell: the folder of a window that isn't another
+  // app's Open or Save dialog (that app was told it was canceled), or
+  // nothing to bring back.
+  function reopenPayload() {
+    const kept = root.windows.filter(function(w) { return !w.picking })
+    if (kept.length === 0) return null
+    const w = kept.indexOf(root.activeWindow) >= 0 ? root.activeWindow : kept[kept.length - 1]
+    return w.location ? { location: w.location } : {}
+  }
+
   // From a window that closed.
   function windowClosed(w) {
     root.windows = root.windows.filter(function(x) { return x !== w })

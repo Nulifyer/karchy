@@ -1185,7 +1185,10 @@ ShellRoot {
 
     // The windows open now (Settings, Updates, Quick install…), each with
     // what opens it at the same place (a plugin's reopenPayload(), else
-    // "{}"): karchy-restart-shell opens them again after a restart.
+    // "{}"): karchy-restart-shell opens them again after a restart. A
+    // reopenPayload() of null leaves the window out: there is nothing to
+    // bring back (Files open only as another app's Open dialog, whose app
+    // was told it was canceled).
     function openWindows(): string {
       var out = []
       for (var id in shell.panelLoaders) {
@@ -1193,7 +1196,10 @@ ShellRoot {
         if (!item || !item.windowTitle || !shell.isPluginOpen(id)) continue
         var payload = "{}"
         if (typeof item.reopenPayload === "function") {
-          try { payload = JSON.stringify(item.reopenPayload() || {}) } catch (e) { payload = "{}" }
+          var reopen = {}
+          try { reopen = item.reopenPayload() } catch (e) { reopen = {} }
+          if (reopen === null) continue
+          payload = JSON.stringify(reopen || {})
         }
         out.push({ id: id, payload: payload })
       }
