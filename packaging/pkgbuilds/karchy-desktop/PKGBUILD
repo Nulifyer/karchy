@@ -28,10 +28,10 @@ depends=(
   'gnome-themes-extra' 'adw-gtk-theme' 'papirus-icon-theme'
   # Files, karchy's file explorer (D-206), and mounts (D-24): udisks mounts
   # the drives Files opens when they are plugged in (D-208); tumbler makes
-  # its thumbnails (ffmpegthumbnailer for videos, poppler-glib for PDFs),
-  # xarchiver and 7zip its archives
+  # its thumbnails (ffmpegthumbnailer for videos, poppler-glib for PDFs);
+  # it extracts and compresses archives itself, through libarchive (D-208)
   'karchy-files' 'tumbler' 'ffmpegthumbnailer' 'poppler-glib'
-  'udisks2' 'gvfs' 'gvfs-mtp' 'gvfs-smb' 'cifs-utils' 'xarchiver' '7zip'
+  'udisks2' 'gvfs' 'gvfs-mtp' 'gvfs-smb' 'cifs-utils'
   # Format and check USB sticks and Windows disks (exFAT, NTFS); FAT's tools
   # come with the base system. GNOME Disks and udisks use them.
   'exfatprogs' 'ntfsprogs'

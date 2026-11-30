@@ -222,7 +222,7 @@ karchy tells AI coding agents (Claude Code, Codex, Gemini CLI and others) how th
 - `paccache` cleanup, `.pacnew` alerts (`pacdiff`)
 - the rate-mirrors timer
 - a default-apps list: links → Brave Origin, PDF → Brave Origin, images → imv, video and audio → mpv, folders → Files, plain text and Markdown → Omawrite
-- Files' archive actions (xarchiver + `7zip`) and the karchy right-click actions (D-36, D-40)
+- Files' archive actions (Extract All, Extract here, Compress to ZIP file, through libarchive; D-208) and the karchy right-click actions (D-36, D-40)
 - `avahi` + `nss-mdns`
 - LocalSend, GNOME Disks, Disktree, omacalc, Omawrite, Omasnap; Omarchy's theme path `~/.local/state/omarchy/current` links to karchy's, so the `[omarchy]` apps follow the theme (D-72)
 - `xdg-user-dirs` (the home folders, Projects included), with Downloads, Projects, Pictures and Videos bookmarked in the file manager's sidebar at the first login (D-75); `man-db`

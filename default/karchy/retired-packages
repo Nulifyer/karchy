@@ -29,6 +29,10 @@ startup-notification
 udiskie
 python-docopt
 python-yaml
+# Files extracts and compresses archives itself (D-208): xarchiver, and the
+# 7zip it used, retire. One the person installed themselves stays.
+xarchiver
+7zip
 
 # v0.1.0-rc.14: the VPN is part of karchy-settings (D-156); karchy-vpn is the
 # empty package the add-on became, marked as a dependency by a migration.
