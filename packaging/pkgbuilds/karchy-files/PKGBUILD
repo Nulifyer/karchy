@@ -4,7 +4,7 @@
 # progress and undo, the file clipboard, GIO mounts for network shares and
 # phones, thumbnails), and the Files launcher entry. The window itself ships
 # with karchy's shell. karchy-desktop depends on it: Files is karchy's file
-# manager (D-201).
+# manager (D-206).
 #
 # It uses only Qt's public API and GIO, so a Qt 6 update doesn't need a
 # rebuild (docs/maintenance.md).

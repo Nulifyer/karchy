@@ -1,4 +1,4 @@
-# Files replaces Thunar as karchy's file manager (D-201), and an update
+# Files replaces Thunar as karchy's file manager (D-206), and an update
 # removes Thunar unless the person installed it themselves. A folder default
 # of Thunar's in this person's own mimeapps.list (written by Thunar's "Set
 # Default Application" or by Settings › Default apps) would keep folders

@@ -26,7 +26,7 @@ depends=(
   # Papirus: app icons, with folders recolored to each theme's accent by
   # karchy-theme-set-gnome
   'gnome-themes-extra' 'adw-gtk-theme' 'papirus-icon-theme'
-  # Files, karchy's file explorer (D-201), and mounts (D-24); tumbler makes
+  # Files, karchy's file explorer (D-206), and mounts (D-24); tumbler makes
   # its thumbnails (ffmpegthumbnailer for videos, poppler-glib for PDFs),
   # xarchiver and 7zip its archives
   'karchy-files' 'tumbler' 'ffmpegthumbnailer' 'poppler-glib'
