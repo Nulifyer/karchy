@@ -521,9 +521,12 @@ Item {
             // Left (or the window closed) while busy: kept until seen again.
             property bool held: false
             // Less room at the sides in a narrow window, where the page needs it.
-            // In a window wider than the page grows, the page stands in the middle.
+            // In a window wider than the page grows (a full-screen tile on a
+            // large monitor), the page stays beside the list, as in Windows
+            // Settings: centered, it stood some 500 px away from the rows
+            // that open it.
             readonly property real side: root.narrow ? Style.spacing.panelPadding : Style.spacing.panelPadding * 2
-            x: Math.max(side, Math.round((content.width - width) / 2))
+            x: side
             width: Math.min(content.width - side * 2, Style.spacing.pageMaxWidth)
             visible: shown
             active: shown || busy || held || confirmDialog.owner === pageLoader
