@@ -4,6 +4,7 @@
   "name": "Files",
   "version": "1.0.0",
   "author": "Karchy",
+  "process": "files",
   "description": "The file explorer: folders, Drives, network shares and pinned folders; shows files for other apps (org.freedesktop.FileManager1) while it opens folders",
   "kinds": [
     "service",

@@ -412,6 +412,9 @@ QtObject {
       try {
         var manifest = JSON.parse(raw)
         manifest.__sourceDir = currentSource
+        // A plugin with a process of its own (Files, D-211: its native code
+        // can't take the shell down with it) is that process's, not this one's.
+        if (manifest.process !== undefined && manifest.process !== "shell") { currentSource = null; currentJson = []; return }
         var validated = validateManifest(manifest, currentSource + "/manifest.json")
         // The shell's own plugins are scanned first, so an add-on can never
         // stand in for one of them.

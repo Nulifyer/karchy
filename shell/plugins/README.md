@@ -9,13 +9,19 @@ bar widget is in the bar while `bar.layout` holds it. `karchy.bar` is the bar
 and cannot be switched off. Services and keep-loaded panels are mounted at
 startup; other panels, overlays, and menus are loaded on demand.
 
+A manifest's `"process"` other than `"shell"` keeps a plugin out of the shell:
+another process loads it. Files (`"process": "files"`, D-211) runs in
+`shell/files.qml`, started by `karchy-files.service`, so a crash in its native
+module restarts Files alone; `karchy-shell` sends `karchy.files` and
+`karchy.drives` there.
+
 | Plugin | id | kinds | entry points |
 |---|---|---|---|
 | Background | `karchy.background` | `service` | `background/Background.qml` |
 | Bar | `karchy.bar` | `bar` | `bar/Bar.qml` |
 | Clipboard (history; bar: panel) | `karchy.clipboard` | `service`, `overlay`, `bar-widget` | `clipboard/Service.qml`, `clipboard/Clipboard.qml`, `clipboard/Panel.qml` |
 | Containers | `karchy.containers` | `bar-widget`, `panel` | `containers/Panel.qml`, `containers/Window.qml` |
-| Files (needs the karchy-files package's Karchy.Files module) | `karchy.files` | `service`, `panel` | `files/Service.qml`, `files/Window.qml` |
+| Files (needs the karchy-files package's Karchy.Files module; its own process, `shell/files.qml`) | `karchy.files` | `service`, `panel` | `files/Service.qml`, `files/Window.qml` |
 | Image picker | `karchy.image-picker` | `overlay` | `image-picker/ImagePicker.qml` |
 | Lock Screen | `karchy.lock` | `service` | `lock/Service.qml` |
 | Menu (bar: Menu button) | `karchy.menu` | `menu`, `bar-widget` | `menu/Menu.qml`, `menu/BarWidget.qml` |

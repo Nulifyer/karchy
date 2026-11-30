@@ -38,6 +38,12 @@ fi
 
 (( $# >= 2 )) || fail "Usage: karchy-shell <target> <method> [args...]"
 [[ -n ${KARCHY_PATH:-} ]] || fail "KARCHY_PATH is not set"
+# Files runs in a process of its own (shell/files.qml, karchy-files.service,
+# D-211): its targets go there, through qs ipc.
+config="$KARCHY_PATH/shell"
+case $1 in
+  karchy.files | karchy.drives) config="$KARCHY_PATH/shell/files.qml" ;;
+esac
 [[ -f $KARCHY_PATH/shell/shell.qml ]] || fail "karchy-shell config not found: $KARCHY_PATH/shell/shell.qml"
 
 # qs matches instances by display, and a caller from outside the session (an
@@ -71,7 +77,7 @@ fi
 socket_id=$(printf '%s\n%s' "$KARCHY_PATH/shell" "${WAYLAND_DISPLAY:-}" | md5sum)
 socket="${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy-shell-${socket_id:0:16}.sock"
 request="$*"
-if [[ -S $socket && $request != *$'\x1e'* && $request != *$'\x1f'* ]]; then
+if [[ $config == "$KARCHY_PATH/shell" && -S $socket && $request != *$'\x1e'* && $request != *$'\x1f'* ]]; then
   saved_ifs=$IFS
   IFS=$'\x1f'
   request="$*"
@@ -107,7 +113,7 @@ fi
 # positionals. qs reports connection failures with a nonzero exit, but IPC-level
 # failures (unknown target/function, bad arguments) go to stdout with exit 0.
 ipc_timeout=${KARCHY_SHELL_IPC_TIMEOUT:-2s}
-output=$(timeout --kill-after=1s "$ipc_timeout" qs ipc -n -p "$KARCHY_PATH/shell" call -- "$@" 2>/dev/null)
+output=$(timeout --kill-after=1s "$ipc_timeout" qs ipc -n -p "$config" call -- "$@" 2>/dev/null)
 ipc_status=$?
 
 if (( ipc_status == 124 || ipc_status == 137 )); then

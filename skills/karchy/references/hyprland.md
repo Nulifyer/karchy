@@ -86,4 +86,5 @@ To check the chain: `echo $GTK3_MODULES` in the session (it names `karchy-file-c
 
 - `karchy restart shell` restarts the shell. It is safe while the screen is locked. Use it after a change the shell did not pick up.
 - `karchy shell <target> <method> [args...]` sends an IPC call to the running shell. `karchy shell shell ping` checks that the shell answers.
+- Files runs in a Quickshell process of its own (`shell/files.qml`, user unit `karchy-files.service`, D-211), so a crash in it restarts Files alone and the bar, menu and notifications stay. `karchy shell karchy.files ping` checks it; `karchy shell karchy.files` and `karchy shell karchy.drives` calls go there. `systemctl --user restart karchy-files` restarts Files only; `karchy restart shell` restarts both.
 - The menu's entries are `/usr/share/karchy/default/karchy/karchy-menu.jsonc`. Add the user's entries in `~/.config/karchy/extensions/karchy-menu.jsonc`. The shell reads the file again when it changes. Read the default file for the entry format.

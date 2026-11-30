@@ -81,6 +81,9 @@ fi
 # gets it back (an update's terminal waiting for its restart question).
 reopen=$(KARCHY_PATH="$session_karchy_path" KARCHY_SHELL_IPC_TIMEOUT=1s karchy-shell shell openWindows 2>/dev/null |
   jq -c 'if type == "array" then . else [] end' 2>/dev/null) || reopen="[]"
+# Files runs in a process of its own (karchy-files.service, D-211), restarted
+# with the shell so both run the same code; its window comes back too.
+files_reopen=$(KARCHY_PATH="$session_karchy_path" KARCHY_SHELL_IPC_TIMEOUT=1s karchy-shell karchy.files reopenPayload 2>/dev/null) || files_reopen=""
 active_window=$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty' 2>/dev/null)
 
 # Each kill stops the oldest matching instance and only returns once it has
@@ -92,7 +95,7 @@ while timeout 30 quickshell kill -p "$CONFIG_DIR" --any-display >/dev/null 2>&1;
 
 shell_instance_running() {
   quickshell list -a -j 2>/dev/null |
-    jq -e --arg dir "$CONFIG_DIR/" 'any(.[]; .config_path | startswith($dir))' >/dev/null 2>&1
+    jq -e --arg dir "$CONFIG_DIR/" 'any(.[]; (.config_path | startswith($dir)) and (.config_path | endswith("/files.qml") | not))' >/dev/null 2>&1
 }
 
 deadline=$((SECONDS + 30))
@@ -154,6 +157,18 @@ fi
 # reappears on the new shell. Answered invitations have already exited
 # and been collected, so the glob no longer matches them.
 systemctl --user try-restart 'karchy-*-invitation.service' 2>/dev/null || true
+
+# Just updated from a karchy whose shell held Files: the unit is new to the
+# user's manager until it reads its units again.
+systemctl --user cat karchy-files.service >/dev/null 2>&1 || systemctl --user daemon-reload 2>/dev/null || true
+systemctl --user restart karchy-files.service 2>/dev/null || true
+if [[ -n $files_reopen ]]; then
+  for (( attempt = 0; attempt < 100; attempt++ )); do
+    KARCHY_PATH="$session_karchy_path" KARCHY_SHELL_IPC_TIMEOUT=0.5s karchy-shell karchy.files ping >/dev/null 2>&1 && break
+    sleep 0.1
+  done
+  KARCHY_PATH="$session_karchy_path" karchy-shell -q karchy.files open "$files_reopen" >/dev/null 2>&1 || true
+fi
 
 if [[ ${reopen:-[]} != "[]" ]]; then
   while IFS=$'\t' read -r id payload; do

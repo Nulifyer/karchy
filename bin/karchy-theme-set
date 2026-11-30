@@ -460,6 +460,8 @@ elif [[ $KARCHY_THEME_SKIP_BACKGROUND == "1" ]]; then
 else
   set_theme_background
 fi
+# Files' process (D-211) takes the theme as the shell does.
+[[ $THEME_HEADLESS == "1" ]] || shell_ipc karchy.files applyTheme "$colors_payload" "$shell_payload" || true
 
 # The shared staging/current symlinks are updated and the shell has accepted
 # the transition. Let another theme selection queue only behind that critical

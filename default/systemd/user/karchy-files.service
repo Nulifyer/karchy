@@ -1,0 +1,26 @@
+# Files in a process of its own (D-211): Files' windows, other apps' Open and
+# Save dialog, "Show in folder", and drives that are plugged in. Its native
+# module is C++; a crash there ends this process alone, and systemd starts it
+# again a second later while the shell (bar, menu, notifications) goes on.
+# Quickshell's own crash handler is off here: it would relaunch the process
+# outside systemd's watch. Started with the session; KARCHY_PATH comes from
+# the session's environment (a dev checkout in dev mode).
+[Unit]
+Description=Files (karchy's file explorer and drives)
+PartOf=graphical-session.target
+After=graphical-session.target
+# Five crashes in a minute: stop trying, rather than flash windows forever.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+Environment=QS_DISABLE_CRASH_HANDLER=1 QS_DISABLE_FILE_WATCHER=1 QS_NO_RELOAD_POPUP=1 QSG_DISTANCEFIELD_ANTIALIASING=gray
+ExecStart=/bin/sh -c 'exec quickshell -n -p "$${KARCHY_PATH:-/usr/share/karchy}/shell/files.qml"'
+Restart=on-failure
+RestartSec=1
+Slice=session.slice
+SyslogIdentifier=karchy-files
+
+[Install]
+WantedBy=graphical-session.target
