@@ -379,7 +379,7 @@ ColumnLayout {
     }
   }
 
-  // A level: the slider, what it reads, and mute.
+  // A level: the slider, what it reads, and the Mute switch.
   component VolumeControl: RowLayout {
     id: control
     property string what: ""
@@ -413,15 +413,29 @@ ColumnLayout {
       Layout.preferredWidth: Style.space(52)
     }
 
-    Button {
-      focusable: true
-      bordered: true
+    Text {
+      textFormat: Text.PlainText
+      text: "Mute"
+      color: control.enabled ? Commons.Color.foreground : Commons.Color.textDisabled
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+
+      MouseArea {
+        anchors.fill: parent
+        enabled: control.enabled
+        cursorShape: Qt.PointingHandCursor
+        onClicked: mute.press()
+      }
+    }
+
+    ToggleSwitch {
+      id: mute
+      Layout.leftMargin: Style.spacing.md - control.spacing
+      flush: true
       enabled: control.enabled
-      text: control.muted ? "Unmute" : "Mute"
-      // One width for both words, so nothing beside it moves.
-      Layout.minimumWidth: Style.space(76)
-      accessibleName: (control.muted ? "Unmute " : "Mute ") + control.what.toLowerCase()
-      onClicked: control.muteToggled()
+      checked: control.muted
+      accessibleName: "Mute " + control.what.toLowerCase()
+      onToggled: control.muteToggled()
     }
   }
 

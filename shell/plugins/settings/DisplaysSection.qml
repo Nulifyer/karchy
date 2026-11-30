@@ -347,14 +347,6 @@ ColumnLayout {
     id: nightCard
     title: "Night light"
     subtitle: root.nightSummary()
-    trailing: ToggleSwitch {
-      flush: true
-      visible: root.night.installed
-      checked: root.night.on
-      busy: root.nightActing === "power"
-      accessibleName: "Night light"
-      onToggled: root.setNight([root.night.on ? "off" : "on"])
-    }
 
     InlineMessage {
       Layout.fillWidth: true
@@ -376,6 +368,15 @@ ColumnLayout {
       columns: root.wide ? 2 : 1
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
+
+      SettingsLabel { text: "Night light" }
+      ToggleSwitch {
+        flush: true
+        checked: root.night.on
+        busy: root.nightActing === "power"
+        accessibleName: "Night light"
+        onToggled: root.setNight([root.night.on ? "off" : "on"])
+      }
 
       SettingsLabel { text: "On a schedule" }
       ToggleSwitch {

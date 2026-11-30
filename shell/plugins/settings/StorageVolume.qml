@@ -386,17 +386,14 @@ ColumnLayout {
       onClicked: root.page.showBeesLog()
     }
 
-    ButtonGroup {
-      id: beesSwitch
+    ToggleSwitch {
       Layout.alignment: Qt.AlignVCenter
-      // Two short chips stay one row; the words beside them wrap instead.
-      Layout.minimumWidth: rowWidth
-      enabled: !!root.page && !root.page.bees.lockedOff && root.page.acting === ""
-      opacity: enabled ? 1 : 0.5
-      spacing: Style.spacing.sm
-      options: [{ value: "off", label: "Off" }, { value: "on", label: "On" }]
-      value: root.page && root.page.bees.on ? "on" : "off"
-      onChanged: function(value) { if (root.page && value !== beesSwitch.value) root.page.setBees(value === "on", root.volume.path) }
+      flush: true
+      enabled: !!root.page && !root.page.bees.lockedOff && (root.page.acting === "" || busy)
+      checked: !!root.page && root.page.bees.on === true
+      busy: !!root.page && root.page.acting === "bees"
+      accessibleName: "Background deduplication"
+      onToggled: if (root.page) root.page.setBees(!checked, root.volume.path)
     }
   }
 

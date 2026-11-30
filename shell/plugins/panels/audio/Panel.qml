@@ -65,7 +65,6 @@ Panel {
   readonly property bool hasOutput: AudioControl.hasOutput
   readonly property bool hasInput: AudioControl.hasInput
   readonly property bool anyAudible: AudioControl.anyAudible
-  readonly property string toggleHint: anyAudible ? Commons.I18n.t("audio.mute") : Commons.I18n.t("audio.unmute")
 
   readonly property color hoverFill: bar
     ? Style.hoverFillFor(panelText, Commons.Color.accent)
@@ -406,11 +405,10 @@ Panel {
           width: scrollArea.availableWidth
           spacing: Style.space(14)
 
-          // ---------- Hero: speaker icon · title/status · mute-all switch ----------
+          // ---------- Hero: speaker icon · title/status · Mute switch ----------
           // Status only on the left; the switch owns muting, mouse and
-          // keyboard alike, and is the header's only cursor target. Checked
-          // means something is still audible, so muting everything reads as
-          // switching audio off.
+          // keyboard alike, and is the header's only cursor target. It is
+          // labelled and on means muted, as Mute is in Settings › Sound.
           PanelHero {
             iconText: root.outputIcon()
             iconColor: root.outputMuted ? Commons.Color.secondaryText(root.panelText, root.panelSurface) : root.panelText
@@ -418,20 +416,35 @@ Panel {
             meta: root.outputVolumeText(outputSlider.dragging ? outputSlider.liveValue : root.outputVolume, root.outputMuted)
             fontFamily: root.bar.fontFamily
             trailingControl: Component {
-              ToggleSwitch {
-                id: powerSwitch
-                flush: true
-                checked: root.anyAudible
-                hasCursor: root.headerHasCursor
-                foreground: root.panelText
-                accessibleName: root.toggleHint
-                onHovered: function(on) { if (on) root.setHeaderCursor() }
-                onToggled: root.toggleAllMuted()
+              Row {
+                spacing: Style.spacing.md
 
-                PanelToolTip {
-                  visible: powerSwitch.containsMouse
-                  text: root.toggleHint
-                  fontFamily: root.bar.fontFamily
+                Text {
+                  anchors.verticalCenter: parent.verticalCenter
+                  textFormat: Text.PlainText
+                  text: Commons.I18n.t("audio.mute")
+                  color: root.panelText
+                  font.family: root.bar.fontFamily
+                  font.pixelSize: Style.font.body
+
+                  MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: muteSwitch.press()
+                  }
+                }
+
+                ToggleSwitch {
+                  id: muteSwitch
+                  anchors.verticalCenter: parent.verticalCenter
+                  flush: true
+                  checked: !root.anyAudible
+                  hasCursor: root.headerHasCursor
+                  foreground: root.panelText
+                  surface: root.panelSurface
+                  accessibleName: Commons.I18n.t("audio.mute")
+                  onHovered: function(on) { if (on) root.setHeaderCursor() }
+                  onToggled: root.toggleAllMuted()
                 }
               }
             }

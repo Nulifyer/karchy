@@ -58,6 +58,8 @@ Item {
   property bool rounded: Style.cornerRadius > 0
   property color foreground: Commons.Color.foreground
   property color accent: Commons.Color.accent
+  // What the switch stands on, for its contrast floors.
+  property color surface: Commons.Color.background
 
   signal toggled()
   signal hovered(bool isHovered)
@@ -146,16 +148,26 @@ Item {
     radius: Style.radius.control
   }
 
+  // On, the track is filled with the theme's accent, as Windows 11 fills it;
+  // off, it is an outline. Fill, outline and knob are each kept at 3:1 on
+  // what is behind them (WCAG's floor for the cue that tells a control's
+  // state), so the state reads in a column of switches in any theme.
+  readonly property color _onFill: Commons.Color.ensureContrastLightness(accent, [surface], 3.0)
+  readonly property color _outline: Commons.Color.ensureContrastToward(
+    Util.mix(foreground, surface, Style.normalBorderAlpha), foreground, surface, 3.0)
+  readonly property color _off: Commons.Color.disabledText(foreground, surface)
+  readonly property color _onKnob: Util.contrast(surface, _onFill) >= Util.contrast(foreground, _onFill)
+    ? surface : foreground
+
   BorderSurface {
     id: track
     width: root.trackWidth
     height: root.trackHeight
     anchors.centerIn: parent
     radius: root.rounded ? height / 2 : 0
-    color: root.checked
-      ? Style.selectedFillFor(root.foreground, root.accent)
-      : Style.normalFillFor(root.foreground, root.accent)
-    borderSpec: Border.controlSpec(root.checked ? "selected" : "normal", root.foreground, root.accent)
+    color: !root.checked ? "transparent" : root._shownEnabled ? root._onFill : root._off
+    borderSpec: Border.flat(root.checked ? track.color : root._shownEnabled ? root._outline : root._off,
+      Math.max(1, Style.normalBorderWidth))
 
     Behavior on color { ColorAnimation { duration: Style.duration(Style.motion.fast) } }
 
@@ -166,11 +178,12 @@ Item {
       radius: root.rounded ? height / 2 : 0
       x: root._knobOn !== root.mirrored ? track.width - width - root.knobInset : root.knobInset
       anchors.verticalCenter: parent.verticalCenter
-      // Off, the knob is a quieter part of the control, still 4.5:1 on the
-      // surface so the switch's state reads at a glance.
-      // Disabled, it keeps its position but goes to the disabled text role.
-      color: !root._shownEnabled ? Commons.Color.disabledText(root.foreground)
-        : root._knobOn ? Style.selectedStateColor(root.foreground, root.accent) : Commons.Color.secondaryText(root.foreground)
+      // On the accent, whichever of the page's two colors stands out more;
+      // off, the secondary text color, 4.5:1 on the surface. Disabled, it
+      // keeps its position: the surface's color on the grey fill, or the
+      // disabled text color in the outline.
+      color: root.checked ? (root._shownEnabled ? root._onKnob : root.surface)
+        : root._shownEnabled ? Commons.Color.secondaryText(root.foreground, root.surface) : root._off
 
       Behavior on x { NumberAnimation { duration: Style.duration(Style.motion.fast); easing.type: Easing.OutCubic } }
       Behavior on color { ColorAnimation { duration: Style.duration(Style.motion.fast) } }
@@ -181,8 +194,8 @@ Item {
         visible: root.busy
         anchors.centerIn: parent
         size: Math.max(6, root.knobSize - 2 * Math.max(1, Math.round(root.knobSize / 8)))
-        color: Util.contrast(knob.color, Commons.Color.background) >= Util.contrast(knob.color, Commons.Color.foreground)
-          ? Commons.Color.background : Commons.Color.foreground
+        color: Util.contrast(knob.color, root.surface) >= Util.contrast(knob.color, root.foreground)
+          ? root.surface : root.foreground
       }
     }
   }
