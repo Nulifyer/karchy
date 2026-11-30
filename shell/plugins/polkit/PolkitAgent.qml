@@ -47,7 +47,20 @@ Item {
   property string currentPrompt: ""
   // Whose password is asked for (polkit's identity): the person's own when
   // they are an administrator, an administrator's when they are not.
+  // polkit offers every administrator and selects the first in the group's
+  // order, so the person's own is selected here (D-198).
   property string currentIdentity: ""
+  readonly property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
+  // A standard user chooses which administrator approves, as Windows' UAC
+  // lists the administrator accounts: { index, name, label } in polkit's
+  // order, and the one chosen. Empty when there is nothing to choose.
+  property var choices: []
+  property int chosen: -1
+  readonly property bool choosing: choices.length > 1
+  // Quickshell restarts the PAM conversation when the identity changes, and
+  // reports the one it ended as a failed attempt; nothing was typed, so that
+  // is not shown.
+  property bool switchingIdentity: false
   property bool responseRequired: false
   property bool responseVisible: false
   // The last answer was refused. Stays until the person types again.
@@ -87,6 +100,8 @@ Item {
     currentMessage = ""
     currentPrompt = ""
     currentIdentity = ""
+    choices = []
+    chosen = -1
     responseRequired = false
     responseVisible = false
     failed = false
@@ -101,15 +116,47 @@ Item {
     currentMessage = String(flow.message || "")
     currentPrompt = String(flow.inputPrompt || "")
     currentIdentity = PolkitModel.identityName(flow.selectedIdentity)
+    choices = PolkitModel.administratorChoices(flow.identities, userName)
+    chosen = -1
+    for (var i = 0; i < choices.length; i++)
+      if (flow.identities[choices[i].index] === flow.selectedIdentity) chosen = i
     responseRequired = !!flow.isResponseRequired
     responseVisible = !!flow.responseVisible
 
     if (responseRequired) submitted = false
   }
 
+  function setIdentity(flow, identity) {
+    if (!flow || !identity || flow.selectedIdentity === identity) return
+    switchingIdentity = true
+    try {
+      flow.selectedIdentity = identity
+    } finally {
+      switchingIdentity = false
+    }
+  }
+
+  // A standard user picked another administrator: the field starts again.
+  function chooseAdministrator(i) {
+    var flow = root.shown
+    if (!flow || submitted || i < 0 || i >= choices.length || i === chosen) return
+    setIdentity(flow, flow.identities[choices[i].index])
+    failed = false
+    passwordInput.text = ""
+    syncFromFlow()
+    Qt.callLater(refocus)
+  }
+
+  function stepAdministrator(delta) {
+    if (!choosing) return
+    chooseAdministrator((Math.max(0, chosen) + delta + choices.length) % choices.length)
+  }
+
   // A request arrived. It is asked now; the one that was being asked waits.
   function addRequest(flow) {
     if (!flow || requests.indexOf(flow) !== -1) return
+    var own = PolkitModel.ownIdentityIndex(flow.identities, userName)
+    if (own !== -1) setIdentity(flow, flow.identities[own])
     var interrupted = shown !== null
     requests = PolkitModel.withRequest(requests, flow)
     show(flow)
@@ -250,7 +297,10 @@ Item {
     function onInputPromptChanged() { root.syncFromFlow() }
     function onResponseVisibleChanged() { root.syncFromFlow() }
 
+    function onSelectedIdentityChanged() { root.syncFromFlow() }
+
     function onAuthenticationFailed() {
+      if (root.switchingIdentity) return
       root.syncFromFlow()
       root.triggerFailureFeedback()
     }
@@ -345,12 +395,105 @@ Item {
               visible: text !== ""
               textFormat: Text.PlainText
               Layout.fillWidth: true
-              text: root.fingerprintMode ? I18n.t("polkit.touchFingerprint")
+              text: root.choosing ? I18n.t("polkit.chooseAdministrator")
+                : root.fingerprintMode ? I18n.t("polkit.touchFingerprint")
                 : root.currentIdentity !== "" ? I18n.t("polkit.passwordFor").arg(root.currentIdentity) : ""
               color: Commons.Color.secondaryText(root.foreground, root.background)
               font.family: root.fontFamily
               font.pixelSize: Style.font.body
               wrapMode: Text.Wrap
+            }
+          }
+
+          // The administrators, one row each: the full name, and the
+          // account name where it differs. Up and Down in the field change
+          // the choice, as on the login screen.
+          Column {
+            id: chooser
+            visible: root.choosing
+            Layout.fillWidth: true
+            spacing: Style.spacing.xxs
+            Accessible.role: Accessible.List
+            Accessible.name: I18n.t("polkit.chooseAdministrator")
+
+            Repeater {
+              model: root.choosing ? root.choices : []
+
+              delegate: Rectangle {
+                id: choiceRow
+                required property var modelData
+                required property int index
+                readonly property bool selected: index === root.chosen
+                width: chooser.width
+                height: Math.max(Style.space(36), labelText.implicitHeight + Style.spacing.md * 2)
+                radius: Math.max(0, root.cornerRadius - Style.space(4))
+                color: selected ? Style.selectionFillFor(root.foreground, root.accent)
+                  : choiceMouse.containsMouse ? Style.hoverFillFor(root.foreground, root.accent) : "transparent"
+                Accessible.role: Accessible.RadioButton
+                Accessible.name: modelData.label
+                Accessible.checked: selected
+                Accessible.onPressAction: root.chooseAdministrator(index)
+
+                Rectangle {
+                  id: radio
+                  x: Style.spacing.md
+                  anchors.verticalCenter: parent.verticalCenter
+                  width: Style.space(16)
+                  height: width
+                  radius: width / 2
+                  color: "transparent"
+                  border.width: Math.max(1, Style.space(2))
+                  border.color: choiceRow.selected ? root.accent : Commons.Color.secondaryText(root.foreground, root.background)
+
+                  Rectangle {
+                    anchors.centerIn: parent
+                    visible: choiceRow.selected
+                    width: parent.width / 2
+                    height: width
+                    radius: width / 2
+                    color: root.accent
+                  }
+                }
+
+                Row {
+                  anchors.left: radio.right
+                  anchors.leftMargin: Style.spacing.md
+                  anchors.right: parent.right
+                  anchors.rightMargin: Style.spacing.md
+                  anchors.verticalCenter: parent.verticalCenter
+                  spacing: Style.spacing.md
+
+                  Text {
+                    id: labelText
+                    textFormat: Text.PlainText
+                    text: choiceRow.modelData.label
+                    color: root.foreground
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.body
+                    elide: Text.ElideRight
+                    width: Math.min(implicitWidth, parent.width - (nameText.visible ? nameText.implicitWidth + parent.spacing : 0))
+                  }
+
+                  Text {
+                    id: nameText
+                    visible: choiceRow.modelData.name !== choiceRow.modelData.label
+                    textFormat: Text.PlainText
+                    text: choiceRow.modelData.name
+                    color: Commons.Color.secondaryText(root.foreground, root.background)
+                    font.family: root.fontFamily
+                    font.pixelSize: Style.font.body
+                  }
+                }
+
+                MouseArea {
+                  id: choiceMouse
+                  anchors.fill: parent
+                  hoverEnabled: true
+                  enabled: !root.submitted
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: root.chooseAdministrator(choiceRow.index)
+                }
+              }
             }
           }
 
@@ -374,12 +517,19 @@ Item {
             accent: root.accent
             // A question that isn't for a password (a code from a key or an
             // app) is PAM's own; a password is asked in karchy's words.
-            placeholderText: root.responseVisible && root.currentPrompt !== "" ? root.currentPrompt : I18n.t("password.enter")
+            // Another person's password is named: an administrator's, for a
+            // standard user.
+            placeholderText: root.responseVisible && root.currentPrompt !== "" ? root.currentPrompt
+              : root.choosing && root.chosen >= 0 ? I18n.t("polkit.passwordFor").arg(root.choices[root.chosen].label)
+              : root.currentIdentity !== "" && root.currentIdentity !== root.userName ? I18n.t("polkit.passwordFor").arg(root.currentIdentity)
+              : I18n.t("password.enter")
             readOnly: root.submitted || root.settling
             enabled: root.dialogVisible
             Accessible.name: placeholderText
             onTextEdited: if (text.length > 0) root.failed = false
             onAccepted: root.submitResponse()
+            Keys.onUpPressed: root.stepAdministrator(-1)
+            Keys.onDownPressed: root.stepAdministrator(1)
           }
 
           // Stays until the person types again.

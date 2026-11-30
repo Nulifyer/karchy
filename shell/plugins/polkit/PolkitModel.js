@@ -35,6 +35,50 @@ function identityName(identity) {
   return /^\d*$/.test(name) ? "" : name
 }
 
+// The name shown for an account: the full name (passwd's GECOS up to its
+// first comma, as the login screen shows it), else the account name.
+function identityLabel(identity) {
+  var name = identityName(identity)
+  if (name === "") return ""
+  var full = String(identity.displayName || "").split(",")[0].trim()
+  return full !== "" ? full : name
+}
+
+// polkit's identities as an array (Quickshell gives a list of Identity).
+function identityList(identities) {
+  var out = []
+  var n = identities && identities.length ? identities.length : 0
+  for (var i = 0; i < n; i++) out.push(identities[i])
+  return out
+}
+
+// The person's own identity among those polkit offers, or -1. An
+// administrator approves with their own password (polkit lists every
+// administrator, in the group's order, and selects the first).
+function ownIdentityIndex(identities, userName) {
+  var list = identityList(identities)
+  var own = String(userName || "")
+  if (own === "") return -1
+  for (var i = 0; i < list.length; i++)
+    if (identityName(list[i]) === own) return i
+  return -1
+}
+
+// The administrators a standard user can choose from, in polkit's order:
+// { index (in polkit's list), name, label }. Groups are left out; nothing
+// when there is no choice to make (the person's own identity is offered,
+// or only one account is).
+function administratorChoices(identities, userName) {
+  if (ownIdentityIndex(identities, userName) !== -1) return []
+  var list = identityList(identities)
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    var name = identityName(list[i])
+    if (name !== "") out.push({ index: i, name: name, label: identityLabel(list[i]) })
+  }
+  return out.length > 1 ? out : []
+}
+
 // The requests waiting for an answer, oldest first; the last is the one asked
 // (PolkitAgent.qml says why the newest goes first).
 function withRequest(requests, flow) {
@@ -53,6 +97,9 @@ function current(requests) {
 if (typeof module !== "undefined") {
   module.exports = {
     identityName: identityName,
+    identityLabel: identityLabel,
+    ownIdentityIndex: ownIdentityIndex,
+    administratorChoices: administratorChoices,
     withRequest: withRequest,
     withoutRequest: withoutRequest,
     current: current,

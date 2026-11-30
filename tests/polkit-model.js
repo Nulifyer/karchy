@@ -15,6 +15,27 @@ eq(M.identityName({ string: "wheel", isGroup: true }), "")
 eq(M.identityName({ string: "unix-user:1000" }), "")
 eq(M.identityName(null), "")
 
+// Whose password (D-198): polkit lists every administrator, first in the
+// group's order. An administrator is asked for their own; a standard user
+// chooses among the administrators, each shown by full name.
+const tester = { string: "tester", displayName: "Tess Ter,,,", isGroup: false }
+const adult = { string: "adult", displayName: "adult", isGroup: false }
+const kid = { string: "kid", displayName: "Kid", isGroup: false }
+const wheel = { string: "wheel", displayName: "wheel", isGroup: true }
+eq(M.identityLabel(tester), "Tess Ter")
+eq(M.identityLabel(adult), "adult")
+eq(M.identityLabel(wheel), "")
+eq(M.ownIdentityIndex([tester, adult], "adult"), 1)
+eq(M.ownIdentityIndex([tester, adult], "tester"), 0)
+eq(M.ownIdentityIndex([tester, adult], "kid"), -1)
+eq(M.ownIdentityIndex([tester, adult], ""), -1)
+eq(M.administratorChoices([tester, adult], "adult"), [])            // an administrator: their own
+eq(M.administratorChoices([kid], "kid"), [])                         // their own password (auth_self)
+eq(M.administratorChoices([tester], "kid"), [])                      // one administrator: nothing to choose
+eq(M.administratorChoices([tester, wheel, adult], "kid"),
+  [{ index: 0, name: "tester", label: "Tess Ter" }, { index: 2, name: "adult", label: "adult" }])
+eq(M.administratorChoices(null, "kid"), [])
+
 // Requests: the newest is asked, and the one before it comes back after.
 const a = { n: "a" }, b = { n: "b" }, c = { n: "c" }
 let list = []
