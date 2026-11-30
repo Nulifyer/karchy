@@ -26,11 +26,11 @@ note = M.runMessage({ state: "done", restart: true, finished: ago(600) }, now)
 assert.deepStrictEqual([note.kind, note.action], ["warning", "restart"])
 // Done without a restart: for half an hour, with the release when it changed.
 note = M.runMessage({ state: "done", message: "", before: "0.1.0rc19", after: "0.1.0rc20", finished: ago(2) }, now)
-assert.strictEqual(note.text, "Updates installed 2 min ago: karchy 0.1.0rc19 → 0.1.0rc20.")
+assert.strictEqual(note.text, "Updates installed 2 min ago: karchy 0.1.0rc20 (was 0.1.0rc19).")
 assert.strictEqual(M.runMessage({ state: "done", message: "", finished: ago(45) }, now), null)
 // Two dev builds of one commit differ only in their stamp, which then stays.
 note = M.runMessage({ state: "done", message: "", before: "0.1.0rc19.r2.g4.l1795668702", after: "0.1.0rc19.r2.g4.l1795669590", finished: ago(1) }, now)
-assert.match(note.text, /l1795668702 → .*l1795669590/)
+assert.match(note.text, /l1795669590 \(was .*l1795668702\)/)
 // Nothing installed (already up to date) and a cancel say nothing.
 assert.strictEqual(M.runMessage({ state: "done", message: "Everything was already up to date.", finished: ago(1) }, now), null)
 assert.strictEqual(M.runMessage({ state: "cancelled", finished: ago(1) }, now), null)

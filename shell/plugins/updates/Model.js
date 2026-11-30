@@ -155,7 +155,7 @@ function runMessage(run, now) {
     return { kind: "warning", text: run.message, action: "" }
   if (run.state === "done" && run.before && run.after && run.before !== run.after) {
     var pair = versionPair(run.before, run.after)
-    return { kind: "info", text: "Updates installed " + ago(run.finished, now) + ": karchy " + pair.old + " → " + pair.next + ".", action: "" }
+    return { kind: "info", text: "Updates installed " + ago(run.finished, now) + ": karchy " + pair.next + " (was " + pair.old + ").", action: "" }
   }
   if (run.state === "done" && run.message === "")
     return { kind: "info", text: "Updates installed " + ago(run.finished, now) + ".", action: "" }
