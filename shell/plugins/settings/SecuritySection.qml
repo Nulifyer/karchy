@@ -73,7 +73,8 @@ ColumnLayout {
     root.settings.ask(
       "Erase your saved passwords? Everything apps keep there is gone for good, such as Brave's saved passwords and sign-ins, "
         + "VS Code's sign-ins and passwords for network shares. Apps will ask you to sign in again.\n\n"
-        + "Wi-Fi passwords, your files and your sign-in password are not touched.",
+        + "Your files and your sign-in password are not touched. Wi-Fi networks saved for everyone on this PC keep "
+        + "their passwords; one saved only for you asks for its password again.",
       "Erase saved passwords", function() {
         root.keyringError = ""
         keyringReset.running = true

@@ -6,8 +6,11 @@
 
 # Your login keyring is where apps keep passwords and sign-ins: Brave's saved
 # passwords and its sign-ins, VS Code's sign-ins, passwords for network
-# shares, SSH key passphrases you chose to remember. Wi-Fi and VPN passwords
-# are not in it; NetworkManager keeps those for the whole computer.
+# shares, SSH key passphrases you chose to remember. VPN passwords and the
+# passwords of Wi-Fi networks an administrator joined are not in it;
+# NetworkManager keeps those for the whole computer. A Wi-Fi network a
+# standard user joined is theirs alone, and its password is in their keyring
+# (karchy-network-agent, D-202).
 #
 # It opens by itself when you sign in: with your sign-in password where karchy's
 # sign-in screen asks for it, with a key of this install where the computer
@@ -86,8 +89,9 @@ reset() {
   if [[ ${1:-} != --yes ]]; then
     echo "This erases your saved passwords: everything apps keep in your login keyring,"
     echo "such as Brave's saved passwords and sign-ins, VS Code's sign-ins and passwords"
-    echo "for network shares. It can't be undone. Wi-Fi passwords, your files and your"
-    echo "sign-in password are not touched."
+    echo "for network shares. It can't be undone. Your files and your sign-in password"
+    echo "are not touched. Wi-Fi networks saved for everyone on this PC keep their"
+    echo "passwords; one saved only for you asks for its password again."
     echo
     karchy-gum confirm --default=false "Erase your saved passwords?" --affirmative "Erase" --negative "Keep them" || exit 130
   fi
