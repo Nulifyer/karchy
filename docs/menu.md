@@ -53,7 +53,7 @@ One card width at every level; the header shows where you are ("Reload"), or "Se
 | Settings › Default apps | `karchy settings apps` | default apps, default browser, file associations |
 | Settings › Power | `karchy settings power` | power, battery, sleep, lid, idle, hibernate |
 | Settings › Storage | `karchy settings storage` | disk, storage, space, bees, smart, nas, smb, samba, share, network shares, mount |
-| Settings › Date and time | `karchy settings datetime` | timezone, time, clock, date, ntp |
+| Settings › Date & time | `karchy settings datetime` | timezone, time, clock, date, ntp |
 | Settings › Users | `karchy settings users` | user, users, account, accounts, add user, sign in, automatic sign-in, login, auto-login |
 | Settings › Security | `karchy settings security` | security, fingerprint, fido2, yubikey, security key, password, passwd, change password, drive password, luks, encryption, keyring, saved passwords |
 | Settings › SSH & Git | `karchy settings ssh` | ssh, sshd, ssh server, ssh agent, git, github |
@@ -83,7 +83,7 @@ Ranking: a root row named exactly what was typed comes first ("power" is the Pow
 | Update › Update Firmware | the Updates window's Firmware part |
 | Update › Restart | the Reload submenu |
 | Update › Passwords | Settings › Security |
-| Update › Set Timezone, Sync Clock | Settings › Date and time (`karchy menu timezone` still opens the picker by itself) |
+| Update › Set Timezone, Sync Clock | Settings › Date & time (`karchy menu timezone` still opens the picker by itself) |
 | System Info | Settings › About ("More details…" opens the fastfetch window, `karchy-launch-about`) |
 
 Dropped: Agent, Learn, the Install and Remove app catalogs, toggles, the rest of the Capture submenu (text, QR, color; screenshots stay on Print), Share (LocalSend), bar and window style options, channels, kernel picker, branding, Direct Boot, Reset Computer.

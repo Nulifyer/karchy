@@ -103,7 +103,7 @@ Item {
     { id: "apps", label: "Default apps", iconName: "menu.apps", group: 2 },
     { id: "power", label: "Power", iconName: "system.power", group: 3 },
     { id: "storage", label: "Storage", iconName: "disk", group: 3 },
-    { id: "datetime", label: "Date and time", iconName: "time", group: 3 },
+    { id: "datetime", label: "Date & time", iconName: "time", group: 3 },
     { id: "users", label: "Users", iconName: "account.user", group: 4 },
     { id: "security", label: "Security", iconName: "security", group: 4 },
     { id: "ssh", label: "SSH & Git", iconName: "security.ssh", group: 4 },

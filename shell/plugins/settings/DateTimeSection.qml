@@ -8,7 +8,7 @@ import qs.Ui
 import "../panels/clock" as ClockPanel
 import "../panels/clock/Model.js" as ClockModel
 
-// Settings › Date and time: the timezone, automatic time and the bar clock's
+// Settings › Date & time: the timezone, automatic time and the bar clock's
 // format, through karchy-settings-datetime. The system changes ask for the
 // password in the shell's own dialog. The clock's format is the bar widget's
 // setting in shell.json, the one a right-click on the clock walks through.
@@ -131,7 +131,7 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Date and time"
+    title: "Date & time"
     explanation: "Changing the timezone or automatic time asks for your password. A clock format of your own goes in shell.json, as the format of karchy.clock."
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }

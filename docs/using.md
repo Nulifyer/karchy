@@ -42,7 +42,7 @@ Its pages:
 
 - Network, Bluetooth, Displays, Sound, Input, Keybindings
 - Appearance, Fonts, Notifications, Default apps
-- Power, Storage, Date and time
+- Power, Storage, Date & time
 - Users, Security, SSH & Git
 - About
 

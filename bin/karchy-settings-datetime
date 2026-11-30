@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Read and change the timezone, automatic time and the bar clock's format (Settings › Date and time)
+# karchy:summary=Read and change the timezone, automatic time and the bar clock's format (Settings › Date & time)
 # karchy:args=status | timezones | timezone <Area/City> | ntp on|off | sync | clock <format>
 # karchy:hidden=true
 
