@@ -21,6 +21,7 @@ case $1 in
   -Qdq) grep -qxF -- "$3" "$db/deps" && echo "$3" ;;
   -Qtdq) grep -vxFf "$db/optional" "$db/orphans" ;;
   -Qttdq) cat "$db/orphans" ;;
+  -Qi) printf 'Name            : %s\nRequired By     : %s\n' "$3" "$(cat "$db/required-$3" 2>/dev/null || echo None)" ;;
   *) exit 1 ;;
 esac
 FAKE
@@ -46,6 +47,16 @@ printf 'oldtool\nneeded\nlibfoo\n' >"$FAKE_DB/deps"
 # Before the upgrade: dependencies are planned for removal, the explicit one
 # kept, one not installed ignored.
 check "plan" "$(retire plan)" $'keep mine\nremove needed\nremove oldtool'
+
+# A retired package that karchy's own packages or other retired ones still
+# require is planned (the new release drops those); one something else needs
+# is not: the update would never remove it, and the plan would promise it at
+# every check.
+echo "karchy-desktop gone" >"$FAKE_DB/required-oldtool"
+check "plan: required by karchy and retired ones" "$(retire plan)" $'keep mine\nremove needed\nremove oldtool'
+echo "tumbler karchy-desktop" >"$FAKE_DB/required-needed"
+check "plan: needed by something else" "$(retire plan)" $'keep mine\nremove oldtool'
+rm -f "$FAKE_DB"/required-*
 
 # After the upgrade: oldtool is an orphan; needed is still required by
 # something; libfoo is an orphan not on the list.

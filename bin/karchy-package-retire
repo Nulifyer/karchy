@@ -17,8 +17,9 @@
 #     another package doesn't count) are removed, never with force.
 #
 #   plan       before the update: "remove <name>" for each retired package
-#              installed as a dependency, "keep <name>" for each one the user
-#              installed explicitly
+#              installed as a dependency that nothing but karchy's own and
+#              other retired packages requires, "keep <name>" for each one
+#              the user installed explicitly
 #   removable  after the update's upgrade: the retired packages that are
 #              installed as dependencies and that nothing requires any more,
 #              one per line (karchy update removes them with pacman -Rn)
@@ -43,15 +44,32 @@ installed_as() {
   [[ $($pacman_cmd "-Q${flag}q" -- "$name" 2>/dev/null) == "$name" ]]
 }
 
+# Whether something other than karchy's own packages and other retired ones
+# requires it (pacman -Qi's "Required By"). Before the upgrade karchy's
+# packages may still depend on what the new release dropped; anything else
+# that needs it (tumbler needing libxfce4util) keeps it for good, so the plan
+# doesn't promise a removal the update would never make.
+needed_elsewhere() {
+  local name=$1 retired_names=$2 by
+  for by in $(LC_ALL=C $pacman_cmd -Qi -- "$name" 2>/dev/null | sed -n 's/^Required By *: *//p'); do
+    [[ $by == None || $by == karchy || $by == karchy-* ]] && continue
+    grep -qxF -- "$by" <<<"$retired_names" && continue
+    return 0
+  done
+  return 1
+}
+
 case ${1:-} in
   plan)
+    retired_names=$(retired)
     while IFS= read -r name; do
+      [[ -n $name ]] || continue
       if installed_as e "$name"; then
         echo "keep $name"
-      elif installed_as d "$name"; then
+      elif installed_as d "$name" && ! needed_elsewhere "$name" "$retired_names"; then
         echo "remove $name"
       fi
-    done < <(retired)
+    done <<<"$retired_names"
     ;;
   removable)
     # -tt: an optional dependency of something (exfatprogs for udisks2) still
