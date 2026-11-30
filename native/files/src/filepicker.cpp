@@ -2,6 +2,7 @@
 
 #include <QDBusConnection>
 #include <QDBusConnectionInterface>
+#include <QDBusServiceWatcher>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -32,7 +33,13 @@ private:
   FilePicker *m_picker;
 };
 
-FilePicker::FilePicker(QObject *parent) : QObject(parent), m_adaptor(new FilePickerAdaptor(this)) {}
+FilePicker::FilePicker(QObject *parent)
+    : QObject(parent), m_adaptor(new FilePickerAdaptor(this)),
+      m_callers(new QDBusServiceWatcher(this)) {
+  m_callers->setConnection(QDBusConnection::sessionBus());
+  m_callers->setWatchMode(QDBusServiceWatcher::WatchForUnregistration);
+  connect(m_callers, &QDBusServiceWatcher::serviceUnregistered, this, &FilePicker::callerLeft);
+}
 
 FilePicker::~FilePicker() {
   // Nobody will answer these now: the apps get their cancel.
@@ -65,7 +72,19 @@ void FilePicker::pick(const QString &json, const QDBusMessage &message) {
     return;
   }
   m_pending.insert(id, message);
+  m_callers->addWatchedService(message.service());
   Q_EMIT requested(id, request);
+}
+
+// Nobody is left to answer: its pickers close, with no reply to send.
+void FilePicker::callerLeft(const QString &caller) {
+  m_callers->removeWatchedService(caller);
+  const QStringList ids = m_pending.keys();
+  for (const QString &id : ids) {
+    if (m_pending.value(id).service() != caller) continue;
+    m_pending.remove(id);
+    Q_EMIT closeRequested(id);
+  }
 }
 
 void FilePicker::close(const QString &id) {

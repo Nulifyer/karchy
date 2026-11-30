@@ -206,6 +206,34 @@ check("extra: the check button", check_button.get_active() is True)
 check("extra: the combo", combo.get_active() == 2, combo.get_active())
 d.destroy()
 
+# An extra widget laid out in a grid (Geany): the label left of the combo
+# names it; a list in groups (a tree) is left out; a stock button's label.
+d = Gtk.FileChooserDialog(title="grid", action=Gtk.FileChooserAction.OPEN)
+d.add_button(Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL)
+d.add_button(Gtk.STOCK_OPEN, Gtk.ResponseType.ACCEPT)
+grid = Gtk.Grid()
+types = Gtk.ComboBoxText()
+for text in ("Detect", "C", "Python"):
+    types.append_text(text)
+types.set_active(0)
+grid.attach(Gtk.Label(label="Set filetype:"), 0, 0, 1, 1)
+grid.attach(types, 1, 0, 1, 1)
+tree = Gtk.TreeStore(str)
+group = tree.append(None, ["West European"])
+tree.append(group, ["ISO-8859-1"])
+grouped = Gtk.ComboBox.new_with_model(tree)
+grid.attach(Gtk.Label(label="Set encoding:"), 0, 1, 1, 1)
+grid.attach(grouped, 1, 1, 1, 1)
+grid.show_all()
+d.set_extra_widget(grid)
+d.run()
+req = last_request()
+labels = [(c["label"], c["value"], [o["label"] for o in c["options"]]) for c in req.get("choices", [])]
+check("grid: the combo by its row's label, the grouped list left out", labels == [("Set filetype", "0", ["Detect", "C", "Python"])], labels)
+check("grid: the chosen entry", types.get_active() == 1, types.get_active())
+check("grid: a stock button's label", req.get("acceptLabel") == "_Open", req.get("acceptLabel"))
+d.destroy()
+
 # An app's own accept button (not a stock id), the default.
 d = Gtk.FileChooserDialog(title="own-button", action=Gtk.FileChooserAction.OPEN)
 d.add_button("_Cancel", Gtk.ResponseType.CANCEL)

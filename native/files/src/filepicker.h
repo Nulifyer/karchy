@@ -7,6 +7,7 @@
 #include <QtQml/qqmlregistration.h>
 
 class FilePickerAdaptor;
+class QDBusServiceWatcher;
 
 // Files as the Open and Save dialog of other apps (D-207). Apps ask the
 // desktop portal; karchy's portal backend (bin/karchy-files-portal) passes
@@ -16,6 +17,10 @@ class FilePickerAdaptor;
 //   Pick(s request) -> (u response, s result)   answered when the person is
 //                                               done (0 chosen, 1 canceled)
 //   Close(s id)                                 the app gave up waiting
+//
+// A caller that leaves the bus (an app that quit or crashed during the
+// pick; the GTK 3 module calls from inside the app, D-209) takes its
+// pickers with it.
 //
 // `request` and `result` are JSON (the backend turns the portal's types
 // into it and back): request { id, kind: "open" | "save" | "savefiles",
@@ -55,7 +60,10 @@ Q_SIGNALS:
   void closeRequested(const QString &id);
 
 private:
+  void callerLeft(const QString &caller);
+
   FilePickerAdaptor *m_adaptor = nullptr;
+  QDBusServiceWatcher *m_callers = nullptr;
   bool m_active = false;
   QHash<QString, QDBusMessage> m_pending;
 };

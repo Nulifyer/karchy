@@ -70,5 +70,22 @@ GLib.timeout_add_seconds(8, loop.quit)
 loop.run()
 check("Close answers a waiting pick with 1", got.get("reply") == (1, ""))
 
+# A caller that leaves the bus during its pick (an app that quit, D-209)
+# takes the pick with it: the same id is free again afterwards.
+leaver = """
+import json, gi
+from gi.repository import Gio, GLib
+bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+bus.call("org.karchy.FilePicker", "/org/karchy/FilePicker", "org.karchy.FilePicker", "Pick",
+         GLib.Variant("(s)", (json.dumps({"id": "/r/4", "kind": "open", "title": "wait"}),)), GLib.VariantType("(us)"),
+         Gio.DBusCallFlags.NONE, 10000, None, None)
+bus.flush_sync(None)
+GLib.usleep(300000)
+"""
+import subprocess  # noqa: E402
+subprocess.run([sys.executable, "-c", leaver], check=False)
+GLib.usleep(300000)
+check("a caller that leaves takes its pick with it", pick({"id": "/r/4", "kind": "open", "title": "x"})[0] == 0)
+
 print("ALL PASS" if fails == 0 else f"{fails} FAILED")
 sys.exit(1 if fails else 0)

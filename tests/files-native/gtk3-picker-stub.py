@@ -61,6 +61,8 @@ def answer(request):
     if title == "choices":
         result["currentFilter"] = 1
         result["choices"] = [["encoding", "utf16"], ["bom", "true"]]
+    if title == "grid":
+        result["choices"] = [["karchy-extra-0", "1"]]
     if title == "extra":
         result["choices"] = [["karchy-extra-0", "true"], ["karchy-extra-1", "2"]]
     return 0, result

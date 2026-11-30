@@ -290,19 +290,27 @@ cancel_response (GtkDialog *dialog)
   return GTK_RESPONSE_DELETE_EVENT;
 }
 
+/* The accept button's words: its label, or a stock item's ("gtk-open",
+ * which apps such as Geany still use) as GTK draws it. */
 static const char *
 accept_label (GtkDialog *dialog, gint response)
 {
   GtkWidget *button = gtk_dialog_get_widget_for_response (dialog, response);
-  if (button && GTK_IS_BUTTON (button))
-    return gtk_button_get_label (GTK_BUTTON (button));
-  return NULL;
+  if (!button || !GTK_IS_BUTTON (button))
+    return NULL;
+  const char *label = gtk_button_get_label (GTK_BUTTON (button));
+  G_GNUC_BEGIN_IGNORE_DEPRECATIONS
+  GtkStockItem item;
+  if (label && gtk_button_get_use_stock (GTK_BUTTON (button)) && gtk_stock_lookup (label, &item))
+    return item.label;
+  G_GNUC_END_IGNORE_DEPRECATIONS
+  return label;
 }
 
 /* -------------------------------------------------- the app's extra widget */
 
 /* The text a label beside a widget gives it: its mnemonic label, else the
- * label just before it in the same box. */
+ * label just before it in the same box, or left of it on its grid row. */
 static char *
 label_for (GtkWidget *widget)
 {
@@ -317,15 +325,33 @@ label_for (GtkWidget *widget)
   if (parent && GTK_IS_CONTAINER (parent))
     {
       GList *children = gtk_container_get_children (GTK_CONTAINER (parent));
-      GtkWidget *before = NULL;
-      for (GList *l = children; l; l = l->next)
+      if (!GTK_IS_GRID (parent))
         {
-          if (l->data == widget)
-            break;
-          before = l->data;
+          GtkWidget *before = NULL;
+          for (GList *l = children; l; l = l->next)
+            {
+              if (l->data == widget)
+                break;
+              before = l->data;
+            }
+          if (before && GTK_IS_LABEL (before))
+            text = g_strdup (gtk_label_get_text (GTK_LABEL (before)));
         }
-      if (before && GTK_IS_LABEL (before))
-        text = g_strdup (gtk_label_get_text (GTK_LABEL (before)));
+      else
+        {
+          /* In a grid: the label to its left on the same row. */
+          gint top = 0, left = 0;
+          gtk_container_child_get (GTK_CONTAINER (parent), widget, "top-attach", &top, "left-attach", &left, NULL);
+          for (GList *l = children; l && !text; l = l->next)
+            {
+              gint t = 0, x = 0;
+              if (!GTK_IS_LABEL (l->data))
+                continue;
+              gtk_container_child_get (GTK_CONTAINER (parent), l->data, "top-attach", &t, "left-attach", &x, NULL);
+              if (t == top && x < left)
+                text = g_strdup (gtk_label_get_text (GTK_LABEL (l->data)));
+            }
+        }
       g_list_free (children);
     }
   return text;
@@ -370,6 +396,12 @@ combo_entries (GtkComboBox *combo)
   gboolean valid = gtk_tree_model_get_iter_first (model, &iter);
   while (valid)
     {
+      /* A list in groups (a tree) isn't one flat list: left as it is. */
+      if (gtk_tree_model_iter_has_child (model, &iter))
+        {
+          g_ptr_array_unref (out);
+          return NULL;
+        }
       gchar *text = NULL;
       gtk_tree_model_get (model, &iter, column, &text, -1);
       g_ptr_array_add (out, text ? text : g_strdup (""));
