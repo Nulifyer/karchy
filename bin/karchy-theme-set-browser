@@ -5,6 +5,14 @@
 
 source "$KARCHY_PATH/install/helpers/browser-policy.sh"
 
+# The colour is the browsers' policy for the whole computer, which only root
+# writes: an administrator's theme sets it without a password (a sudoers rule
+# for wheel), and a standard user's theme leaves it as it is rather than ask
+# for an administrator at every theme change (D-201).
+if (( EUID != 0 )) && ! id -nG | grep -qw wheel; then
+  exit 0
+fi
+
 CHROMIUM_THEME=$HOME/.local/state/karchy/current/theme/chromium.theme
 THEME_HEX_COLOR=$BROWSER_POLICY_DEFAULT_COLOR
 
