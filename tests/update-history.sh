@@ -132,6 +132,8 @@ LOG
 printf '%s\n' "karchy 0.1.0rc20-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" >"$tmp/installed"
 check "undone under a later update" "$(history | jq -c '[.updates[] | [.karchy.after, .undone]]')" \
   '[["0.1.0rc20",false],["0.1.0rc18",true],["0.1.0rc19",false]]'
+# The new update's release before is the one it was upgraded from.
+check "the release after a restore" "$(history | jq -c '.updates[0].karchy')" '{"before":"0.1.0rc19","after":"0.1.0rc20"}'
 mv "$tmp/pacman.log.kept" "$tmp/pacman.log"
 printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" >"$tmp/installed"
 

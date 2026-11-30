@@ -153,7 +153,9 @@ transactions() {
       went_back($4, old)
       logged($4, new)
       lines = lines "P\t" $3 "\t" $4 "\t" old "\t" new "\n"
-      if ($4 == "karchy") karchy = release(new)
+      # The release it really came from: after a restore that is not the
+      # one the log last gave.
+      if ($4 == "karchy") { before = release(old); karchy = release(new) }
       next
     }
     open && ($3 == "installed" || $3 == "removed" || $3 == "reinstalled") && NF == 5 {
