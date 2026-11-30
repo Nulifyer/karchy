@@ -212,6 +212,8 @@ function historyRelease(update) {
 function historySummary(update, brief) {
   var parts = []
   var release = historyRelease(update)
+  // The system went back to before it (a snapshot restored).
+  if (update.undone === true) parts.push("Undone")
   if (release && !brief) parts.push("karchy " + release.old + " → " + release.next)
   parts.push(plural(update.packages.length, "package", "packages"))
   return statusLine(parts)
@@ -227,10 +229,12 @@ function historyPackages(update) {
   })
 }
 
-// What an update says about going back: "offer" when the snapshot from
-// before it is still there, "gone" when snapper has removed it since, ""
-// when there never was one or this session may not ask which exist.
+// What an update says about going back: "undone" when the system already
+// went back to before it, "offer" when the snapshot from before it is still
+// there, "gone" when snapper has removed it since, "" when there never was
+// one or this session may not ask which exist.
 function goBackState(update) {
+  if (update && update.undone === true) return "undone"
   var snapshot = update && update.snapshot
   if (!snapshot || typeof snapshot.number !== "number") return ""
   return snapshot.exists === true ? "offer" : snapshot.exists === false ? "gone" : ""

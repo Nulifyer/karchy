@@ -75,6 +75,9 @@ assert.strictEqual(M.goBackState(update), "offer")
 assert.strictEqual(M.goBackState({ snapshot: { number: 3, exists: false } }), "gone")
 assert.strictEqual(M.goBackState({ snapshot: { number: 3, exists: null } }), "")
 assert.strictEqual(M.goBackState({ snapshot: null }), "")
+// An update the system went back from says so, and offers no way back.
+assert.strictEqual(M.goBackState(Object.assign({}, update, { undone: true })), "undone")
+assert.strictEqual(M.historySummary(Object.assign({}, update, { undone: true }), true), "Undone\u00a0· 4\u00a0packages")
 // The question names the snapshot and the way: the boot menu, then the
 // desktop's own "Restore this snapshot".
 const question = M.goBackMessage(update, at(29, 12))

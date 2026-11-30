@@ -13,7 +13,7 @@
 #      "count": 42,
 #      "packages": [{"name": "gtk4", "action": "upgraded",
 #                    "old": "1:4.24.1-1", "new": "1:4.24.2-1"}, ...],
-#      "snapshot": {"number": 47, "exists": true}}, ...]}
+#      "snapshot": {"number": 47, "exists": true}, "undone": false}, ...]}
 #
 # newest first, `--limit` of them at most (30).
 #
@@ -30,6 +30,12 @@
 #                   menu: snapper keeps the newest few. null when this
 #                   session may not ask (a standard user, a remote session):
 #                   root lists the snapshots.
+#   undone          true when the system has gone back to before this update
+#                   (a snapshot restored): pacman's log is not part of a
+#                   snapshot, so it still lists the update, but every package
+#                   it upgraded is installed in the version from before it.
+#                   Only the newest updates can be undone, so the check stops
+#                   at the first one that is still in effect.
 #
 # Where it reads. pacman writes every change into /var/log/pacman.log, which
 # everyone can read: that is the history, whoever ran the update (`karchy
@@ -43,8 +49,9 @@
 # started, or one from before that file existed, shows each transaction by
 # itself.
 #
-# KARCHY_PACMAN_LOG, KARCHY_UPDATE_RUNS and KARCHY_UPDATE_SNAPSHOTS (a file
-# holding the snapshot list, or "none") stand in for the three sources (tests).
+# KARCHY_PACMAN_LOG, KARCHY_UPDATE_RUNS, KARCHY_UPDATE_SNAPSHOTS (a file
+# holding the snapshot list, or "none") and KARCHY_UPDATE_INSTALLED (a file of
+# `pacman -Q` lines) stand in for the four sources (tests).
 
 set -euo pipefail
 
@@ -73,6 +80,12 @@ snapshots() {
     out=$(pkexec "$ROOT_HELPER" show=snapshots 2>/dev/null || true)
   fi
   jq -c 'if type == "array" then map(.number) else null end' <<<"$out" 2>/dev/null | head -n 1 | grep . || echo null
+}
+
+# The installed packages, as a JSON object of name to version.
+installed() {
+  if [[ -n ${KARCHY_UPDATE_INSTALLED:-} ]]; then cat "$KARCHY_UPDATE_INSTALLED"; else pacman -Q 2>/dev/null || true; fi |
+    jq -R -s -c '[split("\n")[] | select(. != "") | split(" ") | select(length == 2) | {key: .[0], value: .[1]}] | from_entries'
 }
 
 # The recorded runs of karchy update: "start end" in seconds, one per line.
@@ -167,6 +180,14 @@ HISTORY_FILTER='
       | .count = (.packages | length)
       | .snapshot |= (if . == null then null
           else {number: ., exists: (. as $n | if $there == null then null else ($there | index($n)) != null end)} end))
-  | sort_by(-.time) | {updates: .[:$limit]}'
+  | sort_by(-.time)
+  # Gone back to before it: every package it upgraded has its old version
+  # again. From the newest on, up to the first update still in effect.
+  | reduce .[] as $u ({list: [], open: true};
+      ([$u.packages[] | select(.action == "upgraded" or .action == "downgraded")]) as $changed
+      | (.open and all($changed[]; $installed[.name] == .old)) as $undone
+      | .list += [$u + {undone: $undone}] | .open = $undone)
+  | {updates: .list[:$limit]}'
 
-transactions | jq -R -s -c --argjson runs "$(recorded)" --argjson there "$(snapshots)" --argjson limit "$limit" "$HISTORY_FILTER"
+transactions | jq -R -s -c --argjson runs "$(recorded)" --argjson there "$(snapshots)" \
+  --argjson installed "$(installed)" --argjson limit "$limit" "$HISTORY_FILTER"

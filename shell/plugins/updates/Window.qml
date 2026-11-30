@@ -742,6 +742,8 @@ Item {
                       wrapMode: Text.Wrap
                       text: entry.goBack === "offer"
                         ? "Snapshot " + entry.modelData.snapshot.number + " holds the system as it was before this update."
+                        : entry.goBack === "undone"
+                        ? "No longer installed: the system went back to before this update. Install updates to get it again."
                         : "The snapshot from before this update is gone: karchy keeps only the newest few."
                       color: Commons.Color.textSecondary
                       font.family: Style.font.family

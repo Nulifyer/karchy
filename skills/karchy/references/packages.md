@@ -43,7 +43,7 @@ From the password on, the update holds a logind block inhibitor for shutdown and
 - If the summary says a restart is needed, say so. The running kernel's modules are gone after a kernel update.
 - `karchy-update-check` only checks. It writes `~/.local/state/karchy/updates.json` for the bar. It announces a new karchy release once and takes the announcement back when that release is installed.
 
-- `karchy-update-history` prints the updates this computer installed as JSON, newest first: when, every package with its old and new version, the karchy release before and after, and the snapshot from before the update with whether it still exists. It reads `/var/log/pacman.log`, needs no root and changes nothing. Use it to answer "what did the last update change?". The Updates window shows the same under "Update history" (`karchy updates history` opens there).
+- `karchy-update-history` prints the updates this computer installed as JSON, newest first: when, every package with its old and new version, the karchy release before and after, the snapshot from before the update with whether it still exists, and `undone` when the system has since gone back to before it. It reads `/var/log/pacman.log`, needs no root and changes nothing. Use it to answer "what did the last update change?". The Updates window shows the same under "Update history" (`karchy updates history` opens there).
 
 An update is a large change that already takes its own snapshots. If an update breaks the system, read `snapshots.md`.
 

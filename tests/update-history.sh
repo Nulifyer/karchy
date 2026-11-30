@@ -62,6 +62,10 @@ echo "$start $((start + 120))" >"$tmp/runs"
 echo "not a run" >>"$tmp/runs"
 echo '[{"number":16,"type":"pre"},{"number":17,"type":"post"}]' >"$tmp/snapshots"
 
+# What is installed now: as the log's last completed change left it.
+printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" "curl 8.19.0-1" >"$tmp/installed"
+export KARCHY_UPDATE_INSTALLED=$tmp/installed
+
 history() {
   KARCHY_PACMAN_LOG=$tmp/pacman.log KARCHY_UPDATE_RUNS=$tmp/runs KARCHY_UPDATE_SNAPSHOTS=$tmp/snapshots \
     "$root/bin/karchy-update-history" "$@"
@@ -100,6 +104,20 @@ check "unrecorded: a snapshot that is there" "$(jq -c '.updates[1].snapshot' <<<
 # Who may not ask root for the snapshots is not told they are gone.
 out=$(KARCHY_UPDATE_SNAPSHOTS=none KARCHY_UPDATE_RUNS=$tmp/runs KARCHY_PACMAN_LOG=$tmp/pacman.log "$root/bin/karchy-update-history")
 check "snapshots unknown" "$(jq -c '.updates[1].snapshot' <<<"$out")" '{"number":14,"exists":null}'
+
+# Nothing is undone while the packages are as the log left them.
+check "in effect" "$(history | jq -c '[.updates[].undone]')" '[false,false]'
+# The system went back to before the downgrade (a snapshot restored): karchy
+# is rc19 again, so the newest update is undone and the one before it is not.
+sed -i 's/^karchy .*/karchy 0.1.0rc19-1/' "$tmp/installed"
+check "the newest undone" "$(history | jq -c '[.updates[].undone]')" '[true,false]'
+# The chain stops at the first update still in effect, whatever the versions
+# of the ones before it.
+printf '%s\n' "karchy 0.1.0rc19-1" "linux 7.3.5.arch1-1" "archlinux-keyring 20261101-1" >"$tmp/installed"
+check "stops at one in effect" "$(history | jq -c '[.updates[].undone]')" '[true,false]'
+printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.5.arch1-1" "archlinux-keyring 20261101-1" >"$tmp/installed"
+check "undone only behind an undone one" "$(history | jq -c '[.updates[].undone]')" '[false,false]'
+printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" >"$tmp/installed"
 
 check "the limit" "$(history --limit 1 | jq -c '[.updates[].time]')" "[$(date -d '2026-11-23T08:00:02+0100' +%s)]"
 check "no log" "$(KARCHY_PACMAN_LOG=$tmp/none KARCHY_UPDATE_SNAPSHOTS=none "$root/bin/karchy-update-history")" '{"updates":[]}'
