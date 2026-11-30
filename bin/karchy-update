@@ -193,11 +193,17 @@ step_state() {
 # The Updates window's history (karchy-update-history) shows what pacman
 # logged; this run's start and end let it show the run's several
 # transactions (signing keys, packages, retired ones, AUR) as one update.
-# Written when the run changed a package, however it ended; the newest 200.
+# Written once, when the run changed a package, however it ended: as soon as
+# the update is done (the restart question after it can end in a restart,
+# which would lose a record left for the exit), else at the exit. The
+# newest 200.
 run_started_s=$(date +%s)
+run_recorded=false
 record_run() {
   local file=$state_dir/update-history
+  [[ $run_recorded == false ]] || return 0
   transaction_started || return 0
+  run_recorded=true
   { tail -n 199 "$file" 2>/dev/null || true; echo "$run_started_s $(date +%s)"; } >"$file.new" 2>/dev/null &&
     mv -f "$file.new" "$file" || rm -f "$file.new"
 }
@@ -830,6 +836,7 @@ if ((${#failed_migrations[@]} > 0)); then
   run_message="Installed, but ${#failed_migrations[@]} migration(s) failed; they run again at the next update."
 fi
 write_state
+record_run
 # Everything is written: a restart from here on stops nothing (one that
 # waited for this update starts now).
 exec {inhibit_fd}>&-
