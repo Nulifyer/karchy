@@ -3,6 +3,8 @@
 #include "background.h"
 
 #include <QClipboard>
+#include <QDirIterator>
+#include <QSet>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -18,6 +20,9 @@
 #include <QUrl>
 
 #include <gio/gio.h>
+
+#include <archive.h>
+#include <archive_entry.h>
 
 #include <sys/stat.h>
 #include <sys/statvfs.h>
@@ -156,31 +161,53 @@ struct FileOps::Job {
     ops->post(this);
   }
 
+  QVariantMap fileInfo(GFile *f) {
+    QVariantMap m;
+    GFileInfo *i = g_file_query_info(f, "standard::size,time::modified,standard::type", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancellable, nullptr);
+    if (i) {
+      m["size"] = double(g_file_info_get_size(i));
+      m["modified"] = double(g_file_info_get_attribute_uint64(i, G_FILE_ATTRIBUTE_TIME_MODIFIED)) * 1000;
+      m["isDir"] = g_file_info_get_file_type(i) == G_FILE_TYPE_DIRECTORY;
+      g_object_unref(i);
+    }
+    return m;
+  }
+
   // The destination has the name already: ask, and wait for the answer.
   QString ask(GFile *src, GFile *dst) {
+    QString from;
+    if (GFile *p = g_file_get_parent(src)) { from = placeName(locOf(p)); g_object_unref(p); }
+    return askAbout(fileInfo(src), from, dst);
+  }
+
+  // The same question for something that isn't a file yet (an archive's
+  // entry): `source` is { size, modified, isDir }, `from` where it comes from.
+  QString askAbout(const QVariantMap &source, const QString &from, GFile *dst) {
     {
       QMutexLocker l(&mutex);
       if (!policy.isEmpty()) return policy;
     }
-    auto info = [this](GFile *f) {
-      QVariantMap m;
-      GFileInfo *i = g_file_query_info(f, "standard::size,time::modified,standard::type", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, cancellable, nullptr);
-      if (i) {
-        m["size"] = double(g_file_info_get_size(i));
-        m["modified"] = double(g_file_info_get_attribute_uint64(i, G_FILE_ATTRIBUTE_TIME_MODIFIED)) * 1000;
-        m["isDir"] = g_file_info_get_file_type(i) == G_FILE_TYPE_DIRECTORY;
-        g_object_unref(i);
-      }
-      return m;
-    };
     QVariantMap q;
     char *n = g_file_get_basename(dst);
     q["name"] = QString::fromUtf8(n);
     g_free(n);
-    q["source"] = info(src);
-    q["existing"] = info(dst);
+    q["source"] = source;
+    q["existing"] = fileInfo(dst);
     if (GFile *p = g_file_get_parent(dst)) { q["folder"] = placeName(locOf(p)); g_object_unref(p); }
-    if (GFile *p = g_file_get_parent(src)) { q["from"] = placeName(locOf(p)); g_object_unref(p); }
+    q["from"] = from;
+    return waitFor(q, QStringLiteral("skip"));
+  }
+
+  // A protected archive's password ("" when the person cancels).
+  QString askPassword(const QString &archiveName, bool wrong) {
+    QVariantMap q;
+    q["kind"] = QStringLiteral("password");
+    q["name"] = archiveName;
+    q["wrong"] = wrong;
+    return waitFor(q, QString());
+  }
+
+  QString waitFor(const QVariantMap &q, const QString &whenCanceled) {
     QMutexLocker l(&mutex);
     question = q;
     answer.clear();
@@ -191,7 +218,7 @@ struct FileOps::Job {
     while (answer.isEmpty() && !canceled()) answered.wait(&mutex);
     state = QStringLiteral("running");
     question.clear();
-    const QString a = canceled() ? QStringLiteral("skip") : answer;
+    const QString a = canceled() ? whenCanceled : answer;
     l.unlock();
     ops->post(this);
     return a;
@@ -1227,3 +1254,342 @@ QStringList FileOps::fromUris(const QVariant &urls) const {
 }
 
 int FileOps::modifiers() const { return int(QGuiApplication::queryKeyboardModifiers()); }
+
+// ------------------------------------------------------------ archives
+
+// Extracting and compressing (D-208) through libarchive, which pacman itself
+// uses, so every karchy computer has it: ZIP, 7z, RAR, tar and its
+// compressions, ISO, cpio. As Windows' Extract All and "Compress to ZIP
+// file" do, without a separate archive app.
+
+namespace {
+
+const char *const ArchiveExtensions[] = {".tar.gz", ".tar.xz", ".tar.zst", ".tar.bz2", ".tar.lz", ".tar.lzma", ".tar.Z",
+  ".tgz", ".txz", ".tzst", ".tbz2", ".tbz", ".zip", ".7z", ".rar", ".tar", ".iso", ".cpio", ".jar", ".gz", ".xz",
+  ".zst", ".bz2", ".lz4", ".deb", ".rpm"};
+
+QString stemOf(const QString &name) {
+  for (const char *ext : ArchiveExtensions)
+    if (name.endsWith(QLatin1String(ext), Qt::CaseInsensitive) && name.size() > int(strlen(ext)))
+      return name.left(name.size() - int(strlen(ext)));
+  return name;
+}
+
+// `name` in `parent`, or "name (2)" and on when it is taken.
+GFile *freeChild(GFile *parent, const QString &name) {
+  GFile *c = g_file_get_child(parent, name.toUtf8().constData());
+  if (!g_file_query_exists(c, nullptr)) return c;
+  g_object_unref(c);
+  return uniqueChild(parent, name, false);
+}
+
+// An entry's path made safe to put under a folder: no leading "/", no "..",
+// no "." parts. "" for one that names nothing or climbs out.
+QString safePath(const char *raw) {
+  QStringList parts;
+  for (const QString &p : QString::fromUtf8(raw ? raw : "").split('/', Qt::SkipEmptyParts)) {
+    if (p == ".") continue;
+    if (p == "..") return {};
+    parts << p;
+  }
+  return parts.join('/');
+}
+
+struct Reader {
+  archive *a = nullptr;
+  ~Reader() { if (a) archive_read_free(a); }
+  bool open(const QString &path, const QString &password, QString *error) {
+    a = archive_read_new();
+    archive_read_support_filter_all(a);
+    archive_read_support_format_all(a);
+    if (!password.isEmpty()) archive_read_add_passphrase(a, password.toUtf8().constData());
+    if (archive_read_open_filename(a, QFile::encodeName(path).constData(), 1 << 16) != ARCHIVE_OK) {
+      if (error) *error = QString::fromUtf8(archive_error_string(a) ? archive_error_string(a) : "It can't be read.");
+      return false;
+    }
+    return true;
+  }
+};
+
+bool passwordError(archive *a) {
+  const char *e = archive_error_string(a);
+  const QString m = QString::fromUtf8(e ? e : "");
+  return m.contains("passphrase", Qt::CaseInsensitive) || m.contains("password", Qt::CaseInsensitive)
+    || m.contains("Decryption", Qt::CaseInsensitive) || m.contains("encrypted", Qt::CaseInsensitive);
+}
+
+// The archive's top-level names, whether any entry is protected, and
+// whether the password (if any) opens it: one pass over the headers,
+// reading the first protected file's data to try the password.
+struct Survey {
+  QSet<QString> top;
+  bool encrypted = false;
+  bool passwordOk = true;
+  QString error;
+};
+
+Survey survey(Job *j, const QString &path, const QString &password) {
+  Survey s;
+  Reader r;
+  if (!r.open(path, password, &s.error)) return s;
+  archive_entry *e = nullptr;
+  bool tried = false;
+  int rc = ARCHIVE_OK;
+  while (!j->canceled() && (rc = archive_read_next_header(r.a, &e)) == ARCHIVE_OK) {
+    const QString p = safePath(archive_entry_pathname(e));
+    if (!p.isEmpty()) s.top.insert(p.section('/', 0, 0));
+    if (archive_entry_is_encrypted(e)) {
+      s.encrypted = true;
+      if (!tried && archive_entry_filetype(e) == AE_IFREG && archive_entry_size(e) > 0) {
+        tried = true;
+        char buf[4096];
+        if (password.isEmpty() || archive_read_data(r.a, buf, sizeof buf) < 0) s.passwordOk = false;
+      }
+    }
+  }
+  if (rc != ARCHIVE_EOF && rc != ARCHIVE_OK && !j->canceled()) {
+    if (passwordError(r.a)) { s.encrypted = true; s.passwordOk = false; }
+    else s.error = QString::fromUtf8(archive_error_string(r.a) ? archive_error_string(r.a) : "It can't be read.");
+  }
+  if (archive_read_has_encrypted_entries(r.a) > 0) s.encrypted = true;
+  if (s.encrypted && password.isEmpty()) s.passwordOk = false;
+  return s;
+}
+
+}
+
+QString FileOps::archiveStem(const QString &location) const { return stemOf(QFileInfo(location).fileName()); }
+
+int FileOps::extract(const QString &archivePath, const QString &destination, bool here) {
+  auto job = std::make_shared<Job>();
+  job->kind = QStringLiteral("extract");
+  job->sources = {archivePath};
+  job->destination = here ? parentOf(archivePath) : destination;
+  job->title = QStringLiteral("Extracting %1").arg(describe({archivePath}));
+  job->undoKind = QStringLiteral("copy");
+  const int id = start(job);
+  runThread(job, [here](Job *j) {
+    const QString path = j->sources.first();
+    const QString name = QFileInfo(path).fileName();
+    { QMutexLocker l(&j->mutex); j->totalBytes = QFileInfo(path).size(); }
+
+    // A protected archive: its password first, asked again while wrong.
+    QString password;
+    Survey s = survey(j, path, password);
+    bool wrong = false;
+    while (!j->canceled() && s.error.isEmpty() && s.encrypted && !s.passwordOk) {
+      password = j->askPassword(name, wrong);
+      if (password.isEmpty()) { g_cancellable_cancel(j->cancellable); break; }
+      s = survey(j, path, password);
+      wrong = true;
+    }
+    if (j->canceled()) return;
+    if (!s.error.isEmpty()) { j->failures << QStringLiteral("“%1” can't be opened: %2").arg(name, s.error); return; }
+
+    // Where the files go.
+    GFile *dest = gfile(j->destination);
+    GError *err = nullptr;
+    if (!g_file_make_directory_with_parents(dest, j->cancellable, &err) && !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_EXISTS)) {
+      fail(j, dest, err);
+      g_object_unref(dest);
+      return;
+    }
+    g_clear_error(&err);
+    GFile *target = nullptr;
+    bool newFolder = false;
+    if (here) {
+      // One item whose name is free: beside the archive. Otherwise a new
+      // folder named after it, so its files don't spill among others.
+      bool oneFree = false;
+      if (s.top.size() == 1) {
+        GFile *only = g_file_get_child(dest, s.top.values().first().toUtf8().constData());
+        oneFree = !g_file_query_exists(only, nullptr);
+        g_object_unref(only);
+      }
+      target = oneFree ? G_FILE(g_object_ref(dest)) : freeChild(dest, stemOf(name));
+      if (!oneFree) {
+        if (!g_file_make_directory(target, j->cancellable, &err)) { fail(j, target, err); g_object_unref(target); g_object_unref(dest); return; }
+        newFolder = true;
+        j->undoPairs.push_back({path, locOf(target)});
+      }
+    } else {
+      target = G_FILE(g_object_ref(dest));
+    }
+    const QString base = locOf(target);
+    j->touched = {base, j->destination};
+
+    Reader r;
+    QString error;
+    if (!r.open(path, password, &error)) {
+      j->failures << QStringLiteral("“%1” can't be opened: %2").arg(name, error);
+      g_object_unref(target);
+      g_object_unref(dest);
+      return;
+    }
+    archive *out = archive_write_disk_new();
+    archive_write_disk_set_options(out, ARCHIVE_EXTRACT_TIME | ARCHIVE_EXTRACT_SECURE_SYMLINKS
+      | ARCHIVE_EXTRACT_SECURE_NODOTDOT);
+    archive_write_disk_set_standard_lookup(out);
+    QSet<QString> made;
+    archive_entry *e = nullptr;
+    int rc = ARCHIVE_OK;
+    while (!j->canceled() && (rc = archive_read_next_header(r.a, &e)) == ARCHIVE_OK) {
+      QString rel = safePath(archive_entry_pathname(e));
+      if (rel.isEmpty()) continue;
+      const bool dir = archive_entry_filetype(e) == AE_IFDIR;
+      GFile *dst = g_file_resolve_relative_path(target, rel.toUtf8().constData());
+      if (!dir && g_file_query_exists(dst, nullptr)) {
+        QVariantMap source;
+        source["size"] = double(archive_entry_size(e));
+        source["modified"] = double(archive_entry_mtime(e)) * 1000;
+        source["isDir"] = false;
+        const QString a = j->askAbout(source, name, dst);
+        if (a == "skip") { j->skippedAny = true; g_object_unref(dst); ++j->doneItems; continue; }
+        if (a == "both") {
+          GFile *parent = g_file_get_parent(dst);
+          char *n = g_file_get_basename(dst);
+          GFile *other = uniqueChild(parent, QString::fromUtf8(n), false);
+          g_free(n);
+          g_object_unref(parent);
+          g_object_unref(dst);
+          dst = other;
+          rel = QDir(base).relativeFilePath(locOf(dst));
+        }
+      }
+      // What Undo takes away: each top-level item this made.
+      const QString top = rel.section('/', 0, 0);
+      if (!newFolder && !made.contains(top)) {
+        made.insert(top);
+        GFile *t = g_file_get_child(target, top.toUtf8().constData());
+        if (!g_file_query_exists(t, nullptr)) j->undoPairs.push_back({path, locOf(t)});
+        g_object_unref(t);
+      }
+      const QByteArray full = QFile::encodeName(locOf(dst));
+      archive_entry_set_pathname(e, full.constData());
+      if (const char *link = archive_entry_hardlink(e)) {
+        const QString l = safePath(link);
+        archive_entry_set_hardlink(e, QFile::encodeName(base + '/' + l).constData());
+      }
+      g_object_unref(dst);
+      if (archive_write_header(out, e) < ARCHIVE_WARN) {
+        j->failures << QStringLiteral("%1: %2").arg(rel, QString::fromUtf8(archive_error_string(out)));
+        continue;
+      }
+      if (!dir && archive_entry_size(e) != 0) {
+        const void *buf;
+        size_t size;
+        la_int64_t offset;
+        int d;
+        while (!j->canceled() && (d = archive_read_data_block(r.a, &buf, &size, &offset)) == ARCHIVE_OK) {
+          if (archive_write_data_block(out, buf, size, offset) < ARCHIVE_OK) {
+            j->failures << QStringLiteral("%1: %2").arg(rel, QString::fromUtf8(archive_error_string(out)));
+            break;
+          }
+          j->progress(archive_filter_bytes(r.a, -1), rel);
+        }
+        if (!j->canceled() && d < ARCHIVE_WARN)
+          j->failures << QStringLiteral("%1: %2").arg(rel, QString::fromUtf8(archive_error_string(r.a)));
+      }
+      archive_write_finish_entry(out);
+      ++j->doneItems;
+      j->progress(archive_filter_bytes(r.a, -1), rel);
+    }
+    if (!j->canceled() && rc != ARCHIVE_EOF && rc != ARCHIVE_OK)
+      j->failures << QStringLiteral("“%1”: %2").arg(name, QString::fromUtf8(archive_error_string(r.a)));
+    archive_write_close(out);
+    archive_write_free(out);
+    g_object_unref(target);
+    g_object_unref(dest);
+  });
+  return id;
+}
+
+int FileOps::compress(const QStringList &sources, const QString &archivePath) {
+  auto job = std::make_shared<Job>();
+  job->kind = QStringLiteral("compress");
+  job->sources = sources;
+  job->destination = archivePath;
+  job->title = QStringLiteral("Compressing %1").arg(describe(sources));
+  job->undoKind = QStringLiteral("copy");
+  const int id = start(job);
+  runThread(job, [](Job *j) {
+    // Every file under the sources, each with its name in the archive (the
+    // sources' own names at the top).
+    struct Item { QString path, name; qint64 size; };
+    QList<Item> items;
+    qint64 total = 0;
+    for (const QString &s : j->sources) {
+      const QFileInfo fi(s);
+      const QString top = fi.fileName();
+      const bool folder = fi.isDir() && !fi.isSymLink();
+      items << Item{s, top, folder ? 0 : fi.size()};
+      total += items.last().size;
+      if (!folder) continue;
+      QDirIterator it(s, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+      while (it.hasNext() && !j->canceled()) {
+        it.next();
+        const QFileInfo c = it.fileInfo();
+        items << Item{c.filePath(), top + '/' + QDir(s).relativeFilePath(c.filePath()), c.isDir() && !c.isSymLink() ? 0 : c.size()};
+        total += items.last().size;
+      }
+    }
+    { QMutexLocker l(&j->mutex); j->totalBytes = total; j->totalItems = items.size(); }
+
+    const QFileInfo want(j->destination);
+    GFile *folder = gfile(want.absolutePath());
+    GFile *made = freeChild(folder, want.fileName());
+    g_object_unref(folder);
+    const QString out = locOf(made);
+    g_object_unref(made);
+    j->touched = {out, want.absolutePath()};
+
+    archive *a = archive_write_new();
+    archive_write_set_format_zip(a);
+    archive_write_zip_set_compression_deflate(a);
+    if (archive_write_open_filename(a, QFile::encodeName(out).constData()) != ARCHIVE_OK) {
+      j->failures << QStringLiteral("“%1” can't be made: %2").arg(QFileInfo(out).fileName(), QString::fromUtf8(archive_error_string(a)));
+      archive_write_free(a);
+      return;
+    }
+    qint64 done = 0;
+    QByteArray buf(1 << 16, Qt::Uninitialized);
+    for (const Item &it : std::as_const(items)) {
+      if (j->canceled()) break;
+      struct stat st;
+      const QByteArray native = QFile::encodeName(it.path);
+      if (lstat(native.constData(), &st) != 0) { j->failures << QStringLiteral("%1: it's gone.").arg(it.name); continue; }
+      archive_entry *e = archive_entry_new();
+      archive_entry_copy_stat(e, &st);
+      archive_entry_set_pathname_utf8(e, it.name.toUtf8().constData());
+      if (S_ISLNK(st.st_mode)) {
+        char link[4096];
+        const ssize_t n = readlink(native.constData(), link, sizeof link - 1);
+        if (n > 0) { link[n] = 0; archive_entry_set_symlink(e, link); }
+      }
+      if (archive_write_header(a, e) < ARCHIVE_WARN) {
+        j->failures << QStringLiteral("%1: %2").arg(it.name, QString::fromUtf8(archive_error_string(a)));
+        archive_entry_free(e);
+        continue;
+      }
+      if (S_ISREG(st.st_mode)) {
+        QFile f(it.path);
+        if (!f.open(QIODevice::ReadOnly)) j->failures << QStringLiteral("%1: %2").arg(it.name, f.errorString());
+        while (f.isOpen() && !j->canceled()) {
+          const qint64 n = f.read(buf.data(), buf.size());
+          if (n <= 0) break;
+          archive_write_data(a, buf.constData(), size_t(n));
+          done += n;
+          j->progress(done, it.name);
+        }
+      }
+      archive_entry_free(e);
+      ++j->doneItems;
+    }
+    archive_write_close(a);
+    archive_write_free(a);
+    // Canceled or failed: no half-made archive is left behind.
+    if (j->canceled() || !j->failures.isEmpty()) QFile::remove(out);
+    else j->undoPairs.push_back({j->sources.first(), out});
+  });
+  return id;
+}

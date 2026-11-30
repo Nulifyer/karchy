@@ -32,6 +32,39 @@ out=$(XDG_DATA_HOME="$t/data" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscree
 echo "$out"
 [[ $out == *"ALL PASS"* ]]
 
+# Archives (D-208): tests/files-native/archives.qml on archives made here.
+a="$t/archives"
+mkdir -p "$a/Z/sub" "$a/out" "$a/into/Z/sub" "$a/src"
+printf 'a-new\n' >"$a/Z/a.txt"
+printf 'b-new\n' >"$a/Z/sub/b.txt"
+printf 'h\n' >"$a/Z/.hidden"
+printf 'old-a\n' >"$a/into/Z/a.txt"
+printf 'old-b\n' >"$a/into/Z/sub/b.txt"
+printf 'old-h\n' >"$a/into/Z/.hidden"
+printf '1\n' >"$a/src/one.txt"
+printf '2\n' >"$a/src/two.txt"
+printf 'private\n' >"$a/src/private.txt"
+bsdtar -czf "$a/many.tar.gz" -C "$a/src" one.txt two.txt
+bsdtar --format zip --options zip:encryption=zipcrypt --passphrase pw-123 -cf "$a/secret.zip" -C "$a/src" private.txt
+python3 -c 'import sys, zipfile
+with zipfile.ZipFile(sys.argv[1], "w") as z:
+    z.writestr("fine.txt", "fine\n")
+    z.writestr("../escaped.txt", "out\n")' "$a/evil.zip"
+head -c 60 "$a/secret.zip" >"$a/broken.zip"
+arch=$(XDG_DATA_HOME="$t/data" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$build/qml" \
+  timeout 90 qml6 "$repo/tests/files-native/archives.qml" -- "$a" 2>&1 | grep -E "PASS|FAIL|TIMEOUT" | sed 's/^qml: //')
+# What Extract All did to the names already taken: a.txt replaced, b.txt
+# skipped (its old content), .hidden kept beside the new one.
+check_content() {
+  if [[ $(cat "$1" 2>/dev/null) == "$2" ]]; then arch+=$'\n'"PASS $3"; else arch+=$'\n'"FAIL $3"; fi
+}
+check_content "$a/into/Z/a.txt" "a-new" "extract all: replaced has the archive's content"
+check_content "$a/into/Z/sub/b.txt" "old-b" "extract all: skipped kept its own"
+check_content "$a/into/Z/.hidden" "old-h" "extract all: kept both, the old one stays"
+check_content "$a/into/Z/.hidden (2)" "h" "extract all: kept both, the new one numbered"
+echo "$arch"
+[[ $arch == *"ALL PASS"* && $arch != *"FAIL"* ]]
+
 # FilePicker, the shell's side of Files as other apps' dialog (D-207), on a
 # private session bus: picker.qml holds it, picker-call.py calls it as
 # karchy-files-portal does.

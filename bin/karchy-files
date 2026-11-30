@@ -1,13 +1,14 @@
 #!/bin/bash
 
 # karchy:summary=Open Files, karchy's file explorer, at a folder, a file or a network share
-# karchy:args=[folder | file | smb://server/share | drives | trash]...
+# karchy:args=[folder | file | archive | smb://server/share | drives | trash]...
 # karchy:examples=karchy-files | karchy-files ~/Downloads | karchy-files smb://nas/media | karchy-files drives
 
 # Files is a shell window (shell/plugins/files) on the Karchy.Files module,
 # which the karchy-files package builds from native/files. Each folder given
 # opens in a window of its own, as Explorer and Thunar do; a file opens its
-# folder with the file selected. karchy-desktop depends on that package; a
+# folder with the file selected, and an archive (Files is the archive app,
+# D-208) opens Extract All for it too. karchy-desktop depends on that package; a
 # checkout's shell can name a module built elsewhere in QML_IMPORT_PATH.
 
 set -euo pipefail
@@ -26,6 +27,14 @@ if ! module_found; then
   exit 1
 fi
 
+# By name, as the archive types in karchy-files.desktop.
+is_archive() {
+  case ${1,,} in
+    *.zip | *.7z | *.rar | *.tar | *.tar.* | *.tgz | *.txz | *.tzst | *.tbz2 | *.tbz | *.gz | *.xz | *.zst | *.bz2 | *.cpio | *.iso) return 0 ;;
+  esac
+  return 1
+}
+
 open_one() {
   local target=$1
   case $target in
@@ -34,6 +43,10 @@ open_one() {
     trash) target="trash:///" ;;
     *) target=$(realpath -m -- "$target") ;;
   esac
+  if [[ -f $target ]] && is_archive "$target"; then
+    karchy-shell shell summon karchy.files "$(jq -cn --arg l "$target" '{select: [$l], extract: $l}')" >/dev/null
+    return
+  fi
   karchy-shell shell summon karchy.files "$(jq -cn --arg l "$target" 'if $l == "" then {} else {location: $l} end')" >/dev/null
 }
 

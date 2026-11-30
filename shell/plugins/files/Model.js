@@ -310,8 +310,7 @@ function windowTitle(location, home) {
 
 // The apps a file's menu offers beyond the window's own: karchy's file
 // actions (D-36, D-76: VS Code and Disktree on folders, the background on
-// an image, LocalSend) and archives through Xarchiver, as Thunar's archive
-// actions do. `paths` are the selected files' local paths, `e` the one
+// an image, LocalSend). Archives are Files' own (Explorer.qml, D-208). `paths` are the selected files' local paths, `e` the one
 // right-clicked, `folder` where they are; `has(program)` whether an
 // optional app is installed. Each { label, icon, argv }.
 function appActions(e, paths, folder, has) {
@@ -322,16 +321,6 @@ function appActions(e, paths, folder, has) {
   if (e.isDir && single && has("disktree")) out.push({ label: "Open in Disktree", icon: "files.drives", argv: ["disktree", paths[0]] })
   if (e.kind === "image" && single) out.push({ label: "Set as background", icon: "files.image", argv: ["karchy-file-action", "wallpaper", paths[0]] })
   if (has("localsend")) out.push({ label: "Send with LocalSend", icon: "files.send", argv: ["localsend", "--headless", "send"].concat(paths) })
-  if (has("xarchiver")) {
-    if (e.kind === "archive" && single) {
-      // In the folder, into a folder of its own when it holds several
-      // things, as Thunar's Extract Here does.
-      out.push({ label: "Extract here", icon: "files.archive",
-        argv: ["sh", "-c", 'cd "$1" && exec xarchiver --ensure-directory "$2"', "extract", folder, paths[0]] })
-      out.push({ label: "Extract to…", icon: "files.archive", argv: ["xarchiver", "--extract", paths[0]] })
-    }
-    out.push({ label: "Compress…", icon: "files.archive", argv: ["xarchiver", "--compress=" + paths[0]].concat(paths.slice(1)) })
-  }
   return out
 }
 

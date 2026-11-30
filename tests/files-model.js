@@ -149,13 +149,13 @@ eq(M.openAction({ mime: "application/x-shellscript", executable: true }), "open"
 // The app rows of a file's menu follow what is installed.
 const all = () => true, none = () => false
 const labels = (e, paths, has) => M.appActions(e, paths, "/d", has).map(a => a.label)
-eq(labels({ isDir: true }, ["/d/a"], all), ["Open in VS Code", "Open in Disktree", "Send with LocalSend", "Compress…"])
-eq(labels({ isDir: true }, ["/d/a", "/d/b"], all), ["Open in VS Code", "Send with LocalSend", "Compress…"])
+eq(labels({ isDir: true }, ["/d/a"], all), ["Open in VS Code", "Open in Disktree", "Send with LocalSend"])
+eq(labels({ isDir: true }, ["/d/a", "/d/b"], all), ["Open in VS Code", "Send with LocalSend"])
 eq(labels({ isDir: true }, ["/d/a"], none), [])
 eq(labels({ kind: "image" }, ["/d/p.png"], none), ["Set as background"])
-eq(labels({ kind: "archive" }, ["/d/a.zip"], p => p === "xarchiver"), ["Extract here", "Extract to…", "Compress…"])
-eq(M.appActions({ kind: "archive" }, ["/d/a.zip"], "/d", all).find(a => a.label === "Extract here").argv.slice(-2), ["/d", "/d/a.zip"])
-eq(M.appActions({ isDir: true }, ["/d/a", "/d/b"], "/d", all).find(a => a.label === "Compress…").argv, ["xarchiver", "--compress=/d/a", "/d/b"])
+// Archives are Files' own (D-208): no app rows for them, even with an
+// archive app installed.
+eq(labels({ kind: "archive" }, ["/d/a.zip"], p => p === "xarchiver"), [])
 eq(M.appActions({ isDir: true }, ["/d/a", "/d/b"], "/d", all)[0].argv, ["code", "/d/a", "/d/b"])
 // A file with no local path (a server's share list) gets no app rows.
 eq(labels({ isDir: true }, [""], all), [])

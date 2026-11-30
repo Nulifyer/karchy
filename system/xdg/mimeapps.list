@@ -1,6 +1,20 @@
 # karchy default apps (D-37). Your choices in ~/.config/mimeapps.list win.
 [Default Applications]
 inode/directory=karchy-files.desktop
+application/zip=karchy-files.desktop
+application/x-7z-compressed=karchy-files.desktop
+application/vnd.rar=karchy-files.desktop
+application/x-rar=karchy-files.desktop
+application/x-tar=karchy-files.desktop
+application/x-compressed-tar=karchy-files.desktop
+application/x-xz-compressed-tar=karchy-files.desktop
+application/x-zstd-compressed-tar=karchy-files.desktop
+application/x-bzip2-compressed-tar=karchy-files.desktop
+application/gzip=karchy-files.desktop
+application/x-xz=karchy-files.desktop
+application/zstd=karchy-files.desktop
+application/x-cpio=karchy-files.desktop
+application/x-iso9660-image=karchy-files.desktop
 image/png=imv.desktop
 image/jpeg=imv.desktop
 image/webp=imv.desktop

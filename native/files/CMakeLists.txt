@@ -14,6 +14,7 @@ set(CMAKE_AUTOMOC ON)
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick DBus)
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0 gio-unix-2.0)
+pkg_check_modules(ARCHIVE REQUIRED IMPORTED_TARGET libarchive)
 
 qt_standard_project_setup(REQUIRES 6.5)
 
@@ -43,7 +44,7 @@ qt_add_qml_module(karchyfiles
 target_compile_definitions(karchyfiles PRIVATE QT_NO_KEYWORDS)
 target_include_directories(karchyfiles PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 target_link_libraries(karchyfiles PRIVATE
-  Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus PkgConfig::GIO)
+  Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus PkgConfig::GIO PkgConfig::ARCHIVE)
 
 include(GNUInstallDirs)
 set(KARCHY_QML_DIR "${CMAKE_INSTALL_LIBDIR}/qt6/qml" CACHE STRING "Where QML modules are installed")

@@ -51,6 +51,21 @@ public:
   // Files in the Trash back where they were.
   Q_INVOKABLE int restore(const QStringList &trashedPaths);
   Q_INVOKABLE int emptyTrash();
+  // An archive's files (D-208, through libarchive): `here` puts them beside
+  // it, in a new folder named after it unless the archive holds one item
+  // whose name is free there; otherwise into `destination`, made when
+  // missing. A name already taken is asked about as a copy's is; a
+  // protected archive asks for its password (a question of kind
+  // "password", answered with resolve(id, password)). The folder the files
+  // went into is the first of jobFinished's `touched`.
+  Q_INVOKABLE int extract(const QString &archive, const QString &destination, bool here);
+  // Files and folders into a new ZIP archive at `archive`, numbered when the
+  // name is taken ("Name (2).zip"); the archive made is the first of
+  // jobFinished's `touched`.
+  Q_INVOKABLE int compress(const QStringList &sources, const QString &archive);
+  // An archive's name without its archive extensions ("photos.tar.gz" ->
+  // "photos").
+  Q_INVOKABLE QString archiveStem(const QString &location) const;
   Q_INVOKABLE void cancel(int id);
   Q_INVOKABLE void dismiss(int id);
   // The answer to a job's question about a name already taken:

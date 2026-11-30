@@ -26,8 +26,9 @@ license=('MIT')
 # Not 'karchy': the build container can't install it, and Files is only
 # installed on a karchy computer, whose shell has the window.
 # gtk3 and json-glib: karchy-file-chooser, the GTK 3 module that shows Files
-# as GTK 3 apps' own Open and Save dialogs (D-209).
-depends=('qt6-base' 'qt6-declarative' 'glib2' 'gvfs' 'tumbler' 'gtk3' 'json-glib')
+# as GTK 3 apps' own Open and Save dialogs (D-209). libarchive: extracting
+# and compressing archives (D-208).
+depends=('qt6-base' 'qt6-declarative' 'glib2' 'gvfs' 'tumbler' 'gtk3' 'json-glib' 'libarchive')
 makedepends=('cmake')
 source=("karchy-src.tar.gz")
 sha256sums=('SKIP')

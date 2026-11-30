@@ -1,7 +1,8 @@
 [Desktop Entry]
 # Files, karchy's file explorer (shell/plugins/files), installed by the
-# karchy-files package with the native module it runs on. It opens folders;
-# whether it is the default for them is Settings › Default apps' choice.
+# karchy-files package with the native module it runs on. It opens folders,
+# and archives in Extract All (D-208); whether it is the default for them is
+# Settings › Default apps' choice.
 Type=Application
 Name=Files
 Comment=Browse folders, drives and network shares
@@ -10,5 +11,5 @@ Icon=system-file-manager
 Terminal=false
 Categories=System;FileTools;FileManager;
 Keywords=files;folders;explorer;drives;network;share;smb;
-MimeType=inode/directory;
+MimeType=inode/directory;application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/x-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/x-bzip2-compressed-tar;application/gzip;application/x-xz;application/zstd;application/x-cpio;application/x-iso9660-image;
 StartupNotify=false

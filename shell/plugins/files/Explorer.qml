@@ -281,6 +281,9 @@ Item {
       const list = select.length ? select : [asked]
       Qt.callLater(function() { propertiesDialog.show(list) })
     }
+    // An archive opened from elsewhere (Files is the archive app): its
+    // folder, the archive selected, and Extract All.
+    if (payload.extract) Qt.callLater(function() { extractDialog.show(FileOps.normalize(String(payload.extract))) })
   }
 
   function close() {
@@ -512,6 +515,8 @@ Item {
       return
     }
     const app = Apps.defaultFor(e.mime)
+    // An archive opens in Extract All, unless another app was chosen for it.
+    if (e.kind === "archive" && e.path !== "" && (!app.id || app.id === "karchy-files.desktop")) { extractDialog.show(e.path); return }
     if (!app.id) { openWithDialog.show(e); return }
     root.launch(["gtk-launch", app.id, path])
   }
@@ -653,10 +658,10 @@ Item {
   }
 
   // A job that was refused before it started (a folder into itself) is 0.
-  function track(id, verb, count, target) {
+  function track(id, verb, count, target, after) {
     if (!id) { root.toast(FileOps.lastError(), false); return }
     const next = Object.assign({}, root.started)
-    next[id] = { verb: verb, count: count, target: target }
+    next[id] = { verb: verb, count: count, target: target, after: after }
     root.started = next
   }
 
@@ -667,6 +672,7 @@ Item {
       drives.refresh()
       const info = root.started[id]
       if (!info || !ok) return
+      if (info.after) { info.after(touched); return }
       const what = info.count > 0 ? Model.countText(info.count) : ""
       const where = info.target ? " to " + Model.placeName(info.target, root.home) : ""
       root.toast(info.verb === "Moved to the Trash" ? "Moved " + what + " to the Trash"
@@ -760,6 +766,53 @@ Item {
     }
   }
 
+  // ------------------------------------------------------------ archives
+
+  // Files' own archive actions (D-208), as Explorer's: Extract All into a
+  // folder chosen in a window, Extract here, and Compress to ZIP file.
+  // Each is a job, with its progress, the question when a name is taken,
+  // a protected archive's password, and Undo.
+  function archiveRows(e, paths, many) {
+    if (root.picking || root.atTrash || !folder.isLocal || !e || paths.some(function(p) { return !p })) return []
+    const rows = []
+    if (e.kind === "archive" && !many) {
+      rows.push({ label: "Extract All…", icon: "files.archive", run: function() { extractDialog.show(e.path) } })
+      rows.push({ label: "Extract here", icon: "files.archive", enabled: root.canWrite, run: function() { root.extractHere(e.path) } })
+    }
+    rows.push({ label: "Compress to ZIP file", icon: "files.archive", enabled: root.canWrite, run: function() { root.compress(paths, e) } })
+    return rows
+  }
+
+  function extractHere(path) {
+    const where = root.location
+    root.track(FileOps.extract(path, "", true), "Extracted", 0, "", function(touched) {
+      // The folder it made, or the one item it held, is selected.
+      if (root.location === where && touched[0] && touched[0] !== where) { root.reveal = FileOps.nameOf(touched[0]); folder.reload() }
+      root.toast("Extracted “" + FileOps.nameOf(path) + "”", FileOps.canUndo)
+    })
+  }
+
+  function extractTo(path, destination, showAfter) {
+    root.track(FileOps.extract(path, destination, false), "Extracted", 0, "", function(touched) {
+      // As Explorer does: the files in a window of their own.
+      if (showAfter && touched[0]) root.host.newWindow({ location: touched[0] })
+      else root.toast("Extracted “" + FileOps.nameOf(path) + "” to " + Model.placeName(touched[0] || destination, root.home), FileOps.canUndo)
+    })
+  }
+
+  // The archive is named after the item right-clicked, as Explorer names
+  // it ("Report.pdf" makes "Report.zip"), and its name is ready to change.
+  function compress(paths, e) {
+    const where = root.location
+    const stem = e.isDir ? e.name : (FileOps.archiveStem(e.name).replace(/\.[^.]+$/, "") || e.name)
+    root.track(FileOps.compress(paths, FileOps.normalize(where + "/" + stem + ".zip")), "Compressed", 0, "", function(touched) {
+      if (root.location !== where || !touched[0]) return
+      root.reveal = FileOps.nameOf(touched[0])
+      root.renameRevealed = true
+      folder.reload()
+    })
+  }
+
   // ------------------------------------------------------------ menus
 
   function itemMenu(row, item, x, y) {
@@ -785,7 +838,7 @@ Item {
           : e.isDir ? { label: "Open in new window", icon: "files.window.new", enabled: !many, run: function() { root.host.newWindow({ location: e.location }) } }
           : { label: "Open with…", icon: "files.openwith", enabled: !many, run: function() { root.openWith(e) } },
         e.isDir && !root.picking ? { label: "Open in Terminal", icon: "files.terminal", enabled: !many && e.path !== "", run: function() { root.openTerminal(e.location) } } : null,
-      ].concat(apps).concat([
+      ].concat(apps).concat(root.archiveRows(e, paths, many)).concat([
         { separator: true },
         { label: "Cut", icon: "files.cut", keys: "Ctrl+X", enabled: root.canWrite, run: root.cut },
         { label: "Copy", icon: "files.copy", keys: "Ctrl+C", run: root.copy },
@@ -924,7 +977,7 @@ Item {
       return !!f && f.visible && f.cursorPosition !== undefined
     }
     readonly property bool dialogOpen: confirmDialog.opened || conflictDialog.opened || passwordDialog.opened || locationDialog.opened
-      || propertiesDialog.opened || openWithDialog.opened || questionDialog.opened
+      || propertiesDialog.opened || openWithDialog.opened || questionDialog.opened || extractDialog.opened || archivePasswordDialog.opened
     readonly property bool modal: dialogOpen || menu.opened
     // The keyboard comes back to the folder when a dialog closes.
     onDialogOpenChanged: if (!dialogOpen) Qt.callLater(root.focusPage)
@@ -1424,7 +1477,7 @@ Item {
     FilesDialog {
       id: conflictDialog
       anchors.fill: parent
-      readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" })[0] || null
+      readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" && j.question.kind !== "password" })[0] || null
       readonly property var q: job ? job.question : ({})
       opened: job !== null && root.opened && root.isActive
       title: "Replace or skip files"
@@ -1449,6 +1502,92 @@ Item {
         Button { text: "Replace"; focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "replace", forAll.checked) },
         Button { text: "Skip"; focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "skip", forAll.checked) }
       ]
+    }
+
+    // A protected archive's password, asked by its extraction (D-208).
+    FilesDialog {
+      id: archivePasswordDialog
+      anchors.fill: parent
+      readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" && j.question.kind === "password" })[0] || null
+      readonly property var q: job ? job.question : ({})
+      opened: job !== null && root.opened && root.isActive
+      initialFocus: archivePassword
+      title: "Password needed"
+      message: "“" + (q.name || "") + "” is password protected. Enter its password to extract it."
+      onOpenedChanged: if (opened) archivePassword.text = ""
+      onEscaped: if (job) FileOps.cancel(job.id)
+      function send() {
+        if (job && archivePassword.text !== "") FileOps.resolve(job.id, archivePassword.text, false)
+        archivePassword.text = ""
+      }
+
+      TextField { id: archivePassword; Layout.fillWidth: true; password: true; placeholderText: "Password"; onAccepted: archivePasswordDialog.send() }
+      Text {
+        visible: archivePasswordDialog.q.wrong === true
+        Layout.fillWidth: true
+        text: "The password is incorrect. Try again."
+        color: Commons.Color.status.error
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        wrapMode: Text.Wrap
+      }
+      buttons: [
+        Button { text: "OK"; variant: "primary"; focusable: true; enabled: archivePassword.text !== ""; onClicked: archivePasswordDialog.send() },
+        Button { text: "Cancel"; focusable: true; bordered: true; onClicked: if (archivePasswordDialog.job) FileOps.cancel(archivePasswordDialog.job.id) }
+      ]
+    }
+
+    // Extract All (D-208): where the files go, asked as Explorer asks it.
+    FilesDialog {
+      id: extractDialog
+      anchors.fill: parent
+      property string archive: ""
+      initialFocus: destField
+      title: "Extract All"
+      message: "Files will be extracted to this folder:"
+      onEscaped: extractDialog.opened = false
+      onOpenedChanged: if (!opened) Qt.callLater(root.focusPage)
+      function show(path) {
+        extractDialog.archive = path
+        destField.text = FileOps.parentOf(path) + "/" + FileOps.archiveStem(path)
+        showAfter.checked = true
+        extractDialog.opened = true
+      }
+      function run() {
+        const dest = FileOps.normalize(destField.text.trim())
+        if (dest === "" || !FileOps.localPath(dest)) { root.toast("Choose a folder on this computer or a connected share.", false); return }
+        extractDialog.opened = false
+        root.extractTo(extractDialog.archive, dest, showAfter.checked)
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.controlGap
+        TextField { id: destField; Layout.fillWidth: true; onAccepted: extractDialog.run() }
+        Button {
+          text: "Browse…"
+          focusable: true
+          bordered: true
+          enabled: !browse.running
+          onClicked: {
+            browse.command = ["karchy-file-choose", "--folders", "--title", "Select a destination", "--folder", FileOps.parentOf(extractDialog.archive)]
+            browse.running = true
+          }
+        }
+      }
+      CheckBox { id: showAfter; text: "Show extracted files when complete"; checked: true; onToggled: checked = !checked }
+      buttons: [
+        Button { text: "Extract"; variant: "primary"; focusable: true; enabled: destField.text.trim() !== ""; onClicked: extractDialog.run() },
+        Button { text: "Cancel"; focusable: true; bordered: true; onClicked: extractDialog.opened = false }
+      ]
+
+      Process {
+        id: browse
+        stdout: StdioCollector {
+          waitForEnd: true
+          onStreamFinished: { const p = text.trim(); if (p !== "") destField.text = p }
+        }
+      }
     }
 
     // A share's sign-in, asked by GIO while connecting.
