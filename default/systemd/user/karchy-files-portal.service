@@ -1,0 +1,14 @@
+# Files as other apps' Open and Save dialog: karchy's backend for the desktop
+# portal's file chooser (D-207). Started by D-Bus when xdg-desktop-portal
+# first asks for a dialog (org.freedesktop.impl.portal.desktop.karchy); it
+# quits after ten idle minutes. Not enabled by anything.
+[Unit]
+Description=Files as the Open and Save dialog of other apps
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+Type=dbus
+BusName=org.freedesktop.impl.portal.desktop.karchy
+ExecStart=/usr/bin/karchy-files-portal
+Slice=session.slice

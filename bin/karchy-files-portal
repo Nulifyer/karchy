@@ -1,0 +1,267 @@
+#!/usr/bin/env python3
+# karchy:summary=Show Files as other apps' Open and Save dialog (the file chooser portal's backend)
+# karchy:hidden=true
+"""karchy's backend for the desktop portal's file chooser (D-207).
+
+Apps ask org.freedesktop.portal.FileChooser for an Open or Save dialog;
+xdg-desktop-portal passes the request to the backend that
+/etc/xdg/xdg-desktop-portal/hyprland-portals.conf names for it, this one
+(org.freedesktop.impl.portal.desktop.karchy, started on demand by D-Bus).
+
+Files runs inside the shell, so the dialog is the shell's: each request goes
+to org.karchy.FilePicker (shell/plugins/files, Karchy.Files' FilePicker) as
+JSON, and the person's answer comes back. While the shell isn't running (or
+has no Files), the request goes as it came to GTK's backend
+(xdg-desktop-portal-gtk), so an app always gets a dialog.
+
+    OpenFile, SaveFile, SaveFiles (handle, app_id, parent_window, title, options)
+        -> (response, results)       0 chosen, 1 canceled, 2 failed
+    Request.Close on `handle`        the app stopped waiting
+
+Nothing polls: it waits on the bus, and quits after ten idle minutes (D-Bus
+starts it again for the next request).
+"""
+
+import json
+import sys
+
+import gi
+
+gi.require_version("Gio", "2.0")
+from gi.repository import Gio, GLib  # noqa: E402
+
+NAME = "org.freedesktop.impl.portal.desktop.karchy"
+PATH = "/org/freedesktop/portal/desktop"
+IFACE = "org.freedesktop.impl.portal.FileChooser"
+REQUEST_IFACE = "org.freedesktop.impl.portal.Request"
+SHELL = "org.karchy.FilePicker"
+SHELL_PATH = "/org/karchy/FilePicker"
+GTK = "org.freedesktop.impl.portal.desktop.gtk"
+IDLE_SECONDS = 600
+
+ARGS = """
+      <arg type="o" name="handle" direction="in"/>
+      <arg type="s" name="app_id" direction="in"/>
+      <arg type="s" name="parent_window" direction="in"/>
+      <arg type="s" name="title" direction="in"/>
+      <arg type="a{sv}" name="options" direction="in"/>
+      <arg type="u" name="response" direction="out"/>
+      <arg type="a{sv}" name="results" direction="out"/>"""
+NODE = Gio.DBusNodeInfo.new_for_xml(
+    f"""<node><interface name="{IFACE}">
+    <method name="OpenFile">{ARGS}</method>
+    <method name="SaveFile">{ARGS}</method>
+    <method name="SaveFiles">{ARGS}</method>
+  </interface></node>"""
+)
+REQUEST_NODE = Gio.DBusNodeInfo.new_for_xml(
+    f'<node><interface name="{REQUEST_IFACE}"><method name="Close"/></interface></node>'
+)
+KINDS = {"OpenFile": "open", "SaveFile": "save", "SaveFiles": "savefiles"}
+
+
+def path_text(value):
+    """A portal path (a byte string ending in NUL) as text."""
+    if value is None:
+        return ""
+    raw = bytes(value) if not isinstance(value, (bytes, bytearray)) else bytes(value)
+    return raw.rstrip(b"\0").decode("utf-8", "surrogateescape")
+
+
+def filter_json(item):
+    name, rules = item
+    return {"name": name, "rules": [{"type": int(kind), "pattern": pattern} for kind, pattern in rules]}
+
+
+def to_request(kind, handle, app_id, parent, title, options):
+    """The portal's request as the shell's picker reads it."""
+    filters = [filter_json(f) for f in options.get("filters", [])]
+    current = options.get("current_filter")
+    index = -1
+    if current is not None:
+        wanted = filter_json(current)
+        index = next((i for i, f in enumerate(filters) if f == wanted), -1)
+        if index < 0:
+            filters.append(wanted)
+            index = len(filters) - 1
+    choices = []
+    for choice_id, label, entries, initial in options.get("choices", []):
+        choices.append({
+            "id": choice_id,
+            "label": label,
+            "options": [{"id": i, "label": text} for i, text in entries],
+            "value": initial,
+        })
+    request = {
+        "id": handle,
+        "kind": kind,
+        "title": title,
+        "app": app_id,
+        "parent": parent,
+        "multiple": bool(options.get("multiple", False)),
+        "directory": bool(options.get("directory", False)),
+        "acceptLabel": options.get("accept_label", ""),
+        "filters": filters,
+        "currentFilter": index,
+        "currentName": options.get("current_name", ""),
+        "currentFolder": path_text(options.get("current_folder")),
+        "currentFile": path_text(options.get("current_file")),
+        "files": [path_text(f) for f in options.get("files", [])],
+        "choices": choices,
+    }
+    return request
+
+
+def to_results(request, result):
+    """The shell's answer as the portal's results."""
+    out = {"uris": GLib.Variant("as", [str(u) for u in result.get("uris", [])])}
+    choices = [(str(c[0]), str(c[1])) for c in result.get("choices", []) if len(c) == 2]
+    if choices:
+        out["choices"] = GLib.Variant("a(ss)", choices)
+    index = result.get("currentFilter", -1)
+    filters = request["filters"]
+    if isinstance(index, int) and 0 <= index < len(filters):
+        f = filters[index]
+        out["current_filter"] = GLib.Variant(
+            "(sa(us))", (f["name"], [(r["type"], r["pattern"]) for r in f["rules"]])
+        )
+    return GLib.Variant("(ua{sv})", (0, out))
+
+
+class Backend:
+    def __init__(self, loop):
+        self.loop = loop
+        self.bus = None
+        self.pending = 0
+        self.idle = 0
+
+    # ------------------------------------------------------------ lifetime
+
+    def busy(self):
+        self.pending += 1
+        if self.idle:
+            GLib.source_remove(self.idle)
+            self.idle = 0
+
+    def done(self):
+        self.pending -= 1
+        if self.pending <= 0:
+            self.pending = 0
+            self.idle = GLib.timeout_add_seconds(IDLE_SECONDS, self.quit)
+
+    def quit(self):
+        self.loop.quit()
+        return False
+
+    def acquired(self, bus, _name):
+        self.bus = bus
+        self.idle = GLib.timeout_add_seconds(IDLE_SECONDS, self.quit)
+
+    # ------------------------------------------------------------ requests
+
+    def method_call(self, bus, _sender, _path, _iface, method, params, invocation):
+        if method not in KINDS:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method)
+            return
+        self.busy()
+        handle = params.unpack()[0]
+
+        def has_owner(source, res):
+            try:
+                owned = source.call_finish(res).unpack()[0]
+            except GLib.Error:
+                owned = False
+            if owned:
+                self.to_shell(method, handle, params, invocation)
+            else:
+                self.to_gtk(method, handle, params, invocation)
+
+        bus.call("org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus", "NameHasOwner",
+                 GLib.Variant("(s)", (SHELL,)), GLib.VariantType("(b)"), Gio.DBusCallFlags.NONE, -1, None, has_owner)
+
+    def request_object(self, handle, on_close):
+        """The Request object the portal closes when the app gives up."""
+        def call(_bus, _sender, _path, _iface, _method, _params, invocation):
+            on_close()
+            invocation.return_value(None)
+        try:
+            return self.bus.register_object(handle, REQUEST_NODE.interfaces[0], call, None, None)
+        except GLib.Error:
+            return 0
+
+    def finish(self, registration, invocation, reply):
+        if registration:
+            self.bus.unregister_object(registration)
+        invocation.return_value(reply)
+        self.done()
+
+    def to_shell(self, method, handle, params, invocation):
+        _handle, app_id, parent, title, options = params.unpack()
+        request = to_request(KINDS[method], handle, app_id, parent, title, options)
+
+        def close():
+            self.bus.call(SHELL, SHELL_PATH, SHELL, "Close", GLib.Variant("(s)", (handle,)), None,
+                          Gio.DBusCallFlags.NONE, -1, None, None)
+
+        registration = self.request_object(handle, close)
+
+        def answered(source, res):
+            try:
+                response, text = source.call_finish(res).unpack()
+            except GLib.Error as error:
+                # Gone before it showed anything: GTK's dialog instead.
+                if Gio.DBusError.get_remote_error(error) in ("org.freedesktop.DBus.Error.ServiceUnknown",
+                                                             "org.freedesktop.DBus.Error.NameHasNoOwner"):
+                    if registration:
+                        self.bus.unregister_object(registration)
+                    self.to_gtk(method, handle, params, invocation)
+                    return
+                self.finish(registration, invocation, GLib.Variant("(ua{sv})", (2, {})))
+                return
+            if response != 0:
+                self.finish(registration, invocation, GLib.Variant("(ua{sv})", (response, {})))
+                return
+            try:
+                result = json.loads(text or "{}")
+            except ValueError:
+                result = {}
+            self.finish(registration, invocation, to_results(request, result))
+
+        self.bus.call(SHELL, SHELL_PATH, SHELL, "Pick", GLib.Variant("(s)", (json.dumps(request),)),
+                      GLib.VariantType("(us)"), Gio.DBusCallFlags.NONE, GLib.MAXINT, None, answered)
+
+    def to_gtk(self, method, handle, params, invocation):
+        """The request as it came, to GTK's backend, and its answer back."""
+        def close():
+            self.bus.call(GTK, handle, REQUEST_IFACE, "Close", None, None, Gio.DBusCallFlags.NONE, -1, None, None)
+
+        registration = self.request_object(handle, close)
+
+        def answered(source, res):
+            try:
+                reply = source.call_finish(res)
+            except GLib.Error:
+                reply = GLib.Variant("(ua{sv})", (2, {}))
+            self.finish(registration, invocation, reply)
+
+        self.bus.call(GTK, PATH, IFACE, method, params, GLib.VariantType("(ua{sv})"), Gio.DBusCallFlags.NONE,
+                      GLib.MAXINT, None, answered)
+
+
+def main():
+    loop = GLib.MainLoop()
+    backend = Backend(loop)
+
+    def bus_acquired(bus, _name):
+        bus.register_object(PATH, NODE.interfaces[0], backend.method_call, None, None)
+
+    def lost(_bus, _name):
+        loop.quit()
+
+    Gio.bus_own_name(Gio.BusType.SESSION, NAME, Gio.BusNameOwnerFlags.NONE, bus_acquired, backend.acquired, lost)
+    loop.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

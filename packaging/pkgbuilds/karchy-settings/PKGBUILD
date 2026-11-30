@@ -41,6 +41,7 @@ backup=(
   'etc/xdg/xdg-terminals.list'
   'etc/xdg/mimeapps.list'
   'etc/xdg/fastfetch/config.jsonc'
+  'etc/xdg/xdg-desktop-portal/hyprland-portals.conf'
   'etc/pam.d/karchy-lock-password'
   'etc/pam.d/karchy-login'
   'etc/pam.d/karchy-polkit-auth'
@@ -184,6 +185,13 @@ package() {
   # fastfetch with karchy's mark (logo-mark.txt in /usr/lib/karchy, above),
   # for a terminal and for Settings › About; ~/.config/fastfetch wins.
   install -Dm644 xdg/fastfetch/config.jsonc "$pkgdir/etc/xdg/fastfetch/config.jsonc"
+  # Files as other apps' Open and Save dialog (D-207): karchy's file chooser
+  # backend for the desktop portal (karchy-files-portal, started by D-Bus),
+  # and the portal config that names it for the file chooser.
+  install -Dm644 xdg-desktop-portal/karchy.portal "$pkgdir/usr/share/xdg-desktop-portal/portals/karchy.portal"
+  install -Dm644 xdg-desktop-portal/org.freedesktop.impl.portal.desktop.karchy.service \
+    "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.karchy.service"
+  install -Dm644 xdg-desktop-portal/hyprland-portals.conf "$pkgdir/etc/xdg/xdg-desktop-portal/hyprland-portals.conf"
   # Brave reads its theme color from here; karchy-theme-set-browser writes
   # color.json only into policy folders that exist.
   install -d -m 755 "$pkgdir/etc/brave/policies/managed"

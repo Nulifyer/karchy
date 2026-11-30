@@ -12,6 +12,11 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.env("GDK_BACKEND", "wayland,x11,*")
 hl.env("QT_QPA_PLATFORM", "wayland;xcb")
 hl.env("QT_QPA_PLATFORMTHEME", "gtk3")
+-- Open and Save dialogs through the desktop portal, whose file chooser is
+-- Files (D-207): GTK 3 apps that use its native file chooser, Firefox (its
+-- "automatic" setting follows this), and Chromium and Electron apps ask the
+-- portal with this set. GTK 4 apps do so by themselves.
+hl.env("GTK_USE_PORTAL", "1")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("OZONE_PLATFORM", "wayland")
 hl.env("XDG_SESSION_TYPE", "wayland")

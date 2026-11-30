@@ -62,6 +62,26 @@ The clipboard history is the plugin `karchy.clipboard`: a service that records c
 
 Plugins come from packages only: the built-in ones in `/usr/share/karchy/shell/plugins` and add-on ones in `/usr/share/karchy/plugins`. Do not write a plugin into the home folder. The shell does not load it.
 
+## Open and Save dialogs
+
+Apps that ask the desktop portal for a file dialog get Files (D-207). The chain is:
+
+1. `/etc/xdg/xdg-desktop-portal/hyprland-portals.conf` names karchy's backend for `org.freedesktop.impl.portal.FileChooser`.
+2. That backend, `karchy-files-portal` (user unit `karchy-files-portal.service`, started by D-Bus), passes each request to the shell's `org.karchy.FilePicker`.
+3. Files opens a picker window: a floating "Open", "Save As" or "Select Folder" dialog with a file name box and a type filter.
+
+If the shell isn't running, the backend hands the request to GTK's dialog instead.
+
+Which apps ask the portal:
+
+- GTK 4 apps ask it by themselves (GNOME Text Editor).
+- GTK 3 apps that use the native file chooser, Firefox, Chromium-based browsers (Brave), Electron apps (VS Code) and Flutter apps (LocalSend) ask it because karchy sets `GTK_USE_PORTAL=1` in `envs.lua`.
+- GTK 3 apps that build GTK's own `GtkFileChooserDialog` keep GTK's dialog (Mousepad). No setting changes that.
+- Qt apps keep GTK's dialog: karchy's Qt platform theme is `gtk3`, which draws GTK's dialog in the app. Starting one Qt app with `QT_QPA_PLATFORMTHEME=xdgdesktopportal` gives it Files, but the app then loses the GTK theme's font and accent colours, so karchy keeps `gtk3`.
+- LibreOffice draws its dialog through its own VCL plugin; it was not tested.
+
+To check the chain: `systemctl --user status karchy-files-portal`, `busctl --user status org.karchy.FilePicker` (owned by the shell), and `/usr/lib/xdg-desktop-portal -r -v` in a terminal shows which backend it picks. A person can bring GTK's dialog back with their own `~/.config/xdg-desktop-portal/hyprland-portals.conf` (copy karchy's and delete the FileChooser line), then `systemctl --user restart xdg-desktop-portal`.
+
 ## Restart and talk to the shell
 
 - `karchy restart shell` restarts the shell. It is safe while the screen is locked. Use it after a change the shell did not pick up.

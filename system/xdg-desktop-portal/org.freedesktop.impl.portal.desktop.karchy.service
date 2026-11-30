@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=org.freedesktop.impl.portal.desktop.karchy
+Exec=/usr/bin/karchy-files-portal
+SystemdService=karchy-files-portal.service

@@ -343,7 +343,11 @@ function o.window(match, rules)
     end
   end
 
-  if rules.float == true then
+  -- A rule narrowed by the title a window opened with (Files' picker, D-207)
+  -- can't be recorded by its class and title: recorded by class alone it
+  -- would name every window of that class.
+  local narrowed = rules.match.initial_title ~= nil
+  if rules.float == true and not narrowed then
     -- Only a rule floating a tag alone floats everything with that tag; one
     -- that also names a class or title floats just those, recorded below.
     if type(rules.match.tag) == "string" and rules.match.class == nil and rules.match.title == nil then
@@ -358,7 +362,7 @@ function o.window(match, rules)
     end
   end
 
-  if type(rules.tag) == "string" and rules.tag:sub(1, 1) == "+" then
+  if type(rules.tag) == "string" and rules.tag:sub(1, 1) == "+" and not narrowed then
     local tag = rules.tag:sub(2)
     o.floating_apps.tagged[tag] = o.floating_apps.tagged[tag] or {}
     for _, key in ipairs({ "class", "title" }) do

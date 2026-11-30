@@ -282,6 +282,21 @@ o.OVER_GAME_TAG = "karchy-over-game"
 require("default.hypr.stacking")
 require("default.hypr.apps.system")
 require("default.hypr.apps.vms")
+
+-- Files as another app's dialog (D-207): matched by the title it opens
+-- with, floating and in front like the portal's own dialog.
+local picker_tags = {}
+for _, rule in ipairs(rules) do
+  if rule.match and rule.match.initial_title == "^Files picker .*$" then
+    eq(rule.match.class, "^karchy-shell$", "a picker is a shell window")
+    picker_tags[#picker_tags + 1] = rule.tag
+  end
+end
+table.sort(picker_tags)
+eq(table.concat(picker_tags, " "), "+floating-window +stay-in-front", "a picker floats and stays in front of its app")
+for _, entry in ipairs(o.floating_apps.tagged["stay-in-front"] or {}) do
+  eq(entry.pattern ~= "^karchy-shell$", true, "the picker rule doesn't put every shell window in front")
+end
 local static_rules = rules
 
 local ALT, RELEASED = 64, 0

@@ -23,6 +23,12 @@ o.window("xdg-desktop-portal-gtk", { tag = "+floating-window" })
 -- told, so it stays in front of every other window on its workspace until it
 -- is answered (stacking.lua), as a dialog stays in front of its own app.
 o.window("xdg-desktop-portal-gtk", { tag = "+stay-in-front" })
+-- Files as that dialog (D-207): a shell window that opens under the title
+-- "Files picker <request>" and then shows the app's own ("Open File"), so it
+-- is matched by the first. It is a dialog like the portal's: it floats, and
+-- stays in front until it is answered.
+o.window({ class = "^karchy-shell$", initial_title = "^Files picker .*$" }, { tag = "+floating-window" })
+o.window({ class = "^karchy-shell$", initial_title = "^Files picker .*$" }, { tag = "+stay-in-front" })
 o.window({
   class = "(sublime_text|DesktopEditors|org.gnome.Nautilus)",
   title = "^(Open.*Files?|Open [F|f]older.*|Save.*Files?|Save.*As|Save|All Files|.*wants to [open|save].*|[C|c]hoose.*)",

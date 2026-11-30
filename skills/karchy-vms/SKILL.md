@@ -64,7 +64,7 @@ karchy vm status <name> [--json]
 - `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command fails. Only then consider `kill`, with the user's agreement.
 - `start` fails with QEMU's own message when a setting is wrong, for example a missing ISO or more memory than the host has.
 - Use `--json` output when you need state. The `state` field is `running`, `starting`, `stopping` or `stopped`.
-- `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` opens the desktop file chooser and prints the path. Both need the desktop session.
+- `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` opens the desktop's Open dialog (Files, D-207) and prints the path. Both need the desktop session.
 
 ## Change a VM
 
