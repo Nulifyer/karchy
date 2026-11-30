@@ -104,7 +104,7 @@ karchy's own packages come from one channel. The rest of the system is the same 
 | --- | --- |
 | stable | Releases |
 | rc | Release candidates as well as releases |
-| nightly | Every change, as it is made |
+| nightly | Every change, once its automatic checks pass |
 
 Change the channel in the Updates window, or with `karchy channel set <stable|rc|nightly>`. `karchy channel` shows the current one. Moving to an older channel installs that channel's versions, even though they are older.
 

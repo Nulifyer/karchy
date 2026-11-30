@@ -3,9 +3,12 @@
 #   tag vX.Y.Z         -> stable and rc, plus a GitHub release with notes and
 #                         the ISO (iso.yml)
 #   tag vX.Y.Z-rc.N    -> rc, plus a pre-release with notes and the ISO
-#   push to main       -> nightly
+#   push to main       -> nightly, once that commit's checks workflow passed
 #   daily              -> each channel's native packages (the titlebars, Files' module), so
 #                         they follow Arch's Hyprland updates
+#
+# Each channel's release tag (repo-<channel>) is moved to the commit it last
+# published, so the tag says what the channel holds.
 #
 # One job per channel, each in its own concurrency group, so a repository has
 # one writer at a time. (GitHub keeps one pending run per group; a re-run of a
@@ -21,8 +24,13 @@ name: release
 
 on:
   push:
-    branches: [main]
     tags: ["v*"]
+  # Nightly follows main only after the commit's checks pass: a small gate
+  # between a push and the machines on nightly.
+  workflow_run:
+    workflows: [checks]
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
@@ -41,12 +49,17 @@ env:
 
 jobs:
   nightly:
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      github.ref == 'refs/heads/main' && (
+        github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
+        (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     concurrency: { group: repo-nightly, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
+        # The commit whose checks passed, not main's tip when this starts.
+        with: { fetch-depth: 0, ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       - name: Publish nightly
         run: |
           if [[ $GITHUB_EVENT_NAME == schedule ]]; then
