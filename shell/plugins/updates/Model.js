@@ -208,7 +208,7 @@ function historyRelease(update) {
 
 // The line beside an update's date: "karchy 0.1.0rc18 → 0.1.0rc19 · 43
 // packages", the release only when it changed, and not at all where the
-// window is narrow (`brief`): the opened row's package list has it.
+// row has no room for it (`brief`): the opened row's package list has it.
 function historySummary(update, brief) {
   var parts = []
   var release = historyRelease(update)

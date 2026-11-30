@@ -705,17 +705,24 @@ Item {
                       + ", " + Model.historySummary(entry.modelData)
                     onClicked: root.historyOpen = entry.open ? 0 : entry.modelData.time
                   }
+                  // The release change and the package count; the count
+                  // alone where the row has no room for both.
                   Text {
+                    id: summary
                     Layout.fillWidth: true
                     horizontalAlignment: Text.AlignRight
                     textFormat: Text.PlainText
-                    text: Model.historySummary(entry.modelData, root.narrow)
+                    text: summaryFull.width <= summary.width ? summaryFull.text : Model.historySummary(entry.modelData, true)
                     color: Commons.Color.textSecondary
                     font.family: Style.font.family
                     font.pixelSize: Style.font.body
                     font.features: { "tnum": 1 }
-                    // Wraps between its parts (Model.statusLine), never inside one.
-                    wrapMode: Text.Wrap
+                    elide: Text.ElideRight
+                    TextMetrics {
+                      id: summaryFull
+                      font: summary.font
+                      text: Model.historySummary(entry.modelData, false)
+                    }
                   }
                 }
 
