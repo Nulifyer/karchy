@@ -54,6 +54,19 @@ jobs:
       - name: The login screen's sessions open as Wayland sessions, so polkit finds the desktop's prompt (D-205)
         run: tests/login-session-type.sh
 
+  multi-user:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restart and shut down ask while someone else is signed in (D-201)
+        run: tests/system-signed-in.sh
+      - name: A standard user's theme change asks for no administrator (D-201)
+        run: tests/theme-browser-policy.sh
+      - name: Who a joined Wi-Fi network is saved for (D-202)
+        run: tests/network-join.sh
+      - name: Who can use kept shares and data disks (D-203)
+        run: tests/kept-storage.sh
+
   installer:
     runs-on: ubuntu-latest
     steps:
