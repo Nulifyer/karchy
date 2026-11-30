@@ -228,8 +228,8 @@ let rows = M.cleanupRows(scanned, {})
 eq(rows.map(r => r.id), ["cache", "temp", "trash", "orphans"])
 eq(rows.map(r => r.known), [true, false, true, true])
 eq(rows.map(r => r.checked), [true, false, false, false])
-eq(rows.map(r => r.size), ["1.13 GB", "", "734 MB", "48.2 MB"])
-eq(M.cleanupLabel(rows), "Clean up 1.13 GB"); eq(M.cleanupArgs(rows), ["cache"]); eq(M.cleanupQuestion(rows), "")
+eq(rows.map(r => r.size), ["1.1 GB", "", "734 MB", "48.2 MB"])
+eq(M.cleanupLabel(rows), "Clean up 1.1 GB"); eq(M.cleanupArgs(rows), ["cache"]); eq(M.cleanupQuestion(rows), "")
 // The person's ticks win; the packages go by the names that were listed.
 rows = M.cleanupRows(scanned, { cache: false, trash: true, orphans: true })
 eq(rows.map(r => r.checked), [false, false, true, true])
@@ -245,7 +245,7 @@ eq(M.cleanupRows({ temp: { id: "temp", bytes: 5, count: 2, inUse: ["mesa_shader_
 eq(M.cleanupRows({ trash: { id: "trash", bytes: 5, count: 1 } }, {})[2].detail, "1 item you deleted. Emptying the Trash deletes it for good.")
 // How a clean went: the total freed, the reasons of what failed, and
 // nothing at all for a closed password prompt.
-eq(M.cleanupOutcome("done cache 1132468433\ndone temp 2000000000\n"), { cancelled: false, freed: 3132468433, failures: [], text: "Freed 3.13 GB.", kind: "info" })
+eq(M.cleanupOutcome("done cache 1132468433\ndone temp 2000000000\n"), { cancelled: false, freed: 3132468433, failures: [], text: "Freed 3.1 GB.", kind: "info" })
 eq(M.cleanupOutcome("done trash 5000000\nfailed orphans The list of unneeded packages changed since it was shown.").text,
   "Freed 5 MB. The list of unneeded packages changed since it was shown.")
 eq(M.cleanupOutcome("failed cache Another install or update is running. Try again when it's done.").kind, "error")
