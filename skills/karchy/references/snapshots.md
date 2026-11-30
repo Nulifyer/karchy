@@ -18,6 +18,10 @@ karchy has one snapper config, `root`, for the subvolume `@` mounted at `/`.
 - snapper keeps the 5 newest plain snapshots and the 5 newest important ones (`snapper-cleanup.timer`). A full upgrade (`pacman -Syu`) and changes to the kernel, limine, systemd, mkinitcpio, `karchy` or `karchy-settings` are marked important, so app installs do not push out the pre-update snapshot.
 - Because a package change already takes a pre snapshot, a manual snapshot is needed only for changes pacman does not make: edits in `/etc`, services, the bootloader configuration, or a series of package changes that you want to undo as one.
 
+## Going back to before an update
+
+The Updates window's "Update history" lists past updates with the snapshot from before each (`karchy-update-history` prints the same; `snapshot.exists` says whether snapper still has it). "Go back…" on an update explains the way and restarts the computer. It does not restore anything by itself: the user picks the snapshot under `Snapshots` in the boot menu, and the desktop that starts from it offers "Restore this snapshot". The `karchy-troubleshoot` skill has the steps.
+
 ## Take a snapshot before a large change
 
 Run this in a terminal with the user present. It prints the new snapshot's number.

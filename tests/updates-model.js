@@ -8,7 +8,9 @@ const fs = require("fs")
 const root = process.argv[2] || "."
 // A QML library (.pragma): load its functions without that line.
 const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage }")()
+const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
+  + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackMessage: goBackMessage }")()
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -39,4 +41,44 @@ assert.strictEqual(M.runMessage({ state: "failed", message: "The network went aw
 assert.match(M.runMessage({ state: "failed", message: "", finished: ago(1) }, now).text, /terminal says why/)
 assert.strictEqual(M.runMessage({ state: "stopped", message: "", finished: ago(1) }, now).kind, "warning")
 assert.strictEqual(M.runMessage({ state: "done", message: "Installed, but 1 migration(s) failed; they run again at the next update.", finished: ago(1) }, now).kind, "warning")
+
+// Update history (karchy-update-history, D-199).
+assert.deepStrictEqual(M.parseHistory("not json"), [])
+assert.deepStrictEqual(M.parseHistory('{"updates":[{"time":"x"},null]}'), [])
+const update = {
+  time: new Date(2026, 10, 25, 23, 33).getTime() / 1000, karchy: { before: "0.1.0rc18", after: "0.1.0rc19" },
+  packages: [{ name: "karchy", action: "upgraded", old: "0.1.0rc18-1", new: "0.1.0rc19-1" },
+             { name: "newdep", action: "installed", old: "", new: "1.0-1" },
+             { name: "thunar-volman", action: "removed", old: "4.20.0-2", new: "" },
+             { name: "mpv", action: "reinstalled", old: "1-1", new: "1-1" }],
+  snapshot: { number: 47, exists: true }
+}
+assert.strictEqual(M.parseHistory(JSON.stringify({ updates: [update] })).length, 1)
+// When: today and yesterday by name, else the date with its year.
+const at = (d, h) => new Date(2026, 10, d, h, 0).getTime()
+assert.strictEqual(M.historyDate(update.time, at(25, 23.9)), "Today, 23:33")
+assert.strictEqual(M.historyDate(update.time, at(26, 1)), "Yesterday, 23:33")
+assert.strictEqual(M.historyDate(update.time, at(29, 12)), "25 Nov 2026, 23:33")
+// The release only when it changed; two dev builds of one commit didn't.
+assert.strictEqual(M.historySummary(update), "karchy\u00a00.1.0rc18\u00a0→\u00a00.1.0rc19\u00a0· 4\u00a0packages")
+assert.strictEqual(M.historySummary(update, true), "4\u00a0packages")
+assert.strictEqual(M.historyRelease({ karchy: { before: "0.1.0rc19", after: "0.1.0rc19" } }), null)
+assert.strictEqual(M.historyRelease({ karchy: { before: "", after: "0.1.0rc19" } }), null)
+assert.strictEqual(M.historyRelease({ karchy: { before: "0.1.0rc19.r2.g4.l1795668702", after: "0.1.0rc19.r2.g4.l1795669590" } }), null)
+assert.strictEqual(M.historySummary({ karchy: { before: "1", after: "1" }, packages: [{}] }), "1\u00a0package")
+// The rows: a pair of versions, "new" for an install (old is empty), and
+// words for what has no pair.
+assert.deepStrictEqual(M.historyPackages(update).map(r => [r.old, r.next, r.detail]),
+  [["0.1.0rc18-1", "0.1.0rc19-1", ""], ["", "1.0-1", ""], ["", "", "Removed"], ["", "", "Reinstalled 1-1"]])
+// Go back: offered only while the snapshot is there; unknown says nothing.
+assert.strictEqual(M.goBackState(update), "offer")
+assert.strictEqual(M.goBackState({ snapshot: { number: 3, exists: false } }), "gone")
+assert.strictEqual(M.goBackState({ snapshot: { number: 3, exists: null } }), "")
+assert.strictEqual(M.goBackState({ snapshot: null }), "")
+// The question names the snapshot and the way: the boot menu, then the
+// desktop's own "Restore this snapshot".
+const question = M.goBackMessage(update, at(29, 12))
+assert.match(question, /^Go back to before the update of 25 Nov 2026, 23:33\?/)
+assert.match(question, /open Snapshots and choose snapshot 47\./)
+assert.match(question, /"Restore this snapshot"/)
 console.log("updates model ok")

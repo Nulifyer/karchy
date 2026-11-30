@@ -190,6 +190,17 @@ step_state() {
   run_step=$1
   write_state
 }
+# The Updates window's history (karchy-update-history) shows what pacman
+# logged; this run's start and end let it show the run's several
+# transactions (signing keys, packages, retired ones, AUR) as one update.
+# Written when the run changed a package, however it ended; the newest 200.
+run_started_s=$(date +%s)
+record_run() {
+  local file=$state_dir/update-history
+  transaction_started || return 0
+  { tail -n 199 "$file" 2>/dev/null || true; echo "$run_started_s $(date +%s)"; } >"$file.new" 2>/dev/null &&
+    mv -f "$file.new" "$file" || rm -f "$file.new"
+}
 keepalive=""
 # The result, when the run didn't name it itself: 130 is a cancel, a closed
 # terminal (SIGHUP, 129) stops it.
@@ -205,6 +216,7 @@ finish() {
     esac
   fi
   write_state
+  record_run
 }
 [[ $plan_only == "true" ]] || trap 'finish $?' EXIT
 step_state "Checking for updates"

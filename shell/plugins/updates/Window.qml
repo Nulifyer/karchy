@@ -28,8 +28,15 @@ import "Model.js" as Model
 // Page: a PageHeader with the release, channel and check time, Check now and
 // the one primary action; then Arch news (read before updating), karchy,
 // apps, system components (the ones that need a restart first) and AUR
-// packages, each a Section; then firmware (run by itself in a terminal) and
-// the channel last.
+// packages, each a Section; then the update history, firmware (run by itself
+// in a terminal) and the channel last.
+//
+// Update history (D-199, as Windows Update has it): the updates this
+// computer installed, from `karchy-update-history` (pacman's log), newest
+// first. A row opens its packages. Where the snapshot from before an update
+// is still there, "Go back…" says how the restart leads to it and restarts;
+// the restore itself is karchy's existing one, offered by the desktop once
+// the snapshot runs (karchy-snapshot-boot, D-100).
 //
 // Narrow (a tile beside other windows): less padding at the sides, the
 // header's buttons under the title, and a row keeps the name and the new
@@ -59,6 +66,12 @@ Item {
   // System rows shown before "Show all".
   readonly property int systemShown: 8
   property var pendingConfirm: null
+  // Update history: the updates installed, which one is open (its time; 0
+  // for none), and how many show before "Show all".
+  property var history: []
+  property double historyOpen: 0
+  property bool showAllHistory: false
+  readonly property int historyShown: 5
 
   readonly property string channel: plan && plan.channel ? plan.channel : ""
   readonly property bool hasError: checkError !== null
@@ -75,14 +88,19 @@ Item {
   readonly property bool narrow: window.width < Style.spacing.windowNarrow
   readonly property int pagePadding: narrow ? Style.spacing.panelPadding : Style.spacing.panelPadding * 2
 
-  // `karchy-updates firmware` opens the window at its Firmware part.
+  // `karchy-updates firmware` opens the window at its Firmware part, and
+  // `karchy-updates history` at the update history.
+  property string revealSection: ""
   function open(payloadJson) {
     var payload = {}
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) {}
     root.opened = true
     root.showAllSystem = false
     root.now = Date.now()
-    if (payload && payload.section === "firmware") revealFirmware.restart()
+    root.showAllHistory = false
+    root.revealSection = payload && (payload.section === "firmware" || payload.section === "history") ? payload.section : ""
+    if (root.revealSection !== "") reveal.restart()
+    historyProc.running = true
     // An update started elsewhere, or one that was killed: the file says
     // running either way, so ask the command, which knows.
     statusProc.running = true
@@ -138,6 +156,15 @@ Item {
     if (wasRunning && next.state !== "running" && root.opened) {
       root.launching = false
       root.check()
+      historyProc.running = true
+    }
+  }
+
+  function askGoBack(update) {
+    root.pendingConfirm = {
+      message: Model.goBackMessage(update, root.now),
+      confirmText: "Restart now",
+      restart: true
     }
   }
 
@@ -210,16 +237,31 @@ Item {
     onExited: function(code) { root.firmwareApplies = code === 0 }
   }
 
-  // Once the window is laid out: the keyboard on the Firmware button, and
-  // the button in view.
+  // Once the window is laid out: the part asked for in view, and the
+  // keyboard on the Firmware button for that part.
   Timer {
-    id: revealFirmware
+    id: reveal
     interval: 150
     onTriggered: {
-      if (!root.firmwareApplies) return
-      firmwareButton.forceActiveFocus()
-      var top = firmwareSection.mapToItem(page, 0, 0).y
+      var section = root.revealSection === "history" ? historySection : firmwareSection
+      if (!section.visible) return
+      if (root.revealSection === "firmware") firmwareButton.forceActiveFocus()
+      var top = section.mapToItem(page, 0, 0).y
       content.contentY = Math.max(0, Math.min(top, content.contentHeight - content.height))
+    }
+  }
+
+  // Reads pacman's log: quick, no root, nothing changed.
+  Process {
+    id: historyProc
+    command: ["karchy-update-history"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.history = Model.parseHistory(text)
+        // The history section arrives with this read.
+        if (root.revealSection === "history") reveal.restart()
+      }
     }
   }
 
@@ -626,6 +668,104 @@ Item {
             font.pixelSize: Style.font.body
           }
 
+          // What was installed before, newest first; a row opens its
+          // packages, and the way back where there still is one.
+          Section {
+            id: historySection
+            Layout.fillWidth: true
+            visible: root.history.length > 0
+            title: "Update history"
+            trailing: Button {
+              focusable: true
+              visible: root.history.length > root.historyShown
+              text: root.showAllHistory ? "Show fewer" : "Show all " + root.history.length
+              onClicked: root.showAllHistory = !root.showAllHistory
+            }
+            Repeater {
+              model: root.showAllHistory ? root.history : root.history.slice(0, root.historyShown)
+              delegate: ColumnLayout {
+                id: entry
+                required property var modelData
+                readonly property bool open: root.historyOpen === modelData.time
+                readonly property string goBack: Model.goBackState(modelData)
+                Layout.fillWidth: true
+                spacing: Style.spacing.md
+
+                RowLayout {
+                  Layout.fillWidth: true
+                  spacing: Style.spacing.lg
+                  Button {
+                    focusable: true
+                    leftAlign: true
+                    // The arrow lines up with the heading; the padding hangs out.
+                    Layout.leftMargin: -horizontalPadding
+                    iconText: Icons.glyph(entry.open ? "ui.chevron.down" : "ui.chevron.right")
+                    text: Model.historyDate(entry.modelData.time, root.now)
+                    accessibleName: (entry.open ? "Hide" : "Show") + " the packages of the update of " + text
+                      + ", " + Model.historySummary(entry.modelData)
+                    onClicked: root.historyOpen = entry.open ? 0 : entry.modelData.time
+                  }
+                  Text {
+                    Layout.fillWidth: true
+                    horizontalAlignment: Text.AlignRight
+                    textFormat: Text.PlainText
+                    text: Model.historySummary(entry.modelData, root.narrow)
+                    color: Commons.Color.textSecondary
+                    font.family: Style.font.family
+                    font.pixelSize: Style.font.body
+                    font.features: { "tnum": 1 }
+                    // Wraps between its parts (Model.statusLine), never inside one.
+                    wrapMode: Text.Wrap
+                  }
+                }
+
+                ColumnLayout {
+                  visible: entry.open
+                  Layout.fillWidth: true
+                  Layout.leftMargin: Style.spacing.xxl
+                  spacing: Style.spacing.md
+
+                  RowLayout {
+                    visible: entry.goBack !== ""
+                    Layout.fillWidth: true
+                    spacing: Style.spacing.lg
+                    Text {
+                      Layout.fillWidth: true
+                      textFormat: Text.PlainText
+                      wrapMode: Text.Wrap
+                      text: entry.goBack === "offer"
+                        ? "Snapshot " + entry.modelData.snapshot.number + " holds the system as it was before this update."
+                        : "The snapshot from before this update is gone: karchy keeps only the newest few."
+                      color: Commons.Color.textSecondary
+                      font.family: Style.font.family
+                      font.pixelSize: Style.font.body
+                    }
+                    Button {
+                      visible: entry.goBack === "offer"
+                      focusable: true
+                      bordered: true
+                      enabled: !root.updating
+                      text: "Go back…"
+                      accessibleName: "Go back to before the update of " + Model.historyDate(entry.modelData.time, root.now)
+                      onClicked: root.askGoBack(entry.modelData)
+                    }
+                  }
+
+                  Repeater {
+                    model: entry.open ? Model.historyPackages(entry.modelData) : []
+                    delegate: ChangeRow {
+                      required property var modelData
+                      name: modelData.name
+                      oldVersion: modelData.old
+                      newVersion: modelData.next
+                      detail: modelData.detail
+                    }
+                  }
+                }
+              }
+            }
+          }
+
           // Not part of `karchy update`: firmware comes from the makers, is
           // rare, and can need a restart into the firmware's own updater, so
           // it runs by itself in a terminal, which lists what there is and
@@ -678,13 +818,18 @@ Item {
       anchors.fill: parent
       ownsKeys: true
       destructive: false
+      // A restart starts on Cancel: Enter twice must not restart the computer.
+      defaultIndex: root.pendingConfirm && root.pendingConfirm.restart ? 0 : 1
       opened: root.pendingConfirm !== null
       message: root.pendingConfirm ? root.pendingConfirm.message : ""
       confirmText: root.pendingConfirm ? root.pendingConfirm.confirmText : ""
       onCanceled: root.pendingConfirm = null
       onConfirmed: {
-        var to = root.pendingConfirm ? root.pendingConfirm.channel : ""
+        var to = root.pendingConfirm ? root.pendingConfirm.channel || "" : ""
+        var restart = !!(root.pendingConfirm && root.pendingConfirm.restart)
         root.pendingConfirm = null
+        // "Go back": the restart is the whole of it (Model.goBackMessage).
+        if (restart) { Quickshell.execDetached(["karchy-system", "reboot"]); return }
         if (to === "") return
         // Detached: the switch reloads the shell, which ends its own children.
         Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-channel", "set", to])

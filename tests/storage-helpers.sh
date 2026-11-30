@@ -2,7 +2,7 @@
 # Settings › Storage's root side: what the helpers turn away, and how bees'
 # status file is read. Also the page's own command on a bees that isn't
 # running: off, stopped, waiting for the charger, ended with an error.
-# Usage: tests/storage-helpers.sh [folder holding the five helpers]
+# Usage: tests/storage-helpers.sh [folder holding the helpers]
 #   from a checkout:   tests/storage-helpers.sh system/storage
 #   on an install:     tests/storage-helpers.sh            (/usr/lib/karchy)
 # As a user it checks that a bad request is refused as bad (exit 64) and a
@@ -12,7 +12,7 @@
 # It never sends a good request as root.
 dir=${1:-/usr/lib/karchy}
 settings=$dir/storage-settings measure=$dir/storage-measure health=$dir/storage-health summary=$dir/bees-summary
-subvolumes=$dir/storage-subvolumes
+subvolumes=$dir/storage-subvolumes snapshots=$dir/storage-snapshots
 fails=0
 scratch=$(mktemp)
 stubs=$(mktemp -d)
@@ -68,6 +68,9 @@ refused "the health reader with an option" "$health" --all
 refused "subvolumes of one filesystem" "$settings" show=subvolumes=/home
 refused "the subvolume lister with a path" "$subvolumes" /home
 refused "the subvolume lister with an option" "$subvolumes" -a
+refused "snapshots of one folder" "$settings" show=snapshots=/home
+refused "the snapshot lister with a path" "$snapshots" /.snapshots
+refused "the snapshot lister with an option" "$snapshots" -a
 
 # Nothing counts files in the background (D-123): no timer for the
 # measurement ships, and only "Measure now" starts it.
@@ -87,7 +90,7 @@ if ((EUID == 0)); then
   if [[ $(state) == "$before" ]]; then ok "refused requests changed nothing"; else bad "a refused request changed bees' config, its service or the measurement"; fi
 else
   # A good request gets as far as "are you root", and no further.
-  for request in bees=on bees=off measure=now show=bees show=health show=subvolumes; do
+  for request in bees=on bees=off measure=now show=bees show=health show=subvolumes show=snapshots; do
     code=0
     out=$("$settings" "$request" 2>/dev/null) || code=$?
     if ((code == 77)) && [[ -z $out ]]; then ok "needs root: $request"; else bad "$request as a user: exit $code, stdout [$out]"; fi
@@ -101,6 +104,9 @@ else
   code=0
   "$subvolumes" >/dev/null 2>&1 || code=$?
   if ((code == 77)); then ok "needs root: the subvolume lister"; else bad "the subvolume lister as a user: exit $code"; fi
+  code=0
+  "$snapshots" >/dev/null 2>&1 || code=$?
+  if ((code == 77)); then ok "needs root: the snapshot lister"; else bad "the snapshot lister as a user: exit $code"; fi
 fi
 
 # bees-summary: status files as bees writes them (karchy's fork 0.11, taken

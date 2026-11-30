@@ -1,0 +1,172 @@
+#!/bin/bash
+
+# karchy:summary=List the updates this computer installed, with the snapshot from before each
+# karchy:args=[--limit <n>]
+# karchy:examples=karchy-update-history | karchy-update-history --limit 5
+# karchy:hidden=true
+
+# The Updates window's "Update history" (D-199). It changes nothing and
+# needs no root. Prints one JSON object:
+#
+#   {"updates": [{"time": 1795667618, "finished": 1795667674,
+#      "karchy": {"before": "0.1.0rc18", "after": "0.1.0rc19"},
+#      "count": 42,
+#      "packages": [{"name": "gtk4", "action": "upgraded",
+#                    "old": "1:4.24.1-1", "new": "1:4.24.2-1"}, ...],
+#      "snapshot": {"number": 47, "exists": true}}, ...]}
+#
+# newest first, `--limit` of them at most (30).
+#
+#   time, finished  seconds since 1970: the first package change and the last
+#   karchy          the karchy release before and after (the version of the
+#                   `karchy` package; the same twice when it didn't change,
+#                   "" before karchy's first install)
+#   packages        every package the update changed. action is "upgraded",
+#                   "downgraded", "installed", "removed" or "reinstalled";
+#                   old is "" for an install and new is "" for a removal.
+#   snapshot        the snapshot snapper took before the update's first
+#                   change (snap-pac), or null when none was taken. exists
+#                   says whether it is still there to start from the boot
+#                   menu: snapper keeps the newest few. null when this
+#                   session may not ask (a standard user, a remote session):
+#                   root lists the snapshots.
+#
+# Where it reads. pacman writes every change into /var/log/pacman.log, which
+# everyone can read: that is the history, whoever ran the update (`karchy
+# update`, pacman or paru by hand, a channel switch). An update here is a
+# pacman transaction that upgraded or downgraded at least one package;
+# installing or removing an app alone is not one.
+# `karchy update` makes several transactions in one run (the signing keys,
+# the packages, what karchy retired, each AUR package), so it writes each
+# run's start and end to ~/.local/state/karchy/update-history, and the
+# transactions inside one run are shown as one update. A run someone else
+# started, or one from before that file existed, shows each transaction by
+# itself.
+#
+# KARCHY_PACMAN_LOG, KARCHY_UPDATE_RUNS and KARCHY_UPDATE_SNAPSHOTS (a file
+# holding the snapshot list, or "none") stand in for the three sources (tests).
+
+set -euo pipefail
+
+limit=30
+case ${1:-} in
+  "") ;;
+  --limit)
+    [[ ${2:-} =~ ^[0-9]{1,3}$ && $# == 2 ]] || { echo "Usage: karchy-update-history [--limit <n>]" >&2; exit 2; }
+    limit=$2
+    ;;
+  *) echo "Usage: karchy-update-history [--limit <n>]" >&2; exit 2 ;;
+esac
+
+log=${KARCHY_PACMAN_LOG:-/var/log/pacman.log}
+runs=${KARCHY_UPDATE_RUNS:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy/update-history}
+ROOT_HELPER=/usr/lib/karchy/storage-settings
+
+# The snapshots that are there, as a JSON array of numbers, or null when
+# they can't be asked for without a password prompt nobody asked for (as
+# karchy-settings-storage's reads).
+snapshots() {
+  local out=""
+  if [[ -n ${KARCHY_UPDATE_SNAPSHOTS:-} ]]; then
+    [[ $KARCHY_UPDATE_SNAPSHOTS == none ]] || out=$(<"$KARCHY_UPDATE_SNAPSHOTS")
+  elif [[ -x $ROOT_HELPER ]] && pkcheck --action-id org.karchy.storage-settings --process $$ >/dev/null 2>&1; then
+    out=$(pkexec "$ROOT_HELPER" show=snapshots 2>/dev/null || true)
+  fi
+  jq -c 'if type == "array" then map(.number) else null end' <<<"$out" 2>/dev/null | head -n 1 | grep . || echo null
+}
+
+# The recorded runs of karchy update: "start end" in seconds, one per line.
+recorded() {
+  { [[ ! -r $runs ]] || grep -E '^[0-9]{1,12} [0-9]{1,12}$' "$runs" || true; } | jq -R -s -c \
+    '[split("\n")[] | select(. != "") | split(" ") | {start: (.[0] | tonumber), end: (.[1] | tonumber)}]'
+}
+
+# pacman.log, one line per fact, tab separated:
+#   T <seconds> <snapshot or ""> <karchy version before>   a transaction starts
+#   P <action> <name> <old> <new>                          a package changed
+#   E <seconds> <karchy version after>                     it completed
+# Only transactions that completed are printed. A line's time is local with
+# its offset ([2026-11-25T23:33:45-0500]); pacman before 5.2 wrote no
+# seconds or offset, and those lines are left out.
+transactions() {
+  [[ -r $log ]] || return 0
+  LC_ALL=C awk '
+    # Days since 1970-01-01 of a date (the civil calendar).
+    function days(y, m, d) {
+      if (m <= 2) { y--; m += 12 }
+      return 365 * y + int(y / 4) - int(y / 100) + int(y / 400) + int((153 * (m - 3) + 2) / 5) + d - 719469
+    }
+    function seconds(stamp,    offset) {
+      if (stamp !~ /^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[+-][0-9]{4}$/) return -1
+      offset = (substr(stamp, 21, 2) * 60 + substr(stamp, 23, 2)) * 60
+      if (substr(stamp, 20, 1) == "-") offset = -offset
+      return days(substr(stamp, 1, 4) + 0, substr(stamp, 6, 2) + 0, substr(stamp, 9, 2) + 0) * 86400 \
+        + substr(stamp, 12, 2) * 3600 + substr(stamp, 15, 2) * 60 + substr(stamp, 18, 2) - offset
+    }
+    function release(version) { sub(/-[^-]*$/, "", version); return version }
+    {
+      stamp = substr($1, 2, length($1) - 2)
+      source = $2
+    }
+    source == "[PACMAN]" && $3 == "Running" { snapshot = ""; pre = 0; open = 0; next }
+    source == "[ALPM]" && $3 == "running" { pre = ($4 ~ /snap-pac-pre\.hook/); next }
+    source == "[ALPM-SCRIPTLET]" && pre && $3 == "==>" && $4 == "root:" && $5 ~ /^[0-9]+$/ { snapshot = $5; next }
+    source != "[ALPM]" { next }
+    $3 == "transaction" && $4 == "started" {
+      pre = 0; open = 1; lines = ""; at = seconds(stamp); before = karchy; next
+    }
+    open && ($3 == "upgraded" || $3 == "downgraded") && NF == 7 {
+      old = substr($5, 2); new = substr($7, 1, length($7) - 1)
+      lines = lines "P\t" $3 "\t" $4 "\t" old "\t" new "\n"
+      if ($4 == "karchy") karchy = release(new)
+      next
+    }
+    open && ($3 == "installed" || $3 == "removed" || $3 == "reinstalled") && NF == 5 {
+      version = substr($5, 2, length($5) - 2)
+      if ($3 == "removed") lines = lines "P\t" $3 "\t" $4 "\t" version "\t\n"
+      else if ($3 == "installed") lines = lines "P\t" $3 "\t" $4 "\t\t" version "\n"
+      else lines = lines "P\t" $3 "\t" $4 "\t" version "\t" version "\n"
+      if ($4 == "karchy") karchy = ($3 == "removed" ? "" : release(version))
+      next
+    }
+    open && $3 == "transaction" && $4 == "completed" {
+      open = 0
+      if (at >= 0) {
+        count++
+        out[count] = "T\t" at "\t" snapshot "\t" before "\n" lines "E\t" seconds(stamp) "\t" karchy "\n"
+      }
+      snapshot = ""
+      next
+    }
+    END {
+      # More than is asked for: several of a run become one update, and most
+      # transactions (an app installed) are none.
+      first = count > keep ? count - keep + 1 : 1
+      for (i = first; i <= count; i++) printf "%s", out[i]
+    }' keep=$((limit * 40 + 200)) "$log"
+}
+
+# shellcheck disable=SC2016 # jq variables, not shell ones
+HISTORY_FILTER='
+  # The lines as transactions.
+  reduce (split("\n")[] | select(. != "") | split("\t")) as $l ([];
+    if $l[0] == "T" then . + [{time: ($l[1] | tonumber), finished: null,
+        snapshot: (if ($l[2] // "") == "" then null else ($l[2] | tonumber) end), before: ($l[3] // ""), after: "", packages: []}]
+    elif $l[0] == "P" then .[-1].packages += [{name: $l[2], action: $l[1], old: ($l[3] // ""), new: ($l[4] // "")}]
+    elif $l[0] == "E" then .[-1].finished = ($l[1] | tonumber) | .[-1].after = ($l[2] // "")
+    else . end)
+  # Each belongs to the recorded run it falls in, else to itself.
+  | map(. as $t | . + {key: (first($runs[] | select($t.time >= .start - 2 and $t.time <= .end + 2) | "run \(.start)") // "one \($t.time)")})
+  | group_by(.key)
+  | map(sort_by(.time)
+      | {time: .[0].time, finished: (.[-1].finished // .[-1].time),
+         karchy: {before: .[0].before, after: .[-1].after},
+         packages: (map(.packages) | add),
+         snapshot: (first(.[] | .snapshot | select(. != null)) // null)}
+      | select(any(.packages[]; .action == "upgraded" or .action == "downgraded"))
+      | .count = (.packages | length)
+      | .snapshot |= (if . == null then null
+          else {number: ., exists: (. as $n | if $there == null then null else ($there | index($n)) != null end)} end))
+  | sort_by(-.time) | {updates: .[:$limit]}'
+
+transactions | jq -R -s -c --argjson runs "$(recorded)" --argjson there "$(snapshots)" --argjson limit "$limit" "$HISTORY_FILTER"

@@ -1,0 +1,111 @@
+#!/bin/bash
+# karchy-update-history against a made-up pacman.log: which transactions are
+# updates, how a run of `karchy update` becomes one, the karchy release
+# before and after, and the snapshot from before each.
+# Usage: tests/update-history.sh [repo root]
+set -uo pipefail
+root=$(realpath "${1:-.}")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+pass=0 failures=0
+check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: $1: got [$2] want [$3]"; fi; }
+
+cat >"$tmp/pacman.log" <<'LOG'
+[2026-11-20T10:00:00+0100] [PACMAN] Running 'pacman -S --noconfirm karchy'
+[2026-11-20T10:00:01+0100] [ALPM] running '05-snap-pac-pre.hook'...
+[2026-11-20T10:00:01+0100] [ALPM-SCRIPTLET] ==> root: 10
+[2026-11-20T10:00:02+0100] [ALPM] transaction started
+[2026-11-20T10:00:03+0100] [ALPM] installed karchy (0.1.0rc18-1)
+[2026-11-20T10:00:04+0100] [ALPM] transaction completed
+[2026-11-20T10:00:05+0100] [ALPM] running 'zz-snap-pac-post.hook'...
+[2026-11-20T10:00:05+0100] [ALPM-SCRIPTLET] ==> root: 11
+[2026-11-21T09:00:00+0100] [PACMAN] Running 'pacman -S mpv'
+[2026-11-21T09:00:01+0100] [ALPM] running '05-snap-pac-pre.hook'...
+[2026-11-21T09:00:01+0100] [ALPM-SCRIPTLET] ==> root: 12
+[2026-11-21T09:00:02+0100] [ALPM] transaction started
+[2026-11-21T09:00:03+0100] [ALPM] installed mpv (1:0.40.0-3)
+[2026-11-21T09:00:04+0100] [ALPM] transaction completed
+[2026-11-22T20:00:00+0100] [PACMAN] Running 'pacman --color auto -Sy --needed --noconfirm archlinux-keyring'
+[2026-11-22T20:00:01+0100] [ALPM] running '05-snap-pac-pre.hook'...
+[2026-11-22T20:00:01+0100] [ALPM-SCRIPTLET] ==> root: 14
+[2026-11-22T20:00:02+0100] [ALPM] transaction started
+[2026-11-22T20:00:03+0100] [ALPM] upgraded archlinux-keyring (20261101-1 -> 20261120-1)
+[2026-11-22T20:00:03+0100] [ALPM-SCRIPTLET] ==> Appending keys from archlinux.gpg...
+[2026-11-22T20:00:04+0100] [ALPM] transaction completed
+[2026-11-22T20:00:05+0100] [ALPM] running 'zz-snap-pac-post.hook'...
+[2026-11-22T20:00:05+0100] [ALPM-SCRIPTLET] ==> root: 15
+[2026-11-22T20:01:00+0100] [PACMAN] Running 'pacman --color auto -Syu --noconfirm'
+[2026-11-22T20:01:01+0100] [ALPM] running '05-snap-pac-pre.hook'...
+[2026-11-22T20:01:01+0100] [ALPM-SCRIPTLET] ==> root: 16
+[2026-11-22T20:01:02+0100] [ALPM] transaction started
+[2026-11-22T20:01:03+0100] [ALPM] upgraded karchy (0.1.0rc18-1 -> 0.1.0rc19-1)
+[2026-11-22T20:01:03+0100] [ALPM] upgraded linux (7.3.5.arch1-1 -> 7.3.6.arch1-1)
+[2026-11-22T20:01:03+0100] [ALPM] installed newdep (1.0-1)
+[2026-11-22T20:01:09+0100] [ALPM] transaction completed
+[2026-11-22T20:01:30+0100] [PACMAN] Running 'pacman --color auto -Rn --noconfirm -- thunar-volman'
+[2026-11-22T20:01:31+0100] [ALPM] transaction started
+[2026-11-22T20:01:32+0100] [ALPM] removed thunar-volman (4.20.0-2)
+[2026-11-22T20:01:33+0100] [ALPM] transaction completed
+[2026-11-23T08:00:00+0100] [PACMAN] Running 'pacman -U /tmp/karchy.pkg.tar.zst'
+[2026-11-23T08:00:02+0100] [ALPM] transaction started
+[2026-11-23T08:00:03+0100] [ALPM] downgraded karchy (0.1.0rc19-1 -> 0.1.0rc18-1)
+[2026-11-23T08:00:04+0100] [ALPM] transaction completed
+[2026-11-23T09:00:00+0100] [PACMAN] Running 'pacman -Syu'
+[2026-11-23T09:00:01+0100] [ALPM] running '05-snap-pac-pre.hook'...
+[2026-11-23T09:00:01+0100] [ALPM-SCRIPTLET] ==> root: 20
+[2026-11-23T09:00:02+0100] [ALPM] transaction started
+[2026-11-23T09:00:03+0100] [ALPM] upgraded curl (8.19.0-1 -> 8.19.1-1)
+LOG
+# The run of 22 Nov, 20:00 to 20:02 (+0100), as karchy update records it.
+start=$(date -d '2026-11-22T20:00:00+0100' +%s)
+echo "$start $((start + 120))" >"$tmp/runs"
+echo "not a run" >>"$tmp/runs"
+echo '[{"number":16,"type":"pre"},{"number":17,"type":"post"}]' >"$tmp/snapshots"
+
+history() {
+  KARCHY_PACMAN_LOG=$tmp/pacman.log KARCHY_UPDATE_RUNS=$tmp/runs KARCHY_UPDATE_SNAPSHOTS=$tmp/snapshots \
+    "$root/bin/karchy-update-history" "$@"
+}
+out=$(history)
+
+# Updates are the transactions that upgraded or downgraded something: the
+# first install of karchy and the app are none, and neither is the one
+# pacman never completed. Newest first.
+check "two updates" "$(jq '.updates | length' <<<"$out")" 2
+check "newest first" "$(jq -c '[.updates[].packages[0].action]' <<<"$out")" '["downgraded","upgraded"]'
+
+# The run's three transactions are one update: the keys, the packages, and
+# what karchy retired.
+run=$(jq -c '.updates[1]' <<<"$out")
+check "the run's packages" "$(jq -c '[.packages[] | .name + ":" + .action]' <<<"$run")" \
+  '["archlinux-keyring:upgraded","karchy:upgraded","linux:upgraded","newdep:installed","thunar-volman:removed"]'
+check "the run's count" "$(jq .count <<<"$run")" 5
+check "the run's times" "$(jq -c '[.time, .finished]' <<<"$run")" "[$((start + 2)),$((start + 93))]"
+check "the release before and after" "$(jq -c .karchy <<<"$run")" '{"before":"0.1.0rc18","after":"0.1.0rc19"}'
+check "versions" "$(jq -c '.packages[1] | [.old, .new]' <<<"$run")" '["0.1.0rc18-1","0.1.0rc19-1"]'
+check "an install has no old version" "$(jq -c '.packages[3] | [.old, .new]' <<<"$run")" '["","1.0-1"]'
+check "a removal has no new version" "$(jq -c '.packages[4] | [.old, .new]' <<<"$run")" '["4.20.0-2",""]'
+# The snapshot from before the run's first change; it is gone by now.
+check "the run's snapshot" "$(jq -c .snapshot <<<"$run")" '{"number":14,"exists":false}'
+
+# A downgrade by hand, with no snapshot taken.
+check "a downgrade" "$(jq -c '.updates[0] | [.karchy.before, .karchy.after, .snapshot]' <<<"$out")" '["0.1.0rc19","0.1.0rc18",null]'
+
+# Without the record of the run, each transaction stands by itself, and the
+# removal alone is no update.
+out=$(KARCHY_UPDATE_RUNS=$tmp/none KARCHY_PACMAN_LOG=$tmp/pacman.log KARCHY_UPDATE_SNAPSHOTS=$tmp/snapshots "$root/bin/karchy-update-history")
+check "unrecorded: three updates" "$(jq -c '[.updates[].count]' <<<"$out")" '[1,3,1]'
+check "unrecorded: a snapshot that is there" "$(jq -c '.updates[1].snapshot' <<<"$out")" '{"number":16,"exists":true}'
+
+# Who may not ask root for the snapshots is not told they are gone.
+out=$(KARCHY_UPDATE_SNAPSHOTS=none KARCHY_UPDATE_RUNS=$tmp/runs KARCHY_PACMAN_LOG=$tmp/pacman.log "$root/bin/karchy-update-history")
+check "snapshots unknown" "$(jq -c '.updates[1].snapshot' <<<"$out")" '{"number":14,"exists":null}'
+
+check "the limit" "$(history --limit 1 | jq -c '[.updates[].time]')" "[$(date -d '2026-11-23T08:00:02+0100' +%s)]"
+check "no log" "$(KARCHY_PACMAN_LOG=$tmp/none KARCHY_UPDATE_SNAPSHOTS=none "$root/bin/karchy-update-history")" '{"updates":[]}'
+code=0
+history --all >/dev/null 2>&1 || code=$?
+check "a wrong argument" "$code" 2
+
+echo "update history: $pass passed, $failures failed"
+((failures == 0))

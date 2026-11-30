@@ -243,9 +243,10 @@ package() {
   # that spares the person at the computer the password; the count "Measure
   # now" starts (no timer runs it, D-123); the SMART reader; the lister of a
   # btrfs filesystem's subvolumes (D-141); and the one reader of bees' status
-  # file.
+  # file; and the lister of the system's snapshots, for the Updates window's
+  # history (D-199).
   install -Dm755 -t "$pkgdir/usr/lib/karchy" storage/storage-measure storage/storage-settings storage/storage-health \
-    storage/storage-subvolumes storage/bees-summary storage/kept-shares
+    storage/storage-subvolumes storage/storage-snapshots storage/bees-summary storage/kept-shares
   # Kept network shares connect where their server answers and let go where
   # it doesn't, on every network change (D-191).
   install -Dm755 NetworkManager/dispatcher.d/90-karchy-kept-shares \

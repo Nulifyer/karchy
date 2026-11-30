@@ -52,7 +52,7 @@ Enter opens a folder or boots an entry.
 
 ## An update broke the system
 
-Boot a snapshot from before the update.
+Boot a snapshot from before the update. While the desktop still works, the Updates window says which one: under **Update history**, open the update and press **Go back…**. It names the snapshot's number and restarts the computer. Then, or when the desktop no longer starts:
 
 1. In the boot menu, open `Snapshots`.
 2. Open the newest snapshot that is older than the update. Each snapshot shows its number, date and the packages that changed.

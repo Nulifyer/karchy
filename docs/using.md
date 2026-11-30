@@ -92,7 +92,7 @@ Open the Updates window (menu › Updates, or the bar's update icon) and press *
 
 While an update or an install from Quick install runs, Restart, Shut down, Sign out, Sleep and Hibernate ask first: when it's done, now anyway, or cancel.
 
-If an update breaks something, start the snapshot from before it: see [An update broke the system](recovery.md#an-update-broke-the-system).
+The Updates window keeps an **Update history**: each past update with its date, its packages and the karchy release before and after. If an update breaks something, open that update there and press **Go back…** while its snapshot is still kept: it restarts the computer and tells you which snapshot to start. The steps are in [An update broke the system](recovery.md#an-update-broke-the-system).
 
 ### Release channels
 

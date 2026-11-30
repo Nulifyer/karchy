@@ -166,3 +166,83 @@ function runMessage(run, now) {
     return { kind: "warning", text: run.message || "The update stopped before it finished.", action: "" }
   return null
 }
+
+// ------------------------------------------------------------ update history
+
+// `karchy-update-history`: the updates this computer installed, newest
+// first (bin/karchy-update-history has the shape).
+function parseHistory(text) {
+  try {
+    var history = JSON.parse(text)
+    if (history && Array.isArray(history.updates))
+      return history.updates.filter(function(u) { return u && typeof u.time === "number" && Array.isArray(u.packages) })
+  } catch (e) {}
+  return []
+}
+
+var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+function two(n) { return (n < 10 ? "0" : "") + n }
+
+// "Today, 23:33", "Yesterday, 23:33" or "25 Nov 2026, 23:33", for a time in
+// seconds since 1970 and the time now in milliseconds.
+function historyDate(seconds, now) {
+  var then = new Date(Number(seconds) * 1000)
+  var today = new Date(now)
+  var day = function(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
+  var days = Math.round((day(today) - day(then)) / 86400000)
+  var clock = two(then.getHours()) + ":" + two(then.getMinutes())
+  if (days === 0) return "Today, " + clock
+  if (days === 1) return "Yesterday, " + clock
+  return then.getDate() + " " + months[then.getMonth()] + " " + then.getFullYear() + ", " + clock
+}
+
+// The karchy release an update changed, as shown ({ old, next }), or null
+// when it stayed the same (or karchy wasn't installed before or after).
+function historyRelease(update) {
+  var k = update && update.karchy
+  if (!k || !k.before || !k.after || k.before === k.after) return null
+  // Two dev builds of one commit are the same release.
+  var pair = versionPair(k.before, k.after)
+  return pair.tails ? null : { old: pair.old, next: pair.next }
+}
+
+// The line beside an update's date: "karchy 0.1.0rc18 → 0.1.0rc19 · 43
+// packages", the release only when it changed, and not at all where the
+// window is narrow (`brief`): the opened row's package list has it.
+function historySummary(update, brief) {
+  var parts = []
+  var release = historyRelease(update)
+  if (release && !brief) parts.push("karchy " + release.old + " → " + release.next)
+  parts.push(plural(update.packages.length, "package", "packages"))
+  return statusLine(parts)
+}
+
+// An update's packages as rows: { name, old, next, detail }. A row with a
+// detail shows that in place of a pair of versions.
+function historyPackages(update) {
+  return (update.packages || []).map(function(p) {
+    if (p.action === "removed") return { name: p.name, old: "", next: "", detail: "Removed" }
+    if (p.action === "reinstalled") return { name: p.name, old: "", next: "", detail: "Reinstalled " + shortVersion(p.new) }
+    return { name: p.name, old: p.old || "", next: p.new || "", detail: "" }
+  })
+}
+
+// What an update says about going back: "offer" when the snapshot from
+// before it is still there, "gone" when snapper has removed it since, ""
+// when there never was one or this session may not ask which exist.
+function goBackState(update) {
+  var snapshot = update && update.snapshot
+  if (!snapshot || typeof snapshot.number !== "number") return ""
+  return snapshot.exists === true ? "offer" : snapshot.exists === false ? "gone" : ""
+}
+
+// The question behind "Go back": nothing new is done here, the restart
+// leads to karchy's own way back (docs/recovery.md): the snapshot is started
+// from the boot menu, and the desktop then offers to restore it.
+function goBackMessage(update, now) {
+  return "Go back to before the update of " + historyDate(update.time, now) + "?\n\n"
+    + "The computer restarts. In the boot menu, open Snapshots and choose snapshot " + update.snapshot.number
+    + ". The desktop starts as it was before the update, and a notification offers \"Restore this snapshot\": "
+    + "choose it to keep that system. Until you do, nothing is changed, and another restart brings today's system back.\n\n"
+    + "Your own files stay as they are. Apps and updates installed since then are gone after the restore."
+}

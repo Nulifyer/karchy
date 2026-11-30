@@ -1,0 +1,63 @@
+#!/bin/bash
+
+# karchy: lists the system's snapshots (snapper's, of /) for the Updates
+# window's history and Settings › Storage, as root: /.snapshots is root's to
+# read. Installed as /usr/lib/karchy/storage-snapshots and run only by the
+# root helper /usr/lib/karchy/storage-settings for its request
+# show=snapshots. It takes no arguments, reads no file a user can write,
+# changes nothing, and prints one JSON array, oldest first:
+#
+#   [{"number": 47, "type": "pre", "date": 1795667618, "pre": null,
+#     "description": "pacman -Syu --noconfirm"}, ...]
+#
+#   number       snapper's number, the one the boot menu shows
+#   type         "pre" (before a package change), "post" (after) or "single"
+#   date         when it was taken, in seconds since 1970
+#   pre          for a "post" snapshot, the number of its "pre"
+#   description  snapper's: the pacman command, or the packages that changed
+#
+# Nothing here is secret: snap-pac writes the same numbers and package names
+# into /var/log/pacman.log, which everyone can read. Only snapshots whose
+# files are there are listed (a folder with its info.xml and its `snapshot`
+# subvolume), so a listed number can be started from the boot menu.
+
+set -euo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+
+SNAPSHOTS=/.snapshots
+
+fail() {
+  echo "storage-snapshots: $1" >&2
+  exit "${2:-1}"
+}
+
+(( $# == 0 )) || fail "usage: storage-snapshots (it takes no arguments)" 64
+(( EUID == 0 )) || fail "must run as root (through storage-settings)" 77
+
+# One value of snapper's info.xml: the text of the first <name> element.
+field() {
+  sed -n "s:^[[:space:]]*<$1>\(.*\)</$1>[[:space:]]*\$:\1:p" "$2" | head -n 1
+}
+
+entries=()
+if [[ -d $SNAPSHOTS && ! -L $SNAPSHOTS ]]; then
+  for dir in "$SNAPSHOTS"/*/; do
+    dir=${dir%/}
+    number=${dir##*/}
+    info=$dir/info.xml
+    [[ $number =~ ^[0-9]{1,9}$ && -f $info && ! -L $info && -d $dir/snapshot ]] || continue
+    # snapper writes the date in UTC.
+    date=$(date -u -d "$(field date "$info")" +%s 2>/dev/null) || date=0
+    pre=$(field pre_num "$info")
+    [[ $pre =~ ^[0-9]{1,9}$ ]] || pre=null
+    description=$(field description "$info" | sed 's/&amp;/\&/g; s/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&apos;/'"'"'/g')
+    entries+=("$(jq -n -c --argjson number "$number" --arg type "$(field type "$info")" --argjson date "$date" \
+      --argjson pre "$pre" --arg description "${description:0:200}" \
+      '{number: $number, type: $type, date: $date, pre: $pre, description: $description}')")
+  done
+fi
+
+if ((${#entries[@]})); then printf '%s\n' "${entries[@]}" | jq -s -c 'sort_by(.number)'; else echo '[]'; fi

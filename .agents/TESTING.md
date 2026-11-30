@@ -36,7 +36,7 @@ bun tests/window-switcher.js "$PWD"   # the Alt+Tab switcher's reading of those 
 bun tests/menu-search.js "$PWD"    # the menu: the root rows, every search alias finds its Settings page, what loose typing no longer finds (D-136), en/menu.json agrees
 bun tests/notifications-panel.js "$PWD"   # the notifications panel: sections, groups, the names apps are listed under
 bun tests/polkit-model.js "$PWD"   # the password prompt: what it says it is for, whose password, the order of several requests (D-193)
-bun tests/updates-model.js "$PWD"   # the Updates window's reading of a running or finished update (D-194): what it says, its action, how long a result stays
+bun tests/updates-model.js "$PWD"   # the Updates window's reading of a running or finished update (D-194): what it says, its action, how long a result stays; and of the update history (D-199): dates, the release change, the rows, when Go back is offered and what it says
 tests/system-installing.sh         # what counts as an install in progress for the power menu and karchy update (D-194), against stand-in logind inhibitors
 tests/format.sh                    # how a size and a date are written (D-197): shell/Commons/Format.js and karchy-format-size give the same text, decimal for files and disks, binary for memory, and the short date from a locale's long one
 bun tests/storage-model.js "$PWD"  # Settings › Storage: sizes, the live figures, the overview's tiles, the stack and subvolume rows
@@ -50,7 +50,8 @@ bun tests/screensaver.js "$PWD"   # the shell screensaver's logic (D-184): the a
 tests/vesktop-theme.sh         # the Vesktop (Discord) theme: every theme renders to CSS, and karchy-theme-set-vesktop in a made-up home (no Vesktop, first start, a theme of the user's own, turned off, running, a linked settings file); with a folder of Discord's stylesheets as second argument, the colour map against them
 tests/t3code-theme.sh          # the T3 Code theme: every theme renders, and karchy-theme-set-t3code in a made-up home (no T3 Code, first start, a window that has opened, an environment or published theme of the user's own, switched away, a linked or broken settings file, the migration); with the t3code-bin app present, the same with the real t3 command
 tests/vpn-setup.sh                 # karchy-network-vpn: setup's configuration and refusals, and remove turning the VPN off first for its own profile (stand-in nmcli and karchy-vpn)
-tests/storage-helpers.sh system/storage   # Storage's root side: what the helpers refuse, and how they read bees, SMART and the subvolume list
+tests/storage-helpers.sh system/storage   # Storage's root side: what the helpers refuse (the snapshot lister too), and how they read bees, SMART and the subvolume list
+tests/update-history.sh      # karchy-update-history against a made-up pacman.log (D-199): which transactions are updates, a run of karchy update as one, the release before and after, the snapshot from before each and whether it is still there
 tests/agent-skills.sh        # karchy-agent-skills in a made-up home (never run the command against a real home to test it), and each skill packaged once
 tests/users-settings.sh system/users/users-settings   # Settings › Users' root helper as a user: what it turns away, and, in a user namespace with a made-up /etc, the rules between several people and the greetd file automatic login writes
 podman run --rm --user 0 -v "$PWD":/repo:ro localhost/karchy-build:<hash> bash /repo/tests/users-accounts.sh   # the same helper making real accounts, as root in a throwaway container (it refuses to run anywhere else)
