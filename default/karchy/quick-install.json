@@ -12777,7 +12777,7 @@
       "packages": [
         "popsicle"
       ],
-      "source": "cachyos",
+      "source": "arch",
       "keywords": [
         "USB flasher",
         "usb writer",
