@@ -9,6 +9,8 @@
 # fstab change goes through sudo; directly to stop being asked about it.
 # --remove unmounts the disk and takes its line back out of /etc/fstab; --yes
 # skips its question for a caller that has asked already.
+# A kept disk is for everyone on this PC unless the person keeping it chooses
+# "Only me" (D-203); Settings › Storage changes it later.
 
 set -euo pipefail
 
@@ -64,6 +66,7 @@ if [[ ${1:-} == "--remove" ]]; then
 fi
 
 device="${1:?Usage: karchy-disk-keep <device> | --remove [--yes] <device> | --ignore <device>}"
+HELPER=/usr/lib/karchy/kept-storage
 # The floating terminal shows Failed and waits for a key after an error.
 line=$(karchy-disk-fstab line "$device" "$(id -u)" "$(id -g)") || exit 1
 mount=$(awk '{ print $2 }' <<<"$line")
@@ -73,8 +76,15 @@ size=$(lsblk -dno SIZE "$device" | tr -d " ")
 echo "Mount ${label:-the disk} ($size, $device) at $mount from now on."
 echo "It appears in the file manager and never delays startup if it's missing."
 echo
-# Declining closes the window (exit 130, the menu terminal's cancel).
-karchy-gum confirm "Keep it mounted?" || exit 130
+# Esc closes the window (exit 130, the menu terminal's cancel). Everyone is
+# first, so Enter keeps Windows' default for a second disk.
+case $(karchy-gum choose --header "Keep it mounted. Who can use it?" "Everyone on this PC" "Only me") in
+  "Everyone on this PC") access=everyone ;;
+  "Only me") access=me ;;
+  *) exit 130 ;;
+esac
+line=$(karchy-disk-fstab line "$device" "$(id -u)" "$(id -g)" "$access") || exit 1
+sudo -v -p "Your password, to change /etc/fstab: " || exit 130
 
 sudo mkdir -p "$mount"
 echo "$line" | sudo tee -a /etc/fstab >/dev/null
@@ -98,15 +108,22 @@ if [[ $(awk '{ print $3 }' <<<"$line") == btrfs ]]; then
   sudo systemctl enable --now "btrfs-scrub@$(systemd-escape -p "$mount").timer" >/dev/null 2>&1 || true
 fi
 
-# A new Linux filesystem's top folder belongs to root, so nobody could write to
-# it. Hand an empty one to the user; one holding data keeps its owners.
-if [[ $(stat -c %u "$mount") == "0" ]]; then
-  if [[ -z $(find "$mount" -mindepth 1 -maxdepth 1 ! -name lost+found -print -quit 2>/dev/null) ]]; then
-    sudo chown "$(id -u):$(id -g)" "$mount"
-  else
-    echo "The disk's top folder belongs to root and holds files; ownership was left as it is."
-  fi
-fi
+# A Linux filesystem has owners of its own: who can use the disk is set on
+# its top folder (a new one's belongs to root, so nobody could write to it).
+# Files already on it keep their owners. NTFS, exFAT and FAT got theirs from
+# the mount options.
+case $(awk '{ print $3 }' <<<"$line") in
+  ext4 | btrfs | xfs)
+    if ! said=$(sudo "$HELPER" disk-access "$mount" "$access" 2>&1); then
+      echo "${said#kept-storage: }"
+      echo "The disk is mounted; who can use it was left as it is on the disk."
+    fi
+    ;;
+esac
 
 karchy-notification-send -g disk "Disk mounted" "${label:-$device} is at $mount"
-echo "Done: ${label:-$device} is at $mount."
+if [[ $access == everyone ]]; then
+  echo "Done: ${label:-$device} is at $mount, for everyone on this PC."
+else
+  echo "Done: ${label:-$device} is at $mount. Only you can open it."
+fi

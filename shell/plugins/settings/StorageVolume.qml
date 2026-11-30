@@ -410,6 +410,15 @@ ColumnLayout {
     }
   }
 
+  // A data disk karchy keeps mounted: who on this PC can use it (D-203).
+  StorageAccess {
+    choice: Model.diskAccess(root.volume, !!root.page && root.page.administrator === true)
+    subject: root.name
+    busy: !!root.page && root.page.acting === "access " + root.volume.path
+    blocked: !!root.page && root.page.acting !== ""
+    onChosen: function(value) { root.page.setDiskAccess(root.volume, value) }
+  }
+
   InlineMessage {
     Layout.fillWidth: true
     kind: "error"

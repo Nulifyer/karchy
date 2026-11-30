@@ -130,6 +130,35 @@ eq(M.shareName({ source: "", target: "/mnt/x" }), { server: "", name: "/mnt/x" }
 eq(M.shareState({ state: "connected" }), "connected"); eq(M.shareState({ state: "unreachable" }), "not reachable")
 eq(M.shareState({ state: "idle" }), "connects when opened")
 
+// Who can use it (D-203). A kept disk: everyone's by default, an
+// administrator's to change; "Only me" is the administrator's own.
+const everyone = { value: "everyone", label: "Everyone on this PC" }, onlyMe = { value: "me", label: "Only me" }
+eq(M.diskAccess({ kept: "/mnt/data", access: "everyone", accessOwner: "Tess Ter", accessMine: true }, true),
+  { value: "everyone", options: [everyone, onlyMe], canChange: true, note: "" })
+eq(M.diskAccess({ kept: "/mnt/data", access: "me", accessOwner: "Tess Ter", accessMine: true }, true).value, "me")
+// Someone else's alone: shown as theirs, never as "Only me".
+const theirs = M.diskAccess({ kept: "/mnt/data", access: "me", accessOwner: "Alex Adult", accessMine: false }, true)
+eq(theirs.value, "other"); eq(M.accessLabel(theirs), "Only Alex Adult"); eq(theirs.options.length, 3)
+// Kept before: its owner changes files, the rest open them. Shown, not offered.
+const before = M.diskAccess({ kept: "/mnt/data", access: "read", accessOwner: "Tess Ter", accessMine: true }, false)
+eq(M.accessLabel(before), "Only Tess Ter can change files"); eq(before.canChange, false)
+eq(before.note, "An administrator can change this.")
+// Not kept, or not mounted (a Linux filesystem says it on its top folder): no row.
+eq(M.diskAccess({ kept: "", access: "everyone" }, true), null); eq(M.diskAccess({ kept: "/mnt/data", access: "" }, true), null)
+eq(M.diskAccess(null, true), null)
+// A kept share: its keeper's alone by default; for everyone, with the keeper's sign-in.
+const mine = { source: "//truenas.local/media", target: "/mnt/media", access: "me", keeper: "Tess Ter", mine: true, manage: true }
+eq(M.shareAccess(mine), { value: "me", options: [onlyMe, everyone], canChange: true, note: "" })
+eq(M.shareAccess(Object.assign({}, mine, { access: "everyone" })).note, "Everyone uses your account on truenas.local.")
+const kids = { source: "//nas/school", target: "/mnt/school", access: "me", keeper: "Kim Kid", mine: false, manage: true, state: "private" }
+eq(M.accessLabel(M.shareAccess(kids)), "Only Kim Kid"); eq(M.shareAccess(kids).canChange, true)
+eq(M.shareState(kids), "only Kim Kid can open it")
+eq(M.shareAccess(Object.assign({}, kids, { manage: false })).note, "Kim Kid or an administrator can change this.")
+eq(M.shareAccess(Object.assign({}, kids, { access: "everyone", manage: false })).note, "Everyone uses Kim Kid's account on nas.")
+eq(M.shareAccess({ source: "//nas/x", target: "/mnt/x" }), null); eq(M.accessLabel(null), "")
+// Someone else's private share is not one of this person's places.
+eq(M.places([], [kids, mine], {}).map(p => p.name), ["media"])
+
 // What each volume offers.
 const disk = { removable: false }, usb = { removable: true }
 eq(M.volumeActions({ role: "system", fstype: "btrfs", encrypted: true, mounts: ["/"] }, disk), ["check", "speedtest", "password"])

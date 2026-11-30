@@ -73,6 +73,8 @@ ColumnLayout {
   property bool healthLoaded: false
   // karchy-settings-storage status.
   property var measurement: ({ time: null, running: false, available: false })
+  // Whether you are an administrator: who may change who uses a disk.
+  property bool administrator: false
   // The disks by name; the two lists of names are replaced only when the set
   // of disks changes, so a refresh doesn't rebuild the cards (and take the
   // keyboard out of them).
@@ -197,6 +199,7 @@ ColumnLayout {
     var names = function(list) { return list.map(function(disk) { return disk.name }) }
     root.nowMs = Date.now()
     root.measurement = status.measurement || { time: null, running: false, available: false }
+    root.administrator = status.administrator === true
     root.diskMap = map
     // The figures of this reading are the newest now.
     root.usage = ({})
@@ -280,6 +283,16 @@ ColumnLayout {
         break
       case "password": root.inTerminal(["karchy-drive-password"]); break
     }
+  }
+
+  // Who can use a kept disk or share (D-203). An administrator's password is
+  // asked for in the shell's own dialog; a refusal shows under the row.
+  function setDiskAccess(volume, value) {
+    root.act("access " + volume.path, volume.path, ["disk-access", volume.path, value])
+  }
+
+  function setShareAccess(share, value) {
+    root.act("access " + share.target, share.target, ["share-access", share.target, value], function() { sharesQuery.request() })
   }
 
   function stopKeepingShare(share) {
@@ -898,6 +911,7 @@ ColumnLayout {
           // Opening a share whose server is away would make the file manager
           // wait for it.
           enabled: shareRow.modelData.state !== "unreachable"
+          visible: shareRow.modelData.state !== "private"
           text: "Open"
           accessibleName: "Open " + shareRow.names.name + " in Files"
           onClicked: Quickshell.execDetached(["xdg-open", shareRow.modelData.target])
@@ -905,10 +919,27 @@ ColumnLayout {
         Button {
           focusable: true
           bordered: true
+          visible: shareRow.modelData.manage !== false
           text: "Stop keeping…"
           accessibleName: "Stop keeping " + shareRow.names.name + " mounted"
           onClicked: root.stopKeepingShare(shareRow.modelData)
         }
+      }
+
+      StorageAccess {
+        choice: Model.shareAccess(shareRow.modelData)
+        subject: shareRow.names.name
+        busy: root.acting === "access " + shareRow.modelData.target
+        blocked: root.acting !== ""
+        onChosen: function(value) { root.setShareAccess(shareRow.modelData, value) }
+      }
+
+      InlineMessage {
+        Layout.fillWidth: true
+        kind: "error"
+        text: root.errorKey === shareRow.modelData.target ? root.error : ""
+        dismissible: true
+        onDismissed: root.error = ""
       }
     }
   }
@@ -924,7 +955,7 @@ ColumnLayout {
     }
     InfoTip {
       subject: "kept shares"
-      text: "A kept share appears under /mnt and connects when it is opened."
+      text: "A kept share appears under /mnt and in Files, and connects when its server can be reached. It is yours alone unless you choose Everyone on this PC; they then use it with your account on the server."
     }
   }
 

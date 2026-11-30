@@ -30,6 +30,7 @@ Each helper is run through `pkexec` by the command in the second column. Call th
 | Install or remove Quick install apps (`/usr/lib/karchy/app-packages`) | `karchy quick-install apply install\|remove <id>...` | administrator's password, every time |
 | The computer's name, Settings › About › Rename this PC (`/usr/lib/karchy/computer-name`): letters, digits and hyphens, at most 63, no hyphen at either end | `pkexec /usr/lib/karchy/computer-name set <name>` | administrator's password, every time |
 | Accounts and automatic sign-in: add or remove a person, their name, role or password (`/usr/lib/karchy/users-settings`) | `karchy-settings-users add\|remove\|full-name\|role\|reset-password\|autologin ...` | administrator's password, every time |
+| Keeping a network share, and who can use a kept share or data disk (`/usr/lib/karchy/kept-storage`) | `karchy-mount-keep [smb://server/share]`, `karchy-mount-keep --remove [folder]`, `karchy-settings-storage share-access <folder> me\|everyone`, `karchy-settings-storage disk-access <device> everyone\|me` | administrator's password, every time |
 | Lid actions, hibernate delay, hibernation while plugged in, the level and action for a critical battery (`/usr/lib/karchy/power-settings`) | `karchy-settings-power set ...` | none |
 | Storage: the count of the breakdown, disk health, the subvolume list, bees' progress, bees on or off (`/usr/lib/karchy/storage-settings`) | `karchy-settings-storage measure`, `health`, `subvolumes`, `bees`, `bees on\|off` | none for the person at the computer. The three reads (`health`, `subvolumes`, `bees`) never ask anyone: where polkit would ask, they return what can be read without root |
 | Browser theme color policy | `karchy theme set` | none (one fixed sudo rule that accepts a color) |
@@ -50,7 +51,7 @@ These run `sudo` themselves and expect a terminal:
 - `karchy pkg add <packages...>`, `karchy pkg install`, `karchy pkg aur-install`, `karchy pkg remove`, `karchy pkg drop`.
 - `karchy channel set <stable|rc|nightly>`.
 - `karchy-setup-security-*` and `karchy-remove-security-*` (SSH server, fingerprint, FIDO2).
-- `karchy-disk-keep` and `karchy-mount-keep` (they write `/etc/fstab`).
+- `karchy-disk-keep` (it writes `/etc/fstab`). `karchy-mount-keep` uses the helper above instead, so a standard user can keep a share with an administrator's approval.
 - `karchy-secureboot`.
 - the feature scripts `karchy-feature-*` that Quick install runs in a terminal.
 

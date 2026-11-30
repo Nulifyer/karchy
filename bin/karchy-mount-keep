@@ -8,14 +8,19 @@
 # share named, it offers the shares open in the file manager or asks for an
 # address; --remove with no folder offers the kept ones, and --remove --yes
 # skips its question for a caller that has asked already (Settings › Storage).
-# Keeping a share writes:
-#   /etc/karchy/smb/<server>-<share>.cred   username and password, root only
+# Keeping a share writes (D-191, D-203):
+#   /etc/karchy/smb/<server>-<share>-<hash>.cred   username and password,
+#   root only
 #   an fstab line tagged "# karchy-kept-mount" that mounts the share at
 #   /mnt/<share> (an automount: nofail, _netdev, so boot never waits for a
 #   NAS that is away), listed in the file manager's Devices as a mapped drive
 #   is on Windows: "<share> on <server>" with a network folder's icon. It
 #   stays connected wherever its server answers and is let go wherever it
-#   doesn't, on every network change (/usr/lib/karchy/kept-shares, D-191).
+#   doesn't, on every network change (/usr/lib/karchy/kept-shares).
+#   The share is the person's who kept it: only they can open it
+#   (file_mode=0700,dir_mode=0700 and their uid), unless they chose "Everyone
+#   on this PC". A second person keeping the same share gets an entry of
+#   their own, with their own sign-in.
 #   echo_interval=5: the kernel gives up on a
 #   server that stopped answering after 3 echo intervals, so the first thing
 #   to touch the share (a file manager, `df`, statfs) once the NAS has gone
@@ -23,13 +28,17 @@
 #   about 20 seconds for the kernel's reconnect attempt, which no option
 #   shortens. The cost is a small echo packet every 5 seconds while the share
 #   is mounted and idle.
-# Each system change goes through sudo; this script itself never runs as root.
+# This script never runs as root: the system change is one call of
+# /usr/lib/karchy/kept-storage through pkexec, which asks for an
+# administrator's password in the desktop's own dialog. A standard user picks
+# the administrator who approves there; the share's password is typed here
+# and never shown to them.
 
 set -euo pipefail
 
 FSTAB=/etc/fstab
-CRED_DIR=/etc/karchy/smb
 MARKER="# karchy-kept-mount"
+HELPER=/usr/lib/karchy/kept-storage
 
 # The floating terminal shows Failed and waits for a key.
 die() {
@@ -47,15 +56,6 @@ fix_with() {
 fstab_escape() {
   local value=${1// /\\040}
   printf '%s' "${value//$'\t'/\\011}"
-}
-
-# How the file manager lists a kept share: under Devices, as a mapped drive,
-# "<share> on <server>" with a network folder's icon (D-191).
-device_options() {  # device_options <share> <server>
-  local host=$2
-  # A name's first label ("truenas"), an address in full.
-  [[ $host =~ ^[0-9.]+$ ]] || host=${host%%.*}
-  printf 'x-gvfs-show,x-gvfs-name=%s on %s,x-gvfs-icon=folder-remote,x-gvfs-symbolic-icon=folder-remote-symbolic' "$1" "$host"
 }
 
 fstab_unescape() {
@@ -107,7 +107,7 @@ pick_share() {
 }
 
 keep() {
-  local path="$1" mount_dir address server share user="" password cred target unit
+  local path="$1" mount_dir address server share user="" password target
   if [[ $path == smb://* ]]; then
     # smb://[user@]server/share[/folder…]
     address=${path#smb://}
@@ -147,216 +147,123 @@ keep() {
     fi
   fi
 
-  # A share kept already: ask for new sign-in details for it instead.
+  # A share this person keeps already: ask for new sign-in details for it
+  # instead. Someone else's entry for the same share is theirs and stays;
+  # this person gets one of their own.
   local kept
-  kept=$(grep -F "$MARKER" "$FSTAB" | S="$(fstab_escape "//$server/$share")" awk '$1 == ENVIRON["S"]' | head -n 1 || true)
+  kept=$(grep -F "$MARKER" "$FSTAB" | S="$(fstab_escape "//$server/$share")" U="uid=$(id -u)" \
+    awk '$1 == ENVIRON["S"] && index("," $4 ",", "," ENVIRON["U"] ",")' | head -n 1 || true)
   if [[ -n $kept ]]; then
     target=$(fstab_unescape "$(awk '{ print $2 }' <<<"$kept")")
-    cred=$(fstab_unescape "$(sed -n 's/.*credentials=\([^,]*\).*/\1/p' <<<"$kept")")
     echo "//$server/$share is kept at $target already."
     karchy-gum confirm "Change the username and password karchy uses for it?" || exit 130
   else
-    # /mnt/<share>, or /mnt/<server>-<share> when that is taken: a folder
-    # no fstab line mounts, and that is missing or an empty folder nothing is
-    # mounted on.
-    local candidate
-    target=""
-    for candidate in "/mnt/$share" "/mnt/$server-$share"; do
-      T="$(fstab_escape "$candidate")" awk '$1 !~ /^#/ && $2 == ENVIRON["T"] { found = 1 } END { exit !found }' "$FSTAB" && continue
-      # A symlink, even a dangling one, is never a mount folder.
-      [[ -L $candidate ]] && continue
-      if [[ -e $candidate ]]; then
-        [[ -d $candidate ]] || continue
-        mountpoint -q "$candidate" && continue
-        # A folder this user can't list might hold files; it isn't used.
-        [[ -r $candidate && -x $candidate ]] || continue
-        [[ -z $(ls -A "$candidate" 2>/dev/null) ]] || continue
-      fi
-      target=$candidate
-      break
-    done
-    [[ -n $target ]] || die "Both /mnt/$share and /mnt/$server-$share are in use or hold files. Free one of them and try again; nothing was changed."
-    # A readable file name with no characters fstab would need to escape, plus
-    # a hash of the exact share, so two shares never share a credentials file.
-    cred="$CRED_DIR/$(tr -c 'A-Za-z0-9._-' '_' <<<"$server-$share" | sed 's/_$//')-$(printf '%s' "//$server/$share" | sha256sum | cut -c1-8).cred"
-    echo "Keep //$server/$share mounted at $target"
+    # The helper says no here to what it would refuse later, before any
+    # question is asked.
+    local reason
+    reason=$("$HELPER" check share-keep "//$server/$share" me 2>&1 >/dev/null) || die "${reason#kept-storage: }"
+    echo "Keep //$server/$share mounted under /mnt"
     echo "It connects whenever its server can be reached, and never delays startup when it can't."
   fi
   echo
-  unit=$(systemd-escape --path --suffix=automount "$target")
 
-  # New details go to a file of their own, $cred.karchy-new, and the sign-in is
-  # checked with a mount of its own using it; only after it works does the
-  # file replace the share's details. So a wrong password, an absent server,
-  # Esc, or the window closed mid-way (when sudo can no longer clean up) never
-  # touches a kept share's details, and a share that is mounted (and busy)
-  # can't make wrong details look right. A .karchy-new left by a closed window
-  # is removed by the next run. Esc or Stop closes the window (exit 130).
-  # What this run has changed, for give_up: the side file written, the details
-  # moved into place (a new share's), the fstab line, the mount folder.
-  local new_cred="$cred.karchy-new" wrote_new="" placed_cred="" added_fstab="" made_dir=""
-  trap 'give_up' HUP TERM
-  # Your name on this computer is the default: shown as a placeholder, which
-  # typing replaces (a prefilled value would be added to). A name already
-  # given, by a kept share or an earlier try, is in the field to be corrected.
-  local user_header="Username for //$server/$share"
+  # Who can use it, as a mapped drive on Windows is the person's own: only
+  # you, unless you say otherwise. Settings › Storage changes it later.
+  local access=me
+  if [[ -z $kept ]]; then
+    case $(karchy-gum choose --header "Who can use it?" "Only me" "Everyone on this PC") in
+      "Only me") access=me ;;
+      "Everyone on this PC")
+        access=everyone
+        echo "Everyone on this PC will use the share with the username you give next."
+        ;;
+      *) exit 130 ;;
+    esac
+  fi
+
+  # The sign-in is checked first as this user (server_takes), then by the
+  # helper with a mount of its own before anything is written, so a wrong
+  # password, an absent server or Esc never touches a kept share. Your name
+  # on this computer is the default: shown as a placeholder, which typing
+  # replaces. A name already given, by the address or an earlier try, is in
+  # the field to be corrected.
+  local user_header="Username for //$server/$share" code out
   [[ -n $user ]] || user_header+=" (Enter keeps $USER)"
+  if ! groups | grep -qw wheel; then
+    echo "An administrator approves saving the share, after its username and password are checked."
+    echo "The share's password stays yours: they don't see it."
+  fi
   while true; do
-    user=$(karchy-gum input --header "$user_header" --placeholder "$USER" --value "$user") || give_up
+    user=$(karchy-gum input --header "$user_header" --placeholder "$USER" --value "$user") || exit 130
     user=${user:-$USER}
-    password=$(karchy-gum input --password --header "Password for //$server/$share" --placeholder "empty for a guest share") || give_up
-    sudo -v -p "Your password for this computer, to save the share: " ||
-      give_up 1 "This computer's password wasn't accepted."
-    # Side files a closed window left behind, for any share.
-    sudo find "$CRED_DIR" -maxdepth 1 -name '*.karchy-new' -delete 2>/dev/null || true
-    wrote_new=1
-    printf 'username=%s\npassword=%s\n' "$user" "$password" |
-      sudo install -D -m 600 -o root -g root /dev/stdin "$new_cred" || give_up 1 "Couldn't save the details."
+    password=$(karchy-gum input --password --header "Password for //$server/$share" --placeholder "empty for a guest share") || exit 130
 
     echo "Checking the username and password with //$server/$share…"
-    share_signs_in "$new_cred" && break
+    code=0
+    if ! server_takes "$user" "$password"; then
+      # Said here, without root: an administrator is only asked to approve
+      # a sign-in the server takes.
+      code=3
+    elif [[ -n $kept ]]; then
+      out=$(printf '%s\n%s\n' "$user" "$password" | pkexec "$HELPER" share-sign-in "$target" 2>&1) || code=$?
+    else
+      out=$(printf '%s\n%s\n' "$user" "$password" | pkexec "$HELPER" share-keep "//$server/$share" "$access" 2>&1) || code=$?
+    fi
+    case $code in
+      0) break ;;
+      3) ;;
+      # The password prompt was closed, or the request wasn't authorized.
+      126 | 127) exit 130 ;;
+      *) die "$(sed 's/^kept-storage: //' <<<"${out:-The share could not be saved.}")" ;;
+    esac
     echo "//$server/$share didn't accept them: the username or password is wrong, the share's name is, or the server is away."
     case $(karchy-gum choose --header "What now?" "Try another username or password" "Use another address" "Stop") in
       "Try another username or password") ;;
       # The new run takes the lock again, so this one lets go of it first.
-      "Use another address") give_up_quietly || exit 1; clear; exec {lock_fd}>&-; exec "$0" ;;
-      *) give_up ;;
+      "Use another address") clear; exec {lock_fd}>&-; exec "$0" ;;
+      *) exit 130 ;;
     esac
   done
 
-  # The checked details become the share's.
-  [[ -n $kept ]] || placed_cred=1
-  sudo mv "$new_cred" "$cred" || give_up 1 "Couldn't save the details."
-  wrote_new=""
-
-  # Any step failing from here also goes back through give_up.
   if [[ -z $kept ]]; then
-    if [[ ! -d $target ]]; then
-      made_dir=1
-      sudo mkdir -p "$target" || give_up 1 "Couldn't create $target."
-    fi
-    added_fstab=1
-    printf '%s %s cifs credentials=%s,uid=%s,gid=%s,iocharset=utf8,nosuid,nodev,echo_interval=5,nofail,_netdev,x-systemd.automount,x-systemd.mount-timeout=15s,%s 0 0 %s\n' \
-      "$(fstab_escape "//$server/$share")" "$(fstab_escape "$target")" "$(fstab_escape "$cred")" \
-      "$(id -u)" "$(id -g)" "$(fstab_escape "$(device_options "$share" "$server")")" "$MARKER" |
-      sudo tee -a "$FSTAB" >/dev/null || give_up 1 "Couldn't add the share to /etc/fstab."
-    sudo systemctl daemon-reload || give_up 1 "systemd couldn't read the new /etc/fstab."
-    sudo systemctl start "$unit" || give_up 1 "Couldn't start mounting $target on use."
-    trap - HUP TERM
-    # Connected now, as it will be on every network where the server answers.
-    sudo /usr/lib/karchy/kept-shares >/dev/null 2>&1 || true
+    target=$(sed -n 's/^target=//p' <<<"$out" | head -n 1)
     karchy-notification-send -g share "Share kept" "//$server/$share is at $target"
-    echo "Done: //$server/$share is at $target."
-    [[ -z $probe_left ]] || { echo "Only the check mount at $probe_left is left over; it goes at the next restart."; exit 1; }
-  else
-    trap - HUP TERM
-    # The new details take effect at the next mount; one in use stays as it is.
-    if mountpoint -q "$target" && ! sudo umount "$target" 2>/dev/null; then
-      echo "Saved. $target is in use, so it keeps its current connection until it next mounts."
+    if [[ $access == everyone ]]; then
+      echo "Done: //$server/$share is at $target, for everyone on this PC."
     else
-      echo "Saved: $target uses the new details."
+      echo "Done: //$server/$share is at $target. Only you can open it; Settings › Storage changes who can."
     fi
+  else
     karchy-notification-send -g share "Share details changed" "//$server/$share at $target"
-    [[ -z $probe_left ]] || { echo "Only the check mount at $probe_left is left over; it goes at the next restart."; exit 1; }
+    echo "Saved: $target uses the new details."
   fi
 }
 
-# Mounts the share once, read-only, somewhere private with the given details
-# file: whether the server takes them, without touching the kept mount. The
-# probe's folder is recorded so an interrupted run takes it down too.
-# A probe that couldn't be taken down is said at once and remembered in
-# probe_left, so the run ends as Failed even when the share was saved.
-probe=""
-probe_left=""
-share_signs_in() {
-  local details="$1" status=1
-  probe=$(sudo mktemp -d /run/karchy-share-check.XXXXXX) || return 1
-  sudo timeout 20 mount -t cifs "//$server/$share" "$probe" -o "credentials=$details,ro,nosuid,nodev,noexec" 2>/dev/null && status=0
-  if ! remove_probe; then
-    echo "The check mount at $probe couldn't be taken down; it goes at the next restart."
-    probe_left=$probe
-    probe=""
-  fi
-  return "$status"
+# Whether the server takes a sign-in for the share, asked as this user with
+# smbclient (it comes with the file manager's network shares, gvfs-smb): no
+# root and no administrator for a mistyped password. Where smbclient is
+# missing the root helper's own check decides, as it always does in the end.
+# The password goes through the environment, which only this user can read,
+# never the command line.
+server_takes() {  # server_takes <username> <password>
+  command -v smbclient >/dev/null || return 0
+  local -a options=(-U "$1" -t 15 -c ls)
+  [[ -n $2 ]] || options+=(-N)
+  PASSWD="$2" timeout 20 smbclient "//$server/$share" "${options[@]}" </dev/null >/dev/null 2>&1
 }
 
-remove_probe() {
-  [[ -n $probe ]] || return 0
-  if mountpoint -q "$probe"; then
-    sudo -n umount "$probe" 2>/dev/null || sudo -n umount -l "$probe" 2>/dev/null || return 1
-  fi
-  if [[ -d $probe ]] && ! sudo -n rmdir "$probe" 2>/dev/null; then
-    return 1
-  fi
-  probe=""
-}
-
-# Puts back what this run changed: a share added now is not kept; a kept share
-# was never changed. Says what it couldn't put back, and how, and returns 1
-# then.
-give_up_quietly() {
-  trap - HUP TERM
-  local ok=0
-  remove_probe || { echo "The check mount at $probe couldn't be taken down; it goes at the next restart."; ok=1; }
-  # One left by an earlier attempt was said already; the run still failed.
-  [[ -z $probe_left ]] || ok=1
-  if [[ -n $added_fstab ]]; then
-    # Stopping a unit that never started is fine; one still running is not.
-    sudo -n systemctl stop "$unit" "${unit%.automount}.mount" 2>/dev/null || true
-    if systemctl is-active --quiet "$unit" "${unit%.automount}.mount" 2>/dev/null; then
-      echo "Couldn't stop mounting $target: $(fix_with sudo systemctl stop "$unit" "${unit%.automount}.mount")"
-      ok=1
-    fi
-    if T="$(fstab_escape "$target")" M="$MARKER" awk '!(index($0, ENVIRON["M"]) && $2 == ENVIRON["T"])' "$FSTAB" |
-      sudo -n tee "$FSTAB.karchy-new" >/dev/null && sudo -n mv "$FSTAB.karchy-new" "$FSTAB"; then
-      sudo -n systemctl daemon-reload 2>/dev/null ||
-        { echo "systemd still has the old /etc/fstab: sudo systemctl daemon-reload"; ok=1; }
-    else
-      echo "Couldn't take the share back out of /etc/fstab: delete the line for $target that ends in '$MARKER'."
-      ok=1
-    fi
-  fi
-  if [[ -n $made_dir && -d $target ]] && ! sudo -n rmdir "$target" 2>/dev/null; then
-    echo "The empty folder $target is left: $(fix_with sudo rmdir "$target")"
-    ok=1
-  fi
-  # Only files this run wrote; a kept share's own details are never touched
-  # before the new ones work. With the window gone sudo can't run, and the
-  # side file is removed by the next run instead.
-  if [[ -n $wrote_new ]]; then
-    sudo -n rm -f "$new_cred" 2>/dev/null || { echo "Couldn't delete $new_cred: $(fix_with sudo rm "$new_cred")"; ok=1; }
-  fi
-  if [[ -n $placed_cred ]]; then
-    sudo -n rm -f "$cred" 2>/dev/null || { echo "Couldn't delete $cred: $(fix_with sudo rm "$cred")"; ok=1; }
-  fi
-  return "$ok"
-}
-
-# The same, then closes the window: give_up [code] [reason]. A cancel (130)
-# closes it at once; a failure says why and what was left as it was, and the
-# window shows Failed. A put-back that failed always shows Failed.
-give_up() {
-  local code=${1:-130}
-  [[ -z ${2:-} ]] || echo "$2"
-  if give_up_quietly; then
-    ((code == 130)) || echo "Nothing was changed."
-  else
-    code=1
-  fi
-  exit "$code"
-}
-
-
-# With no folder named: pick one of the kept mounts, shown as
-# "/mnt/media  (//nas.local/media)".
+# With no folder named: pick one of the kept mounts this person may change,
+# shown as "/mnt/media  (//nas.local/media)".
 pick_kept() {
   local -a targets=() labels=()
-  local source target choice i
-  while read -r source target; do
+  local source target options choice i admin=""
+  ! groups | grep -qw wheel || admin=1
+  while read -r source target _ options _; do
+    [[ -n $admin || ",$options," == *",uid=$(id -u),"* ]] || continue
     targets+=("$(fstab_unescape "$target")")
     labels+=("${targets[-1]}  ($(fstab_unescape "$source"))")
-  done < <(grep -F "$MARKER" "$FSTAB" | awk '{ print $1, $2 }')
-  ((${#targets[@]})) || die "No network shares are kept mounted."
+  done < <(grep -F "$MARKER" "$FSTAB")
+  ((${#targets[@]})) || die "No network shares of yours are kept mounted."
   if ((${#targets[@]} == 1)); then
     printf '%s' "${targets[0]}"
     return
@@ -369,7 +276,7 @@ pick_kept() {
 }
 
 remove() {
-  local path="$1" target line unit cred
+  local path="$1" target line source reason code=0 out
   target=$(realpath -m "$path")
   while [[ $target != "/" ]]; do
     line=$(grep -F "$MARKER" "$FSTAB" | T="$(fstab_escape "$target")" awk '$2 == ENVIRON["T"]' || true)
@@ -377,38 +284,27 @@ remove() {
     target=$(dirname "$target")
   done
   [[ -n $line ]] || die "$path is not inside a mount kept by karchy."
+  reason=$("$HELPER" check share-remove "$target" 2>&1 >/dev/null) || die "${reason#kept-storage: }"
 
-  cred=$(fstab_unescape "$(sed -n 's/.*credentials=\([^,]*\).*/\1/p' <<<"$line")")
-  local source
   source=$(fstab_unescape "$(awk '{ print $1 }' <<<"$line")")
   echo "Stop keeping $source mounted at $target"
   [[ -n $confirmed ]] || karchy-gum confirm "Stop keeping it? Files on the server are not touched." || exit 130
-  sudo -v -p "Your password for this computer, to remove the share: " || exit 1
 
-  # Unmounted first: while something holds it open, nothing is changed.
-  unit=$(systemd-escape --path --suffix=automount "$target")
-  sudo systemctl stop "$unit" "${unit%.automount}.mount" 2>/dev/null || true
-  if systemctl is-active --quiet "$unit" || systemctl is-active --quiet "${unit%.automount}.mount"; then
-    die "$target is still mounted, probably open in an app or a terminal. Close it and try again; nothing was changed."
-  fi
-  T="$(fstab_escape "$target")" M="$MARKER" awk '!(index($0, ENVIRON["M"]) && $2 == ENVIRON["T"])' "$FSTAB" |
-    sudo tee "$FSTAB.karchy-new" >/dev/null && sudo mv "$FSTAB.karchy-new" "$FSTAB" ||
-    die "Couldn't take the share out of /etc/fstab; nothing was changed."
-  # From here the share is no longer kept; what is left over is said, with
-  # how to finish it.
-  local leftover=0
-  if [[ -n $cred ]] && ! sudo rm -f "$cred"; then
-    echo "Its saved password is left in $cred: $(fix_with sudo rm "$cred")"
-    leftover=1
-  fi
-  sudo systemctl daemon-reload || { echo "systemd still has the old /etc/fstab: sudo systemctl daemon-reload"; leftover=1; }
-  if [[ -d $target ]] && ! sudo rmdir "$target" 2>/dev/null; then
-    echo "The folder $target is left (it isn't empty, or is in use): $(fix_with sudo rmdir "$target")"
-    leftover=1
-  fi
+  out=$(pkexec "$HELPER" share-remove "$target" 2>&1) || code=$?
+  case $code in
+    0) ;;
+    126 | 127) exit 130 ;;
+    65) die "$(sed 's/^kept-storage: //' <<<"$out")" ;;
+    *)
+      sed 's/^kept-storage: //' <<<"$out" >&2
+      # Still kept: it failed before anything changed. Otherwise it is no
+      # longer kept, with something left over that was just said.
+      [[ -z $(grep -F "$MARKER" "$FSTAB" | T="$(fstab_escape "$target")" awk '$2 == ENVIRON["T"]') ]] || exit 1
+      ;;
+  esac
   karchy-notification-send -g share "Share no longer kept" "$source at $target"
   echo "Done: $source is no longer kept at $target."
-  exit "$leftover"
+  exit "$code"
 }
 
 # One run at a time, for every user: two runs keeping or removing shares at

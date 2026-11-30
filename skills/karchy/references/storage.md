@@ -11,7 +11,7 @@ Read this before you mount or unmount storage, change `/etc/fstab`, switch backg
 - `karchy-settings-storage health` prints each disk's SMART health, wear and temperature, asked of the disks now. No password for the person at the computer.
 - `karchy-settings-storage subvolumes` prints, for each mounted btrfs filesystem by UUID, its top-level subvolumes with where each is mounted, and how many snapshots and nested subvolumes it has. btrfs lets only root list them: the person at the computer gets the full list without a password; anyone else gets the mounted ones and `null` counts. No size per subvolume exists: they share the filesystem's space.
 - `karchy-settings-storage snapshots` prints the system's snapshots (snapper's, of `/`): number, kind (`pre`, `post`, `single`), date and description. `null` when the session may not ask without a password. Read `snapshots.md` before you act on one.
-- `karchy-settings-storage shares` prints the network shares kept at `/mnt`, each `connected`, `idle` or `unreachable`. It never waits on a server that is away. Prefer it to `df` or `ls /mnt/<share>`, which can block for about 30 seconds on an unreachable share.
+- `karchy-settings-storage shares` prints the network shares kept at `/mnt`, each `connected`, `idle`, `unreachable` or `private` (someone else's, for them only), with who can use it (`access`: `me` or `everyone`), who kept it (`keeper`, `mine`) and whether you may change it (`manage`). It never waits on a server that is away. Prefer it to `df` or `ls /mnt/<share>`, which can block for about 30 seconds on an unreachable share.
 - `karchy-settings-storage bees` prints whether deduplication is on, running, and how far it is. Switched on but not running, it says why: `waitsForPower` (a laptop on battery; it starts again on the charger) or `failed` (it ended with an error; `karchy-settings-storage bees log` prints the end of its log). Neither set means it was stopped by hand.
 - `karchy settings storage` opens the page.
 - `karchy-drive-info <drive>` prints one drive's size, model and partitions.
@@ -70,10 +70,26 @@ USB drives mount by themselves through udisks. Do not add fstab lines for remova
 
 A kept mount is a line in `/etc/fstab` that karchy wrote. Use the commands. Do not write those lines by hand.
 
-- Internal data disk: `karchy-settings-storage keep <device>` opens a terminal that runs `karchy-disk-keep <device>`. The disk mounts at `/mnt/<label>` with `nofail`. `karchy-disk-keep --remove <device>` unmounts it and takes the line out again. `karchy-disk-keep --ignore <device>` stops the "new disk" notification for it.
+- Internal data disk: `karchy-settings-storage keep <device>` opens a terminal that runs `karchy-disk-keep <device>`. It asks who can use the disk and mounts it at `/mnt/<label>` with `nofail`. `karchy-disk-keep --remove <device>` unmounts it and takes the line out again. `karchy-disk-keep --ignore <device>` stops the "new disk" notification for it.
 - `karchy-disk-fstab list` shows data partitions that have no fstab line yet. At login `karchy-disks-check` offers them in a notification.
-- Network share: `karchy-mount-keep smb://server/share` keeps an SMB share at `/mnt/<share>`. It writes an automount line tagged `# karchy-kept-mount`, listed under the file manager's Devices as "<share> on <server>" (`x-gvfs-show`, `x-gvfs-name`, `x-gvfs-icon`), and connects it. `/usr/lib/karchy/kept-shares` (root, run by NetworkManager's dispatcher on every network change) mounts each kept share whose server answers on port 445 and lets go of the ones whose server doesn't, so it is connected at home or through the VPN and never hangs away from it. Don't add an idle timeout to these lines: an unmounted share makes the file manager try to mount it itself, as the user, which fails on the root-only credentials. It writes and the credentials to `/etc/karchy/smb/<server>-<share>.cred`, readable by root only. `karchy-mount-keep --remove [folder]` undoes both.
-- `karchy-disk-keep` and `karchy-mount-keep` use sudo and ask questions. Run them in a terminal with the user present. Never read or print a `.cred` file.
+- Network share: `karchy-mount-keep smb://server/share` keeps an SMB share at `/mnt/<share>` for the person who runs it. It asks who can use it, then for the server's username and password. It writes an automount line tagged `# karchy-kept-mount`, listed under the file manager's Devices as "<share> on <server>" (`x-gvfs-show`, `x-gvfs-name`, `x-gvfs-icon`), and connects it. `/usr/lib/karchy/kept-shares` (root, run by NetworkManager's dispatcher on every network change) mounts each kept share whose server answers on port 445 and lets go of the ones whose server doesn't, so it is connected at home or through the VPN and never hangs away from it. Don't add an idle timeout to these lines: an unmounted share makes the file manager try to mount it itself, as the user, which fails on the root-only credentials. It writes the credentials to `/etc/karchy/smb/<server>-<share>-<hash>.cred`, readable by root only. `karchy-mount-keep --remove [folder]` undoes both. A second person who keeps the same share gets an entry and a sign-in of their own, at `/mnt/<server>-<share>` or `/mnt/<share>-<account>`.
+- `karchy-disk-keep` uses sudo; `karchy-mount-keep` asks for an administrator's password in the desktop's dialog (a standard user picks the administrator there). Both ask questions. Run them in a terminal with the user present. Never read or print a `.cred` file.
+
+### Who can use it
+
+Settings › Storage shows "Who can use it" under each kept disk and share, with the choices "Everyone on this PC" and "Only me".
+
+| Kept | Default | Change it | Who may |
+| --- | --- | --- | --- |
+| Network share | Only the person who kept it | `karchy-settings-storage share-access <folder> me\|everyone` | The keeper or an administrator; an administrator's password |
+| Data disk | Everyone on this PC | `karchy-settings-storage disk-access <device> everyone\|me` | An administrator; their password |
+
+- A share for everyone is used by every person with the keeper's account on the server. Say so before you switch one.
+- A share only its keeper can use still shows in everyone's file manager; other people get "Permission denied" when they open it.
+- NTFS, exFAT and FAT disks get the choice from mount options (`umask=000` or `umask=077` with the person's `uid`). The disk is unmounted and mounted again for it, so the change is refused while a file on it is open.
+- ext4, btrfs and xfs disks get it on their top folder: `0777` with a default ACL (`getfacl /mnt/<label>` shows `default:other::rwx`) for everyone, or the person's own `0700` folder. Only the top folder changes. Files already on the disk keep their owners, and files copied in with their permissions kept (the file manager does this) can still be changed only by the person who copied them: `chmod -R a+rwX <folder>` by that person opens them.
+- A disk kept before this choice existed shows "Only <name> can change files": everyone can open it, its keeper writes. It stays that way until an administrator chooses.
+- Do not edit `uid=`, `umask=`, `file_mode=` or `dir_mode=` in these fstab lines by hand, and do not add people to a group for this: karchy uses no shared group.
 - If you must edit `/etc/fstab` for something else, keep `nofail` on every line that is not the system disk. A wrong fstab line is the usual cause of a boot that stops in emergency mode.
 
 ## Network shares and sleep

@@ -9,7 +9,7 @@ pkgdesc="karchy system defaults, starter configs, lock-screen PAM and session un
 arch=('any')
 url="https://github.com/Nulifyer/karchy"
 license=('MIT')
-depends=('sudo' 'pam' 'systemd' 'rate-mirrors' 'pacman-contrib' 'iw' 'wireless-regdb' 'eza' 'karchy-bees>=0.11_karchy4'
+depends=('sudo' 'pam' 'systemd' 'acl' 'rate-mirrors' 'pacman-contrib' 'iw' 'wireless-regdb' 'eza' 'karchy-bees>=0.11_karchy4'
   # Settings › Storage's "Measure now": compsize counts what files hold
   # against what they take on a btrfs disk; jq writes the result.
   'compsize' 'jq'
@@ -254,6 +254,11 @@ package() {
   # it doesn't, on every network change (D-191).
   install -Dm755 NetworkManager/dispatcher.d/90-karchy-kept-shares \
     "$pkgdir/usr/lib/NetworkManager/dispatcher.d/90-karchy-kept-shares"
+  # Keeping a share, and who can use a kept share or data disk (D-203): the
+  # root side, with its polkit action (an administrator's password).
+  install -Dm755 storage/kept-storage "$pkgdir/usr/lib/karchy/kept-storage"
+  install -Dm644 polkit/actions/org.karchy.kept-storage.policy \
+    "$pkgdir/usr/share/polkit-1/actions/org.karchy.kept-storage.policy"
   # Quick install's root side (D-109): installs and removes catalog apps by
   # id, always with an administrator's password.
   install -Dm755 packages/app-packages "$pkgdir/usr/lib/karchy/app-packages"

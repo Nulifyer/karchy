@@ -279,7 +279,55 @@ function shareName(share) {
 
 function shareState(share) {
   var state = share && share.state
+  if (state === "private") return "only " + ((share && share.keeper) || "its keeper") + " can open it"
   return state === "connected" ? "connected" : state === "unreachable" ? "not reachable" : "connects when opened"
+}
+
+// "Who can use it" (D-203), for a kept data disk and a kept share: the
+// choices, the one in effect, and whether this person may change it.
+//   { value, options: [{ value, label }], canChange, note }
+// `value` is "everyone" or "me", or a state that is shown but can't be
+// chosen: "other" (a disk that is only someone else's) and "read" (its owner
+// changes files, the rest only open them: how disks were kept before).
+// A disk is the computer's: everyone's by default, and an administrator's to
+// change; "Only me" makes it the administrator's own.
+function diskAccess(volume, administrator) {
+  var access = volume && volume.kept ? String(volume.access || "") : ""
+  if (access !== "everyone" && access !== "me" && access !== "read") return null
+  var owner = String(volume.accessOwner || "")
+  var options = [{ value: "everyone", label: "Everyone on this PC" }, { value: "me", label: "Only me" }]
+  var value = access
+  if (access === "me" && !volume.accessMine) {
+    value = "other"
+    options.push({ value: "other", label: owner ? "Only " + owner : "Only its owner" })
+  } else if (access === "read") {
+    options.push({ value: "read", label: owner ? "Only " + owner + " can change files" : "Everyone can open, not change" })
+  }
+  return { value: value, options: options, canChange: administrator === true,
+    note: administrator === true ? "" : "An administrator can change this." }
+}
+
+// A share is its keeper's, as a mapped drive is: theirs alone by default.
+// For everyone, the others use it with the keeper's sign-in on the server.
+function shareAccess(share) {
+  var access = String((share && share.access) || "")
+  if (access !== "everyone" && access !== "me" && access !== "read") return null
+  var keeper = String(share.keeper || "")
+  var names = shareName(share)
+  var options = [{ value: "me", label: share.mine || !keeper ? "Only me" : "Only " + keeper },
+    { value: "everyone", label: "Everyone on this PC" }]
+  if (access === "read") options.push({ value: "read", label: "Everyone can open" })
+  var whose = share.mine ? "your" : keeper ? keeper + "'s" : "its keeper's"
+  return { value: access, options: options, canChange: share.manage === true,
+    note: access === "everyone" ? "Everyone uses " + whose + " account on " + names.server + "."
+      : share.manage === true ? "" : (keeper || "The person who kept it") + " or an administrator can change this." }
+}
+
+function accessLabel(choice) {
+  if (!choice) return ""
+  for (var i = 0; i < choice.options.length; i++)
+    if (choice.options[i].value === choice.value) return choice.options[i].label
+  return ""
 }
 
 // What can be done with a volume, in the order the buttons are shown.
@@ -442,6 +490,8 @@ function places(disks, shares, usage) {
   parts.internal.forEach(function(disk) { add(disk, "disk", false) })
   parts.removable.forEach(function(disk) { add(disk, "usb", false) })
   ;(shares || []).forEach(function(share) {
+    // Someone else's, for them only: not a place this person can open.
+    if (share.state === "private") return
     var names = shareName(share)
     var connected = share.state === "connected" && Number(share.size) > 0
     var space = connected ? { free: Number(share.avail), size: Number(share.size),
@@ -605,6 +655,7 @@ if (typeof module !== "undefined") {
     mountsText: mountsText, mainMount: mainMount, volumeName: volumeName, volumeDetail: volumeDetail,
     diskTitle: diskTitle, diskKind: diskKind, healthFor: healthFor, health: health, roughly: roughly, when: when,
     beesLine: beesLine, beesTotal: beesTotal, shareName: shareName, shareState: shareState,
+    diskAccess: diskAccess, shareAccess: shareAccess, accessLabel: accessLabel,
     volumeActions: volumeActions, split: split, stackText: stackText, otherPartitionText: otherPartitionText,
     partitionKind: partitionKind, subvolumeRows: subvolumeRows, subvolumeSummary: subvolumeSummary,
     opensAsPlace: opensAsPlace, places: places, placeAction: placeAction, plural: plural,

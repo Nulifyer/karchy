@@ -119,11 +119,16 @@ disk_data_encrypt() {
     printf '%s UUID=%s %s luks,nofail\n' "$LUKS_MAPPER" "$LUKS_UUID" "$key" >>"$KARCHY_MNT/etc/crypttab"
 
     mkfs.btrfs --force --label "$label" "/dev/mapper/$LUKS_MAPPER"
-    # A new, empty disk for the person installing: theirs to write to.
+    # A new, empty disk: for everyone on this PC, as Windows has a second
+    # volume (D-203; what /usr/lib/karchy/kept-storage disk-access sets).
+    # The default ACL makes what anyone creates there writable by everyone,
+    # whatever their umask. Settings › Storage changes it to "Only me".
     local mount
     mount=$(mktemp -d)
     mount -t btrfs "/dev/mapper/$LUKS_MAPPER" "$mount"
     chown "$uid:$gid" "$mount"
+    chmod 0777 "$mount"
+    setfacl -d -m u::rwx,g::rwx,o::rwx "$mount"
     umount "$mount"
     rmdir "$mount"
     udevadm settle

@@ -1,0 +1,509 @@
+#!/bin/bash
+
+# karchy (D-203): the root side of the storage karchy keeps mounted, and of
+# who can use it. Installed as /usr/lib/karchy/kept-storage.
+#
+# A kept network share (D-191: "# karchy-kept-mount" in /etc/fstab) is its
+# keeper's, as a mapped drive on Windows is: "Only me" by default, or
+# "Everyone on this PC". A data disk karchy mounts at start ("# karchy-data-disk")
+# is the computer's: "Everyone on this PC" by default, as Windows has a second
+# volume, or "Only me".
+#
+# karchy-mount-keep and karchy-settings-storage run it through pkexec (polkit
+# action org.karchy.kept-storage: an administrator's password, so a standard
+# user keeps a share with an administrator's approval); karchy-disk-keep runs
+# `disk-access` through the sudo it already holds.
+#
+#   check <verb> ...                  Judge a request without acting; needs
+#                                     no root. Exit 0, or the refusal a real
+#                                     call would give
+#   share-keep //server/share me|everyone
+#                                     Keep a share for the person asking.
+#                                     Two lines on stdin: the server's
+#                                     username, then its password. Prints
+#                                     "target=/mnt/<folder>"
+#   share-sign-in <target>            New sign-in details for a kept share:
+#                                     the same two lines on stdin
+#   share-access <target> me|everyone Who can use a kept share
+#   share-remove <target>             Stop keeping a share; its saved
+#                                     password goes with it
+#   disk-access <mount> me|everyone   Who can use a kept data disk
+#
+# Exit status: 0 done; 3 the server didn't accept the sign-in (nothing was
+# changed); 64 not a request this takes; 65 a request it refuses, with one
+# sentence for a person on stderr; 77 not root; 1 it failed, with what was
+# and wasn't done on stderr.
+#
+# How each choice is made (no shared group exists, and none is added: a group
+# would need every account put in it and kept in it):
+#   a share, only me     uid=<keeper>,gid=<keeper>,file_mode=0700,dir_mode=0700
+#   a share, everyone    the same owner, file_mode=0777,dir_mode=0777: every
+#                        person reads and writes it with the keeper's account
+#                        on the server
+#   NTFS, exFAT, FAT     these have no owners of their own: uid=,gid= and
+#                        umask=077 (only me) or umask=000 (everyone)
+#   ext4, btrfs, xfs     the disk's top folder. Only me: the person's, 0700,
+#                        no ACL. Everyone: 0777 with a default ACL of rwx for
+#                        user, group and other, so what anyone makes there is
+#                        writable by everyone whatever their umask, and new
+#                        folders pass that on. Files already on the disk, and
+#                        files copied in with their permissions kept, keep
+#                        what they have. A disk that holds an operating
+#                        system is refused: its top folder is that system's /
+#
+# Threat reasoning. polkit asks for an administrator's password for every
+# call (auth_admin, not kept; no rule waives it). Assume the caller is any program in a
+# user's session, and that a standard user's request was approved by an
+# administrator who saw only the action's message.
+# - What an approved caller can reach: a cifs mount under /mnt of a share
+#   they name, with a sign-in they give, owned by them; changing or removing
+#   a share they keep (an administrator: anyone's); and, for an administrator
+#   only, who may open a data disk karchy already mounts. Nothing else in
+#   /etc/fstab is read as a request or changed: only lines ending in karchy's
+#   two markers, found by their mount folder.
+# - Mount options are written here from fixed text, numbers this helper looks
+#   up (the asker's uid and gid) and two checked names. The server matches
+#   ^[A-Za-z0-9][A-Za-z0-9._-]*$; the share has no "/", ",", "=", "\", quote
+#   or control character and isn't "." or ".."; so neither can add an option,
+#   a field or a line. The mount is nosuid,nodev: a server can't hand out a
+#   set-uid program or a device.
+# - The mount folder is chosen here, under /mnt, never taken from the caller:
+#   one no fstab line uses, that is missing or an empty folder, not a
+#   symlink and not a mount point. For the other verbs the folder named must
+#   equal the second field of a marked line.
+# - A sign-in is two lines on stdin, never argv or the environment; it goes
+#   to a root-only file (0600 in /etc/karchy/smb, 0700) and is not printed
+#   or logged. The username has no line break; the password is one line.
+#   The approving administrator never sees it.
+# - Who is asking is PKEXEC_UID (pkexec sets it) or SUDO_UID (sudo), and must
+#   be a person (uid 1000 to 59999 with a login shell). Root called directly
+#   with neither is refused: there would be nobody to keep the share for.
+# - /etc/fstab is replaced by a temporary file and a rename, only when it is
+#   a regular file of root's, and put back as it was when a later step fails.
+# - Only packaged programs run, from a fixed PATH; nothing of the caller's is
+#   sourced, and its environment is not used beyond the two uids.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+cd / || exit 1
+
+FSTAB=/etc/fstab
+# A test's copy, for `check` only: root never reads the caller's environment.
+(( EUID == 0 )) || FSTAB=/etc/fstab
+# A test's copy, for `check` only: root never reads the caller's environment.
+(( EUID == 0 )) || FSTAB=${KARCHY_KEPT_FSTAB:-/etc/fstab}
+CRED_DIR=/etc/karchy/smb
+SHARE_MARKER="# karchy-kept-mount"
+DISK_MARKER="# karchy-data-disk"
+CONNECT=/usr/lib/karchy/kept-shares
+ADMIN_GROUP=wheel
+
+usage() {
+  echo "usage: kept-storage [check] share-keep //server/share me|everyone | share-sign-in <target> | share-access <target> me|everyone | share-remove <target> | disk-access <mount> me|everyone" >&2
+  exit 64
+}
+
+refuse() {
+  echo "kept-storage: $1" >&2
+  exit 65
+}
+
+fail() {
+  echo "kept-storage: $1" >&2
+  exit 1
+}
+
+# fstab fields escape spaces and tabs as octal. awk compares them through
+# ENVIRON, since -v would turn the \040 back into a space.
+escape() {
+  local value=${1// /\\040}
+  printf '%s' "${value//$'\t'/\\011}"
+}
+
+unescape() {
+  local value=${1//\\040/ }
+  printf '%s' "${value//\\011/$'\t'}"
+}
+
+# ---------------------------------------------------------------- the request
+
+checking=""
+if [[ ${1:-} == check ]]; then
+  checking=1
+  shift
+fi
+verb=${1:-}
+server="" share="" target="" choice=""
+case $verb in
+  share-keep)
+    (( $# == 3 )) || usage
+    [[ $2 == //*/* ]] || usage
+    server=${2#//}
+    share=${server#*/}
+    server=${server%%/*}
+    choice=$3
+    [[ $server =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && ${#server} -le 253 ]] || usage
+    [[ -n $share && ${#share} -le 80 && $share != "." && $share != ".." ]] || usage
+    [[ ! $share =~ [/,=\\\"\'] && ! $share =~ [[:cntrl:]] ]] || usage
+    ;;
+  share-access | disk-access)
+    (( $# == 3 )) || usage
+    target=$2
+    choice=$3
+    ;;
+  share-sign-in | share-remove)
+    (( $# == 2 )) || usage
+    target=$2
+    ;;
+  *) usage ;;
+esac
+[[ -z $choice || $choice == me || $choice == everyone ]] || usage
+if [[ -n $target ]]; then
+  [[ $target == /mnt/?* && $target != */ && $target != *//* && ! $target =~ [[:cntrl:]] ]] || usage
+  [[ $target != */./* && $target != */../* && $target != */. && $target != */.. ]] || usage
+fi
+
+# ------------------------------------------------------------ who is asking
+
+# The person who asked: through pkexec or sudo as root, themselves otherwise
+# (a check).
+if (( EUID == 0 )); then
+  asker=${PKEXEC_UID:-${SUDO_UID:-}}
+else
+  asker=$EUID
+fi
+is_person() {
+  local entry
+  [[ $1 =~ ^[0-9]+$ ]] && (( $1 >= 1000 && $1 <= 59999 )) || return 1
+  entry=$(getent passwd "$1") || return 1
+  [[ ${entry##*:} != */nologin && ${entry##*:} != */false ]]
+}
+is_admin() {
+  local name groups
+  name=$(id -un -- "$1" 2>/dev/null) || return 1
+  groups=$(id -nG -- "$name" 2>/dev/null) || return 1
+  [[ " $groups " == *" $ADMIN_GROUP "* ]]
+}
+is_person "${asker:-}" || refuse "Only a person with an account on this computer can keep storage mounted."
+asker_gid=$(id -g -- "$asker") || fail "Couldn't read the account of the person asking."
+asker_name=$(id -un -- "$asker") || fail "Couldn't read the account of the person asking."
+
+# ----------------------------------------------------------- what is kept
+
+# The marked line that mounts at $target, or nothing.
+kept_line() {  # kept_line <marker> <target>
+  grep -F "$1" "$FSTAB" 2>/dev/null | grep -v '^[[:space:]]*#' |
+    T="$(escape "$2")" awk '$2 == ENVIRON["T"]' | head -n 1
+}
+
+option() {  # option <options> <name>: the value of name=value
+  local item
+  local -a items
+  IFS=, read -r -a items <<<"$1"
+  for item in "${items[@]}"; do
+    [[ $item == "$2="* ]] && { printf '%s' "${item#*=}"; return 0; }
+  done
+  return 1
+}
+
+# The options with some taken out by name ("uid" matches uid=…) and others
+# added at the end of the plain ones, before the x-… ones.
+with_options() {  # with_options <options> "<names to drop>" "<options to add>"
+  local item name drop
+  local -a items plain=() extra=()
+  IFS=, read -r -a items <<<"$1"
+  for item in "${items[@]}"; do
+    name=${item%%=*}
+    drop=""
+    for drop in $2; do [[ $name == "$drop" ]] && continue 2; done
+    if [[ $item == x-* ]]; then extra+=("$item"); else plain+=("$item"); fi
+  done
+  IFS=, read -r -a items <<<"$3"
+  plain+=("${items[@]}")
+  local IFS=,
+  printf '%s' "${plain[*]}${extra:+,${extra[*]}}"
+}
+
+line=""
+keeper=""
+case $verb in
+  share-sign-in | share-access | share-remove)
+    line=$(kept_line "$SHARE_MARKER" "$target")
+    [[ -n $line ]] || refuse "$target is not a network share karchy keeps mounted."
+    keeper=$(option "$(awk '{ print $4 }' <<<"$line")" uid) || keeper=""
+    [[ $keeper == "$asker" ]] || is_admin "$asker" ||
+      refuse "This share was kept by someone else. They or an administrator can change it."
+    ;;
+  disk-access)
+    line=$(kept_line "$DISK_MARKER" "$target")
+    [[ -n $line ]] || refuse "$target is not a disk karchy keeps mounted."
+    is_admin "$asker" || refuse "Only an administrator can change who can use a disk."
+    ;;
+  share-keep)
+    # One entry per person: someone else's entry for the same share is
+    # theirs, with their sign-in, and stays as it is.
+    while read -r kept_source _ _ kept_options _; do
+      [[ $(unescape "$kept_source") == "//$server/$share" ]] || continue
+      [[ $(option "$kept_options" uid) != "$asker" ]] ||
+        refuse "//$server/$share is kept already. Change its sign-in details instead."
+    done < <(grep -F "$SHARE_MARKER" "$FSTAB" 2>/dev/null | grep -v '^[[:space:]]*#')
+    ;;
+esac
+
+[[ -z $checking ]] || exit 0
+(( EUID == 0 )) || { echo "kept-storage: run as root" >&2; exit 77; }
+[[ -f $FSTAB && ! -L $FSTAB && $(stat -c %u "$FSTAB") == 0 ]] || fail "$FSTAB is not a regular file of root's; nothing was changed."
+
+# One change at a time. A lock of root's own: karchy-mount-keep holds
+# /run/lock/karchy-mount-keep for its whole run, this call included.
+exec 8>>/run/lock/karchy-kept-storage || fail "Couldn't take the lock /run/lock/karchy-kept-storage; nothing was changed."
+flock -w 30 8 || refuse "Another change to kept storage is running. Try again when it has finished."
+
+# ------------------------------------------------------------------ fstab
+
+before=""
+fstab_changed=""
+# Replaces /etc/fstab with what the awk program prints for it.
+rewrite() {  # rewrite <awk program>   (T, M, L in the environment)
+  before=$(<"$FSTAB") || return 1
+  awk "$1" "$FSTAB" >"$FSTAB.karchy-new" && chmod 644 "$FSTAB.karchy-new" &&
+    mv "$FSTAB.karchy-new" "$FSTAB" || { rm -f "$FSTAB.karchy-new"; return 1; }
+  fstab_changed=1
+  systemctl daemon-reload
+}
+
+restore() {
+  [[ -n $fstab_changed ]] || return 0
+  printf '%s\n' "$before" >"$FSTAB.karchy-new" && chmod 644 "$FSTAB.karchy-new" &&
+    mv "$FSTAB.karchy-new" "$FSTAB" && systemctl daemon-reload
+  fstab_changed=""
+}
+
+# The marked line at $target, replaced by $new_line.
+replace_line() {  # replace_line <marker> <new line>
+  T="$(escape "$target")" M="$1" L="$2" rewrite '
+    index($0, ENVIRON["M"]) && $2 == ENVIRON["T"] && $0 !~ /^[[:space:]]*#/ { print ENVIRON["L"]; next } { print }'
+}
+
+drop_line() {  # drop_line <marker>
+  T="$(escape "$target")" M="$1" rewrite '
+    !(index($0, ENVIRON["M"]) && $2 == ENVIRON["T"] && $0 !~ /^[[:space:]]*#/)'
+}
+
+is_mounted() {  # something other than the automount point is mounted there
+  findmnt -rn -o FSTYPE --mountpoint "$1" 2>/dev/null | grep -qvx autofs
+}
+
+# ------------------------------------------------------------------ shares
+
+share_modes() {
+  if [[ $1 == everyone ]]; then printf 'file_mode=0777,dir_mode=0777'; else printf 'file_mode=0700,dir_mode=0700'; fi
+}
+
+# How the file manager lists a kept share: under Devices, as a mapped drive,
+# "<share> on <server>" with a network folder's icon (D-191).
+device_options() {
+  local host=$server
+  # A name's first label ("truenas"), an address in full.
+  [[ $host =~ ^[0-9.]+$ ]] || host=${host%%.*}
+  printf 'x-gvfs-show,x-gvfs-name=%s on %s,x-gvfs-icon=folder-remote,x-gvfs-symbolic-icon=folder-remote-symbolic' "$share" "$host"
+}
+
+username="" password=""
+read_sign_in() {
+  IFS= read -r username || true
+  IFS= read -r password || true
+  [[ -n $username && ${#username} -le 256 && ! $username =~ [[:cntrl:]] ]] || refuse "The username is empty or has characters a sign-in can't hold."
+  [[ ${#password} -le 1024 && ! $password =~ [[:cntrl:]] ]] || refuse "The password has characters a sign-in can't hold."
+}
+
+# Mounts the share once, read-only, somewhere private with the given details
+# file: whether the server takes them, without touching a kept mount.
+probe=""
+remove_probe() {
+  [[ -n $probe ]] || return 0
+  if mountpoint -q "$probe"; then umount "$probe" 2>/dev/null || umount -l "$probe" 2>/dev/null || return 1; fi
+  rmdir "$probe" 2>/dev/null || return 1
+  probe=""
+}
+signs_in() {  # signs_in <//server/share> <details file>
+  local status=1
+  probe=$(mktemp -d /run/karchy-share-check.XXXXXX) || return 1
+  timeout 20 mount -t cifs "$1" "$probe" -o "credentials=$2,ro,nosuid,nodev,noexec" 2>/dev/null && status=0
+  remove_probe || echo "kept-storage: the check mount at $probe is left; it goes at the next restart" >&2
+  return "$status"
+}
+
+write_details() {  # write_details <file>
+  install -d -m 700 -o root -g root "$CRED_DIR" || return 1
+  find "$CRED_DIR" -maxdepth 1 -name '*.karchy-new' -delete 2>/dev/null
+  (umask 077 && printf 'username=%s\npassword=%s\n' "$username" "$password" >"$1") && chmod 600 "$1"
+}
+
+# Unmounted so the next mount has the new options or sign-in; a share in use
+# is let go of (its open files stay with the old connection until closed).
+drop_mount() {
+  is_mounted "$target" || return 0
+  umount "$target" 2>/dev/null || umount -l "$target" 2>/dev/null
+}
+
+connect() {
+  [[ ! -x $CONNECT ]] || "$CONNECT" >/dev/null 2>&1 || true
+}
+
+share_keep() {
+  local candidate cred new_cred unit made_dir="" name
+  read_sign_in
+  # /mnt/<share>, then names that tell this entry from another server's or
+  # another person's: the first that no fstab line mounts and that is
+  # missing or an empty folder nothing is mounted on.
+  for candidate in "/mnt/$share" "/mnt/$server-$share" "/mnt/$share-$asker_name" "/mnt/$server-$share-$asker_name"; do
+    T="$(escape "$candidate")" awk '$1 !~ /^#/ && $2 == ENVIRON["T"] { found = 1 } END { exit !found }' "$FSTAB" && continue
+    [[ ! -L $candidate ]] || continue
+    if [[ -e $candidate ]]; then
+      [[ -d $candidate ]] || continue
+      mountpoint -q "$candidate" && continue
+      [[ -z $(ls -A "$candidate" 2>/dev/null) ]] || continue
+    fi
+    target=$candidate
+    break
+  done
+  [[ -n $target ]] || refuse "/mnt/$share and /mnt/$server-$share are in use or hold files. Free one of them and try again; nothing was changed."
+
+  # A readable file name with nothing fstab would escape, and a hash of the
+  # share and its keeper: two people's entries never share a details file.
+  name=$(tr -c 'A-Za-z0-9._-' '_' <<<"$server-$share" | sed 's/_$//')
+  cred="$CRED_DIR/$name-$(printf '%s' "//$server/$share $asker" | sha256sum | cut -c1-8).cred"
+  new_cred="$cred.karchy-new"
+  write_details "$new_cred" || fail "Couldn't save the sign-in details; nothing was changed."
+  if ! signs_in "//$server/$share" "$new_cred"; then
+    rm -f "$new_cred"
+    exit 3
+  fi
+
+  undo() {
+    restore
+    rm -f "$cred" "$new_cred"
+    [[ -z $made_dir ]] || rmdir "$target" 2>/dev/null
+    fail "$1 Nothing was changed."
+  }
+  mv "$new_cred" "$cred" || undo "Couldn't save the sign-in details."
+  if [[ ! -d $target ]]; then
+    made_dir=1
+    mkdir -p "$target" || undo "Couldn't create $target."
+  fi
+  line=$(printf '%s %s cifs credentials=%s,uid=%s,gid=%s,%s,iocharset=utf8,nosuid,nodev,echo_interval=5,nofail,_netdev,x-systemd.automount,x-systemd.mount-timeout=15s,%s 0 0 %s' \
+    "$(escape "//$server/$share")" "$(escape "$target")" "$(escape "$cred")" "$asker" "$asker_gid" \
+    "$(share_modes "$choice")" "$(escape "$(device_options)")" "$SHARE_MARKER")
+  L="$line" rewrite '{ print } END { print ENVIRON["L"] }' || undo "Couldn't add the share to $FSTAB."
+  unit=$(systemd-escape --path --suffix=automount "$target")
+  if ! systemctl start "$unit"; then
+    systemctl stop "$unit" "${unit%.automount}.mount" 2>/dev/null
+    undo "Couldn't start mounting $target on use."
+  fi
+  # Connected now, as it will be on every network where the server answers.
+  connect
+  printf 'target=%s\n' "$target"
+}
+
+share_sign_in() {
+  local source cred
+  read_sign_in
+  source=$(unescape "$(awk '{ print $1 }' <<<"$line")")
+  cred=$(unescape "$(option "$(awk '{ print $4 }' <<<"$line")" credentials)") || cred=""
+  [[ $cred == "$CRED_DIR"/*.cred && $cred != */../* ]] || fail "The share's line in $FSTAB names no details file of karchy's; nothing was changed."
+  write_details "$cred.karchy-new" || fail "Couldn't save the sign-in details; nothing was changed."
+  if ! signs_in "$source" "$cred.karchy-new"; then
+    rm -f "$cred.karchy-new"
+    exit 3
+  fi
+  mv "$cred.karchy-new" "$cred" || fail "Couldn't save the sign-in details; nothing was changed."
+  drop_mount || true
+  connect
+}
+
+share_access() {
+  local options
+  options=$(awk '{ print $4 }' <<<"$line")
+  options=$(with_options "$options" "file_mode dir_mode" "$(share_modes "$choice")")
+  line=$(O="$options" awk '{ $4 = ENVIRON["O"]; print }' <<<"$line")
+  replace_line "$SHARE_MARKER" "$line" || { restore; fail "Couldn't change the share's line in $FSTAB; nothing was changed."; }
+  drop_mount || { restore; fail "Couldn't disconnect $target to apply the change; nothing was changed."; }
+  connect
+}
+
+share_remove() {
+  local cred unit leftover=0
+  cred=$(unescape "$(option "$(awk '{ print $4 }' <<<"$line")" credentials)") || cred=""
+  # Unmounted first: while something holds it open, nothing is changed.
+  unit=$(systemd-escape --path --suffix=automount "$target")
+  systemctl stop "$unit" "${unit%.automount}.mount" 2>/dev/null
+  if systemctl is-active --quiet "$unit" || systemctl is-active --quiet "${unit%.automount}.mount"; then
+    refuse "$target is still mounted, probably open in an app or a terminal. Close it and try again; nothing was changed."
+  fi
+  drop_line "$SHARE_MARKER" || fail "Couldn't take the share out of $FSTAB; nothing was changed."
+  # From here the share is no longer kept; what is left over is said.
+  if [[ $cred == "$CRED_DIR"/*.cred && $cred != */../* ]] && ! rm -f "$cred"; then
+    echo "kept-storage: its saved password is left in $cred" >&2
+    leftover=1
+  fi
+  if [[ -d $target ]] && ! rmdir "$target" 2>/dev/null; then
+    echo "kept-storage: the folder $target is left (it isn't empty, or is in use)" >&2
+    leftover=1
+  fi
+  exit "$leftover"
+}
+
+# ------------------------------------------------------------------- disks
+
+disk_access() {
+  local fstype options top owner
+  fstype=$(awk '{ print $3 }' <<<"$line")
+  options=$(awk '{ print $4 }' <<<"$line")
+  case $fstype in
+    ntfs3 | ntfs | exfat | vfat)
+      # No owners on the disk: the mount gives every file one, and a mode.
+      options=$(with_options "$options" "uid gid umask fmask dmask" \
+        "uid=$asker,gid=$asker_gid,umask=$([[ $choice == everyone ]] && echo 000 || echo 077)")
+      line=$(O="$options" awk '{ $4 = ENVIRON["O"]; print }' <<<"$line")
+      replace_line "$DISK_MARKER" "$line" || { restore; fail "Couldn't change the disk's line in $FSTAB; nothing was changed."; }
+      if is_mounted "$target" && ! umount "$target" 2>/dev/null; then
+        restore
+        refuse "$target is in use, probably open in an app or a terminal. Close it and try again; nothing was changed."
+      fi
+      mount "$target" 2>/dev/null || fail "The change is saved, but the disk didn't mount again. It mounts at the next restart."
+      ;;
+    ext4 | btrfs | xfs)
+      is_mounted "$target" || mount "$target" 2>/dev/null || refuse "$target isn't mounted and didn't mount, so who can use it couldn't be changed."
+      top=$target
+      [[ -d $top && ! -L $top ]] || fail "$top is not a folder; nothing was changed."
+      # Another system's / stays that system's.
+      if [[ -e $top/etc/os-release || -e $top/usr/lib/os-release ]]; then
+        refuse "This disk holds an operating system, so its permissions are left as they are."
+      fi
+      if [[ $choice == me ]]; then
+        chown "$asker:$asker_gid" "$top" && chmod 0700 "$top" && setfacl -b -k "$top" ||
+          fail "Couldn't change the permissions of $top."
+      else
+        owner=$(stat -c %u "$top")
+        # A new filesystem's top folder is root's: the person who keeps it
+        # gets it. One that is someone's stays theirs.
+        [[ $owner != 0 ]] || chown "$asker:$asker_gid" "$top" || fail "Couldn't change the owner of $top."
+        chmod 0777 "$top" && setfacl -d -m u::rwx,g::rwx,o::rwx "$top" ||
+          fail "Couldn't change the permissions of $top."
+      fi
+      ;;
+    *) refuse "karchy doesn't set who can use a $fstype disk." ;;
+  esac
+}
+
+case $verb in
+  share-keep) share_keep ;;
+  share-sign-in) share_sign_in ;;
+  share-access) share_access ;;
+  share-remove) share_remove ;;
+  disk-access) disk_access ;;
+esac

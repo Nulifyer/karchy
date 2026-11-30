@@ -1,14 +1,16 @@
 #!/bin/bash
 
 # karchy:summary=Show disks, mounted storage and how full it is (Settings › Storage)
-# karchy:args=[status | usage | health | subvolumes | snapshots | shares | bees [on|off|log] | measure | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | check <mount point> | watch]
+# karchy:args=[status | usage | health | subvolumes | snapshots | shares | bees [on|off|log] | measure | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | disk-access <device> everyone|me | share-access <kept mount folder> me|everyone | check <mount point> | watch]
 # karchy:examples=karchy settings storage | karchy-settings-storage status | karchy-settings-storage bees off
 # karchy:hidden=true
 
 # The page's side of Settings › Storage. Nothing here runs as root: what needs
 # root goes through /usr/lib/karchy/storage-settings (pkexec, no password for
-# the person at the computer; see the helper), udisks (which asks through
-# polkit by itself) or, where a password has to be typed, a terminal.
+# the person at the computer; see the helper), /usr/lib/karchy/kept-storage
+# (pkexec, an administrator's password: who can use a kept disk or share),
+# udisks (which asks through polkit by itself) or, where a password has to be
+# typed, a terminal.
 #
 #   (nothing)          Open the Settings window at Storage
 #   status             JSON: every disk with its volumes, their space and
@@ -36,7 +38,10 @@
 #                      helper), or null when this session may not ask
 #   shares             JSON: the network shares kept mounted at /mnt, each
 #                      "connected" (with its space), "idle" (it connects when
-#                      opened) or "unreachable". A share is only asked for its
+#                      opened), "unreachable" or "private" (someone else's,
+#                      for them only), with who can use it (access: "me" or
+#                      "everyone"), whose it is (keeper, mine) and whether
+#                      you may change it (manage). A share is only asked for its
 #                      space when it is connected, in the background and for
 #                      2 seconds at most, so a server that is away never
 #                      holds this up.
@@ -58,6 +63,16 @@
 #   keep <device>      In a terminal: keep an internal data disk mounted
 #                      (karchy-disk-keep), unmounting it first when the file
 #                      manager has it mounted
+#   disk-access <device> everyone|me
+#                      Who can use a data disk karchy keeps mounted: everyone
+#                      on this PC (the default) or only you. An
+#                      administrator's change (D-203)
+#   share-access <folder> me|everyone
+#                      Who can use a kept network share: only its keeper (the
+#                      default) or everyone on this PC, who then use it with
+#                      the keeper's sign-in. The keeper's or an
+#                      administrator's change, with an administrator's
+#                      password
 #   check <mount point>  In a terminal: check a btrfs filesystem for errors
 #                      (the monthly scrub, now), and say what it found
 #   watch              Print a line whenever disks, mounts, /etc/fstab, the
@@ -67,6 +82,7 @@
 set -euo pipefail
 
 ROOT_HELPER=/usr/lib/karchy/storage-settings
+KEPT_HELPER=/usr/lib/karchy/kept-storage
 MEASUREMENT=${KARCHY_STORAGE_MEASUREMENT:-/var/lib/karchy/storage/measurement.json}
 MEASURE_UNIT=karchy-storage-measure.service
 BTRFS_SYSFS=${KARCHY_BTRFS_SYSFS:-/sys/fs/btrfs}
@@ -112,6 +128,54 @@ udisks() {
 fstab_unescape() {
   local value=${1//\\040/ }
   printf '%s' "${value//\\011/$'\t'}"
+}
+
+# A person's name as the sign-in screen shows it, for a user number: the full
+# name, or the account's name where there is none.
+person_name() {
+  local entry full
+  entry=$(getent passwd "$1" 2>/dev/null) || return 0
+  full=$(cut -d: -f5 <<<"$entry")
+  full=${full%%,*}
+  printf '%s' "${full:-${entry%%:*}}"
+}
+
+# Who can use a mounted folder, from its own mode: "everyone" (anyone may
+# write), "me" (only its owner may open it) or "read" (its owner writes, the
+# rest read: how karchy kept disks before D-203). Then the owner's number.
+folder_access() {
+  local mode uid
+  read -r mode uid < <(stat -c '%a %u' -- "$1" 2>/dev/null) || return 1
+  [[ $mode =~ ^[0-7]+$ ]] || return 1
+  mode=$((8#$mode))
+  if (( mode & 2 )); then printf 'everyone %s' "$uid"
+  elif (( (mode & 077) == 0 )); then printf 'me %s' "$uid"
+  else printf 'read %s' "$uid"; fi
+}
+
+# The data disks karchy keeps mounted (/etc/fstab), as JSON: where, who can
+# use each and whose it is. A mounted one says so itself; NTFS, exFAT and
+# FAT also say it in their options when they aren't mounted.
+kept_disks() {
+  local source mount fstype options access uid umask
+  while read -r source mount fstype options _; do
+    [[ $source == UUID=* ]] || continue
+    access="" uid=""
+    if mountpoint -q -- "$mount" 2>/dev/null; then
+      read -r access uid < <(folder_access "$mount") || true
+    elif [[ $fstype == ntfs3 || $fstype == exfat || $fstype == vfat ]]; then
+      uid=$(sed -n 's/.*[,]uid=\([0-9]*\).*/\1/p' <<<",$options")
+      umask=$(sed -n 's/.*[,]umask=\([0-7]*\).*/\1/p' <<<",$options")
+      case $umask in
+        "") access="read" ;;
+        *[!0]*) [[ $umask =~ 77$ ]] && access=me || access="read" ;;
+        *) access=everyone ;;
+      esac
+    fi
+    jq -n -c --arg uuid "${source#UUID=}" --arg mount "$mount" --arg access "$access" \
+      --arg owner "$([[ -z $uid ]] || person_name "$uid")" --argjson mine "$([[ $uid == "$(id -u)" ]] && echo true || echo false)" \
+      '{uuid: $uuid, mount: $mount, access: $access, owner: $owner, mine: $mine}'
+  done < <({ grep -F "$DISK_MARKER" "$FSTAB" 2>/dev/null || true; } | grep -v '^[[:space:]]*#') | jq -s -c .
 }
 
 # What each mounted btrfs filesystem has on the disk, by UUID: the bytes its
@@ -193,6 +257,7 @@ STATUS_FILTER='
   ($measurement | if . == null then {filesystems: []} else . end) as $m
   | {
       measurement: {time: ($measurement.time // null), seconds: ($measurement.seconds // null), running: $running, available: $available},
+      administrator: $administrator,
       disks: [
         .blockdevices[]
         | select(.type == "disk" and (.size // 0) > 0 and (.name | test("^(zram|loop|ram|nbd)") | not))
@@ -217,6 +282,11 @@ STATUS_FILTER='
                          elif .fstype == "swap" then "swap"
                          else "data" end),
                   kept: ($kept | map(select(.uuid == $volume.uuid)) | first | .mount // ""),
+                  # Who can use a kept disk: "everyone", "me", "read" (its
+                  # owner writes, the rest read) or "" (not known: not mounted).
+                  access: ($kept | map(select(.uuid == $volume.uuid)) | first | .access // ""),
+                  accessOwner: ($kept | map(select(.uuid == $volume.uuid)) | first | .owner // ""),
+                  accessMine: ($kept | map(select(.uuid == $volume.uuid)) | first | .mine // false),
                   keepable: (($keepable | index($volume.path)) != null),
                   writable: (.mounts | map(select(. as $p | $writable | index($p) != null)) | first // ""),
                   onDisk: (if .fstype == "btrfs" and .uuid != null then ($btrfs[.uuid] // null) else null end),
@@ -230,14 +300,14 @@ STATUS_FILTER='
     }'
 
 status() {
-  local devices kept keepable writable running=false available=false mount
+  local devices kept keepable writable running=false available=false administrator=false mount
   # lsblk asks each mounted filesystem on a block device for its space; none
   # of those is a network share, but a failing disk shouldn't hold the page.
   devices=$(timeout 10 lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,ROTA,RM,HOTPLUG,FSTYPE,LABEL,UUID,PARTTYPE,PARTTYPENAME,PARTLABEL,MOUNTPOINTS,FSSIZE,FSUSED,FSAVAIL) ||
     fail "The disks could not be read (lsblk)."
 
-  kept=$({ grep -F "$DISK_MARKER" "$FSTAB" 2>/dev/null || true; } | awk '$1 ~ /^UUID=/ { print substr($1, 6) "\t" $2 }' |
-    jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {uuid: .[0], mount: .[1]})')
+  kept=$(kept_disks)
+  if id -nG | tr ' ' '\n' | grep -qx wheel; then administrator=true; fi
   keepable=$({ karchy-disk-fstab list 2>/dev/null || true; } | cut -f1 | jq -R -s -c 'split("\n") | map(select(. != ""))')
   # Where a speed test could write its files.
   writable=$(jq -r '.. | objects | select(.fstype != null) | (.mountpoints // [])[] | select(. != null and startswith("/"))' <<<"$devices" |
@@ -249,7 +319,7 @@ status() {
 
   jq -c --argjson measurement "$(measurement)" --argjson warnings "$(warnings)" --argjson kept "$kept" \
     --argjson keepable "$keepable" --argjson writable "$writable" --argjson running "$running" \
-    --argjson available "$available" --argjson btrfs "$(btrfs_on_disk)" "$STATUS_FILTER" <<<"$devices"
+    --argjson available "$available" --argjson administrator "$administrator" --argjson btrfs "$(btrfs_on_disk)" "$STATUS_FILTER" <<<"$devices"
 }
 
 # The space figures alone, by filesystem UUID, for the page's live numbers.
@@ -336,19 +406,27 @@ mounted_types() {
 
 dir=""
 shares() {
-  local -a sources=() targets=() states=() results=()
-  local source target types i tries line
-  while read -r source target _; do
+  local -a sources=() targets=() states=() results=() keepers=() modes=()
+  local source target options types i tries line admin=false
+  ! id -nG | tr ' ' '\n' | grep -qx wheel || admin=true
+  while read -r source target _ options _; do
     [[ -n $target ]] || continue
     sources+=("$(fstab_unescape "$source")")
     targets+=("$(fstab_unescape "$target")")
+    # Whose it is and who can use it are in the line (D-203): the keeper's
+    # user number, and the mode every folder on the share gets.
+    keepers+=("$(sed -n 's/.*,uid=\([0-9]*\).*/\1/p' <<<",$options")")
+    modes+=("$(sed -n 's/.*,dir_mode=\([0-7]*\).*/\1/p' <<<",$options")")
   done < <({ grep -F "$SHARE_MARKER" "$FSTAB" 2>/dev/null || true; } | grep -v '^[[:space:]]*#')
 
   dir=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/karchy-storage-shares.XXXXXX")
   trap 'rm -rf "$dir"' EXIT
   for i in "${!targets[@]}"; do
     types=$(mounted_types "${targets[i]}")
-    if grep -qvx 'autofs' <<<"${types:-autofs}"; then
+    if [[ ${keepers[i]} != "$(id -u)" && ${modes[i]} == *00 ]]; then
+      # Someone else's, for them only: this person can't ask it anything.
+      states+=("private")
+    elif grep -qvx 'autofs' <<<"${types:-autofs}"; then
       # Connected. Asking for its space waits on the server, so it is asked
       # in a process of its own that this one never waits for: with the
       # server gone the question can hang for minutes.
@@ -385,9 +463,16 @@ shares() {
         states[i]=unreachable
       fi
     fi
-    results+=("$(jq -n -c --arg source "${sources[i]}" --arg target "${targets[i]}" --arg state "${states[i]}" --arg space "$line" '
+    local access=me mine=false
+    # No mode in the line: a share kept before D-203 whose migration hasn't
+    # run yet. Everyone can read it until it has.
+    case ${modes[i]} in *7) access=everyone ;; "") access="read" ;; esac
+    [[ ${keepers[i]} != "$(id -u)" ]] || mine=true
+    results+=("$(jq -n -c --arg source "${sources[i]}" --arg target "${targets[i]}" --arg state "${states[i]}" --arg space "$line" \
+      --arg access "$access" --arg keeper "$([[ -z ${keepers[i]} ]] || person_name "${keepers[i]}")" \
+      --argjson mine "$mine" --argjson manage "$([[ $mine == true || $admin == true ]] && echo true || echo false)" '
       ($space | split(" ") | map(tonumber? // 0)) as $s
-      | {source: $source, target: $target, state: $state}
+      | {source: $source, target: $target, state: $state, access: $access, keeper: $keeper, mine: $mine, manage: $manage}
         + (if $state == "connected" then {size: ($s[0] * $s[1]), avail: ($s[0] * $s[2])} else {} end)')")
   done
   if ((${#results[@]})); then printf '%s\n' "${results[@]}" | jq -s -c .; else echo '[]'; fi
@@ -532,6 +617,39 @@ unlock() {
   udisksctl mount -b "$clear"
 }
 
+# Who can use a kept disk or share. The helper judges the request as you
+# first, so a refusal says why without a password dialog; pkexec exits 126
+# when the dialog is closed and 127 when the request isn't authorized.
+kept_change() {
+  local out code=0
+  [[ -x $KEPT_HELPER ]] || fail "$KEPT_HELPER is missing; update karchy-settings."
+  out=$("$KEPT_HELPER" check "$@" 2>&1 >/dev/null) || fail "${out#kept-storage: }"
+  out=$(pkexec "$KEPT_HELPER" "$@" 2>&1 >/dev/null) || code=$?
+  case $code in
+    0) ;;
+    126 | 127) fail "Not changed: the password prompt was closed or the request was refused." ;;
+    *)
+      out=$(tail -n 1 <<<"${out:-The request failed.}")
+      fail "${out#kept-storage: }"
+      ;;
+  esac
+}
+
+disk_access() {
+  local device mount
+  device=$(device_arg "${1:-}")
+  [[ ${2:-} == everyone || ${2:-} == me ]] || usage
+  mount=$({ grep -F "$DISK_MARKER" "$FSTAB" 2>/dev/null || true; } |
+    awk -v source="UUID=$(lsblk -dno UUID "$device")" '$1 == source { print $2 }' | head -n 1)
+  [[ -n $mount ]] || fail "$device is not a disk karchy keeps mounted."
+  kept_change disk-access "$mount" "$2"
+}
+
+share_access() {
+  [[ ${1:-} == /mnt/* && ( ${2:-} == everyone || ${2:-} == me ) ]] || usage
+  kept_change share-access "$1" "$2"
+}
+
 # Keep an internal data disk mounted. karchy-disk-keep takes one that is not
 # mounted, so one the file manager mounted is unmounted first.
 keep() {
@@ -610,6 +728,8 @@ case "${1:-}" in
   eject) (( $# == 2 )) || usage; eject "$2" ;;
   unlock) (( $# == 2 )) || usage; unlock "$2" ;;
   keep) (( $# == 2 )) || usage; keep "$2" ;;
+  disk-access) (( $# == 3 )) || usage; disk_access "$2" "$3" ;;
+  share-access) (( $# == 3 )) || usage; share_access "$2" "$3" ;;
   check) (( $# == 2 )) || usage; check "$2" ;;
   watch) (( $# == 1 )) || usage; watch ;;
   *) usage ;;
