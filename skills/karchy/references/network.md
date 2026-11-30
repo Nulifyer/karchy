@@ -59,10 +59,11 @@ On a network that is not trusted, karchy applies its own DNS to the live connect
 
 ## Saved networks and Wi-Fi
 
-- `karchy-network-profile set <uuid> <setting> <value...>` changes a saved network without a password: `autoconnect`, `metered`, `band`, `private-address`, `ip auto`, `ip manual <address/prefix> <gateway> [dns...]`. Exit 2 means the value was refused and nothing changed.
+- `karchy-network-profile set <uuid> <setting> <value...>` changes a saved network without a password (for a standard user: a network of their own; one saved for everyone asks for an administrator): `autoconnect`, `metered`, `band`, `private-address`, `ip auto`, `ip manual <address/prefix> <gateway> [dns...]`. Exit 2 means the value was refused and nothing changed.
 - A change to IP settings or the private address reconnects a network in use. Tell the user first when they work over that connection.
 - `karchy-network-profile forget <uuid>` deletes a saved network and its password.
-- `karchy-network-profile join-hidden <ssid> open|wpa` reads the password from stdin. Never put a Wi-Fi password on a command line.
+- `karchy-network-profile join <ssid> open|owe|wpa|sae|eap [identity [domain]]` joins a network that isn't saved yet, and `join-hidden <ssid> open|wpa` one that doesn't announce its name. Both read the password from stdin and print the new profile's UUID. Never put a Wi-Fi password on a command line. Exit 3 means the network refused the password; exit 2 another refusal, with one sentence on stderr.
+- Who a joined network is saved for depends on who joins it (`karchy-network-profile owner` prints `everyone` or `me`). An administrator's join is saved for everyone on the computer and connects before anyone signs in. A standard user's join needs no administrator: the network is saved for that person alone, other people don't see it, its password is in their login keyring (see `karchy-keyring`), and it connects once they sign in. `karchy-network-agent.service` (a user service) hands NetworkManager those passwords; if such a network asks for its password at every sign-in, check `systemctl --user status karchy-network-agent` and `karchy-keyring status` (a locked keyring holds the password only until sign-out). Do not move a password into or out of the keyring by hand.
 - `karchy network band [auto|2.4|5|6]` pins the Wi-Fi band for the active connection.
 - `karchy-network-country set <XX|auto>` sets the Wi-Fi country. It asks for a password through polkit. Without a country, 6 GHz stays off.
 - `karchy-restart-wifi` unblocks and restarts Wi-Fi.

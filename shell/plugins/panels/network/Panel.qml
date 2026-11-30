@@ -364,6 +364,7 @@ Panel {
   onOpenedChanged: {
     if (opened) {
       refresh(true)
+      ownerProc.running = true
       selectedIndex = wifiNetworks.length > 0 ? 0 : -1
       wifiActionFocused = false
       focusSection = openingSection()
@@ -1174,29 +1175,63 @@ Panel {
     else if (actionKind === "forget" && !network.known && !network.stateChanging) clearNetworkAction()
   }
 
+  // Who a network joined now is saved for (D-202): everyone on this computer
+  // when an administrator joins it, the person alone when a standard user
+  // does, with the password in their keyring. NetworkManager lets anyone save
+  // a network of their own, so a standard user's join asks for no
+  // administrator; karchy-network-profile makes that profile, since
+  // Quickshell's connect calls only make ones for everyone. Read when the
+  // panel opens: an account's type can change while the shell runs.
+  property bool privateJoins: false
+
+  Process {
+    id: ownerProc
+    command: ["karchy-network-profile", "owner"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.privateJoins = text.trim() === "me"
+    }
+  }
+
   function connectDirectly(ssid) {
-    runNetworkAction("connect", networkForSsid(ssid), function(network) { network.connect() })
+    runNetworkAction("connect", networkForSsid(ssid), function(network) {
+      if (root.privateJoins && !network.known)
+        root.join(network, network.security === WifiSecurityType.Owe ? "owe" : "open", "", "", "")
+      else network.connect()
+    })
   }
 
   function connectWithPassphrase(ssid, passphrase) {
-    runNetworkAction("connect", networkForSsid(ssid), function(network) { network.connectWithPsk(passphrase) })
+    runNetworkAction("connect", networkForSsid(ssid), function(network) {
+      if (root.privateJoins) root.join(network, network.security === WifiSecurityType.Sae ? "sae" : "wpa", "", "", passphrase)
+      else network.connectWithPsk(passphrase)
+    })
   }
 
   // `domain` empty means the person chose to connect without checking the
   // server; the prompt allows that only behind its warning.
   function connectEnterprise(ssid, identity, domain, passphrase) {
     runNetworkAction("connect", networkForSsid(ssid), function(network) {
-      enterpriseConnect.secret = passphrase
-      enterpriseConnect.ssid = ssid
-      enterpriseConnect.command = ["bash", "-c", Model.enterpriseConnectScript, "nmcli-eap", ssid, identity, domain]
-      enterpriseConnect.running = true
+      root.join(network, "eap", identity, domain, passphrase)
     })
   }
 
-  // Creates and activates the 802.1X profile (see Model.enterpriseConnectScript).
-  // The password goes over stdin, never argv.
+  function join(network, security, identity, domain, passphrase) {
+    // A join that outlived the panel's own timeout is still tidying up.
+    if (joinProc.running) {
+      failNetworkAction(network, undefined)
+      return
+    }
+    joinProc.secret = passphrase
+    joinProc.ssid = network.name || ""
+    joinProc.command = ["karchy-network-profile", "join", joinProc.ssid, security, identity, domain]
+    joinProc.running = true
+  }
+
+  // Creates and activates the profile (karchy-network-profile join). The
+  // password goes over stdin, never argv.
   Process {
-    id: enterpriseConnect
+    id: joinProc
     property string secret: ""
     property string ssid: ""
     stdinEnabled: true
@@ -1207,13 +1242,11 @@ Panel {
     // NetworkManager's own failure signal usually lands first; this catches a
     // profile nmcli refused before activation, or a failed sign-in the
     // network reported no reason for, instead of waiting out the timeout.
-    // nmcli only says "Secrets were required" when the credentials (or the
-    // server's certificate) were refused.
-    stderr: StdioCollector { id: enterpriseStderr; waitForEnd: true }
+    // Exit 3: the password (or, on work Wi-Fi, the sign-in or the server's
+    // certificate) was refused.
     onExited: function(exitCode) {
       if (exitCode === 0) return
-      var refused = /Secrets were required|802\.1X supplicant/.test(enterpriseStderr.text)
-      root.failNetworkAction(root.networkForSsid(ssid), refused ? ConnectionFailReason.NoSecrets : undefined)
+      root.failNetworkAction(root.networkForSsid(ssid), exitCode === 3 ? ConnectionFailReason.NoSecrets : undefined)
     }
   }
 
@@ -1237,7 +1270,10 @@ Panel {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  Component.onCompleted: refresh()
+  Component.onCompleted: {
+    refresh()
+    ownerProc.running = true
+  }
 
   // Pulls everything we want about the active route's interface in one shot.
   Process {

@@ -2,13 +2,14 @@
 
 # karchy:summary=List and change saved Wi-Fi and Ethernet networks (Settings › Network)
 # karchy:group=network
-# karchy:args=list [--json] | set <uuid> <setting> <value...> | forget <uuid> | join-hidden <ssid> open|wpa
+# karchy:args=list [--json] | set <uuid> <setting> <value...> | forget <uuid> | join <ssid> open|owe|wpa|sae|eap [identity [domain]] | join-hidden <ssid> open|wpa | owner
 # karchy:examples=karchy network profile list | karchy network profile set <uuid> metered yes
 # karchy:hidden=true
 
 # Every change goes through nmcli: NetworkManager's polkit rule lets local
-# members of wheel change saved networks without a password. No file is
-# written here. Settings:
+# members of wheel change saved networks without a password, and anyone
+# change a network that is theirs alone (a standard user's joins, D-202; see
+# private_to below). No file is written here. Settings:
 #   autoconnect yes|no          Connect automatically
 #   metered yes|no              Metered: apps are asked to hold back on it
 #   band auto|2.4|5|6           Wi-Fi band (on the network in use through
@@ -20,10 +21,12 @@
 #   ip manual <address/prefix> <gateway> [dns...]
 #                               fixed IPv4 settings, checked before saving
 # A change that only applies on connecting (IP settings, the private address)
-# reconnects the network when it is in use. join-hidden reads the password
-# from stdin, never from the command line, where every user could read it.
+# reconnects the network when it is in use. join and join-hidden read the
+# password from stdin, never from the command line, where every user could
+# read it, and print the new profile's UUID.
 #
 # Exit 2 with one sentence on stderr: the value was refused, nothing changed.
+# Exit 3 from a join: the network refused the password.
 
 set -euo pipefail
 
@@ -181,32 +184,114 @@ set_setting() {
   esac
 }
 
-# A network that doesn't announce its name. The password arrives on stdin and
-# reaches nmcli through its editor's stdin, never argv. The profile is created
-# with autoconnect off and gets it once connected, so NetworkManager doesn't
-# try it before the password is in.
-join_hidden() {
-  local ssid=$1 security=$2 uuid pw=""
+# Who a newly joined network is saved for (D-202). An administrator's is for
+# everyone on this computer, password included, in NetworkManager's own file:
+# it connects before anyone signs in. A standard user's is theirs alone
+# (connection.permissions), which NetworkManager lets them save and change
+# without an administrator, and its password is theirs too: agent-owned
+# (flags 1), so NetworkManager keeps none of it and karchy-network-agent puts
+# it in their login keyring. It connects once they sign in. Prints the name of
+# the person a new network is private to, or nothing for an administrator.
+# Membership is read from the group database, as polkit reads it.
+private_to() {
+  local me
+  me=$(id -un)
+  [[ " $(id -Gn "$me") " == *" wheel "* ]] || echo "$me"
+}
+
+# The person's own saved profile for a Wi-Fi name, when they have one: a
+# password that stopped working is typed into it instead of a second profile.
+own_profile() {
+  local ssid=$1 me=$2 uuid type
+  while IFS=: read -r uuid type; do
+    [[ $type == "802-11-wireless" ]] || continue
+    [[ $(nmcli -e no -g 802-11-wireless.ssid connection show uuid "$uuid" 2>/dev/null) == "$ssid" ]] || continue
+    [[ ",$(nmcli -e no -g connection.permissions connection show uuid "$uuid" 2>/dev/null)," == *",user:$me,"* ]] || continue
+    echo "$uuid"
+    return
+  done < <(nmcli -t -e no -f UUID,TYPE connection show 2>/dev/null)
+}
+
+# Joins a Wi-Fi network that isn't saved yet. The password arrives on stdin
+# and reaches nmcli through its editor's stdin, never argv, where every user
+# could read it. The profile is created with autoconnect off and gets it once
+# connected, so NetworkManager doesn't try it before the password is in; a
+# profile made here is removed again when the join fails. Security:
+#   open | owe   no password
+#   wpa | sae    a password (WPA/WPA2 Personal, also where WPA3 is offered
+#                next to it; sae is WPA3 Personal alone)
+#   eap          work or school Wi-Fi (PEAP, MSCHAPv2): <identity>, and the
+#                <domain> the server's certificate must be issued for. With a
+#                domain the certificate must also chain to a CA the system
+#                trusts, so a fake access point with the same name can't
+#                collect the password; an empty domain skips the check.
+# Exit 3: the network refused the password (or the sign-in).
+join() {
+  local hidden=$1 ssid=$2 security=$3 identity=${4:-} domain=${5:-}
+  local uuid="" pw="" me secret="" created="" output
   [[ -n $ssid ]] || refuse "Enter the network's name."
   (( ${#ssid} <= 32 )) || refuse "A Wi-Fi name is at most 32 characters."
   case $security in
-    open) ;;
+    open | owe) ;;
     wpa)
       IFS= read -r pw || true
       (( ${#pw} >= 8 && ${#pw} <= 63 )) || refuse "A Wi-Fi password has 8 to 63 characters."
+      secret=802-11-wireless-security.psk
       ;;
-    *) refuse "Security is open or wpa." ;;
+    sae)
+      IFS= read -r pw || true
+      [[ -n $pw ]] || refuse "Enter the network's password."
+      secret=802-11-wireless-security.psk
+      ;;
+    eap)
+      IFS= read -r pw || true
+      [[ -n $identity ]] || refuse "Enter your identity for this network."
+      secret=802-1x.password
+      ;;
+    *) refuse "Security is open, owe, wpa, sae or eap." ;;
   esac
-  uuid=$(uuidgen)
-  local args=(type wifi con-name "$ssid" ssid "$ssid" connection.uuid "$uuid" 802-11-wireless.hidden yes connection.autoconnect no)
-  [[ $security == "wpa" ]] && args+=(wifi-sec.key-mgmt wpa-psk)
-  nmcli connection add "${args[@]}" >/dev/null
-  if [[ $security == "wpa" ]]; then
-    printf 'set 802-11-wireless-security.psk %s\nsave\nquit\n' "$pw" | nmcli connection edit uuid "$uuid" >/dev/null 2>&1
+
+  me=$(private_to)
+  if [[ -n $me && -n $secret ]]; then
+    # Whoever keeps the password has to be there before it is typed in.
+    systemctl --user start karchy-network-agent.service 2>/dev/null ||
+      refuse "Couldn't join $ssid: the service that keeps your Wi-Fi passwords didn't start. Sign out and back in, then try again."
+    uuid=$(own_profile "$ssid" "$me")
   fi
-  if ! nmcli connection up uuid "$uuid" >/dev/null 2>&1; then
-    nmcli connection delete uuid "$uuid" >/dev/null 2>&1 || true
-    refuse "Couldn't join $ssid. Check the name and the password, and that the network is in range."
+
+  if [[ -z $uuid ]]; then
+    uuid=$(uuidgen)
+    created=1
+    local args=(type wifi con-name "$ssid" ssid "$ssid" connection.uuid "$uuid" connection.autoconnect no)
+    [[ $hidden == no ]] || args+=(802-11-wireless.hidden yes)
+    [[ -z $me ]] || args+=(connection.permissions "user:$me")
+    case $security in
+      owe) args+=(wifi-sec.key-mgmt owe) ;;
+      wpa) args+=(wifi-sec.key-mgmt wpa-psk) ;;
+      sae) args+=(wifi-sec.key-mgmt sae) ;;
+      eap)
+        args+=(wifi-sec.key-mgmt wpa-eap 802-1x.eap peap 802-1x.phase2-auth mschapv2
+          802-1x.identity "$identity" 802-1x.auth-timeout 8)
+        [[ -z $domain ]] || args+=(802-1x.system-ca-certs yes 802-1x.domain-suffix-match "$domain")
+        ;;
+    esac
+    [[ -z $me || -z $secret ]] || args+=("$secret-flags" 1)
+    nmcli connection add "${args[@]}" >/dev/null || refuse "Couldn't save $ssid."
+  fi
+  if [[ -n $secret ]]; then
+    printf 'set %s %s\nsave\nquit\n' "$secret" "$pw" | nmcli connection edit uuid "$uuid" >/dev/null 2>&1 || true
+  fi
+  if ! output=$(nmcli connection up uuid "$uuid" 2>&1 >/dev/null); then
+    [[ -z $created ]] || nmcli connection delete uuid "$uuid" >/dev/null 2>&1 || true
+    # nmcli only says "Secrets were required" when the password (or, on work
+    # Wi-Fi, the sign-in or the server's certificate) was refused.
+    if [[ -n $secret && $output =~ Secrets\ were\ required|802\.1X\ supplicant ]]; then
+      if [[ $hidden == no ]]; then echo "Wrong password. Check it and try again." >&2
+      else echo "Couldn't join $ssid. Check the name and the password." >&2; fi
+      exit 3
+    fi
+    [[ $hidden == no ]] || refuse "Couldn't join $ssid. Check the name and the password, and that the network is in range."
+    refuse "Couldn't connect to $ssid. Try again."
   fi
   nmcli connection modify uuid "$uuid" connection.autoconnect yes
   echo "$uuid"
@@ -227,6 +312,14 @@ case "${1:-}" in
     check_uuid "${2:-}"
     nmcli connection delete uuid "$2" >/dev/null
     ;;
-  join-hidden) join_hidden "${2:-}" "${3:-}" ;;
+  join) join no "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
+  join-hidden)
+    [[ ${3:-} =~ ^(open|wpa)$ ]] || refuse "Security is open or wpa."
+    join yes "${2:-}" "$3"
+    ;;
+  owner)
+    # Who a network joined now would be saved for: "everyone" or "me".
+    if [[ -n $(private_to) ]]; then echo me; else echo everyone; fi
+    ;;
   *) sed -n 's/^# karchy:args=/Usage: karchy-network-profile /p' "$0" >&2; exit 1 ;;
 esac

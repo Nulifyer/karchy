@@ -687,28 +687,6 @@ function identityRealm(identity) {
   return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(realm) ? realm : ""
 }
 
-// The password arrives on stdin and reaches nmcli through the scriptable
-// `connection edit` editor -- argv is world-readable in /proc, so the secret
-// must never be an argument (printf is a bash builtin, so no process spawns
-// with it either). $1 is the SSID, $2 the identity, $3 the domain the
-// server's certificate must be issued for. With a domain the certificate must
-// also chain to a CA the system trusts, so a fake access point with the same
-// name can't collect the password. An empty $3 skips the check; the panel
-// only passes one after the person chose that behind a warning. The profile
-// is created with autoconnect off and gets it once it connected: otherwise
-// NetworkManager starts it the moment it exists, before the password is in,
-// and that attempt fails with "no secrets" while the real one is starting.
-var enterpriseConnectScript =
-  "u=$(uuidgen); IFS= read -r pw; verify=();" +
-  " [ -n \"$3\" ] && verify=(802-1x.system-ca-certs yes 802-1x.domain-suffix-match \"$3\");" +
-  " nmcli connection add type wifi con-name \"$1\" ssid \"$1\" connection.uuid \"$u\"" +
-  " wifi-sec.key-mgmt wpa-eap 802-1x.eap peap 802-1x.phase2-auth mschapv2" +
-  " 802-1x.identity \"$2\" \"${verify[@]}\" 802-1x.auth-timeout 8 connection.autoconnect no >/dev/null" +
-  " && printf 'set 802-1x.password %s\\nsave\\nquit\\n' \"$pw\" | nmcli connection edit uuid \"$u\" >/dev/null" +
-  " && nmcli connection up uuid \"$u\"" +
-  " && { nmcli connection modify uuid \"$u\" connection.autoconnect yes; true; }" +
-  " || { nmcli connection delete uuid \"$u\" >/dev/null 2>&1; false; }"
-
 // What went wrong, as one of a few kinds the prompt can explain: "password"
 // (refused or missing credentials), "lost", "disconnected", "failed"; the
 // panel's own timeout adds "timeout".
@@ -806,7 +784,6 @@ if (typeof module !== "undefined") {
     requiresCredentials: requiresCredentials,
     canForgetNetwork: canForgetNetwork,
     identityRealm: identityRealm,
-    enterpriseConnectScript: enterpriseConnectScript,
     networkFailureKind: networkFailureKind,
     promptFailureMessage: promptFailureMessage,
     networkFailureReason: networkFailureReason,
