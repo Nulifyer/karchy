@@ -1,0 +1,61 @@
+#!/bin/bash
+
+# karchy:summary=Lock the screen when logind asks, or when this session stops being the one on screen
+# karchy:args=[--locked-hint true|false]
+# karchy:group=system
+# karchy:hidden=true
+
+# Two people can each have a desktop on one computer (one on a second
+# console). Windows locks a session that someone switches away from; so does
+# karchy (D-198): this watches logind's signals for this session and locks
+# the screen (karchy-system-lock) when
+#   - logind asks it to lock (`loginctl lock-session`, `lock-sessions`), or
+#   - the session stops being the active one: Ctrl+Alt+F<n> to another
+#     console or another person's desktop.
+# It reacts to logind's D-Bus signals (gdbus monitor), never polls. Run by
+# karchy-session-lock-watch.service in each session.
+#
+# --locked-hint true|false tells logind whether the session is locked (its
+# LockedHint), for `loginctl` and other programs; the lock screen sets it
+# when it locks and unlocks.
+
+set -euo pipefail
+
+# This session's object in logind. A user service is outside the session's
+# processes, so logind is asked for the session by id: the session's own id
+# when the service has it, else the user's graphical session.
+session_path() {
+  local id=${XDG_SESSION_ID:-}
+  if [[ -z $id || $(loginctl show-session "$id" -p User --value 2>/dev/null) != "$UID" ]]; then
+    id=$(loginctl show-user "$UID" -p Display --value 2>/dev/null || true)
+  fi
+  [[ -n $id ]] || return 1
+  busctl call org.freedesktop.login1 /org/freedesktop/login1 org.freedesktop.login1.Manager GetSession s "$id" 2>/dev/null |
+    sed -n 's/^o "\(.*\)"$/\1/p'
+}
+
+path=$(session_path) || true
+[[ -n $path ]] || { echo "karchy-session-lock-watch: no logind session for $USER" >&2; exit 1; }
+
+if [[ ${1:-} == --locked-hint ]]; then
+  [[ ${2:-} == true || ${2:-} == false ]] || { echo "Usage: karchy-session-lock-watch --locked-hint true|false" >&2; exit 2; }
+  exec busctl call org.freedesktop.login1 "$path" org.freedesktop.login1.Session SetLockedHint b "$2"
+fi
+(($# == 0)) || { echo "Usage: karchy-session-lock-watch [--locked-hint true|false]" >&2; exit 2; }
+
+lock() {
+  echo "locking: $1"
+  karchy-system-lock || echo "karchy-session-lock-watch: the lock failed" >&2
+}
+
+# One line per signal, such as
+#   /org/freedesktop/login1/session/_32: org.freedesktop.login1.Session.Lock ()
+#   /org/freedesktop/login1/session/_32: org.freedesktop.DBus.Properties.PropertiesChanged ('org.freedesktop.login1.Session', {'Active': <false>}, @as [])
+# The read ends, and so does this (the service starts it again), when the
+# system bus goes away.
+while IFS= read -r line; do
+  case $line in
+    *": org.freedesktop.login1.Session.Lock ()"*) lock "logind asked" ;;
+    *"PropertiesChanged ('org.freedesktop.login1.Session', {"*"'Active': <false>"*) lock "another session is on screen" ;;
+  esac
+done < <(exec gdbus monitor --system --dest org.freedesktop.login1 --object-path "$path")

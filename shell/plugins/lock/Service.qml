@@ -309,6 +309,18 @@ Item {
     return true
   }
 
+  // logind's LockedHint for this session follows the lock (D-198), for
+  // `loginctl` and anything else that asks whether the session is locked.
+  // One call at a time; the last state asked for is the one that stays.
+  property bool lockedHintSent: false
+  property bool lockedHintWanted: false
+  function setLockedHint(value) {
+    lockedHintWanted = value
+    if (lockedHintProc.running || lockedHintSent === value) return
+    lockedHintProc.value = value
+    lockedHintProc.running = true
+  }
+
   function finishUnlock() {
     if (!root.currentlyLocked()) return
 
@@ -321,6 +333,7 @@ Item {
     hideSaver()
     sessionLock.locked = false
     logEvent("unlocked")
+    setLockedHint(false)
     runWake()
   }
 
@@ -590,6 +603,7 @@ Item {
         root.pendingSessionLock = false
         sessionLockStabilizeTimer.stop()
         pendingSessionLockTimer.stop()
+        root.setLockedHint(true)
         root.startFingerprint()
       }
     }
@@ -610,6 +624,7 @@ Item {
         sessionLockStabilizeTimer.stop()
         pendingSessionLockTimer.stop()
         root.resetAuthenticationState()
+        root.setLockedHint(false)
         root.runWake()
       }
     }
@@ -884,6 +899,17 @@ Item {
       // A lock taken while this was in flight is this shell's own.
       root.strandedLock = exitCode === 0 && !root.currentlyLocked()
       root.recoverStrandedLock()
+    }
+  }
+
+  Process {
+    id: lockedHintProc
+    property bool value: false
+    command: ["karchy-session-lock-watch", "--locked-hint", value ? "true" : "false"]
+    onExited: function(exitCode) {
+      if (exitCode !== 0) return
+      root.lockedHintSent = value
+      if (root.lockedHintWanted !== value) root.setLockedHint(root.lockedHintWanted)
     }
   }
 

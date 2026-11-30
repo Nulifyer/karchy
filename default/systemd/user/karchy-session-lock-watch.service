@@ -1,0 +1,19 @@
+# karchy: lock the screen when logind asks, or when someone switches from
+# this session to another console or another person's desktop
+# (karchy-session-lock-watch, D-198). It calls into the running shell, so it
+# waits for UWSM to have imported KARCHY_PATH and WAYLAND_DISPLAY, as
+# karchy-sleep-lock.service does.
+[Unit]
+Description=Lock the screen when you switch away
+After=dbus.socket wayland-session-waitenv.service
+Requires=dbus.socket
+PartOf=graphical-session.target
+ConditionUser=!@system
+ConditionEnvironment=KARCHY_PATH
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/karchy-session-lock-watch
+Restart=always
+RestartSec=2
