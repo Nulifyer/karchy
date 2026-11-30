@@ -59,7 +59,7 @@ test_root=${KARCHY_MIGRATE_TEST_ROOT:-}
 machine_migrations=$test_root/usr/share/karchy/migrations/machine
 machine_marks=$test_root/var/lib/karchy/migrations
 user_migrations="${KARCHY_PATH:-/usr/share/karchy}/migrations/user"
-user_marks="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/migrations"
+user_marks="${XDG_STATE_HOME:-${HOME:-~}/.local/state}/karchy/migrations"
 
 shipped() {
   [[ -d $1 ]] || return 0
