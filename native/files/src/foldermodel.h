@@ -30,6 +30,11 @@ class FolderModel : public QAbstractListModel {
   Q_PROPERTY(QString sortKey READ sortKey WRITE setSortKey NOTIFY arrangeChanged)
   Q_PROPERTY(bool sortDescending READ sortDescending WRITE setSortDescending NOTIFY arrangeChanged)
   Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY arrangeChanged)
+  // A picker's file type: [{ type: 0 glob | 1 MIME type, pattern }]; files
+  // that match none are left out (folders stay). Empty: every file.
+  Q_PROPERTY(QVariantList types READ types WRITE setTypes NOTIFY arrangeChanged)
+  // Folders only (a picker choosing a folder).
+  Q_PROPERTY(bool dirsOnly READ dirsOnly WRITE setDirsOnly NOTIFY arrangeChanged)
   // Not "" while the rows are the files under the folder whose names have
   // this in them, rather than the folder itself.
   Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
@@ -46,6 +51,20 @@ class FolderModel : public QAbstractListModel {
   Q_PROPERTY(int loadMs READ loadMs NOTIFY statusChanged)
 
 public:
+  // How the rows are picked and ordered, as a worker thread is handed them.
+  struct ArrangeOptions {
+    bool showHidden;
+    QString key;
+    bool desc;
+    QString filter;
+    bool trash;
+    // A picker's file type ([{ type: 0 glob | 1 MIME, pattern }], empty for
+    // every file) and its folder-only mode.
+    QVariantList types;
+    bool dirsOnly = false;
+    bool operator==(const ArrangeOptions &) const = default;
+  };
+
   enum Status { Idle, Loading, Ready, Failed, NeedsMount, NotFound };
   Q_ENUM(Status)
 
@@ -76,6 +95,10 @@ public:
   void setSortDescending(bool v);
   QString filter() const { return m_filter; }
   void setFilter(const QString &v);
+  QVariantList types() const { return m_types; }
+  void setTypes(const QVariantList &v);
+  bool dirsOnly() const { return m_dirsOnly; }
+  void setDirsOnly(bool v);
   QString search() const { return m_search; }
   void setSearch(const QString &v);
   bool searching() const { return m_searching; }
@@ -121,6 +144,7 @@ private:
   struct Arranged;
   void startRead(bool fresh);
   void startSearch();
+  ArrangeOptions options() const;
   void arrange();
   void applyReset(QVector<Entry> rows, quint64 generation);
   void applyDiff(QVector<Entry> rows);
@@ -137,6 +161,8 @@ private:
   QString m_sortKey = QStringLiteral("name");
   bool m_desc = false;
   QString m_filter;
+  QVariantList m_types;
+  bool m_dirsOnly = false;
   QString m_search;
   bool m_searching = false;
   bool m_searchLimited = false;

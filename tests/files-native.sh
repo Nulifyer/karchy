@@ -31,3 +31,13 @@ out=$(XDG_DATA_HOME="$t/data" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscree
   timeout 60 qml6 "$repo/tests/files-native/checks.qml" -- "$t" 2>&1 | grep -E "PASS|FAIL|TIMEOUT" | sed 's/^qml: //')
 echo "$out"
 [[ $out == *"ALL PASS"* ]]
+
+# FilePicker, the shell's side of Files as other apps' dialog (D-207), on a
+# private session bus: picker.qml holds it, picker-call.py calls it as
+# karchy-files-portal does.
+# shellcheck disable=SC2016 # $1 is the inner shell's
+picker=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$build/qml" timeout 60 \
+  dbus-run-session -- bash -c 'qml6 "$1/tests/files-native/picker.qml" >/dev/null 2>&1 & python3 "$1/tests/files-native/picker-call.py"' \
+  _ "$repo" 2>&1 | grep -E "PASS|FAIL")
+echo "$picker"
+[[ $picker == *"ALL PASS"* ]]

@@ -230,6 +230,72 @@ function driveGone(was, location, devices) {
   return !devices.some(function(d) { return d.path === was.path && d.state === "open" })
 }
 
+// ------------------------------------------------------------ the picker
+//
+// Files as another app's Open or Save dialog (D-207). A request (from
+// karchy-files-portal through FilePicker) is { id, kind: "open" | "save" |
+// "savefiles", title, app, multiple, directory, acceptLabel, filters,
+// currentFilter, currentName, currentFolder, currentFile, files, choices }.
+
+// What the dialog is: its title, its button, and whether it picks a folder.
+function pickerWords(request) {
+  var folder = !!request.directory || request.kind === "savefiles"
+  var saving = request.kind === "save" || request.kind === "savefiles"
+  var accept = request.acceptLabel ? String(request.acceptLabel).replace(/_/g, "") : ""
+  return {
+    folder: folder,
+    saving: request.kind === "save",
+    title: request.title || (request.kind === "save" ? "Save As" : folder ? "Select Folder" : "Open"),
+    accept: accept || (request.kind === "save" ? "Save" : request.kind === "savefiles" ? "Save here" : folder ? "Select Folder" : "Open"),
+    nameLabel: folder ? "Folder:" : "File name:",
+    multiple: !!request.multiple && !saving
+  }
+}
+
+// Where it opens: the folder the app asked for, the folder of the file it
+// saves over, where this app's dialog was last, or home.
+function pickerStart(request, remembered, home) {
+  if (request.currentFolder) return request.currentFolder
+  if (request.currentFile) {
+    var f = request.currentFile.replace(/\/+$/, "")
+    var cut = f.lastIndexOf("/")
+    if (cut > 0) return f.slice(0, cut)
+  }
+  return remembered || home
+}
+
+// The file name box for the files selected: one name, or each name quoted,
+// as Windows writes several.
+function pickerNameText(names) {
+  if (names.length === 0) return ""
+  if (names.length === 1) return names[0]
+  return names.map(function(n) { return "\"" + n + "\"" }).join(" ")
+}
+
+// The names typed or listed in the box: quoted ones, or the whole text.
+function pickerNames(text) {
+  var t = String(text || "").trim()
+  if (t === "") return []
+  var quoted = t.match(/"[^"]+"/g)
+  if (quoted && quoted.join(" ") === t.replace(/\s+(?=")/g, " ")) return quoted.map(function(q) { return q.slice(1, -1) })
+  return [t]
+}
+
+// A typed name as a location: an address or a path as it is ("~/x" too),
+// anything else inside the folder open now.
+function pickerTarget(location, typed) {
+  var t = String(typed || "").trim()
+  if (t === "") return ""
+  if (t.charAt(0) === "/" || t.charAt(0) === "~" || /^[a-z][a-z0-9+.-]*:\/\//.test(t) || t.indexOf("\\\\") === 0) return t
+  if (isRemote(location)) return location.replace(/\/+$/, "") + "/" + t.split("/").map(encodeURIComponent).join("/")
+  return (location === "/" ? "" : location.replace(/\/+$/, "")) + "/" + t
+}
+
+// The filter list as the type box shows it.
+function pickerFilterOptions(filters) {
+  return (filters || []).map(function(f, i) { return { value: String(i), label: f.name } })
+}
+
 // The status line of a search: how many it found, and whether it goes on.
 function searchText(count, searching, limited) {
   if (searching) return "Searching… " + (count === 1 ? "1 result" : number(count) + " results")
@@ -343,6 +409,8 @@ if (typeof module !== "undefined") {
     bookmarksText: bookmarksText, uriFor: uriFor, pinIndex: pinIndex, jobDetail: jobDetail, fileFacts: fileFacts,
     dropAction: dropAction, emptyState: emptyState, searchText: searchText, windowTitle: windowTitle, resultFolder: resultFolder,
     driveOf: driveOf, driveGone: driveGone,
+    pickerWords: pickerWords, pickerStart: pickerStart, pickerNameText: pickerNameText, pickerNames: pickerNames,
+    pickerTarget: pickerTarget, pickerFilterOptions: pickerFilterOptions,
     appActions: appActions, accessOf: accessOf, accessOptions: accessOptions, withAccess: withAccess,
     withRun: withRun, totalsText: totalsText, containsText: containsText, typeLine: typeLine, openAction: openAction
   }

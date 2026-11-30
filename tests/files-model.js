@@ -98,6 +98,37 @@ eq(M.driveGone(on, "/run/media/ann/PHOTOS", [system, stick]), false)
 // Left already: nothing to do.
 eq(M.driveGone(on, home, [system]), false)
 
+// Files as another app's dialog (D-207): its words follow the request.
+eq(M.pickerWords({ kind: "open", title: "Open Document" }).title, "Open Document")
+eq(M.pickerWords({ kind: "open" }).accept, "Open")
+eq(M.pickerWords({ kind: "open", multiple: true }).multiple, true)
+eq(M.pickerWords({ kind: "save" }), { folder: false, saving: true, title: "Save As", accept: "Save", nameLabel: "File name:", multiple: false })
+eq(M.pickerWords({ kind: "open", directory: true }).accept, "Select Folder")
+eq(M.pickerWords({ kind: "open", directory: true }).nameLabel, "Folder:")
+eq(M.pickerWords({ kind: "savefiles" }).folder, true)
+// An app's own label, without GTK's mnemonic underscore.
+eq(M.pickerWords({ kind: "open", acceptLabel: "_Import" }).accept, "Import")
+// Where it opens: the app's folder, the folder of the file it saves over,
+// where this app's dialog last was, or home.
+eq(M.pickerStart({ currentFolder: "/srv/photos" }, home + "/Pictures", home), "/srv/photos")
+eq(M.pickerStart({ currentFile: home + "/Documents/report.odt" }, "", home), home + "/Documents")
+eq(M.pickerStart({}, home + "/Pictures", home), home + "/Pictures")
+eq(M.pickerStart({}, "", home), home)
+// The file name box: several files quoted, as Windows writes them, and read back.
+eq(M.pickerNameText(["a.txt"]), "a.txt")
+eq(M.pickerNameText(["a.txt", "my notes.md"]), '"a.txt" "my notes.md"')
+eq(M.pickerNames('"a.txt" "my notes.md"'), ["a.txt", "my notes.md"])
+eq(M.pickerNames("  report final.pdf "), ["report final.pdf"])
+eq(M.pickerNames(""), [])
+// A typed name is in the folder open now; a path or an address is itself.
+eq(M.pickerTarget(home + "/Documents", "letter.odt"), home + "/Documents/letter.odt")
+eq(M.pickerTarget("/", "etc"), "/etc")
+eq(M.pickerTarget(home, "~/Downloads"), "~/Downloads")
+eq(M.pickerTarget(home, "/tmp/x"), "/tmp/x")
+eq(M.pickerTarget("smb://nas/media", "Films 2026"), "smb://nas/media/Films%202026")
+eq(M.pickerFilterOptions([{ name: "Images", rules: [] }, { name: "All files", rules: [] }]),
+  [{ value: "0", label: "Images" }, { value: "1", label: "All files" }])
+
 // The window's title follows its folder.
 eq(M.windowTitle(home + "/Documents", home), "Documents – Files")
 eq(M.windowTitle(home, home), "Home – Files")

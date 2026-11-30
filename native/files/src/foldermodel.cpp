@@ -1,6 +1,8 @@
 #include "foldermodel.h"
 
 #include <QCollator>
+#include <QMimeDatabase>
+#include <QRegularExpression>
 #include <QCoreApplication>
 #include <QElapsedTimer>
 #include <QMimeDatabase>
@@ -14,13 +16,43 @@
 
 namespace {
 
-struct Options {
-  bool showHidden;
-  QString key;
-  bool desc;
-  QString filter;
-  bool trash;
-  bool operator==(const Options &) const = default;
+using Options = FolderModel::ArrangeOptions;
+
+// A picker's type filter, ready to test files against: a file shows when a
+// rule matches its name (a glob, case ignored) or its type (that MIME type,
+// a type it is a kind of, so text/plain takes text/x-python too, or "image/*").
+struct TypeFilter {
+  QList<QRegularExpression> globs;
+  QStringList mimes;
+  QHash<QString, bool> seen;
+  QMimeDatabase db;
+
+  explicit TypeFilter(const QVariantList &rules) {
+    for (const auto &r : rules) {
+      const QVariantMap m = r.toMap();
+      const QString pattern = m.value("pattern").toString();
+      if (pattern.isEmpty()) continue;
+      if (m.value("type").toInt() == 1) mimes << pattern;
+      else globs << QRegularExpression(QRegularExpression::wildcardToRegularExpression(pattern),
+        QRegularExpression::CaseInsensitiveOption);
+    }
+  }
+  bool empty() const { return globs.isEmpty() && mimes.isEmpty(); }
+  bool matches(const Entry &e) {
+    for (const auto &g : globs)
+      if (g.match(e.name).hasMatch()) return true;
+    if (mimes.isEmpty()) return false;
+    auto it = seen.constFind(e.mime);
+    if (it != seen.constEnd()) return *it;
+    bool ok = false;
+    const QMimeType type = db.mimeTypeForName(e.mime);
+    for (const auto &m : mimes) {
+      if (m == "*/*" || m == e.mime || (m.endsWith("/*") && e.mime.startsWith(m.chopped(1)))
+          || (type.isValid() && type.inherits(m))) { ok = true; break; }
+    }
+    seen.insert(e.mime, ok);
+    return ok;
+  }
 };
 
 // Folders first, then the chosen key; names compare as people read them
@@ -29,9 +61,12 @@ QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hid
   QVector<Entry> rows;
   rows.reserve(all.size());
   int h = 0;
+  TypeFilter types(o.types);
   for (const auto &e : all) {
     if (e.hidden) ++h;
     if (e.hidden && !o.showHidden) continue;
+    if (o.dirsOnly && !e.isDir) continue;
+    if (!e.isDir && !types.empty() && !types.matches(e)) continue;
     if (!o.filter.isEmpty() && !e.name.contains(o.filter, Qt::CaseInsensitive)) continue;
     rows.push_back(e);
   }
@@ -196,7 +231,7 @@ void FolderModel::startRead(bool fresh) {
     setStatus(Loading);
   }
   const QString location = m_location;
-  const Options o{m_showHidden, m_sortKey, m_desc, m_filter, isTrash()};
+  const Options o = options();
   QPointer<FolderModel> self(this);
   QThreadPool::globalInstance()->start([self, location, o, cancel, generation, fresh] {
     QElapsedTimer t;
@@ -216,7 +251,7 @@ void FolderModel::startRead(bool fresh) {
       ++self->m_arrangeGeneration;
       // Sorted, filtered or hidden items switched while it was read: the
       // rows follow what is asked now.
-      const Options now{self->m_showHidden, self->m_sortKey, self->m_desc, self->m_filter, self->isTrash()};
+      const Options now = self->options();
       if (!(now == o)) rows = arrangeRows(*all, now, &hidden);
       self->m_loadMs = ms;
       self->m_hiddenCount = hidden;
@@ -320,7 +355,8 @@ void FolderModel::startSearch() {
           auto all = std::make_shared<QVector<Entry>>(*self->m_all);
           all->append(found);
           self->m_all = all;
-          const Options o{self->m_showHidden, self->m_sortKey, self->m_desc, self->m_filter, false};
+          Options o = self->options();
+          o.trash = false;
           int hidden = 0;
           self->applyDiff(arrangeRows(*all, o, &hidden));
           self->setStatus(Ready);
@@ -345,7 +381,7 @@ void FolderModel::startSearch() {
 void FolderModel::arrange() {
   if (!m_all) return;
   const auto all = m_all;
-  const Options o{m_showHidden, m_sortKey, m_desc, m_filter, isTrash()};
+  const Options o = options();
   // Its own count: arranging the rows already read must not cancel a read
   // or a search that is still going (their results are arranged as asked
   // when they come).
@@ -474,6 +510,24 @@ void FolderModel::setSortKey(const QString &v) {
 void FolderModel::setSortDescending(bool v) {
   if (v == m_desc) return;
   m_desc = v;
+  Q_EMIT arrangeChanged();
+  arrange();
+}
+
+Options FolderModel::options() const {
+  return Options{m_showHidden, m_sortKey, m_desc, m_filter, isTrash(), m_types, m_dirsOnly};
+}
+
+void FolderModel::setTypes(const QVariantList &v) {
+  if (v == m_types) return;
+  m_types = v;
+  Q_EMIT arrangeChanged();
+  arrange();
+}
+
+void FolderModel::setDirsOnly(bool v) {
+  if (v == m_dirsOnly) return;
+  m_dirsOnly = v;
   Q_EMIT arrangeChanged();
   arrange();
 }

@@ -101,6 +101,152 @@ Item {
     }
   }
 
+  // ------------------------------------------------------------ the picker
+
+  // Another app's Open or Save dialog (D-207): the request FilePicker brought
+  // (Model.js › the picker has its shape), or null for a Files window.
+  property var picker: null
+  readonly property bool picking: root.picker !== null
+  readonly property var pickerWords: root.picking ? Model.pickerWords(root.picker) : ({})
+  readonly property bool pickerSaving: root.picking && root.pickerWords.saving
+  readonly property bool pickerFolder: root.picking && root.pickerWords.folder
+  // The type chosen in the type box, an index into the request's filters.
+  property int pickerFilter: -1
+  // The app's own choices (a checkbox, or a list): id -> value.
+  property var pickerChoices: ({})
+  property string pickerError: ""
+  // The window opens under a title Hyprland's picker rule knows (it floats
+  // in front, as a dialog does); once placed it shows the app's title.
+  property bool pickerPlaced: false
+  readonly property string pickerMark: root.picking ? "Files picker " + root.picker.id : ""
+
+  function startPicker(request) {
+    root.picker = request
+    const filters = request.filters || []
+    root.pickerFilter = request.currentFilter >= 0 ? request.currentFilter : (filters.length ? 0 : -1)
+    const choices = {}
+    ;(request.choices || []).forEach(function(c) { choices[c.id] = c.value })
+    root.pickerChoices = choices
+    const remembered = root.viewState.pickerFolders ? root.viewState.pickerFolders[request.app || ""] : ""
+    root.go(Model.pickerStart(request, remembered, root.home))
+    nameField.text = request.kind === "save" ? (request.currentName || FileOps.nameOf(request.currentFile || "")) : ""
+  }
+
+  // The selection fills the file name box, as in Windows' dialogs.
+  function pickerFromSelection() {
+    if (!root.picking || nameField.activeFocus) return
+    const picked = folder.selectedEntries().filter(function(e) { return root.pickerFolder ? e.isDir : !e.isDir })
+    if (picked.length === 0) return
+    nameField.text = Model.pickerNameText(picked.map(function(e) { return e.name }))
+    root.pickerError = ""
+  }
+
+  // Open, Save or Select Folder.
+  function pickerAccept() {
+    if (!root.picking) return
+    root.pickerError = ""
+    const typed = nameField.text.trim()
+    if (root.pickerFolder) {
+      const chosen = folder.selectedEntries().filter(function(e) { return e.isDir })
+      const named = Model.pickerNames(typed)
+      const target = chosen.length && Model.pickerNameText(chosen.map(function(e) { return e.name })) === typed
+        ? chosen[0].location
+        : named.length === 1 && named[0] !== FileOps.nameOf(root.location) ? Model.pickerTarget(root.location, named[0]) : root.location
+      root.whenAnswered(FileOps.lookup(FileOps.normalize(target)), function(r) {
+        if (!r.isDir) { root.pickerError = "“" + typed + "” isn't a folder here. Choose a folder, or type its name."; return }
+        if (root.picker.kind !== "savefiles") { root.pickerFinish([FileOps.normalize(target)]); return }
+        const dir = FileOps.normalize(target)
+        root.pickerFinish((root.picker.files || []).map(function(f) { return Model.pickerTarget(dir, f) }))
+      })
+      return
+    }
+    if (!root.pickerSaving) {
+      const chosen = folder.selectedEntries().filter(function(e) { return !e.isDir })
+      if (chosen.length && Model.pickerNameText(chosen.map(function(e) { return e.name })) === typed) {
+        root.pickerFinish(chosen.map(function(e) { return e.path !== "" ? e.path : e.location }))
+        return
+      }
+      const names = Model.pickerNames(typed)
+      if (names.length === 0) { root.pickerError = "Choose a file, or type its name."; return }
+      if (names.length > 1 && !root.pickerWords.multiple) { root.pickerError = "Choose one file."; return }
+      const targets = names.map(function(n) { return FileOps.normalize(Model.pickerTarget(root.location, n)) })
+      root.whenAnswered(FileOps.lookup(targets[0]), function(r) {
+        if (r.isDir && targets.length === 1) { root.go(targets[0]); nameField.text = ""; return }
+        if (!r.exists) { root.pickerError = "“" + names[0] + "” isn't here. Check the name and try again."; return }
+        root.pickerFinish(targets)
+      })
+      return
+    }
+    if (typed === "") { root.pickerError = "Type a name for the file."; return }
+    const target = FileOps.normalize(Model.pickerTarget(root.location, typed))
+    if (target === "") { root.pickerError = "“" + typed + "” can't be a file's name."; return }
+    root.whenAnswered(FileOps.lookup(target), function(r) {
+      if (r.isDir) { root.go(target); nameField.text = ""; return }
+      if (!r.exists) { root.pickerFinish([target]); return }
+      root.confirm({
+        message: "“" + FileOps.nameOf(target) + "” already exists. Do you want to replace it?",
+        confirmText: "Replace",
+        run: function() { root.pickerFinish([target]) }
+      })
+    })
+  }
+
+  // The answer: file:// addresses the app can open (a share's through its
+  // gvfs folder), the app's choices, and the type chosen.
+  function pickerFinish(locations) {
+    const uris = []
+    for (let i = 0; i < locations.length; i++) {
+      const path = FileOps.localPath(locations[i])
+      if (path === "") {
+        root.pickerError = "This place can't be given to the app. Choose a folder on this computer or a connected share."
+        return
+      }
+      uris.push(FileOps.uriOf(path))
+    }
+    const choices = Object.keys(root.pickerChoices).map(function(k) { return [k, String(root.pickerChoices[k])] })
+    root.rememberPickerFolder()
+    FilePicker.finish(root.picker.id, 0, { uris: uris, choices: choices, currentFilter: root.pickerFilter })
+    root.close()
+  }
+
+  // The next dialog of the same app opens where this one was.
+  function rememberPickerFolder() {
+    if (!root.picking || root.atDrives || root.atTrash || root.location === "") return
+    const next = JSON.parse(JSON.stringify(root.viewState || {}))
+    next.pickerFolders = next.pickerFolders || {}
+    next.pickerFolders[root.picker.app || ""] = root.location
+    root.viewState = next
+    viewsFile.setText(JSON.stringify(next, null, 1) + "\n")
+  }
+
+  Connections {
+    target: FilePicker
+    enabled: root.picking
+    // The app stopped waiting.
+    function onCloseRequested(id) { if (id === root.picker.id) root.close() }
+  }
+  Connections {
+    target: folder
+    enabled: root.picking
+    function onSelectionChanged() { root.pickerFromSelection() }
+  }
+  // Placed by Hyprland under its first title: now the app's own.
+  Connections {
+    target: Hyprland
+    enabled: root.picking && !root.pickerPlaced
+    function onRawEvent(event) {
+      if (String(event.name) !== "openwindow") return
+      const ours = "," + Quickshell.appId + "," + root.pickerMark
+      if (String(event.data).slice(-ours.length) === ours) root.pickerPlaced = true
+    }
+  }
+  // Once, if that event never comes: the app's title all the same.
+  Timer {
+    running: root.picking && root.opened && !root.pickerPlaced
+    interval: 2000
+    onTriggered: root.pickerPlaced = true
+  }
+
   // ------------------------------------------------------------ open, go
 
   // { location, select: [locations], properties }: a folder, a file (its
@@ -108,6 +254,7 @@ Item {
   // folder to select; `properties` opens their Properties too.
   function open(payload) {
     payload = payload || {}
+    if (payload.picker) { root.startPicker(payload.picker); return }
     const raw = String(payload.location || "")
     const asked = raw === Model.drives ? Model.drives : raw !== "" ? FileOps.normalize(raw) : ""
     const select = (Array.isArray(payload.select) ? payload.select : []).map(function(l) { return FileOps.normalize(String(l)) })
@@ -136,6 +283,8 @@ Item {
 
   function close() {
     if (!root.opened) return
+    // A dialog closed without a choice is canceled.
+    if (root.picking && FilePicker.pending(root.picker.id)) FilePicker.finish(root.picker.id, 1)
     root.opened = false
     if (root.host) root.host.windowClosed(root)
   }
@@ -165,9 +314,24 @@ Item {
     if (fromAddress || view.activeFocus || drivesView.activeFocus) Qt.callLater(root.focusPage)
   }
   function focusPage() {
+    // A Save dialog opens on its file name, the name selected without its
+    // extension, as Windows' Save As does: typing replaces it.
+    if (root.pickerSaving) {
+      nameField.forceActiveFocus(Qt.OtherFocusReason)
+      if (!root.pickerNameShown) {
+        root.pickerNameShown = true
+        // After the field has taken the keyboard, which puts the cursor at the end.
+        Qt.callLater(function() {
+          const dot = nameField.text.lastIndexOf(".")
+          nameField.select(0, dot > 0 ? dot : nameField.text.length)
+        })
+      }
+      return
+    }
     if (root.atDrives) drivesView.forceActiveFocus(Qt.OtherFocusReason)
     else view.forceActiveFocus(Qt.OtherFocusReason)
   }
+  property bool pickerNameShown: false
   function back() {
     if (root.backStack.length === 0) return
     const prev = root.backStack[root.backStack.length - 1]
@@ -318,6 +482,12 @@ Item {
     const e = folder.get(i)
     if (!e.name) return
     if (e.isDir) { root.go(e.location); return }
+    if (root.picking) {
+      folder.selectOnly(i)
+      nameField.text = e.name
+      root.pickerAccept()
+      return
+    }
     root.openEntry(e)
   }
 
@@ -514,6 +684,8 @@ Item {
 
   FolderModel {
     id: folder
+    types: root.picking && root.pickerFilter >= 0 && root.picker.filters[root.pickerFilter] ? root.picker.filters[root.pickerFilter].rules : []
+    dirsOnly: root.pickerFolder
     filter: root.filter
     onLoaded: function(fresh) {
       root.nowMs = Date.now()
@@ -602,14 +774,15 @@ Item {
       ]
     } else if (e) {
       const paths = folder.selectedEntries().map(function(x) { return x.path })
-      const apps = Model.appActions(e, paths, root.location, function(p) { return Apps.installed(p) }).map(function(a) {
+      const apps = root.picking ? [] : Model.appActions(e, paths, root.location, function(p) { return Apps.installed(p) }).map(function(a) {
         return { label: a.label, icon: a.icon, run: function() { root.launch(a.argv) } }
       })
       list = [
         { label: "Open", icon: "files.open", keys: "Enter", enabled: !many, run: function() { root.openRow(row) } },
-        e.isDir ? { label: "Open in new window", icon: "files.window.new", enabled: !many, run: function() { root.host.newWindow({ location: e.location }) } }
+        root.picking ? null
+          : e.isDir ? { label: "Open in new window", icon: "files.window.new", enabled: !many, run: function() { root.host.newWindow({ location: e.location }) } }
           : { label: "Open with…", icon: "files.openwith", enabled: !many, run: function() { root.openWith(e) } },
-        e.isDir ? { label: "Open in Terminal", icon: "files.terminal", enabled: !many && e.path !== "", run: function() { root.openTerminal(e.location) } } : null,
+        e.isDir && !root.picking ? { label: "Open in Terminal", icon: "files.terminal", enabled: !many && e.path !== "", run: function() { root.openTerminal(e.location) } } : null,
       ].concat(apps).concat([
         { separator: true },
         { label: "Cut", icon: "files.cut", keys: "Ctrl+X", enabled: root.canWrite, run: root.cut },
@@ -634,7 +807,7 @@ Item {
         { label: "View", icon: root.layout === "icons" ? "files.view.grid" : "files.view.list", more: root.viewItems },
         { separator: true },
         { label: "Paste", icon: "files.paste", keys: "Ctrl+V", enabled: FileOps.clipboardHasFiles && root.canWrite, run: function() { root.paste() } },
-        { label: "Open in Terminal", icon: "files.terminal", enabled: folder.isLocal, run: function() { root.openTerminal(root.location) } },
+        root.picking ? null : { label: "Open in Terminal", icon: "files.terminal", enabled: folder.isLocal, run: function() { root.openTerminal(root.location) } },
         { separator: true },
         root.pinned ? { label: "Unpin from sidebar", icon: "files.pin.off", run: function() { root.unpin(root.location) } }
           : { label: "Pin to sidebar", icon: "files.pin", run: function() { root.pin(root.location) } },
@@ -715,7 +888,8 @@ Item {
 
   // ------------------------------------------------------------ the window
 
-  readonly property string windowTitle: Model.windowTitle(root.atDrives ? Model.drives : root.location, root.home)
+  readonly property string windowTitle: root.picking ? (root.pickerPlaced ? root.pickerWords.title : root.pickerMark)
+    : Model.windowTitle(root.atDrives ? Model.drives : root.location, root.home)
 
   OwnSize {
     title: root.windowTitle
@@ -733,8 +907,9 @@ Item {
       ? Hyprland.focusedMonitor.lastIpcObject : null
     readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
     readonly property real screenHeight: fitScreen ? fitScreen.height / fitScreen.scale : 800
-    implicitWidth: Math.round(Math.min(Style.space(1100), screenWidth * 0.85))
-    implicitHeight: Math.round(Math.min(Style.space(700), screenHeight * 0.85))
+    // A dialog opens smaller than a Files window, as Windows' does.
+    implicitWidth: Math.round(Math.min(Style.space(root.picking ? 960 : 1100), screenWidth * 0.85))
+    implicitHeight: Math.round(Math.min(Style.space(root.picking ? 620 : 700), screenHeight * 0.85))
 
     onVisibleChanged: {
       if (!visible && root.opened) root.close()
@@ -758,7 +933,7 @@ Item {
     }
     Key { sequences: ["Ctrl+L", "Alt+D"]; always: true; onActivated: addressBar.edit() }
     Key { sequences: ["Ctrl+F", "Ctrl+E"]; always: true; onActivated: { filterField.forceActiveFocus(Qt.ShortcutFocusReason); filterField.selectAll() } }
-    Key { sequence: "Ctrl+N"; always: true; onActivated: root.host.newWindow({ location: root.atDrives ? Model.drives : root.location }) }
+    Key { sequence: "Ctrl+N"; always: true; enabled: root.opened && !window.modal && !root.picking; onActivated: root.host.newWindow({ location: root.atDrives ? Model.drives : root.location }) }
     Key { sequence: "Ctrl+W"; always: true; onActivated: root.close() }
     Key { sequences: ["Alt+Return", "Alt+Enter"]; onActivated: root.properties() }
     Key { sequence: "Alt+Left"; always: true; onActivated: root.back() }
@@ -788,6 +963,7 @@ Item {
       rowSpacing: 0
       Keys.onEscapePressed: {
         if (root.filter !== "" || folder.search !== "") { filterField.text = ""; folder.search = ""; view.forceActiveFocus(Qt.OtherFocusReason) }
+        else if (root.picking) root.close()
         else if (root.selected > 0) folder.clearSelection()
       }
 
@@ -1034,11 +1210,121 @@ Item {
 
         Transfers { id: transfers; Layout.fillWidth: true }
 
+        // Another app's dialog (D-207): the file name and its type, the app's
+        // own choices, and Open or Save beside Cancel, as Windows' dialogs
+        // have them.
+        Rectangle {
+          visible: root.picking
+          Layout.fillWidth: true
+          implicitHeight: Style.spacing.hairline
+          color: Util.alpha(Commons.Color.foreground, 0.08)
+        }
+        ColumnLayout {
+          id: pickerBar
+          visible: root.picking
+          Layout.fillWidth: true
+          Layout.margins: Style.spacing.md
+          spacing: Style.spacing.sm
+
+          RowLayout {
+            Layout.fillWidth: true
+            spacing: Style.spacing.lg
+            Text {
+              textFormat: Text.PlainText
+              text: root.pickerWords.nameLabel || ""
+              color: Commons.Color.foreground
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+            TextField {
+              id: nameField
+              // The name stays selected while the window comes to the front.
+              persistentSelection: true
+              Layout.fillWidth: true
+              placeholderText: root.pickerFolder ? FileOps.nameOf(root.location) : ""
+              onAccepted: root.pickerAccept()
+              onTextEdited: root.pickerError = ""
+              Keys.onEscapePressed: function(event) { root.close(); event.accepted = true }
+            }
+            Dropdown {
+              visible: root.picking && !root.pickerFolder && (root.picker.filters || []).length > 0
+              Layout.preferredWidth: Style.space(240)
+              options: root.picking ? Model.pickerFilterOptions(root.picker.filters) : []
+              value: String(root.pickerFilter)
+              onChanged: function(value) { root.pickerFilter = Number(value) }
+            }
+          }
+          Text {
+            visible: root.pickerError !== ""
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            text: root.pickerError
+            color: Commons.Color.status.error
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+          RowLayout {
+            Layout.fillWidth: true
+            spacing: Style.spacing.lg
+            Repeater {
+              model: root.picking ? (root.picker.choices || []) : []
+              delegate: RowLayout {
+                required property var modelData
+                spacing: Style.spacing.sm
+                // A choice with no options is a checkbox; one with options a list.
+                CheckBox {
+                  visible: modelData.options.length === 0
+                  text: modelData.label
+                  checked: root.pickerChoices[modelData.id] === "true"
+                  onToggled: {
+                    const next = Object.assign({}, root.pickerChoices)
+                    next[modelData.id] = checked ? "false" : "true"
+                    root.pickerChoices = next
+                  }
+                }
+                Text {
+                  visible: modelData.options.length > 0
+                  textFormat: Text.PlainText
+                  text: modelData.label
+                  color: Commons.Color.foreground
+                  font.family: Style.font.family
+                  font.pixelSize: Style.font.body
+                }
+                Dropdown {
+                  visible: modelData.options.length > 0
+                  Layout.preferredWidth: Style.space(180)
+                  options: modelData.options.map(function(o) { return { value: o.id, label: o.label } })
+                  value: root.pickerChoices[modelData.id] || ""
+                  onChanged: function(value) {
+                    const next = Object.assign({}, root.pickerChoices)
+                    next[modelData.id] = value
+                    root.pickerChoices = next
+                  }
+                }
+              }
+            }
+            Item { Layout.fillWidth: true }
+            Button {
+              text: root.pickerWords.accept || ""
+              variant: "primary"
+              focusable: true
+              onClicked: root.pickerAccept()
+            }
+            Button {
+              text: "Cancel"
+              focusable: true
+              bordered: true
+              onClicked: root.close()
+            }
+          }
+        }
+
         // The status line: what the folder holds, what is selected, and the
         // room left on its drive.
         RowLayout {
           id: statusLine
-          visible: !root.atDrives
+          visible: !root.atDrives && !root.picking
           Layout.fillWidth: true
           Layout.leftMargin: Style.spacing.panelPadding
           Layout.rightMargin: Style.spacing.panelPadding
@@ -1085,7 +1371,7 @@ Item {
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
       // Above the progress lines and the status line, never over them.
-      anchors.bottomMargin: transfers.height + statusLine.height + Style.spacing.lg
+      anchors.bottomMargin: transfers.height + (statusLine.visible ? statusLine.height : 0) + (pickerBar.visible ? pickerBar.height : 0) + Style.spacing.lg
       z: 20
       width: Math.min(parent.width - Style.space(32), toastRow.implicitWidth + Style.spacing.xxl * 2)
       height: toastRow.implicitHeight + Style.spacing.md * 2

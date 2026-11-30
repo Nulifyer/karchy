@@ -5,8 +5,18 @@ import Karchy.Files
 // folders (Service.qml says why). Each call opens a window, as Explorer and
 // Thunar do: ShowItems one per folder with the items selected, ShowFolders
 // each folder, ShowItemProperties the items' Properties.
+//
+// And org.karchy.FilePicker, held while the shell runs: other apps' Open and
+// Save dialogs (D-207). karchy-files-portal passes each portal request here,
+// and each opens a Files window in picker mode (Explorer.qml › the picker).
 QtObject {
   id: root
+
+  Component.onCompleted: FilePicker.active = true
+  property Connections pickerRequests: Connections {
+    target: FilePicker
+    function onRequested(id, request) { root.summon({ picker: request }) }
+  }
 
   property var shell: null
   readonly property bool isDefault: Apps.folderApp === "karchy-files.desktop"
