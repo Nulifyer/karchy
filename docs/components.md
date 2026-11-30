@@ -206,7 +206,7 @@ karchy tells AI coding agents (Claude Code, Codex, Gemini CLI and others) how th
 
 ## Mounts
 
-- **USB:** udisks2 + udiskie automount with a notification [O].
+- **USB:** the shell opens a drive that is plugged in (D-208): Files' service mounts it through udisks2 in the session on screen and says so in a notification ("“PHOTOS” is connected", Open in Files, Eject, then "Safe to remove"); an encrypted one asks for its password in the shell's own prompt ("Enter the password to unlock this drive.", "Automatically unlock on this PC"), which Files' and Settings' Unlock… use too. udiskie is retired [New].
 - **Sleep with shares open:** network locations opened in the file manager (gvfs) are disconnected just before sleep, because a file being read from one makes suspend fail; they reconnect when opened again (`karchy-sleep-shares`, D-99). Kept NAS mounts are kernel mounts and are left alone.
 - **Screen sharing:** when an app asks to share (a call in the browser, OBS), karchy's menu lists the screens, the windows and "A region…" (`karchy-share-picker`, the picker xdg-desktop-portal-hyprland runs; D-102).
 - **Booted a snapshot:** a notification names the snapshot (number, date, what changed) and offers "Restore this snapshot" (`karchy-snapshot-boot`, D-100).
