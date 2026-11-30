@@ -73,7 +73,7 @@ A workspace tiles or floats (Settings › Appearance › Workspace layout sets t
   - A window dragged off its half keeps the half's size: Hyprland tells karchy nothing about a drag, so the size cannot come back as the drag starts, as it does on Windows. Super+Down, or snapping it again and back, gives the earlier size back where the window now is. A window resized by hand keeps the size it was given.
   - A maximized window goes straight to the half the arrow points at, also one that was maximized from the other half. A dialog, a pinned window and a fullscreen window are left alone.
   - The bar docks while a window on its monitor is maximized and floats again afterwards, which moves the top of a half by the bar's margin. A window on a half follows it, a moment after a window enters or leaves maximized.
-- A dialog keeps the size its app gave it and stays in front of its app's windows. The portal's file chooser stays in front of every window on its workspace until it is answered.
+- A dialog keeps the size its app gave it and stays in front of its app's windows. The Open and Save dialog that apps get from the portal (Files, D-207) stays in front of every window on its workspace until it is answered.
 - Nothing else stays on top. karchy's own windows and its floating terminal go behind the window you click, like any other.
 - karchy's own windows open in the middle at the size they give themselves, not the size other app windows open at. They belong to the mode like any app window: carried to a tiling workspace, or when the workspace is set to tile, they tile.
 
@@ -89,7 +89,7 @@ Which kind a window is:
 |---|---|---|---|
 | An app's own window, a terminal, a browser, imv, mpv, Evince | app window | tiles | floats, stacks by use |
 | A dialog (it has a parent window, or cannot be resized): confirmations, Preferences, a toolkit's own file chooser | dialog | floats | own size, in front of its app |
-| The portal's file chooser and permission prompts (`xdg-desktop-portal-gtk`) | dialog of another app | floats | in front of every window, tag `stay-in-front` |
+| The portal's Open and Save dialog (Files as a picker, a `karchy-shell` window first titled `Files picker <request>`, D-207), and the GTK portal's dialogs and permission prompts (`xdg-desktop-portal-gtk`) | dialog of another app | floats | in front of every window, tag `stay-in-front` |
 | karchy's floating terminal (`org.karchy.terminal`), About, `TUI.float`, btop, the calculator, the captive portal sign-in, LocalSend | short-lived | floats | floats, stacks by use |
 | Settings, Quick install, Updates, Virtual machines, Containers | karchy's own: app windows with a size of their own (D-175) | tile, in their narrow layout where the tile is narrow | float at their own size, stack by use |
 | Steam | app window that Omarchy floats | floats | floats at its own size, stacks by use |
@@ -162,7 +162,7 @@ Every app below shows in Quick install as installed (D-71). Most can be removed 
 |---|---|---|
 | Terminal | foot (server mode + footclient) | [O] |
 | Browser | Brave Origin (`brave-origin-bin`, `[cachyos]`); removing it leaves links to another installed browser; PDFs open in the browser; video is decoded on the graphics card (VA-API flags in `brave-origin-flags.conf`, NVIDIA through `nvidia-vaapi-driver`) | [O] |
-| File manager | Files (D-206): a shell window on the Karchy.Files module (`karchy-files`, `native/files`), laid out as Explorer: the navigation pane (Home, pinned folders as GTK bookmarks, Drives, network locations, the Trash), the address bar (it takes `\\server\share`), search (typing filters, Enter searches subfolders), Details or Icons per folder; Drives is the "This PC" view; copies, moves and the Trash with progress and Undo; shares through gvfs (gvfs-smb, gvfs-mtp) with the password asked in the window; thumbnails from tumbler (ffmpegthumbnailer for video, poppler-glib for PDF); it opens folders (`inode/directory`) and answers `org.freedesktop.FileManager1` ("Show in folder"); right-click rows per D-36 and D-76 (Open in VS Code and Disktree on folders, Set as background, Send with LocalSend, Xarchiver's Extract and Compress); New offers Text File and Markdown Document; Desktop is home (no desktop icons) | [New] |
+| File manager | Files (D-206): a shell window on the Karchy.Files module (`karchy-files`, `native/files`), laid out as Explorer: the navigation pane (Home, pinned folders as GTK bookmarks, Drives, network locations, the Trash), the address bar (it takes `\\server\share`), search (typing filters, Enter searches subfolders), Details or Icons per folder; Drives is the "This PC" view; copies, moves and the Trash with progress and Undo; shares through gvfs (gvfs-smb, gvfs-mtp) with the password asked in the window; thumbnails from tumbler (ffmpegthumbnailer for video, poppler-glib for PDF); it opens folders (`inode/directory`) and answers `org.freedesktop.FileManager1` ("Show in folder"); right-click rows per D-36 and D-76 (Open in VS Code and Disktree on folders, Set as background, Send with LocalSend, Xarchiver's Extract and Compress); New offers Text File and Markdown Document; Desktop is home (no desktop icons); the Open and Save dialog of other apps (D-207): the portal's file chooser runs `karchy-files-portal`, which shows Files as a picker laid out as Windows' dialog (File name box, the app's file types, its choices, Open/Save/Select Folder and Cancel, "<name> already exists. Do you want to replace it?"), with GTK's dialog when the shell isn't running. GTK 4 apps and, through `GTK_USE_PORTAL=1`, GTK 3's native chooser, Firefox, Chromium, Electron and Flutter apps get it; GTK 3 apps that build `GtkFileChooserDialog` and Qt apps (the `gtk3` theme) keep GTK's dialog | [New] |
 | Default apps | Settings › Default apps, writing `mimeapps.list` (D-37) | [New] |
 | Editor | None in the base (D-88): the user picks one in Quick install (VS Code, Zed and others). micro is the terminal editor (D-58) and Omawrite the notepad | [New] |
 | Images | imv | [O] |
@@ -216,7 +216,7 @@ karchy tells AI coding agents (Claude Code, Codex, Gemini CLI and others) how th
 ## Install tiers (D-28)
 
 **Always:**
-- desktop portals (`xdg-desktop-portal-hyprland` + `-gtk`)
+- desktop portals (`xdg-desktop-portal-hyprland` + `-gtk`), with karchy's file chooser backend (`karchy-files-portal`, D-207) named first for Open and Save in `/etc/xdg/xdg-desktop-portal/hyprland-portals.conf`
 - `systemd-oomd`
 - `fstrim.timer`, monthly btrfs scrub, `smartd`; a SMART warning or a scrub that finds errors shows as a desktop notification with the details one click away (`karchy-disk-health`, D-99)
 - `paccache` cleanup, `.pacnew` alerts (`pacdiff`)
