@@ -46,6 +46,11 @@ Update flow and installs protected (D-194), 2026-11-26 (branch `t3/fix-update-fl
 - Checked in VM `rc11` (rc.19, `[karchy]` pointed at a file:// copy of this branch's packages): each finding before and after (DECISIONS D-194 has the list); `tests/updates-model.js`, `tests/system-installing.sh`, `tests/menu-search.js`, `tests/agent-skills.sh`.
 - Open: none of its own; the two left here (focus after a click, the power key) are fixed by D-196.
 
+Power while someone else is signed in, and a standard user's theme (D-201), 2026-11-30 (branch `t3/multi-user-power-theme`, not on `main`): D-200 (2) and the report's § 3.9.
+- Checked in VM `gate` (rc.19 `rc19-review`, updated to rc.21 from GitHub, then `karchy` from this branch with `pacman -U`, dev mode off; `kid` and `Alex Adult` made in Settings › Users, the other person signed in on a text console): the power menu, the power key and the login screen asked and named them; one question with an install held; going ahead needed no password, as a standard user too; kid's theme change asked for nothing. D-201 has the list. `tests/system-signed-in.sh`, `tests/theme-browser-policy.sh`.
+- Open, found on the way (not fixed): kid, signed in on tty3 first and then on the desktop, got no password dialog at all there (pkexec: "Error creating textual authentication agent"), even after the tty3 session ended; restarting kid's shell brought the chooser back. The shell's polkit agent seems to register for the session it finds at start, not the desktop's (D-198's area).
+- Not tested: an SSH session as the other person, Hibernate (the VM's power menu stopped offering it while an install was held), a real power button.
+
 Five small system changes (D-196), 2026-11-30 (branch `t3/fix-floating-focus-power-hostname`, not on `main`): focus after a click (`mouse_refocus = false`; `float_switch_override_focus` was not the cause), the power key through `karchy-system`, battery warnings on a weak charger, Rename this PC, the session slice kept out of swap.
 - Checked in VM `win` (rc.19 `rc19-review`, packages from this branch, dev mode off): each item before and after, as D-196's row lists; `tests/battery-warnings.js`, `tests/agent-skills.sh`; Settings › About rendered with `tools/shell-render` wide and narrow.
 - Not tested: a real weak charger, a real power button, performance under memory pressure.
