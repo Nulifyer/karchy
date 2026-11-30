@@ -1,6 +1,7 @@
 #include "fileinfo.h"
 
 #include "entry.h"
+#include "background.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -105,7 +106,22 @@ FileInfo::~FileInfo() {
   for (const auto &c : std::as_const(m_running)) c->store(true);
 }
 
-QVariantMap FileInfo::read(const QString &location) const {
+namespace {
+QVariantMap readInfo(const QString &location);
+}
+
+int FileInfo::read(const QString &location) {
+  const int id = m_next++;
+  QPointer<FileInfo> self(this);
+  backgroundPool()->start([self, id, location] {
+    const QVariantMap info = readInfo(location);
+    QMetaObject::invokeMethod(qApp, [self, id, info] { if (self) Q_EMIT self->readDone(id, info); }, Qt::QueuedConnection);
+  });
+  return id;
+}
+
+namespace {
+QVariantMap readInfo(const QString &location) {
   QVariantMap m;
   const QString path = pathOf(location);
   m["location"] = location;
@@ -135,7 +151,9 @@ QVariantMap FileInfo::read(const QString &location) const {
   const QByteArray native = QFile::encodeName(path);
   struct statx lst, st;
   if (statx(AT_FDCWD, native.constData(), AT_SYMLINK_NOFOLLOW, STATX_ALL | STATX_BTIME, &lst) != 0) {
-    m["error"] = QString::fromLocal8Bit(strerror(errno));
+    m["error"] = errno == ENOENT ? QStringLiteral("It isn't there anymore: it was moved, renamed or deleted.")
+      : errno == EACCES ? QStringLiteral("You don't have permission to see this.")
+      : QString::fromLocal8Bit(strerror(errno));
     return m;
   }
   const bool link = S_ISLNK(lst.stx_mode);
@@ -189,18 +207,21 @@ QVariantMap FileInfo::read(const QString &location) const {
   g_object_unref(g);
   return m;
 }
+}
 
 int FileInfo::measure(const QStringList &locations) {
   const int id = m_next++;
   auto cancel = std::make_shared<std::atomic<bool>>(false);
   m_running.insert(id, cancel);
-  QStringList paths;
-  for (const auto &l : locations) {
-    const QString p = pathOf(l);
-    if (!p.isEmpty()) paths << p;
-  }
   QPointer<FileInfo> self(this);
-  QThreadPool::globalInstance()->start([self, id, paths, cancel] {
+  backgroundPool()->start([self, id, locations, cancel] {
+    // A share's path is gvfs's to give, which can wait: here, not on the
+    // GUI thread.
+    QStringList paths;
+    for (const auto &l : locations) {
+      const QString p = pathOf(l);
+      if (!p.isEmpty()) paths << p;
+    }
     Totals t;
     QElapsedTimer clock;
     clock.start();
@@ -237,12 +258,17 @@ void FileInfo::stop(int id) {
   if (c) c->store(true);
 }
 
-QString FileInfo::setMode(const QString &location, int mode) {
-  const QString path = pathOf(location);
-  if (path.isEmpty()) return QStringLiteral("This place has no permissions to change.");
-  if (::chmod(QFile::encodeName(path).constData(), mode_t(mode & 07777)) != 0) {
-    return errno == EPERM ? QStringLiteral("Only the owner can change who may open this.")
-      : QString::fromLocal8Bit(strerror(errno));
-  }
-  return {};
+int FileInfo::setMode(const QString &location, int mode) {
+  const int id = m_next++;
+  QPointer<FileInfo> self(this);
+  backgroundPool()->start([self, id, location, mode] {
+    QString error;
+    const QString path = pathOf(location);
+    if (path.isEmpty()) error = QStringLiteral("This place has no permissions to change.");
+    else if (::chmod(QFile::encodeName(path).constData(), mode_t(mode & 07777)) != 0)
+      error = errno == EPERM ? QStringLiteral("Only the owner can change who may open this.")
+        : QString::fromLocal8Bit(strerror(errno));
+    QMetaObject::invokeMethod(qApp, [self, id, error] { if (self) Q_EMIT self->modeSet(id, error); }, Qt::QueuedConnection);
+  });
+  return id;
 }

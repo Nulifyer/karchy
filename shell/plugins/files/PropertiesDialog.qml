@@ -29,14 +29,19 @@ FilesDialog {
 
   initialFocus: closeButton
 
+  // The facts are read off the shell's thread (a file on a share can be
+  // slow to answer): the dialog opens at once with the name, and fills in.
+  property int reading: -1
+  property int changing: -1
   function show(locations) {
     root.locations = locations
-    root.info = locations.length === 1 ? FileInfo.read(locations[0]) : ({})
+    root.info = locations.length === 1 ? ({ name: FileOps.nameOf(locations[0]), location: locations[0] }) : ({})
     root.error = ""
     root.totals = null
     root.nowMs = Date.now()
     if (root.measuring >= 0) FileInfo.stop(root.measuring)
-    root.measuring = locations.length > 1 || root.info.isDir ? FileInfo.measure(locations) : -1
+    root.measuring = locations.length > 1 ? FileInfo.measure(locations) : -1
+    root.reading = locations.length === 1 ? FileInfo.read(locations[0]) : -1
     root.opened = true
   }
   function hide() {
@@ -49,9 +54,7 @@ FilesDialog {
     root.apply(next)
   }
   function apply(mode) {
-    const e = FileInfo.setMode(root.info.path, mode)
-    root.error = e
-    root.info = FileInfo.read(root.locations[0])
+    root.changing = FileInfo.setMode(root.info.path, mode)
   }
   function when(ms) {
     if (!(ms > 0)) return ""
@@ -61,6 +64,20 @@ FilesDialog {
 
   Connections {
     target: FileInfo
+    function onReadDone(id, info) {
+      if (id !== root.reading) return
+      root.reading = -1
+      // An error keeps the name the dialog opened with, for its title.
+      root.info = info.error ? Object.assign({ name: root.info.name }, info) : info
+      // A folder's contents are counted once it is known to be one.
+      if (info.isDir && root.measuring < 0 && root.opened) root.measuring = FileInfo.measure(root.locations)
+    }
+    function onModeSet(id, error) {
+      if (id !== root.changing) return
+      root.changing = -1
+      root.error = error
+      root.reading = FileInfo.read(root.locations[0])
+    }
     function onMeasured(id, bytes, files, folders, done) {
       if (id !== root.measuring) return
       root.totals = { bytes: bytes, files: files, folders: folders, done: done }
@@ -78,6 +95,11 @@ FilesDialog {
     foreground: Commons.Color.popups.text
     wrapValues: true
     rows: {
+      // Until the facts come (a share can be slow), say so rather than show
+      // a size of nothing.
+      if (root.reading >= 0) return [{ label: "Details", value: "Reading…" }]
+      // Gone, or unreadable: the message says so, and nothing else is known.
+      if (root.info.error) return []
       const i = root.info, t = root.totals
       const size = Model.totalsText(root.many || i.isDir, i.size, t)
       const out = []

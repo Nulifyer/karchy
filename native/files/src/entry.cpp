@@ -281,10 +281,34 @@ Listing::Result Listing::read(const QString &location, const std::atomic<bool> &
 QList<QPair<QString, QString>> Listing::trashRoots() {
   QList<QPair<QString, QString>> out{{trashDir(), QString()}};
   const QString uid = QString::number(getuid());
-  const QString home = QStorageInfo(QDir::homePath()).rootPath();
-  for (const auto &v : QStorageInfo::mountedVolumes()) {
-    const QString root = v.rootPath();
-    if (root == "/" || root == home || !v.isValid() || v.isReadOnly()) continue;
+  // The mount table as text, as the window's other mount questions read it:
+  // nothing here waits on a mount, and a share's trash isn't looked for
+  // (a share that is away would hang the look).
+  static const QSet<QString> skip = {"proc", "sysfs", "devtmpfs", "devpts", "tmpfs", "cgroup2", "securityfs",
+    "pstore", "efivarfs", "bpf", "tracefs", "debugfs", "configfs", "fusectl", "mqueue", "hugetlbfs", "autofs",
+    "binfmt_misc", "overlay", "squashfs", "ramfs", "nsfs", "cifs", "smb3", "nfs", "nfs4", "9p", "sshfs"};
+  QFile f(QStringLiteral("/proc/self/mountinfo"));
+  if (!f.open(QIODevice::ReadOnly)) return out;
+  QString homeMount;
+  QList<QPair<QString, QString>> mounts;  // point, type
+  for (const auto &line : QString::fromUtf8(f.readAll()).split('\n')) {
+    const auto parts = line.split(' ');
+    const int dash = parts.indexOf("-");
+    if (parts.size() < 6 || dash < 0 || dash + 1 >= parts.size()) continue;
+    QString point = parts[4];
+    point.replace("\\040", " ");
+    const QString type = parts[dash + 1];
+    const bool readOnly = parts[5].split(',').contains("ro");
+    const QString home = QDir::homePath();
+    if ((home == point || home.startsWith(point == "/" ? point : point + '/')) && point.size() > homeMount.size()) homeMount = point;
+    if (readOnly || skip.contains(type) || type.startsWith("fuse")) continue;
+    mounts.push_back({point, type});
+  }
+  QSet<QString> seen;
+  for (const auto &m : mounts) {
+    const QString &root = m.first;
+    if (root == "/" || root == homeMount || seen.contains(root)) continue;
+    seen.insert(root);
     out.push_back({root + "/.Trash-" + uid, root});
     out.push_back({root + "/.Trash/" + uid, root});
   }

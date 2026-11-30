@@ -6,6 +6,7 @@
 #include <QWaitCondition>
 #include <QtQml/qqmlregistration.h>
 #include <atomic>
+#include <functional>
 #include <memory>
 
 class QClipboard;
@@ -55,14 +56,21 @@ public:
   // The answer to a job's question about a name already taken:
   // "replace", "skip" or "both"; `forAll` answers the rest the same way.
   Q_INVOKABLE void resolve(int id, const QString &choice, bool forAll);
-  Q_INVOKABLE void undo();
+  // The last operation undone, as a job; its id, or 0 when there is none.
+  Q_INVOKABLE int undo();
 
-  // Quick operations, done at once. They return "" or what went wrong.
-  Q_INVOKABLE QString rename(const QString &location, const QString &newName);
+  // Quick operations and questions, on the background threads (they can
+  // wait on a disk or a server). Each returns its id at once; `answered(id,
+  // result)` brings the result.
+  // Rename: { error, location } (the new location).
+  Q_INVOKABLE int rename(const QString &location, const QString &newName);
   // A new folder or file in `parent`, named after `name` and numbered when
-  // the name is taken. Returns the new file's location, or "" (lastError).
-  Q_INVOKABLE QString makeFolder(const QString &parent, const QString &name);
-  Q_INVOKABLE QString makeFile(const QString &parent, const QString &name, const QString &templatePath);
+  // the name is taken: { error, location }.
+  Q_INVOKABLE int makeFolder(const QString &parent, const QString &name);
+  Q_INVOKABLE int makeFile(const QString &parent, const QString &name, const QString &templatePath);
+  // Whether a location is there, and a folder: { exists, isDir }.
+  Q_INVOKABLE int lookup(const QString &location);
+  // Why the last copy or move was refused before it started.
   Q_INVOKABLE QString lastError() const { return m_lastError; }
 
   // The clipboard.
@@ -76,8 +84,6 @@ public:
   Q_INVOKABLE QString normalize(const QString &text) const;
   Q_INVOKABLE QString parentOf(const QString &location) const;
   Q_INVOKABLE QString nameOf(const QString &location) const;
-  Q_INVOKABLE bool isDir(const QString &location) const;
-  Q_INVOKABLE bool exists(const QString &location) const;
   Q_INVOKABLE QString localPath(const QString &location) const;
   Q_INVOKABLE QString uriOf(const QString &location) const;
   // The XDG folder of a kind: "DOWNLOAD", "PICTURES", "TEMPLATES", ...
@@ -100,6 +106,8 @@ public:
   void finished(Job *job);
 
 Q_SIGNALS:
+  // A quick operation or question ended.
+  void answered(int id, const QVariantMap &result);
   void jobsChanged();
   void undoChanged();
   void clipboardChanged();
@@ -108,6 +116,9 @@ Q_SIGNALS:
 
 private:
   int start(std::shared_ptr<Job> job);
+  // `work` on a background thread, then `then` with its result on this one
+  // (to record what Undo needs) before `answered`.
+  int later(std::function<QVariantMap()> work, std::function<void(const QVariantMap &)> then = {});
   void readClipboard();
 
   QList<std::shared_ptr<Job>> m_jobs;

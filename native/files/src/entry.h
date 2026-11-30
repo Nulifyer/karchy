@@ -66,6 +66,7 @@ Result read(const QString &location, const std::atomic<bool> &cancel);
 Result readTrash(const std::atomic<bool> &cancel);
 
 // Each trash folder this person has: { folder, the volume it belongs to }.
+// Looks at the volumes: call it off the GUI thread.
 QList<QPair<QString, QString>> trashRoots();
 
 // Files the name alone didn't identify (no extension): look at their first

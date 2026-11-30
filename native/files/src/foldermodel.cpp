@@ -284,30 +284,29 @@ void FolderModel::startSearch() {
   Q_EMIT searchChanged();
   setStatus(Loading);
 
-  // A share is searched through gvfs's folder for it, which is slow but
-  // works; a place with no folder (a server's list of shares) can't be.
-  QString root = isLocal() ? m_location : QString();
-  if (root.isEmpty() && !isTrash()) {
-    GFile *f = g_file_new_for_commandline_arg(m_location.toUtf8().constData());
-    char *p = g_file_get_path(f);
-    if (p) root = QString::fromUtf8(p);
-    g_free(p);
-    g_object_unref(f);
-  }
-  if (root.isEmpty()) {
-    m_searching = false;
-    Q_EMIT searchChanged();
-    setStatus(Failed, QStringLiteral("This place can't be searched. Open one of its folders and search there."));
-    return;
-  }
+  const QString location = m_location;
+  const bool local = isLocal(), trash = isTrash();
   const QString text = m_search;
   const bool showHidden = m_showHidden;
   // On a share each result also gets its address, so a folder found opens
   // at smb://nas/media/Films and not at gvfs's folder for it.
   const QString uriBase = isLocal() ? QString() : (m_location.endsWith('/') ? m_location.chopped(1) : m_location);
   QPointer<FolderModel> self(this);
-  QThreadPool::globalInstance()->start([self, root, text, showHidden, cancel, generation, uriBase] {
-    const QString error = Listing::search(root, text, showHidden, SearchLimit, *cancel,
+  QThreadPool::globalInstance()->start([self, location, local, trash, text, showHidden, cancel, generation, uriBase] {
+    // A share is searched through gvfs's folder for it, which is slow but
+    // works; a place with no folder (a server's list of shares) can't be.
+    // gvfs gives that folder here, off the GUI thread: it can wait.
+    QString root = local ? location : QString();
+    if (root.isEmpty() && !trash) {
+      GFile *f = g_file_new_for_commandline_arg(location.toUtf8().constData());
+      char *p = g_file_get_path(f);
+      if (p) root = QString::fromUtf8(p);
+      g_free(p);
+      g_object_unref(f);
+    }
+    const QString error = root.isEmpty()
+      ? QStringLiteral("This place can't be searched. Open one of its folders and search there.")
+      : Listing::search(root, text, showHidden, SearchLimit, *cancel,
       [&](QVector<Entry> found, bool done) {
         if (!uriBase.isEmpty()) {
           for (auto &e : found) {

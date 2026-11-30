@@ -1,5 +1,6 @@
 #include "fileops.h"
 #include "entry.h"
+#include "background.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -738,6 +739,26 @@ int FileOps::trash(const QStringList &locations) {
   return id;
 }
 
+namespace {
+// Each of the job's sources, deleted, with its .trashinfo when it was in a
+// Trash.
+void deleteAll(Job *j) {
+  qint64 bytes = 0;
+  int items = 0;
+  for (const auto &s : j->sources) { GFile *f = gfile(s); count(j, f, bytes, items); g_object_unref(f); }
+  { QMutexLocker l(&j->mutex); j->totalItems = items; }
+  for (const auto &s : j->sources) {
+    if (j->canceled()) break;
+    GFile *f = gfile(s);
+    if (deleteTree(j, f)) {
+      const QString info = infoFor(s);
+      if (s.contains("/Trash/files/") || s.contains("/.Trash")) QFile::remove(info);
+    }
+    g_object_unref(f);
+  }
+}
+}
+
 int FileOps::deleteForever(const QStringList &locations) {
   auto job = std::make_shared<Job>();
   job->kind = QStringLiteral("delete");
@@ -745,21 +766,7 @@ int FileOps::deleteForever(const QStringList &locations) {
   job->title = QStringLiteral("Deleting %1").arg(describe(locations));
   for (const auto &s : locations) job->touched << parentOf(s);
   const int id = start(job);
-  runThread(job, [](Job *j) {
-    qint64 bytes = 0;
-    int items = 0;
-    for (const auto &s : j->sources) { GFile *f = gfile(s); count(j, f, bytes, items); g_object_unref(f); }
-    { QMutexLocker l(&j->mutex); j->totalItems = items; }
-    for (const auto &s : j->sources) {
-      if (j->canceled()) break;
-      GFile *f = gfile(s);
-      if (deleteTree(j, f)) {
-        const QString info = infoFor(s);
-        if (s.contains("/Trash/files/") || s.contains("/.Trash")) QFile::remove(info);
-      }
-      g_object_unref(f);
-    }
-  });
+  runThread(job, [](Job *j) { deleteAll(j); });
   return id;
 }
 
@@ -809,28 +816,36 @@ int FileOps::restore(const QStringList &trashedPaths) {
 }
 
 int FileOps::emptyTrash() {
-  // Everything in each trash folder, and every .trashinfo: a file whose
-  // info is missing, or an info whose file is, takes room too.
-  // (Deleting a file there removes its info; an info is listed only when
-  // its file is gone.)
-  QStringList all;
-  const auto everything = QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot;
-  for (const auto &t : Listing::trashRoots()) {
-    const QDir files(t.first + "/files"), info(t.first + "/info");
-    for (const auto &name : files.entryList(everything)) all << files.filePath(name);
-    for (const auto &name : info.entryList(everything)) {
-      const QFileInfo file(files.filePath(name.endsWith(".trashinfo") ? name.chopped(10) : name));
-      if (!file.exists() && !file.isSymLink()) all << info.filePath(name);
+  auto job = std::make_shared<Job>();
+  job->kind = QStringLiteral("delete");
+  job->title = QStringLiteral("Emptying the Trash");
+  job->touched = {Listing::trashLocation()};
+  const int id = start(job);
+  // What is in the Trash is found on the job's thread: each volume's trash
+  // folder is looked into, and a drive can be slow to answer.
+  runThread(job, [](Job *j) {
+    // Everything in each trash folder, and every .trashinfo: a file whose
+    // info is missing, or an info whose file is, takes room too. (Deleting
+    // a file there removes its info; an info is listed only when its file
+    // is gone.)
+    QStringList all;
+    const auto everything = QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot;
+    for (const auto &t : Listing::trashRoots()) {
+      const QDir files(t.first + "/files"), info(t.first + "/info");
+      for (const auto &name : files.entryList(everything)) all << files.filePath(name);
+      for (const auto &name : info.entryList(everything)) {
+        const QFileInfo file(files.filePath(name.endsWith(".trashinfo") ? name.chopped(10) : name));
+        if (!file.exists() && !file.isSymLink()) all << info.filePath(name);
+      }
     }
-  }
-  const int id = deleteForever(all);
-  for (auto &j : m_jobs)
-    if (j->id == id) { j->title = QStringLiteral("Emptying the Trash"); j->touched = {Listing::trashLocation()}; }
+    j->sources = all;
+    deleteAll(j);
+  });
   return id;
 }
 
-void FileOps::undo() {
-  if (m_undo.isEmpty()) return;
+int FileOps::undo() {
+  if (m_undo.isEmpty()) return 0;
   const UndoStep step = m_undo.takeLast();
   Q_EMIT undoChanged();
   auto job = std::make_shared<Job>();
@@ -838,7 +853,7 @@ void FileOps::undo() {
   job->title = step.text;
   for (const auto &p : step.pairs) job->touched << parentOf(p.first) << parentOf(p.second);
   if (step.kind == "trash") job->touched << Listing::trashLocation();
-  start(job);
+  const int id = start(job);
   runThread(job, [step](Job *j) {
     { QMutexLocker l(&j->mutex); j->totalItems = step.pairs.size(); }
     for (const auto &p : step.pairs) {
@@ -881,65 +896,80 @@ void FileOps::undo() {
       ++j->doneItems;
     }
   });
+  return id;
 }
 
 // ------------------------------------------------------------ quick operations
 
-QString FileOps::rename(const QString &location, const QString &newName) {
+int FileOps::later(std::function<QVariantMap()> work, std::function<void(const QVariantMap &)> then) {
+  const int id = m_nextId++;
+  QPointer<FileOps> self(this);
+  backgroundPool()->start([self, id, work, then] {
+    const QVariantMap result = work();
+    QMetaObject::invokeMethod(qApp, [self, id, result, then] {
+      if (!self) return;
+      if (then) then(result);
+      Q_EMIT self->answered(id, result);
+    }, Qt::QueuedConnection);
+  });
+  return id;
+}
+
+namespace {
+QVariantMap failed(const QString &error) { return {{QStringLiteral("error"), error}}; }
+}
+
+int FileOps::rename(const QString &location, const QString &newName) {
   const QString name = newName.trimmed();
-  if (name.isEmpty()) return QStringLiteral("Type a name.");
-  if (name.contains('/')) return QStringLiteral("A name can't contain “/”.");
-  if (name == "." || name == "..") return QStringLiteral("That name is taken by the system.");
-  GFile *f = gfile(location);
-  GFile *parent = g_file_get_parent(f);
-  GFile *dst = g_file_get_child(parent, name.toUtf8().constData());
-  QString error;
-  if (g_file_equal(f, dst)) {
-  } else if (g_file_query_exists(dst, nullptr) && QString::compare(nameOf(location), name, Qt::CaseInsensitive) != 0) {
-    error = QStringLiteral("There is already a file named “%1” here.").arg(name);
-  } else {
-    GError *err = nullptr;
-    if (g_file_move(f, dst, GFileCopyFlags(G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_NO_FALLBACK_FOR_MOVE), nullptr, nullptr, nullptr, &err)) {
-      m_undo.push_back({QStringLiteral("Undo rename"), QStringLiteral("rename"), {{location, locOf(dst)}}});
-      Q_EMIT undoChanged();
+  QString refused;
+  if (name.isEmpty()) refused = QStringLiteral("Type a name.");
+  else if (name.contains('/')) refused = QStringLiteral("A name can't contain “/”.");
+  else if (name == "." || name == "..") refused = QStringLiteral("That name is taken by the system.");
+  const QString oldName = nameOf(location);
+  QPointer<FileOps> self(this);
+  return later([location, name, refused, oldName]() -> QVariantMap {
+    if (!refused.isEmpty()) return failed(refused);
+    GFile *f = gfile(location);
+    GFile *parent = g_file_get_parent(f);
+    GFile *dst = g_file_get_child(parent, name.toUtf8().constData());
+    QVariantMap out;
+    if (g_file_equal(f, dst)) {
+      out["location"] = location;
+    } else if (g_file_query_exists(dst, nullptr) && QString::compare(oldName, name, Qt::CaseInsensitive) != 0) {
+      out = failed(QStringLiteral("There is already a file named “%1” here.").arg(name));
     } else {
-      error = QString::fromUtf8(err->message);
-      g_error_free(err);
+      GError *err = nullptr;
+      if (g_file_move(f, dst, GFileCopyFlags(G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_NO_FALLBACK_FOR_MOVE), nullptr, nullptr, nullptr, &err)) {
+        out["location"] = locOf(dst);
+        out["renamed"] = true;
+      } else {
+        out = failed(QString::fromUtf8(err->message));
+        g_error_free(err);
+      }
     }
-  }
-  g_object_unref(dst);
-  g_object_unref(parent);
-  g_object_unref(f);
-  return error;
+    g_object_unref(dst);
+    g_object_unref(parent);
+    g_object_unref(f);
+    return out;
+  }, [self, location](const QVariantMap &r) {
+    if (!self || !r.value("renamed").toBool()) return;
+    self->m_undo.push_back({QStringLiteral("Undo rename"), QStringLiteral("rename"), {{location, r.value("location").toString()}}});
+    Q_EMIT self->undoChanged();
+  });
 }
 
-QString FileOps::makeFolder(const QString &parent, const QString &name) {
+namespace {
+// A new folder, or a file from a template (or empty), numbered when the name
+// is taken.
+QVariantMap makeChild(const QString &parent, const QString &name, bool folder, const QString &templatePath) {
   GFile *p = gfile(parent);
   GFile *c = g_file_get_child(p, name.toUtf8().constData());
   if (g_file_query_exists(c, nullptr)) { g_object_unref(c); c = uniqueChild(p, name, false); }
   GError *err = nullptr;
-  QString out;
-  if (g_file_make_directory(c, nullptr, &err)) {
-    out = locOf(c);
-    m_undo.push_back({QStringLiteral("Undo new folder"), QStringLiteral("create"), {{QString(), out}}});
-    Q_EMIT undoChanged();
-  } else {
-    m_lastError = QString::fromUtf8(err->message);
-    g_error_free(err);
-  }
-  g_object_unref(c);
-  g_object_unref(p);
-  return out;
-}
-
-QString FileOps::makeFile(const QString &parent, const QString &name, const QString &templatePath) {
-  GFile *p = gfile(parent);
-  GFile *c = g_file_get_child(p, name.toUtf8().constData());
-  if (g_file_query_exists(c, nullptr)) { g_object_unref(c); c = uniqueChild(p, name, false); }
-  GError *err = nullptr;
-  QString out;
   bool ok;
-  if (!templatePath.isEmpty()) {
+  if (folder) {
+    ok = g_file_make_directory(c, nullptr, &err);
+  } else if (!templatePath.isEmpty()) {
     GFile *t = gfile(templatePath);
     ok = g_file_copy(t, c, G_FILE_COPY_NONE, nullptr, nullptr, nullptr, &err);
     g_object_unref(t);
@@ -948,17 +978,44 @@ QString FileOps::makeFile(const QString &parent, const QString &name, const QStr
     ok = s != nullptr;
     if (s) { g_output_stream_close(G_OUTPUT_STREAM(s), nullptr, nullptr); g_object_unref(s); }
   }
-  if (ok) {
-    out = locOf(c);
-    m_undo.push_back({QStringLiteral("Undo new file"), QStringLiteral("create"), {{QString(), out}}});
-    Q_EMIT undoChanged();
-  } else {
-    m_lastError = err ? QString::fromUtf8(err->message) : QStringLiteral("The file couldn't be made.");
-    if (err) g_error_free(err);
-  }
+  QVariantMap out = ok ? QVariantMap{{QStringLiteral("location"), locOf(c)}}
+    : failed(err ? QString::fromUtf8(err->message) : QStringLiteral("It couldn't be made."));
+  if (err) g_error_free(err);
   g_object_unref(c);
   g_object_unref(p);
   return out;
+}
+}
+
+int FileOps::makeFolder(const QString &parent, const QString &name) {
+  QPointer<FileOps> self(this);
+  return later([parent, name] { return makeChild(parent, name, true, {}); }, [self](const QVariantMap &r) {
+    if (!self || r.value("location").toString().isEmpty()) return;
+    self->m_undo.push_back({QStringLiteral("Undo new folder"), QStringLiteral("create"), {{QString(), r.value("location").toString()}}});
+    Q_EMIT self->undoChanged();
+  });
+}
+
+int FileOps::makeFile(const QString &parent, const QString &name, const QString &templatePath) {
+  QPointer<FileOps> self(this);
+  return later([parent, name, templatePath] { return makeChild(parent, name, false, templatePath); }, [self](const QVariantMap &r) {
+    if (!self || r.value("location").toString().isEmpty()) return;
+    self->m_undo.push_back({QStringLiteral("Undo new file"), QStringLiteral("create"), {{QString(), r.value("location").toString()}}});
+    Q_EMIT self->undoChanged();
+  });
+}
+
+int FileOps::lookup(const QString &location) {
+  return later([location]() -> QVariantMap {
+    if (Listing::isLocal(location)) {
+      const QFileInfo fi(location);
+      return {{QStringLiteral("exists"), fi.exists()}, {QStringLiteral("isDir"), fi.isDir()}};
+    }
+    GFile *f = gfile(location);
+    const GFileType type = g_file_query_file_type(f, G_FILE_QUERY_INFO_NONE, nullptr);
+    g_object_unref(f);
+    return {{QStringLiteral("exists"), type != G_FILE_TYPE_UNKNOWN}, {QStringLiteral("isDir"), type == G_FILE_TYPE_DIRECTORY}};
+  });
 }
 
 // ------------------------------------------------------------ clipboard
@@ -1076,22 +1133,6 @@ QString FileOps::nameOf(const QString &location) const {
   while (path.endsWith('/')) path.chop(1);
   const QString last = path.section('/', -1);
   return last.isEmpty() ? u.host() : QUrl::fromPercentEncoding(last.toUtf8());
-}
-
-bool FileOps::isDir(const QString &location) const {
-  if (Listing::isLocal(location)) return QFileInfo(location).isDir();
-  GFile *f = gfile(location);
-  const bool d = g_file_query_file_type(f, G_FILE_QUERY_INFO_NONE, nullptr) == G_FILE_TYPE_DIRECTORY;
-  g_object_unref(f);
-  return d;
-}
-
-bool FileOps::exists(const QString &location) const {
-  if (Listing::isLocal(location)) return QFileInfo::exists(location);
-  GFile *f = gfile(location);
-  const bool e = g_file_query_exists(f, nullptr);
-  g_object_unref(f);
-  return e;
 }
 
 QString FileOps::localPath(const QString &location) const {

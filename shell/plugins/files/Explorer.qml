@@ -77,6 +77,30 @@ Item {
   readonly property bool canWrite: !atDrives && !atTrash && !Model.isServer(location)
   readonly property int selected: folder.selectedCount
 
+  // ------------------------------------------------------------ answers
+
+  // What Karchy.Files does with files or servers runs on its background
+  // threads (a share that stops answering mustn't freeze the shell): a call
+  // returns an id, and its answer comes later. Each window keeps what to do
+  // with the answers to its own calls; FileOps' answers reach every window.
+  property var waiting: ({})
+  function whenAnswered(id, then) {
+    const next = Object.assign({}, root.waiting)
+    next[id] = then
+    root.waiting = next
+  }
+  Connections {
+    target: FileOps
+    function onAnswered(id, result) {
+      const then = root.waiting[id]
+      if (!then) return
+      const next = Object.assign({}, root.waiting)
+      delete next[id]
+      root.waiting = next
+      then(result)
+    }
+  }
+
   // ------------------------------------------------------------ open, go
 
   // { location, select: [locations], properties }: a folder, a file (its
@@ -88,15 +112,22 @@ Item {
     const asked = raw === Model.drives ? Model.drives : raw !== "" ? FileOps.normalize(raw) : ""
     const select = (Array.isArray(payload.select) ? payload.select : []).map(function(l) { return FileOps.normalize(String(l)) })
       .filter(function(l) { return l !== "" })
-    if (asked === Model.drives || asked === Model.trash) root.go(asked)
-    else if (asked !== "" && (select.length > 0 || (!FileOps.isDir(asked) && FileOps.exists(asked)))) {
-      const items = select.length ? select : [asked]
+    const show = function(items) {
       root.reveal = FileOps.nameOf(items[0])
       root.revealMore = items.map(function(l) { return FileOps.nameOf(l) })
       root.go(FileOps.parentOf(items[0]))
-    } else if (asked !== "") root.go(asked)
-    else if (root.location === "") root.go(root.home)
+    }
     root.nowMs = Date.now()
+    if (asked === Model.drives || asked === Model.trash || Model.isRemote(asked)) root.go(asked)
+    else if (select.length > 0) show(select)
+    else if (asked !== "") {
+      // A file shows its folder with it selected; whether it is one is
+      // asked off the shell's thread.
+      root.whenAnswered(FileOps.lookup(asked), function(r) {
+        if (r.exists && !r.isDir) show([asked])
+        else root.go(asked)
+      })
+    } else if (root.location === "") root.go(root.home)
     if (payload.properties === true && asked !== "") {
       const list = select.length ? select : [asked]
       Qt.callLater(function() { propertiesDialog.show(list) })
@@ -170,9 +201,12 @@ Item {
       addressBar.error = "Files can't find “" + t + "”. Check the spelling and try again."
       return
     }
-    if (Model.isRemote(target) || target === Model.trash || FileOps.isDir(target)) { root.go(target); return }
-    if (FileOps.exists(target)) { root.reveal = FileOps.nameOf(target); root.go(FileOps.parentOf(target)); return }
-    addressBar.error = "Files can't find “" + t + "”. Check the spelling and try again."
+    if (Model.isRemote(target) || target === Model.trash) { root.go(target); return }
+    root.whenAnswered(FileOps.lookup(target), function(r) {
+      if (r.isDir) root.go(target)
+      else if (r.exists) { root.reveal = FileOps.nameOf(target); root.go(FileOps.parentOf(target)) }
+      else addressBar.error = "Files can't find “" + t + "”. Check the spelling and try again."
+    })
   }
 
   // ------------------------------------------------------------ views
@@ -382,20 +416,23 @@ Item {
 
   function newFolder() {
     if (!root.canWrite) return
-    const made = FileOps.makeFolder(root.location, "New folder")
-    if (made === "") { root.toast(FileOps.lastError(), false); return }
-    root.reveal = FileOps.nameOf(made)
-    root.renameRevealed = true
-    folder.reload()
+    root.made(FileOps.makeFolder(root.location, "New folder"), root.location)
+  }
+
+  // A new folder or file, once made: selected, with its name to type.
+  function made(id, where) {
+    root.whenAnswered(id, function(r) {
+      if (r.error) { root.toast(r.error, false); return }
+      if (root.location !== where) return
+      root.reveal = FileOps.nameOf(r.location)
+      root.renameRevealed = true
+      folder.reload()
+    })
   }
 
   function newFile(template) {
     if (!root.canWrite) return
-    const made = FileOps.makeFile(root.location, template ? template.name : "New file", template ? template.path : "")
-    if (made === "") { root.toast(FileOps.lastError(), false); return }
-    root.reveal = FileOps.nameOf(made)
-    root.renameRevealed = true
-    folder.reload()
+    root.made(FileOps.makeFile(root.location, template ? template.name : "New file", template ? template.path : ""), root.location)
   }
 
   function rename() {
@@ -403,14 +440,23 @@ Item {
     view.startRename(folder.indexOfName(folder.selectedNames()[0]))
   }
 
+  // A rename being done: the field stays until it is, and Enter and the
+  // field losing the keyboard don't send it twice.
+  property bool renameSent: false
   function commitRename(row, name) {
+    if (root.renameSent) return
     const e = folder.get(row)
     if (!e.name || name === e.name) { view.endRename(); return }
-    const error = FileOps.rename(e.location, name)
-    if (error !== "") { view.renameError = error; return }
-    root.reveal = name
-    view.endRename()
-    folder.reload()
+    root.renameSent = true
+    const where = root.location
+    root.whenAnswered(FileOps.rename(e.location, name), function(r) {
+      root.renameSent = false
+      if (r.error) { if (root.location === where) view.renameError = r.error; return }
+      if (root.location !== where) return
+      root.reveal = FileOps.nameOf(r.location)
+      view.endRename()
+      folder.reload()
+    })
   }
 
   function copyPath() {
