@@ -10,9 +10,15 @@
 thunar-volman
 
 # v0.1.0-rc.22: Files is karchy's file manager (D-206). A Thunar the person
-# installed themselves stays.
+# installed themselves stays. The Xfce libraries below came with Thunar
+# alone; each goes only when nothing else installed needs it.
 thunar
 thunar-archive-plugin
+exo
+libxfce4ui
+libxfce4util
+xfconf
+libexif
 
 # v0.1.0-rc.14: the VPN is part of karchy-settings (D-156); karchy-vpn is the
 # empty package the add-on became, marked as a dependency by a migration.

@@ -747,10 +747,11 @@ fi
 # just installed may have retired a package (its list and the dropped
 # dependency both arrive with it), and the plan read the old list.
 # Asked again after each removal: a retired package that only another
-# retired one needed (thunar, under thunar-archive-plugin) can go once that
-# one has.
+# retired one needed (thunar under thunar-archive-plugin, Thunar's Xfce
+# libraries under thunar) can go once that one has. Each round removes at
+# least one package or stops, so the bound only guards against a loop.
 removed=()
-for _round in 1 2 3; do
+for _round in 1 2 3 4 5 6 7 8; do
   mapfile -t removable < <(karchy-package-retire removable 2>/dev/null || true)
   ((${#removable[@]} > 0)) || break
   if sudo pacman --color auto -Rn --noconfirm -- "${removable[@]}"; then
