@@ -50,6 +50,8 @@ unit="$repo/default/systemd/user/karchy-files.service"
 check "the unit runs files.qml" "$(grep -c 'quickshell -n -p .*shell/files.qml' "$unit")" "1"
 check "the unit turns Quickshell's crash handler off" "$(grep -c 'QS_DISABLE_CRASH_HANDLER=1' "$unit")" "1"
 check "the unit restarts on a crash" "$(grep -c '^Restart=on-failure$' "$unit")" "1"
+check "a clean stop forgets the open folders, a crash keeps them" "$(grep -c 'SERVICE_RESULT" = success ] && rm -f .*karchy-files-windows.json' "$unit")" "1"
+check "files.qml brings the folders back" "$(grep -c 'karchy-files-windows.json' "$repo/shell/files.qml")" "1"
 check "the session starts it" "$(readlink "$repo/default/systemd/user/graphical-session.target.wants/karchy-files.service")" \
   "../karchy-files.service"
 if command -v systemd-analyze >/dev/null; then

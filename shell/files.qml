@@ -50,7 +50,47 @@ ShellRoot {
     onLoaded: {
       item.manifest = { id: "karchy.files" }
       item.shell = host
+      root.bringBack()
     }
+  }
+
+  // The folders open now, kept in the session's runtime folder. After a
+  // crash, systemd starts this process again and the windows come back
+  // where they were; a clean stop (sign-out, karchy-restart-shell, which
+  // brings its own window back) removes the file (karchy-files.service's
+  // ExecStopPost).
+  FileView {
+    id: openNow
+    path: Quickshell.env("XDG_RUNTIME_DIR") + "/karchy-files-windows.json"
+    printErrors: false
+    blockLoading: true
+  }
+  // { windows: [payloads], restoring }: restoring is set while the windows
+  // come back, so a folder whose window crashes Files again isn't reopened
+  // on every restart.
+  property bool restoring: false
+  function bringBack() {
+    let state = {}
+    try { state = JSON.parse(openNow.text() || "{}") || {} } catch (e) { state = {} }
+    const payloads = Array.isArray(state.windows) ? state.windows : []
+    if (state.restoring === true || payloads.length === 0) { root.remember(); return }
+    root.restoring = true
+    openNow.setText(JSON.stringify({ windows: payloads, restoring: true }))
+    payloads.forEach(function(p) { window.item.open(JSON.stringify(p)) })
+    settled.start()
+  }
+  Timer {
+    id: settled
+    interval: 10000
+    onTriggered: { root.restoring = false; root.remember() }
+  }
+  function remember() {
+    if (window.item && !root.restoring) openNow.setText(JSON.stringify({ windows: window.item.openPayloads(), restoring: false }))
+  }
+  Connections {
+    target: window.item
+    function onWindowsChanged() { root.remember() }
+    function onFolderChanged() { root.remember() }
   }
 
   IpcHandler {

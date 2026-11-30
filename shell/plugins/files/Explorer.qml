@@ -736,7 +736,10 @@ Item {
   }
   // { path, target, name } of the drive (not the system's) this window is on.
   property var onDrive: null
-  onLocationChanged: root.onDrive = root.driveOf(root.location)
+  onLocationChanged: {
+    root.onDrive = root.driveOf(root.location)
+    if (root.host && root.host.folderChanged) root.host.folderChanged()
+  }
   function driveOf(location) { return Model.driveOf(location, drives.devices) }
 
   Connections {

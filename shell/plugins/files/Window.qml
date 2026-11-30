@@ -67,6 +67,16 @@ Item {
     return w.location ? { location: w.location } : {}
   }
 
+  // Every window that isn't another app's Open or Save dialog, as payloads
+  // that open it again at its folder: what Files' process brings back after
+  // a crash (shell/files.qml, D-211).
+  function openPayloads() {
+    return root.windows.filter(function(w) { return !w.picking && w.location })
+      .map(function(w) { return { location: w.location } })
+  }
+  // A window went to another folder.
+  signal folderChanged()
+
   // From a window that closed.
   function windowClosed(w) {
     root.windows = root.windows.filter(function(x) { return x !== w })

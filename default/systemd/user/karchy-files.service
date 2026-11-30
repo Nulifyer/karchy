@@ -19,6 +19,9 @@ Environment=QS_DISABLE_CRASH_HANDLER=1 QS_DISABLE_FILE_WATCHER=1 QS_NO_RELOAD_PO
 ExecStart=/bin/sh -c 'exec quickshell -n -p "$${KARCHY_PATH:-/usr/share/karchy}/shell/files.qml"'
 Restart=on-failure
 RestartSec=1
+# The folders open at a crash are brought back by the restarted process
+# (shell/files.qml); a clean stop forgets them.
+ExecStopPost=/bin/sh -c '[ "$$SERVICE_RESULT" = success ] && rm -f "$${XDG_RUNTIME_DIR}/karchy-files-windows.json"; exit 0'
 Slice=session.slice
 SyslogIdentifier=karchy-files
 
