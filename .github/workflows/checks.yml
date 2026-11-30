@@ -47,6 +47,13 @@ jobs:
       - name: A cancelled password dialog is not a failed login (D-163)
         run: tests/polkit-pam.sh
 
+  login-session-type:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The login screen's sessions open as Wayland sessions, so polkit finds the desktop's prompt (D-205)
+        run: tests/login-session-type.sh
+
   installer:
     runs-on: ubuntu-latest
     steps:

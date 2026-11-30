@@ -11,6 +11,16 @@
 # skipped, because the daemon would take the password over the key. It is
 # also where a keyring changes from one to the other. Its result is ignored:
 # it can't refuse a login.
+#
+# The session opens as a Wayland session (D-205). greetd says nothing of the
+# type, so pam_systemd would open it as tty; Hyprland changes it to wayland a
+# moment later, but logind chooses a person's main session ("Display") only
+# when a session starts or ends. A text console signed in first then stayed
+# their Display, and polkit finds the shell's password prompt through it: the
+# prompt answered for that console, and once logind chose again (the console
+# signed out, another sign-in) the desktop had no prompt at all. pam_env sets
+# the type before pam_systemd reads it, and is optional so a missing file
+# never stops a login.
 #%PAM-1.0
 
 auth       required     pam_securetty.so
@@ -19,5 +29,6 @@ auth       include      system-local-login
 auth       [success=1 default=ignore]  pam_exec.so expose_authtok quiet quiet_log /usr/lib/karchy/keyring-login
 auth       optional     pam_oo7.so
 account    include      system-local-login
+session    optional     pam_env.so readenv=0 user_readenv=0 conffile=/usr/lib/karchy/login-session.conf
 session    include      system-local-login
 session    optional     pam_oo7.so auto_start

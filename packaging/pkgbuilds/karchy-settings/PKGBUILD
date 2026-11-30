@@ -195,6 +195,8 @@ package() {
   # The login screen's PAM service (D-131, D-142): greetd's config names it,
   # and it runs keyring-login, below.
   install -Dm644 pam.d/karchy-login "$pkgdir/etc/pam.d/karchy-login"
+  # Its pam_env file: the session's type is wayland from the start (D-205).
+  install -Dm644 pam.d/login-session.conf "$pkgdir/usr/lib/karchy/login-session.conf"
   # polkit's password check (D-163): a cancelled password dialog is not a
   # failed login. polkit-pam points /etc/pam.d/polkit-1 at it.
   install -Dm644 pam.d/karchy-polkit-auth "$pkgdir/etc/pam.d/karchy-polkit-auth"
