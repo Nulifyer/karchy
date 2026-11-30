@@ -1323,6 +1323,7 @@ bool passwordError(archive *a) {
 // reading the first protected file's data to try the password.
 struct Survey {
   QSet<QString> top;
+  int entries = 0;
   bool encrypted = false;
   bool passwordOk = true;
   QString error;
@@ -1337,7 +1338,7 @@ Survey survey(Job *j, const QString &path, const QString &password) {
   int rc = ARCHIVE_OK;
   while (!j->canceled() && (rc = archive_read_next_header(r.a, &e)) == ARCHIVE_OK) {
     const QString p = safePath(archive_entry_pathname(e));
-    if (!p.isEmpty()) s.top.insert(p.section('/', 0, 0));
+    if (!p.isEmpty()) { s.top.insert(p.section('/', 0, 0)); ++s.entries; }
     if (archive_entry_is_encrypted(e)) {
       s.encrypted = true;
       if (!tried && archive_entry_filetype(e) == AE_IFREG && archive_entry_size(e) > 0) {
@@ -1385,6 +1386,9 @@ int FileOps::extract(const QString &archivePath, const QString &destination, boo
     }
     if (j->canceled()) return;
     if (!s.error.isEmpty()) { j->failures << QStringLiteral("“%1” can't be opened: %2").arg(name, s.error); return; }
+    // How many: the question about a name taken offers "for every
+    // conflict" when there are several.
+    { QMutexLocker l(&j->mutex); j->totalItems = s.entries; }
 
     // Where the files go.
     GFile *dest = gfile(j->destination);
@@ -1416,7 +1420,9 @@ int FileOps::extract(const QString &archivePath, const QString &destination, boo
       target = G_FILE(g_object_ref(dest));
     }
     const QString base = locOf(target);
-    j->touched = {base, j->destination};
+    // What the files went into, or the one item put beside the archive:
+    // what Files shows or selects afterwards.
+    j->touched = {here && !newFolder ? base + '/' + s.top.values().first() : base, j->destination};
 
     Reader r;
     QString error;

@@ -41,6 +41,7 @@ Item {
         if (root.asked[key]) return
         root.asked[key] = true
         root.askedList = root.askedList.concat([JSON.parse(JSON.stringify(j.question))])
+        root.askedTotal = j.totalItems
         const list = root.answers[j.id]
         // By name ({ "a.txt": "replace" }) or in turn ([...]).
         const a = Array.isArray(list) ? list.shift() : list[j.question.name]
@@ -50,6 +51,7 @@ Item {
     }
   }
   property var askedList: []
+  property int askedTotal: 0
   function job(id, then) { waiting["job" + id] = then }
   function look(paths, then) {
     const out = {}
@@ -81,7 +83,7 @@ Item {
         const id = FileOps.extract(t + "/out/Z.zip", "", true)
         job(id, function(ok, message, touched) {
           check("extract here: done", ok)
-          check("extract here: one item, beside the archive", touched[0] === t + "/out")
+          check("extract here: one item, beside the archive, and it is what Files selects", touched[0] === t + "/out/Z" && touched[1] === t + "/out")
           look([t + "/out/Z/a.txt", t + "/out/Z/sub/b.txt", t + "/out/Z/.hidden"], function(r) {
             check("extract here: the files, the subfolder and a hidden file",
               r[t + "/out/Z/a.txt"].exists && r[t + "/out/Z/sub/b.txt"].exists && r[t + "/out/Z/.hidden"].exists)
@@ -116,6 +118,7 @@ Item {
         job(id, function(ok, message, touched) {
           check("extract all: done", ok)
           check("extract all: three questions", askedList.length === 3)
+          check("extract all: how many, for \"every conflict\"", askedTotal > 1)
           const q = askedList.filter(function(x) { return x.name === "a.txt" })[0]
           check("extract all: the question names the file, where it comes from and its size",
             q !== undefined && q.from === "Z.zip" && q.folder === "Z" && q.source.size === 6)
