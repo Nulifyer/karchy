@@ -36,7 +36,9 @@ import "Search.js" as Search
 // Podman's ID ranges or its user service is the installer's alone) has "Set
 // up for me" where Open would be, and a "For you" line in its details
 // (D-204). A group that amounts to root is said plainly to a standard user
-// before the password prompt, which says it again.
+// before the password prompt, which says it again; the same when a standard
+// user installs such an app, where the one approval covers the app and the
+// group.
 //
 // Keyboard: typing goes to the search, which spans every category; Up/Down
 // (and j/k outside the search field) move through the list, from row to row
@@ -76,8 +78,8 @@ Item {
   // { groups, fullControl, ranges, userServices, signIn }, and who that is.
   property var needs: ({})
   property var you: ({})
-  // The groups an install doesn't give this person: those that amount to
-  // root, for a standard user.
+  // The groups that amount to root which this person, a standard user,
+  // isn't in: installing an app that gives one asks first.
   property var heldGroups: []
   property bool statusLoaded: false
   // `karchy-quick-install status` gave no answer: nothing is shown as
@@ -133,6 +135,8 @@ Item {
   property var pendingRemove: null
   // The app whose "Set up for me" waits for the warning to be answered.
   property var pendingSetup: null
+  // The install that waits for the same warning: { ids, picked, text }.
+  property var pendingInstall: null
 
   readonly property var apps: catalog.apps || []
   readonly property bool searching: query.trim() !== ""
@@ -220,6 +224,7 @@ Item {
     root.opened = false
     root.pendingRemove = null
     root.pendingSetup = null
+    root.pendingInstall = null
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
 
@@ -252,7 +257,8 @@ Item {
     root.installed = data ? (data.installed || {}) : {}
     root.needs = data ? (data.setup || {}) : {}
     root.you = data ? (data.you || {}) : {}
-    root.heldGroups = data && data.you && data.you.admin === false ? (data.fullControl || []) : []
+    root.heldGroups = data && data.you && data.you.admin === false
+      ? (data.fullControl || []).filter(function(g) { return (data.you.groups || []).indexOf(g) < 0 }) : []
     // Sizes say what installing would add, or what is installed: read again
     // once something was installed or removed.
     if (before !== Object.keys(root.installed).sort().join(" ")) {
@@ -342,8 +348,22 @@ Item {
 
   function installSelected() {
     if (root.applying || root.selectedToInstall.length === 0) return
-    root.applyIds("install", root.selectedToInstall.map(function(a) { return a.id }))
-    root.applyingPicked = true
+    root.install(root.selectedToInstall.map(function(a) { return a.id }), true)
+  }
+
+  // Installs these apps. When that gives a standard user a group that
+  // amounts to root (Docker, a virtual-machine app), it is said plainly
+  // first, as for "Set up for me"; the administrator's one approval then
+  // covers the app and the group, in the prompt that says it again (D-204).
+  function install(ids, picked) {
+    if (root.applying || ids.length === 0) return
+    var groups = Model.fullControlGroups(root.apps, ids, root.heldGroups)
+    if (groups.length > 0) {
+      root.pendingInstall = { ids: ids, picked: picked, text: Model.fullControlText(root.you, { groups: groups }) }
+      return
+    }
+    root.applyIds("install", ids)
+    if (picked) root.applyingPicked = true
   }
 
   function showLog() {
@@ -425,7 +445,8 @@ Item {
   }
 
   function run(app, action) {
-    root.applyIds(action, [app.id])
+    if (action === "install") root.install([app.id], false)
+    else root.applyIds(action, [app.id])
   }
 
   function askRemove(app) {
@@ -1119,31 +1140,37 @@ Item {
       anchors.fill: parent
       ownsKeys: true
       property Item returnFocus: null
-      opened: root.pendingRemove !== null || root.pendingSetup !== null
+      readonly property var warning: root.pendingSetup || root.pendingInstall
+      opened: root.pendingRemove !== null || warning !== null
       onOpenedChanged: if (opened) returnFocus = frame.Window.activeFocusItem
       // Full control of the computer is no routine step: it opens on Cancel
       // too, without the red of an action that deletes.
-      destructive: root.pendingSetup === null
+      destructive: warning === null
       defaultIndex: 0
-      message: root.pendingSetup ? root.pendingSetup.text
+      message: warning ? warning.text
         : root.pendingRemove
         ? "Remove " + Model.namesText(root.pendingRemove.names) + (root.pendingRemove.names.length === 1
             ? "? It is uninstalled; what it saved in your home folder is kept. You can install it again later."
             : "? They are uninstalled; what they saved in your home folder is kept. You can install them again later.")
         : ""
-      confirmText: root.pendingSetup ? "Continue" : "Remove"
+      confirmText: warning ? "Continue" : "Remove"
       onCanceled: {
         root.pendingRemove = null
         root.pendingSetup = null
+        root.pendingInstall = null
         if (returnFocus) returnFocus.forceActiveFocus()
       }
       onConfirmed: {
-        var pending = root.pendingRemove, setup = root.pendingSetup
+        var pending = root.pendingRemove, setup = root.pendingSetup, install = root.pendingInstall
         root.pendingRemove = null
         root.pendingSetup = null
+        root.pendingInstall = null
         if (returnFocus) returnFocus.forceActiveFocus()
         if (setup) root.applyIds("setup", [setup.id])
-        else if (pending) root.applyIds("remove", pending.ids)
+        else if (install) {
+          root.applyIds("install", install.ids)
+          if (install.picked && root.applying) root.applyingPicked = true
+        } else if (pending) root.applyIds("remove", pending.ids)
       }
     }
   }
@@ -1448,9 +1475,9 @@ Item {
     signal remove()
     signal tabOut(Item button, var event)
 
-    // Once the person has the app's groups, nothing is held back from them.
-    readonly property var setup: Model.setupLines(app, root.multilibOn,
-      installedHere && !(need && (need.groups || []).length > 0) ? [] : root.heldGroups)
+    // What full control means is said where it is still to come: here before
+    // the install, and in "For you" for an installed app.
+    readonly property var setup: Model.setupLines(app, root.multilibOn, installedHere ? [] : root.heldGroups)
     readonly property string size: info === "loading" ? "Reading…"
       : Model.sizeText(info, app.source === "aur", !!app.multilib && !root.multilibOn)
     readonly property var rows: {

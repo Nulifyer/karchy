@@ -10,7 +10,9 @@
 
   The second action is for a standard account and a group that amounts to
   root (docker, libvirt; D-200 (11)). Its message is the warning: the
-  administrator who types the password reads it in the prompt.
+  administrator who types the password reads it in the prompt. It also
+  approves such an account's own install of the app (the program's
+  `install`), so that one password gives the software and its group.
 -->
 <policyconfig>
   <vendor>karchy</vendor>

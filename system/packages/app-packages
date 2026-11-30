@@ -3,7 +3,11 @@
 # karchy: Quick install's root side (D-109). Installed as
 # /usr/lib/karchy/app-packages and run only through
 #   pkexec /usr/lib/karchy/app-packages install|remove <app id>...
-# by karchy-quick-install apply (polkit action org.karchy.app-packages).
+# by karchy-quick-install apply (polkit action org.karchy.app-packages), or,
+# for a standard account's install of an app whose group amounts to root,
+#   pkexec /usr/lib/karchy/app-access-full-control install <app id>...
+# which runs this after its own prompt (org.karchy.app-access-full-control),
+# the one that says it gives full control of the computer (D-204).
 #
 # It installs or removes apps from the Quick install list by their catalog
 # ids, in the order given, one after the other, with pacman running
@@ -49,8 +53,13 @@
 # - Files written: /etc/pacman.conf, only to uncomment the [multilib] section
 #   Arch ships commented out, for an app that declares it. Groups are added
 #   for the user pkexec names (PKEXEC_UID), never another, and a group that
-#   amounts to root (docker, libvirt) only for an administrator: a standard
-#   account gets it through app-access's own prompt, which says so. Kernel modules
+#   amounts to root (docker, libvirt) only for an administrator, or for a
+#   standard account when the administrator approved the full-control
+#   prompt, which says so: /usr/lib/karchy/app-access-full-control then sets
+#   KARCHY_APP_ACCESS_FULL, which is handed on to app-access and judged
+#   there. A caller of this action can't set it: pkexec starts programs with
+#   an environment of its own making. Approved through this action, a
+#   standard account's install leaves such a group alone. Kernel modules
 #   are loaded by the names the list gives (letters, digits, "_", "-"),
 #   which modprobe finds only under the root-owned /usr/lib/modules.
 # - pacman runs with --noconfirm, so a conflict or anything pacman would ask
@@ -66,6 +75,11 @@ IFS=$' \t\n'
 CATALOG=/usr/share/karchy/default/karchy/quick-install.json
 FIREWALL=/usr/bin/karchy-localsend-firewall
 ACCESS=/usr/lib/karchy/app-access
+# Which prompt was answered: 1 only behind the full-control action. Nothing
+# else of the environment is read.
+full=0
+[[ ${KARCHY_APP_ACCESS_FULL:-} == 1 ]] && full=1
+unset KARCHY_APP_ACCESS_FULL
 
 usage() {
   echo "usage: app-packages install|remove <app id>..." >&2
@@ -240,13 +254,14 @@ install_app() {
     systemctl enable --now "$unit" >&2 || failed+=("turning on $unit")
   done < <(field "$app" '.setup.services[]? // empty')
   # The app's groups for the person who asked, by the helper that owns that
-  # (D-204). It leaves a group that amounts to root alone for a standard
-  # account ("approval"): Quick install offers "Set up for me", whose prompt
-  # says what that gives.
+  # (D-204). For a standard account it leaves a group that amounts to root
+  # alone ("approval") unless this install was approved in the full-control
+  # prompt; Quick install sends such an install through that prompt, so the
+  # person who was let install the app can use it.
   if [[ -n $user && -n $(field "$app" '.setup.groups[]? // empty') ]]; then
     while read -r state _ rest; do
       [[ $state == failed ]] && failed+=("${rest:-adding you to its group}")
-    done < <("$ACCESS" grant "$id")
+    done < <(if ((full)); then KARCHY_APP_ACCESS_FULL=1 "$ACCESS" grant "$id"; else "$ACCESS" grant "$id"; fi)
   fi
   # Loaded now; the app's own package loads them at each start.
   while read -r module; do

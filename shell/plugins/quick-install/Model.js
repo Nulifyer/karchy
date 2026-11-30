@@ -174,8 +174,8 @@ function installsText(app, info) {
 
 // What else installing does, as sentences. `multilibOn`: Arch's 32-bit
 // repository is already on, so turning it on isn't news. `held`: the groups
-// installing doesn't give this person (D-204: those that amount to root, for
-// a standard user), which Set up for me gives afterwards.
+// that amount to root and that this person, a standard user, isn't in yet
+// (D-204): the install gives them too, and an administrator approves that.
 function setupLines(app, multilibOn, held) {
   var setup = app.setup || {}
   var lines = []
@@ -188,17 +188,17 @@ function setupLines(app, multilibOn, held) {
   var userServices = setup.userServices || []
   if (userServices.length > 0) clauses.push("turns on " + list(userServices) + " for you")
   var declared = setup.groups || []
-  var later = declared.filter(function(g) { return (held || []).indexOf(g) >= 0 })
-  var groups = declared.filter(function(g) { return later.indexOf(g) < 0 })
+  var full = declared.filter(function(g) { return (held || []).indexOf(g) >= 0 })
+  var groups = declared
   if (groups.length > 0)
     clauses.push("adds you to the " + list(groups) + " group" + (groups.length > 1 ? "s" : "") + " (from your next sign-in)")
   var modules = setup.modules || []
   if (modules.length > 0)
     clauses.push("loads the " + list(modules) + " kernel module" + (modules.length > 1 ? "s" : ""))
   if (clauses.length > 0) lines.push(capitalized(list(clauses)) + ".")
-  if (later.length > 0)
-    lines.push("Doesn't add you to the " + list(later) + " group" + (later.length > 1 ? "s" : "")
-      + ": that gives full control of this PC. Set up for me adds you afterwards, with an administrator's approval.")
+  if (full.length > 0)
+    lines.push("Being in the " + list(full) + " group" + (full.length > 1 ? "s" : "")
+      + " gives you full control of this PC, so an administrator has to approve it.")
   var run = setup.run || []
   for (var i = 0; i < run.length; i++) lines.push("Runs " + run[i] + " as you.")
   return lines
@@ -237,6 +237,22 @@ function fullControlText(you, need) {
   var who = you ? String(you.fullName || you.name || "") : ""
   var groups = (need && need.groups) || []
   return "Adding " + (who || "this account") + " to " + list(groups) + " gives them full control of this PC. An administrator has to approve it."
+}
+
+// The groups that amount to root which installing these apps in the window
+// would give a standard user (`held`: those they aren't in yet). Not empty:
+// the install asks first, with fullControlText, and is approved in the prompt
+// that says so. An app the terminal installs isn't counted: there sudo asks.
+function fullControlGroups(apps, ids, held) {
+  var out = []
+  for (var i = 0; i < apps.length; i++) {
+    var app = apps[i]
+    if (ids.indexOf(app.id) < 0 || app.source === "aur" || app.feature) continue
+    var groups = (app.setup && app.setup.groups) || []
+    for (var j = 0; j < groups.length; j++)
+      if ((held || []).indexOf(groups[j]) >= 0 && out.indexOf(groups[j]) < 0) out.push(groups[j])
+  }
+  return out
 }
 
 // The Size line, from `karchy-quick-install info`: for an app that isn't
@@ -285,6 +301,7 @@ if (typeof module !== "undefined") {
     needsSetup: needsSetup,
     accessText: accessText,
     fullControlText: fullControlText,
+    fullControlGroups: fullControlGroups,
     progressText: progressText,
     runText: runText,
     selectionText: selectionText,

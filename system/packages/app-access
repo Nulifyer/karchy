@@ -45,11 +45,14 @@
 # administrator has that power already, so for them it is one more group.
 # For a standard account it is a different thing (D-200 (11)): `grant` leaves
 # such a group alone, and it is given only through
-#   pkexec /usr/lib/karchy/app-access-full-control grant <id>...
+#   pkexec /usr/lib/karchy/app-access-full-control grant|install <id>...
 # which is a second polkit action (org.karchy.app-access-full-control) whose
 # prompt says in plain words that this gives full control of the computer,
 # so the administrator who types the password has read it. That program sets
-# KARCHY_APP_ACCESS_FULL and runs this one.
+# KARCHY_APP_ACCESS_FULL and runs this one (grant: "Set up for me"), or
+# app-packages, which installs the apps and hands the variable on to this
+# one (install: a standard account's own install of such an app, one
+# approval for both).
 #
 # Exit status: 0 done; 64 not a request this takes; 65 an id that isn't in
 # the list, or a name that isn't a person's; 77 not root; 1 a step failed.
@@ -65,7 +68,8 @@
 # - A full-control group for a standard account is never given through the
 #   ordinary action. KARCHY_APP_ACCESS_FULL can't be set by the caller:
 #   pkexec starts programs with an environment of its own making, and the
-#   only program that sets it is the one behind the full-control action.
+#   only program that sets it is the one behind the full-control action
+#   (app-packages hands on what that program set, and nothing of its own).
 # - `ranges` names a person, checked against the passwd file (a user number
 #   from 1000 to 59999); a range of unused numbers gives nobody anything
 #   they can't already be given by an administrator.

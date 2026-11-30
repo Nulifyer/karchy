@@ -36,15 +36,32 @@ eq(M.fullControlText({ name: "kid", fullName: "Kid" }, { groups: ["docker"] }),
   "Adding Kid to docker gives them full control of this PC. An administrator has to approve it.")
 eq(M.fullControlText({ name: "kid", fullName: "" }, { groups: ["libvirt"] }),
   "Adding kid to libvirt gives them full control of this PC. An administrator has to approve it.")
-// What installing sets up: a standard user isn't told they get a group that
-// amounts to root (`held`), since the install leaves it for Set up for me.
+// What installing sets up: a standard user gets a group that amounts to root
+// (`held`) with the install, and is told what it gives and who approves.
 const dockerApp = { name: "Docker", setup: { services: ["docker.socket"], groups: ["docker"] } }
 eq(M.setupLines(dockerApp, true), ["Turns on docker.socket and adds you to the docker group (from your next sign-in)."])
 eq(M.setupLines(dockerApp, true, []), ["Turns on docker.socket and adds you to the docker group (from your next sign-in)."])
-eq(M.setupLines(dockerApp, true, ["docker", "libvirt"]), ["Turns on docker.socket.",
-  "Doesn't add you to the docker group: that gives full control of this PC. Set up for me adds you afterwards, with an administrator's approval."])
+eq(M.setupLines(dockerApp, true, ["docker", "libvirt"]), ["Turns on docker.socket and adds you to the docker group (from your next sign-in).",
+  "Being in the docker group gives you full control of this PC, so an administrator has to approve it."])
 eq(M.setupLines({ name: "GameMode", setup: { groups: ["gamemode"] } }, true, ["docker", "libvirt"]),
   ["Adds you to the gamemode group (from your next sign-in)."])
+// Installing as a standard user: the groups the warning names before the
+// install starts. None for an administrator or someone already in the group
+// (`held` is empty), for an ordinary group, or for an app the terminal installs.
+const catalogApps = [
+  { id: "docker", name: "Docker", source: "arch", setup: { groups: ["docker"] } },
+  { id: "virtual-machine-manager", name: "Virtual Machine Manager", source: "arch", setup: { groups: ["libvirt"] } },
+  { id: "gamemode", name: "GameMode", source: "arch", setup: { groups: ["gamemode"] } },
+  { id: "firefox", name: "Firefox", source: "arch" },
+  { id: "built", name: "Built", source: "aur", setup: { groups: ["docker"] } }
+]
+eq(M.fullControlGroups(catalogApps, ["docker"], ["docker", "libvirt"]), ["docker"])
+eq(M.fullControlGroups(catalogApps, ["firefox", "docker", "virtual-machine-manager"], ["docker", "libvirt"]), ["docker", "libvirt"])
+eq(M.fullControlGroups(catalogApps, ["docker", "virtual-machine-manager"], ["libvirt"]), ["libvirt"])
+eq(M.fullControlGroups(catalogApps, ["docker"], []), [])
+eq(M.fullControlGroups(catalogApps, ["gamemode", "firefox", "built"], ["docker", "libvirt"]), [])
+eq(M.fullControlText({ name: "kid", fullName: "Kid" }, { groups: ["docker", "libvirt"] }),
+  "Adding Kid to docker and libvirt gives them full control of this PC. An administrator has to approve it.")
 // Its run, in the row and in the bar. A new group applies from the next sign-in.
 eq(M.progressText({ state: "working" }, "setup"), "Setting up…")
 eq(M.progressText({ state: "done", reason: "signin" }, "setup"), "Set up for you. Sign out and back in to use it.")

@@ -22,7 +22,8 @@
 #                 open the Quick install window (the default), searching for
 #                 the given text, or at a category with `window @<category>`
 #   status        {"installed": {"<id>": "<desktop file or empty>"},
-#                  "you": {"name": "kid", "fullName": "Kid", "admin": false},
+#                  "you": {"name": "kid", "fullName": "Kid", "admin": false,
+#                    "groups": ["kid", "docker"]},
 #                  "fullControl": ["docker", "libvirt"],
 #                  "setup": {"<id>": {"groups": ["docker"], "fullControl":
 #                    true, "ranges": false, "userServices": [], "signIn":
@@ -31,10 +32,12 @@
 #                 an app is installed for everyone, but its groups, Podman's
 #                 ID ranges and its user services are each person's.
 #                 The top-level fullControl lists the groups that amount to
-#                 root (the root helper's list): installing gives them to an
-#                 administrator only. In setup, fullControl: such a group is
-#                 missing and you are a
-#                 standard user, so the prompt says what it gives. signIn:
+#                 root (the root helper's list). A standard user who installs
+#                 an app with one they aren't in yet (you.groups) is warned
+#                 first, and the administrator approves the install and the
+#                 group in the one prompt that says it gives full control.
+#                 In setup, fullControl: such a group is missing and you are
+#                 a standard user, so the prompt says what it gives. signIn:
 #                 nothing is missing, but a group applies from your next
 #                 sign-in
 #   info <id>     {"download": "412 MB", "installed": "1.9 GB", "count": 37,
@@ -50,7 +53,12 @@
 #                 is done once its user-level setup ran too; "cancelled
 #                 <id> <reason>" when the password prompt was closed), and
 #                 "finished". The terminal tells the window when it is
-#                 through (`finished terminal`)
+#                 through (`finished terminal`). An install by a standard
+#                 user of an app whose group amounts to root (docker,
+#                 libvirt) asks through
+#                 /usr/lib/karchy/app-access-full-control instead, whose
+#                 prompt says it gives full control of the PC: one approval
+#                 for the software and the group (D-204)
 #   apply setup <id>...
 #                 the window's "Set up for me": give you what an installed
 #                 app still needs from you being you. Groups and ranges come
@@ -267,10 +275,11 @@ status() {
   } | jq -Rsc --argjson setup "$(setup_needs </dev/null)" --arg name "$me" \
     --arg full "$(getent passwd "$me" | cut -d: -f5 | cut -d, -f1)" \
     --argjson admin "$(id -nG "$me" | tr ' ' '\n' | grep -qxF wheel && echo true || echo false)" \
+    --arg groups "$(id -nG "$me")" \
     --arg held "$(sed -n 's/^FULL_CONTROL=(\(.*\))$/\1/p' "$ACCESS" 2>/dev/null)" \
     '{installed: (split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] // "")}) | add // {})}
      | . as $s
-     | .you = {name: $name, fullName: $full, admin: $admin}
+     | .you = {name: $name, fullName: $full, admin: $admin, groups: ($groups | split(" ") | map(select(length > 0)))}
      | .fullControl = ($held | split(" ") | map(select(length > 0)))
      | .setup = ($setup | with_entries(select($s.installed[.key] != null)))'
 }
@@ -297,6 +306,18 @@ setup_needs() {
     | [($root | keys[]), ($user | keys[])] | unique
     | map({(.): ({groups: [], fullControl: false, ranges: false, signIn: false, userServices: []} + ($root[.] // {}) + ($user[.] // {}))})
     | add // {}' <<<"$rows"
+}
+
+# An install of these apps gives the person running it a group that amounts
+# to root, and they are a standard user (D-204): it is approved through the
+# prompt that says so. The root side judges again; this only picks the prompt.
+needs_full_control() {
+  local mine held
+  mine=$(id -nG "$(id -un)" | tr ' ' '\n')
+  grep -qxF wheel <<<"$mine" && return 1
+  held=$(sed -n 's/^FULL_CONTROL=(\(.*\))$/\1/p' "$ACCESS" 2>/dev/null | tr ' ' '\n' | grep .) || return 1
+  jq -r '$ARGS.positional as $ids | .apps[] | select(.id as $id | $ids | index($id)) | .setup.groups[]? // empty' \
+    "$CATALOG" --args "$@" | grep -xFf <(printf '%s\n' "$held") | grep -qvxFf <(printf '%s\n' "$mine")
 }
 
 # "412 MB" from a count of bytes; nothing for none.
@@ -736,6 +757,10 @@ apply() {
   fi
 
   if ((${#repo[@]})); then
+    local helper=(/usr/lib/karchy/app-packages)
+    # A standard user's install of Docker or a virtual-machine app: the
+    # prompt that says it gives full control, for the app and its group.
+    [[ $verb == install ]] && needs_full_control "${repo[@]}" && helper=("$ACCESS-full-control")
     declare -A final=()
     while read -r state id rest; do
       [[ -n $id ]] || continue
@@ -748,7 +773,7 @@ apply() {
       fi
       [[ $state == "done" || $state == failed ]] && final[$id]=1
       echo "$state $id${rest:+ $rest}"
-    done < <(pkexec /usr/lib/karchy/app-packages "$verb" "${repo[@]}" 2>>"$log"; echo "pkexec $?")
+    done < <(pkexec "${helper[@]}" "$verb" "${repo[@]}" 2>>"$log"; echo "pkexec $?")
     # Every app the helper never got to: the password prompt was closed
     # (pkexec's 126), which is the person's choice and no failure; the
     # password was refused (127); or the helper stopped early.

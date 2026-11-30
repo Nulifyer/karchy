@@ -1,16 +1,31 @@
 #!/bin/bash
 
 # karchy: gives a standard account a group that amounts to root (docker,
-# libvirt), for an installed app of the Quick install list (D-204, D-200 (11)).
+# libvirt), for an app of the Quick install list (D-204, D-200 (11)).
 # Installed as /usr/lib/karchy/app-access-full-control and run only through
 #   pkexec /usr/lib/karchy/app-access-full-control grant <app id>...
+#   pkexec /usr/lib/karchy/app-access-full-control install <app id>...
 # It is a program of its own so that it has a polkit action of its own
 # (org.karchy.app-access-full-control), whose prompt tells the administrator
-# who types the password that this gives full control of the computer. All
-# the work, the checks and the threat reasoning are in
-# /usr/lib/karchy/app-access; this only says which prompt was answered.
-# pkexec starts it with an environment of its own making, so nothing but
-# this file sets the variable.
+# who types the password that this gives full control of the computer.
+#
+#   grant     for an installed app: Quick install's "Set up for me". The
+#             work, the checks and the threat reasoning are in
+#             /usr/lib/karchy/app-access.
+#   install   for a standard account that installs such an app: whoever is
+#             let install Docker is let use it, so the one approval covers
+#             the install and the group (the user's correction to D-204,
+#             2026-11-30). It is /usr/lib/karchy/app-packages install, with
+#             that helper's checks and threat reasoning: the same catalog
+#             ids, the same installs, and each installed app's groups for
+#             the person behind pkexec through app-access.
+#
+# This only says which prompt was answered. pkexec starts it with an
+# environment of its own making, so nothing but this file sets the variable.
 
-[[ ${1:-} == grant ]] || { echo "usage: app-access-full-control grant <app id>..." >&2; exit 64; }
-KARCHY_APP_ACCESS_FULL=1 exec /usr/lib/karchy/app-access "$@"
+case ${1:-} in
+  grant) KARCHY_APP_ACCESS_FULL=1 exec /usr/lib/karchy/app-access "$@" ;;
+  install) KARCHY_APP_ACCESS_FULL=1 exec /usr/lib/karchy/app-packages "$@" ;;
+esac
+echo "usage: app-access-full-control grant|install <app id>..." >&2
+exit 64
