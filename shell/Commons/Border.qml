@@ -187,10 +187,12 @@ QtObject {
   // A control's outline is what shows where it is, so its opacity is the
   // theme's or what 3:1 on the background takes, whichever is more (D-197):
   // 0.4 of a light theme's text is 1.8:1.
+  // A little over 3, so the color as the screen rounds it is still 3:1.
+  readonly property real outlineContrast: 3.05
   readonly property real normalAlphaFloor: Commons.Color.alphaForContrast(
-    Style.normalStateColor(), Commons.Color.background, 3.0, Style.normalBorderAlpha)
+    Style.normalStateColor(), Commons.Color.background, root.outlineContrast, Style.normalBorderAlpha)
   readonly property real hoverAlphaFloor: Commons.Color.alphaForContrast(
-    Style.hoverStateColor(), Commons.Color.background, 3.0, Style.hoverBorderAlpha)
+    Style.hoverStateColor(), Commons.Color.background, root.outlineContrast, Style.hoverBorderAlpha)
 
   function controlAlpha(prefix, color) {
     if (prefix === "focus") return Style.focusBorderAlpha
@@ -199,7 +201,7 @@ QtObject {
     // The page's own text color, as nearly every control passes: counted once.
     if (!color || sameColor(color, hover ? Style.hoverStateColor() : Style.normalStateColor()))
       return hover ? root.hoverAlphaFloor : root.normalAlphaFloor
-    return Commons.Color.alphaForContrast(color, Commons.Color.background, 3.0,
+    return Commons.Color.alphaForContrast(color, Commons.Color.background, root.outlineContrast,
       hover ? Style.hoverBorderAlpha : Style.normalBorderAlpha)
   }
 
