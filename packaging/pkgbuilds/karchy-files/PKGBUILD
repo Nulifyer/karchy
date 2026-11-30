@@ -10,9 +10,10 @@
 #
 # Native package: packaging/build builds it only with --native. Its version
 # is the time native/files last changed: its last commit, or, while it has
-# changes not committed yet (a dev build), its newest file's.
+# changes not committed yet (a dev build), its newest file's. Both in UTC,
+# so a commit never reads as older than the dev builds before it.
 
-# karchy:version-cmd=if [ -n "$(git status --porcelain -- native/files)" ]; then date -d "@$(find native/files -path native/files/build -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)" +%Y%m%d.%H%M%S; else git log -1 --format=%cd --date=format:%Y%m%d.%H%M%S -- native/files; fi
+# karchy:version-cmd=if [ -n "$(git status --porcelain -- native/files)" ]; then date -u -d "@$(find native/files -path native/files/build -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)" +%Y%m%d.%H%M%S; else TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d.%H%M%S -- native/files; fi
 
 pkgname=karchy-files
 pkgver=0
