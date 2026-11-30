@@ -4,7 +4,7 @@
 #                         the ISO (iso.yml)
 #   tag vX.Y.Z-rc.N    -> rc, plus a pre-release with notes and the ISO
 #   push to main       -> nightly
-#   daily              -> each channel's native packages (the titlebars), so
+#   daily              -> each channel's native packages (the titlebars, Files' module), so
 #                         they follow Arch's Hyprland updates
 #
 # One job per channel, each in its own concurrency group, so a repository has

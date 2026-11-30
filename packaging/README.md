@@ -8,6 +8,7 @@
 | `karchy-settings` | System defaults, lock-screen PAM, sudo rules, session units, starter configs in `/etc/skel` |
 | `karchy-themes` | Themes and wallpapers |
 | `karchy-hyprland-titlebars` | Native: Omarchy's titlebar plugin built against Arch's Hyprland (D-60) |
+| `karchy-files` | Native: Files' QML module (`native/files`, D-206), the file manager the `karchy-files` window runs on; a `karchy-desktop` dependency; its version is the UTC time `native/files` last changed |
 | `karchy-keyring` | The public signing key; built once `keyring/karchy.gpg` exists (see `keyring/README.md`) |
 | `karchy-desktop` | Meta: the above plus the session, services, fonts and apps |
 | `karchy-laptop` | Meta: what a machine with a battery adds |
@@ -33,7 +34,7 @@
 
 Versions come from git tags (`v3.0.0`, `v3.1.0-rc.1`) through `git describe`, in pacman's ordering: `3.1.0rc1 < 3.1.0`, and a nightly `3.0.0.r12.g…` sits between `3.0.0` and the next release. Users pick a channel in the installer or in the Updates window (`karchy channel set <channel>`). Only karchy's packages follow the channel; Arch, CachyOS and AUR packages update through pacman and paru as usual, all in one `karchy update`.
 
-Within a channel every package is rebuilt and compared by content hash with the repository's copy; only packages whose contents changed take the new version, so an update downloads what changed (`karchy` always changes: it carries the release file). Native packages and packages built from another repository compute their own version (`# karchy:version-cmd=`) and rebuild when it changes: for the titlebars when Arch's Hyprland changes, for `karchy-bees` when its `pkgver` is moved to a new tag. A version command that prints nothing skips the package. The add-ons (`karchy-project-picker`) are built from this repository like `karchy` and take its version.
+Within a channel every package is rebuilt and compared by content hash with the repository's copy; only packages whose contents changed take the new version, so an update downloads what changed (`karchy` always changes: it carries the release file). Native packages and packages built from another repository compute their own version (`# karchy:version-cmd=`) and rebuild when it changes: for the titlebars when Arch's Hyprland changes, for `karchy-bees` when its `pkgver` is moved to a new tag, for `karchy-files` when `native/files` changes. A version command that prints nothing skips the package. The add-ons (`karchy-project-picker`) are built from this repository like `karchy` and take its version.
 
 A package whose folder in `pkgbuilds/` is deleted is taken out of each channel's repository by that channel's next full build, so a renamed or split package doesn't stay installable beside the ones that replace it (`karchy-containers`, D-164).
 
