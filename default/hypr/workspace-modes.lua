@@ -542,26 +542,74 @@ end
 -- finds its options here. Its options reset on every load, so it draws nothing
 -- until enabled.
 --
--- A Hyprland plugin loads only into the Hyprland build it was made for. The
--- package records that build's commit, and the running Hyprland's instance
--- signature starts with its own; after a Hyprland update, until karchy's
--- rebuild arrives or the next login, floating windows go without titlebars
--- rather than failing to load the plugin.
+-- A Hyprland plugin loads only into the Hyprland build it was made for: the
+-- same commit and the same minor versions of the libraries Hyprland was built
+-- against (its "Version ABI string", hyprctl version). A plugin built for
+-- another one is refused with an error on screen, and Arch rebuilds Hyprland
+-- against new libraries without changing its version (0.57.2-1 to -2), so a
+-- matching commit is not enough. The package records the ABI string it was
+-- built for (hyprland-abi); the running Hyprland's is the one its installed
+-- headers give, as long as it was started after that Hyprland was installed
+-- (its instance signature carries its start time). Otherwise, after a Hyprland
+-- update until karchy's rebuild arrives or the next sign-in, floating windows
+-- go without titlebars rather than failing to load the plugin.
 local titlebars_ok = nil
+
+local function read_file(path)
+  local file = io.open(path, "r")
+  if not file then
+    return nil
+  end
+  local text = file:read("a")
+  file:close()
+  return text
+end
+
+-- Hyprland's own format (PluginAPI.hpp, __hyprland_api_get_client_hash):
+-- the commit, then each library's version without its patch number.
+local function abi_from_headers(text)
+  local function define(name)
+    return text:match('#define%s+' .. name .. '%s+"([^"]*)"')
+  end
+  local function minor(version)
+    return version and (version:match("^(.*)%.[^.]*$") or version)
+  end
+  local commit = define("GIT_COMMIT_HASH")
+  local parts = {
+    aq = minor(define("AQUAMARINE_VERSION")),
+    hu = minor(define("HYPRUTILS_VERSION")),
+    hg = minor(define("HYPRGRAPHICS_VERSION")),
+    hc = minor(define("HYPRCURSOR_VERSION")),
+    hlg = minor(define("HYPRLANG_VERSION")),
+  }
+  if not commit or not parts.aq or not parts.hu or not parts.hg or not parts.hc or not parts.hlg then
+    return nil
+  end
+  return string.format("%s_aq_%s_hu_%s_hg_%s_hc_%s_hlg_%s", commit, parts.aq, parts.hu, parts.hg, parts.hc, parts.hlg)
+end
 
 local function titlebars_installed()
   if titlebars_ok ~= nil then
     return titlebars_ok
   end
   titlebars_ok = false
-  local file = io.open(TITLEBARS_DIR .. "/hyprland-commit", "r")
-  if not file then
+  local built_for = (read_file(TITLEBARS_DIR .. "/hyprland-abi") or ""):match("^%s*(%S+)%s*$")
+  local headers = read_file("/usr/include/hyprland/src/version.h")
+  if not built_for or not headers or built_for ~= abi_from_headers(headers) then
     return false
   end
-  local built_for = (file:read("l") or ""):match("^%s*(%x+)%s*$")
-  file:close()
-  local running = (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""):match("^(%x+)_")
-  titlebars_ok = built_for ~= nil and built_for == running
+  -- The running Hyprland is the installed one: same commit, and started after
+  -- it was installed (a Hyprland rebuilt for new libraries keeps its commit).
+  local commit, started = (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""):match("^(%x+)_(%d+)_")
+  if not commit or not built_for:find("^" .. commit .. "_") then
+    return false
+  end
+  local pipe = io.popen("stat -c %Y /usr/bin/Hyprland 2>/dev/null")
+  local installed = pipe and tonumber(pipe:read("l") or "")
+  if pipe then
+    pipe:close()
+  end
+  titlebars_ok = installed ~= nil and tonumber(started) >= installed
   return titlebars_ok
 end
 

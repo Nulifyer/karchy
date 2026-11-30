@@ -2,15 +2,17 @@
 # Omarchy's fork of hyprbars, built here against Arch's Hyprland: a Hyprland
 # plugin only loads in the exact Hyprland it was built with, and Omarchy's
 # package is built for Omarchy's older pinned Hyprland. The version carries the
-# Hyprland it was built against (_h<version>), and packaging/build rebuilds it
-# whenever Arch's Hyprland changes. It deliberately doesn't pin hyprland=: a
+# Hyprland package it was built against, release included (_h0.57.2.2 for
+# 0.57.2-2), and packaging/build rebuilds it whenever Arch's Hyprland package
+# changes: Arch rebuilds Hyprland against new libraries without changing its
+# version, and a plugin built before that is refused. It deliberately doesn't pin hyprland=: a
 # Hyprland update must never be held back by this package; until the rebuild
 # lands, floating windows just have no titlebars.
 #
 # Native package: packaging/build builds it only with --native, in an Arch
 # environment with the target Hyprland installed (CI's Arch container).
 
-# karchy:version-cmd=v=$(pacman -Si extra/hyprland | awk '/^Version/ { sub(/-.*/, "", $3); print $3 }') && [ -n "$v" ] && echo "0.4.0_h$v"
+# karchy:version-cmd=v=$(pacman -Si extra/hyprland | awk '/^Version/ { gsub(/-/, ".", $3); print $3 }') && [ -n "$v" ] && echo "0.4.0_h$v"
 
 pkgname=karchy-hyprland-titlebars
 _upstream=0.4.0
@@ -35,11 +37,21 @@ build() {
 package() {
   # karchy loads it from this fixed path (default/hypr/workspace-modes.lua).
   install -Dm755 build/titlebars.so "$pkgdir/usr/lib/karchy-hyprland-titlebars/titlebars.so"
-  # The Hyprland build it was made for: the config loads it only into a running
-  # Hyprland of that same commit (its instance signature starts with it).
-  sed -n 's/^#define GIT_COMMIT_HASH *"\([0-9a-f]*\)".*/\1/p' /usr/include/hyprland/src/version.h \
-    >"$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-commit"
-  [[ -s "$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-commit" ]]
+  # The Hyprland build it was made for, as Hyprland's "Version ABI string" (the
+  # commit and each library's version without its patch number,
+  # PluginAPI.hpp): the config loads it only into a running Hyprland whose
+  # string is the same (default/hypr/workspace-modes.lua).
+  awk -F'"' '
+    /^#define GIT_COMMIT_HASH /      { c = $2 }
+    /^#define AQUAMARINE_VERSION /   { aq = $2 }
+    /^#define HYPRUTILS_VERSION /    { hu = $2 }
+    /^#define HYPRGRAPHICS_VERSION / { hg = $2 }
+    /^#define HYPRCURSOR_VERSION /   { hc = $2 }
+    /^#define HYPRLANG_VERSION /     { hlg = $2 }
+    function minor(v) { sub(/\.[^.]*$/, "", v); return v }
+    END { if (c && aq && hu && hg && hc && hlg) printf "%s_aq_%s_hu_%s_hg_%s_hc_%s_hlg_%s\n", c, minor(aq), minor(hu), minor(hg), minor(hc), minor(hlg) }
+  ' /usr/include/hyprland/src/version.h >"$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-abi"
+  [[ -s "$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-abi" ]]
   cd "omarchy-hyprland-titlebars-$_upstream"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 LICENSE.MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE.MIT"
