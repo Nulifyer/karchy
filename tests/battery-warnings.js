@@ -41,7 +41,26 @@ assert.strictEqual(run([B(10), [-1, true, false], B(10)]), "low,low|low", "a bat
 assert.strictEqual(run([B(15), B(5)], { low: 0, critical: 5 }), "critical|critical", "low turned off")
 assert.strictEqual(run([B(15), B(5), B(1)], { low: 15, critical: 0 }), "low|low", "critical turned off")
 assert.strictEqual(run([B(1)], { low: 0, critical: 0 }), "|", "both off")
+// A charger weaker than the draw: plugged in, the battery still discharging.
+const WEAK = (l) => [l, false, true]
+assert.strictEqual(run([WEAK(20), WEAK(15), WEAK(5)]), "low,critical|critical", "a weak charger still warns, each once")
+assert.strictEqual(run([B(15), WEAK(14), B(13), WEAK(12)]), "low|low", "a charger flickering while discharging changes nothing")
+assert.strictEqual(run([WEAK(14), AC(14), WEAK(14)]), "low,low|low", "charging for real clears it: running down again warns again")
+assert.strictEqual(run([B(4), WEAK(4)]), "critical|critical", "a weak charger going in keeps the critical one")
+{
+  // The notices leave the screen only when the battery stops discharging.
+  let step = M.warningStep("low", { level: 14, onBattery: false, discharging: true }, T)
+  assert.ok(!step.clear, "a weak charger leaves the warning up")
+  step = M.warningStep("low", { level: 14, onBattery: false, discharging: false }, T)
+  assert.ok(step.clear, "charging takes it off the screen")
+  step = M.warningStep("low", { level: 14, onBattery: true, discharging: false }, T)
+  assert.ok(!step.clear, "an unknown state on battery leaves it up")
+}
 // batteryPercentage / isDischarging keep working
 assert.strictEqual(M.batteryPercentage({ isPresent: true, percentage: 0.149 }), 15)
 assert.strictEqual(M.batteryPercentage(null), -1)
+assert.strictEqual(M.isDischarging({ isPresent: true, state: 2 }, 2), true, "discharging, charger or not")
+assert.strictEqual(M.isDischarging({ isPresent: true, state: 1 }, 2), false)
+assert.strictEqual(M.isDischarging({ isPresent: false, state: 2 }, 2), false)
+assert.strictEqual(M.isDischarging(null, 2), false)
 console.log("battery model: ok")

@@ -3,8 +3,10 @@ function batteryPercentage(device) {
   return Math.round(Number(device.percentage || 0) * 100)
 }
 
-function isDischarging(device, onBattery, dischargingState) {
-  return !!(device && device.isPresent && onBattery && device.state === dischargingState)
+// Discharging whether a charger is connected or not: a charger weaker than
+// the laptop's draw (a dock, a phone charger) still runs the battery down.
+function isDischarging(device, dischargingState) {
+  return !!(device && device.isPresent && device.state === dischargingState)
 }
 
 // The levels (percent) for the low and the critical warning, from the
@@ -30,14 +32,21 @@ function warningThresholds(config, fallbackLow, fallbackCritical) {
 //
 // Each warning shows once per discharge: a level that wobbles around a
 // threshold does not repeat it, and the critical one is not followed by the
-// low one. Plugging in the charger clears both, so the next discharge warns
-// again, and what they said no longer holds, so they leave the screen. On
-// battery without a "discharging" state (some firmware reports unknown for a
-// while) nothing is shown and nothing is forgotten.
+// low one. The battery running down warns whether a charger is connected or
+// not, since a weak charger doesn't stop it. A charger counts as in only once
+// the battery stops discharging (charging, full, or held at a charge limit):
+// that clears both, so the next discharge warns again, and what they said no
+// longer holds, so they leave the screen. A charger that flickers in and out
+// while the battery keeps discharging changes nothing. On battery without a
+// "discharging" state (some firmware reports unknown for a while) nothing is
+// shown and nothing is forgotten.
 function warningStep(warned, sample, thresholds) {
   var level = sample ? Number(sample.level) : -1
-  if (!sample || !(level >= 0) || !sample.onBattery) return { warned: "", notify: "", clear: !!warned }
-  if (!sample.discharging) return { warned: warned, notify: "" }
+  if (!sample || !(level >= 0)) return { warned: "", notify: "", clear: !!warned }
+  if (!sample.discharging) {
+    if (!sample.onBattery) return { warned: "", notify: "", clear: !!warned }
+    return { warned: warned, notify: "" }
+  }
 
   if (thresholds.critical > 0 && level <= thresholds.critical) {
     return { warned: "critical", notify: warned === "critical" ? "" : "critical" }

@@ -55,7 +55,7 @@ Item {
   }
 
   function isDischarging() {
-    return BatteryModel.isDischarging(UPower.displayDevice, UPower.onBattery, UPowerDeviceState.Discharging)
+    return BatteryModel.isDischarging(UPower.displayDevice, UPowerDeviceState.Discharging)
   }
 
   function batterySample() {
@@ -94,6 +94,10 @@ Item {
 
   function applyLowBattery() {
     if (batteryConfig.saver !== true) return
+    // On a weak charger the power source doesn't change when charging starts
+    // again, so nothing would give the plugged-in profile back: the warning
+    // alone, no Power saver.
+    if (!UPower.onBattery) return
     // A change to battery power that is pending or running covers it.
     if (pendingPowerSource !== "" || (powerProfileProcess.running && runningPowerSource === "battery")) return
     pendingLowBattery = true
