@@ -101,7 +101,8 @@ recorded() {
 #   P <action> <name> <old> <new>                          a package changed
 #   E <seconds> <karchy version after>                     it completed
 #   U <seconds>                                            the system had gone
-#       back before this transaction: the ones from <seconds> on were undone
+#       back before the transaction above: the ones from <seconds> on were
+#       undone, up to the first one that saw a restore itself
 # Only transactions that completed are printed. A line's time is local with
 # its offset ([2026-11-25T23:33:45-0500]); pacman before 5.2 wrote no
 # seconds or offset, and those lines are left out.
@@ -142,9 +143,11 @@ transactions() {
     }
     function went_back(name, old,    k, i) {
       k = steps[name]
-      if (k == 0 || was[name, k] == old) return
-      for (i = k - 1; i >= 1; i--) if (was[name, i] == old) break
-      if (i < 1) return
+      # The version a package had before its first logged change is step 0.
+      if (k == 0) { was[name, 0] = old; return }
+      if (was[name, k] == old) return
+      for (i = k - 1; i >= 0; i--) if ((name, i) in was && was[name, i] == old) break
+      if (i < 0) return
       if (back < 0 || when[name, i + 1] < back) back = when[name, i + 1]
       steps[name] = i
     }
@@ -160,7 +163,7 @@ transactions() {
     }
     open && ($3 == "installed" || $3 == "removed" || $3 == "reinstalled") && NF == 5 {
       version = substr($5, 2, length($5) - 2)
-      if ($3 == "removed") steps[$4] = 0
+      if ($3 == "removed") { steps[$4] = 0; delete was[$4, 0] }
       else logged($4, version)
       if ($3 == "removed") lines = lines "P\t" $3 "\t" $4 "\t" version "\t\n"
       else if ($3 == "installed") lines = lines "P\t" $3 "\t" $4 "\t\t" version "\n"
@@ -172,7 +175,7 @@ transactions() {
       open = 0
       if (at >= 0) {
         count++
-        out[count] = (back >= 0 ? "U\t" back "\n" : "") "T\t" at "\t" snapshot "\t" before "\n" lines "E\t" seconds(stamp) "\t" karchy "\n"
+        out[count] = "T\t" at "\t" snapshot "\t" before "\n" lines "E\t" seconds(stamp) "\t" karchy "\n" (back >= 0 ? "U\t" back "\n" : "")
       }
       snapshot = ""
       next
@@ -189,9 +192,15 @@ transactions() {
 HISTORY_FILTER='
   # The lines as transactions.
   reduce (split("\n")[] | select(. != "") | split("\t")) as $l ([];
-    # The system had gone back: what was logged from that time on was undone.
-    if $l[0] == "U" then ($l[1] | tonumber) as $from | map(if .time >= $from then .undone = true else . end)
-    elif $l[0] == "T" then . + [{time: ($l[1] | tonumber), finished: null, undone: false,
+    # The system had gone back before the last transaction: what was logged
+    # from that time on was undone. Not the transaction that shows it, and
+    # nothing from the first one on that showed a restore itself: those were
+    # made after the system went back.
+    if $l[0] == "U" then ($l[1] | tonumber) as $from
+      | (first(.[] | select(.time > $from and .saw) | .time) // .[-1].time) as $until
+      | map(if .time >= $from and .time < $until then .undone = true else . end)
+      | .[-1].saw = true
+    elif $l[0] == "T" then . + [{time: ($l[1] | tonumber), finished: null, undone: false, saw: false,
         snapshot: (if ($l[2] // "") == "" then null else ($l[2] | tonumber) end), before: ($l[3] // ""), after: "", packages: []}]
     elif $l[0] == "P" then .[-1].packages += [{name: $l[2], action: $l[1], old: ($l[3] // ""), new: ($l[4] // "")}]
     elif $l[0] == "E" then .[-1].finished = ($l[1] | tonumber) | .[-1].after = ($l[2] // "")
@@ -204,7 +213,8 @@ HISTORY_FILTER='
          karchy: {before: .[0].before, after: .[-1].after},
          packages: (map(.packages) | add),
          snapshot: (first(.[] | .snapshot | select(. != null)) // null),
-         undone: all(.[]; .undone)}
+         # A restore lands between runs, not inside one.
+         undone: any(.[]; .undone)}
       | select(any(.packages[]; .action == "upgraded" or .action == "downgraded"))
       | .count = (.packages | length)
       | .snapshot |= (if . == null then null

@@ -134,6 +134,21 @@ check "undone under a later update" "$(history | jq -c '[.updates[] | [.karchy.a
   '[["0.1.0rc20",false],["0.1.0rc18",true],["0.1.0rc19",false]]'
 # The new update's release before is the one it was upgraded from.
 check "the release after a restore" "$(history | jq -c '.updates[0].karchy')" '{"before":"0.1.0rc19","after":"0.1.0rc20"}'
+# A restore to before the run, then two updates. The first shows the restore
+# by linux, the second by the keyring: neither of them is undone, and both
+# the run and the downgrade are.
+cp "$tmp/pacman.log.kept" "$tmp/pacman.log"
+cat >>"$tmp/pacman.log" <<'LOG'
+[2026-11-24T09:00:02+0100] [ALPM] transaction started
+[2026-11-24T09:00:03+0100] [ALPM] upgraded linux (7.3.5.arch1-1 -> 7.3.7.arch1-1)
+[2026-11-24T09:00:04+0100] [ALPM] transaction completed
+[2026-11-24T10:00:02+0100] [ALPM] transaction started
+[2026-11-24T10:00:03+0100] [ALPM] upgraded archlinux-keyring (20261101-1 -> 20261125-1)
+[2026-11-24T10:00:04+0100] [ALPM] transaction completed
+LOG
+printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.7.arch1-1" "archlinux-keyring 20261125-1" >"$tmp/installed"
+check "what came after a restore is not undone" "$(history | jq -c '[.updates[] | [.packages[0].name, .undone]]')" \
+  '[["archlinux-keyring",false],["linux",false],["karchy",true],["archlinux-keyring",true]]'
 mv "$tmp/pacman.log.kept" "$tmp/pacman.log"
 printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" >"$tmp/installed"
 
