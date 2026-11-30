@@ -30,7 +30,7 @@
 |---|---|---|---|
 | stable | releases | `3.0.0` | GitHub release `repo-stable` |
 | rc | release candidates and releases | `3.1.0rc1`, `3.0.0` | `repo-rc` |
-| nightly | every push to main | `3.0.0.r12.gabc1234` | `repo-nightly` |
+| nightly | every push to main whose checks pass | `3.0.0.r12.gabc1234` | `repo-nightly` |
 
 Versions come from git tags (`v3.0.0`, `v3.1.0-rc.1`) through `git describe`, in pacman's ordering: `3.1.0rc1 < 3.1.0`, and a nightly `3.0.0.r12.g…` sits between `3.0.0` and the next release. Users pick a channel in the installer or in the Updates window (`karchy channel set <channel>`). Only karchy's packages follow the channel; Arch, CachyOS and AUR packages update through pacman and paru as usual, all in one `karchy update`.
 
@@ -68,7 +68,7 @@ Builds run in a fresh container of `container/Containerfile`, removed when the b
 
 ## Publishing
 
-`.github/workflows/release.yml` runs `ci/publish` in the build container, one job per channel so each repository has one writer at a time. `ci/publish` downloads the channel's repository from its GitHub release, builds with `--native --sign`, and uploads only new and changed files, packages before the database. Tags `vX.Y.Z` publish stable and rc (rc is skipped when it is already ahead), `vX.Y.Z-rc.N` publishes rc, each with a release page: `.github/release-notes.md`'s install and update steps, GitHub's list of changes (highlights are added by hand), and the ISO with its checksum, built in the build container by `.github/workflows/iso.yml` (which can also rebuild an existing release's ISO by hand); pushes to main publish nightly; a daily run rebuilds each channel's titlebars from that channel's released commit when Arch's Hyprland changes. The version always comes from the pushed tag.
+`.github/workflows/release.yml` runs `ci/publish` in the build container, one job per channel so each repository has one writer at a time. `ci/publish` downloads the channel's repository from its GitHub release, builds with `--native --sign`, and uploads only new and changed files, packages before the database. Tags `vX.Y.Z` publish stable and rc (rc is skipped when it is already ahead), `vX.Y.Z-rc.N` publishes rc, each with a release page: `.github/release-notes.md`'s install and update steps, GitHub's list of changes (highlights are added by hand), and the ISO with its checksum, built in the build container by `.github/workflows/iso.yml` (which can also rebuild an existing release's ISO by hand); pushes to main publish nightly once that commit's `checks` workflow has passed (a `workflow_run` trigger; an older commit finishing after a newer one is left out); a daily run rebuilds each channel's titlebars from that channel's released commit when Arch's Hyprland changes. The version always comes from the pushed tag. After each publish the channel's tag `repo-<channel>` is moved to the commit it published, so it says what the channel holds; the release, and the address machines use, keep their names.
 
 `.github/workflows/upkeep.yml` runs `ci/upkeep` every day: `tools/repos-check` (karchy still installs from the live repositories) and `tools/catalog-check`. A failure that lasts into its third day becomes one issue, closed again when the checks pass (docs/maintenance.md).
 
