@@ -264,6 +264,12 @@ package() {
   install -Dm755 packages/app-packages "$pkgdir/usr/lib/karchy/app-packages"
   install -Dm644 polkit/actions/org.karchy.app-packages.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.app-packages.policy"
+  # What an installed app needs for each person (D-204): its groups and
+  # Podman's ranges, with a prompt of its own for a group that amounts to
+  # root on a standard account.
+  install -Dm755 -t "$pkgdir/usr/lib/karchy" packages/app-access packages/app-access-full-control
+  install -Dm644 polkit/actions/org.karchy.app-access.policy \
+    "$pkgdir/usr/share/polkit-1/actions/org.karchy.app-access.policy"
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system" storage/karchy-storage-measure.service
   install -Dm644 polkit/actions/org.karchy.storage-settings.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.storage-settings.policy"

@@ -29,6 +29,8 @@ systemctl --user is-active podman.socket
 
 If the status is `available`, the user adds it from Quick install › System › Podman (`karchy quick-install window podman`), or with `karchy quick-install install podman` in a terminal. The install uses `sudo`. It refuses when the real `docker` package is installed, because `podman-docker` conflicts with it; for the same reason Quick install refuses Docker while this setup is installed, and says so. The user chooses one: remove the other first.
 
+The install gives the person who runs it the ID ranges rootless containers need (`/etc/subuid`, `/etc/subgid`). Other people on the computer need their own: an account added afterwards in Settings › Users gets them when it is made, and anyone who has none sees "Set up for me" on Podman in Quick install (`karchy quick-install apply setup podman` in their desktop session, with an administrator's password). `/usr/lib/karchy/app-access needs podman` prints `"ranges": true` for a person who lacks them. A rootless `podman` that fails with "insufficient UIDs or GIDs available in user namespace" or "no subuid ranges found" means this.
+
 Removing it (`karchy quick-install remove podman`) stops running containers, then asks whether to delete the user's containers, images and volumes. Kept data stays in `~/.local/share/containers`. The Containers app, if installed, stays.
 
 ## What the package sets up

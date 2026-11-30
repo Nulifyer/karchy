@@ -31,6 +31,11 @@ Errors:
     the install and names the app; the app's package doesn't carry them, so
     an update never stops on one
   - `setup.modules` that aren't kernel module names
+  - `setup.groups` that haven't been judged (D-204): a group either amounts
+    to root (`FULL_CONTROL` in system/packages/app-access: docker, libvirt),
+    which a standard user gets only through the prompt that says so, or is
+    listed here as an ordinary one. A new group has to be put in one of the
+    two by a person who looked at what it allows
   - entries out of order: the list is grouped by category, in the order of
     `categories`, and sorted by name within each, which is the order the
     window shows (a category's groups first, see below, then this order
@@ -69,6 +74,15 @@ REPOS = {
 }
 SOURCES = {'arch': {'core', 'extra', 'multilib'}, 'cachyos': {'cachyos'}, 'omarchy': {'omarchy'}}
 UA = {'User-Agent': 'karchy-catalog-check'}
+
+# Groups an app may add a person to (D-204). Those that amount to root are
+# read from the root helper, the one owner of that list; the ordinary ones
+# were each looked at: gamemode (ask the daemon for its CPU and GPU tuning),
+# wireshark (capture packets on this computer's interfaces), nordvpn (talk
+# to its daemon).
+ORDINARY_GROUPS = {'gamemode', 'wireshark', 'nordvpn'}
+with open(os.path.join(ROOT, 'system/packages/app-access')) as _f:
+    FULL_CONTROL_GROUPS = set(re.search(r'^FULL_CONTROL=\(([^)]*)\)', _f.read(), re.M).group(1).split())
 
 
 def fetch(url):
@@ -257,6 +271,11 @@ def main():
                 errors.append(f'{where}: conflicts: {p!r} is not a package of a signed repository')
             elif p in pkgs:
                 errors.append(f'{where}: conflicts: {p} is one of its own packages')
+        for g in (a.get('setup') or {}).get('groups', []):
+            if g not in FULL_CONTROL_GROUPS and g not in ORDINARY_GROUPS:
+                errors.append(f'{where}: setup.groups: {g!r} is neither in app-access\'s FULL_CONTROL nor in catalog-check\'s ORDINARY_GROUPS: decide whether it amounts to root')
+            elif g in FULL_CONTROL_GROUPS and g in ORDINARY_GROUPS:
+                errors.append(f'{where}: setup.groups: {g!r} is in both lists')
         for m in (a.get('setup') or {}).get('modules', []):
             if not re.fullmatch(r'[a-zA-Z0-9_-]+', m):
                 errors.append(f'{where}: setup.modules: {m!r} is not a kernel module name')

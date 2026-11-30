@@ -47,7 +47,8 @@
 # starter configs and migration marks), fish as its shell, wheel for an
 # administrator, the password, the home closed to everyone else (0700), the
 # login keyring's key where automatic sign-in is on (/usr/lib/karchy/keyring-key;
-# see the keyring below), and the desktop's files that are made rather than
+# see the keyring below), Podman's ID ranges where karchy's Podman setup is
+# installed (/usr/lib/karchy/app-access, D-204), and the desktop's files that are made rather than
 # copied (/usr/lib/karchy/user-setup, run as the new account, where the
 # desktop is installed). If a step fails the account is taken away again, so
 # nothing half-made is left.
@@ -150,6 +151,7 @@ AUTOLOGIN_BEFORE_ADD=/etc/karchy/autologin-before-add
 PAM_PASSWD=/etc/pam.d/passwd
 LOGIN_SERVICE=karchy-login
 USER_SETUP=/usr/lib/karchy/user-setup
+APP_ACCESS=/usr/lib/karchy/app-access
 LOGIN_SHELL=/usr/bin/fish
 ADMIN_GROUP=wheel
 UID_FIRST=1000
@@ -625,6 +627,12 @@ add() {
   # Each person's files are their own: nobody else opens the folder.
   chmod 0700 -- "$home" || undo_add "$uid" "its home folder couldn't be closed to others"
   out=$(set_password 2>&1) || undo_add "$uid" "the password wasn't accepted (${out##*$'\n'})"
+  # Podman's ranges of IDs for rootless containers, where karchy's Podman
+  # setup is installed (D-204): the person who added Podman got theirs then.
+  # Not worth failing the add over: Quick install's "Set up for me" gives
+  # them too.
+  [[ ! -x $APP_ACCESS ]] || "$APP_ACCESS" ranges "$name" >/dev/null 2>&1 ||
+    echo "users-settings: $name has no ID ranges for containers yet; Quick install's Set up for me gives them." >&2
   # The login keyring's key, before the first login and the next snapshot.
   # Where the sign-in screen is in force this makes none (D-131, D-142).
   [[ ! -x $KEY_MAKER ]] || "$KEY_MAKER" "$uid" || undo_add "$uid" "its keyring key couldn't be made"

@@ -12,4 +12,46 @@ eq(M.selectionText(0, 0, true, "remove", "", [], false), "Removing…")
 // No run: the picked apps, else the last run's result.
 eq(M.selectionText(0, 0, false, "install", "Ncdu installed.", [], false), "Ncdu installed.")
 eq(M.selectionText(1, 0, false, "install", "", [], false), "1 app picked.")
+
+// "Set up for me" (D-204): an installed app's groups, Podman's ID ranges and
+// its user services are each person's.
+const docker = { name: "Docker" }
+eq(M.needsSetup(undefined), false)
+eq(M.needsSetup({ groups: [], ranges: false, userServices: [], signIn: true }), false)
+eq(M.needsSetup({ groups: ["docker"] }), true)
+eq(M.needsSetup({ groups: [], ranges: true }), true)
+eq(M.needsSetup({ userServices: ["syncthing.service"] }), true)
+eq(M.accessText(docker, undefined), "")
+eq(M.accessText(docker, { groups: ["docker"], fullControl: false }),
+  "Not set up for you yet. Docker needs you in the docker group.")
+// A standard user and a group that amounts to root: said before anything is asked.
+eq(M.accessText(docker, { groups: ["docker"], fullControl: true }),
+  "Not set up for you yet. Docker needs you in the docker group. That gives you full control of this PC, so an administrator has to approve it.")
+eq(M.accessText({ name: "Podman" }, { groups: [], ranges: true }), "Not set up for you yet. Podman needs ID ranges for your containers.")
+eq(M.accessText({ name: "Syncthing" }, { userServices: ["syncthing.service"] }),
+  "Not set up for you yet. Syncthing.service isn't turned on for you.")
+eq(M.accessText(docker, { groups: [], signIn: true }),
+  "Sign out and back in to finish: your new group applies from your next sign-in.")
+eq(M.fullControlText({ name: "kid", fullName: "Kid" }, { groups: ["docker"] }),
+  "Adding Kid to docker gives them full control of this PC. An administrator has to approve it.")
+eq(M.fullControlText({ name: "kid", fullName: "" }, { groups: ["libvirt"] }),
+  "Adding kid to libvirt gives them full control of this PC. An administrator has to approve it.")
+// What installing sets up: a standard user isn't told they get a group that
+// amounts to root (`held`), since the install leaves it for Set up for me.
+const dockerApp = { name: "Docker", setup: { services: ["docker.socket"], groups: ["docker"] } }
+eq(M.setupLines(dockerApp, true), ["Turns on docker.socket and adds you to the docker group (from your next sign-in)."])
+eq(M.setupLines(dockerApp, true, []), ["Turns on docker.socket and adds you to the docker group (from your next sign-in)."])
+eq(M.setupLines(dockerApp, true, ["docker", "libvirt"]), ["Turns on docker.socket.",
+  "Doesn't add you to the docker group: that gives full control of this PC. Set up for me adds you afterwards, with an administrator's approval."])
+eq(M.setupLines({ name: "GameMode", setup: { groups: ["gamemode"] } }, true, ["docker", "libvirt"]),
+  ["Adds you to the gamemode group (from your next sign-in)."])
+// Its run, in the row and in the bar. A new group applies from the next sign-in.
+eq(M.progressText({ state: "working" }, "setup"), "Setting up…")
+eq(M.progressText({ state: "done", reason: "signin" }, "setup"), "Set up for you. Sign out and back in to use it.")
+eq(M.progressText({ state: "done", reason: "" }, "setup"), "Set up for you")
+eq(M.progressText({ state: "cancelled", reason: "the password prompt was closed" }, "setup"), "Not set up: the password prompt was closed")
+eq(M.progressText({ state: "done" }, "install"), "Installed")
+eq(M.selectionText(0, 0, true, "setup", "", ["Docker"], true), "Setting up Docker for you… The password prompt comes first.")
+eq(M.runText([{ name: "Docker", state: "done" }], "setup"), "Docker set up for you.")
+eq(M.runText([{ name: "Docker", state: "cancelled" }], "setup"), "Nothing was changed.")
 console.log("quick-install-model: ok")

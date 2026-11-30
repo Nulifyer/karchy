@@ -173,8 +173,10 @@ function installsText(app, info) {
 }
 
 // What else installing does, as sentences. `multilibOn`: Arch's 32-bit
-// repository is already on, so turning it on isn't news.
-function setupLines(app, multilibOn) {
+// repository is already on, so turning it on isn't news. `held`: the groups
+// installing doesn't give this person (D-204: those that amount to root, for
+// a standard user), which Set up for me gives afterwards.
+function setupLines(app, multilibOn, held) {
   var setup = app.setup || {}
   var lines = []
   if (app.multilib && !multilibOn)
@@ -185,16 +187,56 @@ function setupLines(app, multilibOn) {
   if (services.length > 0) clauses.push("turns on " + list(services))
   var userServices = setup.userServices || []
   if (userServices.length > 0) clauses.push("turns on " + list(userServices) + " for you")
-  var groups = setup.groups || []
+  var declared = setup.groups || []
+  var later = declared.filter(function(g) { return (held || []).indexOf(g) >= 0 })
+  var groups = declared.filter(function(g) { return later.indexOf(g) < 0 })
   if (groups.length > 0)
     clauses.push("adds you to the " + list(groups) + " group" + (groups.length > 1 ? "s" : "") + " (from your next sign-in)")
   var modules = setup.modules || []
   if (modules.length > 0)
     clauses.push("loads the " + list(modules) + " kernel module" + (modules.length > 1 ? "s" : ""))
   if (clauses.length > 0) lines.push(capitalized(list(clauses)) + ".")
+  if (later.length > 0)
+    lines.push("Doesn't add you to the " + list(later) + " group" + (later.length > 1 ? "s" : "")
+      + ": that gives full control of this PC. Set up for me adds you afterwards, with an administrator's approval.")
   var run = setup.run || []
   for (var i = 0; i < run.length; i++) lines.push("Runs " + run[i] + " as you.")
   return lines
+}
+
+// An installed app is everyone's, but its groups, Podman's ID ranges and its
+// user services are each person's (D-204). `need` is the app's entry in
+// `karchy-quick-install status`'s setup: what the person signed in lacks.
+function needsSetup(need) {
+  if (!need) return false
+  return (need.groups || []).length > 0 || need.ranges === true || (need.userServices || []).length > 0
+}
+
+// The details' "For you" line: what is missing, or that a group waits for
+// the next sign-in. Nothing when the app is set up.
+function accessText(app, need) {
+  if (!need) return ""
+  if (needsSetup(need)) {
+    var parts = []
+    var groups = need.groups || []
+    if (groups.length > 0) {
+      parts.push(app.name + " needs you in the " + list(groups) + " group" + (groups.length > 1 ? "s" : "") + ".")
+      if (need.fullControl) parts.push("That gives you full control of this PC, so an administrator has to approve it.")
+    }
+    if (need.ranges) parts.push(app.name + " needs ID ranges for your containers.")
+    var units = need.userServices || []
+    if (units.length > 0) parts.push(capitalized(list(units)) + (units.length > 1 ? " aren't" : " isn't") + " turned on for you.")
+    return "Not set up for you yet. " + parts.join(" ")
+  }
+  return need.signIn ? "Sign out and back in to finish: your new group applies from your next sign-in." : ""
+}
+
+// Asked before the password prompt when a standard user wants a group that
+// amounts to root (D-200 (11)). `you` is status's { name, fullName }.
+function fullControlText(you, need) {
+  var who = you ? String(you.fullName || you.name || "") : ""
+  var groups = (need && need.groups) || []
+  return "Adding " + (who || "this account") + " to " + list(groups) + " gives them full control of this PC. An administrator has to approve it."
 }
 
 // The Size line, from `karchy-quick-install info`: for an app that isn't
@@ -240,6 +282,10 @@ if (typeof module !== "undefined") {
     rows: rows,
     sectionCounts: sectionCounts,
     installsText: installsText,
+    needsSetup: needsSetup,
+    accessText: accessText,
+    fullControlText: fullControlText,
+    progressText: progressText,
     runText: runText,
     selectionText: selectionText,
     setupLines: setupLines,
@@ -262,6 +308,17 @@ function plural(n, one, many) {
 
 // One app's line in the list while it installs or after (D-109).
 function progressText(p, verb) {
+  // "Set up for me" (D-204). A new group applies from the next sign-in.
+  if (verb === "setup") {
+    switch (p.state) {
+      case "queued": return "Waiting…"
+      case "working": return "Setting up…"
+      case "done": return p.reason === "signin" ? "Set up for you. Sign out and back in to use it." : "Set up for you"
+      case "cancelled": return "Not set up" + (p.reason ? ": " + p.reason : "")
+      case "failed": return "Failed: " + (p.reason || "see the log")
+    }
+    return ""
+  }
   switch (p.state) {
     case "queued": return "Waiting…"
     case "working": return verb === "remove" ? "Removing…" : "Installing…"
@@ -283,7 +340,7 @@ function runText(entries, verb) {
   for (var i = 0; i < entries.length; i++) if (n[entries[i].state] !== undefined) n[entries[i].state]++
   var total = n.done + n.failed + n.cancelled + n.terminal
   if (total === 0) return ""
-  var did = verb === "remove" ? "removed" : "installed"
+  var did = verb === "remove" ? "removed" : verb === "setup" ? "set up for you" : "installed"
   if (n.cancelled === total) return "Nothing was changed."
   var one = entries.length === 1 ? entries[0].name : ""
   var parts = []
@@ -301,7 +358,8 @@ function selectionText(count, inTerminal, applying, verb, lastRun, names, awaiti
   if (applying) {
     var n = (names || []).length
     var what = n === 1 ? names[0] : n > 1 ? plural(n, "app", "apps") : ""
-    var doing = (verb === "remove" ? "Removing" : "Installing") + (what ? " " + what : "") + "…"
+    var doing = (verb === "remove" ? "Removing" : verb === "setup" ? "Setting up" : "Installing") + (what ? " " + what : "")
+      + (verb === "setup" ? " for you" : "") + "…"
     return awaitingPassword ? doing + " The password prompt comes first." : doing
   }
   if (count === 0) return lastRun || ""

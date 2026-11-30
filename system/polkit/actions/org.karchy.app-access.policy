@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Quick install's "Set up for me" (D-204): an installed app's groups, and
+  Podman's ranges, for the person who asks. karchy-quick-install runs one of
+  two programs through pkexec, which picks the action by its exec.path.
+  Each always asks for an administrator's password; no rule waives it, and
+  it isn't kept: the next person to ask is asked again.
+
+  The second action is for a standard account and a group that amounts to
+  root (docker, libvirt; D-200 (11)). Its message is the warning: the
+  administrator who types the password reads it in the prompt.
+-->
+<policyconfig>
+  <vendor>karchy</vendor>
+  <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
+
+  <action id="org.karchy.app-access">
+    <description>Set up an installed app for the person who is signed in</description>
+    <message>Set up an installed app for the person who is signed in.</message>
+    <icon_name>system-software-install</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/app-access</annotate>
+  </action>
+
+  <action id="org.karchy.app-access-full-control">
+    <description>Give the person who is signed in full control of this PC through an app</description>
+    <message>This gives the person who is signed in full control of this PC. Docker and virtual machine apps can change anything on it.</message>
+    <icon_name>dialog-warning</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/app-access-full-control</annotate>
+  </action>
+</policyconfig>

@@ -10,8 +10,9 @@
 # non-interactively, and applies each app's declared system setup from the
 # catalog: Arch's 32-bit repository (multilib), the 32-bit graphics driver
 # for this machine's GPUs (gpu32), system services, groups for the calling
-# user, kernel modules to load now (modules), and the firewall rule for apps
-# that need one on trusted networks.
+# user (through /usr/lib/karchy/app-access, which owns what a person gets:
+# D-204), kernel modules to load now (modules), and the firewall rule for
+# apps that need one on trusted networks.
 # User-level setup (user services, commands run as the user) is the caller's.
 #
 # Output, one line per change on stdout, for the window:
@@ -47,7 +48,9 @@
 #   the caller's files or environment.
 # - Files written: /etc/pacman.conf, only to uncomment the [multilib] section
 #   Arch ships commented out, for an app that declares it. Groups are added
-#   for the user pkexec names (PKEXEC_UID), never another. Kernel modules
+#   for the user pkexec names (PKEXEC_UID), never another, and a group that
+#   amounts to root (docker, libvirt) only for an administrator: a standard
+#   account gets it through app-access's own prompt, which says so. Kernel modules
 #   are loaded by the names the list gives (letters, digits, "_", "-"),
 #   which modprobe finds only under the root-owned /usr/lib/modules.
 # - pacman runs with --noconfirm, so a conflict or anything pacman would ask
@@ -62,6 +65,7 @@ IFS=$' \t\n'
 
 CATALOG=/usr/share/karchy/default/karchy/quick-install.json
 FIREWALL=/usr/bin/karchy-localsend-firewall
+ACCESS=/usr/lib/karchy/app-access
 
 usage() {
   echo "usage: app-packages install|remove <app id>..." >&2
@@ -181,7 +185,7 @@ reason_from() {
 
 synced_multilib=0
 install_app() {
-  local id=$1 app=${apps[$1]} target extra=() missing=() sync=-S unit group module out failed=() other
+  local id=$1 app=${apps[$1]} target extra=() missing=() sync=-S unit module out failed=() other state rest
   target=$(field "$app" "$TARGET")
   # Packages the entry says the app can't be installed beside (`conflicts`).
   # pacman wouldn't refuse these itself: Docker's own package depends on
@@ -235,12 +239,15 @@ install_app() {
     [[ -n $unit ]] || continue
     systemctl enable --now "$unit" >&2 || failed+=("turning on $unit")
   done < <(field "$app" '.setup.services[]? // empty')
-  while read -r group; do
-    [[ -n $group && -n $user ]] || continue
-    getent group "$group" >/dev/null || { failed+=("adding you to $group (no such group)"); continue; }
-    id -nG "$user" | tr ' ' '\n' | grep -qxF "$group" && continue
-    usermod -aG "$group" "$user" >&2 || failed+=("adding you to $group")
-  done < <(field "$app" '.setup.groups[]? // empty')
+  # The app's groups for the person who asked, by the helper that owns that
+  # (D-204). It leaves a group that amounts to root alone for a standard
+  # account ("approval"): Quick install offers "Set up for me", whose prompt
+  # says what that gives.
+  if [[ -n $user && -n $(field "$app" '.setup.groups[]? // empty') ]]; then
+    while read -r state _ rest; do
+      [[ $state == failed ]] && failed+=("${rest:-adding you to its group}")
+    done < <("$ACCESS" grant "$id")
+  fi
   # Loaded now; the app's own package loads them at each start.
   while read -r module; do
     [[ $module =~ ^[a-zA-Z0-9_-]+$ ]] || continue

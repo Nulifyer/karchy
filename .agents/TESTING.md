@@ -28,6 +28,7 @@ shellcheck tools/vm          # extend to install/ and karchy's own bin/ as they 
 tests/installer-network.sh         # the installer's Wi-Fi list from scan text, the network kept from a wpa_supplicant join, and that the network is asked for before the keyring
 tools/quick-install-search-check   # the Quick install window's search ranking and its headings (a category's groups), against the real list, and its sentence about the last install; `bun tools/quick-install-search-check` where node won't start
 bun tests/quick-install-model.js "$PWD"   # Quick install's bar under the list while a run is on: the apps it is for, and the password prompt named only until it is answered (A-9)
+tests/app-access.sh                # on a karchy machine or test VM, as a user and as root: what the per-person setup helper (D-204) turns away (bad ids, names that aren't people, not root), that `needs` answers with JSON, and that the full-control variable gives nothing without root
 tools/busy-check             # busy is shown the one way (D-181): no turning or endless animation outside Ui/Spinner, no busy pointer, no loading glyph, `enabled` and `text` not bound to the run a control is busy for, a loading EmptyState with `busy`. On every push
 python3 tests/keybindings.py       # karchy-settings-keybindings: keys, layers, rules, the generated Lua; with lua installed, karchy's real Lua layer under a stand-in Hyprland
 bun tests/keybindings-model.js "$PWD"   # Settings › Keybindings: key capture, search, filters, grouping

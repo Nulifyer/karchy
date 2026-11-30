@@ -1,0 +1,288 @@
+#!/bin/bash
+
+# karchy: what an installed app needs for each person who uses it (D-204).
+# Installed as /usr/lib/karchy/app-access.
+#
+# An app's package is for everyone on the computer; its groups are not. The
+# person who installs Docker is put in the docker group, and everyone else
+# would go without. This helper is the one owner of what a person still
+# lacks for an installed app of the Quick install list, and it gives it:
+# - the groups the app's entry declares (`setup.groups`);
+# - for karchy's Podman setup, the ranges of user and group numbers rootless
+#   containers run in (/etc/subuid, /etc/subgid);
+# - for virtual machines, the kvm group, on a computer whose /dev/kvm is not
+#   open to everyone.
+# A person's user services and files are theirs to set up, without root
+# (karchy-quick-install does that part).
+#
+#   needs [<app id>...]    What the calling person lacks, as JSON; no root.
+#                          Every app of the list when no id is given. Only
+#                          apps that lack something, or whose group waits
+#                          for the next sign-in, are named:
+#                          {"docker": {"groups": ["docker"], "fullControl":
+#                           true, "ranges": false, "signIn": false}}
+#                          fullControl: giving it needs the full-control
+#                          prompt (see below). signIn: nothing is lacking,
+#                          but a group was given after this session began.
+#   grant <app id>...      Give the person who asks (PKEXEC_UID) what they
+#                          lack for these apps. Root, through
+#                            pkexec /usr/lib/karchy/app-access grant <id>...
+#                          (polkit action org.karchy.app-access), and from
+#                          /usr/lib/karchy/app-packages for the person who
+#                          installs an app. One line per change on stdout:
+#                            added <id> <group>
+#                            ranges <id>
+#                            approval <id> <group>   left alone: it needs
+#                                                    the full-control prompt
+#                            failed <id> <what didn't work>
+#   ranges <name>          Give this person Podman's ranges when karchy's
+#                          Podman setup is installed and they have none.
+#                          Root; /usr/lib/karchy/users-settings runs it for
+#                          a new account.
+#
+# Full control. Whoever is in the docker or libvirt group can become root
+# (start a container with the whole disk in it; attach any disk to a VM). An
+# administrator has that power already, so for them it is one more group.
+# For a standard account it is a different thing (D-200 (11)): `grant` leaves
+# such a group alone, and it is given only through
+#   pkexec /usr/lib/karchy/app-access-full-control grant <id>...
+# which is a second polkit action (org.karchy.app-access-full-control) whose
+# prompt says in plain words that this gives full control of the computer,
+# so the administrator who types the password has read it. That program sets
+# KARCHY_APP_ACCESS_FULL and runs this one.
+#
+# Exit status: 0 done; 64 not a request this takes; 65 an id that isn't in
+# the list, or a name that isn't a person's; 77 not root; 1 a step failed.
+#
+# Threat reasoning. polkit asks for an administrator's password for every
+# `grant` (auth_admin; no rule waives it). Assume the caller is any program
+# in a person's session.
+# - What it can reach with that password: membership, for the person who
+#   asks and nobody else, of the groups the root-owned, packaged catalog
+#   declares for the named apps and that exist on this computer, plus kvm
+#   and one range each in /etc/subuid and /etc/subgid. No group name, user
+#   name or number comes from the caller: `grant` takes catalog ids only.
+# - A full-control group for a standard account is never given through the
+#   ordinary action. KARCHY_APP_ACCESS_FULL can't be set by the caller:
+#   pkexec starts programs with an environment of its own making, and the
+#   only program that sets it is the one behind the full-control action.
+# - `ranges` names a person, checked against the passwd file (a user number
+#   from 1000 to 59999); a range of unused numbers gives nobody anything
+#   they can't already be given by an administrator.
+# - Input is argv only: a verb from a fixed list and up to 64 ids matching
+#   ^[a-z0-9][a-z0-9.+-]*$. Nothing is read from the caller's files, and of
+#   its environment only PKEXEC_UID, which pkexec sets.
+# - Files written: the group database and /etc/subuid, /etc/subgid, through
+#   shadow's own usermod. Only packaged, root-owned programs are run, from a
+#   fixed PATH.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+
+CATALOG=/usr/share/karchy/default/karchy/quick-install.json
+# Groups that amount to root. tools/catalog-check refuses a group in the
+# catalog that is neither here nor in its own list of ordinary ones.
+FULL_CONTROL=(docker libvirt)
+ADMIN_GROUP=wheel
+UID_FIRST=1000
+UID_LAST=59999
+
+usage() {
+  echo "usage: app-access needs [<app id>...] | grant <app id>... | ranges <name>" >&2
+  exit 64
+}
+
+(($# >= 1 && $# <= 65)) || usage
+verb=$1
+shift
+case $verb in
+  needs) ;;
+  grant) (($# >= 1)) || usage ;;
+  ranges)
+    (($# == 1)) || usage
+    [[ $1 =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || usage
+    ;;
+  *) usage ;;
+esac
+if [[ $verb != ranges ]]; then
+  for id in "$@"; do
+    [[ $id =~ ^[a-z0-9][a-z0-9.+-]*$ ]] || usage
+  done
+fi
+
+installed() { [[ $(pacman -Qq -- "$1" 2>/dev/null) == "$1" ]]; }
+
+in_group() { id -nG -- "$1" 2>/dev/null | tr ' ' '\n' | grep -qxF -- "$2"; }
+
+full_control() {
+  local group
+  for group in "${FULL_CONTROL[@]}"; do
+    [[ $group == "$1" ]] && return 0
+  done
+  return 1
+}
+
+# A person: an account the sign-in screen offers (users-settings has the rule).
+is_person() {
+  local uid shell
+  uid=$(id -u -- "$1" 2>/dev/null) || return 1
+  shell=$(getent passwd "$1" | cut -d: -f7)
+  ((uid >= UID_FIRST && uid <= UID_LAST)) && [[ $shell != */nologin && $shell != */false ]]
+}
+
+# /dev/kvm is there and not open to everyone (Arch's udev rules open it; a
+# computer with its own rules may not).
+kvm_closed() {
+  local mode
+  [[ -e /dev/kvm ]] || return 1
+  mode=$(stat -c %a /dev/kvm 2>/dev/null) || return 1
+  (((8#$mode & 6) != 6))
+}
+
+has_ranges() { grep -q "^$1:" /etc/subuid 2>/dev/null && grep -q "^$1:" /etc/subgid 2>/dev/null; }
+
+# Subordinate IDs are free from the end of the highest range in use.
+next_subid_start() {
+  awk -F: 'NF == 3 { end = $2 + $3; if (end > max) max = end } END { print (max > 100000 ? max : 100000) }' "$1" 2>/dev/null
+}
+
+give_ranges() {
+  local user=$1 start
+  if ! grep -q "^$user:" /etc/subuid 2>/dev/null; then
+    start=$(next_subid_start /etc/subuid)
+    usermod --add-subuids "${start:-100000}-$((${start:-100000} + 65535))" -- "$user" >&2 || return 1
+  fi
+  if ! grep -q "^$user:" /etc/subgid 2>/dev/null; then
+    start=$(next_subid_start /etc/subgid)
+    usermod --add-subgids "${start:-100000}-$((${start:-100000} + 65535))" -- "$user" >&2 || return 1
+  fi
+}
+
+# `ranges`: for a new account, from users-settings.
+if [[ $verb == ranges ]]; then
+  is_person "$1" || { echo "app-access: $1 is not a person's account on this computer" >&2; exit 65; }
+  ((EUID == 0)) || { echo "app-access: must run as root" >&2; exit 77; }
+  installed karchy-podman || exit 0
+  has_ranges "$1" || give_ranges "$1" || exit 1
+  exit 0
+fi
+
+[[ -f $CATALOG ]] || { echo "app-access: no catalog at $CATALOG" >&2; exit 1; }
+
+# What the apps of the list ask of a person, one line each:
+#   <id>|<feature>|<first package>|<groups, by spaces>
+# for the given ids, or for every app that asks anything.
+asks() {
+  jq -r '
+    $ARGS.positional as $ids
+    | .apps[]
+    | select(if ($ids | length) > 0 then .id as $id | $ids | index($id)
+             else (.setup.groups // [] | length) > 0 or .feature == "karchy-feature-podman" or .feature == "karchy-feature-vms" end)
+    | [.id, .feature // "", .packages[0] // "", (.setup.groups // [] | join(" "))] | join("|")' \
+    "$CATALOG" --args "$@" 2>/dev/null
+}
+
+# Every id must be in the list before anything is done.
+if (($#)); then
+  known=$(asks "$@" | cut -d'|' -f1)
+  for id in "$@"; do
+    grep -qxF -- "$id" <<<"$known" || { echo "app-access: '$id' is not in the Quick install list" >&2; exit 65; }
+  done
+fi
+
+# What one installed app asks on this computer: "group <name>" lines, and
+# "ranges". Nothing for an app that isn't installed.
+wants() {
+  local feature=$1 package=$2 groups=$3 group
+  case $feature in
+    karchy-feature-podman) installed karchy-podman && echo ranges ;;
+    karchy-feature-vms) installed qemu-desktop && kvm_closed && echo "group kvm" ;;
+    "")
+      [[ -n $package && -n $groups ]] && installed "$package" || return 0
+      for group in $groups; do
+        [[ $group =~ ^[a-z_][a-z0-9_-]*$ ]] && getent group "$group" >/dev/null && echo "group $group"
+      done
+      ;;
+  esac
+  return 0
+}
+
+if [[ $verb == needs ]]; then
+  user=$(id -un)
+  if ((EUID == 0)) && [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]]; then
+    user=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
+  fi
+  admin=false
+  in_group "$user" "$ADMIN_GROUP" && admin=true
+  # The groups of this session, which are those of its sign-in.
+  session=" $(id -nG) "
+  rows=""
+  while IFS='|' read -r id feature package groups; do
+    [[ -n $id ]] || continue
+    lacking=() full=false ranges=false sign_in=false
+    while read -r kind name; do
+      case $kind in
+        ranges) has_ranges "$user" || ranges=true ;;
+        group)
+          if ! in_group "$user" "$name"; then
+            lacking+=("$name")
+            [[ $admin == true ]] || ! full_control "$name" || full=true
+          elif ((EUID != 0)) && [[ $session != *" $name "* ]]; then
+            sign_in=true
+          fi
+          ;;
+      esac
+    done < <(wants "$feature" "$package" "$groups")
+    ((${#lacking[@]})) || [[ $ranges == true || $sign_in == true ]] || continue
+    rows+=$(jq -cn --arg id "$id" --argjson full "$full" --argjson ranges "$ranges" --argjson signIn "$sign_in" \
+      '{($id): {groups: $ARGS.positional, fullControl: $full, ranges: $ranges, signIn: $signIn}}' \
+      --args "${lacking[@]}")$'\n'
+  done < <(asks "$@")
+  jq -cs 'add // {}' <<<"$rows"
+  exit 0
+fi
+
+# ---- grant ----
+
+((EUID == 0)) || { echo "app-access: must run as root (through pkexec)" >&2; exit 77; }
+user=""
+if [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]]; then
+  user=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
+fi
+if [[ -z $user ]] || ! is_person "$user"; then
+  echo "app-access: nobody is asking (it gives to the person behind pkexec)" >&2
+  exit 65
+fi
+
+admin=false
+in_group "$user" "$ADMIN_GROUP" && admin=true
+full=false
+[[ ${KARCHY_APP_ACCESS_FULL:-} == 1 ]] && full=true
+
+status=0
+while IFS='|' read -r id feature package groups; do
+  [[ -n $id ]] || continue
+  while read -r kind name; do
+    case $kind in
+      ranges)
+        has_ranges "$user" && continue
+        if give_ranges "$user"; then echo "ranges $id"; else echo "failed $id giving $user ID ranges for containers"; status=1; fi
+        ;;
+      group)
+        in_group "$user" "$name" && continue
+        if full_control "$name" && [[ $admin == false && $full == false ]]; then
+          echo "approval $id $name"
+        elif usermod -aG "$name" -- "$user" >&2; then
+          echo "added $id $name"
+        else
+          echo "failed $id adding $user to the $name group"
+          status=1
+        fi
+        ;;
+    esac
+  done < <(wants "$feature" "$package" "$groups")
+done < <(asks "$@")
+exit "$status"

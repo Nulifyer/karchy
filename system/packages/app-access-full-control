@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# karchy: gives a standard account a group that amounts to root (docker,
+# libvirt), for an installed app of the Quick install list (D-204, D-200 (11)).
+# Installed as /usr/lib/karchy/app-access-full-control and run only through
+#   pkexec /usr/lib/karchy/app-access-full-control grant <app id>...
+# It is a program of its own so that it has a polkit action of its own
+# (org.karchy.app-access-full-control), whose prompt tells the administrator
+# who types the password that this gives full control of the computer. All
+# the work, the checks and the threat reasoning are in
+# /usr/lib/karchy/app-access; this only says which prompt was answered.
+# pkexec starts it with an environment of its own making, so nothing but
+# this file sets the variable.
+
+[[ ${1:-} == grant ]] || { echo "usage: app-access-full-control grant <app id>..." >&2; exit 64; }
+KARCHY_APP_ACCESS_FULL=1 exec /usr/lib/karchy/app-access "$@"

@@ -74,7 +74,10 @@ Quick install is the catalog of apps and karchy features. The catalog is `/usr/s
 
 - `karchy-quick-install` opens the window. `karchy-quick-install window <search>` opens it with a search, `karchy-quick-install window @<category id>` at a category.
 - Each app names its `category`. Most categories also list `groups`, what their apps are for ("Coding agents", "Run models on this computer"), and an app of such a category names one in `group`; the window shows them as headings. List one group with `jq -r '.apps[] | select(.category == "ai" and .group == "agents") | .id' <catalog>`.
-- `karchy-quick-install status` prints which catalog apps are installed, as JSON.
+- `karchy-quick-install status` prints which catalog apps are installed, as JSON, with who is asking (`you`) and, under `setup`, the installed apps that aren't set up for that person yet.
+- An app is installed for everyone on the computer, but its groups (`setup.groups`), Podman's ID ranges and its user services (`setup.userServices`) are each person's. The person who installs the app gets them. For anyone else the window shows "Set up for me" on that app (`karchy-quick-install apply setup <id>...`, run inside the person's desktop session). Groups and ranges need an administrator's password in the shell's dialog; a standard user picks the administrator there. User services are turned on without a password.
+- The groups `docker` and `libvirt` amount to root. A standard user gets one only through "Set up for me", which warns first ("Adding Kid to docker gives them full control of this PC.") and whose password dialog says the same to the administrator who approves. Installing Docker or Virtual Machine Manager as a standard user (an administrator typing the password) does not add that user to the group. Don't work around this with `usermod` or `gpasswd`: tell the user what the group gives and let them decide.
+- A new group applies from the person's next sign-in. Until then the app's details say "Sign out and back in to finish". Podman's ID ranges apply at once.
 - `karchy-quick-install install <id>` and `remove <id>` work in a terminal for one catalog id. They also apply the entry's declared setup: multilib, the 32-bit graphics driver, services, groups, kernel modules to load and firewall ports.
 - An entry that lists several packages is installed as one package, `karchy-app-<id>` (for example `karchy-app-lutris`). It has no files and depends on the entry's packages, so `remove <id>` also removes what came with the app, unless something else needs it or the user installed it by name. `pacman -R` on one of those parts is refused while the app is installed; remove the app instead.
 - An entry's `conflicts` are packages the app can't be installed beside. Install refuses while one is installed and names the app it belongs to: Docker is refused beside `podman-docker`, which is part of Podman. Remove that app first.
@@ -85,7 +88,7 @@ Quick install is the catalog of apps and karchy features. The catalog is `/usr/s
 - The category `karchy` holds karchy's own apps and add-ons: `containers` (the Containers window, package `karchy-containers-app`, which works with Podman or Docker and installs neither), `vms` and `karchy-project-picker`.
 - An app marked `required` cannot be removed.
 
-The window installs repo apps through the root helper `/usr/lib/karchy/app-packages`, which asks for the administrator's password and accepts catalog ids only. Do not call the helper directly.
+The window installs repo apps through the root helper `/usr/lib/karchy/app-packages`, which asks for the administrator's password and accepts catalog ids only. "Set up for me" goes through `/usr/lib/karchy/app-access` (and `/usr/lib/karchy/app-access-full-control` for `docker` or `libvirt` on a standard account), which gives the person who asks, and nobody else, what the catalog declares for an installed app. `/usr/lib/karchy/app-access needs` prints what the person running it lacks, as JSON, and needs no root. Do not call the helpers' other verbs directly.
 
 ## Core packages, apps and retired packages
 

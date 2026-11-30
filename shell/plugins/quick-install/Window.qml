@@ -32,6 +32,12 @@ import "Search.js" as Search
 // it installs and from where, its size, what else it sets up, and Remove for
 // an installed app, confirmed with Cancel focused.
 //
+// An installed app that isn't set up for the person signed in (its group,
+// Podman's ID ranges or its user service is the installer's alone) has "Set
+// up for me" where Open would be, and a "For you" line in its details
+// (D-204). A group that amounts to root is said plainly to a standard user
+// before the password prompt, which says it again.
+//
 // Keyboard: typing goes to the search, which spans every category; Up/Down
 // (and j/k outside the search field) move through the list, from row to row
 // across the headings; Enter installs
@@ -66,6 +72,13 @@ Item {
   property bool catalogFailed: false
   // id -> desktop file ("" when it has no window), for what is installed.
   property var installed: ({})
+  // What installed apps still need for the person signed in (D-204): id ->
+  // { groups, fullControl, ranges, userServices, signIn }, and who that is.
+  property var needs: ({})
+  property var you: ({})
+  // The groups an install doesn't give this person: those that amount to
+  // root, for a standard user.
+  property var heldGroups: []
   property bool statusLoaded: false
   // `karchy-quick-install status` gave no answer: nothing is shown as
   // installed, and the header says so.
@@ -118,6 +131,8 @@ Item {
   property string logPath: ""
   property bool multilibOn: false
   property var pendingRemove: null
+  // The app whose "Set up for me" waits for the warning to be answered.
+  property var pendingSetup: null
 
   readonly property var apps: catalog.apps || []
   readonly property bool searching: query.trim() !== ""
@@ -204,6 +219,7 @@ Item {
     if (!root.opened) return
     root.opened = false
     root.pendingRemove = null
+    root.pendingSetup = null
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
 
@@ -234,6 +250,9 @@ Item {
     root.statusFailed = !data
     var before = Object.keys(root.installed).sort().join(" ")
     root.installed = data ? (data.installed || {}) : {}
+    root.needs = data ? (data.setup || {}) : {}
+    root.you = data ? (data.you || {}) : {}
+    root.heldGroups = data && data.you && data.you.admin === false ? (data.fullControl || []) : []
     // Sizes say what installing would add, or what is installed: read again
     // once something was installed or removed.
     if (before !== Object.keys(root.installed).sort().join(" ")) {
@@ -379,10 +398,26 @@ Item {
     // Until status answers, an installed app would look installable.
     if (!app || root.isBusy(app.id) || !root.statusLoaded) return
     if (root.isInstalled(app)) {
-      if (root.installed[app.id] !== "") root.openApp(app)
+      if (root.needsSetup(app)) root.setUp(app)
+      else if (root.installed[app.id] !== "") root.openApp(app)
     } else if (!root.applying) {
       root.run(app, "install")
     }
+  }
+
+  // Installed, but not set up for the person signed in: its group, Podman's
+  // ranges or its user service is missing for them.
+  function needsSetup(app) {
+    return root.isInstalled(app) && Model.needsSetup(root.needs[app.id])
+  }
+
+  // "Set up for me". A group that amounts to root, for a standard user, is
+  // said plainly first; the password prompt says it again to whoever approves.
+  function setUp(app) {
+    if (!app || root.applying) return
+    var need = root.needs[app.id]
+    if (need && need.fullControl) root.pendingSetup = { id: app.id, text: Model.fullControlText(root.you, need) }
+    else root.applyIds("setup", [app.id])
   }
 
   function openApp(app) {
@@ -1066,7 +1101,8 @@ Item {
               : root.selectedToInstall.length > 0
                 ? (root.applying ? "install picked, once this is done" : "install " + root.selectedToInstall.length + " picked")
               : !root.current ? "install or open"
-              : root.isBusy(root.current.id) ? (root.applyVerb === "remove" ? "removing…" : "installing…")
+              : root.isBusy(root.current.id) ? (root.applyVerb === "remove" ? "removing…" : root.applyVerb === "setup" ? "setting up…" : "installing…")
+              : root.needsSetup(root.current) ? (root.applying ? "set up for me, once this is done" : "set up for me")
               : root.isInstalled(root.current) ? (root.installed[root.current.id] !== "" ? "open" : "installed")
               : root.applying ? "install, once this is done"
               : "install"
@@ -1083,23 +1119,31 @@ Item {
       anchors.fill: parent
       ownsKeys: true
       property Item returnFocus: null
-      opened: root.pendingRemove !== null
+      opened: root.pendingRemove !== null || root.pendingSetup !== null
       onOpenedChanged: if (opened) returnFocus = frame.Window.activeFocusItem
-      message: root.pendingRemove
+      // Full control of the computer is no routine step: it opens on Cancel
+      // too, without the red of an action that deletes.
+      destructive: root.pendingSetup === null
+      defaultIndex: 0
+      message: root.pendingSetup ? root.pendingSetup.text
+        : root.pendingRemove
         ? "Remove " + Model.namesText(root.pendingRemove.names) + (root.pendingRemove.names.length === 1
             ? "? It is uninstalled; what it saved in your home folder is kept. You can install it again later."
             : "? They are uninstalled; what they saved in your home folder is kept. You can install them again later.")
         : ""
-      confirmText: "Remove"
+      confirmText: root.pendingSetup ? "Continue" : "Remove"
       onCanceled: {
         root.pendingRemove = null
+        root.pendingSetup = null
         if (returnFocus) returnFocus.forceActiveFocus()
       }
       onConfirmed: {
-        var pending = root.pendingRemove
+        var pending = root.pendingRemove, setup = root.pendingSetup
         root.pendingRemove = null
+        root.pendingSetup = null
         if (returnFocus) returnFocus.forceActiveFocus()
-        if (pending) root.applyIds("remove", pending.ids)
+        if (setup) root.applyIds("setup", [setup.id])
+        else if (pending) root.applyIds("remove", pending.ids)
       }
     }
   }
@@ -1154,6 +1198,8 @@ Item {
     readonly property bool current: root.currentId === app.id
     readonly property bool installedHere: root.installed[app.id] !== undefined
     readonly property bool hasWindow: installedHere && root.installed[app.id] !== ""
+    // Installed, but not for the person signed in yet (D-204).
+    readonly property bool needsSetup: root.needsSetup(app)
     readonly property bool running: root.isBusy(app.id)
     readonly property bool otherRunning: root.applying && !running
     readonly property var progressState: root.progress[app.id]
@@ -1293,7 +1339,7 @@ Item {
           }
           Text {
             // Beside an Open button in a narrow window, the check says it.
-            visible: !(root.narrow && row.hasWindow)
+            visible: !(root.narrow && (row.hasWindow || row.needsSetup))
             text: "Installed"
             color: Commons.Color.status.success
             font.family: Style.font.family
@@ -1306,20 +1352,21 @@ Item {
           // The keyboard rests here while the list is walked: Space picks
           // the row and Enter presses this (see `spacePicks`).
           readonly property bool standsForRow: true
-          visible: !row.installedHere || row.hasWindow || row.running
+          visible: !row.installedHere || row.hasWindow || row.running || row.needsSetup
           focusable: row.current
           bordered: true
           // With apps picked, the bar's Install N apps is the main action.
           variant: row.current && root.selectedToInstall.length === 0 ? "primary" : "neutral"
           busy: row.running
-          text: row.installedHere ? "Open" : "Install"
+          text: row.needsSetup ? "Set up for me" : row.installedHere ? "Open" : "Install"
           tooltipText: ""
-          enabled: row.installedHere || !row.otherRunning
+          enabled: (row.installedHere && !row.needsSetup) || !row.otherRunning
           Keys.onTabPressed: function(event) { row.tabFrom(actionButton, event) }
           Keys.onBacktabPressed: function(event) { row.tabFrom(actionButton, event) }
           onClicked: {
             root.select(row.app.id)
-            if (row.installedHere) root.openApp(row.app)
+            if (row.needsSetup) root.setUp(row.app)
+            else if (row.installedHere) root.openApp(row.app)
             else root.run(row.app, "install")
           }
         }
@@ -1336,6 +1383,7 @@ Item {
           app: row.app
           info: row.info
           installedHere: row.installedHere
+          need: row.installedHere ? root.needs[row.app.id] : undefined
           removeEnabled: !root.applying
           onRemove: root.askRemove(row.app)
           onTabOut: function(button, event) { row.tabFrom(button, event) }
@@ -1393,18 +1441,24 @@ Item {
     property var app: ({})
     property var info: undefined
     property bool installedHere: false
+    // What the person signed in still lacks for it, from the status.
+    property var need: undefined
     property bool removeEnabled: true
     property alias removeButton: removeButton
     signal remove()
     signal tabOut(Item button, var event)
 
-    readonly property var setup: Model.setupLines(app, root.multilibOn)
+    // Once the person has the app's groups, nothing is held back from them.
+    readonly property var setup: Model.setupLines(app, root.multilibOn,
+      installedHere && !(need && (need.groups || []).length > 0) ? [] : root.heldGroups)
     readonly property string size: info === "loading" ? "Reading…"
       : Model.sizeText(info, app.source === "aur", !!app.multilib && !root.multilibOn)
     readonly property var rows: {
       var out = [{ label: installedHere ? "Installed" : "Installs", value: Model.installsText(app, info) }]
       if (!app.feature && size !== "") out.push({ label: "Size", value: size })
       out.push({ label: "Setup", value: setup.length > 0 ? setup.join(" ") : "Nothing else to set up." })
+      var access = Model.accessText(app, need)
+      if (access !== "") out.push({ label: "For you", value: access })
       if (app.setup && app.setup.note) out.push({ label: "Note", value: app.setup.note })
       // The apps karchy ships (D-71): removable like any other, except the
       // few karchy itself needs.

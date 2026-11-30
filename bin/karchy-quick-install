@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Install or remove an app from the Quick install list
-# karchy:args=[search] | window [search] | status | info <id> | apply install|remove <id>... | install <id> | remove <id> | open <id>
+# karchy:args=[search] | window [search] | status | info <id> | apply install|remove|setup <id>... | install <id> | remove <id> | open <id>
 # karchy:examples=karchy quick-install install firefox | karchy quick-install status
 
 # The list is default/karchy/quick-install.json (D-70): apps from Arch's
@@ -21,7 +21,22 @@
 #   [search], window [search]
 #                 open the Quick install window (the default), searching for
 #                 the given text, or at a category with `window @<category>`
-#   status        {"installed": {"<id>": "<desktop file or empty>"}}
+#   status        {"installed": {"<id>": "<desktop file or empty>"},
+#                  "you": {"name": "kid", "fullName": "Kid", "admin": false},
+#                  "fullControl": ["docker", "libvirt"],
+#                  "setup": {"<id>": {"groups": ["docker"], "fullControl":
+#                    true, "ranges": false, "userServices": [], "signIn":
+#                    false}}}
+#                 setup: the installed apps that aren't set up for you (D-204):
+#                 an app is installed for everyone, but its groups, Podman's
+#                 ID ranges and its user services are each person's.
+#                 The top-level fullControl lists the groups that amount to
+#                 root (the root helper's list): installing gives them to an
+#                 administrator only. In setup, fullControl: such a group is
+#                 missing and you are a
+#                 standard user, so the prompt says what it gives. signIn:
+#                 nothing is missing, but a group applies from your next
+#                 sign-in
 #   info <id>     {"download": "412 MB", "installed": "1.9 GB", "count": 37,
 #                 "repo": "extra"}: what installing it would add, with the
 #                 packages it needs that aren't here yet, and the repository
@@ -36,6 +51,16 @@
 #                 <id> <reason>" when the password prompt was closed), and
 #                 "finished". The terminal tells the window when it is
 #                 through (`finished terminal`)
+#   apply setup <id>...
+#                 the window's "Set up for me": give you what an installed
+#                 app still needs from you being you. Groups and ranges come
+#                 from /usr/lib/karchy/app-access after an administrator's
+#                 password (a standard user picks the administrator in the
+#                 prompt); user services are turned on without one. Prints
+#                 "working <id>" once the password was given, then "done <id>
+#                 [signin]" (signin: a group was added, which applies from
+#                 the next sign-in), "cancelled <id> <reason>" or "failed
+#                 <id> <reason>", and "finished"
 #   install <id>  install the packages and apply the entry's setup:
 #                 multilib    turn on Arch's 32-bit repository first
 #                 gpu32       add the 32-bit graphics driver this machine needs
@@ -210,7 +235,8 @@ desktop_of() {
 }
 
 status() {
-  local id main
+  local id main me
+  me=$(id -un)
   # Catalog apps that are installed, with all their packages: an app of one
   # package when that package is there; an app with a package of its own
   # (karchy-app-<id>) when that is there, or when its first package was
@@ -241,7 +267,39 @@ status() {
     while IFS=$'\t' read -r id main; do
       [[ $("$main" status 2>/dev/null) == installed ]] && printf '%s\t\n' "$id"
     done < <(jq -r '.apps[] | select(.feature) | "\(.id)\t\(.feature)"' "$CATALOG")
-  } | jq -Rsc '{installed: (split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] // "")}) | add // {})}'
+  } | jq -Rsc --argjson setup "$(setup_needs </dev/null)" --arg name "$me" \
+    --arg full "$(getent passwd "$me" | cut -d: -f5 | cut -d, -f1)" \
+    --argjson admin "$(id -nG "$me" | tr ' ' '\n' | grep -qxF wheel && echo true || echo false)" \
+    --arg held "$(sed -n 's/^FULL_CONTROL=(\(.*\))$/\1/p' "$ACCESS" 2>/dev/null)" \
+    '{installed: (split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] // "")}) | add // {})}
+     | . as $s
+     | .you = {name: $name, fullName: $full, admin: $admin}
+     | .fullControl = ($held | split(" ") | map(select(length > 0)))
+     | .setup = ($setup | with_entries(select($s.installed[.key] != null)))'
+}
+
+# What installed apps still need for the person running this (D-204). Groups
+# and Podman's ranges are judged by the root helper's own `needs`, which
+# needs no root; user services are checked here, since they are the
+# person's own. Apps that aren't installed are named too where a package of
+# theirs is; status drops them.
+ACCESS=/usr/lib/karchy/app-access
+setup_needs() {
+  local root='{}' id units unit off rows=""
+  [[ ! -x $ACCESS ]] || root=$("$ACCESS" needs 2>/dev/null)
+  [[ -n $root ]] || root='{}'
+  while IFS=$'\t' read -r id units; do
+    off=()
+    for unit in $units; do
+      systemctl --user is-enabled --quiet "$unit" 2>/dev/null || off+=("$unit")
+    done
+    ((${#off[@]})) && rows+=$(jq -cn --arg id "$id" '{($id): {userServices: $ARGS.positional}}' --args "${off[@]}")$'\n'
+  done < <(jq -r '.apps[] | select((.setup.userServices // []) | length > 0) | "\(.id)\t\(.setup.userServices | join(" "))"' "$CATALOG")
+  jq -cs --argjson root "$root" '
+    (add // {}) as $user
+    | [($root | keys[]), ($user | keys[])] | unique
+    | map({(.): ({groups: [], fullControl: false, ranges: false, signIn: false, userServices: []} + ($root[.] // {}) + ($user[.] // {}))})
+    | add // {}' <<<"$rows"
 }
 
 # "412 MB" from a count of bytes; nothing for none.
@@ -591,15 +649,63 @@ user_setup() {
   if [[ $(field "$app" '.category // empty') == ai ]]; then karchy-agent-skills --no-move >&2 || true; fi
 }
 
+# "Set up for me" for one installed app (D-204): what `status` lists under
+# setup, given to the person running this. The lines are apply's.
+setup_for_me() {
+  local id=$1 log=$2 app need helper=$ACCESS out code=0 line problems=() unit added=""
+  app=$(entry "$id" 2>/dev/null) || { echo "failed $id It isn't in the Quick install list"; return; }
+  need=$(setup_needs | jq -c --arg id "$id" '.[$id] // {}')
+  if [[ $(jq -r '((.groups // []) | length > 0) or (.ranges // false)' <<<"$need") == true ]]; then
+    # A group that amounts to root, for a standard user: the prompt that
+    # says so.
+    [[ $(jq -r '.fullControl // false' <<<"$need") == true ]] && helper=$ACCESS-full-control
+    out=$(pkexec "$helper" grant "$id" 2>>"$log") || code=$?
+    printf '%s\n' "$out" >>"$log"
+    case $code in
+      0 | 1) ;;
+      126) echo "cancelled $id the password prompt was closed"; return ;;
+      127) echo "failed $id The password wasn't accepted; nothing was changed"; return ;;
+      *) echo "failed $id It stopped before anything was changed; see the log"; return ;;
+    esac
+    echo "working $id"
+    while read -r line; do
+      case $line in
+        "added "*) added=1 ;;
+        "failed "*) problems+=("${line#failed "$id" }") ;;
+        "approval "*) problems+=("adding you to the ${line##* } group") ;;
+      esac
+    done <<<"$out"
+    if [[ $out == *"ranges $id"* ]]; then
+      # Podman keeps what it worked out before the ranges were there.
+      podman system migrate >>"$log" 2>&1 || true
+    fi
+  else
+    echo "working $id"
+  fi
+  while read -r unit; do
+    [[ -z $unit ]] || systemctl --user enable --now "$unit" >>"$log" 2>&1 || problems+=("turning on $unit for you")
+  done < <(jq -r '.userServices[]? // empty' <<<"$need")
+  if ((${#problems[@]})); then
+    echo "failed $id $(printf '%s, ' "${problems[@]}" | sed 's/, $//') didn't work"
+  else
+    echo "done $id${added:+ signin}"
+  fi
+}
+
 # The window's install or removal of several apps (D-109).
 apply() {
   local verb=$1 id app repo=() term=() state rest problems log code=0
   shift
-  [[ $verb == install || $verb == remove ]] || die "Usage: karchy-quick-install apply install|remove <id>..."
+  [[ $verb == install || $verb == remove || $verb == setup ]] || die "Usage: karchy-quick-install apply install|remove|setup <id>..."
   log="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/quick-install.log"
   mkdir -p "${log%/*}"
   printf '%s %s: %s\n' "$(date '+%F %T')" "$verb" "$*" >"$log"
   echo "log $log"
+  if [[ $verb == setup ]]; then
+    for id in "$@"; do setup_for_me "$id" "$log"; done
+    echo "finished"
+    return
+  fi
   for id in "$@"; do
     app=$(entry "$id" 2>/dev/null) || { echo "failed $id It isn't in the Quick install list"; continue; }
     if [[ $(field "$app" .source) == aur || -n $(field "$app" '.feature // empty') ]]; then
@@ -681,7 +787,7 @@ case "${1:-window}" in
     ;;
   status) status ;;
   info) [[ -n ${2:-} ]] || die "Usage: karchy-quick-install info <id>"; info "$2" ;;
-  apply) shift; (($# >= 2)) || die "Usage: karchy-quick-install apply install|remove <id>..."; apply "$@" ;;
+  apply) shift; (($# >= 2)) || die "Usage: karchy-quick-install apply install|remove|setup <id>..."; apply "$@" ;;
   # In the terminal: held while pacman or paru changes packages, so the power
   # menu asks before stopping it (D-194).
   install)
