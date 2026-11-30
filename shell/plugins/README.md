@@ -15,6 +15,7 @@ startup; other panels, overlays, and menus are loaded on demand.
 | Bar | `karchy.bar` | `bar` | `bar/Bar.qml` |
 | Clipboard (history; bar: panel) | `karchy.clipboard` | `service`, `overlay`, `bar-widget` | `clipboard/Service.qml`, `clipboard/Clipboard.qml`, `clipboard/Panel.qml` |
 | Containers | `karchy.containers` | `bar-widget`, `panel` | `containers/Panel.qml`, `containers/Window.qml` |
+| Files (needs the karchy-files package's Karchy.Files module) | `karchy.files` | `service`, `panel` | `files/Service.qml`, `files/Window.qml` |
 | Image picker | `karchy.image-picker` | `overlay` | `image-picker/ImagePicker.qml` |
 | Lock Screen | `karchy.lock` | `service` | `lock/Service.qml` |
 | Menu (bar: Menu button) | `karchy.menu` | `menu`, `bar-widget` | `menu/Menu.qml`, `menu/BarWidget.qml` |

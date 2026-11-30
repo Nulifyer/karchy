@@ -1,0 +1,330 @@
+.import "../../Commons/Format.js" as Format
+
+// The words and the small decisions of the Files window, apart from its QML
+// so they can be checked on their own. Locations are a local path ("/home/a"),
+// a URI GIO opens ("smb://nas/media/"), or one of the window's own views:
+// "drives" and "trash:///".
+
+var drives = "drives"
+var trash = "trash:///"
+
+// The icon map's name for a file of a kind (Karchy.Files' Kind::of).
+function glyphName(kind) {
+  var names = {
+    folder: "files.folder", share: "files.network", image: "files.image", video: "files.video",
+    audio: "files.audio", pdf: "files.pdf", archive: "files.archive", code: "files.code", text: "files.text",
+    document: "files.document", program: "files.app", link: "files.link"
+  }
+  return names[kind] || "files.file"
+}
+
+// 1234567 as "1,234,567".
+function number(n) {
+  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+}
+
+function countText(n) {
+  return n === 1 ? "1 item" : number(n) + " items"
+}
+
+// "3 selected, 4.2 MB": what a selection holds. Folders aren't counted up.
+function selectionText(count, bytes, folders) {
+  if (count <= 0) return ""
+  var text = count + " selected"
+  if (bytes > 0 || folders < count) text += ", " + Format.bytes(bytes)
+  return text
+}
+
+function sizeText(isDir, size) {
+  return isDir ? "" : Format.bytes(size)
+}
+
+function two(n) { return (n < 10 ? "0" : "") + n }
+
+// A file's date as the list shows it: the time alone today, else the short
+// date and the time.
+function dateText(ms, nowMs, shortDate) {
+  if (!ms) return ""
+  var d = new Date(ms)
+  var now = new Date(nowMs)
+  var time = two(d.getHours()) + ":" + two(d.getMinutes())
+  if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate())
+    return "Today " + time
+  return shortDate(d) + " " + time
+}
+
+function isRemote(location) {
+  return /^[a-z][a-z0-9+.-]*:\/\//.test(location) && location !== trash
+}
+
+// smb://nas/ itself: a list of shares, where nothing can be made.
+function isServer(location) {
+  return /^[a-z][a-z0-9+.-]*:\/\/[^\/]+\/?$/.test(location)
+}
+
+function serverOf(location) {
+  var m = /^[a-z][a-z0-9+.-]*:\/\/([^\/]*)/.exec(location)
+  return m ? decodeURIComponent(m[1]).replace(/^[^@]*@/, "") : ""
+}
+
+// The parts of the address bar, each a place to go back to. The home folder
+// is "Home"; a drive's own folder starts with its name; a network place
+// with its server.
+function crumbs(location, home, volume) {
+  if (location === drives) return [{ label: "Drives", location: drives }]
+  if (location === trash) return [{ label: "Trash", location: trash }]
+  if (isRemote(location)) {
+    var m = /^([a-z][a-z0-9+.-]*:\/\/)([^\/]*)\/?(.*)$/.exec(location)
+    if (!m) return [{ label: location, location: location }]
+    var out = [{ label: serverOf(location), location: m[1] + m[2] + "/" }]
+    var acc = m[1] + m[2]
+    m[3].split("/").filter(function(p) { return p !== "" }).forEach(function(p) {
+      acc += "/" + p
+      out.push({ label: decodeURIComponent(p), location: acc })
+    })
+    return out
+  }
+  var base, baseLabel
+  if (volume && volume.root && (location === volume.root || location.indexOf(volume.root + "/") === 0)) {
+    base = volume.root
+    baseLabel = volume.name
+  } else if (location === home || location.indexOf(home + "/") === 0) {
+    base = home
+    baseLabel = "Home"
+  } else {
+    base = "/"
+    baseLabel = "System"
+  }
+  var parts = [{ label: baseLabel, location: base }]
+  var rest = location.slice(base.length).split("/").filter(function(p) { return p !== "" })
+  var path = base === "/" ? "" : base
+  rest.forEach(function(p) {
+    path += "/" + p
+    parts.push({ label: p, location: path })
+  })
+  return parts
+}
+
+// A folder's path as the address bar would show it: "Home › Documents".
+function pathText(path, home) {
+  return crumbs(path, home, null).map(function(c) { return c.label }).join(" › ")
+}
+
+// What a location is called: in the sidebar, the window's list and the
+// sentences about it.
+function placeName(location, home) {
+  if (location === drives) return "Drives"
+  if (location === trash) return "Trash"
+  if (location === home) return "Home"
+  if (location === "/") return "System"
+  var c = location.replace(/\/+$/, "")
+  if (isRemote(location)) {
+    var parts = crumbs(location, home, null)
+    return parts.length ? parts[parts.length - 1].label : location
+  }
+  return c.slice(c.lastIndexOf("/") + 1) || location
+}
+
+// ~/.config/gtk-3.0/bookmarks, the pinned folders the GTK file picker and
+// Thunar also show: one "uri [label]" per line.
+function parseBookmarks(text) {
+  var out = []
+  String(text || "").split("\n").forEach(function(line) {
+    line = line.trim()
+    if (line === "") return
+    var space = line.indexOf(" ")
+    var uri = space === -1 ? line : line.slice(0, space)
+    var label = space === -1 ? "" : line.slice(space + 1).trim()
+    var location = uri.indexOf("file://") === 0 ? decodeURIComponent(uri.slice(7)) : uri
+    out.push({ uri: uri, location: location, label: label })
+  })
+  return out
+}
+
+function bookmarksText(list) {
+  return list.map(function(b) { return b.uri + (b.label ? " " + b.label : "") }).join("\n") + (list.length ? "\n" : "")
+}
+
+function uriFor(location) {
+  if (location.charAt(0) !== "/") return location
+  return "file://" + location.split("/").map(function(p) { return encodeURIComponent(p) }).join("/")
+}
+
+function pinIndex(list, location) {
+  for (var i = 0; i < list.length; i++) if (list[i].location === location) return i
+  return -1
+}
+
+// The icon of a pinned folder: the XDG folders keep their own.
+function pinGlyph(location, dirs) {
+  if (isRemote(location)) return "files.network"
+  return "files.folder"
+}
+
+// A running job's second line: how far it is.
+function jobDetail(job) {
+  if (!job) return ""
+  if (job.total > 0) return Format.bytes(job.done) + " of " + Format.bytes(job.total)
+  if (job.totalItems > 1) return job.doneItems + " of " + job.totalItems
+  return ""
+}
+
+// The conflict question's two files, side by side; the newer one says so,
+// as Explorer's "Replace or Skip Files" does.
+function fileFacts(info, shortDate, nowMs, other) {
+  if (!info || info.size === undefined) return ""
+  var newer = other && other.modified !== undefined && info.modified > other.modified ? " (newer)" : ""
+  if (info.isDir) return "Folder, modified " + dateText(info.modified, nowMs, shortDate) + newer
+  return Format.bytes(info.size) + ", modified " + dateText(info.modified, nowMs, shortDate) + newer
+}
+
+// Where a drop moves rather than copies: the same filesystem, as Explorer
+// does on one drive. Shift forces a move and Ctrl a copy.
+var controlModifier = 0x04000000
+var shiftModifier = 0x02000000
+
+function dropAction(sameDevice, modifiers) {
+  if (modifiers & controlModifier) return "copy"
+  if (modifiers & shiftModifier) return "move"
+  return sameDevice ? "move" : "copy"
+}
+
+// What the list says when it shows nothing.
+function emptyState(status, filter, hiddenCount, total, isTrash, search, searching) {
+  if (search) {
+    if (searching) return { title: "Searching…", body: "", action: "" }
+    return { title: "No items match “" + search + "”", body: "The folder and its subfolders were searched.", action: "Clear search" }
+  }
+  if (filter !== "" && total > 0) return { title: "Nothing here matches “" + filter + "”", body: "Press Enter to search the subfolders too.", action: "Clear filter" }
+  if (isTrash) return { title: "The Trash is empty", body: "What you delete goes here first, so it can be restored.", action: "" }
+  if (hiddenCount > 0 && hiddenCount === total)
+    return { title: "This folder has only hidden items", body: "", action: "Show hidden items" }
+  return { title: "This folder is empty", body: "", action: "" }
+}
+
+// Where a search result is: the folder searched and the result's folder
+// under it, as an address (a share's stays an smb:// one, not gvfs's own
+// folder for it).
+function resultFolder(location, rel) {
+  var base = location.length > 1 ? location.replace(/\/+$/, "") : location
+  if (!rel) return location
+  if (!isRemote(location)) return (base === "/" ? "" : base) + "/" + rel
+  return base + "/" + rel.split("/").map(encodeURIComponent).join("/")
+}
+
+// The status line of a search: how many it found, and whether it goes on.
+function searchText(count, searching, limited) {
+  if (searching) return "Searching… " + (count === 1 ? "1 result" : number(count) + " results")
+  if (limited) return "The first " + number(count) + " results"
+  return count === 1 ? "1 result" : number(count) + " results"
+}
+
+// A window's title: its folder, then the app ("Documents – Files").
+function windowTitle(location, home) {
+  return (location ? placeName(location, home) + " – " : "") + "Files"
+}
+
+// The apps a file's menu offers beyond the window's own: karchy's file
+// actions (D-36, D-76: VS Code and Disktree on folders, the background on
+// an image, LocalSend) and archives through Xarchiver, as Thunar's archive
+// actions do. `paths` are the selected files' local paths, `e` the one
+// right-clicked, `folder` where they are; `has(program)` whether an
+// optional app is installed. Each { label, icon, argv }.
+function appActions(e, paths, folder, has) {
+  var out = []
+  if (!e || !paths.length || paths.some(function(p) { return !p })) return out
+  var single = paths.length === 1
+  if (e.isDir && has("code")) out.push({ label: "Open in VS Code", icon: "files.code", argv: ["code"].concat(paths) })
+  if (e.isDir && single && has("disktree")) out.push({ label: "Open in Disktree", icon: "files.drives", argv: ["disktree", paths[0]] })
+  if (e.kind === "image" && single) out.push({ label: "Set as background", icon: "files.image", argv: ["karchy-file-action", "wallpaper", paths[0]] })
+  if (has("localsend")) out.push({ label: "Send with LocalSend", icon: "files.send", argv: ["localsend", "--headless", "send"].concat(paths) })
+  if (has("xarchiver")) {
+    if (e.kind === "archive" && single) {
+      // In the folder, into a folder of its own when it holds several
+      // things, as Thunar's Extract Here does.
+      out.push({ label: "Extract here", icon: "files.archive",
+        argv: ["sh", "-c", 'cd "$1" && exec xarchiver --ensure-directory "$2"', "extract", folder, paths[0]] })
+      out.push({ label: "Extract to…", icon: "files.archive", argv: ["xarchiver", "--extract", paths[0]] })
+    }
+    out.push({ label: "Compress…", icon: "files.archive", argv: ["xarchiver", "--compress=" + paths[0]].concat(paths.slice(1)) })
+  }
+  return out
+}
+
+// Properties: who may do what, from the permission bits. `shift` is 6 for
+// the owner, 3 for the group, 0 for everyone else.
+function accessOf(mode, shift) {
+  var bits = (mode >> shift) & 7
+  if (bits & 2) return "write"
+  if (bits & 4) return "read"
+  return "none"
+}
+
+function accessOptions(isDir) {
+  return isDir
+    ? [{ value: "write", label: "Create and delete files" }, { value: "read", label: "Open files" }, { value: "none", label: "None" }]
+    : [{ value: "write", label: "Read and write" }, { value: "read", label: "Read only" }, { value: "none", label: "None" }]
+}
+
+// The mode with one class's access changed. A folder's x (enter it) goes
+// with reading it; a file keeps its x (run it), which has its own switch.
+function withAccess(mode, shift, access, isDir) {
+  var keep = isDir ? 0 : (mode >> shift) & 1
+  var bits = access === "write" ? 6 : access === "read" ? 4 : 0
+  if (isDir && bits) bits |= 1
+  return (mode & ~(7 << shift)) | ((bits | keep) << shift)
+}
+
+// "Allow running as a program": run for whoever may read it.
+function withRun(mode, on) {
+  if (!on) return mode & ~0o111
+  var out = mode | 0o100
+  if (mode & 0o40) out |= 0o10
+  if (mode & 0o4) out |= 0o1
+  return out
+}
+
+// Properties' Size line: a file's bytes, or what a count has found so far.
+function totalsText(counted, size, totals) {
+  if (!counted) return size >= 1000 ? Format.bytes(size) + " (" + number(size) + " bytes)" : number(size) + " bytes"
+  if (!totals) return "Counting…"
+  return Format.bytes(totals.bytes) + (totals.done ? "" : "…")
+}
+
+function containsText(totals) {
+  if (!totals) return "Counting…"
+  var files = totals.files === 1 ? "1 file" : number(totals.files) + " files"
+  var folders = totals.folders === 1 ? "1 folder" : number(totals.folders) + " folders"
+  return files + ", " + folders + (totals.done ? "" : "…")
+}
+
+function typeLine(info, described) {
+  if (info.isLink) return (info.broken ? "Link (its target is missing)" : "Link to " + described.toLowerCase())
+  return described
+}
+
+// What opening a file does: a program that may run runs, a launcher that
+// may run starts its app, a program that may not run ("blocked": a download
+// isn't allowed to until Properties says so) says why, anything else opens
+// in its app.
+function openAction(e) {
+  if (e.isDir) return "folder"
+  var mime = e.mime || ""
+  var program = mime === "application/x-executable" || mime === "application/x-pie-executable"
+    || mime === "application/vnd.appimage" || mime === "application/x-sharedlib"
+  if (program) return e.executable ? "run" : "blocked"
+  if (e.executable && mime === "application/x-desktop") return "launch"
+  return "open"
+}
+
+if (typeof module !== "undefined") {
+  module.exports = {
+    drives: drives, trash: trash, isServer: isServer, glyphName: glyphName, number: number, countText: countText,
+    selectionText: selectionText, sizeText: sizeText, dateText: dateText, isRemote: isRemote, serverOf: serverOf,
+    crumbs: crumbs, pathText: pathText, placeName: placeName, parseBookmarks: parseBookmarks,
+    bookmarksText: bookmarksText, uriFor: uriFor, pinIndex: pinIndex, jobDetail: jobDetail, fileFacts: fileFacts,
+    dropAction: dropAction, emptyState: emptyState, searchText: searchText, windowTitle: windowTitle, resultFolder: resultFolder,
+    appActions: appActions, accessOf: accessOf, accessOptions: accessOptions, withAccess: withAccess,
+    withRun: withRun, totalsText: totalsText, containsText: containsText, typeLine: typeLine, openAction: openAction
+  }
+}

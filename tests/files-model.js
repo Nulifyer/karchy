@@ -1,0 +1,134 @@
+// The Files window's words and small decisions (shell/plugins/files/Model.js).
+// Usage: node tests/files-model.js "$PWD"
+const assert = require("assert")
+const M = require("./lib/qml-js.js").load(process.argv[2] + "/shell/plugins/files/Model.js")
+const eq = (a, b) => assert.deepStrictEqual(a, b)
+const home = "/home/ann"
+
+// Counts and the selection line.
+eq(M.countText(1), "1 item"); eq(M.countText(0), "0 items"); eq(M.countText(50000), "50,000 items")
+eq(M.selectionText(0, 0, 0), "")
+eq(M.selectionText(3, 4.2e6, 0), "3 selected, 4.2 MB")
+// Folders aren't counted up: a selection of folders alone says no size.
+eq(M.selectionText(2, 0, 2), "2 selected")
+eq(M.selectionText(2, 0, 1), "2 selected, 0 B")
+
+// Dates: the time alone today, the short date before.
+const now = new Date(2026, 10, 30, 15, 0).getTime()
+const short = d => ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear()
+eq(M.dateText(new Date(2026, 10, 30, 9, 5).getTime(), now, short), "Today 09:05")
+eq(M.dateText(new Date(2026, 9, 2, 8, 5).getTime(), now, short), "Oct 2, 2026 08:05")
+eq(M.dateText(0, now, short), "")
+
+// The address bar's parts.
+eq(M.crumbs(home + "/Projects/karchy", home, null).map(c => c.label), ["Home", "Projects", "karchy"])
+eq(M.crumbs(home + "/Projects/karchy", home, null)[1].location, home + "/Projects")
+eq(M.crumbs("/usr/share", home, null).map(c => [c.label, c.location]), [["System", "/"], ["usr", "/usr"], ["share", "/usr/share"]])
+eq(M.crumbs("/", home, null), [{ label: "System", location: "/" }])
+// A drive's own folder starts with its name.
+eq(M.crumbs("/run/media/ann/USB/Photos", home, { root: "/run/media/ann/USB", name: "USB" }).map(c => c.label), ["USB", "Photos"])
+// A share starts with its server; each part is a place to go back to.
+eq(M.crumbs("smb://nas/media/Films%202026", home, null),
+  [{ label: "nas", location: "smb://nas/" }, { label: "media", location: "smb://nas/media" }, { label: "Films 2026", location: "smb://nas/media/Films%202026" }])
+eq(M.crumbs("smb://nas/", home, null), [{ label: "nas", location: "smb://nas/" }])
+eq(M.crumbs("drives", home, null), [{ label: "Drives", location: "drives" }])
+eq(M.crumbs("trash:///", home, null), [{ label: "Trash", location: "trash:///" }])
+eq(M.pathText(home + "/Documents", home), "Home › Documents")
+eq(M.serverOf("smb://ann@nas.local/media"), "nas.local")
+eq(M.isServer("smb://nas/"), true); eq(M.isServer("smb://nas"), true); eq(M.isServer("smb://nas/media"), false)
+eq(M.isRemote("smb://nas/media"), true); eq(M.isRemote("trash:///"), false); eq(M.isRemote("/home"), false)
+
+// Names of places.
+eq(M.placeName(home, home), "Home"); eq(M.placeName("/", home), "System")
+eq(M.placeName(home + "/Downloads", home), "Downloads"); eq(M.placeName("smb://nas/media/", home), "media")
+
+// Pins are GTK's bookmarks: "uri [label]" lines, kept as they were.
+const pins = M.parseBookmarks("file:///home/ann/Downloads\nfile:///home/ann/My%20Projects Work\n\nsmb://nas/media\n")
+eq(pins.map(p => [p.location, p.label]), [["/home/ann/Downloads", ""], ["/home/ann/My Projects", "Work"], ["smb://nas/media", ""]])
+eq(M.bookmarksText(pins), "file:///home/ann/Downloads\nfile:///home/ann/My%20Projects Work\nsmb://nas/media\n")
+eq(M.bookmarksText([]), "")
+eq(M.uriFor("/home/ann/My Projects"), "file:///home/ann/My%20Projects")
+eq(M.pinIndex(pins, "smb://nas/media"), 2); eq(M.pinIndex(pins, "/tmp"), -1)
+
+// A drop: the same drive moves, another copies; Ctrl copies, Shift moves.
+eq(M.dropAction(true, 0), "move"); eq(M.dropAction(false, 0), "copy")
+eq(M.dropAction(true, 0x04000000), "copy"); eq(M.dropAction(false, 0x02000000), "move")
+
+// Progress lines.
+eq(M.jobDetail({ done: 12e6, total: 40e6, doneItems: 0, totalItems: 3 }), "12 MB of 40 MB")
+eq(M.jobDetail({ done: 0, total: 0, doneItems: 2, totalItems: 5 }), "2 of 5")
+eq(M.jobDetail({ done: 0, total: 0, doneItems: 0, totalItems: 1 }), "")
+
+// The name conflict's two files: the newer one says so.
+const older = { size: 1000, modified: new Date(2026, 9, 2, 8, 5).getTime() }
+const newer = { size: 2000, modified: new Date(2026, 10, 30, 9, 5).getTime() }
+eq(M.fileFacts(newer, short, now, older), "2 kB, modified Today 09:05 (newer)")
+eq(M.fileFacts(older, short, now, newer), "1 kB, modified Oct 2, 2026 08:05")
+
+// What an empty list says: a filter that matches nothing is not an empty
+// folder, and a folder of hidden files offers to show them.
+eq(M.emptyState(2, "tax", 0, 12, false).action, "Clear filter")
+eq(M.emptyState(2, "", 3, 3, false), { title: "This folder has only hidden items", body: "", action: "Show hidden items" })
+eq(M.emptyState(2, "", 0, 0, false).title, "This folder is empty")
+eq(M.emptyState(2, "", 0, 0, true).title, "The Trash is empty")
+// A search says it is looking, then what it didn't find.
+eq(M.emptyState(1, "tax", 0, 0, false, "tax", true).title, "Searching…")
+eq(M.emptyState(2, "tax", 0, 12, false, "tax", false).action, "Clear search")
+eq(M.searchText(0, true, false), "Searching… 0 results")
+// A result's folder as an address: a share's in its own words.
+eq(M.resultFolder(home, ""), home)
+eq(M.resultFolder(home, "Notes/2026"), home + "/Notes/2026")
+eq(M.resultFolder("/", "etc"), "/etc")
+eq(M.resultFolder("smb://nas/media/", "Films 2026"), "smb://nas/media/Films%202026")
+eq(M.pathText(M.resultFolder("smb://nas/media", "Films 100%"), home), "nas › media › Films 100%")
+eq(M.searchText(1, false, false), "1 result")
+eq(M.searchText(5000, false, true), "The first 5,000 results")
+
+// The window's title follows its folder.
+eq(M.windowTitle(home + "/Documents", home), "Documents – Files")
+eq(M.windowTitle(home, home), "Home – Files")
+eq(M.windowTitle("drives", home), "Drives – Files")
+eq(M.windowTitle("", home), "Files")
+
+// What a double click does: programs run, launchers start, the rest opens.
+eq(M.openAction({ isDir: true }), "folder")
+eq(M.openAction({ mime: "application/x-pie-executable", executable: true }), "run")
+eq(M.openAction({ mime: "application/vnd.appimage", executable: true }), "run")
+// A downloaded program isn't run until it may be.
+eq(M.openAction({ mime: "application/vnd.appimage", executable: false }), "blocked")
+eq(M.openAction({ mime: "application/x-desktop", executable: true }), "launch")
+eq(M.openAction({ mime: "application/x-desktop", executable: false }), "open")
+// A script opens in its editor, as Thunar does, even when it may run.
+eq(M.openAction({ mime: "application/x-shellscript", executable: true }), "open")
+
+// The app rows of a file's menu follow what is installed.
+const all = () => true, none = () => false
+const labels = (e, paths, has) => M.appActions(e, paths, "/d", has).map(a => a.label)
+eq(labels({ isDir: true }, ["/d/a"], all), ["Open in VS Code", "Open in Disktree", "Send with LocalSend", "Compress…"])
+eq(labels({ isDir: true }, ["/d/a", "/d/b"], all), ["Open in VS Code", "Send with LocalSend", "Compress…"])
+eq(labels({ isDir: true }, ["/d/a"], none), [])
+eq(labels({ kind: "image" }, ["/d/p.png"], none), ["Set as background"])
+eq(labels({ kind: "archive" }, ["/d/a.zip"], p => p === "xarchiver"), ["Extract here", "Extract to…", "Compress…"])
+eq(M.appActions({ kind: "archive" }, ["/d/a.zip"], "/d", all).find(a => a.label === "Extract here").argv.slice(-2), ["/d", "/d/a.zip"])
+eq(M.appActions({ isDir: true }, ["/d/a", "/d/b"], "/d", all).find(a => a.label === "Compress…").argv, ["xarchiver", "--compress=/d/a", "/d/b"])
+eq(M.appActions({ isDir: true }, ["/d/a", "/d/b"], "/d", all)[0].argv, ["code", "/d/a", "/d/b"])
+// A file with no local path (a server's share list) gets no app rows.
+eq(labels({ isDir: true }, [""], all), [])
+
+// Properties' permissions: one class changed, the others kept.
+eq(M.accessOf(0o644, 6), "write"); eq(M.accessOf(0o644, 3), "read"); eq(M.accessOf(0o640, 0), "none")
+eq(M.withAccess(0o644, 0, "none", false).toString(8), "640")
+eq(M.withAccess(0o600, 3, "read", false).toString(8), "640")
+// A file keeps its run bit; a folder's goes with reading it.
+eq(M.withAccess(0o755, 3, "write", false).toString(8), "775")
+eq(M.withAccess(0o700, 0, "read", true).toString(8), "705")
+eq(M.withAccess(0o755, 0, "none", true).toString(8), "750")
+eq(M.withRun(0o644, true).toString(8), "755"); eq(M.withRun(0o640, true).toString(8), "750")
+eq(M.withRun(0o755, false).toString(8), "644")
+eq(M.totalsText(false, 11000, null), "11 kB (11,000 bytes)")
+eq(M.totalsText(false, 28, null), "28 bytes")
+eq(M.totalsText(true, 0, null), "Counting…")
+eq(M.totalsText(true, 0, { bytes: 2.4e6, files: 3, folders: 1, done: false }), "2.4 MB…")
+eq(M.containsText({ bytes: 0, files: 1, folders: 2, done: true }), "1 file, 2 folders")
+
+console.log("files-model: ok")

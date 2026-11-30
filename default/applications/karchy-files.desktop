@@ -1,0 +1,14 @@
+[Desktop Entry]
+# Files, karchy's file explorer (shell/plugins/files), installed by the
+# karchy-files package with the native module it runs on. It opens folders;
+# whether it is the default for them is Settings › Default apps' choice.
+Type=Application
+Name=Files
+Comment=Browse folders, drives and network shares
+Exec=karchy-files %U
+Icon=system-file-manager
+Terminal=false
+Categories=System;FileTools;FileManager;
+Keywords=files;folders;explorer;drives;network;share;smb;
+MimeType=inode/directory;
+StartupNotify=false

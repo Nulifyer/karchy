@@ -1,0 +1,39 @@
+# karchy-files: the native half of Files, karchy's file explorer
+# (shell/plugins/files): the Karchy.Files QML module built from native/files
+# (folder listings read off the drawing thread, copies and moves with
+# progress and undo, the file clipboard, GIO mounts for network shares and
+# phones, thumbnails), and the Files launcher entry. The window itself ships
+# with karchy's shell; `karchy-files` opens Thunar while this isn't installed.
+#
+# It uses only Qt's public API and GIO, so a Qt 6 update doesn't need a
+# rebuild (docs/maintenance.md).
+#
+# Native package: packaging/build builds it only with --native. Its version
+# is the time native/files last changed: its last commit, or, while it has
+# changes not committed yet (a dev build), its newest file's.
+
+# karchy:version-cmd=if [ -n "$(git status --porcelain -- native/files)" ]; then date -d "@$(find native/files -path native/files/build -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)" +%Y%m%d.%H%M%S; else git log -1 --format=%cd --date=format:%Y%m%d.%H%M%S -- native/files; fi
+
+pkgname=karchy-files
+pkgver=0
+pkgrel=1
+pkgdesc="Files, karchy's file explorer: its native module and launcher entry"
+arch=('x86_64')
+url="https://github.com/Nulifyer/karchy"
+license=('MIT')
+# Not 'karchy': the build container can't install it, and Files is only
+# installed on a karchy computer, whose shell has the window.
+depends=('qt6-base' 'qt6-declarative' 'glib2' 'gvfs' 'tumbler')
+makedepends=('cmake')
+source=("karchy-src.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$srcdir/karchy/native/files" -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 -t "$pkgdir/usr/share/applications" "$srcdir/karchy/default/applications/karchy-files.desktop"
+}

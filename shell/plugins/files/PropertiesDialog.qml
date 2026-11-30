@@ -1,0 +1,197 @@
+import QtQuick
+import QtQuick.Layouts
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import Karchy.Files
+import "Model.js" as Model
+
+// Properties (Alt+Enter): what a file is, where, how big, its dates, what
+// opens it (with Change…, the Open with list), and who may open, change or
+// run it. A folder's size and what it contains are counted as the dialog
+// shows, off the GUI thread; several items show their total. Windows'
+// General tab, with Linux's owner, group and others in place of its
+// Security tab, worded as GNOME Files words them.
+FilesDialog {
+  id: root
+
+  property var locations: []
+  property var info: ({})
+  property var totals: null
+  property int measuring: -1
+  property string error: ""
+  property double nowMs: Date.now()
+  readonly property bool many: root.locations.length > 1
+  readonly property bool hasMode: !root.many && root.info.mode !== undefined && !root.info.isLink
+  readonly property var opener: !root.many && !root.info.isDir && root.info.mime ? Apps.defaultFor(root.info.mime) : ({})
+
+  signal changeApp(var file)
+
+  initialFocus: closeButton
+
+  function show(locations) {
+    root.locations = locations
+    root.info = locations.length === 1 ? FileInfo.read(locations[0]) : ({})
+    root.error = ""
+    root.totals = null
+    root.nowMs = Date.now()
+    if (root.measuring >= 0) FileInfo.stop(root.measuring)
+    root.measuring = locations.length > 1 || root.info.isDir ? FileInfo.measure(locations) : -1
+    root.opened = true
+  }
+  function hide() {
+    if (root.measuring >= 0) FileInfo.stop(root.measuring)
+    root.measuring = -1
+    root.opened = false
+  }
+  function setAccess(shift, access) {
+    const next = Model.withAccess(root.info.mode, shift, access, root.info.isDir)
+    root.apply(next)
+  }
+  function apply(mode) {
+    const e = FileInfo.setMode(root.info.path, mode)
+    root.error = e
+    root.info = FileInfo.read(root.locations[0])
+  }
+  function when(ms) {
+    if (!(ms > 0)) return ""
+    const d = new Date(ms)
+    return I18n.longDate(d) + ", " + Qt.formatTime(d, "HH:mm")
+  }
+
+  Connections {
+    target: FileInfo
+    function onMeasured(id, bytes, files, folders, done) {
+      if (id !== root.measuring) return
+      root.totals = { bytes: bytes, files: files, folders: folders, done: done }
+      if (done) root.measuring = -1
+    }
+  }
+
+  title: root.many ? Model.countText(root.locations.length) : (root.info.name || "")
+  message: root.info.error || ""
+  onEscaped: root.hide()
+
+  KeyValueGrid {
+    Layout.fillWidth: true
+    surface: Commons.Color.popups.background
+    foreground: Commons.Color.popups.text
+    wrapValues: true
+    rows: {
+      const i = root.info, t = root.totals
+      const size = Model.totalsText(root.many || i.isDir, i.size, t)
+      const out = []
+      if (!root.many) out.push({ label: "Type", value: Model.typeLine(i, Apps.describe(i.mime || "")) })
+      out.push({ label: "Location", value: root.many ? FileOps.parentOf(root.locations[0]) : (i.folder || i.location) })
+      if (!root.many && i.isLink) out.push({ label: "Points to", value: i.target + (i.broken ? " (missing)" : "") })
+      out.push({ label: "Size", value: size })
+      if (root.many || i.isDir) out.push({ label: "Contains", value: Model.containsText(t) })
+      if (!root.many) {
+        if (i.created > 0) out.push({ label: "Created", value: root.when(i.created) })
+        out.push({ label: "Modified", value: root.when(i.modified) })
+        if (i.accessed > 0) out.push({ label: "Accessed", value: root.when(i.accessed) })
+      }
+      return out
+    }
+  }
+
+  // What opens it, and Change… to choose another.
+  RowLayout {
+    // A program runs itself: nothing opens it.
+    visible: !root.many && !root.info.isDir && root.info.mime !== undefined
+      && Model.openAction({ mime: root.info.mime, executable: true }) !== "run"
+    Layout.fillWidth: true
+    spacing: Style.spacing.lg
+    Text {
+      Layout.fillWidth: true
+      textFormat: Text.PlainText
+      text: "Opens with: " + (root.opener.name || "no app chosen")
+      color: Commons.Color.popups.text
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      elide: Text.ElideRight
+    }
+    Button {
+      text: "Change…"
+      focusable: true
+      bordered: true
+      onClicked: root.changeApp({ name: root.info.name, path: root.info.path, location: root.info.location,
+        mime: root.info.mime, typeName: Apps.describe(root.info.mime) })
+    }
+  }
+
+  // Who may open, change or run it.
+  ColumnLayout {
+    visible: root.hasMode
+    Layout.fillWidth: true
+    spacing: Style.spacing.sm
+
+    Text {
+      Layout.topMargin: Style.spacing.sm
+      textFormat: Text.PlainText
+      text: "Permissions"
+      color: Commons.Color.popups.text
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      font.bold: true
+    }
+    Text {
+      Layout.fillWidth: true
+      textFormat: Text.PlainText
+      wrapMode: Text.Wrap
+      text: root.info.mine ? "You own this." : "Owned by " + root.info.owner + ". Only they can change who may open it."
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.bodySmall
+    }
+    Repeater {
+      model: [
+        { label: root.info.mine ? "You" : "Owner (" + (root.info.owner || "") + ")", shift: 6 },
+        { label: "Group (" + (root.info.group || "") + ")", shift: 3 },
+        { label: "Everyone else", shift: 0 }
+      ]
+      delegate: RowLayout {
+        required property var modelData
+        Layout.fillWidth: true
+        spacing: Style.spacing.lg
+        Text {
+          Layout.fillWidth: true
+          textFormat: Text.PlainText
+          text: modelData.label
+          color: Commons.Color.popups.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          elide: Text.ElideRight
+        }
+        Dropdown {
+          Layout.preferredWidth: Style.space(200)
+          enabled: root.info.mine === true
+          value: Model.accessOf(root.info.mode || 0, modelData.shift)
+          options: Model.accessOptions(root.info.isDir === true)
+          onChanged: function(value) { root.setAccess(modelData.shift, value) }
+        }
+      }
+    }
+    CheckBox {
+      visible: !root.info.isDir
+      enabled: root.info.mine === true
+      text: "Allow running as a program"
+      checked: root.info.executable === true
+      onToggled: root.apply(Model.withRun(root.info.mode, !checked))
+    }
+    Text {
+      visible: root.error !== ""
+      Layout.fillWidth: true
+      wrapMode: Text.Wrap
+      textFormat: Text.PlainText
+      text: root.error
+      color: Commons.Color.status.error
+      font.family: Style.font.family
+      font.pixelSize: Style.font.bodySmall
+    }
+  }
+
+  buttons: [
+    Button { id: closeButton; text: "Close"; variant: "primary"; focusable: true; onClicked: root.hide() }
+  ]
+}

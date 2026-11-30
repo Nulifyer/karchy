@@ -1,0 +1,158 @@
+#pragma once
+
+#include "entry.h"
+
+#include <QAbstractListModel>
+#include <QElapsedTimer>
+#include <QFileSystemWatcher>
+#include <QHash>
+#include <QSet>
+#include <QTimer>
+#include <QtQml/qqmlregistration.h>
+#include <memory>
+
+// One folder as the window shows it: read, sorted and filtered on a worker
+// thread, then handed to the view. A change on disk is applied as rows
+// inserted, removed or changed, so the view keeps its place and selection.
+// Selection lives here, by name, so it survives sorting and live updates.
+class FolderModel : public QAbstractListModel {
+  Q_OBJECT
+  QML_ELEMENT
+
+  Q_PROPERTY(QString location READ location WRITE setLocation NOTIFY locationChanged)
+  Q_PROPERTY(Status status READ status NOTIFY statusChanged)
+  Q_PROPERTY(QString errorText READ errorText NOTIFY statusChanged)
+  Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+  // Everything in the folder, hidden files included, before the filter.
+  Q_PROPERTY(int totalCount READ totalCount NOTIFY countChanged)
+  Q_PROPERTY(int hiddenCount READ hiddenCount NOTIFY countChanged)
+  Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY arrangeChanged)
+  Q_PROPERTY(QString sortKey READ sortKey WRITE setSortKey NOTIFY arrangeChanged)
+  Q_PROPERTY(bool sortDescending READ sortDescending WRITE setSortDescending NOTIFY arrangeChanged)
+  Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY arrangeChanged)
+  // Not "" while the rows are the files under the folder whose names have
+  // this in them, rather than the folder itself.
+  Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
+  // The search is still looking.
+  Q_PROPERTY(bool searching READ searching NOTIFY searchChanged)
+  // It stopped at the most it shows.
+  Q_PROPERTY(bool searchLimited READ searchLimited NOTIFY searchChanged)
+  Q_PROPERTY(int selectedCount READ selectedCount NOTIFY selectionChanged)
+  Q_PROPERTY(qint64 selectedSize READ selectedSize NOTIFY selectionChanged)
+  Q_PROPERTY(int selectedFolders READ selectedFolders NOTIFY selectionChanged)
+  Q_PROPERTY(bool isTrash READ isTrash NOTIFY locationChanged)
+  Q_PROPERTY(bool isLocal READ isLocal NOTIFY locationChanged)
+  // How long the last read took, for the window's own checks.
+  Q_PROPERTY(int loadMs READ loadMs NOTIFY statusChanged)
+
+public:
+  enum Status { Idle, Loading, Ready, Failed, NeedsMount, NotFound };
+  Q_ENUM(Status)
+
+  enum Role {
+    NameRole = Qt::UserRole + 1, PathRole, UriRole, OpenRole, IsDirRole, IsLinkRole, BrokenRole, HiddenRole,
+    SizeRole, ModifiedRole, MimeRole, KindRole, TypeNameRole, SelectedRole, OrigPathRole, DeletedRole,
+    MountableRole, FolderRole, ExecutableRole, KeyRole
+  };
+
+  explicit FolderModel(QObject *parent = nullptr);
+  ~FolderModel() override;
+
+  int rowCount(const QModelIndex &parent = {}) const override;
+  QVariant data(const QModelIndex &index, int role) const override;
+  QHash<int, QByteArray> roleNames() const override;
+
+  QString location() const { return m_location; }
+  void setLocation(const QString &location);
+  Status status() const { return m_status; }
+  QString errorText() const { return m_error; }
+  int totalCount() const { return m_all ? m_all->size() : 0; }
+  int hiddenCount() const { return m_hiddenCount; }
+  bool showHidden() const { return m_showHidden; }
+  void setShowHidden(bool v);
+  QString sortKey() const { return m_sortKey; }
+  void setSortKey(const QString &v);
+  bool sortDescending() const { return m_desc; }
+  void setSortDescending(bool v);
+  QString filter() const { return m_filter; }
+  void setFilter(const QString &v);
+  QString search() const { return m_search; }
+  void setSearch(const QString &v);
+  bool searching() const { return m_searching; }
+  bool searchLimited() const { return m_searchLimited; }
+  int selectedCount() const { return m_selected.size(); }
+  qint64 selectedSize() const;
+  int selectedFolders() const;
+  bool isTrash() const;
+  bool isLocal() const;
+  int loadMs() const { return m_loadMs; }
+
+  Q_INVOKABLE void reload();
+  Q_INVOKABLE QVariantMap get(int row) const;
+  Q_INVOKABLE int indexOfName(const QString &name) const;
+  // Type-to-find: the next row from `from` whose name starts with `prefix`.
+  Q_INVOKABLE int findPrefix(const QString &prefix, int from) const;
+
+  Q_INVOKABLE bool isSelected(int row) const;
+  Q_INVOKABLE void select(int row, bool on);
+  Q_INVOKABLE void toggle(int row);
+  Q_INVOKABLE void selectOnly(int row);
+  Q_INVOKABLE void selectRange(int from, int to, bool keep);
+  Q_INVOKABLE void selectAll();
+  Q_INVOKABLE void clearSelection();
+  Q_INVOKABLE void selectNames(const QStringList &names);
+  // Each selected file's location: its local path where it has one, else
+  // its URI. In the order the view shows them.
+  Q_INVOKABLE QStringList selectedLocations() const;
+  Q_INVOKABLE QStringList selectedNames() const;
+  Q_INVOKABLE QVariantList selectedEntries() const;
+
+Q_SIGNALS:
+  void locationChanged();
+  void statusChanged();
+  void countChanged();
+  void arrangeChanged();
+  void searchChanged();
+  void selectionChanged();
+  // A read finished; `fresh` when it was a new location, not a refresh.
+  void loaded(bool fresh);
+
+private:
+  struct Arranged;
+  void startRead(bool fresh);
+  void startSearch();
+  void arrange();
+  void applyReset(QVector<Entry> rows, quint64 generation);
+  void applyDiff(QVector<Entry> rows);
+  void rebuildIndex();
+  void setStatus(Status s, const QString &error = {});
+  void watch();
+  void emitRow(int row, const QVector<int> &roles);
+  QString typeName(const QString &mime) const;
+
+  QString m_location;
+  Status m_status = Idle;
+  QString m_error;
+  bool m_showHidden = false;
+  QString m_sortKey = QStringLiteral("name");
+  bool m_desc = false;
+  QString m_filter;
+  QString m_search;
+  bool m_searching = false;
+  bool m_searchLimited = false;
+  int m_hiddenCount = 0;
+  int m_loadMs = 0;
+
+  std::shared_ptr<const QVector<Entry>> m_all;
+  QVector<Entry> m_rows;
+  QHash<QString, int> m_rowOf;
+  QSet<QString> m_selected;
+  mutable QHash<QString, QString> m_typeNames;
+
+  quint64 m_generation = 0;
+  quint64 m_arrangeGeneration = 0;
+  QElapsedTimer m_burst;
+  std::shared_ptr<std::atomic<bool>> m_cancel;
+  QFileSystemWatcher m_watcher;
+  QTimer m_changed;
+};

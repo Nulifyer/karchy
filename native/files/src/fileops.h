@@ -1,0 +1,125 @@
+#pragma once
+
+#include <QMutex>
+#include <QObject>
+#include <QVariant>
+#include <QWaitCondition>
+#include <QtQml/qqmlregistration.h>
+#include <atomic>
+#include <memory>
+
+class QClipboard;
+
+// What the explorer does to files, and what it knows about places. Copies,
+// moves, the Trash and deletes run as jobs on their own threads, each with
+// its progress, a question when a name is already taken, and Cancel. The last
+// operations can be undone. Also the file clipboard, in the formats other
+// file managers and browsers read.
+class FileOps : public QObject {
+  Q_OBJECT
+  QML_ELEMENT
+  QML_SINGLETON
+
+  Q_PROPERTY(QVariantList jobs READ jobs NOTIFY jobsChanged)
+  Q_PROPERTY(bool canUndo READ canUndo NOTIFY undoChanged)
+  Q_PROPERTY(QString undoText READ undoText NOTIFY undoChanged)
+  Q_PROPERTY(bool clipboardHasFiles READ clipboardHasFiles NOTIFY clipboardChanged)
+  Q_PROPERTY(bool clipboardIsCut READ clipboardIsCut NOTIFY clipboardChanged)
+  Q_PROPERTY(QStringList clipboardLocations READ clipboardLocations NOTIFY clipboardChanged)
+  Q_PROPERTY(QString home READ home CONSTANT)
+
+public:
+  explicit FileOps(QObject *parent = nullptr);
+  ~FileOps() override;
+
+  struct Job;
+
+  QVariantList jobs() const;
+  bool canUndo() const { return !m_undo.isEmpty(); }
+  QString undoText() const;
+  bool clipboardHasFiles() const { return !m_clipLocations.isEmpty(); }
+  bool clipboardIsCut() const { return m_clipCut; }
+  QStringList clipboardLocations() const { return m_clipLocations; }
+  QString home() const;
+
+  // Jobs. Each returns the job's id.
+  Q_INVOKABLE int copy(const QStringList &sources, const QString &destination);
+  Q_INVOKABLE int move(const QStringList &sources, const QString &destination);
+  Q_INVOKABLE int trash(const QStringList &locations);
+  Q_INVOKABLE int deleteForever(const QStringList &locations);
+  // Files in the Trash back where they were.
+  Q_INVOKABLE int restore(const QStringList &trashedPaths);
+  Q_INVOKABLE int emptyTrash();
+  Q_INVOKABLE void cancel(int id);
+  Q_INVOKABLE void dismiss(int id);
+  // The answer to a job's question about a name already taken:
+  // "replace", "skip" or "both"; `forAll` answers the rest the same way.
+  Q_INVOKABLE void resolve(int id, const QString &choice, bool forAll);
+  Q_INVOKABLE void undo();
+
+  // Quick operations, done at once. They return "" or what went wrong.
+  Q_INVOKABLE QString rename(const QString &location, const QString &newName);
+  // A new folder or file in `parent`, named after `name` and numbered when
+  // the name is taken. Returns the new file's location, or "" (lastError).
+  Q_INVOKABLE QString makeFolder(const QString &parent, const QString &name);
+  Q_INVOKABLE QString makeFile(const QString &parent, const QString &name, const QString &templatePath);
+  Q_INVOKABLE QString lastError() const { return m_lastError; }
+
+  // The clipboard.
+  Q_INVOKABLE void setClipboard(const QStringList &locations, bool cut);
+  Q_INVOKABLE void clearClipboard();
+  Q_INVOKABLE void copyText(const QString &text);
+
+  // Places and names.
+  // A typed or pasted address as a location: "~/x", a path, file://, smb://,
+  // \\server\share. "" when it isn't one.
+  Q_INVOKABLE QString normalize(const QString &text) const;
+  Q_INVOKABLE QString parentOf(const QString &location) const;
+  Q_INVOKABLE QString nameOf(const QString &location) const;
+  Q_INVOKABLE bool isDir(const QString &location) const;
+  Q_INVOKABLE bool exists(const QString &location) const;
+  Q_INVOKABLE QString localPath(const QString &location) const;
+  Q_INVOKABLE QString uriOf(const QString &location) const;
+  // The XDG folder of a kind: "DOWNLOAD", "PICTURES", "TEMPLATES", ...
+  Q_INVOKABLE QString userDir(const QString &kind) const;
+  Q_INVOKABLE QVariantList templates() const;
+  // Free and total bytes of the volume a location is on: { free, size } or {}.
+  Q_INVOKABLE QVariantMap space(const QString &location) const;
+  // The volume's own folder a location is on, when it isn't the system's:
+  // { root, name } or {}.
+  Q_INVOKABLE QVariantMap volumeOf(const QString &location) const;
+  // Two locations on the same filesystem: a drop there moves, elsewhere copies.
+  Q_INVOKABLE bool sameDevice(const QString &a, const QString &b) const;
+  Q_INVOKABLE QString urisText(const QStringList &locations) const;
+  Q_INVOKABLE QStringList fromUris(const QVariant &urls) const;
+  // The keyboard's modifiers now: what a drop does depends on them.
+  Q_INVOKABLE int modifiers() const;
+
+  // Called from job threads.
+  void post(Job *job);
+  void finished(Job *job);
+
+Q_SIGNALS:
+  void jobsChanged();
+  void undoChanged();
+  void clipboardChanged();
+  // A job ended: what it did, in a sentence, and the folders it changed.
+  void jobFinished(int id, bool ok, const QString &message, const QStringList &touched);
+
+private:
+  int start(std::shared_ptr<Job> job);
+  void readClipboard();
+
+  QList<std::shared_ptr<Job>> m_jobs;
+  int m_nextId = 1;
+  QString m_lastError;
+  struct UndoStep {
+    QString text;
+    QString kind;  // "move", "copy", "trash", "rename", "create"
+    QList<QPair<QString, QString>> pairs;  // from, to
+  };
+  QList<UndoStep> m_undo;
+  QStringList m_clipLocations;
+  bool m_clipCut = false;
+  friend struct Job;
+};

@@ -1,0 +1,45 @@
+#!/bin/bash
+
+# karchy:summary=Open Files, karchy's file explorer, at a folder, a file or a network share
+# karchy:args=[folder | file | smb://server/share | drives | trash]...
+# karchy:examples=karchy-files | karchy-files ~/Downloads | karchy-files smb://nas/media | karchy-files drives
+
+# Files is a shell window (shell/plugins/files) on the Karchy.Files module,
+# which the karchy-files package builds from native/files. Each folder given
+# opens in a window of its own, as Explorer and Thunar do; a file opens its
+# folder with the file selected. Without that package this opens the default
+# file manager instead, so nothing that calls it is left with no window.
+
+set -euo pipefail
+
+module_found() {
+  local dir
+  local paths=${QML_IMPORT_PATH:-}
+  for dir in ${paths//:/ } /usr/lib/qt6/qml; do
+    [[ -f $dir/Karchy/Files/qmldir ]] && return 0
+  done
+  return 1
+}
+
+if ! module_found; then
+  exec setsid uwsm-app -- thunar.desktop "${@:-$HOME}"
+fi
+
+open_one() {
+  local target=$1
+  case $target in
+    # A share by its Windows address (\\nas\media) is Files' to read.
+    "" | drives | *://* | \\\\*) ;;
+    trash) target="trash:///" ;;
+    *) target=$(realpath -m -- "$target") ;;
+  esac
+  karchy-shell shell summon karchy.files "$(jq -cn --arg l "$target" 'if $l == "" then {} else {location: $l} end')" >/dev/null
+}
+
+if (($# == 0)); then
+  open_one ""
+else
+  for target in "$@"; do
+    open_one "$target"
+  done
+fi

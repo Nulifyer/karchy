@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.21)
+
+# Karchy.Files: the file explorer's native half (shell/plugins/files). A QML
+# module the shell imports: folder listings read off the GUI thread, file
+# operations with progress, the file clipboard, GIO mounts (network shares,
+# phones) and thumbnails. Only Qt's public API and GIO, so a Qt 6 update
+# doesn't need a rebuild.
+project(karchy-files LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_AUTOMOC ON)
+
+find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Qml Quick DBus)
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(GIO REQUIRED IMPORTED_TARGET gio-2.0 gio-unix-2.0)
+
+qt_standard_project_setup(REQUIRES 6.5)
+
+qt_add_qml_module(karchyfiles
+  URI Karchy.Files
+  VERSION 1.0
+  PLUGIN_TARGET karchyfiles
+  NO_GENERATE_PLUGIN_SOURCE
+  NO_PLUGIN_OPTIONAL
+  CLASS_NAME KarchyFilesPlugin
+  OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/qml/Karchy/Files
+  SOURCES
+    src/plugin.cpp
+    src/entry.h src/entry.cpp
+    src/foldermodel.h src/foldermodel.cpp
+    src/fileops.h src/fileops.cpp
+    src/mounts.h src/mounts.cpp
+    src/thumbnails.h src/thumbnails.cpp
+    src/apps.h src/apps.cpp
+    src/fileinfo.h src/fileinfo.cpp
+    src/filemanagerbus.h src/filemanagerbus.cpp
+)
+
+# GLib's headers use `signals` as a name; Qt's keywords stay off.
+target_compile_definitions(karchyfiles PRIVATE QT_NO_KEYWORDS)
+target_include_directories(karchyfiles PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+target_link_libraries(karchyfiles PRIVATE
+  Qt6::Core Qt6::Gui Qt6::Qml Qt6::Quick Qt6::DBus PkgConfig::GIO)
+
+include(GNUInstallDirs)
+set(KARCHY_QML_DIR "${CMAKE_INSTALL_LIBDIR}/qt6/qml" CACHE STRING "Where QML modules are installed")
+install(TARGETS karchyfiles LIBRARY DESTINATION ${KARCHY_QML_DIR}/Karchy/Files)
+install(FILES
+  ${CMAKE_BINARY_DIR}/qml/Karchy/Files/qmldir
+  ${CMAKE_BINARY_DIR}/qml/Karchy/Files/karchyfiles.qmltypes
+  DESTINATION ${KARCHY_QML_DIR}/Karchy/Files)
