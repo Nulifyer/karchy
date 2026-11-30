@@ -231,6 +231,7 @@ Rectangle {
     }
     onOpened: entryList.forceActiveFocus(Qt.TabFocusReason)
     onClosed: {
+      PopupGuard.closed()
       if (root._hidden) return
       if (root._chosen) Qt.callLater(root.toPage)
       else menuButton.forceActiveFocus(root._reason)

@@ -207,6 +207,7 @@ Item {
         width: trigger.width
         implicitHeight: room > 0 ? Math.min(fullHeight, room) : fullHeight
         onAboutToShow: place()
+        onClosed: PopupGuard.closed()
         padding: Style.spacing.hairline
         leftPadding: Border.left(root.popupBorderSpec) + Style.spacing.hairline
         rightPadding: Border.right(root.popupBorderSpec) + Style.spacing.hairline

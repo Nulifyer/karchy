@@ -104,6 +104,12 @@ Item {
             foreground: root.explained ? Commons.Color.focus : Commons.Color.textSecondary
             hoverColor: Commons.Color.foreground
             onClicked: root.explained = !root.explained
+            // Escape puts the explanation away before it reaches the window.
+            Keys.onEscapePressed: function(event) {
+              if (!root.explained) { event.accepted = false; return }
+              root.explained = false
+              PopupGuard.closed()
+            }
           }
 
           Item { Layout.fillWidth: true; implicitHeight: 1 }

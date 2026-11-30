@@ -285,7 +285,7 @@ Item {
           resultList.showChosen()
           Qt.callLater(function() { searchField.forceActiveFocus() })
         }
-        onClosed: searchField.text = ""
+        onClosed: { searchField.text = ""; PopupGuard.closed() }
 
         // The search is on the trigger's side: at the top of a popup that
         // opens under the trigger, at the bottom of one that opens over it.

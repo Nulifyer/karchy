@@ -29,6 +29,7 @@ PanelActionButton {
 
   onClicked: open = !open
   onActiveFocusChanged: if (!activeFocus) open = false
+  onOpenChanged: if (!open) PopupGuard.closed()
   Keys.onEscapePressed: function(event) {
     if (!open) { event.accepted = false; return }
     open = false

@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
@@ -19,9 +20,13 @@ import qs.Ui
 // takes "item", "connection", "device" or "anchor"); the section gets it as
 // `target`.
 //
-// Keyboard: Tab and Shift+Tab walk the section list, then every control of
-// the page; Up/Down or j/k move through the section list; Escape closes. The
-// focused control shows the FocusRing and is scrolled into view.
+// Keyboard, as in Windows Settings (D-197): the section list is one Tab stop.
+// Up/Down or j/k move the keyboard through it without changing the page,
+// Enter or Space opens the row's page, and Tab (or Right) goes on to the
+// page's first control; Shift+Tab from the page comes back to the open
+// page's row. Escape closes what is open on the page first (a dropdown's
+// list, an (i) tip, a question), and only then the window. The focused
+// control shows the FocusRing and is scrolled into view.
 //
 // Narrow (a tile beside other windows, under Style.spacing.windowNarrow): the
 // section list goes behind the menu button of a SidebarSwitcher, with the
@@ -56,9 +61,25 @@ Item {
     if (confirmDialog.opened) confirmDialog.canceled()
     // The keyboard was in the page list, on another page's row: it goes with
     // the page, however that was opened.
+    if (root.navHasKeyboard()) root.focusSection(root.currentSectionIndex())
+    else root.navCursor = root.currentSectionIndex()
+  }
+
+  // The row of the page list the keyboard is on, or would land on: the one
+  // row Tab stops at. Arrows move it; away from the list it is the open
+  // page's row again.
+  property int navCursor: 0
+  function navHasKeyboard() {
     var focused = frame.Window.activeFocusItem
     for (var i = 0; i < navRepeater.count; i++)
-      if (navRepeater.itemAt(i) === focused && root.sections[i].id !== root.section) { root.focusSection(root.currentSectionIndex()); break }
+      if (navRepeater.itemAt(i) === focused) return true
+    return false
+  }
+  // From the list to the page's first control, as Tab goes.
+  function focusPage() {
+    var row = navRepeater.itemAt(root.navCursor)
+    var next = row ? row.nextItemInFocusChain(true) : null
+    if (next && next !== row) next.forceActiveFocus(Qt.TabFocusReason)
   }
 
   // The pages, grouped by what people come to Settings for (user
@@ -219,7 +240,10 @@ Item {
   function focusSection(index) {
     if (root.narrow) { switcher.takeFocus(); return }
     var item = navRepeater.itemAt(index)
-    if (item) item.forceActiveFocus()
+    if (!item) return
+    // The keyboard first: the row that has it can't leave the Tab order.
+    item.forceActiveFocus()
+    root.navCursor = index
   }
 
   // The window is too narrow for the page list beside the page.
@@ -328,8 +352,9 @@ Item {
       // dropdown's list sits in its own popup and takes Escape first.
       // A held or late-repeating Escape that just answered the dialog (a
       // display change can delay its release) doesn't also close the window.
+      // Nor does the Escape that just closed a dropdown's list or a tip.
       Keys.onEscapePressed: function(event) {
-        if (event.isAutoRepeat || Date.now() - confirmDialog.closedAt < 500) return
+        if (event.isAutoRepeat || Date.now() - confirmDialog.closedAt < 500 || PopupGuard.justClosed()) return
         root.close()
       }
 
@@ -356,8 +381,10 @@ Item {
             Layout.bottomMargin: Style.spacing.lg
           }
 
-          // The pages. On a screen too low for all of them the list scrolls,
-          // and the one the keyboard is on is brought into view.
+          // The pages. In a window too low for all of them (its own size
+          // is, with every page listed) the list scrolls, with a scrollbar
+          // in the sidebar's padding to say so, and the row the keyboard is
+          // on is brought into view.
           Flickable {
             id: navList
             Layout.fillWidth: true
@@ -366,6 +393,14 @@ Item {
             contentWidth: width
             contentHeight: navColumn.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
+            // In the padding beside the rows, not over their edge. (The
+            // sidebar's layout would place a bar made its own child.)
+            ScrollBar.vertical: ListScrollBar {
+              parent: sidebar
+              x: sidebar.width - Math.round((Style.spacing.panelPadding + width) / 2)
+              y: Style.spacing.panelPadding + navList.y
+              height: navList.height
+            }
 
             function reveal(item) {
               var top = item.y - Style.spacing.lg, bottom = item.y + item.height + Style.spacing.lg
@@ -386,7 +421,12 @@ Item {
                   required property var modelData
                   required property int index
                   Layout.fillWidth: true
-                  onActiveFocusChanged: if (activeFocus) navList.reveal(this)
+                  onActiveFocusChanged: {
+                    if (activeFocus) { navList.reveal(this); return }
+                    // The keyboard left the list: Tab comes back to the open
+                    // page's row.
+                    Qt.callLater(function() { if (!root.navHasKeyboard()) root.navCursor = root.currentSectionIndex() })
+                  }
                   // Where the group changes: room above, with a thin rule in it.
                   readonly property bool startsGroup: index > 0 && root.sections[index - 1].group !== modelData.group
                   Layout.topMargin: startsGroup ? Style.spacing.lg : 0
@@ -398,24 +438,29 @@ Item {
                     height: Math.max(1, Style.space(1))
                     color: Util.alpha(Commons.Color.foreground, 0.12)
                   }
+                  // One Tab stop for the whole list: the row the keyboard is
+                  // on. The others take it from the arrows and the pointer.
                   focusable: true
+                  activeFocusOnTab: index === root.navCursor
                   function step(dy) {
                     var next = index + dy
                     if (next < 0 || next >= root.sections.length) return
-                    root.section = root.sections[next].id
                     root.focusSection(next)
                   }
                   Keys.onUpPressed: step(-1)
                   Keys.onDownPressed: step(1)
+                  Keys.onRightPressed: root.focusPage()
                   Keys.onPressed: function(event) {
                     if (event.text === "k") { step(-1); event.accepted = true }
                     else if (event.text === "j") { step(1); event.accepted = true }
+                    else if (event.key === Qt.Key_Home) { root.focusSection(0); event.accepted = true }
+                    else if (event.key === Qt.Key_End) { root.focusSection(root.sections.length - 1); event.accepted = true }
                   }
                   leftAlign: true
                   iconText: Icons.glyph(modelData.iconName)
                   text: modelData.label
                   selected: root.section === modelData.id
-                  onClicked: root.section = modelData.id
+                  onClicked: { root.navCursor = index; root.section = modelData.id }
                 }
               }
             }
