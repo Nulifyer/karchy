@@ -74,7 +74,7 @@ for c in "$c1" "$c2" "$c3" "$c4"; do echo success >"$FAKE/checks/$c"; done
 tag v0.1.0-rc.1 "$c1" 0
 git tag repo-rc "$c1" && git tag repo-nightly "$c4"
 
-promote() { KARCHY_NOW=$((T0 + $1 * 86400)) packaging/ci/promote "${@:2}" 2>&1; }
+promote() { KARCHY_NOW=$(awk -v t="$T0" -v d="$1" 'BEGIN { printf "%d", t + d * 86400 }') packaging/ci/promote "${@:2}" 2>&1; }
 
 # --- No stable release yet ---------------------------------------------------
 out=$(promote 5 auto --dry-run)
@@ -112,6 +112,23 @@ has "a candidate whose Hyprland doesn't build is stopped" "$out" "don't build ag
 has "with the build's error in the issue" "$out" "error: hyprland failed to build"
 mv "$FAKE/history.good" "$FAKE/history"
 git checkout -q main
+
+# Early: rc's Hyprland hasn't rebuilt for 24 hours.
+broken() { echo '[{"number":3,"title":"Hyprland rebuild failed (rc)","createdAt":"'"$1"'","labels":[],"url":"u"}]' >"$FAKE/issues.json"; }
+broken 2026-11-05T12:00:00Z
+out=$(promote 6 auto --dry-run)
+has "a day after rc's rebuild broke, rc is promoted early" "$out" "rc: its Hyprland hasn't rebuilt since 2026-11-05; promoting early"
+has "with the newest nightly when none is a week old" "$out" "would tag v0.1.0-rc.2 on ${c4:0:7} (Promotion: early; what nightly holds now)"
+broken 2026-11-06T12:00:00Z
+out=$(promote 6.4 auto --dry-run)
+has "not before 24 hours" "$out" "rc: next due 2026-11-08"
+out=$(promote 12 auto --dry-run)
+has "the week-old commit first when there is one" "$out" "would tag v0.1.0-rc.2 on ${c2:0:7} (Promotion: early; what nightly held 7 days ago)"
+echo failure >"$FAKE/checks/$c2"
+out=$(promote 12 auto --dry-run)
+has "then the newest, when the week-old one is stopped" "$out" "would tag v0.1.0-rc.2 on ${c4:0:7} (Promotion: early; what nightly holds now)"
+echo success >"$FAKE/checks/$c2"
+rm -f "$FAKE/issues.json"
 
 # The veto.
 echo '[{"number":7,"title":"Hold: the installer","createdAt":"2026-11-01T00:00:00Z","labels":[{"name":"release-hold"}],"url":"u"}]' >"$FAKE/issues.json"

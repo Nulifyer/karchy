@@ -1,5 +1,5 @@
 #!/bin/bash
-# Promote releases: rc and stable follow nightly by themselves (D-222).
+# Promote releases: rc and stable follow nightly by themselves (D-224).
 # Run by .github/workflows/promote.yml; with --dry-run it also runs on a
 # workstation and says what it would do.
 #
@@ -17,6 +17,11 @@
 #       Due is counted from the last promotion, so a late or missed run only
 #       delays one. An open issue labelled release-hold stops both (after
 #       30 days the hold issue gets one reminder).
+#       Early: when a channel's issue "Hyprland rebuild failed (<channel>)"
+#       has been open for 24 hours (its pinned Hyprland no longer builds
+#       against Arch, packaging/ci/hyprland), that channel is promoted at
+#       once from the one below: the week-old candidate if it builds, else
+#       the newest (what nightly holds now; the newest rc release).
 #   packaging/ci/promote rc|stable [--commit REF] [--now] [--dry-run]
 #       Promote at once, past the hold and the calendar (promote.yml's Run
 #       workflow). Without --commit, the candidate the daily run would take;
@@ -34,7 +39,7 @@
 # `gh workflow run release.yml --ref <tag>`: a tag pushed with the
 # workflow's own token starts no workflow by itself. release.yml publishes
 # it, writes the notes and builds the ISO, as for a tag pushed by hand. The
-# tag's message says "Promotion: <weekly|monthly|manual|...>"; fast fixes'
+# tag's message says "Promotion: <weekly|monthly|early|manual>"; fast fixes'
 # tags don't move the weekly and monthly calendars.
 #
 # --dry-run runs the gates and prints the tags and issues instead of making
@@ -179,6 +184,17 @@ nightly_week_ago() {
 
 open_issues() {
   gh issue list --state open --limit 300 --json number,title,createdAt,labels,url
+}
+
+# When the channel's Hyprland rebuild started failing, if its issue has been
+# open for 24 hours (packaging/ci/hyprland report).
+broken_since() {
+  local since
+  since=$(open_issues | jq -r --arg t "Hyprland rebuild failed ($1)" 'map(select(.title == $t)) | first | .createdAt // empty')
+  [[ -n $since ]] || return 1
+  since=$(date -u -d "$since" +%s)
+  (($(now) - since >= DAY)) || return 1
+  echo "$since"
 }
 
 # --- Gates ----------------------------------------------------------------
@@ -348,39 +364,51 @@ stable_version() {
 }
 
 auto_stable() {
-  local last due candidates=()
+  local last due since kind=monthly candidates=()
   if [[ -z $(newest stable) ]]; then
     say "stable: no stable release exists, and the first one is tagged by hand"
     return 0
   fi
   last=$(newest stable calendar)
   due=$(date -u -d "$(date -u -d "@$(tag_time "$last")" '+%F %T') UTC + 1 month" +%s)
-  if (($(now) < due)); then
+  if since=$(broken_since stable); then
+    kind=early
+    say "stable: its Hyprland hasn't rebuilt since $(day "$since"); promoting early"
+    mapfile -t candidates < <({ stable_candidates soaked; stable_candidates now; } | fresh stable)
+  elif (($(now) < due)); then
     say "stable: next due $(day "$due"), a month after $last"
     return 0
+  else
+    mapfile -t candidates < <(stable_candidates soaked | fresh stable)
   fi
-  mapfile -t candidates < <(stable_candidates soaked | fresh stable)
   if ((${#candidates[@]} == 0)); then
-    say "stable: due since $(day "$due"), but no rc release newer than stable has been on rc for 7 days"
+    say "stable: due, but no rc release newer than stable has been on rc for 7 days"
+    [[ $kind == early ]] && waiting stable "stable's Hyprland no longer rebuilds, and no rc release newer than stable is there to promote early."
     return 0
   fi
-  promote stable "$(stable_version "${candidates[0]%%|*}")" monthly "${candidates[@]}" || true
+  promote stable "$(stable_version "${candidates[0]%%|*}")" "$kind" "${candidates[@]}" || true
 }
 
 auto_rc() {
-  local last due=0 candidates=()
+  local last due=0 since kind=weekly candidates=()
   last=$(newest rc calendar)
   [[ -z $last ]] || due=$(($(tag_time "$last") + SOAK))
-  if (($(now) < due)); then
+  if since=$(broken_since rc); then
+    kind=early
+    say "rc: its Hyprland hasn't rebuilt since $(day "$since"); promoting early"
+    mapfile -t candidates < <({ rc_candidates soaked; rc_candidates now; } | fresh rc)
+  elif (($(now) < due)); then
     say "rc: next due $(day "$due"), 7 days after $last"
     return 0
+  else
+    mapfile -t candidates < <(rc_candidates soaked | fresh rc)
   fi
-  mapfile -t candidates < <(rc_candidates soaked | fresh rc)
   if ((${#candidates[@]} == 0)); then
     say "rc: due, but nightly has nothing newer than rc that it published 7 or more days ago"
+    [[ $kind == early ]] && waiting rc "rc's Hyprland no longer rebuilds, and nightly holds nothing newer to promote early."
     return 0
   fi
-  promote rc "$(next_rc)" weekly "${candidates[@]}" || true
+  promote rc "$(next_rc)" "$kind" "${candidates[@]}" || true
 }
 
 cmd_auto() {
