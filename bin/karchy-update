@@ -19,10 +19,10 @@
 #      with them
 #   4. system packages (pacman -Syu; karchy-settings' hooks pause Hyprland's
 #      auto-reload meanwhile).
-#      While karchy's own Hyprland waits for its rebuild against a library
-#      that moved on in Arch, that library and what was rebuilt against it
-#      are held back (--ignore, karchy-update-hold, D-217) and the rest is
-#      updated; the check and the Updates window say so in one line
+#      While the repositories have a Hyprland series karchy's window
+#      titlebars don't support, Hyprland, hyprpm and what needs their new
+#      versions are held back (--ignore, karchy-update-hold, D-227) and the
+#      rest is updated; the check and the Updates window say so in one line
 #   5. AUR packages (paru)
 #   6. config files left as .pacnew, then karchy migrations (the computer's
 #      part as root, then the person's own; D-198), the agent skills
@@ -388,20 +388,34 @@ done < <(karchy-package-retire plan 2>/dev/null || true)
 declare -A aur_names=()
 while read -r name _; do [[ -n $name ]] && aur_names[$name]=1; done <<<"$aur_updates"
 
-# karchy's Hyprland waiting for its rebuild (D-217): when a library it links
-# moved on in Arch (or karchy's newer build needs one this machine's
-# repositories don't have yet), plain pacman would stop. Those packages are
-# held back and everything else is updated; the next update after karchy's
-# rebuild takes them.
+# A Hyprland series the window titlebars don't support (D-227): the plugin
+# package depends on the series its source builds against, so plain pacman
+# would stop. Hyprland and what goes with it are held back and everything
+# else is updated; the update after karchy publishes titlebars for the new
+# series takes them.
 if [[ -n $repo_updates ]]; then
   mapfile -t held < <(karchy-update-hold --dbpath "$db" 2>/dev/null || true)
 fi
 if ((${#held[@]} > 0)); then
   hold_args=(--ignore "$(IFS=,; echo "${held[*]}")")
   repo_updates=$(awk 'NR == FNR { held[$1]; next } !($1 in held)' <(printf '%s\n' "${held[@]}") - <<<"$repo_updates")
-  # Said as what the update does, not as something karchy is behind on
-  # (AGENTS.md); the names are in the plan and behind the window's Details.
-  if ((${#held[@]} == 1)); then
+  # Said as what the update does and why, not as something karchy is behind
+  # on (AGENTS.md); the names are in the plan and behind the window's Details.
+  hypr_now=$(pacman -Q hyprland 2>/dev/null | awk '{ print $2 }')
+  hypr_new=$(pacman -Sp --dbpath "$db" --logfile /dev/null --print-format '%v' hyprland 2>/dev/null | tail -n 1)
+  others=0
+  for name in "${held[@]}"; do
+    [[ $name == hyprland || $name == hyprpm ]] || others=$((others + 1))
+  done
+  if [[ -n $hypr_now && -n $hypr_new ]]; then
+    held_line="Hyprland stays at ${hypr_now%-*}"
+    if ((others == 1)); then
+      held_line+=", with 1 package that goes with it,"
+    elif ((others > 1)); then
+      held_line+=", with $others packages that go with it,"
+    fi
+    held_line+=" until karchy's window titlebars support Hyprland ${hypr_new%-*}"
+  elif ((${#held[@]} == 1)); then
     held_line="1 package stays as it is, to keep Hyprland and its window titlebars matched"
   else
     held_line="${#held[@]} packages stay as they are, to keep Hyprland and its window titlebars matched"

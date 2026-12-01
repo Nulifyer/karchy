@@ -100,12 +100,12 @@ assert.match(gone("pre", "space"), /to free space/)
 assert.match(gone("pre", "earlier"), /newest few snapshots of package changes/)
 assert.match(M.goBackLine(Object.assign({}, update, { undone: true }), at(29, 12)), /^No longer installed/)
 assert.match(question, /"Restore this snapshot"/)
-// Packages held back for karchy's Hyprland (D-217): named, said in one line,
-// and not counted as changes; a plan from before D-217 has none.
-const heldPlan = { changes: [{ name: "firefox" }], held: { packages: ["hyprlock", "hyprutils"],
-  message: "2 packages stay as they are, to keep Hyprland and its window titlebars matched; the rest is updated." } }
-assert.deepStrictEqual(M.held(heldPlan).packages, ["hyprlock", "hyprutils"])
-assert.ok(M.held(heldPlan).message.startsWith("2 packages stay as they are"))
+// Packages held back for the window titlebars (D-227): named, said in one
+// line, and not counted as changes; a plan from before D-217 has none.
+const heldPlan = { changes: [{ name: "firefox" }], held: { packages: ["hyprland", "hyprpm"],
+  message: "Hyprland stays at 0.57.2 until karchy's window titlebars support Hyprland 0.58.0; the rest is updated." } }
+assert.deepStrictEqual(M.held(heldPlan).packages, ["hyprland", "hyprpm"])
+assert.ok(M.held(heldPlan).message.startsWith("Hyprland stays at 0.57.2"))
 assert.strictEqual(M.count(heldPlan), 1)
 assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "" })
 assert.deepStrictEqual(M.held(null), { packages: [], message: "" })

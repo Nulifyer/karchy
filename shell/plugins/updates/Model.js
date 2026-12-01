@@ -59,8 +59,8 @@ function retired(plan, which) {
   return r && Array.isArray(r[which]) ? r[which] : []
 }
 
-// Packages the update holds back while karchy's Hyprland waits for its
-// rebuild (D-217), and the line that says so.
+// Packages the update holds back while karchy's window titlebars don't
+// support the repositories' newer Hyprland (D-227), and the line that says so.
 function held(plan) {
   var h = plan && plan.held
   return {

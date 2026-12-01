@@ -1,28 +1,28 @@
 #!/usr/bin/env python3
-# karchy:summary=Name the packages an update holds back while karchy's Hyprland waits for its rebuild
+# karchy:summary=Name the packages an update holds back while the window titlebars don't support the newer Hyprland
 # karchy:args=--dbpath <dir>
 # karchy:hidden=true
-"""Which packages `karchy update` holds back for karchy's Hyprland (D-217).
+"""Which packages `karchy update` holds back for the window titlebars (D-227).
 
-karchy builds Hyprland itself, with the titlebars plugin, and rebuilds it
-when a library it links moves on in Arch. Until that rebuild is published,
-a plain `pacman -Syu` stops: the new library would take away the soname
-karchy's Hyprland links ("installing hyprutils breaks dependency
-'libhyprutils.so=13-64' required by hyprland"), or karchy's newer Hyprland
-needs a library the machine's repositories don't have yet (CachyOS a day
-behind Arch).
+karchy's titlebars plugin is compiled on the machine for the installed
+Hyprland, and the package depends on the Hyprland series its source builds
+against (hyprland>=0.57, hyprland<0.58). When the repositories have a newer
+Hyprland series, a plain `pacman -Syu` stops ("installing hyprland
+(0.58.0-1) breaks dependency 'hyprland<0.58' required by
+karchy-hyprland-titlebars"). The Hyprland family then stays where it is
+until karchy publishes titlebars that support the new series, and
+everything else updates.
 
 This asks pacman itself, on the update's copy of the databases (no root):
-the planned upgrade (`pacman -Sup`) as it is, and when it fails on karchy's
-Hyprland, again with the packages it named held (`--ignore`), until it
-resolves. Held are: a library whose upgrade breaks what karchy's Hyprland,
-hyprpm or the plugin link; karchy's own Hyprland build when it needs what
-the repositories don't have yet (with the plugin and hyprpm, which go with
-it); and every upgrade that needs a held package's new version (hyprlock
-rebuilt against the new library). pacman is asked not to install a held
-package as a dependency (--ask 1). A failure that doesn't involve karchy's
-Hyprland is not this command's: it prints nothing, and the update fails as
-before, with pacman's own message.
+the planned upgrade (`pacman -Sup`) as it is, and when it fails on the
+titlebars' Hyprland range, again with the packages it named held
+(`--ignore`), until it resolves. Held are: hyprland and hyprpm (as
+installed); a library whose upgrade would break the held Hyprland (a new
+soname that came with the new series); and every upgrade that needs a held
+package's new version. pacman is asked not to install a held package as a
+dependency (--ask 1). A failure that isn't about the titlebars' range is
+not this command's: it prints nothing, and the update fails as before, with
+pacman's own message.
 
 Prints the held packages, one per line, and nothing when the update needs
 no hold. Exits 0 either way; 2 on a usage error. PACMAN names the pacman to
@@ -35,7 +35,8 @@ import subprocess
 import sys
 
 PACMAN = os.environ.get("PACMAN", "pacman")
-STACK = ("hyprland", "hyprpm", "karchy-hyprland-titlebars")
+PLUGIN = "karchy-hyprland-titlebars"
+FAMILY = ("hyprland", "hyprpm")
 ROUNDS = 8
 
 BREAKS = re.compile(r"installing (\S+) \([^)]*\) breaks dependency '[^']+' required by (\S+)")
@@ -47,9 +48,8 @@ def pacman(*args):
                           env=dict(os.environ, LC_ALL="C"))
 
 
-def lines(*args):
-    result = pacman(*args)
-    return result.stdout.split() if result.returncode == 0 else []
+def installed(name):
+    return pacman("-Qq", name).returncode == 0
 
 
 def main(argv):
@@ -57,16 +57,12 @@ def main(argv):
         print("Usage: karchy-update-hold --dbpath <dir>", file=sys.stderr)
         return 2
     db = ["--dbpath", argv[1], "--logfile", "/dev/null"]
-
-    # karchy's Hyprland stack as installed: only what [karchy] carries.
-    carried = set(lines("-Slq", "karchy", *db)) & set(STACK)
-    stack = {name for name in carried if pacman("-Qq", name).returncode == 0}
-    if not stack:
+    if not installed(PLUGIN):
         return 0
-    upgrades = set(lines("-Quq", *db)) & stack
+    family = {name for name in FAMILY if installed(name)}
 
     held = set()
-    for round_ in range(ROUNDS):
+    for _ in range(ROUNDS):
         ignore = ["--ignore", ",".join(sorted(held))] if held else []
         result = pacman("-Sup", "--noconfirm", "--ask", "1", "--print-format", "%n", *db, *ignore)
         if result.returncode == 0:
@@ -74,21 +70,17 @@ def main(argv):
         output = result.stdout + result.stderr
         new = set()
         for installing, required_by in BREAKS.findall(output):
-            if required_by in stack:
-                # A library moved on under karchy's Hyprland.
+            if required_by == PLUGIN and installing in FAMILY:
+                # A Hyprland outside the titlebars' series: the family stays.
+                new |= family
+            elif required_by in held:
+                # Its upgrade would break a package that stays.
                 new.add(installing)
-            elif required_by in held or installing in held:
-                new.add(required_by)
-            elif upgrades - held:
-                # Pulled in by karchy's newer Hyprland, which needs what the
-                # repositories don't have yet: it waits, with what goes with it.
-                new |= upgrades
-        for required_by in UNSATISFIED.findall(output):
-            new |= upgrades if required_by in stack else {required_by}
-        # The first round decides whether this is about karchy's Hyprland.
-        if round_ == 0 and not (new & (stack | upgrades)) and not any(
-                required_by in stack for _, required_by in BREAKS.findall(output)):
-            return 0
+        if held:
+            # Needs what a held package's new version brings.
+            new |= set(UNSATISFIED.findall(output))
+        if not held and not new & family:
+            return 0  # not about the titlebars' Hyprland
         if not new - held:
             return 0  # held what it named, and it still fails: not ours
         held |= new
