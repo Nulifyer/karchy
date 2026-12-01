@@ -146,6 +146,14 @@ done < <(gh release view "$release" --json assets --jq '.assets[].name')
 
 # The channel's tag follows what it holds: repo-<channel> points at the commit
 # just published (the release keeps its name and its download address).
-gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$release" \
-  -f sha="$(git rev-parse HEAD)" -F force=true >/dev/null
-echo "publish: $release now at $(git rev-parse --short HEAD)"
+# GitHub refuses that move to the workflow's own token when the commit's
+# workflow files differ from main's (main moved on with a workflow change, or
+# rc and stable publish an older commit). The packages are published by then,
+# and the release file's COMMIT line says what the channel holds
+# (packaging/ci/promote reads it first), so the tag then stays where it was.
+if gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$release" \
+  -f sha="$(git rev-parse HEAD)" -F force=true >/dev/null; then
+  echo "publish: $release now at $(git rev-parse --short HEAD)"
+else
+  echo "publish: $release published $(git rev-parse --short HEAD); its tag stays at the earlier commit (GitHub refused to move it)"
+fi

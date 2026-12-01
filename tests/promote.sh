@@ -26,7 +26,10 @@ cat >"$tmp/bin/gh" <<'GH'
 #!/bin/bash
 echo "$*" >>"$FAKE/calls"
 case "$1 $2" in
-  "release download") cat "$FAKE/history" 2>/dev/null || exit 1 ;;
+  "release download")
+    if [[ " $* " == *" --pattern release "* ]]; then cat "$FAKE/release-$3" 2>/dev/null || exit 1
+    else cat "$FAKE/history" 2>/dev/null || exit 1; fi
+    ;;
   "issue list") cat "$FAKE/issues.json" 2>/dev/null || echo '[]' ;;
   "run list")
     while (($#)); do [[ $1 == --commit ]] && commit=$2; shift; done
@@ -93,6 +96,10 @@ check "a manual run without a week-old nightly commit says so" "$status" 1
 has "and how to choose one" "$out" "try --now or --commit"
 out=$(promote 3 rc --now --dry-run)
 has "--now takes what nightly holds now" "$out" "would tag v0.1.0-rc.2 on ${c4:0:7}"
+printf 'VERSION=x\nCHANNEL=nightly\nCOMMIT=%s\n' "${c3:0:12}" >"$FAKE/release-repo-nightly"
+out=$(promote 3 rc --now --dry-run)
+has "what nightly holds is its release file's commit, when its tag lags" "$out" "would tag v0.1.0-rc.2 on ${c3:0:7}"
+rm "$FAKE/release-repo-nightly"
 out=$(promote 3 rc --commit "$c3" --dry-run)
 has "--commit takes that commit" "$out" "would tag v0.1.0-rc.2 on ${c3:0:7}"
 out=$(promote 40 stable --dry-run); status=$?

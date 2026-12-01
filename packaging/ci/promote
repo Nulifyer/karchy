@@ -186,8 +186,16 @@ rc_series() {
   done
 }
 
-# The commit a channel holds: its repo-<channel> tag.
-holds() { git rev-parse --verify --quiet "refs/tags/repo-$1^{commit}" || true; }
+# The commit a channel holds: the COMMIT line of its release file
+# (packaging/build writes it with every publish), else its repo-<channel> tag.
+# The tag can lag: GitHub refuses to move it to a commit whose workflow files
+# differ from main's, and publish then leaves it where it was.
+holds() {
+  local commit
+  commit=$(gh release download "repo-$1" --pattern release --output - 2>/dev/null | sed -n 's/^COMMIT=//p' || true)
+  if [[ -n $commit ]] && git rev-parse --verify --quiet "$commit^{commit}"; then return 0; fi
+  git rev-parse --verify --quiet "refs/tags/repo-$1^{commit}" || true
+}
 # Whether CHANNEL already holds COMMIT.
 has() {
   local held
