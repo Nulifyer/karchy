@@ -10,7 +10,7 @@
 # karchy:version-cmd=sed -n 's/^pkgver=//p' packaging/pkgbuilds/guget/PKGBUILD
 
 pkgname=guget
-pkgver=1.11.0
+pkgver=1.12.0
 pkgrel=1
 pkgdesc="A TUI for managing NuGet packages across .NET projects"
 arch=('x86_64')
@@ -19,7 +19,7 @@ license=('GPL-3.0-only')
 optdepends=('dotnet-sdk: restore and build the projects it manages')
 options=('!strip' '!debug')
 source=("$pkgname-$pkgver.tar.gz::$url/releases/download/v$pkgver/${pkgname}_${pkgver}_linux_amd64.tar.gz")
-sha256sums=('4e100f5b0938927ef8d31612356b7fec40965e223db22aea8dd2e047a38bdbc0')
+sha256sums=('8624cc3359fad1534fdca7ce92c3e25a09b5ae2882b7dc09747b4abce1a75c84')
 
 package() {
   install -Dm755 "$srcdir/guget" "$pkgdir/usr/bin/guget"
