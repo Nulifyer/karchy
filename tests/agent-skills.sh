@@ -3,8 +3,9 @@
 # links it makes for agents, bringing a real agent folder into
 # ~/.agents/skills (karchy's old links, the user's skills, Claude's synced/
 # and .trash/, a clash, an identical copy, another filesystem, an
-# interrupted run) and the way back (keep, share), what it leaves alone (the
-# user's own skills and links, Codex, Hermes, agents that aren't installed),
+# interrupted run) and the way back (keep, share), every agent's folder
+# linked (Codex's .system brought in), what it leaves alone (the user's own
+# skills and links, Gemini CLI, Hermes, agents that aren't installed),
 # what it removes (only its own per-skill links), the git ignore in a
 # ~/.agents repository, and that a second run changes nothing. Also that
 # every skill in skills/ is installed by exactly one package. Never run the
@@ -362,16 +363,43 @@ linker >/dev/null
 check "Antigravity installed: its folder is the link" "$(readlink "$HOME/.gemini/config/skills")" "../../.agents/skills"
 check "Antigravity: sees the skill" "$(cat "$HOME/.gemini/config/skills/karchy/SKILL.md")" "name: karchy"
 
-# ---- Codex reads ~/.agents/skills itself: its folder, with its built-in skills, is left alone
+# ---- every installed agent's folder is the link, even where the agent reads ~/.agents/skills too
 new_home
-mkdir -p "$HOME/.codex/skills/.system"
-echo builtin >"$HOME/.codex/skills/.system/marker"
+mkdir -p "$HOME/.pi/agent" "$HOME/.config/opencode" "$HOME/.copilot" "$HOME/.config/crush" "$HOME/.config/agents" "$HOME/.factory"
 linker >/dev/null
-check "codex: skills folder untouched" "$(cd "$HOME/.codex" && find . -mindepth 1 -printf '%p %y\n' | sort | tr '\n' ' ')" "./skills d ./skills/.system d ./skills/.system/marker f "
+for d in .pi/agent/skills .config/opencode/skills .copilot/skills .config/crush/skills .config/agents/skills .factory/skills; do
+  check "$d: the link" "$(realpath -m "$HOME/$d")" "$HOME/.agents/skills"
+  check "$d: sees the skill" "$(cat "$HOME/$d/karchy/SKILL.md")" "name: karchy"
+done
+check "only installed agents get a folder" "$(ls -A "$HOME/.config" | tr '\n' ' ')" "agents crush opencode "
+
+# ---- Codex: its folder, with its built-in skills in .system, is brought in
+new_home
+mkdir -p "$HOME/.codex/skills/.system/imagegen" "$HOME/.codex/skills/mine"
+echo builtin >"$HOME/.codex/skills/.system/imagegen/SKILL.md"
+echo marker >"$HOME/.codex/skills/.system/.codex-system-skills.marker"
+echo mine >"$HOME/.codex/skills/mine/SKILL.md"
+out=$(linker)
+check "codex: the folder is the link" "$(readlink "$HOME/.codex/skills")" "../.agents/skills"
+check "codex: what moved" "$(grep '^  moved: ' <<<"$out")" "  moved: .system mine"
+check "codex: its built-in skills in the main folder" "$(cat "$HOME/.agents/skills/.system/imagegen/SKILL.md")" "builtin"
+check "codex: and through its link" "$(cat "$HOME/.codex/skills/.system/.codex-system-skills.marker")" "marker"
+check "codex: the user's skill moved" "$(cat "$HOME/.agents/skills/mine/SKILL.md")" "mine"
+linker keep "$HOME/.codex/skills" >/dev/null
+check "codex, keep: its folder back" "$(cd "$HOME/.codex" && find . -mindepth 1 -not -name 'karchy*' -printf '%p %y\n' | sort | tr '\n' ' ')" \
+  "./skills d ./skills/.system d ./skills/.system/.codex-system-skills.marker f ./skills/.system/imagegen d ./skills/.system/imagegen/SKILL.md f ./skills/mine d ./skills/mine/SKILL.md f "
+check "codex, keep: none of it left in the main folder" "$(ls -A "$HOME/.agents/skills" | tr '\n' ' ')" "karchy karchy-troubleshoot "
 new_home
 mkdir -p "$HOME/.codex"
+check "codex without a skills folder: linked ahead of its first run" "$(linker | grep codex)" "linked ~/.codex/skills -> ~/.agents/skills"
+
+# ---- Gemini CLI reads ~/.agents/skills itself and would warn of a conflict
+# for every skill through a link: its folder is left alone
+new_home
+mkdir -p "$HOME/.gemini/skills/g"
+echo g >"$HOME/.gemini/skills/g/SKILL.md"
 linker >/dev/null
-check "codex without a skills folder: none made" "$(ls -A "$HOME/.codex")" ""
+check "gemini cli: its folder untouched" "$(cd "$HOME/.gemini" && find . -mindepth 1 -printf '%p %y\n' | sort | tr '\n' ' ')" "./skills d ./skills/g d ./skills/g/SKILL.md f "
 
 # ---- Hermes keeps its own files in its skills folder: per-skill links, never the folder link
 new_home
@@ -480,8 +508,8 @@ check "status" "$(linker status)" $'shared   ~/.claude/skills -> ~/.agents/skill
 check "usage" "$(linker bogus >/dev/null; echo $?)" "2"
 check "usage: --adopt is gone" "$(linker --adopt >/dev/null 2>&1; echo $?)" "2"
 check "usage: keep needs a folder" "$(linker keep >/dev/null 2>&1; echo $?)" "2"
-check "usage: keep takes only an agent's skills folder" "$(linker keep "$HOME/.codex/skills" >/dev/null 2>&1; echo $?)" "2"
-check "usage: keep says which folders" "$(linker keep /tmp 2>&1)" "karchy-agent-skills keep: name one of: ~/.claude/skills ~/.gemini/config/skills ~/.kiro/skills"
+check "usage: keep takes only an agent's linked folder" "$(linker keep "$HOME/.gemini/skills" >/dev/null 2>&1; echo $?)" "2"
+check "usage: keep says which folders" "$(linker keep /tmp 2>&1)" "karchy-agent-skills keep: name one of: ~/.claude/skills ~/.codex/skills ~/.gemini/config/skills ~/.kiro/skills ~/.pi/agent/skills ~/.config/opencode/skills ~/.copilot/skills ~/.cursor/skills ~/.grok/skills ~/.config/amp/skills ~/.config/agents/skills ~/.config/goose/skills ~/.config/crush/skills ~/.qwen/skills ~/.cline/skills ~/.factory/skills ~/.kilo/skills"
 
 # ---- packaging: each skill in skills/ has a SKILL.md named after its folder
 # and is installed by exactly one PKGBUILD

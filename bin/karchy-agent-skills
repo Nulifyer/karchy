@@ -5,41 +5,49 @@
 # karchy:examples=karchy agent skills | karchy agent skills status | karchy agent skills keep ~/.claude/skills | karchy agent skills share ~/.claude/skills
 
 # ~/.agents/skills is the one real skills folder for AI coding agents, and
-# every skill is managed there (D-115, D-168). Most agents read it
-# themselves; for the ones that don't, their own skills folder is a link to
-# it, so every agent sees the same skills, the user's and karchy's, with
-# nothing to relink when one is added.
+# every skill is managed there (D-115, D-168, D-221). Every agent's own
+# personal skills folder is a link to it, whether or not the agent also
+# reads ~/.agents/skills itself, so every agent is sure to see the same
+# skills, the user's and karchy's, and a skill an agent installs into its
+# own folder lands in ~/.agents/skills, with nothing to relink when one is
+# added. The agents that read both find each skill once: they recognise the
+# same folder, or keep one skill per name (docs/architecture.md › Agent
+# skills has each agent's behaviour, with sources).
 #
 # karchy's packages ship Agent Skills (folders with a SKILL.md) in
 # /usr/share/karchy/agents/skills, each in the package it describes, so an
 # agent is told only about what is installed. Each is linked as
-# ~/.agents/skills/<name>.
+# ~/.agents/skills/<name>, so updates add, change and remove them there.
 #
 #   ~/.agents/skills   made if missing; one link per karchy skill.
-#   Claude Code        reads only ~/.claude/skills: made a link to
-#                      ~/.agents/skills, ahead of time, even before Claude
-#                      Code is installed.
-#   Antigravity, Kiro  (FOLDER_AGENTS below) the same link, once the agent's
+#   Claude Code        ~/.claude/skills: made a link to ~/.agents/skills,
+#                      ahead of time, even before Claude Code is installed.
+#   the other agents   (FOLDER_AGENTS below) the same link, once the agent's
 #                      own config folder exists, so no folders are made for
-#                      agents the user never installs.
-#   Hermes             (EACH_AGENTS) manages its skills folder itself (its
-#                      bundled skills, a manifest, hub state, a folder per
-#                      profile), so it is never redirected: one link per
-#                      karchy skill in it.
-#   not touched        agents that read ~/.agents/skills themselves: Codex
-#                      (its ~/.codex/skills holds its built-in skills), Gemini
-#                      CLI, Pi, OpenCode, GitHub Copilot CLI, Cursor, Amp,
-#                      Goose, Crush, Qwen Code, Cline, Droid, Kilo Code. A
-#                      link from their own folder would show them every skill
-#                      twice.
+#                      agents the user never installs. Codex writes its
+#                      built-in skills into ~/.codex/skills/.system, so they
+#                      land in ~/.agents/skills/.system. Claude Code and
+#                      OpenCode skip hidden folders there; Crush and Kilo Code
+#                      list them too, as they list Claude Code's .trash/.
+#   Hermes             (EACH_AGENTS) one link per karchy skill in its folder,
+#                      never the folder link: Hermes copies its bundled
+#                      skills (dozens, in category folders) and a manifest
+#                      into its skills folder and syncs them there, so through
+#                      the link they would land in ~/.agents/skills, every
+#                      other agent would list them, and Hermes' sync would
+#                      act in the shared folder.
+#   Gemini CLI         ~/.gemini/skills is not linked: Gemini CLI reads
+#                      ~/.agents/skills itself, and it compares the two
+#                      folders' paths without resolving the link, so it would
+#                      warn of a conflict for every skill at every start.
 #
 # Bringing a folder in. A FOLDER_AGENTS skills folder that is a real folder
 # (the agent ran before karchy linked it) is brought into ~/.agents/skills:
 # what it holds is moved there, then the folder is removed and made the link.
 # An empty one is simply replaced by the link. Everything in it moves, hidden
 # entries included: skills, links, and what isn't a skill (Claude Code's
-# skill sync keeps `synced/` and `.trash/` there), so the agent keeps finding
-# its own files through the link. For each entry:
+# skill sync keeps `synced/` and `.trash/` there, Codex its `.system`), so
+# the agent keeps finding its own files through the link. For each entry:
 #
 #   karchy's own per-skill link (from before D-168)  removed; ~/.agents/skills
 #                      has its own.
@@ -162,15 +170,30 @@ IGNORES=(
   "skills/.system/|# agents' own files in the shared skills folder: Claude Code's skill sync, Codex's built-in skills (karchy-agent-skills)"
 )
 
-# Agents that don't read ~/.agents/skills and write nothing of their own into
-# their skills folder: "<config folder>:<skills folder>[:always]", under
-# $HOME. The skills folder becomes a link to ~/.agents/skills once the config
-# folder exists ("always": made ahead of time). Sources for each path:
-# docs/architecture.md › Agent skills.
+# Every agent's personal skills folder: "<config folder>:<skills folder>
+# [:always]", under $HOME. The skills folder becomes a link to
+# ~/.agents/skills once the config folder exists ("always": made ahead of
+# time). ~/.config/agents/skills is read by Amp (its `skill add --global`
+# writes there), Goose and Crush. Sources for each path, and why Gemini CLI's
+# and Hermes' are not here: docs/architecture.md › Agent skills.
 FOLDER_AGENTS=(
   ".claude:.claude/skills:always"
+  ".codex:.codex/skills"
   ".gemini/config:.gemini/config/skills"
   ".kiro:.kiro/skills"
+  ".pi/agent:.pi/agent/skills"
+  ".config/opencode:.config/opencode/skills"
+  ".copilot:.copilot/skills"
+  ".cursor:.cursor/skills"
+  ".grok:.grok/skills"
+  ".config/amp:.config/amp/skills"
+  ".config/agents:.config/agents/skills"
+  ".config/goose:.config/goose/skills"
+  ".config/crush:.config/crush/skills"
+  ".qwen:.qwen/skills"
+  ".cline:.cline/skills"
+  ".factory:.factory/skills"
+  ".kilo:.kilo/skills"
 )
 # Agents that manage their own skills folder: one link per karchy skill, once
 # the folder before the colon exists. A glob is allowed.

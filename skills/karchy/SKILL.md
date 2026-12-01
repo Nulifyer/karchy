@@ -60,9 +60,9 @@ Read [references/privilege.md](references/privilege.md) before any change that n
 
 ## Agent skills live in ~/.agents/skills
 
-- Put a new skill, or a change to one, in `~/.agents/skills/<name>/`. Every agent reads that folder. Claude Code's `~/.claude/skills`, Antigravity's and Kiro's skills folders are links to it, so a skill written there lands in `~/.agents/skills` too.
+- Put a new skill, or a change to one, in `~/.agents/skills/<name>/`. Every agent reads that folder. Each agent's own skills folder (`~/.claude/skills`, `~/.codex/skills`, `~/.config/opencode/skills`, `~/.copilot/skills`, `~/.cursor/skills` and the rest) is a link to it, so a skill written or installed there lands in `~/.agents/skills` too. Gemini CLI's `~/.gemini/skills` stays its own folder, and Gemini CLI reads `~/.agents/skills` itself. Hermes' `~/.hermes/skills` stays its own folder too, with karchy's skills linked into it one by one; Hermes reads another skill only from there or from a folder in its `skills.external_dirs` setting.
 - `karchy agent skills status` shows the links. `karchy-agent-skills` manages them: read its header before you change one. Do not replace a link with a real folder; the next `karchy update` moves that folder's contents back into `~/.agents/skills`. Run from a script without a terminal, `karchy-agent-skills` moves nothing unless given `--move`; pass `--no-move` to only link karchy's skills. If the user wants an agent's folder to stay a real folder of its own, `karchy agent skills keep <folder>` makes it so (karchy's skills are then linked into it one by one); `share <folder>` undoes that.
-- The `karchy*` entries there are links into `/usr/share/karchy/agents/skills`. Do not edit them: they are files under `/usr/share/karchy`.
+- The `karchy*` entries there are links into `/usr/share/karchy/agents/skills`. Do not edit them: they are files under `/usr/share/karchy`. `synced/` and `.trash/` belong to Claude Code's skill sync, and `.system/` holds Codex's built-in skills; leave them to those agents.
 
 ## Read the reference for the task
 
