@@ -101,6 +101,8 @@ jobs:
         run: tests/repo-first.sh
       - name: An update holds back what karchy's Hyprland waits for, and nothing else (D-217)
         run: tests/update-hold.sh
+      - name: The CachyOS line compares Hyprland's depends as pacman does (D-226)
+        run: tests/hyprland-ci.sh
 
   mirrors:
     runs-on: ubuntu-latest

@@ -49,8 +49,8 @@ depends=(cairo # libcairo.so
          libglvnd
          libinput # libinput.so
          libx11
-         libxcb # libxcb-dri3.so libxcb-present.so libxcb-render.so libxcb-res.so libxcb-shm.so libxcb.so libxcb-xfixes.so libxcb-xinput.so
-         libxcomposite # libxcb-composite.so
+         libxcb # libxcb-composite.so libxcb-dri3.so libxcb-present.so libxcb-render.so libxcb-res.so libxcb-shm.so libxcb.so libxcb-xfixes.so libxcb-xinput.so
+         libxcomposite
          libxcursor # libXcursor.so
          libxfixes
          libxkbcommon
@@ -73,7 +73,7 @@ depends=(cairo # libcairo.so
          xcb-util-image
          xcb-util-keysyms
          xcb-util-renderutil # libxcb-render-util.so
-         xcb-util-wm # libxcb-ewmh.so  libxcb-icccm.so
+         xcb-util-wm # libxcb-icccm.so
          xorg-xwayland)
 makedepends=(cmake
              glaze
@@ -95,30 +95,66 @@ _archive="${pkgname^}-$pkgver"
 source=("$_archive.tar.gz::$url/releases/download/v$pkgver/source-v$pkgver.tar.gz")
 sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d')
 
-# karchy: what the built binaries link, as depends (D-217): each library by
-# the soname its package provides (libinput.so=10-64), and a library whose
-# package provides none (glslang, lua, muparser, libdrm, the xcb libraries)
-# by that package's version, without its pkgrel (glslang=1:1.4.363.0), so a
-# CachyOS rebuild of the same version still fits. Either way pacman refuses
-# an update that would take away what Hyprland links, instead of a Hyprland
-# that doesn't start, and karchy-update holds it back until karchy's
-# rebuild (karchy-update-hold). glibc and mesa keep their sonames forever
-# (symbol versions), so they are left as Arch names them. The list comes
-# from the binaries, not from depends above, which misses some.
+# karchy: what the built binaries link, as depends (D-217, D-226), so pacman
+# refuses an update that would take away a file Hyprland links (a Hyprland
+# that doesn't start) and karchy-update holds it back until karchy's rebuild
+# (karchy-update-hold), and lets through every update that keeps the file.
+# The list comes from the binaries, not from depends above, which misses
+# some. For each linked file, by what its package declares:
+#   - the soname it provides (libinput.so=10-64), as Arch's own packages do;
+#   - a series name it provides for that soname (lua55 for liblua.so.5.5,
+#     the name Arch's lua gives each series of compatible releases);
+#   - the exact version, without pkgrel (glslang=1:1.4.363.0), for a library
+#     in _karchy_exact;
+#   - a range from the version built against up to the next series that may
+#     not fit (libxcb>=1.17.0 libxcb<2): the bound in _karchy_below where
+#     the version doesn't carry the soname, otherwise the version's first
+#     number plus one when it is the soname's (libdrm.so.2, 2.4.134: <3);
+#   - otherwise the exact version.
+# Without pkgrel, so CachyOS's rebuild of the same version (-N.1) fits.
+# glibc and mesa keep their sonames forever (symbol versions), so they are
+# left as Arch names them.
+# glslang stays exact: Arch rebuilds what links it for nearly every release,
+# its interface is C++ classes, where an addition can change a layout, it has
+# broken its ABI before without a new soname, and its version (the Vulkan
+# SDK's) says nothing about its soname.
+_karchy_exact=(glslang)
+# The next version that may not fit, where the version doesn't carry the
+# soname (libxcb 1.17.0 ships libxcb-composite.so.0 beside libxcb.so.1).
+_karchy_below=(libxcb=2 xcb-util-errors=2 xcb-util-wm=0.5)
 _karchy_linked() {
-  local so owner provide
+  local so owner provides provide version major bound
   find "$pkgdir/usr/bin" -type f -exec readelf -d {} + 2>/dev/null |
     sed -n 's/.*(NEEDED).*\[\(.*\)\]/\1/p' | sort -u | while read -r so; do
     owner=$(pacman -Qqo "/usr/lib/$so" 2>/dev/null) || continue
     [[ $owner == glibc || $owner == mesa ]] && continue
-    provide=$(LC_ALL=C pacman -Qi "$owner" | sed -n '/^Provides/,/^[A-Z][a-z ]*:/p' |
-      grep -o "${so%%.so*}\.so=[^ ]*" | head -n 1)
+    # What the owner provides, one per line (libfoo.so=1-64, lua55).
+    provides=$(LC_ALL=C pacman -Qi "$owner" | awk '/^Provides/ { on = 1; sub(/^[^:]*:/, "") }
+      on && /^[A-Z]/ { on = 0 } on { for (i = 1; i <= NF; i++) if ($i != "None") print $i }')
+    provide=$(grep -m 1 "^${so%%.so*}\.so=" <<<"$provides" || true)
+    if [[ -z $provide ]]; then
+      provide="$owner${so##*.so.}"
+      provide=${provide//./}
+      sed 's/=.*//' <<<"$provides" | grep -qxF "$provide" || provide=""
+    fi
     if [[ -n $provide ]]; then
       echo "$provide"
-    else
-      echo "$owner=$(pacman -Q "$owner" | awk '{ sub(/-[^-]*$/, "", $2); print $2 }')"
+      continue
     fi
-  done | sort -u
+    version=$(pacman -Q "$owner" | awk '{ sub(/-[^-]*$/, "", $2); print $2 }')
+    bound=$(printf '%s\n' "${_karchy_below[@]}" | sed -n "s/^$owner=//p")
+    major=${so##*.so.}
+    major=${major%%.*}
+    if [[ " ${_karchy_exact[*]} " == *" $owner "* || $version == *:* ]]; then
+      echo "$owner=$version"
+    elif [[ -n $bound ]]; then
+      echo "$owner>=$version" "$owner<$bound"
+    elif [[ $major =~ ^[0-9]+$ && ${version%%.*} == "$major" ]]; then
+      echo "$owner>=$version" "$owner<$((major + 1))"
+    else
+      echo "$owner=$version"
+    fi
+  done | tr ' ' '\n' | sort -u
 }
 
 prepare() {

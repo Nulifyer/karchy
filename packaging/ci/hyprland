@@ -6,9 +6,11 @@
 #
 # Usage:
 #   packaging/ci/hyprland check [--repo DIR] [CHANNEL...]
-#       Which channels need Hyprland (and its titlebars) rebuilt: a library
-#       its published build links moved to a new soname or version in Arch,
-#       Arch rebuilt the same Hyprland, or the PKGBUILD changed. Prints
+#       Which channels need Hyprland (and its titlebars) rebuilt: a file its
+#       published build links is gone from Arch (a library's new soname), a
+#       library left the range or series its build depends on, glslang (kept
+#       at its exact version) moved, Arch rebuilt the same Hyprland, or the
+#       PKGBUILD changed (pkgbuilds/hyprland/rebuilt-against). Prints
 #       "rebuild <channel>" for each and "ok <channel>" for the others, and
 #       a line about CachyOS (whose users wait while it is behind Arch).
 #       CI reads each channel's database from its GitHub release at that
@@ -31,6 +33,9 @@
 #       make. Never moves the pin: a person does, in pkgbuilds/hyprland, with
 #       the titlebars' patch if it needed one. Locally:
 #         packaging/ci/hyprland upstream --version 0.58.0
+#   packaging/ci/hyprland cachyos DIR
+#       Only the line about CachyOS, for the repository in DIR (part of
+#       check).
 #   packaging/ci/hyprland report CHANNEL ok|failed [LOG]
 #       The issue "Hyprland rebuild failed (CHANNEL)": opened or updated with
 #       the end of LOG on a failure, closed on success. The failed run itself
@@ -93,21 +98,26 @@ needs_rebuild() {
   grep -qE '^hyprland: would rebuild' <<<"$out"
 }
 
-# CachyOS's side: what karchy's published Hyprland depends on by soname or
-# version that CachyOS's x86-64-v3 repositories (which most karchy machines
-# use) carry in another version. CachyOS rebuilds Arch's packages a day or
-# so later; until it catches up its users wait (karchy-update-hold), and
-# there is nothing to build. Reads the two databases straight from CachyOS's
-# mirror (a few MB), with no container.
+# CachyOS's side: what karchy's published Hyprland depends on (a soname, a
+# series name, a version range or an exact version) that CachyOS's
+# x86-64-v3 repositories (which most karchy machines use) don't satisfy.
+# CachyOS rebuilds Arch's packages a day or so later; until it catches up its
+# users wait (karchy-update-hold), and there is nothing to build. Reads the
+# two databases straight from CachyOS's mirror (a few MB), with no container.
+# KARCHY_CACHYOS_DBS (a directory with cachyos-core-v3.db and
+# cachyos-extra-v3.db) stands in for the mirror (tests/hyprland-ci.sh).
 cachyos_note() {
-  local repo=$1 tmp
+  local repo=$1 tmp dbs=${KARCHY_CACHYOS_DBS:-}
   tmp=$(mktemp -d)
-  for db in cachyos-core-v3 cachyos-extra-v3; do
-    curl -fsSL --max-time 120 -o "$tmp/$db.db" "https://mirror.cachyos.org/repo/x86_64_v3/$db/$db.db" 2>/dev/null ||
-      { echo "cachyos: couldn't read its repositories"; rm -rf "$tmp"; return 0; }
-  done
-  python3 -I - "$repo/karchy.db.tar.gz" "$tmp"/*.db <<'PY'
-import sys, tarfile
+  if [[ -z $dbs ]]; then
+    dbs=$tmp
+    for db in cachyos-core-v3 cachyos-extra-v3; do
+      curl -fsSL --max-time 120 -o "$tmp/$db.db" "https://mirror.cachyos.org/repo/x86_64_v3/$db/$db.db" 2>/dev/null ||
+        { echo "cachyos: couldn't read its repositories"; rm -rf "$tmp"; return 0; }
+    done
+  fi
+  python3 -I - "$repo/karchy.db.tar.gz" "$dbs"/cachyos-core-v3.db "$dbs"/cachyos-extra-v3.db <<'PY'
+import re, sys, tarfile
 
 def entries(path):
     with tarfile.open(path) as tar:
@@ -121,20 +131,58 @@ def entries(path):
                         fields[key].append(line)
                 yield fields
 
-needed = [d for e in entries(sys.argv[1]) if e.get("NAME", [""])[0] == "hyprland" for d in e.get("DEPENDS", []) if "=" in d]
+def rpmvercmp(a, b):
+    # pacman's comparison of two versions (alpm's rpmvercmp), for what these
+    # depends use: runs of digits and of letters, separators skipped.
+    if a == b:
+        return 0
+    x, y = re.findall(r"[0-9]+|[a-zA-Z]+", a), re.findall(r"[0-9]+|[a-zA-Z]+", b)
+    for p, q in zip(x, y):
+        if p.isdigit() != q.isdigit():
+            return 1 if p.isdigit() else -1
+        if p.isdigit():
+            p, q = int(p), int(q)
+        if p != q:
+            return 1 if p > q else -1
+    if len(x) == len(y):
+        return 0
+    longer, sign = (x, 1) if len(x) > len(y) else (y, -1)
+    return sign if longer[min(len(x), len(y))].isdigit() else -sign
+
+def vercmp(a, b):
+    # epoch:version-release; a side without a release compares versions only.
+    def split(v):
+        epoch, rest = v.split(":", 1) if ":" in v else ("0", v)
+        version, _, release = rest.partition("-")
+        return int(epoch or 0), version, release
+    (ea, va, ra), (eb, vb, rb) = split(a), split(b)
+    if ea != eb:
+        return 1 if ea > eb else -1
+    c = rpmvercmp(va, vb)
+    if c or not ra or not rb:
+        return c
+    return rpmvercmp(ra, rb)
+
+needed = [d for e in entries(sys.argv[1]) if e.get("NAME", [""])[0] == "hyprland" for d in e.get("DEPENDS", [])]
 names, provides = {}, set()
 for db in sys.argv[2:]:
     for e in entries(db):
         names[e["NAME"][0]] = e["VERSION"][0]
         provides.update(e.get("PROVIDES", []))
+provided_names = {p.split("=", 1)[0] for p in provides}
+ops = {">=": lambda c: c >= 0, "<=": lambda c: c <= 0, ">": lambda c: c > 0, "<": lambda c: c < 0, "=": lambda c: c == 0}
 behind = []
 for dep in needed:
-    name, version = dep.split("=", 1)
+    name, op, version = re.fullmatch(r"([^<>=]+)(>=|<=|=|<|>)?(.*)", dep).groups()
     if name.endswith(".so"):
-        if any(p.startswith(name + "=") for p in provides) and dep not in provides:
+        if op and any(p.startswith(name + "=") for p in provides) and dep not in provides:
             behind.append(dep)
-    elif name in names and names[name].rsplit("-", 1)[0] != version:
-        behind.append(f"{dep} (CachyOS {names[name]})")
+    elif op:
+        if name in names and not ops[op](vercmp(names[name], version)):
+            behind.append(f"{dep} (CachyOS {names[name]})")
+    elif name not in names and name not in provided_names and re.fullmatch(r"[a-z-]+[0-9]+", name):
+        # A series name (lua55) that nothing in CachyOS provides any more.
+        behind.append(dep)
 if behind:
     print("cachyos: out of step with karchy's Hyprland: " + ", ".join(behind) + "; its users wait until it catches up")
 else:
@@ -278,6 +326,7 @@ case ${1:-} in
   check) shift; cmd_check "$@" ;;
   rebuild) shift; cmd_rebuild "$@" ;;
   report) shift; cmd_report "$@" ;;
+  cachyos) shift; [[ -f ${1:-}/karchy.db.tar.gz ]] || die "usage: packaging/ci/hyprland cachyos DIR"; cachyos_note "$1" ;;
   upstream) shift; cmd_upstream "$@" ;;
-  *) die "usage: packaging/ci/hyprland check|rebuild|report|upstream (see the top of this file)" ;;
+  *) die "usage: packaging/ci/hyprland check|rebuild|report|upstream|cachyos (see the top of this file)" ;;
 esac

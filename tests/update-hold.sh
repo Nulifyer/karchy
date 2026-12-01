@@ -1,7 +1,8 @@
 #!/bin/bash
 # karchy-update-hold (D-217) against a stand-in pacman that answers the way
 # pacman does: an upgrade that would break karchy's Hyprland is held with the
-# library that moved and what was rebuilt against it, karchy's newer Hyprland
+# library that moved (a new soname, a version past a range, a series name no
+# longer provided) and what was rebuilt against it, karchy's newer Hyprland
 # waits with the plugin when the repositories lack what it needs, and a
 # failure that has nothing to do with Hyprland holds nothing.
 # Usage: tests/update-hold.sh [repo root]
@@ -81,6 +82,23 @@ hyprgraphics|ok
 -|:: installing hyprgraphics (0.8.0-1) breaks dependency 'libhyprgraphics.so=6-64' required by karchy-hyprland-titlebars
 EOF
 check "through the plugin" "$(hold)" "hyprgraphics"
+
+# 3b. A library depended on by a range (D-226): pacman words a version past
+#     the range the same way, so libdrm 3 is held like a moved soname.
+cat >"$FAKE/rules" <<'RULES'
+libdrm|ok
+-|:: installing libdrm (3.0.0-1) breaks dependency 'libdrm<3' required by hyprland
+RULES
+check "outside a range" "$(hold)" "libdrm"
+
+# 3c. lua's next series no longer provides the series name Hyprland needs;
+#     haproxy, rebuilt against it, waits too.
+cat >"$FAKE/rules" <<'RULES'
+lua,haproxy|ok
+lua|:: unable to satisfy dependency 'lua56' required by haproxy
+-|:: installing lua (5.6.0-1) breaks dependency 'lua55' required by hyprland
+RULES
+check "a new series" "$(hold)" "haproxy lua"
 
 # 4. karchy published a Hyprland rebuilt for Arch's new hyprutils, but this
 #    machine's CachyOS repositories are a day behind: pulling Arch's hyprutils
