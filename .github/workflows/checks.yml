@@ -40,8 +40,15 @@ jobs:
           tools/commit-subjects "$range"
       - name: The subject check itself
         run: tests/commit-subjects.sh
+
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
       - name: Release notes from commit subjects
         run: tests/release-notes.sh
+      - name: rc and stable promotions, their calendar and gates (D-222)
+        run: tests/promote.sh
 
   icons:
     runs-on: ubuntu-latest

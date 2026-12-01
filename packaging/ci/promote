@@ -1,0 +1,442 @@
+#!/bin/bash
+# Promote releases: rc and stable follow nightly by themselves (D-222).
+# Run by .github/workflows/promote.yml; with --dry-run it also runs on a
+# workstation and says what it would do.
+#
+# Usage:
+#   packaging/ci/promote auto [--dry-run]
+#       The daily run. Stable first, then rc, each only when due:
+#         stable  a month after the last stable release, with the newest rc
+#                 release that has been on rc for 7 days, as its version
+#                 without "-rc.N" (one minor version per stable: the rc
+#                 series after 0.2.0 is 0.3.0-rc.N). Never the first stable:
+#                 while no stable release exists, it is tagged by hand.
+#         rc      7 days after the last rc release, with the newest commit
+#                 nightly published at least 7 days ago (nightly's history
+#                 asset), as the next vX.Y.Z-rc.N.
+#       Due is counted from the last promotion, so a late or missed run only
+#       delays one. An open issue labelled release-hold stops both (after
+#       30 days the hold issue gets one reminder).
+#   packaging/ci/promote rc|stable [--commit REF] [--now] [--dry-run]
+#       Promote at once, past the hold and the calendar (promote.yml's Run
+#       workflow). Without --commit, the candidate the daily run would take;
+#       with --now, the newest instead (what nightly holds now, or the
+#       newest rc release), without the week on the channel below.
+#
+# Before a tag, a candidate must pass two gates: its checks workflow
+# passed (or it is a fast fix, whose checks ran in its own run), and its
+# native packages, karchy's Hyprland and the titlebars, build against
+# today's Arch (packaging/build --native in the build container). A
+# promotion that a gate stops opens or updates the issue "Promotion to
+# <channel> is waiting", closed when a promotion succeeds.
+#
+# A promotion is an annotated tag on the candidate, pushed, and then
+# `gh workflow run release.yml --ref <tag>`: a tag pushed with the
+# workflow's own token starts no workflow by itself. release.yml publishes
+# it, writes the notes and builds the ISO, as for a tag pushed by hand. The
+# tag's message says "Promotion: <weekly|monthly|manual|...>"; fast fixes'
+# tags don't move the weekly and monthly calendars.
+#
+# --dry-run runs the gates and prints the tags and issues instead of making
+# them. Needs GH_TOKEN and GH_REPO (gh reads issues, runs and nightly's
+# history), git with the tags, and podman for the build gate.
+# KARCHY_NOW (unix time) and KARCHY_PROMOTE_BUILD (the build command, run in
+# the candidate's checkout with the package names) stand in for the clock and
+# the build in tests/promote.sh.
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT"
+ISSUE=$ROOT/packaging/ci/issue
+DAY=86400
+SOAK=$((7 * DAY))
+RELEASE_RE='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$'
+NATIVES=(hyprland karchy-hyprland-titlebars)
+REMOTE=${KARCHY_REMOTE:-origin}
+BOT=(-c "user.name=github-actions[bot]" -c "user.email=41898282+github-actions[bot]@users.noreply.github.com")
+
+dry=false
+pending=() # tags a dry run would have made: "tag commit"
+run_url="a run on a workstation"
+[[ -z ${GITHUB_RUN_ID:-} ]] || run_url="${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+
+say() {
+  echo "promote: $*"
+  [[ -z ${GITHUB_STEP_SUMMARY:-} ]] || echo "- $*" >>"$GITHUB_STEP_SUMMARY"
+}
+die() {
+  echo "promote: $*" >&2
+  [[ -z ${GITHUB_STEP_SUMMARY:-} ]] || echo "- **$***" >>"$GITHUB_STEP_SUMMARY"
+  exit 1
+}
+now() { echo "${KARCHY_NOW:-$(date -u +%s)}"; }
+day() { date -u -d "@$1" +%F; }
+short() { git rev-parse --short "$1"; }
+
+# --- Releases -----------------------------------------------------------
+
+# A sort key: X, Y, Z, then the rc number (a stable release after its rcs).
+key() {
+  [[ $1 =~ $RELEASE_RE ]] || return 1
+  printf '%06d.%06d.%06d.%06d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[5]:-999999}"
+}
+
+# Release tags, oldest version first, with a dry run's pending ones.
+releases() {
+  local t
+  {
+    git tag --list 'v*'
+    for t in "${pending[@]}"; do echo "${t%% *}"; done
+  } | while read -r t; do key "$t" >/dev/null && echo "$(key "$t") $t"; done | sort -u | cut -d' ' -f2
+}
+is_rc() { [[ $1 == *-rc.* ]]; }
+is_pending() {
+  local t
+  for t in "${pending[@]}"; do [[ ${t%% *} == "$1" ]] && return 0; done
+  return 1
+}
+tag_commit() {
+  local t
+  for t in "${pending[@]}"; do [[ ${t%% *} == "$1" ]] && { echo "${t#* }"; return 0; }; done
+  git rev-parse "$1^{commit}"
+}
+# When a tag was made: the tagger's date, or for a tag without one, its commit's.
+tag_time() {
+  local time
+  is_pending "$1" && { now; return 0; }
+  time=$(git for-each-ref --format='%(taggerdate:unix)' "refs/tags/$1")
+  [[ -n $time ]] || time=$(git log -1 --format=%ct "$1^{commit}")
+  echo "$time"
+}
+is_fast() {
+  is_pending "$1" && return 1
+  git tag --list --format='%(contents)' "$1" | grep -qx 'Promotion: fast'
+}
+# The newest release tag of a kind: stable, rc or any; "calendar" leaves out
+# fast fixes, which don't move the calendar.
+newest() {
+  local kind=$1 calendar=${2:-} t found=""
+  while read -r t; do
+    case $kind in
+      stable) is_rc "$t" && continue ;;
+      rc) is_rc "$t" || continue ;;
+    esac
+    [[ -n $calendar ]] && is_fast "$t" && continue
+    found=$t
+  done < <(releases)
+  echo "$found"
+}
+
+# The next rc: the next number in the current series, or after a stable
+# X.Y.Z the next minor's first.
+next_rc() {
+  local t
+  t=$(newest any)
+  [[ -n $t ]] || { echo v0.1.0-rc.1; return 0; }
+  [[ $t =~ $RELEASE_RE ]]
+  if [[ -n ${BASH_REMATCH[4]} ]]; then
+    echo "v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}-rc.$((BASH_REMATCH[5] + 1))"
+  else
+    echo "v${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1)).0-rc.1"
+  fi
+}
+# rc tags newer than the newest stable release, newest first.
+rc_series() {
+  local stable t
+  stable=$(newest stable)
+  releases | tac | while read -r t; do
+    is_rc "$t" || continue
+    [[ -z $stable || $(key "$t") > $(key "$stable") ]] && echo "$t"
+  done
+}
+
+# The commit a channel holds: its repo-<channel> tag.
+holds() { git rev-parse --verify --quiet "refs/tags/repo-$1^{commit}" || true; }
+# Whether CHANNEL already holds COMMIT.
+has() {
+  local held
+  held=$(holds "$1")
+  [[ -n $held ]] && git merge-base --is-ancestor "$2" "$held" 2>/dev/null
+}
+
+# nightly's history: "<time> <commit>" per published commit (packaging/ci/publish).
+nightly_history() {
+  gh release download repo-nightly --pattern history --output - 2>/dev/null || true
+}
+# The newest commit nightly published at least 7 days before now.
+nightly_week_ago() {
+  local cutoff when commit found=""
+  cutoff=$(($(now) - SOAK))
+  while read -r when commit; do
+    [[ -n $commit ]] || continue
+    (($(date -u -d "$when" +%s) <= cutoff)) && found=$commit
+  done < <(nightly_history)
+  echo "$found"
+}
+
+# --- GitHub's view --------------------------------------------------------
+
+open_issues() {
+  gh issue list --state open --limit 300 --json number,title,createdAt,labels,url
+}
+
+# --- Gates ----------------------------------------------------------------
+
+reason=""
+
+checks_passed() {
+  local commit=$1 t
+  for t in $(git tag --points-at "$commit" 'v*'); do
+    is_fast "$t" && return 0
+  done
+  gh run list --workflow checks.yml --commit "$commit" --limit 50 --json conclusion |
+    jq -e 'any(.[]; .conclusion == "success")' >/dev/null
+}
+
+# Karchy's Hyprland and the titlebars build at COMMIT against today's Arch.
+builds() {
+  local commit=$1 work log pkgs=() p status=0
+  work=$ROOT/out/promote/$(short "$commit")
+  log=$ROOT/out/promote/build-$(short "$commit").log
+  mkdir -p "$ROOT/out/promote"
+  git worktree remove --force "$work" >/dev/null 2>&1 || rm -rf "$work"
+  git worktree add --quiet --detach "$work" "$commit"
+  for p in "${NATIVES[@]}"; do
+    [[ -f $work/packaging/pkgbuilds/$p/PKGBUILD ]] && pkgs+=("$p")
+  done
+  if ((${#pkgs[@]})); then
+    if [[ -n ${KARCHY_PROMOTE_BUILD:-} ]]; then
+      (cd "$work" && $KARCHY_PROMOTE_BUILD "${pkgs[@]}") >"$log" 2>&1 || status=$?
+    else
+      (cd "$work" && packaging/build --native --repo "$work/out/repo" "${pkgs[@]}") >"$log" 2>&1 || status=$?
+    fi
+  fi
+  git worktree remove --force "$work" >/dev/null 2>&1 || true
+  if ((status)); then
+    reason="$(short "$commit")'s Hyprland and titlebars don't build against today's Arch:"$'\n\n```\n'"$(grep -vE '^\s+[0-9]+ \||^\s+\|' "$log" | tail -n 60 | cut -c1-300)"$'\n```'
+    return 1
+  fi
+  return 0
+}
+
+# Both gates; the reason is left in $reason.
+gates() {
+  local commit=$1
+  reason=""
+  if ! checks_passed "$commit"; then
+    reason="the checks workflow hasn't passed on $(short "$commit")"
+    return 1
+  fi
+  builds "$commit"
+}
+
+# --- Making a release -----------------------------------------------------
+
+title() {
+  local v=${1#v}
+  if [[ $v == *-rc.* ]]; then echo "karchy ${v%-rc.*} release candidate ${v##*-rc.}"; else echo "karchy $v"; fi
+}
+
+# Tag COMMIT as TAG, push it and start release.yml on it.
+make_tag() {
+  local tag=$1 commit=$2 kind=$3 detail=$4
+  if $dry; then
+    pending+=("$tag $commit")
+    say "would tag $tag on $(short "$commit") (Promotion: $kind; $detail) and start release.yml on it"
+    return 0
+  fi
+  GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" tag -a "$tag" "$commit" -m "$(title "$tag")" -m "Promotion: $kind"$'\n'"$detail"
+  git push --quiet "$REMOTE" "refs/tags/$tag"
+  gh workflow run release.yml --ref "$tag"
+  say "tagged $tag on $(short "$commit") ($kind) and started release.yml"
+}
+
+waiting() {
+  local channel=$1 body=$2
+  printf '%s\n\nRun: %s\n\nThis issue follows the daily promotion run and closes when a promotion to %s is made. To promote now, fix what stops it, or choose a commit: Actions › promote › Run workflow (docs/maintenance.md › Releases).\n' \
+    "$body" "$run_url" "$channel" | "$ISSUE" open "Promotion to $channel is waiting"
+}
+promoted() {
+  "$ISSUE" close "Promotion to $1 is waiting" "Promoted: $2 ($run_url)."
+}
+
+# Try the candidates in order: the first that passes the gates is tagged.
+# Prints the reasons for the others into the waiting issue.
+promote() {
+  local channel=$1 tag=$2 kind=$3 candidates=("${@:4}") entry commit detail why=""
+  for entry in "${candidates[@]}"; do
+    commit=${entry%%|*} detail=${entry#*|}
+    say "$channel: trying $(short "$commit") ($detail) as $tag"
+    if gates "$commit"; then
+      make_tag "$tag" "$commit" "$kind" "$detail"
+      promoted "$channel" "$tag"
+      return 0
+    fi
+    say "$channel: $(short "$commit") stopped: ${reason%%$'\n'*}"
+    why+="- $(short "$commit") ($detail): $reason"$'\n'
+  done
+  waiting "$channel" "The promotion to $channel as $tag is waiting:"$'\n\n'"$why"
+  return 1
+}
+
+# --- When -----------------------------------------------------------------
+
+# Open release-hold issues; the 30-day reminder on each.
+held() {
+  local issues number labelled
+  issues=$(open_issues | jq -c '[.[] | select(any(.labels[]; .name == "release-hold"))]')
+  [[ $(jq length <<<"$issues") -gt 0 ]] || return 1
+  while read -r number; do
+    say "held by #$number: $(jq -r --argjson n "$number" '.[] | select(.number == $n) | .title' <<<"$issues")"
+    labelled=$(gh api "repos/$GH_REPO/issues/$number/events" --paginate \
+      --jq '[.[] | select(.event == "labeled" and .label.name == "release-hold")] | last | .created_at // empty' 2>/dev/null || true)
+    [[ -n $labelled ]] || continue
+    (($(now) - $(date -u -d "$labelled" +%s) >= 30 * DAY)) || continue
+    gh issue view "$number" --json comments --jq '.comments[].body' | grep -q 'promote:hold-reminder' && continue
+    if $dry; then
+      say "would remind #$number that the hold has lasted 30 days"
+    else
+      gh issue comment "$number" --body "Automatic promotions to rc and stable have waited 30 days for this hold. Remove the \`release-hold\` label to let them resume at the next daily run. <!-- promote:hold-reminder -->" >/dev/null
+    fi
+  done < <(jq -r '.[].number' <<<"$issues")
+  return 0
+}
+
+# Candidates for rc: "commit|what it is", the week-old nightly first.
+rc_candidates() {
+  local now_flag=$1 commit
+  if [[ $now_flag == now ]]; then
+    commit=$(holds nightly)
+    [[ -z $commit ]] || echo "$commit|what nightly holds now"
+  else
+    commit=$(nightly_week_ago)
+    [[ -z $commit ]] || echo "$commit|what nightly held 7 days ago"
+  fi
+}
+# Candidates for stable: the newest rc release 7 days on rc (or the newest).
+stable_candidates() {
+  local now_flag=$1 t cutoff
+  cutoff=$(($(now) - SOAK))
+  while read -r t; do
+    if [[ $now_flag == now ]] || (($(tag_time "$t") <= cutoff)); then
+      echo "$(tag_commit "$t")|$t, on rc since $(day "$(tag_time "$t")")"
+      return 0
+    fi
+  done < <(rc_series)
+}
+
+# Leave out candidates the channel holds already, and repeats.
+fresh() {
+  local channel=$1 entry seen=" "
+  while read -r entry; do
+    [[ -n $entry ]] || continue
+    [[ $seen == *" ${entry%%|*} "* ]] && continue
+    seen+="${entry%%|*} "
+    has "$channel" "${entry%%|*}" || echo "$entry"
+  done
+}
+
+# The stable version a candidate takes: its rc series, vX.Y.Z.
+stable_version() {
+  local commit=$1 t
+  for t in $(rc_series); do
+    [[ $(tag_commit "$t") == "$commit" ]] && { echo "${t%-rc.*}"; return 0; }
+  done
+  t=$(rc_series | head -n 1)
+  [[ -n $t ]] && echo "${t%-rc.*}"
+}
+
+auto_stable() {
+  local last due candidates=()
+  if [[ -z $(newest stable) ]]; then
+    say "stable: no stable release exists, and the first one is tagged by hand"
+    return 0
+  fi
+  last=$(newest stable calendar)
+  due=$(date -u -d "$(date -u -d "@$(tag_time "$last")" '+%F %T') UTC + 1 month" +%s)
+  if (($(now) < due)); then
+    say "stable: next due $(day "$due"), a month after $last"
+    return 0
+  fi
+  mapfile -t candidates < <(stable_candidates soaked | fresh stable)
+  if ((${#candidates[@]} == 0)); then
+    say "stable: due since $(day "$due"), but no rc release newer than stable has been on rc for 7 days"
+    return 0
+  fi
+  promote stable "$(stable_version "${candidates[0]%%|*}")" monthly "${candidates[@]}" || true
+}
+
+auto_rc() {
+  local last due=0 candidates=()
+  last=$(newest rc calendar)
+  [[ -z $last ]] || due=$(($(tag_time "$last") + SOAK))
+  if (($(now) < due)); then
+    say "rc: next due $(day "$due"), 7 days after $last"
+    return 0
+  fi
+  mapfile -t candidates < <(rc_candidates soaked | fresh rc)
+  if ((${#candidates[@]} == 0)); then
+    say "rc: due, but nightly has nothing newer than rc that it published 7 or more days ago"
+    return 0
+  fi
+  promote rc "$(next_rc)" weekly "${candidates[@]}" || true
+}
+
+cmd_auto() {
+  if held; then
+    say "automatic promotions wait while an issue is labelled release-hold"
+    return 0
+  fi
+  auto_stable
+  auto_rc
+}
+
+cmd_manual() {
+  local channel=$1 commit="" now_flag=soaked tag entry candidates=()
+  shift
+  while (($#)); do
+    case $1 in
+      --commit) commit=$(git rev-parse --verify "${2:?--commit needs a commit}^{commit}") || die "no commit $2"; shift ;;
+      --now) now_flag=now ;;
+      --dry-run) dry=true ;;
+      *) die "unknown option $1" ;;
+    esac
+    shift
+  done
+  if [[ $channel == stable && -z $(newest stable) ]]; then
+    die "no stable release exists: the first one is tagged by hand (git tag -a v0.1.0 -m 'karchy 0.1.0' <commit>, then git push origin v0.1.0)"
+  fi
+  if [[ -n $commit ]]; then
+    candidates=("$commit|chosen in a manual run")
+  elif [[ $channel == stable ]]; then
+    mapfile -t candidates < <(stable_candidates "$now_flag")
+  else
+    mapfile -t candidates < <(rc_candidates "$now_flag")
+  fi
+  ((${#candidates[@]})) || die "$channel: no candidate (nightly's history has none 7 days old, or no rc release is newer than stable); try --now or --commit"
+  entry=${candidates[0]}
+  has "$channel" "${entry%%|*}" && { say "$channel: already holds $(short "${entry%%|*}")"; return 0; }
+  if [[ $channel == stable ]]; then
+    tag=$(stable_version "${entry%%|*}")
+    [[ -n $tag ]] || die "stable: no rc release newer than stable to take the version from"
+  else
+    tag=$(next_rc)
+  fi
+  promote "$channel" "$tag" manual "$entry" || die "$channel: the candidate didn't pass the gates (see the issue \"Promotion to $channel is waiting\")"
+}
+
+[[ -n ${GH_REPO:-} ]] || die "GH_REPO is not set"
+case ${1:-} in
+  auto)
+    shift
+    [[ ${1:-} == --dry-run ]] && dry=true
+    $dry && export KARCHY_DRY_RUN=1
+    cmd_auto
+    ;;
+  rc | stable)
+    [[ " $* " == *" --dry-run "* ]] && export KARCHY_DRY_RUN=1
+    cmd_manual "$@"
+    ;;
+  *) die "usage: packaging/ci/promote auto|rc|stable [options] (see the top of this file)" ;;
+esac

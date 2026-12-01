@@ -1,0 +1,88 @@
+# rc and stable follow nightly by themselves (D-222): packaging/ci/promote
+# does the work and says what it does at its top.
+#
+#   daily         stable a month after the last stable, with an rc release
+#                 that has been on rc for 7 days; rc 7 days after the last
+#                 rc, with what nightly held 7 days ago. Never the first
+#                 stable: a person tags it. An open issue labelled
+#                 release-hold stops both.
+#   Run workflow  promote rc or stable at once (a chosen commit, or the
+#                 newest with "now"), past the hold; "dry run" says what it
+#                 would do and tags nothing
+#
+# A promotion is a tag pushed with this workflow's token, then release.yml
+# started on it, which publishes, writes the notes and builds the ISO. A
+# promotion that a gate stops keeps the issue "Promotion to <channel> is
+# waiting" open; a failed daily run opens "Promotion run failed".
+
+name: promote
+
+on:
+  schedule:
+    - cron: "41 4 * * *"
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: "auto (what the daily run does), or promote rc or stable now"
+        type: choice
+        options: [auto, rc, stable]
+        default: auto
+      commit:
+        description: "rc or stable: the commit or tag to promote (default: the candidate the daily run would take)"
+        type: string
+        required: false
+      now:
+        description: "rc or stable: take the newest (what nightly holds now, the newest rc release), not the one a week old"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Say what it would do; tag nothing"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  issues: write
+  actions: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
+
+jobs:
+  promote:
+    runs-on: ubuntu-latest
+    concurrency: { group: promote, cancel-in-progress: false }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: main }
+      - name: Promote
+        env:
+          CHANNEL: ${{ inputs.channel || 'auto' }}
+          COMMIT: ${{ inputs.commit }}
+          NOW: ${{ inputs.now }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          git fetch --quiet --force --tags origin
+          if [[ $CHANNEL == auto ]]; then
+            args=(auto)
+          else
+            args=("$CHANNEL")
+            [[ -z $COMMIT ]] || args+=(--commit "$COMMIT")
+            [[ $NOW != true ]] || args+=(--now)
+          fi
+          [[ $DRY_RUN != true ]] || args+=(--dry-run)
+          packaging/ci/promote "${args[@]}"
+      - name: Open or close the failure issue
+        if: always() && github.event_name == 'schedule'
+        env:
+          STATUS: ${{ job.status }}
+        run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          if [[ $STATUS == failure ]]; then
+            printf 'The daily promotion run failed: %s\n\nRead the run. This issue closes when a daily run succeeds.\n' "$run" |
+              packaging/ci/issue open "Promotion run failed"
+          elif [[ $STATUS == success ]]; then
+            packaging/ci/issue close "Promotion run failed" "The daily promotion run succeeded: $run"
+          fi
