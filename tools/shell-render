@@ -63,10 +63,12 @@
 #                        the page are kept for the run. RENDER_MACHINE_DIR
 #                        keeps the machine between runs (see that test's
 #                        header for unplugging and draining it).
+#   karchy-about         Settings › About's list for a made-up Framework
+#                        Laptop 13 (no Battery row with RENDER_MACHINE=desktop)
 #   hyprctl              answers nothing: there is no compositor
 # Everything else a page reads is this host's own: Settings › Network, Users,
-# Storage, Sound and About show the real network, accounts and disks. Keep
-# those pictures out of anything shared.
+# Storage and Sound show the real network, accounts and disks. Keep those
+# pictures out of anything shared.
 #
 # What it cannot show:
 #   - anything Hyprland does: tiling, floating, focus between windows,

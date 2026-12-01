@@ -1,0 +1,27 @@
+#!/bin/bash
+# tools/shell-render stand-in: Settings › About on a made-up Framework
+# Laptop 13, with the icons of the checkout's map.
+g() { python3 -c "import json,sys;print(chr(int(json.load(open(sys.argv[1]))[sys.argv[2]]['cp'],16)),end='')" "$KARCHY_PATH/default/karchy/icons.json" "$1"; }
+case "$1" in
+  notes) echo "https://github.com/Nulifyer/karchy/releases/tag/v0.1.0-rc.22" ;;
+  rows)
+    echo framework
+    echo Hardware
+    printf '%s  Model\tFramework Laptop 13 (AMD Ryzen 7040Series)\n' "$(g hardware)"
+    printf '%s  Processor\tAMD Ryzen 7 7840U (8 cores, 16 threads)\n' "$(g hardware.processor)"
+    printf '%s  Graphics\tAMD Radeon 780M Graphics\n' "$(g hardware.graphics)"
+    printf '%s  Memory\t30.7 GB\n' "$(g hardware.memory)"
+    printf '%s  Storage\t1 TB (312 GB used)\n' "$(g disk)"
+    printf '%s  Display\t2256 × 1504, 60 Hz\n' "$(g display)"
+    [[ ${RENDER_MACHINE:-laptop} == desktop ]] || printf '%s  Battery\t92%% of its original capacity, 214 cycles\n' "$(g power.battery.health)"
+    printf '%s  Firmware\t03.05\n' "$(g firmware)"
+    echo Software
+    printf '%s  karchy\t0.1.0rc22 (rc channel)\n' "$(g brand.karchy)"
+    printf '%s  Kernel\t6.18.3-arch1-1\n' "$(g brand.linux)"
+    printf '%s  Hyprland\t0.57.2\n' "$(g brand.hyprland)"
+    printf '%s  Packages\t1142\n' "$(g package)"
+    printf '%s  Shell\tfish 4.2.1\n' "$(g app.terminal)"
+    printf '%s  Up for\t3 days, 4 hours\n' "$(g time)"
+    printf '%s  Theme\tTokyo Night\n' "$(g look.theme)"
+    ;;
+esac

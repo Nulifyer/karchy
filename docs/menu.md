@@ -84,6 +84,6 @@ Ranking: a root row named exactly what was typed comes first ("power" is the Pow
 | Update › Restart | the Reload submenu |
 | Update › Passwords | Settings › Security |
 | Update › Set Timezone, Sync Clock | Settings › Date & time (`karchy menu timezone` still opens the picker by itself) |
-| System Info | Settings › About ("More details…" opens the fastfetch window, `karchy-launch-about`) |
+| System Info | Settings › About ("Open in a terminal" opens the fastfetch window, `karchy-launch-about`) |
 
 Dropped: Agent, Learn, the Install and Remove app catalogs, toggles, the rest of the Capture submenu (text, QR, color; screenshots stay on Print), Share (LocalSend), bar and window style options, channels, kernel picker, branding, Direct Boot, Reset Computer.
