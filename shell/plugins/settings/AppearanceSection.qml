@@ -186,7 +186,7 @@ ColumnLayout {
       InfoTip {
         anchors.verticalCenter: parent.verticalCenter
         subject: "Workspace layout"
-        text: "For new and empty workspaces. One with windows keeps its layout."
+        text: "Applies to every workspace. The layout button in the bar changes one workspace."
       }
     }
 

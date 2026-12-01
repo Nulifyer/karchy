@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Show or set the layout of workspaces without one of their own: dwindle, scrolling, or floating
+# karchy:summary=Show the layout workspaces have, or set it on every workspace: dwindle, scrolling, or floating
 # karchy:args=[dwindle|scrolling|floating]
 # karchy:examples=karchy hyprland workspace layout default | karchy hyprland workspace layout default scrolling
 
@@ -39,56 +39,17 @@ esac
 
 mkdir -p "$MODES_DIR"
 
-# A workspace with windows on it keeps the layout it has, so changing the
-# default never rearranges work in progress: it is saved as that workspace's
-# own layout. Every other workspace, empty or not opened yet, takes the new
-# default, including one given a layout of its own earlier.
-# Without a list of workspaces nothing can tell busy from empty, so nothing is
-# changed rather than every saved layout taken for an empty workspace's.
-busy_workspace_ids() {
-  local workspaces clients
-  workspaces=$(hyprctl workspaces -j) || return 1
-  clients=$(hyprctl clients -j) || return 1
-  # Both lists go through stdin, as a long client list outgrows one argument.
-  printf '%s\n%s\n' "$workspaces" "$clients" | jq -rs '
-    .[0] as $workspaces | .[1] as $clients |
-    if ($workspaces | type == "array") and ($clients | type == "array") then
-      (
-        [$workspaces[] | select(.id >= 1 and (.windows // 0) > 0) | .id] +
-        [$clients[]
-          | select(.workspace.name == "special:minimized")
-          | (.tags // [])[]
-          | select(test("^karchy-minimized-from-[1-9][0-9]*$"))
-          | sub("^karchy-minimized-from-"; "")
-          | tonumber]
-      ) | unique | .[]
-    else
-      error("not a workspace list")
-    end
-  '
-}
-
-if ! busy=$(busy_workspace_ids); then
-  echo "karchy-hyprland-workspace-layout-default: could not read the workspaces or the minimized windows, so nothing was changed" >&2
-  exit 1
-fi
-
-while read -r workspace; do
-  [[ -n $workspace && ! -f $MODES_DIR/$workspace.lua ]] || continue
-  current=$(karchy-hyprland-workspace-layout-current "$workspace")
-  if [[ $current != "$1" ]]; then
-    printf 'o.workspace_mode({ workspace = "%s", mode = "%s" })\n' "$workspace" "$current" >"$MODES_DIR/$workspace.lua"
-  fi
-done <<<"$busy"
-
-for mode_file in "$MODES_DIR"/[0-9]*.lua; do
-  [[ -f $mode_file ]] || continue
-  workspace=$(basename "$mode_file" .lua)
-  grep -qx -- "$workspace" <<<"$busy" || rm -f "$mode_file"
-done
+# The choice is for every workspace at once, the one on screen included
+# (D-159, the user 2026-11-30): the layouts workspaces had of their own, from
+# the bar's layout button (karchy-hyprland-workspace-layout-toggle) or saved
+# by an earlier karchy for workspaces with windows, go, and the reload below
+# brings every open window in line: default/hypr/workspace-modes.lua floats
+# or tiles each one as it does when one workspace changes. The bar's button
+# then gives one workspace a layout of its own again.
+rm -f "$MODES_DIR"/[0-9]*.lua
 
 # Saved even for dwindle, so the choice also wins over a layout set in the
-# user's own looknfeel. Workspaces given a layout with Super + L keep theirs.
+# user's own looknfeel.
 printf 'o.workspace_mode({ default = "%s" })\n' "$1" >"$DEFAULT_FILE"
 
 karchy-restart-hyprctl

@@ -376,7 +376,7 @@ alt_down = true
 -- Minimized windows come after the open ones, however recently they were
 -- used, and stopping on one brings it back (D-165).
 local minimized = open("min", { workspace = { id = -98, name = "special:minimized" }, tags = { "karchy-minimized-from-1" } })
-local elsewhere = open("far", { workspace = { id = -98, name = "special:minimized" }, tags = { "karchy-minimized-from-2" } })
+local elsewhere = open("far", { workspace = { id = -98, name = "special:minimized" }, tags = { "karchy-minimized-from-7" } })
 focus(b, 4)
 next_window()
 eq(said[#said], "karchy-window-switch show 2 b d c min*", "a window minimized from this workspace is last, marked; one from another is not there")
@@ -650,5 +650,33 @@ eq(history[1], "left", "with no screensaver it gets it again")
 -- The shell's summon of a window that is already open.
 hl.dispatch(o.focus_window("address:other"))
 eq(history[1], "other", "a summoned window gets the keyboard")
+
+-- Settings > Appearance > Workspace layout is for every workspace at once
+-- (D-159, the user 2026-11-30): the command drops each workspace's own layout
+-- and reloads Hyprland, and the pass that follows brings every open window in
+-- line, whichever workspace it is on, and leaves a minimized one where it is.
+reset()
+second_monitor = false
+o.workspace_mode({ default = "dwindle" })
+workspace_modes.apply()
+local first = open("first", { workspace = { id = 1 } })
+local second = open("second", { workspace = { id = 7 } })
+local hidden = open("hidden", { workspace = { id = -98, name = "special:minimized" }, tags = { "karchy-minimized-from-7" } })
+floated = {}
+o.workspace_mode({ default = "floating" })
+workspace_modes.apply()
+table.sort(floated)
+eq(table.concat(floated, ", "), "first on, second on", "the windows of every workspace float, and a minimized one waits")
+eq(tagged(first, workspace_modes.FLOATED_TAG) and tagged(second, workspace_modes.FLOATED_TAG), true, "and the mode claims them, so they tile again")
+hidden.workspace = { id = 7 }
+floated = {}
+fire("window.move_to_workspace", hidden, hidden.workspace)
+eq(table.concat(floated, ", "), "hidden on", "a minimized window floats as it comes back")
+floated = {}
+o.workspace_mode({ default = "dwindle" })
+workspace_modes.apply()
+table.sort(floated)
+eq(table.concat(floated, ", "), "first off, hidden off, second off", "back to tiling, they all tile")
+eq(tagged(first, workspace_modes.FLOATED_TAG) or tagged(second, "karchy-floating-workspace"), false, "and nothing of the floating mode stays on them")
 
 print(string.format("window-stacking: %d checks passed", checks))

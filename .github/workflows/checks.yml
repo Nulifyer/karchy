@@ -66,6 +66,8 @@ jobs:
         run: tests/network-join.sh
       - name: Who can use kept shares and data disks (D-203)
         run: tests/kept-storage.sh
+      - name: Workspace layout in Settings applies to every workspace (D-159)
+        run: tests/workspace-layout-default.sh
 
   installer:
     runs-on: ubuntu-latest
