@@ -147,6 +147,7 @@ karchy's defaults are in `/usr/share/karchy`, and updates replace them. Your cha
 
 - `~/.config/hypr/` for Hyprland: windows, monitors, and your own keys in `bindings.lua`
 - `~/.config/karchy/shell.json` for the shell: the bar's layout, panels and their options
+- `~/.config/karchy/keyboard-layouts` for your keyboard layouts on the desktop, in place of the one chosen at install (`/etc/vconsole.conf`): `XKBLAYOUT=us,de` and, if you want them, `XKBVARIANT=,nodeadkeys`, one per layout in the same order. It takes effect at the next Hyprland reload (`hyprctl reload`). The sign-in screen and the console keep the install's layout
 
 Where a Settings page has a file of yours behind it, the page links the file, and your file wins over the window. Write only what you want to differ from the defaults, so the rest keeps following them.
 
