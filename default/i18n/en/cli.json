@@ -439,7 +439,7 @@
   "timezone.changed": "Timezone is now set to %1",
   "timezone.failed": "The timezone wasn't changed to %1",
   "timezone.setTitle": "Set timezone",
-  "titlebars.offBody": "Window titlebars are off until karchy updates them for this Hyprland. An app's own Minimize and Maximize buttons wait for that too.",
+  "titlebars.offBody": "They come back when karchy updates them for this Hyprland.",
   "titlebars.offTitle": "Window titlebars are off",
   "transcode.done": "Transcoded to %1 %2",
   "transcode.pickInput": "Transcode picture or video",
