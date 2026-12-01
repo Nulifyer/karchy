@@ -1,0 +1,26 @@
+# The CI clock as a Portainer (or docker compose) stack. README.md says how.
+services:
+  ci-clock:
+    build:
+      context: .
+      dockerfile: Containerfile
+    image: karchy-ci-clock
+    restart: unless-stopped
+    init: true
+    environment:
+      # A fine-grained token: Nulifyer/karchy only, Actions read and write.
+      # Set it in the stack's environment variables.
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+    volumes:
+      - state:/var/lib/ci-clock
+    healthcheck:
+      test: ["CMD", "ci-clock", "health"]
+      interval: 1m
+      timeout: 10s
+      start_period: 1m
+    logging:
+      driver: json-file
+      options: { max-size: "1m", max-file: "3" }
+
+volumes:
+  state:

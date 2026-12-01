@@ -1,0 +1,8 @@
+# The CI clock (README.md): bash, curl and jq on Alpine, about 17 MB.
+FROM docker.io/library/alpine:3.22
+RUN apk add --no-cache bash curl jq ca-certificates
+COPY ci-clock /usr/local/bin/ci-clock
+COPY schedule /etc/ci-clock/schedule
+VOLUME /var/lib/ci-clock
+HEALTHCHECK --interval=1m --timeout=10s --start-period=1m CMD ["ci-clock", "health"]
+CMD ["ci-clock", "run"]
