@@ -59,7 +59,7 @@ The valid settings and values for each command are in its header comment. Read i
 ## Examples
 
 ```sh
-karchy-settings-input set repeatRate 40
+karchy-settings-input set repeatRate 40        # 10-100 a second; repeatDelay 100-1000 ms; sensitivity -1 to 1 (mouse and touchpad): the page's sliders
 karchy-settings-input reset repeatRate          # undo
 karchy-settings-displays set DP-1 scale 1.25
 karchy-settings-power set lock.ac 600           # lock after 10 minutes on mains power

@@ -16,7 +16,7 @@ ColumnLayout {
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
-  readonly property bool actionRunning: setProc.running
+  readonly property bool actionRunning: setProc.running || applySoon.running || Object.keys(pending).length > 0
   property var values: ({})
   property var saved: ({})
   property bool touchpad: false
@@ -25,12 +25,52 @@ ColumnLayout {
 
   function refresh() { if (!setProc.running) statusProc.running = true }
 
+  // A slider's value on its way to Hyprland: `chosen` is what the slider
+  // shows meanwhile, `pending` what has not been handed over yet. A drag
+  // changes the value many times a second and each save reloads Hyprland, so
+  // only the newest goes, once the pointer or the key has rested a moment and
+  // the save before it is done.
+  property var chosen: ({})
+  property var pending: ({})
+
+  function current(setting, fallback) {
+    var value = chosen[setting] !== undefined ? chosen[setting] : values[setting]
+    return value === undefined || value === null ? fallback : Number(value)
+  }
+
+  function setSoon(setting, value) {
+    var c = Object.assign({}, chosen), p = Object.assign({}, pending)
+    c[setting] = value
+    p[setting] = value
+    chosen = c
+    pending = p
+    applySoon.restart()
+  }
+
+  function applyPending() {
+    if (setProc.running) return
+    var names = Object.keys(pending)
+    if (names.length === 0) return
+    var p = Object.assign({}, pending), setting = names[0], value = p[setting]
+    delete p[setting]
+    pending = p
+    root.set(setting, value)
+  }
+
+  Timer {
+    id: applySoon
+    interval: 150
+    onTriggered: root.applyPending()
+  }
+
   function load(text) {
     try {
       var status = JSON.parse(text)
       root.values = status.values || {}
       root.saved = status.saved || {}
       root.touchpad = status.touchpad === true
+      // Hyprland has what was handed over: the sliders show its values again.
+      if (Object.keys(root.pending).length === 0 && !applySoon.running) root.chosen = ({})
     } catch (e) {}
   }
 
@@ -44,6 +84,9 @@ ColumnLayout {
 
   function resetAll() {
     if (Object.keys(root.saved).length === 0) return
+    applySoon.stop()
+    root.pending = ({})
+    root.chosen = ({})
     root.apply(["reset", "all"])
   }
 
@@ -57,8 +100,66 @@ ColumnLayout {
 
   Process {
     id: setProc
+    onRunningChanged: if (!running) root.applyPending()
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: if (text.trim() !== "") root.load(text) }
     stderr: StdioCollector { waitForEnd: true; onStreamFinished: root.error = text.trim() }
+  }
+
+  // A value between two ends named in words, as Windows shows a speed: the
+  // slider applies while it is dragged and at each key step.
+  component RangeSlider: RowLayout {
+    id: range
+
+    property string setting: ""
+    property string name: ""
+    property string low: ""
+    property string high: ""
+    // What a screen reader hears for a value: "40 per second".
+    property var spoken: function(value) { return String(value) }
+    property real fallback: 0
+    // What is read once, behind an (i) at the row's end.
+    property string info: ""
+    property alias minimum: slider.minimum
+    property alias maximum: slider.maximum
+    property alias step: slider.step
+    property alias integer: slider.integer
+    // The value as it is saved, from the slider's.
+    function saved(value) { return slider.integer ? Math.round(value) : Math.round(value * 100) / 100 }
+
+    Layout.fillWidth: true
+    spacing: Style.spacing.lg
+
+    Text {
+      textFormat: Text.PlainText
+      text: range.low
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      // One width for the words, so every row's track starts and ends alike.
+      Layout.minimumWidth: Style.space(36)
+    }
+    PageSlider {
+      id: slider
+      accessibleName: range.name + ", " + range.spoken(range.saved(slider.dragging ? slider.liveValue : slider.value))
+      value: root.current(range.setting, range.fallback)
+      onMoved: function(v) { root.setSoon(range.setting, range.saved(v)) }
+      onReleased: function(v) { root.setSoon(range.setting, range.saved(v)) }
+    }
+    Text {
+      textFormat: Text.PlainText
+      text: range.high
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      horizontalAlignment: Text.AlignRight
+      Layout.minimumWidth: Style.space(32)
+    }
+    InfoTip {
+      visible: range.info !== ""
+      Layout.alignment: Qt.AlignVCenter
+      subject: range.name
+      text: range.info
+    }
   }
 
   PageHeader {
@@ -99,17 +200,38 @@ ColumnLayout {
     }
 
     SettingsLabel { text: "Key repeat rate" }
-    ButtonGroup {
-      options: [{ value: "25", label: "Slow" }, { value: "40", label: "Normal" }, { value: "60", label: "Fast" }, { value: "80", label: "Fastest" }]
-      value: String(root.values.repeatRate)
-      onChanged: function(value) { root.set("repeatRate", value) }
+    RangeSlider {
+      setting: "repeatRate"
+      name: "Key repeat rate"
+      low: "Slow"
+      high: "Fast"
+      spoken: function(value) { return value + " per second" }
+      minimum: 10
+      maximum: 100
+      step: 5
+      integer: true
+      fallback: 40
     }
 
     SettingsLabel { text: "Delay before repeat" }
-    ButtonGroup {
-      options: [{ value: "200", label: "Short" }, { value: "250", label: "Normal" }, { value: "400", label: "Long" }, { value: "600", label: "Longest" }]
-      value: String(root.values.repeatDelay)
-      onChanged: function(value) { root.set("repeatDelay", value) }
+    RangeSlider {
+      setting: "repeatDelay"
+      name: "Delay before repeat"
+      low: "Short"
+      high: "Long"
+      spoken: function(value) { return value + " milliseconds" }
+      minimum: 100
+      maximum: 1000
+      step: 50
+      integer: true
+      fallback: 250
+    }
+
+    SettingsLabel { text: "Try it here" }
+    TextField {
+      Layout.fillWidth: true
+      Accessible.name: "Try the key repeat here"
+      placeholderText: "Hold down a key"
     }
 
     SettingRow {
@@ -129,10 +251,18 @@ ColumnLayout {
     rowSpacing: Style.spacing.md
 
     SettingsLabel { text: "Pointer speed" }
-    ButtonGroup {
-      options: [{ value: "-0.5", label: "Slowest" }, { value: "-0.25", label: "Slow" }, { value: "0", label: "Normal" }, { value: "0.25", label: "Fast" }, { value: "0.5", label: "Fastest" }]
-      value: String(Number(root.values.sensitivity || 0))
-      onChanged: function(value) { root.set("sensitivity", value) }
+    RangeSlider {
+      setting: "sensitivity"
+      name: "Pointer speed"
+      low: "Slow"
+      high: "Fast"
+      // Hyprland's -1 to 1, said as Windows' 1 to 20 would be: a place on the scale.
+      spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
+      info: root.touchpad ? "Sets the touchpad's pointer speed too." : ""
+      minimum: -1
+      maximum: 1
+      step: 0.05
+      fallback: 0
     }
 
     SettingRow {
