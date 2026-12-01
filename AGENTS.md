@@ -25,7 +25,11 @@ karchy is a personal Arch-based Linux setup built from selected Omarchy v4.5.0 c
 
 ## Delivery
 
+<<<<<<< HEAD
 - Atomic commits, one logical change each (D-26). Commit subjects are `type(scope): sentence` (`fix(quick-install): every installed app shows Installed`; types feat, fix, docs, test, build, refactor, chore; user, 2026-11-24). Earlier history reads "Area: sentence" and stays as it is. During initial development, tested work goes straight to `main`, which only feeds the nightly channel (user, 2026-11-17). rc and stable releases are tagged by the promotion bot (`.github/workflows/promote.yml`, D-224): rc weekly with what nightly held a week before, stable monthly with an rc release a week on rc. The user's veto is an open issue labelled `release-hold`; the user's own Actions › promote › Run workflow promotes at once. The first stable release (0.1.0) is tagged by hand, and an agent tags no release, by hand or by running the workflow, without the user's go-ahead.
+=======
+- Atomic commits, one logical change each (D-26). Commit subjects are `type(scope): sentence` (`fix(quick-install): every installed app shows Installed`; types feat, fix, docs, test, build, refactor, chore; user, 2026-11-24). Earlier history reads "Area: sentence" and stays as it is. During initial development, tested work goes straight to `main`, which only feeds the nightly channel (user, 2026-11-17). rc and stable releases are tagged by the promotion bot (`.github/workflows/promote.yml`, D-224): rc weekly with what nightly held a week before, stable monthly with an rc release a week on rc. The user's veto is an open issue labelled `release-hold`; the user's own Actions › promote › Run workflow promotes at once. A fix that must reach rc and stable within hours (a security fix) carries the commit trailer `Release: fast` (docs/maintenance.md › Releases). The first stable release (0.1.0) is tagged by hand, and an agent tags no release, by hand or by running the workflow, without the user's go-ahead.
+>>>>>>> 9ccae8c (feat(release): a fix with 'Release: fast' reaches rc and stable within hours)
 - Don't create, rename, delete or push GitHub repos without the user's approval at the time.
 
 ## Project continuity

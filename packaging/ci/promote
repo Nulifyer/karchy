@@ -27,6 +27,32 @@
 #       workflow). Without --commit, the candidate the daily run would take;
 #       with --now, the newest instead (what nightly holds now, or the
 #       newest rc release), without the week on the channel below.
+#   packaging/ci/promote fast-scan COMMIT [--dry-run]
+#   packaging/ci/promote fast-prepare FIX... [--dry-run]
+#   packaging/ci/promote fast-release rc|stable COMMIT --checks RESULT [--dry-run]
+#       The fast lane, for a commit on main with the trailer "Release: fast"
+#       (a security fix): it reaches rc and stable within hours, on top of
+#       what each holds, without the week's wait and past the hold, as it
+#       carries only the fix. promote.yml runs the three steps:
+#         fast-scan     after main's checks pass: each fix among COMMIT and
+#                       its ancestors that a channel lacks gets an issue,
+#                       "Fast fix <commit>: <subject>", saying when it goes
+#                       out; closing that issue stops it. Prints "fast <fix>"
+#                       for each fix whose issue is open
+#         fast-prepare  after the 3-hour wait (the fast-lane environment's
+#                       wait timer; refused before 3 hours from the issue):
+#                       for stable, then rc, cherry-picks the fixes (-x) onto
+#                       the commit the channel holds and pushes the result to
+#                       the branch fast/<channel>. Prints "prepared <channel>
+#                       <commit>". When rc holds what stable holds, stable's
+#                       release serves both. A fix that conflicts is reported
+#                       on its issue and arrives with the next promotion
+#         fast-release  after the checks workflow ran on that commit: the
+#                       build gate, then the next patch tag (stable v0.2.0 ->
+#                       v0.2.1, rc -> the next rc.N) with a "Fast-fix: <fix>"
+#                       line for each, release.yml on it, and the fixes'
+#                       issues told; an issue closes when its fix has reached
+#                       every channel
 #
 # Before a tag, a candidate must pass two gates: its checks workflow
 # passed (or it is a fast fix, whose checks ran in its own run), and its
@@ -77,7 +103,11 @@ die() {
 }
 now() { echo "${KARCHY_NOW:-$(date -u +%s)}"; }
 day() { date -u -d "@$1" +%F; }
-short() { git rev-parse --short "$1"; }
+short() {
+  local sha
+  sha=$(git rev-parse "$1")
+  echo "${sha:0:7}"
+}
 
 # --- Releases -----------------------------------------------------------
 
@@ -262,9 +292,13 @@ make_tag() {
     say "would tag $tag on $(short "$commit") (Promotion: $kind; $detail) and start release.yml on it"
     return 0
   fi
-  GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" tag -a "$tag" "$commit" -m "$(title "$tag")" -m "Promotion: $kind"$'\n'"$detail"
-  git push --quiet "$REMOTE" "refs/tags/$tag"
-  gh workflow run release.yml --ref "$tag"
+  GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" tag -a "$tag" "$commit" -m "$(title "$tag")" -m "Promotion: $kind"$'\n'"$detail" || return 1
+  # Another run may have taken the version meanwhile.
+  if ! git push --quiet "$REMOTE" "refs/tags/$tag"; then
+    git tag -d "$tag" >/dev/null
+    return 1
+  fi
+  gh workflow run release.yml --ref "$tag" || return 1
   say "tagged $tag on $(short "$commit") ($kind) and started release.yml"
 }
 
@@ -363,6 +397,20 @@ stable_version() {
   [[ -n $t ]] && echo "${t%-rc.*}"
 }
 
+# When the next promotion of a channel is due, by the calendar.
+stable_due() {
+  local last
+  last=$(newest stable calendar)
+  [[ -n $last ]] || { now; return 0; }
+  date -u -d "$(date -u -d "@$(tag_time "$last")" '+%F %T') UTC + 1 month" +%s
+}
+rc_due() {
+  local last
+  last=$(newest rc calendar)
+  [[ -n $last ]] || { echo 0; return 0; }
+  echo $(($(tag_time "$last") + SOAK))
+}
+
 auto_stable() {
   local last due since kind=monthly candidates=()
   if [[ -z $(newest stable) ]]; then
@@ -370,7 +418,7 @@ auto_stable() {
     return 0
   fi
   last=$(newest stable calendar)
-  due=$(date -u -d "$(date -u -d "@$(tag_time "$last")" '+%F %T') UTC + 1 month" +%s)
+  due=$(stable_due)
   if since=$(broken_since stable); then
     kind=early
     say "stable: its Hyprland hasn't rebuilt since $(day "$since"); promoting early"
@@ -392,7 +440,7 @@ auto_stable() {
 auto_rc() {
   local last due=0 since kind=weekly candidates=()
   last=$(newest rc calendar)
-  [[ -z $last ]] || due=$(($(tag_time "$last") + SOAK))
+  due=$(rc_due)
   if since=$(broken_since rc); then
     kind=early
     say "rc: its Hyprland hasn't rebuilt since $(day "$since"); promoting early"
@@ -454,6 +502,199 @@ cmd_manual() {
   promote "$channel" "$tag" manual "$entry" || die "$channel: the candidate didn't pass the gates (see the issue \"Promotion to $channel is waiting\")"
 }
 
+# --- The fast lane --------------------------------------------------------
+
+FAST_WAIT=${KARCHY_FAST_WAIT:-10800}
+
+fix_title() {
+  local sha
+  sha=$(git rev-parse "$1")
+  echo "Fast fix ${sha:0:10}: $(git log -1 --format=%s "$1")"
+}
+# The fix's issue, open or closed: "<number> <OPEN|CLOSED> <created>".
+fix_issue() {
+  local sha
+  sha=$(git rev-parse "$1")
+  gh issue list --state all --limit 500 --json number,title,state,createdAt |
+    jq -r --arg p "Fast fix ${sha:0:10}:" \
+      'map(select(.title | startswith($p))) | if length == 0 then empty else first | "\(.number) \(.state) \(.createdAt)" end'
+}
+fix_comment() {
+  "$ISSUE" comment "$(fix_title "$1")" "$2"
+}
+
+# Whether CHANNEL has FIX: it holds the commit, or one of the channel's tags
+# carries it as a fast fix, or (rc) rc holds what stable holds and stable has it.
+fast_done() {
+  local channel=$1 fix t
+  fix=$(git rev-parse "$2")
+  has "$channel" "$fix" && return 0
+  while read -r t; do
+    if [[ $channel == rc ]] && ! is_rc "$t"; then continue; fi
+    if [[ $channel == stable ]] && is_rc "$t"; then continue; fi
+    is_pending "$t" && continue
+    git tag --list --format='%(contents)' "$t" | grep -qx "Fast-fix: $fix" && return 0
+  done < <(releases)
+  [[ $channel == rc && -n $(holds rc) && $(holds rc) == "$(holds stable)" ]] && fast_done stable "$fix"
+}
+# The channels that exist and lack FIX.
+fast_needs() {
+  local channel
+  for channel in stable rc; do
+    [[ -n $(holds "$channel") ]] || continue
+    fast_done "$channel" "$1" || echo "$channel"
+  done
+}
+
+when_due() {
+  if [[ $1 == stable ]]; then day "$(stable_due)"; else day "$(rc_due)"; fi
+}
+
+cmd_fast_scan() {
+  local head=$1 not=() channel fix value info needs
+  head=$(git rev-parse --verify "$head^{commit}") || die "no commit $1"
+  for channel in rc stable; do
+    [[ -z $(holds "$channel") ]] || not+=("^$(holds "$channel")")
+  done
+  while IFS=$'\t' read -r fix value; do
+    [[ ,${value,,}, == *,fast,* ]] || continue
+    needs=$(fast_needs "$fix" | paste -sd' ')
+    [[ -n $needs ]] || continue
+    info=$(fix_issue "$fix")
+    if [[ -z $info ]]; then
+      # shellcheck disable=SC2016  # backticks are Markdown here
+      printf '%s (`%s`) carries `Release: fast`. Its checks passed, so it goes to %s at about %s, three hours from now, on top of what each holds, without the week on nightly.\n\nTo stop it, close this issue before then. Run: %s\n\nThis issue says how it goes, and closes when the fix has reached every channel (docs/maintenance.md › Releases).\n' \
+        "$(git log -1 --format=%s "$fix")" "$fix" "${needs/ / and }" "$(date -u -d "@$(($(now) + FAST_WAIT))" '+%F %H:%M UTC')" "$run_url" |
+        "$ISSUE" open "$(fix_title "$fix")"
+      say "fast: $(short "$fix") goes to ${needs/ / and } after the wait"
+      echo "fast $fix"
+    elif [[ $info == *" OPEN "* ]]; then
+      say "fast: $(short "$fix") still lacks ${needs/ / and }"
+      echo "fast $fix"
+    else
+      say "fast: $(short "$fix")'s issue is closed: left to the normal promotions"
+    fi
+  done < <(git log --reverse --format=$'%H\t%(trailers:key=Release,valueonly,separator=%x2C)' "$head" "${not[@]}")
+}
+
+cmd_fast_prepare() {
+  local fixes=() fix info created channel base back todo picked files
+  for fix in "$@"; do
+    fix=$(git rev-parse --verify "$fix^{commit}") || die "no commit $fix"
+    info=$(fix_issue "$fix")
+    if [[ $info != *" OPEN "* ]]; then
+      say "fast: $(short "$fix")'s issue is closed: stopped"
+      continue
+    fi
+    created=$(date -u -d "${info##* }" +%s)
+    if (($(now) - created < FAST_WAIT)); then
+      die "fast: $(short "$fix") was announced $((($(now) - created) / 60)) minutes ago, less than the 3 hours people have to stop it. The fast-lane environment needs its wait timer: gh api --method PUT repos/$GH_REPO/environments/fast-lane -F wait_timer=180"
+    fi
+    fixes+=("$fix")
+  done
+  ((${#fixes[@]})) || return 0
+  back=$(git symbolic-ref --quiet --short HEAD || git rev-parse HEAD)
+  for channel in stable rc; do
+    base=$(holds "$channel")
+    [[ -n $base ]] || continue
+    if [[ $channel == rc && $base == "$(holds stable)" ]]; then
+      say "fast: rc holds what stable holds, so stable's fix release serves both"
+      continue
+    fi
+    todo=()
+    for fix in "${fixes[@]}"; do
+      fast_done "$channel" "$fix" || todo+=("$fix")
+    done
+    ((${#todo[@]})) || continue
+    git checkout --quiet --detach "$base"
+    picked=0
+    for fix in "${todo[@]}"; do
+      if GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" cherry-pick -x "$fix" >/dev/null 2>&1; then
+        picked=$((picked + 1))
+      elif [[ -z $(git ls-files -u) ]]; then
+        git cherry-pick --skip >/dev/null 2>&1 || true
+        say "fast: $channel already has the change of $(short "$fix")"
+      else
+        files=$(git diff --name-only --diff-filter=U | paste -sd, | sed 's/,/, /g')
+        git cherry-pick --abort
+        say "fast: $(short "$fix") doesn't apply on $channel ($files)"
+        fix_comment "$fix" "This fix couldn't reach $channel: it doesn't apply on top of what $channel holds ($(short "$base")); it conflicts in $files. It arrives with the promotion due $(when_due "$channel"), or apply it there by hand. Run: $run_url"
+      fi
+    done
+    ((picked)) || continue
+    if $dry; then
+      say "fast: would push $(short HEAD) to fast/$channel"
+    else
+      git push --quiet --force "$REMOTE" "HEAD:refs/heads/fast/$channel"
+    fi
+    echo "prepared $channel $(git rev-parse HEAD)"
+  done
+  git checkout --quiet "$back"
+}
+
+cmd_fast_release() {
+  local channel=$1 commit=$2 result="" fixes=() fix newest_tag tag line
+  shift 2
+  while (($#)); do
+    case $1 in
+      --checks) result=${2:?}; shift ;;
+      --dry-run) dry=true ;;
+      *) die "unknown option $1" ;;
+    esac
+    shift
+  done
+  commit=$(git rev-parse --verify "$commit^{commit}") || die "no commit $commit"
+  mapfile -t fixes < <(git log --reverse --format=%b "$(holds "$channel")..$commit" | sed -n 's/^(cherry picked from commit \([0-9a-f]*\))$/\1/p')
+  ((${#fixes[@]})) || die "$(short "$commit") carries no fast fix for $channel"
+
+  local stop=""
+  newest_tag=$(newest "$channel")
+  if [[ $result != success ]]; then
+    stop="the checks workflow failed with it on top of what $channel holds"
+  elif [[ -n $newest_tag ]] && ! git merge-base --is-ancestor "$(tag_commit "$newest_tag")" "$commit"; then
+    stop="$channel moved on to $newest_tag while it waited; the next push to main takes it there again"
+  elif ! builds "$commit"; then
+    stop=$reason
+  fi
+  if [[ -z $stop ]]; then
+    stop="its tag couldn't be pushed"
+    for _ in 1 2; do
+      if [[ $channel == stable ]]; then
+        newest_tag=$(newest stable)
+        [[ $newest_tag =~ $RELEASE_RE ]]
+        tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+      else
+        tag=$(next_rc)
+      fi
+      line=$(printf 'Fast-fix: %s\n' "${fixes[@]}")
+      if make_tag "$tag" "$commit" fast "${line%$'\n'}"; then
+        stop=""
+        break
+      fi
+      git fetch --quiet --force --tags "$REMOTE" || true
+      newest_tag=$(newest "$channel")
+      if ! git merge-base --is-ancestor "$(tag_commit "$newest_tag")" "$commit"; then
+        stop="$channel moved on to $newest_tag while it waited; the next push to main takes it there again"
+        break
+      fi
+    done
+  fi
+  $dry || git push --quiet "$REMOTE" --delete "fast/$channel" 2>/dev/null || true
+
+  for fix in "${fixes[@]}"; do
+    if [[ -n $stop ]]; then
+      say "fast: $(short "$fix") didn't reach $channel: ${stop%%$'\n'*}"
+      fix_comment "$fix" "This fix couldn't reach $channel: $stop"$'\n\n'"It arrives with the promotion due $(when_due "$channel"), or apply it there by hand. Run: $run_url"
+    else
+      fix_comment "$fix" "Reached $channel as $tag ($run_url)."
+      if [[ -z $(fast_needs "$fix") ]]; then
+        "$ISSUE" close "$(fix_title "$fix")" "The fix has reached every channel."
+      fi
+    fi
+  done
+  [[ -z $stop ]]
+}
+
 [[ -n ${GH_REPO:-} ]] || die "GH_REPO is not set"
 case ${1:-} in
   auto)
@@ -466,5 +707,16 @@ case ${1:-} in
     [[ " $* " == *" --dry-run "* ]] && export KARCHY_DRY_RUN=1
     cmd_manual "$@"
     ;;
-  *) die "usage: packaging/ci/promote auto|rc|stable [options] (see the top of this file)" ;;
+  fast-scan | fast-prepare | fast-release)
+    command=${1//-/_}
+    shift
+    args=()
+    for arg in "$@"; do
+      if [[ $arg == --dry-run ]]; then dry=true; else args+=("$arg"); fi
+    done
+    $dry && export KARCHY_DRY_RUN=1
+    [[ $command == fast_release ]] && $dry && args+=(--dry-run)
+    "cmd_$command" "${args[@]}"
+    ;;
+  *) die "usage: packaging/ci/promote auto|rc|stable|fast-scan|fast-prepare|fast-release [options] (see the top of this file)" ;;
 esac

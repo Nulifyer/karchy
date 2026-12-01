@@ -3,8 +3,12 @@
 # build: when rc and stable are due (from the last promotion, so a late run
 # still promotes), which commit each takes, the versions, the gates (checks,
 # the native build), the waiting issue, the release-hold veto and its 30-day
-# reminder, manual runs, the first stable left to a person, and a real run
-# that pushes the tag and starts release.yml.
+# reminder, early promotion when a channel's Hyprland can't be rebuilt,
+# manual runs, the first stable left to a person, a real run that pushes the
+# tag and starts release.yml, and the fast lane: the trailer, its issue as
+# the way to stop it, the 3-hour guard, cherry-picks onto stable and rc, a
+# conflict, failed checks, a channel that moved on, patch tags, and rc
+# served by stable's release.
 # Usage: tests/promote.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -177,6 +181,86 @@ check "and is the bot's" "$(git tag --list --format='%(taggername)' v0.2.0)" "gi
 out=$(promote 34 auto --dry-run)
 has "the next day, rc isn't due" "$out" "rc: next due 2026-12-11"
 has "nor stable" "$out" "stable: next due 2027-01-04"
+
+# --- The fast lane ---------------------------------------------------------
+# stable holds v0.2.0 (c2), rc holds v0.3.0-rc.1 (c3), as published.
+git tag -f repo-stable "$c2" >/dev/null && git tag -f repo-rc "$c3" >/dev/null
+git checkout -q main
+echo fixed >fixfile && git add fixfile
+GIT_COMMITTER_DATE="$(at 40)" git commit -q -m "fix(security): a root helper checks its caller" -m "Release: fast"
+fix1=$(git rev-parse HEAD)
+commit "six, without a trailer" 40 >/dev/null
+echo "seven" >>file && git add file
+GIT_COMMITTER_DATE="$(at 40)" git commit -q -m "fix(updater): the updater checks a signature" -m "Release: fast"
+fix2=$(git rev-parse HEAD)
+git push -q origin main
+title1="Fast fix ${fix1:0:10}: fix(security): a root helper checks its caller"
+title2="Fast fix ${fix2:0:10}: fix(updater): the updater checks a signature"
+issues() { # issues STATE1 STATE2 CREATED-DAY
+  printf '[{"number":21,"title":"%s","state":"%s","createdAt":"%s","labels":[],"url":"u"},{"number":22,"title":"%s","state":"%s","createdAt":"%s","labels":[],"url":"u"}]\n' \
+    "$title1" "$1" "$(at "$3")" "$title2" "$2" "$(at "$3")" >"$FAKE/issues.json"
+}
+
+: >"$FAKE/calls"
+out=$(promote 40 fast-scan main)
+check "the scan finds the two fixes with the trailer" "$(grep '^fast ' <<<"$out" | cut -d' ' -f2 | paste -sd' ')" "$fix1 $fix2"
+has "and opens an issue for each, for the maintainer" "$(cat "$FAKE/calls")" "issue create --title $title1"
+has "saying when it goes out" "$(cat "$FAKE/calls")" "goes to stable and rc at about 2026-12-11 03:00 UTC"
+issues OPEN OPEN 40
+out=$(promote 40 fast-scan main)
+check "a later push's scan keeps them while their issues are open" "$(grep -c '^fast ' <<<"$out")" 2
+issues CLOSED OPEN 40
+out=$(promote 40 fast-scan main)
+has "a closed issue stops its fix" "$out" "fast: ${fix1:0:7}'s issue is closed: left to the normal promotions"
+issues OPEN OPEN 40
+
+out=$(promote 40.05 fast-prepare "$fix1" "$fix2"); status=$?
+check "not before 3 hours (a missing wait timer)" "$status" 1
+has "it says how to set the timer" "$out" "environments/fast-lane -F wait_timer=180"
+: >"$FAKE/calls"
+out=$(promote 40.2 fast-prepare "$fix1" "$fix2")
+prepared_stable=$(awk '$1 == "prepared" && $2 == "stable" { print $3 }' <<<"$out")
+prepared_rc=$(awk '$1 == "prepared" && $2 == "rc" { print $3 }' <<<"$out")
+check "stable gets the fix on top of what it holds" "$(git rev-parse "$prepared_stable^")" "$c2"
+check "rc too" "$(git rev-parse "$prepared_rc^")" "$c3"
+check "cherry-picked with its origin" "$(git log -1 --format=%b "$prepared_stable" | grep -c "cherry picked from commit $fix1")" 1
+check "pushed for the checks" "$(git ls-remote "$tmp/origin.git" refs/heads/fast/stable | cut -f1)" "$prepared_stable"
+has "a fix that doesn't apply is reported on its issue" "$(cat "$FAKE/calls")" "issue comment 22 --body This fix couldn't reach stable: it doesn't apply on top of what stable holds (${c2:0:7}); it conflicts in file"
+has "with when it arrives anyway" "$(cat "$FAKE/calls")" "It arrives with the promotion due"
+check "back on main" "$(git symbolic-ref --short HEAD)" main
+issues CLOSED OPEN 40
+out=$(promote 40.2 fast-prepare "$fix1")
+has "a fix whose issue was closed in the wait stops" "$out" "fast: ${fix1:0:7}'s issue is closed: stopped"
+issues OPEN OPEN 40
+
+: >"$FAKE/calls"
+out=$(promote 40.3 fast-release stable "$prepared_stable" --checks success)
+check "stable's fix release is the next patch" "$(git tag --points-at "$prepared_stable")" v0.2.1
+check "its tag names the fix" "$(git tag --list --format='%(contents)' v0.2.1 | grep -E '^(Promotion|Fast-fix):' | paste -sd' ')" "Promotion: fast Fast-fix: $fix1"
+has "release.yml starts on it" "$(cat "$FAKE/calls")" "workflow run release.yml --ref v0.2.1"
+has "the issue hears" "$(cat "$FAKE/calls")" "issue comment 21 --body Reached stable as v0.2.1"
+hasnt "and stays open while rc lacks it" "$(cat "$FAKE/calls")" "issue close 21"
+check "the branch is gone" "$(git ls-remote "$tmp/origin.git" refs/heads/fast/stable)" ""
+
+out=$(promote 40.3 fast-release rc "$prepared_rc" --checks failure); status=$?
+check "failed checks stop it" "$status:$(git tag --points-at "$prepared_rc")" "1:"
+has "and say so on the issue" "$(cat "$FAKE/calls")" "This fix couldn't reach rc: the checks workflow failed"
+tag v0.3.0-rc.2 "$c4" 40 "Promotion: weekly"
+out=$(promote 40.3 fast-release rc "$prepared_rc" --checks success)
+has "rc moved on while it waited" "$out" "rc moved on to v0.3.0-rc.2 while it waited"
+git tag -d v0.3.0-rc.2 >/dev/null
+: >"$FAKE/calls"
+out=$(promote 40.3 fast-release rc "$prepared_rc" --checks success)
+check "rc's fix release is the next rc" "$(git tag --points-at "$prepared_rc")" v0.3.0-rc.2
+has "the issue closes once every channel has it" "$(cat "$FAKE/calls")" "issue close 21"
+out=$(promote 41 auto --dry-run); has "a fast tag doesn't move rc's calendar" "$out" "would tag v0.3.0-rc.3"
+
+# rc holding what stable holds: stable's release serves both.
+git tag -f repo-rc "$c2" >/dev/null
+git tag -d v0.2.1 v0.3.0-rc.2 >/dev/null
+out=$(promote 40.2 fast-prepare "$fix1")
+has "rc on stable's commit waits for stable's release" "$out" "rc holds what stable holds, so stable's fix release serves both"
+check "only stable is prepared" "$(grep -c '^prepared ' <<<"$out"):$(grep -c '^prepared stable' <<<"$out")" 1:1
 
 echo "promote: $pass passed, $failures failed"
 ((failures == 0))
