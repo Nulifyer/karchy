@@ -47,6 +47,8 @@ Hyprland's own log is `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/hyprla
 
 A config error after an edit to `~/.config/hypr/` is the user's file. Fix the file, then `karchy-restart-hyprctl`. karchy's packages pause Hyprland's auto-reload during a pacman transaction (`karchy-hyprland-reload-guard`), so a config error that appears only during an update and clears after it is not a fault.
 
+Floating windows without karchy's title bar, an app's own Minimize and Maximize doing nothing, or a notification "Window titlebars are off": the titlebars plugin loads only into the Hyprland build it was made with, karchy's. `pacman -Si hyprland` names the repository pacman takes it from, which should be `karchy`; `pacman -Q hyprland karchy-hyprland-titlebars` shows what is installed. Another repository above `[karchy]` in `/etc/pacman.conf`, or a Hyprland from the AUR, is the usual cause. Tell the user; with `[karchy]` first again, `sudo pacman -S karchy/hyprland` installs karchy's build (a package change: get their OK first). Right after an update that changed Hyprland, the session still runs the old one, and the titlebars come back at the next sign-in.
+
 ## Core dumps
 
 karchy keeps systemd-coredump's defaults with a 1 GiB total limit (`/usr/lib/systemd/coredump.conf.d/10-karchy.conf`). Dumps are in `/var/lib/systemd/coredump` and systemd drops them after about 3 days.
