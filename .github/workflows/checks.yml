@@ -1,15 +1,46 @@
-# Repository checks on every push and pull request.
+# Repository checks on every push and pull request. Also started by hand
+# (Actions › checks › Run workflow) or by a bot: a push made with a
+# workflow's own token starts no workflow, so a bot that pushes to main runs
+# `gh workflow run checks.yml --ref main`, and release.yml publishes nightly
+# after that run passes as after a push.
 
 name: checks
 
 on:
   push:
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
+  # A pushed subject can't be changed; this tells the maintainer at once, and
+  # .github/release-notes-overrides fixes it for the notes.
+  commit-subjects:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Commit subjects are release notes (type(scope) and sentence, nothing unfinished)
+        env:
+          BEFORE: ${{ github.event.before }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          if [[ -n $BASE ]]; then
+            range="$BASE..$HEAD"
+          elif [[ -n $BEFORE && ! $BEFORE =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
+            range="$BEFORE..$HEAD"
+          elif [[ $GITHUB_EVENT_NAME == push ]] && git rev-parse --verify --quiet origin/main >/dev/null; then
+            range="origin/main..$HEAD"
+          else
+            range="$HEAD^!"
+          fi
+          tools/commit-subjects "$range"
+      - name: The subject check itself
+        run: tests/commit-subjects.sh
+
   icons:
     runs-on: ubuntu-latest
     steps:

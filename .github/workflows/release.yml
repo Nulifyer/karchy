@@ -4,6 +4,8 @@
 #                         the ISO (iso.yml)
 #   tag vX.Y.Z-rc.N    -> rc, plus a pre-release with notes and the ISO
 #   push to main       -> nightly, once that commit's checks workflow passed
+#                         (a checks run dispatched on main counts, for a bot's
+#                         push, which starts no workflow by itself)
 #   daily              -> each channel's native packages (Files' module; on a
 #                         channel released before D-217, the titlebars against
 #                         Arch's Hyprland). hyprland.yml rebuilds karchy's own
@@ -62,7 +64,8 @@ jobs:
       github.ref == 'refs/heads/main' && (
         github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' ||
         (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-         github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main'))
+         (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
+         github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
     concurrency: { group: repo-nightly, cancel-in-progress: false }
     steps:

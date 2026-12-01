@@ -1,0 +1,5 @@
+# Release notes come from commit subjects (tools/release-notes), and a pushed
+# subject can't be changed. A line here fixes one for the notes, and for the
+# commit-subjects check (tools/commit-subjects):
+#   <commit> <replacement subject>    the notes use this subject instead
+#   <commit> -                        the notes leave the commit out

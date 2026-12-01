@@ -1,0 +1,102 @@
+#!/bin/bash
+# Commit subjects are release notes: tools/release-notes makes rc and stable
+# notes from them. Check that each subject reads `type(scope): sentence`
+# (AGENTS.md › Delivery) and never makes karchy sound unfinished (AGENTS.md:
+# no "not yet", "for now", "planned", "coming soon", "will work later",
+# "not tested").
+#
+# Usage:
+#   tools/commit-subjects [--overrides FILE] RANGE...
+#       check the commits `git log RANGE` lists, merges left out; prints each
+#       failing one and exits 1 (checks.yml's commit-subjects job, for the
+#       commits of a push)
+#   tools/commit-subjects --wording
+#       read lines on stdin and print those with unfinished wording; exits 1
+#       if any (tools/release-notes uses it on the notes it writes)
+#
+# A pushed subject can't be changed. To fix one, add a line to the overrides
+# file (default .github/release-notes-overrides):
+#   <commit> <replacement subject>     the notes use this subject instead
+#   <commit> -                         the notes leave the commit out
+# The check then judges the replacement, or skips the commit.
+
+set -euo pipefail
+
+TYPES="feat|fix|docs|test|build|refactor|chore|ci"
+# Lower case, matched as whole words in any case.
+PHRASES=("not yet" "for now" "planned" "coming soon" "will work later" "not tested" "untested" "todo" "wip" "tbd")
+
+die() {
+  echo "commit-subjects: $*" >&2
+  exit 2
+}
+
+# The phrase a line uses, or nothing.
+unfinished() {
+  local line=${1,,} phrase
+  for phrase in "${PHRASES[@]}"; do
+    if [[ $line =~ (^|[^a-z0-9])${phrase// /[[:space:]]+}([^a-z0-9]|$) ]]; then
+      printf '%s' "$phrase"
+      return 0
+    fi
+  done
+  return 1
+}
+
+if [[ ${1:-} == --wording ]]; then
+  status=0
+  while IFS= read -r line; do
+    if phrase=$(unfinished "$line"); then
+      printf '%s\t%s\n' "$phrase" "$line"
+      status=1
+    fi
+  done
+  exit $status
+fi
+
+overrides=.github/release-notes-overrides
+ranges=()
+while (($#)); do
+  case $1 in
+    --overrides) overrides=${2:?--overrides needs a file}; shift ;;
+    -*) die "unknown option $1" ;;
+    *) ranges+=("$1") ;;
+  esac
+  shift
+done
+((${#ranges[@]})) || die "usage: tools/commit-subjects [--overrides FILE] RANGE... | --wording"
+
+# Overrides by full commit id (a line may give a shortened one).
+declare -A override=()
+if [[ -f $overrides ]]; then
+  while read -r commit replacement; do
+    [[ -z $commit || $commit == \#* ]] && continue
+    full=$(git rev-parse --verify --quiet "$commit^{commit}") || continue
+    override[$full]=$replacement
+  done <"$overrides"
+fi
+
+failed=0
+while IFS=' ' read -r commit subject; do
+  [[ -n $commit ]] || continue
+  if [[ -v override[$commit] ]]; then
+    [[ ${override[$commit]} == - ]] && continue
+    subject=${override[$commit]}
+  fi
+  reason=""
+  if [[ ! $subject =~ ^($TYPES)(\([^()[:space:]]+\))?!?:\ [^[:space:]] && ! $subject =~ ^Revert\ \" ]]; then
+    reason="isn't \`type(scope): sentence\` (types: ${TYPES//|/, })"
+  elif phrase=$(unfinished "$subject"); then
+    reason="says \"$phrase\": say what karchy does, as settled behaviour"
+  fi
+  if [[ -n $reason ]]; then
+    printf '%s %s\n  %s\n' "${commit:0:9}" "$subject" "$reason"
+    failed=1
+  fi
+done < <(git log --no-merges --format='%H %s' "${ranges[@]}")
+
+if ((failed)); then
+  printf '\nA pushed subject stays as it is. Fix it for the release notes with a line in %s:\n' "$overrides"
+  printf '  <commit> <replacement subject>   or   <commit> -   (leave it out of the notes)\n'
+  exit 1
+fi
