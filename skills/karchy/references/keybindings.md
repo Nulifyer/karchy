@@ -42,7 +42,7 @@ Pick free keys. If the user wants keys that are taken, ask which they mean: `--r
 ## Change
 
 ```sh
-karchy-settings-keybindings set "Terminal" "SUPER + T"                       # move an action to other keys
+karchy-settings-keybindings set "Terminal" "SUPER + ALT + RETURN"            # move an action to other keys
 karchy-settings-keybindings set "Power menu" "SUPER + F12" --from "SUPER + ESCAPE"   # an action with several bindings: say which
 karchy-settings-keybindings add "SUPER + SHIFT + R" --command "footclient ssh my-server" --description "SSH to my server"
 karchy-settings-keybindings add "SUPER + SHIFT + SPACE" --action "Menu"      # one more binding for an existing action
