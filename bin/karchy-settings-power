@@ -217,7 +217,7 @@ profile_in_use() {
 # seconds, 0 for never (`dim` counts back from when the screen turns off).
 # The screensaver's time is the source's own idle.<source>.screensaver; or a
 # shared idle.screensaver that is not karchy's 150, which was written by hand
-# for both sources; or karchy's own: never on battery (D-219), and plugged in
+# for both sources; or karchy's own: never on battery (D-220), and plugged in
 # 150 where something else happens on that source and never where nothing
 # does (D-176).
 # shell/plugins/services/idle/IdleModel.js `timeouts` and `screensaverSeconds`

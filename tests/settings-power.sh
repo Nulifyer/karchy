@@ -405,7 +405,7 @@ power set dim.ac 120 >/dev/null
 is "one source set apart from a shared time by hand" "$(value dim.battery)/$(value dim.ac)" 10/120
 jq 'del(.idle.dim)' "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"
 
-# The screensaver, for each source (D-176, D-219): never on battery; plugged
+# The screensaver, for each source (D-176, D-220): never on battery; plugged
 # in karchy's 150 seconds where something else happens, never where nothing
 # does.
 edit_shell() { jq "$1" "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"; }

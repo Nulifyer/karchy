@@ -55,7 +55,7 @@ function timeouts(config, onBattery, defaults) {
 //   where nothing does: with the screen never turning off, the session never
 //   locking and the computer never sleeping, the page says nothing happens
 //   when the computer is left alone, and then nothing does. Never on
-//   battery: an animation there only uses the battery up (D-219).
+//   battery: an animation there only uses the battery up (D-220).
 // A shared time equal to karchy's is karchy's: saving shell.json drops a
 // value that repeats a default, so it could not be kept apart anyway.
 function screensaverSeconds(own, shared, karchys, karchysApplies) {

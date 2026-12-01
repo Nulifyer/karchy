@@ -35,7 +35,7 @@ eq([M.timeouts({}, true, fallback(true)).dim, M.timeouts({}, false, fallback(fal
 eq([M.timeouts(merged({ dim: 60 }), true, d).dim, M.timeouts(merged({ dim: 60 }), false, d).dim], [60, 0], "a shared idle.dim by hand: battery only, plugged in keeps never")
 eq(M.timeouts(merged({ ac: { dim: 10 } }), false, d).dim, 10, "idle.ac.dim turns it on plugged in")
 
-// The screensaver, per power source (D-176, D-219). On battery its default
+// The screensaver, per power source (D-176, D-220). On battery its default
 // is never. Plugged in it follows the other times: karchy's 150 seconds where
 // something else happens on that source, never where nothing does.
 const saver = (user, onBattery) => M.timeouts(merged(user), onBattery, d).screensaver
@@ -55,7 +55,7 @@ eq(saver({ battery: { screenOff: 0, lock: 0, suspend: 0 } }, false), 150, "one s
 // A choice in the row wins over the default, in both directions.
 eq(saver({ ac: { lock: 0, screenOff: 0, screensaver: 300 } }, false), 300, "chosen where nothing else happens: it starts")
 eq([saver({ ac: { screensaver: 0 } }, false), saver({ battery: { screensaver: 0 } }, false)], [0, 150], "Never chosen where something does: that source only")
-eq([saver({ battery: { screensaver: 150 } }, true), saver({ battery: { screensaver: 150, screenOff: 0, lock: 0, suspend: 0 } }, true)], [150, 150], "a time chosen on battery starts it there: a choice kept from before D-219 too")
+eq([saver({ battery: { screensaver: 150 } }, true), saver({ battery: { screensaver: 150, screenOff: 0, lock: 0, suspend: 0 } }, true)], [150, 150], "a time chosen on battery starts it there: a choice kept from before D-220 too")
 eq([saver({ battery: { screensaver: 600 } }, true), saver({ battery: { screensaver: 600 } }, false)], [600, 150], "a time of its own on battery")
 eq(saver({ ac: { screensaver: 150, lock: 0, screenOff: 0 } }, false), 150, "karchy's time, chosen: a choice like any other")
 eq(saver({ ac: { screensaver: "x" } }, false), 150, "junk falls back")
@@ -119,7 +119,7 @@ eq(M.retimed(P(reported, false), { screensaver: true }, ms(200)), { endScreensav
   "…and one already running ends")
 // Plugged in with a screensaver of its own and nothing else; the power fails.
 // On battery the screensaver is never by default, so one that runs ends
-// (D-219); with a time chosen there it stays.
+// (D-220); with a time chosen there it stays.
 eq(M.retimed(P({ ac: { lock: 0, screenOff: 0, screensaver: 150 } }, true), { screensaver: true }, ms(200)).endScreensaver, true,
   "on battery after a power cut: a running screensaver ends, the battery has none")
 eq(M.retimed(P({}, true), {}, ms(100)), { endScreensaver: false, screensaver: 0, dim: ms(170), screenOff: ms(200), lock: ms(200) },
