@@ -1,6 +1,6 @@
 ---
 name: karchy-podman
-description: Use on a karchy system that has karchy's Podman setup (package `karchy-podman`, Quick install › System › Podman) when running, building, stopping or debugging containers with rootless Podman, the `docker` command (podman-docker) or `docker compose` and `podman compose`, or when the task touches `DOCKER_HOST`, `podman.socket`, `$XDG_RUNTIME_DIR/podman/podman.sock`, `/etc/subuid` and `/etc/subgid`, GPU containers with the NVIDIA driver (`nvidia-container-toolkit`, `--device nvidia.com/gpu=all`), or adding and removing the setup (`karchy-feature-podman`). Do not use for the Containers window and the `karchy containers` command (use karchy-containers), for virtual machines (use karchy-vms), or to set up a rootful Docker daemon, which this setup replaces.
+description: Use on a karchy system with karchy's Podman setup when running, building or debugging containers with podman, docker or compose, or adding or removing that setup. Use karchy-containers for the Containers window.
 ---
 
 # karchy's Podman setup

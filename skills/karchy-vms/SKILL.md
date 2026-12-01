@@ -1,6 +1,6 @@
 ---
 name: karchy-vms
-description: Use on a karchy system when creating, starting, stopping, editing, snapshotting, deleting or debugging a virtual machine run by `karchy vm` (`karchy-vm`), or when the task touches `~/VMs/<name>/` (`vm.conf`, `disk.qcow2`, `vars.fd`, `tpm/`), a `karchy-vm-<name>.service` user unit, the sockets in `$XDG_RUNTIME_DIR/karchy-vm/`, a Windows 11 guest (TPM, Secure Boot), the SPICE viewer (`spicy`), `/dev/kvm`, the VMs bar panel or VMs window, or adding and removing the Virtual machines feature (`karchy-feature-vms`). Do not use for libvirt, virsh or virt-manager domains, for containers (use karchy-containers or karchy-podman), or for karchy itself installed as a guest inside a VM.
+description: Use on a karchy system for virtual machines run by `karchy vm`: creating, running, changing, snapshotting or debugging them, or anything under ~/VMs. Not for libvirt, virsh or virt-manager.
 ---
 
 # karchy virtual machines

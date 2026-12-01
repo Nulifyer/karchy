@@ -1,6 +1,6 @@
 ---
 name: karchy-containers
-description: Use on a karchy system when the task touches the Containers window or its launcher entry, the containers icon and panel in the bar, the `karchy containers` command (`karchy-containers`) and its JSON, or the question of which container engine (Podman or Docker) a karchy machine uses and why the window shows nothing. Also use to add or remove the Containers app (package `karchy-containers-app`, Quick install › karchy › Containers). Do not use for how karchy sets Podman up (`DOCKER_HOST`, `podman.socket`, subordinate IDs, GPU containers: use karchy-podman when that skill is present), or for virtual machines (use karchy-vms).
+description: Use on a karchy system for the Containers window, its bar panel, or the `karchy containers` command. Use karchy-podman to run, build or debug containers.
 ---
 
 # karchy's Containers app

@@ -1,6 +1,6 @@
 ---
 name: karchy-troubleshoot
-description: Use when something on a karchy system is broken, crashes, hangs, fails to boot or needs a bug report. Covers logs (journalctl, journalctl -t karchy-shell for the Quickshell shell, the Hyprland unit, ~/.local/state/karchy update, migration and Quick install logs, /var/log/pacman.log), core dumps (coredumpctl), boot failures, booting and restoring a snapshot (Limine Snapshots entries, snapper, limine-snapper-restore, karchy-snapshot-boot), hardware checks (karchy-hw-*, karchy-disk-health, karchy-secureboot), network diagnosis (karchy-network-status, karchy-network-dns, karchy-trusted-networks, nmcli), the karchy-restart-* commands, and reporting a bug to github.com/Nulifyer/karchy. Do not use to customize or configure a working system (karchy), or to change karchy's VPN (the user's to change).
+description: Use on a karchy system when something is broken: a crash, hang, failed update, boot failure, lost network or hardware fault, or when reporting a karchy bug. Use karchy to change a working system.
 ---
 
 # karchy-troubleshoot
