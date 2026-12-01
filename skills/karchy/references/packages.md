@@ -4,7 +4,8 @@ Read this before you install, remove or update software, change the release chan
 
 ## Where software comes from
 
-- Install software with pacman from the configured repositories: Arch, `[cachyos]`, `[omarchy]` and `[karchy]`.
+- Install software with pacman from the configured repositories: `[karchy]`, `[cachyos]`, Arch and `[omarchy]`.
+- `[karchy]` is the first repository in `/etc/pacman.conf`, because pacman takes a package from the first repository that has its name, and karchy's Hyprland must win over CachyOS's and Arch's for the window titlebars to load. Adding a repository is a system-level change: put it below `[karchy]`. Do not install `hyprland` from another repository or the AUR (`hyprland-git` and the like): it replaces karchy's build, and the titlebars stop loading.
 - Use paru for an AUR package only when no configured repository carries the software.
 - Do not use `curl | bash` installers, mise, or Flatpak for system software. Do not suggest them as the first choice.
 - Never run `pacman -Sy <package>` alone. A refresh without the full upgrade is a partial upgrade. Use `karchy update`, or `pacman -S` against the databases already synced.
