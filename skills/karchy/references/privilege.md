@@ -52,7 +52,7 @@ These run `sudo` themselves and expect a terminal:
 
 - `karchy update`: asks for the password once and keeps it for the run.
 - `karchy pkg add <packages...>`, `karchy pkg install`, `karchy pkg aur-install`, `karchy pkg remove`, `karchy pkg drop`.
-- `karchy channel set <stable|rc|nightly>`.
+- `karchy channel set <stable|nightly>`.
 - `karchy-setup-security-*` and `karchy-remove-security-*` (SSH server, fingerprint, FIDO2).
 - `karchy-disk-keep` (it writes `/etc/fstab`). `karchy-mount-keep` uses the helper above instead, so a standard user can keep a share with an administrator's approval.
 - `karchy-secureboot`.

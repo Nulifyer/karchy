@@ -124,11 +124,12 @@ karchy's own packages come from one channel. The rest of the system is the same 
 
 | Channel | What you get |
 | --- | --- |
-| stable | Releases |
-| rc | Release candidates as well as releases |
+| stable | Releases: each change a week after it reached nightly, unless something found on nightly holds it back |
 | nightly | Every change, once its automatic checks pass |
 
-Change the channel in the Updates window, or with `karchy channel set <stable|rc|nightly>`. `karchy channel` shows the current one. Moving to an older channel installs that channel's versions, even though they are older.
+Change the channel in the Updates window, or with `karchy channel set <stable|nightly>`. `karchy channel` shows the current one. Moving from nightly to stable installs stable's versions, even though they are older.
+
+A computer installed on the rc channel, which karchy no longer has, moves to stable by itself with its next update once stable has a release.
 
 ## Look and themes
 

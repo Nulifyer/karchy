@@ -1,13 +1,15 @@
 #!/bin/bash
 
-# karchy:summary=Show or change the karchy release channel: stable, rc or nightly (D-61)
-# karchy:args=[status | available | set <stable|rc|nightly>]
-# karchy:examples=karchy channel | karchy channel set rc
+# karchy:summary=Show or change the karchy release channel: stable or nightly (D-61, D-228)
+# karchy:args=[status | available | set <stable|nightly>]
+# karchy:examples=karchy channel | karchy channel set nightly
 
 # karchy's own packages come from the [karchy] repository of one channel:
-#   stable   releases (3.0.0)
-#   rc       release candidates and releases (3.1.0-rc.1, 3.0.0)
-#   nightly  builds of main, newest first (3.0.0.r12.gabc1234)
+#   stable   what nightly held a week before, as releases (3.0.1)
+#   nightly  every change to main once its checks pass (3.0.1.r12.gabc1234)
+# The rc channel is retired: a computer still on it shows rc here until
+# its next update after stable's first release moves it to stable
+# (migrations/machine/*-rc-moves-to-stable.sh); it can't be chosen.
 # /etc/pacman.d/karchy-server names the channel's repository; everything else
 # (Arch, CachyOS, AUR) updates through pacman and paru as always.
 #
@@ -18,7 +20,7 @@
 set -Eeuo pipefail
 
 SERVER_FILE=/etc/pacman.d/karchy-server
-CHANNELS="stable rc nightly"
+CHANNELS="stable nightly"
 
 current_channel() {
   sed -n 's/^# channel=//p' "$SERVER_FILE" 2>/dev/null | head -n 1
@@ -72,7 +74,7 @@ apply() {
   trap restore ERR
 
   tmp=$(mktemp "$SERVER_FILE.XXXXXX")
-  printf '# karchy release channel (D-61). Change it with: karchy channel set <stable|rc|nightly>\n# channel=%s\nServer = %s/repo-%s\n' \
+  printf '# karchy release channel (D-61). Change it with: karchy channel set <stable|nightly>\n# channel=%s\nServer = %s/repo-%s\n' \
     "$channel" "$base" "$channel" >"$tmp"
   chmod 644 "$tmp"
   mv "$tmp" "$SERVER_FILE"
@@ -100,7 +102,7 @@ case "${1:-status}" in
   available) available ;;
   set)
     channel=${2:-}
-    [[ " $CHANNELS " == *" $channel "* ]] || { echo "Usage: karchy-channel set <stable|rc|nightly>" >&2; exit 1; }
+    [[ " $CHANNELS " == *" $channel "* ]] || { echo "Usage: karchy-channel set <stable|nightly>" >&2; exit 1; }
     if [[ $(current_channel) == "$channel" ]]; then
       echo "Already on the $channel channel; making sure karchy's packages match it."
     else

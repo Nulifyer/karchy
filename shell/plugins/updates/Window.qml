@@ -813,7 +813,7 @@ Item {
             subtitle: (Model.channelText[root.channel] ? Model.channelText[root.channel] + ". " : "")
               + "Only karchy's own parts follow the channel; Arch, CachyOS and AUR packages update as usual."
             ButtonGroup {
-              options: root.channels.length > 0 ? root.channels : [root.channel]
+              options: Model.channelOptions(root.channels, root.channel)
               value: root.channel
               // The group keeps showing the channel in use until a switch succeeds.
               onChanged: function(value) { root.askSwitch(value) }

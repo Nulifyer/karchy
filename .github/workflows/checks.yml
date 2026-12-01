@@ -60,6 +60,8 @@ jobs:
         run: tests/release-notes.sh
       - name: stable follows nightly a week later, its gate and the veto (D-228)
         run: tests/promote.sh
+      - name: A computer on the retired rc channel moves to stable (D-228)
+        run: tests/rc-moves-to-stable.sh
       - name: The CI clock and its watchdog (D-225)
         run: |
           tests/ci-clock.sh .

@@ -102,9 +102,17 @@ function ago(iso, now, shortDate) {
 }
 
 var channelText = {
-  stable: "Releases",
-  rc: "Release candidates, a few days ahead of releases",
+  stable: "Releases, each change a week after nightly",
+  // Retired (D-228): shown only on a computer still on it.
+  rc: "Retired. This computer moves to stable at its next update once stable has a release",
   nightly: "Every change to karchy's main branch, for testing"
+}
+
+// The choices: the channels with a release, and the one in use when it
+// isn't among them (rc, retired), so the group always shows it.
+function channelOptions(channels, current) {
+  if (channels.length === 0) return current ? [current] : []
+  return current && channels.indexOf(current) < 0 ? channels.concat([current]) : channels
 }
 
 // The switch question: what it installs, and that it can go back in time.

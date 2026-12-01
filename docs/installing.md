@@ -59,7 +59,7 @@ The installer asks these questions in order. Nothing is written to a disk while 
 | Name and email | Used to set up git. |
 | Computer name | The name the computer has on the network. |
 | Timezone | |
-| Release channel | Where karchy's own updates come from. **stable** gets releases, **rc** also gets release candidates, **nightly** gets every change. Only channels that have a release are offered. You can change it later. |
+| Release channel | Where karchy's own updates come from. **stable** gets each change a week after nightly, **nightly** gets every change. Only channels that have a release are offered. You can change it later. |
 | Secure Boot | Asked only when the firmware is in Setup Mode. See [Secure Boot](#secure-boot). |
 | Deduplication (bees) | On by default. It stores identical data once, in idle time. |
 
@@ -194,7 +194,7 @@ Those five are required. The optional ones:
 | `KARCHY_FULL_NAME`, `KARCHY_EMAIL` | for git | none |
 | `KARCHY_ENCRYPT` | `encrypted`, or `login` for no encryption | `encrypted` |
 | `KARCHY_ENCRYPT_DISKS` | other internal disks to erase and encrypt, separated by spaces: `"/dev/sdb /dev/nvme1n1"`. Needs `KARCHY_ENCRYPT=encrypted` | none |
-| `KARCHY_CHANNEL` | `stable`, `rc` or `nightly` | `stable` |
+| `KARCHY_CHANNEL` | `stable` or `nightly` | `stable` |
 | `KARCHY_SECUREBOOT` | `auto` sets it up when the firmware is in Setup Mode; `yes`; `no` | `auto` |
 | `KARCHY_BEES` | `yes` or `no` | `yes` |
 | `KARCHY_CACHYOS_LEVEL` | `generic` skips CachyOS's CPU-tuned packages; otherwise the installer picks `v3`, `v4` or `znver4` from the CPU | from the CPU |

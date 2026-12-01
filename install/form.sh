@@ -260,7 +260,7 @@ form_run() {
   # none, and installing from it would fail after the disk is erased.
   local -a channels=()
   local channel header="Release channel for karchy's own updates (Settings can change it later)"
-  for channel in stable rc nightly; do
+  for channel in stable nightly; do
     channel_published "$channel" && channels+=("$channel")
   done
   ((${#channels[@]} > 0)) || die "karchy's package repositories at $KARCHY_REPO_SERVER can't be reached; nothing was changed. Check the network and run karchy-install again."
@@ -344,7 +344,7 @@ form_load() {
     die "KARCHY_KEYRING_KEY_FILE can't be used with KARCHY_ENCRYPT=login: there the keyring opens with the sign-in password, not with a key; nothing was changed."
   # dev: a local packaging/build, for VM tests only.
   KARCHY_CHANNEL=${KARCHY_CHANNEL:-stable}
-  [[ $KARCHY_CHANNEL =~ ^(stable|rc|nightly|dev)$ ]] || die "KARCHY_CHANNEL must be stable, rc or nightly"
+  [[ $KARCHY_CHANNEL =~ ^(stable|nightly|dev)$ ]] || die "KARCHY_CHANNEL must be stable or nightly"
   channel_published "$KARCHY_CHANNEL" ||
     die "The $KARCHY_CHANNEL channel has no release at $KARCHY_REPO_SERVER/repo-$KARCHY_CHANNEL (or it can't be reached); nothing was changed. Set KARCHY_CHANNEL to a channel with a release."
   # auto: set up Secure Boot when the firmware is in Setup Mode.

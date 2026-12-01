@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, count: count }")()
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, count: count, channelOptions: channelOptions }")()
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -109,4 +109,9 @@ assert.ok(M.held(heldPlan).message.startsWith("2 packages stay as they are"))
 assert.strictEqual(M.count(heldPlan), 1)
 assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "" })
 assert.deepStrictEqual(M.held(null), { packages: [], message: "" })
+// The channel choices: a computer on the retired rc keeps it shown (D-228).
+assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "rc"), ["stable", "nightly", "rc"])
+assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "nightly"), ["stable", "nightly"])
+assert.deepStrictEqual(M.channelOptions([], "rc"), ["rc"])
+assert.deepStrictEqual(M.channelOptions([], ""), [])
 console.log("updates model ok")

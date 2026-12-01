@@ -35,7 +35,7 @@ system is updated, never reinstalled.
 - **Quick install.** About 550 apps, fonts and optional features, installed
   from one window.
 - **Updates.** One command or one button updates the whole system, with a
-  snapshot before and after. Packages are signed, and you pick a stable, rc or
+  snapshot before and after. Packages are signed, and you pick the stable or
   nightly channel.
 - **The system.** btrfs with snapshots you can boot from the boot menu. Disk
   encryption and a firewall are on by default, and Secure Boot is supported.

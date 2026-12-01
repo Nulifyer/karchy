@@ -224,7 +224,7 @@ base_add_repos() {
   # The channel's server lives in its own file, which karchy-channel rewrites.
   local server_file
   server_file="$(dirname "$conf")/pacman.d/karchy-server"
-  printf '# karchy release channel (D-61). Change it with: karchy channel set <stable|rc|nightly>\n# channel=%s\nServer = %s/repo-%s\n' \
+  printf '# karchy release channel (D-61). Change it with: karchy channel set <stable|nightly>\n# channel=%s\nServer = %s/repo-%s\n' \
     "$KARCHY_CHANNEL" "$KARCHY_REPO_SERVER" "$KARCHY_CHANNEL" >"$server_file"
   if ! grep -q '^\[karchy\]' "$conf"; then
     printf '\n# karchy (D-51): karchy'"'"'s own packages, built from Nulifyer/karchy.\n[karchy]\nSigLevel = %s\nInclude = /etc/pacman.d/karchy-server\n' \
