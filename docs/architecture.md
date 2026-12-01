@@ -71,6 +71,15 @@ There is no sync. `vendor/upstream.tsv` lists, for each karchy file taken from O
 
 Omarchy's 23 themes (about 80 MB, mostly wallpapers) are committed under `themes/`, alongside karchy's `nulifyer` (D-42). They ship as `karchy-themes`, which changes rarely, so desktop updates don't download them again.
 
+## Shell processes (D-211)
+
+The shell is two Quickshell processes on one config folder (`shell/`), both with the app id `karchy-shell`:
+
+- `shell/shell.qml`, started by Hyprland through `karchy-launch-shell`: the bar, the menu, panels, notifications, the lock screen, Settings and every other plugin. A crash relaunches it (Quickshell's crash handler, and `karchy-launch-shell`'s supervision).
+- `shell/files.qml`, the user unit `karchy-files.service`: Files, the only plugin with native code of karchy's own (Karchy.Files). A crash there ends this process alone; systemd starts it again a second later (Quickshell's crash handler off) and it reopens the folders that were open, while the bar and the rest go on. Five crashes in a minute stop it; opening Files starts it again.
+
+A plugin whose manifest names another `"process"` isn't loaded by the shell. `karchy-shell` sends `karchy.files` and `karchy.drives` to the Files process; theme switches (`karchy-theme-set`) and `karchy-restart-shell` reach both. Each process loads its own copy of `Commons` and `Ui`.
+
 ## Shell design foundations
 
 The shell's shared look lives in `shell/Commons`: `Color` owns color roles, `Style` owns sizes, spacing, type and control states, and `Border` turns them into border specs. Components in `shell/Ui` read those; plugins use the components and roles rather than picking colors of their own. The roles below are derived from each theme's `colors.toml`, so all themes get them without per-theme files.
