@@ -436,6 +436,7 @@
   "themeSync.disabled": "Herdr theme sync disabled",
   "themeSync.enabled": "Herdr theme sync enabled",
   "time.now": "%1  ·  %2  ·  Week %3",
+  "timezone.automatic": "The time zone is set automatically. To choose one, turn that off in Settings › Date & time.",
   "timezone.changed": "Timezone is now set to %1",
   "timezone.failed": "The timezone wasn't changed to %1",
   "timezone.setTitle": "Set timezone",

@@ -1,21 +1,33 @@
 #!/bin/bash
 
-# karchy:summary=Read and change the timezone, automatic time and the bar clock's format (Settings › Date & time)
-# karchy:args=status | timezones | timezone <Area/City> | ntp on|off | sync | clock <format>
+# karchy:summary=Read and change the time zone, automatic time zone, automatic time and the bar clock's format (Settings › Date & time)
+# karchy:args=status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format>
 # karchy:hidden=true
 
 # No terminal and no sudo: the system changes go to systemd over D-Bus with
 # interactive authorization, so the shell's password dialog asks (timedatectl
-# and systemctl only allow that from a terminal, hence busctl). The clock's
-# format is the bar widget's own setting in shell.json, through karchy-bar.
+# and systemctl only allow that from a terminal, hence busctl). "Set time zone
+# automatically" is the root helper /usr/lib/karchy/auto-timezone's, through
+# pkexec, which asks the same way. The clock's format is the bar widget's own
+# setting in shell.json, through karchy-bar.
 #
-#   status             JSON: timezone, ntp (automatic time is on), synced (the
+#   status             JSON: timezone, autoTimezone ("Set time zone
+#                      automatically" is on), autoTimezoneFailed (it is on
+#                      and its last lookup got no answer), ntp (automatic
+#                      time is on), synced (the
 #                      clock has been set from the network), lastSync (when a
 #                      time server last answered, in seconds since 1970; 0
 #                      for never), and clock (the bar clock's format, and
 #                      whether the bar is vertical)
 #   timezones          every timezone name, one per line
-#   timezone <name>    set the timezone; the Wi-Fi country follows it
+#   timezone <name>    set the timezone; the Wi-Fi country follows it.
+#                      Refused while the time zone is set automatically
+#   auto-timezone on|off
+#                      "Set time zone automatically" (off unless turned on):
+#                      on looks the time zone up now, from the public IP
+#                      address through tzupdate's web services, and again
+#                      after each network change; off leaves the time zone
+#                      as it is
 #   ntp on|off         turn automatic time on or off
 #   sync               set the clock from the network now (restarts
 #                      systemd-timesyncd and waits for a server's answer)
@@ -33,7 +45,7 @@ fail() {
 }
 
 usage() {
-  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | ntp on|off | sync | clock <format>"
+  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format>"
 }
 
 property() { timedatectl show -p "$1" --value 2>/dev/null; }
@@ -46,19 +58,29 @@ bar_vertical() {
 # When systemd-timesyncd last set the clock from a server, with the fraction.
 sync_stamp() { stat -c %.9Y /run/systemd/timesync/synchronized 2>/dev/null || echo 0; }
 
+AUTO_TIMEZONE=/usr/lib/karchy/auto-timezone
+
+# "on" or "off", then how the last lookup went (the helper's `status`).
+auto_timezone() { "$AUTO_TIMEZONE" status 2>/dev/null || echo off; }
+
 clock_key() { bar_vertical && echo verticalFormat || echo format; }
 
 status() {
-  local vertical=false
+  local vertical=false auto
   bar_vertical && vertical=true
+  auto=$(auto_timezone)
   jq -n \
     --arg timezone "$(property Timezone)" \
+    --arg auto "$auto" \
     --arg ntp "$(property NTP)" \
     --arg synced "$(property NTPSynchronized)" \
     --arg lastSync "$(sync_stamp)" \
     --arg format "$(karchy-bar get karchy.clock "$(clock_key)" 2>/dev/null)" \
     --argjson vertical "$vertical" \
-    '{timezone: $timezone, ntp: ($ntp == "yes"), synced: ($synced == "yes"),
+    '{timezone: $timezone,
+      autoTimezone: ($auto | startswith("on")),
+      autoTimezoneFailed: ($auto == "on\nfailed"),
+      ntp: ($ntp == "yes"), synced: ($synced == "yes"),
       lastSync: ($lastSync | tonumber | floor),
       clock: {format: $format, vertical: $vertical}}'
 }
@@ -96,6 +118,8 @@ case "${1:-}" in
     # would count as a failure.)
     zones=$(timedatectl list-timezones)
     grep -qxF -- "$2" <<<"$zones" || fail "\"$2\" is not a timezone. See: karchy-settings-datetime timezones"
+    [[ $(auto_timezone) != on* || $(property Timezone) == "$2" ]] ||
+      fail "The time zone is set automatically. To choose one, turn that off: karchy-settings-datetime auto-timezone off"
     if [[ $(property Timezone) != "$2" ]]; then
       timedate SetTimezone sb "$2" true
       # The Wi-Fi country follows the timezone (karchy-settings). A path unit on
@@ -104,6 +128,22 @@ case "${1:-}" in
       systemctl start --no-block karchy-wifi-regdomain.service 2>/dev/null || true
       karchy-shell -q karchy.clock refresh 2>/dev/null || true
     fi
+    status
+    ;;
+  auto-timezone)
+    (( $# == 2 )) || usage
+    [[ $2 == on || $2 == off ]] || usage
+    [[ -x $AUTO_TIMEZONE ]] || fail "$AUTO_TIMEZONE is missing; update karchy-settings"
+    # pkexec exits 126 when the password dialog is dismissed and 127 when the
+    # request is refused.
+    code=0
+    pkexec "$AUTO_TIMEZONE" "$2" >/dev/null || code=$?
+    case $code in
+      0) ;;
+      126 | 127) fail "Canceled." ;;
+      *) exit "$code" ;;
+    esac
+    karchy-shell -q karchy.clock refresh 2>/dev/null || true
     status
     ;;
   ntp)

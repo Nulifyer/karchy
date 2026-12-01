@@ -1,0 +1,19 @@
+#!/bin/sh
+# karchy (D-219): with "Set time zone automatically" on, a network change
+# that leaves the internet reachable has the time zone looked up again
+# (/usr/lib/karchy/auto-timezone, through karchy-auto-timezone.service): a
+# network joined, or a VPN connected or disconnected, which changes the
+# public address the lookup goes by. Run outside the dispatcher, which runs
+# one script at a time; the unit waits out the burst of events one change
+# makes and looks up once.
+[ -e /etc/karchy/auto-timezone ] || exit 0
+[ "$CONNECTIVITY_STATE" = FULL ] || exit 0
+# Links that never lead to the internet: this computer's own, and the
+# bridges of containers and virtual machines.
+case "$1" in
+  lo|docker*|br-*|veth*|virbr*|vnet*|podman*|cni*) exit 0 ;;
+esac
+case "$2" in
+  up|down|vpn-up|vpn-down|connectivity-change)
+    exec systemctl restart --no-block karchy-auto-timezone.service ;;
+esac

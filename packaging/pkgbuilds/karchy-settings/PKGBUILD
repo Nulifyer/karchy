@@ -24,7 +24,10 @@ depends=('sudo' 'pam' 'systemd' 'acl' 'rate-mirrors' 'pacman-contrib' 'iw' 'wire
   'oo7>=0.7.2' 'dbus' 'util-linux'
   # The disk-password screen (D-122): the mkinitcpio drop-in below names
   # Plymouth's hook, so the package must be there when an image is built.
-  'plymouth')
+  'plymouth'
+  # "Set time zone automatically" (D-219): tzupdate asks geolocation web
+  # services which time zone the public IP address is in. From [omarchy].
+  'tzupdate')
 backup=(
   'etc/sudoers.d/karchy'
   'etc/sudoers.d/karchy-theme-browser'
@@ -229,6 +232,17 @@ package() {
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system" wifi/karchy-wifi-regdomain.service
   # ...and the timezone menu may restart it without a password.
   install -Dm644 polkit/rules.d/50-karchy-wifi-regdomain.rules "$pkgdir/usr/share/polkit-1/rules.d/50-karchy-wifi-regdomain.rules"
+  # "Set time zone automatically" (D-219, off unless turned on in Settings ›
+  # Date & time): the root helper that keeps the choice
+  # (/etc/karchy/auto-timezone) and looks the time zone up, its polkit action
+  # (an administrator's password, as for the time zone), the unit that runs a
+  # lookup, and the dispatcher hook that starts it after a network change.
+  install -Dm755 datetime/auto-timezone "$pkgdir/usr/lib/karchy/auto-timezone"
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" datetime/karchy-auto-timezone.service
+  install -Dm644 polkit/actions/org.karchy.auto-timezone.policy \
+    "$pkgdir/usr/share/polkit-1/actions/org.karchy.auto-timezone.policy"
+  install -Dm755 NetworkManager/dispatcher.d/92-karchy-auto-timezone \
+    "$pkgdir/usr/lib/NetworkManager/dispatcher.d/92-karchy-auto-timezone"
   # Settings › Power: the root helper that writes the lid and hibernate-delay
   # drop-ins (/etc/systemd/{logind,sleep}.conf.d/60-karchy-settings.conf), its
   # polkit action, and the rule that spares the person at the computer the

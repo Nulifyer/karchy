@@ -1,0 +1,18 @@
+# karchy: "Set time zone automatically" (D-219). Started by the NetworkManager
+# dispatcher hook 92-karchy-auto-timezone when a network has reached the
+# internet, and only while the choice is on. The hook restarts it, so the
+# pause below begins again with each event: several events of one network
+# change (the link, the VPN's tunnel, the connectivity check) make one
+# lookup, a few seconds after the last of them.
+[Unit]
+Description=Set the time zone from the network's location
+ConditionPathExists=/etc/karchy/auto-timezone
+
+[Service]
+Type=oneshot
+ExecStartPre=/usr/bin/sleep 3
+ExecStart=/usr/lib/karchy/auto-timezone update
+TimeoutStartSec=30
+ProtectHome=yes
+PrivateTmp=yes
+ProtectSystem=full

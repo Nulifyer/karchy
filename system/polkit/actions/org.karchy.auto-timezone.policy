@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Settings › Date & time's "Set time zone automatically" (D-219).
+  karchy-settings-datetime runs /usr/lib/karchy/auto-timezone on|off through
+  pkexec, which picks this action by the exec.path below. It asks for an
+  administrator's password, as changing the time zone does
+  (org.freedesktop.timedate1.set-timezone), and no rule waives it: turning it
+  on has the computer tell a web service its public IP address.
+-->
+<policyconfig>
+  <vendor>karchy</vendor>
+  <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
+
+  <action id="org.karchy.auto-timezone">
+    <description>Set the time zone automatically</description>
+    <message>Change whether this computer sets its time zone from the network's location.</message>
+    <icon_name>preferences-system-time</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/auto-timezone</annotate>
+  </action>
+</policyconfig>

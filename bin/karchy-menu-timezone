@@ -8,6 +8,13 @@
 # Time has the same choice). The change itself is karchy-settings-datetime's:
 # no terminal and no sudo, the shell's password dialog asks.
 
+# While the time zone is set automatically there is nothing to choose, as
+# the page's own choice is switched off then.
+if [[ $(karchy-settings-datetime status | jq -r .autoTimezone) == true ]]; then
+  karchy-notification-send -g timezone "$(karchy-i18n timezone.automatic)"
+  exit 0
+fi
+
 current=$(timedatectl show -p Timezone --value 2>/dev/null || true)
 timezone=$(karchy-settings-datetime timezones | karchy-menu-select "$(karchy-i18n timezone.setTitle)" -- --width 520 --maxheight 520 ${current:+--selected "$current"}) || exit 0
 [[ -n $timezone ]] || exit 0

@@ -1,0 +1,143 @@
+#!/bin/bash
+
+# karchy: "Set time zone automatically" (Settings › Date & time, D-219).
+# Installed as /usr/lib/karchy/auto-timezone and run as
+#   /usr/lib/karchy/auto-timezone status
+#   pkexec /usr/lib/karchy/auto-timezone on|off
+# by karchy-settings-datetime (polkit action org.karchy.auto-timezone, an
+# administrator's password, as for the time zone itself), and as
+#   /usr/lib/karchy/auto-timezone update
+# by karchy-auto-timezone.service, which the NetworkManager dispatcher hook
+# 92-karchy-auto-timezone starts when the network changed and the internet
+# is reached.
+#
+#   status   "on" or "off", and on a second line how the last lookup since
+#            the computer started went: "ok <Area/City>", "failed" or nothing.
+#            Needs no root
+#   on       keep the choice and look the time zone up once, now
+#   off      forget the choice; the time zone stays as it is
+#   update   look the time zone up and set it, when the choice is on
+#
+# The choice is the file /etc/karchy/auto-timezone: there, it is on. It is
+# off on every computer until someone turns it on, because a lookup tells a
+# web service this computer's public IP address.
+#
+# A lookup is tzupdate asking its geolocation web services (over HTTPS) which
+# time zone the public IP address is in. It runs as "nobody", with a short
+# timeout, and only prints a name; this helper sets a name the tz database
+# has, through timedated, and has the Wi-Fi country follow it as a time zone
+# chosen by hand does. Behind a VPN the public address is the VPN server's,
+# so the time zone is the server's. A lookup that gets no answer (no
+# internet, the VPN's kill switch closed) changes nothing.
+#
+# Exit status: 0 done (a lookup without an answer is done too: the result
+# says so); 64 not a request this takes; 77 not root.
+#
+# Threat reasoning. `on` and `off` ask for an administrator's password
+# (auth_admin_keep; no rule waives it). Assume the caller is any program in
+# the session, and that a geolocation service or the network may answer
+# anything.
+# - Input is argv only: one verb from the fixed list. Nothing of the caller's
+#   is read, sourced or evaluated.
+# - The lookup runs without root (setpriv to nobody, no groups, no new
+#   privileges) and its answer is used only as a time zone name: at most 64
+#   characters of letters, digits, "_", "+", "-" and "/" with no "." in it,
+#   naming a regular file under /usr/share/zoneinfo. Anything else counts as
+#   no answer. The worst a false answer does is set a wrong time zone, which
+#   turning the switch off and choosing one puts right.
+# - Files written: /etc/karchy/auto-timezone (empty) and
+#   /run/karchy/auto-timezone (the last result), fixed names in root-owned
+#   folders, replaced by rename. Only packaged programs are run, from a fixed
+#   PATH.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+cd / || exit 1
+
+CHOICE=/etc/karchy/auto-timezone
+RESULT=/run/karchy/auto-timezone
+ZONEINFO=/usr/share/zoneinfo
+# Seconds tzupdate waits for its services, and the whole lookup's limit.
+ANSWER_WITHIN=5
+GIVE_UP_AFTER=10
+
+fail() {
+  echo "$1" >&2
+  exit "${2:-1}"
+}
+
+need_root() {
+  ((EUID == 0)) || fail "This must run as root, through pkexec." 77
+}
+
+record() {
+  local tmp
+  install -d -m 755 "${RESULT%/*}"
+  tmp=$(mktemp "$RESULT.XXXXXX") || return 0
+  if ! { echo "$1" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$RESULT"; }; then
+    rm -f "$tmp"
+  fi
+}
+
+# The time zone of this computer's public address, or nothing.
+lookup() {
+  local zone
+  zone=$(timeout "$GIVE_UP_AFTER" setpriv --reuid=nobody --regid=nobody --clear-groups --no-new-privs \
+    tzupdate --print-only --timeout "$ANSWER_WITHIN" 2>/dev/null </dev/null | head -n 1) || true
+  ((${#zone} >= 1 && ${#zone} <= 64)) || return 1
+  [[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || return 1
+  [[ -f $ZONEINFO/$zone ]] || return 1
+  echo "$zone"
+}
+
+update() {
+  local zone current
+  [[ -e $CHOICE ]] || return 0
+  if ! zone=$(lookup); then
+    record failed
+    return 0
+  fi
+  current=$(timedatectl show -p Timezone --value 2>/dev/null) || current=""
+  if [[ $zone != "$current" ]]; then
+    if ! timedatectl set-timezone -- "$zone" 2>/dev/null; then
+      record failed
+      return 0
+    fi
+    # The Wi-Fi country follows the time zone, as after a change by hand.
+    systemctl start --no-block karchy-wifi-regdomain.service 2>/dev/null || true
+  fi
+  record "ok $zone"
+}
+
+(($# == 1)) || fail "Usage: auto-timezone status|on|off|update" 64
+case $1 in
+  status)
+    if [[ -e $CHOICE ]]; then
+      echo on
+      [[ -r $RESULT ]] && head -n 1 "$RESULT"
+    else
+      echo off
+    fi
+    exit 0
+    ;;
+  on)
+    need_root
+    install -d -m 755 "${CHOICE%/*}" || fail "The choice couldn't be saved."
+    { : >"$CHOICE" && chmod 644 "$CHOICE"; } || fail "The choice couldn't be saved."
+    update
+    ;;
+  off)
+    need_root
+    rm -f "$CHOICE" "$RESULT" || fail "The choice couldn't be saved."
+    # A lookup a network change has just asked for is called off.
+    systemctl stop --no-block karchy-auto-timezone.service 2>/dev/null || true
+    ;;
+  update)
+    need_root
+    update
+    ;;
+  *) fail "Usage: auto-timezone status|on|off|update" 64 ;;
+esac
