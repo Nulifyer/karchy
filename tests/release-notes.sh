@@ -1,7 +1,7 @@
 #!/bin/bash
 # tools/release-notes on a made-up history with rc, stable and fast-fix tags:
 # which release the notes start from, New and Fixed from feat and fix
-# subjects, area names, a moved Hyprland pin as one line, a fast fix the
+# subjects, area names, a fast fix the
 # previous release already carries left out, overrides, unfinished wording
 # kept off the page, and the Full Changelog link.
 # Usage: tests/release-notes.sh [repo root]
@@ -16,8 +16,6 @@ check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failure
 cd "$tmp" || exit 1
 git init -q -b main . && git config user.name t && git config user.email t@t
 change() { echo "$RANDOM $1" >>"${2:-file}"; git add -A; git commit -q -m "$1"; git rev-parse HEAD; }
-pkgbuild=packaging/pkgbuilds/hyprland/PKGBUILD
-mkdir -p "${pkgbuild%/*}" && echo "pkgver=0.57.2" >"$pkgbuild"
 
 change "Area: an old subject" >/dev/null
 change "feat(quick-install): every installed app shows Installed" >/dev/null
@@ -25,8 +23,7 @@ git tag -a v0.1.0-rc.1 -m rc1
 change "fix(updates): the hold names the library" >/dev/null
 change "docs: how releases work" >/dev/null
 change "feat(vpn): split tunnelling is planned" >/dev/null
-sed -i 's/0.57.2/0.58.0/' "$pkgbuild"
-change "feat(hyprland): Hyprland 0.58.0" >/dev/null
+change "feat(titlebars): window titlebars support Hyprland 0.58" >/dev/null
 change "feat(settings): text size is a slider" >/dev/null
 change "fix(ui): a slider takes Page Up" >/dev/null
 git tag -a v0.1.0-rc.2 -m rc2
@@ -34,8 +31,8 @@ git tag -a v0.1.0-rc.2 -m rc2
 out=$("$tool" --repo o/k v0.1.0-rc.2 2>"$tmp/err")
 check "rc notes start at the rc before" "$out" "## New
 
-- Hyprland 0.58.0
 - Settings: text size is a slider
+- Titlebars: window titlebars support Hyprland 0.58
 
 ## Fixed
 
@@ -49,7 +46,6 @@ check "unfinished wording is named, not shipped" "$(cat "$tmp/err")" \
 out=$("$tool" v0.1.0-rc.1 2>/dev/null)
 check "the first release covers the whole history" "$out" "## New
 
-- Hyprland 0.57.2
 - Quick install: every installed app shows Installed"
 
 # The first stable, then a fast fix on top of it, while main goes on.
@@ -64,7 +60,7 @@ change "fix(power): the dimmed level stays" >/dev/null
 git tag -a v0.2.0-rc.1 -m rc
 
 out=$("$tool" v0.1.0 2>/dev/null)
-check "stable notes start at the stable before (none: everything, the pin once)" "$(grep -c '^- ' <<<"$out"):$(grep -c Hyprland <<<"$out")" 5:1
+check "stable notes start at the stable before (none: everything)" "$(grep -c '^- ' <<<"$out"):$(grep -c Hyprland <<<"$out")" 5:1
 out=$("$tool" v0.1.1 2>/dev/null)
 check "a stable patch lists its fix" "$out" "## Fixed
 
@@ -87,8 +83,8 @@ mkdir -p .github
 out=$("$tool" v0.1.0-rc.2 2>"$tmp/err")
 check "overrides replace and drop" "$out" "## New
 
-- Hyprland 0.58.0
 - Settings: text size is a slider
+- Titlebars: window titlebars support Hyprland 0.58
 - VPN: split tunnelling for chosen apps
 
 ## Fixed

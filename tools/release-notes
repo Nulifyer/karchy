@@ -17,8 +17,7 @@
 #
 # New: the feat subjects. Fixed: the fix subjects. The scope becomes the area's
 # name (quick-install: Quick install). Other types (docs, test, build,
-# refactor, chore, ci) are left out. A moved Hyprland pin is one line,
-# "Hyprland X.Y.Z". Commits whose change the previous release already
+# refactor, chore, ci) are left out. Commits whose change the previous release already
 # carries (a fast fix cherry-picked onto it) are left out. A line that still
 # has unfinished wording (tools/commit-subjects --wording) is left out too,
 # and named on stderr: the notes never ship it.
@@ -27,7 +26,6 @@ set -euo pipefail
 
 TOOLS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 RELEASE='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$'
-HYPRLAND_PKGBUILD=packaging/pkgbuilds/hyprland/PKGBUILD
 
 die() {
   echo "release-notes: $*" >&2
@@ -93,20 +91,12 @@ area() {
   printf '%s' "${word^}"
 }
 
-pin() {
-  git show "$1:$HYPRLAND_PKGBUILD" 2>/dev/null | sed -n 's/^pkgver=//p'
-}
-
 new=() fixed=()
-hyprland=""
 if [[ -n $previous ]]; then
   range=(--cherry-pick --right-only "$previous...$tag")
-  [[ $(pin "$previous") != "$(pin "$tag")" && -n $(pin "$tag") ]] && hyprland=$(pin "$tag")
 else
   range=("$tag")
-  hyprland=$(pin "$tag")
 fi
-[[ -z $hyprland ]] || new+=("Hyprland $hyprland")
 
 while IFS=' ' read -r commit subject; do
   [[ -n $commit ]] || continue
@@ -116,8 +106,6 @@ while IFS=' ' read -r commit subject; do
   fi
   [[ $subject =~ ^(feat|fix)(\(([^()]+)\))?!?:\ +(.+)$ ]] || continue
   type=${BASH_REMATCH[1]} scope=${BASH_REMATCH[3]} sentence=${BASH_REMATCH[4]}
-  # The pin's own commit: the "Hyprland X.Y.Z" line says it.
-  [[ -n $hyprland && $scope == hyprland && ${sentence,,} =~ ^hyprland\ [0-9] ]] && continue
   line=$sentence
   [[ -z $scope ]] || line="$(area "$scope"): $sentence"
   if [[ $type == feat ]]; then new+=("$line"); else fixed+=("$line"); fi

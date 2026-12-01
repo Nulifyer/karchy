@@ -102,6 +102,8 @@ jobs:
         run: tests/repo-first.sh
       - name: An update holds Hyprland at a series the titlebars don't support, and nothing else (D-227)
         run: tests/update-hold.sh
+      - name: Machines on karchy's Hyprland move to their distribution's, with the titlebars (D-227)
+        run: tests/hyprland-migration.sh
 
   mirrors:
     runs-on: ubuntu-latest
