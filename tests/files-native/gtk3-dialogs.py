@@ -92,7 +92,20 @@ start_stub()
 d = dialog("open")
 d.set_current_folder(DIR)
 grabbed = []
-GLib.timeout_add(60, lambda: grabbed.append(Gtk.grab_get_current() is not None) and False)
+asked_before = len([e for e in entries() if "request" in e])
+
+
+def sample_grab():
+    # Once Files has the request (the stand-in answers 150 ms later): the
+    # app's input is held then, not at some fixed moment that a busy
+    # machine may not have reached yet.
+    if len([e for e in entries() if "request" in e]) == asked_before:
+        return True
+    grabbed.append(Gtk.grab_get_current() is not None)
+    return False
+
+
+GLib.timeout_add(10, sample_grab)
 r = d.run()
 check("open: run returns the accept response", r == Gtk.ResponseType.ACCEPT, r)
 check("open: the chosen file", d.get_filename() == DIR + "/a.txt", d.get_filename())
