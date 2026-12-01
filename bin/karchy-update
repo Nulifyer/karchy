@@ -387,9 +387,13 @@ fi
 if ((${#held[@]} > 0)); then
   hold_args=(--ignore "$(IFS=,; echo "${held[*]}")")
   repo_updates=$(awk 'NR == FNR { held[$1]; next } !($1 in held)' <(printf '%s\n' "${held[@]}") - <<<"$repo_updates")
-  related=0
-  for name in "${held[@]}"; do [[ $name == hyprland ]] || related=$((related + 1)); done
-  held_line="Hyprland and $related related $( ((related == 1)) && echo package || echo packages) wait for karchy's rebuild"
+  # Said as what the update does, not as something karchy is behind on
+  # (AGENTS.md); the names are in the plan and behind the window's Details.
+  if ((${#held[@]} == 1)); then
+    held_line="1 package stays as it is, to keep Hyprland and its window titlebars matched"
+  else
+    held_line="${#held[@]} packages stay as they are, to keep Hyprland and its window titlebars matched"
+  fi
   if [[ -n $repo_updates || -n $aur_updates || ${#retire_remove[@]} -gt 0 ]]; then
     held_line+="; the rest is updated."
   else

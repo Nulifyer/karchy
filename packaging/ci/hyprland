@@ -26,7 +26,7 @@
 #       latest release, or X.Y.Z). If so, build it with the titlebars in a
 #       copy of this checkout (out/hyprland-<version>/) and say whether both
 #       build: one issue per release, "Hyprland X.Y.Z is ready for karchy" or
-#       "... doesn't build with karchy's titlebars yet", with the change to
+#       "Hyprland X.Y.Z needs a change for karchy's titlebars", with the change to
 #       make. Never moves the pin: a person does, in pkgbuilds/hyprland, with
 #       the titlebars' patch if it needed one. Locally:
 #         packaging/ci/hyprland upstream --version 0.58.0
@@ -260,7 +260,7 @@ cmd_upstream() {
     )"
   else
     result=broken
-    issue open "$title doesn't build with karchy's titlebars yet" "$(
+    issue open "$title needs a change for karchy's titlebars" "$(
       printf 'Hyprland %s is out (karchy pins %s). Building it with karchy'"'"'s PKGBUILD and then the titlebars plugin against it failed (run: %s). karchy stays on %s until this is fixed: the recipe (compare Arch'"'"'s for %s), or `karchy.patch` for a changed plugin API.\n\n' "$version" "$pin" "$run_url" "$pin" "$version"
       # shellcheck disable=SC2016  # backticks are Markdown here
       printf '```\n%s\n```\n' "$(grep -vE '^\s+[0-9]+ \||^\s+\|' "$log" | tail -n 120 | cut -c1-300)"

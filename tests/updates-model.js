@@ -87,9 +87,9 @@ assert.match(question, /"Restore this snapshot"/)
 // Packages held back for karchy's Hyprland (D-217): named, said in one line,
 // and not counted as changes; a plan from before D-217 has none.
 const heldPlan = { changes: [{ name: "firefox" }], held: { packages: ["hyprlock", "hyprutils"],
-  message: "Hyprland and 2 related packages wait for karchy's rebuild; the rest is updated." } }
+  message: "2 packages stay as they are, to keep Hyprland and its window titlebars matched; the rest is updated." } }
 assert.deepStrictEqual(M.held(heldPlan).packages, ["hyprlock", "hyprutils"])
-assert.ok(M.held(heldPlan).message.startsWith("Hyprland and 2 related packages wait"))
+assert.ok(M.held(heldPlan).message.startsWith("2 packages stay as they are"))
 assert.strictEqual(M.count(heldPlan), 1)
 assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "" })
 assert.deepStrictEqual(M.held(null), { packages: [], message: "" })
