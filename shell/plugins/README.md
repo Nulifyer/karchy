@@ -155,6 +155,3 @@ selected `action:` string directly via `Quickshell.execDetached`. The
 long-running shell process keeps the parsed menu in memory, so the
 keybind → IPC → visible path costs ~30ms cold.
 
-## Coming soon
-
-- `karchy.theme-switcher` — folds theme switching into the shell.

@@ -114,7 +114,7 @@ karchy vm create win11 --os windows --iso ~/Downloads/Win11.iso
 
 - The Secure Boot firmware starts in Setup Mode, with no keys enrolled. karchy enrolls none.
 - The TPM is `swtpm`, started with the VM. Its state in `tpm/` belongs to that Windows install. Do not delete it or copy it between VMs.
-- Windows integration beyond this is not built. Do not promise shared folders or automatic guest drivers.
+- Windows guests get what this list says. Do not offer shared folders or automatic guest drivers: karchy sets up neither.
 
 ## When a VM misbehaves
 

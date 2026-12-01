@@ -483,6 +483,8 @@ Branch `t3/shell-command-lifecycle`, for the parent to review and merge. Flow-re
 
 None: everything is merged.
 
+For the user to decide: setting the timezone automatically (`tzupdate` is AUR-only and asks a web service where the computer is). Moved here from docs/components.md, which says only what karchy does (AGENTS.md, 2026-12-01).
+
 ## In progress
 
 Phase 2, Settings window and display control (D-56). Owner: coordinating agent.

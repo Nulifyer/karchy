@@ -51,7 +51,7 @@ The PKGBUILDs live in `packaging/pkgbuilds/`, next to the code they package, so 
 | `karchy-project-picker` | add-on (Quick install): the project picker overlay and its Ctrl+Alt+P binding | `addons/project-picker` |
 | `guget`, `sqlgo` | apps (Quick install): the user's NuGet and SQL TUIs, `/usr/bin/guget` and `/usr/bin/sqlgo` from a pinned GitHub release (D-155) | `packaging/pkgbuilds/guget`, `packaging/pkgbuilds/sqlgo` |
 
-`karchy-keyring` is planned, with signing (D-52).
+`karchy-keyring` carries the key that signs karchy's packages, so pacman trusts `[karchy]` (D-52).
 
 **Package tiers (D-108).** Core packages are the dependencies of `karchy`, `karchy-desktop`, `karchy-settings` and the meta-packages; karchy owns that set, adds through `depends` and removes through `default/karchy/retired-packages`, which `karchy update` applies (`karchy-package-retire`: only what is installed as a dependency and required by nothing). Removable apps are the catalog's `default` entries, installed explicitly at install time and the user's from then on. Add-ons and everything from Quick install are the user's. The rules for changing the set: `docs/maintenance.md` › The package set.
 
@@ -146,7 +146,7 @@ Every component owns its look; a caller places it and never overrides its height
 | `SettingRow` | A switch as one line of a form on a window page: label in the label column, switch, optional `info` behind an (i), and one short `note` (with `warning`) for a consequence or why the setting has no effect, shown only while it applies. The form for every switch in Settings and the VM page (D-113). |
 | `ToggleSwitch`, `Toggle` | The switch and the labelled switch row of the bar panels (`flat: true` there: no box inside the panel's own). `ToggleSwitch.flush` makes the track the switch's box, for a form column or a heading line. `busy`: see Busy, below. `press()` is the one way a switch is flipped (its own click and keys, and a row that owns the click). `accessibleName` wherever no label sits in the control. On, the track is filled with the theme's accent; off, it is an outline; fill, outline and knob each hold 3:1 on what is behind them (`surface`, for a switch that isn't on the page background). Every on/off setting is this switch, where the row's other controls stand; where on could be read two ways it carries a label ("Mute": on is muted). |
 | `Dropdown`, `SearchableDropdown` | One choice from a list, the second with a filter. `busy` while the choice just made is applied (Busy, below). |
-| `PanelToolTip` | The one tooltip. `Button` and `PanelActionButton` use it; the bar's own tooltip window in `Bar.qml` does not yet. |
+| `PanelToolTip` | The one tooltip. `Button` and `PanelActionButton` use it; the bar draws its own tooltip window in `Bar.qml`. |
 | `PageHeader` | The top of a window page: title, optional status line in a status color, optional icon, trailing controls (moved under the title when the page is narrow), and `explanation` behind an (i) button. |
 | `InfoTip` | An (i) for one control or label, opening on click, Enter or Space. Not for errors, warnings or what an action does. |
 | `ConfigFileLink` | A quiet link in a page's header to a config file of the person's own (`file`, relative to the home folder), opened in their editor and made from karchy's starter when missing (D-133). Never for files karchy generates. |
