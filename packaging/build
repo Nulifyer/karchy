@@ -2,7 +2,7 @@
 """Build karchy's packages into a channel's pacman repository (D-51, D-53, D-61).
 
 Usage:
-  packaging/build [--channel CH] [--version V] [--ref REF] [--repo DIR] [--native [--check]] [--sign KEY] [PKG...]
+  packaging/build [--channel CH] [--version V] [--ref REF] [--repo DIR] [--native] [--sign KEY] [PKG...]
   packaging/build --self-test
 
   --channel CH  stable, rc, nightly or dev (default dev: local builds for VMs)
@@ -10,12 +10,10 @@ Usage:
   --ref REF     package this git commit; without it, the working tree is packaged,
                 including uncommitted and untracked (not ignored) files
   --repo DIR    repository directory (default: out/repo-CH)
-  --native      also build the native (non-"any") packages, such as the
-                titlebars plugin, against Arch as it is now (the container's
-                packages are upgraded first)
+  --native      also build the native (non-"any") packages, such as Files'
+                module, against Arch as it is now (the container's packages
+                are upgraded first)
   --sign KEY    sign each new package and the database with this gpg key (CI)
-  --check       with --native: say which native packages would be rebuilt,
-                and build nothing (CI's Hyprland check, D-217)
   --self-test   check the repository clean-up rules on a made-up directory;
                 builds nothing and needs no container
   PKG           build only these packages (default: every packaging/pkgbuilds/*)
@@ -53,19 +51,6 @@ there is no release to build yet, and the package is skipped. karchy's
 add-ons (addons/, such as karchy-project-picker) are built from karchy-src.tar.gz like
 karchy itself.
 
-A native package can also follow what it is built against (D-217):
-"# karchy:rebuilt-against=<cmd>" names a command (bash, from the repository
-root, with KARCHY_REPO set to the repository directory) that prints it, for
-karchy's Hyprland the libraries its published packages link as the
-repositories provide them now. The text is kept in karchy.against beside the
-database. The version command then prints only the pkgver; the PKGBUILD's
-pkgrel is the first release of that pkgver, and each rebuild of the same
-pkgver because the text changed takes the next one. Every package the
-PKGBUILD makes (pkgname=(...)) takes that version. "# karchy:build-against=
-<name>" installs the repository's <name> into the build environment before
-the package's version is worked out and it is built: the titlebars plugin
-is built against the Hyprland it ships with, in the same run.
-
 A PKGBUILD can make several packages ("# karchy:split=<prefix>", as
 karchy-apps does: one karchy-app-<id> for each Quick install app that is more
 than one package). Each of them is compared and versioned on its own, and one
@@ -96,7 +81,6 @@ packaging/ci/publish compares, uploads and prunes by.
 
 import argparse
 import hashlib
-import json
 import os
 import re
 import shutil
@@ -221,48 +205,6 @@ def directive(pkg, name):
     """The value of a "# karchy:<name>=" line, or None."""
     m = re.search(rf"^# karchy:{name}=(.+)$", pkgbuild_text(pkg), re.M)
     return m.group(1).strip() if m else None
-
-
-def rebuilt_against(pkg, repo):
-    """What PKG is built against now (its rebuilt-against command's output), or None."""
-    cmd = directive(pkg, "rebuilt-against")
-    if not cmd:
-        return None
-    result = subprocess.run(["bash", "-c", cmd], capture_output=True, text=True, cwd=ROOT,
-                            env=dict(os.environ, KARCHY_REPO=str(repo)))
-    if result.returncode != 0:
-        sys.exit(f"build: {pkg}'s rebuilt-against command failed: {result.stderr.strip()}")
-    return result.stdout.strip()
-
-
-def next_release(pkg, pkgver, published):
-    """The pkgver-pkgrel for a new build of PKG: the PKGBUILD's pkgrel for a new
-    pkgver, one more than the published pkgrel for the same one."""
-    base = re.search(r"^pkgrel=(\d+)$", pkgbuild_text(pkg), re.M)
-    if not base:
-        sys.exit(f"build: {pkg} follows what it is built against but its pkgrel is not a number")
-    if published and published.rsplit("-", 1)[0] == pkgver:
-        return f"{pkgver}-{int(published.rsplit('-', 1)[1].split('.')[0]) + 1}"
-    return f"{pkgver}-{base.group(1)}"
-
-
-def read_against(path):
-    return json.loads(path.read_text()) if path.exists() else {}
-
-
-def install_from_repo(repo, versions, name):
-    """Install the repository's NAME into the build environment (karchy:build-against)."""
-    version = versions.get(name, (None, None))[0]
-    found = sorted(repo.glob(f"{name}-{version}-*.pkg.tar.zst")) if version else []
-    if not found:
-        sys.exit(f"build: the repository has no {name} to build against")
-    # From a copy without its .sig: with --sign the package is signed by karchy's
-    # key, which the build environment's pacman keyring doesn't hold, and
-    # pacman -U checks a signature it finds beside the file.
-    with tempfile.TemporaryDirectory(prefix="karchy-against-") as tmp:
-        copy = Path(tmp) / found[0].name
-        shutil.copyfile(found[0], copy)
-        run(["sudo", "pacman", "-U", "--noconfirm", "--needed", str(copy)], stdout=subprocess.DEVNULL)
 
 
 def is_native(pkg):
@@ -426,24 +368,19 @@ def main():
     ap.add_argument("--repo")
     ap.add_argument("--native", action="store_true")
     ap.add_argument("--sign", metavar="KEY")
-    ap.add_argument("--check", action="store_true")
     ap.add_argument("--self-test", action="store_true", help=argparse.SUPPRESS)
     ap.add_argument("packages", nargs="*")
     args = ap.parse_args()
     if args.self_test:
         return self_test()
-    if args.check and not args.native:
-        sys.exit("build: --check is for native packages; add --native")
     if not os.environ.get("KARCHY_BUILD_ENV"):
         in_container(sys.argv[1:], Path(args.repo).resolve() if args.repo else None)
     if args.native:
-        # Native packages build against Arch as it is now (the titlebars
-        # follow Arch's Hyprland), not as it was when the image was built.
-        # Arch's keyring first, so packages signed by newer packagers verify.
+        # Native packages build against Arch as it is now, not as it was
+        # when the image was built. Arch's keyring first, so packages signed
+        # by newer packagers verify.
         run(["sudo", "pacman", "-Sy", "--noconfirm", "--needed", "archlinux-keyring"], stdout=subprocess.DEVNULL)
-        # A check only reads what the repositories hold.
-        if not args.check:
-            run(["sudo", "pacman", "-Su", "--noconfirm"], stdout=subprocess.DEVNULL)
+        run(["sudo", "pacman", "-Su", "--noconfirm"], stdout=subprocess.DEVNULL)
 
     version = args.version or release_version(args.ref)
     if args.channel == "dev" and not args.version:
@@ -456,10 +393,6 @@ def main():
     repo.mkdir(parents=True, exist_ok=True)
     state_file = repo / f"{REPO_NAME}.versions"
     versions = read_versions(state_file)
-    against_file = repo / f"{REPO_NAME}.against"
-    against = read_against(against_file)
-    against_pending = []  # packages rebuilt this run for what they are built against
-    to_rebuild = []  # --check
     packages = args.packages or sorted(p.name for p in (PACKAGING / "pkgbuilds").iterdir() if p.is_dir())
 
     env = dict(os.environ, KARCHY_RELEASE_VERSION=version, KARCHY_RELEASE_CHANNEL=args.channel,
@@ -508,8 +441,6 @@ def main():
 
         for pkg in packages:
             previous = versions.get(pkg, (None, None))[0]
-            if args.check and not is_native(pkg):
-                continue
             missing = missing_requirement(pkg)
             if missing:
                 print(f"{pkg}: skipped, {missing} doesn't exist yet")
@@ -517,12 +448,6 @@ def main():
             if is_native(pkg) and not args.native:
                 print(f"{pkg}: native, skipped (build with --native)")
                 continue
-            build_against = directive(pkg, "build-against")
-            if build_against and args.check:
-                print(f"{pkg}: follows {build_against}")
-                continue
-            if build_against:
-                install_from_repo(repo, versions, build_against)
             pkg_version = own_version(pkg)
             if pkg_version == "":
                 print(f"{pkg}: skipped, no release pinned yet")
@@ -538,31 +463,9 @@ def main():
                         take(name, version, pkgfile, digest)
                 # What the PKGBUILD made before and no longer does.
                 dropped += sorted(n for n in versions if n.startswith(prefix) and n not in made)
-            elif pkg_version and directive(pkg, "rebuilt-against"):
-                now = rebuilt_against(pkg, repo)
-                if previous and previous.rsplit("-", 1)[0] == pkg_version and against.get(pkg) == now:
-                    print(f"{pkg}: unchanged ({previous})")
-                    continue
-                full = next_release(pkg, pkg_version, previous)
-                why = "new" if not previous else (
-                    f"pkgver {previous.rsplit('-', 1)[0]} -> {pkg_version}"
-                    if previous.rsplit("-", 1)[0] != pkg_version else "built against changed")
-                if args.check:
-                    print(f"{pkg}: would rebuild, {previous or 'new'} -> {full} ({why})")
-                    to_rebuild.append(pkg)
-                    continue
-                print(f"{pkg}: {why}")
-                made = build(pkg, full, source, conf, workdir, env, native=True)
-                for name, pkgfile in (made.items() if isinstance(made, dict) else [(pkg, made)]):
-                    take(name, full, pkgfile, content_hash(pkgfile))
-                against_pending.append(pkg)
             elif pkg_version:
                 if pkg_version == previous:
                     print(f"{pkg}: unchanged ({previous})")
-                    continue
-                if args.check:
-                    print(f"{pkg}: would rebuild, {previous or 'new'} -> {pkg_version}")
-                    to_rebuild.append(pkg)
                     continue
                 made = build(pkg, pkg_version, source, conf, workdir, env, native=is_native(pkg))
                 for name, pkgfile in (made.items() if isinstance(made, dict) else [(pkg, made)]):
@@ -572,10 +475,6 @@ def main():
                 digest = content_hash(pkgfile)
                 if changed_since(pkg, version, digest):
                     take(pkg, version, pkgfile, digest)
-
-    if args.check:
-        print(f"build: {len(to_rebuild)} native package(s) to rebuild" + (f": {' '.join(to_rebuild)}" if to_rebuild else ""))
-        return
 
     if not args.packages:
         prefixes = [p for p in map(split_prefix, packages) if p]
@@ -593,12 +492,6 @@ def main():
         for pkg, path in changed:
             for name in drop_superseded(repo, pkg, path):
                 print(f"{pkg}: removed {name}")
-        # What each package rebuilt for its libraries is now built against,
-        # read from the database just written.
-        for pkg in against_pending:
-            against[pkg] = rebuilt_against(pkg, repo)
-        if against_pending:
-            against_file.write_text(json.dumps(against, indent=2, sort_keys=True) + "\n")
     if dropped:
         run(["repo-remove", "--quiet", *sign, str(repo / f"{REPO_NAME}.db.tar.gz"), *dropped])
         for pkg in dropped:
