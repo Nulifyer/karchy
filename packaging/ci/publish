@@ -29,6 +29,8 @@
 # KARCHY_SIGNING_KEY_ID.
 
 set -euo pipefail
+# A failure names the command that failed, so a refused GitHub call can be told apart.
+trap 'echo "publish: failed (line $LINENO): $BASH_COMMAND" >&2' ERR
 
 channel=${1:?channel}
 shift
