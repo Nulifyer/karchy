@@ -29,7 +29,7 @@ The bar's look (position, background, style) is `karchy bar`. See [hyprland.md](
 
 ## Make or change a theme
 
-A theme is a folder with `colors.toml` and a `backgrounds/` folder. Everything else is generated from `colors.toml` through the templates in `/usr/share/karchy/default/themed`. Optional files, such as `preview.png` or `vscode.json`, are in the packaged themes for reference.
+A theme is a folder with `colors.toml` and a `backgrounds/` folder. Everything else is generated from `colors.toml` through the templates in `/usr/share/karchy/default/themed`. Optional files, such as `vscode.json`, are in the packaged themes for reference. `preview.png` is the picture the theme picker shows for the theme; without one it shows the theme's first background.
 
 1. Copy a packaged theme to `~/.config/karchy/themes/<new-name>`.
 2. Edit `colors.toml` and the backgrounds.

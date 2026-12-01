@@ -85,6 +85,14 @@ $pve stop && $pve run       # boots the installed system; type karchy-test at th
 
 `docs/screenshots/` is retaken by `tools/readme-shots`, in a test VM updated to the release, so the pictures follow the desktop without anyone arranging windows by hand. Its header has the whole run. It gives the VM a generic processor and model name, fills the home with made-up files, takes each picture on the Framework's screen (2256x1504 at scale 1.6) and compresses it. Look at every picture before committing it: nothing of the computer the VM runs on may be in one.
 
+## The themes' backgrounds and previews
+
+Each theme's karchy background (`backgrounds/karchy.webp`; `2-karchy.webp` in flexoki-light, `06-karchy.webp` in lupine) is drawn by `tools/theme-brand-backgrounds`: the name from `logo.txt` on the theme's `background` colour, the stem in its `accent` and the rest in its `foreground`, 3840x2160. Run it after changing the logo or a theme's colours, and commit what it writes; `--variant mark` or `both` draws the mark instead of, or above, the name, and `--compare <dir>` writes all three for a theme to look at. The files keep their names, because a chosen background is remembered by its path. It also repaints the name in rose-pine's `3-karchy-plants.webp`.
+
+Each theme's `preview.png`, which the theme picker shows, is retaken by `tools/theme-previews` in a test VM, with `tools/readme-shots`' made-up home and generic hardware: a terminal with fastfetch and Files above the logo of the theme's karchy background, btop below it, 2304x1296. Its header has the whole run. Retake them when the desktop's look changes enough to notice in a thumbnail, and look at each before committing it.
+
+A change to a packaged background reaches a theme that is in use only through a migration: the theme in use is a copy in the home (`~/.local/state/karchy/current/theme`), made when it was chosen. `migrations/user/1796094758-theme-backgrounds-say-karchy.sh` is the one to copy.
+
 ## How parts of the install work
 
 Details the install guide leaves out.

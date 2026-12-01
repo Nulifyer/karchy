@@ -84,6 +84,8 @@ CPU_NAME="QEMU Virtual CPU"
 MACHINE_NAME="QEMU Virtual Machine"
 USB_LABEL=PHOTOS
 USB_SERIAL=readmeshots
+# How close a compressed picture must be to the one taken, in dB.
+MIN_PSNR=50
 # The desktop user's password, to leave the lock screen again.
 PASSWORD=${KARCHY_SHOTS_PASSWORD:-karchy-test}
 
@@ -217,17 +219,23 @@ set_screen() {
 
 # Save the screen as $OUT_DIR/<name>.png, recompressed without loss.
 capture() {
-  local name="$1" raw work size
+  capture_to "$1" "$OUT_DIR/$1.png"
+}
+
+# Save the screen as the file named, recompressed; the name is for messages
+# and the raw picture kept in out/readme-shots.
+capture_to() {
+  local name="$1" out="$2" raw work size
   work="$ROOT/out/readme-shots"
-  mkdir -p "$work" "$OUT_DIR"
+  mkdir -p "$work" "$(dirname "$out")"
   raw="$work/$name.png"
   rm -f "$raw"
   vm screenshot "$raw" >/dev/null
   [[ -s $raw ]] || die "$name: no picture was taken"
   size=$(magick identify -format '%wx%h' "$raw")
   [[ $size == "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" ]] || die "$name: the picture is $size"
-  compress "$raw" "$OUT_DIR/$name.png"
-  info "$name: $(du -h --apparent-size "$OUT_DIR/$name.png" | cut -f1)"
+  compress "$raw" "$out"
+  info "$name: $(du -h --apparent-size "$out" | cut -f1)"
 }
 
 # Smaller, and the same to the eye: pngquant gives the picture a palette of
@@ -258,7 +266,7 @@ compress() {
   # Nothing replaces a picture unless it is the one just taken: the same
   # size, and closer to it than the eye can tell (50 dB; "inf" is identical).
   psnr=$(magick compare -metric PSNR "$raw" "$packed" null: 2>&1 | cut -d' ' -f1) || true
-  [[ $psnr == inf ]] || (($(printf '%.0f' "$psnr") >= 50)) || die "$out: the compressed picture differs from the one taken (PSNR $psnr)"
+  [[ $psnr == inf ]] || (($(printf '%.0f' "$psnr") >= MIN_PSNR)) || die "$out: the compressed picture differs from the one taken (PSNR $psnr)"
   mv -f "$packed" "$out"
 }
 
@@ -644,6 +652,9 @@ place_window() {
 }
 
 # --- main -------------------------------------------------------------------
+
+# tools/theme-previews reads this file for everything above.
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
 
 args=()
 while (($#)); do

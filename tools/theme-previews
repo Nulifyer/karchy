@@ -1,0 +1,176 @@
+#!/bin/bash
+
+# Retake every theme's preview.png: the picture the theme picker shows for it
+# (Settings › Appearance › Change…, `karchy theme`).
+#
+# Usage: tools/theme-previews [--name <vm>] [--no-setup] <all | theme...>
+#
+#   all          every theme under themes/
+#   <theme>...   the themes named
+#
+#   --name <vm>   the tools/vm VM to use (default: default)
+#   --no-setup    skip preparing the guest (it was prepared by an earlier run)
+#
+# A whole run, from a snapshot of a release whose karchy-themes has the
+# backgrounds of this checkout (or after installing this checkout's build):
+#
+#   tools/vm --name gate restore rc23
+#   tools/readme-shots --name gate hardware
+#   tools/vm --name gate run --headless   # unlock the disk, wait for the desktop
+#   tools/theme-previews --name gate all
+#   tools/vm --name gate stop
+#   tools/vm --name gate restore rc23 && tools/vm --name gate define
+#
+# One scene for every theme, so the pictures differ only by the theme: on the
+# theme's karchy background (a theme without one: its first background), a
+# terminal with fastfetch and Files above the logo and btop below it. The
+# windows float, so the logo in the middle of the background stays in view,
+# and they have karchy's title bars.
+#
+# The screen is 2304x1296 at scale 1: 16:9, as the picker's thumbnails are
+# (bin/karchy-menu-images makes them 1536x864), and tall enough for btop's 24
+# rows under the logo. The picker's card is narrower than 16:9 and slanted: it
+# cuts 4.5% off each side and another 3.5% at the top left and the bottom
+# right, so the windows keep 200 pixels clear of the sides.
+#
+# This reads tools/readme-shots for the VM handling, the made-up home
+# (computer "karchy", project tidewatch), the generic processor and model, and
+# the compression. Nothing of the host may be in a picture: look at them
+# before committing.
+#
+# Needs what tools/readme-shots needs.
+
+# shellcheck source=tools/readme-shots
+source "$(dirname "${BASH_SOURCE[0]}")/readme-shots"
+
+SCREEN_WIDTH=2304
+SCREEN_HEIGHT=1296
+SCREEN_SCALE=1
+# A photo behind the windows (last-horizon, solitude, starship) loses more to
+# the 256 colours than a flat background does: fine in a thumbnail.
+MIN_PSNR=40
+# The windows, in the screen's pixels: x, y, width, height. A floating
+# window's title bar (30) sits above its y.
+SIDE=200
+GAP=24
+TOP_Y=78
+TOP_HEIGHT=492
+BOTTOM_Y=756
+BOTTOM_HEIGHT=516
+
+die() {
+  echo "theme-previews: $*" >&2
+  exit 1
+}
+
+info() {
+  echo "theme-previews: $*"
+}
+
+usage() {
+  awk 'NR > 2 && /^#/ { sub(/^# ?/, ""); print; next } NR > 2 { exit }' "${BASH_SOURCE[0]}"
+}
+
+# The theme, and its karchy background: karchy.webp, else another with karchy
+# in its name, else the theme's first.
+set_theme() {
+  local theme="$1"
+  session "
+    karchy-theme-set $theme >/dev/null 2>&1
+    sleep 3
+    cd ~/.local/state/karchy/current/theme/backgrounds
+    background=karchy.webp
+    [[ -f \$background ]] || background=\$(ls | grep -m1 karchy || ls | head -n 1)
+    karchy-theme-bg-set \"\$PWD/\$background\" >/dev/null 2>&1
+    karchy-shell -q notifications dismissAll
+  "
+  [[ $(session "cat ~/.local/state/karchy/current/theme.name") == "$theme" ]] || die "the guest did not take the theme $theme"
+  sleep 3
+}
+
+shot_theme() {
+  local theme="$1" terminal files monitor half
+  half=$(((SCREEN_WIDTH - 2 * SIDE - GAP) / 2))
+
+  clear_desktop
+  set_theme "$theme"
+  # A theme change reloads Hyprland: the screen, then the floating workspace.
+  set_screen
+  session "hyprctl -q eval 'o.workspace_mode({ workspace = \"1\", mode = \"floating\" })'"
+
+  launch "uwsm-app -- xdg-terminal-exec --app-id=org.karchy.shots --dir=\$HOME/Projects/tidewatch"
+  terminal=$(wait_window '^org\.karchy\.shots ')
+  launch "uwsm-app -- xdg-terminal-exec --app-id=org.karchy.shots-btop -e btop"
+  monitor=$(wait_window '^org\.karchy\.shots-btop ')
+  launch "karchy-files \$HOME"
+  files=$(wait_window '^karchy-shell .* – Files$')
+  sleep 1
+  place_window "$terminal" "$SIDE" "$TOP_Y" "$half" "$TOP_HEIGHT"
+  place_window "$files" $((SIDE + half + GAP)) "$TOP_Y" "$half" "$TOP_HEIGHT"
+  place_window "$monitor" "$SIDE" "$BOTTOM_Y" $((SCREEN_WIDTH - 2 * SIDE)) "$BOTTOM_HEIGHT"
+  sleep 1
+
+  focus_window "$terminal"
+  pointer $((SIDE + half / 2)) $((TOP_Y + TOP_HEIGHT / 2))
+  sleep 0.5
+  type_line "clear"
+  type_line "fastfetch"
+  sleep 3
+  park_pointer
+  focus_window "$terminal"
+  session "karchy-shell -q notifications dismissAll"
+  sleep 2
+  capture_to "preview-$theme" "$ROOT/themes/$theme/preview.png"
+}
+
+# Tiling again on workspace 1, and karchy's default theme, as setup left it.
+leave() {
+  clear_desktop
+  session "hyprctl -q eval 'o.workspace_mode({ workspace = \"1\", mode = \"dwindle\" })'"
+  session "karchy-theme-set $THEME >/dev/null 2>&1"
+}
+
+[[ ${BASH_SOURCE[0]} == "$0" ]] || return 0
+
+args=()
+while (($#)); do
+  case "$1" in
+    --name)
+      VM_NAME="${2:?--name needs a VM}"
+      shift
+      ;;
+    --no-setup) SETUP=false ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*) die "unknown option $1" ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+((${#args[@]})) || { usage; exit 1; }
+
+command -v jq >/dev/null || die "missing command: jq"
+command -v magick >/dev/null || die "missing command: magick"
+
+if [[ ${args[0]} == all ]]; then
+  args=()
+  for colors in "$ROOT"/themes/*/colors.toml; do
+    theme=${colors%/colors.toml}
+    args+=("${theme##*/}")
+  done
+fi
+for theme in "${args[@]}"; do
+  [[ -f $ROOT/themes/$theme/colors.toml ]] || die "no theme named $theme"
+done
+[[ $(virsh_ domstate "$(domain)" 2>/dev/null) == "running" ]] || die "VM '$VM_NAME' is not running"
+if [[ $SETUP == "true" ]]; then
+  cmd_setup
+  # Files with the made-up home's folders only: nothing plugged in.
+  unplug_usb_stick
+fi
+for theme in "${args[@]}"; do
+  shot_theme "$theme"
+done
+leave
