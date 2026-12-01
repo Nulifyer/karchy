@@ -16,6 +16,8 @@ import qs.Commons as Commons
 //   }
 //
 // `liveValue` is the value under the pointer while `dragging`.
+// `tickCount` marks that many evenly spaced stops on the track, for a slider
+// over a short list of values (Settings › Fonts' text sizes).
 Item {
   id: root
 
@@ -25,6 +27,7 @@ Item {
   property real step: 0.05
   property bool integer: false
   property string accessibleName: ""
+  property alias tickCount: slider.tickCount
   readonly property bool dragging: slider.dragging
   readonly property real liveValue: slider.liveValue
 
@@ -80,6 +83,7 @@ Item {
     trackColor: Style.selectedFillFor(Commons.Color.foreground, Commons.Color.accent)
     fillColor: Commons.Color.foreground
     knobColor: Commons.Color.foreground
+    tickColor: Commons.Color.background
     minimum: root.minimum
     maximum: root.maximum
     step: root.step

@@ -118,7 +118,49 @@ ColumnLayout {
     onRunningChanged: if (!running) appListProc.running = true
   }
 
-  Process { id: sizeSetProc }
+  // The stop nearest a size: one set from a terminal may lie between two.
+  function nearestTextStop(px) {
+    var best = 0
+    for (var i = 1; i < textSizeStops.length; i++)
+      if (Math.abs(textSizeStops[i] - px) < Math.abs(textSizeStops[best] - px)) best = i
+    return best
+  }
+
+  // The size just chosen, until the desktop has taken it: the slider stays
+  // where it was put. -1 while none is on its way.
+  property int textSizePending: -1
+  readonly property int textSizeIndex: textSizePending >= 0 ? textSizePending : nearestTextStop(Style.font.baseSize)
+  readonly property int textSizePx: textSizePending >= 0 ? textSizeStops[textSizePending] : Style.font.baseSize
+
+  // One change at a time: a step made while one is being set goes next.
+  function setTextSize(index) {
+    if (index === root.textSizeIndex) return
+    root.textSizePending = index
+    if (!sizeSetProc.running) root.sendTextSize()
+  }
+
+  function sendTextSize() {
+    sizeSetProc.sent = root.textSizePending
+    sizeSetProc.command = ["karchy-display-text-size", String(root.textSizeStops[root.textSizePending])]
+    sizeSetProc.running = true
+  }
+
+  Process {
+    id: sizeSetProc
+    property int sent: -1
+    onExited: function(exitCode) {
+      if (root.textSizePending >= 0 && root.textSizePending !== sent && exitCode === 0) root.sendTextSize()
+      // Refused, or the size was already this one: the slider shows what is so.
+      else if (exitCode !== 0 || root.nearestTextStop(Style.font.baseSize) === root.textSizePending) root.textSizePending = -1
+    }
+  }
+
+  Connections {
+    target: Style
+    function onFontBaseSizeChanged() {
+      if (root.nearestTextStop(Style.font.baseSize) === root.textSizePending) root.textSizePending = -1
+    }
+  }
 
   Process {
     id: installProc
@@ -274,23 +316,40 @@ ColumnLayout {
       }
     }
 
+    // A slider over the sizes, as the display panel on the bar has it and as
+    // Windows sets text size. The size shows while it is dragged; it is set
+    // when the slider is let go and at each key step, since the whole desktop
+    // lays its text out again.
     SettingsLabel { text: "Text size" }
-    // A dropdown, not a row of buttons: seven sizes overflow the page at
-    // larger scales.
-    Dropdown {
-        Layout.fillWidth: true
-        showLabel: false
-        options: root.textSizeStops.map(function(px) { return { value: String(px), label: px + " px" } })
-        value: {
-          var best = root.textSizeStops[0]
-          for (var i = 0; i < root.textSizeStops.length; i++)
-            if (Math.abs(root.textSizeStops[i] - Style.font.baseSize) < Math.abs(best - Style.font.baseSize)) best = root.textSizeStops[i]
-          return String(best)
-        }
-        onChanged: function(value) {
-          sizeSetProc.command = ["karchy-display-text-size", String(Number(value))]
-          sizeSetProc.running = true
-        }
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: Style.spacing.huge
+
+      PageSlider {
+        id: sizeSlider
+        readonly property int px: sizeSlider.dragging ? root.textSizeStops[Math.round(sizeSlider.liveValue)] : root.textSizePx
+
+        accessibleName: "Text size, " + sizeSlider.px + " pixels"
+        minimum: 0
+        maximum: root.textSizeStops.length - 1
+        step: 1
+        integer: true
+        tickCount: root.textSizeStops.length
+        value: root.textSizeIndex
+        onReleased: function(v) { root.setTextSize(Math.round(v)) }
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: sizeSlider.px + " px"
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        font.features: { "tnum": 1 }
+        // Its end at the page's right edge, where the dropdowns end.
+        horizontalAlignment: Text.AlignRight
+        Layout.preferredWidth: Style.space(56)
+      }
     }
   }
 
