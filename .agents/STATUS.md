@@ -1,6 +1,5 @@
 # Project status
 
-- The desktop in a VM doesn't follow its viewer's window size (checked 2026-11-22, see above). Say whether karchy-vm should get the watcher that makes it follow.
 Updated: 2026-11-19
 State: phase 2 done in VMs; `v0.1.0-rc.5` released with its ISO; what remains needs real hardware (phases 4–5) or the user's decisions
 
