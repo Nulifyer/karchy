@@ -557,13 +557,11 @@ FocusScope {
     root.model.selectNames(names)
   }
 
-  WheelHandler {
-    target: null
-    onWheel: function(event) {
-      const v = root.view
-      const dy = event.pixelDelta.y !== 0 ? event.pixelDelta.y : event.angleDelta.y / 120 * root.rowHeight * 3
-      v.contentY = Math.max(v.originY, Math.min(v.contentY - dy, v.originY + Math.max(0, v.contentHeight - v.height)))
-    }
+  // The views don't flick (a drag selects), so the wheel and the touchpad are
+  // answered here, for whichever is showing.
+  WheelScroll {
+    view: root.view
+    line: root.rowHeight
   }
 
   // A drop on the folder itself (its empty space, or a file in it).

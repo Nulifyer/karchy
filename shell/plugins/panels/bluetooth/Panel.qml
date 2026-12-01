@@ -623,6 +623,7 @@ Panel {
         // actually clipped — never lurches under a hovering mouse.
         ListView {
           id: deviceListView
+          WheelScroll {}
           width: parent.width
           height: Math.min(contentHeight, Style.space(400))
           spacing: Style.space(10)

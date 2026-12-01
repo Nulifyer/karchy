@@ -1530,15 +1530,7 @@ Item {
             spacing: root.rowSpacing
             boundsBehavior: Flickable.StopAtBounds
 
-            WheelHandler {
-              target: null
-              onWheel: function(event) {
-                var delta = event.pixelDelta.y || event.angleDelta.y / 120 * root.rowHeightForDetail("") * 3
-                var bottom = resultList.originY + Math.max(0, resultList.contentHeight - resultList.height)
-                resultList.contentY = Math.max(resultList.originY, Math.min(bottom, resultList.contentY - delta))
-                event.accepted = true
-              }
-            }
+            WheelScroll { line: root.rowHeightForDetail("") }
 
             section.property: "section"
             section.criteria: ViewSection.FullString

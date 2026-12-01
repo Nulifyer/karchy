@@ -288,6 +288,7 @@ Panel {
 
       Flickable {
         id: calendarScroll
+        WheelScroll {}
         anchors.fill: parent
         contentWidth: calendarColumn.width
         contentHeight: calendarColumn.implicitHeight

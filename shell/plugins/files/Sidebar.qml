@@ -51,6 +51,7 @@ FocusScope {
 
   Flickable {
     id: flick
+    WheelScroll {}
     anchors.fill: parent
     clip: true
     contentHeight: column.implicitHeight

@@ -47,6 +47,7 @@ FocusScope {
 
   Flickable {
     id: flick
+    WheelScroll {}
     anchors.fill: parent
     clip: true
     contentWidth: width

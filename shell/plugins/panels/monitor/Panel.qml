@@ -590,6 +590,7 @@ Panel {
         clip: true
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         ScrollBar.vertical.policy: panelColumn.implicitHeight > height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+        WheelScroll { view: scrollArea.contentItem }
         Binding {
           target: scrollArea.contentItem
           property: "interactive"

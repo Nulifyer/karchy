@@ -361,6 +361,7 @@ Item {
 
             ListView {
               id: resultList
+              WheelScroll {}
               anchors.fill: parent
               spacing: Style.spacing.labelGap
               clip: true

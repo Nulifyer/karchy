@@ -1927,6 +1927,7 @@ Panel {
       // visible window.
       ListView {
         id: networkList
+        WheelScroll {}
         visible: root.wifiListVisible
         width: parent.width
         height: Math.min(contentHeight, Style.space(240))

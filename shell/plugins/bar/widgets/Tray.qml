@@ -682,6 +682,7 @@ BarWidget {
 
       Flickable {
         id: trayMenuFlick
+        WheelScroll {}
         width: trayMenuLayout.width
         height: trayMenuLayout.height - trayMenuPopup.menuHeaderHeight
         contentWidth: width

@@ -472,6 +472,7 @@ Item {
 
       Flickable {
         id: content
+        WheelScroll {}
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true

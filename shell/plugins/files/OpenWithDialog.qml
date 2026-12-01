@@ -71,6 +71,7 @@ FilesDialog {
 
   ListView {
     id: list
+    WheelScroll {}
     Layout.fillWidth: true
     Layout.preferredHeight: Math.min(contentHeight, Style.space(34) * 7)
     clip: true

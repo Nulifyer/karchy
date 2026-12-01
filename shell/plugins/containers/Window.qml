@@ -459,6 +459,7 @@ Item {
 
             Flickable {
               id: listFlick
+              WheelScroll {}
               anchors.fill: parent
               clip: true
               contentHeight: listColumn.implicitHeight
@@ -555,6 +556,7 @@ Item {
       // ---------- Page ----------
       Flickable {
         id: content
+        WheelScroll {}
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true
@@ -761,6 +763,7 @@ Item {
 
           Flickable {
             id: logsView
+            WheelScroll {}
             anchors.fill: parent
             anchors.margins: Style.spacing.lg
             clip: true

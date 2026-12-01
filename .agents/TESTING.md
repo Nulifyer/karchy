@@ -34,6 +34,7 @@ python3 tests/keybindings.py       # karchy-settings-keybindings: keys, layers, 
 bun tests/keybindings-model.js "$PWD"   # Settings › Keybindings: key capture, search, filters, grouping
 lua tests/window-stacking.lua      # which window is in front, where Alt+Tab goes and what it tells the switcher, and the halves of a floating workspace (D-159, D-165): the real stacking.lua, window-switch.lua, snap.lua and workspace-modes.lua under a stand-in Hyprland that keeps the stacking order, the focus history and each window's place and size
 bun tests/window-switcher.js "$PWD"   # the Alt+Tab switcher's reading of those events: the target, minimized windows, somebody else's event, the rows of tiles
+bun tests/scroll-model.js "$PWD"      # touchpad and wheel scrolling (D-215): the distance of a swipe and a notch, the lift-off speed and the glide, and that every scroll view in shell/ has a WheelScroll
 bun tests/menu-search.js "$PWD"    # the menu: the root rows, every search alias finds its Settings page, what loose typing no longer finds (D-136), en/menu.json agrees
 bun tests/notifications-panel.js "$PWD"   # the notifications panel: sections, groups, the names apps are listed under
 bun tests/polkit-model.js "$PWD"   # the password prompt: what it says it is for, whose password, the order of several requests (D-193)

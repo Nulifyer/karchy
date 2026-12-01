@@ -297,6 +297,7 @@ Rectangle {
 
       ListView {
         id: entryList
+        WheelScroll {}
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: paneStatus.visible ? paneStatus.bottom : closeButton.bottom

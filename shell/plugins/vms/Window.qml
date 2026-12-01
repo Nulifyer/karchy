@@ -415,6 +415,7 @@ Item {
 
             Flickable {
               id: listFlick
+              WheelScroll {}
               anchors.fill: parent
               clip: true
               contentHeight: vmColumn.implicitHeight
@@ -490,6 +491,7 @@ Item {
       // ---------- Page ----------
       Flickable {
         id: content
+        WheelScroll {}
         Layout.fillWidth: true
         Layout.fillHeight: true
         clip: true

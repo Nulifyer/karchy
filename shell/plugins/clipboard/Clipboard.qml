@@ -362,6 +362,7 @@ Item {
 
               ListView {
                 id: resultList
+                WheelScroll {}
                 anchors.fill: parent
                 anchors.rightMargin: root.contentMargin
                 model: displayModel

@@ -724,6 +724,7 @@ Item {
 
             Flickable {
               id: categoryFlick
+              WheelScroll {}
               anchors.fill: parent
               clip: true
               contentHeight: categoryColumn.implicitHeight
@@ -905,6 +906,7 @@ Item {
 
         ListView {
           id: appList
+          WheelScroll {}
           Layout.fillWidth: true
           Layout.fillHeight: true
           clip: true

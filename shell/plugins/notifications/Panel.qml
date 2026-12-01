@@ -385,6 +385,7 @@ Panel {
 
         Flickable {
           id: list
+          WheelScroll {}
           visible: root.rows.length > 0
           width: parent.width
           // As tall as the screen leaves room for, under the switch and over

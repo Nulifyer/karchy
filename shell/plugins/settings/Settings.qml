@@ -387,6 +387,7 @@ Item {
           // on is brought into view.
           Flickable {
             id: navList
+            WheelScroll {}
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
@@ -493,6 +494,7 @@ Item {
       // fits gets none, so it never scrolls for nothing.
       Flickable {
         id: content
+        WheelScroll {}
         readonly property real endRoom: Style.spacing.panelPadding * 4
         Layout.fillWidth: true
         Layout.fillHeight: true

@@ -55,4 +55,5 @@ Spinner 1.0 Spinner.qml
 TextField 1.0 TextField.qml
 Toggle 1.0 Toggle.qml
 ToggleSwitch 1.0 ToggleSwitch.qml
+WheelScroll 1.0 WheelScroll.qml
 WidgetButton 1.0 WidgetButton.qml
