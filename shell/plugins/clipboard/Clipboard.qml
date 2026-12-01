@@ -6,7 +6,7 @@ import qs.Commons as Commons
 import qs.Ui
 import "ClipboardHistory.js" as ClipboardHistory
 
-// The clipboard history's picker (D-167; Super+Ctrl+V), which works as Win+V
+// The clipboard history's picker (D-167; Super+V and Super+Ctrl+V), which works as Win+V
 // does on Windows: type to search, Enter (or a click) pastes the entry where
 // the cursor is. Shift+Enter only copies it, Alt+Enter opens it in its app,
 // Ctrl+P pins or unpins it (a pinned entry stays through Clear and a

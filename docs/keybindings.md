@@ -37,12 +37,13 @@ This is the complete default set. Anything not listed is unbound. New default bi
 
 | Key | Action | Tag |
 |---|---|---|
-| Super+C / Super+V / Super+X / Super+A | Universal copy / paste / cut / select all (terminal-aware) | [O] |
+| Super+C / Super+X / Super+A | Universal copy / cut / select all (terminal-aware) | [O] |
+| Super+V | Clipboard history, as Win+V | [New] |
 | Super+Ctrl+V | Clipboard history | [O] |
 
-The clipboard works as on Windows (D-167). Ctrl+C, Ctrl+X and Ctrl+V are the apps' own keys and karchy binds nothing over them. In a terminal Ctrl+C interrupts the running program, so copy and paste are Ctrl+Shift+C and Ctrl+Shift+V there (also Ctrl+Insert and Shift+Insert), in every terminal karchy configures: foot, Ghostty, Alacritty and kitty. Super+C and Super+V send whichever pair the focused window takes.
+The clipboard works as on Windows (D-167). Ctrl+C, Ctrl+X and Ctrl+V are the apps' own keys and karchy binds nothing over them. In a terminal Ctrl+C interrupts the running program, so copy and paste are Ctrl+Shift+C and Ctrl+Shift+V there (also Ctrl+Insert and Shift+Insert), in every terminal karchy configures: foot, Ghostty, Alacritty and kitty. Super+C sends whichever copy keys the focused window takes.
 
-Super+Ctrl+V opens the history of what was copied: text, images and file copies. Its keys are the picker's own, not Hyprland bindings:
+Super+V (as Win+V) and Super+Ctrl+V open the history of what was copied: text, images and file copies. Its keys are the picker's own, not Hyprland bindings:
 
 | Key in the history | Action |
 |---|---|

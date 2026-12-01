@@ -8,7 +8,7 @@
 # Sends the focused window the keys a person would press to paste: Ctrl+V, or
 # Ctrl+Shift+V in a terminal, where Ctrl+V is the shell's. Hyprland sends them
 # (o.clipboard_paste in default/hypr/bindings/clipboard.lua), so "terminal"
-# means here what it means for Super+V.
+# means here what it means for Super+C.
 
 # The panel that asked has to close and hand the keyboard back first.
 sleep 0.15

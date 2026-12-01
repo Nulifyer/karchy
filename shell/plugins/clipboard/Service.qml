@@ -4,7 +4,7 @@ import QtQuick
 import "ClipboardHistory.js" as ClipboardHistory
 
 // The clipboard history (D-167): what was copied, for the picker
-// (Clipboard.qml, Super+Ctrl+V) and the bar panel (Panel.qml) to paste from,
+// (Clipboard.qml, Super+V) and the bar panel (Panel.qml) to paste from,
 // as Win+V does on Windows. It only records; the clipboard itself is kept
 // alive after an app closes by karchy-clipboard-persist.service.
 //

@@ -1,5 +1,6 @@
 # Project status
 
+- The desktop in a VM doesn't follow its viewer's window size (checked 2026-11-22, see above). Say whether karchy-vm should get the watcher that makes it follow.
 Updated: 2026-11-19
 State: phase 2 done in VMs; `v0.1.0-rc.5` released with its ISO; what remains needs real hardware (phases 4–5) or the user's decisions
 
@@ -607,11 +608,9 @@ Owner: coordinating agent. Phase 2 work left that needs no decision: none of sub
 ## Needs the user
 
 - Power (D-162): the four points D-160 left open are answered and built (below). Your review's answers (a) Never plugged in, (b) "Critical battery", (c) the level comes back after a reboot are built in D-172. Left for you: whether the dim level should be a choice on the page (today `idle.dimBrightness` in shell.json), and (d) still not built from D-160's list: a keyboard-backlight level per power source.
-- The clipboard (D-167), for your decision, nothing of it built: (a) Super+V opens the history, as Win+V does; today it is Universal paste (Ctrl+V does the same in apps), and the history is on Super+Ctrl+V. Recommended: yes, keeping Super+Ctrl+V as a second key. (b) Middle-click paste of the mouse selection, which Windows doesn't have: it is left on. One Hyprland line (`misc.middle_click_paste = false`) turns it off everywhere. Recommended: leave it on unless stray pastes from a three-finger tap or the wheel bother you. (c) An entry pasted from the history is plain text, an image or files; Windows also keeps formatted text (HTML). Recommended: leave it until it is missed. (d) The history is emptied by a restart, as on Windows, and holds 100 entries; say if it should survive restarts or hold more.
 
 - Power (D-160), for your decision: (a) "Switch to Power saver" at the first battery warning is off by default; GNOME and Windows have it on. Recommended: turn it on by default once it has been seen working on the Framework. (b) Dim the screen some time before it turns off (KDE, GNOME and macOS do): not built, it needs the idle service to lower and restore the backlight. Recommended: build it, per power source, after (a). (c) The last resort (hibernate at 3%) has no setting; a choice of level and action would need the root helper to write a UPower drop-in and restart UPower. Recommended: leave it fixed. (d) The screensaver (150 s idle) runs on battery too; a per-source time, or none on battery, is one more row. Recommended: off on battery by default, if you want it.
 
-- The desktop in a VM doesn't follow its viewer's window size (checked 2026-11-22, see above). Say whether karchy-vm should get the watcher that makes it follow.
 
 - Desktop cohesion, for your decision (report of 2026-11-18, D-114 item 6): (a) GTK and Qt apps use a proportional font (Adwaita Sans) and rounded controls, the shell a monospace font and the theme's corners: decided and built: Noto Sans for text, Noto Sans Mono for code (D-149); (b) done, D-148; (c) the Limine boot menu, the disk-unlock prompt, the text greeter after logging out and the installer form (gum's default colours) are unthemed.
 - Hardware: the checklist in `.agents/TESTING.md` › On the real machines, including the bees soak and hibernation tests (D-83, D-85); then tag stable `v0.1.0`.

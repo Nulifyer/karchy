@@ -62,7 +62,7 @@ Do not edit these files. Find the command that writes them.
 | `~/.local/state/karchy/hypr/{displays,input,power}.lua` | `karchy-settings-displays`, `-input`, `-power` |
 | `~/.local/state/karchy/toggles/` | `karchy toggle`, `karchy hyprland toggle` |
 | `~/.local/state/karchy/migrations/` | `karchy-migrate`: one mark for each of the user's migrations done, and a `.log` for each that failed. The computer's are in `/var/lib/karchy/migrations/` |
-| `~/.local/state/karchy/clipboard/` | the clipboard history's pinned entries (`pinned.json` and one file each). Pin, unpin and delete them in the history (Super+Ctrl+V) or the bar's clipboard panel. The entries that are not pinned are in memory, in `$XDG_RUNTIME_DIR/karchy/clipboard`, and are gone at logout |
+| `~/.local/state/karchy/clipboard/` | the clipboard history's pinned entries (`pinned.json` and one file each). Pin, unpin and delete them in the history (Super+V) or the bar's clipboard panel. The entries that are not pinned are in memory, in `$XDG_RUNTIME_DIR/karchy/clipboard`, and are gone at logout |
 
 ## Hooks
 

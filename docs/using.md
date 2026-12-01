@@ -81,7 +81,7 @@ The clipboard works as on Windows.
 
 - `Ctrl` + `C`, `Ctrl` + `X` and `Ctrl` + `V` copy, cut and paste in apps. What you copied stays after you close the app it came from.
 - In a terminal `Ctrl` + `C` stops the running program, so copy and paste are `Ctrl` + `Shift` + `C` and `Ctrl` + `Shift` + `V` there.
-- `Super` + `Ctrl` + `V` opens the clipboard history: everything you copied since you signed in, text, pictures and files. Type to search, and press `Enter` or click an entry to paste it where your cursor is.
+- `Super` + `V` (or `Super` + `Ctrl` + `V`) opens the clipboard history, as `Win` + `V` does on Windows: everything you copied since you signed in, text, pictures and files. Type to search, and press `Enter` or click an entry to paste it where your cursor is.
 - In the history, `Ctrl` + `P` pins an entry, `Delete` removes it and `Shift` + `Delete` clears everything that is not pinned.
 - The same list is in the bar: point at the arrow beside the tray and click the clipboard icon.
 
