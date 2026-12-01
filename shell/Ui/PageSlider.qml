@@ -5,7 +5,8 @@ import qs.Commons as Commons
 
 // A slider on a window page (Settings › Sound's volumes, Displays' night
 // light warmth): PanelSlider in the window's colors, as one Tab stop with a
-// focus ring. Left and Right move it a step.
+// focus ring. Left and Right move it a step, Page Up and Page Down five,
+// Home and End to its ends.
 //
 //   PageSlider {
 //     accessibleName: "Output volume, 40%"
@@ -32,8 +33,10 @@ Item {
   // The secondary action on the track, as in the panels: sound mutes with it.
   signal rightClicked()
 
-  function stepBy(direction) {
-    var next = Math.max(minimum, Math.min(maximum, value + direction * step))
+  function stepBy(direction) { root.setTo(value + direction * step) }
+
+  function setTo(wanted) {
+    var next = Math.max(minimum, Math.min(maximum, wanted))
     if (integer) next = Math.round(next)
     if (next !== value) root.released(next)
   }
@@ -46,6 +49,14 @@ Item {
   Accessible.name: root.accessibleName
   Keys.onLeftPressed: root.stepBy(LayoutMirroring.enabled ? 1 : -1)
   Keys.onRightPressed: root.stepBy(LayoutMirroring.enabled ? -1 : 1)
+  Keys.onPressed: function(event) {
+    if (event.key === Qt.Key_PageUp) root.stepBy(5)
+    else if (event.key === Qt.Key_PageDown) root.stepBy(-5)
+    else if (event.key === Qt.Key_Home) root.setTo(minimum)
+    else if (event.key === Qt.Key_End) root.setTo(maximum)
+    else return
+    event.accepted = true
+  }
 
   // The track runs from edge to edge of this item, so it starts where the
   // dropdowns and buttons above and below it start. The knob's half at each
