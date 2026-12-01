@@ -97,7 +97,7 @@ issue_exists() {
 }
 
 run_url="a run on a workstation"
-[[ -z ${GITHUB_RUN_ID:-} ]] || run_url="${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
+[[ -z ${GITHUB_RUN_ID:-} ]] || run_url="${GITHUB_SERVER_URL:-https://github.com}/${GH_REPO:-${GITHUB_REPOSITORY:-}}/actions/runs/$GITHUB_RUN_ID"
 
 # The native check of packaging/build, for one repository directory, in the
 # build container. Prints its lines; true when something is to rebuild.
