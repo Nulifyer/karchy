@@ -11583,8 +11583,6 @@
         "xarchiver"
       ],
       "source": "arch",
-      "default": true,
-      "required": "Files' Extract and Compress menu items use it",
       "keywords": [
         "zip",
         "archive",
