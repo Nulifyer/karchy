@@ -20,7 +20,7 @@ If the user asks for a passwordless rule, explain the risk and let the user add 
 
 ## karchy's root helpers
 
-Each helper is run through `pkexec` by the command in the second column. Call that command. Do not call `pkexec` on a helper with arguments of your own.
+Each helper is run through `pkexec` by the command in the second column. Call that command, exactly as the table writes it. Do not call `pkexec` on a helper in any other way. The computer's name has no command of its own, so its row is the `pkexec` call itself.
 
 | What it changes | Run it through | Prompt for the person at the computer |
 | --- | --- | --- |
