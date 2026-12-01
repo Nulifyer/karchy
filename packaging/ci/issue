@@ -1,0 +1,78 @@
+#!/bin/bash
+# One GitHub issue per title, assigned to the maintainer: what karchy's
+# automated runs use to tell a person something needs them. A run started by
+# a workflow's own token (a dispatched release, a bot's tag) emails nobody
+# when it fails, so the issue is the report; assigning it notifies the
+# maintainer even with the repository unwatched.
+#
+# Usage:
+#   packaging/ci/issue open TITLE [BODY-FILE]   open it, or update the body of
+#                                               the open one (stdin without a file)
+#   packaging/ci/issue close TITLE [COMMENT]    close the open one, if any
+#   packaging/ci/issue comment TITLE COMMENT    comment on the open one, if any
+#   packaging/ci/issue number TITLE             the open one's number, or nothing
+#
+# The maintainer is KARCHY_MAINTAINER, else the repository's owner
+# (GITHUB_REPOSITORY_OWNER, or GH_REPO's owner). Without GH_TOKEN, or with
+# KARCHY_DRY_RUN=1, what would be filed is printed instead. Needs GH_REPO.
+
+set -euo pipefail
+
+die() {
+  echo "issue: $*" >&2
+  exit 1
+}
+
+action=${1:-}
+title=${2:-}
+[[ -n $action && -n $title ]] || die "usage: packaging/ci/issue open|close|comment|number TITLE [...]"
+shift 2
+
+maintainer=${KARCHY_MAINTAINER:-${GITHUB_REPOSITORY_OWNER:-${GH_REPO%%/*}}}
+dry=false
+[[ -n ${GH_TOKEN:-} && ${KARCHY_DRY_RUN:-} != 1 ]] || dry=true
+
+number() {
+  $dry && [[ -z ${GH_TOKEN:-} ]] && return 0
+  gh issue list --state open --limit 300 --json number,title |
+    jq -r --arg title "$title" 'map(select(.title == $title)) | first | .number // empty'
+}
+
+case $action in
+  number)
+    number
+    ;;
+  open)
+    body=$(if [[ -n ${1:-} ]]; then cat "$1"; else cat; fi)
+    if $dry; then
+      printf '== issue (open, for %s): %s\n%s\n' "$maintainer" "$title" "$body"
+      exit 0
+    fi
+    n=$(number)
+    if [[ -n $n ]]; then
+      gh issue edit "$n" --body "$body" >/dev/null
+      echo "issue: updated #$n, $title"
+    else
+      gh issue create --title "$title" --body "$body" --assignee "$maintainer" ||
+        gh issue create --title "$title" --body "$body"
+    fi
+    ;;
+  close | comment)
+    text=${1:-Done.}
+    if $dry; then
+      printf '== issue (%s): %s\n%s\n' "$action" "$title" "$text"
+      exit 0
+    fi
+    n=$(number)
+    [[ -n $n ]] || exit 0
+    if [[ $action == close ]]; then
+      gh issue close "$n" --comment "$text" >/dev/null
+      echo "issue: closed #$n, $title"
+    else
+      gh issue comment "$n" --body "$text" >/dev/null
+    fi
+    ;;
+  *)
+    die "unknown action $action"
+    ;;
+esac

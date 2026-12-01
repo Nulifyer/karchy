@@ -19,6 +19,12 @@
 # Each job runs packaging/ci/publish in a fresh container of karchy's build
 # environment (packaging/container/run), the image local builds use.
 #
+# A failure opens one issue, "Release failed: <nightly | the daily rebuild |
+# tag>", assigned to the maintainer (packaging/ci/issue): a run started by the
+# promotion bot (packaging/ci/promote dispatches this workflow on the tags it
+# makes) emails nobody when it fails. The next run of the same kind that
+# succeeds closes it.
+#
 # Secrets and variables: KARCHY_SIGNING_KEY (secret, armored private key),
 # KARCHY_SIGNING_KEY_ID (variable, fingerprint). See packaging/keyring/README.md.
 
@@ -39,6 +45,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -131,3 +138,35 @@ jobs:
     uses: ./.github/workflows/iso.yml
     with:
       tag: ${{ github.ref_name }}
+
+  report:
+    if: always()
+    needs: [nightly, stable, rc, notes, iso]
+    runs-on: ubuntu-latest
+    env:
+      NEEDS: ${{ toJSON(needs) }}
+      KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: packaging/ci }
+      - name: Open or close the failure issue
+        run: |
+          case $GITHUB_EVENT_NAME:$GITHUB_REF in
+            schedule:*) what="the daily rebuild" ;;
+            *:refs/tags/*) what=$GITHUB_REF_NAME ;;
+            *) what=nightly ;;
+          esac
+          title="Release failed: $what"
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          failed=$(jq -r 'to_entries | map(select(.value.result == "failure") | .key) | join(", ")' <<<"$NEEDS")
+          if [[ -n $failed ]]; then
+            {
+              printf 'The release run for %s failed in: %s. Run: %s\n\n' "$what" "$failed" "$run"
+              printf 'Read the run, fix what failed, then re-run its failed jobs (a tag'"'"'s run can be started again with Actions › release › Run workflow on the tag). '
+              printf 'What a failure usually means is in [docs/maintenance.md](../blob/main/docs/maintenance.md) › When something reports. '
+              printf 'This issue closes when a run for %s succeeds.\n' "$what"
+            } >body.md
+            packaging/ci/issue open "$title" body.md
+          elif jq -e 'any(.[]; .result == "success")' <<<"$NEEDS" >/dev/null; then
+            packaging/ci/issue close "$title" "The release run for $what succeeded: $run"
+          fi
