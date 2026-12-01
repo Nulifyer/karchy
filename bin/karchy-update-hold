@@ -1,0 +1,104 @@
+#!/usr/bin/env python3
+# karchy:summary=Name the packages an update holds back while karchy's Hyprland waits for its rebuild
+# karchy:args=--dbpath <dir>
+# karchy:hidden=true
+"""Which packages `karchy update` holds back for karchy's Hyprland (D-217).
+
+karchy builds Hyprland itself, with the titlebars plugin, and rebuilds it
+when a library it links moves on in Arch. Until that rebuild is published,
+a plain `pacman -Syu` stops: the new library would take away the soname
+karchy's Hyprland links ("installing hyprutils breaks dependency
+'libhyprutils.so=13-64' required by hyprland"), or karchy's newer Hyprland
+needs a library the machine's repositories don't have yet (CachyOS a day
+behind Arch).
+
+This asks pacman itself, on the update's copy of the databases (no root):
+the planned upgrade (`pacman -Sup`) as it is, and when it fails on karchy's
+Hyprland, again with the packages it named held (`--ignore`), until it
+resolves. Held are: a library whose upgrade breaks what karchy's Hyprland,
+hyprpm or the plugin link; karchy's own Hyprland build when it needs what
+the repositories don't have yet (with the plugin and hyprpm, which go with
+it); and every upgrade that needs a held package's new version (hyprlock
+rebuilt against the new library). pacman is asked not to install a held
+package as a dependency (--ask 1). A failure that doesn't involve karchy's
+Hyprland is not this command's: it prints nothing, and the update fails as
+before, with pacman's own message.
+
+Prints the held packages, one per line, and nothing when the update needs
+no hold. Exits 0 either way; 2 on a usage error. PACMAN names the pacman to
+run (tests use a stand-in).
+"""
+
+import os
+import re
+import subprocess
+import sys
+
+PACMAN = os.environ.get("PACMAN", "pacman")
+STACK = ("hyprland", "hyprpm", "karchy-hyprland-titlebars")
+ROUNDS = 8
+
+BREAKS = re.compile(r"installing (\S+) \([^)]*\) breaks dependency '[^']+' required by (\S+)")
+UNSATISFIED = re.compile(r"unable to satisfy dependency '[^']+' required by (\S+)")
+
+
+def pacman(*args):
+    return subprocess.run([PACMAN, *args], capture_output=True, text=True,
+                          env=dict(os.environ, LC_ALL="C"))
+
+
+def lines(*args):
+    result = pacman(*args)
+    return result.stdout.split() if result.returncode == 0 else []
+
+
+def main(argv):
+    if len(argv) != 2 or argv[0] != "--dbpath":
+        print("Usage: karchy-update-hold --dbpath <dir>", file=sys.stderr)
+        return 2
+    db = ["--dbpath", argv[1], "--logfile", "/dev/null"]
+
+    # karchy's Hyprland stack as installed: only what [karchy] carries.
+    carried = set(lines("-Slq", "karchy", *db)) & set(STACK)
+    stack = {name for name in carried if pacman("-Qq", name).returncode == 0}
+    if not stack:
+        return 0
+    upgrades = set(lines("-Quq", *db)) & stack
+
+    held = set()
+    for round_ in range(ROUNDS):
+        ignore = ["--ignore", ",".join(sorted(held))] if held else []
+        result = pacman("-Sup", "--noconfirm", "--ask", "1", "--print-format", "%n", *db, *ignore)
+        if result.returncode == 0:
+            break
+        output = result.stdout + result.stderr
+        new = set()
+        for installing, required_by in BREAKS.findall(output):
+            if required_by in stack:
+                # A library moved on under karchy's Hyprland.
+                new.add(installing)
+            elif required_by in held or installing in held:
+                new.add(required_by)
+            elif upgrades - held:
+                # Pulled in by karchy's newer Hyprland, which needs what the
+                # repositories don't have yet: it waits, with what goes with it.
+                new |= upgrades
+        for required_by in UNSATISFIED.findall(output):
+            new |= upgrades if required_by in stack else {required_by}
+        # The first round decides whether this is about karchy's Hyprland.
+        if round_ == 0 and not (new & (stack | upgrades)) and not any(
+                required_by in stack for _, required_by in BREAKS.findall(output)):
+            return 0
+        if not new - held:
+            return 0  # held what it named, and it still fails: not ours
+        held |= new
+    else:
+        return 0
+
+    for name in sorted(held):
+        print(name)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

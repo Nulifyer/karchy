@@ -13,7 +13,11 @@
 #   3. keyrings first, so new signing keys are known before the packages
 #      signed with them
 #   4. system packages (pacman -Syu; snap-pac takes snapshots before and after,
-#      and karchy-settings' hooks pause Hyprland's auto-reload meanwhile)
+#      and karchy-settings' hooks pause Hyprland's auto-reload meanwhile).
+#      While karchy's own Hyprland waits for its rebuild against a library
+#      that moved on in Arch, that library and what was rebuilt against it
+#      are held back (--ignore, karchy-update-hold, D-217) and the rest is
+#      updated; the check and the Updates window say so in one line
 #   5. AUR packages (paru)
 #   6. config files left as .pacnew, then karchy migrations (the computer's
 #      part as root, then the person's own; D-198), the agent skills
@@ -301,9 +305,10 @@ emit_plan() {
     --argjson news "$(jq -Rn '[inputs | select(length > 0) | split("\t") | {date: .[0], title: .[1]}]' <<<"${news_tsv:-}")" \
     --argjson retire "$(jq -n '$ARGS.positional' --args "${retire_remove[@]}")" \
     --argjson keep "$(jq -n '$ARGS.positional' --args "${retire_keep[@]}")" \
+    --argjson held "$(jq -n '$ARGS.positional' --args "${held[@]}")" --arg held_message "$held_line" \
     '{checked: $checked, channel: $channel, release: {installed: $installed, available: $available, notes: $notes},
       size: $size, error: $error, details: $details, changes: $changes, news: $news,
-      retired: {remove: $retire, keep: $keep},
+      retired: {remove: $retire, keep: $keep}, held: {packages: $held, message: $held_message},
       restart: ($changes | any(.restart))}' | tee "$saved_plan.tmp" >&3
   # What the window showed, for --confirmed; a failed check keeps the last.
   if [[ -z $error ]]; then mv "$saved_plan.tmp" "$saved_plan"; else rm -f "$saved_plan.tmp"; fi
@@ -319,6 +324,7 @@ db="${TMPDIR:-/tmp}/karchy-update-db-$UID"
 # fetches only what changed since.
 [[ $plan_only == "true" || -n $confirmed ]] && db+="-plan"
 latest="" size="" changes="" news_tsv=""
+held=() hold_args=() held_line=""
 
 # Another install (Quick install, pacman in a terminal) holds pacman's lock:
 # wait for it here, before anything is asked, and say what it is.
@@ -370,6 +376,27 @@ done < <(karchy-package-retire plan 2>/dev/null || true)
 declare -A aur_names=()
 while read -r name _; do [[ -n $name ]] && aur_names[$name]=1; done <<<"$aur_updates"
 
+# karchy's Hyprland waiting for its rebuild (D-217): when a library it links
+# moved on in Arch (or karchy's newer build needs one this machine's
+# repositories don't have yet), plain pacman would stop. Those packages are
+# held back and everything else is updated; the next update after karchy's
+# rebuild takes them.
+if [[ -n $repo_updates ]]; then
+  mapfile -t held < <(karchy-update-hold --dbpath "$db" 2>/dev/null || true)
+fi
+if ((${#held[@]} > 0)); then
+  hold_args=(--ignore "$(IFS=,; echo "${held[*]}")")
+  repo_updates=$(awk 'NR == FNR { held[$1]; next } !($1 in held)' <(printf '%s\n' "${held[@]}") - <<<"$repo_updates")
+  related=0
+  for name in "${held[@]}"; do [[ $name == hyprland ]] || related=$((related + 1)); done
+  held_line="Hyprland and $related related $( ((related == 1)) && echo package || echo packages) wait for karchy's rebuild"
+  if [[ -n $repo_updates || -n $aur_updates || ${#retire_remove[@]} -gt 0 ]]; then
+    held_line+="; the rest is updated."
+  else
+    held_line+="; everything else is up to date."
+  fi
+fi
+
 latest=""
 if [[ -n $server ]] && remote=$(curl -fsSL --max-time 15 "$server/release" 2>/dev/null); then
   latest=$(sed -n 's/^VERSION=//p' <<<"$remote" | head -n 1)
@@ -384,8 +411,13 @@ if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
     karchy-update-check --quiet >/dev/null 2>&1 || true
     exit 0
   fi
-  good "Everything is up to date."
-  run_result="done" run_message="Everything was already up to date."
+  if [[ -n $held_line ]]; then
+    warn "$held_line"
+    run_result="done" run_message=$held_line
+  else
+    good "Everything is up to date."
+    run_result="done" run_message="Everything was already up to date."
+  fi
   # karchy's changes to this computer that haven't run yet (one failed, or
   # the computer was updated with pacman alone) need the password; a
   # person's own run without it.
@@ -417,7 +449,7 @@ fi
 plan=""
 size=""
 if [[ -n $repo_updates ]]; then
-  plan=$(pacman -Sup --dbpath "$db" --logfile /dev/null --print-format '%n	%v	%s' 2>/dev/null || true)
+  plan=$(pacman -Sup --dbpath "$db" --logfile /dev/null "${hold_args[@]}" --print-format '%n	%v	%s' 2>/dev/null || true)
   bytes=$(awk -F'\t' '{ s += $3 } END { print s + 0 }' <<<"$plan")
   # Nothing to say when everything is already in pacman's cache.
   if ((bytes > 0)); then size=$(karchy-format-size "$bytes" 2>/dev/null || true); fi
@@ -516,6 +548,9 @@ show_summary() {
   fi
   if ((${#retire_keep[@]} > 0)); then
     printf '\n      %sKept%s  %s %s(no longer part of karchy, but you installed it yourself)%s\n' "$bold" "$reset" "${retire_keep[*]}" "$dim" "$reset"
+  fi
+  if [[ -n $held_line ]]; then
+    printf '\n      %s!%s %s\n' "$yellow" "$reset" "$held_line"
   fi
   [[ -n $size ]] && printf '\n      %s%s to download%s\n' "$dim" "$size" "$reset"
   if [[ $needs_restart == "true" ]]; then
@@ -724,8 +759,9 @@ step_state "System packages"
 if [[ -n $repo_updates ]]; then
   note "snapper takes a snapshot before and after; both appear in the boot menu"
   log_lines=$(wc -l </var/log/pacman.log 2>/dev/null || echo 0)
-  pacman_sync -Syu --noconfirm
+  pacman_sync -Syu --noconfirm "${hold_args[@]}"
   good "System packages updated"
+  [[ -z $held_line ]] || warn "$held_line"
   # What packages printed while installing (manual steps, changed defaults)
   # scrolls past above; repeat it where it can be read. Hooks' output (the
   # snapshot numbers, initramfs builds) is logged the same way, after a
@@ -855,6 +891,7 @@ if ((${#failed_migrations[@]} > 0)); then
 else
   printf '%s✓ Update complete%s\n' "$green$bold" "$reset"
 fi
+[[ -z $held_line ]] || printf '  %s\n' "$held_line"
 if [[ -n $after && $after != "$before" ]]; then
   printf '  karchy %s → %s\n' "$before" "$after"
   notes=$(notes_url "$after")
@@ -874,6 +911,7 @@ if [[ ! -d /usr/lib/modules/$(uname -r) ]] || [[ $needs_restart == "true" ]]; th
   run_restart=true
 fi
 run_result="done"
+[[ -z $held_line ]] || run_message=$held_line
 if ((${#failed_migrations[@]} > 0)); then
   run_message="Installed, but ${#failed_migrations[@]} migration(s) failed; they run again at the next update."
 fi

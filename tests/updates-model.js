@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackMessage: goBackMessage }")()
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackMessage: goBackMessage, held: held, count: count }")()
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -84,4 +84,13 @@ const question = M.goBackMessage(update, at(29, 12))
 assert.match(question, /^Go back to before the update of 25 Nov 2026, 23:33\?/)
 assert.match(question, /open Snapshots and choose snapshot 47\./)
 assert.match(question, /"Restore this snapshot"/)
+// Packages held back for karchy's Hyprland (D-217): named, said in one line,
+// and not counted as changes; a plan from before D-217 has none.
+const heldPlan = { changes: [{ name: "firefox" }], held: { packages: ["hyprlock", "hyprutils"],
+  message: "Hyprland and 2 related packages wait for karchy's rebuild; the rest is updated." } }
+assert.deepStrictEqual(M.held(heldPlan).packages, ["hyprlock", "hyprutils"])
+assert.ok(M.held(heldPlan).message.startsWith("Hyprland and 2 related packages wait"))
+assert.strictEqual(M.count(heldPlan), 1)
+assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "" })
+assert.deepStrictEqual(M.held(null), { packages: [], message: "" })
 console.log("updates model ok")

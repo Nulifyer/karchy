@@ -59,6 +59,16 @@ function retired(plan, which) {
   return r && Array.isArray(r[which]) ? r[which] : []
 }
 
+// Packages the update holds back while karchy's Hyprland waits for its
+// rebuild (D-217), and the line that says so.
+function held(plan) {
+  var h = plan && plan.held
+  return {
+    packages: h && Array.isArray(h.packages) ? h.packages : [],
+    message: h && typeof h.message === "string" ? h.message : ""
+  }
+}
+
 // A removal is a change too: an update can consist of nothing else.
 function count(plan) {
   return plan ? plan.changes.length + retired(plan, "remove").length : 0

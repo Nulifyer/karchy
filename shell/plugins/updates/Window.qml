@@ -82,6 +82,7 @@ Item {
   readonly property var aurChanges: Model.ofKind(plan, "aur")
   readonly property var retiredRemove: Model.retired(plan, "remove")
   readonly property var retiredKeep: Model.retired(plan, "keep")
+  readonly property var held: Model.held(plan)
   readonly property var restartParts: Model.restartParts(plan)
 
   // Less room at the sides in a narrow window, where the lists need it.
@@ -509,6 +510,17 @@ Item {
             details: root.hasError ? root.checkError.details : ""
           }
 
+          // karchy's Hyprland waiting for its rebuild (D-217): those packages
+          // stay as they are, the rest installs. The next check after the
+          // rebuild takes them.
+          InlineMessage {
+            Layout.fillWidth: true
+            visible: !root.hasError && root.held.packages.length > 0
+            kind: "info"
+            text: root.held.message
+            details: "Held back: " + root.held.packages.join(", ")
+          }
+
           // First check, nothing to show yet.
           EmptyState {
             Layout.fillWidth: true
@@ -526,7 +538,7 @@ Item {
             visible: root.plan !== null && !root.hasError && root.total === 0 && !root.updating
             centered: true
             iconName: "update"
-            title: "Everything is up to date"
+            title: root.held.packages.length > 0 ? "Everything else is up to date" : "Everything is up to date"
             body: root.plan && root.plan.checked ? "Checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate) + ". karchy checks by itself every 6 hours." : ""
           }
 
