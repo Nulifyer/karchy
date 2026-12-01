@@ -284,28 +284,48 @@ ColumnLayout {
 
   SettingsHeader { visible: root.touchpad; text: "Touchpad" }
 
-  ColumnLayout {
+  GridLayout {
     visible: root.touchpad
     Layout.fillWidth: true
-    spacing: Style.spacing.md
+    columns: root.wide ? 2 : 1
+    columnSpacing: Style.spacing.xxl
+    rowSpacing: Style.spacing.md
+
+    SettingsLabel { text: "Scrolling speed" }
+    RangeSlider {
+      setting: "touchpadScrollFactor"
+      name: "Touchpad scrolling speed"
+      low: "Slow"
+      high: "Fast"
+      // Hyprland's factor, said as a place on the scale like the pointer's.
+      spoken: function(value) { return Math.round((value - 0.1) / 1.4 * 100) + " percent" }
+      minimum: 0.1
+      maximum: 1.5
+      step: 0.05
+      fallback: 0.4
+    }
 
     SettingRow {
+      Layout.columnSpan: root.wide ? 2 : 1
       label: "Tap to click"
       checked: root.values.tapToClick === true
       onToggled: root.set("tapToClick", !checked)
     }
     SettingRow {
+      Layout.columnSpan: root.wide ? 2 : 1
       label: "Click with fingers"
       info: "Two fingers right-click and three middle-click, anywhere on the pad."
       checked: root.values.clickfinger === true
       onToggled: root.set("clickfinger", !checked)
     }
     SettingRow {
+      Layout.columnSpan: root.wide ? 2 : 1
       label: "Natural scrolling"
       checked: root.values.touchpadNaturalScroll === true
       onToggled: root.set("touchpadNaturalScroll", !checked)
     }
     SettingRow {
+      Layout.columnSpan: root.wide ? 2 : 1
       label: "Off while typing"
       checked: root.values.disableWhileTyping === true
       onToggled: root.set("disableWhileTyping", !checked)
