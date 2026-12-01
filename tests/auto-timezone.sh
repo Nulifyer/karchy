@@ -28,6 +28,11 @@ install -m755 "$root/system/datetime/auto-timezone" "$sandbox/lib.up/karchy/auto
 install -m755 "$root/system/NetworkManager/dispatcher.d/92-karchy-auto-timezone" "$sandbox/hook"
 
 stub() { cat >"$sandbox/bin.up/$1" && chmod 755 "$sandbox/bin.up/$1"; }
+stub nmcli <<'STUB'
+#!/bin/bash
+[[ "$*" == "-t -f CONNECTIVITY general" ]] && cat /run/t/connectivity 2>/dev/null
+exit 0
+STUB
 stub tzupdate <<'STUB'
 #!/bin/bash
 echo "tzupdate $*" >>/run/t/log
@@ -168,7 +173,18 @@ is "...and the time zone stays" "$(zone)" "Europe/Lisbon"
 
 # The dispatcher hook: only while on, only with the internet reached, only
 # for links that lead there.
-hook() { clear_log; CONNECTIVITY_STATE=$1 "$HOOK" "$2" "$3"; log; }
+# NetworkManager sets CONNECTIVITY_STATE only for connectivity-change; the
+# other events find it with nmcli.
+hook() {
+  clear_log
+  if [[ $3 == connectivity-change ]]; then
+    CONNECTIVITY_STATE=$1 "$HOOK" "$2" "$3"
+  else
+    echo "${1,,}" >/run/t/connectivity
+    env -u CONNECTIVITY_STATE "$HOOK" "$2" "$3"
+  fi
+  log
+}
 restart="systemctl restart --no-block karchy-auto-timezone.service;"
 is "hook: a network came up" "$(hook FULL wlan0 up)" "$restart"
 is "hook: connectivity reached" "$(hook FULL "" connectivity-change)" "$restart"
