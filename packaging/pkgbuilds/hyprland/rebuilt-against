@@ -35,8 +35,9 @@ arch=$(LC_ALL=C pacman -Si extra/hyprland 2>/dev/null | awk '/^Version/ { print 
 
 db=${KARCHY_REPO:+$KARCHY_REPO/karchy.db.tar.gz}
 [[ -n $db && -f $db ]] || exit 0
+# A channel's first publish has no Hyprland in its database yet: no depends.
 depends=$(for package in hyprland hyprpm; do
-  tar -xOzf "$db" --wildcards "$package-[0-9]*/desc" 2>/dev/null |
+  { tar -xOzf "$db" --wildcards "$package-[0-9]*/desc" 2>/dev/null || true; } |
     awk '/^%DEPENDS%/ { on = 1; next } /^%/ { on = 0 } on && NF'
 done | sort -u)
 while read -r dep; do
