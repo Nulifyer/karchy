@@ -278,7 +278,7 @@ stage_installed_colors_from_alacritty() {
 }
 
 # Copies a directory without ever following a symlink: in an installed theme one
-# points wherever the theme author chose, which is how an unlock.png becomes a
+# points wherever the theme author chose, which is how a picture becomes a
 # copy of any file the session can read.
 stage_installed_dir() {
   local source="$1"
