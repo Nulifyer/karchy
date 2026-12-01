@@ -29,7 +29,8 @@
 # tag>", assigned to the maintainer (packaging/ci/issue): a run started by the
 # promotion bot (packaging/ci/promote dispatches this workflow on the tags it
 # makes) emails nobody when it fails. The next run of the same kind that
-# succeeds closes it.
+# succeeds closes it. A failed checks run on main stops nightly without a
+# word, so it opens "Checks failed on main", closed by the next green one.
 #
 # Secrets and variables: KARCHY_SIGNING_KEY (secret, armored private key),
 # KARCHY_SIGNING_KEY_ID (variable, fingerprint). See packaging/keyring/README.md.
@@ -176,11 +177,15 @@ jobs:
         with: { sparse-checkout: packaging/ci }
       - name: Open or close the failure issue
         run: |
-          case $GITHUB_EVENT_NAME:$GITHUB_REF in
-            schedule:*) what="the daily rebuild" ;;
-            *:refs/tags/*) what=$GITHUB_REF_NAME ;;
-            *) what=nightly ;;
-          esac
+          # Named from what the run does, not its event: the daily rebuild
+          # is also a dispatch with the input "daily".
+          if [[ $DAILY == true ]]; then
+            what="the daily rebuild"
+          elif [[ $GITHUB_REF == refs/tags/* ]]; then
+            what=$GITHUB_REF_NAME
+          else
+            what=nightly
+          fi
           title="Release failed: $what"
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           failed=$(jq -r 'to_entries | map(select(.value.result == "failure") | .key) | join(", ")' <<<"$NEEDS")
@@ -195,3 +200,30 @@ jobs:
           elif jq -e 'any(.[]; .result == "success")' <<<"$NEEDS" >/dev/null; then
             packaging/ci/issue close "$title" "The release run for $what succeeded: $run"
           fi
+
+  # A red checks run on main stops nightly, and nobody is told: one issue,
+  # closed by the next green run.
+  checks:
+    if: >-
+      github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' &&
+      (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    env:
+      KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
+      CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+      CHECKS_RUN: ${{ github.event.workflow_run.html_url }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { sparse-checkout: packaging/ci }
+      - name: Open or close "Checks failed on main"
+        run: |
+          case $CONCLUSION in
+            success)
+              packaging/ci/issue close "Checks failed on main" "Checks pass on main again at ${SHA:0:7}: $CHECKS_RUN"
+              ;;
+            failure | timed_out)
+              printf 'The checks workflow failed on main at %s: %s\n\nNightly publishes a commit only after its checks pass, so nightly stays where it is until a commit on main passes them. Read the run and fix what failed. This issue closes when checks pass on main.\n' \
+                "${SHA:0:7}" "$CHECKS_RUN" | packaging/ci/issue open "Checks failed on main"
+              ;;
+          esac
