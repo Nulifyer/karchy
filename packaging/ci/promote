@@ -284,7 +284,8 @@ title() {
   if [[ $v == *-rc.* ]]; then echo "karchy ${v%-rc.*} release candidate ${v##*-rc.}"; else echo "karchy $v"; fi
 }
 
-# Tag COMMIT as TAG, push it and start release.yml on it.
+# Tag COMMIT as TAG, push it and start release.yml on it. Fails when the
+# tag can't be pushed (another run took the version).
 make_tag() {
   local tag=$1 commit=$2 kind=$3 detail=$4
   if $dry; then
@@ -298,7 +299,8 @@ make_tag() {
     git tag -d "$tag" >/dev/null
     return 1
   fi
-  gh workflow run release.yml --ref "$tag" || return 1
+  gh workflow run release.yml --ref "$tag" ||
+    die "tagged $tag, but release.yml didn't start on it: start it with Actions › release › Run workflow on $tag (gh workflow run release.yml --ref $tag)"
   say "tagged $tag on $(short "$commit") ($kind) and started release.yml"
 }
 
@@ -319,7 +321,7 @@ promote() {
     commit=${entry%%|*} detail=${entry#*|}
     say "$channel: trying $(short "$commit") ($detail) as $tag"
     if gates "$commit"; then
-      make_tag "$tag" "$commit" "$kind" "$detail"
+      make_tag "$tag" "$commit" "$kind" "$detail" || die "$channel: couldn't push $tag"
       promoted "$channel" "$tag"
       return 0
     fi
