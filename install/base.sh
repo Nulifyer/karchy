@@ -190,7 +190,10 @@ base_repos_target() {
   base_add_repos "$KARCHY_MNT/etc/pacman.conf"
 }
 
-# Insert [cachyos] just before Arch's [core]; append [omarchy] and [karchy].
+# Insert [cachyos] just before Arch's [core], append [omarchy], and put
+# [karchy] before all of them: pacman takes a package from the first
+# repository that has its name, and karchy's Hyprland must win over Arch's
+# and CachyOS's (D-217). karchy-repo-first does the same on a machine.
 # Also tune pacman's options: 10 parallel downloads (Arch ships 5), color,
 # the detailed package table and the candy progress bar.
 base_add_repos() {
@@ -227,6 +230,7 @@ base_add_repos() {
     printf '\n# karchy (D-51): karchy'"'"'s own packages, built from Nulifyer/karchy.\n[karchy]\nSigLevel = %s\nInclude = /etc/pacman.d/karchy-server\n' \
       "$KARCHY_REPO_SIGLEVEL" >>"$conf"
   fi
+  bash "$KARCHY_SRC/system/pacman/karchy-repo-first" "$conf"
   grep -q '^\[cachyos\]' "$conf" && grep -q '^\[omarchy\]' "$conf" && grep -q '^\[karchy\]' "$conf"
 }
 

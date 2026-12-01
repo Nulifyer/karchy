@@ -90,6 +90,9 @@ package() {
   # theme applied, the agent skills), run as the account by the installer and
   # by Settings › Users (/usr/lib/karchy/users-settings, in karchy-settings).
   install -Dm755 system/users/user-setup "$pkgdir/usr/lib/karchy/user-setup"
+  # [karchy] first in pacman.conf (D-217), for the computer migration
+  # karchy-repo-first; the installer runs its own copy.
+  install -Dm755 system/pacman/karchy-repo-first "$pkgdir/usr/lib/karchy/pacman-repo-first"
   # Pause Hyprland's config auto-reload while karchy's files are replaced.
   install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" system/pacman/hooks/*.hook
   # The password prompt's words for the root helpers above.

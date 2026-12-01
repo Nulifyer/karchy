@@ -40,6 +40,8 @@ jobs:
       - run: sudo apt-get install -y lua5.4 && sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua
       - name: The plugin ABI string is Hyprland's own, in any format (D-217)
         run: tests/plugin-abi.sh
+      - name: "[karchy] comes first in pacman.conf, and nothing else moves (D-217)"
+        run: tests/repo-first.sh
 
   mirrors:
     runs-on: ubuntu-latest

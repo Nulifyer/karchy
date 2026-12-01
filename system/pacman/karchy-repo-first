@@ -1,0 +1,50 @@
+#!/bin/bash
+# Put [karchy] first among the repositories of a pacman.conf (D-217).
+# pacman upgrades a package from the first repository that has its name, so
+# karchy's own Hyprland, built with the titlebars plugin, must come before
+# CachyOS's and Arch's; nothing else in [karchy] has a name another
+# repository uses. The section moves with the comment line karchy wrote above
+# it; nothing else in the file changes. Nothing to do when [karchy] is
+# already first or missing.
+#
+# Usage: karchy-repo-first [PACMAN_CONF]   (default /etc/pacman.conf)
+# The installer runs it from its source (install/base.sh), a machine from
+# /usr/lib/karchy/pacman-repo-first (migration karchy-repo-first).
+set -euo pipefail
+
+conf=${1:-/etc/pacman.conf}
+[[ -f $conf ]] && grep -q '^\[karchy\]' "$conf" || exit 0
+first=$(grep -E '^[[:space:]]*\[[^]]+\]' "$conf" | sed 's/^[[:space:]]*//' | grep -vx '\[options\]' | head -n 1)
+[[ $first == "[karchy]" ]] && exit 0
+
+tmp=$(mktemp "$conf.karchy.XXXXXX")
+trap 'rm -f "$tmp"' EXIT
+awk '
+  function header(line) { sub(/^[[:space:]]+/, "", line); return line ~ /^\[[^]]+\]/ ? line : "" }
+  NR == FNR {
+    h = header($0)
+    if (h != "") {
+      section = h
+      if (h == "[karchy]") {
+        start = FNR
+        if (previous ~ /^# karchy \(D-51\)/) start = FNR - 1
+      } else if (h != "[options]" && !first) first = FNR
+    }
+    if (section == "[karchy]" && $0 !~ /^[[:space:]]*$/) end = FNR
+    previous = $0
+    text[FNR] = $0
+    next
+  }
+  FNR == first {
+    for (i = start; i <= end; i++) print text[i]
+    print ""
+  }
+  FNR >= start && FNR <= end { next }
+  { print }
+' "$conf" "$conf" >"$tmp"
+# Still a whole pacman.conf with [karchy] first, or the file stays as it was.
+moved=$(grep -E '^[[:space:]]*\[[^]]+\]' "$tmp" | sed 's/^[[:space:]]*//' | grep -vx '\[options\]' | head -n 1)
+[[ $moved == "[karchy]" ]] && (($(grep -c '^\[' "$tmp") == $(grep -c '^\[' "$conf"))) || { echo "karchy-repo-first: could not reorder $conf" >&2; exit 1; }
+chmod --reference="$conf" "$tmp"
+mv "$tmp" "$conf"
+trap - EXIT
