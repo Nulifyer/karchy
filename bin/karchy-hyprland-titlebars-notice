@@ -29,6 +29,12 @@ state=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/titlebars-off
 [[ $(cat "$state" 2>/dev/null || true) != "$build" ]] || exit 0
 
 gdbus wait --session --timeout 120 org.freedesktop.Notifications || exit 0
+# The config's first pass can't tell a refused plugin from one that is still
+# coming in (it appears on the reload it asks for): by now it has, or never
+# will.
+if hyprctl plugin list 2>/dev/null | grep -q '^Plugin hyprbars '; then
+  exit 0
+fi
 karchy-notification-send -u normal -g ui.warning \
   "$(karchy-i18n titlebars.offTitle)" "$(karchy-i18n titlebars.offBody)"
 mkdir -p "${state%/*}"
