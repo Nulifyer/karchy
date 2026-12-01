@@ -1,0 +1,164 @@
+#!/bin/bash
+# The list of changes on a release's page, from commit subjects
+# (`type(scope): sentence`, AGENTS.md › Delivery). release.yml's notes job
+# puts it under .github/release-notes.md's install and update steps.
+#
+# Usage: tools/release-notes [--overrides FILE] [--repo OWNER/NAME] [--previous TAG] TAG
+#
+#   TAG           the release, vX.Y.Z or vX.Y.Z-rc.N (any commit with --previous)
+#   --previous    the release the notes start from. By default: for a stable
+#                 release the stable one before it, for a release candidate
+#                 the release (rc or stable) before it, by version. None: the
+#                 whole history
+#   --overrides   fixed subjects (default .github/release-notes-overrides):
+#                 "<commit> <replacement subject>", or "<commit> -" to leave
+#                 the commit out
+#   --repo        adds the "Full Changelog" link to GitHub's comparison
+#
+# New: the feat subjects. Fixed: the fix subjects. The scope becomes the area's
+# name (quick-install: Quick install). Other types (docs, test, build,
+# refactor, chore, ci) are left out. A moved Hyprland pin is one line,
+# "Hyprland X.Y.Z". Commits whose change the previous release already
+# carries (a fast fix cherry-picked onto it) are left out. A line that still
+# has unfinished wording (tools/commit-subjects --wording) is left out too,
+# and named on stderr: the notes never ship it.
+
+set -euo pipefail
+
+TOOLS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+RELEASE='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$'
+HYPRLAND_PKGBUILD=packaging/pkgbuilds/hyprland/PKGBUILD
+
+die() {
+  echo "release-notes: $*" >&2
+  exit 2
+}
+
+overrides=.github/release-notes-overrides
+repo="" previous="" previous_set=false tag=""
+while (($#)); do
+  case $1 in
+    --overrides) overrides=${2:?--overrides needs a file}; shift ;;
+    --repo) repo=${2:?--repo needs OWNER/NAME}; shift ;;
+    --previous) previous=${2:?--previous needs a tag}; previous_set=true; shift ;;
+    -*) die "unknown option $1" ;;
+    *) tag=$1 ;;
+  esac
+  shift
+done
+[[ -n $tag ]] || die "usage: tools/release-notes [--overrides FILE] [--repo OWNER/NAME] [--previous TAG] TAG"
+git rev-parse --verify --quiet "$tag^{commit}" >/dev/null || die "no commit $tag"
+
+# A sort key for a release tag: X, Y, Z, then the rc number (a stable
+# release sorts after its release candidates).
+key() {
+  [[ $1 =~ $RELEASE ]] || return 1
+  printf '%06d.%06d.%06d.%06d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[5]:-999999}"
+}
+
+if ! $previous_set; then
+  [[ $tag =~ $RELEASE ]] || die "$tag isn't vX.Y.Z or vX.Y.Z-rc.N; name the release before it with --previous"
+  stable_only=false
+  [[ -z ${BASH_REMATCH[4]} ]] && stable_only=true
+  own=$(key "$tag")
+  while read -r k t; do
+    [[ $k < $own ]] || continue
+    $stable_only && [[ $t == *-rc.* ]] && continue
+    previous=$t
+  done < <(git tag --list 'v*' | while read -r t; do k=$(key "$t") && echo "$k $t"; done | sort)
+fi
+
+# Overrides by full commit id.
+declare -A override=()
+if [[ -f $overrides ]]; then
+  while read -r commit replacement; do
+    [[ -z $commit || $commit == \#* ]] && continue
+    full=$(git rev-parse --verify --quiet "$commit^{commit}") || continue
+    override[$full]=$replacement
+  done <"$overrides"
+fi
+
+# "quick-install" -> "Quick install", "vpn" -> "VPN"
+area() {
+  local words=() word
+  for word in ${1//[-_]/ }; do
+    case $word in
+      aur | ci | cpu | dns | gpu | gtk | iso | pam | qml | ssh | tpm | ui | usb | vm | vpn) word=${word^^} ;;
+      nvidia) word=NVIDIA ;;
+      wifi) word=Wi-Fi ;;
+    esac
+    words+=("$word")
+  done
+  word="${words[*]}"
+  printf '%s' "${word^}"
+}
+
+pin() {
+  git show "$1:$HYPRLAND_PKGBUILD" 2>/dev/null | sed -n 's/^pkgver=//p'
+}
+
+new=() fixed=()
+hyprland=""
+if [[ -n $previous ]]; then
+  range=(--cherry-pick --right-only "$previous...$tag")
+  [[ $(pin "$previous") != "$(pin "$tag")" && -n $(pin "$tag") ]] && hyprland=$(pin "$tag")
+else
+  range=("$tag")
+  hyprland=$(pin "$tag")
+fi
+[[ -z $hyprland ]] || new+=("Hyprland $hyprland")
+
+while IFS=' ' read -r commit subject; do
+  [[ -n $commit ]] || continue
+  if [[ -v override[$commit] ]]; then
+    [[ ${override[$commit]} == - ]] && continue
+    subject=${override[$commit]}
+  fi
+  [[ $subject =~ ^(feat|fix)(\(([^()]+)\))?!?:\ +(.+)$ ]] || continue
+  type=${BASH_REMATCH[1]} scope=${BASH_REMATCH[3]} sentence=${BASH_REMATCH[4]}
+  # The pin's own commit: the "Hyprland X.Y.Z" line says it.
+  [[ -n $hyprland && $scope == hyprland && ${sentence,,} =~ ^hyprland\ [0-9] ]] && continue
+  line=$sentence
+  [[ -z $scope ]] || line="$(area "$scope"): $sentence"
+  if [[ $type == feat ]]; then new+=("$line"); else fixed+=("$line"); fi
+done < <(git log --reverse --no-merges --format='%H %s' "${range[@]}")
+
+# Nothing unfinished reaches the page.
+keep() {
+  local -n lines=$1
+  local kept=() line said
+  for line in "${lines[@]}"; do
+    if said=$(printf '%s\n' "$line" | "$TOOLS/commit-subjects" --wording); then
+      kept+=("$line")
+    else
+      echo "release-notes: left out, it says \"${said%%$'\t'*}\" (fix it in $overrides): $line" >&2
+    fi
+  done
+  lines=("${kept[@]}")
+}
+keep new
+keep fixed
+
+# Within a section, by area, in the order they landed.
+section() {
+  local title=$1
+  shift
+  (($#)) || return 0
+  printf '## %s\n\n' "$title"
+  printf '%s\n' "$@" | awk '{ i = index($0, ": "); a = i ? substr($0, 1, i - 1) : ""; printf "%s\t%06d\t- %s\n", a, NR, $0 }' |
+    sort -t $'\t' -k1,1 -k2,2n | cut -f3
+  echo
+}
+
+if ((${#new[@]} + ${#fixed[@]} == 0)); then
+  printf 'No new features or fixes since %s; this release carries maintenance changes.\n\n' "${previous:-the start}"
+fi
+section New "${new[@]}"
+section Fixed "${fixed[@]}"
+if [[ -n $repo ]]; then
+  if [[ -n $previous ]]; then
+    printf '**Full Changelog**: https://github.com/%s/compare/%s...%s\n' "$repo" "$previous" "$tag"
+  else
+    printf '**Full Changelog**: https://github.com/%s/commits/%s\n' "$repo" "$tag"
+  fi
+fi

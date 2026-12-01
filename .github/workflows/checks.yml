@@ -40,6 +40,8 @@ jobs:
           tools/commit-subjects "$range"
       - name: The subject check itself
         run: tests/commit-subjects.sh
+      - name: Release notes from commit subjects
+        run: tests/release-notes.sh
 
   icons:
     runs-on: ubuntu-latest
