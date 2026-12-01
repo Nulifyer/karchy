@@ -5623,11 +5623,10 @@
       "name": "C and C++",
       "category": "languages",
       "group": "compiled",
-      "description": "Clang, CMake and Ninja for building C and C++ projects, beside the GCC and make that come with karchy",
+      "description": "Clang and Ninja for building C and C++ projects, beside the GCC, make and CMake that come with karchy",
       "icon": "",
       "packages": [
         "clang",
-        "cmake",
         "ninja"
       ],
       "source": "arch",
