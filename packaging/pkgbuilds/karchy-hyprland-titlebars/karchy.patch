@@ -1,110 +1,28 @@
---- a/main.cpp
-+++ b/main.cpp
-@@ -38,6 +38,9 @@
-   auto bar = makeShared<COmarchyFloatingHyprBar>(window);
-   g_pOmarchyFloatingGlobalState->bars.emplace_back(bar);
-   bar->m_self = bar;
-+  // karchy: a window that draws its own title bar must not open with room
-+  // set aside for this one.
-+  bar->updateRules();
-   HyprlandAPI::addWindowDecoration(OMARCHY_FLOATING_PHANDLE, window, std::move(bar));
- }
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -8,7 +8,7 @@ project(omarchy-hyprland-titlebars
  
-@@ -67,7 +70,7 @@
+ set(CMAKE_CXX_STANDARD 23)
  
- int newOmarchyFloatingLuaButton(lua_State *L) {
-   if (!lua_istable(L, 1))
--    return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon, action }");
-+    return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon or shape, action }");
+-set(SRC main.cpp barDeco.cpp BarPassElement.cpp appName.cpp)
++set(SRC main.cpp barDeco.cpp BarPassElement.cpp appName.cpp clientDecoration.cpp)
  
-   SOmarchyFloatingHyprButton button;
- 
-@@ -112,12 +115,28 @@
-   {
-     Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
- 
-+    lua_getfield(L, 1, "shape");
-+
-+    if (!lua_isnil(L, -1)) {
-+      if (!lua_isstring(L, -1))
-+        return Config::Lua::Bindings::Internal::configError(L, "add_button: shape must be a string");
-+
-+      button.shape = lua_tostring(L, -1);
-+      if (button.shape != "minimize" && button.shape != "maximize" && button.shape != "close")
-+        return Config::Lua::Bindings::Internal::configError(L, "add_button: shape must be minimize, maximize or close");
-+    }
-+  }
-+
-+  {
-+    Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
-+
-     lua_getfield(L, 1, "icon");
- 
--    if (!lua_isstring(L, -1))
-+    // A button with a shape needs no icon.
-+    if (lua_isstring(L, -1))
-+      button.icon = lua_tostring(L, -1);
-+    else if (button.shape.empty())
-       return Config::Lua::Bindings::Internal::configError(L, "add_button: icon must be a string");
--
--    button.icon = lua_tostring(L, -1);
-   }
- 
-   {
-@@ -201,6 +220,16 @@
-   g_pOmarchyFloatingGlobalState->config.workspaceTag =
-       makeShared<Config::Values::CStringValue>("plugin:hyprbars:workspace_tag", "Restrict bars to windows with this tag", "");
- 
-+  g_pOmarchyFloatingGlobalState->config.ownTitlebarTag = makeShared<Config::Values::CStringValue>(
-+      "plugin:hyprbars:own_titlebar_tag", "Tag given to windows that draw their own title bar and so get no bar", "");
-+  g_pOmarchyFloatingGlobalState->config.onClientMinimize = makeShared<Config::Values::CStringValue>(
-+      "plugin:hyprbars:on_client_minimize", "Action to execute when a window that draws its own title bar asks to be minimized", "");
-+  g_pOmarchyFloatingGlobalState->config.onClientMaximize = makeShared<Config::Values::CStringValue>(
-+      "plugin:hyprbars:on_client_maximize", "Action to execute when a window that draws its own title bar asks to be maximized or restored", "");
-+
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.ownTitlebarTag);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMinimize);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMaximize);
-   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.barColor);
-   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.textColor);
-   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.inactiveBarColor);
+ # Built as titlebars.so (no lib prefix). Omarchy loads it from the fixed path
+ # /usr/lib/omarchy-hyprland-titlebars/titlebars.so. The Hyprland-facing plugin
 --- a/barDeco.cpp
 +++ b/barDeco.cpp
-@@ -1,6 +1,33 @@
-+// karchy: which window asked for which decoration mode is kept in private
-+// members of Hyprland's two decoration protocols, and a window's xdg_toplevel
-+// in private members of its xdg-shell classes. What those headers include
-+// comes first, so only their own classes are opened.
-+#include <unordered_map>
-+#include <vector>
-+#include <hyprland/src/protocols/WaylandProtocol.hpp>
-+#include <hyprland/protocols/xdg-decoration-unstable-v1.hpp>
-+#include <hyprland/protocols/kde-server-decoration.hpp>
-+#include <hyprland/protocols/xdg-shell.hpp>
-+#include <cstdint>
-+#include <optional>
-+#include <hyprutils/math/Edges.hpp>
-+#include <hyprland/src/helpers/math/Math.hpp>
-+#include <hyprland/src/helpers/signal/Signal.hpp>
-+#include <hyprland/src/protocols/types/SurfaceRole.hpp>
-+#define private public
-+#include <hyprland/src/protocols/XDGDecoration.hpp>
-+#include <hyprland/src/protocols/ServerDecorationKDE.hpp>
-+#include <hyprland/src/protocols/XDGShell.hpp>
-+#undef private
-+
+@@ -1,6 +1,10 @@
  #include "barDeco.hpp"
  
  #include <hyprland/src/Compositor.hpp>
-+#include <hyprland/src/protocols/XDGShell.hpp>
-+#include <hyprland/src/protocols/core/Compositor.hpp>
++#include "clientDecoration.hpp"
 +#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
 +#include <cairo/cairo.h>
 +#include <cmath>
  #include <hyprland/src/desktop/state/FocusState.hpp>
  #include <hyprland/src/desktop/state/WindowState.hpp>
  #include <hyprland/src/desktop/state/LayerState.hpp>
-@@ -68,6 +95,89 @@
+@@ -68,6 +72,56 @@ COmarchyFloatingHyprBar::COmarchyFloatingHyprBar(PHLWINDOW pWindow) : IHyprWindo
    Animation::mgr()->createAnimation(configColor(g_pOmarchyFloatingGlobalState->config.barColor->value()), m_cRealBarColor,
                                      Config::animationTree()->getAnimationPropertyConfig("border"), pWindow, AVARDAMAGE_NONE);
    m_cRealBarColor->setUpdateCallback([&](auto) { damageEntire(); });
@@ -118,28 +36,15 @@
 +// by never asking ("clients continue to self-decorate as they see fit"). GTK
 +// header bars, Chromium's and Electron's own frame and Firefox's tab strip
 +// arrive one of those ways. An X11 window is taken to want a bar.
-+bool COmarchyFloatingHyprBar::clientDrawsTitlebar() {
-+  const auto PWINDOW = m_pWindow.lock();
-+  if (!PWINDOW || PWINDOW->backend().isX11())
-+    return false;
++bool COmarchyFloatingHyprBar::clientDrawsTitlebar() { return KarchyClientDecoration::drawsOwnTitlebar(m_pWindow.lock()); }
 +
-+  if (PROTO::xdgDecoration) {
-+    for (const auto &[toplevel, deco] : PROTO::xdgDecoration->m_decorations) {
-+      const auto TOPLEVEL = CXDGToplevelResource::fromResource(toplevel);
-+      if (TOPLEVEL && TOPLEVEL->m_window == PWINDOW)
-+        return deco->mostRecentlyRequested == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
-+    }
-+  }
-+
-+  if (PROTO::serverDecorationKDE) {
-+    const auto SURFACE = PWINDOW->backend().surface();
-+    for (const auto &deco : PROTO::serverDecorationKDE->m_decos) {
-+      if (SURFACE && deco->m_surf == SURFACE)
-+        return deco->m_mostRecentlyRequested == ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT;
-+    }
-+  }
-+
-+  return true;
++// karchy: a client can change what it asks for while it runs (Firefox's
++// "Title bar" setting); this runs after such a request.
++void COmarchyFloatingHyprBar::onClientDecorationChanged() {
++  if (!validMapped(m_pWindow) || !g_pOmarchyFloatingGlobalState->config.enabled->value() || m_lastClientDrawsTitlebar == clientDrawsTitlebar())
++    return;
++  updateRules();
++  damageEntire();
 +}
 +
 +// karchy: Hyprland tells every client that windows can be maximized and made
@@ -148,30 +53,10 @@
 +// (on_client_minimize), the window is told the whole list.
 +void COmarchyFloatingHyprBar::advertiseMinimize() {
 +  const auto PWINDOW = m_pWindow.lock();
-+  if (m_minimizeAdvertised || !PWINDOW || PWINDOW->backend().isX11() || !PROTO::xdgShell ||
-+      g_pOmarchyFloatingGlobalState->config.onClientMinimize->value().empty())
++  if (m_minimizeAdvertised || !PWINDOW || PWINDOW->backend().isX11() || g_pOmarchyFloatingGlobalState->config.onClientMinimize->value().empty())
 +    return;
 +
-+  for (const auto &toplevel : PROTO::xdgShell->m_toplevels) {
-+    if (!toplevel || toplevel->m_window != PWINDOW || !toplevel->m_resource || toplevel->m_resource->version() < 5)
-+      continue;
-+
-+    wl_array capabilities;
-+    wl_array_init(&capabilities);
-+    for (const uint32_t capability : {XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE, XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE}) {
-+      if (auto *slot = static_cast<uint32_t *>(wl_array_add(&capabilities, sizeof(uint32_t))))
-+        *slot = capability;
-+    }
-+    toplevel->m_resource->sendWmCapabilities(&capabilities);
-+    wl_array_release(&capabilities);
-+
-+    // The list takes effect with the next configure.
-+    if (const auto SURFACE = toplevel->m_owner.lock())
-+      SURFACE->scheduleConfigure();
-+
-+    m_minimizeAdvertised = true;
-+    return;
-+  }
++  m_minimizeAdvertised = KarchyClientDecoration::advertiseMinimize(PWINDOW);
 +}
 +
 +// karchy: Hyprland drops a client's minimize request and karchy's config
@@ -194,7 +79,7 @@
  }
  
  COmarchyFloatingHyprBar::~COmarchyFloatingHyprBar() { std::erase(g_pOmarchyFloatingGlobalState->bars, m_self); }
-@@ -499,6 +609,64 @@
+@@ -499,6 +553,64 @@ void COmarchyFloatingHyprBar::renderBarButtons(Render::CRenderContext &ctx, CBox
    }
  }
  
@@ -259,7 +144,7 @@
  void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx, CBox *barBox, const float scale, const float a) {
    const auto HEIGHT = g_pOmarchyFloatingGlobalState->config.barHeight->value();
    const auto BARBUTTONPADDING = g_pOmarchyFloatingGlobalState->config.barButtonPadding->value();
-@@ -525,12 +693,16 @@
+@@ -525,12 +637,16 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
      bool hovering = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
      noScaleOffset += BARBUTTONPADDING + button.size;
  
@@ -279,30 +164,7 @@
      }
  
      if (!iconTex || iconTex->m_texID == 0)
-@@ -563,6 +735,22 @@
-     g_pDecorationPositioner->repositionDeco(this);
-   }
- 
-+  // karchy: a client can change what it asks for while it runs (Firefox's
-+  // "Title bar" setting), and nothing announces that. A window draws again
-+  // when it does, so the answer is compared here, and the change is made
-+  // outside the render pass.
-+  if (validMapped(m_pWindow) && ENABLED && !m_rulesUpdateQueued && m_lastClientDrawsTitlebar != clientDrawsTitlebar()) {
-+    m_rulesUpdateQueued = true;
-+    g_pEventLoopManager->doLater([self = m_self] {
-+      const auto BAR = self.lock();
-+      if (!BAR)
-+        return;
-+      BAR->m_rulesUpdateQueued = false;
-+      BAR->updateRules();
-+      BAR->damageEntire();
-+    });
-+  }
-+
-   if (m_hidden || !validMapped(m_pWindow) || !ENABLED)
-     return;
- 
-@@ -801,8 +989,26 @@
+@@ -801,8 +917,26 @@ void COmarchyFloatingHyprBar::updateRules() {
    m_bForcedTitleColor = std::nullopt;
    m_hidden = false;
  
@@ -340,18 +202,26 @@
  #include "globals.hpp"
  
  #define private public
-@@ -67,6 +68,10 @@
+@@ -51,6 +52,8 @@ public:
+ 
+   void updateRules();
+   void onConfigReloaded();
++  // karchy: a client changed what it asks for about its title bar.
++  void onClientDecorationChanged();
+ 
+   WP<COmarchyFloatingHyprBar> m_self;
+ 
+@@ -67,6 +70,9 @@ private:
  
    bool m_bWindowSizeChanged = false;
    bool m_hidden = false;
 +  // karchy: the window draws its own title bar (see clientDrawsTitlebar()).
 +  bool m_ownTitlebar = false;
 +  std::optional<bool> m_lastClientDrawsTitlebar;
-+  bool m_rulesUpdateQueued = false;
    bool m_bTitleColorChanged = false;
    bool m_bLastEnabledState = false;
    bool m_bWindowHasFocus = false;
-@@ -85,6 +90,12 @@
+@@ -85,6 +91,12 @@ private:
    void renderBarButtonsText(Render::CRenderContext &ctx, CBox *barBox, const float scale, const float a);
    void damageOnButtonHover();
  
@@ -364,7 +234,7 @@
    bool inputIsValid();
    void onMouseButton(Event::SCallbackInfo &info, IPointer::SButtonEvent e);
    void onTouchDown(Event::SCallbackInfo &info, ITouch::SDownEvent e);
-@@ -107,6 +118,7 @@
+@@ -107,6 +119,7 @@ private:
  
    CHyprSignalListener m_pTouchMoveCallback;
    CHyprSignalListener m_pMouseMoveCallback;
@@ -372,9 +242,286 @@
  
    std::string m_szLastTitle;
  
+--- /dev/null
++++ b/clientDecoration.cpp
+@@ -0,0 +1,241 @@
++#define WLR_USE_UNSTABLE
++
++#include "clientDecoration.hpp"
++
++#include <wayland-server-core.h>
++
++#include <algorithm>
++#include <cstring>
++#include <map>
++#include <unordered_map>
++#include <utility>
++#include <vector>
++
++#include <hyprland/src/Compositor.hpp>
++#include <hyprland/src/desktop/state/WindowState.hpp>
++#include <hyprland/src/desktop/view/window/Window.hpp>
++#include <hyprland/src/protocols/XDGShell.hpp>
++#include <hyprland/src/protocols/core/Compositor.hpp>
++
++namespace {
++  // The protocols' own numbers: stable protocol, so they never change.
++  constexpr uint32_t XDG_DECORATION_MODE_CLIENT_SIDE = 1; // zxdg_toplevel_decoration_v1.mode
++  constexpr uint32_t KDE_DECORATION_MODE_CLIENT      = 1; // org_kde_kwin_server_decoration.mode
++  constexpr uint32_t XDG_TOPLEVEL_WM_CAPABILITIES    = 3; // xdg_toplevel event, since version 5
++  constexpr uint32_t WM_CAPABILITY_MAXIMIZE          = 2;
++  constexpr uint32_t WM_CAPABILITY_FULLSCREEN        = 3;
++  constexpr uint32_t WM_CAPABILITY_MINIMIZE          = 4;
++
++  // What one decorated object asked for: an xdg_toplevel (xdg-decoration) or
++  // a wl_surface (KDE's server-decoration). Kept until the object goes, or
++  // until the client destroys the decoration object, which means it
++  // decorates itself again.
++  struct SRequest {
++    wl_listener  destroyed; // first, so the listener is the record
++    wl_resource* object   = nullptr;
++    bool         kde      = false;
++    uint32_t     mode     = 0; // 0: the object exists, the mode is left to the compositor
++    uint32_t     requests = 0;
++  };
++
++  std::unordered_map<wl_resource*, SRequest*>             g_requests;
++  // A decoration object (client, id) -> the object it decorates.
++  std::map<std::pair<wl_client*, uint32_t>, wl_resource*> g_decorations;
++  std::vector<PHLWINDOWREF>                               g_openBefore;
++  wl_protocol_logger*                                     g_logger = nullptr;
++  std::function<void()>                                   g_onChange;
++
++  void forget(SRequest* request) {
++    std::erase_if(g_decorations, [request](const auto& entry) { return entry.second == request->object; });
++    g_requests.erase(request->object);
++    wl_list_remove(&request->destroyed.link);
++    delete request;
++  }
++
++  void onObjectDestroyed(wl_listener* listener, void*) {
++    forget(reinterpret_cast<SRequest*>(listener));
++  }
++
++  SRequest* track(wl_resource* object, bool kde) {
++    if (const auto it = g_requests.find(object); it != g_requests.end()) {
++      it->second->kde = kde;
++      return it->second;
++    }
++    auto* request              = new SRequest;
++    request->object            = object;
++    request->kde               = kde;
++    request->destroyed.notify  = onObjectDestroyed;
++    wl_resource_add_destroy_listener(object, &request->destroyed);
++    g_requests[object] = request;
++    return request;
++  }
++
++  SRequest* decorated(const wl_protocol_logger_message* message) {
++    const auto it = g_decorations.find({wl_resource_get_client(message->resource), wl_resource_get_id(message->resource)});
++    if (it == g_decorations.end())
++      return nullptr;
++    const auto request = g_requests.find(it->second);
++    return request == g_requests.end() ? nullptr : request->second;
++  }
++
++  void changed() {
++    if (g_onChange)
++      g_onChange();
++  }
++
++  // Requests only, as they arrive and before Hyprland handles them.
++  void onMessage(void*, wl_protocol_logger_type type, const wl_protocol_logger_message* message) {
++    if (type != WL_PROTOCOL_LOGGER_REQUEST || !message->resource || !message->message)
++      return;
++
++    const char* interface = wl_resource_get_class(message->resource);
++    const char* name      = message->message->name;
++    if (!interface || (std::strncmp(interface, "zxdg_", 5) != 0 && std::strncmp(interface, "org_kde_kwin_server_decoration", 30) != 0))
++      return;
++
++    const bool xdgManager = !std::strcmp(interface, "zxdg_decoration_manager_v1");
++    const bool kdeManager = !std::strcmp(interface, "org_kde_kwin_server_decoration_manager");
++    if (xdgManager || kdeManager) {
++      // get_toplevel_decoration(new_id, xdg_toplevel) and create(new_id, wl_surface).
++      if (std::strcmp(name, xdgManager ? "get_toplevel_decoration" : "create") != 0 || message->arguments_count < 2 || !message->arguments[1].o)
++        return;
++      // On the server, an object argument is the wl_resource (weston's logger reads it so too).
++      auto* object  = reinterpret_cast<wl_resource*>(message->arguments[1].o);
++      auto* request = track(object, kdeManager);
++      request->mode = 0;
++      request->requests = 0;
++      g_decorations[{wl_resource_get_client(message->resource), message->arguments[0].n}] = object;
++      changed();
++      return;
++    }
++
++    if (!std::strcmp(interface, "zxdg_toplevel_decoration_v1")) {
++      auto* request = decorated(message);
++      if (!request)
++        return;
++      if (!std::strcmp(name, "set_mode") && message->arguments_count >= 1)
++        request->mode = message->arguments[0].u;
++      else if (!std::strcmp(name, "unset_mode"))
++        request->mode = 0;
++      else if (!std::strcmp(name, "destroy"))
++        forget(request);
++      else
++        return;
++      changed();
++    } else if (!std::strcmp(interface, "org_kde_kwin_server_decoration")) {
++      auto* request = decorated(message);
++      if (!request)
++        return;
++      if (!std::strcmp(name, "request_mode") && message->arguments_count >= 1) {
++        // Hyprland stops answering after four requests ("a tug of war").
++        if (request->requests > 3)
++          return;
++        request->mode = message->arguments[0].u;
++        request->requests++;
++      } else if (!std::strcmp(name, "release"))
++        forget(request);
++      else
++        return;
++      changed();
++    }
++  }
++
++  wl_resource* surfaceResource(PHLWINDOW window) {
++    const auto SURFACE = window->backend().surface();
++    if (!SURFACE || !SURFACE->getResource())
++      return nullptr;
++    return SURFACE->getResource()->resource();
++  }
++
++  struct SFind {
++    PHLWINDOW    window;
++    wl_resource* toplevel = nullptr;
++  };
++}
++
++void KarchyClientDecoration::start(std::function<void()> onChange) {
++  g_onChange = std::move(onChange);
++  if (!g_logger && g_pCompositor && g_pCompositor->m_wlDisplay)
++    g_logger = wl_display_add_protocol_logger(g_pCompositor->m_wlDisplay, onMessage, nullptr);
++
++  g_openBefore.clear();
++  for (const auto& window : Desktop::windowState()->windows())
++    g_openBefore.emplace_back(window);
++}
++
++void KarchyClientDecoration::stop() {
++  if (g_logger)
++    wl_protocol_logger_destroy(g_logger);
++  g_logger = nullptr;
++  while (!g_requests.empty())
++    forget(g_requests.begin()->second);
++  g_decorations.clear();
++  g_openBefore.clear();
++  g_onChange = nullptr;
++}
++
++bool KarchyClientDecoration::drawsOwnTitlebar(PHLWINDOW window) {
++  if (!window || window->backend().isX11())
++    return false;
++
++  for (const auto& [object, request] : g_requests) {
++    if (request->kde)
++      continue;
++    const auto TOPLEVEL = CXDGToplevelResource::fromResource(object);
++    if (TOPLEVEL && TOPLEVEL->m_window == window)
++      return request->mode == XDG_DECORATION_MODE_CLIENT_SIDE;
++  }
++
++  if (const auto SURFACE = surfaceResource(window)) {
++    if (const auto it = g_requests.find(SURFACE); it != g_requests.end() && it->second->kde)
++      return it->second->mode == KDE_DECORATION_MODE_CLIENT;
++  }
++
++  // What a window open before the plugin asked was never seen: most windows
++  // that say nothing true about it want a bar.
++  if (std::ranges::any_of(g_openBefore, [&window](const auto& before) { return before == window; }))
++    return false;
++
++  return true;
++}
++
++bool KarchyClientDecoration::advertiseMinimize(PHLWINDOW window) {
++  const auto SURFACE = window ? window->backend().surface() : nullptr;
++  if (!SURFACE || !SURFACE->client())
++    return false;
++
++  SFind find{window};
++  wl_client_for_each_resource(
++      SURFACE->client(),
++      [](wl_resource* resource, void* data) -> wl_iterator_result {
++        auto*       find  = static_cast<SFind*>(data);
++        const char* klass = wl_resource_get_class(resource);
++        if (!klass || std::strcmp(klass, "xdg_toplevel") != 0)
++          return WL_ITERATOR_CONTINUE;
++        const auto TOPLEVEL = CXDGToplevelResource::fromResource(resource);
++        if (!TOPLEVEL || TOPLEVEL->m_window != find->window)
++          return WL_ITERATOR_CONTINUE;
++        find->toplevel = resource;
++        return WL_ITERATOR_STOP;
++      },
++      &find);
++
++  if (!find.toplevel || wl_resource_get_version(find.toplevel) < 5)
++    return false;
++
++  wl_array capabilities;
++  wl_array_init(&capabilities);
++  for (const uint32_t capability : {WM_CAPABILITY_FULLSCREEN, WM_CAPABILITY_MAXIMIZE, WM_CAPABILITY_MINIMIZE}) {
++    if (auto* slot = static_cast<uint32_t*>(wl_array_add(&capabilities, sizeof(uint32_t))))
++      *slot = capability;
++  }
++  wl_resource_post_event(find.toplevel, XDG_TOPLEVEL_WM_CAPABILITIES, &capabilities);
++  wl_array_release(&capabilities);
++
++  // The list takes effect with the next configure.
++  if (const auto TOPLEVEL = CXDGToplevelResource::fromResource(find.toplevel)) {
++    if (const auto OWNER = TOPLEVEL->m_owner.lock())
++      OWNER->scheduleConfigure();
++  }
++  return true;
++}
+--- /dev/null
++++ b/clientDecoration.hpp
+@@ -0,0 +1,30 @@
++#pragma once
++
++// karchy: what a client asked for about its title bar, read without Hyprland's
++// private members. Hyprland answers server-side to every decoration request and
++// keeps the request in private members of its protocol classes; its hook points
++// for plugins (xdgModeOnRequestCSD and the rest) are inlined in release builds,
++// so a function hook on them never runs. libwayland's own protocol logger sees
++// every request a client sends, before Hyprland handles it, and that is public
++// API. The window's xdg_toplevel is found the same way, through libwayland.
++
++#include <functional>
++#include <hyprland/src/desktop/DesktopTypes.hpp>
++
++namespace KarchyClientDecoration {
++  // Start reading requests; windows open before this are taken to want a bar.
++  // onChange runs (inside the request's dispatch) when a client changes what
++  // it asks for.
++  void start(std::function<void()> onChange);
++  void stop();
++
++  // Whether the window draws its own title bar: it asked for client-side
++  // decoration through xdg-decoration or KDE's server-decoration, or never
++  // asked for any (xdg-decoration's rule: it decorates itself as it sees fit).
++  bool drawsOwnTitlebar(PHLWINDOW window);
++
++  // Tell the window's xdg_toplevel that windows can be minimized, with
++  // fullscreen and maximize as Hyprland says, followed by a configure. False
++  // when the window has no xdg_toplevel of version 5 or newer.
++  bool advertiseMinimize(PHLWINDOW window);
++}
 --- a/globals.hpp
 +++ b/globals.hpp
-@@ -19,8 +19,13 @@
+@@ -19,8 +19,13 @@ struct SOmarchyFloatingHyprButton {
    CHyprColor bgcol = CHyprColor(0, 0, 0, 0);
    float size = 10;
    std::string icon = "";
@@ -390,7 +537,7 @@
    std::map<int, SP<Render::ITexture>> iconTex;
  };
  
-@@ -43,7 +48,7 @@
+@@ -43,7 +48,7 @@ struct SOmarchyFloatingGlobalState {
      SP<Config::Values::CIntValue> buttonRounding;
      SP<Config::Values::CIntValue> buttonBorderSize;
      SP<Config::Values::CBoolValue> barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover;
@@ -398,4 +545,123 @@
 +    SP<Config::Values::CStringValue> barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick, workspaceTag, ownTitlebarTag, onClientMinimize, onClientMaximize;
    } config;
  };
+ 
+--- a/main.cpp
++++ b/main.cpp
+@@ -21,6 +21,8 @@
+ #include <algorithm>
+ 
+ #include "barDeco.hpp"
++#include "clientDecoration.hpp"
++#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
+ #include "globals.hpp"
+ 
+ extern "C" {
+@@ -38,9 +40,28 @@ static void onNewWindow(PHLWINDOW window) {
+   auto bar = makeShared<COmarchyFloatingHyprBar>(window);
+   g_pOmarchyFloatingGlobalState->bars.emplace_back(bar);
+   bar->m_self = bar;
++  // karchy: a window that draws its own title bar must not open with room
++  // set aside for this one.
++  bar->updateRules();
+   HyprlandAPI::addWindowDecoration(OMARCHY_FLOATING_PHANDLE, window, std::move(bar));
+ }
+ 
++// karchy: a client changed its decoration request; the bars compare once the
++// request has been handled.
++static bool g_karchyDecorationCheckQueued = false;
++static void onClientDecorationChanged() {
++  if (g_karchyDecorationCheckQueued)
++    return;
++  g_karchyDecorationCheckQueued = true;
++  g_pEventLoopManager->doLater([] {
++    g_karchyDecorationCheckQueued = false;
++    for (auto &b : g_pOmarchyFloatingGlobalState->bars) {
++      if (b)
++        b->onClientDecorationChanged();
++    }
++  });
++}
++
+ static void onPreConfigReload() {
+   g_pOmarchyFloatingGlobalState->buttons.clear();
+ }
+@@ -67,7 +88,7 @@ static void onUpdateWindowRules(PHLWINDOW window) {
+ 
+ int newOmarchyFloatingLuaButton(lua_State *L) {
+   if (!lua_istable(L, 1))
+-    return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon, action }");
++    return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon or shape, action }");
+ 
+   SOmarchyFloatingHyprButton button;
+ 
+@@ -109,15 +130,31 @@ int newOmarchyFloatingLuaButton(lua_State *L) {
+     button.size = lua_tointeger(L, -1);
+   }
+ 
++  {
++    Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
++
++    lua_getfield(L, 1, "shape");
++
++    if (!lua_isnil(L, -1)) {
++      if (!lua_isstring(L, -1))
++        return Config::Lua::Bindings::Internal::configError(L, "add_button: shape must be a string");
++
++      button.shape = lua_tostring(L, -1);
++      if (button.shape != "minimize" && button.shape != "maximize" && button.shape != "close")
++        return Config::Lua::Bindings::Internal::configError(L, "add_button: shape must be minimize, maximize or close");
++    }
++  }
++
+   {
+     Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+ 
+     lua_getfield(L, 1, "icon");
+ 
+-    if (!lua_isstring(L, -1))
++    // A button with a shape needs no icon.
++    if (lua_isstring(L, -1))
++      button.icon = lua_tostring(L, -1);
++    else if (button.shape.empty())
+       return Config::Lua::Bindings::Internal::configError(L, "add_button: icon must be a string");
+-
+-    button.icon = lua_tostring(L, -1);
+   }
+ 
+   {
+@@ -201,6 +238,16 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+   g_pOmarchyFloatingGlobalState->config.workspaceTag =
+       makeShared<Config::Values::CStringValue>("plugin:hyprbars:workspace_tag", "Restrict bars to windows with this tag", "");
+ 
++  g_pOmarchyFloatingGlobalState->config.ownTitlebarTag = makeShared<Config::Values::CStringValue>(
++      "plugin:hyprbars:own_titlebar_tag", "Tag given to windows that draw their own title bar and so get no bar", "");
++  g_pOmarchyFloatingGlobalState->config.onClientMinimize = makeShared<Config::Values::CStringValue>(
++      "plugin:hyprbars:on_client_minimize", "Action to execute when a window that draws its own title bar asks to be minimized", "");
++  g_pOmarchyFloatingGlobalState->config.onClientMaximize = makeShared<Config::Values::CStringValue>(
++      "plugin:hyprbars:on_client_maximize", "Action to execute when a window that draws its own title bar asks to be maximized or restored", "");
++
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.ownTitlebarTag);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMinimize);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMaximize);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.barColor);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.textColor);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.inactiveBarColor);
+@@ -229,6 +276,8 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+   static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
+   static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
+ 
++  KarchyClientDecoration::start(onClientDecorationChanged);
++
+   // add deco to existing windows
+   for (auto &w : Desktop::windowState()->windows()) {
+     if (w->isHidden() || !validMapped(w))
+@@ -243,6 +292,8 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+ }
+ 
+ static void exitOmarchyFloating() {
++  KarchyClientDecoration::stop();
++
+   for (auto &m : State::monitorState()->monitors())
+     m->m_scheduledRecalc = true;
  
