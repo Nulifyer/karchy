@@ -17,6 +17,7 @@
 
 require("default.hypr.helpers")
 local paths = require("default.hypr.paths")
+local plugin_abi = require("default.hypr.plugin-abi")
 
 local FLOATED_TAG = "karchy-mode-floated"
 local WORKSPACE_TAG = "karchy-floating-workspace"
@@ -570,37 +571,13 @@ local function read_file(path)
   return text
 end
 
--- Hyprland's own format (PluginAPI.hpp, __hyprland_api_get_client_hash):
--- the commit, then each library's version without its patch number.
-local function abi_from_headers(text)
-  local function define(name)
-    return text:match('#define%s+' .. name .. '%s+"([^"]*)"')
-  end
-  local function minor(version)
-    return version and (version:match("^(.*)%.[^.]*$") or version)
-  end
-  local commit = define("GIT_COMMIT_HASH")
-  local parts = {
-    aq = minor(define("AQUAMARINE_VERSION")),
-    hu = minor(define("HYPRUTILS_VERSION")),
-    hg = minor(define("HYPRGRAPHICS_VERSION")),
-    hc = minor(define("HYPRCURSOR_VERSION")),
-    hlg = minor(define("HYPRLANG_VERSION")),
-  }
-  if not commit or not parts.aq or not parts.hu or not parts.hg or not parts.hc or not parts.hlg then
-    return nil
-  end
-  return string.format("%s_aq_%s_hu_%s_hg_%s_hc_%s_hlg_%s", commit, parts.aq, parts.hu, parts.hg, parts.hc, parts.hlg)
-end
-
 local function titlebars_installed()
   if titlebars_ok ~= nil then
     return titlebars_ok
   end
   titlebars_ok = false
   local built_for = (read_file(TITLEBARS_DIR .. "/hyprland-abi") or ""):match("^%s*(%S+)%s*$")
-  local headers = read_file("/usr/include/hyprland/src/version.h")
-  if not built_for or not headers or built_for ~= abi_from_headers(headers) then
+  if not built_for or built_for ~= plugin_abi.installed() then
     return false
   end
   -- The running Hyprland is the installed one: same commit, and started after

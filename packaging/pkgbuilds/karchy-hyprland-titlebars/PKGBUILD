@@ -29,9 +29,11 @@ makedepends=('cmake' 'pkgconf' 'hyprland' 'libdrm' 'libinput' 'systemd-libs' 'pi
 provides=('omarchy-hyprland-titlebars')
 conflicts=('omarchy-hyprland-titlebars')
 source=("omarchy-hyprland-titlebars-$_upstream.tar.gz::https://github.com/omacom/omarchy-hyprland-titlebars/archive/refs/tags/v$_upstream.tar.gz"
-        'karchy.patch')
+        'karchy.patch'
+        'hyprland-abi.sh')
 sha256sums=('275cef436530b3cd2e665b199d8df142e78fde4c00067d99676068e2c6f40e69'
-            '971f73e3f92bc2b4da53664e86c2d80376c65e8e7e1471d300e1e7cc4563706b')
+            '971f73e3f92bc2b4da53664e86c2d80376c65e8e7e1471d300e1e7cc4563706b'
+            'a0d2ea21eebab5c191575ed69a0f4cb39a446bef0c21ddc1c5a0ad32fab3107e')
 
 # karchy.patch (D-210): the caption buttons drawn as shapes, and no bar on a
 # window that draws its own title bar. docs/maintenance.md has the row.
@@ -47,20 +49,12 @@ build() {
 package() {
   # karchy loads it from this fixed path (default/hypr/workspace-modes.lua).
   install -Dm755 build/titlebars.so "$pkgdir/usr/lib/karchy-hyprland-titlebars/titlebars.so"
-  # The Hyprland build it was made for, as Hyprland's "Version ABI string" (the
-  # commit and each library's version without its patch number,
-  # PluginAPI.hpp): the config loads it only into a running Hyprland whose
-  # string is the same (default/hypr/workspace-modes.lua).
-  awk -F'"' '
-    /^#define GIT_COMMIT_HASH /      { c = $2 }
-    /^#define AQUAMARINE_VERSION /   { aq = $2 }
-    /^#define HYPRUTILS_VERSION /    { hu = $2 }
-    /^#define HYPRGRAPHICS_VERSION / { hg = $2 }
-    /^#define HYPRCURSOR_VERSION /   { hc = $2 }
-    /^#define HYPRLANG_VERSION /     { hlg = $2 }
-    function minor(v) { sub(/\.[^.]*$/, "", v); return v }
-    END { if (c && aq && hu && hg && hc && hlg) printf "%s_aq_%s_hu_%s_hg_%s_hc_%s_hlg_%s\n", c, minor(aq), minor(hu), minor(hg), minor(hc), minor(hlg) }
-  ' /usr/include/hyprland/src/version.h >"$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-abi"
+  # The Hyprland build it was made for, as Hyprland's "Version ABI string":
+  # what __hyprland_api_get_client_hash() returns, compiled from that
+  # Hyprland's own headers (hyprland-abi.sh, D-217). The config loads the
+  # plugin only into a running Hyprland whose string is the same
+  # (default/hypr/workspace-modes.lua, default/hypr/plugin-abi.lua).
+  bash hyprland-abi.sh /usr/include/hyprland >"$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-abi"
   [[ -s "$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-abi" ]]
   cd "omarchy-hyprland-titlebars-$_upstream"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

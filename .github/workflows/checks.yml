@@ -33,6 +33,14 @@ jobs:
       - name: Agent skills are linked safely and each one is packaged once (D-115)
         run: tests/agent-skills.sh
 
+  hyprland:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get install -y lua5.4 && sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua
+      - name: The plugin ABI string is Hyprland's own, in any format (D-217)
+        run: tests/plugin-abi.sh
+
   mirrors:
     runs-on: ubuntu-latest
     steps:
