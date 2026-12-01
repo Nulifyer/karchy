@@ -24,11 +24,12 @@ startup-notification
 
 # v0.1.0-rc.23: the shell opens drives that are plugged in and asks for an
 # encrypted one's password (D-208). A udiskie the person installed
-# themselves stays. python-docopt came with udiskie alone; python-yaml goes
-# only when nothing else installed needs it.
+# themselves stays. python-docopt came with udiskie alone; python-yaml, and
+# the libyaml under it, go only when nothing else installed needs them.
 udiskie
 python-docopt
 python-yaml
+libyaml
 # Files extracts and compresses archives itself (D-208): xarchiver, and the
 # 7zip it used, retire. One the person installed themselves stays.
 xarchiver
