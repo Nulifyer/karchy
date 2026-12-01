@@ -24,6 +24,10 @@
 #             and checks are started on it (a push made with this workflow's
 #             token starts no workflow by itself), so nightly takes it once
 #             they pass; when either fails, an issue says what (D-226)
+#             Then Arch's recipe for the pinned release is compared with
+#             karchy's: a patch or fix Arch added that karchy's lacks opens
+#             one issue per Arch build, since karchy's rebuilds use karchy's
+#             recipe (D-226)
 #
 # A failed rebuild fails this run, which GitHub emails, and keeps one issue
 # per channel open until a rebuild works again. A failed check or upstream
@@ -102,3 +106,6 @@ jobs:
         with: { fetch-depth: 0, ref: main }
       - name: A new Hyprland release, built with the titlebars, taken on main
         run: packaging/ci/hyprland upstream --push
+      - name: Arch's recipe for the pinned release has nothing karchy's lacks
+        if: success() || failure()
+        run: packaging/ci/hyprland arch

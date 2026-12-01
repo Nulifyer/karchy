@@ -1,7 +1,9 @@
 #!/bin/bash
 # packaging/ci/hyprland's offline parts (D-217, D-226): the line about
 # CachyOS, against made-up package databases, compares sonames, series
-# names, ranges and exact versions the way pacman does.
+# names, ranges and exact versions the way pacman does; the Arch recipe
+# watch, against made-up recipes, reports a patch Arch added to its build of
+# the pinned release and nothing else.
 # Usage: tests/hyprland-ci.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -74,6 +76,52 @@ if command -v vercmp >/dev/null; then
     check "vercmp $a $b" "$(cmp_py "$a" "$b")" "$want"
   done
 fi
+
+# The Arch recipe watch, in a made-up checkout with a made-up recipe.
+mkdir -p "$tmp/co/packaging/ci" "$tmp/co/packaging/pkgbuilds/hyprland"
+cp "$root/packaging/ci/hyprland" "$tmp/co/packaging/ci/"
+cat >"$tmp/arch-PKGBUILD" <<'RECIPE'
+# Maintainer: someone
+pkgname=(hyprland hyprpm)
+pkgver=0.57.2
+pkgrel=2
+arch=(x86_64 aarch64)
+depends=(cairo # libcairo.so
+         lua # liblua.so
+         xcb-util-wm # libxcb-ewmh.so  libxcb-icccm.so
+)
+source=("$_archive.tar.gz::$url/releases/download/v$pkgver/source-v$pkgver.tar.gz")
+sha256sums=('34dbec0738ab88c8228caf89385662688ab1601ea58fbe5c60a6b6ab383db46d')
+
+prepare() {
+	cd "$_archive"
+	sed -i -e '/find_package.glaze/s/7...<8 //' CMakeLists.txt
+}
+
+package_hyprland() {
+	make DESTDIR="$pkgdir" install
+}
+RECIPE
+# karchy's: Arch's with karchy's own parts.
+sed -e 's/^pkgrel=2/pkgrel=101/' -e 's/^arch=.*/arch=(x86_64)/' \
+  -e 's/xcb-util-wm # .*/xcb-util-wm # libxcb-icccm.so/' \
+  -e 's/^\tmake DESTDIR="$pkgdir" install/&\n\tdepends+=($(_karchy_linked)) # karchy/' \
+  -e 's/^prepare() {/# karchy: the depends\n_karchy_exact=(glslang)\n_karchy_linked() {\n  echo x\n}\n\noptions=(strip !debug)\n&/' \
+  "$tmp/arch-PKGBUILD" >"$tmp/co/packaging/pkgbuilds/hyprland/PKGBUILD"
+watch() { (cd "$tmp/co" && KARCHY_ARCH_TAG=$1 KARCHY_ARCH_RECIPE=file://$tmp/arch-PKGBUILD packaging/ci/hyprland arch 2>&1); }
+check "recipe: the same" "$(watch 0.57.2-2)" "arch: karchy's recipe has everything Arch's 0.57.2-2 has"
+# A rebuild of Arch's with only a new pkgrel: nothing.
+sed -i 's/^pkgrel=2/pkgrel=3/' "$tmp/arch-PKGBUILD"
+check "recipe: a rebuild" "$(watch 0.57.2-3)" "arch: karchy's recipe has everything Arch's 0.57.2-3 has"
+# A patch: the source lines, the line that applies it and a new dependency,
+# and nothing for its checksum.
+sed -i -e 's|^source=(\(.*\))$|source=(\1\n        fix-crash.patch)|' \
+  -e "s|^sha256sums=('\(.*\)')|sha256sums=('\1'\n            '0000000000000000000000000000000000000000000000000000000000000000')|" \
+  -e 's|^\tsed -i.*|&\n\tpatch -Np1 -i ../fix-crash.patch|' -e 's|^         lua # liblua.so|&\n         re2|' "$tmp/arch-PKGBUILD"
+out=$(watch 0.57.2-4)
+check "recipe: a patch" "$(grep -v '^==\|^Arch\|^```\|^$' <<<"$out" | paste -sd'|' -)" "re2|source=(\"\$_archive.tar.gz::\$url/releases/download/v\$pkgver/source-v\$pkgver.tar.gz\"|fix-crash.patch)|patch -Np1 -i ../fix-crash.patch"
+check "recipe: its issue" "$(head -n 1 <<<"$out")" "== issue (open): Arch changed its Hyprland 0.57.2 recipe (0.57.2-4)"
+check "recipe: none for the pin" "$(cd "$tmp/co" && KARCHY_ARCH_TAG='' KARCHY_ARCH_RECIPE=x packaging/ci/hyprland arch 2>&1 | tail -n 1)" "arch: Arch has no recipe for Hyprland 0.57.2"
 
 echo "hyprland-ci: $pass passed, $failures failed"
 ((failures == 0))

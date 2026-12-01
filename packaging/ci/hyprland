@@ -38,6 +38,11 @@
 #       titlebars" has the log, and the pin stays. One issue per release.
 #       Locally:
 #         packaging/ci/hyprland upstream --version 0.58.0
+#   packaging/ci/hyprland arch
+#       Whether Arch's recipe for the pinned release (its newest build of it,
+#       0.57.2-3 say) has a line karchy's PKGBUILD lacks: a patch, a fix in
+#       prepare(), a new dependency. karchy's rebuilds use karchy's recipe and
+#       would miss it, so one issue per Arch build says what (D-226).
 #   packaging/ci/hyprland cachyos DIR
 #       Only the line about CachyOS, for the repository in DIR (part of
 #       check).
@@ -402,11 +407,83 @@ cmd_upstream() {
   echo "upstream: Hyprland $version: $result (log: $log)"
 }
 
+# Arch's recipe for the pinned release, against karchy's (D-226). karchy's
+# rebuilds use karchy's recipe, so a patch or a fix Arch adds to its own
+# build of the same release (a new pkgrel) would never reach karchy's
+# Hyprland. Compares the two PKGBUILDs line by line, leaving out what isn't
+# the recipe (comments, karchy's own lines and functions, pkgrel, arch,
+# checksums), and opens one issue per Arch build that has lines karchy's
+# lacks. KARCHY_ARCH_TAG (empty: none) and KARCHY_ARCH_RECIPE (a URL) stand
+# in for Arch's GitLab (tests/hyprland-ci.sh).
+ARCH_GIT=https://gitlab.archlinux.org/archlinux/packaging/packages/hyprland
+cmd_arch() {
+  local pin tag recipe new title
+  pin=$(sed -n 's/^pkgver=//p' "$HYPR_PKGBUILD")
+  tag=${KARCHY_ARCH_TAG-$(curl -fsSL --max-time 60 \
+    "https://gitlab.archlinux.org/api/v4/projects/archlinux%2Fpackaging%2Fpackages%2Fhyprland/repository/tags?search=%5E$pin-&per_page=100" |
+    jq -r '.[].name' | sort -V | tail -n 1)} || die "couldn't read Arch's tags"
+  if [[ -z $tag ]]; then
+    echo "arch: Arch has no recipe for Hyprland $pin"
+    return 0
+  fi
+  recipe=$(mktemp)
+  curl -fsSL --max-time 60 -o "$recipe" "${KARCHY_ARCH_RECIPE:-$ARCH_GIT/-/raw/$tag/PKGBUILD}" ||
+    { rm -f "$recipe"; die "couldn't read Arch's recipe at $tag"; }
+  new=$(python3 -I - "$recipe" "$HYPR_PKGBUILD" <<'PY'
+import re, sys
+
+def recipe(path):
+    lines, skip = [], False
+    for line in open(path, encoding="utf-8"):
+        line = line.rstrip("\n")
+        if skip:  # a karchy function, to its closing brace
+            skip = line != "}"
+            continue
+        if re.match(r"_karchy\w*\(\)", line):
+            skip = True
+            continue
+        if "# karchy" in line or re.match(r"\s*_karchy\w*=", line):
+            continue
+        line = re.sub(r"(^|\s)#.*$", "", line).strip()
+        if not line or re.match(r"(pkgrel|arch|options)=", line):
+            continue
+        # Checksums: one per source, which a new source line already shows.
+        line = re.sub(r"^(sha256sums|b2sums|sha512sums|md5sums)=\(", "", line).strip()
+        if re.fullmatch(r"'?[0-9a-f]{32,128}'?\)?|'SKIP'\)?", line):
+            continue
+        lines.append(line)
+    return lines
+
+ours = set(recipe(sys.argv[2]))
+for line in recipe(sys.argv[1]):
+    if line not in ours:
+        print(line)
+PY
+  )
+  rm -f "$recipe"
+  if [[ -z $new ]]; then
+    echo "arch: karchy's recipe has everything Arch's $tag has"
+    return 0
+  fi
+  title="Arch changed its Hyprland $pin recipe ($tag)"
+  if issue_exists "$title"; then
+    echo "arch: $title already has an issue"
+    return 0
+  fi
+  # shellcheck disable=SC2016  # backticks are Markdown here
+  issue open "$title" "$(
+    printf 'Arch'"'"'s recipe for Hyprland %s at %s has lines karchy'"'"'s `packaging/pkgbuilds/hyprland/PKGBUILD` lacks (run: %s). karchy'"'"'s rebuilds use karchy'"'"'s recipe, so its Hyprland doesn'"'"'t carry them. Compare the two ([Arch'"'"'s](%s/-/blob/%s/PKGBUILD), and its patch files beside it), take what karchy needs into its PKGBUILD with the patch files, and push; the changed recipe rebuilds every channel'"'"'s Hyprland at its next check. Close this issue when done, or when karchy doesn'"'"'t need it.\n\n' "$pin" "$tag" "$run_url" "$ARCH_GIT" "$tag"
+    # shellcheck disable=SC2016
+    printf '```\n%s\n```\n' "$new"
+  )"
+}
+
 case ${1:-} in
   check) shift; cmd_check "$@" ;;
   rebuild) shift; cmd_rebuild "$@" ;;
   report) shift; cmd_report "$@" ;;
   cachyos) shift; [[ -f ${1:-}/karchy.db.tar.gz ]] || die "usage: packaging/ci/hyprland cachyos DIR"; cachyos_note "$1" ;;
   upstream) shift; cmd_upstream "$@" ;;
-  *) die "usage: packaging/ci/hyprland check|rebuild|report|upstream|cachyos (see the top of this file)" ;;
+  arch) shift; cmd_arch "$@" ;;
+  *) die "usage: packaging/ci/hyprland check|rebuild|report|upstream|arch|cachyos (see the top of this file)" ;;
 esac
