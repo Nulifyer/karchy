@@ -9,7 +9,9 @@
 #   daily              -> each channel's native packages (Files' module; on a
 #                         channel released before D-217, the titlebars against
 #                         Arch's Hyprland). hyprland.yml rebuilds karchy's own
-#                         Hyprland and its titlebars every hour
+#                         Hyprland and its titlebars every hour. Started by the
+#                         CI clock (tools/ci-clock, D-224) as a dispatch with
+#                         "daily", and by GitHub's schedule as a backup
 #
 # Each channel's release tag (repo-<channel>) is moved to the commit it last
 # published, so the tag says what the channel holds.
@@ -44,6 +46,11 @@ on:
   schedule:
     - cron: "17 6 * * *"
   workflow_dispatch:
+    inputs:
+      daily:
+        description: "The daily run: rebuild each channel's native packages"
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -54,6 +61,7 @@ env:
   GH_REPO: ${{ github.repository }}
   KARCHY_SIGNING_KEY: ${{ secrets.KARCHY_SIGNING_KEY }}
   KARCHY_SIGNING_KEY_ID: ${{ vars.KARCHY_SIGNING_KEY_ID }}
+  DAILY: ${{ github.event_name == 'schedule' || inputs.daily == true }}
   publish: >-
     packaging/container/run --writable --env GH_TOKEN --env GH_REPO
     --env KARCHY_SIGNING_KEY --env KARCHY_SIGNING_KEY_ID -- packaging/ci/publish
@@ -74,14 +82,14 @@ jobs:
         with: { fetch-depth: 0, ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       - name: Publish nightly
         run: |
-          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+          if [[ $DAILY == true ]]; then
             $publish nightly --native-only
           else
             $publish nightly
           fi
 
   stable:
-    if: github.event_name == 'schedule' || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc.'))
+    if: github.event_name == 'schedule' || inputs.daily == true || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc.'))
     runs-on: ubuntu-latest
     concurrency: { group: repo-stable, cancel-in-progress: false }
     steps:
@@ -89,14 +97,14 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Publish stable
         run: |
-          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+          if [[ $DAILY == true ]]; then
             $publish stable --native-only
           else
             $publish stable --version "${GITHUB_REF_NAME#v}"
           fi
 
   rc:
-    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'schedule' || inputs.daily == true || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     concurrency: { group: repo-rc, cancel-in-progress: false }
     steps:
@@ -104,7 +112,7 @@ jobs:
         with: { fetch-depth: 0 }
       - name: Publish rc
         run: |
-          if [[ $GITHUB_EVENT_NAME == schedule ]]; then
+          if [[ $DAILY == true ]]; then
             $publish rc --native-only
             exit 0
           fi
