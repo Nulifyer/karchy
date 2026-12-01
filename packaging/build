@@ -256,7 +256,13 @@ def install_from_repo(repo, versions, name):
     found = sorted(repo.glob(f"{name}-{version}-*.pkg.tar.zst")) if version else []
     if not found:
         sys.exit(f"build: the repository has no {name} to build against")
-    run(["sudo", "pacman", "-U", "--noconfirm", "--needed", str(found[0])], stdout=subprocess.DEVNULL)
+    # From a copy without its .sig: with --sign the package is signed by karchy's
+    # key, which the build environment's pacman keyring doesn't hold, and
+    # pacman -U checks a signature it finds beside the file.
+    with tempfile.TemporaryDirectory(prefix="karchy-against-") as tmp:
+        copy = Path(tmp) / found[0].name
+        shutil.copyfile(found[0], copy)
+        run(["sudo", "pacman", "-U", "--noconfirm", "--needed", str(copy)], stdout=subprocess.DEVNULL)
 
 
 def is_native(pkg):
