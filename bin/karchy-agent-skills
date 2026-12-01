@@ -5,14 +5,9 @@
 # karchy:examples=karchy agent skills | karchy agent skills status | karchy agent skills keep ~/.claude/skills | karchy agent skills share ~/.claude/skills
 
 # ~/.agents/skills is the one real skills folder for AI coding agents, and
-# every skill is managed there (D-115, D-168, D-221). Every agent's own
-# personal skills folder is a link to it, whether or not the agent also
-# reads ~/.agents/skills itself, so every agent is sure to see the same
-# skills, the user's and karchy's, and a skill an agent installs into its
-# own folder lands in ~/.agents/skills, with nothing to relink when one is
-# added. The agents that read both find each skill once: they recognise the
-# same folder, or keep one skill per name (docs/architecture.md › Agent
-# skills has each agent's behaviour, with sources).
+# every skill is managed there (D-115, D-168, D-222). Most agents read it
+# themselves and are left alone. Each agent that doesn't gets it another
+# way, so every agent sees the same skills, the user's and karchy's:
 #
 # karchy's packages ship Agent Skills (folders with a SKILL.md) in
 # /usr/share/karchy/agents/skills, each in the package it describes, so an
@@ -20,34 +15,40 @@
 # ~/.agents/skills/<name>, so updates add, change and remove them there.
 #
 #   ~/.agents/skills   made if missing; one link per karchy skill.
-#   Claude Code        ~/.claude/skills: made a link to ~/.agents/skills,
-#                      ahead of time, even before Claude Code is installed.
-#   the other agents   (FOLDER_AGENTS below) the same link, once the agent's
+#   Claude Code        reads only ~/.claude/skills: made a link to
+#                      ~/.agents/skills, ahead of time, even before Claude
+#                      Code is installed.
+#   Antigravity, Kiro  (FOLDER_AGENTS below) the same link, once the agent's
 #                      own config folder exists, so no folders are made for
-#                      agents the user never installs. Codex writes its
-#                      built-in skills into ~/.codex/skills/.system, so they
-#                      land in ~/.agents/skills/.system. Claude Code and
-#                      OpenCode skip hidden folders there; Crush and Kilo Code
-#                      list them too, as they list Claude Code's .trash/.
-#   Hermes             (EACH_AGENTS) one link per karchy skill in its folder,
-#                      never the folder link: Hermes copies its bundled
-#                      skills (dozens, in category folders) and a manifest
-#                      into its skills folder and syncs them there, so through
-#                      the link they would land in ~/.agents/skills, every
-#                      other agent would list them, and Hermes' sync would
-#                      act in the shared folder.
-#   Gemini CLI         ~/.gemini/skills is not linked: Gemini CLI reads
-#                      ~/.agents/skills itself, and it compares the two
-#                      folders' paths without resolving the link, so it would
-#                      warn of a conflict for every skill at every start.
+#                      agents the user never installs. Antigravity doesn't
+#                      say whether it reads ~/.agents/skills; Kiro does from
+#                      3.7.1 and keeps one skill per name.
+#   Hermes             (EACH_AGENTS) one link per skill in ~/.agents/skills,
+#                      the user's and karchy's, in its folder and each
+#                      profile's, ~/.hermes/skills/<name> ->
+#                      ~/.agents/skills/<name>; removed when the skill leaves
+#                      ~/.agents/skills. Never the folder link: Hermes copies
+#                      its bundled skills (dozens, in category folders) and a
+#                      manifest into its skills folder and syncs them there,
+#                      so through the link they would land in
+#                      ~/.agents/skills, every other agent would list them,
+#                      and Hermes' sync would act in the shared folder. Its
+#                      own entries are never touched, and a name it already
+#                      has keeps its own.
+#   not touched        agents that read ~/.agents/skills themselves: Codex
+#                      (its ~/.codex/skills holds its built-in skills), Gemini
+#                      CLI, Pi, OpenCode, GitHub Copilot CLI, Cursor, Grok
+#                      Build, Amp, Goose, Crush, Qwen Code, Cline, Droid, Kilo
+#                      Code. A link from their own folder would add nothing,
+#                      and some would list every skill twice or warn.
 #
 # Bringing a folder in. A FOLDER_AGENTS skills folder that is a real folder
 # (the agent ran before karchy linked it) is brought into ~/.agents/skills:
 # what it holds is moved there, then the folder is removed and made the link.
 # An empty one is simply replaced by the link. Everything in it moves, hidden
 # entries included: skills, links, and what isn't a skill (Claude Code's
-# skill sync keeps `synced/` and `.trash/` there, Codex its `.system`), so
-# the agent keeps finding its own files through the link. For each entry:
+# skill sync keeps `synced/` and `.trash/` there), so the agent keeps finding
+# its own files through the link. For each entry:
 #
 #   karchy's own per-skill link (from before D-168)  removed; ~/.agents/skills
 #                      has its own.
@@ -90,8 +91,9 @@
 # what was moved shows there as new files; the run says so and touches
 # nothing of git's (no add, no commit). karchy's own links and the agents'
 # own files are ignored there: marked lines (IGNORES below: `skills/karchy*`,
-# Claude Code's `skills/synced/` and `skills/.trash/`, Codex's
-# `skills/.system/`) are added to ~/.agents/.gitignore, or to
+# Claude Code's `skills/synced/` and `skills/.trash/`, and `skills/.system/`
+# for Codex's built-in skills, there where its folder was linked by D-221)
+# are added to ~/.agents/.gitignore, or to
 # .git/info/exclude when the repository has no .gitignore, each once, so a
 # line the user takes out stays out and a line added by a later version
 # reaches machines that have the earlier ones. The other way
@@ -140,8 +142,8 @@
 # that points anywhere but karchy's skills), overwrite anything, delete
 # anything that isn't in ~/.agents/skills already, or touch git. The only
 # links it removes are its own per-skill links, when the skill is gone (the
-# package was removed) or no longer applies, and a folder link only on
-# `keep`.
+# package was removed, or for Hermes the skill left ~/.agents/skills) or no
+# longer applies, and a folder link only on `keep`.
 #
 # A skill folder may hold `.requires`: commands, one per line, that must all
 # be installed for the skill to be linked (karchy-vms needs QEMU, which Quick
@@ -170,33 +172,19 @@ IGNORES=(
   "skills/.system/|# agents' own files in the shared skills folder: Claude Code's skill sync, Codex's built-in skills (karchy-agent-skills)"
 )
 
-# Every agent's personal skills folder: "<config folder>:<skills folder>
+# Agents that don't read ~/.agents/skills (or may not) and write nothing of
+# their own into their skills folder: "<config folder>:<skills folder>
 # [:always]", under $HOME. The skills folder becomes a link to
 # ~/.agents/skills once the config folder exists ("always": made ahead of
-# time). ~/.config/agents/skills is read by Amp (its `skill add --global`
-# writes there), Goose and Crush. Sources for each path, and why Gemini CLI's
-# and Hermes' are not here: docs/architecture.md › Agent skills.
+# time). Sources for each path: docs/architecture.md › Agent skills.
 FOLDER_AGENTS=(
   ".claude:.claude/skills:always"
-  ".codex:.codex/skills"
   ".gemini/config:.gemini/config/skills"
   ".kiro:.kiro/skills"
-  ".pi/agent:.pi/agent/skills"
-  ".config/opencode:.config/opencode/skills"
-  ".copilot:.copilot/skills"
-  ".cursor:.cursor/skills"
-  ".grok:.grok/skills"
-  ".config/amp:.config/amp/skills"
-  ".config/agents:.config/agents/skills"
-  ".config/goose:.config/goose/skills"
-  ".config/crush:.config/crush/skills"
-  ".qwen:.qwen/skills"
-  ".cline:.cline/skills"
-  ".factory:.factory/skills"
-  ".kilo:.kilo/skills"
 )
-# Agents that manage their own skills folder: one link per karchy skill, once
-# the folder before the colon exists. A glob is allowed.
+# Agents that manage their own skills folder: one link per skill in
+# ~/.agents/skills, once the folder before the colon exists. A glob is
+# allowed.
 EACH_AGENTS=(
   ".hermes:.hermes/skills"
   ".hermes/profiles/*:.hermes/profiles/*/skills"
@@ -437,14 +425,17 @@ bring_in() {
 }
 
 # Make the folder links, bring real folders in, and collect the folders that
-# get one link per skill (`folders`).
+# get one link per karchy skill (`folders`) and Hermes' folders, which get
+# one per skill in ~/.agents/skills (`mirrors`).
 folders=()
+mirrors=()
 find_folders() {
   local move=$1 entry parent dir always
   local -a entries=()
 
   mkdir -p "$MAIN"
   folders=("$MAIN")
+  mirrors=()
   for entry in "${FOLDER_AGENTS[@]}"; do
     IFS=: read -r parent dir always <<<"$entry"
     parent=$HOME/$parent dir=$HOME/$dir
@@ -488,7 +479,7 @@ find_folders() {
     # A link (to the main folder or anywhere else) is the user's arrangement.
     [[ -L $dir ]] && continue
     mkdir -p "$dir"
-    [[ $(folder_state "$dir") == folder ]] && folders+=("$dir")
+    [[ $(folder_state "$dir") == folder ]] && mirrors+=("$dir")
   done < <(each_agent_dirs)
   return 0
 }
@@ -535,6 +526,67 @@ sync_folder() {
         say_once "yours:$dest" "kept $(short "$dest"): your own skill of that name, so karchy's is not linked here"
         ;;
     esac
+  done
+}
+
+# The skills in ~/.agents/skills, for Hermes: every entry that is a folder or
+# a link to one, but hidden ones (agents' own files, such as Claude Code's
+# .trash). A folder counts before its SKILL.md is written, as a skill being
+# cloned or copied in is made folder first and its SKILL.md comes later,
+# with no event on ~/.agents/skills left to run this again.
+shared=()
+find_shared() {
+  local entry
+  shared=()
+  for entry in "$MAIN"/*; do
+    [[ -d $entry ]] && shared+=("${entry##*/}")
+  done
+  return 0
+}
+
+is_shared() {
+  local name
+  for name in "${shared[@]}"; do
+    [[ $name == "$1" ]] && return 0
+  done
+  return 1
+}
+
+# A link of karchy's in a Hermes folder: <folder>/<name> -> ~/.agents/skills/<name>.
+is_mirror_link() { [[ -L $1 && $(readlink "$1") == "$MAIN/${1##*/}" ]]; }
+
+# One link per skill in ~/.agents/skills, in a Hermes skills folder. Only
+# karchy's links are ever changed or removed; Hermes' own entries, and a
+# skill of that name already there, are left as they are.
+mirror_folder() {
+  local folder=$1 name dest
+
+  for dest in "$folder"/*; do
+    name=${dest##*/}
+    if is_mirror_link "$dest"; then
+      is_shared "$name" && continue
+      rm -f -- "$dest"
+      say "removed $(short "$dest")"
+    elif is_karchy_link "$dest"; then
+      # A link straight to karchy's folder, from before D-222: now through
+      # ~/.agents/skills, like every other skill there.
+      if is_shared "$name"; then
+        ln -sfn -- "$MAIN/$name" "$dest"
+      else
+        rm -f -- "$dest"
+        say "removed $(short "$dest")"
+      fi
+    fi
+  done
+
+  for name in "${shared[@]}"; do
+    dest=$folder/$name
+    if ! exists "$dest"; then
+      ln -s -- "$MAIN/$name" "$dest"
+      say "linked $(short "$dest")"
+    elif ! is_mirror_link "$dest"; then
+      say_once "hermes:$dest" "kept $(short "$dest"): Hermes has its own skill of that name, so $(short "$MAIN/$name") is not linked here"
+    fi
   done
 }
 
@@ -600,6 +652,10 @@ run() {
   find_folders "$move"
   for folder in "${folders[@]}"; do
     sync_folder "$folder"
+  done
+  find_shared
+  for folder in "${mirrors[@]}"; do
+    mirror_folder "$folder"
   done
   ignore_in_repo
 }
@@ -728,8 +784,18 @@ status() {
       elsewhere) say "elsewhere $(short "$dir") -> $(readlink "$dir") (left alone)" ;;
     esac
   done
+  find_shared
   while read -r dir; do
-    [[ $(folder_state "$dir") == folder ]] && folders+=("$dir")
+    [[ $(folder_state "$dir") == folder ]] || continue
+    local -a here=() own=()
+    for name in "${shared[@]}"; do
+      if is_mirror_link "$dir/$name"; then
+        here+=("$name")
+      elif exists "$dir/$name"; then
+        own+=("$name")
+      fi
+    done
+    say "each     $(short "$dir"): ${#here[@]} of the ${#shared[@]} skills in $(short "$MAIN") linked one by one${own[*]:+; its own of the same name: ${own[*]}}"
   done < <(each_agent_dirs)
   [[ -d $SOURCE ]] || return 0
   for dir in "$SOURCE"/*; do
