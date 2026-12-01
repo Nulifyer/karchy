@@ -58,6 +58,10 @@ jobs:
         run: tests/release-notes.sh
       - name: rc and stable promotions, their calendar and gates (D-224)
         run: tests/promote.sh
+      - name: The CI clock and its watchdog (D-225)
+        run: |
+          tests/ci-clock.sh .
+          tests/clock-check.sh
 
   icons:
     runs-on: ubuntu-latest
