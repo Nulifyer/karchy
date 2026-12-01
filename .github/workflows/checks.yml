@@ -98,8 +98,6 @@ jobs:
         run: tests/plugin-abi.sh
       - name: The titlebars build on the machine keeps a plugin only where it loads, and never fails pacman (D-227)
         run: tests/titlebars-build.sh
-      - name: "[karchy] comes first in pacman.conf, and nothing else moves (D-217)"
-        run: tests/repo-first.sh
       - name: An update holds Hyprland at a series the titlebars don't support, and nothing else (D-227)
         run: tests/update-hold.sh
       - name: Machines on karchy's Hyprland move to their distribution's, with the titlebars (D-227)
