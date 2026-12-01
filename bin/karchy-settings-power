@@ -71,6 +71,9 @@
 #                          never, or seconds (5 to 600): the built-in screen
 #                          is dimmed that long before it turns off (karchy's:
 #                          30 on battery, never plugged in)
+#       dimBrightness      percent (1 to 99; karchy's: 10): the brightness it
+#                          is dimmed to, on both power sources. A screen
+#                          already darker than that is left as it is
 #       battery.low, battery.critical
 #                          percent (low 5 to 50, critical 3 to 30, under low
 #                          and both above criticalBattery.level): the two
@@ -456,7 +459,9 @@ last_warning() {
 # The idle times, screen and keyboard brightness and battery choices of a
 # shell config on stdin, by setting name. A screen brightness of 0 leaves the
 # screen as it is; the keyboard's is "keep" (-1 in the file), "off" (0) or a
-# percent; bin/karchy-power-source reads the keys the same way.
+# percent; bin/karchy-power-source reads the keys the same way. The dimmed
+# brightness is read as the idle service reads it (IdleModel.js
+# `dimBrightness`).
 shell_values_of() {
   jq -c "$IDLE_TIMES"'
     def brightness($supply):
@@ -467,6 +472,10 @@ shell_values_of() {
       ((.power.keyboard[$supply])? // -1)
       | if type == "string" then (tonumber? // -1) else . end
       | if type != "number" or . < 0 or . > 100 then "keep" elif . < 1 then "off" else floor end;
+    def dimmed:
+      ((.idle.dimBrightness)? // 10)
+      | if type == "string" then (tonumber? // 10) else . end
+      | if type == "number" and . >= 1 and . <= 99 then floor else 10 end;
     idle_times as $idle
     | {
         "screensaver.battery": $idle.battery.screensaver, "screensaver.ac": $idle.ac.screensaver,
@@ -474,6 +483,7 @@ shell_values_of() {
         "lock.battery": $idle.battery.lock, "lock.ac": $idle.ac.lock,
         "sleep.battery": $idle.battery.sleep, "sleep.ac": $idle.ac.sleep,
         "dim.battery": $idle.battery.dim, "dim.ac": $idle.ac.dim,
+        "dimBrightness": dimmed,
         "brightness.battery": brightness("battery"), "brightness.ac": brightness("ac"),
         "keyboard.battery": keyboard("battery"), "keyboard.ac": keyboard("ac"),
         "battery.low": (.battery.low // 15), "battery.critical": (.battery.critical // 5),
@@ -627,6 +637,15 @@ apply_keyboard() {
   (( percent < 0 )) && echo default || echo set
 }
 
+# The brightness a dimmed screen gets; commit drops it from shell.json when
+# it is karchy's.
+apply_dim_brightness() {
+  local percent="$1"
+  # shellcheck disable=SC2016 # jq variables, not shell ones
+  commit '.idle = (.idle | if type == "object" then . else {} end) | .idle.dimBrightness = $percent' --argjson percent "$percent"
+  [[ $percent == "$(jq -r '.idle.dimBrightness' "$DEFAULTS_FILE")" ]] && echo default || echo set
+}
+
 # Power saver at the first battery warning: on is karchy's, so commit keeps
 # only "off" in shell.json. The profile is asked for again when this changes
 # on battery, so a battery that is already low follows.
@@ -699,7 +718,7 @@ apply_system() {
 reconciled() {
   local settings="$1"
   jq -c --argjson values "$(shell_values)" '
-    with_entries(select((.key | test("^(screensaver|screenOff|lock|sleep|dim|brightness|keyboard|battery)\\.") | not) or .value == $values[.key]))' <<<"$settings"
+    with_entries(select((.key | test("^((screensaver|screenOff|lock|sleep|dim|brightness|keyboard|battery)\\.|dimBrightness$)") | not) or .value == $values[.key]))' <<<"$settings"
 }
 
 set_value() {
@@ -744,6 +763,11 @@ set_value() {
           ;;
       esac
       outcome=$(apply_keyboard "$setting" "$number")
+      ;;
+    dimBrightness)
+      [[ $value =~ ^[1-9][0-9]?$ ]] || usage
+      outcome=$(apply_dim_brightness "$value")
+      json=$value
       ;;
     battery.saver)
       case $value in
@@ -887,6 +911,10 @@ reset_all() {
         # shellcheck disable=SC2016 # jq variables, not shell ones
         commit 'if (.power | type) == "object" and (.power.keyboard | type) == "object"
                 then .power.keyboard[$supply] = -1 else . end' --arg supply "${key#keyboard.}"
+        ;;
+      dimBrightness)
+        # shellcheck disable=SC2016 # jq variables, not shell ones
+        commit 'if (.idle | type) == "object" then .idle.dimBrightness = $karchy_shell_defaults[0].idle.dimBrightness else . end'
         ;;
       battery.*)
         # shellcheck disable=SC2016 # jq variables, not shell ones

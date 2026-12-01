@@ -133,7 +133,7 @@ ColumnLayout {
     if (name === "profile" || name === "brightness" || name === "keyboard") return "mode"
     if (name === "lid" || name === "powerKey") return "buttons"
     if (name === "criticalBattery") return "battery"
-    if (name === "screensaver" || name === "screenOff" || name === "dim" || name === "lock" || name === "sleep"
+    if (name === "screensaver" || name === "screenOff" || name === "dim" || name === "dimBrightness" || name === "lock" || name === "sleep"
         || name === "hibernateAfter" || name === "hibernate") return "idle"
     return name
   }
@@ -207,6 +207,20 @@ ColumnLayout {
     out.push({ value: "keep", label: root.keyboardName("keep") })
     return out
   }
+
+  // The brightness a dimmed screen gets, one for both power sources. A level
+  // written by hand in shell.json is a stop among the others.
+  readonly property int dimLevel: Number(root.values.dimBrightness) || 0
+  readonly property var dimLevelStops: {
+    var stops = [5, 10, 15, 20, 25, 30, 40, 50]
+    if (root.dimLevel > 0 && stops.indexOf(root.dimLevel) === -1) {
+      stops.push(root.dimLevel)
+      stops.sort(function(a, b) { return a - b })
+    }
+    return stops
+  }
+  // Dimming is chosen on a power source this machine has.
+  readonly property bool dims: (root.battery && Number(root.values["dim.battery"] || 0) > 0) || Number(root.values["dim.ac"] || 0) > 0
 
   // How long before the screen turns off the built-in screen is dimmed.
   function dimName(seconds) { return Number(seconds) === 0 ? "Never" : root.duration(seconds) + " before" }
@@ -555,6 +569,44 @@ ColumnLayout {
       visible: root.backlight
       enabled: current !== "" && root.screenTurnsOff("ac")
       page: root; setting: "dim.ac"; choices: root.dimChoices; nameFor: root.dimName
+    }
+
+    // A degree, so a slider with its value (D-218), over the levels worth
+    // telling apart; one level for both power sources. Windows' power plans
+    // call it "Dimmed display brightness". Not shown while nothing dims.
+    RowLabel { visible: root.backlight && root.dims; text: "Dimmed screen brightness" }
+    RowLayout {
+      visible: root.backlight && root.dims
+      Layout.columnSpan: table.bothSources
+      Layout.fillWidth: true
+      spacing: Style.spacing.huge
+
+      PageSlider {
+        id: dimSlider
+        readonly property int percent: dimSlider.dragging
+          ? root.dimLevelStops[Math.round(dimSlider.liveValue)] : root.dimLevel
+
+        accessibleName: "Dimmed screen brightness, " + dimSlider.percent + "%"
+        minimum: 0
+        maximum: root.dimLevelStops.length - 1
+        step: 1
+        integer: true
+        tickCount: root.dimLevelStops.length
+        value: Math.max(0, root.dimLevelStops.indexOf(root.dimLevel))
+        onReleased: function(v) { root.run(["set", "dimBrightness", String(root.dimLevelStops[Math.round(v)])]) }
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: dimSlider.percent + "%"
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        font.features: { "tnum": 1 }
+        // Its end at the page's right edge, where the dropdowns end.
+        horizontalAlignment: Text.AlignRight
+        Layout.preferredWidth: Style.space(56)
+      }
     }
 
     RowLabel { text: "Lock my screen after" }

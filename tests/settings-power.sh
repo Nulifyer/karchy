@@ -245,6 +245,7 @@ is "desktop: the screensaver at karchy's 150 seconds, the screen off and the loc
 is "desktop: nothing saved" "$(field .saved)" '{}'
 is "desktop: no keyboard backlight, and its level is left alone" "$(field '[.keyboard, .keyboardLevels]') $(value keyboard.ac)" "[false,0] keep"
 refused "desktop: a keyboard brightness can't be set" "no keyboard backlight" set keyboard.ac off
+is "desktop: a dimmed screen is at 10%" "$(value dimBrightness)" 10
 refused "desktop: a power mode can't be set" "no power modes" set profile.ac balanced
 
 # ------------------------------------------------- a laptop, plugged in
@@ -325,6 +326,23 @@ edit_shell 'del(.power.keyboard.ac)'
 rm $t/keyboard
 is "no keyboard backlight: the page has no row for it" "$(field .keyboard)" false
 echo 100 >$t/keyboard
+
+# The brightness a dimmed screen gets: one level for both sources.
+is "dimBrightness: karchy's 10%" "$(value dimBrightness)" 10
+power set dimBrightness 25 >/dev/null
+is "dimBrightness 25: written to shell.json, in effect, recorded" \
+  "$(shell_json .idle.dimBrightness) $(field '[.values.dimBrightness, .saved.dimBrightness]')" "25 [25,25]"
+edit_shell '.idle.dimBrightness = 40'
+is "a level edited by hand in shell.json is what is shown" "$(value dimBrightness)" 40
+power set lock.ac 600 >/dev/null
+is "…and it is the user's now: the record forgets it" "$(field '.saved | has("dimBrightness")')" false
+power set lock.ac 300 >/dev/null
+edit_shell '.idle.dimBrightness = 150'
+is "a level out of range by hand: karchy's 10%, as the idle service reads it" "$(value dimBrightness)" 10
+power set dimBrightness 10 >/dev/null
+is "dimBrightness back at karchy's: out of shell.json and the record" \
+  "$(shell_json '.idle | has("dimBrightness")')$(field '.saved | has("dimBrightness")')" falsefalse
+for wrong in 0 100 4x -5 ""; do refused "dimBrightness '$wrong' is refused" "Usage" set dimBrightness "$wrong"; done
 
 # The charger goes out, and in again.
 clear_log
@@ -715,8 +733,9 @@ power set lock.battery 120 >/dev/null
 power set screensaver.battery 300 >/dev/null
 power set criticalBattery.level 4 >/dev/null
 power set criticalBattery.action poweroff >/dev/null
-is "before the reset: eleven choices" "$(power status | jq -r '.saved | keys | join(" ")')" \
-  "battery.saver brightness.battery criticalBattery.action criticalBattery.level dim.ac hibernate.ac keyboard.battery lock.battery profile.ac profile.battery screensaver.battery"
+power set dimBrightness 20 >/dev/null
+is "before the reset: twelve choices" "$(power status | jq -r '.saved | keys | join(" ")')" \
+  "battery.saver brightness.battery criticalBattery.action criticalBattery.level dim.ac dimBrightness hibernate.ac keyboard.battery lock.battery profile.ac profile.battery screensaver.battery"
 clear_log
 power reset >/dev/null
 is "reset: nothing saved" "$(field .saved)" '{}'
@@ -724,8 +743,8 @@ is "reset: the profiles are forgotten and Balanced runs" "$(ls "$profiles_dir" |
 is "reset: shell.json holds none of it" "$(shell_json '[has("power"), has("battery"), has("idle")]')" '[false,false,false]'
 is "reset: no drop-in, no record" "$([[ -e $sleep_file || -e $upower_file ]] && echo drop-in)$([[ -e $HOME/.config/karchy/power.json ]] && echo record)" ""
 is "reset: UPower is started again without the choices" "$(log | grep -c 'try-restart upower')$(value criticalBattery.level)$(value criticalBattery.action)" "13hibernate"
-is "reset: the defaults again" "$(value profile.ac) $(value brightness.battery) $(value battery.saver) $(value hibernate.ac) $(value lock.battery) $(value dim.ac) $(value screensaver.battery) $(value keyboard.battery)" \
-  "balanced 0 on never 300 0 0 keep"
+is "reset: the defaults again" "$(value profile.ac) $(value brightness.battery) $(value battery.saver) $(value hibernate.ac) $(value lock.battery) $(value dim.ac) $(value screensaver.battery) $(value keyboard.battery) $(value dimBrightness)" \
+  "balanced 0 on never 300 0 0 keep 10"
 
 exit "$fails"
 CASES
