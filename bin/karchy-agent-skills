@@ -80,9 +80,13 @@
 #
 # A git repository: if ~/.agents/skills is inside one (usually ~/.agents),
 # what was moved shows there as new files; the run says so and touches
-# nothing of git's (no add, no commit). karchy's own links are ignored there,
-# once: a marked `skills/karchy*` line is added to ~/.agents/.gitignore, or
-# to .git/info/exclude when the repository has no .gitignore. The other way
+# nothing of git's (no add, no commit). karchy's own links and the agents'
+# own files are ignored there: marked lines (IGNORES below: `skills/karchy*`,
+# Claude Code's `skills/synced/` and `skills/.trash/`, Codex's
+# `skills/.system/`) are added to ~/.agents/.gitignore, or to
+# .git/info/exclude when the repository has no .gitignore, each once, so a
+# line the user takes out stays out and a line added by a later version
+# reaches machines that have the earlier ones. The other way
 # round also works: on a new machine the user can `git init` in the existing
 # ~/.agents, fetch and check out their repository, since karchy's links don't
 # collide with its files.
@@ -146,8 +150,17 @@ STATE=${XDG_STATE_HOME:-$HOME/.local/state}/karchy
 RECORD=$STATE/agent-skills-moved
 KEPT=$STATE/agent-skills-kept
 SAID=$STATE/agent-skills-said
-IGNORE_LINE='skills/karchy*'
-IGNORE_COMMENT="# karchy's agent skills: links into /usr/share/karchy (karchy-agent-skills)"
+# The lines karchy keeps in the user's ~/.agents git repository, each with
+# the comment it goes under: karchy's links, and what agents keep in their
+# own skills folder, which is ~/.agents/skills through the link (Claude
+# Code's skill sync and its bin, Codex's built-in skills). None of it is the
+# user's to commit.
+IGNORES=(
+  "skills/karchy*|# karchy's agent skills: links into /usr/share/karchy (karchy-agent-skills)"
+  "skills/synced/|# agents' own files in the shared skills folder: Claude Code's skill sync, Codex's built-in skills (karchy-agent-skills)"
+  "skills/.trash/|# agents' own files in the shared skills folder: Claude Code's skill sync, Codex's built-in skills (karchy-agent-skills)"
+  "skills/.system/|# agents' own files in the shared skills folder: Claude Code's skill sync, Codex's built-in skills (karchy-agent-skills)"
+)
 
 # Agents that don't read ~/.agents/skills and write nothing of their own into
 # their skills folder: "<config folder>:<skills folder>[:always]", under
@@ -502,11 +515,24 @@ sync_folder() {
   done
 }
 
-# Keep karchy's links out of the user's ~/.agents repository, once.
+# Keep karchy's links and the agents' own files out of the user's ~/.agents
+# repository: each line of IGNORES is added once, so a line the user takes
+# out is not put back, and a line added in a later version reaches machines
+# that have the earlier ones.
 ignore_in_repo() {
-  local repo=$HOME/.agents marker=$STATE/agent-skills-ignored file top
+  local repo=$HOME/.agents marker=$STATE/agent-skills-ignored file top entry line comment last=""
+  local -a pending=() added=()
 
-  [[ -e $repo/.git && ! -e $marker ]] || return 0
+  [[ -e $repo/.git ]] || return 0
+  # Before each line was recorded, the marker held the file's name, for the
+  # first line.
+  if [[ -f $marker ]] && grep -q '^[~/]' "$marker"; then
+    printf '%s\n' "${IGNORES[0]%%|*}" >"$marker"
+  fi
+  for entry in "${IGNORES[@]}"; do
+    grep -qxF -- "${entry%%|*}" "$marker" 2>/dev/null || pending+=("$entry")
+  done
+  ((${#pending[@]} > 0)) || return 0
   command -v git >/dev/null 2>&1 || return 0
   top=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null) || return 0
   [[ $(realpath -m "$top") == "$(realpath -m "$repo")" ]] || return 0
@@ -518,14 +544,20 @@ ignore_in_repo() {
     [[ $file == /* ]] || file=$repo/$file
     mkdir -p "${file%/*}"
   fi
-  if ! grep -qxF -e "$IGNORE_LINE" -e "/$IGNORE_LINE" "$file" 2>/dev/null; then
-    # Start on a new line when the file doesn't end with one.
-    if [[ -s $file && -n $(tail -c 1 "$file") ]]; then echo >>"$file"; fi
-    printf '%s\n%s\n' "$IGNORE_COMMENT" "$IGNORE_LINE" >>"$file"
-    say "ignored karchy's skills in $(short "$file")"
-  fi
   mkdir -p "$STATE"
-  short "$file" >"$marker"
+  for entry in "${pending[@]}"; do
+    line=${entry%%|*} comment=${entry#*|}
+    if ! grep -qxF -e "$line" -e "/$line" "$file" 2>/dev/null; then
+      # Start on a new line when the file doesn't end with one.
+      if [[ -s $file && -n $(tail -c 1 "$file") ]]; then echo >>"$file"; fi
+      if [[ $comment != "$last" ]]; then printf '%s\n' "$comment" >>"$file"; fi
+      printf '%s\n' "$line" >>"$file"
+      last=$comment
+      added+=("$line")
+    fi
+    printf '%s\n' "$line" >>"$marker"
+  done
+  ((${#added[@]} == 0)) || say "ignored in $(short "$file"): ${added[*]}"
 }
 
 # One run at a time: the session's and an update's can meet.

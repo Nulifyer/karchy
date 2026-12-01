@@ -25,6 +25,9 @@ src=$KARCHY_AGENT_SKILLS_DIR
 # The folder as a person types it, with a literal ~ for the command to expand.
 # shellcheck disable=SC2088
 claude_typed='~/.claude/skills'
+# The git-ignore marker as it was before it listed each line: the file's name.
+# shellcheck disable=SC2088
+old_marker='~/.agents/.gitignore'
 
 # A new home and the packaged skills: two always on, one that needs a command.
 new_home() {
@@ -157,7 +160,7 @@ check "user's folder: says the repository has new files" "$(grep -c '^  ~/.agent
 check "user's folder: says how to undo" "$(grep '^  to undo' <<<"$out")" "  to undo: karchy agent skills keep ~/.claude/skills"
 check "user's folder: nothing committed" "$(git -C "$HOME/.agents" rev-parse HEAD)" "$head_before"
 check "user's folder: nothing staged" "$(git -C "$HOME/.agents" diff --cached --name-only)" ""
-check "user's folder: git sees the moved files as new" "$(git -C "$HOME/.agents" status --porcelain | tr '\n' ' ')" " M .gitignore ?? skills/.trash/ ?? skills/only-here/ ?? skills/skill-x ?? skills/synced/ "
+check "user's folder: git sees the moved files as new" "$(git -C "$HOME/.agents" status --porcelain | tr '\n' ' ')" " M .gitignore ?? skills/only-here/ ?? skills/skill-x "
 before=$(tree)
 check "user's folder: second run prints nothing" "$(linker)" ""
 check "user's folder: second run changes nothing" "$(tree)" "$before"
@@ -393,26 +396,51 @@ git_quiet -C "$HOME/.agents" init
 git_quiet -C "$HOME/.agents" add -A
 git_quiet -C "$HOME/.agents" commit -m first
 out=$(linker)
-check "repo with .gitignore: line added after the user's" "$(cat "$HOME/.agents/.gitignore")" \
-  $'node_modules\n# karchy\'s agent skills: links into /usr/share/karchy (karchy-agent-skills)\nskills/karchy*'
-check "repo with .gitignore: says so" "$(grep -c "^ignored karchy's skills in ~/.agents/.gitignore" <<<"$out")" "1"
+ignored=$'# karchy\'s agent skills: links into /usr/share/karchy (karchy-agent-skills)\nskills/karchy*\n# agents\' own files in the shared skills folder: Claude Code\'s skill sync, Codex\'s built-in skills (karchy-agent-skills)\nskills/synced/\nskills/.trash/\nskills/.system/'
+check "repo with .gitignore: lines added after the user's" "$(cat "$HOME/.agents/.gitignore")" "node_modules"$'\n'"$ignored"
+check "repo with .gitignore: says so" "$(grep '^ignored in' <<<"$out")" "ignored in ~/.agents/.gitignore: skills/karchy* skills/synced/ skills/.trash/ skills/.system/"
 check "repo with .gitignore: only .gitignore shows as changed" "$(git -C "$HOME/.agents" status --porcelain)" " M .gitignore"
+mkdir -p "$HOME/.agents/skills/synced/acct" "$HOME/.agents/skills/.trash/old" "$HOME/.agents/skills/.system/imagegen"
+for d in synced/acct .trash/old .system/imagegen; do echo x >"$HOME/.agents/skills/$d/SKILL.md"; done
+check "repo with .gitignore: agents' own files not shown" "$(git -C "$HOME/.agents" status --porcelain)" " M .gitignore"
 check "repo with .gitignore: nothing committed" "$(git -C "$HOME/.agents" rev-list --count HEAD)" "1"
 before=$(tree)
 check "repo with .gitignore: second run prints nothing" "$(linker)" ""
 check "repo with .gitignore: second run changes nothing" "$(tree)" "$before"
-# The user takes the line out again: it is not put back.
+# The user takes the lines out again: they are not put back.
 git_quiet -C "$HOME/.agents" checkout .gitignore
 linker >/dev/null
 check "repo with .gitignore: added once only" "$(cat "$HOME/.agents/.gitignore")" "node_modules"
 
-# ...one that already ignores them
+# ...a machine from before the agents' lines: the marker named the file, and
+# the karchy line is there; only the new lines are added
 new_home
-mkdir -p "$HOME/.agents"
-printf 'skills/karchy*\n' >"$HOME/.agents/.gitignore"
+mkdir -p "$HOME/.agents" "$HOME/.local/state/karchy"
+printf 'node_modules\n# karchy'"'"'s agent skills: links into /usr/share/karchy (karchy-agent-skills)\nskills/karchy*\n' >"$HOME/.agents/.gitignore"
+echo "$old_marker" >"$HOME/.local/state/karchy/agent-skills-ignored"
+git_quiet -C "$HOME/.agents" init
+out=$(linker)
+check "earlier machine: the new lines added" "$(cat "$HOME/.agents/.gitignore")" "node_modules"$'\n'"$ignored"
+check "earlier machine: says only the new lines" "$(grep '^ignored in' <<<"$out")" "ignored in ~/.agents/.gitignore: skills/synced/ skills/.trash/ skills/.system/"
+check "earlier machine: then a run prints nothing" "$(linker)" ""
+# ...one where the user took the karchy line out: it stays out
+new_home
+mkdir -p "$HOME/.agents" "$HOME/.local/state/karchy"
+printf 'node_modules\n' >"$HOME/.agents/.gitignore"
+echo "$old_marker" >"$HOME/.local/state/karchy/agent-skills-ignored"
 git_quiet -C "$HOME/.agents" init
 linker >/dev/null
-check "repo already ignoring: untouched" "$(cat "$HOME/.agents/.gitignore")" "skills/karchy*"
+check "earlier machine, karchy line taken out: not put back" "$(grep -c 'skills/karchy' "$HOME/.agents/.gitignore")" "0"
+check "earlier machine, karchy line taken out: the new lines added" "$(grep -c '^skills/' "$HOME/.agents/.gitignore")" "3"
+
+# ...one that already ignores some of them
+new_home
+mkdir -p "$HOME/.agents"
+printf 'skills/karchy*\n/skills/synced/\n' >"$HOME/.agents/.gitignore"
+git_quiet -C "$HOME/.agents" init
+linker >/dev/null
+check "repo already ignoring: only the missing lines added" "$(grep -c '^/\?skills/' "$HOME/.agents/.gitignore")" "4"
+check "repo already ignoring: none twice" "$(grep -c 'skills/synced/' "$HOME/.agents/.gitignore")" "1"
 
 # ---- a git repository without a .gitignore: .git/info/exclude, no tracked file
 new_home
@@ -420,7 +448,7 @@ mkdir -p "$HOME/.agents"
 git_quiet -C "$HOME/.agents" init
 linker >/dev/null
 check "repo without .gitignore: none made" "$([[ -e $HOME/.agents/.gitignore ]] && echo made || echo none)" "none"
-check "repo without .gitignore: excluded" "$(grep -cxF 'skills/karchy*' "$HOME/.agents/.git/info/exclude")" "1"
+check "repo without .gitignore: excluded" "$(grep -cxF -e 'skills/karchy*' -e 'skills/synced/' -e 'skills/.trash/' -e 'skills/.system/' "$HOME/.agents/.git/info/exclude")" "4"
 check "repo without .gitignore: git sees nothing new" "$(git -C "$HOME/.agents" status --porcelain)" ""
 linker >/dev/null
 check "repo without .gitignore: excluded once" "$(grep -cxF 'skills/karchy*' "$HOME/.agents/.git/info/exclude")" "1"
