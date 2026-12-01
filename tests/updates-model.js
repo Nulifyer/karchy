@@ -84,12 +84,13 @@ assert.strictEqual(M.historySummary(Object.assign({}, update, { undone: true }),
 const question = M.goBackMessage(update, at(29, 12))
 assert.match(question, /^Go back to before the update of 25 Nov 2026, 23:33\?/)
 // By date and description, as the boot menu lists it (format 8, D-223).
-assert.match(question, /open Snapshots and choose \u201cBefore update: karchy 0\.1\.0rc19\u201d from 2026-11-25 23:32\./)
+assert.match(question, /open Snapshots and choose "Before update: karchy 0\.1\.0rc19" from 2026-11-25 23:32\./)
 assert.match(M.goBackMessage({ time: update.time, snapshot: { number: 3, exists: true, date: update.snapshot.date } }, at(29, 12)),
   /choose the entry from 2026-11-25 23:32\./)
 // The line beside it: what holds the system, and why it is gone.
 assert.strictEqual(M.goBackLine(update, at(29, 12)), "The restore point from 25 Nov 2026, 23:32 holds the system as it was before this update.")
 assert.strictEqual(M.goBackLine({ snapshot: { number: 3, kind: "pre", exists: true } }, at(29, 12)), "The snapshot holds the system as it was before this update.")
+assert.strictEqual(M.goBackLine(update, at(25, 23.9)), "The restore point from today, 23:32 holds the system as it was before this update.")
 const gone = (kind, why) => M.goBackLine({ snapshot: { number: 3, kind: kind, exists: false, gone: why } }, at(29, 12))
 assert.match(gone("restore point", "limit"), /removed: karchy keeps the 10 newest restore points/)
 assert.match(gone("restore point", "space"), /removed to free space: with less than 20% of the disk free, karchy keeps the 5 newest/)

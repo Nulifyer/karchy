@@ -10,7 +10,9 @@
 #    and SNAPSHOT_FORMAT_CHOICE are added unless the file has them already,
 #    under the boot partition's lock (limine-snapper-sync rewrote limine.conf
 #    behind a migration once, D-186); then the menu's snapshot entries are
-#    written again in the new form.
+#    written again in the new form, and the entries of the "post" snapshots
+#    already there are taken out of the menu (limine-snapper-sync leaves out
+#    only new ones; the snapshots themselves stay for snapper's cleanup).
 (( EUID == 0 )) || { echo "not root: nothing changed"; exit 0; }
 
 config=/etc/snapper/configs/root
@@ -58,7 +60,13 @@ if ((locked)); then
   mutex_unlock
   exec 200>&-
 fi
-# Takes the lock itself.
+# These take the lock themselves.
 if ((${#added[@]})) && command -v limine-snapper-sync >/dev/null; then
   limine-snapper-sync
+  if [[ ${added[*]} == *EXCLUDE_SNAPSHOT_TYPES* ]] && command -v limine-snapper-remove >/dev/null; then
+    while IFS=, read -r number type; do
+      [[ $type == post && $number =~ ^[0-9]+$ ]] || continue
+      limine-snapper-remove "$number" </dev/null >/dev/null 2>&1 || echo "boot menu: the entry of snapshot $number stays"
+    done < <(snapper --csvout -c root list --columns number,type 2>/dev/null | tail -n +2)
+  fi
 fi

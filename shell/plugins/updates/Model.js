@@ -271,7 +271,9 @@ function goBackLine(update, now) {
   var snapshot = update.snapshot
   var point = snapshot.kind === "restore point"
   if (state === "offer") {
-    var date = typeof snapshot.date === "number" && snapshot.date > 0 ? " from " + historyDate(snapshot.date, now) : ""
+    // In a sentence: "from today, 16:17".
+    var date = typeof snapshot.date === "number" && snapshot.date > 0
+      ? " from " + historyDate(snapshot.date, now).replace(/^(Today|Yesterday)/, function(w) { return w.toLowerCase() }) : ""
     return (point ? "The restore point" : "The snapshot") + date + " holds the system as it was before this update."
   }
   if (state !== "gone") return ""
@@ -293,7 +295,7 @@ function goBackMessage(update, now) {
   var snapshot = update.snapshot
   var date = menuDate(snapshot)
   var entry = date === "" ? "the entry from just before the update"
-    : snapshot.description ? "\u201c" + snapshot.description + "\u201d from " + date
+    : snapshot.description ? "\"" + snapshot.description + "\" from " + date
     : "the entry from " + date
   return "Go back to before the update of " + historyDate(update.time, now) + "?\n\n"
     + "The computer restarts. In the boot menu, open Snapshots and choose " + entry
