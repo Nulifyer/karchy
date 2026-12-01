@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# karchy:summary=Say once for each Hyprland build that window titlebars are off
+# karchy:args=<hyprland build>
+# karchy:hidden=true
+
+# The session's Hyprland config (default/hypr/workspace-modes.lua) runs this
+# when the titlebars plugin can't load into the Hyprland that is running and
+# installed (D-217): one built for another Hyprland, or one Hyprland refuses.
+# Floating windows then have no karchy title bar, and an app's own Minimize
+# and Maximize buttons do nothing, until karchy's rebuild arrives; a
+# notification says so once for each Hyprland build (its ABI string, the
+# argument), not at every sign-in. Nothing while the session runs a Hyprland
+# older than the installed one: a restart brings the titlebars back.
+#
+# The config runs as the session starts, before the shell owns the
+# notification service: this waits for the service to appear (gdbus wait,
+# no polling), at most two minutes.
+
+set -euo pipefail
+
+build=${1:-}
+if [[ -z $build ]]; then
+  echo "Usage: karchy-hyprland-titlebars-notice <hyprland build>" >&2
+  exit 2
+fi
+
+state=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/titlebars-off
+[[ $(cat "$state" 2>/dev/null || true) != "$build" ]] || exit 0
+
+gdbus wait --session --timeout 120 org.freedesktop.Notifications || exit 0
+karchy-notification-send -u normal -g ui.warning \
+  "$(karchy-i18n titlebars.offTitle)" "$(karchy-i18n titlebars.offBody)"
+mkdir -p "${state%/*}"
+printf '%s\n' "$build" >"$state"

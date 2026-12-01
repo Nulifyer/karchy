@@ -571,28 +571,45 @@ local function read_file(path)
   return text
 end
 
+-- What to tell the person when the titlebars can't load into this session
+-- (karchy-hyprland-titlebars-notice, D-217): the Hyprland build they are off
+-- for. Nil while they can, and while the session runs a Hyprland older than
+-- the installed one, which a restart replaces.
+local titlebars_off = nil
+
 local function titlebars_installed()
   if titlebars_ok ~= nil then
     return titlebars_ok
   end
   titlebars_ok = false
   local built_for = (read_file(TITLEBARS_DIR .. "/hyprland-abi") or ""):match("^%s*(%S+)%s*$")
-  if not built_for or built_for ~= plugin_abi.installed() then
+  if not built_for then
     return false
   end
   -- The running Hyprland is the installed one: same commit, and started after
   -- it was installed (a Hyprland rebuilt for new libraries keeps its commit).
   local commit, started = (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""):match("^(%x+)_(%d+)_")
-  if not commit or not built_for:find("^" .. commit .. "_") then
-    return false
-  end
+  local installed_commit = (read_file("/usr/include/hyprland/src/version.h") or ""):match('#define%s+GIT_COMMIT_HASH%s+"(%x+)"')
   local pipe = io.popen("stat -c %Y /usr/bin/Hyprland 2>/dev/null")
   local installed = pipe and tonumber(pipe:read("l") or "")
   if pipe then
     pipe:close()
   end
-  titlebars_ok = installed ~= nil and tonumber(started) >= installed
-  return titlebars_ok
+  if not commit or not installed_commit or installed_commit:sub(1, #commit) ~= commit
+    or not installed or tonumber(started) < installed then
+    return false
+  end
+  local abi = plugin_abi.installed()
+  if built_for ~= abi then
+    titlebars_off = abi or (installed_commit .. "_" .. installed)
+    return false
+  end
+  titlebars_ok = true
+  return true
+end
+
+local function titlebars_notice(build)
+  hl.exec_cmd("karchy-hyprland-titlebars-notice " .. o.shell_quote(build))
 end
 
 -- Apps that say nothing about their title bar, by window class: true for one
@@ -607,7 +624,14 @@ M.OWN_TITLEBAR_BY_CLASS = {
 local titlebars_ready = false
 
 local function titlebars()
-  if titlebars_ready or not titlebars_installed() then
+  if titlebars_ready then
+    return
+  end
+  if not titlebars_installed() then
+    if titlebars_off then
+      titlebars_notice(titlebars_off)
+      titlebars_off = nil
+    end
     return
   end
   titlebars_ready = true
@@ -615,6 +639,7 @@ local function titlebars()
   hl.plugin.load(TITLEBARS)
 
   if not hl.plugin.hyprbars then
+    titlebars_notice(plugin_abi.installed() or "unknown")
     return
   end
 
