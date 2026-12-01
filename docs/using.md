@@ -124,7 +124,7 @@ karchy's own packages come from one channel. The rest of the system is the same 
 
 | Channel | What you get |
 | --- | --- |
-| stable | Releases: each change a week after it reached nightly, unless something found on nightly holds it back |
+| stable | Releases: nightly, once it has gone a week without a change |
 | nightly | Every change, once its automatic checks pass |
 
 Change the channel in the Updates window, or with `karchy channel set <stable|nightly>`. `karchy channel` shows the current one. Moving from nightly to stable installs stable's versions, even though they are older.

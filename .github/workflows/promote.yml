@@ -1,8 +1,8 @@
-# stable follows nightly a week later (D-228): packaging/ci/promote does the
+# stable takes nightly once it has been unchanged for a week (D-228): packaging/ci/promote does the
 # work and says what it does at its top.
 #
-#   daily         stable takes the newest commit nightly published at least
-#                 7 days ago, as the next patch version, once its checks
+#   daily         stable takes nightly's newest commit once nightly has
+#                 published nothing newer for 7 days, as the next patch version, once its checks
 #                 passed. Never the first stable: a person tags it. An open
 #                 issue labelled release-hold stops it.
 #   Run workflow  "Promote now": the chosen commit, or what nightly holds

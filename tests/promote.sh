@@ -1,7 +1,7 @@
 #!/bin/bash
 # packaging/ci/promote on a made-up repository with a stand-in gh and clock
 # (D-228): the first stable left to a person, which commit stable takes (what
-# nightly published 7 days before, also when the run is late), what stable
+# nightly's newest, once unchanged for 7 days; a push restarts them), what stable
 # holds, the next patch version, the checks gate and its waiting issue, the
 # release-hold veto, "promote now" (nightly's newest or a chosen commit, past
 # the hold, never backwards), a real run that pushes the tag and starts
@@ -95,11 +95,13 @@ has "it says how to tag it by hand" "$out" "git tag -a v0.1.0"
 tag v0.1.0 "$c1" 0
 git tag repo-stable "$c1"
 out=$(promote 5 daily --dry-run)
-has "before a week, nightly has nothing old enough" "$out" "nightly published nothing 7 or more days ago"
+has "4 days after nightly changed, stable waits" "$out" "nightly changed 4 day(s) ago (${c2:0:7}): stable takes it once nightly has been unchanged for 7 days"
+hasnt "and nothing is tagged" "$out" "would tag"
 out=$(promote 10 daily --dry-run)
-has "a week on, stable takes what nightly held 7 days ago, as the next patch" "$out" "would tag v0.1.1 on ${c2:0:7} (Promotion: daily; what nightly held 7 days ago)"
+has "a push during the week starts the 7 days again" "$out" "nightly changed 1 day(s) ago (${c3:0:7})"
+hasnt "so the older commit is never taken" "$out" "would tag"
 out=$(promote 16 daily --dry-run)
-has "a late run takes the newest commit a week old" "$out" "would tag v0.1.1 on ${c3:0:7}"
+has "7 days unchanged, stable takes nightly's newest, as the next patch" "$out" "would tag v0.1.1 on ${c3:0:7} (Promotion: daily; nightly's newest, unchanged for 7 days)"
 printf 'VERSION=0.1.1\nCHANNEL=stable\nCOMMIT=%s\n' "${c3:0:12}" >"$FAKE/release-repo-stable"
 out=$(promote 16 daily --dry-run)
 has "what stable holds is its release file's commit, when its tag lags" "$out" "stable already holds ${c3:0:7}"
@@ -108,23 +110,23 @@ rm "$FAKE/release-repo-stable"
 
 # Versions: the newest stable by version, never a release candidate.
 tag v0.1.9 "$c1" 0 && tag v0.1.10 "$c1" 0 && tag v0.2.0-rc.4 "$c1" 0
-out=$(promote 10 daily --dry-run)
-has "after v0.1.10 comes v0.1.11, and an rc tag doesn't count" "$out" "would tag v0.1.11 on ${c2:0:7}"
+out=$(promote 16 daily --dry-run)
+has "after v0.1.10 comes v0.1.11, and an rc tag doesn't count" "$out" "would tag v0.1.11 on ${c3:0:7}"
 git tag -d v0.1.9 v0.1.10 v0.2.0-rc.4 >/dev/null
 
 # The gate.
-echo failure >"$FAKE/checks/$c2"
-out=$(promote 10 daily --dry-run); status=$?
+echo failure >"$FAKE/checks/$c3"
+out=$(promote 16 daily --dry-run); status=$?
 check "failed checks don't fail the daily run" "$status" 0
-has "they stop the promotion" "$out" "stopped: the checks workflow hasn't passed on ${c2:0:7}"
+has "they stop the promotion" "$out" "stopped: the checks workflow hasn't passed on ${c3:0:7}"
 has "and open the waiting issue" "$out" "== issue (open, for maint): Promotion to stable is waiting"
-has "which names the candidate and the version" "$out" "The promotion of ${c2:0:7} (what nightly held 7 days ago) to stable as v0.1.1 is waiting"
+has "which names the candidate and the version" "$out" "The promotion of ${c3:0:7} (nightly's newest, unchanged for 7 days) to stable as v0.1.1 is waiting"
 hasnt "nothing is tagged" "$out" "would tag"
-echo success >"$FAKE/checks/$c2"
+echo success >"$FAKE/checks/$c3"
 
 # The veto.
 echo '[{"number":7,"title":"Hold: the installer","author":{"login":"someone"},"labels":[{"name":"release-hold"}]}]' >"$FAKE/issues.json"
-out=$(promote 10 daily --dry-run)
+out=$(promote 16 daily --dry-run)
 has "release-hold stops the daily promotion" "$out" "the daily promotion waits while an issue is labelled release-hold"
 has "and names the issue" "$out" "held by #7 Hold: the installer"
 hasnt "nothing is tagged under a hold" "$out" "would tag"
@@ -162,7 +164,7 @@ cat >"$FAKE/issues.json" <<'J'
  {"number":31,"title":"Promotion to stable is waiting","author":{"login":"github-actions[bot]"},"labels":[]}]
 J
 : >"$FAKE/calls"
-out=$(promote 10 daily)
+out=$(promote 16 daily)
 has "the tag is pushed" "$(git ls-remote --tags "$tmp/origin.git")" "refs/tags/v0.1.1"
 has "release.yml is started on it" "$(cat "$FAKE/calls")" "workflow run release.yml --ref v0.1.1"
 check "the tag says how it was made" "$(git tag --list --format='%(contents)' v0.1.1 | grep Promotion)" "Promotion: daily"
@@ -170,9 +172,9 @@ check "and is the bot's" "$(git tag --list --format='%(taggername)' v0.1.1)" "gi
 has "the bot's waiting issue closes" "$(cat "$FAKE/calls")" "issue close 31"
 hasnt "a stranger's issue with the same title is left alone" "$(cat "$FAKE/calls")" "issue close 30"
 has "issues are looked up by author" "$(cat "$FAKE/calls")" "issue list --state open --author github-actions[bot]"
-git tag -f repo-stable "$c2" >/dev/null
-out=$(promote 17 daily --dry-run)
-has "a later run takes the next patch" "$out" "would tag v0.1.2 on ${c3:0:7}"
+git tag -f repo-stable "$c3" >/dev/null
+out=$(promote 37 daily --dry-run)
+has "a later run takes the next patch" "$out" "would tag v0.1.2 on ${c4:0:7}"
 
 echo "promote: $pass passed, $failures failed"
 ((failures == 0))

@@ -72,14 +72,14 @@ The CI clock (`tools/ci-clock`, item 26) starts these workflows on time: `hyprla
 
 ## Releases (D-228)
 
-Every change reaches nightly with its push, once its `checks` workflow passes. Stable follows a week later by itself: nobody tags a routine release.
+Every change reaches nightly with its push, once its `checks` workflow passes. Stable takes nightly by itself once nightly has gone 7 days without a change: nobody tags a routine release. A push restarts the 7 days, so a fix for something found on nightly reaches stable with the change it fixes.
 
 | Channel | Gets | When |
 | --- | --- | --- |
 | nightly | every push to main whose checks pass | at once |
-| stable | the newest commit nightly published at least 7 days before, as the next patch version | checked every day |
+| stable | nightly's newest commit, once nightly has published nothing newer for 7 days, as the next patch version | checked every day |
 
-- **The daily run.** `.github/workflows/promote.yml` runs `packaging/ci/promote daily`. Nightly records what it published and when in the `history` asset of its `repo-nightly` release; stable takes the newest entry 7 or more days old that it doesn't already hold, so a run GitHub starts hours late, or drops, only delays one day's move.
+- **The daily run.** `.github/workflows/promote.yml` runs `packaging/ci/promote daily`. Nightly records what it published and when in the `history` asset of its `repo-nightly` release; stable takes the newest entry once it is 7 or more days old and stable doesn't hold it already, so a run GitHub starts hours late, or drops, only delays one day's move. While main keeps changing, stable waits; "Promote now" moves it at once.
 - **Versions.** Each promotion is the next patch of the newest stable release: `0.1.0`, `0.1.1`, `0.1.2`, …. The tag goes on a commit nightly already published, so stable's versions only grow, and a nightly build (`0.1.2.r30.g…`, from `git describe`) is always newer than the stable releases before it. A minor or major version (`0.2.0`) is a person's tag, made as the first one; the bot carries on from it.
 - **The gate.** A candidate is promoted only if its `checks` workflow passed. When it hasn't, the issue "Promotion to stable is waiting" says which commit and why; the next promotion closes it.
 - **A promotion** is an annotated tag by `github-actions[bot]` (its message says `Promotion: daily` or `Promotion: now`), pushed, and then `release.yml` started on the tag, as a tag pushed by hand starts it: it publishes, writes the release page and builds the ISO.

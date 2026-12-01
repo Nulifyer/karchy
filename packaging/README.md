@@ -29,7 +29,7 @@
 
 | Channel | Gets | Versions | Repository |
 |---|---|---|---|
-| stable | what nightly published 7 days before, one patch version per promotion (D-228) | `3.0.0`, `3.0.1` | GitHub release `repo-stable` |
+| stable | nightly's newest, once unchanged for 7 days, one patch version per promotion (D-228) | `3.0.0`, `3.0.1` | GitHub release `repo-stable` |
 | nightly | every push to main whose checks pass | `3.0.1.r12.gabc1234` | `repo-nightly` |
 
 rc (`repo-rc`, `3.1.0rc1`) is retired: its repository took one stable release, whose karchy moves its machines to stable, and keeps only its daily native rebuild. Versions come from git tags (`v3.0.0`; the old `v0.1.0-rc.N` still count) through `git describe`, in pacman's ordering: `3.1.0rc1 < 3.1.0`, and a nightly `3.0.1.r12.g…` sits between `3.0.1` and the next release, which the promotion bot tags on a commit nightly already had, so a nightly build is always newer than the stable releases before it. Users pick a channel in the installer or in the Updates window (`karchy channel set <channel>`). Only karchy's packages follow the channel; Arch, CachyOS and AUR packages update through pacman and paru as usual, all in one `karchy update`.

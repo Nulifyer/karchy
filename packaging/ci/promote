@@ -1,14 +1,17 @@
 #!/bin/bash
-# Promote a stable release: stable follows nightly a week later (D-228).
+# Promote a stable release: stable takes nightly once it has been unchanged
+# for a week (D-228).
 # Run by .github/workflows/promote.yml; with --dry-run it also runs on a
 # workstation and says what it would do.
 #
 # Usage:
 #   packaging/ci/promote daily [--dry-run]
-#       The daily run: stable takes the newest commit nightly published at
-#       least 7 days ago (nightly's history asset, "<time> <commit>" per
-#       publish, written by packaging/ci/publish), when stable doesn't hold
-#       it already. An open issue labelled release-hold stops it.
+#       The daily run: stable takes nightly's newest commit once nightly has
+#       published nothing newer for 7 days (nightly's history asset, "<time>
+#       <commit>" per publish, written by packaging/ci/publish), when stable
+#       doesn't hold it already. Each push to main restarts the 7 days, so a
+#       fix for something found on nightly reaches stable together with what
+#       it fixes. An open issue labelled release-hold stops it.
 #   packaging/ci/promote now [--commit REF] [--dry-run]
 #       Promote at once, past the week and the hold (promote.yml's Run
 #       workflow): the chosen commit, or what nightly holds now.
@@ -77,15 +80,15 @@ holds() {
   git rev-parse --verify --quiet "refs/tags/repo-$1^{commit}" || true
 }
 
-# The newest commit nightly published at least 7 days before now.
-week_old_nightly() {
-  local cutoff when commit found=""
-  cutoff=$(($(now) - SOAK))
+# Nightly's newest publish up to now: "<unix time> <commit>", or nothing.
+newest_nightly() {
+  local when commit at last=""
   while read -r when commit; do
     [[ -n $commit ]] || continue
-    (($(date -u -d "$when" +%s) <= cutoff)) && found=$commit
+    at=$(date -u -d "$when" +%s)
+    ((at <= $(now))) && last="$at $commit"
   done < <(gh release download repo-nightly --pattern history --output - 2>/dev/null || true)
-  echo "$found"
+  echo "$last"
 }
 
 checks_passed() {
@@ -164,12 +167,16 @@ case $mode in
       say "the daily promotion waits while an issue is labelled release-hold"
       exit 0
     fi
-    candidate=$(week_old_nightly)
-    if [[ -z $candidate ]]; then
-      say "nightly published nothing 7 or more days ago"
+    read -r at candidate <<<"$(newest_nightly)" || true
+    if [[ -z ${candidate:-} ]]; then
+      say "nightly has published nothing"
       exit 0
     fi
-    promote "$candidate" "what nightly held 7 days ago" daily || true
+    if ((at > $(now) - SOAK)); then
+      say "nightly changed $(( ($(now) - at) / 86400 )) day(s) ago ($(short "$candidate")): stable takes it once nightly has been unchanged for 7 days"
+      exit 0
+    fi
+    promote "$candidate" "nightly's newest, unchanged for 7 days" daily || true
     ;;
   now)
     [[ -n $(newest_stable) ]] ||

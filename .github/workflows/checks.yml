@@ -58,7 +58,7 @@ jobs:
         with: { ref: "${{ inputs.ref }}" }
       - name: Release notes from commit subjects
         run: tests/release-notes.sh
-      - name: stable follows nightly a week later, its gate and the veto (D-228)
+      - name: stable takes nightly after 7 unchanged days, its gate and the veto (D-228)
         run: tests/promote.sh
       - name: A computer on the retired rc channel moves to stable (D-228)
         run: tests/rc-moves-to-stable.sh
