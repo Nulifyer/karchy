@@ -1,55 +1,35 @@
-# rc and stable follow nightly by themselves (D-224): packaging/ci/promote
-# does the work and says what it does at its top.
+# stable follows nightly a week later (D-228): packaging/ci/promote does the
+# work and says what it does at its top.
 #
-#   daily         stable a month after the last stable, with an rc release
-#                 that has been on rc for 7 days; rc 7 days after the last
-#                 rc, with what nightly held 7 days ago. Never the first
-#                 stable: a person tags it. An open issue labelled
-#                 release-hold stops both.
-#   Run workflow  promote rc or stable at once (a chosen commit, or the
-#                 newest with "now"), past the hold; "dry run" says what it
-#                 would do and tags nothing
-#
-#   fast lane     after main's checks pass, a commit with the trailer
-#                 "Release: fast" gets an issue saying when it goes out;
-#                 after the fast-lane environment's 3-hour wait timer it is
-#                 cherry-picked onto what stable and rc hold, checked
-#                 (checks.yml, called on that commit), built and tagged as a
-#                 patch release. Closing the fix's issue stops it. It goes
-#                 past the hold, as it carries only the fix
-#
-# Set up once: the environment fast-lane with a wait timer of 180 minutes
-#   gh api --method PUT repos/<owner>/<repo>/environments/fast-lane -F wait_timer=180
+#   daily         stable takes the newest commit nightly published at least
+#                 7 days ago, as the next patch version, once its checks
+#                 passed. Never the first stable: a person tags it. An open
+#                 issue labelled release-hold stops it.
+#   Run workflow  "Promote now": the chosen commit, or what nightly holds
+#                 now, past the week and the hold; "dry run" says what it
+#                 would do and tags nothing. Without "Promote now" (also a
+#                 dispatch with no inputs) the run is the daily one.
 #
 # A promotion is a tag pushed with this workflow's token, then release.yml
 # started on it, which publishes, writes the notes and builds the ISO. A
-# promotion that a gate stops keeps the issue "Promotion to <channel> is
-# waiting" open; a failed daily run opens "Promotion run failed".
+# promotion that the checks gate stops keeps the issue "Promotion to stable
+# is waiting" open; a failed daily run opens "Promotion run failed".
 
 name: promote
 
 on:
   schedule:
     - cron: "41 4 * * *"
-  workflow_run:
-    workflows: [checks]
-    types: [completed]
-    branches: [main]
   workflow_dispatch:
     inputs:
-      channel:
-        description: "auto (what the daily run does), or promote rc or stable now"
-        type: choice
-        options: [auto, rc, stable]
-        default: auto
-      commit:
-        description: "rc or stable: the commit or tag to promote (default: the candidate the daily run would take)"
-        type: string
-        required: false
       now:
-        description: "rc or stable: take the newest (what nightly holds now, the newest rc release), not the one a week old"
+        description: "Promote now: the commit below, or what nightly holds now, past the week and release-hold"
         type: boolean
         default: false
+      commit:
+        description: "With Promote now: the commit or tag to promote (default: what nightly holds now)"
+        type: string
+        required: false
       dry_run:
         description: "Say what it would do; tag nothing"
         type: boolean
@@ -67,31 +47,28 @@ env:
 
 jobs:
   promote:
-    if: github.event_name != 'workflow_run'
     runs-on: ubuntu-latest
     concurrency: { group: promote, cancel-in-progress: false }
+    env:
+      # The run's kind comes from its inputs, not the event: a dispatch with
+      # no inputs is the daily run, as the schedule's is.
+      MODE: ${{ (inputs.now == true || inputs.commit != '') && 'now' || 'daily' }}
+      COMMIT: ${{ inputs.commit }}
+      DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0, ref: main }
       - name: Promote
-        env:
-          CHANNEL: ${{ inputs.channel || 'auto' }}
-          COMMIT: ${{ inputs.commit }}
-          NOW: ${{ inputs.now }}
-          DRY_RUN: ${{ inputs.dry_run }}
         run: |
           git fetch --quiet --force --tags origin
-          if [[ $CHANNEL == auto ]]; then
-            args=(auto)
-          else
-            args=("$CHANNEL")
-            [[ -z $COMMIT ]] || args+=(--commit "$COMMIT")
-            [[ $NOW != true ]] || args+=(--now)
-          fi
+          args=("$MODE")
+          [[ -z $COMMIT ]] || args+=(--commit "$COMMIT")
           [[ $DRY_RUN != true ]] || args+=(--dry-run)
           packaging/ci/promote "${args[@]}"
+      # A scheduled or dispatched run emails nobody when it fails. A person's
+      # "Promote now" is watched by that person.
       - name: Open or close the failure issue
-        if: always() && github.event_name == 'schedule'
+        if: always() && env.MODE == 'daily'
         env:
           STATUS: ${{ job.status }}
         run: |
@@ -102,109 +79,3 @@ jobs:
           elif [[ $STATUS == success ]]; then
             packaging/ci/issue close "Promotion run failed" "The daily promotion run succeeded: $run"
           fi
-
-  # The fast lane: fast-scan, then the wait, then each channel's fix release.
-  fast-scan:
-    if: >-
-      github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main'
-    runs-on: ubuntu-latest
-    outputs:
-      commits: ${{ steps.scan.outputs.commits }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0, ref: main }
-      - name: "Fixes with the trailer Release: fast that rc or stable lack"
-        id: scan
-        env:
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          git fetch --quiet --force --tags origin
-          packaging/ci/promote fast-scan "$HEAD_SHA" | tee scan.txt
-          echo "commits=$(awk '$1 == "fast" { print $2 }' scan.txt | paste -sd' ')" >>"$GITHUB_OUTPUT"
-
-  fast-prepare:
-    needs: fast-scan
-    if: needs.fast-scan.outputs.commits != ''
-    # The window to stop a fast fix: a wait timer of 180 minutes (see the top).
-    environment: fast-lane
-    runs-on: ubuntu-latest
-    outputs:
-      stable: ${{ steps.prepare.outputs.stable }}
-      rc: ${{ steps.prepare.outputs.rc }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0, ref: main }
-      - name: Put the fixes on top of what stable and rc hold
-        id: prepare
-        env:
-          COMMITS: ${{ needs.fast-scan.outputs.commits }}
-        run: |
-          git fetch --quiet --force --tags origin
-          read -ra commits <<<"$COMMITS"
-          packaging/ci/promote fast-prepare "${commits[@]}" | tee prepare.txt
-          awk '$1 == "prepared" { print $2 "=" $3 }' prepare.txt >>"$GITHUB_OUTPUT"
-
-  fast-checks-stable:
-    needs: fast-prepare
-    if: needs.fast-prepare.outputs.stable != ''
-    uses: ./.github/workflows/checks.yml
-    with:
-      ref: ${{ needs.fast-prepare.outputs.stable }}
-
-  fast-checks-rc:
-    needs: fast-prepare
-    if: needs.fast-prepare.outputs.rc != ''
-    uses: ./.github/workflows/checks.yml
-    with:
-      ref: ${{ needs.fast-prepare.outputs.rc }}
-
-  fast-release-stable:
-    needs: [fast-prepare, fast-checks-stable]
-    if: always() && needs.fast-prepare.outputs.stable != ''
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0, ref: main }
-      - name: Tag stable's fix release
-        env:
-          COMMIT: ${{ needs.fast-prepare.outputs.stable }}
-          CHECKS: ${{ needs.fast-checks-stable.result }}
-        run: |
-          git fetch --quiet --force --tags origin
-          git fetch --quiet origin fast/stable
-          packaging/ci/promote fast-release stable "$COMMIT" --checks "$CHECKS"
-
-  # After stable's, so a fix's issue closes once both have it.
-  fast-release-rc:
-    needs: [fast-prepare, fast-checks-rc, fast-release-stable]
-    if: always() && needs.fast-prepare.outputs.rc != ''
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0, ref: main }
-      - name: Tag rc's fix release
-        env:
-          COMMIT: ${{ needs.fast-prepare.outputs.rc }}
-          CHECKS: ${{ needs.fast-checks-rc.result }}
-        run: |
-          git fetch --quiet --force --tags origin
-          git fetch --quiet origin fast/rc
-          packaging/ci/promote fast-release rc "$COMMIT" --checks "$CHECKS"
-
-  # A run the fast lane starts emails nobody when it fails.
-  fast-report:
-    needs: [fast-scan, fast-prepare, fast-release-stable, fast-release-rc]
-    if: always() && github.event_name == 'workflow_run'
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: packaging/ci }
-      - name: Open the failure issue
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-        run: |
-          failed=$(jq -r 'to_entries | map(select(.value.result == "failure") | .key) | join(", ")' <<<"$NEEDS")
-          [[ -n $failed ]] || exit 0
-          printf 'The fast lane failed in: %s. Run: %s\n\nA fix that couldn'"'"'t reach a channel says so on its own issue. Read the run, then close this issue.\n' \
-            "$failed" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" | packaging/ci/issue open "Fast lane run failed"

@@ -1,14 +1,11 @@
 #!/bin/bash
-# packaging/ci/promote on a made-up repository with a stand-in gh, clock and
-# build: when rc and stable are due (from the last promotion, so a late run
-# still promotes), which commit each takes, the versions, the gates (checks,
-# the native build), the waiting issue, the release-hold veto and its 30-day
-# reminder, early promotion when a channel's Hyprland can't be rebuilt,
-# manual runs, the first stable left to a person, a real run that pushes the
-# tag and starts release.yml, and the fast lane: the trailer, its issue as
-# the way to stop it, the 3-hour guard, cherry-picks onto stable and rc, a
-# conflict, failed checks, a channel that moved on, patch tags, and rc
-# served by stable's release.
+# packaging/ci/promote on a made-up repository with a stand-in gh and clock
+# (D-228): the first stable left to a person, which commit stable takes (what
+# nightly published 7 days before, also when the run is late), what stable
+# holds, the next patch version, the checks gate and its waiting issue, the
+# release-hold veto, "promote now" (nightly's newest or a chosen commit, past
+# the hold, never backwards), a real run that pushes the tag and starts
+# release.yml, and issues matched by their author as well as their title.
 # Usage: tests/promote.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -22,54 +19,56 @@ hasnt() { if ! grep -qF -- "$3" <<<"$2"; then pass=$((pass + 1)); else failures=
 export FAKE=$tmp/fake GH_REPO=o/karchy GH_TOKEN=fake KARCHY_MAINTAINER=maint
 mkdir -p "$FAKE/checks" "$tmp/bin"
 export PATH="$tmp/bin:$PATH"
+# Issues are $FAKE/issues.json: [{number, title, author: {login}, labels: [{name}]}].
 cat >"$tmp/bin/gh" <<'GH'
 #!/bin/bash
 echo "$*" >>"$FAKE/calls"
+args=("$@") author="" label="" jqf="" commit=""
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case ${args[i]} in
+    --author) author=${args[i + 1]} ;;
+    --label) label=${args[i + 1]} ;;
+    --jq) jqf=${args[i + 1]} ;;
+    --commit) commit=${args[i + 1]} ;;
+  esac
+done
 case "$1 $2" in
   "release download")
     if [[ " $* " == *" --pattern release "* ]]; then cat "$FAKE/release-$3" 2>/dev/null || exit 1
     else cat "$FAKE/history" 2>/dev/null || exit 1; fi
     ;;
-  "issue list") cat "$FAKE/issues.json" 2>/dev/null || echo '[]' ;;
+  "issue list")
+    out=$(cat "$FAKE/issues.json" 2>/dev/null || echo '[]')
+    out=$(jq -c --arg a "$author" --arg l "$label" \
+      'map(select(($a == "" or .author.login == $a) and ($l == "" or any(.labels[]; .name == $l))))' <<<"$out")
+    if [[ -n $jqf ]]; then jq -r "$jqf" <<<"$out"; else echo "$out"; fi
+    ;;
   "run list")
-    while (($#)); do [[ $1 == --commit ]] && commit=$2; shift; done
     if [[ -f $FAKE/checks/$commit ]]; then printf '[{"conclusion":"%s"}]\n' "$(<"$FAKE/checks/$commit")"; else echo '[]'; fi
     ;;
-  "issue view") cat "$FAKE/comments-$3" 2>/dev/null || true ;;
-  "api "*) n=${2#*/issues/}; cat "$FAKE/labelled-${n%%/*}" 2>/dev/null || true ;;
 esac
 exit 0
 GH
 chmod +x "$tmp/bin/gh"
-# The build gate's stand-in: a checkout with a file BROKEN doesn't build.
-cat >"$tmp/bin/fake-build" <<'B'
-#!/bin/bash
-echo "building $*"
-[[ ! -e BROKEN ]] || { echo "error: hyprland failed to build"; exit 1; }
-B
-chmod +x "$tmp/bin/fake-build"
-export KARCHY_PROMOTE_BUILD=fake-build
 
 T0=$(date -u -d 2026-11-01 +%s)
 at() { date -u -d "@$((T0 + $1 * 86400))" +%FT%TZ; }
 
-# The repository: the scripts under test, a Hyprland PKGBUILD, and a remote.
+# The repository: the scripts under test, and a remote.
 git init -q --bare "$tmp/origin.git"
 git init -q -b main "$tmp/repo" && cd "$tmp/repo" || exit 1
 git config user.name t && git config user.email t@t
 git remote add origin "$tmp/origin.git"
-mkdir -p packaging/ci packaging/pkgbuilds/hyprland
+mkdir -p packaging/ci
 cp "$root/packaging/ci/promote" "$root/packaging/ci/issue" packaging/ci/
-echo "pkgver=0.57.2" >packaging/pkgbuilds/hyprland/PKGBUILD
-commit() { # commit NAME DAY [BROKEN]
+commit() { # commit NAME DAY
   echo "$1" >>file
-  if [[ ${3:-} == broken ]]; then touch BROKEN; else rm -f BROKEN; fi
   git add -A
   GIT_COMMITTER_DATE="$(at "$2")" GIT_AUTHOR_DATE="$(at "$2")" git commit -q -m "feat(x): $1"
   git rev-parse HEAD
 }
-tag() { # tag NAME COMMIT DAY [MESSAGE]
-  GIT_COMMITTER_DATE="$(at "$3")" git tag -a "$1" "$2" -m "karchy" -m "${4:-by hand}"
+tag() { # tag NAME COMMIT DAY
+  GIT_COMMITTER_DATE="$(at "$3")" git tag -a "$1" "$2" -m "karchy" -m "by hand"
 }
 c1=$(commit one 0)
 c2=$(commit two 1)
@@ -79,195 +78,101 @@ git push -q origin main
 for c in "$c1" "$c2" "$c3" "$c4"; do echo success >"$FAKE/checks/$c"; done
 { echo "$(at 1) $c2"; echo "$(at 9) $c3"; echo "$(at 30) $c4"; } >"$FAKE/history"
 tag v0.1.0-rc.1 "$c1" 0
-git tag repo-rc "$c1" && git tag repo-nightly "$c4"
+git tag repo-nightly "$c4"
 
 promote() { KARCHY_NOW=$(awk -v t="$T0" -v d="$1" 'BEGIN { printf "%d", t + d * 86400 }') packaging/ci/promote "${@:2}" 2>&1; }
 
 # --- No stable release yet ---------------------------------------------------
-out=$(promote 5 auto --dry-run)
-has "rc isn't due 5 days after the last rc" "$out" "rc: next due 2026-11-08, 7 days after v0.1.0-rc.1"
-has "the first stable is left to a person" "$out" "stable: no stable release exists, and the first one is tagged by hand"
-out=$(promote 10 auto --dry-run)
-has "rc is due after 7 days, with what nightly held a week ago" "$out" "would tag v0.1.0-rc.2 on ${c2:0:7}"
-out=$(promote 16 auto --dry-run)
-has "a run 9 days late still promotes, the week-old commit" "$out" "would tag v0.1.0-rc.2 on ${c3:0:7}"
-out=$(promote 3 rc --dry-run); status=$?
-check "a manual run without a week-old nightly commit says so" "$status" 1
-has "and how to choose one" "$out" "try --now or --commit"
-out=$(promote 3 rc --now --dry-run)
-has "--now takes what nightly holds now" "$out" "would tag v0.1.0-rc.2 on ${c4:0:7}"
-printf 'VERSION=x\nCHANNEL=nightly\nCOMMIT=%s\n' "${c3:0:12}" >"$FAKE/release-repo-nightly"
-out=$(promote 3 rc --now --dry-run)
-has "what nightly holds is its release file's commit, when its tag lags" "$out" "would tag v0.1.0-rc.2 on ${c3:0:7}"
-rm "$FAKE/release-repo-nightly"
-out=$(promote 3 rc --commit "$c3" --dry-run)
-has "--commit takes that commit" "$out" "would tag v0.1.0-rc.2 on ${c3:0:7}"
-out=$(promote 40 stable --dry-run); status=$?
-check "a manual stable run won't make the first stable" "$status" 1
-has "it says how to tag it by hand" "$out" "the first one is tagged by hand (git tag -a v0.1.0"
-
-# Gates.
-echo failure >"$FAKE/checks/$c2"
-out=$(promote 10 auto --dry-run)
-has "failed checks stop it" "$out" "rc: ${c2:0:7} stopped: the checks workflow hasn't passed on ${c2:0:7}"
-has "and open the waiting issue" "$out" "== issue (open, for maint): Promotion to rc is waiting"
+out=$(promote 40 daily --dry-run); status=$?
+check "the daily run without a stable release does nothing" "$status" 0
+has "and says the first one is a person's" "$out" "no stable release exists: the first one is tagged by hand"
 hasnt "nothing is tagged" "$out" "would tag"
-echo success >"$FAKE/checks/$c2"
-git checkout -q -b broken "$c1"
-b=$(commit broken 1 broken)
-echo success >"$FAKE/checks/$b"
-{ echo "$(at 1) $b"; } >"$FAKE/history.broken"
-mv "$FAKE/history" "$FAKE/history.good" && mv "$FAKE/history.broken" "$FAKE/history"
-out=$(promote 10 auto --dry-run)
-has "a candidate whose Hyprland doesn't build is stopped" "$out" "don't build against today's Arch"
-has "with the build's error in the issue" "$out" "error: hyprland failed to build"
-mv "$FAKE/history.good" "$FAKE/history"
-git checkout -q main
-
-# Early: rc's Hyprland hasn't rebuilt for 24 hours.
-broken() { echo '[{"number":3,"title":"Hyprland rebuild failed (rc)","createdAt":"'"$1"'","labels":[],"url":"u"}]' >"$FAKE/issues.json"; }
-broken 2026-11-05T12:00:00Z
-out=$(promote 6 auto --dry-run)
-has "a day after rc's rebuild broke, rc is promoted early" "$out" "rc: its Hyprland hasn't rebuilt since 2026-11-05; promoting early"
-has "with the newest nightly when none is a week old" "$out" "would tag v0.1.0-rc.2 on ${c4:0:7} (Promotion: early; what nightly holds now)"
-broken 2026-11-06T12:00:00Z
-out=$(promote 6.4 auto --dry-run)
-has "not before 24 hours" "$out" "rc: next due 2026-11-08"
-out=$(promote 12 auto --dry-run)
-has "the week-old commit first when there is one" "$out" "would tag v0.1.0-rc.2 on ${c2:0:7} (Promotion: early; what nightly held 7 days ago)"
-echo failure >"$FAKE/checks/$c2"
-out=$(promote 12 auto --dry-run)
-has "then the newest, when the week-old one is stopped" "$out" "would tag v0.1.0-rc.2 on ${c4:0:7} (Promotion: early; what nightly holds now)"
-echo success >"$FAKE/checks/$c2"
-rm -f "$FAKE/issues.json"
-
-# The veto.
-echo '[{"number":7,"title":"Hold: the installer","createdAt":"2026-11-01T00:00:00Z","labels":[{"name":"release-hold"}],"url":"u"}]' >"$FAKE/issues.json"
-out=$(promote 10 auto --dry-run)
-has "release-hold stops automatic promotions" "$out" "automatic promotions wait while an issue is labelled release-hold"
-hasnt "nothing is tagged under a hold" "$out" "would tag"
-echo "2026-11-01T00:00:00Z" >"$FAKE/labelled-7"
-out=$(promote 31 auto --dry-run)
-has "a hold of 30 days gets a reminder" "$out" "would remind #7 that the hold has lasted 30 days"
-echo "earlier <!-- promote:hold-reminder -->" >"$FAKE/comments-7"
-out=$(promote 32 auto --dry-run)
-hasnt "only once" "$out" "would remind"
-out=$(promote 10 rc --dry-run)
-has "a manual run is the person's own choice: past the hold" "$out" "would tag v0.1.0-rc.2"
-rm -f "$FAKE/issues.json"
+out=$(promote 40 now --dry-run); status=$?
+check "promote now won't make the first stable" "$status" 1
+has "it says how to tag it by hand" "$out" "git tag -a v0.1.0"
 
 # --- With a stable release ---------------------------------------------------
 tag v0.1.0 "$c1" 0
-c5=$(commit five 2)
-echo success >"$FAKE/checks/$c5"
-tag v0.2.0-rc.1 "$c2" 2 "Promotion: weekly"
-git tag -f repo-rc "$c2" >/dev/null && git tag repo-stable "$c1"
-out=$(promote 20 auto --dry-run)
-has "stable waits a month" "$out" "stable: next due 2026-12-01, a month after v0.1.0"
-out=$(promote 33 auto --dry-run)
-has "stable takes the rc a week on rc, as its version" "$out" "would tag v0.2.0 on ${c2:0:7} (Promotion: monthly; v0.2.0-rc.1, on rc since 2026-11-03)"
-has "and rc starts the next minor" "$out" "would tag v0.3.0-rc.1 on ${c3:0:7}"
-first=$(grep -n 'would tag v0.2.0 ' <<<"$out" | cut -d: -f1) second=$(grep -n 'would tag v0.3.0-rc.1' <<<"$out" | cut -d: -f1)
-check "stable before rc" "$((first < second))" 1
+git tag repo-stable "$c1"
+out=$(promote 5 daily --dry-run)
+has "before a week, nightly has nothing old enough" "$out" "nightly published nothing 7 or more days ago"
+out=$(promote 10 daily --dry-run)
+has "a week on, stable takes what nightly held 7 days ago, as the next patch" "$out" "would tag v0.1.1 on ${c2:0:7} (Promotion: daily; what nightly held 7 days ago)"
+out=$(promote 16 daily --dry-run)
+has "a late run takes the newest commit a week old" "$out" "would tag v0.1.1 on ${c3:0:7}"
+printf 'VERSION=0.1.1\nCHANNEL=stable\nCOMMIT=%s\n' "${c3:0:12}" >"$FAKE/release-repo-stable"
+out=$(promote 16 daily --dry-run)
+has "what stable holds is its release file's commit, when its tag lags" "$out" "stable already holds ${c3:0:7}"
+hasnt "and nothing is tagged" "$out" "would tag"
+rm "$FAKE/release-repo-stable"
 
-# A fast fix's tag doesn't move the calendar.
-tag v0.2.0-rc.2 "$c5" 30 "Promotion: fast"
-out=$(promote 33 auto --dry-run)
-has "a fast rc tag doesn't reset rc's week" "$out" "rc: trying ${c3:0:7}"
+# Versions: the newest stable by version, never a release candidate.
+tag v0.1.9 "$c1" 0 && tag v0.1.10 "$c1" 0 && tag v0.2.0-rc.4 "$c1" 0
+out=$(promote 10 daily --dry-run)
+has "after v0.1.10 comes v0.1.11, and an rc tag doesn't count" "$out" "would tag v0.1.11 on ${c2:0:7}"
+git tag -d v0.1.9 v0.1.10 v0.2.0-rc.4 >/dev/null
+
+# The gate.
+echo failure >"$FAKE/checks/$c2"
+out=$(promote 10 daily --dry-run); status=$?
+check "failed checks don't fail the daily run" "$status" 0
+has "they stop the promotion" "$out" "stopped: the checks workflow hasn't passed on ${c2:0:7}"
+has "and open the waiting issue" "$out" "== issue (open, for maint): Promotion to stable is waiting"
+has "which names the candidate and the version" "$out" "The promotion of ${c2:0:7} (what nightly held 7 days ago) to stable as v0.1.1 is waiting"
+hasnt "nothing is tagged" "$out" "would tag"
+echo success >"$FAKE/checks/$c2"
+
+# The veto.
+echo '[{"number":7,"title":"Hold: the installer","author":{"login":"someone"},"labels":[{"name":"release-hold"}]}]' >"$FAKE/issues.json"
+out=$(promote 10 daily --dry-run)
+has "release-hold stops the daily promotion" "$out" "the daily promotion waits while an issue is labelled release-hold"
+has "and names the issue" "$out" "held by #7 Hold: the installer"
+hasnt "nothing is tagged under a hold" "$out" "would tag"
+
+# Promote now: past the hold and the week.
+out=$(promote 3 now --dry-run)
+has "promote now takes what nightly holds now" "$out" "would tag v0.1.1 on ${c4:0:7} (Promotion: now; what nightly holds now)"
+printf 'VERSION=x\nCHANNEL=nightly\nCOMMIT=%s\n' "${c3:0:12}" >"$FAKE/release-repo-nightly"
+out=$(promote 3 now --dry-run)
+has "what nightly holds is its release file's commit" "$out" "would tag v0.1.1 on ${c3:0:7}"
+rm "$FAKE/release-repo-nightly"
+out=$(promote 3 now --commit "$c2" --dry-run)
+has "--commit takes that commit" "$out" "would tag v0.1.1 on ${c2:0:7} (Promotion: now; chosen in a manual run)"
+rm -f "$FAKE/issues.json"
+git checkout -q -b side "$c1"
+side=$(commit side 2)
+echo success >"$FAKE/checks/$side"
+git checkout -q main
+git tag -f repo-stable "$c2" >/dev/null
+out=$(promote 3 now --commit "$side" --dry-run); status=$?
+check "a commit that doesn't follow what stable holds is refused" "$status" 1
+has "stable only moves forward" "$out" "doesn't follow ${c2:0:7}, which stable holds"
+out=$(promote 3 now --commit "$c1" --dry-run); status=$?
+check "an older commit of stable's is nothing to do" "$status:$(grep -c 'stable already holds' <<<"$out")" 0:1
+echo failure >"$FAKE/checks/$c3"
+out=$(promote 3 now --commit "$c3" --dry-run); status=$?
+check "promote now with failed checks fails the run" "$status" 1
+echo success >"$FAKE/checks/$c3"
+git tag -f repo-stable "$c1" >/dev/null
 
 # --- A real run ---------------------------------------------------------------
-git tag -d v0.2.0-rc.2 >/dev/null
+# The waiting issue: the bot's, and a stranger's issue with the same title.
+cat >"$FAKE/issues.json" <<'J'
+[{"number":30,"title":"Promotion to stable is waiting","author":{"login":"stranger"},"labels":[]},
+ {"number":31,"title":"Promotion to stable is waiting","author":{"login":"app/github-actions"},"labels":[]}]
+J
 : >"$FAKE/calls"
-out=$(promote 33 auto)
-has "the tags are pushed" "$(git ls-remote --tags "$tmp/origin.git")" "refs/tags/v0.2.0"
-has "rc too" "$(git ls-remote --tags "$tmp/origin.git")" "refs/tags/v0.3.0-rc.1"
-has "release.yml is started on each" "$(cat "$FAKE/calls")" "workflow run release.yml --ref v0.2.0"
-has "release.yml on rc's" "$(cat "$FAKE/calls")" "workflow run release.yml --ref v0.3.0-rc.1"
-check "the tag says how it was made" "$(git tag --list --format='%(contents)' v0.2.0 | grep Promotion)" "Promotion: monthly"
-check "and is the bot's" "$(git tag --list --format='%(taggername)' v0.2.0)" "github-actions[bot]"
-out=$(promote 34 auto --dry-run)
-has "the next day, rc isn't due" "$out" "rc: next due 2026-12-11"
-has "nor stable" "$out" "stable: next due 2027-01-04"
-
-# --- The fast lane ---------------------------------------------------------
-# stable holds v0.2.0 (c2), rc holds v0.3.0-rc.1 (c3), as published.
-git tag -f repo-stable "$c2" >/dev/null && git tag -f repo-rc "$c3" >/dev/null
-git checkout -q main
-echo fixed >fixfile && git add fixfile
-GIT_COMMITTER_DATE="$(at 40)" git commit -q -m "fix(security): a root helper checks its caller" -m "Release: fast"
-fix1=$(git rev-parse HEAD)
-commit "six, without a trailer" 40 >/dev/null
-echo "seven" >>file && git add file
-GIT_COMMITTER_DATE="$(at 40)" git commit -q -m "fix(updater): the updater checks a signature" -m "Release: fast"
-fix2=$(git rev-parse HEAD)
-git push -q origin main
-title1="Fast fix ${fix1:0:10}: fix(security): a root helper checks its caller"
-title2="Fast fix ${fix2:0:10}: fix(updater): the updater checks a signature"
-issues() { # issues STATE1 STATE2 CREATED-DAY
-  printf '[{"number":21,"title":"%s","state":"%s","createdAt":"%s","labels":[],"url":"u"},{"number":22,"title":"%s","state":"%s","createdAt":"%s","labels":[],"url":"u"}]\n' \
-    "$title1" "$1" "$(at "$3")" "$title2" "$2" "$(at "$3")" >"$FAKE/issues.json"
-}
-
-: >"$FAKE/calls"
-out=$(promote 40 fast-scan main)
-check "the scan finds the two fixes with the trailer" "$(grep '^fast ' <<<"$out" | cut -d' ' -f2 | paste -sd' ')" "$fix1 $fix2"
-has "and opens an issue for each, for the maintainer" "$(cat "$FAKE/calls")" "issue create --title $title1"
-has "saying when it goes out" "$(cat "$FAKE/calls")" "goes to stable and rc at about 2026-12-11 03:00 UTC"
-issues OPEN OPEN 40
-out=$(promote 40 fast-scan main)
-check "a later push's scan keeps them while their issues are open" "$(grep -c '^fast ' <<<"$out")" 2
-issues CLOSED OPEN 40
-out=$(promote 40 fast-scan main)
-has "a closed issue stops its fix" "$out" "fast: ${fix1:0:7}'s issue is closed: left to the normal promotions"
-issues OPEN OPEN 40
-
-out=$(promote 40.05 fast-prepare "$fix1" "$fix2"); status=$?
-check "not before 3 hours (a missing wait timer)" "$status" 1
-has "it says how to set the timer" "$out" "environments/fast-lane -F wait_timer=180"
-: >"$FAKE/calls"
-out=$(promote 40.2 fast-prepare "$fix1" "$fix2")
-prepared_stable=$(awk '$1 == "prepared" && $2 == "stable" { print $3 }' <<<"$out")
-prepared_rc=$(awk '$1 == "prepared" && $2 == "rc" { print $3 }' <<<"$out")
-check "stable gets the fix on top of what it holds" "$(git rev-parse "$prepared_stable^")" "$c2"
-check "rc too" "$(git rev-parse "$prepared_rc^")" "$c3"
-check "cherry-picked with its origin" "$(git log -1 --format=%b "$prepared_stable" | grep -c "cherry picked from commit $fix1")" 1
-check "pushed for the checks" "$(git ls-remote "$tmp/origin.git" refs/heads/fast/stable | cut -f1)" "$prepared_stable"
-has "a fix that doesn't apply is reported on its issue" "$(cat "$FAKE/calls")" "issue comment 22 --body This fix couldn't reach stable: it doesn't apply on top of what stable holds (${c2:0:7}); it conflicts in file"
-has "with when it arrives anyway" "$(cat "$FAKE/calls")" "It arrives with the promotion due"
-check "back on main" "$(git symbolic-ref --short HEAD)" main
-issues CLOSED OPEN 40
-out=$(promote 40.2 fast-prepare "$fix1")
-has "a fix whose issue was closed in the wait stops" "$out" "fast: ${fix1:0:7}'s issue is closed: stopped"
-issues OPEN OPEN 40
-
-: >"$FAKE/calls"
-out=$(promote 40.3 fast-release stable "$prepared_stable" --checks success)
-check "stable's fix release is the next patch" "$(git tag --points-at "$prepared_stable")" v0.2.1
-check "its tag names the fix" "$(git tag --list --format='%(contents)' v0.2.1 | grep -E '^(Promotion|Fast-fix):' | paste -sd' ')" "Promotion: fast Fast-fix: $fix1"
-has "release.yml starts on it" "$(cat "$FAKE/calls")" "workflow run release.yml --ref v0.2.1"
-has "the issue hears" "$(cat "$FAKE/calls")" "issue comment 21 --body Reached stable as v0.2.1"
-hasnt "and stays open while rc lacks it" "$(cat "$FAKE/calls")" "issue close 21"
-check "the branch is gone" "$(git ls-remote "$tmp/origin.git" refs/heads/fast/stable)" ""
-
-out=$(promote 40.3 fast-release rc "$prepared_rc" --checks failure); status=$?
-check "failed checks stop it" "$status:$(git tag --points-at "$prepared_rc")" "1:"
-has "and say so on the issue" "$(cat "$FAKE/calls")" "This fix couldn't reach rc: the checks workflow failed"
-tag v0.3.0-rc.2 "$c4" 40 "Promotion: weekly"
-out=$(promote 40.3 fast-release rc "$prepared_rc" --checks success)
-has "rc moved on while it waited" "$out" "rc moved on to v0.3.0-rc.2 while it waited"
-git tag -d v0.3.0-rc.2 >/dev/null
-: >"$FAKE/calls"
-out=$(promote 40.3 fast-release rc "$prepared_rc" --checks success)
-check "rc's fix release is the next rc" "$(git tag --points-at "$prepared_rc")" v0.3.0-rc.2
-has "the issue closes once every channel has it" "$(cat "$FAKE/calls")" "issue close 21"
-out=$(promote 41 auto --dry-run); has "a fast tag doesn't move rc's calendar" "$out" "would tag v0.3.0-rc.3"
-
-# rc holding what stable holds: stable's release serves both.
-git tag -f repo-rc "$c2" >/dev/null
-git tag -d v0.2.1 v0.3.0-rc.2 >/dev/null
-out=$(promote 40.2 fast-prepare "$fix1")
-has "rc on stable's commit waits for stable's release" "$out" "rc holds what stable holds, so stable's fix release serves both"
-check "only stable is prepared" "$(grep -c '^prepared ' <<<"$out"):$(grep -c '^prepared stable' <<<"$out")" 1:1
+out=$(promote 10 daily)
+has "the tag is pushed" "$(git ls-remote --tags "$tmp/origin.git")" "refs/tags/v0.1.1"
+has "release.yml is started on it" "$(cat "$FAKE/calls")" "workflow run release.yml --ref v0.1.1"
+check "the tag says how it was made" "$(git tag --list --format='%(contents)' v0.1.1 | grep Promotion)" "Promotion: daily"
+check "and is the bot's" "$(git tag --list --format='%(taggername)' v0.1.1)" "github-actions[bot]"
+has "the bot's waiting issue closes" "$(cat "$FAKE/calls")" "issue close 31"
+hasnt "a stranger's issue with the same title is left alone" "$(cat "$FAKE/calls")" "issue close 30"
+has "issues are looked up by author" "$(cat "$FAKE/calls")" "issue list --state open --author app/github-actions"
+git tag -f repo-stable "$c2" >/dev/null
+out=$(promote 17 daily --dry-run)
+has "a later run takes the next patch" "$out" "would tag v0.1.2 on ${c3:0:7}"
 
 echo "promote: $pass passed, $failures failed"
 ((failures == 0))

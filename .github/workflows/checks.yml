@@ -4,8 +4,8 @@
 # Hyprland pin move, packaging/ci/hyprland upstream) runs
 # `gh workflow run checks.yml --ref main`, and release.yml publishes nightly
 # after that run passes as after a push. A failed run on main opens the issue
-# "Checks failed on main" (release.yml's checks job). promote.yml calls it on
-# a fast fix put on top of rc or stable (input ref), before tagging it.
+# "Checks failed on main" (release.yml's checks job). Another workflow can
+# call it on a commit of its choice (input ref).
 
 name: checks
 
@@ -58,7 +58,7 @@ jobs:
         with: { ref: "${{ inputs.ref }}" }
       - name: Release notes from commit subjects
         run: tests/release-notes.sh
-      - name: rc and stable promotions, their calendar and gates (D-224)
+      - name: stable follows nightly a week later, its gate and the veto (D-228)
         run: tests/promote.sh
       - name: The CI clock and its watchdog (D-225)
         run: |

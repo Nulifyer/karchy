@@ -1,94 +1,48 @@
 #!/bin/bash
-# Promote releases: rc and stable follow nightly by themselves (D-224).
+# Promote a stable release: stable follows nightly a week later (D-228).
 # Run by .github/workflows/promote.yml; with --dry-run it also runs on a
 # workstation and says what it would do.
 #
 # Usage:
-#   packaging/ci/promote auto [--dry-run]
-#       The daily run. Stable first, then rc, each only when due:
-#         stable  a month after the last stable release, with the newest rc
-#                 release that has been on rc for 7 days, as its version
-#                 without "-rc.N" (one minor version per stable: the rc
-#                 series after 0.2.0 is 0.3.0-rc.N). Never the first stable:
-#                 while no stable release exists, it is tagged by hand.
-#         rc      7 days after the last rc release, with the newest commit
-#                 nightly published at least 7 days ago (nightly's history
-#                 asset), as the next vX.Y.Z-rc.N.
-#       Due is counted from the last promotion, so a late or missed run only
-#       delays one. An open issue labelled release-hold stops both (after
-#       30 days the hold issue gets one reminder).
-#       Early: when a channel's issue "Hyprland rebuild failed (<channel>)"
-#       has been open for 24 hours (its pinned Hyprland no longer builds
-#       against Arch, packaging/ci/hyprland), that channel is promoted at
-#       once from the one below: the week-old candidate if it builds, else
-#       the newest (what nightly holds now; the newest rc release).
-#   packaging/ci/promote rc|stable [--commit REF] [--now] [--dry-run]
-#       Promote at once, past the hold and the calendar (promote.yml's Run
-#       workflow). Without --commit, the candidate the daily run would take;
-#       with --now, the newest instead (what nightly holds now, or the
-#       newest rc release), without the week on the channel below.
-#   packaging/ci/promote fast-scan COMMIT [--dry-run]
-#   packaging/ci/promote fast-prepare FIX... [--dry-run]
-#   packaging/ci/promote fast-release rc|stable COMMIT --checks RESULT [--dry-run]
-#       The fast lane, for a commit on main with the trailer "Release: fast"
-#       (a security fix): it reaches rc and stable within hours, on top of
-#       what each holds, without the week's wait and past the hold, as it
-#       carries only the fix. promote.yml runs the three steps:
-#         fast-scan     after main's checks pass: each fix among COMMIT and
-#                       its ancestors that a channel lacks gets an issue,
-#                       "Fast fix <commit>: <subject>", saying when it goes
-#                       out; closing that issue stops it. Prints "fast <fix>"
-#                       for each fix whose issue is open
-#         fast-prepare  after the 3-hour wait (the fast-lane environment's
-#                       wait timer; refused before 3 hours from the issue):
-#                       for stable, then rc, cherry-picks the fixes (-x) onto
-#                       the commit the channel holds and pushes the result to
-#                       the branch fast/<channel>. Prints "prepared <channel>
-#                       <commit>". When rc holds what stable holds, stable's
-#                       release serves both. A fix that conflicts is reported
-#                       on its issue and arrives with the next promotion
-#         fast-release  after the checks workflow ran on that commit: the
-#                       build gate, then the next patch tag (stable v0.2.0 ->
-#                       v0.2.1, rc -> the next rc.N) with a "Fast-fix: <fix>"
-#                       line for each, release.yml on it, and the fixes'
-#                       issues told; an issue closes when its fix has reached
-#                       every channel
+#   packaging/ci/promote daily [--dry-run]
+#       The daily run: stable takes the newest commit nightly published at
+#       least 7 days ago (nightly's history asset, "<time> <commit>" per
+#       publish, written by packaging/ci/publish), when stable doesn't hold
+#       it already. An open issue labelled release-hold stops it.
+#   packaging/ci/promote now [--commit REF] [--dry-run]
+#       Promote at once, past the week and the hold (promote.yml's Run
+#       workflow): the chosen commit, or what nightly holds now.
 #
-# Before a tag, a candidate must pass two gates: its checks workflow
-# passed (or it is a fast fix, whose checks ran in its own run), and its
-# native packages, karchy's Hyprland and the titlebars, build against
-# today's Arch (packaging/build --native in the build container). A
-# promotion that a gate stops opens or updates the issue "Promotion to
-# <channel> is waiting", closed when a promotion succeeds.
+# Never the first stable release: while none exists, a person tags it
+# (docs/maintenance.md › Releases), and the daily run says so.
 #
-# A promotion is an annotated tag on the candidate, pushed, and then
-# `gh workflow run release.yml --ref <tag>`: a tag pushed with the
-# workflow's own token starts no workflow by itself. release.yml publishes
-# it, writes the notes and builds the ISO, as for a tag pushed by hand. The
-# tag's message says "Promotion: <weekly|monthly|early|manual>"; fast fixes'
-# tags don't move the weekly and monthly calendars.
+# The gate: the candidate's checks workflow passed. A promotion it stops
+# keeps one issue open, "Promotion to stable is waiting", with the reason;
+# the next promotion closes it.
 #
-# --dry-run runs the gates and prints the tags and issues instead of making
-# them. Needs GH_TOKEN and GH_REPO (gh reads issues, runs and nightly's
-# history), git with the tags, and podman for the build gate.
-# KARCHY_NOW (unix time) and KARCHY_PROMOTE_BUILD (the build command, run in
-# the candidate's checkout with the package names) stand in for the clock and
-# the build in tests/promote.sh.
+# A promotion is the next patch version of the newest stable release
+# (v0.1.0, then v0.1.1, v0.1.2, ...), an annotated tag by github-actions[bot]
+# on the candidate whose message says "Promotion: daily" or "Promotion:
+# now", pushed, then `gh workflow run release.yml --ref <tag>`: a tag pushed
+# with the workflow's own token starts no workflow by itself. release.yml
+# publishes it, writes the notes and builds the ISO. A minor or major
+# version is a person's tag, made the same way as the first.
+#
+# Needs GH_TOKEN and GH_REPO (gh reads issues, runs and nightly's history)
+# and git with the tags. KARCHY_NOW (unix time) stands in for the clock in
+# tests/promote.sh.
 
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 cd "$ROOT"
 ISSUE=$ROOT/packaging/ci/issue
-DAY=86400
-SOAK=$((7 * DAY))
-RELEASE_RE='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$'
-NATIVES=(hyprland karchy-hyprland-titlebars)
+WAITING="Promotion to stable is waiting"
+SOAK=$((7 * 86400))
 REMOTE=${KARCHY_REMOTE:-origin}
 BOT=(-c "user.name=github-actions[bot]" -c "user.email=41898282+github-actions[bot]@users.noreply.github.com")
 
 dry=false
-pending=() # tags a dry run would have made: "tag commit"
 run_url="a run on a workstation"
 [[ -z ${GITHUB_RUN_ID:-} ]] || run_url="${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/$GITHUB_RUN_ID"
 
@@ -102,631 +56,131 @@ die() {
   exit 1
 }
 now() { echo "${KARCHY_NOW:-$(date -u +%s)}"; }
-day() { date -u -d "@$1" +%F; }
-short() {
-  local sha
-  sha=$(git rev-parse "$1")
-  echo "${sha:0:7}"
-}
+short() { git rev-parse --short=7 "$1"; }
 
-# --- Releases -----------------------------------------------------------
-
-# A sort key: X, Y, Z, then the rc number (a stable release after its rcs).
-key() {
-  [[ $1 =~ $RELEASE_RE ]] || return 1
-  printf '%06d.%06d.%06d.%06d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[5]:-999999}"
+# The newest stable release tag (vX.Y.Z, by version), or nothing.
+newest_stable() {
+  git tag --list 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true
 }
-
-# Release tags, oldest version first, with a dry run's pending ones.
-releases() {
-  local t
-  {
-    git tag --list 'v*'
-    for t in "${pending[@]}"; do echo "${t%% *}"; done
-  } | while read -r t; do key "$t" >/dev/null && echo "$(key "$t") $t"; done | sort -u | cut -d' ' -f2
-}
-is_rc() { [[ $1 == *-rc.* ]]; }
-is_pending() {
-  local t
-  for t in "${pending[@]}"; do [[ ${t%% *} == "$1" ]] && return 0; done
-  return 1
-}
-tag_commit() {
-  local t
-  for t in "${pending[@]}"; do [[ ${t%% *} == "$1" ]] && { echo "${t#* }"; return 0; }; done
-  git rev-parse "$1^{commit}"
-}
-# When a tag was made: the tagger's date, or for a tag without one, its commit's.
-tag_time() {
-  local time
-  is_pending "$1" && { now; return 0; }
-  time=$(git for-each-ref --format='%(taggerdate:unix)' "refs/tags/$1")
-  [[ -n $time ]] || time=$(git log -1 --format=%ct "$1^{commit}")
-  echo "$time"
-}
-is_fast() {
-  is_pending "$1" && return 1
-  git tag --list --format='%(contents)' "$1" | grep -qx 'Promotion: fast'
-}
-# The newest release tag of a kind: stable, rc or any; "calendar" leaves out
-# fast fixes, which don't move the calendar.
-newest() {
-  local kind=$1 calendar=${2:-} t found=""
-  while read -r t; do
-    case $kind in
-      stable) is_rc "$t" && continue ;;
-      rc) is_rc "$t" || continue ;;
-    esac
-    [[ -n $calendar ]] && is_fast "$t" && continue
-    found=$t
-  done < <(releases)
-  echo "$found"
-}
-
-# The next rc: the next number in the current series, or after a stable
-# X.Y.Z the next minor's first.
-next_rc() {
-  local t
-  t=$(newest any)
-  [[ -n $t ]] || { echo v0.1.0-rc.1; return 0; }
-  [[ $t =~ $RELEASE_RE ]]
-  if [[ -n ${BASH_REMATCH[4]} ]]; then
-    echo "v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}-rc.$((BASH_REMATCH[5] + 1))"
-  else
-    echo "v${BASH_REMATCH[1]}.$((BASH_REMATCH[2] + 1)).0-rc.1"
-  fi
-}
-# rc tags newer than the newest stable release, newest first.
-rc_series() {
-  local stable t
-  stable=$(newest stable)
-  releases | tac | while read -r t; do
-    is_rc "$t" || continue
-    [[ -z $stable || $(key "$t") > $(key "$stable") ]] && echo "$t"
-  done
+next_version() {
+  local v=${1#v}
+  echo "v${v%.*}.$((${v##*.} + 1))"
 }
 
 # The commit a channel holds: the COMMIT line of its release file
-# (packaging/build writes it with every publish), else its repo-<channel> tag.
-# The tag can lag: GitHub refuses to move it to a commit whose workflow files
-# differ from main's, and publish then leaves it where it was.
+# (packaging/build writes it with every publish), else its repo-<channel>
+# tag, which GitHub sometimes refuses to move (packaging/ci/publish).
 holds() {
   local commit
   commit=$(gh release download "repo-$1" --pattern release --output - 2>/dev/null | sed -n 's/^COMMIT=//p' || true)
   if [[ -n $commit ]] && git rev-parse --verify --quiet "$commit^{commit}"; then return 0; fi
   git rev-parse --verify --quiet "refs/tags/repo-$1^{commit}" || true
 }
-# Whether CHANNEL already holds COMMIT.
-has() {
-  local held
-  held=$(holds "$1")
-  [[ -n $held ]] && git merge-base --is-ancestor "$2" "$held" 2>/dev/null
-}
 
-# nightly's history: "<time> <commit>" per published commit (packaging/ci/publish).
-nightly_history() {
-  gh release download repo-nightly --pattern history --output - 2>/dev/null || true
-}
 # The newest commit nightly published at least 7 days before now.
-nightly_week_ago() {
+week_old_nightly() {
   local cutoff when commit found=""
   cutoff=$(($(now) - SOAK))
   while read -r when commit; do
     [[ -n $commit ]] || continue
     (($(date -u -d "$when" +%s) <= cutoff)) && found=$commit
-  done < <(nightly_history)
+  done < <(gh release download repo-nightly --pattern history --output - 2>/dev/null || true)
   echo "$found"
 }
 
-# --- GitHub's view --------------------------------------------------------
-
-open_issues() {
-  gh issue list --state open --limit 300 --json number,title,createdAt,labels,url
-}
-
-# When the channel's Hyprland rebuild started failing, if its issue has been
-# open for 24 hours (packaging/ci/hyprland report).
-broken_since() {
-  local since
-  since=$(open_issues | jq -r --arg t "Hyprland rebuild failed ($1)" 'map(select(.title == $t)) | first | .createdAt // empty')
-  [[ -n $since ]] || return 1
-  since=$(date -u -d "$since" +%s)
-  (($(now) - since >= DAY)) || return 1
-  echo "$since"
-}
-
-# --- Gates ----------------------------------------------------------------
-
-reason=""
-
 checks_passed() {
-  local commit=$1 t
-  for t in $(git tag --points-at "$commit" 'v*'); do
-    is_fast "$t" && return 0
-  done
-  gh run list --workflow checks.yml --commit "$commit" --limit 50 --json conclusion |
+  gh run list --workflow checks.yml --commit "$1" --limit 50 --json conclusion |
     jq -e 'any(.[]; .conclusion == "success")' >/dev/null
 }
 
-# Karchy's Hyprland and the titlebars build at COMMIT against today's Arch.
-builds() {
-  local commit=$1 work log pkgs=() p status=0
-  work=$ROOT/out/promote/$(short "$commit")
-  log=$ROOT/out/promote/build-$(short "$commit").log
-  mkdir -p "$ROOT/out/promote"
-  git worktree remove --force "$work" >/dev/null 2>&1 || rm -rf "$work"
-  git worktree add --quiet --detach "$work" "$commit"
-  for p in "${NATIVES[@]}"; do
-    [[ -f $work/packaging/pkgbuilds/$p/PKGBUILD ]] && pkgs+=("$p")
-  done
-  if ((${#pkgs[@]})); then
-    if [[ -n ${KARCHY_PROMOTE_BUILD:-} ]]; then
-      (cd "$work" && $KARCHY_PROMOTE_BUILD "${pkgs[@]}") >"$log" 2>&1 || status=$?
-    else
-      (cd "$work" && packaging/build --native --repo "$work/out/repo" "${pkgs[@]}") >"$log" 2>&1 || status=$?
-    fi
-  fi
-  git worktree remove --force "$work" >/dev/null 2>&1 || true
-  if ((status)); then
-    reason="$(short "$commit")'s Hyprland and titlebars don't build against today's Arch:"$'\n\n```\n'"$(grep -vE '^\s+[0-9]+ \||^\s+\|' "$log" | tail -n 60 | cut -c1-300)"$'\n```'
-    return 1
-  fi
-  return 0
+# Open issues labelled release-hold (only people with triage rights label).
+held() {
+  local holds
+  holds=$(gh issue list --state open --label release-hold --limit 50 --json number,title --jq '.[] | "#\(.number) \(.title)"')
+  [[ -n $holds ]] || return 1
+  while read -r line; do say "held by $line"; done <<<"$holds"
 }
 
-# Both gates; the reason is left in $reason.
-gates() {
-  local commit=$1
-  reason=""
+# Promote COMMIT (what it is: DETAIL) as the next stable version.
+promote() {
+  local commit=$1 detail=$2 kind=$3 latest held tag
+  commit=$(git rev-parse --verify "$commit^{commit}") || die "no commit $1"
+  latest=$(newest_stable)
+  held=$(holds stable)
+  [[ -n $held ]] || held=$(git rev-parse "$latest^{commit}")
+  if git merge-base --is-ancestor "$commit" "$held"; then
+    say "stable already holds $(short "$commit") ($detail)"
+    return 0
+  fi
+  if ! git merge-base --is-ancestor "$held" "$commit"; then
+    die "$(short "$commit") ($detail) doesn't follow $(short "$held"), which stable holds: a promotion only moves stable forward"
+  fi
+  tag=$(next_version "$latest")
   if ! checks_passed "$commit"; then
-    reason="the checks workflow hasn't passed on $(short "$commit")"
+    say "stopped: the checks workflow hasn't passed on $(short "$commit")"
+    printf 'The promotion of %s (%s) to stable as %s is waiting: its checks workflow has not passed.\n\nRun: %s\n\nThis issue follows the daily promotion run and closes when a promotion is made. To promote another commit now: Actions › promote › Run workflow with "Promote now" and the commit (docs/maintenance.md › Releases).\n' \
+      "$(short "$commit")" "$detail" "$tag" "$run_url" | "$ISSUE" open "$WAITING"
     return 1
   fi
-  builds "$commit"
-}
-
-# --- Making a release -----------------------------------------------------
-
-title() {
-  local v=${1#v}
-  if [[ $v == *-rc.* ]]; then echo "karchy ${v%-rc.*} release candidate ${v##*-rc.}"; else echo "karchy $v"; fi
-}
-
-# Tag COMMIT as TAG, push it and start release.yml on it. Fails when the
-# tag can't be pushed (another run took the version).
-make_tag() {
-  local tag=$1 commit=$2 kind=$3 detail=$4
   if $dry; then
-    pending+=("$tag $commit")
     say "would tag $tag on $(short "$commit") (Promotion: $kind; $detail) and start release.yml on it"
     return 0
   fi
-  GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" tag -a "$tag" "$commit" -m "$(title "$tag")" -m "Promotion: $kind"$'\n'"$detail" || return 1
+  GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" tag -a "$tag" "$commit" \
+    -m "karchy ${tag#v}" -m "Promotion: $kind"$'\n'"Candidate: $detail"
   # Another run may have taken the version meanwhile.
   if ! git push --quiet "$REMOTE" "refs/tags/$tag"; then
     git tag -d "$tag" >/dev/null
-    return 1
+    die "couldn't push $tag"
   fi
   gh workflow run release.yml --ref "$tag" ||
     die "tagged $tag, but release.yml didn't start on it: start it with Actions › release › Run workflow on $tag (gh workflow run release.yml --ref $tag)"
   say "tagged $tag on $(short "$commit") ($kind) and started release.yml"
-}
-
-waiting() {
-  local channel=$1 body=$2
-  printf '%s\n\nRun: %s\n\nThis issue follows the daily promotion run and closes when a promotion to %s is made. To promote now, fix what stops it, or choose a commit: Actions › promote › Run workflow (docs/maintenance.md › Releases).\n' \
-    "$body" "$run_url" "$channel" | "$ISSUE" open "Promotion to $channel is waiting"
-}
-promoted() {
-  "$ISSUE" close "Promotion to $1 is waiting" "Promoted: $2 ($run_url)."
-}
-
-# Try the candidates in order: the first that passes the gates is tagged.
-# Prints the reasons for the others into the waiting issue.
-promote() {
-  local channel=$1 tag=$2 kind=$3 candidates=("${@:4}") entry commit detail why=""
-  for entry in "${candidates[@]}"; do
-    commit=${entry%%|*} detail=${entry#*|}
-    say "$channel: trying $(short "$commit") ($detail) as $tag"
-    if gates "$commit"; then
-      make_tag "$tag" "$commit" "$kind" "$detail" || die "$channel: couldn't push $tag"
-      promoted "$channel" "$tag"
-      return 0
-    fi
-    say "$channel: $(short "$commit") stopped: ${reason%%$'\n'*}"
-    why+="- $(short "$commit") ($detail): $reason"$'\n'
-  done
-  waiting "$channel" "The promotion to $channel as $tag is waiting:"$'\n\n'"$why"
-  return 1
-}
-
-# --- When -----------------------------------------------------------------
-
-# Open release-hold issues; the 30-day reminder on each.
-held() {
-  local issues number labelled
-  issues=$(open_issues | jq -c '[.[] | select(any(.labels[]; .name == "release-hold"))]')
-  [[ $(jq length <<<"$issues") -gt 0 ]] || return 1
-  while read -r number; do
-    say "held by #$number: $(jq -r --argjson n "$number" '.[] | select(.number == $n) | .title' <<<"$issues")"
-    labelled=$(gh api "repos/$GH_REPO/issues/$number/events" --paginate \
-      --jq '[.[] | select(.event == "labeled" and .label.name == "release-hold")] | last | .created_at // empty' 2>/dev/null || true)
-    [[ -n $labelled ]] || continue
-    (($(now) - $(date -u -d "$labelled" +%s) >= 30 * DAY)) || continue
-    gh issue view "$number" --json comments --jq '.comments[].body' | grep -q 'promote:hold-reminder' && continue
-    if $dry; then
-      say "would remind #$number that the hold has lasted 30 days"
-    else
-      gh issue comment "$number" --body "Automatic promotions to rc and stable have waited 30 days for this hold. Remove the \`release-hold\` label to let them resume at the next daily run. <!-- promote:hold-reminder -->" >/dev/null
-    fi
-  done < <(jq -r '.[].number' <<<"$issues")
-  return 0
-}
-
-# Candidates for rc: "commit|what it is", the week-old nightly first.
-rc_candidates() {
-  local now_flag=$1 commit
-  if [[ $now_flag == now ]]; then
-    commit=$(holds nightly)
-    [[ -z $commit ]] || echo "$commit|what nightly holds now"
-  else
-    commit=$(nightly_week_ago)
-    [[ -z $commit ]] || echo "$commit|what nightly held 7 days ago"
-  fi
-}
-# Candidates for stable: the newest rc release 7 days on rc (or the newest).
-stable_candidates() {
-  local now_flag=$1 t cutoff
-  cutoff=$(($(now) - SOAK))
-  while read -r t; do
-    if [[ $now_flag == now ]] || (($(tag_time "$t") <= cutoff)); then
-      echo "$(tag_commit "$t")|$t, on rc since $(day "$(tag_time "$t")")"
-      return 0
-    fi
-  done < <(rc_series)
-}
-
-# Leave out candidates the channel holds already, and repeats.
-fresh() {
-  local channel=$1 entry seen=" "
-  while read -r entry; do
-    [[ -n $entry ]] || continue
-    [[ $seen == *" ${entry%%|*} "* ]] && continue
-    seen+="${entry%%|*} "
-    has "$channel" "${entry%%|*}" || echo "$entry"
-  done
-}
-
-# The stable version a candidate takes: its rc series, vX.Y.Z.
-stable_version() {
-  local commit=$1 t
-  for t in $(rc_series); do
-    [[ $(tag_commit "$t") == "$commit" ]] && { echo "${t%-rc.*}"; return 0; }
-  done
-  t=$(rc_series | head -n 1)
-  [[ -n $t ]] && echo "${t%-rc.*}"
-}
-
-# When the next promotion of a channel is due, by the calendar.
-stable_due() {
-  local last
-  last=$(newest stable calendar)
-  [[ -n $last ]] || { now; return 0; }
-  date -u -d "$(date -u -d "@$(tag_time "$last")" '+%F %T') UTC + 1 month" +%s
-}
-rc_due() {
-  local last
-  last=$(newest rc calendar)
-  [[ -n $last ]] || { echo 0; return 0; }
-  echo $(($(tag_time "$last") + SOAK))
-}
-
-auto_stable() {
-  local last due since kind=monthly candidates=()
-  if [[ -z $(newest stable) ]]; then
-    say "stable: no stable release exists, and the first one is tagged by hand"
-    return 0
-  fi
-  last=$(newest stable calendar)
-  due=$(stable_due)
-  if since=$(broken_since stable); then
-    kind=early
-    say "stable: its Hyprland hasn't rebuilt since $(day "$since"); promoting early"
-    mapfile -t candidates < <({ stable_candidates soaked; stable_candidates now; } | fresh stable)
-  elif (($(now) < due)); then
-    say "stable: next due $(day "$due"), a month after $last"
-    return 0
-  else
-    mapfile -t candidates < <(stable_candidates soaked | fresh stable)
-  fi
-  if ((${#candidates[@]} == 0)); then
-    say "stable: due, but no rc release newer than stable has been on rc for 7 days"
-    [[ $kind == early ]] && waiting stable "stable's Hyprland no longer rebuilds, and no rc release newer than stable is there to promote early."
-    return 0
-  fi
-  promote stable "$(stable_version "${candidates[0]%%|*}")" "$kind" "${candidates[@]}" || true
-}
-
-auto_rc() {
-  local last due=0 since kind=weekly candidates=()
-  last=$(newest rc calendar)
-  due=$(rc_due)
-  if since=$(broken_since rc); then
-    kind=early
-    say "rc: its Hyprland hasn't rebuilt since $(day "$since"); promoting early"
-    mapfile -t candidates < <({ rc_candidates soaked; rc_candidates now; } | fresh rc)
-  elif (($(now) < due)); then
-    say "rc: next due $(day "$due"), 7 days after $last"
-    return 0
-  else
-    mapfile -t candidates < <(rc_candidates soaked | fresh rc)
-  fi
-  if ((${#candidates[@]} == 0)); then
-    say "rc: due, but nightly has nothing newer than rc that it published 7 or more days ago"
-    [[ $kind == early ]] && waiting rc "rc's Hyprland no longer rebuilds, and nightly holds nothing newer to promote early."
-    return 0
-  fi
-  promote rc "$(next_rc)" "$kind" "${candidates[@]}" || true
-}
-
-cmd_auto() {
-  if held; then
-    say "automatic promotions wait while an issue is labelled release-hold"
-    return 0
-  fi
-  auto_stable
-  auto_rc
-}
-
-cmd_manual() {
-  local channel=$1 commit="" now_flag=soaked tag entry candidates=()
-  shift
-  while (($#)); do
-    case $1 in
-      --commit) commit=$(git rev-parse --verify "${2:?--commit needs a commit}^{commit}") || die "no commit $2"; shift ;;
-      --now) now_flag=now ;;
-      --dry-run) dry=true ;;
-      *) die "unknown option $1" ;;
-    esac
-    shift
-  done
-  if [[ $channel == stable && -z $(newest stable) ]]; then
-    die "no stable release exists: the first one is tagged by hand (git tag -a v0.1.0 -m 'karchy 0.1.0' <commit>, then git push origin v0.1.0)"
-  fi
-  if [[ -n $commit ]]; then
-    candidates=("$commit|chosen in a manual run")
-  elif [[ $channel == stable ]]; then
-    mapfile -t candidates < <(stable_candidates "$now_flag")
-  else
-    mapfile -t candidates < <(rc_candidates "$now_flag")
-  fi
-  ((${#candidates[@]})) || die "$channel: no candidate (nightly's history has none 7 days old, or no rc release is newer than stable); try --now or --commit"
-  entry=${candidates[0]}
-  has "$channel" "${entry%%|*}" && { say "$channel: already holds $(short "${entry%%|*}")"; return 0; }
-  if [[ $channel == stable ]]; then
-    tag=$(stable_version "${entry%%|*}")
-    [[ -n $tag ]] || die "stable: no rc release newer than stable to take the version from"
-  else
-    tag=$(next_rc)
-  fi
-  promote "$channel" "$tag" manual "$entry" || die "$channel: the candidate didn't pass the gates (see the issue \"Promotion to $channel is waiting\")"
-}
-
-# --- The fast lane --------------------------------------------------------
-
-FAST_WAIT=${KARCHY_FAST_WAIT:-10800}
-
-fix_title() {
-  local sha
-  sha=$(git rev-parse "$1")
-  echo "Fast fix ${sha:0:10}: $(git log -1 --format=%s "$1")"
-}
-# The fix's issue, open or closed: "<number> <OPEN|CLOSED> <created>".
-fix_issue() {
-  local sha
-  sha=$(git rev-parse "$1")
-  gh issue list --state all --limit 500 --json number,title,state,createdAt |
-    jq -r --arg p "Fast fix ${sha:0:10}:" \
-      'map(select(.title | startswith($p))) | if length == 0 then empty else first | "\(.number) \(.state) \(.createdAt)" end'
-}
-fix_comment() {
-  "$ISSUE" comment "$(fix_title "$1")" "$2"
-}
-
-# Whether CHANNEL has FIX: it holds the commit, or one of the channel's tags
-# carries it as a fast fix, or (rc) rc holds what stable holds and stable has it.
-fast_done() {
-  local channel=$1 fix t
-  fix=$(git rev-parse "$2")
-  has "$channel" "$fix" && return 0
-  while read -r t; do
-    if [[ $channel == rc ]] && ! is_rc "$t"; then continue; fi
-    if [[ $channel == stable ]] && is_rc "$t"; then continue; fi
-    is_pending "$t" && continue
-    git tag --list --format='%(contents)' "$t" | grep -qx "Fast-fix: $fix" && return 0
-  done < <(releases)
-  [[ $channel == rc && -n $(holds rc) && $(holds rc) == "$(holds stable)" ]] && fast_done stable "$fix"
-}
-# The channels that exist and lack FIX.
-fast_needs() {
-  local channel
-  for channel in stable rc; do
-    [[ -n $(holds "$channel") ]] || continue
-    fast_done "$channel" "$1" || echo "$channel"
-  done
-}
-
-when_due() {
-  if [[ $1 == stable ]]; then day "$(stable_due)"; else day "$(rc_due)"; fi
-}
-
-cmd_fast_scan() {
-  local head=$1 not=() channel fix value info needs
-  head=$(git rev-parse --verify "$head^{commit}") || die "no commit $1"
-  for channel in rc stable; do
-    [[ -z $(holds "$channel") ]] || not+=("^$(holds "$channel")")
-  done
-  while IFS=$'\t' read -r fix value; do
-    [[ ,${value,,}, == *,fast,* ]] || continue
-    needs=$(fast_needs "$fix" | paste -sd' ')
-    [[ -n $needs ]] || continue
-    info=$(fix_issue "$fix")
-    if [[ -z $info ]]; then
-      # shellcheck disable=SC2016  # backticks are Markdown here
-      printf '%s (`%s`) carries `Release: fast`. Its checks passed, so it goes to %s at about %s, three hours from now, on top of what each holds, without the week on nightly.\n\nTo stop it, close this issue before then. Run: %s\n\nThis issue says how it goes, and closes when the fix has reached every channel (docs/maintenance.md › Releases).\n' \
-        "$(git log -1 --format=%s "$fix")" "$fix" "${needs/ / and }" "$(date -u -d "@$(($(now) + FAST_WAIT))" '+%F %H:%M UTC')" "$run_url" |
-        "$ISSUE" open "$(fix_title "$fix")"
-      say "fast: $(short "$fix") goes to ${needs/ / and } after the wait"
-      echo "fast $fix"
-    elif [[ $info == *" OPEN "* ]]; then
-      say "fast: $(short "$fix") still lacks ${needs/ / and }"
-      echo "fast $fix"
-    else
-      say "fast: $(short "$fix")'s issue is closed: left to the normal promotions"
-    fi
-  done < <(git log --reverse --format=$'%H\t%(trailers:key=Release,valueonly,separator=%x2C)' "$head" "${not[@]}")
-}
-
-cmd_fast_prepare() {
-  local fixes=() fix info created channel base back todo picked files
-  for fix in "$@"; do
-    fix=$(git rev-parse --verify "$fix^{commit}") || die "no commit $fix"
-    info=$(fix_issue "$fix")
-    if [[ $info != *" OPEN "* ]]; then
-      say "fast: $(short "$fix")'s issue is closed: stopped"
-      continue
-    fi
-    created=$(date -u -d "${info##* }" +%s)
-    if (($(now) - created < FAST_WAIT)); then
-      die "fast: $(short "$fix") was announced $((($(now) - created) / 60)) minutes ago, less than the 3 hours people have to stop it. The fast-lane environment needs its wait timer: gh api --method PUT repos/$GH_REPO/environments/fast-lane -F wait_timer=180"
-    fi
-    fixes+=("$fix")
-  done
-  ((${#fixes[@]})) || return 0
-  back=$(git symbolic-ref --quiet --short HEAD || git rev-parse HEAD)
-  for channel in stable rc; do
-    base=$(holds "$channel")
-    [[ -n $base ]] || continue
-    if [[ $channel == rc && $base == "$(holds stable)" ]]; then
-      say "fast: rc holds what stable holds, so stable's fix release serves both"
-      continue
-    fi
-    todo=()
-    for fix in "${fixes[@]}"; do
-      fast_done "$channel" "$fix" || todo+=("$fix")
-    done
-    ((${#todo[@]})) || continue
-    git checkout --quiet --detach "$base"
-    picked=0
-    for fix in "${todo[@]}"; do
-      if GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" cherry-pick -x "$fix" >/dev/null 2>&1; then
-        picked=$((picked + 1))
-      elif [[ -z $(git ls-files -u) ]]; then
-        git cherry-pick --skip >/dev/null 2>&1 || true
-        say "fast: $channel already has the change of $(short "$fix")"
-      else
-        files=$(git diff --name-only --diff-filter=U | paste -sd, | sed 's/,/, /g')
-        git cherry-pick --abort
-        say "fast: $(short "$fix") doesn't apply on $channel ($files)"
-        fix_comment "$fix" "This fix couldn't reach $channel: it doesn't apply on top of what $channel holds ($(short "$base")); it conflicts in $files. It arrives with the promotion due $(when_due "$channel"), or apply it there by hand. Run: $run_url"
-      fi
-    done
-    ((picked)) || continue
-    if $dry; then
-      say "fast: would push $(short HEAD) to fast/$channel"
-    else
-      git push --quiet --force "$REMOTE" "HEAD:refs/heads/fast/$channel"
-    fi
-    echo "prepared $channel $(git rev-parse HEAD)"
-  done
-  git checkout --quiet "$back"
-}
-
-cmd_fast_release() {
-  local channel=$1 commit=$2 result="" fixes=() fix newest_tag tag line
-  shift 2
-  while (($#)); do
-    case $1 in
-      --checks) result=${2:?}; shift ;;
-      --dry-run) dry=true ;;
-      *) die "unknown option $1" ;;
-    esac
-    shift
-  done
-  commit=$(git rev-parse --verify "$commit^{commit}") || die "no commit $commit"
-  mapfile -t fixes < <(git log --reverse --format=%b "$(holds "$channel")..$commit" | sed -n 's/^(cherry picked from commit \([0-9a-f]*\))$/\1/p')
-  ((${#fixes[@]})) || die "$(short "$commit") carries no fast fix for $channel"
-
-  local stop=""
-  newest_tag=$(newest "$channel")
-  if [[ $result != success ]]; then
-    stop="the checks workflow failed with it on top of what $channel holds"
-  elif [[ -n $newest_tag ]] && ! git merge-base --is-ancestor "$(tag_commit "$newest_tag")" "$commit"; then
-    stop="$channel moved on to $newest_tag while it waited; the next push to main takes it there again"
-  elif ! builds "$commit"; then
-    stop=$reason
-  fi
-  if [[ -z $stop ]]; then
-    stop="its tag couldn't be pushed"
-    for _ in 1 2; do
-      if [[ $channel == stable ]]; then
-        newest_tag=$(newest stable)
-        [[ $newest_tag =~ $RELEASE_RE ]]
-        tag="v${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
-      else
-        tag=$(next_rc)
-      fi
-      line=$(printf 'Fast-fix: %s\n' "${fixes[@]}")
-      if make_tag "$tag" "$commit" fast "${line%$'\n'}"; then
-        stop=""
-        break
-      fi
-      git fetch --quiet --force --tags "$REMOTE" || true
-      newest_tag=$(newest "$channel")
-      if ! git merge-base --is-ancestor "$(tag_commit "$newest_tag")" "$commit"; then
-        stop="$channel moved on to $newest_tag while it waited; the next push to main takes it there again"
-        break
-      fi
-    done
-  fi
-  $dry || git push --quiet "$REMOTE" --delete "fast/$channel" 2>/dev/null || true
-
-  for fix in "${fixes[@]}"; do
-    if [[ -n $stop ]]; then
-      say "fast: $(short "$fix") didn't reach $channel: ${stop%%$'\n'*}"
-      fix_comment "$fix" "This fix couldn't reach $channel: $stop"$'\n\n'"It arrives with the promotion due $(when_due "$channel"), or apply it there by hand. Run: $run_url"
-    else
-      fix_comment "$fix" "Reached $channel as $tag ($run_url)."
-      if [[ -z $(fast_needs "$fix") ]]; then
-        "$ISSUE" close "$(fix_title "$fix")" "The fix has reached every channel."
-      fi
-    fi
-  done
-  [[ -z $stop ]]
+  "$ISSUE" close "$WAITING" "Promoted: $tag ($run_url)."
 }
 
 [[ -n ${GH_REPO:-} ]] || die "GH_REPO is not set"
-case ${1:-} in
-  auto)
-    shift
-    [[ ${1:-} == --dry-run ]] && dry=true
-    $dry && export KARCHY_DRY_RUN=1
-    cmd_auto
+mode=${1:-}
+shift || true
+commit=""
+while (($#)); do
+  case $1 in
+    --commit) commit=${2:?--commit needs a commit}; shift ;;
+    --dry-run) dry=true ;;
+    *) die "unknown option $1" ;;
+  esac
+  shift
+done
+$dry && export KARCHY_DRY_RUN=1
+
+case $mode in
+  daily)
+    [[ -z $commit ]] || die "--commit goes with now"
+    if [[ -z $(newest_stable) ]]; then
+      say "no stable release exists: the first one is tagged by hand (docs/maintenance.md › Releases)"
+      exit 0
+    fi
+    if held; then
+      say "the daily promotion waits while an issue is labelled release-hold"
+      exit 0
+    fi
+    candidate=$(week_old_nightly)
+    if [[ -z $candidate ]]; then
+      say "nightly published nothing 7 or more days ago"
+      exit 0
+    fi
+    promote "$candidate" "what nightly held 7 days ago" daily || true
     ;;
-  rc | stable)
-    [[ " $* " == *" --dry-run "* ]] && export KARCHY_DRY_RUN=1
-    cmd_manual "$@"
+  now)
+    [[ -n $(newest_stable) ]] ||
+      die "no stable release exists: the first one is tagged by hand (git tag -a v0.1.0 -m 'karchy 0.1.0' <commit>, then git push origin v0.1.0)"
+    if [[ -n $commit ]]; then
+      promote "$commit" "chosen in a manual run" now || exit 1
+    else
+      candidate=$(holds nightly)
+      [[ -n $candidate ]] || die "nightly holds nothing; choose a commit with --commit"
+      promote "$candidate" "what nightly holds now" now || exit 1
+    fi
     ;;
-  fast-scan | fast-prepare | fast-release)
-    command=${1//-/_}
-    shift
-    args=()
-    for arg in "$@"; do
-      if [[ $arg == --dry-run ]]; then dry=true; else args+=("$arg"); fi
-    done
-    $dry && export KARCHY_DRY_RUN=1
-    [[ $command == fast_release ]] && $dry && args+=(--dry-run)
-    "cmd_$command" "${args[@]}"
-    ;;
-  *) die "usage: packaging/ci/promote auto|rc|stable|fast-scan|fast-prepare|fast-release [options] (see the top of this file)" ;;
+  *) die "usage: packaging/ci/promote daily|now [--commit REF] [--dry-run] (see the top of this file)" ;;
 esac
