@@ -23,7 +23,7 @@ Small, reversible, user-level changes need no plan and no backup. Examples are o
 1. Make the change through the owning command, or in the user's file under `~/.config`.
 2. Tell the user what changed and how to undo it: the previous value, the reset command, or the line to delete.
 
-Large or system-level changes need a plan and a snapshot. Examples are installing or removing many packages, a rework of the desktop or the Hyprland config, anything in `/etc`, system services, the bootloader, disks or partitions, the VPN or the firewall.
+Large or system-level changes need a plan and a snapshot. Examples are installing or removing many packages, a rework of the desktop or the Hyprland config, anything in `/etc`, system services, the bootloader, disks or partitions, the firewall. A change in `/etc` reaches every person on the computer. The VPN is not on this list: it is the user's alone (below).
 
 1. Write the plan: what changes, in which order, and what can go wrong. Get the user's agreement before you apply anything.
 2. Take a snapshot of the system: `sudo snapper -c root create --print-number --cleanup-algorithm number --userdata important=yes --description "before <change>"`. `root` is the only snapper config on karchy. Tell the user the number that it prints.
