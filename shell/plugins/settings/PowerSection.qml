@@ -16,12 +16,13 @@ import qs.Ui
 // "Turn my screen off after" and "Make my device sleep after", the lid and
 // the power button together, "Critical battery level" and "Critical battery
 // action"; macOS, GNOME and KDE for what Windows has no row for (the
-// screensaver, dimming, a brightness for each power source). A new row takes
-// its name from there first.
+// screensaver, dimming, a screen and a keyboard brightness for each power
+// source). A new row takes its name from there first.
 //
 // Everything that can differ by power source is one table: a row a setting,
 // "On battery" beside "Plugged in". The page shows what this machine has: a
-// desktop gets one column and no lid, brightness, dimming or battery rows,
+// desktop gets one column and no lid, brightness, dimming or battery rows, a
+// keyboard without a backlight no keyboard row,
 // the power mode appears where power-profiles-daemon runs, and hibernation
 // only where it works. Every control shows the value in effect, read back
 // after each change. A line under a group is said only for what its rows
@@ -50,6 +51,9 @@ ColumnLayout {
   property bool battery: false
   // A built-in screen whose brightness can be set.
   property bool backlight: false
+  // A keyboard backlight, and its highest level (2 for off and two steps).
+  property bool keyboard: false
+  property int keyboardLevels: 0
   property bool lid: false
   property bool hibernation: false
   property bool ready: false
@@ -98,6 +102,8 @@ ColumnLayout {
       root.profiles = status.profiles || []
       root.battery = status.battery === true
       root.backlight = status.backlight === true
+      root.keyboard = status.keyboard === true
+      root.keyboardLevels = Number(status.keyboardLevels) || 0
       root.lid = status.lid === true
       root.hibernation = status.hibernation === true
       root.ready = true
@@ -124,7 +130,7 @@ ColumnLayout {
 
   function groupOf(setting) {
     var name = String(setting).split(".")[0]
-    if (name === "profile" || name === "brightness") return "mode"
+    if (name === "profile" || name === "brightness" || name === "keyboard") return "mode"
     if (name === "lid" || name === "powerKey") return "buttons"
     if (name === "criticalBattery") return "battery"
     if (name === "screensaver" || name === "screenOff" || name === "dim" || name === "lock" || name === "sleep"
@@ -181,6 +187,24 @@ ColumnLayout {
     var out = []
     for (var percent = 10; percent <= 100; percent += 10) out.push({ value: String(percent), label: percent + "%" })
     out.push({ value: "0", label: root.brightnessName(0) })
+    return out
+  }
+
+  // The keyboard's backlight for a power source: left as it is, off, or a
+  // level. A keyboard with a few steps gets each of them, one with a fine
+  // range the quarters.
+  function keyboardName(level) {
+    return level === "keep" ? "Don't change" : level === "off" ? "Off" : level + "%"
+  }
+
+  readonly property var keyboardChoices: {
+    var out = [{ value: "off", label: root.keyboardName("off") }]
+    var steps = root.keyboardLevels > 0 && root.keyboardLevels <= 10 ? root.keyboardLevels : 4
+    for (var i = 1; i <= steps; i++) {
+      var percent = Math.round(i * 100 / steps)
+      out.push({ value: String(percent), label: percent + "%" })
+    }
+    out.push({ value: "keep", label: root.keyboardName("keep") })
     return out
   }
 
@@ -449,7 +473,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Power"
-    explanation: "Power mode is the same setting as in the bar's battery panel. Screen brightness is set once, when you plug in or unplug; the brightness keys work as usual afterwards. Hibernation counts from when the computer goes to sleep. What you set by hand in shell.json wins over the brightness, the times and the battery warnings here. Lid, hibernation and critical battery are system settings, changed without a password at this computer."
+    explanation: "Power mode is the same setting as in the bar's battery panel. " + (root.battery && root.keyboard ? "Screen and keyboard brightness are" : "Screen brightness is") + " set once, when you plug in or unplug; the brightness keys work as usual afterwards. Hibernation counts from when the computer goes to sleep. What you set by hand in shell.json wins over the brightness, the times and the battery warnings here. Lid, hibernation and critical battery are system settings, changed without a password at this computer."
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }
 
@@ -467,7 +491,7 @@ ColumnLayout {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
 
-    readonly property bool modeGroup: root.profiles.length > 0 || (root.battery && root.backlight)
+    readonly property bool modeGroup: root.profiles.length > 0 || (root.battery && (root.backlight || root.keyboard))
     // Both columns of a laptop, for a setting with one value.
     readonly property int bothSources: root.wide ? (root.battery ? 2 : 1) : table.columns
 
@@ -489,6 +513,12 @@ ColumnLayout {
     RowLabel { visible: root.battery && root.backlight; text: "Screen brightness" }
     PowerChoice { visible: root.battery && root.backlight; page: root; setting: "brightness.battery"; choices: root.brightnessChoices; nameFor: root.brightnessName }
     PowerChoice { visible: root.battery && root.backlight; page: root; setting: "brightness.ac"; choices: root.brightnessChoices; nameFor: root.brightnessName }
+
+    // The same, for the keyboard's backlight where there is one; "Off" is a
+    // level here, so leaving it alone is "Don't change", as for the screen.
+    RowLabel { visible: root.battery && root.keyboard; text: "Keyboard brightness" }
+    PowerChoice { visible: root.battery && root.keyboard; page: root; setting: "keyboard.battery"; choices: root.keyboardChoices; nameFor: root.keyboardName }
+    PowerChoice { visible: root.battery && root.keyboard; page: root; setting: "keyboard.ac"; choices: root.keyboardChoices; nameFor: root.keyboardName }
 
     TableError { group: "mode" }
 

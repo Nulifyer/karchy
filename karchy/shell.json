@@ -27,6 +27,10 @@
     "brightness": {
       "ac": 0,
       "battery": 0
+    },
+    "keyboard": {
+      "ac": -1,
+      "battery": -1
     }
   },
   "bar": {

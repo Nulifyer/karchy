@@ -1,18 +1,19 @@
 # Power, idle, sleep and notifications
 
-Read this before you change idle times, the screensaver's time, screen dimming, the lid or power button, hibernation, the power profile, screen brightness on battery or plugged in, battery warnings, or notification settings.
+Read this before you change idle times, the screensaver's time, screen dimming, the lid or power button, hibernation, the power profile, screen or keyboard brightness on battery or plugged in, battery warnings, or notification settings.
 
 ## Power settings
 
 `karchy-settings-power` is the Settings › Power page's command. `karchy settings power` opens the page.
 
-- `karchy-settings-power status` prints JSON: what the machine has (`battery`, `lid`, `hibernation`, `backlight`, and the power `profiles`), each value in effect (`values`; for `criticalBattery.action` that is what the running UPower answers), what Settings recorded (`saved`), settings that something else decides (`foreign`), the power source in use (`source`: `battery` or `ac`) and the profile running now (`profile`). Read it before a change.
+- `karchy-settings-power status` prints JSON: what the machine has (`battery`, `lid`, `hibernation`, `backlight`, `keyboard` for a keyboard backlight with its highest level `keyboardLevels`, and the power `profiles`), each value in effect (`values`; for `criticalBattery.action` that is what the running UPower answers), what Settings recorded (`saved`), settings that something else decides (`foreign`), the power source in use (`source`: `battery` or `ac`) and the profile running now (`profile`). Read it before a change.
 - `karchy-settings-power set <setting> <value>` changes one setting. `karchy-settings-power reset` forgets every choice made here.
 
 | Setting | Value |
 | --- | --- |
 | `profile.battery`, `profile.ac` | `power-saver`, `balanced`, `performance` (those in `profiles`) |
 | `brightness.battery`, `brightness.ac` | `keep`, or percent (1 to 100) |
+| `keyboard.battery`, `keyboard.ac` | `keep`, `off`, or percent (1 to 100): "Keyboard brightness", on a machine where `keyboard` is true |
 | `screensaver.battery`, `screensaver.ac` | `never`, or seconds idle (10 to 86400): "Start the screensaver after" |
 | `screenOff.battery`, `screenOff.ac`, `lock.battery`, `lock.ac`, `sleep.battery`, `sleep.ac` | `never`, or seconds idle (10 to 86400) |
 | `dim.battery`, `dim.ac` | `never`, or seconds (5 to 600) before the screen turns off |
@@ -34,13 +35,14 @@ What the `.battery` and `.ac` settings do when the power source changes:
 - `dim.*` dims the built-in screen that long before it turns off: before the screen-off time, before the lock where that comes first and the source has no screensaver, or before sleep. The default is 30 seconds on battery and `never` plugged in. A shared `idle.dim` written by hand in `shell.json` counts on battery only, because karchy's own `idle.ac.dim` is 0. The screen goes to 10% (`idle.dimBrightness` in `shell.json`) and gets its level back at the first key or pointer movement. A screen already darker is not touched. A machine without a built-in screen has no such setting in effect.
 - `profile.*` is the power profile the source switches to. Setting the one for the source in use switches now. Setting the other one waits for that source.
 - `brightness.*` sets the built-in screen once, when the charger goes in or out. A charger that went in or out while the computer was off counts too: the session's start then sets the new source's brightness. A session that starts on the same source as the last one leaves the screen as it is. `keep` (the default) leaves the screen as it is. The brightness keys work as before afterwards. Setting the one for the source in use changes the screen now.
+- `keyboard.*` sets the keyboard's backlight the same way, once, when the charger goes in or out: `off`, a percent of its range (a keyboard with a few steps gets the nearest one), or `keep` (the default), which leaves it as it is. The keyboard's own keys work as before afterwards. Setting the one for the source in use changes the keyboard now. While the screen is off or locked the keys stay dark and get the source's level when the screen comes back. `set` refuses these on a machine without a keyboard backlight.
 - `battery.saver on`, the default, switches to `power-saver` at the first battery warning of a discharge. It ends when the charger goes in or when a profile is picked by hand. The battery's own profile stays remembered. `battery.saver off` keeps the battery's profile at any charge.
 
 ## Where each value is stored
 
 Use `set` so that each value lands where the system reads it. The files matter when a value does not take effect.
 
-- Idle times, the screensaver's time, dimming, screen brightness and battery warnings are the `idle`, `power.brightness` and `battery` keys of `~/.config/karchy/shell.json` (`idle.ac.screensaver`, `idle.battery.lock` and so on). The user can edit that file. A value there is what runs.
+- Idle times, the screensaver's time, dimming, screen and keyboard brightness and battery warnings are the `idle`, `power.brightness`, `power.keyboard` and `battery` keys of `~/.config/karchy/shell.json` (`idle.ac.screensaver`, `idle.battery.lock` and so on; in `power.keyboard`, -1 is `keep` and 0 is `off`). The user can edit that file. A value there is what runs.
 - The power profile of each source is in `~/.local/state/karchy/powerprofiles/ac` and `battery`. `karchy-powerprofiles-set` writes them, for Settings and for the bar's power panel alike. `power.json` does not record them.
 - The power button is a binding in `~/.local/state/karchy/hypr/power.lua`. A binding for the key in `~/.config/hypr` wins.
 - The lid, the hibernate delay and hibernation while plugged in are in `/etc/systemd/logind.conf.d/60-karchy-settings.conf` and `/etc/systemd/sleep.conf.d/60-karchy-settings.conf`. The level and action for a critical battery (`criticalBattery.*`) are in `/etc/UPower/UPower.conf.d/60-karchy-settings.conf`. The root helper `/usr/lib/karchy/power-settings` writes all three through pkexec, with no password for an administrator at the computer (a standard user is asked for an administrator's), and restarts `upower.service` when its file changed. Do not write those three files by hand.
@@ -72,7 +74,7 @@ Power profiles exist where `power-profiles-daemon` is installed, which karchy do
 - `karchy-powerprofiles-list` lists the profiles this machine has.
 - `karchy-powerprofiles-set ac|battery <power-saver|balanced|performance>` remembers the profile for that power source and switches to it when that source is the one in use. The default is `balanced` on both. `karchy-settings-power set profile.ac|profile.battery` does the same.
 - `karchy-powerprofiles-set ac|battery` without a profile switches to the remembered one. On battery at or under the first battery warning it switches to `power-saver` instead, unless `battery.saver` is off. `karchy-battery-running-low` is that test: it exits 0 on battery at or under the first warning level.
-- `karchy-power-source ac|battery` applies a source's profile and screen brightness. The shell's battery service runs it when the charger goes in or out, and `karchy-power-source session` when it starts. `session` applies the source in use only when it differs from the one kept in `~/.local/state/karchy/power-source`. Do not run it on a timer.
+- `karchy-power-source ac|battery` applies a source's profile, screen brightness and keyboard brightness (`karchy-brightness-keyboard set <percent>`). The shell's battery service runs it when the charger goes in or out, and `karchy-power-source session` when it starts. `session` applies the source in use only when it differs from the one kept in `~/.local/state/karchy/power-source`. Do not run it on a timer.
 - If the profile running now (`profile` in `status`) is not the one set for the source in use, a low battery (`battery.saver`), an app holding a profile, or `powerprofilesctl` run by hand set it.
 
 ## Battery warnings

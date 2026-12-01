@@ -18,6 +18,10 @@
 #   brightnessctl     `set` is recorded
 #   karchy-hw-display, karchy-hw-laptop, karchy-hibernation-available
 #                     what the test says this machine has
+#   karchy-brightness-keyboard
+#                     a keyboard backlight where the test says there is one
+#                     (the file `keyboard` holds its highest level); `set`
+#                     is recorded. The real one is tests/keyboard-brightness.sh's
 #   hyprctl, karchy-shell, systemctl
 #                     answer and do nothing
 #   pkexec            runs the helper as it is (this user is root here)
@@ -72,6 +76,7 @@ fi
 if (( new )) && [[ $kind == laptop ]]; then
   touch "$sandbox"/t/{battery,backlight,hibernation}
   echo 80 >"$sandbox/t/percent"
+  echo 100 >"$sandbox/t/keyboard"
   printf '%s\n' power-saver balanced performance >"$sandbox/t/profiles"
   install -m644 "$sandbox/laptop/logind.conf" "$sandbox/lib-logind/30-karchy-laptop.conf"
   install -m644 "$sandbox/laptop/sleep.conf" "$sandbox/lib-sleep/30-karchy-laptop.conf"
@@ -140,6 +145,14 @@ STUB
 stub karchy-hw-display <<'STUB'
 #!/bin/bash
 [[ -e /run/t/backlight ]] && echo fake_bl
+STUB
+stub karchy-brightness-keyboard <<'STUB'
+#!/bin/bash
+[[ -s /run/t/keyboard ]] || exit 1
+case $1 in
+  max) cat /run/t/keyboard ;;
+  set) echo "keyboard $2" >>/run/t/log ;;
+esac
 STUB
 stub karchy-hw-laptop <<'STUB'
 #!/bin/bash
@@ -230,11 +243,14 @@ is "desktop: brightness is left alone" "$(value brightness.ac)" 0
 is "desktop: the screensaver at karchy's 150 seconds, the screen off and the lock at 300" \
   "$(value screensaver.ac) $(value screenOff.ac) $(value lock.ac) $(value sleep.ac)" "150 300 300 0"
 is "desktop: nothing saved" "$(field .saved)" '{}'
+is "desktop: no keyboard backlight, and its level is left alone" "$(field '[.keyboard, .keyboardLevels]') $(value keyboard.ac)" "[false,0] keep"
+refused "desktop: a keyboard brightness can't be set" "no keyboard backlight" set keyboard.ac off
 refused "desktop: a power mode can't be set" "no power modes" set profile.ac balanced
 
 # ------------------------------------------------- a laptop, plugged in
 touch $t/battery $t/backlight $t/hibernation
 echo 80 >$t/percent
+echo 100 >$t/keyboard
 printf '%s\n' power-saver balanced performance >$t/profiles
 install -m644 "$LAPTOP/logind.conf" /usr/lib/systemd/logind.conf.d/30-karchy-laptop.conf
 install -m644 "$LAPTOP/sleep.conf" /usr/lib/systemd/sleep.conf.d/30-karchy-laptop.conf
@@ -282,21 +298,49 @@ is "…and it is the user's now: the record forgets it" "$(field '.saved | has("
 power set brightness.battery 40 >/dev/null
 power set lock.ac 300 >/dev/null
 
+# The keyboard's backlight for each source: left as it is, off, or a level.
+clear_log
+is "keyboard: this laptop has one, with 100 levels; left as it is on both sources" \
+  "$(field '[.keyboard, .keyboardLevels]') $(value keyboard.battery)/$(value keyboard.ac)" "[true,100] keep/keep"
+power set keyboard.battery off >/dev/null
+is "keyboard.battery off set on AC: written to shell.json, in effect, recorded" \
+  "$(shell_json .power.keyboard) $(field '[.values["keyboard.battery"], .saved["keyboard.battery"]]')" '{"battery":0} ["off","off"]'
+is "keyboard.battery set on AC: the keyboard is left alone" "$(log)" ""
+power set keyboard.ac 50 >/dev/null
+is "keyboard.ac set on AC: the keyboard follows at once" "$(log) $(value keyboard.ac)" "keyboard 50; 50"
+clear_log
+power set keyboard.ac off >/dev/null
+is "keyboard.ac off: the keyboard goes dark at once" "$(log)" "keyboard 0;"
+clear_log
+power set keyboard.ac keep >/dev/null
+is "keyboard.ac keep: taken out of shell.json and the record, the keyboard left alone" \
+  "$(shell_json .power.keyboard)$(field '.saved | has("keyboard.ac")')[$(log)]" '{"battery":0}false[]'
+for wrong in 101 4x -5 ""; do refused "keyboard '$wrong' is refused" "Usage" set keyboard.ac "$wrong"; done
+edit_shell() { jq "$1" "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"; }
+edit_shell '.power.keyboard.ac = 30'
+is "a keyboard level edited by hand in shell.json is what is shown" "$(value keyboard.ac)" 30
+edit_shell '.power.keyboard.ac = "x"'
+is "…and junk there leaves the keyboard as it is" "$(value keyboard.ac)" keep
+edit_shell 'del(.power.keyboard.ac)'
+rm $t/keyboard
+is "no keyboard backlight: the page has no row for it" "$(field .keyboard)" false
+echo 100 >$t/keyboard
+
 # The charger goes out, and in again.
 clear_log
 touch $t/on-battery
 karchy-power-source battery
-is "unplugged: the battery's profile and brightness" "$(log)" "profile power-saver;brightness -d fake_bl set 40%;"
+is "unplugged: the battery's profile, keyboard and screen brightness" "$(log)" "profile power-saver;keyboard 0;brightness -d fake_bl set 40%;"
 is "status names the source in use" "$(field .source)" '"battery"'
 clear_log
 rm $t/on-battery
 karchy-power-source ac
-is "plugged in: the AC profile, and the screen left as it is" "$(log)" "profile performance;"
+is "plugged in: the AC profile, and the screen and the keyboard left as they are" "$(log)" "profile performance;"
 rm $t/backlight
 clear_log
 touch $t/on-battery
 karchy-power-source battery
-is "no backlight: only the profile" "$(log)" "profile power-saver;"
+is "no backlight: the profile and the keyboard" "$(log)" "profile power-saver;keyboard 0;"
 touch $t/backlight
 is "karchy-power-source wants a source" "$(karchy-power-source 2>&1; echo $?)" "Usage: karchy-power-source <ac|battery> | session
 1"
@@ -671,8 +715,8 @@ power set lock.battery 120 >/dev/null
 power set screensaver.battery 300 >/dev/null
 power set criticalBattery.level 4 >/dev/null
 power set criticalBattery.action poweroff >/dev/null
-is "before the reset: ten choices" "$(power status | jq -r '.saved | keys | join(" ")')" \
-  "battery.saver brightness.battery criticalBattery.action criticalBattery.level dim.ac hibernate.ac lock.battery profile.ac profile.battery screensaver.battery"
+is "before the reset: eleven choices" "$(power status | jq -r '.saved | keys | join(" ")')" \
+  "battery.saver brightness.battery criticalBattery.action criticalBattery.level dim.ac hibernate.ac keyboard.battery lock.battery profile.ac profile.battery screensaver.battery"
 clear_log
 power reset >/dev/null
 is "reset: nothing saved" "$(field .saved)" '{}'
@@ -680,8 +724,8 @@ is "reset: the profiles are forgotten and Balanced runs" "$(ls "$profiles_dir" |
 is "reset: shell.json holds none of it" "$(shell_json '[has("power"), has("battery"), has("idle")]')" '[false,false,false]'
 is "reset: no drop-in, no record" "$([[ -e $sleep_file || -e $upower_file ]] && echo drop-in)$([[ -e $HOME/.config/karchy/power.json ]] && echo record)" ""
 is "reset: UPower is started again without the choices" "$(log | grep -c 'try-restart upower')$(value criticalBattery.level)$(value criticalBattery.action)" "13hibernate"
-is "reset: the defaults again" "$(value profile.ac) $(value brightness.battery) $(value battery.saver) $(value hibernate.ac) $(value lock.battery) $(value dim.ac) $(value screensaver.battery)" \
-  "balanced 0 on never 300 0 0"
+is "reset: the defaults again" "$(value profile.ac) $(value brightness.battery) $(value battery.saver) $(value hibernate.ac) $(value lock.battery) $(value dim.ac) $(value screensaver.battery) $(value keyboard.battery)" \
+  "balanced 0 on never 300 0 0 keep"
 
 exit "$fails"
 CASES

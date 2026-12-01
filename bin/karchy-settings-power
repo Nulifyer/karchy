@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Read and save power settings: power mode, screen brightness, screensaver, dimming and idle times on battery and plugged in, lid, power button, hibernation and battery warnings (Settings › Power)
+# karchy:summary=Read and save power settings: power mode, screen and keyboard brightness, screensaver, dimming and idle times on battery and plugged in, lid, power button, hibernation and battery warnings (Settings › Power)
 # karchy:args=[status | set <setting> <value> | reset]
 # karchy:examples=karchy settings power | karchy-settings-power status | karchy-settings-power set lock.ac 600 | karchy-settings-power set profile.battery power-saver
 # karchy:hidden=true
@@ -13,7 +13,8 @@
 #       source, ~/.local/state/karchy/powerprofiles/{ac,battery}, through
 #       karchy-powerprofiles-set: the same two files the bar's power panel
 #       writes, so both show one setting. Not recorded in power.json.
-#   idle times, the screensaver, dimming, screen brightness and battery warnings
+#   idle times, the screensaver, dimming, screen and keyboard brightness and
+#   battery warnings
 #                                     the `idle`, `power` and `battery` keys of
 #       ~/.config/karchy/shell.json, through karchy-shell-config, one key per
 #       change. That file is also the user's to edit, and the shell reads
@@ -37,7 +38,8 @@
 #   (nothing)              Open the Settings window at Power (as `karchy settings
 #                          power` does)
 #   status                 JSON: what this machine has (`battery`, `lid`,
-#                          `hibernation`, `backlight`, `profiles`), each
+#                          `hibernation`, `backlight`, `keyboard` and its
+#                          highest level `keyboardLevels`, `profiles`), each
 #                          setting's value in effect (`values`), what is
 #                          recorded here (`saved`), the settings something
 #                          else decides (`foreign`), and the power profile
@@ -50,6 +52,10 @@
 #       brightness.battery, brightness.ac
 #                          keep, or percent (1 to 100): what the built-in
 #                          screen is set to when the charger goes in or out
+#       keyboard.battery, keyboard.ac
+#                          keep (karchy's), off, or percent (1 to 100): what
+#                          the keyboard's backlight is set to when the charger
+#                          goes in or out, on a machine that has one
 #       screenOff.battery, screenOff.ac, lock.battery, lock.ac, sleep.battery,
 #       sleep.ac           never, or seconds idle (10 to 86400). "ac" is
 #                          plugged in, and the only one a desktop uses
@@ -447,15 +453,20 @@ last_warning() {
     | if $critical > 0 then $critical else $low end'
 }
 
-# The idle times, screen brightness and battery choices of a shell config on
-# stdin, by setting name. A brightness of 0 leaves the screen as it is;
-# bin/karchy-power-source reads the key the same way.
+# The idle times, screen and keyboard brightness and battery choices of a
+# shell config on stdin, by setting name. A screen brightness of 0 leaves the
+# screen as it is; the keyboard's is "keep" (-1 in the file), "off" (0) or a
+# percent; bin/karchy-power-source reads the keys the same way.
 shell_values_of() {
   jq -c "$IDLE_TIMES"'
     def brightness($supply):
       ((.power.brightness[$supply])? // 0)
       | if type == "string" then (tonumber? // 0) else . end
       | if type == "number" and . >= 1 and . <= 100 then floor else 0 end;
+    def keyboard($supply):
+      ((.power.keyboard[$supply])? // -1)
+      | if type == "string" then (tonumber? // -1) else . end
+      | if type != "number" or . < 0 or . > 100 then "keep" elif . < 1 then "off" else floor end;
     idle_times as $idle
     | {
         "screensaver.battery": $idle.battery.screensaver, "screensaver.ac": $idle.ac.screensaver,
@@ -464,6 +475,7 @@ shell_values_of() {
         "sleep.battery": $idle.battery.sleep, "sleep.ac": $idle.ac.sleep,
         "dim.battery": $idle.battery.dim, "dim.ac": $idle.ac.dim,
         "brightness.battery": brightness("battery"), "brightness.ac": brightness("ac"),
+        "keyboard.battery": keyboard("battery"), "keyboard.ac": keyboard("ac"),
         "battery.low": (.battery.low // 15), "battery.critical": (.battery.critical // 5),
         "battery.saver": (if (.battery.saver)? == true then "on" else "off" end)
       }'
@@ -472,6 +484,13 @@ shell_values_of() {
 # Those the shell and karchy-power-source run with, and karchy's own.
 shell_values() { effective_config | shell_values_of; }
 shell_defaults() { shell_values_of <"$DEFAULTS_FILE"; }
+
+# The highest level of the keyboard's backlight, 0 on a machine without one.
+keyboard_levels() {
+  local max
+  max=$(karchy-brightness-keyboard max 2>/dev/null) || max=0
+  [[ $max =~ ^[0-9]+$ ]] && echo "$max" || echo 0
+}
 
 status() {
   local values settings docked ac available profileValues='{}'
@@ -511,6 +530,7 @@ status() {
     --argjson lid "$(is karchy-hw-laptop)" \
     --argjson hibernation "$(is karchy-hibernation-available)" \
     --argjson backlight "$(is karchy-hw-display)" \
+    --argjson keyboardLevels "$(keyboard_levels)" \
     --argjson profiles "$(jq -R -n -c '[inputs | select(. != "")]' <<<"$available")" \
     --argjson values "$values" \
     --argjson saved "$settings" \
@@ -519,7 +539,8 @@ status() {
     --arg source "$(source_in_use)" \
     --arg profile "$([[ -z $available ]] || profile_in_use)" '
     {
-      battery: $battery, lid: $lid, hibernation: $hibernation, backlight: $backlight, profiles: $profiles,
+      battery: $battery, lid: $lid, hibernation: $hibernation, backlight: $backlight,
+      keyboard: ($keyboardLevels > 0), keyboardLevels: $keyboardLevels, profiles: $profiles,
       values: $values,
       # A record that only repeats the default of today is no choice. The
       # default of the screensaver follows the other times, so its record
@@ -589,6 +610,21 @@ apply_brightness() {
     brightnessctl -d "$device" set "$percent%" >/dev/null 2>&1 || true
   fi
   (( percent == 0 )) && echo default || echo set
+}
+
+# The level the keyboard's backlight gets on a power source: -1 to leave it
+# as it is (karchy's, which commit drops from shell.json), 0 for off, or a
+# percent. The keyboard follows at once when that source is the one in use.
+apply_keyboard() {
+  local supply="${1#keyboard.}" percent="$2"
+  # shellcheck disable=SC2016 # jq variables, not shell ones
+  commit '.power = (.power | if type == "object" then . else {} end)
+          | .power.keyboard = (.power.keyboard | if type == "object" then . else {} end)
+          | .power.keyboard[$supply] = $percent' --arg supply "$supply" --argjson percent "$percent"
+  if (( percent >= 0 )) && [[ $supply == "$(source_in_use)" ]]; then
+    karchy-brightness-keyboard set "$percent" >/dev/null 2>&1 || true
+  fi
+  (( percent < 0 )) && echo default || echo set
 }
 
 # Power saver at the first battery warning: on is karchy's, so commit keeps
@@ -663,7 +699,7 @@ apply_system() {
 reconciled() {
   local settings="$1"
   jq -c --argjson values "$(shell_values)" '
-    with_entries(select((.key | test("^(screensaver|screenOff|lock|sleep|dim|brightness|battery)\\.") | not) or .value == $values[.key]))' <<<"$settings"
+    with_entries(select((.key | test("^(screensaver|screenOff|lock|sleep|dim|brightness|keyboard|battery)\\.") | not) or .value == $values[.key]))' <<<"$settings"
 }
 
 set_value() {
@@ -695,6 +731,19 @@ set_value() {
       fi
       outcome=$(apply_brightness "$setting" "$number")
       json=$number
+      ;;
+    keyboard.battery | keyboard.ac)
+      (( $(keyboard_levels) > 0 )) || fail "This computer has no keyboard backlight"
+      case $value in
+        keep) number=-1; json='"keep"' ;;
+        off | 0) number=0; json='"off"' ;;
+        *)
+          [[ $value =~ ^[1-9][0-9]{0,2}$ ]] || usage
+          (( value <= 100 )) || usage
+          number=$value json=$value
+          ;;
+      esac
+      outcome=$(apply_keyboard "$setting" "$number")
       ;;
     battery.saver)
       case $value in
@@ -833,6 +882,11 @@ reset_all() {
         # shellcheck disable=SC2016 # jq variables, not shell ones
         commit 'if (.power | type) == "object" and (.power.brightness | type) == "object"
                 then .power.brightness[$supply] = 0 else . end' --arg supply "${key#brightness.}"
+        ;;
+      keyboard.*)
+        # shellcheck disable=SC2016 # jq variables, not shell ones
+        commit 'if (.power | type) == "object" and (.power.keyboard | type) == "object"
+                then .power.keyboard[$supply] = -1 else . end' --arg supply "${key#keyboard.}"
         ;;
       battery.*)
         # shellcheck disable=SC2016 # jq variables, not shell ones
