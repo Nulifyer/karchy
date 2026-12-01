@@ -31,6 +31,10 @@ on:
     - cron: "23 * * * *"
   workflow_dispatch:
 
+# One check at a time: the CI clock (tools/ci-clock) and GitHub's schedule
+# may both start one.
+concurrency: { group: hyprland, cancel-in-progress: false }
+
 permissions:
   contents: write
   issues: write
