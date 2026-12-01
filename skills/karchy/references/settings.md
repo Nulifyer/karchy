@@ -60,6 +60,7 @@ The valid settings and values for each command are in its header comment. Read i
 
 ```sh
 karchy-settings-input set repeatRate 40        # 10-100 a second; repeatDelay 100-1000 ms; sensitivity -1 to 1 (mouse and touchpad): the page's sliders
+karchy-settings-input set touchpadScrollFactor 0.6   # 0.1-1.5, karchy's is 0.4: how far two fingers scroll in every app (the page's "Scrolling speed" under Touchpad); terminals keep their ratio to it
 karchy-settings-input reset repeatRate          # undo
 karchy-settings-displays set DP-1 scale 1.25
 karchy-settings-power set lock.ac 600           # lock after 10 minutes on mains power

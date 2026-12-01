@@ -29,7 +29,6 @@ hl.config({
     touchpad = {
       natural_scroll = true,
       clickfinger_behavior = true,
-      scroll_factor = 0.4,
     },
   },
 
@@ -48,7 +47,26 @@ local function terminal_scroll(class, title, factor)
   o.window({ class = "(org\\.karchy\\..*|TUI\\..*)", initial_title = title }, { scroll_touchpad = factor })
 end
 
-terminal_scroll("(Alacritty|kitty)", "(Alacritty|kitty)", 1.5)
--- foot only applies its scrollback multiplier to wheel clicks, not precise touchpad scrolling.
-terminal_scroll("foot", "foot", 2.0)
-terminal_scroll("com.mitchellh.ghostty", "Ghostty", 0.2)
+-- karchy's touchpad scrolling speed, and each terminal's beside it.
+local TOUCHPAD_SCROLL = 0.4
+local TERMINAL_SCROLL = {
+  { "(Alacritty|kitty)", "(Alacritty|kitty)", 1.5 },
+  -- foot only applies its scrollback multiplier to wheel clicks, not precise touchpad scrolling.
+  { "foot", "foot", 2.0 },
+  { "com.mitchellh.ghostty", "Ghostty", 0.2 },
+}
+
+-- The touchpad's scrolling speed everywhere (Settings › Input's slider; D-216).
+-- A window's scroll_touchpad replaces input.touchpad.scroll_factor instead of
+-- multiplying it, so the terminals' rules are written again at the same
+-- ratio to it: a later rule wins over an earlier one. In ~/.config/hypr/input.lua,
+-- o.touchpad_scroll(0.6) sets both, where scroll_factor alone leaves the
+-- terminals as they were.
+function o.touchpad_scroll(factor)
+  hl.config({ input = { touchpad = { scroll_factor = factor } } })
+  for _, terminal in ipairs(TERMINAL_SCROLL) do
+    terminal_scroll(terminal[1], terminal[2], terminal[3] * factor / TOUCHPAD_SCROLL)
+  end
+end
+
+o.touchpad_scroll(TOUCHPAD_SCROLL)

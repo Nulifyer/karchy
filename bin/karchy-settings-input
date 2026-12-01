@@ -17,6 +17,9 @@
 #                          numlock, naturalScroll, touchpadNaturalScroll,
 #                          tapToClick, clickfinger, disableWhileTyping (true/false)
 #                          sensitivity (-1 to 1), accelProfile (adaptive, flat)
+#                          touchpadScrollFactor (0.1 to 1.5; karchy's is 0.4):
+#                          how far two fingers scroll, in every app; the
+#                          terminals' own rates keep their ratio to it
 #   reset <setting>        Back to karchy's default (all: every setting)
 
 set -euo pipefail
@@ -37,6 +40,7 @@ declare -A OPTION=(
   [tapToClick]="input:touchpad:tap-to-click bool"
   [clickfinger]="input:touchpad:clickfinger_behavior bool"
   [disableWhileTyping]="input:touchpad:disable_while_typing bool"
+  [touchpadScrollFactor]="input:touchpad:scroll_factor float"
 )
 
 declare -A COMPOSE_OPTION=(
@@ -76,7 +80,7 @@ effective() {
       esac
       ;;
     accelProfile) jq -n --arg v "$raw" 'if $v == "" or $v == "[[EMPTY]]" then "adaptive" else $v end' ;;
-    sensitivity | repeatRate | repeatDelay) echo "${raw:-0}" ;;
+    sensitivity | repeatRate | repeatDelay | touchpadScrollFactor) echo "${raw:-0}" ;;
     *) [[ $raw == "true" ]] && echo true || echo false ;;
   esac
 }
@@ -97,7 +101,7 @@ lua_value() {
 }
 
 write_files() {
-  local config="$1" config_tmp hypr_tmp setting value option key touchpad_lines="" input_lines=""
+  local config="$1" config_tmp hypr_tmp setting value option key touchpad_lines="" input_lines="" scroll_line=""
   mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$HYPR_FILE")"
   config_tmp=$(mktemp "$(dirname "$CONFIG_FILE")/.input.json.XXXXXX")
   hypr_tmp=$(mktemp "$(dirname "$HYPR_FILE")/.input.lua.XXXXXX")
@@ -114,6 +118,13 @@ write_files() {
     if [[ $setting == "compose" ]]; then
       value=$(jq -n --arg v "${COMPOSE_OPTION[$(jq -r . <<<"$value")]}" '$v')
       input_lines+="    kb_options = require(\"default.hypr.keyboard\").xkb($(lua_value "$value")).options,"$'\n'
+      continue
+    fi
+    # A terminal's own scroll_touchpad rule replaces the touchpad's factor, so
+    # karchy's function sets the factor and those rules together
+    # (default/hypr/input.lua).
+    if [[ $setting == "touchpadScrollFactor" ]]; then
+      scroll_line="o.touchpad_scroll($(lua_value "$value"))"
       continue
     fi
     case "$option" in
@@ -139,6 +150,7 @@ write_files() {
       echo "  },"
       echo "})"
     fi
+    [[ -z $scroll_line ]] || echo "$scroll_line"
   } >"$hypr_tmp"
 
   chmod 644 "$config_tmp" "$hypr_tmp"
@@ -172,6 +184,11 @@ set_value() {
       ;;
     sensitivity)
       [[ $value =~ ^-?(0(\.[0-9]+)?|1(\.0+)?)$ ]] || usage
+      json=$value
+      ;;
+    touchpadScrollFactor)
+      [[ $value =~ ^[01](\.[0-9]+)?$ ]] || usage
+      jq -en --argjson v "$value" '$v >= 0.1 and $v <= 1.5' >/dev/null || usage
       json=$value
       ;;
     *)
