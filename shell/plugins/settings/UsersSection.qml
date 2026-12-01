@@ -336,24 +336,17 @@ ColumnLayout {
       Item { visible: root.wide && root.passwordError !== ""; implicitWidth: 1; implicitHeight: 1 }
       FieldError { text: root.passwordError }
 
-      SettingsLabel { text: "Role" }
-      ButtonGroup {
-        options: [{ value: "standard", label: "Standard" }, { value: "admin", label: "Administrator" }]
-        value: root.addRole
-        onChanged: function(value) { root.addRole = value }
-      }
-      Item { visible: root.wide; implicitWidth: 1; implicitHeight: 1 }
-      Text {
+      // The same switch as on each account's row (D-218), with what the
+      // choice means under it.
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
         Layout.fillWidth: true
-        Layout.maximumWidth: Style.space(460)
-        textFormat: Text.PlainText
-        text: root.addRole === "admin"
+        label: "Administrator"
+        note: root.addRole === "admin"
           ? "Can change system settings, install software and manage accounts."
           : "Uses the computer and their own files; system changes need an administrator's password."
-        color: Commons.Color.textSecondary
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        wrapMode: Text.Wrap
+        checked: root.addRole === "admin"
+        onToggled: root.addRole = checked ? "standard" : "admin"
       }
     }
 
