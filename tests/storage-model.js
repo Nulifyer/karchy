@@ -286,8 +286,52 @@ eq(M.cleanupOutcome("cancelled\n"), { cancelled: true, freed: 0, failures: [], t
 // The snapshots' line: how many, and what they hold once it was measured.
 const noon = new Date(2026, 10, 29, 12, 0).getTime(), measuredAt = new Date(2026, 10, 29, 4, 12).getTime() / 1000
 eq(M.snapshotsLine(null, null, null, noon), ""); eq(M.snapshotsLine([], null, null, noon), "")
-eq(M.snapshotsLine([{}, {}, { type: "post" }], null, null, noon), "2 restore points, taken before updates and app changes. Measure now, under the system disk, counts what they hold.")
+eq(M.snapshotsLine([{}, {}, { type: "post" }], null, null, noon), "Measure now, under the system disk, counts the space they hold.")
 eq(M.snapshotsLine([{ type: "post" }], null, null, noon), "")
 eq(M.snapshotsLine([{}], { referenced: 9, uncompressed: 9, disk: 9, snapshots: 2.1e9 }, measuredAt, noon),
-  "1 restore point, taken before updates and app changes. 2.1 GB is held only by snapshots (measured today at 04:12).")
+  "2.1 GB is held only by snapshots (measured today at 04:12).")
+
+// Restore points (D-223). The list of `karchy-snapshot-list --json`, or null
+// when the session may not ask or the answer is no list.
+const taken = (y, mo, d, h, mi) => new Date(y, mo, d, h, mi).getTime() / 1000
+const listed = { restorePoints: [
+  { number: 52, date: taken(2026, 10, 29, 9, 5), description: "Before editing /etc/fstab", important: true, kind: "manual" },
+  { number: 51, date: taken(2026, 10, 28, 21, 40), description: "Before installing Blender, Krita", important: false, kind: "apps" },
+  { number: 49, date: taken(2026, 10, 12, 4, 12), description: "Before update: karchy 0.1.0rc22", important: true, kind: "update" },
+  { number: 47, date: taken(2025, 11, 30, 23, 59), description: "pacman -S htop", important: false, kind: "package" },
+  { number: 46, date: taken(2025, 11, 1, 8, 0), description: "Before update: karchy 0.1.0rc20", important: true, kind: "update" },
+  { number: 44, date: taken(2025, 10, 2, 8, 0), description: "Before update: karchy 0.1.0rc19", important: true, kind: "new" }] }
+eq(M.restorePoints(JSON.stringify(listed)).length, 6); eq(M.restorePoints('{"restorePoints":[]}'), [])
+eq(M.restorePoints('{"restorePoints":null}'), null); eq(M.restorePoints(""), null); eq(M.restorePoints("[]"), null)
+// The rows: the newest five unless all are asked for; the date as a person
+// says it, the year only when it is another one; a kind it doesn't know has
+// no word.
+let points = M.restorePointRows(listed.restorePoints, noon, false)
+eq(points.length, 5); eq(M.restorePointsShown, 5)
+eq(points.map(r => r.date), ["Today 09:05", "Yesterday 21:40", "12 Nov 04:12", "30 Dec 2025", "1 Dec 2025"])
+eq(points.map(r => r.kind), ["Manual", "Apps", "Update", "Package change", "Update"])
+eq(points[0], { number: 52, date: "Today 09:05", description: "Before editing /etc/fstab", kind: "Manual" })
+points = M.restorePointRows(listed.restorePoints, noon, true)
+eq(points.length, 6); eq(points[5].kind, "")
+eq(M.restorePointRows(null, noon, true), []); eq(M.restorePointRows([null, { number: 1, date: 0 }], noon, true)[0].date, "")
+// The description as karchy-snapshot-create makes it, and the line that
+// says so while it is typed.
+eq(M.restorePointName("editing /etc/fstab"), "Before editing /etc/fstab")
+eq(M.restorePointName("  before the NVIDIA driver change "), "Before the NVIDIA driver change")
+eq(M.restorePointName("Beforehand"), "Before Beforehand"); eq(M.restorePointName("   "), ""); eq(M.restorePointName(null), "")
+eq(M.restorePointHint(""), "Say what you are about to change. The date and time are added automatically.")
+eq(M.restorePointHint("new kernel"), "Listed as “Before new kernel”, with the date and time.")
+// The check: its own sentence for a refusal, never silence for a failure.
+eq(M.restorePointRefusal(0, ""), ""); eq(M.restorePointRefusal(65, "Use a shorter description.\n"), "Use a shorter description.")
+eq(M.restorePointRefusal(127, ""), "The description could not be checked.")
+// How creating ended: made, the prompt closed (nothing to say), refused,
+// failed with the command's last line.
+eq(M.restorePointOutcome(0, '{"number":53,"description":"Before editing /etc/fstab"}\n', "Creating a restore point…\n"),
+  { state: "created", text: "The restore point “Before editing /etc/fstab” was created." })
+eq(M.restorePointOutcome(0, "", ""), { state: "created", text: "The restore point was created." })
+eq(M.restorePointOutcome(130, "", "Cancelled: no restore point was made.\n"), { state: "cancelled", text: "" })
+eq(M.restorePointOutcome(65, "", "Use a description of one line.\n"), { state: "refused", text: "Use a description of one line." })
+eq(M.restorePointOutcome(1, "", "Creating a restore point: \"Before x\". An administrator's password is asked for.\nThe password wasn't accepted: no restore point was made.\n"),
+  { state: "failed", text: "The password wasn't accepted: no restore point was made." })
+eq(M.restorePointOutcome(1, "", ""), { state: "failed", text: "No restore point was made." })
 console.log("storage model ok")

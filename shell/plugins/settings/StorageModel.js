@@ -638,21 +638,100 @@ function cleanupOutcome(text) {
     kind: failures.length > 0 ? "error" : "info" }
 }
 
-// The line about the system's restore points under the cleanup rows, which
-// are never removed here: how many there are (`karchy-settings-storage
-// snapshots` without the "post" ones snap-pac takes after a change, as the
-// boot menu lists them, D-223; null when it may not be asked) and what only
-// snapshots hold, when "Measure now" counted it for the system disk
-// (`measured`, with its time). "" when there are none to speak of.
+// The line under the list of restore points (`karchy-snapshot-list`'s,
+// D-223; null when it may not be asked): what only snapshots hold, when
+// "Measure now" counted it for the system disk (`measured`, with its time),
+// or where that is counted. "" when there are none to speak of.
 function snapshotsLine(list, measured, measuredAt, nowMs) {
   if (!Array.isArray(list)) return ""
   var points = list.filter(function(s) { return !s || s.type !== "post" }).length
   if (points === 0) return ""
-  var text = plural(points, "restore point") + ", taken before updates and app changes"
   var held = figures(measured)
   if (held && held.snapshots !== null && measuredAt)
-    return text + ". " + bytes(held.snapshots) + " is held only by snapshots (measured " + when(measuredAt, nowMs) + ")."
-  return text + ". Measure now, under the system disk, counts what they hold."
+    return bytes(held.snapshots) + " is held only by snapshots (measured " + when(measuredAt, nowMs) + ")."
+  return "Measure now, under the system disk, counts the space they hold."
+}
+
+// What `karchy-snapshot-list --json` printed, as the list of restore points
+// (newest first), or null when it said none can be listed in this session.
+function restorePoints(text) {
+  var data
+  try { data = JSON.parse(text) } catch (e) { return null }
+  return data && Array.isArray(data.restorePoints) ? data.restorePoints : null
+}
+
+// The description a restore point gets for what was typed, as
+// karchy-snapshot-create makes it: "Before " in front unless it is there.
+// "" for nothing typed (the page makes none without a description).
+function restorePointName(typed) {
+  var text = String(typed || "").trim()
+  if (text === "") return ""
+  if (/^before /i.test(text)) return "B" + text.slice(1)
+  return "Before " + text
+}
+
+// The line under the description box: what the boot menu will call it.
+function restorePointHint(typed) {
+  var name = restorePointName(typed)
+  if (name === "") return "Say what you are about to change. The date and time are added automatically."
+  return "Listed as “" + name + "”, with the date and time."
+}
+
+// "Today 04:12", "Yesterday 04:12", "12 Nov 04:12", and "12 Nov 2025" for
+// another year: a restore point's date in the list.
+function restorePointDate(seconds, nowMs) {
+  var then = new Date(Number(seconds) * 1000)
+  var now = new Date(nowMs)
+  if (!isFinite(then.getTime()) || Number(seconds) <= 0) return ""
+  var day = function(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
+  var days = Math.round((day(now) - day(then)) / 86400000)
+  if (days === 0) return "Today " + clock(then)
+  if (days === 1) return "Yesterday " + clock(then)
+  var date = then.getDate() + " " + months[then.getMonth()]
+  return then.getFullYear() === now.getFullYear() ? date + " " + clock(then) : date + " " + then.getFullYear()
+}
+
+var restorePointKinds = { update: "Update", apps: "Apps", manual: "Manual", "package": "Package change" }
+
+// The list's rows, newest first: { number, date, description, kind }. All of
+// them when `all`, else the newest `restorePointsShown`.
+var restorePointsShown = 5
+function restorePointRows(points, nowMs, all) {
+  if (!Array.isArray(points)) return []
+  var rows = points.filter(function(p) { return p && typeof p === "object" }).map(function(p) {
+    return { number: Number(p.number), date: restorePointDate(p.date, nowMs),
+      description: String(p.description || ""), kind: restorePointKinds[p.kind] || "" }
+  })
+  return all ? rows : rows.slice(0, restorePointsShown)
+}
+
+// How `restore-point check` judged the description: "" when it may be used,
+// else the sentence to show under the box.
+function restorePointRefusal(exitCode, stderr) {
+  if (exitCode === 0) return ""
+  var said = lastLine(stderr)
+  if (exitCode === 65 && said !== "") return said
+  return said !== "" ? said : "The description could not be checked."
+}
+
+function lastLine(text) {
+  var lines = String(text || "").split("\n").map(function(l) { return l.trim() }).filter(function(l) { return l !== "" })
+  return lines.length > 0 ? lines[lines.length - 1] : ""
+}
+
+// How `karchy-snapshot-create --json` ended, as the page says it:
+//   { state: "created" | "cancelled" | "refused" | "failed", text }
+// A closed password prompt (130) says nothing: nothing happened. A refused
+// description (65) is shown under the box; a failure above it.
+function restorePointOutcome(exitCode, stdout, stderr) {
+  if (exitCode === 130) return { state: "cancelled", text: "" }
+  var said = lastLine(stderr)
+  if (exitCode === 65) return { state: "refused", text: said !== "" ? said : "That description can't be used." }
+  if (exitCode !== 0) return { state: "failed", text: said !== "" ? said : "No restore point was made." }
+  var made
+  try { made = JSON.parse(stdout) } catch (e) { made = null }
+  var name = made && made.description ? " “" + made.description + "”" : ""
+  return { state: "created", text: "The restore point" + name + " was created." }
 }
 
 if (typeof module !== "undefined") {
@@ -666,6 +745,9 @@ if (typeof module !== "undefined") {
     partitionKind: partitionKind, subvolumeRows: subvolumeRows, subvolumeSummary: subvolumeSummary,
     opensAsPlace: opensAsPlace, places: places, placeAction: placeAction, plural: plural,
     cleanupItems: cleanupItems, cleanupRows: cleanupRows, cleanupTotal: cleanupTotal, cleanupLabel: cleanupLabel,
-    cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome, snapshotsLine: snapshotsLine
+    cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome, snapshotsLine: snapshotsLine,
+    restorePoints: restorePoints, restorePointName: restorePointName, restorePointHint: restorePointHint,
+    restorePointDate: restorePointDate, restorePointRows: restorePointRows, restorePointsShown: restorePointsShown,
+    restorePointRefusal: restorePointRefusal, restorePointOutcome: restorePointOutcome
   }
 }

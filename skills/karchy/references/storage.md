@@ -42,7 +42,13 @@ Settings › Storage has "Cleanup recommendations": four rows with a size and a 
 - `orphans=` takes exactly the names `scan` listed. A different list is refused and nothing is removed. Packages karchy is made of are never listed. Show the user the names before you remove them.
 - `trash` empties the Trash for good. Ask the user first.
 - `temp` removes what is in `~/.cache`, except what a running program has open, karchy's own folders, and anything holding a socket. Apps make these files again.
-- Snapshots are never removed by a clean. The page only says how many there are and what they hold once "Measure now" has counted it.
+- Snapshots are never removed by a clean.
+
+## Restore points on the page
+
+- Settings › Storage › Restore points lists the system's restore points, newest first (`karchy snapshot list --json`): date, description, and Update, Apps, Manual or Package change. It shows the newest five; "Show all" shows the rest. Under the list it says what snapshots hold once "Measure now" has counted it.
+- "Create restore point…" asks for a description and makes an important restore point after an administrator's password, as `karchy snapshot create "<description>"` does. "Before" is put in front of the description, and the page says how it will be listed while the user types.
+- The page restores nothing. To go back to a restore point the user restarts and picks it under `Snapshots` in the boot menu; an update is gone back to from "Update history". Read `snapshots.md`.
 
 ## bees (background deduplication)
 

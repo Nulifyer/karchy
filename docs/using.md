@@ -176,7 +176,7 @@ karchy treats a network as untrusted until you mark it as trusted in **Settings 
 
 ## Snapshots
 
-karchy takes a restore point, a snapshot of the system, before every update and every change Quick install makes. Before a big change of your own, make one with `karchy snapshot create "what you are about to change"`; `karchy snapshot list` lists them. The boot menu lists them under **Snapshots** by date and description, and you can start any of them and make it permanent. The newest 5 restore points of updates and of your own are always kept, and up to 10 while the disk has room. Your home folder is not part of a snapshot, so your files stay as they are.
+karchy takes a restore point, a snapshot of the system, before every update and every change Quick install makes. Before a big change of your own, make one in **Settings › Storage › Restore points** with **Create restore point…**, which also lists them, or with `karchy snapshot create "what you are about to change"`; `karchy snapshot list` lists them. The boot menu lists them under **Snapshots** by date and description, and you can start any of them and make it permanent. The newest 5 restore points of updates and of your own are always kept, and up to 10 while the disk has room. Your home folder is not part of a snapshot, so your files stay as they are.
 
 [When karchy does not boot](recovery.md) explains how to use them, and what else to do when something goes wrong.
 

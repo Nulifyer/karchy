@@ -36,6 +36,7 @@ karchy snapshot create "<what you are about to change>"
 - It takes an important snapshot named `Before <what you are about to change>` ("Before" is added when the text doesn't start with it) and prints its number. `--json` prints `{"number": …, "description": …}`.
 - It asks for an administrator's password every time, through polkit (`pkexec /usr/lib/karchy/restore-point`). On the desktop the prompt is the shell's dialog, not your terminal: tell the user to look for it. Over SSH, pkexec asks in the terminal. Exit status 130 means the user closed the prompt; nothing was made.
 - Write a description the user will recognize in the boot menu, at most 120 bytes on one line.
+- The user can make the same restore point in Settings › Storage › Restore points with "Create restore point…", and sees the list there.
 - Confirm with `karchy snapshot list` that it is there before you start the change. Tell the user its number and description.
 - Without a session that can answer polkit, the same restore point by sudo: `sudo /usr/lib/karchy/restore-point create "Before <change>"`.
 

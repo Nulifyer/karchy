@@ -18,8 +18,11 @@ import "StorageModel.js" as Model
 //                        package cache, temporary files (~/.cache), the
 //                        Trash and packages nothing needs any more, through
 //                        karchy-storage-cleanup. Measured when the page
-//                        opens. Snapshots are only counted here; the Updates
-//                        window's history is where one is gone back to.
+//                        opens.
+//   Restore points       the system's restore points, newest first, and
+//                        "Create restore point…" (StorageRestorePoints,
+//                        D-223). Going back to one is the boot menu's; an
+//                        update is gone back to from the Updates window.
 //   the overview         a tile for each place files are opened from: the
 //                        system, the other volumes, USB drives and kept
 //                        shares, each with its name, how full it is now and
@@ -58,7 +61,7 @@ ColumnLayout {
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
-  readonly property bool actionRunning: actionProc.running || cleanProc.running
+  readonly property bool actionRunning: actionProc.running || cleanProc.running || restorePoints.running
   // Labels beside their controls where the page has room, above them where
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
@@ -107,8 +110,6 @@ ColumnLayout {
   readonly property bool cleaning: cleanProc.running
   property var cleanupNote: null
   property bool orphansOpen: false
-  // karchy-settings-storage snapshots: the system's snapshots, or null.
-  property var snapshots: null
   // The system disk's measurement, for what the snapshots hold.
   readonly property var systemMeasured: {
     for (var name in root.diskMap) {
@@ -131,7 +132,7 @@ ColumnLayout {
     subvolumesQuery.request()
     sharesQuery.request()
     beesQuery.request()
-    snapshotsQuery.request()
+    restorePoints.refresh()
     root.scanCleanup()
   }
 
@@ -336,11 +337,6 @@ ColumnLayout {
   // say so, and the rest of the page doesn't wait for it.
   Query { id: sharesQuery; command: ["karchy-settings-storage", "shares"]; onResult: function(text) { root.loadShares(text) } }
   Query { id: beesQuery; command: ["karchy-settings-storage", "bees"]; onResult: function(text) { root.loadBees(text) } }
-  Query {
-    id: snapshotsQuery
-    command: ["karchy-settings-storage", "snapshots"]
-    onResult: function(text) { try { root.snapshots = JSON.parse(text) } catch (e) {} }
-  }
 
   // Each row's figures land as they are counted: ~/.cache is walked, which
   // can take a while, and the others don't wait for it.
@@ -818,25 +814,11 @@ ColumnLayout {
     }
   }
 
-  // Snapshots are not removed here: karchy keeps the newest few by itself,
-  // and an update is gone back to from the Updates window's history.
-  RowLayout {
-    visible: snapshotsNote.text !== ""
-    Layout.fillWidth: true
-    spacing: Style.spacing.lg
-    Note {
-      id: snapshotsNote
-      font.pixelSize: Style.font.bodySmall
-      text: Model.snapshotsLine(root.snapshots, root.systemMeasured, root.measurement.time, root.nowMs)
-    }
-    Button {
-      focusable: true
-      bordered: true
-      Layout.alignment: Qt.AlignTop
-      text: "Update history"
-      accessibleName: "Open the update history, where a snapshot is gone back to"
-      onClicked: Quickshell.execDetached(["karchy-updates", "history"])
-    }
+  SettingsHeader { text: "Restore points" }
+
+  StorageRestorePoints {
+    id: restorePoints
+    page: root
   }
 
   SettingsHeader { text: "Disks" }
