@@ -1,0 +1,358 @@
+--- a/main.cpp
++++ b/main.cpp
+@@ -38,6 +38,9 @@
+   auto bar = makeShared<COmarchyFloatingHyprBar>(window);
+   g_pOmarchyFloatingGlobalState->bars.emplace_back(bar);
+   bar->m_self = bar;
++  // karchy: a window that draws its own title bar must not open with room
++  // set aside for this one.
++  bar->updateRules();
+   HyprlandAPI::addWindowDecoration(OMARCHY_FLOATING_PHANDLE, window, std::move(bar));
+ }
+ 
+@@ -67,7 +70,7 @@
+ 
+ int newOmarchyFloatingLuaButton(lua_State *L) {
+   if (!lua_istable(L, 1))
+-    return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon, action }");
++    return Config::Lua::Bindings::Internal::configError(L, "add_button: expected a table { bg_color, fg_color, size, icon or shape, action }");
+ 
+   SOmarchyFloatingHyprButton button;
+ 
+@@ -112,12 +115,28 @@
+   {
+     Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
+ 
++    lua_getfield(L, 1, "shape");
++
++    if (!lua_isnil(L, -1)) {
++      if (!lua_isstring(L, -1))
++        return Config::Lua::Bindings::Internal::configError(L, "add_button: shape must be a string");
++
++      button.shape = lua_tostring(L, -1);
++      if (button.shape != "minimize" && button.shape != "maximize" && button.shape != "close")
++        return Config::Lua::Bindings::Internal::configError(L, "add_button: shape must be minimize, maximize or close");
++    }
++  }
++
++  {
++    Hyprutils::Utils::CScopeGuard x([L] { lua_pop(L, 1); });
++
+     lua_getfield(L, 1, "icon");
+ 
+-    if (!lua_isstring(L, -1))
++    // A button with a shape needs no icon.
++    if (lua_isstring(L, -1))
++      button.icon = lua_tostring(L, -1);
++    else if (button.shape.empty())
+       return Config::Lua::Bindings::Internal::configError(L, "add_button: icon must be a string");
+-
+-    button.icon = lua_tostring(L, -1);
+   }
+ 
+   {
+@@ -201,6 +220,16 @@
+   g_pOmarchyFloatingGlobalState->config.workspaceTag =
+       makeShared<Config::Values::CStringValue>("plugin:hyprbars:workspace_tag", "Restrict bars to windows with this tag", "");
+ 
++  g_pOmarchyFloatingGlobalState->config.ownTitlebarTag = makeShared<Config::Values::CStringValue>(
++      "plugin:hyprbars:own_titlebar_tag", "Tag given to windows that draw their own title bar and so get no bar", "");
++  g_pOmarchyFloatingGlobalState->config.onClientMinimize = makeShared<Config::Values::CStringValue>(
++      "plugin:hyprbars:on_client_minimize", "Action to execute when a window that draws its own title bar asks to be minimized", "");
++  g_pOmarchyFloatingGlobalState->config.onClientMaximize = makeShared<Config::Values::CStringValue>(
++      "plugin:hyprbars:on_client_maximize", "Action to execute when a window that draws its own title bar asks to be maximized or restored", "");
++
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.ownTitlebarTag);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMinimize);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMaximize);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.barColor);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.textColor);
+   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.inactiveBarColor);
+--- a/barDeco.cpp
++++ b/barDeco.cpp
+@@ -1,6 +1,24 @@
++// karchy: which window asked for which decoration mode is kept in private
++// members of Hyprland's two decoration protocols. Their own includes come
++// first, so only the two classes are opened.
++#include <unordered_map>
++#include <vector>
++#include <hyprland/src/protocols/WaylandProtocol.hpp>
++#include <hyprland/protocols/xdg-decoration-unstable-v1.hpp>
++#include <hyprland/protocols/kde-server-decoration.hpp>
++#define private public
++#include <hyprland/src/protocols/XDGDecoration.hpp>
++#include <hyprland/src/protocols/ServerDecorationKDE.hpp>
++#undef private
++
+ #include "barDeco.hpp"
+ 
+ #include <hyprland/src/Compositor.hpp>
++#include <hyprland/src/protocols/XDGShell.hpp>
++#include <hyprland/src/protocols/core/Compositor.hpp>
++#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
++#include <cairo/cairo.h>
++#include <cmath>
+ #include <hyprland/src/desktop/state/FocusState.hpp>
+ #include <hyprland/src/desktop/state/WindowState.hpp>
+ #include <hyprland/src/desktop/state/LayerState.hpp>
+@@ -68,6 +86,59 @@
+   Animation::mgr()->createAnimation(configColor(g_pOmarchyFloatingGlobalState->config.barColor->value()), m_cRealBarColor,
+                                     Config::animationTree()->getAnimationPropertyConfig("border"), pWindow, AVARDAMAGE_NONE);
+   m_cRealBarColor->setUpdateCallback([&](auto) { damageEntire(); });
++
++  m_pStateRequestCallback = pWindow->backend().m_events.stateRequest.listen([&](const Desktop::View::SBackendStateRequest &request) { onStateRequest(request); });
++}
++
++// karchy: a window that draws its own title bar gets none from here, as on
++// Windows. A Wayland client says which it wants: client-side through
++// xdg-decoration or KDE's server-decoration, or, by xdg-decoration's own rule,
++// by never asking ("clients continue to self-decorate as they see fit"). GTK
++// header bars, Chromium's and Electron's own frame and Firefox's tab strip
++// arrive one of those ways. An X11 window is taken to want a bar.
++bool COmarchyFloatingHyprBar::clientDrawsTitlebar() {
++  const auto PWINDOW = m_pWindow.lock();
++  if (!PWINDOW || PWINDOW->backend().isX11())
++    return false;
++
++  if (PROTO::xdgDecoration) {
++    for (const auto &[toplevel, deco] : PROTO::xdgDecoration->m_decorations) {
++      const auto TOPLEVEL = CXDGToplevelResource::fromResource(toplevel);
++      if (TOPLEVEL && TOPLEVEL->m_window == PWINDOW)
++        return deco->mostRecentlyRequested == ZXDG_TOPLEVEL_DECORATION_V1_MODE_CLIENT_SIDE;
++    }
++  }
++
++  if (PROTO::serverDecorationKDE) {
++    const auto SURFACE = PWINDOW->backend().surface();
++    for (const auto &deco : PROTO::serverDecorationKDE->m_decos) {
++      if (SURFACE && deco->m_surf == SURFACE)
++        return deco->m_mostRecentlyRequested == ORG_KDE_KWIN_SERVER_DECORATION_MODE_CLIENT;
++    }
++  }
++
++  return true;
++}
++
++// karchy: Hyprland drops a client's minimize request and karchy's config
++// suppresses its maximize request, so the buttons of a title bar the window
++// draws itself would do nothing. They run the same actions as the bar's own.
++void COmarchyFloatingHyprBar::onStateRequest(const Desktop::View::SBackendStateRequest &request) {
++  const auto PWINDOW = m_pWindow.lock();
++  if (!m_ownTitlebar || !validMapped(PWINDOW) || !g_pOmarchyFloatingGlobalState->config.enabled->value())
++    return;
++
++  const auto workspaceTag = g_pOmarchyFloatingGlobalState->config.workspaceTag->value();
++  if (!workspaceTag.empty() && (!PWINDOW->isFloating() || !PWINDOW->m_ruleApplicator->m_tagKeeper.isTagged(workspaceTag)))
++    return;
++
++  const auto ONMINIMIZE = g_pOmarchyFloatingGlobalState->config.onClientMinimize->value();
++  const auto ONMAXIMIZE = g_pOmarchyFloatingGlobalState->config.onClientMaximize->value();
++
++  if (request.minimized.value_or(false) && !ONMINIMIZE.empty())
++    Config::Supplementary::executor()->spawn(windowCommand(ONMINIMIZE, PWINDOW));
++  else if (request.maximized.has_value() && !ONMAXIMIZE.empty())
++    Config::Supplementary::executor()->spawn(windowCommand(ONMAXIMIZE, PWINDOW));
+ }
+ 
+ COmarchyFloatingHyprBar::~COmarchyFloatingHyprBar() { std::erase(g_pOmarchyFloatingGlobalState->bars, m_self); }
+@@ -499,6 +570,64 @@
+   }
+ }
+ 
++// karchy: the caption glyphs as one set, the way Windows draws its own: each
++// fills the same square (half the button), in lines of one width that sit on
++// whole pixels, so the three are the same size and on one line at any scale.
++// A font's "−", "□" and "×" are three unrelated characters, each with its own
++// size and height.
++SP<Render::ITexture> COmarchyFloatingHyprBar::renderButtonShape(const SOmarchyFloatingHyprButton &button, const CHyprColor &color, const float scale,
++                                                                 const bool restore) {
++  const int SIZE = std::max(1, static_cast<int>(std::round(button.size * scale)));
++  const int LINE = std::max(1, static_cast<int>(std::round(scale)));
++  // The glyph and the button share their parity, so the glyph is centered to
++  // the pixel.
++  int glyph = std::max(LINE * 4, static_cast<int>(std::round(button.size * scale / 2.0)));
++  if ((SIZE - glyph) % 2 != 0)
++    glyph += 1;
++  const double X = (SIZE - glyph) / 2;
++  const double Y = X;
++  const double HALF = LINE / 2.0;
++
++  const auto CAIROSURFACE = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, SIZE, SIZE);
++  const auto CAIRO = cairo_create(CAIROSURFACE);
++
++  cairo_set_source_rgba(CAIRO, color.r, color.g, color.b, color.a);
++  cairo_set_line_width(CAIRO, LINE);
++  cairo_set_line_cap(CAIRO, CAIRO_LINE_CAP_BUTT);
++  cairo_set_line_join(CAIRO, CAIRO_LINE_JOIN_MITER);
++
++  if (button.shape == "minimize") {
++    cairo_rectangle(CAIRO, X, Y + (glyph - LINE) / 2, glyph, LINE);
++    cairo_fill(CAIRO);
++  } else if (button.shape == "maximize" && !restore) {
++    cairo_rectangle(CAIRO, X + HALF, Y + HALF, glyph - LINE, glyph - LINE);
++    cairo_stroke(CAIRO);
++  } else if (button.shape == "maximize") {
++    // The window in front, and the top and right edges of the one behind it.
++    const int BACK = std::max(LINE + 1, static_cast<int>(std::round(glyph * 0.2)));
++    cairo_rectangle(CAIRO, X + HALF, Y + BACK + HALF, glyph - BACK - LINE, glyph - BACK - LINE);
++    cairo_stroke(CAIRO);
++    cairo_move_to(CAIRO, X + BACK, Y + HALF);
++    cairo_line_to(CAIRO, X + glyph - HALF, Y + HALF);
++    cairo_line_to(CAIRO, X + glyph - HALF, Y + glyph - BACK);
++    cairo_stroke(CAIRO);
++  } else {
++    // Diagonals look thinner than upright lines of the same width.
++    cairo_set_line_width(CAIRO, LINE * 1.2);
++    cairo_move_to(CAIRO, X + HALF, Y + HALF);
++    cairo_line_to(CAIRO, X + glyph - HALF, Y + glyph - HALF);
++    cairo_move_to(CAIRO, X + glyph - HALF, Y + HALF);
++    cairo_line_to(CAIRO, X + HALF, Y + glyph - HALF);
++    cairo_stroke(CAIRO);
++  }
++
++  cairo_surface_flush(CAIROSURFACE);
++  auto tex = g_pHyprRenderer->createTexture(CAIROSURFACE);
++  cairo_destroy(CAIRO);
++  cairo_surface_destroy(CAIROSURFACE);
++  return tex;
++}
++
+ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx, CBox *barBox, const float scale, const float a) {
+   const auto HEIGHT = g_pOmarchyFloatingGlobalState->config.barHeight->value();
+   const auto BARBUTTONPADDING = g_pOmarchyFloatingGlobalState->config.barButtonPadding->value();
+@@ -525,12 +654,16 @@
+     bool hovering = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
+     noScaleOffset += BARBUTTONPADDING + button.size;
+ 
+-    auto &iconTex = button.iconTex[static_cast<int>(std::round(scale * 100))];
+-    if ((!iconTex || iconTex->m_texID == 0) && !button.icon.empty()) {
++    const bool RESTORE = button.shape == "maximize" && Fullscreen::controller()->isFullscreen(m_pWindow.lock(), Fullscreen::FSMODE_MAXIMIZED);
++    auto &iconTex = button.iconTex[static_cast<int>(std::round(scale * 100)) * 2 + (RESTORE ? 1 : 0)];
++    if ((!iconTex || iconTex->m_texID == 0) && (!button.icon.empty() || !button.shape.empty())) {
+       // render icon
+       auto fgcol = button.userfg ? button.fgcol : (button.bgcol.r + button.bgcol.g + button.bgcol.b < 1) ? CHyprColor(0xFFFFFFFF) : CHyprColor(0xFF000000);
+ 
+-      iconTex = g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.62 * scale), false, "sans", scaledButtonSize);
++      if (!button.shape.empty())
++        iconTex = renderButtonShape(button, fgcol, scale, RESTORE);
++      else
++        iconTex = g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.62 * scale), false, "sans", scaledButtonSize);
+     }
+ 
+     if (!iconTex || iconTex->m_texID == 0)
+@@ -563,6 +696,22 @@
+     g_pDecorationPositioner->repositionDeco(this);
+   }
+ 
++  // karchy: a client can change what it asks for while it runs (Firefox's
++  // "Title bar" setting), and nothing announces that. A window draws again
++  // when it does, so the answer is compared here, and the change is made
++  // outside the render pass.
++  if (validMapped(m_pWindow) && ENABLED && !m_rulesUpdateQueued && m_lastClientDrawsTitlebar != clientDrawsTitlebar()) {
++    m_rulesUpdateQueued = true;
++    g_pEventLoopManager->doLater([self = m_self] {
++      const auto BAR = self.lock();
++      if (!BAR)
++        return;
++      BAR->m_rulesUpdateQueued = false;
++      BAR->updateRules();
++      BAR->damageEntire();
++    });
++  }
++
+   if (m_hidden || !validMapped(m_pWindow) || !ENABLED)
+     return;
+ 
+@@ -801,8 +950,24 @@
+   m_bForcedTitleColor = std::nullopt;
+   m_hidden = false;
+ 
++  // karchy: a hyprbars:no_bar rule decides either way (false keeps the bar on
++  // a window that asks for none and draws none); without one, what the client
++  // asked for does.
++  m_lastClientDrawsTitlebar = clientDrawsTitlebar();
++  m_ownTitlebar = *m_lastClientDrawsTitlebar;
+   if (PWINDOW->m_ruleApplicator->m_otherProps.props.contains(g_pOmarchyFloatingGlobalState->nobarRuleIdx))
+-    m_hidden = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pOmarchyFloatingGlobalState->nobarRuleIdx)->effect);
++    m_ownTitlebar = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pOmarchyFloatingGlobalState->nobarRuleIdx)->effect);
++  m_hidden = m_ownTitlebar;
++
++  // Rules and the config can read the answer as a tag. A changed tag has the
++  // rules worked out again, which comes back here with nothing left to change.
++  const auto ownTitlebarTag = g_pOmarchyFloatingGlobalState->config.ownTitlebarTag->value();
++  if (!ownTitlebarTag.empty() && PWINDOW->m_ruleApplicator->m_tagKeeper.isTagged(ownTitlebarTag) != m_ownTitlebar) {
++    if (PWINDOW->m_ruleApplicator->m_tagKeeper.applyTag((m_ownTitlebar ? "+" : "-") + ownTitlebarTag)) {
++      PWINDOW->m_ruleApplicator->propertiesChanged(Desktop::Rule::RULE_PROP_TAG);
++      PWINDOW->presentation().refreshValues();
++    }
++  }
+   const auto workspaceTag = g_pOmarchyFloatingGlobalState->config.workspaceTag->value();
+   if (!workspaceTag.empty())
+     m_hidden = m_hidden || !PWINDOW->isFloating() || !PWINDOW->m_ruleApplicator->m_tagKeeper.isTagged(workspaceTag);
+--- a/barDeco.hpp
++++ b/barDeco.hpp
+@@ -12,6 +12,7 @@
+ #include <hyprland/src/helpers/AnimatedVariable.hpp>
+ #include <hyprland/src/helpers/time/Time.hpp>
+ #include <hyprland/src/helpers/signal/Signal.hpp>
++#include <hyprland/src/desktop/view/window/WindowBackend.hpp>
+ #include "globals.hpp"
+ 
+ #define private public
+@@ -67,6 +68,10 @@
+ 
+   bool m_bWindowSizeChanged = false;
+   bool m_hidden = false;
++  // karchy: the window draws its own title bar (see clientDrawsTitlebar()).
++  bool m_ownTitlebar = false;
++  std::optional<bool> m_lastClientDrawsTitlebar;
++  bool m_rulesUpdateQueued = false;
+   bool m_bTitleColorChanged = false;
+   bool m_bLastEnabledState = false;
+   bool m_bWindowHasFocus = false;
+@@ -85,6 +90,10 @@
+   void renderBarButtonsText(Render::CRenderContext &ctx, CBox *barBox, const float scale, const float a);
+   void damageOnButtonHover();
+ 
++  bool clientDrawsTitlebar();
++  void onStateRequest(const Desktop::View::SBackendStateRequest &request);
++  SP<Render::ITexture> renderButtonShape(const SOmarchyFloatingHyprButton &button, const CHyprColor &color, const float scale, const bool restore);
++
+   bool inputIsValid();
+   void onMouseButton(Event::SCallbackInfo &info, IPointer::SButtonEvent e);
+   void onTouchDown(Event::SCallbackInfo &info, ITouch::SDownEvent e);
+@@ -107,6 +116,7 @@
+ 
+   CHyprSignalListener m_pTouchMoveCallback;
+   CHyprSignalListener m_pMouseMoveCallback;
++  CHyprSignalListener m_pStateRequestCallback;
+ 
+   std::string m_szLastTitle;
+ 
+--- a/globals.hpp
++++ b/globals.hpp
+@@ -19,8 +19,13 @@
+   CHyprColor bgcol = CHyprColor(0, 0, 0, 0);
+   float size = 10;
+   std::string icon = "";
+-  // Icon textures keyed by monitor scale x100: a window can be drawn on
+-  // monitors of different scales in the same frame.
++  // karchy: a caption glyph drawn as lines on whole pixels instead of a font's
++  // character: "minimize", "maximize" (the restore glyph while the window is
++  // maximized) or "close". Empty: `icon` is drawn as text.
++  std::string shape = "";
++  // Icon textures keyed by monitor scale x100 (x2, plus 1 for the restore
++  // glyph): a window can be drawn on monitors of different scales in the same
++  // frame.
+   std::map<int, SP<Render::ITexture>> iconTex;
+ };
+ 
+@@ -43,7 +48,7 @@
+     SP<Config::Values::CIntValue> buttonRounding;
+     SP<Config::Values::CIntValue> buttonBorderSize;
+     SP<Config::Values::CBoolValue> barBlur, barTitleEnabled, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover;
+-    SP<Config::Values::CStringValue> barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick, workspaceTag;
++    SP<Config::Values::CStringValue> barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick, workspaceTag, ownTitlebarTag, onClientMinimize, onClientMaximize;
+   } config;
+ };
+ 
