@@ -1,0 +1,696 @@
+#!/bin/bash
+
+# Retake the pictures in docs/screenshots: the three in the README and the
+# ones the docs link. Each release the desktop looks a little different, so
+# the pictures are taken by this script, from made-up data, and not by hand.
+#
+# Usage: tools/readme-shots [--name <vm>] [--out <dir>] [--no-setup] <command | shot...>
+#
+#   hardware    Give the (stopped) VM a processor and a model with generic
+#               names ("QEMU Virtual CPU", "QEMU Virtual Machine"), so the
+#               pictures show nothing of the computer the VM runs on.
+#               `tools/vm define` puts the VM's own definition back.
+#   setup       Only prepare the guest: screen, theme, name, files, apps
+#   all         Prepare the guest, then take every shot
+#   <shot>...   Prepare the guest, then take the shots named:
+#                 desktop        README: a terminal with fastfetch, btop and
+#                                Files, tiled under the bar
+#                 menu           README: the menu, searching
+#                 settings       README: Settings › About
+#                 files          Files on Drives, a USB stick just plugged in
+#                 open-dialog    an app's Open dialog, which is Files
+#                 floating       a floating workspace: karchy's title bar on a
+#                                terminal, an app with its own beside it
+#                 updates        the Updates window on its history
+#                 quick-install  the Quick install window
+#                 lock-screen    the lock screen
+#
+#   --name <vm>   the tools/vm VM to use (default: default)
+#   --out <dir>   where the pictures go (default: docs/screenshots)
+#   --no-setup    skip preparing the guest (it was prepared by an earlier run)
+#
+# A whole run, from a snapshot of the release to shoot:
+#
+#   tools/vm --name gate restore rc23     # the release, updated and shut down
+#   tools/readme-shots --name gate hardware
+#   tools/vm --name gate run --headless   # unlock the disk, wait for the desktop
+#   tools/readme-shots --name gate all
+#   tools/vm --name gate stop
+#   tools/vm --name gate restore rc23 && tools/vm --name gate define
+#
+# What the pictures show is the same on every run: the screen of a Framework
+# Laptop 13 (2256x1504 at scale 1.6), karchy's default theme, the computer
+# named "karchy", and the desktop user's home filled with a made-up project
+# (tidewatch, with fixed commit dates, so its hashes don't change), pictures
+# made from karchy's own backgrounds, and a few documents. A made-up USB stick
+# (an exFAT image labelled PHOTOS in the VM's folder) is plugged in for
+# `files`. The clock, the uptime, the versions and the update history are the
+# guest's own. One thing is staged: Settings › About is shown as a computer
+# with working graphics has it, without the warning a VM without 3D gets
+# there (see shot_settings).
+#
+# Nothing of the host may be in a picture: look at each one before committing
+# it (processor, computer and network names, accounts).
+#
+# The pictures are 2256x1504 PNGs made small without a visible change:
+# pngquant's 256-color palette where it keeps quality 90, then oxipng. The
+# host's tools when it has both, else the guest's (installed there with
+# pacman; the picture goes through the 9p share, so the VM must share this
+# checkout: `tools/vm define` from here, which `hardware` runs).
+#
+# Needs: a VM made by tools/vm with karchy installed and its desktop user
+# signed in, the guest online (pacman installs GNOME Text Editor, oxipng and
+# pngquant there), and jq and magick here. `lock-screen` types the desktop
+# user's password to get back in: KARCHY_SHOTS_PASSWORD (default: karchy-test).
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+LIBVIRT_URI=${KARCHY_VM_URI:-qemu:///system}
+VM_ROOT=${KARCHY_VM_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy-vm}
+
+VM_NAME="default"
+OUT_DIR="$ROOT/docs/screenshots"
+SETUP=true
+SHOTS=(desktop menu settings files open-dialog floating updates quick-install lock-screen)
+
+# The screen every picture is taken on, and karchy's default theme.
+SCREEN_WIDTH=2256
+SCREEN_HEIGHT=1504
+SCREEN_SCALE=1.6
+THEME=nulifyer
+HOST_NAME=karchy
+CPU_NAME="QEMU Virtual CPU"
+MACHINE_NAME="QEMU Virtual Machine"
+USB_LABEL=PHOTOS
+USB_SERIAL=readmeshots
+# The desktop user's password, to leave the lock screen again.
+PASSWORD=${KARCHY_SHOTS_PASSWORD:-karchy-test}
+
+die() {
+  echo "readme-shots: $*" >&2
+  exit 1
+}
+
+info() {
+  echo "readme-shots: $*"
+}
+
+usage() {
+  awk 'NR > 2 && /^#/ { sub(/^# ?/, ""); print; next } NR > 2 { exit }' "${BASH_SOURCE[0]}"
+}
+
+vm() {
+  "$ROOT/tools/vm" --name "$VM_NAME" "$@"
+}
+
+domain() {
+  echo "karchy-$VM_NAME"
+}
+
+virsh_() {
+  virsh -q -c "$LIBVIRT_URI" "$@"
+}
+
+# Run a script in the guest as root.
+guest() {
+  vm exec "$1"
+}
+
+# Run a script in the guest as the desktop user, inside the session.
+session() {
+  vm exec --user "$1"
+}
+
+# Run one Hyprland dispatcher in the session.
+dispatch() {
+  session "hyprctl -q dispatch '$1'"
+}
+
+# Move the pointer to a pixel of the picture without clicking. Keys go to the
+# window under it, and it is drawn in the picture.
+pointer() {
+  local x=$(($1 * 32767 / SCREEN_WIDTH)) y=$(($2 * 32767 / SCREEN_HEIGHT))
+  virsh_ qemu-monitor-command "$(domain)" \
+    "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$x}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$y}}]}}" >/dev/null
+}
+
+# Out of the way: the bottom right corner. set_screen makes Hyprland hide a
+# pointer that has not moved for a second, so no picture has one.
+park_pointer() {
+  pointer $((SCREEN_WIDTH - 1)) $((SCREEN_HEIGHT - 1))
+  sleep 1.5
+}
+
+# Wait until a window is open whose "class title" matches a regex; print its
+# address. Files and the shell's windows all have the class karchy-shell.
+wait_window() {
+  local class="$1" tries address
+  for ((tries = 0; tries < 60; tries++)); do
+    address=$(session "hyprctl clients -j | jq -r --arg c '$class' '[.[] | select(((.class + \" \" + .title) | test(\$c)) and .mapped)][0].address // empty'")
+    if [[ -n $address ]]; then
+      echo "$address"
+      return 0
+    fi
+    sleep 0.5
+  done
+  die "no window matching \"$class\" opened"
+}
+
+focus_window() {
+  dispatch "hl.dsp.focus({ window = \"address:$1\" })"
+}
+
+# An empty desktop on workspace 1: no windows, no shell windows, no
+# notifications, nothing in the notification history.
+clear_desktop() {
+  # shellcheck disable=SC2016 # expanded in the guest
+  session '
+    for plugin in karchy.menu karchy.settings karchy.updates karchy.quick-install; do
+      karchy-shell -q shell hide "$plugin"
+    done
+    hyprctl clients -j | jq -r ".[].address" | while read -r address; do
+      hyprctl -q dispatch "hl.dsp.window.close({ window = \"address:$address\" })"
+    done
+    hyprctl -q dispatch "hl.dsp.focus({ workspace = \"1\" })"
+    # The bell shows a dot while the notification history has something
+    # unseen, and only the panel can empty it: the shell reads the file when
+    # it starts.
+    karchy-shell -q notifications dismissAll
+    sleep 1
+    history=~/.local/state/karchy/notifications/history.json
+    if [[ -s $history && $(jq length "$history") != 0 ]]; then
+      rm -f "$history"
+      karchy-restart-shell >/dev/null 2>&1
+      sleep 8
+      for ((i = 0; i < 40; i++)); do
+        [[ $(karchy-shell shell ping 2>/dev/null) == ok ]] && break
+        sleep 0.5
+      done
+    fi
+    for ((i = 0; i < 40; i++)); do
+      [[ $(hyprctl clients -j | jq length) == 0 ]] && break
+      sleep 0.25
+    done
+  ' >/dev/null
+  # btop and fish take a moment to go; a window left behind would be tiled
+  # into the next picture.
+  local left
+  left=$(session 'hyprctl clients -j | jq length')
+  [[ $left == 0 ]] || die "windows are still open: $(session 'hyprctl clients -j | jq -c "[.[].class]"')"
+  park_pointer
+}
+
+# The Framework's screen. A karchy package install and a Hyprland reload put
+# the monitor back to scale 1, so this runs before every shot.
+set_screen() {
+  session "hyprctl -q eval 'hl.monitor({ output = \"Virtual-1\", mode = \"${SCREEN_WIDTH}x${SCREEN_HEIGHT}@60\", position = \"0x0\", scale = $SCREEN_SCALE })'"
+  session "hyprctl -q eval 'hl.config({ cursor = { inactive_timeout = 1 } })'"
+  local size
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    size=$(session 'hyprctl monitors -j | jq -r ".[0] | \"\(.width)x\(.height) \(.scale * 100 | round / 100)\""')
+    [[ $size == "${SCREEN_WIDTH}x${SCREEN_HEIGHT} $SCREEN_SCALE" ]] && return 0
+    sleep 0.5
+  done
+  die "the guest's screen is $size, not ${SCREEN_WIDTH}x${SCREEN_HEIGHT} at $SCREEN_SCALE"
+}
+
+# Save the screen as $OUT_DIR/<name>.png, recompressed without loss.
+capture() {
+  local name="$1" raw work size
+  work="$ROOT/out/readme-shots"
+  mkdir -p "$work" "$OUT_DIR"
+  raw="$work/$name.png"
+  rm -f "$raw"
+  vm screenshot "$raw" >/dev/null
+  [[ -s $raw ]] || die "$name: no picture was taken"
+  size=$(magick identify -format '%wx%h' "$raw")
+  [[ $size == "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" ]] || die "$name: the picture is $size"
+  compress "$raw" "$OUT_DIR/$name.png"
+  info "$name: $(du -h --apparent-size "$OUT_DIR/$name.png" | cut -f1)"
+}
+
+# Smaller, and the same to the eye: pngquant gives the picture a palette of
+# 256 colors (a karchy screen has a few thousand, most of them steps of the
+# background's gradients) and gives up, leaving every pixel as it was, when
+# that would cost more than its quality 90. oxipng then packs it without
+# changing a pixel. The host's tools, or the guest's through the 9p share.
+compress() {
+  local raw="$1" out="$2" packed="$1.packed" relative psnr
+  if command -v oxipng >/dev/null && command -v pngquant >/dev/null; then
+    pngquant --quality 90-100 --speed 1 --strip --force --output "$packed" 256 "$raw" || cp "$raw" "$packed"
+    oxipng -q -o max --strip safe "$packed"
+  else
+    relative=${raw#"$ROOT"/}
+    guest "
+      set -e
+      mountpoint -q /run/readme-shots || {
+        mkdir -p /run/readme-shots
+        mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /run/readme-shots
+      }
+      raw=/run/readme-shots/$relative
+      [[ -r \$raw ]] || { echo 'the VM does not share this checkout: run tools/vm define from it' >&2; exit 1; }
+      pngquant --quality 90-100 --speed 1 --strip --force --output /tmp/readme-shot.png 256 \"\$raw\" || cp \"\$raw\" /tmp/readme-shot.png
+      oxipng -q -o max --strip safe /tmp/readme-shot.png
+      base64 -w0 /tmp/readme-shot.png
+    " | base64 -d >"$packed"
+  fi
+  # Nothing replaces a picture unless it is the one just taken: the same
+  # size, and closer to it than the eye can tell (50 dB; "inf" is identical).
+  psnr=$(magick compare -metric PSNR "$raw" "$packed" null: 2>&1 | cut -d' ' -f1) || true
+  [[ $psnr == inf ]] || (($(printf '%.0f' "$psnr") >= 50)) || die "$out: the compressed picture differs from the one taken (PSNR $psnr)"
+  mv -f "$packed" "$out"
+}
+
+# --- hardware ---------------------------------------------------------------
+
+# What a guest shows of its host is the processor's name and the machine
+# type with QEMU's version in it. QEMU's -cpu host with another name keeps
+# every feature of the host's processor, so the guest is as fast; the
+# machine's name comes from SMBIOS.
+cmd_hardware() {
+  [[ $(virsh_ domstate "$(domain)" 2>/dev/null) != "running" ]] || die "VM '$VM_NAME' is running; stop it first"
+  vm define >/dev/null
+  local xml
+  xml=$(mktemp --suffix=.xml)
+  virsh_ dumpxml --inactive "$(domain)" |
+    sed -e "1s|<domain type='kvm'|<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'|" \
+      -e "s|^  <os\(.*\)>$|  <sysinfo type='smbios'><system><entry name='manufacturer'>QEMU</entry><entry name='product'>$MACHINE_NAME</entry><entry name='version'>Not Specified</entry></system></sysinfo>\n  <os\1>\n    <smbios mode='sysinfo'/>|" \
+      -e "s|</domain>|  <qemu:commandline><qemu:arg value='-cpu'/><qemu:arg value='host,model-id=$CPU_NAME'/></qemu:commandline>\n</domain>|" >"$xml"
+  virsh_ define "$xml" >/dev/null
+  rm -f "$xml"
+  info "VM '$VM_NAME' is now a \"$MACHINE_NAME\" with a \"$CPU_NAME\"; tools/vm --name $VM_NAME define puts its own back"
+}
+
+# --- setup ------------------------------------------------------------------
+
+cmd_setup() {
+  local cpu
+  cpu=$(guest "sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1")
+  [[ $cpu == "$CPU_NAME" ]] || die "the guest's processor is \"$cpu\": stop the VM and run: tools/readme-shots --name $VM_NAME hardware"
+
+  info "preparing the guest"
+  guest "
+    set -e
+    [[ \$(hostnamectl --static) == $HOST_NAME ]] || hostnamectl set-hostname $HOST_NAME
+    packages=(gnome-text-editor)
+    packages+=(oxipng pngquant)
+    # With the package lists the guest has; read again only when they are stale.
+    pacman -Q \"\${packages[@]}\" >/dev/null 2>&1 ||
+      timeout 300 pacman -S --needed --noconfirm \"\${packages[@]}\" >/dev/null 2>&1 ||
+      timeout 300 pacman -Sy --needed --noconfirm \"\${packages[@]}\" >/dev/null
+  "
+
+  # The scale first: a theme change reloads Hyprland.
+  session "
+    karchy-toggle screensaver-off on >/dev/null 2>&1 || true
+    # A VM without 3D says so at every sign-in.
+    karchy-hw-renderer stop-warning >/dev/null 2>&1 || true
+    current=\$(cat ~/.local/state/karchy/current/theme.name 2>/dev/null)
+    [[ \$current == $THEME ]] || karchy-theme-set $THEME >/dev/null 2>&1
+  "
+  sleep 2
+  set_screen
+  session "$(home_script)"
+  make_usb_stick
+}
+
+# The desktop user's files. Run again, it makes the same ones.
+home_script() {
+  cat <<'HOME'
+set -e
+cd ~
+
+# A small project with five commits. Fixed names and dates: the same hashes
+# on every run.
+rm -rf ~/Projects/tidewatch
+mkdir -p ~/Projects/tidewatch/src ~/Projects/tidewatch/tests
+cd ~/Projects/tidewatch
+export GIT_AUTHOR_NAME="Robin Vale" GIT_AUTHOR_EMAIL="robin@example.invalid"
+export GIT_COMMITTER_NAME="$GIT_AUTHOR_NAME" GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
+git init -q -b main
+commit() {
+  export GIT_AUTHOR_DATE="2026-11-$1T$2:00+00:00"
+  export GIT_COMMITTER_DATE="$GIT_AUTHOR_DATE"
+  git add -A
+  git commit -q -m "$3"
+}
+printf '[package]\nname = "tidewatch"\nversion = "0.1.0"\nedition = "2024"\n' >Cargo.toml
+printf 'target\n' >.gitignore
+printf 'MIT\n' >LICENSE
+printf '# tidewatch\n\nTide tables from harmonic constants.\n' >README.md
+printf 'pub mod harmonic;\n' >src/lib.rs
+printf '//! Tide height as a sum of harmonic constituents.\n' >src/harmonic.rs
+commit 02 09:14 "Tide tables from harmonic constants"
+printf '//! Tide stations by name and position.\n' >src/stations.rs
+printf 'pub mod harmonic;\npub mod stations;\n' >src/lib.rs
+commit 05 18:40 "Stations by name and position"
+printf '\npub const M2_SPEED: f64 = 28.984_104_2;\n' >>src/harmonic.rs
+commit 09 21:05 "Harmonic model: the M2 constituent"
+printf '#[test]\nfn high_tide_follows_low() {}\n' >tests/order.rs
+commit 14 08:32 "Test that high tide follows low"
+printf 'fn main() {\n    println!("next four tides");\n}\n' >src/main.rs
+commit 17 19:27 "Print the next four tides"
+cd ~
+
+# Pictures, from karchy's own backgrounds.
+themes=/usr/share/karchy/themes
+rm -rf ~/Pictures/Coast ~/Pictures/*.jpg
+mkdir -p ~/Pictures/Coast
+picture() {
+  [[ -r $themes/$1 ]] || return 0
+  magick "$themes/$1" -resize 1600x1600 -quality 88 "$HOME/Pictures/$2"
+}
+picture gruvbox/backgrounds/1-the-backwater.jpg "backwater.jpg"
+picture gruvbox/backgrounds/5-leaves.jpg "leaves.jpg"
+picture everforest/backgrounds/1-tree-tops.webp "tree-tops.jpg"
+picture ethereal/backgrounds/2-meadow.webp "meadow.jpg"
+picture catppuccin/backgrounds/2-waves.webp "Coast/waves.jpg"
+picture nulifyer/backgrounds/3-isaac-lake.jpg "lake.jpg"
+picture nulifyer/backgrounds/6-flakstad-fjord.jpg "Coast/fjord.jpg"
+
+# Documents and a download.
+rm -rf ~/Documents/* ~/Downloads/*
+mkdir -p ~/Documents/Tide\ notes ~/Documents/Invoices
+printf '# Stations\n\n- Harlow Point\n- Saltmere\n- Wick Sands\n' >~/Documents/Tide\ notes/stations.md
+printf '# Reading list\n\n- Tides, a short history\n- The harmonic method\n' >~/Documents/reading-list.md
+printf 'Oat milk\nCoffee\nLemons\n' >~/Documents/shopping.txt
+printf 'station,high,low\nHarlow Point,04:12,10:31\nSaltmere,04:40,10:58\n' >~/Documents/tide-table.csv
+(cd ~/Projects && tar -czf ~/Downloads/tidewatch-0.1.0.tar.gz --mtime=2026-11-17 tidewatch/src tidewatch/Cargo.toml)
+
+# Home and its folders sit where a new account has them.
+mkdir -p ~/.config/gtk-3.0
+printf 'file://%s/Downloads Downloads\nfile://%s/Projects Projects\nfile://%s/Pictures Pictures\nfile://%s/Videos Videos\n' \
+  "$HOME" "$HOME" "$HOME" "$HOME" >~/.config/gtk-3.0/bookmarks
+HOME
+}
+
+# A USB stick: an image in the VM's folder (QEMU can read it there), formatted
+# and filled in the guest, then unplugged. `files` plugs it in.
+make_usb_stick() {
+  local image="$VM_ROOT/$VM_NAME/readme-shots-usb.img"
+  unplug_usb_stick
+  rm -f "$image"
+  truncate -s 512M "$image"
+  setfacl -m u:libvirt-qemu:rw "$image" 2>/dev/null || chmod o+rw "$image"
+  plug_usb_stick
+  guest "
+    set -e
+    for ((i = 0; i < 40; i++)); do
+      disk=\$(lsblk -dno PATH,SERIAL | awk '\$2 == \"$USB_SERIAL\" { print \$1 }')
+      [[ -n \$disk ]] && break
+      sleep 0.25
+    done
+    [[ -n \$disk ]] || { echo 'the USB stick did not appear' >&2; exit 1; }
+    mkfs.exfat -q -L $USB_LABEL \"\$disk\" >/dev/null
+    mkdir -p /run/readme-shots-usb
+    mount \"\$disk\" /run/readme-shots-usb
+    mkdir -p /run/readme-shots-usb/DCIM/100KARCHY
+    n=1
+    for picture in /home/*/Pictures/*.jpg /home/*/Pictures/Coast/*.jpg; do
+      cp \"\$picture\" \"/run/readme-shots-usb/DCIM/100KARCHY/IMG_\$(printf '%04d' \$n).JPG\"
+      n=\$((n + 1))
+    done
+    umount /run/readme-shots-usb
+  "
+  unplug_usb_stick
+}
+
+plug_usb_stick() {
+  virsh_ attach-disk "$(domain)" "$VM_ROOT/$VM_NAME/readme-shots-usb.img" sdb \
+    --targetbus usb --serial "$USB_SERIAL" --driver qemu --subdriver raw --live >/dev/null
+}
+
+unplug_usb_stick() {
+  virsh_ domblklist "$(domain)" | awk '{ print $1 }' | grep -qx sdb || return 0
+  # Unmounted first, as a person would eject it.
+  guest "
+    disk=\$(lsblk -dno PATH,SERIAL | awk '\$2 == \"$USB_SERIAL\" { print \$1 }')
+    [[ -z \$disk ]] || udisksctl unmount -b \"\$disk\" >/dev/null 2>&1 || umount \"\$disk\" 2>/dev/null || true
+  "
+  virsh_ detach-disk "$(domain)" sdb --live >/dev/null
+  sleep 1
+}
+
+# --- shots ------------------------------------------------------------------
+
+# Start a session command that outlives the call that started it.
+launch() {
+  session "nohup setsid $1 </dev/null >/dev/null 2>&1 &"
+}
+
+# Type a line into the window under the pointer.
+type_line() {
+  vm type "$1"
+}
+
+shot_desktop() {
+  local terminal monitor
+  # A terminal on the left, in the project.
+  launch "uwsm-app -- xdg-terminal-exec --app-id=org.karchy.shots --dir=\$HOME/Projects/tidewatch"
+  terminal=$(wait_window '^org\.karchy\.shots ')
+  # btop on the right, then Files under it: the pointer decides which tile a
+  # new window splits.
+  pointer 600 700
+  sleep 1
+  launch "uwsm-app -- xdg-terminal-exec --app-id=org.karchy.shots-btop -e btop"
+  monitor=$(wait_window '^org\.karchy\.shots-btop ')
+  sleep 1
+  focus_window "$monitor"
+  pointer 1700 400
+  sleep 0.5
+  launch "karchy-files \$HOME"
+  wait_window '^karchy-shell .* – Files$' >/dev/null
+  # btop wants 24 rows: more than half the height.
+  dispatch "hl.dsp.window.resize({ x = 0, y = 90, relative = true, window = \"address:$monitor\" })"
+  sleep 2
+
+  pointer 600 700
+  sleep 0.5
+  focus_window "$terminal"
+  type_line "clear"
+  type_line "fastfetch"
+  sleep 2
+  type_line "git log --oneline"
+  type_line "ls"
+  sleep 1
+  park_pointer
+  focus_window "$terminal"
+  sleep 2
+  capture desktop
+}
+
+shot_menu() {
+  session "karchy-menu summon"
+  sleep 2
+  vm type --no-enter "in"
+  sleep 2
+  capture menu
+  vm key esc
+}
+
+# Settings › About as a computer with working graphics has it. A VM without
+# 3D gets a warning there ("The desktop is drawing on the processor"), so for
+# this shot the shell runs with a stand-in karchy-hw-renderer that reports a
+# graphics card. Everything else on the page is the guest's own.
+shot_settings() {
+  session "$(stand_in_script)"
+  wait_shell
+  session "karchy-settings about"
+  wait_window '^karchy-shell Settings$' >/dev/null
+  sleep 4
+  park_pointer
+  capture settings
+  session "karchy-shell -q shell hide karchy.settings; karchy-restart-shell >/dev/null 2>&1"
+  wait_shell
+}
+
+stand_in_script() {
+  cat <<'STANDIN'
+bin=$XDG_RUNTIME_DIR/readme-shots-bin
+mkdir -p "$bin"
+cat >"$bin/karchy-hw-renderer" <<'RENDERER'
+#!/bin/bash
+[[ ${1:-} == --json ]] || exec /usr/bin/karchy-hw-renderer "$@"
+echo '{"renderer": "", "vendor": "", "software": false, "reason": "", "fix": "", "warn": true}'
+RENDERER
+chmod +x "$bin/karchy-hw-renderer"
+quickshell kill -p "$KARCHY_PATH/shell" >/dev/null 2>&1
+sleep 1
+hyprctl -q dispatch "hl.dsp.exec_cmd(\"env PATH=$bin:$PATH karchy-launch-shell\")"
+STANDIN
+}
+
+# A restarted shell answers a few seconds after it was asked for.
+wait_shell() {
+  sleep 8
+  # shellcheck disable=SC2016 # expanded in the guest
+  session '
+    for ((i = 0; i < 60; i++)); do
+      [[ $(karchy-shell shell ping 2>/dev/null) == ok ]] && exit 0
+      sleep 0.5
+    done
+    exit 1
+  ' || die "the shell did not come back"
+  sleep 2
+}
+
+shot_updates() {
+  session "karchy-updates history"
+  wait_window '^karchy-shell Updates$' >/dev/null
+  # The check for updates ends, then the newest update is opened: its
+  # packages and the snapshot from before it.
+  sleep 8
+  vm click 340 558
+  sleep 2
+  park_pointer
+  capture updates
+}
+
+shot_quick_install() {
+  session "karchy-quick-install window"
+  wait_window '^karchy-shell Quick install$' >/dev/null
+  sleep 5
+  park_pointer
+  capture quick-install
+}
+
+shot_lock_screen() {
+  session "karchy-shell lock lock" >/dev/null
+  sleep 4
+  capture lock-screen
+  # Back in: the password, at the lock screen's own prompt.
+  vm type "$PASSWORD"
+  sleep 3
+  [[ $(session "karchy-shell lock isLocked") == "false" ]] || die "the guest is still locked: unlock it by hand"
+}
+
+shot_files() {
+  session "karchy-files drives"
+  wait_window '^karchy-shell .* – Files$' >/dev/null
+  sleep 2
+  plug_usb_stick
+  # Files mounts it and says so.
+  sleep 5
+  park_pointer
+  capture files
+  unplug_usb_stick
+}
+
+shot_open_dialog() {
+  launch "uwsm-app -- gnome-text-editor \$HOME/Projects/tidewatch/README.md"
+  wait_window '^org\.gnome\.TextEditor ' >/dev/null
+  sleep 3
+  pointer 1100 800
+  sleep 0.5
+  vm key ctrl-o
+  wait_window '^karchy-shell Files picker|^karchy-shell Open' >/dev/null
+  sleep 3
+  park_pointer
+  capture open-dialog
+  vm key esc
+  sleep 1
+}
+
+shot_floating() {
+  local terminal editor
+  dispatch 'hl.dsp.focus({ workspace = "2" })'
+  workspace_layout floating
+  # foot: the title bar names the app, from its desktop entry.
+  launch "uwsm-app -- xdg-terminal-exec --dir=\$HOME/Projects/tidewatch"
+  terminal=$(wait_window '^foot(client)? ')
+  launch "uwsm-app -- gnome-text-editor \$HOME/Projects/tidewatch/README.md"
+  editor=$(wait_window '^org\.gnome\.TextEditor ')
+  sleep 2
+  place_window "$terminal" 60 90 720 470
+  place_window "$editor" 650 310 700 540
+  focus_window "$terminal"
+  pointer 400 500
+  sleep 0.5
+  type_line "clear"
+  type_line "git log --oneline"
+  type_line "ls"
+  # The editor in front: its own title bar, with the same three buttons.
+  focus_window "$editor"
+  dispatch "hl.dsp.window.alter_zorder({ mode = \"top\", window = \"address:$editor\" })"
+  session "karchy-shell -q notifications dismissAll"
+  park_pointer
+  capture floating
+  clear_desktop
+  dispatch 'hl.dsp.focus({ workspace = "2" })'
+  workspace_layout dwindle
+}
+
+# Bring the workspace on screen to a layout (dwindle is tiling) the way a
+# person does, a step at a time, so a floating one gets its title bars; then
+# drop the notifications that named each step.
+workspace_layout() {
+  session "
+    for step in 1 2 3; do
+      [[ \$(karchy-hyprland-workspace-layout-current) == $1 ]] && break
+      karchy-hyprland-workspace-layout-toggle
+      sleep 0.5
+    done
+    [[ \$(karchy-hyprland-workspace-layout-current) == $1 ]]
+  " >/dev/null || die "the workspace did not become $1"
+  session "karchy-shell -q notifications dismissAll"
+}
+
+# Put a floating window at a place and size, in the screen's own points
+# (1410x940 at scale 1.6).
+place_window() {
+  dispatch "hl.dsp.window.resize({ x = $4, y = $5, relative = false, window = \"address:$1\" })"
+  dispatch "hl.dsp.window.move({ x = $2, y = $3, relative = false, window = \"address:$1\" })"
+}
+
+# --- main -------------------------------------------------------------------
+
+args=()
+while (($#)); do
+  case "$1" in
+    --name)
+      VM_NAME="${2:?--name needs a VM}"
+      shift
+      ;;
+    --out)
+      OUT_DIR=$(realpath -m "${2:?--out needs a directory}")
+      shift
+      ;;
+    --no-setup) SETUP=false ;;
+    -h | --help)
+      usage
+      exit 0
+      ;;
+    -*) die "unknown option $1" ;;
+    *) args+=("$1") ;;
+  esac
+  shift
+done
+((${#args[@]})) || { usage; exit 1; }
+
+command -v jq >/dev/null || die "missing command: jq"
+command -v magick >/dev/null || die "missing command: magick"
+
+case "${args[0]}" in
+  hardware)
+    cmd_hardware
+    exit 0
+    ;;
+  setup)
+    cmd_setup
+    exit 0
+    ;;
+  all) args=("${SHOTS[@]}") ;;
+esac
+
+for shot in "${args[@]}"; do
+  [[ " ${SHOTS[*]} " == *" $shot "* ]] || die "no shot named $shot (${SHOTS[*]})"
+done
+[[ $(virsh_ domstate "$(domain)" 2>/dev/null) == "running" ]] || die "VM '$VM_NAME' is not running"
+[[ $SETUP == "false" ]] || cmd_setup
+for shot in "${args[@]}"; do
+  clear_desktop
+  set_screen
+  "shot_${shot//-/_}"
+done
+clear_desktop
