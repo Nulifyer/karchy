@@ -1,0 +1,257 @@
+#!/usr/bin/env python3
+"""Make each theme's karchy background: karchy's logo on the theme's own colours.
+
+Usage: tools/theme-brand-backgrounds [--variant mark|wordmark|both] [--compare <dir>] [theme...]
+
+Every theme under themes/ that has a karchy background gets it drawn again:
+the theme's `background` colour, 3840x2160, with the logo centred and small.
+The stem has the theme's `accent` and the rest its `foreground`, as the logo
+has everywhere it is shown large (D-213). The files keep their names
+(karchy.webp, flexoki-light's 2-karchy.webp, lupine's 06-karchy.webp), so a
+background a person chose stays chosen. Run it after changing the logo, a
+theme's colours, or the variant; commit what it writes.
+
+  --variant mark      the mark alone (docs/logo.svg's three shapes)
+  --variant wordmark  the name from logo.txt, whose K is the mark (the default)
+  --variant both      the mark above the name
+  --compare <dir>     draw nothing in themes/: write <theme>-<variant>.png for
+                      every variant into <dir>, to look at them side by side
+
+rose-pine's 3-karchy-plants.webp is a drawing with the name in the middle of
+it. There the old name is painted over with the paper around it and the new
+one is drawn in the drawing's own seven colours, one per shape of the name.
+Painting over is the same on every run, so running this again is safe; the
+picture is saved lossy, so don't run it a hundred times.
+
+Needs rsvg-convert (librsvg), ImageMagick, and numpy and Pillow for the plants.
+"""
+import argparse, re, subprocess, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+THEMES = ROOT / 'themes'
+WIDTH, HEIGHT = 3840, 2160
+# How wide the logo is, as a part of the picture's width.
+WORDMARK_WIDTH = 0.24
+MARK_HEIGHT = 0.14
+VARIANTS = ('mark', 'wordmark', 'both')
+# The plants drawing: where its name is (a part of the picture, generous), and
+# the colours of the old name's seven letters, left to right.
+PLANTS = 'rose-pine/backgrounds/3-karchy-plants.webp'
+PLANTS_BOX = (0.33, 0.43, 0.67, 0.565)
+PLANTS_COLOURS = ['#e0b06e', '#2a627a', '#c25e7b', '#ebbcb9', '#c4a7e7', '#9dcfd9', '#9ece6a']
+
+
+def colours(theme):
+    text = (THEMES / theme / 'colors.toml').read_text()
+    def get(name):
+        m = re.search(rf'^{name}\s*=\s*"(#[0-9a-fA-F]{{6}})"', text, re.M)
+        if not m:
+            sys.exit(f'theme-brand-backgrounds: {theme}/colors.toml has no {name}')
+        return m.group(1)
+    return get('background'), get('accent'), get('foreground')
+
+
+def mark_shapes():
+    """The logo's three shapes, as (points, is_stem), in the SVG's own units."""
+    svg = (ROOT / 'docs' / 'logo.svg').read_text()
+    paths = re.findall(r'<path fill="[^"]+" d="([^"]+)"', svg)
+    if len(paths) != 3:
+        sys.exit('theme-brand-backgrounds: docs/logo.svg no longer has three paths')
+    shapes = []
+    for i, d in enumerate(paths):
+        nums = [float(n) for n in re.findall(r'-?\d+(?:\.\d+)?', d)]
+        shapes.append((list(zip(nums[0::2], nums[1::2])), i == 0))
+    return shapes
+
+
+def wordmark_cells():
+    """logo.txt as rectangles: (x, y, w, h, is_stem, column), a cell 1 wide and 2 high."""
+    cells = []
+    for row, line in enumerate((ROOT / 'logo.txt').read_text().splitlines()):
+        col, stem = 0, False
+        i = 0
+        while i < len(line):
+            if line[i] == '$' and i + 1 < len(line) and line[i + 1] in '12':
+                stem = line[i + 1] == '1'
+                i += 2
+                continue
+            ch = line[i]
+            if ch == '█':
+                cells.append((col, row * 2, 1, 2, stem, col))
+            elif ch == '▀':
+                cells.append((col, row * 2, 1, 1, stem, col))
+            elif ch == '▄':
+                cells.append((col, row * 2 + 1, 1, 1, stem, col))
+            elif ch != ' ':
+                sys.exit(f'theme-brand-backgrounds: logo.txt has a character this cannot draw: {ch!r}')
+            col += 1
+            i += 1
+    return cells
+
+
+def segments(cells):
+    """The name's shapes, split where two or more columns are empty: the stem,
+    the arms, a, r, c, h, y. (One empty column is inside a letter: r, h.)"""
+    used = sorted({c[5] for c in cells})
+    groups, start, last = [], used[0], used[0]
+    for col in used[1:]:
+        if col > last + 2:
+            groups.append((start, last))
+            start = col
+        last = col
+    groups.append((start, last))
+    return groups
+
+
+def mark_svg(x, y, size, accent, foreground):
+    shapes = mark_shapes()
+    xs = [p[0] for pts, _ in shapes for p in pts]
+    ys = [p[1] for pts, _ in shapes for p in pts]
+    scale = size / (max(ys) - min(ys))
+    out = []
+    for pts, stem in shapes:
+        d = ' '.join(f'{x + (px - min(xs)) * scale:.2f},{y + (py - min(ys)) * scale:.2f}' for px, py in pts)
+        out.append(f'<polygon fill="{accent if stem else foreground}" points="{d}"/>')
+    return ''.join(out), (max(xs) - min(xs)) * scale
+
+
+def wordmark_svg(x, y, cell, fill):
+    """fill(is_stem, column) names each rectangle's colour. The cell is a whole
+    number of pixels, so every edge is on a pixel."""
+    out = []
+    for cx, cy, w, h, stem, col in wordmark_cells():
+        out.append(f'<rect fill="{fill(stem, col)}" x="{x + cx * cell}" y="{y + cy * cell}" width="{w * cell}" height="{h * cell}"/>')
+    return ''.join(out)
+
+
+def wordmark_size(cell):
+    cells = wordmark_cells()
+    return (max(c[0] + c[2] for c in cells) * cell, max(c[1] + c[3] for c in cells) * cell)
+
+
+def logo_svg(variant, width, height, accent, foreground, background=None):
+    two = lambda stem, col: accent if stem else foreground
+    cell = max(1, round(width * WORDMARK_WIDTH / wordmark_size(1)[0]))
+    ww, wh = wordmark_size(cell)
+    body = ''
+    if variant == 'mark':
+        size = round(height * MARK_HEIGHT)
+        _, mw = mark_svg(0, 0, size, accent, foreground)
+        body, _ = mark_svg((width - mw) / 2, (height - size) / 2, size, accent, foreground)
+    elif variant == 'wordmark':
+        body = wordmark_svg(round((width - ww) / 2), round((height - wh) / 2), cell, two)
+    else:
+        size = round(height * MARK_HEIGHT * 0.8)
+        gap = round(size * 0.45)
+        small = max(1, round(cell * 0.6))
+        sw, sh = wordmark_size(small)
+        top = (height - (size + gap + sh)) / 2
+        _, mw = mark_svg(0, 0, size, accent, foreground)
+        body, _ = mark_svg((width - mw) / 2, top, size, accent, foreground)
+        body += wordmark_svg(round((width - sw) / 2), round(top + size + gap), small, two)
+    rect = f'<rect width="{width}" height="{height}" fill="{background}"/>' if background else ''
+    return f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" shape-rendering="crispEdges">{rect}{body}</svg>'
+
+
+def render(svg, out, *magick_args):
+    with tempfile.TemporaryDirectory() as tmp:
+        src, png = Path(tmp) / 'a.svg', Path(tmp) / 'a.png'
+        src.write_text(svg)
+        subprocess.run(['rsvg-convert', '-o', str(png), str(src)], check=True)
+        subprocess.run(['magick', str(png), *magick_args, str(out)], check=True)
+
+
+def flat(theme, variant, out, width=WIDTH, height=HEIGHT):
+    background, accent, foreground = colours(theme)
+    svg = logo_svg(variant, width, height, accent, foreground, background)
+    if out.suffix == '.webp':
+        # Three flat colours: lossless is exact and under a few kB.
+        render(svg, out, '-strip', '-define', 'webp:lossless=true', '-define', 'webp:method=6')
+    else:
+        render(svg, out, '-strip')
+
+
+def plants(out):
+    import numpy as np
+    from PIL import Image, ImageFilter
+    img = Image.open(out).convert('RGB')
+    w, h = img.size
+    x0, y0, x1, y1 = (round(PLANTS_BOX[0] * w), round(PLANTS_BOX[1] * h), round(PLANTS_BOX[2] * w), round(PLANTS_BOX[3] * h))
+    # Paint the box over with the paper around it: every point takes its
+    # colour from the four edges of the box (a Coons patch), each edge the
+    # average of a few rows just outside it, smoothed along its length.
+    a = np.asarray(img, dtype=np.float64)
+    def smooth(line):
+        k = 61
+        padded = np.pad(line, ((k // 2, k // 2), (0, 0)), mode='edge')
+        return np.stack([np.convolve(padded[:, c], np.ones(k) / k, mode='valid') for c in range(3)], axis=1)
+    top = smooth(a[y0 - 8:y0, x0:x1].mean(0))
+    bottom = smooth(a[y1:y1 + 8, x0:x1].mean(0))
+    left = smooth(a[y0:y1, x0 - 8:x0].mean(1))
+    right = smooth(a[y0:y1, x1:x1 + 8].mean(1))
+    u = np.linspace(0, 1, x1 - x0)[None, :, None]
+    v = np.linspace(0, 1, y1 - y0)[:, None, None]
+    fill = ((1 - v) * top[None] + v * bottom[None] + (1 - u) * left[:, None] + u * right[:, None]
+            - ((1 - u) * (1 - v) * top[0] + u * (1 - v) * top[-1] + (1 - u) * v * bottom[0] + u * v * bottom[-1]))
+    patch = Image.fromarray(np.clip(fill + 0.5, 0, 255).astype(np.uint8))
+    # A soft edge, so the box doesn't show.
+    feather = 24
+    mask = Image.new('L', patch.size, 0)
+    mask.paste(255, (feather, feather, patch.size[0] - feather, patch.size[1] - feather))
+    mask = mask.filter(ImageFilter.GaussianBlur(feather / 3))
+    img.paste(patch, (x0, y0), mask)
+
+    groups = segments(wordmark_cells())
+    if len(groups) != len(PLANTS_COLOURS):
+        sys.exit(f'theme-brand-backgrounds: logo.txt has {len(groups)} shapes, the plants have {len(PLANTS_COLOURS)} colours')
+    def fill_colour(stem, col):
+        for i, (a_, b_) in enumerate(groups):
+            if a_ <= col <= b_:
+                return PLANTS_COLOURS[i]
+    cell = max(1, round(w * 0.26 / wordmark_size(1)[0]))
+    ww, wh = wordmark_size(cell)
+    body = wordmark_svg(round((w - ww) / 2), round((y0 + y1 - wh) / 2), cell, fill_colour)
+    svg = f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" shape-rendering="crispEdges">{body}</svg>'
+    with tempfile.TemporaryDirectory() as tmp:
+        src, layer, base = Path(tmp) / 'a.svg', Path(tmp) / 'a.png', Path(tmp) / 'base.png'
+        src.write_text(svg)
+        subprocess.run(['rsvg-convert', '-o', str(layer), str(src)], check=True)
+        img.save(base)
+        subprocess.run(['magick', str(base), str(layer), '-composite', '-strip', '-quality', '90', '-define', 'webp:method=6', str(out)], check=True)
+
+
+def branded(theme):
+    """The theme's flat karchy backgrounds (not the plants)."""
+    folder = THEMES / theme / 'backgrounds'
+    return sorted(p for p in folder.glob('*karchy*.webp') if str(p.relative_to(THEMES)) != PLANTS)
+
+
+def main():
+    ap = argparse.ArgumentParser(usage=__doc__)
+    ap.add_argument('--variant', choices=VARIANTS, default='wordmark')
+    ap.add_argument('--compare')
+    ap.add_argument('themes', nargs='*')
+    args = ap.parse_args()
+    names = args.themes or sorted(p.name for p in THEMES.iterdir() if (p / 'colors.toml').exists())
+
+    if args.compare:
+        out = Path(args.compare)
+        out.mkdir(parents=True, exist_ok=True)
+        for theme in names:
+            for variant in VARIANTS:
+                flat(theme, variant, out / f'{theme}-{variant}.png', 1920, 1080)
+                print(out / f'{theme}-{variant}.png')
+        return
+
+    for theme in names:
+        for path in branded(theme):
+            flat(theme, args.variant, path)
+            print(path.relative_to(ROOT))
+        if theme == PLANTS.split('/')[0] and (THEMES / PLANTS).exists():
+            plants(THEMES / PLANTS)
+            print(f'themes/{PLANTS}')
+
+
+if __name__ == '__main__':
+    main()
