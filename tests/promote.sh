@@ -159,7 +159,7 @@ git tag -f repo-stable "$c1" >/dev/null
 # The waiting issue: the bot's, and a stranger's issue with the same title.
 cat >"$FAKE/issues.json" <<'J'
 [{"number":30,"title":"Promotion to stable is waiting","author":{"login":"stranger"},"labels":[]},
- {"number":31,"title":"Promotion to stable is waiting","author":{"login":"app/github-actions"},"labels":[]}]
+ {"number":31,"title":"Promotion to stable is waiting","author":{"login":"github-actions[bot]"},"labels":[]}]
 J
 : >"$FAKE/calls"
 out=$(promote 10 daily)
@@ -169,7 +169,7 @@ check "the tag says how it was made" "$(git tag --list --format='%(contents)' v0
 check "and is the bot's" "$(git tag --list --format='%(taggername)' v0.1.1)" "github-actions[bot]"
 has "the bot's waiting issue closes" "$(cat "$FAKE/calls")" "issue close 31"
 hasnt "a stranger's issue with the same title is left alone" "$(cat "$FAKE/calls")" "issue close 30"
-has "issues are looked up by author" "$(cat "$FAKE/calls")" "issue list --state open --author app/github-actions"
+has "issues are looked up by author" "$(cat "$FAKE/calls")" "issue list --state open --author github-actions[bot]"
 git tag -f repo-stable "$c2" >/dev/null
 out=$(promote 17 daily --dry-run)
 has "a later run takes the next patch" "$out" "would tag v0.1.2 on ${c3:0:7}"

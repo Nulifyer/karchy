@@ -34,7 +34,9 @@ title=${2:-}
 shift 2
 
 maintainer=${KARCHY_MAINTAINER:-${GITHUB_REPOSITORY_OWNER:-${GH_REPO%%/*}}}
-author=${KARCHY_ISSUE_AUTHOR:-app/github-actions}
+# gh matches the bot by its account name, github-actions[bot] (checked: "app/github-actions",
+# the login gh prints, finds nothing).
+author=${KARCHY_ISSUE_AUTHOR:-github-actions[bot]}
 dry=false
 [[ -n ${GH_TOKEN:-} && ${KARCHY_DRY_RUN:-} != 1 ]] || dry=true
 
