@@ -26,22 +26,20 @@ The token can start, cancel and re-run this repository's workflows. It can't pus
 
 ## 2. Add the stack in Portainer
 
-Stacks › Add stack:
+[`compose.yaml`](compose.yaml) is the whole stack: stock Alpine, with the schedule and the script inside it. Nothing is built and nothing else is needed.
 
-- **Name:** `ci-clock`
-- **Build method:** Repository
-- **Repository URL:** `https://github.com/Nulifyer/karchy`
-- **Repository reference:** `refs/heads/main`
-- **Compose path:** `tools/ci-clock/compose.yaml`
-- **Environment variables:** add `GITHUB_TOKEN` with the token as its value.
+1. Portainer › Stacks › Add stack. **Name:** `ci-clock`. **Build method:** Web editor.
+2. Paste all of [`compose.yaml`](compose.yaml) into the editor.
+3. **Environment variables** › Add an environment variable: name `GITHUB_TOKEN`, value the token.
+4. Deploy the stack.
 
-Then Deploy the stack. Portainer builds the image (Alpine with bash, curl and jq, about 17 MB) and starts it.
+On its first start the container installs bash, curl and jq, then starts the clock.
 
-Without Portainer: `GITHUB_TOKEN=<token> docker compose -f tools/ci-clock/compose.yaml up -d --build`. A Docker secret named `github_token` works in place of the variable.
+Without Portainer: `GITHUB_TOKEN=<token> docker compose -f compose.yaml up -d`.
 
 ## 3. See it work
 
-- **Portainer › Containers:** `ci-clock` shows healthy about a minute after it starts.
+- **Portainer › Containers:** `ci-clock` shows healthy a minute or two after it starts.
 - **Its logs:** the line that starts `started:` lists the schedule (`started: 4 workflow(s) of Nulifyer/karchy: hyprland.yml every 15m; …`), then one line per dispatch: `dispatched hyprland.yml on main`.
 - **GitHub › Actions › hyprland:** a new run every 15 minutes, its event `workflow_dispatch`.
 
@@ -55,8 +53,8 @@ If the clock stops altogether, the daily upkeep run opens the issue "CI clock st
 
 ## Changing the schedule
 
-Edit [`schedule`](schedule), push, then in Portainer open the stack and choose Pull and redeploy. Check that the `started:` line in the new container's log lists the change. A daily run missed while the clock was down is started when it comes back, if it was due earlier that day.
+Edit [`schedule`](schedule) (or [`ci-clock`](ci-clock)), run `tools/ci-clock/make-compose` and commit both with `compose.yaml`. In Portainer, open the `ci-clock` stack › Editor, paste the new `compose.yaml` over the old one and Update the stack. Check that the `started:` line in the new container's log lists the change. A daily run missed while the clock was down is started when it comes back, if it was due earlier that day.
 
 ## Testing
 
-`tests/ci-clock.sh` runs the clock against a stand-in for GitHub's API; `tests/ci-clock.sh . --container` also builds and runs the image with podman or docker.
+`tests/ci-clock.sh` runs the clock against a stand-in for GitHub's API and checks that `compose.yaml` is up to date; `tests/ci-clock.sh . --container` also starts `compose.yaml` with podman-compose or docker compose (without one, its entrypoint with `podman run`).

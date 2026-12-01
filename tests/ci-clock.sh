@@ -4,7 +4,8 @@
 # ones that don't, the healthcheck, the daily catch-up after a restart, and
 # that the token is never in the log or on a command line.
 # Usage: tests/ci-clock.sh [repo root] [--container]
-#   --container  also build the image with podman (or docker) and run it
+#   --container  also start compose.yaml with podman-compose or docker compose
+#                (without one, its entrypoint with podman or docker run)
 set -uo pipefail
 root=$(realpath "${1:-.}")
 container=false
@@ -19,6 +20,11 @@ pass=0 failures=0
 # shellcheck disable=SC2001
 strip() { sed 's/^[^ ]* //' <<<"$1"; }
 check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: $1: got [$2] want [$3]"; fi; }
+
+# --- compose.yaml is made from ci-clock and schedule ---------------------------
+"$root/tools/ci-clock/make-compose" "$tmp/compose.yaml"
+cmp -s "$tmp/compose.yaml" "$root/tools/ci-clock/compose.yaml"
+check "compose.yaml is up to date (run tools/ci-clock/make-compose)" $? 0
 
 # --- When each schedule is due ---------------------------------------------
 t=$(date -u -d 2026-12-01T10:07:30Z +%s)
@@ -210,30 +216,70 @@ out=$(CI_CLOCK_SCHEDULE=$tmp/schedule timeout 5 "$clock" run)
 check "bad schedule" "$?/$(strip "$out")" "1/schedule: can't read the line: hourly hyprland.yml main"
 
 # --- The container ------------------------------------------------------------
+# compose.yaml as Portainer gets it, started with a compose tool (podman-compose,
+# docker compose or docker-compose) against the stand-in, with an override
+# that points it there and checks its health every 2 s. Without a compose tool,
+# the same image, entrypoint and environment with a plain `podman run`.
 if [[ $container == true ]]; then
-  engine=$(command -v podman || command -v docker)
-  image=localhost/karchy-ci-clock-test
-  "$engine" build -q --format docker -t "$image" "$root/tools/ci-clock" >/dev/null 2>&1 ||
-    "$engine" build -q -t "$image" "$root/tools/ci-clock" >/dev/null
-  check "container: builds" $? 0
   reset
   name=ci-clock-test-$$
-  "$engine" run -d --name "$name" --network host -e GITHUB_API_URL -e CI_CLOCK_REPO \
-    -e GITHUB_TOKEN "$image" >/dev/null
-  sleep 3
+  dir=$root/tools/ci-clock
+  compose=() engine=""
+  if command -v podman-compose >/dev/null; then
+    compose=(podman-compose) engine=podman
+  elif command -v docker >/dev/null && docker compose version >/dev/null 2>&1; then
+    compose=(docker compose) engine=docker
+  elif command -v docker-compose >/dev/null && command -v docker >/dev/null; then
+    compose=(docker-compose) engine=docker
+  else
+    engine=$(command -v podman || command -v docker)
+  fi
+  if ((${#compose[@]} > 0)); then
+    cat >"$tmp/override.yaml" <<EOF
+services:
+  ci-clock:
+    container_name: $name
+    network_mode: host
+    environment:
+      GITHUB_API_URL: $GITHUB_API_URL
+      CI_CLOCK_REPO: $CI_CLOCK_REPO
+    healthcheck:
+      interval: 2s
+EOF
+    project=(-p "$name" -f "$dir/compose.yaml" -f "$tmp/override.yaml")
+    echo "ci-clock: starting compose.yaml with ${compose[*]}"
+    trap '"${compose[@]}" "${project[@]}" down -v >/dev/null 2>&1; kill "${pids[@]}" 2>/dev/null; rm -rf "$tmp"' EXIT
+    "${compose[@]}" "${project[@]}" up -d >"$tmp/compose.log" 2>&1
+    check "container: compose up" $? 0
+  else
+    image=$(sed -n 's/^    image: //p' "$dir/compose.yaml")
+    echo "ci-clock: no compose tool; starting compose.yaml's image and entrypoint with $engine run"
+    trap '"$engine" rm -f -v "$name" >/dev/null 2>&1; kill "${pids[@]}" 2>/dev/null; rm -rf "$tmp"' EXIT
+    "$engine" run -d --name "$name" --network host --init \
+      -e GITHUB_API_URL -e CI_CLOCK_REPO -e GITHUB_TOKEN \
+      -e CI_CLOCK_SCHEDULE_TEXT="$(<"$dir/schedule")" -e CI_CLOCK_SCRIPT="$(<"$dir/ci-clock")" \
+      -v /var/lib/ci-clock --health-cmd '/usr/local/bin/ci-clock health' --health-interval 2s \
+      --entrypoint /bin/sh "$image" -c "$("$dir/make-compose" --entrypoint)" >/dev/null
+    check "container: run" $? 0
+  fi
+  # The first start installs bash, curl and jq.
+  for _ in {1..120}; do
+    "$engine" logs "$name" 2>&1 | grep -q 'started:' && break
+    sleep 1
+  done
   check "container: started" "$("$engine" logs "$name" 2>&1 | grep -c 'started: 4 workflow(s) of test/repo')" 1
   check "container: checked each workflow" "$(requests GET)" 4
   check "container: unhealthy while promote.yml is missing" "$("$engine" exec "$name" ci-clock health)" "promote: HTTP 404: Not Found"
-  "$engine" exec "$name" ci-clock dispatch promote.yml >/dev/null
-  check "container: healthy" "$("$engine" exec "$name" ci-clock health)" ok
-  if [[ $engine == *podman ]]; then
-    "$engine" healthcheck run "$name" >/dev/null 2>&1
-    check "container: podman's healthcheck" $? 0
-  fi
+  out=$("$engine" exec "$name" ci-clock dispatch promote.yml)
+  check "container: dispatched" "$(requests POST)/$(strip "$out")" "1/dispatched promote.yml on main"
+  status=""
+  for _ in {1..30}; do
+    status=$("$engine" inspect "$name" --format '{{.State.Health.Status}}' 2>/dev/null)
+    [[ $status == healthy ]] && break
+    sleep 1
+  done
+  check "container: healthy" "$status" healthy
   check "container: token not in the log" "$("$engine" logs "$name" 2>&1 | grep -c TESTTOKEN)" 0
-  check "container: image size under 30 MB" "$(("$("$engine" image inspect "$image" --format '{{.Size}}')" < 30000000))" 1
-  "$engine" rm -f "$name" >/dev/null
-  "$engine" rmi "$image" >/dev/null 2>&1
 fi
 
 echo "ci-clock: $pass passed, $failures failed"
