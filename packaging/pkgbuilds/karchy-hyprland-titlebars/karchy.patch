@@ -70,18 +70,27 @@
    HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.inactiveBarColor);
 --- a/barDeco.cpp
 +++ b/barDeco.cpp
-@@ -1,6 +1,24 @@
+@@ -1,6 +1,33 @@
 +// karchy: which window asked for which decoration mode is kept in private
-+// members of Hyprland's two decoration protocols. Their own includes come
-+// first, so only the two classes are opened.
++// members of Hyprland's two decoration protocols, and a window's xdg_toplevel
++// in private members of its xdg-shell classes. What those headers include
++// comes first, so only their own classes are opened.
 +#include <unordered_map>
 +#include <vector>
 +#include <hyprland/src/protocols/WaylandProtocol.hpp>
 +#include <hyprland/protocols/xdg-decoration-unstable-v1.hpp>
 +#include <hyprland/protocols/kde-server-decoration.hpp>
++#include <hyprland/protocols/xdg-shell.hpp>
++#include <cstdint>
++#include <optional>
++#include <hyprutils/math/Edges.hpp>
++#include <hyprland/src/helpers/math/Math.hpp>
++#include <hyprland/src/helpers/signal/Signal.hpp>
++#include <hyprland/src/protocols/types/SurfaceRole.hpp>
 +#define private public
 +#include <hyprland/src/protocols/XDGDecoration.hpp>
 +#include <hyprland/src/protocols/ServerDecorationKDE.hpp>
++#include <hyprland/src/protocols/XDGShell.hpp>
 +#undef private
 +
  #include "barDeco.hpp"
@@ -95,7 +104,7 @@
  #include <hyprland/src/desktop/state/FocusState.hpp>
  #include <hyprland/src/desktop/state/WindowState.hpp>
  #include <hyprland/src/desktop/state/LayerState.hpp>
-@@ -68,6 +86,59 @@
+@@ -68,6 +95,89 @@
    Animation::mgr()->createAnimation(configColor(g_pOmarchyFloatingGlobalState->config.barColor->value()), m_cRealBarColor,
                                      Config::animationTree()->getAnimationPropertyConfig("border"), pWindow, AVARDAMAGE_NONE);
    m_cRealBarColor->setUpdateCallback([&](auto) { damageEntire(); });
@@ -133,16 +142,46 @@
 +  return true;
 +}
 +
++// karchy: Hyprland tells every client that windows can be maximized and made
++// fullscreen, and not that they can be minimized, so GTK 4 greys out the
++// Minimize button of its header bar. Where a minimize request is acted on
++// (on_client_minimize), the window is told the whole list.
++void COmarchyFloatingHyprBar::advertiseMinimize() {
++  const auto PWINDOW = m_pWindow.lock();
++  if (m_minimizeAdvertised || !PWINDOW || PWINDOW->backend().isX11() || !PROTO::xdgShell ||
++      g_pOmarchyFloatingGlobalState->config.onClientMinimize->value().empty())
++    return;
++
++  for (const auto &toplevel : PROTO::xdgShell->m_toplevels) {
++    if (!toplevel || toplevel->m_window != PWINDOW || !toplevel->m_resource || toplevel->m_resource->version() < 5)
++      continue;
++
++    wl_array capabilities;
++    wl_array_init(&capabilities);
++    for (const uint32_t capability : {XDG_TOPLEVEL_WM_CAPABILITIES_FULLSCREEN, XDG_TOPLEVEL_WM_CAPABILITIES_MAXIMIZE, XDG_TOPLEVEL_WM_CAPABILITIES_MINIMIZE}) {
++      if (auto *slot = static_cast<uint32_t *>(wl_array_add(&capabilities, sizeof(uint32_t))))
++        *slot = capability;
++    }
++    toplevel->m_resource->sendWmCapabilities(&capabilities);
++    wl_array_release(&capabilities);
++
++    // The list takes effect with the next configure.
++    if (const auto SURFACE = toplevel->m_owner.lock())
++      SURFACE->scheduleConfigure();
++
++    m_minimizeAdvertised = true;
++    return;
++  }
++}
++
 +// karchy: Hyprland drops a client's minimize request and karchy's config
 +// suppresses its maximize request, so the buttons of a title bar the window
-+// draws itself would do nothing. They run the same actions as the bar's own.
++// draws itself would do nothing. They run the same actions as the bar's own,
++// on a tiling workspace too: workspace_tag decides where bars are drawn, not
++// where a window's own buttons work.
 +void COmarchyFloatingHyprBar::onStateRequest(const Desktop::View::SBackendStateRequest &request) {
 +  const auto PWINDOW = m_pWindow.lock();
 +  if (!m_ownTitlebar || !validMapped(PWINDOW) || !g_pOmarchyFloatingGlobalState->config.enabled->value())
-+    return;
-+
-+  const auto workspaceTag = g_pOmarchyFloatingGlobalState->config.workspaceTag->value();
-+  if (!workspaceTag.empty() && (!PWINDOW->isFloating() || !PWINDOW->m_ruleApplicator->m_tagKeeper.isTagged(workspaceTag)))
 +    return;
 +
 +  const auto ONMINIMIZE = g_pOmarchyFloatingGlobalState->config.onClientMinimize->value();
@@ -155,7 +194,7 @@
  }
  
  COmarchyFloatingHyprBar::~COmarchyFloatingHyprBar() { std::erase(g_pOmarchyFloatingGlobalState->bars, m_self); }
-@@ -499,6 +570,64 @@
+@@ -499,6 +609,64 @@
    }
  }
  
@@ -220,7 +259,7 @@
  void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx, CBox *barBox, const float scale, const float a) {
    const auto HEIGHT = g_pOmarchyFloatingGlobalState->config.barHeight->value();
    const auto BARBUTTONPADDING = g_pOmarchyFloatingGlobalState->config.barButtonPadding->value();
-@@ -525,12 +654,16 @@
+@@ -525,12 +693,16 @@
      bool hovering = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
      noScaleOffset += BARBUTTONPADDING + button.size;
  
@@ -240,7 +279,7 @@
      }
  
      if (!iconTex || iconTex->m_texID == 0)
-@@ -563,6 +696,22 @@
+@@ -563,6 +735,22 @@
      g_pDecorationPositioner->repositionDeco(this);
    }
  
@@ -263,7 +302,7 @@
    if (m_hidden || !validMapped(m_pWindow) || !ENABLED)
      return;
  
-@@ -801,8 +950,24 @@
+@@ -801,8 +989,26 @@
    m_bForcedTitleColor = std::nullopt;
    m_hidden = false;
  
@@ -276,6 +315,8 @@
 -    m_hidden = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pOmarchyFloatingGlobalState->nobarRuleIdx)->effect);
 +    m_ownTitlebar = truthy(PWINDOW->m_ruleApplicator->m_otherProps.props.at(g_pOmarchyFloatingGlobalState->nobarRuleIdx)->effect);
 +  m_hidden = m_ownTitlebar;
++  if (m_ownTitlebar)
++    advertiseMinimize();
 +
 +  // Rules and the config can read the answer as a tag. A changed tag has the
 +  // rules worked out again, which comes back here with nothing left to change.
@@ -310,18 +351,20 @@
    bool m_bTitleColorChanged = false;
    bool m_bLastEnabledState = false;
    bool m_bWindowHasFocus = false;
-@@ -85,6 +90,10 @@
+@@ -85,6 +90,12 @@
    void renderBarButtonsText(Render::CRenderContext &ctx, CBox *barBox, const float scale, const float a);
    void damageOnButtonHover();
  
 +  bool clientDrawsTitlebar();
++  void advertiseMinimize();
++  bool m_minimizeAdvertised = false;
 +  void onStateRequest(const Desktop::View::SBackendStateRequest &request);
 +  SP<Render::ITexture> renderButtonShape(const SOmarchyFloatingHyprButton &button, const CHyprColor &color, const float scale, const bool restore);
 +
    bool inputIsValid();
    void onMouseButton(Event::SCallbackInfo &info, IPointer::SButtonEvent e);
    void onTouchDown(Event::SCallbackInfo &info, ITouch::SDownEvent e);
-@@ -107,6 +116,7 @@
+@@ -107,6 +118,7 @@
  
    CHyprSignalListener m_pTouchMoveCallback;
    CHyprSignalListener m_pMouseMoveCallback;

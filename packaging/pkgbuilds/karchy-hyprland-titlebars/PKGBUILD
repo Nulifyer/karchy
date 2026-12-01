@@ -3,7 +3,7 @@
 # plugin only loads in the exact Hyprland it was built with, and Omarchy's
 # package is built for Omarchy's older pinned Hyprland. The version carries the
 # Hyprland package it was built against, release included (_h0.57.2.2 for
-# 0.57.2-2), after the number of karchy's own patch (.karchy1): packaging/build
+# 0.57.2-2), after the number of karchy's own patch (.karchy2): packaging/build
 # rebuilds it only when the version changes, so a changed karchy.patch raises
 # that number. It rebuilds it whenever Arch's Hyprland package
 # changes: Arch rebuilds Hyprland against new libraries without changing its
@@ -14,7 +14,7 @@
 # Native package: packaging/build builds it only with --native, in an Arch
 # environment with the target Hyprland installed (CI's Arch container).
 
-# karchy:version-cmd=v=$(pacman -Si extra/hyprland | awk '/^Version/ { gsub(/-/, ".", $3); print $3 }') && [ -n "$v" ] && echo "0.4.0.karchy1_h$v"
+# karchy:version-cmd=v=$(pacman -Si extra/hyprland | awk '/^Version/ { gsub(/-/, ".", $3); print $3 }') && [ -n "$v" ] && echo "0.4.0.karchy2_h$v"
 
 pkgname=karchy-hyprland-titlebars
 _upstream=0.4.0
@@ -31,7 +31,7 @@ conflicts=('omarchy-hyprland-titlebars')
 source=("omarchy-hyprland-titlebars-$_upstream.tar.gz::https://github.com/omacom/omarchy-hyprland-titlebars/archive/refs/tags/v$_upstream.tar.gz"
         'karchy.patch')
 sha256sums=('275cef436530b3cd2e665b199d8df142e78fde4c00067d99676068e2c6f40e69'
-            '1145bff9ab3249395e11c888a868661536173c3d63ba98917c6cf0deb91b309d')
+            '971f73e3f92bc2b4da53664e86c2d80376c65e8e7e1471d300e1e7cc4563706b')
 
 # karchy.patch (D-210): the caption buttons drawn as shapes, and no bar on a
 # window that draws its own title bar. docs/maintenance.md has the row.
