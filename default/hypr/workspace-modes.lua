@@ -29,7 +29,9 @@ local OPENED_TAG = "karchy-mode-opened"
 local OPEN_RULE = "karchy-floating-open-"
 local OWN_SIZE_RULE = "karchy-floating-own-size-"
 local LAST_WORKSPACE = 2147483647
-local TITLEBARS_DIR = "/usr/lib/karchy-hyprland-titlebars"
+-- Built on this computer for the installed Hyprland, by the package's pacman
+-- hook (/usr/lib/karchy-hyprland-titlebars/build, D-227).
+local TITLEBARS_DIR = "/var/lib/karchy-hyprland-titlebars"
 local TITLEBARS = TITLEBARS_DIR .. "/titlebars.so"
 
 local M = {}
@@ -551,14 +553,14 @@ end
 -- A Hyprland plugin loads only into the Hyprland build it was made for: the
 -- same commit and the same minor versions of the libraries Hyprland was built
 -- against (its "Version ABI string", hyprctl version). A plugin built for
--- another one is refused with an error on screen, and Arch rebuilds Hyprland
--- against new libraries without changing its version (0.57.2-1 to -2), so a
--- matching commit is not enough. The package records the ABI string it was
--- built for (hyprland-abi); the running Hyprland's is the one its installed
--- headers give, as long as it was started after that Hyprland was installed
--- (its instance signature carries its start time). Otherwise, after a Hyprland
--- update until karchy's rebuild arrives or the next sign-in, floating windows
--- go without titlebars rather than failing to load the plugin.
+-- another one is refused with an error on screen. The package's hook builds
+-- it on this computer whenever Hyprland changes (D-227) and records the ABI
+-- string it was built for (hyprland-abi); the running Hyprland's is the one
+-- its installed headers give, as long as it was started after that Hyprland
+-- was installed (its instance signature carries its start time). Otherwise,
+-- after a Hyprland update until the next sign-in, or when the build failed,
+-- floating windows go without titlebars rather than failing to load the
+-- plugin.
 local titlebars_ok = nil
 
 local function read_file(path)
@@ -572,9 +574,9 @@ local function read_file(path)
 end
 
 -- What to tell the person when the titlebars can't load into this session
--- (karchy-hyprland-titlebars-notice, D-217): the Hyprland build they are off
--- for. Nil while they can, and while the session runs a Hyprland older than
--- the installed one, which a restart replaces.
+-- (karchy-hyprland-titlebars-notice, D-217, D-227): the Hyprland build they
+-- are off for. Nil while they can, and while the session runs a Hyprland
+-- older than the installed one, which a restart replaces.
 local titlebars_off = nil
 
 local function titlebars_installed()
@@ -582,10 +584,6 @@ local function titlebars_installed()
     return titlebars_ok
   end
   titlebars_ok = false
-  local built_for = (read_file(TITLEBARS_DIR .. "/hyprland-abi") or ""):match("^%s*(%S+)%s*$")
-  if not built_for then
-    return false
-  end
   -- The running Hyprland is the installed one: same commit, and started after
   -- it was installed (a Hyprland rebuilt for new libraries keeps its commit).
   local commit, started = (os.getenv("HYPRLAND_INSTANCE_SIGNATURE") or ""):match("^(%x+)_(%d+)_")
@@ -599,8 +597,15 @@ local function titlebars_installed()
     or not installed or tonumber(started) < installed then
     return false
   end
+  -- Nothing to say without the package (its build script).
+  if not read_file("/usr/lib/karchy-hyprland-titlebars/build") then
+    return false
+  end
+  -- Built for this Hyprland: the build on this computer (none while it
+  -- failed, or before it ran).
+  local built_for = (read_file(TITLEBARS_DIR .. "/hyprland-abi") or ""):match("^%s*(%S+)%s*$")
   local abi = plugin_abi.installed()
-  if built_for ~= abi then
+  if not built_for or built_for ~= abi then
     titlebars_off = abi or (installed_commit .. "_" .. installed)
     return false
   end

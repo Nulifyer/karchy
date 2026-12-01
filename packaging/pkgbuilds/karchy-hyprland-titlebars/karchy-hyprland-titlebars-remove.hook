@@ -1,0 +1,10 @@
+# The titlebars built on this computer go with the package (D-227).
+[Trigger]
+Type = Package
+Operation = Remove
+Target = karchy-hyprland-titlebars
+
+[Action]
+Description = Removing the window titlebars built for this computer...
+When = PreTransaction
+Exec = /usr/lib/karchy-hyprland-titlebars/build --remove

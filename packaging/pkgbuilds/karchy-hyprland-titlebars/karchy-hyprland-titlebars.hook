@@ -1,0 +1,21 @@
+# Build karchy's window titlebars for the Hyprland now installed (D-227):
+# after Hyprland, a library in its plugin ABI string, or the plugin's source
+# changes. /usr/lib/karchy-hyprland-titlebars/build decides whether anything
+# changed, and never fails the transaction.
+[Trigger]
+Type = Package
+Operation = Install
+Operation = Upgrade
+Target = hyprland
+Target = aquamarine
+Target = hyprutils
+Target = hyprlang
+Target = hyprgraphics
+Target = hyprcursor
+Target = hyprwire
+Target = karchy-hyprland-titlebars
+
+[Action]
+Description = Building window titlebars for the installed Hyprland...
+When = PostTransaction
+Exec = /usr/lib/karchy-hyprland-titlebars/build

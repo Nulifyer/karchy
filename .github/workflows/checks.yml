@@ -101,6 +101,8 @@ jobs:
       - run: sudo apt-get install -y lua5.4 && sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua
       - name: The plugin ABI string is Hyprland's own, in any format (D-217)
         run: tests/plugin-abi.sh
+      - name: The titlebars build on the machine keeps a plugin only where it loads, and never fails pacman (D-227)
+        run: tests/titlebars-build.sh
       - name: "[karchy] comes first in pacman.conf, and nothing else moves (D-217)"
         run: tests/repo-first.sh
       - name: An update holds back what karchy's Hyprland waits for, and nothing else (D-217)

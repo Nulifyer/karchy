@@ -1,39 +1,55 @@
 # karchy-hyprland-titlebars: window titlebars for floating workspaces (D-16, D-60).
-# Omarchy's fork of hyprbars, built in the same run as karchy's own Hyprland
-# (packaging/pkgbuilds/hyprland, D-217) and against it: a Hyprland plugin
-# only loads in the exact Hyprland build it was made with. So it depends on
-# that build exactly (hyprland=<pkgver>-<pkgrel>): pacman installs the two
-# together or neither. The version carries that Hyprland build
-# (_h0.57.2.101 for 0.57.2-101), after the number of karchy's own patch
-# (.karchy3): packaging/build rebuilds it whenever Hyprland is rebuilt, and
-# a changed karchy.patch raises that number, as does each move of the
-# Hyprland pin (packaging/ci/hyprland upstream, D-226).
+# Omarchy's fork of hyprbars with karchy's patch, compiled on each machine
+# for the Hyprland installed there (D-227): a Hyprland plugin loads only into
+# the Hyprland build it was compiled against, and machines use their
+# distribution's Hyprland, Arch's or CachyOS's. The package ships the patched
+# source, the build script and the pacman hook that runs it after Hyprland,
+# its ABI libraries or this package change; the plugin goes to
+# /var/lib/karchy-hyprland-titlebars, where the session loads it
+# (default/hypr/workspace-modes.lua).
 #
-# Native package: packaging/build builds it only with --native, after
-# installing the repository's hyprland in the build environment
-# (karchy:build-against).
+# The Hyprland series the source builds against: >= _hyprland_min and below
+# _hyprland_below. A Hyprland outside them is held back by pacman's
+# dependency and by `karchy update` (karchy-update-hold) until a release of
+# this package supports it. packaging/ci/titlebars (upkeep.yml, daily)
+# builds the plugin against Arch's current Hyprland; when a newer series
+# builds, it moves _hyprland_below past it and raises pkgver's .karchy<n>.
+#
+# Native package (it lists x86_64 because the plugin is built for it):
+# packaging/build builds it only with --native, at the pkgver below.
 
-# karchy:build-against=hyprland
-# karchy:version-cmd=v=$(pacman -Q hyprland | awk '{ gsub(/-/, ".", $2); print $2 }') && [ -n "$v" ] && echo "0.4.0.karchy3_h$v"
+# karchy:version-cmd=sed -n 's/^pkgver=//p' packaging/pkgbuilds/karchy-hyprland-titlebars/PKGBUILD
 
 pkgname=karchy-hyprland-titlebars
 _upstream=0.4.0
-pkgver=0
+_hyprland_min=0.57
+_hyprland_below=0.58
+pkgver=0.4.0.karchy4
 pkgrel=1
-pkgdesc="Window titlebars for karchy's floating workspaces (Omarchy's hyprbars fork)"
+pkgdesc="Window titlebars for karchy's floating workspaces (Omarchy's hyprbars fork), built for the installed Hyprland"
 arch=('x86_64')
 url="https://github.com/omacom/omarchy-hyprland-titlebars"
 license=('BSD-3-Clause' 'MIT')
-depends=('hyprland' 'glibc' 'gcc-libs')
-makedepends=('cmake' 'pkgconf' 'hyprland' 'libdrm' 'libinput' 'systemd-libs' 'pixman' 'wayland' 'libxkbcommon')
+# What the build on the machine needs: the compiler (base-devel's), cmake,
+# and the pkg-config files Hyprland's headers ask for, which Hyprland's own
+# dependencies install.
+depends=("hyprland>=$_hyprland_min" "hyprland<$_hyprland_below"
+         'cmake' 'gcc' 'make' 'pkgconf' 'util-linux'
+         'libdrm' 'libinput' 'systemd-libs' 'pixman' 'wayland' 'libxkbcommon')
 provides=('omarchy-hyprland-titlebars')
 conflicts=('omarchy-hyprland-titlebars')
 source=("omarchy-hyprland-titlebars-$_upstream.tar.gz::https://github.com/omacom/omarchy-hyprland-titlebars/archive/refs/tags/v$_upstream.tar.gz"
         'karchy.patch'
-        'hyprland-abi.sh')
+        'hyprland-abi.sh'
+        'titlebars-build'
+        'karchy-hyprland-titlebars.hook'
+        'karchy-hyprland-titlebars-remove.hook')
 sha256sums=('275cef436530b3cd2e665b199d8df142e78fde4c00067d99676068e2c6f40e69'
-            'b01e4768f7d8f1528a2eba7dd2baf69faf91b1878c78cfde9a0cac8f200ceb74'
-            'a0d2ea21eebab5c191575ed69a0f4cb39a446bef0c21ddc1c5a0ad32fab3107e')
+            'SKIP'
+            'SKIP'
+            'SKIP'
+            'SKIP'
+            'SKIP')
 
 # karchy.patch (D-210, D-217): the caption buttons drawn as shapes, and no bar on a
 # window that draws its own title bar, its own minimize and maximize requests
@@ -44,24 +60,23 @@ prepare() {
   patch -d "omarchy-hyprland-titlebars-$_upstream" -p1 <karchy.patch
 }
 
-build() {
-  cmake -S "omarchy-hyprland-titlebars-$_upstream" -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
-  cmake --build build
-}
-
 package() {
-  # The Hyprland build it was made with, exactly.
-  depends+=("hyprland=$(pacman -Q hyprland | cut -d' ' -f2)")
-  # karchy loads it from this fixed path (default/hypr/workspace-modes.lua).
-  install -Dm755 build/titlebars.so "$pkgdir/usr/lib/karchy-hyprland-titlebars/titlebars.so"
-  # The Hyprland build it was made for, as Hyprland's "Version ABI string":
-  # what __hyprland_api_get_client_hash() returns, compiled from that
-  # Hyprland's own headers (hyprland-abi.sh, D-217). The config loads the
-  # plugin only into a running Hyprland whose string is the same
-  # (default/hypr/workspace-modes.lua, default/hypr/plugin-abi.lua).
-  bash hyprland-abi.sh /usr/include/hyprland >"$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-abi"
-  [[ -s "$pkgdir/usr/lib/karchy-hyprland-titlebars/hyprland-abi" ]]
+  local share="$pkgdir/usr/share/$pkgname" lib="$pkgdir/usr/lib/$pkgname"
   cd "omarchy-hyprland-titlebars-$_upstream"
+  # The patched source, without upstream's test tools.
+  install -d "$share/src"
+  cp -r --no-preserve=ownership CMakeLists.txt ./*.cpp ./*.hpp "$share/src/"
+  chmod -R u=rwX,go=rX "$share/src"
+  # The series it supports, for the build's own check: "<min> <below>".
+  echo "$_hyprland_min $_hyprland_below" >"$share/hyprland-range"
+  # The build (as root, by the hook; D-50: packaged code only), and the
+  # Hyprland ABI string it records beside the plugin (hyprland-abi.sh,
+  # D-217), which the session compares with the running Hyprland's
+  # (default/hypr/plugin-abi.lua).
+  install -Dm755 "$srcdir/titlebars-build" "$lib/build"
+  install -Dm755 "$srcdir/hyprland-abi.sh" "$lib/hyprland-abi.sh"
+  install -Dm644 -t "$pkgdir/usr/share/libalpm/hooks" \
+    "$srcdir/karchy-hyprland-titlebars.hook" "$srcdir/karchy-hyprland-titlebars-remove.hook"
   install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
   install -Dm644 LICENSE.MIT "$pkgdir/usr/share/licenses/$pkgname/LICENSE.MIT"
 }

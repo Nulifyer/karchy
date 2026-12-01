@@ -1,0 +1,177 @@
+#!/bin/bash
+# Build karchy's window titlebars for the Hyprland installed on this computer
+# (D-227). A Hyprland plugin loads only into the Hyprland build it was
+# compiled against, and machines use their distribution's Hyprland (Arch's,
+# or CachyOS's tuned build), so the plugin is compiled here, from the patched
+# source the package ships (/usr/share/karchy-hyprland-titlebars/src),
+# against the headers the hyprland package installs.
+#
+# pacman's hook runs it after a transaction that installs or upgrades
+# Hyprland, a library in its plugin ABI string, or this package. It builds
+# only when what it was built for changed (the versions of those packages);
+# otherwise it says so and stops. Output, for the session's config
+# (default/hypr/workspace-modes.lua) and karchy-hyprland-titlebars-notice:
+#
+#   /var/lib/karchy-hyprland-titlebars/titlebars.so    the plugin
+#   /var/lib/karchy-hyprland-titlebars/hyprland-abi    the Hyprland build it
+#       is for, as Hyprland's "Version ABI string" (hyprland-abi.sh)
+#   /var/lib/karchy-hyprland-titlebars/status          state=ok|failed|
+#       unsupported|building, hyprland=<version>, supported=<series>
+#   /var/lib/karchy-hyprland-titlebars/build.log       the last build's log
+#
+# A failed build never fails the pacman transaction: this always exits 0. It
+# keeps the previous plugin only when the installed Hyprland has the same ABI
+# string (it still loads), and removes it otherwise, so the session shows no
+# titlebars instead of Hyprland's error. A Hyprland outside the series the
+# source supports (hyprland-range, from the PKGBUILD's depends) is not built
+# for: pacman's dependency keeps such a Hyprland off the machine, and
+# `karchy update` holds it back (karchy-update-hold).
+#
+# The compiler runs as nobody (setpriv), in a folder of its own, at a low
+# priority; only the finished files are installed, by root.
+#
+# Usage: build [--force]   build even when nothing changed
+#        build --remove    remove what it built (the package's removal hook)
+#
+# Tests (tests/titlebars-build.sh) point it elsewhere: KARCHY_TITLEBARS_SRC,
+# _SHARE, _LIB, _DEST and _HEADERS, PACMAN, and KARCHY_TITLEBARS_COMPILE (a
+# command run in the source folder instead of cmake, which leaves
+# build/titlebars.so).
+
+set -uo pipefail
+
+SHARE=${KARCHY_TITLEBARS_SHARE:-/usr/share/karchy-hyprland-titlebars}
+SRC=${KARCHY_TITLEBARS_SRC:-$SHARE/src}
+LIB=${KARCHY_TITLEBARS_LIB:-/usr/lib/karchy-hyprland-titlebars}
+DEST=${KARCHY_TITLEBARS_DEST:-/var/lib/karchy-hyprland-titlebars}
+HEADERS=${KARCHY_TITLEBARS_HEADERS:-/usr/include/hyprland}
+PACMAN=${PACMAN:-pacman}
+# The packages whose versions decide a rebuild: Hyprland, the libraries its
+# plugin ABI string names (and whose headers the plugin compiles), and the
+# plugin's own package.
+WATCHED=(hyprland aquamarine hyprutils hyprlang hyprgraphics hyprcursor hyprwire karchy-hyprland-titlebars)
+
+say() { echo "Window titlebars: $*"; }
+journal() { command -v logger >/dev/null 2>&1 && logger -t karchy-hyprland-titlebars -- "$*" 2>/dev/null; true; }
+
+force=false
+case ${1:-} in
+  --remove)
+    rm -rf -- "$DEST"
+    exit 0
+    ;;
+  --force) force=true ;;
+  "") ;;
+  *)
+    echo "Usage: build [--force | --remove]" >&2
+    exit 2
+    ;;
+esac
+
+hyprland=$("$PACMAN" -Q hyprland 2>/dev/null | awk '{ print $2 }')
+if [[ -z $hyprland || ! -d $HEADERS ]]; then
+  say "Hyprland isn't installed; nothing to build"
+  exit 0
+fi
+version=${hyprland%-*}
+read -r min below <"$SHARE/hyprland-range" 2>/dev/null || { min=""; below=""; }
+# The supported series as people read them: "0.57", or "0.57 to 0.58".
+supported=$min
+if [[ $below =~ ^([0-9]+)\.([0-9]+)$ && ${BASH_REMATCH[2]} -gt 0 ]]; then
+  last=${BASH_REMATCH[1]}.$((BASH_REMATCH[2] - 1))
+  [[ $last == "$min" ]] || supported="$min to $last"
+fi
+
+mkdir -p "$DEST" || exit 0
+chmod 755 "$DEST"
+
+# key=value lines, replaced in one rename.
+write_status() {
+  printf 'state=%s\nhyprland=%s\nsupported=%s\n' "$1" "$version" "$supported" >"$DEST/.status.new" &&
+    mv -f "$DEST/.status.new" "$DEST/status"
+}
+
+fingerprint=$("$PACMAN" -Q "${WATCHED[@]}" 2>/dev/null)
+if [[ $force == false && -s $DEST/titlebars.so && -s $DEST/hyprland-abi ]] &&
+  [[ $(cat "$DEST/built-from" 2>/dev/null) == "$fingerprint" ]] &&
+  grep -qx 'state=ok' "$DEST/status" 2>/dev/null; then
+  say "already built for Hyprland $version"
+  exit 0
+fi
+
+if [[ -z $min || -z $below ]] || (($(vercmp "$version" "$min") < 0 || $(vercmp "$version" "$below") >= 0)); then
+  say "Hyprland $version is outside the versions they support ($supported); they stay off"
+  journal "Hyprland $version is outside the supported versions ($min to before $below)"
+  rm -f "$DEST/hyprland-abi" "$DEST/titlebars.so" "$DEST/built-from"
+  write_status unsupported
+  exit 0
+fi
+
+# The compiler's own folder, owned by nobody when root runs this.
+work=$(mktemp -d "${TMPDIR:-/tmp}/karchy-titlebars.XXXXXX") || exit 0
+trap 'rm -rf "$work"' EXIT
+if ! cp -r "$SRC" "$work/src" || ! mkdir "$work/home"; then
+  say "couldn't copy the source"
+  exit 0
+fi
+as=()
+if ((EUID == 0)); then
+  chown -R nobody:nobody "$work"
+  # A container's user namespace may lack nobody; then it runs as root.
+  if setpriv --reuid=nobody --regid=nobody --clear-groups true 2>/dev/null; then
+    as=(setpriv --reuid=nobody --regid=nobody --clear-groups)
+  fi
+fi
+jobs=$(nproc 2>/dev/null || echo 2)
+((jobs > 4)) && jobs=4
+in_work() {
+  (cd "$work/src" && "${as[@]}" env -i PATH=/usr/bin:/bin HOME="$work/home" TMPDIR="$work" LC_ALL=C \
+    nice -n 10 timeout 900 "$@")
+}
+
+write_status building
+say "building for Hyprland $version…"
+started=$SECONDS
+log=$DEST/build.log
+{
+  echo "karchy-hyprland-titlebars build, $(date -u +%FT%TZ)"
+  printf '%s\n' "$fingerprint"
+  echo
+} >"$log"
+
+abi=$(in_work bash "$LIB/hyprland-abi.sh" "$HEADERS" 2>>"$log")
+ok=false
+if [[ -n $abi ]]; then
+  if [[ -n ${KARCHY_TITLEBARS_COMPILE:-} ]]; then
+    in_work bash -c "$KARCHY_TITLEBARS_COMPILE" >>"$log" 2>&1 && ok=true
+  else
+    in_work cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >>"$log" 2>&1 &&
+      in_work cmake --build build -j "$jobs" >>"$log" 2>&1 && ok=true
+  fi
+  [[ -s $work/src/build/titlebars.so ]] || ok=false
+fi
+
+if [[ $ok == true ]]; then
+  # The ABI string goes last: until it is there, the session loads nothing.
+  rm -f "$DEST/hyprland-abi"
+  install -m 755 "$work/src/build/titlebars.so" "$DEST/.titlebars.so.new" &&
+    mv -f "$DEST/.titlebars.so.new" "$DEST/titlebars.so" &&
+    printf '%s\n' "$abi" >"$DEST/.hyprland-abi.new" &&
+    mv -f "$DEST/.hyprland-abi.new" "$DEST/hyprland-abi" &&
+    printf '%s\n' "$fingerprint" >"$DEST/built-from" || ok=false
+fi
+if [[ $ok == true ]]; then
+  write_status ok
+  say "built for Hyprland $version in $((SECONDS - started)) s; they load the next time you sign in"
+  journal "built for Hyprland $version ($abi)"
+  exit 0
+fi
+
+# Failed: the previous plugin stays only where it still loads.
+if [[ -z $abi || $(cat "$DEST/hyprland-abi" 2>/dev/null) != "$abi" ]]; then
+  rm -f "$DEST/hyprland-abi" "$DEST/titlebars.so" "$DEST/built-from"
+fi
+write_status failed
+say "couldn't be built for Hyprland $version; the log is $log"
+journal "couldn't be built for Hyprland $version: $(tail -n 5 "$log" | tr '\n' ' ' | cut -c1-400)"
+exit 0

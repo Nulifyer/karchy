@@ -6,12 +6,15 @@
 
 # The session's Hyprland config (default/hypr/workspace-modes.lua) runs this
 # when the titlebars plugin can't load into the Hyprland that is running and
-# installed (D-217): one built for another Hyprland, or one Hyprland refuses.
-# Floating windows then have no karchy title bar, and an app's own Minimize
-# and Maximize buttons do nothing, until karchy's rebuild arrives; a
-# notification says so once for each Hyprland build (its ABI string, the
-# argument), not at every sign-in. Nothing while the session runs a Hyprland
-# older than the installed one: a restart brings the titlebars back.
+# installed (D-217, D-227): it isn't built for that Hyprland, or Hyprland
+# refused it. Floating windows then have no karchy title bar, and an app's
+# own Minimize and Maximize buttons do nothing. A notification says why,
+# from what the build on this computer recorded
+# (/var/lib/karchy-hyprland-titlebars/status, written by the package's hook):
+# being built, failed for this Hyprland, or a Hyprland outside the versions
+# they support. Once for each Hyprland build (its ABI string, the argument),
+# not at every sign-in. Nothing while the session runs a Hyprland older than
+# the installed one: a restart brings the titlebars back.
 #
 # The config runs as the session starts, before the shell owns the
 # notification service: this waits for the service to appear (gdbus wait,
@@ -35,7 +38,14 @@ gdbus wait --session --timeout 120 org.freedesktop.Notifications || exit 0
 if hyprctl plugin list 2>/dev/null | grep -q '^Plugin hyprbars '; then
   exit 0
 fi
-karchy-notification-send -u normal -g ui.warning \
-  "$(karchy-i18n titlebars.offTitle)" "$(karchy-i18n titlebars.offBody)"
+status=${KARCHY_TITLEBARS_DEST:-/var/lib/karchy-hyprland-titlebars}/status
+field() { sed -n "s/^$1=//p" "$status" 2>/dev/null | head -n 1; }
+case $(field state) in
+  building) body=$(karchy-i18n titlebars.offBuilding) ;;
+  failed) body=$(karchy-i18n titlebars.offFailed "$(field hyprland)") ;;
+  unsupported) body=$(karchy-i18n titlebars.offUnsupported "$(field supported)" "$(field hyprland)") ;;
+  *) body=$(karchy-i18n titlebars.offOther) ;;
+esac
+karchy-notification-send -u normal -g ui.warning "$(karchy-i18n titlebars.offTitle)" "$body"
 mkdir -p "${state%/*}"
 printf '%s\n' "$build" >"$state"
