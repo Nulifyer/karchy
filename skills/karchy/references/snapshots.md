@@ -84,4 +84,4 @@ Never delete the newest pre-update snapshot while the user still judges an updat
 
 ## Source
 
-`docs/recovery.md` in the karchy repository (github.com/Nulifyer/karchy) has the full recovery procedure, including repair from the install media and the LUKS header backup.
+`/usr/share/doc/karchy/recovery.md` (`docs/recovery.md` in github.com/Nulifyer/karchy) has the full recovery procedure, including repair from the install media and the LUKS header backup.

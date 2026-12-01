@@ -60,6 +60,9 @@ package() {
   # karchy-agent-skills. Feature packages add theirs to the same folder.
   install -d "$share/agents/skills"
   cp -a skills/karchy skills/karchy-troubleshoot skills/karchy-vms "$share/agents/skills/"
+  # The recovery guide those skills send an agent to, readable on the machine
+  # without the repository.
+  install -Dm644 docs/recovery.md "$pkgdir/usr/share/doc/karchy/recovery.md"
   install -d "$share/install"
   cp -a install/helpers install/provisioning "$share/install/"
   # Migrations (karchy-migrate, D-198): the computer's (machine/) and each
