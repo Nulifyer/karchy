@@ -1,0 +1,20 @@
+#!/bin/bash
+# tools/shell-render stand-in: Settings › Date & time on a made-up computer
+# in Europe/Berlin (run the tool with TZ=Europe/Berlin so "Now" agrees).
+# RENDER_AUTO_TIMEZONE=off|on|failed is "Set time zone automatically" when
+# the page opens; turning it on or off answers with the new state.
+status() {
+  local auto=false failed=false
+  case $1 in
+    on) auto=true ;;
+    failed) auto=true failed=true ;;
+  esac
+  printf '{"timezone":"Europe/Berlin","autoTimezone":%s,"autoTimezoneFailed":%s,"ntp":true,"synced":true,"lastSync":%s,"clock":{"format":"dddd HH:mm","vertical":false}}\n' \
+    "$auto" "$failed" "$(($(date +%s) - 420))"
+}
+case "$1" in
+  status) status "${RENDER_AUTO_TIMEZONE:-off}" ;;
+  timezones) printf '%s\n' Africa/Cairo America/New_York America/Sao_Paulo Asia/Kolkata Asia/Tokyo Europe/Berlin Europe/Lisbon Europe/London Pacific/Auckland UTC ;;
+  auto-timezone) status "$2" ;;
+  *) status "${RENDER_AUTO_TIMEZONE:-off}" ;;
+esac

@@ -8,9 +8,10 @@ import qs.Ui
 import "../panels/clock" as ClockPanel
 import "../panels/clock/Model.js" as ClockModel
 
-// Settings › Date & time: the timezone, automatic time and the bar clock's
-// format, through karchy-settings-datetime. The system changes ask for the
-// password in the shell's own dialog. The clock's format is the bar widget's
+// Settings › Date & time: the time zone, "Set time zone automatically"
+// (D-219), automatic time and the bar clock's format, through
+// karchy-settings-datetime. The system changes ask for the password in the
+// shell's own dialog. The clock's format is the bar widget's
 // setting in shell.json, the one a right-click on the clock walks through.
 ColumnLayout {
   id: root
@@ -25,6 +26,9 @@ ColumnLayout {
   readonly property bool wide: width >= Style.spacing.formWide
   property bool loaded: false
   property string timezone: ""
+  // "Set time zone automatically" is on, and its last lookup got no answer.
+  property bool autoTimezone: false
+  property bool autoTimezoneFailed: false
   property bool ntp: false
   property double lastSync: 0
   property string clockFormat: ""
@@ -32,7 +36,7 @@ ColumnLayout {
   property var timezones: []
   property string error: ""
   property string errorTitle: ""
-  // Which change is running: "timezone", "ntp", "sync" or "clock".
+  // Which change is running: "timezone", "autoTimezone", "ntp", "sync" or "clock".
   property string busy: ""
   property date now: new Date()
 
@@ -42,6 +46,8 @@ ColumnLayout {
     try {
       var status = JSON.parse(text)
       root.timezone = status.timezone || ""
+      root.autoTimezone = status.autoTimezone === true
+      root.autoTimezoneFailed = status.autoTimezoneFailed === true
       root.ntp = status.ntp === true
       root.lastSync = Number(status.lastSync || 0) * 1000
       root.clockFormat = status.clock ? String(status.clock.format || "") : ""
@@ -132,7 +138,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Date & time"
-    explanation: "Changing the timezone or automatic time asks for your password. A clock format of your own goes in shell.json, as the format of karchy.clock."
+    explanation: "Changing the time zone or automatic time asks for your password. A clock format of your own goes in shell.json, as the format of karchy.clock."
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }
 
@@ -164,16 +170,31 @@ ColumnLayout {
       elide: Text.ElideRight
     }
 
-    SettingsLabel { text: "Timezone" }
+    SettingsLabel { text: "Time zone" }
     SearchableDropdown {
       id: zoneDropdown
       Layout.fillWidth: true
       showLabel: false
       busy: root.busy === "timezone"
-      enabled: root.busy === "" || busy
+      // Not a choice while the network sets it, as in Windows.
+      enabled: !root.autoTimezone && (root.busy === "" || busy)
       value: root.timezone
       options: root.timezones.length > 0 ? root.timezones : (root.timezone !== "" ? [root.timezone] : [])
-      onChanged: function(value) { root.change("timezone", ["timezone", value], "Couldn't change the timezone.") }
+      onChanged: function(value) { root.change("timezone", ["timezone", value], "Couldn't change the time zone.") }
+    }
+
+    SettingRow {
+      Layout.columnSpan: root.wide ? 2 : 1
+      label: "Set time zone automatically"
+      info: "The time zone is looked up when you turn this on and each time the network changes. With a VPN connected, the location is the VPN server's."
+      checked: root.autoTimezone
+      busy: root.busy === "autoTimezone"
+      enabled: root.busy === "" || busy
+      warning: root.autoTimezoneFailed
+      note: root.autoTimezoneFailed
+        ? "Couldn't look up the time zone on this network. It stays " + root.timezone + "."
+        : "Looks up the time zone from the network's location through a web service, which sees this computer's public IP address."
+      onToggled: root.change("autoTimezone", ["auto-timezone", checked ? "off" : "on"], "Couldn't change setting the time zone automatically.")
     }
 
     SettingRow {

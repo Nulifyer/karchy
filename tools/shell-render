@@ -63,6 +63,10 @@
 #                        the page are kept for the run. RENDER_MACHINE_DIR
 #                        keeps the machine between runs (see that test's
 #                        header for unplugging and draining it).
+#   karchy-settings-datetime
+#                        Settings › Date & time in Europe/Berlin (run with
+#                        TZ=Europe/Berlin); RENDER_AUTO_TIMEZONE=off|on|failed
+#                        is "Set time zone automatically"
 #   karchy-about         Settings › About's list for a made-up Framework
 #                        Laptop 13 (no Battery row with RENDER_MACHINE=desktop)
 #   hyprctl              answers nothing: there is no compositor
