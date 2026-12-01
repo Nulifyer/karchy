@@ -38,11 +38,11 @@ o.window({
 -- karchy sizes the About window here; karchy-launch-about no longer measures it.
 o.window("org.karchy.about", { float = true })
 o.window("org.karchy.about", { center = true })
--- Height: the logo is 12 rows but the facts beside it decide: about 26 rows
--- with the title, the color blocks and the line that waits for a key, at 18 px
--- each plus foot's padding is 516 px. 560 leaves room for the rows a laptop or
--- a second disk adds; at 480 the first row (user@host) scrolled off.
-o.window("org.karchy.about", { size = { 920, 560 } })
+-- Height: the logo is 12 rows but the list beside it decides (D-212): the
+-- name, two groups of up to 9 and 7 rows, the colors and the line that waits
+-- for a key are about 24 rows with a second monitor, at 18 px each plus foot's
+-- padding 450 px. 480 leaves room for one more row.
+o.window("org.karchy.about", { size = { 920, 480 } })
 
 o.window("omacalc", { float = true })
 

@@ -1,0 +1,134 @@
+#!/bin/bash
+
+# karchy:summary=Show what this computer is and which karchy it runs, as Settings › About does
+# karchy:args=[rows | memory | storage | battery | karchy | shell | theme | notes]
+# karchy:examples=karchy about | karchy about rows | karchy about battery
+
+# Settings › About and fastfetch in a terminal show the same list (D-212):
+# both are karchy's fastfetch config, default/fastfetch/config.jsonc
+# (/etc/xdg/fastfetch/config.jsonc once installed). Nothing here needs root.
+#
+#   (nothing)   the list in this terminal: fastfetch with karchy's config
+#   rows        the list for the page: one "icon label<TAB>value" line per
+#               fact, a line without a tab for a group's heading, the
+#               computer's name first. karchy's own config, never the
+#               person's ~/.config/fastfetch.
+#   memory      the rows fastfetch has no words for, each as the config's
+#   storage     `command` module asks for it. No output hides the row: a
+#   battery     desktop has no Battery.
+#   karchy
+#   shell       the login shell, where fastfetch would name the process
+#   theme       that started it
+#   notes       the address of this release's notes; nothing for a nightly
+#               or a dev build
+
+set -uo pipefail
+
+KARCHY=${KARCHY_PATH:-/usr/share/karchy}
+CONFIG=$KARCHY/default/fastfetch/config.jsonc
+# Where the facts are read from; a test points these at made-up ones.
+SYS=${KARCHY_ABOUT_SYS:-/sys}
+PROC=${KARCHY_ABOUT_PROC:-/proc}
+RELEASE=${KARCHY_ABOUT_RELEASE:-/usr/share/karchy/release}
+SERVER=${KARCHY_ABOUT_SERVER:-/etc/pacman.d/karchy-server}
+THEME_NAME=${KARCHY_ABOUT_THEME:-$HOME/.local/state/karchy/current/theme.name}
+
+memory() {
+  local kb
+  kb=$(awk '/^MemTotal:/ { print $2; exit }' "$PROC/meminfo" 2>/dev/null)
+  [[ $kb =~ ^[0-9]+$ ]] || return 0
+  karchy-format-size --memory $((kb * 1024))
+}
+
+# The disk the system is on: its size and what is used.
+storage() {
+  local size used
+  read -r size used < <(${KARCHY_ABOUT_DF:-df} -B1 --output=size,used / 2>/dev/null | tail -n 1)
+  [[ $size =~ ^[0-9]+$ && $used =~ ^[0-9]+$ ]] || return 0
+  echo "$(karchy-format-size "$size") ($(karchy-format-size "$used") used)"
+}
+
+# What the battery still holds of what it held when new, and its cycles.
+battery() {
+  local dir full design cycles text=""
+  for dir in "$SYS"/class/power_supply/BAT*; do
+    [[ -d $dir ]] || continue
+    full=$(cat "$dir/energy_full" 2>/dev/null || cat "$dir/charge_full" 2>/dev/null)
+    design=$(cat "$dir/energy_full_design" 2>/dev/null || cat "$dir/charge_full_design" 2>/dev/null)
+    cycles=$(cat "$dir/cycle_count" 2>/dev/null)
+    if [[ $full =~ ^[0-9]+$ && $design =~ ^[0-9]+$ ]] && (( design > 0 )); then
+      text="$(( (full * 100 + design / 2) / design ))% of its original capacity"
+    fi
+    # 0 is what a battery that doesn't count reports.
+    if [[ $cycles =~ ^[0-9]+$ ]] && (( cycles > 0 )); then
+      if (( cycles == 1 )); then text+="${text:+, }1 cycle"; else text+="${text:+, }$cycles cycles"; fi
+    fi
+    [[ -n $text ]] && { echo "$text"; return 0; }
+  done
+  return 0
+}
+
+release() {
+  local version channel
+  version=$(sed -n 's/^VERSION=//p' "$RELEASE" 2>/dev/null)
+  channel=$(sed -n 's/^# channel=//p' "$SERVER" 2>/dev/null | head -n 1)
+  if [[ -n $channel ]]; then
+    echo "${version:-unknown version} ($channel channel)"
+  else
+    echo "${version:-unknown version}"
+  fi
+}
+
+# The theme as the theme picker and Settings › Appearance name it:
+# "tokyo-night" is Tokyo Night.
+theme() {
+  local name
+  name=$(cat "$THEME_NAME" 2>/dev/null)
+  [[ -n $name ]] || return 0
+  sed -E 's/(^|-)([a-z])/\1\u\2/g; s/-/ /g' <<<"$name"
+}
+
+# Where this release's notes are. Releases and release candidates have them
+# on GitHub (0.1.0rc3 is tag v0.1.0-rc.3); nightly and dev builds have none.
+notes() {
+  local version tag
+  version=$(sed -n 's/^VERSION=//p' "$RELEASE" 2>/dev/null)
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(rc[0-9]+)?$ ]] || return 0
+  tag="v${version%%rc*}"
+  [[ $version == *rc* ]] && tag+="-rc.${version##*rc}"
+  echo "https://github.com/Nulifyer/karchy/releases/tag/$tag"
+}
+
+# The login shell and its version: "fish 4.2.1".
+login_shell() {
+  local shell name version
+  shell=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7)
+  [[ -n $shell ]] || shell=${SHELL:-}
+  [[ -n $shell ]] || return 0
+  name=${shell##*/}
+  version=$("$shell" --version 2>/dev/null | grep -o -m1 -E '[0-9]+(\.[0-9]+)+' | head -n 1)
+  echo "$name${version:+ $version}"
+}
+
+# The page's lines. The separator is a tab, so a value may hold anything;
+# the key's padding and the jump to the value's column go, and so do the
+# lines with no words (the gap between groups, the color blocks) and a row
+# with no value.
+rows() {
+  fastfetch -c "$CONFIG" --pipe --logo none --separator $'\t' 2>/dev/null \
+    | sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g; s/[[:space:]]+\t[[:space:]]*/\t/; s/ +$//' \
+    | grep '[[:alnum:]]' | grep -v -P '\t$'
+}
+
+case "${1:-}" in
+  "") exec fastfetch -c "$CONFIG" ;;
+  rows) rows ;;
+  memory) memory ;;
+  storage) storage ;;
+  battery) battery ;;
+  karchy) release ;;
+  shell) login_shell ;;
+  theme) theme ;;
+  notes) notes ;;
+  *) echo "Usage: karchy-about [rows | memory | storage | battery | karchy | shell | theme | notes]" >&2; exit 2 ;;
+esac

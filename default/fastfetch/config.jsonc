@@ -1,0 +1,60 @@
+// karchy's fastfetch, and Settings › About (D-212): the page shows this
+// file's own output (`karchy-about rows`), so the two have the same groups,
+// rows, order and words. Installed as /etc/xdg/fastfetch/config.jsonc for a
+// plain `fastfetch`, and in /usr/share/karchy/default/fastfetch for the page.
+// A config.jsonc of your own in ~/.config/fastfetch replaces this one in a
+// terminal, never in the page.
+//
+// A row is an icon, a label and a value. The icon is the one
+// default/karchy/icons.json names for it (tests/about-model.js keeps the two
+// alike). What fastfetch has no words for comes from `karchy-about`: Memory
+// and Storage in karchy's units, the battery's health, the karchy release,
+// the login shell (fastfetch names the process that started it) and the
+// theme. A row whose command prints nothing is left out: a desktop has no
+// Battery. The last line is the theme's colors, 1 to 7 of the terminal's
+// palette, under the theme's name.
+//
+// The mark and the keys are the terminal's yellow, which is the accent of
+// karchy's default theme. `karchy-launch-about` passes the accent of the
+// theme in use, so the About window matches the page in every theme.
+//
+// No Terminal Font row: fastfetch reads the size from the terminal's own
+// config without following includes, and the size is in a file karchy
+// includes there (D-117).
+{
+  "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
+  "logo": {
+    "type": "file",
+    "source": "/usr/lib/karchy/logo-mark.txt",
+    "color": { "1": "yellow" },
+    "padding": { "top": 1, "left": 1, "right": 4 }
+  },
+  "display": {
+    "separator": "",
+    "color": { "keys": "yellow", "title": "yellow" },
+    "key": { "width": 15 }
+  },
+  "modules": [
+    { "type": "title", "format": "{#1}{#title}{host-name}" },
+    "break",
+    { "type": "custom", "format": "{#1}Hardware" },
+    { "type": "host", "key": "󰇅  Model" },
+    { "type": "cpu", "key": "󰻠  Processor", "format": "{name} ({cores-physical} cores, {cores-logical} threads)" },
+    { "type": "gpu", "key": "󰢮  Graphics", "format": "{name}" },
+    { "type": "command", "key": "󰍛  Memory", "text": "karchy-about memory" },
+    { "type": "command", "key": "󰋊  Storage", "text": "karchy-about storage" },
+    { "type": "display", "key": "󰍹  Display", "compactType": "none", "format": "{width} × {height}, {refresh-rate} Hz" },
+    { "type": "command", "key": "󱈑  Battery", "text": "karchy-about battery" },
+    { "type": "bios", "key": "󰘚  Firmware", "format": "{version}" },
+    "break",
+    { "type": "custom", "format": "{#1}Software" },
+    { "type": "command", "key": "􀀀  karchy", "text": "karchy-about karchy" },
+    { "type": "kernel", "key": "󰌽  Kernel", "format": "{release}" },
+    { "type": "wm", "key": "  Hyprland", "format": "{version}" },
+    { "type": "packages", "key": "󰏗  Packages", "format": "{all}" },
+    { "type": "command", "key": "󰆍  Shell", "text": "karchy-about shell" },
+    { "type": "uptime", "key": "󰥔  Up for" },
+    { "type": "command", "key": "󰢵  Theme", "text": "karchy-about theme" },
+    { "type": "colors", "paddingLeft": 14, "symbol": "block", "block": { "range": [1, 7] } }
+  ]
+}

@@ -182,9 +182,12 @@ package() {
   install -Dm644 fish/functions/fish_prompt.fish "$pkgdir/usr/share/fish/vendor_functions.d/fish_prompt.fish"
   install -Dm644 xdg/xdg-terminals.list "$pkgdir/etc/xdg/xdg-terminals.list"
   install -Dm644 xdg/mimeapps.list "$pkgdir/etc/xdg/mimeapps.list"
-  # fastfetch with karchy's mark (logo-mark.txt in /usr/lib/karchy, above),
-  # for a terminal and for Settings › About; ~/.config/fastfetch wins.
-  install -Dm644 xdg/fastfetch/config.jsonc "$pkgdir/etc/xdg/fastfetch/config.jsonc"
+  # fastfetch with karchy's mark (logo-mark.txt in /usr/lib/karchy, above)
+  # and the list Settings › About shows (D-212); ~/.config/fastfetch wins in
+  # a terminal. The page reads the karchy package's own copy of this file
+  # (/usr/share/karchy/default/fastfetch), so an edited /etc copy changes
+  # terminals only.
+  install -Dm644 ../default/fastfetch/config.jsonc "$pkgdir/etc/xdg/fastfetch/config.jsonc"
   # Files as other apps' Open and Save dialog (D-207): karchy's file chooser
   # backend for the desktop portal (karchy-files-portal, started by D-Bus),
   # and the portal config that names it for the file chooser.

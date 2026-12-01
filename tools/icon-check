@@ -10,7 +10,7 @@ it looks the same whichever font is chosen in Settings › Fonts.
 This fails on:
   - a private-use character (a Nerd Font glyph), or an escape for one, in the
     shell's QML and JS, JSON and JSONC, Lua and the bash commands, outside the
-    map
+    map. The files in GLYPH_FILES may: another program reads them
   - a map entry that breaks the family rule: every name outside brand.* is a
     Material Design icon (nf "md-*", U+F0001-U+F1AF0). The name in
     SINGLE_UNIT is the one more exception: TextInput.passwordCharacter takes
@@ -74,6 +74,12 @@ SHELL_DIRS = ("shell/", "addons/")
 JOIN_EXEMPT = {
     "shell/plugins/settings/FontPicker.qml":
         "the font sample: a line of text with icons in it, to show how the chosen font sets them",
+}
+# A file another program reads, which can't look a name up: it holds the
+# glyphs themselves, and the test named here keeps each one the map's.
+GLYPH_FILES = {
+    "default/fastfetch/config.jsonc":
+        "fastfetch's config: a key is its icon and its label (tests/about-model.js)",
 }
 GLYPH_CALL = re.compile(r"\bIcons\.(?:glyph|resolve)\(")
 
@@ -274,6 +280,8 @@ def check_file(rel, names, problems):
         check_shell_code(rel, text, problems)
     lines = text.split("\n")
     for number, line in enumerate(lines, 1):
+        if rel in GLYPH_FILES:
+            break
         found = [ord(ch) for ch in line if private_use(ord(ch))]
         for m in ESCAPES.finditer(line):
             cp = int(next(g for g in m.groups() if g), 16)

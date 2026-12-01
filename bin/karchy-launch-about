@@ -7,13 +7,25 @@
 # About window and waits for a key.
 #
 # What it shows is karchy's fastfetch config (/etc/xdg/fastfetch/config.jsonc,
-# from system/xdg/fastfetch): the mark, and no Terminal Font row. A plain
-# `fastfetch` in a terminal reads the same file, and a config of the user's
-# own replaces it in both.
+# from default/fastfetch): the same list as Settings › About (D-212), beside
+# the mark. A plain `fastfetch` in a terminal reads the same file, and a
+# config of the user's own replaces it in both.
+#
+# The config draws the mark and the keys in the terminal's yellow, the accent
+# of karchy's default theme. Here they get the accent of the theme in use, as
+# the page has them; a config of the user's own keeps its own colors.
 #
 # fastfetch names the process that started it as the shell, so it is started
-# from the user's shell, not from the bash that waits for the key ("Shell:
-# bash" for everyone). The `; true` keeps bash and zsh from replacing
-# themselves with fastfetch, which would make this bash the parent again.
+# from the user's shell, not from the bash that waits for the key. The
+# `; true` keeps bash and zsh from replacing themselves with fastfetch, which
+# would make this bash the parent again.
+
+colors=""
+accent=$(sed -n 's/^accent *= *"#\([0-9A-Fa-f]\{6\}\)".*/\1/p' "$HOME/.local/state/karchy/current/theme/colors.toml" 2>/dev/null | head -n 1)
+if [[ -n $accent && ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc ]]; then
+  rgb="38;2;$((16#${accent:0:2}));$((16#${accent:2:2}));$((16#${accent:4:2}))"
+  colors=" --color-keys '$rgb' --color-title '$rgb' --logo-color-1 '$rgb'"
+fi
+
 exec setsid uwsm-app -- xdg-terminal-exec --app-id=org.karchy.about --title=About -e bash -c \
-  '"${SHELL:-bash}" -c "fastfetch; true" || fastfetch; read -rsn1'
+  '"${SHELL:-bash}" -c "fastfetch$1; true" || fastfetch; read -rsn1' about "$colors"
