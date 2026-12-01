@@ -1,0 +1,86 @@
+# karchy's own Hyprland (D-217), every hour: packaging/ci/hyprland does the
+# work and runs on a workstation too (see its top).
+#
+#   check     reads each channel's database (a few kB) and asks, at that
+#             channel's released commit, whether a library its Hyprland links
+#             moved on in Arch, Arch rebuilt the same Hyprland, or the recipe
+#             changed; also says where CachyOS is behind
+#   rebuild   only for the channels that need it: Hyprland, hyprpm and the
+#             titlebars in one build, the plugin against the Hyprland it ships
+#             with, published to that channel only if both build. Every
+#             channel follows Arch's libraries at once, because every channel's
+#             machines update from live Arch: stable and rc keep their pinned
+#             Hyprland and recipe (from their released commit) and get only
+#             these rebuilds. A new pin reaches nightly with the push that
+#             moves it and rc and stable with their next release.
+#   upstream  a Hyprland release newer than the pin is built with the
+#             titlebars and reported in an issue (ready, or what fails); a
+#             person moves the pin
+#
+# A failed rebuild fails this run, which GitHub emails, and keeps one issue
+# per channel open until a rebuild works again. A failed check or upstream
+# build fails the run too.
+#
+# Each rebuild shares release.yml's concurrency group for its channel, so a
+# repository has one writer at a time.
+
+name: hyprland
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  issues: write
+
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      channels: ${{ steps.check.outputs.channels }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Which channels need a rebuild
+        id: check
+        run: |
+          packaging/ci/hyprland check | tee check.txt
+          echo "channels=$(awk '$1 == "rebuild" { print $2 }' check.txt | jq -Rnc '[inputs]')" >>"$GITHUB_OUTPUT"
+          cat check.txt >>"$GITHUB_STEP_SUMMARY"
+
+  rebuild:
+    needs: check
+    if: needs.check.outputs.channels != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJSON(needs.check.outputs.channels) }}
+    runs-on: ubuntu-latest
+    concurrency: { group: "repo-${{ matrix.channel }}", cancel-in-progress: false }
+    env:
+      KARCHY_SIGNING_KEY: ${{ secrets.KARCHY_SIGNING_KEY }}
+      KARCHY_SIGNING_KEY_ID: ${{ vars.KARCHY_SIGNING_KEY_ID }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Rebuild and publish Hyprland and the titlebars
+        run: packaging/ci/hyprland rebuild "${{ matrix.channel }}" 2>&1 | tee rebuild.log
+      - name: Close the failure issue
+        if: success()
+        run: packaging/ci/hyprland report "${{ matrix.channel }}" ok
+      - name: Open or update the failure issue
+        if: failure()
+        run: packaging/ci/hyprland report "${{ matrix.channel }}" failed rebuild.log
+
+  upstream:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: A new Hyprland release, built with the titlebars
+        run: packaging/ci/hyprland upstream

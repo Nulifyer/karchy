@@ -4,8 +4,10 @@
 #                         the ISO (iso.yml)
 #   tag vX.Y.Z-rc.N    -> rc, plus a pre-release with notes and the ISO
 #   push to main       -> nightly, once that commit's checks workflow passed
-#   daily              -> each channel's native packages (the titlebars, Files' module), so
-#                         they follow Arch's Hyprland updates
+#   daily              -> each channel's native packages (Files' module; on a
+#                         channel released before D-217, the titlebars against
+#                         Arch's Hyprland). hyprland.yml rebuilds karchy's own
+#                         Hyprland and its titlebars every hour
 #
 # Each channel's release tag (repo-<channel>) is moved to the commit it last
 # published, so the tag says what the channel holds.

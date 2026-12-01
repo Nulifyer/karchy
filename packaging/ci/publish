@@ -7,9 +7,10 @@
 #
 #   --version V    the release version (CI passes it from the pushed tag, so
 #                  it never depends on which tag `git describe` prefers)
-#   --native-only  rebuild just the native packages (titlebars), from the
-#                  commit of the channel's current release, for the daily
-#                  check that follows Arch's Hyprland on stable and rc
+#   --native-only  rebuild just the native packages (karchy's Hyprland and
+#                  its titlebars, D-217), from the commit of the channel's
+#                  current release, for the hourly Hyprland check
+#                  (packaging/ci/hyprland) and the daily run
 #
 # The channel's repository lives in the GitHub release "repo-<channel>": its
 # assets are downloaded, packaging/build adds the changed packages, and only
@@ -108,7 +109,7 @@ for file in "$repo"/*; do
   sum=$(sha256sum "$file" | cut -d' ' -f1)
   [[ ${before[$name]:-} == "$sum" ]] && continue
   case "$name" in
-    karchy.db* | karchy.files* | release) late+=("$name") ;;
+    karchy.db* | karchy.files* | karchy.against | release) late+=("$name") ;;
     *) cp "$file" "$upload/$name" ;;
   esac
 done

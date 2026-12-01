@@ -1,0 +1,277 @@
+#!/bin/bash
+# Keep karchy's own Hyprland built for the libraries Arch ships (D-217). Run
+# by .github/workflows/hyprland.yml every hour; every part also runs on a
+# workstation, without GitHub, as shown under each command.
+#
+# Usage:
+#   packaging/ci/hyprland check [--repo DIR] [CHANNEL...]
+#       Which channels need Hyprland (and its titlebars) rebuilt: a library
+#       its published build links moved to a new soname or version in Arch,
+#       Arch rebuilt the same Hyprland, or the PKGBUILD changed. Prints
+#       "rebuild <channel>" for each and "ok <channel>" for the others, and
+#       a line about CachyOS (whose users wait while it is behind Arch).
+#       CI reads each channel's database from its GitHub release at that
+#       channel's released commit (a channel released before D-217 has no
+#       Hyprland of karchy's and is skipped). With --repo DIR, one local
+#       repository (out/repo-dev) and this checkout:
+#         packaging/ci/hyprland check --repo out/repo-dev
+#   packaging/ci/hyprland rebuild CHANNEL
+#       Rebuild and publish the channel's native packages from its released
+#       commit (packaging/ci/publish CHANNEL --native-only): Hyprland, hyprpm
+#       and the titlebars in one run, the plugin built against the Hyprland
+#       it ships with, and only if both build. CI only (signing key, GitHub).
+#       Locally the same build is: packaging/build --native hyprland karchy-hyprland-titlebars
+#   packaging/ci/hyprland upstream [--version X.Y.Z]
+#       Whether Hyprland has a release newer than the pinned one (GitHub's
+#       latest release, or X.Y.Z). If so, build it with the titlebars in a
+#       copy of this checkout (out/hyprland-<version>/) and say whether both
+#       build: one issue per release, "Hyprland X.Y.Z is ready for karchy" or
+#       "... doesn't build with karchy's titlebars yet", with the change to
+#       make. Never moves the pin: a person does, in pkgbuilds/hyprland, with
+#       the titlebars' patch if it needed one. Locally:
+#         packaging/ci/hyprland upstream --version 0.58.0
+#   packaging/ci/hyprland report CHANNEL ok|failed [LOG]
+#       The issue "Hyprland rebuild failed (CHANNEL)": opened or updated with
+#       the end of LOG on a failure, closed on success. The failed run itself
+#       also fails, so GitHub emails it.
+#
+# Without GH_TOKEN (a workstation), issues are printed instead of filed.
+# Needs podman (rootless) for the build container; GH_TOKEN and GH_REPO in CI.
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT"
+SERVER=${KARCHY_REPO_SERVER:-https://github.com/${GH_REPO:-Nulifyer/karchy}/releases/download}
+
+die() {
+  echo "hyprland: $*" >&2
+  exit 1
+}
+
+# Open, update or close the issue with this exact title; print it without
+# GH_TOKEN.
+issue() {
+  local action=$1 title=$2 body=${3:-} number
+  if [[ -z ${GH_TOKEN:-} ]]; then
+    printf '== issue (%s): %s\n%s\n' "$action" "$title" "$body"
+    return 0
+  fi
+  number=$(gh issue list --state open --limit 200 --json number,title |
+    jq -r --arg title "$title" 'map(select(.title == $title)) | first | .number // empty')
+  case $action in
+    open)
+      if [[ -n $number ]]; then
+        gh issue edit "$number" --body "$body" >/dev/null
+        echo "hyprland: updated issue #$number"
+      else
+        gh issue create --title "$title" --body "$body"
+      fi
+      ;;
+    close)
+      [[ -z $number ]] || gh issue close "$number" --comment "${body:-Done.}"
+      ;;
+  esac
+}
+
+# Whether an issue with this title exists, open or closed.
+issue_exists() {
+  [[ -n ${GH_TOKEN:-} ]] || return 1
+  [[ -n $(gh issue list --state all --limit 300 --json title | jq -r --arg t "$1" '.[] | select(.title | startswith($t)) | .title' | head -n 1) ]]
+}
+
+run_url="${GITHUB_SERVER_URL:-https://github.com}/${GH_REPO:-}/actions/runs/${GITHUB_RUN_ID:-}"
+
+# The native check of packaging/build, for one repository directory, in the
+# build container. Prints its lines; true when something is to rebuild.
+needs_rebuild() {
+  local repo=$1 out
+  out=$(packaging/build --native --check --repo "$repo" 2>&1) || { printf '%s\n' "$out" >&2; die "the check failed for $repo"; }
+  printf '%s\n' "$out" | grep -E '^(hyprland|hyprpm|karchy-hyprland-titlebars|build):' || true
+  grep -qE '^hyprland: would rebuild' <<<"$out"
+}
+
+# CachyOS's side: what karchy's published Hyprland depends on by soname or
+# version that CachyOS's x86-64-v3 repositories (which most karchy machines
+# use) carry in another version. CachyOS rebuilds Arch's packages a day or
+# so later; until it catches up its users wait (karchy-update-hold), and
+# there is nothing to build. Reads the two databases straight from CachyOS's
+# mirror (a few MB), with no container.
+cachyos_note() {
+  local repo=$1 tmp
+  tmp=$(mktemp -d)
+  for db in cachyos-core-v3 cachyos-extra-v3; do
+    curl -fsSL --max-time 120 -o "$tmp/$db.db" "https://mirror.cachyos.org/repo/x86_64_v3/$db/$db.db" 2>/dev/null ||
+      { echo "cachyos: couldn't read its repositories"; rm -rf "$tmp"; return 0; }
+  done
+  python3 -I - "$repo/karchy.db.tar.gz" "$tmp"/*.db <<'PY'
+import sys, tarfile
+
+def entries(path):
+    with tarfile.open(path) as tar:
+        for m in tar.getmembers():
+            if m.name.endswith("/desc"):
+                fields, key = {}, None
+                for line in tar.extractfile(m).read().decode().splitlines():
+                    if line.startswith("%") and line.endswith("%"):
+                        key = line.strip("%"); fields[key] = []
+                    elif line and key:
+                        fields[key].append(line)
+                yield fields
+
+needed = [d for e in entries(sys.argv[1]) if e.get("NAME", [""])[0] == "hyprland" for d in e.get("DEPENDS", []) if "=" in d]
+names, provides = {}, set()
+for db in sys.argv[2:]:
+    for e in entries(db):
+        names[e["NAME"][0]] = e["VERSION"][0]
+        provides.update(e.get("PROVIDES", []))
+behind = []
+for dep in needed:
+    name, version = dep.split("=", 1)
+    if name.endswith(".so"):
+        if any(p.startswith(name + "=") for p in provides) and dep not in provides:
+            behind.append(dep)
+    elif name in names and names[name].rsplit("-", 1)[0] != version:
+        behind.append(f"{dep} (CachyOS {names[name]})")
+if behind:
+    print("cachyos: out of step with karchy's Hyprland: " + ", ".join(behind) + "; its users wait until it catches up")
+else:
+    print("cachyos: has what karchy's Hyprland links")
+PY
+  rm -rf "$tmp"
+}
+
+cmd_check() {
+  local repo="" channels=() channel commit dir
+  while (($#)); do
+    case $1 in
+      --repo) repo=$(realpath "${2:?--repo needs a directory}"); shift ;;
+      *) channels+=("$1") ;;
+    esac
+    shift
+  done
+  if [[ -n $repo ]]; then
+    [[ -f $repo/karchy.db.tar.gz ]] || die "$repo has no karchy.db.tar.gz"
+    if needs_rebuild "$repo"; then echo "rebuild local"; else echo "ok local"; fi
+    cachyos_note "$repo"
+    return 0
+  fi
+  ((${#channels[@]})) || channels=(nightly rc stable)
+  for channel in "${channels[@]}"; do
+    dir=$ROOT/out/check-$channel
+    rm -rf "$dir" && mkdir -p "$dir"
+    # The database, the versions and what each was built against: a few kB.
+    for file in karchy.db karchy.versions karchy.against release; do
+      curl -fsSL --max-time 60 -o "$dir/$file" "$SERVER/repo-$channel/$file" 2>/dev/null || rm -f "$dir/$file"
+    done
+    [[ -f $dir/karchy.db ]] || { echo "skip $channel (no repository)"; continue; }
+    mv "$dir/karchy.db" "$dir/karchy.db.tar.gz"
+    if ! tar -tzf "$dir/karchy.db.tar.gz" | grep -q '^hyprland-[0-9]'; then
+      echo "skip $channel (no Hyprland of karchy's in this channel yet)"
+      continue
+    fi
+    commit=$(sed -n 's/^COMMIT=//p' "$dir/release" 2>/dev/null || true)
+    [[ -n $commit ]] || { echo "skip $channel (no release file)"; continue; }
+    # The channel's own PKGBUILDs: its pin and its recipe.
+    git checkout --quiet --detach "$commit"
+    if needs_rebuild "$dir"; then echo "rebuild $channel"; else echo "ok $channel"; fi
+    git checkout --quiet --detach -
+    [[ $channel == "${channels[0]}" ]] && cachyos_note "$dir"
+  done
+}
+
+cmd_rebuild() {
+  local channel=${1:?channel}
+  [[ -n ${KARCHY_BUILD_ENV:-} ]] || exec packaging/container/run --writable --env GH_TOKEN --env GH_REPO \
+    --env KARCHY_SIGNING_KEY --env KARCHY_SIGNING_KEY_ID -- packaging/ci/hyprland rebuild "$channel"
+  packaging/ci/publish "$channel" --native-only
+}
+
+cmd_report() {
+  local channel=${1:?channel} result=${2:?ok or failed} log=${3:-} title
+  title="Hyprland rebuild failed ($channel)"
+  if [[ $result == ok ]]; then
+    issue close "$title" "The rebuild works again ($run_url)."
+    return 0
+  fi
+  issue open "$title" "$(
+    printf 'The hourly rebuild of karchy'"'"'s Hyprland and its titlebars for the %s channel failed. Run: %s\n\n' "$channel" "$run_url"
+    printf 'Until it is fixed, `karchy update` holds back the library that moved and what was rebuilt against it, and updates the rest. '
+    printf 'What to do is in [docs/maintenance.md](../blob/main/docs/maintenance.md) (karchy'"'"'s Hyprland).\n\n'
+    if [[ -n $log && -f $log ]]; then
+      # shellcheck disable=SC2016  # backticks are Markdown here
+      printf '```\n%s\n```\n' "$(tail -n 120 "$log" | cut -c1-300)"
+    fi
+  )"
+}
+
+cmd_upstream() {
+  local version="" pin work log result title change
+  while (($#)); do
+    case $1 in
+      --version) version=${2:?}; shift ;;
+      *) die "unknown option $1" ;;
+    esac
+    shift
+  done
+  # KARCHY_HYPRLAND_PIN pretends another pin, to try this path on a
+  # workstation with a release that exists (KARCHY_HYPRLAND_PIN=0.57.1 ...
+  # upstream --version 0.57.2).
+  pin=${KARCHY_HYPRLAND_PIN:-$(sed -n 's/^pkgver=//p' packaging/pkgbuilds/hyprland/PKGBUILD)}
+  if [[ -z $version ]]; then
+    version=$(gh api repos/hyprwm/Hyprland/releases/latest --jq .tag_name 2>/dev/null ||
+      curl -fsSL --max-time 30 https://api.github.com/repos/hyprwm/Hyprland/releases/latest | jq -r .tag_name)
+    version=${version#v}
+  fi
+  [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "no release version ($version)"
+  # Newer by version order (no pacman on a CI runner).
+  if [[ $(printf '%s\n%s\n' "$pin" "$version" | sort -V | tail -n 1) == "$pin" ]]; then
+    echo "upstream: Hyprland $version, pinned $pin: nothing new"
+    return 0
+  fi
+  title="Hyprland $version"
+  if issue_exists "$title "; then
+    echo "upstream: $title already has an issue"
+    return 0
+  fi
+  echo "upstream: Hyprland $version is newer than the pinned $pin; building it with the titlebars"
+
+  # A copy of this checkout with the pin moved, its own git history (the
+  # build's version comes from git) and its own repository directory.
+  work=$ROOT/out/hyprland-$version
+  rm -rf "$work" && mkdir -p "$work/src"
+  git archive HEAD | tar -x -C "$work/src"
+  local tarball="https://github.com/hyprwm/Hyprland/releases/download/v$version/source-v$version.tar.gz" sum
+  sum=$(curl -fsSL --max-time 300 "$tarball" | sha256sum | cut -d' ' -f1)
+  sed -i -e "s/^pkgver=.*/pkgver=$version/" -e "s/^sha256sums=('[0-9a-f]*')/sha256sums=('$sum')/" \
+    "$work/src/packaging/pkgbuilds/hyprland/PKGBUILD"
+  git -C "$work/src" init --quiet && git -C "$work/src" add -A &&
+    git -C "$work/src" -c user.name=karchy -c user.email=karchy@localhost commit --quiet -m "Hyprland $version"
+  change=$(diff -u "$ROOT/packaging/pkgbuilds/hyprland/PKGBUILD" "$work/src/packaging/pkgbuilds/hyprland/PKGBUILD" |
+    tail -n +3 || true)
+  log=$work/build.log
+  if (cd "$work/src" && packaging/build --native --repo "$work/repo" hyprland karchy-hyprland-titlebars) >"$log" 2>&1; then
+    result=ready
+    issue open "$title is ready for karchy" "$(
+      printf 'Hyprland %s is out (karchy pins %s). karchy'"'"'s Hyprland PKGBUILD with the new version and checksum built, and the titlebars plugin built against it (run: %s).\n\n' "$version" "$pin" "$run_url"
+      printf 'Nothing moves by itself. To take it: make this change in `packaging/pkgbuilds/hyprland/PKGBUILD` (and compare it with Arch'"'"'s recipe for %s for new dependencies), raise `.karchy<n>` in the titlebars'"'"' version command, build both, try the floating titlebars in a VM, and push. Nightly gets it with the push; rc and stable with their next release.\n\n' "$version"
+      printf '```diff\n%s\n```\n' "$change"
+    )"
+  else
+    result=broken
+    issue open "$title doesn't build with karchy's titlebars yet" "$(
+      printf 'Hyprland %s is out (karchy pins %s). Building it with karchy'"'"'s PKGBUILD and then the titlebars plugin against it failed (run: %s). karchy stays on %s until this is fixed: the recipe (compare Arch'"'"'s for %s), or `karchy.patch` for a changed plugin API.\n\n' "$version" "$pin" "$run_url" "$pin" "$version"
+      # shellcheck disable=SC2016  # backticks are Markdown here
+      printf '```\n%s\n```\n' "$(grep -vE '^\s+[0-9]+ \||^\s+\|' "$log" | tail -n 120 | cut -c1-300)"
+    )"
+  fi
+  echo "upstream: Hyprland $version: $result (log: $log)"
+}
+
+case ${1:-} in
+  check) shift; cmd_check "$@" ;;
+  rebuild) shift; cmd_rebuild "$@" ;;
+  report) shift; cmd_report "$@" ;;
+  upstream) shift; cmd_upstream "$@" ;;
+  *) die "usage: packaging/ci/hyprland check|rebuild|report|upstream (see the top of this file)" ;;
+esac
