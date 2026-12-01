@@ -6,15 +6,12 @@
 #                         minor or major one
 #   push to main       -> nightly, once that commit's checks workflow passed
 #                         (a checks run dispatched on main counts, for a bot's
-#                         push, such as the Hyprland pin move, which starts no
-#                         workflow by itself)
+#                         push, which starts no workflow by itself)
 #   daily              -> each channel's native packages (Files' module; on a
-#                         channel released before D-217, the titlebars against
-#                         Arch's Hyprland). hyprland.yml rebuilds karchy's own
-#                         Hyprland and its titlebars, checked every 15 minutes.
-#                         Started by the CI clock (tools/ci-clock, D-225) as a
-#                         dispatch with "daily", and by GitHub's schedule as a
-#                         backup
+#                         channel released before D-227, karchy's own Hyprland
+#                         and its titlebars, rebuilt when a library they link
+#                         moved on in Arch). GitHub's schedule, or Actions ›
+#                         release › Run workflow with "daily"
 #
 # Each channel's release tag (repo-<channel>) is moved to the commit it last
 # published, so the tag says what the channel holds.

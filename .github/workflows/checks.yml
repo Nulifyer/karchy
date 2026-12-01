@@ -1,7 +1,6 @@
 # Repository checks on every push and pull request. Also started by hand
 # (Actions › checks › Run workflow) or by a bot: a push made with a
-# workflow's own token starts no workflow, so a bot that pushes to main (the
-# Hyprland pin move, packaging/ci/hyprland upstream) runs
+# workflow's own token starts no workflow, so a bot that pushes to main runs
 # `gh workflow run checks.yml --ref main`, and release.yml publishes nightly
 # after that run passes as after a push. A failed run on main opens the issue
 # "Checks failed on main" (release.yml's checks job). Another workflow can
@@ -62,10 +61,6 @@ jobs:
         run: tests/promote.sh
       - name: A computer on the retired rc channel moves to stable (D-228)
         run: tests/rc-moves-to-stable.sh
-      - name: The CI clock and its watchdog (D-225)
-        run: |
-          tests/ci-clock.sh .
-          tests/clock-check.sh
 
   icons:
     runs-on: ubuntu-latest
@@ -105,12 +100,8 @@ jobs:
         run: tests/titlebars-build.sh
       - name: "[karchy] comes first in pacman.conf, and nothing else moves (D-217)"
         run: tests/repo-first.sh
-      - name: An update holds back what karchy's Hyprland waits for, and nothing else (D-217)
+      - name: An update holds Hyprland at a series the titlebars don't support, and nothing else (D-227)
         run: tests/update-hold.sh
-      - name: The CachyOS line compares Hyprland's depends as pacman does (D-226)
-        run: tests/hyprland-ci.sh
-      - name: A new Hyprland release that builds moves the pin in one commit (D-226)
-        run: tests/hyprland-upstream.sh
 
   mirrors:
     runs-on: ubuntu-latest

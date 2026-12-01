@@ -7,11 +7,6 @@
 # means the check is broken, not the repositories.
 #
 # To try the reporting: Actions › upkeep › Run workflow, with "report now".
-#
-# It also watches the CI clock (tools/ci-clock, D-225), which starts this and
-# the other workflows on time: packaging/ci/clock-check opens "CI clock
-# stopped" when the clock hasn't started hyprland.yml for 3 hours. GitHub's
-# own schedule here is what runs that check when the clock doesn't.
 
 name: upkeep
 
@@ -56,13 +51,3 @@ jobs:
           path: .upkeep
           key: upkeep-${{ github.run_id }}
 
-  clock:
-    runs-on: ubuntu-latest
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/checkout@v4
-        with: { sparse-checkout: packaging/ci }
-      - name: Is the CI clock running
-        run: packaging/ci/clock-check
