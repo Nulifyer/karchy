@@ -12,6 +12,11 @@
 #   packaging/ci/issue comment TITLE COMMENT    comment on the open one, if any
 #   packaging/ci/issue number TITLE             the open one's number, or nothing
 #
+# The issue is found by its title and its author, github-actions[bot] (the
+# workflows' token files it), so an issue someone else opens with the same
+# title in this public repository is never edited or closed. Another author
+# (a token of its own) is KARCHY_ISSUE_AUTHOR, as gh's --author takes it.
+#
 # The maintainer is KARCHY_MAINTAINER, else the repository's owner
 # (GITHUB_REPOSITORY_OWNER, or GH_REPO's owner). Without GH_TOKEN, or with
 # KARCHY_DRY_RUN=1, what would be filed is printed instead. Needs GH_REPO.
@@ -29,12 +34,13 @@ title=${2:-}
 shift 2
 
 maintainer=${KARCHY_MAINTAINER:-${GITHUB_REPOSITORY_OWNER:-${GH_REPO%%/*}}}
+author=${KARCHY_ISSUE_AUTHOR:-app/github-actions}
 dry=false
 [[ -n ${GH_TOKEN:-} && ${KARCHY_DRY_RUN:-} != 1 ]] || dry=true
 
 number() {
   $dry && [[ -z ${GH_TOKEN:-} ]] && return 0
-  gh issue list --state open --limit 300 --json number,title |
+  gh issue list --state open --author "$author" --limit 300 --json number,title |
     jq -r --arg title "$title" 'map(select(.title == $title)) | first | .number // empty'
 }
 
