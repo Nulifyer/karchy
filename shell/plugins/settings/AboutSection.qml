@@ -269,19 +269,12 @@ ColumnLayout {
     columnSpacing: Style.space(36)
     rowSpacing: Style.spacing.huge
 
-    // karchy's mark (brand.karchy, a glyph of karchy Symbols), in the accent
-    // color as fastfetch draws it.
-    Text {
+    // karchy's mark in its two colors (D-213), as fastfetch draws it.
+    KarchyMark {
       Layout.alignment: root.wide ? Qt.AlignTop : Qt.AlignHCenter
-      textFormat: Text.PlainText
-      text: Icons.glyph("brand.karchy")
-      color: Commons.Color.accent
-      font.family: Icons.family
-      font.pixelSize: root.wide ? Style.space(170) : Style.space(96)
-      // The glyph's ink is about 5/6 of its em: draw the box that tight.
-      lineHeightMode: Text.FixedHeight
-      lineHeight: Math.round(font.pixelSize * 0.9)
-      verticalAlignment: Text.AlignVCenter
+      Layout.preferredWidth: size
+      Layout.preferredHeight: size
+      size: root.wide ? Style.space(124) : Style.space(68)
       Accessible.ignored: true
     }
 

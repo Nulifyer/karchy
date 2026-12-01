@@ -121,20 +121,11 @@ Item {
   }
 
   // The mark, where the boot splash draws it.
-  Image {
+  KarchyMark {
     id: mark
     x: Math.round(root.width / 2 - width / 2)
     y: Math.round(root.height * 0.42 - height)
-    width: root.markSize
-    height: root.markSize
-    sourceSize.width: root.markSize * 2
-    sourceSize.height: root.markSize * 2
-    source: "data:image/svg+xml;utf8," + encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" width="' + root.markSize * 2 + '" height="' + root.markSize * 2 + '" viewBox="2 2 20 20">'
-      + '<path fill="' + Commons.Color.accent + '" d="M2 2 L8.4 2 L8.4 22 L2 22 Z"/>'
-      + '<path fill="' + Commons.Color.foreground + '" d="M15.3 2 L22 2 L17.5 10.8 L10.8 10.8 Z"/>'
-      + '<path fill="' + Commons.Color.foreground + '" d="M10.8 13.2 L17.5 13.2 L22 22 L15.3 22 Z"/>'
-      + '</svg>')
+    size: root.markSize
   }
 
   // Who signs in, between the mark and the box. One person: the name alone.
