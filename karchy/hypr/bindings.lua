@@ -10,6 +10,7 @@
 
 o.bind_group("Windows")
 o.bind("ALT + F4", "Close window", hl.dsp.window.close())
+o.bind("SUPER + W", "Close window", hl.dsp.window.close())
 o.bind("SUPER + UP", "Maximize window", hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
 -- Super+Left and Super+Right move the focus on a tiling workspace and put
 -- the window on a half of the screen on a floating one, as on Windows
