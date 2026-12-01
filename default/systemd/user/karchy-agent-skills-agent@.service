@@ -1,0 +1,12 @@
+# karchy: link agent skills when an AI agent's config folder appears
+# (karchy-agent-skills-agent@.path). Stays active afterwards, so the path
+# unit doesn't start it again; the next sign-in runs it once more, which
+# changes nothing. A failed run is not retried here ("-"): sign-in, the next
+# update or a skills folder changing runs the command again.
+[Unit]
+Description=Link agent skills for ~/.%I
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/karchy-agent-skills --no-move

@@ -1,8 +1,17 @@
-# karchy: run karchy-agent-skills.service when a package adds a skill to
-# karchy's skills folder or takes one away, so a feature installed from Quick
-# install or with pacman reaches the user's agents without a new login.
+# karchy: run karchy-agent-skills.service when a skills folder gains or loses
+# an entry, so a skill reaches the user's agents without a new login: a
+# package adding a skill to karchy's folder or taking one away (Quick install
+# or pacman), a skill added to or removed from ~/.agents/skills (Hermes gets
+# one link per skill there), and a Hermes profile being made. Only an entry
+# made, removed or renamed in the folder itself counts, not a change inside a
+# skill. A missing folder is watched through its parent and counts when it
+# appears. systemd drops these watches while the service runs, so what the
+# service itself writes into ~/.agents/skills doesn't start it again. An
+# agent's config folder appearing: karchy-agent-skills-agent@.path.
 [Unit]
 Description=Watch karchy's agent skills
 
 [Path]
 PathChanged=/usr/share/karchy/agents/skills
+PathChanged=%h/.agents/skills
+PathChanged=%h/.hermes/profiles

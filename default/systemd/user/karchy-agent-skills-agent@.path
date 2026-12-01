@@ -1,0 +1,17 @@
+# karchy: run karchy-agent-skills once when an AI agent's config folder
+# appears, ~/.<instance> with "-" for "/" (karchy-agent-skills-agent@kiro.path
+# watches ~/.kiro), so an agent installed during the session finds its skills
+# folder set up on its first start. One instance per agent that karchy links
+# itself, from paths.target.wants: gemini-config (Antigravity), kiro, hermes.
+# Claude Code needs none: its ~/.claude/skills is made at sign-in.
+#
+# The watch is inotify on the nearest folder that exists (the home folder
+# until the agent is installed), with no polling. Once the folder exists, the
+# service stays active for the rest of the session (RemainAfterExit), which
+# ends the watch; PathExists= would otherwise start it again each time it
+# finished.
+[Unit]
+Description=Watch for ~/.%I to appear, for its agent skills
+
+[Path]
+PathExists=%h/.%I

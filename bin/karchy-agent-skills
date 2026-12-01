@@ -133,10 +133,15 @@
 # passed by `karchy update` (which shows each line and repeats what moved in
 # its summary) and Quick install after it adds an AI app in a terminal; by
 # hand, the terminal is enough. With --no-move: the session's
-# karchy-agent-skills.service at sign-in and whenever karchy's skills folder
-# gains or loses a skill (karchy-agent-skills.path), karchy-feature-vms,
-# Quick install's window, and the new account's setup. It changes nothing
-# when everything is in place, and prints only what it changed.
+# karchy-agent-skills.service at sign-in, and on events, with no polling:
+# karchy-agent-skills.path when karchy's skills folder or ~/.agents/skills
+# gains or loses an entry or a Hermes profile is made, and
+# karchy-agent-skills-agent@<agent>.path when an agent's config folder
+# appears (Antigravity, Kiro, Hermes; Claude Code's link is made at sign-in).
+# Also karchy-feature-vms, Quick install's window, and the new account's
+# setup. It changes nothing when everything is in place, and prints only what
+# it changed; what it writes while a path unit's run is going doesn't start
+# another, as systemd drops a path unit's watches while its service runs.
 #
 # What it never does: replace a skill of the user's (a real folder, or a link
 # that points anywhere but karchy's skills), overwrite anything, delete
@@ -176,7 +181,9 @@ IGNORES=(
 # their own into their skills folder: "<config folder>:<skills folder>
 # [:always]", under $HOME. The skills folder becomes a link to
 # ~/.agents/skills once the config folder exists ("always": made ahead of
-# time). Sources for each path: docs/architecture.md › Agent skills.
+# time). Sources for each path: docs/architecture.md › Agent skills. A config
+# folder appearing runs this command (karchy-agent-skills-agent@.path), so
+# add a new one there too.
 FOLDER_AGENTS=(
   ".claude:.claude/skills:always"
   ".gemini/config:.gemini/config/skills"

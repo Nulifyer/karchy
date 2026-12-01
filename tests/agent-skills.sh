@@ -8,8 +8,9 @@
 # themselves, agents that aren't installed), Hermes' one link per skill in
 # ~/.agents/skills, what it removes (only its own per-skill links), the git
 # ignore in a ~/.agents repository, and that a second run changes nothing.
-# Also that every skill in skills/ is installed by exactly one package. Never
-# run the command against a real home.
+# Also that every skill in skills/ is installed by exactly one package, and
+# that a user path unit watches each agent's config folder. Never run the
+# command against a real home.
 # Usage: tests/agent-skills.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -531,6 +532,18 @@ check "usage: keep takes only an agent's linked folder" "$(linker keep "$HOME/.g
 check "usage: keep takes only a linked agent's folder" "$(linker keep "$HOME/.codex/skills" >/dev/null 2>&1; echo $?)" "2"
 check "usage: keep says which folders" "$(linker keep /tmp 2>&1)" "karchy-agent-skills keep: name one of: ~/.claude/skills ~/.gemini/config/skills ~/.kiro/skills"
 
+# ---- the user units: each agent whose config folder karchy waits for has a
+# watch for it, enabled with paths.target, and the skills folders are watched
+units=$root/default/systemd/user
+for entry in $(sed -n '/^FOLDER_AGENTS=(/,/^)/p; /^EACH_AGENTS=(/,/^)/p' "$root/bin/karchy-agent-skills" | grep -o '"[^"]*"' | tr -d '"'); do
+  [[ $entry == *:always || $entry == *'*'* ]] && continue
+  instance=${entry%%:*} instance=${instance#.} instance=${instance//\//-}
+  check "unit: ~/${entry%%:*} watched" "$(readlink "$units/paths.target.wants/karchy-agent-skills-agent@$instance.path")" "../karchy-agent-skills-agent@.path"
+done
+check "unit: the watch is PathExists on ~/.<instance>" "$(grep '^Path' "$units/karchy-agent-skills-agent@.path")" "PathExists=%h/.%I"
+check "unit: the service stays active, so PathExists doesn't start it again" "$(grep -c '^RemainAfterExit=yes' "$units/karchy-agent-skills-agent@.service")" "1"
+check "unit: the skills folders and Hermes' profiles" "$(grep '^Path' "$units/karchy-agent-skills.path" | tr '\n' ' ')" \
+  "PathChanged=/usr/share/karchy/agents/skills PathChanged=%h/.agents/skills PathChanged=%h/.hermes/profiles "
 
 # ---- packaging: each skill in skills/ has a SKILL.md named after its folder
 # and is installed by exactly one PKGBUILD
