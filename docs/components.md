@@ -35,10 +35,10 @@ What a karchy install contains. Tags: [O] Omarchy does it, [C] CachyOS does it, 
 
 | Area | Choice | Source |
 |---|---|---|
-| Compositor | Hyprland, karchy's own build from `[karchy]` (D-217), Lua config with Omarchy's default/user layering and `o.*` helpers | [O] |
+| Compositor | Hyprland, the distribution's build (CachyOS's tuned one where CachyOS is configured, otherwise Arch's; D-227), Lua config with Omarchy's default/user layering and `o.*` helpers | [O] |
 | Look | gaps 5/10, 2 px theme-accent border, square corners, no blur or shadow | [O] |
 | Animations | Omarchy fast set, instant workspace switch | [O] |
-| Layouts | Dwindle + per-workspace floating mode with titlebars (minimize, maximize, close): `karchy-hyprland-titlebars`, Omarchy's hyprbars fork built by karchy with karchy's own Hyprland, which it requires exactly (D-60, D-217), with karchy's patch (D-210): a window that draws its own title bar gets none of karchy's. Minimized windows come back from the bar's minimized indicator, Super+Shift+M or Alt+Tab. How windows stack and switch in each mode: [Window modes](#window-modes-d-159) | [O] + [New] |
+| Layouts | Dwindle + per-workspace floating mode with titlebars (minimize, maximize, close): `karchy-hyprland-titlebars`, Omarchy's hyprbars fork with karchy's patch (D-60, D-210), compiled on the machine for the Hyprland installed by the package's pacman hook (D-227); a Hyprland series it doesn't support is held back by `karchy update`: a window that draws its own title bar gets none of karchy's. Minimized windows come back from the bar's minimized indicator, Super+Shift+M or Alt+Tab. How windows stack and switch in each mode: [Window modes](#window-modes-d-159) | [O] + [New] |
 | Workspaces | Per-monitor blocks of 10 | [O] |
 | Special workspace | Drop-down terminal (no AI agent auto-start) | [O] |
 | Opacity | Omarchy default (terminals 0.985/0.96) | [O] |
