@@ -343,50 +343,62 @@ power set dim.ac 120 >/dev/null
 is "one source set apart from a shared time by hand" "$(value dim.battery)/$(value dim.ac)" 10/120
 jq 'del(.idle.dim)' "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"
 
-# The screensaver, for each source (D-176): karchy's 150 seconds where
-# something else happens on that source, never where nothing does.
+# The screensaver, for each source (D-176, D-219): never on battery; plugged
+# in karchy's 150 seconds where something else happens, never where nothing
+# does.
 edit_shell() { jq "$1" "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"; }
 savers() { echo "$(value screensaver.battery)/$(value screensaver.ac)"; }
 own_saver() { echo "$(shell_json '.idle.ac | has("screensaver")')$(field '.saved | has("screensaver.ac")')"; }
 shell_before=$(shell_json .)
-is "screensaver: 150 seconds on both sources" "$(savers)" 150/150
+is "screensaver: never on battery, 150 seconds plugged in" "$(savers)" 0/150
+is "…and that is no choice: nothing written or recorded" "$(shell_json '.idle | has("battery")')$(field '.saved | has("screensaver.battery")')" falsefalse
 power set screenOff.ac never >/dev/null
-is "screen-off at Never plugged in: the session still locks, so the screensaver stays" "$(savers)" 150/150
+is "screen-off at Never plugged in: the session still locks, so the screensaver stays" "$(savers)" 0/150
 power set lock.ac never >/dev/null
-is "…and the lock at Never too (sleep is Never plugged in): nothing happens there, so no screensaver" "$(savers)" 150/0
+is "…and the lock at Never too (sleep is Never plugged in): nothing happens there, so no screensaver" "$(savers)" 0/0
 is "that is the report's shell.json" "$(shell_json '.idle.ac | {lock, screenOff}')" '{"lock":0,"screenOff":0}'
 is "the default is no choice: nothing written or recorded for it" "$(own_saver)" falsefalse
 power set sleep.ac 1800 >/dev/null
-is "sleep plugged in is something happening: the screensaver is back" "$(savers)" 150/150
+is "sleep plugged in is something happening: the screensaver is back" "$(savers)" 0/150
 power set sleep.ac never >/dev/null
-is "…and gone with it" "$(savers)" 150/0
+is "…and gone with it" "$(savers)" 0/0
 # A choice wins over the default, in both directions.
 power set screensaver.ac 300 >/dev/null
 is "a time chosen where nothing else happens: written, in effect, recorded" \
-  "$(shell_json .idle.ac.screensaver) $(savers) $(field '.saved["screensaver.ac"]')" "300 150/300 300"
+  "$(shell_json .idle.ac.screensaver) $(savers) $(field '.saved["screensaver.ac"]')" "300 0/300 300"
 power set lock.ac 600 >/dev/null
-is "…and kept when something happens again" "$(savers)" 150/300
+is "…and kept when something happens again" "$(savers)" 0/300
 power set screensaver.ac 150 >/dev/null
-is "karchy's time where something happens is the default: out of shell.json and the record" "$(own_saver) $(savers)" "falsefalse 150/150"
+is "karchy's time where something happens is the default: out of shell.json and the record" "$(own_saver) $(savers)" "falsefalse 0/150"
 power set screensaver.ac never >/dev/null
 is "Never chosen where something happens: written, in effect, recorded" \
-  "$(shell_json .idle.ac.screensaver) $(savers) $(field '.saved["screensaver.ac"]')" "0 150/0 0"
+  "$(shell_json .idle.ac.screensaver) $(savers) $(field '.saved["screensaver.ac"]')" "0 0/0 0"
 power set lock.ac never >/dev/null
 is "…and still a choice where nothing happens" "$(shell_json .idle.ac.screensaver) $(field '.saved["screensaver.ac"]')" "0 0"
 power set screensaver.ac 150 >/dev/null
 is "karchy's time chosen where nothing happens: a choice, and it is what runs" \
-  "$(shell_json .idle.ac.screensaver) $(savers) $(field '.saved["screensaver.ac"]')" "150 150/150 150"
+  "$(shell_json .idle.ac.screensaver) $(savers) $(field '.saved["screensaver.ac"]')" "150 0/150 150"
 power set screensaver.ac never >/dev/null
-is "Never where nothing happens is the default: nothing kept" "$(own_saver) $(savers)" "falsefalse 150/0"
+is "Never where nothing happens is the default: nothing kept" "$(own_saver) $(savers)" "falsefalse 0/0"
 power set screensaver.battery 600 >/dev/null
 is "screensaver.battery: the battery only" "$(shell_json .idle.battery.screensaver) $(savers)" "600 600/0"
 power set screensaver.battery 150 >/dev/null
-is "…and back at karchy's: nothing of the battery's kept" "$(shell_json '.idle | has("battery")')" false
+is "karchy's time chosen on battery: a choice there, written and recorded" \
+  "$(shell_json .idle.battery.screensaver) $(savers) $(field '.saved["screensaver.battery"]')" "150 150/0 150"
+power set screensaver.battery never >/dev/null
+is "…and back at Never, karchy's: nothing of the battery's kept" "$(shell_json '.idle | has("battery")')$(field '.saved | has("screensaver.battery")')" falsefalse
+# A time kept from before the battery's default was Never stays as chosen.
+edit_shell '.idle.battery.screensaver = 600'
+is "idle.battery.screensaver already in shell.json: kept" "$(savers)" 600/0
+edit_shell 'del(.idle.battery)'
 for wrong in 9 86401 0 x 30s ""; do refused "screensaver '$wrong' is refused" "Usage" set screensaver.ac "$wrong"; done
 # A shared idle.screensaver written by hand keeps working, for both sources;
 # karchy's own time there is the default and follows the rule.
 edit_shell '.idle.screensaver = 900'
 is "idle.screensaver edited by hand: both sources, also where nothing else happens" "$(savers)" 900/900
+power set screensaver.battery never >/dev/null
+is "Never on battery beside a shared time: a choice, written" "$(shell_json .idle.battery.screensaver) $(savers)" "0 0/900"
+power set screensaver.battery 900 >/dev/null
 power set screensaver.ac never >/dev/null
 is "one source set apart from the shared time" "$(shell_json '[.idle.screensaver, .idle.ac.screensaver]') $(savers)" "[900,0] 900/0"
 power set screensaver.ac 900 >/dev/null
@@ -394,7 +406,7 @@ is "…and back to it: nothing of its own kept, the shared time stays" "$(shell_
 edit_shell '.idle.screensaver = 0'
 is "idle.screensaver 0 by hand: never on both sources" "$(savers)" 0/0
 edit_shell '.idle.screensaver = 150'
-is "idle.screensaver 150 by hand is karchy's own: the rule decides" "$(savers)" 150/0
+is "idle.screensaver 150 by hand is karchy's own: the rule decides" "$(savers)" 0/0
 edit_shell 'del(.idle.screensaver)'
 power set screenOff.ac 300 >/dev/null
 power set lock.ac 300 >/dev/null
@@ -656,7 +668,7 @@ is "lid.ac back to sleep: no drop-in left" "$(ls /etc/systemd/logind.conf.d 2>/d
 power set hibernate.ac same >/dev/null
 power set battery.saver off >/dev/null
 power set lock.battery 120 >/dev/null
-power set screensaver.battery never >/dev/null
+power set screensaver.battery 300 >/dev/null
 power set criticalBattery.level 4 >/dev/null
 power set criticalBattery.action poweroff >/dev/null
 is "before the reset: ten choices" "$(power status | jq -r '.saved | keys | join(" ")')" \
@@ -669,7 +681,7 @@ is "reset: shell.json holds none of it" "$(shell_json '[has("power"), has("batte
 is "reset: no drop-in, no record" "$([[ -e $sleep_file || -e $upower_file ]] && echo drop-in)$([[ -e $HOME/.config/karchy/power.json ]] && echo record)" ""
 is "reset: UPower is started again without the choices" "$(log | grep -c 'try-restart upower')$(value criticalBattery.level)$(value criticalBattery.action)" "13hibernate"
 is "reset: the defaults again" "$(value profile.ac) $(value brightness.battery) $(value battery.saver) $(value hibernate.ac) $(value lock.battery) $(value dim.ac) $(value screensaver.battery)" \
-  "balanced 0 on never 300 0 150"
+  "balanced 0 on never 300 0 0"
 
 exit "$fails"
 CASES

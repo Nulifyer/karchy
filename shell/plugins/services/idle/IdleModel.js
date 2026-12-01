@@ -36,7 +36,7 @@ function timeouts(config, onBattery, defaults) {
   return {
     screensaver: screensaverSeconds(set(own.screensaver) ? Math.floor(Number(own.screensaver)) : -1,
       secondsFromConfig(idle.screensaver, defaults.screensaver), defaults.screensaver,
-      screenOff > 0 || lock > 0 || suspend > 0),
+      !onBattery && (screenOff > 0 || lock > 0 || suspend > 0)),
     screenOff: screenOff,
     lock: lock,
     suspend: suspend,
@@ -50,16 +50,18 @@ function timeouts(config, onBattery, defaults) {
 //   the screensaver after"), decides when it is set (-1 when it is not).
 // - A shared idle.screensaver that is not karchy's own time was written by
 //   hand, for both sources, and decides next.
-// - Otherwise karchy's time where something else happens on that source, and
-//   never where nothing does: with the screen never turning off, the session
-//   never locking and the computer never sleeping, the page says nothing
-//   happens when the computer is left alone, and then nothing does.
+// - Otherwise karchy's own (`karchysApplies`, worked out in `timeouts`): its
+//   time plugged in where something else happens on that source, and never
+//   where nothing does: with the screen never turning off, the session never
+//   locking and the computer never sleeping, the page says nothing happens
+//   when the computer is left alone, and then nothing does. Never on
+//   battery: an animation there only uses the battery up (D-219).
 // A shared time equal to karchy's is karchy's: saving shell.json drops a
 // value that repeats a default, so it could not be kept apart anyway.
-function screensaverSeconds(own, shared, karchys, somethingHappens) {
+function screensaverSeconds(own, shared, karchys, karchysApplies) {
   if (own >= 0) return own
   if (shared !== karchys) return shared
-  return somethingHappens ? karchys : 0
+  return karchysApplies ? karchys : 0
 }
 
 // How long idle until the screensaver starts on these times, 0 for never: its

@@ -1,14 +1,15 @@
 const assert = require("assert")
 const M = require(process.argv[2] + "/shell/plugins/services/idle/IdleModel.js")
 const d = { screensaver: 150, screenOff: 300, lock: 300, suspend: 900, dim: 30, dimBrightness: 10 }
-const eq = (a, b, msg) => assert.deepStrictEqual(a, b, msg)
+// Node 26 refuses an undefined message.
+const eq = (a, b, msg) => msg === undefined ? assert.deepStrictEqual(a, b) : assert.deepStrictEqual(a, b, msg)
 const times = (config, onBattery) => { const t = M.timeouts(config, onBattery, d); delete t.dim; delete t.dimBrightness; return t }
-eq(times({}, true), { screensaver: 150, screenOff: 300, lock: 300, suspend: 900 })
+eq(times({}, true), { screensaver: 0, screenOff: 300, lock: 300, suspend: 900 })
 eq(times({}, false), { screensaver: 150, screenOff: 300, lock: 300, suspend: 0 })
 eq(M.timeouts({ suspendOnAC: true, suspend: 600 }, false, d).suspend, 600)
 eq(times({ lock: 600, ac: { lock: 120, suspend: 1800 } }, false), { screensaver: 150, screenOff: 300, lock: 120, suspend: 1800 })
-eq(times({ lock: 600, ac: { lock: 120, suspend: 1800 } }, true), { screensaver: 150, screenOff: 300, lock: 600, suspend: 900 })
-eq(times({ battery: { suspend: 0, screenOff: 0, lock: "x" } }, true), { screensaver: 150, screenOff: 0, lock: 300, suspend: 0 })
+eq(times({ lock: 600, ac: { lock: 120, suspend: 1800 } }, true), { screensaver: 0, screenOff: 300, lock: 600, suspend: 900 })
+eq(times({ battery: { suspend: 0, screenOff: 0, lock: "x" } }, true), { screensaver: 0, screenOff: 0, lock: 300, suspend: 0 })
 eq(M.timeouts({ ac: 5, battery: null }, true, d).lock, 300)
 eq(M.firstIdleTimeout(150, 300), 150); eq(M.firstIdleTimeout(0, 0), 0); eq(M.firstIdleTimeout(0, 300, 60, 0), 60); eq(M.firstIdleTimeout(), 0)
 
@@ -34,26 +35,27 @@ eq([M.timeouts({}, true, fallback(true)).dim, M.timeouts({}, false, fallback(fal
 eq([M.timeouts(merged({ dim: 60 }), true, d).dim, M.timeouts(merged({ dim: 60 }), false, d).dim], [60, 0], "a shared idle.dim by hand: battery only, plugged in keeps never")
 eq(M.timeouts(merged({ ac: { dim: 10 } }), false, d).dim, 10, "idle.ac.dim turns it on plugged in")
 
-// The screensaver, per power source (D-176). Its default follows the other
-// times: karchy's 150 seconds where something else happens on that source,
-// never where nothing does.
+// The screensaver, per power source (D-176, D-219). On battery its default
+// is never. Plugged in it follows the other times: karchy's 150 seconds where
+// something else happens on that source, never where nothing does.
 const saver = (user, onBattery) => M.timeouts(merged(user), onBattery, d).screensaver
 eq(karchyIdle.screensaver, d.screensaver, "karchy's shell.json and the service's fallback name the same time")
-eq([saver({}, true), saver({}, false)], [150, 150], "the defaults: the screen turns off and locks on both sources")
+eq([saver({}, true), saver({}, false)], [0, 150], "the defaults: never on battery, 150 seconds plugged in")
 // The report this is for: plugged in, screen-off and lock at Never (sleep is
 // Never there by default); on battery the defaults.
 const reported = { ac: { lock: 0, screenOff: 0 } }
-eq([saver(reported, true), saver(reported, false)], [150, 0], "nothing else happens plugged in: no screensaver there")
+eq([saver(reported, true), saver(reported, false)], [0, 0], "nothing else happens plugged in: no screensaver there")
 eq(M.plan(M.timeouts(merged(reported), false, d), true), { screensaver: 0, dim: 0, screenOff: 0, lock: 0, suspend: 0 }, "…and so nothing at all")
 eq(saver({ ac: { lock: 0, screenOff: 0, suspend: 1800 } }, false), 150, "sleep alone is something happening")
 eq(saver({ ac: { lock: 0 } }, false), 150, "so is the screen turning off")
 eq(saver({ ac: { screenOff: 0 } }, false), 150, "and the lock")
 eq(saver({ screenOff: 0, lock: 0, suspendOnAC: true }, false), 150, "sleep plugged in through idle.suspendOnAC")
-eq([saver({ screenOff: 0, lock: 0, suspend: 0 }, true), saver({ screenOff: 0, lock: 0 }, true)], [0, 150], "on battery the same rule; sleep counts there by default")
+eq([saver({ screenOff: 0, lock: 0, suspend: 0 }, true), saver({ screenOff: 0, lock: 0 }, true)], [0, 0], "on battery never, whatever else happens there")
 eq(saver({ battery: { screenOff: 0, lock: 0, suspend: 0 } }, false), 150, "one source's Never leaves the other alone")
 // A choice in the row wins over the default, in both directions.
 eq(saver({ ac: { lock: 0, screenOff: 0, screensaver: 300 } }, false), 300, "chosen where nothing else happens: it starts")
-eq([saver({ ac: { screensaver: 0 } }, false), saver({ ac: { screensaver: 0 } }, true)], [0, 150], "Never chosen where something does: that source only")
+eq([saver({ ac: { screensaver: 0 } }, false), saver({ battery: { screensaver: 0 } }, false)], [0, 150], "Never chosen where something does: that source only")
+eq([saver({ battery: { screensaver: 150 } }, true), saver({ battery: { screensaver: 150, screenOff: 0, lock: 0, suspend: 0 } }, true)], [150, 150], "a time chosen on battery starts it there: a choice kept from before D-219 too")
 eq([saver({ battery: { screensaver: 600 } }, true), saver({ battery: { screensaver: 600 } }, false)], [600, 150], "a time of its own on battery")
 eq(saver({ ac: { screensaver: 150, lock: 0, screenOff: 0 } }, false), 150, "karchy's time, chosen: a choice like any other")
 eq(saver({ ac: { screensaver: "x" } }, false), 150, "junk falls back")
@@ -65,9 +67,10 @@ eq(saver({ screensaver: 600, ac: { lock: 0, screenOff: 0 } }, false), 600, "…a
 eq([saver({ screensaver: 0 }, true), saver({ screensaver: 0 }, false)], [0, 0], "a shared 0 by hand: never, as before")
 eq(saver({ screensaver: 0, ac: { screensaver: 120 } }, false), 120, "the source's own wins over the shared one")
 eq(saver({ screensaver: 150, ac: { lock: 0, screenOff: 0 } }, false), 0, "a shared 150 is karchy's default and follows the rule")
-eq(saver({ screensaver: "150" }, true), 150, "a number written as text")
+eq(saver({ screensaver: "150" }, false), 150, "a number written as text")
+eq([saver({ screensaver: 150 }, true), saver({ screensaver: "600" }, true)], [0, 600], "a shared 150 is karchy's on battery too: never there")
 // Without shell.json's idle block at all (the shell's built-in fallback).
-eq([M.timeouts({}, true, d).screensaver, M.timeouts({ ac: { lock: 0, screenOff: 0 } }, false, d).screensaver], [150, 0])
+eq([M.timeouts({}, true, d).screensaver, M.timeouts({}, false, d).screensaver, M.timeouts({ ac: { lock: 0, screenOff: 0 } }, false, d).screensaver], [0, 150, 0])
 
 // When the screensaver starts: its time, where that is before the screen
 // turns off and the computer sleeps. The lock comes under it (D-184).
@@ -115,9 +118,15 @@ eq(M.retimed(P(reported, false), {}, ms(100)), { endScreensaver: false, screensa
 eq(M.retimed(P(reported, false), { screensaver: true }, ms(200)), { endScreensaver: true, screensaver: 0, dim: 0, screenOff: 0, lock: 0 },
   "…and one already running ends")
 // Plugged in with a screensaver of its own and nothing else; the power fails.
-const savingOnly = { ac: { lock: 0, screenOff: 0, screensaver: 150 } }
+// On battery the screensaver is never by default, so one that runs ends
+// (D-219); with a time chosen there it stays.
+eq(M.retimed(P({ ac: { lock: 0, screenOff: 0, screensaver: 150 } }, true), { screensaver: true }, ms(200)).endScreensaver, true,
+  "on battery after a power cut: a running screensaver ends, the battery has none")
+eq(M.retimed(P({}, true), {}, ms(100)), { endScreensaver: false, screensaver: 0, dim: ms(170), screenOff: ms(200), lock: ms(200) },
+  "…and one about to start doesn't; the battery's dimming, lock and screen-off are armed")
+const savingOnly = { ac: { lock: 0, screenOff: 0, screensaver: 150 }, battery: { screensaver: 150 } }
 eq(M.retimed(P(savingOnly, true), { screensaver: true }, ms(200)), { endScreensaver: false, screensaver: 0, dim: ms(70), screenOff: ms(100), lock: ms(100) },
-  "on battery after a power cut: the screensaver stays, and the battery's dimming, lock and screen-off are armed")
+  "on battery with a time chosen there: the screensaver stays, and the battery's dimming, lock and screen-off are armed")
 eq(M.retimed(P(savingOnly, true), {}, ms(100)), { endScreensaver: false, screensaver: ms(50), dim: ms(170), screenOff: ms(200), lock: ms(200) },
   "before it started: at the battery's time, counted from the stretch's start")
 // A later time on the new source: a running one stays, a pending one waits.
@@ -130,10 +139,10 @@ eq(M.retimed(P(quick, true), {}, ms(90)), { endScreensaver: false, screensaver: 
   "its time has passed: it starts now; the dimming's time has passed too and is not made up")
 eq(M.retimed(P(quick, true), {}, ms(130)), { endScreensaver: false, screensaver: 0, dim: 0, screenOff: 1000, lock: 0 },
   "…but not only to be ended by the screen turning off at once")
-eq(M.retimed(P({ battery: { lock: 60 } }, true), { screensaver: true }, ms(200)), { endScreensaver: false, screensaver: 0, dim: ms(70), screenOff: ms(100), lock: 1000 },
+eq(M.retimed(P({ battery: { lock: 60, screensaver: 150 } }, true), { screensaver: true }, ms(200)), { endScreensaver: false, screensaver: 0, dim: ms(70), screenOff: ms(100), lock: 1000 },
   "a lock whose time has passed locks now, under the screensaver, which goes on")
-eq(M.retimed(P({ battery: { lock: 60 } }, true), {}, ms(100)).screensaver, ms(50), "a lock already due does not keep a screensaver from starting")
-eq(M.retimed(P({}, true), { screensaver: true, screenOff: true }, ms(400)), { endScreensaver: false, screensaver: 0, dim: 0, screenOff: 0, lock: 1000 },
+eq(M.retimed(P({ battery: { lock: 60, screensaver: 150 } }, true), {}, ms(100)).screensaver, ms(50), "a lock already due does not keep a screensaver from starting")
+eq(M.retimed(P({ battery: { screensaver: 150 } }, true), { screensaver: true, screenOff: true }, ms(400)), { endScreensaver: false, screensaver: 0, dim: 0, screenOff: 0, lock: 1000 },
   "a screen already off stays off and is not dimmed")
 eq(M.retimed(P({ battery: { screensaver: 0 } }, true), { screensaver: true }, ms(200)).endScreensaver, true, "Never chosen on the new source ends it")
 // Every combination: nothing is armed that the new times don't have, and

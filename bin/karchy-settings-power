@@ -55,11 +55,12 @@
 #                          plugged in, and the only one a desktop uses
 #       screensaver.battery, screensaver.ac
 #                          never, or seconds idle (10 to 86400): when the
-#                          screensaver starts. karchy's: 150 where the screen
-#                          turns off, the session locks or the computer
-#                          sleeps on that source, and never where none of
-#                          them does. A time at or after the screen-off or
-#                          sleep time never comes; the lock comes under it
+#                          screensaver starts. karchy's: never on battery;
+#                          plugged in 150 where the screen turns off, the
+#                          session locks or the computer sleeps, and never
+#                          where none of them does. A time at or after the
+#                          screen-off or sleep time never comes; the lock
+#                          comes under it
 #       dim.battery, dim.ac
 #                          never, or seconds (5 to 600): the built-in screen
 #                          is dimmed that long before it turns off (karchy's:
@@ -207,8 +208,9 @@ profile_in_use() {
 # seconds, 0 for never (`dim` counts back from when the screen turns off).
 # The screensaver's time is the source's own idle.<source>.screensaver; or a
 # shared idle.screensaver that is not karchy's 150, which was written by hand
-# for both sources; or 150 where something else happens on that source, and
-# never where nothing does (D-176).
+# for both sources; or karchy's own: never on battery (D-219), and plugged in
+# 150 where something else happens on that source and never where nothing
+# does (D-176).
 # shell/plugins/services/idle/IdleModel.js `timeouts` and `screensaverSeconds`
 # are the shell's side of this; keep the two in step.
 # shellcheck disable=SC2016 # jq variables, not shell ones
@@ -233,7 +235,8 @@ IDLE_TIMES='
           }
           | ($idle.screensaver | seconds(150)) as $shared
           | .screensaver = (if ($own.screensaver | is_set) then ($own.screensaver | number_of | floor)
-                            elif $shared != 150 or .screenOff > 0 or .lock > 0 or .sleep > 0 then $shared
+                            elif $shared != 150 then $shared
+                            elif $name != "battery" and (.screenOff > 0 or .lock > 0 or .sleep > 0) then 150
                             else 0 end);
       {battery: source("battery"), ac: source("ac")};
 '

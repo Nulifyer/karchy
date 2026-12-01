@@ -15,9 +15,9 @@ Item {
   readonly property string home: Quickshell.env("HOME")
   readonly property string stayAwakeStateDir: home + "/.local/state/karchy/indicators"
   readonly property string stayAwakeStatePath: stayAwakeStateDir + "/stay-awake"
-  // The screensaver starts after this long idle where something else happens
-  // on the power source in use too (the screen turns off, the session locks
-  // or the computer sleeps); where nothing does, it doesn't either, unless
+  // Plugged in, the screensaver starts after this long idle where something
+  // else happens too (the screen turns off, the session locks or the computer
+  // sleeps); where nothing does, and on battery, it doesn't, unless
   // idle.<source>.screensaver says so. See IdleModel.screensaverSeconds.
   readonly property int defaultScreensaverSeconds: 150
   readonly property int defaultLockSeconds: 300
