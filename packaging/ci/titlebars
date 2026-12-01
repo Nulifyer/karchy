@@ -1,0 +1,273 @@
+#!/bin/bash
+# karchy's window titlebars against Arch's current Hyprland (D-227). The
+# plugin is compiled on each machine for the Hyprland installed there; this
+# finds out first, in CI, whether that build still works, and whether a new
+# Hyprland series works too. Run daily by .github/workflows/upkeep.yml (job
+# titlebars); every part runs on a workstation too, as shown.
+#
+# Usage:
+#   packaging/ci/titlebars try [DIR]
+#       Build the titlebars package from the checkout in DIR (default: this
+#       one), then install it in a fresh build container with Arch's current
+#       Hyprland: the package's own pacman hook compiles the plugin, as on a
+#       machine. Succeeds when the hook built it. The log is
+#       DIR/out/titlebars-try.log.
+#         packaging/ci/titlebars try
+#   packaging/ci/titlebars daily [--commit | --push]
+#       Arch's Hyprland against the series the PKGBUILD supports
+#       (_hyprland_min, _hyprland_below):
+#       - one of them: try. A failure opens "karchy's window titlebars don't
+#         build against Arch's Hyprland" with the log, and fails; machines'
+#         hooks fail the same way, so it needs a person now. A success
+#         closes it.
+#       - a newer series: try in a copy of this checkout with the range
+#         moved past it. When the plugin builds, --commit commits the move
+#         here, one commit "feat(titlebars): window titlebars support
+#         Hyprland X.Y" (_hyprland_below, and pkgver's .karchy<n> one up);
+#         --push also pushes it to origin's main and starts checks there (a
+#         push with the workflow's own token starts no workflow), so nightly
+#         takes it once they pass, and stable with its next promotion.
+#         Without either, or when the commit or push fails, the
+#         issue "Hyprland X.Y is ready for karchy's titlebars" shows the
+#         change. When it doesn't build, "Hyprland X.Y needs a change for
+#         karchy's titlebars" has the log, and the range stays. One issue per
+#         series; until the range moves, machines hold Hyprland
+#         (karchy-update-hold).
+#
+# Without GH_TOKEN (a workstation), issues are printed instead of filed
+# (packaging/ci/issue). Needs podman (rootless) for the build container.
+# KARCHY_ARCH_HYPRLAND (a version) stands in for Arch's package page and
+# KARCHY_TITLEBARS_TRY (a command run in the checkout) for try
+# (tests/titlebars-ci.sh).
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT"
+PKGBUILD=packaging/pkgbuilds/karchy-hyprland-titlebars/PKGBUILD
+PKG=karchy-hyprland-titlebars
+ISSUE=$ROOT/packaging/ci/issue
+
+die() {
+  echo "titlebars: $*" >&2
+  exit 1
+}
+
+run_url="a run on a workstation"
+[[ -z ${GITHUB_RUN_ID:-} ]] || run_url="${GITHUB_SERVER_URL:-https://github.com}/${GH_REPO:-${GITHUB_REPOSITORY:-}}/actions/runs/$GITHUB_RUN_ID"
+
+issue() {
+  if [[ -n ${GH_TOKEN:-} ]]; then
+    "$ISSUE" "$@"
+  else
+    printf '== issue (%s): %s\n' "$1" "$2"
+    [[ $1 != open ]] || cat
+  fi
+}
+
+# Whether an issue whose title starts with this exists, open or closed. Only
+# the bot's own, as packaging/ci/issue finds them: anyone can open an issue
+# with such a title in a public repository.
+issue_exists() {
+  [[ -n ${GH_TOKEN:-} ]] || return 1
+  [[ -n $(gh issue list --state all --author "${KARCHY_ISSUE_AUTHOR:-github-actions[bot]}" --limit 300 --json title | jq -r --arg t "$1" '.[] | select(.title | startswith($t)) | .title' | head -n 1) ]]
+}
+
+# The end of a build log, for an issue (its text has a size limit).
+log_tail() {
+  # shellcheck disable=SC2016  # backticks are Markdown here
+  printf '```\n%s\n```\n' "$(tail -n 120 "$1" | cut -c1-300)"
+}
+
+# a < b, by version order (no pacman on a CI runner).
+older() { [[ $1 != "$2" && $(printf '%s\n%s\n' "$1" "$2" | sort -V | head -n 1) == "$1" ]]; }
+
+field() { sed -n "s/^$1=//p" "${2:-$PKGBUILD}"; }
+
+# In the build container: install Arch's Hyprland and the package, whose hook
+# builds the plugin. Prints what the hook recorded.
+cmd_try_inside() {
+  local file=$1
+  [[ -n ${KARCHY_BUILD_ENV:-} ]] || die "try-inside runs in the build container"
+  sudo pacman -Sy --noconfirm --needed archlinux-keyring >/dev/null
+  sudo pacman -Su --noconfirm >/dev/null
+  sudo pacman -S --noconfirm --needed hyprland >/dev/null
+  cp "$file" /tmp/titlebars.pkg.tar.zst
+  sudo pacman -U --noconfirm /tmp/titlebars.pkg.tar.zst
+  echo "== $(pacman -Q hyprland), $(pacman -Q "$PKG")"
+  cat /var/lib/karchy-hyprland-titlebars/build.log 2>/dev/null || true
+  echo "== status"
+  cat /var/lib/karchy-hyprland-titlebars/status
+  grep -qx 'state=ok' /var/lib/karchy-hyprland-titlebars/status
+}
+
+cmd_try() {
+  local dir=${1:-$ROOT} repo log status=0 file mount=()
+  dir=$(cd "$dir" && pwd)
+  log=$dir/out/titlebars-try.log
+  mkdir -p "$dir/out"
+  if [[ -n ${KARCHY_TITLEBARS_TRY:-} ]]; then
+    (cd "$dir" && eval "$KARCHY_TITLEBARS_TRY") >"$log" 2>&1 || status=$?
+  else
+    repo=$dir/out/titlebars-try-repo
+    rm -rf "$repo"
+    # This checkout's out/ is in the container already.
+    [[ $repo == "$ROOT/out/"* ]] || mount=(--volume "$repo")
+    {
+      (cd "$dir" && packaging/build --native --repo "$repo" "$PKG") &&
+        file=$(ls "$repo/$PKG"-*.pkg.tar.zst) &&
+        "$ROOT/packaging/container/run" "${mount[@]}" -- packaging/ci/titlebars try-inside "$file"
+    } >"$log" 2>&1 || status=$?
+  fi
+  if ((status)); then
+    echo "titlebars: the plugin didn't build (log: $log)"
+    return 1
+  fi
+  echo "titlebars: the plugin built (log: $log)"
+}
+
+# Arch's Hyprland version, without pkgrel.
+arch_hyprland() {
+  local version=${KARCHY_ARCH_HYPRLAND:-}
+  [[ -n $version ]] || version=$(curl -fsSL --max-time 30 https://archlinux.org/packages/extra/x86_64/hyprland/json/ | jq -r .pkgver)
+  [[ $version =~ ^[0-9]+(\.[0-9]+)+$ ]] || die "no Hyprland version from Arch ($version)"
+  echo "$version"
+}
+
+# Move the range's upper end to BELOW and raise .karchy<n> in DIR's PKGBUILD.
+widen() {
+  local dir=$1 below=$2 n
+  n=$(sed -n 's/^pkgver=.*\.karchy\([0-9][0-9]*\)$/\1/p' "$dir/$PKGBUILD")
+  [[ -n $n ]] || die "no .karchy<n> in the titlebars' pkgver"
+  sed -i -e "s/^_hyprland_below=.*/_hyprland_below=$below/" \
+    -e "s/^pkgver=\(.*\)\.karchy$n$/pkgver=\1.karchy$((n + 1))/" "$dir/$PKGBUILD"
+}
+
+# Commit the range move on this checkout's branch; with $1 = push, push it
+# to origin's BRANCH (main), rebasing onto a main that moved, and start
+# checks there. Prints why it couldn't, and fails.
+commit_range() {
+  local push=$1 series=$2 below=$3 version=$4 branch=${KARCHY_UPSTREAM_BRANCH:-main} ident=()
+  if ! git diff --quiet HEAD -- "$PKGBUILD"; then
+    echo "the checkout has uncommitted changes to the PKGBUILD"
+    return 1
+  fi
+  [[ -z ${GITHUB_ACTIONS:-} ]] ||
+    ident=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
+  widen "$ROOT" "$below"
+  git add -- "$PKGBUILD"
+  git "${ident[@]}" commit --quiet -F - <<MSG || { echo "the commit failed"; return 1; }
+feat(titlebars): window titlebars support Hyprland $series
+
+The titlebars plugin built against Arch's Hyprland $version with this
+package's own hook in the build container (run: $run_url), so its
+Hyprland range now reaches $series, and pkgver's .karchy<n> goes one up.
+Machines holding Hyprland for the titlebars take it with this release:
+nightly once this commit's checks pass, stable once nightly has gone
+a week without a change. Made by packaging/ci/titlebars daily (D-227).
+MSG
+  [[ $push == push ]] || return 0
+  for _ in 1 2 3; do
+    if git push --quiet origin "HEAD:$branch" 2>&1; then
+      if [[ -n ${GH_TOKEN:-} ]]; then
+        gh workflow run checks.yml --ref "$branch" || { echo "pushed, but starting checks on $branch failed"; return 1; }
+      else
+        echo "titlebars: pushed; checks start on $branch with a token (GH_TOKEN)"
+      fi
+      return 0
+    fi
+    if ! git fetch --quiet origin "$branch" || ! git "${ident[@]}" rebase --quiet "origin/$branch"; then
+      git rebase --abort 2>/dev/null
+      echo "the range move doesn't apply on $branch any more"
+      return 1
+    fi
+  done
+  echo "pushing to $branch failed three times"
+  return 1
+}
+
+cmd_daily() {
+  local commit="" version min below series next work change why title
+  while (($#)); do
+    case $1 in
+      --commit) commit=${commit:-commit} ;;
+      --push) commit=push ;;
+      *) die "unknown option $1" ;;
+    esac
+    shift
+  done
+  version=$(arch_hyprland)
+  min=$(field _hyprland_min)
+  below=$(field _hyprland_below)
+  [[ -n $min && -n $below ]] || die "no _hyprland_min or _hyprland_below in $PKGBUILD"
+  series=$(cut -d. -f1-2 <<<"$version")
+
+  if older "$version" "$min"; then
+    echo "titlebars: Arch's Hyprland $version is older than the range ($min); nothing to do"
+    return 0
+  fi
+
+  if older "$version" "$below"; then
+    title="karchy's window titlebars don't build against Arch's Hyprland"
+    if cmd_try "$ROOT"; then
+      issue close "$title" "They build against Hyprland $version ($run_url)." || true
+      echo "titlebars: Hyprland $version, in the range: they build"
+      return 0
+    fi
+    {
+      # shellcheck disable=SC2016  # backticks are Markdown here
+      printf 'The titlebars plugin, built by its package'"'"'s pacman hook as on a machine, fails against Arch'"'"'s Hyprland %s, which the package supports (%s to before %s), so machines that install it have no titlebars (run: %s). Fix `karchy.patch` and release it.\n\n' "$version" "$min" "$below" "$run_url"
+      log_tail "$ROOT/out/titlebars-try.log"
+    } | issue open "$title"
+    return 1
+  fi
+
+  # A newer series.
+  next=$(awk -F. '{ print $1 "." $2 + 1 }' <<<"$version")
+  if issue_exists "Hyprland $series "; then
+    echo "titlebars: Hyprland $series already has an issue"
+    return 0
+  fi
+  echo "titlebars: Arch's Hyprland $version is past the range (before $below); trying the titlebars with it"
+  work=$ROOT/out/titlebars-$series
+  rm -rf "$work" && mkdir -p "$work/src"
+  git archive HEAD | tar -x -C "$work/src"
+  widen "$work/src" "$next"
+  git -C "$work/src" init --quiet && git -C "$work/src" add -A &&
+    git -C "$work/src" -c user.name=karchy -c user.email=karchy@localhost commit --quiet -m "Hyprland $series"
+  change=$(diff -u --label "a/$PKGBUILD" --label "b/$PKGBUILD" "$PKGBUILD" "$work/src/$PKGBUILD" || true)
+  if ! cmd_try "$work/src"; then
+    {
+      # shellcheck disable=SC2016  # backticks are Markdown here
+      printf 'Arch has Hyprland %s, past the series karchy'"'"'s window titlebars support (%s to before %s). With the range moved past it, the plugin doesn'"'"'t build (run: %s), so machines keep Hyprland where it is (karchy-update-hold) until `karchy.patch` builds against it and the range moves.\n\n' "$version" "$min" "$below" "$run_url"
+      log_tail "$work/src/out/titlebars-try.log"
+    } | issue open "Hyprland $series needs a change for karchy's titlebars"
+    echo "titlebars: Hyprland $version: needs a change"
+    return 0
+  fi
+  if [[ -n $commit ]] && why=$(commit_range "$commit" "$series" "$next" "$version"); then
+    [[ -z $why ]] || echo "$why"
+    echo "titlebars: Hyprland $version: the range moved in $(git rev-parse --short HEAD)"
+    return 0
+  fi
+  [[ -z $commit ]] || echo "titlebars: the range didn't move: $why"
+  {
+    printf 'Arch has Hyprland %s, past the series karchy'"'"'s window titlebars support (%s to before %s). With the range moved past it, the package'"'"'s hook builds the plugin (run: %s). Machines keep Hyprland where it is (karchy-update-hold) until this change is released.\n\n' "$version" "$min" "$below" "$run_url"
+    if [[ -n $commit ]]; then
+      printf 'The range didn'"'"'t move by itself: %s. To take it, make this change and push.\n\n' "$why"
+    else
+      # shellcheck disable=SC2016  # backticks are Markdown here
+      printf 'To take it, make this change and push (or run `packaging/ci/titlebars daily --commit`).\n\n'
+    fi
+    # shellcheck disable=SC2016
+    printf '```diff\n%s\n```\n' "$change"
+  } | issue open "Hyprland $series is ready for karchy's titlebars"
+  echo "titlebars: Hyprland $version: ready"
+}
+
+case ${1:-} in
+  try) shift; cmd_try "$@" ;;
+  try-inside) shift; cmd_try_inside "$@" ;;
+  daily) shift; cmd_daily "$@" ;;
+  *) die "usage: packaging/ci/titlebars try [DIR] | daily [--commit | --push]" ;;
+esac

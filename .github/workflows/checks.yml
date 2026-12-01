@@ -1,6 +1,7 @@
 # Repository checks on every push and pull request. Also started by hand
 # (Actions › checks › Run workflow) or by a bot: a push made with a
-# workflow's own token starts no workflow, so a bot that pushes to main runs
+# workflow's own token starts no workflow, so a bot that pushes to main (the
+# titlebars' Hyprland range, packaging/ci/titlebars daily) runs
 # `gh workflow run checks.yml --ref main`, and release.yml publishes nightly
 # after that run passes as after a push. A failed run on main opens the issue
 # "Checks failed on main" (release.yml's checks job). Another workflow can
@@ -98,6 +99,8 @@ jobs:
         run: tests/plugin-abi.sh
       - name: The titlebars build on the machine keeps a plugin only where it loads, and never fails pacman (D-227)
         run: tests/titlebars-build.sh
+      - name: A newer Hyprland series the titlebars build against moves their range in one commit (D-227)
+        run: tests/titlebars-ci.sh
       - name: An update holds Hyprland at a series the titlebars don't support, and nothing else (D-227)
         run: tests/update-hold.sh
       - name: Machines on karchy's Hyprland move to their distribution's, with the titlebars (D-227)

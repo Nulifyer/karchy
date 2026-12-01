@@ -7,6 +7,15 @@
 # means the check is broken, not the repositories.
 #
 # To try the reporting: Actions › upkeep › Run workflow, with "report now".
+#
+# The titlebars job builds karchy's window titlebars against Arch's current
+# Hyprland, the way a machine's pacman hook does (packaging/ci/titlebars,
+# D-227). Inside the Hyprland series they support, a failure opens one issue
+# and fails the run: machines installing that Hyprland would get no
+# titlebars. A newer series that builds moves their range on main (and
+# starts checks there, so nightly takes it); one that doesn't opens one
+# issue for that series, and machines hold Hyprland meanwhile
+# (karchy-update-hold).
 
 name: upkeep
 
@@ -51,3 +60,17 @@ jobs:
           path: .upkeep
           key: upkeep-${{ github.run_id }}
 
+  titlebars:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: main }
+      - name: The titlebars build against Arch's Hyprland, and a newer series that builds is taken on main
+        run: packaging/ci/titlebars daily --push
