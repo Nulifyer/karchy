@@ -401,8 +401,9 @@ if ((${#held[@]} > 0)); then
   repo_updates=$(awk 'NR == FNR { held[$1]; next } !($1 in held)' <(printf '%s\n' "${held[@]}") - <<<"$repo_updates")
   # Said as what the update does and why, not as something karchy is behind
   # on (AGENTS.md); the names are in the plan and behind the window's Details.
-  hypr_now=$(pacman -Q hyprland 2>/dev/null | awk '{ print $2 }')
-  hypr_new=$(pacman -Sp --dbpath "$db" --logfile /dev/null --print-format '%v' hyprland 2>/dev/null | tail -n 1)
+  # The new version only: -dd, as its dependencies are what doesn't resolve.
+  hypr_now=$(pacman -Q hyprland 2>/dev/null | awk '{ print $2 }' || true)
+  hypr_new=$(pacman -Spdd --dbpath "$db" --logfile /dev/null --print-format '%v' hyprland 2>/dev/null | tail -n 1 || true)
   others=0
   for name in "${held[@]}"; do
     [[ $name == hyprland || $name == hyprpm ]] || others=$((others + 1))
