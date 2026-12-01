@@ -13,6 +13,10 @@
 #     sends no event either), after a failure every 10 s with a fresh attempt
 #     each minute, and a sign-in pause ends at its deadline
 #
+# A run never waits on the tunnel: it asks NetworkManager to start it and
+# returns, so the next event (the network finishing, or turning out to be
+# trusted) is handled at once.
+#
 # Usage: policy [event|check]   (check: a timer's health check, which reuses
 #                                the last answer about trust)
 set -euo pipefail
@@ -25,6 +29,9 @@ readonly CHECK_CONNECTING=2
 readonly CHECK_PROTECTING=60
 readonly CHECK_FAILED=10
 readonly RETRY_INTERVAL=60
+# How long a network that is still connecting may take before the policy
+# decides without waiting for it to finish.
+readonly SETTLE_MAX=10
 
 install -d -m 0755 "$NV_RUN" "$NV_STATE"
 exec 9>"$NV_RUN/policy.lock"
@@ -42,7 +49,7 @@ log() { logger -t karchy-vpn -- "$*" 2>/dev/null || true; }
 
 # ---- what is published ------------------------------------------------------
 
-net_device='' net_name='' net_uuid='' net_type='' net_path='' net_gateway=''
+net_device='' net_name='' net_uuid='' net_type='' net_path='' net_gateway='' net_state=0
 net_trusted=false net_trust='' net_lan='' net_dns=''
 
 publish() {  # publish <state> <reason> [until]
@@ -102,10 +109,12 @@ read_network() {
       GENERAL.CON-UUID) net_uuid=$value ;;
       GENERAL.TYPE) net_type=$value ;;
       GENERAL.CON-PATH) net_path=$value ;;
+      GENERAL.STATE) net_state=${value%% *} ;;
       IP4.GATEWAY) net_gateway=$value ;;
     esac
   done < <(nmcli -t --escape no -f GENERAL,IP4 device show "$dev" 2>/dev/null || true)
   nv_valid_ipv4 "$net_gateway" || net_gateway=''
+  [[ $net_state =~ ^[0-9]+$ ]] || net_state=0
   # The local network: the kernel's own routes for the link's addresses.
   net_lan=$(ip -4 route show dev "$dev" scope link proto kernel 2>/dev/null | awk '$1 ~ /\// { print $1 }' | paste -sd, - || true)
   # The network's own DNS servers, as DHCP (or the profile) gives them, even
@@ -154,7 +163,7 @@ connectivity() {
 # ---- the tunnel -------------------------------------------------------------
 
 tunnel_down() {
-  if nv_vpn_active; then
+  if [[ $(nv_vpn_state) == activat* ]]; then
     nmcli --wait 10 connection down "$VPN_CONNECTION" >/dev/null 2>&1 || true
   fi
 }
@@ -251,6 +260,19 @@ clear_attempt() {
   rm -f "$NV_RUN/connecting-since" "$NV_RUN/last-retry" "$NV_RUN/check-failures"
 }
 
+# A restart for a stuck tunnel, at most once a RETRY_INTERVAL, with the
+# guard closed and the mode unchanged.
+retry_tunnel() {
+  local last_retry
+  last_retry=$(cat "$NV_RUN/last-retry" 2>/dev/null || printf 0)
+  [[ $last_retry =~ ^[0-9]+$ ]] || last_retry=0
+  if (( now - last_retry >= RETRY_INTERVAL )); then
+    printf '%s\n' "$now" >"$NV_RUN/last-retry"
+    log "restarting the tunnel with the guard closed"
+    tunnel_down
+  fi
+}
+
 # ---- the decision -----------------------------------------------------------
 
 # Its profile is gone (removed in Settings, or with nmcli): nothing to
@@ -294,13 +316,49 @@ if [[ -z $upstream ]]; then
 fi
 
 read_network "$upstream"
+
 # karchy recognises a trusted network by its router's hardware address, and
-# may ping the router to learn it. A guard closed before the link came up
-# doesn't know the router yet; let that ping through first.
-if [[ $(sed -n '1p' "$NV_RUN/guard-mode" 2>/dev/null || true) == closed && -n $net_gateway ]] &&
-  ! nft list chain inet karchy_vpn_guard output 2>/dev/null | grep -q "ip daddr $net_gateway icmp"; then
-  "$NV_LIB/guard" closed "upstream=$net_device" "gateway=$net_gateway"
+# pings the router to learn it (here, and in the dispatcher's other hooks
+# while the connection finishes). A guard closed before the link came up
+# doesn't know the router yet; let that ping through first. A connection
+# still finishing finds an open guard closed, as pre-up does (a renewal on a
+# finished one doesn't); a tunnel protecting another network stays.
+case $(sed -n '1p' "$NV_RUN/guard-mode" 2>/dev/null || true) in
+  off)
+    if (( net_state < 100 )); then
+      "$NV_LIB/guard" closed "upstream=$net_device" ${net_gateway:+"gateway=$net_gateway"}
+    fi
+    ;;
+  closed)
+    if [[ -n $net_gateway ]] &&
+      ! nft list chain inet karchy_vpn_guard output 2>/dev/null | grep -q "ip daddr $net_gateway icmp"; then
+      "$NV_LIB/guard" closed "upstream=$net_device" "gateway=$net_gateway"
+    fi
+    ;;
+esac
+
+# Trust is judged once the connection has finished. NetworkManager reports
+# the address from DHCP about a second before that, while it still checks the
+# address and runs the dispatcher's pre-up hooks, and karchy doesn't
+# recognise a trusted network yet at that point: deciding then started the
+# tunnel on the home network, which couldn't connect there and held every
+# reconnect for 15 s (the Framework, 2026-12-01). Until it finishes, the
+# guard stays as above and the status is left alone. The "up" event runs the
+# policy again; the timer stands in if it doesn't come, up to SETTLE_MAX.
+if (( net_state < 100 )); then
+  read -r settle_device settle_path settle_since 2>/dev/null <"$NV_RUN/settling" || true
+  if [[ ${settle_device:-} != "$net_device" || ${settle_path:-} != "$net_path" || ! ${settle_since:-} =~ ^[0-9]+$ ]]; then
+    settle_since=$now
+    printf '%s %s %s\n' "$net_device" "$net_path" "$now" >"$NV_RUN/settling"
+  fi
+  if (( now - settle_since < SETTLE_MAX )); then
+    schedule 1
+    exit 0
+  fi
+  log "${net_name:-the network} is still connecting; deciding without waiting"
 fi
+rm -f "$NV_RUN/settling"
+
 read_trust
 
 # A sign-in pause holds for its network until the deadline or until the
@@ -366,20 +424,23 @@ fi
 since=$(<"$NV_RUN/connecting-since")
 [[ $since =~ ^[0-9]+$ ]] || since=$now
 
-if ! nv_vpn_active; then
+vpn_state=$(nv_vpn_state)
+if [[ $vpn_state != activated ]]; then
   "$NV_LIB/guard" closed "${guard_args[@]}"
-  if (( now - since < CONNECT_TIMEOUT )); then publish connecting starting; fi
-  if ! nmcli --wait 15 connection up "$VPN_CONNECTION" >/dev/null 2>&1; then
-    now=$(date +%s)
-    if (( now - since >= CONNECT_TIMEOUT )); then
-      publish failed activation-failed
-      schedule "$CHECK_FAILED"
-    else
-      publish connecting starting
-      schedule "$CHECK_CONNECTING"
-    fi
-    exit 0
+  # Started, not waited for: NetworkManager's "up" for the tunnel and the
+  # 2 s check carry on from here. One already activating is left to finish.
+  if [[ $vpn_state != activating ]]; then
+    nmcli --wait 0 connection up "$VPN_CONNECTION" >/dev/null 2>&1 || log "NetworkManager didn't start the tunnel"
   fi
+  if (( now - since < CONNECT_TIMEOUT )); then
+    publish connecting starting
+    schedule "$CHECK_CONNECTING"
+  else
+    publish failed activation-failed
+    [[ $vpn_state == activating ]] && retry_tunnel
+    schedule "$CHECK_FAILED"
+  fi
+  exit 0
 fi
 
 seed_endpoint
@@ -417,13 +478,7 @@ if (( now - since < CONNECT_TIMEOUT )); then
 fi
 
 publish failed "$why"
-# Activation doesn't mean a handshake. A stuck tunnel is restarted now and
-# then with the guard closed, without changing the mode.
-last_retry=$(cat "$NV_RUN/last-retry" 2>/dev/null || printf 0)
-[[ $last_retry =~ ^[0-9]+$ ]] || last_retry=0
-if (( now - last_retry >= RETRY_INTERVAL )); then
-  printf '%s\n' "$now" >"$NV_RUN/last-retry"
-  log "restarting the tunnel with the guard closed"
-  tunnel_down
-fi
+# Activation doesn't mean a handshake: a tunnel up without one is restarted
+# now and then.
+retry_tunnel
 schedule "$CHECK_FAILED"

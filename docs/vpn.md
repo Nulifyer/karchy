@@ -172,6 +172,14 @@ look. `no-handshake`: nothing came back.
   while it protects (a server that stopped answering sends no event either),
   every 10 seconds after a failure, and at the end of a sign-in pause. In Off
   mode and while standing by, nothing runs.
+- The policy decides about a network once its connection has finished.
+  NetworkManager reports the address from DHCP about a second earlier; until
+  the connection finishes, the kill switch stays closed with the router's
+  ping let through, and the policy looks again on NetworkManager's "up" (or
+  after a second, for at most 10 seconds). On a trusted network in Auto mode
+  the connection is used directly as soon as it finishes. The policy asks
+  NetworkManager to start the tunnel and doesn't wait for it, so the next
+  change is handled at once.
 - On a trusted network in On mode, the local network stays reachable and the
   tunnel gets NetworkManager's default VPN DNS priority (50) instead of the
   negative one, so the router answers for its own domains (`nas.lan`) and the

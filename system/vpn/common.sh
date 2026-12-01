@@ -64,8 +64,14 @@ nv_valid_ipv4() {
   for octet in $1; do (( 10#$octet <= 255 )) || return 1; done
 }
 
+# The tunnel's activation: "activated", "activating", "deactivating", or
+# nothing when it is down.
+nv_vpn_state() {
+  nmcli --escape no -g GENERAL.STATE connection show "$VPN_CONNECTION" 2>/dev/null || true
+}
+
 nv_vpn_active() {
-  [[ $(nmcli --escape no -g GENERAL.STATE connection show "$VPN_CONNECTION" 2>/dev/null || true) == activated ]]
+  [[ $(nv_vpn_state) == activated ]]
 }
 
 # The physical link carrying the internet: the lowest-metric default route in

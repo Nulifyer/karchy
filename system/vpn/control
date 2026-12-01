@@ -110,7 +110,7 @@ case $command in
     exec 7>"$NV_RUN/policy.lock"
     flock -x 7
     systemctl stop karchy-vpn-check.timer >/dev/null 2>&1 || true
-    if nv_vpn_active; then nmcli --wait 10 connection down "$VPN_CONNECTION" >/dev/null 2>&1 || true; fi
+    if [[ $(nv_vpn_state) == activat* ]]; then nmcli --wait 10 connection down "$VPN_CONNECTION" >/dev/null 2>&1 || true; fi
     "$NV_LIB/guard" off
     rm -f "$NV_STATUS" "$NV_PENDING"
     ;;
