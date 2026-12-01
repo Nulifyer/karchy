@@ -19,6 +19,10 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 
 [Keybindings](keybindings.md) has the complete list.
 
+![The lock screen: the time and the date over the blurred background, and a box that says "Enter your password"](screenshots/lock-screen.png)
+
+`Super` + `L` locks the computer. Type your password and press `Enter` to get back in.
+
 ## The menu
 
 `Super` + `Space` opens the menu. Typing searches at once: installed apps, the menu's own rows, and every Settings page.
@@ -48,6 +52,18 @@ Its pages:
 
 The bar has quick panels for the things you change often: sound, microphone, network, Bluetooth, brightness and power. Click an icon to open its panel. The arrow beside the tray opens a drawer with more, the clipboard among them.
 
+## Files
+
+`Super` + `E` opens Files, karchy's file manager. The pane on the left has Home, your pinned folders, Drives and the Trash; **Drives** shows every disk with how full it is, and your network locations.
+
+![Files on Drives: the system disk and a USB stick named PHOTOS, each with a bar for how full it is, and a notification that says "PHOTOS" is connected, with Open in Files and Eject](screenshots/files.png)
+
+A USB stick opens by itself when you plug it in, and a notification says so. **Eject** in the notification, or on the drive in Files, makes it safe to pull out.
+
+When an app asks you to open or save a file, the dialog is Files too: the same pane, address bar and search, with the file name and the app's file types at the bottom.
+
+![GNOME Text Editor's Open dialog, which is Files: the folders on the left, the project's files in the middle, and File name, the file type, Open and Cancel at the bottom](screenshots/open-dialog.png)
+
 ## Windows and workspaces
 
 - New windows tile: they share the workspace without overlapping. `Super` + `T` makes one window float. Settings, Quick install, Updates, Virtual machines and Containers tile too, and fold into a narrower layout beside other windows: their list of pages goes behind the menu button at the top left, beside the window's name. Click it, or press `Enter` on it, to see the list over the page; `Esc` or a click beside the list closes it.
@@ -56,6 +72,8 @@ The bar has quick panels for the things you change often: sound, microphone, net
 - On a floating workspace `Super` + `Left` / `Right` put the window on the left or right half of the screen instead. The arrow the other way, or `Super` + `Down`, brings it back to the size it had.
 - `Alt` + `Tab` goes back to the window you used last; keep `Alt` down and press `Tab` again to go further back. While you hold `Alt` a switcher shows the windows, minimized ones too: let go to switch, or press `Escape` to stay. `Super` + `Tab` goes to the next workspace.
 - `Super` + `M` minimizes every window on the workspace. `Super` + `Shift` + `M` brings them back, and `Alt` + `Tab` reaches one at a time.
+
+![A floating workspace: a terminal with karchy's title bar and its minimize, maximize and close buttons, and in front of it GNOME Text Editor, which draws its own title bar with the same three buttons](screenshots/floating.png)
 
 ## Copy and paste
 
@@ -72,6 +90,8 @@ The history is kept in memory and is empty again after a restart or after you si
 ## Install and remove apps
 
 **Quick install** (menu › Packages › Quick install) lists about 720 apps, fonts and optional features by category. In a category the apps sit under headings that say what they are for, such as Coding agents or Read and write email. Select what you want and press Install; installed apps show as installed, and you remove them the same way.
+
+![The Quick install window: the categories on the left with how many apps each has, a search box, and the apps as rows with Install, or Installed and Open](screenshots/quick-install.png)
 
 - Apps from the signed repositories install in the window, with progress for each.
 - An app is installed for everyone who uses the computer. Some also need each person set up: a group (Docker, Wireshark, GameMode), ID ranges for containers (Podman), or a background service of your own (Syncthing). Whoever installs the app is set up with it. Anyone else sees **Set up for me** on the installed app; an administrator's password approves it, and a standard user picks the administrator in the password prompt. A new group works from your next sign-in, and the app's details say so until then.
@@ -95,6 +115,8 @@ Open the Updates window (menu › Updates, or the bar's update icon) and press *
 While an update or an install from Quick install runs, Restart, Shut down, Sign out, Sleep and Hibernate ask first: when it's done, now anyway, or cancel.
 
 The Updates window keeps an **Update history**: each past update with its date, its packages and the karchy release before and after. If an update breaks something, open that update there and press **Go back…** while its snapshot is still kept: it restarts the computer and tells you which snapshot to start. The steps are in [An update broke the system](recovery.md#an-update-broke-the-system).
+
+![The Updates window: "Everything is up to date", and under it the update history with the newest update opened: the snapshot from before it, Go back…, and each package with its old and new version](screenshots/updates.png)
 
 ### Release channels
 

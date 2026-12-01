@@ -14,9 +14,9 @@
 </div>
 
 <p align="center">
-  <a href="docs/screenshots/desktop.png"><img src="docs/screenshots/desktop.png" alt="The karchy desktop: a terminal with fastfetch and a git project, btop and Thunar, tiled under the bar" width="32%"></a>
+  <a href="docs/screenshots/desktop.png"><img src="docs/screenshots/desktop.png" alt="The karchy desktop: a terminal with fastfetch and a git project, btop and Files, tiled under the bar" width="32%"></a>
   <a href="docs/screenshots/menu.png"><img src="docs/screenshots/menu.png" alt="The menu, searching: settings pages, package actions and apps in one list" width="32%"></a>
-  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" alt="The Settings window on Keybindings: every binding, its keys and where it comes from" width="32%"></a>
+  <a href="docs/screenshots/settings.png"><img src="docs/screenshots/settings.png" alt="The Settings window on About: the computer's name, its hardware and software, and the theme's colors, beside karchy's mark" width="32%"></a>
 </p>
 
 karchy is a tiling desktop that works out of the box and stays out of the way.
