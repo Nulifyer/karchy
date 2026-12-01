@@ -80,7 +80,7 @@ tests/plugin-abi.sh          # the plugin ABI string (D-217): the titlebars' bui
 tests/repo-first.sh          # [karchy] first in pacman.conf (D-217): karchy-repo-first on a machine's pacman.conf as the installer wrote it before, nothing else moved, pacman-conf's order, a second run, no [karchy]
 tests/update-hold.sh         # karchy-update-hold against a pacman stand-in (D-217): a library that moved on under karchy's Hyprland held with what was rebuilt against it, karchy's newer Hyprland held with its plugin while CachyOS is behind, and no hold for a failure that isn't about Hyprland
 packaging/build --native --check                      # which native packages would be rebuilt (karchy's Hyprland when what it links changed), building nothing
-packaging/ci/hyprland check --repo out/repo-dev       # the hourly Hyprland check against a local repository, with CachyOS's side (D-217)
+packaging/ci/hyprland check --repo out/repo-dev       # the Hyprland check against a local repository, with CachyOS's side (D-217)
 KARCHY_HYPRLAND_PIN=0.57.1 packaging/ci/hyprland upstream --version 0.57.2   # the new-release trial: builds that release with the titlebars in out/hyprland-<version>/ and prints the issue (about 5 minutes)
 tools/keyring-check          # the same lock change against the real oo7 of today's repositories, in a stock Arch container (podman): a keyring made with a key takes a password and the key back, keeps its secrets, and reads as locked with a wrong secret. On every push and in the daily upkeep
 ```

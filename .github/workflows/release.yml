@@ -9,9 +9,10 @@
 #   daily              -> each channel's native packages (Files' module; on a
 #                         channel released before D-217, the titlebars against
 #                         Arch's Hyprland). hyprland.yml rebuilds karchy's own
-#                         Hyprland and its titlebars every hour. Started by the
-#                         CI clock (tools/ci-clock, D-224) as a dispatch with
-#                         "daily", and by GitHub's schedule as a backup
+#                         Hyprland and its titlebars, checked every 15 minutes.
+#                         Started by the CI clock (tools/ci-clock, D-225) as a
+#                         dispatch with "daily", and by GitHub's schedule as a
+#                         backup
 #
 # Each channel's release tag (repo-<channel>) is moved to the commit it last
 # published, so the tag says what the channel holds.

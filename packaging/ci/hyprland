@@ -1,7 +1,8 @@
 #!/bin/bash
 # Keep karchy's own Hyprland built for the libraries Arch ships (D-217). Run
-# by .github/workflows/hyprland.yml every hour; every part also runs on a
-# workstation, without GitHub, as shown under each command.
+# by .github/workflows/hyprland.yml every 15 minutes and after each push's
+# checks; every part also runs on a workstation, without GitHub, as shown
+# under each command.
 #
 # Usage:
 #   packaging/ci/hyprland check [--repo DIR] [CHANNEL...]
@@ -200,7 +201,7 @@ cmd_report() {
     return 0
   fi
   issue open "$title" "$(
-    printf 'The hourly rebuild of karchy'"'"'s Hyprland and its titlebars for the %s channel failed. Run: %s\n\n' "$channel" "$run_url"
+    printf 'The rebuild of karchy'"'"'s Hyprland and its titlebars for the %s channel failed. Run: %s\n\n' "$channel" "$run_url"
     printf 'Until it is fixed, `karchy update` holds back the library that moved and what was rebuilt against it, and updates the rest. '
     printf 'What to do is in [docs/maintenance.md](../blob/main/docs/maintenance.md) (karchy'"'"'s Hyprland).\n\n'
     if [[ -n $log && -f $log ]]; then

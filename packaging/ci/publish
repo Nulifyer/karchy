@@ -9,7 +9,7 @@
 #                  it never depends on which tag `git describe` prefers)
 #   --native-only  rebuild just the native packages (karchy's Hyprland and
 #                  its titlebars, D-217), from the commit of the channel's
-#                  current release, for the hourly Hyprland check
+#                  current release, for the Hyprland check
 #                  (packaging/ci/hyprland) and the daily run
 #
 # The channel's repository lives in the GitHub release "repo-<channel>": its

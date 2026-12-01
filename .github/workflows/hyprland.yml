@@ -1,5 +1,11 @@
-# karchy's own Hyprland (D-217), every hour: packaging/ci/hyprland does the
-# work and runs on a workstation too (see its top).
+# karchy's own Hyprland (D-217, D-226): packaging/ci/hyprland does the work
+# and runs on a workstation too (see its top). It runs every 15 minutes,
+# started by the CI clock (tools/ci-clock, D-225) with GitHub's schedule as
+# the backup, and after each run of checks on main (a push), because GitHub
+# starts scheduled runs late, at times by hours, and at times not at all.
+# One run at a time (the hyprland concurrency group): a run that starts while
+# one is going waits, and a later one takes the waiting one's place, so checks
+# never overlap and the next one reads what the previous one published.
 #
 #   check     reads each channel's database (a few kB) and asks, at that
 #             channel's released commit, whether a library its Hyprland links
@@ -28,11 +34,15 @@ name: hyprland
 
 on:
   schedule:
-    - cron: "23 * * * *"
+    - cron: "*/15 * * * *"
+  workflow_run:
+    workflows: [checks]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
 
-# One check at a time: the CI clock (tools/ci-clock) and GitHub's schedule
-# may both start one.
+# One check at a time: the CI clock (tools/ci-clock), GitHub's schedule and
+# a push's checks may each start one.
 concurrency: { group: hyprland, cancel-in-progress: false }
 
 permissions:

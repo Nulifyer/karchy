@@ -32,7 +32,7 @@ karchy/
 
 ## Packages (D-51 to D-54)
 
-The PKGBUILDs live in `packaging/pkgbuilds/`, next to the code they package, so a change and its packaging land in one commit. `packaging/build` packages the repository (a commit, or the working tree for testing) into the `[karchy]` pacman repository, which is published as a GitHub Release of this repo. Machines update with `pacman -Syu` or `karchy update`. `[karchy]` comes first among the repositories in `pacman.conf`: it carries karchy's own Hyprland (`hyprland`, `hyprpm`), built with the titlebars plugin and rebuilt within the hour when a library it links moves on in Arch (D-217). Until a rebuild is published, `karchy update` holds back that library and what was rebuilt against it (`karchy-update-hold`) and updates everything else; a bare `pacman -Syu` stops with pacman's dependency error.
+The PKGBUILDs live in `packaging/pkgbuilds/`, next to the code they package, so a change and its packaging land in one commit. `packaging/build` packages the repository (a commit, or the working tree for testing) into the `[karchy]` pacman repository, which is published as a GitHub Release of this repo. Machines update with `pacman -Syu` or `karchy update`. `[karchy]` comes first among the repositories in `pacman.conf`: it carries karchy's own Hyprland (`hyprland`, `hyprpm`), built with the titlebars plugin and rebuilt when a library it links moves on in Arch, checked every 15 minutes (D-217, D-226). Until a rebuild is published, `karchy update` holds back that library and what was rebuilt against it (`karchy-update-hold`) and updates everything else; a bare `pacman -Syu` stops with pacman's dependency error.
 
 | Package | Contents | From |
 |---|---|---|

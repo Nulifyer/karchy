@@ -15,7 +15,7 @@ Usage:
                 packages are upgraded first)
   --sign KEY    sign each new package and the database with this gpg key (CI)
   --check       with --native: say which native packages would be rebuilt,
-                and build nothing (CI's hourly Hyprland check, D-217)
+                and build nothing (CI's Hyprland check, D-217)
   --self-test   check the repository clean-up rules on a made-up directory;
                 builds nothing and needs no container
   PKG           build only these packages (default: every packaging/pkgbuilds/*)
