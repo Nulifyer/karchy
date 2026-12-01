@@ -377,9 +377,17 @@ KERNEL_CMDLINE[default]="$cmdline"
 BOOT_ORDER="*, *lts, Snapshots"
 ENABLE_LIMINE_FALLBACK=yes
 TARGET_OS_NAME="karchy"
+EXCLUDE_SNAPSHOT_TYPES="post"
+SNAPSHOT_FORMAT_CHOICE=8
 EOF
   # TARGET_OS_NAME: the menu's top entry reads "karchy", not os-release's
   # "Arch Linux" (limine-snapper-sync finds the entry by its machine ID).
+  # EXCLUDE_SNAPSHOT_TYPES and SNAPSHOT_FORMAT_CHOICE (D-223): the menu's
+  # Snapshots lists restore points only, not the "post" snapshot snap-pac
+  # takes after a change by hand (booting it is booting today's system), each
+  # by date and description ("2026-12-01 18:30:56│Before update: …").
+  # limine-snapper-sync reads its settings from this file and
+  # /etc/limine-snapper-sync.conf only.
   # ENABLE_LIMINE_FALLBACK: limine-update keeps the firmware's fallback copy
   # of Limine (EFI/BOOT/BOOTX64.EFI) current. Setting up Secure Boot
   # (karchy-secureboot setup, at the end of the install or later) takes the
@@ -414,10 +422,11 @@ EOF
 
 base_snapper() {
   in_target snapper --no-dbus -c root create-config --template karchy /
-  # Snapshots from a full upgrade (karchy update) and from kernel or boot
-  # changes are marked important, so the 5 plain ones that app installs
-  # make don't push the pre-update snapshot out (D-09, user 2026-11-16).
-  # snap-pac.ini is snap-pac's backup file, so pacman keeps this.
+  # karchy update and Quick install take their own restore points and skip
+  # snap-pac (D-223). snap-pac's pair covers pacman and paru run by hand:
+  # marked important for a typed `pacman -Syu` and for kernel or boot
+  # changes (D-09, user 2026-11-16). snap-pac.ini is snap-pac's backup file,
+  # so pacman keeps this.
   cat >"$KARCHY_MNT/etc/snap-pac.ini" <<'SNAPPAC'
 [root]
 important_commands = ["pacman -Syu", "pacman -Syu --noconfirm"]

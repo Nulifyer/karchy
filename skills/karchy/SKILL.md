@@ -23,14 +23,14 @@ Small, reversible, user-level changes need no plan and no backup. Examples are o
 1. Make the change through the owning command, or in the user's file under `~/.config`.
 2. Tell the user what changed and how to undo it: the previous value, the reset command, or the line to delete.
 
-Large or system-level changes need a plan and a snapshot. Examples are installing or removing many packages, a rework of the desktop or the Hyprland config, anything in `/etc`, system services, the bootloader, disks or partitions, the firewall. A change in `/etc` reaches every person on the computer. The VPN is not on this list: it is the user's alone (below).
+Large or system-level changes need a plan and a restore point. Examples are installing or removing many packages, a rework of the desktop or the Hyprland config, anything in `/etc`, system services, the bootloader, disks or partitions, the firewall. A change in `/etc` reaches every person on the computer. The VPN is not on this list: it is the user's alone (below).
 
 1. Write the plan: what changes, in which order, and what can go wrong. Get the user's agreement before you apply anything.
-2. Take a snapshot of the system: `sudo snapper -c root create --print-number --cleanup-algorithm number --userdata important=yes --description "before <change>"`. `root` is the only snapper config on karchy. Tell the user the number that it prints.
+2. Take a restore point of the system: `karchy snapshot create "<change>"`. It asks the user for an administrator's password in a desktop dialog and prints the restore point's number. Tell the user its number and description.
 3. Apply the plan.
-4. Tell the user how to roll back: boot the snapshot from the boot menu's `Snapshots` entry, then run `sudo limine-snapper-restore`. Read [references/snapshots.md](references/snapshots.md) for the details.
+4. Tell the user how to roll back: boot the restore point from the boot menu's `Snapshots` entry (listed by date and description), then run `sudo limine-snapper-restore`. Read [references/snapshots.md](references/snapshots.md) for the details.
 
-A snapshot covers the system, not `/home`. If a large change rewrites files in the home folder, copy those files first and name the copy in your report. pacman takes its own snapshots before and after each transaction (snap-pac), so a package change through `karchy update` or `karchy pkg` is already covered.
+A snapshot covers the system, not `/home`. If a large change rewrites files in the home folder, copy those files first and name the copy in your report. `karchy update` and Quick install take their own restore point, and pacman by hand (`karchy pkg`, `sudo pacman`) takes one before each transaction (snap-pac), so a package change is already covered.
 
 If you cannot tell which kind a change is, treat it as large.
 
@@ -79,7 +79,7 @@ Read [references/privilege.md](references/privilege.md) before any change that n
 | [references/network.md](references/network.md) | changes Wi-Fi, trusted networks, DNS, sharing or the firewall |
 | [references/storage.md](references/storage.md) | touches disks, mounts, network shares, deduplication (bees) or disk health |
 | [references/power.md](references/power.md) | changes idle times, lid or power-button actions, sleep, hibernation, power profiles or notifications behaviour |
-| [references/snapshots.md](references/snapshots.md) | takes, lists, boots or restores a snapshot |
+| [references/snapshots.md](references/snapshots.md) | takes, lists, boots or restores a restore point (snapshot) |
 
 ## After a change
 

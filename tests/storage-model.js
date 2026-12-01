@@ -286,7 +286,8 @@ eq(M.cleanupOutcome("cancelled\n"), { cancelled: true, freed: 0, failures: [], t
 // The snapshots' line: how many, and what they hold once it was measured.
 const noon = new Date(2026, 10, 29, 12, 0).getTime(), measuredAt = new Date(2026, 10, 29, 4, 12).getTime() / 1000
 eq(M.snapshotsLine(null, null, null, noon), ""); eq(M.snapshotsLine([], null, null, noon), "")
-eq(M.snapshotsLine([{}, {}], null, null, noon), "2 system snapshots, taken before and after updates. Measure now, under the system disk, counts what they hold.")
+eq(M.snapshotsLine([{}, {}, { type: "post" }], null, null, noon), "2 restore points, taken before updates and app changes. Measure now, under the system disk, counts what they hold.")
+eq(M.snapshotsLine([{ type: "post" }], null, null, noon), "")
 eq(M.snapshotsLine([{}], { referenced: 9, uncompressed: 9, disk: 9, snapshots: 2.1e9 }, measuredAt, noon),
-  "1 system snapshot, taken before and after updates. 2.1 GB is held only by snapshots (measured today at 04:12).")
+  "1 restore point, taken before updates and app changes. 2.1 GB is held only by snapshots (measured today at 04:12).")
 console.log("storage model ok")

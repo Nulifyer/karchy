@@ -252,12 +252,51 @@ function goBackState(update) {
   return snapshot.exists === true ? "offer" : snapshot.exists === false ? "gone" : ""
 }
 
+// How the boot menu names a snapshot (limine-snapper-sync's format 8,
+// D-223): its date and time, then its description. "" when the history
+// didn't get its date.
+function menuDate(snapshot) {
+  if (!snapshot || typeof snapshot.date !== "number" || snapshot.date <= 0) return ""
+  var d = new Date(snapshot.date * 1000)
+  return d.getFullYear() + "-" + two(d.getMonth() + 1) + "-" + two(d.getDate())
+    + " " + two(d.getHours()) + ":" + two(d.getMinutes())
+}
+
+// The line beside "Go back…" (goBackState): what holds the system from
+// before the update while it is there, and why it is gone when it isn't
+// (karchy-update-history's `gone`).
+function goBackLine(update, now) {
+  var state = goBackState(update)
+  if (state === "undone") return "No longer installed: the system went back to before this update. Install updates to get it again."
+  var snapshot = update.snapshot
+  var point = snapshot.kind === "restore point"
+  if (state === "offer") {
+    var date = typeof snapshot.date === "number" && snapshot.date > 0 ? " from " + historyDate(snapshot.date, now) : ""
+    return (point ? "The restore point" : "The snapshot") + date + " holds the system as it was before this update."
+  }
+  if (state !== "gone") return ""
+  if (point) {
+    if (snapshot.gone === "limit") return "The restore point from before this update was removed: karchy keeps the 10 newest restore points of updates and the ones made by hand."
+    if (snapshot.gone === "space") return "The restore point from before this update was removed to free space: with less than 20% of the disk free, karchy keeps the 5 newest restore points of updates and the ones made by hand."
+    return "The restore point from before this update was deleted."
+  }
+  if (snapshot.gone === "limit") return "The snapshot from before this update was removed: 10 newer snapshots are kept in its place."
+  if (snapshot.gone === "space") return "The snapshot from before this update was removed to free space: the disk has less than 20% free."
+  return "The snapshot from before this update was removed: karchy kept only the newest few snapshots of package changes."
+}
+
 // The question behind "Go back": nothing new is done here, the restart
-// leads to karchy's own way back (docs/recovery.md): the snapshot is started
-// from the boot menu, and the desktop then offers to restore it.
+// leads to karchy's own way back (docs/recovery.md): the restore point is
+// started from the boot menu, and the desktop then offers to restore it.
+// The menu lists it by date and description.
 function goBackMessage(update, now) {
+  var snapshot = update.snapshot
+  var date = menuDate(snapshot)
+  var entry = date === "" ? "the entry from just before the update"
+    : snapshot.description ? "\u201c" + snapshot.description + "\u201d from " + date
+    : "the entry from " + date
   return "Go back to before the update of " + historyDate(update.time, now) + "?\n\n"
-    + "The computer restarts. In the boot menu, open Snapshots and choose snapshot " + update.snapshot.number
+    + "The computer restarts. In the boot menu, open Snapshots and choose " + entry
     + ". The desktop starts as it was before the update, and a notification offers \"Restore this snapshot\": "
     + "choose it to keep that system. Until you do, nothing is changed, and another restart brings today's system back.\n\n"
     + "Your own files stay as they are. Apps and updates installed since then are gone after the restore."

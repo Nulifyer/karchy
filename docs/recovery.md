@@ -46,16 +46,16 @@ Limine shows its menu for 3 seconds. Press an arrow key to stop the countdown. T
 
 - `linux-cachyos`, the normal entry
 - `linux-cachyos-lts`, the same system with the older long-term kernel
-- `Snapshots`, the system as it was before and after each package change
+- `Snapshots`, the restore points: the system as it was before each update, each Quick install change, each package change made with pacman by hand, and each restore point you made yourself, newest first, each by its date and description
 
 Enter opens a folder or boots an entry.
 
 ## An update broke the system
 
-Boot a snapshot from before the update. While the desktop still works, the Updates window says which one: under **Update history**, open the update and press **Go back…**. It names the snapshot's number and restarts the computer. Then, or when the desktop no longer starts:
+Boot the restore point from before the update. While the desktop still works, the Updates window says which one: under **Update history**, open the update and press **Go back…**. It names the restore point by its date and description, as the boot menu shows it, and restarts the computer. Then, or when the desktop no longer starts:
 
 1. In the boot menu, open `Snapshots`.
-2. Open the newest snapshot that is older than the update. Each snapshot shows its number, date and the packages that changed.
+2. Open the restore point named `Before update: …` that is the newest one older than the fault. Each entry shows its date and description.
 3. Boot `linux-cachyos` inside it. Type the disk password.
 
 The desktop starts from the snapshot, and a notification says which snapshot is running, with a **Restore this snapshot** button. Changes you make now are temporary: the snapshot runs on a writable layer that is thrown away at the next boot. Your home folder is not part of a snapshot, so your files are as you left them.
@@ -63,6 +63,10 @@ The desktop starts from the snapshot, and a notification says which snapshot is 
 If the snapshot works, make it permanent. See the next section.
 
 A snapshot boot reports one failed unit, `systemd-remount-fs.service`. This is expected and harmless.
+
+### How long restore points are kept
+
+karchy takes one restore point before each `karchy update` and keeps it with the important ones: the newest 5 of those (updates and the restore points you make yourself) are always there, and up to 10 while more than a fifth of the disk is free. Quick install takes one before each change it makes, and pacman by hand takes a pair before and after (only the one before is in the boot menu); the newest 4 of all kinds stay, up to 10 with room. A restore point is never removed in its first 30 minutes. Before a big change of your own, make one: `karchy snapshot create "what you are about to change"`. `karchy snapshot list` lists them.
 
 ## Make a snapshot permanent (restore)
 

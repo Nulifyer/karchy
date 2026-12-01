@@ -100,6 +100,12 @@ package() {
   install -Dm644 mkinitcpio.conf.d/karchy.conf "$pkgdir/etc/mkinitcpio.conf.d/karchy.conf"
   install -Dm644 mkinitcpio.conf.d/karchy-thunderbolt.conf "$pkgdir/etc/mkinitcpio.conf.d/karchy-thunderbolt.conf"
   install -Dm644 snapper/root "$pkgdir/etc/snapper/config-templates/karchy"
+  # Restore points (D-223): the root helper that takes one, for karchy
+  # update, Quick install and `karchy snapshot create`, with its polkit
+  # action (an administrator's password every time).
+  install -Dm755 snapper/restore-point "$pkgdir/usr/lib/karchy/restore-point"
+  install -Dm644 polkit/actions/org.karchy.restore-point.policy \
+    "$pkgdir/usr/share/polkit-1/actions/org.karchy.restore-point.policy"
   install -Dm644 systemd/tmp.mount.d/karchy.conf "$pkgdir/etc/systemd/system/tmp.mount.d/karchy.conf"
   install -Dm644 systemd/oomd.conf.d/10-karchy.conf "$pkgdir/etc/systemd/oomd.conf.d/10-karchy.conf"
   # Rescue and emergency shells work with root's password locked.

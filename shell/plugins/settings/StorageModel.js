@@ -638,14 +638,17 @@ function cleanupOutcome(text) {
     kind: failures.length > 0 ? "error" : "info" }
 }
 
-// The line about the system's snapshots under the cleanup rows, which are
-// never removed here: how many there are (`karchy-settings-storage
-// snapshots`; null when it may not be asked) and what only they hold, when
-// "Measure now" counted it for the system disk (`measured`, with its time).
-// "" when there are none to speak of.
+// The line about the system's restore points under the cleanup rows, which
+// are never removed here: how many there are (`karchy-settings-storage
+// snapshots` without the "post" ones snap-pac takes after a change, as the
+// boot menu lists them, D-223; null when it may not be asked) and what only
+// snapshots hold, when "Measure now" counted it for the system disk
+// (`measured`, with its time). "" when there are none to speak of.
 function snapshotsLine(list, measured, measuredAt, nowMs) {
-  if (!Array.isArray(list) || list.length === 0) return ""
-  var text = plural(list.length, "system snapshot") + ", taken before and after updates"
+  if (!Array.isArray(list)) return ""
+  var points = list.filter(function(s) { return !s || s.type !== "post" }).length
+  if (points === 0) return ""
+  var text = plural(points, "restore point") + ", taken before updates and app changes"
   var held = figures(measured)
   if (held && held.snapshots !== null && measuredAt)
     return text + ". " + bytes(held.snapshots) + " is held only by snapshots (measured " + when(measuredAt, nowMs) + ")."

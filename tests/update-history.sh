@@ -1,7 +1,9 @@
 #!/bin/bash
 # karchy-update-history against a made-up pacman.log: which transactions are
 # updates, how a run of `karchy update` becomes one, the karchy release
-# before and after, and the snapshot from before each.
+# before and after, and the snapshot from before each: the restore point
+# karchy update records (D-223), else snap-pac's first pre, and why one is
+# gone.
 # Usage: tests/update-history.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -65,6 +67,7 @@ echo '[{"number":16,"type":"pre"},{"number":17,"type":"post"}]' >"$tmp/snapshots
 # What is installed now: as the log's last completed change left it.
 printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" "curl 8.19.0-1" >"$tmp/installed"
 export KARCHY_UPDATE_INSTALLED=$tmp/installed
+export KARCHY_UPDATE_FREE=0.5
 
 history() {
   KARCHY_PACMAN_LOG=$tmp/pacman.log KARCHY_UPDATE_RUNS=$tmp/runs KARCHY_UPDATE_SNAPSHOTS=$tmp/snapshots \
@@ -90,7 +93,8 @@ check "versions" "$(jq -c '.packages[1] | [.old, .new]' <<<"$run")" '["0.1.0rc18
 check "an install has no old version" "$(jq -c '.packages[3] | [.old, .new]' <<<"$run")" '["","1.0-1"]'
 check "a removal has no new version" "$(jq -c '.packages[4] | [.old, .new]' <<<"$run")" '["4.20.0-2",""]'
 # The snapshot from before the run's first change; it is gone by now.
-check "the run's snapshot" "$(jq -c .snapshot <<<"$run")" '{"number":14,"exists":false}'
+check "the run's snapshot" "$(jq -c .snapshot <<<"$run")" \
+  '{"number":14,"kind":"pre","exists":false,"date":null,"description":null,"gone":"earlier"}'
 
 # A downgrade by hand, with no snapshot taken.
 check "a downgrade" "$(jq -c '.updates[0] | [.karchy.before, .karchy.after, .snapshot]' <<<"$out")" '["0.1.0rc19","0.1.0rc18",null]'
@@ -99,11 +103,11 @@ check "a downgrade" "$(jq -c '.updates[0] | [.karchy.before, .karchy.after, .sna
 # removal alone is no update.
 out=$(KARCHY_UPDATE_RUNS=$tmp/none KARCHY_PACMAN_LOG=$tmp/pacman.log KARCHY_UPDATE_SNAPSHOTS=$tmp/snapshots "$root/bin/karchy-update-history")
 check "unrecorded: three updates" "$(jq -c '[.updates[].count]' <<<"$out")" '[1,3,1]'
-check "unrecorded: a snapshot that is there" "$(jq -c '.updates[1].snapshot' <<<"$out")" '{"number":16,"exists":true}'
+check "unrecorded: a snapshot that is there" "$(jq -c '.updates[1].snapshot | [.number, .exists, .gone]' <<<"$out")" '[16,true,null]'
 
 # Who may not ask root for the snapshots is not told they are gone.
 out=$(KARCHY_UPDATE_SNAPSHOTS=none KARCHY_UPDATE_RUNS=$tmp/runs KARCHY_PACMAN_LOG=$tmp/pacman.log "$root/bin/karchy-update-history")
-check "snapshots unknown" "$(jq -c '.updates[1].snapshot' <<<"$out")" '{"number":14,"exists":null}'
+check "snapshots unknown" "$(jq -c '.updates[1].snapshot | [.number, .exists, .gone]' <<<"$out")" '[14,null,null]'
 
 # Nothing is undone while the packages are as the log left them.
 check "in effect" "$(history | jq -c '[.updates[].undone]')" '[false,false]'
@@ -157,6 +161,43 @@ check "no log" "$(KARCHY_PACMAN_LOG=$tmp/none KARCHY_UPDATE_SNAPSHOTS=none "$roo
 code=0
 history --all >/dev/null 2>&1 || code=$?
 check "a wrong argument" "$code" 2
+
+# A run that took its restore point (D-223): the record's third number is
+# the update's snapshot, whatever snap-pac logged (here nothing: the run's
+# pacman skipped it).
+cp "$tmp/pacman.log" "$tmp/pacman.log.kept"
+cat >>"$tmp/pacman.log" <<'LOG'
+[2026-11-25T09:00:00+0100] [PACMAN] Running 'pacman --color auto -Syu --noconfirm'
+[2026-11-25T09:00:02+0100] [ALPM] transaction started
+[2026-11-25T09:00:03+0100] [ALPM] upgraded curl (8.19.0-1 -> 8.19.1-1)
+[2026-11-25T09:00:04+0100] [ALPM] transaction completed
+LOG
+point_start=$(date -d '2026-11-25T08:59:00+0100' +%s)
+cp "$tmp/runs" "$tmp/runs.kept"
+echo "$point_start $((point_start + 120)) 30" >>"$tmp/runs"
+printf '%s\n' "karchy 0.1.0rc18-1" "linux 7.3.6.arch1-1" "archlinux-keyring 20261120-1" "newdep 1.0-1" "curl 8.19.1-1" >"$tmp/installed"
+# What storage-snapshots lists: the restore point, with its date and name.
+snaps() {
+  jq -c -n --argjson extra "${1:-[]}" '[{number: 16, type: "pre", important: false, cleanup: "number"},
+    {number: 30, type: "single", date: 1795680000, description: "Before update: 1 package", important: true, cleanup: "number"}] + $extra' >"$tmp/snapshots"
+}
+snaps
+check "a restore point" "$(history | jq -c '.updates[0].snapshot')" \
+  '{"number":30,"kind":"restore point","exists":true,"date":1795680000,"description":"Before update: 1 package","gone":null}'
+# Gone, with 10 newer important ones: the limit. With 5 and a disk under
+# 20% free: space. With fewer, or with room: deleted.
+newer() { jq -c -n --argjson n "$1" --argjson important "$2" '[range(0; $n) | {number: (31 + .), type: "single", important: $important, cleanup: "number"}]'; }
+gone() { snaps "$1"; jq -c 'del(.[] | select(.number == 30))' "$tmp/snapshots" >"$tmp/s" && mv "$tmp/s" "$tmp/snapshots"; KARCHY_UPDATE_FREE=$2 history | jq -r '.updates[0].snapshot | "\(.exists) \(.gone)"'; }
+check "gone: the limit" "$(gone "$(newer 10 true)" 0.5)" "false limit"
+check "gone: space" "$(gone "$(newer 5 true)" 0.1)" "false space"
+check "gone: not for space with room" "$(gone "$(newer 5 true)" 0.5)" "false deleted"
+check "gone: plain ones don't count" "$(gone "$(newer 12 false)" 0.5)" "false deleted"
+check "gone: too few for space" "$(gone "$(newer 4 true)" 0.1)" "false deleted"
+# A pre counts every newer snapshot: 10 for the limit, 4 under 20% free.
+check "pre gone: the limit" "$(KARCHY_UPDATE_RUNS=$tmp/none KARCHY_UPDATE_SNAPSHOTS=$tmp/snapshots KARCHY_PACMAN_LOG=$tmp/pacman.log.kept \
+  bash -c 'jq -c -n "[range(0; 10) | {number: (20 + .), type: \"pre\", important: false, cleanup: \"number\"}]" >"$KARCHY_UPDATE_SNAPSHOTS"; "$0" | jq -r ".updates[1].snapshot.gone"' "$root/bin/karchy-update-history")" "limit"
+mv "$tmp/pacman.log.kept" "$tmp/pacman.log"
+mv "$tmp/runs.kept" "$tmp/runs"
 
 echo "update history: $pass passed, $failures failed"
 ((failures == 0))

@@ -1,0 +1,67 @@
+#!/bin/bash
+
+# karchy:summary=List the system's restore points, newest first: the ones the boot menu offers under Snapshots
+# karchy:args=[--json]
+# karchy:examples=karchy snapshot list | karchy snapshot list --json
+
+# Restore points (D-223) are the snapshots taken before a change: one before
+# each karchy update (important), one before each Quick install batch, the
+# ones made with `karchy snapshot create` (important), and snap-pac's "pre"
+# snapshot before a package change made with pacman or paru by hand. snap-pac's
+# "post" snapshots, taken after such a change, are left out, as the boot menu
+# leaves them out.
+#
+# --json prints
+#   {"restorePoints": [{"number": 48, "date": 1795667618,
+#      "description": "Before update: karchy 0.1.0rc22", "important": true,
+#      "kind": "update"}, ...]}
+# newest first, where kind is "update" (karchy update), "apps" (Quick
+# install), "manual" (karchy snapshot create, or one restored from the boot
+# menu), or "package" (pacman or paru run by hand). It prints
+# {"restorePoints": null} when this session may not ask without a password
+# (a standard account, a remote session): root lists the snapshots, through
+# Settings › Storage's root helper (karchy-settings-storage snapshots). Then
+# `sudo snapper -c root list` shows them.
+
+set -uo pipefail
+
+json=false
+case ${1:-} in
+  "") ;;
+  --json) json=true ;;
+  -h | --help) sed -n 's/^# karchy:args=/Usage: karchy-snapshot-list /p' "$0"; exit 0 ;;
+  *) sed -n 's/^# karchy:args=/Usage: karchy-snapshot-list /p' "$0" >&2; exit 2 ;;
+esac
+
+# shellcheck disable=SC2016 # jq's variables
+points=$(karchy-settings-storage snapshots 2>/dev/null | jq -c '
+  if type == "array" then
+    map(select(.type != "post")
+      | {number, date, description, important: (.important // false),
+         kind: (if .type == "pre" then "package"
+           elif (.description | startswith("Before update: ")) then "update"
+           elif (.description | test("^Before (installing|removing) ")) then "apps"
+           else "manual" end)})
+    | sort_by(-.number)
+  else null end' 2>/dev/null) || points=null
+[[ -n $points ]] || points=null
+
+if [[ $json == true ]]; then
+  jq -n -c --argjson points "$points" '{restorePoints: $points}'
+  exit 0
+fi
+if [[ $points == null ]]; then
+  echo "This session can't list the restore points without a password. Run: sudo snapper -c root list" >&2
+  exit 1
+fi
+if [[ $(jq length <<<"$points") == 0 ]]; then
+  echo "No restore points yet."
+  exit 0
+fi
+# number, date and description, as the boot menu shows the last two;
+# "important" after the ones kept with the updates.
+jq -r '.[] | [(.number | tostring), (.date | strflocaltime("%Y-%m-%d %H:%M")), .description,
+  (if .important then "  (important)" else "" end)] | @tsv' <<<"$points" |
+  while IFS=$'\t' read -r number date description important; do
+    printf '%5s  %s  %s%s\n' "$number" "$date" "$description" "$important"
+  done

@@ -19,6 +19,13 @@
 # apps that need one on trusted networks.
 # User-level setup (user services, commands run as the user) is the caller's.
 #
+# Before the first change of a call it takes one restore point (D-223), a
+# plain snapshot named for the boot menu by what the call does ("Before
+# installing Lynx, WeeChat", "Before removing Lynx"), through
+# /usr/lib/karchy/restore-point; the call's pacman transactions then skip
+# snap-pac's pair of snapshots each (SNAP_PAC_SKIP). When the restore point
+# can't be taken, snap-pac takes its pairs as for any package change.
+#
 # Output, one line per change on stdout, for the window:
 #   queued <id>              before anything starts, for every id
 #   working <id>             pacman is installing or removing it now
@@ -75,6 +82,7 @@ IFS=$' \t\n'
 CATALOG=/usr/share/karchy/default/karchy/quick-install.json
 FIREWALL=/usr/bin/karchy-localsend-firewall
 ACCESS=/usr/lib/karchy/app-access
+RESTORE_POINT=/usr/lib/karchy/restore-point
 # Which prompt was answered: 1 only behind the full-control action. Nothing
 # else of the environment is read.
 full=0
@@ -197,6 +205,25 @@ reason_from() {
   echo "${text:-pacman stopped with an error (see the log)}"
 }
 
+# One restore point for the whole call, before its first change.
+restore_point_taken=0
+restore_point() {
+  local names=() id description
+  ((restore_point_taken == 0)) || return 0
+  restore_point_taken=1
+  for id in "${order[@]}"; do names+=("$(field "${apps[$id]}" .name)"); done
+  if [[ $verb == install ]]; then description="Before installing "; else description="Before removing "; fi
+  description+=$(printf '%s, ' "${names[@]}" | sed 's/, $//')
+  # One line of the boot menu: the first names, then how many more.
+  if ((${#description} > 80)); then
+    description="${description:0:70}"
+    description="${description%,*} and more"
+  fi
+  if [[ -x $RESTORE_POINT ]] && "$RESTORE_POINT" create --plain "$description" >&2; then
+    export SNAP_PAC_SKIP=y
+  fi
+}
+
 synced_multilib=0
 install_app() {
   local id=$1 app=${apps[$1]} target extra=() missing=() sync=-S unit module out failed=() other state rest
@@ -210,6 +237,7 @@ install_app() {
     echo "failed $id $(beside "$other")"
     return 1
   done < <(field "$app" '.conflicts[]? // empty')
+  restore_point
   if [[ $(field "$app" '.multilib // false') == true ]]; then
     if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
       sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf
@@ -315,6 +343,7 @@ remove_app() {
     echo "failed $id $(needed_by "$needs"); nothing was changed"
     return 1
   fi
+  restore_point
   echo "working $id"
   while read -r unit; do
     [[ -n $unit ]] && systemctl disable --now "$unit" >&2 2>/dev/null
@@ -335,6 +364,7 @@ remove_app() {
   echo "done $id"
 }
 
+order=("$@")
 status=0
 for id in "$@"; do
   if [[ $verb == install ]]; then

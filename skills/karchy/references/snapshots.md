@@ -1,6 +1,6 @@
 # Snapshots and rollback
 
-Read this before a large or system-level change, to take a snapshot first, and when the user wants to undo a system change. To diagnose a system that does not boot, use the `karchy-troubleshoot` skill.
+Read this before a large or system-level change, to take a restore point first, and when the user wants to undo a system change. To diagnose a system that does not boot, use the `karchy-troubleshoot` skill.
 
 ## What a snapshot covers
 
@@ -11,34 +11,40 @@ karchy has one snapper config, `root`, for the subvolume `@` mounted at `/`.
 - A rollback therefore does not undo a change in `~/.config`. Before a large change to user configuration, also copy the files you will change, for example `cp -a ~/.config/hypr ~/.config/hypr.bak-$(date +%F)`, and name the copy in your report.
 - `/boot` is the EFI partition and is not in the snapshot. limine-snapper-sync keeps what each snapshot needs to boot.
 
-## Snapshots that karchy takes by itself
+## Restore points that karchy takes by itself
 
-- snap-pac takes a snapshot before and after every pacman transaction. This includes `karchy update`, Quick install and `karchy-pkg-add`.
+A restore point is a snapshot taken before a change, to go back to. The boot menu lists only restore points, by date and description.
+
+- `karchy update` takes one before its first change, important, named `Before update: karchy <release>` or `Before update: <n> packages`. Its own pacman and paru runs skip snap-pac (`SNAP_PAC_SKIP=y`).
+- Quick install takes one before each batch, plain, named `Before installing <apps>` or `Before removing <apps>`. Its pacman runs skip snap-pac too.
+- pacman or paru run by hand (`sudo pacman -S`, `karchy-pkg-add`, an agent's install) gets snap-pac's pre and post pair. The pre is in the boot menu, named by pacman's command line; the post is not. A transaction that changes the kernel, limine, systemd, mkinitcpio, `karchy` or `karchy-settings`, or a command typed exactly `pacman -Syu`, is marked important (`/etc/snap-pac.ini`).
 - There is no timeline. Nothing takes snapshots on a schedule.
-- snapper keeps the 5 newest plain snapshots and the 5 newest important ones (`snapper-cleanup.timer`). A transaction that changes the kernel, limine, systemd, mkinitcpio, `karchy` or `karchy-settings` is marked important (`/etc/snap-pac.ini`), so app installs do not push out its pre snapshot. snap-pac also marks a command typed exactly `pacman -Syu`, which `karchy update`'s pacman line is not: an update that changes none of those packages takes plain snapshots, which a few later app installs push out. When such an update must stay undoable, check `karchy-update-history` (`snapshot.exists`) before installing more.
-- Because a package change already takes a pre snapshot, a manual snapshot is needed only for changes pacman does not make: edits in `/etc`, services, the bootloader configuration, or a series of package changes that you want to undo as one.
+- What snapper keeps (`/etc/snapper/configs/root`, cleaned hourly by `snapper-cleanup.timer`): the newest 5 important snapshots and the newest 4 of all kinds at least; up to 10 of each while more than 20% of the disk is free (`FREE_LIMIT`, which needs no btrfs quotas); nothing younger than 30 minutes is removed. An update's restore point therefore stays through any number of app installs.
+- `karchy-update-history` gives each update's restore point (`snapshot.number`, `date`, `description`), whether it is still there (`exists`), and when it is gone, why (`gone`: `limit`, `space`, `deleted`, or `earlier` for snap-pac's pre).
+- Because updates, Quick install and package changes already take one, take a restore point yourself only before a change pacman does not make: edits in `/etc`, services, the bootloader configuration, or a series of changes that you want to undo as one. Take one per planned change, not one per step: each one you take counts against the 5 to 10 important ones kept with the updates.
 
 ## Going back to before an update
 
-The Updates window's "Update history" lists past updates with the snapshot from before each (`karchy-update-history` prints the same; `snapshot.exists` says whether snapper still has it). "Go back…" on an update explains the way and restarts the computer. It does not restore anything by itself: the user picks the snapshot under `Snapshots` in the boot menu, and the desktop that starts from it offers "Restore this snapshot". The `karchy-troubleshoot` skill has the steps.
+The Updates window's "Update history" lists past updates with the restore point from before each (`karchy-update-history` prints the same; `snapshot.exists` says whether snapper still has it). "Go back…" on an update names the restore point by its date and description, as the boot menu shows it, and restarts the computer. It does not restore anything by itself: the user picks the restore point under `Snapshots` in the boot menu, and the desktop that starts from it offers "Restore this snapshot". The `karchy-troubleshoot` skill has the steps.
 
-## Take a snapshot before a large change
-
-Run this in a terminal with the user present. It prints the new snapshot's number.
+## Take a restore point before a large change
 
 ```sh
-sudo snapper -c root create --print-number --cleanup-algorithm number --userdata important=yes --description "before <what you are about to change>"
+karchy snapshot create "<what you are about to change>"
 ```
 
-- `--cleanup-algorithm number` lets snapper remove the snapshot later by the normal limits. Without it, the snapshot stays until someone deletes it.
-- `--userdata important=yes` puts it among the 5 important snapshots, so the next app installs do not remove it.
-- Write a description the user will recognize in the boot menu.
-- Confirm with `sudo snapper -c root list` that the snapshot exists before you start the change. Tell the user its number.
+- It takes an important snapshot named `Before <what you are about to change>` ("Before" is added when the text doesn't start with it) and prints its number. `--json` prints `{"number": …, "description": …}`.
+- It asks for an administrator's password every time, through polkit (`pkexec /usr/lib/karchy/restore-point`). On the desktop the prompt is the shell's dialog, not your terminal: tell the user to look for it. Over SSH, pkexec asks in the terminal. Exit status 130 means the user closed the prompt; nothing was made.
+- Write a description the user will recognize in the boot menu, at most 120 bytes on one line.
+- Confirm with `karchy snapshot list` that it is there before you start the change. Tell the user its number and description.
+- Without a session that can answer polkit, the same restore point by sudo: `sudo /usr/lib/karchy/restore-point create "Before <change>"`.
 
 ## List and inspect
 
 ```sh
-sudo snapper -c root list                 # number, type, date, cleanup, description
+karchy snapshot list                      # the restore points, newest first: number, date, description, (important)
+karchy snapshot list --json               # the same as JSON, with kind: update, apps, manual, package
+sudo snapper -c root list                 # every snapshot: number, type, date, cleanup, description
 sudo snapper -c root status <number>..0   # files that changed between the snapshot and now
 sudo snapper -c root diff <number>..0 /etc/<file>   # the change in one file
 ```
@@ -49,7 +55,7 @@ The files of a snapshot are readable as root under `/.snapshots/<number>/snapsho
 
 A rollback returns `/` to the snapshot. Packages and `/etc` go back. The home folder stays as it is. Do it only with the user's agreement, and follow these steps in order.
 
-1. Restart. In the Limine boot menu, open `Snapshots`, open the snapshot, and boot `linux-cachyos` inside it. The menu shows each snapshot's number, date and description.
+1. Restart. In the Limine boot menu, open `Snapshots`, open the restore point, and boot `linux-cachyos` inside it. The menu shows each restore point's date and description, newest first.
 2. Check that the system works. The snapshot runs on a writable layer in memory. Every change outside the home folder is lost at the next boot until you restore.
 3. A notification names the running snapshot and offers "Restore this snapshot" (`karchy-snapshot-boot check` at sign-in). The button runs `karchy-snapshot-boot restore` in a terminal. By hand, run `sudo limine-snapper-restore`.
 4. In `limine-snapper-restore`, check the number and date, press `r`, and type a description for the backup. The system being replaced is kept as a new snapshot under that description.
@@ -59,7 +65,7 @@ A rollback returns `/` to the snapshot. Packages and `/etc` go back. The home fo
 - If the restored system is worse, boot the backup snapshot from `Snapshots` and restore it the same way.
 - A snapshot boot reports `systemd-remount-fs.service` as failed. This is expected.
 - Do not use `snapper rollback` or `snapper undochange` on the running system. karchy's rollback path is the boot menu and `limine-snapper-restore`.
-- An agent cannot drive the boot menu. Give the user steps 1 to 5 with the snapshot's number and description before the restart.
+- An agent cannot drive the boot menu. Give the user steps 1 to 5 with the restore point's date and description before the restart.
 
 ## A kernel problem is not a snapshot problem
 
@@ -73,7 +79,7 @@ Delete snapshots only when the user asks, or when the disk is full and the user 
 sudo snapper -c root delete <number>
 ```
 
-Never delete the newest pre-update snapshot while the user still judges an update. Space comes back after btrfs cleans up, not at once.
+Never delete the newest update's restore point while the user still judges an update. Space comes back after btrfs cleans up, not at once.
 
 ## Secure Boot and recovery
 

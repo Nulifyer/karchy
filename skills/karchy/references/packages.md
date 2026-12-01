@@ -26,7 +26,7 @@ An AUR package runs a stranger's build script with the user's rights.
 
 1. Checks without root and shows the plan: the karchy release change, each package with old and new version, the download size, Arch news since the last update, and whether a restart is needed.
 2. Asks once, then asks for the password once. Before asking, it waits for another install that holds pacman's lock and names it.
-3. Installs keyrings first, then runs the full `pacman -Syu`. snap-pac takes a snapshot before and after. Hyprland comes from `[karchy]`, which is first in `pacman.conf`: karchy builds it with the titlebars plugin, which needs that exact build. While karchy's Hyprland waits for a rebuild against a library that moved on in Arch, the update holds that library and what was rebuilt against it (`--ignore`, worked out by `karchy-update-hold`) and says "N packages stay as they are, to keep Hyprland and its window titlebars matched; the rest is updated." The next update after the rebuild takes them. Don't force them with a bare `pacman -Syu`: it stops, or would take away what Hyprland links.
+3. Takes one important restore point, `Before update: …`, then installs keyrings and runs the full `pacman -Syu`. Its own pacman and paru runs skip snap-pac's snapshots. Hyprland comes from `[karchy]`, which is first in `pacman.conf`: karchy builds it with the titlebars plugin, which needs that exact build. While karchy's Hyprland waits for a rebuild against a library that moved on in Arch, the update holds that library and what was rebuilt against it (`--ignore`, worked out by `karchy-update-hold`) and says "N packages stay as they are, to keep Hyprland and its window titlebars matched; the rest is updated." The next update after the rebuild takes them. Don't force them with a bare `pacman -Syu`: it stops, or would take away what Hyprland links.
 4. Removes core packages karchy has retired, when nothing else needs them.
 5. Updates AUR packages with paru.
 6. Lists `.pacnew` files and runs karchy's migrations: the computer's as root, then the user's own. It runs them even when there is nothing to install. It restarts the shell only when the shell's files, Quickshell or Qt changed; the karchy windows that were open come back.
@@ -44,9 +44,9 @@ From the password on, the update holds a logind block inhibitor for shutdown and
 - If the summary says a restart is needed, say so. The running kernel's modules are gone after a kernel update.
 - `karchy-update-check` only checks. It writes `~/.local/state/karchy/updates.json` for the bar. It announces a new karchy release once and takes the announcement back when that release is installed.
 
-- `karchy-update-history` prints the updates this computer installed as JSON, newest first: when, every package with its old and new version, the karchy release before and after, the snapshot from before the update with whether it still exists, and `undone` when the system has since gone back to before it. It reads `/var/log/pacman.log`, needs no root and changes nothing. Use it to answer "what did the last update change?". The Updates window shows the same under "Update history" (`karchy updates history` opens there).
+- `karchy-update-history` prints the updates this computer installed as JSON, newest first: when, every package with its old and new version, the karchy release before and after, the restore point from before the update with its date and description, whether it still exists and, when it is gone, why, and `undone` when the system has since gone back to before it. It reads `/var/log/pacman.log`, needs no root and changes nothing. Use it to answer "what did the last update change?". The Updates window shows the same under "Update history" (`karchy updates history` opens there).
 
-An update is a large change that already takes its own snapshots. If an update breaks the system, read `snapshots.md`.
+An update is a large change that already takes its own restore point. If an update breaks the system, read `snapshots.md`.
 
 ## Release channels
 

@@ -10,10 +10,15 @@
 #      restart will be needed
 #   2. asks once, then asks for the password once and keeps it for the whole
 #      run (-y skips the question)
-#   3. keyrings first, so new signing keys are known before the packages
-#      signed with them
-#   4. system packages (pacman -Syu; snap-pac takes snapshots before and after,
-#      and karchy-settings' hooks pause Hyprland's auto-reload meanwhile).
+#   3. one restore point before the first change (D-223): an important
+#      snapshot named "Before update: …", which the boot menu and the
+#      update history offer to go back to. The run's own pacman and paru
+#      transactions skip snap-pac's snapshots (SNAP_PAC_SKIP), so the update
+#      is one entry in the boot menu, not a pair for each step. Then
+#      keyrings, so new signing keys are known before the packages signed
+#      with them
+#   4. system packages (pacman -Syu; karchy-settings' hooks pause Hyprland's
+#      auto-reload meanwhile).
 #      While karchy's own Hyprland waits for its rebuild against a library
 #      that moved on in Arch, that library and what was rebuilt against it
 #      are held back (--ignore, karchy-update-hold, D-217) and the rest is
@@ -173,7 +178,7 @@ on_error() {
   elif [[ $failed_reason == network ]]; then
     message="The network went away during the update. What was installed before stays; run karchy update again when you're back online to finish."
   elif transaction_started; then
-    message="The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Some packages may already be updated; snapshots from before the update are in the boot menu. Fix the cause and run karchy update again."
+    message="The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Some packages may already be updated; the restore point from before the update is in the boot menu under Snapshots. Fix the cause and run karchy update again."
   else
     message="The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Nothing was changed. Fix the cause and run karchy update again."
   fi
@@ -228,16 +233,17 @@ step_state() {
 # transactions (signing keys, packages, retired ones, AUR) as one update.
 # Written once, when the run changed a package, however it ended: as soon as
 # the update is done (the restart question after it can end in a restart,
-# which would lose a record left for the exit), else at the exit. The
-# newest 200.
+# which would lose a record left for the exit), else at the exit. A line is
+# "start end", then the run's restore point when it took one. The newest 200.
 run_started_s=$(date +%s)
 run_recorded=false
+run_snapshot=""
 record_run() {
   local file=$state_dir/update-history
   [[ $run_recorded == false ]] || return 0
   transaction_started || return 0
   run_recorded=true
-  { tail -n 199 "$file" 2>/dev/null || true; echo "$run_started_s $(date +%s)"; } >"$file.new" 2>/dev/null &&
+  { tail -n 199 "$file" 2>/dev/null || true; echo "$run_started_s $(date +%s)${run_snapshot:+ $run_snapshot}"; } >"$file.new" 2>/dev/null &&
     mv -f "$file.new" "$file" || rm -f "$file.new"
 }
 keepalive=""
@@ -245,6 +251,12 @@ keepalive=""
 # terminal (SIGHUP, 129) stops it.
 finish() {
   local code=$1
+  # A restore point for a run that changed nothing (the download failed, the
+  # network went away) would only push an older one out.
+  if [[ -n $run_snapshot ]] && ! transaction_started; then
+    sudo -n snapper -c root delete "$run_snapshot" >/dev/null 2>&1 || true
+    run_snapshot=""
+  fi
   [[ -z $keepalive ]] || kill "$keepalive" 2>/dev/null || true
   if [[ -z $run_result ]]; then
     case $code in
@@ -700,6 +712,36 @@ shell_files() {
 }
 shell_before=$(shell_files)
 
+# One restore point for the whole update (D-223), named for the boot menu by
+# what it brings: the karchy release, else how many packages change.
+# Important, so the restore points of the last 5 updates stay whatever else
+# is installed. With it, this run's pacman and paru skip snap-pac's own
+# pair of snapshots; without it (the helper missing, snapper failing),
+# snap-pac takes them as for any package change.
+snap_skip=()
+paru_skip=()
+restore_point() {
+  local what count number
+  if [[ -n $latest ]]; then
+    what="karchy $latest"
+  else
+    count=$(( $(grep -c . <<<"$changes" || true) + ${#retire_remove[@]} ))
+    what=$( ((count == 1)) && echo "1 package" || echo "$count packages")
+  fi
+  if [[ -x /usr/lib/karchy/restore-point ]] &&
+    number=$(sudo /usr/lib/karchy/restore-point create "Before update: $what" 2>/dev/null) &&
+    [[ $number =~ ^[0-9]+$ ]]; then
+    run_snapshot=$number
+    snap_skip=(SNAP_PAC_SKIP=y)
+    paru_skip=(--sudoflags --preserve-env=SNAP_PAC_SKIP)
+    good "Restore point $number: \"Before update: $what\" (in the boot menu under Snapshots)"
+  else
+    warn "Couldn't take a restore point; pacman's own snapshots are taken instead"
+  fi
+}
+step_state "Taking a restore point"
+restore_point
+
 # pacman for the two steps that download, with a way round a mirror caught in
 # the middle of a sync. pacman tries the next mirror when one lacks a package,
 # but asks for its signature only where the package came from, so one such
@@ -710,7 +752,7 @@ shell_before=$(shell_files)
 # that copy of its configuration. Up to five such tries.
 pacman_sync() {
   local out conf try
-  sudo pacman --color auto "$@" && return 0
+  sudo env "${snap_skip[@]}" pacman --color auto "$@" && return 0
   # No network: no mirror will do better, and the message says so.
   if network_down; then
     failed_command="sudo pacman $*"
@@ -721,14 +763,14 @@ pacman_sync() {
   conf=""
   for ((try = 1; try <= 5; try++)); do
     # Download only: what is already in the cache is not fetched again.
-    sudo env LC_ALL=C pacman ${conf:+--config "$conf"} --color never --noprogressbar -w "$@" >"$out" 2>&1 || true
+    sudo env LC_ALL=C "${snap_skip[@]}" pacman ${conf:+--config "$conf"} --color never --noprogressbar -w "$@" >"$out" 2>&1 || true
     [[ -z $conf ]] || sudo rm -rf "${conf%/*}"
     # Made by root, in a folder only root can write: root's pacman reads this
     # configuration, so no file of the user's may be part of it (pacman.conf
     # can name hooks and download commands). pacman's output is only read.
     conf=$(sudo karchy-mirrors-demote --config <"$out" 2>/dev/null) || { conf=""; break; }
     warn "A mirror could not serve a package; trying the next ones"
-    if sudo pacman --config "$conf" --color auto "$@"; then
+    if sudo env "${snap_skip[@]}" pacman --config "$conf" --color auto "$@"; then
       rm -f "$out"
       sudo rm -rf "${conf%/*}"
       return 0
@@ -761,7 +803,6 @@ fi
 step 3 "System packages"
 step_state "System packages"
 if [[ -n $repo_updates ]]; then
-  note "snapper takes a snapshot before and after; both appear in the boot menu"
   log_lines=$(wc -l </var/log/pacman.log 2>/dev/null || echo 0)
   pacman_sync -Syu --noconfirm "${hold_args[@]}"
   good "System packages updated"
@@ -794,7 +835,7 @@ removed=()
 for _round in 1 2 3 4 5 6 7 8; do
   mapfile -t removable < <(karchy-package-retire removable 2>/dev/null || true)
   ((${#removable[@]} > 0)) || break
-  if sudo pacman --color auto -Rn --noconfirm -- "${removable[@]}"; then
+  if sudo env "${snap_skip[@]}" pacman --color auto -Rn --noconfirm -- "${removable[@]}"; then
     removed+=("${removable[@]}")
   else
     warn "Couldn't remove ${removable[*]}; the next update tries again"
@@ -816,12 +857,12 @@ step 4 "AUR packages"
 step_state "AUR packages"
 if [[ -n $aur_updates ]]; then
   if [[ $assume_yes == "true" ]]; then
-    paru --color auto -Sua --noconfirm --skipreview
+    env "${snap_skip[@]}" paru "${paru_skip[@]}" --color auto -Sua --noconfirm --skipreview
   else
     # paru shows each changed build script before building it with your
     # rights; read it before you continue (Arch Wiki, AUR).
     note "paru shows what changed in each AUR package's build files; review it before you continue"
-    paru --color auto -Sua
+    env "${snap_skip[@]}" paru "${paru_skip[@]}" --color auto -Sua
   fi
   good "AUR packages updated"
 else

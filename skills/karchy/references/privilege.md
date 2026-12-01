@@ -35,6 +35,7 @@ Each helper is run through `pkexec` by the command in the second column. Call th
 | Keeping a network share, and who can use a kept share or data disk (`/usr/lib/karchy/kept-storage`) | `karchy-mount-keep [smb://server/share]`, `karchy-mount-keep --remove [folder]`, `karchy-settings-storage share-access <folder> me\|everyone`, `karchy-settings-storage disk-access <device> everyone\|me` | administrator's password, every time |
 | Lid actions, hibernate delay, hibernation while plugged in, the level and action for a critical battery (`/usr/lib/karchy/power-settings`) | `karchy-settings-power set ...` | none |
 | Storage: the count of the breakdown, disk health, the subvolume list, bees' progress, bees on or off (`/usr/lib/karchy/storage-settings`) | `karchy-settings-storage measure`, `health`, `subvolumes`, `bees`, `bees on\|off` | none for the person at the computer. The three reads (`health`, `subvolumes`, `bees`) never ask anyone: where polkit would ask, they return what can be read without root |
+| A restore point of the system, an important snapshot before a big change (`/usr/lib/karchy/restore-point`) | `karchy snapshot create "<what you are about to change>"` | administrator's password, every time |
 | Browser theme color policy | `karchy theme set` | none (one fixed sudo rule that accepts a color) |
 
 "None" applies to an active, local session of a member of `wheel` (an administrator). A standard user at the computer is asked for an administrator's password for the same action. A remote session, such as SSH, gets a password prompt for the same action. If a helper fails over SSH with an authentication error, that is the cause. Ask the user to run the command at the computer.
@@ -69,5 +70,5 @@ These run `sudo` themselves and expect a terminal:
 
 - Prefer a drop-in over an edit: `/etc/systemd/*.conf.d/`, `/etc/NetworkManager/conf.d/`, a unit override made with `sudo systemctl edit <unit>`. karchy's packaged defaults are in `/usr/lib`. A file in `/etc` with a name that sorts later wins.
 - Settings › Power writes `60-karchy-settings.conf` in `/etc/systemd/logind.conf.d`, `/etc/systemd/sleep.conf.d` and `/etc/UPower/UPower.conf.d`. Do not edit those files. For a hand-written override use a later name, such as `90-mine.conf`, and tell the user that it now overrides the Settings page. UPower reads a drop-in only when its name is two digits, a dash, then letters, digits, dashes or underscores, then `.conf`, and only after `upower.service` is restarted.
-- Before you change a file in `/etc`, take the snapshot that the main skill file names. Report the file, the change and the snapshot number.
+- Before you change a file in `/etc`, take the restore point that the main skill file names (`karchy snapshot create`). Report the file, the change and the restore point's number.
 - Do not run root code from the home folder, and do not point a system unit, a PAM file or a sudo rule at a path that the user can write.

@@ -7,17 +7,25 @@
 # show=snapshots. It takes no arguments, reads no file a user can write,
 # changes nothing, and prints one JSON array, oldest first:
 #
-#   [{"number": 47, "type": "pre", "date": 1795667618, "pre": null,
-#     "description": "pacman -Syu --noconfirm"}, ...]
+#   [{"number": 47, "type": "single", "date": 1795667618, "pre": null,
+#     "description": "Before update: karchy 0.1.0rc22", "important": true,
+#     "cleanup": "number"}, ...]
 #
-#   number       snapper's number, the one the boot menu shows
-#   type         "pre" (before a package change), "post" (after) or "single"
+#   number       snapper's number
+#   type         "single" (a restore point karchy took: before an update,
+#                a Quick install batch, or by hand), "pre" (before a package
+#                change by pacman, snap-pac), "post" (after one)
 #   date         when it was taken, in seconds since 1970
 #   pre          for a "post" snapshot, the number of its "pre"
-#   description  snapper's: the pacman command, or the packages that changed
+#   description  snapper's: the restore point's, the pacman command, or the
+#                packages that changed
+#   important    marked important=yes, kept among the important ones
+#   cleanup      snapper's cleanup algorithm ("number"), "" for one snapper
+#                never removes by itself
 #
 # Nothing here is secret: snap-pac writes the same numbers and package names
-# into /var/log/pacman.log, which everyone can read. Only snapshots whose
+# into /var/log/pacman.log, which everyone can read, and the boot menu shows
+# every snapshot's date and description. Only snapshots whose
 # files are there are listed (a folder with its info.xml and its `snapshot`
 # subvolume), so a listed number can be started from the boot menu.
 
@@ -54,9 +62,14 @@ if [[ -d $SNAPSHOTS && ! -L $SNAPSHOTS ]]; then
     pre=$(field pre_num "$info")
     [[ $pre =~ ^[0-9]{1,9}$ ]] || pre=null
     description=$(field description "$info" | sed 's/&amp;/\&/g; s/&lt;/</g; s/&gt;/>/g; s/&quot;/"/g; s/&apos;/'"'"'/g')
+    # <userdata><key>important</key><value>yes</value></userdata>, one
+    # element a line as snapper writes it.
+    important=$(awk '/<key>important<\/key>/ { key = 1; next } key && /<value>yes<\/value>/ { print "true"; exit } { key = 0 }' "$info")
     entries+=("$(jq -n -c --argjson number "$number" --arg type "$(field type "$info")" --argjson date "$date" \
-      --argjson pre "$pre" --arg description "${description:0:200}" \
-      '{number: $number, type: $type, date: $date, pre: $pre, description: $description}')")
+      --argjson pre "$pre" --arg description "${description:0:200}" --argjson important "${important:-false}" \
+      --arg cleanup "$(field cleanup "$info")" \
+      '{number: $number, type: $type, date: $date, pre: $pre, description: $description,
+        important: $important, cleanup: $cleanup}')")
   done
 fi
 

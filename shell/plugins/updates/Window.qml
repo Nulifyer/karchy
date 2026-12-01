@@ -33,10 +33,11 @@ import "Model.js" as Model
 //
 // Update history (D-199, as Windows Update has it): the updates this
 // computer installed, from `karchy-update-history` (pacman's log), newest
-// first. A row opens its packages. Where the snapshot from before an update
-// is still there, "Go back…" says how the restart leads to it and restarts;
-// the restore itself is karchy's existing one, offered by the desktop once
-// the snapshot runs (karchy-snapshot-boot, D-100).
+// first. A row opens its packages. Where the restore point from before an
+// update is still there (D-223), "Go back…" says how the restart leads to it
+// and restarts; the restore itself is karchy's existing one, offered by the
+// desktop once the snapshot runs (karchy-snapshot-boot, D-100). Where it is
+// gone, the row says why (Model.goBackLine).
 //
 // Narrow (a tile beside other windows): less padding at the sides, the
 // header's buttons under the title, and a row keeps the name and the new
@@ -444,7 +445,7 @@ Item {
           else if (root.plan && root.plan.checked) parts.push("checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
           return Model.statusLine(parts)
         }
-        explanation: "Install runs karchy update in a terminal: it asks for your password once, takes a snapshot before and after (both appear in the boot menu), lets you review AUR build files, and offers a restart when the kernel or drivers changed. This window shows how it is going."
+        explanation: "Install runs karchy update in a terminal: it asks for your password once, takes a restore point before it changes anything (the boot menu lists it under Snapshots), lets you review AUR build files, and offers a restart when the kernel or drivers changed. This window shows how it is going."
 
         Button {
           id: checkButton
@@ -753,11 +754,7 @@ Item {
                       Layout.fillWidth: true
                       textFormat: Text.PlainText
                       wrapMode: Text.Wrap
-                      text: entry.goBack === "offer"
-                        ? "Snapshot " + entry.modelData.snapshot.number + " holds the system as it was before this update."
-                        : entry.goBack === "undone"
-                        ? "No longer installed: the system went back to before this update. Install updates to get it again."
-                        : "The snapshot from before this update is gone: karchy keeps only the newest few."
+                      text: Model.goBackLine(entry.modelData, root.now)
                       color: Commons.Color.textSecondary
                       font.family: Style.font.family
                       font.pixelSize: Style.font.body

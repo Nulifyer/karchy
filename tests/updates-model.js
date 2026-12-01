@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackMessage: goBackMessage, held: held, count: count }")()
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, count: count }")()
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -51,7 +51,8 @@ const update = {
              { name: "newdep", action: "installed", old: "", new: "1.0-1" },
              { name: "thunar-volman", action: "removed", old: "4.20.0-2", new: "" },
              { name: "mpv", action: "reinstalled", old: "1-1", new: "1-1" }],
-  snapshot: { number: 47, exists: true }
+  snapshot: { number: 47, kind: "restore point", exists: true, date: Math.floor(new Date(2026, 10, 25, 23, 32, 50).getTime() / 1000),
+    description: "Before update: karchy 0.1.0rc19", gone: null }
 }
 assert.strictEqual(M.parseHistory(JSON.stringify({ updates: [update] })).length, 1)
 // When: today and yesterday by name, else the date with its year.
@@ -82,7 +83,21 @@ assert.strictEqual(M.historySummary(Object.assign({}, update, { undone: true }),
 // desktop's own "Restore this snapshot".
 const question = M.goBackMessage(update, at(29, 12))
 assert.match(question, /^Go back to before the update of 25 Nov 2026, 23:33\?/)
-assert.match(question, /open Snapshots and choose snapshot 47\./)
+// By date and description, as the boot menu lists it (format 8, D-223).
+assert.match(question, /open Snapshots and choose \u201cBefore update: karchy 0\.1\.0rc19\u201d from 2026-11-25 23:32\./)
+assert.match(M.goBackMessage({ time: update.time, snapshot: { number: 3, exists: true, date: update.snapshot.date } }, at(29, 12)),
+  /choose the entry from 2026-11-25 23:32\./)
+// The line beside it: what holds the system, and why it is gone.
+assert.strictEqual(M.goBackLine(update, at(29, 12)), "The restore point from 25 Nov 2026, 23:32 holds the system as it was before this update.")
+assert.strictEqual(M.goBackLine({ snapshot: { number: 3, kind: "pre", exists: true } }, at(29, 12)), "The snapshot holds the system as it was before this update.")
+const gone = (kind, why) => M.goBackLine({ snapshot: { number: 3, kind: kind, exists: false, gone: why } }, at(29, 12))
+assert.match(gone("restore point", "limit"), /removed: karchy keeps the 10 newest restore points/)
+assert.match(gone("restore point", "space"), /removed to free space: with less than 20% of the disk free, karchy keeps the 5 newest/)
+assert.strictEqual(gone("restore point", "deleted"), "The restore point from before this update was deleted.")
+assert.match(gone("pre", "limit"), /^The snapshot from before this update was removed: 10 newer/)
+assert.match(gone("pre", "space"), /to free space/)
+assert.match(gone("pre", "earlier"), /newest few snapshots of package changes/)
+assert.match(M.goBackLine(Object.assign({}, update, { undone: true }), at(29, 12)), /^No longer installed/)
 assert.match(question, /"Restore this snapshot"/)
 // Packages held back for karchy's Hyprland (D-217): named, said in one line,
 // and not counted as changes; a plan from before D-217 has none.

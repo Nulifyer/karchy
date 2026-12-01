@@ -1,0 +1,98 @@
+#!/bin/bash
+
+# karchy: takes a restore point, a snapshot of the system (snapper's config
+# `root`, the subvolume @ at /) to go back to from the boot menu (D-223).
+# Installed as /usr/lib/karchy/restore-point and run as root by
+#   pkexec /usr/lib/karchy/restore-point create <description>
+#                     karchy-snapshot-create (`karchy snapshot create`) and
+#                     Settings (polkit action org.karchy.restore-point, an
+#                     administrator's password every time)
+#   sudo /usr/lib/karchy/restore-point create <description>
+#                     karchy update, before its first change, through the
+#                     password it holds
+#   /usr/lib/karchy/restore-point create --plain <description>
+#                     Quick install's root side (app-packages), before a
+#                     batch's first change
+# and, without root,
+#   /usr/lib/karchy/restore-point check <description>
+#                     judges a description without changing anything, so a
+#                     page can say what is wrong before it asks for a password
+#
+# A restore point is one `single` snapshot, cleaned up by snapper's number
+# algorithm (/etc/snapper/configs/root keeps the newest few by count and
+# free space) and marked important (important=yes in its userdata) unless
+# --plain: the newest 5 important ones are kept whatever else happens. It
+# prints the new snapshot's number on stdout. The boot menu lists it under
+# Snapshots by its date and description (limine-snapper-sync, through
+# snapper's plugin).
+#
+# Exit status: 0 done; 64 not a request this takes; 65 a description it
+# refuses, with one sentence for a person on stderr; 77 not root; 1 snapper
+# failed (its message on stderr).
+#
+# Threat reasoning. polkit asks for an administrator's password for every
+# call through pkexec (auth_admin; no rule waives it): an important restore
+# point counts against the ones kept for updates, so a program in the
+# session that could make them freely could push those out. Assume the
+# caller is any program in that user's session.
+# - What it can reach: one new read-only snapshot of /, which costs no space
+#   when it is made and is removed by snapper's cleanup like any other. It
+#   changes no file of the system and deletes nothing.
+# - Input is argv only: a verb from a fixed list, the fixed option --plain,
+#   and a description of 1 to 120 bytes with no control characters (so no
+#   line break can reach snapper's info file or the boot menu's entries). The
+#   description is passed to snapper as one argument and is never a path, a
+#   pattern or a command. Nothing is read from the caller's files or
+#   environment.
+# - Only packaged, root-owned programs are run, from a fixed PATH.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+cd / || exit 1
+
+fail() {
+  echo "$1" >&2
+  exit "${2:-1}"
+}
+
+usage() {
+  fail "Usage: restore-point check <description> | create [--plain] <description>" 64
+}
+
+check_description() {
+  local text=$1
+  [[ -n ${text//[[:space:]]/} ]] || fail "Type a description." 65
+  ((${#text} <= 120)) || fail "Use a shorter description." 65
+  [[ $text != *[[:cntrl:]]* ]] || fail "Use a description of one line." 65
+}
+
+plain=0
+case ${1:-} in
+  check)
+    (($# == 2)) || usage
+    check_description "$2"
+    exit 0
+    ;;
+  create)
+    shift
+    if [[ ${1:-} == --plain ]]; then
+      plain=1
+      shift
+    fi
+    (($# == 1)) || usage
+    check_description "$1"
+    description=$1
+    ;;
+  *) usage ;;
+esac
+
+((EUID == 0)) || fail "restore-point: must run as root (through pkexec or sudo)" 77
+
+args=(-c root create --type single --print-number --cleanup-algorithm number --description "$description")
+((plain)) || args+=(--userdata important=yes)
+number=$(snapper "${args[@]}") || fail "restore-point: snapper could not take the snapshot" 1
+[[ $number =~ ^[0-9]+$ ]] || fail "restore-point: snapper gave no snapshot number" 1
+echo "$number"

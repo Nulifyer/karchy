@@ -110,11 +110,11 @@ Open the Updates window (menu › Updates, or the bar's update icon) and press *
 
 1. karchy first shows what would change: each package with its old and new version, the download size, whether a restart is needed, and Arch's news since your last update.
 2. Nothing is installed until you agree. Install in the Updates window is that agreement: the terminal asks for your password and goes on, and says so if the list changed since the window checked.
-3. One pass updates karchy, the system packages and your AUR packages, with a snapshot before and after. The Updates window shows how it is going, and at the end how it went.
+3. One pass updates karchy, the system packages and your AUR packages, after taking a restore point you can go back to. The Updates window shows how it is going, and at the end how it went.
 
 While an update or an install from Quick install runs, Restart, Shut down, Sign out, Sleep and Hibernate ask first: when it's done, now anyway, or cancel.
 
-The Updates window keeps an **Update history**: each past update with its date, its packages and the karchy release before and after. If an update breaks something, open that update there and press **Go back…** while its snapshot is still kept: it restarts the computer and tells you which snapshot to start. The steps are in [An update broke the system](recovery.md#an-update-broke-the-system).
+The Updates window keeps an **Update history**: each past update with its date, its packages and the karchy release before and after. If an update breaks something, open that update there and press **Go back…** while its restore point is still kept: it restarts the computer and tells you which restore point to start. If the restore point is gone, the update says why. The steps are in [An update broke the system](recovery.md#an-update-broke-the-system).
 
 ![The Updates window: "Everything is up to date", and under it the update history with the newest update opened: the snapshot from before it, Go back…, and each package with its old and new version](screenshots/updates.png)
 
@@ -176,7 +176,7 @@ karchy treats a network as untrusted until you mark it as trusted in **Settings 
 
 ## Snapshots
 
-karchy takes a snapshot of the system before and after every package change. The boot menu lists them under **Snapshots**, and you can start any of them and make it permanent. Your home folder is not part of a snapshot, so your files stay as they are.
+karchy takes a restore point, a snapshot of the system, before every update and every change Quick install makes. Before a big change of your own, make one with `karchy snapshot create "what you are about to change"`; `karchy snapshot list` lists them. The boot menu lists them under **Snapshots** by date and description, and you can start any of them and make it permanent. The newest 5 restore points of updates and of your own are always kept, and up to 10 while the disk has room. Your home folder is not part of a snapshot, so your files stay as they are.
 
 [When karchy does not boot](recovery.md) explains how to use them, and what else to do when something goes wrong.
 

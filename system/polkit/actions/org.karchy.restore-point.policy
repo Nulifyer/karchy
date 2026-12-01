@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Creating a restore point (D-223). `karchy snapshot create` and Settings run
+  /usr/lib/karchy/restore-point create through pkexec, which picks this action
+  by the exec.path below. An important restore point counts against the ones
+  kept for updates, so every call asks for an administrator's password, and
+  no rule waives it.
+-->
+<policyconfig>
+  <vendor>karchy</vendor>
+  <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
+
+  <action id="org.karchy.restore-point">
+    <description>Create a restore point</description>
+    <message>Create a restore point of the system, to go back to from the boot menu.</message>
+    <icon_name>document-save</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/restore-point</annotate>
+  </action>
+</policyconfig>

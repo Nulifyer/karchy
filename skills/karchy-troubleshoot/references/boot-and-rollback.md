@@ -9,14 +9,14 @@ The full procedures are in `/usr/share/doc/karchy/recovery.md` (the recovery gui
 - The boot loader is Limine. Its menu shows for 3 seconds. An arrow key stops the countdown.
 - The disk password is asked on a splash screen (Plymouth, theme `karchy`: the mark and a password box). The kernel line carries `splash` for it. Without `splash`, or with `plymouth.enable=0`, the password is asked as text on a screen with karchy's name. Escape on the splash shows the boot messages. The splash draws at Plymouth's scale 1 on every screen (`DeviceScale=1` in `/etc/plymouth/plymouthd.conf`, which the boot images copy when they are built; the theme picks its own size).
 - After logging out, and at boot on an install with `KARCHY_ENCRYPT=login`, greetd shows karchy's login screen (`/usr/lib/karchy/greeter`: Quickshell in a Hyprland of its own, as the `greeter` user). When it can't start, greetd's text login (agreety) replaces it.
-- snapper's config is `root`. snap-pac takes a snapshot before and after every pacman transaction, and limine-snapper-sync lists them in the boot menu under `Snapshots`.
+- snapper's config is `root`. karchy takes restore points: one before each `karchy update` (important, `Before update: …`), one before each Quick install change (`Before installing …`, `Before removing …`), and the ones made with `karchy snapshot create`. pacman or paru run by hand gets snap-pac's pre and post pair. limine-snapper-sync lists the restore points (no post snapshots) in the boot menu under `Snapshots`, by date and description.
 - `/home` is not in a snapshot. A rollback keeps the user's files and the user's `~/.config` as they are now.
 
 ## Pick the route
 
 | Situation | Route |
 | --- | --- |
-| An update broke the desktop or the system, and the boot menu still works | Boot a snapshot from before the update, then restore it. |
+| An update broke the desktop or the system, and the boot menu still works | Boot the restore point from before the update, then restore it. |
 | Only the new kernel misbehaves | Boot `linux-cachyos-lts` from the menu. Same system, other kernel. |
 | No password box, a black screen where it should be, or keys do nothing there | Boot once without the splash: press `e` on the entry, add ` plymouth.enable=0` at the end of the `cmdline:` line, then F10. The text prompt asks instead. For good: delete `splash` from `KERNEL_CMDLINE[default]` in `/etc/default/limine`, then `sudo limine-mkinitcpio`. |
 | The splash's mark, box or words look blurred or too large | Plymouth draws at scale 2: `plymouth.force-scale=` on the kernel line (it overrides the file), or `DeviceScale` missing from `[Daemon]` in `/etc/plymouth/plymouthd.conf`. Put `DeviceScale=1` under `[Daemon]`, then `sudo limine-mkinitcpio`. A `DeviceScale` the user set on purpose stays. |
@@ -33,7 +33,7 @@ The full procedures are in `/usr/share/doc/karchy/recovery.md` (the recovery gui
 ## Boot a snapshot
 
 1. In the boot menu, open `Snapshots`.
-2. Open the newest snapshot older than the fault. Each shows its number, date and the packages that changed.
+2. Open the newest restore point older than the fault. Each shows its date and description, such as `2026-12-01 18:30:56│Before update: karchy 0.1.0rc22`. `karchy-update-history` gives each update's restore point (`snapshot.date`, `snapshot.description`); `karchy snapshot list` lists them all with their numbers.
 3. Boot `linux-cachyos` inside it and type the disk password.
 
 The snapshot runs on a writable layer held in memory. Every change outside `/home` is gone at the next boot, so do not install or repair anything in this state except the restore below. A notification says which snapshot is running and offers "Restore this snapshot". `karchy-snapshot-boot check` shows that notification again. One failed unit, `systemd-remount-fs.service`, is expected on a snapshot boot.
@@ -65,7 +65,7 @@ sudo snapper -c root diff <before>..<after> /etc/<file>
 
 Snapshots are in `/.snapshots/<number>/snapshot`, readable by root only. To get one file back, copy it out of the snapshot. Do not use `snapper rollback` or `snapper undochange` on the running system. karchy's rollback path is the boot menu plus `limine-snapper-restore`, which keeps the boot entries in step.
 
-karchy keeps few snapshots (the number limit is 5, with no timeline snapshots), so the snapshot from before an old fault may be gone. Check the list before promising a rollback.
+snapper keeps the restore points of the last 5 updates and other important ones at least, and up to 10 of each while more than 20% of the disk is free; the newest 4 of all kinds at least, up to 10. There are no timeline snapshots, so the one from before an old fault may be gone (`karchy-update-history` says why in `snapshot.gone`). Check the list before promising a rollback.
 
 ## After a repair from the install media
 
