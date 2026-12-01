@@ -15,7 +15,7 @@ karchy has one snapper config, `root`, for the subvolume `@` mounted at `/`.
 
 - snap-pac takes a snapshot before and after every pacman transaction. This includes `karchy update`, Quick install and `karchy-pkg-add`.
 - There is no timeline. Nothing takes snapshots on a schedule.
-- snapper keeps the 5 newest plain snapshots and the 5 newest important ones (`snapper-cleanup.timer`). A full upgrade (`pacman -Syu`) and changes to the kernel, limine, systemd, mkinitcpio, `karchy` or `karchy-settings` are marked important, so app installs do not push out the pre-update snapshot.
+- snapper keeps the 5 newest plain snapshots and the 5 newest important ones (`snapper-cleanup.timer`). A transaction that changes the kernel, limine, systemd, mkinitcpio, `karchy` or `karchy-settings` is marked important (`/etc/snap-pac.ini`), so app installs do not push out its pre snapshot. snap-pac also marks a command typed exactly `pacman -Syu`, which `karchy update`'s pacman line is not: an update that changes none of those packages takes plain snapshots, which a few later app installs push out. When such an update must stay undoable, check `karchy-update-history` (`snapshot.exists`) before installing more.
 - Because a package change already takes a pre snapshot, a manual snapshot is needed only for changes pacman does not make: edits in `/etc`, services, the bootloader configuration, or a series of package changes that you want to undo as one.
 
 ## Going back to before an update
