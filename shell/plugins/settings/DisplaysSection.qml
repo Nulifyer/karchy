@@ -38,6 +38,30 @@ ColumnLayout {
 
   // What undoes the change in flight, asked about once it has applied.
   property var undoArgs: null
+  // The slider that had the keyboard when its change was sent, as
+  // "<monitor> <setting>"; "" for none.
+  property string sliderFocus: ""
+  // A slider's level on its way to Hyprland, by the same name: what the
+  // slider shows until the monitor has it, so key steps count from where the
+  // slider stands. `levelPending` is the newest one not handed over, while
+  // the change before it is still being applied.
+  property var levelChosen: ({})
+  property var levelPending: null
+
+  function setLevel(monitor, setting, value) {
+    var chosen = Object.assign({}, root.levelChosen)
+    chosen[monitor + " " + setting] = value
+    root.levelChosen = chosen
+    root.levelPending = ["set", monitor, setting, String(value)]
+    root.sendLevel()
+  }
+
+  function sendLevel() {
+    if (setProc.running || !root.levelPending) return
+    var args = root.levelPending
+    root.levelPending = null
+    root.apply(args)
+  }
   // Monitors whose color and mirroring settings are shown, by key.
   property var advancedOpen: ({})
 
@@ -70,6 +94,19 @@ ColumnLayout {
     } catch (e) {
       root.monitors = []
     }
+    // A level the monitor has now is no longer on its way.
+    var chosen = {}, left = 0
+    for (var i = 0; i < root.monitors.length; i++) {
+      var monitor = root.monitors[i]
+      for (var setting in (monitor.saved || {})) {
+        var id = monitor.name + " " + setting
+        if (root.levelChosen[id] !== undefined && Number(monitor.saved[setting]) !== root.levelChosen[id]) {
+          chosen[id] = root.levelChosen[id]
+          left++
+        }
+      }
+    }
+    if (left > 0 || Object.keys(root.levelChosen).length > 0) root.levelChosen = chosen
   }
 
   function resolution(mode) { return String(mode).split("@")[0] }
@@ -275,7 +312,13 @@ ColumnLayout {
     stderr: StdioCollector { waitForEnd: true; onStreamFinished: root.error = text.trim() }
     onExited: function(exitCode) {
       if (exitCode === 0) root.askToKeep()
-      else root.undoArgs = null
+      else {
+        root.undoArgs = null
+        // Refused: the sliders show what is saved again.
+        root.levelPending = null
+        root.levelChosen = ({})
+      }
+      root.sendLevel()
     }
   }
 
@@ -471,6 +514,63 @@ ColumnLayout {
     }
   }
 
+  // A level of SDR content on an HDR screen, as a share of the standard one:
+  // a slider with its percentage, as Windows sets SDR content brightness. The
+  // percentage follows the drag; the level is set when the slider is let go
+  // and at each key step, since every change is a monitor rule Hyprland
+  // applies again.
+  component SdrSlider: RowLayout {
+    id: sdr
+
+    property var monitor: null
+    property string setting: ""
+    property string name: ""
+    property alias maximum: slider.maximum
+    readonly property string id: sdr.monitor ? sdr.monitor.name + " " + sdr.setting : ""
+    // This card is being taken down for its next one.
+    property bool gone: false
+    readonly property real level: root.levelChosen[sdr.id] !== undefined
+      ? root.levelChosen[sdr.id] : Number(root.savedValue(sdr.monitor, sdr.setting, 1))
+    readonly property int percent: Math.round((slider.dragging ? slider.liveValue : sdr.level) * 100)
+
+    function set(value) {
+      // The cards are made again after a change: the slider that was being
+      // stepped with the keys takes the keyboard back.
+      root.sliderFocus = slider.activeFocus ? sdr.id : ""
+      root.setLevel(sdr.monitor.name, sdr.setting, Math.round(value * 100) / 100)
+    }
+
+    Layout.fillWidth: true
+    spacing: Style.spacing.huge
+
+    PageSlider {
+      id: slider
+      accessibleName: sdr.name + ", " + sdr.percent + " percent"
+      minimum: 0.5
+      step: 0.05
+      value: sdr.level
+      onReleased: function(v) { sdr.set(v) }
+      // It keeps the keyboard through every time the cards are made again
+      // (once for each change, and again when Hyprland reports the monitor),
+      // until the person moves on to another control.
+      Component.onCompleted: if (root.sliderFocus !== "" && root.sliderFocus === sdr.id) slider.forceActiveFocus()
+      Component.onDestruction: sdr.gone = true
+      onActiveFocusChanged: if (!slider.activeFocus && !sdr.gone && root.sliderFocus === sdr.id) root.sliderFocus = ""
+    }
+
+    Text {
+      textFormat: Text.PlainText
+      text: sdr.percent + "%"
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      font.features: { "tnum": 1 }
+      // Its end at the page's right edge, where the dropdowns end.
+      horizontalAlignment: Text.AlignRight
+      Layout.preferredWidth: Style.space(56)
+    }
+  }
+
   Repeater {
     model: root.monitors
     delegate: Section {
@@ -646,27 +746,21 @@ ColumnLayout {
 
           // How SDR windows (most apps) look while the screen is in HDR.
           SettingsLabel { visible: card.advanced && card.hdr; text: "SDR brightness" }
-          Dropdown {
+          SdrSlider {
             visible: card.advanced && card.hdr
-            Layout.fillWidth: true
-            showLabel: false
-            value: String(root.savedValue(card.monitor, "sdrbrightness", 1))
-            options: ["0.8", "1", "1.2", "1.4", "1.6", "1.8", "2"].map(function(v) {
-              return { value: v, label: Math.round(Number(v) * 100) + "%" + (v === "1" ? " (standard)" : "") }
-            })
-            onChanged: function(value) { root.apply(["set", card.monitor.name, "sdrbrightness", value]) }
+            monitor: card.monitor
+            setting: "sdrbrightness"
+            name: "SDR brightness"
+            maximum: 2
           }
 
           SettingsLabel { visible: card.advanced && card.hdr; text: "SDR saturation" }
-          Dropdown {
+          SdrSlider {
             visible: card.advanced && card.hdr
-            Layout.fillWidth: true
-            showLabel: false
-            value: String(root.savedValue(card.monitor, "sdrsaturation", 1))
-            options: ["0.8", "0.9", "1", "1.1", "1.2", "1.3"].map(function(v) {
-              return { value: v, label: Math.round(Number(v) * 100) + "%" + (v === "1" ? " (standard)" : "") }
-            })
-            onChanged: function(value) { root.apply(["set", card.monitor.name, "sdrsaturation", value]) }
+            monitor: card.monitor
+            setting: "sdrsaturation"
+            name: "SDR saturation"
+            maximum: 1.5
           }
 
           // Show another monitor's picture here, as for a projector.
