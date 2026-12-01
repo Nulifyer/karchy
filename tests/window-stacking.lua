@@ -588,6 +588,18 @@ monitors[1].reserved.top = 31
 snap_right()
 eq(box(win), "200,100 800x500", "a half the bar has moved away from is still the half the window is on")
 
+-- A window that draws its own title bar (D-210) has none of karchy's above
+-- it: its half starts where a titlebar would, and is that much taller.
+win.at, win.size = { x = 200, y = 100 }, { x = 800, y = 500 }
+eq(workspace_modes.titlebar_height(win), 30, "karchy's titlebar takes room above a window that has it")
+table.insert(win.tags, "karchy-own-titlebar")
+eq(workspace_modes.titlebar_height(win), 0, "and none above a window with its own")
+snap_left()
+eq(box(win), "12,43 621x745", "a window with its own title bar fills the half, with no room left for karchy's")
+snap_right()
+eq(box(win), "200,100 800x500", "and comes back from it")
+table.remove(win.tags)
+
 -- With a monitor on that side the window goes on to it, onto the half it
 -- enters by, and what it comes back to moves with it.
 second_monitor = true

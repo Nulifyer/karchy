@@ -20,6 +20,10 @@ local paths = require("default.hypr.paths")
 
 local FLOATED_TAG = "karchy-mode-floated"
 local WORKSPACE_TAG = "karchy-floating-workspace"
+-- A window that draws its own title bar (a GTK header bar, an Electron app's
+-- frame, Firefox's tab strip) gets none of karchy's, as on Windows (D-210).
+-- The titlebar plugin works out which windows those are and tags them.
+local OWN_TITLEBAR_TAG = "karchy-own-titlebar"
 local OPENED_TAG = "karchy-mode-opened"
 local OPEN_RULE = "karchy-floating-open-"
 local OWN_SIZE_RULE = "karchy-floating-own-size-"
@@ -613,6 +617,15 @@ local function titlebars_installed()
   return titlebars_ok
 end
 
+-- Apps that say nothing about their title bar, by window class: true for one
+-- that draws its own (no bar from karchy), false for one that draws none.
+M.OWN_TITLEBAR_BY_CLASS = {
+  -- imv asks for no decoration and draws none.
+  ["^imv$"] = false,
+  -- Steam is an X11 app with its own title bar and buttons.
+  ["^steam$"] = true,
+}
+
 local function titlebars()
   if not titlebars_installed() then
     return
@@ -626,6 +639,8 @@ local function titlebars()
 
   local colors = theme_colors()
   local window = [[window = "address:%WINDOW%"]]
+  local maximize = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'"
+  local minimize = "karchy-hyprland-window-minimize %WINDOW%"
 
   hl.config({
     plugin = {
@@ -647,31 +662,66 @@ local function titlebars()
         button_rounding = 0,
         icon_on_hover = false,
         inactive_button_color = colors.titlebar,
-        on_double_click = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'",
+        on_double_click = maximize,
       },
     },
   })
 
+  -- An update installs the new plugin beside this config, but the session
+  -- keeps the plugin it loaded until Hyprland starts again. That one knows
+  -- neither the options below nor button shapes, and would report an error.
+  local known, current = pcall(hl.get_config, "plugin.hyprbars.own_titlebar_tag")
+  local shapes = known and current ~= nil
+
+  if shapes then
+    hl.config({
+      plugin = {
+        hyprbars = {
+          -- A window with its own title bar: its minimize and maximize
+          -- buttons, and a double-click on its title bar, do what karchy's
+          -- would.
+          own_titlebar_tag = OWN_TITLEBAR_TAG,
+          on_client_minimize = minimize,
+          on_client_maximize = maximize,
+        },
+      },
+    })
+  end
+
+  -- The three are drawn as one set of shapes, not as a font's characters:
+  -- the same size, on one line (D-210).
   for _, button in ipairs({
-    { icon = "×", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
-    { icon = "□", action = "hyprctl dispatch 'hl.dsp.window.fullscreen({ mode = \"maximized\", action = \"toggle\", " .. window .. " })'" },
+    { shape = "close", icon = "×", action = "hyprctl dispatch 'hl.dsp.window.close({ " .. window .. " })'" },
+    { shape = "maximize", icon = "□", action = maximize },
     -- Minimized windows come back from the bar's minimized indicator, Super + Shift + M or Alt + Tab.
-    { icon = "−", action = "karchy-hyprland-window-minimize %WINDOW%" },
+    { shape = "minimize", icon = "−", action = minimize },
   }) do
     hl.plugin.hyprbars.add_button({
       bg_color = colors.titlebar,
       fg_color = colors.foreground,
       size = 20,
+      shape = shapes and button.shape or nil,
       icon = button.icon,
       action = button.action,
     })
   end
+
+  -- Who draws the title bar is what the app tells Hyprland. These are the
+  -- apps that tell it nothing and are known the other way. The rules exist
+  -- only once the plugin is loaded, so they are made here.
+  for class, own in pairs(M.OWN_TITLEBAR_BY_CLASS) do
+    o.window({ class = class }, { ["hyprbars:no_bar"] = own })
+  end
 end
 
 -- How much room a titlebar takes above its window: nothing while the plugin
--- is not loaded or not drawing. For snap.lua, which places windows itself.
-function M.titlebar_height()
+-- is not loaded or not drawing, and nothing above a window that draws its own.
+-- For snap.lua, which places windows itself.
+function M.titlebar_height(window)
   if not hl.plugin.hyprbars or hl.get_config("plugin.hyprbars.enabled") ~= true then
+    return 0
+  end
+  if window and o.window_tagged(window, OWN_TITLEBAR_TAG) then
     return 0
   end
 

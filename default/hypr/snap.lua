@@ -55,8 +55,8 @@ local function sides(key)
 end
 
 -- The left or right half of a monitor, as the box of the window itself:
--- inside its border and below its titlebar.
-local function half(monitor, side)
+-- inside its border and below its titlebar, when it has karchy's.
+local function half(monitor, side, window)
   local area = workspace_modes.work_area(monitor)
   if not area then
     return nil
@@ -64,7 +64,7 @@ local function half(monitor, side)
 
   local outer, inner = sides("general.gaps_out"), sides("general.gaps_in")
   local border = tonumber(hl.get_config("general.border_size")) or 0
-  local titlebar = workspace_modes.titlebar_height()
+  local titlebar = workspace_modes.titlebar_height(window)
   local middle = area.x + area.w // 2
 
   local from = side == "l" and area.x + outer.left or middle + inner.left
@@ -97,7 +97,7 @@ end
 -- left it. The half's box comes back too.
 local function side_of(window)
   for _, side in ipairs({ "l", "r" }) do
-    local box = half(window.monitor, side)
+    local box = half(window.monitor, side, window)
     if box
       and close_to(window.at.x, box.x)
       and close_to(window.size.x, box.w)
@@ -193,7 +193,7 @@ local function restore(window)
   local on_half = side_of(window) ~= nil
   local half_sized = on_half
   if not on_half then
-    local left = half(window.monitor, "l")
+    local left = half(window.monitor, "l", window)
     half_sized = left ~= nil and same_size(window, left)
   end
 
@@ -250,7 +250,7 @@ local function snap(direction)
       return
     end
 
-    local box, earlier = half(target, OPPOSITE[direction]), before(window)
+    local box, earlier = half(target, OPPOSITE[direction], window), before(window)
     if earlier then
       earlier.x, earlier.y = earlier.x - from.x + target.x, earlier.y - from.y + target.y
       remember(window, earlier)
@@ -261,14 +261,14 @@ local function snap(direction)
     return
   end
 
-  local box = half(window.monitor, direction)
+  local box = half(window.monitor, direction, window)
   if not box then
     return
   end
 
   -- A window dragged off a half and snapped again keeps what it had before
   -- the first snap; one given a size by hand since is remembered as it is.
-  local left = half(window.monitor, "l")
+  local left = half(window.monitor, "l", window)
   if not before(window) or not (left and same_size(window, left)) then
     remember(window, { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y })
   end
