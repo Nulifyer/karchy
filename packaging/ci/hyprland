@@ -143,7 +143,7 @@ PY
 }
 
 cmd_check() {
-  local repo="" channels=() channel commit dir
+  local repo="" channels=() channel commit dir back
   while (($#)); do
     case $1 in
       --repo) repo=$(realpath "${2:?--repo needs a directory}"); shift ;;
@@ -167,16 +167,20 @@ cmd_check() {
     done
     [[ -f $dir/karchy.db ]] || { echo "skip $channel (no repository)"; continue; }
     mv "$dir/karchy.db" "$dir/karchy.db.tar.gz"
-    if ! tar -tzf "$dir/karchy.db.tar.gz" | grep -q '^hyprland-[0-9]'; then
+    # Not `tar | grep -q`: grep stops at the first match, tar dies of SIGPIPE
+    # on a database of any size, and pipefail turns a found Hyprland into none.
+    if ! grep -q '^hyprland-[0-9]' < <(tar -tzf "$dir/karchy.db.tar.gz"); then
       echo "skip $channel (no Hyprland of karchy's in this channel yet)"
       continue
     fi
     commit=$(sed -n 's/^COMMIT=//p' "$dir/release" 2>/dev/null || true)
     [[ -n $commit ]] || { echo "skip $channel (no release file)"; continue; }
     # The channel's own PKGBUILDs: its pin and its recipe.
+    # Back on the branch it started on afterwards, not a detached HEAD.
+    back=$(git symbolic-ref --quiet --short HEAD || git rev-parse HEAD)
     git checkout --quiet --detach "$commit"
     if needs_rebuild "$dir"; then echo "rebuild $channel"; else echo "ok $channel"; fi
-    git checkout --quiet --detach -
+    git checkout --quiet "$back"
     [[ $channel == "${channels[0]}" ]] && cachyos_note "$dir"
   done
 }
