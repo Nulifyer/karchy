@@ -11,20 +11,29 @@
 # the mark. A plain `fastfetch` in a terminal reads the same file, and a
 # config of the user's own replaces it in both.
 #
-# The config draws the mark and the keys in the terminal's yellow, the accent
-# of karchy's default theme. Here they get the accent of the theme in use, as
-# the page has them; a config of the user's own keeps its own colors.
+# The config draws the mark's stem and the keys in the terminal's yellow, the
+# accent of karchy's default theme, and the mark's arms in the terminal's text
+# color (D-213). Here they get the accent and the foreground of the theme in
+# use, as the page has them; a config of the user's own keeps its own colors.
 #
 # fastfetch names the process that started it as the shell, so it is started
 # from the user's shell, not from the bash that waits for the key. The
 # `; true` keeps bash and zsh from replacing themselves with fastfetch, which
 # would make this bash the parent again.
 
+# A color of the theme in use, as fastfetch takes it.
+theme_color() {
+  local hex
+  hex=$(sed -n "s/^$1 *= *\"#\([0-9A-Fa-f]\{6\}\)\".*/\1/p" "$HOME/.local/state/karchy/current/theme/colors.toml" 2>/dev/null | head -n 1)
+  [[ -n $hex ]] && printf '38;2;%d;%d;%d' "$((16#${hex:0:2}))" "$((16#${hex:2:2}))" "$((16#${hex:4:2}))"
+}
+
 colors=""
-accent=$(sed -n 's/^accent *= *"#\([0-9A-Fa-f]\{6\}\)".*/\1/p' "$HOME/.local/state/karchy/current/theme/colors.toml" 2>/dev/null | head -n 1)
-if [[ -n $accent && ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc ]]; then
-  rgb="38;2;$((16#${accent:0:2}));$((16#${accent:2:2}));$((16#${accent:4:2}))"
-  colors=" --color-keys '$rgb' --color-title '$rgb' --logo-color-1 '$rgb'"
+if [[ ! -e ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc ]]; then
+  accent=$(theme_color accent)
+  foreground=$(theme_color foreground)
+  [[ -n $accent ]] && colors+=" --color-keys '$accent' --color-title '$accent' --logo-color-1 '$accent'"
+  [[ -n $foreground ]] && colors+=" --logo-color-2 '$foreground'"
 fi
 
 exec setsid uwsm-app -- xdg-terminal-exec --app-id=org.karchy.about --title=About -e bash -c \

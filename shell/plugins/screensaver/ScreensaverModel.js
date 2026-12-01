@@ -10,6 +10,13 @@ function artSize(text) {
   return { cols: cols, rows: cols > 0 ? lines.length : 0 }
 }
 
+// karchy's logo files mark the logo's two colors as fastfetch's logo files do
+// ($1 before the stem, $2 before the rest; D-213). The screensaver draws the
+// logo in ttfx's own colors: this is the art without the markers.
+function plainArt(text) {
+  return String(text || "").replace(/\$[1-9]/g, "")
+}
+
 // One grid for every screen, as Omarchy's native screensaver has: the cells
 // of the largest screen, at the size of a terminal's 18 pt font (24 px) or
 // smaller where the art would not fit nine tenths of the smallest screen.
@@ -170,6 +177,7 @@ function block(ch) {
 if (typeof module !== "undefined") {
   module.exports = {
     artSize: artSize,
+    plainArt: plainArt,
     grid: grid,
     effectNames: effectNames,
     nextEffect: nextEffect,

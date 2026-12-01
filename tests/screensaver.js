@@ -8,6 +8,18 @@ const eq = (a, b, msg) => assert.deepStrictEqual(a, b, msg)
 eq(M.artSize(String.fromCharCode(0x2588, 0x2580, 0x2584) + "\n ab  \n\n"), { cols: 3, rows: 2 })
 eq(M.artSize(""), { cols: 0, rows: 0 })
 
+// karchy's logo files carry color markers ($1, $2; D-213): they are no part
+// of the art, in the file's size or in what ttfx is given.
+const fs = require("fs")
+eq(M.plainArt("$1ab$2 cd\n$1ef$2"), "ab cd\nef")
+eq(M.plainArt("a $ b $0"), "a $ b $0", "only the markers")
+for (const [file, cols, rows] of [["logo.txt", 76, 7], ["logo-mark.txt", 24, 12]]) {
+  const text = fs.readFileSync(process.argv[2] + "/" + file, "utf8")
+  assert(/\$1/.test(text) && /\$2/.test(text), file + " marks its two colors")
+  assert(!/\$/.test(M.plainArt(text)), file + " has no marker left")
+  eq(M.artSize(M.plainArt(text)), { cols: cols, rows: rows }, file + "'s size")
+}
+
 // One grid for every screen: the largest's cells, the art fitting the smallest.
 const font = { advance: 0.6, height: 1.2 }
 const laptop = { width: 1504, height: 1003 }

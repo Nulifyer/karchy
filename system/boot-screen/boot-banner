@@ -83,7 +83,10 @@ done
 out+=$'\033[0m\033[H\033[2J'
 
 # The logo, centred a little above the middle, when the screen has room: the
-# wordmark, or the mark alone on a screen too narrow for it.
+# wordmark, or the mark alone on a screen too narrow for it. The files mark
+# the logo's two colours as fastfetch's logo files do (D-213): what follows $1
+# is the stem, in the accent, and what follows $2 the rest, in the text's
+# colour. The markers take no room on the screen.
 logo_read() {
   local line chars
   lines=()
@@ -91,7 +94,8 @@ logo_read() {
   [[ -r $1 ]] || return 1
   mapfile -t lines <"$1"
   for line in "${lines[@]}"; do
-    chars=${line//[$'\x80'-$'\xbf']/}
+    chars=${line//\$[1-9]/}
+    chars=${chars//[$'\x80'-$'\xbf']/}
     ((${#chars} > width)) && width=${#chars}
   done
   ((${#lines[@]} > 0 && rows >= ${#lines[@]} + 9 && cols >= width + 2))
@@ -100,9 +104,9 @@ logo_read "$logo" || logo_read "$mark" || lines=()
 if ((${#lines[@]} > 0)); then
   top=$(((rows - 6 - ${#lines[@]}) * 2 / 5 + 1))
   left=$(((cols - width) / 2 + 1))
-  out+=$'\033[33m'
   for i in "${!lines[@]}"; do
-    out+=$(printf '\033[%d;%dH%s' "$((top + i))" "$left" "${lines[i]}")
+    line=${lines[i]//'$1'/$'\033[33m'}
+    out+=$(printf '\033[%d;%dH%s' "$((top + i))" "$left" "${line//'$2'/$'\033[39m'}")
   done
 fi
 

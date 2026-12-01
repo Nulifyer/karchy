@@ -53,7 +53,7 @@ Item {
   property string logoText: ""
   readonly property bool brandingLoaded: Model.artSize(brandingText).cols > 0
   readonly property string artPath: brandingLoaded ? brandingArt : logoArt
-  readonly property var art: Model.artSize(brandingLoaded ? brandingText : logoText)
+  readonly property var art: Model.artSize(brandingLoaded ? brandingText : Model.plainArt(logoText))
 
   FileView {
     path: root.brandingArt
@@ -205,9 +205,14 @@ Item {
   Process {
     id: ttfx
     property var effectArgs: ["--random-effect"]
-    command: ["ttfx", "-i", root.artPath, "--frame-rate", "120",
+    // The branding art is read as it is. karchy's logo file carries color
+    // markers ($1, $2; Model.plainArt), which ttfx would draw as text: it
+    // reads the logo without them.
+    readonly property var input: root.brandingLoaded ? ["ttfx", "-i", root.artPath]
+      : ["bash", "-c", "exec ttfx -i <(sed 's/\\$[1-9]//g' \"$0\") \"$@\"", root.artPath]
+    command: input.concat(["--frame-rate", "120",
       "--canvas-width", String(root.grid.cols), "--canvas-height", String(root.grid.rows), "--ignore-terminal-dimensions",
-      "--anchor-canvas", "c", "--anchor-text", "c", "--no-eol", "--no-restore-cursor"].concat(effectArgs)
+      "--anchor-canvas", "c", "--anchor-text", "c", "--no-eol", "--no-restore-cursor"]).concat(effectArgs)
     // Every frame ends by moving the cursor back up over the canvas.
     stdout: SplitParser {
       splitMarker: "\x1b[" + root.grid.rows + "A"

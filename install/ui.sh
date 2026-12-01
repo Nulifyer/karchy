@@ -20,7 +20,7 @@ KARCHY_UI_PALETTE=(202020 ea6962 a9b665 d8a657 7daea3 d3869b 89b482 ddc7a1
 KARCHY_UI=${KARCHY_UI:-}
 UI_ROWS=24
 UI_COLS=80
-UI_ACCENT="" UI_DIM="" UI_RED="" UI_GREEN="" UI_BOLD="" UI_RESET=""
+UI_ACCENT="" UI_TEXT="" UI_DIM="" UI_RED="" UI_GREEN="" UI_BOLD="" UI_RESET=""
 
 ui_out() {
   printf '%s' "$*" >&"$KARCHY_CONSOLE"
@@ -33,7 +33,7 @@ ui_init() {
   fi
   [[ $KARCHY_UI == tui ]] || return 0
 
-  UI_ACCENT=$'\033[33m' UI_DIM=$'\033[90m' UI_RED=$'\033[31m' UI_GREEN=$'\033[32m'
+  UI_ACCENT=$'\033[33m' UI_TEXT=$'\033[39m' UI_DIM=$'\033[90m' UI_RED=$'\033[31m' UI_GREEN=$'\033[32m'
   UI_BOLD=$'\033[1m' UI_RESET=$'\033[0m'
 
   if [[ ${TERM:-} == linux ]]; then
@@ -146,6 +146,9 @@ UI_LOGO=()
 UI_LOGO_COLS=0
 
 # Read a logo file into UI_LOGO and its width in characters into UI_LOGO_COLS.
+# The file marks the logo's two colours as fastfetch's logo files do (D-213):
+# what follows $1 is the stem, drawn in the accent, and what follows $2 the
+# rest, in the text's colour. The markers take no room on the screen.
 ui_logo_read() {
   local line LC_ALL=C
   UI_LOGO=()
@@ -154,6 +157,7 @@ ui_logo_read() {
   mapfile -t UI_LOGO <"$1"
   for line in "${UI_LOGO[@]}"; do
     # Characters, whatever the locale: bytes without UTF-8 continuation bytes.
+    line=${line//\$[1-9]/}
     line=${line//[$'\x80'-$'\xbf']/}
     ((${#line} > UI_LOGO_COLS)) && UI_LOGO_COLS=${#line}
   done
@@ -185,7 +189,8 @@ ui_header() {
   UI_HEADER_ROWS=1
   if ui_logo_pick "$need"; then
     for line in "${UI_LOGO[@]}"; do
-      ui_out "  $UI_ACCENT$line$UI_RESET"$'\n'
+      line=${line//'$1'/$UI_ACCENT}
+      ui_out "  ${line//'$2'/$UI_TEXT}$UI_RESET"$'\n'
       UI_HEADER_ROWS=$((UI_HEADER_ROWS + 1))
     done
     ui_out $'\n'

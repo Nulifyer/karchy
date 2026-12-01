@@ -14,9 +14,12 @@
 // Battery. The last line is the theme's colors, 1 to 7 of the terminal's
 // palette, under the theme's name.
 //
-// The mark and the keys are the terminal's yellow, which is the accent of
-// karchy's default theme. `karchy-launch-about` passes the accent of the
-// theme in use, so the About window matches the page in every theme.
+// The mark has the logo's two colors (D-213): logo-mark.txt marks its stem
+// with $1 and its arms with $2. Here the stem and the keys are the terminal's
+// yellow, which is the accent of karchy's default theme, and the arms the
+// terminal's own text color. `karchy-launch-about` passes the accent and the
+// foreground of the theme in use, so the About window matches the page in
+// every theme.
 //
 // No Terminal Font row: fastfetch reads the size from the terminal's own
 // config without following includes, and the size is in a file karchy
@@ -26,7 +29,7 @@
   "logo": {
     "type": "file",
     "source": "/usr/lib/karchy/logo-mark.txt",
-    "color": { "1": "yellow" },
+    "color": { "1": "yellow", "2": "default" },
     "padding": { "top": 1, "left": 1, "right": 4 }
   },
   "display": {
