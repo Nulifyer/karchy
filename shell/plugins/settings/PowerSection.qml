@@ -651,12 +651,16 @@ ColumnLayout {
 
     // Power saver from the first warning until the charger goes in, or until
     // another mode is picked by hand: karchy's default.
-    SettingsLabel { visible: root.profiles.indexOf("power-saver") !== -1; text: "Automatic Power saver" }
-    PowerChoice {
+    // On or off, so a switch, as GNOME's Automatic Power Saver is.
+    SettingRow {
       visible: root.profiles.indexOf("power-saver") !== -1
-      page: root
-      setting: "battery.saver"
-      choices: [{ value: "on", label: "At the low battery warning" }, { value: "off", label: "Off" }]
+      Layout.columnSpan: root.wide ? 2 : 1
+      label: "Automatic Power saver"
+      info: "Power saver turns on at the low battery warning, until the charger goes in or you pick another power mode."
+      enabled: root.values["battery.saver"] !== undefined
+      checked: root.values["battery.saver"] === "on"
+      busy: setProc.running && setProc.command.length > 2 && setProc.command[2] === "battery.saver"
+      onToggled: root.set("battery.saver", checked ? "off" : "on")
     }
 
     // UPower's last resort for a laptop nobody plugs in: always under the
