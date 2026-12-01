@@ -1,6 +1,7 @@
 # Repository checks on every push and pull request. Also started by hand
 # (Actions › checks › Run workflow) or by a bot: a push made with a
-# workflow's own token starts no workflow, so a bot that pushes to main runs
+# workflow's own token starts no workflow, so a bot that pushes to main (the
+# Hyprland pin move, packaging/ci/hyprland upstream) runs
 # `gh workflow run checks.yml --ref main`, and release.yml publishes nightly
 # after that run passes as after a push. promote.yml calls it on a fast fix
 # put on top of rc or stable (input ref), before tagging it.
@@ -103,6 +104,8 @@ jobs:
         run: tests/update-hold.sh
       - name: The CachyOS line compares Hyprland's depends as pacman does (D-226)
         run: tests/hyprland-ci.sh
+      - name: A new Hyprland release that builds moves the pin in one commit (D-226)
+        run: tests/hyprland-upstream.sh
 
   mirrors:
     runs-on: ubuntu-latest

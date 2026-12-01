@@ -4,10 +4,12 @@
 # 795e22d, 0.57.2-2), from Hyprland's release tarball; karchy's changes are
 # marked "karchy:". docs/maintenance.md has the row.
 #
-# Versions: pkgver is Hyprland's release, moved by hand together with the
-# titlebars (the "Hyprland X is ready" issue says when a new release builds
-# with them). pkgrel starts at 101 for each pkgver and grows by one each time
-# packaging/build rebuilds it because what it links changed in Arch
+# Versions: pkgver is Hyprland's release. packaging/ci/hyprland upstream
+# moves it on main, with the checksum and the titlebars' .karchy<n>, when a
+# new release builds with the titlebars (D-226); one that doesn't opens an
+# issue, and a person moves it after the fix. pkgrel starts at 101 for each
+# pkgver and grows by one each time packaging/build rebuilds it because
+# what it links changed in Arch
 # (rebuilt-against, beside this file): above Arch's own pkgrel (2) and
 # CachyOS's (2.1) for the same release, so a machine moves to karchy's build,
 # and [karchy] comes first in pacman.conf, so pacman keeps it there.

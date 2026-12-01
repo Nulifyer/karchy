@@ -20,8 +20,10 @@
 #             these rebuilds. A new pin reaches nightly with the push that
 #             moves it and rc and stable with their next release.
 #   upstream  a Hyprland release newer than the pin is built with the
-#             titlebars and reported in an issue (ready, or what fails); a
-#             person moves the pin
+#             titlebars; when both build, the pin move is committed to main
+#             and checks are started on it (a push made with this workflow's
+#             token starts no workflow by itself), so nightly takes it once
+#             they pass; when either fails, an issue says what (D-226)
 #
 # A failed rebuild fails this run, which GitHub emails, and keeps one issue
 # per channel open until a rebuild works again. A failed check or upstream
@@ -48,6 +50,7 @@ concurrency: { group: hyprland, cancel-in-progress: false }
 permissions:
   contents: write
   issues: write
+  actions: write
 
 env:
   GH_TOKEN: ${{ github.token }}
@@ -96,5 +99,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: A new Hyprland release, built with the titlebars
-        run: packaging/ci/hyprland upstream
+        with: { fetch-depth: 0, ref: main }
+      - name: A new Hyprland release, built with the titlebars, taken on main
+        run: packaging/ci/hyprland upstream --push

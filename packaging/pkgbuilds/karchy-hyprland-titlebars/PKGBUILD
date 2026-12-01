@@ -6,7 +6,8 @@
 # together or neither. The version carries that Hyprland build
 # (_h0.57.2.101 for 0.57.2-101), after the number of karchy's own patch
 # (.karchy3): packaging/build rebuilds it whenever Hyprland is rebuilt, and
-# a changed karchy.patch raises that number.
+# a changed karchy.patch raises that number, as does each move of the
+# Hyprland pin (packaging/ci/hyprland upstream, D-226).
 #
 # Native package: packaging/build builds it only with --native, after
 # installing the repository's hyprland in the build environment

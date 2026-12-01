@@ -83,7 +83,8 @@ tests/hyprland-ci.sh         # packaging/ci/hyprland's offline parts (D-226): th
 packaging/container/run -- tests/hyprland-depends-pacman.sh   # the real pacman with made-up packages in a throwaway build container (D-226): a range takes a newer version of its series and refuses the next, a series name refuses a release without it, and the real karchy-update-hold holds both through a repository
 packaging/build --native --check                      # which native packages would be rebuilt (karchy's Hyprland when what it links changed), building nothing
 packaging/ci/hyprland check --repo out/repo-dev       # the Hyprland check against a local repository, with CachyOS's side (D-217)
-KARCHY_HYPRLAND_PIN=0.57.1 packaging/ci/hyprland upstream --version 0.57.2   # the new-release trial: builds that release with the titlebars in out/hyprland-<version>/ and prints the issue (about 5 minutes)
+KARCHY_HYPRLAND_PIN=0.57.1 packaging/ci/hyprland upstream --version 0.57.2   # the new-release trial: builds that release with the titlebars in out/hyprland-<version>/ and prints the "ready" issue; with --commit it moves the pin in this checkout instead (about 5 minutes)
+tests/hyprland-upstream.sh   # packaging/ci/hyprland upstream offline (D-226): a made-up checkout with a local origin, a stand-in release, build and gh: a release that builds moves the pin in one commit (pkgver, checksum, .karchy<n>), --push pushes it and starts checks, also after main moved; a pin moved on main meanwhile gives the "ready" issue; a failed build gives "needs a change"
 tools/keyring-check          # the same lock change against the real oo7 of today's repositories, in a stock Arch container (podman): a keyring made with a key takes a password and the key back, keeps its secrets, and reads as locked with a wrong secret. On every push and in the daily upkeep
 ```
 
