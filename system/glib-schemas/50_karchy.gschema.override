@@ -10,3 +10,10 @@ monospace-font-name='monospace 11'
 # (D-149). Settings › Fonts (karchy font app set) changes it per user.
 font-name='Noto Sans 11'
 document-font-name='Noto Sans 12'
+
+[org.gnome.desktop.wm.preferences]
+# Apps that draw their own title bar (GTK header bars) show Minimize, Maximize
+# and Close, as on Windows; GNOME's own default is Close alone. GTK 3 reads the
+# key itself and GTK 4 through the Settings portal. karchy's titlebar plugin
+# makes the two buttons work (D-210).
+button-layout='appmenu:minimize,maximize,close'

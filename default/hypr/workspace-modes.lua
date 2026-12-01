@@ -541,10 +541,11 @@ local function theme_colors()
   }
 end
 
--- Titlebars come from karchy-hyprland-titlebars (D-60), loaded once something
--- floats. The plugin reloads the config once it is in, which is the pass that
--- finds its options here. Its options reset on every load, so it draws nothing
--- until enabled.
+-- Titlebars come from karchy-hyprland-titlebars (D-60), loaded as the session
+-- starts and kept: Hyprland unloads a plugin the config stops asking for. The
+-- plugin reloads the config once it is in, which is the pass that finds its
+-- options here. It draws a bar only on windows tagged as on a floating
+-- workspace.
 --
 -- A Hyprland plugin loads only into the Hyprland build it was made for: the
 -- same commit and the same minor versions of the libraries Hyprland was built
@@ -626,10 +627,13 @@ M.OWN_TITLEBAR_BY_CLASS = {
   ["^steam$"] = true,
 }
 
+local titlebars_ready = false
+
 local function titlebars()
-  if not titlebars_installed() then
+  if titlebars_ready or not titlebars_installed() then
     return
   end
+  titlebars_ready = true
 
   hl.plugin.load(TITLEBARS)
 
@@ -728,18 +732,6 @@ function M.titlebar_height(window)
   return tonumber(hl.get_config("plugin.hyprbars.bar_height")) or 0
 end
 
--- Hyprland unloads a plugin the config stops asking for, and bringing this one
--- back costs a cascade of reloads, so once in it stays asked for all session.
-local function titlebars_loaded()
-  for _, plugin in ipairs(hl.get_loaded_plugins and hl.get_loaded_plugins() or {}) do
-    if plugin.name == "hyprbars" then
-      return true
-    end
-  end
-
-  return false
-end
-
 -- Runs once every saved mode has loaded. A reload is a fresh start on this side
 -- but not for the windows, so each one is brought in line with the modes as they
 -- now stand: moving the default away from floating has to give back what it
@@ -764,9 +756,13 @@ function M.apply()
 
   if anything_floats() then
     set_up_floating()
-  elseif titlebars_loaded() and titlebars_installed() then
-    hl.plugin.load(TITLEBARS)
   end
+
+  -- The plugin is in on every session, not only one where something floats:
+  -- it draws a bar only on a floating workspace, but it is also what makes the
+  -- Minimize and Maximize buttons of an app's own title bar work, and GTK apps
+  -- show those on every workspace (D-210).
+  titlebars()
 end
 
 -- What floating workspaces need on top of the rest of the config: shadows,
