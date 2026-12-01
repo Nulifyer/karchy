@@ -119,7 +119,7 @@ eq(M.beesLine(bees({ active: false, failed: true, state: "stopped" })), "Stopped
 eq(M.beesLine(bees({ active: false, failed: true, waitsForPower: true, state: "stopped" })), "Stopped with an error")
 // Switched off after it failed: Off, as the switch says.
 eq(M.beesLine(bees({ on: false, active: false, failed: true, state: "stopped" })), "Off")
-eq(M.beesLine(bees({ lockedOff: true, on: false, active: false })), "Switched off by karchy for now; an update turns it back on")
+eq(M.beesLine(bees({ lockedOff: true, on: false, active: false })), "Switched off by karchy in this release")
 eq(M.beesLine({ available: false }), ""); eq(M.beesLine(null), "")
 eq(M.beesTotal(bees({ dedupBytes: 12.3 * GB, since: at(2026, 10, 18, 8, 57) / 1000 }), now), "About 12.3 GB shared by it since it started today at 08:57")
 eq(M.beesTotal(bees({ dedupBytes: 0 }), now), ""); eq(M.beesTotal(bees({ active: false, dedupBytes: 5 }), now), "")

@@ -245,7 +245,7 @@ var beesKeepingUp = 60
 // The line under "Background deduplication", from `karchy-settings-storage bees`.
 function beesLine(bees) {
   if (!bees || !bees.available) return ""
-  if (bees.lockedOff) return "Switched off by karchy for now; an update turns it back on"
+  if (bees.lockedOff) return "Switched off by karchy in this release"
   if (!bees.on && !bees.active) return "Off"
   // Not running with the switch on: it ended with an error (the page offers
   // its log), karchy-laptop holds it until the charger is back, or it was
