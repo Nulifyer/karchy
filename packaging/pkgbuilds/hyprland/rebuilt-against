@@ -1,0 +1,58 @@
+#!/bin/bash
+# What karchy's Hyprland is built against (D-217), for packaging/build's
+# karchy:rebuilt-against: when this text changes, Hyprland and hyprpm are
+# rebuilt with the next pkgrel, and the titlebars with them.
+#
+#   pin <pkgver>                 the release the PKGBUILD builds
+#   recipe <sha256>              the PKGBUILD itself: karchy's own change to
+#                                it is a rebuild too
+#   arch <version>               Arch's own build of that release, which Arch
+#                                rebuilds for its own reasons (a library's new
+#                                soname, a new glslang); only while Arch has
+#                                the same release
+#   lib<name>.so=<soname>-64     for every library the published hyprland and
+#                                hyprpm link by soname (their versioned
+#                                depends), the soname the repositories
+#                                provide now; a library that moved to a new
+#                                soname would leave the published build
+#                                uninstallable
+#   <package> <version>          for every library they link whose package
+#                                provides no soname (the PKGBUILD pins it as
+#                                <package>=<version>), that package's version
+#                                in the repositories now, without its pkgrel
+#
+# The published packages' depends come from the repository's database
+# ($KARCHY_REPO/karchy.db.tar.gz); without one, only the first two lines.
+# Run in the build container after `pacman -Sy`, from the repository root.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+pin=$(sed -n 's/^pkgver=//p' "$here/PKGBUILD")
+echo "pin $pin"
+echo "recipe $(sha256sum "$here/PKGBUILD" | cut -d' ' -f1)"
+arch=$(LC_ALL=C pacman -Si extra/hyprland 2>/dev/null | awk '/^Version/ { print $3; exit }')
+[[ ${arch%-*} == "$pin" ]] && echo "arch $arch"
+
+db=${KARCHY_REPO:+$KARCHY_REPO/karchy.db.tar.gz}
+[[ -n $db && -f $db ]] || exit 0
+depends=$(for package in hyprland hyprpm; do
+  tar -xOzf "$db" --wildcards "$package-[0-9]*/desc" 2>/dev/null |
+    awk '/^%DEPENDS%/ { on = 1; next } /^%/ { on = 0 } on && NF'
+done | sort -u)
+while read -r dep; do
+  [[ $dep == *=* ]] || continue
+  name=${dep%%=*}
+  if [[ $name == lib*.so ]]; then
+    # The package that provides it now, and the soname it provides.
+    provider=$(LC_ALL=C pacman -Spdd --print-format '%r/%n' "$name" 2>/dev/null | tail -n 1 || true)
+    provided=""
+    [[ -n $provider ]] && provided=$(LC_ALL=C pacman -Si "$provider" 2>/dev/null |
+      awk -v lib="$name" '/^Provides/ { on = 1 } on && /^[A-Z][a-z ]+:/ && !/^Provides/ { on = 0 }
+        on { for (i = 1; i <= NF; i++) if (index($i, lib "=") == 1) print $i }' | head -n 1)
+    echo "${provided:-$name none}"
+  else
+    # A package pinned by version: its version now, without the pkgrel.
+    now=$(LC_ALL=C pacman -Si "$name" 2>/dev/null | awk '/^Version/ { sub(/-[^-]*$/, "", $3); print $3; exit }')
+    echo "$name ${now:-none}"
+  fi
+done <<<"$depends"
