@@ -57,7 +57,8 @@ function categories(catalog, installed) {
   return out
 }
 
-// The apps a category shows, in the catalog's order (by name within it).
+// The apps a category shows, in the catalog's order (by name within each
+// category).
 function inCategory(apps, category, installed) {
   if (category === "all") return apps.slice()
   return apps.filter(function(a) {
@@ -74,16 +75,31 @@ function groups(catalog, id) {
   return []
 }
 
+// Apps most popular first (`popularity`, tools/catalog-popularity), as an
+// app store lists them; apps equally popular keep the catalog's order, which
+// is by category and then by name.
+function byPopularity(apps) {
+  var indexed = apps.map(function(a, i) { return { app: a, at: i } })
+  indexed.sort(function(x, y) {
+    var px = Number(x.app.popularity) || 0
+    var py = Number(y.app.popularity) || 0
+    return px !== py ? py - px : x.at - y.at
+  })
+  return indexed.map(function(x) { return x.app })
+}
+
 // The list a category shows, as { app, positions, section }: `section` is
 // the heading a row sits under. A category with groups lists its groups in
-// their order and, in each, its apps by name (the catalog's order). All,
-// Installed and Picked (`picked`: the picked ids) keep the catalog's order
-// under the categories' names. Rows that share a heading are always next to
-// each other, which is what the list's headings need.
+// their order and, in each, its apps most popular first. All, Installed and
+// Picked (`picked`: the picked ids) list the categories in the catalog's
+// order, under their names, each most popular first. Rows that share a
+// heading are always next to each other, which is what the list's headings
+// need.
 function rows(catalog, apps, category, installed, picked) {
   var list = category === "picked"
     ? apps.filter(function(a) { return !!picked && picked[a.id] === true })
     : inCategory(apps, category, installed)
+  list = byPopularity(list)
   var row = function(app, section) { return { app: app, positions: [], section: section } }
   var own = groups(catalog, category)
   if (own.length > 0) {
@@ -98,7 +114,12 @@ function rows(catalog, apps, category, installed, picked) {
     return out
   }
   var byCategory = category === "all" || category === "installed" || category === "picked"
-  return list.map(function(a) { return row(a, byCategory ? categoryName(catalog, a.category) : "") })
+  if (!byCategory) return list.map(function(a) { return row(a, "") })
+  var cats = ((catalog && catalog.categories) || []).map(function(c) { return c.id })
+  var place = function(a) { var at = cats.indexOf(a.category); return at < 0 ? cats.length : at }
+  var ordered = list.map(function(a, i) { return { app: a, at: i } })
+  ordered.sort(function(x, y) { return place(x.app) - place(y.app) || x.at - y.at })
+  return ordered.map(function(x) { return row(x.app, categoryName(catalog, x.app.category)) })
 }
 
 // How many rows each heading has: { "Coding agents": 14 }.

@@ -1,0 +1,139 @@
+#!/usr/bin/env python3
+"""Refresh how popular each Quick install app is (default/karchy/quick-install.json).
+
+Usage:
+  tools/catalog-popularity            Fetch and write `popularity` into every entry
+  tools/catalog-popularity --check    Exit 1 when an entry has no `popularity`
+
+`popularity` estimates the share of Arch Linux computers, in percent, where
+someone chose the entry's first package, over the last twelve whole months.
+It starts from Arch's pkgstats (https://pkgstats.archlinux.de, the number
+its package pages show), which counts every installed package, AUR and
+[cachyos] ones too, chosen or pulled in. A package that other packages
+depend on is on every computer that has one of them, so the share of its
+most common dependent (from the core, extra, multilib and cachyos sync
+databases) is taken off: Deno is on half of all computers because yt-dlp
+needs it, GDB because debugedit does. What is left is kept to at least a
+twentieth of the raw share, so such a tool still ranks among its peers.
+
+The window lists the apps under each heading most popular first, and a
+search puts the more popular of two equally good matches first (D-70). The
+number orders apps; it is never a reason an app is listed. Run it now and
+then and commit the result (docs/maintenance.md, item 9).
+"""
+
+import datetime
+import io
+import json
+import os
+import re
+import sys
+import tarfile
+import time
+import urllib.error
+import urllib.request
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+CATALOG = os.path.join(ROOT, 'default', 'karchy', 'quick-install.json')
+STATS = 'https://pkgstats.archlinux.de/api/packages?limit={limit}&offset={offset}&startMonth={start}&endMonth={end}'
+REPOS = (
+    'https://geo.mirror.pkgbuild.com/core/os/x86_64/core.db',
+    'https://geo.mirror.pkgbuild.com/extra/os/x86_64/extra.db',
+    'https://geo.mirror.pkgbuild.com/multilib/os/x86_64/multilib.db',
+    'https://mirror.cachyos.org/repo/x86_64/cachyos/cachyos.db',
+)
+UA = {'User-Agent': 'karchy-catalog-popularity'}
+FLOOR = 0.05
+
+
+def months():
+    """The last twelve whole months, as pkgstats' YYYYMM."""
+    today = datetime.date.today()
+    end = today.year * 12 + today.month - 2  # the month before this one, 0-based
+    start = end - 11
+    return (f'{start // 12}{start % 12 + 1:02d}', f'{end // 12}{end % 12 + 1:02d}')
+
+
+def fetch(url):
+    for attempt in range(4):
+        try:
+            with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+                return r.read()
+        except (urllib.error.URLError, TimeoutError):
+            if attempt == 3:
+                raise
+            time.sleep(2 ** attempt)
+
+
+def shares(start, end):
+    """{package: percent} for every package pkgstats knows."""
+    out, offset, limit = {}, 0, 10000
+    while True:
+        page = json.loads(fetch(STATS.format(limit=limit, offset=offset, start=start, end=end)))
+        for p in page['packagePopularities']:
+            out[p['name']] = float(p['popularity'] or 0)
+        offset += limit
+        print(f'\rpkgstats: {len(out)}/{page["total"]}', end='', file=sys.stderr)
+        if offset >= page['total'] or not page['packagePopularities']:
+            break
+    print(file=sys.stderr)
+    return out
+
+
+def dependents():
+    """({name: packages that depend on it}, {package: names it provides})."""
+    out, provided = {}, {}
+    for url in REPOS:
+        with tarfile.open(fileobj=io.BytesIO(fetch(url))) as tar:
+            for m in tar.getmembers():
+                if not m.name.endswith('/desc'):
+                    continue
+                text = tar.extractfile(m).read().decode('utf-8', 'replace')
+                sections = dict(re.findall(r'%([A-Z]+)%\n(.*?)(?:\n\n|\Z)', text, re.S))
+                name = sections.get('NAME', '').strip()
+                for dep in sections.get('DEPENDS', '').split():
+                    out.setdefault(re.split(r'[<>=:]', dep)[0], set()).add(name)
+                provided.setdefault(name, set()).update(
+                    re.split(r'[<>=:]', p)[0] for p in sections.get('PROVIDES', '').split())
+    return out, provided
+
+
+def rounded(value):
+    """Two significant figures: enough to order apps, little churn between runs."""
+    if value <= 0:
+        return 0
+    return float(f'{value:.2g}')
+
+
+def main():
+    with open(CATALOG, encoding='utf-8') as f:
+        catalog = json.load(f)
+    apps = catalog['apps']
+    if '--check' in sys.argv[1:]:
+        missing = [a['id'] for a in apps if not isinstance(a.get('popularity'), (int, float))]
+        for m in missing:
+            print(f'{m}: no popularity (run tools/catalog-popularity)', file=sys.stderr)
+        return 1 if missing else 0
+    start, end = months()
+    share = shares(start, end)
+    needed_by, provided = dependents()
+    for a in apps:
+        main_pkg = a['packages'][0]
+        raw = share.get(main_pkg, 0.0)
+        # The entry's own packages don't count: lib32-gamemode needs gamemode
+        # because the entry installs both.
+        own = set(a['packages'])
+        parents = set()
+        for name in {main_pkg} | provided.get(main_pkg, set()):
+            parents |= needed_by.get(name, set())
+        parents -= own
+        biggest = max((share.get(p, 0.0) for p in parents), default=0.0)
+        a['popularity'] = rounded(max(raw - biggest, raw * FLOOR))
+    with open(CATALOG, 'w', encoding='utf-8') as f:
+        f.write(json.dumps(catalog, indent=2, ensure_ascii=False) + '\n')
+    print(f'popularity from pkgstats, {start} to {end}, for {len(apps)} entries')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

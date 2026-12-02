@@ -19,8 +19,12 @@
 // A word found in the text (2.5) ranks above letters in order (2) because
 // that is what people type when they don't know the name: "dj" is Mixxx,
 // not Deja Dup. Within a tier, letters on word starts and in runs rank
-// higher, then the shorter name, then the name alphabetically. Case is
-// ignored; spaces in the query are ignored for the letters-in-order tiers.
+// higher, then the more popular app, then the shorter name, then the name
+// alphabetically. Case is ignored; spaces in the query are ignored for the
+// letters-in-order tiers.
+// Between matches equally good, the app more people use comes first
+// (`popularity`, tools/catalog-popularity): "browser" is Firefox and
+// Chromium before Lynx, "music" Spotify before cmus.
 
 function lower(value) {
   return String(value || "").toLowerCase()
@@ -212,6 +216,9 @@ function search(apps, query) {
   found.sort(function(a, b) {
     if (a.tier !== b.tier) return b.tier - a.tier
     if (a.score !== b.score) return b.score - a.score
+    var pa = Number(a.app.popularity) || 0
+    var pb = Number(b.app.popularity) || 0
+    if (pa !== pb) return pb - pa
     var la = String(a.app.name).length
     var lb = String(b.app.name).length
     if (la !== lb) return la - lb

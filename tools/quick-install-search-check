@@ -123,7 +123,7 @@ check("a word people type finds the apps of that kind, before chance letters", (
   // An exact keyword before a name that only has the word inside it.
   assert.ok(rank("vm", "Virtual machines") < rank("vm", "ScummVM"))
   // A whole word before the start of another: Java before JavaScript.
-  assert.deepEqual(names("java", 2), ["Java", "Java (latest)"])
+  assert.deepEqual(names("java", 2).sort(), ["Java", "Java (latest)"])
   // An abbreviation of the name's words still beats words in descriptions.
   assert.equal(names("kpx", 1)[0], "KeePassXC")
 })
@@ -188,11 +188,31 @@ check("no match is no result", () => {
 const headings = (rows) => rows.map((r) => r.section).filter((s, i, all) => i === 0 || all[i - 1] !== s)
 const together = (rows) => new Set(headings(rows)).size === headings(rows).length
 
-check("a category lists its apps by what they are for, by name under each heading", () => {
+// Most popular first; apps equally popular by name.
+const popularFirst = (list) => list.slice().sort((a, b) =>
+  (b.popularity || 0) - (a.popularity || 0) || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1))
+
+check("every app has a popularity, from tools/catalog-popularity", () => {
+  for (const a of apps) assert.equal(typeof a.popularity, "number", a.id)
+})
+
+check("between matches equally good, the more popular app comes first", () => {
+  const list = [fake("Lynx", { keywords: ["browser"], popularity: 19 }), fake("Zen", { keywords: ["browser"], popularity: 8.7 }),
+    fake("Firefox", { keywords: ["browser"], popularity: 65 }), fake("Floorp", { keywords: ["browser"] })]
+  assert.deepEqual(Search.search(list, "browser").map((r) => r.app.name), ["Firefox", "Lynx", "Zen", "Floorp"])
+  // Popularity never beats a better match: a name that starts with the query.
+  assert.equal(Search.search(list.concat([fake("Browsh", { popularity: 0.1 })]), "brows")[0].app.name, "Browsh")
+  assert.deepEqual(names("browser", 2), ["Firefox", "Chromium"])
+  assert.ok(rank("music", "Spotify") < rank("music", "cmus"))
+})
+
+check("a category lists its apps by what they are for, most popular first under each heading", () => {
   const ai = Model.rows(catalog, apps, "ai", {}, null)
   assert.deepEqual(headings(ai), ["Coding agents", "Chat apps", "Run models on this computer"])
-  assert.equal(ai[0].app.name, "Amp")
-  assert.ok(ai.findIndex((r) => r.app.id === "pi-coding-agent") < ai.findIndex((r) => r.app.id === "claude-desktop"))
+  const made = { categories: [{ id: "x", name: "X", groups: [{ id: "a", name: "First" }] }] }
+  const list = [fake("Bee", { category: "x", group: "a", popularity: 2 }), fake("Ant", { category: "x", group: "a", popularity: 2 }),
+    fake("Cat", { category: "x", group: "a", popularity: 30 }), fake("Dog", { category: "x", group: "a" })]
+  assert.deepEqual(Model.rows(made, list, "x", {}, null).map((r) => r.app.name), ["Cat", "Bee", "Ant", "Dog"])
   for (const category of catalog.categories) {
     const rows = Model.rows(catalog, apps, category.id, {}, null)
     const own = apps.filter((a) => a.category === category.id)
@@ -202,20 +222,21 @@ check("a category lists its apps by what they are for, by name under each headin
     assert.ok(together(rows), category.id)
     const counts = Model.sectionCounts(rows)
     for (const group of category.groups || []) {
-      const names = rows.filter((r) => r.section === group.name).map((r) => r.app.name.toLowerCase())
-      assert.deepEqual(names, names.slice().sort(), category.id + " › " + group.name)
-      assert.equal(counts[group.name], names.length)
+      const under = rows.filter((r) => r.section === group.name).map((r) => r.app)
+      assert.deepEqual(under.map((a) => a.id), popularFirst(under).map((a) => a.id), category.id + " › " + group.name)
+      assert.equal(counts[group.name], under.length)
     }
   }
 })
 
-check("All, Installed and Picked keep the list's order, under the categories' names", () => {
+check("All, Installed and Picked list the categories in order, most popular first under each name", () => {
   const all = Model.rows(catalog, apps, "all", {}, null)
-  assert.deepEqual(all.map((r) => r.app.id), apps.map((a) => a.id))
+  const expected = catalog.categories.flatMap((c) => popularFirst(apps.filter((a) => a.category === c.id)).map((a) => a.id))
+  assert.deepEqual(all.map((r) => r.app.id), expected)
   assert.deepEqual(headings(all), catalog.categories.map((c) => c.name))
   const installed = Model.rows(catalog, apps, "installed", { vlc: "vlc.desktop", "pi-coding-agent": "", mpv: "mpv.desktop" }, null)
-  assert.deepEqual(installed.map((r) => r.app.name + " under " + r.section),
-    ["mpv under Media & creative", "VLC under Media & creative", "Pi under AI"])
+  const media = popularFirst(apps.filter((a) => a.id === "vlc" || a.id === "mpv")).map((a) => a.name + " under Media & creative")
+  assert.deepEqual(installed.map((r) => r.app.name + " under " + r.section), media.concat(["Pi under AI"]))
   const picked = Model.rows(catalog, apps, "picked", {}, { zed: true, firefox: true })
   assert.deepEqual(picked.map((r) => r.app.name + " under " + r.section), ["Firefox under Browsers", "Zed under Editors & IDEs"])
   assert.deepEqual(Model.sectionCounts(installed), { "Media & creative": 2, AI: 1 })
