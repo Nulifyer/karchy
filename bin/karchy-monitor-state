@@ -6,8 +6,6 @@
 monitors_json=$(hyprctl monitors all -j)
 focused_monitor=$(printf '%s\n' "$monitors_json" | jq -r '[.[] | select(.focused == true)][0].name // ""')
 
-{ karchy-brightness-display --monitor "$focused_monitor" 2>/dev/null; echo; } | head -n 1
-
 printf '%s\n' "$monitors_json" | jq -r '
   def internal: test("^(eDP|LVDS|DSI)-");
   ([.[] | select(.name | internal)][0].name // ""),

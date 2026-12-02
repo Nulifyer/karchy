@@ -43,6 +43,7 @@ Item {
     if (!(max > 0)) return false
     var current = Math.round(100 * readNumber(brightnessFile) / max)
 
+    setProc.monitor = name
     setProc.command = ["brightnessctl", "-q", "-d", device, "set", BrightnessModel.brightnessKeyTarget(action, current) + "%"]
     setProc.running = true
     return true
@@ -88,8 +89,11 @@ Item {
 
   Process {
     id: setProc
+    property string monitor: ""
     onExited: {
       root.showOsd()
+      // An open display panel or Settings › Displays shows the new level.
+      DisplayBrightness.changedElsewhere(setProc.monitor)
       if (!deviceProc.running) deviceProc.running = true
     }
   }

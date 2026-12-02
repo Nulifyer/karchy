@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Services.UPower
 import qs.Ui
@@ -16,10 +17,15 @@ Panel {
 
   // manageIpc: false so this panel can own the single IpcHandler the target
   // permits — needed for the brightness + state methods below.
-  property int brightnessPercent: 0
-  property int pendingBrightnessPercent: 0
-  property bool brightnessSetQueued: false
-  property bool brightnessAvailable: false
+
+  // The brightness of this bar's display, the same one Settings › Displays
+  // shows (DisplayBrightness).
+  readonly property string screenName: panel.screen ? String(panel.screen.name || "") : ""
+  readonly property var brightness: DisplayBrightness.of(root.screenName)
+  readonly property int brightnessPercent: brightness ? brightness.level : 0
+  readonly property bool brightnessAvailable: brightness ? brightness.available : false
+  // The display whose brightness the panel is reading while open.
+  property var brightnessWatched: null
   property string internalMonitor: ""
   property string externalMonitor: ""
   property string focusedMonitor: ""
@@ -253,10 +259,13 @@ Panel {
       flick.contentY = bottom + margin - flick.height
   }
 
+  // The focused display's, as the brightness keys.
   function brightnessIpc(percent) {
-    var value = Number(percent)
-    root.setBrightness(value)
-    return "got " + root.pendingBrightnessPercent
+    var focused = Hyprland.focusedMonitor
+    var channel = DisplayBrightness.of(focused ? focused.name : root.screenName)
+    if (!channel) return "got 0"
+    channel.set(Number(percent))
+    return "got " + channel.level
   }
 
   function stateIpc() {
@@ -287,23 +296,17 @@ Panel {
   }
 
   function setBrightness(value) {
-    var percent = Model.clampBrightness(value)
-    root.brightnessPercent = percent
-    root.pendingBrightnessPercent = percent
-
-    if (setBrightnessProc.running) {
-      root.brightnessSetQueued = true
-      return
-    }
-
-    root.brightnessSetQueued = false
-    setBrightnessProc.command = ["karchy-brightness-display", "--no-osd", "--monitor", root.focusedMonitor, percent + "%"]
-    setBrightnessProc.running = true
+    if (root.brightness) root.brightness.set(Model.clampBrightness(value))
   }
 
-  function previewBrightness(value) {
-    root.brightnessPercent = Model.clampBrightness(value)
-    brightnessDebounce.restart()
+  // Reads the level while the panel is open, and again every few seconds for
+  // a change made elsewhere.
+  function watchBrightness() {
+    var wanted = root.opened ? root.brightness : null
+    if (wanted === root.brightnessWatched) return
+    if (root.brightnessWatched) root.brightnessWatched.unwatch("monitor-panel")
+    root.brightnessWatched = wanted
+    if (wanted) wanted.watch("monitor-panel")
   }
 
   function showBrightnessOsd(percent) {
@@ -410,12 +413,19 @@ Panel {
   implicitWidth: button.implicitWidth
   implicitHeight: button.implicitHeight
 
-  Component.onCompleted: refresh()
+  Component.onCompleted: {
+    refresh()
+    // Known before the panel first opens, so it opens on the slider.
+    if (root.brightness) root.brightness.read()
+  }
+  Component.onDestruction: if (root.brightnessWatched) root.brightnessWatched.unwatch("monitor-panel")
+  onBrightnessChanged: watchBrightness()
 
   // KeyboardPanel primes focus at open-time, so SUPER-bound IPC summons land
   // with j/k ready to navigate. Keep a default landing point, but don't paint
   // the cursor until hover or the first navigation key.
   onOpenedChanged: {
+    watchBrightness()
     if (opened) {
       refresh()
       if (brightnessAvailable) {
@@ -436,7 +446,7 @@ Panel {
 
   // Only poll while the panel is open; the bar glyph tracks monitor count via
   // Quickshell.screens, and open-time refresh + Component.onCompleted cover the
-  // rest. External brightness changes are reflected whenever the panel is open.
+  // rest. The brightness is DisplayBrightness's, read while the panel watches.
   Timer {
     interval: 5000
     running: root.opened
@@ -451,16 +461,13 @@ Panel {
       waitForEnd: true
       onStreamFinished: {
         var lines = String(text || "").split("\n")
-        var brightness = String(lines[0] || "").trim()
-        root.brightnessAvailable = brightness !== "unavailable" && brightness !== ""
-        root.brightnessPercent = root.brightnessAvailable ? Math.max(0, Math.min(100, parseInt(brightness, 10))) : 0
-        root.internalMonitor = String(lines[1] || "").trim()
-        root.externalMonitor = String(lines[2] || "").trim()
-        root.internalEnabled = String(lines[3] || "").trim() !== ""
-        root.mirrorEnabled = String(lines[4] || "").trim() === root.externalMonitor && root.externalMonitor !== ""
-        root.focusedMonitor = String(lines[5] || "").trim()
-        root.monitorScale = root.normalizeScale(String(lines[6] || "").trim())
-        root.updateDisplays(String(lines[7] || "[]").trim())
+        root.internalMonitor = String(lines[0] || "").trim()
+        root.externalMonitor = String(lines[1] || "").trim()
+        root.internalEnabled = String(lines[2] || "").trim() !== ""
+        root.mirrorEnabled = String(lines[3] || "").trim() === root.externalMonitor && root.externalMonitor !== ""
+        root.focusedMonitor = String(lines[4] || "").trim()
+        root.monitorScale = root.normalizeScale(String(lines[5] || "").trim())
+        root.updateDisplays(String(lines[6] || "[]").trim())
       }
     }
   }
@@ -477,31 +484,6 @@ Panel {
     id: nightLightSetProc
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.updateNightLight(text) }
     onExited: function(exitCode) { if (exitCode !== 0) nightLightStatusProc.running = true }
-  }
-
-  Timer {
-    id: brightnessDebounce
-    interval: 180
-    repeat: false
-    onTriggered: root.setBrightness(root.brightnessPercent)
-  }
-
-  Process {
-    id: setBrightnessProc
-    stdout: StdioCollector { waitForEnd: true }
-    // Do NOT call refresh() after a brightness set completes. The local
-    // brightnessPercent we just wrote is authoritative; re-reading via
-    // `karchy-brightness-display` races the hardware/driver and can
-    // return an empty string, which the parser then coerces to 0 —
-    // visible as a "bounce to zero" after h/l keypresses. External
-    // brightness changes are still picked up by the 5s periodic refresh,
-    // the open-time refresh, and Component.onCompleted.
-    onRunningChanged: {
-      if (running) return
-      if (root.brightnessSetQueued) {
-        root.setBrightness(root.pendingBrightnessPercent)
-      }
-    }
   }
 
   Process {
@@ -670,11 +652,9 @@ Panel {
                 step: 1
                 value: root.brightnessPercent
                 integer: true
-                onMoved: function(v) { root.previewBrightness(v) }
-                onReleased: function(v) {
-                  brightnessDebounce.stop()
-                  root.setBrightness(v)
-                }
+                // Applied while dragged, as the display takes it.
+                onMoved: function(v) { root.setBrightness(v) }
+                onReleased: function(v) { root.setBrightness(v) }
               }
 
               HoverHandler {
