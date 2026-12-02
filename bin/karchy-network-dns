@@ -12,7 +12,7 @@
 # drops when the connection goes down.
 #
 # With karchy's VPN on (Auto or On) and needed on this network, the VPN's DNS
-# answers every name (D-232): its profile carries a DNS server with "~." and a
+# answers every name (D-234): its profile carries a DNS server with "~." and a
 # negative dns-priority, so NetworkManager hides the link's own DNS while the
 # tunnel is up. Until it is up, the kill switch lets only encrypted DNS out,
 # so the link gets karchy's encrypted servers at once, with no connectivity

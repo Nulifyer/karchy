@@ -199,7 +199,7 @@ look. `no-handshake`: nothing came back.
   the connection is used directly as soon as it finishes. The policy asks
   NetworkManager to start the tunnel and doesn't wait for it, so the next
   change is handled at once.
-- karchy's DNS follows the policy's decision (D-232). Where the tunnel is
+- karchy's DNS follows the policy's decision (D-234). Where the tunnel is
   needed, `karchy-network-dns` takes the policy's answer about trust
   (`/run/karchy-vpn/trust`) instead of judging the network again, and puts
   karchy's encrypted DNS servers on the Wi-Fi or Ethernet link at once

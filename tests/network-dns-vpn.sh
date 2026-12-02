@@ -1,5 +1,5 @@
 #!/bin/bash
-# karchy's DNS beside karchy's VPN (D-68, D-232): bin/karchy-network-dns and
+# karchy's DNS beside karchy's VPN (D-68, D-234): bin/karchy-network-dns and
 # its dispatcher hook 95-karchy-dns. Usage: tests/network-dns-vpn.sh
 #  - without the VPN: karchy's DNS on an untrusted network once it is online
 #  - with the VPN needed on an untrusted network: the encrypted servers go on

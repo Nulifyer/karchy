@@ -150,11 +150,11 @@ read_trust() {
     net_trusted=${line%%$'\t'*} net_trust=${line#*$'\t'}
   fi
   [[ $net_trusted == true ]] || net_trusted=false
-  # karchy-network-dns reads this answer too (D-232).
+  # karchy-network-dns reads this answer too (D-234).
   nv_write_atomic "$NV_RUN/trust" "$(printf '%s\t%s\t%s\t%s' "$net_device" "$net_path" "$net_trusted" "$net_trust")"
 }
 
-# karchy's DNS follows this decision (D-232): with the tunnel needed on an
+# karchy's DNS follows this decision (D-234): with the tunnel needed on an
 # untrusted network the VPN's DNS answers every name, and karchy-network-dns
 # puts its encrypted servers on the link for the time before the tunnel is up
 # (the kill switch lets only those out, and the tunnel's server is found by
