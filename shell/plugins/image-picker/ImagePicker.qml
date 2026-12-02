@@ -133,7 +133,7 @@ Item {
 
   function currentLabel() {
     var path = currentPath()
-    if (!path) return filterText ? Commons.I18n.t("common.noMatches") : ""
+    if (!path) return filterText ? Commons.I18n.t("common.noMatchesFor").arg(filterText) : ""
 
     return labelForPath(path)
   }
@@ -846,9 +846,11 @@ Item {
           elide: Text.ElideRight
         }
 
+        // What is typed, under the match it picked. With no match the label
+        // above already quotes it.
         Text {
           textFormat: Text.PlainText
-          visible: root.filterable && root.filterText
+          visible: root.filterable && root.filterText !== "" && (!root.showLabels || root.currentPath() !== "")
           anchors.top: selectedLabel.bottom
           anchors.topMargin: Style.space(8)
           anchors.horizontalCenter: carousel.horizontalCenter
