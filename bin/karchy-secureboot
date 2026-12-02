@@ -205,7 +205,6 @@ case "${1:-}" in
       # the two apart and says what to do.
       karchy-notifications-wait || exit 0
       karchy-notification-send -g security.secureboot -t 0 "Secure Boot is off" \
-        "karchy secureboot setup says how to turn it on again." \
         --action "Show how" karchy-launch-floating-terminal-with-presentation karchy-secureboot setup
     fi
     ;;
