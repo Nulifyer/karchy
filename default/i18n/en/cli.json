@@ -39,7 +39,7 @@
   "agents.switchedBody": "New %1 sessions now use %2 (%3%).\nRunning sessions stay on %4.",
   "airplane.noRadios": "No radios to turn off",
   "airplane.off": "Airplane mode off",
-  "airplane.offHardware": "Airplane mode off. Wi-Fi stays off with the hardware switch",
+  "airplane.offHardware": "Wi-Fi switch is off",
   "airplane.on": "Airplane mode on",
   "animations.disabled": "Animations disabled",
   "animations.enabled": "Animations enabled",
