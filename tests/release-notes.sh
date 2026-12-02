@@ -1,8 +1,7 @@
 #!/bin/bash
-# tools/release-notes on a made-up history of releases, a fast-fix tag and an
-# old release candidate's tag: which release the notes start from, New and
-# Fixed from feat and fix subjects, area names, a fast fix the previous
-# release already carries left out, overrides, unfinished wording kept off
+# tools/release-notes on a made-up history of releases and an old release
+# candidate's tag: which release the notes start from, New and Fixed from
+# feat and fix subjects, area names, overrides, unfinished wording kept off
 # the page, and the Full Changelog link.
 # Usage: tests/release-notes.sh [repo root]
 set -uo pipefail
@@ -52,13 +51,10 @@ check "the first release covers the whole history" "$out" "## New
 "$tool" v0.1.1-rc.1 >/dev/null 2>&1
 check "an rc tag is no release" "$?" 2
 
-# A fast fix on top of v0.1.1, while main goes on.
-fix=$(change "fix(network): a trusted network is used at once")
+# A patch, then a minor release.
+change "fix(network): a trusted network is used at once" >/dev/null
+git tag -a v0.1.2 -m patch
 change "feat(files): Files opens archives" >/dev/null
-git checkout -q -b fast v0.1.1
-git cherry-pick -x "$fix" >/dev/null
-git tag -a v0.1.2 -m fast
-git checkout -q main
 change "fix(power): the dimmed level stays" >/dev/null
 git tag -a v0.2.0 -m minor
 
@@ -67,7 +63,7 @@ check "a patch lists its fix" "$out" "## Fixed
 
 - Network: a trusted network is used at once"
 out=$("$tool" v0.2.0 2>/dev/null)
-check "the next release starts at the patch and leaves out the fix it carries" "$out" "## New
+check "the next release starts at the patch" "$out" "## New
 
 - Files: Files opens archives
 

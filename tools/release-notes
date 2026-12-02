@@ -16,10 +16,9 @@
 #
 # New: the feat subjects. Fixed: the fix subjects. The scope becomes the area's
 # name (quick-install: Quick install). Other types (docs, test, build,
-# refactor, chore, ci) are left out. Commits whose change the previous release already
-# carries (a fast fix cherry-picked onto it) are left out. A line that still
-# has unfinished wording (tools/commit-subjects --wording) is left out too,
-# and named on stderr: the notes never ship it.
+# refactor, chore, ci) are left out. A line that still has unfinished
+# wording (tools/commit-subjects --wording) is left out too, and named on
+# stderr: the notes never ship it.
 
 set -euo pipefail
 
@@ -88,7 +87,7 @@ area() {
 
 new=() fixed=()
 if [[ -n $previous ]]; then
-  range=(--cherry-pick --right-only "$previous...$tag")
+  range=("$previous..$tag")
 else
   range=("$tag")
 fi
