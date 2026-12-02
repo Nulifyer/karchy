@@ -7,7 +7,7 @@ import qs.Ui
 
 // Settings › Network › Saved networks: the one in use first, then the rest
 // by name. A row opens in place with everything about that network; one row
-// is open at a time. "Join hidden network…" follows the list.
+// is open at a time. "Join hidden network…" is at the end of the heading.
 ColumnLayout {
   id: root
   Layout.fillWidth: true
@@ -42,7 +42,22 @@ ColumnLayout {
     }
   }
 
-  SettingsHeader { text: "Saved networks" }
+  // Join hidden network… at the end of the heading, as Windows' "Add
+  // network" beside its known networks.
+  SettingsHeader {
+    text: "Saved networks"
+    trailing: Button {
+      id: joinButton
+      enabled: !root.joining
+      focusable: true
+      bordered: true
+      text: "Join hidden network…"
+      onClicked: {
+        root.joining = true
+        Qt.callLater(function() { joinName.forceActiveFocus() })
+      }
+    }
+  }
 
   EmptyState {
     visible: root.page && root.page.profilesLoaded && root.profiles.length === 0
@@ -68,18 +83,6 @@ ColumnLayout {
     }
     // A forgotten network's row is gone: the keyboard goes to the first row.
     onCountChanged: if (root.refocus) { root.refocus = false; Qt.callLater(root.focusFirst) }
-  }
-
-  Button {
-    id: joinButton
-    visible: !root.joining
-    focusable: true
-    bordered: true
-    text: "Join hidden network…"
-    onClicked: {
-      root.joining = true
-      Qt.callLater(function() { joinName.forceActiveFocus() })
-    }
   }
 
   // A network that doesn't announce its name: its name, its security and

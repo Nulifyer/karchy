@@ -261,7 +261,19 @@ ColumnLayout {
   NetworkAction { id: importAct }
   NetworkAction { id: setupAct; polkit: true }
 
-  SettingsHeader { text: "VPN" }
+  // Import at the end of the heading, as a list's "add" is everywhere.
+  SettingsHeader {
+    text: "VPN"
+    trailing: Button {
+      id: importButton
+      focusable: true
+      bordered: true
+      text: "Import WireGuard file…"
+      // Not while the file is being chosen: that waits for the person.
+      busy: importAct.running
+      onClicked: root.importFile()
+    }
+  }
 
   // ---- with the VPN package ----
   GridLayout {
@@ -293,14 +305,14 @@ ColumnLayout {
     onDismissed: modeAct.error = ""
   }
 
-  // Not set up yet: with a profile to use, one action sets it up; with none,
-  // the next step is the import below.
+  // Not set up: with a profile to use, one action sets it up; with none, the
+  // next step is the import in the heading.
   Text {
     visible: root.packaged && !root.info.configured && root.wireguardProfiles.length === 0
     Layout.fillWidth: true
     wrapMode: Text.Wrap
     textFormat: Text.PlainText
-    text: "Not set up yet. Import the WireGuard file from your VPN provider."
+    text: "To use a VPN, import the WireGuard file from your VPN provider."
     color: Commons.Color.textSecondary
     font.family: Style.font.family
     font.pixelSize: Style.font.body
@@ -483,16 +495,6 @@ ColumnLayout {
     details: removeAct.error
     dismissible: true
     onDismissed: removeAct.error = ""
-  }
-
-  Button {
-    id: importButton
-    focusable: true
-    bordered: true
-    text: "Import WireGuard file…"
-    // Not while the file is being chosen: that waits for the person.
-    busy: importAct.running
-    onClicked: root.importFile()
   }
 
   InlineMessage {

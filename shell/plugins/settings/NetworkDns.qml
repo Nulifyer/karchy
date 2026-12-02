@@ -254,23 +254,36 @@ ColumnLayout {
     }
   }
 
-  // Each connection's DNS right now.
-  ColumnLayout {
+  // Each connection's DNS right now, as a row of the form: the label in the
+  // label column, a line for each connection in the control column.
+  GridLayout {
     visible: root.linkRows.length > 0
     Layout.fillWidth: true
-    spacing: Style.spacing.sm
+    columns: root.wide ? 2 : 1
+    columnSpacing: Style.spacing.xxl
+    rowSpacing: Style.spacing.sm
 
-    Text {
-      textFormat: Text.PlainText
-      text: "In use now"
-      color: Commons.Color.foreground
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-    }
-    KeyValueGrid {
+    SettingsLabel { text: "In use now"; Layout.alignment: Qt.AlignTop }
+    ColumnLayout {
       Layout.fillWidth: true
-      valueColumn: Style.spacing.formControlColumn
-      rows: root.linkRows
+      Layout.minimumHeight: Style.spacing.controlHeight
+      spacing: Style.spacing.xs
+
+      Repeater {
+        model: root.linkRows
+        Text {
+          required property var modelData
+          Layout.fillWidth: true
+          Layout.minimumHeight: root.linkRows.length === 1 ? Style.spacing.controlHeight : 0
+          verticalAlignment: Text.AlignVCenter
+          textFormat: Text.PlainText
+          text: modelData.value + ", on " + modelData.label
+          color: modelData.color !== undefined ? modelData.color : Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+          wrapMode: Text.Wrap
+        }
+      }
     }
   }
 }
