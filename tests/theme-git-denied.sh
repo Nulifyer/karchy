@@ -43,7 +43,7 @@ for tpl in "$root"/default/themed/*.tpl; do
   [[ $decided != undecided ]] || echo "FAIL: $name is a new template: deny it in karchy-theme-set or list it here as colour only"
   check "$name is denied or colour only" "$([[ $decided != undecided ]] && echo yes)" "yes"
 done
-for name in vesktop.css obsidian.css vscode.json kitty.conf neovim.lua hyprland.lua; do
+for name in vesktop.css obsidian.css vscode.json kitty.conf neovim.lua hyprland.lua hyprtoolkit.conf; do
   check "$name is denied" "$(is_denied_installed_file "$name" && echo denied)" "denied"
 done
 
