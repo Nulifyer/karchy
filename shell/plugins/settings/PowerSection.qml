@@ -12,7 +12,7 @@ import qs.Ui
 // through karchy-settings-power.
 //
 // The words and the grouping are the ones people know from Windows Settings ›
-// System › Power & battery (D-177): "Power mode", "Screen and sleep" with
+// System › Power & battery (D-177, D-248): "Power", "Screen & sleep" with
 // "Turn my screen off after" and "Make my device sleep after", the lid and
 // the power button together, "Critical battery level" and "Critical battery
 // action"; macOS, GNOME and KDE for what Windows has no row for (the
@@ -512,14 +512,14 @@ ColumnLayout {
     // Both columns of a laptop, for a setting with one value.
     readonly property int bothSources: root.wide ? (root.battery ? 2 : 1) : table.columns
 
-    // ---------- Power mode, and the brightness that goes with a source ----------
-    // The first group has no name of its own: its first row is "Power
-    // mode", as the group is called in Windows and GNOME. Only the two
-    // sources are named, where there are two.
+    // ---------- Power: the power mode, and the brightness that goes with a source ----------
+    // "Power", as Windows 11 heads the group of Power & battery that holds
+    // the power mode (D-248).
     GroupRule { visible: table.modeGroup; Layout.topMargin: Style.spacing.lg }
-    Item { visible: table.modeGroup && root.battery && root.wide; implicitWidth: 1; implicitHeight: 1 }
+    GroupName { visible: table.modeGroup; text: "Power" }
     SourceHeading { visible: table.modeGroup && root.battery; text: "On battery" }
     SourceHeading { visible: table.modeGroup && root.battery; text: "Plugged in" }
+    NoHeading { visible: table.modeGroup && !root.battery && root.wide }
 
     RowLabel { visible: root.profiles.length > 0; text: "Power mode" }
     PowerChoice { visible: root.profiles.length > 0 && root.battery; page: root; setting: "profile.battery"; choices: root.profileChoices; nameFor: root.profileName }
@@ -544,9 +544,9 @@ ColumnLayout {
       text: root.profileNote
     }
 
-    // ---------- Screen and sleep: screensaver, screen, lock, sleep, hibernation ----------
+    // ---------- Screen & sleep: screensaver, screen, lock, sleep, hibernation ----------
     GroupRule { Layout.topMargin: table.modeGroup ? Style.spacing.xxl + Style.spacing.lg - table.rowSpacing : Style.spacing.lg }
-    GroupName { text: "Screen and sleep" }
+    GroupName { text: "Screen & sleep" }
     SourceHeading { text: "On battery" }
     SourceHeading { text: "Plugged in" }
     NoHeading {}
