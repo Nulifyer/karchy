@@ -475,14 +475,14 @@
   "notifications.yesterday": "yesterday",
   "password.enter": "Enter your password",
   "password.wrong": "Wrong password. Try again.",
-  "polkit.authenticationNeeded": "Authentication is needed…",
+  "polkit.authenticationNeeded": "Authentication required",
   "polkit.authorizeRunning": "Authorize running '%1'",
   "polkit.chooseAdministrator": "To continue, choose an administrator and enter their password.",
   "polkit.passwordFor": "Password for %1",
   "polkit.touchFingerprint": "Touch the fingerprint reader",
   "polkit.waiting": {
-    "one": "%1 more request is waiting",
-    "other": "%1 more requests are waiting"
+    "one": "%1 more waiting",
+    "other": "%1 more waiting"
   },
   "prompts.confirmPassword": "Confirm the password",
   "prompts.newPassword": "Choose a password",
