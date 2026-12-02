@@ -1,17 +1,22 @@
 #!/bin/bash
 # "Set time zone automatically" (D-219): the root helper
-# system/datetime/auto-timezone, karchy-settings-datetime's side of it, and
-# the NetworkManager dispatcher hook. Usage: tests/auto-timezone.sh
+# system/datetime/auto-timezone, karchy-settings-datetime's side of it, the
+# NetworkManager dispatcher hook, and the Wi-Fi country that follows it but
+# not a VPN (D-232: system/wifi/wifi-regdomain, karchy-network-country).
+# Usage: tests/auto-timezone.sh
 #
 # Runs as an ordinary user and changes nothing on the machine: everything
 # happens in a user namespace where this user plays root, with a made-up
-# /etc/karchy and /run, the checkout's helper in /usr/lib/karchy, and made-up
-# programs over the ones that reach the network or the system:
+# /etc/karchy, /run and /var/lib, the checkout's helpers in /usr/lib/karchy,
+# and made-up programs over the ones that reach the network or the system:
 #   tzupdate     prints what /run/t/answer holds (nothing: no answer) and
 #                records how it was run
 #   setpriv      runs the command as it is (this user is root here)
 #   timedatectl  the time zone is the file /run/t/zone; `set-timezone` writes it
-#   systemctl, karchy-shell, karchy-bar
+#   nmcli        the connectivity is /run/t/connectivity, the types of the
+#                active connections /run/t/active
+#   iw           `reg set` is recorded, `reg get` answers /run/t/reg
+#   systemctl, karchy-shell, karchy-bar, logger
 #                recorded, answer nothing
 #   pkexec       runs the helper as it is
 # shellcheck disable=SC2016 # the quoted scripts are for the inner shells
@@ -25,12 +30,24 @@ sandbox=$(mktemp -d)
 trap 'chmod -R u+rwx "$sandbox" 2>/dev/null; rm -rf "$sandbox"' EXIT
 mkdir -p "$sandbox"/{etc.up,etc.work,bin.up,bin.work,lib.up/karchy,lib.work}
 install -m755 "$root/system/datetime/auto-timezone" "$sandbox/lib.up/karchy/auto-timezone"
+install -m755 "$root/system/wifi/wifi-regdomain" "$sandbox/lib.up/karchy/wifi-regdomain"
 install -m755 "$root/system/NetworkManager/dispatcher.d/92-karchy-auto-timezone" "$sandbox/hook"
 
 stub() { cat >"$sandbox/bin.up/$1" && chmod 755 "$sandbox/bin.up/$1"; }
 stub nmcli <<'STUB'
 #!/bin/bash
 [[ "$*" == "-t -f CONNECTIVITY general" ]] && cat /run/t/connectivity 2>/dev/null
+[[ "$*" == "-t -f TYPE connection show --active" ]] && cat /run/t/active 2>/dev/null
+exit 0
+STUB
+stub iw <<'STUB'
+#!/bin/bash
+[[ $1 == reg && $2 == set ]] && echo "iw reg set $3" >>/run/t/log
+[[ $1 == reg && $2 == get ]] && printf 'global\ncountry %s: DFS-ETSI\n' "$(cat /run/t/reg 2>/dev/null || echo 00)"
+exit 0
+STUB
+stub logger <<'STUB'
+#!/bin/bash
 exit 0
 STUB
 stub tzupdate <<'STUB'
@@ -80,7 +97,7 @@ inside='
   mount -t overlay overlay -o "lowerdir=/etc,upperdir=$sandbox/etc.up,workdir=$sandbox/etc.work" /etc &&
     mount -t overlay overlay -o "lowerdir=/usr/bin,upperdir=$sandbox/bin.up,workdir=$sandbox/bin.work" /usr/bin &&
     mount -t overlay overlay -o "lowerdir=/usr/lib,upperdir=$sandbox/lib.up,workdir=$sandbox/lib.work" /usr/lib &&
-    mount -t tmpfs tmpfs /run || exit 90
+    mount -t tmpfs tmpfs /run && mount -t tmpfs tmpfs /var/lib || exit 90
   mkdir -p /run/t
   rm -rf /etc/karchy
   checkout=$1; shift
@@ -166,6 +183,50 @@ rm $t/refuse
 $helper update
 is "the next lookup puts it right" "$(zone) $(cat /run/karchy/auto-timezone)" "Europe/Lisbon ok Europe/Lisbon"
 
+# The Wi-Fi country (D-232) follows the place the last lookup without a VPN
+# found; through a VPN the time zone is the server's and the country stays.
+wifi() { clear_log; /usr/lib/karchy/wifi-regdomain >/dev/null 2>&1; log; }
+kept() { cat /var/lib/karchy/auto-timezone-local; }
+country() { karchy-network-country status --json | jq -r '.timezone.code'; }
+printf '802-11-wireless\n' >$t/active
+is "the place the Wi-Fi country follows" "$(kept)" "Europe/Lisbon"
+is "...its mode" "$(stat -c %a /var/lib/karchy/auto-timezone-local)" "644"
+is "wifi-regdomain sets that place's country" "$(wifi)" "iw reg set PT;"
+printf '802-11-wireless\nwireguard\n' >$t/active
+echo America/New_York >$t/answer
+clear_log
+$helper update
+is "through a VPN the time zone is the server's" "$(zone)" "America/New_York"
+is "...the Wi-Fi country's place stays" "$(kept)" "Europe/Lisbon"
+is "...the country is applied again, unchanged" "$(log | grep -o 'systemctl start --no-block karchy-wifi-regdomain.service;')" "systemctl start --no-block karchy-wifi-regdomain.service;"
+is "...and wifi-regdomain keeps it" "$(wifi)" "iw reg set PT;"
+is "...as Settings › Network shows it" "$(country)" "PT"
+printf '802-11-wireless\nvpn\n' >$t/active
+echo Asia/Tokyo >$t/answer
+$helper update
+is "another kind of VPN: the time zone moves" "$(zone)" "Asia/Tokyo"
+is "...the Wi-Fi country's place doesn't" "$(kept)" "Europe/Lisbon"
+printf '802-11-wireless\n' >$t/active
+echo Europe/Berlin >$t/answer
+clear_log
+$helper update
+is "the VPN disconnected: the place follows again" "$(zone) $(kept)" "Europe/Berlin Europe/Berlin"
+case "$(log)" in *"systemctl start --no-block karchy-wifi-regdomain.service;"*) ok "...and the country is applied" ;; *) bad "no country after the VPN: $(log)" ;; esac
+is "...as DE" "$(wifi)" "iw reg set DE;"
+is "...as Settings › Network shows it" "$(country)" "DE"
+# A country set in Settings › Network › Advanced comes first.
+echo COUNTRY=FR >/etc/karchy/wifi-country
+is "a country set by hand comes first" "$(wifi)" "iw reg set FR;"
+echo COUNTRY=fr1 >/etc/karchy/wifi-country
+is "...and only a country code reaches iw" "$(wifi)" ""
+rm /etc/karchy/wifi-country
+# A kept place that isn't a time zone counts as none.
+echo ../../../etc/passwd >/var/lib/karchy/auto-timezone-local
+is "a broken kept place: the time zone instead" "$(wifi)" "iw reg set DE;"
+echo Europe/Lisbon >$t/answer
+$helper update
+is "the next lookup keeps the place again" "$(zone) $(kept)" "Europe/Lisbon Europe/Lisbon"
+
 # While on, a time zone isn't chosen by hand.
 datetime timezone Europe/Berlin >/dev/null; is "choosing a time zone is refused while on" "$?" "1"
 is "...with what to do" "$(cat $t/err)" "The time zone is set automatically. To choose one, turn that off: karchy-settings-datetime auto-timezone off"
@@ -209,12 +270,27 @@ rm $t/dismiss
 # zone stays, the hook is silent, and choosing by hand works again.
 clear_log
 is "turning off prints the new status" "$(datetime auto-timezone off | jq -c '[.autoTimezone, .autoTimezoneFailed, .timezone]')" '[false,false,"Europe/Lisbon"]'
-[[ ! -e /etc/karchy/auto-timezone && ! -e /run/karchy/auto-timezone ]] && ok "the choice and the result are gone" || bad "files left after off"
+[[ ! -e /etc/karchy/auto-timezone && ! -e /run/karchy/auto-timezone && ! -e /var/lib/karchy/auto-timezone-local ]] &&
+  ok "the choice, the result and the kept place are gone" || bad "files left after off"
+case "$(log)" in *iw*|*wifi-regdomain*) bad "off changed the Wi-Fi country: $(log)" ;; *) ok "off leaves the Wi-Fi country as it is" ;; esac
 case "$(log)" in *"systemctl stop --no-block karchy-auto-timezone.service;"*) ok "a waiting lookup is called off" ;; *) bad "off: $(log)" ;; esac
 is "hook: silent while off" "$(hook FULL wlan0 up)" ""
 echo Asia/Tokyo >$t/answer
 $helper update
 is "a lookup while off changes nothing" "$(zone)" "Europe/Lisbon"
+echo Europe/Berlin >/var/lib/karchy/auto-timezone-local
+is "while off, the Wi-Fi country follows the time zone" "$(wifi)" "iw reg set PT;"
+rm /var/lib/karchy/auto-timezone-local
+
+# Turned on with a VPN connected: the time zone in force until then is the
+# place the Wi-Fi country stays at.
+printf 'wireguard\n' >$t/active
+$helper on
+is "on through a VPN: the server's time zone" "$(zone)" "Asia/Tokyo"
+is "...the place before it is kept" "$(kept)" "Europe/Lisbon"
+is "...and the Wi-Fi country stays" "$(wifi)" "iw reg set PT;"
+$helper off
+rm $t/active
 
 # What the helper and the command turn away.
 $helper 2>/dev/null; is "no verb" "$?" "64"

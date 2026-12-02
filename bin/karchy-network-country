@@ -31,10 +31,16 @@ override() {
   return 0
 }
 
-# The country the timezone points to, as wifi-regdomain finds it.
+# The country the timezone points to, as wifi-regdomain finds it: while
+# "Set time zone automatically" is on, the time zone its last lookup without
+# a VPN found (D-232).
 from_timezone() {
-  local zone
-  zone=$(timedatectl show -P Timezone 2>/dev/null || true)
+  local zone=""
+  if [[ -e /etc/karchy/auto-timezone && -r /var/lib/karchy/auto-timezone-local ]]; then
+    zone=$(head -n 1 /var/lib/karchy/auto-timezone-local)
+    [[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ && -f /usr/share/zoneinfo/$zone ]] || zone=""
+  fi
+  [[ -n $zone ]] || zone=$(timedatectl show -P Timezone 2>/dev/null || true)
   [[ -n $zone ]] || return 0
   awk -F'\t' -v z="$zone" '!/^#/ && $3 == z { print $1; exit }' /usr/share/zoneinfo/zone.tab 2>/dev/null
 }

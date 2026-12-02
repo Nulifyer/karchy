@@ -15,7 +15,8 @@
 #            the computer started went: "ok <Area/City>", "failed" or nothing.
 #            Needs no root
 #   on       keep the choice and look the time zone up once, now
-#   off      forget the choice; the time zone stays as it is
+#   off      forget the choice; the time zone and the Wi-Fi country stay as
+#            they are
 #   update   look the time zone up and set it, when the choice is on
 #
 # The choice is the file /etc/karchy/auto-timezone: there, it is on. It is
@@ -29,6 +30,15 @@
 # chosen by hand does. Behind a VPN the public address is the VPN server's,
 # so the time zone is the server's. A lookup that gets no answer (no
 # internet, the VPN's kill switch closed) changes nothing.
+#
+# The Wi-Fi country (D-232) follows the time zone of the last lookup made
+# without a VPN, kept in /var/lib/karchy/auto-timezone-local, which
+# /usr/lib/karchy/wifi-regdomain reads instead of the time zone while the
+# choice is on, at each start and when a Wi-Fi device appears. With a VPN
+# connected (an active NetworkManager connection of type vpn or wireguard)
+# the time zone follows the server, but the radio is where the computer is,
+# so the Wi-Fi country stays: the first lookup through a VPN keeps the time
+# zone in force before it as that place.
 #
 # Exit status: 0 done (a lookup without an answer is done too: the result
 # says so); 64 not a request this takes; 77 not root.
@@ -45,9 +55,10 @@
 #   naming a regular file under /usr/share/zoneinfo. Anything else counts as
 #   no answer. The worst a false answer does is set a wrong time zone, which
 #   turning the switch off and choosing one puts right.
-# - Files written: /etc/karchy/auto-timezone (empty) and
-#   /run/karchy/auto-timezone (the last result), fixed names in root-owned
-#   folders, replaced by rename. Only packaged programs are run, from a fixed
+# - Files written: /etc/karchy/auto-timezone (empty),
+#   /run/karchy/auto-timezone (the last result) and
+#   /var/lib/karchy/auto-timezone-local (a checked time zone name), fixed
+#   names in root-owned folders, replaced by rename. Only packaged programs are run, from a fixed
 #   PATH.
 
 set -uo pipefail
@@ -59,6 +70,7 @@ cd / || exit 1
 
 CHOICE=/etc/karchy/auto-timezone
 RESULT=/run/karchy/auto-timezone
+LOCAL=/var/lib/karchy/auto-timezone-local
 ZONEINFO=/usr/share/zoneinfo
 # Seconds tzupdate waits for its services, and the whole lookup's limit.
 ANSWER_WITHIN=5
@@ -73,13 +85,42 @@ need_root() {
   ((EUID == 0)) || fail "This must run as root, through pkexec." 77
 }
 
-record() {
+# write <file> <line>: replace a file's content by rename.
+write() {
   local tmp
-  install -d -m 755 "${RESULT%/*}"
-  tmp=$(mktemp "$RESULT.XXXXXX") || return 0
-  if ! { echo "$1" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$RESULT"; }; then
+  install -d -m 755 "${1%/*}" || return 1
+  tmp=$(mktemp "$1.XXXXXX") || return 1
+  if ! { echo "$2" >"$tmp" && chmod 644 "$tmp" && mv -f "$tmp" "$1"; }; then
     rm -f "$tmp"
+    return 1
   fi
+}
+
+record() {
+  write "$RESULT" "$1" || true
+}
+
+# A name the tz database has.
+valid_zone() {
+  ((${#1} >= 1 && ${#1} <= 64)) || return 1
+  [[ $1 =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || return 1
+  [[ -f $ZONEINFO/$1 ]]
+}
+
+# A VPN is connected: NetworkManager has an active VPN or WireGuard
+# connection (karchy's VPN is one).
+vpn_connected() {
+  nmcli -t -f TYPE connection show --active 2>/dev/null | grep -qxE 'vpn|wireguard'
+}
+
+# keep_local <zone>: the time zone the Wi-Fi country follows. Succeeds when
+# it changed.
+keep_local() {
+  local kept=""
+  valid_zone "$1" || return 1
+  [[ -r $LOCAL ]] && kept=$(head -n 1 "$LOCAL")
+  [[ $kept != "$1" ]] || return 1
+  write "$LOCAL" "$1"
 }
 
 # The time zone of this computer's public address, or nothing.
@@ -87,26 +128,35 @@ lookup() {
   local zone
   zone=$(timeout "$GIVE_UP_AFTER" setpriv --reuid=nobody --regid=nobody --clear-groups --no-new-privs \
     tzupdate --print-only --timeout "$ANSWER_WITHIN" 2>/dev/null </dev/null | head -n 1) || true
-  ((${#zone} >= 1 && ${#zone} <= 64)) || return 1
-  [[ $zone =~ ^[A-Za-z0-9_+-]+(/[A-Za-z0-9_+-]+)*$ ]] || return 1
-  [[ -f $ZONEINFO/$zone ]] || return 1
+  valid_zone "$zone" || return 1
   echo "$zone"
 }
 
 update() {
-  local zone current
+  local zone current country=false
   [[ -e $CHOICE ]] || return 0
   if ! zone=$(lookup); then
     record failed
     return 0
   fi
   current=$(timedatectl show -p Timezone --value 2>/dev/null) || current=""
+  if vpn_connected; then
+    # The VPN server's place: the Wi-Fi country stays where the computer
+    # is, the last place found without a VPN or, before any, the time zone
+    # in force until now.
+    [[ -e $LOCAL ]] || { keep_local "$current" && country=true; }
+  else
+    keep_local "$zone" && country=true
+  fi
   if [[ $zone != "$current" ]]; then
     if ! timedatectl set-timezone -- "$zone" 2>/dev/null; then
       record failed
       return 0
     fi
-    # The Wi-Fi country follows the time zone, as after a change by hand.
+    country=true
+  fi
+  # The Wi-Fi country follows, as after a change by hand.
+  if $country; then
     systemctl start --no-block karchy-wifi-regdomain.service 2>/dev/null || true
   fi
   record "ok $zone"
@@ -131,7 +181,7 @@ case $1 in
     ;;
   off)
     need_root
-    rm -f "$CHOICE" "$RESULT" || fail "The choice couldn't be saved."
+    rm -f "$CHOICE" "$RESULT" "$LOCAL" || fail "The choice couldn't be saved."
     # A lookup a network change has just asked for is called off.
     systemctl stop --no-block karchy-auto-timezone.service 2>/dev/null || true
     ;;

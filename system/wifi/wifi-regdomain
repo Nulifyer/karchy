@@ -24,10 +24,29 @@
 # apply) from the timezone. Without it the kernel stays in the world domain,
 # where 6 GHz is off and many 5 GHz channels are passive-only. Runs when a
 # Wi-Fi device appears and after karchy-menu-timezone. A country in
-# /etc/karchy/wifi-country (COUNTRY=XX) overrides the timezone.
+# /etc/karchy/wifi-country (COUNTRY=XX) overrides the timezone. While "Set
+# time zone automatically" is on (/etc/karchy/auto-timezone), the timezone is
+# the one its last lookup without a VPN found
+# (/var/lib/karchy/auto-timezone-local, D-232): through a VPN the lookup
+# finds the server's place, and the radio is where the computer is.
 
 OVERRIDE=/etc/karchy/wifi-country
+AUTO=/etc/karchy/auto-timezone
+AUTO_LOCAL=/var/lib/karchy/auto-timezone-local
 LOGGER="/usr/bin/logger -t karchy-wifi-regdomain"
+
+# setcountry <XX> <why>: only two capital letters reach iw.
+setcountry() {
+	case "$1" in
+		[A-Z][A-Z]) ;;
+		*)
+			$LOGGER -s "$1 isn't a country code; leaving the regulatory domain alone."
+			exit 0
+			;;
+	esac
+	$LOGGER "Setting the regulatory domain to $1 ($2)."
+	exec /usr/bin/iw reg set "$1"
+}
 
 getcountry() {
 	while read -r c _ z _; do
@@ -41,11 +60,20 @@ getcountry() {
 if [ -f "$OVERRIDE" ]; then
 	COUNTRY=$(sed -n 's/^COUNTRY=//p' "$OVERRIDE" | head -1)
 	if [ -n "$COUNTRY" ]; then
-		exec /usr/bin/iw reg set "$COUNTRY"
+		setcountry "$COUNTRY" "set in $OVERRIDE"
 	fi
 fi
 
-ZONE=$(timedatectl show -P Timezone 2>/dev/null)
+ZONE=""
+if [ -e "$AUTO" ] && [ -r "$AUTO_LOCAL" ]; then
+	ZONE=$(head -n 1 "$AUTO_LOCAL")
+	# A name the tz database has, as the helper wrote it.
+	case "$ZONE" in
+		"" | /* | */ | *//* | *[!A-Za-z0-9_+/-]*) ZONE="" ;;
+	esac
+	[ -n "$ZONE" ] && [ -f "/usr/share/zoneinfo/$ZONE" ] || ZONE=""
+fi
+[ -n "$ZONE" ] || ZONE=$(timedatectl show -P Timezone 2>/dev/null)
 if [ -z "$ZONE" ]; then
 	$LOGGER -s "Could not determine the timezone; leaving the regulatory domain alone."
 	exit 0
@@ -81,5 +109,4 @@ if [ -z "$COUNTRY" ]; then
 	exit 0
 fi
 
-$LOGGER "Setting the regulatory domain to $COUNTRY (timezone $ZONE)."
-exec /usr/bin/iw reg set "$COUNTRY"
+setcountry "$COUNTRY" "timezone $ZONE"

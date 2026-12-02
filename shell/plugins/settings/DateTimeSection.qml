@@ -186,7 +186,7 @@ ColumnLayout {
     SettingRow {
       Layout.columnSpan: root.wide ? 2 : 1
       label: "Set time zone automatically"
-      info: "The time zone is looked up when you turn this on and each time the network changes. With a VPN connected, the location is the VPN server's."
+      info: "The time zone is looked up when you turn this on and each time the network changes. With a VPN connected, the location is the VPN server's. The Wi-Fi country follows the time zone, except one found through a VPN: Wi-Fi follows the rules of where you are."
       checked: root.autoTimezone
       busy: root.busy === "autoTimezone"
       enabled: root.busy === "" || busy

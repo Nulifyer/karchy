@@ -101,8 +101,12 @@ tunnel connects. The network panel's "Sign in to network" runs it for you.
 **The time zone with the VPN.** "Set time zone automatically" (Settings › Date
 & time, off unless you turn it on) finds the time zone from the computer's
 public IP address. With the VPN connected that address is the VPN server's,
-so the time zone is the one where the server is. While the kill switch blocks
-the internet, the lookup gets no answer and the time zone stays as it is.
+so the time zone is the one where the server is. The Wi-Fi country (the
+rules for which channels and power the radio may use) stays where it was,
+because the radio is where you are, not where the server is: it follows the
+last place found without the VPN, also after a restart. While the kill switch
+blocks the internet, the lookup gets no answer and the time zone stays as it
+is.
 
 **Is it healthy?** The network panel's VPN row and Settings › Network › VPN
 show the last handshake, the server and the data received and sent.
