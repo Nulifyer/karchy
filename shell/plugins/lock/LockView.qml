@@ -254,22 +254,39 @@ Item {
       }
     }
 
-    // The crossed-out icon has no meaning to a user who has never seen it — it
-    // is not intuitive that it signals a broken reader — so the words carry the
-    // explanation and the icon only reinforces it.
-    Text {
-      objectName: "fingerprintUnavailableNotice"
-      textFormat: Text.PlainText
+    // Under the field, where nothing else moves when a line comes or goes:
+    // the broken reader, which stays, then Caps Lock while it is on. A
+    // wrong password shows in the field itself.
+    Column {
       anchors.top: inputField.bottom
       anchors.topMargin: 18
       anchors.horizontalCenter: inputField.horizontalCenter
-      visible: root.fingerprintConfigured && root.fingerprintUnavailable
-      text: Commons.I18n.t("lock.fingerprintUnavailable")
-      color: Commons.Color.lock.textError
-      font.family: Style.font.family
-      font.pixelSize: Style.font.heading
-      font.italic: true
-      horizontalAlignment: Text.AlignHCenter
+      spacing: Style.spacing.lg
+
+      // The crossed-out icon has no meaning to a user who has never seen it —
+      // it is not intuitive that it signals a broken reader — so the words
+      // carry the explanation and the icon only reinforces it.
+      Text {
+        objectName: "fingerprintUnavailableNotice"
+        textFormat: Text.PlainText
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: root.fingerprintConfigured && root.fingerprintUnavailable
+        text: Commons.I18n.t("lock.fingerprintUnavailable")
+        color: Commons.Color.lock.textError
+        font.family: Style.font.family
+        font.pixelSize: Style.font.heading
+        font.italic: true
+        horizontalAlignment: Text.AlignHCenter
+      }
+
+      PasswordNotice {
+        objectName: "capsLockNotice"
+        anchors.horizontalCenter: parent.horizontalCenter
+        fields: [passwordInput]
+        font.pixelSize: Style.font.heading
+        horizontalAlignment: Text.AlignHCenter
+        wrapMode: Text.NoWrap
+      }
     }
   }
 }

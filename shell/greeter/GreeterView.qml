@@ -16,8 +16,9 @@ import qs.Ui
 // pressed while someone else is signed in asks in their place, naming them:
 // "… anyway" or Cancel (Esc). While a password is
 // being tried the box still takes typing, so a retry begun before "Wrong
-// password" shows is not lost. This view only shows state and reports intent;
-// shell/greeter.qml talks to greetd.
+// password" shows is not lost. Under the line that says what is going on,
+// "Caps Lock is on" while it is (D-249). This view only shows state and
+// reports intent; shell/greeter.qml talks to greetd.
 Item {
   id: root
 
@@ -105,6 +106,7 @@ Item {
   Keys.onPressed: function(event) {
     if (root.leaving || event.text.length !== 1 || event.text < " " || event.text === " " || event.text === "\x7f") return
     if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
+    Commons.CapsLock.observe(event)
     root.focusPassword()
     passwordInput.insert(passwordInput.length, event.text)
     event.accepted = true
@@ -235,6 +237,16 @@ Item {
     wrapMode: Text.WordWrap
     maximumLineCount: 3
     elide: Text.ElideRight
+  }
+
+  // Caps Lock, while it is on, under that line: below it nothing moves.
+  PasswordNotice {
+    anchors.horizontalCenter: parent.horizontalCenter
+    y: captionText.y + captionText.height + Style.spacing.lg
+    fields: [passwordInput]
+    font.pixelSize: root.captionSize
+    horizontalAlignment: Text.AlignHCenter
+    wrapMode: Text.NoWrap
   }
 
   // The layout the password is typed in, when it is not plain US. The

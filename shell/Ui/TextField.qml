@@ -19,7 +19,9 @@ import qs.Commons as Commons
 // draws (Ui/PasswordDots), sized from the field's text size and the same in
 // every text font; the field keeps the text font's height. Such a field
 // leaves `font`, `selectionColor` and `cursorDelegate` to this component: a
-// caller that sets one of them takes the dots out of the rule.
+// caller that sets one of them takes the dots out of the rule. What a
+// password field sees of Caps Lock goes to Commons.CapsLock, for the
+// PasswordNotice under it.
 //
 // Sizing is driven by font.pixelSize + verticalPadding. The default is the
 // control height (30px), as buttons and dropdowns; inline callers (wifi's row-embedded
@@ -72,6 +74,10 @@ TextField {
   selectedTextColor: foreground
   cursorDelegate: _masked ? dots.cursor : null
   placeholderTextColor: Commons.Color.secondaryText(foreground)
+
+  onActiveFocusChanged: if (password && activeFocus) Commons.CapsLock.refresh()
+  Keys.onPressed: function(event) { if (root.password) Commons.CapsLock.observe(event) }
+  Keys.onReleased: function(event) { if (root.password && event.key === Qt.Key_CapsLock) Commons.CapsLock.refresh() }
 
   leftPadding: horizontalPadding + Border.left(_borderSpec)
   rightPadding: horizontalPadding + Border.right(_borderSpec)

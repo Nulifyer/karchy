@@ -4,6 +4,7 @@ singleton AudioNodes 1.0 AudioNodes.qml
 singleton BluetoothControl 1.0 BluetoothControl.qml
 singleton DisplayBrightness 1.0 DisplayBrightness.qml
 singleton Border 1.0 Border.qml
+singleton CapsLock 1.0 CapsLock.qml
 singleton Color 1.0 Color.qml
 singleton I18n 1.0 I18n.qml
 singleton Icons 1.0 Icons.qml

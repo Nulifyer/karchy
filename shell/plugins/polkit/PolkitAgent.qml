@@ -533,18 +533,14 @@ Item {
             Keys.onDownPressed: root.stepAdministrator(1)
           }
 
-          // Stays until the person types again.
-          Text {
-            visible: root.failed
-            textFormat: Text.PlainText
+          // A wrong password stays until the person types again; then the
+          // line says "Caps Lock is on" while it is (D-249).
+          PasswordNotice {
             Layout.fillWidth: true
-            text: I18n.t("password.wrong")
-            color: Commons.Color.polkit.textError
+            problem: root.failed ? I18n.t("password.wrong") : ""
+            fields: [passwordInput]
+            errorColor: Commons.Color.polkit.textError
             font.family: root.fontFamily
-            font.pixelSize: Style.font.body
-            wrapMode: Text.Wrap
-            Accessible.role: Accessible.AlertMessage
-            Accessible.name: text
           }
 
           Item {

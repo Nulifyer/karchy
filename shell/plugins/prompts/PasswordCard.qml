@@ -200,18 +200,14 @@ BorderSurface {
         onAccepted: root.submit()
       }
 
-      // Stays until the program asks again or the person types.
-      Text {
-        visible: root.problem !== ""
-        textFormat: Text.PlainText
+      // Stays until the program asks again or the person types; then the
+      // line says "Caps Lock is on" while it is (D-249).
+      PasswordNotice {
         Layout.fillWidth: true
-        text: root.problem
-        color: Commons.Color.polkit.textError
+        problem: root.problem
+        fields: [passwordInput, confirmInput]
+        errorColor: Commons.Color.polkit.textError
         font.family: root.fontFamily
-        font.pixelSize: Style.font.body
-        wrapMode: Text.Wrap
-        Accessible.role: Accessible.AlertMessage
-        Accessible.name: text
       }
 
       CheckBox {

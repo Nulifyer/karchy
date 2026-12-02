@@ -19,7 +19,8 @@ import qs.Commons as Commons
 // placeholder or caption), and are the same in every text font. Escape or
 // Ctrl+U clears it. A held key types nothing (see dropsAutoRepeat).
 // `checking` freezes it while a password is being tried; `keyPressed` reports
-// every key for a screen that wakes its display on input.
+// every key for a screen that wakes its display on input. What it sees of
+// Caps Lock goes to Commons.CapsLock, for the PasswordNotice under it.
 TextInput {
   id: root
 
@@ -69,8 +70,12 @@ TextInput {
   Accessible.role: Accessible.EditableText
   Accessible.passwordEdit: true
 
+  onActiveFocusChanged: if (activeFocus) Commons.CapsLock.refresh()
+  Keys.onReleased: function(event) { if (event.key === Qt.Key_CapsLock) Commons.CapsLock.refresh() }
+
   Keys.onPressed: function(event) {
     root.keyPressed()
+    Commons.CapsLock.observe(event)
     if (event.isAutoRepeat && root.dropsAutoRepeat(event.key)) {
       event.accepted = true
       return

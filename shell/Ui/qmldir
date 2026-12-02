@@ -33,6 +33,7 @@ PageHeader 1.0 PageHeader.qml
 PageSlider 1.0 PageSlider.qml
 PasswordDots 1.0 PasswordDots.qml
 PasswordInput 1.0 PasswordInput.qml
+PasswordNotice 1.0 PasswordNotice.qml
 Panel 1.0 Panel.qml
 PanelActionButton 1.0 PanelActionButton.qml
 PanelController 1.0 PanelController.qml
