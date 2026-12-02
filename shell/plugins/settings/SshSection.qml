@@ -228,45 +228,47 @@ ColumnLayout {
     font.pixelSize: Style.font.body
   }
 
-  SettingsHeader { text: "Your keys" }
+  // Create a key… at the end of the heading, as Users' Add user….
+  Section {
+    title: "Your keys"
+    trailing: Button {
+      focusable: true
+      bordered: true
+      text: "Create a key…"
+      onClicked: root.inTerminal("karchy-settings-ssh key new")
+    }
 
-  Text {
-    visible: root.keys.length === 0
-    Layout.fillWidth: true
-    wrapMode: Text.WordWrap
-    textFormat: Text.PlainText
-    text: "No SSH key yet."
-    color: Commons.Color.secondaryText(Commons.Color.foreground, Commons.Color.background)
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-  }
-
-  Repeater {
-    model: root.keys
-    delegate: Card {
-      required property var modelData
+    Text {
+      visible: root.keys.length === 0
       Layout.fillWidth: true
-      title: root.keyName(modelData)
-      subtitle: "~/.ssh/" + modelData.name + ", " + root.shortPrint(modelData)
-        + (modelData.private ? "" : "\nOnly the public half is here.")
-      trailing: Button {
-        focusable: true
-        bordered: true
-        text: root.copied === modelData.name ? "Copied" : "Copy public key"
-        accessibleName: "Copy the public key of " + root.keyName(modelData)
-        onClicked: root.change(["key", "copy", modelData.name], "Couldn't copy the key.", function() {
-          root.copied = modelData.name
-          copiedTimer.restart()
-        })
+      wrapMode: Text.WordWrap
+      textFormat: Text.PlainText
+      text: "No SSH key yet."
+      color: Commons.Color.secondaryText(Commons.Color.foreground, Commons.Color.background)
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+    }
+
+    Repeater {
+      model: root.keys
+      delegate: Card {
+        required property var modelData
+        Layout.fillWidth: true
+        title: root.keyName(modelData)
+        subtitle: "~/.ssh/" + modelData.name + ", " + root.shortPrint(modelData)
+          + (modelData.private ? "" : "\nOnly the public half is here.")
+        trailing: Button {
+          focusable: true
+          bordered: true
+          text: root.copied === modelData.name ? "Copied" : "Copy public key"
+          accessibleName: "Copy the public key of " + root.keyName(modelData)
+          onClicked: root.change(["key", "copy", modelData.name], "Couldn't copy the key.", function() {
+            root.copied = modelData.name
+            copiedTimer.restart()
+          })
+        }
       }
     }
-  }
-
-  Button {
-    focusable: true
-    bordered: true
-    text: "Create a key…"
-    onClicked: root.inTerminal("karchy-settings-ssh key new")
   }
 
   SettingsHeader { text: "Agent" }
@@ -289,24 +291,25 @@ ColumnLayout {
     onToggled: root.change(["agent", checked ? "off" : "on"], "Couldn't change the SSH agent.")
   }
 
-  SettingsHeader { text: "Git" }
+  Section {
+    title: "Git"
+    trailing: Button {
+      focusable: true
+      bordered: true
+      text: root.git.name || root.git.email ? "Change…" : "Set up Git…"
+      accessibleName: "Set the git name and email, and sign in to GitHub"
+      onClicked: root.inTerminal("karchy-setup-git")
+    }
 
-  KeyValueGrid {
-    Layout.fillWidth: true
-    valueColumn: Style.spacing.formControlColumn
-    placeholder: "Not set"
-    rows: [
-      { label: "Name", value: root.git.name || "" },
-      { label: "Email", value: root.git.email || "" },
-      { label: "GitHub", value: root.git.github ? "Signed in as " + root.git.github : "Not signed in" }
-    ]
-  }
-
-  Button {
-    focusable: true
-    bordered: true
-    text: root.git.name || root.git.email ? "Change…" : "Set up Git…"
-    accessibleName: "Set the git name and email, and sign in to GitHub"
-    onClicked: root.inTerminal("karchy-setup-git")
+    KeyValueGrid {
+      Layout.fillWidth: true
+      valueColumn: Style.spacing.formControlColumn
+      placeholder: "Not set"
+      rows: [
+        { label: "Name", value: root.git.name || "" },
+        { label: "Email", value: root.git.email || "" },
+        { label: "GitHub", value: root.git.github ? "Signed in as " + root.git.github : "Not signed in" }
+      ]
+    }
   }
 }
