@@ -4,8 +4,7 @@
 # titlebars' Hyprland range, packaging/ci/titlebars daily) runs
 # `gh workflow run checks.yml --ref main`, and release.yml publishes nightly
 # after that run passes as after a push. A failed run on main opens the issue
-# "Checks failed on main" (release.yml's checks job). Another workflow can
-# call it on a commit of its choice (input ref).
+# "Checks failed on main" (release.yml's checks job).
 
 name: checks
 
@@ -13,12 +12,6 @@ on:
   push:
   pull_request:
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      ref:
-        description: "The commit to check"
-        type: string
-        required: true
 
 permissions:
   contents: read
@@ -30,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { fetch-depth: 0, ref: "${{ inputs.ref }}" }
+        with: { fetch-depth: 0 }
       - name: Commit subjects are release notes (type(scope) and sentence, nothing unfinished)
         env:
           BEFORE: ${{ github.event.before }}
@@ -55,7 +48,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Release notes from commit subjects
         run: tests/release-notes.sh
       - name: stable takes nightly after 7 unchanged days, its gate and the veto (D-228)
@@ -65,7 +57,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Icons come from the icon map (D-64)
         run: tools/icon-check
       - name: Busy is shown the one way (D-181)
@@ -75,7 +66,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: NVIDIA GPU generations map to the right driver
         run: tools/nvidia-generation-check
 
@@ -83,7 +73,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Agent skills are linked safely and each one is packaged once (D-115)
         run: tests/agent-skills.sh
 
@@ -91,7 +80,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - run: sudo apt-get install -y lua5.4 && sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua
       - name: The plugin ABI string is Hyprland's own, in any format (D-217)
         run: tests/plugin-abi.sh
@@ -108,7 +96,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Mirrors that fail a download go last, and nothing else is touched (D-124)
         run: tests/mirrors-demote.sh
 
@@ -116,7 +103,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: A cancelled password dialog is not a failed login (D-163)
         run: tests/polkit-pam.sh
 
@@ -124,7 +110,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: The login screen's sessions open as Wayland sessions, so polkit finds the desktop's prompt (D-205)
         run: tests/login-session-type.sh
 
@@ -132,7 +117,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Restart and shut down ask while someone else is signed in (D-201)
         run: tests/system-signed-in.sh
       - name: A standard user's theme change asks for no administrator (D-201)
@@ -148,7 +132,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: The installer's Wi-Fi list, and the network before the keyring (D-152)
         run: tests/installer-network.sh
 
@@ -156,7 +139,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Font rules, commands and the listed fonts' pictures (D-120)
         run: tests/fonts.sh
 
@@ -164,7 +146,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: A theme from a git repo ships colours only, and karchy makes the rest (D-161, D-166)
         run: tests/theme-git-denied.sh
 
@@ -172,7 +153,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Vesktop follows the theme (D-161)
         run: tests/vesktop-theme.sh
       - name: T3 Code follows the theme (D-171)
@@ -184,7 +164,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Every Quick install app comes from a signed repo or a well-kept AUR package (D-70)
         run: tools/catalog-check
       - name: Quick install search ranks apps as expected
@@ -196,7 +175,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: The login keyring changes its lock with the oo7 the repositories carry (D-142)
         run: tools/keyring-check
 
@@ -204,7 +182,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with: { ref: "${{ inputs.ref }}" }
       - name: Allow the user namespace these tests work in (Ubuntu's AppArmor refuses it)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The login keyring follows how its owner gets in (D-142)
