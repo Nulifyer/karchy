@@ -227,7 +227,7 @@ Panel {
         PanelHero {
           iconText: Icons.glyph("vms")
           title: "Virtual machines"
-          meta: root.running.length > 0 ? root.running.length + " running" : (root.vms.length > 0 ? "None running" : "")
+          meta: root.running.length > 0 ? root.running.length + " running" : (root.vms.length > 0 ? "None running" : "None")
           metaColor: root.running.length > 0 ? Commons.Color.status.success : dim
           fontFamily: root.bar.fontFamily
           // Pop out: the same things, and everything else, as a window.
@@ -309,7 +309,6 @@ Panel {
           width: parent.width
           iconName: "vms"
           title: "No virtual machines yet"
-          body: "Create one in the window."
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily
