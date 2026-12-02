@@ -16,7 +16,6 @@
 | `karchy-nvidia-580xx` | Meta: NVIDIA's 580 legacy driver for both kernels (Maxwell, Pascal, Volta); provides and conflicts with `karchy-nvidia` |
 | `karchy-vm` | Meta: SPICE and QEMU guest agents, for a VM |
 | `karchy-bees` | Native: bees, the btrfs deduplicator, built from a pinned tag of karchy's fork Nulifyer/bees (D-85); provides and conflicts with Arch's `bees`; a `karchy-settings` dependency; `karchy-bees.service` runs it (D-86) |
-| `karchy-vpn` | Transitional and empty (D-156): the VPN moved into `karchy-settings`; a machine with the old add-on upgrades to this in the same transaction, so the files change owner without the add-on's removal script running, and `karchy update` then retires it |
 | `karchy-project-picker` | Add-on (D-106): the project picker overlay and its Ctrl+Alt+P binding, built from `addons/project-picker`; offered in Quick install › karchy |
 | `karchy-containers-app` | karchy's own app (D-164): the Containers window's launcher entry and its agent skill; depends on `karchy` and on no container engine; offered in Quick install › karchy. Replaces `karchy-containers` |
 | `karchy-podman` | Optional feature (D-67, D-164): karchy's rootless Podman setup with `podman-docker` and `docker-compose`, the user socket and `DOCKER_HOST`; installed by Quick install › System › Podman (`karchy-feature-podman`). Replaces `karchy-containers` |
