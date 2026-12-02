@@ -25,6 +25,13 @@ import "Model.js" as Model
 // check keeps the list it had. Switching channel runs `karchy channel set`
 // in the terminal, after asking.
 //
+// Opening is quick (D-250): the window shows the last check's list at once
+// (`karchy-update --saved-plan`, which has it only while no package changed
+// since), with its check time and "checking…" in the header, and Install
+// waits for the new check. One spinner says a check runs, Check now's; with
+// no list yet the page says "Checking for updates" without a second one.
+// The history waits for the list, so it never stands where the list comes.
+//
 // Page: a PageHeader with the release, channel and check time, Check now and
 // the one primary action; then Arch news (read before updating), karchy,
 // apps, system components (the ones that need a restart first) and AUR
@@ -112,6 +119,8 @@ Item {
     // An update started elsewhere, or one that was killed: the file says
     // running either way, so ask the command, which knows.
     statusProc.running = true
+    // The last check's list while this one runs, when there is one.
+    if (!root.plan) savedProc.running = true
     // A check a minute old is still the answer; otherwise check again.
     if (!root.plan || root.hasError || Date.now() - Date.parse(root.plan.checked || "") > 60000) root.check()
     if (root.channels.length === 0) channelsProc.running = true
@@ -195,6 +204,22 @@ Item {
     onExited: function(code) {
       if (code !== 0 && root.checking)
         root.takeCheck({ error: "The update check stopped before it finished.", changes: [], news: [], release: {} })
+    }
+  }
+
+  // The last check's list (karchy-update --saved-plan): shown while the new
+  // check runs, never in place of its answer, and not installed from (Install
+  // waits for the check).
+  Process {
+    id: savedProc
+    command: ["karchy-update", "--saved-plan"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        if (root.plan || text.trim() === "") return
+        var saved = Model.parse(text)
+        if (!saved.error && saved.checked) root.plan = saved
+      }
     }
   }
 
@@ -489,7 +514,12 @@ Item {
           if (root.plan && root.plan.release.installed) parts.push("karchy " + Model.shortVersion(root.plan.release.installed))
           if (root.channel !== "") parts.push(root.channel + " channel")
           if (root.updating) parts.push("installing…")
-          else if (root.checking) parts.push("checking…")
+          else if (root.checking) {
+            // The list on the page is the last check's until this one ends.
+            if (root.plan && root.plan.checked && !root.plan.error)
+              parts.push("checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
+            parts.push("checking…")
+          }
           else if (root.hasError) parts.push("couldn't check")
           else {
             if (root.total > 0 && root.plan && root.plan.size) parts.push(root.plan.size + " to download")
@@ -586,7 +616,7 @@ Item {
             onAction: Quickshell.execDetached(["xdg-open", "https://github.com/Nulifyer/karchy/actions"])
           }
 
-          // First check, nothing to show yet: Check now holds the one
+          // First check, no earlier list to show: Check now holds the one
           // spinner (D-250), so this place only says what is going on.
           EmptyState {
             Layout.fillWidth: true
@@ -743,7 +773,9 @@ Item {
           Section {
             id: historySection
             Layout.fillWidth: true
-            visible: root.history.length > 0
+            // After the list (or the check's failure), never where it comes.
+            visible: root.history.length > 0 && root.plan !== null
+            onVisibleChanged: if (visible && root.revealSection === "history") reveal.restart()
             title: "Update history"
             trailing: Button {
               focusable: true

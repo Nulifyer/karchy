@@ -58,7 +58,10 @@
 #
 # Stand-in data (tools/shell-render.d/bin, before the checkout's bin on PATH):
 #   karchy-vm, karchy-containers, karchy-update, karchy-channel
-#                        three VMs, four containers, an update of 18 packages
+#                        three VMs, four containers, an update of 18 packages;
+#                        RENDER_PLAN_SECONDS=5 holds the update check that
+#                        long, and RENDER_SAVED_PLAN=1 gives the window the
+#                        list from an earlier check meanwhile
 #   karchy-settings-power
 #                        the real command on the made-up machine of
 #                        tests/settings-power.sh: a laptop, or with

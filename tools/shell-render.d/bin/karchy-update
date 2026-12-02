@@ -1,6 +1,17 @@
 #!/bin/bash
-# A made-up update plan for tools/shell-render.
-[[ $1 == --plan ]] || exit 0
+# A made-up update plan for tools/shell-render. RENDER_PLAN_SECONDS holds
+# the check that long (the window's checking state); RENDER_SAVED_PLAN=1
+# gives the window the same list from a check 3 hours ago meanwhile
+# (--saved-plan).
+case ${1:-} in
+  --plan) sleep "${RENDER_PLAN_SECONDS:-0}" ;;
+  --saved-plan)
+    [[ ${RENDER_SAVED_PLAN:-} == 1 ]] || exit 0
+    RENDER_PLAN_SECONDS=0 "$0" --plan | sed "s/\"checked\":\"[^\"]*\"/\"checked\":\"$(date -u -d '3 hours ago' +%Y-%m-%dT%H:%M:%SZ)\"/"
+    exit 0
+    ;;
+  *) exit 0 ;;
+esac
 cat <<'J'
 {"checked":"2026-11-24T14:52:44-05:00","channel":"nightly","release":{"installed":"0.1.0rc13.r12.g29ad7a5-1","available":"0.1.0rc14","notes":"https://example.org/notes"},"size":"432 MB","restart":true,
 "news":[{"date":"2026-11-20","title":"plasma 6.6 will need manual intervention before the upgrade"},{"date":"2026-11-12","title":"linux-firmware >= 20261110 splits its packages"}],
