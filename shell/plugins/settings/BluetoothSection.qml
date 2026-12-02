@@ -102,20 +102,22 @@ ColumnLayout {
     body: Commons.I18n.t("bluetooth.noAdapterHint")
   }
 
-  SettingRow {
-    visible: BluetoothControl.available
-    label: "Bluetooth"
-    checked: root.on
-    onToggled: BluetoothControl.togglePower()
-  }
-
   // ----------------------------------------------------------- this computer
 
+  // Bluetooth on or off opens the page; the computer's name and whether
+  // others can find it follow while it is on.
   Section {
-    visible: root.on
+    visible: BluetoothControl.available
     title: "This computer"
 
+    SettingRow {
+      label: "Bluetooth"
+      checked: root.on
+      onToggled: BluetoothControl.togglePower()
+    }
+
     GridLayout {
+      visible: root.on
       Layout.fillWidth: true
       columns: root.wide ? 2 : 1
       columnSpacing: Style.spacing.xxl
@@ -139,6 +141,7 @@ ColumnLayout {
     }
 
     SettingRow {
+      visible: root.on
       label: "Visible to nearby devices"
       info: "Needed only for a device that starts the pairing itself, such as a phone. Pairing from here doesn't need it."
       checked: root.adapter !== null && root.adapter.discoverable === true
