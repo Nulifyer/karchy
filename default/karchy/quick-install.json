@@ -617,7 +617,7 @@
       "category": "browsers",
       "group": "everyday",
       "description": "A GNOME web browser based on the WebKit rendering engine",
-      "icon": "",
+      "icon": "org.gnome.Epiphany",
       "packages": [
         "epiphany"
       ],
@@ -801,7 +801,7 @@
       "category": "browsers",
       "group": "private",
       "description": "A lightweight approach to removing Google web service dependency",
-      "icon": "",
+      "icon": "ungoogled-chromium-browser",
       "packages": [
         "ungoogled-chromium-bin"
       ],
@@ -947,7 +947,7 @@
       "category": "chat",
       "group": "messaging",
       "description": "Matrix group messaging app",
-      "icon": "",
+      "icon": "org.gnome.Fractal",
       "packages": [
         "fractal"
       ],
@@ -1104,7 +1104,7 @@
       "category": "chat",
       "group": "messaging",
       "description": "A client for matrix, the decentralized communication protocol",
-      "icon": "",
+      "icon": "org.kde.neochat",
       "packages": [
         "neochat"
       ],
@@ -1396,7 +1396,7 @@
       "category": "chat",
       "group": "work",
       "description": "Video Conferencing and Web Conferencing Service",
-      "icon": "",
+      "icon": "Zoom",
       "packages": [
         "zoom"
       ],
@@ -1529,7 +1529,7 @@
       "category": "office",
       "group": "study",
       "description": "Manage your bibliographies using the BibTeX format",
-      "icon": "",
+      "icon": "org.gnome.World.Citations",
       "packages": [
         "citations"
       ],
@@ -1568,7 +1568,7 @@
       "category": "office",
       "group": "planning",
       "description": "Personal task manager (Formerly GNOME Todo)",
-      "icon": "",
+      "icon": "org.gnome.Todo",
       "packages": [
         "endeavour"
       ],
@@ -1659,7 +1659,7 @@
       "category": "office",
       "group": "reading",
       "description": "A simple and modern GTK eBook reader",
-      "icon": "",
+      "icon": "com.github.johnfactotum.Foliate",
       "packages": [
         "foliate"
       ],
@@ -1767,7 +1767,7 @@
       "category": "office",
       "group": "notes",
       "description": "Write out notes, every detail matters",
-      "icon": "",
+      "icon": "org.gnome.Notes",
       "packages": [
         "gnome-notes"
       ],
@@ -1837,7 +1837,7 @@
       "category": "office",
       "group": "maths",
       "description": "Plot data and mathematical functions from the command line",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "gnuplot"
       ],
@@ -2123,7 +2123,7 @@
       "category": "office",
       "group": "documents",
       "description": "An office suite that combines text, spreadsheet and presentation editors",
-      "icon": "",
+      "icon": "onlyoffice-desktopeditors",
       "packages": [
         "onlyoffice-bin"
       ],
@@ -2169,7 +2169,7 @@
       "category": "office",
       "group": "reading",
       "description": "Document viewer for PDF and other document formats aimed at the GNOME desktop",
-      "icon": "",
+      "icon": "org.gnome.Papers",
       "packages": [
         "papers"
       ],
@@ -2321,7 +2321,7 @@
       "category": "office",
       "group": "planning",
       "description": "Pomodoro timer for the GNOME desktop",
-      "icon": "",
+      "icon": "org.gnome.Solanum",
       "packages": [
         "solanum"
       ],
@@ -2422,7 +2422,7 @@
       "category": "office",
       "group": "documents",
       "description": "Kingsoft Office (WPS Office) - an office productivity suite",
-      "icon": "",
+      "icon": "wps-office2019-wpsmain",
       "packages": [
         "wps-office"
       ],
@@ -2546,7 +2546,7 @@
       "category": "media",
       "group": "music",
       "description": "Small and simple sound and music player that is well integrated with GNOME",
-      "icon": "",
+      "icon": "io.bassi.Amberol",
       "packages": [
         "amberol"
       ],
@@ -2704,7 +2704,7 @@
       "category": "media",
       "group": "music",
       "description": "Improve focus and increase your productivity by listening to different sounds",
-      "icon": "",
+      "icon": "com.rafaelmardojai.Blanket",
       "packages": [
         "blanket"
       ],
@@ -2780,7 +2780,7 @@
       "category": "media",
       "group": "video",
       "description": "Simple media player, a GTK frontend for mpv",
-      "icon": "",
+      "icon": "io.github.celluloid_player.Celluloid",
       "packages": [
         "celluloid"
       ],
@@ -2798,7 +2798,7 @@
       "category": "media",
       "group": "music",
       "description": "Small, fast music player for the terminal",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "cmus"
       ],
@@ -2834,7 +2834,7 @@
       "category": "media",
       "group": "photos",
       "description": "Image compressor GUI, supporting PNG, JPEG, WebP and SVG file types, both lossless and lossy compression mode",
-      "icon": "",
+      "icon": "com.github.huluti.Curtail",
       "packages": [
         "curtail"
       ],
@@ -2889,7 +2889,7 @@
       "category": "media",
       "group": "music",
       "description": "Audio player for GNOME",
-      "icon": "",
+      "icon": "org.gnome.Decibels",
       "packages": [
         "decibels"
       ],
@@ -2924,7 +2924,7 @@
       "category": "media",
       "group": "video",
       "description": "A multimedia player where the focus is on simplicity, instead of features",
-      "icon": "",
+      "icon": "dragonplayer",
       "packages": [
         "dragon"
       ],
@@ -2942,7 +2942,7 @@
       "category": "media",
       "group": "audio",
       "description": "Simple audio file tag editor",
-      "icon": "",
+      "icon": "app.drey.EarTag",
       "packages": [
         "eartag"
       ],
@@ -3152,7 +3152,7 @@
       "category": "media",
       "group": "photos",
       "description": "Access, organize, and share your photos on GNOME",
-      "icon": "",
+      "icon": "org.gnome.Photos",
       "packages": [
         "gnome-photos"
       ],
@@ -3169,7 +3169,7 @@
       "category": "media",
       "group": "music",
       "description": "Podcast application for GNOME",
-      "icon": "",
+      "icon": "org.gnome.Podcasts",
       "packages": [
         "gnome-podcasts"
       ],
@@ -3185,7 +3185,7 @@
       "category": "media",
       "group": "video",
       "description": "Movie player for the GNOME desktop based on GStreamer",
-      "icon": "",
+      "icon": "org.gnome.Totem",
       "packages": [
         "totem"
       ],
@@ -3257,7 +3257,7 @@
       "category": "media",
       "group": "video-editing",
       "description": "Multithreaded video transcoder",
-      "icon": "",
+      "icon": "fr.handbrake.ghb",
       "packages": [
         "handbrake"
       ],
@@ -3349,7 +3349,7 @@
       "category": "media",
       "group": "design",
       "description": "Compare multiple versions of an image or video",
-      "icon": "",
+      "icon": "org.gnome.gitlab.YaLTeR.Identity",
       "packages": [
         "identity"
       ],
@@ -3365,7 +3365,7 @@
       "category": "media",
       "group": "photos",
       "description": "A fast image viewer for photos and screenshots",
-      "icon": "",
+      "icon": "image-viewer",
       "packages": [
         "imv"
       ],
@@ -3574,7 +3574,7 @@
       "category": "media",
       "group": "photos",
       "description": "Manga and comics reader for GNOME",
-      "icon": "",
+      "icon": "info.febvre.Komikku",
       "packages": [
         "komikku"
       ],
@@ -3718,7 +3718,7 @@
       "category": "media",
       "group": "photos",
       "description": "A simple image viewer for GNOME",
-      "icon": "",
+      "icon": "org.gnome.Loupe",
       "packages": [
         "loupe"
       ],
@@ -3775,7 +3775,7 @@
       "category": "media",
       "group": "video",
       "description": "Media Manager for handling Movies, TV Shows and Concerts/Music Videos for Kodi",
-      "icon": "",
+      "icon": "MediaElch",
       "packages": [
         "mediaelch"
       ],
@@ -3845,7 +3845,7 @@
       "category": "media",
       "group": "music",
       "description": "Simple application to identify songs",
-      "icon": "",
+      "icon": "io.github.seadve.Mousai",
       "packages": [
         "mousai"
       ],
@@ -4004,7 +4004,7 @@
       "category": "media",
       "group": "design",
       "description": "A full-featured 2D animation creation software",
-      "icon": "",
+      "icon": "io.github.OpenToonz",
       "packages": [
         "opentoonz"
       ],
@@ -4344,7 +4344,7 @@
       "category": "media",
       "group": "music",
       "description": "Internet radio player",
-      "icon": "",
+      "icon": "de.haeckerfelix.Shortwave",
       "packages": [
         "shortwave"
       ],
@@ -4594,7 +4594,7 @@
       "category": "media",
       "group": "design",
       "description": "Professional vector animation program (GUI)",
-      "icon": "",
+      "icon": "org.synfig.SynfigStudio",
       "packages": [
         "synfigstudio"
       ],
@@ -4685,7 +4685,7 @@
       "category": "media",
       "group": "video-editing",
       "description": "Cut out a fragment of a video quickly",
-      "icon": "",
+      "icon": "org.gnome.gitlab.YaLTeR.VideoTrimmer",
       "packages": [
         "video-trimmer"
       ],
@@ -4791,7 +4791,7 @@
       "category": "gaming",
       "group": "puzzles",
       "description": "A collection of patience games written in guile scheme",
-      "icon": "",
+      "icon": "gnome-aisleriot",
       "packages": [
         "aisleriot"
       ],
@@ -4846,7 +4846,7 @@
       "category": "gaming",
       "group": "launchers",
       "description": "Easily manage wine and proton prefix",
-      "icon": "",
+      "icon": "com.usebottles.bottles",
       "packages": [
         "bottles"
       ],
@@ -4916,7 +4916,7 @@
       "category": "gaming",
       "group": "controllers",
       "description": "List of devices Steam and SteamVR will want read/write permissions on",
-      "icon": "",
+      "icon": "input-gaming",
       "packages": [
         "steam-devices"
       ],
@@ -5047,7 +5047,7 @@
       "category": "gaming",
       "group": "performance",
       "description": "A daemon/lib combo that allows games to request a set of optimisations be temporarily applied to the host OS",
-      "icon": "",
+      "icon": "input-gaming",
       "packages": [
         "gamemode",
         "lib32-gamemode"
@@ -5070,7 +5070,7 @@
       "category": "gaming",
       "group": "performance",
       "description": "SteamOS session compositing window manager",
-      "icon": "",
+      "icon": "input-gaming",
       "packages": [
         "gamescope"
       ],
@@ -5308,7 +5308,7 @@
       "category": "gaming",
       "group": "performance",
       "description": "A Vulkan overlay layer for monitoring FPS, temperatures, CPU/GPU load and more",
-      "icon": "",
+      "icon": "goverlay",
       "packages": [
         "mangohud",
         "lib32-mangohud",
@@ -5469,7 +5469,7 @@
       "category": "gaming",
       "group": "performance",
       "description": "NTSync kernel module autoload",
-      "icon": "",
+      "icon": "wine",
       "packages": [
         "ntsync-autoload"
       ],
@@ -5568,7 +5568,7 @@
       "category": "gaming",
       "group": "launchers",
       "description": "Minecraft launcher with ability to manage multiple instances",
-      "icon": "",
+      "icon": "org.prismlauncher.PrismLauncher",
       "packages": [
         "prismlauncher"
       ],
@@ -5584,7 +5584,7 @@
       "category": "gaming",
       "group": "performance",
       "description": "A compatibility tool for Steam Play based on Wine and additional components, experimental branch with extra CachyOS flavour (Steam Linux Runtime build)",
-      "icon": "",
+      "icon": "steam",
       "packages": [
         "proton-cachyos-slr"
       ],
@@ -5748,7 +5748,7 @@
       "category": "gaming",
       "group": "launchers",
       "description": "Steam Command Line Tools",
-      "icon": "",
+      "icon": "steam",
       "packages": [
         "steamcmd"
       ],
@@ -5967,7 +5967,7 @@
       "category": "languages",
       "group": "functional",
       "description": "Steel Bank Common Lisp: compiler and interactive prompt",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "sbcl"
       ],
@@ -6156,7 +6156,7 @@
       "category": "languages",
       "group": "jvm",
       "description": "The newest OpenJDK development kit",
-      "icon": "",
+      "icon": "java-openjdk",
       "packages": [
         "jdk-openjdk"
       ],
@@ -6623,7 +6623,7 @@
       "category": "editors",
       "group": "text",
       "description": "Distraction free Markdown editor",
-      "icon": "",
+      "icon": "org.gnome.gitlab.somas.Apostrophe",
       "packages": [
         "apostrophe"
       ],
@@ -6763,7 +6763,7 @@
       "category": "editors",
       "group": "ides",
       "description": "An IDE for writing GNOME-based software",
-      "icon": "",
+      "icon": "org.gnome.Builder",
       "packages": [
         "gnome-builder"
       ],
@@ -6975,7 +6975,7 @@
       "category": "editors",
       "group": "terminal",
       "description": "Fork of Vim aiming to improve user experience, plugins, and GUIs",
-      "icon": "",
+      "icon": "nvim",
       "packages": [
         "neovim"
       ],
@@ -7011,7 +7011,7 @@
       "category": "editors",
       "group": "text",
       "description": "A powerful text editor for MATE",
-      "icon": "",
+      "icon": "accessories-text-editor",
       "packages": [
         "pluma"
       ],
@@ -7303,7 +7303,7 @@
       "category": "devtools",
       "group": "checks",
       "description": "Static checker for GitHub Actions workflow files",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "actionlint"
       ],
@@ -7319,7 +7319,7 @@
       "category": "devtools",
       "group": "secrets",
       "description": "A simple, modern and secure file encryption tool",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "age"
       ],
@@ -7375,7 +7375,7 @@
       "category": "devtools",
       "group": "checks",
       "description": "CLI tool for code structural search, lint and rewriting",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "ast-grep"
       ],
@@ -7409,7 +7409,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "Cat clone with syntax highlighting and git integration",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "bat"
       ],
@@ -7461,7 +7461,7 @@
       "category": "devtools",
       "group": "git",
       "description": "Editor that helps you write better Git and Mercurial commit messages",
-      "icon": "",
+      "icon": "re.sonny.Commit",
       "packages": [
         "commit"
       ],
@@ -7479,7 +7479,7 @@
       "category": "devtools",
       "group": "git",
       "description": "Syntax-highlighting pager for git and diff output",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "git-delta"
       ],
@@ -7496,7 +7496,7 @@
       "category": "devtools",
       "group": "git",
       "description": "An experimental diff tool that compares files based on their syntax",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "difftastic"
       ],
@@ -7513,7 +7513,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "A shell extension that manages your environment",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "direnv"
       ],
@@ -7530,7 +7530,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "A more intuitive version of du in rust",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "dust"
       ],
@@ -7547,7 +7547,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "Run arbitrary commands when files change",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "entr"
       ],
@@ -7810,7 +7810,7 @@
       "category": "devtools",
       "group": "docs",
       "description": "Command-line markdown renderer",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "glow"
       ],
@@ -7826,7 +7826,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "Manage dotfiles by symlinking them from one folder",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "stow"
       ],
@@ -7883,7 +7883,7 @@
       "category": "devtools",
       "group": "debug",
       "description": "Colored command-line hex viewer",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "hexyl"
       ],
@@ -7955,7 +7955,7 @@
       "category": "devtools",
       "group": "checks",
       "description": "A command-line benchmarking tool",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "hyperfine"
       ],
@@ -8023,7 +8023,7 @@
       "category": "devtools",
       "group": "git",
       "description": "Simple terminal UI for git commands",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "lazygit"
       ],
@@ -8057,7 +8057,7 @@
       "category": "devtools",
       "group": "debug",
       "description": "Tracks runtime library calls in dynamically linked programs",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "ltrace"
       ],
@@ -8110,7 +8110,7 @@
       "category": "devtools",
       "group": "secrets",
       "description": "Make HTTPS certificates that browsers trust, for local development",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "mkcert"
       ],
@@ -8130,7 +8130,7 @@
       "category": "devtools",
       "group": "debug",
       "description": "Linux's profiler: where a program, or the whole system, spends its time",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "perf"
       ],
@@ -8166,7 +8166,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "A search tool that combines the usability of ag with the raw speed of grep",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "ripgrep"
       ],
@@ -8206,7 +8206,7 @@
       "category": "devtools",
       "group": "docs",
       "description": "Preview and debug websites metadata tags for social media share",
-      "icon": "",
+      "icon": "com.rafaelmardojai.SharePreview",
       "packages": [
         "share-preview"
       ],
@@ -8235,7 +8235,7 @@
       "category": "devtools",
       "group": "checks",
       "description": "Format shell programs",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "shfmt"
       ],
@@ -8307,7 +8307,7 @@
       "category": "devtools",
       "group": "git",
       "description": "Text-mode interface for Git",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "tig"
       ],
@@ -8362,7 +8362,7 @@
       "category": "devtools",
       "group": "checks",
       "description": "A blazingly fast CLOC (Count Lines Of Code) program",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "tokei"
       ],
@@ -8379,7 +8379,7 @@
       "category": "devtools",
       "group": "debug",
       "description": "Find memory leaks and memory errors in compiled programs",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "valgrind"
       ],
@@ -8400,7 +8400,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "Explore and edit CSV, JSON, Excel and database tables in the terminal",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "visidata"
       ],
@@ -8460,7 +8460,7 @@
       "category": "devtools",
       "group": "web",
       "description": "Friendly and fast tool for sending HTTP requests",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "xh"
       ],
@@ -8478,7 +8478,7 @@
       "category": "devtools",
       "group": "terminal",
       "description": "Portable command-line YAML processor",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "go-yq"
       ],
@@ -8682,7 +8682,7 @@
       "category": "databases",
       "group": "clients",
       "description": "A command line interface for PostgreSQL with auto-completion and syntax highlighting",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "pgcli"
       ],
@@ -8963,7 +8963,7 @@
       "category": "cloud",
       "group": "containers",
       "description": "A tool for exploring layers in a docker image",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "dive"
       ],
@@ -9087,7 +9087,7 @@
       "category": "cloud",
       "group": "kubernetes",
       "description": "Utility to manage and switch between kubectl contexts and Kubernetes namespaces",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "kubectx"
       ],
@@ -9121,7 +9121,7 @@
       "category": "cloud",
       "group": "containers",
       "description": "A simple terminal UI for docker and docker-compose, written in Go with the gocui library",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "lazydocker"
       ],
@@ -9246,7 +9246,7 @@
       "category": "cloud",
       "group": "containers",
       "description": "A script to run docker-compose.yml using podman",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "podman-compose"
       ],
@@ -9298,7 +9298,7 @@
       "category": "cloud",
       "group": "kubernetes",
       "description": "Multi pod and container log tailing for Kubernetes",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "stern"
       ],
@@ -9824,7 +9824,7 @@
       "category": "ai",
       "group": "local",
       "description": "Turn speech in audio files into text on this computer, with OpenAI's Whisper models (whisper-cli)",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "whisper-cpp"
       ],
@@ -9864,7 +9864,7 @@
       "category": "security",
       "group": "codes",
       "description": "Simple application for generating two-factor authentication (2FA) codes",
-      "icon": "",
+      "icon": "com.belmoussaoui.Authenticator",
       "packages": [
         "authenticator"
       ],
@@ -10047,7 +10047,7 @@
       "category": "security",
       "group": "protection",
       "description": "Audit this computer's security settings and get suggestions",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "lynis"
       ],
@@ -10083,7 +10083,7 @@
       "category": "security",
       "group": "privacy",
       "description": "Censor private information from any image",
-      "icon": "",
+      "icon": "com.belmoussaoui.Obfuscate",
       "packages": [
         "obfuscate"
       ],
@@ -10120,7 +10120,7 @@
       "category": "security",
       "group": "passwords",
       "description": "Password manager for the terminal: each password a GPG-encrypted file, synced with Git",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "pass"
       ],
@@ -10156,7 +10156,7 @@
       "category": "security",
       "group": "privacy",
       "description": "File deletion program designed to permanently remove sensitive files from your computer, enhancing data privacy",
-      "icon": "",
+      "icon": "com.github.ADBeveridge.Raider",
       "packages": [
         "raider"
       ],
@@ -10192,7 +10192,7 @@
       "category": "security",
       "group": "passwords",
       "description": "Password manager for GNOME which makes use of the KeePass v.4 format",
-      "icon": "",
+      "icon": "org.gnome.World.Secrets",
       "packages": [
         "secrets"
       ],
@@ -10274,7 +10274,7 @@
       "category": "network",
       "group": "downloads",
       "description": "Download manager for the terminal: HTTP, FTP and BitTorrent, over several connections at once",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "aria2"
       ],
@@ -10410,7 +10410,7 @@
       "category": "network",
       "group": "downloads",
       "description": "BitTorrent client for GNOME",
-      "icon": "",
+      "icon": "de.haeckerfelix.Fragments",
       "packages": [
         "fragments"
       ],
@@ -10582,7 +10582,7 @@
       "category": "network",
       "group": "remote",
       "description": "Remote terminal like SSH that survives sleep, roaming and bad connections",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "mosh"
       ],
@@ -10701,7 +10701,7 @@
       "category": "network",
       "group": "sync",
       "description": "Sync a folder with Microsoft OneDrive (a command-line client)",
-      "icon": "",
+      "icon": "ms-onedrive",
       "packages": [
         "onedrive-abraunegg"
       ],
@@ -10785,7 +10785,7 @@
       "category": "network",
       "group": "vpn",
       "description": "ProtonVPN GTK app, Maintained by Community",
-      "icon": "",
+      "icon": "proton-vpn-logo",
       "packages": [
         "proton-vpn-gtk-app"
       ],
@@ -10910,7 +10910,7 @@
       "category": "network",
       "group": "checks",
       "description": "Measure the internet connection's download and upload speed, from the terminal",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "speedtest-cli"
       ],
@@ -10929,7 +10929,7 @@
       "category": "network",
       "group": "sharing",
       "description": "Mount a folder from another computer over SSH",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "sshfs"
       ],
@@ -11028,7 +11028,7 @@
       "category": "network",
       "group": "sharing",
       "description": "Securely send files to each other via the internet or local network by exchanging a word-based code",
-      "icon": "",
+      "icon": "app.drey.Warp",
       "packages": [
         "warp"
       ],
@@ -11062,7 +11062,7 @@
       "category": "network",
       "group": "vpn",
       "description": "Join your devices into one private network across the internet",
-      "icon": "",
+      "icon": "zerotier-gui",
       "packages": [
         "zerotier-one"
       ],
@@ -11087,7 +11087,7 @@
       "category": "utilities",
       "group": "terminal",
       "description": "A cross-platform, GPU-accelerated terminal emulator",
-      "icon": "",
+      "icon": "Alacritty",
       "packages": [
         "alacritty"
       ],
@@ -11191,7 +11191,7 @@
       "category": "utilities",
       "group": "files",
       "description": "GUI tool to generate, compare and verify MD5, SHA-1, SHA-256, SHA-512, Blake3, CRC32 and Adler32 hashes",
-      "icon": "",
+      "icon": "dev.geopjr.Collision",
       "packages": [
         "collision"
       ],
@@ -11264,7 +11264,7 @@
       "category": "utilities",
       "group": "everyday",
       "description": "QR code scanner and generator",
-      "icon": "",
+      "icon": "com.belmoussaoui.Decoder",
       "packages": [
         "decoder"
       ],
@@ -11281,7 +11281,7 @@
       "category": "utilities",
       "group": "everyday",
       "description": "Translation app for GNOME based on Google Translate and other online services",
-      "icon": "",
+      "icon": "app.drey.Dialect",
       "packages": [
         "dialect"
       ],
@@ -11392,7 +11392,7 @@
       "category": "utilities",
       "group": "cleanup",
       "description": "Free space on every disk at a glance, in the terminal",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "duf"
       ],
@@ -11424,7 +11424,7 @@
       "category": "utilities",
       "group": "makers",
       "description": "Generate projects avatars for your Matrix rooms and git forges from a symbolic icon",
-      "icon": "",
+      "icon": "org.gnome.design.Emblem",
       "packages": [
         "emblem"
       ],
@@ -11437,7 +11437,7 @@
       "category": "utilities",
       "group": "desktop",
       "description": "A native tool for browsing, installing, and managing GNOME Shell Extensions",
-      "icon": "",
+      "icon": "com.mattjakeman.ExtensionManager",
       "packages": [
         "extension-manager"
       ],
@@ -11453,7 +11453,7 @@
       "category": "utilities",
       "group": "makers",
       "description": "Color picker and formatter",
-      "icon": "",
+      "icon": "com.github.finefindus.eyedropper",
       "packages": [
         "eyedropper"
       ],
@@ -11562,7 +11562,7 @@
       "category": "utilities",
       "group": "terminal",
       "description": "Fast, native, feature-rich terminal emulator pushing modern features",
-      "icon": "",
+      "icon": "com.mitchellh.ghostty",
       "packages": [
         "ghostty"
       ],
@@ -11642,7 +11642,7 @@
       "category": "utilities",
       "group": "monitors",
       "description": "A frontend to glxinfo and vulkaninfo",
-      "icon": "",
+      "icon": "io.github.arunsivaramanneo.GPUViewer",
       "packages": [
         "gpu-viewer"
       ],
@@ -11679,7 +11679,7 @@
       "category": "utilities",
       "group": "everyday",
       "description": "Health tracking app for the GNOME desktop",
-      "icon": "",
+      "icon": "dev.Cogitri.Health",
       "packages": [
         "health"
       ],
@@ -11717,7 +11717,7 @@
       "category": "utilities",
       "group": "desktop",
       "description": "Application chooser to open files and links",
-      "icon": "",
+      "icon": "re.sonny.Junction",
       "packages": [
         "junction"
       ],
@@ -11787,7 +11787,7 @@
       "category": "utilities",
       "group": "desktop",
       "description": "Font family which aims at metric compatibility with Arial, Times New Roman, and Courier New",
-      "icon": "",
+      "icon": "preferences-desktop-font",
       "packages": [
         "ttf-liberation"
       ],
@@ -11806,7 +11806,7 @@
       "category": "utilities",
       "group": "makers",
       "description": "Simple app to generate the Lorem Ipsum placeholder text",
-      "icon": "",
+      "icon": "org.gnome.design.Lorem",
       "packages": [
         "lorem"
       ],
@@ -11886,7 +11886,7 @@
       "category": "utilities",
       "group": "cleanup",
       "description": "Find what fills a disk, in the terminal",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "ncdu"
       ],
@@ -11999,7 +11999,7 @@
       "category": "utilities",
       "group": "monitors",
       "description": "See what drains the battery and how much power each part uses",
-      "icon": "",
+      "icon": "gnome-power-statistics",
       "packages": [
         "powertop"
       ],
@@ -12113,7 +12113,7 @@
       "category": "utilities",
       "group": "desktop",
       "description": "Browser for your pinned tabs",
-      "icon": "",
+      "icon": "re.sonny.Tangram",
       "packages": [
         "tangram"
       ],
@@ -12179,7 +12179,7 @@
       "category": "utilities",
       "group": "makers",
       "description": "Utility to generate WOFF, WOFF2 and the necessary CSS boilerplate from non-web font formats (OTF & TTF)",
-      "icon": "",
+      "icon": "com.rafaelmardojai.WebfontKitGenerator",
       "packages": [
         "webfont-kit-generator"
       ],
@@ -12192,7 +12192,7 @@
       "category": "utilities",
       "group": "terminal",
       "description": "A GPU-accelerated cross-platform terminal emulator and multiplexer",
-      "icon": "",
+      "icon": "org.wezfurlong.wezterm",
       "packages": [
         "wezterm"
       ],
@@ -12210,7 +12210,7 @@
       "category": "utilities",
       "group": "everyday",
       "description": "Wikipedia reader for the GNOME desktop",
-      "icon": "",
+      "icon": "com.github.hugolabe.Wike",
       "packages": [
         "wike"
       ],
@@ -12659,7 +12659,7 @@
       "category": "system",
       "group": "devices",
       "description": "An utility for Linux to control many aspects of various ASUS laptops",
-      "icon": "",
+      "icon": "rog-control-center",
       "packages": [
         "asusctl"
       ],
@@ -12792,7 +12792,7 @@
       "category": "system",
       "group": "devices",
       "description": "A program to monitor and control your cooling devices",
-      "icon": "",
+      "icon": "org.coolercontrol.CoolerControl",
       "packages": [
         "coolercontrol",
         "coolercontrold"
@@ -12853,7 +12853,7 @@
       "category": "system",
       "group": "virtual",
       "description": "Pack, ship and run any application as a lightweight container",
-      "icon": "",
+      "icon": "docker-desktop",
       "packages": [
         "docker",
         "docker-compose",
@@ -12883,7 +12883,7 @@
       "category": "system",
       "group": "devices",
       "description": "Epson Inkjet Printer Driver (ESC/P-R) for Linux",
-      "icon": "",
+      "icon": "printer",
       "packages": [
         "epson-inkjet-printer-escpr"
       ],
@@ -12900,7 +12900,7 @@
       "category": "system",
       "group": "devices",
       "description": "Next generation of fcitx, cross-platform input method framework",
-      "icon": "",
+      "icon": "fcitx",
       "packages": [
         "fcitx5"
       ],
@@ -12962,7 +12962,7 @@
       "category": "system",
       "group": "stores",
       "description": "A permissions manager for Flatpak",
-      "icon": "",
+      "icon": "com.github.tchx84.Flatseal",
       "packages": [
         "flatseal"
       ],
@@ -12978,7 +12978,7 @@
       "category": "system",
       "group": "devices",
       "description": "Check a Framework laptop's firmware versions, battery charge limit, fans and expansion cards from the terminal (framework_tool)",
-      "icon": "",
+      "icon": "computer-laptop",
       "packages": [
         "framework-system"
       ],
@@ -13107,7 +13107,7 @@
       "category": "system",
       "group": "virtual",
       "description": "NVIDIA container toolkit",
-      "icon": "",
+      "icon": "nvidia-settings",
       "packages": [
         "nvidia-container-toolkit"
       ],
@@ -13279,7 +13279,7 @@
       "category": "system",
       "group": "backup",
       "description": "Encrypted, deduplicated backups to disks and cloud storage",
-      "icon": "",
+      "icon": "kopia-ui",
       "packages": [
         "kopia"
       ],
@@ -13322,7 +13322,7 @@
       "category": "system",
       "group": "devices",
       "description": "Cross-platform CLI and Python drivers for AIO liquid coolers and other devices",
-      "icon": "",
+      "icon": "cpu",
       "packages": [
         "liquidctl"
       ],
@@ -13422,7 +13422,7 @@
       "category": "system",
       "group": "backup",
       "description": "Easy to use backup tool to keep your data safe",
-      "icon": "",
+      "icon": "org.gnome.World.PikaBackup",
       "packages": [
         "pika-backup"
       ],
@@ -13441,7 +13441,7 @@
       "category": "system",
       "group": "devices",
       "description": "GTK application to configure gaming mice",
-      "icon": "",
+      "icon": "org.freedesktop.Piper",
       "packages": [
         "piper"
       ],
@@ -13482,7 +13482,7 @@
       "category": "system",
       "group": "disks",
       "description": "Linux utility for flashing multiple USB devices in parallel, written in Rust",
-      "icon": "",
+      "icon": "com.system76.Popsicle",
       "packages": [
         "popsicle"
       ],
@@ -13527,7 +13527,7 @@
       "category": "system",
       "group": "tuning",
       "description": "Symlinks and syncs browser profile dirs to RAM",
-      "icon": "",
+      "icon": "utilities-terminal",
       "packages": [
         "profile-sync-daemon"
       ],

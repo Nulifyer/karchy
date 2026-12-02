@@ -1,0 +1,229 @@
+#!/usr/bin/env python3
+"""Make the icons Quick install keeps for apps the icon theme lacks.
+
+Usage:
+  tools/quick-install-icons            Fetch every source and write the icons
+  tools/quick-install-icons <id>...    Only these apps
+  tools/quick-install-icons --check    Exit 1 on a problem; no network
+
+Quick install shows an app's own icon before the app is installed (D-70).
+The window draws an entry's `icon` from the icon theme, Papirus, when the
+theme has it: that is the icon the app shows once installed. For an app
+Papirus doesn't draw, karchy keeps a picture of its own,
+default/karchy/quick-install-icons/<id>.png, 128 px square, made here from
+the source vendor/quick-install-icons.tsv names (docs/maintenance.md,
+item 9):
+
+  appstream:<package>/<file>   the icon Arch's AppStream data has for the app
+                               (archlinux-appstream-data, the icon its
+                               desktop entry names, as GNOME Software and
+                               Discover show it)
+  https://...                  the app's icon from its own repository or
+                               site, or, for a tool without one, its
+                               project's logo
+
+and the way it is drawn: `icon`, a picture made as an app icon, scaled to
+the square as it is; `mark`, a logo, its empty margins cut and the rest
+fitted inside the square with room around it; `plate`, a logo that is only
+black or only white, which would vanish on one of the themes, drawn on a
+light tile. `mark-left` and `plate-left` keep only the square at the left of
+a logo whose name is written after its mark (nginx, PyPy).
+
+A tool with no icon of its own anywhere names one of the theme's in the
+list instead (`utilities-terminal` for a command-line tool, `printer` for a
+printer driver), so every entry has a picture.
+
+--check fails on: an entry with neither an `icon` name nor a row; a row for
+an id the list doesn't have, or for one that names the theme's icon; a kept
+picture without a row, or a row whose picture is missing; a picture that
+isn't a 128 px PNG; on a computer with Papirus, an `icon` name Papirus
+doesn't have.
+Making the pictures needs rsvg-convert (librsvg) and magick (imagemagick).
+"""
+
+import io
+import json
+import os
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
+CATALOG = os.path.join(ROOT, 'default', 'karchy', 'quick-install.json')
+SOURCES = os.path.join(ROOT, 'vendor', 'quick-install-icons.tsv')
+OUT = os.path.join(ROOT, 'default', 'karchy', 'quick-install-icons')
+APPSTREAM = 'https://geo.mirror.pkgbuild.com/extra/os/x86_64/'
+UA = {'User-Agent': 'karchy-quick-install-icons'}
+PAPIRUS = '/usr/share/icons/Papirus'
+
+SIZE = 128
+MARK = 104      # a logo's longer side inside the square
+PLATE = 92      # a logo's longer side on a tile
+STYLES = ('icon', 'mark', 'plate', 'mark-left', 'plate-left')
+
+
+def rows():
+    out = {}
+    with open(SOURCES, encoding='utf-8') as f:
+        for n, line in enumerate(f, 1):
+            if not line.strip() or line.startswith('#'):
+                continue
+            cols = line.rstrip('\n').split('\t')
+            if len(cols) < 3:
+                sys.exit(f'{SOURCES}:{n}: needs id, style and source')
+            rid, style, source = cols[0], cols[1], cols[2]
+            out[rid] = {'style': style, 'source': source, 'line': n}
+    return out
+
+
+def png_size(path):
+    with open(path, 'rb') as f:
+        head = f.read(24)
+    if head[:8] != b'\x89PNG\r\n\x1a\n':
+        return None
+    return struct.unpack('>II', head[16:24])
+
+
+def check():
+    with open(CATALOG, encoding='utf-8') as f:
+        apps = {a['id']: a for a in json.load(f)['apps']}
+    src = rows()
+    errors = []
+    kept = {n[:-4] for n in os.listdir(OUT) if n.endswith('.png')} if os.path.isdir(OUT) else set()
+    for n in (os.listdir(OUT) if os.path.isdir(OUT) else []):
+        if not n.endswith('.png'):
+            errors.append(f'{OUT}/{n}: only <id>.png pictures belong here')
+    for rid, r in src.items():
+        if rid not in apps:
+            errors.append(f'vendor/quick-install-icons.tsv:{r["line"]}: {rid} is not in the list')
+        if r['style'] not in STYLES:
+            errors.append(f'vendor/quick-install-icons.tsv:{r["line"]}: style {r["style"]!r} is not one of {", ".join(STYLES)}')
+        if apps.get(rid, {}).get('icon'):
+            errors.append(f'{rid}: names the theme\'s icon {apps[rid]["icon"]!r}, so its row and picture are unused')
+        if rid not in kept:
+            errors.append(f'{rid}: no picture (run tools/quick-install-icons {rid})')
+    for rid in sorted(kept - set(src)):
+        errors.append(f'default/karchy/quick-install-icons/{rid}.png: no row in vendor/quick-install-icons.tsv')
+    for rid in sorted(kept):
+        size = png_size(os.path.join(OUT, rid + '.png'))
+        if size != (SIZE, SIZE):
+            errors.append(f'{rid}.png: not a {SIZE} px square PNG ({size})')
+    if os.path.isdir(PAPIRUS):
+        names = set()
+        for size in os.listdir(PAPIRUS):
+            for context in ('apps', 'devices', 'mimetypes', 'places', 'categories'):
+                d = os.path.join(PAPIRUS, size, context)
+                if os.path.isdir(d):
+                    names.update(os.path.splitext(n)[0] for n in os.listdir(d))
+        for rid, a in apps.items():
+            if a.get('icon') and a['icon'] not in names:
+                errors.append(f'{rid}: Papirus has no icon {a["icon"]!r}')
+    for rid, a in apps.items():
+        if not a.get('icon') and rid not in src:
+            errors.append(f'{rid}: no icon: name the theme\'s, or add a row to vendor/quick-install-icons.tsv')
+    for e in errors:
+        print(e, file=sys.stderr)
+    print(f'{len(apps)} entries: {sum(1 for a in apps.values() if a.get("icon"))} from the icon theme, {len(kept)} kept')
+    return 1 if errors else 0
+
+
+def fetch(url):
+    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=120) as r:
+        return r.read()
+
+
+class AppStream:
+    """archlinux-appstream-data's cached 128 px icons, fetched once."""
+
+    def __init__(self):
+        self.files = None
+
+    def get(self, package, name):
+        if self.files is None:
+            index = fetch(APPSTREAM).decode('utf-8', 'replace')
+            pkg = sorted(set(re.findall(r'archlinux-appstream-data-[^"<>]+?-any\.pkg\.tar\.zst(?=")', index)))[-1]
+            print(f'appstream: {pkg}', file=sys.stderr)
+            data = fetch(APPSTREAM + pkg)
+            raw = subprocess.run(['zstd', '-dc'], input=data, capture_output=True, check=True).stdout
+            self.files = {}
+            with tarfile.open(fileobj=io.BytesIO(raw)) as tar:
+                for m in tar.getmembers():
+                    if m.isfile() and '/128x128/' in m.name:
+                        self.files[os.path.basename(m.name)] = tar.extractfile(m).read()
+        key = f'{package}_{name}'
+        if key not in self.files:
+            raise KeyError(f'archlinux-appstream-data has no 128 px icon {key}')
+        return self.files[key], os.path.splitext(name)[1]
+
+
+def magick(*args):
+    subprocess.run(['magick', *args], check=True, capture_output=True)
+
+
+def make(rid, style, source, appstream, tmp):
+    if source.startswith('appstream:'):
+        package, name = source[len('appstream:'):].split('/', 1)
+        data, ext = appstream.get(package, name)
+    else:
+        data = fetch(source)
+        ext = '.svg' if data.lstrip()[:5] in (b'<?xml', b'<svg ') or b'<svg' in data[:2048] else ''
+    raw = os.path.join(tmp, rid + (ext or '.img'))
+    with open(raw, 'wb') as f:
+        f.write(data)
+    big = os.path.join(tmp, rid + '-big.png')
+    if ext == '.svg':
+        subprocess.run(['rsvg-convert', '-a', '-w', '1024', '-h', '1024', '-o', big, raw], check=True)
+    else:
+        magick(raw + '[0]', '-background', 'none', big)
+    out = os.path.join(OUT, rid + '.png')
+    common = ['-strip', '-define', 'png:exclude-chunks=date,time', 'PNG32:' + out]
+    if style == 'icon':
+        magick(big, '-resize', f'{SIZE}x{SIZE}', '-background', 'none', '-gravity', 'center',
+               '-extent', f'{SIZE}x{SIZE}', *common)
+        return
+    trimmed = os.path.join(tmp, rid + '-trim.png')
+    magick(big, '-trim', '+repage', trimmed)
+    if style.endswith('-left'):
+        # The square at the left, as tall as the logo, trimmed again.
+        magick(trimmed, '-gravity', 'west', '-crop', '%[fx:h]x%[fx:h]+0+0', '+repage', '-trim', '+repage', trimmed)
+    if style.startswith('mark'):
+        magick(trimmed, '-resize', f'{MARK}x{MARK}', '-background', 'none',
+               '-gravity', 'center', '-extent', f'{SIZE}x{SIZE}', *common)
+    else:
+        mark = os.path.join(tmp, rid + '-mark.png')
+        magick(trimmed, '-resize', f'{PLATE}x{PLATE}', '-background', 'none',
+               '-gravity', 'center', '-extent', f'{SIZE}x{SIZE}', mark)
+        r = SIZE * 0.22
+        magick('-size', f'{SIZE}x{SIZE}', 'xc:none', '-fill', '#f4f4f4',
+               '-draw', f'roundrectangle 2,2 {SIZE - 3},{SIZE - 3} {r},{r}', mark, '-composite', *common)
+
+
+def main(argv):
+    if '--check' in argv:
+        return check()
+    for tool in ('rsvg-convert', 'magick', 'zstd'):
+        if not shutil.which(tool):
+            sys.exit(f'{tool} is needed to make the pictures')
+    wanted = set(a for a in argv if not a.startswith('-'))
+    os.makedirs(OUT, exist_ok=True)
+    appstream = AppStream()
+    failed = 0
+    with tempfile.TemporaryDirectory() as tmp:
+        for rid, r in rows().items():
+            if wanted and rid not in wanted:
+                continue
+            try:
+                make(rid, r['style'], r['source'], appstream, tmp)
+            except Exception as e:  # noqa: BLE001 - one bad source mustn't stop the rest
+                failed += 1
+                print(f'{rid}: {e}', file=sys.stderr)
+    return 1 if failed else check()
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

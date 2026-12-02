@@ -27,6 +27,7 @@ Environment: QEMU/KVM on this host, UEFI (OVMF), virtio-gpu with 3D (virgl), and
 shellcheck tools/vm          # extend to install/ and karchy's own bin/ as they land
 tests/installer-network.sh         # the installer's Wi-Fi list from scan text, the network kept from a wpa_supplicant join, and that the network is asked for before the keyring
 tools/quick-install-search-check   # the Quick install window's search ranking and its headings (a category's groups), against the real list, and its sentence about the last install; `bun tools/quick-install-search-check` where node won't start
+tools/quick-install-icons --check   # every Quick install entry has a Papirus icon (checked against Papirus where it is installed) or a kept 128 px picture with its source row (D-238); without --check it fetches the sources and makes the pictures
 tools/catalog-popularity --check    # every entry has a popularity; without --check it fetches pkgstats and writes them (D-237)
 bun tests/quick-install-model.js "$PWD"   # Quick install's bar under the list while a run is on: the apps it is for, and the password prompt named only until it is answered (A-9)
 tests/app-access.sh                # on a karchy machine or test VM, as a user and as root: what the per-person setup helper (D-204) turns away (bad ids, names that aren't people, not root), that `needs` answers with JSON, and that the full-control variable gives nothing without root, to `grant` or to an install; the full-control program's `install` is judged as app-packages judges

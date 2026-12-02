@@ -170,6 +170,8 @@ jobs:
         run: tools/quick-install-search-check
       - name: Every Quick install app has a popularity, which orders the lists (D-237)
         run: tools/catalog-popularity --check
+      - name: Every Quick install app has its own icon (D-238)
+        run: tools/quick-install-icons --check
       - name: An app of several packages is one pacman package, made from the list (D-150)
         run: tests/app-packages-rule.sh
 

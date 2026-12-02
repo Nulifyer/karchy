@@ -1,0 +1,185 @@
+# The icons Quick install keeps for apps the icon theme (Papirus) lacks: tools/quick-install-icons
+# makes default/karchy/quick-install-icons/<id>.png from each source (D-70, docs/maintenance.md item 9).
+# columns: app id, style (icon, mark, plate, mark-left, plate-left), source (appstream:<package>/<file> or a URL), what it is
+floorp	icon	https://aur.archlinux.org/cgit/aur.git/plain/floorp.png?h=floorp-bin	1024x1024 PNG the floorp-bin PKGBUILD installs as hicolor 256/512 icon (same as the release's default*.png); upstream repo has no standalone
+halloy	icon	appstream:halloy/org.squidowl.halloy.jxl	the icon its desktop entry names (org.squidowl.halloy)
+neomutt	mark	https://raw.githubusercontent.com/neomutt/neomutt/main/data/logo/neomutt.svg	official NeoMutt logo mark
+qq	icon	https://raw.githubusercontent.com/flathub/com.qq.QQ/master/com.qq.QQ.png	512x512 QQ app icon as shipped by the Flathub package (packaging copy; Tencent publishes no direct asset; AUR linuxqq uses the deb's 512x512
+tuba	icon	appstream:tuba/dev.geopjr.Tuba.jxl	the icon its desktop entry names (dev.geopjr.Tuba)
+calligra	icon	appstream:calligra/org.kde.calligra.words.jxl	the icon of Calligra Words, its word processor
+errands	icon	appstream:errands/io.github.mrvladus.List.jxl	the icon its desktop entry names (io.github.mrvladus.List)
+graphs	icon	appstream:graphs/se.sjoerd.Graphs.jxl	the icon its desktop entry names (se.sjoerd.Graphs)
+newsflash	icon	appstream:newsflash/io.gitlab.news_flash.NewsFlash.jxl	the icon its desktop entry names (io.gitlab.news_flash.NewsFlash)
+omawrite	icon	https://raw.githubusercontent.com/omacom/omawrite/master/pkgbuild/omawrite.svg	icon the omawrite package installs (hicolor/scalable/apps/omawrite.svg)
+pandoc	mark	https://pandoc.org/pandoc-icon.svg	Pandoc icon by Albert Krewinkel, the site's favicon; pandoc has no other mark
+planify	icon	appstream:planify/io.github.alainm23.planify.jxl	the icon its desktop entry names (io.github.alainm23.planify)
+sagemath	icon	https://raw.githubusercontent.com/sagemath/sage/develop/src/sage/ext_data/notebook-ipython/logo.svg	Sage logo mark sage installs as its Jupyter kernel logo
+taskwarrior	mark	https://raw.githubusercontent.com/GothenburgBitFactory/tw.org/master/static/images/tw.svg	Taskwarrior round logo mark from the taskwarrior.org website source
+typst	mark	https://typst.app/assets/android-chrome-512x512.png	512x512 site app icon (the 't' mark); typst repo has no logo file
+audio-sharing	icon	appstream:audio-sharing/de.haeckerfelix.AudioSharing.jxl	the icon its desktop entry names (de.haeckerfelix.AudioSharing)
+cava	icon	https://raw.githubusercontent.com/karlstav/cava/master/cavandroid/app/src/main/ic_launcher-playstore.png	512x512 icon of cava's Android build in the cava repo; the Linux cava installs no icon
+fretboard	icon	appstream:fretboard/dev.bragefuglseth.Fretboard.jxl	the icon its desktop entry names (dev.bragefuglseth.Fretboard)
+letterpress	icon	appstream:letterpress/io.gitlab.gregorni.Letterpress.jxl	the icon its desktop entry names (io.gitlab.gregorni.Letterpress)
+ncspot	icon	https://raw.githubusercontent.com/hrkfdn/ncspot/main/images/logo.svg	Arch PKGBUILD installs images/logo.svg as hicolor ncspot.svg
+qpwgraph	icon	appstream:qpwgraph/org.rncbc.qpwgraph.jxl	the icon its desktop entry names (org.rncbc.qpwgraph)
+switcheroo	icon	appstream:switcheroo/io.gitlab.adhami3310.Converter.jxl	the icon its desktop entry names (io.gitlab.adhami3310.Converter)
+cartridges	icon	appstream:cartridges/page.kramo.Cartridges.jxl	the icon its desktop entry names (page.kramo.Cartridges)
+dwarf-fortress	icon	https://gitlab.archlinux.org/archlinux/packaging/packages/dwarffortress/-/raw/main/dwarffortress.png	icon the Arch package installs, but only 71x72 (below 128); Bay 12 publishes no logo
+faugus-launcher	icon	https://raw.githubusercontent.com/Faugus/faugus-launcher/main/assets/faugus-launcher.svg	app icon (installed as io.github.Faugus.faugus-launcher.svg, a symlink to this file)
+flips	icon	appstream:flips/com.github.Alcaro.Flips.jxl	the icon its desktop entry names (com.github.Alcaro.Flips)
+lsfg-vk	plate	https://lsfg-vk.dev/logo.svg	256x256 logo from the project's official site (also its favicon)
+luanti	icon	appstream:luanti/luanti.jxl	the icon its desktop entry names (org.luanti.luanti)
+mangojuice	icon	https://raw.githubusercontent.com/radiolamp/mangojuice/main/data/icons/hicolor/scalable/apps/io.github.radiolamp.mangojuice.svg	app icon
+mari0	icon	https://raw.githubusercontent.com/Stabyourself/mari0/master/_DO_NOT_INCLUDE/icon.png	512x512 source of the game icon; the Arch package installs the 32x32 graphics/icon.png
+modrinth-app	icon	appstream:modrinth-app/modrinth-app.jxl	the icon its desktop entry names (modrinth-app.desktop)
+sunshine	icon	https://raw.githubusercontent.com/LizardByte/Sunshine/master/sunshine.svg	icon cmake installs for Linux
+net-sdk	mark	https://raw.githubusercontent.com/dotnet/brand/main/logo/dotnet-logo.svg	.NET logo (purple square mark)
+bun	mark	https://raw.githubusercontent.com/oven-sh/bun/main/docs/logo/logo.svg	Bun logo mark
+c-cpp	mark	https://raw.githubusercontent.com/isocpp/logos/master/cpp_logo.svg	Standard C++ Foundation C++ logo; C has no official logo
+clojure	mark	https://clojure.org/images/clojure-logo-icon-256.png	256x256 Clojure logo mark (no SVG published on the site)
+laravel	mark	https://getcomposer.org/img/logo-composer-transparent.png	Composer logo (290x356, the conductor figure) for the entry named Composer
+crystal	plate	https://raw.githubusercontent.com/crystal-lang/crystal-website/master/assets/media/crystal_icon.svg	Crystal icon mark (crystal_logo.svg is the wordmark)
+dart	mark	https://raw.githubusercontent.com/dart-lang/site-www/main/site/web/assets/images/branding/dart/logo.svg	Dart logo mark, 192x192
+deno	mark	https://deno.com/logo.svg	Deno mark (square)
+gleam	mark	https://raw.githubusercontent.com/gleam-lang/website/main/priv/images/lucy/lucy.svg	Lucy, Gleam's official star logo
+gradle	mark	https://gradle.org/assets/images/homepage/gradlephant.svg	Gradle elephant mark (no wordmark)
+haskell	mark	https://raw.githubusercontent.com/haskellfoundation/haskell.foundation/master/static/images/haskell-logo.svg	Thompson-Wheeler Haskell mark, grey; haskell.org itself only has the mark+wordmark (site/img/haskell-logo.svg); a purple version is haskell-
+kotlin	mark	https://kotlinlang.org/assets/images/favicon.svg	current Kotlin mark (gradient K), as used for the site favicon; full kit in kotlin_logos.zip on resources.jetbrains.com
+lua	mark	https://www.lua.org/images/lua.png	Official Lua logo, 512x512 PNG on lua.org (the site offers no SVG; the logos page links GIF/PS). Lua, not LuaRocks.
+maven	plate	https://raw.githubusercontent.com/apache/maven-site/master/content/resources/images/logos/MavenLogoLeaf.svg	New ASF oak-leaf Maven logo; wordmark only (9375x2346), Maven has no square mark.
+nim	mark	https://raw.githubusercontent.com/nim-lang/assets/master/Art/logo-crown.svg	Nim crown mark (290x201, wider than tall).
+node-js	mark	https://raw.githubusercontent.com/nodejs/nodejs.org/main/apps/site/public/static/logos/jsIconGreen.svg	Node.js green hexagon JS icon mark.
+node-js-lts	mark	https://raw.githubusercontent.com/nodejs/nodejs.org/main/apps/site/public/static/logos/jsIconGreen.svg	Same Node.js mark as node-js.
+odin	mark	https://raw.githubusercontent.com/odin-lang/odin-lang.org/master/static/favicon.svg	Odin ring mark from the official site's favicon.svg (square 260x260); the full logo is wide with wordmark.
+older-pythons	mark	https://raw.githubusercontent.com/python/cpython/main/PC/icons/logo.svg	Python two-snakes mark from CPython's own icons.
+php	mark	https://raw.githubusercontent.com/php/web-php/master/public/images/logos/new-php-logo.svg	PHP oval logo (it is the mark; contains the letters php), wide 711x384.
+pnpm	mark	https://raw.githubusercontent.com/pnpm/pnpm.io/main/static/img/pnpm-no-name-with-frame.svg	pnpm square mark without name.
+poetry	mark	https://raw.githubusercontent.com/python-poetry/website/main/static/images/logo-origami.svg	Poetry origami mark (portrait 448x560).
+pypy	mark-left	https://raw.githubusercontent.com/pypy/pypy.org/main/images/pypy-logo.svg	PyPy logo; wide 361x171, may include the PyPy lettering as paths; no separate square mark in the site repo.
+r	mark	https://www.r-project.org/logo/Rlogo.svg	Official R logo mark.
+ruby	mark	https://raw.githubusercontent.com/ruby/www.ruby-lang.org/master/images/header-ruby-logo.svg	Ruby gem logo from the official site (500x500).
+symfony	mark	https://symfony.com/logos/symfony_black_03.svg	Symfony 'sf' circle mark, black.
+typescript	mark	https://raw.githubusercontent.com/microsoft/TypeScript-Website/v2/packages/typescriptlang-org/static/branding/ts-logo-512.svg	TS square logo.
+uv	mark	https://raw.githubusercontent.com/astral-sh/uv/main/docs/assets/logo-letter.svg	uv letter mark used by the uv docs; single-colour.
+yarn	mark	https://raw.githubusercontent.com/yarnpkg/assets/master/yarn-kitten-circle.svg	Yarn kitten in circle mark (square).
+zig	mark	https://raw.githubusercontent.com/ziglang/logo/master/zig-mark.svg	Zig mark.
+neovide	icon	appstream:neovide/neovide.jxl	the icon its desktop entry names (neovide.desktop)
+sublime-text-4	icon	https://www.sublimehq.com/images/sublime_text.png	Sublime Text app icon, 512x512 PNG from the vendor's site (the package's own icon is inside the binary tarball).
+act	mark	https://raw.githubusercontent.com/nektos/act/master/docs/img/act-logo.svg	act logo shown at top of README (640x420).
+asciinema	mark	https://asciinema.org/images/logo-red-949d10005bb389d1ae900a13b5ac53d7.svg?vsn=d	asciinema red mark from the official site; URL is a fingerprinted static asset and may change on site redeploy.
+atuin	mark	https://atuin.sh/assets/brand/atuin-turtle.svg	Atuin turtle mark (without the word).
+chezmoi	mark	https://raw.githubusercontent.com/twpayne/chezmoi/master/assets/images/logo-512px.svg	chezmoi house logo (4335x3531 viewBox); logo_blue/yellow variants also exist.
+fd	mark	https://raw.githubusercontent.com/sharkdp/fd/master/doc/logo.svg	fd logo, square 66x66 (contains text 'fd').
+forge-sparks	icon	appstream:forge-sparks/com.mardojai.ForgeSparks.jxl	the icon its desktop entry names (com.mardojai.ForgeSparks)
+gdb	mark	https://www.sourceware.org/gdb/images/archer.svg	GDB archer fish logo (200x125).
+gitleaks	mark	https://gitleaks.io/logo.png	Logo on the official site, 219x197 PNG; no SVG found.
+gitui	plate	https://raw.githubusercontent.com/gitui-org/gitui/master/assets/logo.png	gitui logo from README; 1000x600 grayscale, wide, possibly includes wordmark.
+graphviz	mark	https://graphviz.org/Resources/app.png	Graphviz logo (graph on paper with magnifying glass), 128x128 RGB without alpha; no SVG found.
+guget	mark	https://raw.githubusercontent.com/Nulifyer/guget/main/vscode-guget/icon.svg	guget logo used at top of its README (also the VS Code extension icon).
+httpie	plate	https://httpie.io/Brand/Favicons/Black/android-icon-192x192.png	HTTPie mark (black) from official site favicon set, 192x192; the repo's docs/httpie-logo.svg is mark+wordmark (1635x470), used instead if a 
+hugo	mark	https://raw.githubusercontent.com/gohugoio/hugoDocs/master/static/img/hugo.png	Hugo PNG 1019x1153 (hexagon proportions, assumed the 'H' mark; not visually verified). hugo-logo-wide.svg is the wordmark.
+hurl	mark	https://hurl.dev/assets/img/hurl-icon-180.png	Hurl mark, 180x180 PNG (site touch icon); the SVG logos are wordmarks (docs/assets/img/logo-light.svg).
+jujutsu	mark	https://raw.githubusercontent.com/jj-vcs/jj/main/docs/images/jj-logo.svg	Official jj logo mark, used by the docs site.
+just	plate	https://raw.githubusercontent.com/casey/just/master/etc/icon.png	Project's own icon, 1024x1024.
+lnav	plate	https://raw.githubusercontent.com/tstack/lnav/master/docs/assets/images/favicon.svg	lnav.org site favicon; it is the only mark lnav publishes and looks like a generic glyph. Doubtful as a brand logo.
+mitmproxy	icon	https://avatars.githubusercontent.com/u/4652787?s=256&v=4	mitmproxy's logo, as its GitHub organisation shows it
+pre-commit	mark	https://raw.githubusercontent.com/pre-commit/pre-commit.com/main/logo.svg	Official logo from the website repo.
+ruff	mark	https://raw.githubusercontent.com/astral-sh/ruff/main/docs/assets/bolt.svg	Ruff's bolt mark used as the docs logo; not square (446x545).
+shellcheck	mark	https://raw.githubusercontent.com/koalaman/shellcheck/master/doc/shellcheck_logo.svg	Official ShellCheck logo, square.
+sops	mark	https://raw.githubusercontent.com/cncf/artwork/main/projects/sops/icon/color/sops-icon-color.svg	SOPS project icon from CNCF's official artwork repo (sops is a CNCF project); a dark square with SOPS lettering, not in the sops repo itself
+strace	mark	https://raw.githubusercontent.com/strace/strace/master/strace.svg	Official ostrich logo; tall portrait canvas (1664x3360), needs padding to square.
+go-task	mark	https://raw.githubusercontent.com/go-task/task/main/website/src/public/img/logo.svg	Official Task logo from the website.
+tldr-pages	mark	https://raw.githubusercontent.com/tealdeer-rs/tealdeer/main/docs/src/deer.svg	tealdeer's deer logo used in its README/docs (the entry installs tealdeer); originally a stock stag clipart.
+tmux	mark	https://raw.githubusercontent.com/tmux/tmux/master/logo/tmux-logomark.svg	Official tmux logomark (no wordmark).
+watchexec	mark	https://raw.githubusercontent.com/watchexec/watchexec/main/doc/logo.svg	Official logo, square.
+zellij	mark	https://raw.githubusercontent.com/zellij-org/zellij/main/assets/logo.svg	Official hexagon logo (no text). 512px PNG icons also in zellij-utils/assets/icons.
+zoxide	mark	https://raw.githubusercontent.com/ajeetdsouza/zoxide/main/contrib/logo-light.svg	Official logo shown in README (light variant; logo-dark.svg also exists).
+duckdb	mark	https://raw.githubusercontent.com/duckdb/duckdb-web/main/images/designmanual/DuckDB_icon-lightmode.svg	Official DuckDB icon mark (light mode) from the design manual.
+mariadb	mark	https://mariadb.org/wp-content/uploads/2026/11/mariaDB_icon.png	MariaDB seal icon from mariadb.org site icon upload, 280x280; no SVG of the mark alone found.
+postgresql	mark	https://wiki.postgresql.org/images/a/a4/PostgreSQL_logo.3colors.svg	Official Slonik elephant (3-color SVG, no wordmark) from the PostgreSQL wiki logo page.
+sqlgo	mark	https://raw.githubusercontent.com/Nulifyer/sqlgo/main/docs/icon.svg	Project's own icon, square SVG.
+valkey	mark	https://raw.githubusercontent.com/valkey-io/valkey-io.github.io/main/static/img/Valkey-logo.svg	Official Valkey mark (no wordmark), 64x73 viewBox.
+yaak	icon	appstream:yaak/yaak-app-client.jxl	the icon its desktop entry names (app.yaak.Yaak)
+ansible	mark	https://raw.githubusercontent.com/ansible/logos/main/community-marks/Ansible-Community-Mark-Black.svg	Ansible community mark (black circle with A).
+aws-cli	mark	https://a0.awsstatic.com/libra-css/images/site/touch-icon-ipad-144-smile.png	AWS smile logo as the aws.amazon.com touch icon, 144x144; AWS brand rather than a CLI-specific icon.
+azure-cli	mark	https://raw.githubusercontent.com/microsoft/vscode-azurecli/main/images/azure_icon.png	Azure logo from Microsoft's Azure CLI Tools extension repo, 128x128; may be an older Azure logo style.
+buildah	mark	https://raw.githubusercontent.com/containers/buildah/main/logos/buildah-logomark_large_transparent-bg.png	Official Buildah logomark (no text), transparent PNG 186x182; the only SVG includes the wordmark.
+caddy	mark	https://raw.githubusercontent.com/caddyserver/website/master/src/resources/images/icon-transparent.png	Caddy icon mark from the official website, 512x512 PNG; site SVGs are wordmarks.
+certbot	mark	https://certbot.eff.org/assets/Certbot-solid-c4e500f9953fc8ee1d38cb0b22778163602a82cb2b39a5bc89211315c5c877c9.svg	Certbot solid mark (no text) from the official site's assets; URL has a content hash so may change on site rebuild.
+cloudflare	mark	https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/create-cloudflare/templates/react/workers/ts/src/assets/cloudflare.svg	Cloudflare orange cloud mark from Cloudflare's own repo; wide (40x19) by nature.
+ctop	plate	https://raw.githubusercontent.com/bcicen/ctop/master/_docs/img/logo.png	README logo, wide 804x365, likely includes the wordmark.
+digitalocean-cli	mark	https://assets.digitalocean.com/logos/DO_Logo_icon_blue.png	DigitalOcean blue icon mark, 180x180 PNG; doctl repo only has the wordmark SVG.
+eksctl	mark	https://raw.githubusercontent.com/eksctl-io/eksctl/main/userdocs/src/img/logo.png	eksctl logo used by its docs site, 1024px square
+hetzner-cloud-cli	mark	https://cdn.hetzner.com/assets/Uploads/icon-hetzner-cloud.svg	Hetzner Cloud product icon (red circle); the hcloud CLI has no logo of its own
+k9s	mark	https://raw.githubusercontent.com/derailed/k9s/master/assets/k9s.png	official README logo, wide 2:1 with 'K9s' wordmark; no square mark exists
+kubectl	mark	https://raw.githubusercontent.com/kubernetes/kubectl/master/images/kubectl-logo-medium.png	official kubectl logo, 300px PNG (3132px version at images/kubectl-logo-full.png)
+kustomize	mark	https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/site/static/favicons/favicon-1024.png	docs-site favicon from the official repo, assumed to be the Kustomize mark; not visually verified; kustomize.io has the logo only inside a C
+local-clusters	mark	https://raw.githubusercontent.com/kubernetes-sigs/kind/main/logo/logo.svg	kind logo (entry also bundles minikube); wide 297x210 artboard, logo includes the 'kind' lettering
+nginx	mark-left	https://raw.githubusercontent.com/nginx/nginx.org/main/img/nginx_logo.svg	wordmark only (green NGINX lettering); nginx has no separate official mark
+ngrok	plate	https://ngrok.com/assets/brand/ngrok/svg/ngrok-n-dark.svg	official ngrok 'n' mark, dark version (a white version exists: ngrok-n-white.svg)
+opentofu	mark	https://raw.githubusercontent.com/opentofu/brand-artifacts/main/symbol-only/transparent/SVG/on-light.svg	official symbol-only mark, on-light variant (has dark outline)
+packer	mark	https://raw.githubusercontent.com/hashicorp/design-system/main/packages/flight-icons/svg/packer-color-24.svg	HashiCorp's official Packer product mark from its Flight icon set, 24px viewBox
+pulumi	mark	https://www.pulumi.com/assets/favicon.svg	official Pulumi mark (colored), from pulumi.com/assets/favicon.svg
+skopeo	mark	https://raw.githubusercontent.com/containers/skopeo/main/docs/skopeo.svg	official logo with 'skopeo' lettering under the mark; lettering is SVG <text> so it depends on fonts
+terraform	mark	https://raw.githubusercontent.com/hashicorp/design-system/main/packages/flight-icons/svg/terraform-color-24.svg	HashiCorp's official Terraform product mark, 24px viewBox
+terragrunt	mark	https://raw.githubusercontent.com/gruntwork-io/terragrunt/main/docs/public/favicon.svg	Terragrunt mark used as the docs favicon (multi-colour)
+trivy	plate	https://raw.githubusercontent.com/aquasecurity/trivy/main/docs/imgs/logo.png	Trivy mark used in its docs, 365x383 PNG; brand/ folder only has horizontal/stacked lockups with text
+vault	mark	https://raw.githubusercontent.com/hashicorp/design-system/main/packages/flight-icons/svg/vault-color-24.svg	HashiCorp's official Vault product mark, 24px viewBox
+amp	mark	https://ampcode.com/app-icon.png?v=4	Amp's app icon as published on its site (app-icon.png); the CLI package installs no icon
+claude-code	mark	https://claude.ai/favicon.svg	Claude mark (orange spark), claude.ai favicon; Claude Code has no separate square mark (its docs logo is a 'Claude Code' wordmark)
+claude-desktop	icon	https://claude.ai/images/claude_app_icon.png	Claude app icon as published by Anthropic on claude.ai, 338px; not extracted from the package's .deb
+codex-cli	icon	https://store-images.s-microsoft.com/image/apps.25486.14314868180609929.d43036af-4b49-4b9b-9813-b08bb6f34d9d.2677a83c-7089-494b-8392-4863e281b6b9?format=png&w=512&h=512	the icon of OpenAI's Codex app; the command line has none of its own
+codex-desktop	icon	https://store-images.s-microsoft.com/image/apps.25486.14314868180609929.d43036af-4b49-4b9b-9813-b08bb6f34d9d.2677a83c-7089-494b-8392-4863e281b6b9?format=png&w=512&h=512	app logo of OpenAI's ChatGPT (with Codex) desktop app from its Microsoft Store listing, 512px; the Linux .deb's own icon not checked
+crush	icon	https://raw.githubusercontent.com/charmbracelet/crush/main/internal/ui/notification/crush-icon.png	icon Crush itself uses for desktop notifications, 512px square (opaque background); crush-icon-solo.png is a transparent variant
+grok-build	plate	https://media.x.ai/v1/website/spacexai-symbol-black-transparent-6435cf42.png	SpaceXAI symbol that the Grok Build README uses as its logo; black on transparent (white variant: spacexai-symbol-white-transparent-0c31957f
+kilo-code	plate	https://raw.githubusercontent.com/Kilo-Org/kilocode/main/packages/kilo-docs/public/img/logo.svg	Kilo mark from the official docs site
+llama-cpp	mark	https://raw.githubusercontent.com/ggml-org/llama-brand/master/logo/svg/app/web/pwa-512x512.svg	official llama.cpp brand app icon (PWA 512, mark on dark tile); other variants in logo/svg/icon/
+llmfit	mark	https://raw.githubusercontent.com/AlexsJones/llmfit/main/assets/icon.svg	project icon shown in the README; also used for its desktop app
+lm-studio	icon	https://raw.githubusercontent.com/omacom-io/omarchy-pkgs/master/pkgbuilds/lmstudio-bin/lmstudio.png	icon the [omarchy] lmstudio-bin package installs, 512px; LM Studio's brand kit also has lm-studio-icon-color.svg at lmstudio.ai/brand
+ollama	plate	https://avatars.githubusercontent.com/u/151674099?s=256&v=4	Ollama's llama, as its GitHub organisation shows it
+opencode	mark	https://raw.githubusercontent.com/anomalyco/opencode/dev/packages/ui/src/assets/favicon/favicon-v3.svg	current OpenCode mark (favicon-v3) on a dark tile
+opencode-desktop	icon	https://raw.githubusercontent.com/anomalyco/opencode/dev/packages/desktop/icons/prod/icon.png	production desktop app icon, 512px
+perplexity	icon	https://avatars.githubusercontent.com/u/185426709?s=256&v=4	Perplexity's mark, as its GitHub organisation (perplexityai) shows it
+pi-coding-agent	mark	https://pi.dev/logo-auto.svg	official pi logo in colour
+qwen-code	mark	https://raw.githubusercontent.com/QwenLM/qwen-code/main/packages/desktop/bootstrap/qwen-code-logo.svg	Qwen Code logo from the project's desktop app sources
+ramalama	mark	https://raw.githubusercontent.com/containers/ramalama/main/logos/SVG/ramalama-logo-no-text.svg	official RamaLama mark without text; tall (107x183) aspect
+t3-code	icon	https://raw.githubusercontent.com/pingdotgg/t3code/main/assets/prod/black-universal-1024.png	production app icon (black T3 tile), 1024px; same design as assets/prod/logo.svg
+clamui	icon	appstream:clamui/io.github.linx_systems.ClamUI.jxl	the icon its desktop entry names (io.github.linx_systems.ClamUI)
+firewalld	icon	https://raw.githubusercontent.com/firewalld/firewalld/main/src/icons/scalable/apps/firewall-config.svg	firewall-config icon that Arch's firewalld package installs (Tango-style, 48px artboard)
+metadata-cleaner	icon	appstream:metadata-cleaner/io.gitlab.metadatacleaner.metadatacleaner.jxl	the icon its desktop entry names (io.gitlab.metadatacleaner.metadatacleaner)
+yubikey-manager	icon	https://raw.githubusercontent.com/Yubico/yubikey-manager-qt/main/resources/icons/ykman.svg	Yubico's 'YubiKey Manager' app icon (from the official, now retired Qt GUI of the same name); the ykman CLI itself installs no icon
+cloudflare-warp	plate	https://raw.githubusercontent.com/cloudflare/cloudflare-docs/production/src/icons/warp-client.svg	Cloudflare's own WARP client product glyph from its docs; monochrome with no fill set (renders black, needs tinting on dark). The icon insid
+croc	mark	https://raw.githubusercontent.com/schollz/croc/main/web/public/branding/croc-logo-256.png	Project's croc logo, 256x256 PNG.
+deskflow	icon	appstream:deskflow/org.deskflow.deskflow.jxl	the icon its desktop entry names (org.deskflow.deskflow)
+omarchy-windows-vm	mark	https://raw.githubusercontent.com/FreeRDP/FreeRDP/master/resources/FreeRDP_Icon.svg	FreeRDP icon mark; Arch freerdp installs no app icon. Entry id is omarchy-windows-vm but name is FreeRDP.
+nordvpn	icon	https://raw.githubusercontent.com/NordSecurity/nordvpn-linux/main/assets/icon.svg	Official NordVPN Linux app icon (blue rounded square) from NordVPN's open-source Linux client repo.
+openconnect	mark	https://www.infradead.org/openconnect/images/openconnect.png	Logo from the official site, 400x314 PNG (not square). A square 400x400 variant is the GitLab project avatar.
+rclone	mark	https://raw.githubusercontent.com/rclone/rclone/master/graphics/logo/svg/logo_symbol_color.svg	Official rclone symbol (no wordmark).
+resilio-sync	icon	https://www.resilio.com/images/sync-appicon-blue-bg.svg	Resilio Sync app icon from the official site (rslsync is the headless daemon and installs no icon).
+tailscale	plate	https://raw.githubusercontent.com/tailscale/tailscale/main/client/web/src/assets/icons/tailscale-icon.svg	Tailscale nine-dot mark; black, with gray dots done by opacity, 26x26 viewBox. Needs tinting on dark.
+clairvoyant	icon	appstream:clairvoyant/com.cassidyjames.clairvoyant.jxl	the icon its desktop entry names (com.cassidyjames.clairvoyant)
+clapgrep	icon	appstream:clapgrep/de.leopoldluley.Clapgrep.jxl	the icon its desktop entry names (de.leopoldluley.Clapgrep)
+disktree	icon	https://raw.githubusercontent.com/tobi/disktree/main/assets/disktree.svg	Icon installed by the package.
+elastic	icon	appstream:elastic/app.drey.Elastic.jxl	the icon its desktop entry names (app.drey.Elastic)
+nushell	mark	https://raw.githubusercontent.com/nushell/nushell.github.io/main/.vuepress/public/icon.png	Nushell site icon, 240x240 PNG; no SVG published. Other variants: nushell/nushell assets/icons/nushell-original.png (200px, no alpha).
+omacalc	icon	https://raw.githubusercontent.com/omacom-io/omacalc/master/pkgbuild/omacalc.svg	Icon installed by the package.
+railway	icon	appstream:railway/de.schmidhuberj.DieBahn.jxl	the icon its desktop entry names (de.schmidhuberj.DieBahn)
+resources	icon	appstream:resources/org.gnome.Resources.jxl	the icon its desktop entry names (org.gnome.Resources)
+rofi	icon	https://raw.githubusercontent.com/davatorium/rofi/next/data/rofi.svg	Icon installed by the package.
+starship	mark	https://raw.githubusercontent.com/starship/starship/master/media/icon.svg	Starship icon mark; media/logo.svg is the wordmark version.
+text-pieces	icon	appstream:textpieces/io.gitlab.liferooter.TextPieces.jxl	the icon its desktop entry names (io.gitlab.liferooter.TextPieces)
+yazi	icon	https://raw.githubusercontent.com/sxyazi/yazi/main/assets/logo.png	Logo PNG 1254x1260, which the Arch package installs (resized) as its app icon. No SVG.
+zsh-prompt	mark	https://www.zsh.org/favicon.svg	zsh.org's orange '%_' prompt mark (site favicon SVG, also shown as color_vertical_icon.png).
+back-in-time	icon	https://raw.githubusercontent.com/bit-team/backintime/dev/qt/icons/scalable/apps/backintime.svg	Icon installed by the Qt GUI.
+bazaar	icon	appstream:bazaar/io.github.kolunmi.Bazaar.jxl	the icon its desktop entry names (io.github.kolunmi.Bazaar)
+borgbackup	mark	https://raw.githubusercontent.com/borgbackup/borg/master/docs/_static/logo.svg	Wide logo, 240x100pt, closer to a wordmark. It is the only official logo; the 82px favicon.ico is the only other asset.
+distrobox	icon	https://raw.githubusercontent.com/89luca89/distrobox/main/icons/terminal-distrobox-icon.svg	Icon installed by the package, used for exported container entries. The brand logomark is docs/assets/brand/svg/distrobox-logomark-light.svg
+flatpak-flathub	icon	https://raw.githubusercontent.com/flatpak/flatpak/main/flatpak.png	Flatpak's logo, from its repository
+impression	icon	appstream:impression/io.gitlab.adhami3310.Impression.jxl	the icon its desktop entry names (io.gitlab.adhami3310.Impression)
+lact	icon	appstream:lact/io.github.ilya_zlobintsev.LACT.jxl	the icon its desktop entry names (io.github.ilya_zlobintsev.LACT)
+openrazer	mark	https://raw.githubusercontent.com/openrazer/openrazer/master/logo/openrazer-static.svg	Square OpenRazer logo.
+opentabletdriver	icon	https://raw.githubusercontent.com/OpenTabletDriver/OpenTabletDriver/master/OpenTabletDriver.UX/Assets/otd.png	App icon, 1024x1024 PNG; no SVG in the repo.
+podman	mark	https://raw.githubusercontent.com/podman-container-tools/podman.io/main/static/images/raw/podman-selkie-385w-358h.png	The Podman selkie mark without the wordmark, 385x358 PNG. The repo's logo/podman-logo-source.svg is a wide mark-plus-wordmark. The mark-only
+sched-ext-schedulers	icon	https://raw.githubusercontent.com/CachyOS/scx-manager/master/org.cachyos.scx-manager.png	Icon of scx-manager, the CachyOS GUI in this bundle, 200x200 PNG. sched-ext/scx has no logo.
+testdisk	icon	https://raw.githubusercontent.com/cgsecurity/testdisk/master/icons/scalable/apps/qphotorec.svg	QPhotoRec's icon from the project. Arch's testdisk package is built without the Qt GUI, so it installs no icon.
+winboat	icon	https://raw.githubusercontent.com/winboat-org/winboat/main/icons/winboat_logo.svg	Icon installed by the package. The repo moved from TibixDev/winboat.

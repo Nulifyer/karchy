@@ -1539,8 +1539,6 @@ Item {
     }
   }
 
-  // The app's own icon from the icon theme (Papirus), or its first letter
-  // on a tile tinted from the theme's palette.
   // A checkbox: the theme's border and fill, a check glyph when picked.
   component PickBox: BorderSurface {
     id: box
@@ -1564,10 +1562,18 @@ Item {
     HoverHandler { cursorShape: Qt.PointingHandCursor }
   }
 
+  // The app's own icon: from the icon theme (Papirus) when the entry names
+  // one the theme has, which is the icon the app shows once installed, else
+  // the one karchy keeps for it (default/karchy/quick-install-icons/<id>.png,
+  // made by tools/quick-install-icons from the app's AppStream data or its
+  // project). An app with neither gets its first letter on a tile tinted
+  // from the theme's palette.
   component AppIcon: Item {
     id: icon
     property var app: ({})
-    readonly property string source: app.icon ? Quickshell.iconPath(app.icon, true) : ""
+    readonly property string themed: app.icon ? Quickshell.iconPath(app.icon, true) : ""
+    readonly property string source: themed !== "" ? themed
+      : app.id && root.karchyPath !== "" ? "file://" + root.karchyPath + "/default/karchy/quick-install-icons/" + app.id + ".png" : ""
     // Kept readable on the window's background, as a letter in light and dark themes.
     readonly property color tint: {
       var keys = Model.tileKeys(app.name)
