@@ -27,7 +27,8 @@ PanelWindow {
   property string unit: "Mbps"
   property string title: ""
   property string layerNamespace: "karchy-speed-test"
-  property string runAgainTooltip: Commons.I18n.t("speedtest.measureAgain")
+  // Only where it adds to the label (what the network test measures against).
+  property string runAgainTooltip: ""
   property real leftValue: 0
   property real rightValue: 0
   property bool leftLive: false

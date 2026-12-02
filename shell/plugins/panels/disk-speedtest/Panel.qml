@@ -145,7 +145,6 @@ Item {
     leftLabel: I18n.t("diskSpeedtest.read")
     rightLabel: I18n.t("diskSpeedtest.write")
     unit: "MB/s"
-    runAgainTooltip: I18n.t("speedtest.measureAgain")
     running: root.running
     leftValue: root.toRate(root.readMBps)
     rightValue: root.toRate(root.writeMBps)
