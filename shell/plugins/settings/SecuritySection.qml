@@ -107,45 +107,25 @@ ColumnLayout {
     }
   }
 
-  // One thing and its state on a line, its actions at the end. On a narrow
-  // page the name is on a line of its own above them.
+  // One thing and its state on a line, its actions at the end of the row
+  // (SettingValue). On a narrow page the name is on a line of its own above.
   component StateRow: GridLayout {
     id: row
     property string label: ""
     property string value: ""
     property string info: ""
-    default property alias actions: actionRow.data
+    default property alias actions: valueRow.actions
     Layout.fillWidth: true
-    columns: root.wide ? 3 : 2
+    columns: root.wide ? 2 : 1
     columnSpacing: Style.spacing.xxl
-    rowSpacing: 0
+    rowSpacing: Style.spacing.sm
 
-    SettingsLabel { text: row.label; Layout.columnSpan: root.wide ? 1 : 2 }
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: Style.spacing.sm
-      Text {
-        Layout.maximumWidth: Math.max(0, row.width - (root.wide ? Style.spacing.formLabelWidth : 0) - actionRow.implicitWidth - Style.space(root.wide ? 90 : 50))
-        textFormat: Text.PlainText
-        text: row.value
-        color: Commons.Color.textSecondary
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        // On a narrow page a state takes a second line before it is cut.
-        wrapMode: root.wide ? Text.NoWrap : Text.Wrap
-        maximumLineCount: root.wide ? 1 : 2
-        elide: Text.ElideRight
-      }
-      InfoTip {
-        visible: row.info !== ""
-        subject: row.label
-        text: row.info
-      }
-      Item { Layout.fillWidth: true; implicitHeight: 1 }
-    }
-    RowLayout {
-      id: actionRow
-      spacing: Style.spacing.controlGap
+    SettingsLabel { text: row.label }
+    SettingValue {
+      id: valueRow
+      value: row.value
+      info: row.info
+      subject: row.label
     }
   }
 

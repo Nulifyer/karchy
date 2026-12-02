@@ -209,17 +209,9 @@ ColumnLayout {
     }
 
     SettingsLabel { visible: root.ntp; text: "Last synced" }
-    RowLayout {
+    SettingValue {
       visible: root.ntp
-      Layout.fillWidth: true
-      spacing: Style.spacing.xxl
-      Text {
-        textFormat: Text.PlainText
-        text: root.agoText(root.lastSync)
-        color: Commons.Color.textSecondary
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-      }
+      value: root.agoText(root.lastSync)
       Button {
         focusable: true
         bordered: true
@@ -228,7 +220,6 @@ ColumnLayout {
         enabled: root.busy === "" || root.busy === "sync"
         onClicked: root.change("sync", ["sync"], "Couldn't set the clock from the network.")
       }
-      Item { Layout.fillWidth: true; implicitHeight: 1 }
     }
   }
 
