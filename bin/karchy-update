@@ -280,14 +280,12 @@ before=$(release_version)
 channel=$(sed -n 's/^# channel=//p' /etc/pacman.d/karchy-server 2>/dev/null | head -n 1 || true)
 server=$(sed -n 's/^Server *= *//p' /etc/pacman.d/karchy-server 2>/dev/null | head -n 1 || true)
 
-# Releases and release candidates have notes on GitHub; nightly and dev
-# builds don't. 0.1.0rc3 -> .../releases/tag/v0.1.0-rc.3
+# Releases have notes on GitHub; nightly and dev builds don't.
+# 0.1.1 -> .../releases/tag/v0.1.1
 notes_url() {
-  local version=$1 tag
-  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(rc[0-9]+)?$ ]] || return 0
-  tag="v${version%%rc*}"
-  [[ $version == *rc* ]] && tag+="-rc.${version##*rc}"
-  printf 'https://github.com/Nulifyer/karchy/releases/tag/%s\n' "$tag"
+  local version=$1
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+  printf 'https://github.com/Nulifyer/karchy/releases/tag/v%s\n' "$version"
 }
 
 # --plan's output. Globals: before, latest, channel, size, changes (name, new,

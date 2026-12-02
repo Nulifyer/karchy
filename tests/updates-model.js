@@ -109,7 +109,7 @@ assert.ok(M.held(heldPlan).message.startsWith("Hyprland stays at 0.57.2"))
 assert.strictEqual(M.count(heldPlan), 1)
 assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "" })
 assert.deepStrictEqual(M.held(null), { packages: [], message: "" })
-// The channel choices: a computer on the retired rc keeps it shown (D-228).
+// The channel choices: a channel in use that isn't among them stays shown.
 assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "rc"), ["stable", "nightly", "rc"])
 assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "nightly"), ["stable", "nightly"])
 assert.deepStrictEqual(M.channelOptions([], "rc"), ["rc"])

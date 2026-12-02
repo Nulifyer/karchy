@@ -7,9 +7,8 @@
 # karchy's own packages come from the [karchy] repository of one channel:
 #   stable   what nightly held a week before, as releases (3.0.1)
 #   nightly  every change to main once its checks pass (3.0.1.r12.gabc1234)
-# The rc channel is retired: a computer still on it shows rc here until
-# its next update after stable's first release moves it to stable
-# (migrations/machine/*-rc-moves-to-stable.sh); it can't be chosen.
+# A computer on a channel karchy no longer has shows that channel here;
+# `set` moves it to one of these two.
 # /etc/pacman.d/karchy-server names the channel's repository; everything else
 # (Arch, CachyOS, AUR) updates through pacman and paru as always.
 #

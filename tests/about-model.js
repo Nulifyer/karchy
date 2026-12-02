@@ -26,7 +26,7 @@ const LIST = [
   ["Hardware", "Display", "display", "display", "2256 × 1504, 60 Hz"],
   ["Hardware", "Battery", "power.battery.health", "command", "92% of its original capacity, 214 cycles"],
   ["Hardware", "Firmware", "firmware", "bios", "03.05"],
-  ["Software", "karchy", "brand.karchy", "command", "0.1.0rc22 (rc channel)"],
+  ["Software", "karchy", "brand.karchy", "command", "0.1.1 (stable channel)"],
   ["Software", "Kernel", "brand.linux", "kernel", "6.18.3-arch1-1"],
   ["Software", "Hyprland", "brand.hyprland", "wm", "0.57.2"],
   ["Software", "Packages", "package", "packages", "1142"],
@@ -81,7 +81,7 @@ eq(model.groups[0].rows.map(r => r.label),
   ["Model", "Processor", "Graphics", "Memory", "Storage", "Display", "Display", "Battery", "Firmware"])
 eq(model.groups[1].rows.map(r => r.label), ["karchy", "Kernel", "Hyprland", "Packages", "Shell", "Up for", "Theme"])
 eq(model.groups[0].rows[1], { icon: glyph("hardware.processor"), label: "Processor", value: "AMD Ryzen 7 7840U (8 cores, 16 threads)" })
-eq(model.groups[1].rows[0], { icon: glyph("brand.karchy"), label: "karchy", value: "0.1.0rc22 (rc channel)" })
+eq(model.groups[1].rows[0], { icon: glyph("brand.karchy"), label: "karchy", value: "0.1.1 (stable channel)" })
 eq(M.row(model, "Theme").value, "tokyo-night")
 eq(M.row(model, "Display").value, "2256 × 1504, 60 Hz")
 eq(M.row(model, "Serial number"), null)
@@ -108,7 +108,7 @@ eq(M.copyText(desktop).split("\n").slice(0, 5),
   ["Device name: framework", "", "Hardware", "Model: Framework Laptop 13 (AMD Ryzen 7040Series)", "Processor: AMD Ryzen 7 7840U (8 cores, 16 threads)"])
 const privateUse = cp => (cp >= 0xE000 && cp <= 0xF8FF) || cp >= 0xF0000
 assert(![...M.copyText(model)].some(ch => privateUse(ch.codePointAt(0))), "no icon is copied")
-assert(M.copyText(model).includes("\n\nSoftware\nkarchy: 0.1.0rc22 (rc channel)\n"))
+assert(M.copyText(model).includes("\n\nSoftware\nkarchy: 0.1.1 (stable channel)\n"))
 eq(M.copyText(M.parse("")), "")
 
 console.log("about-model: ok")

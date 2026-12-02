@@ -3,7 +3,7 @@
 # Laptop 13, with the icons of the checkout's map.
 g() { python3 -c "import json,sys;print(chr(int(json.load(open(sys.argv[1]))[sys.argv[2]]['cp'],16)),end='')" "$KARCHY_PATH/default/karchy/icons.json" "$1"; }
 case "$1" in
-  notes) echo "https://github.com/Nulifyer/karchy/releases/tag/v0.1.0-rc.22" ;;
+  notes) echo "https://github.com/Nulifyer/karchy/releases/tag/v0.1.1" ;;
   rows)
     echo framework
     echo Hardware
@@ -16,7 +16,7 @@ case "$1" in
     [[ ${RENDER_MACHINE:-laptop} == desktop ]] || printf '%s  Battery\t92%% of its original capacity, 214 cycles\n' "$(g power.battery.health)"
     printf '%s  Firmware\t03.05\n' "$(g firmware)"
     echo Software
-    printf '%s  karchy\t0.1.0rc22 (rc channel)\n' "$(g brand.karchy)"
+    printf '%s  karchy\t0.1.1 (stable channel)\n' "$(g brand.karchy)"
     printf '%s  Kernel\t6.18.3-arch1-1\n' "$(g brand.linux)"
     printf '%s  Hyprland\t0.57.2\n' "$(g brand.hyprland)"
     printf '%s  Packages\t1142\n' "$(g package)"

@@ -88,15 +88,13 @@ theme() {
   sed -E 's/(^|-)([a-z])/\1\u\2/g; s/-/ /g' <<<"$name"
 }
 
-# Where this release's notes are. Releases and release candidates have them
-# on GitHub (0.1.0rc3 is tag v0.1.0-rc.3); nightly and dev builds have none.
+# Where this release's notes are. Releases have them on GitHub (0.1.1 is tag
+# v0.1.1); nightly and dev builds have none.
 notes() {
-  local version tag
+  local version
   version=$(sed -n 's/^VERSION=//p' "$RELEASE" 2>/dev/null)
-  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+(rc[0-9]+)?$ ]] || return 0
-  tag="v${version%%rc*}"
-  [[ $version == *rc* ]] && tag+="-rc.${version##*rc}"
-  echo "https://github.com/Nulifyer/karchy/releases/tag/$tag"
+  [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || return 0
+  echo "https://github.com/Nulifyer/karchy/releases/tag/v$version"
 }
 
 # The login shell and its version: "fish 4.2.1".
