@@ -21,16 +21,22 @@ ColumnLayout {
   property var roles: ({})
   property string error: ""
   readonly property bool wide: width >= Style.spacing.formWide
-  readonly property var order: [
-    { id: "browser", label: "Web browser" },
-    { id: "files", label: "File manager" },
-    { id: "terminal", label: "Terminal" },
-    { id: "editor", label: "Text editor" },
-    { id: "image", label: "Images" },
-    { id: "video", label: "Video" },
-    { id: "music", label: "Music" },
-    { id: "pdf", label: "PDF documents" },
-    { id: "archive", label: "Archives" }
+  // Grouped as Windows' Default apps: the apps people pick by what they are,
+  // then what opens each kind of file.
+  readonly property var groups: [
+    { title: "Apps", roles: [
+      { id: "browser", label: "Web browser" },
+      { id: "files", label: "File manager" },
+      { id: "terminal", label: "Terminal" },
+      { id: "editor", label: "Text editor" }
+    ] },
+    { title: "File types", roles: [
+      { id: "image", label: "Images" },
+      { id: "video", label: "Video" },
+      { id: "music", label: "Music" },
+      { id: "pdf", label: "PDF documents" },
+      { id: "archive", label: "Archives" }
+    ] }
   ]
 
   function refresh() { if (!setProc.running) statusProc.running = true }
@@ -67,42 +73,51 @@ ColumnLayout {
     onDismissed: root.error = ""
   }
 
-  GridLayout {
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
+  Repeater {
+    model: root.groups
+    delegate: Section {
+      id: group
+      required property var modelData
+      title: modelData.title
 
-    Repeater {
-      model: root.order
-      delegate: SettingsLabel {
-        required property var modelData
-        required property int index
-        Layout.row: root.wide ? index : index * 2
-        Layout.column: 0
-        text: modelData.label
-      }
-    }
-
-    Repeater {
-      model: root.order
-      delegate: Dropdown {
-        required property var modelData
-        required property int index
-        readonly property var role: root.roles[modelData.id] || { current: "", choices: [] }
-        Layout.row: root.wide ? index : index * 2 + 1
-        Layout.column: root.wide ? 1 : 0
+      GridLayout {
         Layout.fillWidth: true
-        showLabel: false
-        value: role.current
-        options: role.choices.length > 0
-          ? role.choices.map(function(c) { return { value: c.id, label: c.name } })
-          : [{ value: "", label: "No app installed for this" }]
-        onChanged: function(value) {
-          if (value === "" || value === role.current) return
-          root.error = ""
-          setProc.command = ["karchy-settings-default-apps", "set", modelData.id, value]
-          setProc.running = true
+        columns: root.wide ? 2 : 1
+        columnSpacing: Style.spacing.xxl
+        rowSpacing: Style.spacing.md
+
+        Repeater {
+          model: group.modelData.roles
+          delegate: SettingsLabel {
+            required property var modelData
+            required property int index
+            Layout.row: root.wide ? index : index * 2
+            Layout.column: 0
+            text: modelData.label
+          }
+        }
+
+        Repeater {
+          model: group.modelData.roles
+          delegate: Dropdown {
+            required property var modelData
+            required property int index
+            readonly property var role: root.roles[modelData.id] || { current: "", choices: [] }
+            Layout.row: root.wide ? index : index * 2 + 1
+            Layout.column: root.wide ? 1 : 0
+            Layout.fillWidth: true
+            showLabel: false
+            value: role.current
+            options: role.choices.length > 0
+              ? role.choices.map(function(c) { return { value: c.id, label: c.name } })
+              : [{ value: "", label: "No app installed for this" }]
+            onChanged: function(value) {
+              if (value === "" || value === role.current) return
+              root.error = ""
+              setProc.command = ["karchy-settings-default-apps", "set", modelData.id, value]
+              setProc.running = true
+            }
+          }
         }
       }
     }
