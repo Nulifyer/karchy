@@ -20,10 +20,6 @@
 #   show=health          Print each disk's SMART health as the JSON array of
 #                        /usr/lib/karchy/storage-health: asked of the disks
 #                        now, without waking one that sleeps.
-#   show=subvolumes      Print each mounted btrfs filesystem's top-level
-#                        subvolume names and how many snapshots and other
-#                        subvolumes it has, as the JSON array of
-#                        /usr/lib/karchy/storage-subvolumes.
 #   show=snapshots       Print the system's snapshots (snapper's, of /) as
 #                        the JSON array of /usr/lib/karchy/storage-snapshots:
 #                        number, kind, date and description. The Updates
@@ -35,20 +31,15 @@
 # that user's session, hostile ones included.
 # - What it can reach: whether bees runs, six numbers about bees, each
 #   disk's health summary (its serial, which lsblk shows everyone, a
-#   verdict, wear and temperature), and each btrfs
-#   filesystem's top-level subvolume names with two counts (the mount table
-#   shows everyone the mounted ones; no path below the top level is given,
-#   since a nested subvolume can sit in someone's home folder), and the
-#   system's snapshots by number, date and description (the pacman command
-#   or package names snap-pac gave them, which /var/log/pacman.log shows
-#   everyone already).
-#   Stopping bees loses nothing (space that is already
-#   shared stays shared, and its state is kept for the next start); starting
-#   it costs idle CPU and disk time under the service's own limits.
-#   Asking for health is one short SMART query per disk, which changes
-#   nothing on it and leaves a sleeping disk asleep. Listing subvolumes
-#   reads the filesystem's own tree of them, 20 seconds at most each.
-#   Listing snapshots reads snapper's small info file of each.
+#   verdict, wear and temperature), and the system's snapshots by number,
+#   date and description (the pacman command or package names snap-pac gave
+#   them, which /var/log/pacman.log shows everyone already).
+#   Stopping bees loses nothing (space that is already shared stays shared,
+#   and its state is kept for the next start); starting it costs idle CPU
+#   and disk time under the service's own limits. Asking for health is one
+#   short SMART query per disk, which changes nothing on it and leaves a
+#   sleeping disk asleep. Listing snapshots reads snapper's small info file
+#   of each.
 #   None of it changes a file's contents, and each choice is undone from the
 #   same page.
 # - What it cannot reach: bees' status file itself, which can name the files
@@ -87,15 +78,15 @@ fail() {
 }
 
 usage() {
-  fail "usage: storage-settings bees=on|off | show=bees|health|subvolumes|snapshots" 64
+  fail "usage: storage-settings bees=on|off | show=bees|health|snapshots" 64
 }
 
 # The request is checked before anything else, also before who is asking: a
-# call that is not one of the six is turned away the same for everyone.
+# call that is not one of the five is turned away the same for everyone.
 (( $# == 1 )) || usage
 
 case $1 in
-  bees=on | bees=off | show=bees | show=health | show=subvolumes | show=snapshots) request=$1 ;;
+  bees=on | bees=off | show=bees | show=health | show=snapshots) request=$1 ;;
   *) usage ;;
 esac
 (( EUID == 0 )) || fail "must run as root, through pkexec" 77
@@ -164,9 +155,6 @@ case $request in
     ;;
   show=health)
     /usr/lib/karchy/storage-health
-    ;;
-  show=subvolumes)
-    /usr/lib/karchy/storage-subvolumes
     ;;
   show=snapshots)
     /usr/lib/karchy/storage-snapshots

@@ -3,8 +3,8 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!--
   Settings › Storage's requests that need root: switching background
-  deduplication on or off, and reading bees' state, each disk's health,
-  the subvolume list and the system's snapshots.
+  deduplication on or off, and reading bees' state, each disk's health
+  and the system's snapshots.
   karchy-settings-storage runs /usr/lib/karchy/storage-settings through
   pkexec, which picks this action by the exec.path below. The defaults ask for
   an administrator's password; 50-karchy-storage-settings.rules lets the

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Show disks, mounted storage and how full it is (Settings › Storage)
-# karchy:args=[status | usage | health | subvolumes | snapshots | shares | bees [on|off|log] | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | disk-access <device> everyone|me | share-access <kept mount folder> me|everyone | check <mount point> | watch]
+# karchy:args=[status | usage | health | snapshots | shares | bees [on|off|log] | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | disk-access <device> everyone|me | share-access <kept mount folder> me|everyone | check <mount point> | watch]
 # karchy:examples=karchy settings storage | karchy-settings-storage status | karchy-settings-storage bees off
 # karchy:hidden=true
 
@@ -26,11 +26,6 @@
 #                      these totals.
 #   health             JSON: each disk's SMART health, asked of the disks now
 #                      (the root helper; a sleeping disk is left asleep)
-#   subvolumes         JSON: what each mounted btrfs filesystem is divided
-#                      into, by UUID: its top-level subvolumes with where
-#                      each is mounted, and how many snapshots and other
-#                      subvolumes it has (the root helper; without it, only
-#                      the mounted ones, from the mount table)
 #   snapshots          JSON: the system's snapshots (snapper's, of /): each
 #                      one's number, kind, date and description (the root
 #                      helper), or null when this session may not ask
@@ -329,39 +324,6 @@ health() {
   local out
   out=$(root_read show=health)
   jq -c 'if type == "array" then . else [] end' <<<"$out" 2>/dev/null | head -n 1 | grep . || echo '[]'
-}
-
-# What each mounted btrfs filesystem is divided into, by UUID. The root
-# helper lists the subvolumes (btrfs lets only root); the mount table, which
-# everyone can read, says where each is mounted and stands in for the list
-# when the helper is missing or refuses: then only the mounted ones show and
-# the counts are null.
-#   {"<uuid>": {"subvolumes": [{"name": "@home", "mounts": ["/home"]}, ...],
-#               "snapshots": 26, "nested": 3}}
-# A mount of the filesystem's own top level has the name "".
-subvolumes() {
-  local listed mounted
-  listed=$(root_read show=subvolumes)
-  listed=$(jq -c 'if type == "array" then . else [] end' <<<"$listed" 2>/dev/null | head -n 1 | grep . || echo '[]')
-  # findmnt writes a space in a path as \x20.
-  mounted=$(findmnt -rn -t btrfs -o UUID,FSROOT,TARGET 2>/dev/null | jq -R -s -c '
-    def plain: gsub("\\\\x20"; " ");
-    [split("\n")[] | select(. != "") | split(" ") | select(length == 3)
-     | {uuid: .[0], root: (.[1] | plain), target: (.[2] | plain)}]')
-  jq -n -c --argjson listed "$listed" --argjson mounted "$mounted" '
-    # The mounts of a top-level subvolume: its root is "/<name>" ("/" for
-    # the top level itself).
-    def mounts($uuid; $name): [$mounted[] | select(.uuid == $uuid and .root == "/" + $name) | .target];
-    ([$mounted[].uuid] | unique) as $uuids
-    | [$uuids[] as $uuid
-       | ($listed | map(select(.uuid == $uuid)) | first) as $entry
-       | ([$mounted[] | select(.uuid == $uuid) | .root | ltrimstr("/") | select(contains("/") | not)] | unique) as $seen
-       | (if $entry != null then ($entry.top + ($seen - $entry.top)) else $seen end) as $names
-       | {key: $uuid, value: {
-           subvolumes: [$names[] | {name: ., mounts: mounts($uuid; .)}],
-           snapshots: (if $entry != null then $entry.snapshots else null end),
-           nested: (if $entry != null then $entry.nested else null end)}}]
-    | from_entries'
 }
 
 # The system's snapshots, from the root helper: a JSON array, or null when
@@ -701,7 +663,6 @@ case "${1:-}" in
   status) (( $# == 1 )) || usage; status ;;
   usage) (( $# == 1 )) || usage; usage_now ;;
   health) (( $# == 1 )) || usage; health ;;
-  subvolumes) (( $# == 1 )) || usage; subvolumes ;;
   snapshots) (( $# == 1 )) || usage; snapshots ;;
   shares) (( $# == 1 )) || usage; shares ;;
   bees) (( $# <= 2 )) || usage; bees "${2:-}" ;;
