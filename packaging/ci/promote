@@ -42,7 +42,6 @@ cd "$ROOT"
 ISSUE=$ROOT/packaging/ci/issue
 WAITING="Promotion to stable is waiting"
 SOAK=$((7 * 86400))
-REMOTE=${KARCHY_REMOTE:-origin}
 BOT=(-c "user.name=github-actions[bot]" -c "user.email=41898282+github-actions[bot]@users.noreply.github.com")
 
 dry=false
@@ -132,7 +131,7 @@ promote() {
   GIT_COMMITTER_DATE="@$(now) +0000" git "${BOT[@]}" tag -a "$tag" "$commit" \
     -m "karchy ${tag#v}" -m "Promotion: $kind"$'\n'"Candidate: $detail"
   # Another run may have taken the version meanwhile.
-  if ! git push --quiet "$REMOTE" "refs/tags/$tag"; then
+  if ! git push --quiet origin "refs/tags/$tag"; then
     git tag -d "$tag" >/dev/null
     die "couldn't push $tag"
   fi
