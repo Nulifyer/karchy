@@ -96,7 +96,7 @@ BorderSurface {
       Button {
         Layout.alignment: Qt.AlignTop
         visible: root.hasMore
-        text: root.detailsOpen ? "Hide details" : "Details"
+        text: root.detailsOpen ? Commons.I18n.t("common.hideDetails") : Commons.I18n.t("common.details")
         focusable: true
         fontSize: Style.font.bodySmall
         verticalPadding: Style.spacing.xs
@@ -121,7 +121,7 @@ BorderSurface {
         visible: root.dismissible
         focusable: true
         iconText: Icons.glyph("ui.close")
-        tooltipText: "Dismiss"
+        tooltipText: Commons.I18n.t("common.dismiss")
         foreground: root.foreground
         onClicked: root.dismissed()
       }
