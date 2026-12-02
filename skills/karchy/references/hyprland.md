@@ -95,6 +95,12 @@ A dialog with anything else in it (a text box, a list) stays GTK's, drawn in the
 
 VS Code can also draw its dialogs inside its own window, in its own theme: `"window.dialogStyle": "custom"` in the person's `settings.json`. karchy doesn't set it.
 
+Passwords other programs ask for are drawn by the shell too, in the card of the administrator's password dialog, over the dimmed screen (D-246):
+
+- The login keyring (oo7) and the SSH agent (`gcr-ssh-agent`) ask through `org.gnome.keyring.SystemPrompter`, which `karchy-prompter` owns (user unit `karchy-prompter.service`, started with the session). Check it with `systemctl --user status karchy-prompter` and `busctl --user status org.gnome.keyring.SystemPrompter`.
+- GPG's gpg-agent runs `/usr/bin/pinentry`, which sources `/etc/pinentry/preexec`; in a graphical session with the shell running that runs `karchy-pinentry`. A `pinentry-program` line in `~/.gnupg/gpg-agent.conf` skips it. Without the shell, or with `KARCHY_PINENTRY=off`, GTK's pinentry asks (the terminal's over SSH).
+- A wrong password is asked again in the same card, in karchy's words ("Wrong password. Try again."). Both programs send their question to the same socket as the message dialogs.
+
 ## Restart and talk to the shell
 
 - `karchy restart shell` restarts the shell. It is safe while the screen is locked. Use it after a change the shell did not pick up.

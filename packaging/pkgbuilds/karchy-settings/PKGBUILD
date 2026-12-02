@@ -45,6 +45,7 @@ backup=(
   'etc/xdg/mimeapps.list'
   'etc/xdg/fastfetch/config.jsonc'
   'etc/xdg/xdg-desktop-portal/hyprland-portals.conf'
+  'etc/pinentry/preexec'
   'etc/pam.d/karchy-lock-password'
   'etc/pam.d/karchy-login'
   'etc/pam.d/karchy-polkit-auth'
@@ -204,6 +205,9 @@ package() {
   install -Dm644 xdg-desktop-portal/org.freedesktop.impl.portal.desktop.karchy.service \
     "$pkgdir/usr/share/dbus-1/services/org.freedesktop.impl.portal.desktop.karchy.service"
   install -Dm644 xdg-desktop-portal/hyprland-portals.conf "$pkgdir/etc/xdg/xdg-desktop-portal/hyprland-portals.conf"
+  # GPG's passphrase prompt in the shell's card (D-246): Arch's pinentry
+  # wrapper sources this before it picks GTK's or the terminal's.
+  install -Dm644 pinentry/preexec "$pkgdir/etc/pinentry/preexec"
   # Brave reads its theme color from here; karchy-theme-set-browser writes
   # color.json only into policy folders that exist.
   install -d -m 755 "$pkgdir/etc/brave/policies/managed"

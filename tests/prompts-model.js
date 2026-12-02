@@ -74,4 +74,22 @@ eq(JSON.parse(M.answer("1", [{ id: "0", checked: true }])), { button: "1", check
 eq(M.answer("0", []).endsWith("\n"), true)
 eq(JSON.parse(M.cancelAnswer([{ id: "0", checked: false }])), { cancel: true, checks: { "0": false } })
 
+// A password (D-246): the program's words, a choice, a new password typed
+// twice; the connection stays open for the next question.
+const pw = M.request(JSON.stringify({ kind: "password", title: "Unlock Keyring", text: "Authentication required",
+  detail: "An application wants access to the keyring", warning: "The unlock password was incorrect", wrong: true,
+  choice: { label: "Unlock whenever I sign in", checked: true }, accept: "Unlock" }))
+eq([pw.kind, pw.keep, pw.confirm, pw.accept, pw.cancel], ["password", true, false, "Unlock", ""])
+eq(pw.choice, { label: "Unlock whenever I sign in", checked: true })
+eq(M.request(JSON.stringify({ kind: "password", choice: { label: " " } })).choice, null)
+eq(M.request(JSON.stringify({ kind: "password", confirm: 1 })).confirm, true)
+// A refused password in karchy's words (D-193); the program's own warning otherwise.
+eq(M.passwordProblem(pw, "Wrong password. Try again."), "Wrong password. Try again.")
+eq(M.passwordProblem(M.request(JSON.stringify({ kind: "password", warning: "Caps Lock is on" })), "x"), "Caps Lock is on")
+eq(M.passwordProblem(M.request(JSON.stringify({ kind: "password" })), "x"), "")
+eq(JSON.parse(M.passwordAnswer("hunter2", true)), { password: "hunter2", choice: true })
+// A message keeps its connection only when asked to.
+eq(r.keep, false)
+eq(M.request(JSON.stringify({ kind: "message", keep: true, buttons: [{ id: "ok", label: "OK" }] })).keep, true)
+
 console.log("prompts-model: ok")

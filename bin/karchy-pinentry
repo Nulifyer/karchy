@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+# karchy:summary=GPG's passphrase prompt in the shell's card (pinentry)
+# karchy:hidden=true
+"""GPG's passphrase prompt as the shell's card (D-246).
+
+gpg-agent runs /usr/bin/pinentry, Arch's wrapper, which sources
+/etc/pinentry/preexec; karchy's (karchy-settings) runs this in a graphical
+session while the shell's prompt service is there. It speaks the pinentry
+side of the Assuan protocol on stdin and stdout and asks each question in
+the shell's card through $XDG_RUNTIME_DIR/karchy-prompt.sock
+(shell/plugins/prompts): GETPIN as a password, on one connection for the
+whole session, so a wrong passphrase is asked again in the same card;
+CONFIRM and MESSAGE as a message. When the shell isn't there it runs the
+usual pinentry instead (GTK's, or the terminal's), before saying anything.
+"""
+
+import json
+import os
+import socket
+import sys
+
+CANCELED = "ERR 83886179 Operation cancelled <Pinentry>"
+NOT_CONFIRMED = "ERR 83886194 Not confirmed <Pinentry>"
+
+
+def fall_back():
+    os.environ["KARCHY_PINENTRY"] = "off"
+    os.execv("/usr/bin/pinentry", ["/usr/bin/pinentry"] + sys.argv[1:])
+
+
+def unescape(text):
+    """Assuan's percent escapes: %0A is a new line."""
+    out, i = bytearray(), 0
+    raw = text.encode("utf-8", "surrogateescape")
+    while i < len(raw):
+        if raw[i] == 0x25 and i + 2 < len(raw):
+            try:
+                out.append(int(raw[i + 1:i + 3], 16))
+                i += 3
+                continue
+            except ValueError:
+                pass
+        out.append(raw[i])
+        i += 1
+    return out.decode("utf-8", "replace")
+
+
+def escape(text):
+    return text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+
+def plain_label(text):
+    """A button label without its mnemonic underscores."""
+    out, i = [], 0
+    while i < len(text):
+        if text[i] == "_":
+            if text[i + 1:i + 2] == "_":
+                out.append("_")
+                i += 2
+                continue
+            i += 1
+            continue
+        out.append(text[i])
+        i += 1
+    return "".join(out).strip()
+
+
+def split_description(desc):
+    """gpg's description: its first line says what is asked, the rest is
+    which key."""
+    lines = [line.rstrip() for line in desc.strip().split("\n")]
+    head = lines[0] if lines else ""
+    rest = "\n".join(lines[1:]).strip()
+    return head, rest
+
+
+class Shell:
+    """One connection to the shell's prompt service for the session."""
+
+    def __init__(self, path):
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+        self.sock.connect(path)
+        self.file = self.sock.makefile("rb")
+
+    def ask(self, request):
+        try:
+            self.sock.sendall((json.dumps(request) + "\n").encode())
+            line = self.file.readline()
+        except OSError:
+            return None
+        if not line:
+            return None
+        try:
+            answer = json.loads(line)
+        except ValueError:
+            return None
+        return answer if isinstance(answer, dict) else None
+
+    def close(self):
+        try:
+            self.sock.close()
+        except OSError:
+            pass
+
+
+class Pinentry:
+    def __init__(self, shell):
+        self.shell = shell
+        self.reset()
+        self.gave_pin = False
+
+    def reset(self):
+        self.title = ""
+        self.desc = ""
+        self.prompt = ""
+        self.ok = ""
+        self.cancel = ""
+        self.notok = ""
+        self.error = ""
+        self.repeat = False
+
+    def password_request(self):
+        head, rest = split_description(self.desc)
+        request = {
+            "kind": "password", "app": "gpg",
+            "title": self.title, "text": self.title or head,
+            "detail": rest if not self.title else self.desc.strip(),
+            "warning": "", "wrong": False,
+            "prompt": self.prompt.rstrip(":").strip(),
+            "confirm": self.repeat,
+            "accept": plain_label(self.ok), "cancel": plain_label(self.cancel),
+        }
+        if self.error:
+            # A passphrase was given and refused: karchy's words for that.
+            if self.gave_pin:
+                request["wrong"] = True
+            else:
+                request["warning"] = self.error
+        return request
+
+    def message_request(self, buttons):
+        head, rest = split_description(self.desc)
+        return {
+            "kind": "message", "keep": True, "app": "gpg", "title": self.title,
+            "type": "question", "text": head, "detail": rest,
+            "buttons": buttons, "checks": [],
+        }
+
+    def getpin(self, out):
+        answer = self.shell.ask(self.password_request())
+        self.error = ""
+        if not answer or answer.get("cancel") or not isinstance(answer.get("password"), str):
+            out(CANCELED)
+            return
+        self.gave_pin = True
+        if self.repeat:
+            out("S PIN_REPEATED")
+        out("D " + escape(answer["password"]))
+        out("OK")
+
+    def confirm(self, one_button, out):
+        buttons = []
+        if not one_button:
+            buttons.append({"id": "cancel", "label": plain_label(self.cancel) or "Cancel"})
+            if self.notok:
+                buttons.append({"id": "notok", "label": plain_label(self.notok)})
+        buttons.append({"id": "ok", "label": plain_label(self.ok) or "OK", "default": True})
+        answer = self.shell.ask(self.message_request(buttons))
+        self.error = ""
+        button = (answer or {}).get("button")
+        if button == "ok":
+            out("OK")
+        elif button == "notok":
+            out(NOT_CONFIRMED)
+        else:
+            out(CANCELED)
+
+    def run(self, stdin, out):
+        out("OK Pleased to meet you, process %d" % os.getpid())
+        for raw in stdin:
+            line = raw.rstrip("\r\n")
+            command, _, arg = line.partition(" ")
+            command = command.upper()
+            text = unescape(arg)
+            if command == "BYE":
+                out("OK closing connection")
+                return
+            if command == "SETDESC":
+                self.desc = text
+            elif command == "SETPROMPT":
+                self.prompt = text
+            elif command == "SETTITLE":
+                self.title = text
+            elif command == "SETOK":
+                self.ok = text
+            elif command == "SETCANCEL":
+                self.cancel = text
+            elif command == "SETNOTOK":
+                self.notok = text
+            elif command == "SETERROR":
+                self.error = text
+            elif command == "SETREPEAT":
+                self.repeat = True
+            elif command == "RESET":
+                self.reset()
+            elif command == "GETINFO":
+                what = arg.strip().lower()
+                if what == "pid":
+                    out("D %d" % os.getpid())
+                elif what == "flavor":
+                    out("D karchy")
+                elif what == "version":
+                    out("D 1.0.0")
+                elif what == "ttyinfo":
+                    out("D - - -")
+            elif command == "GETPIN":
+                self.getpin(out)
+                continue
+            elif command == "CONFIRM":
+                self.confirm("--one-button" in arg, out)
+                continue
+            elif command == "MESSAGE":
+                self.confirm(True, out)
+                continue
+            # OPTION, SETKEYINFO, SETQUALITYBAR, SETTIMEOUT, SETREPEATERROR,
+            # SETGENPIN, CLEARPASSPHRASE, NOP and the rest: accepted.
+            out("OK")
+
+
+def main():
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or "/run/user/%d" % os.getuid()
+    path = os.path.join(runtime, "karchy-prompt.sock")
+    try:
+        shell = Shell(path)
+    except OSError:
+        fall_back()
+        return 1
+
+    def out(line):
+        sys.stdout.write(line + "\n")
+        sys.stdout.flush()
+
+    try:
+        Pinentry(shell).run(sys.stdin, out)
+    finally:
+        shell.close()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

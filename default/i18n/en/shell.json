@@ -484,6 +484,9 @@
     "one": "%1 more request is waiting",
     "other": "%1 more requests are waiting"
   },
+  "prompts.confirmPassword": "Confirm the password",
+  "prompts.newPassword": "Choose a password",
+  "prompts.passwordsDiffer": "The passwords don't match. Type it again.",
   "power.battery": "Battery",
   "power.batterySize": "Battery size",
   "power.batteryState": "Battery state",

@@ -1,0 +1,333 @@
+#!/usr/bin/env python3
+# karchy:summary=Ask the keyring's and the SSH agent's passwords in the shell's card (a service)
+# karchy:hidden=true
+"""The system prompter for karchy's session (D-246).
+
+oo7 (the login keyring) and gcr-ssh-agent (the SSH agent karchy can turn
+on) ask for passwords through `org.gnome.keyring.SystemPrompter`, which
+GNOME Shell provides on GNOME and nothing provided on karchy: a locked
+keyring couldn't be unlocked, and a key's passphrase couldn't be asked.
+This service owns that name and speaks gcr's prompter protocol
+(gcr/gcr-system-prompter.c): BeginPrompting, PerformPrompt and
+StopPrompting from the caller, PromptReady and PromptDone back to it, the
+password sent through gcr's secret exchange (Gcr.SecretExchange, the
+`sx-aes-1` scheme), one caller asked at a time. Each prompt is asked in the
+shell's card through its prompt service ($XDG_RUNTIME_DIR/karchy-prompt.sock,
+shell/plugins/prompts): a password as `kind: password` on one connection
+per caller, which stays open while the caller asks again (a wrong
+password) and closes at StopPrompting; a confirmation as a message.
+
+Started with the session by karchy-prompter.service (not by D-Bus: gcr 3's
+package ships the activation file for this name). Without the shell, a
+prompt is answered as cancelled.
+"""
+
+import json
+import os
+import signal
+import sys
+
+import gi
+
+gi.require_version("Gcr", "4")
+from gi.repository import Gcr, Gio, GLib  # noqa: E402
+
+BUS_NAME = "org.gnome.keyring.SystemPrompter"
+PATH = "/org/gnome/keyring/Prompter"
+IFACE = "org.gnome.keyring.internal.Prompter"
+CALLBACK_IFACE = "org.gnome.keyring.internal.Prompter.Callback"
+INTROSPECTION = """
+<node>
+  <interface name="org.gnome.keyring.internal.Prompter">
+    <method name="BeginPrompting">
+      <arg type="o" name="callback" direction="in"/>
+    </method>
+    <method name="PerformPrompt">
+      <arg type="o" name="callback" direction="in"/>
+      <arg type="s" name="type" direction="in"/>
+      <arg type="a{sv}" name="properties" direction="in"/>
+      <arg type="s" name="exchange" direction="in"/>
+    </method>
+    <method name="StopPrompting">
+      <arg type="o" name="callback" direction="in"/>
+    </method>
+  </interface>
+</node>
+"""
+
+
+def socket_path():
+    return os.path.join(os.environ.get("XDG_RUNTIME_DIR") or "/tmp", "karchy-prompt.sock")
+
+
+def plain_label(text):
+    """A gcr button label without its mnemonic underscores."""
+    out, i = [], 0
+    text = text or ""
+    while i < len(text):
+        c = text[i]
+        if c == "_":
+            if i + 1 < len(text) and text[i + 1] == "_":
+                out.append("_")
+                i += 2
+                continue
+            i += 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out).strip()
+
+
+def request_for(kind, props, wrong):
+    """The shell's request for a gcr prompt of this kind and these
+    properties."""
+    def s(name):
+        v = props.get(name, "")
+        return v if isinstance(v, str) else ""
+
+    if kind == "confirm":
+        return {
+            "kind": "message", "keep": True, "app": "", "title": s("title"), "type": "question",
+            "text": s("message"), "detail": s("description"),
+            "buttons": [
+                {"id": "no", "label": plain_label(s("cancel-label")) or "Cancel", "mnemonic": ""},
+                {"id": "yes", "label": plain_label(s("continue-label")) or "Continue", "mnemonic": "", "default": True},
+            ],
+            "checks": [{"id": "choice", "label": s("choice-label"), "checked": bool(props.get("choice-chosen"))}]
+            if s("choice-label") else [],
+        }
+    request = {
+        "kind": "password", "app": "", "title": s("title"), "text": s("message"),
+        "detail": s("description"), "warning": s("warning"), "wrong": wrong,
+        "confirm": bool(props.get("password-new")),
+        "accept": plain_label(s("continue-label")), "cancel": plain_label(s("cancel-label")),
+    }
+    if s("choice-label"):
+        request["choice"] = {"label": s("choice-label"), "checked": bool(props.get("choice-chosen"))}
+    return request
+
+
+class Active:
+    """A caller being asked: its secret exchange, its properties so far and
+    its connection to the shell."""
+
+    def __init__(self, key):
+        self.key = key
+        self.exchange = Gcr.SecretExchange.new(None)
+        self.received = False
+        self.asking = False
+        self.props = {}
+        self.gave_password = False
+        self.connection = None
+        self.input = None
+        self.cancellable = Gio.Cancellable()
+
+    def close(self):
+        self.cancellable.cancel()
+        if self.connection:
+            self.connection.close(None)
+        self.connection = None
+        self.input = None
+
+
+class Prompter:
+    def __init__(self, bus):
+        self.bus = bus
+        self.waiting = []      # keys (sender, path), in order
+        self.watches = {}      # key -> name watch id
+        self.active = None
+        info = Gio.DBusNodeInfo.new_for_xml(INTROSPECTION).interfaces[0]
+        bus.register_object(PATH, info, self.on_call, None, None)
+
+    # ---------------------------------------------------------------- D-Bus
+
+    def on_call(self, bus, sender, path, iface, method, params, invocation):
+        if method == "BeginPrompting":
+            self.begin((sender, params.unpack()[0]), invocation)
+        elif method == "PerformPrompt":
+            callback, kind, props, exchange = params.unpack()
+            self.perform((sender, callback), kind, props, exchange, invocation)
+        elif method == "StopPrompting":
+            self.stop((sender, params.unpack()[0]), done=True)
+            invocation.return_value(None)
+            self.next_ready()
+        else:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method)
+
+    def begin(self, key, invocation):
+        if key in self.watches:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed",
+                                         "Already begun prompting for this prompt callback")
+            return
+        self.watches[key] = Gio.bus_watch_name_on_connection(
+            self.bus, key[0], Gio.BusNameWatcherFlags.NONE, None,
+            lambda bus, name, key=key: self.vanished(key))
+        invocation.return_value(None)
+        self.waiting.append(key)
+        self.next_ready()
+
+    def vanished(self, key):
+        self.stop(key, done=False)
+        self.next_ready()
+
+    def next_ready(self):
+        if self.active is not None or not self.waiting:
+            return
+        self.active = Active(self.waiting.pop(0))
+        self.send_ready(self.active, "", None, {})
+
+    def send_ready(self, active, reply, secret, changed):
+        """PromptReady to the caller: "" when it may prompt, "yes" or "no"
+        with the password (encrypted) after a prompt."""
+        if not active.received:
+            sent = active.exchange.begin()
+        else:
+            sent = active.exchange.send(secret, -1)
+        # Each value boxed once more, as gcr's prompter sends them
+        # (prompt_build_properties: g_variant_new_variant).
+        props = {k: GLib.Variant("v", v) for k, v in changed.items()}
+        self.bus.call(active.key[0], active.key[1], CALLBACK_IFACE, "PromptReady",
+                      GLib.Variant("(sa{sv}s)", (reply, props, sent)), None,
+                      Gio.DBusCallFlags.NO_AUTO_START, -1, None,
+                      lambda bus, res, active=active: self.ready_done(active, res))
+
+    def ready_done(self, active, res):
+        try:
+            self.bus.call_finish(res)
+        except GLib.Error:
+            # The caller is gone or refused: stop, and the next one may go.
+            if self.active is active:
+                self.stop(active.key, done=False)
+                self.next_ready()
+
+    def perform(self, key, kind, props, exchange, invocation):
+        active = self.active
+        if active is None or active.key != key:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed",
+                                         "Not begun prompting for this prompt callback")
+            return
+        if active.asking:
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.Failed",
+                                         "Already performing a prompt for this prompt callback")
+            return
+        if kind not in ("password", "confirm"):
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.InvalidArgs", "Invalid type argument")
+            return
+        active.props.update(props)
+        if not active.exchange.receive(exchange):
+            invocation.return_dbus_error("org.freedesktop.DBus.Error.InvalidArgs",
+                                         "Invalid secret exchange received")
+            return
+        active.received = True
+        active.asking = True
+        invocation.return_value(None)
+        # A warning after a password was given: that password was refused.
+        wrong = kind == "password" and active.gave_password and bool(active.props.get("warning"))
+        self.ask_shell(active, kind, request_for(kind, active.props, wrong))
+
+    def stop(self, key, done):
+        watch = self.watches.pop(key, None)
+        if watch is not None:
+            Gio.bus_unwatch_name(watch)
+        if key in self.waiting:
+            self.waiting.remove(key)
+        if self.active is not None and self.active.key == key:
+            self.active.close()
+            self.active = None
+        if done:
+            self.bus.call(key[0], key[1], CALLBACK_IFACE, "PromptDone", None, None,
+                          Gio.DBusCallFlags.NO_AUTO_START, -1, None, None)
+
+    # ------------------------------------------------------------ the shell
+
+    def ask_shell(self, active, kind, request):
+        line = (json.dumps(request) + "\n").encode()
+
+        def answered(text):
+            if self.active is not active:
+                return
+            active.asking = False
+            self.answer(active, kind, text)
+
+        def read(stream, res):
+            try:
+                text, _ = stream.read_line_finish_utf8(res)
+            except GLib.Error:
+                text = None
+            if text is None:
+                # The shell went away: nobody can answer.
+                active.connection = None
+                active.input = None
+            answered(text)
+
+        def wrote(out, res):
+            try:
+                out.write_all_finish(res)
+            except GLib.Error:
+                answered(None)
+                return
+            active.input.read_line_async(GLib.PRIORITY_DEFAULT, active.cancellable, read)
+
+        def send():
+            out = active.connection.get_output_stream()
+            out.write_all_async(line, GLib.PRIORITY_DEFAULT, active.cancellable, wrote)
+
+        if active.connection is not None:
+            send()
+            return
+
+        def connected(client, res):
+            try:
+                active.connection = client.connect_finish(res)
+            except GLib.Error:
+                answered(None)
+                return
+            active.input = Gio.DataInputStream.new(active.connection.get_input_stream())
+            send()
+
+        client = Gio.SocketClient.new()
+        client.connect_async(Gio.UnixSocketAddress.new(socket_path()), active.cancellable, connected)
+
+    def answer(self, active, kind, text):
+        try:
+            answer = json.loads(text) if text else {}
+        except ValueError:
+            answer = {}
+        if not isinstance(answer, dict):
+            answer = {}
+        changed = {}
+        if kind == "password":
+            password = answer.get("password") if not answer.get("cancel") else None
+            if isinstance(password, str) and "choice-label" in active.props:
+                changed["choice-chosen"] = GLib.Variant("b", bool(answer.get("choice")))
+            if isinstance(password, str):
+                active.gave_password = True
+                self.send_ready(active, "yes", password, changed)
+            else:
+                self.send_ready(active, "no", None, changed)
+        else:
+            yes = answer.get("button") == "yes" and not answer.get("cancel")
+            checks = answer.get("checks") if isinstance(answer.get("checks"), dict) else {}
+            if "choice" in checks:
+                changed["choice-chosen"] = GLib.Variant("b", bool(checks["choice"]))
+            self.send_ready(active, "yes" if yes else "no", None, changed)
+
+
+def main():
+    loop = GLib.MainLoop()
+    bus = Gio.bus_get_sync(Gio.BusType.SESSION, None)
+    Prompter(bus)
+
+    def lost(*_):
+        # Another prompter holds the name (GNOME Shell in a GNOME session).
+        loop.quit()
+
+    Gio.bus_own_name_on_connection(bus, BUS_NAME, Gio.BusNameOwnerFlags.NONE, None, lost)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGTERM, loop.quit)
+    GLib.unix_signal_add(GLib.PRIORITY_DEFAULT, signal.SIGINT, loop.quit)
+    loop.run()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

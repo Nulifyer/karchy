@@ -1,0 +1,21 @@
+# karchy: the keyring's and the SSH agent's password prompts, asked in the
+# shell's card (karchy-prompter, D-246). oo7 and gcr-ssh-agent ask through
+# org.gnome.keyring.SystemPrompter, which this owns from the start of the
+# session: not started by D-Bus, since gcr 3's package ships the activation
+# file for that name.
+[Unit]
+Description=Password prompts for the keyring and the SSH agent
+After=dbus.socket
+Requires=dbus.socket
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionUser=!@system
+ConditionPathExists=/usr/bin/karchy-prompter
+
+[Service]
+Type=dbus
+BusName=org.gnome.keyring.SystemPrompter
+ExecStart=/usr/bin/karchy-prompter
+Restart=on-failure
+RestartSec=2
+Slice=session.slice

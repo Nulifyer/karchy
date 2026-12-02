@@ -1,0 +1,11 @@
+# karchy: GPG's passphrase prompt is the shell's card (D-246). Sourced by
+# /usr/bin/pinentry, the wrapper gpg-agent runs, before it picks GTK's or
+# the terminal's pinentry: in a graphical session with the shell's prompt
+# service there, karchy-pinentry asks instead (and runs the wrapper again
+# with KARCHY_PINENTRY=off if the shell goes before it is reached).
+# pinentry-program in ~/.gnupg/gpg-agent.conf skips the wrapper, and this.
+if [[ ${KARCHY_PINENTRY:-} != off && -x /usr/bin/karchy-pinentry \
+  && ( -n ${WAYLAND_DISPLAY:-} || -n ${DISPLAY:-} ) \
+  && -S ${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy-prompt.sock ]]; then
+  exec /usr/bin/karchy-pinentry "$@"
+fi

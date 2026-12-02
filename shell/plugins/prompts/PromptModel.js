@@ -22,7 +22,48 @@ function request(line) {
   }
   if (!r || typeof r !== "object" || Array.isArray(r)) return null
   if (r.kind === "message") return message(r)
+  if (r.kind === "password") return password(r)
   return null
+}
+
+// A password, asked in the password dialog's card (D-246):
+//   { kind: "password", app, title, text, detail, warning, wrong, prompt,
+//     confirm, choice: { label, checked }, accept, cancel }
+// `wrong`: the last password given was refused, said in karchy's words
+// (D-193); `warning` is the program's own words otherwise. `confirm`: a new
+// password, typed twice. The connection stays open after the answer: the
+// card waits, busy, for the next question on it (the same password asked
+// again) or for the program to close it.
+function password(r) {
+  var choice = r.choice && typeof r.choice === "object" && str(r.choice.label).trim() !== ""
+    ? { label: str(r.choice.label).trim(), checked: !!r.choice.checked } : null
+  return {
+    kind: "password",
+    app: str(r.app),
+    title: str(r.title).trim(),
+    text: str(r.text).trim(),
+    detail: str(r.detail).trim(),
+    warning: str(r.warning).trim(),
+    wrong: !!r.wrong,
+    prompt: str(r.prompt).trim(),
+    confirm: !!r.confirm,
+    choice: choice,
+    accept: str(r.accept).trim(),
+    cancel: str(r.cancel).trim(),
+    keep: true
+  }
+}
+
+// The password and the choice as left.
+function passwordAnswer(text, choice) {
+  return JSON.stringify({ password: str(text), choice: !!choice }) + "\n"
+}
+
+// What a password card says under its heading when the last one was
+// refused or the program warns: karchy's words for a wrong password.
+function passwordProblem(req, wrongText) {
+  if (req.wrong) return wrongText
+  return req.warning
 }
 
 function message(r) {
@@ -61,7 +102,10 @@ function message(r) {
     text: str(r.text).trim(),
     detail: str(r.detail).trim(),
     buttons: buttons,
-    checks: checks
+    checks: checks,
+    // The program asks more on this connection after the answer (a
+    // passphrase prompt's question between two passwords).
+    keep: !!r.keep
   }
 }
 
@@ -131,6 +175,7 @@ function cancelAnswer(checks) {
 if (typeof module !== "undefined") {
   module.exports = {
     request: request, heading: heading, windowTitle: windowTitle, initialIndex: initialIndex,
-    step: step, mnemonicIndex: mnemonicIndex, answer: answer, cancelAnswer: cancelAnswer
+    step: step, mnemonicIndex: mnemonicIndex, answer: answer, cancelAnswer: cancelAnswer,
+    passwordAnswer: passwordAnswer, passwordProblem: passwordProblem
   }
 }

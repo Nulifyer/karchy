@@ -25,6 +25,9 @@ depends=(
   # The login screen (D-130) is greetd's greeter; its launcher falls back to
   # greetd's own text greeter (agreety).
   'greetd'
+  # karchy-prompter (D-246): gcr's secret exchange, from its GObject
+  # introspection data, for the keyring's and the SSH agent's prompts.
+  'gcr-4'
   # The shell's icons: Material Design from the Nerd Font symbols, kept apart
   # from the text font so `karchy font set` doesn't change them
   'ttf-nerd-fonts-symbols-mono'
