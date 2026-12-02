@@ -414,7 +414,9 @@ Panel {
             iconText: root.outputIcon()
             iconColor: root.outputMuted ? Commons.Color.secondaryText(root.panelText, root.panelSurface) : root.panelText
             title: Commons.I18n.t("audio.title")
-            meta: root.outputVolumeText(outputSlider.dragging ? outputSlider.liveValue : root.outputVolume, root.outputMuted)
+            // What is playing to, as the network panel names its network;
+            // the level is beside OUTPUT below.
+            meta: root.outputMuted ? Commons.I18n.t("audio.level.muted") : (root.sink ? root.nodeLabel(root.sink) : "")
             fontFamily: root.bar.fontFamily
             trailingControl: Component {
               Row {

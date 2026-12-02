@@ -695,11 +695,10 @@ Panel {
             : !root.adapter.enabled ? Commons.I18n.t("bluetooth.turnOnToScan")
             : Commons.I18n.t("bluetooth.scanning")
           body: !root.adapter ? Commons.I18n.t("bluetooth.noAdapterHint") : ""
-          actionText: root.adapter && !root.adapter.enabled ? Commons.I18n.t("bluetooth.turnOn") : ""
+          // Off: the hero's switch turns it on, so no second button here.
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily
-          onAction: root.toggleBluetooth()
         }
       }
     }
