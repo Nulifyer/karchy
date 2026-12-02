@@ -321,35 +321,19 @@ ColumnLayout {
     // when the slider is let go and at each key step, since the whole desktop
     // lays its text out again.
     SettingsLabel { text: "Text size" }
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: Style.spacing.huge
+    PageSlider {
+      id: sizeSlider
+      readonly property int px: sizeSlider.dragging ? root.textSizeStops[Math.round(sizeSlider.liveValue)] : root.textSizePx
 
-      PageSlider {
-        id: sizeSlider
-        readonly property int px: sizeSlider.dragging ? root.textSizeStops[Math.round(sizeSlider.liveValue)] : root.textSizePx
-
-        accessibleName: "Text size, " + sizeSlider.px + " pixels"
-        minimum: 0
-        maximum: root.textSizeStops.length - 1
-        step: 1
-        integer: true
-        tickCount: root.textSizeStops.length
-        value: root.textSizeIndex
-        onReleased: function(v) { root.setTextSize(Math.round(v)) }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: sizeSlider.px + " px"
-        color: Commons.Color.textSecondary
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        font.features: { "tnum": 1 }
-        // Its end at the page's right edge, where the dropdowns end.
-        horizontalAlignment: Text.AlignRight
-        Layout.preferredWidth: Style.space(56)
-      }
+      accessibleName: "Text size, " + sizeSlider.px + " pixels"
+      minimum: 0
+      maximum: root.textSizeStops.length - 1
+      step: 1
+      integer: true
+      tickCount: root.textSizeStops.length
+      value: root.textSizeIndex
+      onReleased: function(v) { root.setTextSize(Math.round(v)) }
+      valueText: sizeSlider.px + " px"
     }
   }
 

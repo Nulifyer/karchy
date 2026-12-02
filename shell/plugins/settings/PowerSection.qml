@@ -578,38 +578,22 @@ ColumnLayout {
     // telling apart; one level for both power sources. Windows' power plans
     // call it "Dimmed display brightness". Not shown while nothing dims.
     RowLabel { visible: root.backlight && root.dims; text: "Dimmed screen brightness" }
-    RowLayout {
+    PageSlider {
       visible: root.backlight && root.dims
       Layout.columnSpan: table.bothSources
-      Layout.fillWidth: true
-      spacing: Style.spacing.huge
+      id: dimSlider
+      readonly property int percent: dimSlider.dragging
+        ? root.dimLevelStops[Math.round(dimSlider.liveValue)] : root.dimLevel
 
-      PageSlider {
-        id: dimSlider
-        readonly property int percent: dimSlider.dragging
-          ? root.dimLevelStops[Math.round(dimSlider.liveValue)] : root.dimLevel
-
-        accessibleName: "Dimmed screen brightness, " + dimSlider.percent + "%"
-        minimum: 0
-        maximum: root.dimLevelStops.length - 1
-        step: 1
-        integer: true
-        tickCount: root.dimLevelStops.length
-        value: Math.max(0, root.dimLevelStops.indexOf(root.dimLevel))
-        onReleased: function(v) { root.run(["set", "dimBrightness", String(root.dimLevelStops[Math.round(v)])]) }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: dimSlider.percent + "%"
-        color: Commons.Color.textSecondary
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        font.features: { "tnum": 1 }
-        // Its end at the page's right edge, where the dropdowns end.
-        horizontalAlignment: Text.AlignRight
-        Layout.preferredWidth: Style.space(56)
-      }
+      accessibleName: "Dimmed screen brightness, " + dimSlider.percent + "%"
+      minimum: 0
+      maximum: root.dimLevelStops.length - 1
+      step: 1
+      integer: true
+      tickCount: root.dimLevelStops.length
+      value: Math.max(0, root.dimLevelStops.indexOf(root.dimLevel))
+      onReleased: function(v) { root.run(["set", "dimBrightness", String(root.dimLevelStops[Math.round(v)])]) }
+      valueText: dimSlider.percent + "%"
     }
 
     RowLabel { text: "Lock my screen after" }

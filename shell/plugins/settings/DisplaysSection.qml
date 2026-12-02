@@ -510,35 +510,19 @@ ColumnLayout {
         // monitor's over DDC/CI. Applied while dragged, as the bar's display
         // panel does; not there for a monitor that doesn't take it.
         SettingsLabel { visible: card.brightness.available; text: "Brightness" }
-        RowLayout {
+        PageSlider {
           visible: card.brightness.available
-          Layout.fillWidth: true
-          spacing: Style.spacing.huge
-
-          PageSlider {
-            id: brightnessSlider
-            readonly property int percent: Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : card.brightness.level)
-            accessibleName: "Brightness, " + brightnessSlider.percent + " percent"
-            minimum: 1
-            maximum: 100
-            step: 1
-            integer: true
-            value: card.brightness.level
-            onMoved: function(v) { card.brightness.set(v) }
-            onReleased: function(v) { card.brightness.set(v) }
-          }
-
-          Text {
-            textFormat: Text.PlainText
-            text: Commons.I18n.formatNumber(brightnessSlider.percent) + "%"
-            color: Commons.Color.textSecondary
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            font.features: { "tnum": 1 }
-            // Its end at the page's right edge, where the dropdowns end.
-            horizontalAlignment: Text.AlignRight
-            Layout.preferredWidth: Style.space(56)
-          }
+          id: brightnessSlider
+          readonly property int percent: Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : card.brightness.level)
+          accessibleName: "Brightness, " + brightnessSlider.percent + " percent"
+          minimum: 1
+          maximum: 100
+          step: 1
+          integer: true
+          value: card.brightness.level
+          onMoved: function(v) { card.brightness.set(v) }
+          onReleased: function(v) { card.brightness.set(v) }
+          valueText: Commons.I18n.formatNumber(brightnessSlider.percent) + "%"
         }
 
         // What the monitor's colors are taken to be, so apps' colors come out
@@ -786,38 +770,22 @@ ColumnLayout {
       }
 
       SettingsLabel { text: "Warmth" }
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Style.spacing.huge
+      // Tab reaches the slider; Left and Right move it a step and save.
+      PageSlider {
+        id: warmth
+        readonly property int kelvin: warmth.dragging
+          ? root.nightCoolest - Math.round(warmth.liveValue) * root.nightStep
+          : root.nightWarmth
 
-        // Tab reaches the slider; Left and Right move it a step and save.
-        PageSlider {
-          id: warmth
-          readonly property int kelvin: warmth.dragging
-            ? root.nightCoolest - Math.round(warmth.liveValue) * root.nightStep
-            : root.nightWarmth
-
-          accessibleName: "Night light warmth, " + warmth.kelvin + " kelvin"
-          minimum: 0
-          maximum: (root.nightCoolest - root.nightWarmest) / root.nightStep
-          step: 1
-          integer: true
-          value: (root.nightCoolest - root.nightWarmth) / root.nightStep
-          onMoved: function(v) { root.previewNight(root.nightCoolest - Math.round(v) * root.nightStep) }
-          onReleased: function(v) { root.saveNightWarmth(root.nightCoolest - Math.round(v) * root.nightStep) }
-        }
-
-        Text {
-          textFormat: Text.PlainText
-          text: Commons.I18n.formatNumber(warmth.kelvin) + " K"
-          color: Commons.Color.textSecondary
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.features: { "tnum": 1 }
-          // Its end at the page's right edge, where the dropdowns end.
-          horizontalAlignment: Text.AlignRight
-          Layout.preferredWidth: Style.space(56)
-        }
+        accessibleName: "Night light warmth, " + warmth.kelvin + " kelvin"
+        minimum: 0
+        maximum: (root.nightCoolest - root.nightWarmest) / root.nightStep
+        step: 1
+        integer: true
+        value: (root.nightCoolest - root.nightWarmth) / root.nightStep
+        onMoved: function(v) { root.previewNight(root.nightCoolest - Math.round(v) * root.nightStep) }
+        onReleased: function(v) { root.saveNightWarmth(root.nightCoolest - Math.round(v) * root.nightStep) }
+        valueText: Commons.I18n.formatNumber(warmth.kelvin) + " K"
       }
     }
   }
@@ -878,6 +846,7 @@ ColumnLayout {
       step: 0.05
       value: sdr.level
       onReleased: function(v) { sdr.set(v) }
+      valueText: sdr.percent + "%"
       // It keeps the keyboard through every time the cards are made again
       // (once for each change, and again when Hyprland reports the monitor),
       // until the person moves on to another control.
@@ -885,18 +854,5 @@ ColumnLayout {
       Component.onDestruction: sdr.gone = true
       onActiveFocusChanged: if (!slider.activeFocus && !sdr.gone && root.sliderFocus === sdr.id) root.sliderFocus = ""
     }
-
-    Text {
-      textFormat: Text.PlainText
-      text: sdr.percent + "%"
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      font.features: { "tnum": 1 }
-      // Its end at the page's right edge, where the dropdowns end.
-      horizontalAlignment: Text.AlignRight
-      Layout.preferredWidth: Style.space(56)
-    }
   }
-
 }

@@ -16,6 +16,9 @@ import qs.Commons as Commons
 //   }
 //
 // `liveValue` is the value under the pointer while `dragging`.
+// `valueText` is the value in words ("40%", "12 px"), right-aligned in a
+// column of one width on every page, so the tracks of all sliders end at one
+// edge.
 // `tickCount` marks that many evenly spaced stops on the track, for a slider
 // over a short list of values (Settings › Fonts' text sizes).
 Item {
@@ -27,6 +30,7 @@ Item {
   property real step: 0.05
   property bool integer: false
   property string accessibleName: ""
+  property string valueText: ""
   property alias tickCount: slider.tickCount
   readonly property bool dragging: slider.dragging
   readonly property real liveValue: slider.liveValue
@@ -45,7 +49,7 @@ Item {
   }
 
   Layout.fillWidth: true
-  implicitWidth: Style.space(200)
+  implicitWidth: Style.space(200) + (_valueWidth > 0 ? _valueWidth + Style.spacing.huge : 0)
   implicitHeight: slider.implicitHeight + Style.spacing.md
   activeFocusOnTab: true
   Accessible.role: Accessible.Slider
@@ -61,24 +65,51 @@ Item {
     event.accepted = true
   }
 
-  // The track runs from edge to edge of this item, so it starts where the
-  // dropdowns and buttons above and below it start. The knob's half at each
-  // end, and the focus ring, lie outside.
+  // The track starts at this item's left edge, where the dropdowns and
+  // buttons above and below it start, and ends before the value; with none,
+  // at the right edge. The knob's half at
+  // each end, and the focus ring, lie outside the track.
   readonly property real overhang: slider.knobSize / 2
+  readonly property real _valueWidth: valueText !== "" ? Style.space(56) : 0
+  readonly property real _trackEnd: width - (_valueWidth > 0 ? _valueWidth + Style.spacing.huge : 0)
 
-  FocusRing {
-    anchors.leftMargin: -(root.overhang + Style.spacing.sm)
-    anchors.rightMargin: -(root.overhang + Style.spacing.sm)
-    shown: root.activeFocus
-    control: root
-    radius: Style.radius.control
+  Item {
+    id: trackArea
+    x: 0
+    width: Math.max(0, root._trackEnd)
+    height: root.height
+
+    FocusRing {
+      anchors.leftMargin: -(root.overhang + Style.spacing.sm)
+      anchors.rightMargin: -(root.overhang + Style.spacing.sm)
+      shown: root.activeFocus
+      control: root
+      radius: Style.radius.control
+    }
+  }
+
+  Text {
+    id: valueLabel
+    visible: root.valueText !== ""
+    x: root._trackEnd + Style.spacing.huge
+    width: root._valueWidth
+    anchors.verticalCenter: parent.verticalCenter
+    textFormat: Text.PlainText
+    text: root.valueText
+    color: root.enabled ? Commons.Color.textSecondary : Commons.Color.textDisabled
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    font.features: { "tnum": 1 }
+    horizontalAlignment: Text.AlignRight
+    elide: Text.ElideRight
   }
 
   PanelSlider {
     id: slider
-    anchors.fill: parent
-    anchors.leftMargin: -root.overhang
-    anchors.rightMargin: -root.overhang
+    anchors.top: parent.top
+    anchors.bottom: parent.bottom
+    x: -root.overhang
+    width: trackArea.width + 2 * root.overhang
     // A window, not a panel: the slider takes the window's colors.
     trackColor: Style.selectedFillFor(Commons.Color.foreground, Commons.Color.accent)
     fillColor: Commons.Color.foreground
