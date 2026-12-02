@@ -166,8 +166,8 @@ Panel {
         PanelHero {
           iconText: Icons.glyph("clipboard")
           title: I18n.t("clipboard.title")
-          meta: !root.recording && root.history.length === 0 ? I18n.t("clipboard.historyOff")
-            : root.history.length === 0 ? I18n.t("clipboard.empty")
+          meta: !root.recording && root.history.length === 0 ? I18n.t("clipboard.statusOff")
+            : root.history.length === 0 ? I18n.t("clipboard.statusEmpty")
             : I18n.tn("clipboard.kept", root.history.length).arg(I18n.formatNumber(root.history.length))
               + (root.pinnedCount > 0 ? " · " + I18n.tn("clipboard.pinnedCount", root.pinnedCount).arg(I18n.formatNumber(root.pinnedCount)) : "")
           fontFamily: root.bar.fontFamily
@@ -184,7 +184,11 @@ Panel {
           }
         }
 
-        PanelSeparator { foreground: root.panelText }
+        // With nothing kept, the hero's "Empty" or "Off" says it all.
+        PanelSeparator {
+          visible: root.history.length > 0
+          foreground: root.panelText
+        }
 
         Repeater {
           model: [
@@ -239,24 +243,12 @@ Panel {
           font.pixelSize: Style.font.caption
         }
 
-        EmptyState {
-          visible: root.history.length === 0
-          width: parent.width
-          iconName: "clipboard"
-          title: root.recording ? I18n.t("clipboard.empty") : I18n.t("clipboard.historyOff")
-          body: root.recording ? I18n.t("clipboard.emptyBody") : I18n.t("clipboard.historyOffBody")
-          foreground: root.panelText
-          surface: root.panelSurface
-          fontFamily: root.bar.fontFamily
-        }
-
         Button {
           visible: root.canClear
-          leftAlign: true
           text: I18n.t("clipboard.clearAll")
-          iconText: Icons.glyph("ui.delete")
           foreground: root.panelText
           fontFamily: root.bar.fontFamily
+          bordered: true
           hasCursor: root.cursor === "clear"
           onClicked: root.clearAll()
           onHovered: function(h) { if (h) root.setCursor("clear") }

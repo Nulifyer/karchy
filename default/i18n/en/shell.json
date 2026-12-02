@@ -171,17 +171,15 @@
   "clipboard.clearAll": "Clear all",
   "clipboard.deleteHistory": "Clear the clipboard history? Pinned entries stay.",
   "clipboard.empty": "Nothing copied yet",
-  "clipboard.emptyBody": "What you copy shows here, to paste again.",
   "clipboard.files": {
     "one": "%1 file",
     "other": "%1 files"
   },
-  "clipboard.historyOff": "History is off",
   "clipboard.historyOffBody": "Copies are not recorded. Turn on Keep a history in the bar's clipboard panel.",
   "clipboard.image": "Image",
   "clipboard.imageFrom": "Image from %1",
   "clipboard.keepHistory": "Keep a history",
-  "clipboard.keepHistoryBody": "Off: nothing more is recorded, and only pinned entries stay.",
+  "clipboard.keepHistoryBody": "Off keeps only pinned entries.",
   "clipboard.kept": {
     "one": "%1 entry",
     "other": "%1 entries"
@@ -201,6 +199,8 @@
   "clipboard.recent": "Recent",
   "clipboard.screenshotFrom": "Screenshot from %1",
   "clipboard.search": "Search clipboard…",
+  "clipboard.statusEmpty": "Empty",
+  "clipboard.statusOff": "Off",
   "clipboard.title": "Clipboard",
   "clipboard.unpin": "Unpin",
   "clock.backToToday": "Back to today",
