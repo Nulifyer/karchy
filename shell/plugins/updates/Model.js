@@ -43,15 +43,6 @@ function system(plan) {
   })
 }
 
-function restartParts(plan) {
-  var names = []
-  if (!plan) return names
-  plan.changes.forEach(function(c) {
-    if (c.restart && names.indexOf(c.label) < 0) names.push(c.label)
-  })
-  return names
-}
-
 // Core packages karchy retired (karchy-package-retire): ones the update
 // removes, and ones kept because you installed them yourself.
 function retired(plan, which) {
@@ -114,6 +105,12 @@ function ago(iso, now, shortDate) {
 var channelText = {
   stable: "Releases, each change a week after nightly",
   nightly: "Every change to karchy's main branch, for testing"
+}
+
+// A channel's name on its button: "Stable", "Nightly", "RC".
+function channelLabel(channel) {
+  if (channel === "rc") return "RC"
+  return channel ? channel.charAt(0).toUpperCase() + channel.slice(1) : ""
 }
 
 // The choices: the channels with a release, and the one in use when it

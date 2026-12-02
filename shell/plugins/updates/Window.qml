@@ -85,7 +85,6 @@ Item {
   readonly property var retiredKeep: Model.retired(plan, "keep")
   readonly property var held: Model.held(plan)
   readonly property string quiet: Model.quiet(plan)
-  readonly property var restartParts: Model.restartParts(plan)
 
   // Less room at the sides in a narrow window, where the lists need it.
   readonly property bool narrow: window.width < Style.spacing.windowNarrow
@@ -443,10 +442,13 @@ Item {
           if (root.updating) parts.push("installing…")
           else if (root.checking) parts.push("checking…")
           else if (root.hasError) parts.push("couldn't check")
-          else if (root.plan && root.plan.checked) parts.push("checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
+          else {
+            if (root.total > 0 && root.plan && root.plan.size) parts.push(root.plan.size + " to download")
+            if (root.plan && root.plan.checked) parts.push("checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
+          }
           return Model.statusLine(parts)
         }
-        explanation: "Install runs karchy update in a terminal: it asks for your password once, takes a restore point before it changes anything (the boot menu lists it under Snapshots), lets you review AUR build files, and offers a restart when the kernel or drivers changed. This window shows how it is going."
+        explanation: "karchy checks for updates by itself every 6 hours. Install runs karchy update in a terminal: it asks for your password once, takes a restore point before it changes anything (the boot menu lists it under Snapshots), lets you review AUR build files, and offers a restart when the kernel or drivers changed. This window shows how it is going."
 
         Button {
           id: checkButton
@@ -553,7 +555,7 @@ Item {
             centered: true
             iconName: "update"
             title: root.held.packages.length > 0 ? "Everything else is up to date" : "Everything is up to date"
-            body: root.plan && root.plan.checked ? "Checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate) + ". karchy checks by itself every 6 hours." : ""
+            body: ""
           }
 
           // Arch's own announcements: some ask for a manual step before or
@@ -562,9 +564,10 @@ Item {
             Layout.fillWidth: true
             visible: root.total > 0 && root.plan.news.length > 0
             title: "Arch news since your last update"
-            subtitle: "Read these before installing; some need a step by hand."
+            subtitle: "Some may need a manual step."
             trailing: Button {
               focusable: true
+              bordered: true
               text: "Open Arch news"
               onClicked: Quickshell.execDetached(["xdg-open", "https://archlinux.org/news/"])
             }
@@ -583,10 +586,9 @@ Item {
             visible: root.karchyChanges.length > 0
             title: root.plan && root.plan.release.available ? "karchy " + root.plan.release.installed : "karchy"
             titleTo: root.plan && root.plan.release.available ? root.plan.release.available : ""
-            subtitle: Model.plural(root.karchyChanges.length, "package", "packages")
-              + (root.plan && root.plan.release.available ? ": a new release" : ": updated parts of this release")
             trailing: Button {
               focusable: true
+              bordered: true
               visible: !!(root.plan && root.plan.release.notes)
               text: "Release notes"
               onClicked: Quickshell.execDetached(["xdg-open", root.plan.release.notes])
@@ -606,7 +608,6 @@ Item {
             Layout.fillWidth: true
             visible: root.appChanges.length > 0
             title: "Apps"
-            subtitle: Model.plural(root.appChanges.length, "app", "apps")
             Repeater {
               model: root.appChanges
               delegate: ChangeRow {
@@ -623,10 +624,9 @@ Item {
             Layout.fillWidth: true
             visible: root.systemChanges.length > 0
             title: "System"
-            subtitle: Model.plural(root.systemChanges.length, "component", "components")
-              + (root.restartParts.length > 0 ? ". Restart afterwards: " + root.restartParts.join(", ") + "." : "")
             trailing: Button {
               focusable: true
+              bordered: true
               visible: root.systemChanges.length > root.systemShown
               text: root.showAllSystem ? "Show fewer" : "Show all " + root.systemChanges.length
               onClicked: root.showAllSystem = !root.showAllSystem
@@ -648,7 +648,7 @@ Item {
             Layout.fillWidth: true
             visible: root.aurChanges.length > 0
             title: "AUR"
-            subtitle: "Built on this computer. The terminal shows each package's build files to review first."
+            info: "Built on this computer. The terminal shows each package's build files to review first."
             Repeater {
               model: root.aurChanges
               delegate: ChangeRow {
@@ -666,15 +666,13 @@ Item {
             Layout.fillWidth: true
             visible: root.retiredRemove.length + root.retiredKeep.length > 0
             title: "No longer part of karchy"
-            subtitle: root.retiredKeep.length > 0
-              ? "Removed by karchy when nothing else needs them. The ones you installed yourself stay."
-              : "Removed by karchy when nothing else needs them."
+            info: "Removed when nothing else needs them; ones you installed yourself are kept."
             Repeater {
               model: root.retiredRemove
               delegate: ChangeRow {
                 required property var modelData
                 name: modelData
-                detail: "Removed by karchy"
+                detail: "Removed"
               }
             }
             Repeater {
@@ -682,17 +680,9 @@ Item {
               delegate: ChangeRow {
                 required property var modelData
                 name: modelData
-                detail: "Kept: you installed it"
+                detail: "Kept"
               }
             }
-          }
-
-          Text {
-            visible: root.total > 0 && !!(root.plan && root.plan.size)
-            text: root.plan && root.plan.size ? root.plan.size + " to download" : ""
-            color: Commons.Color.textSecondary
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
           }
 
           // What was installed before, newest first; a row opens its
@@ -704,6 +694,7 @@ Item {
             title: "Update history"
             trailing: Button {
               focusable: true
+              bordered: true
               visible: root.history.length > root.historyShown
               text: root.showAllHistory ? "Show fewer" : "Show all " + root.history.length
               onClicked: root.showAllHistory = !root.showAllHistory
@@ -808,7 +799,7 @@ Item {
             visible: root.firmwareApplies
             title: "Firmware"
             info: "For this computer's own firmware (BIOS) and its devices, from their makers through fwupd. The terminal lists what is available and asks before it installs anything."
-            Button {
+            trailing: Button {
               id: firmwareButton
               focusable: true
               bordered: true
@@ -823,22 +814,13 @@ Item {
             visible: root.channel !== ""
             title: "Release channel"
             // A channel with no description of its own (dev) adds nothing.
-            subtitle: (Model.channelText[root.channel] ? Model.channelText[root.channel] + ". " : "")
-              + "Only karchy's own parts follow the channel; Arch, CachyOS and AUR packages update as usual."
+            subtitle: Model.channelText[root.channel] || ""
+            info: "Only karchy's own parts follow the channel; Arch, CachyOS and AUR packages update as usual."
             ButtonGroup {
-              options: Model.channelOptions(root.channels, root.channel)
+              options: Model.channelOptions(root.channels, root.channel).map(function(c) { return { value: c, label: Model.channelLabel(c) } })
               value: root.channel
               // The group keeps showing the channel in use until a switch succeeds.
               onChanged: function(value) { root.askSwitch(value) }
-            }
-            Text {
-              Layout.fillWidth: true
-              visible: root.channels.length > 0 && root.channels.indexOf("stable") < 0
-              text: "Stable appears here from karchy's first release."
-              color: Commons.Color.textSecondary
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
-              wrapMode: Text.WordWrap
             }
           }
         }
