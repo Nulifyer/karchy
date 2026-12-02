@@ -7,10 +7,9 @@
 #
 #   --version V    the release version (CI passes it from the pushed tag, so
 #                  it never depends on which tag `git describe` prefers)
-#   --native-only  rebuild just the native packages (Files' module; on a
-#                  channel released before D-227, karchy's Hyprland and its
-#                  titlebars), from the commit of the channel's current
-#                  release, for the daily run
+#   --native-only  rebuild just the native packages (Files' module, for
+#                  one), from the commit of the channel's current release,
+#                  for the daily run
 #
 # The channel's repository lives in the GitHub release "repo-<channel>": its
 # assets are downloaded, packaging/build adds the changed packages, and only
@@ -97,7 +96,7 @@ if [[ $native_only == "true" ]]; then
   [[ -n $current ]] || { echo "publish: $channel has no release yet; nothing to rebuild"; exit 0; }
   commit=$(sed -n 's/^COMMIT=//p' "$repo/release")
   # The channel's released PKGBUILDs, not main's, and the native packages
-  # that release had: main may have gained one since (karchy-bees after rc.5).
+  # that release had: main may have gained one since.
   git checkout --quiet --detach "$commit"
   mapfile -t natives < <(grep -L "^arch=('any')" packaging/pkgbuilds/*/PKGBUILD | xargs -n1 dirname | xargs -n1 basename)
   packaging/build "${args[@]}" --version "$current" "${natives[@]}"
@@ -121,7 +120,7 @@ for file in "$repo"/*; do
   sum=$(sha256sum "$file" | cut -d' ' -f1)
   [[ ${before[$name]:-} == "$sum" ]] && continue
   case "$name" in
-    karchy.db* | karchy.files* | karchy.against | release | history) late+=("$name") ;;
+    karchy.db* | karchy.files* | release | history) late+=("$name") ;;
     *) cp "$file" "$upload/$name" ;;
   esac
 done
