@@ -68,7 +68,9 @@ ColumnLayout {
   // After every status read, so a choice that didn't take snaps back.
   signal loaded()
 
-  readonly property bool onBattery: UPower.onBattery
+  // Not "onBattery": beside the `battery` property QML reads that name as a
+  // handler and the binding never takes, so the page saw mains on battery.
+  readonly property bool runsOnBattery: UPower.onBattery
   // A battery that appears or goes (a dock, the kernel's test battery).
   readonly property bool systemBattery: !!UPower.displayDevice && UPower.displayDevice.isLaptopBattery
   onSystemBatteryChanged: refresh()
@@ -82,7 +84,7 @@ ColumnLayout {
   readonly property string liveProfile: batteryService ? String(batteryService.activePowerProfile || "") : ""
   onLiveProfileChanged: refresh()
   readonly property string runningProfile: liveProfile !== "" ? liveProfile : profile
-  readonly property string sourceNow: root.battery && root.onBattery ? "battery" : "ac"
+  readonly property string sourceNow: root.battery && root.runsOnBattery ? "battery" : "ac"
 
   // On opening the page and when the machine changes. What went wrong with
   // an earlier change is no longer news by then.
