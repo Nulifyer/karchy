@@ -434,6 +434,7 @@ Item {
                     vm: modelData
                     cpuPercent: root.cpuPercent[modelData.name]
                     showOpen: false
+                    brief: true
                     current: root.selected === modelData.name
                     hasCursor: pointerOver || (vmList.activeFocus && current)
                     foreground: Commons.Color.foreground
@@ -651,15 +652,10 @@ Item {
           }
         }
 
-        Body {
-          visible: form.os === "windows"
-          text: "Set up for Windows 11: its installer needs no extra drivers."
-        }
-
         SettingRow {
           // This page's label column (FormLabel).
           labelWidth: Style.space(140)
-          label: "Start it and show its screen"
+          label: "Start when created"
           checked: form.startNow
           onToggled: form.startNow = !form.startNow
         }
@@ -705,7 +701,7 @@ Item {
         iconName: Model.osIcon(detail.vm.os)
         iconColor: detail.running ? Commons.Color.foreground : Commons.Color.textSecondary
         title: detail.vm.name
-        status: Model.statusLine(detail.vm, root.cpuPercent[detail.vm.name], "")
+        status: Model.stateLabel(detail.vm.state)
         statusColor: detail.role === "success" ? Commons.Color.status.success
           : detail.role === "warning" ? Commons.Color.status.warning
           : Commons.Color.textSecondary
@@ -755,6 +751,8 @@ Item {
         title: "Now"
         KeyValueGrid {
           Layout.fillWidth: true
+          // The values start where the settings' controls do (FormLabel).
+          valueColumn: Style.space(140) + Style.spacing.xxl
           rows: [
             { label: "CPU", value: root.cpuPercent[detail.vm.name] !== undefined
               ? root.cpuPercent[detail.vm.name] + "% of " + detail.vm.cpus + (detail.vm.cpus === 1 ? " CPU" : " CPUs") : "…" },
@@ -802,9 +800,11 @@ Item {
           }
 
           FormLabel { text: "Disk size" }
+          // The field and Grow at the end, as Installer ISO's buttons are.
           RowLayout {
+            Layout.fillWidth: true
             spacing: Style.spacing.lg
-            Value { text: Model.formatBytes(detail.vm.disk_size) }
+            Value { Layout.fillWidth: true; text: Model.formatBytes(detail.vm.disk_size) }
             TextField {
               id: growField
               Layout.preferredWidth: Style.space(110)
@@ -900,8 +900,37 @@ Item {
 
       Section {
         title: "Snapshots"
-        subtitle: detail.running ? "Shut the VM down to take or restore a snapshot."
-          : root.snapshots.length === 0 ? "A snapshot saves the disk, firmware settings and TPM as they are now." : ""
+        subtitle: detail.running ? "Shut down to take or restore one."
+          : root.snapshots.length === 0 ? "No snapshots yet" : ""
+        info: "A snapshot saves the disk, firmware settings and TPM as they are now."
+        // The list's add action, on its heading line.
+        trailing: RowLayout {
+          spacing: Style.spacing.lg
+          enabled: detail.editable
+          TextField {
+            id: snapName
+            Layout.minimumWidth: Style.space(80)
+            Layout.preferredWidth: Style.space(200)
+            placeholderText: "Snapshot name"
+            onAccepted: takeSnap.clicked()
+          }
+          Button {
+            id: takeSnap
+            focusable: true
+            text: "Take snapshot"
+            iconText: Icons.glyph("snapshot")
+            bordered: true
+            // The name is cleared as the snapshot starts.
+            enabled: Model.validName(snapName.text.trim()) || busy
+            busy: root.busy === "Saving snapshot"
+            onClicked: {
+              var snap = snapName.text.trim()
+              if (!Model.validName(snap)) return
+              snapName.text = ""
+              root.run(["snapshot", "create", detail.vm.name, snap], "Saving snapshot")
+            }
+          }
+        }
 
         Repeater {
           model: root.snapshots
@@ -959,36 +988,6 @@ Item {
             }
           }
         }
-
-        RowLayout {
-          Layout.fillWidth: !root.wide
-          spacing: Style.spacing.lg
-          enabled: detail.editable
-          TextField {
-            id: snapName
-            Layout.fillWidth: !root.wide
-            Layout.minimumWidth: Style.space(80)
-            Layout.preferredWidth: Style.space(200)
-            placeholderText: "Snapshot name"
-            onAccepted: takeSnap.clicked()
-          }
-          Button {
-            id: takeSnap
-            focusable: true
-            text: "Take snapshot"
-            iconText: Icons.glyph("snapshot")
-            bordered: true
-            // The name is cleared as the snapshot starts.
-            enabled: Model.validName(snapName.text.trim()) || busy
-            busy: root.busy === "Saving snapshot"
-            onClicked: {
-              var snap = snapName.text.trim()
-              if (!Model.validName(snap)) return
-              snapName.text = ""
-              root.run(["snapshot", "create", detail.vm.name, snap], "Saving snapshot")
-            }
-          }
-        }
       }
 
       // Apart at the bottom: what can't be undone, each asked about first.
@@ -997,7 +996,7 @@ Item {
         DangerRow {
           visible: detail.running
           title: "Force off"
-          description: "Like pulling the plug: anything unsaved in the VM is lost. Use it when it won't shut down."
+          description: "Anything unsaved in the VM is lost."
           actionText: "Force off…"
           actionBusy: root.busy === "Forcing off"
           onTriggered: root.ask("Force " + detail.vm.name + " off? Like pulling the plug: anything unsaved in it is lost.", "Force off", function() {

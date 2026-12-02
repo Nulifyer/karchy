@@ -20,6 +20,9 @@ CursorSurface {
   // What the host asked for and is waiting on ("Starting…"), or "".
   property string pending: ""
   property bool showOpen: true
+  // The state alone, for a list beside the VM's page (the window's
+  // sidebar), where the page shows its use and size.
+  property bool brief: false
   property int actionCursor: -1
   property color surface: Commons.Color.popups.background
   property string fontFamily: Style.font.family
@@ -33,6 +36,9 @@ CursorSurface {
   readonly property bool isRunning: Model.isRunning(vm)
   readonly property bool openShown: showOpen && !!vm && vm.state === "running"
   readonly property string role: Model.statusRole(vm)
+  readonly property string statusText: !vm ? ""
+    : brief ? (pending || Model.stateLabel(vm.state))
+    : Model.statusLine(vm, cpuPercent, pending)
   readonly property color statusColor: role === "success" ? Commons.Color.status.success
     : role === "warning" ? Commons.Color.status.warning
     : Commons.Color.secondaryText(foreground, surface)
@@ -42,7 +48,7 @@ CursorSurface {
   implicitWidth: Style.space(240)
 
   Accessible.role: Accessible.ListItem
-  Accessible.name: vm ? vm.name + ", " + Model.statusLine(vm, cpuPercent, pending) : ""
+  Accessible.name: vm ? vm.name + ", " + statusText : ""
 
   // The pointer is over the row (a window highlights hover from this; a panel
   // moves its cursor on pointerEntered instead).
@@ -98,7 +104,7 @@ CursorSurface {
       }
       Text {
         textFormat: Text.PlainText
-        text: Model.statusLine(row.vm, row.cpuPercent, row.pending)
+        text: row.statusText
         color: row.pending !== "" ? Commons.Color.status.warning : row.statusColor
         font.family: row.fontFamily
         font.pixelSize: Style.font.caption
