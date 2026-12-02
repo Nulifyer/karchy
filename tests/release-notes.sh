@@ -1,9 +1,9 @@
 #!/bin/bash
-# tools/release-notes on a made-up history with rc, stable and fast-fix tags:
-# which release the notes start from, New and Fixed from feat and fix
-# subjects, area names, a fast fix the
-# previous release already carries left out, overrides, unfinished wording
-# kept off the page, and the Full Changelog link.
+# tools/release-notes on a made-up history of releases, a fast-fix tag and an
+# old release candidate's tag: which release the notes start from, New and
+# Fixed from feat and fix subjects, area names, a fast fix the previous
+# release already carries left out, overrides, unfinished wording kept off
+# the page, and the Full Changelog link.
 # Usage: tests/release-notes.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -19,17 +19,19 @@ change() { echo "$RANDOM $1" >>"${2:-file}"; git add -A; git commit -q -m "$1"; 
 
 change "Area: an old subject" >/dev/null
 change "feat(quick-install): every installed app shows Installed" >/dev/null
-git tag -a v0.1.0-rc.1 -m rc1
+git tag -a v0.1.0 -m first
 change "fix(updates): the hold names the library" >/dev/null
 change "docs: how releases work" >/dev/null
 change "feat(vpn): split tunnelling is planned" >/dev/null
+# The release candidates' old tags stay in the history; they are no releases.
+git tag -a v0.1.1-rc.1 -m rc1
 change "feat(titlebars): window titlebars support Hyprland 0.58" >/dev/null
 change "feat(settings): text size is a slider" >/dev/null
 change "fix(ui): a slider takes Page Up" >/dev/null
-git tag -a v0.1.0-rc.2 -m rc2
+git tag -a v0.1.1 -m patch
 
-out=$("$tool" --repo o/k v0.1.0-rc.2 2>"$tmp/err")
-check "rc notes start at the rc before" "$out" "## New
+out=$("$tool" --repo o/k v0.1.1 2>"$tmp/err")
+check "notes start at the release before, past an rc tag" "$out" "## New
 
 - Settings: text size is a slider
 - Titlebars: window titlebars support Hyprland 0.58
@@ -39,34 +41,33 @@ check "rc notes start at the rc before" "$out" "## New
 - UI: a slider takes Page Up
 - Updates: the hold names the library
 
-**Full Changelog**: https://github.com/o/k/compare/v0.1.0-rc.1...v0.1.0-rc.2"
+**Full Changelog**: https://github.com/o/k/compare/v0.1.0...v0.1.1"
 check "unfinished wording is named, not shipped" "$(cat "$tmp/err")" \
   'release-notes: left out, it says "planned" (fix it in .github/release-notes-overrides): VPN: split tunnelling is planned'
 
-out=$("$tool" v0.1.0-rc.1 2>/dev/null)
+out=$("$tool" v0.1.0 2>/dev/null)
 check "the first release covers the whole history" "$out" "## New
 
 - Quick install: every installed app shows Installed"
+"$tool" v0.1.1-rc.1 >/dev/null 2>&1
+check "an rc tag is no release" "$?" 2
 
-# The first stable, then a fast fix on top of it, while main goes on.
-git tag -a v0.1.0 -m stable "v0.1.0-rc.2^{}"
+# A fast fix on top of v0.1.1, while main goes on.
 fix=$(change "fix(network): a trusted network is used at once")
 change "feat(files): Files opens archives" >/dev/null
-git checkout -q -b fast v0.1.0
+git checkout -q -b fast v0.1.1
 git cherry-pick -x "$fix" >/dev/null
-git tag -a v0.1.1 -m fast
+git tag -a v0.1.2 -m fast
 git checkout -q main
 change "fix(power): the dimmed level stays" >/dev/null
-git tag -a v0.2.0-rc.1 -m rc
+git tag -a v0.2.0 -m minor
 
-out=$("$tool" v0.1.0 2>/dev/null)
-check "stable notes start at the stable before (none: everything)" "$(grep -c '^- ' <<<"$out"):$(grep -c Hyprland <<<"$out")" 5:1
-out=$("$tool" v0.1.1 2>/dev/null)
-check "a stable patch lists its fix" "$out" "## Fixed
+out=$("$tool" v0.1.2 2>/dev/null)
+check "a patch lists its fix" "$out" "## Fixed
 
 - Network: a trusted network is used at once"
-out=$("$tool" v0.2.0-rc.1 2>/dev/null)
-check "the next rc starts at the patch and leaves out the fix it carries" "$out" "## New
+out=$("$tool" v0.2.0 2>/dev/null)
+check "the next release starts at the patch and leaves out the fix it carries" "$out" "## New
 
 - Files: Files opens archives
 
@@ -77,10 +78,10 @@ check "the next rc starts at the patch and leaves out the fix it carries" "$out"
 mkdir -p .github
 {
   echo "# fixed subjects"
-  echo "$(git rev-parse v0.1.0-rc.2~3 | cut -c1-10) feat(vpn): split tunnelling for chosen apps"
-  echo "$(git rev-parse v0.1.0-rc.2) -"
+  echo "$(git rev-parse v0.1.1~3 | cut -c1-10) feat(vpn): split tunnelling for chosen apps"
+  echo "$(git rev-parse v0.1.1) -"
 } >.github/release-notes-overrides
-out=$("$tool" v0.1.0-rc.2 2>"$tmp/err")
+out=$("$tool" v0.1.1 2>"$tmp/err")
 check "overrides replace and drop" "$out" "## New
 
 - Settings: text size is a slider
@@ -93,8 +94,8 @@ check "overrides replace and drop" "$out" "## New
 check "nothing left out" "$(cat "$tmp/err")" ""
 
 change "docs: a guide" >/dev/null
-out=$("$tool" --previous v0.2.0-rc.1 HEAD 2>/dev/null)
-check "no feat or fix" "$out" "No new features or fixes since v0.2.0-rc.1; this release carries maintenance changes."
+out=$("$tool" --previous v0.2.0 HEAD 2>/dev/null)
+check "no feat or fix" "$out" "No new features or fixes since v0.2.0; this release carries maintenance changes."
 "$tool" HEAD >/dev/null 2>&1
 check "a commit needs --previous" "$?" 2
 

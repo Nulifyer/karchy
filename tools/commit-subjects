@@ -1,5 +1,5 @@
 #!/bin/bash
-# Commit subjects are release notes: tools/release-notes makes rc and stable
+# Commit subjects are release notes: tools/release-notes makes each release's
 # notes from them. Check that each subject reads `type(scope): sentence`
 # (AGENTS.md › Delivery) and never makes karchy sound unfinished (AGENTS.md:
 # no "not yet", "for now", "planned", "coming soon", "will work later",

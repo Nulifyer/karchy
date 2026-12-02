@@ -5,11 +5,10 @@
 #
 # Usage: tools/release-notes [--overrides FILE] [--repo OWNER/NAME] [--previous TAG] TAG
 #
-#   TAG           the release, vX.Y.Z or vX.Y.Z-rc.N (any commit with --previous)
-#   --previous    the release the notes start from. By default: for a stable
-#                 release the stable one before it, for a release candidate
-#                 the release (rc or stable) before it, by version. None: the
-#                 whole history
+#   TAG           the release, vX.Y.Z (any commit with --previous)
+#   --previous    the release the notes start from. By default the release
+#                 before it, by version; the old release candidates' tags
+#                 (vX.Y.Z-rc.N) are no releases. None: the whole history
 #   --overrides   fixed subjects (default .github/release-notes-overrides):
 #                 "<commit> <replacement subject>", or "<commit> -" to leave
 #                 the commit out
@@ -25,7 +24,7 @@
 set -euo pipefail
 
 TOOLS=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-RELEASE='^v([0-9]+)\.([0-9]+)\.([0-9]+)(-rc\.([0-9]+))?$'
+RELEASE='^v([0-9]+)\.([0-9]+)\.([0-9]+)$'
 
 die() {
   echo "release-notes: $*" >&2
@@ -47,21 +46,17 @@ done
 [[ -n $tag ]] || die "usage: tools/release-notes [--overrides FILE] [--repo OWNER/NAME] [--previous TAG] TAG"
 git rev-parse --verify --quiet "$tag^{commit}" >/dev/null || die "no commit $tag"
 
-# A sort key for a release tag: X, Y, Z, then the rc number (a stable
-# release sorts after its release candidates).
+# A sort key for a release tag: X, Y, Z.
 key() {
   [[ $1 =~ $RELEASE ]] || return 1
-  printf '%06d.%06d.%06d.%06d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[5]:-999999}"
+  printf '%06d.%06d.%06d\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
 }
 
 if ! $previous_set; then
-  [[ $tag =~ $RELEASE ]] || die "$tag isn't vX.Y.Z or vX.Y.Z-rc.N; name the release before it with --previous"
-  stable_only=false
-  [[ -z ${BASH_REMATCH[4]} ]] && stable_only=true
+  [[ $tag =~ $RELEASE ]] || die "$tag isn't vX.Y.Z; name the release before it with --previous"
   own=$(key "$tag")
   while read -r k t; do
     [[ $k < $own ]] || continue
-    $stable_only && [[ $t == *-rc.* ]] && continue
     previous=$t
   done < <(git tag --list 'v*' | while read -r t; do k=$(key "$t") && echo "$k $t"; done | sort)
 fi
