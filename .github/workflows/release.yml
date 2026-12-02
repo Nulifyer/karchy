@@ -7,11 +7,11 @@
 #   push to main       -> nightly, once that commit's checks workflow passed
 #                         (a checks run dispatched on main counts, for a bot's
 #                         push, which starts no workflow by itself)
-#   daily              -> each channel's native packages (Files' module; on a
-#                         channel released before D-227, karchy's own Hyprland
-#                         and its titlebars, rebuilt when a library they link
-#                         moved on in Arch). GitHub's schedule, or Actions ›
-#                         release › Run workflow with "daily"
+#   daily              -> each channel's native packages (Files' module, which
+#                         links Qt and GIO), rebuilt from the channel's
+#                         released commit against Arch as it is that day.
+#                         GitHub's schedule; a late or dropped run only
+#                         delays the rebuild
 #
 # Each channel's release tag (repo-<channel>) is moved to the commit it last
 # published, so the tag says what the channel holds.
@@ -46,23 +46,21 @@ on:
     branches: [main]
   schedule:
     - cron: "17 6 * * *"
+  # A tag's run started by the promotion bot, or by hand on a tag; on main,
+  # nightly from main's tip.
   workflow_dispatch:
-    inputs:
-      daily:
-        description: "The daily run: rebuild each channel's native packages"
-        type: boolean
-        default: false
 
+# Each job asks for what it needs: the publishing jobs write releases and
+# tags, the reporting jobs issues.
 permissions:
-  contents: write
-  issues: write
+  contents: read
 
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   KARCHY_SIGNING_KEY: ${{ secrets.KARCHY_SIGNING_KEY }}
   KARCHY_SIGNING_KEY_ID: ${{ vars.KARCHY_SIGNING_KEY_ID }}
-  DAILY: ${{ github.event_name == 'schedule' || inputs.daily == true }}
+  DAILY: ${{ github.event_name == 'schedule' }}
   publish: >-
     packaging/container/run --writable --env GH_TOKEN --env GH_REPO
     --env KARCHY_SIGNING_KEY --env KARCHY_SIGNING_KEY_ID -- packaging/ci/publish
@@ -76,6 +74,7 @@ jobs:
          (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
          github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     concurrency: { group: repo-nightly, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
@@ -90,8 +89,9 @@ jobs:
           fi
 
   stable:
-    if: github.event_name == 'schedule' || inputs.daily == true || startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     concurrency: { group: repo-stable, cancel-in-progress: false }
     steps:
       - uses: actions/checkout@v4
@@ -109,6 +109,7 @@ jobs:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [stable]
     runs-on: ubuntu-latest
+    permissions: { contents: write }
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -147,6 +148,7 @@ jobs:
     if: always()
     needs: [nightly, stable, notes, iso]
     runs-on: ubuntu-latest
+    permissions: { contents: read, issues: write }
     env:
       NEEDS: ${{ toJSON(needs) }}
       KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
@@ -155,8 +157,6 @@ jobs:
         with: { sparse-checkout: packaging/ci }
       - name: Open or close the failure issue
         run: |
-          # Named from what the run does, not its event: the daily rebuild
-          # is also a dispatch with the input "daily".
           if [[ $DAILY == true ]]; then
             what="the daily rebuild"
           elif [[ $GITHUB_REF == refs/tags/* ]]; then
@@ -186,6 +186,7 @@ jobs:
       github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' &&
       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
+    permissions: { contents: read, issues: write }
     env:
       KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
       CONCLUSION: ${{ github.event.workflow_run.conclusion }}
