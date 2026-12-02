@@ -27,7 +27,7 @@
 # /etc/karchy/wifi-country (COUNTRY=XX) overrides the timezone. While "Set
 # time zone automatically" is on (/etc/karchy/auto-timezone), the timezone is
 # the one its last lookup without a VPN found
-# (/var/lib/karchy/auto-timezone-local, D-232): through a VPN the lookup
+# (/var/lib/karchy/auto-timezone-local, D-233): through a VPN the lookup
 # finds the server's place, and the radio is where the computer is.
 
 OVERRIDE=/etc/karchy/wifi-country

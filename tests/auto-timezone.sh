@@ -2,7 +2,7 @@
 # "Set time zone automatically" (D-219): the root helper
 # system/datetime/auto-timezone, karchy-settings-datetime's side of it, the
 # NetworkManager dispatcher hook, and the Wi-Fi country that follows it but
-# not a VPN (D-232: system/wifi/wifi-regdomain, karchy-network-country).
+# not a VPN (D-233: system/wifi/wifi-regdomain, karchy-network-country).
 # Usage: tests/auto-timezone.sh
 #
 # Runs as an ordinary user and changes nothing on the machine: everything
@@ -183,7 +183,7 @@ rm $t/refuse
 $helper update
 is "the next lookup puts it right" "$(zone) $(cat /run/karchy/auto-timezone)" "Europe/Lisbon ok Europe/Lisbon"
 
-# The Wi-Fi country (D-232) follows the place the last lookup without a VPN
+# The Wi-Fi country (D-233) follows the place the last lookup without a VPN
 # found; through a VPN the time zone is the server's and the country stays.
 wifi() { clear_log; /usr/lib/karchy/wifi-regdomain >/dev/null 2>&1; log; }
 kept() { cat /var/lib/karchy/auto-timezone-local; }

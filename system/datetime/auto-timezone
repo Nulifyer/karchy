@@ -31,7 +31,7 @@
 # so the time zone is the server's. A lookup that gets no answer (no
 # internet, the VPN's kill switch closed) changes nothing.
 #
-# The Wi-Fi country (D-232) follows the time zone of the last lookup made
+# The Wi-Fi country (D-233) follows the time zone of the last lookup made
 # without a VPN, kept in /var/lib/karchy/auto-timezone-local, which
 # /usr/lib/karchy/wifi-regdomain reads instead of the time zone while the
 # choice is on, at each start and when a Wi-Fi device appears. With a VPN

@@ -33,7 +33,7 @@ override() {
 
 # The country the timezone points to, as wifi-regdomain finds it: while
 # "Set time zone automatically" is on, the time zone its last lookup without
-# a VPN found (D-232).
+# a VPN found (D-233).
 from_timezone() {
   local zone=""
   if [[ -e /etc/karchy/auto-timezone && -r /var/lib/karchy/auto-timezone-local ]]; then
