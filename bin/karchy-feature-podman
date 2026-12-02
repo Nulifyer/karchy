@@ -140,7 +140,7 @@ install_feature() {
   sudo rm -f "$OLD_STATE"
 
   karchy-shell -q karchy.containers refresh
-  karchy-notification-send -g "$ICON" "Podman added" "Use podman or docker; docker compose works too. Open terminals pick it up after you sign in again." || true
+  karchy-notification-send -g "$ICON" "Podman added" "Terminals already open use it once reopened." || true
   echo
   echo "Done. Try: docker run --rm docker.io/library/hello-world"
   if ! pacman -Q karchy-containers-app >/dev/null 2>&1; then

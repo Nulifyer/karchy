@@ -59,7 +59,7 @@ install_feature() {
   # The karchy-vms agent skill is linked while QEMU is installed.
   karchy-agent-skills --no-move >/dev/null 2>&1 || true
   karchy-shell -q karchy.vms refresh
-  karchy-notification-send -g vms "Virtual machines added" "Create one from the VMs window: karchy vm manage" 2>/dev/null || true
+  karchy-notification-send -g vms "Virtual machines added" 2>/dev/null || true
   echo "Done."
 }
 
