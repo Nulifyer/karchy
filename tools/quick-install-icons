@@ -122,7 +122,7 @@ def check():
                     names.update(os.path.splitext(n)[0] for n in os.listdir(d))
         # karchy's own apps' icons (system/icons, D-240), which the karchy
         # package installs into hicolor, which Papirus falls back to.
-        names.update(os.path.splitext(n)[0] for n in os.listdir(os.path.join(ROOT, 'system', 'icons')))
+        names.update(os.path.splitext(n)[0] for n in os.listdir(os.path.join(ROOT, 'system', 'icons')) if n.endswith('.svg'))
         for rid, a in apps.items():
             if a.get('icon') and a['icon'] not in names:
                 errors.append(f'{rid}: Papirus has no icon {a["icon"]!r}')

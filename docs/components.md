@@ -29,7 +29,7 @@ What a karchy install contains. Tags: [O] Omarchy does it, [C] CachyOS does it, 
 | Secure Boot | sbctl + Microsoft keys, signed Limine, config hash enrollment (installer step) | [C] |
 | Firmware | fwupd (menu entry) | [O] |
 | AUR helper | paru (from `[cachyos]`) | [C] |
-| Fonts | Noto Sans for text that is read and Noto Sans Mono for code (D-149), with Noto's CJK and emoji; JetBrains Mono Nerd stays installed as a choice; Symbols Nerd Font Mono for icons; karchy Symbols for karchy's mark (D-125). Settings › Fonts (D-120) sets the interface font (the shell and GTK and Qt apps), the monospace font (terminals, code editors, code in the shell) and the text size, and installs 15 more Nerd Fonts from Arch's repositories | [O] + [New] |
+| Fonts | Noto Sans for text that is read and Noto Sans Mono for code (D-149), with Noto's CJK and emoji; JetBrains Mono Nerd stays installed as a choice; Symbols Nerd Font Mono for icons; karchy Symbols for karchy's mark (D-125) and karchy Icons for karchy's apps' icons in one colour (D-241). Settings › Fonts (D-120) sets the interface font (the shell and GTK and Qt apps), the monospace font (terminals, code editors, code in the shell) and the text size, and installs 15 more Nerd Fonts from Arch's repositories | [O] + [New] |
 
 ## Desktop
 
@@ -182,7 +182,7 @@ Every app below shows in Quick install as installed (D-71). Most can be removed 
 | Web apps | Omarchy web-app mechanism; icons from the site, then Dashboard Icons (D-82) | [O] + [New] |
 | Shell | fish, native config from the dotfiles user layer | [New] |
 | Add-ons | Pacman packages built from karchy's `addons/` and offered in Quick install › karchy (D-106): `karchy-project-picker` (Ctrl+Alt+P, only while installed). No plugins from git | [New] |
-| karchy's own apps | Also in Quick install › karchy, each installed and removed on its own (D-164): Containers (package `karchy-containers-app`: the window's launcher entry and its skill, with no container engine) and Virtual machines (with QEMU, below). karchy's apps have icons of their own, the mark's dark tile with a gold and cream picture: Virtual machines, Containers, Files and the Project picker (`system/icons`, installed by the karchy package into hicolor, so the launcher and Quick install show them before the app is installed; D-240) | [New] |
+| karchy's own apps | Also in Quick install › karchy, each installed and removed on its own (D-164): Containers (package `karchy-containers-app`: the window's launcher entry and its skill, with no container engine) and Virtual machines (with QEMU, below). karchy's apps have icons of their own, the mark's dark tile with a gold and cream picture: Virtual machines, Containers, Files and the Project picker (`system/icons`, installed by the karchy package into hicolor, so the launcher and Quick install show them before the app is installed; D-240). The bar, the apps' panels, their windows' headers and Alt-Tab draw the same pictures in one colour, in the theme's colours (karchy Icons, D-241) | [New] |
 
 ## Agent skills
 

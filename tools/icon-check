@@ -12,7 +12,10 @@ This fails on:
     shell's QML and JS, JSON and JSONC, Lua and the bash commands, outside the
     map. The files in GLYPH_FILES may: another program reads them
   - a map entry that breaks the family rule: every name outside brand.* is a
-    Material Design icon (nf "md-*", U+F0001-U+F1AF0). The name in
+    Material Design icon (nf "md-*", U+F0001-U+F1AF0), or one of karchy's
+    own apps' icons in karchy Icons (nf "karchy-<name>", in KARCHY_ICONS,
+    drawn in system/icons/symbolic/karchy-<name>-symbolic.svg, which
+    tools/karchy-glyph-font builds the font from, D-241). The name in
     SINGLE_UNIT is the one more exception: TextInput.passwordCharacter takes
     one UTF-16 unit, a Material Design glyph takes two, so the password dot
     is a Nerd Font glyph of U+E000-F8FF
@@ -50,6 +53,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MAP = "default/karchy/icons.json"
 NAME = re.compile(r"^[a-z][a-z0-9-]*(\.[a-z0-9-]+)*$")
 MD_RANGE = (0xF0001, 0xF1AF0)
+# karchy Icons (system/fonts/karchy-icons.ttf): after the mark, U+100000.
+KARCHY_ICONS = (0x100001, 0x1000FF)
 # The name that must be one UTF-16 unit, so can't be Material Design: the dot a
 # password field shows for each character (TextInput.passwordCharacter).
 SINGLE_UNIT = {"ui.password-dot"}
@@ -263,10 +268,13 @@ def check_map(problems):
         if name in SINGLE_UNIT:
             if not SINGLE_UNIT_RANGE[0] <= cp <= SINGLE_UNIT_RANGE[1]:
                 problems.append(f"{where}: must be one UTF-16 unit, U+E000-F8FF ({nf}, U+{cp:04X})")
+        elif nf.startswith("karchy-") and KARCHY_ICONS[0] <= cp <= KARCHY_ICONS[1]:
+            if not os.path.isfile(os.path.join(ROOT, "system/icons/symbolic", nf + "-symbolic.svg")):
+                problems.append(f"{where}: no drawing system/icons/symbolic/{nf}-symbolic.svg for karchy Icons")
         elif not name.startswith("brand.") and (
             not nf.startswith("md-") or not MD_RANGE[0] <= cp <= MD_RANGE[1]
         ):
-            problems.append(f"{where}: only brand.* names may leave Material Design ({nf}, U+{cp:04X})")
+            problems.append(f"{where}: only brand.* and karchy Icons names may leave Material Design ({nf}, U+{cp:04X})")
     return set(entries)
 
 

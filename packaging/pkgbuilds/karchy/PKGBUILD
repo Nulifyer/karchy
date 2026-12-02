@@ -60,6 +60,9 @@ package() {
   # machines, Containers, Files and the Project picker. Here, not with each
   # app, so Quick install shows them before the app is installed.
   install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" system/icons/*.svg
+  # Virtual machines, Containers and Files in one colour, the drawings karchy
+  # Icons is built from (D-241), for anything that asks for -symbolic.
+  install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/symbolic/apps" system/icons/symbolic/*.svg
   # Agent skills for AI coding agents, linked for each user by
   # karchy-agent-skills. Feature packages add theirs to the same folder.
   install -d "$share/agents/skills"
@@ -82,9 +85,10 @@ package() {
     done
   fi
   # karchy's mark as a font glyph (U+100000, tools/karchy-glyph-font), for the
-  # prompt, the bar and any other text. fontconfig's pacman hook adds it to
-  # the font cache.
-  install -Dm644 -t "$pkgdir/usr/share/fonts/karchy" system/fonts/karchy-symbols.ttf
+  # prompt, the bar and any other text, and karchy's own apps' icons as
+  # glyphs (U+100001 on, karchy Icons, D-241) for the bar and the shell.
+  # fontconfig's pacman hook adds them to the font cache.
+  install -Dm644 -t "$pkgdir/usr/share/fonts/karchy" system/fonts/karchy-symbols.ttf system/fonts/karchy-icons.ttf
   # The login screen (D-130): greetd's greeter is /usr/lib/karchy/greeter,
   # which starts a Hyprland of its own (greeter/hyprland.lua) for
   # shell/greeter.qml, and the text greeter when that fails. The session all

@@ -8,7 +8,7 @@ const fs = require("fs")
 const root = process.argv[2] || "."
 // A QML library (.pragma): load its functions without that line.
 const src = fs.readFileSync(root + "/shell/plugins/window-switcher/SwitcherModel.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { parse: parse, label: label, initial: initial, ownIcon: ownIcon, OWN_ICONS: OWN_ICONS, columns: columns, EVENT: EVENT, HOLD_MS: HOLD_MS }")()
+const M = new Function(src + "\nreturn { parse: parse, label: label, initial: initial, ownIcon: ownIcon, OWN_ICONS: OWN_ICONS, FILES_TITLE: FILES_TITLE, columns: columns, EVENT: EVENT, HOLD_MS: HOLD_MS }")()
 const eq = (got, want, what) => assert.deepStrictEqual(got, want, what)
 
 // A walk: the target counted from 1, the windows in order, a minimized one starred.
@@ -48,6 +48,9 @@ eq(M.ownIcon("Settings"), "settings")
 eq(M.ownIcon(" Updates "), "update")
 eq(M.ownIcon("Settings — Firefox"), "", "another window's title is not one of them")
 eq(M.ownIcon("constructor"), "")
+eq(M.ownIcon("Files"), "files")
+eq(M.ownIcon("Documents – Files"), "files", "a Files window is named for its folder")
+eq(M.ownIcon("Big Files"), "", "a title that only ends in the word")
 const icons = JSON.parse(fs.readFileSync(root + "/default/karchy/icons.json", "utf8"))
 const pluginOf = { "Settings": "settings", "Quick install": "quick-install", "Updates": "updates", "Virtual machines": "vms", "Containers": "containers" }
 eq(Object.keys(M.OWN_ICONS).sort(), Object.keys(pluginOf).sort(), "the five windows of karchy's own")

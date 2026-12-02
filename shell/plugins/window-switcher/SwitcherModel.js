@@ -60,10 +60,16 @@ var OWN_ICONS = {
   "Containers": "containers"
 }
 
+// Files' windows (shell/files.qml, its own process with the same app id) are
+// named for their folder, then the app: "Documents – Files" (files/Model.js
+// windowTitle).
+var FILES_TITLE = /(^| – )Files$/
+
 // The icon map's name for one of the shell's own windows, "" for any other.
 function ownIcon(title) {
   var name = String(title || "").trim()
-  return Object.prototype.hasOwnProperty.call(OWN_ICONS, name) ? OWN_ICONS[name] : ""
+  if (Object.prototype.hasOwnProperty.call(OWN_ICONS, name)) return OWN_ICONS[name]
+  return FILES_TITLE.test(name) ? "files" : ""
 }
 
 // The letter drawn for an app that has no icon.

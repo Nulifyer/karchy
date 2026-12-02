@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Build "karchy Symbols", a font whose one glyph is karchy's mark (Tiles).
+"""Build karchy's two fonts: "karchy Symbols", whose one glyph is karchy's mark
+(Tiles), and "karchy Icons", karchy's own apps' icons in one colour.
 
   tools/karchy-glyph-font                 Write system/fonts/karchy-symbols.ttf
+                                          and system/fonts/karchy-icons.ttf
   tools/karchy-glyph-font --check         Fail if a Nerd Font on this machine
-                                          already uses the codepoint
-  tools/karchy-glyph-font --out file.ttf  Write somewhere else
+                                          already uses one of the codepoints
+  tools/karchy-glyph-font --out file.ttf  Write karchy Symbols somewhere else
 
 No font carries the mark, so text could only show it as a picture. This one
 puts it at U+100000 (icon name brand.karchy in default/karchy/icons.json),
@@ -33,10 +35,26 @@ size; kitty and Ghostty shrink one wider than a cell to fit it. The em,
 ascent and descent are those of Symbols Nerd Font Mono (2048, 1638, -410). The x-height and cap height in the OS/2 table are
 JetBrains Mono's, for terminals that match a fallback font to the text font by
 them (Ghostty).
+
+karchy Icons (D-241): the shell draws its icons as glyphs of Symbols Nerd
+Font Mono (shell/Commons/Icons.qml), in the bar's or the panel's colour. The
+apps karchy made have pictures of their own (system/icons, D-240), so the
+bar, their panels, their windows' headers and Alt-Tab draw those, in one
+colour, from this font: U+100001 on, after the mark, found through
+fontconfig as the mark is. Its glyphs are the icon map's entries whose nf is
+karchy-<name> (default/karchy/icons.json, at the codepoint given there),
+each drawn in system/icons/symbolic/karchy-<name>-symbolic.svg (a 24-unit
+square, filled paths, holes wound against their outline), the picture GTK
+finds by that name in hicolor. The
+metrics are Symbols Nerd Font Mono's, where a Material icon's 20-unit
+drawing area fills the em: a glyph is one em wide and sits where theirs
+does, so it lines up with the icons beside it. A font of its own, because
+karchy Symbols stays one terminal cell wide for the prompt.
 """
 
 import argparse
 import glob
+import json
 import os
 import re
 import sys
@@ -44,7 +62,10 @@ import xml.etree.ElementTree as ET
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.misc.timeTools import timestampFromString
+from fontTools.pens.cu2quPen import Cu2QuPen
+from fontTools.pens.transformPen import TransformPen
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.svgLib.path import parse_path
 from fontTools.ttLib import TTFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,6 +91,15 @@ CAP_HEIGHT = round(UPM * 0.73)
 # design.
 DESIGN_ORIGIN = 2
 DESIGN_SIZE = 20
+
+ICONS_OUT = os.path.join(ROOT, "system/fonts/karchy-icons.ttf")
+ICONS_FAMILY = "karchy Icons"
+SYMBOLIC = os.path.join(ROOT, "system/icons/symbolic")
+ICON_MAP = os.path.join(ROOT, "default/karchy/icons.json")
+# A Material icon's drawing area, 20 of its 24 units, is the em, its centre
+# the em's (Symbols Nerd Font Mono: x 0 to 2048, y -410 to 1638).
+ICON_SCALE = UPM / 20
+ICON_CENTER_Y = (ASCENT + DESCENT) / 2
 
 NERD_FONT_DIRS = ("/usr/share/fonts", "/usr/lib/kitty/fonts", os.path.expanduser("~/.local/share/fonts"))
 
@@ -156,8 +186,83 @@ def build(out):
     fb.save(out)
 
 
+def icon_glyph(svg):
+    """A drawing in system/icons/symbolic as a TrueType glyph."""
+    root = ET.parse(svg).getroot()
+    if root.get("viewBox") != "0 0 24 24":
+        sys.exit(f"{svg}: the drawing is a 24-unit square (viewBox 0 0 24 24)")
+    ns = {"svg": "http://www.w3.org/2000/svg"}
+    paths = root.findall(".//svg:path", ns)
+    if not paths or any(set(p.attrib) - {"d", "fill"} for p in paths) or len(root) != len(paths):
+        sys.exit(f"{svg}: only filled <path> elements, no transforms or strokes")
+    pen = TTGlyphPen(None)
+    # SVG's y runs down, a font's up; the flip turns each contour round, so
+    # it is turned back: TrueType fills clockwise outlines.
+    transform = (ICON_SCALE, 0, 0, -ICON_SCALE, -2 * ICON_SCALE, ICON_CENTER_Y + 12 * ICON_SCALE)
+    out = TransformPen(Cu2QuPen(pen, 1.0, reverse_direction=True), transform)
+    for p in paths:
+        parse_path(p.get("d"), out)
+    return pen.glyph()
+
+
+def icons():
+    """[(codepoint, glyph name, drawing)] from the icon map, in codepoint order."""
+    with open(ICON_MAP, encoding="utf-8") as f:
+        entries = json.load(f).values()
+    return sorted(
+        (int(e["cp"], 16), e["nf"], os.path.join(SYMBOLIC, e["nf"] + "-symbolic.svg"))
+        for e in entries if str(e.get("nf", "")).startswith("karchy-") and int(e["cp"], 16) != CODEPOINT
+    )
+
+
+def build_icons(out):
+    glyphs = {".notdef": TTGlyphPen(None).glyph()}
+    cmap = {}
+    for codepoint, name, svg in icons():
+        glyphs[name] = icon_glyph(svg)
+        cmap[codepoint] = name
+    fb = FontBuilder(UPM, isTTF=True)
+    fb.setupGlyphOrder(list(glyphs))
+    fb.setupCharacterMap(cmap)
+    fb.setupGlyf(glyphs)
+    glyf = fb.font["glyf"]
+    metrics = {}
+    for name in glyphs:
+        glyf[name].recalcBounds(glyf)
+        metrics[name] = (UPM, getattr(glyf[name], "xMin", 0) if name != ".notdef" else 0)
+    fb.setupHorizontalMetrics(metrics)
+    fb.setupHorizontalHeader(ascent=ASCENT, descent=DESCENT, lineGap=0)
+    fb.setupNameTable({
+        "copyright": "Copyright (c) 2026 Nulifyer",
+        "familyName": ICONS_FAMILY,
+        "styleName": "Regular",
+        "uniqueFontIdentifier": f"{ICONS_FAMILY} {VERSION}",
+        "fullName": ICONS_FAMILY,
+        "version": f"Version {VERSION}",
+        "psName": "karchyIcons-Regular",
+        "licenseDescription": "MIT License",
+        "licenseInfoURL": "https://github.com/Nulifyer/karchy/blob/main/LICENSE",
+    })
+    fb.setupOS2(
+        version=4,
+        sTypoAscender=ASCENT, sTypoDescender=DESCENT, sTypoLineGap=0,
+        usWinAscent=ASCENT, usWinDescent=-DESCENT,
+        xAvgCharWidth=UPM,
+        fsSelection=(1 << 6) | (1 << 7),
+        fsType=0,
+        achVendID="KRCH",
+        ulUnicodeRange3=1 << (90 - 64),
+    )
+    fb.font["OS/2"].panose.bFamilyType = 2
+    fb.font["OS/2"].panose.bProportion = 9
+    fb.setupPost(isFixedPitch=1, underlinePosition=-255, underlineThickness=102)
+    fb.font["head"].created = fb.font["head"].modified = timestampFromString("Wed Dec 02 00:00:00 2026")
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    fb.save(out)
+
+
 def check_codepoint():
-    """Exit 1 if an installed Nerd Font maps the codepoint."""
+    """Exit 1 if an installed Nerd Font maps one of the codepoints."""
     files = sorted({
         path
         for folder in NERD_FONT_DIRS
@@ -166,16 +271,16 @@ def check_codepoint():
     })
     if not files:
         sys.exit("no Nerd Font found to check against")
+    ours = [CODEPOINT] + [codepoint for codepoint, _, _ in icons()]
     taken = []
     highest = 0
     for path in files:
         cmap = TTFont(path, lazy=True).getBestCmap()
         highest = max(highest, max(cmap))
-        if CODEPOINT in cmap:
-            taken.append(path)
-    for path in taken:
-        print(f"U+{CODEPOINT:X} is taken in {path}")
-    print(f"U+{CODEPOINT:X}: {len(files)} Nerd Font files checked, highest codepoint used U+{highest:X}, "
+        taken += [(codepoint, path) for codepoint in ours if codepoint in cmap]
+    for codepoint, path in taken:
+        print(f"U+{codepoint:X} is taken in {path}")
+    print(f"U+{ours[0]:X} to U+{ours[-1]:X}: {len(files)} Nerd Font files checked, highest codepoint used U+{highest:X}, "
           f"{len(taken)} collisions", file=sys.stderr)
     return 1 if taken else 0
 
@@ -189,6 +294,9 @@ def main():
         return check_codepoint()
     build(args.out)
     print(f"{args.out}: {FAMILY}, U+{CODEPOINT:X}", file=sys.stderr)
+    if args.out == OUT:
+        build_icons(ICONS_OUT)
+        print(f"{ICONS_OUT}: {ICONS_FAMILY}, U+{icons()[0][0]:X} to U+{icons()[-1][0]:X}", file=sys.stderr)
     return 0
 
 
