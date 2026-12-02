@@ -21,8 +21,8 @@ import qs.Commons as Commons
 // leaves `font`, `selectionColor` and `cursorDelegate` to this component: a
 // caller that sets one of them takes the dots out of the rule.
 //
-// Sizing is driven by font.pixelSize + verticalPadding. The default 30px
-// implicitHeight fits dialog forms; inline callers (wifi's row-embedded
+// Sizing is driven by font.pixelSize + verticalPadding. The default is the
+// control height (30px), as buttons and dropdowns; inline callers (wifi's row-embedded
 // passphrase prompt) drop verticalPadding to match a 22-26px row.
 TextField {
   id: root
@@ -32,7 +32,10 @@ TextField {
   property color selectionTint: Style.selectionFillFor(foreground, accent)
   property bool password: false
   property real horizontalPadding: Style.spacing.controlPaddingX
-  property real verticalPadding: Style.spacing.inputPaddingY
+  // By default a control's height (Style.spacing.controlHeight), the height
+  // of the buttons and dropdowns beside it, whatever its font's line.
+  property real verticalPadding: Math.max(Style.spacing.inputPaddingY / 2,
+    (Style.spacing.controlHeight - textLine.implicitHeight - Border.top(_borderSpec) - Border.bottom(_borderSpec)) / 2)
 
   // Panel-cursor flag. When true (and the field isn't already focused),
   // the background paints the shared hover/cursor state.

@@ -67,7 +67,11 @@ BorderSurface {
   property real iconSize: Style.font.icon
   property real iconRotation: 0
   property real horizontalPadding: Style.spacing.controlPaddingX
-  property real verticalPadding: Style.spacing.controlPaddingY
+  // By default a button is a control's height (Style.spacing.controlHeight),
+  // the height of the dropdowns and fields beside it, whatever its font's
+  // line; a caller that sets the padding sizes it from its content instead.
+  property real verticalPadding: Math.max(Style.spacing.controlPaddingY / 2,
+    (Style.spacing.controlHeight - row.implicitHeight - _reservedBorderTop - _reservedBorderBottom) / 2)
   property bool leftAlign: false
 
   leftPadding: horizontalPadding
