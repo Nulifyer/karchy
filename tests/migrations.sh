@@ -2,8 +2,7 @@
 # karchy-migrate (D-198): a computer's migrations (machine/) and each
 # person's (user/). baseline marks every shipped one done without running
 # it; run runs the rest in name order, the computer's first, keeps going past
-# a failure, and leaves a failed one pending with its log. The first run of
-# the computer's part takes its marks from the homes. Folders with no
+# a failure, and leaves a failed one pending with its log. Folders with no
 # migrations, and marks of migrations no longer shipped, change nothing. Then
 # the shipped migrations: each in the right folder, and the package's
 # /etc/skel marks.
@@ -68,25 +67,19 @@ echo 'read -r line || echo no-input >>"$HOME/stdin"' >"$m/1800000300-stdin.sh"
 out=$(echo typed | migrate run --user); check "stdin is empty" "$out:$(cat "$HOME/stdin")" "done 1800000300-stdin.sh:no-input"
 
 # ---- the computer's migrations
-# A computer from before D-198: its marks were in the homes of whoever
-# updated. Done where a home has the mark and no home has a failure log;
-# the rest run.
+# The first run makes the computer's marks and runs every one, in name order.
 mkdir -p "$mm"
-for name in 1700000000-everyone 1700000100-one-home 1700000200-failed-elsewhere 1700000300-nowhere; do
+for name in 1700000000-first 1700000100-second; do
   echo "echo $name >>\"$tmp/machine-ran\"" >"$mm/$name.sh"
 done
-mkdir -p "$KARCHY_MIGRATE_TEST_ROOT/home/tester/.local/state/karchy/migrations" "$KARCHY_MIGRATE_TEST_ROOT/home/adult/.local/state/karchy/migrations"
-t=$KARCHY_MIGRATE_TEST_ROOT/home/tester/.local/state/karchy/migrations a=$KARCHY_MIGRATE_TEST_ROOT/home/adult/.local/state/karchy/migrations
-touch "$t/1700000000-everyone.sh" "$a/1700000000-everyone.sh" "$t/1700000100-one-home.sh" \
-  "$t/1700000200-failed-elsewhere.sh" "$a/1700000200-failed-elsewhere.sh.log"
-check "pending before the first run" "$(migrate status --machine | grep -c '^pending ')" "4"
+check "pending before the first run" "$(migrate status --machine | grep -c '^pending ')" "2"
 out=$(migrate run --machine); rc=$?
-check "first run: from the homes" "$rc:$out" $'0:done machine/1700000200-failed-elsewhere.sh\ndone machine/1700000300-nowhere.sh'
-check "first run: ran" "$(tr '\n' ' ' <"$tmp/machine-ran")" "1700000200-failed-elsewhere 1700000300-nowhere "
-check "computer's marks" "$(ls "$machine_marks" | tr '\n' ' ')" "1700000000-everyone.sh 1700000100-one-home.sh 1700000200-failed-elsewhere.sh 1700000300-nowhere.sh "
-# Later runs look only at the computer's marks: a home's doesn't count.
+check "first run" "$rc:$out" $'0:done machine/1700000000-first.sh\ndone machine/1700000100-second.sh'
+check "first run: ran" "$(tr '\n' ' ' <"$tmp/machine-ran")" "1700000000-first 1700000100-second "
+check "computer's marks" "$(ls "$machine_marks" | tr '\n' ' ')" "1700000000-first.sh 1700000100-second.sh "
+# Only the computer's marks count: a person's mark of the same name doesn't.
 echo "echo later >>\"$tmp/machine-ran\"" >"$mm/1800000000-later.sh"
-touch "$t/1800000000-later.sh"
+touch "$done_dir/1800000000-later.sh"
 out=$(migrate run --machine); check "later run" "$?:$out" "0:done machine/1800000000-later.sh"
 out=$(migrate run --machine); check "nothing left" "$?:$out" "0:"
 # run: the computer's first, then the person's.

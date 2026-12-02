@@ -45,11 +45,8 @@
 #   status    lists each migration as done or pending, a computer's as
 #             machine/<name>. Needs no root.
 #
-# The computer's marks before D-198 were in the home of whoever updated. The
-# first `run --machine` on such a computer (no /var/lib/karchy/migrations yet)
-# counts a computer migration as done when some home has its mark and no home
-# has its failure log; everything else runs, which is safe because every
-# migration is idempotent.
+# Only the migrations shipped now count: a mark of one deleted since (once
+# every karchy computer had run it) is ignored.
 
 set -euo pipefail
 
@@ -105,40 +102,6 @@ pending_machine() {
   return 1
 }
 
-# The homes of the people on this computer, for the first run's marks.
-homes() {
-  local uid_min uid_max name uid home
-  if [[ -n $test_root ]]; then
-    for home in "$test_root"/home/*; do
-      [[ -d $home/.local/state/karchy/migrations ]] && printf '%s\n' "$home/.local/state/karchy/migrations"
-    done
-    return 0
-  fi
-  uid_min=$(awk '$1 == "UID_MIN" { print $2 }' /etc/login.defs 2>/dev/null || true)
-  uid_max=$(awk '$1 == "UID_MAX" { print $2 }' /etc/login.defs 2>/dev/null || true)
-  while IFS=: read -r name _ uid _ _ home _; do
-    ((uid >= ${uid_min:-1000} && uid <= ${uid_max:-60000})) || continue
-    [[ -d $home/.local/state/karchy/migrations ]] && printf '%s\n' "$home/.local/state/karchy/migrations"
-  done < <(getent passwd)
-  return 0
-}
-
-# The first run of the computer's part on a computer from before D-198 (see
-# the header).
-first_machine_marks() {
-  local name dir marked logged dirs
-  mapfile -t dirs < <(homes)
-  while IFS= read -r name; do
-    marked=0 logged=0
-    for dir in "${dirs[@]}"; do
-      [[ -e $dir/$name ]] && marked=1
-      [[ -e $dir/$name.log ]] && logged=1
-    done
-    ((marked && !logged)) && touch "$machine_marks/$name"
-  done < <(shipped "$machine_migrations")
-  return 0
-}
-
 run_machine() {
   if [[ -z $test_root ]]; then
     ((EUID == 0)) || { echo "karchy-migrate: run --machine needs root" >&2; exit 2; }
@@ -148,10 +111,7 @@ run_machine() {
     export KARCHY_PATH=/usr/share/karchy
     cd /
   fi
-  if [[ ! -d $machine_marks ]]; then
-    install -d -m 755 "$machine_marks"
-    first_machine_marks
-  fi
+  [[ -d $machine_marks ]] || install -d -m 755 "$machine_marks"
   exec 9>"$machine_marks/.lock"
   flock 9
   run_pending "$machine_migrations" "$machine_marks" "machine/"
