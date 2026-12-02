@@ -6,10 +6,15 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../panels/monitor/Model.js" as MonitorModel
+import "DisplaysModel.js" as DisplaysModel
 
-// Settings › Displays: per-monitor mode, scale, position, rotation and on/off,
-// saved per physical monitor by karchy-settings-displays; and the night light
-// for every monitor (karchy-settings-nightlight).
+// Settings › Displays, laid out as Windows' Display page (D-236): the
+// arrangement, where a click selects a display and a drag moves it; then every
+// setting of the selected display, none behind a click: main display,
+// mirroring, scale, resolution, orientation, refresh rate, variable refresh,
+// color mode and depth, and HDR's SDR levels. Saved per physical monitor by
+// karchy-settings-displays. Last, the night light for every monitor
+// (karchy-settings-nightlight).
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -21,6 +26,26 @@ ColumnLayout {
   readonly property bool actionRunning: setProc.running || nightProc.running
   property var monitors: []
   property string error: ""
+  // The display whose settings show, by connector: the one picked, else the
+  // main display.
+  property string selectedName: ""
+  readonly property string mainName: DisplaysModel.mainName(root.monitors)
+  readonly property var numbers: DisplaysModel.numbers(root.monitors)
+  readonly property var selected: {
+    var wanted = root.selectedName !== "" ? root.selectedName : root.mainName
+    var first = null
+    for (var i = 0; i < root.monitors.length; i++) {
+      if (root.monitors[i].name === wanted) return root.monitors[i]
+      if (!first) first = root.monitors[i]
+    }
+    return first
+  }
+  // The monitors in the order of their numbers.
+  readonly property var ordered: root.monitors.slice().sort(function(a, b) {
+    return (root.numbers[a.name] || 99) - (root.numbers[b.name] || 99)
+  })
+  // A monitor's name for the page: "2  LG HDR WQHD".
+  function label(monitor) { return root.numbers[monitor.name] + "  " + DisplaysModel.displayName(monitor) }
   readonly property var scalePresets: MonitorModel.SCALE_PRESETS
   // Labels beside the controls when there is room, above them when not.
   readonly property bool wide: width >= Style.spacing.formWide
@@ -62,8 +87,6 @@ ColumnLayout {
     root.levelPending = null
     root.apply(args)
   }
-  // Monitors whose color and mirroring settings are shown, by key.
-  property var advancedOpen: ({})
 
   // Resolution, refresh rate, scale and rotation can leave a screen unusable,
   // so each is undone after 15 seconds unless kept. The undo puts back what
@@ -140,6 +163,16 @@ ColumnLayout {
     return modesOf(monitor)
       .filter(function(m) { return resolution(m) === res })
       .map(function(m) { return { value: m, label: Number(m.split("@")[1]).toFixed(2) + " Hz" } })
+  }
+
+  // Of a resolution's modes, the one whose refresh rate is nearest the rate
+  // the monitor runs now, so a new resolution keeps its refresh rate.
+  function nearestRate(choices, rate) {
+    var best = choices[0]
+    for (var i = 1; i < choices.length; i++) {
+      if (Math.abs(Number(choices[i].value.split("@")[1]) - rate) < Math.abs(Number(best.value.split("@")[1]) - rate)) best = choices[i]
+    }
+    return best.value
   }
 
   // The offered mode closest to what the monitor runs now.
@@ -324,7 +357,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Displays"
-    explanation: "Settings are remembered for each monitor. A rule for the same monitor in monitors.lua wins over these."
+    explanation: "Select a display to change its settings, and drag the displays to match how they stand on your desk. Settings are remembered for each monitor. A rule for the same monitor in monitors.lua wins over these."
     ConfigFileLink { closes: root.settings; file: ".config/hypr/monitors.lua" }
   }
 
@@ -336,49 +369,303 @@ ColumnLayout {
     onDismissed: root.error = ""
   }
 
-  // Arrangement: each monitor at its logical size and position.
-  Rectangle {
-    id: arrangement
+  // The arrangement, then which display the settings below are for.
+  ColumnLayout {
     Layout.fillWidth: true
-    Layout.preferredHeight: Style.space(180)
-    color: "transparent"
-    border.color: Style.normalBorderColor
-    border.width: Style.normalBorderWidth
-    radius: Style.cornerRadius
+    spacing: Style.spacing.md
     visible: root.monitors.length > 0
 
-    readonly property var enabled: root.monitors.filter(function(m) { return m.enabled })
-    readonly property var bounds: {
-      var minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9
-      for (var i = 0; i < enabled.length; i++) {
-        var m = enabled[i]
-        minX = Math.min(minX, m.x); minY = Math.min(minY, m.y)
-        maxX = Math.max(maxX, m.x + m.width / m.scale); maxY = Math.max(maxY, m.y + m.height / m.scale)
-      }
-      return { x: minX, y: minY, w: Math.max(1, maxX - minX), h: Math.max(1, maxY - minY) }
+    DisplaysArrangement {
+      Layout.fillWidth: true
+      // Lower with one monitor: there is nothing to arrange.
+      Layout.preferredHeight: Style.space(root.monitors.length > 1 ? 200 : 120)
+      monitors: root.monitors
+      selected: root.selected ? root.selected.name : ""
+      numbers: root.numbers
+      mainName: root.mainName
+      busy: setProc.running
+      onChosen: function(name) { root.selectedName = name }
+      onArranged: function(args) { root.apply(["arrange"].concat(args)) }
     }
-    readonly property real ratio: Math.min((width - Style.space(40)) / bounds.w, (height - Style.space(40)) / bounds.h)
 
-    Repeater {
-      model: arrangement.enabled
-      delegate: Rectangle {
-        required property var modelData
-        x: (arrangement.width - arrangement.bounds.w * arrangement.ratio) / 2 + (modelData.x - arrangement.bounds.x) * arrangement.ratio
-        y: (arrangement.height - arrangement.bounds.h * arrangement.ratio) / 2 + (modelData.y - arrangement.bounds.y) * arrangement.ratio
-        width: modelData.width / modelData.scale * arrangement.ratio - 2
-        height: modelData.height / modelData.scale * arrangement.ratio - 2
-        radius: Style.cornerRadius
-        color: Style.selectedAccentFill
-        border.color: Commons.Color.accent
-        border.width: Style.spacing.hairline
+    RowLayout {
+      Layout.fillWidth: true
+      visible: root.monitors.length > 1
+      spacing: Style.spacing.md
 
-        Text {
-          anchors.centerIn: parent
-          horizontalAlignment: Text.AlignHCenter
-          text: modelData.name + "\n" + modelData.width + "×" + modelData.height + " · " + MonitorModel.normalizeScale(modelData.scale) + "×"
-          color: Commons.Color.foreground
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
+      ButtonGroup {
+        options: root.ordered.map(function(m) { return { value: m.name, label: root.label(m) } })
+        value: root.selected ? root.selected.name : ""
+        onChanged: function(value) { root.selectedName = value }
+      }
+
+      Item { Layout.fillWidth: true }
+
+      Button {
+        focusable: true
+        bordered: true
+        text: "Identify"
+        onClicked: {
+          identify.active = true
+          if (identify.item) identify.item.show()
+        }
+      }
+    }
+  }
+
+  // Loaded on first use: its windows are overlays on every screen.
+  Loader {
+    id: identify
+    active: false
+    source: "DisplaysIdentify.qml"
+    onLoaded: item.numbers = Qt.binding(function() { return root.numbers })
+  }
+
+  // The selected display: made again after every change, as Hyprland reports
+  // the monitors again.
+  Repeater {
+    model: root.selected ? [root.selected] : []
+    delegate: ColumnLayout {
+      id: card
+      required property var modelData
+      readonly property var monitor: modelData
+      readonly property string mode: root.currentMode(monitor)
+      readonly property bool several: root.monitors.length > 1
+      readonly property bool isMain: root.mainName === card.monitor.name
+      // The only monitor that is on can't be turned off; the subtitle says so.
+      // With one monitor there is nothing to switch, so no switch.
+      readonly property bool lastOn: card.monitor.enabled
+        && root.monitors.filter(function(m) { return m.enabled }).length === 1
+      readonly property string colorMode: String(root.savedValue(card.monitor, "cm", "auto"))
+      readonly property bool hdr: colorMode === "hdr" || colorMode === "hdredid"
+
+      Layout.fillWidth: true
+      spacing: Style.spacing.xxl
+
+      Section {
+        title: (card.several ? root.numbers[card.monitor.name] + "  " : "") + DisplaysModel.displayName(card.monitor)
+        subtitle: card.monitor.name
+          + (card.isMain && card.several ? ", the main display" : "")
+          + (card.lastOn && card.several ? ", the only monitor on" : "")
+        info: card.monitor.description || ""
+        trailing: ToggleSwitch {
+          flush: true
+          visible: card.several
+          checked: card.monitor.enabled
+          enabled: !card.lastOn
+          busy: root.applying === card.monitor.name + " enabled"
+          accessibleName: "Display " + root.numbers[card.monitor.name] + " on"
+          onToggled: root.apply(["set", card.monitor.name, "enabled", card.monitor.enabled ? "false" : "true"])
+        }
+
+        GridLayout {
+          visible: card.several && card.monitor.enabled
+          Layout.fillWidth: true
+          columns: root.wide ? 2 : 1
+          columnSpacing: Style.spacing.xxl
+          rowSpacing: Style.spacing.md
+
+          // As Windows' check box: on for the main display, which can't be
+          // turned off; choosing another moves it.
+          SettingRow {
+            Layout.columnSpan: root.wide ? 2 : 1
+            label: "Make this my main display"
+            info: "The main display has workspaces 1 to 10, the session starts on it, and games open on it."
+            checked: card.isMain
+            enabled: !card.isMain
+            busy: root.applying === card.monitor.name + " main"
+            onToggled: root.apply(["set", card.monitor.name, "main", "true"])
+          }
+
+          // Show another monitor's picture here, as for a projector.
+          SettingsLabel { text: "Mirror" }
+          Dropdown {
+            Layout.fillWidth: true
+            showLabel: false
+            value: String(root.savedValue(card.monitor, "mirror", "none"))
+            options: [{ value: "none", label: "Off: its own picture" }].concat(
+              root.ordered.filter(function(m) { return m.name !== card.monitor.name && m.enabled })
+                .map(function(m) { return { value: m.name, label: "Show " + root.label(m) + "'s picture" } }))
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "mirror", value, "none") }
+          }
+        }
+      }
+
+      SettingsHeader { visible: card.monitor.enabled; text: "Scale & layout" }
+
+      GridLayout {
+        visible: card.monitor.enabled
+        Layout.fillWidth: true
+        columns: root.wide ? 2 : 1
+        columnSpacing: Style.spacing.xxl
+        rowSpacing: Style.spacing.md
+
+        SettingsLabel { text: "Scale" }
+        ButtonGroup {
+          readonly property var presets: MonitorModel.availableScales(root.scalePresets, card.monitor.width, card.monitor.height)
+          // Labelled with the scale Hyprland will really use, as the display
+          // panel does (3 on a 1280×800 screen is 3.2x).
+          options: [{ value: "auto", label: "Auto" }].concat(presets.map(function(p) {
+            return { value: p, label: Commons.I18n.formatNumber(MonitorModel.cleanScale(Number(p), card.monitor.width, card.monitor.height)) + "x" }
+          }))
+          value: root.savedValue(card.monitor, "scale", "auto") === "auto"
+            ? "auto"
+            : presets[MonitorModel.matchingScaleIndex(presets, card.monitor.scale, card.monitor.width, card.monitor.height)] || ""
+          onChanged: function(value) {
+            var scale = value === "auto" ? "auto" : MonitorModel.cleanScale(Number(value), card.monitor.width, card.monitor.height)
+            root.applyAndAsk(card.monitor, "scale", scale, "auto")
+          }
+        }
+
+        SettingsLabel { text: "Resolution" }
+        Dropdown {
+          Layout.fillWidth: true
+          showLabel: false
+          value: root.resolution(card.mode)
+          options: root.resolutions(card.monitor)
+          onChanged: function(value) {
+            var choices = root.rates(card.monitor, value)
+            if (choices.length > 0) root.applyAndAsk(card.monitor, "mode", root.nearestRate(choices, card.monitor.refreshRate), "preferred")
+          }
+        }
+
+        SettingsLabel { text: "Orientation" }
+        Dropdown {
+          Layout.fillWidth: true
+          showLabel: false
+          value: String(card.monitor.transform % 4)
+          options: [
+            { value: "0", label: "Landscape" },
+            { value: "1", label: "Portrait" },
+            { value: "2", label: "Landscape (flipped)" },
+            { value: "3", label: "Portrait (flipped)" }
+          ]
+          onChanged: function(value) { root.applyAndAsk(card.monitor, "transform", value, "0") }
+        }
+      }
+
+      SettingsHeader { visible: card.monitor.enabled; text: "Refresh rate" }
+
+      GridLayout {
+        visible: card.monitor.enabled
+        Layout.fillWidth: true
+        columns: root.wide ? 2 : 1
+        columnSpacing: Style.spacing.xxl
+        rowSpacing: Style.spacing.md
+
+        SettingsLabel { text: "Refresh rate" }
+        Dropdown {
+          Layout.fillWidth: true
+          showLabel: false
+          value: card.mode
+          options: root.rates(card.monitor, root.resolution(card.mode))
+          onChanged: function(value) { root.applyAndAsk(card.monitor, "mode", value, "preferred") }
+        }
+
+        // FreeSync / G-Sync / Adaptive-Sync. Some monitors flicker or go
+        // dark with it, so a change asks to be kept like the others.
+        SettingsLabel { text: "Variable refresh" }
+        Dropdown {
+          Layout.fillWidth: true
+          showLabel: false
+          value: String(root.savedValue(card.monitor, "vrr", 0))
+          options: [
+            { value: "0", label: "Off" },
+            { value: "2", label: "In fullscreen apps and games" },
+            { value: "1", label: "Always" }
+          ]
+          onChanged: function(value) { root.applyAndAsk(card.monitor, "vrr", value, "0") }
+        }
+      }
+
+      SettingsHeader { visible: card.monitor.enabled; text: "Color" }
+
+      GridLayout {
+        visible: card.monitor.enabled
+        Layout.fillWidth: true
+        columns: root.wide ? 2 : 1
+        columnSpacing: Style.spacing.xxl
+        rowSpacing: Style.spacing.md
+
+        // What the monitor's colors are taken to be, so apps' colors come out
+        // right on it. A wide-gamut monitor shows them true with its own.
+        SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
+        ColumnLayout {
+          Layout.fillWidth: true
+          spacing: Style.spacing.sm
+          Dropdown {
+            Layout.fillWidth: true
+            showLabel: false
+            value: card.colorMode
+            options: [
+              { value: "auto", label: "Automatic" },
+              { value: "srgb", label: "Standard (sRGB)" },
+              { value: "edid", label: "The monitor's own colors" },
+              { value: "dcip3", label: "DCI-P3" },
+              { value: "dp3", label: "Display P3" },
+              { value: "adobe", label: "Adobe RGB" },
+              { value: "wide", label: "Wide color (BT.2020)" },
+              { value: "hdr", label: "HDR" },
+              { value: "hdredid", label: "HDR, with the monitor's brightness range" }
+            ]
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "cm", value, "auto") }
+          }
+          InlineMessage {
+            Layout.fillWidth: true
+            kind: "warning"
+            text: card.hdr && String(card.monitor.colorMode || "").indexOf("hdr") < 0
+              ? "HDR isn't on: this monitor doesn't report HDR support, or the graphics card can't drive it." : ""
+          }
+        }
+
+        // How SDR windows (most apps) look while the screen is in HDR.
+        SettingsLabel { visible: card.hdr; text: "SDR brightness" }
+        SdrSlider {
+          visible: card.hdr
+          monitor: card.monitor
+          setting: "sdrbrightness"
+          name: "SDR brightness"
+          maximum: 2
+        }
+
+        SettingsLabel { visible: card.hdr; text: "SDR saturation" }
+        SdrSlider {
+          visible: card.hdr
+          monitor: card.monitor
+          setting: "sdrsaturation"
+          name: "SDR saturation"
+          maximum: 1.5
+        }
+
+        // 10-bit color: smoother gradients, if the monitor, its cable and the
+        // GPU all take it. A change can blank the screen, so it asks to be kept.
+        SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
+        ColumnLayout {
+          spacing: Style.spacing.sm
+          ButtonGroup {
+            options: [{ value: "8", label: "8-bit" }, { value: "10", label: "10-bit" }]
+            value: String(root.savedValue(card.monitor, "bitdepth", 8))
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "bitdepth", value, "8") }
+          }
+          InlineMessage {
+            Layout.fillWidth: true
+            kind: "warning"
+            text: String(root.savedValue(card.monitor, "bitdepth", 8)) === "10" && String(card.monitor.format || "").indexOf("2101010") < 0
+              ? "Still 8-bit: this monitor, its cable or the graphics card doesn't take 10-bit here." : ""
+          }
+        }
+      }
+
+      Button {
+        focusable: true
+        visible: card.monitor.saved !== null
+        text: "Back to automatic"
+        bordered: true
+        // Forgets every choice saved for this monitor, so it asks first.
+        onClicked: {
+          var name = card.monitor.name
+          if (root.settings) root.settings.ask("Forget what's saved for " + DisplaysModel.displayName(card.monitor) + "? Its resolution, scale, position, orientation, variable refresh, color and mirroring go back to automatic.",
+            "Back to automatic", function() { root.apply(["forget", name]) })
         }
       }
     }
@@ -571,224 +858,4 @@ ColumnLayout {
     }
   }
 
-  Repeater {
-    model: root.monitors
-    delegate: Section {
-      id: card
-      required property var modelData
-      readonly property var monitor: modelData
-      readonly property string mode: root.currentMode(monitor)
-      // The only monitor that is on can't be turned off; the subtitle says so.
-      // With one monitor there is nothing to switch, so no switch.
-      readonly property bool lastOn: card.monitor.enabled && arrangement.enabled.length === 1
-      // Color depth, color mode and mirroring, shown on request; remembered
-      // per monitor, since the cards are rebuilt after every change.
-      readonly property bool advanced: !!root.advancedOpen[card.monitor.key]
-      readonly property string colorMode: String(root.savedValue(card.monitor, "cm", "auto"))
-      readonly property bool hdr: colorMode === "hdr" || colorMode === "hdredid"
-      title: monitor.name
-      subtitle: (monitor.key || monitor.description) + (lastOn && root.monitors.length > 1 ? ", the only monitor on" : "")
-      trailing: ToggleSwitch {
-        flush: true
-        visible: root.monitors.length > 1
-        checked: card.monitor.enabled
-        enabled: !card.lastOn
-        busy: root.applying === card.monitor.name + " enabled"
-        accessibleName: card.monitor.name
-        onToggled: root.apply(["set", card.monitor.name, "enabled", card.monitor.enabled ? "false" : "true"])
-      }
-
-        GridLayout {
-          visible: card.monitor.enabled
-          Layout.fillWidth: true
-          columns: root.wide ? 2 : 1
-          columnSpacing: Style.spacing.xxl
-          rowSpacing: Style.spacing.md
-
-          SettingsLabel { text: "Resolution" }
-          Dropdown {
-            Layout.fillWidth: true
-            showLabel: false
-            value: root.resolution(card.mode)
-            options: root.resolutions(card.monitor)
-            onChanged: function(value) {
-              var choices = root.rates(card.monitor, value)
-              if (choices.length > 0) root.applyAndAsk(card.monitor, "mode", choices[0].value, "preferred")
-            }
-          }
-
-          SettingsLabel { text: "Refresh rate" }
-          Dropdown {
-            Layout.fillWidth: true
-            showLabel: false
-            value: card.mode
-            options: root.rates(card.monitor, root.resolution(card.mode))
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "mode", value, "preferred") }
-          }
-
-          SettingsLabel { text: "Scale" }
-          ButtonGroup {
-            readonly property var presets: MonitorModel.availableScales(root.scalePresets, card.monitor.width, card.monitor.height)
-            // Labelled with the scale Hyprland will really use, as the display
-            // panel does (3 on a 1280×800 screen is 3.2x).
-            options: [{ value: "auto", label: "Auto" }].concat(presets.map(function(p) {
-              return { value: p, label: Commons.I18n.formatNumber(MonitorModel.cleanScale(Number(p), card.monitor.width, card.monitor.height)) + "x" }
-            }))
-            value: root.savedValue(card.monitor, "scale", "auto") === "auto"
-              ? "auto"
-              : presets[MonitorModel.matchingScaleIndex(presets, card.monitor.scale, card.monitor.width, card.monitor.height)] || ""
-            onChanged: function(value) {
-              var scale = value === "auto" ? "auto" : MonitorModel.cleanScale(Number(value), card.monitor.width, card.monitor.height)
-              root.applyAndAsk(card.monitor, "scale", scale, "auto")
-            }
-          }
-
-          SettingsLabel { visible: root.monitors.length > 1; text: "Position" }
-          Dropdown {
-            visible: root.monitors.length > 1
-            showLabel: false
-            value: root.savedValue(card.monitor, "position", "auto")
-            options: [
-              { value: "auto", label: "Automatic" },
-              { value: "auto-left", label: "Left of the others" },
-              { value: "auto-right", label: "Right of the others" },
-              { value: "auto-up", label: "Above the others" },
-              { value: "auto-down", label: "Below the others" }
-            ]
-            onChanged: function(value) { root.apply(["set", card.monitor.name, "position", value]) }
-          }
-
-          SettingsLabel { text: "Rotation" }
-          Dropdown {
-            Layout.fillWidth: true
-            showLabel: false
-            value: String(card.monitor.transform % 4)
-            options: [
-              { value: "0", label: "Normal" },
-              { value: "1", label: "90°" },
-              { value: "2", label: "180°" },
-              { value: "3", label: "270°" }
-            ]
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "transform", value, "0") }
-          }
-
-          // FreeSync / G-Sync / Adaptive-Sync. Some monitors flicker or go
-          // dark with it, so a change asks to be kept like the others.
-          SettingsLabel { text: "Variable refresh" }
-          Dropdown {
-            Layout.fillWidth: true
-            showLabel: false
-            value: String(root.savedValue(card.monitor, "vrr", 0))
-            options: [
-              { value: "0", label: "Off" },
-              { value: "2", label: "In fullscreen apps and games" },
-              { value: "1", label: "Always" }
-            ]
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "vrr", value, "0") }
-          }
-
-          Button {
-            Layout.columnSpan: root.wide ? 2 : 1
-            focusable: true
-            bordered: true
-            text: card.advanced ? "Hide color and mirroring" : "Color and mirroring…"
-            onClicked: {
-              var open = Object.assign({}, root.advancedOpen)
-              open[card.monitor.key] = !card.advanced
-              root.advancedOpen = open
-            }
-          }
-
-          // 10-bit color: smoother gradients, if the monitor, its cable and the
-          // GPU all take it. A change can blank the screen, so it asks to be kept.
-          SettingsLabel { visible: card.advanced; text: "Color depth"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
-          ColumnLayout {
-            visible: card.advanced
-            spacing: Style.spacing.sm
-            ButtonGroup {
-              options: [{ value: "8", label: "8-bit" }, { value: "10", label: "10-bit" }]
-              value: String(root.savedValue(card.monitor, "bitdepth", 8))
-              onChanged: function(value) { root.applyAndAsk(card.monitor, "bitdepth", value, "8") }
-            }
-            InlineMessage {
-              Layout.fillWidth: true
-              kind: "warning"
-              text: String(root.savedValue(card.monitor, "bitdepth", 8)) === "10" && String(card.monitor.format || "").indexOf("2101010") < 0
-                ? "Still 8-bit: this monitor, its cable or the graphics card doesn't take 10-bit here." : ""
-            }
-          }
-
-          SettingsLabel { visible: card.advanced; text: "Color mode"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
-          ColumnLayout {
-            visible: card.advanced
-            spacing: Style.spacing.sm
-            Dropdown {
-              Layout.fillWidth: true
-              showLabel: false
-              value: card.colorMode
-              options: [
-                { value: "auto", label: "Automatic" },
-                { value: "srgb", label: "Standard (sRGB)" },
-                { value: "wide", label: "Wide color (BT.2020)" },
-                { value: "edid", label: "The monitor's own colors" },
-                { value: "hdr", label: "HDR" },
-                { value: "hdredid", label: "HDR, with the monitor's brightness range" }
-              ]
-              onChanged: function(value) { root.applyAndAsk(card.monitor, "cm", value, "auto") }
-            }
-            InlineMessage {
-              Layout.fillWidth: true
-              kind: "warning"
-              text: card.hdr && String(card.monitor.colorMode || "").indexOf("hdr") < 0
-                ? "HDR isn't on: this monitor doesn't report HDR support, or the graphics card can't drive it." : ""
-            }
-          }
-
-          // How SDR windows (most apps) look while the screen is in HDR.
-          SettingsLabel { visible: card.advanced && card.hdr; text: "SDR brightness" }
-          SdrSlider {
-            visible: card.advanced && card.hdr
-            monitor: card.monitor
-            setting: "sdrbrightness"
-            name: "SDR brightness"
-            maximum: 2
-          }
-
-          SettingsLabel { visible: card.advanced && card.hdr; text: "SDR saturation" }
-          SdrSlider {
-            visible: card.advanced && card.hdr
-            monitor: card.monitor
-            setting: "sdrsaturation"
-            name: "SDR saturation"
-            maximum: 1.5
-          }
-
-          // Show another monitor's picture here, as for a projector.
-          SettingsLabel { visible: card.advanced && root.monitors.length > 1; text: "Mirror" }
-          Dropdown {
-            visible: card.advanced && root.monitors.length > 1
-            Layout.fillWidth: true
-            showLabel: false
-            value: String(root.savedValue(card.monitor, "mirror", "none"))
-            options: [{ value: "none", label: "Off: its own picture" }].concat(
-              root.monitors.filter(function(m) { return m.name !== card.monitor.name && m.enabled })
-                .map(function(m) { return { value: m.name, label: "Show " + m.name + "'s picture" } }))
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "mirror", value, "none") }
-          }
-        }
-
-      Button {
-        focusable: true
-        visible: card.monitor.saved !== null
-        text: "Back to automatic"
-        bordered: true
-        // Forgets every choice saved for this monitor, so it asks first.
-        onClicked: {
-          var name = card.monitor.name
-          if (root.settings) root.settings.ask("Forget what's saved for " + name + "? Its resolution, scale, position, rotation, variable refresh, color and mirroring go back to automatic.",
-            "Back to automatic", function() { root.apply(["forget", name]) })
-        }
-      }
-    }
-  }
 }

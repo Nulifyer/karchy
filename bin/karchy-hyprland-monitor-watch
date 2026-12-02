@@ -87,9 +87,16 @@ sync_poll_state() {
   fi
 }
 
+# X11's primary monitor follows the main display (D-236), which a monitor
+# change or a reload can move.
+sync_main() {
+  karchy-hyprland-monitor-main >/dev/null 2>&1 || true
+}
+
 sync_clamshell_after_monitor_change
 sync_poll_state
 recover_modeless
+sync_main
 
 # Process substitution (not a pipe) keeps this loop in the main shell, so
 # sync_poll_state can start and stop the background poll as monitors come and go.
@@ -99,17 +106,20 @@ while read -r event; do
       sync_clamshell_after_monitor_change
       sync_poll_state
       recover_modeless
+      sync_main
       ;;
     monitorremoved\>\>*|monitorremovedv2\>\>*)
       sync_clamshell_after_monitor_change
       sync_poll_state
       recover_modeless
+      sync_main
       ;;
     # A reload while the monitor is unpowered leaves it at 0x0 with no hotplug
     # to notice, same as at boot. Our own recovery reload lands here too, and is
     # a no-op while its loop still holds the pid.
     configreloaded\>\>*)
       recover_modeless
+      sync_main
       ;;
   esac
 done < <(socat -U - "UNIX-CONNECT:$SOCKET")

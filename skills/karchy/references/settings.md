@@ -15,7 +15,7 @@ Every command prints JSON for `status`. Read `status` before a change, and read 
 | Section | Command | Saved in | Applied through |
 | --- | --- | --- | --- |
 | Network | no single command | NetworkManager, `/etc` | see [network.md](network.md) |
-| Displays | `karchy-settings-displays status \| set <monitor> <setting> <value> \| forget <monitor>` | `~/.config/karchy/displays.json`, one entry for each physical monitor | `~/.local/state/karchy/hypr/displays.lua` |
+| Displays | `karchy-settings-displays status \| set <monitor> <setting> <value> \| arrange <monitor>=<XxY>... \| forget <monitor>` | `~/.config/karchy/displays.json`, one entry for each physical monitor | `~/.local/state/karchy/hypr/displays.lua` |
 | Night light (on the Displays page) | `karchy-settings-nightlight status \| on \| off \| toggle \| set <key> <value>` | `~/.config/karchy/nightlight.json` | user unit `karchy-nightlight.service` (hyprsunset) |
 | Bluetooth (listed only with an adapter) | no single command | BlueZ (`/var/lib/bluetooth`), the rfkill block | `karchy bluetooth power on\|off\|toggle\|is-on`, `karchy bluetooth device connect\|disconnect\|forget <address>`, `bluetoothctl` |
 | Sound | `karchy-settings-sound status \| profile <card> <profile> \| port <output\|input> <port> \| test` | nothing in the home folder: WirePlumber remembers the device, its profile and its port | `pactl`; volumes and the device in use: `karchy audio …`, `wpctl` |
@@ -40,6 +40,10 @@ The valid settings and values for each command are in its header comment. Read i
 - Each JSON file holds only the values that differ from karchy's defaults. A value that was never changed keeps following the defaults. To return a value to the default, use `reset` or `forget`. Do not write the default value into the file.
 - The Hyprland values that Settings saves load after karchy's defaults and before `~/.config/hypr`. A rule that the user wrote in `~/.config/hypr/monitors.lua` or `input.lua` wins. If a `set` has no effect, check those files, and tell the user which line overrides the setting.
 - Displays are saved for the physical monitor (make, model and serial), not the connector. `set` accepts a connector name such as `DP-1`.
+- To place monitors as they stand on the desk, give every position at once: `karchy-settings-displays arrange DP-1=200x0 DP-3=0x1440` (logical pixels, the mode divided by the scale; two monitors share an edge, and the layout's top-left corner is 0,0). On the page the user drags them instead.
+- The main display (`set <monitor> main true`; `status` has `main` and each monitor's `main`) has workspaces 1-10 and the session starts on it. Where `xrandr` is installed (Steam's package brings it, karchy doesn't), it is also X11's primary monitor, where games open. Choosing another swaps the two monitors' workspace numbers, so no window moves. Without a choice, a laptop's own panel is the main one, else the monitor Hyprland found first. `forget` on the main display drops that choice too.
+- Color mode (`cm`): `edid` takes the monitor's own colors from its EDID and suits a wide-gamut monitor; `srgb` suits a standard one. `auto` is sRGB at 8-bit and BT.2020 (`wide`) at 10-bit.
+- A monitor's link limits what it can do at once: a DisplayPort 1.4 monitor without DSC can't carry a high refresh rate and 10-bit together (a 3840x1600 at 160 Hz). Hyprland keeps a 10-bit picture, and the cable carries it at 8 bits.
 - Idle times, the screensaver's time, dimming before the screen turns off, the brightness a dimmed screen gets, the screen and keyboard brightness for each power source and battery warnings are the `idle`, `power.brightness`, `power.keyboard` and `battery` keys of `~/.config/karchy/shell.json`. `karchy-settings-power set` writes them there, one key for each change. A hand edit of those keys is also valid, and it is what `status` reports.
 - `~/.config/hypr/hyprsunset.conf`, if the user wrote one, replaces the night-light profiles that Settings generates.
 - The desktop's keyboard layouts come from `~/.config/karchy/keyboard-layouts` when it sets `XKBLAYOUT` (and optionally `XKBVARIANT`, one entry per layout, comma-separated: `XKBLAYOUT=us,de`, `XKBVARIANT=,nodeadkeys`), else from the install's `/etc/vconsole.conf`. To add or change a layout for this person, write that file (no command owns it), then `hyprctl reload`. Don't set `kb_layout` in `~/.config/hypr`: it would also drop karchy's handling of non-Latin layouts (US is put first so the shortcuts work) and of Japanese keyboards. `/etc/vconsole.conf` sets the console and sign-in screen for everyone: a system change.
@@ -65,6 +69,8 @@ karchy-settings-input set repeatRate 40        # 10-100 a second; repeatDelay 10
 karchy-settings-input set touchpadScrollFactor 0.6   # 0.1-1.5, karchy's is 0.4: how far two fingers scroll in every app (the page's "Scrolling speed" under Touchpad); terminals keep their ratio to it
 karchy-settings-input reset repeatRate          # undo
 karchy-settings-displays set DP-1 scale 1.25
+karchy-settings-displays set DP-3 main true        # the main display: workspaces 1-10, where games open
+karchy-settings-displays arrange DP-1=200x0 DP-3=0x1440   # a 3440 wide monitor centred above a 3840 wide one
 karchy-settings-power set lock.ac 600           # lock after 10 minutes on mains power
 karchy-settings-power set profile.battery power-saver   # Power saver whenever on battery
 karchy-settings-notifications set app:signal silent Signal

@@ -1,0 +1,25 @@
+#!/bin/bash
+
+# karchy:summary=Make the main display X11's primary monitor, where games and other X11 apps open (D-236)
+# karchy:hidden=true
+
+# The main display is the monitor holding workspaces 1-10: block 0 in
+# default/hypr/monitor-workspaces.lua's state file, which Settings › Displays'
+# "Make this my main display" moves. Wayland has no primary monitor; X11 apps
+# (most games among them) ask Xwayland for one and open there. Xwayland names
+# its outputs after the connectors. karchy-hyprland-monitor-watch runs this at
+# the start of the session and after every monitor change and reload.
+#
+# xrandr is not a karchy dependency: Steam's and Lutris's packages bring it
+# (D-236).
+
+command -v xrandr >/dev/null || exit 0
+[[ -n ${DISPLAY:-} ]] || exit 0
+
+file="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/monitor-workspaces"
+[[ -f $file ]] || exit 0
+
+name=$(awk -F'\t' '$1 == 0 && $2 != "" { print $2; exit }' "$file")
+[[ -n $name ]] || exit 0
+
+xrandr --output "$name" --primary

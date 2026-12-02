@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Read and save per-monitor display settings (Settings › Displays)
-# karchy:args=status | set <monitor> <setting> <value> | forget <monitor>
+# karchy:args=status | set <monitor> <setting> <value> | arrange <monitor>=<XxY>... | forget <monitor>
 # karchy:hidden=true
 
 # Settings are saved per physical monitor, keyed by Hyprland's description of it
@@ -19,10 +19,18 @@
 #                position (auto, auto-left, auto-right, auto-up, auto-down or XxY),
 #                transform (0-7), enabled (true or false),
 #                vrr (0 off, 1 always, 2 in fullscreen apps),
-#                bitdepth (8 or 10), cm (color mode: auto, srgb, wide, edid,
-#                hdr or hdredid), sdrbrightness (0.5-3) and sdrsaturation
-#                (0.5-2) for SDR content in HDR, mirror (a connector or none)
+#                bitdepth (8 or 10), cm (color mode: auto, srgb, edid, dcip3,
+#                dp3, adobe, wide, hdr or hdredid), sdrbrightness (0.5-3) and sdrsaturation
+#                (0.5-2) for SDR content in HDR, mirror (a connector or none),
+#                main (true: the main display, false: none is chosen)
+#   arrange <monitor>=<XxY>...     Every monitor's position at once, as the
+#                                  page's arrangement leaves them after a drag
 #   forget <monitor>               Drop the saved settings for a monitor
+#
+# The main display (D-236) gets workspaces 1-10 and the focus when the session
+# starts (default/hypr/monitor-workspaces.lua) and, where xrandr is installed,
+# is X11's primary output, where games open (karchy-hyprland-monitor-main). Without one chosen, a laptop's own
+# panel is the main one, else the monitor Hyprland found first.
 
 set -euo pipefail
 
@@ -48,7 +56,7 @@ monitors() {
   hyprctl monitors all -j | jq -c '[.[] | {
     name,
     key: .description,
-    description,
+    description, make, model, serial,
     enabled: (.disabled | not),
     width, height, refreshRate, scale, x, y, transform,
     format: .currentFormat, colorMode: .colorManagementPreset,
@@ -57,9 +65,25 @@ monitors() {
   }]'
 }
 
+# Each monitor's block of workspaces (default/hypr/monitor-workspaces.lua):
+# block 0 holds workspaces 1-10. {"<identity>": block}.
+blocks() {
+  local file="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/monitor-workspaces"
+  if [[ -f $file ]]; then
+    jq -R -s -c '[split("\n")[] | select(. != "") | split("\t") | select(length == 3)
+      | {key: .[2], value: (.[0] | tonumber)}] | from_entries' "$file"
+  else
+    echo '{}'
+  fi
+}
+
 status() {
-  jq -n -c --argjson monitors "$(monitors)" --argjson saved "$(saved)" '
-    {monitors: [$monitors[] | . + {saved: ($saved.monitors[.key] // null)}]}'
+  jq -n -c --argjson monitors "$(monitors)" --argjson saved "$(saved)" --argjson blocks "$(blocks)" '
+    {main: ($saved.main // null),
+     monitors: [$monitors[] | . + {
+       saved: ($saved.monitors[.key] // null),
+       main: (($saved.main // null) == .key),
+       block: ($blocks[.key] // null)}]}'
 }
 
 # A monitor argument is a connector name or a saved key; print its key.
@@ -116,6 +140,10 @@ write_files() {
       fi
       echo "$line })"
     done < <(jq -r '.monitors | keys[]' <<<"$config")
+    key=$(jq -r '.main // empty' <<<"$config")
+    if [[ -n $key ]]; then
+      echo "if o and o.workspaces then o.workspaces.set_main($(lua_quote "$key")) end"
+    fi
   } >"$hypr_tmp"
 
   chmod 644 "$config_tmp" "$hypr_tmp"
@@ -165,8 +193,8 @@ set_value() {
       config=$(jq -c --arg k "$key" --argjson v "$value" '.monitors[$k].bitdepth = $v' <<<"$config")
       ;;
     cm)
-      [[ $value =~ ^(auto|srgb|wide|edid|hdr|hdredid)$ ]] ||
-        { echo "Color mode must be auto, srgb, wide, edid, hdr or hdredid" >&2; exit 1; }
+      [[ $value =~ ^(auto|srgb|edid|dcip3|dp3|adobe|wide|hdr|hdredid)$ ]] ||
+        { echo "Color mode must be auto, srgb, edid, dcip3, dp3, adobe, wide, hdr or hdredid" >&2; exit 1; }
       config=$(jq -c --arg k "$key" --arg v "$value" '.monitors[$k].cm = $v' <<<"$config")
       ;;
     sdrbrightness | sdrsaturation)
@@ -189,6 +217,14 @@ set_value() {
       [[ $value =~ ^[0-2]$ ]] || { echo "Variable refresh must be 0 (off), 1 (always) or 2 (in fullscreen apps)" >&2; exit 1; }
       config=$(jq -c --arg k "$key" --argjson v "$value" '.monitors[$k].vrr = $v' <<<"$config")
       ;;
+    main)
+      [[ $value == "true" || $value == "false" ]] || usage
+      if [[ $value == "true" ]]; then
+        config=$(jq -c --arg k "$key" '.main = $k' <<<"$config")
+      else
+        config=$(jq -c --arg k "$key" 'if .main == $k then del(.main) else . end' <<<"$config")
+      fi
+      ;;
     enabled)
       [[ $value == "true" || $value == "false" ]] || usage
       if [[ $value == "false" ]]; then
@@ -208,7 +244,25 @@ set_value() {
 forget() {
   local key config
   key=$(resolve_key "${1:-}")
-  config=$(saved | jq -c --arg k "$key" 'del(.monitors[$k])')
+  config=$(saved | jq -c --arg k "$key" 'del(.monitors[$k]) | if .main == $k then del(.main) else . end')
+  write_files "$config"
+  status
+}
+
+# Several positions in one change, so Hyprland never lays the monitors out
+# half moved.
+arrange() {
+  local pair monitor position key config
+  (($# > 0)) || usage
+  config=$(saved)
+  for pair in "$@"; do
+    monitor=${pair%=*}
+    position=${pair##*=}
+    [[ $pair == *=* && -n $monitor ]] || usage
+    [[ $position =~ ^-?[0-9]+x-?[0-9]+$ ]] || { echo "Position must be XxY, as in 0x1440" >&2; exit 1; }
+    key=$(resolve_key "$monitor")
+    config=$(jq -c --arg k "$key" --arg v "$position" '.monitors[$k].position = $v' <<<"$config")
+  done
   write_files "$config"
   status
 }
@@ -216,6 +270,7 @@ forget() {
 case "${1:-}" in
   status) status ;;
   set) set_value "${2:-}" "${3:-}" "${4:-}" ;;
+  arrange) shift; arrange "$@" ;;
   forget) forget "${2:-}" ;;
   *) usage ;;
 esac

@@ -32,6 +32,15 @@ local MERGED_FILE = STATE_DIR .. "/monitor-workspaces-merged"
 
 local M = { slots = SLOTS }
 
+-- The main display's identity (its description, as Settings saves it), or nil.
+-- Set again on every config load, so a main display that is no longer chosen
+-- is forgotten with the reload.
+M.main = nil
+
+function M.set_main(identity)
+  M.main = identity ~= "" and identity or nil
+end
+
 -- Identity -> block, kept across sessions.
 local blocks = {}
 local written = nil
@@ -159,9 +168,15 @@ local function connected(gone)
     end
   end
 
-  -- The laptop panel claims the first block, so a laptop keeps 1-10 on its own
-  -- screen whatever is plugged in.
+  -- The main display comes first, then the laptop panel, so a laptop keeps
+  -- 1-10 on its own screen whatever is plugged in unless another is chosen.
+  local function main(monitor)
+    return M.main ~= nil and (monitor.description or "") == M.main
+  end
   table.sort(monitors, function(left, right)
+    if main(left) ~= main(right) then
+      return main(left)
+    end
     if (internal(left) ~= nil) ~= (internal(right) ~= nil) then
       return internal(left) ~= nil
     end
@@ -521,6 +536,82 @@ function M.move_window_to_monitor(direction)
   end, "o.workspaces.move_window_to_monitor(" .. literal(direction) .. ")")
 end
 
+-- Renumber every workspace of one block into another, each keeping its slot.
+local function move_block(from, to)
+  local ids = {}
+  for _, workspace in ipairs(hl.get_workspaces()) do
+    if regular(workspace) and block_of_id(workspace.id) == from then
+      ids[#ids + 1] = workspace.id
+    end
+  end
+  table.sort(ids)
+
+  for _, id in ipairs(ids) do
+    local workspace = hl.get_workspace(id)
+    if workspace then
+      renumber(workspace, to * SLOTS + (id - 1) % SLOTS + 1)
+    end
+  end
+end
+
+-- A block no monitor gets, where one block's workspaces wait while two swap.
+local PARKED = 900
+
+-- Give the chosen main display the first block when it is plugged in and holds
+-- another: the two monitors swap blocks, and their workspaces are renumbered
+-- with them so every window stays on the screen it is on. True when it did.
+local function promote_main(monitors, identities)
+  if not M.main then
+    return false
+  end
+
+  local plugged_in = false
+  for _, monitor in ipairs(monitors) do
+    if identities[monitor.name] == M.main then
+      plugged_in = true
+    end
+  end
+
+  local block = plugged_in and blocks[M.main]
+  if not block or block == 0 then
+    return false
+  end
+
+  local first = identity_of_block(0)
+  move_block(0, PARKED)
+  move_block(block, 0)
+  move_block(PARKED, block)
+
+  -- Where unplugged monitors' workspaces came from follows the swap.
+  for _, origin in pairs(merged) do
+    if block_of_id(origin.id) == 0 then
+      origin.id = origin.id + block * SLOTS
+    elseif block_of_id(origin.id) == block then
+      origin.id = origin.id - block * SLOTS
+    end
+  end
+  save_merged()
+
+  blocks[M.main] = 0
+  if first then
+    blocks[first] = block
+  end
+
+  return true
+end
+
+-- The monitor holding the first block: the main display.
+function M.main_monitor()
+  local monitors = connected()
+  local by_connector = assign(monitors)
+  for _, monitor in ipairs(monitors) do
+    if by_connector[monitor.name] == 0 then
+      return monitor
+    end
+  end
+  return monitors[1]
+end
+
 -- Put every workspace whose monitor is plugged in back on it, and every monitor
 -- on a workspace of its own. `added` names a monitor that just arrived, which
 -- leaves whatever Hyprland put it on; `gone` one being removed.
@@ -535,6 +626,11 @@ function M.reconcile(added, gone)
   local focused_monitor = hl.get_active_monitor()
   local focused_name = focused_monitor and focused_monitor.name
   local changed = false
+
+  if promote_main(monitors, identities) then
+    by_connector, identities = assign(monitors)
+    changed = true
+  end
 
   local function own_views()
     for _, monitor in ipairs(monitors) do
@@ -673,6 +769,12 @@ hl.on("hyprland.start", function()
   merged = {}
   save_merged()
   M.reconcile()
+
+  -- The session starts on the main display.
+  local main = M.main_monitor()
+  if main then
+    hl.dispatch(hl.dsp.focus({ monitor = main.name }))
+  end
 end)
 
 -- A workspace created under a remembered number is a new one; the one that

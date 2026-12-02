@@ -1,0 +1,211 @@
+-- The main display (D-236): karchy's real default/hypr/monitor-workspaces.lua
+-- under a stand-in for Hyprland's `hl` holding monitors and workspaces. The
+-- chosen main display takes workspaces 1-10 from the monitor that had them,
+-- every window stays on the screen it was on, the bar's state file follows,
+-- and the session starts on the main display.
+--
+--   lua tests/monitor-workspaces.lua        (from the checkout)
+
+-- The checkout this file is in, not $KARCHY_PATH: on a karchy computer that
+-- names the installed copy.
+local repo = (arg and arg[0] or ""):match("^(.*)/tests/[^/]*$") or "."
+package.path = repo .. "/?.lua;" .. package.path
+
+local state = os.tmpname()
+os.remove(state)
+os.execute("mkdir -p " .. state .. "/karchy")
+package.loaded["default.hypr.paths"] = { state_home = state }
+
+local failed = 0
+local function check(what, ok)
+  if not ok then
+    print("FAIL: " .. what)
+    failed = failed + 1
+  end
+end
+
+-- ---- the stand-in
+
+local monitors, workspaces, handlers, focused
+
+local function monitor_of(name)
+  for _, monitor in ipairs(monitors) do
+    if monitor.name == name then
+      return monitor
+    end
+  end
+end
+
+local function workspace_of(id)
+  for _, workspace in ipairs(workspaces) do
+    if workspace.id == id then
+      return workspace
+    end
+  end
+end
+
+local function set_workspace(monitor, args)
+  local workspace = workspace_of(tonumber(args.workspace))
+  workspace.monitor = monitor
+  monitor.active_workspace = workspace
+end
+
+-- Two LG monitors as on the desk this was written for: the 34" found first.
+local function setup(rows)
+  monitors = {
+    { name = "DP-1", id = 0, description = "LG Electronics LG HDR WQHD 0x000691FD" },
+    { name = "DP-3", id = 1, description = "LG Electronics 38GL950G #ASPjok0DoVjd" },
+  }
+  for _, monitor in ipairs(monitors) do
+    monitor.is_mirror = false
+    monitor.set_workspace = set_workspace
+  end
+  workspaces = {}
+  for _, row in ipairs(rows) do
+    local workspace = { id = row[1], name = tostring(row[1]), special = false, monitor = monitor_of(row[2]), windows = row[3] }
+    workspaces[#workspaces + 1] = workspace
+    if row[4] then
+      workspace.monitor.active_workspace = workspace
+    end
+  end
+  focused = monitors[2]
+end
+
+hl = {
+  get_monitors = function() return monitors end,
+  get_monitor = function(name) return monitor_of(name) end,
+  get_active_monitor = function() return focused end,
+  get_workspaces = function() return workspaces end,
+  get_workspace = function(id) return workspace_of(tonumber(id)) end,
+  get_active_window = function() return nil end,
+  get_window = function() return nil end,
+  get_active_workspace = function() return focused.active_workspace end,
+  on = function(name, fn)
+    handlers[name] = handlers[name] or {}
+    table.insert(handlers[name], fn)
+  end,
+  timer = function(fn) fn() end,
+  dsp = {
+    workspace = {
+      change_id = function(args) return { "change_id", args } end,
+      move = function(args) return { "move", args } end,
+    },
+    focus = function(args) return { "focus", args } end,
+    window = { move = function(args) return { "window_move", args } end },
+  },
+  dispatch = function(action)
+    local kind, args = action[1], action[2]
+    if kind == "change_id" then
+      local workspace = workspace_of(tonumber(args.workspace))
+      assert(not workspace_of(args.id), "change_id onto a taken id " .. args.id)
+      workspace.id = args.id
+      workspace.name = tostring(args.id)
+    elseif kind == "move" then
+      workspace_of(tonumber(args.workspace)).monitor = monitor_of(args.monitor)
+    elseif kind == "focus" and args.monitor then
+      focused = monitor_of(args.monitor)
+    end
+  end,
+}
+o = { bind_expressions = {}, shell_quote = function(text) return "'" .. text .. "'" end }
+
+local function write(file, text)
+  local handle = assert(io.open(state .. "/karchy/" .. file, "w"))
+  handle:write(text)
+  handle:close()
+end
+
+local function read(file)
+  local handle = io.open(state .. "/karchy/" .. file, "r")
+  if not handle then
+    return ""
+  end
+  local text = handle:read("a")
+  handle:close()
+  return text
+end
+
+-- Load the module as a config load does: fresh, with the main display the
+-- generated displays.lua names, then the event that follows the load.
+local function load(main, event)
+  handlers = {}
+  package.loaded["default.hypr.monitor-workspaces"] = nil
+  local M = require("default.hypr.monitor-workspaces")
+  if main then
+    M.set_main(main)
+  end
+  for _, fn in ipairs(handlers[event] or {}) do
+    fn()
+  end
+  return M
+end
+
+-- What each monitor holds: "1:2 2:1" (id:windows), in id order.
+local function held(name)
+  local ids = {}
+  for _, workspace in ipairs(workspaces) do
+    if workspace.monitor and workspace.monitor.name == name then
+      ids[#ids + 1] = workspace
+    end
+  end
+  table.sort(ids, function(a, b) return a.id < b.id end)
+  local parts = {}
+  for _, workspace in ipairs(ids) do
+    parts[#parts + 1] = workspace.id .. ":" .. workspace.windows
+  end
+  return table.concat(parts, " ")
+end
+
+local BLOCKS = "0\tDP-1\tLG Electronics LG HDR WQHD 0x000691FD\n1\tDP-3\tLG Electronics 38GL950G #ASPjok0DoVjd\n"
+local MAIN = "LG Electronics 38GL950G #ASPjok0DoVjd"
+
+-- ---- no main display chosen: nothing moves
+
+write("monitor-workspaces", BLOCKS)
+setup({ { 1, "DP-1", 2, true }, { 2, "DP-1", 1 }, { 11, "DP-3", 3, true }, { 13, "DP-3", 1 } })
+load(nil, "config.reloaded")
+check("without a main display the 34\" keeps 1-10: " .. held("DP-1"), held("DP-1") == "1:2 2:1")
+check("without a main display the 38\" keeps 11-20: " .. held("DP-3"), held("DP-3") == "11:3 13:1")
+
+-- ---- the 38" chosen: the two blocks swap, the windows stay where they are
+
+load(MAIN, "config.reloaded")
+check("the main display holds 1-10 with its own windows: " .. held("DP-3"), held("DP-3") == "1:3 3:1")
+check("the other monitor holds 11-20 with its own windows: " .. held("DP-1"), held("DP-1") == "11:2 12:1")
+check("each monitor still shows the workspace it showed",
+  monitor_of("DP-3").active_workspace.id == 1 and monitor_of("DP-1").active_workspace.id == 11)
+check("the bar's state file names the new blocks:\n" .. read("monitor-workspaces"),
+  read("monitor-workspaces") == "0\tDP-3\t" .. MAIN .. "\n1\tDP-1\tLG Electronics LG HDR WQHD 0x000691FD\n")
+
+-- ---- a reload with the same choice changes nothing
+
+load(MAIN, "config.reloaded")
+check("a second reload leaves the main display alone: " .. held("DP-3"), held("DP-3") == "1:3 3:1")
+check("a second reload leaves the other alone: " .. held("DP-1"), held("DP-1") == "11:2 12:1")
+
+-- ---- the choice dropped: the blocks stay where they are now
+
+load(nil, "config.reloaded")
+check("dropping the choice moves nothing: " .. held("DP-3"), held("DP-3") == "1:3 3:1")
+
+-- ---- the session starts on the main display
+
+write("monitor-workspaces", BLOCKS)
+setup({ { 1, "DP-1", 0, true }, { 11, "DP-3", 0, true } })
+focused = monitors[1]
+load(MAIN, "hyprland.start")
+check("the session starts on the main display: " .. focused.name, focused.name == "DP-3")
+check("and its first workspace is 1: " .. held("DP-3"), held("DP-3") == "1:0")
+
+-- ---- a main display that isn't plugged in changes nothing
+
+write("monitor-workspaces", BLOCKS)
+setup({ { 1, "DP-1", 2, true }, { 11, "DP-3", 3, true } })
+load("Dell U2720Q ABC123", "config.reloaded")
+check("an unplugged main display moves nothing: " .. held("DP-1"), held("DP-1") == "1:2")
+
+os.execute("rm -rf " .. state)
+if failed > 0 then
+  os.exit(1)
+end
+print("monitor-workspaces: ok")
