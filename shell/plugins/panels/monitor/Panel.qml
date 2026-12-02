@@ -8,6 +8,7 @@ import qs.Ui
 import qs.Commons
 import qs.Commons as Commons
 import "Model.js" as Model
+import "../../settings/DisplaysModel.js" as DisplaysModel
 
 Panel {
   id: root
@@ -34,6 +35,14 @@ Panel {
   property string monitorScale: ""
   property var displays: []
   property int enabledDisplayCount: 0
+  // The display this bar is on, whose brightness the panel sets, named as
+  // Settings › Displays names it ("38GL950G"); its connector until the
+  // state is read.
+  readonly property string screenLabel: {
+    for (var i = 0; i < displays.length; i++)
+      if (displays[i] && displays[i].name === screenName) return DisplaysModel.displayName(displays[i])
+    return screenName
+  }
 
   // Night light (hyprsunset, through karchy-settings-nightlight). The switch
   // turns the warm tint on or off now; hours and warmth are in Settings ›
@@ -339,13 +348,6 @@ Panel {
     return normalizeScale(scale)
   }
 
-  // Playful mood-name for a given brightness percent. Bands intentionally
-  // span ~10–20 points so casual tweaks change the label, while small
-  // nudges within one band don't.
-  function brightnessName(percent) {
-    return Model.brightnessName(percent, Commons.I18n.t)
-  }
-
   function updateDisplays(displaysJson) {
     var parsed = Model.parseDisplays(displaysJson)
     root.displays = parsed.displays
@@ -588,9 +590,9 @@ Panel {
           PanelHero {
             iconText: Icons.glyph(root.displays.length > 1 ? "display.multiple" : "display")
             title: Commons.I18n.t("monitor.display")
-            meta: root.brightnessAvailable
-              ? root.brightnessName(brightnessSlider.dragging ? brightnessSlider.liveValue : root.brightnessPercent)
-              : Commons.I18n.t("monitor.fixedBrightness")
+            // Which display the brightness below is for, as Sound's hero
+            // names its output; the level is beside BRIGHTNESS.
+            meta: root.brightnessAvailable ? root.screenLabel : Commons.I18n.t("monitor.fixedBrightness")
             fontFamily: root.bar.fontFamily
           }
 
