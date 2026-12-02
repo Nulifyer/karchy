@@ -16,6 +16,9 @@ T3CODE_THEMES_DIR="$T3CODE_STATE_DIR/themes"
 T3CODE_THEME_PATH="$T3CODE_THEMES_DIR/$T3CODE_THEME_ID.json"
 # The environment theme, `defaultTheme` here, is what `t3 theme set` writes.
 T3CODE_SETTINGS_PATH="$T3CODE_STATE_DIR/settings.json"
+# The desktop app's own settings (Settings › Appearance's fonts among them),
+# read when it starts and rewritten whole on every change there.
+T3CODE_CLIENT_SETTINGS_PATH="$T3CODE_STATE_DIR/client-settings.json"
 # Where the t3code-bin package puts the app. Its `t3` command is the app run
 # as Node on the server bundle inside it.
 T3CODE_APP_DIR="${T3CODE_APP_DIR:-/opt/t3code-bin}"
@@ -26,6 +29,15 @@ T3CODE_DESKTOP_V1_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/t3code"
 # Written once karchy has decided whether to select the theme. After that the
 # choice in T3 Code's Settings › Appearance is the user's alone.
 T3CODE_OFFERED_PATH="$HOME/.local/state/karchy/t3code-theme-offered"
+# The same, once, for the code and terminal fonts (D-242).
+T3CODE_FONTS_OFFERED_PATH="$HOME/.local/state/karchy/t3code-fonts-offered"
+# The monospace font chosen in Settings › Fonts, then the fonts with the
+# icons. T3 Code is Chromium, which finds a private-use character (a Nerd Font
+# icon, karchy's mark in the prompt, karchy's apps' icons) only in a font the
+# page names, never through fontconfig's fallback. T3 Code puts its own list
+# after this one, and its Appearance settings show "monospace" as the font it
+# is (Noto Sans Mono, or the one chosen).
+T3CODE_FONT_FAMILY='monospace, "Symbols Nerd Font Mono", "karchy Symbols", "karchy Icons"'
 
 [[ -f $T3CODE_SOURCE_PATH ]] || exit 0
 
@@ -99,6 +111,40 @@ offer_theme() {
   : >"$T3CODE_OFFERED_PATH"
 }
 
+# Name the icon fonts in T3 Code's code and terminal fonts (fontFamilyCode,
+# fontFamilyTerminal in client-settings.json, which Settings › Appearance
+# sets), once, for someone who has set neither ("" is T3 Code's default).
+# Choosing a font there afterwards replaces the list, as any choice of theirs
+# does. The desktop app reads the file when it starts and rewrites all of it
+# on a change, so it is written only while T3 Code is closed; otherwise the
+# next run (a theme change, the next login) tries again.
+offer_fonts() {
+  local file=$T3CODE_CLIENT_SETTINGS_PATH tmp
+
+  [[ -f $T3CODE_FONTS_OFFERED_PATH ]] && return 0
+  # A linked or broken settings file is someone's own (D-23), as above.
+  [[ -L $file ]] && return 0
+  if [[ -f $file ]] && ! jq -e 'type == "object"' "$file" >/dev/null 2>&1; then
+    return 0
+  fi
+  pgrep -u "$(id -u)" -x t3code >/dev/null 2>&1 && return 0
+
+  if [[ ! -f $file ]] || jq -e '(.fontFamilyCode // "") == "" and (.fontFamilyTerminal // "") == ""' "$file" >/dev/null; then
+    mkdir -p "$T3CODE_STATE_DIR"
+    tmp=$(mktemp "$file.XXXXXX")
+    if { [[ -f $file ]] && cat "$file" || echo '{}'; } |
+      jq --arg fonts "$T3CODE_FONT_FAMILY" '.fontFamilyCode = $fonts | .fontFamilyTerminal = $fonts' >"$tmp"; then
+      mv "$tmp" "$file"
+    else
+      rm -f "$tmp"
+      return 0
+    fi
+  fi
+
+  mkdir -p "$(dirname "$T3CODE_FONTS_OFFERED_PATH")"
+  : >"$T3CODE_FONTS_OFFERED_PATH"
+}
+
 # T3 Code watches this file and retints every connected client on change, so
 # the write has to be atomic: a half-written file would read as invalid. It is
 # skipped when nothing changed, so clients aren't made to reload for the same
@@ -111,3 +157,4 @@ if ! cmp -s "$T3CODE_SOURCE_PATH" "$T3CODE_THEME_PATH"; then
 fi
 
 offer_theme
+offer_fonts

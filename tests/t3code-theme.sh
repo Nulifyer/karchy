@@ -9,6 +9,9 @@
 #    there can't be seen), never again after they switched away, never in a
 #    linked or broken settings file
 #  - a second run changes nothing
+#  - the code and terminal fonts (client-settings.json) name the icon fonts,
+#    once, where neither is set, the file is not linked and T3 Code is closed
+#    (D-242)
 #  - with the t3code-bin app present (or its folder given as the second
 #    argument), the same with the real `t3` command
 # Usage: tests/t3code-theme.sh [repo root] [T3 Code app folder]
@@ -30,6 +33,8 @@ export T3CODE_APP_DIR=$tmp/no-app
 # for, writes defaultTheme and defaultThemeSetAt) and logs each call.
 mkdir -p "$tmp/bin" "$tmp/t3code-bin" "$tmp/t3-bin"
 printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/karchy-theme-set-glass"
+# No T3 Code window is open unless a test says so (this host may have one).
+printf '#!/bin/bash\nexit 1\n' >"$tmp/bin/pgrep"
 printf '#!/bin/bash\nexit 0\n' >"$tmp/t3code-bin/t3code"
 # shellcheck disable=SC2016  # for the stand-in to expand
 cat >"$tmp/t3-bin/t3" <<'EOF'
@@ -93,7 +98,7 @@ helper
 check "installed and never started: the theme is in place" "$(cmp -s "$(theme_file)" "$HOME/.local/state/karchy/current/theme/t3code.json" && echo same)" "same"
 check "installed and never started: the theme is selected" "$(selected)" "karchy"
 check "with t3 theme set" "$(calls)" "theme set karchy"
-check "nothing but the theme and the settings is made" "$(cd "$(data)" && find . -type f | sort | paste -sd' ')" "./settings.json ./themes/karchy.json"
+check "nothing but the theme, the settings and the fonts is made" "$(cd "$(data)" && find . -type f | sort | paste -sd' ')" "./client-settings.json ./settings.json ./themes/karchy.json"
 before=$(snapshot)
 helper
 check "a second run changes nothing" "$(snapshot)" "$before"
@@ -206,6 +211,43 @@ check "nor selected" "$(selected)" "none"
 # ---- the commands that call it ----------------------------------------------
 check "a theme change runs it" "$(grep -c '^  karchy-theme-set-t3code$' "$root/bin/karchy-theme-set")" "1"
 check "Quick install runs it after an install" "$(grep -c 'karchy-theme-set-t3code' "$root/bin/karchy-quick-install")" "1"
+
+# ---- the fonts (D-242) ------------------------------------------------------
+want_fonts='monospace, "Symbols Nerd Font Mono", "karchy Symbols", "karchy Icons"'
+client() { echo "$HOME/.t3/userdata/client-settings.json"; }
+fonts() { jq -r '[.fontFamilyCode // "none", .fontFamilyTerminal // "none"] | join(" | ")' "$(client)" 2>/dev/null || echo none; }
+
+new_home fonts nulifyer
+helper
+check "never set: the code and terminal fonts name the icon fonts" "$(fonts)" "$want_fonts | $want_fonts"
+check "in the desktop app's settings, not the server's" "$(jq -r '.fontFamilyCode // "none"' "$(settings)")" "none"
+jq '.fontFamilyCode = "" | .fontFamilyTerminal = ""' "$(client)" >"$tmp/s" && cp "$tmp/s" "$(client)"
+helper
+check "reset by the user, they are not set again" "$(fonts)" " | "
+
+new_home fonts-own nulifyer
+mkdir -p "$(data)"
+printf '{\n  "fontFamilyCode": "Iosevka",\n  "fontFamilyTerminal": "",\n  "chatWidth": "wide"\n}\n' >"$(client)"
+helper
+check "a font of their own is kept" "$(fonts)" "Iosevka | "
+
+new_home fonts-defaults nulifyer
+mkdir -p "$(data)"
+printf '{\n  "fontFamilyCode": "",\n  "fontFamilyTerminal": "",\n  "chatWidth": "wide"\n}\n' >"$(client)"
+printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
+helper
+check "T3 Code open: nothing is written, it would write over it" "$(fonts)" " | "
+printf '#!/bin/bash\nexit 1\n' >"$tmp/bin/pgrep"
+helper
+check "closed: the defaults become the icon fonts" "$(fonts)" "$want_fonts | $want_fonts"
+check "its other settings are kept" "$(jq -r .chatWidth "$(client)")" "wide"
+
+new_home fonts-linked nulifyer
+mkdir -p "$(data)"
+echo '{}' >"$tmp/dotfile-settings.json"
+ln -s "$tmp/dotfile-settings.json" "$(client)"
+helper
+check "a linked settings file is not written" "$(cat "$tmp/dotfile-settings.json")" "{}"
 
 # ---- the real t3 command ----------------------------------------------------
 if [[ -x $app_dir/t3code && -f $app_dir/resources/app.asar ]]; then
