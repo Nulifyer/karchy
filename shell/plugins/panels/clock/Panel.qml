@@ -562,6 +562,68 @@ Panel {
             }
           }
 
+          // ---- Month stepping, above the grid it drives, where Windows,
+          //      macOS and GNOME put it. The chevrons sit on the grid's
+          //      outer bounds, the same edges the year rail above uses, so
+          //      the row reads as the panel's other full-width rail instead
+          //      of a cluster floating in space. The label is centered and
+          //      fixed-width, so it holds still from "MAY" to "SEPTEMBER".
+          Item {
+            width: parent.width
+            height: monthNav.y + monthNav.height
+
+            Item {
+              id: monthNav
+              // The year rail above is a solid rule; the month title needs
+              // room to read as the head of the grid rather than hanging off it.
+              y: Style.space(10)
+              anchors.horizontalCenter: parent.horizontalCenter
+              width: gridColumn.width
+              height: monthLabel.implicitHeight + Style.space(10)
+
+              Text {
+                id: monthLabel
+                textFormat: Text.PlainText
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                // Fixed width so the chevrons hold still between a
+                // "MAY 2026" and a "SEPTEMBER 2026".
+                width: Style.space(130)
+                horizontalAlignment: Text.AlignHCenter
+                text: root.monthYearLabel.toUpperCase()
+                color: Commons.Color.secondaryText(root.contentForeground, Commons.Color.popups.background)
+                font.family: root.contentFontFamily
+                font.pixelSize: Style.font.body
+                font.letterSpacing: 1
+              }
+
+              PanelActionButton {
+                // Pulled out by the button's own padding so the glyph, not
+                // its hit box, lines up with the "2026" on the year rail.
+                anchors.left: parent.left
+                anchors.leftMargin: -Style.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                // Previous points back along the reading direction.
+                iconText: Icons.glyph(Commons.I18n.rightToLeft ? "ui.chevron.right" : "ui.chevron.left")
+                tooltipText: Commons.I18n.t("clock.previousMonth")
+                foreground: root.contentForeground
+                fontFamily: root.contentFontFamily
+                onClicked: root.moveMonth(-1)
+              }
+
+              PanelActionButton {
+                anchors.right: parent.right
+                anchors.rightMargin: -Style.space(8)
+                anchors.verticalCenter: parent.verticalCenter
+                iconText: Icons.glyph(Commons.I18n.rightToLeft ? "ui.chevron.left" : "ui.chevron.right")
+                tooltipText: Commons.I18n.t("clock.nextMonth")
+                foreground: root.contentForeground
+                fontFamily: root.contentFontFamily
+                onClicked: root.moveMonth(1)
+              }
+            }
+          }
+
           // ---- Month grid: week numbers down a gutter on the left, then
           //      the seven day columns. Always six rows, so the popup is
           //      exactly as tall in February as it is in August.
@@ -580,9 +642,8 @@ Panel {
 
             Column {
               id: gridColumn
-              // The meter above is a solid rule; the grid needs room to
-              // read as its own block rather than hanging off it.
-              y: Style.space(18)
+              // Close under the month title it belongs to.
+              y: Style.space(2)
               anchors.horizontalCenter: parent.horizontalCenter
               spacing: Style.space(3)
 
@@ -724,65 +785,6 @@ Panel {
               height: gridColumn.height - headerRow.height - gridColumn.spacing
               color: root.contentForeground
               opacity: 0.1
-            }
-          }
-
-          // ---- Month stepping, spanning the grid it drives. The chevrons
-          //      sit on the grid's outer bounds, the same edges the year
-          //      rail above uses, so the row reads as the panel's other
-          //      full-width rail instead of a cluster floating in space.
-          //      The label is centered and fixed-width, so it holds still
-          //      from "MAY" to "SEPTEMBER".
-          Item {
-            width: parent.width
-            height: monthNav.height
-
-            Item {
-              id: monthNav
-              anchors.horizontalCenter: parent.horizontalCenter
-              width: gridColumn.width
-              height: monthLabel.implicitHeight + Style.space(10)
-
-              Text {
-                id: monthLabel
-                textFormat: Text.PlainText
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.verticalCenter: parent.verticalCenter
-                // Fixed width so the chevrons hold still between a
-                // "MAY 2026" and a "SEPTEMBER 2026".
-                width: Style.space(130)
-                horizontalAlignment: Text.AlignHCenter
-                text: root.monthYearLabel.toUpperCase()
-                color: Commons.Color.secondaryText(root.contentForeground, Commons.Color.popups.background)
-                font.family: root.contentFontFamily
-                font.pixelSize: Style.font.body
-                font.letterSpacing: 1
-              }
-
-              PanelActionButton {
-                // Pulled out by the button's own padding so the glyph, not
-                // its hit box, lines up with the "2026" on the year rail.
-                anchors.left: parent.left
-                anchors.leftMargin: -Style.space(8)
-                anchors.verticalCenter: parent.verticalCenter
-                // Previous points back along the reading direction.
-                iconText: Icons.glyph(Commons.I18n.rightToLeft ? "ui.chevron.right" : "ui.chevron.left")
-                tooltipText: Commons.I18n.t("clock.previousMonth")
-                foreground: root.contentForeground
-                fontFamily: root.contentFontFamily
-                onClicked: root.moveMonth(-1)
-              }
-
-              PanelActionButton {
-                anchors.right: parent.right
-                anchors.rightMargin: -Style.space(8)
-                anchors.verticalCenter: parent.verticalCenter
-                iconText: Icons.glyph(Commons.I18n.rightToLeft ? "ui.chevron.left" : "ui.chevron.right")
-                tooltipText: Commons.I18n.t("clock.nextMonth")
-                foreground: root.contentForeground
-                fontFamily: root.contentFontFamily
-                onClicked: root.moveMonth(1)
-              }
             }
           }
         }
