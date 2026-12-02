@@ -60,8 +60,6 @@ jobs:
         run: tests/release-notes.sh
       - name: stable takes nightly after 7 unchanged days, its gate and the veto (D-228)
         run: tests/promote.sh
-      - name: A computer on the retired rc channel moves to stable (D-228)
-        run: tests/rc-moves-to-stable.sh
 
   icons:
     runs-on: ubuntu-latest

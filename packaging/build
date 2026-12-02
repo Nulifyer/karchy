@@ -5,7 +5,7 @@ Usage:
   packaging/build [--channel CH] [--version V] [--ref REF] [--repo DIR] [--native] [--sign KEY] [PKG...]
   packaging/build --self-test
 
-  --channel CH  stable, rc, nightly or dev (default dev: local builds for VMs)
+  --channel CH  stable, nightly or dev (default dev: local builds for VMs)
   --version V   the release version, in pacman's form (default: from git, below)
   --ref REF     package this git commit; without it, the working tree is packaged,
                 including uncommitted and untracked (not ignored) files
@@ -25,7 +25,10 @@ for its own CPU).
 
 Versions (D-61) come from git tags, converted to pacman's ordering:
   v3.0.0             -> 3.0.0             stable releases
-  v3.1.0-rc.1        -> 3.1.0rc1          release candidates (older than 3.1.0)
+  v0.1.0-rc.25       -> 0.1.0rc25         the release candidates' old tags (the
+                                          rc channel is retired, D-231): sorted
+                                          before 0.1.0, they are the base of
+                                          nightly's version until v0.1.0 exists
   12 commits after   -> 3.0.0.r12.gabc1234  nightly builds from main (newer than
   the last tag                              3.0.0, older than any 3.0.1 or 3.1.0)
   no tag yet         -> 0.0.0.r12.gabc1234
@@ -94,7 +97,7 @@ from pathlib import Path
 PACKAGING = Path(__file__).resolve().parent
 ROOT = PACKAGING.parent
 REPO_NAME = "karchy"
-CHANNELS = ("stable", "rc", "nightly", "dev")
+CHANNELS = ("stable", "nightly", "dev")
 PKGINFO_VOLATILE = ("pkgver", "builddate", "size", "packager")
 
 

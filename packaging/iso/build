@@ -7,7 +7,7 @@
 #   packaging/iso/build [--out DIR] [--work DIR] [--version V]
 #
 #   --out DIR    where the ISO goes (default: out/iso in this checkout)
-#   --version V  name the ISO karchy-V-x86_64.iso (a release: 0.1.0-rc.4)
+#   --version V  name the ISO karchy-V-x86_64.iso (a release: 0.1.1)
 #                instead of after the build date
 #   --work DIR   mkarchiso's scratch space, about 4 GiB (default:
 #                /var/tmp/karchy-iso in the build container)

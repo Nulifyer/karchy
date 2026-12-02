@@ -16,12 +16,6 @@
 # Each channel's release tag (repo-<channel>) is moved to the commit it last
 # published, so the tag says what the channel holds.
 #
-# rc is retired (D-228): its repository takes one stable release, the first
-# one after its last release candidate, whose karchy moves the machines still
-# on rc to stable (migrations/machine/*-rc-moves-to-stable.sh); after that
-# packaging/ci/publish leaves it as it is. Its daily native rebuild goes on,
-# so a machine that updates from rc later still installs.
-#
 # One job per channel, each in its own concurrency group, so a repository has
 # one writer at a time. (GitHub keeps one pending run per group; a re-run of a
 # release whose pending run was displaced republishes it.)
@@ -96,7 +90,7 @@ jobs:
           fi
 
   stable:
-    if: github.event_name == 'schedule' || inputs.daily == true || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc.'))
+    if: github.event_name == 'schedule' || inputs.daily == true || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     concurrency: { group: repo-stable, cancel-in-progress: false }
     steps:
@@ -111,24 +105,8 @@ jobs:
           [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1; }
           $publish stable --version "${GITHUB_REF_NAME#v}"
 
-  # Retired (see the top): a stable release once, and the daily rebuild.
-  rc:
-    if: github.event_name == 'schedule' || inputs.daily == true || (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc.'))
-    runs-on: ubuntu-latest
-    concurrency: { group: repo-rc, cancel-in-progress: false }
-    steps:
-      - uses: actions/checkout@v4
-        with: { fetch-depth: 0 }
-      - name: Publish rc
-        run: |
-          if [[ $DAILY == true ]]; then
-            $publish rc --native-only
-          else
-            $publish rc --version "${GITHUB_REF_NAME#v}"
-          fi
-
   notes:
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc.')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [stable]
     runs-on: ubuntu-latest
     steps:
@@ -157,7 +135,7 @@ jobs:
             --title "karchy ${GITHUB_REF_NAME#v}"
 
   iso:
-    if: startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-rc.')
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [notes]
     permissions:
       contents: write
@@ -167,7 +145,7 @@ jobs:
 
   report:
     if: always()
-    needs: [nightly, stable, rc, notes, iso]
+    needs: [nightly, stable, notes, iso]
     runs-on: ubuntu-latest
     env:
       NEEDS: ${{ toJSON(needs) }}

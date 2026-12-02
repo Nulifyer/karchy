@@ -6,7 +6,7 @@
 # update or a new install fails on it.
 #
 # Usage: tools/repos-check [CHANNEL...]
-#        (default: every channel with a release; stable, rc, nightly)
+#        (default: every channel with a release; stable, nightly)
 #
 # In a throwaway container of stock Arch (the build image's pinned base), as
 # root, the way the installer works on the install medium. Once with CachyOS's
@@ -62,7 +62,7 @@ source "$ROOT/install/base.sh"
 
 channels=("$@")
 if ((${#channels[@]} == 0)); then
-  for channel in stable rc nightly; do
+  for channel in stable nightly; do
     if curl -fsL --max-time 20 -o /dev/null "$KARCHY_REPO_SERVER/repo-$channel/release"; then
       channels+=("$channel")
     fi

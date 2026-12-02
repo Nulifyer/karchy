@@ -3,7 +3,7 @@
 # .github/workflows/release.yml in karchy's build container
 # (packaging/container/run --writable), from the repository root.
 #
-# Usage: packaging/ci/publish <stable|rc|nightly> [--version V | --native-only]
+# Usage: packaging/ci/publish <stable|nightly> [--version V | --native-only]
 #
 #   --version V    the release version (CI passes it from the pushed tag, so
 #                  it never depends on which tag `git describe` prefers)
@@ -20,10 +20,6 @@
 # A channel already ahead of the version is left alone, as is nightly when it
 # already holds the commit. The tag repo-<channel> is then moved to the
 # commit published.
-#
-# rc is retired (D-228): it takes the first stable release after its last
-# release candidate, whose karchy moves its machines to stable, and after
-# that only its daily native rebuild (--native-only).
 #
 # Nightly also keeps "history", one line "<UTC time> <commit>" for each
 # commit it published, uploaded with the database: stable takes what nightly
@@ -76,10 +72,6 @@ for db in karchy.db karchy.files; do
 done
 current=$(sed -n 's/^VERSION=//p' "$repo/release" 2>/dev/null || true)
 
-if [[ $channel == rc && $native_only == "false" && -n $current && $current != *rc* ]]; then
-  echo "publish: rc is retired and holds the stable release $current, which moves its machines to stable; leaving it as it is"
-  exit 0
-fi
 if [[ -n $version && -n $current ]] && (($(vercmp "$current" "$version") > 0)); then
   echo "publish: $channel is already at $current, ahead of $version; leaving it as it is"
   exit 0
@@ -156,7 +148,7 @@ done < <(gh release view "$release" --json assets --jq '.assets[].name')
 # just published (the release keeps its name and its download address).
 # GitHub refuses that move to the workflow's own token when the commit's
 # workflow files differ from main's (main moved on with a workflow change, or
-# rc and stable publish an older commit). The packages are published by then,
+# stable publishes an older commit). The packages are published by then,
 # and the release file's COMMIT line says what the channel holds
 # (packaging/ci/promote reads it first), so the tag then stays where it was.
 if gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$release" \
