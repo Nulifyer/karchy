@@ -22,17 +22,18 @@ import "Model.js" as Model
 // actions that can't be undone apart at the bottom, each confirmed with
 // Cancel focused.
 //
-// Keyboard: Tab walks the filter, the VM list, "New VM", then the page;
-// j/k or Up/Down move through the list; Ctrl+F filters; Escape closes.
+// Keyboard: Tab walks "New VM" (the + beside the list's name), the filter,
+// the VM list, then the page; j/k or Up/Down move through the list; Ctrl+F
+// filters; Escape closes.
 //
 // Narrow (a tile beside other windows, under Style.spacing.windowNarrow): the
 // list goes behind the menu button of a SidebarSwitcher, with the window's
 // name beside it (the page's heading names the VM and its state); the
-// button opens the list as a pane over the
-// page, each VM with its state and "New VM" last. The keyboard starts on the
-// button and Ctrl+F opens the pane. The page puts
-// its labels above their controls, a snapshot's date under its name, and a
-// "Can't be undone" action's button under what it says.
+// button opens the list as a pane over the page, "New VM" first and then
+// each VM with its state. The keyboard starts on the button and Ctrl+F
+// opens the pane. The page puts its labels above their controls, a
+// snapshot's date under its name, and a "Can't be undone" action's button
+// under what it says.
 //
 // Open it with: karchy vm manage [name]
 Item {
@@ -372,13 +373,31 @@ Item {
           anchors.margins: Style.spacing.panelPadding
           spacing: Style.spacing.lg
 
-          // The window's name, quieter than the page title beside it.
-          Text {
-            text: "Virtual machines"
-            color: Commons.Color.textSecondary
-            font.family: Style.font.family
-            font.pixelSize: Style.font.title
-            font.bold: true
+          // The window's name, quieter than the page title beside it, with
+          // the list's add action on its line.
+          RowLayout {
+            Layout.fillWidth: true
+            spacing: Style.spacing.md
+
+            Text {
+              Layout.fillWidth: true
+              text: "Virtual machines"
+              color: Commons.Color.textSecondary
+              font.family: Style.font.family
+              font.pixelSize: Style.font.title
+              font.bold: true
+              elide: Text.ElideRight
+            }
+
+            Button {
+              id: newVmButton
+              visible: root.installed
+              focusable: true
+              iconText: Icons.glyph("ui.add")
+              tooltipText: "New VM"
+              selected: root.selected === "" && root.installed
+              onClicked: root.selected = ""
+            }
           }
 
           TextField {
@@ -460,32 +479,23 @@ Item {
               }
             }
           }
-
-          Button {
-            Layout.fillWidth: true
-            focusable: true
-            leftAlign: true
-            iconText: Icons.glyph("ui.add")
-            text: "New VM"
-            bordered: true
-            selected: root.selected === "" && root.installed
-            enabled: root.installed
-            onClicked: root.selected = ""
-          }
         }
       }
 
-      // The same list for a narrow window, behind its menu button: every VM
-      // with its state, then "New VM".
+      // The same list for a narrow window, behind its menu button: "New VM"
+      // first, where the sidebar has its add button, then every VM with its
+      // state.
       SidebarSwitcher {
         id: switcher
         visible: root.narrow && (root.installed || root.rows.length > 0)
         Layout.fillWidth: true
         title: "Virtual machines"
         value: root.selected
-        options: root.rows.map(function(vm) {
-          return { value: vm.name, label: vm.name, icon: Icons.glyph(Model.osIcon(vm.os)), detail: Model.stateLabel(vm.state) }
-        }).concat(root.installed ? [{ value: "", label: "New VM", icon: Icons.glyph("ui.add"), separator: true }] : [])
+        options: (root.installed ? [{ value: "", label: "New VM", icon: Icons.glyph("ui.add") }] : [])
+          .concat(root.rows.map(function(vm, i) {
+            return { value: vm.name, label: vm.name, icon: Icons.glyph(Model.osIcon(vm.os)), detail: Model.stateLabel(vm.state),
+              separator: i === 0 && root.installed }
+          }))
         onChanged: function(value) { root.selected = value }
       }
 
