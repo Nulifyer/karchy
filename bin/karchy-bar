@@ -2,7 +2,7 @@
 
 # karchy:summary=Configure the bar and its widget layout
 # karchy:group=bar
-# karchy:args=defaults | position [top|bottom|left|right] | background [opaque|glassy|none|cycle] | style [auto|floating|docked|cycle] | put <id> [placement] | move <id> [placement] | set <id> <key> <value> [--json] [placement] | get <id> <key>
+# karchy:args=defaults | position [top|bottom|left|right] | background [opaque|glassy|none|cycle] | style [auto|floating|docked|cycle] | size [small|large] | put <id> [placement] | move <id> [placement] | set <id> <key> <value> [--json] [placement] | get <id> <key>
 # karchy:examples=karchy bar put karchy.microphone --after karchy.audio | karchy bar move karchy.media --section centerBegin --index 0 | karchy bar set karchy.clock format HH:mm
 
 set -euo pipefail
@@ -25,6 +25,9 @@ Usage: karchy bar <command> [args...]
                                        docks it against the screen edge while
                                        a window is maximized, cycle steps
                                        auto, floating, docked; prints the
+                                       current one when given none
+  size [small|large]                   Bar size: large draws the bar and its
+                                       icons and text bigger; prints the
                                        current one when given none
   put <id> [placement]                 Put a widget on the bar, leaving one
                                        that is already there where it is
@@ -253,6 +256,24 @@ cmd_style() {
   echo "Bar style set to $style"
 }
 
+# The bar size is small or large; a shell.json without one is small.
+current_size() {
+  effective_config | jq -r '.bar.size // "small" | if . == "large" then . else "small" end'
+}
+
+cmd_size() {
+  if (( $# == 0 )); then
+    current_size
+    return
+  fi
+
+  local size="$1"
+  (( $# == 1 )) || fail "size takes a single value"
+  [[ $size =~ ^(small|large)$ ]] || fail "size must be small or large"
+  commit "$NORMALIZE | .bar.size = \$size" --arg size "$size"
+  echo "Bar size set to $size"
+}
+
 # The older on/off form of the background, kept for scripts and dotfiles:
 # transparent is none, and not transparent is opaque.
 cmd_transparent() {
@@ -475,6 +496,9 @@ case "$command" in
     ;;
   style)
     cmd_style "$@"
+    ;;
+  size)
+    cmd_size "$@"
     ;;
   # Internal: the shell runs this when it loads a bar background, so one set
   # by editing shell.json gets its blur too.

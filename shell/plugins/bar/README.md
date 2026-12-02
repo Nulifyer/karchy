@@ -10,13 +10,13 @@ the shell for its whole session.
 - `widgets/` holds simple first-party bar widgets with sibling manifests.
 - Feature plugins such as `../panels/audio/`, `../panels/network/`, `../panels/power/`, and `../agents/` provide richer popup bar plugins.
 - The bar receives its config from the host shell as a `barConfig` property; the host merges `~/.config/karchy/shell.json` over karchy's defaults (`karchy/shell.json`).
-- `karchy bar position` updates only the user shell.json file.
+- `karchy bar position`, `size`, `style` and `background` update only the user shell.json file.
 
 ## Customizing
 
 The bar config lives under the `bar:` key of [`~/.config/karchy/shell.json`](../../../docs/karchy-shell.md#shelljson). Out of the box the shell uses [`config/karchy/shell.json`](../../../config/karchy/shell.json). Your file holds only what you changed: objects merge key by key over the defaults, and a list or value you set replaces the default one. The bar gestures, `karchy bar ...` and Settings save only the differences.
 
-The bar is configured directly on the bar itself: drag empty bar space (or click-and-hold) to move the bar to another screen edge, double-left-click empty center-bar space to cycle the bar background from clear to glassy to opaque, and drag widgets to reorder them. The `karchy bar position`, `karchy bar background`, `karchy bar move`, and `karchy bar set` commands do the same from scripts. `karchy bar style auto|floating|docked` (or Settings › Appearance) picks whether the bar floats inset from the screen edge, stays docked, or, in auto (the default), floats and docks on a monitor while a window there is maximized; see `docs/architecture.md`, "The bar: floating and docked". Enable or disable widgets with `karchy plugin enable` and `karchy plugin disable` (widget ids come from `karchy plugin list`).
+The bar is configured directly on the bar itself: drag empty bar space (or click-and-hold) to move the bar to another screen edge, double-left-click empty center-bar space to cycle the bar background from clear to glassy to opaque, and drag widgets to reorder them. The `karchy bar position`, `karchy bar background`, `karchy bar move`, and `karchy bar set` commands do the same from scripts. `karchy bar size small|large` (or Settings › Appearance › Bar) draws the bar, its icons and its text bigger; panels keep their size. `karchy bar style auto|floating|docked` (or Settings › Appearance) picks whether the bar floats inset from the screen edge, stays docked, or, in auto (the default), floats and docks on a monitor while a window there is maximized; see `docs/architecture.md`, "The bar: floating and docked". Enable or disable widgets with `karchy plugin enable` and `karchy plugin disable` (widget ids come from `karchy plugin list`).
 
 Example `shell.json` (bar subtree only shown):
 
@@ -27,6 +27,7 @@ Example `shell.json` (bar subtree only shown):
     "position": "top",
     "background": "opaque",
     "style": "auto",
+    "size": "small",
     "layout": {
       "left": [
         { "id": "karchy.menu" },
@@ -79,7 +80,7 @@ The `karchy.indicators` widget loads individual bar indicators from `indicators/
 
 ## Orientation
 
-All widgets work in `top`, `bottom`, `left`, and `right` positions. Popups anchor on the side opposite the bar edge, sliding into the workspace. Vertical bars use 28px width; widgets that show text fall back to compact icon-only forms (e.g. `media` hides its scrolling label).
+All widgets work in `top`, `bottom`, `left`, and `right` positions. Popups anchor on the side opposite the bar edge, sliding into the workspace. Vertical bars are 28px wide (36px at the large size); widgets that show text fall back to compact icon-only forms (e.g. `media` hides its scrolling label).
 
 ## Icon geometry
 
@@ -174,7 +175,7 @@ Widgets receive `bar` (the shell root), `moduleName` (string), and `settings` (o
 - `bar.fontFamily` — current monospace family
 - `bar.position` — `"top" | "bottom" | "left" | "right"`
 - `bar.vertical` — boolean shortcut
-- `bar.barSize` — 26 horizontal / 28 vertical
+- `bar.barSize` — 26 horizontal / 28 vertical, 34 / 36 at the large size (`Style.bar.text` is the bar's text size)
 - `bar.run(command)` — fire-and-forget bash exec (quote arguments with `Util.shellQuote` from `qs.Commons`)
 - `bar.showTooltip(target, text)` / `bar.hideTooltip(target)` — shared tooltip popup
 - `bar.requestPopout(owner)` / `bar.releasePopout(owner)` — one-popup-at-a-time coordinator

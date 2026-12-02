@@ -345,6 +345,11 @@ QtObject {
   property var fontOverrides: ({})
   property var barOverrides: ({})
   property bool barScaleWithFont: true
+  // Settings › Appearance › Bar size (bar.size in shell.json, set by the shell
+  // host). Large draws the bar, its icons and its text this much bigger, over
+  // whatever the theme sets; panels keep their size.
+  property bool barLarge: false
+  readonly property real barScale: barLarge ? 1.3 : 1
   readonly property real fontScale: Math.max(1 / 12, fontBaseSize / 12)
 
   function fontPx(mult) {
@@ -362,7 +367,7 @@ QtObject {
     var n = Number(v)
     var base = (isFinite(n) && n > 0) ? n : fallback
     if (barScaleWithFont) base *= fontScale
-    return Math.max(1, Math.round(base))
+    return Math.max(1, Math.round(base * barScale))
   }
 
   function boolToken(value, fallback) {
@@ -441,6 +446,10 @@ QtObject {
     readonly property int iconFont:       root.barToken("icon-font",       13)
     readonly property int iconSize:       Math.min(iconCanvas, root.barToken("icon-size", 12))
     readonly property int statusSlot:     root.barToken("status-slot",     21)
+    // Text on the bar and the small icon beside it: the font roles, grown
+    // with a large bar.
+    readonly property int text:           Math.max(1, Math.round(root.font.body * root.barScale))
+    readonly property int iconSmall:      Math.max(1, Math.round(root.font.iconSmall * root.barScale))
   }
 
   // Off with Hyprland's own animations, as `karchy toggle animations` turns

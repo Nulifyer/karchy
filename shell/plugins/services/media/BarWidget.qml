@@ -39,7 +39,7 @@ BarWidget {
       text: root.playIcon
       color: activePlayer && activePlayer.isPlaying ? root.bar.barForeground : Commons.Color.secondaryText(root.bar.barForeground, Commons.Color.bar.background)
       font.family: Icons.family
-      font.pixelSize: Style.font.iconSmall
+      font.pixelSize: Style.bar.iconSmall
       Behavior on color {
         enabled: !root.bar || root.bar.foregroundAnimationEnabled
         ColorAnimation { duration: Style.duration(160) }
@@ -60,7 +60,7 @@ BarWidget {
         text: root.title + (root.artist ? "  ·  " + root.artist : "")
         color: root.bar.barForeground
         font.family: root.bar.fontFamily
-        font.pixelSize: Style.font.body
+        font.pixelSize: Style.bar.text
         anchors.verticalCenter: parent.verticalCenter
 
         property bool needsScroll: implicitWidth > scrollClip.width

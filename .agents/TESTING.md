@@ -110,6 +110,7 @@ tools/shell-render --payload '{"section":"about"}' settings wide:1100x700 narrow
 tools/shell-render vms closed:480x700 open:480x700:Return chosen:480x700:Down\ Return   # the narrow pane: closed, opened with Enter, the next VM chosen
 tools/shell-render --repo <export of main> --out out/before quick-install wide:0x0   # another checkout's window, to compare (magick compare -metric AE)
 tools/shell-render ../tools/shell-render.d/BusyGallery.qml gallery:0x0   # every shared control idle, busy, busy while disabled by its caller, and disabled (docs/architecture.md › Busy)
+tools/shell-render --payload '{"large":true}' ../tools/shell-render.d/BarSizeGallery.qml large:0x0   # the bar's controls at the large bar size (Settings › Appearance › Bar); without the payload, the small one
 tools/shell-render --bin <dir with a karchy-update that sleeps> updates busy:0x0:F5\ wait=600   # a busy state: a stand-in command that keeps running, then the key that starts it
 ```
 

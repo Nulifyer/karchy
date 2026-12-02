@@ -37,6 +37,7 @@
     "position": "top",
     "background": "opaque",
     "style": "auto",
+    "size": "small",
     "layout": {
       "left": [
         {

@@ -37,7 +37,7 @@ BarWidget {
       text: root.title
       color: root.bar ? root.bar.barForeground : Commons.Color.foreground
       font.family: root.bar ? root.bar.fontFamily : Style.font.family
-      font.pixelSize: Style.font.body
+      font.pixelSize: Style.bar.text
       elide: Text.ElideRight
       opacity: 0.85
     }

@@ -161,6 +161,13 @@ ShellRoot {
   }
 
   readonly property var barConfig: shellConfig && Util.isPlainObject(shellConfig.bar) ? shellConfig.bar : builtinShellConfig.bar
+  // The bar's size (bar.size, Settings › Appearance) sizes everything drawn on
+  // the bar, through Style.bar.
+  Binding {
+    target: Style
+    property: "barLarge"
+    value: shell.barConfig && shell.barConfig.size === "large"
+  }
   FileView {
     id: defaultsFile
     path: shell.defaultsPath
