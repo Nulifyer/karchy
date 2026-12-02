@@ -16,7 +16,7 @@ import qs.Ui
 //   DNS                  karchy's DNS on networks that aren't trusted
 //   VPN                  the VPN package's mode and options, or plain VPN
 //                        profiles; importing a WireGuard file
-//   Sharing and firewall what is open right now (read-only)
+//   Sharing & firewall   what is open right now (read-only)
 //   Advanced             Wi-Fi country, connectivity check
 // Opened from the panel's "Network settings…" (or `karchy-settings network
 // <item>`) it starts at that network: its row opens and takes the keyboard.

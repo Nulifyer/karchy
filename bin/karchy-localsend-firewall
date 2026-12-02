@@ -32,7 +32,7 @@ APPS=(
 # What this script opened last, for Settings (`status`): "<id> <device>" lines.
 STATE=/run/karchy/firewall-open
 
-# For anyone (Settings › Network › Sharing and firewall): whether ufw is on
+# For anyone (Settings › Network › Sharing & firewall): whether ufw is on
 # and refuses incoming connections, and where the ports are open now. ufw's
 # own rule list needs root; karchy opens only these ports, and records where.
 if [[ ${1:-} == "status" ]]; then

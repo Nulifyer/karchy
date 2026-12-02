@@ -6,7 +6,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Settings › Network › Sharing and firewall, read-only: whether the firewall
+// Settings › Network › Sharing & firewall, read-only: whether the firewall
 // is on, where LocalSend may receive files, and what is open right now
 // (karchy-localsend-firewall status). There is no rule editor.
 ColumnLayout {
@@ -39,7 +39,7 @@ ColumnLayout {
       color: loaded && !fw.firewall ? Commons.Color.status.warning : undefined },
     { label: "LocalSend", value: !loaded ? "" : !fw.localsend_installed ? "Not installed"
         : "Receives files on trusted networks (" + trusted + (trusted === 1 ? " network)" : " networks)") },
-    { label: "Open right now", value: !loaded ? "" : (fw.open_on || []).length === 0 ? "Nothing"
+    { label: "Open ports", value: !loaded ? "" : (fw.open_on || []).length === 0 ? "None"
         : "LocalSend (port " + fw.port + ") on " + fw.open_on.map(deviceName).join(", ") }
   ]
 
@@ -51,7 +51,7 @@ ColumnLayout {
 
   SettingsHeader {
     id: header
-    text: "Sharing and firewall"
+    text: "Sharing & firewall"
     info: "The firewall turns away connections from other devices. It opens only the ports of LocalSend and of the Quick install apps that need them (KDE Connect, Jellyfin, Plex), and only on trusted networks. Rules you add with ufw yourself aren't listed here."
   }
 
