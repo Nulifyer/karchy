@@ -54,7 +54,6 @@ An update is a large change that already takes its own restore point. If an upda
 `karchy channel` (`karchy-channel`) shows the channel. `karchy channel set <stable|nightly>` changes it.
 
 - nightly gets every change once its checks pass; stable gets nightly once nightly has gone a week without a change.
-- rc is retired and can't be chosen. A computer still on it moves to stable by itself at its next update once stable has a release.
 - The channel covers only karchy's own packages. Arch and CachyOS packages are the same on every channel.
 - `/etc/pacman.d/karchy-server` names the channel's repository. Do not edit it by hand.
 - A channel change installs that channel's version of every karchy package, also when it is older, then reloads the desktop. Treat it as a large change and get the user's agreement first.

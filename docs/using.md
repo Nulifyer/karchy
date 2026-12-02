@@ -129,8 +129,6 @@ karchy's own packages come from one channel. The rest of the system is the same 
 
 Change the channel in the Updates window, or with `karchy channel set <stable|nightly>`. `karchy channel` shows the current one. Moving from nightly to stable installs stable's versions, even though they are older.
 
-A computer installed on the rc channel, which karchy no longer has, moves to stable by itself with its next update once stable has a release.
-
 ## Look and themes
 
 - **Settings › Appearance › Theme** switches the theme. One switch recolors the desktop, terminals, GTK and Qt apps, VS Code, btop, the browser and the shell prompt.
