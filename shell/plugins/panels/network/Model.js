@@ -155,7 +155,6 @@ function vpnStatusLine(vpn, tr, formatTime) {
   if (!vpn || !vpn.present) return ""
   switch (vpn.state) {
   case "protecting":
-    if (vpn.network && vpn.network.trusted) return t("network.vpnProtectingHome", "Protecting this connection. Local devices stay reachable.")
     return t("network.vpnProtecting", "Protecting this connection")
   case "connecting":
   case "failed":
@@ -165,7 +164,7 @@ function vpnStatusLine(vpn, tr, formatTime) {
     if (vpn.reason === "probe-unanswered")
       return t("network.vpnProbeUnanswered", "Connected to the server, but its DNS server doesn't answer through the VPN. The internet is blocked.")
     return vpn.state === "connecting"
-      ? t("network.vpnConnecting", "Connecting. The internet is blocked until it's up.")
+      ? t("network.vpnConnecting", "Connecting. Internet blocked until it's up.")
       : t("network.vpnFailed", "Can't connect. The internet is blocked.")
   case "paused":
     var until = vpn.until && typeof formatTime === "function" ? formatTime(vpn.until) : ""
@@ -403,13 +402,13 @@ function formatHeaderFreq(mhz, fmt) {
   var v = parseFloat(mhz)
   if (!v) return ""
 
-  if (v >= 2400 && v < 2500) return f(2.4) + "ghz"
-  if (v >= 4900 && v < 5925) return f(5) + "ghz"
-  if (v >= 5925 && v < 7125) return f(6) + "ghz"
-  if (v >= 57000 && v < 71000) return f(60) + "ghz"
+  if (v >= 2400 && v < 2500) return f(2.4) + " GHz"
+  if (v >= 4900 && v < 5925) return f(5) + " GHz"
+  if (v >= 5925 && v < 7125) return f(6) + " GHz"
+  if (v >= 57000 && v < 71000) return f(60) + " GHz"
 
   var ghz = v / 1000
-  return f(ghz, ghz % 1 === 0 ? 0 : 1) + "ghz"
+  return f(ghz, ghz % 1 === 0 ? 0 : 1) + " GHz"
 }
 
 // Wi-Fi band state belongs in the selector section, not beside the hero name.
@@ -438,7 +437,7 @@ function bandLabel(band, tr, fmt) {
   // The band stays the script's "2.4" everywhere else; only the label is
   // written in the language's digits.
   var number = Number(band)
-  return (isFinite(number) ? formatter(fmt)(number) : band) + "ghz"
+  return (isFinite(number) ? formatter(fmt)(number) : band) + " GHz"
 }
 
 // Under Automatic the pills are hidden, so the header carries the live band
@@ -451,7 +450,7 @@ function bandSectionTitle(selected, current, tr, fmt) {
   var label = bandLabel(current, tr, fmt)
   if (label === "") return t("network.wifiBand", "WI-FI BAND")
 
-  return t("network.wifiBandCurrent", "WI-FI BAND: %1").replace("%1", label.toUpperCase())
+  return t("network.wifiBandCurrent", "WI-FI BAND: %1").replace("%1", label)
 }
 
 function bandTooltip(band, tr, fmt) {
@@ -560,7 +559,7 @@ function pingPacketLossPercent(samples) {
 
 // Ping and loss only mean something once the internet is reachable. Behind a
 // portal, on a limited link or offline every probe is lost by design, so the
-// rows read "--" instead of a "Timeout" and "100%" that just restate that.
+// rows read "—" instead of a "Timeout" and "100%" that just restate that.
 function internetPingReadable(samples, connectivity) {
   var values = Array.isArray(samples) ? samples : []
   if (connectivity === "portal" || connectivity === "limited" || connectivity === "none") return false
@@ -569,7 +568,7 @@ function internetPingReadable(samples, connectivity) {
 
 function formatPacketLoss(percent, hasSamples, fmt) {
   var f = formatter(fmt)
-  if (hasSamples === false) return "--"
+  if (hasSamples === false) return "—"
 
   var value = parseInt(percent, 10)
   if (!value || value < 0) return f(0) + "%"
@@ -600,12 +599,12 @@ function pingLatencyState(previous, next, limit, averageLimit) {
 }
 
 // `hasSamples` false means no probe has come back yet, which is different from
-// a probe that timed out. The rows stay mounted through that gap and read "--"
+// a probe that timed out. The rows stay mounted through that gap and read "—"
 // so the grid doesn't reflow a second after the panel opens.
 function formatPingLatency(ms, hasSamples, tr, fmt) {
   var t = typeof tr === "function" ? tr : function(key, english) { return english }
   var f = formatter(fmt)
-  if (hasSamples === false) return "--"
+  if (hasSamples === false) return "—"
 
   var value = parseFloat(ms)
   if (!isFinite(value) || value < 0) return t("network.timeout", "Timeout")

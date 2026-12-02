@@ -47,7 +47,7 @@ ColumnLayout {
     if (c.type === "ethernet") return c.speed_mbps ? (c.speed_mbps >= 1000 ? (c.speed_mbps / 1000) + " Gbit/s" : c.speed_mbps + " Mbit/s") : ""
     if (c.type !== "wifi") return ""
     var parts = []
-    var band = NetModel.formatHeaderFreq(c.freq_mhz || 0).replace("ghz", " GHz")
+    var band = NetModel.formatHeaderFreq(c.freq_mhz || 0)
     if (band !== "") parts.push(band)
     if (c.bitrate_mbps) parts.push(Math.round(c.bitrate_mbps) + " Mbit/s")
     if (c.signal) parts.push("signal " + c.signal + "%")

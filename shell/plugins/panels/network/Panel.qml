@@ -724,10 +724,7 @@ Panel {
     : vpnTone === "warning" ? Commons.Color.status.warning : panelText
   readonly property var vpnModes: ["off", "auto", "on"]
   property int vpnIndex: 1
-  // "Use without VPN" says that it turned the VPN off until the mode changes.
-  property bool vpnTurnedOff: false
   property string vpnError: ""
-  onVpnChanged: if (vpn.mode !== "off") vpnTurnedOff = false
 
   FileView {
     id: vpnStatusFile
@@ -809,7 +806,6 @@ Panel {
   }
 
   function useWithoutVpn() {
-    vpnTurnedOff = true
     setVpnMode("off")
   }
 
@@ -826,7 +822,6 @@ Panel {
     stderr: StdioCollector { id: vpnStderr; waitForEnd: true }
     onExited: function(exitCode) {
       if (exitCode !== 0) {
-        root.vpnTurnedOff = false
         root.vpnError = vpnStderr.text.trim() || " "
       }
     }
@@ -1500,7 +1495,7 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: parent.top
-      spacing: Style.space(12)
+      spacing: Style.spacing.panelGap
 
       // ---------- Hero: network icon · SSID + state · actions ----------
       // Status only on the left. Sharing belongs to the connected-network
@@ -1661,17 +1656,16 @@ Panel {
           }
         }
 
-        // While it failed, the attention row above already says it.
+        // While it failed, the attention row above already says it; while
+        // it is off, the Off segment does.
         Text {
-          visible: !root.vpnFailed
+          visible: !root.vpnFailed && root.vpn.mode !== "off"
           width: parent.width
           textFormat: Text.PlainText
           wrapMode: Text.Wrap
-          text: root.vpnTurnedOff && root.vpn.mode === "off"
-            ? Commons.I18n.t("network.vpnTurnedOff")
-            : Model.vpnStatusLine(root.vpn, Commons.I18n.t, function(epoch) {
-                return Qt.formatTime(new Date(epoch * 1000), Qt.locale().timeFormat(Locale.ShortFormat))
-              })
+          text: Model.vpnStatusLine(root.vpn, Commons.I18n.t, function(epoch) {
+            return Qt.formatTime(new Date(epoch * 1000), Qt.locale().timeFormat(Locale.ShortFormat))
+          })
           color: root.vpnTone !== "" ? root.vpnToneColor : Commons.Color.secondaryText(root.panelText, root.panelSurface)
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.bodySmall
@@ -1687,7 +1681,7 @@ Panel {
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily
-          placeholder: "--"
+          placeholder: "—"
           rows: root.vpnHealthRows
           onCopyRequested: function(value) { root.copyToClipboard(value) }
         }
@@ -1719,7 +1713,7 @@ Panel {
 
         // Always mounted: ping and packet loss used to appear a beat after
         // the panel opened, once the first probe returned, shoving everything
-        // below them down. They hold their place and read "--" until there
+        // below them down. They hold their place and read "—" until there
         // is a sample, and while the internet is out of reach.
         KeyValueGrid {
           readonly property color lossColor: root.hasInternetPing && root.internetPingPacketLoss > 0
@@ -1731,7 +1725,7 @@ Panel {
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily
-          placeholder: "--"
+          placeholder: "—"
           // The real link's address and router, also with a VPN up; the VPN's
           // own address is in Settings.
           rows: [
@@ -1904,20 +1898,40 @@ Panel {
       }
 
       // On Ethernet the hero describes the cable, so say here why the Wi-Fi
-      // switch and networks are gone.
-      PanelSectionHeader {
+      // switch and networks are gone: a fact, set as a caption.
+      Text {
         id: ethernetHardwareNote
         visible: root.wifiStationAvailable && root.wifiHardwareBlocked && root.kind !== "disconnected" && !root.airplane
+        width: parent.width
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
         text: Commons.I18n.t("network.wifiHardwareOff")
-        foreground: root.panelText
-        fontFamily: root.bar.fontFamily
+        color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.bodySmall
       }
 
-      PanelSectionHeader {
+      // A scan in progress: the busy ring and a caption above the list.
+      Row {
         visible: root.wifiListVisible && root.scanning
-        text: Commons.I18n.t("network.scanningWifi")
-        foreground: root.panelText
-        fontFamily: root.bar.fontFamily
+        spacing: Style.spacing.sm
+
+        Spinner {
+          anchors.verticalCenter: parent.verticalCenter
+          size: Style.font.bodySmall
+          running: parent.visible
+          color: scanningText.color
+        }
+
+        Text {
+          id: scanningText
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: Commons.I18n.t("network.scanningWifi")
+          color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
+          font.family: root.bar.fontFamily
+          font.pixelSize: Style.font.bodySmall
+        }
       }
 
       // Scrollable network list — cap the height so a busy neighbourhood
@@ -1991,7 +2005,6 @@ Panel {
         width: parent.width
         iconName: "net.network"
         title: Commons.I18n.t("network.noAdapterTitle")
-        body: Commons.I18n.t("network.noAdapterBody")
         foreground: root.panelText
         surface: root.panelSurface
         fontFamily: root.bar.fontFamily
@@ -2159,8 +2172,7 @@ Panel {
       if (isBusy && root.actionKind === "forget") return Commons.I18n.t("network.forgetting")
       if (isFailed) return root.failureReason || Commons.I18n.t("network.failed")
       if (isConnected && root.kind === "wifi" && root.hasCaptivePortal) return Commons.I18n.t("network.signInRequired")
-      if (isConnected && root.kind === "wifi" && root.connectivity === "vpn") return Commons.I18n.t("network.connectedThroughVpn")
-      if (isConnected) return Commons.I18n.t("network.connected")
+      // A plain connected row says nothing: the hero above already does.
       return ""
     }
 
