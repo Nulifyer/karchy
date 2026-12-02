@@ -724,11 +724,10 @@ Item {
   }
 
   // The output Hyprland has focused, which is where a keyboard-summoned panel
-  // belongs. Empty until Hyprland reports one, which leaves panel routing on
-  // its per-monitor fallback rather than guessing at an output.
+  // belongs; the main display until Hyprland reports one (D-251).
   function focusedScreenName() {
     var monitor = Hyprland.focusedMonitor
-    return monitor ? String(monitor.name || "") : ""
+    return monitor ? String(monitor.name || "") : Commons.MainDisplay.name
   }
 
   // Resolve the live bar-widget instance for a plugin id (e.g. "karchy.bluetooth").

@@ -478,7 +478,7 @@ ColumnLayout {
             visible: card.monitor.enabled
             Layout.columnSpan: root.wide ? 2 : 1
             label: "Make this my main display"
-            info: "The main display has workspaces 1 to 10, the session starts on it, and games open on it."
+            info: "The main display has workspaces 1 to 10, notifications and the volume indicator. The session starts on it, and games open on it."
             checked: card.isMain
             enabled: !card.isMain
             busy: root.applying === card.monitor.name + " main"

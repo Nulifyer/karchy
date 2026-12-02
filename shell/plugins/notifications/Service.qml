@@ -31,20 +31,16 @@ Item {
 
   // ------------------------------------------------------------- displays
   //
-  // A new deck lands on the focused output and stays there until it empties.
-  property string deckDisplayName: ""
+  // Notifications show on the main display, as Windows shows them (D-251):
+  // the one chosen in Settings › Displays, or the one standing in for it.
   readonly property var displayNames: Quickshell.screens.map(function(screen) { return screen.name })
   readonly property string focusedDisplayName: {
     var name = Hyprland.focusedMonitor ? Hyprland.focusedMonitor.name : ""
-    return displayNames.indexOf(name) >= 0 ? name : (displayNames[0] || "")
+    return displayNames.indexOf(name) >= 0 ? name : ""
   }
-  readonly property string targetDisplayName: displayNames.indexOf(deckDisplayName) >= 0 ? deckDisplayName : focusedDisplayName
-  onDisplayNamesChanged: {
-    if (deckDisplayName && displayNames.indexOf(deckDisplayName) < 0)
-      deckDisplayName = focusedDisplayName
-  }
-  function pinDeckDisplay() {
-    if (toasts.count === 0) deckDisplayName = focusedDisplayName
+  readonly property string targetDisplayName: {
+    var main = Commons.MainDisplay.name
+    return displayNames.indexOf(main) >= 0 ? main : (displayNames[0] || "")
   }
 
   function showsOn(name) {
@@ -172,7 +168,6 @@ Item {
   ListModel {
     id: toasts
     onCountChanged: {
-      if (count === 0) service.deckDisplayName = ""
       if (service.keyboardMode) Qt.callLater(function() { service.keepSelection(0) })
     }
   }
@@ -767,7 +762,6 @@ Item {
         Store.applyTo(toasts, at, row)      // an update, in place
         service.retarget(snap, deckNow)
       } else {
-        service.pinDeckDisplay()
         // Before the insert: the delegate measures itself while it is built.
         service.fresh[key] = true
         service.arriving = key

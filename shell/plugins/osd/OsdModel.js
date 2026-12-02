@@ -37,6 +37,14 @@ function iconFor(name, percent) {
   return "audio.volume.high"
 }
 
+// Where the OSD shows (D-251): on the main display, as Windows shows volume,
+// except what belongs to the display or window in use: a brightness change
+// (the brightness keys step the focused display) and an app launching.
+function followsFocus(iconKey) {
+  var n = String(iconKey || "").toLowerCase()
+  return n === "brightness" || n === "display" || n === "app.launch"
+}
+
 // fmt(value) writes the percentage in the display language; QML passes
 // I18n.formatNumber, and without it the digits stay as they are.
 function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, fmt) {
@@ -63,6 +71,7 @@ if (typeof module !== "undefined") {
   module.exports = {
     widestIcon: widestIcon,
     iconFor: iconFor,
-    stateForShow: stateForShow
+    stateForShow: stateForShow,
+    followsFocus: followsFocus
   }
 }

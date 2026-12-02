@@ -129,6 +129,7 @@ Item {
   OverlayWindow {
     id: panel
     shown: root.opened
+    onMainDisplay: !OsdModel.followsFocus(root.iconKey)
     shownKeyboardFocus: WlrKeyboardFocus.None
     WlrLayershell.namespace: "karchy-osd"
     // Visual-only surface: keep the layer-shell input region empty so the OSD

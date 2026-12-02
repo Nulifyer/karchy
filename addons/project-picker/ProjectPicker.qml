@@ -2,7 +2,6 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
-import Quickshell.Hyprland
 import qs.Commons
 // Colors always come through the namespace: a bare `Color` can resolve to
 // another module's type of that name, which has none of the shell's roles.
@@ -59,11 +58,7 @@ Item {
       var payload = JSON.parse(payloadJson || "{}")
       if (typeof payload.query === "string") initialQuery = payload.query
     } catch (error) { /* An invalid optional payload still opens the picker. */ }
-    var focused = Hyprland.focusedMonitor
-    var screens = Quickshell.screens
-    for (var i = 0; i < screens.length; i++) {
-      if (focused && screens[i].name === focused.name) { root.targetScreen = screens[i]; break }
-    }
+    root.targetScreen = Commons.MainDisplay.focusedScreen()
     root.opened = true
     root.creating = false
     root.launchError = ""
@@ -253,7 +248,7 @@ Item {
 
   PanelWindow {
     id: panel
-    screen: root.targetScreen || Quickshell.screens[0]
+    screen: root.targetScreen || Commons.MainDisplay.screen
     visible: root.opened
     anchors { top: true; bottom: true; left: true; right: true }
     color: "transparent"

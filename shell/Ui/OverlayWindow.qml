@@ -15,6 +15,8 @@ PanelWindow {
   property int shownLayer: WlrLayer.Overlay
   property int shownKeyboardFocus: WlrKeyboardFocus.Exclusive
 
+  // Open on the main display (D-251) instead of the focused one.
+  property bool onMainDisplay: false
   property var targetScreen: null
   readonly property var targetMonitor: {
     var monitors = Hyprland.monitors.values
@@ -41,22 +43,20 @@ PanelWindow {
     })
   }
 
-  function focusedScreen() {
-    var monitor = Hyprland.focusedMonitor
-    var name = monitor ? String(monitor.name || "") : ""
-    for (var i = 0; i < Quickshell.screens.length; i++) {
-      if (Quickshell.screens[i].name === name) return Quickshell.screens[i]
-    }
-    return Quickshell.screens.length > 0 ? Quickshell.screens[0] : null
+  // The focused display's screen; before Hyprland has said which, the main
+  // display's.
+  function openingScreen() {
+    return window.onMainDisplay ? Commons.MainDisplay.screen : Commons.MainDisplay.focusedScreen()
   }
 
   // Live monitor scaling does not emit a Hyprland monitor event, so its cached
   // scale can lag behind Qt. Refresh on opening and on scale changes while open.
   onShownChanged: {
-    targetScreen = shown ? focusedScreen() : null
+    targetScreen = shown ? openingScreen() : null
     if (shown) Hyprland.refreshMonitors()
   }
   onDevicePixelRatioChanged: if (shown) Hyprland.refreshMonitors()
+  onOnMainDisplayChanged: if (shown) targetScreen = openingScreen()
 
   Connections {
     target: Quickshell
@@ -66,7 +66,7 @@ PanelWindow {
         // Let the removed output finish closing its old window before mapping
         // a replacement, rather than recreating it during Qt's teardown.
         Qt.callLater(function() {
-          if (window.shown && !window.targetScreen) window.targetScreen = window.focusedScreen()
+          if (window.shown && !window.targetScreen) window.targetScreen = window.openingScreen()
         })
       }
     }
