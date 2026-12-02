@@ -341,21 +341,50 @@ Panel {
           }
           metaColor: root.view === "history" || root.newCount === 0 ? dim : Commons.Color.accent
           fontFamily: root.fontFamily
-        }
+          // Do not disturb, labelled beside its switch as Sound's Mute is,
+          // the way the Wi-Fi panel puts its switch in the hero. The list's
+          // only: the history has its way back there instead.
+          trailingControl: Component {
+            Row {
+              visible: root.view === "list"
+              spacing: Style.spacing.md
 
-        Toggle {
-          flat: true
-          visible: root.view === "list"
-          width: parent.width
-          label: I18n.t("notifications.doNotDisturb")
-          // What the choice costs, said only while it applies.
-          description: root.doNotDisturb ? I18n.t("notifications.doNotDisturbOn") : ""
-          checked: root.doNotDisturb
-          hasCursor: root.cursorId === "dnd"
-          foreground: root.panelText
-          fontFamily: root.fontFamily
-          onClicked: root.toggleDoNotDisturb()
-          onHovered: function(h) { if (h) root.cursorId = "dnd" }
+              Text {
+                anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
+                text: I18n.t("notifications.doNotDisturb")
+                color: root.panelText
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.body
+
+                MouseArea {
+                  anchors.fill: parent
+                  cursorShape: Qt.PointingHandCursor
+                  onClicked: dndSwitch.press()
+                }
+              }
+
+              ToggleSwitch {
+                id: dndSwitch
+                anchors.verticalCenter: parent.verticalCenter
+                flush: true
+                checked: root.doNotDisturb
+                hasCursor: root.cursorId === "dnd"
+                foreground: root.panelText
+                surface: root.panelSurface
+                accessibleName: I18n.t("notifications.doNotDisturb")
+                onHovered: function(on) { if (on) root.cursorId = "dnd" }
+                onToggled: root.toggleDoNotDisturb()
+
+                // What the choice costs, said only while it applies.
+                PanelToolTip {
+                  visible: dndSwitch.containsMouse && root.doNotDisturb
+                  text: I18n.t("notifications.doNotDisturbOn")
+                  fontFamily: root.fontFamily
+                }
+              }
+            }
+          }
         }
 
         Button {
@@ -372,14 +401,19 @@ Panel {
 
         PanelSeparator { foreground: root.panelText }
 
-        EmptyState {
+        // Nothing to list: one quiet line in the middle, no icon.
+        Text {
           visible: root.rows.length === 0
           width: parent.width
-          iconName: root.view === "history" ? "ui.history" : ""
-          title: I18n.t(root.view === "history" ? "notifications.historyEmpty" : "notifications.empty")
-          foreground: root.panelText
-          surface: root.panelSurface
-          fontFamily: root.fontFamily
+          topPadding: Style.spacing.lg
+          bottomPadding: Style.spacing.lg
+          horizontalAlignment: Text.AlignHCenter
+          wrapMode: Text.Wrap
+          textFormat: Text.PlainText
+          text: I18n.t(root.view === "history" ? "notifications.historyEmpty" : "notifications.empty")
+          color: root.dim
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.body
         }
 
         Flickable {
