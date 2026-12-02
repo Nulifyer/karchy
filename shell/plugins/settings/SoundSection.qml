@@ -35,6 +35,8 @@ ColumnLayout {
   // part is { device, port, ports, card, cardLabel, profile, profiles } or null.
   property var status: ({})
   property string error: ""
+  // What failed, as the message's title: a change, or the test sound.
+  property string errorTitle: ""
   readonly property var outputPart: status.output || null
   readonly property var inputPart: status.input || null
   // One card often carries both directions; its profile is then one choice.
@@ -117,14 +119,26 @@ ColumnLayout {
 
   Process {
     id: setProc
-    stderr: StdioCollector { waitForEnd: true; onStreamFinished: root.error = text.trim() }
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.errorTitle = "Couldn't change the sound setting."
+        root.error = text.trim()
+      }
+    }
     onExited: root.refresh()
   }
 
   Process {
     id: testProc
     command: ["karchy-settings-sound", "test"]
-    stderr: StdioCollector { waitForEnd: true; onStreamFinished: root.error = text.trim() }
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.errorTitle = "Couldn't play the test sound."
+        root.error = text.trim()
+      }
+    }
   }
 
   PageHeader {
@@ -144,7 +158,7 @@ ColumnLayout {
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "That didn't work." : ""
+    text: root.error !== "" ? root.errorTitle : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
@@ -268,6 +282,7 @@ ColumnLayout {
 
       SettingsLabel { text: "Volume" }
       VolumeControl {
+        id: inputVolume
         what: "Input"
         volume: AudioControl.inputVolume
         muted: AudioControl.inputMuted
@@ -281,7 +296,9 @@ ColumnLayout {
       Item {
         id: level
         visible: AudioControl.inputLevelShown
+        // As long as the volume's track above it, not under its value and Mute.
         Layout.fillWidth: true
+        Layout.maximumWidth: inputVolume.trackWidth
         implicitHeight: Style.space(8)
         Accessible.role: Accessible.ProgressBar
         Accessible.name: "Input level"
@@ -384,6 +401,8 @@ ColumnLayout {
     property real volume: 0
     property bool muted: false
     property real maximum: 1
+    // Where the slider's track ends, for a meter under it to end there too.
+    readonly property real trackWidth: volumeSlider._trackEnd
     signal volumeSet(real value)
     signal muteToggled()
 
@@ -391,6 +410,7 @@ ColumnLayout {
     spacing: Style.spacing.huge
 
     PageSlider {
+      id: volumeSlider
       accessibleName: control.what + " volume, " + (control.muted ? "muted" : root.percent(control.volume))
       enabled: control.enabled
       opacity: control.muted || !control.enabled ? 0.5 : 1
