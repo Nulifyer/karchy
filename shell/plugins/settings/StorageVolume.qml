@@ -255,32 +255,19 @@ ColumnLayout {
       ? "and " + Model.plural(Number(root.subvolumeInfo.nested), "other subvolume") + " inside these" : ""
   }
 
-  // The breakdown, which has to be counted: when it was, and counting again.
-  RowLayout {
-    visible: root.btrfs && !!root.page
+  // The breakdown, which has to be counted: when it was, or that it is being
+  // counted. Measure now is with the volume's other actions.
+  Quiet {
+    visible: root.btrfs && !!root.page && text !== ""
     Layout.fillWidth: true
-    spacing: Style.spacing.lg
-
-    Quiet {
-      Layout.fillWidth: true
-      wrapMode: Text.Wrap
-      text: {
-        if (!root.page) return ""
-        if (root.measuring) return "Counting what the files hold…"
-        if (root.figures) return "Breakdown as counted " + Model.when(root.page.measurement.time, root.page.nowMs)
-        if (root.volume.measured && root.volume.measured.error)
-          return "The count " + Model.when(root.page.measurement.time, root.page.nowMs) + " failed here: this filesystem " + root.volume.measured.error + "."
-        return "Breakdown not counted yet"
-      }
-    }
-    Button {
-      visible: !!root.page && root.page.measurement.available === true
-      focusable: true
-      bordered: true
-      busy: root.measuring
-      text: "Measure now"
-      accessibleName: "Measure now, " + root.name
-      onClicked: root.page.measure(root.volume.path)
+    wrapMode: Text.Wrap
+    text: {
+      if (!root.page) return ""
+      if (root.measuring) return "Counting what the files hold…"
+      if (root.figures) return "Breakdown as counted " + Model.when(root.page.measurement.time, root.page.nowMs)
+      if (root.volume.measured && root.volume.measured.error)
+        return "The count " + Model.when(root.page.measurement.time, root.page.nowMs) + " failed here: this filesystem " + root.volume.measured.error + "."
+      return ""
     }
   }
 
@@ -364,17 +351,12 @@ ColumnLayout {
           text: "Finds the same data in different files and stores it once (bees), while the computer is idle. The amount under it is bees' own running count since it started: an estimate of its work, not of what is saved now, because it starts again with bees and doesn't go down when those files are deleted. \"Measure now\" counts what sharing saves exactly."
         }
       }
+      // Its state and what it has shared, on one line.
       Quiet {
         Layout.fillWidth: true
         wrapMode: Text.Wrap
-        text: root.page ? Model.beesLine(root.page.bees) : ""
+        text: root.page ? [Model.beesLine(root.page.bees), Model.beesTotal(root.page.bees, root.page.nowMs)].filter(function(t) { return t !== "" }).join(", ") : ""
         color: root.beesFailed ? Commons.Color.status.error : Commons.Color.textSecondary
-      }
-      Quiet {
-        visible: text !== ""
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        text: root.page ? Model.beesTotal(root.page.bees, root.page.nowMs) : ""
       }
     }
 
@@ -430,9 +412,11 @@ ColumnLayout {
     onDismissed: root.page.error = ""
   }
 
+  readonly property bool canMeasure: root.btrfs && !!root.page && root.page.measurement.available === true
+
   Flow {
     id: buttons
-    visible: root.actions.length > 0
+    visible: root.actions.length > 0 || root.canMeasure
     Layout.fillWidth: true
     spacing: Style.spacing.md
 
@@ -449,6 +433,17 @@ ColumnLayout {
         busy: !!root.page && root.page.acting === modelData + " " + root.volume.path
         onClicked: root.page.volumeAction(modelData, root.volume, root.disk)
       }
+    }
+
+    // Counts what the files hold against what they take (the breakdown).
+    Button {
+      visible: root.canMeasure
+      focusable: true
+      bordered: true
+      busy: root.measuring
+      text: "Measure now"
+      accessibleName: "Measure now, " + root.name
+      onClicked: root.page.measure(root.volume.path)
     }
   }
 }

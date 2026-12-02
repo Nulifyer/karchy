@@ -252,11 +252,11 @@ function beesLine(bees) {
   // stopped by hand.
   if (!bees.active) return bees.failed ? "Stopped with an error" : bees.waitsForPower ? "Paused: it runs while plugged in" : "Not running"
   if (bees.state === "starting") return "Running: getting ready"
-  if (bees.state === "idle") return "Idle: everything on the disk is checked"
+  if (bees.state === "idle") return "Idle"
   if (bees.state === "scanning") {
     var left = bees.secondsLeft >= 0 ? ", about " + roughly(bees.secondsLeft) + " left" : ""
     if (bees.firstPass) return "Running: first pass " + Math.round(bees.percent) + "%" + left
-    if (bees.backlog >= 0 && bees.backlog <= beesKeepingUp) return "Up to date: it checks new data as it is written"
+    if (bees.backlog >= 0 && bees.backlog <= beesKeepingUp) return "Up to date"
     return "Running: catching up on new data" + left
   }
   return "Running"
@@ -266,9 +266,11 @@ function beesLine(bees) {
 // it started. An estimate of its work, not of what is saved now: the count
 // starts again with bees and never goes down when those files are deleted
 // or rewritten.
+// Said after beesLine on its line: "Idle, about 12.3 GB shared since today
+// at 08:57". The (i) says it is bees' own running count.
 function beesTotal(bees, nowMs) {
   if (!bees || !bees.active || !(bees.dedupBytes > 0)) return ""
-  return "About " + bytes(bees.dedupBytes) + " shared by it since it started" + (bees.since > 0 ? " " + when(bees.since, nowMs) : "")
+  return "about " + bytes(bees.dedupBytes) + " shared" + (bees.since > 0 ? " since " + when(bees.since, nowMs) : "")
 }
 
 // "media" and "truenas" from "//truenas/media".
@@ -533,7 +535,8 @@ function split(disks) {
 // touched has its default: on for what comes back by itself (the package
 // cache, temporary files), off for what is theirs to judge (the Trash,
 // packages). A row with nothing to remove can't be ticked.
-//   { id, title, detail, bytes, size, known, empty, checked, packages }
+//   { id, title, info, bytes, size, known, empty, checked, packages }
+// size is "Empty" (the Trash) or "None" with nothing to remove.
 // known is false until that row's line has arrived.
 var cleanupOrder = ["cache", "temp", "trash", "orphans"]
 var cleanupTitles = { cache: "Package cache", temp: "Temporary files", trash: "Trash", orphans: "Unneeded packages" }
@@ -550,24 +553,18 @@ function cleanupItems(text) {
   return items
 }
 
-function cleanupDetail(id, item) {
-  var count = item ? Number(item.count) || 0 : 0
-  switch (id) {
-    case "cache":
-      return count === 0 ? "Downloaded copies of packages. Nothing here is old: the newest version of each installed package is kept."
-        : plural(count, "downloaded file") + " of older versions and of packages no longer installed. The newest version of each installed package is kept."
-    case "temp":
-      return count === 0 ? "Files apps keep to start and load faster. Nothing to remove right now."
-        : "Files apps keep to start and load faster; they make them again when needed."
-          + (item.inUse && item.inUse.length > 0 ? " What open apps are using stays." : "")
-    case "trash":
-      return count === 0 ? "The Trash is empty."
-        : plural(count, "item") + " you deleted. Emptying the Trash deletes " + (count === 1 ? "it" : "them") + " for good."
-    case "orphans":
-      return count === 0 ? "No packages are left over from something you removed."
-        : plural(count, "package") + " that came with something else and that nothing needs any more."
-  }
-  return ""
+// What a row is, read once behind its (i). The Trash needs none.
+var cleanupInfo = {
+  cache: "Downloaded copies of older package versions and of packages no longer installed. The newest version of each installed package is kept.",
+  temp: "Files apps keep to start and load faster; they make them again when needed. What open apps are using stays.",
+  orphans: "Packages that came with something else and that nothing needs any more. They are listed by name before anything is removed."
+}
+
+// The size, or a word for nothing to remove.
+function cleanupSize(id, item) {
+  if (!item) return ""
+  if ((Number(item.count) || 0) === 0) return id === "trash" ? "Empty" : "None"
+  return bytes(Number(item.bytes) || 0)
 }
 
 function cleanupRows(items, picked) {
@@ -577,8 +574,8 @@ function cleanupRows(items, picked) {
     var empty = !item || (Number(item.count) || 0) === 0
     var choice = picked && picked[id] !== undefined ? picked[id] === true : cleanupOnByDefault[id] === true
     return {
-      id: id, title: cleanupTitles[id], detail: item ? cleanupDetail(id, item) : "",
-      bytes: bytesNow, size: item ? bytes(bytesNow) : "", known: !!item, empty: empty,
+      id: id, title: cleanupTitles[id], info: cleanupInfo[id] || "",
+      bytes: bytesNow, size: cleanupSize(id, item), known: !!item, empty: empty,
       checked: !empty && choice, packages: item && Array.isArray(item.packages) ? item.packages : []
     }
   })
@@ -640,8 +637,8 @@ function cleanupOutcome(text) {
 
 // The line under the list of restore points (`karchy-snapshot-list`'s,
 // D-223; null when it may not be asked): what only snapshots hold, when
-// "Measure now" counted it for the system disk (`measured`, with its time),
-// or where that is counted. "" when there are none to speak of.
+// "Measure now" counted it for the system disk (`measured`, with its time).
+// "" when there are none to speak of or nothing was counted.
 function snapshotsLine(list, measured, measuredAt, nowMs) {
   if (!Array.isArray(list)) return ""
   var points = list.filter(function(s) { return !s || s.type !== "post" }).length
@@ -649,7 +646,7 @@ function snapshotsLine(list, measured, measuredAt, nowMs) {
   var held = figures(measured)
   if (held && held.snapshots !== null && measuredAt)
     return bytes(held.snapshots) + " is held only by snapshots (measured " + when(measuredAt, nowMs) + ")."
-  return "Measure now, under the system disk, counts the space they hold."
+  return ""
 }
 
 // What `karchy-snapshot-list --json` printed, as the list of restore points

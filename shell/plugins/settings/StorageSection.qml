@@ -711,7 +711,6 @@ ColumnLayout {
       Layout.fillWidth: true
       spacing: Style.spacing.lg
       CheckBox {
-        Layout.fillWidth: true
         bold: true
         text: cleanupRow.row.title
         accessibleName: cleanupRow.row.title + (cleanupRow.row.known ? ", " + cleanupRow.row.size : "")
@@ -719,6 +718,12 @@ ColumnLayout {
         enabled: !cleanupRow.row.empty && !root.cleaning
         onToggled: root.pickCleanup(cleanupRow.row.id, !cleanupRow.row.checked)
       }
+      InfoTip {
+        visible: cleanupRow.row.info !== ""
+        subject: cleanupRow.row.title
+        text: cleanupRow.row.info
+      }
+      Item { Layout.fillWidth: true; implicitHeight: 1 }
       Text {
         textFormat: Text.PlainText
         text: cleanupRow.row.known ? cleanupRow.row.size : "Calculating…"
@@ -727,18 +732,6 @@ ColumnLayout {
         font.pixelSize: Style.font.body
         font.features: { "tnum": 1 }
       }
-    }
-    Text {
-      visible: text !== ""
-      Layout.fillWidth: true
-      Layout.leftMargin: cleanupRow.indent
-      Layout.maximumWidth: Style.space(620)
-      textFormat: Text.PlainText
-      wrapMode: Text.Wrap
-      text: cleanupRow.row.detail
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.bodySmall
     }
 
     // The packages by name, before they can be removed.
@@ -814,7 +807,10 @@ ColumnLayout {
     }
   }
 
-  SettingsHeader { text: "Restore points" }
+  SettingsHeader {
+    text: "Restore points"
+    info: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu. Measure now, under the system disk, counts the space they hold."
+  }
 
   StorageRestorePoints {
     id: restorePoints

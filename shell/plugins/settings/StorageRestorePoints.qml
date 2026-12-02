@@ -164,18 +164,6 @@ ColumnLayout {
     font.features: { "tnum": 1 }
   }
 
-  Text {
-    Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
-    textFormat: Text.PlainText
-    wrapMode: Text.Wrap
-    lineHeight: 1.15
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-    text: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu."
-  }
-
   // The list: date, description, what it was taken for.
   ColumnLayout {
     visible: root.rows.length > 0

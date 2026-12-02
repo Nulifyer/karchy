@@ -107,9 +107,9 @@ eq(M.beesLine(bees({ state: "scanning", firstPass: true, percent: 64, secondsLef
 eq(M.beesLine(bees({ state: "scanning", firstPass: true, percent: 0, secondsLeft: -1 })), "Running: first pass 0%")
 eq(M.beesLine(bees({ state: "scanning", firstPass: false, percent: 95, secondsLeft: 391, backlog: 1400 })), "Running: catching up on new data, about 7 minutes left")
 eq(M.beesLine(bees({ state: "scanning", firstPass: false, percent: 95, secondsLeft: 1, backlog: -1 })), "Running: catching up on new data, about a minute left")
-eq(M.beesLine(bees({ state: "scanning", firstPass: false, percent: 92, secondsLeft: 3, backlog: 1 })), "Up to date: it checks new data as it is written")
+eq(M.beesLine(bees({ state: "scanning", firstPass: false, percent: 92, secondsLeft: 3, backlog: 1 })), "Up to date")
 eq(M.beesLine(bees({ state: "scanning", firstPass: true, percent: 12, secondsLeft: -1, backlog: 226 })), "Running: first pass 12%")
-eq(M.beesLine(bees({})), "Idle: everything on the disk is checked")
+eq(M.beesLine(bees({})), "Idle")
 eq(M.beesLine(bees({ state: "starting" })), "Running: getting ready"); eq(M.beesLine(bees({ state: "unknown" })), "Running")
 eq(M.beesLine(bees({ on: false, active: false, state: "stopped" })), "Off")
 eq(M.beesLine(bees({ active: false, waitsForPower: true, state: "stopped" })), "Paused: it runs while plugged in")
@@ -121,7 +121,7 @@ eq(M.beesLine(bees({ active: false, failed: true, waitsForPower: true, state: "s
 eq(M.beesLine(bees({ on: false, active: false, failed: true, state: "stopped" })), "Off")
 eq(M.beesLine(bees({ lockedOff: true, on: false, active: false })), "Switched off by karchy in this release")
 eq(M.beesLine({ available: false }), ""); eq(M.beesLine(null), "")
-eq(M.beesTotal(bees({ dedupBytes: 12.3 * GB, since: at(2026, 10, 18, 8, 57) / 1000 }), now), "About 12.3 GB shared by it since it started today at 08:57")
+eq(M.beesTotal(bees({ dedupBytes: 12.3 * GB, since: at(2026, 10, 18, 8, 57) / 1000 }), now), "about 12.3 GB shared since today at 08:57")
 eq(M.beesTotal(bees({ dedupBytes: 0 }), now), ""); eq(M.beesTotal(bees({ active: false, dedupBytes: 5 }), now), "")
 
 // Shares.
@@ -271,11 +271,10 @@ eq(M.cleanupArgs(rows), ["trash", "orphans=gtest,lua51"])
 eq(M.cleanupQuestion(rows), "Clean up 782 MB? Everything in the Trash is deleted for good, and 2 packages are removed (gtest, lua51).")
 // Nothing to remove can't be ticked, whatever was ticked before.
 rows = M.cleanupRows({ trash: { id: "trash", bytes: 0, count: 0 }, temp: { id: "temp", bytes: 0, count: 0, inUse: [] } }, { trash: true })
-eq(rows.map(r => r.checked), [false, false, false, false]); eq(rows[2].detail, "The Trash is empty.")
+eq(rows.map(r => r.checked), [false, false, false, false]); eq(rows.map(r => r.size), ["", "None", "Empty", ""])
 eq(M.cleanupLabel(rows), "Clean up"); eq(M.cleanupArgs(rows), [])
-eq(M.cleanupRows({ temp: { id: "temp", bytes: 5, count: 2, inUse: ["mesa_shader_cache"] } }, {})[1].detail,
-  "Files apps keep to start and load faster; they make them again when needed. What open apps are using stays.")
-eq(M.cleanupRows({ trash: { id: "trash", bytes: 5, count: 1 } }, {})[2].detail, "1 item you deleted. Emptying the Trash deletes it for good.")
+// What each row is waits behind its (i); the Trash needs none.
+eq(M.cleanupRows({}, {}).map(r => r.info !== ""), [true, true, false, true])
 // How a clean went: the total freed, the reasons of what failed, and
 // nothing at all for a closed password prompt.
 eq(M.cleanupOutcome("done cache 1132468433\ndone temp 2000000000\n"), { cancelled: false, freed: 3132468433, failures: [], text: "Freed 3.1 GB.", kind: "info" })
@@ -286,7 +285,7 @@ eq(M.cleanupOutcome("cancelled\n"), { cancelled: true, freed: 0, failures: [], t
 // The snapshots' line: how many, and what they hold once it was measured.
 const noon = new Date(2026, 10, 29, 12, 0).getTime(), measuredAt = new Date(2026, 10, 29, 4, 12).getTime() / 1000
 eq(M.snapshotsLine(null, null, null, noon), ""); eq(M.snapshotsLine([], null, null, noon), "")
-eq(M.snapshotsLine([{}, {}, { type: "post" }], null, null, noon), "Measure now, under the system disk, counts the space they hold.")
+eq(M.snapshotsLine([{}, {}, { type: "post" }], null, null, noon), "")
 eq(M.snapshotsLine([{ type: "post" }], null, null, noon), "")
 eq(M.snapshotsLine([{}], { referenced: 9, uncompressed: 9, disk: 9, snapshots: 2.1e9 }, measuredAt, noon),
   "2.1 GB is held only by snapshots (measured today at 04:12).")
