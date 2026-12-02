@@ -310,8 +310,35 @@ eq(points.length, 5); eq(M.restorePointsShown, 5)
 eq(points.map(r => r.date), ["Today 09:05", "Yesterday 21:40", "12 Nov 04:12", "30 Dec 2025", "1 Dec 2025"])
 eq(points.map(r => r.kind), ["Manual", "Apps", "Update", "Package change", "Update"])
 eq(points[0], { number: 52, date: "Today 09:05", description: "Before editing /etc/fstab", kind: "Manual" })
+eq(points[3].description, "Installed htop")
 points = M.restorePointRows(listed.restorePoints, noon, true)
 eq(points.length, 6); eq(points[5].kind, "")
+// snap-pac's description is pacman's command line, cut at 72 characters: it
+// is said in words; what it can't read for sure stays as it was.
+const said = M.packageChangeWords
+eq(said("pacman --color auto -S --noconfirm -- cachyos/claude-code"), "Installed claude-code")
+eq(said("/usr/bin/pacman -S --needed extra/htop extra/btop"), "Installed htop and btop")
+eq(said("pacman -S a b c"), "Installed a, b and c")
+eq(said("pacman -S a b c d e"), "Installed a, b and 3 more")
+eq(said("pacman -Rns --noconfirm firefox"), "Removed firefox")
+eq(said("pacman --remove gimp"), "Removed gimp")
+eq(said("pacman -Syu"), "Updated all packages")
+eq(said("pacman -Syu --noconfirm blender"), "Updated all packages and installed blender")
+eq(said("pacman --sync --sysupgrade --refresh"), "Updated all packages")
+eq(said("pacman -U ./foo-bin-1:1.2.3-1-x86_64.pkg.tar.zst"), "Installed foo-bin")
+eq(said("pacman --config /etc/pacman.conf -S --asdeps -- aur/python-foo"), "Installed python-foo")
+eq(said("pacman -U /home/me/.cache/paru/clone/foo-bin/foo-bin-1.2.3-1-x86_64.pkg.tar.zst").slice(0, 9), "pacman -U")
+// Cut short: the half name at the end is left out.
+const cut = "pacman --color auto -S --noconfirm -- extra/blender extra/krita extra/gi"
+eq(cut.length, 72); eq(said(cut), "Installed blender, krita and more")
+const lone = "pacman --color auto -S --noconfirm -- extra/blender-and-a-very-long-name"
+eq(lone.length, 72); eq(said(lone), lone)
+// Not a package change it can read: as it was.
+eq(said("pacman -Qi htop"), "pacman -Qi htop"); eq(said("pacman -Sc"), "pacman -Sc")
+eq(said("pacman -S -R x"), "pacman -S -R x"); eq(said("pacman"), "pacman")
+eq(said("snapper create"), "snapper create"); eq(said(""), ""); eq(said(null), "")
+// Only a package change's description is read as a command.
+eq(M.restorePointRows([{ number: 9, date: 0, description: "pacman -S x", kind: "manual" }], noon, true)[0].description, "pacman -S x")
 eq(M.restorePointRows(null, noon, true), []); eq(M.restorePointRows([null, { number: 1, date: 0 }], noon, true)[0].date, "")
 // The description as karchy-snapshot-create makes it, and the line that
 // says so while it is typed.

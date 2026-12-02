@@ -690,6 +690,69 @@ function restorePointDate(seconds, nowMs) {
 
 var restorePointKinds = { update: "Update", apps: "Apps", manual: "Manual", "package": "Package change" }
 
+// A package change's description in words. snap-pac describes the restore
+// point it takes before pacman runs by pacman's own command line, cut at 72
+// characters ("pacman --color auto -S --noconfirm -- cachyos/claude-code"):
+// that becomes "Installed claude-code", "Removed htop", "Updated all
+// packages". Anything else, or a command it can't read for sure, stays as it
+// was.
+var pacmanDescriptionLimit = 72
+var pacmanOptionsWithValue = ["--color", "--config", "--dbpath", "-b", "--root", "-r", "--cachedir", "--gpgdir",
+  "--hookdir", "--logfile", "--arch", "--sysroot", "--assume-installed", "--ignore", "--ignoregroup",
+  "--overwrite", "--print-format"]
+function packageChangeWords(text) {
+  var raw = String(text || "")
+  var words = raw.trim().split(/\s+/)
+  if (!/^(\S*\/)?(pacman|paru|yay)$/.test(words[0] || "")) return raw
+  var op = "", upgrade = false, targets = []
+  var onlyTargets = false
+  for (var i = 1; i < words.length; i++) {
+    var w = words[i]
+    if (onlyTargets || w.charAt(0) !== "-") { targets.push(w); continue }
+    if (w === "--") { onlyTargets = true; continue }
+    if (pacmanOptionsWithValue.indexOf(w) !== -1) { i++; continue }
+    if (w.slice(0, 2) === "--") {
+      var long = { "--sync": "S", "--remove": "R", "--upgrade": "U" }[w]
+      if (long) { if (op !== "" && op !== long) return raw; op = long }
+      else if (w === "--sysupgrade") upgrade = true
+      // An operation it doesn't change packages with: as it was.
+      else if (["--database", "--query", "--deptest", "--files"].indexOf(w) !== -1) return raw
+      continue
+    }
+    // A cluster of short options, "-Syu".
+    for (var c = 1; c < w.length; c++) {
+      var letter = w.charAt(c)
+      if ("SRU".indexOf(letter) !== -1) { if (op !== "" && op !== letter) return raw; op = letter }
+      else if ("DQTF".indexOf(letter) !== -1) return raw
+      else if (letter === "u" && op === "S") upgrade = true
+    }
+  }
+  if (op === "") return raw
+  // snap-pac cut the line short: its last word may be half a name.
+  var cut = raw.length >= pacmanDescriptionLimit
+  if (cut) targets.pop()
+  var names = targets.map(function(t) {
+    var name = t.slice(t.lastIndexOf("/") + 1)
+    // A package file: its name without the version, release and architecture.
+    return op === "U" ? name.replace(/-[^-]+-[^-]+-[^-]+\.pkg\.tar(\.[a-z0-9]+)?$/, "") : name
+  }).filter(function(n) { return n !== "" })
+  // "a", "a and b", "a, b and c", "a, b and 3 more"; "a, b and more" where
+  // the line was cut.
+  var list = function(verb) {
+    if (names.length === 0) return ""
+    var items = cut ? names.slice(0, 2).concat(["more"])
+      : names.length > 3 ? names.slice(0, 2).concat([(names.length - 2) + " more"]) : names
+    var last = items[items.length - 1]
+    return verb + " " + (items.length === 1 ? last : items.slice(0, -1).join(", ") + " and " + last)
+  }
+  if (op === "S" && upgrade) {
+    var also = list("installed")
+    return "Updated all packages" + (also !== "" ? " and " + also : "")
+  }
+  var said = list(op === "R" ? "Removed" : "Installed")
+  return said !== "" ? said : raw
+}
+
 // The list's rows, newest first: { number, date, description, kind }. All of
 // them when `all`, else the newest `restorePointsShown`.
 var restorePointsShown = 5
@@ -697,7 +760,8 @@ function restorePointRows(points, nowMs, all) {
   if (!Array.isArray(points)) return []
   var rows = points.filter(function(p) { return p && typeof p === "object" }).map(function(p) {
     return { number: Number(p.number), date: restorePointDate(p.date, nowMs),
-      description: String(p.description || ""), kind: restorePointKinds[p.kind] || "" }
+      description: p.kind === "package" ? packageChangeWords(p.description) : String(p.description || ""),
+      kind: restorePointKinds[p.kind] || "" }
   })
   return all ? rows : rows.slice(0, restorePointsShown)
 }
@@ -745,6 +809,7 @@ if (typeof module !== "undefined") {
     cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome, snapshotsLine: snapshotsLine,
     restorePoints: restorePoints, restorePointName: restorePointName, restorePointHint: restorePointHint,
     restorePointDate: restorePointDate, restorePointRows: restorePointRows, restorePointsShown: restorePointsShown,
-    restorePointRefusal: restorePointRefusal, restorePointOutcome: restorePointOutcome
+    restorePointRefusal: restorePointRefusal, restorePointOutcome: restorePointOutcome,
+    packageChangeWords: packageChangeWords
   }
 }
