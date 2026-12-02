@@ -20,6 +20,17 @@ ShellRoot {
   function hide(id) {}
   function summon(id, payload) { console.log("RENDER summon", id, payload); return true }
   function serviceFor(id) { return null }
+  // The made-up home's shell.json as it is on disk (the real shell merges it
+  // over karchy's defaults; pages fall back to those themselves).
+  property var shellConfig: {
+    try { return JSON.parse(shellJson.text() || "{}") } catch (e) { return {} }
+  }
+  FileView {
+    id: shellJson
+    path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/karchy/shell.json"
+    blockLoading: true
+    printErrors: false
+  }
 
   property var shots: (Quickshell.env("RENDER_SHOTS") || "").split("\n").filter(function(s) { return s !== "" })
   property int at: -1

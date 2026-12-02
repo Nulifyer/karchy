@@ -61,7 +61,7 @@ const finds = {
   "Settings › Network": ["network", "wifi", "vpn", "dns"],
   "Settings › Input": ["mouse", "touchpad", "input config", "input"],
   "Settings › Notifications": ["notifications", "do not disturb"],
-  "Settings › Appearance": ["appearance", "workspace layout", "bar style"],
+  "Settings › Appearance": ["appearance", "workspace layout", "bar style", "bar size", "taskbar"],
   "Settings › Fonts": ["font", "fonts", "text size"],
   "Settings › Default apps": ["default apps", "default browser"],
   "Updates › Firmware": ["firmware", "fwupd", "bios", "update firmware"],

@@ -22,6 +22,17 @@ ColumnLayout {
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
 
+  // The bar's settings as the shell has them (shell.json over karchy's
+  // defaults), so a change made on the bar itself shows here too. A
+  // background from before there were three says transparent instead.
+  function barValue(key, fallback) {
+    var shell = root.settings ? root.settings.shell : null
+    var bar = shell && shell.shellConfig && shell.shellConfig.bar ? shell.shellConfig.bar : null
+    if (!bar) return fallback
+    if (key === "background" && !bar.background && bar.transparent === true) return "none"
+    return bar[key] ? String(bar[key]) : fallback
+  }
+
   function run(command) {
     actionProc.command = ["bash", "-c", command]
     actionProc.running = true
@@ -84,7 +95,7 @@ ColumnLayout {
   }
 
   // Grouped as Windows' Personalization pages: the theme and background, then
-  // the bar and the windows, then the lock screen.
+  // the bar, then the windows, then the lock screen.
   Section {
     title: "Theme"
 
@@ -123,8 +134,10 @@ ColumnLayout {
     }
   }
 
+  // The bar, as Windows' Taskbar settings: one setting for every display's
+  // bar, each set through `karchy bar`, which the bar on screen follows.
   Section {
-    title: "Desktop"
+    title: "Bar"
 
     GridLayout {
       Layout.fillWidth: true
@@ -132,7 +145,29 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Bar" }
+      SettingsLabel { text: "Position" }
+      ButtonGroup {
+        options: [
+          { value: "top", label: "Top" },
+          { value: "bottom", label: "Bottom" },
+          { value: "left", label: "Left" },
+          { value: "right", label: "Right" }
+        ]
+        value: root.barValue("position", "top")
+        onChanged: function(value) { root.run("karchy-bar position " + value) }
+      }
+
+      SettingsLabel { text: "Size" }
+      ButtonGroup {
+        options: [
+          { value: "small", label: "Small" },
+          { value: "large", label: "Large" }
+        ]
+        value: root.barValue("size", "small")
+        onChanged: function(value) { root.run("karchy-bar size " + value) }
+      }
+
+      SettingsLabel { text: "Style" }
       Row {
         spacing: Style.spacing.md
 
@@ -143,17 +178,38 @@ ColumnLayout {
             { value: "floating", label: "Floating" },
             { value: "docked", label: "Docked" }
           ]
-          value: root.settings && root.settings.shell && root.settings.shell.bar && root.settings.shell.bar.barStyle
-            ? root.settings.shell.bar.barStyle : "auto"
+          value: root.barValue("style", "auto")
           onChanged: function(value) { root.run("karchy-bar style " + value) }
         }
 
         InfoTip {
           anchors.verticalCenter: parent.verticalCenter
-          subject: "Bar"
+          subject: "Style"
           text: "Auto docks the bar while a window is maximized."
         }
       }
+
+      SettingsLabel { text: "Background" }
+      ButtonGroup {
+        options: [
+          { value: "none", label: "Clear" },
+          { value: "glassy", label: "Glassy" },
+          { value: "opaque", label: "Opaque" }
+        ]
+        value: root.barValue("background", "opaque")
+        onChanged: function(value) { root.run("karchy-bar background " + value) }
+      }
+    }
+  }
+
+  Section {
+    title: "Desktop"
+
+    GridLayout {
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
 
       SettingsLabel { text: "Workspace layout" }
       Row {
