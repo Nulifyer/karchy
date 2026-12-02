@@ -176,4 +176,21 @@ if ! ddcutil --bus "$bus" --skip-ddc-checks --noverify setvcp 10 "$raw_target" >
   exit 1
 fi
 
+# A monitor keeps a level set over DDC through being switched off only once it
+# saves its settings: some do that by themselves, others (LG's 38GL950G) only
+# when told (MCCS "Save Current Settings"). Told once the level has rested for
+# 3 seconds, not at every step of a slider or key, since each save writes the
+# monitor's memory. Detached, so the panel that set the level isn't held up;
+# only the newest change's save runs.
+save_stamp="$cache_dir/$cache_name.save"
+save_token="$$.$(date +%s%N)"
+if mkdir -p "$cache_dir" 2>/dev/null && printf '%s\n' "$save_token" >"$save_stamp" 2>/dev/null; then
+  setsid -f bash -c '
+    sleep 3
+    [[ $(cat "$1" 2>/dev/null) == "$2" ]] || exit 0
+    rm -f "$1"
+    ddcutil --bus "$3" --skip-ddc-checks scs
+  ' _ "$save_stamp" "$save_token" "$bus" </dev/null >/dev/null 2>&1
+fi
+
 printf '%s\n' "$target"
