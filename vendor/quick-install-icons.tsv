@@ -1,6 +1,7 @@
 # The icons Quick install keeps for apps the icon theme (Papirus) lacks: tools/quick-install-icons
 # makes default/karchy/quick-install-icons/<id>.png from each source (D-70, docs/maintenance.md item 9).
 # columns: app id, style (icon, mark, plate, mark-left, plate-left), source (appstream:<package>/<file> or a URL), what it is
+brave-origin	icon	https://raw.githubusercontent.com/brave/brave-core/master/app/theme/brave_origin/linux/product_logo_256.png	the icon brave-origin-bin installs (brave-origin), from brave-core; Papirus has only Brave's
 floorp	icon	https://aur.archlinux.org/cgit/aur.git/plain/floorp.png?h=floorp-bin	1024x1024 PNG the floorp-bin PKGBUILD installs as hicolor 256/512 icon (same as the release's default*.png); upstream repo has no standalone
 halloy	icon	appstream:halloy/org.squidowl.halloy.jxl	the icon its desktop entry names (org.squidowl.halloy)
 neomutt	mark	https://raw.githubusercontent.com/neomutt/neomutt/main/data/logo/neomutt.svg	official NeoMutt logo mark
@@ -10,7 +11,7 @@ calligra	icon	appstream:calligra/org.kde.calligra.words.jxl	the icon of Calligra
 errands	icon	appstream:errands/io.github.mrvladus.List.jxl	the icon its desktop entry names (io.github.mrvladus.List)
 graphs	icon	appstream:graphs/se.sjoerd.Graphs.jxl	the icon its desktop entry names (se.sjoerd.Graphs)
 newsflash	icon	appstream:newsflash/io.gitlab.news_flash.NewsFlash.jxl	the icon its desktop entry names (io.gitlab.news_flash.NewsFlash)
-omawrite	icon	https://raw.githubusercontent.com/omacom/omawrite/master/pkgbuild/omawrite.svg	icon the omawrite package installs (hicolor/scalable/apps/omawrite.svg)
+omawrite	icon	https://raw.githubusercontent.com/omacom/omawrite/v0.7.9/pkgbuild/omawrite.svg	the icon its [omarchy] package installs, at the release it is built from
 pandoc	mark	https://pandoc.org/pandoc-icon.svg	Pandoc icon by Albert Krewinkel, the site's favicon; pandoc has no other mark
 planify	icon	appstream:planify/io.github.alainm23.planify.jxl	the icon its desktop entry names (io.github.alainm23.planify)
 sagemath	icon	https://raw.githubusercontent.com/sagemath/sage/develop/src/sage/ext_data/notebook-ipython/logo.svg	Sage logo mark sage installs as its Jupyter kernel logo
@@ -159,10 +160,10 @@ resilio-sync	icon	https://www.resilio.com/images/sync-appicon-blue-bg.svg	Resili
 tailscale	plate	https://raw.githubusercontent.com/tailscale/tailscale/main/client/web/src/assets/icons/tailscale-icon.svg	Tailscale nine-dot mark; black, with gray dots done by opacity, 26x26 viewBox. Needs tinting on dark.
 clairvoyant	icon	appstream:clairvoyant/com.cassidyjames.clairvoyant.jxl	the icon its desktop entry names (com.cassidyjames.clairvoyant)
 clapgrep	icon	appstream:clapgrep/de.leopoldluley.Clapgrep.jxl	the icon its desktop entry names (de.leopoldluley.Clapgrep)
-disktree	icon	https://raw.githubusercontent.com/tobi/disktree/main/assets/disktree.svg	Icon installed by the package.
+disktree	icon	https://raw.githubusercontent.com/tobi/disktree/v0.11.0/assets/disktree.svg	the icon its [omarchy] package installs, at the release it is built from
 elastic	icon	appstream:elastic/app.drey.Elastic.jxl	the icon its desktop entry names (app.drey.Elastic)
 nushell	mark	https://raw.githubusercontent.com/nushell/nushell.github.io/main/.vuepress/public/icon.png	Nushell site icon, 240x240 PNG; no SVG published. Other variants: nushell/nushell assets/icons/nushell-original.png (200px, no alpha).
-omacalc	icon	https://raw.githubusercontent.com/omacom-io/omacalc/master/pkgbuild/omacalc.svg	Icon installed by the package.
+omacalc	icon	https://raw.githubusercontent.com/omacom-io/omacalc/v0.4.2/pkgbuild/omacalc.svg	the icon its [omarchy] package installs, at the release it is built from
 railway	icon	appstream:railway/de.schmidhuberj.DieBahn.jxl	the icon its desktop entry names (de.schmidhuberj.DieBahn)
 resources	icon	appstream:resources/org.gnome.Resources.jxl	the icon its desktop entry names (org.gnome.Resources)
 rofi	icon	https://raw.githubusercontent.com/davatorium/rofi/next/data/rofi.svg	Icon installed by the package.

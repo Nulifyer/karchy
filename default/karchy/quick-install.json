@@ -513,7 +513,7 @@
       "group": "everyday",
       "description": "Brave without its rewards, wallet, VPN and AI extras; karchy's default web browser",
       "kind": "window",
-      "icon": "brave",
+      "icon": "",
       "packages": [
         "brave-origin-bin"
       ],
