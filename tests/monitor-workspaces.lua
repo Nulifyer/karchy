@@ -26,7 +26,7 @@ end
 
 -- ---- the stand-in
 
-local monitors, workspaces, handlers, focused
+local monitors, workspaces, handlers, focused, default_monitor
 
 local function monitor_of(name)
   for _, monitor in ipairs(monitors) do
@@ -85,6 +85,11 @@ hl = {
     table.insert(handlers[name], fn)
   end,
   timer = function(fn) fn() end,
+  config = function(config)
+    if config.cursor and config.cursor.default_monitor then
+      default_monitor = config.cursor.default_monitor
+    end
+  end,
   dsp = {
     workspace = {
       change_id = function(args) return { "change_id", args } end,
@@ -196,6 +201,18 @@ focused = monitors[1]
 load(MAIN, "hyprland.start")
 check("the session starts on the main display: " .. focused.name, focused.name == "DP-3")
 check("and its first workspace is 1: " .. held("DP-3"), held("DP-3") == "1:0")
+
+-- ---- the pointer starts on the main display: Hyprland reads
+-- cursor.default_monitor while the monitors connect, before hyprland.start
+
+write("monitor-workspaces", BLOCKS)
+default_monitor = nil
+load(nil, "config.reloaded")
+check("without a choice the pointer starts where 1-10 are: " .. tostring(default_monitor),
+  default_monitor == "desc:LG Electronics LG HDR WQHD 0x000691FD")
+load(MAIN, "config.reloaded")
+check("the pointer starts on the chosen main display: " .. tostring(default_monitor),
+  default_monitor == "desc:" .. MAIN)
 
 -- ---- a main display that isn't plugged in changes nothing
 

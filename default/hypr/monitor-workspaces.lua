@@ -37,8 +37,19 @@ local M = { slots = SLOTS }
 -- is forgotten with the reload.
 M.main = nil
 
+-- The pointer starts on the main display. Hyprland puts it on the first monitor
+-- it finds, which focus then follows, unless cursor.default_monitor names
+-- another; it reads that while the monitors connect, before hyprland.start, so
+-- it is set while the config loads.
+local function start_pointer_on(identity)
+  if identity and hl.config then
+    hl.config({ cursor = { default_monitor = "desc:" .. identity } })
+  end
+end
+
 function M.set_main(identity)
   M.main = identity ~= "" and identity or nil
+  start_pointer_on(M.main)
 end
 
 -- Identity -> block, kept across sessions.
@@ -68,6 +79,13 @@ local function load_blocks()
 end
 
 load_blocks()
+
+-- Without a choice in Settings, the display that held workspaces 1-10 last.
+for identity, block in pairs(blocks) do
+  if block == 0 then
+    start_pointer_on(identity)
+  end
+end
 
 -- Workspace id -> where it came from, { id, identity }, for each workspace that
 -- joined another monitor's block while its own monitor was unplugged. Kept in a
