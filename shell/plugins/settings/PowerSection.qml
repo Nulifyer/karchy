@@ -724,20 +724,6 @@ ColumnLayout {
       parse: function(text) { return root.parsePercent(text, "") }
     }
 
-    // Power saver from the first warning until the charger goes in, or until
-    // another mode is picked by hand: karchy's default.
-    // On or off, so a switch, as GNOME's Automatic Power Saver is.
-    SettingRow {
-      visible: root.profiles.indexOf("power-saver") !== -1
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Automatic Power saver"
-      info: "Power saver turns on at the low battery warning, until the charger goes in or you pick another power mode."
-      enabled: root.values["battery.saver"] !== undefined
-      checked: root.values["battery.saver"] === "on"
-      busy: setProc.running && setProc.command.length > 2 && setProc.command[2] === "battery.saver"
-      onToggled: root.set("battery.saver", checked ? "off" : "on")
-    }
-
     // UPower's last resort for a laptop nobody plugs in: always under the
     // last warning, so the warnings come first.
     SettingsLabel { text: "Critical battery level" }
@@ -753,6 +739,20 @@ ColumnLayout {
 
     SettingsLabel { text: "Critical battery action" }
     PowerChoice { page: root; setting: "criticalBattery.action"; choices: root.criticalChoices; nameFor: root.criticalName }
+
+    // Power saver from the first warning until the charger goes in, or until
+    // another mode is picked by hand: karchy's default.
+    // On or off, so a switch, as GNOME's Automatic Power Saver is.
+    SettingRow {
+      visible: root.profiles.indexOf("power-saver") !== -1
+      Layout.columnSpan: root.wide ? 2 : 1
+      label: "Automatic Power saver"
+      info: "Power saver turns on at the low battery warning, until the charger goes in or you pick another power mode."
+      enabled: root.values["battery.saver"] !== undefined
+      checked: root.values["battery.saver"] === "on"
+      busy: setProc.running && setProc.command.length > 2 && setProc.command[2] === "battery.saver"
+      onToggled: root.set("battery.saver", checked ? "off" : "on")
+    }
   }
 
   GroupError { group: "battery" }
