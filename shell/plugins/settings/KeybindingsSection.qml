@@ -271,56 +271,6 @@ ColumnLayout {
     conflictProc.running = true
   }
 
-  // The key capture: an item that holds the keyboard while keys are wanted.
-  // The inhibitor asks Hyprland to hand over its own shortcuts (Super+T
-  // arrives here instead of running); it ends with the focus, the window or
-  // the shell, so nothing can stay captured.
-  Item {
-    id: catcher
-    width: 0
-    height: 0
-    // No room of its own in the page's column: without this the gap after it
-    // put this page's title lower than every other page's.
-    Layout.bottomMargin: -root.spacing
-    focus: false
-    // It sits at the top of the page; what is being changed is elsewhere
-    // (Settings.revealFocused).
-    function revealItem() { return null }
-    onActiveFocusChanged: if (!activeFocus && root.capture !== "" && !root.confirming) {
-      if (root.capture === "record") root.recording = root.recordedKeys !== ""
-      root.endCapture(false)
-    }
-    Keys.priority: Keys.BeforeItem
-    Keys.onPressed: function(event) {
-      event.accepted = true
-      if (event.isAutoRepeat) return
-      if (Model.isPlain(event.key, event.modifiers, "escape")) {
-        if (root.capture === "record") root.stopRecording()
-        else if (root.capturedKeys !== "") { root.capturedKeys = ""; root.capturedLabels = []; root.captureConflicts = [] }
-        else root.endCapture(true)
-        return
-      }
-      if (root.capture !== "record" && Model.isPlain(event.key, event.modifiers, "enter")) {
-        root.acceptCapture()
-        return
-      }
-      var pressed = Model.captureKeys(event.key, event.modifiers, event.nativeScanCode)
-      root.pendingMods = pressed.mods
-      if (!pressed.complete) return
-      if (root.capture === "record") {
-        root.recordedKeys = pressed.keys
-        root.recordedLabels = Model.roughLabels(pressed.keys)
-        root.recordedIds = null
-      } else {
-        root.capturedKeys = pressed.keys
-        root.capturedLabels = Model.roughLabels(pressed.keys)
-        root.captureConflicts = []
-      }
-      root.lookUp(pressed.keys)
-    }
-    Keys.onReleased: function(event) { event.accepted = true; root.pendingMods = [] }
-  }
-
   ShortcutInhibitor {
     window: root.QsWindow.window
     enabled: catcher.activeFocus && root.capture !== ""
@@ -826,5 +776,52 @@ ColumnLayout {
       "Go back to karchy's keybindings? " + (root.listing.changes === 1 ? "The one change" : "All " + root.listing.changes + " changes")
         + " made here are forgotten, your own added bindings included. Your bindings.lua is not touched.",
       "Reset all", function() { root.run(["reset", "--all"]) })
+  }
+
+  // The key capture: an item that holds the keyboard while keys are wanted.
+  // The inhibitor asks Hyprland to hand over its own shortcuts (Super+T
+  // arrives here instead of running); it ends with the focus, the window or
+  // the shell, so nothing can stay captured.
+  Item {
+    id: catcher
+    width: 0
+    height: 0
+    focus: false
+    // The page's last item, so it adds no gap above the title; what is being
+    // changed is elsewhere (Settings.revealFocused).
+    function revealItem() { return null }
+    onActiveFocusChanged: if (!activeFocus && root.capture !== "" && !root.confirming) {
+      if (root.capture === "record") root.recording = root.recordedKeys !== ""
+      root.endCapture(false)
+    }
+    Keys.priority: Keys.BeforeItem
+    Keys.onPressed: function(event) {
+      event.accepted = true
+      if (event.isAutoRepeat) return
+      if (Model.isPlain(event.key, event.modifiers, "escape")) {
+        if (root.capture === "record") root.stopRecording()
+        else if (root.capturedKeys !== "") { root.capturedKeys = ""; root.capturedLabels = []; root.captureConflicts = [] }
+        else root.endCapture(true)
+        return
+      }
+      if (root.capture !== "record" && Model.isPlain(event.key, event.modifiers, "enter")) {
+        root.acceptCapture()
+        return
+      }
+      var pressed = Model.captureKeys(event.key, event.modifiers, event.nativeScanCode)
+      root.pendingMods = pressed.mods
+      if (!pressed.complete) return
+      if (root.capture === "record") {
+        root.recordedKeys = pressed.keys
+        root.recordedLabels = Model.roughLabels(pressed.keys)
+        root.recordedIds = null
+      } else {
+        root.capturedKeys = pressed.keys
+        root.capturedLabels = Model.roughLabels(pressed.keys)
+        root.captureConflicts = []
+      }
+      root.lookUp(pressed.keys)
+    }
+    Keys.onReleased: function(event) { event.accepted = true; root.pendingMods = [] }
   }
 }
