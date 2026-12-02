@@ -486,7 +486,7 @@
   },
   "prompts.confirmPassword": "Confirm the password",
   "prompts.newPassword": "Choose a password",
-  "prompts.passwordsDiffer": "The passwords don't match. Type it again.",
+  "prompts.passwordsDiffer": "The passwords don't match.",
   "power.battery": "Battery",
   "power.batterySize": "Battery size",
   "power.batteryState": "Battery state",

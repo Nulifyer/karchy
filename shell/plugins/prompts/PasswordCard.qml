@@ -200,15 +200,6 @@ BorderSurface {
         onAccepted: root.submit()
       }
 
-      CheckBox {
-        visible: !!root.req && root.req.choice !== null
-        Layout.fillWidth: true
-        text: root.req && root.req.choice ? root.req.choice.label : ""
-        checked: root.choice
-        enabled: !root.busy
-        onToggled: root.choice = !root.choice
-      }
-
       // Stays until the program asks again or the person types.
       Text {
         visible: root.problem !== ""
@@ -221,6 +212,15 @@ BorderSurface {
         wrapMode: Text.Wrap
         Accessible.role: Accessible.AlertMessage
         Accessible.name: text
+      }
+
+      CheckBox {
+        visible: !!root.req && root.req.choice !== null
+        Layout.fillWidth: true
+        text: root.req && root.req.choice ? root.req.choice.label : ""
+        checked: root.choice
+        enabled: !root.busy
+        onToggled: root.choice = !root.choice
       }
 
       Item {
