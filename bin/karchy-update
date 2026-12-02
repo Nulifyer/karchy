@@ -155,8 +155,8 @@ run_migrations() {
 }
 notify_failed_migrations() {
   ((${#failed_migrations[@]} > 0)) || return 0
-  karchy-notification-send -u critical -g update "An update step failed" \
-    "${#failed_migrations[@]} karchy migration(s) failed and will run again at the next update." || true
+  karchy-notification-send -u critical -g update "$(karchy-i18n update.migrationsFailedTitle)" \
+    "$(karchy-i18n --count "${#failed_migrations[@]}" update.migrationsFailed "${#failed_migrations[@]}")" || true
 }
 
 # Names the step that failed, since an early one may print nothing itself,
@@ -904,8 +904,8 @@ if ((${#pacnew[@]} > 0)); then
   else
     note "Review them with: DIFFPROG='diff -u' pacdiff -s"
   fi
-  karchy-notification-send -g config "Config files to review" \
-    "${#pacnew[@]} updated config file(s) are waiting beside your changed ones. Run: pacdiff -s" {inhibit_fd}>&- || true
+  karchy-notification-send -g config "$(karchy-i18n update.pacnewTitle)" \
+    "$(karchy-i18n --count "${#pacnew[@]}" update.pacnew "${#pacnew[@]}")" {inhibit_fd}>&- || true
 else
   good "No config files to review"
 fi

@@ -470,6 +470,16 @@
   "update.continue": "Continue with update?",
   "update.hyprlandReboot": "Hyprland has been updated. Restart?",
   "update.kernelReboot": "Linux kernel has been updated. Restart?",
+  "update.migrationsFailed": {
+    "one": "%1 migration failed. It runs again at the next update.",
+    "other": "%1 migrations failed. They run again at the next update."
+  },
+  "update.migrationsFailedTitle": "An update step failed",
+  "update.pacnew": {
+    "one": "%1 updated config file waits beside yours. Run: pacdiff -s",
+    "other": "%1 updated config files wait beside yours. Run: pacdiff -s"
+  },
+  "update.pacnewTitle": "Config files to review",
   "update.ready": "Ready to update?",
   "update.rebootRequired": "Updates need a restart. Ready?",
   "update.removeOrphans": {
