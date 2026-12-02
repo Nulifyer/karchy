@@ -130,6 +130,16 @@ ColumnLayout {
   PageHeader {
     title: "Sound"
     explanation: "The sound panel on the bar changes the same devices and levels. A profile is what a sound card does as a whole: a headset's high-quality playback or its call mode with the microphone, analog or HDMI. What you choose is remembered for each device."
+
+    // What to do when sound stops working, as the menu's Reload › Audio does:
+    // for the whole page, so at its top.
+    Button {
+      focusable: true
+      bordered: true
+      text: "Restart audio…"
+      tooltipText: "Starts the sound system again when a device or an app has gone silent"
+      onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-restart-audio"])
+    }
   }
 
   InlineMessage {
@@ -142,8 +152,23 @@ ColumnLayout {
 
   // ------------------------------------------------------------------ output
 
+  // Test sound at the end of the heading, for the output in use.
   Section {
     title: "Output"
+    trailing: Button {
+      id: testButton
+      visible: root.status.canTest === true
+      focusable: true
+      bordered: true
+      text: "Test sound"
+      tooltipText: "Says \"front left\" and \"front right\" from each speaker"
+      busy: testProc.running
+      enabled: AudioControl.hasOutput
+      onClicked: {
+        root.error = ""
+        testProc.running = true
+      }
+    }
 
     Text {
       visible: !root.sink
@@ -203,22 +228,6 @@ ColumnLayout {
         value: root.outputPart ? root.outputPart.port : ""
         options: root.choices(root.outputPart ? root.outputPart.ports : [])
         onChanged: function(value) { root.run(["port", "output", value]) }
-      }
-
-      Item { visible: testButton.visible && root.wide; Layout.preferredWidth: Style.spacing.formLabelWidth }
-      Button {
-        id: testButton
-        visible: root.status.canTest === true
-        focusable: true
-        bordered: true
-        text: "Test sound"
-        tooltipText: "Says \"front left\" and \"front right\" from each speaker"
-        busy: testProc.running
-        enabled: AudioControl.hasOutput
-        onClicked: {
-          root.error = ""
-          testProc.running = true
-        }
       }
     }
   }
@@ -328,17 +337,6 @@ ColumnLayout {
     }
   }
 
-  // What to do when sound stops working, as the menu's Reload › Audio does.
-  Section {
-    Button {
-      focusable: true
-      bordered: true
-      text: "Restart audio…"
-      tooltipText: "Starts the sound system again when a device or an app has gone silent"
-      onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-restart-audio"])
-    }
-  }
-
   // -------------------------------------------------------------- components
 
   // The device in use: a choice among several, or its name when it is the
@@ -398,19 +396,10 @@ ColumnLayout {
       opacity: control.muted || !control.enabled ? 0.5 : 1
       maximum: control.maximum
       value: control.volume
+      valueText: control.muted ? "Muted" : root.percent(control.volume)
       onMoved: function(v) { control.volumeSet(v) }
       onReleased: function(v) { control.volumeSet(v) }
       onRightClicked: control.muteToggled()
-    }
-
-    Text {
-      textFormat: Text.PlainText
-      text: control.muted ? "Muted" : root.percent(control.volume)
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      font.features: { "tnum": 1 }
-      Layout.preferredWidth: Style.space(52)
     }
 
     Text {
