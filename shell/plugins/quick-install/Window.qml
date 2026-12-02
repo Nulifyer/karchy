@@ -3,6 +3,7 @@ import Quickshell.Hyprland
 import Quickshell.Io
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
@@ -23,11 +24,14 @@ import "Search.js" as Search
 // window to read the status again when it is done (`karchy-shell -q
 // karchy.quick-install refresh`), and so does the terminal closing.
 //
-// Layout: a sidebar of categories with counts, All and Installed first;
-// then the search field, the list and the keys. A category lists its apps
-// under headings that say what they are for (D-158: "Coding agents", "Chat
-// apps"), by name under each; All and Installed use the categories' names;
-// search results are ranked and have none. The heading of the rows in view
+// Layout: a sidebar of categories with counts, Popular, All and Installed
+// first; then the search field, the list and the keys. The window opens on
+// Popular (D-239): each category's most popular apps and a row that shows
+// all of it. A category lists its apps under headings that say what they
+// are for (D-158: "Coding agents", "Chat apps"), most popular first under
+// each (D-237); All and Installed use the categories' names; search results
+// are ranked and have none. While searching, the sidebar counts the results
+// in each part and a click narrows them to it (D-239). The heading of the rows in view
 // stays at the top of the list. The focused row opens in place to say what
 // it installs and from where, its size, what else it sets up, and Remove for
 // an installed app, confirmed with Cancel focused.
@@ -85,8 +89,11 @@ Item {
   // `karchy-quick-install status` gave no answer: nothing is shown as
   // installed, and the header says so.
   property bool statusFailed: false
-  property string category: "all"
+  property string category: "popular"
   property string query: ""
+  // While searching, the part of the list the results are narrowed to: all
+  // of it, Installed or a category (D-239). Each new search starts at all.
+  property string searchIn: "all"
   property string currentId: ""
   // id -> `karchy-quick-install info` answer, or "loading".
   property var infos: ({})
@@ -160,11 +167,20 @@ Item {
     && frame.focusedItem.standsForRow !== true
   readonly property bool spacePicks: searchFocused ? !searching || browsing : !spaceOnButton
   readonly property var categoryRows: Model.categories(catalog, installed)
+  // The part of the list in view: the category, or what a search is
+  // narrowed to.
+  readonly property string part: searching ? searchIn : category
+  readonly property var found: searching ? Search.search(apps, query, catalog) : []
+  readonly property var searchCounts: Model.searchCounts(found, installed)
   // Each row is { app, positions, section }. A category lists its apps under
   // headings that say what they are for (D-158); All, Installed and Picked
-  // under the categories' names; search results are ranked, so they have none.
+  // under the categories' names; search results are ranked, so they have
+  // none, and start with the categories and headings named by the search
+  // and what karchy already has (D-239). A row that isn't an app has
+  // `app.link` (Model.linkApp).
   readonly property var results: searching
-    ? Search.search(apps, query).map(function(r) { return { app: r.app, positions: r.positions, section: "" } })
+    ? Model.searchRows(catalog, found, Search.places(catalog, query), Search.search(catalog.builtIn || [], query, catalog, true),
+        searchIn, installed)
     : Model.rows(catalog, apps, category, installed, category === "picked" ? root.selected : null)
   readonly property var sectionCounts: Model.sectionCounts(results)
   readonly property int currentIndex: {
@@ -208,8 +224,8 @@ Item {
       searchField.text = ""
     }
     if (payload.query !== undefined && String(payload.query) !== "") {
-      root.category = "all"
       searchField.text = String(payload.query)
+      root.searchIn = "all"
     }
     root.currentId = ""
     root.pickFirst()
@@ -234,7 +250,7 @@ Item {
   }
 
   function knownCategory(id) {
-    if (id === "all" || id === "installed" || id === "picked") return true
+    if (id === "popular" || id === "all" || id === "installed" || id === "picked") return true
     var cats = root.catalog.categories || []
     for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return true
     return false
@@ -295,7 +311,7 @@ Item {
   }
 
   function toggleSelected(app) {
-    if (!app || root.applying || app.required) return
+    if (!app || app.link || root.applying || app.required) return
     var next = Object.assign({}, root.selected)
     if (next[app.id]) delete next[app.id]
     else next[app.id] = true
@@ -388,20 +404,46 @@ Item {
     root.currentId = list[i].app.id
   }
 
+  // A category from the sidebar. While searching it narrows the results to
+  // that part (D-239), and Popular, which a search has no part of, ends the
+  // search; otherwise it is the list.
   function setCategory(id) {
-    root.category = id
     root.browsing = false
-    searchField.text = ""
     root.currentId = ""
+    if (root.searching && id !== "popular" && id !== "picked") {
+      root.searchIn = id
+    } else {
+      root.category = id
+      searchField.text = ""
+    }
     root.pickFirst()
   }
 
   function stepCategory(dy) {
     var rows = root.categoryRows
     var i = 0
-    for (var j = 0; j < rows.length; j++) if (rows[j].id === root.category) i = j
+    for (var j = 0; j < rows.length; j++) if (rows[j].id === root.part) i = j
     i = Math.max(0, Math.min(rows.length - 1, i + dy))
+    // A search skips Popular, which would end it.
+    if (root.searching && rows[i].id === "popular") i = Math.min(rows.length - 1, i + 1)
     root.setCategory(rows[i].id)
+  }
+
+  // A row that isn't an app (D-239): a category or heading goes there, the
+  // last row of a category in Popular shows all of it, and what karchy
+  // already has opens.
+  function follow(app) {
+    if (!app || !app.link) return
+    if (app.link === "builtin") {
+      if ((app.open || []).length > 0) Quickshell.execDetached(app.open)
+      return
+    }
+    root.setCategory(app.category)
+    if (app.link === "heading") {
+      var rows = root.results
+      for (var i = 0; i < rows.length; i++)
+        if (rows[i].app.group === app.group) { root.currentId = rows[i].app.id; break }
+    }
   }
 
   function isInstalled(app) {
@@ -411,6 +453,7 @@ Item {
   // Enter in the search or the list: with apps picked to install, install
   // those (D-151); otherwise open the focused app, or install it.
   function activate(app) {
+    if (app && app.link) { root.follow(app); return }
     if (root.selectedToInstall.length > 0) {
       if (!root.applying && root.statusLoaded) root.installSelected()
       return
@@ -532,10 +575,10 @@ Item {
     interval: 150
     onTriggered: {
       var app = root.current
-      if (!app || root.infos[app.id] !== undefined) return
-      // Sizes come from the repositories: not for a feature's script, nor
-      // for an AUR app unless part of it comes from them.
-      if (app.feature || (app.source === "aur" && (app.packages || []).length < 2)) return
+      if (!app || app.link || root.infos[app.id] !== undefined) return
+      // Not for a feature's script. An AUR app gets its version, licence
+      // and website, and sizes when part of it comes from the repositories.
+      if (app.feature) return
       var next = Object.assign({}, root.infos)
       next[app.id] = "loading"
       root.infos = next
@@ -740,7 +783,7 @@ Item {
               function reveal() {
                 var rows = root.categoryRows
                 for (var i = 0; i < rows.length; i++) {
-                  if (rows[i].id !== root.category) continue
+                  if (rows[i].id !== root.part) continue
                   var item = categoryRepeater.itemAt(i)
                   if (!item) return
                   if (item.y < contentY) contentY = item.y
@@ -753,7 +796,7 @@ Item {
               onContentHeightChanged: Qt.callLater(reveal)
               Connections {
                 target: root
-                function onCategoryChanged() { Qt.callLater(categoryFlick.reveal) }
+                function onPartChanged() { Qt.callLater(categoryFlick.reveal) }
               }
 
               Column {
@@ -768,9 +811,14 @@ Item {
                     id: categoryRow
                     required property var modelData
                     required property int index
-                    readonly property bool chosen: !root.searching && root.category === modelData.id
+                    readonly property bool chosen: root.part === modelData.id
+                    // While searching, how many results each part holds;
+                    // Popular has none, and choosing it ends the search.
+                    readonly property string countText: root.searching
+                      ? (modelData.id === "popular" ? "" : String(root.searchCounts[modelData.id] || 0))
+                      : modelData.id === "installed" && !root.statusLoaded ? "…" : String(modelData.count)
                     width: categoryColumn.width
-                    height: categoryButton.implicitHeight + (index === 1 ? Style.spacing.lg * 2 + Style.spacing.hairline : 0)
+                    height: categoryButton.implicitHeight + (index === 2 ? Style.spacing.lg * 2 + Style.spacing.hairline : 0)
 
                     Button {
                       id: categoryButton
@@ -779,7 +827,7 @@ Item {
                       iconText: Icons.glyph(categoryRow.modelData.iconName)
                       text: categoryRow.modelData.name
                       selected: categoryRow.chosen
-                      hasCursor: categoryList.activeFocus && root.category === categoryRow.modelData.id
+                      hasCursor: categoryList.activeFocus && root.part === categoryRow.modelData.id
                       onClicked: {
                         root.setCategory(categoryRow.modelData.id)
                         categoryList.forceActiveFocus(Qt.MouseFocusReason)
@@ -790,7 +838,7 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: Style.spacing.controlPaddingX
                         anchors.verticalCenter: parent.verticalCenter
-                        text: categoryRow.modelData.id === "installed" && !root.statusLoaded ? "…" : String(categoryRow.modelData.count)
+                        text: categoryRow.countText
                         color: categoryRow.chosen ? Commons.Color.focus : Commons.Color.textSecondary
                         font.family: Style.font.family
                         font.pixelSize: Style.font.bodySmall
@@ -798,9 +846,9 @@ Item {
                       }
                     }
 
-                    // All and Installed apart from the categories.
+                    // Popular, All and Installed apart from the categories.
                     PanelSeparator {
-                      visible: categoryRow.index === 1
+                      visible: categoryRow.index === 2
                       anchors.left: parent.left
                       anchors.right: parent.right
                       anchors.bottom: parent.bottom
@@ -823,8 +871,7 @@ Item {
         Layout.fillWidth: true
         title: "Quick install"
         status: root.countsText
-        // No category is the open one while a search spans them all.
-        value: root.searching ? "" : root.category
+        value: root.part
         // The sidebar says this under the window's name.
         note: root.statusFailed ? "What is installed couldn't be read." : ""
         options: root.categoryRows.map(function(row, i) {
@@ -832,9 +879,10 @@ Item {
             value: row.id,
             label: row.name,
             icon: Icons.glyph(row.iconName),
-            detail: row.id === "installed" && !root.statusLoaded ? "…" : String(row.count),
-            // All and Installed apart from the categories.
-            separator: i === 2
+            detail: root.searching ? (row.id === "popular" ? "" : String(root.searchCounts[row.id] || 0))
+              : row.id === "installed" && !root.statusLoaded ? "…" : String(row.count),
+            // Popular, All and Installed apart from the categories.
+            separator: i === 3
           }
         })
         onChanged: function(value) { root.setCategory(value) }
@@ -869,6 +917,7 @@ Item {
             Layout.fillWidth: true
             placeholderText: "Search " + root.apps.length + " apps"
             onTextChanged: {
+              if (root.query.trim() === "" && text.trim() !== "") root.searchIn = "all"
               root.query = text
               root.browsing = false
               root.currentId = ""
@@ -901,7 +950,11 @@ Item {
         PanelSectionHeader {
           Layout.fillWidth: true
           Layout.topMargin: Style.spacing.sm
-          text: (root.searching ? "All results" : Model.categoryName(root.catalog, root.category)) + " · " + root.results.length
+          text: (root.searching ? (root.searchIn === "all" ? "All results" : "Results in " + Model.categoryName(root.catalog, root.searchIn))
+            : Model.categoryName(root.catalog, root.category))
+            + " · " + (root.searching ? root.results.length
+              : root.category === "popular" ? Model.plural(root.results.filter(function(r) { return !r.app.link }).length, "app", "apps") + " of " + root.apps.length
+              : root.results.length)
         }
 
         ListView {
@@ -1005,9 +1058,10 @@ Item {
               : root.category === "installed" ? (!root.statusLoaded ? "Reading what's installed"
                 : root.statusFailed ? "What is installed couldn't be read" : "Nothing from this list is installed yet")
               : "This category is empty"
-            body: root.searching ? "Any other package can be installed from the menu: Packages › Install package." : ""
-            actionText: root.searching ? "Search all packages…" : ""
-            onAction: Quickshell.execDetached(["xdg-terminal-exec", "--app-id=org.karchy.terminal", "karchy-pkg-install"])
+            body: root.searching ? (root.searchIn !== "all" ? "Other parts of the list may have it: choose All."
+              : "Any other package can be installed from the repositories or the AUR.") : ""
+            actionText: root.searching && root.searchIn === "all" ? "Install package…" : ""
+            onAction: Quickshell.execDetached(["xdg-terminal-exec", "--app-id=org.karchy.terminal", "karchy-pkg-install", root.query.trim()])
           }
         }
 
@@ -1044,9 +1098,19 @@ Item {
               wrapMode: Text.Wrap
             }
             // Tab stops after the focused row's buttons, so what was picked
-            // with Space can be installed without the mouse.
+            // with Space can be installed without the mouse. Beside the
+            // sentence the buttons keep to one line, as wide as they are; a
+            // Flow can't say that width itself.
             Flow {
+              id: barButtonsFlow
               Layout.fillWidth: root.narrow
+              Layout.preferredWidth: root.narrow ? -1 : oneLine
+              readonly property real oneLine: {
+                var w = 0, n = 0
+                for (var i = 0; i < children.length; i++)
+                  if (children[i].visible) { w += children[i].implicitWidth; n++ }
+                return w + Math.max(0, n - 1) * spacing
+              }
               spacing: Style.spacing.lg
               Button {
                 id: logButton
@@ -1120,13 +1184,17 @@ Item {
           KeyHint { visible: !root.narrow; icons: [Icons.glyph("ui.arrow.up"), Icons.glyph("ui.arrow.down")]; label: "move" }
           KeyHint {
             keys: "Enter"
-            label: root.applyingPicked ? "installing picked…"
+            // Nothing to do on an installed app without a window.
+            visible: label !== ""
+            label: root.current && root.current.link && root.selectedToInstall.length === 0
+              ? (root.current.link === "builtin" ? (root.current.openLabel || "Open").toLowerCase() : "show")
+              : root.applyingPicked ? "installing picked…"
               : root.selectedToInstall.length > 0
                 ? (root.applying ? "install picked, once this is done" : "install " + root.selectedToInstall.length + " picked")
               : !root.current ? "install or open"
               : root.isBusy(root.current.id) ? (root.applyVerb === "remove" ? "removing…" : root.applyVerb === "setup" ? "setting up…" : "installing…")
               : root.needsSetup(root.current) ? (root.applying ? "set up for me, once this is done" : "set up for me")
-              : root.isInstalled(root.current) ? (root.installed[root.current.id] !== "" ? "open" : "installed")
+              : root.isInstalled(root.current) ? (root.installed[root.current.id] !== "" ? "open" : "")
               : root.applying ? "install, once this is done"
               : "install"
           }
@@ -1224,6 +1292,8 @@ Item {
     required property var modelData
     required property int index
     readonly property var app: modelData.app
+    // A category, heading, "Show all" or karchy's own thing (D-239).
+    readonly property bool isLink: !!app.link
     readonly property bool current: root.currentId === app.id
     readonly property bool installedHere: root.installed[app.id] !== undefined
     readonly property bool hasWindow: installedHere && root.installed[app.id] !== ""
@@ -1280,10 +1350,12 @@ Item {
         Layout.fillWidth: true
         spacing: root.narrow ? Style.spacing.lg : Style.spacing.xxl
 
-        // Pick it for "Install N apps" (or Remove); Space does the same.
+        // Pick it for "Install N apps" (or Remove); Space does the same. A
+        // row that isn't an app keeps its place, so the icons line up.
         PickBox {
+          opacity: row.isLink ? 0 : 1
           picked: row.picked
-          enabled: !root.applying && !row.app.required
+          enabled: !row.isLink && !root.applying && !row.app.required
           onToggled: {
             root.select(row.app.id)
             root.toggleSelected(row.app)
@@ -1296,14 +1368,15 @@ Item {
           Layout.fillWidth: true
           spacing: Style.spacing.xxs
 
-          // The name, then its AUR tag right after it.
+          // The name, then its tags right after it: Terminal for a tool
+          // used in a terminal (D-239), AUR.
           Item {
             Layout.fillWidth: true
-            implicitHeight: Math.max(nameText.implicitHeight, aurTag.implicitHeight)
+            implicitHeight: Math.max(nameText.implicitHeight, tags.implicitHeight)
             Text {
               id: nameText
               anchors.verticalCenter: parent.verticalCenter
-              width: Math.min(implicitWidth, parent.width - (aurTag.visible ? aurTag.width + Style.spacing.md : 0))
+              width: Math.min(implicitWidth, parent.width - (tags.visible ? tags.width + Style.spacing.md : 0))
               textFormat: Text.StyledText
               text: Search.highlighted(row.app.name, row.modelData.positions, Commons.Color.focus)
               color: Commons.Color.foreground
@@ -1315,17 +1388,36 @@ Item {
               wrapMode: root.narrow && row.current ? Text.Wrap : Text.NoWrap
               maximumLineCount: root.narrow && row.current ? 2 : 1
             }
-            Tag {
-              id: aurTag
+            Row {
+              id: tags
               x: nameText.width + Style.spacing.md
               anchors.verticalCenter: parent.verticalCenter
-              visible: row.app.source === "aur"
-              text: "AUR"
+              spacing: Style.spacing.sm
+              visible: terminalTag.visible || aurTag.visible
+              Tag {
+                id: terminalTag
+                visible: row.app.kind === "terminal"
+                text: "Terminal"
+              }
+              Tag {
+                id: aurTag
+                visible: row.app.source === "aur"
+                text: "AUR"
+              }
             }
+          }
+
+          // A font shows itself (D-239): the picture Settings › Fonts shows
+          // too (tools/font-specimens), in the text color.
+          FontSample {
+            id: fontSample
+            Layout.fillWidth: true
+            app: row.app
           }
 
           Text {
             Layout.fillWidth: true
+            visible: !fontSample.shown
             textFormat: Text.PlainText
             text: row.app.description || ""
             color: Commons.Color.textSecondary
@@ -1381,20 +1473,22 @@ Item {
           // The keyboard rests here while the list is walked: Space picks
           // the row and Enter presses this (see `spacePicks`).
           readonly property bool standsForRow: true
-          visible: !row.installedHere || row.hasWindow || row.running || row.needsSetup
+          visible: row.isLink || !row.installedHere || row.hasWindow || row.running || row.needsSetup
           focusable: row.current
           bordered: true
           // With apps picked, the bar's Install N apps is the main action.
           variant: row.current && root.selectedToInstall.length === 0 ? "primary" : "neutral"
           busy: row.running
-          text: row.needsSetup ? "Set up for me" : row.installedHere ? "Open" : "Install"
+          text: row.isLink ? (row.app.link === "builtin" ? (row.app.openLabel || "Open") : "Show")
+            : row.needsSetup ? "Set up for me" : row.installedHere ? "Open" : "Install"
           tooltipText: ""
-          enabled: (row.installedHere && !row.needsSetup) || !row.otherRunning
+          enabled: row.isLink || (row.installedHere && !row.needsSetup) || !row.otherRunning
           Keys.onTabPressed: function(event) { row.tabFrom(actionButton, event) }
           Keys.onBacktabPressed: function(event) { row.tabFrom(actionButton, event) }
           onClicked: {
             root.select(row.app.id)
-            if (row.needsSetup) root.setUp(row.app)
+            if (row.isLink) root.follow(row.app)
+            else if (row.needsSetup) root.setUp(row.app)
             else if (row.installedHere) root.openApp(row.app)
             else root.run(row.app, "install")
           }
@@ -1406,7 +1500,7 @@ Item {
         Layout.fillWidth: true
         // Line up with the name, past the icon; a narrow row has no room to.
         Layout.leftMargin: root.narrow ? 0 : Style.space(34) + Style.spacing.xxl
-        active: row.current
+        active: row.current && !row.isLink
         visible: active
         sourceComponent: AppDetails {
           app: row.app
@@ -1485,6 +1579,7 @@ Item {
     readonly property var rows: {
       var out = [{ label: installedHere ? "Installed" : "Installs", value: Model.installsText(app, info) }]
       if (!app.feature && size !== "") out.push({ label: "Size", value: size })
+      if (!app.feature) out = out.concat(Model.aboutRows(info))
       out.push({ label: "Setup", value: setup.length > 0 ? setup.join(" ") : "Nothing else to set up." })
       var access = Model.accessText(app, need)
       if (access !== "") out.push({ label: "For you", value: access })
@@ -1514,12 +1609,18 @@ Item {
           readonly property bool isLabel: index % 2 === 0
           Layout.fillWidth: !isLabel
           Layout.alignment: Qt.AlignTop
-          textFormat: Text.PlainText
-          text: isLabel ? pair.label : pair.value
+          readonly property bool isLink: !isLabel && !!pair.link
+          // The website opens in the browser.
+          textFormat: isLink ? Text.StyledText : Text.PlainText
+          text: isLabel ? pair.label
+            : isLink ? "<a href=\"" + Search.escapeHtml(pair.link) + "\">" + Search.escapeHtml(pair.value) + "</a>" : pair.value
+          linkColor: Commons.Color.focus
           color: isLabel ? Commons.Color.textSecondary : Commons.Color.foreground
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
           wrapMode: isLabel ? Text.NoWrap : Text.Wrap
+          onLinkActivated: function(link) { Qt.openUrlExternally(link) }
+          HoverHandler { enabled: parent.isLink; cursorShape: Qt.PointingHandCursor }
         }
       }
     }
@@ -1573,7 +1674,7 @@ Item {
     property var app: ({})
     readonly property string themed: app.icon ? Quickshell.iconPath(app.icon, true) : ""
     readonly property string source: themed !== "" ? themed
-      : app.id && root.karchyPath !== "" ? "file://" + root.karchyPath + "/default/karchy/quick-install-icons/" + app.id + ".png" : ""
+      : app.id && !app.link && root.karchyPath !== "" ? "file://" + root.karchyPath + "/default/karchy/quick-install-icons/" + app.id + ".png" : ""
     // Kept readable on the window's background, as a letter in light and dark themes.
     readonly property color tint: {
       var keys = Model.tileKeys(app.name)
@@ -1596,6 +1697,7 @@ Item {
       asynchronous: true
     }
 
+    // A row that isn't an app has its category's icon (`iconName`) here.
     Rectangle {
       anchors.fill: parent
       visible: !image.visible
@@ -1605,6 +1707,7 @@ Item {
       border.color: Util.alpha(icon.tint, 0.45)
       Text {
         anchors.centerIn: parent
+        visible: !icon.app.iconName
         textFormat: Text.PlainText
         text: String(icon.app.name || "?").replace(/[^A-Za-z0-9]/g, "").charAt(0).toUpperCase()
         color: icon.tint
@@ -1612,10 +1715,58 @@ Item {
         font.pixelSize: Style.font.heading
         font.bold: true
       }
+      Text {
+        anchors.centerIn: parent
+        visible: !!icon.app.iconName
+        text: icon.app.iconName ? Icons.glyph(icon.app.iconName) : ""
+        color: icon.tint
+        font.family: Icons.family
+        font.pixelSize: Style.font.icon
+      }
     }
   }
 
-  // A small bordered label: "AUR".
+  // A font's picture from tools/font-specimens (white on transparent, drawn
+  // at twice its size), painted in the secondary text color, as Settings ›
+  // Fonts paints it (FontPicker.qml). Only for a font on the list.
+  component FontSample: Item {
+    id: sample
+    property var app: ({})
+    readonly property bool shown: picture.status === Image.Ready
+    visible: shown
+    implicitHeight: shown ? Math.round(Style.font.bodySmall * 22 / 14) : 0
+    clip: true
+    Image {
+      id: picture
+      visible: false
+      layer.enabled: true
+      source: sample.app.font && sample.app.category === "fonts" && root.karchyPath !== ""
+        ? "file://" + root.karchyPath + "/default/karchy/font-specimens/" + sample.app.id + ".png" : ""
+      height: sample.implicitHeight
+      width: sourceSize.height > 0 ? Math.round(sourceSize.width * height / sourceSize.height) : 0
+      // The picture starts with the font's name, which the row has already:
+      // only the sample, which starts 16 em in (448 of the picture's 44 px
+      // height, tools/font-specimens).
+      x: -Math.round(448 * height / 44)
+      anchors.verticalCenter: parent.verticalCenter
+      smooth: true
+      mipmap: true
+    }
+    Rectangle {
+      visible: sample.shown
+      anchors.fill: picture
+      color: Commons.Color.textSecondary
+      layer.enabled: visible
+      layer.effect: MultiEffect {
+        maskEnabled: true
+        maskSource: picture
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1.0
+      }
+    }
+  }
+
+  // A small bordered label: "AUR", "Terminal".
   component Tag: BorderSurface {
     property alias text: tagText.text
     implicitWidth: tagText.implicitWidth + Style.spacing.md * 2

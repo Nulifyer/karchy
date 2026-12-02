@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Pick packages to install from one list: the repositories first, then the AUR, each marked with where it comes from
-# karchy:args=[--aur]
+# karchy:args=[--aur] [search]
 # karchy:examples=karchy pkg install | karchy pkg install --aur
 # karchy:requires-sudo=true
 
@@ -84,7 +84,15 @@ case ${1:-} in
     ;;
 esac
 
-only_aur=${1:-}
+# --aur lists the AUR only; any other words start the list searched for them
+# (Quick install's "Install package…" passes what was searched there).
+only_aur=""
+query=""
+for arg in "$@"; do
+  if [[ $arg == --aur ]]; then only_aur=--aur
+  else query+="${query:+ }$arg"
+  fi
+done
 self=$(command -v karchy-pkg-install || echo "$0")
 
 fzf_args=(
@@ -108,6 +116,7 @@ fzf_args=(
   --bind "alt-b:change-preview:$self --pkgbuild {1} {3}"
   --bind "alt-B:change-preview:$self --preview {1} {3}"
   --color 'pointer:green,marker:green'
+  --query "$query"
 )
 
 picked=$({ [[ $only_aur == --aur ]] || repo_rows; aur_rows; } | format_rows | fzf "${fzf_args[@]}")

@@ -21,12 +21,13 @@ function check(name, fn) {
   checks.push([name, fn])
 }
 
+// As the window searches: with the catalog, for the headings' names.
 function names(query, count) {
-  return Search.search(apps, query).slice(0, count).map((r) => r.app.name)
+  return Search.search(apps, query, catalog).slice(0, count).map((r) => r.app.name)
 }
 
 function rank(query, name) {
-  return Search.search(apps, query).findIndex((r) => r.app.name === name)
+  return Search.search(apps, query, catalog).findIndex((r) => r.app.name === name)
 }
 
 const fake = (name, extra) => Object.assign({ id: name.toLowerCase(), name: name, description: "", packages: [] }, extra || {})
@@ -36,16 +37,23 @@ check("an empty query keeps every app", () => {
   assert.equal(Search.search(apps, "   ").length, apps.length)
 })
 
-check("tiers: start > word start > substring > subsequence > other text", () => {
+check("bands: exact name > name and words > letters by chance, shown only alone", () => {
   const list = [
-    fake("Xobs Thing"),                 // substring
-    fake("Hobs Obs"),                   // word start
-    fake("Ocean Bus Stop"),             // subsequence
-    fake("Plain", { description: "obs plugin" }),
-    fake("Obsidian")                    // start
+    fake("Xobs Thing"),                 // inside a word: 1.5
+    fake("Hobs Obs"),                   // a later word: 2.5
+    fake("Ocean Bus Stop"),             // the words' first letters: 2.5
+    fake("Mobius"),                     // letters in order: weak
+    fake("Plain", { description: "obs plugin" }), // a word of the description: 1.5
+    fake("Obsidian"),                   // the start of the name: 2.5
+    fake("OBS Studio"),                 // the name's first word: 4
+    fake("Obs")                         // the name: exact
   ]
   assert.deepEqual(Search.search(list, "obs").map((r) => r.app.name),
-    ["Obsidian", "Hobs Obs", "Xobs Thing", "Ocean Bus Stop", "Plain"])
+    ["Obs", "OBS Studio", "Hobs Obs", "Obsidian", "Ocean Bus Stop", "Plain", "Xobs Thing"])
+  // Letters by chance only when nothing else matches.
+  assert.deepEqual(Search.search([fake("Mobius"), fake("Plain")], "obs").map((r) => r.app.name), ["Mobius"])
+  assert.ok(rank("rar", "RetroArch") < 0, names("rar", 5).join(", "))
+  assert.ok(rank("excel", "Sched-ext schedulers") < 0)
 })
 
 check("obs: OBS Studio and Obsidian above names that only hold o-b-s", () => {
@@ -53,8 +61,8 @@ check("obs: OBS Studio and Obsidian above names that only hold o-b-s", () => {
   assert.deepEqual(top, ["OBS Studio", "Obsidian"])
 })
 
-check("vsc finds VSCodium first", () => {
-  assert.equal(names("vsc", 1)[0], "VSCodium")
+check("vsc finds Visual Studio Code and VSCodium", () => {
+  assert.deepEqual(names("vsc", 2).sort(), ["VSCodium", "Visual Studio Code"])
 })
 
 check("vs code (with a space) still finds VSCodium", () => {
@@ -67,21 +75,13 @@ check("ff finds Firefox first", () => {
   assert.equal(names("ff", 1)[0], "Firefox", names("ff", 5).join(", "))
 })
 
-// A keyword match marks the name only where the name's own letters match:
-// never letters that aren't the query's, in order.
-check("a keyword match highlights only the name's own letters", () => {
-  const ff = Search.search(apps, "ff")[0]
-  assert.deepEqual(ff.positions, [0, 4]) // F and f of Firefox
+// What matched through a keyword or the description underlines nothing in
+// the name: letters of it that happen to be the query's would mislead.
+check("a keyword match underlines nothing in the name", () => {
+  assert.deepEqual(Search.search(apps, "ff")[0].positions, []) // Firefox
   assert.deepEqual(Search.search(apps, "npm")[0].positions, []) // Node.js
-  for (const app of apps) {
-    for (const word of (app.keywords || []).concat(app.packages || [], [app.id])) {
-      const q = word.toLowerCase()
-      const m = Search.match(app, q)
-      if (m.tier !== 4.5) continue
-      const marked = m.positions.map((i) => app.name.charAt(i).toLowerCase()).join("").replace(/\s+/g, "")
-      assert.ok(marked === "" || marked === q.replace(/\s+/g, ""), app.name + " for " + q + ": " + marked)
-    }
-  }
+  const ide = Search.search(apps, "ide").filter((r) => r.app.id === "vs-code")[0]
+  assert.deepEqual(ide.positions, [])
 })
 
 check("word starts beat scattered letters: kpx finds KeePassXC", () => {
@@ -105,15 +105,12 @@ check("a whole keyword or package name beats letters inside other names", () => 
 
 check("a word people type finds the apps of that kind, before chance letters", () => {
   // The word in keywords or the description outranks its letters scattered
-  // through a name: ssh was Sched-ext schedulers, dj was Deja Dup. SSHFS
-  // has it at the start of its name, which still comes first.
-  assert.equal(names("ssh", 1)[0], "SSHFS")
-  assert.ok(rank("ssh", "PuTTY") < rank("ssh", "Sched-ext schedulers"))
-  assert.ok(rank("ssh", "PuTTY") < 4)
+  // through a name: ssh was Sched-ext schedulers, dj was Deja Dup.
+  assert.ok(names("ssh", 3).includes("SSHFS") && names("ssh", 3).includes("Remmina"))
+  assert.ok(rank("ssh", "PuTTY") >= 0 && rank("ssh", "Sched-ext schedulers") < 0)
   assert.equal(names("dj", 1)[0], "Mixxx")
   assert.equal(names("vnc", 1)[0], "Remmina")
   assert.ok(names("excel", 4).includes("LibreOffice"))
-  assert.equal(names("excel", 20).pop(), "Sched-ext schedulers")
   // A kind of app, in two words or while still typing the second.
   assert.ok(names("video editor", 4).includes("Kdenlive"))
   assert.ok(names("video edit", 4).includes("Kdenlive"))
@@ -175,7 +172,9 @@ check("case is ignored", () => {
 check("matched letters are the ones highlighted", () => {
   const firefox = apps.find((a) => a.id === "firefox")
   assert.deepEqual(Search.match(firefox, "fox").positions, [4, 5, 6])
-  assert.deepEqual(Search.match(firefox, "ff").positions, [0, 4])
+  assert.deepEqual(Search.match(firefox, "fire").positions, [0, 1, 2, 3])
+  const kpx = apps.find((a) => a.id === "keepassxc")
+  assert.deepEqual(Search.match(kpx, "kpx").positions, [0, 3, 7])
   assert.equal(Search.highlighted("A<b", [0], "#fff"), '<u><font color="#fff">A</font></u>&lt;b')
 })
 
@@ -188,9 +187,10 @@ check("no match is no result", () => {
 const headings = (rows) => rows.map((r) => r.section).filter((s, i, all) => i === 0 || all[i - 1] !== s)
 const together = (rows) => new Set(headings(rows)).size === headings(rows).length
 
-// Most popular first; apps equally popular by name.
+// Most popular first (a terminal tool's at three tenths, D-239); apps
+// equally popular in the list's order, by name.
 const popularFirst = (list) => list.slice().sort((a, b) =>
-  (b.popularity || 0) - (a.popularity || 0) || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1))
+  Model.standing(b) - Model.standing(a) || apps.indexOf(a) - apps.indexOf(b))
 
 check("every app has a popularity, from tools/catalog-popularity", () => {
   for (const a of apps) assert.equal(typeof a.popularity, "number", a.id)
@@ -200,10 +200,116 @@ check("between matches equally good, the more popular app comes first", () => {
   const list = [fake("Lynx", { keywords: ["browser"], popularity: 19 }), fake("Zen", { keywords: ["browser"], popularity: 8.7 }),
     fake("Firefox", { keywords: ["browser"], popularity: 65 }), fake("Floorp", { keywords: ["browser"] })]
   assert.deepEqual(Search.search(list, "browser").map((r) => r.app.name), ["Firefox", "Lynx", "Zen", "Floorp"])
-  // Popularity never beats a better match: a name that starts with the query.
-  assert.equal(Search.search(list.concat([fake("Browsh", { popularity: 0.1 })]), "brows")[0].app.name, "Browsh")
+  // Popularity never beats the app's own name.
+  assert.equal(Search.search(list.concat([fake("Browser", { popularity: 0.1 })]), "browser")[0].app.name, "Browser")
+  // A terminal tool's popularity counts at three tenths (D-239).
+  const kinds = [fake("Lynx", { keywords: ["browser"], popularity: 19, kind: "terminal" }),
+    fake("Brave", { keywords: ["browser"], popularity: 13, kind: "window" })]
+  assert.deepEqual(Search.search(kinds, "browser").map((r) => r.app.name), ["Brave", "Lynx"])
   assert.deepEqual(names("browser", 2), ["Firefox", "Chromium"])
   assert.ok(rank("music", "Spotify") < rank("music", "cmus"))
+})
+
+check("what an app is beats how its name is spelled (D-239)", () => {
+  // The IDEs, not Identity; the AI apps, not AisleRiot; VLC for "video".
+  assert.ok(rank("ide", "Visual Studio Code") < rank("ide", "Identity"))
+  assert.ok(rank("ai", "Claude Code") < rank("ai", "AisleRiot"))
+  assert.ok(rank("video", "VLC") < rank("video", "Video Trimmer"))
+  assert.ok(rank("mail", "Thunderbird") < rank("mail", "Mailspring"))
+  assert.ok(rank("office", "LibreOffice") < rank("office", "OnlyOffice"))
+  // The name itself still wins.
+  for (const q of ["zoom", "steam", "discord", "go", "obs studio"]) assert.equal(names(q, 1)[0].toLowerCase(), q === "obs studio" ? "obs studio" : q)
+  assert.equal(names("obs", 1)[0], "OBS Studio")
+})
+
+check("plurals, headings and typos find the app", () => {
+  assert.deepEqual(names("browsers", 3), names("browser", 3))
+  assert.deepEqual(names("fonts", 3), names("font", 3))
+  assert.ok(names("watch movies", 3).includes("VLC"))
+  assert.ok(names("chorme", 3).includes("Google Chrome"), names("chorme", 3).join(", "))
+  assert.ok(names("vidoe", 3).includes("VLC"))
+  assert.ok(Search.oneTypo("chorme", "chrome") && Search.oneTypo("firfox", "firefox") && !Search.oneTypo("chrome", "chrome"))
+  assert.equal(Search.stem("browsers"), "browser")
+  assert.equal(Search.stem("movies"), "movie")
+  assert.equal(Search.stem("gps"), "gps")
+  assert.equal(Search.stem("chess"), "chess")
+})
+
+check("a search offers the categories and headings it names", () => {
+  assert.deepEqual(Search.places(catalog, "browsers").map((p) => p.category + "/" + p.group)[0], "browsers/")
+  assert.ok(Search.places(catalog, "watch video").some((p) => p.group === "video" && p.category === "media"))
+  assert.deepEqual(Search.places(catalog, "x"), [])
+  assert.deepEqual(Search.places(catalog, "steam"), [])
+})
+
+check("what karchy already has is found, and opens with a command karchy has", () => {
+  const builtIn = catalog.builtIn
+  assert.ok(builtIn.length > 10)
+  for (const b of builtIn) {
+    for (const key of ["id", "name", "description", "icon", "open", "keywords"]) assert.ok(b[key] && b[key].length, b.id + " " + key)
+    assert.ok(fs.existsSync(path.join(root, "bin", b.open[0])), b.id + ": " + b.open[0])
+    if (b.open[0] === "karchy-settings") {
+      const sections = fs.readFileSync(path.join(root, "bin", "karchy-settings"), "utf8").match(/^sections=\(([^)]*)\)/m)[1].split(" ")
+      assert.ok(sections.includes(b.open[1]), b.id + ": " + b.open[1])
+    }
+  }
+  const find = (q) => Search.search(builtIn, q, catalog, true).map((r) => r.app.id)
+  assert.equal(find("bluetooth")[0], "bluetooth")
+  assert.equal(find("wallpaper")[0], "appearance")
+  assert.equal(find("screenshot")[0], "screenshots")
+  assert.deepEqual(find("blt"), []) // letters by chance never
+  assert.deepEqual(find("video"), []) // nor a word inside a keyword ("capture video")
+})
+
+check("search rows: categories and headings, then karchy's own, then the apps, narrowed by the sidebar", () => {
+  const found = Search.search(apps, "bluetooth headphones")
+  const places = [{ category: "browsers", group: "", name: "Browsers", parent: "" }]
+  const builtins = Search.search(catalog.builtIn, "bluetooth", catalog, true)
+  const all = Model.searchRows(catalog, Search.search(apps, "browser"), places, builtins, "all", {})
+  assert.equal(all[0].app.link, "category")
+  assert.equal(all[0].app.description, "Category · 21 apps".replace("21", String(apps.filter((a) => a.category === "browsers").length)))
+  assert.equal(all[1].app.link, "builtin")
+  assert.deepEqual(all[1].app.open, ["karchy-settings", "bluetooth"])
+  assert.ok(!all[2].app.link)
+  const inBrowsers = Model.searchRows(catalog, Search.search(apps, "browser"), places, builtins, "browsers", {})
+  assert.ok(inBrowsers.every((r) => !r.app.link && r.app.category === "browsers"))
+  const inInstalled = Model.searchRows(catalog, Search.search(apps, "browser"), [], [], "installed", { firefox: "firefox.desktop" })
+  assert.deepEqual(inInstalled.map((r) => r.app.id), ["firefox"])
+  const counts = Model.searchCounts(Search.search(apps, "browser"), { firefox: "" })
+  assert.equal(counts.all, Search.search(apps, "browser").length)
+  assert.equal(counts.installed, 1)
+  assert.ok(counts.browsers > 10)
+  assert.ok(found.length >= 0)
+})
+
+check("Popular: each category's most popular apps, then a row that shows all of it", () => {
+  const rows = Model.rows(catalog, apps, "popular", {}, null)
+  assert.deepEqual(headings(rows), catalog.categories.map((c) => c.name))
+  for (const c of catalog.categories) {
+    const own = apps.filter((a) => a.category === c.id)
+    const under = rows.filter((r) => r.section === c.name)
+    const shown = under.filter((r) => !r.app.link)
+    assert.deepEqual(shown.map((r) => r.app.id), popularFirst(own).slice(0, c.id === "karchy" ? own.length : 5).map((a) => a.id), c.id)
+    const more = under.filter((r) => r.app.link)
+    assert.equal(more.length, shown.length < own.length ? 1 : 0, c.id)
+    if (more.length) {
+      assert.equal(more[0].app.link, "more")
+      assert.equal(more[0].app.category, c.id)
+      assert.equal(more[0], under[under.length - 1])
+    }
+    assert.equal(Model.sectionCounts(rows)[c.name], own.length)
+  }
+  const cats = Model.categories(catalog, {})
+  assert.deepEqual(cats.slice(0, 3).map((c) => c.id), ["popular", "all", "installed"])
+  assert.equal(cats[0].count, rows.filter((r) => !r.app.link).length)
+})
+
+check("details: version, licence and website", () => {
+  assert.deepEqual(Model.aboutRows({ version: "1.0-1", licence: "MIT", website: "https://example.org/" }).map((r) => r.label + "=" + r.value + "=" + r.link),
+    ["Version=1.0-1=", "Licence=MIT=", "Website=example.org=https://example.org/"])
+  assert.equal(Model.aboutRows({ licence: "A  B  C  D  E" })[0].value, "A, B, C and 2 more")
+  assert.deepEqual(Model.aboutRows({ website: "javascript:alert(1)" }), [])
+  assert.deepEqual(Model.aboutRows(undefined), [])
 })
 
 check("a category lists its apps by what they are for, most popular first under each heading", () => {

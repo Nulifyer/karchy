@@ -9,6 +9,7 @@
   "app.launch": {"cp": "f14de", "nf": "md-rocket_launch"},
   "app.media": {"cp": "f0230", "nf": "md-filmstrip"},
   "app.office": {"cp": "f0219", "nf": "md-file_document"},
+  "app.popular": {"cp": "f04ce", "nf": "md-star"},
   "app.sync": {"cp": "f0d0b", "nf": "md-folder_sync"},
   "app.terminal": {"cp": "f018d", "nf": "md-console"},
   "app.utility": {"cp": "f09ac", "nf": "md-toolbox"},

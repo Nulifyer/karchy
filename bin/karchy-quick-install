@@ -41,10 +41,13 @@
 #                 nothing is missing, but a group applies from your next
 #                 sign-in
 #   info <id>     {"download": "412 MB", "installed": "1.9 GB", "count": 37,
-#                 "repo": "extra"}: what installing it would add, with the
-#                 packages it needs that aren't here yet, and the repository
-#                 pacman takes it from; for an installed app, what its own
-#                 packages take ({"installed": ..., "repo": ...})
+#                 "repo": "extra", "version": "1.2-1", "licence": "GPL-3.0",
+#                 "website": "https://…"}: what installing it would add, with
+#                 the packages it needs that aren't here yet, and the
+#                 repository pacman takes it from; for an installed app, what
+#                 its own packages take ({"installed": ..., "repo": ...}).
+#                 version, licence and website are its first package's, from
+#                 pacman, or from the AUR for an AUR app (D-239)
 #   apply install|remove <id>...
 #                 the window's action for several apps at once. Prints, one
 #                 line each: "log <file>", "terminal <id>" for each app the
@@ -346,9 +349,35 @@ installed_bytes() {
 # the disk space come to (Steam is 2 MB by itself and far more with its
 # 32-bit libraries). An installed app: what its own packages take now. For an
 # AUR app, the part that comes from the repositories.
+# The first package's version, licence and website, as JSON: pacman's for a
+# package installed or in a repository, the AUR's otherwise.
+about_package() {
+  local pkg=$1 text version licence website
+  if text=$(LC_ALL=C pacman -Qi -- "$pkg" 2>/dev/null) || text=$(LC_ALL=C pacman -Si -- "$pkg" 2>/dev/null); then
+    version=$(sed -n 's/^Version *: //p' <<<"$text" | head -n1)
+    licence=$(sed -n 's/^Licenses *: //p' <<<"$text" | head -n1)
+    website=$(sed -n 's/^URL *: //p' <<<"$text" | head -n1)
+    [[ $licence != None ]] || licence=""
+    [[ $website != None ]] || website=""
+    jq -cn --arg v "$version" --arg l "$licence" --arg w "$website" '{version: $v, licence: $l, website: $w}'
+    return
+  fi
+  curl -fsS --max-time 5 "https://aur.archlinux.org/rpc/v5/info?arg[]=$pkg" 2>/dev/null \
+    | jq -c '.results[0] // {} | {version: (.Version // ""), licence: ((.License // []) | join(" ")), website: (.URL // "")}' 2>/dev/null \
+    || echo '{}'
+}
+
 info() {
-  local app main target repo="" pkg plan names=() want=() extra=() missing=() bytes
+  local app about
   app=$(entry "$1") || exit 1
+  about=$(about_package "$(field "$app" '.packages[0]')")
+  [[ -n $about ]] || about='{}'
+  # What the sizes say, with the package's version, licence and website.
+  jq -c --argjson a "$about" '. + $a' <<<"$(sizes "$app")"
+}
+
+sizes() {
+  local app=$1 main target repo="" pkg plan names=() want=() extra=() missing=() bytes
   [[ -z $(field "$app" '.feature // empty') ]] || { echo '{}'; return; }
   main=$(field "$app" '.packages[0]')
   target=$(field "$app" "$TARGET")

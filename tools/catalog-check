@@ -36,6 +36,9 @@ Errors:
     which a standard user gets only through the prompt that says so, or is
     listed here as an ordinary one. A new group has to be put in one of the
     two by a person who looked at what it allows
+  - an entry whose `kind` isn't window, terminal or system (D-239), and a
+    `builtIn` row (what karchy already has, which a search finds) without
+    its name, description, icon, keywords or a command in bin/ to open it
   - entries out of order: the list is grouped by category, in the order of
     `categories`, and sorted by name within each, which is the order the
     window shows (a category's groups first, see below, then this order
@@ -185,6 +188,22 @@ def main():
             errors.append(f'{where}: feature script bin/{a["feature"]} is missing')
         if a.get('source') not in ('arch', 'cachyos', 'omarchy', 'aur', 'karchy'):
             errors.append(f'{where}: unknown source {a.get("source")!r}')
+        # What the app is to the person (D-239): an app with a window, a
+        # tool used in a terminal (shown with a Terminal tag, its popularity
+        # counted at three tenths), or something not run at all (drivers,
+        # fonts, services).
+        if a.get('kind') not in ('window', 'terminal', 'system'):
+            errors.append(f'{where}: kind is window, terminal or system, not {a.get("kind")!r}')
+
+    # What karchy already has (D-239): rows a search shows above the apps,
+    # each opening it with a command of karchy's.
+    for b in data.get('builtIn', []):
+        where = f'builtIn {b.get("id", "?")}'
+        for key in ('id', 'name', 'description', 'icon', 'open', 'keywords'):
+            if not b.get(key):
+                errors.append(f'{where}: no {key}')
+        if b.get('open') and not os.path.exists(os.path.join(ROOT, 'bin', b['open'][0])):
+            errors.append(f'{where}: bin/{b["open"][0]} is missing')
 
     # What a category's apps are for (D-158): each entry of a category with
     # groups is in exactly one of them.

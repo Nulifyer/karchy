@@ -23,13 +23,13 @@ eq(M.needsSetup({ groups: [], ranges: true }), true)
 eq(M.needsSetup({ userServices: ["syncthing.service"] }), true)
 eq(M.accessText(docker, undefined), "")
 eq(M.accessText(docker, { groups: ["docker"], fullControl: false }),
-  "Not set up for you yet. Docker needs you in the docker group.")
+  "Not set up for you. Docker needs you in the docker group.")
 // A standard user and a group that amounts to root: said before anything is asked.
 eq(M.accessText(docker, { groups: ["docker"], fullControl: true }),
-  "Not set up for you yet. Docker needs you in the docker group. That gives you full control of this PC, so an administrator has to approve it.")
-eq(M.accessText({ name: "Podman" }, { groups: [], ranges: true }), "Not set up for you yet. Podman needs ID ranges for your containers.")
+  "Not set up for you. Docker needs you in the docker group. That gives you full control of this PC, so an administrator has to approve it.")
+eq(M.accessText({ name: "Podman" }, { groups: [], ranges: true }), "Not set up for you. Podman needs ID ranges for your containers.")
 eq(M.accessText({ name: "Syncthing" }, { userServices: ["syncthing.service"] }),
-  "Not set up for you yet. Syncthing.service isn't turned on for you.")
+  "Not set up for you. Syncthing.service isn't turned on for you.")
 eq(M.accessText(docker, { groups: [], signIn: true }),
   "Sign out and back in to finish: your new group applies from your next sign-in.")
 eq(M.fullControlText({ name: "kid", fullName: "Kid" }, { groups: ["docker"] }),

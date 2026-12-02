@@ -123,6 +123,10 @@ def check():
         for rid, a in apps.items():
             if a.get('icon') and a['icon'] not in names:
                 errors.append(f'{rid}: Papirus has no icon {a["icon"]!r}')
+        with open(CATALOG, encoding='utf-8') as f:
+            for b in json.load(f).get('builtIn', []):
+                if b.get('icon') not in names:
+                    errors.append(f'builtIn {b.get("id")}: Papirus has no icon {b.get("icon")!r}')
     for rid, a in apps.items():
         if not a.get('icon') and rid not in src:
             errors.append(f'{rid}: no icon: name the theme\'s, or add a row to vendor/quick-install-icons.tsv')

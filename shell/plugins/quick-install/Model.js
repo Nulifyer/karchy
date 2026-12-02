@@ -14,6 +14,7 @@ function parse(text, fallback) {
 // The sidebar: All and Installed, then the catalog's categories in its order.
 // Each category's icon is named here, where tools/icon-check can see it.
 var icons = {
+  popular: { iconName: "app.popular" },
   all: { iconName: "menu.apps" },
   installed: { iconName: "app.installed" },
   karchy: { iconName: "plugin" },
@@ -48,6 +49,8 @@ function categories(catalog, installed) {
     if (installed[apps[i].id] !== undefined) installedCount++
   }
   var out = [
+    { id: "popular", name: "Popular", count: popularRows(catalog, apps).filter(function(r) { return !r.app.link }).length,
+      iconName: categoryIcon("popular") },
     { id: "all", name: "All", count: apps.length, iconName: categoryIcon("all") },
     { id: "installed", name: "Installed", count: installedCount, iconName: categoryIcon("installed") }
   ]
@@ -58,7 +61,7 @@ function categories(catalog, installed) {
 }
 
 // The apps a category shows, in the catalog's order (by name within each
-// category).
+// category); `rows` puts them in their order.
 function inCategory(apps, category, installed) {
   if (category === "all") return apps.slice()
   return apps.filter(function(a) {
@@ -75,17 +78,57 @@ function groups(catalog, id) {
   return []
 }
 
-// Apps most popular first (`popularity`, tools/catalog-popularity), as an
-// app store lists them; apps equally popular keep the catalog's order, which
-// is by category and then by name.
+// How much an app's popularity counts in the order, as in Search.js: a
+// terminal tool's at three tenths, since pkgstats counts every computer a
+// tool came along to with a distribution or a dotfiles set (D-239).
+function standing(app) {
+  var p = Number(app.popularity) || 0
+  return app.kind === "terminal" ? p * 0.3 : p
+}
+
+// Apps most popular first (`popularity`, tools/catalog-popularity, by their
+// standing), as an app store lists them; apps equally popular keep the
+// catalog's order, which is by category and then by name.
 function byPopularity(apps) {
   var indexed = apps.map(function(a, i) { return { app: a, at: i } })
   indexed.sort(function(x, y) {
-    var px = Number(x.app.popularity) || 0
-    var py = Number(y.app.popularity) || 0
+    var px = standing(x.app)
+    var py = standing(y.app)
     return px !== py ? py - px : x.at - y.at
   })
   return indexed.map(function(x) { return x.app })
+}
+
+// How many apps of each category Popular shows.
+var POPULAR = 5
+
+// Popular, where the window opens (D-239): each category's most popular
+// apps under its name, then a row that shows all of it. karchy's own
+// category shows all of its few. A row's `total` is its category's size,
+// which its heading says.
+function popularRows(catalog, apps) {
+  var cats = (catalog && catalog.categories) || []
+  var out = []
+  for (var c = 0; c < cats.length; c++) {
+    var own = byPopularity(apps.filter(function(a) { return a.category === cats[c].id }))
+    if (own.length === 0) continue
+    var shown = cats[c].id === "karchy" ? own : own.slice(0, POPULAR)
+    for (var i = 0; i < shown.length; i++)
+      out.push({ app: shown[i], positions: [], section: cats[c].name, total: own.length })
+    if (shown.length < own.length)
+      out.push({ app: linkApp("more", cats[c].id, "", "Show all " + own.length,
+        "Everything in " + cats[c].name + ", by what it is for", "", cats[c].id),
+        positions: [], section: cats[c].name, total: own.length })
+  }
+  return out
+}
+
+// A row that isn't an app (D-239): `link` says what it does. "category" and
+// "heading" go to that part of the list, "more" to a whole category from
+// Popular, "builtin" opens what karchy already has (`open`, a command).
+function linkApp(link, category, group, name, description, iconName, key) {
+  return { id: "@" + link + ":" + (key || category + "/" + group), link: link, category: category, group: group,
+    name: name, description: description, iconName: iconName || categoryIcon(category) }
 }
 
 // The list a category shows, as { app, positions, section }: `section` is
@@ -96,6 +139,7 @@ function byPopularity(apps) {
 // heading are always next to each other, which is what the list's headings
 // need.
 function rows(catalog, apps, category, installed, picked) {
+  if (category === "popular") return popularRows(catalog, apps)
   var list = category === "picked"
     ? apps.filter(function(a) { return !!picked && picked[a.id] === true })
     : inCategory(apps, category, installed)
@@ -122,17 +166,70 @@ function rows(catalog, apps, category, installed, picked) {
   return ordered.map(function(x) { return row(x.app, categoryName(catalog, x.app.category)) })
 }
 
-// How many rows each heading has: { "Coding agents": 14 }.
+// How many apps each heading has: { "Coding agents": 14 }. In Popular, the
+// whole category's (a row's `total`); a row that isn't an app isn't one.
 function sectionCounts(rows) {
   var counts = {}
   for (var i = 0; i < rows.length; i++) {
     var s = rows[i].section || ""
-    if (s !== "") counts[s] = (counts[s] || 0) + 1
+    if (s === "") continue
+    if (rows[i].total !== undefined) counts[s] = rows[i].total
+    else if (!rows[i].app.link) counts[s] = (counts[s] || 0) + 1
+  }
+  return counts
+}
+
+// Whether a search result is in the part of the list it is narrowed to
+// (D-239): All (or Popular) is every result, Installed the installed ones,
+// a category its own.
+function inSearchPart(app, part, installed) {
+  if (part === "all" || part === "popular" || part === "") return true
+  if (part === "installed") return installed[app.id] !== undefined
+  return app.category === part
+}
+
+// The rows of a search (D-239): the categories and headings named by what
+// was typed (`places`, from Search.places), then what karchy already has
+// (`builtins`, from Search.search over the catalog's `builtIn`), then the
+// apps (`found`), each kept to the part the search is narrowed to. A search
+// narrowed to a category offers none of the first two.
+function searchRows(catalog, found, places, builtins, part, installed) {
+  var out = []
+  var everywhere = part === "all" || part === "popular" || part === ""
+  if (everywhere) {
+    var apps = (catalog && catalog.apps) || []
+    for (var p = 0; p < places.length; p++) {
+      var pl = places[p]
+      var count = apps.filter(function(a) { return a.category === pl.category && (pl.group === "" || a.group === pl.group) }).length
+      out.push({ app: linkApp(pl.group === "" ? "category" : "heading", pl.category, pl.group, pl.name,
+        (pl.group === "" ? "Category" : "In " + pl.parent) + " · " + plural(count, "app", "apps"), ""), positions: [], section: "" })
+    }
+    for (var b = 0; b < builtins.length; b++) {
+      var bi = builtins[b].app
+      out.push({ app: { id: "@builtin:" + bi.id, link: "builtin", name: bi.name, description: bi.description,
+        icon: bi.icon || "", iconName: bi.iconName || "", open: bi.open || [], openLabel: bi.openLabel || "Open" },
+        positions: builtins[b].positions, section: "" })
+    }
+  }
+  for (var i = 0; i < found.length; i++)
+    if (inSearchPart(found[i].app, part, installed)) out.push({ app: found[i].app, positions: found[i].positions, section: "" })
+  return out
+}
+
+// How many results each part of the list holds, for the sidebar while
+// searching: { all: 12, installed: 2, browsers: 9 }.
+function searchCounts(found, installed) {
+  var counts = { all: found.length, popular: found.length, installed: 0 }
+  for (var i = 0; i < found.length; i++) {
+    var a = found[i].app
+    counts[a.category] = (counts[a.category] || 0) + 1
+    if (installed[a.id] !== undefined) counts.installed++
   }
   return counts
 }
 
 function categoryName(catalog, id) {
+  if (id === "popular") return "Popular"
   if (id === "all") return "All"
   if (id === "installed") return "Installed"
   if (id === "picked") return "Picked"
@@ -247,7 +344,7 @@ function accessText(app, need) {
     if (need.ranges) parts.push(app.name + " needs ID ranges for your containers.")
     var units = need.userServices || []
     if (units.length > 0) parts.push(capitalized(list(units)) + (units.length > 1 ? " aren't" : " isn't") + " turned on for you.")
-    return "Not set up for you yet. " + parts.join(" ")
+    return "Not set up for you. " + parts.join(" ")
   }
   return need.signIn ? "Sign out and back in to finish: your new group applies from your next sign-in." : ""
 }
@@ -282,6 +379,21 @@ function fullControlGroups(apps, ids, held) {
 // own packages take. An AUR app's figure covers only what comes from the
 // repositories. `multilibPending`: the app needs Arch's 32-bit repository
 // and it is still off.
+// The app's version, licence and website for its details (D-239), as
+// { label, value, link } rows: what `karchy-quick-install info` read from
+// pacman or the AUR. A long list of licences (QEMU has 20) names three.
+function aboutRows(info) {
+  if (!info || typeof info !== "object") return []
+  var out = []
+  if (info.version) out.push({ label: "Version", value: String(info.version), link: "" })
+  var licences = String(info.licence || "").split(/\s{2,}/).filter(function(l) { return l.trim() !== "" })
+  if (licences.length > 3) out.push({ label: "Licence", value: licences.slice(0, 3).join(", ") + " and " + (licences.length - 3) + " more", link: "" })
+  else if (licences.length > 0) out.push({ label: "Licence", value: licences.join(", "), link: "" })
+  var site = String(info.website || "")
+  if (/^https?:\/\//.test(site)) out.push({ label: "Website", value: site.replace(/^https?:\/\//, "").replace(/\/$/, ""), link: site })
+  return out
+}
+
 function sizeText(info, aur, multilibPending) {
   if (!info) return ""
   var parts = []
@@ -317,7 +429,13 @@ if (typeof module !== "undefined") {
     groups: groups,
     inCategory: inCategory,
     rows: rows,
+    aboutRows: aboutRows,
+    popularRows: popularRows,
+    standing: standing,
     sectionCounts: sectionCounts,
+    searchRows: searchRows,
+    searchCounts: searchCounts,
+    inSearchPart: inSearchPart,
     installsText: installsText,
     needsSetup: needsSetup,
     accessText: accessText,
