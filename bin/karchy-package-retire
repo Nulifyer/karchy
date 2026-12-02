@@ -38,10 +38,12 @@ retired() {
   sed 's/#.*//; s/[[:space:]]//g' "$list" | grep -E '^[a-z0-9@._+-]+$' | sort -u
 }
 
-# Exact names: pacman -Q also answers for what a package provides.
+# Exact names, from one list each (pacman -Q with a name also answers for
+# what a package provides, and one call per retired name made the update's
+# check seconds slower).
 installed_as() {
-  local flag=$1 name=$2
-  [[ $($pacman_cmd "-Q${flag}q" -- "$name" 2>/dev/null) == "$name" ]]
+  local list=$1 name=$2
+  grep -qxF -- "$name" <<<"$list"
 }
 
 # Whether something other than karchy's own packages and other retired ones
@@ -62,11 +64,14 @@ needed_elsewhere() {
 case ${1:-} in
   plan)
     retired_names=$(retired)
+    [[ -n $retired_names ]] || exit 0
+    explicit=$($pacman_cmd -Qeq 2>/dev/null || true)
+    dependencies=$($pacman_cmd -Qdq 2>/dev/null || true)
     while IFS= read -r name; do
       [[ -n $name ]] || continue
-      if installed_as e "$name"; then
+      if installed_as "$explicit" "$name"; then
         echo "keep $name"
-      elif installed_as d "$name" && ! needed_elsewhere "$name" "$retired_names"; then
+      elif installed_as "$dependencies" "$name" && ! needed_elsewhere "$name" "$retired_names"; then
         echo "remove $name"
       fi
     done <<<"$retired_names"

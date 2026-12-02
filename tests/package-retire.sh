@@ -17,8 +17,8 @@ cat >"$tmp/bin/pacman" <<'FAKE'
 #!/bin/bash
 db=$FAKE_DB
 case $1 in
-  -Qeq) grep -qxF -- "$3" "$db/explicit" && echo "$3" ;;
-  -Qdq) grep -qxF -- "$3" "$db/deps" && echo "$3" ;;
+  -Qeq) if [[ -n ${3:-} ]]; then grep -qxF -- "$3" "$db/explicit" && echo "$3"; else cat "$db/explicit"; fi ;;
+  -Qdq) if [[ -n ${3:-} ]]; then grep -qxF -- "$3" "$db/deps" && echo "$3"; else cat "$db/deps"; fi ;;
   -Qtdq) grep -vxFf "$db/optional" "$db/orphans" ;;
   -Qttdq) cat "$db/orphans" ;;
   -Qi) printf 'Name            : %s\nRequired By     : %s\n' "$3" "$(cat "$db/required-$3" 2>/dev/null || echo None)" ;;
