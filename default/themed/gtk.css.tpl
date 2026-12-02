@@ -32,3 +32,70 @@
 @define-color error_color {{ red }};
 @define-color warning_color {{ yellow }};
 @define-color success_color {{ green }};
+
+/* Message dialogs ("Save changes?") as the shell's own card: the theme's
+   background, a border in the window border's colour, Hyprland's corner
+   rounding, and the shell's buttons: an outline each, the default one
+   filled with the accent, a destructive one in the error colour (D-244). */
+messagedialog.csd decoration {
+  border-radius: {{ rounding }}px;
+  box-shadow: 0 0 0 2px {{ gradient_start hyprland_active_border accent }}, 0 6px 24px alpha(black, 0.4);
+}
+messagedialog.csd > .titlebar,
+messagedialog.csd > .titlebar:backdrop,
+messagedialog.csd > headerbar.titlebar:first-child,
+messagedialog.csd > headerbar.titlebar:first-child:backdrop {
+  background-color: {{ background }};
+  border-radius: {{ rounding }}px {{ rounding }}px 0 0;
+}
+messagedialog.csd.background {
+  background-color: {{ background }};
+  color: {{ foreground }};
+  border-radius: 0 0 {{ rounding }}px {{ rounding }}px;
+}
+messagedialog.csd .dialog-action-area {
+  padding: 16px 24px 24px 24px;
+}
+messagedialog.csd .dialog-action-area button,
+messagedialog.csd .dialog-action-area button:backdrop {
+  margin: 0 4px;
+  padding: 6px 16px;
+  border-radius: {{ rounding_control }}px;
+  -gtk-outline-radius: {{ rounding_control }}px;
+  font-weight: normal;
+  color: {{ foreground }};
+  background-color: alpha({{ foreground }}, 0.04);
+  box-shadow: inset 0 0 0 1px alpha({{ foreground }}, 0.4);
+}
+messagedialog.csd .dialog-action-area button:hover {
+  background-color: alpha({{ foreground }}, 0.12);
+}
+messagedialog.csd .dialog-action-area button:active {
+  background-color: alpha({{ foreground }}, 0.22);
+}
+messagedialog.csd .dialog-action-area button:focus {
+  box-shadow: inset 0 0 0 2px {{ accent }};
+}
+messagedialog.csd .dialog-action-area button.default,
+messagedialog.csd .dialog-action-area button.suggested-action {
+  font-weight: bold;
+  color: {{ background }};
+  background-color: {{ accent }};
+  box-shadow: inset 0 0 0 1px {{ accent }};
+}
+messagedialog.csd .dialog-action-area button.default:hover,
+messagedialog.csd .dialog-action-area button.suggested-action:hover {
+  background-color: mix({{ accent }}, {{ foreground }}, 0.15);
+}
+messagedialog.csd .dialog-action-area button.default:focus,
+messagedialog.csd .dialog-action-area button.suggested-action:focus {
+  box-shadow: inset 0 0 0 1px {{ accent }}, inset 0 0 0 3px {{ background }};
+}
+messagedialog.csd .dialog-action-area button.destructive-action {
+  color: {{ red }};
+  background-color: transparent;
+  box-shadow: inset 0 0 0 1px {{ red }};
+}
+messagedialog.csd .dialog-action-area button.destructive-action:hover {
+  background-color: alpha({{ red }}, 0.12);
+}

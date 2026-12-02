@@ -444,6 +444,17 @@ if [[ -f $COLORS_FILE ]]; then
     add_template_value "$key" "${THEME_COLORS[$key]}"
   done
 
+  # Hyprland's corner rounding as the theme sets it (its own hyprland.lua),
+  # else karchy's square corners, and a control's (at most 4, as the shell's
+  # Style.radius.control): GTK's dialogs draw their corners as the shell's
+  # cards and buttons do.
+  rounding=0
+  if [[ -f $NEXT_THEME_DIR/hyprland.lua && $(<"$NEXT_THEME_DIR/hyprland.lua") =~ (^|[^_[:alnum:]])rounding[[:space:]]*=[[:space:]]*([0-9]+) ]]; then
+    rounding=${BASH_REMATCH[2]}
+  fi
+  add_template_value rounding "$rounding"
+  add_template_value rounding_control "$(( rounding < 4 ? rounding : 4 ))"
+
   add_function_values
   render_templates
 

@@ -48,7 +48,7 @@ Read these to learn how a feature works.
 | `~/.config/karchy/hooks/` | the user's hook scripts |
 | `~/.config/mimeapps.list`, `~/.config/xdg-terminals.list` | default apps |
 
-Terminal, GTK, btop and editor starter configs are also in `~/.config`. They are the user's. karchy's theming does not rewrite them.
+Terminal, GTK, btop and editor starter configs are also in `~/.config`, and `~/.config/hypr/hyprtoolkit.conf`, which gives Hyprland's own dialogs ("… is not responding") the theme's colours by sourcing the theme's `hyprtoolkit.conf`. They are the user's. karchy's theming does not rewrite them.
 
 ## Generated state
 
