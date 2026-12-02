@@ -193,7 +193,7 @@ ColumnLayout {
       warning: root.autoTimezoneFailed
       note: root.autoTimezoneFailed
         ? "Couldn't look up the time zone on this network. It stays " + root.timezone + "."
-        : "Looks up the time zone from the network's location through a web service, which sees this computer's public IP address."
+        : "Sends this computer's public IP address to a location service."
       onToggled: root.change("autoTimezone", ["auto-timezone", checked ? "off" : "on"], "Couldn't change setting the time zone automatically.")
     }
 

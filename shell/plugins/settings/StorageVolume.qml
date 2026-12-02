@@ -348,7 +348,7 @@ ColumnLayout {
         }
         InfoTip {
           subject: "Background deduplication"
-          text: "Finds the same data in different files and stores it once (bees), while the computer is idle. The amount under it is bees' own running count since it started: an estimate of its work, not of what is saved now, because it starts again with bees and doesn't go down when those files are deleted. \"Measure now\" counts what sharing saves exactly."
+          text: "Finds the same data in different files and stores it once (bees), while the computer is idle. The amount shared is bees' own running count since it started: an estimate of its work, not of what is saved now, because it starts again with bees and doesn't go down when those files are deleted. \"Measure now\" counts what sharing saves exactly."
         }
       }
       // Its state and what it has shared, on one line.
