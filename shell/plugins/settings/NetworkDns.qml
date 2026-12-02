@@ -92,7 +92,7 @@ ColumnLayout {
     switch (state) {
     case "applied": return name + (dns.encrypted ? ", encrypted" : ", not encrypted")
     case "network": return dns.provider === "network" ? "The network's DNS" : "The network's DNS (trusted network)"
-    case "waiting": return "The network's DNS for now"
+    case "waiting": return "The network's DNS while the connection is checked"
     case "portal": return "The network's DNS while you sign in"
     case "fallback": return "The network's DNS: encrypted DNS is blocked"
     case "blocked": return "None: encrypted DNS is blocked here"
@@ -263,7 +263,7 @@ ColumnLayout {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.sm
 
-    SettingsLabel { text: "In use now"; Layout.alignment: Qt.AlignTop }
+    SettingsLabel { text: "In use"; Layout.alignment: Qt.AlignTop }
     ColumnLayout {
       Layout.fillWidth: true
       Layout.minimumHeight: Style.spacing.controlHeight

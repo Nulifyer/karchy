@@ -59,7 +59,7 @@ ColumnLayout {
     if ((c.ipv4 || []).length > 0) rows.push({ label: "IPv4 address", value: c.ipv4.join(", "), copyable: true, mono: true, tooltip: "Copy" })
     if ((c.ipv6 || []).length > 0) rows.push({ label: "IPv6 address", value: c.ipv6.join(", "), copyable: true, mono: true, tooltip: "Copy" })
     if (c.gateway4 || c.gateway6) rows.push({ label: "Gateway", value: [c.gateway4, c.gateway6].filter(function(g) { return !!g }).join(", "), copyable: true, mono: true, tooltip: "Copy" })
-    rows.push({ label: "DNS in use", value: dnsText(c), mono: true })
+    rows.push({ label: "DNS servers", value: dnsText(c), mono: true })
     if (!(c.type !== "vpn" && root.page && root.page.vpnFull) && (c.dns || []).length > 0)
       rows.push({ label: "Encrypted DNS", value: c.dns_encrypted ? "Yes, DNS over TLS" : "No",
         color: c.dns_encrypted ? undefined : Commons.Color.textSecondary })
