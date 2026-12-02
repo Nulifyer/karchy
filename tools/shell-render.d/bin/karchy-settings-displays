@@ -1,0 +1,14 @@
+#!/bin/bash
+# Settings › Displays for tools/shell-render: the real karchy-settings-displays
+# on two made-up monitors, the desk of D-236 (a 34" 3440x1440 found first,
+# above a 38" 3840x1600), so the page shows what the command answers and
+# keeps the choices made in it. RENDER_DISPLAYS=one is a laptop's panel alone.
+# Nothing is written to your own home.
+state=$RENDER_STATE/displays
+mkdir -p "$state/bin"
+export XDG_CONFIG_HOME=$state/config XDG_STATE_HOME=$state/state
+if [[ ! -f $state/bin/hyprctl ]]; then
+  cp "$KARCHY_PATH/tools/shell-render.d/displays/hyprctl" "$state/bin/hyprctl"
+  chmod +x "$state/bin/hyprctl"
+fi
+PATH=$state/bin:$PATH exec "$KARCHY_PATH/bin/karchy-settings-displays" "$@"

@@ -20,7 +20,10 @@
 #                j                                         one character
 #                text=firefox                              typed text (no spaces)
 #                click=120,48  right=120,48  move=120,48   the pointer, in the
-#                                                          window's own pixels
+#                drag=120,48,300,48                        window's own pixels
+#                                                          (drag: pressed at the
+#                                                          first point, let go at
+#                                                          the second)
 #                wait=800                                  a pause, milliseconds
 #              Shots are taken one after another in the same window, so each
 #              starts where the last one ended.
@@ -67,6 +70,11 @@
 #                        Settings › Date & time in Europe/Berlin (run with
 #                        TZ=Europe/Berlin); RENDER_AUTO_TIMEZONE=off|on|failed
 #                        is "Set time zone automatically"
+#   karchy-settings-displays
+#                        the real command on two made-up monitors, a 34"
+#                        3440x1440 above a 38" 3840x1600 (D-236); with
+#                        RENDER_DISPLAYS=one a laptop's panel alone. Choices
+#                        made in the page are kept for the run.
 #   karchy-about         Settings › About's list for a made-up Framework
 #                        Laptop 13 (no Battery row with RENDER_MACHINE=desktop)
 #   hyprctl              answers nothing: there is no compositor

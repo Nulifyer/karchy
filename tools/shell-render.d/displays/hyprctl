@@ -1,0 +1,29 @@
+#!/bin/bash
+# The compositor karchy-settings-displays asks under tools/shell-render: the
+# made-up monitors, where the saved positions, modes and color put them.
+[[ ${1:-} == monitors ]] || exit 0
+saved="$XDG_CONFIG_HOME/karchy/displays.json"
+[[ -f $saved ]] || saved=/dev/null
+if [[ ${RENDER_DISPLAYS:-} == one ]]; then
+  monitors='[{"name":"eDP-1","description":"BOE NE135A1M-NY1","make":"BOE","model":"NE135A1M-NY1","serial":"",
+    "width":2880,"height":1920,"refreshRate":120,"x":0,"y":0,"scale":2,"transform":0,"disabled":false,
+    "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["2880x1920@120.00Hz","2880x1920@60.00Hz"]}]'
+else
+  monitors='[{"name":"DP-1","description":"LG Electronics LG HDR WQHD 0x000691FD","make":"LG Electronics","model":"LG HDR WQHD","serial":"0x000691FD",
+    "width":3440,"height":1440,"refreshRate":59.973,"x":0,"y":0,"scale":1,"transform":0,"disabled":false,
+    "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["3440x1440@59.97Hz","3440x1440@49.99Hz","2560x1080@60.00Hz","1920x1080@60.00Hz"]},
+   {"name":"DP-3","description":"LG Electronics 38GL950G #ASPjok0DoVjd","make":"LG Electronics","model":"38GL950G","serial":"#ASPjok0DoVjd",
+    "width":3840,"height":1600,"refreshRate":59.994,"x":0,"y":1440,"scale":1,"transform":0,"disabled":false,
+    "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["3840x1600@59.99Hz","3840x1600@174.97Hz","3840x1600@159.95Hz","3840x1600@144.00Hz","3840x1600@119.98Hz","1024x768@60.00Hz"]}]'
+fi
+jq -c --slurpfile saved <(cat "$saved" 2>/dev/null || echo '{}') '
+  ($saved[0].monitors // {}) as $s
+  | map(. as $m | ($s[$m.description] // {}) as $c
+    | . + {
+        x: (if ($c.position // "") | test("^-?[0-9]+x") then ($c.position | split("x")[0] | tonumber) else .x end),
+        y: (if ($c.position // "") | test("^-?[0-9]+x") then ($c.position | split("x")[1] | tonumber) else .y end),
+        disabled: ($c.enabled == false),
+        currentFormat: (if $c.bitdepth == 10 then "XBGR2101010" else .currentFormat end),
+        colorManagementPreset: ($c.cm // .colorManagementPreset),
+        refreshRate: (if $c.mode then ($c.mode | split("@")[1] | tonumber) else .refreshRate end)
+      })' <<<"$monitors"

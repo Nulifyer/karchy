@@ -99,9 +99,16 @@ ShellRoot {
       var at = step.slice(step.indexOf("=") + 1).split(",")
       events.mouseClick(shell.wrapper, Number(at[0]), Number(at[1]),
         step.charAt(0) === "r" ? Qt.RightButton : Qt.LeftButton, Qt.NoModifier, 0)
+    } else if (step.indexOf("drag=") === 0) {
+      // Pressed at the first point, moved there in ten steps, let go.
+      var d = step.slice(5).split(",").map(Number)
+      events.mousePress(shell.wrapper, d[0], d[1], Qt.LeftButton, Qt.NoModifier, 0)
+      for (var k = 1; k <= 10; k++)
+        events.mouseMove(shell.wrapper, d[0] + (d[2] - d[0]) * k / 10, d[1] + (d[3] - d[1]) * k / 10, 0, Qt.LeftButton, Qt.NoModifier)
+      events.mouseRelease(shell.wrapper, d[2], d[3], Qt.LeftButton, Qt.NoModifier, 0)
     } else if (step.indexOf("move=") === 0) {
       var to = step.slice(5).split(",")
-      events.mouseMove(shell.wrapper, Number(to[0]), Number(to[1]), 0, Qt.NoButton)
+      events.mouseMove(shell.wrapper, Number(to[0]), Number(to[1]), 0, Qt.NoButton, Qt.NoModifier)
     } else if (step.indexOf("wait=") === 0) {
       return Number(step.slice(5))
     } else if (step === "Backtab" || step === "Shift+Tab") {
