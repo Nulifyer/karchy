@@ -28,7 +28,7 @@ ColumnLayout {
   function focusFirst() { if (root.hasWifi) countryBox.takeFocus() }
 
   readonly property var countryOptions: {
-    var auto = "Automatic, from the timezone" + (country.timezone ? ": " + country.timezone.name : "")
+    var auto = "Automatic (from the time zone)" + (country.timezone ? ": " + country.timezone.name : "")
     return [{ value: "auto", label: auto }].concat((country.countries || []).map(function(c) {
       return { value: c.code, label: c.name + " (" + c.code + ")" }
     }))
@@ -36,9 +36,14 @@ ColumnLayout {
 
   // No Wi-Fi radio, no country to choose (an unknown answer shows it).
   readonly property bool hasWifi: country.wifi !== false
-  readonly property string inForce: country.effective
-    ? "In use: " + country.effective.name + " (" + country.effective.code + ")"
-    : "None in use, so Wi-Fi follows the strictest rules (no 6 GHz)"
+  // Said only where it isn't what the dropdown names: no country in effect,
+  // or one other than the choice (the kernel hasn't switched, or a device
+  // keeps its own).
+  readonly property string chosenCode: country.override || (country.timezone ? country.timezone.code : "")
+  readonly property string inForce: !country.effective
+    ? "None in use, so Wi-Fi follows the strictest rules (no 6 GHz)."
+    : country.effective.code === chosenCode ? ""
+    : "Wi-Fi uses the rules of " + country.effective.name + " (" + country.effective.code + ")."
 
   Process {
     id: countryQuery
@@ -97,11 +102,11 @@ ColumnLayout {
   Timer { id: countryLater; interval: 1500; onTriggered: root.refresh() }
 
   Text {
-    visible: root.hasWifi
+    visible: root.hasWifi && root.inForce !== ""
     Layout.fillWidth: true
     wrapMode: Text.Wrap
     textFormat: Text.PlainText
-    text: root.inForce + "."
+    text: root.inForce
     color: Commons.Color.textSecondary
     font.family: Style.font.family
     font.pixelSize: Style.font.body
