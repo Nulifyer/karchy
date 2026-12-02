@@ -61,12 +61,22 @@ function retired(plan, which) {
 
 // Packages the update holds back while karchy's window titlebars don't
 // support the repositories' newer Hyprland (D-227), and the line that says so.
+// From 3 days on it also says for how long, and `long` makes it a warning
+// (karchy-update-notices, D-232).
 function held(plan) {
   var h = plan && plan.held
   return {
     packages: h && Array.isArray(h.packages) ? h.packages : [],
-    message: h && typeof h.message === "string" ? h.message : ""
+    message: h && typeof h.message === "string" ? h.message : "",
+    long: !!(h && h.long === true)
   }
+}
+
+// The machine's channel has published nothing for 14 days (D-232): the line
+// that says so, or "".
+function quiet(plan) {
+  var q = plan && plan.quiet
+  return q && typeof q.message === "string" ? q.message : ""
 }
 
 // A removal is a change too: an update can consist of nothing else.

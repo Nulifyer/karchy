@@ -89,6 +89,8 @@ jobs:
         run: tests/titlebars-ci.sh
       - name: An update holds Hyprland at a series the titlebars don't support, and nothing else (D-227)
         run: tests/update-hold.sh
+      - name: A channel quiet for 14 days and a hold of 3 are said once each, and taken back when they end (D-232)
+        run: tests/update-notices.sh && tests/update-check.sh
       - name: Machines on karchy's Hyprland move to their distribution's, with the titlebars (D-227)
         run: tests/hyprland-migration.sh
 

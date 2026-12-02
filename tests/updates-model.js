@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, count: count, channelOptions: channelOptions }")()
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, quiet: quiet, count: count, channelOptions: channelOptions }")()
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -107,8 +107,15 @@ const heldPlan = { changes: [{ name: "firefox" }], held: { packages: ["hyprland"
 assert.deepStrictEqual(M.held(heldPlan).packages, ["hyprland", "hyprpm"])
 assert.ok(M.held(heldPlan).message.startsWith("Hyprland stays at 0.57.2"))
 assert.strictEqual(M.count(heldPlan), 1)
-assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "" })
-assert.deepStrictEqual(M.held(null), { packages: [], message: "" })
+assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "", long: false })
+assert.deepStrictEqual(M.held(null), { packages: [], message: "", long: false })
+assert.strictEqual(M.held(heldPlan).long, false)
+// A hold of 3 days or more is a warning, and a quiet channel says so (D-232).
+assert.strictEqual(M.held({ changes: [], held: { packages: ["hyprland"], message: "m", long: true } }).long, true)
+assert.strictEqual(M.quiet({ changes: [], quiet: { channel: "nightly", days: 15, message: "karchy's nightly channel has published nothing" } }),
+  "karchy's nightly channel has published nothing")
+assert.strictEqual(M.quiet({ changes: [], quiet: null }), "")
+assert.strictEqual(M.quiet(null), "")
 // The channel choices: a channel in use that isn't among them stays shown.
 assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "rc"), ["stable", "nightly", "rc"])
 assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "nightly"), ["stable", "nightly"])

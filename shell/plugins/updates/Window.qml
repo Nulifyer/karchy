@@ -84,6 +84,7 @@ Item {
   readonly property var retiredRemove: Model.retired(plan, "remove")
   readonly property var retiredKeep: Model.retired(plan, "keep")
   readonly property var held: Model.held(plan)
+  readonly property string quiet: Model.quiet(plan)
   readonly property var restartParts: Model.restartParts(plan)
 
   // Less room at the sides in a narrow window, where the lists need it.
@@ -511,15 +512,27 @@ Item {
             details: root.hasError ? root.checkError.details : ""
           }
 
-          // karchy's Hyprland waiting for its rebuild (D-217): those packages
-          // stay as they are, the rest installs. The next check after the
-          // rebuild takes them.
+          // Hyprland held while the window titlebars don't support its new
+          // series (D-227): those packages stay as they are, the rest
+          // installs. From 3 days on the line says for how long and is a
+          // warning (D-232).
           InlineMessage {
             Layout.fillWidth: true
             visible: !root.hasError && root.held.packages.length > 0
-            kind: "info"
+            kind: root.held.long ? "warning" : "info"
             text: root.held.message
             details: "Held back: " + root.held.packages.join(", ")
+          }
+
+          // The channel has published nothing for 14 days (D-232): Arch's
+          // updates still arrive, karchy's own don't.
+          InlineMessage {
+            Layout.fillWidth: true
+            visible: !root.hasError && root.quiet !== ""
+            kind: "warning"
+            text: root.quiet
+            actionText: "Open build status"
+            onAction: Quickshell.execDetached(["xdg-open", "https://github.com/Nulifyer/karchy/actions"])
           }
 
           // First check, nothing to show yet.

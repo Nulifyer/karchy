@@ -14,6 +14,12 @@
 # (--quiet skips the announcement), and the announcement is taken back once
 # that release is installed. When a repository can't be reached the previous
 # result stays.
+# Two things are announced once each the same way, and taken back once they
+# end (D-232; karchy-update-notices words them): the channel has published
+# nothing for 14 days (its release file's PUBLISHED line), and the update has
+# held packages back for 3 days (karchy-update-hold, D-227, on the same
+# database copy; each package's first hold is kept in
+# ~/.local/state/karchy/update-hold).
 
 set -euo pipefail
 
@@ -28,6 +34,8 @@ release_field() {
 }
 
 # 0: updates listed; 2: none; anything else: couldn't check.
+# checkupdates' own default copy, named so karchy-update-hold reads it too.
+export CHECKUPDATES_DB="${TMPDIR:-/tmp}/checkup-db-$UID"
 rc=0
 updates=$(checkupdates 2>/dev/null) || rc=$?
 if ((rc != 0 && rc != 2)); then
@@ -42,16 +50,34 @@ if [[ -n $updates ]]; then
   karchy_updates=$(awk '{ print $1 }' <<<"$updates" | grep -cxF -f <(printf '%s\n' "${karchy_packages[@]:-}") || true)
 fi
 
-channel=$(sed -n 's/^# channel=//p' /etc/pacman.d/karchy-server 2>/dev/null | head -n 1)
-server=$(sed -n 's/^Server *= *//p' /etc/pacman.d/karchy-server 2>/dev/null | head -n 1)
-installed=$(release_field VERSION /usr/share/karchy/release)
+# tests/update-check.sh points these at its own.
+server_conf=${KARCHY_SERVER_CONF:-/etc/pacman.d/karchy-server}
+channel=$(sed -n 's/^# channel=//p' "$server_conf" 2>/dev/null | head -n 1)
+server=$(sed -n 's/^Server *= *//p' "$server_conf" 2>/dev/null | head -n 1)
+installed=$(release_field VERSION "${KARCHY_RELEASE_FILE:-/usr/share/karchy/release}")
 available=""
+quiet_json=""
 if [[ -n $server ]] && remote=$(curl -fsSL --max-time 15 "$server/release" 2>/dev/null); then
   latest=$(sed -n 's/^VERSION=//p' <<<"$remote" | head -n 1)
   if [[ -n $latest && -n $installed && $(vercmp "$latest" "$installed") -gt 0 ]]; then
     available=$latest
   fi
+  quiet_json=$(karchy-update-notices quiet <<<"$remote" 2>/dev/null || true)
 fi
+# Unreachable: what the last check knew stays.
+[[ -n $quiet_json ]] || quiet_json=$(jq -c '.quiet // null' "$state" 2>/dev/null || echo null)
+[[ -n $quiet_json ]] || quiet_json=null
+
+# What the update would hold back now, and since when.
+held=()
+[[ -z $updates ]] || mapfile -t held < <(karchy-update-hold --dbpath "$CHECKUPDATES_DB" 2>/dev/null || true)
+hypr_now="" hypr_new=""
+if ((${#held[@]} > 0)); then
+  hypr_now=$(pacman -Q hyprland 2>/dev/null | awk '{ print $2 }' || true)
+  hypr_new=$(pacman -Spdd --dbpath "$CHECKUPDATES_DB" --logfile /dev/null --print-format '%v' hyprland 2>/dev/null | tail -n 1 || true)
+fi
+hold_json=$(karchy-update-notices hold "$state_dir/update-hold" --hyprland "$hypr_now" "$hypr_new" "${held[@]}" 2>/dev/null || true)
+[[ -n $hold_json ]] || hold_json=null
 
 previous_notified=$(jq -r '.notified // ""' "$state" 2>/dev/null || true)
 notified=$previous_notified
@@ -73,6 +99,35 @@ if [[ -n $available && $available != "$previous_notified" && $quiet == "false" ]
   notified=$available
 fi
 
+# A quiet channel: once per stall (its PUBLISHED time), taken back when it
+# publishes again.
+quiet_title="karchy's updates have stopped arriving"
+quiet_notified=$(jq -r '.quiet_notified // ""' "$state" 2>/dev/null || true)
+quiet_key=$(jq -r 'select(.quiet) | .published' <<<"$quiet_json" 2>/dev/null || true)
+if [[ -n $quiet_notified && $quiet_key != "$quiet_notified" ]]; then
+  karchy-shell -q notifications withdraw "$quiet_title" >/dev/null 2>&1 || true
+  quiet_notified=""
+fi
+if [[ -n $quiet_key && -z $quiet_notified && $quiet == "false" ]]; then
+  karchy-notification-send -g update -t 0 "$quiet_title" "$(jq -r .message <<<"$quiet_json")" \
+    --action "Open build status" xdg-open https://github.com/Nulifyer/karchy/actions || true
+  quiet_notified=$quiet_key
+fi
+
+# A hold of 3 days or more: once per hold (its start), taken back when it ends.
+hold_title="Hyprland's update is held back"
+hold_notified=$(jq -r '.hold_notified // ""' "$state" 2>/dev/null || true)
+hold_key=$(jq -r 'select(.long) | .since' <<<"$hold_json" 2>/dev/null || true)
+if [[ -n $hold_notified && $hold_key != "$hold_notified" ]]; then
+  karchy-shell -q notifications withdraw "$hold_title" >/dev/null 2>&1 || true
+  hold_notified=""
+fi
+if [[ -n $hold_key && -z $hold_notified && $quiet == "false" ]]; then
+  karchy-notification-send -g update -t 0 "$hold_title" "$(jq -r .body <<<"$hold_json")" \
+    --action "Open Updates" karchy-updates || true
+  hold_notified=$hold_key
+fi
+
 jq -n \
   --arg checked "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
   --argjson packages "$(grep -c . <<<"$updates" || true)" \
@@ -82,8 +137,14 @@ jq -n \
   --arg installed "$installed" \
   --arg available "$available" \
   --arg notified "$notified" \
+  --argjson quiet_state "$quiet_json" --arg quiet_notified "$quiet_notified" \
+  --argjson hold "$hold_json" --arg hold_notified "$hold_notified" \
   '{checked: $checked, packages: $packages, aur: $aur, karchy: $karchy, channel: $channel,
-    release: {installed: $installed, available: $available}, notified: $notified}' >"$tmp"
+    release: {installed: $installed, available: $available}, notified: $notified,
+    quiet: $quiet_state, quiet_notified: $quiet_notified,
+    held: (if $hold then {packages: $hold.packages, since: $hold.since, days: $hold.days, long: $hold.long}
+      else null end),
+    hold_notified: $hold_notified}' >"$tmp"
 mv "$tmp" "$state"
 trap - EXIT
-jq -c 'del(.notified)' "$state"
+jq -c 'del(.notified, .quiet_notified, .hold_notified)' "$state"

@@ -22,7 +22,8 @@
 #      While the repositories have a Hyprland series karchy's window
 #      titlebars don't support, Hyprland, hyprpm and what needs their new
 #      versions are held back (--ignore, karchy-update-hold, D-227) and the
-#      rest is updated; the check and the Updates window say so in one line
+#      rest is updated; the check and the Updates window say so in one line,
+#      and from 3 days on for how long (karchy-update-notices hold, D-232)
 #   5. AUR packages (paru)
 #   6. config files left as .pacnew, then karchy migrations (the computer's
 #      part as root, then the person's own; D-198), the agent skills
@@ -40,7 +41,9 @@
 # window (shell plugin karchy.updates): the channel, the installed and
 # available karchy release, every change with its kind (karchy, app, system,
 # aur) and whether it needs a restart, the download size, and Arch news since
-# the last update. It installs nothing and takes no lock. When the
+# the last update, a channel that has published nothing for 14 days and a
+# hold that has lasted 3 (karchy-update-notices, D-232). It installs nothing
+# and takes no lock. When the
 # repositories can't be reached, the JSON's "error" says so and "details"
 # has what the check printed. The plan is also kept in
 # ~/.local/state/karchy/update-plan.json for --confirmed.
@@ -316,9 +319,14 @@ emit_plan() {
     --argjson retire "$(jq -n '$ARGS.positional' --args "${retire_remove[@]}")" \
     --argjson keep "$(jq -n '$ARGS.positional' --args "${retire_keep[@]}")" \
     --argjson held "$(jq -n '$ARGS.positional' --args "${held[@]}")" --arg held_message "$held_line" \
+    --argjson hold "${hold_json:-null}" --argjson quiet "${quiet_json:-null}" \
     '{checked: $checked, channel: $channel, release: {installed: $installed, available: $available, notes: $notes},
       size: $size, error: $error, details: $details, changes: $changes, news: $news,
-      retired: {remove: $retire, keep: $keep}, held: {packages: $held, message: $held_message},
+      retired: {remove: $retire, keep: $keep},
+      held: {packages: $held, message: $held_message, since: ($hold.since // ""), days: ($hold.days // 0),
+        long: ($hold.long // false)},
+      quiet: (if $quiet.quiet then {channel: $quiet.channel, published: $quiet.published, days: $quiet.days,
+        message: $quiet.message} else null end),
       restart: ($changes | any(.restart))}' | tee "$saved_plan.tmp" >&3
   # What the window showed, for --confirmed; a failed check keeps the last.
   if [[ -z $error ]]; then mv "$saved_plan.tmp" "$saved_plan"; else rm -f "$saved_plan.tmp"; fi
@@ -334,7 +342,7 @@ db="${TMPDIR:-/tmp}/karchy-update-db-$UID"
 # fetches only what changed since.
 [[ $plan_only == "true" || -n $confirmed ]] && db+="-plan"
 latest="" size="" changes="" news_tsv=""
-held=() hold_args=() held_line=""
+held=() hold_args=() held_line="" hold_json=null quiet_json=null quiet_line=""
 
 # Another install (Quick install, pacman in a terminal) holds pacman's lock:
 # wait for it here, before anything is asked, and say what it is.
@@ -394,42 +402,41 @@ while read -r name _; do [[ -n $name ]] && aur_names[$name]=1; done <<<"$aur_upd
 if [[ -n $repo_updates ]]; then
   mapfile -t held < <(karchy-update-hold --dbpath "$db" 2>/dev/null || true)
 fi
+# Each package's first hold is recorded (~/.local/state/karchy/update-hold),
+# so a hold that lasts says for how long (D-232); no hold clears the record.
+hypr_now="" hypr_new=""
 if ((${#held[@]} > 0)); then
   hold_args=(--ignore "$(IFS=,; echo "${held[*]}")")
   repo_updates=$(awk 'NR == FNR { held[$1]; next } !($1 in held)' <(printf '%s\n' "${held[@]}") - <<<"$repo_updates")
-  # Said as what the update does and why, not as something karchy is behind
-  # on (AGENTS.md); the names are in the plan and behind the window's Details.
   # The new version only: -dd, as its dependencies are what doesn't resolve.
   hypr_now=$(pacman -Q hyprland 2>/dev/null | awk '{ print $2 }' || true)
   hypr_new=$(pacman -Spdd --dbpath "$db" --logfile /dev/null --print-format '%v' hyprland 2>/dev/null | tail -n 1 || true)
-  others=0
-  for name in "${held[@]}"; do
-    [[ $name == hyprland || $name == hyprpm ]] || others=$((others + 1))
-  done
-  if [[ -n $hypr_now && -n $hypr_new ]]; then
-    held_line="Hyprland stays at ${hypr_now%-*}"
-    if ((others == 1)); then
-      held_line+=", with 1 package that goes with it,"
-    elif ((others > 1)); then
-      held_line+=", with $others packages that go with it,"
-    fi
-    held_line+=" until karchy's window titlebars support Hyprland ${hypr_new%-*}"
-  elif ((${#held[@]} == 1)); then
-    held_line="1 package stays as it is, to keep Hyprland and its window titlebars matched"
-  else
-    held_line="${#held[@]} packages stay as they are, to keep Hyprland and its window titlebars matched"
-  fi
+fi
+hold_json=$(karchy-update-notices hold "$state_dir/update-hold" --hyprland "$hypr_now" "$hypr_new" "${held[@]}" 2>/dev/null) || hold_json=null
+[[ -n $hold_json ]] || hold_json=null
+if ((${#held[@]} > 0)); then
+  # Said as what the update does and why, not as something karchy is behind
+  # on (AGENTS.md); the names are in the plan and behind the window's Details.
+  held_line=$(jq -r '.message // ""' <<<"$hold_json")
+  [[ -n $held_line ]] || held_line="${#held[@]} package(s) stay as they are, to keep Hyprland and its window titlebars matched"
   if [[ -n $repo_updates || -n $aur_updates || ${#retire_remove[@]} -gt 0 ]]; then
     held_line+="; the rest is updated."
   else
     held_line+="; everything else is up to date."
   fi
+  hold_note=$(jq -r '.note // ""' <<<"$hold_json")
+  [[ -z $hold_note ]] || held_line+=" $hold_note"
 fi
 
 latest=""
 if [[ -n $server ]] && remote=$(curl -fsSL --max-time 15 "$server/release" 2>/dev/null); then
   latest=$(sed -n 's/^VERSION=//p' <<<"$remote" | head -n 1)
   [[ -n $before && -n $latest && $(vercmp "$latest" "$before") -gt 0 ]] || latest=""
+  # A channel that has published nothing for 14 days (D-232).
+  quiet_json=$(karchy-update-notices quiet <<<"$remote" 2>/dev/null) || quiet_json=null
+  [[ -n $quiet_json ]] || quiet_json=null
+  quiet_line=$(jq -r 'select(.quiet) | .message' <<<"$quiet_json" 2>/dev/null || true)
+  [[ -z $quiet_line ]] || warn "$quiet_line"
 fi
 
 if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then

@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+# karchy:summary=Say when karchy's channel has published nothing for 14 days, or an update has held packages back for 3
+# karchy:args=quiet [RELEASE] | hold RECORD [--hyprland INSTALLED AVAILABLE] [NAME...]
+# karchy:hidden=true
+"""The two ways a computer stops getting karchy's updates without failing (D-232).
+
+  quiet [RELEASE]
+      RELEASE (a file, or stdin when left out or "-") is the channel's
+      release file, as karchy-update-check and karchy-update fetch it. Its
+      PUBLISHED line is when the channel last published: a push's build or
+      the daily rebuild of its native packages (packaging/build writes it
+      with each). Prints JSON: channel, published, days, quiet (14 days or
+      more) and the title and message that say so; null when the file has no
+      PUBLISHED line (a local test repository, a channel from before it).
+
+  hold RECORD [--hyprland INSTALLED AVAILABLE] [NAME...]
+      NAME... are what this check holds back (karchy-update-hold; none when
+      nothing is held). RECORD is the person's record of when each was first
+      held (~/.local/state/karchy/update-hold, JSON name -> unix time): kept
+      in step here, removed when nothing is held. INSTALLED and AVAILABLE are
+      Hyprland's versions (pkgrel is dropped). Prints JSON: packages,
+      message ("Hyprland stays at 0.57.2 until karchy's window titlebars
+      support Hyprland 0.58.0", without an ending), since, days, long (3 days
+      or more), note ("Held back for 4 days, since 27 Nov."), and the title
+      and body of the notification; null when nothing is held.
+
+KARCHY_NOW (unix time) stands in for the clock in tests/update-notices.sh.
+"""
+
+import json
+import os
+import sys
+import time
+from datetime import datetime, timezone
+
+QUIET_DAYS = 14
+HOLD_DAYS = 3
+DAY = 86400
+BUILDS = "github.com/Nulifyer/karchy/actions"
+
+
+def now():
+    return int(os.environ.get("KARCHY_NOW") or time.time())
+
+
+def day(stamp):
+    """27 Nov: the day, as karchy's notifications write it."""
+    when = datetime.fromtimestamp(stamp, timezone.utc).astimezone()
+    return f"{when.day} {when.strftime('%b')}"
+
+
+def days(n):
+    return "1 day" if n == 1 else f"{n} days"
+
+
+def iso(stamp):
+    return datetime.fromtimestamp(stamp, timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def quiet(argv):
+    path = argv[0] if argv else "-"
+    text = sys.stdin.read() if path == "-" else open(path, encoding="utf-8").read()
+    fields = dict(line.split("=", 1) for line in text.splitlines() if "=" in line)
+    try:
+        published = int(datetime.strptime(fields["PUBLISHED"].strip(), "%Y-%m-%dT%H:%M:%SZ")
+                        .replace(tzinfo=timezone.utc).timestamp())
+    except (KeyError, ValueError):
+        print("null")
+        return 0
+    channel = fields.get("CHANNEL", "").strip() or "karchy"
+    age = max(0, now() - published) // DAY
+    result = {"channel": channel, "published": iso(published), "days": age,
+              "quiet": age >= QUIET_DAYS, "title": "", "message": ""}
+    if result["quiet"]:
+        result["title"] = "karchy's updates have stopped arriving"
+        result["message"] = (f"karchy's {channel} channel has published nothing since {day(published)}, "
+                             f"{days(age)} ago. Updates from Arch keep arriving; karchy's own may be stuck: "
+                             f"see {BUILDS}.")
+    print(json.dumps(result))
+    return 0
+
+
+def read_record(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            record = json.load(f)
+        return {str(k): int(v) for k, v in record.items()} if isinstance(record, dict) else {}
+    except (OSError, ValueError, TypeError):
+        return {}
+
+
+def write_record(path, record):
+    if not record:
+        try:
+            os.unlink(path)
+        except FileNotFoundError:
+            pass
+        return
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    tmp = f"{path}.{os.getpid()}"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(record, f, sort_keys=True)
+        f.write("\n")
+    os.replace(tmp, path)
+
+
+def message(names, installed, available):
+    """What the update does and why, as `karchy update` says it (D-227)."""
+    installed = installed.rsplit("-", 1)[0]
+    available = available.rsplit("-", 1)[0]
+    if installed and available:
+        others = sum(1 for name in names if name not in ("hyprland", "hyprpm"))
+        line = f"Hyprland stays at {installed}"
+        if others == 1:
+            line += ", with 1 package that goes with it,"
+        elif others > 1:
+            line += f", with {others} packages that go with it,"
+        return line + f" until karchy's window titlebars support Hyprland {available}"
+    if len(names) == 1:
+        return "1 package stays as it is, to keep Hyprland and its window titlebars matched"
+    return f"{len(names)} packages stay as they are, to keep Hyprland and its window titlebars matched"
+
+
+def hold(argv):
+    if not argv:
+        return usage()
+    path, rest = argv[0], argv[1:]
+    installed = available = ""
+    if rest[:1] == ["--hyprland"]:
+        if len(rest) < 3:
+            return usage()
+        installed, available, rest = rest[1], rest[2], rest[3:]
+    names = sorted(set(name for name in rest if name))
+    clock = now()
+    before = read_record(path)
+    record = {name: before.get(name, clock) for name in names}
+    if record != before:
+        write_record(path, record)
+    if not names:
+        print("null")
+        return 0
+    since = min(record.values())
+    age = max(0, clock - since) // DAY
+    result = {"packages": names, "message": message(names, installed, available),
+              "since": iso(since), "days": age, "long": clock - since >= HOLD_DAYS * DAY,
+              "note": "", "title": "", "body": ""}
+    if result["long"]:
+        result["note"] = f"Held back for {days(age)}, since {day(since)}."
+        result["title"] = "Hyprland's update is held back"
+        result["body"] = (f"{result['message']}. Held back for {days(age)}, since {day(since)}: "
+                          f"{', '.join(names)}. Everything else keeps updating.")
+    print(json.dumps(result))
+    return 0
+
+
+def usage():
+    print("Usage: karchy-update-notices quiet [RELEASE] | "
+          "hold RECORD [--hyprland INSTALLED AVAILABLE] [NAME...]", file=sys.stderr)
+    return 2
+
+
+def main(argv):
+    if argv[:1] == ["quiet"]:
+        return quiet(argv[1:])
+    if argv[:1] == ["hold"]:
+        return hold(argv[1:])
+    return usage()
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
