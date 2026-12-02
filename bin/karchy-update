@@ -250,10 +250,23 @@ record_run() {
     mv -f "$file.new" "$file" || rm -f "$file.new"
 }
 keepalive=""
+# The check's reads that run beside checkupdates (start_reads, below): each
+# writes a file in $reads. Stopped and removed at the exit.
+reads="" read_pids=()
+stop_reads() {
+  local pid
+  # The read's command (curl, paru) first, then the shell that waits for it.
+  for pid in "${read_pids[@]}"; do
+    pkill -P "$pid" 2>/dev/null || true
+    kill "$pid" 2>/dev/null || true
+  done
+  [[ -z $reads ]] || rm -rf "$reads"
+}
 # The result, when the run didn't name it itself: 130 is a cancel, a closed
 # terminal (SIGHUP, 129) stops it.
 finish() {
   local code=$1
+  stop_reads
   # A restore point for a run that changed nothing (the download failed, the
   # network went away) would only push an older one out.
   if [[ -n $run_snapshot ]] && ! transaction_started; then
@@ -272,7 +285,11 @@ finish() {
   write_state
   record_run
 }
-[[ $plan_only == "true" ]] || trap 'finish $?' EXIT
+if [[ $plan_only == "true" ]]; then
+  trap stop_reads EXIT
+else
+  trap 'finish $?' EXIT
+fi
 step_state "Checking for updates"
 
 # A missing file (a dev checkout has no release file) reads as unknown.
@@ -362,6 +379,70 @@ wait_for_installs() {
 }
 [[ $plan_only == "true" ]] || wait_for_installs
 
+# Arch's news posts since the last update: the ones that need a manual step
+# before or after updating are announced there (Arch Wiki, System
+# maintenance). Read without root; a feed that can't be fetched is skipped.
+# date<TAB>title, newest first.
+fetch_news() {
+  local since
+  since=$(cat "$state_dir/last-update" 2>/dev/null || true)
+  if [[ ! $since =~ ^[0-9]+$ ]]; then
+    since=$(date -d "$(sed -n 's/^KARCHY_INSTALLED=//p' /etc/karchy/install.conf 2>/dev/null)" +%s 2>/dev/null || date -d '30 days ago' +%s)
+  fi
+  curl -fsSL --max-time 10 https://archlinux.org/feeds/news/ 2>/dev/null |
+    awk 'BEGIN { RS = "<item>" } NR > 1 {
+      t = $0; sub(/.*<title>/, "", t); sub(/<\/title>.*/, "", t)
+      d = $0; sub(/.*<pubDate>/, "", d); sub(/<\/pubDate>.*/, "", d)
+      print d "\t" t }' |
+    while IFS=$'\t' read -r date title; do
+      when=$(date -d "$date" +%s 2>/dev/null) || continue
+      ((when > since)) || continue
+      title=${title//&amp;/&}; title=${title//&lt;/<}; title=${title//&gt;/>}
+      title=${title//&quot;/\"}; title=${title//&#39;/\'}
+      printf '%s\t%s\n' "$(date -d "@$when" +%Y-%m-%d)" "$title"
+    done
+}
+
+# The reads that don't need the repositories' copy run beside checkupdates
+# rather than after it: AUR updates (paru asks the AUR), the retired
+# packages (the local database), the channel's release file and the news.
+# Each writes its own file; fd 3 (--plan's output) is closed for them, so
+# the Updates window's read ends with the plan.
+reads=$(mktemp -d)
+start_read() {
+  local name=$1
+  shift
+  {
+    local status=0
+    "$@" >"$reads/$name" 2>/dev/null || status=$?
+    echo "$status" >"$reads/$name.status"
+  } 3>&- 2>/dev/null &
+  read_pids+=($!)
+  printf -v "${name}_pid" '%s' "$!"
+}
+# read_into <variable> <read>: what the read printed, once it has finished
+# (as `$(… || true)` had it). Not in a $(…): only this shell can wait for it.
+read_into() {
+  local pid_var="${2}_pid" text
+  [[ -z ${!pid_var:-} ]] || wait "${!pid_var}" 2>/dev/null || true
+  text=$(cat "$reads/$2" 2>/dev/null || true)
+  printf -v "$1" '%s' "$text"
+}
+# Whether a read succeeded, once it has finished.
+read_ok() {
+  local pid_var="${1}_pid"
+  [[ -z ${!pid_var:-} ]] || wait "${!pid_var}" 2>/dev/null || true
+  [[ $(cat "$reads/$1.status" 2>/dev/null) == 0 ]]
+}
+start_read aur paru -Qua
+start_read retire karchy-package-retire plan
+start_read news fetch_news
+# What start_read and read_into set, by name.
+# shellcheck disable=SC2034
+release_pid="" upgrade_pid=""
+aur_updates="" retire_plan="" remote=""
+[[ -z $server ]] || start_read release curl -fsSL --max-time 15 "$server/release"
+
 rc=0
 check_errors=$(mktemp)
 repo_updates=$(CHECKUPDATES_DB="$db" checkupdates 2>"$check_errors") || rc=$?
@@ -382,15 +463,16 @@ if ((rc != 0 && rc != 2)); then
   run_result=failed run_message=$check_message
   exit 1
 fi
-aur_updates=$(paru -Qua 2>/dev/null || true)
+read_into aur_updates aur
 # Core packages karchy has retired (karchy-package-retire): removed by this
 # update when nothing needs them; kept and named when you installed one
 # yourself.
 retire_remove=() retire_keep=()
+read_into retire_plan retire
 while read -r action name; do
   [[ $action == remove ]] && retire_remove+=("$name")
   [[ $action == keep ]] && retire_keep+=("$name")
-done < <(karchy-package-retire plan 2>/dev/null || true)
+done <<<"$retire_plan"
 declare -A aur_names=()
 while read -r name _; do [[ -n $name ]] && aur_names[$name]=1; done <<<"$aur_updates"
 
@@ -400,6 +482,9 @@ while read -r name _; do [[ -n $name ]] && aur_names[$name]=1; done <<<"$aur_upd
 # else is updated; the update after karchy publishes titlebars for the new
 # series takes them.
 if [[ -n $repo_updates ]]; then
+  # What pacman will do (below), asked beside the hold's own question: it is
+  # the answer whenever nothing is held, which is nearly always.
+  start_read upgrade pacman -Sup --dbpath "$db" --logfile /dev/null --print-format '%n	%v	%s'
   mapfile -t held < <(karchy-update-hold --dbpath "$db" 2>/dev/null || true)
 fi
 # Each package's first hold is recorded (~/.local/state/karchy/update-hold),
@@ -429,7 +514,8 @@ if ((${#held[@]} > 0)); then
 fi
 
 latest=""
-if [[ -n $server ]] && remote=$(curl -fsSL --max-time 15 "$server/release" 2>/dev/null); then
+if [[ -n $server ]] && read_ok release; then
+  read_into remote release
   latest=$(sed -n 's/^VERSION=//p' <<<"$remote" | head -n 1)
   [[ -n $before && -n $latest && $(vercmp "$latest" "$before") -gt 0 ]] || latest=""
   # A channel that has published nothing for 14 days (D-232).
@@ -444,6 +530,8 @@ if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
     is_karchy() { return 1; }
     friendly() { echo "$1"; }
     emit_plan
+    # The bar's indicator learns too; the window has its answer already.
+    exec 3>&-
     karchy-update-check --quiet >/dev/null 2>&1 || true
     exit 0
   fi
@@ -485,7 +573,11 @@ fi
 plan=""
 size=""
 if [[ -n $repo_updates ]]; then
-  plan=$(pacman -Sup --dbpath "$db" --logfile /dev/null "${hold_args[@]}" --print-format '%n	%v	%s' 2>/dev/null || true)
+  if ((${#held[@]} > 0)); then
+    plan=$(pacman -Sup --dbpath "$db" --logfile /dev/null "${hold_args[@]}" --print-format '%n	%v	%s' 2>/dev/null || true)
+  else
+    read_into plan upgrade
+  fi
   bytes=$(awk -F'\t' '{ s += $3 } END { print s + 0 }' <<<"$plan")
   # Nothing to say when everything is already in pacman's cache.
   if ((bytes > 0)); then size=$(karchy-format-size "$bytes" 2>/dev/null || true); fi
@@ -531,10 +623,17 @@ apps=()
 system=0
 declare -A notable=()
 # Every planned change: name, new version, old version (or empty when new).
+# The installed versions in one pacman call, by exact name.
+declare -A installed_version=()
+if [[ -n $plan ]]; then
+  while read -r name version; do
+    [[ -n $name ]] && installed_version[$name]=$version
+  done < <(cut -f1 <<<"$plan" | xargs -r pacman -Q 2>/dev/null || true)
+fi
 changes=$(
   if [[ -n $plan ]]; then
     while IFS=$'\t' read -r name new _; do
-      printf '%s\t%s\t%s\n' "$name" "$new" "$(pacman -Q "$name" 2>/dev/null | cut -d' ' -f2)"
+      printf '%s\t%s\t%s\n' "$name" "$new" "${installed_version[$name]:-}"
     done <<<"$plan"
   fi
   if [[ -n $aur_updates ]]; then
@@ -609,26 +708,8 @@ show_details() {
 
 show_summary
 
-# Arch's news posts since the last update: the ones that need a manual step
-# before or after updating are announced there (Arch Wiki, System
-# maintenance). Read without root; a feed that can't be fetched is skipped.
-since=$(cat "$state_dir/last-update" 2>/dev/null || true)
-if [[ ! $since =~ ^[0-9]+$ ]]; then
-  since=$(date -d "$(sed -n 's/^KARCHY_INSTALLED=//p' /etc/karchy/install.conf 2>/dev/null)" +%s 2>/dev/null || date -d '30 days ago' +%s)
-fi
-# date<TAB>title, newest first.
-news_tsv=$(curl -fsSL --max-time 10 https://archlinux.org/feeds/news/ 2>/dev/null |
-  awk 'BEGIN { RS = "<item>" } NR > 1 {
-    t = $0; sub(/.*<title>/, "", t); sub(/<\/title>.*/, "", t)
-    d = $0; sub(/.*<pubDate>/, "", d); sub(/<\/pubDate>.*/, "", d)
-    print d "\t" t }' |
-  while IFS=$'\t' read -r date title; do
-    when=$(date -d "$date" +%s 2>/dev/null) || continue
-    ((when > since)) || continue
-    title=${title//&amp;/&}; title=${title//&lt;/<}; title=${title//&gt;/>}
-    title=${title//&quot;/\"}; title=${title//&#39;/\'}
-    printf '%s\t%s\n' "$(date -d "@$when" +%Y-%m-%d)" "$title"
-  done) || true
+# Arch's news (fetch_news, read since the check began).
+read_into news_tsv news
 if [[ $plan_only == "true" ]]; then
   emit_plan
   exit 0
