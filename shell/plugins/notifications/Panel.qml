@@ -327,7 +327,7 @@ Panel {
 
         PanelHero {
           iconText: Icons.glyph(root.doNotDisturb ? "notify.silenced" : "notify.bell")
-          title: I18n.t("notifications.title")
+          title: I18n.t(root.view === "history" ? "notifications.history" : "notifications.title")
           // How many are listed, and how many of them came since the panel
           // was last open (the ones the bell's dot was for, marked in the
           // list): "3 waiting · 1 new", "2 new" when all are, "3 waiting".
@@ -375,9 +375,8 @@ Panel {
         EmptyState {
           visible: root.rows.length === 0
           width: parent.width
-          iconName: root.view === "history" ? "ui.history" : "notify.bell"
+          iconName: root.view === "history" ? "ui.history" : ""
           title: I18n.t(root.view === "history" ? "notifications.historyEmpty" : "notifications.empty")
-          body: root.view === "history" ? I18n.t("notifications.historyEmptyHint") : ""
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.fontFamily
