@@ -278,27 +278,23 @@ function menuDate(snapshot) {
 
 // The line beside "Go back…" (goBackState): what holds the system from
 // before the update while it is there, and why it is gone when it isn't
-// (karchy-update-history's `gone`).
+// (karchy-update-history's `gone`; snapper keeps 10 at most, D-223).
 function goBackLine(update, now) {
   var state = goBackState(update)
-  if (state === "undone") return "No longer installed: the system went back to before this update. Install updates to get it again."
+  if (state === "undone") return "Undone. Install updates to get it again."
   if (state !== "offer" && state !== "gone") return ""
   var snapshot = update.snapshot
-  var point = snapshot.kind === "restore point"
+  var name = snapshot.kind === "restore point" ? "Restore point" : "Snapshot"
   if (state === "offer") {
-    // In a sentence: "from today, 16:17".
-    var date = typeof snapshot.date === "number" && snapshot.date > 0
-      ? " from " + historyDate(snapshot.date, now).replace(/^(Today|Yesterday)/, function(w) { return w.toLowerCase() }) : ""
-    return (point ? "The restore point" : "The snapshot") + date + " holds the system as it was before this update."
+    // "from today, 16:17".
+    return typeof snapshot.date === "number" && snapshot.date > 0
+      ? name + " from " + historyDate(snapshot.date, now).replace(/^(Today|Yesterday)/, function(w) { return w.toLowerCase() })
+      : name + " from before this update"
   }
-  if (point) {
-    if (snapshot.gone === "limit") return "The restore point from before this update was removed: karchy keeps the 10 newest restore points of updates and the ones made by hand."
-    if (snapshot.gone === "space") return "The restore point from before this update was removed to free space: with less than 20% of the disk free, karchy keeps the 5 newest restore points of updates and the ones made by hand."
-    return "The restore point from before this update was deleted."
-  }
-  if (snapshot.gone === "limit") return "The snapshot from before this update was removed: 10 newer snapshots are kept in its place."
-  if (snapshot.gone === "space") return "The snapshot from before this update was removed to free space: the disk has less than 20% free."
-  return "The snapshot from before this update was removed: karchy kept only the newest few snapshots of package changes."
+  if (snapshot.gone === "limit") return name + " removed (karchy keeps the 10 newest)"
+  if (snapshot.gone === "space") return name + " removed to free space"
+  if (snapshot.gone === "deleted") return name + " deleted"
+  return name + " removed"
 }
 
 // The question behind "Go back": nothing new is done here, the restart
