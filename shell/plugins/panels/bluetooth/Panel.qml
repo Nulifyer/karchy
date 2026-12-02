@@ -77,18 +77,23 @@ Panel {
   }
 
   // The real state, not a rotating phrase (the network panel says the same
-  // kind of thing): searching, what's connected, or simply on.
+  // kind of thing): what's connected, or simply on. With no adapter the
+  // empty state below says so and what to do, so the hero adds nothing.
   readonly property string heroStatusText: {
-    if (!adapter) return Commons.I18n.t("bluetooth.noAdapter")
+    if (!adapter) return ""
     if (!adapter.enabled) return Commons.I18n.t("bluetooth.turnedOff")
     if (connectedDevices.length === 1) {
       var only = connectedDevices[0]
-      return "Connected to " + (only.name || only.deviceName || only.address || "a device")
+      return only.name || only.deviceName || only.address || Commons.I18n.t("bluetooth.aDevice")
     }
-    if (connectedDevices.length > 1) return connectedDevices.length + " devices connected"
-    if (adapter.discovering) return "Searching for devices"
-    return "On"
+    if (connectedDevices.length > 1)
+      return Commons.I18n.tn("bluetooth.deviceCount", connectedDevices.length).arg(Commons.I18n.formatNumber(connectedDevices.length))
+    return Commons.I18n.t("bluetooth.on")
   }
+
+  // Switched off: the hero says so and its switch turns it on, so nothing
+  // below it repeats that.
+  readonly property bool adapterOff: !!adapter && !adapter.enabled
 
   // Single cursor model shared by keyboard and mouse. Sections:
   //   "connected"  — currently connected devices; Enter disconnects.
@@ -447,7 +452,7 @@ Panel {
       Column {
         id: column
         anchors.fill: parent
-        spacing: Style.space(14)
+        spacing: Style.spacing.panelGap
 
         // ---------- Hero: Bluetooth icon · status · power switch ----------
         // Status only on the left; the switch owns toggling, mouse and
@@ -481,8 +486,11 @@ Panel {
         }
 
         // Scrollable device list — capped so a noisy neighborhood doesn't
-        // grow the popup past the screen.
+        // grow the popup past the screen. While switched off with nothing
+        // remembered, nothing sits below the hero, so neither does this.
         PanelSeparator {
+          visible: !root.adapterOff || root.pairingQuestion !== null
+            || root.connectedDevices.length > 0 || root.scrollRows.length > 0
           foreground: root.panelText
         }
 
@@ -590,7 +598,7 @@ Panel {
           id: connectedList
           visible: root.connectedDevices.length > 0
           width: parent.width
-          spacing: Style.space(10)
+          spacing: Style.space(4)
 
           PanelSectionHeader {
             text: Commons.I18n.t("bluetooth.connected")
@@ -626,7 +634,7 @@ Panel {
           WheelScroll {}
           width: parent.width
           height: Math.min(contentHeight, Style.space(400))
-          spacing: Style.space(10)
+          spacing: Style.space(4)
           clip: true
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight > height
@@ -656,12 +664,19 @@ Panel {
             Column {
               id: delegateColumn
               width: parent.width
-              spacing: Style.space(10)
+              spacing: Style.space(4)
 
-              PanelSeparator {
+              // Rows sit 4 px apart; a new section keeps the panel's gap
+              // above and below its separator.
+              Item {
                 visible: index > 0 && sectionTitle !== ""
-                height: visible ? implicitHeight : 0
-                foreground: root.panelText
+                width: parent.width
+                height: visible ? 2 * (Style.spacing.panelGap - delegateColumn.spacing) + 1 : 0
+
+                PanelSeparator {
+                  anchors.verticalCenter: parent.verticalCenter
+                  foreground: root.panelText
+                }
               }
 
               PanelSectionHeader {
@@ -683,19 +698,16 @@ Panel {
           }
         }
 
-        // Why the list is empty, and the next step when there is one. With
-        // no adapter the hero already says so; this says what to do.
+        // Why the list is empty, and the next step: no adapter, or on with
+        // nothing found yet. Switched off, the hero and its switch say it.
         EmptyState {
-          visible: root.connectedDevices.length === 0 && root.scrollRows.length === 0
+          visible: !root.adapterOff && root.connectedDevices.length === 0 && root.scrollRows.length === 0
           width: parent.width
-          iconName: !root.adapter || !root.adapter.enabled ? "bluetooth.off" : "bluetooth"
+          iconName: !root.adapter ? "bluetooth.off" : "bluetooth"
           // On with nothing found yet: it keeps looking while the panel is open.
-          busy: !!root.adapter && root.adapter.enabled
-          title: !root.adapter ? Commons.I18n.t("bluetooth.noBluetoothAdapter")
-            : !root.adapter.enabled ? Commons.I18n.t("bluetooth.turnOnToScan")
-            : Commons.I18n.t("bluetooth.scanning")
+          busy: !!root.adapter
+          title: !root.adapter ? Commons.I18n.t("bluetooth.noBluetoothAdapter") : Commons.I18n.t("bluetooth.scanning")
           body: !root.adapter ? Commons.I18n.t("bluetooth.noAdapterHint") : ""
-          // Off: the hero's switch turns it on, so no second button here.
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily
@@ -856,7 +868,7 @@ Panel {
         iconText: Icons.glyph("ui.close.circle")
         tooltipText: Commons.I18n.t("bluetooth.forget")
         foreground: root.panelText
-        hoverColor: root.panelText
+        hoverColor: Commons.Color.status.error
         fontFamily: root.bar.fontFamily
         hasCursor: row.rowSelected && root.actionFocused
         onHovered: function(isHovered) {
