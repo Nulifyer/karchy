@@ -56,6 +56,10 @@ package() {
   # The Virtual machines window as an app; its TryExec hides it until QEMU is
   # installed (karchy-feature-vms).
   install -Dm644 -t "$pkgdir/usr/share/applications" default/applications/karchy-vms.desktop
+  # karchy's own apps' icons, in the mark's tile and colours (D-240): Virtual
+  # machines, Containers, Files and the Project picker. Here, not with each
+  # app, so Quick install shows them before the app is installed.
+  install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" system/icons/*.svg
   # Agent skills for AI coding agents, linked for each user by
   # karchy-agent-skills. Feature packages add theirs to the same folder.
   install -d "$share/agents/skills"

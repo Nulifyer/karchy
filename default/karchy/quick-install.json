@@ -416,7 +416,7 @@
       "id": "containers",
       "name": "Containers",
       "category": "karchy",
-      "icon": "podman-desktop",
+      "icon": "karchy-containers",
       "description": "See and manage containers, images and Compose projects in a window, with Podman or Docker, whichever you install. The bar shows what's running.",
       "kind": "window",
       "packages": [
@@ -439,7 +439,7 @@
       "id": "karchy-project-picker",
       "name": "Project picker",
       "category": "karchy",
-      "icon": "folder-projects",
+      "icon": "karchy-project-picker",
       "description": "Ctrl+Alt+P finds your projects across your home folder and opens one in your editor or a terminal, or starts a new one.",
       "kind": "window",
       "packages": [
@@ -464,7 +464,7 @@
       "id": "vms",
       "name": "Virtual machines",
       "category": "karchy",
-      "icon": "virt-manager",
+      "icon": "karchy-vms",
       "description": "Run Linux and Windows VMs with QEMU/KVM, each in a window of its own. The bar shows which VMs are running.",
       "kind": "window",
       "packages": [
@@ -15249,7 +15249,7 @@
       "id": "files",
       "name": "Files",
       "description": "karchy's file manager, on Super+E",
-      "icon": "system-file-manager",
+      "icon": "karchy-files",
       "open": [
         "karchy-launch-files"
       ],

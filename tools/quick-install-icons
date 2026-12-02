@@ -37,7 +37,7 @@ printer driver), so every entry has a picture.
 an id the list doesn't have, or for one that names the theme's icon; a kept
 picture without a row, or a row whose picture is missing; a picture that
 isn't a 128 px PNG; on a computer with Papirus, an `icon` name Papirus
-doesn't have.
+doesn't have and karchy doesn't install (system/icons).
 Making the pictures needs rsvg-convert (librsvg) and magick (imagemagick).
 """
 
@@ -120,6 +120,9 @@ def check():
                 d = os.path.join(PAPIRUS, size, context)
                 if os.path.isdir(d):
                     names.update(os.path.splitext(n)[0] for n in os.listdir(d))
+        # karchy's own apps' icons (system/icons, D-240), which the karchy
+        # package installs into hicolor, which Papirus falls back to.
+        names.update(os.path.splitext(n)[0] for n in os.listdir(os.path.join(ROOT, 'system', 'icons')))
         for rid, a in apps.items():
             if a.get('icon') and a['icon'] not in names:
                 errors.append(f'{rid}: Papirus has no icon {a["icon"]!r}')
