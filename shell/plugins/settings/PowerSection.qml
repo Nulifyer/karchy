@@ -439,7 +439,8 @@ ColumnLayout {
 
   // A group's heading inside the table: a rule across it, then the group's
   // name with "On battery" and "Plugged in" over the two columns (a desktop
-  // has one column and needs no names). The one in use now is marked.
+  // has one column and needs no names). Headings name the columns only: what
+  // the computer runs on now is the bar's to show.
   component GroupRule: PanelSeparator {
     Layout.columnSpan: table.columns
     Layout.fillWidth: true
@@ -454,14 +455,10 @@ ColumnLayout {
   }
 
   component SourceHeading: PanelSectionHeader {
-    property bool now: false
-    property string name: ""
     visible: root.battery
     Layout.fillWidth: true
     Layout.alignment: Qt.AlignVCenter
     Layout.bottomMargin: Style.spacing.xxl - table.rowSpacing
-    text: name + (now ? " (now)" : "")
-    color: now ? Commons.Color.foreground : Commons.Color.secondaryText(foreground, surface)
     elide: Text.ElideRight
   }
 
@@ -515,8 +512,8 @@ ColumnLayout {
     // sources are named, where there are two.
     GroupRule { visible: table.modeGroup; Layout.topMargin: Style.spacing.lg }
     Item { visible: table.modeGroup && root.battery && root.wide; implicitWidth: 1; implicitHeight: 1 }
-    SourceHeading { visible: table.modeGroup && root.battery; name: "On battery"; now: root.onBattery }
-    SourceHeading { visible: table.modeGroup && root.battery; name: "Plugged in"; now: !root.onBattery }
+    SourceHeading { visible: table.modeGroup && root.battery; text: "On battery" }
+    SourceHeading { visible: table.modeGroup && root.battery; text: "Plugged in" }
 
     RowLabel { visible: root.profiles.length > 0; text: "Power mode" }
     PowerChoice { visible: root.profiles.length > 0 && root.battery; page: root; setting: "profile.battery"; choices: root.profileChoices; nameFor: root.profileName }
@@ -544,8 +541,8 @@ ColumnLayout {
     // ---------- Screen and sleep: screensaver, screen, lock, sleep, hibernation ----------
     GroupRule { Layout.topMargin: table.modeGroup ? Style.spacing.xxl + Style.spacing.lg - table.rowSpacing : Style.spacing.lg }
     GroupName { text: "Screen and sleep" }
-    SourceHeading { name: "On battery"; now: root.onBattery }
-    SourceHeading { name: "Plugged in"; now: !root.onBattery }
+    SourceHeading { text: "On battery" }
+    SourceHeading { text: "Plugged in" }
     NoHeading {}
 
     // First in the list as it is first in time. Where it isn't chosen it
@@ -654,8 +651,8 @@ ColumnLayout {
     // ---------- Lid and power button ----------
     GroupRule {}
     GroupName { text: root.lid ? "Lid & power button" : "Power button" }
-    SourceHeading { visible: root.lid && root.battery; name: "On battery"; now: root.onBattery }
-    SourceHeading { visible: root.lid && root.battery; name: "Plugged in"; now: !root.onBattery }
+    SourceHeading { visible: root.lid && root.battery; text: "On battery" }
+    SourceHeading { visible: root.lid && root.battery; text: "Plugged in" }
     // No lid: nothing here differs by power source.
     Item { visible: root.wide && !(root.lid && root.battery); Layout.columnSpan: table.bothSources; implicitWidth: 1; implicitHeight: 1 }
 
