@@ -74,12 +74,5 @@ eq(why("connecting", "no-handshake"), "Connecting. Internet blocked until it's u
 eq(why("failed", "no-handshake"), "Can't connect. The internet is blocked.")
 eq(why("connecting", "starting"), "Connecting. Internet blocked until it's up.")
 
-// The band choice: Auto first, then the bands lowest first; a pinned band
-// that doesn't answer now stays on offer.
-eq(M.bandOptions(["5", "2.4"], "auto"), ["auto", "2.4", "5"])
-eq(M.bandOptions(["2.4", "5", "6"], "5"), ["auto", "2.4", "5", "6"])
-eq(M.bandOptions(["2.4"], "6"), ["auto", "2.4", "6"])
-eq(M.bandOptions([], "auto"), ["auto"])
-eq(M.bandLabel("2.4", null, null), "2.4 GHz")
 eq(M.formatHeaderFreq(5180), "5 GHz")
 console.log("network model ok")

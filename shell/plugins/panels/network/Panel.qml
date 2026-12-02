@@ -60,13 +60,6 @@ Panel {
   property var wifiNetworks: []
   property bool scanning: false
   property bool wifiStationAvailable: false
-  // Wi-Fi band state from `karchy-network-band`. `bandCurrent` is the band
-  // the radio is actually on; `bandSelected` is the pinned choice ("auto" when
-  // nothing is pinned), and the two differ whenever Auto is in effect.
-  property string bandCurrent: ""
-  property string bandSelected: "auto"
-  property var bandAvailable: []
-  property string pendingBand: ""
 
   // Per-row in-flight state. `actionSsid` flips on for the row whose action
   // is currently running so it can render "Connecting…" / "Disconnecting…" /
@@ -121,9 +114,9 @@ Panel {
   property bool cursorActive: false
 
   // Keyboard focus zone for the panel. j/k crosses row boundaries, top to
-  // bottom: header actions, the attention row, the VPN, the band, the Wi-Fi
-  // networks, the "Network settings…" footer. h/l move within a row.
-  property string focusSection: "header"  // "header" | "attention" | "vpn" | "band" | "wifi" | "footer"
+  // bottom: header actions, the attention row, the VPN, the Wi-Fi networks,
+  // the "Network settings…" footer. h/l move within a row.
+  property string focusSection: "header"  // "header" | "attention" | "vpn" | "wifi" | "footer"
   property int headerIndex: 0
   readonly property bool canDisconnect: !!connectedWifiNetwork
   readonly property bool headerHasDisconnect: false
@@ -144,45 +137,11 @@ Panel {
   readonly property bool speedHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === speedHeaderIndex
   readonly property bool toggleHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === toggleHeaderIndex
   readonly property string toggleHint: Networking.wifiEnabled ? Commons.I18n.t("network.turnWifiOff") : Commons.I18n.t("network.turnWifiOn")
-  // ["2.4", "5", ...], or empty when there is nothing to choose between.
-  // Wi-Fi only: on Ethernet the band of a secondary radio is not what the
-  // panel is describing.
-  // `bandBusy` keeps the section mounted across the reconnect a band change
-  // causes: `kind` stops being "wifi" for a second or two in the middle of it,
-  // and without this the whole segment would vanish and rebuild itself.
-  // Worth showing when there is a real choice, or when a pin is in force even
-  // though only one band answers right now -- otherwise Auto vanishes and the
-  // pin becomes unclearable from the panel.
-  readonly property bool canSelectBand: (kind === "wifi" || bandBusy)
-    && (bandAvailable.length > 1 || bandPinned)
-  // While a change is in flight, show the state that was asked for rather than
-  // the one still in force, so the row answers the click immediately instead of
-  // after the reconnect. actionProc puts it back if the change failed.
-  readonly property string bandEffective: pendingBand !== "" ? pendingBand : bandSelected
-  readonly property bool bandPinned: bandEffective !== "auto"
-  // One segmented choice, Auto | 2.4 GHz | 5 GHz | 6 GHz (Model.bandOptions);
-  // the band in use is the section header's value.
-  readonly property var bandOptions: Model.bandOptions(bandAvailable, bandEffective)
-  readonly property bool bandBusy: pendingBand !== ""
   // The speed test needs an interface to test, so its hero action only
   // appears once there is one.
   readonly property bool canRunSpeedTest: !!info.iface
-  // The segment under the cursor in the band choice, as vpnIndex.
-  property int bandIndex: 0
 
   onHeaderActionCountChanged: clampHeaderIndex()
-
-  // Availability shifts as scans land, so the option list can shrink out from
-  // under the cursor. Clamp the index and evacuate the section before it
-  // disappears, or the panel is left highlighting nothing.
-  onBandOptionsChanged: {
-    if (bandIndex > bandOptions.length - 1) bandIndex = Math.max(0, bandOptions.length - 1)
-  }
-
-  onCanSelectBandChanged: {
-    if (!canSelectBand && focusSection === "band")
-      focusSection = wifiNetworks.length > 0 ? "wifi" : sectionAboveWifi()
-  }
 
   function clampHeaderIndex() {
     var max = Math.max(0, headerActionCount - 1)
@@ -237,7 +196,6 @@ Panel {
     if (headerActionCount > 0) list.push("header")
     if (attentionActionCount > 0) list.push("attention")
     if (vpnVisible) list.push("vpn")
-    if (canSelectBand) list.push("band")
     if (wifiListVisible && wifiNetworks.length > 0) list.push("wifi")
     list.push("footer")
     return list
@@ -252,7 +210,6 @@ Panel {
     if (!next) return
     focusSection = next
     if (next === "header") headerIndex = 0
-    else if (next === "band") syncBandIndex()
     else if (next === "vpn") vpnIndex = Math.max(0, vpnModes.indexOf(vpn.mode))
     else if (next === "attention") attentionIndex = 0
     else if (next === "wifi") {
@@ -276,37 +233,8 @@ Panel {
     return sections()[0]
   }
 
-  function selectBandByDelta(delta) {
-    bandIndex = Math.max(0, Math.min(bandOptions.length - 1, bandIndex + delta))
-  }
-
-  // The choice in force is already set; choosing it again would only drop
-  // the link for nothing.
-  function chooseBand(band) {
-    if (!band || band === bandEffective) return
-    setBand(band)
-  }
-
-  function activateBand() {
-    if (bandIndex < 0 || bandIndex >= bandOptions.length) return
-    chooseBand(bandOptions[bandIndex])
-  }
-
-  // Park the cursor on the choice in force, so the section opens on it.
-  function syncBandIndex() {
-    bandIndex = Math.max(0, bandOptions.indexOf(bandEffective))
-  }
-
-  function bandLabel(band) {
-    return Model.bandLabel(band, Commons.I18n.t, Commons.I18n.formatNumber)
-  }
-
-  function bandTooltip(band) {
-    return Model.bandTooltip(band, Commons.I18n.t, Commons.I18n.formatNumber)
-  }
-
   // Single cursor model: exactly one highlighted spot across the whole
-  // panel, located via `focusSection` + (`headerIndex` | `bandIndex` |
+  // panel, located via `focusSection` + (`headerIndex` | `vpnIndex` |
   // `selectedIndex`). Mouse hover and keyboard nav both mutate this state
   // at the root; items never read containsMouse for visuals. See
   // CursorSurface for the shared chrome shared by rows and pills.
@@ -347,7 +275,6 @@ Panel {
       focusSection = openingSection()
       attentionIndex = 0
       vpnIndex = Math.max(0, vpnModes.indexOf(vpn.mode))
-      syncBandIndex()
       cursorActive = attentionActionCount > 0
     } else {
       // Drop a restart armed by this open: without it a close/reopen inside
@@ -877,10 +804,6 @@ Panel {
     if (!networkingProc.running) networkingProc.running = true
     if (scanWifi === undefined) scanWifi = false
     if (!detailsProc.running) detailsProc.running = true
-    if (!bandProc.running) {
-      bandProc.command = ["karchy-network-band"]
-      bandProc.running = true
-    }
     // A closed panel has no nearby-network list to fill, and bare refresh()
     // reaches here from action completion, timeouts and construction.
     if (opened && wifiDevice) {
@@ -909,14 +832,6 @@ Panel {
 
   function updateDetails(raw) {
     var next = Model.parseKeyValue(raw)
-
-    // A band change tears the link down and brings it back, and the status
-    // command reports nothing at all while there is no route. Publishing that
-    // would blank every stat and unmount the whole section mid-toggle, so the
-    // last good sample stands until the reconnect settles. A real disconnect is
-    // still reported, because nothing is in flight then.
-    if (bandBusy && !next.iface) return
-
     info = next
     updatePingLatency(next)
   }
@@ -999,30 +914,6 @@ Panel {
 
   function wifiIconFor(strength) {
     return Icons.glyph(Model.wifiIconFor(strength))
-  }
-
-  function updateBand(raw) {
-    var status = Model.parseBandStatus(raw)
-
-    // Mid-reconnect there is no connected station, so the command reports
-    // nothing. Publishing that would empty the option list and unmount the
-    // section on every toggle -- same guard as updateDetails.
-    if (bandBusy && status.available.length === 0) return
-
-    bandCurrent = status.band
-    bandSelected = status.selected
-    bandAvailable = status.available
-  }
-
-  // Pinning a band reassociates, but the panel deliberately stays open: the
-  // reconnect is the thing you want to watch, and the details rows above
-  // report it as it happens.
-  function setBand(band) {
-    if (!band || actionProc.running) return
-
-    root.pendingBand = band
-    actionProc.command = ["karchy-network-band", band]
-    actionProc.running = true
   }
 
   // The speed test is its own panel plugin (karchy.speedtest) so a
@@ -1296,47 +1187,6 @@ Panel {
     onTriggered: root.syncWifiNetworks()
   }
 
-  Process {
-    id: bandProc
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.updateBand(text)
-    }
-  }
-
-  // Slower than detailsPoll on purpose: this shells out to nmcli several times,
-  // and band availability only moves when a scan turns up a new BSSID.
-  Timer {
-    id: bandPoll
-    interval: 4000
-    repeat: true
-    running: root.opened
-    onTriggered: {
-      if (bandProc.running) return
-      bandProc.command = ["karchy-network-band"]
-      bandProc.running = true
-    }
-  }
-
-  // Action runner for band changes. Wi-Fi actions use the
-  // Quickshell.Networking NetworkManager backend directly.
-  Process {
-    id: actionProc
-    stdout: StdioCollector { id: actionStdout; waitForEnd: true }
-    stderr: StdioCollector { id: actionStderr; waitForEnd: true }
-    onExited: function(exitCode) {
-      if (root.pendingBand !== "") {
-        // A refused or reverted pin leaves bandSelected alone, so the pills
-        // keep showing what is actually in force rather than what was asked.
-        if (exitCode === 0) root.bandSelected = root.pendingBand
-        root.pendingBand = ""
-        // The panel stayed open through the reconnect, so pull fresh state now
-        // instead of leaving stale readings until the next poll tick.
-        root.refresh()
-      }
-    }
-  }
-
   // Poll details while the panel is open so the IP/route header catches up
   // as soon as NetworkManager finishes activating a connection.
   Timer {
@@ -1441,7 +1291,6 @@ Panel {
           if (root.focusSection === "vpn") root.vpnIndex = Math.max(0, Math.min(2, root.vpnIndex + dx))
           else if (root.focusSection === "attention") root.attentionIndex = Math.max(0, Math.min(root.attentionActionCount - 1, root.attentionIndex + dx))
           else if (root.focusSection === "header") root.selectHeaderByDelta(dx)
-          else if (root.focusSection === "band") root.selectBandByDelta(dx)
           else if (root.focusSection === "wifi") root.selectWifiActionByDelta(dx)
         }
       }
@@ -1451,7 +1300,6 @@ Panel {
           else if (root.focusSection === "attention") root.activateAttention(root.attentionIndex)
           else if (root.focusSection === "footer") root.openSettings("")
           else if (root.focusSection === "vpn") root.setVpnMode(root.vpnModes[root.vpnIndex])
-          else if (root.focusSection === "band") root.activateBand()
           else root.activateSelected()
         }
       }
@@ -1728,69 +1576,6 @@ Panel {
             anchors.verticalCenter: parent.verticalCenter
             subject: Commons.I18n.t("network.dnsFallback")
             text: Commons.I18n.t(root.vpnVisible ? "network.dnsFallbackWhyVpn" : "network.dnsFallbackWhy")
-          }
-        }
-      }
-
-      // Wi-Fi band selection. Only on Wi-Fi, and only when the network answers
-      // on more than one band -- a single-band AP has nothing to toggle.
-      PanelSeparator {
-        visible: root.canSelectBand
-        foreground: root.panelText
-      }
-
-      // One choice, as the VPN's Off / Auto / On: Auto, or a band to stay on.
-      // The band in use is the header's value, as Sound's OUTPUT shows its
-      // percent.
-      Column {
-        visible: root.canSelectBand
-        width: parent.width
-        spacing: Style.spacing.md
-
-        Item {
-          width: parent.width
-          implicitHeight: Math.max(bandHeader.implicitHeight, bandInUse.implicitHeight)
-
-          PanelSectionHeader {
-            id: bandHeader
-            text: Commons.I18n.t("network.wifiBand")
-            foreground: root.panelText
-            fontFamily: root.bar.fontFamily
-            anchors.left: parent.left
-            anchors.verticalCenter: parent.verticalCenter
-          }
-
-          Text {
-            id: bandInUse
-            textFormat: Text.PlainText
-            text: root.bandLabel(root.bandCurrent)
-            color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
-            font.family: root.bar.fontFamily
-            font.pixelSize: Style.font.caption
-            font.bold: true
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
-          }
-        }
-
-        ButtonGroup {
-          id: bandGroup
-          width: parent.width
-          focusable: false
-          options: root.bandOptions.map(function(band) {
-            return { value: band, label: root.bandLabel(band), tooltip: root.bandTooltip(band) }
-          })
-          value: root.bandEffective
-          foreground: root.panelText
-          fontFamily: root.bar.fontFamily
-          fontSize: Style.font.bodySmall
-          cursorIndex: root.cursorActive && root.focusSection === "band" ? root.bandIndex : -1
-          onChanged: function(value) { root.chooseBand(value) }
-          onHovered: function(index, on) {
-            if (!on) return
-            root.cursorActive = true
-            root.focusSection = "band"
-            root.bandIndex = index
           }
         }
       }

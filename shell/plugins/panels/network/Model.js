@@ -411,8 +411,8 @@ function formatHeaderFreq(mhz, fmt) {
   return f(ghz, ghz % 1 === 0 ? 0 : 1) + " GHz"
 }
 
-// Wi-Fi band state belongs in the selector section, not beside the hero name.
-// Ethernet has no equivalent selector, so keep its negotiated link speed here.
+// Ethernet's negotiated link speed beside the hero name; Wi-Fi's band is in
+// Settings › Network › Saved networks.
 function headerDetail(info, fmt) {
   var value = info || {}
   if (value.type === "ethernet") return formatHeaderSpeed(value.speed || "", fmt)
@@ -430,34 +430,7 @@ function speedTestConnection(info, tr) {
   return name
 }
 
-function bandLabel(band, tr, fmt) {
-  var t = typeof tr === "function" ? tr : function(key, english) { return english }
-  if (band === "auto") return t("network.bandAuto", "Auto")
-  if (!band) return ""
-  // The band stays the script's "2.4" everywhere else; only the label is
-  // written in the language's digits.
-  var number = Number(band)
-  return (isFinite(number) ? formatter(fmt)(number) : band) + " GHz"
-}
-
-// The band choice, in the order it is drawn: Auto, then the bands the
-// network answers on, lowest first. A pinned band that doesn't answer right
-// now stays in the list, so the choice in force is always on screen and can
-// be changed back.
-function bandOptions(available, selected) {
-  var bands = (Array.isArray(available) ? available : []).slice()
-  if (selected && selected !== "auto" && bands.indexOf(selected) < 0) bands.push(selected)
-  bands.sort(function(a, b) { return Number(a) - Number(b) })
-  return ["auto"].concat(bands)
-}
-
-function bandTooltip(band, tr, fmt) {
-  var t = typeof tr === "function" ? tr : function(key, english) { return english }
-  if (band === "auto") return t("network.bandAutoTooltip", "Let Wi-Fi pick the band")
-  if (!band) return ""
-  return t("network.stayOnBand", "Stay on %1").replace("%1", bandLabel(band, tr, fmt))
-}
-
+// karchy-network-band's status, for Settings › Network › Saved networks.
 function parseBandStatus(raw) {
   var next = parseKeyValue(raw)
   var tokens = String(next.available || "").split(" ")
@@ -763,9 +736,6 @@ if (typeof module !== "undefined") {
     formatHeaderSpeed: formatHeaderSpeed,
     formatHeaderFreq: formatHeaderFreq,
     headerDetail: headerDetail,
-    bandLabel: bandLabel,
-    bandOptions: bandOptions,
-    bandTooltip: bandTooltip,
     parseBandStatus: parseBandStatus,
     decodeIwSsid: decodeIwSsid,
     parseKeyValue: parseKeyValue,
