@@ -76,39 +76,6 @@ ColumnLayout {
     }
   }
 
-  // What is set, then "Change…". Both rows give the value the same room, so
-  // the two buttons stand in one line.
-  component ValueThenChange: RowLayout {
-    id: row
-    property string value: ""
-    property string what: ""
-    readonly property real valueWidth: valueText.implicitWidth
-    signal change()
-    Layout.fillWidth: true
-    spacing: Style.spacing.xxl
-
-    Text {
-      id: valueText
-      Layout.preferredWidth: Math.ceil(Math.max(themeRow.valueWidth, backgroundRow.valueWidth))
-      Layout.maximumWidth: Math.max(Style.space(60), row.width - changeButton.implicitWidth - row.spacing)
-      textFormat: Text.PlainText
-      text: row.value
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      elide: Text.ElideMiddle
-    }
-    Button {
-      id: changeButton
-      focusable: true
-      bordered: true
-      text: "Change…"
-      accessibleName: "Change the " + row.what
-      onClicked: row.change()
-    }
-    Item { Layout.fillWidth: true; implicitHeight: 1 }
-  }
-
   PageHeader {
     title: "Appearance"
     explanation: "Fonts and the text size are under Fonts; monitor scale is under Displays. In VS Code, pick the color theme \"Karchy\" once and it follows every theme. Gaps, borders and animations of your own go in looknfeel.lua; bar and shell options are in shell.json."
@@ -116,85 +83,114 @@ ColumnLayout {
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }
 
-  GridLayout {
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
+  // Grouped as Windows' Personalization pages: the theme and background, then
+  // the bar and the windows, then the lock screen.
+  Section {
+    title: "Theme"
 
-    // The value, then the button that opens its picker, as Security's rows.
-    SettingsLabel { text: "Theme" }
-    ValueThenChange {
-      id: themeRow
-      value: root.themeName
-      what: "theme"
-      onChange: root.run("karchy-shell shell summon karchy.image-picker '{\"source\":\"themes\"}'")
-    }
+    GridLayout {
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Background" }
-    ValueThenChange {
-      id: backgroundRow
-      value: root.backgroundName
-      what: "background"
-      onChange: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
-    }
-
-    SettingsLabel { text: "Bar" }
-    Row {
-      spacing: Style.spacing.md
-
-      ButtonGroup {
-        anchors.verticalCenter: parent.verticalCenter
-        options: [
-          { value: "auto", label: "Auto" },
-          { value: "floating", label: "Floating" },
-          { value: "docked", label: "Docked" }
-        ]
-        value: root.settings && root.settings.shell && root.settings.shell.bar && root.settings.shell.bar.barStyle
-          ? root.settings.shell.bar.barStyle : "auto"
-        onChanged: function(value) { root.run("karchy-bar style " + value) }
-      }
-
-      InfoTip {
-        anchors.verticalCenter: parent.verticalCenter
-        subject: "Bar"
-        text: "Auto docks the bar while a window is maximized."
-      }
-    }
-
-    SettingsLabel { text: "Workspace layout" }
-    Row {
-      spacing: Style.spacing.md
-
-      ButtonGroup {
-        anchors.verticalCenter: parent.verticalCenter
-        // Scrolling is offered only while it is the layout in use (set from a
-        // terminal), so the choice shown is never missing.
-        options: [
-          { value: "dwindle", label: "Tiling" },
-          { value: "floating", label: "Floating" }
-        ].concat(root.workspaceLayout === "scrolling" ? [{ value: "scrolling", label: "Scrolling" }] : [])
-        value: root.workspaceLayout
-        onChanged: function(value) {
-          if (value === root.workspaceLayout || layoutSetProc.running) return
-          layoutSetProc.command = ["karchy-hyprland-workspace-layout-default", value]
-          layoutSetProc.running = true
+      // The value, then the button that opens its picker, as Security's rows.
+      SettingsLabel { text: "Theme" }
+      SettingValue {
+        value: root.themeName
+        elide: Text.ElideMiddle
+        Button {
+          focusable: true
+          bordered: true
+          text: "Change…"
+          accessibleName: "Change the theme"
+          onClicked: root.run("karchy-shell shell summon karchy.image-picker '{\"source\":\"themes\"}'")
         }
       }
 
-      // The change itself says this in a notification.
-      InfoTip {
-        anchors.verticalCenter: parent.verticalCenter
-        subject: "Workspace layout"
-        text: "Applies to every workspace. The layout button in the bar changes one workspace."
+      SettingsLabel { text: "Background" }
+      SettingValue {
+        value: root.backgroundName
+        elide: Text.ElideMiddle
+        Button {
+          focusable: true
+          bordered: true
+          text: "Change…"
+          accessibleName: "Change the background"
+          onClicked: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
+        }
       }
     }
+  }
 
-    SettingsLabel { text: "Lock screen clock" }
-    ToggleSwitch {
-      flush: true
+  Section {
+    title: "Desktop"
+
+    GridLayout {
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      SettingsLabel { text: "Bar" }
+      Row {
+        spacing: Style.spacing.md
+
+        ButtonGroup {
+          anchors.verticalCenter: parent.verticalCenter
+          options: [
+            { value: "auto", label: "Auto" },
+            { value: "floating", label: "Floating" },
+            { value: "docked", label: "Docked" }
+          ]
+          value: root.settings && root.settings.shell && root.settings.shell.bar && root.settings.shell.bar.barStyle
+            ? root.settings.shell.bar.barStyle : "auto"
+          onChanged: function(value) { root.run("karchy-bar style " + value) }
+        }
+
+        InfoTip {
+          anchors.verticalCenter: parent.verticalCenter
+          subject: "Bar"
+          text: "Auto docks the bar while a window is maximized."
+        }
+      }
+
+      SettingsLabel { text: "Workspace layout" }
+      Row {
+        spacing: Style.spacing.md
+
+        ButtonGroup {
+          anchors.verticalCenter: parent.verticalCenter
+          // Scrolling is offered only while it is the layout in use (set from a
+          // terminal), so the choice shown is never missing.
+          options: [
+            { value: "dwindle", label: "Tiling" },
+            { value: "floating", label: "Floating" }
+          ].concat(root.workspaceLayout === "scrolling" ? [{ value: "scrolling", label: "Scrolling" }] : [])
+          value: root.workspaceLayout
+          onChanged: function(value) {
+            if (value === root.workspaceLayout || layoutSetProc.running) return
+            layoutSetProc.command = ["karchy-hyprland-workspace-layout-default", value]
+            layoutSetProc.running = true
+          }
+        }
+
+        // The change itself says this in a notification.
+        InfoTip {
+          anchors.verticalCenter: parent.verticalCenter
+          subject: "Workspace layout"
+          text: "Applies to every workspace. The layout button in the bar changes one workspace."
+        }
+      }
+    }
+  }
+
+  Section {
+    title: "Lock screen"
+
+    SettingRow {
       readonly property var shell: root.settings ? root.settings.shell : null
-      accessibleName: "Show the time and date on the lock screen"
+      label: "Show the time and date"
       checked: !(shell && shell.shellConfig && shell.shellConfig.lock && shell.shellConfig.lock.clock === false)
       onToggled: {
         var on = !checked
