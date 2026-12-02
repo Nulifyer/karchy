@@ -64,8 +64,7 @@ import "Search.js" as Search
 // chooses a category and goes on to the focused row's buttons, as Enter in
 // the sidebar does. A row says an app with an Open button is
 // installed with the check alone, and the focused row shows its whole name;
-// the bar's buttons go under its sentence; the footer keeps the keys that
-// act (Enter, Space, Esc) and goes where the window is also short.
+// the bar's buttons go under its sentence.
 Item {
   id: root
 
@@ -151,7 +150,7 @@ Item {
   // search: outside the search field, in an empty one, and once the arrows
   // have moved the highlight (`browsing`, until the text is edited again).
   // So "visual studio" types as it reads, and Down, Space, Down, Space picks
-  // two results. The footer names the key that picks right now.
+  // two results.
   //
   // A button that has the keyboard is pressed by Space, as by Enter, on
   // every desktop, and so here (D-178): the menu button of a narrow window,
@@ -193,10 +192,8 @@ Item {
   readonly property string countsText: root.apps.length + " apps · "
     + (root.statusFailed ? "installed apps unknown" : root.statusLoaded ? root.installedCount + " installed" : "reading…")
 
-  // The window is too narrow for the categories beside the list, or too low
-  // for the footer under it.
+  // The window is too narrow for the categories beside the list.
   readonly property bool narrow: window.width < Style.spacing.windowNarrow
-  readonly property bool low: window.height < Style.space(480)
   // The categories change form with the keyboard in them (the window was
   // tiled, or floated again): the keyboard goes to the form that is there.
   onNarrowChanged: {
@@ -1174,35 +1171,6 @@ Item {
             }
           }
         }
-
-        // The keys, as in the menu's footer. A narrow window keeps the ones
-        // that act, and a window that is also low gives the room to the list.
-        Flow {
-          Layout.fillWidth: true
-          visible: !(root.narrow && root.low)
-          spacing: Style.spacing.xxl
-          KeyHint { visible: !root.narrow; keys: "type"; label: "search" }
-          KeyHint { visible: !root.narrow; icons: [Icons.glyph("ui.arrow.up"), Icons.glyph("ui.arrow.down")]; label: "move" }
-          KeyHint {
-            keys: "Enter"
-            // Nothing to do on an installed app without a window.
-            visible: label !== ""
-            label: root.current && root.current.link && root.selectedToInstall.length === 0
-              ? (root.current.link === "builtin" ? (root.current.openLabel || "Open").toLowerCase() : "show")
-              : root.applyingPicked ? "installing picked…"
-              : root.selectedToInstall.length > 0
-                ? (root.applying ? "install picked, once this is done" : "install " + root.selectedToInstall.length + " picked")
-              : !root.current ? "install or open"
-              : root.isBusy(root.current.id) ? (root.applyVerb === "remove" ? "removing…" : root.applyVerb === "setup" ? "setting up…" : "installing…")
-              : root.needsSetup(root.current) ? (root.applying ? "set up for me, once this is done" : "set up for me")
-              : root.isInstalled(root.current) ? (root.installed[root.current.id] !== "" ? "open" : "")
-              : root.applying ? "install, once this is done"
-              : "install"
-          }
-          KeyHint { keys: root.spacePicks ? "Space" : "Ctrl+Space"; label: "pick" }
-          KeyHint { visible: !root.narrow; keys: "Tab"; label: "categories, buttons" }
-          KeyHint { keys: "Esc"; label: root.searching ? "clear search" : "close" }
-        }
       }
     }
 
@@ -1781,60 +1749,6 @@ Item {
       id: tagText
       anchors.centerIn: parent
       textFormat: Text.PlainText
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
-    }
-  }
-
-  // One key and what it does, for the footer.
-  component KeyHint: Row {
-    id: hint
-    property string keys: ""
-    // Keys that have no name to write (the arrow keys), as glyphs: drawn in
-    // the icon font, so they look the same in every text font.
-    property var icons: []
-    property string label: ""
-    spacing: Style.spacing.md
-    BorderSurface {
-      anchors.verticalCenter: parent.verticalCenter
-      width: (hint.icons.length > 0 ? keyIcons.implicitWidth : keyText.implicitWidth) + Style.spacing.md * 2
-      // The text font's line, with or without text, so every key is one height.
-      height: keyText.implicitHeight + Style.spacing.xxs * 2
-      radius: Style.radius.control
-      color: "transparent"
-      borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)
-      Text {
-        id: keyText
-        anchors.centerIn: parent
-        textFormat: Text.PlainText
-        text: hint.keys
-        color: Commons.Color.foreground
-        font.family: Style.font.family
-        font.pixelSize: Style.font.caption
-      }
-      Row {
-        id: keyIcons
-        anchors.centerIn: parent
-        // Each fills its em, so two would touch.
-        spacing: Style.spacing.xxs
-        Repeater {
-          model: hint.icons
-          Text {
-            required property string modelData
-            textFormat: Text.PlainText
-            text: modelData
-            color: Commons.Color.foreground
-            font.family: Icons.family
-            font.pixelSize: Style.font.iconSmall
-          }
-        }
-      }
-    }
-    Text {
-      anchors.verticalCenter: parent.verticalCenter
-      textFormat: Text.PlainText
-      text: parent.label
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.caption
