@@ -88,13 +88,13 @@ check() {
   [[ -z $line ]] || body+=" $line"
   body+=" $(karchy-i18n snapshotBoot.homeKept)"
 
-  # Critical, so it stays until it is answered. Transient, so the shell does
-  # not bring it back after the next start, which may be the normal system;
-  # this check sends it again at each login from a snapshot.
+  # Critical, so it stays until it is answered or closed (its close button
+  # is "not now"). Transient, so the shell does not bring it back after the
+  # next start, which may be the normal system; this check sends it again at
+  # each login from a snapshot.
   karchy-notification-send -g snapshot -u critical -t 0 --transient \
     "$(karchy-i18n snapshotBoot.title "$number")" "$body" \
-    --action "$(karchy-i18n snapshotBoot.restore)" karchy-launch-floating-terminal-with-presentation karchy-snapshot-boot restore \
-    --action "$(karchy-i18n snapshotBoot.notNow)" true
+    --action "$(karchy-i18n snapshotBoot.restore)" karchy-launch-floating-terminal-with-presentation karchy-snapshot-boot restore
 }
 
 # What the boot menu holds now. A restore adds the replaced system to it.

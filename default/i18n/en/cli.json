@@ -336,7 +336,6 @@
   "snapshotBoot.homeKept": "Your home folder stays as it is.",
   "snapshotBoot.needsPassword": "The password wasn't accepted, so nothing was changed.",
   "snapshotBoot.notASnapshot": "This is the normal system, so there is no snapshot to restore. To go back to an earlier state, restart and open Snapshots in the boot menu.",
-  "snapshotBoot.notNow": "Not now",
   "snapshotBoot.passwordPrompt": "Your password, to restore the snapshot:",
   "snapshotBoot.restartToFinish": "Restart to use the restored system. Until then this is still the snapshot on its temporary layer.",
   "snapshotBoot.restore": "Restore this snapshot",

@@ -138,8 +138,7 @@ check() {
   [[ $(opens_with) != key ]] || body="Sign out and back in at the sign-in screen. If they stay locked, see Security."
   karchy-notification-send -g security -u critical -t 0 --transient \
     "Your saved passwords are locked" "$body" \
-    --action "Open Security" karchy-settings security \
-    --action "Not now" true
+    --action "Open Security" karchy-settings security
 }
 
 case "${1:-}" in
