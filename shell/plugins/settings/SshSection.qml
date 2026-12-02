@@ -31,6 +31,7 @@ ColumnLayout {
   property string copied: ""
   // What went wrong adding a key, shown under the field it's about.
   property string addError: ""
+  readonly property bool wide: width >= Style.spacing.formWide
 
   readonly property string addValue: addField.text.trim()
   readonly property bool addIsGithub: /^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(addValue)
@@ -140,21 +141,45 @@ ColumnLayout {
     onDismissed: root.error = ""
   }
 
-  SettingsHeader { text: "Server" }
+  Section {
+    title: "Server"
 
-  SettingRow {
-    label: "SSH server"
-    checked: root.server.enabled === true
-    warning: root.server.enabled === true && root.server.running !== true
-    // Why it isn't working, or how to reach it.
-    note: {
-      if (root.server.enabled !== true) return ""
-      if (root.server.running !== true) return "Turned on but not running. Turn it off and on again, or check:"
-      return (root.server.keysOnly === true ? "" : "Passwords can sign in too. ") + "Connect with:"
+    SettingRow {
+      label: "SSH server"
+      checked: root.server.enabled === true
+      warning: root.server.enabled === true && (root.server.running !== true || root.server.keysOnly !== true)
+      // Why it isn't working, or what else can sign in.
+      note: {
+        if (root.server.enabled !== true) return ""
+        if (root.server.running !== true) return "Turned on but not running. Turn it off and on again, or check:"
+        return root.server.keysOnly === true ? "" : "Passwords can sign in too."
+      }
+      command: root.server.enabled === true && root.server.running !== true ? "systemctl status sshd" : ""
+      onToggled: root.inTerminal(checked ? "karchy-remove-security-sshd" : "karchy-setup-security-sshd")
     }
-    command: root.server.enabled !== true ? ""
-      : root.server.running !== true ? "systemctl status sshd" : String(root.server.connect || "")
-    onToggled: root.inTerminal(checked ? "karchy-remove-security-sshd" : "karchy-setup-security-sshd")
+
+    // How to reach it, as a value of the server's: the command to type on the
+    // other computer.
+    GridLayout {
+      visible: root.server.enabled === true && root.server.running === true && String(root.server.connect || "") !== ""
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      SettingsLabel { text: "Connect with" }
+      Text {
+        Layout.fillWidth: true
+        Layout.minimumHeight: Style.spacing.controlHeight
+        verticalAlignment: Text.AlignVCenter
+        textFormat: Text.PlainText
+        text: String(root.server.connect || "")
+        color: Commons.Color.foreground
+        font.family: Style.font.mono
+        font.pixelSize: Style.font.body
+        wrapMode: Text.WrapAnywhere
+      }
+    }
   }
 
   SettingsHeader {
@@ -269,26 +294,25 @@ ColumnLayout {
         }
       }
     }
-  }
 
-  SettingsHeader { text: "Agent" }
-
-  SettingRow {
-    label: "SSH agent"
-    checked: root.agent.enabled === true
-    busy: changeProc.running && root.errorTitle === "Couldn't change the SSH agent."
-    // The agent reaches apps through the session's environment, which is set
-    // at sign-in.
-    warning: root.agent.enabled !== root.agent.inSession
-    info: "Asks for a key's passphrase once, with the option to remember it in the keyring."
-    note: {
-      if (root.agent.enabled === true && root.agent.inSession !== true)
-        return "Sign out and back in so every app uses it."
-      if (root.agent.enabled !== true && root.agent.inSession === true)
-        return "Sign out and back in so apps stop looking for it."
-      return ""
+    // What remembers the keys' passphrases, after the keys.
+    SettingRow {
+      label: "SSH agent"
+      checked: root.agent.enabled === true
+      busy: changeProc.running && root.errorTitle === "Couldn't change the SSH agent."
+      // The agent reaches apps through the session's environment, which is set
+      // at sign-in.
+      warning: root.agent.enabled !== root.agent.inSession
+      info: "Asks for a key's passphrase once, with the option to remember it in the keyring."
+      note: {
+        if (root.agent.enabled === true && root.agent.inSession !== true)
+          return "Sign out and back in so every app uses it."
+        if (root.agent.enabled !== true && root.agent.inSession === true)
+          return "Sign out and back in so apps stop looking for it."
+        return ""
+      }
+      onToggled: root.change(["agent", checked ? "off" : "on"], "Couldn't change the SSH agent.")
     }
-    onToggled: root.change(["agent", checked ? "off" : "on"], "Couldn't change the SSH agent.")
   }
 
   Section {
