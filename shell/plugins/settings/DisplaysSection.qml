@@ -433,7 +433,7 @@ ColumnLayout {
       readonly property string mode: root.currentMode(monitor)
       readonly property bool several: root.monitors.length > 1
       readonly property bool isMain: root.mainName === card.monitor.name
-      // The only monitor that is on can't be turned off; the subtitle says so.
+      // The only monitor that is on can't be turned off; "Use this display" says so.
       // With one monitor there is nothing to switch, so no switch.
       readonly property bool lastOn: card.monitor.enabled
         && root.monitors.filter(function(m) { return m.enabled }).length === 1
@@ -451,29 +451,31 @@ ColumnLayout {
       Section {
         title: (card.several ? root.numbers[card.monitor.name] + "  " : "") + DisplaysModel.displayName(card.monitor)
         subtitle: card.monitor.name
-          + (card.isMain && card.several ? ", the main display" : "")
-          + (card.lastOn && card.several ? ", the only monitor on" : "")
         info: card.monitor.description || ""
-        trailing: ToggleSwitch {
-          flush: true
-          visible: card.several
-          checked: card.monitor.enabled
-          enabled: !card.lastOn
-          busy: root.applying === card.monitor.name + " enabled"
-          accessibleName: "Display " + root.numbers[card.monitor.name] + " on"
-          onToggled: root.apply(["set", card.monitor.name, "enabled", card.monitor.enabled ? "false" : "true"])
-        }
 
         GridLayout {
-          visible: card.several && card.monitor.enabled
+          visible: card.several
           Layout.fillWidth: true
           columns: root.wide ? 2 : 1
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
 
+          // On or off, as Windows' "Disconnect this display". The only
+          // display on can't be turned off; the note says why.
+          SettingRow {
+            Layout.columnSpan: root.wide ? 2 : 1
+            label: "Use this display"
+            checked: card.monitor.enabled
+            enabled: !card.lastOn
+            busy: root.applying === card.monitor.name + " enabled"
+            note: card.lastOn ? "It's the only display on." : ""
+            onToggled: root.apply(["set", card.monitor.name, "enabled", card.monitor.enabled ? "false" : "true"])
+          }
+
           // As Windows' check box: on for the main display, which can't be
           // turned off; choosing another moves it.
           SettingRow {
+            visible: card.monitor.enabled
             Layout.columnSpan: root.wide ? 2 : 1
             label: "Make this my main display"
             info: "The main display has workspaces 1 to 10, the session starts on it, and games open on it."
@@ -484,8 +486,9 @@ ColumnLayout {
           }
 
           // Show another monitor's picture here, as for a projector.
-          SettingsLabel { text: "Mirror" }
+          SettingsLabel { visible: card.monitor.enabled; text: "Mirror" }
           Dropdown {
+            visible: card.monitor.enabled
             Layout.fillWidth: true
             showLabel: false
             value: String(root.savedValue(card.monitor, "mirror", "none"))
