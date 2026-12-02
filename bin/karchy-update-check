@@ -94,7 +94,6 @@ fi
 
 if [[ -n $available && $available != "$previous_notified" && $quiet == "false" ]]; then
   karchy-notification-send -g update -t 0 "karchy $available is available" \
-    "${channel:-stable} channel. Update installs it with your other updates." \
     --action "Update now" karchy-launch-floating-terminal-with-presentation karchy-update || true
   notified=$available
 fi
