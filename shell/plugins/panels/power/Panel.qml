@@ -369,7 +369,7 @@ Panel {
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        spacing: Style.space(14)
+        spacing: Style.spacing.panelGap
 
         // ---------- Hero: battery icon · title/status · percentage ----------
         PanelHero {
@@ -445,12 +445,12 @@ Panel {
             { label: Commons.I18n.t("power.batterySize"), value: root.reading(root.batteryInfo.size) },
             {
               label: root.chargeThresholdActive ? Commons.I18n.t("power.chargeLimit") : (root.discharging ? Commons.I18n.t("power.timeLeft") : Commons.I18n.t("power.timeToFull")),
-              value: root.chargeThresholdActive ? (root.reading(root.batteryInfo.threshold) || "-") : (root.batteryFlowIdle ? "-" : (root.batteryInfo.time || "—"))
+              value: root.chargeThresholdActive ? (root.reading(root.batteryInfo.threshold) || "—") : (root.batteryFlowIdle ? "—" : (root.batteryInfo.time || "—"))
             },
             { label: Commons.I18n.t("power.chargeCycles"), value: root.reading(root.batteryInfo.cycles) || "—" },
             {
               label: root.chargeThresholdActive ? Commons.I18n.t("power.batteryState") : (root.discharging ? Commons.I18n.t("power.discharging") : Commons.I18n.t("power.charging")),
-              value: root.chargeThresholdActive ? Commons.I18n.t("power.holding") : (root.batteryFull ? "-" : root.reading(root.batteryInfo.rate))
+              value: root.chargeThresholdActive ? Commons.I18n.t("power.holding") : (root.batteryFull ? "—" : root.reading(root.batteryInfo.rate))
             }
           ]
         }
@@ -510,6 +510,11 @@ Panel {
         }
 
         // ---------- Stay awake ----------
+        PanelSeparator {
+          visible: root.idle !== null
+          foreground: root.panelText
+        }
+
         Toggle {
           flat: true
           visible: root.idle !== null

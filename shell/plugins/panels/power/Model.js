@@ -88,7 +88,7 @@ function modeLabel(device, onBattery, states, tr, rateFresh) {
   if (!d.isPresent) return ""
 
   var percentage = d.isPresent ? d.percentage : 0
-  if (chargeThresholdActive(d, onBattery, states, rateFresh)) return t("power.threshold", "Threshold")
+  if (chargeThresholdActive(d, onBattery, states, rateFresh)) return t("power.threshold", "Charging on hold")
   if (onBattery) return t("power.onBattery", "On battery")
   if (!onBattery && percentage >= 1) return t("power.fullyCharged", "Fully charged")
   return t("power.charging", "Charging")
@@ -108,7 +108,7 @@ function localizeReading(raw, fmt) {
 function profileLabel(name, tr) {
   var t = typeof tr === "function" ? tr : function(key, english) { return english }
   var value = String(name || "")
-  if (value === "power-saver") return t("power.profilePowerSaver", "Power-saver")
+  if (value === "power-saver") return t("power.profilePowerSaver", "Power saver")
   if (value === "balanced") return t("power.profileBalanced", "Balanced")
   if (value === "performance") return t("power.profilePerformance", "Performance")
   return value.charAt(0).toUpperCase() + value.slice(1)
