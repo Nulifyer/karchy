@@ -80,13 +80,13 @@ Panel {
   //                  controllable backlight was detected.
   //   "nightlight" - single switch row, same sentinel. Only present if
   //                  hyprsunset is installed.
+  //   "stayawake"  - single switch row, right after night light. Only on
+  //                  computers without a battery, which have no power panel.
   //   "scale"      - 6 Button scale presets; treated as a single
   //                  horizontal row from j/k's perspective. h/l moves
   //                  between presets, identical to bluetooth's header.
   //   "monitors"   - vertical display row list for enabling/disabling displays;
   //                  j/k walks each row.
-  //   "stayawake"  - single switch row, last. Only on computers without a
-  //                  battery, which have no power panel.
   // Mouse hover on a target updates root state via the components' `hovered`
   // signal so keyboard cursor and pointer share one highlight.
   readonly property var scalePresets: Model.SCALE_PRESETS
@@ -124,10 +124,10 @@ Panel {
     var list = []
     if (brightnessAvailable) list.push("brightness")
     if (nightLightInstalled) list.push("nightlight")
+    if (stayAwakeOffered) list.push("stayawake")
     list.push("textsize")
     list.push("scale")
     if (displays.length > 1) list.push("monitors")
-    if (stayAwakeOffered) list.push("stayawake")
     return list
   }
 
@@ -582,7 +582,7 @@ Panel {
         Column {
           id: panelColumn
           width: scrollArea.availableWidth
-          spacing: Style.space(14)
+          spacing: Style.spacing.panelGap
 
           // ---------- Hero: display icon · title/status ----------
           PanelHero {
@@ -690,6 +690,28 @@ Panel {
             }
           }
 
+          // ---------- Stay awake (computers without a battery) ----------
+          // Sits with night light: the two switches under brightness.
+          Toggle {
+            flat: true
+            id: stayAwakeRow
+            visible: root.stayAwakeOffered
+            width: parent.width
+            label: Commons.I18n.t("power.stayAwake")
+            checked: root.stayAwake
+            hasCursor: root.cursorActive && root.focusSection === "stayawake"
+            onHasCursorChanged: if (hasCursor) root.ensureCursorVisible(stayAwakeRow)
+            foreground: root.panelText
+            fontFamily: root.bar.fontFamily
+            onClicked: root.toggleStayAwake()
+            onHovered: function(isHovered) {
+              if (!isHovered || root.reflowingText) return
+              root.cursorActive = true
+              root.focusSection = "stayawake"
+              root.selectedIndex = -1
+            }
+          }
+
           // ---------- Text size ----------
           PanelSeparator {
             foreground: root.panelText
@@ -717,7 +739,7 @@ Panel {
                 textFormat: Text.PlainText
                 text: Commons.I18n.formatNumber(textSizeSlider.dragging
                        ? root.textSizeStops[Math.round(textSizeSlider.liveValue)]
-                       : root.displayedTextPx()) + "px"
+                       : root.displayedTextPx()) + " px"
                 color: Commons.Color.secondaryText(root.panelText, Commons.Color.popups.background)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
@@ -858,27 +880,6 @@ Panel {
             }
           }
 
-          // ---------- Stay awake (computers without a battery) ----------
-          Toggle {
-            flat: true
-            id: stayAwakeRow
-            visible: root.stayAwakeOffered
-            width: parent.width
-            label: Commons.I18n.t("power.stayAwake")
-            checked: root.stayAwake
-            hasCursor: root.cursorActive && root.focusSection === "stayawake"
-            onHasCursorChanged: if (hasCursor) root.ensureCursorVisible(stayAwakeRow)
-            foreground: root.panelText
-            fontFamily: root.bar.fontFamily
-            onClicked: root.toggleStayAwake()
-            onHovered: function(isHovered) {
-              if (!isHovered || root.reflowingText) return
-              root.cursorActive = true
-              root.focusSection = "stayawake"
-              root.selectedIndex = -1
-            }
-          }
-
           Item {
             width: parent.width
             height: Style.space(4)
@@ -951,9 +952,7 @@ Panel {
 
       Text {
         textFormat: Text.PlainText
-        text: monitorRow.display.focused
-          ? Commons.I18n.t("monitor.displayFocused").arg(monitorRow.display.name)
-          : monitorRow.display.name
+        text: monitorRow.display.name
         color: root.panelText
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
