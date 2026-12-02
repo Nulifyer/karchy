@@ -175,7 +175,7 @@ Every app below shows in Quick install as installed (D-71). Most can be removed 
 | Media | mpv with hardware decoding config | [O] |
 | Task manager | Mission Center (Ctrl+Shift+Esc), with nethogs for its per-app network column: one app, `karchy-app-mission-center`, so both go when it is removed (D-150); btop in a terminal | [New] + [O] |
 | About | fastfetch, with karchy's config (`/etc/xdg/fastfetch/config.jsonc`, from `default/fastfetch`; D-212): the mark in its two colors (the stem in the accent, the arms in the foreground; D-213) beside one list, which Settings › About shows too: the computer's name, Hardware (Model, Processor, Graphics, Memory, Storage, Display, Battery, Firmware) and Software (karchy, Kernel, Hyprland, Packages, Shell, Up for, Theme), an icon and a label per row, and the theme's colors. `karchy about` prints it; `karchy-launch-about` opens it in the About window with the theme's accent and foreground; a plain `fastfetch` has the terminal's yellow and its text color. `~/.config/fastfetch/config.jsonc` replaces it in a terminal, never in the page | [O] |
-| Screenshots | Omasnap (screenshot + annotation, `[omarchy]`), plus screen recording | [O] |
+| Screenshots | Omasnap (screenshot + annotation, `[omarchy]`), plus screen recording. Clicking the "Screenshot saved" notification edits the screenshot (Edit is its first button), and the editor opens on the focused display (`karchy-capture-screenshot-edit`, D-251) | [O] |
 | Calculator | omacalc (`[omarchy]`) | [O] |
 | Notepad | Omawrite (`[omarchy]`); plain text and Markdown files open in it | [O] |
 | Disk utility | GNOME Disks | [O] |

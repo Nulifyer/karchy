@@ -1,0 +1,17 @@
+#!/bin/bash
+
+# karchy:summary=Open a screenshot in Omasnap's editor on the focused display
+# karchy:group=capture
+# karchy:args=--recent <id> <file> | <file>
+
+# Omasnap opens its editor on the monitor --handoff-monitor names, and without
+# one on the first screen Qt lists, the monitor that connected first. The
+# "Screenshot saved" notification's Edit runs this, so the editor opens where
+# you work, as new windows do (D-251).
+args=()
+monitor=$(karchy-hyprland-monitor-focused 2>/dev/null)
+if [[ -n $monitor ]]; then
+  args+=(--handoff-monitor "$monitor")
+fi
+
+exec omasnap "${args[@]}" "$@"

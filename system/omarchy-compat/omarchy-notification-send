@@ -6,4 +6,35 @@
 # shell keeps an app's low-urgency notification silent, so Omasnap's "Screenshot
 # saved" with its Open and Edit buttons would never show. They come as normal
 # unless the app asks for an urgency itself (its -u comes later and wins).
-exec karchy-notification-send -u normal "$@"
+#
+# Clicking "Screenshot saved" edits the screenshot: Omasnap's Edit button
+# (--action <label> omasnap --recent <id>) moves ahead of Open, since a click
+# runs the first button, and runs through karchy-capture-screenshot-edit, which
+# opens the editor on the focused display.
+
+args=("$@")
+actions=()
+end=${#args[@]}
+for i in "${!args[@]}"; do
+  case ${args[i]} in
+    --with | --exec)
+      end=$i
+      break
+      ;;
+    --action) actions+=("$i") ;;
+  esac
+done
+
+for n in "${!actions[@]}"; do
+  start=${actions[n]}
+  program=${args[start + 2]:-}
+  if [[ ${program##*/} == "omasnap" && ${args[start + 3]:-} == "--recent" ]]; then
+    stop=${actions[n + 1]:-$end}
+    edit=("${args[@]:start:2}" karchy-capture-screenshot-edit "${args[@]:start + 3:stop - start - 3}")
+    first=${actions[0]}
+    args=("${args[@]:0:first}" "${edit[@]}" "${args[@]:first:start - first}" "${args[@]:stop}")
+    break
+  fi
+done
+
+exec karchy-notification-send -u normal "${args[@]}"

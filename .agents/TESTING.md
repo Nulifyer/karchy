@@ -42,6 +42,7 @@ bun tests/menu-search.js "$PWD"    # the menu: the root rows, every search alias
 bun tests/notifications-panel.js "$PWD"   # the notifications panel: sections, groups, the names apps are listed under
 bun tests/polkit-model.js "$PWD"   # the password prompt: what it says it is for, whose password, the order of several requests (D-193)
 bun tests/updates-model.js "$PWD"   # the Updates window's reading of a running or finished update (D-194): what it says, its action, how long a result stays; and of the update history (D-199): dates, the release change, the rows, when Go back is offered and what it says
+tests/screenshot-notification.sh   # the "Screenshot saved" notification: Edit first, so a click edits, and the editor on the focused display (D-251); the rest of an app's arguments pass through
 tests/system-signed-in.sh          # who else is signed in, from stand-in logind sessions, and karchy-system's question before restart, shut down or sleep, alone and with an install's (D-201)
 tests/theme-browser-policy.sh      # a standard user's theme change leaves the browsers' machine-wide colour alone, an administrator's writes it (D-201)
 tests/system-installing.sh         # what counts as an install in progress for the power menu and karchy update (D-194), against stand-in logind inhibitors
