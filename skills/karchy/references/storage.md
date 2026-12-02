@@ -6,7 +6,7 @@ Read this before you mount or unmount storage, change `/etc/fstab`, switch backg
 
 `karchy-settings-storage` is the Settings › Storage page's command. Nothing in it runs as root.
 
-- `karchy-settings-storage status` prints JSON: every disk with its volumes, space and mount points, the partition and layers each volume sits on (`partition`, `layers`), the disk's other partitions (`others`), what karchy keeps mounted, and current disk-health warnings.
+- `karchy-settings-storage status` prints JSON: every disk with its volumes, space and mount points, the partition each volume lies on (`partition`, its device), what karchy keeps mounted, and current disk-health warnings.
 - `karchy-settings-storage usage` prints only the space figures, by filesystem UUID: `fsSize`, `fsUsed`, `fsAvail`, and for btrfs `onDisk` with `data` and `metadata` in bytes. It is instant and needs no root.
 - `karchy-settings-storage health` prints each disk's SMART health, wear and temperature, asked of the disks now. No password for an administrator at the computer; for anyone else it prints an empty list.
 - `karchy-settings-storage snapshots` prints the system's snapshots (snapper's, of `/`): number, kind (`single` for karchy's restore points, `pre`, `post`), date, description, `important` and snapper's `cleanup`. `karchy snapshot list` gives the restore points from it. `null` when the session may not ask without a password. Read `snapshots.md` before you act on one.

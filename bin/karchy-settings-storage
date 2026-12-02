@@ -213,27 +213,25 @@ STATUS_FILTER='
   # What a disk holds that is worth a line: each filesystem, swap space, and
   # each encrypted volume that is still locked. Partitions with nothing
   # recognizable on them are left out.
-  # `$part` is the partition a volume lies on (null for a disk used whole)
-  # and `$layers` what sits between the two, outermost first: "luks", "lvm",
-  # "raid". Together they are the stack the page shows under a volume.
-  def partition: {name, size, kind: (.parttypename // ""), label: (.partlabel // "")};
-  def volumes($encrypted; $part; $layers):
-    (if $part == null and .type == "part" then partition else $part end) as $on
+  # `$part` is the partition a volume lies on, as its device ("/dev/sda2";
+  # null for a disk used whole): the page names it behind the (i) of each
+  # volume.
+  def volumes($encrypted; $part):
+    (if $part == null and .type == "part" then .path else $part end) as $on
     | if .fstype == "crypto_LUKS" then
-      if ((.children // []) | length) > 0 then .children[] | volumes(true; $on; $layers + ["luks"])
+      if ((.children // []) | length) > 0 then .children[] | volumes(true; $on)
       else {path, name, label, fstype: null, size, uuid, encrypted: true, locked: true, mounts: [], fsSize: null, fsUsed: null, fsAvail: null, parttype,
-            partition: $on, layers: ($layers + ["luks"])}
+            partition: $on}
       end
     elif ((.children // []) | length) > 0 then
       # Partitions, or the volumes of an LVM group or a RAID: what is on
       # them counts, not what the device around them looks like.
-      (if .fstype == "LVM2_member" then ["lvm"] elif ((.fstype // "") | test("_raid_member$")) then ["raid"] else [] end) as $layer
-      | .children[] | volumes($encrypted; $on; $layers + $layer)
+      .children[] | volumes($encrypted; $on)
     elif .fstype == null or .fstype == "LVM2_member" or (.fstype | test("_raid_member$")) then
       empty
     else
       {path, name, label, fstype, size, uuid, encrypted: $encrypted, locked: false, mounts: mounts,
-       fsSize: .fssize, fsUsed: .fsused, fsAvail: .fsavail, parttype, partition: $on, layers: $layers}
+       fsSize: .fssize, fsUsed: .fsused, fsAvail: .fsavail, parttype, partition: $on}
     end;
     {
       administrator: $administrator,
@@ -247,13 +245,8 @@ STATUS_FILTER='
             removable: (.rm == true or .hotplug == true or .tran == "usb"),
             warnings: ($warnings | map(select(.kind == "smart" and ((.device | sub("^/dev/"; "")) as $d
               | $d == $disk.name or ($d != "" and ($disk.name | startswith($d + "n"))))))),
-            # Partitions with nothing on them the page lists as a volume (a
-            # BIOS boot or reserved partition, one never formatted): shown
-            # dimmed, so the whole layout of the disk is there.
-            others: [(.children // [])[] | select(.type == "part")
-                     | select([volumes(false; null; [])] | length == 0) | partition],
             volumes: [
-              volumes(false; null; [])
+              volumes(false; null)
               | . as $volume
               | . + {
                   role: (if (.mounts | index("/")) != null then "system"
@@ -281,7 +274,7 @@ status() {
   local devices kept keepable writable administrator=false mount
   # lsblk asks each mounted filesystem on a block device for its space; none
   # of those is a network share, but a failing disk shouldn't hold the page.
-  devices=$(timeout 10 lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,ROTA,RM,HOTPLUG,FSTYPE,LABEL,UUID,PARTTYPE,PARTTYPENAME,PARTLABEL,MOUNTPOINTS,FSSIZE,FSUSED,FSAVAIL) ||
+  devices=$(timeout 10 lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,ROTA,RM,HOTPLUG,FSTYPE,LABEL,UUID,PARTTYPE,MOUNTPOINTS,FSSIZE,FSUSED,FSAVAIL) ||
     fail "The disks could not be read (lsblk)."
 
   kept=$(kept_disks)

@@ -144,7 +144,7 @@ eq(M.split(null), { internal: [], removable: [] })
 
 // The device behind a volume's (i): its partition, also under encryption,
 // or its own device where it fills a disk.
-eq(M.deviceText({ path: "/dev/mapper/luks-1", partition: { name: "nvme0n1p2" } }), "/dev/nvme0n1p2")
+eq(M.deviceText({ path: "/dev/mapper/luks-1", partition: "/dev/nvme0n1p2" }), "/dev/nvme0n1p2")
 eq(M.deviceText({ path: "/dev/sdb", partition: null }), "/dev/sdb"); eq(M.deviceText(null), "")
 
 // The overview's tiles: the system, data volumes, USB drives, kept shares;

@@ -293,8 +293,7 @@ function isDataPartition(volume) {
 // fills a disk.
 function deviceText(volume) {
   if (!volume) return ""
-  var p = volume.partition
-  return p && p.name ? "/dev/" + p.name : String(volume.path || "")
+  return String(volume.partition || volume.path || "")
 }
 
 // ------------------------------------------------------------ the overview
