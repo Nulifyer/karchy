@@ -3,8 +3,10 @@
 # person's (user/). baseline marks every shipped one done without running
 # it; run runs the rest in name order, the computer's first, keeps going past
 # a failure, and leaves a failed one pending with its log. The first run of
-# the computer's part takes its marks from the homes. Then the shipped
-# migrations: each in the right folder, and the package's /etc/skel marks.
+# the computer's part takes its marks from the homes. Folders with no
+# migrations, and marks of migrations no longer shipped, change nothing. Then
+# the shipped migrations: each in the right folder, and the package's
+# /etc/skel marks.
 # Usage: tests/migrations.sh [repo root]
 # shellcheck disable=SC2016,SC2012,SC2126,SC2034  # migration bodies are written literally; test file names are plain; pkgdir is the PKGBUILD's
 set -uo pipefail
@@ -123,21 +125,42 @@ check "fd 3: the line is shown on stderr, indented" "$(cat "$tmp/err")" "      B
 check "fd 3: the log has the rest" "$(cat "$done_dir/1900000000-slow.sh.log")" "to-the-log"
 check "fd 3: without it the line is harmless" "$(bash -euo pipefail <(head -n 2 "$m/1900000000-slow.sh") 2>&1; echo $?)" $'to-the-log\n0'
 
+# ---- folders with no migrations, as between one migration and the next
+# (every one shipped was removed once every computer had run it, D-235):
+# every command succeeds, a README isn't run or marked, and the marks of
+# migrations no longer shipped are ignored.
+export KARCHY_MIGRATE_TEST_ROOT=$tmp/machine
+rm -rf "$m" "$done_dir" "$mm" "$machine_marks"
+mkdir -p "$m" "$mm"
+echo '# the naming rule' >"$m/README.md"
+echo '# the naming rule' >"$mm/README.md"
+out=$(migrate run); check "empty: run" "$?:$out" "0:"
+out=$(migrate status); check "empty: status" "$?:$out" "0:"
+migrate baseline && migrate baseline --machine
+check "empty: baseline" "$?:$(find "$done_dir" "$machine_marks" -type f ! -name .lock | wc -l)" "0:0"
+touch "$done_dir/1700000000-gone.sh" "$machine_marks/1700000000-gone.sh" "$machine_marks/1700000100-failed-gone.sh.log"
+out=$(migrate status); check "stale marks: status" "$?:$out" "0:"
+out=$(migrate run); check "stale marks: run" "$?:$out" "0:"
+echo 'echo new >>"$HOME/new"' >"$m/1900000500-new.sh"
+echo 'echo new-machine >>"$HOME/new"' >"$mm/1900000500-new.sh"
+out=$(migrate status); check "a new one after them: pending" "$out" $'pending machine/1900000500-new.sh\npending 1900000500-new.sh'
+out=$(migrate run); check "a new one after them: runs" "$?:$out" $'0:done machine/1900000500-new.sh\ndone 1900000500-new.sh'
+unset KARCHY_MIGRATE_TEST_ROOT
+
 # ---- the shipped migrations
 shipped=$root/migrations
 check "nothing outside machine/ and user/" "$(find "$shipped" -maxdepth 1 -type f | wc -l)" "0"
+# The folders stay in the repository, so a new migration has its place.
+check "the folders are there" "$([[ -d $shipped/machine && -d $shipped/user ]] && echo yes)" "yes"
 # A person's part runs for standard users too, at login: never sudo or root.
-check "user/ calls no sudo" "$(grep -hE '^[^#]*(sudo|pkexec) ' "$shipped"/user/*.sh | wc -l)" "0"
+check "user/ calls no sudo" "$(find "$shipped/user" -name '*.sh' -exec grep -hE '^[^#]*(sudo|pkexec) ' {} + | wc -l)" "0"
 # The computer's part runs as root once: nothing of a person's.
-check "machine/ touches no home" "$(grep -hE '^[^#]*(\$HOME|XDG_|systemctl --user|~/)' "$shipped"/machine/*.sh | wc -l)" "0"
-check "machine/ needs no sudo" "$(grep -hE '^[^#]*sudo ' "$shipped"/machine/*.sh | wc -l)" "0"
-for file in "$shipped"/machine/*.sh "$shipped"/user/*.sh; do
-  [[ ${file##*/} =~ ^[0-9]{10}-[a-z0-9-]+\.sh$ ]] || check "name ${file##*/}" "bad" "<unix time>-<what>.sh"
-done
-for file in "$shipped"/machine/1795547760-plymouth-scale-one.sh "$shipped"/machine/1795095843-plymouth-splash.sh; do
-  check "${file##*/} says so before the slow rebuild" \
-    "$(grep -B1 -m1 '^limine-mkinitcpio' "$file" | head -n 1)" 'echo "$say" 2>/dev/null >&3 || true'
-done
+check "machine/ touches no home" "$(find "$shipped/machine" -name '*.sh' -exec grep -hE '^[^#]*(\$HOME|XDG_|systemctl --user|~/)' {} + | wc -l)" "0"
+check "machine/ needs no sudo" "$(find "$shipped/machine" -name '*.sh' -exec grep -hE '^[^#]*sudo ' {} + | wc -l)" "0"
+# Only migrations and the folder's README.
+while IFS= read -r file; do
+  [[ ${file##*/} =~ ^[0-9]{10}-[a-z0-9-]+\.sh$ || ${file##*/} == README.md ]] || check "name ${file#"$shipped"/}" "bad" "<unix time>-<what>.sh"
+done < <(find "$shipped/machine" "$shipped/user" -type f)
 
 # The package's /etc/skel marks: one per person's migration shipped.
 pkg=$tmp/pkg
@@ -147,7 +170,7 @@ mkdir -p "$pkg"
   pkgdir=$pkg
   eval "$(sed -n '/^  if \[\[ -d migrations \]\]; then$/,/^  fi$/p' packaging/pkgbuilds/karchy/PKGBUILD | grep -v 'cp -a migrations')"
 )
-check "skel marks" "$(ls "$pkg/etc/skel/.local/state/karchy/migrations" | tr '\n' ' ')" "$(ls "$shipped/user" | tr '\n' ' ')"
+check "skel marks" "$(ls "$pkg/etc/skel/.local/state/karchy/migrations" | tr '\n' ' ')" "$(find "$shipped/user" -name '*.sh' -printf '%f\n' | sort | tr '\n' ' ')"
 # The baseline is in the one program that sets up any new account's home
 # (D-139), which the installer runs for the first user; the installer marks
 # the computer's too.

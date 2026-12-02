@@ -3,8 +3,8 @@
 # (karchy-mount-keep, "# karchy-kept-mount" in /etc/fstab) connected wherever
 # their server answers, and lets go of them wherever it doesn't, as Windows
 # reconnects a mapped drive. Run by root, outside NetworkManager's dispatcher
-# (90-karchy-kept-shares starts it on every network change), by a migration
-# and by karchy-mount-keep after keeping a share. Nothing polls.
+# (90-karchy-kept-shares starts it on every network change), and by
+# karchy-mount-keep after keeping a share. Nothing polls.
 #
 #   server answers  the share is mounted now and stays mounted, so the file
 #                   manager finds it connected and opens it on the first

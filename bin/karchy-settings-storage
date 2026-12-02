@@ -464,8 +464,8 @@ shares() {
       fi
     fi
     local access=me mine=false
-    # No mode in the line: a share kept before D-203 whose migration hasn't
-    # run yet. Everyone can read it until it has.
+    # No mode in the line (written by hand): mount.cifs' default modes let
+    # everyone read it.
     case ${modes[i]} in *7) access=everyone ;; "") access="read" ;; esac
     [[ ${keepers[i]} != "$(id -u)" ]] || mine=true
     results+=("$(jq -n -c --arg source "${sources[i]}" --arg target "${targets[i]}" --arg state "${states[i]}" --arg space "$line" \

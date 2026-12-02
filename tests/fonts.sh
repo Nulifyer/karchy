@@ -6,7 +6,6 @@
 #    substitution needs no fonts installed)
 #  - karchy-font-set, karchy-font-list and karchy-font-app-* against a fake
 #    fc-list, fc-match and gsettings
-#  - the migration that moves an earlier choice into karchy's state
 #  - every font on the Quick install list names a family and has its picture
 # Usage: tests/fonts.sh [repo root]
 set -uo pipefail
@@ -19,7 +18,6 @@ check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failure
 export HOME=$tmp/home XDG_CONFIG_HOME=$tmp/home/.config XDG_STATE_HOME=$tmp/home/.local/state
 mkdir -p "$HOME" "$XDG_CONFIG_HOME"
 state=$HOME/.local/state/karchy/fontconfig/font.conf
-legacy=$XDG_CONFIG_HOME/fontconfig/conf.d/60-karchy-font.conf
 
 # ---- fontconfig -----------------------------------------------------------
 # karchy's file, then the user's, as /etc/fonts/conf.d orders them
@@ -174,22 +172,6 @@ karchy-font-app-set "Nope" >/dev/null 2>&1
 check "app set: an unknown font is refused" "$?" "1"
 karchy-font-app-set reset
 check "app set reset" "$(ls "$FAKE_GSETTINGS")" ""
-
-# ---- the migration --------------------------------------------------------
-migration=$(ls "$root"/migrations/user/*-font-choice-state.sh)
-mkdir -p "${legacy%/*}"
-printf '<!-- Written by karchy-font-set (Settings › Appearance). -->\n<fontconfig><match><edit name="family" mode="prepend_first"><string>Adwaita Mono</string></edit></match></fontconfig>\n' >"$legacy"
-bash -euo pipefail "$migration"
-check "migration: the choice moves to karchy's state" "$(grep -c '<string>Adwaita Mono</string>' "$state" 2>/dev/null)" "1"
-check "migration: karchy's old file is gone, and its empty folder" "$([[ -e ${legacy%/*} ]] && echo there || echo gone)" "gone"
-bash -euo pipefail "$migration"
-check "migration: a second run changes nothing" "$(grep -c '<string>Adwaita Mono</string>' "$state" 2>/dev/null)" "1"
-rm -f "$state"
-mkdir -p "${legacy%/*}"
-echo '<fontconfig><!-- mine --></fontconfig>' >"$legacy"
-bash -euo pipefail "$migration"
-check "migration: a hand-written file stays" "$(cat "$legacy")" '<fontconfig><!-- mine --></fontconfig>'
-check "migration: and nothing is chosen for it" "$([[ -e $state ]] && echo there || echo none)" "none"
 
 # ---- the list --------------------------------------------------------------
 catalog=$root/default/karchy/quick-install.json

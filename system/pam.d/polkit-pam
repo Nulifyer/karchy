@@ -3,8 +3,7 @@
 # karchy: make polkit's PAM service check passwords with karchy's auth lines
 # (D-163), so that a cancelled password dialog doesn't count as a failed
 # login. Installed as /usr/lib/karchy/polkit-pam and run as root by the
-# installer, a migration, and fingerprint and FIDO2 setup before they add
-# their lines.
+# installer, and by fingerprint and FIDO2 setup before they add their lines.
 #
 #   polkit-pam [--root <dir>]
 #

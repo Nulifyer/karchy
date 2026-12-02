@@ -9,7 +9,6 @@
 #    there can't be seen), never again after they switched away, never in a
 #    linked or broken settings file
 #  - a second run changes nothing
-#  - the migration
 #  - with the t3code-bin app present (or its folder given as the second
 #    argument), the same with the real `t3` command
 # Usage: tests/t3code-theme.sh [repo root] [T3 Code app folder]
@@ -203,29 +202,6 @@ echo '{"accent": "{{ accent }}"}' >"$HOME/.local/state/karchy/current/theme/t3co
 helper 2>/dev/null
 check "a theme with a colour missing is not published" "$([[ -e $(theme_file) ]] || echo none)" "none"
 check "nor selected" "$(selected)" "none"
-
-# ---- the migration ----------------------------------------------------------
-migration=$(ls "$root"/migrations/user/*-t3code-theme.sh)
-# shellcheck disable=SC2016
-printf '#!/bin/bash\necho refreshed >>"$HOME/refresh-ran"\n' >"$tmp/bin/karchy-theme-refresh"
-chmod +x "$tmp/bin/karchy-theme-refresh"
-new_home migrate-absent nulifyer
-before=$(snapshot)
-PATH=$tmp/t3-bin:$base_path bash -euo pipefail "$migration"
-check "migration, no T3 Code: nothing happens" "$(snapshot)" "$before"
-new_home migrate-installed nulifyer
-PATH=$installed_path bash -euo pipefail "$migration"
-check "migration, installed and never started: selected" "$(selected)" "karchy"
-check "and nothing else is applied again" "$([[ -e $HOME/refresh-ran ]] || echo no)" "no"
-before=$(snapshot)
-PATH=$installed_path bash -euo pipefail "$migration"
-check "the migration twice changes nothing" "$(snapshot)" "$before"
-new_home migrate-old nulifyer
-mkdir -p "$(data)"
-rm "$HOME/.local/state/karchy/current/theme/t3code.json"
-PATH=$installed_path bash -euo pipefail "$migration"
-check "migration, no rendered file: the theme is applied again" "$(cat "$HOME/refresh-ran" 2>/dev/null)" "refreshed"
-rm "$tmp/bin/karchy-theme-refresh"
 
 # ---- the commands that call it ----------------------------------------------
 check "a theme change runs it" "$(grep -c '^  karchy-theme-set-t3code$' "$root/bin/karchy-theme-set")" "1"

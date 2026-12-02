@@ -1,7 +1,7 @@
 #!/bin/bash
 # Who can use kept storage (D-203): what /usr/lib/karchy/kept-storage turns
-# away and what it judges from /etc/fstab, the fstab line of a data disk for
-# each choice, and the migration that makes kept shares their keeper's alone.
+# away and what it judges from /etc/fstab, and the fstab line of a data disk
+# for each choice.
 # Runs as a user and changes nothing: bad requests end as bad (exit 64),
 # refused ones with a sentence (65), good ones pass `check` or stop at not
 # being root (77).
@@ -79,32 +79,5 @@ UUID=aaaa / btrfs rw,noatime 0 0
 UUID=bbbb /mnt/data ext4 nofail,x-gvfs-show,noatime 0 2 # karchy-data-disk
 FSTAB
 )" ]] && ok "nothing was written" || bad "the fstab copy changed"
-
-# The migration: a line without modes becomes its keeper's alone; one with
-# modes, one without a keeper and a line karchy didn't write stay.
-migration=$(ls "$root"/migrations/machine/*-kept-shares-only-their-keeper.sh)
-export KARCHY_FSTAB=$tmp/old
-cat >"$KARCHY_FSTAB" <<'FSTAB'
-UUID=aaaa / btrfs rw,noatime 0 0
-//nas/media /mnt/media cifs credentials=/etc/karchy/smb/a.cred,uid=1000,gid=1000,iocharset=utf8,nosuid,nofail,x-systemd.automount,x-gvfs-show,x-gvfs-name=media\040on\040nas 0 0 # karchy-kept-mount
-//nas/open /mnt/open cifs credentials=/etc/karchy/smb/b.cred,uid=1001,gid=1001,file_mode=0777,dir_mode=0777,nofail 0 0 # karchy-kept-mount
-//nas/rootly /mnt/rootly cifs credentials=/etc/karchy/smb/c.cred,nofail 0 0 # karchy-kept-mount
-//nas/hand /mnt/hand cifs credentials=/root/x,uid=1000 0 0
-UUID=bbbb /mnt/data vfat nofail,x-gvfs-show,uid=1000,gid=1000,umask=022 0 2 # karchy-data-disk
-FSTAB
-cat >"$tmp/want" <<'FSTAB'
-UUID=aaaa / btrfs rw,noatime 0 0
-//nas/media /mnt/media cifs credentials=/etc/karchy/smb/a.cred,uid=1000,gid=1000,file_mode=0700,dir_mode=0700,iocharset=utf8,nosuid,nofail,x-systemd.automount,x-gvfs-show,x-gvfs-name=media\040on\040nas 0 0 # karchy-kept-mount
-//nas/open /mnt/open cifs credentials=/etc/karchy/smb/b.cred,uid=1001,gid=1001,file_mode=0777,dir_mode=0777,nofail 0 0 # karchy-kept-mount
-//nas/rootly /mnt/rootly cifs credentials=/etc/karchy/smb/c.cred,nofail 0 0 # karchy-kept-mount
-//nas/hand /mnt/hand cifs credentials=/root/x,uid=1000 0 0
-UUID=bbbb /mnt/data vfat nofail,x-gvfs-show,uid=1000,gid=1000,umask=022 0 2 # karchy-data-disk
-FSTAB
-if ((EUID != 0)); then
-  out=$(bash "$migration" 2>&1)
-  if diff -u "$tmp/want" "$KARCHY_FSTAB" && [[ $out == *"/mnt/media"* && $out != *"/mnt/open"* ]]; then ok "migration: kept shares become their keeper's alone"; else bad "migration: [$out]"; fi
-  out=$(bash "$migration" 2>&1)
-  if diff -u "$tmp/want" "$KARCHY_FSTAB" && [[ $out == *"already"* ]]; then ok "migration: a second run changes nothing"; else bad "migration twice: [$out]"; fi
-fi
 
 exit "$fails"

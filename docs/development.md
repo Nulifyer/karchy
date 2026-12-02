@@ -91,7 +91,7 @@ Each theme's karchy background (`backgrounds/karchy.webp`; `2-karchy.webp` in fl
 
 Each theme's `preview.png`, which the theme picker shows, is retaken by `tools/theme-previews` in a test VM, with `tools/readme-shots`' made-up home and generic hardware: a terminal with fastfetch and Files above the logo of the theme's karchy background, btop below it, 2304x1296. Its header has the whole run. Retake them when the desktop's look changes enough to notice in a thumbnail, and look at each before committing it.
 
-A change to a packaged background reaches a theme that is in use only through a migration: the theme in use is a copy in the home (`~/.local/state/karchy/current/theme`), made when it was chosen. `migrations/user/1796094758-theme-backgrounds-say-karchy.sh` is the one to copy.
+A change to a packaged background reaches a theme that is in use only through a migration: the theme in use is a copy in the home (`~/.local/state/karchy/current/theme`), made when it was chosen. The migration copies each new picture into that copy, except where the person has a picture of the same name in `~/.config/karchy/themes/<theme>/backgrounds`, and redraws the desktop with `karchy-shell -q background setInstant <path>` when it shows one of them. The last one is in git history: `git log --diff-filter=D -- migrations/user/1796094758-theme-backgrounds-say-karchy.sh`.
 
 ## How parts of the install work
 

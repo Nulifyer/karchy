@@ -178,31 +178,6 @@ echo ':root { --karchy-accent: {{ accent }}; }' >"$HOME/.local/state/karchy/curr
 karchy-theme-set-vesktop 2>/dev/null
 check "a theme with a colour missing is not published" "$([[ -e $(theme_file) ]] || echo none)" "none"
 
-# ---- the migration ----------------------------------------------------------
-# karchy-theme-refresh is a stand-in that says it ran; the real one sets the
-# whole theme again.
-migration=$(ls "$root"/migrations/user/*-vesktop-theme.sh)
-# shellcheck disable=SC2016
-printf '#!/bin/bash\necho refreshed >>"$HOME/refresh-ran"\n' >"$tmp/bin/karchy-theme-refresh"
-chmod +x "$tmp/bin/karchy-theme-refresh"
-new_home migrate-absent nulifyer
-before=$(snapshot)
-bash -euo pipefail "$migration"
-check "migration, no Vesktop: nothing happens" "$(snapshot)" "$before"
-new_home migrate-old nulifyer
-mkdir -p "$(data)"
-rm "$HOME/.local/state/karchy/current/theme/vesktop.css"
-bash -euo pipefail "$migration"
-check "migration, a theme applied before the template: the theme is applied again" "$(cat "$HOME/refresh-ran" 2>/dev/null)" "refreshed"
-new_home migrate-new nulifyer
-mkdir -p "$(data)"
-bash -euo pipefail "$migration"
-check "migration, the file already rendered: it is put in place" "$([[ -f $(theme_file) ]] && echo yes)" "yes"
-check "and nothing else is applied again" "$([[ -e $HOME/refresh-ran ]] || echo no)" "no"
-before=$(snapshot)
-bash -euo pipefail "$migration"
-check "the migration twice changes nothing" "$(snapshot)" "$before"
-
 # ---- the commands that call it ----------------------------------------------
 check "a theme change runs it" "$(grep -c '^  karchy-theme-set-vesktop$' "$root/bin/karchy-theme-set")" "1"
 check "Quick install runs it after an install" "$(grep -c 'karchy-theme-set-vesktop' "$root/bin/karchy-quick-install")" "1"

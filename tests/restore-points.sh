@@ -1,9 +1,7 @@
 #!/bin/bash
 # Restore points (D-223) without root: what the root helper accepts and
 # turns away, `karchy snapshot create`'s description and its answers to the
-# password prompt, `karchy snapshot list`, and the machine migration against a
-# made-up /etc (the old template's values replaced, a person's own kept, the
-# boot menu's two lines added once, the menu rebuilt only when they were).
+# password prompt, and `karchy snapshot list`.
 # Usage: tests/restore-points.sh [repo root]
 # shellcheck disable=SC2016 # stub bodies are written literally
 set -uo pipefail
@@ -91,66 +89,6 @@ check "list: the lines" "$(TZ=UTC list | sed 's/  */ /g')" " 5 2026-11-25 09:53 
 echo null >"$tmp/snapshots"
 check "list: may not ask" "$(list --json)" '{"restorePoints":null}'
 check "list: may not ask, said" "$(code list)" 1
-
-# ---- the machine migration, against a made-up /etc
-migration=$(ls "$root"/migrations/machine/*-snapshot-restore-points.sh)
-etc=$tmp/etc
-mkdir -p "$etc"
-sed -e "s|/etc/snapper/configs/root|$etc/snapper-root|; s|/etc/default/limine|$etc/limine|; s|/usr/lib/limine/limine-mutex|$etc/no-mutex|" \
-  -e '/^(( EUID == 0 ))/d' "$migration" >"$tmp/migration.sh"
-# snapper set-config, as it writes KEY="value"; limine-snapper-sync noted.
-cat >"$tmp/bin/snapper" <<'EOF'
-#!/bin/bash
-echo "snapper $*" >>"$CALLS"
-if [[ $* == *" list "* ]]; then printf '%s\n' number,type 0,single 1,pre 2,post 3,single; exit; fi
-shift 3
-for pair in "$@"; do
-  key=${pair%%=*}
-  if grep -q "^$key=" "$CONFIG"; then sed -i "s|^$key=.*|$key=\"${pair#*=}\"|" "$CONFIG"; else echo "$key=\"${pair#*=}\"" >>"$CONFIG"; fi
-done
-EOF
-printf '#!/bin/bash\necho limine-snapper-sync >>"$CALLS"\n' >"$tmp/bin/limine-snapper-sync"
-printf '#!/bin/bash\necho "limine-snapper-remove $*" >>"$CALLS"\n' >"$tmp/bin/limine-snapper-remove"
-chmod +x "$tmp/bin/snapper" "$tmp/bin/limine-snapper-sync" "$tmp/bin/limine-snapper-remove"
-migrate() {
-  : >"$tmp/calls"
-  PATH=$tmp/bin:$PATH CALLS=$tmp/calls CONFIG=$etc/snapper-root bash -euo pipefail "$tmp/migration.sh" >/dev/null
-}
-cp "$root/system/snapper/root" "$etc/new-template"
-# The old template, as snapper copied it at install.
-printf '%s\n' 'SUBVOLUME="/"' 'FSTYPE="btrfs"' 'NUMBER_CLEANUP="yes"' 'NUMBER_MIN_AGE="0"' 'NUMBER_LIMIT="5"' \
-  'NUMBER_LIMIT_IMPORTANT="5"' 'TIMELINE_CREATE="no"' >"$etc/snapper-root"
-printf '%s\n' 'ESP_PATH="/boot"' 'TARGET_OS_NAME="karchy"' >"$etc/limine"
-migrate
-values() { grep -E '^(NUMBER_MIN_AGE|NUMBER_LIMIT|NUMBER_LIMIT_IMPORTANT|FREE_LIMIT)=' "$1" | sort; }
-check "old values become the template's" "$(values "$etc/snapper-root")" "$(values "$etc/new-template")"
-check "the boot menu's lines" "$(tail -n 2 "$etc/limine")" 'EXCLUDE_SNAPSHOT_TYPES="post"
-SNAPSHOT_FORMAT_CHOICE=8'
-check "the menu rebuilt" "$(grep -c limine-snapper-sync "$tmp/calls")" 1
-check "post entries taken out" "$(grep limine-snapper-remove "$tmp/calls")" "limine-snapper-remove 2"
-# Again: nothing to change, nothing rebuilt.
-cp "$etc/limine" "$etc/limine.before"
-migrate
-check "again: snapper untouched" "$(grep -c '^snapper' "$tmp/calls")" 0
-check "again: no entry removed" "$(grep -c limine-snapper-remove "$tmp/calls")" 0
-check "again: the boot menu file the same" "$(cmp -s "$etc/limine" "$etc/limine.before" && echo same)" same
-check "again: not rebuilt" "$(grep -c limine-snapper-sync "$tmp/calls")" 0
-# A person's own limits stay; only the old defaults move. A file without a
-# last line break keeps its last line.
-printf '%s\n' 'NUMBER_MIN_AGE="600"' 'NUMBER_LIMIT="20"' 'NUMBER_LIMIT_IMPORTANT="5"' 'FREE_LIMIT="0.1"' >"$etc/snapper-root"
-printf '%s' 'ESP_PATH="/boot"' >"$etc/limine"
-migrate
-check "own limits stay" "$(values "$etc/snapper-root" | paste -sd' ')" 'FREE_LIMIT="0.1" NUMBER_LIMIT="20" NUMBER_LIMIT_IMPORTANT="5-10" NUMBER_MIN_AGE="600"'
-check "no joined line" "$(head -n 2 "$etc/limine")" 'ESP_PATH="/boot"
-EXCLUDE_SNAPSHOT_TYPES="post"'
-# A format chosen by hand stays.
-printf '%s\n' 'SNAPSHOT_FORMAT_CHOICE=7' >"$etc/limine"
-migrate
-check "own format stays" "$(grep -c SNAPSHOT_FORMAT_CHOICE "$etc/limine"):$(grep -c EXCLUDE_SNAPSHOT_TYPES "$etc/limine")" "1:1"
-# Types chosen by hand stay, and their entries too.
-printf '%s\n' 'EXCLUDE_SNAPSHOT_TYPES=""' >"$etc/limine"
-migrate
-check "own types stay" "$(grep -c EXCLUDE_SNAPSHOT_TYPES "$etc/limine"):$(grep -c limine-snapper-remove "$tmp/calls")" "1:0"
 
 echo "restore points: $pass passed, $failures failed"
 ((failures == 0))
