@@ -32,27 +32,22 @@ import "StorageModel.js" as Model
 //                        then each volume: where it is mounted, how full it
 //                        is right now, and what can be done with it
 //                        (StorageVolume)
-//   under a volume       what it sits on (the partition, encryption, the
-//                        filesystem) and, for btrfs, its subvolumes: one
-//                        pool of space they all share, so none has a size
-//                        or free space of its own here
-//   btrfs filesystems    also what the files hold against what they take on
-//                        the disk, which has to be counted file by file:
-//                        only "Measure now" does that, and the result
-//                        carries its date. Nothing is shown that was not
-//                        counted.
 //   the system disk      the switch for background deduplication (bees) and
-//                        how far it is
+//                        its state in a word
 //   Network shares       the shares kept at /mnt; a share whose server is
 //                        away says so and never holds the page up
 //   USB drives           mount, unmount, eject
 //
-// The page reads again when a disk, a mount, /etc/fstab, the measurement or
-// a disk warning changes (karchy-settings-storage watch). What has no event
-// is asked for again, only while the page is in view: how full each volume
-// is every two seconds (the filesystem's own totals, nothing is walked),
-// bees' state and progress every ten while it is switched on, and whether a
-// connected share still answers every half minute.
+// The page is usage, health, managing and testing storage (D-248): what
+// only describes the layout underneath (partitions, subvolumes, what the
+// files hold against what they take) is the terminal's.
+//
+// The page reads again when a disk, a mount, /etc/fstab or a disk warning
+// changes (karchy-settings-storage watch). What has no event is asked for
+// again, only while the page is in view: how full each volume is every two
+// seconds (the filesystem's own totals, nothing is walked), bees' state
+// every ten while it is switched on, and whether a connected share still
+// answers every half minute.
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -74,8 +69,6 @@ ColumnLayout {
   // it was read at all.
   property var healthList: []
   property bool healthLoaded: false
-  // karchy-settings-storage status.
-  property var measurement: ({ time: null, running: false, available: false })
   // Whether you are an administrator: who may change who uses a disk.
   property bool administrator: false
   // The disks by name; the two lists of names are replaced only when the set
@@ -90,15 +83,12 @@ ColumnLayout {
   property bool sharesLoaded: false
   // karchy-settings-storage bees.
   property var bees: ({ available: false, on: false, active: false })
-  // karchy-settings-storage subvolumes: what each btrfs filesystem is divided
-  // into, by its UUID.
-  property var subvolumes: ({})
   // The overview's tiles (Model.places), by key, and the keys in order: the
   // list is replaced only when the set of places changes, so a new reading
   // of the space doesn't rebuild the tiles (and take the keyboard out).
   property var placeMap: ({})
   property var placeKeys: []
-  // The time the page was last read at, for "Measured today at …".
+  // The time the page was last read at, for the restore points' dates.
   property double nowMs: Date.now()
 
   // Cleanup recommendations: what `karchy-storage-cleanup scan` counted, by
@@ -110,14 +100,6 @@ ColumnLayout {
   readonly property bool cleaning: cleanProc.running
   property var cleanupNote: null
   property bool orphansOpen: false
-  // The system disk's measurement, for what the snapshots hold.
-  readonly property var systemMeasured: {
-    for (var name in root.diskMap) {
-      var volumes = root.diskMap[name].volumes || []
-      for (var i = 0; i < volumes.length; i++) if (volumes[i].role === "system") return volumes[i].measured || null
-    }
-    return null
-  }
 
   // The action under way ("unmount /dev/sdb1"); "" when none.
   property string acting: ""
@@ -129,7 +111,6 @@ ColumnLayout {
   function refresh() {
     statusQuery.request()
     healthQuery.request()
-    subvolumesQuery.request()
     sharesQuery.request()
     beesQuery.request()
     restorePoints.refresh()
@@ -199,7 +180,6 @@ ColumnLayout {
     ;(status.disks || []).forEach(function(disk) { map[disk.name] = disk })
     var names = function(list) { return list.map(function(disk) { return disk.name }) }
     root.nowMs = Date.now()
-    root.measurement = status.measurement || { time: null, running: false, available: false }
     root.administrator = status.administrator === true
     root.diskMap = map
     // The figures of this reading are the newest now.
@@ -220,16 +200,12 @@ ColumnLayout {
     try { root.healthList = JSON.parse(text); root.healthLoaded = true } catch (e) {}
   }
 
-  function loadSubvolumes(text) {
-    try { root.subvolumes = JSON.parse(text) || ({}) } catch (e) {}
-  }
-
   function loadShares(text) {
     try { root.shares = JSON.parse(text); root.sharesLoaded = true } catch (e) {}
   }
 
   function loadBees(text) {
-    try { root.bees = JSON.parse(text); root.nowMs = Date.now() } catch (e) {}
+    try { root.bees = JSON.parse(text) } catch (e) {}
   }
 
   // One change at a time: `key` names it for the button that spins, `where`
@@ -255,10 +231,6 @@ ColumnLayout {
   // Files (no karchy-files package) it is udisks' prompt in a terminal.
   function unlock(device) {
     Quickshell.execDetached(["sh", "-c", 'karchy-shell karchy.drives unlock "$1" >/dev/null 2>&1 || exec karchy-launch-floating-terminal-with-presentation karchy-settings-storage unlock "$1"', "unlock", device])
-  }
-
-  function measure(where) {
-    root.act("measure", where, ["measure"], function() { statusQuery.request() })
   }
 
   function setBees(on, where) {
@@ -330,9 +302,6 @@ ColumnLayout {
   // Apart from the disks too: it asks each disk, and one that is slow to
   // answer doesn't hold the rest up.
   Query { id: healthQuery; command: ["karchy-settings-storage", "health"]; onResult: function(text) { root.loadHealth(text) } }
-  // Root lists a filesystem's subvolumes; asked when the page opens and when
-  // a disk or a mount comes or goes.
-  Query { id: subvolumesQuery; command: ["karchy-settings-storage", "subvolumes"]; onResult: function(text) { root.loadSubvolumes(text) } }
   // Apart from the disks: a share that doesn't answer takes two seconds to
   // say so, and the rest of the page doesn't wait for it.
   Query { id: sharesQuery; command: ["karchy-settings-storage", "shares"]; onResult: function(text) { root.loadShares(text) } }
@@ -424,14 +393,13 @@ ColumnLayout {
   Timer {
     id: changes
     interval: 500
-    onTriggered: { statusQuery.request(); sharesQuery.request(); subvolumesQuery.request() }
+    onTriggered: { statusQuery.request(); sharesQuery.request() }
   }
 
   // How full a volume is has no event to wait on, and neither has bees'
-  // progress (root's to read), so both are asked for again and again, only
+  // state (root's to read), so both are asked for again and again, only
   // while the page is in view. The same goes for a connected share, whose
-  // server can go away without a word, and for a measurement that ends
-  // without a new result.
+  // server can go away without a word.
   Timer {
     interval: 2000
     repeat: true
@@ -452,12 +420,6 @@ ColumnLayout {
     repeat: true
     running: root.visible && root.shares.some(function(share) { return share.state !== "idle" })
     onTriggered: sharesQuery.request()
-  }
-  Timer {
-    interval: 3000
-    repeat: true
-    running: root.visible && root.measurement.running === true
-    onTriggered: statusQuery.request()
   }
 
   // A disk: what it is and how healthy, then its volumes.
@@ -543,25 +505,6 @@ ColumnLayout {
         page: root
         disk: card.disk
         volume: card.volumeAt(modelData)
-      }
-    }
-
-    // The rest of the disk's layout: partitions with nothing on them that
-    // is listed above (reserved ones, one never formatted). Quiet: there is
-    // nothing to do with them here.
-    PanelSeparator { visible: (card.disk.others || []).length > 0; Layout.fillWidth: true }
-    Repeater {
-      model: card.disk.others || []
-      delegate: Text {
-        required property var modelData
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        text: Model.otherPartitionText(modelData)
-        color: Commons.Color.disabledText(Commons.Color.foreground)
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-        font.features: { "tnum": 1 }
-        elide: Text.ElideRight
       }
     }
   }
@@ -670,7 +613,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Storage"
-    explanation: "The tiles at the top open each place in the file manager. How full each volume is comes from the filesystem itself and follows what you do. \"Measure now\" under a btrfs volume counts more: what your files add up to, and what sharing, compression and snapshots account for. It reads every file's layout, which can take minutes, so it runs only when you ask. 1 GB is a thousand MB, as disks are sold."
+    explanation: "The tiles at the top open each place in the file manager. How full each volume is comes from the filesystem itself and follows what you do. 1 GB is a thousand MB, as disks are sold."
   }
 
   InlineMessage {
@@ -809,7 +752,7 @@ ColumnLayout {
 
   SettingsHeader {
     text: "Restore points"
-    info: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu. Measure now, under the system disk, counts the space they hold."
+    info: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu."
   }
 
   StorageRestorePoints {

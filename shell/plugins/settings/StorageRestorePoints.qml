@@ -26,7 +26,7 @@ import "StorageModel.js" as Model
 ColumnLayout {
   id: root
 
-  // The Storage page: `wide`, `nowMs`, and the system disk's measurement.
+  // The Storage page: `wide` and `nowMs`.
   property var page: null
   // The restore points, or null when this session may not list them.
   property var points: null
@@ -234,15 +234,6 @@ ColumnLayout {
     color: Commons.Color.textSecondary
     font.family: Style.font.family
     font.pixelSize: Style.font.body
-  }
-
-  // What the restore points hold, once "Measure now" counted it.
-  Quiet {
-    visible: text !== ""
-    Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
-    wrapMode: Text.Wrap
-    text: root.page ? Model.snapshotsLine(root.points, root.page.systemMeasured, root.page.measurement.time, root.page.nowMs) : ""
   }
 
   // How the last one went, where the form was.

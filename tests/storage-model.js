@@ -12,51 +12,21 @@ eq(M.bytes(-1), ""); eq(M.bytes("x"), ""); eq(M.bytes(null), "0 B")
 eq(M.diskSize(1000204886016), "1 TB"); eq(M.diskSize(42949672960), "43 GB"); eq(M.diskSize(4000787030016), "4 TB")
 eq(M.diskSize(500107862016), "500 GB"); eq(M.diskSize(0), "")
 
-// The measured figures. Two files of 10 GB that share everything, stored
-// compressed to 4 GB: 20 held, 10 saved by sharing, 6 by compression.
-eq(M.figures({ referenced: 20 * GB, uncompressed: 10 * GB, disk: 4 * GB, snapshots: 3 * GB }),
-  { files: 20 * GB, stored: 4 * GB, sharing: 10 * GB, overhead: 0, compression: 6 * GB, snapshots: 3 * GB })
-// Nothing shared and nothing compressed.
-eq(M.figures({ referenced: 5 * GB, uncompressed: 5 * GB, disk: 5 * GB, snapshots: 0 }),
-  { files: 5 * GB, stored: 5 * GB, sharing: 0, overhead: 0, compression: 0, snapshots: 0 })
-// Partly overwritten extents hold more than the files point at: that is a
-// cost, shown apart, and sharing is never negative.
-eq(M.figures({ referenced: 4761317261, uncompressed: 5006110605, disk: 5006110605, snapshots: null }),
-  { files: 4761317261, stored: 5006110605, sharing: 0, overhead: 244793344, compression: 0, snapshots: null })
-// The figures always add up: files = stored + compression + sharing - overhead.
-for (const m of [{ referenced: 14138097734, uncompressed: 14007447622, disk: 12220905548, snapshots: 582424066 },
-                 { referenced: 100, uncompressed: 300, disk: 200, snapshots: 0 }]) {
-  const f = M.figures(m)
-  eq(f.files, f.stored + f.compression + f.sharing - f.overhead)
-}
-// Never a number that was not measured.
-eq(M.figures(null), null); eq(M.figures({ uuid: "x", error: "could not be counted" }), null)
-eq(M.figures({ referenced: "x", uncompressed: 1, disk: 1 }), null); eq(M.figures({ referenced: -1, uncompressed: 1, disk: 1 }), null)
-eq(M.figures({ referenced: 1, uncompressed: 1, disk: 1 }).snapshots, null)
-eq(M.figures({ referenced: 1, uncompressed: 1, disk: 1, snapshots: -5 }).snapshots, null)
-
-// The bars share one scale: the longest of the files and the disk.
-eq(M.bars({ fsSize: 928 * GB, measured: { referenced: 1210 * GB, uncompressed: 961 * GB, disk: 819 * GB } }),
-  { files: 1, stored: 819 / 1210, size: 928 / 1210 })
-eq(M.bars({ fsSize: 40 * GB, measured: { referenced: 10 * GB, uncompressed: 10 * GB, disk: 8 * GB } }),
-  { files: 0.25, stored: 0.2, size: 1 })
-eq(M.bars({ fsSize: 40 * GB, measured: null }), null)
-eq(M.bars({ fsSize: 0, measured: { referenced: 0, uncompressed: 0, disk: 0 } }), { files: 0, stored: 0, size: 0 })
 // The live figures: the filesystem's own, the newest reading first.
 eq(M.live({ fsSize: 4 * GB, fsUsed: 1 * GB, fsAvail: 3 * GB }),
-  { size: 4 * GB, used: 1 * GB, data: null, metadata: null, free: 3 * GB, share: 0.25 })
+  { size: 4 * GB, used: 1 * GB, free: 3 * GB, share: 0.25 })
 eq(M.live({ fsSize: 0, fsUsed: 5 }), null); eq(M.live({ fsSize: 1, fsUsed: 5, fsAvail: 0 }).share, 1); eq(M.live(null), null)
 // btrfs: what is on the disk is its data and metadata, not statfs's figure.
 const btrfs = { fsSize: 40 * GB, fsUsed: 8.1 * GB, fsAvail: 31 * GB, onDisk: { data: 7 * GB, metadata: 1 * GB } }
-eq(M.live(btrfs), { size: 40 * GB, used: 8 * GB, data: 7 * GB, metadata: 1 * GB, free: 31 * GB, share: 0.2 })
-eq(M.liveLine(M.live(btrfs)), "8 GB used of 40 GB · data 7 GB, metadata 1 GB")
+eq(M.live(btrfs), { size: 40 * GB, used: 8 * GB, free: 31 * GB, share: 0.2 })
+eq(M.liveLine(M.live(btrfs)), "8 GB used of 40 GB")
 eq(M.liveLine(M.live({ fsSize: 4.29 * GB, fsUsed: 1.62 * GB, fsAvail: 2.6 * GB })), "1.6 GB used of 4.3 GB"); eq(M.liveLine(null), "")
 // A newer reading replaces the volume's own figures, whole.
 eq(M.live(btrfs, { fsSize: 40 * GB, fsUsed: 9 * GB, fsAvail: 30 * GB, onDisk: { data: 8 * GB, metadata: 1 * GB } }).used, 9 * GB)
 eq(M.live(btrfs, { fsSize: 40 * GB, fsUsed: 9 * GB, fsAvail: 30 * GB, onDisk: null }).used, 9 * GB)
 eq(M.live(btrfs, undefined).used, 8 * GB)
-// Figures of the wrong kind are not shown as parts.
-eq(M.live({ fsSize: 10, fsUsed: 4, fsAvail: "x", onDisk: { data: "x", metadata: 1 } }), { size: 10, used: 4, data: null, metadata: null, free: null, share: 0.4 })
+// Figures of the wrong kind are not counted.
+eq(M.live({ fsSize: 10, fsUsed: 4, fsAvail: "x", onDisk: { data: "x", metadata: 1 } }), { size: 10, used: 4, free: null, share: 0.4 })
 
 // Names and where things are.
 eq(M.mountsText(["/var/tmp", "/var/cache", "/var/log", "/srv", "/swap", "/home", "/root", "/"]), "/, /home and 6 more")
@@ -91,38 +61,26 @@ eq(M.health({ health: { health: "warning", problems: ["reallocated", "pending", 
 eq(M.health({ health: { health: "asleep", problems: [] } }).text, ""); eq(M.health({ health: { health: "weird", problems: [] } }).state, "unknown")
 eq(M.health({ health: { health: "unknown", problems: [], wear: null, temperature: null } }).state, "unknown")
 
-// Times.
-eq(M.roughly(30), "a minute"); eq(M.roughly(391), "7 minutes"); eq(M.roughly(3 * 3600 + 600), "3 hours")
-eq(M.roughly(3600), "1 hour"); eq(M.roughly(3 * 86400), "3 days"); eq(M.roughly(-1), "")
-const at = (y, m, d, h, min) => new Date(y, m, d, h, min).getTime()
-const now = at(2026, 10, 18, 9, 30)
-eq(M.when(at(2026, 10, 18, 4, 12) / 1000, now), "today at 04:12")
-eq(M.when(at(2026, 10, 17, 23, 59) / 1000, now), "yesterday at 23:59")
-eq(M.when(at(2026, 10, 12, 4, 5) / 1000, now), "on 12 Nov at 04:05")
-
-// Background deduplication's line.
+// Background deduplication's state, in a word.
 const bees = extra => Object.assign({ available: true, on: true, active: true, lockedOff: false, waitsForPower: false,
-  state: "idle", firstPass: false, percent: 100, secondsLeft: -1, dedupBytes: 0, since: 0 }, extra)
-eq(M.beesLine(bees({ state: "scanning", firstPass: true, percent: 64, secondsLeft: 3 * 3600 })), "Running: first pass 64%, about 3 hours left")
-eq(M.beesLine(bees({ state: "scanning", firstPass: true, percent: 0, secondsLeft: -1 })), "Running: first pass 0%")
-eq(M.beesLine(bees({ state: "scanning", firstPass: false, percent: 95, secondsLeft: 391, backlog: 1400 })), "Running: catching up on new data, about 7 minutes left")
-eq(M.beesLine(bees({ state: "scanning", firstPass: false, percent: 95, secondsLeft: 1, backlog: -1 })), "Running: catching up on new data, about a minute left")
-eq(M.beesLine(bees({ state: "scanning", firstPass: false, percent: 92, secondsLeft: 3, backlog: 1 })), "Up to date")
-eq(M.beesLine(bees({ state: "scanning", firstPass: true, percent: 12, secondsLeft: -1, backlog: 226 })), "Running: first pass 12%")
+  state: "idle", firstPass: false, backlog: 0 }, extra)
+eq(M.beesLine(bees({ state: "scanning", firstPass: true, backlog: 226 })), "Running")
+eq(M.beesLine(bees({ state: "scanning", firstPass: false, backlog: 1400 })), "Running")
+eq(M.beesLine(bees({ state: "scanning", firstPass: false, backlog: -1 })), "Running")
+// Keeping up with what is written.
+eq(M.beesLine(bees({ state: "scanning", firstPass: false, backlog: 1 })), "On")
 eq(M.beesLine(bees({})), "Idle")
-eq(M.beesLine(bees({ state: "starting" })), "Running: getting ready"); eq(M.beesLine(bees({ state: "unknown" })), "Running")
+eq(M.beesLine(bees({ state: "starting" })), "Running"); eq(M.beesLine(bees({ state: "unknown" })), "On")
 eq(M.beesLine(bees({ on: false, active: false, state: "stopped" })), "Off")
-eq(M.beesLine(bees({ active: false, waitsForPower: true, state: "stopped" })), "Paused: it runs while plugged in")
-eq(M.beesLine(bees({ active: false, state: "stopped" })), "Not running")
+eq(M.beesLine(bees({ active: false, waitsForPower: true, state: "stopped" })), "Paused")
+eq(M.beesLine(bees({ active: false, state: "stopped" })), "Stopped")
 eq(M.beesLine(bees({ active: false, failed: true, state: "stopped" })), "Stopped with an error")
 // An error is said before the charger: plugging in would not mend it.
 eq(M.beesLine(bees({ active: false, failed: true, waitsForPower: true, state: "stopped" })), "Stopped with an error")
 // Switched off after it failed: Off, as the switch says.
 eq(M.beesLine(bees({ on: false, active: false, failed: true, state: "stopped" })), "Off")
-eq(M.beesLine(bees({ lockedOff: true, on: false, active: false })), "Switched off by karchy in this release")
+eq(M.beesLine(bees({ lockedOff: true, on: false, active: false })), "Off in this release")
 eq(M.beesLine({ available: false }), ""); eq(M.beesLine(null), "")
-eq(M.beesTotal(bees({ dedupBytes: 12.3 * GB, since: at(2026, 10, 18, 8, 57) / 1000 }), now), "about 12.3 GB shared since today at 08:57")
-eq(M.beesTotal(bees({ dedupBytes: 0 }), now), ""); eq(M.beesTotal(bees({ active: false, dedupBytes: 5 }), now), "")
 
 // Shares.
 eq(M.shareName({ source: "//truenas/tank-share", target: "/mnt/tank-share" }), { server: "truenas", name: "tank-share" })
@@ -184,33 +142,10 @@ eq(M.split([{ name: "a", removable: false }, { name: "b", removable: true }, { n
   { internal: [{ name: "a", removable: false }, { name: "c", removable: false }], removable: [{ name: "b", removable: true }] })
 eq(M.split(null), { internal: [], removable: [] })
 
-// The stack a volume sits on, outermost first.
-eq(M.stackText({ fstype: "btrfs", partition: { name: "vda2", kind: "" }, layers: ["luks"] }), "vda2 › LUKS encryption › btrfs")
-eq(M.stackText({ fstype: "vfat", partition: { name: "nvme0n1p1", kind: "EFI System" }, layers: [] }), "nvme0n1p1, EFI system partition › FAT")
-eq(M.stackText({ fstype: "ext4", partition: null, layers: [] }), "the whole disk › ext4")
-eq(M.stackText({ fstype: "xfs", partition: { name: "sdb1", kind: "Linux LVM" }, layers: ["lvm"] }), "sdb1 › LVM › xfs")
-// A type that only says a filesystem goes there adds nothing.
-eq(M.stackText({ fstype: "ext4", partition: { name: "vdb2", kind: "Linux filesystem" }, layers: [] }), "vdb2 › ext4")
-eq(M.stackText({ fstype: "exfat", partition: { name: "vdb4", kind: "Microsoft basic data" }, layers: [] }), "vdb4 › exFAT")
-// A locked volume: what is inside isn't known.
-eq(M.stackText({ fstype: null, locked: true, partition: { name: "sdc1", kind: "" }, layers: ["luks"] }), "sdc1 › LUKS encryption")
-eq(M.otherPartitionText({ name: "sda3", kind: "Microsoft reserved", size: 16 * MB }), "sda3 · reserved by Windows · 16 MB")
-eq(M.otherPartitionText({ name: "sdb2", kind: "", label: "", size: 2 * GB }), "sdb2 · nothing recognized on it · 2 GB")
-
-// A btrfs filesystem's subvolumes: the system's first, then /home, the other
-// mounted ones by path, then the ones that are not mounted.
-const subs = { subvolumes: [{ name: "@swap", mounts: ["/swap"] }, { name: ".beeshome", mounts: [] }, { name: "@log", mounts: ["/var/log"] },
-  { name: "@home", mounts: ["/home"] }, { name: "@", mounts: ["/"] }, { name: "@data", mounts: ["/mnt/data"] }], snapshots: 26, nested: 3 }
-eq(M.subvolumeRows(subs).map(r => r.name), ["@", "@home", "@data", "@swap", "@log", ".beeshome"])
-eq(M.subvolumeRows(subs)[0], { name: "@", where: "/", what: "the system" })
-eq(M.subvolumeRows(subs)[2], { name: "@data", where: "/mnt/data", what: "" })
-eq(M.subvolumeRows(subs)[5], { name: ".beeshome", where: "", what: "background deduplication's own data" })
-eq(M.subvolumeSummary(subs), "6 subvolumes · 26 snapshots")
-// Without root's list the snapshots are not counted, and no number stands in.
-eq(M.subvolumeSummary({ subvolumes: [{ name: "@", mounts: ["/"] }], snapshots: null, nested: null }), "1 subvolume")
-eq(M.subvolumeSummary(null), ""); eq(M.subvolumeRows(null), [])
-// A filesystem mounted whole has its top level as the one row.
-eq(M.subvolumeRows({ subvolumes: [{ name: "", mounts: ["/mnt/photos"] }] }), [{ name: "(top level)", where: "/mnt/photos", what: "" }])
+// The device behind a volume's (i): its partition, also under encryption,
+// or its own device where it fills a disk.
+eq(M.deviceText({ path: "/dev/mapper/luks-1", partition: { name: "nvme0n1p2" } }), "/dev/nvme0n1p2")
+eq(M.deviceText({ path: "/dev/sdb", partition: null }), "/dev/sdb"); eq(M.deviceText(null), "")
 
 // The overview's tiles: the system, data volumes, USB drives, kept shares;
 // never the boot partition, swap, or a recovery partition.
@@ -282,13 +217,7 @@ eq(M.cleanupOutcome("done trash 5000000\nfailed orphans The list of unneeded pac
   "Freed 5 MB. The list of unneeded packages changed since it was shown.")
 eq(M.cleanupOutcome("failed cache Another install or update is running. Try again when it's done.").kind, "error")
 eq(M.cleanupOutcome("cancelled\n"), { cancelled: true, freed: 0, failures: [], text: "", kind: "info" })
-// The snapshots' line: how many, and what they hold once it was measured.
-const noon = new Date(2026, 10, 29, 12, 0).getTime(), measuredAt = new Date(2026, 10, 29, 4, 12).getTime() / 1000
-eq(M.snapshotsLine(null, null, null, noon), ""); eq(M.snapshotsLine([], null, null, noon), "")
-eq(M.snapshotsLine([{}, {}, { type: "post" }], null, null, noon), "")
-eq(M.snapshotsLine([{ type: "post" }], null, null, noon), "")
-eq(M.snapshotsLine([{}], { referenced: 9, uncompressed: 9, disk: 9, snapshots: 2.1e9 }, measuredAt, noon),
-  "2.1 GB is held only by snapshots (measured today at 04:12).")
+const noon = new Date(2026, 10, 29, 12, 0).getTime()
 
 // Restore points (D-223). The list of `karchy-snapshot-list --json`, or null
 // when the session may not ask or the answer is no list.

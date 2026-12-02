@@ -46,7 +46,7 @@ Settings › Storage has "Cleanup recommendations": four rows with a size and a 
 
 ## Restore points on the page
 
-- Settings › Storage › Restore points lists the system's restore points, newest first (`karchy snapshot list --json`): date, description, and Update, Apps, Manual or Package change. A package change's description is snap-pac's, pacman's command line cut at 72 characters; the page says it in words ("Installed claude-code", "Removed htop", "Updated all packages"), and `karchy snapshot list` prints it as it is. It shows the newest five; "Show all" shows the rest. Under the list it says what snapshots hold once "Measure now" has counted it.
+- Settings › Storage › Restore points lists the system's restore points, newest first (`karchy snapshot list --json`): date, description, and Update, Apps, Manual or Package change. A package change's description is snap-pac's, pacman's command line cut at 72 characters; the page says it in words ("Installed claude-code", "Removed htop", "Updated all packages"), and `karchy snapshot list` prints it as it is. It shows the newest five; "Show all" shows the rest.
 - "Create restore point…" asks for a description and makes an important restore point after an administrator's password, as `karchy snapshot create "<description>"` does. "Before" is put in front of the description, and the page says how it will be listed while the user types.
 - The page restores nothing. To go back to a restore point the user restarts and picks it under `Snapshots` in the boot menu; an update is gone back to from "Update history". Read `snapshots.md`.
 

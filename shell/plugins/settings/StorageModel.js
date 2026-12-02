@@ -29,7 +29,6 @@ function diskSize(value) {
 //             data and metadata as written (compressed, shared data once,
 //             a second metadata copy counted), snapshots included; elsewhere
 //             what the filesystem reports as used.
-//   data, metadata   the two parts on btrfs, else null
 //   free      room left for files; on btrfs an estimate, because how much
 //             fits depends on how well it compresses and on metadata
 //   share     used / size, 0 to 1
@@ -45,64 +44,16 @@ function live(volume, space) {
   if (!isFinite(used) || used < 0) used = 0
   var free = Number(v.fsAvail)
   return {
-    size: size, used: used, data: parts ? data : null, metadata: parts ? metadata : null,
+    size: size, used: used,
     free: isFinite(free) && free >= 0 ? free : null,
     share: Math.min(1, Math.max(0, used / size))
   }
 }
 
-// "1.6 GB used of 4.3 GB" under every bar; btrfs's own detail follows it:
-// "7.8 GB used of 39.6 GB · data 7.2 GB, metadata 620 MB".
+// "1.6 GB used of 4.3 GB" under every bar.
 function liveLine(figures) {
   if (!figures) return ""
-  if (figures.data === null) return bytes(figures.used) + " used of " + bytes(figures.size)
   return bytes(figures.used) + " used of " + bytes(figures.size)
-    + " · data " + bytes(figures.data) + ", metadata " + bytes(figures.metadata)
-}
-
-// The breakdown of one btrfs filesystem's live data, from the count that
-// "Measure now" starts (`measured` on a volume; /usr/lib/karchy/storage-measure
-// says how each is counted). null when it was not counted or the count failed.
-//   files        what the files hold: every file's data added up ("Your files")
-//   stored       what that data takes on the disk ("Stored on disk")
-//   sharing      files - uncompressed: saved because files share data
-//                (reflink copies and deduplication), never below 0
-//   overhead     the other way round, when it is: btrfs keeps a whole extent
-//                while any part of it is in use, so partly overwritten files
-//                hold more than they show. Only one of the two is above 0,
-//                because the count gives their difference, not each.
-//   compression  uncompressed - stored
-//   snapshots    on the disk only for read-only snapshots, or null when that
-//                part of the count failed
-function figures(measured) {
-  if (!measured || typeof measured !== "object") return null
-  var files = Number(measured.referenced)
-  var uncompressed = Number(measured.uncompressed)
-  var stored = Number(measured.disk)
-  if (!isFinite(files) || !isFinite(uncompressed) || !isFinite(stored)) return null
-  if (files < 0 || uncompressed < 0 || stored < 0) return null
-  var net = files - uncompressed
-  var snapshots = measured.snapshots === null || measured.snapshots === undefined ? null : Number(measured.snapshots)
-  return {
-    files: files,
-    stored: stored,
-    sharing: Math.max(0, net),
-    overhead: Math.max(0, -net),
-    compression: Math.max(0, uncompressed - stored),
-    snapshots: snapshots !== null && isFinite(snapshots) && snapshots >= 0 ? snapshots : null
-  }
-}
-
-// How long the three comparison bars are, as shares of the longest thing
-// shown: the files (which sharing and compression can make larger than the
-// disk) or the disk itself.
-function bars(volume) {
-  var f = figures(volume && volume.measured)
-  var size = Number(volume && volume.fsSize) || 0
-  if (!f) return null
-  var full = Math.max(f.files, f.stored, size)
-  if (full <= 0) return { files: 0, stored: 0, size: 0 }
-  return { files: f.files / full, stored: f.stored / full, size: size / full }
 }
 
 function fsName(fstype) {
@@ -208,33 +159,10 @@ function health(disk) {
 
 function plural(n, unit) { return n + " " + unit + (n === 1 ? "" : "s") }
 
-// A time left, rounded the way one would say it: "a minute", "25 minutes",
-// "3 hours", "2 days".
-function roughly(seconds) {
-  var s = Number(seconds)
-  if (!isFinite(s) || s < 0) return ""
-  if (s < 90) return "a minute"
-  if (s < 3570) return plural(Math.round(s / 60), "minute")
-  if (s < 47.5 * 3600) return plural(Math.round(s / 3600), "hour")
-  return plural(Math.round(s / 86400), "day")
-}
-
 function two(n) { return (n < 10 ? "0" : "") + n }
 function clock(date) { return two(date.getHours()) + ":" + two(date.getMinutes()) }
 
 var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
-
-// "today at 04:12", "yesterday at 04:12", "on 12 Nov at 04:12", for a time in
-// seconds since 1970 and the time now in milliseconds.
-function when(seconds, nowMs) {
-  var then = new Date(Number(seconds) * 1000)
-  var now = new Date(nowMs)
-  var day = function(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
-  var days = Math.round((day(now) - day(then)) / 86400000)
-  if (days <= 0) return "today at " + clock(then)
-  if (days === 1) return "yesterday at " + clock(then)
-  return "on " + then.getDate() + " " + months[then.getMonth()] + " at " + clock(then)
-}
 
 // A scan that covers no more filesystem transactions than this is bees
 // keeping up with what is being written (a transaction is at most 30 seconds
@@ -242,35 +170,21 @@ function when(seconds, nowMs) {
 // backlog from a time it was not running.
 var beesKeepingUp = 60
 
-// The line under "Background deduplication", from `karchy-settings-storage bees`.
+// The state under "Background deduplication", one word where it can be
+// (from `karchy-settings-storage bees`): Off, Idle, Running (the first pass,
+// or catching up on a backlog), On (keeping up with what is written),
+// Paused (a laptop on battery), Stopped (by hand) or "Stopped with an
+// error", beside which the page offers the log.
 function beesLine(bees) {
   if (!bees || !bees.available) return ""
-  if (bees.lockedOff) return "Switched off by karchy in this release"
+  if (bees.lockedOff) return "Off in this release"
   if (!bees.on && !bees.active) return "Off"
-  // Not running with the switch on: it ended with an error (the page offers
-  // its log), karchy-laptop holds it until the charger is back, or it was
-  // stopped by hand.
-  if (!bees.active) return bees.failed ? "Stopped with an error" : bees.waitsForPower ? "Paused: it runs while plugged in" : "Not running"
-  if (bees.state === "starting") return "Running: getting ready"
+  if (!bees.active) return bees.failed ? "Stopped with an error" : bees.waitsForPower ? "Paused" : "Stopped"
   if (bees.state === "idle") return "Idle"
-  if (bees.state === "scanning") {
-    var left = bees.secondsLeft >= 0 ? ", about " + roughly(bees.secondsLeft) + " left" : ""
-    if (bees.firstPass) return "Running: first pass " + Math.round(bees.percent) + "%" + left
-    if (bees.backlog >= 0 && bees.backlog <= beesKeepingUp) return "Up to date"
-    return "Running: catching up on new data" + left
-  }
-  return "Running"
-}
-
-// What bees itself counts: the data it has pointed at an existing copy since
-// it started. An estimate of its work, not of what is saved now: the count
-// starts again with bees and never goes down when those files are deleted
-// or rewritten.
-// Said after beesLine on its line: "Idle, about 12.3 GB shared since today
-// at 08:57". The (i) says it is bees' own running count.
-function beesTotal(bees, nowMs) {
-  if (!bees || !bees.active || !(bees.dedupBytes > 0)) return ""
-  return "about " + bytes(bees.dedupBytes) + " shared" + (bees.since > 0 ? " since " + when(bees.since, nowMs) : "")
+  if (bees.state === "starting") return "Running"
+  if (bees.state === "scanning")
+    return bees.firstPass || !(bees.backlog >= 0 && bees.backlog <= beesKeepingUp) ? "Running" : "On"
+  return "On"
 }
 
 // "media" and "truenas" from "//truenas/media".
@@ -374,76 +288,13 @@ function isDataPartition(volume) {
     && volume.parttype !== efi && volume.parttype !== recovery
 }
 
-// ---------------------------------------------------------------- the stack
-
-var layerNames = { luks: "LUKS encryption", lvm: "LVM", raid: "RAID" }
-
-// A partition's type as lsblk names it, in the page's words. The types that
-// only say "a filesystem goes here" say nothing the filesystem doesn't.
-function partitionKind(kind) {
-  var names = { "EFI System": "EFI system partition", "BIOS boot": "BIOS boot partition",
-                "Microsoft reserved": "reserved by Windows", "Windows recovery environment": "Windows recovery",
-                "Linux filesystem": "", "Microsoft basic data": "", "Linux root (x86-64)": "", "Linux home": "",
-                "Linux LVM": "", "Linux RAID": "", "Linux LUKS": "" }
-  var text = String(kind || "")
-  return names[text] !== undefined ? names[text] : text
-}
-
-// What a volume sits on, outermost first: "vda2 › LUKS encryption › btrfs",
-// "sda1, EFI system partition › FAT", "the whole disk › ext4". For a locked
-// volume the stack ends at the encryption: what is inside isn't known.
-function stackText(volume) {
+// The device a volume is on, for its (i): its partition ("/dev/nvme0n1p2",
+// also for the system inside LUKS), or the volume's own device where it
+// fills a disk.
+function deviceText(volume) {
   if (!volume) return ""
-  var parts = []
   var p = volume.partition
-  if (p && p.name) parts.push(p.name + (partitionKind(p.kind) !== "" ? ", " + partitionKind(p.kind) : ""))
-  else parts.push("the whole disk")
-  ;(volume.layers || []).forEach(function(layer) { if (layerNames[layer]) parts.push(layerNames[layer]) })
-  if (!volume.locked && volume.fstype) parts.push(fsName(volume.fstype))
-  return parts.join(" › ")
-}
-
-// A partition with nothing the page lists as a volume: "vda3 · reserved by
-// Windows · 16 MB".
-function otherPartitionText(partition) {
-  if (!partition) return ""
-  var kind = partitionKind(partition.kind) || (partition.label ? String(partition.label) : "nothing recognized on it")
-  return partition.name + " · " + kind + " · " + bytes(partition.size)
-}
-
-// What karchy's own layout keeps in a subvolume, by where it is mounted or,
-// for one that is never mounted, by its name.
-var subvolumePurposes = {
-  "/": "the system", "/home": "home folders", "/root": "the administrator's home", "/swap": "the swap file",
-  "/var/log": "logs", "/var/cache": "caches", "/var/tmp": "temporary files", "/srv": "files this computer serves"
-}
-
-// The rows under a btrfs volume, from `karchy-settings-storage subvolumes`
-// (its entry for the filesystem): { name, where, what } for each top-level
-// subvolume, the system's first, then /home, then the other mounted ones by
-// path, then the ones that are not mounted. `where` is "" when it is not
-// mounted, `what` "" when karchy has no word for it.
-function subvolumeRows(info) {
-  var list = ((info && info.subvolumes) || []).map(function(sub) {
-    var mounts = (sub.mounts || []).slice().sort(function(a, b) { return a.length - b.length || (a < b ? -1 : 1) })
-    var where = mounts.length ? mounts[0] : ""
-    var what = subvolumePurposes[where] || (sub.name === ".beeshome" ? "background deduplication's own data" : "")
-    return { name: sub.name === "" ? "(top level)" : String(sub.name), where: where, what: what }
-  })
-  var rank = function(row) { return row.where === "/" ? 0 : row.where === "/home" ? 1 : row.where !== "" ? 2 : 3 }
-  return list.sort(function(a, b) {
-    return rank(a) - rank(b) || (a.where < b.where ? -1 : a.where > b.where ? 1 : 0) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
-  })
-}
-
-// "9 subvolumes · 26 snapshots" for the line that opens the rows; the
-// snapshots only when they were counted (root lists them).
-function subvolumeSummary(info) {
-  var count = ((info && info.subvolumes) || []).length
-  if (count === 0) return ""
-  var text = plural(count, "subvolume")
-  if (info.snapshots !== null && info.snapshots !== undefined) text += " · " + plural(Number(info.snapshots), "snapshot")
-  return text
+  return p && p.name ? "/dev/" + p.name : String(volume.path || "")
 }
 
 // ------------------------------------------------------------ the overview
@@ -635,20 +486,6 @@ function cleanupOutcome(text) {
     kind: failures.length > 0 ? "error" : "info" }
 }
 
-// The line under the list of restore points (`karchy-snapshot-list`'s,
-// D-223; null when it may not be asked): what only snapshots hold, when
-// "Measure now" counted it for the system disk (`measured`, with its time).
-// "" when there are none to speak of or nothing was counted.
-function snapshotsLine(list, measured, measuredAt, nowMs) {
-  if (!Array.isArray(list)) return ""
-  var points = list.filter(function(s) { return !s || s.type !== "post" }).length
-  if (points === 0) return ""
-  var held = figures(measured)
-  if (held && held.snapshots !== null && measuredAt)
-    return bytes(held.snapshots) + " is held only by snapshots (measured " + when(measuredAt, nowMs) + ")."
-  return ""
-}
-
 // What `karchy-snapshot-list --json` printed, as the list of restore points
 // (newest first), or null when it said none can be listed in this session.
 function restorePoints(text) {
@@ -797,16 +634,15 @@ function restorePointOutcome(exitCode, stdout, stderr) {
 
 if (typeof module !== "undefined") {
   module.exports = {
-    bytes: bytes, diskSize: diskSize, live: live, liveLine: liveLine, figures: figures, bars: bars, fsName: fsName,
+    bytes: bytes, diskSize: diskSize, live: live, liveLine: liveLine, fsName: fsName,
     mountsText: mountsText, mainMount: mainMount, volumeName: volumeName, volumeDetail: volumeDetail,
-    diskTitle: diskTitle, diskKind: diskKind, healthFor: healthFor, health: health, roughly: roughly, when: when,
-    beesLine: beesLine, beesTotal: beesTotal, shareName: shareName, shareState: shareState,
+    diskTitle: diskTitle, diskKind: diskKind, healthFor: healthFor, health: health,
+    beesLine: beesLine, shareName: shareName, shareState: shareState,
     diskAccess: diskAccess, shareAccess: shareAccess, accessLabel: accessLabel,
-    volumeActions: volumeActions, split: split, stackText: stackText, otherPartitionText: otherPartitionText,
-    partitionKind: partitionKind, subvolumeRows: subvolumeRows, subvolumeSummary: subvolumeSummary,
+    volumeActions: volumeActions, split: split, deviceText: deviceText,
     opensAsPlace: opensAsPlace, places: places, placeAction: placeAction, plural: plural,
     cleanupItems: cleanupItems, cleanupRows: cleanupRows, cleanupTotal: cleanupTotal, cleanupLabel: cleanupLabel,
-    cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome, snapshotsLine: snapshotsLine,
+    cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome,
     restorePoints: restorePoints, restorePointName: restorePointName, restorePointHint: restorePointHint,
     restorePointDate: restorePointDate, restorePointRows: restorePointRows, restorePointsShown: restorePointsShown,
     restorePointRefusal: restorePointRefusal, restorePointOutcome: restorePointOutcome,
