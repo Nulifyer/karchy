@@ -11,10 +11,11 @@ import "DisplaysModel.js" as DisplaysModel
 // Settings › Displays, laid out as Windows' Display page (D-236): the
 // arrangement, where a click selects a display and a drag moves it; then every
 // setting of the selected display, none behind a click: main display,
-// mirroring, scale, resolution, orientation, refresh rate, variable refresh,
-// color mode and depth, and HDR's SDR levels. Saved per physical monitor by
-// karchy-settings-displays. Last, the night light for every monitor
-// (karchy-settings-nightlight).
+// mirroring, brightness, color mode and depth, HDR's SDR levels, scale,
+// resolution, orientation, refresh rate and variable refresh. Saved per
+// physical monitor by karchy-settings-displays, except the brightness, which
+// the monitor or the backlight keeps (DisplayBrightness). Last, the night
+// light for every monitor (karchy-settings-nightlight).
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -438,6 +439,11 @@ ColumnLayout {
         && root.monitors.filter(function(m) { return m.enabled }).length === 1
       readonly property string colorMode: String(root.savedValue(card.monitor, "cm", "auto"))
       readonly property bool hdr: colorMode === "hdr" || colorMode === "hdredid"
+      // Its brightness, the same as the bar's display panel shows for it.
+      readonly property var brightness: DisplayBrightness.of(card.monitor.name)
+
+      Component.onCompleted: card.brightness.watch("settings-displays")
+      Component.onDestruction: card.brightness.unwatch("settings-displays")
 
       Layout.fillWidth: true
       spacing: Style.spacing.xxl
@@ -487,6 +493,119 @@ ColumnLayout {
               root.ordered.filter(function(m) { return m.name !== card.monitor.name && m.enabled })
                 .map(function(m) { return { value: m.name, label: "Show " + root.label(m) + "'s picture" } }))
             onChanged: function(value) { root.applyAndAsk(card.monitor, "mirror", value, "none") }
+          }
+        }
+      }
+
+      SettingsHeader { visible: card.monitor.enabled; text: "Brightness & color" }
+
+      GridLayout {
+        visible: card.monitor.enabled
+        Layout.fillWidth: true
+        columns: root.wide ? 2 : 1
+        columnSpacing: Style.spacing.xxl
+        rowSpacing: Style.spacing.md
+
+        // The screen's own brightness: the backlight of a laptop's screen, a
+        // monitor's over DDC/CI. Applied while dragged, as the bar's display
+        // panel does; not there for a monitor that doesn't take it.
+        SettingsLabel { visible: card.brightness.available; text: "Brightness" }
+        RowLayout {
+          visible: card.brightness.available
+          Layout.fillWidth: true
+          spacing: Style.spacing.huge
+
+          PageSlider {
+            id: brightnessSlider
+            readonly property int percent: Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : card.brightness.level)
+            accessibleName: "Brightness, " + brightnessSlider.percent + " percent"
+            minimum: 1
+            maximum: 100
+            step: 1
+            integer: true
+            value: card.brightness.level
+            onMoved: function(v) { card.brightness.set(v) }
+            onReleased: function(v) { card.brightness.set(v) }
+          }
+
+          Text {
+            textFormat: Text.PlainText
+            text: Commons.I18n.formatNumber(brightnessSlider.percent) + "%"
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            font.features: { "tnum": 1 }
+            // Its end at the page's right edge, where the dropdowns end.
+            horizontalAlignment: Text.AlignRight
+            Layout.preferredWidth: Style.space(56)
+          }
+        }
+
+        // What the monitor's colors are taken to be, so apps' colors come out
+        // right on it. A wide-gamut monitor shows them true with its own.
+        SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
+        ColumnLayout {
+          Layout.fillWidth: true
+          spacing: Style.spacing.sm
+          Dropdown {
+            Layout.fillWidth: true
+            showLabel: false
+            value: card.colorMode
+            options: [
+              { value: "auto", label: "Automatic" },
+              { value: "srgb", label: "Standard (sRGB)" },
+              { value: "edid", label: "The monitor's own colors" },
+              { value: "dcip3", label: "DCI-P3" },
+              { value: "dp3", label: "Display P3" },
+              { value: "adobe", label: "Adobe RGB" },
+              { value: "wide", label: "Wide color (BT.2020)" },
+              { value: "hdr", label: "HDR" },
+              { value: "hdredid", label: "HDR, with the monitor's brightness range" }
+            ]
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "cm", value, "auto") }
+          }
+          InlineMessage {
+            Layout.fillWidth: true
+            kind: "warning"
+            text: card.hdr && String(card.monitor.colorMode || "").indexOf("hdr") < 0
+              ? "HDR isn't on: this monitor doesn't report HDR support, or the graphics card can't drive it." : ""
+          }
+        }
+
+        // How SDR windows (most apps) look while the screen is in HDR.
+        SettingsLabel { visible: card.hdr; text: "SDR brightness" }
+        SdrSlider {
+          visible: card.hdr
+          monitor: card.monitor
+          setting: "sdrbrightness"
+          name: "SDR brightness"
+          maximum: 2
+        }
+
+        SettingsLabel { visible: card.hdr; text: "SDR saturation" }
+        SdrSlider {
+          visible: card.hdr
+          monitor: card.monitor
+          setting: "sdrsaturation"
+          name: "SDR saturation"
+          maximum: 1.5
+        }
+
+        // 10-bit color: smoother gradients, if the monitor, its cable and the
+        // GPU all take it. A change can blank the screen, so it asks to be kept.
+        SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
+        ColumnLayout {
+          spacing: Style.spacing.sm
+          ButtonGroup {
+            options: [{ value: "8", label: "8-bit" }, { value: "10", label: "10-bit" }]
+            value: String(root.savedValue(card.monitor, "bitdepth", 8))
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "bitdepth", value, "8") }
+          }
+          InlineMessage {
+            Layout.fillWidth: true
+            kind: "warning"
+            text: String(root.savedValue(card.monitor, "bitdepth", 8)) === "10" && String(card.monitor.format || "").indexOf("2101010") < 0
+              ? "Still 8-bit: this monitor, its cable or the graphics card doesn't take 10-bit here." : ""
           }
         }
       }
@@ -575,84 +694,6 @@ ColumnLayout {
             { value: "1", label: "Always" }
           ]
           onChanged: function(value) { root.applyAndAsk(card.monitor, "vrr", value, "0") }
-        }
-      }
-
-      SettingsHeader { visible: card.monitor.enabled; text: "Color" }
-
-      GridLayout {
-        visible: card.monitor.enabled
-        Layout.fillWidth: true
-        columns: root.wide ? 2 : 1
-        columnSpacing: Style.spacing.xxl
-        rowSpacing: Style.spacing.md
-
-        // What the monitor's colors are taken to be, so apps' colors come out
-        // right on it. A wide-gamut monitor shows them true with its own.
-        SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
-        ColumnLayout {
-          Layout.fillWidth: true
-          spacing: Style.spacing.sm
-          Dropdown {
-            Layout.fillWidth: true
-            showLabel: false
-            value: card.colorMode
-            options: [
-              { value: "auto", label: "Automatic" },
-              { value: "srgb", label: "Standard (sRGB)" },
-              { value: "edid", label: "The monitor's own colors" },
-              { value: "dcip3", label: "DCI-P3" },
-              { value: "dp3", label: "Display P3" },
-              { value: "adobe", label: "Adobe RGB" },
-              { value: "wide", label: "Wide color (BT.2020)" },
-              { value: "hdr", label: "HDR" },
-              { value: "hdredid", label: "HDR, with the monitor's brightness range" }
-            ]
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "cm", value, "auto") }
-          }
-          InlineMessage {
-            Layout.fillWidth: true
-            kind: "warning"
-            text: card.hdr && String(card.monitor.colorMode || "").indexOf("hdr") < 0
-              ? "HDR isn't on: this monitor doesn't report HDR support, or the graphics card can't drive it." : ""
-          }
-        }
-
-        // How SDR windows (most apps) look while the screen is in HDR.
-        SettingsLabel { visible: card.hdr; text: "SDR brightness" }
-        SdrSlider {
-          visible: card.hdr
-          monitor: card.monitor
-          setting: "sdrbrightness"
-          name: "SDR brightness"
-          maximum: 2
-        }
-
-        SettingsLabel { visible: card.hdr; text: "SDR saturation" }
-        SdrSlider {
-          visible: card.hdr
-          monitor: card.monitor
-          setting: "sdrsaturation"
-          name: "SDR saturation"
-          maximum: 1.5
-        }
-
-        // 10-bit color: smoother gradients, if the monitor, its cable and the
-        // GPU all take it. A change can blank the screen, so it asks to be kept.
-        SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
-        ColumnLayout {
-          spacing: Style.spacing.sm
-          ButtonGroup {
-            options: [{ value: "8", label: "8-bit" }, { value: "10", label: "10-bit" }]
-            value: String(root.savedValue(card.monitor, "bitdepth", 8))
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "bitdepth", value, "8") }
-          }
-          InlineMessage {
-            Layout.fillWidth: true
-            kind: "warning"
-            text: String(root.savedValue(card.monitor, "bitdepth", 8)) === "10" && String(card.monitor.format || "").indexOf("2101010") < 0
-              ? "Still 8-bit: this monitor, its cable or the graphics card doesn't take 10-bit here." : ""
-          }
         }
       }
 
