@@ -28,6 +28,7 @@ Panel {
   id: root
   moduleName: "karchy.notifications"
   ipcTarget: "karchy.notifications"
+  settingsSection: "notifications"
 
   readonly property var service: bar && bar.shell ? bar.shell.serviceFor("karchy.notifications") : null
   readonly property var entries: service ? service.historyEntries : []
@@ -69,7 +70,7 @@ Panel {
   readonly property int waitingCount: { var n = 0; for (var i = 0; i < entries.length; i++) if (entries[i].waiting) n++; return n }
   readonly property int clearableCount: waitingCount - Object.keys(ongoing).length
 
-  // "dnd", "back", a row id, "clear", "history", "clearHistory", or "" before
+  // "dnd", "back", a row id, "clear", "clearHistory", "settings", "history", or "" before
   // the keyboard has moved; and the control within a notification.
   property string cursorId: ""
   property string cursorControl: "main"
@@ -87,8 +88,10 @@ Panel {
     for (var i = 0; i < rows.length; i++) if (rows[i].kind !== "header") order.push(rows[i].id)
     if (view === "history") {
       if (rows.length > 0) order.push("clearHistory")
+      order.push("settings")
     } else {
       if (clearableCount > 0) order.push("clear")
+      order.push("settings")
       order.push("history")
     }
     return order
@@ -114,6 +117,11 @@ Panel {
   }
 
   function moveControl(step) {
+    // The foot's row: the settings link, then History.
+    if ((cursorId === "settings" || cursorId === "history") && view === "list") {
+      cursorId = step > 0 ? "history" : "settings"
+      return
+    }
     var row = rowById(cursorId)
     if (!row || row.kind !== "entry") return
     var list = cursorControls()
@@ -206,6 +214,7 @@ Panel {
     if (cursorId === "dnd") { toggleDoNotDisturb(); return }
     if (cursorId === "clear") { if (service) service.clearWaiting(); cursorId = "dnd"; return }
     if (cursorId === "history") { showHistory(true); return }
+    if (cursorId === "settings") { showSettings(); return }
     if (cursorId === "back") { showHistory(false); return }
     if (cursorId === "clearHistory") { if (service) service.clearHistory(); cursorId = "back"; return }
     var row = rowById(cursorId)
@@ -520,36 +529,44 @@ Panel {
           }
         }
 
-        PanelSeparator {
-          visible: root.rows.length > 0
-          foreground: root.panelText
-        }
-
-        // What waits is cleared; the ongoing ones stay. History is the quiet
-        // way to what was dismissed.
+        // What waits is cleared, the ongoing ones stay; what was dismissed,
+        // from the history. The list's own action, under it at its end.
         Item {
-          visible: root.view === "list"
+          visible: root.view === "list" ? root.clearableCount > 0 : root.rows.length > 0
           width: parent.width
-          height: Math.max(clearButton.implicitHeight, historyButton.implicitHeight)
+          height: clearButton.implicitHeight
 
           Button {
             id: clearButton
-            visible: root.clearableCount > 0
-            anchors.left: parent.left
+            anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: I18n.t("notifications.clearAll")
+            text: I18n.t(root.view === "list" ? "notifications.clearAll" : "notifications.clearHistory")
             foreground: root.panelText
             fontFamily: root.fontFamily
             bordered: true
-            hasCursor: root.cursorId === "clear"
-            onClicked: { if (root.service) root.service.clearWaiting() }
-            onHovered: function(h) { if (h) root.cursorId = "clear" }
+            hasCursor: root.cursorId === (root.view === "list" ? "clear" : "clearHistory")
+            onClicked: {
+              if (!root.service) return
+              if (root.view === "list") root.service.clearWaiting()
+              else root.service.clearHistory()
+            }
+            onHovered: function(h) { if (h) root.cursorId = root.view === "list" ? "clear" : "clearHistory" }
           }
+        }
+
+        // Settings › Notifications, and History, the quiet way to what was
+        // dismissed, on one row at the foot.
+        PanelSettingsLink {
+          owner: root
+          text: I18n.t("notifications.panelSettings")
+          hasCursor: root.cursorId === "settings"
+          foreground: root.panelText
+          surface: root.panelSurface
+          fontFamily: root.fontFamily
+          onHovered: function(h) { if (h) root.cursorId = "settings" }
 
           Button {
-            id: historyButton
-            anchors.right: parent.right
-            anchors.verticalCenter: parent.verticalCenter
+            visible: root.view === "list"
             text: I18n.t("notifications.history")
             iconText: Icons.glyph("ui.history")
             foreground: root.dim
@@ -558,17 +575,6 @@ Panel {
             onClicked: root.showHistory(true)
             onHovered: function(h) { if (h) root.cursorId = "history" }
           }
-        }
-
-        Button {
-          visible: root.view === "history" && root.rows.length > 0
-          text: I18n.t("notifications.clearHistory")
-          foreground: root.panelText
-          fontFamily: root.fontFamily
-          bordered: true
-          hasCursor: root.cursorId === "clearHistory"
-          onClicked: { if (root.service) root.service.clearHistory() }
-          onHovered: function(h) { if (h) root.cursorId = "clearHistory" }
         }
       }
     }

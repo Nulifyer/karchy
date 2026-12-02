@@ -11,6 +11,7 @@ Panel {
   id: root
   moduleName: "karchy.bluetooth"
   ipcTarget: "karchy.bluetooth"
+  settingsSection: "bluetooth"
   // manageIpc: false so this panel can own the single IpcHandler the target
   // permits — needed for the toggleBluetooth method below.
   manageIpc: false
@@ -99,6 +100,7 @@ Panel {
   //   "connected"  — currently connected devices; Enter disconnects.
   //   "known"      — remembered devices; Enter connects.
   //   "discovered" — unremembered devices visible while scanning; Enter connects.
+  //   "settings"   — the "Bluetooth settings…" link at the foot.
   // Visuals always come from CursorSurface (hasCursor / current),
   // never from containsMouse. Mouse hover updates root cursor state too,
   // guaranteeing one highlight on screen.
@@ -129,6 +131,7 @@ Panel {
     if (section === "connected") return connectedDevices.length
     if (section === "known") return knownDevices.length
     if (section === "discovered") return discoveredDevices.length
+    if (section === "settings") return 1
     return 0
   }
 
@@ -136,11 +139,12 @@ Panel {
     if (section === "connected") return connectedDevices.length > 0
     if (section === "known") return knownDevices.length > 0
     if (section === "discovered") return adapter && adapter.discovering && discoveredDevices.length > 0
+    if (section === "settings") return true
     return false
   }
 
   readonly property var visibleSections: {
-    return Model.visibleSections(deviceGroups, adapter && adapter.discovering)
+    return Model.visibleSections(deviceGroups, adapter && adapter.discovering).concat(["settings"])
   }
 
   function devicesForSection(section) {
@@ -270,6 +274,10 @@ Panel {
   function activateCursor() {
     if (focusSection === "header") {
       toggleBluetooth()
+      return
+    }
+    if (focusSection === "settings") {
+      showSettings()
       return
     }
     if (actionFocused) {
@@ -632,6 +640,8 @@ Panel {
         ListView {
           id: deviceListView
           WheelScroll {}
+          // Empty, it would still take the column's gap above the foot.
+          visible: root.scrollRows.length > 0
           width: parent.width
           height: Math.min(contentHeight, Style.space(400))
           spacing: Style.space(4)
@@ -711,6 +721,22 @@ Panel {
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily
+        }
+
+        PanelSettingsLink {
+          owner: root
+          text: Commons.I18n.t("bluetooth.settings")
+          hasCursor: root.cursorActive && root.focusSection === "settings"
+          foreground: root.panelText
+          surface: root.panelSurface
+          fontFamily: root.bar.fontFamily
+          onHovered: function(on) {
+            if (!on) return
+            root.cursorActive = true
+            root.focusSection = "settings"
+            root.selectedIndex = 0
+            root.actionFocused = false
+          }
         }
       }
     }

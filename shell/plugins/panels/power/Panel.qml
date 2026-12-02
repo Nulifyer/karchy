@@ -11,6 +11,7 @@ Panel {
   id: root
   moduleName: "karchy.power"
   ipcTarget: "karchy.power"
+  settingsSection: "power"
   // manageIpc: false so this panel can own the single IpcHandler the target
   // permits — needed for the togglePercentage method below.
   manageIpc: false
@@ -20,8 +21,10 @@ Panel {
   property string activeProfile: ""
   property int profileIndex: 0
   property bool cursorActive: false
-  // The keyboard cursor walks the profiles and then the Stay awake switch.
+  // The keyboard cursor walks the profiles, the Stay awake switch, then the
+  // "Power settings…" link.
   property bool stayAwakeCursor: false
+  property bool settingsCursor: false
   readonly property bool showPercentage: setting("showPercentage", false) === true
   // With the percentage shown the button paints a text block wider than an
   // icon, so the open-panel mark takes the painted width instead of the
@@ -45,12 +48,20 @@ Panel {
     profileIndex = Model.selectProfileIndex(profileIndex, delta, profiles)
   }
 
-  // One line of stops: each profile, then Stay awake.
+  // One line of stops: each profile, then Stay awake (when the idle service
+  // is there to keep it), then the settings link.
   function moveCursor(delta) {
-    if (stayAwakeCursor) {
-      if (delta < 0) stayAwakeCursor = false
+    if (settingsCursor) {
+      if (delta < 0) {
+        settingsCursor = false
+        stayAwakeCursor = idle !== null
+      }
+    } else if (stayAwakeCursor) {
+      stayAwakeCursor = false
+      if (delta > 0) settingsCursor = true
     } else if (delta > 0 && profileIndex >= profiles.length - 1) {
-      stayAwakeCursor = true
+      if (idle !== null) stayAwakeCursor = true
+      else settingsCursor = true
     } else {
       selectProfileByDelta(delta)
     }
@@ -206,6 +217,7 @@ Panel {
       profileIndex = idx >= 0 ? idx : 0
       cursorActive = false
       stayAwakeCursor = false
+      settingsCursor = false
     }
   }
 
@@ -276,7 +288,8 @@ Panel {
       }
       onActivateRequested: {
         if (!root.cursorActive) return
-        if (root.stayAwakeCursor) root.toggleStayAwake()
+        if (root.settingsCursor) root.showSettings()
+        else if (root.stayAwakeCursor) root.toggleStayAwake()
         else root.activateSelectedProfile()
       }
       onCloseRequested: root.close()
@@ -412,12 +425,13 @@ Panel {
                 verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
                 bordered: true
                 active: root.activeProfile === modelData
-                hasCursor: root.cursorActive && !root.stayAwakeCursor && root.profileIndex === index
+                hasCursor: root.cursorActive && !root.stayAwakeCursor && !root.settingsCursor && root.profileIndex === index
                 onClicked: root.setProfile(modelData)
                 onHovered: function(h) {
                   if (h) {
                     root.cursorActive = true
                     root.stayAwakeCursor = false
+                    root.settingsCursor = false
                     root.profileIndex = index
                   }
                 }
@@ -446,7 +460,23 @@ Panel {
             if (h) {
               root.cursorActive = true
               root.stayAwakeCursor = true
+              root.settingsCursor = false
             }
+          }
+        }
+
+        PanelSettingsLink {
+          owner: root
+          text: Commons.I18n.t("power.settings")
+          hasCursor: root.cursorActive && root.settingsCursor
+          foreground: root.panelText
+          surface: root.panelSurface
+          fontFamily: root.bar.fontFamily
+          onHovered: function(on) {
+            if (!on) return
+            root.cursorActive = true
+            root.stayAwakeCursor = false
+            root.settingsCursor = true
           }
         }
       }

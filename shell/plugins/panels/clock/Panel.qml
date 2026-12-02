@@ -20,6 +20,7 @@ Panel {
   moduleName: "karchy.clock"
   ipcTarget: "karchy.clock"
   manageIpc: false
+  settingsSection: "datetime"
 
   property var anchorItem: null
 
@@ -284,6 +285,9 @@ Panel {
         else if (t === "}") root.moveYear(1)
         else if (t === "t" || t === "T") root.goToToday()
         else if (t === "w" || t === "W") root.toggleWeekStart()
+        // The arrows and Enter are the calendar's, so the foot's link has a
+        // letter, as Today and the week start do.
+        else if (t === "s" || t === "S") root.showSettings()
       }
 
       Flickable {
@@ -785,6 +789,24 @@ Panel {
               height: gridColumn.height - headerRow.height - gridColumn.spacing
               color: root.contentForeground
               opacity: 0.1
+            }
+          }
+
+          // ---- The way to Settings › Date & time, on the grid's edges as
+          //      the year rail is, a panel gap below the grid.
+          Item {
+            width: parent.width
+            height: settingsLink.implicitHeight + Style.spacing.panelGap - calendarColumn.spacing
+
+            PanelSettingsLink {
+              id: settingsLink
+              anchors.bottom: parent.bottom
+              anchors.horizontalCenter: parent.horizontalCenter
+              width: gridColumn.width
+              owner: root
+              text: Commons.I18n.t("clock.settings")
+              foreground: root.contentForeground
+              fontFamily: root.contentFontFamily
             }
           }
         }

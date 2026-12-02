@@ -13,6 +13,7 @@ Panel {
   id: root
   moduleName: "karchy.network"
   ipcTarget: "karchy.network"
+  settingsSection: "network"
   // manageIpc: false so this panel can own the single IpcHandler the target
   // permits — needed for the toggleNetwork method below.
   manageIpc: false
@@ -601,18 +602,20 @@ Panel {
     else if (id === "dns-settings") openSettings("dns")
   }
 
-  // Settings › Network, at the network under the cursor, else the one in use
-  // (D-66: the panel's "Manage…" opens the window at the item).
-  function openSettings(anchor) {
-    var payload = { section: "network" }
-    if (anchor) payload.anchor = anchor
+  // Where in Settings › Network: the network under the cursor, else the one
+  // in use (D-66: the panel's "Manage…" opens the window at the item).
+  function settingsTarget(anchor) {
+    var target = {}
+    if (anchor) target.anchor = anchor
     var row = focusSection === "wifi" && selectedIndex >= 0 && selectedIndex < wifiNetworks.length ? wifiNetworks[selectedIndex] : null
-    if (!anchor && row && row.known) payload.connection = row.ssid
-    else if (!anchor && kind === "wifi" && wifiDevice) payload.device = wifiDevice.name
-    else if (!anchor && kind === "ethernet" && wiredDevice) payload.device = wiredDevice.name
-    controller.hide()
-    cancelPasswordPrompt()
-    bar.shell.summon("karchy.settings", JSON.stringify(payload))
+    if (!anchor && row && row.known) target.connection = row.ssid
+    else if (!anchor && kind === "wifi" && wifiDevice) target.device = wifiDevice.name
+    else if (!anchor && kind === "ethernet" && wiredDevice) target.device = wiredDevice.name
+    return target
+  }
+
+  function openSettings(anchor) {
+    showSettings(settingsTarget(anchor))
   }
 
   // ---- The VPN (D-68, docs/vpn.md) ----
@@ -1699,20 +1702,16 @@ Panel {
         fontFamily: root.bar.fontFamily
       }
 
-      PanelSeparator { foreground: root.panelText }
-
-      // Everything else about the network, at the one under the cursor or in
-      // use (D-66), as Containers and VMs open their windows.
-      Button {
-        width: parent.width
+      // Everything else about the network, at the one in use (D-66).
+      PanelSettingsLink {
+        owner: root
+        target: root.settingsTarget("")
         text: Commons.I18n.t("network.settings")
-        iconText: Icons.glyph("ui.open-external")
-        bordered: true
-        foreground: root.panelText
-        fontFamily: root.bar.fontFamily
         hasCursor: root.cursorActive && root.focusSection === "footer"
+        foreground: root.panelText
+        surface: root.panelSurface
+        fontFamily: root.bar.fontFamily
         onHovered: function(on) { if (on) { root.cursorActive = true; root.focusSection = "footer" } }
-        onClicked: root.openSettings("")
       }
     }
     }

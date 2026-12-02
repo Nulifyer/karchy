@@ -34,6 +34,20 @@ Item {
     Qt.callLater(function() { popoutSwitchClosing = false })
   }
   function toggle() { opened ? close() : open() }
+  // The panel's page in Settings ("sound"), which its PanelSettingsLink opens
+  // (D-247); empty for a panel without one.
+  property string settingsSection: ""
+
+  // Closes the panel and opens Settings at its page. `target` adds where on
+  // the page, as karchy-settings takes it ({ connection: "Home" }).
+  function showSettings(target) {
+    if (settingsSection === "") return
+    var payload = Object.assign({ section: settingsSection }, target || {})
+    // root.close(): a panel's own close (Network's, the clock's) runs too.
+    root.close()
+    if (bar && bar.shell) bar.shell.summon("karchy.settings", JSON.stringify(payload))
+  }
+
   function switchPanel(direction) {
     if (bar && typeof bar.switchPanelFrom === "function") return bar.switchPanelFrom(root, direction)
     return false

@@ -13,6 +13,7 @@ Panel {
   id: root
   moduleName: "karchy.audio"
   ipcTarget: "karchy.audio"
+  settingsSection: "sound"
 
   // The devices, their levels and the apps playing are AudioControl's (qs.Commons),
   // which Settings › Sound uses too. The panel adds its cursor, its rows'
@@ -49,6 +50,7 @@ Panel {
   //   "output"  — output slider + sink device list
   //   "input"   — input slider + source device list
   //   "streams" — per-app playback streams
+  //   "settings" — the "Sound settings…" link at the foot
   // selectedIndex semantics within a section:
   //   -1            → on the slider row (h/l adjusts volume, m/Enter mute)
   //   0..N-1        → on the Nth device/stream row
@@ -77,6 +79,7 @@ Panel {
     if (section === "output") return displayAudioSinks.length
     if (section === "input") return displayAudioSources.length
     if (section === "streams") return displayAudioStreams.length
+    if (section === "settings") return 1
     return 0
   }
 
@@ -84,6 +87,7 @@ Panel {
     if (section === "output") return true
     if (section === "input") return displayAudioSources.length > 0 || !!source
     if (section === "streams") return displayAudioStreams.length > 0
+    if (section === "settings") return true
     return false
   }
 
@@ -100,6 +104,7 @@ Panel {
     if (sectionVisible("output")) list.push("output")
     if (sectionVisible("input")) list.push("input")
     if (sectionVisible("streams")) list.push("streams")
+    list.push("settings")
     return list
   }
 
@@ -179,6 +184,7 @@ Panel {
   // Enter/Space: activate whatever the cursor is on.
   function activateCursor() {
     if (focusSection === "header") { toggleAllMuted(); return }
+    if (focusSection === "settings") { showSettings(); return }
     if (focusSection === "output") {
       if (selectedIndex === -1) { toggleOutputMute(); return }
       var sink = nodeFor(displayAudioSinks[selectedIndex])
@@ -382,7 +388,7 @@ Panel {
             AudioControl.toggleStreamMute(root.nodeFor(root.displayAudioStreams[root.selectedIndex]))
           } else if (root.focusSection === "input") {
             root.toggleInputMute()
-          } else {
+          } else if (root.focusSection !== "settings") {
             root.toggleOutputMute()
           }
         }
@@ -680,6 +686,23 @@ Panel {
                 node: root.nodeFor(modelData)
                 rowIndex: index
               }
+            }
+          }
+
+          PanelSettingsLink {
+            id: settingsLink
+            owner: root
+            text: Commons.I18n.t("audio.settings")
+            hasCursor: root.cursorActive && root.focusSection === "settings"
+            onHasCursorChanged: if (hasCursor) root.ensureCursorVisible(settingsLink)
+            foreground: root.panelText
+            surface: root.panelSurface
+            fontFamily: root.bar.fontFamily
+            onHovered: function(on) {
+              if (!on) return
+              root.cursorActive = true
+              root.focusSection = "settings"
+              root.selectedIndex = 0
             }
           }
         }

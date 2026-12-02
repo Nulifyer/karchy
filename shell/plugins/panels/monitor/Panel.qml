@@ -15,6 +15,7 @@ Panel {
   moduleName: "karchy.monitor"
   ipcTarget: "karchy.monitor"
   manageIpc: false
+  settingsSection: "displays"
 
   // manageIpc: false so this panel can own the single IpcHandler the target
   // permits — needed for the brightness + state methods below.
@@ -96,6 +97,7 @@ Panel {
   //                  between presets, identical to bluetooth's header.
   //   "monitors"   - vertical display row list for enabling/disabling displays;
   //                  j/k walks each row.
+  //   "settings"   - the "Display settings…" link at the foot, a lone stop.
   // Mouse hover on a target updates root state via the components' `hovered`
   // signal so keyboard cursor and pointer share one highlight.
   readonly property var scalePresets: Model.SCALE_PRESETS
@@ -137,12 +139,14 @@ Panel {
     list.push("textsize")
     list.push("scale")
     if (displays.length > 1) list.push("monitors")
+    list.push("settings")
     return list
   }
 
   // A slider or a switch on its own: one stop, at the -1 sentinel.
   function sectionIsLoneControl(section) {
     return section === "brightness" || section === "textsize" || section === "nightlight" || section === "stayawake"
+      || section === "settings"
   }
 
   function sectionCount(section) {
@@ -221,6 +225,7 @@ Panel {
     }
     if (focusSection === "nightlight") toggleNightLight()
     else if (focusSection === "stayawake") toggleStayAwake()
+    else if (focusSection === "settings") showSettings()
     // brightness: no separate action; the slider value is the action.
   }
 
@@ -879,6 +884,23 @@ Panel {
                 display: modelData
                 rowIndex: index
               }
+            }
+          }
+
+          PanelSettingsLink {
+            id: settingsLink
+            owner: root
+            text: Commons.I18n.t("monitor.settings")
+            hasCursor: root.cursorActive && root.focusSection === "settings"
+            onHasCursorChanged: if (hasCursor) root.ensureCursorVisible(settingsLink)
+            foreground: root.panelText
+            surface: root.panelSurface
+            fontFamily: root.bar.fontFamily
+            onHovered: function(on) {
+              if (!on || root.reflowingText) return
+              root.cursorActive = true
+              root.focusSection = "settings"
+              root.selectedIndex = -1
             }
           }
 
