@@ -586,13 +586,13 @@ Item {
             onAction: Quickshell.execDetached(["xdg-open", "https://github.com/Nulifyer/karchy/actions"])
           }
 
-          // First check, nothing to show yet.
+          // First check, nothing to show yet: Check now holds the one
+          // spinner (D-250), so this place only says what is going on.
           EmptyState {
             Layout.fillWidth: true
             Layout.topMargin: Style.space(60)
-            visible: root.plan === null
+            visible: root.plan === null && root.checking
             centered: true
-            busy: true
             title: "Checking for updates"
             body: ""
           }
