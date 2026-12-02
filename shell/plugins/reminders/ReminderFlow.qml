@@ -17,6 +17,8 @@ Item {
   property string step: "minutes"
   property string minutes: ""
   property string filterText: ""
+  // The minutes typed aren't a number. Said in the card until the next key.
+  property bool invalid: false
   property string fontFamily: Style.font.menuFamily
 
   property color background: Commons.Color.menu.background
@@ -28,7 +30,7 @@ Item {
   property int contentMargin: Style.spacing.panelPadding
   property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
   property int cardWidth: Math.min(Style.space(300), panel.width - Style.gapsOut * 2)
-  property int cardHeight: Math.min(contentMargin * 2 + headerHeight, panel.height - Style.gapsOut * 2)
+  property int cardHeight: Math.min(contentMargin * 2 + Math.max(headerHeight, content.implicitHeight), panel.height - Style.gapsOut * 2)
   readonly property string promptText: root.step === "message" ? I18n.t("reminders.messagePrompt") : I18n.t("reminders.minutesPrompt")
 
   function open(payloadJson) {
@@ -40,6 +42,7 @@ Item {
     root.step = "minutes"
     root.minutes = ""
     root.filterText = ""
+    root.invalid = false
 
     Qt.callLater(function() { keyCatcher.forceActiveFocus() })
   }
@@ -75,7 +78,7 @@ Item {
       }
 
       if (!nextMinutes) {
-        Quickshell.execDetached([root.karchyPath + "/bin/karchy-notification-send", I18n.t("reminders.invalidTitle"), I18n.t("reminders.invalidBody")])
+        root.invalid = true
         return
       }
 
@@ -128,6 +131,7 @@ Item {
         Keys.priority: Keys.BeforeItem
         Keys.onPressed: function(event) {
           InputMode.keyPressed()
+          root.invalid = false
           if (event.key === Qt.Key_Escape) {
             if (root.filterText) root.setFilter("")
             else root.dismiss()
@@ -152,17 +156,36 @@ Item {
         anchors.bottomMargin: card.contentBottomInset
         anchors.leftMargin: card.contentLeftInset
 
-        Text {
-          textFormat: Text.PlainText
+        Column {
+          id: content
           anchors.left: parent.left
           anchors.right: parent.right
           anchors.verticalCenter: parent.verticalCenter
-          text: root.filterText || root.promptText
-          color: root.foreground
-          opacity: root.filterText ? 1 : 0.58
-          font.family: root.fontFamily
-          font.pixelSize: Style.font.heading
-          elide: Text.ElideRight
+          spacing: Style.spacing.xxs
+
+          Text {
+            textFormat: Text.PlainText
+            width: parent.width
+            text: root.filterText || root.promptText
+            color: root.foreground
+            opacity: root.filterText ? 1 : 0.58
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.heading
+            elide: Text.ElideRight
+          }
+
+          Text {
+            visible: root.invalid
+            textFormat: Text.PlainText
+            width: parent.width
+            text: I18n.t("reminders.minutesInvalid")
+            color: Commons.Color.status.error
+            font.family: root.fontFamily
+            font.pixelSize: Style.font.body
+            wrapMode: Text.Wrap
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: text
+          }
         }
       }
     }
