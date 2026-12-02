@@ -99,6 +99,10 @@ assert.match(gone("pre", "limit"), /^The snapshot from before this update was re
 assert.match(gone("pre", "space"), /to free space/)
 assert.match(gone("pre", "earlier"), /newest few snapshots of package changes/)
 assert.match(M.goBackLine(Object.assign({}, update, { undone: true }), at(29, 12)), /^No longer installed/)
+// No snapshot, or one this session may not ask about: no line, and no error.
+assert.strictEqual(M.goBackLine({ time: update.time }, at(29, 12)), "")
+assert.strictEqual(M.goBackLine({ snapshot: null }, at(29, 12)), "")
+assert.strictEqual(M.goBackLine({ snapshot: { number: 3, kind: "pre", exists: null } }, at(29, 12)), "")
 assert.match(question, /"Restore this snapshot"/)
 // Packages held back for the window titlebars (D-227): named, said in one
 // line, and not counted as changes; a plan from before D-217 has none.

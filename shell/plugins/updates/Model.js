@@ -285,6 +285,7 @@ function menuDate(snapshot) {
 function goBackLine(update, now) {
   var state = goBackState(update)
   if (state === "undone") return "No longer installed: the system went back to before this update. Install updates to get it again."
+  if (state !== "offer" && state !== "gone") return ""
   var snapshot = update.snapshot
   var point = snapshot.kind === "restore point"
   if (state === "offer") {
@@ -293,7 +294,6 @@ function goBackLine(update, now) {
       ? " from " + historyDate(snapshot.date, now).replace(/^(Today|Yesterday)/, function(w) { return w.toLowerCase() }) : ""
     return (point ? "The restore point" : "The snapshot") + date + " holds the system as it was before this update."
   }
-  if (state !== "gone") return ""
   if (point) {
     if (snapshot.gone === "limit") return "The restore point from before this update was removed: karchy keeps the 10 newest restore points of updates and the ones made by hand."
     if (snapshot.gone === "space") return "The restore point from before this update was removed to free space: with less than 20% of the disk free, karchy keeps the 5 newest restore points of updates and the ones made by hand."
