@@ -404,7 +404,7 @@ Panel {
         Column {
           id: panelColumn
           width: scrollArea.availableWidth
-          spacing: Style.space(14)
+          spacing: Style.spacing.panelGap
 
           // ---------- Hero: speaker icon · title/status · Mute switch ----------
           // Status only on the left; the switch owns muting, mouse and
@@ -565,7 +565,7 @@ Panel {
               Text {
                 id: microphonePercent
                 textFormat: Text.PlainText
-                text: root.inputLevelKnown ? Commons.I18n.formatNumber(Math.round((inputSlider.dragging ? inputSlider.liveValue : root.inputVolume) * 100)) + "%" : "–"
+                text: root.inputLevelKnown ? Commons.I18n.formatNumber(Math.round((inputSlider.dragging ? inputSlider.liveValue : root.inputVolume) * 100)) + "%" : "—"
                 color: Commons.Color.secondaryText(root.panelText, Commons.Color.popups.background)
                 font.family: root.bar.fontFamily
                 font.pixelSize: Style.font.caption
@@ -661,7 +661,7 @@ Panel {
 
           Column {
             width: parent.width
-            spacing: Style.space(10)
+            spacing: Style.space(6)
             visible: root.displayAudioStreams.length > 0
 
             PanelSectionHeader {
@@ -834,17 +834,18 @@ Panel {
     currentFill: root.selectedFill
     implicitHeight: streamColumn.implicitHeight + Style.spacing.xl
 
+    // Edge to edge, so the percentage and the track line up with OUTPUT's
+    // and INPUT's; only the icon and name keep the device rows' inset.
     Column {
       id: streamColumn
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.space(6)
-      anchors.rightMargin: Style.space(6)
       spacing: Style.space(2)
 
       Row {
         width: parent.width
+        leftPadding: Style.space(6)
         spacing: Style.space(8)
 
         Text {
@@ -874,7 +875,7 @@ Panel {
           font.pixelSize: Style.font.body
           font.bold: streamRow.isActive
           elide: Text.ElideRight
-          width: parent.width - streamMuteIcon.width - streamPct.width - Style.space(16)
+          width: parent.width - parent.leftPadding - streamMuteIcon.width - streamPct.width - Style.space(16)
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -895,7 +896,9 @@ Panel {
 
       PanelSlider {
         bar: root.bar
-        width: parent.width
+        // The track from edge to edge, as the output's.
+        x: -knobSize / 2
+        width: parent.width + knobSize
         minimum: 0
         maximum: 1.5
         step: 0.05
