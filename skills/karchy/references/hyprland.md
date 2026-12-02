@@ -81,7 +81,19 @@ Which apps ask the portal:
 - Qt 6 and Qt 5 apps (FeatherPad, SMPlayer) get Files through the same module: karchy's Qt platform theme is `gtk3`, which opens GTK's `GtkFileChooserDialog` inside the app, and loads `GTK3_MODULES` with it. They keep the GTK theme's font and accent colours. Don't switch them to `QT_QPA_PLATFORMTHEME=xdgdesktopportal`: that also reaches Files, but drops the GTK font and colours.
 - LibreOffice draws its dialog through its own VCL plugin. Look at which window it shows before telling someone it is Files.
 
-To check the chain: `echo $GTK3_MODULES` in the session (it names `karchy-file-chooser`), `systemctl --user status karchy-files-portal`, `busctl --user status org.karchy.FilePicker` (owned by the shell), and `/usr/lib/xdg-desktop-portal -r -v` in a terminal shows which backend it picks. A person can bring GTK's dialog back with their own `~/.config/xdg-desktop-portal/hyprland-portals.conf` (copy karchy's and delete the FileChooser line), then `systemctl --user restart xdg-desktop-portal`.
+To check the chain: `echo $GTK3_MODULES` in the session (it names `karchy-file-chooser` and `karchy-message-dialog`), `systemctl --user status karchy-files-portal`, `busctl --user status org.karchy.FilePicker` (owned by the shell), and `/usr/lib/xdg-desktop-portal -r -v` in a terminal shows which backend it picks. A person can bring GTK's dialog back with their own `~/.config/xdg-desktop-portal/hyprland-portals.conf` (copy karchy's and delete the FileChooser line), then `systemctl --user restart xdg-desktop-portal`.
+
+## Questions apps ask
+
+GTK 3 apps' message dialogs ("Do you want to save the changes?" from VS Code and every Electron app, Mousepad, Geany) are drawn by the shell, in the same card as the password dialog (D-244, D-245):
+
+1. `karchy-message-dialog`, a GTK 3 module in the `karchy-files` package (`/usr/lib/gtk-3.0/modules/libkarchy-message-dialog.so`), loaded with `GTK3_MODULES=karchy-file-chooser:karchy-message-dialog` in `envs.lua`, reads the dialog: its text, buttons, default button and check boxes.
+2. It sends the question to the shell's prompt service, the plugin `karchy.prompts`, on `$XDG_RUNTIME_DIR/karchy-prompt.sock`.
+3. The shell opens a window titled with the app's title for the dialog. It floats at its own size, in front of the windows on its workspace, until it is answered. Enter presses the app's default button, Tab and the arrow keys move between buttons, Alt and a button's underlined letter press it, Escape and the window's close button answer as Escape in the app's own dialog does.
+
+A dialog with anything else in it (a text box, a list) stays GTK's, drawn in the theme's colours. So does every dialog when the shell isn't running. `KARCHY_MESSAGE_DIALOG=gtk` in an app's environment turns the module off for that app. GTK 4 and libadwaita apps, Qt apps and browsers draw their own dialogs; GTK 4's take the theme's colours. Hyprland's own dialog ("… is not responding") is `hyprland-dialog`; it takes the theme's colours from `~/.config/hypr/hyprtoolkit.conf`.
+
+VS Code can also draw its dialogs inside its own window, in its own theme: `"window.dialogStyle": "custom"` in the person's `settings.json`. karchy doesn't set it.
 
 ## Restart and talk to the shell
 

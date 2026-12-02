@@ -22,7 +22,10 @@ hl.env("GTK_USE_PORTAL", "1")
 -- karchy-files package (D-209). GTK3_MODULES, not GTK_MODULES: GTK 2 apps
 -- would look for a GTK 2 module of that name. Without Files' shell running,
 -- GTK's own dialog shows; KARCHY_FILE_CHOOSER=gtk turns the module off.
-hl.env("GTK3_MODULES", "karchy-file-chooser")
+-- karchy-message-dialog, beside it, hands GTK 3 apps' message dialogs (VS
+-- Code's "Save changes?", Mousepad's) to the shell's card (D-245); without
+-- the shell, or with KARCHY_MESSAGE_DIALOG=gtk, GTK's own shows.
+hl.env("GTK3_MODULES", "karchy-file-chooser:karchy-message-dialog")
 hl.env("MOZ_ENABLE_WAYLAND", "1")
 hl.env("OZONE_PLATFORM", "wayland")
 hl.env("XDG_SESSION_TYPE", "wayland")

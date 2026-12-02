@@ -52,11 +52,16 @@ ShellRoot {
   }
 
   // The plugin's FloatingWindow is among the loaded item's resources, or
-  // among those of its window in front when it holds several (Files).
+  // among those of its window in front when it holds several (Files), or is
+  // that window itself (the prompts' service).
+  function isWindow(w) {
+    return w && w.title !== undefined && w.implicitWidth !== undefined && w.contentItem !== undefined
+  }
   function findWindow() {
+    if (isWindow(loader.item.activeWindow)) return loader.item.activeWindow
     var all = (loader.item.activeWindow || loader.item).resources
     for (var i = 0; i < all.length; i++)
-      if (all[i] && all[i].title !== undefined && all[i].implicitWidth !== undefined && all[i].contentItem !== undefined) return all[i]
+      if (isWindow(all[i])) return all[i]
     return null
   }
 

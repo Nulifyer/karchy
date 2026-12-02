@@ -36,7 +36,10 @@
 /* Message dialogs ("Save changes?") as the shell's own card: the theme's
    background, a border in the window border's colour, Hyprland's corner
    rounding, and the shell's buttons: an outline each, the default one
-   filled with the accent, a destructive one in the error colour (D-244). */
+   filled with the accent, a destructive one in the error colour (D-244).
+   Most GTK 3 apps' message dialogs are drawn by the shell itself
+   (karchy-message-dialog, D-245); these rules are for the rest, and for
+   GTK's dialog when the shell isn't running. */
 messagedialog.csd decoration {
   border-radius: {{ rounding }}px;
   box-shadow: 0 0 0 2px {{ gradient_start hyprland_active_border accent }}, 0 6px 24px alpha(black, 0.4);

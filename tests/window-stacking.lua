@@ -294,6 +294,20 @@ for _, rule in ipairs(rules) do
 end
 table.sort(picker_tags)
 eq(table.concat(picker_tags, " "), "+floating-window +stay-in-front", "a picker floats and stays in front of its app")
+-- An app's question in the shell's card (D-245): floats at its own size,
+-- centred, in front; not the floating-window tag, whose size is a window's.
+local prompt_rules = {}
+for _, rule in ipairs(rules) do
+  if rule.match and rule.match.initial_title == "^karchy prompt .*$" then
+    eq(rule.match.class, "^karchy-shell$", "a prompt is a shell window")
+    if rule.tag then prompt_rules[#prompt_rules + 1] = "tag" .. rule.tag end
+    if rule.float then prompt_rules[#prompt_rules + 1] = "float" end
+    if rule.center then prompt_rules[#prompt_rules + 1] = "center" end
+    eq(rule.size, nil, "a prompt keeps its own size")
+  end
+end
+table.sort(prompt_rules)
+eq(table.concat(prompt_rules, " "), "center float tag+karchy-float-rule tag+stay-in-front", "a prompt floats, centred, in front of its app")
 for _, entry in ipairs(o.floating_apps.tagged["stay-in-front"] or {}) do
   eq(entry.pattern ~= "^karchy-shell$", true, "the picker rule doesn't put every shell window in front")
 end

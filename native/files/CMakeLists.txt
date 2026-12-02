@@ -64,3 +64,14 @@ set_target_properties(karchy-file-chooser PROPERTIES
 target_compile_options(karchy-file-chooser PRIVATE -Wall -Wno-deprecated-declarations)
 target_link_libraries(karchy-file-chooser PRIVATE PkgConfig::GTK3)
 install(TARGETS karchy-file-chooser LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/gtk-3.0/modules)
+
+# karchy-message-dialog: the GTK 3 module that hands GTK 3 apps' message
+# dialogs ("Save changes?") to the shell's prompt service (D-245), loaded
+# through GTK3_MODULES beside karchy-file-chooser.
+add_library(karchy-message-dialog MODULE gtk3/karchy-message-dialog.c)
+set_target_properties(karchy-message-dialog PROPERTIES
+  C_STANDARD 11 C_VISIBILITY_PRESET hidden
+  LIBRARY_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/gtk-3.0/modules)
+target_compile_options(karchy-message-dialog PRIVATE -Wall -Wno-deprecated-declarations)
+target_link_libraries(karchy-message-dialog PRIVATE PkgConfig::GTK3 PkgConfig::GIO)
+install(TARGETS karchy-message-dialog LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}/gtk-3.0/modules)

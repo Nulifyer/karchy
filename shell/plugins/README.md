@@ -37,6 +37,7 @@ module restarts Files alone; `karchy-shell` sends `karchy.files` and
 | Speed Test | `karchy.speedtest` | `panel` | `panels/speedtest/Panel.qml` |
 | Wi-Fi QR | `karchy.wifiqr` | `panel` | `panels/wifiqr/Panel.qml` |
 | Polkit Agent | `karchy.polkit` | `service` | `polkit/PolkitAgent.qml` |
+| Prompts (other programs' questions in the shell's card) | `karchy.prompts` | `service` | `prompts/Service.qml` |
 | Quick install | `karchy.quick-install` | `panel` | `quick-install/Window.qml` |
 | Reminders | `karchy.reminders` | `overlay` | `reminders/ReminderFlow.qml` |
 | Screensaver | `karchy.screensaver` | `service` | `screensaver/Service.qml` |

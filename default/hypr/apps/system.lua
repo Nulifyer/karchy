@@ -29,6 +29,13 @@ o.window("xdg-desktop-portal-gtk", { tag = "+stay-in-front" })
 -- stays in front until it is answered.
 o.window({ class = "^karchy-shell$", initial_title = "^Files picker .*$" }, { tag = "+floating-window" })
 o.window({ class = "^karchy-shell$", initial_title = "^Files picker .*$" }, { tag = "+stay-in-front" })
+-- An app's question in the shell's card (D-245, plugins/prompts): a shell
+-- window that opens under the title "karchy prompt <n>" and then shows the
+-- app's title for it. It is a dialog: it floats at the size it gives itself
+-- (it can't be resized), centred, and stays in front until it is answered.
+o.window({ class = "^karchy-shell$", initial_title = "^karchy prompt .*$" }, { float = true })
+o.window({ class = "^karchy-shell$", initial_title = "^karchy prompt .*$" }, { center = true })
+o.window({ class = "^karchy-shell$", initial_title = "^karchy prompt .*$" }, { tag = "+stay-in-front" })
 o.window({
   class = "(sublime_text|DesktopEditors|org.gnome.Nautilus)",
   title = "^(Open.*Files?|Open [F|f]older.*|Save.*Files?|Save.*As|Save|All Files|.*wants to [open|save].*|[C|c]hoose.*)",

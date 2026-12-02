@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "karchy.prompts",
+  "name": "Prompts",
+  "version": "1.0.0",
+  "author": "Karchy",
+  "description": "Questions other programs ask, such as an app's \"Save changes?\", in the shell's card.",
+  "kinds": [
+    "service"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}
