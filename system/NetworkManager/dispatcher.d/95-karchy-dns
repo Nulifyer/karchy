@@ -1,9 +1,11 @@
 #!/bin/sh
 # karchy (D-68): karchy's DNS on Wi-Fi and Ethernet that aren't trusted, the
 # network's own DNS on trusted ones; see karchy-network-dns. Not on "reapply":
-# applying DNS is itself a reapply.
+# applying DNS is itself a reapply. Not on a DHCP change (D-232): before "up"
+# it held the connection up (the dispatcher runs one script at a time, and
+# pre-up waits behind it), and after it a renewal changes nothing karchy set.
 [ -x /usr/bin/karchy-network-dns ] || exit 0
 case "$2" in
-  up|dhcp4-change|dhcp6-change|connectivity-change) exec /usr/bin/karchy-network-dns apply ;;
+  up|connectivity-change) exec /usr/bin/karchy-network-dns apply ;;
   down) exec /usr/bin/karchy-network-dns forget "$1" ;;
 esac
