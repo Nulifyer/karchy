@@ -180,7 +180,6 @@ ColumnLayout {
   ColumnLayout {
     visible: root.rows.length > 0
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(760)
     spacing: root.wide ? Style.spacing.md : Style.spacing.lg
 
     Repeater {
