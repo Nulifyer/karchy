@@ -94,6 +94,9 @@ Item {
   readonly property var rows: Model.sorted(containers)
   readonly property var listRows: Model.filtered(rows, filter)
   readonly property var current: section === "container" ? Model.find(containers, selectedId) : null
+  // The logs are read again every few seconds only while the container
+  // runs: a stopped one writes nothing more (D-249).
+  readonly property bool following: logsFollow && Model.isRunning(current)
 
   // The window is too narrow for the sidebar beside the page; the page for
   // a button beside the words about it.
@@ -242,7 +245,7 @@ Item {
       else root.refresh()
     }
   }
-  Timer { interval: 3000; repeat: true; running: root.opened && root.current !== null && root.logsFollow; onTriggered: logsProc.request() }
+  Timer { interval: 3000; repeat: true; running: root.opened && root.following; onTriggered: logsProc.request() }
 
   Query {
     id: listProc
@@ -749,9 +752,11 @@ Item {
       Section {
         id: logsCard
         title: "Logs"
-        info: "The last 300 lines. While Follow is on, they are read again every few seconds."
+        info: "The last 300 lines. While the container runs and Follow is on, they are read again every few seconds."
         trailing: [
+          // Only while it runs: a stopped container has nothing more to follow.
           Button {
+            visible: page.running
             focusable: true
             bordered: true
             iconText: Icons.glyph("ui.arrow.down")
@@ -790,7 +795,7 @@ Item {
             Connections {
               target: root
               function onLogsUpdated() {
-                if (root.logsFollow || logsView.atYEnd)
+                if (root.following || logsView.atYEnd)
                   Qt.callLater(function() { logsView.contentY = Math.max(0, logsView.contentHeight - logsView.height) })
               }
             }
