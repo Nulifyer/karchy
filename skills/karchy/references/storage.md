@@ -6,7 +6,7 @@ Read this before you mount or unmount storage, change `/etc/fstab`, switch backg
 
 `karchy-settings-storage` is the Settings › Storage page's command. Nothing in it runs as root.
 
-- `karchy-settings-storage status` prints JSON: every disk with its volumes, space and mount points, the partition and layers each volume sits on (`partition`, `layers`), the disk's other partitions (`others`), what karchy keeps mounted, the counted btrfs breakdown when there is one, and current disk-health warnings.
+- `karchy-settings-storage status` prints JSON: every disk with its volumes, space and mount points, the partition and layers each volume sits on (`partition`, `layers`), the disk's other partitions (`others`), what karchy keeps mounted, and current disk-health warnings.
 - `karchy-settings-storage usage` prints only the space figures, by filesystem UUID: `fsSize`, `fsUsed`, `fsAvail`, and for btrfs `onDisk` with `data` and `metadata` in bytes. It is instant and needs no root.
 - `karchy-settings-storage health` prints each disk's SMART health, wear and temperature, asked of the disks now. No password for an administrator at the computer; for anyone else it prints an empty list.
 - `karchy-settings-storage subvolumes` prints, for each mounted btrfs filesystem by UUID, its top-level subvolumes with where each is mounted, and how many snapshots and nested subvolumes it has. btrfs lets only root list them: an administrator at the computer gets the full list without a password; anyone else gets the mounted ones and `null` counts. No size per subvolume exists: they share the filesystem's space.
@@ -28,9 +28,8 @@ Read this before you mount or unmount storage, change `/etc/fstab`, switch backg
 btrfs shares and compresses data, so `du` and `df` disagree.
 
 - For how full a disk is, use `karchy-settings-storage usage`. `onDisk.data + onDisk.metadata` is what btrfs has written to the disk (the "Used" of `btrfs filesystem usage`), snapshots included, and `fsAvail` is the room left, an estimate. These are btrfs's own running totals, so they are always current.
-- The breakdown of where the space goes is not kept by btrfs and has to be counted from every file's metadata. Nothing counts it in the background. `karchy-settings-storage measure` starts the count (the page's "Measure now"); it takes from half a minute to many minutes and writes `/var/lib/karchy/storage/measurement.json`, which `status` then shows as `measured` with `measurement.time`. Ask the user before starting it on a large disk, and say how old the figures are when you quote them.
-- "Your files" is what files reference. "Files on disk" is what those extents take. "Saved by sharing" covers reflink copies and all deduplication, not only bees. "Held only by snapshots" is space that returns when snapper deletes old snapshots.
-- When the disk is full, check "Held only by snapshots" before you delete user files. Read `snapshots.md` to remove snapshots.
+- What the files add up to, and what sharing, compression and snapshots account for, btrfs keeps no total of, and Settings › Storage doesn't show it (D-248). When the user asks, `sudo compsize -x <folder>` counts it from every file's metadata (`pacman -S compsize`; karchy doesn't install it). It takes from half a minute to many minutes on a full disk: ask first.
+- When the disk is full, look at the snapshots before you delete user files. Read `snapshots.md` to remove snapshots.
 
 ## Freeing space
 
@@ -54,7 +53,7 @@ Settings › Storage has "Cleanup recommendations": four rows with a size and a 
 
 bees deduplicates the system disk as `karchy-bees.service`, with limits set by the package: one thread, idle CPU and I/O. On a laptop it runs on AC power only.
 
-- `dedupBytes` in `karchy-settings-storage bees` is bees' own count of data it has shared since it started (`since`). It restarts with the service and never goes down, so call it an estimate of bees' work, not the space saved now. "Saved by sharing" in the counted breakdown is the exact figure.
+- `dedupBytes` in `karchy-settings-storage bees` is bees' own count of data it has shared since it started (`since`). It restarts with the service and never goes down, so call it an estimate of bees' work, not the space saved now.
 
 - Switch it with `karchy-settings-storage bees on|off`. No password for an administrator at the computer; a standard user is asked for an administrator's. `off` writes `ENABLED=no` to `/etc/karchy/bees.conf` and stops the service. Space already shared stays shared.
 - Do not run `systemctl enable|disable karchy-bees.service` yourself. The switch above keeps the config and the service in step.

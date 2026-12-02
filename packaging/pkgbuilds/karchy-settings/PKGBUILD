@@ -10,9 +10,8 @@ arch=('any')
 url="https://github.com/Nulifyer/karchy"
 license=('MIT')
 depends=('sudo' 'pam' 'systemd' 'acl' 'rate-mirrors' 'pacman-contrib' 'iw' 'wireless-regdb' 'eza' 'karchy-bees>=0.11_karchy4'
-  # Settings › Storage's "Measure now": compsize counts what files hold
-  # against what they take on a btrfs disk; jq writes the result.
-  'compsize' 'jq'
+  # The root helpers read and write JSON (storage, packages, the VPN).
+  'jq'
   # The VPN (docs/vpn.md): wg reads a tunnel's handshake and data
   # (wireguard-tools, a few hundred kB); the kill switch is an nftables table.
   'wireguard-tools' 'nftables' 'iproute2' 'polkit' 'python' 'networkmanager'
@@ -274,14 +273,13 @@ package() {
     "$pkgdir/usr/share/polkit-1/rules.d/50-karchy-power-settings.rules"
 
   # Settings › Storage: the root helper behind the page (disk health, bees'
-  # progress and switch, "Measure now"), with its polkit action and the rule
-  # that spares the person at the computer the password; the count "Measure
-  # now" starts (no timer runs it, D-123); the SMART reader; the lister of a
+  # progress and switch), with its polkit action and the rule that spares the
+  # person at the computer the password; the SMART reader; the lister of a
   # btrfs filesystem's subvolumes (D-141); and the one reader of bees' status
   # file; the lister of the system's snapshots, for the Updates window's
   # history too; and the root side of Cleanup recommendations (D-199), which
   # always asks for an administrator's password.
-  install -Dm755 -t "$pkgdir/usr/lib/karchy" storage/storage-measure storage/storage-settings storage/storage-health \
+  install -Dm755 -t "$pkgdir/usr/lib/karchy" storage/storage-settings storage/storage-health \
     storage/storage-subvolumes storage/storage-snapshots storage/storage-cleanup storage/bees-summary storage/kept-shares
   install -Dm644 polkit/actions/org.karchy.storage-cleanup.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.storage-cleanup.policy"
@@ -305,7 +303,6 @@ package() {
   install -Dm755 -t "$pkgdir/usr/lib/karchy" packages/app-access packages/app-access-full-control
   install -Dm644 polkit/actions/org.karchy.app-access.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.app-access.policy"
-  install -Dm644 -t "$pkgdir/usr/lib/systemd/system" storage/karchy-storage-measure.service
   install -Dm644 polkit/actions/org.karchy.storage-settings.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.storage-settings.policy"
   install -Dm644 polkit/rules.d/50-karchy-storage-settings.rules \

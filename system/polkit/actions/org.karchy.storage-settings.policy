@@ -3,8 +3,8 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!--
   Settings › Storage's requests that need root: switching background
-  deduplication on or off, starting a measurement, and reading bees' progress
-  and each disk's health.
+  deduplication on or off, and reading bees' state, each disk's health,
+  the subvolume list and the system's snapshots.
   karchy-settings-storage runs /usr/lib/karchy/storage-settings through
   pkexec, which picks this action by the exec.path below. The defaults ask for
   an administrator's password; 50-karchy-storage-settings.rules lets the
@@ -15,8 +15,8 @@
   <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
 
   <action id="org.karchy.storage-settings">
-    <description>Measure disk space and switch background deduplication on or off</description>
-    <message>Measure how much space files take on the disks, or switch background deduplication of the system disk on or off.</message>
+    <description>Switch background deduplication on or off</description>
+    <message>Switch background deduplication of the system disk on or off, or read the state of the disks.</message>
     <icon_name>drive-harddisk</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

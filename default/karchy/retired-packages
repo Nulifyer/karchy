@@ -38,3 +38,8 @@ xarchiver
 # v0.1.0-rc.14: the VPN is part of karchy-settings (D-156); karchy-vpn is the
 # empty package the add-on became, marked as a dependency by a migration.
 karchy-vpn
+
+# After v0.1.0 (2026-12-02): Settings › Storage counts no breakdown of
+# what files hold (D-248), the one thing compsize was there for. One the
+# person installed themselves stays.
+compsize

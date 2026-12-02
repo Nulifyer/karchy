@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy: Settings › Storage's six requests that need root.
+# karchy: Settings › Storage's requests that need root.
 # Installed as /usr/lib/karchy/storage-settings and run only through
 #   pkexec /usr/lib/karchy/storage-settings <key>=<value>
 # by karchy-settings-storage (polkit action org.karchy.storage-settings).
@@ -14,10 +14,6 @@
 #                        enables and starts the service. on is refused while
 #                        the packaged default itself is "no" (karchy ships
 #                        that when a kernel release is unsafe with bees).
-#   measure=now          Start karchy-storage-measure.service, the count
-#                        of what files hold against what they take on a
-#                        btrfs disk. Only this starts it. Returns at once;
-#                        the result lands in /var/lib/karchy/storage.
 #   show=bees            Print bees' progress and its deduplicated total as
 #                        the name=number lines of /usr/lib/karchy/bees-summary
 #                        (or state=stopped when bees has no status file).
@@ -37,9 +33,9 @@
 # without a password (50-karchy-storage-settings.rules); everyone else must
 # authenticate as an administrator. So assume the caller is any program in
 # that user's session, hostile ones included.
-# - What it can reach: whether bees runs, when a measurement starts, six
-#   numbers about bees, each disk's health summary (its serial, which
-#   lsblk shows everyone, a verdict, wear and temperature), and each btrfs
+# - What it can reach: whether bees runs, six numbers about bees, each
+#   disk's health summary (its serial, which lsblk shows everyone, a
+#   verdict, wear and temperature), and each btrfs
 #   filesystem's top-level subvolume names with two counts (the mount table
 #   shows everyone the mounted ones; no path below the top level is given,
 #   since a nested subvolume can sit in someone's home folder), and the
@@ -49,8 +45,6 @@
 #   Stopping bees loses nothing (space that is already
 #   shared stays shared, and its state is kept for the next start); starting
 #   it costs idle CPU and disk time under the service's own limits.
-#   A measurement reads file metadata at idle priority and one runs at a
-#   time, so asking again and again costs no more than one that never ends.
 #   Asking for health is one short SMART query per disk, which changes
 #   nothing on it and leaves a sleeping disk asleep. Listing subvolumes
 #   reads the filesystem's own tree of them, 20 seconds at most each.
@@ -61,8 +55,8 @@
 #   being read. Only bees-summary reads it, and it prints fixed names with
 #   whole numbers. A file whose name holds line breaks could fake lines of
 #   that status file; the worst that does is a wrong percentage on the page.
-# - Input is argv only: one argument, one of the three keys (bees, measure,
-#   show), each with a value from a fixed list. Nothing is read from the caller's files or
+# - Input is argv only: one argument, one of the two keys (bees, show), each
+#   with a value from a fixed list. Nothing is read from the caller's files or
 #   environment, nothing of the caller's is sourced or evaluated, and no
 #   argument is ever used as a path, a unit name or part of a command.
 #   Anything else ends the call before a file or a service is touched.
@@ -84,7 +78,6 @@ BEES_CONF=/etc/karchy/bees.conf
 BEES_DEFAULTS=/usr/share/karchy/bees.conf
 BEES_UNIT=karchy-bees.service
 BEES_STATUS=/run/karchy-bees/status
-MEASURE_UNIT=karchy-storage-measure.service
 # A line that sets ENABLED, as bash reads the file.
 ENABLED_LINE='^[[:space:]]*(export[[:space:]]+)?ENABLED='
 
@@ -94,15 +87,15 @@ fail() {
 }
 
 usage() {
-  fail "usage: storage-settings bees=on|off | measure=now | show=bees|health|subvolumes|snapshots" 64
+  fail "usage: storage-settings bees=on|off | show=bees|health|subvolumes|snapshots" 64
 }
 
 # The request is checked before anything else, also before who is asking: a
-# call that is not one of the seven is turned away the same for everyone.
+# call that is not one of the six is turned away the same for everyone.
 (( $# == 1 )) || usage
 
 case $1 in
-  bees=on | bees=off | measure=now | show=bees | show=health | show=subvolumes | show=snapshots) request=$1 ;;
+  bees=on | bees=off | show=bees | show=health | show=subvolumes | show=snapshots) request=$1 ;;
   *) usage ;;
 esac
 (( EUID == 0 )) || fail "must run as root, through pkexec" 77
@@ -161,10 +154,6 @@ case $request in
     # charger starts it then.
     systemctl enable --now "$BEES_UNIT" >/dev/null 2>&1 ||
       fail "background deduplication could not be started: systemctl status $BEES_UNIT says why"
-    ;;
-  measure=now)
-    systemctl start --no-block "$MEASURE_UNIT" >/dev/null 2>&1 ||
-      fail "the measurement could not be started: systemctl status $MEASURE_UNIT says why"
     ;;
   show=bees)
     if [[ -f $BEES_STATUS && ! -L $BEES_STATUS ]]; then

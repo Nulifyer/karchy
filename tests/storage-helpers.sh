@@ -8,10 +8,10 @@
 # As a user it checks that a bad request is refused as bad (exit 64) and a
 # good one only for not being root (exit 77): the request is judged before
 # anything else. As root (in a test VM) it also checks that the refused
-# requests left bees' config, its service and the measurement as they were.
+# requests left bees' config and its service as they were.
 # It never sends a good request as root.
 dir=${1:-/usr/lib/karchy}
-settings=$dir/storage-settings measure=$dir/storage-measure health=$dir/storage-health summary=$dir/bees-summary
+settings=$dir/storage-settings health=$dir/storage-health summary=$dir/bees-summary
 subvolumes=$dir/storage-subvolumes snapshots=$dir/storage-snapshots cleanup=$dir/storage-cleanup
 fails=0
 scratch=$(mktemp)
@@ -26,8 +26,6 @@ state() {
   cat /etc/karchy/bees.conf 2>&1 | sha256sum
   systemctl is-enabled karchy-bees.service 2>&1
   systemctl is-active karchy-bees.service 2>&1
-  systemctl show karchy-storage-measure.service -P ExecMainStartTimestamp 2>&1
-  stat -c '%Y %s' /var/lib/karchy/storage/measurement.json 2>&1
   # Cleanup's two: the installed packages and the package cache.
   pacman -Qq 2>/dev/null | sha256sum
   find /var/cache/pacman/pkg -maxdepth 1 -type f 2>/dev/null | wc -l
@@ -53,18 +51,17 @@ refused "a value in capitals" "$settings" bees=ON
 refused "a path as the value" "$settings" bees=/etc/passwd
 refused "a path as the request" "$settings" /etc/karchy/bees.conf
 refused "a path through the key" "$settings" ../bees=on
-refused "two requests" "$settings" bees=on measure=now
+refused "two requests" "$settings" bees=on show=bees
 refused "a good request with an extra argument" "$settings" bees=off /etc/shadow
-refused "a good request twice" "$settings" measure=now measure=now
+refused "a good request twice" "$settings" show=bees show=bees
 refused "a request with a space after it" "$settings" "bees=on "
-refused "a request with a line break" "$settings" $'bees=on\nmeasure=now'
+refused "a request with a line break" "$settings" $'bees=on\nshow=bees'
 refused "a request with a command in it" "$settings" 'show=bees;id'
 refused "a request with a substitution" "$settings" 'show=$(id)'
 refused "an option" "$settings" --help
-refused "a unit name" "$settings" measure=karchy-bees.service
+refused "a unit name" "$settings" bees=karchy-bees.service
+refused "the measurement, which is gone" "$settings" measure=now
 refused "show with another target" "$settings" show=status
-refused "the measurement with an argument" "$measure" /home
-refused "the measurement with an option" "$measure" --now
 refused "health for one disk" "$settings" show=health=sda
 refused "the health reader with an argument" "$health" /dev/sda
 refused "the health reader with an option" "$health" --all
@@ -91,32 +88,15 @@ refused "cleanup: a package name with a command" "$cleanup" 'orphans=a;id'
 refused "cleanup: an empty name in the list" "$cleanup" orphans=a,,b
 refused "cleanup: an option" "$cleanup" --help
 
-# Nothing counts files in the background (D-123): no timer for the
-# measurement ships, and only "Measure now" starts it.
-if [[ $dir == /usr/lib/karchy ]]; then
-  if [[ ! -e /usr/lib/systemd/system/karchy-storage-measure.timer && ! -e /usr/lib/systemd/system/timers.target.wants/karchy-storage-measure.timer ]]; then
-    ok "no timer for the measurement"
-  else
-    bad "karchy-storage-measure.timer is installed"
-  fi
-elif compgen -G "$dir/*.timer" >/dev/null; then
-  bad "a timer ships beside the helpers"
-else
-  ok "no timer for the measurement"
-fi
-
 if ((EUID == 0)); then
-  if [[ $(state) == "$before" ]]; then ok "refused requests changed nothing"; else bad "a refused request changed bees' config, its service or the measurement"; fi
+  if [[ $(state) == "$before" ]]; then ok "refused requests changed nothing"; else bad "a refused request changed bees' config or its service"; fi
 else
   # A good request gets as far as "are you root", and no further.
-  for request in bees=on bees=off measure=now show=bees show=health show=subvolumes show=snapshots; do
+  for request in bees=on bees=off show=bees show=health show=subvolumes show=snapshots; do
     code=0
     out=$("$settings" "$request" 2>/dev/null) || code=$?
     if ((code == 77)) && [[ -z $out ]]; then ok "needs root: $request"; else bad "$request as a user: exit $code, stdout [$out]"; fi
   done
-  code=0
-  "$measure" >/dev/null 2>&1 || code=$?
-  if ((code == 77)); then ok "needs root: the measurement"; else bad "the measurement as a user: exit $code"; fi
   code=0
   "$health" >/dev/null 2>&1 || code=$?
   if ((code == 77)); then ok "needs root: the health reader"; else bad "the health reader as a user: exit $code"; fi
