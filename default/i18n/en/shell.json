@@ -273,7 +273,6 @@
   "greeter.signingInAs": "Signing in as %1",
   "greeter.starting": "Starting the desktop…",
   "greeter.suspend": "Sleep",
-  "greeter.switchUserHint": "Up and Down choose who signs in",
   "imagePicker.deleteTheme": "Do you want to delete %1?",
   "lock.checking": "Checking…",
   "lock.fingerprintUnavailable": "Fingerprint reader unavailable",

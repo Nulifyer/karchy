@@ -129,8 +129,7 @@ Item {
   }
 
   // Who signs in, between the mark and the box. One person: the name alone.
-  // Several: the arrows step through them, as Up and Down do in the field,
-  // and point up and down as the hint under the box says.
+  // Several: the arrows step through them, as Up and Down do in the field.
   Row {
     id: userRow
     anchors.horizontalCenter: parent.horizontalCenter
@@ -238,18 +237,8 @@ Item {
     elide: Text.ElideRight
   }
 
-  Text {
-    anchors.horizontalCenter: parent.horizontalCenter
-    y: captionText.y + captionText.height + 8
-    visible: root.severalUsers && !root.busy && !root.wrong
-    textFormat: Text.PlainText
-    text: Commons.I18n.t("greeter.switchUserHint")
-    color: root.quietText
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-  }
-
-  // The layout the password is typed in, when it is not plain US.
+  // The layout the password is typed in, when it is not plain US. The
+  // keyboard icon labels it on the screen; a screen reader hears the words.
   Row {
     anchors.left: parent.left
     anchors.bottom: parent.bottom
@@ -267,10 +256,12 @@ Item {
     Text {
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
-      text: Commons.I18n.t("greeter.keyboardLayout").arg(root.keyboardLayout)
+      text: root.keyboardLayout
       color: root.quietText
       font.family: Style.font.family
       font.pixelSize: Style.font.body
+      Accessible.role: Accessible.StaticText
+      Accessible.name: Commons.I18n.t("greeter.keyboardLayout").arg(text)
     }
   }
 
