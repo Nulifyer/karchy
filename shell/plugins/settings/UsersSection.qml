@@ -257,7 +257,6 @@ ColumnLayout {
       enabled: !root.adding
       focusable: true
       bordered: true
-      iconText: Icons.glyph("ui.add")
       text: "Add user…"
       onClicked: root.startAdding()
     }
