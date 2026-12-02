@@ -190,6 +190,10 @@ look. `no-handshake`: nothing came back.
   the connection is used directly as soon as it finishes. The policy asks
   NetworkManager to start the tunnel and doesn't wait for it, so the next
   change is handled at once.
+- A new link's router answers karchy's ping from the moment the link comes up:
+  `control prepare`, run before the link's "up", lets it through the closed
+  kill switch, so the dispatcher's hooks that recognise trusted networks get
+  an answer at once and nothing queues behind them.
 - On a trusted network in On mode, the local network stays reachable and the
   tunnel gets NetworkManager's default VPN DNS priority (50) instead of the
   negative one, so the router answers for its own domains (`nas.lan`) and the

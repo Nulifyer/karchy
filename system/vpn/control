@@ -89,10 +89,24 @@ case $command in
     # Before a link comes up: an open guard (Off, or standing by) closes
     # unless the mode is Off, so a new network is never used unprotected. The
     # policy opens it again once the network is known to be trusted.
+    # karchy recognises a trusted network by pinging its router (the
+    # dispatcher's hooks on "up" ask karchy-trusted-networks), so a closed
+    # guard lets that ping through from here, before those hooks run: the
+    # policy would allow it only on its next run, and every hook that asked
+    # first waited a second for an answer, holding the tunnel's start behind
+    # it in the dispatcher's queue (D-232).
     [[ $(nv_read_mode) != off ]] || exit 0
+    device=${2:-}
+    [[ $device =~ ^[A-Za-z0-9_.@-]{1,15}$ ]] || device=''
+    gateway=''
+    [[ -z $device ]] || gateway=$(nmcli -g IP4.GATEWAY device show "$device" 2>/dev/null || true)
+    nv_valid_ipv4 "$gateway" || gateway=''
     guard=$(sed -n '1p' "$NV_RUN/guard-mode" 2>/dev/null || true)
     if [[ $guard == off || -z $guard ]]; then
-      "$NV_LIB/guard" closed
+      "$NV_LIB/guard" closed ${device:+"upstream=$device"} ${gateway:+"gateway=$gateway"}
+    elif [[ $guard == closed && -n $gateway ]] &&
+      ! nft list chain inet karchy_vpn_guard output 2>/dev/null | grep -q "ip daddr $gateway icmp"; then
+      "$NV_LIB/guard" closed "upstream=$device" "gateway=$gateway"
     fi
     ;;
   refresh)
