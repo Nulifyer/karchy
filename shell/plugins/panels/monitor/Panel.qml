@@ -39,10 +39,11 @@ Panel {
   // The display this bar is on, whose brightness the panel sets, named as
   // Settings › Displays names it ("38GL950G"); its connector until the
   // state is read.
-  readonly property string screenLabel: {
+  readonly property string screenLabel: labelFor(screenName)
+  function labelFor(name) {
     for (var i = 0; i < displays.length; i++)
-      if (displays[i] && displays[i].name === screenName) return DisplaysModel.displayName(displays[i])
-    return screenName
+      if (displays[i] && displays[i].name === name) return DisplaysModel.displayName(displays[i])
+    return name
   }
 
   // Night light (hyprsunset, through karchy-settings-nightlight). The switch
@@ -355,7 +356,7 @@ Panel {
 
   function updateDisplays(displaysJson) {
     var parsed = Model.parseDisplays(displaysJson)
-    root.displays = parsed.displays
+    root.displays = MainDisplay.ordered(parsed.displays)
     root.enabledDisplayCount = parsed.enabledDisplayCount
   }
 
@@ -818,7 +819,7 @@ Panel {
               Text {
                 id: scaleMonitor
                 textFormat: Text.PlainText
-                text: root.focusedMonitor
+                text: root.labelFor(root.focusedMonitor)
                 // Only worth naming when more than one display is in play.
                 visible: root.focusedMonitor !== "" && root.enabledDisplayCount > 1
                 color: Commons.Color.secondaryText(root.panelText, Commons.Color.popups.background)
@@ -944,6 +945,7 @@ Panel {
     required property int rowIndex
 
     readonly property bool isFocused: display && display.focused
+    readonly property bool isMain: display && display.name === MainDisplay.name
     readonly property bool canToggle: display && (!display.enabled || root.enabledDisplayCount > 1)
 
     hasCursor: root.cursorActive && root.focusSection === "monitors" && root.selectedIndex === rowIndex
@@ -974,14 +976,27 @@ Panel {
         anchors.verticalCenter: parent.verticalCenter
       }
 
+      // Named as Settings › Displays names it ("38GL950G").
       Text {
         textFormat: Text.PlainText
-        text: monitorRow.display.name
+        text: DisplaysModel.displayName(monitorRow.display)
         color: root.panelText
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
         elide: Text.ElideRight
         width: parent.width - Style.space(22) - Style.space(14) - Style.space(16)
+          - (mainLabel.visible ? mainLabel.width + monitorInner.spacing : 0)
+        anchors.verticalCenter: parent.verticalCenter
+      }
+
+      Text {
+        id: mainLabel
+        visible: monitorRow.isMain && root.displays.length > 1
+        textFormat: Text.PlainText
+        text: Commons.I18n.t("monitor.main")
+        color: Commons.Color.secondaryText(root.panelText, Commons.Color.popups.background)
+        font.family: root.bar.fontFamily
+        font.pixelSize: Style.font.caption
         anchors.verticalCenter: parent.verticalCenter
       }
 

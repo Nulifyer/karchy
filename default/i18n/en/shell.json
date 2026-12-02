@@ -317,6 +317,7 @@
   "monitor.display": "Display",
   "monitor.displays": "Displays",
   "monitor.fixedBrightness": "Fixed brightness",
+  "monitor.main": "Main",
   "monitor.nightLight": "Night light",
   "monitor.nightLightOffUntil": "Off until %1",
   "monitor.nightLightOnUntil": "On until %1",
