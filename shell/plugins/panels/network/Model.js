@@ -440,17 +440,15 @@ function bandLabel(band, tr, fmt) {
   return (isFinite(number) ? formatter(fmt)(number) : band) + " GHz"
 }
 
-// Under Automatic the pills are hidden, so the header carries the live band
-// instead -- "WI-FI BAND: 2.4GHZ". Once a band is pinned the pills are on
-// screen and say it themselves, so the header drops back to a plain label.
-function bandSectionTitle(selected, current, tr, fmt) {
-  var t = typeof tr === "function" ? tr : function(key, english) { return english }
-  if (selected !== "auto") return t("network.wifiBand", "WI-FI BAND")
-
-  var label = bandLabel(current, tr, fmt)
-  if (label === "") return t("network.wifiBand", "WI-FI BAND")
-
-  return t("network.wifiBandCurrent", "WI-FI BAND: %1").replace("%1", label)
+// The band choice, in the order it is drawn: Auto, then the bands the
+// network answers on, lowest first. A pinned band that doesn't answer right
+// now stays in the list, so the choice in force is always on screen and can
+// be changed back.
+function bandOptions(available, selected) {
+  var bands = (Array.isArray(available) ? available : []).slice()
+  if (selected && selected !== "auto" && bands.indexOf(selected) < 0) bands.push(selected)
+  bands.sort(function(a, b) { return Number(a) - Number(b) })
+  return ["auto"].concat(bands)
 }
 
 function bandTooltip(band, tr, fmt) {
@@ -766,7 +764,7 @@ if (typeof module !== "undefined") {
     formatHeaderFreq: formatHeaderFreq,
     headerDetail: headerDetail,
     bandLabel: bandLabel,
-    bandSectionTitle: bandSectionTitle,
+    bandOptions: bandOptions,
     bandTooltip: bandTooltip,
     parseBandStatus: parseBandStatus,
     decodeIwSsid: decodeIwSsid,

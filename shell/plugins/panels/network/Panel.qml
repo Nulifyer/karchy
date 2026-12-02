@@ -151,8 +151,8 @@ Panel {
   // causes: `kind` stops being "wifi" for a second or two in the middle of it,
   // and without this the whole segment would vanish and rebuild itself.
   // Worth showing when there is a real choice, or when a pin is in force even
-  // though only one band answers right now -- otherwise the Automatic switch
-  // vanishes and the pin becomes unclearable from the panel.
+  // though only one band answers right now -- otherwise Auto vanishes and the
+  // pin becomes unclearable from the panel.
   readonly property bool canSelectBand: (kind === "wifi" || bandBusy)
     && (bandAvailable.length > 1 || bandPinned)
   // While a change is in flight, show the state that was asked for rather than
@@ -160,39 +160,28 @@ Panel {
   // after the reconnect. actionProc puts it back if the change failed.
   readonly property string bandEffective: pendingBand !== "" ? pendingBand : bandSelected
   readonly property bool bandPinned: bandEffective !== "auto"
-  // Under Automatic there is nothing to pick, so the pills collapse away and
-  // the header states the live band instead.
-  readonly property bool bandPillsVisible: canSelectBand && bandPinned
-  readonly property string bandSectionTitle: Model.bandSectionTitle(bandEffective, bandCurrent, Commons.I18n.t, Commons.I18n.formatNumber)
+  // One segmented choice, Auto | 2.4 GHz | 5 GHz | 6 GHz (Model.bandOptions);
+  // the band in use is the section header's value.
+  readonly property var bandOptions: Model.bandOptions(bandAvailable, bandEffective)
   readonly property bool bandBusy: pendingBand !== ""
   // The speed test needs an interface to test, so its hero action only
   // appears once there is one.
   readonly property bool canRunSpeedTest: !!info.iface
+  // The segment under the cursor in the band choice, as vpnIndex.
   property int bandIndex: 0
-  // The band section has up to two cursor rows: the Automatic switch on the
-  // header line, then the pills. Same shape as wifiActionFocused.
-  property bool bandAutoFocused: true
 
   onHeaderActionCountChanged: clampHeaderIndex()
 
   // Availability shifts as scans land, so the option list can shrink out from
   // under the cursor. Clamp the index and evacuate the section before it
   // disappears, or the panel is left highlighting nothing.
-  onBandAvailableChanged: {
-    if (bandIndex > bandAvailable.length - 1) bandIndex = Math.max(0, bandAvailable.length - 1)
+  onBandOptionsChanged: {
+    if (bandIndex > bandOptions.length - 1) bandIndex = Math.max(0, bandOptions.length - 1)
   }
 
   onCanSelectBandChanged: {
-    if (!canSelectBand && focusSection === "band") {
+    if (!canSelectBand && focusSection === "band")
       focusSection = wifiNetworks.length > 0 ? "wifi" : sectionAboveWifi()
-      bandAutoFocused = true
-    }
-  }
-
-  // Collapsing the pills out from under the cursor would leave it pointing at
-  // nothing, so send it up to the switch that is still on screen.
-  onBandPillsVisibleChanged: {
-    if (!bandPillsVisible) bandAutoFocused = true
   }
 
   function clampHeaderIndex() {
@@ -263,7 +252,7 @@ Panel {
     if (!next) return
     focusSection = next
     if (next === "header") headerIndex = 0
-    else if (next === "band") bandAutoFocused = dy > 0 || !bandPillsVisible
+    else if (next === "band") syncBandIndex()
     else if (next === "vpn") vpnIndex = Math.max(0, vpnModes.indexOf(vpn.mode))
     else if (next === "attention") attentionIndex = 0
     else if (next === "wifi") {
@@ -288,36 +277,24 @@ Panel {
   }
 
   function selectBandByDelta(delta) {
-    bandIndex = Math.max(0, Math.min(bandAvailable.length - 1, bandIndex + delta))
+    bandIndex = Math.max(0, Math.min(bandOptions.length - 1, bandIndex + delta))
+  }
+
+  // The choice in force is already set; choosing it again would only drop
+  // the link for nothing.
+  function chooseBand(band) {
+    if (!band || band === bandEffective) return
+    setBand(band)
   }
 
   function activateBand() {
-    if (bandAutoFocused) {
-      toggleBandAuto()
-      return
-    }
-    if (bandIndex < 0 || bandIndex >= bandAvailable.length) return
-    setBand(bandAvailable[bandIndex])
+    if (bandIndex < 0 || bandIndex >= bandOptions.length) return
+    chooseBand(bandOptions[bandIndex])
   }
 
-  // Switching Automatic off has to commit to something, so it pins whatever
-  // band the radio already landed on -- the reading the pills are showing.
-  function toggleBandAuto() {
-    if (bandSelected !== "auto") {
-      setBand("auto")
-      return
-    }
-    if (bandCurrent === "") return
-    setBand(bandCurrent)
-  }
-
-  // Park the cursor on the pinned band, so opening the panel highlights the
-  // pill the user would expect. Under Automatic there are no pills, so the
-  // cursor belongs on the switch.
+  // Park the cursor on the choice in force, so the section opens on it.
   function syncBandIndex() {
-    var idx = bandAvailable.indexOf(bandSelected)
-    bandIndex = idx >= 0 ? idx : 0
-    bandAutoFocused = !bandPillsVisible
+    bandIndex = Math.max(0, bandOptions.indexOf(bandEffective))
   }
 
   function bandLabel(band) {
@@ -1451,14 +1428,9 @@ Panel {
           if (dy >= 0) return
         }
         if (dy !== 0) {
-          // Hidden sections drop out of the keyboard chain entirely. The band
-          // has two rows of its own (Automatic, then the pills) and the list
+          // Hidden sections drop out of the keyboard chain entirely. The list
           // walks its rows before handing back to the section above.
-          if (root.focusSection === "band" && dy < 0 && !root.bandAutoFocused) {
-            root.bandAutoFocused = true
-          } else if (root.focusSection === "band" && dy > 0 && root.bandAutoFocused && root.bandPillsVisible) {
-            root.bandAutoFocused = false
-          } else if (root.focusSection === "wifi" && !(dy < 0 && root.selectedIndex <= 0)
+          if (root.focusSection === "wifi" && !(dy < 0 && root.selectedIndex <= 0)
               && !(dy > 0 && root.selectedIndex >= root.wifiNetworks.length - 1)) {
             root.selectByDelta(dy)
           } else {
@@ -1469,7 +1441,7 @@ Panel {
           if (root.focusSection === "vpn") root.vpnIndex = Math.max(0, Math.min(2, root.vpnIndex + dx))
           else if (root.focusSection === "attention") root.attentionIndex = Math.max(0, Math.min(root.attentionActionCount - 1, root.attentionIndex + dx))
           else if (root.focusSection === "header") root.selectHeaderByDelta(dx)
-          else if (root.focusSection === "band") { if (!root.bandAutoFocused) root.selectBandByDelta(dx) }
+          else if (root.focusSection === "band") root.selectBandByDelta(dx)
           else if (root.focusSection === "wifi") root.selectWifiActionByDelta(dx)
         }
       }
@@ -1767,128 +1739,60 @@ Panel {
         foreground: root.panelText
       }
 
+      // One choice, as the VPN's Off / Auto / On: Auto, or a band to stay on.
+      // The band in use is the header's value, as Sound's OUTPUT shows its
+      // percent.
       Column {
         visible: root.canSelectBand
         width: parent.width
-        spacing: Style.space(10)
+        spacing: Style.spacing.md
 
-        // "Automatic" rides on the header line rather than under the pills: it
-        // qualifies the whole row, and at header scale it reads as a modifier
-        // instead of competing with the band choices for attention.
         Item {
           width: parent.width
-          implicitHeight: Math.max(bandHeader.implicitHeight, bandAutoRow.implicitHeight)
+          implicitHeight: Math.max(bandHeader.implicitHeight, bandInUse.implicitHeight)
 
           PanelSectionHeader {
             id: bandHeader
-            text: root.bandSectionTitle
+            text: Commons.I18n.t("network.wifiBand")
             foreground: root.panelText
             fontFamily: root.bar.fontFamily
             anchors.left: parent.left
             anchors.verticalCenter: parent.verticalCenter
           }
 
-          Row {
-            id: bandAutoRow
+          Text {
+            id: bandInUse
+            textFormat: Text.PlainText
+            text: root.bandLabel(root.bandCurrent)
+            color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
+            font.bold: true
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            spacing: Style.space(6)
-
-            PanelSectionHeader {
-              id: bandAutoLabel
-              text: Commons.I18n.t("network.automatic")
-              foreground: root.panelText
-              fontFamily: root.bar.fontFamily
-              anchors.verticalCenter: parent.verticalCenter
-            }
-
-            // Sized off the label rather than the theme's control height so it
-            // reads as part of the header, and centred on the label's *glyphs*:
-            // PanelSectionHeader carries topPadding to protect Nerd Font
-            // overshoot, which pushes its text below its own box centre, so a
-            // plain verticalCenter would sit the switch visibly high.
-            ToggleSwitch {
-              id: bandAutoSwitch
-              trackHeight: Math.round(bandAutoLabel.font.pixelSize * 1.2)
-              cursorPad: Style.space(3)
-              anchors.verticalCenter: bandAutoLabel.verticalCenter
-              anchors.verticalCenterOffset: Math.round(bandAutoLabel.topPadding / 2)
-              checked: !root.bandPinned
-              busy: root.bandBusy
-              hasCursor: root.cursorActive && root.focusSection === "band" && root.bandAutoFocused
-              foreground: root.panelText
-              onToggled: root.toggleBandAuto()
-
-              onHovered: function(isHovered) {
-                if (!isHovered) return
-                root.cursorActive = true
-                root.focusSection = "band"
-                root.bandAutoFocused = true
-              }
-
-              PanelToolTip {
-                visible: bandAutoSwitch.containsMouse
-                text: root.bandPinned
-                  ? Commons.I18n.t("network.bandAutoTooltip")
-                  : Commons.I18n.t("network.stayOnBand").arg(root.bandLabel(root.bandCurrent))
-                fontFamily: root.bar.fontFamily
-              }
-            }
           }
         }
 
-        // Collapsing container: the pills animate their height so toggling
-        // Automatic slides the sections below into place instead of snapping.
-        // `visible` only drops at a real zero, which keeps the row rendered for
-        // the whole animation and takes it out of the Column's spacing once
-        // it's actually gone.
-        Item {
-          id: bandPillsClip
+        ButtonGroup {
+          id: bandGroup
           width: parent.width
-          clip: true
-          visible: height > 0
-          height: root.bandPillsVisible ? bandRow.implicitHeight : 0
-          opacity: root.bandPillsVisible ? 1 : 0
-
-          Behavior on height {
-            NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
-          }
-          Behavior on opacity {
-            NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
-          }
-
-          Row {
-            id: bandRow
-            width: parent.width
-            spacing: Style.space(6)
-
-            readonly property int count: Math.max(1, root.bandAvailable.length)
-            readonly property real cellWidth: (width - spacing * (count - 1)) / count
-
-            // Wrapper takes modelData/index from the Repeater's delegate
-            // context, which doesn't bind into nested `component` declarations,
-            // and passes them down explicitly -- same shape as the network
-            // list delegate.
-            Repeater {
-              model: root.bandAvailable
-
-              delegate: Item {
-                required property var modelData
-                required property int index
-                width: bandRow.cellWidth
-                height: bandPill.implicitHeight
-
-                BandPill {
-                  id: bandPill
-                  band: modelData
-                  slot: index
-                  width: parent.width
-                }
-              }
-            }
+          focusable: false
+          options: root.bandOptions.map(function(band) {
+            return { value: band, label: root.bandLabel(band), tooltip: root.bandTooltip(band) }
+          })
+          value: root.bandEffective
+          foreground: root.panelText
+          fontFamily: root.bar.fontFamily
+          fontSize: Style.font.bodySmall
+          cursorIndex: root.cursorActive && root.focusSection === "band" ? root.bandIndex : -1
+          onChanged: function(value) { root.chooseBand(value) }
+          onHovered: function(index, on) {
+            if (!on) return
+            root.cursorActive = true
+            root.focusSection = "band"
+            root.bandIndex = index
           }
         }
-
       }
 
       // Wi-Fi networks (only while the radio can join one).
@@ -2026,39 +1930,6 @@ Panel {
         onClicked: root.openSettings("")
       }
     }
-    }
-  }
-
-  // One Wi-Fi band pill. `active` (fill) is the band actually in use and
-  // `selected` (bold) is the pinned choice; with Automatic on nothing is
-  // pinned, so only the live band lights up and the two can no longer read as
-  // a contradiction. They land on the same pill once a band is pinned.
-  component BandPill: Button {
-    id: pill
-    required property string band
-    required property int slot
-
-    text: root.bandLabel(band)
-    tooltipText: root.bandTooltip(band)
-    fontSize: Style.font.bodySmall
-    foreground: root.panelText
-    fontFamily: root.bar.fontFamily
-    horizontalPadding: Style.spacing.controlPaddingX
-    verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
-    bordered: true
-
-    active: root.bandCurrent === band
-    selected: root.bandEffective === band
-    hasCursor: root.cursorActive && root.focusSection === "band"
-      && !root.bandAutoFocused && root.bandIndex === slot
-
-    onClicked: root.setBand(band)
-
-    onHovered: function(isHovered) {
-      if (!isHovered) return
-      root.cursorActive = true
-      root.focusSection = "band"
-      root.bandIndex = pill.slot
     }
   }
 

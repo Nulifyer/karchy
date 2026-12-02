@@ -334,7 +334,6 @@
     "other": "%1 selected"
   },
   "multiSelect.timedOut": "Options command timed out",
-  "network.automatic": "AUTOMATIC",
   "network.bandAuto": "Auto",
   "network.bandAutoTooltip": "Let Wi-Fi pick the band",
   "network.checkServer": "Check the server",
@@ -423,8 +422,7 @@
   "network.dnsFallback": "DNS isn't encrypted on this network",
   "network.dnsFallbackWhy": "This network blocks encrypted DNS, so its own DNS is used here.",
   "network.dnsFallbackWhyVpn": "This network blocks encrypted DNS, so its own DNS is used here. While the VPN is connected, the VPN's DNS is used instead.",
-  "network.wifiBand": "WI-FI BAND",
-  "network.wifiBandCurrent": "WI-FI BAND: %1",
+  "network.wifiBand": "Wi-Fi band",
   "network.wifiHardwareOff": "Wi-Fi is off with the hardware switch",
   "network.wifiOff": "Wi-Fi is off",
   "network.wifiOffHardwareSwitch": "With the hardware switch",
