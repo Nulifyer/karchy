@@ -82,7 +82,7 @@ FocusScope {
         title: "Network locations"
         places: root.drives.network
         offset: root.drives.devices.length
-        empty: "No network locations yet. Type a share's address, such as \\\\nas\\media or smb://nas/media, in the address bar, or add one."
+        empty: "No network locations yet"
         trailing: [
           Button {
             text: "Add a network location…"

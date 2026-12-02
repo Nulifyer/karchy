@@ -71,6 +71,8 @@ eq(M.emptyState(2, "tax", 0, 12, false).action, "Clear filter")
 eq(M.emptyState(2, "", 3, 3, false), { title: "This folder has only hidden items", body: "", action: "Show hidden items" })
 eq(M.emptyState(2, "", 0, 0, false).title, "This folder is empty")
 eq(M.emptyState(2, "", 0, 0, true).title, "The Trash is empty")
+eq(M.emptyState(2, "", 0, 0, true).body, "")
+eq(M.emptyState(2, "tax", 0, 12, false).body, "")
 // A search says it is looking, then what it didn't find.
 eq(M.emptyState(1, "tax", 0, 0, false, "tax", true).title, "Searching…")
 eq(M.emptyState(2, "tax", 0, 12, false, "tax", false).action, "Clear search")

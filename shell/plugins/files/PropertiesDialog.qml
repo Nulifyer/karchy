@@ -158,10 +158,11 @@ FilesDialog {
       font.bold: true
     }
     Text {
+      visible: !root.info.mine
       Layout.fillWidth: true
       textFormat: Text.PlainText
       wrapMode: Text.Wrap
-      text: root.info.mine ? "You own this." : "Owned by " + root.info.owner + ". Only they can change who may open it."
+      text: "Only " + root.info.owner + " can change these."
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall

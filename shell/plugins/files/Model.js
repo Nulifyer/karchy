@@ -193,10 +193,10 @@ function dropAction(sameDevice, modifiers) {
 function emptyState(status, filter, hiddenCount, total, isTrash, search, searching) {
   if (search) {
     if (searching) return { title: "Searching…", body: "", action: "" }
-    return { title: "No items match “" + search + "”", body: "The folder and its subfolders were searched.", action: "Clear search" }
+    return { title: "No items match “" + search + "”", body: "", action: "Clear search" }
   }
-  if (filter !== "" && total > 0) return { title: "Nothing here matches “" + filter + "”", body: "Press Enter to search the subfolders too.", action: "Clear filter" }
-  if (isTrash) return { title: "The Trash is empty", body: "What you delete goes here first, so it can be restored.", action: "" }
+  if (filter !== "" && total > 0) return { title: "Nothing here matches “" + filter + "”", body: "", action: "Clear filter" }
+  if (isTrash) return { title: "The Trash is empty", body: "", action: "" }
   if (hiddenCount > 0 && hiddenCount === total)
     return { title: "This folder has only hidden items", body: "", action: "Show hidden items" }
   return { title: "This folder is empty", body: "", action: "" }

@@ -1155,14 +1155,15 @@ Item {
           }
           Button { visible: root.atTrash; text: "Restore"; iconText: Icons.glyph("files.restore"); enabled: root.selected > 0; onClicked: root.restoreSelection() }
           Button { visible: root.atTrash; text: "Delete"; iconText: Icons.glyph("ui.delete"); enabled: root.selected > 0; onClicked: root.askDelete() }
-          Item { Layout.fillWidth: true }
           Button {
             visible: root.atTrash
             text: "Empty Trash"
+            iconText: Icons.glyph("ui.delete")
             variant: "destructive"
             enabled: folder.count > 0
             onClicked: root.emptyTrash()
           }
+          Item { Layout.fillWidth: true }
           Button {
             id: sortButton
             text: "Sort"
@@ -1380,19 +1381,20 @@ Item {
 
         // The status line: what the folder holds, what is selected, and the
         // room left on its drive.
+        // Its ends line up with the column headers' text (FolderView's gutter).
         RowLayout {
           id: statusLine
           visible: !root.atDrives && !root.picking
           Layout.fillWidth: true
-          Layout.leftMargin: Style.spacing.panelPadding
-          Layout.rightMargin: Style.spacing.panelPadding
+          Layout.leftMargin: Style.spacing.lg
+          Layout.rightMargin: Style.spacing.lg
           Layout.preferredHeight: Style.space(26)
           spacing: Style.spacing.huge
           Text {
             textFormat: Text.PlainText
             text: folder.search !== "" ? Model.searchText(folder.count, folder.searching, folder.searchLimited)
               : folder.status !== FolderModel.Ready ? ""
-              : root.filter !== "" ? Model.number(folder.count) + " of " + Model.countText(folder.totalCount) + "  ·  Enter searches subfolders"
+              : root.filter !== "" ? Model.number(folder.count) + " of " + Model.countText(folder.totalCount) + " · Enter searches subfolders"
               : Model.countText(folder.count)
             color: Commons.Color.textSecondary
             font.family: Style.font.family
