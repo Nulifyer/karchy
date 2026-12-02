@@ -272,8 +272,35 @@ def drop_superseded(repo, pkg, pkgfile):
     return removed
 
 
+def release_file(old, published, version, channel, commit):
+    """The channel's release file: VERSION, CHANNEL, COMMIT and PUBLISHED.
+
+    old is None for a full build, which writes it new; otherwise it is the
+    file as it is (empty when there is none), and only PUBLISHED changes: a
+    partial build (the daily rebuild of native packages) releases nothing,
+    but the channel did publish. PUBLISHED, in UTC, is how a computer knows
+    its channel has stopped publishing (karchy-update-notices quiet, D-232).
+    Returns "" when there is nothing to write.
+    """
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(published))
+    if old is None:
+        return f"VERSION={version}\nCHANNEL={channel}\nCOMMIT={commit}\nPUBLISHED={stamp}\n"
+    if not old.strip():
+        return ""
+    lines = [line for line in old.splitlines() if not line.startswith("PUBLISHED=")]
+    return "\n".join([*lines, f"PUBLISHED={stamp}"]) + "\n"
+
+
 def self_test():
     """Check the repository clean-up rules on a made-up repository."""
+    day = 1795000000  # 2026-11-18T11:06:40Z
+    full = release_file(None, day, "0.1.3", "stable", "abc123def456")
+    assert full == "VERSION=0.1.3\nCHANNEL=stable\nCOMMIT=abc123def456\nPUBLISHED=2026-11-18T11:06:40Z\n", full
+    later = release_file(full, day + 86400, "0.1.4", "nightly", "ffffffffffff")
+    assert later == full.replace("2026-11-18", "2026-11-19"), later  # the release stays, PUBLISHED moves
+    old = "VERSION=0.1.0\nCHANNEL=stable\nCOMMIT=abc\n"  # from before PUBLISHED
+    assert release_file(old, day, "x", "x", "x") == old + "PUBLISHED=2026-11-18T11:06:40Z\n"
+    assert release_file("", day, "x", "x", "x") == ""  # a partial build makes no release
     assert package_name("karchy-vm-0.1.0rc5.r41.g2d224a4.l1794975405-1-any.pkg.tar.zst") == "karchy-vm"
     assert package_name("karchy-nvidia-580xx-0.1.0-1-any.pkg.tar.zst.sig") == "karchy-nvidia-580xx"
     assert package_name("karchy.db.tar.gz") is None and package_name("release") is None
@@ -503,9 +530,13 @@ def main():
                 print(f"{pkg}: no longer made, removed {name}")
         write_versions(state_file, versions)
     # A full build is a release of the channel; a partial one (native packages
-    # only, say) leaves the channel's release as it was.
-    if not args.packages:
-        (repo / "release").write_text(f"VERSION={version}\nCHANNEL={args.channel}\nCOMMIT={commit}\n")
+    # only, say) leaves the channel's release as it was, with a new PUBLISHED.
+    release = repo / "release"
+    text = release_file(None if not args.packages else
+                        release.read_text() if release.exists() else "",
+                        int(time.time()), version, args.channel, commit)
+    if text:
+        release.write_text(text)
     print(f"build: {len(changed)} package(s) updated in {repo}"
           + (f", {len(dropped)} removed" if dropped else ""))
 
