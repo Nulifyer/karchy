@@ -150,7 +150,28 @@ read_trust() {
     net_trusted=${line%%$'\t'*} net_trust=${line#*$'\t'}
   fi
   [[ $net_trusted == true ]] || net_trusted=false
-  printf '%s\t%s\t%s\t%s\n' "$net_device" "$net_path" "$net_trusted" "$net_trust" >"$NV_RUN/trust"
+  # karchy-network-dns reads this answer too (D-232).
+  nv_write_atomic "$NV_RUN/trust" "$(printf '%s\t%s\t%s\t%s' "$net_device" "$net_path" "$net_trusted" "$net_trust")"
+}
+
+# karchy's DNS follows this decision (D-232): with the tunnel needed on an
+# untrusted network the VPN's DNS answers every name, and karchy-network-dns
+# puts its encrypted servers on the link for the time before the tunnel is up
+# (the kill switch lets only those out, and the tunnel's server is found by
+# name through them). It reads the decision from the trust answer above, the
+# mode and the pause, so it is told only when one of those changed: "now"
+# before the tunnel starts, so the server's name resolves; "later" otherwise.
+dns_follow() {
+  local when=$1 key
+  key="$mode ${net_device:-} ${net_path:-} $net_trusted ${2:-}"
+  [[ $(cat "$NV_RUN/dns-decision" 2>/dev/null || true) != "$key" ]] || return 0
+  nv_write_atomic "$NV_RUN/dns-decision" "$key"
+  [[ -x /usr/bin/karchy-network-dns ]] || return 0
+  if [[ $when == now ]]; then
+    /usr/bin/karchy-network-dns apply "$net_device" >/dev/null 2>&1 || log "couldn't apply DNS for $net_device"
+  else
+    systemd-run --quiet --collect --no-block /usr/bin/karchy-network-dns apply >/dev/null 2>&1 || true
+  fi
 }
 
 # The upstream's connectivity as NetworkManager last checked it (4 is full).
@@ -285,6 +306,7 @@ if ! nmcli -t -f connection.id connection show "$VPN_CONNECTION" >/dev/null 2>&1
   upstream=$(nv_upstream)
   [[ -n $upstream ]] && read_network "$upstream"
   publish off no-profile
+  dns_follow later no-profile
   unschedule
   exit 0
 fi
@@ -299,6 +321,7 @@ if [[ $mode == off ]]; then
   upstream=$(nv_upstream)
   [[ -n $upstream ]] && read_network "$upstream"
   publish off mode
+  dns_follow later
   unschedule
   exit 0
 fi
@@ -370,6 +393,7 @@ if [[ -r $NV_RUN/pause ]]; then
     tunnel_down
     "$NV_LIB/guard" portal "upstream=$net_device" ${net_gateway:+"gateway=$net_gateway"} ${net_dns:+"dns=$net_dns"}
     publish paused sign-in "$pause_until"
+    dns_follow later paused
     if [[ ! -e $NV_RUN/pause-checked ]]; then
       : >"$NV_RUN/pause-checked"
       # NetworkManager finds the portal now instead of at its next check.
@@ -388,6 +412,7 @@ if [[ $mode == auto && $net_trusted == true ]]; then
   "$NV_LIB/guard" off
   clear_attempt
   publish standing-by trusted
+  dns_follow later
   unschedule
   exit 0
 fi
@@ -419,6 +444,8 @@ if dns_priority "$home" && nv_vpn_active; then
   log "reconnecting for this network's DNS"
   tunnel_down
 fi
+
+dns_follow now
 
 [[ -r $NV_RUN/connecting-since ]] || printf '%s\n' "$now" >"$NV_RUN/connecting-since"
 since=$(<"$NV_RUN/connecting-since")

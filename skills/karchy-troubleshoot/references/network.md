@@ -30,16 +30,19 @@ rfkill list
 
 On a network that is not trusted, karchy puts its own DNS on the live connection: Quad9 over TLS unless `/etc/karchy/dns` says otherwise. A trusted network keeps the router's DNS, so names such as `nas.lan` work there. Saved profiles are never changed.
 
+With karchy's VPN connected, every name goes to the VPN's DNS server: `resolvectl status` shows the tunnel with that server and `~.`, and the Wi-Fi or Ethernet link with no DNS servers (NetworkManager hides them). In On mode on a trusted network the router still answers its own domains on the link. A name that fails while the VPN protects points at the VPN's DNS server (`karchy-vpn status` says `probe-unanswered` when it doesn't answer at all).
+
 `karchy-network-dns status` gives one state per device:
 
 | State | Meaning |
 | --- | --- |
 | `applied` | karchy's DNS is in use. |
 | `network` | The network's own DNS is in use: the network is trusted, or the provider is `network`. |
-| `waiting` | NetworkManager has given no connectivity verdict yet. |
+| `waiting` | NetworkManager has given no connectivity verdict yet, or the VPN is still judging this connection. |
 | `portal` | A sign-in page is pending, so the network's DNS is in use. |
 | `fallback` | The encrypted servers did not answer here. The network's DNS stays until the connection next comes up. |
 | `blocked` | "Encrypted only" is set (`fallback=no`) and the servers do not answer on this network. No name lookups work. |
+| `vpn` | The VPN is needed on this network and its DNS answers every name. Before the tunnel is up, the link has karchy's encrypted servers, the only DNS the kill switch lets out. |
 
 `journalctl -t karchy-network-dns` records each decision. A local name that fails on the home network usually means the network is not trusted, or the reason in `karchy-trusted-networks status --json` is `different router`, `router unknown` or `needs re-trust`.
 

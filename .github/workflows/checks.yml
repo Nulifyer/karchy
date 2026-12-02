@@ -192,3 +192,5 @@ jobs:
         run: tests/users-settings.sh system/users/users-settings
       - name: Set time zone automatically (D-219)
         run: tests/auto-timezone.sh
+      - name: karchy's DNS beside the VPN (D-232)
+        run: tests/network-dns-vpn.sh

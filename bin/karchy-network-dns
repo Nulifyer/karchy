@@ -9,8 +9,20 @@
 # a trusted network keeps its own DNS, so names like nas.lan work. Saved
 # profiles are never written: the change goes to the applied connection
 # (`nmcli device modify`), which NetworkManager keeps across DHCP renewals and
-# drops when the connection goes down. A VPN's own DNS still wins while its
-# tunnel is up, through its negative dns-priority.
+# drops when the connection goes down.
+#
+# With karchy's VPN on (Auto or On) and needed on this network, the VPN's DNS
+# answers every name (D-232): its profile carries a DNS server with "~." and a
+# negative dns-priority, so NetworkManager hides the link's own DNS while the
+# tunnel is up. Until it is up, the kill switch lets only encrypted DNS out,
+# so the link gets karchy's encrypted servers at once, with no connectivity
+# check and no probe: they are how the VPN's server is found by name. The
+# VPN's policy says whether the network is trusted (its answer for this
+# connection, /run/karchy-vpn/trust), and runs `apply <device>` once it has
+# decided, before it starts the tunnel; until then the link is left as it is.
+# Without encrypted servers the link keeps the network's DNS, which the kill
+# switch blocks. A trusted network in On mode, and one in a sign-in pause,
+# follow the rules below ("vpn" in the status otherwise).
 #
 # Captive portals and networks that block DNS over TLS: the encrypted servers
 # are applied once NetworkManager reports full connectivity (its check uses
@@ -30,8 +42,9 @@
 # connections at once. `status` is for anyone: the
 # settings and, per connected device, its state: "applied" (karchy's DNS),
 # "network" (trusted, or provider=network), "waiting" (no connectivity
-# verdict yet), "portal" or "fallback" (both on the network's DNS), "blocked"
-# (encrypted only, and the servers don't answer on this network).
+# verdict yet, or the VPN hasn't decided), "portal" or "fallback" (both on
+# the network's DNS), "blocked" (encrypted only, and the servers don't answer
+# on this network), "vpn" (the VPN's DNS answers every name).
 #
 # /etc/karchy/dns (optional; the defaults are below), key=value lines:
 #   provider=quad9      quad9 | cloudflare | custom | network (the network's DNS everywhere)
@@ -49,6 +62,11 @@ SETTLING=""
 # Set by `set`: the settings changed, so every connection is decided again
 # instead of being kept as it was.
 REAPPLY=""
+# karchy's VPN (system/vpn, docs/vpn.md): its configuration, mode and run
+# state, read here and never written.
+VPN_CONFIG=/etc/karchy-vpn/config
+VPN_MODE=/var/lib/karchy-vpn/mode
+VPN_RUN=/run/karchy-vpn
 
 log() { logger -t karchy-network-dns -- "$*" 2>/dev/null || true; }
 
@@ -132,6 +150,15 @@ apply_encrypted() {
   nmcli device modify "$device" "${args[@]}" >/dev/null
 }
 
+# Are karchy's servers on the live connection (nothing reapplied the profile
+# since)?
+ours_on_link() {
+  local device=$1 first
+  first=$(provider_servers | awk '{ print $1 }')
+  [[ -n $first ]] || return 1
+  nmcli -g IP4.DNS,IP6.DNS device show "$device" 2>/dev/null | tr -d "\\\\" | grep -qF -- "${first%%#*}"
+}
+
 # Puts the profile's own DNS settings back on the live connection.
 restore_network() {
   local device=$1 uuid=$2 family value args=()
@@ -168,12 +195,50 @@ connectivity() {
   fi
 }
 
+# The VPN carries every name on this link: karchy's encrypted servers go on
+# it at once, for the time before the tunnel is up (see the top).
+apply_vpn() {
+  local device=$1 uuid=$2 active=$3 state=$4
+  if [[ $provider != "network" && $encrypted == "yes" ]]; then
+    if [[ $state =~ ^(vpn|applied|blocked)$ && -z $REAPPLY ]] && ours_on_link "$device"; then
+      [[ $state == "vpn" ]] || log "$device: the VPN's DNS answers every name here"
+      state_set "$device" "$active" vpn
+      return
+    fi
+    apply_encrypted "$device" "$uuid"
+    log "$device: the VPN's DNS answers every name here; $provider over TLS until the tunnel is up"
+  else
+    if [[ $state =~ ^(vpn|applied|blocked)$ ]] && ours_on_link "$device"; then
+      restore_network "$device" "$uuid"
+    fi
+    [[ $state == "vpn" ]] || log "$device: the VPN's DNS answers every name here"
+  fi
+  state_set "$device" "$active" vpn
+}
+
 apply_device() {
-  local device=$1 uuid=$2 is_trusted=$3 active state level want=yes
+  local device=$1 uuid=$2 is_trusted=$3 vpn=${4:-} active state level want=yes recheck=""
   active=$(nmcli -g GENERAL.CON-PATH device show "$device" 2>/dev/null || true)
   state=$(state_get "$device" state)
   # A new activation starts from the profile's settings again.
   [[ $(state_get "$device" active) == "$active" ]] || state=""
+
+  case $vpn in
+    carries) apply_vpn "$device" "$uuid" "$active" "$state"; return ;;
+    # The VPN hasn't decided about this connection yet: it runs `apply` again
+    # once it has.
+    deciding) [[ -n $state ]] || state_set "$device" "$active" waiting; return ;;
+  esac
+  # The VPN let go of this link: the encrypted servers it left there count
+  # as applied, and are probed if they stay.
+  if [[ $state == "vpn" ]]; then
+    if ours_on_link "$device"; then
+      state=applied recheck=1
+      state_set "$device" "$active" applied
+    else
+      state=""
+    fi
+  fi
 
   [[ $provider == "network" ]] && want=no
   [[ $is_trusted == "true" && $trusted != "yes" ]] && want=no
@@ -191,7 +256,10 @@ apply_device() {
   # Encrypted only: on at once, kept on; the probe marks a network that
   # blocks it.
   if [[ $fallback == "no" && $encrypted == "yes" ]]; then
-    [[ ($state == "applied" || $state == "blocked") && -z $REAPPLY ]] && return
+    if [[ ($state == "applied" || $state == "blocked") && -z $REAPPLY ]]; then
+      [[ -z $recheck ]] || background probe "$device"
+      return
+    fi
     apply_encrypted "$device" "$uuid"
     state_set "$device" "$active" applied
     log "$device: not a trusted network; DNS is now $provider over TLS (encrypted only)"
@@ -212,10 +280,9 @@ apply_device() {
 
   if [[ $state == "applied" || $state == "blocked" ]]; then
     # Still ours unless something reapplied the profile.
-    local first
-    first=$(provider_servers | awk '{ print $1 }')
-    if [[ -z $REAPPLY ]]; then
-      nmcli -g IP4.DNS,IP6.DNS device show "$device" 2>/dev/null | tr -d "\\\\" | grep -qF -- "${first%%#*}" && return
+    if [[ -z $REAPPLY ]] && ours_on_link "$device"; then
+      [[ -z $recheck ]] || background probe "$device"
+      return
     fi
   elif (( level != 4 )); then
     # Wait for the first connectivity verdict, so a portal is found with the
@@ -250,15 +317,72 @@ settle() {
   return 0
 }
 
+# The link karchy's VPN is in charge of, and its answer about trust there:
+# vpn_device is empty when the VPN isn't set up, is off, is stopped, has no
+# DNS of its own, or pauses for a sign-in on that link. vpn_path and
+# vpn_trusted are the connection the policy last judged and its verdict.
+vpn_device="" vpn_mode="" vpn_path="" vpn_trusted=""
+read_vpn() {
+  local connection="" interface="" key value until="" device=""
+  [[ -r $VPN_CONFIG && ! -e $VPN_RUN/stopped ]] || return 0
+  vpn_mode=$(sed -n '1p' "$VPN_MODE" 2>/dev/null || true)
+  [[ $vpn_mode =~ ^(on|off|auto)$ ]] || vpn_mode=auto
+  [[ $vpn_mode != "off" ]] || return 0
+  # Written by its configure helper, one shell-quoted KEY=value per line.
+  while IFS='=' read -r key value; do
+    value=${value#\'} value=${value%\'}
+    case $key in
+      VPN_CONNECTION) connection=$value ;;
+      VPN_INTERFACE) interface=$value ;;
+    esac
+  done <"$VPN_CONFIG"
+  [[ -n $connection ]] || return 0
+  [[ -n $(nmcli -g ipv4.dns connection show "$connection" 2>/dev/null) ]] || return 0
+  # The physical link it protects, as the policy picks it: the lowest-metric
+  # default route that isn't the tunnel.
+  vpn_device=$(ip -4 route show default 2>/dev/null | awk -v vpn="$interface" '
+    $0 !~ ("dev " vpn "( |$)") { for (i = 1; i <= NF; i++) if ($i == "dev") { print $(i + 1); exit } }')
+  if [[ -r $VPN_RUN/pause ]]; then
+    read -r until device <"$VPN_RUN/pause" || true
+    if [[ $until =~ ^[0-9]+$ && $device == "$vpn_device" ]] && (( until > $(date +%s) )); then
+      vpn_device=""
+      return 0
+    fi
+  fi
+  if [[ -r $VPN_RUN/trust ]]; then
+    IFS=$'\t' read -r device vpn_path vpn_trusted _ <"$VPN_RUN/trust" || true
+    [[ $device == "$vpn_device" ]] || vpn_path="" vpn_trusted=""
+  fi
+}
+
 apply_all() {
-  local only=${1:-} json
+  local only=${1:-} json="" uuid kind device name active is_trusted vpn
   read_config
-  json=$(/usr/bin/karchy-trusted-networks status --json 2>/dev/null) || return 0
-  while IFS=$'\t' read -r uuid device is_trusted; do
+  read_vpn
+  while IFS=: read -r uuid kind device name; do
+    case $kind in 802-11-wireless|802-3-ethernet) ;; *) continue ;; esac
     [[ $device =~ $DEVICE_RE ]] || continue
     [[ -z $only || $only == "$device" ]] || continue
-    apply_device "$device" "$uuid" "$is_trusted" || log "$device: couldn't apply DNS"
-  done < <(jq -r '.active[] | [.uuid, .device, (.trusted | tostring)] | @tsv' <<<"$json")
+    vpn=""
+    is_trusted=""
+    if [[ -n $vpn_device && $device == "$vpn_device" ]]; then
+      # The VPN's own answer for this connection, so trust is judged once.
+      active=$(nmcli -g GENERAL.CON-PATH device show "$device" 2>/dev/null || true)
+      if [[ -z $vpn_path || $vpn_path != "$active" ]]; then
+        vpn=deciding
+      else
+        is_trusted=$vpn_trusted
+        # Auto stands by on a trusted network; On keeps the router's DNS for
+        # its own names there.
+        [[ $is_trusted == "true" ]] || vpn=carries
+      fi
+    fi
+    if [[ -z $vpn && -z $is_trusted ]]; then
+      [[ -n $json ]] || json=$(/usr/bin/karchy-trusted-networks status --json 2>/dev/null) || return 0
+      is_trusted=$(jq -r --arg d "$device" '[.active[]? | select(.device == $d) | .trusted][0] // false | tostring' <<<"$json")
+    fi
+    apply_device "$device" "${uuid,,}" "$is_trusted" "$vpn" || log "$device: couldn't apply DNS"
+  done < <(nmcli -t -e no -f UUID,TYPE,DEVICE,NAME connection show --active 2>/dev/null)
 }
 
 # Does the link answer through the servers it was given? If not (the network

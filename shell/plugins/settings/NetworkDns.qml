@@ -96,6 +96,7 @@ ColumnLayout {
     case "portal": return "The network's DNS while you sign in"
     case "fallback": return "The network's DNS: encrypted DNS is blocked"
     case "blocked": return "None: encrypted DNS is blocked here"
+    case "vpn": return "The VPN's DNS"
     }
     return state
   }

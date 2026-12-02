@@ -126,7 +126,9 @@ case $command in
     systemctl stop karchy-vpn-check.timer >/dev/null 2>&1 || true
     if [[ $(nv_vpn_state) == activat* ]]; then nmcli --wait 10 connection down "$VPN_CONNECTION" >/dev/null 2>&1 || true; fi
     "$NV_LIB/guard" off
-    rm -f "$NV_STATUS" "$NV_PENDING"
+    rm -f "$NV_STATUS" "$NV_PENDING" "$NV_RUN/dns-decision"
+    # karchy's DNS goes back to its own rules without the VPN (D-232).
+    systemd-run --quiet --collect --no-block /usr/bin/karchy-network-dns apply >/dev/null 2>&1 || true
     ;;
   status)
     cat "$NV_STATUS" 2>/dev/null || printf '{"version":1,"mode":"%s","state":"off","reason":"not-running"}\n' "$(nv_read_mode)"

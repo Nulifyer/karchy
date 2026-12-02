@@ -19,6 +19,8 @@ it at the same paths, so a VPN set up with the add-on carries on unchanged.
   VPN connection is unavailable.
 - **Café sign-in pages work.** The block pauses for up to five minutes to sign
   in; protection comes back by itself once you're online.
+- **Its own DNS.** With the VPN connected, names go to the VPN's DNS server,
+  not to the network's.
 - **Home stays home.** In On mode on a trusted network, your NAS, printers and
   the router's own names (`nas.lan`) keep working beside the tunnel.
 - **Health you can see.** The last handshake with the server, the server's
@@ -67,8 +69,15 @@ your WireGuard connection; the example explains each setting. Run
 
 **Trusted networks.** Mark networks as trusted in Settings › Network; the VPN
 reads karchy's list (`karchy-trusted-networks status --json`), which
-recognises a network by its router. Untrusted networks use karchy's own DNS
-setting.
+recognises a network by its router.
+
+**DNS.** With the VPN connected, names go to the VPN's DNS server: the one in
+the file's `DNS =` line, or the address Settings asked for. In On mode on a
+trusted network, the router still answers for its own names (`nas.lan`).
+Before the tunnel is up, the kill switch lets out only karchy's encrypted DNS
+(Settings › Network › DNS), which finds the VPN's server when the file names
+it by host name. With the VPN off or standing by, karchy's DNS setting
+applies as it does without a VPN.
 
 ## Everyday use
 
@@ -190,6 +199,20 @@ look. `no-handshake`: nothing came back.
   the connection is used directly as soon as it finishes. The policy asks
   NetworkManager to start the tunnel and doesn't wait for it, so the next
   change is handled at once.
+- karchy's DNS follows the policy's decision (D-232). Where the tunnel is
+  needed, `karchy-network-dns` takes the policy's answer about trust
+  (`/run/karchy-vpn/trust`) instead of judging the network again, and puts
+  karchy's encrypted DNS servers on the Wi-Fi or Ethernet link at once
+  (`vpn` in `karchy-network-dns status`). NetworkManager hides that link's
+  DNS while the tunnel is up, so the VPN's server answers every name; the
+  encrypted servers serve only before that, and are the only DNS the kill
+  switch lets out. The policy runs `karchy-network-dns apply <device>` when
+  its decision changes, before it starts the tunnel, so a server given by host
+  name resolves on the first try. Without encrypted servers (the DNS setting
+  "Automatic (from the network)", or encryption off) the link keeps the
+  network's DNS, which the kill switch blocks, and NetworkManager waits for
+  its own timeout before it connects to a server given by host name; the
+  address cached from the last working tunnel stands in.
 - A new link's router answers karchy's ping from the moment the link comes up:
   `control prepare`, run before the link's "up", lets it through the closed
   kill switch, so the dispatcher's hooks that recognise trusted networks get
