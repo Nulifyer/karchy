@@ -82,7 +82,7 @@ Item {
       width: Math.min(parent.width - Style.space(32), Style.space(380))
       // Grows with the wrapped message so narrow hosts (like the menu card)
       // don't squeeze the text into the buttons.
-      height: card.contentTopInset + card.contentBottomInset + messageText.implicitHeight + Style.spacing.huge + buttons.implicitHeight
+      height: card.contentTopInset + card.contentBottomInset + messageText.implicitHeight + Style.spacing.xl + buttons.implicitHeight
       anchors.centerIn: parent
       color: root.background
       borderSpec: Border.flat(root.selectedText, Style.border.surface)
