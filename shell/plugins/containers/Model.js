@@ -19,11 +19,25 @@ function startHint(cli) {
 }
 
 // Both engines are installed: which one this shows, and why
-// (bin/karchy-containers, "The engine"). "" with one engine.
+// (bin/karchy-containers, "The engine"). "" with one engine. The window says
+// it in full (bothNote); the panel says the fact (bothShort) and keeps the
+// reason behind an (i) (bothWhy).
 function bothNote(engine, also) {
   if (!also) return ""
-  return engineName(also) + " is installed too, and its containers aren't listed here. Containers uses "
-    + engineName(engine) + " when it has both, because " + engineName(engine) + " needs no service running."
+  return engineName(also) + " is installed too, and its containers aren't listed here. " + usesWhy(engine)
+}
+
+function bothShort(also) {
+  return also ? engineName(also) + " is installed too" : ""
+}
+
+function bothWhy(engine) {
+  return "Its containers aren't listed here. " + usesWhy(engine)
+}
+
+function usesWhy(engine) {
+  return "Containers uses " + engineName(engine) + " when it has both, because "
+    + engineName(engine) + " needs no service running."
 }
 
 // The same in two parts, for a line with an (i): what is so, then the

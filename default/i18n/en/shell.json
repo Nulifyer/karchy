@@ -232,6 +232,15 @@
   "common.search": "Search…",
   "common.uninstall": "Uninstall",
   "common.uninstallConfirm": "Do you want to uninstall %1?",
+  "containers.moreInWindow": {
+    "one": "%1 more in the window",
+    "other": "%1 more in the window"
+  },
+  "containers.noneRunning": "None running",
+  "containers.running": {
+    "one": "%1 running",
+    "other": "%1 running"
+  },
   "diskSpeedtest.failed": "Disk speed test failed",
   "diskSpeedtest.read": "READ",
   "diskSpeedtest.write": "WRITE",

@@ -296,8 +296,8 @@ Panel {
         PanelHero {
           iconText: Icons.glyph("containers")
           title: "Containers"
-          meta: (root.runningCount === 0 ? "None running" : root.runningCount + " running")
-            + (root.engine ? " · " + Model.engineName(root.engine) : "")
+          meta: root.runningCount === 0 ? Commons.I18n.t("containers.noneRunning")
+            : Commons.I18n.tn("containers.running", root.runningCount).arg(Commons.I18n.formatNumber(root.runningCount))
           metaColor: root.runningCount > 0 ? Commons.Color.status.success : dim
           fontFamily: root.bar.fontFamily
           // Pop out: the same things, and everything else, as a window.
@@ -314,19 +314,16 @@ Panel {
           }
         }
 
-        PanelSeparator { foreground: root.panelText }
+        // Loaded with nothing running, the hero's "None running" says it all.
+        PanelSeparator {
+          visible: root.rows.length > 0 || !listProc.loaded || bothNote.visible
+          foreground: root.panelText
+        }
 
         Column {
           visible: root.rows.length > 0
           width: parent.width
           spacing: Style.spacing.md
-
-          PanelSectionHeader {
-            text: "Running"
-            foreground: root.panelText
-            surface: root.panelSurface
-            fontFamily: root.bar.fontFamily
-          }
 
           Repeater {
             model: root.rows
@@ -355,7 +352,7 @@ Panel {
             visible: root.moreCount > 0
             width: parent.width
             textFormat: Text.PlainText
-            text: root.moreCount + " more in the window"
+            text: Commons.I18n.tn("containers.moreInWindow", root.moreCount).arg(Commons.I18n.formatNumber(root.moreCount))
             color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption
@@ -363,27 +360,37 @@ Panel {
         }
 
         EmptyState {
-          visible: root.rows.length === 0
+          visible: root.rows.length === 0 && !listProc.loaded
           width: parent.width
           iconName: "containers"
-          busy: !listProc.loaded
-          title: listProc.loaded ? "Nothing is running" : "Reading containers"
-          body: listProc.loaded ? "Containers you start with " + Model.startHint(root.cli) + " show here." : ""
+          busy: true
+          title: "Reading containers"
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily
         }
 
-        // Both engines: which one this is, and why.
-        Text {
-          visible: text !== ""
-          width: parent.width
-          textFormat: Text.PlainText
-          wrapMode: Text.Wrap
-          text: Model.bothNote(root.engine, root.also)
-          color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
-          font.family: root.bar.fontFamily
-          font.pixelSize: Style.font.caption
+        // Both engines: which one this is, and why behind the (i).
+        Row {
+          id: bothNote
+          visible: bothText.text !== ""
+          spacing: Style.spacing.sm
+
+          Text {
+            id: bothText
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            text: Model.bothShort(root.also)
+            color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
+            font.family: root.bar.fontFamily
+            font.pixelSize: Style.font.caption
+          }
+
+          InfoTip {
+            anchors.verticalCenter: parent.verticalCenter
+            subject: bothText.text
+            text: Model.bothWhy(root.engine)
+          }
         }
       }
     }
