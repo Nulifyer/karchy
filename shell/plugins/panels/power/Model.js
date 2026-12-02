@@ -82,15 +82,21 @@ function batteryIcon(device, onBattery, states, rateFresh) {
   return "power.battery." + level
 }
 
-function modeLabel(device, onBattery, states, tr, rateFresh) {
+// The hero's status line, worded as Windows' battery flyout: what the battery
+// is doing, and how long until empty or full when that is known. `time` is
+// karchy-battery-status' duration, already in the person's language. While
+// the charge rate still dates from before the charger went in (rateFresh
+// false), the time to full is the old reading, so it is left out.
+function statusLine(device, onBattery, states, rateFresh, time, tr) {
   var t = typeof tr === "function" ? tr : function(key, english) { return english }
   var d = device || {}
   if (!d.isPresent) return ""
 
-  var percentage = d.isPresent ? d.percentage : 0
-  if (chargeThresholdActive(d, onBattery, states, rateFresh)) return t("power.threshold", "Charging on hold")
-  if (onBattery) return t("power.onBattery", "On battery")
-  if (!onBattery && percentage >= 1) return t("power.fullyCharged", "Fully charged")
+  var span = String(time || "").trim()
+  if (chargeThresholdActive(d, onBattery, states, rateFresh)) return t("power.threshold", "Plugged in, not charging")
+  if (onBattery) return span !== "" ? t("power.timeLeftStatus", "%1 left").replace("%1", span) : t("power.onBattery", "On battery")
+  if (d.state === states.FullyCharged || batteryFraction(d) >= 1) return t("power.fullyCharged", "Fully charged")
+  if (span !== "" && rateFresh !== false) return t("power.chargingUntilFull", "Charging, %1 until full").replace("%1", span)
   return t("power.charging", "Charging")
 }
 
@@ -124,7 +130,7 @@ if (typeof module !== "undefined") {
     batteryFraction: batteryFraction,
     chargeThresholdActive: chargeThresholdActive,
     batteryIcon: batteryIcon,
-    modeLabel: modeLabel,
+    statusLine: statusLine,
     profileLabel: profileLabel,
     localizeReading: localizeReading
   }
