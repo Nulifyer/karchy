@@ -137,7 +137,7 @@ ${tab}tid 7535: crawl_transid: waiting 49.5016s for next transid RateEstimator {
 header="extsz   datasz  point gen_min gen_max this cycle start tm_left   next cycle ETA
 ----- -------- ------ ------- ------- ---------------- ------- ----------------"
 
-summary_is "just started, no table yet" "state=starting first_pass=0 percent=0 seconds_left=-1 backlog=0 dedup_bytes=0" "TOTAL:
+summary_is "just started, no table yet" "state=starting first_pass=0 backlog=0" "TOTAL:
 ${tab}hash_extent_in=512
 ${tab}open_clear=1
 RATES:
@@ -146,7 +146,7 @@ $threads
 PROGRESS:
 [No progress estimate available]"
 
-summary_is "first pass, nothing known yet" "state=scanning first_pass=1 percent=0 seconds_left=-1 backlog=171 dedup_bytes=483774" "TOTAL:
+summary_is "first pass, nothing known yet" "state=scanning first_pass=1 backlog=171" "TOTAL:
 ${tab}addr_block=169088 addr_ms=9
 ${tab}dedup_bytes=483774 dedup_copy=786432 dedup_hit=193
 RATES:
@@ -164,7 +164,7 @@ extsz  datasz  point gen_min gen_max this cycle start tm_left   next cycle ETA
 total 13.008G        gen_now     171                  updated 2026-11-18 09:18"
 
 # The counter under RATES has the same name; only TOTAL's is the total.
-summary_is "first pass, well on" "state=scanning first_pass=1 percent=95 seconds_left=1 backlog=171 dedup_bytes=2963249" "TOTAL:
+summary_is "first pass, well on" "state=scanning first_pass=1 backlog=171" "TOTAL:
 ${tab}dedup_bytes=2963249 dedup_copy=786432 dedup_hit=193 dedup_try=193
 RATES:
 ${tab}dedup_bytes=59263.5 dedup_copy=15728
@@ -179,10 +179,9 @@ $header
  128K 636.197M 953174       0     171 2026-11-18 09:18      1s 2026-11-18 09:18
 total  13.008G        gen_now     172                  updated 2026-11-18 09:18"
 
-# Tiers of different sizes at different points: 40 GiB at 25%, 10 GiB at
-# 100% (idle), 10 GiB at 50% is (10 + 10 + 5) of 60, 41%; the longest time
-# left counts, "2w 5d".
-summary_is "first pass, tiers weighed by their data" "state=scanning first_pass=1 percent=41 seconds_left=1641600 backlog=571003 dedup_bytes=7" "TOTAL:
+# Several tiers, one of them idle: the largest backlog among those still
+# scanning counts.
+summary_is "first pass, several tiers" "state=scanning first_pass=1 backlog=571003" "TOTAL:
 ${tab}dedup_bytes=7
 PROGRESS:
 $header
@@ -191,13 +190,13 @@ $header
  128K      10G 500000       0  571003 2024-11-30 08:38  6m 31s 2024-11-30 08:45
 total      60G        gen_now  573016                  updated 2024-12-01 03:04"
 
-# A tier that is already past its first pass counts as done during one.
-summary_is "first pass, one tier already on new data" "state=scanning first_pass=1 percent=75 seconds_left=3600 backlog=171 dedup_bytes=0" "PROGRESS:
+# A tier already past its first pass doesn't end the pass of another.
+summary_is "first pass, one tier already on new data" "state=scanning first_pass=1 backlog=171" "PROGRESS:
 $header
   max       - 500000       0     171 2026-11-18 09:18      1h 2026-11-18 10:18
  128K       - 100000     171     180 2026-11-18 09:20      5m 2026-11-18 09:25"
 
-summary_is "keeping up with new data" "state=scanning first_pass=0 percent=95 seconds_left=391 backlog=1 dedup_bytes=113675" "TOTAL:
+summary_is "keeping up with new data" "state=scanning first_pass=0 backlog=1" "TOTAL:
 ${tab}dedup_bytes=113675
 PROGRESS:
 extsz  datasz  point gen_min gen_max this cycle start tm_left   next cycle ETA
@@ -207,12 +206,12 @@ extsz  datasz  point gen_min gen_max this cycle start tm_left   next cycle ETA
  128K       - 951873     131     132 2026-11-18 06:53  6m 31s 2026-11-18 09:08
 total 13.008G        gen_now     145                  updated 2026-11-18 09:02"
 
-summary_is "back after a night off: many transactions to catch up on" "state=scanning first_pass=0 percent=30 seconds_left=720 backlog=2880 dedup_bytes=0" "PROGRESS:
+summary_is "back after a night off: many transactions to catch up on" "state=scanning first_pass=0 backlog=2880" "PROGRESS:
 $header
   max   9.747G 300000    4120    7000 2026-11-18 09:18     12m 2026-11-18 09:30
  128K 636.197M 300000    4120    7000 2026-11-18 09:18      5m 2026-11-18 09:23"
 
-summary_is "everything checked" "state=idle first_pass=0 percent=100 seconds_left=-1 backlog=0 dedup_bytes=5120000" "TOTAL:
+summary_is "everything checked" "state=idle first_pass=0 backlog=0" "TOTAL:
 ${tab}dedup_bytes=5120000
 PROGRESS:
 $header
@@ -221,17 +220,17 @@ $header
  128K 636.197M 000000     171     172 2026-11-18 09:18    idle             idle
 total  13.008G        gen_now     172                  updated 2026-11-18 09:30"
 
-summary_is "a table in a form it doesn't know" "state=unknown first_pass=0 percent=0 seconds_left=-1 backlog=0 dedup_bytes=9" "TOTAL:
+summary_is "a table in a form it doesn't know" "state=unknown first_pass=0 backlog=0" "TOTAL:
 ${tab}dedup_bytes=9
 PROGRESS:
 extsz  size  where  first  last  eta
 ----- ----- ------ ------ ----- ----
   max   10G    50%      0   171  1h"
 
-summary_is "an empty file" "state=starting first_pass=0 percent=0 seconds_left=-1 backlog=0 dedup_bytes=0" ""
+summary_is "an empty file" "state=starting first_pass=0 backlog=0" ""
 
 # Nothing of a thread's note, where file names can appear, ever comes out,
-# and no line that is not a counter or a tier is taken for one.
+# and no line that is not a tier is taken for one.
 hostile="TOTAL:
 ${tab}dedup_bytes=12x dedup_bytes=-5 dedup_bytes= dedup_bytes=44
 $threads
@@ -242,7 +241,7 @@ $header
   evil     1G 999999       0     171 2026-11-18 09:18      9y 2026-11-18 10:18
   32M      1G xxxxxx       0     171 2026-11-18 09:18      9y 2026-11-18 10:18
 \$(id) ; rm -rf / 128K"
-summary_is "odd lines are skipped" "state=scanning first_pass=1 percent=50 seconds_left=3600 backlog=171 dedup_bytes=44" "$hostile"
+summary_is "odd lines are skipped" "state=scanning first_pass=1 backlog=171" "$hostile"
 got=$(printf '%s\n' "$hostile" | "$summary" 2>&1)
 if grep -Evq '^[a-z_]+=[a-z0-9-]+$' <<<"$got" || grep -q 'secret' <<<"$got"; then bad "summary printed something other than name=number lines: [$got]"; else ok "summary: only name=number lines come out"; fi
 

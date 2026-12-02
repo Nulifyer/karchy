@@ -14,9 +14,9 @@
 #                        enables and starts the service. on is refused while
 #                        the packaged default itself is "no" (karchy ships
 #                        that when a kernel release is unsafe with bees).
-#   show=bees            Print bees' progress and its deduplicated total as
-#                        the name=number lines of /usr/lib/karchy/bees-summary
-#                        (or state=stopped when bees has no status file).
+#   show=bees            Print bees' state and progress as the name=value
+#                        lines of /usr/lib/karchy/bees-summary (or
+#                        state=stopped when bees has no status file).
 #   show=health          Print each disk's SMART health as the JSON array of
 #                        /usr/lib/karchy/storage-health: asked of the disks
 #                        now, without waking one that sleeps.
@@ -29,7 +29,7 @@
 # without a password (50-karchy-storage-settings.rules); everyone else must
 # authenticate as an administrator. So assume the caller is any program in
 # that user's session, hostile ones included.
-# - What it can reach: whether bees runs, six numbers about bees, each
+# - What it can reach: whether bees runs, three values about bees, each
 #   disk's health summary (its serial, which lsblk shows everyone, a
 #   verdict, wear and temperature), and the system's snapshots by number,
 #   date and description (the pacman command or package names snap-pac gave
@@ -44,8 +44,9 @@
 #   same page.
 # - What it cannot reach: bees' status file itself, which can name the files
 #   being read. Only bees-summary reads it, and it prints fixed names with
-#   whole numbers. A file whose name holds line breaks could fake lines of
-#   that status file; the worst that does is a wrong percentage on the page.
+#   a fixed word or a whole number. A file whose name holds line breaks
+#   could fake lines of that status file; the worst that does is a wrong
+#   state on the page.
 # - Input is argv only: one argument, one of the two keys (bees, show), each
 #   with a value from a fixed list. Nothing is read from the caller's files or
 #   environment, nothing of the caller's is sourced or evaluated, and no

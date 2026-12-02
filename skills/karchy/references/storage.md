@@ -11,7 +11,7 @@ Read this before you mount or unmount storage, change `/etc/fstab`, switch backg
 - `karchy-settings-storage health` prints each disk's SMART health, wear and temperature, asked of the disks now. No password for an administrator at the computer; for anyone else it prints an empty list.
 - `karchy-settings-storage snapshots` prints the system's snapshots (snapper's, of `/`): number, kind (`single` for karchy's restore points, `pre`, `post`), date, description, `important` and snapper's `cleanup`. `karchy snapshot list` gives the restore points from it. `null` when the session may not ask without a password. Read `snapshots.md` before you act on one.
 - `karchy-settings-storage shares` prints the network shares kept at `/mnt`, each `connected`, `idle`, `unreachable` or `private` (someone else's, for them only), with who can use it (`access`: `me` or `everyone`), who kept it (`keeper`, `mine`) and whether you may change it (`manage`). It never waits on a server that is away. Prefer it to `df` or `ls /mnt/<share>`, which can block for about 30 seconds on an unreachable share.
-- `karchy-settings-storage bees` prints whether deduplication is on, running, and how far it is. Switched on but not running, it says why: `waitsForPower` (a laptop on battery; it starts again on the charger) or `failed` (it ended with an error; `karchy-settings-storage bees log` prints the end of its log). Neither set means it was stopped by hand.
+- `karchy-settings-storage bees` prints whether deduplication is on and running, and while it runs whether it is on its first pass or catching up (`state`, `firstPass`, `backlog`). Switched on but not running, it says why: `waitsForPower` (a laptop on battery; it starts again on the charger) or `failed` (it ended with an error; `karchy-settings-storage bees log` prints the end of its log). Neither set means it was stopped by hand.
 - `karchy settings storage` opens the page.
 - `karchy-drive-info <drive>` prints one drive's size, model and partitions.
 
@@ -52,7 +52,7 @@ Settings › Storage has "Cleanup recommendations": four rows with a size and a 
 
 bees deduplicates the system disk as `karchy-bees.service`, with limits set by the package: one thread, idle CPU and I/O. On a laptop it runs on AC power only.
 
-- `dedupBytes` in `karchy-settings-storage bees` is bees' own count of data it has shared since it started (`since`). It restarts with the service and never goes down, so call it an estimate of bees' work, not the space saved now.
+- How far bees' scan is and what it has shared are not on the page (D-248). `sudo cat /run/karchy-bees/status` shows bees' own progress table and counters (`dedup_bytes` under TOTAL counts since it started and never goes down, so it is an estimate of bees' work, not the space saved now). The file can name files being read: don't paste it whole.
 
 - Switch it with `karchy-settings-storage bees on|off`. No password for an administrator at the computer; a standard user is asked for an administrator's. `off` writes `ENABLED=no` to `/etc/karchy/bees.conf` and stops the service. Space already shared stays shared.
 - Do not run `systemctl enable|disable karchy-bees.service` yourself. The switch above keeps the config and the service in step.

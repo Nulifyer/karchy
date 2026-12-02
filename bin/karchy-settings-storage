@@ -39,8 +39,9 @@
 #                      2 seconds at most, so a server that is away never
 #                      holds this up.
 #   bees               JSON: background deduplication (bees) on the system
-#                      disk: whether it is on, running, and how far it is;
-#                      when it isn't running, whether it waits for the
+#                      disk: whether it is on and running, and while it
+#                      runs whether it is on its first pass or catching up
+#                      (state, firstPass, backlog); when it isn't running, whether it waits for the
 #                      charger (waitsForPower) or stopped with an error
 #                      (failed)
 #   bees on|off        Switch it, then the same JSON
@@ -441,7 +442,7 @@ bees_waits_for_power() {
 
 bees_status() {
   local available=false on=false active=false locked=false waits=false failed=false
-  local packaged override enabled since=0 stamp summary=""
+  local packaged override enabled summary=""
   packaged=$(conf_enabled "$BEES_PACKAGED_CONF")
   override=$(conf_enabled "$BEES_CONF")
   if [[ -x /usr/lib/bees/bees && -x $ROOT_HELPER && $(findmnt -no FSTYPE /) == btrfs ]]; then available=true; fi
@@ -450,8 +451,6 @@ bees_status() {
   if [[ $enabled == yes ]] && systemctl --quiet is-enabled "$BEES_UNIT" 2>/dev/null; then on=true; fi
   if systemctl --quiet is-active "$BEES_UNIT" 2>/dev/null; then
     active=true
-    stamp=$(systemctl show "$BEES_UNIT" -P ActiveEnterTimestamp 2>/dev/null || true)
-    [[ -z $stamp ]] || since=$(date -d "$stamp" +%s 2>/dev/null || echo 0)
     # Its progress is root's to read; the helper hands out the summary.
     [[ $available == false ]] || summary=$(root_read show=bees)
   elif [[ $(systemctl show "$BEES_UNIT" -P ActiveState 2>/dev/null) == failed ]]; then
@@ -462,18 +461,14 @@ bees_status() {
   fi
   jq -n -c -R --argjson available "$available" --argjson on "$on" --argjson active "$active" \
     --argjson lockedOff "$locked" --argjson waitsForPower "$waits" --argjson failed "$failed" \
-    --argjson since "$since" --arg summary "$summary" '
+    --arg summary "$summary" '
     ($summary | split("\n") | map(select(test("^[a-z_]+=[a-z0-9-]+$")) | split("=") | {key: .[0], value: .[1]}) | from_entries) as $s
     | {
         available: $available, on: $on, active: $active, lockedOff: $lockedOff, waitsForPower: $waitsForPower,
         failed: $failed,
         state: (if $active then ($s.state // "unknown") else "stopped" end),
         firstPass: ($s.first_pass == "1"),
-        percent: ($s.percent // "0" | tonumber? // 0),
-        secondsLeft: ($s.seconds_left // "-1" | tonumber? // -1),
-        backlog: ($s.backlog // "-1" | tonumber? // -1),
-        dedupBytes: ($s.dedup_bytes // "0" | tonumber? // 0),
-        since: $since
+        backlog: ($s.backlog // "-1" | tonumber? // -1)
       }'
 }
 
