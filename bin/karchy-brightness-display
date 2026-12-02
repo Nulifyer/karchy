@@ -248,7 +248,10 @@ exec {lock_fd}>"${XDG_RUNTIME_DIR:-/tmp}/karchy-brightness-display.lock"
 flock -n "$lock_fd" || exit 0
 
 if use_ddc_display; then
-  brightness="$(karchy-brightness-display-ddc "$monitor" "$step")" || exit 1
+  # Without the lock: the helper leaves a monitor-settings save running for 3
+  # seconds after it returns, and one holding the lock would drop every change
+  # made meanwhile (a slider's drag, a held key).
+  brightness="$(karchy-brightness-display-ddc "$monitor" "$step" {lock_fd}>&-)" || exit 1
   (( no_osd )) || karchy-osd -i brightness -p "$brightness"
 elif ! use_backlight_display; then
   exit 1

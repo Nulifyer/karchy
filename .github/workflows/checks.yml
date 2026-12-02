@@ -127,6 +127,8 @@ jobs:
         run: tests/kept-storage.sh
       - name: Workspace layout in Settings applies to every workspace (D-159)
         run: tests/workspace-layout-default.sh
+      - name: Every brightness change reaches a DDC monitor, also during a drag
+        run: tests/brightness-ddc.sh
 
   installer:
     runs-on: ubuntu-latest
