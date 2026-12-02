@@ -144,15 +144,30 @@ Panel {
     function show() { root.open() }
     function hide() { root.close() }
     function toggle() { if (root.shown) root.toggle() }
-    // An engine was added or removed: start watching afresh.
-    function refresh() {
-      root.watchBackoff = 5000
-      watchRestart.stop()
-      if (watchProc.running) {
-        root.watchRestartNow = true
-        watchProc.running = false
-      }
-      root.refresh()
+    // An engine was added or removed: every bar starts watching afresh.
+    function refresh() { root.rewatchAll() }
+  }
+
+  // Start watching afresh, as after an engine was added or removed.
+  function rewatch() {
+    watchBackoff = 5000
+    watchRestart.stop()
+    if (watchProc.running) {
+      watchRestartNow = true
+      watchProc.running = false
+    }
+    refresh()
+  }
+
+  // Each monitor's bar has its own instance, with its own watcher, but the IPC
+  // target reaches only one of them: hand the refresh on to all, as the VMs
+  // widget does. Otherwise a bar that found no engine when the shell started
+  // stays hidden after the Podman feature is set up.
+  function rewatchAll() {
+    var items = bar && typeof bar.moduleWidgets === "function" ? bar.moduleWidgets(moduleName) : [root]
+    if (items.length === 0) items = [root]
+    for (var i = 0; i < items.length; i++) {
+      if (items[i] && typeof items[i].rewatch === "function") items[i].rewatch()
     }
   }
 
