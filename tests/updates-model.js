@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, quiet: quiet, count: count, channelOptions: channelOptions }")()
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, quiet: quiet, count: count, channelOptions: channelOptions, versionColumns: versionColumns }")()
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -125,4 +125,16 @@ assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "rc"), ["stable",
 assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "nightly"), ["stable", "nightly"])
 assert.deepStrictEqual(M.channelOptions([], "rc"), ["rc"])
 assert.deepStrictEqual(M.channelOptions([], ""), [])
+// A list's version columns: its widest old and new version as shown (one
+// character a unit here), "new" for a new package, a dev build's stamp left
+// out, rows with a detail skipped; a restart anywhere gives the list its
+// Restart column.
+const measure = text => text.length
+assert.deepStrictEqual(M.versionColumns([
+  { old: "0.1.0rc13.r12.g29ad7a5-1", new: "0.1.0rc14-1", restart: false },
+  { old: "7.3.4-1", new: "7.3.5-1", restart: true },
+  { old: "", new: "1.0.0.l1795668702-1" }], measure), { old: 24, next: 11, restart: true })
+assert.deepStrictEqual(M.versionColumns([{ name: "a", old: "", next: "", detail: "Removed" },
+  { old: "1-1", next: "2-1", detail: "" }], measure), { old: 3, next: 3, restart: false })
+assert.deepStrictEqual(M.versionColumns([], measure), { old: 0, next: 0, restart: false })
 console.log("updates model ok")

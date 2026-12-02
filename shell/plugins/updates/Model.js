@@ -144,6 +144,24 @@ function versionPair(oldVersion, newVersion) {
   return { old: a, next: b, tails: false }
 }
 
+// The version columns of one list, so its arrows and Restart notes line up
+// from row to row: the width of its widest old version ("new" for a package
+// that is new) and widest new one, by `measure` (the text's width in the
+// row's font), and whether any row needs a restart. Rows are a plan's
+// changes ({ old, new, restart }) or an update's packages ({ old, next,
+// detail }); a row with a detail has no versions.
+function versionColumns(rows, measure) {
+  var columns = { old: 0, next: 0, restart: false }
+  ;(rows || []).forEach(function(row) {
+    if (!row || row.detail) return
+    var pair = versionPair(row.old, row.new !== undefined ? row.new : row.next)
+    columns.old = Math.max(columns.old, Math.ceil(measure(pair.old !== "" ? pair.old : "new")))
+    columns.next = Math.max(columns.next, Math.ceil(measure(pair.next)))
+    if (row.restart === true) columns.restart = true
+  })
+  return columns
+}
+
 // `karchy-update --status` and $XDG_RUNTIME_DIR/karchy/update.json: the
 // update running now, or the last one's result (bin/karchy-update).
 // { state: running|done|failed|cancelled|stopped|none, step, message,

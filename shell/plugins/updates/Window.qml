@@ -81,6 +81,12 @@ Item {
   readonly property var appChanges: Model.apps(plan)
   readonly property var systemChanges: Model.system(plan)
   readonly property var aurChanges: Model.ofKind(plan, "aur")
+  // Each list's version columns; System's from all its rows, so Show all
+  // doesn't move them.
+  readonly property var karchyColumns: versionColumns(karchyChanges)
+  readonly property var appColumns: versionColumns(appChanges)
+  readonly property var systemColumns: versionColumns(systemChanges)
+  readonly property var aurColumns: versionColumns(aurChanges)
   readonly property var retiredRemove: Model.retired(plan, "remove")
   readonly property var retiredKeep: Model.retired(plan, "keep")
   readonly property var held: Model.held(plan)
@@ -285,86 +291,98 @@ Item {
   }
 
   // One row of a list: the name (and, quieter, the package behind a friendly
-  // name), then old → new (or `detail`, such as a news post's date), and a
-  // restart note.
+  // name), then old → new (or `detail`, such as a news post's date) and a
+  // restart note. The versions stand in the list's columns (`columns`, from
+  // root.versionColumns), so a list's arrows and Restart notes line up as a
+  // table's columns do.
   component ChangeRow: RowLayout {
+    id: row
     property string name: ""
     property string secondary: ""
     property string oldVersion: ""
     property string newVersion: ""
     property string detail: ""
     property bool restart: false
+    // The list's columns ({ old, next, restart }); without them the row
+    // sizes its own.
+    property var columns: null
+    // How far the list stands in from the page's edge (an update's packages
+    // in the history).
+    property real inset: 0
     // The page's width (`page` below), from the window: the columns are
     // sized from it and not from the row's own width, which the layout sets
     // from those very sizes ("recursive rearrange" in the log).
-    readonly property real room: Math.max(0, Math.min(Window.width - root.pagePadding * 2, Style.spacing.pageMaxWidth))
+    readonly property real room: Math.max(0, Math.min(Window.width - root.pagePadding * 2, Style.spacing.pageMaxWidth) - inset)
     // Too narrow for a pair of versions beside the name: the new one stays.
     readonly property bool compact: room < Style.spacing.formWide
+    readonly property bool hasVersions: detail === ""
+    readonly property var pair: Model.versionPair(oldVersion, newVersion)
+    // A column is as wide as the list's widest version, up to a share of the
+    // row: a longer one (a nightly build's, glibc's) is cut in the middle
+    // rather than pushing the list's columns to the left.
+    readonly property real cap: compact ? Math.round(room * 0.4) : Math.max(Style.space(96), Math.round(room * 0.28))
+    readonly property real oldColumn: Math.min(columns ? columns.old : Math.ceil(oldText.implicitWidth), cap)
+    readonly property real newColumn: Math.min(columns ? columns.next : Math.ceil(newText.implicitWidth), cap)
+    readonly property real restartColumn: (columns ? columns.restart : restart) ? Math.ceil(restartMetrics.advanceWidth) : 0
+    // What the row's end takes; the name has the rest.
+    readonly property real tail: (restartColumn > 0 ? restartColumn + spacing : 0)
+      + (!hasVersions ? Math.ceil(detailText.implicitWidth)
+        : compact ? newColumn
+        : oldColumn + arrow.implicitWidth + newColumn + 2 * versions.spacing)
     Layout.fillWidth: true
     spacing: Style.spacing.lg
     Text {
       id: nameText
-      text: parent.name
+      text: row.name
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       elide: Text.ElideRight
-      // Long names (a news title) give way before the version column does;
-      // beside a pair of versions the name keeps what they leave.
-      // In a narrow row the name has what the rest leaves, and gives way first.
-      Layout.fillWidth: parent.compact
-      Layout.maximumWidth: parent.compact ? Number.POSITIVE_INFINITY : Math.round(parent.room * (parent.detail !== "" ? 0.65 : 0.36))
+      Layout.maximumWidth: Math.max(0, row.room - row.tail - row.spacing)
     }
+    // Gives way first: it has what the name leaves.
     Text {
-      visible: parent.secondary !== "" && !parent.compact
-      text: parent.secondary
+      visible: row.secondary !== "" && !row.compact
+      text: row.secondary
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       elide: Text.ElideRight
+      Layout.maximumWidth: Math.max(0, row.room - row.tail - Math.ceil(nameText.implicitWidth) - 3 * row.spacing)
     }
-    Item { visible: !parent.compact; Layout.fillWidth: true }
-    Text {
-      visible: parent.restart
-      text: "Restart"
-      color: Commons.Color.status.warning
-      font.family: Style.font.family
-      font.pixelSize: Style.font.caption
-      font.bold: true
-    }
+    Item { Layout.fillWidth: true }
     // A news post's date, or anything else that isn't a pair of versions.
     Text {
-      visible: parent.detail !== ""
-      text: parent.detail
+      id: detailText
+      visible: !row.hasVersions
+      text: row.detail
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       font.features: { "tnum": 1 }
     }
-    // Old and new are two texts, each cut at its own end: one text elided in
-    // the middle ran a long version's tail into the next one's head, and the
-    // arrow between them was the part that went.
+    // Old and new are two texts, each cut on its own: one text elided in the
+    // middle ran a long version's tail into the next one's head, and the
+    // arrow between them was the part that went. The old one stands against
+    // the arrow and the new one follows it, so the arrows form a column.
     RowLayout {
       id: versions
-      visible: parent.detail === ""
+      visible: row.hasVersions
       spacing: Style.spacing.md
-      readonly property var pair: Model.versionPair(parent.oldVersion, parent.newVersion)
-      // Room for a nightly version (0.1.0rc5.r149.g8e001de-1) in each column.
-      readonly property real column: parent.compact ? Math.round(parent.room * 0.4)
-        : Math.max(Style.space(96), Math.round((parent.room * 0.6 - arrow.implicitWidth) / 2 - spacing))
       Text {
-        visible: !versions.parent.compact
-        text: versions.pair.old !== "" ? versions.pair.old : "new"
+        id: oldText
+        visible: !row.compact
+        text: row.pair.old !== "" ? row.pair.old : "new"
         color: Commons.Color.textSecondary
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        font.features: { "tnum": 1 }
-        Layout.maximumWidth: versions.column
-        elide: versions.pair.tails ? Text.ElideLeft : Text.ElideRight
+        font: versionMetrics.font
+        horizontalAlignment: Text.AlignRight
+        Layout.preferredWidth: row.oldColumn
+        // Where only a dev build's stamp differs, the end is what differs.
+        elide: row.pair.tails ? Text.ElideLeft : Text.ElideMiddle
       }
       Text {
         id: arrow
-        visible: !versions.parent.compact
+        visible: !row.compact
         textFormat: Text.PlainText
         text: Icons.glyph("ui.arrow.right")
         color: Commons.Color.textSecondary
@@ -372,15 +390,46 @@ Item {
         font.pixelSize: Style.font.iconSmall
       }
       Text {
-        text: versions.pair.next
+        id: newText
+        text: row.pair.next
         color: Commons.Color.foreground
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-        font.features: { "tnum": 1 }
-        Layout.maximumWidth: versions.column
-        elide: versions.pair.tails ? Text.ElideLeft : Text.ElideRight
+        font: versionMetrics.font
+        Layout.preferredWidth: row.newColumn
+        elide: row.pair.tails ? Text.ElideLeft : Text.ElideMiddle
       }
     }
+    // The list's Restart column, last, as a table's status column: on every
+    // row of a list that has one, so the versions before it line up.
+    Text {
+      visible: row.restartColumn > 0
+      Layout.preferredWidth: row.restartColumn
+      text: row.restart ? "Restart" : ""
+      color: Commons.Color.status.warning
+      font: restartMetrics.font
+    }
+  }
+
+  // The versions' font, which measures a list's columns, and the Restart
+  // note's.
+  FontMetrics {
+    id: versionMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    font.features: { "tnum": 1 }
+  }
+  TextMetrics {
+    id: restartMetrics
+    text: "Restart"
+    font.family: Style.font.family
+    font.pixelSize: Style.font.caption
+    font.bold: true
+  }
+  // A list's version columns (Model.versionColumns), measured in the
+  // versions' font.
+  function versionColumns(rows) {
+    // Read here, so a new font measures again.
+    var font = versionMetrics.font
+    return Model.versionColumns(rows, function(text) { return versionMetrics.advanceWidth(text) })
   }
 
   // The shell brings the window to the front by this title when it is asked
@@ -600,6 +649,7 @@ Item {
                 name: modelData.name
                 oldVersion: modelData.old
                 newVersion: modelData.new
+                columns: root.karchyColumns
               }
             }
           }
@@ -615,6 +665,7 @@ Item {
                 name: modelData.app
                 oldVersion: modelData.old
                 newVersion: modelData.new
+                columns: root.appColumns
               }
             }
           }
@@ -640,6 +691,7 @@ Item {
                 oldVersion: modelData.old
                 newVersion: modelData.new
                 restart: modelData.restart
+                columns: root.systemColumns
               }
             }
           }
@@ -656,6 +708,7 @@ Item {
                 name: modelData.name
                 oldVersion: modelData.old
                 newVersion: modelData.new
+                columns: root.aurColumns
               }
             }
           }
@@ -706,6 +759,9 @@ Item {
                 required property var modelData
                 readonly property bool open: root.historyOpen === modelData.time
                 readonly property string goBack: Model.goBackState(modelData)
+                // Its packages and their columns, read when it opens.
+                readonly property var packages: open ? Model.historyPackages(modelData) : []
+                readonly property var columns: root.versionColumns(packages)
                 Layout.fillWidth: true
                 spacing: Style.spacing.md
 
@@ -775,13 +831,15 @@ Item {
                   }
 
                   Repeater {
-                    model: entry.open ? Model.historyPackages(entry.modelData) : []
+                    model: entry.packages
                     delegate: ChangeRow {
                       required property var modelData
                       name: modelData.name
                       oldVersion: modelData.old
                       newVersion: modelData.next
                       detail: modelData.detail
+                      columns: entry.columns
+                      inset: Style.spacing.xxl
                     }
                   }
                 }
