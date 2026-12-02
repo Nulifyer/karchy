@@ -738,7 +738,8 @@ Item {
             }
             Text {
               Layout.fillWidth: true
-              text: root.countsText
+              visible: root.statusFailed
+              text: "What is installed couldn't be read."
               color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
@@ -953,7 +954,7 @@ Item {
           text: (root.searching ? (root.searchIn === "all" ? "All results" : "Results in " + Model.categoryName(root.catalog, root.searchIn))
             : Model.categoryName(root.catalog, root.category))
             + " · " + (root.searching ? root.results.length
-              : root.category === "popular" ? Model.plural(root.results.filter(function(r) { return !r.app.link }).length, "app", "apps") + " of " + root.apps.length
+              : root.category === "popular" ? Model.plural(root.results.filter(function(r) { return !r.app.link }).length, "app", "apps")
               : root.results.length)
         }
 
@@ -1417,7 +1418,7 @@ Item {
 
           Text {
             Layout.fillWidth: true
-            visible: !fontSample.shown
+            visible: !fontSample.shown && text !== ""
             textFormat: Text.PlainText
             text: row.app.description || ""
             color: Commons.Color.textSecondary
@@ -1473,6 +1474,7 @@ Item {
           // The keyboard rests here while the list is walked: Space picks
           // the row and Enter presses this (see `spacePicks`).
           readonly property bool standsForRow: true
+          Layout.minimumWidth: Style.space(80)
           visible: row.isLink || !row.installedHere || row.hasWindow || row.running || row.needsSetup
           focusable: row.current
           bordered: true
@@ -1577,17 +1579,17 @@ Item {
     readonly property string size: info === "loading" ? "Reading…"
       : Model.sizeText(info, app.source === "aur", !!app.multilib && !root.multilibOn)
     readonly property var rows: {
-      var out = [{ label: installedHere ? "Installed" : "Installs", value: Model.installsText(app, info) }]
+      var out = [{ label: "Packages", value: Model.installsText(app, info) }]
       if (!app.feature && size !== "") out.push({ label: "Size", value: size })
       if (!app.feature) out = out.concat(Model.aboutRows(info))
-      out.push({ label: "Setup", value: setup.length > 0 ? setup.join(" ") : "Nothing else to set up." })
+      if (setup.length > 0) out.push({ label: "Setup", value: setup.join(" ") })
       var access = Model.accessText(app, need)
       if (access !== "") out.push({ label: "For you", value: access })
       if (app.setup && app.setup.note) out.push({ label: "Note", value: app.setup.note })
       // The apps karchy ships (D-71): removable like any other, except the
       // few karchy itself needs.
-      if (app.required) out.push({ label: "Comes with karchy", value: "It can't be removed: " + app.required + "." })
-      else if (app.default) out.push({ label: "Comes with karchy", value: "You can remove it, and install it again here later." })
+      if (app.required) out.push({ label: "Comes with karchy", value: "Yes; it can't be removed: " + app.required + "." })
+      else if (app.default) out.push({ label: "Comes with karchy", value: "Yes" })
       return out
     }
 
@@ -1628,6 +1630,7 @@ Item {
     Button {
       id: removeButton
       Layout.alignment: Qt.AlignRight
+      Layout.minimumWidth: Style.space(80)
       visible: detailsView.installedHere && !detailsView.app.required
       focusable: true
       variant: "destructive"

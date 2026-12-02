@@ -117,7 +117,7 @@ function popularRows(catalog, apps) {
       out.push({ app: shown[i], positions: [], section: cats[c].name, total: own.length })
     if (shown.length < own.length)
       out.push({ app: linkApp("more", cats[c].id, "", "Show all " + own.length,
-        "Everything in " + cats[c].name + ", by what it is for", "", cats[c].id),
+        "", "", cats[c].id),
         positions: [], section: cats[c].name, total: own.length })
   }
   return out
@@ -520,7 +520,7 @@ function selectionText(count, inTerminal, applying, verb, lastRun, names, awaiti
   }
   if (count === 0) return lastRun || ""
   var text = plural(count, "app", "apps") + " picked."
-  if (inTerminal > 0) text += " " + (inTerminal === 1 ? "One" : inTerminal) + " of them " + (inTerminal === 1 ? "opens" : "open") + " in a terminal after the rest, to show the AUR's build files or karchy's setup."
+  if (inTerminal > 0) text += " " + inTerminal + " " + (inTerminal === 1 ? "opens" : "open") + " in a terminal."
   return text
 }
 

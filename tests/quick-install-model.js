@@ -12,6 +12,8 @@ eq(M.selectionText(0, 0, true, "remove", "", [], false), "Removing…")
 // No run: the picked apps, else the last run's result.
 eq(M.selectionText(0, 0, false, "install", "Ncdu installed.", [], false), "Ncdu installed.")
 eq(M.selectionText(1, 0, false, "install", "", [], false), "1 app picked.")
+eq(M.selectionText(3, 1, false, "install", "", [], false), "3 apps picked. 1 opens in a terminal.")
+eq(M.selectionText(3, 2, false, "install", "", [], false), "3 apps picked. 2 open in a terminal.")
 
 // "Set up for me" (D-204): an installed app's groups, Podman's ID ranges and
 // its user services are each person's.
