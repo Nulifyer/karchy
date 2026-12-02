@@ -20,6 +20,16 @@ file="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/monitor-workspaces"
 [[ -f $file ]] || exit 0
 
 name=$(awk -F'\t' '$1 == 0 && $2 != "" { print $2; exit }' "$file")
+
+# While the main display is unplugged, another stands in for it, as
+# monitor-workspaces.lua's main_monitor() picks it: a laptop's own panel, else
+# the monitor Hyprland found first.
+if [[ -z $name ]]; then
+  name=$(hyprctl monitors -j 2>/dev/null | jq -r '
+    [.[] | select(.mirrorOf == "none")]
+    | sort_by((if (.name | test("^(eDP|LVDS|DSI)-")) then 0 else 1 end), .id)
+    | .[0].name // ""')
+fi
 [[ -n $name ]] || exit 0
 
 xrandr --output "$name" --primary
