@@ -527,7 +527,7 @@ ColumnLayout {
 
         // What the monitor's colors are taken to be, so apps' colors come out
         // right on it. A wide-gamut monitor shows them true with its own.
-        SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
+        SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop }
         ColumnLayout {
           Layout.fillWidth: true
           spacing: Style.spacing.sm
@@ -577,7 +577,7 @@ ColumnLayout {
 
         // 10-bit color: smoother gradients, if the monitor, its cable and the
         // GPU all take it. A change can blank the screen, so it asks to be kept.
-        SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.space(8) }
+        SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop }
         ColumnLayout {
           spacing: Style.spacing.sm
           ButtonGroup {
@@ -724,21 +724,20 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Night light" }
-      ToggleSwitch {
-        flush: true
+      // SettingRows, so the switches stay beside their labels on a narrow page.
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Night light"
         checked: root.night.on
         busy: root.nightActing === "power"
-        accessibleName: "Night light"
         onToggled: root.setNight([root.night.on ? "off" : "on"])
       }
 
-      SettingsLabel { text: "On a schedule" }
-      ToggleSwitch {
-        flush: true
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "On a schedule"
         checked: root.night.schedule
         busy: root.nightActing === "schedule"
-        accessibleName: "Night light on a schedule"
         onToggled: root.setNight(["set", "schedule", root.night.schedule ? "off" : "on"])
       }
 
