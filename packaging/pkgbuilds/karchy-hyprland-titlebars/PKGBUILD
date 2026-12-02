@@ -21,10 +21,10 @@
 # karchy:version-cmd=sed -n 's/^pkgver=//p' packaging/pkgbuilds/karchy-hyprland-titlebars/PKGBUILD
 
 pkgname=karchy-hyprland-titlebars
-_upstream=0.4.0
+_upstream=0.7.2
 _hyprland_min=0.57
 _hyprland_below=0.58
-pkgver=0.4.0.karchy4
+pkgver=0.7.2.karchy1
 pkgrel=1
 pkgdesc="Window titlebars for karchy's floating workspaces (Omarchy's hyprbars fork), built for the installed Hyprland"
 arch=('x86_64')
@@ -44,17 +44,19 @@ source=("omarchy-hyprland-titlebars-$_upstream.tar.gz::https://github.com/omacom
         'titlebars-build'
         'karchy-hyprland-titlebars.hook'
         'karchy-hyprland-titlebars-remove.hook')
-sha256sums=('275cef436530b3cd2e665b199d8df142e78fde4c00067d99676068e2c6f40e69'
+sha256sums=('2b91af42819c884a221a9df7d5c012bb5d1da1b38f1c90161f47e398200497bb'
             'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
             'SKIP')
 
-# karchy.patch (D-210, D-217): the caption buttons drawn as shapes, and no bar on a
-# window that draws its own title bar, its own minimize and maximize requests
-# acted on. It reads what a client asked for through libwayland's protocol
-# logger and public API, not Hyprland's private members (clientDecoration.cpp).
+# karchy.patch (D-210, D-217, D-230): no bar on a window that draws its own
+# title bar, its own minimize and maximize requests acted on, and the restore
+# shape on Maximize while a window is maximized (upstream draws the other
+# button shapes since 0.7.2). It reads what a client asked for through
+# libwayland's protocol logger and public API, not Hyprland's private members
+# (clientDecoration.cpp), and answers upstream's no_bar = "csd" the same way.
 # docs/maintenance.md has the row.
 prepare() {
   patch -d "omarchy-hyprland-titlebars-$_upstream" -p1 <karchy.patch

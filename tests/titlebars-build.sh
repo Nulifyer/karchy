@@ -68,7 +68,7 @@ APICALL EXPORT const char* __hyprland_api_get_client_hash() {
 }
 EOF
 }
-installed() { printf '%s\n' "hyprland $1" "hyprutils 0.14.4-1" "karchy-hyprland-titlebars ${2:-0.4.0.karchy4-1}" >"$tmp/installed"; }
+installed() { printf '%s\n' "hyprland $1" "hyprutils 0.14.4-1" "karchy-hyprland-titlebars ${2:-0.7.2.karchy1-1}" >"$tmp/installed"; }
 
 dest=$tmp/dest
 export KARCHY_TITLEBARS_SHARE=$tmp/share KARCHY_TITLEBARS_LIB=$tmp/lib KARCHY_TITLEBARS_DEST=$dest \
@@ -97,14 +97,14 @@ check "nothing changed" "$(build)" "Window titlebars: already built for Hyprland
 check "same plugin" "$(cat "$dest/titlebars.so")" "$first"
 
 # 3. A new plugin package: built again.
-installed 0.57.2-2 0.4.0.karchy5-1
+installed 0.57.2-2 0.7.2.karchy2-1
 build >/dev/null
 check "rebuilt for a new package" "$([[ $(cat "$dest/titlebars.so") != "$first" ]] && echo yes)" "yes"
 check "--force builds anyway" "$(build --force | tail -n 1 | cut -d' ' -f3-4)" "built for"
 
 # 4. A Hyprland rebuild that fails to compile, same ABI string: the plugin
 # stays, the transaction isn't failed, the log says why.
-installed 0.57.2-3 0.4.0.karchy5-1
+installed 0.57.2-3 0.7.2.karchy2-1
 kept=$(cat "$dest/titlebars.so")
 out=$(COMPILE=$bad_compile build); status=$?
 check "failure exits 0" "$status" "0"
@@ -118,7 +118,7 @@ check "a failure is tried again" "$(build | tail -n 1 | cut -d' ' -f3-4)" "built
 
 # 5. Fails against a Hyprland with another ABI string: the old plugin goes.
 headers 0.15.0
-installed 0.57.2-4 0.4.0.karchy5-1
+installed 0.57.2-4 0.7.2.karchy2-1
 COMPILE=$bad_compile build >/dev/null
 check "new ABI: plugin removed" "$([[ -e $dest/titlebars.so || -e $dest/hyprland-abi ]] && echo there || echo gone)" "gone"
 check "new ABI: state failed" "$(state)" "failed"
