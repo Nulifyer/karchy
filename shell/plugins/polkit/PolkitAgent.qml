@@ -372,7 +372,9 @@ Item {
           spacing: Style.spacing.xl
 
           // What the password approves, whole: a long request wraps instead
-          // of losing its middle. Under it, whose password it is.
+          // of losing its middle. Under it, what to do when that isn't
+          // typing a password: choose an administrator, or touch the reader.
+          // Whose password it is, the field's placeholder says.
           ColumnLayout {
             Layout.fillWidth: true
             spacing: Style.spacing.xxs
@@ -396,8 +398,7 @@ Item {
               textFormat: Text.PlainText
               Layout.fillWidth: true
               text: root.choosing ? I18n.t("polkit.chooseAdministrator")
-                : root.fingerprintMode ? I18n.t("polkit.touchFingerprint")
-                : root.currentIdentity !== "" ? I18n.t("polkit.passwordFor").arg(root.currentIdentity) : ""
+                : root.fingerprintMode ? I18n.t("polkit.touchFingerprint") : ""
               color: Commons.Color.secondaryText(root.foreground, root.background)
               font.family: root.fontFamily
               font.pixelSize: Style.font.body
