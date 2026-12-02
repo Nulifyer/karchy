@@ -161,12 +161,14 @@ ColumnLayout {
   }
 
   // ---- open ----
+  // In the page's label and control columns, as Network's saved networks.
   ColumnLayout {
     visible: root.open && root.canOpen
     Layout.fillWidth: true
-    Layout.leftMargin: Style.spacing.xxl
+    Layout.topMargin: Style.spacing.sm
     Layout.bottomMargin: Style.spacing.lg
-    spacing: Style.spacing.xxl
+    // The form's row pitch, as every page has it.
+    spacing: Style.spacing.md
 
     InlineMessage {
       kind: "error"
@@ -178,7 +180,7 @@ ColumnLayout {
     GridLayout {
       visible: root.canChange
       Layout.fillWidth: true
-      columns: root.wide ? 4 : 2
+      columns: root.wide ? 3 : 2
       columnSpacing: Style.spacing.xxl
       rowSpacing: 0
 
@@ -203,7 +205,6 @@ ColumnLayout {
         busy: !!root.page && root.page.busy("name:" + root.user.name)
         onClicked: root.saveName()
       }
-      Item { visible: root.wide; Layout.fillWidth: true; implicitHeight: 1 }
     }
 
     SettingRow {

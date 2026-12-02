@@ -192,10 +192,13 @@ ColumnLayout {
   }
 
   // ---- open: everything about this network ----
+  // In the page's label and control columns, so its rows line up with the
+  // rest of the page; set off from the next network by a gap.
   ColumnLayout {
     visible: root.open
     Layout.fillWidth: true
-    Layout.leftMargin: Style.spacing.xxl
+    Layout.topMargin: Style.spacing.sm
+    Layout.bottomMargin: Style.spacing.lg
     spacing: Style.spacing.md
 
     // A change that failed says why here; IP settings say it beside their
