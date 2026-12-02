@@ -26,6 +26,17 @@ function bothNote(engine, also) {
     + engineName(engine) + " when it has both, because " + engineName(engine) + " needs no service running."
 }
 
+// The same in two parts, for a line with an (i): what is so, then the
+// reason behind the (i). "" with one engine.
+function bothShort(also) {
+  return also ? engineName(also) + " is installed too" : ""
+}
+function bothReason(engine, also) {
+  if (!also) return ""
+  return "Its containers aren't listed here. Containers uses " + engineName(engine)
+    + " when it has both, because " + engineName(engine) + " needs no service running."
+}
+
 function parse(text, fallback) {
   try {
     var value = JSON.parse(text)

@@ -20,6 +20,9 @@ CursorSurface {
   // The action under way ("Stopping…"), or "".
   property string busyText: ""
   property bool showOpen: true
+  // The status alone, for a list beside the container's page (the window's
+  // sidebar), where the page shows its image and ports.
+  property bool brief: false
   property int actionCursor: -1
   property color surface: Commons.Color.popups.background
   property string fontFamily: Style.font.family
@@ -33,6 +36,9 @@ CursorSurface {
   readonly property bool isRunning: Model.isRunning(container)
   readonly property bool openShown: showOpen && isRunning && !!container && container.ports && container.ports.length > 0
   readonly property string role: Model.statusRole(container)
+  readonly property string statusText: !container ? ""
+    : brief ? (busyText || container.status || container.state)
+    : Model.statusLine(container, busyText)
   readonly property color statusColor: role === "success" ? Commons.Color.status.success
     : role === "warning" ? Commons.Color.status.warning
     : Commons.Color.secondaryText(foreground, surface)
@@ -42,7 +48,7 @@ CursorSurface {
   implicitWidth: Style.space(240)
 
   Accessible.role: Accessible.ListItem
-  Accessible.name: container ? container.name + ", " + Model.statusLine(container, busyText) : ""
+  Accessible.name: container ? container.name + ", " + statusText : ""
 
   // The pointer is over the row (a window highlights hover from this; a panel
   // moves its cursor on pointerEntered instead).
@@ -98,7 +104,7 @@ CursorSurface {
       }
       Text {
         textFormat: Text.PlainText
-        text: Model.statusLine(row.container, row.busyText)
+        text: row.statusText
         color: row.busyText !== "" ? Commons.Color.status.warning : Commons.Color.secondaryText(row.foreground, row.surface)
         font.family: row.fontFamily
         font.pixelSize: Style.font.caption

@@ -89,7 +89,8 @@ Item {
   // Under the window's name, in the sidebar and at the top of its pane. No
   // count from an engine that didn't answer.
   readonly property string engineLine: root.engine === "" ? ""
-    : root.engineError !== "" ? root.engine : root.runningCount + " running · " + root.engine
+    : root.engineError !== "" ? Model.engineName(root.engine)
+    : root.runningCount + " running · " + Model.engineName(root.engine)
   readonly property var rows: Model.sorted(containers)
   readonly property var listRows: Model.filtered(rows, filter)
   readonly property var current: section === "container" ? Model.find(containers, selectedId) : null
@@ -409,16 +410,27 @@ Item {
               font.pixelSize: Style.font.bodySmall
               elide: Text.ElideRight
             }
-            // Both engines: which one this is, and why.
-            Text {
-              visible: text !== ""
+            // Both engines: which one this is, and why behind the (i).
+            RowLayout {
+              visible: root.also !== ""
               Layout.fillWidth: true
               Layout.topMargin: Style.spacing.xs
-              text: Model.bothNote(root.engine, root.also)
-              wrapMode: Text.Wrap
-              color: Commons.Color.textSecondary
-              font.family: Style.font.family
-              font.pixelSize: Style.font.caption
+              spacing: Style.spacing.sm
+              Text {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                text: Model.bothShort(root.also)
+                elide: Text.ElideRight
+                color: Commons.Color.textSecondary
+                font.family: Style.font.family
+                font.pixelSize: Style.font.caption
+              }
+              InfoTip {
+                Layout.alignment: Qt.AlignVCenter
+                subject: Model.bothShort(root.also)
+                text: Model.bothReason(root.engine, root.also)
+              }
+              Item { Layout.fillWidth: true }
             }
           }
 
@@ -478,6 +490,7 @@ Item {
                     container: modelData
                     busyText: root.busy[modelData.id] || ""
                     showOpen: false
+                    brief: true
                     current: root.section === "container" && root.selectedId === modelData.id
                     hasCursor: pointerOver || (containerList.activeFocus && current)
                     foreground: Commons.Color.foreground
@@ -701,12 +714,12 @@ Item {
         title: "Overview"
         KeyValueGrid {
           Layout.fillWidth: true
-          rows: [
-            { label: "Image", value: Model.shortImage(page.c.image) },
-            { label: "Compose project", value: page.c.project ? page.c.project + (page.c.service ? " · " + page.c.service : "") : "None" },
-            { label: "Created", value: Model.ago(page.c.created, root.now) },
-            { label: "ID", value: String(page.c.id || "").slice(0, 12) }
-          ]
+          rows: [{ label: "Image", value: Model.shortImage(page.c.image) }]
+            .concat(page.c.project ? [{ label: "Compose project", value: page.c.project + (page.c.service ? " · " + page.c.service : "") }] : [])
+            .concat([
+              { label: "Created", value: Model.ago(page.c.created, root.now) },
+              { label: "ID", value: String(page.c.id || "").slice(0, 12) }
+            ])
         }
       }
 
@@ -736,10 +749,11 @@ Item {
       Section {
         id: logsCard
         title: "Logs"
-        subtitle: "The last 300 lines" + (root.logsFollow ? ", read again every few seconds." : ".")
+        info: "The last 300 lines. While Follow is on, they are read again every few seconds."
         trailing: [
           Button {
             focusable: true
+            bordered: true
             iconText: Icons.glyph("ui.arrow.down")
             text: "Follow"
             selected: root.logsFollow
@@ -803,7 +817,7 @@ Item {
         title: "Can't be undone"
         DangerRow {
           title: "Remove this container"
-          description: "Deletes the container and what it wrote outside its volumes. Its image and named volumes are kept."
+          description: "Its image and named volumes are kept."
             + (page.running ? " Stop it first." : "")
           actionText: "Remove…"
           actionBusy: page.busyText === Model.busyLabel(["remove"])
@@ -925,10 +939,10 @@ Item {
           required property var modelData
           readonly property string busyAction: root.busy[modelData.id] || ""
           readonly property bool used: modelData.containers > 0
-          title: Model.shortImage(modelData.name) + (modelData.tags > 1 ? "  +" + (modelData.tags - 1) + " tags" : "")
+          title: Model.shortImage(modelData.name) + (modelData.tags > 1 ? "  +" + (modelData.tags - 1) + (modelData.tags === 2 ? " tag" : " tags") : "")
           subtitle: busyAction !== "" ? busyAction : [
             modelData.size, Model.ago(modelData.created, root.now),
-            used ? "used by " + modelData.containers + " container" + (modelData.containers === 1 ? "" : "s") + ", so it can't be removed" : "unused"
+            used ? "In use" : "Unused"
           ].filter(function(s) { return s }).join(" · ")
           trailing: Button {
             focusable: true
