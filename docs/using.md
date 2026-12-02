@@ -114,6 +114,11 @@ Open the Updates window (menu › Updates, or the bar's update icon) and press *
 
 While an update or an install from Quick install runs, Restart, Shut down, Sign out, Sleep and Hibernate ask first: when it's done, now anyway, or cancel.
 
+karchy says so when its own updates stop reaching the computer, so a computer left alone never falls behind unnoticed. Each is a notification once and a note in the Updates window until it ends:
+
+- **"karchy's updates have stopped arriving"**: your channel has published nothing for 14 days. Updates from Arch keep arriving; karchy's own resume once the channel publishes again. **Open build status** shows karchy's builds on GitHub.
+- **"Hyprland's update is held back"**: the update has kept Hyprland back for 3 days or more, because karchy's window titlebars don't support the new Hyprland series. It names the packages and since when. Everything else keeps updating, and the first update after karchy's titlebars support the new series takes Hyprland too; there is nothing to do on the computer.
+
 The Updates window keeps an **Update history**: each past update with its date, its packages and the karchy release before and after. If an update breaks something, open that update there and press **Go back…** while its restore point is still kept: it restarts the computer and tells you which restore point to start. If the restore point is gone, the update says why. The steps are in [An update broke the system](recovery.md#an-update-broke-the-system).
 
 ![The Updates window: "Everything is up to date", and under it the update history with the newest update opened: the snapshot from before it, Go back…, and each package with its old and new version](screenshots/updates.png)
