@@ -264,6 +264,7 @@ ColumnLayout {
   // Import at the end of the heading, as a list's "add" is everywhere.
   SettingsHeader {
     text: "VPN"
+    info: "Import the WireGuard file your VPN provider gives you."
     trailing: Button {
       id: importButton
       focusable: true
@@ -312,7 +313,7 @@ ColumnLayout {
     Layout.fillWidth: true
     wrapMode: Text.Wrap
     textFormat: Text.PlainText
-    text: "To use a VPN, import the WireGuard file from your VPN provider."
+    text: "No VPN yet."
     color: Commons.Color.textSecondary
     font.family: Style.font.family
     font.pixelSize: Style.font.body

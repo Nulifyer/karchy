@@ -59,12 +59,15 @@ ColumnLayout {
     }
   }
 
-  EmptyState {
+  Text {
     visible: root.page && root.page.profilesLoaded && root.profiles.length === 0
     Layout.fillWidth: true
-    iconName: "net.network"
-    title: "No saved networks yet"
-    body: "Networks you connect to appear here."
+    wrapMode: Text.Wrap
+    textFormat: Text.PlainText
+    text: "No saved networks yet."
+    color: Commons.Color.textSecondary
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
   }
 
   Repeater {
