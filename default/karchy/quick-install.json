@@ -5589,6 +5589,10 @@
         "proton-cachyos-slr"
       ],
       "source": "cachyos",
+      "multilib": true,
+      "setup": {
+        "gpu32": true
+      },
       "keywords": [
         "proton",
         "compatibility tool"
