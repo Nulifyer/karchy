@@ -153,14 +153,37 @@ ColumnLayout {
     return plural(hours, "hour") + (minutes % 60 ? " " + plural(minutes % 60, "minute") : "")
   }
 
-  function timeChoices(minutes) {
-    var out = []
-    for (var i = 0; i < minutes.length; i++) out.push({ value: String(minutes[i] * 60), label: root.duration(minutes[i] * 60) })
-    out.push({ value: "0", label: "Never" })
-    return out
+  function timeName(seconds) { return Number(seconds) === 0 ? "Never" : root.duration(seconds) }
+
+  // The seconds a typed time stands for: "7" (in `unit` seconds: a minute
+  // for most rows), "90 seconds", "2.5 min", "1 hour 30 minutes", "1h30m",
+  // "never". NaN for anything else, which keeps the value.
+  function parseTime(text, unit) {
+    var typed = String(text).trim().toLowerCase()
+    if (/^(never|off)$/.test(typed)) return 0
+    var units = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60,
+                  s: 1, sec: 1, secs: 1, second: 1, seconds: 1 }
+    var total = 0, found = false, bad = false
+    var rest = typed.replace(/(\d+(?:[.,]\d+)?)\s*([a-z]*)/g, function(all, amount, name) {
+      var size = name === "" ? unit : units[name]
+      if (size === undefined) bad = true
+      else total += Number(amount.replace(",", ".")) * size
+      found = true
+      return ""
+    })
+    return !found || bad || rest.replace(/[\s,]|and/g, "") !== "" ? NaN : Math.round(total)
   }
 
-  function timeName(seconds) { return Number(seconds) === 0 ? "Never" : root.duration(seconds) }
+  // A typed percentage: "40", "40%"; `zero` is what the 0 of the row is
+  // called ("Don't change"), typed as itself.
+  function parsePercent(text, zero) {
+    var typed = String(text).trim().toLowerCase()
+    if (zero && typed === zero.toLowerCase()) return 0
+    var match = /^(\d+)\s*%?$/.exec(typed)
+    return match ? Number(match[1]) : NaN
+  }
+
+  function percentName(percent) { return percent + "%" }
 
   function profileName(profile) {
     var names = { "power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance" }
@@ -183,12 +206,7 @@ ColumnLayout {
 
   function brightnessName(percent) { return Number(percent) === 0 ? "Don't change" : percent + "%" }
 
-  readonly property var brightnessChoices: {
-    var out = []
-    for (var percent = 10; percent <= 100; percent += 10) out.push({ value: String(percent), label: percent + "%" })
-    out.push({ value: "0", label: root.brightnessName(0) })
-    return out
-  }
+  function parseBrightness(text) { return root.parsePercent(text, root.brightnessName(0)) }
 
   // The keyboard's backlight for a power source: left as it is, off, or a
   // level. A keyboard with a few steps gets each of them, one with a fine
@@ -225,13 +243,7 @@ ColumnLayout {
   // How long before the screen turns off the built-in screen is dimmed.
   function dimName(seconds) { return Number(seconds) === 0 ? "Never" : root.duration(seconds) + " before" }
 
-  readonly property var dimChoices: {
-    var out = []
-    var seconds = [10, 30, 60, 120]
-    for (var i = 0; i < seconds.length; i++) out.push({ value: String(seconds[i]), label: root.dimName(seconds[i]) })
-    out.push({ value: "0", label: "Never" })
-    return out
-  }
+  function parseDim(text) { return root.parseTime(String(text).replace(/before/i, ""), 1) }
 
   // Whether the screen ever turns off by itself on a power source: at the
   // screen-off time, or the lock's where that comes first, or when the
@@ -240,10 +252,8 @@ ColumnLayout {
     return Number(root.values["screenOff." + source] || 0) > 0 || Number(root.values["sleep." + source] || 0) > 0
   }
 
-  readonly property var screenChoices: timeChoices([1, 2, 5, 10, 15, 30, 60])
-  // karchy's own time is 2.5 minutes, half way to its screen-off time.
-  readonly property var screensaverChoices: timeChoices([1, 2.5, 5, 10, 15, 30])
-  readonly property var sleepChoices: timeChoices([5, 10, 15, 30, 45, 60, 120])
+  // An idle time typed as a bare number is in minutes.
+  function parseIdle(text) { return root.parseTime(text, 60) }
 
   // What the times of one power source ("battery" or "ac") do that their
   // rows don't show, as sentences; none when each time simply comes.
@@ -325,13 +335,6 @@ ColumnLayout {
     return names[action] || String(action)
   }
 
-  function percentChoices(levels, keep) {
-    var out = []
-    for (var i = 0; i < levels.length; i++)
-      if (keep(levels[i])) out.push({ value: String(levels[i]), label: levels[i] + "%" })
-    return out
-  }
-
   // The battery warnings that are on, as the shell counts them: a second
   // warning at or above the first leaves only the second.
   readonly property int warnLow: {
@@ -373,10 +376,11 @@ ColumnLayout {
     return Number(minutes) < 0 ? "When the battery runs low" : root.timeName(Number(minutes) * 60)
   }
 
-  readonly property var hibernateChoices: [
-    { value: "30", label: "30 minutes" }, { value: "60", label: "1 hour" }, { value: "120", label: "2 hours" },
-    { value: "240", label: "4 hours" }, { value: "480", label: "8 hours" }, { value: "0", label: "Never" }
-  ]
+  // In minutes, as the setting is.
+  function parseHibernate(text) {
+    var seconds = root.parseTime(text, 60)
+    return isNaN(seconds) ? NaN : Math.round(seconds / 60)
+  }
 
   // Plugged in, a sleeping laptop hibernates after the same time or not at
   // all: the time then counts from when the charger is pulled.
@@ -522,8 +526,8 @@ ColumnLayout {
     // Set once, when the charger goes in or out; the brightness keys work as
     // before afterwards.
     RowLabel { visible: root.battery && root.backlight; text: "Screen brightness" }
-    PowerChoice { visible: root.battery && root.backlight; page: root; setting: "brightness.battery"; choices: root.brightnessChoices; nameFor: root.brightnessName }
-    PowerChoice { visible: root.battery && root.backlight; page: root; setting: "brightness.ac"; choices: root.brightnessChoices; nameFor: root.brightnessName }
+    PowerAmount { visible: root.battery && root.backlight; page: root; setting: "brightness.battery"; to: 100; stepSize: 5; format: root.brightnessName; parse: root.parseBrightness }
+    PowerAmount { visible: root.battery && root.backlight; page: root; setting: "brightness.ac"; to: 100; stepSize: 5; format: root.brightnessName; parse: root.parseBrightness }
 
     // The same, for the keyboard's backlight where there is one; "Off" is a
     // level here, so leaving it alone is "Don't change", as for the screen.
@@ -548,24 +552,24 @@ ColumnLayout {
     // First in the list as it is first in time. Where it isn't chosen it
     // follows the rows under it: Never where all three of them are.
     RowLabel { text: "Start the screensaver after" }
-    PowerChoice { visible: root.battery; page: root; setting: "screensaver.battery"; choices: root.screensaverChoices; nameFor: root.timeName }
-    PowerChoice { page: root; setting: "screensaver.ac"; choices: root.screensaverChoices; nameFor: root.timeName }
+    PowerAmount { visible: root.battery; page: root; setting: "screensaver.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
+    PowerAmount { page: root; setting: "screensaver.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
     RowLabel { text: "Turn my screen off after" }
-    PowerChoice { visible: root.battery; page: root; setting: "screenOff.battery"; choices: root.screenChoices; nameFor: root.timeName }
-    PowerChoice { page: root; setting: "screenOff.ac"; choices: root.screenChoices; nameFor: root.timeName }
+    PowerAmount { visible: root.battery; page: root; setting: "screenOff.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
+    PowerAmount { page: root; setting: "screenOff.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
     // The built-in screen only, and only where it ever turns off by itself.
     RowLabel { visible: root.backlight; text: "Dim my screen" }
-    PowerChoice {
+    PowerAmount {
       visible: root.backlight && root.battery
       enabled: current !== "" && root.screenTurnsOff("battery")
-      page: root; setting: "dim.battery"; choices: root.dimChoices; nameFor: root.dimName
+      page: root; setting: "dim.battery"; to: 600; stepSize: 5; least: 5; format: root.dimName; parse: root.parseDim
     }
-    PowerChoice {
+    PowerAmount {
       visible: root.backlight
       enabled: current !== "" && root.screenTurnsOff("ac")
-      page: root; setting: "dim.ac"; choices: root.dimChoices; nameFor: root.dimName
+      page: root; setting: "dim.ac"; to: 600; stepSize: 5; least: 5; format: root.dimName; parse: root.parseDim
     }
 
     // A degree, so a slider with its value (D-218), over the levels worth
@@ -607,19 +611,19 @@ ColumnLayout {
     }
 
     RowLabel { text: "Lock my screen after" }
-    PowerChoice { visible: root.battery; page: root; setting: "lock.battery"; choices: root.screenChoices; nameFor: root.timeName }
-    PowerChoice { page: root; setting: "lock.ac"; choices: root.screenChoices; nameFor: root.timeName }
+    PowerAmount { visible: root.battery; page: root; setting: "lock.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
+    PowerAmount { page: root; setting: "lock.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
     RowLabel { text: "Make my device sleep after" }
-    PowerChoice { visible: root.battery; page: root; setting: "sleep.battery"; choices: root.sleepChoices; nameFor: root.timeName }
-    PowerChoice { page: root; setting: "sleep.ac"; choices: root.sleepChoices; nameFor: root.timeName }
+    PowerAmount { visible: root.battery; page: root; setting: "sleep.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
+    PowerAmount { page: root; setting: "sleep.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
     // After any sleep: idle, the lid, the power button or the menu. A
     // desktop has the one time; a laptop also says whether it counts while
     // plugged in. "Then": the time counts from when sleep begins, where
     // Windows' "hibernate after" counts from when the device was last used.
     RowLabel { visible: root.hibernation; text: "Then hibernate after" }
-    PowerChoice { visible: root.hibernation; page: root; setting: "hibernateAfter"; choices: root.hibernateChoices; nameFor: root.hibernateName }
+    PowerAmount { visible: root.hibernation; page: root; setting: "hibernateAfter"; to: 1440; stepSize: 15; least: 5; format: root.hibernateName; parse: root.parseHibernate }
     PowerChoice {
       visible: root.hibernation && root.battery
       enabled: current !== "" && Number(root.values.hibernateAfter) !== 0
@@ -711,21 +715,27 @@ ColumnLayout {
     rowSpacing: Style.spacing.md
 
     SettingsLabel { text: "Low battery warning" }
-    PowerChoice {
+    // Each warning between its neighbours: the first over the second, both
+    // over the critical battery level.
+    PowerAmount {
       page: root
       setting: "battery.low"
-      choices: root.percentChoices([10, 15, 20, 25, 30], function(level) {
-        return level > Number(root.values["battery.critical"] || 0) && level > root.criticalLevel })
-      nameFor: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+      from: Math.max(5, root.warnAgain + 1, root.criticalLevel + 1)
+      to: 50
+      least: from
+      format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+      parse: function(text) { return root.parsePercent(text, "") }
     }
 
     SettingsLabel { text: "Second warning" }
-    PowerChoice {
+    PowerAmount {
       page: root
       setting: "battery.critical"
-      choices: root.percentChoices([5, 7, 10], function(level) {
-        return level > root.criticalLevel && (Number(root.values["battery.low"] || 0) === 0 || level < Number(root.values["battery.low"])) })
-      nameFor: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+      from: Math.max(3, root.criticalLevel + 1)
+      to: Number(root.values["battery.low"] || 0) > 0 ? Math.min(30, Number(root.values["battery.low"]) - 1) : 30
+      least: from
+      format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+      parse: function(text) { return root.parsePercent(text, "") }
     }
 
     // Power saver from the first warning until the charger goes in, or until
@@ -745,11 +755,14 @@ ColumnLayout {
     // UPower's last resort for a laptop nobody plugs in: always under the
     // last warning, so the warnings come first.
     SettingsLabel { text: "Critical battery level" }
-    PowerChoice {
+    PowerAmount {
       page: root
       setting: "criticalBattery.level"
-      choices: root.percentChoices([2, 3, 4, 5, 7, 10], function(level) { return root.lastWarning === 0 || level < root.lastWarning })
-      nameFor: function(level) { return level + "%" }
+      from: 2
+      to: root.lastWarning > 0 ? Math.min(20, root.lastWarning - 1) : 20
+      least: from
+      format: root.percentName
+      parse: function(text) { return root.parsePercent(text, "") }
     }
 
     SettingsLabel { text: "Critical battery action" }

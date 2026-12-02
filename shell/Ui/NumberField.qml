@@ -17,6 +17,12 @@ Column {
   property real fontSize: Style.font.body
   property real fieldWidth: Style.spacing.numberFieldWidth
   property bool hasCursor: false
+  property int horizontalAlignment: Qt.AlignHCenter
+  // A field that names its values ("5 minutes", "Never"): the text for a
+  // value, and the value a typed text stands for (NaN for none, which keeps
+  // the value). Without them it is a plain number.
+  property var format: null
+  property var parse: null
   property bool _hovered: false
   property alias field: spin
 
@@ -43,6 +49,18 @@ Column {
     stepSize: root.stepSize
     value: root.value
     editable: true
+    textFromValue: function(value, locale) {
+      return root.format ? root.format(value) : Number(value).toLocaleString(locale, "f", 0)
+    }
+    valueFromText: function(text, locale) {
+      if (!root.parse) return Number.fromLocaleString(locale, text)
+      var parsed = root.parse(text)
+      return isNaN(parsed) ? spin.value : Math.round(parsed)
+    }
+    // A named value is typed in words and units.
+    validator: root.parse ? anyText : wholeNumber
+    RegularExpressionValidator { id: anyText; regularExpression: /.*/ }
+    IntValidator { id: wholeNumber; locale: spin.locale.name; bottom: Math.min(spin.from, spin.to); top: Math.max(spin.from, spin.to) }
     font.family: root.fontFamily
     font.pixelSize: root.fontSize
 
@@ -78,7 +96,7 @@ Column {
       color: root.foreground
       selectionColor: Style.selectionFillFor(root.foreground, root.accent)
       selectedTextColor: root.foreground
-      horizontalAlignment: Qt.AlignHCenter
+      horizontalAlignment: root.horizontalAlignment
       verticalAlignment: Qt.AlignVCenter
       readOnly: !spin.editable
       validator: spin.validator
