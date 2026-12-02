@@ -150,75 +150,83 @@ ColumnLayout {
     onDismissed: root.error = ""
   }
 
-  GridLayout {
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
+  Section {
+    title: "Time"
 
-    SettingsLabel { text: "Now" }
-    Text {
+    GridLayout {
       Layout.fillWidth: true
-      textFormat: Text.PlainText
-      // 12-hour when the bar's clock is, so the two never disagree.
-      text: Commons.I18n.longDate(root.now) + ", " + root.now.toLocaleString(Commons.I18n.dateLocale,
-        /AP/i.test(root.clockFormat.replace(/'[^']*'?/g, "")) ? "h:mm AP" : "HH:mm")
-      color: Commons.Color.foreground
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      font.features: { "tnum": 1 }
-      elide: Text.ElideRight
-    }
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Time zone" }
-    SearchableDropdown {
-      id: zoneDropdown
+      SettingsLabel { text: "Now" }
+      SettingValue {
+        // 12-hour when the bar's clock is, so the two never disagree.
+        value: Commons.I18n.longDate(root.now) + ", " + root.now.toLocaleString(Commons.I18n.dateLocale,
+          /AP/i.test(root.clockFormat.replace(/'[^']*'?/g, "")) ? "h:mm AP" : "HH:mm")
+      }
+
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Set time automatically"
+        checked: root.ntp
+        busy: root.busy === "ntp"
+        enabled: root.busy === "" || busy
+        warning: true
+        note: root.loaded && !root.ntp ? "The clock drifts while this is off." : ""
+        onToggled: root.change("ntp", ["ntp", checked ? "off" : "on"], "Couldn't change automatic time.")
+      }
+
+      SettingsLabel { visible: root.ntp; text: "Last synced" }
+      SettingValue {
+        visible: root.ntp
+        value: root.agoText(root.lastSync)
+        Button {
+          focusable: true
+          bordered: true
+          text: "Sync now"
+          busy: root.busy === "sync"
+          enabled: root.busy === "" || root.busy === "sync"
+          onClicked: root.change("sync", ["sync"], "Couldn't set the clock from the network.")
+        }
+      }
+    }
+  }
+
+  Section {
+    title: "Time zone"
+
+    GridLayout {
       Layout.fillWidth: true
-      showLabel: false
-      busy: root.busy === "timezone"
-      // Not a choice while the network sets it, as in Windows.
-      enabled: !root.autoTimezone && (root.busy === "" || busy)
-      value: root.timezone
-      options: root.timezones.length > 0 ? root.timezones : (root.timezone !== "" ? [root.timezone] : [])
-      onChanged: function(value) { root.change("timezone", ["timezone", value], "Couldn't change the time zone.") }
-    }
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
 
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Set time zone automatically"
-      info: "The time zone is looked up when you turn this on and each time the network changes. With a VPN connected, the location is the VPN server's. The Wi-Fi country follows the time zone, except one found through a VPN: Wi-Fi follows the rules of where you are."
-      checked: root.autoTimezone
-      busy: root.busy === "autoTimezone"
-      enabled: root.busy === "" || busy
-      warning: root.autoTimezoneFailed
-      note: root.autoTimezoneFailed
-        ? "Couldn't look up the time zone on this network. It stays " + root.timezone + "."
-        : "Sends this computer's public IP address to a location service."
-      onToggled: root.change("autoTimezone", ["auto-timezone", checked ? "off" : "on"], "Couldn't change setting the time zone automatically.")
-    }
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Set time zone automatically"
+        info: "The time zone is looked up when you turn this on and each time the network changes. With a VPN connected, the location is the VPN server's. The Wi-Fi country follows the time zone, except one found through a VPN: Wi-Fi follows the rules of where you are."
+        checked: root.autoTimezone
+        busy: root.busy === "autoTimezone"
+        enabled: root.busy === "" || busy
+        warning: root.autoTimezoneFailed
+        note: root.autoTimezoneFailed
+          ? "Couldn't look up the time zone on this network. It stays " + root.timezone + "."
+          : "Sends this computer's public IP address to a location service."
+        onToggled: root.change("autoTimezone", ["auto-timezone", checked ? "off" : "on"], "Couldn't change setting the time zone automatically.")
+      }
 
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Set time automatically"
-      checked: root.ntp
-      busy: root.busy === "ntp"
-      enabled: root.busy === "" || busy
-      warning: true
-      note: root.loaded && !root.ntp ? "The clock drifts while this is off." : ""
-      onToggled: root.change("ntp", ["ntp", checked ? "off" : "on"], "Couldn't change automatic time.")
-    }
-
-    SettingsLabel { visible: root.ntp; text: "Last synced" }
-    SettingValue {
-      visible: root.ntp
-      value: root.agoText(root.lastSync)
-      Button {
-        focusable: true
-        bordered: true
-        text: "Sync now"
-        busy: root.busy === "sync"
-        enabled: root.busy === "" || root.busy === "sync"
-        onClicked: root.change("sync", ["sync"], "Couldn't set the clock from the network.")
+      SettingsLabel { text: "Time zone" }
+      SearchableDropdown {
+        id: zoneDropdown
+        Layout.fillWidth: true
+        showLabel: false
+        busy: root.busy === "timezone"
+        // Not a choice while the network sets it, as in Windows.
+        enabled: !root.autoTimezone && (root.busy === "" || busy)
+        value: root.timezone
+        options: root.timezones.length > 0 ? root.timezones : (root.timezone !== "" ? [root.timezone] : [])
+        onChanged: function(value) { root.change("timezone", ["timezone", value], "Couldn't change the time zone.") }
       }
     }
   }
