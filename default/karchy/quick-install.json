@@ -14647,7 +14647,7 @@
       "category": "system",
       "group": "devices",
       "icon": "printer",
-      "description": "Print to network and USB printers, and scan with Document Scanner. Printers that need no driver are found on their own.",
+      "description": "Print to network and USB printers, and scan with Document Scanner. On a trusted network, printers that need no driver are found on their own.",
       "kind": "system",
       "packages": [
         "cups",

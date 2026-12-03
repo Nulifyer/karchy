@@ -43,6 +43,7 @@ One card width at every level; the header shows where you are ("Reload"), or "Se
 | --- | --- | --- |
 | Settings › Network | `karchy settings network` | network, wifi, wi-fi, ethernet, vpn, dns, airplane mode, flight mode |
 | Settings › Bluetooth (with an adapter) | `karchy settings bluetooth` | bluetooth, pair, pairing, headset, bt |
+| Settings › Printers (with printing installed) | `karchy settings printers` | printer, printers, printing, print, cups |
 | Settings › Displays | `karchy settings displays` | displays, monitors, screen, resolution, scale, night light |
 | Settings › Sound | `karchy settings sound` | sound, audio, volume, speaker, speakers, microphone, mic, output, input device, headphones |
 | Settings › Input | `karchy settings input` | keyboard, mouse, touchpad, trackpad, input, input config |

@@ -104,6 +104,8 @@ Item {
     { id: "network", label: "Network", iconName: "net.network", group: 1 },
     // Only with a Bluetooth adapter, as the bar's panel and Reload › Bluetooth.
     { id: "bluetooth", label: "Bluetooth", iconName: "bluetooth", group: 1, visible: BluetoothControl.available },
+    // Only where printing is installed (Quick install's Printers & scanners).
+    { id: "printers", label: "Printers", iconName: "printer", group: 1, visible: root.printing },
     { id: "displays", label: "Displays", iconName: "display", group: 1 },
     { id: "sound", label: "Sound", iconName: "audio.speaker", group: 1 },
     { id: "input", label: "Input", iconName: "input.keyboard", group: 1 },
@@ -194,7 +196,17 @@ Item {
   // Sections that show live state reload it on open and on Hyprland's monitor
   // and config events, so the window never shows a stale screen layout.
   function refresh() {
+    if (!printingCheck.running) printingCheck.running = true
     if (root.page && typeof root.page.refresh === "function") root.page.refresh()
+  }
+
+  // Whether printing (CUPS) is installed, read each time the window opens:
+  // Quick install can add or remove it meanwhile.
+  property bool printing: false
+  Process {
+    id: printingCheck
+    command: ["karchy-settings-printers", "available"]
+    onExited: function(code) { root.printing = code === 0 }
   }
 
   Connections {
@@ -528,6 +540,7 @@ Item {
       case "about": return "AboutSection.qml"
       case "displays": return "DisplaysSection.qml"
       case "bluetooth": return "BluetoothSection.qml"
+      case "printers": return "PrintersSection.qml"
       case "sound": return "SoundSection.qml"
       default: return "NetworkSection.qml"
     }

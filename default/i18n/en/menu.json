@@ -38,6 +38,9 @@
   "settings.bluetooth": {
     "label": "Bluetooth"
   },
+  "settings.printers": {
+    "label": "Printers"
+  },
   "settings.displays": {
     "label": "Displays"
   },

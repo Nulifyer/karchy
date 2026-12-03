@@ -48,7 +48,7 @@ Settings is one window. Open it from the menu, or type what you look for in the 
 
 Its pages:
 
-- Network, Bluetooth, Displays, Sound, Input, Keybindings
+- Network, Bluetooth, Printers, Displays, Sound, Input, Keybindings
 - Appearance, Fonts, Notifications, Default apps, Startup apps
 - Power, Storage, Date & time
 - Users, Security, SSH & Git
@@ -105,7 +105,7 @@ The history is kept in memory and is empty again after a restart or after you si
 - An app is installed for everyone who uses the computer. Some also need each person set up: a group (Docker, Wireshark, GameMode), ID ranges for containers (Podman), or a background service of your own (Syncthing). Whoever installs the app is set up with it. Anyone else sees **Set up for me** on the installed app; an administrator's password approves it, and a standard user picks the administrator in the password prompt. A new group works from your next sign-in, and the app's details say so until then.
 - Docker's and Virtual Machine Manager's groups give full control of the computer. A standard user who installs one of these apps is told so before the install starts, and the password prompt says it again to the administrator who approves: that one approval installs the app and adds the person to its group. Cancel installs nothing. Set up for me says the same for a standard user who didn't install the app.
 - Apps from the AUR are built on your computer from a community script. They install in a terminal, where you can read the build files first.
-- Optional features, under **System**: Printers & scanners, and a container engine, Podman or Docker (one of the two; karchy sets Podman up without root, with the `docker` command).
+- Optional features, under **System**: Printers & scanners (then Settings › Printers lists and adds printers), and a container engine, Podman or Docker (one of the two; karchy sets Podman up without root, with the `docker` command).
 - karchy's own apps, under **karchy**: Containers (a window for your containers, with whichever engine you installed), Virtual machines and the project picker.
 
 For anything not in the list, use menu › Packages › **Install package**, which searches every package in the repositories and the AUR. **Remove package** lists what you installed.

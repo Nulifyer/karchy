@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Open the karchy Settings window
-# karchy:args=[network|bluetooth|displays|sound|input|keybindings|appearance|fonts|notifications|apps|startup|power|storage|datetime|users|security|ssh|about] [item]
+# karchy:args=[network|bluetooth|printers|displays|sound|input|keybindings|appearance|fonts|notifications|apps|startup|power|storage|datetime|users|security|ssh|about] [item]
 # karchy:examples=karchy settings | karchy settings displays | karchy settings about rename-this-computer | karchy settings network Home-5G
 
 # `karchy settings <section>` runs this for every section, also where a
@@ -20,7 +20,7 @@
 
 # The window's sections, in the order shell/plugins/settings/Settings.qml
 # lists them.
-sections=(network bluetooth displays sound input keybindings appearance fonts notifications apps startup power storage datetime users security ssh about)
+sections=(network bluetooth printers displays sound input keybindings appearance fonts notifications apps startup power storage datetime users security ssh about)
 
 if [[ ${1:-} == --sections ]]; then
   printf '%s\n' "${sections[@]}"
@@ -53,6 +53,10 @@ if [[ $section == *" "* || " ${sections[*]} " != *" $section "* ]]; then
   usage
 fi
 (( $# <= 2 )) || usage "$section"
+# The page opens all the same, and says so with a way to Quick install.
+if [[ $section == printers ]] && ! karchy-settings-printers available; then
+  echo "Printing isn't installed. Add Printers & scanners in Quick install: karchy quick-install printers" >&2
+fi
 # An item where the section's own command would have taken a subcommand
 # (`karchy settings power status`): the window opens, and this says where
 # the subcommands are.
