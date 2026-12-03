@@ -8,6 +8,9 @@ import qs.Ui
 
 // Settings › Input: keyboard, mouse and touchpad, through karchy-settings-input.
 // Only what is changed here is saved; everything else follows karchy's defaults.
+// The keyboard layouts are a list of their own (~/.config/karchy/keyboard-layouts),
+// laid out as Windows' keyboard list: in order, the first the default, with
+// Add, Move up, Move down and Remove, and the switch key under them.
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -20,7 +23,14 @@ ColumnLayout {
   property var values: ({})
   property var saved: ({})
   property bool touchpad: false
+  // The keyboard layouts in order: { id, name, short, latin }.
+  property var layouts: []
+  // Every layout xkeyboard-config knows, for Add: { id, name, short }.
+  property var catalog: []
+  // The layout change running: "<action> <id>", for its button's spinner.
+  property string layoutBusy: ""
   property string error: ""
+  property string errorTitle: ""
   readonly property bool wide: width >= Style.spacing.formWide
 
   function refresh() { if (!setProc.running) statusProc.running = true }
@@ -69,18 +79,47 @@ ColumnLayout {
       root.values = status.values || {}
       root.saved = status.saved || {}
       root.touchpad = status.touchpad === true
+      root.layouts = status.layouts || []
       // Hyprland has what was handed over: the sliders show its values again.
       if (Object.keys(root.pending).length === 0 && !applySoon.running) root.chosen = ({})
     } catch (e) {}
   }
 
-  function apply(args) {
+  function apply(args, title) {
     root.error = ""
+    root.errorTitle = title || "Couldn't change the input setting."
     setProc.command = ["karchy-settings-input"].concat(args)
     setProc.running = true
   }
 
   function set(setting, value) { root.apply(["set", setting, String(value)]) }
+
+  // A change to the layout list: add, remove or move (up or down).
+  function changeLayout(action, id, direction) {
+    if (setProc.running) return
+    root.layoutBusy = action + " " + id + (direction ? " " + direction : "")
+    root.apply(["layout", action, id].concat(direction ? [direction] : []), "Couldn't change the keyboard layouts.")
+  }
+
+  // Shortcuts are read in the first layout, so one that can't type Latin
+  // letters never goes first (bin/karchy-settings-input refuses it too).
+  function canMoveUp(index) {
+    return index > 1 || (index === 1 && root.layouts[1].latin)
+  }
+  function canMoveDown(index) {
+    return index < root.layouts.length - 1 && (index > 0 || root.layouts[1].latin)
+  }
+  function canRemove(index) {
+    return root.layouts.length > 1 && (index > 0 || root.layouts[1].latin)
+  }
+  readonly property bool hasNonLatin: root.layouts.some(function(l) { return !l.latin })
+  // The picker's choices: the layouts not in the list yet.
+  readonly property var addOptions: {
+    var have = {}
+    root.layouts.forEach(function(l) { have[l.id] = true })
+    return root.catalog.filter(function(c) { return !have[c.id] })
+      .map(function(c) { return { value: c.id, label: c.name } })
+  }
 
   function resetAll() {
     if (Object.keys(root.saved).length === 0) return
@@ -90,7 +129,16 @@ ColumnLayout {
     root.apply(["reset", "all"])
   }
 
-  Component.onCompleted: refresh()
+  Component.onCompleted: { refresh(); catalogProc.running = true }
+
+  Process {
+    id: catalogProc
+    command: ["karchy-settings-input", "catalog"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: { try { root.catalog = JSON.parse(text) } catch (e) {} }
+    }
+  }
 
   Process {
     id: statusProc
@@ -100,7 +148,7 @@ ColumnLayout {
 
   Process {
     id: setProc
-    onRunningChanged: if (!running) root.applyPending()
+    onRunningChanged: if (!running) { root.layoutBusy = ""; root.applyPending() }
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: if (text.trim() !== "") root.load(text) }
     stderr: StdioCollector { waitForEnd: true; onStreamFinished: root.error = text.trim() }
   }
@@ -170,7 +218,7 @@ ColumnLayout {
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "Couldn't change the input setting." : ""
+    text: root.error !== "" ? root.errorTitle : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
@@ -183,6 +231,122 @@ ColumnLayout {
     columns: root.wide ? 2 : 1
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
+
+    // Windows' keyboard list: the layouts in order, the first one the
+    // default, and Add under them.
+    RowLayout {
+      Layout.preferredWidth: Style.spacing.formLabelWidth
+      Layout.maximumWidth: root.wide ? Style.spacing.formLabelWidth : -1
+      Layout.alignment: Qt.AlignTop
+      spacing: Style.spacing.sm
+      SettingsLabel { Layout.preferredWidth: implicitWidth; text: "Layouts" }
+      InfoTip {
+        visible: root.hasNonLatin
+        Layout.alignment: Qt.AlignVCenter
+        subject: "Layouts"
+        text: "Shortcuts are read in the first layout, so one that types Latin letters stays at the top."
+      }
+      Item { Layout.fillWidth: true }
+    }
+    ColumnLayout {
+      Layout.fillWidth: true
+      spacing: Style.spacing.sm
+
+      Repeater {
+        model: root.layouts
+        delegate: RowLayout {
+          id: layoutRow
+          required property var modelData
+          required property int index
+          Layout.fillWidth: true
+          Layout.minimumHeight: Style.spacing.controlHeight
+          spacing: Style.spacing.md
+
+          Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            text: layoutRow.modelData.name
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            elide: Text.ElideRight
+          }
+          Text {
+            visible: layoutRow.index === 0 && root.layouts.length > 1
+            textFormat: Text.PlainText
+            text: "Default"
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+          PanelActionButton {
+            visible: root.layouts.length > 1
+            focusable: true
+            enabled: !setProc.running && root.canMoveUp(layoutRow.index)
+            busy: root.layoutBusy === "move " + layoutRow.modelData.id + " up"
+            iconText: Icons.glyph("ui.arrow.up")
+            tooltipText: "Move up"
+            Accessible.name: "Move " + layoutRow.modelData.name + " up"
+            onClicked: root.changeLayout("move", layoutRow.modelData.id, "up")
+          }
+          PanelActionButton {
+            visible: root.layouts.length > 1
+            focusable: true
+            enabled: !setProc.running && root.canMoveDown(layoutRow.index)
+            busy: root.layoutBusy === "move " + layoutRow.modelData.id + " down"
+            iconText: Icons.glyph("ui.arrow.down")
+            tooltipText: "Move down"
+            Accessible.name: "Move " + layoutRow.modelData.name + " down"
+            onClicked: root.changeLayout("move", layoutRow.modelData.id, "down")
+          }
+          PanelActionButton {
+            visible: root.layouts.length > 1
+            focusable: true
+            enabled: !setProc.running && root.canRemove(layoutRow.index)
+            busy: root.layoutBusy === "remove " + layoutRow.modelData.id
+            iconText: Icons.glyph("ui.delete")
+            tooltipText: "Remove"
+            hoverColor: Commons.Color.status.error
+            Accessible.name: "Remove " + layoutRow.modelData.name
+            onClicked: root.changeLayout("remove", layoutRow.modelData.id)
+          }
+        }
+      }
+
+      SearchableDropdown {
+        id: addPicker
+        Layout.fillWidth: true
+        showLabel: false
+        accessibleName: "Add a layout"
+        triggerLabel: "Add a layout"
+        value: ""
+        busy: root.layoutBusy.indexOf("add ") === 0
+        enabled: !setProc.running && root.addOptions.length > 0
+        options: root.addOptions
+        popupRows: 8
+        // A picker that adds: it goes back to "Add a layout" at once.
+        onChanged: function(value) {
+          addPicker.value = ""
+          root.changeLayout("add", value)
+        }
+      }
+    }
+
+    SettingsLabel { visible: root.layouts.length > 1; text: "Switch layouts" }
+    Dropdown {
+      visible: root.layouts.length > 1
+      Layout.fillWidth: true
+      showLabel: false
+      accessibleName: "Switch layouts"
+      value: root.values.switchKey || "alt-shift"
+      options: [
+        { value: "alt-shift", label: "Left Alt + Left Shift" },
+        { value: "ctrl-shift", label: "Left Ctrl + Left Shift" },
+        { value: "alts", label: "Left Alt + Right Alt" },
+        { value: "none", label: "None" }
+      ]
+      onChanged: function(value) { root.set("switchKey", value) }
+    }
 
     SettingsLabel { text: "Compose key" }
     Dropdown {
@@ -339,7 +503,7 @@ ColumnLayout {
     text: "Back to karchy's defaults"
     bordered: true
     // Drops every input choice saved here, so it asks first.
-    onClicked: if (root.settings) root.settings.ask("Go back to karchy's defaults? Every keyboard, mouse and touchpad choice made here is forgotten.",
+    onClicked: if (root.settings) root.settings.ask("Go back to karchy's defaults? Every keyboard, mouse and touchpad choice made here is forgotten. The keyboard layouts stay.",
       "Back to defaults", function() { root.resetAll() })
   }
 }

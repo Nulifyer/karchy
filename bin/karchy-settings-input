@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Read and save keyboard, mouse and touchpad settings (Settings › Input)
-# karchy:args=status | set <setting> <value> | reset <setting>|all
+# karchy:args=status | set <setting> <value> | reset <setting>|all | catalog | layout add|remove <layout> | layout move <layout> up|down
 # karchy:hidden=true
 
 # Only settings changed here are saved, in ~/.config/karchy/input.json, and
@@ -13,6 +13,8 @@
 #   status                 JSON: each setting's effective value and whether it
 #                          is saved here, plus whether a touchpad is present
 #   set <setting> <value>  compose (shift-caps, caps, ralt, menu, none)
+#                          switchKey (alt-shift, ctrl-shift, alts, none): the
+#                          key that goes to the next keyboard layout
 #                          repeatRate (10-100), repeatDelay (100-1000)
 #                          numlock, naturalScroll, touchpadNaturalScroll,
 #                          tapToClick, clickfinger, disableWhileTyping (true/false)
@@ -20,16 +22,35 @@
 #                          touchpadScrollFactor (0.1 to 1.5; karchy's is 0.4):
 #                          how far two fingers scroll, in every app; the
 #                          terminals' own rates keep their ratio to it
-#   reset <setting>        Back to karchy's default (all: every setting)
+#   reset <setting>        Back to karchy's default (all: every setting; the
+#                          keyboard layouts stay)
+#
+# Keyboard layouts are a list of their own, in ~/.config/karchy/keyboard-layouts
+# (XKBLAYOUT=us,de and XKBVARIANT=,nodeadkeys, as in /etc/vconsole.conf, which
+# holds the install's layout and is used while that file doesn't exist). The
+# first layout is the one a session and the lock screen start in. A layout is
+# named <layout> or <layout>:<variant> (de, de:nodeadkeys).
+#   catalog                JSON: every layout xkeyboard-config knows, with
+#                          its name (German (no dead keys)) and short name (de)
+#   layout add <layout>    Adds a layout at the end
+#   layout remove <layout> Removes one; the last one stays
+#   layout move <layout> up|down
+# Hyprland resolves keybindings in the first layout, so a layout that can't
+# type Latin letters (Russian, Greek, ...) is never first: English (US) goes in
+# front of it, as default/hypr/keyboard.lua does, and a change that would put
+# one first is refused.
 
 set -euo pipefail
 
 CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/karchy/input.json"
 HYPR_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/hypr/input.lua"
+LAYOUTS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/karchy/keyboard-layouts"
+REGISTRY=/usr/share/X11/xkb/rules/evdev.xml
 
 # setting: Hyprland option path and value type.
 declare -A OPTION=(
   [compose]="input:kb_options str"
+  [switchKey]="input:kb_options str"
   [repeatRate]="input:repeat_rate int"
   [repeatDelay]="input:repeat_delay int"
   [numlock]="input:numlock_by_default bool"
@@ -50,6 +71,20 @@ declare -A COMPOSE_OPTION=(
   [menu]="compose:menu"
   [none]=""
 )
+
+# The layout switch key (karchy's own options are in /etc/xkb: they switch
+# when the keys are let go, so Alt + Shift + Tab still works).
+declare -A SWITCH_OPTION=(
+  [alt-shift]="karchy:alt_shift_toggle"
+  [ctrl-shift]="karchy:ctrl_shift_toggle"
+  [alts]="grp:alts_toggle"
+  [none]=""
+)
+
+# Layouts that can't type Latin letters, and us variants that can't either.
+# The same lists as default/hypr/keyboard.lua.
+NON_LATIN=" af am ara bd bg by et ge gr il in iq ir kg kh kz la lk mk mm mn mv np rs ru sy th tj ua "
+NON_LATIN_US_VARIANTS=" chr rus "
 
 usage() {
   sed -n 's/^# karchy:args=/Usage: karchy-settings-input /p' "$0" >&2
@@ -79,6 +114,16 @@ effective() {
         *) echo '"none"' ;;
       esac
       ;;
+    # Hyprland holds the option only while two layouts or more are loaded:
+    # otherwise status gives the saved key, or karchy's.
+    switchKey)
+      case "$raw" in
+        *karchy:alt_shift_toggle*) echo '"alt-shift"' ;;
+        *karchy:ctrl_shift_toggle*) echo '"ctrl-shift"' ;;
+        *grp:alts_toggle*) echo '"alts"' ;;
+        *) echo null ;;
+      esac
+      ;;
     accelProfile) jq -n --arg v "$raw" 'if $v == "" or $v == "[[EMPTY]]" then "adaptive" else $v end' ;;
     sensitivity | repeatRate | repeatDelay | touchpadScrollFactor) echo "${raw:-0}" ;;
     *) [[ $raw == "true" ]] && echo true || echo false ;;
@@ -93,7 +138,183 @@ status() {
   done
   touchpad=$(hyprctl devices -j 2>/dev/null | jq '[.mice[]? | select(.name | test("touchpad|trackpad"; "i"))] | length > 0')
   jq -n -c --argjson values "$values" --argjson saved "$(jq -c .settings <<<"$config")" --argjson touchpad "${touchpad:-false}" \
-    '{values: $values, saved: $saved, touchpad: $touchpad}'
+    --argjson layouts "$(layouts_json)" \
+    '{values: ($values | .switchKey //= ($saved.switchKey // "alt-shift")), saved: $saved, touchpad: $touchpad, layouts: $layouts}'
+}
+
+# ---- keyboard layouts
+
+# One value from a KEY=VALUE file, as default/hypr/keyboard.lua reads it:
+# quotes and a trailing comment dropped.
+file_value() {
+  local file="$1" key="$2" line value=""
+  [[ -f $file ]] || return 0
+  while IFS= read -r line || [[ -n $line ]]; do
+    if [[ $line =~ ^[[:space:]]*${key}[[:space:]]*=[[:space:]]*(.*)$ ]]; then
+      value=${BASH_REMATCH[1]}
+      value=$(sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/' <<<"$value")
+    fi
+  done <"$file"
+  printf '%s' "$value"
+}
+
+non_latin() { # non_latin <layout> <variant>
+  [[ $NON_LATIN == *" $1 "* ]] && return 0
+  [[ $1 == "us" && -n $2 && $NON_LATIN_US_VARIANTS == *" $2 "* ]]
+}
+
+# The layouts in effect, one <layout>:<variant> per line (the variant may be
+# empty): the person's file, else the install's, with English (US) in front
+# of a first layout that can't type Latin letters (default/hypr/keyboard.lua).
+current_layouts() {
+  local kb_layout kb_variant override i us_variant=""
+  local -a layouts variants
+  if [[ -n $(file_value "$LAYOUTS_FILE" XKBLAYOUT) ]]; then
+    kb_layout=$(file_value "$LAYOUTS_FILE" XKBLAYOUT)
+    kb_variant=$(file_value "$LAYOUTS_FILE" XKBVARIANT)
+  else
+    kb_layout=$(file_value /etc/vconsole.conf XKBLAYOUT)
+    kb_variant=$(file_value /etc/vconsole.conf XKBVARIANT)
+    # Korean and Lao keep a US console keymap (keyboard.installed()).
+    override=$(file_value /etc/karchy/input-method XKB_LAYOUT)
+    if [[ $override =~ ^(kr|kr:kr104|la)$ && ${kb_layout:-us} == "us" && -z $kb_variant ]]; then
+      kb_layout=${override%%:*}
+      [[ $override == *:* ]] && kb_variant=${override#*:} || kb_variant=""
+    fi
+  fi
+  kb_layout=${kb_layout:-us}
+  IFS=, read -r -a layouts <<<"$kb_layout,"
+  IFS=, read -r -a variants <<<"$kb_variant,"
+  if non_latin "${layouts[0]}" ""; then
+    for i in "${!layouts[@]}"; do
+      if [[ ${layouts[i]} == "us" ]] && ! non_latin us "${variants[i]:-}"; then
+        us_variant=${variants[i]:-}
+        layouts=("${layouts[@]:0:i}" "${layouts[@]:i+1}")
+        variants=("${variants[@]:0:i}" "${variants[@]:i+1}")
+        break
+      fi
+    done
+    layouts=(us "${layouts[@]}")
+    variants=("$us_variant" "${variants[@]}")
+  fi
+  for i in "${!layouts[@]}"; do
+    [[ -n ${layouts[i]} ]] || continue
+    printf '%s:%s\n' "${layouts[i]}" "${variants[i]:-}"
+  done
+}
+
+# Every layout and variant xkeyboard-config knows, one per line:
+# <layout>:<variant> TAB name TAB short name.
+registry() {
+  python3 -I - "$REGISTRY" <<'PY'
+import sys
+import xml.etree.ElementTree as ET
+try:
+    root = ET.parse(sys.argv[1]).getroot()
+except (OSError, ET.ParseError):
+    sys.exit(0)
+for layout in root.iterfind("layoutList/layout"):
+    item = layout.find("configItem")
+    name, short = item.findtext("name", ""), item.findtext("shortDescription", "")
+    if name == "custom":
+        continue
+    print(f"{name}:\t{item.findtext('description', name)}\t{short or name}")
+    for variant in layout.iterfind("variantList/variant"):
+        v = variant.find("configItem")
+        print(f"{name}:{v.findtext('name', '')}\t{v.findtext('description', name)}\t{v.findtext('shortDescription') or short or name}")
+PY
+}
+
+# The current layouts as JSON: id (de, de:nodeadkeys), name, short name and
+# whether it types Latin letters.
+layouts_json() {
+  local names
+  names=$(registry)
+  current_layouts | jq -R -s -c --arg names "$names" --arg nonlatin "$NON_LATIN" --arg nonlatinus "$NON_LATIN_US_VARIANTS" '
+    ($names | split("\n") | map(select(. != "") | split("\t") | {key: .[0], value: {name: .[1], short: .[2]}}) | from_entries) as $reg
+    | split("\n") | map(select(. != "")) | map(
+        (split(":") | {layout: .[0], variant: (.[1:] | join(":"))}) as $l
+        | {
+            id: (if $l.variant == "" then $l.layout else "\($l.layout):\($l.variant)" end),
+            name: ($reg[.].name // .),
+            short: ($reg[.].short // $l.layout),
+            latin: (($nonlatin | contains(" \($l.layout) ") | not)
+              and (($l.layout == "us" and $l.variant != "" and ($nonlatinus | contains(" \($l.variant) "))) | not))
+          })'
+}
+
+catalog() {
+  registry | jq -R -s -c 'split("\n") | map(select(. != "") | split("\t")
+    | {id: (.[0] | sub(":$"; "")), name: .[1], short: .[2]}) | sort_by(.name | ascii_downcase)'
+}
+
+# Saves the layouts (lines of <layout>:<variant>) and reloads Hyprland.
+write_layouts() {
+  local list="$1" tmp line kb_layout="" kb_variant="" first
+  first=${list%%$'\n'*}
+  [[ -n $list ]] || fail "One keyboard layout stays."
+  non_latin "${first%%:*}" "${first#*:}" && fail "Shortcuts need a layout that types Latin letters first."
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    kb_layout+="${kb_layout:+,}${line%%:*}"
+    kb_variant+=",${line#*:}"
+  done <<<"$list"
+  kb_variant=${kb_variant#,}
+  mkdir -p "$(dirname "$LAYOUTS_FILE")"
+  tmp=$(mktemp "$(dirname "$LAYOUTS_FILE")/.keyboard-layouts.XXXXXX")
+  {
+    echo "# Keyboard layouts, first is the default (Settings › Input)."
+    echo "XKBLAYOUT=$kb_layout"
+    [[ ${kb_variant//,/} == "" ]] || echo "XKBVARIANT=$kb_variant"
+  } >"$tmp"
+  chmod 644 "$tmp"
+  mv "$tmp" "$LAYOUTS_FILE"
+  hyprctl reload >/dev/null 2>&1 || true
+}
+
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+# <layout> or <layout>:<variant> as current_layouts writes it.
+layout_line() {
+  [[ $1 =~ ^[a-z0-9_-]+(:[A-Za-z0-9_-]+)?$ ]] || usage
+  [[ $1 == *:* ]] && printf '%s' "$1" || printf '%s:' "$1"
+}
+
+layout_command() {
+  local action="${1:-}" id="${2:-}" line list index=-1 i
+  local -a lines
+  line=$(layout_line "$id")
+  mapfile -t lines < <(current_layouts)
+  for i in "${!lines[@]}"; do
+    [[ ${lines[i]} == "$line" ]] && index=$i
+  done
+  case "$action" in
+    add)
+      ((index < 0)) || fail "$id is already in the list."
+      [[ $'\n'$(registry | cut -f1)$'\n' == *$'\n'"$line"$'\n'* ]] || fail "xkeyboard-config has no layout $id."
+      lines+=("$line")
+      ;;
+    remove)
+      ((index >= 0)) || fail "$id isn't in the list."
+      ((${#lines[@]} > 1)) || fail "One keyboard layout stays."
+      lines=("${lines[@]:0:index}" "${lines[@]:index+1}")
+      ;;
+    move)
+      ((index >= 0)) || fail "$id isn't in the list."
+      case "${3:-}" in
+        up) ((index > 0)) || usage; lines=("${lines[@]:0:index-1}" "${lines[index]}" "${lines[index-1]}" "${lines[@]:index+1}") ;;
+        down) ((index < ${#lines[@]} - 1)) || usage; lines=("${lines[@]:0:index}" "${lines[index+1]}" "${lines[index]}" "${lines[@]:index+2}") ;;
+        *) usage ;;
+      esac
+      ;;
+    *) usage ;;
+  esac
+  list=$(printf '%s\n' "${lines[@]}")
+  write_layouts "$list"
+  status
 }
 
 lua_value() {
@@ -102,6 +323,7 @@ lua_value() {
 
 write_files() {
   local config="$1" config_tmp hypr_tmp setting value option key touchpad_lines="" input_lines="" scroll_line=""
+  local options_line="" compose switch
   mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$HYPR_FILE")"
   config_tmp=$(mktemp "$(dirname "$CONFIG_FILE")/.input.json.XXXXXX")
   hypr_tmp=$(mktemp "$(dirname "$HYPR_FILE")/.input.lua.XXXXXX")
@@ -112,12 +334,19 @@ write_files() {
     [[ -n ${OPTION[$setting]:-} ]] || continue
     value=$(jq -c --arg k "$setting" '.settings[$k]' <<<"$config")
     option=${OPTION[$setting]%% *}
-    # The compose key is one of several XKB options: rebuild the whole list
-    # through karchy's keyboard module, which keeps the layout switch that
-    # non-Latin layouts need.
-    if [[ $setting == "compose" ]]; then
-      value=$(jq -n --arg v "${COMPOSE_OPTION[$(jq -r . <<<"$value")]}" '$v')
-      input_lines+="    kb_options = require(\"default.hypr.keyboard\").xkb($(lua_value "$value")).options,"$'\n'
+    # The compose key and the layout switch key are two of the XKB options:
+    # the whole list is built once, through karchy's keyboard module, which
+    # adds the switch key only while two layouts or more are loaded.
+    if [[ $setting == "compose" || $setting == "switchKey" ]]; then
+      [[ -z $options_line ]] || continue
+      compose=$(jq -r '.settings.compose // empty' <<<"$config")
+      switch=$(jq -r '.settings.switchKey // empty' <<<"$config")
+      compose=$(jq -n --arg v "${COMPOSE_OPTION[${compose:-shift-caps}]-karchy:shift_caps_compose}" '$v')
+      if [[ -n $switch ]]; then
+        switch=", $(lua_value "$(jq -n --arg v "${SWITCH_OPTION[$switch]-}" '$v')")"
+      fi
+      options_line="    kb_options = require(\"default.hypr.keyboard\").xkb($(lua_value "$compose")$switch).options,"$'\n'
+      input_lines+=$options_line
       continue
     fi
     # A terminal's own scroll_touchpad rule replaces the touchpad's factor, so
@@ -168,6 +397,10 @@ set_value() {
       [[ -n ${COMPOSE_OPTION[$value]+set} ]] || usage
       json=$(jq -n --arg v "$value" '$v')
       ;;
+    switchKey)
+      [[ -n ${SWITCH_OPTION[$value]+set} ]] || usage
+      json=$(jq -n --arg v "$value" '$v')
+      ;;
     accelProfile)
       [[ $value == "adaptive" || $value == "flat" ]] || usage
       json=$(jq -n --arg v "$value" '$v')
@@ -216,5 +449,7 @@ case "${1:-}" in
   status) status ;;
   set) set_value "${2:-}" "${3:-}" ;;
   reset) reset_value "${2:-}" ;;
+  catalog) catalog ;;
+  layout) layout_command "${2:-}" "${3:-}" "${4:-}" ;;
   *) usage ;;
 esac

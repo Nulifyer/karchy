@@ -108,6 +108,10 @@ This is Omarchy's full set [O]:
 
 Window groups, panel keys, the tiling/floating workspace toggle (Settings › Appearance only), style toggles, browser and editor launch keys, input-method switching, zoom, the time/battery notices, dictation, the scratchpad, and the extra resize steps.
 
+## Keyboard layout switch
+
+Not a binding: with two keyboard layouts or more, `Left Alt` + `Left Shift`, let go without another key, goes to the next layout. It is an XKB option (karchy's `karchy:alt_shift_toggle` in `/etc/xkb`; `karchy:ctrl_shift_toggle`, `grp:alts_toggle` or none from Settings › Input › Switch layouts), so `Alt` + `Shift` + `Tab` and `Ctrl` + `Shift` + `Escape` keep working and switch nothing. Bindings fire in every layout: Hyprland reads them in the first, which always types Latin letters.
+
 ## Layers and the editor
 
 Every binding belongs to a layer (D-134). They load in this order, and a later layer can take over what an earlier one bound:

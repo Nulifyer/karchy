@@ -3,7 +3,10 @@
 # scrolling speed it sets (D-216): what `set` takes and refuses, what it
 # writes for Hyprland, and that default/hypr/input.lua, with that file loaded
 # after it as karchy/hypr/init.lua does, scales the touchpad's factor and the
-# terminals' own scroll_touchpad rules together.
+# terminals' own scroll_touchpad rules together. The keyboard layouts: what
+# `layout add|remove|move` keep and refuse, that the list the command shows
+# is the one default/hypr/keyboard.lua hands Hyprland, and the switch key's
+# XKB option.
 # Usage: tests/settings-input.sh
 #
 # Changes nothing on the machine: a made-up home, a hyprctl with no
@@ -109,6 +112,86 @@ check "reset touchpadScrollFactor" "$input" reset touchpadScrollFactor
 check "reset drops the function's line" bash -c "! grep -q touchpad_scroll '$lua_file'"
 check "and karchy's speed is back" test "$(factors)" = "0.400 1.500 2.000 0.200"
 check "status names the setting" bash -c "'$input' status | jq -e '.values | has(\"touchpadScrollFactor\")'"
+
+# ---- keyboard layouts
+
+layouts_file=$XDG_CONFIG_HOME/karchy/keyboard-layouts
+ids() { "$input" status | jq -r '[.layouts[].id] | join(" ")'; }
+layout_refused() { ! "$input" layout "$@" >/dev/null 2>&1; }
+
+# What karchy's input.lua, with the generated file after it, gives Hyprland:
+# "<kb_layout>|<kb_variant>|<kb_options>".
+xkb() {
+  KARCHY_PATH=$root GENERATED=$lua_file CONFIG_HOME=$XDG_CONFIG_HOME lua - <<'LUA'
+local repo = os.getenv("KARCHY_PATH")
+package.path = repo .. "/?.lua;" .. package.path
+package.loaded["default.hypr.paths"] = { config_home = os.getenv("CONFIG_HOME") }
+local config = {}
+hl = { config = function(values)
+  for key, value in pairs(values.input or {}) do config[key] = value end
+end, window_rule = function() end }
+o = { window = function() end }
+dofile(repo .. "/default/hypr/input.lua")
+local generated = io.open(os.getenv("GENERATED"), "r")
+if generated then
+  generated:close()
+  dofile(os.getenv("GENERATED"))
+end
+print(config.kb_layout .. "|" .. config.kb_variant .. "|" .. config.kb_options)
+LUA
+}
+# The command's list as kb_layout and kb_variant.
+listed() {
+  "$input" status | jq -r '[.layouts[].id | split(":")] | (map(.[0]) | join(",")) + "|" + (map(.[1] // "") | join(","))'
+}
+agrees() { [[ $(xkb) == "$(listed)|"* ]]; }
+
+"$input" reset all >/dev/null 2>&1
+printf 'XKBLAYOUT=us\n' >"$layouts_file"
+check "one layout: no switch key" test "$(xkb)" = "us||karchy:shift_caps_compose"
+check "add German without dead keys" "$input" layout add de:nodeadkeys
+check "it goes at the end" test "$(ids)" = "us de:nodeadkeys"
+check "the file keeps the layouts and variants in order" \
+  bash -c "grep -qx 'XKBLAYOUT=us,de' '$layouts_file' && grep -qx 'XKBVARIANT=,nodeadkeys' '$layouts_file'"
+check "two layouts get karchy's Alt + Shift" test "$(xkb)" = "us,de|,nodeadkeys|karchy:shift_caps_compose,karchy:alt_shift_toggle"
+check "add Russian" "$input" layout add ru
+check "move Russian above German" "$input" layout move ru up
+check "the order is kept" test "$(ids)" = "us ru de:nodeadkeys"
+check "Hyprland gets the list the command shows" agrees
+check "a layout already there is refused" layout_refused add ru
+check "a layout xkeyboard-config doesn't know is refused" layout_refused add xx
+check "a malformed name is refused" layout_refused add 'de;rm'
+check "Russian can't go first" layout_refused move ru up
+check "nor can English go, leaving Russian first" layout_refused remove us
+check "a refused change leaves the file" test "$(ids)" = "us ru de:nodeadkeys"
+check "moving German up past Russian" "$input" layout move de:nodeadkeys up
+check "removing English with German first" "$input" layout remove us
+check "German leads" test "$(ids)" = "de:nodeadkeys ru"
+check "and Hyprland agrees" agrees
+check "the last layout stays" bash -c "'$input' layout remove ru >/dev/null && ! '$input' layout remove de:nodeadkeys >/dev/null 2>&1"
+
+# A hand-written file with a non-Latin layout first: English (US) goes in front,
+# taking the variant of the us already listed.
+printf 'XKBLAYOUT="ru,us"   # mine\nXKBVARIANT=phonetic,intl\n' >"$layouts_file"
+check "a hand-written non-Latin first gets English in front" test "$(ids)" = "us:intl ru:phonetic"
+check "as keyboard.lua does" agrees
+printf 'XKBLAYOUT=gr\n' >"$layouts_file"
+check "a lone Greek gets English in front" test "$(ids)" = "us gr"
+check "and the switch key" test "$(xkb)" = "us,gr|,|karchy:shift_caps_compose,karchy:alt_shift_toggle"
+
+check "set switchKey ctrl-shift" "$input" set switchKey ctrl-shift
+check "it is Ctrl + Shift" test "$(xkb)" = "us,gr|,|karchy:shift_caps_compose,karchy:ctrl_shift_toggle"
+check "with another compose key both are kept" "$input" set compose ralt
+check "one kb_options line for both" test "$(grep -c kb_options "$lua_file")" = 1
+check "it is Right Alt and Ctrl + Shift" test "$(xkb)" = "us,gr|,|compose:ralt,karchy:ctrl_shift_toggle"
+check "set switchKey none" "$input" set switchKey none
+check "no switch key" test "$(xkb)" = "us,gr|,|compose:ralt"
+check "status says none" bash -c "'$input' status | jq -e '.values.switchKey == \"none\"'"
+check "a key not offered is refused" refused switchKey super-space
+check "the catalog names German without dead keys" \
+  bash -c "'$input' catalog | jq -e 'any(.[]; .id == \"de:nodeadkeys\" and .name == \"German (no dead keys)\" and .short == \"de\")'"
+check "reset all keeps the layouts" bash -c "'$input' reset all >/dev/null && test \"\$('$input' status | jq -r '[.layouts[].id] | join(\" \")')\" = 'us gr'"
+check "and the switch key is Alt + Shift again" test "$(xkb)" = "us,gr|,|karchy:shift_caps_compose,karchy:alt_shift_toggle"
 
 ((failed)) && exit 1
 echo "settings-input: ok"

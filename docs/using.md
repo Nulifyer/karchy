@@ -145,13 +145,19 @@ In a terminal: `karchy theme list` and `karchy theme set "<name>"`.
 
 **Settings › Keybindings** (`Super` + `K`) lists every binding with its keys and where it comes from. You can search by name or by pressing keys, change, add, remove and reset a binding. It warns before two actions get the same keys.
 
+## Keyboard layouts
+
+**Settings › Input › Layouts** lists your keyboard layouts in order. Add one by its name ("German", "English (US, intl., with dead keys)"), move it up or down, or remove it. The first is the default: each sign-in and the lock screen start in it. With two layouts or more, `Left Alt` + `Left Shift` goes to the next one when you let go of both keys, as on Windows, so `Alt` + `Shift` + `Tab` still goes back through the windows; **Switch layouts** on the same page picks another key or none.
+
+Shortcuts work in every layout. They are read in the first layout, so one that can't type Latin letters (Russian, Greek, Arabic) never goes first: English (US) stays in front of it.
+
 ## Your own config files
 
 karchy's defaults are in `/usr/share/karchy`, and updates replace them. Your changes go in your home folder, which updates never rewrite:
 
 - `~/.config/hypr/` for Hyprland: windows, monitors, and your own keys in `bindings.lua`
 - `~/.config/karchy/shell.json` for the shell: the bar's layout, panels and their options
-- `~/.config/karchy/keyboard-layouts` for your keyboard layouts on the desktop, in place of the one chosen at install (`/etc/vconsole.conf`): `XKBLAYOUT=us,de` and, if you want them, `XKBVARIANT=,nodeadkeys`, one per layout in the same order. It takes effect at the next Hyprland reload (`hyprctl reload`). The sign-in screen and the console keep the install's layout
+- `~/.config/karchy/keyboard-layouts` for your keyboard layouts, which **Settings › Input** writes: `XKBLAYOUT=us,de` and `XKBVARIANT=,nodeadkeys`, one per layout in the same order. While it doesn't exist the desktop uses the layout chosen at install (`/etc/vconsole.conf`). The sign-in screen and the console keep the install's layout
 
 Where a Settings page has a file of yours behind it, the page links the file, and your file wins over the window. Write only what you want to differ from the defaults, so the rest keeps following them.
 

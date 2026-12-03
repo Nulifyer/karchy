@@ -1,6 +1,8 @@
-// Karchy's own XKB option. libxkbcommon reads /etc/xkb before the system
+// Karchy's own XKB options. libxkbcommon reads /etc/xkb before the system
 // rules, which supply everything else.
 ! include %S/evdev
 
 ! option = symbols
   karchy:shift_caps_compose = +karchy(shift_caps_compose)
+  karchy:alt_shift_toggle = +karchy(alt_shift_toggle)
+  karchy:ctrl_shift_toggle = +karchy(ctrl_shift_toggle)

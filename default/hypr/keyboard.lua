@@ -67,17 +67,25 @@ local non_latin_layouts =
 -- us variants that can't type Latin letters either: Russian phonetic and Cherokee.
 local non_latin_us_variants = " chr rus "
 
+-- The switch key's XKB option, used when more than one layout is loaded:
+-- Alt + Shift, let go without another key, as on Windows (karchy's own
+-- option, from /etc/xkb). Settings › Input saves another, or "" for none.
+keyboard.default_switch = "karchy:alt_shift_toggle"
+
 -- The desktop's XKB layout, variant and options. compose is the compose-key
 -- option: karchy's default is "karchy:shift_caps_compose" (Caps Lock is Caps
 -- Lock, Shift + Caps Lock is compose; stock XKB has no such option, so karchy
--- defines it in /etc/xkb). Settings › Input passes another, or "" for none,
--- and keeps the layout-switching option this adds for non-Latin layouts.
-function keyboard.xkb(compose)
+-- defines it in /etc/xkb). Settings › Input passes another, or "" for none.
+-- switch is the layout switch key's option (nil: keyboard.default_switch).
+-- bin/karchy-settings-input lists the layouts the same way: keep the two in
+-- step (tests/settings-input.sh compares them).
+function keyboard.xkb(compose, switch)
   local vconsole = keyboard.selected()
 
   local kb_layout = vconsole.XKBLAYOUT or "us"
   local kb_variant = vconsole.XKBVARIANT or ""
   local kb_options = compose or ""
+  if switch == nil then switch = keyboard.default_switch end
 
   -- Hyprland resolves keybindings against the first entry in kb_layout, not the
   -- layout that's currently active, so Karchy's Latin-keysym bindings (SUPER + W
@@ -86,7 +94,7 @@ function keyboard.xkb(compose)
   if non_latin_layouts:find(" " .. kb_layout:match("^[^,]*") .. " ", 1, true) then
     -- Variants pair with layouts by position. A list that already names us (as in
     -- "ru,us") moves that entry and its variant to the front rather than gaining a
-    -- second us, which would make the toggle cycle through a duplicate.
+    -- second us, which would make the switch go through a duplicate.
     local layouts, variants = {}, {}
     for layout in (kb_layout .. ","):gmatch("([^,]*),") do
       layouts[#layouts + 1] = layout
@@ -109,19 +117,11 @@ function keyboard.xkb(compose)
     table.insert(variants, 1, us_variant)
     kb_layout = table.concat(layouts, ",")
     kb_variant = table.concat(variants, ",")
-    -- Reach the original layout with Left Alt + Right Alt.
-    kb_options = kb_options .. (kb_options == "" and "" or ",") .. "grp:alts_toggle"
   end
 
-  -- Saved selections already include their Latin-leading layout. Keep the
-  -- installer's layout-switching shortcut when a non-Latin layout remains.
-  if not kb_options:find("grp:alts_toggle", 1, true) then
-    for layout in kb_layout:gmatch("[^,]+") do
-      if non_latin_layouts:find(" " .. layout .. " ", 1, true) then
-        kb_options = kb_options .. (kb_options == "" and "" or ",") .. "grp:alts_toggle"
-        break
-      end
-    end
+  -- With two layouts or more, the switch key goes from one to the next.
+  if kb_layout:find(",", 1, true) and switch ~= "" then
+    kb_options = kb_options .. (kb_options == "" and "" or ",") .. switch
   end
 
   return { layout = kb_layout, variant = kb_variant, options = kb_options }
