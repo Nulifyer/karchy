@@ -9,6 +9,10 @@ AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
 
 echo -e "\e[32mRemoving SSH server access.\n\e[0m"
 
+# The password first: Esc or Ctrl+C at it is a cancel (exit 130), so the
+# window closes instead of showing Failed.
+sudo -v || exit 130
+
 echo "Stopping and disabling the OpenSSH server..."
 sudo systemctl disable --now sshd.service 2>/dev/null || true
 

@@ -132,6 +132,8 @@ fi
 # one transaction, so a failed install leaves the existing driver in place.
 if karchy-pkg-missing libfprint-git fprintd usbutils; then
   echo "Installing required packages..."
+  # A cancelled password closes the window (130) instead of showing Failed.
+  sudo -v || exit 130
   sudo pacman --color auto -S --needed --noconfirm --ask 4 -- libfprint-git fprintd usbutils
 fi
 
@@ -143,7 +145,7 @@ authenticate() {
     echo -e "\n$1 Setup needs administrator rights to enroll."
     if ! sudo -v; then
       echo -e "\e[31mSetup needs administrator rights to enroll a fingerprint.\e[0m"
-      exit 1
+      exit 130
     fi
   fi
 }

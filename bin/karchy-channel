@@ -107,6 +107,8 @@ case "${1:-status}" in
     else
       echo "Moving karchy to the $channel channel."
     fi
+    # The password first: a cancel there closes the window (130), not Failed.
+    sudo -v || exit 130
     # The packaged copy, never a dev checkout: this part runs as root (D-50).
     sudo /usr/bin/karchy-channel apply "$channel"
     karchy-reload-desktop

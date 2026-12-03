@@ -27,6 +27,8 @@ for dev in "$driver"/i2c-*; do
   is_touchpad "$dev" || continue
 
   I2C_DEVICE=$(basename "$dev")
+  # A cancelled password closes the window (130) instead of showing Failed.
+  sudo -v || exit 130
   echo "Resetting $I2C_DEVICE via i2c_hid_acpi unbind/rebind..."
   echo "$I2C_DEVICE" | sudo tee "$driver/unbind" > /dev/null
   sleep 1

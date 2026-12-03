@@ -53,7 +53,7 @@ echo -e "\e[32mRemoving fingerprint scanner from authentication.\n\e[0m"
 # sudo's own prompt in view, since the delete's output is not.
 if ! sudo -n true 2>/dev/null && ! sudo -v; then
   echo -e "\e[31mRemoving fingerprint authentication needs administrator rights.\e[0m"
-  exit 1
+  exit 130
 fi
 # fprintd finds no reader when it is off or unplugged: then nothing could be
 # deleted from it, which is said plainly rather than as a failure.

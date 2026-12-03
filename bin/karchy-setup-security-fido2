@@ -52,6 +52,10 @@ if ! fido2_key_plugged_in; then
   exit 1
 fi
 
+# The password first: Esc or Ctrl+C at it is a cancel (exit 130), so the
+# window closes instead of showing Failed.
+sudo -v || exit 130
+
 # Install required packages
 echo "Installing required packages..."
 karchy-pkg-add libfido2 pam-u2f

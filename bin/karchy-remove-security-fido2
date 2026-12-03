@@ -5,6 +5,9 @@
 
 set -e
 
+# The password first: Esc or Ctrl+C at it is a cancel (exit 130), so the
+# window closes instead of showing Failed.
+sudo -v || exit 130
 
 remove_pam_config() {
   # Remove from sudo
