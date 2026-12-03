@@ -610,6 +610,22 @@ function o.workspace_mode(spec)
   update_input()
 end
 
+-- Two "rgb(rrggbb)" colors mixed: `amount` of the way from the first to the
+-- second.
+function M.blend(from, to, amount)
+  local a, b = from:match("(%x%x%x%x%x%x)"), to:match("(%x%x%x%x%x%x)")
+  if not (a and b) then
+    return from
+  end
+
+  local mixed = {}
+  for i = 1, 5, 2 do
+    local x, y = tonumber(a:sub(i, i + 1), 16), tonumber(b:sub(i, i + 1), 16)
+    table.insert(mixed, string.format("%02x", math.floor(x + (y - x) * amount + 0.5)))
+  end
+  return "rgb(" .. table.concat(mixed) .. ")"
+end
+
 local function theme_colors()
   local colors = {}
   -- karchy-theme-set writes the current theme under ~/.local/state whatever
@@ -636,10 +652,15 @@ local function theme_colors()
     titlebar = colors.selection or background
   end
 
+  local foreground = colors.foreground or "rgb(c0caf5)"
+
   return {
     background = background,
-    foreground = colors.foreground or "rgb(c0caf5)",
+    foreground = foreground,
     titlebar = titlebar,
+    -- The title of a window without the keyboard, halfway to its bar, as
+    -- Windows and COSMIC grey it.
+    inactive_title = M.blend(foreground, titlebar, 0.5),
   }
 end
 
@@ -815,6 +836,11 @@ local function titlebars()
       action = button.action,
     })
   end
+
+  -- The window with the keyboard is the one whose title reads in full; the
+  -- others' are greyed, as on Windows (D-279). Hyprland works the rule out
+  -- again whenever the keyboard moves.
+  o.window({ tag = WORKSPACE_TAG, focus = false }, { ["hyprbars:title_color"] = colors.inactive_title })
 
   -- Who draws the title bar is what the app tells Hyprland. These are the
   -- apps that tell it nothing and are known the other way. The rules exist

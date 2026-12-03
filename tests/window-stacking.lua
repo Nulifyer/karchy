@@ -732,6 +732,11 @@ o.swap_window("r")()
 eq(loose.monitor.name, "LEFT", "on a floating workspace the window stays: swapping is all the keys do there")
 swap_answer, second_monitor = { ok = true }, false
 
+-- An unfocused window's title is greyed halfway to its bar (D-279).
+eq(workspace_modes.blend("rgb(c0caf5)", "rgb(1a1b26)", 0.5), "rgb(6d738e)", "the inactive title is halfway between the text and the bar")
+eq(workspace_modes.blend("rgb(000000)", "rgb(ffffff)", 0.5), "rgb(808080)", "on a light theme too")
+eq(workspace_modes.blend("nonsense", "rgb(ffffff)", 0.5), "nonsense", "a color it can't read is left as it is")
+
 -- A window floats again where it last floated, at the size it had (D-275):
 -- Super+T, and a workspace set to tile and then to float again. One that
 -- never floated gets the mode's size in the middle.
