@@ -353,11 +353,12 @@ ColumnLayout {
 
     TextField {
       id: searchField
+      objectName: "search"
       Layout.fillWidth: true
       Layout.columnSpan: root.wide ? 1 : 3
       visible: !root.recording
       placeholderText: "Search actions and keys"
-      onTextEdited: root.searchText = text
+      onTextChanged: root.searchText = text
       Keys.onDownPressed: list.forceActiveFocus()
     }
     // The recorded combination stands where the search was.

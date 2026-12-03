@@ -115,6 +115,7 @@ ColumnLayout {
   SettingsHeader { text: "Apps" }
 
   TextField {
+    objectName: "search"
     visible: root.searchable
     Layout.fillWidth: true
     placeholderText: "Search apps"

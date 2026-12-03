@@ -25,7 +25,8 @@ import qs.Ui
 // Enter or Space opens the row's page, and Tab (or Right) goes on to the
 // page's first control; Shift+Tab from the page comes back to the open
 // page's row. Escape closes what is open on the page first (a dropdown's
-// list, an (i) tip, a question), and only then the window. The focused
+// list, an (i) tip, a question), then clears a search, asks before throwing
+// away text typed into a form, and only then closes the window. The focused
 // control shows the FocusRing and is scrolled into view.
 //
 // Narrow (a tile beside other windows, under Style.spacing.windowNarrow): the
@@ -55,6 +56,7 @@ Item {
   property int busyPages: 0
   readonly property bool actionRunning: busyPages > 0
   onSectionChanged: {
+    root.textFields = []
     if (!root.target || root.target.section !== root.section) root.target = ({})
     // A question belongs to the page that asked it: leaving the page counts
     // as Cancel, as closing the window does (a display change goes back).
@@ -142,6 +144,7 @@ Item {
     // back", as the timer would.
     if (confirmDialog.opened) confirmDialog.canceled()
     root.opened = false
+    root.textFields = []
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
 
@@ -227,6 +230,28 @@ Item {
     confirmDialog.onNo = onUndo
     confirmDialog.owner = root.shownLoader
     confirmDialog.opened = true
+  }
+
+  // The page's text fields the keyboard has been in, each with the text it
+  // held then: a field whose text has changed since holds typing that
+  // Escape would lose. Searches (objectName "search") don't count.
+  property var textFields: []
+  function isTextField(item) {
+    return !!item && typeof item.text === "string" && item.cursorPosition !== undefined && item.readOnly === false
+  }
+  function noteTextField(item) {
+    if (!root.isTextField(item) || item.objectName === "search") return
+    for (var i = 0; i < root.textFields.length; i++)
+      if (root.textFields[i].item === item) return
+    root.textFields.push({ item: item, text: item.text })
+  }
+  function hasTypedText() {
+    for (var i = 0; i < root.textFields.length; i++) {
+      var field = root.textFields[i]
+      if (field.item && field.item.visible && field.item.enabled && field.item.text !== "" && field.item.text !== field.text)
+        return true
+    }
+    return false
   }
 
   // Opened at one thing in the section: the section moves the keyboard there.
@@ -347,7 +372,10 @@ Item {
       columnSpacing: 0
       rowSpacing: 0
       readonly property Item focusedItem: frame.Window.activeFocusItem
-      onFocusedItemChanged: root.revealFocused(focusedItem)
+      onFocusedItemChanged: {
+        root.revealFocused(focusedItem)
+        root.noteTextField(focusedItem)
+      }
       // Keys the focused control leaves unhandled end up here. An open
       // dropdown's list sits in its own popup and takes Escape first.
       // A held or late-repeating Escape that just answered the dialog (a
@@ -355,6 +383,17 @@ Item {
       // Nor does the Escape that just closed a dropdown's list or a tip.
       Keys.onEscapePressed: function(event) {
         if (event.isAutoRepeat || Date.now() - confirmDialog.closedAt < 500 || PopupGuard.justClosed()) return
+        // A search is cleared first, as in a browser's find bar.
+        var focused = frame.Window.activeFocusItem
+        if (root.isTextField(focused) && focused.objectName === "search" && focused.text !== "") {
+          focused.text = ""
+          return
+        }
+        // Text typed into a form isn't thrown away by a stray Escape.
+        if (root.hasTypedText()) {
+          root.ask("Close Settings and discard what you typed?", "Discard", function() { root.close() }, true, "Keep editing")
+          return
+        }
         root.close()
       }
 
