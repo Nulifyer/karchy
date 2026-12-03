@@ -19,7 +19,7 @@ An AUR package runs a stranger's build script with the user's rights.
 - Accept an AUR package only when it is well kept: many votes, a current maintainer, not flagged out of date. Quick install applies that rule to its own list (100 or more votes).
 - Prefer the `-bin` build when Arch has no package. Build from source only when no `-bin` exists.
 - Let the user read paru's review of the build files. Do not pass `--skipreview` or `--noconfirm` to paru for a new AUR package.
-- Run paru in a terminal with the user present. `karchy-pkg-install` is the interactive picker: one list, repository packages first, then the AUR, each row marked with its source.
+- Run paru in a terminal with the user present. `karchy-pkg-install` is the interactive picker: one list, repository packages first, then the AUR, each row marked with its source. Offline it says so and shows no list.
 
 ## Updating
 

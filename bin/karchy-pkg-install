@@ -84,6 +84,16 @@ case ${1:-} in
     ;;
 esac
 
+# Offline, the list would offer what can't be downloaded, and pacman would
+# print a line for every mirror it tries. NetworkManager's own check, and
+# karchy update's sentence: "none" is no network, "limited" no internet.
+connectivity=$(timeout 10 nmcli -t networking connectivity check 2>/dev/null) || connectivity=""
+if [[ $connectivity == none || $connectivity == limited ]]; then
+  echo "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
+  karchy-show-done 1
+  exit 1
+fi
+
 # --aur lists the AUR only; any other words start the list searched for them
 # (Quick install's "Install package…" passes what was searched there).
 only_aur=""
