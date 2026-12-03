@@ -409,7 +409,10 @@ Panel {
   // an nmcli read still in flight from before cannot write a stale strength.
   property int activeApSignalGeneration: 0
   property int activeApSignalRequest: -1
-  onKindChanged: if (kind !== "wifi") resetActiveApSignal()
+  onKindChanged: {
+    if (kind !== "wifi") resetActiveApSignal()
+    if (kind !== "disconnected") wiredConnectFailed = false
+  }
 
   // Switching Wi-Fi networks always passes through a non-"wifi" kind (both the
   // device and the old network drop out of the connected state while the new
@@ -467,7 +470,7 @@ Panel {
   readonly property bool hasCaptivePortal: connectivity === "portal"
   readonly property bool restricted: hasCaptivePortal || connectivity === "limited"
   readonly property string icon: Icons.glyph(networkManagerAvailable && !hasAdapter ? "net.network"
-    : Model.connectionIcon(kind, signalStrength, connectivity, vpn.state, airplane))
+    : Model.connectionIcon(kind, signalStrength, connectivity, vpn.state, airplane, !!wiredDevice && !wifiDevice))
 
   // ---- Radios: airplane mode (karchy-airplane, rfkill) ----
   // `rfkill event` lists every radio when it starts and then reports each
@@ -552,7 +555,9 @@ Panel {
     connectingTo: connectingTo,
     connectivity: connectivity,
     vpn: vpn,
-    dns: dnsNotice
+    dns: dnsNotice,
+    wiredIdle: !!wiredDevice && !wiredDevice.connected,
+    wiredFailed: wiredConnectFailed
   })
   readonly property var heroModel: Model.heroState(panelState, Commons.I18n.t)
   readonly property var attentionModel: Model.attention(panelState, Commons.I18n.t)
@@ -600,6 +605,21 @@ Panel {
     else if (id === "vpn-sign-in") signInToNetwork()
     else if (id === "vpn-off") useWithoutVpn()
     else if (id === "dns-settings") openSettings("dns")
+    else if (id === "wired-connect") connectWired()
+  }
+
+  // Ethernet that isn't connected: NetworkManager brings it up with the
+  // cable's profile, or says why not (no cable).
+  property bool wiredConnectFailed: false
+  function connectWired() {
+    if (!wiredDevice || wiredConnectProc.running) return
+    wiredConnectFailed = false
+    wiredConnectProc.command = ["nmcli", "device", "connect", String(wiredDevice.name)]
+    wiredConnectProc.running = true
+  }
+  Process {
+    id: wiredConnectProc
+    onExited: function(exitCode) { root.wiredConnectFailed = exitCode !== 0 }
   }
 
   // Where in Settings › Network: the network under the cursor, else the one

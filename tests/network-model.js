@@ -33,6 +33,8 @@ eq(M.connectionIcon("wifi", 80, "vpn", "", false), M.wifiIconFor(80) + ".vpn")
 eq(M.connectionIcon("wifi", 80, "full", "", false), M.wifiIconFor(80))
 eq(M.connectionIcon("ethernet", 0, "vpn", "protecting", false), "net.ethernet.vpn")
 eq(M.connectionIcon("wifi", 80, "limited", "", false), "net.wifi.restricted")
+eq(M.connectionIcon("disconnected", 0, "none", "", false, true), "net.ethernet.restricted", "a computer without Wi-Fi shows the cable off")
+eq(M.connectionIcon("disconnected", 0, "none", "", false, false), "net.wifi.off")
 
 // The status file names the tunnel, so the panel can read its health.
 eq(M.parseVpnStatus('{"mode":"on","state":"protecting","tunnel":{"name":"Home VPN","interface":"wg0"}}').tunnel,

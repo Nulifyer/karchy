@@ -349,6 +349,8 @@
   "network.domainLabel": "Domain",
   "network.domainPlaceholder": "example.edu",
   "network.ethernet": "Ethernet",
+  "network.wiredDisconnected": "Ethernet is disconnected.",
+  "network.wiredFailed": "Ethernet couldn't connect. Check the cable.",
   "network.failed": "Failed",
   "network.failedToConnect": "Failed to connect",
   "network.forgetNetwork": "Forget network",

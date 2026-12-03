@@ -95,13 +95,14 @@ function internetState(connectivity, vpn, vpnFull) {
 // the VPN variant of the same glyph (a lock on the Wi-Fi strength, a shield on
 // Ethernet), so a protected link reads as such at a glance. With nothing
 // connected in airplane mode it is the airplane.
-function connectionIcon(kind, signalStrength, connectivity, vpnState, airplane) {
+// `wiredOnly`: no Wi-Fi radio, so nothing connected is the cable, not Wi-Fi.
+function connectionIcon(kind, signalStrength, connectivity, vpnState, airplane, wiredOnly) {
   if (kind === "disconnected" && airplane) return "net.airplane"
   var restricted = connectivity === "portal" || connectivity === "limited"
   var vpn = (vpnState === "protecting" || connectivity === "vpn") && !restricted ? ".vpn" : ""
   if (kind === "wifi") return restricted ? "net.wifi.restricted" : wifiIconFor(signalStrength) + vpn
   if (kind === "ethernet") return restricted ? "net.ethernet.restricted" : "net.ethernet" + vpn
-  return "net.wifi.off"
+  return wiredOnly ? "net.ethernet.restricted" : "net.wifi.off"
 }
 
 // ---- The VPN (D-68, docs/vpn.md) ------------------------------------------
@@ -355,6 +356,13 @@ function attention(s, tr) {
       actions: [{ id: "airplane-off", label: t("network.airplaneOff", "Turn off airplane mode") }] }
   if (state.hardwareBlocked && state.wifiRadio && state.kind === "disconnected")
     return { id: "hardware", kind: "info", text: t("network.hardwareSwitchHint", "Turn Wi-Fi on with the switch or key on the computer."), actions: [] }
+  // A cable that isn't in use (turned off here or in Settings): connect it
+  // from here, as Windows' network flyout does.
+  if (state.kind === "disconnected" && state.wiredIdle)
+    return { id: "wired", kind: state.wiredFailed ? "warning" : "info",
+      text: state.wiredFailed ? t("network.wiredFailed", "Ethernet couldn't connect. Check the cable.")
+                              : t("network.wiredDisconnected", "Ethernet is disconnected."),
+      actions: [{ id: "wired-connect", label: t("network.connect", "Connect") }] }
   if (state.kind !== "disconnected" && state.connectivity === "portal")
     return { id: "portal", kind: "warning", text: t("network.signInToNetwork", "Sign in to this network"),
       actions: [{ id: "sign-in", label: vpnGuards(vpn) ? t("network.signInVpnPaused", "Sign in, VPN paused until online") : t("network.signIn", "Sign in") }] }
