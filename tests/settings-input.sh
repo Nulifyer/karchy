@@ -167,6 +167,25 @@ check "and the touchpad follows the mouse's speed again" \
   bash -c "'$input' status | jq -e '.saved | has(\"touchpadSensitivity\") | not'"
 "$input" reset sensitivity >/dev/null 2>&1
 
+# ---- tap twice and drag, and drag lock
+
+check "set tapAndDrag false is taken" "$input" set tapAndDrag false
+check "it is Hyprland's tap_and_drag" grep -q 'tap_and_drag = false' "$lua_file"
+check "set dragLock true is taken" "$input" set dragLock true
+check "on is libinput's sticky lock, 2" grep -q 'drag_lock = 2' "$lua_file"
+check "it is saved as on" jq -e '.settings.dragLock == true' "$json"
+check "both in one touchpad block" test "$(grep -c 'touchpad = {' "$lua_file")" = 1
+check "set dragLock false writes 0" bash -c "'$input' set dragLock false >/dev/null && grep -q 'drag_lock = 0' '$lua_file'"
+for bad in 2 yes ""; do
+  check "set dragLock '$bad' is refused" refused dragLock "$bad"
+done
+check "status names both" bash -c "'$input' status | jq -e '.values | has(\"tapAndDrag\") and has(\"dragLock\")'"
+printf '#!/bin/bash\n[[ $* == *drag_lock* ]] && echo "{\\"int\\": 1}" || echo "{}"\n' >"$sandbox/bin/hyprctl"
+check "Hyprland's timed lock (1) reads as on" bash -c "'$input' status | jq -e '.values.dragLock == true'"
+printf '#!/bin/bash\necho "{}"\n' >"$sandbox/bin/hyprctl"
+"$input" reset tapAndDrag >/dev/null 2>&1
+"$input" reset dragLock >/dev/null 2>&1
+
 # ---- keyboard layouts
 
 layouts_file=$XDG_CONFIG_HOME/karchy/keyboard-layouts

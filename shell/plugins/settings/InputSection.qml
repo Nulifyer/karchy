@@ -489,6 +489,23 @@ ColumnLayout {
       checked: root.values.tapToClick === true
       onToggled: root.set("tapToClick", !checked)
     }
+    // Windows' "Tap twice and drag"; both need tapping on.
+    SettingRow {
+      Layout.columnSpan: root.wide ? 2 : 1
+      label: "Tap twice and drag"
+      info: "Tap, then touch again and move to drag."
+      enabled: root.values.tapToClick === true
+      checked: root.values.tapAndDrag === true
+      onToggled: root.set("tapAndDrag", !checked)
+    }
+    SettingRow {
+      Layout.columnSpan: root.wide ? 2 : 1
+      label: "Drag lock"
+      info: "Lifting your finger doesn't drop what you drag. Tap to drop it."
+      enabled: root.values.tapToClick === true && root.values.tapAndDrag === true
+      checked: root.values.dragLock === true
+      onToggled: root.set("dragLock", !checked)
+    }
     SettingRow {
       Layout.columnSpan: root.wide ? 2 : 1
       label: "Click with fingers"

@@ -18,6 +18,10 @@
 #                          repeatRate (10-100), repeatDelay (100-1000)
 #                          numlock, naturalScroll, touchpadNaturalScroll,
 #                          tapToClick, clickfinger, disableWhileTyping (true/false)
+#                          tapAndDrag (true/false): tap twice and drag
+#                          dragLock (true/false): a drag goes on after the
+#                          finger is lifted, until a tap (libinput's sticky
+#                          drag lock)
 #                          sensitivity (-1 to 1): the mouse's pointer speed,
 #                          and the touchpad's while it has none of its own
 #                          touchpadSensitivity (-1 to 1): the touchpad's own
@@ -64,6 +68,8 @@ declare -A OPTION=(
   [tapToClick]="input:touchpad:tap-to-click bool"
   [clickfinger]="input:touchpad:clickfinger_behavior bool"
   [disableWhileTyping]="input:touchpad:disable_while_typing bool"
+  [tapAndDrag]="input:touchpad:tap-and-drag bool"
+  [dragLock]="input:touchpad:drag_lock int"
   [touchpadScrollFactor]="input:touchpad:scroll_factor float"
   # No Hyprland option: a device rule for each touchpad (default/hypr/input.lua).
   [touchpadSensitivity]="- float"
@@ -129,6 +135,8 @@ effective() {
         *) echo null ;;
       esac
       ;;
+    # 1 lets go after a moment, 2 at the next tap; both are on.
+    dragLock) [[ ${raw:-0} =~ ^[12]$ ]] && echo true || echo false ;;
     accelProfile) jq -n --arg v "$raw" 'if $v == "" or $v == "[[EMPTY]]" then "adaptive" else $v end' ;;
     sensitivity | repeatRate | repeatDelay | touchpadScrollFactor) echo "${raw:-0}" ;;
     *) [[ $raw == "true" ]] && echo true || echo false ;;
@@ -369,6 +377,8 @@ write_files() {
       speed_line="o.touchpad_speed($(lua_value "$value"))"
       continue
     fi
+    # On is libinput's sticky lock (2): the drag ends at a tap, as macOS's.
+    [[ $setting != "dragLock" ]] || value=$([[ $value == "true" ]] && echo 2 || echo 0)
     case "$option" in
       # Hyprland's Lua config spells option names with underscores.
       input:touchpad:*) key=${option#input:touchpad:}; touchpad_lines+="      ${key//-/_} = $(lua_value "$value"),"$'\n' ;;

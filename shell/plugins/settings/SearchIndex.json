@@ -54,6 +54,8 @@
   {"page": "input", "label": "Pointer speed", "under": "Touchpad", "id": "touchpad-pointer-speed", "when": "touchpad", "words": ["touchpad speed", "trackpad speed", "touchpad sensitivity", "cursor speed"]},
   {"page": "input", "label": "Scrolling speed", "under": "Touchpad", "when": "touchpad", "words": ["touchpad scroll", "trackpad scroll", "scroll speed"]},
   {"page": "input", "label": "Tap to click", "when": "touchpad", "words": ["tap", "touchpad", "trackpad"]},
+  {"page": "input", "label": "Tap twice and drag", "when": "touchpad", "words": ["tap and drag", "tap-and-drag", "double tap drag", "multi-select", "drag with touchpad"]},
+  {"page": "input", "label": "Drag lock", "when": "touchpad", "words": ["tap-and-drag lock", "dragging style", "sticky drag", "keep dragging"]},
   {"page": "input", "label": "Click with fingers", "when": "touchpad", "words": ["two finger click", "right click touchpad", "clickfinger"]},
   {"page": "input", "label": "Natural scrolling", "under": "Touchpad", "id": "touchpad-natural-scrolling", "when": "touchpad", "words": ["touchpad scroll direction", "reverse touchpad scrolling"]},
   {"page": "input", "label": "Off while typing", "when": "touchpad", "words": ["palm rejection", "disable touchpad while typing"]},
