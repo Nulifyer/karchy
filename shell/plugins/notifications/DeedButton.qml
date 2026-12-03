@@ -54,7 +54,7 @@ Item {
       visible: button.hint !== ""
       text: button.hint
       textFormat: Text.PlainText
-      color: Commons.Color.accent
+      color: Commons.Color.accentAsText(Commons.Color.accent, Commons.Color.notifications.background, Commons.Color.notifications.text)
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       font.bold: true

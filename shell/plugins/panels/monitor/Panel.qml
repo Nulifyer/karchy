@@ -673,6 +673,7 @@ Panel {
                 step: 1
                 value: root.brightnessPercent
                 integer: true
+                accessibleName: Commons.I18n.t("monitor.brightness") + ", " + brightnessPercent.text
                 // Applied while dragged, as the display takes it.
                 onMoved: function(v) { root.setBrightness(v) }
                 onReleased: function(v) { root.setBrightness(v) }
@@ -792,6 +793,7 @@ Panel {
                 integer: true
                 tickCount: root.textSizeStops.length
                 value: root.currentTextIndex()
+                accessibleName: Commons.I18n.t("monitor.textSize") + ", " + textSizePx.text
                 onReleased: function(v) { root.setTextSize(root.textSizeStops[Math.round(v)]) }
               }
 

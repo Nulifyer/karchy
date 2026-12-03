@@ -447,8 +447,9 @@ Item {
                     anchors.verticalCenter: parent.verticalCenter
                     iconText: Icons.glyph("ui.pin")
                     tooltipText: row.pinned ? Commons.I18n.t("clipboard.unpin") : Commons.I18n.t("clipboard.pin")
-                    // Faint until it is pinned, so the pin reads as off or on.
-                    foreground: row.pinned ? row.textColor : Util.alpha(row.textColor, 0.4)
+                    // Quieter until it is pinned, so the pin reads as off or
+                    // on, and still a control that reads, as Delete beside it.
+                    foreground: row.pinned ? row.textColor : Commons.Color.secondaryText(row.textColor, root.background)
                     hoverColor: row.textColor
                     fontFamily: root.fontFamily
                     onClicked: root.pinIndex(row.index)

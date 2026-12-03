@@ -361,7 +361,7 @@ Panel {
             if (root.waitingCount === 0) return ""
             return I18n.tn("notifications.waitingShort", root.waitingCount).arg(I18n.formatNumber(root.waitingCount))
           }
-          metaColor: root.view === "history" || root.newCount === 0 ? dim : Commons.Color.accent
+          metaColor: root.view === "history" || root.newCount === 0 ? dim : Commons.Color.accentAsText(Commons.Color.accent, root.panelSurface, root.panelText)
           fontFamily: root.fontFamily
           // Do not disturb, labelled beside its switch as Sound's Mute is,
           // the way the Wi-Fi panel puts its switch in the hero. The list's

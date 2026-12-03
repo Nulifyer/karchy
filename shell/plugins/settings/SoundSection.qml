@@ -431,7 +431,7 @@ ColumnLayout {
       id: volumeSlider
       accessibleName: control.what + " volume, " + (control.muted ? "muted" : root.percent(control.volume))
       enabled: control.enabled
-      opacity: control.muted || !control.enabled ? 0.5 : 1
+      dimmed: control.muted
       maximum: control.maximum
       value: control.volume
       valueText: control.muted ? "Muted" : root.percent(control.volume)

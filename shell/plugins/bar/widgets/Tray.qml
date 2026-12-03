@@ -18,6 +18,8 @@ BarWidget {
   property var activeTrayItem: null
   property var activeTrayAnchor: null
   readonly property color foreground: bar ? bar.foreground : Commons.Color.foreground
+  readonly property real dimmedEntryOpacity: Commons.Color.alphaForContrast(foreground,
+    Commons.Color.popups.background, Commons.Color.graphicContrast, 0.45)
   readonly property string fontFamily: bar ? bar.fontFamily : Style.font.family
   readonly property var pinnedIds: settings.pinned instanceof Array ? settings.pinned : []
   readonly property var hiddenIds: settings.hidden instanceof Array ? settings.hidden : []
@@ -719,7 +721,9 @@ BarWidget {
               visible: !hiddenRow
               width: trayMenuColumn.width
               implicitHeight: hiddenRow ? 0 : (modelData.isSeparator ? Style.space(11) : Style.space(30))
-              opacity: modelData.enabled ? 1.0 : 0.45
+              // A greyed-out entry is still read, as a dimmed bar item is
+              // (WidgetButton.dimmedOpacity): 3:1 on the menu at least.
+              opacity: modelData.enabled ? 1.0 : root.dimmedEntryOpacity
 
               Rectangle {
                 visible: menuRow.modelData.isSeparator

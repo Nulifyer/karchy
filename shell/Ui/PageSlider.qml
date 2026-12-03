@@ -32,6 +32,8 @@ Item {
   property string accessibleName: ""
   property string valueText: ""
   property alias tickCount: slider.tickCount
+  // Drawn as disabled while it still moves: a muted volume.
+  property alias dimmed: slider.dimmed
   readonly property bool dragging: slider.dragging
   readonly property real liveValue: slider.liveValue
 

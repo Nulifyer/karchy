@@ -86,8 +86,9 @@ CursorSurface {
       anchors.verticalCenter: parent.verticalCenter
       iconText: Icons.glyph("ui.pin")
       tooltipText: row.pinned ? I18n.t("clipboard.unpin") : I18n.t("clipboard.pin")
-      // Faint until it is pinned, so the pin reads as off or on.
-      foreground: row.pinned ? row.foreground : Util.alpha(row.foreground, 0.4)
+      // Quieter until it is pinned, so the pin reads as off or on, and
+      // still a control that reads (secondary text on the row).
+      foreground: row.pinned ? row.foreground : row.dim
       hoverColor: row.foreground
       fontFamily: row.fontFamily
       hasCursor: row.actionCursor === 0

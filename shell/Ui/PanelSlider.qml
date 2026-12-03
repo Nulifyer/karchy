@@ -19,9 +19,12 @@ Item {
   property color trackBorder: Style.outlineFor(fillColor, Style.normalBorderAlpha, surface)
   property color fillColor: Commons.Color.popups.text
   property color knobColor: Commons.Color.popups.text
-  // Disabled, the fill and the knob take the disabled text color.
-  readonly property color _fill: enabled ? fillColor : Commons.Color.disabledText(fillColor, surface)
-  readonly property color _knob: enabled ? knobColor : Commons.Color.disabledText(knobColor, surface)
+  // Disabled, the fill and the knob take the disabled text color. A dimmed
+  // slider (a muted volume) looks the same and still moves.
+  property bool dimmed: false
+  readonly property bool _dim: !enabled || dimmed
+  readonly property color _fill: _dim ? Commons.Color.disabledText(fillColor, surface) : fillColor
+  readonly property color _knob: _dim ? Commons.Color.disabledText(knobColor, surface) : knobColor
   property bool dragging: false
   property real trackHeight: Math.max(4, Math.round(Style.spacing.controlHeight * 0.11))
   property real knobSize: Math.max(14, Math.round(Style.spacing.controlHeight * 0.38))
