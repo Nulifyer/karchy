@@ -122,6 +122,29 @@ check "an install alone: D-194's question as it was" \
   "$(run "" "Installing updates" reboot)"
 check "nobody and nothing: no question" $'run: --execute\nexit 0' "$(run "" "" reboot)"
 
+# --- restart to the firmware settings ---
+# busctl stands in for logind: $FW is its answer to CanRebootToFirmwareSetup.
+cat >"$stubs/busctl" <<'STUB'
+#!/bin/bash
+echo "s \"${FW:-yes}\""
+STUB
+chmod +x "$stubs/busctl"
+check "firmware settings: goes ahead as a restart does" $'run: --execute\nexit 0' "$(run "" "" firmware-setup)"
+check "firmware settings where logind asks for a password first" $'run: --execute\nexit 0' "$(FW=challenge run "" "" firmware-setup)"
+check "firmware settings the firmware can't open: refused before anything closes" "exit 1" "$(FW=na run "" "" firmware-setup)"
+got=$(FW=na "$root/bin/karchy-system" firmware-setup 2>&1 >/dev/null)
+check "…with the reason" "A restart can't open the firmware settings on this computer. Press the firmware's key while it starts instead (often F2 or Delete)." "$got"
+"$root/bin/karchy-system" firmware-setup --available && ok "--available: yes" || bad "--available: yes"
+FW=na "$root/bin/karchy-system" firmware-setup --available && bad "--available: na" || ok "--available: na"
+"$root/bin/karchy-system" reboot --available && bad "--available is firmware-setup's alone" || ok "--available is firmware-setup's alone"
+sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
+check "firmware settings with kid signed in asks as Restart does" \
+  $'prompt: kid is still signed in to this computer\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nexit 130' \
+  "$(run "" "" firmware-setup)"
+sessions "$(user 1 "$me" me)"
+check "firmware settings during an install asks as Restart does" \
+  $'row: Restart when it\'s done\tWaits for it to finish; nothing is stopped' "$(run "" "Installing updates" firmware-setup | sed -n 2p)"
+
 sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
 unset HYPRLAND_INSTANCE_SIGNATURE
 check "outside a desktop: no menu to ask in" $'run: --execute\nexit 0' "$(run "" "" reboot)"
@@ -148,6 +171,7 @@ execute() {
 pad='{"class":"org.test.Pad","pid":10,"mapped":true}'
 other='{"class":"term","pid":11,"mapped":true}'
 check "every app closed: no question" $'systemctl reboot --no-wall\nexit 0' "$(execute "" "[]" reboot)"
+check "firmware settings: the restart that opens them" $'systemctl reboot --firmware-setup --no-wall\nexit 0' "$(execute "" "[]" firmware-setup)"
 # Cancel acts on nothing and says nothing (the detached unit ends cleanly).
 check "an app kept its window: named, Cancel keeps the session" \
   $'prompt: Pad is still open\nrow: Restart anyway\tWork you haven\'t saved is lost\nrow: Cancel\tGo back to save your work\nexit 0' \

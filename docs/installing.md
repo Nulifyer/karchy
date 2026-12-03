@@ -127,7 +127,7 @@ karchy can set up Secure Boot with its own keys. Microsoft's keys are enrolled b
 
 **After the install:**
 
-1. Put the firmware in Setup Mode, as above, and start karchy. **Settings › Security** then shows Secure Boot with **Set up…**.
+1. Put the firmware in Setup Mode, as above, and start karchy. **Settings › Security** then shows Secure Boot with **Set up…**. To reach the firmware settings from karchy, press **Restart…** beside Firmware settings on that page.
 2. Press **Set up…**, or run `karchy secureboot setup` in a terminal. It asks for your password and does the rest.
 3. Restart: the page shows **Restart** until you do. If Secure Boot is still off after the restart, turn it on in the firmware settings.
 

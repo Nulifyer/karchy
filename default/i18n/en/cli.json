@@ -355,6 +355,7 @@
   "system.rebootFailed": "Restart failed",
   "system.rebootRetry": "Could not restart. Please try again.",
   "system.rebooting": "Restarting",
+  "system.noFirmwareSetup": "A restart can't open the firmware settings on this computer. Press the firmware's key while it starts instead (often F2 or Delete).",
   "system.shutdownFailed": "Shut down failed",
   "system.shutdownRetry": "Could not shut down. Please try again.",
   "system.shuttingDown": "Shutting down",

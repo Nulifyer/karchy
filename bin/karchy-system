@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # karchy:summary=Sign out, restart, shut down or sleep, asking first while an update or install runs or someone else is signed in
-# karchy:args=<logout|reboot|shutdown|suspend|sleep|hibernate>
-# karchy:examples=karchy system logout | karchy system reboot | karchy system shutdown | karchy system suspend
+# karchy:args=<logout|reboot|firmware-setup|shutdown|suspend|sleep|hibernate>
+# karchy:examples=karchy system logout | karchy system reboot | karchy system firmware-setup | karchy system shutdown | karchy system suspend
 # karchy:aliases=karchy logout | karchy reboot | karchy shutdown
 
 # The power menu's rows and the power key run this. While an update or an
@@ -24,8 +24,14 @@
 # Sign out, restart and shut down then ask every window to close. An app
 # that keeps one open (asking to save its work) stops them with a question
 # naming it, as Windows does: "… anyway" or Cancel.
+#
+# firmware-setup is a restart that opens the firmware's settings (the UEFI
+# setup screen) instead of the system, as Windows' Advanced startup does. It
+# asks and reads as Restart does. Settings › Security has its button. Where
+# the firmware cannot do it, it says so before anything closes
+# (karchy-system firmware-setup --available is that test, for the page).
 
-usage="Usage: karchy-system <logout|reboot|shutdown|suspend|sleep|hibernate>"
+usage="Usage: karchy-system <logout|reboot|firmware-setup|shutdown|suspend|sleep|hibernate>"
 for arg in "$@"; do
   case $arg in
     -h | --help) echo "$usage"; exit 0 ;;
@@ -40,6 +46,7 @@ action=${1:-}
 case $action in
   logout) command=(uwsm stop) ;;
   reboot) command=(systemctl reboot --no-wall) ;;
+  firmware-setup) command=(systemctl reboot --firmware-setup --no-wall) ;;
   shutdown) command=(systemctl poweroff --no-wall) ;;
   suspend) command=(systemctl suspend) ;;
   # The power key's Sleep: logind's own choice of sleep (suspend-then-hibernate
@@ -51,9 +58,10 @@ esac
 # The words and icon an action shares with another.
 words=$action
 [[ $action == "sleep" ]] && words=suspend
+[[ $action == "firmware-setup" ]] && words=reboot
 pending_unit=karchy-power-pending
 case $action in
-  reboot | logout | suspend | sleep | hibernate) icon="system.$words" ;;
+  reboot | firmware-setup | logout | suspend | sleep | hibernate) icon="system.$words" ;;
   shutdown) icon=system.power ;;
 esac
 
@@ -64,7 +72,7 @@ case $action in
     failed_title=$(karchy-i18n system.logoutFailed)
     failed_body=$(karchy-i18n system.logoutRetry)
     ;;
-  reboot)
+  reboot | firmware-setup)
     message=$(karchy-i18n system.rebooting)
     failed_title=$(karchy-i18n system.rebootFailed)
     failed_body=$(karchy-i18n system.rebootRetry)
@@ -91,7 +99,7 @@ exit_session() {
     return
   fi
   close_windows || return 130
-  karchy-osd -i "$action" -m "$message" -d 5000
+  karchy-osd -i "$words" -m "$message" -d 5000
   if [[ $action != "logout" ]]; then
     karchy-state clear re*-required
   fi
@@ -142,7 +150,7 @@ anyway_session() {
     return 130
   fi
   karchy-state clear re*-required
-  karchy-osd -i "$action" -m "$message" -d 5000
+  karchy-osd -i "$words" -m "$message" -d 5000
   echo go >&"$to"
   wait "$pid"
 }
@@ -200,7 +208,7 @@ ask() {
     many=$(grep -c . <<<"$others")
     # Restarting or shutting down ends their apps; sleep only pauses them.
     case $action in
-      reboot | shutdown) loss=lose ;;
+      reboot | firmware-setup | shutdown) loss=lose ;;
       *) loss=pause ;;
     esac
   fi
@@ -246,7 +254,26 @@ run_detached() {
     "$0" "$action" "$mode"
 }
 
+# Whether a restart can open the firmware's settings: logind's answer (yes,
+# or challenge where it asks for a password first). A computer started
+# without UEFI, or whose firmware lacks the screen, says na.
+firmware_setup_available() {
+  local can
+  can=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
+    org.freedesktop.login1.Manager CanRebootToFirmwareSetup 2>/dev/null) || return 1
+  [[ $can == 's "yes"' || $can == 's "challenge"' ]]
+}
+
+if [[ $action == "firmware-setup" && -z ${2:-} ]] && ! firmware_setup_available; then
+  karchy-i18n system.noFirmwareSetup >&2
+  exit 1
+fi
+
 case ${2:-} in
+  --available)
+    [[ $action == "firmware-setup" ]] && firmware_setup_available
+    exit
+    ;;
   --inhibited)
     anyway=${anyway:-false}
     [[ $anyway == "true" ]] && command+=(--check-inhibitors=no)

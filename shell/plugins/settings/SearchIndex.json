@@ -124,6 +124,7 @@
   {"page": "security", "label": "Drive password", "words": ["disk encryption", "luks", "bitlocker", "encryption password"]},
   {"page": "security", "label": "Saved passwords", "words": ["keyring", "credential manager", "secrets"]},
   {"page": "security", "label": "Secure Boot", "words": ["uefi", "boot security", "sbctl", "setup mode", "enroll keys"]},
+  {"page": "security", "label": "Firmware settings", "when": "firmwareSetup", "words": ["uefi", "bios", "restart to firmware", "advanced startup", "boot order"]},
   {"page": "security", "label": "Fingerprint", "under": "Fingerprint", "id": "fingerprint", "when": "fingerprint", "words": ["fingerprint reader", "windows hello", "fprintd", "biometric"]},
   {"page": "security", "label": "FIDO2 key", "words": ["security key", "yubikey", "fido", "hardware key", "u2f"]},
 

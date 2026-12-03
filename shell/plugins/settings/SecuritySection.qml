@@ -37,6 +37,7 @@ ColumnLayout {
   property var drive: ({})
   property var keyring: ({})
   property string secureBoot: ""
+  property bool firmwareSetup: false
   property string keyringError: ""
 
   readonly property bool showFingerprint: fingerprint.reader === true || fingerprint.setUp === true || fingerprint.installed === true
@@ -52,6 +53,7 @@ ColumnLayout {
       root.drive = status.drive || {}
       root.keyring = status.keyring || {}
       root.secureBoot = String(status.secureBoot || "")
+      root.firmwareSetup = status.firmwareSetup === true
       root.loaded = true
     } catch (e) {}
   }
@@ -226,12 +228,15 @@ ColumnLayout {
   // up from Setup Mode, enroll the keys again after a firmware reset, restart
   // once they are in), with what that step does on a line under the row,
   // since it changes the firmware. Off outside Setup Mode has nothing that
-  // works from here: what to do in the firmware is behind the (i).
+  // works from here: what to do in the firmware is behind the (i), and the
+  // row under it restarts into the firmware's settings where a restart can
+  // open them (D-269; Windows' Advanced startup).
   Section {
-    visible: root.secureBoot !== ""
+    visible: root.secureBoot !== "" || root.firmwareSetup
     title: "Startup"
 
     StateRow {
+      visible: root.secureBoot !== ""
       label: "Secure Boot"
       value: root.secureBoot === "on" ? "On"
         : root.secureBoot === "unsupported" ? "Not available"
@@ -275,6 +280,20 @@ ColumnLayout {
         text: "Restart"
         accessibleName: "Restart to turn Secure Boot on"
         onClicked: Quickshell.execDetached(["karchy-system", "reboot"])
+      }
+    }
+
+    StateRow {
+      visible: root.firmwareSetup
+      label: "Firmware settings"
+      Button {
+        focusable: true
+        bordered: true
+        text: "Restart…"
+        accessibleName: "Restart into the firmware settings"
+        onClicked: if (root.settings) root.settings.ask(
+          "Restart and open the firmware settings?",
+          "Restart", function() { Quickshell.execDetached(["karchy-system", "firmware-setup"]) }, false)
       }
     }
   }

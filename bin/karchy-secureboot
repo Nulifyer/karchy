@@ -142,13 +142,14 @@ setup() {
     fi
     if karchy_keys_enrolled; then
       echo "karchy's keys are enrolled, and Secure Boot is off."
-      echo "Restart. If it is still off then, turn Secure Boot on in the firmware settings (systemctl reboot --firmware-setup opens them)."
+      echo "Restart. If it is still off then, turn Secure Boot on in the firmware settings (karchy system firmware-setup restarts into them)."
       exit 0
     fi
     cat >&2 <<'EOF'
 The firmware is not in Setup Mode, so karchy can't enroll its keys yet.
 
-1. Restart into the firmware settings: systemctl reboot --firmware-setup
+1. Restart into the firmware settings: Restart… beside Firmware settings in
+   Settings › Security, or karchy system firmware-setup
 2. On the Secure Boot page, erase the Secure Boot keys. Firmwares name this
    "Reset to Setup Mode", "Erase all Secure Boot settings" or "Delete all
    Secure Boot keys". Leave Secure Boot itself enabled if there is a switch.

@@ -16,9 +16,9 @@
 #   --all       Every setting in the index, on this computer or not.
 #   --hardware  JSON: what decides whether a row shows on this computer
 #               (battery, backlight, keyboardBacklight, lid, hibernation,
-#               touchpad, powerProfiles, powerSaver, fingerprint, and
-#               displayBrightness: a backlight, or ddcutil for a monitor's
-#               level). Settings reads it when its search is first used, and
+#               touchpad, powerProfiles, powerSaver, fingerprint,
+#               firmwareSetup, and displayBrightness: a backlight, or
+#               ddcutil for a monitor's level). Settings reads it when its search is first used, and
 #               asks the displays themselves for displayBrightness.
 #
 # A row that shows only on some computers (the battery's, the touchpad's) is
@@ -73,11 +73,13 @@ hardware() {
     --argjson touchpad "$(is has_touchpad)" \
     --argjson fingerprint "$(is has_fingerprint)" \
     --argjson radio "$(is has_radio)" \
+    --argjson firmwareSetup "$(is karchy-system firmware-setup --available)" \
     --argjson ddc "$(is command -v ddcutil)" \
     --arg profiles "$profiles" '
     ($profiles | split("\n") | map(select(. != ""))) as $p |
     {battery: $battery, backlight: $backlight, keyboardBacklight: $keyboardBacklight, lid: $lid,
      hibernation: $hibernation, touchpad: $touchpad, fingerprint: $fingerprint, radio: $radio,
+     firmwareSetup: $firmwareSetup,
      displayBrightness: ($backlight or $ddc),
      powerProfiles: ($p | length > 0), powerSaver: ($p | index("power-saver") != null)}'
 }
