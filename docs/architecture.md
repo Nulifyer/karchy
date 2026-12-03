@@ -150,6 +150,7 @@ Every component owns its look; a caller places it and never overrides its height
 | `Dropdown`, `SearchableDropdown` | One choice from a list, the second with a filter. `busy` while the choice just made is applied (Busy, below). |
 | `SelectionMark` | The second cue of a selected item, as in Windows 11's lists and Settings navigation: a short accent bar (`Color.accentMark`) at the leading edge. `CursorSurface` (`current`), a selected left-aligned `Button` (a sidebar's open page) and `SidebarSwitcher` (the open entry) draw it, and it stays under the pointer and the keyboard cursor, whose fill hides the selected one. |
 | `PanelSlider`, `PageSlider` | A slider in a panel, and one on a window page (one Tab stop, the arrows, Page Up/Down, Home and End). The unfilled track is the selected fill inside a control's outline, 3:1 on `surface`. |
+| `NumberField` | A whole number, typed or stepped: Up and Down, the wheel, and a − and a + at the field's end (24 px targets), as GNOME's spin button. `format` and `parse` name its values ("5 minutes", "Never"). |
 | `PanelToolTip` | The one tooltip. `Button` and `PanelActionButton` use it; the bar draws its own tooltip window in `Bar.qml`. |
 | `PageHeader` | The top of a window page: title, optional status line in a status color, optional icon, trailing controls (moved under the title when the page is narrow), and `explanation` behind an (i) button. |
 | `InfoTip` | An (i) for one control or label, opening on click, Enter or Space. Not for errors, warnings or what an action does. |

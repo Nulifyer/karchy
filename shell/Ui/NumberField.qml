@@ -40,6 +40,31 @@ Column {
     font.pixelSize: Style.font.bodySmall
   }
 
+  // One step button: its sign in the theme's text color, the hover and
+  // pressed fills of the kit; the disabled text color at the end of the range.
+  component StepButton: Rectangle {
+    property string glyph: ""
+    property bool hot: false
+    property bool down: false
+    property bool live: true
+    y: Border.top(spin._borderSpec)
+    width: spin._stepWidth
+    height: spin.height - Border.top(spin._borderSpec) - Border.bottom(spin._borderSpec)
+    radius: Style.radius.control
+    color: !live ? "transparent"
+      : down ? Style.pressedFillFor(root.foreground, root.accent)
+      : hot ? Style.hoverFillFor(root.foreground, root.accent)
+      : "transparent"
+    Text {
+      anchors.centerIn: parent
+      textFormat: Text.PlainText
+      text: Icons.glyph(parent.glyph)
+      color: parent.live ? root.foreground : Commons.Color.disabledText(root.foreground)
+      font.family: Icons.family
+      font.pixelSize: Style.font.icon
+    }
+  }
+
   QQC.SpinBox {
     id: spin
     width: root.fieldWidth
@@ -68,8 +93,12 @@ Column {
     readonly property bool _hot: root._hovered || root.hasCursor
     readonly property var _borderSpec: Border.controlSpec(_focused || _hot ? "hover-cursor" : "normal", root.foreground, root.accent)
 
+    // The step buttons, minus then plus, sit side by side at the field's end
+    // as in GNOME's spin button (chevrons there read as a dropdown's): each a
+    // 24 px target the full height of the field.
+    readonly property real _stepWidth: Style.space(24)
     leftPadding: Border.left(_borderSpec) + Style.spacing.controlPaddingX
-    rightPadding: Border.right(_borderSpec) + Style.spacing.controlPaddingX
+    rightPadding: Border.right(_borderSpec) + 2 * _stepWidth + Style.spacing.xs
     topPadding: Border.top(_borderSpec)
     bottomPadding: Border.bottom(_borderSpec)
 
@@ -88,6 +117,21 @@ Column {
           root.hovered(hovered)
         }
       }
+    }
+
+    up.indicator: StepButton {
+      x: spin.width - Border.right(spin._borderSpec) - width
+      glyph: "ui.add"
+      hot: spin.up.hovered
+      down: spin.up.pressed
+      live: spin.enabled && spin.value < Math.max(spin.from, spin.to)
+    }
+    down.indicator: StepButton {
+      x: spin.width - Border.right(spin._borderSpec) - 2 * width
+      glyph: "ui.minus"
+      hot: spin.down.hovered
+      down: spin.down.pressed
+      live: spin.enabled && spin.value > Math.min(spin.from, spin.to)
     }
 
     contentItem: TextInput {

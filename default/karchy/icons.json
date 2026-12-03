@@ -224,6 +224,7 @@
   "time": {"cp": "f0954", "nf": "md-clock"},
   "timezone": {"cp": "f01e7", "nf": "md-earth"},
   "ui.add": {"cp": "f0415", "nf": "md-plus"},
+  "ui.minus": {"cp": "f0374", "nf": "md-minus"},
   "ui.arrow.down": {"cp": "f0045", "nf": "md-arrow_down"},
   "ui.arrow.left": {"cp": "f004d", "nf": "md-arrow_left"},
   "ui.arrow.right": {"cp": "f0054", "nf": "md-arrow_right"},
