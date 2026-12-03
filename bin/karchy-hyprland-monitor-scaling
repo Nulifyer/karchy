@@ -1,16 +1,26 @@
 #!/bin/bash
 
 # karchy:summary=Show, set, or adjust focused Hyprland monitor scaling
-# karchy:args=[up|down|SCALE]
-# karchy:examples=karchy hyprland monitor scaling | karchy hyprland monitor scaling 1.6 | karchy hyprland monitor scaling up | karchy hyprland monitor scaling down
+# karchy:args=[--ask] [up|down|SCALE] | --keep | --go-back
+# karchy:examples=karchy hyprland monitor scaling | karchy hyprland monitor scaling 1.6 | karchy hyprland monitor scaling up | karchy hyprland monitor scaling --ask 2
 
 SCALES=(1 1.25 1.6 2 3 4)
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/karchy"
 SCALE_LOG="$STATE_DIR/monitor-scaling.log"
 
 usage() {
-  echo "Usage: karchy-hyprland-monitor-scaling [up|down|SCALE]"
+  echo "Usage: karchy-hyprland-monitor-scaling [--ask] [up|down|SCALE]"
+  echo "       karchy-hyprland-monitor-scaling --keep | --go-back"
 }
+
+# --ask: the new scale asks to be kept, as Settings › Displays asks, and goes
+# back after 15 seconds unless Keep is chosen. The question is a notification
+# because the bar's display panel, which asks for it, closes as the output
+# changes scale. The file holds the monitor, its earlier scale, the
+# notification and the question's token.
+ASK_FILE="${XDG_RUNTIME_DIR:-/tmp}/karchy-monitor-scaling-ask"
+ASK_SECONDS=15
+ask=0
 
 focused_monitor_scale() {
   hyprctl monitors -j | jq -er '.[] | select(.focused == true) | .scale'
@@ -90,12 +100,67 @@ set_scale() {
   fi
 
   local new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
+  local previous_scale="$(printf '%s\n' "$current_scale" | normalize_scale)"
   # GDK_SCALE for XWayland apps follows the lowest saved scale; the
   # Settings › Displays generator writes it.
   hyprctl eval "hl.monitor({ output = \"$active_monitor\", mode = \"${width}x${height}@${refresh_rate}\", position = \"auto\", scale = $new_scale })" >/dev/null
   audit_scale_change "$requested" "$active_monitor" "$current_scale" "$new_scale"
 
   persist_scale "$active_monitor" "$new_scale"
+
+  if ((ask)) && [[ $new_scale != "$previous_scale" ]]; then
+    ask_to_keep "$active_monitor" "$previous_scale" "$width" "$height" "$refresh_rate"
+  fi
+}
+
+ask_to_keep() {
+  local token="$(date +%s%N)"
+  local id
+
+  # A question already open keeps the scale it would go back to.
+  if [[ -f $ASK_FILE ]]; then
+    local _monitor earlier _rest
+    read -r _monitor earlier _rest <"$ASK_FILE" || true
+    [[ -n $earlier ]] && set -- "$1" "$earlier" "$3" "$4" "$5"
+    close_question
+  fi
+
+  id=$(karchy-notification-send -p -u normal -t 0 -g display \
+    "$(karchy-i18n display.scaleKeepTitle)" "$(karchy-i18n display.scaleKeepBody "$ASK_SECONDS")" \
+    --action "$(karchy-i18n display.scaleKeep)" karchy-hyprland-monitor-scaling --keep \
+    --action "$(karchy-i18n display.scaleGoBack)" karchy-hyprland-monitor-scaling --go-back) || id=0
+  printf '%s %s %s %s %s %s %s\n' "$1" "$2" "$3" "$4" "$5" "${id:-0}" "$token" >"$ASK_FILE"
+  setsid -f bash -c 'sleep "$1"; exec karchy-hyprland-monitor-scaling --go-back "$2"' bash "$ASK_SECONDS" "$token" >/dev/null 2>&1
+}
+
+close_question() {
+  local _m _s _w _h _r id _t
+  [[ -f $ASK_FILE ]] || return 0
+  read -r _m _s _w _h _r id _t <"$ASK_FILE" || true
+  if [[ $id =~ ^[0-9]+$ ]] && ((id > 0)); then
+    busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications \
+      org.freedesktop.Notifications CloseNotification u "$id" >/dev/null 2>&1 || true
+  fi
+}
+
+# Keep: the question goes. Go back: the monitor returns to its earlier scale,
+# and with a token only when that question is still the open one.
+keep_scale() {
+  close_question
+  rm -f "$ASK_FILE"
+}
+
+go_back() {
+  local wanted="${1:-}"
+  local monitor scale width height refresh id token
+  [[ -f $ASK_FILE ]] || return 0
+  read -r monitor scale width height refresh id token <"$ASK_FILE" || return 0
+  [[ -n $wanted && $wanted != "$token" ]] && return 0
+  close_question
+  rm -f "$ASK_FILE"
+  [[ $monitor =~ ^[A-Za-z0-9._-]+$ && $scale =~ ^[0-9.]+$ && $width =~ ^[0-9]+$ && $height =~ ^[0-9]+$ && $refresh =~ ^[0-9.]+$ ]] || return 1
+  hyprctl eval "hl.monitor({ output = \"$monitor\", mode = \"${width}x${height}@${refresh}\", position = \"auto\", scale = $scale })" >/dev/null
+  persist_scale "$monitor" "$scale"
 }
 
 # Save the scale for this monitor through Settings › Displays, which keeps it
@@ -163,6 +228,22 @@ scale_from_current() {
       }
     }'
 }
+
+case "${1:-}" in
+--keep)
+  keep_scale
+  exit 0
+  ;;
+--go-back)
+  go_back "${2:-}"
+  exit
+  ;;
+--ask)
+  ask=1
+  shift
+  [[ -n ${1:-} ]] || { usage >&2; exit 1; }
+  ;;
+esac
 
 case "${1:-}" in
 "")

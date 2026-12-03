@@ -376,8 +376,10 @@ Panel {
     if (!actionProc.running) actionProc.running = true
   }
 
+  // A new scale asks to be kept, as Settings › Displays asks; the question is
+  // the command's, since this panel closes as the output changes scale.
   function setScale(scale) {
-    actionProc.command = ["bash", "-c", "karchy-hyprland-monitor-scaling " + scale]
+    actionProc.command = ["karchy-hyprland-monitor-scaling", "--ask", String(scale)]
     if (!actionProc.running) actionProc.running = true
   }
 
