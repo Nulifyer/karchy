@@ -204,6 +204,8 @@ BorderSurface {
       // line says "Caps Lock is on" while it is (D-249).
       PasswordNotice {
         Layout.fillWidth: true
+        Layout.topMargin: -Style.spacing.xl + Style.spacing.sm
+        reserveSpace: true
         problem: root.problem
         fields: [passwordInput, confirmInput]
         errorColor: Commons.Color.polkit.textError

@@ -8,7 +8,7 @@ import qs.Commons as Commons
 // shown after a wrong password takes the error's place instead of adding a
 // line. Hidden while there is nothing to say; a screen that places it on
 // its own (the lock screen, the sign-in screen) leaves nothing below it to
-// move.
+// move, and a card keeps its place with reserveSpace.
 //
 //   PasswordNotice {
 //     problem: root.failed ? I18n.t("password.wrong") : ""
@@ -25,6 +25,9 @@ Text {
   property var fields: []
   property color errorColor: Commons.Color.status.error
   property color warningColor: Commons.Color.status.warning
+  // Keep the line's height while it is empty, for a card whose buttons sit
+  // under it: a wrong password then moves nothing.
+  property bool reserveSpace: false
 
   readonly property bool capsLock: {
     if (!Commons.CapsLock.active) return false
@@ -33,7 +36,7 @@ Text {
     return false
   }
 
-  visible: problem !== "" || capsLock
+  visible: reserveSpace || problem !== "" || capsLock
   textFormat: Text.PlainText
   text: problem !== "" ? problem : capsLock ? Commons.I18n.t("password.capsLock") : ""
   color: problem !== "" ? errorColor : warningColor

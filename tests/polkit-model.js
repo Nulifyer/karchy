@@ -51,4 +51,14 @@ eq(M.withoutRequest(list, a), [b, c]); eq(M.current(M.withoutRequest(list, a)), 
 eq(M.withoutRequest(M.withoutRequest(list, c), b), [a])
 eq(M.withoutRequest([a], a), []); eq(M.withoutRequest([a], b), [a])
 
+// A long unit name wraps at its dashes and dots, not mid-word; a sentence's
+// last full stop and spaces are left alone.
+const Z = "\u200B"
+eq(M.breakable("Authentication is required to start 'wg-quick@karchy-home.service'."),
+  "Authentication is required to start 'wg-" + Z + "quick@" + Z + "karchy-" + Z + "home." + Z + "service'.")
+eq(M.breakable("Set the time zone."), "Set the time zone.")
+// The publisher, from pkaction --verbose.
+eq(M.vendorFromPkaction("org.freedesktop.timedate1.set-timezone:\n  description:       Set system timezone\n  vendor:            The systemd Project\n  vendor_url:        https://systemd.io\n"), "The systemd Project")
+eq(M.vendorFromPkaction(""), "")
+
 console.log("polkit-model: ok")

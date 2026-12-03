@@ -50,6 +50,10 @@ Item {
   // polkit offers every administrator and selects the first in the group's
   // order, so the person's own is selected here (D-198).
   property string currentIdentity: ""
+  // Who wrote the action asked for, as polkit lists it (pkaction's vendor),
+  // as Windows names the publisher. polkit's agent API, as Quickshell gives
+  // it, doesn't say which program asked.
+  property string currentVendor: ""
   readonly property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME") || ""
   // A standard user chooses which administrator approves, as Windows' UAC
   // lists the administrator accounts: { index, name, label } in polkit's
@@ -100,6 +104,7 @@ Item {
     currentMessage = ""
     currentPrompt = ""
     currentIdentity = ""
+    currentVendor = ""
     choices = []
     chosen = -1
     responseRequired = false
@@ -181,6 +186,28 @@ Item {
     }
   }
 
+  // A request polkit withdrew (the program that asked gave up waiting, its
+  // D-Bus call timed out after about 25 seconds for most, or went away) is
+  // deleted under us with no signal: its entry reads null. Answered and
+  // cancelled ones were taken out before.
+  function pruneWithdrawn() {
+    if (requests.length === 0) return
+    var alive = requests.filter(function(flow) { return !!flow })
+    var lostShown = !shown || alive.indexOf(shown) === -1
+    if (alive.length === requests.length && !lostShown) return
+    requests = alive
+    if (!lostShown) return
+    noteWithdrawn()
+    var next = PolkitModel.current(requests)
+    if (next) {
+      show(next)
+    } else {
+      shown = null
+      closing = true
+      closeTimer.restart()
+    }
+  }
+
   function show(flow) {
     closeTimer.stop()
     closing = false
@@ -190,6 +217,10 @@ Item {
     passwordInput.text = ""
     refreshLidState()
     syncFromFlow()
+    currentVendor = ""
+    vendorProc.running = false
+    vendorProc.command = ["pkaction", "--action-id", String(flow.actionId || ""), "--verbose"]
+    if (flow.actionId) vendorProc.running = true
     Qt.callLater(refocus)
   }
 
@@ -269,6 +300,21 @@ Item {
   }
 
   Process {
+    id: vendorProc
+    stdout: StdioCollector { id: vendorOut; waitForEnd: true }
+    onExited: function(exitCode) {
+      if (exitCode === 0) root.currentVendor = PolkitModel.vendorFromPkaction(vendorOut.text)
+    }
+  }
+
+  // The program that asked gave up waiting (its D-Bus call timed out, after
+  // about 25 seconds for most) or went away: the card closes, and says why.
+  function noteWithdrawn() {
+    Util.execArgv(["karchy-notification-send", "-g", "security.password",
+      I18n.t("polkit.withdrawnTitle"), I18n.t("polkit.withdrawnBody")])
+  }
+
+  Process {
     id: laptopClosedProc
     command: ["bash", "-c", "karchy-hw-laptop-closed && echo closed || echo open"]
     stdout: StdioCollector { id: laptopClosedOut; waitForEnd: true }
@@ -280,6 +326,8 @@ Item {
     path: "/org/karchy/PolkitAgent"
 
     onAuthenticationRequestStarted: root.addRequest(polkitAgent.flow)
+    onFlowChanged: root.pruneWithdrawn()
+    onIsActiveChanged: root.pruneWithdrawn()
     onIsRegisteredChanged: {
       if (isRegistered) console.log("karchy polkit agent registered")
       else console.warn("karchy polkit agent is not registered; another agent may be running")
@@ -308,7 +356,10 @@ Item {
     function onAuthenticationSucceeded() { root.removeRequest(root.shown) }
 
     // The program that asked went away, or polkit withdrew the request.
-    function onAuthenticationRequestCancelled() { root.removeRequest(root.shown) }
+    function onAuthenticationRequestCancelled() {
+      root.removeRequest(root.shown)
+      root.noteWithdrawn()
+    }
   }
 
   PanelWindow {
@@ -379,18 +430,42 @@ Item {
             Layout.fillWidth: true
             spacing: Style.spacing.xxs
 
+            // Windows' question over an administrator's approval.
             Text {
               textFormat: Text.PlainText
               Layout.fillWidth: true
-              text: root.authorizationLabel(root.currentMessage)
+              text: I18n.t("polkit.title")
               color: root.foreground
               font.family: root.fontFamily
               font.pixelSize: Style.font.subtitle
               wrapMode: Text.Wrap
-              maximumLineCount: 6
-              elide: Text.ElideRight
               Accessible.role: Accessible.Heading
               Accessible.name: text
+            }
+
+            Text {
+              textFormat: Text.PlainText
+              Layout.fillWidth: true
+              Layout.topMargin: Style.spacing.sm
+              text: PolkitModel.breakable(root.authorizationLabel(root.currentMessage))
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
+              wrapMode: Text.Wrap
+              maximumLineCount: 6
+              elide: Text.ElideRight
+              Accessible.name: root.authorizationLabel(root.currentMessage)
+            }
+
+            Text {
+              visible: root.currentVendor !== ""
+              textFormat: Text.PlainText
+              Layout.fillWidth: true
+              text: I18n.t("polkit.publisher").arg(root.currentVendor)
+              color: Commons.Color.secondaryText(root.foreground, root.background)
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.body
+              wrapMode: Text.Wrap
             }
 
             Text {
@@ -537,6 +612,8 @@ Item {
           // line says "Caps Lock is on" while it is (D-249).
           PasswordNotice {
             Layout.fillWidth: true
+            Layout.topMargin: -Style.spacing.xl + Style.spacing.sm
+            reserveSpace: !root.fingerprintMode
             problem: root.failed ? I18n.t("password.wrong") : ""
             fields: [passwordInput]
             errorColor: Commons.Color.polkit.textError
@@ -581,7 +658,7 @@ Item {
 
               Button {
                 visible: !root.fingerprintMode
-                text: I18n.t("common.ok")
+                text: I18n.t("polkit.allow")
                 width: Math.max(implicitWidth, Style.space(88))
                 fontFamily: root.fontFamily
                 foreground: root.foreground

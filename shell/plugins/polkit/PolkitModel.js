@@ -24,6 +24,20 @@ function authorizationLabel(message, tr) {
   return match ? t("polkit.authorizeRunning", "Authorize running '%1'").replace("%1", match[1]) : text
 }
 
+// Lets a long name in the message ("wireguard-karchy-home.service", a
+// path) wrap at its own dashes, dots and slashes instead of anywhere: a
+// zero-width space after each one inside a word.
+function breakable(text) {
+  return String(text || "").replace(/([-_.@/:])(?=[^\s])/g, "$1\u200B")
+}
+
+// The vendor line of `pkaction --action-id <id> --verbose`: who wrote the
+// action ("The systemd Project", "NetworkManager", "karchy").
+function vendorFromPkaction(output) {
+  var match = String(output || "").match(/^\s*vendor:\s*(.+?)\s*$/m)
+  return match ? match[1] : ""
+}
+
 // The account a request asks the password of, from polkit's identity (a
 // Quickshell Identity: `string` is the user or group name, `displayName` the
 // full name where there is one). The account name is what is shown: it is
@@ -105,6 +119,8 @@ if (typeof module !== "undefined") {
     current: current,
     promptLooksFingerprint: promptLooksFingerprint,
     fingerprintConfiguredFromPamConfig: fingerprintConfiguredFromPamConfig,
-    authorizationLabel: authorizationLabel
+    authorizationLabel: authorizationLabel,
+    breakable: breakable,
+    vendorFromPkaction: vendorFromPkaction
   }
 }

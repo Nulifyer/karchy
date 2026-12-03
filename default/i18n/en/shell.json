@@ -485,11 +485,16 @@
     "other": "Too many tries. Wait %1 minutes"
   },
   "password.wrong": "Wrong password. Try again.",
+  "polkit.allow": "Allow",
   "polkit.authenticationNeeded": "Authentication required",
   "polkit.authorizeRunning": "Authorize running '%1'",
   "polkit.chooseAdministrator": "To continue, choose an administrator and enter their password.",
   "polkit.passwordFor": "Password for %1",
+  "polkit.publisher": "Publisher: %1",
+  "polkit.title": "Do you want to allow this change?",
   "polkit.touchFingerprint": "Touch the fingerprint reader",
+  "polkit.withdrawnBody": "The app stopped waiting for your password. Try again from the app.",
+  "polkit.withdrawnTitle": "Password request closed",
   "polkit.waiting": {
     "one": "%1 more waiting",
     "other": "%1 more waiting"
