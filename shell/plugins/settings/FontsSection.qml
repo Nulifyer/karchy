@@ -53,8 +53,14 @@ ColumnLayout {
 
   // Setting the monospace font restarts the shell, and this window with it:
   // the command runs on its own and opens Settings here again when it is done.
+  // A failure can't be shown on the page, which is gone by then: it is a
+  // notification with the command's own sentence.
   function setFont(family) {
-    Quickshell.execDetached(["bash", "-c", "karchy-font-set \"$1\" && karchy-settings fonts", "karchy-font-set", family])
+    Quickshell.execDetached(["bash", "-c",
+      "if ! out=$(karchy-font-set \"$1\" 2>&1 >/dev/null); then "
+        + "karchy-notification-send -g look.font \"Couldn't change the monospace font\" \"$(tail -n 1 <<<\"$out\")\"; fi; "
+        + "karchy-settings fonts",
+      "karchy-font-set", family])
   }
 
   function installFont(id, name, family) {
@@ -305,6 +311,17 @@ ColumnLayout {
         busyLabel: root.installingId !== "" ? "Installing " + root.installingName + "…" : ""
         onChosen: function(family) { root.setFont(family) }
         onInstall: function(id, name, family) { root.installFont(id, name, family) }
+      }
+      // What a change costs, said before it is made.
+      Text {
+        visible: root.installingId === ""
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        text: "Changing it restarts the desktop, which goes blank for a few seconds."
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
       }
       Text {
         visible: root.installingId !== ""
