@@ -56,6 +56,9 @@ Controls.Popup {
   padding: Style.spacing.xs
   closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
   implicitWidth: Math.max(Style.space(200), column.implicitWidth + padding * 2)
+  // Never taller than the window: at a large text size the right-click menu
+  // is, and then it scrolls.
+  height: root.parent ? Math.min(implicitHeight, root.parent.height - Style.spacing.sm * 2) : implicitHeight
 
   background: BorderSurface {
     color: Commons.Color.popups.background
@@ -63,95 +66,118 @@ Controls.Popup {
     borderSpec: Border.localOrSurfaceSpec("popups", "border", Commons.Color.popups.border, Commons.Color.popups.border, Style.border.control)
   }
 
-  contentItem: Column {
-    id: column
-    focus: true
-    Keys.onPressed: function(event) {
-      InputMode.keyPressed()
-      if (event.key === Qt.Key_Down || event.text === "j") { root.cursor = root.next(root.cursor, 1); event.accepted = true }
-      else if (event.key === Qt.Key_Up || event.text === "k") { root.cursor = root.next(root.cursor, -1); event.accepted = true }
-      else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.choose(root.cursor); event.accepted = true }
-    }
+  // The keyboard's entry stays in view when the menu scrolls.
+  onCursorChanged: Qt.callLater(function() {
+    const row = repeater.itemAt(root.cursor)
+    if (!row) return
+    if (row.y < flick.contentY) flick.contentY = row.y
+    else if (row.y + row.height > flick.contentY + flick.height) flick.contentY = row.y + row.height - flick.height
+  })
 
-    Repeater {
-      model: root.rows
-      delegate: Item {
-        id: row
-        required property var modelData
-        required property int index
-        readonly property bool usable: !modelData.separator && modelData.enabled !== false
-        readonly property bool current: root.cursor === index
-        width: Math.max(implicitWidth, column.width)
-        implicitWidth: rowContent.implicitWidth + Style.spacing.controlPaddingX * 2
-          + (row.modelData.keys || row.modelData.more ? keysText.implicitWidth + Style.spacing.huge * 2 : 0)
-        implicitHeight: modelData.separator ? Style.spacing.md : Style.spacing.popupRowHeight
+  contentItem: Flickable {
+    id: flick
+    implicitWidth: column.implicitWidth
+    implicitHeight: column.implicitHeight
+    contentWidth: width
+    contentHeight: column.implicitHeight
+    clip: contentHeight > height
+    interactive: contentHeight > height
+    boundsBehavior: Flickable.StopAtBounds
+    WheelScroll {}
+    Controls.ScrollBar.vertical: ListScrollBar {}
 
-        Rectangle {
-          visible: row.modelData.separator === true
-          anchors.verticalCenter: parent.verticalCenter
-          anchors.left: parent.left
-          anchors.right: parent.right
-          anchors.leftMargin: Style.spacing.sm
-          anchors.rightMargin: Style.spacing.sm
-          height: Style.spacing.hairline
-          color: Util.alpha(Commons.Color.popups.text, 0.12)
-        }
+    Column {
+      id: column
+      width: flick.width
+      focus: true
+      Keys.onPressed: function(event) {
+        InputMode.keyPressed()
+        if (event.key === Qt.Key_Down || event.text === "j") { root.cursor = root.next(root.cursor, 1); event.accepted = true }
+        else if (event.key === Qt.Key_Up || event.text === "k") { root.cursor = root.next(root.cursor, -1); event.accepted = true }
+        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.choose(root.cursor); event.accepted = true }
+      }
 
-        Rectangle {
-          visible: !row.modelData.separator
-          anchors.fill: parent
-          radius: Style.radius.control
-          color: !row.usable ? "transparent" : row.current && (hover.hovered || InputMode.keyboard) ? Style.hoverFill : "transparent"
-        }
-        FocusRing { shown: row.current && root.opened && !hover.hovered; keyboardOnly: true; control: column }
+      Repeater {
+        id: repeater
+        model: root.rows
+        delegate: Item {
+          id: row
+          required property var modelData
+          required property int index
+          readonly property bool usable: !modelData.separator && modelData.enabled !== false
+          readonly property bool current: root.cursor === index
+          width: Math.max(implicitWidth, column.width)
+          implicitWidth: rowContent.implicitWidth + Style.spacing.controlPaddingX * 2
+            + (row.modelData.keys || row.modelData.more ? keysText.implicitWidth + Style.spacing.huge * 2 : 0)
+          implicitHeight: modelData.separator ? Style.spacing.md : Style.spacing.popupRowHeight
 
-        Row {
-          id: rowContent
-          visible: !row.modelData.separator
-          anchors.verticalCenter: parent.verticalCenter
-          x: Style.spacing.controlPaddingX
-          spacing: Style.spacing.lg
-          Text {
-            width: Style.font.icon * 1.4
+          Rectangle {
+            visible: row.modelData.separator === true
             anchors.verticalCenter: parent.verticalCenter
-            horizontalAlignment: Text.AlignHCenter
-            textFormat: Text.PlainText
-            text: row.modelData.checked === true ? Icons.glyph("ui.check") : row.modelData.icon ? Icons.glyph(row.modelData.icon) : ""
-            color: !row.usable ? Commons.Color.disabledText(Commons.Color.popups.text)
-              : row.modelData.destructive ? Commons.Color.status.error : Commons.Color.popups.text
-            font.family: Icons.family
-            font.pixelSize: Style.font.icon
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.leftMargin: Style.spacing.sm
+            anchors.rightMargin: Style.spacing.sm
+            height: Style.spacing.hairline
+            color: Util.alpha(Commons.Color.popups.text, 0.12)
+          }
+
+          Rectangle {
+            visible: !row.modelData.separator
+            anchors.fill: parent
+            radius: Style.radius.control
+            color: !row.usable ? "transparent" : row.current && (hover.hovered || InputMode.keyboard) ? Style.hoverFill : "transparent"
+          }
+          FocusRing { shown: row.current && root.opened && !hover.hovered; keyboardOnly: true; control: column }
+
+          Row {
+            id: rowContent
+            visible: !row.modelData.separator
+            anchors.verticalCenter: parent.verticalCenter
+            x: Style.spacing.controlPaddingX
+            spacing: Style.spacing.lg
+            Text {
+              width: Style.font.icon * 1.4
+              anchors.verticalCenter: parent.verticalCenter
+              horizontalAlignment: Text.AlignHCenter
+              textFormat: Text.PlainText
+              text: row.modelData.checked === true ? Icons.glyph("ui.check") : row.modelData.icon ? Icons.glyph(row.modelData.icon) : ""
+              color: !row.usable ? Commons.Color.disabledText(Commons.Color.popups.text)
+                : row.modelData.destructive ? Commons.Color.status.error : Commons.Color.popups.text
+              font.family: Icons.family
+              font.pixelSize: Style.font.icon
+            }
+            Text {
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: row.modelData.label || ""
+              color: !row.usable ? Commons.Color.disabledText(Commons.Color.popups.text)
+                : row.modelData.destructive ? Commons.Color.status.error : Commons.Color.popups.text
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
           }
           Text {
+            id: keysText
+            visible: (!!row.modelData.keys || !!row.modelData.more) && !row.modelData.separator
             anchors.verticalCenter: parent.verticalCenter
+            anchors.right: parent.right
+            anchors.rightMargin: Style.spacing.controlPaddingX
             textFormat: Text.PlainText
-            text: row.modelData.label || ""
-            color: !row.usable ? Commons.Color.disabledText(Commons.Color.popups.text)
-              : row.modelData.destructive ? Commons.Color.status.error : Commons.Color.popups.text
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
+            text: row.modelData.more ? Icons.glyph("ui.chevron.right") : row.modelData.keys || ""
+            font.family: row.modelData.more ? Icons.family : Style.font.family
+            color: Commons.Color.secondaryText(Commons.Color.popups.text, Commons.Color.popups.background)
+            font.pixelSize: Style.font.bodySmall
           }
-        }
-        Text {
-          id: keysText
-          visible: (!!row.modelData.keys || !!row.modelData.more) && !row.modelData.separator
-          anchors.verticalCenter: parent.verticalCenter
-          anchors.right: parent.right
-          anchors.rightMargin: Style.spacing.controlPaddingX
-          textFormat: Text.PlainText
-          text: row.modelData.more ? Icons.glyph("ui.chevron.right") : row.modelData.keys || ""
-          font.family: row.modelData.more ? Icons.family : Style.font.family
-          color: Commons.Color.secondaryText(Commons.Color.popups.text, Commons.Color.popups.background)
-          font.pixelSize: Style.font.bodySmall
-        }
 
-        HoverHandler {
-          id: hover
-          enabled: row.usable
-          onHoveredChanged: if (hovered) { InputMode.pointerMoved(); root.cursor = row.index }
+          HoverHandler {
+            id: hover
+            enabled: row.usable
+            onHoveredChanged: if (hovered) { InputMode.pointerMoved(); root.cursor = row.index }
+          }
+          // Its own grab: the press must not also reach the file under the menu.
+          TapHandler { enabled: row.usable; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.choose(row.index) }
         }
-        // Its own grab: the press must not also reach the file under the menu.
-        TapHandler { enabled: row.usable; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.choose(row.index) }
       }
     }
   }
