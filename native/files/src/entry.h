@@ -55,6 +55,10 @@ struct Result {
   QString error;
   bool notMounted = false;
   bool notFound = false;
+  // Whether this person can add, rename and remove items in the folder: a
+  // read-only drive or someone else's folder can't. A place that doesn't
+  // say is taken as writable.
+  bool writable = true;
 };
 
 // Read a folder: a local path through readdir/statx, anything else through

@@ -74,7 +74,11 @@ Item {
   readonly property var space: atDrives || atTrash ? ({}) : FileOps.space(location)
   readonly property var pins: Model.parseBookmarks(bookmarks.text())
   readonly property bool pinned: Model.pinIndex(pins, location) !== -1
-  readonly property bool canWrite: !atDrives && !atTrash && !Model.isServer(location)
+  // A read-only drive or another person's folder can be looked in, not
+  // changed: New, Paste, Cut, Rename and Delete are off there.
+  readonly property bool canWrite: !atDrives && !atTrash && !Model.isServer(location) && folder.writable
+  // The Trash's items can always be deleted.
+  readonly property bool canRemove: atTrash || folder.writable
   readonly property int selected: folder.selectedCount
 
   // ------------------------------------------------------------ answers
@@ -563,7 +567,7 @@ Item {
   }
 
   function trashSelection() {
-    if (!root.selected) return
+    if (!root.selected || !root.canRemove) return
     if (root.atTrash) { root.askDelete(); return }
     if (!folder.isLocal) { root.askDelete(); return }
     const list = root.selection()
@@ -572,7 +576,7 @@ Item {
 
   function askDelete() {
     const list = root.selection()
-    if (!list.length) return
+    if (!list.length || !root.canRemove) return
     root.confirm({
       message: list.length === 1
         ? "Permanently delete “" + folder.get(folder.indexOfName(folder.selectedNames()[0])).name + "”? This can't be undone."
@@ -865,8 +869,8 @@ Item {
         e.isDir && !many ? { label: "Paste into folder", icon: "files.paste", enabled: FileOps.clipboardHasFiles, run: function() { root.paste(e.location) } } : null,
         { separator: true },
         { label: "Rename", icon: "files.rename", keys: "F2", enabled: !many && root.canWrite, run: root.rename },
-        { label: "Move to Trash", icon: "files.trash", keys: "Del", enabled: folder.isLocal, run: root.trashSelection },
-        { label: "Delete permanently", icon: "ui.delete", destructive: true, keys: "Shift+Del", run: root.askDelete },
+        { label: "Move to Trash", icon: "files.trash", keys: "Del", enabled: folder.isLocal && root.canRemove, run: root.trashSelection },
+        { label: "Delete permanently", icon: "ui.delete", destructive: true, keys: "Shift+Del", enabled: root.canRemove, run: root.askDelete },
         { separator: true },
         e.isDir && !many ? (Model.pinIndex(root.pins, e.location) === -1
           ? { label: "Pin to sidebar", icon: "files.pin", run: function() { root.pin(e.location) } }
@@ -1167,7 +1171,7 @@ Item {
             visible: !root.atTrash
             iconText: Icons.glyph("files.trash")
             tooltipText: folder.isLocal ? "Move to Trash (Delete)" : "Delete (Delete)"
-            enabled: root.selected > 0
+            enabled: root.selected > 0 && root.canRemove
             onClicked: root.trashSelection()
           }
           Button { visible: root.atTrash; text: "Restore"; iconText: Icons.glyph("files.restore"); enabled: root.selected > 0; onClicked: root.restoreSelection() }
@@ -1427,6 +1431,15 @@ Item {
             font.pixelSize: Style.font.bodySmall
             font.features: { "tnum": 1 }
             elide: Text.ElideRight
+          }
+          // Why New, Paste and the rest are off here.
+          Text {
+            visible: !root.atTrash && folder.status === FolderModel.Ready && !folder.writable
+            textFormat: Text.PlainText
+            text: "Read-only"
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
           }
           Text {
             visible: root.space.free !== undefined

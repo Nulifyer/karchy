@@ -255,6 +255,7 @@ void FolderModel::startRead(bool fresh) {
       if (!(now == o)) rows = arrangeRows(*all, now, &hidden);
       self->m_loadMs = ms;
       self->m_hiddenCount = hidden;
+      if (self->m_writable != r.writable) { self->m_writable = r.writable; Q_EMIT self->writableChanged(); }
       if (!r.error.isEmpty() && all->isEmpty()) {
         self->m_all = all;
         self->setStatus(r.notMounted ? NeedsMount : r.notFound ? NotFound : Failed, r.error);

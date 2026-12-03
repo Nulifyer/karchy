@@ -49,6 +49,9 @@ class FolderModel : public QAbstractListModel {
   Q_PROPERTY(bool isLocal READ isLocal NOTIFY locationChanged)
   // How long the last read took, for the window's own checks.
   Q_PROPERTY(int loadMs READ loadMs NOTIFY statusChanged)
+  // Whether this person can add, rename and remove items here (Listing's
+  // `writable`), as of the last read.
+  Q_PROPERTY(bool writable READ writable NOTIFY writableChanged)
 
 public:
   // How the rows are picked and ordered, as a worker thread is handed them.
@@ -109,6 +112,7 @@ public:
   bool isTrash() const;
   bool isLocal() const;
   int loadMs() const { return m_loadMs; }
+  bool writable() const { return m_writable; }
 
   Q_INVOKABLE void reload();
   Q_INVOKABLE QVariantMap get(int row) const;
@@ -133,6 +137,7 @@ public:
 Q_SIGNALS:
   void locationChanged();
   void statusChanged();
+  void writableChanged();
   void countChanged();
   void arrangeChanged();
   void searchChanged();
@@ -168,6 +173,7 @@ private:
   bool m_searchLimited = false;
   int m_hiddenCount = 0;
   int m_loadMs = 0;
+  bool m_writable = true;
 
   std::shared_ptr<const QVector<Entry>> m_all;
   QVector<Entry> m_rows;

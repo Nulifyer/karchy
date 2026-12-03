@@ -274,8 +274,21 @@ QString Listing::trashDir() {
 
 Listing::Result Listing::read(const QString &location, const std::atomic<bool> &cancel) {
   if (location == trashLocation()) return readTrash(cancel);
-  if (isLocal(location)) return readLocal(location, cancel);
-  return readGio(location, cancel);
+  if (isLocal(location)) {
+    Result r = readLocal(location, cancel);
+    // Read-only mounts answer EROFS, folders of others EACCES.
+    r.writable = ::access(QFile::encodeName(location).constData(), W_OK | X_OK) == 0;
+    return r;
+  }
+  Result r = readGio(location, cancel);
+  GFile *dir = g_file_new_for_commandline_arg(location.toUtf8().constData());
+  if (GFileInfo *info = g_file_query_info(dir, G_FILE_ATTRIBUTE_ACCESS_CAN_WRITE, G_FILE_QUERY_INFO_NONE, nullptr, nullptr)) {
+    if (g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_ACCESS_CAN_WRITE))
+      r.writable = g_file_info_get_attribute_boolean(info, G_FILE_ATTRIBUTE_ACCESS_CAN_WRITE);
+    g_object_unref(info);
+  }
+  g_object_unref(dir);
+  return r;
 }
 
 QList<QPair<QString, QString>> Listing::trashRoots() {

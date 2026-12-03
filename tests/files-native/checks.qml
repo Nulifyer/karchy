@@ -4,10 +4,10 @@ import Karchy.Files
 // Karchy.Files on real files (tests/files-native.sh makes them and runs
 // this): the calls that answer from background threads, what Undo takes
 // back after a merged copy, copies into themselves, a move that skipped
-// everything, where a kept-both copy landed, a copy into a folder that
-// can't be written, same-named files in the Trash, Empty Trash, and a
-// search while the list is sorted. Prints a PASS or FAIL line for each
-// check, and ALL PASS at the end.
+// everything, where a kept-both copy landed, a folder that can't be
+// written and a copy into it, same-named files in the Trash, Empty Trash,
+// and a search while the list is sorted. Prints a PASS or FAIL line for
+// each check, and ALL PASS at the end.
 Item {
   id: root
   // The folder of test files: the last argument.
@@ -102,6 +102,9 @@ Item {
           job(FileOps.undo(), function() { next() })
         })
       },
+      // A folder that can't be written says so (New, Paste and the rest are
+      // off there); one that can, too.
+      function() { writable.location = t + "/ReadOnly" },
       // Into a folder that can't be written: said in plain words, nothing left.
       function() {
         job(FileOps.copy([t + "/X/notes.txt"], t + "/ReadOnly"), function(ok, message) {
@@ -186,6 +189,19 @@ Item {
         search.search = "deep"
         // Sorting while it searches must not end the search.
         search.sortKey = "size"
+      }
+    }
+  }
+
+  FolderModel {
+    id: writable
+    onLoaded: {
+      if (location === t + "/ReadOnly") {
+        check("a read-only folder isn't writable", !writable.writable)
+        location = t + "/X"
+      } else {
+        check("a folder of one's own is writable", writable.writable)
+        root.next()
       }
     }
   }
