@@ -26,7 +26,7 @@ Power       ›  Lock · Sleep · Hibernate · Sign out · Restart · Shut down
 - **Updates:** the Updates window (`karchy updates`; D-81) [New]
 - **Settings:** opens the karchy Settings window (D-27) [New]
 - **Reload:** restart or reload one part of the desktop: Shell, Hyprland, Audio, Wi-Fi, Bluetooth (with an adapter), Trackpad (with a touchpad) [O]
-- **Power:** Lock, Sleep, Hibernate (only if available), Sign out, Restart, Shut down; Super+Escape and the power key open it [O]. While an update or install runs, the last five ask first: when it's done, now anyway, or cancel (D-194); while someone else is signed in, Sleep, Hibernate, Restart and Shut down ask first, naming them: "… anyway" or Cancel, in one question with an install's (D-201) [New]
+- **Power:** Lock, Sleep, Hibernate (only if available), Sign out, Restart, Shut down; Super+Escape and the power key open it [O]. While an update or install runs, the last five ask first: when it's done, now anyway, or cancel (D-194); while someone else is signed in, Sleep, Hibernate, Restart and Shut down ask first, naming them: "… anyway" or Cancel, in one question with an install's (D-201). Sign out, Restart and Shut down then close every window; an app that keeps one open, such as one asking to save, stops them with a question naming it: "… anyway" or Cancel, as Windows does [New]
 
 One card width at every level; the header shows where you are ("Reload"), or "Search…" at the top; sentence case throughout, as in Settings and the windows the rows open, so a thing has one name everywhere (D-197: "Quick install", "Default apps", "Shut down"). The root is eight rows. A list ends in a cut-off row only when it is more than one row over 70% of the screen's height.
 

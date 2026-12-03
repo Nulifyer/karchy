@@ -125,4 +125,34 @@ check "nobody and nothing: no question" $'run: --execute\nexit 0' "$(run "" "" r
 sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
 unset HYPRLAND_INSTANCE_SIGNATURE
 check "outside a desktop: no menu to ask in" $'run: --execute\nexit 0' "$(run "" "" reboot)"
+
+# --- apps still open after the close request (--execute) ---
+# hyprctl answers with $CLIENTS; the desktop entry names org.test.Pad.
+export HYPRLAND_INSTANCE_SIGNATURE=test XDG_DATA_HOME=$stubs/share XDG_DATA_DIRS=$stubs/none
+mkdir -p "$stubs/share/applications"
+printf '[Desktop Entry]\nName=Pad\n[Desktop Action new]\nName=New window\n' >"$stubs/share/applications/org.test.Pad.desktop"
+cat >"$stubs/hyprctl" <<'STUB'
+#!/bin/bash
+[[ $1 == clients ]] && echo "$CLIENTS"
+STUB
+for cmd in karchy-hyprland-window-close-all karchy-osd karchy-state uwsm; do
+  printf '#!/bin/bash\necho "%s $*" >>"$LOG"\n' "$cmd" >"$stubs/$cmd"
+done
+chmod +x "$stubs"/*
+execute() {
+  : >"$LOG"
+  ANSWER=$1 CLIENTS=$2 "$root/bin/karchy-system" "$3" --execute >/dev/null 2>&1
+  echo "exit $?" >>"$LOG"
+  grep -v '^karchy-hyprland-window-close-all\|^karchy-osd\|^karchy-state' "$LOG"
+}
+pad='{"class":"org.test.Pad","pid":10,"mapped":true}'
+other='{"class":"term","pid":11,"mapped":true}'
+check "every app closed: no question" $'systemctl reboot --no-wall\nexit 0' "$(execute "" "[]" reboot)"
+# Cancel acts on nothing and says nothing (the detached unit ends cleanly).
+check "an app kept its window: named, Cancel keeps the session" \
+  $'prompt: Pad is still open\nrow: Restart anyway\tWork you haven\'t saved is lost\nrow: Cancel\tGo back to save your work\nexit 0' \
+  "$(execute "" "[$pad,$pad]" reboot)"
+check "…anyway goes on" $'prompt: Pad is still open\nrow: Sign out anyway\tWork you haven\'t saved is lost\nrow: Cancel\tGo back to save your work\nuwsm stop\nexit 0' \
+  "$(execute $'Sign out anyway\tWork you haven\'t saved is lost' "[$pad]" logout)"
+check "two apps, the class where no entry names it" "prompt: Pad and term are still open" "$(execute "" "[$pad,$other]" shutdown | head -n 1)"
 exit "$fails"

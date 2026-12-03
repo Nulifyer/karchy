@@ -20,6 +20,10 @@
 # could lose unsaved work; going ahead needs no password. With an install
 # running too it is one question: the install's, saying who else is in.
 # Both are asked before any window closes.
+#
+# Sign out, restart and shut down then ask every window to close. An app
+# that keeps one open (asking to save its work) stops them with a question
+# naming it, as Windows does: "… anyway" or Cancel.
 
 usage="Usage: karchy-system <logout|reboot|shutdown|suspend|sleep|hibernate>"
 for arg in "$@"; do
@@ -90,14 +94,52 @@ exit_session() {
     karchy-osd -i "$action" -m "$message" -d 5000
     return
   fi
+  # Every window is asked to close, and the session ends as soon as the apps
+  # exit. An app that keeps a window open after that (one asking to save, or
+  # not answering) stops it, as Windows does: it names the apps, with
+  # "… anyway" or Cancel, and Cancel leaves them open to save the work.
+  timeout 2s karchy-hyprland-window-close-all --wait
+  local open
+  open=$(open_apps)
+  if [[ -n $open && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    still_open "$open" || return 130
+  fi
   karchy-osd -i "$action" -m "$message" -d 5000
   if [[ $action != "logout" ]]; then
     karchy-state clear re*-required
   fi
-
-  # Proceed as soon as apps exit, with a bound for unresponsive windows.
-  timeout 2s karchy-hyprland-window-close-all --wait
   "${command[@]}"
+}
+
+# The apps that still have a window, one name a line: the name their desktop
+# entry gives (Mousepad), else the window's class.
+open_apps() {
+  local class name file dir
+  local -a dirs
+  IFS=: read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  hyprctl clients -j 2>/dev/null | jq -r '.[] | select(.mapped and .pid > 0) | .class' | awk 'NF && !seen[$0]++' |
+    while IFS= read -r class; do
+      name=""
+      for dir in "${dirs[@]}"; do
+        file="$dir/applications/$class.desktop"
+        [[ -f $file ]] || file=$(grep -lsx "StartupWMClass=$class" "$dir"/applications/*.desktop | head -n 1)
+        [[ -n $file && -f $file ]] || continue
+        name=$(sed -n '/^\[Desktop Entry\]/,/^\[/{s/^Name=//p}' "$file" | head -n 1)
+        [[ -n $name ]] && break
+      done
+      printf '%s\n' "${name:-$class}"
+    done | awk '!seen[$0]++'
+}
+
+# Asks whether to go on past the apps in $1. Fails for Cancel.
+still_open() {
+  local apps=$1 choice anyway
+  anyway=$(karchy-i18n "system.${words}SignedInAnyway")
+  choice=$(karchy-menu-select "$(karchy-i18n --count "$(grep -c . <<<"$apps")" system.appsOpen "$(people "$apps")")" \
+    "ui.warning	$anyway	$(karchy-i18n system.appsOpenLose)" \
+    "ui.close	$(karchy-i18n system.dontStop)	$(karchy-i18n system.appsOpenCancel)" \
+    -- --width 520) || return 1
+  [[ ${choice%%$'\t'*} == "$anyway" ]]
 }
 
 # The people signed in, as one phrase: "Kid", "Kid and Alex", "Kid and 2
@@ -191,8 +233,9 @@ case ${2:-} in
       exit_session
     fi
     status=$?
-    # Now anyway that failed is the password prompt closed: nothing to say.
-    if (( status != 0 )) && [[ $anyway != "true" ]]; then
+    # Now anyway that failed is the password prompt closed, and 130 is Cancel
+    # with apps still open: nothing to say.
+    if (( status != 0 && status != 130 )) && [[ $anyway != "true" ]]; then
       karchy-notification-send -g system.power -u critical "$failed_title" "$failed_body"
       exit "$status"
     fi
@@ -224,9 +267,9 @@ case ${2:-} in
         "$(karchy-i18n "system.${words}Pending")" "$(karchy-i18n system.pendingBody "$(head -n 1 <<<"$installing")")" \
         --action "$(karchy-i18n system.pendingCancel)" systemctl --user stop "$pending_unit.service" || true
     else
-      # Bounded: an action that hangs (a window that won't close) gives up;
-      # the password for now anyway gets its time.
-      run_detached "$mode" --property=RuntimeMaxSec="$([[ $mode == --anyway ]] && echo 300s || echo 30s)"
+      # Bounded, so an action that hangs gives up; the question about apps
+      # still open, and the password for now anyway, get their time.
+      run_detached "$mode" --property=RuntimeMaxSec=300s
     fi
     ;;
   *)

@@ -364,6 +364,12 @@
   "system.shutdownFailed": "Shut down failed",
   "system.shutdownRetry": "Could not shut down. Please try again.",
   "system.shuttingDown": "Shutting down",
+  "system.appsOpen": {
+    "one": "%1 is still open",
+    "other": "%1 are still open"
+  },
+  "system.appsOpenCancel": "Go back to save your work",
+  "system.appsOpenLose": "Work you haven't saved is lost",
   "system.anywayDetailHibernate": "Pauses it until the computer wakes. Asks for your password",
   "system.anywayDetailLogout": "Stops it partway, which can break apps or the system",
   "system.anywayDetailReboot": "Stops it partway, which can break apps or the system. Asks for your password",
@@ -396,6 +402,7 @@
   "system.suspendWhenDone": "Sleep when it's done",
   "system.whenDoneDetail": "Waits for it to finish; nothing is stopped",
   "system.hibernateSignedInAnyway": "Hibernate anyway",
+  "system.logoutSignedInAnyway": "Sign out anyway",
   "system.namesMore": {
     "one": "%1 and %2 other",
     "other": "%1 and %2 others"
