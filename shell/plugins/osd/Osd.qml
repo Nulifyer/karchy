@@ -51,6 +51,11 @@ Item {
     ? root.iconWidth + root.gap + root.barWidth + root.gap + root.valueWidth
     : (root.message === "" ? root.iconWidth : root.iconWidth + root.messageGap + root.messageWidth)
 
+  // For OsdCard, which draws the card here and on the lock screen.
+  readonly property font iconFont: iconMetrics.font
+  readonly property font messageFont: messageMetrics.font
+  readonly property real iconInkX: iconMetrics.tightBoundingRect.x
+
   function iconFor(name, percent) {
     return Icons.resolve(OsdModel.iconFor(name, percent))
   }
@@ -136,73 +141,11 @@ Item {
     // never blocks clicks to the desktop below it.
     mask: Region {}
 
-    BorderSurface {
-      id: card
-      width: card.borderLeft + root.pad + root.contentWidth + root.pad + card.borderRight
-      height: card.borderTop + root.pad + Style.font.displayLarge + root.pad + card.borderBottom
+    OsdCard {
+      osd: root
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
       anchors.bottomMargin: Style.space(67)
-      color: Commons.Color.popups.background
-      borderSpec: Border.surfaceSpec("popups", "border", Commons.Color.popups.border, Style.border.surface)
-      radius: Style.radius.surface
-      opacity: root.opened ? 1 : 0
-
-      Row {
-        anchors.fill: parent
-        anchors.topMargin: card.borderTop + root.pad
-        anchors.rightMargin: card.borderRight + root.pad
-        anchors.bottomMargin: card.borderBottom + root.pad
-        anchors.leftMargin: card.borderLeft + root.pad
-        spacing: root.hasProgress ? root.gap : root.messageGap
-        Item {
-          width: root.iconWidth
-          height: parent.height
-          Text {
-            textFormat: Text.PlainText
-            // Sit the glyph's ink flush in the column, centered when the
-            // column is wider than this particular glyph.
-            x: Math.round((root.iconWidth - root.iconInkWidth) / 2 - iconMetrics.tightBoundingRect.x)
-            anchors.verticalCenter: parent.verticalCenter
-            text: root.icon
-            font: iconMetrics.font
-            color: Commons.Color.popups.text
-          }
-        }
-        Rectangle {
-          visible: root.hasProgress
-          width: root.barWidth
-          height: Math.max(Style.space(6), Style.spacing.sm)
-          anchors.verticalCenter: parent.verticalCenter
-          color: Util.alpha(Commons.Color.popups.text, 0.45)
-          Rectangle {
-            // Anchored so a right-to-left layout fills from the right.
-            anchors.left: parent.left
-            height: parent.height
-            width: parent.width * (root.hasProgress ? root.value / root.maxValue : 0)
-            color: Commons.Color.accent
-
-            Behavior on width {
-              enabled: root.opened
-              NumberAnimation { duration: Style.duration(140); easing.type: Easing.OutCubic }
-            }
-          }
-        }
-        Text {
-          textFormat: Text.PlainText
-          visible: root.message !== ""
-          width: root.hasProgress ? root.valueWidth : root.messageWidth
-          // The readout hugs the card edge so a short percentage doesn't leave
-          // a hole in the padding; the slack lands in the gap after the bar.
-          horizontalAlignment: root.hasProgress ? Text.AlignRight : Text.AlignLeft
-          anchors.verticalCenter: parent.verticalCenter
-          text: root.message
-          font: messageMetrics.font
-          color: Commons.Color.popups.text
-          elide: Text.ElideRight
-          maximumLineCount: 1
-        }
-      }
     }
   }
 }

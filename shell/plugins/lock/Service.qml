@@ -7,11 +7,14 @@ import qs.Commons
 import qs.Commons as Commons
 import "FingerprintModel.js" as FingerprintModel
 import "../screensaver"
+import "../osd"
 
 Item {
   id: root
 
   property var shell: null
+  // The OSD's state (plugins/osd), for its card on the lock screen.
+  readonly property var osd: shell && shell.panelLoaders && shell.panelLoaders["karchy.osd"] ? shell.panelLoaders["karchy.osd"].item : null
   property string karchyPath: ""
 
   readonly property string home: Quickshell.env("HOME")
@@ -718,6 +721,21 @@ Item {
         visible: root.saverShown
         acceptedButtons: Qt.NoButton
         cursorShape: Qt.BlankCursor
+      }
+
+      // The volume and brightness keys work while locked, and the lock hides
+      // the OSD's own overlay: its card shows here instead.
+      Loader {
+        anchors.fill: parent
+        active: !!root.osd && root.osd.opened
+        sourceComponent: Item {
+          OsdCard {
+            osd: root.osd
+            anchors.horizontalCenter: parent.horizontalCenter
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: Style.space(67)
+          }
+        }
       }
     }
   }
