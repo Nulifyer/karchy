@@ -34,8 +34,13 @@ usage() {
   exit 1
 }
 
-# No section named: the window opens on its first page.
-section="${1:-${sections[0]}}"
+# No section named: the window opens on the page it was last on, and an open
+# window comes to the front on the page it shows.
+if (( $# == 0 )); then
+  karchy-shell shell summon karchy.settings '{}' >/dev/null
+  exit
+fi
+section=$1
 
 # Optional features moved to the Quick install window (D-70).
 [[ $section == features ]] && exec karchy-quick-install window @system

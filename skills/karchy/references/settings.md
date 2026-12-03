@@ -1,6 +1,6 @@
 # The Settings window and its commands
 
-`karchy settings [section] [item]` opens the Settings window. `karchy-settings --sections` prints the section names in the window's order: network, bluetooth, displays, sound, input, keybindings, appearance, fonts, notifications, apps, power, storage, datetime, users, security, ssh, about. `karchy settings` with no section opens the first.
+`karchy settings [section] [item]` opens the Settings window. `karchy-settings --sections` prints the section names in the window's order: network, bluetooth, displays, sound, input, keybindings, appearance, fonts, notifications, apps, power, storage, datetime, users, security, ssh, about. `karchy settings` with no section opens the page Settings was last on, and leaves an open window on its page.
 
 The window lists its pages in a sidebar. In a narrow window (a tile beside other windows, under 720 wide) the sidebar is behind the menu button at the top left, beside the window's name: the button opens the list over the page, and the page's own heading says which one is open. Quick install, Virtual machines and Containers fold the same way. When you tell the user where to click, name the page, not where the list is.
 

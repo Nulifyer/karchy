@@ -57,6 +57,7 @@ Item {
   readonly property bool actionRunning: busyPages > 0
   onSectionChanged: {
     root.textFields = []
+    if (root.hasSection(root.section)) lastPageFile.setText(root.section + "\n")
     if (!root.target || root.target.section !== root.section) root.target = ({})
     // A question belongs to the page that asked it: leaving the page counts
     // as Cancel, as closing the window does (a display change goes back).
@@ -119,16 +120,36 @@ Item {
   // After a shell restart (an update), the window opens again at its page.
   function reopenPayload() { return { section: root.section } }
 
+  // The page Settings was last on, kept in a file: the window opens there
+  // again, as Windows Settings does, also after the plugin was unloaded.
+  FileView {
+    id: lastPageFile
+    path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/karchy/settings-page"
+    blockLoading: true
+    printErrors: false
+  }
+  function lastPage() {
+    var id = String(lastPageFile.text() || "").trim()
+    return root.hasSection(id) ? id : root.sections[0].id
+  }
+
   function open(payloadJson) {
     var payload = {}
     try { payload = JSON.parse(payloadJson || "{}") } catch (e) {}
-    // The page asked for, else the first one. A page this machine doesn't
-    // list (Bluetooth without an adapter) is not opened behind the list's
-    // back, with no row to show for it: the first page opens instead.
     var wanted = payload && payload.section ? String(payload.section) : ""
-    var listed = root.hasSection(wanted)
-    root.section = listed ? wanted : root.sections[0].id
-    root.target = listed && payload ? payload : {}
+    // No page named (the menu's Settings row): an open window comes to the
+    // front on the page it shows; a closed one opens on the last page.
+    if (wanted === "") {
+      if (!root.opened) root.section = root.lastPage()
+      root.opened = true
+      root.refresh()
+      return
+    }
+    // A page this machine doesn't list (Bluetooth without an adapter) opens
+    // all the same and says why it is empty, with no row selected for it.
+    var known = root.allSections.some(function(entry) { return entry.id === wanted })
+    root.section = known ? wanted : root.lastPage()
+    root.target = known && payload ? payload : {}
     if (root.page && "target" in root.page) root.page.target = root.target
     // Already open: move the keyboard to the section asked for (or let the
     // section put it on the item it was opened at).
