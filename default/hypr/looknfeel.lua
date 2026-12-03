@@ -92,7 +92,12 @@ hl.animation({ leaf = "workspaces", enabled = false })
 hl.config({
   dwindle = {
     preserve_split = true,
+    -- A new window opens to the right of (or below) the one it shares with.
     force_split = 2,
+    -- A tile dragged onto another lands on the side of it the pointer is
+    -- on: left, right, above or below, as on COSMIC. Hyprland reads this only
+    -- for a drop, so where new windows open stays force_split's.
+    precise_mouse_move = true,
   },
 
   scrolling = {
