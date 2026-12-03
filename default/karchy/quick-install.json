@@ -15211,7 +15211,7 @@
     },
     {
       "id": "about",
-      "name": "About this PC",
+      "name": "About this computer",
       "description": "Settings › About: this computer, its name and karchy's version",
       "icon": "gnome-info",
       "open": [

@@ -90,11 +90,11 @@ run() {
 
 sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
 check "restart with kid signed in names kid and asks" \
-  $'prompt: kid is still signed in to this PC\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nexit 130' \
+  $'prompt: kid is still signed in to this computer\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nexit 130' \
   "$(run "" "" reboot)"
-check "Restart anyway goes ahead, no install wait" $'prompt: kid is still signed in to this PC\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nrun: --execute\nexit 0' \
+check "Restart anyway goes ahead, no install wait" $'prompt: kid is still signed in to this computer\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nrun: --execute\nexit 0' \
   "$(run $'Restart anyway\tIf you restart now, they could lose unsaved work' "" reboot)"
-check "Cancel does nothing" $'prompt: kid is still signed in to this PC\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nexit 130' \
+check "Cancel does nothing" $'prompt: kid is still signed in to this computer\nrow: Restart anyway\tIf you restart now, they could lose unsaved work\nrow: Cancel\nexit 130' \
   "$(run Cancel "" reboot)"
 got=$(run "" "" sleep)
 check "the power key's Sleep reads as Sleep" $'row: Sleep anyway\tTheir apps pause until the computer wakes' "$(grep -m1 '^row' <<<"$got")"
@@ -102,9 +102,9 @@ got=$(run "" "" logout)
 check "signing out doesn't ask: it ends only my session" $'run: --execute\nexit 0' "$got"
 
 sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)" "$(user 4 2002 adult)"
-check "two people" "prompt: kid and Alex Adult are still signed in to this PC" "$(run "" "" shutdown | head -n 1)"
+check "two people" "prompt: kid and Alex Adult are still signed in to this computer" "$(run "" "" shutdown | head -n 1)"
 sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)" "$(user 4 2002 adult)" "$(user 7 2003 visitor)"
-check "three people" "prompt: kid and 2 others are still signed in to this PC" "$(run "" "" shutdown | head -n 1)"
+check "three people" "prompt: kid and 2 others are still signed in to this computer" "$(run "" "" shutdown | head -n 1)"
 
 sessions "$(user 1 "$me" me)" "$(user 3 2001 kid)"
 check "an install and kid: one question, the install's, naming kid" \

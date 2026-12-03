@@ -324,7 +324,7 @@ package() {
   install -Dm644 polkit/actions/org.karchy.users-settings.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.users-settings.policy"
 
-  # Settings › About's "Rename this PC" (D-196): the root helper that sets
+  # Settings › About's "Rename this computer" (D-196): the root helper that sets
   # the computer's name, with its polkit action (an administrator's password
   # every time).
   install -Dm755 about/computer-name "$pkgdir/usr/lib/karchy/computer-name"

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy: the computer's name, as Settings › About's "Rename this PC" changes
+# karchy: the computer's name, as Settings › About's "Rename this computer" changes
 # it (D-196). Installed as /usr/lib/karchy/computer-name. Settings runs
 #   /usr/lib/karchy/computer-name check <name>
 #   pkexec /usr/lib/karchy/computer-name set <name>

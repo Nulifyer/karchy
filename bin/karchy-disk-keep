@@ -9,7 +9,7 @@
 # fstab change goes through sudo; directly to stop being asked about it.
 # --remove unmounts the disk and takes its line back out of /etc/fstab; --yes
 # skips its question for a caller that has asked already.
-# A kept disk is for everyone on this PC unless the person keeping it chooses
+# A kept disk is for everyone on this computer unless the person keeping it chooses
 # "Only me" (D-203); Settings › Storage changes it later.
 
 set -euo pipefail
@@ -78,8 +78,8 @@ echo "It appears in the file manager and never delays startup if it's missing."
 echo
 # Esc closes the window (exit 130, the menu terminal's cancel). Everyone is
 # first, so Enter keeps Windows' default for a second disk.
-case $(karchy-gum choose --header "Keep it mounted. Who can use it?" "Everyone on this PC" "Only me") in
-  "Everyone on this PC") access=everyone ;;
+case $(karchy-gum choose --header "Keep it mounted. Who can use it?" "Everyone on this computer" "Only me") in
+  "Everyone on this computer") access=everyone ;;
   "Only me") access=me ;;
   *) exit 130 ;;
 esac
@@ -123,7 +123,7 @@ esac
 
 karchy-notification-send -g disk "Disk mounted" "${label:-$device} is at $mount"
 if [[ $access == everyone ]]; then
-  echo "Done: ${label:-$device} is at $mount, for everyone on this PC."
+  echo "Done: ${label:-$device} is at $mount, for everyone on this computer."
 else
   echo "Done: ${label:-$device} is at $mount. Only you can open it."
 fi

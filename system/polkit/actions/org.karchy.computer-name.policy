@@ -2,7 +2,7 @@
 <!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <!--
-  Settings › About's "Rename this PC" (D-196). Settings runs
+  Settings › About's "Rename this computer" (D-196). Settings runs
   /usr/lib/karchy/computer-name set through pkexec, which picks this action
   by the exec.path below. The name is how the computer is known on the
   network, a system change: every call asks for an administrator's password,

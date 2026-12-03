@@ -460,7 +460,7 @@ function unlockWords(question) {
     title: String(question.name || "") || "Encrypted drive",
     message: "Enter the password to unlock this drive.",
     error: question.retry ? "The password is incorrect. Try again." : "",
-    remember: question.canRemember ? "Automatically unlock on this PC" : ""
+    remember: question.canRemember ? "Automatically unlock on this computer" : ""
   }
 }
 

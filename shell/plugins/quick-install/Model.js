@@ -316,7 +316,7 @@ function setupLines(app, multilibOn, held) {
   if (clauses.length > 0) lines.push(capitalized(list(clauses)) + ".")
   if (full.length > 0)
     lines.push("Being in the " + list(full) + " group" + (full.length > 1 ? "s" : "")
-      + " gives you full control of this PC, so an administrator has to approve it.")
+      + " gives you full control of this computer, so an administrator has to approve it.")
   var run = setup.run || []
   for (var i = 0; i < run.length; i++) lines.push("Runs " + run[i] + " as you.")
   return lines
@@ -339,7 +339,7 @@ function accessText(app, need) {
     var groups = need.groups || []
     if (groups.length > 0) {
       parts.push(app.name + " needs you in the " + list(groups) + " group" + (groups.length > 1 ? "s" : "") + ".")
-      if (need.fullControl) parts.push("That gives you full control of this PC, so an administrator has to approve it.")
+      if (need.fullControl) parts.push("That gives you full control of this computer, so an administrator has to approve it.")
     }
     if (need.ranges) parts.push(app.name + " needs ID ranges for your containers.")
     var units = need.userServices || []
@@ -354,7 +354,7 @@ function accessText(app, need) {
 function fullControlText(you, need) {
   var who = you ? String(you.fullName || you.name || "") : ""
   var groups = (need && need.groups) || []
-  return "Adding " + (who || "this account") + " to " + list(groups) + " gives them full control of this PC. An administrator has to approve it."
+  return "Adding " + (who || "this account") + " to " + list(groups) + " gives them full control of this computer. An administrator has to approve it."
 }
 
 // The groups that amount to root which installing these apps in the window

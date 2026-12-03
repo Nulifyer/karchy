@@ -37,7 +37,7 @@ public:
   // through `mounted` with `plugged` false.
   Q_INVOKABLE void unlock(const QString &device);
   // The answer to `asked`: the password, and whether the keyring keeps it
-  // ("Automatically unlock on this PC").
+  // ("Automatically unlock on this computer").
   Q_INVOKABLE void answer(int request, const QString &password, bool remember);
   Q_INVOKABLE void abort(int request);
 

@@ -61,7 +61,7 @@
 #                 user of an app whose group amounts to root (docker,
 #                 libvirt) asks through
 #                 /usr/lib/karchy/app-access-full-control instead, whose
-#                 prompt says it gives full control of the PC: one approval
+#                 prompt says it gives full control of the computer: one approval
 #                 for the software and the group (D-204)
 #   apply setup <id>...
 #                 the window's "Set up for me": give you what an installed

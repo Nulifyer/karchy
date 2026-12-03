@@ -90,7 +90,7 @@ reset() {
     echo "This erases your saved passwords: everything apps keep in your login keyring,"
     echo "such as Brave's saved passwords and sign-ins, VS Code's sign-ins and passwords"
     echo "for network shares. It can't be undone. Your files and your sign-in password"
-    echo "are not touched. Wi-Fi networks saved for everyone on this PC keep their"
+    echo "are not touched. Wi-Fi networks saved for everyone on this computer keep their"
     echo "passwords; one saved only for you asks for its password again."
     echo
     karchy-gum confirm --default=false "Erase your saved passwords?" --affirmative "Erase" --negative "Keep them" || exit 130

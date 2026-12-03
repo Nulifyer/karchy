@@ -28,23 +28,23 @@ eq(M.accessText(docker, { groups: ["docker"], fullControl: false }),
   "Not set up for you. Docker needs you in the docker group.")
 // A standard user and a group that amounts to root: said before anything is asked.
 eq(M.accessText(docker, { groups: ["docker"], fullControl: true }),
-  "Not set up for you. Docker needs you in the docker group. That gives you full control of this PC, so an administrator has to approve it.")
+  "Not set up for you. Docker needs you in the docker group. That gives you full control of this computer, so an administrator has to approve it.")
 eq(M.accessText({ name: "Podman" }, { groups: [], ranges: true }), "Not set up for you. Podman needs ID ranges for your containers.")
 eq(M.accessText({ name: "Syncthing" }, { userServices: ["syncthing.service"] }),
   "Not set up for you. Syncthing.service isn't turned on for you.")
 eq(M.accessText(docker, { groups: [], signIn: true }),
   "Sign out and back in to finish: your new group applies from your next sign-in.")
 eq(M.fullControlText({ name: "kid", fullName: "Kid" }, { groups: ["docker"] }),
-  "Adding Kid to docker gives them full control of this PC. An administrator has to approve it.")
+  "Adding Kid to docker gives them full control of this computer. An administrator has to approve it.")
 eq(M.fullControlText({ name: "kid", fullName: "" }, { groups: ["libvirt"] }),
-  "Adding kid to libvirt gives them full control of this PC. An administrator has to approve it.")
+  "Adding kid to libvirt gives them full control of this computer. An administrator has to approve it.")
 // What installing sets up: a standard user gets a group that amounts to root
 // (`held`) with the install, and is told what it gives and who approves.
 const dockerApp = { name: "Docker", setup: { services: ["docker.socket"], groups: ["docker"] } }
 eq(M.setupLines(dockerApp, true), ["Turns on docker.socket and adds you to the docker group (from your next sign-in)."])
 eq(M.setupLines(dockerApp, true, []), ["Turns on docker.socket and adds you to the docker group (from your next sign-in)."])
 eq(M.setupLines(dockerApp, true, ["docker", "libvirt"]), ["Turns on docker.socket and adds you to the docker group (from your next sign-in).",
-  "Being in the docker group gives you full control of this PC, so an administrator has to approve it."])
+  "Being in the docker group gives you full control of this computer, so an administrator has to approve it."])
 eq(M.setupLines({ name: "GameMode", setup: { groups: ["gamemode"] } }, true, ["docker", "libvirt"]),
   ["Adds you to the gamemode group (from your next sign-in)."])
 // Installing as a standard user: the groups the warning names before the
@@ -63,7 +63,7 @@ eq(M.fullControlGroups(catalogApps, ["docker", "virtual-machine-manager"], ["lib
 eq(M.fullControlGroups(catalogApps, ["docker"], []), [])
 eq(M.fullControlGroups(catalogApps, ["gamemode", "firefox", "built"], ["docker", "libvirt"]), [])
 eq(M.fullControlText({ name: "kid", fullName: "Kid" }, { groups: ["docker", "libvirt"] }),
-  "Adding Kid to docker and libvirt gives them full control of this PC. An administrator has to approve it.")
+  "Adding Kid to docker and libvirt gives them full control of this computer. An administrator has to approve it.")
 // Its run, in the row and in the bar. A new group applies from the next sign-in.
 eq(M.progressText({ state: "working" }, "setup"), "Setting up…")
 eq(M.progressText({ state: "done", reason: "signin" }, "setup"), "Set up for you. Sign out and back in to use it.")

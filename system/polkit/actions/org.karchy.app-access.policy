@@ -31,8 +31,8 @@
   </action>
 
   <action id="org.karchy.app-access-full-control">
-    <description>Give the person who is signed in full control of this PC through an app</description>
-    <message>This gives the person who is signed in full control of this PC. Docker and virtual machine apps can change anything on it.</message>
+    <description>Give the person who is signed in full control of this computer through an app</description>
+    <message>This gives the person who is signed in full control of this computer. Docker and virtual machine apps can change anything on it.</message>
     <icon_name>dialog-warning</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

@@ -283,8 +283,8 @@
   "greeter.restart": "Restart",
   "greeter.shutDown": "Shut down",
   "greeter.signedIn": {
-    "one": "%1 is still signed in to this PC.",
-    "other": "%1 are still signed in to this PC."
+    "one": "%1 is still signed in to this computer.",
+    "other": "%1 are still signed in to this computer."
   },
   "greeter.signedInDetail.poweroff": "If you shut down now, they could lose unsaved work.",
   "greeter.signedInDetail.reboot": "If you restart now, they could lose unsaved work.",

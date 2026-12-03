@@ -11,7 +11,7 @@
 #                            device<TAB>uuid<TAB>fstype<TAB>size<TAB>mount point
 #   line <device> <uid> <gid> [everyone|me]
 #                            The fstab line for one of them, and who can use
-#                            it: everyone on this PC (the default, as Windows
+#                            it: everyone on this computer (the default, as Windows
 #                            has a second volume) or only that person (D-203)
 #
 # A data partition is on a non-removable disk, has a regular filesystem, is

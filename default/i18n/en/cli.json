@@ -404,8 +404,8 @@
   "system.rebootSignedInAnyway": "Restart anyway",
   "system.shutdownSignedInAnyway": "Shut down anyway",
   "system.signedIn": {
-    "one": "%1 is still signed in to this PC",
-    "other": "%1 are still signed in to this PC"
+    "one": "%1 is still signed in to this computer",
+    "other": "%1 are still signed in to this computer"
   },
   "system.signedInDetailHibernate": "Their apps pause until the computer starts again",
   "system.signedInDetailReboot": "If you restart now, they could lose unsaved work",

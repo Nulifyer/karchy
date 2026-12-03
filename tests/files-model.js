@@ -219,7 +219,7 @@ eq(M.ejectNotice("PHOTOS", false, "PHOTOS is in use, so the disk was not ejected
 eq(M.ejectNotice("PHOTOS", false, "").body, "Close what has it open and try again.")
 // The unlock prompt, in Windows' words.
 eq(M.unlockWords({ name: "SECRET", retry: false, canRemember: true }),
-  { title: "SECRET", message: "Enter the password to unlock this drive.", error: "", remember: "Automatically unlock on this PC" })
+  { title: "SECRET", message: "Enter the password to unlock this drive.", error: "", remember: "Automatically unlock on this computer" })
 eq(M.unlockWords({ name: "", retry: true, canRemember: false }).error, "The password is incorrect. Try again.")
 eq(M.unlockWords({ name: "", retry: true, canRemember: false }).title, "Encrypted drive")
 eq(M.unlockWords({ name: "", retry: true, canRemember: false }).remember, "")

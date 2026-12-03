@@ -5,8 +5,8 @@
 #
 # A kept network share (D-191: "# karchy-kept-mount" in /etc/fstab) is its
 # keeper's, as a mapped drive on Windows is: "Only me" by default, or
-# "Everyone on this PC". A data disk karchy mounts at start ("# karchy-data-disk")
-# is the computer's: "Everyone on this PC" by default, as Windows has a second
+# "Everyone on this computer". A data disk karchy mounts at start ("# karchy-data-disk")
+# is the computer's: "Everyone on this computer" by default, as Windows has a second
 # volume, or "Only me".
 #
 # karchy-mount-keep and karchy-settings-storage run it through pkexec (polkit
