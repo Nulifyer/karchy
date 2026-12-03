@@ -110,7 +110,8 @@ Item {
   property var lastRun: []
   readonly property string lastRunText: Model.runText(root.lastRun.map(function(id) {
     var app = Model.find(root.apps, id)
-    return { name: app ? app.name : id, state: root.progress[id] ? root.progress[id].state : "" }
+    var p = root.progress[id]
+    return { name: app ? app.name : id, state: p ? p.state : "", reason: p ? p.reason : "" }
   }), root.applyVerb)
   property bool applying: false
   property string applyVerb: ""

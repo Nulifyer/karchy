@@ -55,7 +55,8 @@
 #                 done|failed <id> [reason]" lines for the rest (an install
 #                 is done once its user-level setup ran too; "cancelled
 #                 <id> <reason>" when the password prompt was closed), and
-#                 "finished". The terminal tells the window when it is
+#                 "finished"; offline, "failed <id> offline" for every app
+#                 before any password. The terminal tells the window when it is
 #                 through (`finished terminal`). An install by a standard
 #                 user of an app whose group amounts to root (docker,
 #                 libvirt) asks through
@@ -179,6 +180,17 @@ refusal() {
 # pacman takes one lock; say so instead of failing midway in the terminal.
 pacman_free() {
   [[ ! -e /var/lib/pacman/db.lck ]] || die "Another install or update is running. Wait for it to finish, then try again."
+}
+
+# NetworkManager's own check, as karchy update's: "none" is no network,
+# "limited" no internet. An install asks it before the password, so an
+# offline computer is told so instead of pacman's download errors.
+OFFLINE="Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
+offline() {
+  local state
+  command -v nmcli >/dev/null || return 1
+  state=$(timeout 10 nmcli -t networking connectivity check 2>/dev/null) || return 1
+  [[ $state == none || $state == limited ]]
 }
 
 refresh_window() {
@@ -477,6 +489,7 @@ install_app() {
   ((${#pkgs[@]})) || die "$name lists no packages."
   target=$(field "$app" "$TARGET")
   pacman_free
+  ! offline || die "$OFFLINE"
 
   # Packages the entry says the app can't be installed beside, before any
   # password is asked for (the root helper has the same check).
@@ -750,6 +763,13 @@ apply() {
   echo "log $log"
   if [[ $verb == setup ]]; then
     for id in "$@"; do setup_for_me "$id" "$log"; done
+    echo "finished"
+    return
+  fi
+  # Offline: every app fails before the password prompt or the terminal.
+  if [[ $verb == install ]] && offline; then
+    echo "$OFFLINE" >>"$log"
+    for id in "$@"; do echo "failed $id offline"; done
     echo "finished"
     return
   fi

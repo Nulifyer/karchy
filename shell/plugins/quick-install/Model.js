@@ -483,10 +483,14 @@ function progressText(p, verb) {
     // Stopped by the person (the password prompt closed) or in the terminal,
     // which showed why: said plainly, not as an error.
     case "cancelled": return (verb === "remove" ? "Not removed" : "Not installed") + (p.reason ? ": " + p.reason : "")
-    case "failed": return "Failed: " + (p.reason || "see the log")
+    // karchy-quick-install found the computer offline before the password.
+    case "failed": return p.reason === "offline" ? "Not installed: this computer is offline" : "Failed: " + (p.reason || "see the log")
   }
   return ""
 }
+
+// Updates' words for an offline computer (karchy update's check_message).
+var OFFLINE = "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
 
 // The last install or removal in a sentence, for the bar under the list:
 // `entries` are its apps as { name, state }. "Hyperfine installed.",
@@ -498,6 +502,7 @@ function runText(entries, verb) {
   if (total === 0) return ""
   var did = verb === "remove" ? "removed" : verb === "setup" ? "set up for you" : "installed"
   if (n.cancelled === total) return "Nothing was changed."
+  if (entries.every(function(e) { return e.state === "failed" && e.reason === "offline" })) return OFFLINE
   var one = entries.length === 1 ? entries[0].name : ""
   var parts = []
   if (n.done > 0) parts.push((one || n.done) + " " + did)

@@ -73,4 +73,8 @@ eq(M.progressText({ state: "done" }, "install"), "Installed")
 eq(M.selectionText(0, 0, true, "setup", "", ["Docker"], true), "Setting up Docker for you… The password prompt comes first.")
 eq(M.runText([{ name: "Docker", state: "done" }], "setup"), "Docker set up for you.")
 eq(M.runText([{ name: "Docker", state: "cancelled" }], "setup"), "Nothing was changed.")
+// Offline before the password (karchy-quick-install apply): Updates' words.
+eq(M.progressText({ state: "failed", reason: "offline" }, "install"), "Not installed: this computer is offline")
+eq(M.runText([{ name: "A", state: "failed", reason: "offline" }, { name: "B", state: "failed", reason: "offline" }], "install"),
+  "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again.")
 console.log("quick-install-model: ok")
