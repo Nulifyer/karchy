@@ -247,6 +247,16 @@ Panel {
     else close()
   }
 
+  // Super+Shift+Alt+Comma: the panel, open at History (the last day's
+  // dismissed and answered notifications), as Windows' Win+N opens its list.
+  ShellIpc {
+    target: "notificationHistory"
+    function open(): void {
+      if (!root.opened) root.open()
+      root.showHistory(true)
+    }
+  }
+
   onOpenedChanged: {
     if (!opened) return
     now = Date.now()

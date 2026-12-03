@@ -38,4 +38,3 @@ ipc notifications.act
 ipc notifications.dismissOne
 ipc notifications.dismissAll
 ipc notifications.invokeLast
-ipc notifications.showHistory
