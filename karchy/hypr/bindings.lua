@@ -25,10 +25,11 @@ o.bind("SUPER + LEFT", "Focus on left window", o.on_tiling_workspace(hl.dsp.focu
 o.bind("SUPER + LEFT", "Snap window to the left half", o.snap_window("l"))
 o.bind("SUPER + RIGHT", "Focus on right window", o.on_tiling_workspace(hl.dsp.focus({ direction = "r" }), 'hl.dsp.focus({ direction = "r" })'))
 o.bind("SUPER + RIGHT", "Snap window to the right half", o.snap_window("r"))
-o.bind("SUPER + SHIFT + LEFT", "Swap window to the left", hl.dsp.window.swap({ direction = "l" }))
-o.bind("SUPER + SHIFT + RIGHT", "Swap window to the right", hl.dsp.window.swap({ direction = "r" }))
-o.bind("SUPER + SHIFT + UP", "Swap window up", hl.dsp.window.swap({ direction = "u" }))
-o.bind("SUPER + SHIFT + DOWN", "Swap window down", hl.dsp.window.swap({ direction = "d" }))
+-- With nothing to swap with that way, a tile goes on to the monitor that way.
+o.bind("SUPER + SHIFT + LEFT", "Swap window to the left", o.swap_window("l"))
+o.bind("SUPER + SHIFT + RIGHT", "Swap window to the right", o.swap_window("r"))
+o.bind("SUPER + SHIFT + UP", "Swap window up", o.swap_window("u"))
+o.bind("SUPER + SHIFT + DOWN", "Swap window down", o.swap_window("d"))
 -- A tiled window floats where it last floated, at the size it had then; one
 -- that never floated, at a comfortable size in the middle of the screen, as
 -- windows on a floating workspace open (D-275).

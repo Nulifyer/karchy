@@ -309,6 +309,33 @@ function o.on_tiling_workspace(dispatcher, expression)
   return action
 end
 
+-- Super+Shift and an arrow swap the window with the one that way. On a
+-- tiling workspace, with no window that way, the window goes on to the
+-- monitor that way instead, as the focus does (D-278). Hyprland's swap
+-- already reaches a window on the next monitor; it answers "not_found" when
+-- there is none to swap with.
+function o.swap_window(direction)
+  local function action()
+    local result = hl.dispatch(hl.dsp.window.swap({ direction = direction }))
+    if type(result) ~= "table" or result.ok ~= false or result.code ~= "not_found" then
+      return
+    end
+
+    local window = hl.get_active_window()
+    if not (window and window.mapped) or window.floating or on_floating_workspace(window) then
+      return
+    end
+
+    local target = hl.get_monitor(direction)
+    if target and window.monitor and target.name ~= window.monitor.name then
+      hl.dispatch(hl.dsp.window.move({ monitor = target.name, window = "address:" .. window.address }))
+    end
+  end
+
+  o.bind_expressions[action] = string.format("o.swap_window(%q)", direction)
+  return action
+end
+
 local function minimize(window)
   hl.exec_cmd("karchy-hyprland-window-minimize " .. window.address)
 end

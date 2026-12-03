@@ -31,6 +31,7 @@ local executed = {} -- every hl.exec_cmd
 local said = {} -- every custom event: what the shell's switcher is told
 local floated = {} -- every float dispatch: "<address> on" or "<address> off"
 local alt_down = true -- whether the key that ends an Alt+Tab walk is held
+local swap_answer = { ok = true } -- what Hyprland's swap answers
 -- Two monitors side by side, the bar's 31 pixels reserved on each.
 local monitors = {
   { name = "LEFT", x = 0, y = 0, width = 1280, height = 800, scale = 1, transform = 0, reserved = { top = 31 } },
@@ -139,6 +140,7 @@ local actions = {
   event = function(text)
     table.insert(said, text)
   end,
+  swap = function() return swap_answer end,
   -- Recorded, not applied: the windows here say themselves whether they float.
   float = function(args)
     table.insert(floated, selected(args.window).address .. " " .. args.action)
@@ -196,6 +198,7 @@ hl = setmetatable({
       fullscreen = action("fullscreen"),
       resize = action("resize"),
       move = action("move"),
+      swap = action("swap"),
     }, {
       __index = function() return action("none") end,
     }),
@@ -205,7 +208,7 @@ hl = setmetatable({
     if type(dispatcher) == "function" then
       dispatcher()
     elseif actions[dispatcher.kind] then
-      actions[dispatcher.kind](dispatcher.args)
+      return actions[dispatcher.kind](dispatcher.args)
     end
   end,
   on = function(name, handler)
@@ -706,6 +709,28 @@ o.window_up()
 eq(float.fullscreen, 0, "on a tiling workspace Super+Up's floating action maximizes nothing")
 o.window_down()
 eq(#executed, 0, "and Super+Down's minimizes nothing: the keys move the focus there")
+
+-- Super+Shift and an arrow swap; on a tiling workspace with no window that
+-- way the window goes on to the monitor that way (D-278).
+local tile = open("tile", { floating = false, monitor = monitors[1] })
+second_monitor = true
+o.swap_window("r")()
+eq(tile.monitor.name, "LEFT", "a window that was swapped stays on its monitor")
+swap_answer = { ok = false, code = "not_found", level = "info" }
+o.swap_window("l")()
+eq(tile.monitor.name, "LEFT", "with no monitor that way, nothing moves")
+o.swap_window("r")()
+eq(tile.monitor.name, "RIGHT", "with nothing to swap with, a tile goes on to the monitor that way")
+tile.monitor = monitors[1]
+swap_answer = { ok = false, code = "invalid_state", level = "warning" }
+o.swap_window("r")()
+eq(tile.monitor.name, "LEFT", "a fullscreen window, which can't swap, doesn't move either")
+swap_answer = { ok = false, code = "not_found", level = "info" }
+workspace = { id = 1 }
+local loose = app("loose")
+o.swap_window("r")()
+eq(loose.monitor.name, "LEFT", "on a floating workspace the window stays: swapping is all the keys do there")
+swap_answer, second_monitor = { ok = true }, false
 
 -- A window floats again where it last floated, at the size it had (D-275):
 -- Super+T, and a workspace set to tile and then to float again. One that
