@@ -23,7 +23,8 @@
 #   authorized remove <fp>      every line with that SHA256 fingerprint
 #   key copy <name.pub>         a public key in ~/.ssh onto the clipboard
 #   key new                     a new ed25519 key (asks for a passphrase, so
-#                               run it in a terminal), copied when made
+#                               run it in a terminal; Esc cancels with 130),
+#                               copied when made
 #   agent on|off                karchy-setup-security-ssh-agent or
 #                               karchy-remove-security-ssh-agent
 
@@ -80,12 +81,26 @@ github_user() {
   awk '/^github\.com:/ { found = 1; next } found && /^[^ ]/ { exit } found && $1 == "user:" { print $2; exit }' "$hosts"
 }
 
+# How another computer reaches this one: "ssh <user>@<address>" for each
+# IPv4 address on a real network device (not a container's or a VM's bridge),
+# one per line; the host name when there is none, as the local network may
+# still resolve it.
+connect_lines() {
+  local addresses
+  addresses=$(ip -j -4 addr show scope global 2>/dev/null |
+    jq -r '.[] | select(.ifname | test("^(docker|br-|virbr|podman|veth|cni|tun|wg)") | not)
+      | .addr_info[] | .local' 2>/dev/null) || addresses=""
+  [[ -n $addresses ]] || addresses=$(uname -n)
+  local address
+  while IFS= read -r address; do printf 'ssh %s@%s\n' "$USER" "$address"; done <<<"$addresses"
+}
+
 status() {
   jq -n \
     --argjson enabled "$(is systemctl -q is-enabled sshd.service)" \
     --argjson running "$(is systemctl -q is-active sshd.service)" \
     --argjson keysOnly "$(is test -s /etc/ssh/sshd_config.d/10-karchy-hardening.conf)" \
-    --arg connect "ssh $USER@$(uname -n)" \
+    --arg connect "$(connect_lines)" \
     --arg authorized "$(authorized_rows)" \
     --arg keys "$(key_rows)" \
     --argjson agent "$(is systemctl --user -q is-enabled gcr-ssh-agent.socket)" \
@@ -175,10 +190,39 @@ key_copy() {
   wl-copy <"$SSH_DIR/$name" >/dev/null 2>&1
 }
 
-# In a terminal: ssh-keygen asks for the passphrase. Ctrl-C closes the window
-# (130); mismatched passphrases are asked again.
+# Hands the passphrase in $KARCHY_SSH_PASSPHRASE to ssh-keygen through a
+# terminal of its own: ssh-keygen reads a new key's passphrase only from a
+# terminal or its command line, which every user can read.
+keygen_with_passphrase() {
+  python3 - "$@" <<'PY'
+import os, pty, sys
+secret = os.environ.pop("KARCHY_SSH_PASSPHRASE").encode() + b"\n"
+pid, fd = pty.fork()
+if pid == 0:
+    os.execvp("ssh-keygen", ["ssh-keygen"] + sys.argv[1:])
+seen, answered = b"", 0
+while True:
+    try:
+        data = os.read(fd, 1024)
+    except OSError:
+        break
+    if not data:
+        break
+    seen += data
+    # "Enter passphrase …: " and "Enter same passphrase again: "
+    asked = seen.lower().count(b"passphrase")
+    while answered < asked and seen.rstrip().endswith(b":"):
+        os.write(fd, secret)
+        answered += 1
+_, status = os.waitpid(pid, 0)
+sys.exit(os.waitstatus_to_exitcode(status))
+PY
+}
+
+# In a terminal. Esc at a passphrase prompt closes the window with nothing
+# made (130); passphrases that don't match are asked again.
 key_new() {
-  local file="$SSH_DIR/id_ed25519" n=2 rc
+  local file="$SSH_DIR/id_ed25519" n=2 passphrase confirmation problem=""
   while [[ -e $file || -e $file.pub ]]; do
     file="$SSH_DIR/id_ed25519_$n"
     n=$((n + 1))
@@ -189,11 +233,26 @@ key_new() {
   echo "A passphrase protects the key if someone copies it. Leave it empty for none."
   echo
   while :; do
-    ssh-keygen -q -t ed25519 -C "$USER@$(uname -n)" -f "$file" && break
-    rc=$?
-    ((rc < 128)) || exit 130
-    echo "Let's try that again."
+    passphrase=$(karchy-gum input --password --header "${problem:+$problem
+}Passphrase (empty for none)") || exit 130
+    if [[ $passphrase == *[[:cntrl:]]* ]]; then
+      problem="A passphrase can't hold control characters. Type it again."
+      continue
+    fi
+    if [[ -n $passphrase ]]; then
+      confirmation=$(karchy-gum input --password --header "The same passphrase again") || exit 130
+      if [[ $passphrase != "$confirmation" ]]; then
+        problem="The passphrases don't match. Type it again."
+        continue
+      fi
+    fi
+    break
   done
+  if [[ -z $passphrase ]]; then
+    ssh-keygen -q -t ed25519 -N "" -C "$USER@$(uname -n)" -f "$file" </dev/null >/dev/null
+  else
+    KARCHY_SSH_PASSPHRASE=$passphrase keygen_with_passphrase -q -t ed25519 -C "$USER@$(uname -n)" -f "$file" >/dev/null
+  fi
   wl-copy <"$file.pub" >/dev/null 2>&1 || true
   echo
   echo "Your new public key is on the clipboard. Paste it into GitHub, or a server's"
