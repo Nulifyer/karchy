@@ -52,9 +52,9 @@ BarWidget {
   property real revealProgress: expanded || holdOpen ? 1 : 0
   readonly property real revealExtent: drawerExtent * revealProgress
   // The pinned icons sit against the tray's fixed edge with the chevron past
-  // them. Opening, the drawer grows the tray between the two and pushes the
-  // chevron out of the way, while the pointer that opened it stays over the
-  // drawer. A centered tray keeps the end-fixed arrangement.
+  // them. Opening, the drawer grows past the chevron, so the chevron stays
+  // under the pointer that opened it and a click there never lands on an icon
+  // that slid in. A centered tray keeps the end-fixed arrangement.
   readonly property bool fixedAtStart: fixedEdge === "start"
   // The edge the tray section's widgets grow from: the one the pinned icons
   // keep to, beside which the section opens.
@@ -294,18 +294,18 @@ BarWidget {
           bar: root.bar
           width: implicitWidth
           height: implicitHeight
-          x: root.fixedAtStart ? root.revealExtent : 0
+          x: root.fixedAtStart ? 0 : root.revealExtent
           text: Icons.glyph(root.fixedAtStart ? "ui.chevron.right" : "ui.chevron.left")
           onPressed: function(button) {
             if (button === Qt.RightButton) root.managePopupOpen = !root.managePopupOpen
           }
         }
 
-        // The icons and the tray section travel out with the chevron from
-        // beside the pinned icons, the section nearest them.
+        // The icons and the tray section slide out from behind the chevron,
+        // the section nearest it.
         Item {
           id: trayClip
-          x: root.fixedAtStart ? 0 : expandIcon.width
+          x: root.fixedAtStart ? expandIcon.width : 0
           anchors.verticalCenter: parent.verticalCenter
           width: root.revealExtent
           height: root.barSize
@@ -384,7 +384,7 @@ BarWidget {
           bar: root.bar
           width: implicitWidth
           height: implicitHeight
-          y: root.fixedAtStart ? root.revealExtent : 0
+          y: root.fixedAtStart ? 0 : root.revealExtent
           text: Icons.glyph(root.fixedAtStart ? "ui.chevron.right" : "ui.chevron.left")
           textRotation: 90
           onPressed: function(button) {
@@ -392,11 +392,11 @@ BarWidget {
           }
         }
 
-        // The icons and the tray section travel out with the chevron from
-        // beside the pinned icons, the section nearest them.
+        // The icons and the tray section slide out from behind the chevron,
+        // the section nearest it.
         Item {
           id: trayClip
-          y: root.fixedAtStart ? 0 : expandIcon.height
+          y: root.fixedAtStart ? expandIcon.height : 0
           anchors.horizontalCenter: parent.horizontalCenter
           width: root.barSize
           height: root.revealExtent
