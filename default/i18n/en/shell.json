@@ -310,6 +310,7 @@
   "media.source": "Source",
   "menu.inputPrompt": "Input",
   "menu.nothingHere": "Nothing to show",
+  "menu.searchQuickInstall": "Search Quick install for “%1”",
   "menu.powerProfileBalanced": "Balanced",
   "menu.powerProfilePerformance": "Performance",
   "menu.powerProfilePowerSaver": "Power saver",

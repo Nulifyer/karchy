@@ -124,6 +124,8 @@ Item {
   property color scrim: Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
+  // The cursor row's fill as it shows on the menu, to measure text against.
+  readonly property color selectedSurface: Util.mix(Qt.rgba(selectedBackground.r, selectedBackground.g, selectedBackground.b, 1), background, selectedBackground.a)
   property color selectedBorder: Commons.Color.menu.selectedBorder
   property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", selectedBorder, 0)
   readonly property real rowReservedBorderLeft: Border.left(selectedBorderSpec)
@@ -225,7 +227,8 @@ Item {
   }
 
   function rowListHeight(_serial, _count, _filter, _divider) {
-    if (displayModel.count === 0) return root.baseRowHeight
+    // Nothing matches: room for what the empty state says and offers.
+    if (displayModel.count === 0) return Math.max(root.baseRowHeight, emptyState.implicitHeight + Style.space(24))
 
     var totals = []
     var total = 0
@@ -389,6 +392,9 @@ Item {
       try {
         if (entry.keywords && typeof entry.keywords.join === "function") aliases = aliases.concat(entry.keywords)
       } catch (e) { }
+      // An app that names neither a kind nor keywords is found by what its
+      // comment says it does (Omasnap: "Capture and annotate a screenshot").
+      if (aliases.length === 0 && entry.comment) aliases = [String(entry.comment)]
       appRows.push({
         id: "apps." + appId,
         parent: "apps",
@@ -1014,6 +1020,17 @@ Item {
     root.runAction(action)
   }
 
+  // Nothing in the menu matches: the words may be an app to install, so
+  // Quick install searches for them (Enter, or the button under the message).
+  readonly property bool offersQuickInstall: !root.dmenuActive && root.mode !== "input" && root.filterText.trim() !== ""
+
+  function searchQuickInstall() {
+    var words = root.filterText.trim()
+    if (!words) return
+    root.cancel()
+    Util.execArgv(["karchy-quick-install", words])
+  }
+
   function cancel() {
     if (root.dmenuActive) root.finishRequest(null)
     opened = false
@@ -1424,6 +1441,10 @@ Item {
             if (root.filterText) root.setFilter("")
             else root.cancel()
             event.accepted = true
+          } else if (event.key === Qt.Key_Backspace && filterInput.selectedText !== "") {
+            // Ctrl+A, then Backspace: the whole line goes.
+            root.setFilter("")
+            event.accepted = true
           } else if (Util.editsFilter(event, root.filterText)) {
             root.setFilter(Util.editedFilter(event, root.filterText))
             event.accepted = true
@@ -1441,6 +1462,9 @@ Item {
             event.accepted = true
           } else if (event.key === Qt.Key_PageDown) {
             root.select(6)
+            event.accepted = true
+          } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && displayModel.count === 0 && root.offersQuickInstall) {
+            root.searchQuickInstall()
             event.accepted = true
           } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || Util.readingKey(event) === Qt.Key_Right) {
             if (root.dmenuActive) {
@@ -1651,8 +1675,9 @@ Item {
                     visible: parentPath !== ""
                     textFormat: Text.PlainText
                     text: Commons.I18n.rightToLeft ? parentPath.replace(/ › /g, " ‹ ") : parentPath
-                    color: row.hasCursor ? root.selectedText : root.foreground
-                    opacity: 0.55
+                    // Quieter than the item, and still 4.5:1 on its row.
+                    color: row.hasCursor ? Commons.Color.secondaryText(root.selectedText, root.selectedSurface)
+                                         : Commons.Color.secondaryText(root.foreground, root.background)
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.heading
                     font.weight: Font.Medium
@@ -1787,16 +1812,16 @@ Item {
           }
 
           Column {
+            id: emptyState
             anchors.centerIn: parent
             spacing: Style.space(8)
             visible: displayModel.count === 0 && root.mode !== "input"
 
             Text {
-              text: Icons.glyph("ui.hide")
-              color: root.selectedText
-              opacity: 0.8
+              text: Icons.glyph("files.search")
+              color: Commons.Color.secondaryText(root.foreground, root.background)
               font.family: Icons.family
-              font.pixelSize: Style.font.displayLarge
+              font.pixelSize: Style.font.iconLarge
               horizontalAlignment: Text.AlignHCenter
               width: Style.space(320)
             }
@@ -1805,11 +1830,23 @@ Item {
               textFormat: Text.PlainText
               text: root.filterText ? Commons.I18n.t("common.noMatchesFor").arg(root.filterText) : Commons.I18n.t("menu.nothingHere")
               color: root.foreground
-              opacity: 0.7
               font.family: root.fontFamily
               font.pixelSize: Style.font.title
               horizontalAlignment: Text.AlignHCenter
+              wrapMode: Text.Wrap
               width: Style.space(320)
+            }
+
+            Button {
+              visible: root.offersQuickInstall
+              anchors.horizontalCenter: parent.horizontalCenter
+              text: Commons.I18n.t("menu.searchQuickInstall").arg(root.filterText.trim())
+              variant: "primary"
+              bordered: true
+              hasCursor: true
+              foreground: root.foreground
+              fontFamily: root.fontFamily
+              onClicked: root.searchQuickInstall()
             }
           }
         }
