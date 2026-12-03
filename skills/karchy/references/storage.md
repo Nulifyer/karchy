@@ -81,12 +81,12 @@ A kept mount is a line in `/etc/fstab` that karchy wrote. Use the commands. Do n
 
 ### Who can use it
 
-Settings › Storage shows "Who can use it" under each kept disk and share, with the choices "Everyone on this PC" and "Only me".
+Settings › Storage shows "Who can use it" under each kept disk and share, with the choices "Everyone on this computer" and "Only me".
 
 | Kept | Default | Change it | Who may |
 | --- | --- | --- | --- |
 | Network share | Only the person who kept it | `karchy-settings-storage share-access <folder> me\|everyone` | The keeper or an administrator; an administrator's password |
-| Data disk | Everyone on this PC | `karchy-settings-storage disk-access <device> everyone\|me` | An administrator; their password |
+| Data disk | Everyone on this computer | `karchy-settings-storage disk-access <device> everyone\|me` | An administrator; their password |
 
 - A share for everyone is used by every person with the keeper's account on the server. Say so before you switch one.
 - A share only its keeper can use still shows in everyone's file manager; other people get "Permission denied" when they open it.

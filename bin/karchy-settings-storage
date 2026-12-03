@@ -56,11 +56,11 @@
 #                      manager has it mounted
 #   disk-access <device> everyone|me
 #                      Who can use a data disk karchy keeps mounted: everyone
-#                      on this PC (the default) or only you. An
+#                      on this computer (the default) or only you. An
 #                      administrator's change (D-203)
 #   share-access <folder> me|everyone
 #                      Who can use a kept network share: only its keeper (the
-#                      default) or everyone on this PC, who then use it with
+#                      default) or everyone on this computer, who then use it with
 #                      the keeper's sign-in. The keeper's or an
 #                      administrator's change, with an administrator's
 #                      password

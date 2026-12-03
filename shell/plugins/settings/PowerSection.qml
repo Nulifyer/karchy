@@ -762,7 +762,7 @@ ColumnLayout {
     SettingRow {
       visible: root.profiles.indexOf("power-saver") !== -1
       Layout.columnSpan: root.wide ? 2 : 1
-      label: "Automatic Power saver"
+      label: "Power saver on low battery"
       info: "Power saver turns on at the low battery warning, until the charger goes in or you pick another power mode."
       enabled: root.values["battery.saver"] !== undefined
       checked: root.values["battery.saver"] === "on"

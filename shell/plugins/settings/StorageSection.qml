@@ -773,7 +773,7 @@ ColumnLayout {
   // Keep a share mounted… at the end of the heading, as every list's "add".
   SettingsHeader {
     text: "Network shares"
-    info: "A kept share appears under /mnt and in Files, and connects when its server can be reached. It is yours alone unless you choose Everyone on this PC; they then use it with your account on the server."
+    info: "A kept share appears under /mnt and in Files, and connects when its server can be reached. It is yours alone unless you choose Everyone on this computer; they then use it with your account on the server."
     trailing: Button {
       focusable: true
       bordered: true

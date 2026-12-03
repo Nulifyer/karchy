@@ -11,7 +11,7 @@ import "AboutModel.js" as About
 // fastfetch shows it in a terminal (D-212). The list is karchy's fastfetch
 // config printed by `karchy-about rows`: the same groups, rows and words as
 // the About window, beside karchy's mark. What the page adds is what can be
-// done here: Rename this PC beside the name, Change… beside the theme, Copy.
+// done here: Rename this computer beside the name, Change… beside the theme, Copy.
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -77,7 +77,7 @@ ColumnLayout {
   }
   Timer { id: copiedTimer; interval: 2000; onTriggered: root.copied = false }
 
-  // Rename this PC (D-196): the name is checked by the root helper itself
+  // Rename this computer (D-196): the name is checked by the root helper itself
   // (no password for a name it would refuse), then set through pkexec.
   readonly property string nameHelper: "/usr/lib/karchy/computer-name"
   readonly property string computerName: model.name
@@ -305,7 +305,7 @@ ColumnLayout {
           focusable: true
           bordered: true
           enabled: !root.renaming && root.computerName !== ""
-          text: "Rename this PC"
+          text: "Rename this computer"
           onClicked: root.startRenaming()
         }
         Item { Layout.fillWidth: true; implicitHeight: 1 }
@@ -327,7 +327,7 @@ ColumnLayout {
             id: newName
             Layout.fillWidth: true
             Layout.maximumWidth: Style.space(460)
-            Accessible.name: "New name for this PC"
+            Accessible.name: "New name for this computer"
             enabled: !renameAct.running
             onTextEdited: { root.nameError = ""; root.renameFailure = "" }
             onAccepted: root.rename()

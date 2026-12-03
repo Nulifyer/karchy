@@ -8,7 +8,7 @@ import "StorageModel.js" as Model
 // "Who can use it" on Settings › Storage (D-203), for a data disk karchy
 // keeps mounted and for a kept network share: a dropdown that always shows
 // what is in effect, as read back from the system, with the two choices
-// ("Everyone on this PC", "Only me"). Someone who may not change it sees
+// ("Everyone on this computer", "Only me"). Someone who may not change it sees
 // the value as text and who can. `choice` is StorageModel's diskAccess or
 // shareAccess; `subject` names the disk or share for a screen reader.
 ColumnLayout {

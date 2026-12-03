@@ -211,7 +211,7 @@ function diskAccess(volume, administrator) {
   var access = volume && volume.kept ? String(volume.access || "") : ""
   if (access !== "everyone" && access !== "me" && access !== "read") return null
   var owner = String(volume.accessOwner || "")
-  var options = [{ value: "everyone", label: "Everyone on this PC" }, { value: "me", label: "Only me" }]
+  var options = [{ value: "everyone", label: "Everyone on this computer" }, { value: "me", label: "Only me" }]
   var value = access
   if (access === "me" && !volume.accessMine) {
     value = "other"
@@ -231,7 +231,7 @@ function shareAccess(share) {
   var keeper = String(share.keeper || "")
   var names = shareName(share)
   var options = [{ value: "me", label: share.mine || !keeper ? "Only me" : "Only " + keeper },
-    { value: "everyone", label: "Everyone on this PC" }]
+    { value: "everyone", label: "Everyone on this computer" }]
   if (access === "read") options.push({ value: "read", label: "Everyone can open" })
   var whose = share.mine ? "your" : keeper ? keeper + "'s" : "its keeper's"
   return { value: access, options: options, canChange: share.manage === true,

@@ -194,7 +194,7 @@ ColumnLayout {
     }
   }
 
-  // A data disk karchy keeps mounted: who on this PC can use it (D-203).
+  // A data disk karchy keeps mounted: who on this computer can use it (D-203).
   StorageAccess {
     choice: Model.diskAccess(root.volume, !!root.page && root.page.administrator === true)
     subject: root.name

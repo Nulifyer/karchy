@@ -19,7 +19,7 @@
 #   doesn't, on every network change (/usr/lib/karchy/kept-shares).
 #   The share is the person's who kept it: only they can open it
 #   (file_mode=0700,dir_mode=0700 and their uid), unless they chose "Everyone
-#   on this PC". A second person keeping the same share gets an entry of
+#   on this computer". A second person keeping the same share gets an entry of
 #   their own, with their own sign-in.
 #   echo_interval=5: the kernel gives up on a
 #   server that stopped answering after 3 echo intervals, so the first thing
@@ -201,11 +201,11 @@ keep() {
   # you, unless you say otherwise. Settings › Storage changes it later.
   local access=me
   if [[ -z $kept ]]; then
-    case $(karchy-gum choose --header "Who can use it?" "Only me" "Everyone on this PC") in
+    case $(karchy-gum choose --header "Who can use it?" "Only me" "Everyone on this computer") in
       "Only me") access=me ;;
-      "Everyone on this PC")
+      "Everyone on this computer")
         access=everyone
-        echo "Everyone on this PC will use the share with the username you give next."
+        echo "Everyone on this computer will use the share with the username you give next."
         ;;
       *) exit 130 ;;
     esac
@@ -259,7 +259,7 @@ keep() {
     target=$(sed -n 's/^target=//p' <<<"$out" | head -n 1)
     karchy-notification-send -g share "Share kept" "//$server/$share is at $target"
     if [[ $access == everyone ]]; then
-      echo "Done: //$server/$share is at $target, for everyone on this PC."
+      echo "Done: //$server/$share is at $target, for everyone on this computer."
     else
       echo "Done: //$server/$share is at $target. Only you can open it; Settings › Storage changes who can."
     fi

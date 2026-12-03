@@ -90,7 +90,7 @@ eq(M.shareState({ state: "idle" }), "connects when opened")
 
 // Who can use it (D-203). A kept disk: everyone's by default, an
 // administrator's to change; "Only me" is the administrator's own.
-const everyone = { value: "everyone", label: "Everyone on this PC" }, onlyMe = { value: "me", label: "Only me" }
+const everyone = { value: "everyone", label: "Everyone on this computer" }, onlyMe = { value: "me", label: "Only me" }
 eq(M.diskAccess({ kept: "/mnt/data", access: "everyone", accessOwner: "Tess Ter", accessMine: true }, true),
   { value: "everyone", options: [everyone, onlyMe], canChange: true, note: "" })
 eq(M.diskAccess({ kept: "/mnt/data", access: "me", accessOwner: "Tess Ter", accessMine: true }, true).value, "me")
