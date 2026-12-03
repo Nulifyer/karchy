@@ -15,7 +15,10 @@ import qs.Commons as Commons
 // emit). Mixing is fine — each row is interpreted independently.
 //
 // Keyboard: Tab to focus the trigger, Enter/Space opens, Esc closes,
-// j/k or Up/Down walks options inside the open popup, Enter selects.
+// j/k or Up/Down walks options inside the open popup, Home and End go to the
+// first and last, typing a label's first letters goes to it (j and k still
+// walk), Enter selects. The present choice carries a SelectionMark in the
+// list, wherever the cursor is.
 // A sibling SearchableDropdown reuses the same visuals but adds an
 // embedded filter input — keep the two separate so each stays simple.
 //
@@ -40,6 +43,9 @@ Item {
   property int popupRowHeight: Style.spacing.popupRowHeight
   property bool showLabel: true
   property bool busy: false
+  // What a screen reader calls the dropdown: its label, or a name given where
+  // no label is shown.
+  property string accessibleName: label
 
   // Panel-cursor flag. When true, the trigger renders the shared
   // hover-cursor state. Active Qt focus defaults to the same visuals.
@@ -72,6 +78,24 @@ Item {
       if (optionValue(options[i]) === value) return optionLabel(options[i])
     }
     return value
+  }
+
+  // Type-ahead: the letters typed within a moment, and the next option from
+  // `from` whose label starts with them (from the one after it when the
+  // same letter is typed again, so repeating a letter walks its options).
+  property string _typed: ""
+  Timer { id: typedTimer; interval: 900; onTriggered: root._typed = "" }
+  function typeAhead(text, from) {
+    var again = root._typed.length === 1 && text.toLowerCase() === root._typed
+    root._typed = again ? root._typed : root._typed + text.toLowerCase()
+    typedTimer.restart()
+    var n = options.length
+    var start = again || root._typed.length === 1 ? from + 1 : from
+    for (var k = 0; k < n; k++) {
+      var i = ((start + k) % n + n) % n
+      if (optionLabel(options[i]).toLowerCase().indexOf(root._typed) === 0) return i
+    }
+    return -1
   }
 
   implicitWidth: Style.spacing.dropdownWidth
@@ -107,6 +131,10 @@ Item {
       borderSpec: _borderSpec
 
       activeFocusOnTab: true
+      Accessible.role: Accessible.ComboBox
+      Accessible.name: root.accessibleName !== "" ? root.accessibleName : root.currentLabel()
+      Accessible.description: root.busy ? Commons.I18n.t("common.busy") : root.currentLabel()
+      Accessible.onPressAction: root.toggle()
 
       FocusRing { shown: trigger._focused || root.hasCursor }
 
@@ -239,8 +267,17 @@ Item {
             } else if (event.key === Qt.Key_Up || event.text === "k") {
               optionList.currentIndex = Math.max(0, optionList.currentIndex - 1)
               event.accepted = true
+            } else if (event.key === Qt.Key_Home) {
+              optionList.currentIndex = 0; event.accepted = true
+            } else if (event.key === Qt.Key_End) {
+              optionList.currentIndex = root.options.length - 1; event.accepted = true
             } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
               optionList.selectCurrent(); event.accepted = true
+            } else if (event.text.length === 1 && event.text.trim() !== ""
+                       && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+              var found = root.typeAhead(event.text, optionList.currentIndex)
+              if (found >= 0) optionList.currentIndex = found
+              event.accepted = true
             }
           }
           implicitHeight: contentHeight
@@ -266,14 +303,20 @@ Item {
           delegate: Rectangle {
             required property var modelData
             required property int index
+            readonly property bool chosen: root.optionValue(modelData) === root.value
             width: optionList.width
             height: root.popupRowHeight
             radius: Style.radius.control
             color: index === optionList.currentIndex
               ? Style.hoverFillFor(root.foreground, root.accent)
               : "transparent"
+            Accessible.role: Accessible.ListItem
+            Accessible.name: root.optionLabel(modelData)
+            Accessible.selectable: true
+            Accessible.selected: chosen
 
             FocusRing { shown: index === optionList.currentIndex; keyboardOnly: false }
+            SelectionMark { shown: parent.chosen }
 
             Text {
               textFormat: Text.PlainText

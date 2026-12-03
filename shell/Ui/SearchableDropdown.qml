@@ -8,7 +8,9 @@ import qs.Commons as Commons
 // list in real time. Use for pickers with enough options that scanning
 // is friction.
 //
-// Filtering is case-insensitive substring against each option's label.
+// Filtering is case-insensitive: every word typed is found, in any order,
+// in an option's label, description or group, so "mono jet" finds
+// "JetBrains Mono".
 // Options can be string[] or [{ value, label, description? }] — the same
 // shape Dropdown accepts. The filter clears whenever the popup closes.
 //
@@ -21,9 +23,11 @@ import qs.Commons as Commons
 //
 // Keyboard: Tab to focus the trigger, Enter/Space opens (search focused
 // immediately). The list opens at the present choice, with the cursor on
-// it. Down arrow from the search goes to it, or to the first match once
-// something is typed; Up from the first row returns to the search. Enter
-// selects, Esc closes (and clears the filter).
+// it; that choice carries a SelectionMark wherever the cursor is. Down arrow
+// from the search goes to it, or to the first match once something is
+// typed; Up from the first row returns to the search. In the list, Home and
+// End go to the first and last match, and typing (but j and k, which walk)
+// goes on in the search. Enter selects, Esc closes (and clears the filter).
 //
 // Where the window has too little room under the trigger the popup opens
 // over it, mirrored: the search stays next to the trigger, the first match
@@ -61,6 +65,9 @@ Item {
   // 0: as wide as the trigger.
   property real popupWidth: 0
   property int popupRows: 6
+  // What a screen reader calls the dropdown: its label, or a name given where
+  // no label is shown.
+  property string accessibleName: label
 
   // Panel-cursor flag. When true, the trigger renders the shared
   // hover-cursor state. Active Qt focus defaults to the same visuals.
@@ -102,15 +109,19 @@ Item {
   }
 
   property var filtered: options
+  // Every word of `query` in the option's label, description or group.
+  function matches(option, words) {
+    var hay = (optionLabel(option) + " " + optionDescription(option) + " " + optionGroup(option)).toLowerCase()
+    for (var w = 0; w < words.length; w++)
+      if (hay.indexOf(words[w]) === -1) return false
+    return true
+  }
   function recomputeFiltered() {
-    var q = searchField.text.toLowerCase()
-    if (!q) { filtered = options; return }
+    var words = searchField.text.toLowerCase().split(/\s+/).filter(function(w) { return w !== "" })
+    if (words.length === 0) { filtered = options; return }
     var out = []
-    for (var i = 0; i < options.length; i++) {
-      var lbl = optionLabel(options[i]).toLowerCase()
-      var desc = optionDescription(options[i]).toLowerCase()
-      if (lbl.indexOf(q) !== -1 || desc.indexOf(q) !== -1) out.push(options[i])
-    }
+    for (var i = 0; i < options.length; i++)
+      if (matches(options[i], words)) out.push(options[i])
     filtered = out
   }
 
@@ -149,6 +160,10 @@ Item {
       borderSpec: _borderSpec
 
       activeFocusOnTab: true
+      Accessible.role: Accessible.ComboBox
+      Accessible.name: root.accessibleName !== "" ? root.accessibleName : (root.currentLabel() || root.triggerLabel)
+      Accessible.description: root.busy ? Commons.I18n.t("common.busy") : (root.currentLabel() || root.triggerLabel)
+      Accessible.onPressAction: root.toggle()
 
       FocusRing { shown: trigger._focused || root.hasCursor }
 
@@ -417,8 +432,17 @@ Item {
                   }
                   resultList.currentIndex = resultList.currentIndex - 1
                   event.accepted = true
+                } else if (event.key === Qt.Key_Home || event.key === Qt.Key_End) {
+                  // The first match is the one next to the search.
+                  resultList.currentIndex = event.key === Qt.Key_Home ? 0 : resultList.count - 1
+                  event.accepted = true
                 } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
                   resultList.selectCurrent(); event.accepted = true
+                } else if (event.text.length === 1 && event.text >= " "
+                           && !(event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))) {
+                  searchField.insert(searchField.text.length, event.text)
+                  searchField.forceActiveFocus()
+                  event.accepted = true
                 }
               }
 
@@ -462,8 +486,15 @@ Item {
                   color: optionItem.current
                     ? Style.hoverFillFor(root.foreground, root.accent)
                     : "transparent"
+                  readonly property bool chosen: root.optionValue(optionItem.modelData) === root.value
+                  Accessible.role: Accessible.ListItem
+                  Accessible.name: root.optionLabel(optionItem.modelData)
+                  Accessible.description: root.optionDescription(optionItem.modelData)
+                  Accessible.selectable: true
+                  Accessible.selected: chosen
 
                   FocusRing { shown: optionItem.current; keyboardOnly: false }
+                  SelectionMark { shown: optionRow.chosen }
 
                   Loader {
                     id: customRow
