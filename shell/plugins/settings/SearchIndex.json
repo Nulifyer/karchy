@@ -41,6 +41,8 @@
   {"page": "sound", "label": "Apps", "under": "Apps", "id": "apps", "words": ["app volume", "volume mixer", "mixer", "per app volume"]},
   {"page": "sound", "label": "Restart audio…", "words": ["no sound", "audio not working", "pipewire", "troubleshoot sound"]},
 
+  {"page": "input", "label": "Layouts", "words": ["keyboard layout", "keyboard language", "language", "add a keyboard", "input language", "qwerty", "azerty", "qwertz", "dvorak", "typing"]},
+  {"page": "input", "label": "Switch layouts", "words": ["switch keyboard", "change language", "input switch", "alt shift", "layout hotkey", "language hotkey"]},
   {"page": "input", "label": "Compose key", "words": ["accents", "special characters", "dead keys"]},
   {"page": "input", "label": "Key repeat rate", "words": ["repeat", "repeat speed", "typing speed", "keyboard speed"]},
   {"page": "input", "label": "Delay before repeat", "words": ["repeat delay", "key delay"]},
