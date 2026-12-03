@@ -169,7 +169,7 @@
   "bluetooth.settings": "Bluetooth settings…",
   "bluetooth.title": "Bluetooth",
   "bluetooth.turnOff": "Turn Bluetooth off",
-  "bluetooth.turnOn": "Turn on Bluetooth",
+  "bluetooth.turnOn": "Turn Bluetooth on",
   "bluetooth.turnedOff": "Off",
   "clipboard.clearAll": "Clear all",
   "clipboard.deleteHistory": "Clear the clipboard history? Pinned entries stay.",
@@ -460,6 +460,7 @@
     "one": "%1 new",
     "other": "%1 new"
   },
+  "notifications.newOf": "%1 new of %2",
   "notifications.noneRecent": "No recent notifications",
   "notifications.now": "now",
   "notifications.panelSettings": "Notification settings…",

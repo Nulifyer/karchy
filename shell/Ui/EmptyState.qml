@@ -10,7 +10,7 @@ import qs.Commons as Commons
 //     iconName: "bluetooth.off"
 //     title: "Bluetooth is off"
 //     body: "Turn it on to see your devices."
-//     actionText: "Turn on Bluetooth"
+//     actionText: "Turn Bluetooth on"
 //     onAction: root.toggleBluetooth()
 //   }
 //

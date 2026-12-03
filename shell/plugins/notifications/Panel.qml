@@ -352,14 +352,14 @@ Panel {
           title: I18n.t(root.view === "history" ? "notifications.history" : "notifications.title")
           // How many are listed, and how many of them came since the panel
           // was last open (the ones the bell's dot was for, marked in the
-          // list): "3 waiting · 1 new", "2 new" when all are, "3 waiting".
+          // list): "1 new of 3", "2 new" when all are, "3 waiting".
           meta: {
             if (root.view === "history") return I18n.t("notifications.historyMeta")
-            var fresh = root.newCount > 0
-              ? I18n.tn("notifications.newShort", root.newCount).arg(I18n.formatNumber(root.newCount)) : ""
-            if (root.waitingCount <= root.newCount) return fresh
-            var waiting = I18n.tn("notifications.waitingShort", root.waitingCount).arg(I18n.formatNumber(root.waitingCount))
-            return fresh !== "" ? waiting + " · " + fresh : waiting
+            if (root.newCount > 0 && root.waitingCount > root.newCount)
+              return I18n.t("notifications.newOf").arg(I18n.formatNumber(root.newCount)).arg(I18n.formatNumber(root.waitingCount))
+            if (root.newCount > 0) return I18n.tn("notifications.newShort", root.newCount).arg(I18n.formatNumber(root.newCount))
+            if (root.waitingCount === 0) return ""
+            return I18n.tn("notifications.waitingShort", root.waitingCount).arg(I18n.formatNumber(root.waitingCount))
           }
           metaColor: root.view === "history" || root.newCount === 0 ? dim : Commons.Color.accent
           fontFamily: root.fontFamily
