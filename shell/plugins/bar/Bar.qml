@@ -107,6 +107,8 @@ Item {
   property bool tooltipShown: false
   property int tooltipRequest: 0
   property var activePopout: null
+  // Set by PopupCard while a click-opened card shows.
+  property bool popupCardOpen: false
   // Where the open panel's card stands, and in which section of the bar, so
   // a panel taking over in the same section can start its card from there.
   property var popoutCard: null
@@ -1680,6 +1682,10 @@ Item {
     surfaceFormat.opaque: false
     WlrLayershell.namespace: "karchy-bar"
     WlrLayershell.layer: WlrLayer.Top
+    // A card opened from the bar (the media player, a tray menu) is a popup
+    // of this surface, so the keyboard comes here while one is open: Esc
+    // closes it.
+    WlrLayershell.keyboardFocus: root.popupCardOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
     // Whether the active workspace on this screen holds a real fullscreen
     // window, which fades the bar out.
@@ -1703,6 +1709,17 @@ Item {
     Region {
       id: stripInputRegion
       item: barBand
+    }
+
+    // With a card open from the bar, Esc closes it.
+    Item {
+      focus: root.popupCardOpen
+      Keys.onEscapePressed: function(event) {
+        var owner = root.activePopout
+        if (owner && "close" in owner) owner.close()
+        else if (owner && "popupOpen" in owner) owner.popupOpen = false
+        event.accepted = true
+      }
     }
 
     // The strip and, floating, the gap between it and the screen edge.

@@ -78,6 +78,8 @@ PopupWindow {
   implicitHeight: contentHeight
 
   onOpenChanged: {
+    // The bar takes the keyboard while it shows, so Esc closes it (Bar.qml).
+    if (bar && "popupCardOpen" in bar && triggerMode === "click") bar.popupCardOpen = open
     if (!bar) return
     if (open) bar.requestPopout(coordinatorKey)
     else if (bar.activePopout === coordinatorKey) bar.releasePopout(coordinatorKey)

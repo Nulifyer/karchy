@@ -201,6 +201,7 @@ BarWidget {
 
         Button {
           iconText: Icons.glyph("media.previous")
+          tooltipText: Commons.I18n.t("media.previous")
           foreground: root.bar.foreground
           horizontalPadding: Style.spacing.controlPaddingX
           verticalPadding: Style.spacing.controlPaddingY
@@ -211,6 +212,7 @@ BarWidget {
 
         Button {
           iconText: Icons.glyph(root.activePlayer && root.activePlayer.isPlaying ? "media.pause" : "media.play")
+          tooltipText: Commons.I18n.t(root.activePlayer && root.activePlayer.isPlaying ? "media.pause" : "media.play")
           foreground: root.bar.foreground
           horizontalPadding: Style.spacing.panelGap
           verticalPadding: Style.spacing.controlPaddingY
@@ -222,6 +224,7 @@ BarWidget {
 
         Button {
           iconText: Icons.glyph("media.next")
+          tooltipText: Commons.I18n.t("media.next")
           foreground: root.bar.foreground
           horizontalPadding: Style.spacing.controlPaddingX
           verticalPadding: Style.spacing.controlPaddingY
