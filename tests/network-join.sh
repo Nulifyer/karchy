@@ -49,6 +49,7 @@ case " $* " in
     case ${FAKE_UP:-ok} in
       secrets) echo "Error: Connection activation failed: Secrets were required, but not provided" >&2; exit 4 ;;
       lost) echo "Error: Connection activation failed: The Wi-Fi network could not be found" >&2; exit 4 ;;
+      noip) echo "Error: Connection activation failed: IP configuration could not be reserved (no available address, timeout, etc.)." >&2; exit 4 ;;
     esac
     ;;
 esac
@@ -102,6 +103,11 @@ t "wrong password: the new profile is removed" logged "connection delete uuid 11
 
 FAKE_UP=lost run kid "kid" $'secret-pw-1\n' join KarchyTest wpa
 t "another failure: exit 2" test "$rc" = 2
+
+FAKE_UP=noip run tester "tester wheel" $'secret-pw-1\n' join KarchyTest wpa
+t "no address: exit 4, the network stays saved and its UUID is printed" \
+  bash -c 'test "$0" = 4:11111111-2222-3333-4444-555555555555 && ! grep -q "connection delete" "$LOG" && grep -q "connection.autoconnect yes" "$LOG"' "$rc:$out"
+t "no address: says so, not the password" bash -c '[[ $0 == *"no address"* && $0 != *password* ]]' "$err"
 
 FAKE_SAVED=99999999-2222-3333-4444-555555555555 FAKE_UP=secrets run kid "kid" $'newer-pw-1\n' join KarchyTest wpa
 t "their own saved network: the new password goes into it, no second profile" \

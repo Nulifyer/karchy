@@ -101,7 +101,10 @@ ColumnLayout {
     function join() {
       if (joinAct.running) return
       // The password goes over stdin, never argv.
-      joinAct.start(["karchy-network-profile", "join-hidden", joinName.text.trim(), joinCard.security], function(ok) {
+      joinAct.start(["karchy-network-profile", "join-hidden", joinName.text.trim(), joinCard.security], function(ok, out) {
+          // Joined but given no address: the network is saved (its UUID
+          // printed) and the card keeps the sentence that says so.
+          if (!ok && out.trim() !== "" && root.page) root.page.refreshConnections()
           if (!ok) return
           root.closeJoin()
           joinName.text = ""

@@ -26,7 +26,8 @@
 # read it, and print the new profile's UUID.
 #
 # Exit 2 with one sentence on stderr: the value was refused, nothing changed.
-# Exit 3 from a join: the network refused the password.
+# Exit 3 from a join: the network refused the password. Exit 4: it took the
+# password but gave no address; the network is saved and its UUID printed.
 
 set -euo pipefail
 
@@ -282,6 +283,14 @@ join() {
     printf 'set %s %s\nsave\nquit\n' "$secret" "$pw" | nmcli connection edit uuid "$uuid" >/dev/null 2>&1 || true
   fi
   if ! output=$(nmcli connection up uuid "$uuid" 2>&1 >/dev/null); then
+    # The network let the computer in but gave it no address: the password
+    # was right, so the network stays saved, for an address set by hand.
+    if [[ $output == *"IP configuration could not be reserved"* ]]; then
+      nmcli connection modify uuid "$uuid" connection.autoconnect yes >/dev/null 2>&1 || true
+      echo "Joined $ssid, but it gave this computer no address. Check the router, or set an address in the network's settings." >&2
+      echo "$uuid"
+      exit 4
+    fi
     [[ -z $created ]] || nmcli connection delete uuid "$uuid" >/dev/null 2>&1 || true
     # nmcli only says "Secrets were required" when the password (or, on work
     # Wi-Fi, the sign-in or the server's certificate) was refused.
