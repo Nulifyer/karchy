@@ -197,6 +197,8 @@ jobs:
         run: tools/quick-install-icons --check
       - name: An app of several packages is one pacman package, made from the list (D-150)
         run: tests/app-packages-rule.sh
+      - name: Proton-CachyOS becomes Steam's default and lets go of it when removed
+        run: python3 tests/steam-proton.py
 
   keyring:
     runs-on: ubuntu-latest

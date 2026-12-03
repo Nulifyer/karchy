@@ -1,0 +1,306 @@
+#!/usr/bin/env python3
+# karchy:summary=Make Proton-CachyOS the tool Steam runs Windows games with, or let go of it after its removal (Quick install)
+# karchy:args=sync
+# karchy:hidden=true
+"""Steam's default compatibility tool for this person, kept in step with
+Proton-CachyOS (Quick install's `proton-cachyos`).
+
+The package puts the tool in /usr/share/steam/compatibilitytools.d, where
+Steam finds it at its next start, but Steam goes on running Windows games
+with its own Proton (Proton Experimental) until someone picks another one in
+Steam › Settings › Compatibility › "Run other titles with". That choice is
+`CompatToolMapping` › "0" in Steam's config.vdf; `sync` writes it:
+
+  - Proton-CachyOS installed: it becomes the default, unless the person chose
+    another tool that isn't Valve's (GE-Proton, say), which stays. Valve's own
+    Proton is replaced. A game set to a tool of its own (Properties ›
+    Compatibility) keeps it, and so do the games Valve runs with a tool of its
+    choosing, as in Steam.
+  - Proton-CachyOS removed: a default that still names it is dropped, so
+    Steam goes back to its own Proton.
+
+Steam keeps its settings in memory and writes config.vdf when it exits, so a
+change made while it runs would be lost: then a transient user unit waits
+for Steam to exit (pidfd, no polling) and writes it then, which is also when
+Steam can first list the new tool. Before Steam's first start the file is
+made, with only this setting; Steam's bootstrap adds the rest beside it.
+Quick install runs `sync` after installing Steam or Proton-CachyOS and after
+removing Proton-CachyOS, as the person.
+"""
+
+import os
+import re
+import select
+import shutil
+import subprocess
+import sys
+import tempfile
+
+TOOL = "proton-cachyos-slr"
+TOOL_DIRS = ["/usr/share/steam/compatibilitytools.d", "/usr/local/share/steam/compatibilitytools.d"]
+STEAM = "/usr/bin/steam"
+UNIT = "karchy-steam-proton"
+# Steam's own priority for the "0" mapping, the one Settings writes.
+PRIORITY = "75"
+PATH = ("InstallConfigStore", "Software", "Valve", "Steam", "CompatToolMapping")
+
+
+def steam_dir():
+    """Where Steam keeps its data: what ~/.steam/steam points at, as Steam's
+    launcher (/usr/lib/steam/bin_steam.sh) reads it, else its default."""
+    home = os.path.expanduser("~")
+    link = os.path.join(home, ".steam", "steam")
+    if os.path.isdir(link):
+        return os.path.realpath(link)
+    classic = os.path.join(home, "Steam")
+    if os.access(os.path.join(classic, "steam.sh"), os.X_OK):
+        return classic
+    data = os.environ.get("XDG_DATA_HOME") or os.path.join(home, ".local", "share")
+    return os.path.join(data, "Steam")
+
+
+# --- VDF, Valve's text key-value format -------------------------------------
+# A node is a list of [key, value] pairs, value a string or a node; keys are
+# compared without case, as Steam does.
+
+TOKEN = re.compile(r'\s+|//[^\n]*|"((?:[^"\\]|\\.)*)"|([{}])|([^\s{}"]+)', re.S)
+
+
+def parse(text):
+    tokens = []
+    for m in TOKEN.finditer(text):
+        if m.group(1) is not None:
+            tokens.append(("s", re.sub(r'\\(.)', lambda e: {"n": "\n", "t": "\t"}.get(e.group(1), e.group(1)), m.group(1))))
+        elif m.group(2):
+            tokens.append((m.group(2), None))
+        elif m.group(3):
+            # Conditionals ([$WIN32]) are left out: config.vdf has none.
+            if not m.group(3).startswith("["):
+                tokens.append(("s", m.group(3)))
+    if sum(len(m.group(0)) for m in TOKEN.finditer(text)) != len(text):
+        raise ValueError("not a VDF file")
+    pos = 0
+
+    def node(top):
+        nonlocal pos
+        out = []
+        while pos < len(tokens):
+            kind, key = tokens[pos]
+            if kind == "}":
+                if top:
+                    raise ValueError("unbalanced }")
+                pos += 1
+                return out
+            if kind != "s" or pos + 1 >= len(tokens):
+                raise ValueError("a key without a value")
+            pos += 1
+            kind, value = tokens[pos]
+            pos += 1
+            if kind == "{":
+                out.append([key, node(False)])
+            elif kind == "s":
+                out.append([key, value])
+            else:
+                raise ValueError("a key without a value")
+        if not top:
+            raise ValueError("unbalanced {")
+        return out
+
+    return node(True)
+
+
+def dump(tree, depth=0):
+    def q(s):
+        return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+    lines = []
+    tabs = "\t" * depth
+    for key, value in tree:
+        if isinstance(value, list):
+            lines.append(tabs + q(key))
+            lines.append(tabs + "{")
+            lines.append(dump(value, depth + 1))
+            lines.append(tabs + "}")
+        else:
+            lines.append(tabs + q(key) + "\t\t" + q(value))
+    return "\n".join(line for line in lines if line)
+
+
+def child(tree, key, create):
+    for pair in tree:
+        if pair[0].lower() == key.lower() and isinstance(pair[1], list):
+            return pair[1]
+    if not create:
+        return None
+    new = []
+    tree.append([key, new])
+    return new
+
+
+def value(tree, key):
+    for k, v in tree or []:
+        if k.lower() == key.lower() and isinstance(v, str):
+            return v
+    return ""
+
+
+# --- The setting ------------------------------------------------------------
+
+def installed():
+    return any(os.path.isfile(os.path.join(d, TOOL, "compatibilitytool.vdf")) for d in TOOL_DIRS)
+
+
+def wanted(current):
+    """The default to write, None to drop it, or False for no change."""
+    if installed():
+        if current == TOOL:
+            return False
+        # Someone's own choice of another tool stays; Valve's Proton is
+        # Steam's own and is replaced.
+        if current and not current.startswith("proton_"):
+            return False
+        return TOOL
+    return None if current == TOOL else False
+
+
+def read(config):
+    """config.vdf's tree and its CompatToolMapping node (None when the file
+    has none and none is to be made)."""
+    try:
+        with open(config, encoding="utf-8") as f:
+            tree = parse(f.read())
+    except FileNotFoundError:
+        tree = []
+    node = tree
+    for key in PATH:
+        node = child(node, key, create=installed())
+        if node is None:
+            return tree, None
+    return tree, node
+
+
+def plan(config):
+    """What sync does to config.vdf: set, dropped, kept (another tool the
+    person chose) or none."""
+    _, node = read(config)
+    current = value(child(node, "0", create=False), "name") if node is not None else ""
+    want = wanted(current)
+    if want is False:
+        return "kept" if installed() and current != TOOL else "none"
+    return "set" if want else "dropped"
+
+
+def apply(config):
+    """Write the setting into config.vdf. Returns what was done."""
+    tree, node = read(config)
+    if node is None:
+        return "none"
+    want = wanted(value(child(node, "0", create=False), "name"))
+    if want is False:
+        return plan(config)
+    node[:] = [pair for pair in node if pair[0] != "0"]
+    if want:
+        node.insert(0, ["0", [["name", TOOL], ["config", ""], ["priority", PRIORITY]]])
+    # Folders made before Steam's first start are private, as its bootstrap
+    # makes them (umask 077).
+    mask = os.umask(0o077)
+    try:
+        os.makedirs(os.path.dirname(config), exist_ok=True)
+    finally:
+        os.umask(mask)
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(config), prefix=".config.vdf.")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(dump(tree) + "\n")
+        if os.path.exists(config):
+            shutil.copymode(config, tmp)
+        os.replace(tmp, config)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    return "set" if want else "dropped"
+
+
+def steam_pids():
+    """This person's running Steam client (its main process is `steam`)."""
+    pids = []
+    uid = os.getuid()
+    for entry in os.listdir("/proc"):
+        if not entry.isdigit():
+            continue
+        try:
+            if os.stat(f"/proc/{entry}").st_uid != uid:
+                continue
+            with open(f"/proc/{entry}/comm") as f:
+                if f.read().strip() == "steam":
+                    pids.append(int(entry))
+        except OSError:
+            continue
+    return pids
+
+
+def wait_for_steam():
+    """Until no Steam of this person's runs, waiting on each process's exit."""
+    while pids := steam_pids():
+        fds = []
+        for pid in pids:
+            try:
+                fds.append(os.pidfd_open(pid))
+            except OSError:
+                pass
+        if fds:
+            select.select(fds, [], [])
+            for fd in fds:
+                os.close(fd)
+
+
+MESSAGES = {
+    "set": "Steam runs Windows games with Proton-CachyOS{when}.",
+    "kept": "Steam keeps the compatibility tool you chose; Proton-CachyOS is in its list{when} (Settings › Compatibility).",
+    "dropped": "Steam runs Windows games with its own Proton again{when}.",
+}
+
+
+def sync():
+    if not os.access(STEAM, os.X_OK):
+        return 0
+    config = os.path.join(steam_dir(), "config", "config.vdf")
+    if steam_pids():
+        # Written once Steam exits; Steam lists a new tool only from its next
+        # start anyway.
+        what = plan(config)
+        subprocess.run(["systemctl", "--user", "stop", f"{UNIT}.service"], stderr=subprocess.DEVNULL)
+        started = subprocess.run(
+            ["systemd-run", "--user", "--quiet", "--collect", f"--unit={UNIT}",
+             "--description=Set Steam's Proton once Steam exits", os.path.realpath(sys.argv[0]), "__after-steam"],
+        ).returncode == 0
+        if not started:
+            print("Close Steam, then run 'karchy-steam-proton sync'.", file=sys.stderr)
+            return 1
+        if what in MESSAGES:
+            print(MESSAGES[what].format(when=" from its next start"))
+        return 0
+    what = apply(config)
+    if what in MESSAGES:
+        print(MESSAGES[what].format(when=""))
+    return 0
+
+
+def main():
+    args = sys.argv[1:]
+    if args == ["sync"]:
+        return sync()
+    if args == ["__after-steam"]:
+        wait_for_steam()
+        apply(os.path.join(steam_dir(), "config", "config.vdf"))
+        return 0
+    print("Usage: karchy-steam-proton sync", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except ValueError as e:
+        print(f"Steam's config.vdf couldn't be read ({e}); nothing was changed.", file=sys.stderr)
+        sys.exit(1)

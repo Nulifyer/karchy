@@ -6062,7 +6062,13 @@
       "source": "cachyos",
       "multilib": true,
       "setup": {
-        "gpu32": true
+        "gpu32": true,
+        "run": [
+          "karchy-steam-proton sync"
+        ],
+        "runAfterRemove": [
+          "karchy-steam-proton sync"
+        ]
       },
       "keywords": [
         "proton",
@@ -6223,7 +6229,10 @@
       "source": "arch",
       "multilib": true,
       "setup": {
-        "gpu32": true
+        "gpu32": true,
+        "run": [
+          "karchy-steam-proton sync"
+        ]
       },
       "keywords": [
         "games",

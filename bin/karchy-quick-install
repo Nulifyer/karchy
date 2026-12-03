@@ -668,6 +668,10 @@ remove_app() {
     die "$name wasn't removed."
   fi
   [[ $(field "$app" .category) == browsers ]] && browser_fallback
+  local problem
+  while read -r problem; do
+    echo "Part of removing $name didn't finish: $problem"
+  done < <(user_teardown "$app")
   refresh_firewall "$app" || echo "Its firewall rule stays until the network next changes."
   refresh_window
   karchy-notification-send -g quick-install "$name removed" 2>/dev/null || true
@@ -710,6 +714,16 @@ user_setup() {
   # A coding agent installed just now sees the skills on its first run. Its
   # output goes to the log, so nothing is moved here (karchy-agent-skills).
   if [[ $(field "$app" '.category // empty') == ai ]]; then karchy-agent-skills --no-move >&2 || true; fi
+}
+
+# The user-level part of a removal: commands run as you once the app is gone
+# (`setup.runAfterRemove`: Proton-CachyOS lets go of Steam's default). Prints
+# what failed, one item per line.
+user_teardown() {
+  local app=$1 cmd
+  while read -r cmd; do
+    [[ -z $cmd ]] || bash -c "$cmd" >&2 || echo "running $cmd"
+  done < <(field "$app" '.setup.runAfterRemove[]? // empty')
 }
 
 # "Set up for me" for one installed app (D-204): what `status` lists under
@@ -822,6 +836,9 @@ apply() {
         app=$(entry "$id")
         problems=$(user_setup "$app" 2>>"$log" | paste -sd, - | sed 's/,/, /g')
         [[ -z $problems ]] || { state=failed rest="Installed, but $problems didn't work"; }
+      elif [[ $state == "done" && $verb == remove ]]; then
+        problems=$(user_teardown "$(entry "$id")" 2>>"$log" | paste -sd, - | sed 's/,/, /g')
+        [[ -z $problems ]] || { state=failed rest="Removed, but $problems didn't work"; }
       fi
       [[ $state == "done" || $state == failed ]] && final[$id]=1
       echo "$state $id${rest:+ $rest}"

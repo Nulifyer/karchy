@@ -51,6 +51,7 @@ tests/containers-command.sh        # karchy-containers volumes, stats, shell and
 bun tests/containers-model.js "$PWD"   # the Containers window's figures and volume lines
 tests/hw-nvidia-stale.sh           # karchy-hw-nvidia-stale from stand-in files: the loaded NVIDIA module against the libraries on disk; in CI
 tests/reminder.sh                  # karchy-reminder against stand-in systemd-run, systemctl and busctl: a reminder, its Snooze 5 min, a quiet snooze, one Snooze pressed twice, list and cancel; in CI
+python3 tests/steam-proton.py      # karchy-steam-proton in a temporary HOME: Proton-CachyOS made Steam's default before Steam's first start, over Valve's Proton but not over another tool the person chose, waited for while Steam runs, dropped after its removal; in CI
 KARCHY_PATH=$PWD bin/karchy commands --check   # every command has its metadata and file; in CI
 tools/busy-check             # busy is shown the one way (D-181): no turning or endless animation outside Ui/Spinner, no busy pointer, no loading glyph, `enabled` and `text` not bound to the run a control is busy for, a loading EmptyState with `busy`. On every push
 python3 tests/keybindings.py       # karchy-settings-keybindings: keys, layers, rules, the generated Lua; with lua installed, karchy's real Lua layer under a stand-in Hyprland
