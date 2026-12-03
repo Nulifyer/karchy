@@ -100,6 +100,7 @@ ColumnLayout {
       root.values = status.values || {}
       root.saved = status.saved || {}
       root.foreign = status.foreign || []
+      root.overrides = status.overrides || {}
       root.profile = String(status.profile || "")
       root.profiles = status.profiles || []
       root.battery = status.battery === true
@@ -141,6 +142,21 @@ ColumnLayout {
   }
 
   function isForeign(setting) { return root.foreign.indexOf(setting) !== -1 }
+
+  // The drop-ins that load after karchy's and decide an area (status'
+  // `overrides`), named in the warning about it.
+  property var overrides: ({})
+  function overrideFiles(area) { return (root.overrides || {})[area] || [] }
+  function overrideText(area, what, choices) {
+    var files = root.overrideFiles(area)
+    return (files.length === 1 ? files[0] : files.length > 1 ? files.join(" and ") : "A system configuration file")
+      + (files.length > 1 ? " control " : " controls ") + what + ", so " + choices + " may have no effect."
+  }
+  function overrideDetails(area, dir) {
+    return root.overrideFiles(area).length > 0
+      ? "They load after karchy's 60-karchy-settings.conf. Remove the setting there to choose here."
+      : "A file in " + dir + " that sorts after 60-karchy-settings.conf."
+  }
 
   function plural(n, unit) { return n + " " + unit + (n === 1 ? "" : "s") }
 
@@ -628,8 +644,8 @@ ColumnLayout {
 
     TableWarning {
       visible: root.hibernation && root.ready && (root.isForeign("hibernateAfter") || root.isForeign("hibernate.ac"))
-      text: "A system configuration file controls hibernation, so that choice may have no effect."
-      details: "A file in /etc/systemd/sleep.conf.d that sorts after 60-karchy-settings.conf."
+      text: root.overrideText("hibernation", "hibernation", "that choice")
+      details: root.overrideDetails("hibernation", "/etc/systemd/sleep.conf.d")
     }
 
     // What "Never" costs a laptop.
@@ -686,8 +702,8 @@ ColumnLayout {
     // Why a choice may do nothing; which file, for whoever goes looking.
     TableWarning {
       visible: root.lid && (root.isForeign("lid.battery") || root.isForeign("lid.ac") || root.isForeign("lid.docked"))
-      text: "A system configuration file controls the lid, so these choices may have no effect."
-      details: "A file in /etc/systemd/logind.conf.d that sorts after 60-karchy-settings.conf."
+      text: root.overrideText("lid", "the lid", "these choices")
+      details: root.overrideDetails("lid", "/etc/systemd/logind.conf.d")
     }
   }
 
@@ -767,8 +783,10 @@ ColumnLayout {
   InlineMessage {
     visible: root.battery && root.ready && (root.isForeign("criticalBattery.level") || root.isForeign("criticalBattery.action"))
     kind: "warning"
-    text: "A system configuration file controls the critical battery, so these choices may have no effect."
-    details: "A file in /etc/UPower/UPower.conf.d that sorts after 60-karchy-settings.conf, or UPower hasn't started again since the change."
+    text: root.overrideText("criticalBattery", "the critical battery", "these choices")
+    details: root.overrideFiles("criticalBattery").length > 0
+      ? root.overrideDetails("criticalBattery", "")
+      : "A file in /etc/UPower/UPower.conf.d that sorts after 60-karchy-settings.conf, or UPower hasn't started again since the change."
   }
 
   Outcome {

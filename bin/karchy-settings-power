@@ -561,7 +561,15 @@ status() {
 
   # Decided somewhere else: the value in effect is not the one recorded here,
   # nor karchy's default. A hand-written binding or drop-in does that.
+  # `overrides` names the drop-ins that load after karchy's and set the same
+  # keys, so the page can say which file decides.
   jq -n -c \
+    --argjson overrides "$(jq -n -c \
+      --arg lid "$(later_dropins systemd/logind.conf.d 'HandleLidSwitch(ExternalPower|Docked)?')" \
+      --arg hibernation "$(later_dropins systemd/sleep.conf.d 'HibernateDelaySec|HibernateOnACPower')" \
+      --arg critical "$(later_dropins UPower/UPower.conf.d 'PercentageAction|CriticalPowerAction|UsePercentageForPolicy')" \
+      'def files($s): $s | split("\n") | map(select(. != ""));
+       {lid: files($lid), hibernation: files($hibernation), criticalBattery: files($critical)}')" \
     --argjson battery "$(is has_battery)" \
     --argjson lid "$(is karchy-hw-laptop)" \
     --argjson hibernation "$(is karchy-hibernation-available)" \
@@ -585,8 +593,25 @@ status() {
                                             or ((.key | startswith("screensaver.")) and .value == $values[.key]))))
               + ($values | with_entries(select((.key | startswith("profile.")) and .value != "balanced")))),
       foreign: [$defaults | keys[] | select(($saved[.] // $defaults[.]) != $values[.])],
+      overrides: $overrides,
       source: $source, profile: $profile
     }'
+}
+
+# Drop-ins in <dir> (under /etc, /run, /usr/local/lib and /usr/lib, as
+# systemd and UPower read them) that sort after karchy's 60-karchy-settings.conf
+# and set one of the keys matched by <key regex>, one path per line.
+later_dropins() {
+  local dir=$1 keys=$2 root file name
+  for root in /etc /run /usr/local/lib /usr/lib; do
+    for file in "$root/$dir"/*.conf; do
+      [[ -f $file ]] || continue
+      name=${file##*/}
+      [[ $name > 60-karchy-settings.conf ]] || continue
+      grep -Eq "^[[:space:]]*($keys)[[:space:]]*=" "$file" 2>/dev/null && printf '%s\n' "$file"
+    done
+  done
+  return 0
 }
 
 # One idle time: written to shell.json for its power source, or taken out of

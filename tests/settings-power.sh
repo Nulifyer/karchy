@@ -580,6 +580,7 @@ power set hibernateAfter 60 >/dev/null
 is "with a delay: both lines" "$(grep -v '^#' $sleep_file | tr '\n' ' ')" "[Sleep] HibernateDelaySec=60min HibernateOnACPower=yes "
 printf '[Sleep]\nHibernateOnACPower=no\n' >/etc/systemd/sleep.conf.d/90-mine.conf
 is "a later drop-in decides: shown as it is, and named foreign" "$(field '[.values["hibernate.ac"], .foreign]')" '["never",["hibernate.ac"]]'
+is "a later drop-in decides: the file is named" "$(field '.overrides.hibernation')" '["/etc/systemd/sleep.conf.d/90-mine.conf"]'
 rm /etc/systemd/sleep.conf.d/90-mine.conf
 power set hibernate.ac never >/dev/null
 is "hibernate.ac never is karchy's default: only the delay is left" "$(grep -v '^#' $sleep_file | tr '\n' ' ')" "[Sleep] HibernateDelaySec=60min "
