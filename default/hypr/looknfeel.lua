@@ -19,6 +19,16 @@ hl.config({
     hover_icon_on_border = true,
     allow_tearing = false,
     layout = "dwindle",
+
+    -- A floating window dragged within 10 pixels of a screen edge or of
+    -- another window sticks to it, the gap a tile would have left between
+    -- them (D-274). Tiles are placed by their layout and don't stick.
+    snap = {
+      enabled = true,
+      window_gap = 10,
+      monitor_gap = 10,
+      respect_gaps = true,
+    },
   },
 
   decoration = {
