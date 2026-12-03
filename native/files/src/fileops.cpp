@@ -24,6 +24,7 @@
 #include <archive.h>
 #include <archive_entry.h>
 
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/statvfs.h>
 #include <unistd.h>
@@ -1301,6 +1302,22 @@ QVariantMap FileOps::space(const QString &location) const {
   out["free"] = double(s.f_bavail) * s.f_frsize;
   out["size"] = double(s.f_blocks) * s.f_frsize;
   return out;
+}
+
+int FileOps::settle(const QString &location) {
+  if (!Listing::isLocal(location)) return -1;
+  const auto table = mountTable();
+  const MountPoint *m = mountOf(table, location);
+  if (!m || networkFs(m->fstype)) return -1;
+  const QByteArray path = QFile::encodeName(location);
+  return later([path] {
+    const int fd = ::open(path.constData(), O_RDONLY | O_CLOEXEC);
+    if (fd >= 0) {
+      ::syncfs(fd);
+      ::close(fd);
+    }
+    return QVariantMap();
+  });
 }
 
 QVariantMap FileOps::volumeOf(const QString &location) const {

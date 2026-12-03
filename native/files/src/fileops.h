@@ -106,6 +106,11 @@ public:
   Q_INVOKABLE QVariantList templates() const;
   // Free and total bytes of the volume a location is on: { free, size } or {}.
   Q_INVOKABLE QVariantMap space(const QString &location) const;
+  // Writes what the filesystem under `location` holds in memory (syncfs) on
+  // a background thread, then answers with `answered(id, {})`: btrfs counts
+  // what a copy took only once it is written, so the free space read before
+  // that is the old figure. Local filesystems only; -1 for the others.
+  Q_INVOKABLE int settle(const QString &location);
   // The volume's own folder a location is on, when it isn't the system's:
   // { root, name } or {}.
   Q_INVOKABLE QVariantMap volumeOf(const QString &location) const;

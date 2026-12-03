@@ -75,12 +75,16 @@ Item {
   // hover, so the command bar fits.
   readonly property bool tight: window.width < Style.space(360)
   readonly property var volume: FileOps.volumeOf(location)
-  // The status line's free space: read again when a job ends, since a copy
-  // or a delete changes it where the folder stays the same. btrfs counts
-  // what was written or freed at its next commit, up to 30 s later, so the
-  // folder's filesystem is synced first (spaceSync) and then read.
-  property int spaceRevision: 0
-  readonly property var space: spaceRevision >= 0 && !atDrives && !atTrash ? FileOps.space(location) : ({})
+  // The status line's free space. Read again when the folder's contents
+  // change, and when a job ends (a copy or a delete anywhere can change it),
+  // once what the job wrote is on the disk: btrfs counts it only then.
+  property int spaceReads: 0
+  readonly property var space: { spaceReads; return atDrives || atTrash ? ({}) : FileOps.space(location) }
+  function readSpace() {
+    root.spaceReads++
+    const id = FileOps.settle(root.location)
+    if (id >= 0) root.whenAnswered(id, function() { root.spaceReads++ })
+  }
   readonly property var pins: Model.parseBookmarks(bookmarks.text())
   readonly property bool pinned: Model.pinIndex(pins, location) !== -1
   // A read-only drive or another person's folder can be looked in, not
@@ -706,10 +710,7 @@ Item {
       }
       if (touched.indexOf(root.location) !== -1 || touched.indexOf(folder.location) !== -1) folder.reload()
       drives.refresh()
-      if (!spaceSync.running && !root.atDrives && !root.atTrash) {
-        spaceSync.command = ["sync", "-f", root.location]
-        spaceSync.running = true
-      }
+      root.readSpace()
       // The window that ran the job asks whether the disk is now low
       // (karchy-disk-space); a failed copy may have filled it.
       if (info) Quickshell.execDetached(["karchy-disk-space", "check"])
@@ -728,11 +729,6 @@ Item {
         : count > 0 ? info.verb + " " + what + where : info.verb,
         counted && result.undoable)
     }
-  }
-
-  Process {
-    id: spaceSync
-    onExited: root.spaceRevision++
   }
 
   function toast(text, undo) {
@@ -761,6 +757,7 @@ Item {
         } else if (fresh) { root.reveal = ""; root.revealMore = [] }
       } else if (fresh) view.setCurrent(0, "")
     }
+    onCountChanged: root.spaceReads++
     onStatusChanged: {
       if (status === FolderModel.NeedsMount && !root.connecting) {
         root.connecting = true

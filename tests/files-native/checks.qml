@@ -162,6 +162,13 @@ Item {
           next()
         })
       },
+      // A job's free space is read after settle: it answers, off this thread,
+      // and the free space read then is a figure.
+      function() {
+        const id = FileOps.settle(t + "/X")
+        check("settle returns an id", id > 0)
+        when(id, function() { const s = FileOps.space(t + "/X"); check("free space after settle", s.free > 0 && s.size >= s.free); next() })
+      },
       // Properties: read and chmod, answered later.
       function() {
         const id = FileInfo.read(t + "/X/notes.txt")
