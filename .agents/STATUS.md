@@ -513,6 +513,8 @@ The 2026-12-02 flow review and design audit (D-253): the fixes and the seven app
 
 Flow review, the owner's second answers (D-261), 2026-12-03: the bar's layout indicator, Secure Boot set up from Settings (D-262), a theme installed from Settings (D-263), SSH & Git's Delete key (D-264), Containers' shell, volumes, CPU and memory (D-265), Downloads newest first (D-266) and reminder Snooze (D-267) are merged and pushed. Open: the owner's answers in `.agents/work/ui-review-2026-12-02.md` › Questions for the owner; Secure Boot on real firmware.
 
+Flow review, the owner's third answers (D-268), 2026-12-03: the lock screen keeps "Unlock to use the power menu", a busy button without an icon keeps the spinner alone, and Settings › Security has Firmware settings › Restart… (`karchy-system firmware-setup`, D-269), in no menu. Verified in a VM against OVMF. Not verified: real firmware.
+
 ## In progress
 
 Phase 2, Settings window and display control (D-56). Owner: coordinating agent.
