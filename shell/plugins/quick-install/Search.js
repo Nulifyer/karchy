@@ -325,8 +325,9 @@ function escapeHtml(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
-// The name as StyledText with the matched letters underlined in `color`.
-function highlighted(name, positions, color) {
+// The name as StyledText with the matched letters in bold, as a search box's
+// suggestions show them (an underline in the accent read as a link).
+function highlighted(name, positions) {
   var text = String(name || "")
   if (!positions || positions.length === 0) return escapeHtml(text)
   var marked = {}
@@ -334,11 +335,11 @@ function highlighted(name, positions, color) {
   var out = ""
   var open = false
   for (var j = 0; j < text.length; j++) {
-    if (marked[j] && !open) { out += "<u><font color=\"" + color + "\">"; open = true }
-    if (!marked[j] && open) { out += "</font></u>"; open = false }
+    if (marked[j] && !open) { out += "<b>"; open = true }
+    if (!marked[j] && open) { out += "</b>"; open = false }
     out += escapeHtml(text.charAt(j))
   }
-  if (open) out += "</font></u>"
+  if (open) out += "</b>"
   return out
 }
 

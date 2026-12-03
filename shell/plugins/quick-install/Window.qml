@@ -1355,11 +1355,13 @@ Item {
               anchors.verticalCenter: parent.verticalCenter
               width: Math.min(implicitWidth, parent.width - (tags.visible ? tags.width + Style.spacing.md : 0))
               textFormat: Text.StyledText
-              text: Search.highlighted(row.app.name, row.modelData.positions, Commons.Color.focus)
+              text: Search.highlighted(row.app.name, row.modelData.positions)
               color: Commons.Color.foreground
               font.family: Style.font.family
               font.pixelSize: Style.font.subtitle
-              font.bold: true
+              // A search result's name is plain with its matched letters in
+              // bold, as search suggestions show them.
+              font.bold: !root.searching
               elide: Text.ElideRight
               // In a narrow window the focused row shows all of a long name.
               wrapMode: root.narrow && row.current ? Text.Wrap : Text.NoWrap

@@ -175,7 +175,7 @@ check("matched letters are the ones highlighted", () => {
   assert.deepEqual(Search.match(firefox, "fire").positions, [0, 1, 2, 3])
   const kpx = apps.find((a) => a.id === "keepassxc")
   assert.deepEqual(Search.match(kpx, "kpx").positions, [0, 3, 7])
-  assert.equal(Search.highlighted("A<b", [0], "#fff"), '<u><font color="#fff">A</font></u>&lt;b')
+  assert.equal(Search.highlighted("A<b", [0]), '<b>A</b>&lt;b')
 })
 
 check("no match is no result", () => {
