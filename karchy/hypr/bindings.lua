@@ -45,10 +45,35 @@ o.bind("SUPER + T", "Toggle window floating/tiling", toggle_floating)
 o.bind("SUPER + M", "Minimize all windows", "karchy-hyprland-window-minimize --all")
 o.bind("SUPER + SHIFT + M", "Restore minimized windows", "karchy-hyprland-window-restore --all")
 o.bind("SUPER + F", "Full screen", hl.dsp.window.fullscreen({ mode = "fullscreen" }))
-o.bind("SUPER + code:20", "Make window narrower", hl.dsp.window.resize({ x = -100, y = 0, relative = true }))
-o.bind("SUPER + code:21", "Make window wider", hl.dsp.window.resize({ x = 100, y = 0, relative = true }))
-o.bind("SUPER + SHIFT + code:20", "Make window shorter", hl.dsp.window.resize({ x = 0, y = -100, relative = true }))
-o.bind("SUPER + SHIFT + code:21", "Make window taller", hl.dsp.window.resize({ x = 0, y = 100, relative = true }))
+-- Narrower makes the window narrower wherever it sits. A tiled window against
+-- the right (or bottom) edge is resized by moving the split on its other side,
+-- which Hyprland moves the same way for either sign: there the sign turns.
+local function resize_by(dx, dy)
+  local function resize()
+    local x, y = dx, dy
+    local window = hl.get_active_window()
+    if window and not window.floating and window.at and window.size then
+      local area = require("default.hypr.workspace-modes").work_area(window.monitor)
+      if area then
+        -- Within the outer gap of an edge (gaps are far under 48 px).
+        local edge = 48
+        local right = area.x + area.w - (window.at.x + window.size.x) <= edge
+        local left = window.at.x - area.x <= edge
+        local bottom = area.y + area.h - (window.at.y + window.size.y) <= edge
+        local top = window.at.y - area.y <= edge
+        if right and not left then x = -x end
+        if bottom and not top then y = -y end
+      end
+    end
+    hl.dispatch(hl.dsp.window.resize({ x = x, y = y, relative = true }))
+  end
+  o.bind_expressions[resize] = "hl.dsp.window.resize({ x = " .. dx .. ", y = " .. dy .. ", relative = true })"
+  return resize
+end
+o.bind("SUPER + code:20", "Make window narrower", resize_by(-100, 0))
+o.bind("SUPER + code:21", "Make window wider", resize_by(100, 0))
+o.bind("SUPER + SHIFT + code:20", "Make window shorter", resize_by(0, -100))
+o.bind("SUPER + SHIFT + code:21", "Make window taller", resize_by(0, 100))
 o.bind("SUPER + mouse:272", "Move window", hl.dsp.window.drag(), { mouse = true })
 o.bind("SUPER + mouse:273", "Resize window", hl.dsp.window.resize(), { mouse = true })
 -- Alt+Tab goes to the window used before this one, and further back while Alt
