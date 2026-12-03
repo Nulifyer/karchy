@@ -40,8 +40,10 @@ Item {
   property var host: null
   property bool opened: true
   // The window used last: it answers the questions no one window asked (a
-  // copy's name conflict, a drive's password).
+  // drive's password; a job's goes to the window that started it).
   readonly property bool isActive: root.host !== null && root.host.activeWindow === root
+  // Whether a job's question opens here (Window.qml › askerOf).
+  function asksFor(jobId) { return root.host !== null ? root.host.askerOf(jobId) === root : true }
   readonly property bool windowActive: frame.Window.active
   onWindowActiveChanged: if (root.windowActive && root.host) root.host.activeWindow = root
 
@@ -1560,7 +1562,7 @@ Item {
       anchors.fill: parent
       readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" && j.question.kind !== "password" })[0] || null
       readonly property var q: job ? job.question : ({})
-      opened: job !== null && root.opened && root.isActive
+      opened: job !== null && root.opened && root.asksFor(job.id)
       title: "Replace or skip files"
       message: q.name ? "“" + q.folder + "” already has " + (q.existing && q.existing.isDir ? "a folder" : "a file") + " named “" + q.name + "”." : ""
       onEscaped: if (job) FileOps.resolve(job.id, "skip", forAll.checked)
@@ -1591,7 +1593,7 @@ Item {
       anchors.fill: parent
       readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" && j.question.kind === "password" })[0] || null
       readonly property var q: job ? job.question : ({})
-      opened: job !== null && root.opened && root.isActive
+      opened: job !== null && root.opened && root.asksFor(job.id)
       initialFocus: archivePassword
       title: "Password needed"
       message: "“" + (q.name || "") + "” is password protected. Enter its password to extract it."

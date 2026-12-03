@@ -22,7 +22,7 @@ Item {
   property bool opened: false
   property var windows: []
   // The window used last: it takes `reuse` opens, and the questions that
-  // belong to no window (a copy's name conflict).
+  // belong to no window (askerOf).
   property var activeWindow: null
   // The shell brings the plugin's window forward by this title when it is
   // asked for while open. A window just made isn't on screen yet, and an
@@ -103,6 +103,18 @@ Item {
   }
 
   // A window is connecting to a share: its password question is its own.
+  // The window that asks a job's question (a name already taken, an
+  // archive's password): the one that started the job while it is open;
+  // else the window used last, though not another app's Open or Save
+  // dialog while a Files window is open.
+  function askerOf(jobId) {
+    const starter = root.windows.filter(function(w) { return w.started[jobId] !== undefined })[0]
+    if (starter) return starter
+    if (root.activeWindow && !root.activeWindow.picking) return root.activeWindow
+    const own = root.windows.filter(function(w) { return !w.picking })
+    return own.length ? own[own.length - 1] : root.activeWindow
+  }
+
   function anyConnecting() {
     return root.windows.some(function(w) { return w.connecting })
   }
