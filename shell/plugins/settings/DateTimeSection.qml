@@ -113,10 +113,15 @@ ColumnLayout {
 
   Process {
     id: zonesProc
-    command: ["karchy-settings-datetime", "timezones"]
+    command: ["karchy-settings-datetime", "timezones", "--details"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: root.timezones = text.split("\n").filter(function(zone) { return zone !== "" })
+      // Each zone as Windows lists one, its offset first, and its country
+      // beside it, so a search finds a city, a country or an offset.
+      onStreamFinished: root.timezones = text.split("\n").filter(function(line) { return line !== "" }).map(function(line) {
+        var f = line.split("\t")
+        return { value: f[0], label: (f[1] ? "(UTC" + f[1] + ") " : "") + f[0].replace(/_/g, " "), description: f[2] || "" }
+      })
     }
   }
 

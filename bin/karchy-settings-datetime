@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Read and change the time zone, automatic time zone, automatic time and the bar clock's format (Settings › Date & time)
-# karchy:args=status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format>
+# karchy:args=status | timezones [--details] | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format>
 # karchy:hidden=true
 
 # No terminal and no sudo: the system changes go to systemd over D-Bus with
@@ -19,7 +19,9 @@
 #                      time server last answered, in seconds since 1970; 0
 #                      for never), and clock (the bar clock's format, and
 #                      whether the bar is vertical)
-#   timezones          every timezone name, one per line
+#   timezones          every timezone name, one per line; --details adds its
+#                      UTC offset now and its country, tab-separated
+#                      ("America/New_York<TAB>-05:00<TAB>United States")
 #   timezone <name>    set the timezone; the Wi-Fi country follows it.
 #                      Refused while the time zone is set automatically
 #   auto-timezone on|off
@@ -111,8 +113,39 @@ case "${1:-}" in
     status
     ;;
   timezones)
-    (( $# == 1 )) || usage
-    timedatectl list-timezones
+    if [[ ${2:-} == --details ]]; then
+      (( $# == 2 )) || usage
+      # The country from tzdata's own tables (zone.tab names one per zone),
+      # the offset as it is today, daylight saving included.
+      timedatectl list-timezones | python3 -c '
+import sys, datetime, zoneinfo
+base = "/usr/share/zoneinfo/"
+def table(name, key, value):
+    out = {}
+    try:
+        for line in open(base + name, encoding="utf-8"):
+            if line.startswith("#") or not line.strip():
+                continue
+            fields = line.rstrip("\n").split("\t")
+            out.setdefault(fields[key], fields[value])
+    except OSError:
+        pass
+    return out
+countries = table("iso3166.tab", 0, 1)
+zones = table("zone.tab", 2, 0)
+now = datetime.datetime.now(datetime.timezone.utc)
+for name in sys.stdin.read().split():
+    try:
+        offset = now.astimezone(zoneinfo.ZoneInfo(name)).strftime("%z")
+        offset = offset[:3] + ":" + offset[3:]
+    except Exception:
+        offset = ""
+    print(name, offset, countries.get(zones.get(name, ""), ""), sep="\t")
+'
+    else
+      (( $# == 1 )) || usage
+      timedatectl list-timezones
+    fi
     ;;
   timezone)
     (( $# == 2 )) || usage
