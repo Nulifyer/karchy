@@ -127,13 +127,13 @@ karchy can set up Secure Boot with its own keys. Microsoft's keys are enrolled b
 
 **After the install:**
 
-1. Put the firmware in Setup Mode, as above, and start karchy.
-2. Run `karchy secureboot setup` in a terminal. It asks for your password and does the rest.
-3. Restart. If `sbctl status` still shows Secure Boot off, turn it on in the firmware settings.
+1. Put the firmware in Setup Mode, as above, and start karchy. **Settings › Security** then shows Secure Boot with **Set up…**.
+2. Press **Set up…**, or run `karchy secureboot setup` in a terminal. It asks for your password and does the rest.
+3. Restart: the page shows **Restart** until you do. If Secure Boot is still off after the restart, turn it on in the firmware settings.
 
-Outside Setup Mode the command changes nothing and says how to get there. If a step fails, the computer boots as before and you can run the command again.
+Outside Setup Mode the page has no Set up button and the command changes nothing and says how to get there. If a step fails, the computer boots as before and you can set it up again.
 
-If a firmware update clears the keys, the computer still boots, without Secure Boot. A notification at sign-in offers to enroll the keys again.
+If a firmware update clears the keys, the computer still boots, without Secure Boot. A notification at sign-in offers to enroll the keys again, and **Settings › Security** shows **Enroll keys…** until they are back.
 
 ### Laptops and NVIDIA
 

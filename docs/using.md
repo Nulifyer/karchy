@@ -54,6 +54,8 @@ Its pages:
 - Users, Security, SSH & Git
 - About
 
+**Settings › Security** shows whether Secure Boot is on. With the firmware in Setup Mode it offers **Set up…**, which turns it on with karchy's own keys after a restart, and after a firmware update cleared the keys, **Enroll keys…** puts them back. [Secure Boot](installing.md#secure-boot) explains Setup Mode.
+
 When the disk runs low on space, a notification says how much is left, and again when it is almost full. **Storage settings** on it opens Settings › Storage, where **Clean up** frees the package cache, temporary files, the Trash and packages nothing needs.
 
 The bar has quick panels for the things you change often: sound, network, Bluetooth, brightness and power. Click an icon to open its panel. A click on the microphone mutes or unmutes it, and a middle click opens the sound panel, which has the microphone's level and device. The arrow beside the tray opens a drawer with more, the clipboard among them.

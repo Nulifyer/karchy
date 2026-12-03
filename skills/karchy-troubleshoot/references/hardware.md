@@ -66,7 +66,7 @@ df -h; sudo btrfs filesystem usage /
 
 - `fwupdmgr get-devices` and `fwupdmgr get-updates` only read. `karchy-update-firmware` installs firmware updates with fwupd: a system-level change that needs the user's OK and mains power.
 - `bootctl status` shows whether Secure Boot is on and whether the firmware is in Setup Mode. `sbctl status` works only after `karchy-secureboot setup` installed sbctl.
-- `karchy-secureboot check` runs at sign-in and prints nothing. On a machine where Secure Boot was set up, it sends a notification when a firmware update or reset cleared the keys, or when Secure Boot is off. `karchy-secureboot setup` and `enroll` change firmware keys: large changes.
+- `karchy-secureboot check` runs at sign-in and prints nothing. On a machine where Secure Boot was set up, it sends a notification when a firmware update or reset cleared the keys, or when Secure Boot is off. `karchy-secureboot setup` and `enroll` change firmware keys: large changes. Settings › Security runs them (Set up…, Enroll keys…) only in the states where they can work. `karchy-secureboot status` prints `restart` while enrolled keys wait for a restart.
 
 ## Load
 

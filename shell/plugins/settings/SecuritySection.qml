@@ -116,6 +116,8 @@ ColumnLayout {
     property string label: ""
     property string value: ""
     property string info: ""
+    // What the row's action does, on a line under it while it applies.
+    property string note: ""
     default property alias actions: valueRow.actions
     Layout.fillWidth: true
     columns: root.wide ? 2 : 1
@@ -129,6 +131,8 @@ ColumnLayout {
       info: row.info
       subject: row.label
     }
+    Item { visible: root.wide && row.note !== ""; implicitWidth: 1 }
+    FieldNote { visible: row.note !== ""; hint: row.note }
   }
 
   PageHeader {
@@ -217,8 +221,12 @@ ColumnLayout {
     }
   }
 
-  // Secure Boot (D-31): whether the firmware checks what starts, in a word,
-  // with what to do behind the (i).
+  // Secure Boot (D-31): whether the firmware checks what starts, in a word.
+  // Where karchy can act it offers the one step that works from here (set it
+  // up from Setup Mode, enroll the keys again after a firmware reset, restart
+  // once they are in), with what that step does on a line under the row,
+  // since it changes the firmware. Off outside Setup Mode has nothing that
+  // works from here: what to do in the firmware is behind the (i).
   Section {
     visible: root.secureBoot !== ""
     title: "Startup"
@@ -228,16 +236,46 @@ ColumnLayout {
       value: root.secureBoot === "on" ? "On"
         : root.secureBoot === "unsupported" ? "Not available"
         : root.secureBoot === "cleared" ? "Off, keys cleared"
+        : root.secureBoot === "restart" ? "Restart needed"
         : "Off"
       info: root.secureBoot === "on"
           ? "The firmware starts only a bootloader signed with this computer's keys."
-        : root.secureBoot === "cleared"
-          ? "A firmware update or reset removed karchy's keys. Enroll them again: karchy secureboot enroll."
-        : root.secureBoot === "ready"
-          ? "The firmware is in Setup Mode, ready for karchy's keys. Set it up: karchy secureboot setup."
+        : root.secureBoot === "restart"
+          ? "If Secure Boot is still off after the restart, turn it on in the firmware settings."
         : root.secureBoot === "unsupported"
           ? "This computer didn't start in UEFI mode, which Secure Boot needs."
-        : "Turn it on in the firmware settings. To set it up with karchy's keys, clear the firmware's keys there first, then run karchy secureboot setup."
+        : root.secureBoot === "off"
+          ? "Turn it on in the firmware settings. To use karchy's own keys, erase the Secure Boot keys there first (Setup Mode). Set up appears here after the next start."
+        : ""
+      note: root.secureBoot === "ready"
+          ? "Creates keys for this computer and enrolls them with Microsoft's, which Windows and some hardware need. Secure Boot turns on after a restart."
+        : root.secureBoot === "cleared"
+          ? "A firmware update or reset removed karchy's keys. Enrolling them again turns Secure Boot back on after a restart."
+        : ""
+      Button {
+        visible: root.secureBoot === "ready"
+        focusable: true
+        bordered: true
+        text: "Set up…"
+        accessibleName: "Set up Secure Boot"
+        onClicked: root.inTerminal("karchy-secureboot setup")
+      }
+      Button {
+        visible: root.secureBoot === "cleared"
+        focusable: true
+        bordered: true
+        text: "Enroll keys…"
+        accessibleName: "Enroll karchy's Secure Boot keys again"
+        onClicked: root.inTerminal("karchy-secureboot enroll")
+      }
+      Button {
+        visible: root.secureBoot === "restart"
+        focusable: true
+        bordered: true
+        text: "Restart"
+        accessibleName: "Restart to turn Secure Boot on"
+        onClicked: Quickshell.execDetached(["karchy-system", "reboot"])
+      }
     }
   }
 

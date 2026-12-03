@@ -12,8 +12,9 @@
 #
 # status  one word, read without root (Settings › Security): on; off; cleared
 #         (karchy set it up and the firmware is back in Setup Mode); ready
-#         (Setup Mode, never set up: `setup` can turn it on); unsupported (the
-#         system didn't start in UEFI mode).
+#         (Setup Mode, never set up: `setup` can turn it on); restart (keys
+#         enrolled since this boot: Secure Boot starts with the next one);
+#         unsupported (the system didn't start in UEFI mode).
 # check   at sign-in: if the firmware is back in Setup Mode (a firmware update or
 #         reset cleared the keys), offer to enroll karchy's keys again; if
 #         Secure Boot is off otherwise, say how to turn it on.
@@ -27,6 +28,9 @@
 #         Firmware resets often clear only the platform key, and the kernel
 #         marks the key variables that remain immutable, so that flag is
 #         lifted first.
+#
+# setup and enroll ask for the password before they change anything. Ctrl+C
+# there is a cancel (exit 130), so Settings' terminal closes.
 
 set -eEuo pipefail
 
@@ -34,6 +38,9 @@ EFIVARS=/sys/firmware/efi/efivars
 EFI_GLOBAL=8be4df61-93ca-11d2-aa0d-00e098032b8c
 SETUP_MODE=$EFIVARS/SetupMode-$EFI_GLOBAL
 LIMINE_DEFAULTS=/etc/default/limine
+# Written when keys are enrolled, gone at the next boot: until then the
+# firmware has the keys and Secure Boot is still off, waiting for a restart.
+ENROLLED=/run/karchy/secureboot-enrolled
 INSTALL_CONF=/etc/karchy/install.conf
 # Both copies of Limine: the one the firmware's boot entry names and the
 # fallback path it uses when that entry is gone.
@@ -41,6 +48,11 @@ LIMINE_BINARIES=(/boot/EFI/limine/limine_x64.efi /boot/EFI/BOOT/BOOTX64.EFI)
 
 as_root() {
   if ((EUID == 0)); then "$@"; else sudo "$@"; fi
+}
+
+# The password first, before anything changes: a cancel there is exit 130.
+ask_password() {
+  ((EUID == 0)) || sudo -v || exit 130
 }
 
 in_setup_mode() {
@@ -65,6 +77,7 @@ karchy_keys_enrolled() {
 
 enroll() {
   in_setup_mode || { echo "The firmware is not in Setup Mode, so keys can't be enrolled. Clear the Secure Boot keys in the firmware settings first." >&2; exit 1; }
+  ask_password
   local var conf builtin=()
   for var in "$EFIVARS"/{PK,KEK,db,dbx}-*; do
     [[ -e $var ]] && as_root chattr -i "$var"
@@ -91,6 +104,8 @@ enroll() {
     builtin=(--firmware-builtin)
   fi
   as_root sbctl enroll-keys --microsoft "${builtin[@]}"
+  # Only what Settings shows hangs on the mark: the keys are in.
+  { as_root install -d -m 0755 "${ENROLLED%/*}" && as_root touch "$ENROLLED"; } || true
 }
 
 # A setup step failed. The keys are enrolled last, and until they are the
@@ -101,7 +116,17 @@ setup_failed() {
   echo >&2
   echo "Secure Boot was not set up: $SETUP_STEP." >&2
   if in_setup_mode; then
-    echo "No keys are enrolled, so the computer boots as before. Fix what the lines above show, then run this again: karchy secureboot setup" >&2
+    echo "No keys are enrolled, so the computer boots as before. Fix what the lines above show, then set it up again: Set up in Settings › Security, or karchy secureboot setup" >&2
+  fi
+  exit 1
+}
+
+enroll_failed() {
+  trap - ERR
+  echo >&2
+  echo "The keys were not enrolled." >&2
+  if in_setup_mode; then
+    echo "The firmware checks nothing until they are, so the computer boots as before. Fix what the lines above show, then enroll them again: Enroll keys in Settings › Security, or karchy secureboot enroll" >&2
   fi
   exit 1
 }
@@ -134,6 +159,7 @@ EOF
     exit 1
   fi
 
+  ask_password
   # Any command that fails from here on stops the setup with SETUP_STEP's words.
   trap setup_failed ERR
   echo "Setting up Secure Boot with karchy's own keys."
@@ -192,7 +218,7 @@ EOF
   trap - ERR
   echo
   echo "Secure Boot is set up. Restart to use it."
-  echo "If \`sbctl status\` still shows Secure Boot off after the restart, turn it on in the firmware settings."
+  echo "If Secure Boot is still off after the restart, turn it on in the firmware settings."
 }
 
 case "${1:-}" in
@@ -215,6 +241,7 @@ case "${1:-}" in
   status)
     if [[ ! -d $EFIVARS ]]; then echo unsupported
     elif secure_boot_on; then echo on
+    elif [[ -e $ENROLLED ]] && ! in_setup_mode; then echo restart
     elif in_setup_mode && grep -qx 'KARCHY_SECUREBOOT=yes' "$INSTALL_CONF" 2>/dev/null; then echo cleared
     elif in_setup_mode; then echo ready
     else echo off
@@ -222,8 +249,10 @@ case "${1:-}" in
     ;;
   setup) setup ;;
   enroll)
+    trap enroll_failed ERR
     enroll
-    echo "Done. If Secure Boot is still off, turn it on in the firmware settings."
+    trap - ERR
+    echo "Done. Restart to turn Secure Boot on. If it is still off after the restart, turn it on in the firmware settings."
     ;;
   *) sed -n 's/^# karchy:args=/Usage: karchy-secureboot /p' "$0" >&2; exit 1 ;;
 esac
