@@ -692,7 +692,7 @@ Item {
             subtitle: {
               if (!root.plan || !root.plan.release.available) return ""
               var pair = Model.versionPair(root.plan.release.installed, root.plan.release.available)
-              return pair.old + " → " + pair.next
+              return pair.old + " to " + pair.next
             }
             trailing: Button {
               focusable: true
