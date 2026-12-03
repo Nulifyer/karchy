@@ -222,7 +222,9 @@ accent           = "{{ accent }}"
 
 [lock]
 # Lock screen password input. background/background-alpha control the
-# centered input field card; border/border-active/border-error cycle
+# centered input field card; the shell makes it more opaque where the text
+# needs that to read at 4.5:1 over any wallpaper, and holds placeholder and
+# text-error to 4.5:1 on it. border/border-active/border-error cycle
 # through idle, typing/authenticating, and wrong-password states.
 # border-alpha applies to all three border states (they are mutually
 # exclusive in time).

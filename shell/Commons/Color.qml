@@ -350,11 +350,45 @@ QtObject {
     property color accent: root.pick("polkit.accent", root.accent)
     property color scrim: root.composed("polkit.scrim", "polkit.scrim-alpha", root.background, 0.5)
   }
+  // The lock's field stands over the blurred wallpaper, which can be
+  // anything from white to black. Its background is the theme's, made only
+  // as much more opaque as it takes for the text to read at 4.5:1 over
+  // either, and the placeholder and the error are held to 4.5:1 on both.
+  // A little over textContrast: the field is two colors rounded, not one.
+  readonly property real lockContrast: textContrast + 0.1
+  function solid(c) { c = asColor(c); return Qt.rgba(c.r, c.g, c.b, 1) }
+  function fieldAlpha(text, base, least) {
+    function worst(a) {
+      return Math.min(Util.contrast(text, Util.mix(base, "white", a)), Util.contrast(text, Util.mix(base, "black", a)))
+    }
+    if (worst(least) >= lockContrast) return least
+    if (worst(1) < lockContrast) return 1
+    var lo = least, hi = 1
+    for (var i = 0; i < 10; i++) {
+      var m = (lo + hi) / 2
+      if (worst(m) >= lockContrast) hi = m
+      else lo = m
+    }
+    return hi
+  }
+
   readonly property QtObject lock: QtObject {
-    property color background: root.composed("lock.background", "lock.background-alpha", root.background, 0.8)
+    readonly property color _base: root.composed("lock.background", "lock.background-alpha", root.background, 0.8)
+    readonly property color _solid: root.solid(_base)
+    readonly property real _alpha: root.fieldAlpha(root.solid(text), _solid, _base.a)
+    readonly property color _overLight: Util.mix(_solid, "white", _alpha)
+    readonly property color _overDark: Util.mix(_solid, "black", _alpha)
+    readonly property color _placeholder: root.shellValues["lock.placeholder"]
+      ? root.flatColor(root.shellValues["lock.placeholder"], Util.mix(root.foreground, root.background, 0.66))
+      : Util.mix(root.foreground, root.background, 0.66)
+    property color background: Util.alpha(_solid, _alpha)
     property color text: root.pick("lock.text", root.foreground)
-    property color placeholder: root.shellValues["lock.placeholder"] ? root.flatColor(root.shellValues["lock.placeholder"], Util.alpha(root.foreground, 0.66)) : Util.alpha(root.foreground, 0.66)
-    property color textError: root.flatColor(root.pick("lock.text-error", "error"), root.status.error)
+    property color placeholder: root.ensureContrastToward(
+      root.ensureContrastToward(root.solid(_placeholder), root.solid(text), _overLight, root.lockContrast),
+      root.solid(text), _overDark, root.lockContrast)
+    property color textError: root.ensureContrastLightness(
+      root.asColor(root.flatColor(root.pick("lock.text-error", "error"), root.status.error)),
+      [_overLight, _overDark], root.lockContrast)
     property color border: root.composed("lock.border", "lock.border-alpha", root.foreground, 1.0)
     property color borderActive: root.composed("lock.border-active", "lock.border-alpha", root.accent, 1.0)
     property color borderError: root.composed("lock.border-error", "lock.border-alpha", root.status.error, 1.0)
