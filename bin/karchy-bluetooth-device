@@ -5,6 +5,8 @@
 # karchy:args=[pair|connect|disconnect|forget] <address>
 # karchy:examples=karchy bluetooth device connect 00:11:22:33:44:55
 
+# connect exits 2 with one sentence on stderr when the device didn't connect.
+
 set -e
 
 usage() {
@@ -25,10 +27,6 @@ power_on() {
   karchy-bluetooth-power on || true
 }
 
-trust_device() {
-  bluetoothctl trust "$address" >/dev/null 2>&1 || true
-}
-
 case "$action" in
   pair)
     power_on
@@ -38,9 +36,13 @@ case "$action" in
     exec karchy-bluetooth-pair "$address"
     ;;
   connect)
+    # Not trusted again here: trust is the device's "Connect automatically",
+    # the person's choice, which pairing sets once.
     power_on
-    trust_device
-    timeout 20s bluetoothctl connect "$address" >/dev/null 2>&1 || true
+    if ! timeout 20s bluetoothctl connect "$address" >/dev/null 2>&1; then
+      echo "Didn't connect. Check that it's on and in range." >&2
+      exit 2
+    fi
     ;;
   disconnect)
     timeout 10s bluetoothctl disconnect "$address" >/dev/null 2>&1 || true

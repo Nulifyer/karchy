@@ -169,8 +169,30 @@ Singleton {
 
   function connectDevice(device) {
     if (!device || device.connected) return
-    if (device.paired || device.bonded || device.trusted) runDeviceAction(device, "connect", "connecting")
-    else startPairing(device)
+    if (!(device.paired || device.bonded || device.trusted)) { startPairing(device); return }
+    setPendingAction(device.address, "connecting")
+    if (pairFailureAddress === device.address) { pairFailureAddress = ""; pairFailureText = "" }
+    connectRun.createObject(root, { address: device.address })
+  }
+
+  // A connect that failed says so on the device's row, as a failed pairing
+  // does, instead of the row going quietly back to "Not connected".
+  Component {
+    id: connectRun
+    Process {
+      property string address: ""
+      command: root.deviceCommand("connect", address)
+      running: true
+      onExited: function(code) {
+        if (code !== 0) {
+          root.setPendingAction(address, "")
+          root.pairFailureAddress = address
+          root.pairFailureText = I18n.t("bluetooth.connectFailed", "Didn't connect: is it on and in range?")
+          pairFailureClear.restart()
+        }
+        destroy()
+      }
+    }
   }
 
   function disconnectDevice(device) {

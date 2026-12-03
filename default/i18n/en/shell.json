@@ -158,6 +158,7 @@
   "bluetooth.pairFailed": "Pairing failed",
   "bluetooth.pairFailedBusy": "Bluetooth is busy, try again",
   "bluetooth.pairFailedConnect": "Paired, but it did not connect",
+  "bluetooth.connectFailed": "Didn't connect: is it on and in range?",
   "bluetooth.pairFailedRejected": "Wrong code, or the device refused",
   "bluetooth.pairFailedTimeout": "Pairing timed out",
   "bluetooth.pairFailedUnreachable": "No answer: is it on and in pairing mode?",
