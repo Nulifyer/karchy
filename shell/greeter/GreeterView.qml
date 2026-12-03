@@ -12,7 +12,8 @@ import qs.Ui
 //
 // Keyboard: typing goes to the password; Enter signs in; Up and Down pick
 // another person when there are several (the buttons beside the name point
-// the same way); Tab walks to the power buttons and back. A power button
+// the same way); Tab walks to the power buttons and back; the power key is
+// Shut down. A power button
 // pressed while someone else is signed in asks in their place, naming them:
 // "… anyway" or Cancel (Esc). While a password is
 // being tried the box still takes typing, so a retry begun before "Wrong
@@ -104,6 +105,14 @@ Item {
   // it goes to the field, and so does the keyboard. Otherwise a password
   // typed blind after a stray Tab is lost, and its Enter presses Restart.
   Keys.onPressed: function(event) {
+    // The power key shuts down, as logind would with nobody signed in
+    // (karchy has logind ignore the key for the desktop's power menu), and
+    // asks first as the Shut down button does.
+    if (event.key === Qt.Key_PowerOff) {
+      event.accepted = true
+      if (!root.leaving) root.powerRequested("poweroff")
+      return
+    }
     if (root.leaving || event.text.length !== 1 || event.text < " " || event.text === " " || event.text === "\x7f") return
     if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return
     Commons.CapsLock.observe(event)

@@ -61,7 +61,7 @@ karchy vm status <name> [--json]
 
 - The disk boots first. While the disk is empty, the firmware falls through to the ISO saved in `vm.conf`. `start --iso <file>` boots that ISO first, for one boot only.
 - A VM runs headless and keeps running when its window closes, when the shell restarts and after `open` exits. Closing `spicy` does not stop it.
-- `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command fails. Only then consider `kill`, with the user's agreement.
+- `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command fails. A karchy guest shuts down from its login screen; signed in, the power button opens its power menu, so it stays up. Only then consider `kill`, with the user's agreement.
 - `start` fails with QEMU's own message when a setting is wrong, for example a missing ISO or more memory than the host has.
 - Use `--json` output when you need state. The `state` field is `running`, `starting`, `stopping` or `stopped`.
 - `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` opens the desktop's Open dialog (Files, D-207) and prints the path. Both need the desktop session.

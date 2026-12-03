@@ -495,6 +495,21 @@ Item {
     if (!blankProcess.running) blankProcess.running = true
   }
 
+  // The power key pressed while locked (shell.qml): the power menu can't
+  // open over the lock, so the lock says so for a few seconds.
+  property bool powerMenuNotice: false
+  function showPowerMenuNotice() {
+    runWake()
+    powerMenuNotice = true
+    powerMenuNoticeTimer.restart()
+  }
+
+  Timer {
+    id: powerMenuNoticeTimer
+    interval: 5000
+    onTriggered: root.powerMenuNotice = false
+  }
+
   function submitPassword(value) {
     var password = String(value || "")
     if (!lockRequested || authenticatingPassword || password.length === 0) return
@@ -680,6 +695,7 @@ Item {
         authenticatingPassword: root.authenticatingPassword
         failureMessage: root.failureMessage
         failedAttempts: root.failedAttempts
+        powerMenuNotice: root.powerMenuNotice
         inputEnabled: root.lockRequested
         loadBackground: root.locked
         passwordText: root.enteredPassword

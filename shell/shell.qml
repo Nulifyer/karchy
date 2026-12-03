@@ -458,6 +458,11 @@ ShellRoot {
       if (!summoned) console.warn("summon: no live bar widget for:", id)
       return summoned === true
     }
+    // The power key opens the power menu even while the screen is locked
+    // (its binding is locked = true, so Settings › Power's Sleep or Shut down
+    // work there). The menu would open behind the lock, so the lock says
+    // what to do instead.
+    if (id === "karchy.menu" && shell.powerMenuBehindLock(payloadJson)) return false
     var wasOpen = isPluginOpen(id)
     var next = ({})
     for (var k in openPanelIds) next[k] = openPanelIds[k]
@@ -477,6 +482,16 @@ ShellRoot {
     // A window asked for while it is open comes to the front where it is, as
     // on Windows: it can be on another workspace or behind other windows.
     if (wasOpen) focusPluginWindow(id)
+    return true
+  }
+
+  function powerMenuBehindLock(payloadJson) {
+    var lock = shell.serviceFor("karchy.lock")
+    if (!lock || !lock.currentlyLocked()) return false
+    var payload = null
+    try { payload = JSON.parse(payloadJson || "{}") } catch (e) { return false }
+    if (!payload || payload.menu !== "system") return false
+    lock.showPowerMenuNotice()
     return true
   }
 

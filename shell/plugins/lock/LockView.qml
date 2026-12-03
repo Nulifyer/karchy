@@ -15,6 +15,8 @@ Item {
   property bool authenticatingPassword: false
   property string failureMessage: ""
   property int failedAttempts: 0
+  // The power key was pressed: the power menu needs the lock gone.
+  property bool powerMenuNotice: false
   property bool inputEnabled: true
   property bool loadBackground: true
   property string passwordText: ""
@@ -255,7 +257,8 @@ Item {
     }
 
     // Under the field, where nothing else moves when a line comes or goes:
-    // the broken reader, which stays, then Caps Lock while it is on. A
+    // the broken reader, which stays, the power key's note for a few
+    // seconds, then Caps Lock while it is on. A
     // wrong password shows in the field itself.
     Column {
       anchors.top: inputField.bottom
@@ -276,6 +279,18 @@ Item {
         font.family: Style.font.family
         font.pixelSize: Style.font.heading
         font.italic: true
+        horizontalAlignment: Text.AlignHCenter
+      }
+
+      Text {
+        objectName: "powerMenuNotice"
+        textFormat: Text.PlainText
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: root.powerMenuNotice
+        text: Commons.I18n.t("lock.powerMenuUnlock")
+        color: Commons.Color.lock.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.heading
         horizontalAlignment: Text.AlignHCenter
       }
 
