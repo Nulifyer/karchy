@@ -193,10 +193,40 @@ Item {
     root.run(["set", root.selected, key, String(value)], "Saving " + key)
   }
 
-  // Stop waits for the guest, so it runs detached and the list catches up.
+  // The VM whose shutdown the guest ignored: its error offers Force off.
+  property string stuckVm: ""
+  function forceOff(name) {
+    root.ask("Force " + name + " off? Like pulling the plug: anything unsaved in it is lost.", "Force off", function() {
+      root.stuckVm = ""
+      root.run(["kill", name], "Forcing off")
+    })
+  }
+
+  // Stop waits for the guest (up to 90 s), beside the page's own commands;
+  // the list catches up. A guest that ignores it is said on the page, which
+  // has Force off.
   function stopVm(name) {
-    Quickshell.execDetached(["karchy-vm", "stop", name])
+    root.error = ""
     root.notice = "Asked " + name + " to shut down."
+    stopComponent.createObject(root, { vmName: name }).running = true
+  }
+
+  Component {
+    id: stopComponent
+    Process {
+      id: stopProc
+      property string vmName: ""
+      command: ["karchy-vm", "stop", vmName]
+      onExited: function(code) {
+        if (code !== 0) {
+          root.notice = ""
+          root.stuckVm = stopProc.vmName
+          root.error = stopProc.vmName + " is still running: it ignored the shutdown."
+        }
+        root.refresh()
+        stopProc.destroy()
+      }
+    }
   }
 
   function openVm(name) { Quickshell.execDetached(["karchy-vm", "open", name]) }
@@ -1009,9 +1039,7 @@ Item {
           description: "Anything unsaved in the VM is lost."
           actionText: "Force off…"
           actionBusy: root.busy === "Forcing off"
-          onTriggered: root.ask("Force " + detail.vm.name + " off? Like pulling the plug: anything unsaved in it is lost.", "Force off", function() {
-            root.run(["kill", detail.vm.name], "Forcing off")
-          })
+          onTriggered: root.forceOff(detail.vm.name)
         }
         DangerRow {
           title: "Delete this VM"
@@ -1044,8 +1072,12 @@ Item {
     spacing: Style.spacing.md
     visible: root.error !== "" || root.notice !== ""
     InlineMessage {
+      readonly property bool stuck: root.stuckVm !== "" && root.error.indexOf(root.stuckVm + " is still running") === 0
+        && Model.isRunning(Model.find(root.vms, root.stuckVm))
       kind: "error"
       details: root.error
+      actionText: stuck ? "Force off…" : ""
+      onAction: root.forceOff(root.stuckVm)
       dismissible: true
       onDismissed: root.error = ""
     }

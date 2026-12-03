@@ -30,6 +30,10 @@ Panel {
   property var cpuPrev: ({})
   // name -> what the panel asked for ("Starting…"), until the state moves.
   property var pending: ({})
+  // name -> true: a shutdown the guest ignored (karchy-vm stop gave up), said
+  // on the row until the VM stops; the notification opens the window, which
+  // can force it off.
+  property var ignored: ({})
   property bool refreshQueued: false
   property int cursorIndex: -1
   property int actionIndex: 0
@@ -83,6 +87,9 @@ Panel {
       if (vm && vm.state === pending[name].from && Date.now() - pending[name].at < 120000) nextPending[name] = pending[name]
     }
     pending = nextPending
+    var nextIgnored = {}
+    for (var n in ignored) if (Model.isRunning(Model.find(list, n))) nextIgnored[n] = true
+    ignored = nextIgnored
     vms = list
   }
 
@@ -102,7 +109,12 @@ Panel {
     if (action === "power") action = Model.switchAction(vm)
     if (pending[vm.name]) return
     setPending(vm.name, Model.pendingLabel(action), vm.state)
-    // Detached: stop waits for the guest, and the refresh comes back over IPC.
+    if (action === "stop") {
+      // Waits for the guest; a guest that ignores it ends with an error.
+      stopComponent.createObject(root, { vmName: vm.name }).running = true
+      return
+    }
+    // Detached: the refresh comes back over IPC.
     Quickshell.execDetached(["karchy-vm", action, vm.name])
   }
 
@@ -149,6 +161,27 @@ Panel {
       cursorIndex = -1
       lastRow = -1
       refresh()
+    }
+  }
+
+  Component {
+    id: stopComponent
+    Process {
+      id: stopProc
+      property string vmName: ""
+      command: ["karchy-vm", "stop", vmName]
+      onExited: function(code) {
+        if (code !== 0) {
+          var next = Object.assign({}, root.pending)
+          delete next[stopProc.vmName]
+          root.pending = next
+          var gone = Object.assign({}, root.ignored)
+          gone[stopProc.vmName] = true
+          root.ignored = gone
+          root.refresh()
+        }
+        stopProc.destroy()
+      }
     }
   }
 
@@ -277,6 +310,7 @@ Panel {
                 vm: entry.modelData
                 cpuPercent: root.cpuPercent[entry.modelData.name]
                 pending: root.pending[entry.modelData.name] ? root.pending[entry.modelData.name].label : ""
+                note: root.ignored[entry.modelData.name] ? "Still running: it ignored the shutdown" : ""
                 hasCursor: root.cursorIndex === entry.index
                 // The pointer on a row hovers the row; only the keyboard
                 // cursor marks which of its controls Enter would use.

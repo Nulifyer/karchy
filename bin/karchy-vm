@@ -521,7 +521,8 @@ cmd_stop() {
     if ((waited >= timeout * 2)); then
       local msg="'$name' is still running after ${timeout}s; the guest may be ignoring the power button. Force it off with: karchy vm kill $name"
       echo "karchy-vm: $msg" >&2
-      [[ -t 1 ]] || karchy-notification-send -g vms "$name is still running" "It ignored the shutdown request. Force stop it from the VMs panel." 2>/dev/null || true
+      [[ -t 1 ]] || karchy-notification-send -g vms "$name is still running" "It ignored the shutdown request. The VMs window can force it off." \
+        --action "Open VMs" karchy-vm manage --with "$name" 2>/dev/null || true
       exit 1
     fi
     sleep 0.5
