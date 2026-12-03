@@ -169,9 +169,20 @@ function pinGlyph(location, dirs) {
 // A running job's second line: how far it is.
 function jobDetail(job) {
   if (!job) return ""
-  if (job.total > 0) return Format.bytes(job.done) + " of " + Format.bytes(job.total)
+  if (job.total > 0) return Format.bytes(job.done) + " of " + Format.bytes(job.total) + timeLeft(job.secondsLeft)
   if (job.totalItems > 1) return job.doneItems + " of " + job.totalItems
   return ""
+}
+
+// A transfer's time left, roughly, as Explorer says it: nothing until
+// there is a rate to go by.
+function timeLeft(seconds) {
+  if (seconds === undefined || seconds < 0) return ""
+  if (seconds < 60) return ", less than a minute left"
+  var minutes = Math.round(seconds / 60)
+  if (minutes < 60) return minutes === 1 ? ", about 1 minute left" : ", about " + minutes + " minutes left"
+  var hours = Math.round(seconds / 3600)
+  return hours === 1 ? ", about 1 hour left" : ", about " + hours + " hours left"
 }
 
 // The conflict question's two files, side by side; the newer one says so,

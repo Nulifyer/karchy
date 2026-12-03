@@ -135,6 +135,8 @@ struct FileOps::Job {
   QString answer;
   QString policy;  // a "for all" answer
   qint64 lastPost = 0;
+  // When the bytes started to move: the time left is worked out from it.
+  qint64 startedMs = 0;
 
   GCancellable *cancellable = g_cancellable_new();
   FileOps *ops = nullptr;
@@ -160,6 +162,7 @@ struct FileOps::Job {
       doneBytes = bytes;
       if (!file.isEmpty()) current = file;
       const qint64 now = QDateTime::currentMSecsSinceEpoch();
+      if (startedMs == 0) startedMs = now;
       if (now - lastPost < 80) return;
       lastPost = now;
     }
@@ -243,6 +246,10 @@ struct FileOps::Job {
     m["current"] = current;
     m["message"] = message;
     m["question"] = question;
+    // Seconds left at the rate so far; -1 until there is a rate to go by.
+    const qint64 ran = startedMs > 0 ? QDateTime::currentMSecsSinceEpoch() - startedMs : 0;
+    m["secondsLeft"] = totalBytes > 0 && doneBytes > 0 && ran >= 2000 && doneBytes < totalBytes
+      ? double(ran) / 1000.0 * double(totalBytes - doneBytes) / double(doneBytes) : -1.0;
     m["progress"] = totalBytes > 0 ? double(doneBytes) / double(totalBytes)
       : totalItems > 0 ? double(doneItems.load()) / double(totalItems) : -1.0;
     return m;

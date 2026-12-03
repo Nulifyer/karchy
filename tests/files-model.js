@@ -60,6 +60,12 @@ eq(M.dropAction(true, 0x04000000), "copy"); eq(M.dropAction(false, 0x02000000), 
 
 // Progress lines.
 eq(M.jobDetail({ done: 12e6, total: 40e6, doneItems: 0, totalItems: 3 }), "12 MB of 40 MB")
+// Time left, once there is a rate to go by.
+eq(M.jobDetail({ done: 12e6, total: 40e6, secondsLeft: -1 }), "12 MB of 40 MB")
+eq(M.jobDetail({ done: 12e6, total: 40e6, secondsLeft: 20 }), "12 MB of 40 MB, less than a minute left")
+eq(M.jobDetail({ done: 12e6, total: 40e6, secondsLeft: 70 }), "12 MB of 40 MB, about 1 minute left")
+eq(M.jobDetail({ done: 12e6, total: 40e6, secondsLeft: 600 }), "12 MB of 40 MB, about 10 minutes left")
+eq(M.jobDetail({ done: 12e6, total: 40e6, secondsLeft: 3590 }), "12 MB of 40 MB, about 1 hour left")
 eq(M.jobDetail({ done: 0, total: 0, doneItems: 2, totalItems: 5 }), "2 of 5")
 eq(M.jobDetail({ done: 0, total: 0, doneItems: 0, totalItems: 1 }), "")
 
