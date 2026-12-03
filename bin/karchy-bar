@@ -2,7 +2,7 @@
 
 # karchy:summary=Configure the bar and its widget layout
 # karchy:group=bar
-# karchy:args=defaults | position [top|bottom|left|right] | background [opaque|glassy|none|cycle] | style [auto|floating|docked|cycle] | size [small|large] | put <id> [placement] | move <id> [placement] | set <id> <key> <value> [--json] [placement] | get <id> <key>
+# karchy:args=defaults | position [top|bottom|left|right] | background [opaque|glassy|none|cycle] | style [auto|floating|docked|cycle] | size [small|large] | autohide [on|off|toggle] | put <id> [placement] | move <id> [placement] | set <id> <key> <value> [--json] [placement] | get <id> <key>
 # karchy:examples=karchy bar put karchy.microphone --after karchy.audio | karchy bar move karchy.media --section centerBegin --index 0 | karchy bar set karchy.clock format HH:mm
 
 set -euo pipefail
@@ -29,6 +29,10 @@ Usage: karchy bar <command> [args...]
   size [small|large]                   Bar size: large draws the bar and its
                                        icons and text bigger; prints the
                                        current one when given none
+  autohide [on|off|toggle]             Hide the bar until the pointer reaches
+                                       its edge, keeping no space from
+                                       windows; prints on or off when given
+                                       none
   put <id> [placement]                 Put a widget on the bar, leaving one
                                        that is already there where it is
   move <id> [placement]                Move a widget within or between sections
@@ -274,6 +278,28 @@ cmd_size() {
   echo "Bar size set to $size"
 }
 
+# Windows' "Automatically hide the taskbar" (D-298); a shell.json without it
+# keeps the bar shown.
+current_autohide() {
+  effective_config | jq -r 'if .bar.autohide == true then "on" else "off" end'
+}
+
+cmd_autohide() {
+  if (( $# == 0 )); then
+    current_autohide
+    return
+  fi
+
+  local value="$1"
+  (( $# == 1 )) || fail "autohide takes a single value"
+  [[ $value =~ ^(on|off|toggle)$ ]] || fail "autohide must be on, off, or toggle"
+  if [[ $value == "toggle" ]]; then
+    [[ $(current_autohide) == "on" ]] && value="off" || value="on"
+  fi
+  commit "$NORMALIZE | .bar.autohide = (\$value == \"on\")" --arg value "$value"
+  echo "Bar autohide $value"
+}
+
 # The older on/off form of the background, kept for scripts and dotfiles:
 # transparent is none, and not transparent is opaque.
 cmd_transparent() {
@@ -499,6 +525,9 @@ case "$command" in
     ;;
   size)
     cmd_size "$@"
+    ;;
+  autohide)
+    cmd_autohide "$@"
     ;;
   # Internal: the shell runs this when it loads a bar background, so one set
   # by editing shell.json gets its blur too.

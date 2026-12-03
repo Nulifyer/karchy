@@ -41,6 +41,7 @@
     "background": "opaque",
     "style": "auto",
     "size": "small",
+    "autohide": false,
     "layout": {
       "left": [
         {

@@ -51,7 +51,7 @@ Use the commands. They edit `shell.json` and tell the running shell.
 | Turn a plugin or widget on or off | `karchy plugin enable <id> [placement]`, `karchy plugin disable <id>` |
 | Place or move a widget | `karchy bar put <id> --after <id>`, `karchy bar move <id> --section <section> --index <n>` |
 | Set a widget option | `karchy bar set <id> <key> <value>`, read it with `karchy bar get <id> <key>` |
-| Bar position, size, background, style | `karchy bar position`, `karchy bar size small\|large`, `karchy bar background`, `karchy bar style`, or Settings › Appearance › Bar. Without a value each prints the current one |
+| Bar position, size, background, style, autohide | `karchy bar position`, `karchy bar size small\|large`, `karchy bar background`, `karchy bar style`, `karchy bar autohide on\|off\|toggle`, or Settings › Appearance › Bar. Without a value each prints the current one. An autohiding bar keeps no space from windows and shows when the pointer reaches its edge, while one of its panels or the menu is open, and never over a fullscreen window |
 | Back to the default bar | `karchy bar defaults` |
 | Hide or show the bar | `karchy toggle bar [on|off]`. `on` hides it |
 

@@ -268,6 +268,14 @@ ColumnLayout {
         onChanged: function(value) { root.run("karchy-bar background " + value) }
       }
     }
+
+    // Windows' "Automatically hide the taskbar" (D-298).
+    SettingRow {
+      label: "Automatically hide the bar"
+      checked: root.barValue("autohide", "false") === "true"
+      busy: actionProc.running
+      onToggled: root.run("karchy-bar autohide " + (checked ? "off" : "on"))
+    }
   }
 
   Section {

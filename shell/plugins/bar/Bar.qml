@@ -70,6 +70,11 @@ Item {
   // auto, floating or docked (BarModel.normalizeStyle). Auto floats the bar
   // and docks it on a monitor while a window there is maximized.
   property string barStyle: "auto"
+  // Windows' "Automatically hide the taskbar" (D-298): the bar keeps no space
+  // and slides away until the pointer reaches its edge (BarModel.autohideShown).
+  property bool autohide: false
+  // The menu is open: an autohiding bar shows on the display it opens on.
+  readonly property bool menuOpen: !!shell && typeof shell.isPluginOpen === "function" && shell.isPluginOpen("karchy.menu")
   // Resolves through fontconfig at paint time (Style.font.family defaults
   // to "monospace"), so changing the system font (via `karchy-font-set`)
   // updates the bar without a reload.
@@ -609,6 +614,7 @@ Item {
 
     position = normalizePosition(config.position)
     barStyle = BarModel.normalizeStyle(config.style)
+    autohide = config.autohide === true
     // opaque, glassy or none; a config from before background says
     // transparent instead.
     var look = config.background || (config.transparent === true ? "none" : "opaque")
@@ -1593,7 +1599,7 @@ Item {
     // thickness, and floating the gap to the edge, though the window spans
     // its screen. It takes the state at once, not the animated inset, so the
     // windows resize once, together with the maximize that docked the bar.
-    exclusionMode: root.barHidden ? ExclusionMode.Ignore : ExclusionMode.Normal
+    exclusionMode: BarModel.reservesSpace(root.autohide, root.barHidden) ? ExclusionMode.Normal : ExclusionMode.Ignore
     exclusiveZone: thickness + (docked ? 0 : Style.bar.floatMargin)
 
     // While this window's widget or bar-move drag is live, the whole surface
@@ -1707,11 +1713,77 @@ Item {
     // every layer on the monitor back above whenever a window on any other
     // workspace leaves fullscreen, or the layer remaps. The invisible strip
     // would then take the clicks meant for the top of the fullscreen window.
-    mask: dragActive ? null : (underFullscreen ? noInputRegion : stripInputRegion)
+    mask: dragActive ? null : (underFullscreen ? noInputRegion : (shown ? stripInputRegion : edgeTriggerRegion))
 
     Region {
       id: stripInputRegion
       item: barBand
+    }
+
+    // ---------------------------------------------------------- autohide
+    //
+    // An autohiding bar (D-298) slides off its edge and keeps only a thin
+    // strip along that edge for input; the pointer reaching it brings the bar
+    // back, and the bar stays while the pointer is on it and a moment after
+    // it leaves, while its panel, a card opened from it or the menu on its
+    // display is open, and while something is dragged. Every change is an
+    // event (hover, a panel opening); nothing polls.
+    readonly property bool pointerOnBar: surfaceHover.hovered
+    property bool pointerLingers: false
+    onPointerOnBarChanged: {
+      if (pointerOnBar) {
+        autohideLinger.stop()
+        pointerLingers = true
+      } else {
+        autohideLinger.restart()
+      }
+    }
+    Timer {
+      id: autohideLinger
+      interval: 600
+      onTriggered: barWindow.pointerLingers = false
+    }
+    readonly property bool panelOpenHere: {
+      var owner = root.activePopout
+      if (!owner) return false
+      var window = root.targetWindow(owner)
+      return !window || root.sameWindow(window, barWindow)
+    }
+    readonly property bool menuOpenHere: root.menuOpen && !!Hyprland.focusedMonitor && !!screen
+      && String(Hyprland.focusedMonitor.name) === String(screen.name)
+    readonly property bool shown: BarModel.autohideShown({
+      autohide: root.autohide, fullscreen: underFullscreen, pointer: pointerLingers,
+      panelOpen: panelOpenHere, cardOpen: root.popupCardOpen, menuOpen: menuOpenHere,
+      dragging: dragActive || root.barMoveActive
+    })
+    // 0 shown, 1 off the edge; the strip slides by it.
+    property real hideProgress: shown ? 0 : 1
+    Behavior on hideProgress {
+      NumberAnimation {
+        duration: Style.duration(180)
+        easing.type: Easing.Bezier
+        easing.bezierCurve: Style.easeOut
+      }
+    }
+    readonly property real hideDistance: (thickness + inset + Style.space(4)) * hideProgress
+
+    Item {
+      anchors.fill: parent
+      HoverHandler { id: surfaceHover }
+    }
+
+    // Two pixels along the edge: all an autohidden bar takes input on.
+    Item {
+      id: edgeTrigger
+      x: root.position === "right" ? parent.width - width : 0
+      y: root.position === "bottom" ? parent.height - height : 0
+      width: root.vertical ? 2 : parent.width
+      height: root.vertical ? parent.height : 2
+    }
+
+    Region {
+      id: edgeTriggerRegion
+      item: edgeTrigger
     }
 
     // With a card open from the bar, Esc closes it.
@@ -1801,6 +1873,11 @@ Item {
     // The bar itself, along its screen edge.
     Item {
       id: barStrip
+      visible: barWindow.hideProgress < 1
+      transform: Translate {
+        x: root.position === "left" ? -barWindow.hideDistance : root.position === "right" ? barWindow.hideDistance : 0
+        y: root.position === "top" ? -barWindow.hideDistance : root.position === "bottom" ? barWindow.hideDistance : 0
+      }
 
       x: root.position === "right" ? parent.width - barWindow.thickness - barWindow.inset : barWindow.inset
       y: root.position === "bottom" ? parent.height - barWindow.thickness - barWindow.inset : barWindow.inset
