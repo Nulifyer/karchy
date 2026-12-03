@@ -154,6 +154,21 @@ ColumnLayout {
 
   NetworkAction { id: act; polkit: true }
 
+  // Each link's state as karchy-network-dns writes it (/run/karchy/dns), read
+  // again when it changes: the VPN and the network hooks change it after a
+  // change made here or elsewhere has gone through, as after a VPN profile is
+  // removed, when the page had already read the state from before.
+  Variants {
+    model: (root.dns.links || []).map(function(link) { return String(link.device) })
+    FileView {
+      required property string modelData
+      path: "/run/karchy/dns/" + modelData
+      watchChanges: true
+      printErrors: false
+      onFileChanged: { reload(); root.refresh() }
+    }
+  }
+
   SettingsHeader { text: "DNS"; info: "These servers are used on networks you haven't trusted." }
 
   InlineMessage {
