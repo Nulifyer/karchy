@@ -32,6 +32,17 @@ tools/karchy-glyph-font --check     # no installed Nerd Font uses karchy's codep
 tools/catalog-popularity --check    # every entry has a popularity; without --check it fetches pkgstats and writes them (D-237)
 bun tests/quick-install-model.js "$PWD"   # Quick install's bar under the list while a run is on: the apps it is for, and the password prompt named only until it is answered (A-9)
 tests/app-access.sh                # on a karchy machine or test VM, as a user and as root: what the per-person setup helper (D-204) turns away (bad ids, names that aren't people, not root), that `needs` answers with JSON, and that the full-control variable gives nothing without root, to `grant` or to an install; the full-control program's `install` is judged as app-packages judges
+tests/trusted-networks.sh          # karchy-trusted-networks against stand-in nmcli, ip and ping: a network whose router doesn't answer is listed with no router address and the command goes on
+tests/bluetooth-device.sh          # karchy-bluetooth-device connect against a stand-in bluetoothctl: a connect doesn't trust the device again; a failed connect exits 2 with one sentence
+bun tests/audio-streams.js "$PWD"  # Sound › Apps and the audio panel: one row per app, level and Mute reach all its streams, same-named apps told apart
+bun tests/settings-search.js "$PWD"   # Settings' search index (D-254): every row a page shows is indexed and every indexed label is on its page; what people type finds the setting; hardware rows only where they show
+tests/settings-input.sh            # karchy-settings-input: the layout list (add, remove, move, the non-Latin guard, the switch key) matches what keyboard.lua hands Hyprland
+tests/airplane.sh                  # karchy-airplane: on records the radios that were on, off brings back only those, the key's path, no radios
+tests/settings-startup.sh          # karchy-settings-startup: the autostart list, off as a Hidden=true copy, Add and Remove, what is left out
+tests/settings-printers.sh         # karchy-settings-printers against stand-in CUPS commands: no CUPS, the list, add by address, a duplicate, remove, default, a cancelled password (130)
+tests/disk-space.sh                # karchy-disk-space: the two levels, worse-only notices, leaving a level, the state file
+tests/welcome.sh                   # the welcome's marker, command, app and window rule; no firstRun strings
+KARCHY_PATH=$PWD bin/karchy commands --check   # every command has its metadata and file; in CI
 tools/busy-check             # busy is shown the one way (D-181): no turning or endless animation outside Ui/Spinner, no busy pointer, no loading glyph, `enabled` and `text` not bound to the run a control is busy for, a loading EmptyState with `busy`. On every push
 python3 tests/keybindings.py       # karchy-settings-keybindings: keys, layers, rules, the generated Lua; with lua installed, karchy's real Lua layer under a stand-in Hyprland
 bun tests/keybindings-model.js "$PWD"   # Settings › Keybindings: key capture, search, filters, grouping
@@ -114,6 +125,7 @@ tools/shell-render --payload '{"large":true}' ../tools/shell-render.d/BarSizeGal
 tools/shell-render --bin <dir with a karchy-update that sleeps> updates busy:0x0:F5\ wait=600   # a busy state: a stand-in command that keeps running, then the key that starts it
 ```
 
+- Files renders with the checkout's native module: `QML_IMPORT_PATH=native/files/build/qml tools/shell-render plugins/files/Window.qml …` (build it with `tests/files-native.sh` first).
 - Each shot prints where the keyboard is, and anything that reaches past the window's edge ("cut") or was cut short ("elided"). `<out>/<name>.txt` is the visible text with its place.
 - It is the real QML on Qt's software renderer with stand-in commands: a layout, its words and where the keyboard goes. It is not Hyprland (tiling, rules, the real size of a tile), not the bar or the panels, and not a real machine. Check behaviour in a VM before calling it done.
 - Settings › Network, Users, Storage, Sound and About show this host's own data there. Keep those pictures out of anything shared.
