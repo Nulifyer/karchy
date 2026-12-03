@@ -66,8 +66,10 @@ set_base_size() {
     return
   fi
 
+  # Written beside the file and moved over it only when complete: a full
+  # disk leaves the old file, never an empty one.
   local tmp
-  tmp="$(mktemp)"
+  tmp="$(mktemp "$shell_config.XXXXXX")" || return 1
   awk -v val="$size" '
     function emit_base() { print "base-size = " val; done = 1 }
     /^[[:space:]]*\[/ {
@@ -89,7 +91,7 @@ set_base_size() {
         emit_base()
       }
     }
-  ' "$shell_config" >"$tmp"
+  ' "$shell_config" >"$tmp" || { rm -f "$tmp"; return 1; }
   mv "$tmp" "$shell_config"
 }
 
@@ -97,12 +99,12 @@ set_base_size() {
 reset_base_size() {
   [[ -f $shell_config ]] || return 0
   local tmp
-  tmp="$(mktemp)"
+  tmp="$(mktemp "$shell_config.XXXXXX")" || return 1
   awk '
     /^[[:space:]]*\[/ { in_font = ($0 ~ /^[[:space:]]*\[font\]([[:space:]]|$)/) }
     in_font && /^[[:space:]]*base-size[[:space:]]*=/ { next }
     { print }
-  ' "$shell_config" >"$tmp"
+  ' "$shell_config" >"$tmp" || { rm -f "$tmp"; return 1; }
   mv "$tmp" "$shell_config"
 }
 
@@ -229,7 +231,7 @@ case "${1:-}" in
     exit 0
     ;;
   reset | default)
-    reset_base_size
+    reset_base_size || { echo "Couldn't save the text size: the disk may be full." >&2; exit 1; }
     gsettings reset "$GKEY_SCHEMA" "$GKEY_NAME" 2>/dev/null || true
     set_terminal_size "$TERM_DEFAULT_PT"
     exit 0
@@ -244,7 +246,7 @@ if [[ ! $size =~ ^[0-9]+$ ]] || ((size < MIN || size > MAX)); then
 fi
 
 # Shell side: base-size in px (the karchy shell's rem root).
-set_base_size "$size"
+set_base_size "$size" || { echo "Couldn't save the text size: the disk may be full." >&2; exit 1; }
 
 # GTK side: multiplier anchored so 12px == 1.0, quantized so the interface
 # font renders at a whole point size. Raw ratios yield fractional point sizes,
