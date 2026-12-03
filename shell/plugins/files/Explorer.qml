@@ -893,7 +893,7 @@ Item {
         e.isDir && !many ? (Model.pinIndex(root.pins, e.location) === -1
           ? { label: "Pin to sidebar", icon: "files.pin", run: function() { root.pin(e.location) } }
           : { label: "Unpin from sidebar", icon: "files.pin.off", run: function() { root.unpin(e.location) } }) : null,
-        { label: many ? "Copy paths" : "Copy path", icon: "copy", run: root.copyPath },
+        { label: many ? "Copy paths" : "Copy path", icon: "files.copy.path", run: root.copyPath },
         { separator: true },
         { label: "Properties", icon: "files.properties", keys: "Alt+Enter", run: root.properties }
       ])
@@ -908,7 +908,7 @@ Item {
         { separator: true },
         root.pinned ? { label: "Unpin from sidebar", icon: "files.pin.off", run: function() { root.unpin(root.location) } }
           : { label: "Pin to sidebar", icon: "files.pin", run: function() { root.pin(root.location) } },
-        { label: "Copy path", icon: "copy", run: root.copyPath },
+        { label: "Copy path", icon: "files.copy.path", run: root.copyPath },
         { separator: true },
         { label: "Properties", icon: "files.properties", keys: "Alt+Enter", enabled: !Model.isServer(root.location), run: root.properties }
       ]
@@ -947,7 +947,7 @@ Item {
       list.push({ label: "Eject", icon: "files.eject", run: function() { drives.eject(place) } })
     else if (place.gio && place.state === "open")
       list.push({ label: "Disconnect", icon: "files.eject", run: function() { drives.eject(place) } })
-    if (place.state === "open" && place.target) list.push({ label: "Copy path", icon: "copy", run: function() { FileOps.copyText(place.target); root.toast("Path copied", false) } })
+    if (place.state === "open" && place.target) list.push({ label: "Copy path", icon: "files.copy.path", run: function() { FileOps.copyText(place.target); root.toast("Path copied", false) } })
     return list
   }
 

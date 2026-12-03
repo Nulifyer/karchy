@@ -65,6 +65,7 @@
   "files.audio": {"cp": "f0e2a", "nf": "md-file_music_outline"},
   "files.code": {"cp": "f102b", "nf": "md-file_code_outline"},
   "files.copy": {"cp": "f018f", "nf": "md-content_copy"},
+  "files.copy.path": {"cp": "f0a38", "nf": "md-clipboard_text_outline"},
   "files.cut": {"cp": "f0190", "nf": "md-content_cut"},
   "files.document": {"cp": "f103e", "nf": "md-file_word_outline"},
   "files.drives": {"cp": "f0379", "nf": "md-monitor"},
