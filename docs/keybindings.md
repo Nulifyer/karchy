@@ -69,7 +69,7 @@ Super+V (as Win+V) and Super+Ctrl+V open the history of what was copied: text, i
 | Super+Comma | Dismiss latest notification | [O] |
 | Super+Shift+Comma | Dismiss all notifications | [O] |
 | Super+Shift+Alt+Comma | Notification history: the bell's panel, open at History | [O] |
-| Ctrl+Shift+Esc | Mission Center (task manager: performance, apps, services); btop stays in the menu | [New] |
+| Ctrl+Shift+Esc | Mission Center (task manager: performance, apps, services); with Mission Center removed, btop in a terminal | [New] |
 
 ## Apps
 

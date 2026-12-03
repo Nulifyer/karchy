@@ -56,7 +56,7 @@ Its pages:
 
 When the disk runs low on space, a notification says how much is left, and again when it is almost full. **Storage settings** on it opens Settings › Storage, where **Clean up** frees the package cache, temporary files, the Trash and packages nothing needs.
 
-The bar has quick panels for the things you change often: sound, microphone, network, Bluetooth, brightness and power. Click an icon to open its panel. The arrow beside the tray opens a drawer with more, the clipboard among them.
+The bar has quick panels for the things you change often: sound, network, Bluetooth, brightness and power. Click an icon to open its panel. A click on the microphone mutes or unmutes it, and a middle click opens the sound panel, which has the microphone's level and device. The arrow beside the tray opens a drawer with more, the clipboard among them.
 
 Airplane mode turns off Wi-Fi and Bluetooth together: it is the airplane button in the network panel, the switch at the top of Settings › Network, and the airplane key. Turning it off brings back the radios that were on before.
 
