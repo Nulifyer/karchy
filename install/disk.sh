@@ -125,18 +125,7 @@ disk_storage() {
       device="/dev/mapper/$LUKS_MAPPER"
     fi
     mkfs.btrfs --force --label "$label" "$device"
-    # A new, empty disk: for everyone on this computer, as Windows has a second
-    # volume (D-203; what /usr/lib/karchy/kept-storage disk-access sets).
-    # The default ACL makes what anyone creates there writable by everyone,
-    # whatever their umask. Settings › Storage changes it to "Only me".
-    local mount
-    mount=$(mktemp -d)
-    mount -t btrfs "$device" "$mount"
-    chown "$uid:$gid" "$mount"
-    chmod 0777 "$mount"
-    setfacl -d -m u::rwx,g::rwx,o::rwx "$mount"
-    umount "$mount"
-    rmdir "$mount"
+    disk_for_everyone "$device" btrfs "$uid" "$gid"
     udevadm settle
     if [[ $encrypted == true ]]; then
       log "$disk is erased and encrypted as $label; it opens at boot with the system disk"
@@ -144,6 +133,33 @@ disk_storage() {
       log "$disk is erased as $label, not encrypted"
     fi
   done
+}
+
+# A storage disk is for everyone on this computer, as a second drive is in
+# Windows (D-203, D-272; what /usr/lib/karchy/kept-storage disk-access
+# everyone sets): its top folder is 0777 with a default ACL, so what anyone
+# makes there is writable by everyone whatever their umask, and new folders
+# pass that on. A top folder of root's (a new filesystem's) becomes the
+# installing person's. Files already on a kept disk keep what they have, and
+# a disk that holds an operating system is left as it is (returns 2).
+# Settings › Storage changes it to "Only me". For a Linux filesystem; NTFS,
+# exFAT and FAT get theirs from the mount (karchy-disk-fstab).
+disk_for_everyone() {
+  local device="$1" fstype="$2" uid="$3" gid="$4" mount status=0
+  mount=$(mktemp -d)
+  if ! mount -t "$fstype" "$device" "$mount"; then
+    rmdir "$mount"
+    return 1
+  fi
+  if [[ -e $mount/etc/os-release || -e $mount/usr/lib/os-release ]]; then
+    status=2
+  else
+    [[ $(stat -c %u "$mount") != 0 ]] || chown "$uid:$gid" "$mount" || status=1
+    { chmod 0777 "$mount" && setfacl -d -m u::rwx,g::rwx,o::rwx "$mount"; } || status=1
+  fi
+  umount "$mount"
+  rmdir "$mount"
+  return "$status"
 }
 
 # Give an open LUKS volume (LUKS_MAPPER, LUKS_UUID) a random key file on the

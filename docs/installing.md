@@ -116,7 +116,7 @@ For a disk with files on it:
 - **Erase it and use it for storage, encrypted.** Offered with an encrypted system disk. Everything on it is erased and it becomes one encrypted btrfs disk with the name you give (Data is suggested). It opens at boot together with the system disk, without a second question. Your install password opens it too, for example in another computer.
 - **Erase it and use it for storage, not encrypted.** The same, without encryption.
 
-An empty disk offers **Use it for storage**, encrypted or not, and **Leave it empty**. Storage disks are for everyone on the computer; Settings › Storage can make one yours only.
+An empty disk offers **Use it for storage**, encrypted or not, and **Leave it empty**. Every other disk is for everyone with an account on this computer, as a second drive is in Windows: each can open it and save to it. That holds with or without encryption, which keeps the disk unreadable to someone who takes it, not from the people who sign in here. Files already on a kept disk keep their own permissions, and a disk that holds another Linux system is left as it is. Settings › Storage can make a disk yours only.
 
 A kept disk that is already encrypted opens at boot with the system disk when the installer knows its password: your install password is tried first, otherwise the installer asks for it (Enter leaves the disk locked, and Files unlocks it when you need it). karchy adds a key for it on the encrypted system disk; its files and its own password stay as they are. Without encryption on the system disk, an encrypted kept disk stays locked.
 
