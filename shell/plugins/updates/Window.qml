@@ -431,6 +431,8 @@ Item {
         text: row.pair.next
         color: Commons.Color.foreground
         font: versionMetrics.font
+        // Alone in a narrow row: its end lines up from list to list.
+        horizontalAlignment: row.compact ? Text.AlignRight : Text.AlignLeft
         Layout.preferredWidth: row.newColumn
         elide: row.pair.tails ? Text.ElideLeft : Text.ElideMiddle
       }
@@ -440,8 +442,8 @@ Item {
     Text {
       visible: row.restartColumn > 0
       Layout.preferredWidth: row.restartColumn
-      text: row.restart ? "Restart" : ""
-      color: Commons.Color.status.warning
+      text: row.restart ? "Needs restart" : ""
+      color: Commons.Color.textSecondary
       font: restartMetrics.font
     }
   }
@@ -456,10 +458,9 @@ Item {
   }
   TextMetrics {
     id: restartMetrics
-    text: "Restart"
+    text: "Needs restart"
     font.family: Style.font.family
-    font.pixelSize: Style.font.caption
-    font.bold: true
+    font.pixelSize: Style.font.body
   }
   // A list's version columns (Model.versionColumns), measured in the
   // versions' font.
@@ -539,7 +540,7 @@ Item {
           }
           return Model.statusLine(parts)
         }
-        explanation: "karchy checks for updates by itself every 6 hours. Install runs karchy update in a terminal: it asks for your password once, takes a restore point before it changes anything (the boot menu lists it under Snapshots), lets you review AUR build files, and offers a restart when the kernel or drivers changed. This window shows how it is going."
+        explanation: "karchy checks for updates by itself every 6 hours. This window shows how an update is going, whoever started it."
 
         Button {
           id: checkButton
@@ -628,6 +629,17 @@ Item {
             onAction: Quickshell.execDetached(["xdg-open", "https://github.com/Nulifyer/karchy/actions"])
           }
 
+          // What Install does, beside it before it is pressed.
+          Text {
+            Layout.fillWidth: true
+            visible: primaryButton.visible && !root.updating
+            text: "Install opens a terminal. It asks for your password once and takes a restore point first (the boot menu lists it under Snapshots). AUR build files are shown for review, and a kernel or driver change offers a restart."
+            wrapMode: Text.Wrap
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+
           // First check, no earlier list to show: Check now holds the one
           // spinner (D-250), so this place only says what is going on.
           EmptyState {
@@ -675,8 +687,13 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.karchyChanges.length > 0
-            title: root.plan && root.plan.release.available ? "karchy " + root.plan.release.installed : "karchy"
-            titleTo: root.plan && root.plan.release.available ? root.plan.release.available : ""
+            // The versions as written, beside the heading's capitals.
+            title: "karchy"
+            subtitle: {
+              if (!root.plan || !root.plan.release.available) return ""
+              var pair = Model.versionPair(root.plan.release.installed, root.plan.release.available)
+              return pair.old + " → " + pair.next
+            }
             trailing: Button {
               focusable: true
               bordered: true
