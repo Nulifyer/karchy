@@ -189,13 +189,16 @@ function dropAction(sameDevice, modifiers) {
   return sameDevice ? "move" : "copy"
 }
 
-// What the list says when it shows nothing.
-function emptyState(status, filter, hiddenCount, total, isTrash, search, searching) {
+// What the list says when it shows nothing. A filter that matches nothing
+// in the folder offers to look in its subfolders (`canSearch`: not the
+// Trash, not a server's list of shares), as Enter in the box does.
+function emptyState(status, filter, hiddenCount, total, isTrash, search, searching, canSearch) {
   if (search) {
     if (searching) return { title: "Searching…", body: "", action: "" }
     return { title: "No items match “" + search + "”", body: "", action: "Clear search" }
   }
-  if (filter !== "" && total > 0) return { title: "Nothing here matches “" + filter + "”", body: "", action: "Clear filter" }
+  if (filter !== "" && total > 0)
+    return { title: "No items match “" + filter + "”", body: "", action: canSearch ? "Search subfolders" : "Clear filter" }
   if (isTrash) return { title: "The Trash is empty", body: "", action: "" }
   if (hiddenCount > 0 && hiddenCount === total)
     return { title: "This folder has only hidden items", body: "", action: "Show hidden items" }

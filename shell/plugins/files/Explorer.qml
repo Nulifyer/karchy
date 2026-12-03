@@ -1272,7 +1272,8 @@ Item {
               anchors.centerIn: parent
               width: Math.min(parent.width - Style.spacing.panelPadding * 2, Style.space(420))
               centered: true
-              readonly property var empty: Model.emptyState(folder.status, root.filter, folder.hiddenCount, folder.totalCount, root.atTrash, folder.search, folder.searching)
+              readonly property var empty: Model.emptyState(folder.status, root.filter, folder.hiddenCount, folder.totalCount, root.atTrash, folder.search, folder.searching,
+                !root.atTrash && !Model.isServer(root.location))
               busy: (folder.status === FolderModel.Loading && (slowLoad.slow || folder.search !== "")) || root.connecting
                 || (folder.searching && folder.count === 0)
               iconName: folder.status === FolderModel.Failed || folder.status === FolderModel.NotFound || root.connectError !== "" ? "ui.close.circle"
@@ -1294,6 +1295,7 @@ Item {
                 else if (folder.status === FolderModel.Failed) folder.reload()
                 else if (folder.status === FolderModel.NotFound) root.up()
                 else if (empty.action === "Clear filter" || empty.action === "Clear search") { filterField.text = ""; folder.search = "" }
+                else if (empty.action === "Search subfolders") folder.search = root.filter.trim()
                 else if (empty.action === "Show hidden items") root.toggleHidden()
               }
             }
@@ -1437,7 +1439,9 @@ Item {
             textFormat: Text.PlainText
             text: folder.search !== "" ? Model.searchText(folder.count, folder.searching, folder.searchLimited)
               : folder.status !== FolderModel.Ready ? ""
-              : root.filter !== "" ? Model.number(folder.count) + " of " + Model.countText(folder.totalCount) + " · Enter searches subfolders"
+              // Of the items the folder shows: hidden ones count only when shown.
+              : root.filter !== "" ? Model.number(folder.count) + " of " + Model.countText(folder.totalCount - (folder.showHidden ? 0 : folder.hiddenCount))
+                + (folder.count > 0 ? " · Enter searches subfolders" : "")
               : Model.countText(folder.count)
             color: Commons.Color.textSecondary
             font.family: Style.font.family
