@@ -274,7 +274,8 @@ is "profile.battery: not written to power.json" "$(ls "$HOME/.config/karchy" 2>/
 power set profile.ac performance >/dev/null
 is "profile.ac set on AC: switched at once" "$(log)" "profile performance;"
 is "the running profile is reported" "$(field .profile)" '"performance"'
-refused "a profile that isn't one" "Usage" set profile.ac turbo
+refused "a profile that isn't one" "It takes" set profile.ac turbo
+refused "a refused value names what the setting takes" "never, or seconds idle (10 to 86400)" set lock.ac 0
 printf '%s\n' power-saver balanced >$t/profiles
 refused "a profile this machine lacks" "no performance mode" set profile.battery performance
 is "a remembered profile the machine lost reads as Balanced" "$(value profile.ac)" balanced
@@ -291,7 +292,7 @@ is "brightness.ac set on AC: the screen follows at once" "$(log)" "brightness -d
 power set brightness.ac keep >/dev/null
 is "brightness.ac keep: taken out of shell.json and the record" \
   "$(shell_json .power.brightness)$(field '.saved | has("brightness.ac")')" '{"battery":40}false'
-for wrong in 0 101 4x -5 ""; do refused "brightness '$wrong' is refused" "Usage" set brightness.ac "$wrong"; done
+for wrong in 0 101 4x -5 ""; do refused "brightness '$wrong' is refused" "It takes" set brightness.ac "$wrong"; done
 jq '.power.brightness.battery = 55' "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"
 is "a brightness edited by hand in shell.json is what is shown" "$(value brightness.battery)" 55
 power set lock.ac 600 >/dev/null
@@ -316,7 +317,7 @@ clear_log
 power set keyboard.ac keep >/dev/null
 is "keyboard.ac keep: taken out of shell.json and the record, the keyboard left alone" \
   "$(shell_json .power.keyboard)$(field '.saved | has("keyboard.ac")')[$(log)]" '{"battery":0}false[]'
-for wrong in 101 4x -5 ""; do refused "keyboard '$wrong' is refused" "Usage" set keyboard.ac "$wrong"; done
+for wrong in 101 4x -5 ""; do refused "keyboard '$wrong' is refused" "It takes" set keyboard.ac "$wrong"; done
 edit_shell() { jq "$1" "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"; }
 edit_shell '.power.keyboard.ac = 30'
 is "a keyboard level edited by hand in shell.json is what is shown" "$(value keyboard.ac)" 30
@@ -342,7 +343,7 @@ is "a level out of range by hand: karchy's 10%, as the idle service reads it" "$
 power set dimBrightness 10 >/dev/null
 is "dimBrightness back at karchy's: out of shell.json and the record" \
   "$(shell_json '.idle | has("dimBrightness")')$(field '.saved | has("dimBrightness")')" falsefalse
-for wrong in 0 100 4x -5 ""; do refused "dimBrightness '$wrong' is refused" "Usage" set dimBrightness "$wrong"; done
+for wrong in 0 100 4x -5 ""; do refused "dimBrightness '$wrong' is refused" "It takes" set dimBrightness "$wrong"; done
 
 # The charger goes out, and in again.
 clear_log
@@ -396,7 +397,7 @@ power set dim.ac 30 >/dev/null
 is "dim.ac 30: written for plugged in, and recorded" "$(shell_json .idle.ac.dim) $(field '[.saved["dim.battery"], .saved["dim.ac"]]')" "30 [60,30]"
 power set dim.ac never >/dev/null
 is "dim.ac never: karchy's again, out of shell.json and the record" "$(shell_json .idle.ac.dim) $(value dim.ac) $(field '.saved | has("dim.ac")')" "null 0 false"
-for wrong in 4 601 0 x 30s ""; do refused "dim '$wrong' is refused" "Usage" set dim.ac "$wrong"; done
+for wrong in 4 601 0 x 30s ""; do refused "dim '$wrong' is refused" "It takes" set dim.ac "$wrong"; done
 power set dim.battery 30 >/dev/null
 is "dim.battery back at karchy's: out of shell.json and the record" "$(shell_json '.idle | has("battery")')$(field '.saved | has("dim.battery")')" falsefalse
 jq '.idle.dim = 10' "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"
@@ -453,7 +454,7 @@ is "…and back at Never, karchy's: nothing of the battery's kept" "$(shell_json
 edit_shell '.idle.battery.screensaver = 600'
 is "idle.battery.screensaver already in shell.json: kept" "$(savers)" 600/0
 edit_shell 'del(.idle.battery)'
-for wrong in 9 86401 0 x 30s ""; do refused "screensaver '$wrong' is refused" "Usage" set screensaver.ac "$wrong"; done
+for wrong in 9 86401 0 x 30s ""; do refused "screensaver '$wrong' is refused" "It takes" set screensaver.ac "$wrong"; done
 # A shared idle.screensaver written by hand keeps working, for both sources;
 # karchy's own time there is the default and follows the rule.
 edit_shell '.idle.screensaver = 900'
@@ -566,7 +567,7 @@ echo 1 >$t/percent
 karchy-battery-running-low; is "both warnings off: never low" "$?" 1
 jq 'del(.battery.low, .battery.critical)' "$HOME/.config/karchy/shell.json" >$t/edit && cp $t/edit "$HOME/.config/karchy/shell.json"
 echo 10 >$t/percent
-refused "battery.saver takes on or off" "Usage" set battery.saver maybe
+refused "battery.saver takes on or off" "It takes" set battery.saver maybe
 rm $t/on-battery
 echo 80 >$t/percent
 
@@ -584,7 +585,7 @@ power set hibernate.ac never >/dev/null
 is "hibernate.ac never is karchy's default: only the delay is left" "$(grep -v '^#' $sleep_file | tr '\n' ' ')" "[Sleep] HibernateDelaySec=60min "
 power set hibernateAfter 120 >/dev/null
 is "back at the defaults: no drop-in, nothing recorded for it" "$([[ -e $sleep_file ]] && echo there)$(field '.saved | has("hibernateAfter") or has("hibernate.ac")')" false
-refused "hibernate.ac takes never or same" "Usage" set hibernate.ac yes
+refused "hibernate.ac takes never or same" "It takes" set hibernate.ac yes
 helper=/usr/lib/karchy/power-settings
 for wrong in "hibernate-on-ac=maybe" "hibernate-on-ac=" "hibernate-on-ac=yes hibernate-on-ac=no" "hibernate-on-ac=yes;id" \
   "lid-ac=sleep lid-battery=sleep lid-docked=sleep hibernate-after=60 hibernate-on-ac=yes extra=1"; do
@@ -616,10 +617,10 @@ refused "criticalBattery.level at the last warning (5%) is refused" "before the 
 refused "criticalBattery.level above it is refused" "before the last battery warning (5%)" set criticalBattery.level 7
 is "…and nothing changed" "$(upower_lines)$(value criticalBattery.level)" \
   "[UPower] UsePercentageForPolicy=true PercentageLow=15.0 PercentageCritical=5.0 PercentageAction=4.0 4"
-refused "the old name empty.level is no setting" "Usage" set empty.level 4
-refused "nor empty.action" "Usage" set empty.action poweroff
+refused "the old name empty.level is no setting" "No setting" set empty.level 4
+refused "nor empty.action" "No setting" set empty.action poweroff
 is "status names neither" "$(field '.values | has("empty.level") or has("empty.action")')" false
-for wrong in 1 21 0 x 3.5 "" 03; do refused "criticalBattery.level '$wrong' is refused" "Usage" set criticalBattery.level "$wrong"; done
+for wrong in 1 21 0 x 3.5 "" 03; do refused "criticalBattery.level '$wrong' is refused" "It takes" set criticalBattery.level "$wrong"; done
 refused "a second warning at the critical battery level is refused" "critical battery level (4%)" set battery.critical 4
 refused "…and under it" "critical battery level (4%)" set battery.critical 3
 power set battery.critical 10 >/dev/null
@@ -658,7 +659,7 @@ power set lid.ac sleep >/dev/null
 power set criticalBattery.level 3 >/dev/null
 power set criticalBattery.action hibernate >/dev/null
 is "criticalBattery.action hibernate is karchy's default: no drop-in, no record" "$([[ -e $upower_file ]] && echo there)$(field '.saved | has("criticalBattery.action")')" false
-for wrong in suspend ignore sleep shutdown ""; do refused "criticalBattery.action '$wrong' is refused" "Usage" set criticalBattery.action "$wrong"; done
+for wrong in suspend ignore sleep shutdown ""; do refused "criticalBattery.action '$wrong' is refused" "It takes" set criticalBattery.action "$wrong"; done
 
 # What the running UPower says wins over what the files say.
 echo HybridSleep >$t/critical-action

@@ -139,6 +139,32 @@ usage() {
   exit 1
 }
 
+# A value the setting doesn't take: what it takes, from the list above.
+# shellcheck disable=SC2154 # $setting and $value are set_value's
+bad_value() {
+  echo "$setting doesn't take \"$value\". It takes:" >&2
+  awk -v s="$setting" '
+    /^#   set <setting> <value>/ { on = 1; next }
+    /^#   [a-z]/ { if (on) { flush(); exit } }
+    !on { next }
+    /^#       [A-Za-z]/ {
+      line = $0; sub(/^#       /, "", line)
+      split(line, parts, /  +/)
+      if (!wrapping) flush()
+      names = names " " parts[1]
+      wrapping = parts[1] ~ /,$/
+      text = text $0 "\n"
+      next
+    }
+    { text = text $0 "\n" }
+    function flush(   list) {
+      list = names; gsub(/,/, " ", list); gsub(/ +/, " ", list)
+      if (index(list " ", " " s " ")) { gsub(/(^|\n)#/, "\n", text); sub(/^\n/, "", text); printf "%s", text; exit }
+      names = ""; text = ""
+    }' "$0" >&2
+  exit 1
+}
+
 saved() {
   if [[ -f $POWER_FILE ]] && jq -e '.version == 1 and (.settings | type) == "object"' "$POWER_FILE" >/dev/null 2>&1; then
     jq -c .settings "$POWER_FILE"
@@ -732,7 +758,7 @@ set_value() {
       [[ -n $available ]] || fail "This computer has no power modes (power-profiles-daemon isn't running)"
       case $value in
         power-saver | balanced | performance) ;;
-        *) usage ;;
+        *) bad_value ;;
       esac
       grep -qxF "$value" <<<"$available" || fail "This computer has no $value mode"
       karchy-powerprofiles-set "${setting#profile.}" "$value" >/dev/null || fail "The power mode didn't change"
@@ -744,8 +770,8 @@ set_value() {
       if [[ $value == keep ]]; then
         number=0
       else
-        [[ $value =~ ^[1-9][0-9]{0,2}$ ]] || usage
-        (( value <= 100 )) || usage
+        [[ $value =~ ^[1-9][0-9]{0,2}$ ]] || bad_value
+        (( value <= 100 )) || bad_value
         number=$value
       fi
       outcome=$(apply_brightness "$setting" "$number")
@@ -757,15 +783,15 @@ set_value() {
         keep) number=-1; json='"keep"' ;;
         off | 0) number=0; json='"off"' ;;
         *)
-          [[ $value =~ ^[1-9][0-9]{0,2}$ ]] || usage
-          (( value <= 100 )) || usage
+          [[ $value =~ ^[1-9][0-9]{0,2}$ ]] || bad_value
+          (( value <= 100 )) || bad_value
           number=$value json=$value
           ;;
       esac
       outcome=$(apply_keyboard "$setting" "$number")
       ;;
     dimBrightness)
-      [[ $value =~ ^[1-9][0-9]?$ ]] || usage
+      [[ $value =~ ^[1-9][0-9]?$ ]] || bad_value
       outcome=$(apply_dim_brightness "$value")
       json=$value
       ;;
@@ -773,7 +799,7 @@ set_value() {
       case $value in
         on) outcome=$(apply_saver true) ;;
         off) outcome=$(apply_saver false) ;;
-        *) usage ;;
+        *) bad_value ;;
       esac
       json=$(jq -n --arg v "$value" '$v')
       ;;
@@ -781,8 +807,8 @@ set_value() {
       if [[ $value == never ]]; then
         number=0
       else
-        [[ $value =~ ^[1-9][0-9]{1,4}$ ]] || usage
-        (( value >= 10 && value <= 86400 )) || usage
+        [[ $value =~ ^[1-9][0-9]{1,4}$ ]] || bad_value
+        (( value >= 10 && value <= 86400 )) || bad_value
         number=$value
       fi
       outcome=$(apply_idle "$setting" "$number")
@@ -792,24 +818,24 @@ set_value() {
       if [[ $value == never ]]; then
         number=0
       else
-        [[ $value =~ ^[1-9][0-9]{0,2}$ ]] || usage
-        (( value >= 5 && value <= 600 )) || usage
+        [[ $value =~ ^[1-9][0-9]{0,2}$ ]] || bad_value
+        (( value >= 5 && value <= 600 )) || bad_value
         number=$value
       fi
       outcome=$(apply_idle "$setting" "$number")
       json=$number
       ;;
     battery.low | battery.critical)
-      [[ $value =~ ^[1-9][0-9]?$ ]] || usage
+      [[ $value =~ ^[1-9][0-9]?$ ]] || bad_value
       local low critical last_resort
       low=$(effective_config | jq '.battery.low // 15')
       critical=$(effective_config | jq '.battery.critical // 5')
       last_resort=$(critical_battery_level live)
       if [[ $setting == battery.low ]]; then
-        (( value >= 5 && value <= 50 )) || usage
+        (( value >= 5 && value <= 50 )) || bad_value
         (( value > critical )) || fail "The first warning has to come before the second one ($critical%)"
       else
-        (( value >= 3 && value <= 30 )) || usage
+        (( value >= 3 && value <= 30 )) || bad_value
         (( low == 0 || value < low )) || fail "The second warning has to come after the first one ($low%)"
       fi
       # A warning at or under the level where the computer hibernates or
@@ -819,8 +845,8 @@ set_value() {
       json=$value
       ;;
     criticalBattery.level)
-      [[ $value =~ ^[1-9][0-9]?$ ]] || usage
-      (( value >= 2 && value <= 20 )) || usage
+      [[ $value =~ ^[1-9][0-9]?$ ]] || bad_value
+      (( value >= 2 && value <= 20 )) || bad_value
       local warning
       warning=$(last_warning)
       (( warning == 0 || value < warning )) ||
@@ -831,7 +857,7 @@ set_value() {
       case $value in
         poweroff) ;;
         hibernate) karchy-hibernation-available || fail "This computer can't hibernate" ;;
-        *) usage ;;
+        *) bad_value ;;
       esac
       json=$(jq -n --arg v "$value" '$v')
       ;;
@@ -839,7 +865,7 @@ set_value() {
       case $value in
         menu | sleep | shutdown | nothing) ;;
         hibernate) karchy-hibernation-available || fail "This computer can't hibernate" ;;
-        *) usage ;;
+        *) bad_value ;;
       esac
       apply_power_key "$value"
       json=$(jq -n --arg v "$value" '$v')
@@ -848,7 +874,7 @@ set_value() {
       case $value in
         sleep | ignore | poweroff) ;;
         hibernate) karchy-hibernation-available || fail "This computer can't hibernate" ;;
-        *) usage ;;
+        *) bad_value ;;
       esac
       json=$(jq -n --arg v "$value" '$v')
       ;;
@@ -856,19 +882,19 @@ set_value() {
       if [[ $value == never ]]; then
         json=0
       else
-        [[ $value =~ ^[1-9][0-9]{0,3}$ ]] || usage
-        (( value >= 5 && value <= 1440 )) || usage
+        [[ $value =~ ^[1-9][0-9]{0,3}$ ]] || bad_value
+        (( value >= 5 && value <= 1440 )) || bad_value
         json=$value
       fi
       ;;
     hibernate.ac)
       case $value in
         never | same) ;;
-        *) usage ;;
+        *) bad_value ;;
       esac
       json=$(jq -n --arg v "$value" '$v')
       ;;
-    *) usage ;;
+    *) echo "No setting $setting. The settings:" >&2; sed -n '/^#   set <setting> <value>/,/^#   reset/{/^#       [A-Za-z]/p}' "$0" | sed 's/^#       //; s/  .*//' >&2; exit 1 ;;
   esac
 
   # Only a difference from the default is recorded.
