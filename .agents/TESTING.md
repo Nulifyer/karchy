@@ -45,6 +45,8 @@ tests/welcome.sh                   # the welcome's marker, command, app and wind
 tests/secureboot.sh                # karchy-secureboot against stand-in EFI variables, sudo, sbctl, pacman and limine-update: every status word, both cancels (130), a failure before enrollment, a working and a failed enroll
 tests/theme-install.sh             # karchy-theme-install --batch against local repositories and a stand-in server: asks nothing, refuses a non-theme, an installed and a shipped theme; in CI
 tests/settings-ssh.sh              # karchy-settings-ssh key delete in a temporary HOME with its own agent: only a listed key, a link not its target, the signing flag; in CI
+tests/containers-command.sh        # karchy-containers volumes, stats, shell and remove-volume against a fake Podman and a fake Docker
+bun tests/containers-model.js "$PWD"   # the Containers window's figures and volume lines
 KARCHY_PATH=$PWD bin/karchy commands --check   # every command has its metadata and file; in CI
 tools/busy-check             # busy is shown the one way (D-181): no turning or endless animation outside Ui/Spinner, no busy pointer, no loading glyph, `enabled` and `text` not bound to the run a control is busy for, a loading EmptyState with `busy`. On every push
 python3 tests/keybindings.py       # karchy-settings-keybindings: keys, layers, rules, the generated Lua; with lua installed, karchy's real Lua layer under a stand-in Hyprland
