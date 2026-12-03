@@ -101,6 +101,10 @@ The clipboard works as on Windows.
 
 The history is kept in memory and is empty again after a restart or after you sign out. A pinned entry stays until you unpin or delete it. What a password manager copies is never put in the history. To stop recording altogether, turn off "Keep a history" in the bar's clipboard panel.
 
+## Reminders
+
+`Super` + `Ctrl` + `R` sets a reminder: the number of minutes and, if you like, a message. When it is due, a notification shows the message until you close it. **Snooze 5 min** on it brings it back in 5 minutes. The same card lists the reminders that are waiting, a snoozed one among them, each with **Cancel reminder**.
+
 ## Install and remove apps
 
 **Quick install** (menu › Packages › Quick install) lists about 720 apps, fonts and optional features by category. In a category the apps sit under headings that say what they are for, such as Coding agents or Read and write email. Select what you want and press Install; installed apps show as installed, and you remove them the same way.

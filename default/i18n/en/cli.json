@@ -275,6 +275,7 @@
     "other": "Reminder set for %1 minutes"
   },
   "reminder.setTooltip": "Set Reminder",
+  "reminder.snooze": "Snooze %1 min",
   "reminder.title": "Reminder",
   "reminder.upcoming": "Upcoming reminders",
   "reminder.willRemindAt": "You'll be reminded at %1",

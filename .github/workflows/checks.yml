@@ -174,6 +174,8 @@ jobs:
         run: tests/t3code-theme.sh
       - name: What a copy becomes in the clipboard history (D-167)
         run: tests/clipboard-capture.sh
+      - name: A reminder and its Snooze (D-261)
+        run: tests/reminder.sh
 
   quick-install:
     runs-on: ubuntu-latest
