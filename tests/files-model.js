@@ -139,6 +139,7 @@ eq(M.windowTitle("", home), "Files")
 
 // What a double click does: programs run, launchers start, the rest opens.
 eq(M.openAction({ isDir: true }), "folder")
+eq(M.openAction({ isLink: true, broken: true, mime: "inode/symlink" }), "broken")
 eq(M.openAction({ mime: "application/x-pie-executable", executable: true }), "run")
 eq(M.openAction({ mime: "application/vnd.appimage", executable: true }), "run")
 // A downloaded program isn't run until it may be.

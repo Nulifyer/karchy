@@ -382,6 +382,8 @@ function typeLine(info, described) {
 // in its app.
 function openAction(e) {
   if (e.isDir) return "folder"
+  // A link whose target is gone: there is nothing to open.
+  if (e.broken) return "broken"
   var mime = e.mime || ""
   var program = mime === "application/x-executable" || mime === "application/x-pie-executable"
     || mime === "application/vnd.appimage" || mime === "application/x-sharedlib"

@@ -513,6 +513,7 @@ Item {
     // A program runs in its own folder, as one started from Explorer does.
     if (action === "run") { root.launch(["sh", "-c", 'cd "$1" && exec "$2"', "run", FileOps.parentOf(path), path]); return }
     if (action === "launch") { root.launch(["gio", "launch", path]); return }
+    if (action === "broken") { root.toast("“" + e.name + "” links to an item that isn't there anymore", false); return }
     if (action === "blocked") {
       root.confirm({
         message: "“" + e.name + "” is a program, and it isn't allowed to run yet. If you trust it, turn on “Allow running as a program” in its Properties.",
