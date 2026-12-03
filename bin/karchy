@@ -26,6 +26,15 @@ declare -A ROUTE_IS_ALIAS
 declare -A BINARY_TO_KEY
 declare -A GROUP_DESCRIPTIONS
 
+GROUP_DESCRIPTIONS[about]="What this computer is and which karchy it runs"
+GROUP_DESCRIPTIONS[channel]="The karchy release channel: stable or nightly"
+GROUP_DESCRIPTIONS[containers]="Containers with Podman or Docker"
+GROUP_DESCRIPTIONS[files]="Files, the file explorer"
+GROUP_DESCRIPTIONS[keyring]="Saved passwords (the login keyring)"
+GROUP_DESCRIPTIONS[quick-install]="Install or remove apps from the Quick install list"
+GROUP_DESCRIPTIONS[settings]="The Settings window and its settings"
+GROUP_DESCRIPTIONS[updates]="The Updates window"
+GROUP_DESCRIPTIONS[vpn]="The WireGuard VPN"
 GROUP_DESCRIPTIONS[agent]="Skills for AI coding agents"
 GROUP_DESCRIPTIONS[audio]="Audio input and output controls"
 GROUP_DESCRIPTIONS[bar]="Karchy shell bar layout and settings"
@@ -33,8 +42,6 @@ GROUP_DESCRIPTIONS[battery]="Battery status helpers"
 GROUP_DESCRIPTIONS[bluetooth]="Bluetooth device controls"
 GROUP_DESCRIPTIONS[brightness]="Display and keyboard brightness"
 GROUP_DESCRIPTIONS[capture]="Screenshots and screen recording"
-GROUP_DESCRIPTIONS[clipboard]="Clipboard helpers"
-GROUP_DESCRIPTIONS[cmd]="Command and shortcut helpers"
 GROUP_DESCRIPTIONS[default]="Default application selection"
 GROUP_DESCRIPTIONS[disk]="Disk performance helpers"
 GROUP_DESCRIPTIONS[display]="Display and text scaling"
@@ -47,10 +54,8 @@ GROUP_DESCRIPTIONS[hyprland]="Hyprland window, monitor, and toggle controls"
 GROUP_DESCRIPTIONS[launch]="Application launchers"
 GROUP_DESCRIPTIONS[language]="Display language and system locale"
 GROUP_DESCRIPTIONS[menu]="Karchy menu commands"
-GROUP_DESCRIPTIONS[monitor]="Monitor status helpers"
 GROUP_DESCRIPTIONS[network]="Network status helpers"
 GROUP_DESCRIPTIONS[notification]="Notification helpers"
-GROUP_DESCRIPTIONS[osd]="On-screen display status helpers"
 GROUP_DESCRIPTIONS[pkg]="Package management helpers"
 GROUP_DESCRIPTIONS[plugin]="Karchy shell plugin and bar widget management"
 GROUP_DESCRIPTIONS[powerprofiles]="Power profile management"
@@ -971,17 +976,20 @@ resolve_route() {
   return 1
 }
 
+# A command the unknown word begins, never a hidden one (an internal helper
+# such as footclient is no answer to a typo).
 suggest_command() {
   local first="$1"
-  local candidate=""
+  local route="" candidate=""
 
-  for candidate in "${!ROUTE_TO_KEY[@]}"; do
-    candidate="${candidate#karchy }"
+  while IFS= read -r route; do
+    [[ -n $route && ${COMMAND_HIDDEN[${ROUTE_TO_KEY[$route]}]} != "true" ]] || continue
+    candidate="${route#karchy }"
     if [[ $candidate == "$first"* ]]; then
       printf '%s' "${candidate%% *}"
       return 0
     fi
-  done
+  done < <(printf '%s\n' "${!ROUTE_TO_KEY[@]}" | sort)
 
   return 1
 }
