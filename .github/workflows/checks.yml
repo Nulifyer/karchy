@@ -176,6 +176,8 @@ jobs:
         run: tests/clipboard-capture.sh
       - name: A reminder and its Snooze (D-261)
         run: tests/reminder.sh
+      - name: An NVIDIA driver updated under the loaded module (D-270)
+        run: tests/hw-nvidia-stale.sh
 
   quick-install:
     runs-on: ubuntu-latest

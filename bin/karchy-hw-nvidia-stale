@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# karchy:summary=Detect an NVIDIA driver that was updated and waits for a restart
+# karchy:hidden=true
+
+# NVIDIA's libraries only talk to a kernel module of their own version. An
+# update replaces the libraries at once, while the module that is loaded
+# stays until the computer restarts. In between, every program opened draws
+# without the graphics card (the kernel logs "NVRM: API mismatch").
+#
+# Exits 0 when the loaded module's version has no library installed any
+# more, and 1 otherwise: no NVIDIA module is loaded, or the two match.
+# karchy update says so above its question about restarting.
+
+module_version=${KARCHY_NVIDIA_MODULE_VERSION_PATH:-/sys/module/nvidia/version}
+lib_dir=${KARCHY_NVIDIA_LIB_PATH:-/usr/lib}
+
+[[ -r $module_version ]] || exit 1
+loaded=$(<"$module_version")
+[[ -n $loaded && ! -e $lib_dir/libnvidia-glcore.so.$loaded ]]

@@ -1087,6 +1087,13 @@ record_run
 exec {inhibit_fd}>&-
 if [[ $run_restart == "true" ]]; then
   echo
+  # The NVIDIA libraries no longer fit the module that is loaded
+  # (karchy-hw-nvidia-stale): what is opened from here on has no graphics
+  # card until the restart, which makes this restart worth doing now.
+  if karchy-hw-nvidia-stale; then
+    warn "Warning: the NVIDIA driver was updated. Until you restart, apps you open run"
+    printf '        without the graphics card: they draw slowly, and games may not start.\n'
+  fi
   if [[ $assume_yes != "true" ]] && karchy-gum confirm --affirmative "Restart now" --negative "Later" "Restart to finish the update?"; then
     systemctl reboot
   else

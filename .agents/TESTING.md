@@ -47,6 +47,7 @@ tests/theme-install.sh             # karchy-theme-install --batch against local 
 tests/settings-ssh.sh              # karchy-settings-ssh key delete in a temporary HOME with its own agent: only a listed key, a link not its target, the signing flag; in CI
 tests/containers-command.sh        # karchy-containers volumes, stats, shell and remove-volume against a fake Podman and a fake Docker
 bun tests/containers-model.js "$PWD"   # the Containers window's figures and volume lines
+tests/hw-nvidia-stale.sh           # karchy-hw-nvidia-stale from stand-in files: the loaded NVIDIA module against the libraries on disk; in CI
 tests/reminder.sh                  # karchy-reminder against stand-in systemd-run, systemctl and busctl: a reminder, its Snooze 5 min, a quiet snooze, one Snooze pressed twice, list and cancel; in CI
 KARCHY_PATH=$PWD bin/karchy commands --check   # every command has its metadata and file; in CI
 tools/busy-check             # busy is shown the one way (D-181): no turning or endless animation outside Ui/Spinner, no busy pointer, no loading glyph, `enabled` and `text` not bound to the run a control is busy for, a loading EmptyState with `busy`. On every push

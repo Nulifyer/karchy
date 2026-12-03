@@ -133,6 +133,8 @@ Open the Updates window (menu › Updates, or the bar's update icon) and press *
 2. Nothing is installed until you agree. Install in the Updates window is that agreement: the terminal asks for your password and goes on, and says so if the list changed since the window checked.
 3. One pass updates karchy, the system packages and your AUR packages, after taking a restore point you can go back to. The Updates window shows how it is going, and at the end how it went.
 
+When an update needs a restart, it asks at the end whether to restart now. After an NVIDIA driver update it adds a warning above that question: until the restart, apps you open run without the graphics card.
+
 While an update or an install from Quick install runs, Restart, Shut down, Sign out, Sleep and Hibernate ask first: when it's done, now anyway, or cancel.
 
 karchy says so when its own updates stop reaching the computer, so a computer left alone never falls behind unnoticed. Each is a notification once and a note in the Updates window until it ends:
