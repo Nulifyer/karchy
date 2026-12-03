@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Find internal data disks and write their fstab lines (D-24)
-# karchy:args=list | line <device> <uid> <gid> [everyone|me]
+# karchy:args=list | line <device> <uid> <gid> [everyone|me] [name] [new|kept]
 # karchy:hidden=true
 
 # One owner for which partitions count as internal data disks and how they are
@@ -9,14 +9,17 @@
 #
 #   list                     Data partitions not yet in fstab, one per line:
 #                            device<TAB>uuid<TAB>fstype<TAB>size<TAB>mount point
-#   line <device> <uid> <gid> [everyone|me]
+#   line <device> <uid> <gid> [everyone|me] [name] [new|kept]
 #                            The fstab line for one of them, and who can use
 #                            it: everyone on this computer (the default, as Windows
-#                            has a second volume) or only that person (D-203)
+#                            has a second volume) or only that person (D-203).
+#                            A name (the installer's, D-272) is its folder in
+#                            /mnt and its name in Files; new says karchy has
+#                            just made its filesystem
 #
-# A data partition is on a non-removable disk, has a regular filesystem, is
-# not mounted, is not in fstab, is at least 1 GiB, and is not an EFI or
-# Windows recovery partition. An encrypted volume counts once it is open and
+# A data partition (or a disk formatted whole) is on a non-removable disk,
+# has a regular filesystem, is not mounted, is not in fstab, is at least
+# 1 GiB, and is not an EFI or Windows recovery partition. An encrypted volume counts once it is open and
 # /etc/crypttab names it, so it opens at every boot (the installer's
 # "erase and encrypt" disks, D-132); one opened by hand does not, since its
 # mount would fail at the next boot. It mounts at /mnt/<label>
@@ -25,8 +28,8 @@
 # and a mode, umask=000 for everyone or umask=077 for only them. Linux
 # filesystems keep their own ownership; who can use one is set on its top
 # folder once it is mounted (/usr/lib/karchy/kept-storage disk-access). The
-# installer's own encrypted btrfs disks also get compress=zstd:1, as the
-# system disk has.
+# installer's own btrfs disks (new, or without that word an encrypted
+# volume crypttab opens) also get compress=zstd:1, as the system disk has.
 
 set -euo pipefail
 
@@ -69,27 +72,53 @@ list() {
           | if $d == null then null elif $d.type == "disk" then $d else disk_of($d.pkname) end;
       $all[]
       | select(.uuid != null)
-      | select(.type == "part" or (.type == "crypt" and (.name as $n | $crypttab | index($n))))
+      | select(.type == "part" or (.type == "disk" and .fstype != null)
+          or (.type == "crypt" and (.name as $n | $crypttab | index($n))))
       | select((.mountpoints | map(select(. != null)) | length) == 0)
       | select(.fstype as $f | ["ntfs", "exfat", "vfat", "ext4", "btrfs", "xfs"] | index($f))
       | select(.parttype != $efi and .parttype != $recovery)
       | select(.size >= 1073741824)
-      | select(disk_of(.pkname) as $disk | $disk != null and $disk.rm == false and $disk.hotplug == false)
+      | select((if .type == "disk" then . else disk_of(.pkname) end) as $disk
+          | $disk != null and $disk.rm == false and $disk.hotplug == false)
       | [.path, .uuid, .fstype, (.size | tostring), (.label // "")] | @tsv')
 }
 
+# A name as gvfs reads x-gvfs-name: percent-encoded, so spaces and commas
+# can't end the option.
+gvfs_name() {
+  local name="$1" out="" char i
+  for ((i = 0; i < ${#name}; i++)); do
+    char=${name:i:1}
+    if [[ $char == [A-Za-z0-9._-] ]]; then
+      out+=$char
+    else
+      out+=$(printf '%%%02X' "'$char")
+    fi
+  done
+  printf '%s' "$out"
+}
+
 line() {
-  local device="$1" uid="$2" gid="$3" access="${4:-everyone}" entry uuid fstype mount options umask=000
+  local device="$1" uid="$2" gid="$3" access="${4:-everyone}" name="${5:-}" made="${6:-}"
+  local entry uuid fstype label mount options umask=000
   [[ $uid =~ ^[0-9]+$ && $gid =~ ^[0-9]+$ ]] || { echo "uid and gid must be numbers" >&2; exit 1; }
   [[ $access == everyone || $access == me ]] || { echo "who can use it is everyone or me" >&2; exit 1; }
   [[ $access == everyone ]] || umask=077
   entry=$(list | awk -F'\t' -v d="$device" '$1 == d')
   [[ -n $entry ]] || { echo "$device is not a data partition waiting for a mount" >&2; exit 1; }
   IFS=$'\t' read -r _ uuid fstype _ mount <<<"$entry"
+  label=$(lsblk -dno LABEL "$device" 2>/dev/null || true)
+  if [[ -n $name ]]; then
+    mount="/mnt/$(mount_name "$name" "$uuid")"
+    if awk '!/^#/ { print $2 }' "$FSTAB" | grep -qxF "$mount"; then
+      mount="$mount-${uuid:0:8}"
+    fi
+  fi
   # nofail: boot never waits on a data disk, so a slow-spinning one isn't cut
   # off by a short device timeout either. ext4 and FAT get a boot-time check.
   local passno=0
   options="nofail,x-gvfs-show"
+  [[ -z $name || $name == "$label" ]] || options+=",x-gvfs-name=$(gvfs_name "$name")"
   case "$fstype" in
     ntfs) fstype=ntfs3; options+=",uid=$uid,gid=$gid,umask=$umask,windows_names" ;;
     exfat) options+=",uid=$uid,gid=$gid,umask=$umask" ;;
@@ -100,7 +129,9 @@ line() {
       # A btrfs filesystem on a volume crypttab opens is one the installer
       # made (D-132): karchy's own, mounted like the system disk. A data disk
       # found as it is keeps its files as they were written.
-      [[ $device != /dev/mapper/* ]] || options+=",compress=zstd:1"
+      if [[ $made == new || (-z $made && $device == /dev/mapper/*) ]]; then
+        options+=",compress=zstd:1"
+      fi
       ;;
     xfs) options+=",noatime" ;;
   esac
@@ -109,6 +140,6 @@ line() {
 
 case "${1:-}" in
   list) list ;;
-  line) line "${2:-}" "${3:-}" "${4:-}" "${5:-everyone}" ;;
+  line) line "${2:-}" "${3:-}" "${4:-}" "${5:-everyone}" "${6:-}" "${7:-}" ;;
   *) sed -n 's/^# karchy:args=/Usage: karchy-disk-fstab /p' "$0" >&2; exit 1 ;;
 esac

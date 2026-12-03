@@ -142,6 +142,8 @@ jobs:
         run: tests/installer-network.sh
       - name: The boot menu's font is doubled only on a dense laptop panel (D-271)
         run: tests/limine-font-scale.sh
+      - name: The installer's disk picker, other-disk plan and names (D-272)
+        run: tests/installer-disks.sh
 
   fonts:
     runs-on: ubuntu-latest

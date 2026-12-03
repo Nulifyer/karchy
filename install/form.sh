@@ -36,38 +36,46 @@ form_pick() {
   done
 }
 
-form_require_gum() {
-  type -P gum >/dev/null && return
-  log "installing gum for the installer form"
-  pacman -Sy --noconfirm --needed gum >>"$KARCHY_INSTALL_LOG" 2>&1 || die "could not install gum"
+# gum draws the form; jq reads the disks (install/disks.sh). An answer file
+# needs only jq.
+form_require_tools() {
+  local -a missing=()
+  local tool
+  for tool in "$@"; do
+    type -P "$tool" >/dev/null || missing+=("$tool")
+  done
+  ((${#missing[@]})) || return 0
+  log "installing ${missing[*]} for the installer"
+  pacman -Sy --noconfirm --needed "${missing[@]}" >>"$KARCHY_INSTALL_LOG" 2>&1 || die "could not install ${missing[*]}"
 }
 
+# Where karchy goes (D-272): every disk by its model, size and what is on it
+# now, the device name last. Picking it is the whole choice; the summary
+# names it again in red before anything is erased. Changing the disks from
+# the summary comes back here with the earlier pick selected; the first time,
+# an empty internal disk is selected when there is one.
 form_disk() {
-  # Never offer the USB stick the installer booted from.
-  local boot_disk="" boot_part
-  boot_part=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
-  if [[ -n $boot_part ]]; then
-    boot_disk=$(lsblk -npo PKNAME "$boot_part" 2>/dev/null | head -n 1)
+  local -a rows paths
+  local choice i selected=""
+  mapfile -t paths < <(disks_table | cut -f1)
+  ((${#paths[@]})) || die "no disk to install on: lsblk lists none besides the install media"
+  mapfile -t rows < <(disks_picker_rows)
+  if ((${#paths[@]} == 1)); then
+    KARCHY_DISK=${paths[0]}
+    form_screen
+    return
   fi
-  local -a rows
-  mapfile -t rows < <(lsblk -dpno NAME,SIZE,MODEL,TYPE |
-    awk -v skip="$boot_disk" '$NF == "disk" && $1 != skip { $NF = ""; print }')
-  ((${#rows[@]})) || die "no installable disks found"
-  local choice
-  choice=$(gum choose --header "Install karchy on which disk? It will be erased." "${rows[@]}") || form_cancel
-  KARCHY_DISK=$(awk '{ print $1 }' <<<"$choice")
-
-  # What is on it now, so the wrong disk is caught here.
-  local line typed
-  ui_line "On $KARCHY_DISK now:"
-  while IFS= read -r line; do
-    ui_line "$line" "$UI_DIM"
-  done < <(lsblk -o NAME,SIZE,FSTYPE,LABEL "$KARCHY_DISK")
-  ui_line
-  while true; do
-    typed=$(gum input --header "Type $KARCHY_DISK to choose it. Nothing is erased yet." --placeholder "$KARCHY_DISK") || form_cancel
-    [[ $typed == "$KARCHY_DISK" ]] && break
-    form_retry "That isn't $KARCHY_DISK. Type it exactly, or press Esc to stop."
+  for i in "${!paths[@]}"; do
+    if [[ ${paths[i]} == "${KARCHY_DISK:-}" ]]; then
+      selected=${rows[i]}
+      break
+    fi
+    [[ -n $selected || $(disks_field "${paths[i]}" kind) != internal ]] || ! disks_empty "${paths[i]}" || selected=${rows[i]}
+  done
+  choice=$(gum choose --header "Where do you want to install karchy? That disk is erased." \
+    ${selected:+--selected "$selected"} "${rows[@]}") || form_cancel
+  for i in "${!rows[@]}"; do
+    [[ ${rows[i]} == "$choice" ]] && KARCHY_DISK=${paths[i]}
   done
   form_screen
 }
@@ -108,64 +116,240 @@ form_protection_label() {
   esac
 }
 
-# The other internal disks of this computer: every disk that is not
-# removable, not the one karchy goes on and not the install media.
-form_other_disks_list() {
-  local boot_disk="" boot_part
-  boot_part=$(findmnt -no SOURCE /run/archiso/bootmnt 2>/dev/null || true)
-  [[ -z $boot_part ]] || boot_disk=$(lsblk -npo PKNAME "$boot_part" 2>/dev/null | head -n 1)
-  lsblk -dpnro NAME,TYPE,RM,HOTPLUG,RO |
-    awk -v skip="$boot_disk" -v target="$KARCHY_DISK" \
-      '$2 == "disk" && $3 == 0 && $4 == 0 && $5 == 0 && $1 != skip && $1 != target && $1 !~ /^\/dev\/(zram|loop|ram)/ { print $1 }'
-}
+# The other internal disks (D-132, D-272), each asked about in turn: keep
+# its files, which are then mounted (D-24), or erase it and use it for
+# storage, encrypted with the system disk or not; an empty disk can also stay
+# empty. Every disk or volume that is used gets a name, shown in Files and
+# used for its folder in /mnt. An encrypted volume on a kept disk opens at
+# boot with the system disk once its password is known: the install password
+# is tried first. Encrypted storage needs an encrypted system disk, where the
+# key that opens it at boot is kept.
+#
+# The answers: KARCHY_ENCRYPT_DISKS and KARCHY_PLAIN_DISKS (disks to erase),
+# KARCHY_DISK_NAMES ("<disk or volume>=<name>") and KARCHY_UNLOCK (kept
+# encrypted volume -> its password). form_disk_plan reads them back.
+declare -gA KARCHY_UNLOCK=()
+KARCHY_DISK_NAMES=()
 
-# "Samsung SSD 870 1.8T", or the size alone for a disk without a model name.
-form_disk_name() {
-  local size model
-  size=$(lsblk -dno SIZE "$1" 2>/dev/null | tr -d ' ') || true
-  model=$(lsblk -dno MODEL "$1" 2>/dev/null | sed 's/[[:space:]]*$//') || true
-  echo "${model:+$model }$size"
-}
+FORM_KEEP="Keep its files and use it"
+FORM_ERASE_ENCRYPTED="Erase it and use it for storage, encrypted"
+FORM_ERASE_PLAIN="Erase it and use it for storage, not encrypted"
+FORM_USE_ENCRYPTED="Use it for storage, encrypted"
+FORM_USE_PLAIN="Use it for storage, not encrypted"
+FORM_LEAVE_EMPTY="Leave it empty"
 
-# Offer to erase and encrypt each other internal disk (D-132). Keeping it is
-# the selected answer: it is then mounted with its files as they are (D-24).
-# Asked only with an encrypted system disk, which is where the key that opens
-# these disks at boot is kept.
 form_other_disks() {
-  local -a disks
-  local disk name line typed keep erase choice
-  KARCHY_ENCRYPT_DISKS=""
-  FORM_OTHER_DISKS=""
-  mapfile -t disks < <(form_other_disks_list)
-  ((${#disks[@]})) || return 0
-  if ! install_encrypted; then
-    FORM_OTHER_DISKS="kept as they are (encrypting them needs an encrypted system disk)"
-    return 0
-  fi
+  local -a disks options
+  local disk choice name default
+  KARCHY_ENCRYPT_DISKS="" KARCHY_PLAIN_DISKS=""
+  KARCHY_DISK_NAMES=()
+  KARCHY_UNLOCK=()
+  FORM_OTHERS_ASKED=""
+  mapfile -t disks < <(disks_others "$KARCHY_DISK")
   for disk in "${disks[@]}"; do
-    name=$(form_disk_name "$disk")
-    ui_line "Another internal disk: $disk ($name)"
-    while IFS= read -r line; do
-      ui_line "$line" "$UI_DIM"
-    done < <(lsblk -o NAME,SIZE,FSTYPE,LABEL "$disk")
-    ui_line
-    keep="Keep it as it is: its files stay, and it is mounted under /mnt"
-    erase="Erase and encrypt it: erases everything on $disk ($name)"
-    choice=$(gum choose --header "What should happen to $disk?" --selected "$keep" "$keep" "$erase") || form_cancel
-    if [[ $choice == "$erase" ]]; then
-      ui_line "It will open at boot with the system disk, with the same password." "$UI_DIM"
-      while true; do
-        typed=$(gum input --header "Type $disk to erase and encrypt it, or nothing to keep it. Nothing is erased yet." --placeholder "$disk") || form_cancel
-        [[ -z $typed || $typed == "$disk" ]] && break
-        form_retry "That isn't $disk. Type it exactly, or leave it empty to keep the disk."
-      done
-      [[ -z $typed ]] || KARCHY_ENCRYPT_DISKS+="${KARCHY_ENCRYPT_DISKS:+ }$disk"
+    form_disk_heading "$disk"
+    if disks_empty "$disk"; then
+      options=()
+      ! install_encrypted || options+=("$FORM_USE_ENCRYPTED")
+      options+=("$FORM_USE_PLAIN" "$FORM_LEAVE_EMPTY")
+      default=${options[0]}
+    else
+      options=("$FORM_KEEP")
+      ! install_encrypted || options+=("$FORM_ERASE_ENCRYPTED")
+      options+=("$FORM_ERASE_PLAIN")
+      default=$FORM_KEEP
     fi
-    FORM_OTHER_DISKS="kept as they are"
-    [[ -z $KARCHY_ENCRYPT_DISKS ]] || FORM_OTHER_DISKS="erase and encrypt $KARCHY_ENCRYPT_DISKS"
+    choice=$(gum choose --header "What should karchy do with it?" --selected "$default" "${options[@]}") || form_cancel
+    case "$choice" in
+      "$FORM_ERASE_ENCRYPTED" | "$FORM_USE_ENCRYPTED" | "$FORM_ERASE_PLAIN" | "$FORM_USE_PLAIN")
+        name=$(form_name "Name in Files" "$(form_free_name Data)") || form_cancel
+        KARCHY_DISK_NAMES+=("$disk=$name")
+        if [[ $choice == "$FORM_ERASE_ENCRYPTED" || $choice == "$FORM_USE_ENCRYPTED" ]]; then
+          KARCHY_ENCRYPT_DISKS+="${KARCHY_ENCRYPT_DISKS:+ }$disk"
+        else
+          KARCHY_PLAIN_DISKS+="${KARCHY_PLAIN_DISKS:+ }$disk"
+        fi
+        ;;
+      "$FORM_KEEP") form_keep_volumes "$disk" ;;
+    esac
     form_screen
   done
+  ((${#disks[@]} == 0)) || FORM_OTHERS_ASKED=1
+  form_screen
 }
+
+# The disk a question is about, above it: its model and size, and what is
+# on it now.
+form_disk_heading() {
+  ui_line "Another disk: $(disks_title "$1")"
+  ui_line "On it now: $(disks_field "$1" contents)" "$UI_DIM"
+  ui_line
+}
+
+# The volumes of a kept disk that karchy mounts, each with a name, and the
+# password of each encrypted one. An encrypted volume left locked, or one
+# that holds no filesystem karchy mounts, gets no name.
+form_keep_volumes() {
+  local disk="$1" line part fstype label default name pass inner
+  local -a volumes
+  mapfile -t volumes < <(disks_volumes "$disk")
+  for line in "${volumes[@]}"; do
+    IFS=$'\x1f' read -r part fstype label _ <<<"$line"
+    if [[ $fstype == crypto_LUKS ]]; then
+      install_encrypted || continue
+      pass=$(form_volume_password "$part" "$label")
+      # The screen again, without a "wrong password" line under it.
+      form_screen
+      form_disk_heading "$disk"
+      [[ -n $pass ]] || continue
+      inner=$(form_peek "$part" "$pass")
+      IFS=$'\x1f' read -r fstype label <<<"$inner"
+      [[ " ntfs exfat vfat ext4 btrfs xfs " == *" ${fstype:-none} "* ]] || continue
+      KARCHY_UNLOCK[$part]=$pass
+    fi
+    default=$label
+    [[ -n $default || $fstype != ntfs ]] || ! disks_windows "$disk" || default=Windows
+    default=$(form_free_name "${default:-Disk}")
+    name=$(form_name "Name in Files for ${label:-its $(disks_fs_name "$fstype") part}" "$default") || form_cancel
+    KARCHY_DISK_NAMES+=("$part=$name")
+  done
+}
+
+# The password that opens an encrypted volume: the install password when it
+# does, otherwise one asked for, again until it opens the volume. Empty when
+# the person leaves it locked.
+form_volume_password() {
+  local part="$1" label="$2" pass
+  if printf '%s' "$KARCHY_PASSWORD" | cryptsetup open --test-passphrase --key-file=- "$part" 2>/dev/null; then
+    printf '%s' "$KARCHY_PASSWORD"
+    return
+  fi
+  while true; do
+    pass=$(gum input --password --header "Password for ${label:-the encrypted part} (Enter leaves it locked)") || form_cancel
+    [[ -n $pass ]] || return 0
+    if printf '%s' "$pass" | cryptsetup open --test-passphrase --key-file=- "$part" 2>/dev/null; then
+      printf '%s' "$pass"
+      return
+    fi
+    form_retry "That password doesn't open ${label:-it}." >&2
+  done
+}
+
+# What an encrypted volume holds: "<fstype>\x1f<label>", read through a
+# read-only mapping that is closed again at once.
+form_peek() {
+  local part="$1" pass="$2" peek=karchy-peek type="" label=""
+  printf '%s' "$pass" | cryptsetup open --readonly --key-file=- "$part" "$peek" 2>/dev/null || return 0
+  udevadm settle 2>/dev/null || true
+  type=$(blkid -o value -s TYPE "/dev/mapper/$peek" 2>/dev/null || true)
+  label=$(blkid -o value -s LABEL "/dev/mapper/$peek" 2>/dev/null || true)
+  cryptsetup close "$peek" 2>/dev/null || true
+  printf '%s\x1f%s\n' "$type" "$label"
+}
+
+# A name for a disk in Files: Enter keeps the suggested one. Letters, digits,
+# spaces, dot, dash and underscore, up to 32, and not one another disk has
+# (ignoring case, as their folders in /mnt would clash).
+form_name() {
+  local header="$1" default="$2" name=""
+  while true; do
+    name=$(gum input --header "$header (Enter keeps $default)" --placeholder "$default" --value "$name") || return 1
+    name=${name:-$default}
+    if [[ ! $name =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,31}$ ]]; then
+      form_retry "Use letters, digits, spaces, dots, dashes and underscores, up to 32." >&2
+    elif form_name_taken "$name"; then
+      form_retry "Another disk is already called $name." >&2
+    else
+      printf '%s' "$name"
+      return
+    fi
+  done
+}
+
+form_name_taken() {
+  local entry taken
+  for entry in "${KARCHY_DISK_NAMES[@]}"; do
+    taken=${entry#*=}
+    [[ ${taken,,} == "${1,,}" ]] && return 0
+  done
+  return 1
+}
+
+# Words joined with a separator: form_join ", " a b c.
+form_join() {
+  local separator="$1" out="" word
+  shift
+  for word in "$@"; do
+    out+="${out:+$separator}$word"
+  done
+  printf '%s' "$out"
+}
+
+# The first of "Data", "Data 2", "Data 3" ... no disk has yet.
+form_free_name() {
+  local name="$1" number=2
+  while form_name_taken "$name"; do
+    name="$1 $number"
+    number=$((number + 1))
+  done
+  printf '%s' "$name"
+}
+
+# What happens to each other internal disk, from the answers (the form's or
+# an answer file's): "<disk><TAB><what happens>", what happens starting with
+# "erased", "kept" or "stays empty".
+form_disk_plan() {
+  local disk name line part fstype label
+  local -a said
+  while IFS= read -r disk; do
+    name=$(form_disk_name_of "$disk")
+    if [[ " $KARCHY_ENCRYPT_DISKS " == *" $disk "* ]]; then
+      printf '%s\terased, becomes %s (encrypted)\n' "$disk" "${name:-storage}"
+    elif [[ " $KARCHY_PLAIN_DISKS " == *" $disk "* ]]; then
+      printf '%s\terased, becomes %s (not encrypted)\n' "$disk" "${name:-storage}"
+    elif disks_empty "$disk"; then
+      printf '%s\tstays empty\n' "$disk"
+    else
+      said=()
+      while IFS=$'\x1f' read -r part fstype label _; do
+        name=$(form_disk_name_of "$part")
+        if [[ $fstype != crypto_LUKS ]]; then
+          said+=("shown as ${name:-${label:-$(disks_fs_name "$fstype") part}}")
+        elif [[ -n ${KARCHY_UNLOCK[$part]+set} ]]; then
+          said+=("shown as ${name:-${label:-encrypted part}}, opens at boot")
+        else
+          said+=("${label:-the encrypted part} stays locked")
+        fi
+      done < <(disks_volumes "$disk")
+      ((${#said[@]})) || said=("nothing on it that karchy opens")
+      printf '%s\tkept, %s\n' "$disk" "$(form_join "; " "${said[@]}")"
+    fi
+  done < <(disks_others "$KARCHY_DISK")
+}
+
+# The name a disk or volume was given, or nothing.
+form_disk_name_of() {
+  local entry
+  for entry in "${KARCHY_DISK_NAMES[@]}"; do
+    [[ ${entry%%=*} == "$1" ]] && { printf '%s' "${entry#*=}"; return; }
+  done
+  return 0
+}
+
+# The other disks on the form's screen, by the names they were given:
+# "Photos, Archive, Games (erased), Windows".
+form_other_disks_label() {
+  local entry disk
+  local -a parts=()
+  for entry in "${KARCHY_DISK_NAMES[@]}"; do
+    disk=${entry%%=*}
+    [[ " $KARCHY_ENCRYPT_DISKS $KARCHY_PLAIN_DISKS " == *" $disk "* ]] || disk=""
+    parts+=("${entry#*=}${disk:+ (erased)}")
+  done
+  ((${#parts[@]})) || parts=("kept as they are")
+  form_join ", " "${parts[@]}"
+}
+
 
 form_password() {
   local first second header="Password (logs you in, and is asked for by sudo)"
@@ -193,11 +377,11 @@ form_screen() {
   ui_line "Esc stops the installer. Nothing is erased until you confirm at the end." "$UI_DIM"
   ui_line
   [[ -z ${KARCHY_KEYMAP:-} ]] || ui_field "Keyboard" "$KARCHY_KEYMAP"
-  [[ -z ${KARCHY_DISK:-} ]] || ui_field "Disk" "$KARCHY_DISK"
-  [[ -z ${KARCHY_ENCRYPT:-} ]] || ui_field "Protection" "$(form_protection_label)"
-  [[ -z ${FORM_OTHER_DISKS:-} ]] || ui_field "Other disks" "$FORM_OTHER_DISKS"
+  [[ -z ${KARCHY_DISK:-} ]] || ui_field "Install on" "$(disks_title "$KARCHY_DISK")"
+  [[ -z ${KARCHY_ENCRYPT:-} ]] || ui_field "Encryption" "$(form_protection_label)"
   [[ -z ${KARCHY_USER:-} ]] || ui_field "User" "$KARCHY_USER"
   [[ -z ${KARCHY_PASSWORD:-} ]] || ui_field "Password" "set"
+  [[ -z ${FORM_OTHERS_ASKED:-} ]] || ui_field "Other disks" "$(form_other_disks_label)"
   [[ -z ${KARCHY_HOSTNAME:-} ]] || ui_field "Computer" "$KARCHY_HOSTNAME"
   [[ -z ${KARCHY_TIMEZONE:-} ]] || ui_field "Timezone" "$KARCHY_TIMEZONE"
   [[ -z ${KARCHY_CHANNEL:-} ]] || ui_field "Updates" "$KARCHY_CHANNEL channel"
@@ -206,10 +390,12 @@ form_screen() {
 
 form_run() {
   local reason
-  form_require_gum
+  form_require_tools gum jq
   # An unattended config's variables don't belong in a form's first screen.
   unset KARCHY_KEYMAP KARCHY_DISK KARCHY_USER KARCHY_PASSWORD KARCHY_HOSTNAME KARCHY_TIMEZONE KARCHY_CHANNEL
-  unset KARCHY_ENCRYPT KARCHY_ENCRYPT_DISKS FORM_OTHER_DISKS
+  unset KARCHY_ENCRYPT KARCHY_ENCRYPT_DISKS KARCHY_PLAIN_DISKS
+  KARCHY_DISK_NAMES=() FORM_OTHERS_ASKED=""
+  KARCHY_UNLOCK=()
   form_screen
 
   # The layout first: every answer after it, the disk's name and the password
@@ -219,8 +405,6 @@ form_run() {
   form_screen
   form_disk
   form_protection
-  form_screen
-  form_other_disks
   form_screen
 
   while true; do
@@ -232,6 +416,9 @@ form_run() {
   form_screen
 
   form_password
+  form_screen
+  # After the password: an encrypted volume on a kept disk is tried with it.
+  form_other_disks
   form_screen
   KARCHY_FULL_NAME=$(gum input --header "Full name (for git, optional)") || form_cancel
   while true; do
@@ -296,17 +483,38 @@ form_user_refusal() {
   printf '%s' "${reason#users-settings: }"
 }
 
-# The last question, after the summary: nothing is written before it.
 # Whether a release channel has a published repository (its database).
 channel_published() {
   curl -fsL --max-time 20 -o /dev/null "$KARCHY_REPO_SERVER/repo-$1/karchy.db"
 }
 
+# The last question, under the summary. Erase and install starts; Change
+# disks asks the disk questions again, keeping every other answer; Stop
+# (selected) ends the installer with nothing changed. 0 to install, 1 to
+# change the disks.
+FORM_INSTALL="Erase and install"
+FORM_CHANGE_DISKS="Change disks"
+FORM_STOP="Stop"
+
 form_confirm() {
-  local what="$KARCHY_DISK"
-  [[ -z $KARCHY_ENCRYPT_DISKS ]] || what+=" and ${KARCHY_ENCRYPT_DISKS// / and }"
-  form_yes_no --default=false --affirmative "Erase and install" --negative "Stop" \
-    "Erase $what and install karchy?" || form_cancel
+  local choice
+  choice=$(gum choose --header "Erase and install karchy?" --selected "$FORM_STOP" \
+    "$FORM_INSTALL" "$FORM_CHANGE_DISKS" "$FORM_STOP") || form_cancel
+  case "$choice" in
+    "$FORM_INSTALL") return 0 ;;
+    "$FORM_CHANGE_DISKS") return 1 ;;
+    *) form_cancel ;;
+  esac
+}
+
+form_change_disks() {
+  FORM_OTHERS_ASKED=""
+  form_screen
+  form_disk
+  form_protection
+  form_screen
+  form_other_disks
+  form_screen
 }
 
 # Load answers from a file instead of asking (unattended installs and tests).
@@ -314,6 +522,8 @@ form_confirm() {
 form_load() {
   local file="$1"
   [[ -f $file ]] || die "config file not found: $file"
+  form_require_tools jq
+  KARCHY_DISK_NAMES=()
   # shellcheck source=/dev/null
   source "$file"
   local var
@@ -340,6 +550,38 @@ form_load() {
     [[ -b $disk && $(lsblk -dno TYPE "$disk" 2>/dev/null) == disk ]] || die "$file names $disk in KARCHY_ENCRYPT_DISKS, which is not a disk on this computer (lsblk lists them); nothing was changed."
     [[ $disk != "$KARCHY_DISK" ]] || die "$file names $disk both as the system disk and in KARCHY_ENCRYPT_DISKS; nothing was changed."
   done
+  # Other internal disks to erase as plain storage (D-272).
+  KARCHY_PLAIN_DISKS=${KARCHY_PLAIN_DISKS:-}
+  for disk in $KARCHY_PLAIN_DISKS; do
+    [[ -b $disk && $(lsblk -dno TYPE "$disk" 2>/dev/null) == disk ]] || die "$file names $disk in KARCHY_PLAIN_DISKS, which is not a disk on this computer (lsblk lists them); nothing was changed."
+    [[ $disk != "$KARCHY_DISK" ]] || die "$file names $disk both as the system disk and in KARCHY_PLAIN_DISKS; nothing was changed."
+    [[ " $KARCHY_ENCRYPT_DISKS " != *" $disk "* ]] || die "$file names $disk in both KARCHY_ENCRYPT_DISKS and KARCHY_PLAIN_DISKS; nothing was changed."
+  done
+  # Names in Files for erased disks and kept volumes: "<device>=<name>".
+  local entry name
+  local -a names=("${KARCHY_DISK_NAMES[@]}")
+  KARCHY_DISK_NAMES=()
+  for entry in "${names[@]}"; do
+    name=${entry#*=}
+    [[ $entry == /dev/*=* && $name =~ ^[A-Za-z0-9][A-Za-z0-9\ ._-]{0,31}$ ]] ||
+      die "$file has \"$entry\" in KARCHY_DISK_NAMES; each is <device>=<name>, the name letters, digits, spaces, dots, dashes and underscores, up to 32; nothing was changed."
+    ! form_name_taken "$name" || die "$file names two disks $name in KARCHY_DISK_NAMES; nothing was changed."
+    KARCHY_DISK_NAMES+=("$entry")
+  done
+  # An encrypted volume on a kept disk opens at boot when the install
+  # password opens it (and the system disk is encrypted, where its key goes).
+  KARCHY_UNLOCK=()
+  local line part fstype
+  if install_encrypted; then
+    while IFS= read -r disk; do
+      [[ " $KARCHY_ENCRYPT_DISKS $KARCHY_PLAIN_DISKS " != *" $disk "* ]] || continue
+      while IFS=$'\t' read -r part fstype _; do
+        [[ $fstype == crypto_LUKS ]] || continue
+        printf '%s' "$KARCHY_PASSWORD" | cryptsetup open --test-passphrase --key-file=- "$part" 2>/dev/null || continue
+        KARCHY_UNLOCK[$part]=$KARCHY_PASSWORD
+      done < <(disks_volumes "$disk")
+    done < <(disks_others "$KARCHY_DISK")
+  fi
   [[ -z ${KARCHY_KEYRING_KEY_FILE:-} || $KARCHY_ENCRYPT != login ]] ||
     die "KARCHY_KEYRING_KEY_FILE can't be used with KARCHY_ENCRYPT=login: there the keyring opens with the sign-in password, not with a key; nothing was changed."
   # dev: a local packaging/build, for VM tests only.

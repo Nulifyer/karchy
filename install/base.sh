@@ -297,17 +297,23 @@ base_user() {
   fi
 }
 
-# Internal data disks already in the machine get mounts at /mnt/<label> (D-24),
-# by the same rules the login check uses for disks added later. The disks
-# just encrypted (disk_data_encrypt) are among them: they are open, and the
-# target's crypttab names them.
+# Internal data disks already in the machine get mounts at /mnt/<name> (D-24),
+# by the same rules the login check uses for disks added later: the name given
+# in the form (D-272), else the label. The disks just erased for storage
+# (disk_storage) are among them; an encrypted one is open, and the target's
+# crypttab names it.
 base_data_disks() {
-  local uid gid device fstype mount line
+  local uid gid device fstype mount line name made disk
   uid=$(in_target id -u "$KARCHY_USER")
   gid=$(in_target id -g "$KARCHY_USER")
   while IFS=$'\t' read -r device _ fstype _ mount; do
+    name=$(base_volume_name "$device")
+    made=kept
+    disk=$(base_volume_disk "$device")
+    [[ -z $disk || " $KARCHY_ENCRYPT_DISKS $KARCHY_PLAIN_DISKS " != *" $disk "* ]] || made=new
     line=$(KARCHY_FSTAB="$KARCHY_MNT/etc/fstab" KARCHY_CRYPTTAB="$KARCHY_MNT/etc/crypttab" \
-      "$KARCHY_SRC/bin/karchy-disk-fstab" line "$device" "$uid" "$gid")
+      "$KARCHY_SRC/bin/karchy-disk-fstab" line "$device" "$uid" "$gid" everyone "$name" "$made")
+    mount=$(awk '{ print $2 }' <<<"$line")
     mkdir -p "$KARCHY_MNT$mount"
     echo "$line" >>"$KARCHY_MNT/etc/fstab"
     log "data disk $device mounts at $mount"
@@ -319,6 +325,29 @@ base_data_disks() {
     fi
   done < <(KARCHY_FSTAB="$KARCHY_MNT/etc/fstab" KARCHY_CRYPTTAB="$KARCHY_MNT/etc/crypttab" \
     "$KARCHY_SRC/bin/karchy-disk-fstab" list)
+}
+
+# A data volume and what it is on, nearest first: "<device> <type>" lines,
+# from an opened encrypted volume to its partition to its disk. (lsblk
+# --inverse: an opened volume's PKNAME column is empty.)
+base_volume_chain() {
+  lsblk -nprso NAME,TYPE "$1" 2>/dev/null
+}
+
+# The name a data volume was given in the form (KARCHY_DISK_NAMES): its
+# own, its partition's (an opened encrypted volume) or its disk's (a disk
+# erased for storage). Nothing when it has none.
+base_volume_name() {
+  local device name
+  while read -r device _; do
+    name=$(form_disk_name_of "$device")
+    [[ -z $name ]] || { printf '%s' "$name"; return; }
+  done < <(base_volume_chain "$1")
+}
+
+# The disk a data volume is on.
+base_volume_disk() {
+  base_volume_chain "$1" | awk '$2 == "disk" { print $1; exit }'
 }
 
 # Non-secret install answers, for setup steps that run later. System files

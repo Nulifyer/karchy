@@ -8,7 +8,7 @@
 #                   (unattended installs and VM tests; FILE sets KARCHY_* vars)
 #   --reboot        Reboot when the install finishes
 #
-# Erases the chosen disk, and any other disk chosen for encryption. Every
+# Erases the chosen disk, and any other disk chosen for storage. Every
 # step is logged to /var/log/karchy-install.log
 # and copied into the installed system. On a terminal the installer draws its
 # screens (install/ui.sh); with its output in a pipe or a file, or with
@@ -20,6 +20,7 @@ KARCHY_SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 source "$KARCHY_SRC/install/lib.sh"
 source "$KARCHY_SRC/install/ui.sh"
 source "$KARCHY_SRC/install/network.sh"
+source "$KARCHY_SRC/install/disks.sh"
 source "$KARCHY_SRC/install/form.sh"
 source "$KARCHY_SRC/install/disk.sh"
 source "$KARCHY_SRC/install/base.sh"
@@ -65,26 +66,22 @@ preflight() {
 # What is about to happen, before anything is written: the answers, and what
 # is lost.
 summary() {
-  local size model disk
-  size=$(lsblk -dno SIZE "$KARCHY_DISK" 2>/dev/null | tr -d ' ') || true
-  model=$(lsblk -dno MODEL "$KARCHY_DISK" 2>/dev/null | sed 's/[[:space:]]*$//') || true
-  ui_header "Ready to install" 16
-  ui_field "Disk" "$KARCHY_DISK  ${size}${model:+  $model}"
+  local disk what title
+  local -a plan
+  mapfile -t plan < <(form_disk_plan)
+  ui_header "Ready to install" $((17 + ${#plan[@]}))
+  ui_field "Install on" "$(disks_title "$KARCHY_DISK") (${KARCHY_DISK#/dev/})"
   if install_encrypted; then
-    ui_field "Protection" "$(form_protection_label)"
+    ui_field "Encryption" "$(form_protection_label)"
   else
-    ui_field "Protection" "$(form_protection_label)" "$UI_RED"
+    ui_field "Encryption" "$(form_protection_label)" "$UI_RED"
   fi
-  for disk in $KARCHY_ENCRYPT_DISKS; do
-    ui_field "Also encrypted" "$disk  $(form_disk_name "$disk")"
+  # Every other internal disk and what happens to it, so it is plain that
+  # nothing happens to the ones kept.
+  for disk in "${plan[@]}"; do
+    what=${disk#*$'\t'}
+    ui_field "Other disk" "$(disks_title "${disk%%$'\t'*}"): $what"
   done
-  # The other internal disks that stay as they are, so it is plain that
-  # nothing happens to them.
-  local -a kept=()
-  while IFS= read -r disk; do
-    [[ " $KARCHY_ENCRYPT_DISKS " == *" $disk "* ]] || kept+=("$disk")
-  done < <(form_other_disks_list)
-  ((${#kept[@]} == 0)) || ui_field "Other disks" "${kept[*]} kept as they are"
   ui_field "User" "$KARCHY_USER"
   ui_field "Computer" "$KARCHY_HOSTNAME"
   ui_field "Keyboard" "$KARCHY_KEYMAP"
@@ -93,9 +90,10 @@ summary() {
   ui_field "Secure Boot" "$KARCHY_SECUREBOOT"
   ui_field "Deduplication" "$KARCHY_BEES"
   ui_line
-  ui_line "This erases $KARCHY_DISK. Everything on it is lost." "$UI_RED$UI_BOLD"
-  for disk in $KARCHY_ENCRYPT_DISKS; do
-    ui_line "This also erases $disk ($(form_disk_name "$disk")). Everything on it is lost." "$UI_RED$UI_BOLD"
+  ui_line "This erases $(disks_title "$KARCHY_DISK") (${KARCHY_DISK#/dev/}). Everything on it is lost." "$UI_RED$UI_BOLD"
+  for disk in $KARCHY_ENCRYPT_DISKS $KARCHY_PLAIN_DISKS; do
+    title=$(disks_title "$disk")
+    ui_line "This also erases $title (${disk#/dev/}). Everything on it is lost." "$UI_RED$UI_BOLD"
   done
   # Without encryption: who can read the disk, said where the erase is said.
   if ! install_encrypted; then
@@ -128,7 +126,7 @@ finish() {
   fi
   echo "$(date +%H:%M:%S) karchy is installed." >>"$KARCHY_INSTALL_LOG"
   ui_header "karchy is installed" $((10 + ${#KARCHY_NOTES[@]}))
-  ui_line "✓ Installed on $KARCHY_DISK in $elapsed" "$UI_GREEN"
+  ui_line "✓ Installed on $(disks_title "$KARCHY_DISK") in $elapsed" "$UI_GREEN"
   ui_line
   # How the restart happens: by itself (--reboot), by the question that
   # follows the form's install, or by hand after an answer file's, which
@@ -170,9 +168,14 @@ else
   form_run
 fi
 summary
-[[ -n $config_file ]] || form_confirm
+if [[ -z $config_file ]]; then
+  while ! form_confirm; do
+    form_change_disks
+    summary
+  done
+fi
 
-step "Partition $KARCHY_DISK" disk_partition
+step "Partition the disk" disk_partition
 ! install_encrypted || step "Encrypt the root partition" disk_encrypt
 step "Create filesystems and subvolumes" disk_filesystems
 step "Mount subvolumes" disk_mount
@@ -185,7 +188,8 @@ step "Configure repositories" base_repos_target
 step "Locale, time and hostname" base_locale
 step "Create user $KARCHY_USER" base_user
 step "Record install answers" base_install_conf
-[[ -z $KARCHY_ENCRYPT_DISKS ]] || step "Encrypt the other disks" disk_data_encrypt
+[[ -z "$KARCHY_ENCRYPT_DISKS$KARCHY_PLAIN_DISKS" ]] || step "Prepare the storage disks" disk_storage
+((${#KARCHY_UNLOCK[@]} == 0)) || step "Open the kept encrypted disks at boot" disk_unlock_kept
 step "Find data disks" base_data_disks
 step "Configure snapshots" base_snapper
 step "Install the bootloader" base_bootloader
@@ -204,7 +208,7 @@ step "Link resolv.conf" base_resolved_link
 
 steps_run
 
-unset KARCHY_PASSWORD
+unset KARCHY_PASSWORD KARCHY_UNLOCK
 ui_kernel_log
 install -Dm 0600 "$KARCHY_INSTALL_LOG" "$KARCHY_MNT/var/log/karchy-install.log"
 swapoff "$KARCHY_MNT/swap/swapfile" || true

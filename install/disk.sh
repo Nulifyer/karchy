@@ -56,7 +56,7 @@ disk_partition() {
 # Make a partition a LUKS2 volume that the install password opens, and open
 # it as luks-<its UUID> (the name udisks and systemd use too). Sets
 # LUKS_UUID and LUKS_MAPPER. The system disk and the other disks chosen in
-# the form (disk_data_encrypt) are made the same way.
+# the form (disk_storage) are made the same way.
 luks_format_open() {
   local part="$1" label="$2"
   printf '%s' "$KARCHY_PASSWORD" |
@@ -78,61 +78,116 @@ disk_encrypt() {
   KARCHY_ROOT_DEV="/dev/mapper/$LUKS_MAPPER"
 }
 
-# The other internal disks chosen in the form (KARCHY_ENCRYPT_DISKS, D-132):
-# each is erased and becomes one LUKS2 volume with a btrfs filesystem, labelled
-# data, data2, ... It has two keys. The install password, so the disk can
-# always be opened by hand (recovery, another computer). And a random key
-# file in /etc/cryptsetup-keys.d on the encrypted system disk (root only),
-# which /etc/crypttab names: once the system disk is open, systemd opens
-# these with no second prompt. nofail: a boot never waits for a disk that was
-# taken out. base_data_disks then gives each its fstab line and scrub timer,
-# as for any data disk (D-24).
-disk_data_encrypt() {
-  local disk part label key uid gid number=0
+# The other internal disks chosen in the form for storage (D-132, D-272):
+# each is erased and becomes one btrfs filesystem, inside LUKS2 for
+# KARCHY_ENCRYPT_DISKS and on the partition itself for KARCHY_PLAIN_DISKS. Its
+# label is the name given in the form (KARCHY_DISK_NAMES), or data, data2, ...
+# from an answer file without one.
+#
+# An encrypted one has two keys. The install password, so the disk can always
+# be opened by hand (recovery, another computer). And a random key file in
+# /etc/cryptsetup-keys.d on the encrypted system disk (root only), which
+# /etc/crypttab names: once the system disk is open, systemd opens these with
+# no second prompt. nofail: a boot never waits for a disk that was taken out.
+# base_data_disks then gives each its fstab line and scrub timer, as for any
+# data disk (D-24).
+disk_storage() {
+  local disk part label device uid gid number=0
   uid=$(in_target id -u "$KARCHY_USER")
   gid=$(in_target id -g "$KARCHY_USER")
   install -d -m 0700 "$KARCHY_MNT/etc/cryptsetup-keys.d"
-  for disk in $KARCHY_ENCRYPT_DISKS; do
+  for disk in $KARCHY_ENCRYPT_DISKS $KARCHY_PLAIN_DISKS; do
     number=$((number + 1))
-    label=data
-    ((number == 1)) || label="data$number"
+    label=$(form_disk_name_of "$disk")
+    if [[ -z $label ]]; then
+      label=data
+      ((number == 1)) || label="data$number"
+    fi
+    local encrypted=false
+    [[ " $KARCHY_ENCRYPT_DISKS " != *" $disk "* ]] || encrypted=true
     wipefs --all --force "$disk"
     sgdisk --zap-all "$disk"
-    sgdisk --new=1:0:0 --typecode=1:8309 --change-name=1:"$label" "$disk"
+    if [[ $encrypted == true ]]; then
+      sgdisk --new=1:0:0 --typecode=1:8309 --change-name=1:"$label" "$disk"
+    else
+      sgdisk --new=1:0:0 --typecode=1:8300 --change-name=1:"$label" "$disk"
+    fi
     partprobe "$disk"
     udevadm settle
     part=$(partition "$disk" 1)
     [[ -b $part ]] || return 1
     wipefs --all --force "$part"
 
-    luks_format_open "$part" "$label"
-    key="/etc/cryptsetup-keys.d/$LUKS_MAPPER.key"
-    (umask 077 && head -c 64 /dev/urandom >"$KARCHY_MNT$key")
-    chmod 0400 "$KARCHY_MNT$key"
-    # The key is 64 random bytes, so it needs no slow key derivation: PBKDF2
-    # at its minimum opens the disk at boot in milliseconds, where the
-    # password's Argon2 takes seconds and a gigabyte of memory.
-    printf '%s' "$KARCHY_PASSWORD" |
-      cryptsetup luksAddKey --batch-mode --key-file=- --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
-        "$part" "$KARCHY_MNT$key"
-    cryptsetup open --test-passphrase --key-file "$KARCHY_MNT$key" "$part"
-    printf '%s UUID=%s %s luks,nofail\n' "$LUKS_MAPPER" "$LUKS_UUID" "$key" >>"$KARCHY_MNT/etc/crypttab"
-
-    mkfs.btrfs --force --label "$label" "/dev/mapper/$LUKS_MAPPER"
+    device=$part
+    if [[ $encrypted == true ]]; then
+      luks_format_open "$part" "$label"
+      disk_key_file "$part" "$KARCHY_PASSWORD"
+      device="/dev/mapper/$LUKS_MAPPER"
+    fi
+    mkfs.btrfs --force --label "$label" "$device"
     # A new, empty disk: for everyone on this computer, as Windows has a second
     # volume (D-203; what /usr/lib/karchy/kept-storage disk-access sets).
     # The default ACL makes what anyone creates there writable by everyone,
     # whatever their umask. Settings › Storage changes it to "Only me".
     local mount
     mount=$(mktemp -d)
-    mount -t btrfs "/dev/mapper/$LUKS_MAPPER" "$mount"
+    mount -t btrfs "$device" "$mount"
     chown "$uid:$gid" "$mount"
     chmod 0777 "$mount"
     setfacl -d -m u::rwx,g::rwx,o::rwx "$mount"
     umount "$mount"
     rmdir "$mount"
     udevadm settle
-    log "$disk is erased and encrypted; it opens at boot with the system disk"
+    if [[ $encrypted == true ]]; then
+      log "$disk is erased and encrypted as $label; it opens at boot with the system disk"
+    else
+      log "$disk is erased as $label, not encrypted"
+    fi
+  done
+}
+
+# Give an open LUKS volume (LUKS_MAPPER, LUKS_UUID) a random key file on the
+# encrypted system disk and a crypttab line that opens it with that key after
+# the system disk, nofail. The key is 64 random bytes, so it needs no slow key
+# derivation: PBKDF2 at its minimum opens the disk at boot in milliseconds,
+# where a password's Argon2 takes seconds and a gigabyte of memory. Returns 1
+# when the volume takes no more keys (every key slot used).
+disk_key_file() {
+  local part="$1" password="$2" key
+  key="/etc/cryptsetup-keys.d/$LUKS_MAPPER.key"
+  (umask 077 && head -c 64 /dev/urandom >"$KARCHY_MNT$key")
+  chmod 0400 "$KARCHY_MNT$key"
+  if ! printf '%s' "$password" |
+    cryptsetup luksAddKey --batch-mode --key-file=- --pbkdf pbkdf2 --pbkdf-force-iterations 1000 \
+      "$part" "$KARCHY_MNT$key"; then
+    rm -f "$KARCHY_MNT$key"
+    return 1
+  fi
+  cryptsetup open --test-passphrase --key-file "$KARCHY_MNT$key" "$part"
+  printf '%s UUID=%s %s luks,nofail\n' "$LUKS_MAPPER" "$LUKS_UUID" "$key" >>"$KARCHY_MNT/etc/crypttab"
+}
+
+# The encrypted volumes on kept disks whose password the form was given
+# (KARCHY_UNLOCK, D-272): each is opened and gets a key file and a crypttab
+# line, so it opens at boot with the system disk; its files and its own
+# passwords stay as they are. base_data_disks then mounts what it holds.
+disk_unlock_kept() {
+  local part
+  install -d -m 0700 "$KARCHY_MNT/etc/cryptsetup-keys.d"
+  for part in "${!KARCHY_UNLOCK[@]}"; do
+    LUKS_UUID=$(cryptsetup luksUUID "$part")
+    LUKS_MAPPER="luks-$LUKS_UUID"
+    if [[ ! -e /dev/mapper/$LUKS_MAPPER ]]; then
+      printf '%s' "${KARCHY_UNLOCK[$part]}" | cryptsetup open --key-file=- --allow-discards "$part" "$LUKS_MAPPER"
+      KARCHY_MAPPERS+=("$LUKS_MAPPER")
+    fi
+    udevadm settle
+    if disk_key_file "$part" "${KARCHY_UNLOCK[$part]}"; then
+      log "$part opens at boot with the system disk"
+    else
+      KARCHY_NOTES+=("The encrypted part of $(disks_title "$(lsblk -npo PKNAME "$part" | head -n 1)") has no free key slot, so it stays locked at boot; unlock it in Files.")
+      cryptsetup close "$LUKS_MAPPER" || true
+    fi
   done
 }
 

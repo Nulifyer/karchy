@@ -52,10 +52,10 @@ The installer asks these questions in order. Nothing is written to a disk while 
 | Question | What to know |
 | --- | --- |
 | Keyboard | Applies at once, so you type the password in the layout the computer will use at boot. |
-| Disk | The disk that is erased. You type its name to confirm. |
+| Where to install | Each disk is listed with its model, size and what is on it now (Windows, karchy, encrypted, empty, a filesystem and its label), the device name last. The one you pick is erased. A computer with one disk skips this question. |
 | Disk encryption | **Encrypted** is selected already. See [Disk encryption](#disk-encryption). |
-| Other internal disks | Asked only with encryption, and only when the computer has more disks. See [Other internal disks](#other-internal-disks). |
 | Username and password | One password. On an encrypted install it opens the disk and logs you in. |
+| Other internal disks | Asked for each other internal disk. See [Other internal disks](#other-internal-disks). |
 | Name and email | Used to set up git. |
 | Computer name | The name the computer has on the network. |
 | Timezone | |
@@ -67,7 +67,7 @@ Esc or Ctrl-C at a question leaves the installer for a shell, with nothing chang
 
 ## 5. Check the summary and install
 
-The summary lists every answer. It shows in red which disks are erased and, without encryption, who can then read the disk. Confirm **Erase and install** to start. Until then nothing is written.
+The summary lists every answer, and every disk by its model and size with what happens to it. It shows in red which disks are erased and, without encryption, who can then read the disk. **Erase and install** starts; **Change disks** asks the disk questions again and keeps your other answers; **Stop** (selected already) leaves with nothing changed. Until you start, nothing is written.
 
 The installer shows its steps as a list, with a check mark for each finished one. A step that fails turns red, with the end of the log and how to try again.
 
@@ -108,12 +108,17 @@ The choice is made at install time. To change it later you install again.
 
 ### Other internal disks
 
-With **Encrypted**, the installer shows each other internal disk with its size, model and partitions, and asks what to do with it. USB sticks and the install stick are not listed.
+The installer asks about each other internal disk in turn, showing its model, size and what is on it. USB drives, memory cards and the install stick are not listed.
 
-- **Keep it as it is** (selected already). Nothing on it changes. Its partitions are mounted under `/mnt/<label>`.
-- **Erase and encrypt it.** Everything on it is erased; you type its name to confirm. It becomes an encrypted data disk, mounted at `/mnt/data` (`/mnt/data2` for the next one) and yours to write to. It opens at boot together with the system disk, without a second question. Your install password opens it too, for example in another computer.
+For a disk with files on it:
 
-Without encryption on the system disk the question isn't asked, and the other disks are kept as they are.
+- **Keep its files and use it** (selected already). Nothing on it is erased. Each partition with a filesystem karchy mounts (NTFS, exFAT, FAT, ext4, btrfs, XFS) gets a name, which is what Files shows and its folder under `/mnt`. The partition's own label is suggested; a Windows partition is suggested as Windows.
+- **Erase it and use it for storage, encrypted.** Offered with an encrypted system disk. Everything on it is erased and it becomes one encrypted btrfs disk with the name you give (Data is suggested). It opens at boot together with the system disk, without a second question. Your install password opens it too, for example in another computer.
+- **Erase it and use it for storage, not encrypted.** The same, without encryption.
+
+An empty disk offers **Use it for storage**, encrypted or not, and **Leave it empty**. Storage disks are for everyone on the computer; Settings › Storage can make one yours only.
+
+A kept disk that is already encrypted opens at boot with the system disk when the installer knows its password: your install password is tried first, otherwise the installer asks for it (Enter leaves the disk locked, and Files unlocks it when you need it). karchy adds a key for it on the encrypted system disk; its files and its own password stay as they are. Without encryption on the system disk, an encrypted kept disk stays locked.
 
 ### Secure Boot
 
@@ -172,7 +177,7 @@ The same installer runs from the stock Arch ISO.
 
 ### Without the form: an answer file
 
-`karchy-install --config FILE` reads the answers from a file and asks nothing. The disk named in the file is erased without a confirmation.
+`karchy-install --config FILE` reads the answers from a file and asks nothing. The disks named in the file are erased without a confirmation. An encrypted partition on a kept disk opens at boot when the install password opens it.
 
 On the karchy ISO, press Esc at the first question to get a shell, then run the command. Or add `karchy.config=<file or http(s) URL>` to the boot entry (press `e` in the boot menu): the ISO fetches the file once the network is up and installs from it.
 
@@ -194,6 +199,8 @@ Those five are required. The optional ones:
 | `KARCHY_FULL_NAME`, `KARCHY_EMAIL` | for git | none |
 | `KARCHY_ENCRYPT` | `encrypted`, or `login` for no encryption | `encrypted` |
 | `KARCHY_ENCRYPT_DISKS` | other internal disks to erase and encrypt, separated by spaces: `"/dev/sdb /dev/nvme1n1"`. Needs `KARCHY_ENCRYPT=encrypted` | none |
+| `KARCHY_PLAIN_DISKS` | other internal disks to erase as storage without encryption, separated by spaces | none |
+| `KARCHY_DISK_NAMES` | names in Files, as a list of `<device>=<name>`: an erased disk by its device, a kept partition by its own: `KARCHY_DISK_NAMES=("/dev/sdb=Games" "/dev/sdc1=Photos")` | erased disks `data`, `data2`, ...; kept partitions their label |
 | `KARCHY_CHANNEL` | `stable` or `nightly` | `stable` |
 | `KARCHY_SECUREBOOT` | `auto` sets it up when the firmware is in Setup Mode; `yes`; `no` | `auto` |
 | `KARCHY_BEES` | `yes` or `no` | `yes` |

@@ -237,7 +237,7 @@ ui_duration() {
 ui_steps_begin() {
   UI_STARTED=$SECONDS
   [[ $KARCHY_UI == tui ]] || return 0
-  ui_header "Installing karchy on $KARCHY_DISK" "$((${#UI_STEP_NAMES[@]} + 5))"
+  ui_header "Installing karchy on $(disks_title "$KARCHY_DISK")" "$((${#UI_STEP_NAMES[@]} + 5))"
   UI_LIST_ROW=$((UI_HEADER_ROWS + 1))
   # Under the list: a blank line, the status line, the log's last line and
   # where the log is.
