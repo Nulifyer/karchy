@@ -153,8 +153,8 @@ FocusScope {
       border.width: isSelected ? Style.spacing.hairline * 2 : Style.spacing.hairline
       opacity: dragged ? 0.85 : 1
 
-      Behavior on x { enabled: !tile.dragged; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-      Behavior on y { enabled: !tile.dragged; NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+      Behavior on x { enabled: !tile.dragged; NumberAnimation { duration: Style.duration(Style.motion.fast); easing.type: Easing.OutCubic } }
+      Behavior on y { enabled: !tile.dragged; NumberAnimation { duration: Style.duration(Style.motion.fast); easing.type: Easing.OutCubic } }
 
       ColumnLayout {
         anchors.centerIn: parent
