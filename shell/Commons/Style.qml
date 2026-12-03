@@ -163,8 +163,13 @@ QtObject {
   function focusFillFor(foreground, accent, urgent) { return Util.alpha(focusStateColor(foreground, accent, urgent), focusFillAlpha) }
   function selectionFillFor(foreground, accent, urgent) { return Util.alpha(selectionStateColor(foreground, accent, urgent), selectionFillAlpha) }
 
-  function normalBorderFor(foreground, accent, urgent) { return Util.alpha(normalStateColor(foreground, accent, urgent), normalBorderAlpha) }
-  function hoverBorderFor(foreground, accent, urgent) { return Util.alpha(hoverStateColor(foreground, accent, urgent), hoverBorderAlpha) }
+  // An outline shows where a control is: the theme's opacity, or what 3:1 on
+  // the background takes where that is more (as Border.controlSpec does).
+  function outlineFor(c, least) {
+    return Util.alpha(c, Commons.Color.alphaForContrast(c, Commons.Color.background, Commons.Color.graphicContrast, least))
+  }
+  function normalBorderFor(foreground, accent, urgent) { return outlineFor(normalStateColor(foreground, accent, urgent), normalBorderAlpha) }
+  function hoverBorderFor(foreground, accent, urgent) { return outlineFor(hoverStateColor(foreground, accent, urgent), hoverBorderAlpha) }
   function selectedBorderFor(foreground, accent, urgent) { return Util.alpha(selectedStateColor(foreground, accent, urgent), selectedBorderAlpha) }
   // The focus ring's color is the theme-wide Commons.Color.focus, never the
   // control's own foreground: it has to read on every surface.

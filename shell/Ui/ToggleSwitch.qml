@@ -152,9 +152,9 @@ Item {
   // off, it is an outline. Fill, outline and knob are each kept at 3:1 on
   // what is behind them (WCAG's floor for the cue that tells a control's
   // state), so the state reads in a column of switches in any theme.
-  readonly property color _onFill: Commons.Color.ensureContrastLightness(accent, [surface], 3.0)
+  readonly property color _onFill: Commons.Color.ensureContrastLightness(accent, [surface], Commons.Color.graphicContrast)
   readonly property color _outline: Commons.Color.ensureContrastToward(
-    Util.mix(foreground, surface, Style.normalBorderAlpha), foreground, surface, 3.0)
+    Util.mix(foreground, surface, Style.normalBorderAlpha), foreground, surface, Commons.Color.graphicContrast)
   readonly property color _off: Commons.Color.disabledText(foreground, surface)
   readonly property color _onKnob: Util.contrast(surface, _onFill) >= Util.contrast(foreground, _onFill)
     ? surface : foreground

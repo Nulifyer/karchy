@@ -33,6 +33,27 @@ QtObject {
   // bright and ANSI variants).
   property var paletteValues: ({})
 
+  // ---------------------------------------------------------- floors
+  //
+  // WCAG asks 4.5:1 of text and 3:1 of what shows a control or its state.
+  // The floors sit a little above, so a color still clears them once the
+  // screen rounds it to 8 bits a channel.
+  readonly property real textContrast: 4.55
+  readonly property real graphicContrast: 3.05
+
+  // The strongest state fill a row or field paints under its text: the
+  // selected, hover and focus fills of [controls], text color over the
+  // surface. Text roles clear their floor on it as well as on the bare
+  // surface, so a description stays readable in a selected row and a
+  // placeholder in a focused field.
+  readonly property real stateFillAlpha: Math.max(
+    pickAlpha("controls.selected-fill-alpha", 0.18),
+    pickAlpha("controls.hover-cursor-fill-alpha", 0.12),
+    pickAlpha("controls.focus-fill-alpha", 0.12))
+  function stateFill(text, surface) {
+    return Util.mix(text, surface, root.stateFillAlpha)
+  }
+
   // ---------------------------------------------------------- text roles
   //
   // Quieter text blends the text color toward the surface it sits on, so it
@@ -56,12 +77,12 @@ QtObject {
 
   // Secondary text: descriptions, metadata, section headers, placeholders,
   // a dimmed icon that still says something. Readable body text, at least
-  // 4.5:1 on its surface (or the text color itself when the theme's own text
-  // has less), and clearly quieter than `text`.
+  // 4.5:1 on its surface and on the state fills drawn over it (or the text
+  // color itself when the theme's own text has less), and quieter than `text`.
   function secondaryText(text, surface) {
     var fg = text === undefined ? root.foreground : text
     var bg = surface === undefined ? root.background : surface
-    return ensureContrastToward(Util.mix(fg, bg, 0.72), fg, bg, 4.5)
+    return ensureContrastToward(Util.mix(fg, bg, 0.72), fg, root.stateFill(fg, bg), root.textContrast)
   }
 
   // Disabled or out-of-scope content: a control that can't be used now, a day
@@ -123,7 +144,7 @@ QtObject {
   // accent, kept at 3:1 against the background and against the selected fill
   // it may surround, so it reads as a ring in every theme.
   readonly property color focus: ensureContrastLightness(accent,
-    [background, Util.mix(foreground, background, 0.18)], 3.0)
+    [background, stateFill(foreground, background)], graphicContrast)
 
   // Text on a solid accent fill (a primary button): whichever of the theme's
   // background and foreground stands out more on the accent.
@@ -143,7 +164,8 @@ QtObject {
   // whose hue fits wins, then karchy's default theme's color. A theme can pin
   // one in shell.toml `[status]`. Each is then kept at 4.5:1 on the
   // background, so it works as text, as an icon and as a border; text drawn
-  // on a solid status fill uses the paired `*Text` color.
+  // on a solid status fill uses the paired `*Text` color. The floor counts
+  // the state fills too: a VM's state in a selected sidebar row.
   readonly property var statusHues: ({
     error: { ranges: [[340, 360], [0, 25]], keys: ["red", "bright_red", "color1", "color9"], fallback: "#ea6962" },
     warning: { ranges: [[25, 62]], keys: ["yellow", "bright_yellow", "orange", "color3", "color11"], fallback: "#d8a657" },
@@ -171,15 +193,15 @@ QtObject {
       if (hex && hueFits(Qt.color(hex), spec.ranges)) base = Qt.color(hex)
     }
     if (!base) base = Qt.color(spec.fallback)
-    return ensureContrastLightness(base, [background], 4.5)
+    return ensureContrastLightness(base, [background, stateFill(foreground, background)], textContrast)
   }
 
   readonly property QtObject status: QtObject {
     readonly property color error: root.statusColor("error")
     readonly property color warning: root.statusColor("warning")
     readonly property color success: root.statusColor("success")
-    // Each status color clears 4.5:1 on the background, so the background
-    // reads on a solid status fill just as well.
+    // Each status color clears 4.5:1 on the background (and on a selected
+    // row), so the background reads on a solid status fill just as well.
     readonly property color errorText: root.background
     readonly property color warningText: root.background
     readonly property color successText: root.background

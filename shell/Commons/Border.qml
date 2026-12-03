@@ -187,8 +187,7 @@ QtObject {
   // A control's outline is what shows where it is, so its opacity is the
   // theme's or what 3:1 on the background takes, whichever is more (D-197):
   // 0.4 of a light theme's text is 1.8:1.
-  // A little over 3, so the color as the screen rounds it is still 3:1.
-  readonly property real outlineContrast: 3.05
+  readonly property real outlineContrast: Commons.Color.graphicContrast
   readonly property real normalAlphaFloor: Commons.Color.alphaForContrast(
     Style.normalStateColor(), Commons.Color.background, root.outlineContrast, Style.normalBorderAlpha)
   readonly property real hoverAlphaFloor: Commons.Color.alphaForContrast(
