@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "karchy.keyboard",
+  "name": "Keyboard layout",
+  "version": "1.0.0",
+  "author": "Karchy",
+  "description": "The keyboard layout in use, while there are two or more",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Keyboard.qml"
+  },
+  "barWidget": {
+    "displayName": "Keyboard layout",
+    "description": "The keyboard layout in use, while there are two or more",
+    "category": "Input",
+    "allowMultiple": false
+  }
+}

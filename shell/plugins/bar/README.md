@@ -67,6 +67,7 @@ Example `shell.json` (bar subtree only shown):
 | `karchy.system-update` | Available update indicator | left = update |
 | `karchy.tray` | System tray | hover = reveal drawer · right on chevron = manage |
 | `karchy.microphone` | Mic icon + scroll volume | left = mute toggle · middle = audio panel · scroll = source volume |
+| `karchy.keyboard` | The keyboard layout in use (EN, DE), shown only while two layouts or more are loaded (Settings › Input) | left = next layout · right = Settings › Input |
 
 | `karchy.audio` | Volume icon + popup with master slider, output-device picker, per-app mixer | left = popup · right = mute · middle = popup · scroll = volume |
 | `karchy.network` | Wi-Fi/Ethernet icon + popup with Wi-Fi scan, signal, connect, DNS provider selection | left = popup |

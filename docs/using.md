@@ -155,7 +155,7 @@ In a terminal: `karchy theme list` and `karchy theme set "<name>"`.
 
 ## Keyboard layouts
 
-**Settings › Input › Layouts** lists your keyboard layouts in order. Add one by its name ("German", "English (US, intl., with dead keys)"), move it up or down, or remove it. The first is the default: each sign-in and the lock screen start in it. With two layouts or more, `Left Alt` + `Left Shift` goes to the next one when you let go of both keys, as on Windows, so `Alt` + `Shift` + `Tab` still goes back through the windows; **Switch layouts** on the same page picks another key or none.
+**Settings › Input › Layouts** lists your keyboard layouts in order. Add one by its name ("German", "English (US, intl., with dead keys)"), move it up or down, or remove it. The first is the default: each sign-in and the lock screen start in it. With two layouts or more, `Left Alt` + `Left Shift` goes to the next one when you let go of both keys, as on Windows, so `Alt` + `Shift` + `Tab` still goes back through the windows; **Switch layouts** on the same page picks another key or none. The bar shows the layout in use while you have more than one; a click on it goes to the next.
 
 Shortcuts work in every layout. They are read in the first layout, so one that can't type Latin letters (Russian, Greek, Arabic) never goes first: English (US) stays in front of it.
 
