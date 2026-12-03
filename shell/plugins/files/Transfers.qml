@@ -13,7 +13,12 @@ import "Model.js" as Model
 ColumnLayout {
   id: root
 
-  readonly property var shown: FileOps.jobs.filter(function(j) { return j.state !== "done" && j.state !== "canceled" })
+  // Only these jobs, when set: another app's Open or Save dialog shows the
+  // ones it started, not the Files windows' copies.
+  property var onlyIds: null
+  readonly property var shown: FileOps.jobs.filter(function(j) {
+    return j.state !== "done" && j.state !== "canceled" && (root.onlyIds === null || root.onlyIds.indexOf(j.id) !== -1)
+  })
   // The lines are kept by job: FileOps.jobs is a new list at every progress
   // step, and a Repeater given it would make each line again, taking the
   // Cancel button away between its press and its release.

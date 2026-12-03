@@ -1312,7 +1312,11 @@ Item {
           }
         }
 
-        Transfers { id: transfers; Layout.fillWidth: true }
+        Transfers {
+          id: transfers
+          Layout.fillWidth: true
+          onlyIds: root.picking ? Object.keys(root.started).map(Number) : null
+        }
 
         // Another app's dialog (D-207): the file name and its type, the app's
         // own choices, and Open or Save beside Cancel, as Windows' dialogs
