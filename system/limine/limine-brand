@@ -4,6 +4,8 @@
 # Installed as /usr/lib/karchy/limine-brand; the installer runs it as root
 # after limine-update has written limine.conf, and it can be run again at any
 # time (a later karchy that changes the look runs it from a migration).
+# `limine-brand font-scale` prints the font size this machine gets and
+# changes nothing.
 #
 # limine.conf's entries belong to limine-entry-tool and limine-snapper-sync,
 # which rewrite them and keep everything above the first entry as it is. This
@@ -12,10 +14,20 @@
 # Options the tools own (timeout, default_entry, hash_mismatch_panic) are left
 # alone.
 #
-# The letters are Limine's own font, doubled both ways (D-182). Limine draws
-# only fonts 8 dots wide and enlarges them by whole numbers, so a font of
-# karchy's own (D-121, D-154) gave no more detail, and Limine's is made for
-# those 8 dots. The font files earlier karchys put on the ESP are removed.
+# The letters are Limine's own font (D-182). Limine draws only fonts 8 dots
+# wide and enlarges them by whole numbers, so a font of karchy's own (D-121,
+# D-154) gave no more detail, and Limine's is made for those 8 dots. The font
+# files earlier karchys put on the ESP are removed.
+#
+# Its size is Limine's own choice, which follows the screen mode the firmware
+# runs: double from 2560x1440 up. That fits a monitor in every mode, including
+# a low mode the firmware falls back to (an RTX 5080 on a 3840x1600 monitor
+# booted at 1024x768, where a forced double size made the menu 16 mm tall
+# letters). It falls short only on a dense laptop panel below 2560x1440 (the
+# Framework 13 at 2256x1504, 201 ppi: 2 mm letters), so a built-in panel
+# (eDP) of 150 ppi or more, by its EDID, gets the font doubled (D-271). A
+# laptop's firmware drives its built-in panel at the panel's own mode, and
+# the panel never changes, so the size measured at install holds.
 #
 # limine-snapper-sync rewrites limine.conf after every snapshot, from what it
 # read a moment before. Without its lock, a block written in between was put
@@ -29,6 +41,49 @@
 # its hooks, so this runs it after a change.
 
 set -euo pipefail
+
+# 2x2 when a connected built-in panel is dense and below the size where Limine
+# doubles the font itself; nothing otherwise. The panel's own mode and size
+# come from its EDID's first detailed timing (the size in mm there, or the
+# base block's size in cm). A size that disagrees with the mode's shape is an
+# aspect ratio, not a size, and is ignored, as is an EDID that isn't one.
+panel_font_scale() {
+  local drm=${KARCHY_DRM_DIR:-/sys/class/drm} connector w h wmm hmm
+  local -a b
+  for connector in "$drm"/card*-eDP-*; do
+    [[ -r $connector/edid && $(cat "$connector/status" 2>/dev/null) == connected ]] || continue
+    mapfile -t b < <(od -An -v -tu1 -N128 "$connector/edid" | tr -s ' ' '\n' | sed '/^$/d')
+    ((${#b[@]} == 128)) || continue
+    [[ "${b[*]:0:8}" == "0 255 255 255 255 255 255 0" ]] || continue
+    ((b[54] || b[55])) || continue
+    w=$((b[56] | (b[58] >> 4) << 8))
+    h=$((b[59] | (b[61] >> 4) << 8))
+    wmm=$((b[66] | (b[68] >> 4) << 8))
+    hmm=$((b[67] | (b[68] & 15) << 8))
+    if ((wmm == 0 || hmm == 0)); then
+      wmm=$((b[21] * 10))
+      hmm=$((b[22] * 10))
+    fi
+    ((w > 0 && h > 0 && wmm > 0 && hmm > 0)) || continue
+    # The two directions' pixels per mm agree within 15%.
+    ((100 * w * hmm <= 115 * h * wmm && 100 * h * wmm <= 115 * w * hmm)) || continue
+    # Under 600 ppi: a size of a few mm is an aspect ratio too (16x9).
+    ((254 * w < 6000 * wmm)) || continue
+    # Limine doubles from 2560x1440 itself.
+    ((w >= 2560 && h >= 1440)) && continue
+    # 150 ppi or more: w / (wmm / 25.4) >= 150.
+    if ((254 * w >= 1500 * wmm)); then
+      echo 2x2
+      return 0
+    fi
+  done
+  return 0
+}
+# font-scale: print the size this machine gets, and change nothing (tests).
+if [[ ${1:-} == font-scale ]]; then
+  panel_font_scale
+  exit 0
+fi
 
 ((EUID == 0)) || { echo "limine-brand: run as root" >&2; exit 1; }
 
@@ -55,6 +110,8 @@ if [[ -f $mutex ]]; then
   locked=1
 fi
 
+font_scale=$(panel_font_scale)
+
 # The default theme (themes/nulifyer/colors.toml), which is what a karchy
 # machine shows before any user's theme can apply.
 block="$begin
@@ -67,8 +124,8 @@ term_palette_bright: 7c6f64;ea6962;a9b665;d8a657;7daea3;d3869b;89b482;ebdbb2
 term_background: 202020
 term_foreground: ddc7a1
 term_background_bright: 7c6f64
-term_foreground_bright: ebdbb2
-term_font_scale: 2x2
+term_foreground_bright: ebdbb2${font_scale:+
+term_font_scale: $font_scale}
 $end"
 
 new=$(mktemp "$config.karchy.XXXXXX")

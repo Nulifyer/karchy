@@ -140,6 +140,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: The installer's Wi-Fi list, and the network before the keyring (D-152)
         run: tests/installer-network.sh
+      - name: The boot menu's font is doubled only on a dense laptop panel (D-271)
+        run: tests/limine-font-scale.sh
 
   fonts:
     runs-on: ubuntu-latest
