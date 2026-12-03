@@ -20,11 +20,26 @@ FocusScope {
 
   signal escaped()
 
+  // The first button given: the main answer.
+  property Item mainButton: null
+  Component.onCompleted: {
+    const given = []
+    for (let i = 0; i < buttonRow.children.length; i++) given.push(buttonRow.children[i])
+    root.mainButton = given.length ? given[0] : null
+    for (let i = given.length - 1; i >= 0; i--) { given[i].parent = null; given[i].parent = buttonRow }
+  }
+
   visible: opened
   // What has the keyboard when it opens: the first field or button, unless
   // the dialog names one (Properties: Close, so Enter closes it).
   property Item initialFocus: null
-  onOpenedChanged: if (opened) Qt.callLater(function() { (root.initialFocus || card.nextItemInFocusChain(true)).forceActiveFocus(Qt.TabFocusReason) })
+  // With no field before them, the first button given (the main answer)
+  // has it, though Tab walks the buttons left to right.
+  onOpenedChanged: if (opened) Qt.callLater(function() {
+    let first = root.initialFocus || card.nextItemInFocusChain(true)
+    if (!root.initialFocus && first && first.parent === buttonRow && root.mainButton) first = root.mainButton
+    first.forceActiveFocus(Qt.TabFocusReason)
+  })
   Keys.onEscapePressed: function(event) { root.escaped(); event.accepted = true }
 
   Rectangle {
@@ -76,11 +91,14 @@ FocusScope {
         Layout.fillWidth: true
         spacing: Style.spacing.md
       }
+      // The buttons are given main answer first and shown at the right, the
+      // main answer rightmost. They are laid out left to right, in reverse,
+      // so Tab moves rightward along them as in any dialog.
       Flow {
         id: buttonRow
-        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignRight
+        Layout.maximumWidth: parent.width
         Layout.topMargin: Style.spacing.md
-        layoutDirection: Qt.RightToLeft
         spacing: Style.spacing.controlGap
       }
     }
