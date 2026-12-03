@@ -38,6 +38,7 @@
   "settings.fonts": {"iconName":"look.font","label":"Fonts","aliases":["font","fonts","text size","monospace font","interface font","app font","terminal font"],"action":"karchy-settings fonts"},
   "settings.notifications": {"iconName":"notify.bell","label":"Notifications","aliases":["notifications","do not disturb","dnd","silent"],"action":"karchy-settings notifications"},
   "settings.apps": {"iconName":"menu.apps","label":"Default apps","aliases":["default apps","default browser","file associations"],"action":"karchy-settings apps"},
+  "settings.startup": {"iconName":"app.launch","label":"Startup apps","aliases":["startup","startup apps","autostart","start at login","login items"],"action":"karchy-settings startup"},
   "settings.power": {"iconName":"system.power","label":"Power","aliases":["power","sleep","idle","hibernate"],"action":"karchy-settings power"},
   "settings.storage": {"iconName":"disk","label":"Storage","aliases":["disk","storage","space","bees","smart","nas","smb","samba","share","network shares","mount"],"action":"karchy-settings storage"},
   "settings.datetime": {"iconName":"time","label":"Date & time","aliases":["timezone","time","clock","date","ntp"],"action":"karchy-settings datetime"},

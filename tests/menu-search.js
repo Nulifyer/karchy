@@ -45,7 +45,7 @@ assert.deepStrictEqual(order.filter(id => items[id].searchOnly).map(id => items[
 // Rows under a row that runs an action never list: Settings' pages, in the window's order.
 assert.strictEqual(items.settings.kind, "action")
 assert.strictEqual(items.update.kind, "action")
-assert.deepStrictEqual(listed("settings"), ["Network", "Bluetooth", "Displays", "Sound", "Input", "Appearance", "Fonts", "Notifications", "Default apps", "Power", "Storage", "Date & time", "Users", "Security", "SSH & Git", "About"])
+assert.deepStrictEqual(listed("settings"), ["Network", "Bluetooth", "Displays", "Sound", "Input", "Appearance", "Fonts", "Notifications", "Default apps", "Startup apps", "Power", "Storage", "Date & time", "Users", "Security", "SSH & Git", "About"])
 const sections = fs.readFileSync(root + "/bin/karchy-settings", "utf8").match(/^sections=\(([^)]*)\)/m)[1].split(" ")
 assert.deepStrictEqual(order.filter(id => items[id].parent === "settings").map(id => id.split(".")[1]), sections.filter(id => id !== "keybindings"), "the search rows follow karchy-settings' order")
 for (const id of order) assert.ok(!/^(appearance|setup|about|restart)(\.|$)|^packages\.aur$|^update\.(restart|password|time|timezone|system)/.test(id), id + " should be gone")
@@ -148,7 +148,7 @@ assert.deepStrictEqual(top("audio", 2), ["Reload › Audio", "Settings › Sound
 // "restart" is the computer's first, then the parts of the desktop.
 assert.ok(top("restart", 8).indexOf("Reload › Shell") > 0 && search("restart").some(r => r.reads === "Reload"))
 // "settings" lists the window, then every page.
-assert.strictEqual(search("settings").length, 17)
+assert.strictEqual(search("settings").length, listed("settings").length + 1)
 // D-77's rule holds: a name match comes before a row matched only by an alias.
 assert.deepStrictEqual(top("install package", 1), ["Packages › Install package"])
 

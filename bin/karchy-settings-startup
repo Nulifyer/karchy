@@ -1,0 +1,258 @@
+#!/usr/bin/env python3
+# karchy:summary=List the apps that start when you sign in, and switch them on or off, add or remove them (Settings › Startup apps)
+# karchy:args=status | set <app.desktop> on|off | add <app.desktop> | remove <app.desktop>
+# karchy:examples=karchy-settings-startup status | karchy-settings-startup add signal-desktop.desktop | karchy-settings-startup set limine-snapper-notify.desktop off
+# karchy:hidden=true
+"""Startup apps for karchy Settings: XDG autostart, as GNOME and KDE use it.
+
+uwsm starts the session's xdg-desktop-autostart.target, and systemd's
+xdg-autostart-generator turns each entry in ~/.config/autostart and
+/etc/xdg/autostart into a unit, so a change applies at the next sign-in.
+An entry in ~/.config/autostart replaces the one of the same name in
+/etc/xdg/autostart. Switching an app off writes Hidden=true into that copy;
+switching it on again removes the line, and the copy too when it is then the
+same as the system's file. Apps the person added are copies of their
+.desktop file in ~/.config/autostart, and only those can be removed.
+
+Listed: what runs on this desktop and is meant to be seen. Left out: entries
+for other desktops (OnlyShowIn, NotShowIn), entries systemd skips
+(X-systemd-skip), plumbing marked NoDisplay (the accessibility bus, the VM
+agent, xdg-user-dirs) and karchy's own session parts, which Hyprland starts
+(karchy/hypr/autostart.lua) and are not listed here.
+
+  status                     JSON: {"apps": [{id, name, icon, enabled, added}],
+                             "installed": [{id, name, icon}]}
+  set <id> on|off            Start the app at sign-in, or not
+  add <id>                   Start an installed app at sign-in
+  remove <id>                Stop starting an app the person added
+Each change prints the status. A refusal exits 2 with one sentence on stderr.
+"""
+
+import configparser
+import json
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG_HOME = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
+USER_DIR = CONFIG_HOME / "autostart"
+SYSTEM_DIRS = [Path(d) / "autostart" for d in (os.environ.get("XDG_CONFIG_DIRS") or "/etc/xdg").split(":") if d]
+DATA_DIRS = [Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local/share")] + [
+    Path(d) for d in (os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":") if d
+]
+DESKTOPS = {d for d in (os.environ.get("XDG_CURRENT_DESKTOP") or "Hyprland").split(":") if d}
+OFF_KEYS = ("Hidden", "X-GNOME-Autostart-enabled")
+
+
+def refuse(message):
+    print(message, file=sys.stderr)
+    sys.exit(2)
+
+
+def read_entry(path):
+    parser = configparser.ConfigParser(interpolation=None, strict=False)
+    parser.optionxform = str
+    try:
+        parser.read(path, encoding="utf-8")
+        return parser["Desktop Entry"]
+    except (configparser.Error, KeyError, UnicodeDecodeError):
+        return None
+
+
+def listed(values):
+    return {v for v in values.split(";") if v}
+
+
+def runs_here(entry):
+    """Whether the entry is one this desktop starts and people should see."""
+    if entry.get("Type", "Application") != "Application":
+        return False
+    if entry.get("Hidden", "false") == "true" or entry.get("NoDisplay", "false") == "true":
+        return False
+    if entry.get("X-systemd-skip", "false") == "true":
+        return False
+    only = listed(entry.get("OnlyShowIn", ""))
+    if only and not only & DESKTOPS:
+        return False
+    if listed(entry.get("NotShowIn", "")) & DESKTOPS:
+        return False
+    try_exec = entry.get("TryExec", "")
+    if try_exec and not shutil.which(try_exec):
+        return False
+    return True
+
+
+def is_on(entry):
+    return entry.get("Hidden", "false") != "true" and entry.get("X-GNOME-Autostart-enabled", "true") != "false"
+
+
+def system_file(app_id):
+    for folder in SYSTEM_DIRS:
+        path = folder / app_id
+        if path.is_file():
+            return path
+    return None
+
+
+def startup_apps():
+    ids = set()
+    for folder in [USER_DIR] + SYSTEM_DIRS:
+        if folder.is_dir():
+            ids.update(p.name for p in folder.glob("*.desktop"))
+    apps = []
+    for app_id in ids:
+        system = system_file(app_id)
+        user = USER_DIR / app_id
+        own = read_entry(user) if user.is_file() else None
+        base = read_entry(system) if system else own
+        if base is None:
+            continue
+        # The system's entry decides whether it is listed; the person's copy
+        # (it may be switched off) whether it is on.
+        if system:
+            if not runs_here(base):
+                continue
+        else:
+            shown = dict(base)
+            shown.pop("Hidden", None)
+            if not runs_here(shown):
+                continue
+        entry = own if own is not None else base
+        apps.append({
+            "id": app_id,
+            "name": entry.get("Name", app_id.removesuffix(".desktop")),
+            "icon": entry.get("Icon", ""),
+            "enabled": is_on(entry),
+            "added": system is None,
+        })
+    return sorted(apps, key=lambda a: a["name"].lower())
+
+
+def installed_apps():
+    """Installed, visible apps with a window of their own, as the menu lists them. User files win."""
+    apps = {}
+    for base in DATA_DIRS:
+        folder = base / "applications"
+        if not folder.is_dir():
+            continue
+        for path in sorted(folder.rglob("*.desktop")):
+            app_id = str(path.relative_to(folder)).replace("/", "-")
+            if app_id in apps:
+                continue
+            entry = read_entry(path)
+            apps[app_id] = None
+            if entry is None or not runs_here(entry) or not entry.get("Exec"):
+                continue
+            # systemd's generator runs the command without a terminal, so a
+            # terminal app (btop) would start with no window.
+            if entry.get("Terminal", "false") == "true":
+                continue
+            apps[app_id] = {"id": app_id, "name": entry.get("Name", app_id), "icon": entry.get("Icon", ""), "path": path}
+    return {i: a for i, a in apps.items() if a is not None}
+
+
+def status():
+    apps = startup_apps()
+    present = {a["id"] for a in apps}
+    installed = [{"id": a["id"], "name": a["name"], "icon": a["icon"]}
+                 for a in installed_apps().values() if a["id"] not in present]
+    print(json.dumps({"apps": apps, "installed": sorted(installed, key=lambda a: a["name"].lower())}))
+
+
+def write_off_keys(path, off):
+    """Hidden=true in the [Desktop Entry] group, or no off key at all."""
+    lines = path.read_text(encoding="utf-8").splitlines()
+    out, group, placed = [], None, False
+    for line in lines:
+        stripped = line.strip()
+        if stripped.startswith("[") and stripped.endswith("]"):
+            group = stripped
+            out.append(line)
+            if group == "[Desktop Entry]" and off and not placed:
+                out.append("Hidden=true")
+                placed = True
+            continue
+        if group == "[Desktop Entry]" and stripped.split("=", 1)[0].strip() in OFF_KEYS:
+            continue
+        out.append(line)
+    tmp = path.with_suffix(".desktop.tmp")
+    tmp.write_text("\n".join(out) + "\n", encoding="utf-8")
+    tmp.replace(path)
+
+
+def regenerate():
+    # systemd's generator reads the files again; what it starts changes at
+    # the next sign-in.
+    subprocess.run(["systemctl", "--user", "daemon-reload"], capture_output=True)
+
+
+def known(app_id):
+    return any(a["id"] == app_id for a in startup_apps())
+
+
+def set_app(app_id, state):
+    if state not in ("on", "off"):
+        refuse("Say on or off.")
+    if not known(app_id):
+        refuse(f"{app_id} isn't a startup app.")
+    system = system_file(app_id)
+    user = USER_DIR / app_id
+    if state == "off":
+        if not user.is_file():
+            USER_DIR.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(system, user)
+        write_off_keys(user, True)
+    elif user.is_file():
+        write_off_keys(user, False)
+        # Nothing left of the person's own: the system's entry again.
+        if system and user.read_bytes().rstrip() == system.read_bytes().rstrip():
+            user.unlink()
+    regenerate()
+    status()
+
+
+def add(app_id):
+    if known(app_id):
+        set_app(app_id, "on")
+        return
+    app = installed_apps().get(app_id)
+    if app is None:
+        refuse(f"{app_id} isn't an installed app.")
+    USER_DIR.mkdir(parents=True, exist_ok=True)
+    user = USER_DIR / app_id
+    shutil.copyfile(app["path"], user)
+    write_off_keys(user, False)
+    regenerate()
+    status()
+
+
+def remove(app_id):
+    user = USER_DIR / app_id
+    if system_file(app_id):
+        refuse("This app is started by the system. Switch it off instead.")
+    if not user.is_file():
+        refuse(f"{app_id} isn't a startup app.")
+    user.unlink()
+    regenerate()
+    status()
+
+
+def main(argv):
+    if len(argv) == 2 and argv[1] == "status":
+        status()
+    elif len(argv) == 4 and argv[1] == "set":
+        set_app(argv[2], argv[3])
+    elif len(argv) == 3 and argv[1] == "add":
+        add(argv[2])
+    elif len(argv) == 3 and argv[1] == "remove":
+        remove(argv[2])
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

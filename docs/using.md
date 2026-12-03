@@ -49,7 +49,7 @@ Settings is one window. Open it from the menu, or type what you look for in the 
 Its pages:
 
 - Network, Bluetooth, Displays, Sound, Input, Keybindings
-- Appearance, Fonts, Notifications, Default apps
+- Appearance, Fonts, Notifications, Default apps, Startup apps
 - Power, Storage, Date & time
 - Users, Security, SSH & Git
 - About

@@ -112,6 +112,7 @@ Item {
     { id: "fonts", label: "Fonts", iconName: "look.font", group: 2 },
     { id: "notifications", label: "Notifications", iconName: "notify.bell", group: 2 },
     { id: "apps", label: "Default apps", iconName: "menu.apps", group: 2 },
+    { id: "startup", label: "Startup apps", iconName: "app.launch", group: 2 },
     { id: "power", label: "Power", iconName: "system.power", group: 3 },
     { id: "storage", label: "Storage", iconName: "disk", group: 3 },
     { id: "datetime", label: "Date & time", iconName: "time", group: 3 },
@@ -523,6 +524,7 @@ Item {
       case "appearance": return "AppearanceSection.qml"
       case "fonts": return "FontsSection.qml"
       case "apps": return "DefaultAppsSection.qml"
+      case "startup": return "StartupSection.qml"
       case "about": return "AboutSection.qml"
       case "displays": return "DisplaysSection.qml"
       case "bluetooth": return "BluetoothSection.qml"

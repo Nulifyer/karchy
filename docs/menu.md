@@ -51,6 +51,7 @@ One card width at every level; the header shows where you are ("Reload"), or "Se
 | Settings › Fonts | `karchy settings fonts` | font, fonts, text size, monospace font, interface font, app font, terminal font |
 | Settings › Notifications | `karchy settings notifications` | notifications, do not disturb, dnd, silent |
 | Settings › Default apps | `karchy settings apps` | default apps, default browser, file associations |
+| Settings › Startup apps | `karchy settings startup` | startup, startup apps, autostart, start at login, login items |
 | Settings › Power | `karchy settings power` | power, sleep, idle, hibernate |
 | Settings › Storage | `karchy settings storage` | disk, storage, space, bees, smart, nas, smb, samba, share, network shares, mount |
 | Settings › Date & time | `karchy settings datetime` | timezone, time, clock, date, ntp |

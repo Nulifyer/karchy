@@ -1,6 +1,6 @@
 # The Settings window and its commands
 
-`karchy settings [section] [item]` opens the Settings window. `karchy-settings --sections` prints the section names in the window's order: network, bluetooth, displays, sound, input, keybindings, appearance, fonts, notifications, apps, power, storage, datetime, users, security, ssh, about. `karchy settings` with no section opens the page Settings was last on, and leaves an open window on its page.
+`karchy settings [section] [item]` opens the Settings window. `karchy-settings --sections` prints the section names in the window's order: network, bluetooth, displays, sound, input, keybindings, appearance, fonts, notifications, apps, startup, power, storage, datetime, users, security, ssh, about. `karchy settings` with no section opens the page Settings was last on, and leaves an open window on its page.
 
 The window lists its pages in a sidebar. In a narrow window (a tile beside other windows, under 720 wide) the sidebar is behind the menu button at the top left, beside the window's name: the button opens the list over the page, and the page's own heading says which one is open. Quick install, Virtual machines and Containers fold the same way. When you tell the user where to click, name the page, not where the list is.
 
@@ -27,6 +27,7 @@ Every command prints JSON for `status`. Read `status` before a change, and read 
 | Fonts | no single command | see [themes.md](themes.md) | `karchy font` (monospace), `karchy font app` (the interface font of the shell and apps), `karchy display text size` |
 | Notifications | `karchy-settings-notifications status \| set <app> <allow\|silent\|off> [name] \| dnd <on\|off>` | `~/.config/karchy/notifications.json` | the notification service watches the file |
 | Default apps | `karchy-settings-default-apps status \| set <role> <app.desktop>` | `~/.config/mimeapps.list`, `~/.config/xdg-terminals.list` | xdg-mime |
+| Startup apps (section `startup`) | `karchy-settings-startup status \| set <app.desktop> on\|off \| add <app.desktop> \| remove <app.desktop>` | `~/.config/autostart` (an added app's copy; a `Hidden=true` copy switches off an entry of `/etc/xdg/autostart`) | systemd's xdg-autostart-generator at the next sign-in; karchy's own session parts are in `karchy/hypr/autostart.lua` and not listed |
 | Power | `karchy-settings-power status \| set <setting> <value> \| reset` | `~/.config/karchy/power.json` (the power profiles: `~/.local/state/karchy/powerprofiles/`) | see [power.md](power.md) |
 | Storage | `karchy-settings-storage ...` | nothing in the home folder | see [storage.md](storage.md) |
 | Date & time (section `datetime`) | `karchy-settings-datetime status \| timezones [--details] \| timezone <Area/City> \| auto-timezone on\|off \| ntp on\|off \| sync \| clock <format>` | systemd (timezone, automatic time); `/etc/karchy/auto-timezone` (there when "Set time zone automatically" is on); the clock's format in `~/.config/karchy/shell.json` | timedated over D-Bus; the root helper `/usr/lib/karchy/auto-timezone` (tzupdate); `karchy bar set karchy.clock format` |
@@ -53,7 +54,7 @@ The valid settings and values for each command are in its header comment. Read i
 
 ## What needs a password
 
-- Displays, input, night light, notifications, default apps and the user's own SSH keys need none.
+- Displays, input, night light, notifications, default apps, startup apps and the user's own SSH keys need none.
 - Lid actions, the hibernate delay, hibernation while plugged in and the level and action for a critical battery (`criticalBattery.level`, `criticalBattery.action`) go through the root helper `/usr/lib/karchy/power-settings`. It asks no password from an administrator at the computer; a standard user is asked for an administrator's.
 - The SSH server is set up and removed in a terminal, with the password: `karchy-setup-security-sshd` and `karchy-remove-security-sshd`. Run them only when the user asked for the server to change. Opening the machine to SSH is a system-level change.
 - Trusted networks, DNS and the Wi-Fi country ask for the administrator's password. See [privilege.md](privilege.md).
