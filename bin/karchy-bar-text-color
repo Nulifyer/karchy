@@ -3,6 +3,14 @@
 # karchy:summary=Choose a legible transparent bar text color
 # karchy:hidden=true
 
+# Usage: karchy-bar-text-color <position> <bar size> <text> <background>
+#          [--background <image>] [--screen <WxH>] [--glass <alpha>]
+# Prints whichever of the theme's text and background colors reads better on
+# the wallpaper under the bar (the clear bar). With --glass, the bar is the
+# background color at <alpha> over the blurred wallpaper (the Glassy bar): it
+# prints the color and the opacity, <alpha> or more, at which that color
+# reads at 4.5:1 all along the bar, e.g. "#cdd6f4 0.55".
+
 set -e
 
 position=${1:-top}
@@ -11,6 +19,7 @@ text_color=${3:-}
 background_color=${4:-}
 background_path=""
 screen_size=""
+glass_alpha=""
 
 shift 4 2>/dev/null || true
 while (($# > 0)); do
@@ -21,6 +30,10 @@ while (($# > 0)); do
     ;;
   --screen)
     screen_size=${2:-}
+    shift 2
+    ;;
+  --glass)
+    glass_alpha=${2:-}
     shift 2
     ;;
   *)
@@ -34,7 +47,11 @@ valid_hex() {
 }
 
 fallback() {
-  printf '%s\n' "$text_color"
+  if [[ -n $glass_alpha ]]; then
+    printf '%s %s\n' "$text_color" "$glass_alpha"
+  else
+    printf '%s\n' "$text_color"
+  fi
   exit 0
 }
 
@@ -68,6 +85,7 @@ contrast() {
   '
 }
 
+[[ -z $glass_alpha || $glass_alpha =~ ^(0(\.[0-9]+)?|1(\.0+)?)$ ]] || glass_alpha=""
 valid_hex "$text_color" || fallback
 valid_hex "$background_color" || fallback
 [[ $position =~ ^(top|bottom|left|right)$ ]] || fallback
@@ -126,12 +144,71 @@ esac
 # not let an oversized image spill its pixel cache into a memory map or /tmp (a
 # tmpfs on Karchy); fall back to the configured text color when the bounded
 # sample cannot finish cheaply.
+magick_limits=(MAGICK_MEMORY_LIMIT=512MiB MAGICK_MAP_LIMIT=0 MAGICK_DISK_LIMIT=0 MAGICK_TIME_LIMIT=5 MAGICK_THREAD_LIMIT=2)
+
+# The Glassy bar: the strip in blocks about as wide as Hyprland's blur
+# (default/hypr/glass.lua: size 4, 2 passes), each darkened as that blur
+# darkens it (brightness 0.75) and seen through the bar's background. The
+# color that needs the least opacity to read at 4.5:1 on every block wins.
+if [[ -n $glass_alpha ]]; then
+  if [[ $position == top || $position == bottom ]]; then
+    blocks="$((screen_width / 20))x1!"
+  else
+    blocks="1x$((screen_height / 20))!"
+  fi
+  samples=$(env "${magick_limits[@]}" \
+    timeout --kill-after=1s 5s magick -define jpeg:size="${screen_width}x${screen_height}" "${background_path}[0]" -auto-orient \
+    -scale "${screen_width}x${screen_height}^" \
+    -gravity center -extent "${screen_width}x${screen_height}" \
+    -gravity NorthWest -crop "$crop" +repage \
+    -resize "$blocks" -depth 8 -compress none ppm:- 2>/dev/null || true)
+  [[ $samples == P3* ]] || fallback
+  printf '%s\n' "$samples" | awk -v text="$text_color" -v bg="$background_color" -v least="$glass_alpha" '
+    function channel(hex, start) { return strtonum("0x" substr(hex, start, 2)) / 255 }
+    function linear(c) { return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ^ 2.4 }
+    function lum(r, g, b) { return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b) }
+    function ratio(a, b) { return a > b ? (a + 0.05) / (b + 0.05) : (b + 0.05) / (a + 0.05) }
+    # The least opacity, in steps of 0.05 from `least`, at which a color of
+    # luminance `l` reads at 4.55:1 on every block; 2 when none does.
+    function need(l, a, i, ok, r, g, b) {
+      for (a = least; a <= 1.0001; a += 0.05) {
+        ok = 1
+        for (i = 0; i < n && ok; i++) {
+          r = round8(br * a + px_r[i] * 0.75 * (1 - a))
+          g = round8(bgg * a + px_g[i] * 0.75 * (1 - a))
+          b = round8(bb * a + px_b[i] * 0.75 * (1 - a))
+          if (ratio(l, lum(r, g, b)) < 4.55) ok = 0
+        }
+        if (ok) return a
+      }
+      return 2
+    }
+    function round8(v) { return int(v * 255 + 0.5) / 255 }
+    { for (f = 1; f <= NF; f++) tok[t++] = $f }
+    END {
+      # P3, width, height, max, then r g b per block.
+      for (k = 4; k + 2 < t; k += 3) {
+        px_r[n] = tok[k] / tok[3]; px_g[n] = tok[k + 1] / tok[3]; px_b[n] = tok[k + 2] / tok[3]; n++
+      }
+      br = channel(bg, 2); bgg = channel(bg, 4); bb = channel(bg, 6)
+      lt = lum(channel(text, 2), channel(text, 4), channel(text, 6))
+      lb = lum(br, bgg, bb)
+      at = need(lt); ab = need(lb)
+      if (n == 0) { printf "%s %s\n", text, least; exit }
+      if (at > 1 && ab > 1) { printf "%s 1\n", text; exit }
+      if (ab < at) printf "%s %.2f\n", bg, ab
+      else printf "%s %.2f\n", text, at
+    }
+  '
+  exit 0
+fi
+
 pixel=$(MAGICK_MEMORY_LIMIT=512MiB \
   MAGICK_MAP_LIMIT=0 \
   MAGICK_DISK_LIMIT=0 \
   MAGICK_TIME_LIMIT=5 \
   MAGICK_THREAD_LIMIT=2 \
-  timeout --kill-after=1s 5s magick -define jpeg:size="${screen_width}x${screen_height}" "$background_path[0]" -auto-orient \
+  timeout --kill-after=1s 5s magick -define jpeg:size="${screen_width}x${screen_height}" "${background_path}[0]" -auto-orient \
   -scale "${screen_width}x${screen_height}^" \
   -gravity center -extent "${screen_width}x${screen_height}" \
   -gravity NorthWest -crop "$crop" +repage \

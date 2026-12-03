@@ -80,10 +80,19 @@ Item {
   property color themeContrastForeground: Commons.Color.background
   property color transparentForeground: Commons.Color.bar.text
   property color foreground: themeForeground
-  property color barForeground: useTransparentForeground ? transparentForeground : themeForeground
+  property color barForeground: useTransparentForeground ? transparentForeground
+    : glassy ? glassForeground : themeForeground
   property bool foregroundAnimationEnabled: true
   property color background: Commons.Color.bar.background
-  readonly property color glassBackground: Qt.rgba(background.r, background.g, background.b, Math.min(background.a, 0.35))
+  // The Glassy bar's text, and how see-through its glass is, are chosen from
+  // the wallpaper under it as the clear bar's text is: whichever of the
+  // theme's text and background colors reads at 4.5:1 all along the bar, and
+  // the glass only as much more opaque than 0.35 as that takes
+  // (karchy-bar-text-color --glass).
+  readonly property real glassLeast: Math.min(background.a, 0.35)
+  property color glassForeground: themeForeground
+  property real glassAlpha: 0
+  readonly property color glassBackground: Qt.rgba(background.r, background.g, background.b, Math.max(glassLeast, glassAlpha))
   property color urgent: Commons.Color.bar.active
 
   // A theme change cross-fades the bar's colors. Cycling the background
@@ -1303,6 +1312,7 @@ Item {
   }
 
   function scheduleTransparentForegroundRefresh() {
+    if (glassy) transparentForegroundTimer.restart()
     if (!requestedTransparent) {
       transparentForeground = themeForeground
       return
@@ -1310,7 +1320,21 @@ Item {
     transparentForegroundTimer.restart()
   }
 
+  function refreshGlassForeground() {
+    if (!glassy || glassForegroundProc.running) return
+    glassForegroundProc.command = [
+      "karchy-bar-text-color",
+      root.position,
+      String(root.barSize),
+      colorHex(root.themeForeground),
+      colorHex(root.themeContrastForeground),
+      "--glass", root.glassLeast.toFixed(2)
+    ]
+    glassForegroundProc.running = true
+  }
+
   function refreshTransparentForeground() {
+    refreshGlassForeground()
     if (!requestedTransparent || transparentForegroundProc.running) return
 
     transparentForegroundProc.command = [
@@ -1324,6 +1348,7 @@ Item {
   }
 
   onRequestedTransparentChanged: scheduleTransparentForegroundRefresh()
+  onGlassyChanged: scheduleTransparentForegroundRefresh()
   onPositionChanged: scheduleTransparentForegroundRefresh()
   onThemeForegroundChanged: scheduleTransparentForegroundRefresh()
   onThemeContrastForegroundChanged: scheduleTransparentForegroundRefresh()
@@ -1349,6 +1374,20 @@ Item {
           root.transparent = true
         }
         root.restoreForegroundAnimation()
+      }
+    }
+  }
+
+  Process {
+    id: glassForegroundProc
+    stdout: SplitParser {
+      onRead: function(line) {
+        var parts = String(line || "").trim().split(/\s+/)
+        if (parts.length !== 2 || !/^#[0-9A-Fa-f]{6}$/.test(parts[0])) return
+        var alpha = Number(parts[1])
+        if (!isFinite(alpha)) return
+        root.glassForeground = parts[0]
+        root.glassAlpha = Util.clampAlpha(alpha)
       }
     }
   }
