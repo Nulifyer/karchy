@@ -186,16 +186,16 @@ BarWidget {
     if (target !== ids[index]) root.focusWorkspace(target)
   }
 
-  // The workspace each monitor shows carries its layout: a square tiles, a
-  // circle scrolls, and a triangle floats. Clicking it cycles to the next one,
-  // as Super + L does.
+  // The workspace each monitor shows names its layout in its tooltip. The
+  // layout is chosen in Settings › Appearance (one workspace with Super + L);
+  // a click on the workspace on screen does nothing (D-253).
   property string activeMode: "dwindle"
   property bool modeStale: false
 
-  function modeGlyph(mode) {
-    if (mode === "scrolling") return Icons.glyph("look.layout.scrolling")
-    if (mode === "floating") return Icons.glyph("look.layout.floating")
-    return Icons.glyph("look.layout.tiling")
+  function modeText(mode) {
+    if (mode === "scrolling") return Commons.I18n.t("workspaces.layout.scrolling")
+    if (mode === "floating") return Commons.I18n.t("workspaces.layout.floating")
+    return Commons.I18n.t("workspaces.layout.tiling")
   }
 
   // A layout only changes through the layout commands, which ask for a refresh,
@@ -229,17 +229,6 @@ BarWidget {
     root.modeCache = ({})
     root.modeGeneration++
     readMode()
-  }
-
-  // The layout commands act on the focused workspace, so a click on another
-  // monitor's bar focuses that monitor first.
-  function cycleLayout() {
-    if (!root.bar) return
-    var command = "karchy-hyprland-workspace-layout-toggle"
-    if (root.monitor && !root.monitor.focused) {
-      command = "hyprctl dispatch " + Util.shellQuote("hl.dsp.focus({ monitor = \"" + root.monitorName + "\" })") + " >/dev/null && " + command
-    }
-    root.bar.run(command)
   }
 
   Component.onCompleted: refresh()
@@ -341,18 +330,31 @@ BarWidget {
         Layout.topMargin: firstGuest && root.vertical ? Style.space(6) : 0
 
         bar: root.bar
-        text: shown ? root.modeGlyph(root.activeMode) : (slot === root.slots ? "0" : String(slot))
+        text: slot === root.slots ? "0" : String(slot)
+        tooltipText: shown ? root.modeText(root.activeMode) : ""
         active: urgent
         // An empty workspace's number is quieter than a used one's and still
         // text: 4.5:1 on the bar, where half opacity was 2.3:1 on a light one.
         foreground: occupied || shown ? root.bar.barForeground : root.emptyForeground
         horizontalMargin: 6
         verticalPadding: 6
-        fixedWidth: root.vertical ? root.barSize : Style.space(20)
+        // 24 px at the least to aim at, at either bar size.
+        fixedWidth: root.vertical ? root.barSize : Style.space(24)
         fixedHeight: root.barSize
+        pressable: !shown
         onPressed: function() {
-          if (shown) root.cycleLayout()
-          else root.focusWorkspace(modelData)
+          if (!shown) root.focusWorkspace(modelData)
+        }
+
+        // The workspace on screen: its number on the selected fill.
+        Rectangle {
+          z: -1
+          visible: parent.shown
+          anchors.centerIn: parent
+          width: root.vertical ? parent.width - Style.space(6) : parent.width - Style.space(2)
+          height: root.vertical ? parent.height - Style.space(2) : parent.height - Style.space(6)
+          radius: Style.radius.control
+          color: Style.selectedFillFor(root.bar.barForeground, Commons.Color.accent)
         }
         onWheelMoved: function(delta) { root.scrollWorkspaces(delta) }
       }

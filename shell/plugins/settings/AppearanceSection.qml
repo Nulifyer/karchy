@@ -235,7 +235,7 @@ ColumnLayout {
         InfoTip {
           anchors.verticalCenter: parent.verticalCenter
           subject: "Workspace layout"
-          text: "Applies to every workspace. The layout button in the bar changes one workspace."
+          text: "Applies to every workspace."
         }
       }
     }

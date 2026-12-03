@@ -581,5 +581,8 @@
   "network.noAdapterTitle": "Plug in Ethernet or a USB Wi-Fi adapter",
   "network.settings": "Network settings…",
   "network.noNetworksTitle": "No Wi-Fi networks found",
-  "network.noNetworksBody": "Press R to scan again."
+  "network.noNetworksBody": "Press R to scan again.",
+  "workspaces.layout.floating": "Windows float",
+  "workspaces.layout.scrolling": "Windows scroll",
+  "workspaces.layout.tiling": "Windows tile"
 }

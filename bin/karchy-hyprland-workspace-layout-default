@@ -41,10 +41,10 @@ mkdir -p "$MODES_DIR"
 
 # The choice is for every workspace at once, the one on screen included
 # (D-159, the user 2026-11-30): the layouts workspaces had of their own, from
-# the bar's layout button (karchy-hyprland-workspace-layout-toggle) or saved
-# by an earlier karchy for workspaces with windows, go, and the reload below
-# brings every open window in line: default/hypr/workspace-modes.lua floats
-# or tiles each one as it does when one workspace changes. The bar's button
+# karchy-hyprland-workspace-layout-toggle (once the bar's layout button) or
+# saved by an earlier karchy for workspaces with windows, go, and the reload
+# below brings every open window in line: default/hypr/workspace-modes.lua
+# floats or tiles each one as it does when one workspace changes. The toggle
 # then gives one workspace a layout of its own again.
 rm -f "$MODES_DIR"/[0-9]*.lua
 

@@ -62,7 +62,7 @@ Super+V (as Win+V) and Super+Ctrl+V open the history of what was copied: text, i
 | Key | Action | Tag |
 |---|---|---|
 | Super+Space | Menu / app search | [O] |
-| Super+L | Lock | [New] (Omarchy: Super+Ctrl+L; Omarchy's Super+L layout toggle moves to the menu) |
+| Super+L | Lock | [New] (Omarchy: Super+Ctrl+L; Omarchy's Super+L layout toggle is Settings › Appearance › Workspace layout) |
 | Super+Escape | Power menu | [O] |
 | Super+K | Keybindings: Settings › Keybindings, the list of every binding and its editor (D-134) | [New] (Omarchy: a read-only list) |
 | Super+Ctrl+R | Set reminder | [O] |
