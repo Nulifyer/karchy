@@ -316,14 +316,12 @@ base_data_disks() {
     mount=$(awk '{ print $2 }' <<<"$line")
     mkdir -p "$KARCHY_MNT$mount"
     echo "$line" >>"$KARCHY_MNT/etc/fstab"
-    log "data disk $device mounts at $mount"
     # A kept Linux filesystem is for everyone, as the erased ones are.
-    if [[ $made == kept && ($fstype == ext4 || $fstype == btrfs || $fstype == xfs) ]]; then
-      if disk_for_everyone "$device" "$fstype" "$uid" "$gid"; then
-        log "$mount is for everyone on this computer"
-      else
-        log "$mount keeps its own permissions (it holds an operating system, or couldn't be changed)"
-      fi
+    if [[ $made == kept && ($fstype == ext4 || $fstype == btrfs || $fstype == xfs) ]] &&
+      ! disk_for_everyone "$device" "$fstype" "$uid" "$gid"; then
+      log "data disk $device mounts at $mount and keeps its own permissions (it holds an operating system, or they couldn't be changed)"
+    else
+      log "data disk $device mounts at $mount"
     fi
     # A btrfs data disk gets the same monthly scrub as the system disk. (For
     # NTFS, ntfsfix, the only way to clear a dirty flag Windows left, comes

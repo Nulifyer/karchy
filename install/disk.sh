@@ -128,9 +128,9 @@ disk_storage() {
     disk_for_everyone "$device" btrfs "$uid" "$gid"
     udevadm settle
     if [[ $encrypted == true ]]; then
-      log "$disk is erased and encrypted as $label; it opens at boot with the system disk"
+      log "$(disks_title "$disk") is erased and encrypted as $label; it opens at boot with the system disk"
     else
-      log "$disk is erased as $label, not encrypted"
+      log "$(disks_title "$disk") is erased as $label, not encrypted"
     fi
   done
 }
@@ -199,7 +199,7 @@ disk_unlock_kept() {
     fi
     udevadm settle
     if disk_key_file "$part" "${KARCHY_UNLOCK[$part]}"; then
-      log "$part opens at boot with the system disk"
+      log "The encrypted part of $(disks_title "$(lsblk -npo PKNAME "$part" | head -n 1)") opens at boot with the system disk"
     else
       KARCHY_NOTES+=("The encrypted part of $(disks_title "$(lsblk -npo PKNAME "$part" | head -n 1)") has no free key slot, so it stays locked at boot; unlock it in Files.")
       cryptsetup close "$LUKS_MAPPER" || true
