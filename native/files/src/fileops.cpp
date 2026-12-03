@@ -288,11 +288,29 @@ bool isDirectory(GFile *f, GCancellable *c) {
   return g_file_query_file_type(f, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, c) == G_FILE_TYPE_DIRECTORY;
 }
 
+// What went wrong, in a person's words where GIO's would be a system's
+// ("Error opening file “/home/…”: Permission denied").
+QString plainError(const GError *err) {
+  if (err->domain == G_IO_ERROR) {
+    switch (err->code) {
+    case G_IO_ERROR_PERMISSION_DENIED: return QStringLiteral("You don't have permission.");
+    case G_IO_ERROR_NO_SPACE: return QStringLiteral("There isn't enough space.");
+    case G_IO_ERROR_READ_ONLY: return QStringLiteral("This place is read-only.");
+    case G_IO_ERROR_FILENAME_TOO_LONG: return QStringLiteral("The name is too long.");
+    case G_IO_ERROR_INVALID_FILENAME: return QStringLiteral("The name can't be used here.");
+    default: break;
+    }
+  }
+  return QString::fromUtf8(err->message);
+}
+
 void fail(Job *job, GFile *f, GError *err) {
   if (!err) return;
   if (!g_error_matches(err, G_IO_ERROR, G_IO_ERROR_CANCELLED)) {
     char *n = g_file_get_basename(f);
-    job->failures << QStringLiteral("%1: %2").arg(QString::fromUtf8(n), QString::fromUtf8(err->message));
+    QString why = plainError(err);
+    if (why != QString::fromUtf8(err->message)) why[0] = why[0].toLower();
+    job->failures << QStringLiteral("%1: %2").arg(QString::fromUtf8(n), why);
     g_free(n);
   }
   g_error_free(err);
@@ -369,7 +387,11 @@ bool copyTree(Job *job, GFile *src, GFile *dst, qint64 &base, bool top, Made *ma
   for (;;) {
     GError *err = nullptr;
     QPair<Job *, qint64> ctx{job, base};
+    // A file this copy creates: one that fails or is canceled halfway goes,
+    // so nothing half-written is left looking whole. One it replaces stays.
+    const bool existed = g_file_query_exists(target, nullptr);
     if (g_file_copy(src, target, flags, job->cancellable, progressCb, &ctx, &err)) break;
+    if (!existed && !g_error_matches(err, G_IO_ERROR, G_IO_ERROR_EXISTS)) g_file_delete(target, nullptr, nullptr);
     if (g_error_matches(err, G_IO_ERROR, G_IO_ERROR_EXISTS)) {
       g_error_free(err);
       const QString a = job->ask(src, target);
@@ -394,6 +416,33 @@ bool copyTree(Job *job, GFile *src, GFile *dst, qint64 &base, bool top, Made *ma
   g_object_unref(target);
   Q_UNUSED(top);
   return true;
+}
+
+// A size as shell/Commons/Format.js › bytes() writes it (D-197): decimal
+// units, bytes and kilobytes whole, above that one decimal, none from 100 up.
+QString sizeText(qint64 bytes) {
+  static const char *units[] = {"B", "kB", "MB", "GB", "TB", "PB"};
+  double n = double(bytes);
+  int unit = 0;
+  while (unit < 5 && n >= 999.5) { n /= 1000; ++unit; }
+  QString text = unit < 2 || n >= 99.95 ? QString::number(qRound64(n)) : QString::number(n, 'f', 1);
+  if (text.endsWith(QLatin1String(".0"))) text.chop(2);
+  return text + ' ' + QLatin1String(units[unit]);
+}
+
+// Whether the place `dest` is on has room for `bytes`; when it hasn't, the
+// job fails with what it needs before anything is written. A place that
+// doesn't say how much is free is tried.
+bool roomFor(Job *job, GFile *dest, qint64 bytes) {
+  GFileInfo *info = g_file_query_filesystem_info(dest, G_FILE_ATTRIBUTE_FILESYSTEM_FREE, job->cancellable, nullptr);
+  if (!info) return true;
+  const bool known = g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_FILESYSTEM_FREE);
+  const qint64 free = qint64(g_file_info_get_attribute_uint64(info, G_FILE_ATTRIBUTE_FILESYSTEM_FREE));
+  g_object_unref(info);
+  if (!known || bytes <= free) return true;
+  job->failures << QStringLiteral("There isn't enough space in %1: this needs %2, and %3 is free.")
+    .arg(placeName(locOf(dest)), sizeText(bytes), sizeText(free));
+  return false;
 }
 
 bool deleteTree(Job *job, GFile *f) {
@@ -626,6 +675,7 @@ int FileOps::copy(const QStringList &sources, const QString &destination) {
     for (const auto &s : j->sources) { GFile *f = gfile(s); count(j, f, bytes, items); g_object_unref(f); }
     { QMutexLocker l(&j->mutex); j->totalBytes = bytes; j->totalItems = items; }
     GFile *dest = gfile(j->destination);
+    if (!j->canceled() && !roomFor(j, dest, bytes)) { g_object_unref(dest); return; }
     qint64 base = 0;
     for (const auto &s : j->sources) {
       if (j->canceled()) break;
@@ -716,6 +766,7 @@ int FileOps::move(const QStringList &sources, const QString &destination) {
       for (const auto &s : slow) { GFile *f = gfile(s); count(j, f, bytes, items); g_object_unref(f); }
       { QMutexLocker l(&j->mutex); j->totalBytes = bytes; j->totalItems = items; j->doneItems = 0; }
       qint64 base = 0;
+      if (!j->canceled() && !roomFor(j, dest, bytes)) slow.clear();
       for (const auto &s : slow) {
         if (j->canceled()) break;
         GFile *src = gfile(s);
@@ -973,7 +1024,7 @@ int FileOps::rename(const QString &location, const QString &newName) {
         out["location"] = locOf(dst);
         out["renamed"] = true;
       } else {
-        out = failed(QString::fromUtf8(err->message));
+        out = failed(plainError(err));
         g_error_free(err);
       }
     }
@@ -1009,7 +1060,7 @@ QVariantMap makeChild(const QString &parent, const QString &name, bool folder, c
     if (s) { g_output_stream_close(G_OUTPUT_STREAM(s), nullptr, nullptr); g_object_unref(s); }
   }
   QVariantMap out = ok ? QVariantMap{{QStringLiteral("location"), locOf(c)}}
-    : failed(err ? QString::fromUtf8(err->message) : QStringLiteral("It couldn't be made."));
+    : failed(err ? plainError(err) : QStringLiteral("It couldn't be made."));
   if (err) g_error_free(err);
   g_object_unref(c);
   g_object_unref(p);

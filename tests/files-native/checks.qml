@@ -3,7 +3,8 @@ import Karchy.Files
 
 // Karchy.Files on real files (tests/files-native.sh makes them and runs
 // this): the calls that answer from background threads, what Undo takes
-// back after a merged copy, copies into themselves, same-named files in the
+// back after a merged copy, copies into themselves, a copy into a folder
+// that can't be written, same-named files in the
 // Trash, Empty Trash, and a search while the list is sorted. Prints a PASS
 // or FAIL line for each check, and ALL PASS at the end.
 Item {
@@ -28,7 +29,7 @@ Item {
   Connections {
     target: FileOps
     function onAnswered(id, result) { const f = root.waiting[id]; if (f) { delete root.waiting[id]; f(result) } }
-    function onJobFinished(id, ok, message, touched) { const f = root.waiting["job" + id]; if (f) { delete root.waiting["job" + id]; f(ok) } }
+    function onJobFinished(id, ok, message, touched) { const f = root.waiting["job" + id]; if (f) { delete root.waiting["job" + id]; f(ok, message) } }
   }
   Connections {
     target: FileInfo
@@ -75,6 +76,15 @@ Item {
         check("copy into itself refused", FileOps.copy([t + "/B"], t + "/B/Photos") === 0)
         check("move into itself refused", FileOps.move([t + "/B"], t + "/B") === 0)
         next()
+      },
+      // Into a folder that can't be written: said in plain words, nothing left.
+      function() {
+        job(FileOps.copy([t + "/X/notes.txt"], t + "/ReadOnly"), function(ok, message) {
+          look([t + "/ReadOnly/notes.txt"], function(r) {
+            check("copy into a read-only folder: plain words, nothing left", !ok && message === "notes.txt: you don't have permission." && !r[t + "/ReadOnly/notes.txt"].exists)
+            next()
+          })
+        })
       },
       // Rename, New folder, New file, and Undo of a rename.
       function() {

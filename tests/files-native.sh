@@ -23,6 +23,8 @@ echo y > "$t/Y/notes.txt"
 echo deep > "$t/Real/sub/deep.txt"
 echo "# Note" > "$t/Templates/Note.md"
 ln -s Real "$t/Link"
+mkdir "$t/ReadOnly"
+chmod 555 "$t/ReadOnly"
 # What Empty Trash must take too: a file with no info, an info with no file.
 echo orphan > "$t/data/Trash/files/lost.bin"
 printf '[Trash Info]\nPath=/nowhere\nDeletionDate=2026-01-01T00:00:00\n' > "$t/data/Trash/info/gone.trashinfo"
