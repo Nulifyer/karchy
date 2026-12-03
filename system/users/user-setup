@@ -6,7 +6,9 @@
 #   - by the installer for the first account (install/setup.sh), in the new
 #     system;
 #   - by /usr/lib/karchy/users-settings for an account added in
-#     Settings › Users.
+#     Settings › Users;
+#   - by the session (system/greetd/session) at the first sign-in of an
+#     account made another way (useradd -m), which has no theme yet.
 # One owner, so an account made later starts as the first one did.
 #
 # Usage: user-setup [theme]   (default: karchy's default theme)

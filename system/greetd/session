@@ -5,4 +5,13 @@
 # behind it. uwsm's start messages go to the journal only (>/dev/null): on the
 # screen they were a second of text between the boot splash and the desktop.
 # Its errors still reach the screen.
+#
+# An account made outside karchy (useradd -m) never had user-setup, which the
+# installer and Settings › Users run before a first sign-in: without it the
+# desktop starts with no theme. Such an account's first sign-in runs it here,
+# before Hyprland reads the theme it applies; its messages go to the journal
+# (karchy-user-setup).
+if [ ! -e "$HOME/.local/state/karchy/current/theme" ] && [ -x /usr/lib/karchy/user-setup ]; then
+  systemd-cat -t karchy-user-setup /usr/lib/karchy/user-setup || true
+fi
 exec uwsm start -g -1 -e -D Hyprland hyprland.desktop >/dev/null
