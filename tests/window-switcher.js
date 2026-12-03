@@ -8,7 +8,7 @@ const fs = require("fs")
 const root = process.argv[2] || "."
 // A QML library (.pragma): load its functions without that line.
 const src = fs.readFileSync(root + "/shell/plugins/window-switcher/SwitcherModel.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { parse: parse, label: label, initial: initial, ownIcon: ownIcon, OWN_ICONS: OWN_ICONS, FILES_TITLE: FILES_TITLE, columns: columns, EVENT: EVENT, HOLD_MS: HOLD_MS }")()
+const M = new Function(src + "\nreturn { parse: parse, label: label, distinctTitles: distinctTitles, initial: initial, ownIcon: ownIcon, OWN_ICONS: OWN_ICONS, FILES_TITLE: FILES_TITLE, columns: columns, EVENT: EVENT, HOLD_MS: HOLD_MS }")()
 const eq = (got, want, what) => assert.deepStrictEqual(got, want, what)
 
 // A walk: the target counted from 1, the windows in order, a minimized one starred.
@@ -90,4 +90,9 @@ eq(M.columns(8, 148, 8, 1100), 4, "eight windows where seven fit: two rows of fo
 eq(M.columns(15, 148, 8, 1100), 5)
 eq(M.columns(0, 148, 8, 1100), 1)
 eq(M.columns(3, 148, 8, 100), 1, "a screen narrower than a tile still gets one column")
+// Same-named tiles are told apart: by app, then by place.
+eq(M.distinctTitles([{ title: "~", appName: "Alacritty" }, { title: "~", appName: "Alacritty" }, { title: "notes", appName: "Editor" }]),
+  ["~ (1)", "~ (2)", "notes"], "two terminals in the same folder are numbered")
+eq(M.distinctTitles([{ title: "Inbox", appName: "Firefox" }, { title: "Inbox", appName: "Thunderbird" }]),
+  ["Firefox: Inbox", "Thunderbird: Inbox"], "the same title in two apps names the app")
 console.log("window switcher ok")

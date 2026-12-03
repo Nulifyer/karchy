@@ -26,6 +26,24 @@ Item {
   // The picture is up: the walk has lasted past a quick Alt+Tab.
   property bool opened: false
   property var windows: []
+  // Each tile's title, told apart from a same-named one (Model.distinctTitles).
+  readonly property var tileTitles: {
+    var revision = DesktopEntries.applications.values.length
+    var items = []
+    for (var i = 0; i < windows.length; i++) {
+      var t = windows[i] ? windows[i].toplevel : null
+      var app = root.appOf(t)
+      var entry = app !== "" && app !== Quickshell.appId ? DesktopEntries.heuristicLookup(app) : null
+      items.push({ title: Model.label(t ? t.title : "", app), appName: entry && entry.name ? String(entry.name) : app })
+    }
+    return Model.distinctTitles(items)
+  }
+
+  function appOf(toplevel) {
+    if (!toplevel) return ""
+    if (toplevel.wayland && toplevel.wayland.appId) return String(toplevel.wayland.appId)
+    return toplevel.lastIpcObject && toplevel.lastIpcObject.class ? String(toplevel.lastIpcObject.class) : ""
+  }
   property int target: -1
 
   readonly property int pad: Style.spacing.panelPadding
@@ -256,7 +274,7 @@ Item {
               anchors.right: parent.right
               anchors.leftMargin: Style.spacing.lg
               anchors.rightMargin: Style.spacing.lg
-              text: tile.title
+              text: root.tileTitles[tile.index] || tile.title
               color: tile.minimized && !tile.current ? Commons.Color.textSecondary : Commons.Color.popups.text
               font.family: Style.font.family
               font.pixelSize: Style.font.body

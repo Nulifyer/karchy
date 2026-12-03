@@ -47,6 +47,32 @@ function label(title, app) {
   return text !== "" ? text : String(app || "").trim()
 }
 
+// The tiles' titles, told apart where two read the same ("~" in two
+// terminals): the app's name first where the apps differ ("Alacritty: ~"),
+// else the window's place among them ("~ (2)"). `items` are { title, appName }.
+function distinctTitles(items) {
+  var list = Array.isArray(items) ? items : []
+  var out = []
+  for (var i = 0; i < list.length; i++) {
+    var title = String(list[i].title || "")
+    var appName = String(list[i].appName || "")
+    var same = 0, sameApp = 0, place = 0
+    for (var j = 0; j < list.length; j++) {
+      if (String(list[j].title || "") !== title) continue
+      same++
+      if (String(list[j].appName || "") === appName) {
+        sameApp++
+        if (j <= i) place = sameApp
+      }
+    }
+    var text = title
+    if (same > 1 && appName !== "" && sameApp < same) text = appName + ": " + title
+    if (sameApp > 1) text += " (" + place + ")"
+    out.push(text)
+  }
+  return out
+}
+
 // karchy's own windows are the shell's: one app id for all of them and no
 // desktop entry (shell/shell.qml), so the title says which window it is. Each
 // gets the icon the menu and its own pages show for it, from the icon map.
