@@ -502,6 +502,7 @@ Item {
     runWake()
     pendingPassword = password
     failureMessage = ""
+    lockoutMinutes = 0
     authenticatingPassword = true
 
     if (!passwordPam.start()) {
@@ -524,8 +525,22 @@ Item {
     enteredPassword = ""
     pendingPassword = ""
     failedAttempts += 1
-    failureMessage = I18n.t("password.wrong")
+    failureMessage = lockoutMinutes > 0
+      ? I18n.tn("password.lockedOut", lockoutMinutes).arg(I18n.formatNumber(lockoutMinutes))
+      : I18n.t("password.wrong")
+    lockoutMinutes = 0
     runWake()
+  }
+
+  // pam_faillock's preauth, while too many wrong passwords hold the account,
+  // says so before any prompt: "The account is locked due to 10 failed
+  // logins." then "(2 minutes left to unlock)": the wait in whole minutes is
+  // the number in parentheses, which PAM's translations keep.
+  property int lockoutMinutes: 0
+  function notePasswordPamMessage() {
+    if (!authenticatingPassword || passwordPam.responseRequired) return
+    var wait = String(passwordPam.message || "").match(/\(\D*(\d+)/)
+    if (wait) lockoutMinutes = Math.max(1, parseInt(wait[1], 10))
   }
 
   function startFingerprint() {
@@ -735,7 +750,10 @@ Item {
     user: root.userName
 
     onResponseRequiredChanged: root.respondToPasswordPrompt()
-    onPamMessage: root.respondToPasswordPrompt()
+    onPamMessage: {
+      root.notePasswordPamMessage()
+      root.respondToPasswordPrompt()
+    }
 
     onCompleted: function(result) {
       root.authenticatingPassword = false

@@ -479,6 +479,10 @@
   "notifications.yesterday": "yesterday",
   "password.capsLock": "Caps Lock is on",
   "password.enter": "Enter your password",
+  "password.lockedOut": {
+    "one": "Too many tries. Wait %1 minute",
+    "other": "Too many tries. Wait %1 minutes"
+  },
   "password.wrong": "Wrong password. Try again.",
   "polkit.authenticationNeeded": "Authentication required",
   "polkit.authorizeRunning": "Authorize running '%1'",
