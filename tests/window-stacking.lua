@@ -7,8 +7,18 @@
 --
 --   lua tests/window-stacking.lua        (from the checkout)
 
-local repo = os.getenv("KARCHY_PATH") or "."
+-- The checkout this file is in, not $KARCHY_PATH (on a karchy machine that is
+-- the installed copy).
+local repo = (arg and arg[0] or ""):match("^(.*)/tests/[^/]*$") or "."
 package.path = repo .. "/?.lua;" .. package.path
+
+-- No Hyprland session: what the files read of the running one (the titlebar
+-- plugin's build for it) is the stand-in's, whichever machine runs this.
+local getenv = os.getenv
+os.getenv = function(name)
+  if name == "HYPRLAND_INSTANCE_SIGNATURE" then return nil end
+  return getenv(name)
+end
 
 -- ---- the stand-in
 
@@ -240,7 +250,7 @@ hl = setmetatable({
   -- The monitor in a direction from the first one.
   get_monitor = function(direction) return second_monitor and direction == "r" and monitors[2] or nil end,
   exec_cmd = function(command) table.insert(executed, command) end,
-  plugin = { hyprbars = {} },
+  plugin = { hyprbars = {}, load = function() end },
 }, { __index = function() return function() end end })
 
 -- ---- checks
