@@ -1197,8 +1197,8 @@ Item {
       message: warning ? warning.text
         : root.pendingRemove
         ? "Remove " + Model.namesText(root.pendingRemove.names) + (root.pendingRemove.names.length === 1
-            ? "? It is uninstalled; what it saved in your home folder is kept. You can install it again later."
-            : "? They are uninstalled; what they saved in your home folder is kept. You can install them again later.")
+            ? "? What it saved in your home folder is kept. You can install it again later."
+            : "? What they saved in your home folder is kept. You can install them again later.")
         : ""
       confirmText: warning ? "Continue" : "Remove"
       onCanceled: {
