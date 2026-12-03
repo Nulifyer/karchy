@@ -75,7 +75,12 @@ Item {
   // hover, so the command bar fits.
   readonly property bool tight: window.width < Style.space(360)
   readonly property var volume: FileOps.volumeOf(location)
-  readonly property var space: atDrives || atTrash ? ({}) : FileOps.space(location)
+  // The status line's free space: read again when a job ends, since a copy
+  // or a delete changes it where the folder stays the same. btrfs counts
+  // what was written or freed at its next commit, up to 30 s later, so the
+  // folder's filesystem is synced first (spaceSync) and then read.
+  property int spaceRevision: 0
+  readonly property var space: spaceRevision >= 0 && !atDrives && !atTrash ? FileOps.space(location) : ({})
   readonly property var pins: Model.parseBookmarks(bookmarks.text())
   readonly property bool pinned: Model.pinIndex(pins, location) !== -1
   // A read-only drive or another person's folder can be looked in, not
@@ -701,6 +706,10 @@ Item {
       }
       if (touched.indexOf(root.location) !== -1 || touched.indexOf(folder.location) !== -1) folder.reload()
       drives.refresh()
+      if (!spaceSync.running && !root.atDrives && !root.atTrash) {
+        spaceSync.command = ["sync", "-f", root.location]
+        spaceSync.running = true
+      }
       if (!info || !ok) return
       if (info.after) { info.after(touched); return }
       // A copy, move or Trash counts what it did: the items skipped at a
@@ -716,6 +725,11 @@ Item {
         : count > 0 ? info.verb + " " + what + where : info.verb,
         counted && result.undoable)
     }
+  }
+
+  Process {
+    id: spaceSync
+    onExited: root.spaceRevision++
   }
 
   function toast(text, undo) {
