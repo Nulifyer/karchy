@@ -259,6 +259,9 @@ FocusScope {
 
     delegate: Item {
       id: row
+      // Above the items after it, so the rename's error under it isn't
+      // painted over.
+      z: root.renameHost === row ? 1 : 0
       required property int index
       required property string name
       required property string path
@@ -410,6 +413,9 @@ FocusScope {
 
     delegate: Item {
       id: cell
+      // Above the items after it, so the rename's error under it isn't
+      // painted over.
+      z: root.renameHost === cell ? 1 : 0
       required property int index
       required property string name
       required property string path
