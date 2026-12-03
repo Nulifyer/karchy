@@ -39,7 +39,7 @@ FocusScope {
     else if (event.key === Qt.Key_Home) next = 0
     else if (event.key === Qt.Key_End) next = root.all.length - 1
     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.activate(root.cursor); event.accepted = true; return }
-    else if (event.key === Qt.Key_Menu) { root.menuRequested(root.all[root.cursor], root, Style.space(40), Style.space(40)); event.accepted = true; return }
+    else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) { root.menuRequested(root.all[root.cursor], root, Style.space(40), Style.space(40)); event.accepted = true; return }
     if (next < 0 && event.key !== Qt.Key_Left && event.key !== Qt.Key_Up) return
     root.cursor = Math.max(0, Math.min(root.all.length - 1, next))
     event.accepted = true

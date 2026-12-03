@@ -16,13 +16,16 @@ Controls.Popup {
   property int cursor: 0
   readonly property var rows: items.filter(function(i) { return !!i })
 
+  // Where it was asked to open. Its place follows its size, which is known
+  // only once the new entries are laid out (and changes with "New ›").
+  property point at: Qt.point(0, 0)
+  x: root.parent ? Math.max(Style.spacing.sm, Math.min(root.at.x, root.parent.width - root.width - Style.spacing.sm)) : 0
+  y: !root.parent ? 0 : root.at.y + root.height > root.parent.height - Style.spacing.sm
+    ? Math.max(Style.spacing.sm, root.at.y - root.height) : root.at.y
+
   function openAt(item, x, y, list) {
     root.items = list
-    const p = item.mapToItem(root.parent, x, y)
-    const w = root.implicitWidth, h = root.implicitHeight
-    const W = root.parent.width, H = root.parent.height
-    root.x = Math.max(Style.spacing.sm, Math.min(p.x, W - w - Style.spacing.sm))
-    root.y = p.y + h > H - Style.spacing.sm ? Math.max(Style.spacing.sm, p.y - h) : p.y
+    root.at = item.mapToItem(root.parent, x, y)
     root.cursor = root.next(-1, 1)
     root.open()
   }
