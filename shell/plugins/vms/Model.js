@@ -157,6 +157,64 @@ function validSize(size) {
   return /^[1-9][0-9]*[KMGT]?$/.test(String(size || ""))
 }
 
+// The New VM form's disk size, typed in GB ("64", "64G", "64 GB", "1 TB"),
+// as karchy-vm takes it ("64G"), or "" when it isn't a size.
+function diskSize(text) {
+  var m = /^\s*([1-9][0-9]*)\s*(G|GB|GiB|T|TB|TiB)?\s*$/i.exec(String(text || ""))
+  if (!m) return ""
+  var unit = (m[2] || "G").charAt(0).toUpperCase()
+  return m[1] + unit
+}
+
+// What a size such as "64G" or "1T" takes, in bytes.
+function sizeBytes(size) {
+  var m = /^(\d+)([KMGT]?)$/.exec(String(size || ""))
+  if (!m) return 0
+  return Number(m[1]) * ({ "": 1048576, K: 1024, M: 1048576, G: 1073741824, T: 1099511627776 })[m[2]]
+}
+
+// The New VM form's problems, field by field ("" where it is fine), against
+// this computer (`host`: { free, memory } in bytes, 0 where unknown).
+// `tried`: Create was pressed, so a missing name counts too.
+function createErrors(form, host, vms, tried) {
+  var e = { name: "", disk: "", ram: "" }
+  var name = String(form.name || "")
+  if (name === "") e.name = tried ? "Name the VM." : ""
+  else if (find(vms, name)) e.name = "There is already a VM called " + name + "."
+  else if (!validName(name)) e.name = "Use letters, digits, '.', '_' and '-'."
+  var disk = diskSize(form.diskText)
+  if (disk === "") e.disk = String(form.diskText || "").trim() === "" && !tried ? "" : "Type a size in GB, such as 64."
+  else if (host.free > 0 && sizeBytes(disk) > host.free) e.disk = "More than the " + formatBytes(host.free) + " free on this computer."
+  if (host.memory > 0 && ramBytes(form.ram) >= host.memory) e.ram = "This computer has " + formatBytes(host.memory) + "; leave some for it."
+  return e
+}
+
+// Memory sizes a new VM can take on this computer (less than it has),
+// keeping `value` in the list so the field shows what is chosen.
+function ramChoices(value, hostMemory) {
+  var sizes = ["1G", "2G", "4G", "6G", "8G", "12G", "16G", "24G", "32G"]
+  var fit = sizes.filter(function(s) { return !(hostMemory > 0) || ramBytes(s) < hostMemory })
+  if (value && fit.indexOf(value) === -1) fit.push(value)
+  return fit.sort(function(a, b) { return ramBytes(a) - ramBytes(b) })
+}
+
+// A new VM's disk in GB: 64, or what the free space holds with 8 GB left
+// for the computer.
+function defaultDisk(free) {
+  var gib = Math.floor((Number(free) || 0) / 1073741824)
+  if (!(gib > 0) || gib >= 72) return "64"
+  return String(Math.max(1, gib - 8))
+}
+
+// A new VM's memory: the system's usual size, or the largest that leaves the
+// computer half of its own.
+function defaultRam(os, hostMemory) {
+  var want = os === "windows" ? "8G" : "4G"
+  if (!(hostMemory > 0) || ramBytes(want) <= hostMemory / 2) return want
+  var gib = Math.max(1, Math.floor(hostMemory / 2 / 1073741824))
+  return gib + "G"
+}
+
 function validRam(ram) {
   return /^[1-9][0-9]*[MG]?$/.test(String(ram || ""))
 }

@@ -193,6 +193,9 @@ Item {
     root.run(["set", root.selected, key, String(value)], "Saving " + key)
   }
 
+  // Stop waits for the guest (up to 90 s), beside the page's own commands;
+  // the list catches up. A guest that ignores it is said on the page, which
+  // has Force off.
   // The VM whose shutdown the guest ignored: its error offers Force off.
   property string stuckVm: ""
   function forceOff(name) {
@@ -202,9 +205,6 @@ Item {
     })
   }
 
-  // Stop waits for the guest (up to 90 s), beside the page's own commands;
-  // the list catches up. A guest that ignores it is said on the page, which
-  // has Force off.
   function stopVm(name) {
     root.error = ""
     root.notice = "Asked " + name + " to shut down."
@@ -261,6 +261,25 @@ Item {
     root.isoTarget = ""
   }
 
+  // This computer's room for a new VM: free space where VMs are kept (the
+  // home folder until ~/VMs exists), its memory and its CPUs.
+  property double hostFree: 0
+  property double hostMemory: 0
+  property int hostCpus: 0
+  Process {
+    id: hostProc
+    command: ["bash", "-c", "d=\"$HOME/VMs\"; [[ -d $d ]] || d=$HOME; df -B1 --output=avail \"$d\" | tail -n 1; awk '/^MemTotal:/ { print $2 * 1024 }' /proc/meminfo; nproc"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var lines = String(text || "").trim().split("\n")
+        root.hostFree = Number(lines[0]) || 0
+        root.hostMemory = Number(lines[1]) || 0
+        root.hostCpus = Number(lines[2]) || 0
+      }
+    }
+  }
+
   Process {
     id: listProc
     command: ["karchy-vm", "list", "--json"]
@@ -314,7 +333,9 @@ Item {
       actionProc.after = null
       root.busy = ""
       if (exitCode !== 0) {
-        root.error = String(errText || "").trim().replace(/^karchy-vm: /gm, "") || "That didn't work."
+        var said = String(errText || "").trim().replace(/^karchy-vm: /gm, "")
+        // karchy-vm writes its errors as a command line's, in lower case.
+        root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : "That didn't work."
       } else {
         var out = String(outText || "").trim().split("\n")
         root.notice = out[out.length - 1] || ""
@@ -614,21 +635,41 @@ Item {
       spacing: Style.spacing.xxl
 
       property string os: "linux"
-      property string disk: "64G"
-      property string ram: os === "windows" ? "8G" : "4G"
+      // Typed by the person, or the usual size this computer has room for.
+      property string diskTyped: ""
+      property bool diskEdited: false
+      readonly property string diskText: diskEdited ? diskTyped : Model.defaultDisk(root.hostFree)
+      // Chosen by the person, or the system's usual size for this computer.
+      property string ramChosen: ""
+      readonly property string ram: ramChosen !== "" ? ramChosen : Model.defaultRam(os, root.hostMemory)
       property int cpus: os === "windows" ? 4 : 2
       property bool startNow: true
+      // Create was pressed: a missing name counts as a problem from then on.
+      property bool tried: false
       readonly property string name: nameField.text.trim()
-      readonly property bool nameTaken: !!Model.find(root.vms, name)
-      readonly property bool valid: Model.validName(name) && !nameTaken && Model.validSize(disk) && Model.validRam(ram)
+      readonly property var errors: Model.createErrors({ name: name, diskText: diskText, ram: ram },
+        { free: root.hostFree, memory: root.hostMemory }, root.vms, tried)
+      readonly property bool valid: errors.name === "" && errors.disk === "" && errors.ram === "" && name !== ""
       readonly property bool creating: root.busy.indexOf("Creating") === 0
+      // karchy-vm create's refusal of the ISO (moved or deleted since it was
+      // chosen) goes beside the ISO, not above the page.
+      readonly property string isoError: root.error.indexOf("No such ISO") === 0 ? "The ISO isn't there any more. Choose it again." : ""
 
       function create() {
-        if (!valid || root.busy !== "") return
-        var args = ["create", name, "--os", os, "--disk", disk, "--ram", ram, "--cpus", String(cpus)]
+        if (root.busy !== "") return
+        form.tried = true
+        if (!valid) {
+          // The keyboard goes to the first field that needs a change.
+          if (errors.name !== "" || name === "") nameField.forceActiveFocus()
+          else if (errors.disk !== "") diskField.forceActiveFocus()
+          return
+        }
+        var args = ["create", name, "--os", os, "--disk", Model.diskSize(diskText), "--ram", ram, "--cpus", String(cpus)]
         if (root.createIso !== "") args.push("--iso", root.createIso)
         root.createVm(args, name, startNow)
       }
+
+      Component.onCompleted: hostProc.running = true
 
       PageHeader {
         iconName: "ui.add"
@@ -636,7 +677,7 @@ Item {
         explanation: "The VM gets a folder of its own in ~/VMs. It boots the installer ISO until a system is installed on its disk."
       }
 
-      Messages {}
+      Messages { visible: form.isoError === "" && (root.error !== "" || root.notice !== "") }
 
       Section {
         GridLayout {
@@ -645,12 +686,15 @@ Item {
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
 
-          FormLabel { text: "Name" }
-          TextField {
-            id: nameField
-            Layout.fillWidth: true
-            placeholderText: "e.g. arch or win11"
-            onAccepted: form.create()
+          FormLabel { text: "Name"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FieldWithError {
+            error: form.errors.name
+            TextField {
+              id: nameField
+              Layout.fillWidth: true
+              placeholderText: "e.g. arch or win11"
+              onAccepted: form.create()
+            }
           }
 
           FormLabel { text: "System" }
@@ -660,35 +704,69 @@ Item {
             onChanged: function(value) { form.os = value }
           }
 
-          FormLabel { text: "Installer ISO" }
-          IsoPicker {
-            path: root.createIso
-            onBrowse: root.chooseIso("create")
-            onClear: root.createIso = ""
+          FormLabel { text: "Installer ISO"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FieldWithError {
+            error: form.isoError
+            IsoPicker {
+              path: root.createIso
+              onBrowse: root.chooseIso("create")
+              onClear: { root.createIso = ""; if (form.isoError !== "") root.error = "" }
+            }
           }
 
-          FormLabel { text: "Disk" }
-          TextField {
-            Layout.preferredWidth: Style.space(120)
-            text: form.disk
-            onTextEdited: form.disk = text.trim()
+          FormLabel { text: "Disk"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FieldWithError {
+            error: form.errors.disk
+            RowLayout {
+              spacing: Style.spacing.md
+              TextField {
+                id: diskField
+                Layout.preferredWidth: Style.space(96)
+                text: form.diskText
+                onTextEdited: { form.diskTyped = text; form.diskEdited = true }
+                onAccepted: form.create()
+              }
+              Hint { text: "GB" }
+              Hint {
+                Layout.leftMargin: Style.spacing.lg
+                visible: root.hostFree > 0
+                text: Model.formatBytes(root.hostFree) + " free"
+              }
+            }
           }
 
-          FormLabel { text: "Memory" }
-          Dropdown {
-            Layout.preferredWidth: Style.space(160)
-            showLabel: false
-            value: form.ram
-            options: ramOptions(form.ram)
-            onChanged: function(value) { form.ram = value }
+          FormLabel { text: "Memory"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FieldWithError {
+            error: form.errors.ram
+            RowLayout {
+              spacing: Style.spacing.lg
+              Dropdown {
+                Layout.preferredWidth: Style.space(160)
+                showLabel: false
+                value: form.ram
+                options: Model.ramChoices(form.ram, root.hostMemory).map(function(s) { return { value: s, label: Model.ramLabel(s) } })
+                onChanged: function(value) { form.ramChosen = value }
+              }
+              Hint {
+                visible: root.hostMemory > 0
+                text: Model.formatBytes(root.hostMemory) + " in this computer"
+              }
+            }
           }
 
           FormLabel { text: "CPUs" }
-          NumberField {
-            from: 1
-            to: 64
-            value: form.cpus
-            onModified: function(value) { form.cpus = value }
+          RowLayout {
+            spacing: Style.spacing.lg
+            NumberField {
+              from: 1
+              to: root.hostCpus > 0 ? root.hostCpus : 64
+              value: Math.min(form.cpus, to)
+              onModified: function(value) { form.cpus = value }
+            }
+            Hint {
+              visible: root.hostCpus > 0
+              text: root.hostCpus + " in this computer"
+            }
           }
         }
 
@@ -701,24 +779,12 @@ Item {
         }
       }
 
-      Text {
-        visible: form.name !== "" && !form.valid
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        text: form.nameTaken ? "There is already a VM called " + form.name + "."
-          : !Model.validName(form.name) ? "Use letters, digits, '.', '_' and '-' for the name."
-          : "Sizes look like 64G (disk) and 4G (memory)."
-        color: Commons.Color.status.error
-        font.family: Style.font.family
-        font.pixelSize: Style.font.bodySmall
-      }
-
       Button {
         focusable: true
         variant: "primary"
         text: "Create VM"
         iconText: Icons.glyph("ui.add")
-        enabled: form.valid && (root.busy === "" || form.creating)
+        enabled: root.busy === "" || form.creating
         busy: form.creating
         onClicked: form.create()
       }
@@ -1097,6 +1163,38 @@ Item {
     font.pixelSize: Style.font.bodySmall
   }
 
+  // A field with the place for its error under it, kept while there is
+  // none, so an error never moves what follows.
+  component FieldWithError: ColumnLayout {
+    property string error: ""
+    Layout.fillWidth: true
+    spacing: Style.spacing.xs
+    default property alias field: holder.data
+    RowLayout { id: holder; Layout.fillWidth: true }
+    Text {
+      Layout.fillWidth: true
+      Layout.preferredHeight: errorMetrics.height
+      text: parent.error
+      color: Commons.Color.status.error
+      font.family: Style.font.family
+      font.pixelSize: Style.font.bodySmall
+      elide: Text.ElideRight
+    }
+  }
+  FontMetrics {
+    id: errorMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.bodySmall
+  }
+
+  // A fact beside a field ("29 GB free"), quieter than the field.
+  component Hint: Text {
+    color: Commons.Color.textSecondary
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+    font.features: { "tnum": 1 }
+  }
+
   component FormLabel: Text {
     Layout.preferredWidth: Style.space(140)
     Layout.alignment: Qt.AlignVCenter
@@ -1173,7 +1271,8 @@ Item {
     Button {
       visible: picker.path !== ""
       focusable: true
-      text: "Eject"
+      text: "Clear"
+      tooltipText: "Don't start from an ISO"
       bordered: true
       onClicked: picker.clear()
     }
