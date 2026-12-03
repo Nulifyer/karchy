@@ -38,7 +38,7 @@
   "settings.fonts": {"iconName":"look.font","label":"Fonts","aliases":["font","fonts","text size","monospace font","interface font","app font","terminal font"],"action":"karchy-settings fonts"},
   "settings.notifications": {"iconName":"notify.bell","label":"Notifications","aliases":["notifications","do not disturb","dnd","silent"],"action":"karchy-settings notifications"},
   "settings.apps": {"iconName":"menu.apps","label":"Default apps","aliases":["default apps","default browser","file associations"],"action":"karchy-settings apps"},
-  "settings.power": {"iconName":"system.power","label":"Power","aliases":["power","battery","sleep","lid","idle","hibernate"],"action":"karchy-settings power"},
+  "settings.power": {"iconName":"system.power","label":"Power","aliases":["power","sleep","idle","hibernate"],"action":"karchy-settings power"},
   "settings.storage": {"iconName":"disk","label":"Storage","aliases":["disk","storage","space","bees","smart","nas","smb","samba","share","network shares","mount"],"action":"karchy-settings storage"},
   "settings.datetime": {"iconName":"time","label":"Date & time","aliases":["timezone","time","clock","date","ntp"],"action":"karchy-settings datetime"},
   "settings.users": {"iconName":"account.user","label":"Users","aliases":["user","users","account","accounts","add user","sign in","automatic sign-in","login","auto-login"],"action":"karchy-settings users"},
@@ -69,7 +69,7 @@
   "packages.quick-install": {"iconName":"quick-install","label":"Quick install","aliases":["quick-install","features","store"],"action":"karchy-quick-install"},
   // One list over the repositories and the AUR, repository packages first (D-135).
   "packages.install": {"iconName":"package.install","label":"Install package","aliases":["aur","pacman","paru","install aur package"],"action":"xdg-terminal-exec --app-id=org.karchy.terminal karchy-pkg-install"},
-  "packages.remove": {"iconName":"package.remove","label":"Remove package","action":"xdg-terminal-exec --app-id=org.karchy.terminal karchy-pkg-remove"},
+  "packages.remove": {"iconName":"package.remove","label":"Remove package","aliases":["uninstall","uninstall app"],"action":"xdg-terminal-exec --app-id=org.karchy.terminal karchy-pkg-remove"},
   "packages.webapp": {"iconName":"webapp","label":"Install web app","action":"karchy-launch-floating-terminal-with-presentation karchy-webapp-install"},
   "packages.webapp-remove": {"iconName":"webapp.remove","label":"Remove web app","when":"grep -qE '^Exec=.*(karchy-launch-webapp|karchy-webapp-handler)' $HOME/.local/share/applications/*.desktop","action":"karchy-webapp-remove"},
 

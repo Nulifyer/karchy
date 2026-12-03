@@ -7,7 +7,13 @@ const root = process.argv[2] || "."
 const M = require(root + "/shell/plugins/menu/MenuModel.js")
 
 const merged = M.mergeMenuSources(M.parseMenuJsonc(fs.readFileSync(root + "/default/karchy/karchy-menu.jsonc", "utf8")), [], "Search")
-const items = merged.items, order = merged.itemOrder
+// Settings' rows add their words to their page's row (D-254), as Menu.qml
+// does, here on a computer that has every part (a battery, a touchpad).
+const S = require(root + "/shell/plugins/settings/SearchModel.js")
+const settingsIndex = S.parse(fs.readFileSync(root + "/shell/plugins/settings/SearchIndex.json", "utf8"))
+const hardware = { battery: true, backlight: true, keyboardBacklight: true, lid: true, hibernation: true, touchpad: true, powerProfiles: true, powerSaver: true, fingerprint: true, displayBrightness: true }
+const settingsWords = hw => Object.fromEntries([...new Set(settingsIndex.map(e => e.page))].map(page => [page, S.pageWords(settingsIndex, page, hw)]))
+const items = M.addSettingsWords(merged.items, settingsWords(hardware)), order = merged.itemOrder
 
 // The menu's own search from the root (Menu.qml rebuildDisplay): rows of this
 // level and deeper rows, each sorted by score, the better tier first. A
@@ -76,6 +82,7 @@ const finds = {
   "Background": ["background", "wallpaper"],
   "Packages › Install package": ["install package", "aur", "pacman"],
   "Packages › Quick install": ["quick install"],
+  "Packages › Remove package": ["uninstall"],
   "Reload › Hyprland": ["hyprland", "reload hyprland"],
   "Reload › Shell": ["shell", "restart shell", "quickshell"],
   "Reload › Audio": ["restart audio", "pipewire"],
@@ -91,6 +98,42 @@ for (const reads in finds) for (const query of finds[reads]) {
   if (got !== reads) problems.push(JSON.stringify(query) + " found " + (got || "nothing") + ", not " + reads + " (" + top(query, 4).join(", ") + ")")
 }
 assert.deepStrictEqual(problems, [])
+
+// The words of Settings' rows find their page, with the setting under it and
+// Settings opening at it ("Settings › About", "Rename this computer",
+// `karchy-settings about rename-this-computer`), as Menu.qml withSetting.
+const settingFor = query => {
+  const rows = search(query)
+  if (!rows.length || !M.settingsPageOf(items[rows[0].id])) return ""
+  const entry = items[rows[0].id]
+  const best = S.bestOnPage(settingsIndex, M.settingsPageOf(entry), entry.label, query, hardware)
+  return rows[0].reads + (best ? " / " + best.label + " / " + entry.action + " " + best.id : "")
+}
+const settingFinds = {
+  "brightness": "Settings › Displays / Brightness / karchy-settings displays brightness",
+  "restore point": "Settings › Storage / Restore points / karchy-settings storage restore-points",
+  "snapshot": "Settings › Storage / Restore points / karchy-settings storage restore-points",
+  "cleanup": "Settings › Storage / Cleanup recommendations / karchy-settings storage cleanup-recommendations",
+  "firewall": "Settings › Network / Firewall / karchy-settings network firewall",
+  "hostname": "Settings › About / Rename this computer / karchy-settings about rename-this-computer",
+  "rename": "Settings › About / Rename this computer / karchy-settings about rename-this-computer",
+  "clipboard": "Keybindings / Keybindings / karchy-settings keybindings keybindings",
+  "scroll": "Settings › Input / Scrolling speed / karchy-settings input scrolling-speed",
+  "pointer": "Settings › Input / Pointer speed / karchy-settings input pointer-speed",
+  "repeat": "Settings › Input / Key repeat rate / karchy-settings input key-repeat-rate",
+  "hdr": "Settings › Displays / Color mode / karchy-settings displays color-mode",
+  "orientation": "Settings › Displays / Orientation / karchy-settings displays orientation",
+  "lid": "Settings › Power / Closing the lid / karchy-settings power closing-the-lid"
+}
+const settingProblems = []
+for (const query in settingFinds) if (settingFor(query) !== settingFinds[query]) settingProblems.push(query + " → " + (settingFor(query) || "nothing") + " (" + top(query, 3).join(", ") + ")")
+assert.deepStrictEqual(settingProblems, [])
+// A page's own name finds the page, with no setting under it.
+assert.strictEqual(settingFor("settings displays"), "Settings › Displays")
+// On a desktop (no lid, battery or touchpad) those rows find nothing.
+const desktopItems = M.addSettingsWords(merged.items, settingsWords({ powerProfiles: true }))
+assert.ok(!order.some(id => id !== "root" && M.matchesQuery(desktopItems[id], "lid", true, M.parentPathFor(desktopItems, id))), "lid on a desktop")
+assert.ok(!order.some(id => id !== "root" && M.matchesQuery(desktopItems[id], "tap to click", true, M.parentPathFor(desktopItems, id))), "tap to click on a desktop")
 
 // "update" offers the window, then the Settings page that shows the version
 // and channel, then the firmware part.
@@ -143,9 +186,12 @@ for (const [query, reads] of [["sc", "Apps › Disks"], ["sc", "Apps › Mission
   ["a", "Power › Shut down"], ["he", "Settings › Network"], ["in", "Apps › Thunar File Manager"]])
   assert.ok(!found(query, reads), JSON.stringify(query) + " should not find " + reads + " (" + searchAll(query).join(", ") + ")")
 // What they give now, best first.
-assert.deepStrictEqual(searchAll("sc"), ["Recording", "Settings › Displays", "Settings › Appearance"])
+// (Settings' rows add screenshot, scrolling and screensaver.)
+assert.deepStrictEqual(searchAll("sc"), ["Recording", "Settings › Displays", "Keybindings", "Settings › Input", "Settings › Appearance", "Settings › Power"])
 assert.deepStrictEqual(searchAll("up").slice(0, 3), ["Updates", "Updates › Firmware", "Settings › About"])
-assert.deepStrictEqual(searchAll("the"), ["Theme"])
+// Theme first; the Settings pages after it have a setting with a word "the…"
+// ("Then hibernate after"), never "ethernet".
+assert.deepStrictEqual(searchAll("the"), ["Theme", "Settings › Appearance", "Settings › Power", "Settings › About"])
 // One letter finds names only: no Disks for "backup", no Settings › Power for "battery".
 assert.deepStrictEqual(searchAll("b"), ["Apps › btop++", "Background", "Settings › Bluetooth", "Reload › Bluetooth"])
 assert.ok(found("ba", "Settings › Power") && found("ba", "Apps › Disks") && searchAll("ba")[0] === "Background")
@@ -159,7 +205,8 @@ assert.strictEqual(searchAll("file")[0], "Apps › Thunar File Manager")
 assert.strictEqual(searchAll("wall")[0], "Background")
 // Inside a word of a name from three letters on ("fox", "send"), never of an alias ("ernet").
 assert.deepStrictEqual(searchAll("fox"), ["Apps › Firefox"])
-assert.deepStrictEqual(searchAll("send"), ["Apps › LocalSend"])
+// (Settings › Network has LocalSend's port, also called "send files".)
+assert.deepStrictEqual(searchAll("send"), ["Apps › LocalSend", "Settings › Network"])
 assert.deepStrictEqual(searchAll("ox"), [])
 assert.deepStrictEqual(searchAll("ernet"), [])
 // Several words, in any order, each at a word's start; a hyphen in an alias or in what is typed.

@@ -6,6 +6,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "MenuModel.js" as MenuModel
+import "../settings/SearchModel.js" as SettingsSearch
 
 Item {
   id: root
@@ -324,7 +325,7 @@ Item {
     root.providerRevision += 1
     root.providersLoaded = ({})
     root.providerQueue = []
-    root.items = mergedMenu.items
+    root.items = MenuModel.addSettingsWords(mergedMenu.items, root.settingsWords())
     root.itemOrder = mergedMenu.itemOrder
     root.rowsLoaded = true
     if (!skipGuards && root.defaultMenuSettled && root.userMenuSettled) root.evaluateGuards()
@@ -789,6 +790,7 @@ Item {
         // row draws the parent, dimmed, before the label (from `path`), so
         // labels stay short and no second line is needed.
         var row = root.displayRow(entry, "", root.searchScore(entry, query))
+        root.withSetting(row, entry, query)
         if (entry.parent === active) currentRows.push(row)
         else drilldownRows.push(row)
       }
@@ -1053,6 +1055,7 @@ Item {
     cursorActive = true
     root.disarmPointer()
     root.evaluateGuards()
+    if (!settingsHardwareProc.running) settingsHardwareProc.running = true
     opened = true
     rebuildDisplay()
     invalidateVolatileProvider(activeMenu)
@@ -1251,6 +1254,53 @@ Item {
   // The JSONC sources are watched so live edits to the default file (or the
   // user extension at ~/.config/karchy/extensions/karchy-menu.jsonc) take
   // effect without restarting the shell.
+  // Settings' search index (D-254): a Settings page's row is also found by
+  // the words of its settings, shows the setting the words found under its
+  // name, and opens Settings at it. Rows that show only on some computers
+  // (a battery's, a touchpad's) count where they show, by what
+  // `karchy-settings-search --hardware` says, asked each time the menu opens.
+  FileView {
+    id: settingsIndexFile
+    path: root.karchyPath + "/shell/plugins/settings/SearchIndex.json"
+    watchChanges: true
+    printErrors: false
+    onLoaded: { root.settingsIndex = SettingsSearch.parse(text()); root.rebuildItemsFromSources(true) }
+    onFileChanged: reload()
+  }
+  property var settingsIndex: []
+  property var settingsHardware: ({})
+  function settingsWords() {
+    var pages = {}
+    for (var i = 0; i < root.settingsIndex.length; i++) pages[root.settingsIndex[i].page] = true
+    var words = {}
+    for (var page in pages) words[page] = SettingsSearch.pageWords(root.settingsIndex, page, root.settingsHardware)
+    return words
+  }
+  // The setting a search found on a Settings page's row: its name as the
+  // row's second line, and Settings opens at it.
+  function withSetting(row, entry, query) {
+    var page = MenuModel.settingsPageOf(entry)
+    if (!page) return
+    var best = SettingsSearch.bestOnPage(root.settingsIndex, page, entry.label, query, root.settingsHardware)
+    if (!best) return
+    row.detail = best.label
+    row.action = entry.action + " " + best.id
+  }
+  Process {
+    id: settingsHardwareProc
+    command: ["karchy-settings-search", "--hardware"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var next
+        try { next = JSON.parse(text) } catch (e) { return }
+        if (JSON.stringify(next) === JSON.stringify(root.settingsHardware)) return
+        root.settingsHardware = next
+        root.rebuildItemsFromSources(true)
+      }
+    }
+  }
+
   FileView {
     id: defaultMenuFile
     path: root.defaultMenuPath

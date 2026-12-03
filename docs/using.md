@@ -25,7 +25,7 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 
 ## The menu
 
-`Super` + `Space` opens the menu. Typing searches at once: installed apps, the menu's own rows, and every Settings page.
+`Super` + `Space` opens the menu. Typing searches at once: installed apps, the menu's own rows, and every Settings page and setting ("brightness" offers Settings › Displays with Brightness under it, and opens Settings at that row).
 
 | Row | What it holds |
 | --- | --- |

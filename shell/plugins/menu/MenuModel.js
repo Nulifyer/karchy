@@ -714,6 +714,33 @@ function summonAction(action) {
 }
 
 
+// Settings' pages as the menu's rows (D-254): the page a row opens, from its
+// action (`karchy-settings power`; the Keybindings root row too), or "".
+function settingsPageOf(entry) {
+  var match = /^karchy-settings ([a-z]+)$/.exec(String((entry && entry.action) || ""))
+  return match ? match[1] : ""
+}
+
+// The words of each Settings page's rows (SearchModel.pageWords, by page id)
+// added to the search terms of the row that opens the page, so "brightness"
+// or "hostname" finds Settings › Displays or Settings › About. Returns a new
+// items map, as the merges above do.
+function addSettingsWords(items, wordsByPage) {
+  var source = items || ({})
+  var words = wordsByPage || ({})
+  var next = ({})
+  for (var id in source) {
+    var entry = source[id]
+    var page = settingsPageOf(entry)
+    if (!page || !Array.isArray(words[page]) || words[page].length === 0) { next[id] = entry; continue }
+    var copy = {}
+    for (var k in entry) copy[k] = entry[k]
+    copy.searchTerms = (entry.searchTerms || []).concat(words[page])
+    next[id] = copy
+  }
+  return next
+}
+
 // Multi-select requests return stable values, without icons, in option order.
 function dmenuValue(option) {
   var parts = String(option || "").split("\t")
@@ -808,6 +835,8 @@ if (typeof module !== "undefined") {
     dmenuSelections: dmenuSelections,
     toggleDmenuSelection: toggleDmenuSelection,
     displayRow: displayRow,
+    settingsPageOf: settingsPageOf,
+    addSettingsWords: addSettingsWords,
     applyTranslations: applyTranslations
   }
 }
