@@ -400,13 +400,17 @@ Item {
   // ------------------------------------------------------------ views
 
   // ~/.local/state/karchy/files/views.json: each folder's layout and sort,
-  // and whether hidden items show.
+  // and whether hidden items show. A folder is listed only once its view
+  // differs from its default (Model.defaultSort: Downloads newest first),
+  // so a sort picked in one folder stays in that folder.
   property var viewState: ({})
+  readonly property string downloads: FileOps.userDir("DOWNLOAD")
   function loadView() {
     let v = root.viewState.folders ? root.viewState.folders[root.location] : null
+    const d = Model.defaultSort(root.location, root.downloads, root.home)
     root.layout = v && v.layout ? v.layout : (root.location === Model.trash ? "details" : (root.viewState.layout || "details"))
-    folder.sortKey = v && v.sort ? v.sort : (root.atTrash ? "deleted" : "name")
-    folder.sortDescending = v ? !!v.desc : root.atTrash
+    folder.sortKey = v && v.sort ? v.sort : d.sort
+    folder.sortDescending = v && v.sort ? !!v.desc : d.desc
     folder.showHidden = !!root.viewState.showHidden
   }
   function saveView() {
@@ -414,8 +418,9 @@ Item {
     const next = JSON.parse(JSON.stringify(root.viewState || {}))
     next.folders = next.folders || {}
     const mine = { layout: root.layout, sort: folder.sortKey, desc: folder.sortDescending }
-    const plain = mine.layout === (next.layout || "details") && mine.sort === "name" && !mine.desc
-    if (plain && !root.atTrash) delete next.folders[root.location]
+    const d = Model.defaultSort(root.location, root.downloads, root.home)
+    const plain = mine.layout === (root.atTrash ? "details" : (next.layout || "details")) && mine.sort === d.sort && mine.desc === d.desc
+    if (plain) delete next.folders[root.location]
     else next.folders[root.location] = mine
     next.showHidden = folder.showHidden
     // Written only when it changed: every folder opened calls this.

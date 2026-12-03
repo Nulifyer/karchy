@@ -122,6 +122,18 @@ eq(M.pickerWords({ kind: "open", directory: true }).nameLabel, "Folder:")
 eq(M.pickerWords({ kind: "savefiles" }).folder, true)
 // An app's own label, without GTK's mnemonic underscore.
 eq(M.pickerWords({ kind: "open", acceptLabel: "_Import" }).accept, "Import")
+// How a folder sorts before the person picks: Downloads newest first, the
+// Trash by date deleted, the rest by name. Only the XDG download folder.
+eq(M.defaultSort(home + "/Downloads", home + "/Downloads", home), { sort: "modified", desc: true })
+eq(M.defaultSort(home + "/Downloads/", home + "/Downloads", home), { sort: "modified", desc: true })
+eq(M.defaultSort(home + "/Téléchargements", home + "/Téléchargements", home), { sort: "modified", desc: true })
+eq(M.defaultSort(home + "/Downloads", home + "/Téléchargements", home), { sort: "name", desc: false })
+eq(M.defaultSort(home + "/Documents", home + "/Downloads", home), { sort: "name", desc: false })
+eq(M.defaultSort("/run/media/ann/USB/Downloads", home + "/Downloads", home), { sort: "name", desc: false })
+// The download folder taken away (xdg-user-dirs names home): home by name.
+eq(M.defaultSort(home, home + "/", home), { sort: "name", desc: false })
+eq(M.defaultSort(home + "/Downloads", "", home), { sort: "name", desc: false })
+eq(M.defaultSort("trash:///", home + "/Downloads", home), { sort: "deleted", desc: true })
 // Where it opens: the app's folder, the folder of the file it saves over,
 // where this app's dialog last was, or home.
 eq(M.pickerStart({ currentFolder: "/srv/photos" }, home + "/Pictures", home), "/srv/photos")

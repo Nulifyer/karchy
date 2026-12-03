@@ -271,6 +271,19 @@ function pickerWords(request) {
   }
 }
 
+// How a folder sorts until the person picks a sort there: the Trash by
+// date deleted and Downloads (the XDG download folder) by date modified,
+// newest first, so the latest file is on top; every other folder by name.
+// "downloads" is "" when that folder is taken away (xdg-user-dirs then
+// names home).
+function defaultSort(location, downloads, home) {
+  if (location === trash) return { sort: "deleted", desc: true }
+  var d = String(downloads || "").replace(/\/+$/, "")
+  if (d !== "" && d !== String(home || "").replace(/\/+$/, "") && location.replace(/\/+$/, "") === d)
+    return { sort: "modified", desc: true }
+  return { sort: "name", desc: false }
+}
+
 // Where it opens: the folder the app asked for, the folder of the file it
 // saves over, where this app's dialog was last, or home.
 function pickerStart(request, remembered, home) {
@@ -472,7 +485,7 @@ if (typeof module !== "undefined") {
     bookmarksText: bookmarksText, uriFor: uriFor, pinIndex: pinIndex, jobDetail: jobDetail, fileFacts: fileFacts,
     dropAction: dropAction, emptyState: emptyState, searchText: searchText, windowTitle: windowTitle, resultFolder: resultFolder,
     driveOf: driveOf, driveGone: driveGone,
-    pickerWords: pickerWords, pickerStart: pickerStart, pickerNameText: pickerNameText, pickerNames: pickerNames,
+    pickerWords: pickerWords, defaultSort: defaultSort, pickerStart: pickerStart, pickerNameText: pickerNameText, pickerNames: pickerNames,
     pickerTarget: pickerTarget, pickerFilterOptions: pickerFilterOptions,
     driveNotice: driveNotice, ejectNotice: ejectNotice, noticeArgv: noticeArgv, unlockWords: unlockWords,
     appActions: appActions, accessOf: accessOf, accessOptions: accessOptions, withAccess: withAccess,

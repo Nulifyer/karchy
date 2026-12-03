@@ -75,6 +75,8 @@ Apps that ask the desktop portal for a file dialog get Files (D-207). The chain 
 
 If the shell isn't running, the backend hands the request to GTK's dialog instead.
 
+The picker is a Files window: each folder opens with the view and sort it had in Files, kept in `~/.local/state/karchy/files/views.json` (only folders that differ from their default). The download folder (`xdg-user-dir DOWNLOAD`) sorts by date modified, newest first, until the person picks another sort there; every other folder sorts by name.
+
 Which apps ask the portal:
 
 - GTK 4 apps ask it by themselves (GNOME Text Editor).

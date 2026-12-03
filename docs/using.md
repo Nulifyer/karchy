@@ -72,6 +72,8 @@ Airplane mode turns off Wi-Fi and Bluetooth together: it is the airplane button 
 
 A USB stick opens by itself when you plug it in, and a notification says so. **Eject** in the notification, or on the drive in Files, makes it safe to pull out.
 
+Each folder keeps its own view and sort. Downloads lists the newest files first, so what you just downloaded is at the top; sort it another way and Downloads keeps that sort.
+
 When an app asks you to open or save a file, the dialog is Files too: the same pane, address bar and search, with the file name and the app's file types at the bottom.
 
 ![GNOME Text Editor's Open dialog, which is Files: the folders on the left, the project's files in the middle, and File name, the file type, Open and Cancel at the bottom](screenshots/open-dialog.png)
