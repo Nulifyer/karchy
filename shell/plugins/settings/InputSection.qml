@@ -428,6 +428,21 @@ ColumnLayout {
       fallback: 0
     }
 
+    // How far a wheel's notch goes, in every app (Hyprland's
+    // input.scroll_factor; the touchpad has its own below).
+    SettingsLabel { text: "Scrolling speed" }
+    RangeSlider {
+      setting: "scrollFactor"
+      name: "Mouse scrolling speed"
+      low: "Slow"
+      high: "Fast"
+      spoken: function(value) { return Math.round((value - 0.25) / 2.75 * 100) + " percent" }
+      minimum: 0.25
+      maximum: 3
+      step: 0.05
+      fallback: 1
+    }
+
     SettingRow {
       Layout.columnSpan: root.wide ? 2 : 1
       label: "Pointer acceleration"

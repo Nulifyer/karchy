@@ -167,6 +167,19 @@ check "and the touchpad follows the mouse's speed again" \
   bash -c "'$input' status | jq -e '.saved | has(\"touchpadSensitivity\") | not'"
 "$input" reset sensitivity >/dev/null 2>&1
 
+# ---- the mouse wheel's scrolling speed
+
+check "set scrollFactor 2 is taken" "$input" set scrollFactor 2
+check "it is Hyprland's input.scroll_factor" grep -q '^    scroll_factor = 2,' "$lua_file"
+check "the ends of the range are taken" bash -c "'$input' set scrollFactor 0.25 && '$input' set scrollFactor 3"
+for bad in 0 0.2 3.05 4 -1 fast ""; do
+  check "set scrollFactor '$bad' is refused" refused scrollFactor "$bad"
+done
+check "the touchpad's factor beside it" "$input" set touchpadScrollFactor 0.8
+check "the wheel's leaves the touchpad's and the terminals' alone" test "$(factors)" = "0.800 3.000 4.000 0.400"
+check "status reads Hyprland's 1 when it says nothing" bash -c "'$input' reset scrollFactor >/dev/null && '$input' status | jq -e '.values.scrollFactor == 1'"
+"$input" reset touchpadScrollFactor >/dev/null 2>&1
+
 # ---- tap twice and drag, and drag lock
 
 check "set tapAndDrag false is taken" "$input" set tapAndDrag false

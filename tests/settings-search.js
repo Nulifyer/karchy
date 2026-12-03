@@ -131,7 +131,9 @@ assert.deepStrictEqual(found("tap to click"), [])
 assert.deepStrictEqual(found("pair"), [])
 assert.deepStrictEqual(found("brightness"), [])
 assert.deepStrictEqual(found("natural scrolling"), ["Input › Natural scrolling"])
-assert.strictEqual(found("scroll")[0], "Input › Natural scrolling")
+// A desktop has the wheel's scrolling speed, never the touchpad's.
+assert.deepStrictEqual(S.search(entries, "scroll", shown, desktop).map(r => r.entry.id).slice(0, 2), ["mouse-scrolling-speed", "natural-scrolling"])
+assert.ok(!S.search(entries, "scrolling speed", shown, desktop).some(r => r.entry.id === "scrolling-speed"))
 assert.strictEqual(first("scroll"), "Input › Scrolling speed")
 // Not known yet counts as not there.
 assert.deepStrictEqual(S.search(entries, "touchpad", shown, {}).map(r => r.entry.id), [])

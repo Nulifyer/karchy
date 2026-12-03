@@ -74,6 +74,7 @@ The valid settings and values for each command are in its header comment. Read i
 karchy-settings-input set repeatRate 40        # 10-100 a second; repeatDelay 100-1000 ms; sensitivity -1 to 1 (the mouse, and the touchpad until it has its own): the page's sliders
 karchy-settings-input set touchpadSensitivity 0.3   # -1 to 1: the touchpad's own pointer speed (Touchpad › Pointer speed); reset it to follow the mouse's again
 karchy-settings-input set touchpadScrollFactor 0.6   # 0.1-1.5, karchy's is 0.4: how far two fingers scroll in every app (the page's "Scrolling speed" under Touchpad); terminals keep their ratio to it
+karchy-settings-input set scrollFactor 1.5      # 0.25-3, Hyprland's is 1: how far a mouse wheel's notch scrolls in every app (Mouse › Scrolling speed)
 karchy-settings-input set dragLock true        # tapAndDrag true|false ("Tap twice and drag"); dragLock: lifting the finger doesn't drop a drag, a tap does; both need tapToClick
 karchy-settings-input reset repeatRate          # undo
 karchy-settings-input catalog | jq '.[] | select(.name | test("German"))'   # find a layout's id: de, de:nodeadkeys, ...

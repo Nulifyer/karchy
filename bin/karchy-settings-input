@@ -26,6 +26,8 @@
 #                          and the touchpad's while it has none of its own
 #                          touchpadSensitivity (-1 to 1): the touchpad's own
 #                          accelProfile (adaptive, flat)
+#                          scrollFactor (0.25 to 3; Hyprland's is 1): how far
+#                          a mouse wheel's notch scrolls, in every app
 #                          touchpadScrollFactor (0.1 to 1.5; karchy's is 0.4):
 #                          how far two fingers scroll, in every app; the
 #                          terminals' own rates keep their ratio to it
@@ -71,6 +73,7 @@ declare -A OPTION=(
   [tapAndDrag]="input:touchpad:tap-and-drag bool"
   [dragLock]="input:touchpad:drag_lock int"
   [touchpadScrollFactor]="input:touchpad:scroll_factor float"
+  [scrollFactor]="input:scroll_factor float"
   # No Hyprland option: a device rule for each touchpad (default/hypr/input.lua).
   [touchpadSensitivity]="- float"
 )
@@ -139,6 +142,7 @@ effective() {
     dragLock) [[ ${raw:-0} =~ ^[12]$ ]] && echo true || echo false ;;
     accelProfile) jq -n --arg v "$raw" 'if $v == "" or $v == "[[EMPTY]]" then "adaptive" else $v end' ;;
     sensitivity | repeatRate | repeatDelay | touchpadScrollFactor) echo "${raw:-0}" ;;
+    scrollFactor) echo "${raw:-1}" ;;
     *) [[ $raw == "true" ]] && echo true || echo false ;;
   esac
 }
@@ -446,6 +450,11 @@ set_value() {
     touchpadScrollFactor)
       [[ $value =~ ^[01](\.[0-9]+)?$ ]] || usage
       jq -en --argjson v "$value" '$v >= 0.1 and $v <= 1.5' >/dev/null || usage
+      json=$value
+      ;;
+    scrollFactor)
+      [[ $value =~ ^[0-3](\.[0-9]+)?$ ]] || usage
+      jq -en --argjson v "$value" '$v >= 0.25 and $v <= 3' >/dev/null || usage
       json=$value
       ;;
     *)

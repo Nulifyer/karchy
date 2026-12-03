@@ -49,6 +49,7 @@
   {"page": "input", "label": "Delay before repeat", "words": ["repeat delay", "key delay"]},
   {"page": "input", "label": "Num Lock at startup", "words": ["numlock", "number pad", "numpad"]},
   {"page": "input", "label": "Pointer speed", "under": "Mouse", "words": ["mouse speed", "sensitivity", "cursor speed", "dpi"]},
+  {"page": "input", "label": "Scrolling speed", "under": "Mouse", "id": "mouse-scrolling-speed", "words": ["mouse wheel speed", "wheel scroll speed", "lines to scroll", "scroll lines", "scroll speed"]},
   {"page": "input", "label": "Pointer acceleration", "words": ["enhance pointer precision", "mouse acceleration", "accel", "raw input"]},
   {"page": "input", "label": "Natural scrolling", "under": "Mouse", "id": "natural-scrolling", "words": ["scroll direction", "reverse scrolling", "invert scroll", "mouse wheel"]},
   {"page": "input", "label": "Pointer speed", "under": "Touchpad", "id": "touchpad-pointer-speed", "when": "touchpad", "words": ["touchpad speed", "trackpad speed", "touchpad sensitivity", "cursor speed"]},
