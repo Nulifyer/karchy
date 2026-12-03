@@ -19,6 +19,7 @@ Item {
   property var row: ({})
   property var place: ({ y: 0, scale: 1, opacity: 1, z: 1, front: true, hidden: false })
   property var scene: null                   // owns the clock; without it the card stands still
+  property bool fromBottom: false            // the deck grows up from a bottom corner (D-296)
   property bool expanded: false
   property bool sole: false                  // the only card on screen
   property bool paused: false
@@ -206,11 +207,15 @@ Item {
   property real drawnHeight: targetHeight
 
 
-  y: scene ? scene.at(row.key, "y") : 0
+  // The scene's y runs from the corner the deck hangs from; in a bottom corner
+  // that is up from the deck's foot, so the stack mirrors: a card arrives
+  // from below and the cards behind the front one peek out above it.
+  readonly property real sceneY: scene ? scene.at(row.key, "y") : 0
+  y: fromBottom && scene ? scene.deckHeight - sceneY - drawnHeight : sceneY
   z: place.z
   scale: scene ? scene.at(row.key, "scale") : 1
   opacity: place.hidden ? 0 : (scene ? scene.at(row.key, "opacity") : 1)
-  transformOrigin: Item.Top
+  transformOrigin: fromBottom ? Item.Bottom : Item.Top
 
   // `visible` is deliberately unbound: anything derived from layout output
   // (opacity, place.hidden) closes a binding loop through `heights`. A hidden

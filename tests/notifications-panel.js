@@ -6,7 +6,9 @@ const M = require(root + "/shell/plugins/notifications/PanelModel.js")
 // the one thing it imports stubbed.
 const fs = require("fs")
 const src = fs.readFileSync(root + "/shell/plugins/notifications/Delivery.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const D = new Function("Security", src + "\nreturn { verdict: verdict, waits: waits, silent: silent, isSystem: isSystem, recorded: recorded }")({})
+const D = new Function("Security", src + "\nreturn { verdict: verdict, waits: waits, silent: silent, isSystem: isSystem, recorded: recorded, autoQuiet: autoQuiet, isGame: isGame, corner: corner, deckMargins: deckMargins }")({})
+const storeSrc = fs.readFileSync(root + "/shell/plugins/notifications/Store.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
+const St = new Function("Security", "Markup", storeSrc + "\nreturn { parseOptions: parseOptions }")({}, {})
 
 // ---- what pops up (Delivery.verdict) and what waits in the panel (Delivery.waits)
 const LOW = 0, NORMAL = 1, CRITICAL = 2
@@ -42,6 +44,44 @@ assert.strictEqual(D.recorded(n("karchy-action", NORMAL), false, true), false)
 assert.strictEqual(D.recorded(n("karchy-action", NORMAL), true, false), false)
 assert.strictEqual(D.recorded(n("karchy-action", NORMAL), true, true), true)
 assert.strictEqual(D.recorded(n("notify-send", NORMAL, { transient: true }), true, true), false)
+
+// ---- Do not disturb turns on by itself (D-295), as Windows' automatic rules:
+// a game with the keyboard, or an app in full screen where you work or where
+// the cards show. Both rules are on unless turned off.
+const on = { game: true, fullscreen: true }
+assert.strictEqual(D.autoQuiet(on, {}), "")
+assert.strictEqual(D.autoQuiet(undefined, { activeGame: true }), "game")
+assert.strictEqual(D.autoQuiet(on, { activeGame: true, activeFullscreen: true }), "game")
+assert.strictEqual(D.autoQuiet(on, { activeFullscreen: true }), "fullscreen")
+assert.strictEqual(D.autoQuiet(on, { mainFullscreen: true }), "fullscreen")
+assert.strictEqual(D.autoQuiet({ game: false }, { activeGame: true }), "")
+assert.strictEqual(D.autoQuiet({ game: false }, { activeGame: true, activeFullscreen: true }), "fullscreen")
+assert.strictEqual(D.autoQuiet({ fullscreen: false }, { activeFullscreen: true, mainFullscreen: true }), "")
+assert.strictEqual(D.autoQuiet({ game: false, fullscreen: false }, { activeGame: true, activeFullscreen: true }), "")
+// A game is a window with the `game` tag (games.lua), set by a rule or a dispatcher ("game*").
+assert.strictEqual(D.isGame({ tags: ["game"] }), true)
+assert.strictEqual(D.isGame({ tags: ["karchy-over-game", "game*"] }), true)
+assert.strictEqual(D.isGame({ tags: ["karchy-game-floated"] }), false)
+assert.strictEqual(D.isGame({}), false)
+// While it holds, an app's notification waits like under the switch, and the exceptions still show.
+assert.strictEqual(D.verdict(n("Steam", NORMAL), true, undefined), "silenced")
+assert.strictEqual(D.verdict(n("notify-send", CRITICAL), true, undefined), "")
+// The person is busy, not away: what stays until dismissed is kept for afterwards.
+assert.strictEqual(D.recorded(n("notify-send", NORMAL), true, true), true)
+
+// ---- where the cards pop up (D-296): a corner, top right unless chosen.
+assert.strictEqual(D.corner("bottom-left"), "bottom-left")
+assert.strictEqual(D.corner("middle"), "top-right")
+assert.strictEqual(D.corner(undefined), "top-right")
+// The deck clears the bar on the edge the bar is on.
+assert.deepStrictEqual(D.deckMargins("bottom", 26, 10), { top: 10, bottom: 36, left: 10, right: 10 })
+assert.deepStrictEqual(D.deckMargins("left", 28, 10), { top: 10, bottom: 10, left: 38, right: 10 })
+// notifications.json: defaults unless the file says otherwise; anything unknown is ignored.
+assert.deepStrictEqual(St.parseOptions(""), { automatic: { game: true, fullscreen: true }, position: "top-right" })
+assert.deepStrictEqual(St.parseOptions('{"automatic":{"game":false},"position":"bottom-right","apps":{}}'),
+  { automatic: { game: false, fullscreen: true }, position: "bottom-right" })
+assert.deepStrictEqual(St.parseOptions('{"automatic":{"fullscreen":"no"},"position":"centre"}'),
+  { automatic: { game: true, fullscreen: true }, position: "top-right" })
 
 // ---- the panel's rows
 const e = (key, app, ts, extra) => Object.assign({ key, app, ts, closed_ts: ts + 8, waiting: true, silent: false,

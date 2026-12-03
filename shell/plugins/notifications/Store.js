@@ -361,6 +361,27 @@ function parseRules(text) {
   return out
 }
 
+// The rest of notifications.json: when Do not disturb turns on by itself
+// (D-295), { "automatic": { "game": false, "fullscreen": false } }, each on
+// unless false, and the corner the cards pop up in (D-296), "position", one
+// of Delivery's corners, top-right unless set. Only what differs is written.
+var POSITIONS = ["top-right", "top-left", "bottom-right", "bottom-left"]
+function parseOptions(text) {
+  var out = { automatic: { game: true, fullscreen: true }, position: "top-right" }
+  var raw = String(text || "")
+  if (!raw.trim() || raw.length > 262144) return out
+  var read
+  try { read = JSON.parse(raw) } catch (e) { return out }
+  if (!read || typeof read !== "object" || Array.isArray(read)) return out
+  var auto = read.automatic
+  if (auto && typeof auto === "object" && !Array.isArray(auto)) {
+    if (auto.game === false) out.automatic.game = false
+    if (auto.fullscreen === false) out.automatic.fullscreen = false
+  }
+  if (POSITIONS.indexOf(read.position) >= 0) out.position = read.position
+  return out
+}
+
 // senders.json: the apps and sites that have sent a notification, so
 // Settings can list them: { "<group key>": { "name": …, "ts": … } }, the
 // most recent SENDER_LIMIT of them.

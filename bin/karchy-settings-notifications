@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # karchy:summary=Read and set notification settings (Settings › Notifications)
-# karchy:args=status | set <app> <allow|silent|off> [name] | dnd <on|off>
+# karchy:args=status | set <app> <allow|silent|off> [name] | dnd <on|off> | automatic <game|fullscreen> <on|off> | position <corner>
 # karchy:hidden=true
 """Notification settings for karchy Settings and the notifications panel (D-112).
 
@@ -8,6 +8,12 @@ What each app's notifications do is kept in ~/.config/karchy/notifications.json,
 which the notification service reads and watches:
 
   { "apps": { "app:signal": { "mode": "silent", "name": "Signal" } } }
+
+Two settings sit beside the apps, each written only while it differs from
+karchy's default: when Do not disturb turns on by itself (D-295),
+"automatic": {"game": false, "fullscreen": false}, both on by default as in
+Windows; and the corner notifications pop up in (D-296), "position",
+top-right by default.
 
 Only Silent and Off are written; an app that isn't listed is on Allow. An app
 is named by the key the service groups it under: "app:<name>" for an app,
@@ -19,6 +25,10 @@ has sent a notification in ~/.local/state/karchy/notifications/senders.json.
   set <app> <mode> [name]   allow (popup and panel), silent (panel only, no
                             popup) or off (dropped); name is what to call it
   dnd <on|off>              Do not disturb
+  automatic <game|fullscreen> <on|off>
+                            turn Do not disturb on while a game is played, or
+                            while an app is in full screen
+  position <corner>         top-right, top-left, bottom-right or bottom-left
 """
 
 import json
@@ -34,6 +44,8 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "karchy/n
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "karchy/notifications"
 KEY = re.compile(r"^(app|web):[a-z0-9.-]{1,200}$")
 MODES = ("allow", "silent", "off")
+AUTOMATIC = ("game", "fullscreen")
+POSITIONS = ("top-right", "top-left", "bottom-right", "bottom-left")
 
 
 def read_json(path):
@@ -63,6 +75,27 @@ def dnd():
     return read_json(STATE / "quiet.json").get("dnd") is True
 
 
+def automatic():
+    """{game, fullscreen}: each on unless the file turns it off."""
+    raw = read_json(CONFIG).get("automatic")
+    raw = raw if isinstance(raw, dict) else {}
+    return {name: raw.get(name) is not False for name in AUTOMATIC}
+
+
+def position():
+    value = read_json(CONFIG).get("position")
+    return value if value in POSITIONS else POSITIONS[0]
+
+
+def write_config(whole):
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    # Written beside the file and moved over it, so the service never reads half.
+    with tempfile.NamedTemporaryFile("w", dir=CONFIG.parent, prefix=".notifications.", delete=False, encoding="utf-8") as tmp:
+        json.dump(whole, tmp, indent=2, sort_keys=True)
+        tmp.write("\n")
+    os.replace(tmp.name, CONFIG)
+
+
 def status():
     chosen = rules()
     senders = read_json(STATE / "senders.json")
@@ -74,7 +107,7 @@ def status():
         known = apps.get(key, {})
         apps[key] = {"id": key, "name": known.get("name") or rule["name"] or fallback_name(key), "mode": rule["mode"]}
     ordered = sorted(apps.values(), key=lambda app: (app["name"].casefold(), app["id"]))
-    print(json.dumps({"dnd": dnd(), "apps": ordered}))
+    print(json.dumps({"dnd": dnd(), "automatic": automatic(), "position": position(), "apps": ordered}))
 
 
 def set_mode(key, mode, name):
@@ -89,12 +122,36 @@ def set_mode(key, mode, name):
         chosen[key] = {"mode": mode, "name": (name or chosen.get(key, {}).get("name") or fallback_name(key))[:128]}
     whole = read_json(CONFIG)
     whole["apps"] = chosen
-    CONFIG.parent.mkdir(parents=True, exist_ok=True)
-    # Written beside the file and moved over it, so the service never reads half.
-    with tempfile.NamedTemporaryFile("w", dir=CONFIG.parent, prefix=".notifications.", delete=False, encoding="utf-8") as tmp:
-        json.dump(whole, tmp, indent=2, sort_keys=True)
-        tmp.write("\n")
-    os.replace(tmp.name, CONFIG)
+    write_config(whole)
+    status()
+
+
+def set_automatic(name, value):
+    if name not in AUTOMATIC:
+        sys.exit(f"automatic takes {' or '.join(AUTOMATIC)}; got '{name}'")
+    if value not in ("on", "off"):
+        sys.exit("automatic takes on or off")
+    whole = read_json(CONFIG)
+    now = automatic()
+    now[name] = value == "on"
+    off = {key: False for key, on in now.items() if not on}
+    if off:
+        whole["automatic"] = off
+    else:
+        whole.pop("automatic", None)
+    write_config(whole)
+    status()
+
+
+def set_position(value):
+    if value not in POSITIONS:
+        sys.exit(f"Position is one of {', '.join(POSITIONS)}; got '{value}'")
+    whole = read_json(CONFIG)
+    if value == POSITIONS[0]:
+        whole.pop("position", None)
+    else:
+        whole["position"] = value
+    write_config(whole)
     status()
 
 
@@ -114,6 +171,10 @@ def main(argv):
         set_mode(argv[2], argv[3], argv[4] if len(argv) == 5 else "")
     elif len(argv) == 3 and argv[1] == "dnd":
         set_dnd(argv[2])
+    elif len(argv) == 4 and argv[1] == "automatic":
+        set_automatic(argv[2], argv[3])
+    elif len(argv) == 3 and argv[1] == "position":
+        set_position(argv[2])
     else:
         print(__doc__.strip(), file=sys.stderr)
         sys.exit(1)

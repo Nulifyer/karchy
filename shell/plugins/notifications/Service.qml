@@ -48,21 +48,47 @@ Item {
   }
 
   // For the bar, whose tooltips open where the deck hangs: how far in from
-  // the screen's right edge popups are on that screen now, 0 with none. A
-  // tooltip there would draw over them (a popup is above every layer).
+  // the screen's side (deckSide) popups are on that screen now, 0 with none.
+  // A tooltip there would draw over them (a popup is above every layer).
   function deckReach(name) {
     if (toasts.count === 0 || !showsOn(name)) return 0
-    return notificationWidth + marginsFor(name).right
+    return notificationWidth + marginsFor(name)[deckSide]
   }
 
   // ------------------------------------------------------------- quiet
   //
-  property bool doNotDisturb: false
+  // Do not disturb as the person set it, kept across restarts, and as it is
+  // now: Windows' "Turn on do not disturb automatically" also turns it on
+  // while a game is played or an app is in full screen (D-295). Turned off
+  // by hand while that lasts, it stays off until the game or the full screen
+  // is over, as Windows' switch does.
+  property bool doNotDisturbChosen: false
+  property bool autoQuietLifted: false
+  readonly property bool autoQuietOn: autoQuietReason !== "" && !autoQuietLifted
+  readonly property bool doNotDisturb: doNotDisturbChosen || autoQuietOn
+  onAutoQuietReasonChanged: if (autoQuietReason === "") autoQuietLifted = false
   function setDoNotDisturb(value) {
     var on = !!value
     if (on === doNotDisturb) return
-    doNotDisturb = on
-    saveQuiet()
+    if (!on && autoQuietOn) autoQuietLifted = true
+    if (on !== doNotDisturbChosen) {
+      doNotDisturbChosen = on
+      saveQuiet()
+    }
+  }
+
+  // notifications.json's settings beside the apps' (Store.parseOptions).
+  property var options: Store.parseOptions("")
+  // "game", "fullscreen" or "": why Do not disturb is on by itself.
+  readonly property string autoQuietReason: {
+    var revision = hyprRevision
+    var active = Hyprland.activeToplevel
+    var ipc = active ? (active.lastIpcObject || {}) : {}
+    return Delivery.autoQuiet(options.automatic, {
+      activeGame: !!active && Delivery.isGame(ipc),
+      activeFullscreen: !!active && (Number(ipc.fullscreen) & 2) !== 0,
+      mainFullscreen: fullscreenOn(targetDisplayName)
+    })
   }
 
   // Persisted: nothing on screen says the desktop is quiet, so a reload must not lift it.
@@ -72,12 +98,15 @@ Item {
 
   // ------------------------------------------------------------- the bar
   //
-  // The deck hangs from the top-right corner, so it clears the bar only when
-  // the bar is on the top or right edge and visible.
+  // The deck hangs from a corner (D-296), so it clears the bar only when the
+  // bar is on one of the two edges that corner touches and visible.
   readonly property var barRef: shell && shell.bar ? shell.bar : null
   readonly property string barPosition: barRef ? String(barRef.position || "top") : "top"
   readonly property bool barVertical: barPosition === "left" || barPosition === "right"
   readonly property int defaultBarSize: barVertical ? Style.bar.sizeVertical : Style.bar.sizeHorizontal
+  readonly property string corner: Delivery.corner(options.position)
+  readonly property string deckEdge: corner.indexOf("bottom") === 0 ? "bottom" : "top"
+  readonly property string deckSide: corner.indexOf("left") >= 0 ? "left" : "right"
   function marginsFor(screenName) {
     return Delivery.deckMargins(barPosition, Delivery.barThickness(barRef, screenName, defaultBarSize), Style.gapsOut)
   }
@@ -672,8 +701,12 @@ Item {
     // drops.
     var away = muted !== "blocked" && screensaverShown
     if (away) muted = "silenced"
+    // Held while a game or a full-screen app had Do not disturb on (D-295):
+    // the person is busy, not gone, so what stays until dismissed waits in the
+    // panel for afterwards, as for the screensaver.
+    var busy = muted === "silenced" && autoQuietOn && !doNotDisturbChosen
     if (muted) {
-      var recorded = muted !== "blocked" && Delivery.recorded(row, away, row.duration === 0)
+      var recorded = muted !== "blocked" && Delivery.recorded(row, away || busy, row.duration === 0)
       if (recorded && rowIndexFor(key) < 0 && Delivery.waits(row, muted)) parked[key] = true
       if (recorded) storeRecord(row, muted)
       if (!parked[key]) release(key)
@@ -1491,7 +1524,7 @@ Item {
     }
     if (unsaved.quiet && quietLoaded) {
       delete unsaved.quiet
-      quietFile.setText(Store.serialiseQuiet({ dnd: doNotDisturb }))
+      quietFile.setText(Store.serialiseQuiet({ dnd: doNotDisturbChosen }))
     }
     if (unsaved.senders && sendersLoaded) {
       delete unsaved.senders
@@ -1548,7 +1581,7 @@ Item {
   function applyQuiet(read) {
     if (quietLoaded) return
     if (read) {
-      doNotDisturb = read.dnd
+      doNotDisturbChosen = read.dnd
     }
     quietLoaded = true
     if (unsaved.quiet) saveSoon("quiet")
@@ -1608,8 +1641,14 @@ Item {
     watchChanges: true
     printErrors: false
     onFileChanged: reload()
-    onLoaded: service.appRules = Store.parseRules(text())
-    onLoadFailed: service.appRules = ({})
+    onLoaded: {
+      service.appRules = Store.parseRules(text())
+      service.options = Store.parseOptions(text())
+    }
+    onLoadFailed: {
+      service.appRules = ({})
+      service.options = Store.parseOptions("")
+    }
   }
 
   // Once at startup: the private directory and its files. Older layouts'
@@ -1824,7 +1863,8 @@ Item {
     // What the daemon thinks is true, for scripts to check.
     function probe(): string {
       return JSON.stringify({ toasts: toasts.count,
-        doNotDisturb: service.doNotDisturb, expanded: service.expanded,
+        doNotDisturb: service.doNotDisturb, autoQuiet: service.autoQuietOn ? service.autoQuietReason : "",
+        corner: service.corner, expanded: service.expanded,
         keyboardMode: service.keyboardMode, keyboardKey: service.keyboardKey,
         displays: service.displayNames, focusedDisplay: service.focusedDisplayName,
         targetDisplay: service.targetDisplayName,
@@ -1861,7 +1901,7 @@ Item {
       exclusionMode: ExclusionMode.Ignore
 
       // Constant width and full height, so the buffer is allocated once.
-      anchors { top: true; bottom: true; right: true }
+      anchors { top: true; bottom: true; right: service.deckSide === "right"; left: service.deckSide === "left" }
       implicitWidth: clipper.width + Style.space(10)
 
       mask: Region { item: surface.showingNotifications ? deck : null }
@@ -1876,20 +1916,25 @@ Item {
       Item {
         id: clipper
         visible: surface.showingNotifications
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.topMargin: surface.margins.top
+        readonly property bool fromBottom: service.deckEdge === "bottom"
+        readonly property bool fromLeft: service.deckSide === "left"
+        x: fromLeft ? 0 : parent.width - width
+        y: fromBottom ? parent.height - surface.margins.bottom - height : surface.margins.top
         // Room for the arrival's scale animation, and the gap from the edge.
         readonly property int motionInset: Style.spacing.sm
-        width: service.notificationWidth + motionInset + surface.margins.right
-        height: deck.y + deck.height + motionInset
+        width: service.notificationWidth + motionInset + surface.margins[service.deckSide]
+        height: deck.height + motionInset
         clip: true
 
         Item {
           id: deck
-          x: clipper.motionInset
+          x: clipper.fromLeft ? surface.margins.left : clipper.motionInset
+          y: clipper.fromBottom ? clipper.motionInset : 0
           width: service.notificationWidth
           height: service.deckHeight
+          // In a bottom corner the deck grows upwards: the layout's y, which
+          // runs down from the corner, is measured up from the deck's foot.
+          function layoutY(y) { return clipper.fromBottom ? height - y : y }
 
           // One hover region over the whole deck, so crossing between cards does
           // not flicker it shut. It accepts no buttons; clicks reach the cards.
@@ -1912,11 +1957,12 @@ Item {
               service.hoverY = y
               var places = service.placements
               var found = ""
+              var ly = deck.layoutY(y)
               for (var key in places) {
                 var pl = places[key]
                 if (pl.hidden || pl.leaving) continue
                 var h = pl.height || Style.space(58)
-                if (y >= pl.y && y <= pl.y + h) { found = key; break }
+                if (ly >= pl.y && ly <= pl.y + h) { found = key; break }
               }
               service.hoverKey = found
             }
@@ -1947,6 +1993,7 @@ Item {
               hoverAt(mouse.x, mouse.y)
 
               // Which deck you are over decides which opens.
+              var ly = deck.layoutY(mouse.y)
               var decks = service.layout.decks
               for (var i = 0; i < decks.length; i++) {
                 var first = decks[i].rows[0]
@@ -1954,7 +2001,7 @@ Item {
                 if (!place) continue
                 var top = place.y
                 var bottom = top + (service.heights[first.key] || Style.space(58))
-                if (mouse.y >= top - Style.space(6) && mouse.y <= bottom + Style.space(6)) {
+                if (ly >= top - Style.space(6) && ly <= bottom + Style.space(6)) {
                   // Opening another deck would hide the keyboard's card.
                   if (service.keyboardMode && decks[i].key !== service.openDeck) service.stopKeyboard()
                   service.pointerEntered(decks[i].key)
@@ -1971,6 +2018,7 @@ Item {
               required property var model
               row: model
               scene: service
+              fromBottom: clipper.fromBottom
               cardWidth: deck.width
               place: service.placements[model.key]
                      || ({ y: 0, scale: 1, opacity: 0, z: 1, front: false, hidden: true })

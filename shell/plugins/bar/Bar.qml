@@ -350,14 +350,17 @@ Item {
   }
 
   // A tooltip that would open over the notification popups stays away while
-  // they are there: they hang under a top bar's right end, and what they say
-  // matters more than a module's name (D-197).
+  // they are there: they hang under a top or bottom bar's end, at the corner
+  // chosen for them (D-296), and what they say matters more than a module's
+  // name (D-197).
   readonly property var notifications: shell && shell.serviceFor ? shell.serviceFor("karchy.notifications") : null
   function tooltipUnderToasts(target, window, tooltipWidth) {
-    if (!notifications || root.position !== "top" || !target || !window || !window.screen) return false
+    if (!notifications || !target || !window || !window.screen) return false
+    if (root.position !== String(notifications.deckEdge || "top")) return false
     var reach = notifications.deckReach(String(window.screen.name))
     if (reach <= 0) return false
     var center = target.mapToItem(null, target.width / 2, 0).x
+    if (notifications.deckSide === "left") return center - tooltipWidth / 2 < reach
     return center + tooltipWidth / 2 > window.width - reach
   }
 

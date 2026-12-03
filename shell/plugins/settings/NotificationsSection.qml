@@ -6,8 +6,9 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// Settings › Notifications (D-112): Do not disturb, and what each app's
-// notifications do. Do not disturb is the notification service's, read live
+// Settings › Notifications (D-112): Do not disturb, when it turns on by
+// itself (D-295), the corner notifications pop up in (D-296), and what each
+// app's notifications do. Do not disturb is the notification service's, read live
 // from it (the panel has the same switch). The app list and its choices go
 // through karchy-settings-notifications, which keeps them in
 // ~/.config/karchy/notifications.json; the service watches that file.
@@ -27,11 +28,16 @@ ColumnLayout {
   readonly property bool wide: width >= Style.spacing.formWide
   property var target: ({})
   property var apps: []
+  property var automatic: ({ game: true, fullscreen: true })
+  property string position: "top-right"
   property string filter: ""
   property string error: ""
 
   readonly property var service: settings && settings.shell ? settings.shell.serviceFor("karchy.notifications") : null
   readonly property bool doNotDisturb: service ? service.doNotDisturb === true : false
+  // Why it is on by itself now, said under the switch (Windows' switch turns
+  // on the same way).
+  readonly property string autoReason: service && service.autoQuietOn === true ? String(service.autoQuietReason) : ""
   // The list is searchable once it is long enough to scroll.
   readonly property bool searchable: apps.length > 8
   readonly property var shownApps: {
@@ -43,7 +49,11 @@ ColumnLayout {
   function refresh() { if (!setProc.running) statusProc.running = true }
 
   function load(text) {
-    try { root.apps = JSON.parse(text).apps || [] } catch (e) { return }
+    var read
+    try { read = JSON.parse(text) } catch (e) { return }
+    root.apps = read.apps || []
+    if (read.automatic) root.automatic = read.automatic
+    if (read.position) root.position = read.position
     Qt.callLater(root.applyTarget)
   }
 
@@ -63,9 +73,18 @@ ColumnLayout {
   }
 
   function setMode(app, mode) {
+    run(["karchy-settings-notifications", "set", app.id, mode, app.name])
+  }
+
+  function run(command) {
+    if (setProc.running) return
     root.error = ""
-    setProc.command = ["karchy-settings-notifications", "set", app.id, mode, app.name]
+    setProc.command = command
     setProc.running = true
+  }
+
+  function setAutomatic(name, on) {
+    run(["karchy-settings-notifications", "automatic", name, on ? "on" : "off"])
   }
 
   Component.onCompleted: refresh()
@@ -108,8 +127,55 @@ ColumnLayout {
     enabled: root.service !== null
     checked: root.doNotDisturb
     // What the choice costs, said only while it applies.
-    note: root.doNotDisturb ? "Notifications wait in the panel. Sign-in codes and system alerts still show." : ""
+    note: root.autoReason === "game" ? "On while you play a game."
+      : root.autoReason === "fullscreen" ? "On while an app is full screen."
+      : root.doNotDisturb ? "Notifications wait in the panel. Sign-in codes and system alerts still show." : ""
     onToggled: if (root.service) root.service.setDoNotDisturb(!root.doNotDisturb)
+  }
+
+  // Windows' "Turn on do not disturb automatically", both on by default as
+  // there. What it holds back waits in the panel, as under the switch.
+  SettingsHeader { text: "Turn on do not disturb automatically" }
+
+  SettingRow {
+    label: "When playing a game"
+    checked: root.automatic.game !== false
+    busy: setProc.running
+    onToggled: root.setAutomatic("game", !checked)
+  }
+
+  SettingRow {
+    label: "When using a full-screen app"
+    checked: root.automatic.fullscreen !== false
+    busy: setProc.running
+    onToggled: root.setAutomatic("fullscreen", !checked)
+  }
+
+  SettingsHeader { text: "Popups" }
+
+  GridLayout {
+    Layout.fillWidth: true
+    columns: root.wide ? 2 : 1
+    columnSpacing: Style.spacing.xxl
+    rowSpacing: Style.spacing.md
+
+    SettingsLabel { text: "Position" }
+    Dropdown {
+      objectName: "position"
+      showLabel: false
+      accessibleName: "Position"
+      options: [
+        { value: "top-right", label: "Top right" },
+        { value: "top-left", label: "Top left" },
+        { value: "bottom-right", label: "Bottom right" },
+        { value: "bottom-left", label: "Bottom left" }
+      ]
+      value: root.position
+      busy: setProc.running
+      onChanged: function(value) {
+        if (value !== root.position) root.run(["karchy-settings-notifications", "position", value])
+      }
+    }
   }
 
   SettingsHeader { text: "Apps" }

@@ -124,8 +124,40 @@ function barThickness(bar, screenName, defaultBarSize) {
   return Math.max(0, size)
 }
 
-// The deck hangs from the top-right corner, so it clears the bar only on the
-// two edges it touches.
+// Windows' "Turn on do not disturb automatically" (D-295): why Do not
+// disturb is on by itself now, or "". `rules` is { game, fullscreen }, each
+// on unless false; `state` says what Hyprland shows:
+//   activeGame        the window with the keyboard is a game (the `game` tag)
+//   activeFullscreen  the window with the keyboard is in full screen
+//   mainFullscreen    a window is in full screen on the display the cards
+//                     show on, where they would cover it
+// A game in full screen is a game, so the reason names the game first.
+function autoQuiet(rules, state) {
+  var r = rules || {}, s = state || {}
+  if (r.game !== false && s.activeGame === true) return "game"
+  if (r.fullscreen !== false && (s.activeFullscreen === true || s.mainFullscreen === true)) return "fullscreen"
+  return ""
+}
+
+// Whether a window, as Hyprland lists it, carries the `game` tag
+// (default/hypr/games.lua). A tag set by a dispatcher is listed with a "*".
+function isGame(ipc) {
+  var tags = ipc && ipc.tags
+  if (!tags || typeof tags.length !== "number") return false
+  for (var i = 0; i < tags.length; i++)
+    if (String(tags[i]).replace(/\*$/, "") === "game") return true
+  return false
+}
+
+// Where the cards pop up (D-296): a corner of the main display.
+var CORNERS = ["top-right", "top-left", "bottom-right", "bottom-left"]
+function corner(value) {
+  return CORNERS.indexOf(String(value)) >= 0 ? String(value) : "top-right"
+}
+
+// The deck hangs from one corner, so it clears the bar only on the two edges
+// that corner touches. Every edge's margin is given; the surface uses its
+// corner's two.
 function deckMargins(barPosition, thickness, gap) {
   var position = String(barPosition || "top")
   var edge = Number(gap)
@@ -134,6 +166,8 @@ function deckMargins(barPosition, thickness, gap) {
   if (!isFinite(bar)) bar = 0
   return {
     top: (position === "top" ? bar : 0) + edge,
+    bottom: (position === "bottom" ? bar : 0) + edge,
+    left: (position === "left" ? bar : 0) + edge,
     right: (position === "right" ? bar : 0) + edge
   }
 }

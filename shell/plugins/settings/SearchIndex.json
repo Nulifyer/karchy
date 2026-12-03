@@ -80,7 +80,12 @@
   {"page": "fonts", "label": "Text size", "words": ["font size", "make text bigger", "larger text", "accessibility"]},
 
   {"page": "notifications", "label": "Do not disturb", "words": ["dnd", "focus", "quiet hours", "silence notifications", "mute notifications"]},
-  {"page": "notifications", "label": "Apps", "id": "apps", "words": ["app notifications", "notifications from apps", "banners", "popups"]},
+  {"page": "notifications", "label": "Turn on do not disturb automatically", "words": ["focus assist", "automatic rules", "gaming mode"]},
+  {"page": "notifications", "label": "When playing a game", "under": "Turn on do not disturb automatically", "words": ["game", "gaming", "steam", "notifications in games"]},
+  {"page": "notifications", "label": "When using a full-screen app", "under": "Turn on do not disturb automatically", "words": ["fullscreen", "full screen", "presentation", "video"]},
+  {"page": "notifications", "label": "Popups", "words": ["banners", "toasts"]},
+  {"page": "notifications", "label": "Position", "under": "Popups", "id": "popup-position", "words": ["notification position", "notification corner", "corner", "bottom right", "top left", "where notifications appear"]},
+  {"page": "notifications", "label": "Apps", "id": "apps", "words": ["app notifications", "notifications from apps"]},
 
   {"page": "apps", "label": "Web browser", "words": ["default browser", "browser"]},
   {"page": "apps", "label": "File manager", "words": ["default file manager", "explorer"]},
