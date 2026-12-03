@@ -130,12 +130,19 @@ Panel {
   readonly property bool wifiHardwareBlocked: networkManagerAvailable && !Networking.wifiHardwareEnabled
   readonly property bool canToggleWifi: networkManagerAvailable && networkingEnabled && wifiStationAvailable
     && !wifiHardwareBlocked && !airplane
+  // Airplane mode, wherever there is a radio to turn off (as Windows' quick
+  // settings): it stays while every radio is off, so it is always the way back,
+  // and it is the last action, at the edge, so it stays under the pointer when
+  // the Wi-Fi switch goes with the radios.
+  readonly property bool canToggleAirplane: radioState.radios > 0
   readonly property int qrHeaderIndex: canShareWifi ? 0 : -1
   readonly property int speedHeaderIndex: canRunSpeedTest ? (canShareWifi ? 1 : 0) : -1
   readonly property int toggleHeaderIndex: canToggleWifi ? (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) : -1
-  readonly property int headerActionCount: (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) + (canToggleWifi ? 1 : 0)
+  readonly property int airplaneHeaderIndex: canToggleAirplane ? (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) + (canToggleWifi ? 1 : 0) : -1
+  readonly property int headerActionCount: (canShareWifi ? 1 : 0) + (canRunSpeedTest ? 1 : 0) + (canToggleAirplane ? 1 : 0) + (canToggleWifi ? 1 : 0)
   readonly property bool qrHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === qrHeaderIndex
   readonly property bool speedHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === speedHeaderIndex
+  readonly property bool airplaneHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === airplaneHeaderIndex
   readonly property bool toggleHeaderHasCursor: cursorActive && focusSection === "header" && headerIndex === toggleHeaderIndex
   readonly property string toggleHint: Networking.wifiEnabled ? Commons.I18n.t("network.turnWifiOff") : Commons.I18n.t("network.turnWifiOn")
   // The speed test needs an interface to test, so its hero action only
@@ -182,6 +189,7 @@ Panel {
   function activateHeader() {
     if (headerIndex === qrHeaderIndex) summonWifiQr()
     else if (headerIndex === speedHeaderIndex) summonSpeedTest()
+    else if (headerIndex === airplaneHeaderIndex) setAirplane(!airplane)
     else if (headerIndex === toggleHeaderIndex) toggleNetwork()
   }
 
@@ -1415,6 +1423,23 @@ Panel {
                 text: root.toggleHint
                 fontFamily: root.bar.fontFamily
               }
+            }
+
+            // On: drawn as a pressed button, as a quick-settings tile is lit.
+            PanelActionButton {
+              visible: root.canToggleAirplane
+              iconText: Icons.glyph("net.airplane")
+              tooltipText: root.airplane ? Commons.I18n.t("network.airplaneOff") : Commons.I18n.t("network.airplaneTurnOn")
+              foreground: root.airplane ? Commons.Color.accentMark : root.panelText
+              bordered: root.airplane
+              fontFamily: root.bar.fontFamily
+              fontSize: Style.font.iconLarge
+              hasCursor: root.airplaneHeaderHasCursor
+              Accessible.checkable: true
+              Accessible.checked: root.airplane
+              Layout.alignment: Qt.AlignVCenter
+              onHovered: function(on) { if (on) root.setHeaderCursor(root.airplaneHeaderIndex) }
+              onClicked: root.setAirplane(!root.airplane)
             }
           }
         }

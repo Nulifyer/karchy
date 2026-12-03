@@ -58,6 +58,8 @@ When the disk runs low on space, a notification says how much is left, and again
 
 The bar has quick panels for the things you change often: sound, microphone, network, Bluetooth, brightness and power. Click an icon to open its panel. The arrow beside the tray opens a drawer with more, the clipboard among them.
 
+Airplane mode turns off Wi-Fi and Bluetooth together: it is the airplane button in the network panel, the switch at the top of Settings › Network, and the airplane key. Turning it off brings back the radios that were on before.
+
 ## Files
 
 `Super` + `E` opens Files, karchy's file manager. The pane on the left has Home, your pinned folders, Drives and the Trash; **Drives** shows every disk with how full it is, and your network locations.

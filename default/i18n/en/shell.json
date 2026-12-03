@@ -578,6 +578,7 @@
   "network.restartNetworking": "Restart networking",
   "network.airplaneOn": "Every radio is off.",
   "network.airplaneOff": "Turn off airplane mode",
+  "network.airplaneTurnOn": "Turn on airplane mode",
   "network.hardwareSwitchHint": "Turn Wi-Fi on with the switch or key on the computer.",
   "network.signIn": "Sign in",
   "network.signInVpnPaused": "Sign in, VPN paused until online",

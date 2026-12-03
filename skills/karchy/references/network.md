@@ -69,7 +69,7 @@ With karchy's VPN connected, every name goes to the VPN's DNS server, whatever t
 - `karchy network band [auto|2.4|5|6]` pins the Wi-Fi band for the active connection.
 - `karchy-network-country set <XX|auto>` sets the Wi-Fi country. It asks for a password through polkit. Without a country, 6 GHz stays off. `auto` follows the time zone; with "Set time zone automatically" on, the last place it found without a VPN.
 - `karchy-restart-wifi` unblocks and restarts Wi-Fi.
-- `karchy airplane on|off|toggle|status` controls every radio. No password.
+- `karchy airplane on|off|toggle|status` controls every radio. No password. `off` turns back on only the radios that were on when airplane mode was turned on (Bluetooth that was off stays off). The same switch is at the top of Settings › Network and in the network panel's top row.
 - `karchy-network-password <interface>` prints the active Wi-Fi password. Do not run it unless the user asks for the password, and do not repeat the output elsewhere.
 
 ## Sign-in pages

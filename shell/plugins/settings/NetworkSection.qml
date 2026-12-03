@@ -9,6 +9,7 @@ import qs.Ui
 // Settings › Network (D-66, D-68): everything about the network, on one
 // scroll. The network panel answers "am I online, am I protected?"; this page
 // shows it all and changes it:
+//   Airplane mode        one switch, where there is a radio
 //   Status               a card per active connection
 //   Saved networks       each opens in place: trusted, connect automatically,
 //                        metered, band, private address, IP settings, share,
@@ -49,6 +50,7 @@ ColumnLayout {
     statusQuery.request()
     profileQuery.request()
     trustQuery.request()
+    airplanePart.refresh()
     dnsPart.refresh()
     vpnPart.refresh()
     sharingPart.refresh()
@@ -83,7 +85,7 @@ ColumnLayout {
     targetPending = false
     revealUntil = Date.now() + 2000
     var t = target || {}
-    var parts = { status: statusPart, saved: savedPart, dns: dnsPart, vpn: vpnPart, sharing: sharingPart, advanced: advancedPart }
+    var parts = { airplane: airplanePart, status: statusPart, saved: savedPart, dns: dnsPart, vpn: vpnPart, sharing: sharingPart, advanced: advancedPart }
     var anchor = t.anchor || (parts[t.item] ? t.item : "")
     if (anchor && parts[anchor]) { Qt.callLater(parts[anchor].focusFirst); return }
     var key = String(t.connection || t.item || "")
@@ -170,6 +172,7 @@ ColumnLayout {
     explanation: "On a trusted network, such as home, LocalSend can receive files and the network's own DNS is used, so names like nas.lan work. Everywhere else LocalSend's port stays closed and DNS goes to the servers chosen here. Trust follows the network's router, not its name. While a VPN is connected, its DNS is used."
   }
 
+  NetworkAirplane { id: airplanePart; page: root }
   NetworkStatus { id: statusPart; page: root }
   NetworkSaved { id: savedPart; page: root }
   NetworkDns { id: dnsPart; page: root }
