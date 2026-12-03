@@ -37,7 +37,7 @@ CursorSurface {
   readonly property bool openShown: showOpen && isRunning && !!container && container.ports && container.ports.length > 0
   readonly property string role: Model.statusRole(container)
   readonly property string statusText: !container ? ""
-    : brief ? (busyText || container.status || container.state)
+    : brief ? (busyText || Model.statusWords(container, true))
     : Model.statusLine(container, busyText)
   readonly property color statusColor: role === "success" ? Commons.Color.status.success
     : role === "warning" ? Commons.Color.status.warning
@@ -99,7 +99,8 @@ CursorSurface {
         color: row.foreground
         font.family: row.fontFamily
         font.pixelSize: Style.font.body
-        elide: Text.ElideRight
+        // A Compose name's end (the service and its number) tells two apart.
+        elide: Text.ElideMiddle
         width: parent.width
       }
       Text {

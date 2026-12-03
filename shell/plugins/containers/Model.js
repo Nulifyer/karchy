@@ -129,12 +129,39 @@ function statusRole(c) {
   return ""
 }
 
+// The engine's status ("Up 3 hours", "Exited (137) 5 weeks ago") in words:
+// how long it has run, or how it stopped and when. Exit codes above 128 are
+// a signal: 143 (SIGTERM) a normal stop, 137 (SIGKILL) a forced one, which is
+// also what running out of memory gives, 139 (SIGSEGV) a crash. `brief`
+// (the window's list, beside the page that says it all) leaves out when.
+function statusWords(c, brief) {
+  if (!c) return ""
+  var status = String(c.status || "")
+  var up = /^Up (.*)$/.exec(status)
+  if (up) {
+    var time = up[1].charAt(0).toLowerCase() + up[1].slice(1)
+    return "Running for " + time
+  }
+  var exited = /^Exited \((-?\d+)\)\s*(.*)$/.exec(status)
+  if (exited) {
+    var code = Number(exited[1])
+    var when = exited[2] && !brief ? " " + exited[2].charAt(0).toLowerCase() + exited[2].slice(1) : ""
+    if (code === 0 || code === 143 || code === 130) return "Stopped" + when
+    if (code === 137) return "Forced to stop" + when
+    if (code === 139) return "Crashed" + when
+    return brief ? "Failed" : "Failed" + when + " (exit code " + code + ")"
+  }
+  if (status === "Created" || c.state === "created") return "Created, never started"
+  if (status !== "") return status
+  return c.state ? c.state.charAt(0).toUpperCase() + c.state.slice(1) : ""
+}
+
 // One line under a container's name: what it's doing, then where it runs and
 // what it publishes. `busy` (an action under way) replaces it.
 function statusLine(c, busy) {
   if (!c) return ""
   if (busy) return busy
-  return [c.status || c.state, shortImage(c.image), portsText(c.ports)]
+  return [statusWords(c), shortImage(c.image), portsText(c.ports)]
     .filter(function(s) { return s }).join(" · ")
 }
 

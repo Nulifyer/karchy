@@ -558,7 +558,7 @@ Item {
         // Both engines: which one this is, and why.
         note: Model.bothNote(root.engine, root.also)
         options: root.rows.map(function(c) {
-          return { value: "container:" + c.id, label: c.name, icon: Icons.glyph(Model.stateIcon(c.state)), detail: root.busy[c.id] || c.status || c.state }
+          return { value: "container:" + c.id, label: c.name, icon: Icons.glyph(Model.stateIcon(c.state)), detail: root.busy[c.id] || Model.statusWords(c, true) }
         }).concat([
           { value: "projects", label: "Compose projects", icon: Icons.glyph("containers.compose"), detail: root.projects.length > 0 ? String(root.projects.length) : "", separator: true },
           { value: "images", label: "Images", icon: Icons.glyph("containers.image"), detail: root.images.length > 0 ? String(root.images.length) : "" }
@@ -685,7 +685,7 @@ Item {
         iconColor: page.role === "success" ? Commons.Color.status.success
           : page.role === "warning" ? Commons.Color.status.warning : Commons.Color.textSecondary
         title: page.c.name
-        status: page.busyText !== "" ? page.busyText : (page.c.status || page.c.state)
+        status: page.busyText !== "" ? page.busyText : Model.statusWords(page.c)
         statusColor: page.busyText !== "" ? Commons.Color.status.warning
           : page.role === "success" ? Commons.Color.status.success
           : page.role === "warning" ? Commons.Color.status.warning : Commons.Color.textSecondary
