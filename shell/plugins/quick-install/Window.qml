@@ -561,6 +561,13 @@ Item {
           }
         }
         if (changed) root.progress = next
+        // Closed before the run ended: its result goes where the person is,
+        // with the way back to the window. A closed password prompt changed
+        // nothing and needs no word.
+        var said = root.lastRunText
+        if (!root.opened && said !== "" && said !== "Nothing was changed.")
+          Quickshell.execDetached(["karchy-notification-send", "-g", "quick-install", "Quick install", said,
+            "--action", "Open Quick install", "karchy-quick-install", "window"])
         root.refresh()
         applyProc.destroy()
       }
