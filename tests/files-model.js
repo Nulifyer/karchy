@@ -34,6 +34,10 @@ eq(M.crumbs("smb://nas/", home, null), [{ label: "nas", location: "smb://nas/" }
 eq(M.crumbs("drives", home, null), [{ label: "Drives", location: "drives" }])
 eq(M.crumbs("trash:///", home, null), [{ label: "Trash", location: "trash:///" }])
 eq(M.pathText(home + "/Documents", home), "Home › Documents")
+// A file from a drive (the Trash's original location) starts at the drive.
+eq(M.pathText("/run/media/tester/STICK/Photos", home), "STICK › Photos")
+eq(M.pathText("/run/media/tester/STICK", home), "STICK")
+eq(M.pathText("/srv/data", home), "System › srv › data")
 eq(M.serverOf("smb://ann@nas.local/media"), "nas.local")
 eq(M.isServer("smb://nas/"), true); eq(M.isServer("smb://nas"), true); eq(M.isServer("smb://nas/media"), false)
 eq(M.isRemote("smb://nas/media"), true); eq(M.isRemote("trash:///"), false); eq(M.isRemote("/home"), false)

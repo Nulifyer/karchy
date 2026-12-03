@@ -106,8 +106,13 @@ function crumbs(location, home, volume) {
 }
 
 // A folder's path as the address bar would show it: "Home › Documents".
+// A path as the address bar shows it. One on a drive udisks mounted
+// (/run/media/<user>/<name>, or /media/…) starts at the drive's name, as
+// the address bar does on it, not at "System › run › media".
 function pathText(path, home) {
-  return crumbs(path, home, null).map(function(c) { return c.label }).join(" › ")
+  var m = /^(\/run\/media\/[^\/]+\/[^\/]+|\/media\/[^\/]+\/[^\/]+)(\/|$)/.exec(path)
+  var volume = m ? { root: m[1], name: m[1].slice(m[1].lastIndexOf("/") + 1) } : null
+  return crumbs(path, home, volume).map(function(c) { return c.label }).join(" › ")
 }
 
 // What a location is called: in the sidebar, the window's list and the
