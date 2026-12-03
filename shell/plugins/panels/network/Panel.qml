@@ -1144,11 +1144,29 @@ Panel {
     // profile nmcli refused before activation, or a failed sign-in the
     // network reported no reason for, instead of waiting out the timeout.
     // Exit 3: the password (or, on work Wi-Fi, the sign-in or the server's
-    // certificate) was refused.
+    // certificate) was refused. Exit 4: the network took the password but
+    // gave no address; the network stays saved, and the row says so in the
+    // command's words (the same sentence Settings shows), even when
+    // NetworkManager's own failure signal already marked the row failed.
+    stderr: StdioCollector { id: joinErr; waitForEnd: true }
     onExited: function(exitCode) {
       if (exitCode === 0) return
+      if (exitCode === 4) return root.showNoAddress(ssid, joinErr.text.trim())
       root.failNetworkAction(root.networkForSsid(ssid), exitCode === 3 ? ConnectionFailReason.NoSecrets : undefined)
     }
+  }
+
+  function showNoAddress(ssid, message) {
+    if (actionKind !== "" && actionSsid !== ssid) return
+    actionTimeout.stop()
+    if (passwordSsid === ssid) passwordSsid = ""
+    failureSsid = ssid
+    failedAction = "connect"
+    failureReason = message || Commons.I18n.t("network.noAddress")
+    failureKind = "noAddress"
+    actionSsid = ""
+    actionKind = ""
+    refresh()
   }
 
   function disconnect(network) {
@@ -2037,6 +2055,9 @@ Panel {
           color: row.statusColor
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
+          // A failure can be a sentence (a network that gave no address).
+          wrapMode: Text.Wrap
+          maximumLineCount: 3
           elide: Text.ElideRight
           width: parent.width
         }
