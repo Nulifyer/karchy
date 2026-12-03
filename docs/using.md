@@ -149,9 +149,10 @@ Change the channel in the Updates window, or with `karchy channel set <stable|ni
 ## Look and themes
 
 - **Settings › Appearance › Theme** switches the theme. One switch recolors the desktop, terminals, GTK and Qt apps, VS Code, btop, the browser and the shell prompt.
+- **Settings › Appearance › Install a theme** takes the git address of an Omarchy or karchy theme (`https://github.com/someone/omarchy-name-theme`), downloads it and applies it. It shows in the theme picker from then on. A theme from a repository brings its colors and pictures; its Lua, terminal configs and other files that would run code are ignored.
 - **Settings › Fonts** sets the interface font, the monospace font and the text size.
 
-In a terminal: `karchy theme list` and `karchy theme set "<name>"`.
+In a terminal: `karchy theme list`, `karchy theme set "<name>"` and `karchy theme install <git address>`.
 
 ## Change the keys
 

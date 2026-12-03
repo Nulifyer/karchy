@@ -61,6 +61,7 @@
 
   {"page": "appearance", "label": "Theme", "under": "Theme", "id": "theme", "words": ["themes", "dark mode", "light mode", "colors", "personalization"]},
   {"page": "appearance", "label": "Background", "under": "Theme", "id": "background", "words": ["wallpaper", "desktop background", "desktop picture"]},
+  {"page": "appearance", "label": "Install a theme", "under": "Theme", "words": ["get more themes", "download theme", "theme from github", "git theme", "omarchy theme"]},
   {"page": "appearance", "label": "Position", "under": "Bar", "id": "bar-position", "words": ["bar position", "taskbar position", "taskbar alignment"]},
   {"page": "appearance", "label": "Size", "under": "Bar", "id": "bar-size", "words": ["bar size", "taskbar size", "small taskbar"]},
   {"page": "appearance", "label": "Style", "under": "Bar", "id": "bar-style", "words": ["bar style", "floating bar", "docked bar", "taskbar"]},

@@ -17,7 +17,7 @@ ColumnLayout {
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
-  readonly property bool actionRunning: actionProc.running || layoutSetProc.running
+  readonly property bool actionRunning: actionProc.running || layoutSetProc.running || installProc.running
   // Labels beside their controls where the page has room, above them where
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
@@ -56,6 +56,38 @@ ColumnLayout {
   Process {
     id: layoutSetProc
     onExited: root.refresh()
+  }
+
+  // Install a theme: karchy-theme-install --batch clones the address, applies
+  // the theme and prints its name, or prints why not; it never asks for a
+  // password, so a private repository is refused rather than left waiting.
+  // The address stays in the field until the theme is installed.
+  property string installError: ""
+  property string installedTheme: ""
+  function installTheme() {
+    var address = themeAddress.text.trim()
+    if (installProc.running) return
+    if (address === "") {
+      root.installError = "Type the git address of the theme's repository."
+      return
+    }
+    root.installError = ""
+    root.installedTheme = ""
+    installProc.command = ["karchy-theme-install", "--batch", address]
+    installProc.running = true
+  }
+  Process {
+    id: installProc
+    stdout: StdioCollector { id: installOut; waitForEnd: true }
+    onExited: function(exitCode) {
+      var said = installOut.text.trim().split("\n").pop()
+      if (exitCode === 0) {
+        root.installedTheme = said
+        themeAddress.text = ""
+      } else {
+        root.installError = said || "Couldn't install the theme."
+      }
+    }
   }
 
   // The theme in use, named as the theme picker names it ("tokyo-night" is
@@ -129,6 +161,42 @@ ColumnLayout {
           text: "Change…"
           accessibleName: "Change the background"
           onClicked: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
+        }
+      }
+
+      // A theme from its git address, as `karchy theme install` takes it.
+      // Installed means applied: the Theme row above shows it, and the
+      // picker lists it.
+      SettingsLabel { text: "Install a theme"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
+        RowLayout {
+          Layout.fillWidth: true
+          spacing: Style.spacing.controlGap
+          TextField {
+            id: themeAddress
+            Layout.fillWidth: true
+            readOnly: installProc.running
+            placeholderText: "https://github.com/someone/omarchy-name-theme"
+            Accessible.name: "Theme's git address"
+            onTextEdited: { root.installError = ""; root.installedTheme = "" }
+            onAccepted: root.installTheme()
+          }
+          Button {
+            focusable: true
+            bordered: true
+            text: "Install"
+            accessibleName: "Install the theme"
+            busy: installProc.running
+            onClicked: root.installTheme()
+          }
+        }
+        FieldNote {
+          error: root.installError
+          hint: installProc.running ? "Downloading and applying the theme…"
+            : root.installedTheme !== "" ? "Installed " + root.installedTheme + "."
+            : "Themes come from their authors, not from karchy."
         }
       }
     }

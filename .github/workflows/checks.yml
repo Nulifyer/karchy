@@ -154,6 +154,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: A theme from a git repo ships colours only, and karchy makes the rest (D-161, D-166)
         run: tests/theme-git-denied.sh
+      - name: Settings installs a theme without asking anything, and says why it won't
+        run: tests/theme-install.sh
 
   ssh-keys:
     runs-on: ubuntu-latest
