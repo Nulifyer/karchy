@@ -110,6 +110,15 @@ Item {
       // A folder that can't be written says so (New, Paste and the rest are
       // off there); one that can, too.
       function() { writable.location = t + "/ReadOnly" },
+      // A folder that can't be read: refused in plain words, no empty copy.
+      function() {
+        job(FileOps.copy([t + "/Closed"], t + "/Y"), function(ok, message) {
+          look([t + "/Y/Closed"], function(r) {
+            check("copy of a folder that can't be read: plain words, no empty folder left", !ok && message === "Closed: you don't have permission." && !r[t + "/Y/Closed"].exists)
+            next()
+          })
+        })
+      },
       // Into a folder that can't be written: said in plain words, nothing left.
       function() {
         job(FileOps.copy([t + "/X/notes.txt"], t + "/ReadOnly"), function(ok, message) {

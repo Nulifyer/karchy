@@ -358,11 +358,20 @@ bool copyTree(Job *job, GFile *src, GFile *dst, qint64 &base, bool top, Made *ma
       return false;
     }
     if (made && !merging) made->push_back({locOf(src), locOf(target)});
-    if (top) job->landed << locOf(target);
     ++job->doneItems;
     bool all = true;
     GFileEnumerator *en = g_file_enumerate_children(src, "standard::name", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, job->cancellable, &err);
-    if (!en) { fail(job, src, err); g_object_unref(target); return false; }
+    if (!en) {
+      // A folder that can't be read: the empty one made for it goes too.
+      fail(job, src, err);
+      if (!merging) {
+        g_file_delete(target, nullptr, nullptr);
+        if (made && !made->isEmpty() && made->last().second == locOf(target)) made->removeLast();
+      }
+      g_object_unref(target);
+      return false;
+    }
+    if (top) job->landed << locOf(target);
     while (GFileInfo *ci = g_file_enumerator_next_file(en, job->cancellable, nullptr)) {
       GFile *child = g_file_enumerator_get_child(en, ci);
       GFile *childDst = g_file_get_child(target, g_file_info_get_name(ci));
