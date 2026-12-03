@@ -27,7 +27,7 @@ ColumnLayout {
 
   function deviceName(device) {
     var list = page ? page.connections : []
-    for (var i = 0; i < list.length; i++) if (list[i].device === device) return (list[i].ssid || list[i].name) + " (" + device + ")"
+    for (var i = 0; i < list.length; i++) if (list[i].device === device) return list[i].ssid || list[i].name || device
     return device
   }
 

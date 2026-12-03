@@ -127,9 +127,11 @@ ColumnLayout {
     return state
   }
 
+  // The connection by the name people know it by; the device's own name
+  // (enp0s2, wlp4s0) only when there is no other.
   function linkName(device) {
     var list = page ? page.connections : []
-    for (var i = 0; i < list.length; i++) if (list[i].device === device) return (list[i].ssid || list[i].name) + " (" + device + ")"
+    for (var i = 0; i < list.length; i++) if (list[i].device === device) return list[i].ssid || list[i].name || device
     return device
   }
 
