@@ -114,7 +114,7 @@ Don't dim text with `Qt.darker()` or a hand-picked alpha: `Qt.darker()` makes da
 | `spacing.panelWidth`, `panelWidthWide`, `sidebarWidth`, `formLabelWidth`, `actionButtonSize`, `heroGap` | 380, 560, 200, 170, 22, 14 | The sizes panels, windows and forms had repeated as literals. |
 | `spacing.windowNarrow`, `formWide`, `pageMaxWidth` | 720, 560, 1000 | Where a window and a page change form (Narrow windows, below): a window under the first has no sidebar beside its page; a page under the second has no label column; a page grows no wider than the third. |
 
-`Color.accentText` is the text on a solid accent fill (never name a property `on` + capital: QML binds it as a signal handler and it stays black). Panel content sits on `[popups]` and reads `Panel.panelText` / `panelSurface` (`Color.popups.*`), never the bar's colors; so do the OSD and `PanelSlider`.
+`Color.accentText` is the text on a solid accent fill (never name a property `on` + capital: QML binds it as a signal handler and it stays black). That fill is `Color.accentFill`, the accent made lighter or darker where needed so `accentText` reads on it at 4.5:1, pressed shade included: the primary button's. Accent-colored text is `Color.accentAsText(color, surface, text)`, held to 4.5:1 on the surface and its state fills: the menu's, the launcher's and the clipboard's cursor row (`Color.menu.selectedText`, a theme's own `[menu] selected-text` included). Panel content sits on `[popups]` and reads `Panel.panelText` / `panelSurface` (`Color.popups.*`), never the bar's colors; so do the OSD and `PanelSlider`.
 
 ### Alignment
 

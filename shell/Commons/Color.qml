@@ -155,6 +155,26 @@ QtObject {
   readonly property color accentMarkText: Util.contrast(background, accentMark) >= Util.contrast(foreground, accentMark)
     ? background : foreground
 
+  // `c` with its HSL lightness moved away from `text` until `text` reads at
+  // `ratio` on `c` and on `c` mixed `toward` text by `mixed` (a hover or
+  // pressed shade of the same fill).
+  function fillForText(c, text, ratio, mixed) {
+    function worst(x) {
+      return Math.min(Util.contrast(text, x), Util.contrast(text, Util.mix(text, x, mixed)))
+    }
+    if (worst(c) >= ratio) return c
+    var h = Math.max(0, c.hslHue), s = c.hslSaturation, l = c.hslLightness
+    var up = Util.luminance(text) < 0.18
+    var lo = up ? l : 0, hi = up ? 1 : l
+    for (var j = 0; j < 14; j++) {
+      var m = (lo + hi) / 2
+      var ok = worst(Qt.hsla(h, s, m, 1)) >= ratio
+      if (up === ok) hi = m
+      else lo = m
+    }
+    return Qt.hsla(h, s, up ? hi : lo, 1)
+  }
+
   // Text on a solid accent fill (a primary button): whichever of the theme's
   // background and foreground stands out more on the accent.
   //
@@ -163,6 +183,20 @@ QtObject {
   // color (black) in every theme, 2.9:1 on a light theme's dark accent.
   readonly property color accentText: Util.contrast(background, accent) >= Util.contrast(foreground, accent)
     ? background : foreground
+  // A primary button's fill: the accent, made lighter or darker where needed
+  // so `accentText` reads on it at 4.5:1, pressed (a fifth toward the text)
+  // included.
+  readonly property color accentFill: fillForText(accent, accentText, textContrast, 0.2)
+
+  function asColor(v) { return typeof v === "string" ? Qt.color(v) : v }
+
+  // The accent as text on the background and on a hovered or selected row
+  // (the menu's cursor row, a link-like hint).
+  function accentAsText(c, surface, text) {
+    var bg = surface === undefined ? root.background : surface
+    var fg = text === undefined ? root.foreground : text
+    return ensureContrastLightness(c, [bg, root.stateFill(fg, bg)], root.textContrast)
+  }
 
   // ---------------------------------------------------------- status roles
   //
@@ -299,7 +333,9 @@ QtObject {
     property color border: root.composed("menu.border", "menu.border-alpha", root.foreground, 1.0)
     property color scrim: root.composed("menu.scrim", "menu.scrim-alpha", root.background, 0.5)
     property color selectedBackground: root.composed("menu.selected-background", "menu.selected-background-alpha", root.foreground, 0.08)
-    property color selectedText: root.pick("menu.selected-text", root.accent)
+    // A theme's own color is kept, with the contrast floor the accent gets.
+    property color selectedText: root.accentAsText(root.asColor(root.flatColor(root.pick("menu.selected-text", "accent"), root.accent)),
+      background, text)
     property color selectedBorder: root.composed("menu.selected-border", "menu.selected-border-alpha", root.foreground, 0.0)
   }
   // polkit + lock share a single border-alpha across border / border-active /

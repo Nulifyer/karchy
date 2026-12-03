@@ -128,10 +128,10 @@ BorderSurface {
   readonly property bool _heldFocus: busy && !enabled && focus
   readonly property bool _showFocusRing: (focusable && (activeFocus || _heldFocus)) || hasCursor
   readonly property color _selectedColor: Style.selectedStateColor(root.foreground, root.accent)
-  readonly property var _hoverBorderSpec: _primary ? Border.flat(Commons.Color.accent, Style.hoverBorderWidth)
+  readonly property var _hoverBorderSpec: _primary ? Border.flat(Commons.Color.accentFill, Style.hoverBorderWidth)
     : Border.controlSpec("hover-cursor", root._ink, root._destructive ? root._ink : root.accent)
   readonly property var _selectedBorderSpec: Border.controlSpec("selected", root.foreground, root.accent)
-  readonly property var _normalBorderSpec: _primary ? Border.flat(Commons.Color.accent, Style.normalBorderWidth)
+  readonly property var _normalBorderSpec: _primary ? Border.flat(Commons.Color.accentFill, Style.normalBorderWidth)
     : Border.controlSpec("normal", root._ink, root._destructive ? root._ink : root.accent)
   readonly property real _reservedBorderTop: Math.max(
     Border.top(_hoverBorderSpec),
@@ -165,12 +165,13 @@ BorderSurface {
     : bordered || _primary || _destructive ? _normalBorderSpec
     : Border.none()
 
-  // A primary button keeps its accent fill and shows hover and press by
-  // mixing in its text color; the others lay the state fills over `background`.
-  readonly property color _primaryFill: !_shownEnabled ? Util.alpha(Commons.Color.accent, 0.35)
-    : mouseArea.pressed && _live ? Util.mix(Commons.Color.accentText, Commons.Color.accent, 0.2)
-    : hot || _showFocusRing ? Util.mix(Commons.Color.accentText, Commons.Color.accent, 0.1)
-    : Commons.Color.accent
+  // A primary button keeps its accent fill (Color.accentFill: the accent,
+  // held so its label reads at 4.5:1) and shows hover and press by mixing in
+  // its text color; the others lay the state fills over `background`.
+  readonly property color _primaryFill: !_shownEnabled ? Util.alpha(Commons.Color.accentFill, 0.35)
+    : mouseArea.pressed && _live ? Util.mix(Commons.Color.accentText, Commons.Color.accentFill, 0.2)
+    : hot || _showFocusRing ? Util.mix(Commons.Color.accentText, Commons.Color.accentFill, 0.1)
+    : Commons.Color.accentFill
   readonly property color _stateTint: _destructive ? Commons.Color.status.error : root.foreground
 
   color: _primary              ? _primaryFill
