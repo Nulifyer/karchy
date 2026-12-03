@@ -633,7 +633,7 @@ Item {
           Text {
             Layout.fillWidth: true
             visible: primaryButton.visible && !root.updating
-            text: "Install opens a terminal. It asks for your password once and takes a restore point first (the boot menu lists it under Snapshots). AUR build files are shown for review, and a kernel or driver change offers a restart."
+            text: "Install opens a terminal, asks for your password once and takes a restore point first."
             wrapMode: Text.Wrap
             color: Commons.Color.textSecondary
             font.family: Style.font.family
