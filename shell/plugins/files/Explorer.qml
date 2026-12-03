@@ -545,6 +545,17 @@ Item {
     if (list.length) propertiesDialog.show(list)
   }
 
+  // The folder an item is in, with it selected (a search result's).
+  function openLocation(e) {
+    const parent = FileOps.parentOf(e.location)
+    root.reveal = e.name
+    root.revealMore = []
+    if (parent !== root.location) { root.go(parent); return }
+    // The search's own folder: the search ends and the list is the folder.
+    filterField.text = ""
+    folder.search = ""
+  }
+
   function openTerminal(location) {
     Util.execArgv(["xdg-terminal-exec", "--dir=" + FileOps.localPath(location)])
   }
@@ -866,6 +877,8 @@ Item {
           : e.isDir ? { label: "Open in new window", icon: "files.window.new", enabled: !many, run: function() { root.host.newWindow({ location: e.location }) } }
           : { label: "Open with…", icon: "files.openwith", enabled: !many, run: function() { root.openWith(e) } },
         e.isDir && !root.picking ? { label: "Open in Terminal", icon: "files.terminal", enabled: !many && e.path !== "", run: function() { root.openTerminal(e.location) } } : null,
+        // A search result: the folder it is in, with it selected.
+        folder.search !== "" && !many ? { label: e.isDir ? "Open folder location" : "Open file location", icon: "files.folder", run: function() { root.openLocation(e) } } : null,
       ].concat(apps).concat(root.archiveRows(e, paths, many)).concat([
         { separator: true },
         { label: "Cut", icon: "files.cut", keys: "Ctrl+X", enabled: root.canWrite, run: root.cut },
