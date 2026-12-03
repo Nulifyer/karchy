@@ -106,6 +106,8 @@ Item {
 
   PanelSlider {
     id: slider
+    // Settings pages keep the wheel on the slider under the pointer.
+    wheelYieldsToScroll: false
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     x: -root.overhang

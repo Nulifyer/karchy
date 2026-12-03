@@ -26,6 +26,16 @@ Item {
   property real trackHeight: Math.max(4, Math.round(Style.spacing.controlHeight * 0.11))
   property real knobSize: Math.max(14, Math.round(Style.spacing.controlHeight * 0.38))
   property real liveValue: value
+  // A wheel over the slider scrolls the view around it while that view has
+  // more than it shows; otherwise it moves the slider.
+  property bool wheelYieldsToScroll: true
+
+  function scrollingView() {
+    for (var p = root.parent; p; p = p.parent) {
+      if (p instanceof Flickable) return p.contentHeight > p.height + 1 ? p : null
+    }
+    return null
+  }
 
   // macOS-style notches. When > 1, that many evenly-spaced tick marks are cut
   // into the track (drawn in the panel background color, so only the part
@@ -170,6 +180,12 @@ Item {
       root.liveValue = root.value
     }
     onWheel: function(wheel) {
+      // In a panel that scrolls, the wheel scrolls it: a slider passing under
+      // the pointer mid-scroll must not take the rest of the swipe.
+      if (root.wheelYieldsToScroll && root.scrollingView()) {
+        wheel.accepted = false
+        return
+      }
       var delta = wheel.angleDelta.y > 0 ? root.step : -root.step
       var next = Math.max(root.minimum, Math.min(root.maximum, root.liveValue + delta))
       if (root.integer) next = Math.round(next)
