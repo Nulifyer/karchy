@@ -381,6 +381,7 @@ Rectangle {
             borderSpec: hot ? Border.controlSpec("hover-cursor", Commons.Color.foreground, Commons.Color.accent) : Border.none()
 
             FocusRing { shown: entry.cursor && entryList.activeFocus; keyboardOnly: false }
+            SelectionMark { shown: entry.open }
 
             Text {
               id: entryIcon

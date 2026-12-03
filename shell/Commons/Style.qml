@@ -164,9 +164,11 @@ QtObject {
   function selectionFillFor(foreground, accent, urgent) { return Util.alpha(selectionStateColor(foreground, accent, urgent), selectionFillAlpha) }
 
   // An outline shows where a control is: the theme's opacity, or what 3:1 on
-  // the background takes where that is more (as Border.controlSpec does).
-  function outlineFor(c, least) {
-    return Util.alpha(c, Commons.Color.alphaForContrast(c, Commons.Color.background, Commons.Color.graphicContrast, least))
+  // the surface (the background unless given) takes where that is more, as
+  // Border.controlSpec does.
+  function outlineFor(c, least, surface) {
+    return Util.alpha(c, Commons.Color.alphaForContrast(c, surface || Commons.Color.background,
+      Commons.Color.graphicContrast, least))
   }
   function normalBorderFor(foreground, accent, urgent) { return outlineFor(normalStateColor(foreground, accent, urgent), normalBorderAlpha) }
   function hoverBorderFor(foreground, accent, urgent) { return outlineFor(hoverStateColor(foreground, accent, urgent), hoverBorderAlpha) }

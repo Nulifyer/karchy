@@ -9,7 +9,8 @@ import qs.Commons as Commons
 // screen at any time across both keyboard and mouse interaction.
 //
 // Cursor paint is always the shared hover-cursor fill and border plus the
-// FocusRing. `outline` remains as a compatibility flag for
+// FocusRing. `current` is the selected fill and a SelectionMark, the mark
+// staying under the cursor. `outline` remains as a compatibility flag for
 // callers that used to request border-only rows, but slider rows still
 // receive the same hover-cursor background as every other row.
 BorderSurface {
@@ -29,6 +30,9 @@ BorderSurface {
 
   // The keyboard cursor (which the pointer also moves) gets the focus ring.
   FocusRing { shown: root.hasCursor }
+  // The current item keeps its mark under the cursor, where the cursor's
+  // fill replaces the selected one.
+  SelectionMark { shown: root.current }
 
   color: hasCursor ? fill : (current ? currentFill : "transparent")
   borderSpec: root.hasCursor

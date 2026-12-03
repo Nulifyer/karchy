@@ -11,8 +11,12 @@ Item {
   property real maximum: 1
   property real step: 0.05
   property bool integer: false
-  // Sliders live in panels, on the popups surface.
+  // Sliders live in panels, on the popups surface. The unfilled track is the
+  // selected fill inside a control's outline (3:1 on the surface), so it
+  // shows where the slider runs and the fill still stands out on it.
+  property color surface: Commons.Color.popups.background
   property color trackColor: Style.selectedFillFor(Commons.Color.popups.text, Commons.Color.accent)
+  property color trackBorder: Style.outlineFor(fillColor, Style.normalBorderAlpha, surface)
   property color fillColor: Commons.Color.popups.text
   property color knobColor: Commons.Color.popups.text
   property bool dragging: false
@@ -59,6 +63,8 @@ Item {
     height: root.trackHeight
     radius: height / 2
     color: root.trackColor
+    border.color: root.trackBorder
+    border.width: Math.max(1, Style.space(1))
   }
 
   Rectangle {
@@ -95,7 +101,7 @@ Item {
     height: root.knobSize
     radius: root.knobSize / 2
     color: root.knobColor
-    borderSpec: Border.flat(Commons.Color.popups.background, Style.border.surface)
+    borderSpec: Border.flat(root.surface, Style.border.surface)
     anchors.verticalCenter: track.verticalCenter
     x: root.trackX(root.progress) - width / 2
     scale: root._hot ? 1.15 : 1.0

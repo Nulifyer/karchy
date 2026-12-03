@@ -111,6 +111,7 @@ Item {
     x: -root.overhang
     width: trackArea.width + 2 * root.overhang
     // A window, not a panel: the slider takes the window's colors.
+    surface: Commons.Color.background
     trackColor: Style.selectedFillFor(Commons.Color.foreground, Commons.Color.accent)
     fillColor: Commons.Color.foreground
     knobColor: Commons.Color.foreground
