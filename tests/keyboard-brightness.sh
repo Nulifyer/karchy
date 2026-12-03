@@ -66,6 +66,7 @@ make() { rm -rf "$work"/sys/* "$work"/run/*; device=$1; mkdir -p "$work/sys/$dev
 # No keyboard backlight: nothing to say or set.
 keyboard max >/dev/null; is "no backlight: max fails" "$?" 1
 keyboard set 50; is "no backlight: set fails" "$?" 1
+keyboard get >/dev/null; is "no backlight: get fails (the panel shows no slider)" "$?" 1
 
 # A Framework's: 100 levels.
 make framework_laptop::kbd_backlight 100 30
@@ -88,6 +89,11 @@ keyboard set 0; is "two steps: 0 is off" "$(level)" 0
 make asus::kbd_backlight 3 0
 keyboard set 33; is "three steps: 33% is the first" "$(level)" 1
 keyboard set 67; is "three steps: 67% is the second" "$(level)" 2
+# The display panel's slider: `get` gives the level and the highest one, and
+# its stops are the keyboard's own (100/3 is the first step), as the keys'.
+is "get: the level and the highest" "$(keyboard get)" "2 3"
+keyboard set 33.333; is "a fraction is refused" "$?" 1
+keyboard --no-osd up; is "the key's step from the panel's level" "$(keyboard get)" "3 3"
 
 # While the lock has the keys dark, the level waits for the wake.
 make framework_laptop::kbd_backlight 100 30
@@ -97,6 +103,7 @@ keyboard off; is "…and through another blanking" "$(level)" 0
 keyboard restore; is "restore: the level set meanwhile, not the one from before" "$(level)" 80
 keyboard off; keyboard set 0; keyboard restore; is "off set while dark: stays off at the wake" "$(level)" 0
 keyboard set 40; keyboard off; keyboard restore; is "nothing set while dark: the level from before" "$(level)" 40
+keyboard off; is "get while dark: the level the keys come back at" "$(keyboard get)" "40 100"; keyboard restore
 
 # karchy-power-source: the source's level from shell.json, once.
 mkdir -p "$HOME/.config/karchy"

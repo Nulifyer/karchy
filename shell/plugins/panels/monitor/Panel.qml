@@ -28,6 +28,10 @@ Panel {
   readonly property bool brightnessAvailable: brightness ? brightness.available : false
   // The display whose brightness the panel is reading while open.
   property var brightnessWatched: null
+  // The keyboard's backlight, on a computer that has one: the slider meets
+  // the same levels as the keys and Settings › Power (KeyboardBrightness).
+  readonly property bool keyboardAvailable: KeyboardBrightness.available
+  readonly property int keyboardPercent: KeyboardBrightness.level
   property string internalMonitor: ""
   property string externalMonitor: ""
   property string focusedMonitor: ""
@@ -89,6 +93,8 @@ Panel {
   //   "brightness" - single slider row, selectedIndex = -1 sentinel
   //                  (mirrors Audio's slider rows). Only present if a
   //                  controllable backlight was detected.
+  //   "keyboard"   - the keyboard backlight's slider, the same kind of row,
+  //                  only where the keyboard has a backlight.
   //   "nightlight" - single switch row, same sentinel. Only present if
   //                  hyprsunset is installed.
   //   "stayawake"  - single switch row, right after night light. Only on
@@ -135,6 +141,7 @@ Panel {
   readonly property var visibleSections: {
     var list = []
     if (brightnessAvailable) list.push("brightness")
+    if (keyboardAvailable) list.push("keyboard")
     if (nightLightInstalled) list.push("nightlight")
     if (stayAwakeOffered) list.push("stayawake")
     list.push("textsize")
@@ -146,7 +153,7 @@ Panel {
 
   // A slider or a switch on its own: one stop, at the -1 sentinel.
   function sectionIsLoneControl(section) {
-    return section === "brightness" || section === "textsize" || section === "nightlight" || section === "stayawake"
+    return section === "brightness" || section === "keyboard" || section === "textsize" || section === "nightlight" || section === "stayawake"
       || section === "settings"
   }
 
@@ -428,7 +435,10 @@ Panel {
     // Known before the panel first opens, so it opens on the slider.
     if (root.brightness) root.brightness.read()
   }
-  Component.onDestruction: if (root.brightnessWatched) root.brightnessWatched.unwatch("monitor-panel")
+  Component.onDestruction: {
+    if (root.brightnessWatched) root.brightnessWatched.unwatch("monitor-panel")
+    KeyboardBrightness.unwatch("monitor-panel")
+  }
   onBrightnessChanged: watchBrightness()
 
   // KeyboardPanel primes focus at open-time, so SUPER-bound IPC summons land
@@ -436,6 +446,8 @@ Panel {
   // the cursor until hover or the first navigation key.
   onOpenedChanged: {
     watchBrightness()
+    if (opened) KeyboardBrightness.watch("monitor-panel")
+    else KeyboardBrightness.unwatch("monitor-panel")
     if (opened) {
       refresh()
       if (brightnessAvailable) {
@@ -450,6 +462,7 @@ Panel {
   }
 
   onBrightnessAvailableChanged: clampCursor()
+  onKeyboardAvailableChanged: clampCursor()
   onDisplaysChanged: clampCursor()
   onScaleValuesChanged: clampCursor()
   onVisibleSectionsChanged: clampCursor()
@@ -571,6 +584,8 @@ Panel {
         if (dy !== 0) root.moveCursor(dy)
         else if (dx !== 0) {
           if (root.focusSection === "brightness") root.adjustBrightness(dx * 5)
+          // A step of the keyboard brightness keys.
+          else if (root.focusSection === "keyboard") KeyboardBrightness.step(dx)
           else if (root.focusSection === "textsize") root.adjustTextSize(dx)
           else if (root.focusSection === "scale") root.moveCursorH(dx)
         }
@@ -683,6 +698,84 @@ Panel {
                 onHoveredChanged: if (hovered && !root.reflowingText) {
                   root.cursorActive = true
                   root.focusSection = "brightness"
+                  root.selectedIndex = -1
+                }
+              }
+            }
+          }
+
+          // ---------- Keyboard brightness (a keyboard with a backlight) ----------
+          // Under the screen's, as macOS's Control Center puts it beside the
+          // display's. The percent beside the heading, as the screen's; Off
+          // at the slider's start, which the keys reach too.
+          PanelSeparator {
+            visible: root.keyboardAvailable && !root.brightnessAvailable
+            foreground: root.panelText
+          }
+
+          Column {
+            visible: root.keyboardAvailable
+            width: parent.width
+            spacing: Style.space(6)
+
+            Item {
+              width: parent.width
+              implicitHeight: Math.max(keyboardHeader.implicitHeight, keyboardValue.implicitHeight)
+
+              PanelSectionHeader {
+                id: keyboardHeader
+                text: Commons.I18n.t("monitor.keyboardBrightness")
+                foreground: root.panelText
+                fontFamily: root.bar.fontFamily
+                anchors.left: parent.left
+                anchors.verticalCenter: parent.verticalCenter
+              }
+
+              Text {
+                id: keyboardValue
+                readonly property int shown: Math.round(keyboardSlider.dragging ? keyboardSlider.liveValue : root.keyboardPercent)
+                textFormat: Text.PlainText
+                text: shown <= 0 ? Commons.I18n.t("monitor.keyboardOff") : Commons.I18n.formatNumber(shown) + "%"
+                color: Commons.Color.secondaryText(root.panelText, Commons.Color.popups.background)
+                font.family: root.bar.fontFamily
+                font.pixelSize: Style.font.caption
+                font.bold: true
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+              }
+            }
+
+            CursorSurface {
+              id: keyboardRow
+              width: parent.width
+              height: keyboardSlider.implicitHeight + Style.spacing.controlGap
+              hasCursor: root.cursorActive && root.focusSection === "keyboard"
+              onHasCursorChanged: if (hasCursor) root.ensureCursorVisible(keyboardRow)
+              foreground: root.panelText
+              outline: true
+
+              PanelSlider {
+                id: keyboardSlider
+                bar: root.bar
+                anchors.fill: parent
+                anchors.leftMargin: -knobSize / 2
+                anchors.rightMargin: -knobSize / 2
+                minimum: 0
+                maximum: 100
+                // A keyboard with a few levels stops at each of them.
+                readonly property int levels: KeyboardBrightness.levels
+                step: levels > 0 && levels <= 10 ? 100 / levels : 1
+                tickCount: levels > 1 && levels <= 10 ? levels + 1 : 0
+                value: root.keyboardPercent
+                accessibleName: Commons.I18n.t("monitor.keyboardBrightness") + ", " + keyboardValue.text
+                onMoved: function(v) { KeyboardBrightness.set(v) }
+                onReleased: function(v) { KeyboardBrightness.set(v) }
+              }
+
+              HoverHandler {
+                onHoveredChanged: if (hovered && !root.reflowingText) {
+                  root.cursorActive = true
+                  root.focusSection = "keyboard"
                   root.selectedIndex = -1
                 }
               }

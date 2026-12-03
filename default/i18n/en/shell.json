@@ -328,6 +328,8 @@
   "monitor.display": "Display",
   "monitor.displays": "Displays",
   "monitor.fixedBrightness": "Fixed brightness",
+  "monitor.keyboardBrightness": "Keyboard brightness",
+  "monitor.keyboardOff": "Off",
   "monitor.main": "Main",
   "monitor.nightLight": "Night light",
   "monitor.nightLightOffUntil": "Off until %1",

@@ -63,6 +63,8 @@ Item {
   }
 
   function show(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration) {
+    // A keyboard brightness key: the display panel's slider follows it.
+    if (iconName === "keyboard") Commons.KeyboardBrightness.changedElsewhere()
     var next = OsdModel.stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, Commons.I18n.formatNumber)
     // Update before opening so a fresh OSD starts at its new value; only
     // subsequent updates while it remains open animate the progress bar.
