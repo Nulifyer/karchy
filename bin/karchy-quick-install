@@ -189,7 +189,9 @@ OFFLINE="Couldn't reach the package repositories: this computer is offline. Conn
 offline() {
   local state
   command -v nmcli >/dev/null || return 1
-  state=$(timeout 10 nmcli -t networking connectivity check 2>/dev/null) || return 1
+  # A session without the right to ask again (polkit) reads the last answer.
+  state=$(timeout 10 nmcli -t networking connectivity check 2>/dev/null) ||
+    state=$(timeout 5 nmcli -t networking connectivity 2>/dev/null) || return 1
   [[ $state == none || $state == limited ]]
 }
 
