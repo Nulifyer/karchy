@@ -85,6 +85,9 @@ function volumeName(volume) {
   if (volume.role === "system") return "System"
   if (volume.role === "boot") return "Boot"
   if (volume.role === "swap") return "Swap"
+  // The name given to a kept disk (the installer's, as Files shows it), then
+  // its own label.
+  if (volume.keptName) return String(volume.keptName)
   if (volume.label) return String(volume.label)
   var mount = mainMount(volume)
   if (mount) return mount.split("/").pop() || mount

@@ -142,14 +142,19 @@ folder_access() {
   else printf 'read %s' "$uid"; fi
 }
 
-# The data disks karchy keeps mounted (/etc/fstab), as JSON: where, who can
-# use each and whose it is. A mounted one says so itself; NTFS, exFAT and
-# FAT also say it in their options when they aren't mounted.
+# The data disks karchy keeps mounted (/etc/fstab), as JSON: where, the name
+# given to each (x-gvfs-name, percent-encoded; the installer's names, D-272),
+# who can use each and whose it is. A mounted one says who itself; NTFS,
+# exFAT and FAT also say it in their options when they aren't mounted.
 kept_disks() {
-  local source mount fstype options access uid umask
+  local source mount fstype options access uid umask name
   while read -r source mount fstype options _; do
     [[ $source == UUID=* ]] || continue
     access="" uid=""
+    name=$(sed -n 's/.*[,]x-gvfs-name=\([^,]*\).*/\1/p' <<<",$options")
+    # Only the %XX escapes are decoded: a backslash of its own is dropped.
+    name=${name//\\/}
+    name=$(printf '%b' "${name//%/\\x}")
     if mountpoint -q -- "$mount" 2>/dev/null; then
       read -r access uid < <(folder_access "$mount") || true
     elif [[ $fstype == ntfs3 || $fstype == exfat || $fstype == vfat ]]; then
@@ -161,9 +166,9 @@ kept_disks() {
         *) access=everyone ;;
       esac
     fi
-    jq -n -c --arg uuid "${source#UUID=}" --arg mount "$mount" --arg access "$access" \
+    jq -n -c --arg uuid "${source#UUID=}" --arg mount "$mount" --arg name "$name" --arg access "$access" \
       --arg owner "$([[ -z $uid ]] || person_name "$uid")" --argjson mine "$([[ $uid == "$(id -u)" ]] && echo true || echo false)" \
-      '{uuid: $uuid, mount: $mount, access: $access, owner: $owner, mine: $mine}'
+      '{uuid: $uuid, mount: $mount, name: $name, access: $access, owner: $owner, mine: $mine}'
   done < <({ grep -F "$DISK_MARKER" "$FSTAB" 2>/dev/null || true; } | grep -v '^[[:space:]]*#') | jq -s -c .
 }
 
@@ -254,6 +259,7 @@ STATUS_FILTER='
                          elif .fstype == "swap" then "swap"
                          else "data" end),
                   kept: ($kept | map(select(.uuid == $volume.uuid)) | first | .mount // ""),
+                  keptName: ($kept | map(select(.uuid == $volume.uuid)) | first | .name // ""),
                   # Who can use a kept disk: "everyone", "me", "read" (its
                   # owner writes, the rest read) or "" (not known: not mounted).
                   access: ($kept | map(select(.uuid == $volume.uuid)) | first | .access // ""),

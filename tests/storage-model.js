@@ -34,6 +34,7 @@ eq(M.mountsText(["/home", "/"]), "/ and /home"); eq(M.mountsText(["/mnt/big"]), 
 eq(M.mainMount({ mounts: ["/home", "/"] }), "/"); eq(M.mainMount({ mounts: [] }), "")
 eq(M.volumeName({ role: "system", label: "karchy" }), "System"); eq(M.volumeName({ role: "boot", label: "EFI" }), "Boot")
 eq(M.volumeName({ role: "data", label: "BIG", mounts: ["/mnt/big"] }), "BIG")
+eq(M.volumeName({ role: "data", label: "Archive", keptName: "Old Files", mounts: ["/mnt/Old-Files"] }), "Old Files")
 eq(M.volumeName({ role: "data", label: null, mounts: ["/run/media/me/1234-ABCD"] }), "1234-ABCD")
 eq(M.volumeName({ role: "data", label: null, mounts: [], size: 8 * GB }), "8 GB volume")
 eq(M.volumeName({ role: "data", locked: true, label: null, mounts: [] }), "Encrypted volume")
