@@ -14,8 +14,15 @@ var KNOWN = [
     text: "karchy isn't allowed to change this." },
   { re: /command not found|no such file or directory.*(bin|exec)|not installed/i,
     text: "A program this needs isn't installed." },
-  { re: /could not resolve|temporary failure in name resolution|network is unreachable|no route to host|connection refused|timed out/i,
+  { re: /could not resolve|temporary failure in name resolution|network is unreachable|no route to host|connection refused|connect to host .*timed out|(connection|resolving|operation) timed out after/i,
     text: "The network couldn't be reached." },
+  // A system service (timedated, logind) waits 25 seconds for polkit's
+  // password card, then gives up with this.
+  { re: /method call timed out/i,
+    text: "The password wasn't entered in time, so nothing changed." },
+  // A helper that gave up waiting, not the network.
+  { re: /timed out|timeout was reached/i,
+    text: "It didn't answer in time, so nothing changed." },
   { re: /no space left on device|disk quota/i,
     text: "The disk is full." },
   { re: /hyprland.*(not running|couldn't connect)|HYPRLAND_INSTANCE_SIGNATURE/i,

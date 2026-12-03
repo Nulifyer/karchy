@@ -86,10 +86,13 @@ status() {
 }
 
 # One D-Bus call that may ask for the password. polkit's refusals become one
-# plain line; anything else is passed on as systemd said it.
+# plain line; anything else is passed on as systemd said it. timedated waits
+# 25 seconds for the password, then gives up ("Method call timed out", which
+# Settings words as a password not entered in time); busctl waits for that
+# answer, so its own timeout ("Connection timed out") never comes first.
 privileged() {
   local out
-  if ! out=$(busctl call --allow-interactive-authorization=yes "$@" 2>&1 >/dev/null); then
+  if ! out=$(busctl call --timeout=infinity --allow-interactive-authorization=yes "$@" 2>&1 >/dev/null); then
     case $out in
       *"Interactive authentication required"* | *"Access denied"* | *"Permission denied"* | *NotAuthorized* | *"dismissed"*)
         fail "Canceled." ;;
