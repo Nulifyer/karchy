@@ -184,6 +184,9 @@ Panel {
     } else if (control.indexOf("deed:") === 0) {
       var deed = service.entryDeeds(entry, senderRevision)[Number(control.slice(5))]
       if (!root.ongoing[id]) leaveRow(id)
+      // An action that opens or does something elsewhere closes the panel, as
+      // a click on the notification does; copying a code leaves it open.
+      if (deed && deed.kind !== "code") close()
       service.runEntryDeed(entry, deed)
     } else if (control === "mode:off") {
       confirmingOff = true

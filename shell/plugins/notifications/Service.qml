@@ -82,6 +82,13 @@ Item {
     return Delivery.deckMargins(barPosition, Delivery.barThickness(barRef, screenName, defaultBarSize), Style.gapsOut)
   }
   readonly property int notificationWidth: Style.space(380)
+  // A bar panel open on the deck's display may cover the cards: their time
+  // waits until it closes, so a toast doesn't run out unseen behind it.
+  readonly property bool panelOverDeck: {
+    if (!barRef || !barRef.activePopout) return false
+    var card = barRef.popoutCard
+    return !card || !card.screen || card.screen === Commons.MainDisplay.name
+  }
 
   // ---------------------------------------------------- fullscreen windows
   //
@@ -1976,7 +1983,7 @@ Item {
                         && service.openDeck === Layout.groupKeyFor(model)
               // Hover opens the body only when there is nothing else to open.
               sole: toasts.count === 1
-              paused: service.expanded
+              paused: service.expanded || service.panelOverDeck
 
               drawnHeight: service.at(model.key, "height")
               // A hidden output collapses child visibility; its measurements
