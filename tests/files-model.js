@@ -178,6 +178,10 @@ eq(M.totalsText(false, 28, null), "28 bytes")
 eq(M.totalsText(true, 0, null), "Counting…")
 eq(M.totalsText(true, 0, { bytes: 2.4e6, files: 3, folders: 1, done: false }), "2.4 MB…")
 eq(M.containsText({ bytes: 0, files: 1, folders: 2, done: true }), "1 file, 2 folders")
+// Another person's folder: nothing counted, and it says why.
+eq(M.totalsText(true, 0, { bytes: 0, files: 0, folders: 0, done: true, unreadable: 1 }), "Unknown")
+eq(M.containsText({ bytes: 0, files: 0, folders: 0, done: true, unreadable: 1 }), "No permission to open")
+eq(M.containsText({ bytes: 0, files: 4, folders: 1, done: true, unreadable: 2 }), "4 files, 1 folder (some folders can't be read)")
 
 // A drive that is plugged in (D-208): the notification, and its actions.
 const plugged = M.driveNotice({ name: "PHOTOS", location: "/run/media/ann/PHOTOS", drive: "/dev/sdb", size: 16e9, ok: true })

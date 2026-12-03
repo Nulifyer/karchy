@@ -71,13 +71,14 @@ struct Totals {
   qint64 bytes = 0;
   int files = 0;
   int folders = 0;
+  int unreadable = 0;
 };
 
 // Every file and folder under `dir` (open as `fd`), not following links nor
 // leaving the filesystem it started on.
 void walk(int fd, dev_t dev, Totals &t, const std::atomic<bool> &cancel, const std::function<void()> &tick) {
   DIR *d = fdopendir(fd);
-  if (!d) { ::close(fd); return; }
+  if (!d) { ::close(fd); ++t.unreadable; return; }
   while (struct dirent *de = readdir(d)) {
     if (cancel.load(std::memory_order_relaxed)) break;
     const char *n = de->d_name;
@@ -89,6 +90,7 @@ void walk(int fd, dev_t dev, Totals &t, const std::atomic<bool> &cancel, const s
       if (st.st_dev != dev) continue;
       int child = openat(dirfd(d), n, O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NOFOLLOW);
       if (child >= 0) walk(child, dev, t, cancel, tick);
+      else ++t.unreadable;
     } else {
       ++t.files;
       t.bytes += st.st_size;
@@ -230,7 +232,7 @@ int FileInfo::measure(const QStringList &locations) {
       QMetaObject::invokeMethod(qApp, [self, id, now, done] {
         if (!self) return;
         if (done) self->m_running.remove(id);
-        Q_EMIT self->measured(id, double(now.bytes), now.files, now.folders, done);
+        Q_EMIT self->measured(id, double(now.bytes), now.files, now.folders, done, now.unreadable);
       }, Qt::QueuedConnection);
     };
     auto tick = [&] {
@@ -247,6 +249,7 @@ int FileInfo::measure(const QStringList &locations) {
       if (paths.size() > 1) ++t.folders;
       int fd = ::open(native.constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC);
       if (fd >= 0) walk(fd, st.st_dev, t, *cancel, tick);
+      else ++t.unreadable;
     }
     if (!cancel->load()) report(true);
   });

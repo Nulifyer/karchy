@@ -5,9 +5,10 @@ import Karchy.Files
 // this): the calls that answer from background threads, what Undo takes
 // back after a merged copy, copies into themselves, a move that skipped
 // everything, where a kept-both copy landed, a folder that can't be
-// written and a copy into it, same-named files in the Trash, Empty Trash,
-// and a search while the list is sorted. Prints a PASS or FAIL line for
-// each check, and ALL PASS at the end.
+// written and a copy into it, counting a folder that can't be opened,
+// same-named files in the Trash, Empty Trash, and a search while the list
+// is sorted. Prints a PASS or FAIL line for each check, and ALL PASS at the
+// end.
 Item {
   id: root
   // The folder of test files: the last argument.
@@ -41,6 +42,10 @@ Item {
     target: FileInfo
     function onReadDone(id, info) { const f = root.waiting["info" + id]; if (f) { delete root.waiting["info" + id]; f(info) } }
     function onModeSet(id, error) { const f = root.waiting["mode" + id]; if (f) { delete root.waiting["mode" + id]; f(error) } }
+    function onMeasured(id, bytes, files, folders, done, unreadable) {
+      const f = root.waiting["measure" + id]
+      if (f && done) { delete root.waiting["measure" + id]; f(files, folders, unreadable) }
+    }
   }
   function job(id, then) { waiting["job" + id] = then }
   // Several lookups at once: then(results by path).
@@ -161,6 +166,14 @@ Item {
         waiting["mode" + id] = function(error) {
           const again = FileInfo.read(t + "/X/notes.txt")
           waiting["info" + again] = function(info) { check("chmod from Properties", error === "" && info.mode === 0o600); next() }
+        }
+      },
+      // Properties of a folder that can't be opened: counted as unreadable,
+      // not as an empty folder.
+      function() {
+        waiting["measure" + FileInfo.measure([t + "/Closed"])] = function(files, folders, unreadable) {
+          check("Properties counts a folder it can't open as unreadable", files === 0 && folders === 0 && unreadable === 1)
+          next()
         }
       },
       // 3. Two files of one name in the Trash.

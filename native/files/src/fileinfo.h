@@ -35,7 +35,9 @@ public:
   Q_INVOKABLE int setMode(const QString &location, int mode);
 
 Q_SIGNALS:
-  void measured(int id, double bytes, int files, int folders, bool done);
+  // `unreadable`: the folders that couldn't be opened to count (another
+  // person's), so their contents aren't in the totals.
+  void measured(int id, double bytes, int files, int folders, bool done, int unreadable);
   void readDone(int id, const QVariantMap &info);
   void modeSet(int id, const QString &error);
 

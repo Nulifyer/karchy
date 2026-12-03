@@ -358,17 +358,26 @@ function withRun(mode, on) {
 }
 
 // Properties' Size line: a file's bytes, or what a count has found so far.
+// A folder that couldn't be opened at all (another person's) has no totals
+// to show; one with such folders inside has totals without theirs.
+function unreadable(totals) {
+  return !!totals && totals.done && totals.unreadable > 0 && totals.files === 0 && totals.folders === 0
+}
+
 function totalsText(counted, size, totals) {
   if (!counted) return size >= 1000 ? Format.bytes(size) + " (" + number(size) + " bytes)" : number(size) + " bytes"
   if (!totals) return "Counting…"
+  if (unreadable(totals)) return "Unknown"
   return Format.bytes(totals.bytes) + (totals.done ? "" : "…")
 }
 
 function containsText(totals) {
   if (!totals) return "Counting…"
+  if (unreadable(totals)) return "No permission to open"
   var files = totals.files === 1 ? "1 file" : number(totals.files) + " files"
   var folders = totals.folders === 1 ? "1 folder" : number(totals.folders) + " folders"
-  return files + ", " + folders + (totals.done ? "" : "…")
+  var some = totals.done && totals.unreadable > 0 ? " (some folders can't be read)" : ""
+  return files + ", " + folders + (totals.done ? "" : "…") + some
 }
 
 function typeLine(info, described) {

@@ -78,9 +78,9 @@ FilesDialog {
       root.error = error
       root.reading = FileInfo.read(root.locations[0])
     }
-    function onMeasured(id, bytes, files, folders, done) {
+    function onMeasured(id, bytes, files, folders, done, unreadable) {
       if (id !== root.measuring) return
-      root.totals = { bytes: bytes, files: files, folders: folders, done: done }
+      root.totals = { bytes: bytes, files: files, folders: folders, done: done, unreadable: unreadable }
       if (done) root.measuring = -1
     }
   }
