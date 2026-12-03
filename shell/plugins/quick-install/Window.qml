@@ -1630,13 +1630,13 @@ Item {
     implicitHeight: Style.space(18)
     radius: Style.radius.control
     opacity: enabled ? 1 : 0.4
-    color: picked ? Commons.Color.focus : "transparent"
-    borderSpec: Border.flat(picked ? Commons.Color.focus : Style.normalBorderColor, Style.border.control)
+    color: picked ? Commons.Color.accentMark : "transparent"
+    borderSpec: Border.flat(picked ? Commons.Color.accentMark : Style.normalBorderColor, Style.border.control)
     Text {
       anchors.centerIn: parent
       visible: box.picked
       text: Icons.glyph("ui.check")
-      color: Commons.Color.background
+      color: Commons.Color.accentMarkText
       font.family: Icons.family
       font.pixelSize: Style.font.iconSmall
     }

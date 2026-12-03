@@ -57,21 +57,29 @@ Item {
       implicitHeight: Style.space(18)
       Layout.alignment: Qt.AlignVCenter
       radius: Style.radius.control
-      color: root.checked ? Commons.Color.focus
+      // Checked, the box is filled with the accent (3:1 on the page); the
+      // focus ring then stands just outside it, with a line of the page
+      // between, so it never merges with the fill.
+      color: root.checked ? Commons.Color.accentMark
         : hover.hovered && root.enabled ? Style.controlFill(false, true, Commons.Color.foreground, Commons.Color.accent)
         : "transparent"
-      borderSpec: Border.flat(root.checked ? Commons.Color.focus : Style.normalBorderColor, Style.border.control)
+      borderSpec: Border.flat(root.checked ? Commons.Color.accentMark : Style.normalBorderColor, Style.border.control)
 
       Text {
         anchors.centerIn: parent
         visible: root.checked
         textFormat: Text.PlainText
         text: Icons.glyph("ui.check")
-        color: Commons.Color.background
+        color: Commons.Color.accentMarkText
         font.family: Icons.family
         font.pixelSize: Style.font.iconSmall
       }
-      FocusRing { shown: root.activeFocus; control: root }
+      FocusRing {
+        shown: root.activeFocus
+        control: root
+        anchors.margins: -(Style.focusBorderWidth + Math.max(1, Style.space(1)))
+        radius: Style.radius.control + Style.focusBorderWidth
+      }
     }
 
     Text {

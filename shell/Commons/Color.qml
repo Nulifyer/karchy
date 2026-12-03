@@ -146,6 +146,15 @@ QtObject {
   readonly property color focus: ensureContrastLightness(accent,
     [background, stateFill(foreground, background)], graphicContrast)
 
+  // The accent as a mark that shows a state: a checked box's fill, the bar
+  // beside a selected row. Held to 3:1 on the background and the state fill,
+  // like the focus ring; drawn apart from the ring (the ring sits outside a
+  // checked box) so the two never merge.
+  readonly property color accentMark: focus
+  // What is drawn on an accentMark fill: the check in a checked box.
+  readonly property color accentMarkText: Util.contrast(background, accentMark) >= Util.contrast(foreground, accentMark)
+    ? background : foreground
+
   // Text on a solid accent fill (a primary button): whichever of the theme's
   // background and foreground stands out more on the accent.
   //
