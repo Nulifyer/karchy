@@ -546,14 +546,18 @@ Item {
   // Not in the Trash: a file cut there and pasted elsewhere would leave its
   // .trashinfo behind (Restore puts it back).
   function cut() { if (root.selected && root.canWrite) { FileOps.setClipboard(root.selection(), true); root.toast(Model.countText(root.selected) + " ready to move", false) } }
-  function copy() { if (root.selected) { FileOps.setClipboard(root.selection(), false); root.toast(Model.countText(root.selected) + " copied", false) } }
+  function copy() { if (root.selected) { FileOps.setClipboard(root.selection(), false); root.toast(Model.countText(root.selected) + " ready to copy", false) } }
 
   function paste(into) {
     const target = into || root.location
     if (!FileOps.clipboardHasFiles || !root.canWrite) return
     const list = FileOps.clipboardLocations
     if (FileOps.clipboardIsCut) {
-      root.track(FileOps.move(list, target), "Moved", list.length, target)
+      // Cut and pasted where it already is: nothing to move, and the files
+      // stay cut, as in Explorer.
+      const moving = list.filter(function(l) { return FileOps.parentOf(l) !== target })
+      if (moving.length === 0) return
+      root.track(FileOps.move(moving, target), "Moved", moving.length, target)
       FileOps.clearClipboard()
     } else root.track(FileOps.copy(list, target), "Copied", list.length, target)
   }
@@ -1443,8 +1447,10 @@ Item {
       visible: root.toastText !== ""
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      // Above the progress lines and the status line, never over them.
-      anchors.bottomMargin: transfers.height + (statusLine.visible ? statusLine.height : 0) + (pickerBar.visible ? pickerBar.height : 0) + Style.spacing.lg
+      // Above the progress lines and the status line, never over them. A
+      // hidden layout keeps the height it last had, so each counts only
+      // while shown.
+      anchors.bottomMargin: (transfers.visible ? transfers.height : 0) + (statusLine.visible ? statusLine.height : 0) + (pickerBar.visible ? pickerBar.height : 0) + Style.spacing.lg
       z: 20
       width: Math.min(parent.width - Style.space(32), toastRow.implicitWidth + Style.spacing.xxl * 2)
       height: toastRow.implicitHeight + Style.spacing.md * 2
