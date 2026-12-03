@@ -48,6 +48,7 @@
   "containers.image": {"cp": "f0328", "nf": "md-layers"},
   "containers.logs": {"cp": "f09aa", "nf": "md-text_long"},
   "containers.prune": {"cp": "f00e2", "nf": "md-broom"},
+  "containers.volume": {"cp": "f01bc", "nf": "md-database"},
   "copy": {"cp": "f018f", "nf": "md-content_copy"},
   "dev.cloud": {"cp": "f015f", "nf": "md-cloud"},
   "dev.database": {"cp": "f01bc", "nf": "md-database"},

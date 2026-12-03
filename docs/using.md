@@ -111,6 +111,7 @@ The history is kept in memory and is empty again after a restart or after you si
 - Apps from the AUR are built on your computer from a community script. They install in a terminal, where you can read the build files first.
 - Optional features, under **System**: Printers & scanners (then Settings › Printers lists and adds printers), and a container engine, Podman or Docker (one of the two; karchy sets Podman up without root, with the `docker` command).
 - karchy's own apps, under **karchy**: Containers (a window for your containers, with whichever engine you installed), Virtual machines and the project picker.
+  - In Containers, each running container shows its CPU and memory use in the list. **Open shell** on a running container's page opens bash, or sh where the image has no bash, in a terminal. **Volumes** lists each volume with its size and the containers that use it; an unused one can be removed.
 
 For anything not in the list, use menu › Packages › **Install package**, which searches every package in the repositories and the AUR. **Remove package** lists what you installed.
 

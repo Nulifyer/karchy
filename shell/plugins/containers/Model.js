@@ -241,7 +241,48 @@ function busyLabel(args) {
   var verb = args[0] === "compose" ? args[1] : args[0]
   var labels = {
     start: "Starting", stop: "Stopping", restart: "Restarting", remove: "Removing",
-    "remove-image": "Removing", up: "Starting", down: "Taking down", prune: "Pruning", forget: "Forgetting"
+    "remove-image": "Removing", "remove-volume": "Removing", shell: "Opening shell", up: "Starting", down: "Taking down", prune: "Pruning", forget: "Forgetting"
   }
   return (labels[verb] || verb) + "…"
+}
+
+// ------------------------------------------------------ CPU, memory, volumes
+
+// "1.4 kB", "48 MB", "1.2 GB" from bytes, in powers of 1000 as the images'
+// sizes are; "" for an unknown size.
+function bytesText(bytes) {
+  if (bytes === null || bytes === undefined || isNaN(bytes)) return ""
+  var units = ["B", "kB", "MB", "GB", "TB"]
+  var value = Number(bytes), i = 0
+  while (value >= 1000 && i < units.length - 1) { value /= 1000; i++ }
+  var digits = i === 0 || value >= 10 ? 0 : 1
+  return value.toFixed(digits) + " " + units[i]
+}
+
+// One reading of `karchy-containers stats`, or null for a line that isn't.
+function parseStats(line) {
+  var s = parse(line, null)
+  if (!s || typeof s !== "object" || !s.id) return null
+  return { id: String(s.id), cpu: Number(s.cpu) || 0, memory: Number(s.memory) || 0 }
+}
+
+// CPU as the engine counts it, a share of one core, so a busy container can
+// pass 100%: "0.4%". The places that show it give it a fixed width.
+function cpuText(cpu) {
+  return (Number(cpu) || 0).toFixed(1) + "%"
+}
+
+// An anonymous volume is named by a 64-digit hash: its first 12, as an ID.
+function volumeName(name) {
+  var n = String(name || "")
+  return /^[0-9a-f]{64}$/.test(n) ? n.slice(0, 12) : n
+}
+
+// Under a volume's name: its size where known, then who uses it.
+function volumeLine(v) {
+  if (!v) return ""
+  var users = v.containers || []
+  var use = users.length === 0 ? "Unused"
+    : "Used by " + (users.length <= 2 ? users.join(", ") : users[0] + " and " + (users.length - 1) + " more")
+  return [bytesText(v.size), use].filter(function(s) { return s }).join(" · ")
 }

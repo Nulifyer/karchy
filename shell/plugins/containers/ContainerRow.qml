@@ -23,6 +23,10 @@ CursorSurface {
   // The status alone, for a list beside the container's page (the window's
   // sidebar), where the page shows its image and ports.
   property bool brief: false
+  // The newest CPU and memory reading ({cpu, memory}), shown in place of the
+  // status where `brief` (the window's sidebar), or null.
+  property var usage: null
+  readonly property bool usageShown: brief && busyText === "" && usage !== null
   property int actionCursor: -1
   property color surface: Commons.Color.popups.background
   property string fontFamily: Style.font.family
@@ -48,7 +52,8 @@ CursorSurface {
   implicitWidth: Style.space(240)
 
   Accessible.role: Accessible.ListItem
-  Accessible.name: container ? container.name + ", " + statusText : ""
+  Accessible.name: !container ? ""
+    : container.name + ", " + (usageShown ? "CPU " + Model.cpuText(usage.cpu) + ", memory " + Model.bytesText(usage.memory) : statusText)
 
   // The pointer is over the row (a window highlights hover from this; a panel
   // moves its cursor on pointerEntered instead).
@@ -104,6 +109,7 @@ CursorSurface {
         width: parent.width
       }
       Text {
+        visible: !row.usageShown
         textFormat: Text.PlainText
         text: row.statusText
         color: row.busyText !== "" ? Commons.Color.status.warning : Commons.Color.secondaryText(row.foreground, row.surface)
@@ -112,6 +118,26 @@ CursorSurface {
         elide: Text.ElideRight
         width: parent.width
       }
+      // CPU and memory in columns of a fixed width, so the row holds still
+      // as the figures change.
+      Row {
+        visible: row.usageShown
+        spacing: Style.space(4)
+        UsageText { text: "CPU" }
+        UsageText {
+          width: cpuWidth.advanceWidth
+          horizontalAlignment: Text.AlignRight
+          text: row.usage ? Model.cpuText(row.usage.cpu) : ""
+        }
+        UsageText { leftPadding: Style.space(8); text: "Mem" }
+        UsageText {
+          width: memoryWidth.advanceWidth
+          horizontalAlignment: Text.AlignRight
+          text: row.usage ? Model.bytesText(row.usage.memory) : ""
+        }
+      }
+      TextMetrics { id: cpuWidth; font.family: row.fontFamily; font.pixelSize: Style.font.caption; font.features: { "tnum": 1 }; text: "100.0%" }
+      TextMetrics { id: memoryWidth; font.family: row.fontFamily; font.pixelSize: Style.font.caption; font.features: { "tnum": 1 }; text: "999 MB" }
     }
 
     Row {
@@ -154,5 +180,13 @@ CursorSurface {
         }
       }
     }
+  }
+
+  component UsageText: Text {
+    textFormat: Text.PlainText
+    color: Commons.Color.secondaryText(row.foreground, row.surface)
+    font.family: row.fontFamily
+    font.pixelSize: Style.font.caption
+    font.features: { "tnum": 1 }
   }
 }

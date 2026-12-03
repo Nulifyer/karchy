@@ -10,13 +10,16 @@ import qs.Ui
 import "Model.js" as Model
 
 // The Containers window (D-63): every container including stopped ones,
-// Compose projects, images, logs, remove and prune. A normal application
+// Compose projects, images, volumes, logs, a shell in a running container,
+// CPU and memory of each running one, remove and prune. A normal application
 // window like Settings: a tile on a tiling workspace, floating at its own
 // size on a floating one (D-175).
 // Open it with `karchy containers open [name]` or "Manage containers…" in the
 // bar panel, which opens it at the container under the panel's cursor.
-// It reads through `karchy-containers` while open: on container events, and
-// every 15 seconds for the status text.
+// It reads through `karchy-containers` while open: on container and volume
+// events, and every 15 seconds for the status text. CPU and memory come from
+// `karchy-containers stats`, the engine's own stream, which runs only while
+// the window is open and a container runs.
 //
 // The engine is the person's choice (D-164): the window works with Podman or
 // Docker, whichever is installed. With neither it says so and opens Quick
@@ -48,7 +51,7 @@ Item {
   property var shell: null
   property var manifest: null
   property bool opened: false
-  // "container" (the one in `selectedId`), "projects" or "images".
+  // "container" (the one in `selectedId`), "projects", "images" or "volumes".
   property string section: "container"
   property string selectedId: ""
   // A name asked for by `open`, picked once the list has it.
@@ -67,6 +70,14 @@ Item {
   property var containers: []
   property var projects: []
   property var images: []
+  property var volumes: []
+  property bool volumesLoaded: false
+  // Why the volumes couldn't be read; "" while they can.
+  property string volumesError: ""
+  // Container id -> {cpu, memory}, the newest reading of each.
+  property var stats: ({})
+  // Why the stream of readings stopped; "" while it runs.
+  property string statsError: ""
   // Container id, project or image -> the action under way.
   property var busy: ({})
   // The shell keeps the plugin loaded while an action runs (D-192): a stop
@@ -140,10 +151,14 @@ Item {
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
 
-  function refresh() {
+  // `tick` (the 15-second timer) leaves the volumes alone unless their page
+  // shows: their sizes are counted on disk, and volumes change only by an
+  // event, which reads them again.
+  function refresh(tick) {
     root.now = Date.now()
     listProc.request()
     imagesProc.request()
+    if (!tick || root.section === "volumes") volumesProc.request()
     if (root.current) logsProc.request()
   }
 
@@ -242,7 +257,7 @@ Item {
     interval: 15000; repeat: true; running: root.opened
     onTriggered: {
       if (root.noEngine) engineProc.running = true
-      else root.refresh()
+      else root.refresh(true)
     }
   }
   Timer { interval: 3000; repeat: true; running: root.opened && root.following; onTriggered: logsProc.request() }
@@ -268,6 +283,9 @@ Item {
       root.containers = data.containers || []
       root.projects = data.projects || []
       root.loaded = true
+      // The readings' stream stopped on its own while it is wanted: once
+      // more, on this read rather than on a timer of its own.
+      if (statsProc.wanted && !statsProc.running) statsProc.running = true
       root.pickWanted()
       // Nothing chosen yet, or the chosen one is gone: the first in the list.
       if (root.section === "container" && !root.current) {
@@ -281,6 +299,60 @@ Item {
     id: imagesProc
     command: ["karchy-containers", "images"]
     onResult: function(text) { root.images = Model.parse(text, []) }
+  }
+
+  Query {
+    id: volumesProc
+    command: ["karchy-containers", "volumes"]
+    onFailed: function(code, reason) {
+      root.volumesError = reason || "The volumes couldn't be read."
+    }
+    onResult: function(text) {
+      var data = Model.parse(text, null)
+      if (!Array.isArray(data)) return
+      root.volumes = data
+      root.volumesError = ""
+      root.volumesLoaded = true
+    }
+  }
+
+  // CPU and memory: the engine streams a reading of every running container
+  // every couple of seconds while this runs. Wanted only while the window is
+  // open and a container runs; the readings are applied in batches.
+  Process {
+    id: statsProc
+    readonly property bool wanted: root.opened && !root.noEngine && root.engineError === "" && root.runningCount > 0
+    property var pending: ({})
+    command: ["karchy-containers", "stats"]
+    onWantedChanged: {
+      running = wanted
+      if (!wanted) { root.stats = ({}); root.statsError = "" }
+    }
+    onRunningChanged: if (running) root.statsError = ""
+    stdout: SplitParser {
+      onRead: function(line) {
+        var s = Model.parseStats(line)
+        if (!s) return
+        statsProc.pending[s.id] = s
+        if (!statsSettle.running) statsSettle.start()
+      }
+    }
+    stderr: StdioCollector { id: statsErr; waitForEnd: true }
+    // Stopped on its own: no figures rather than old ones, until the next
+    // read of the list starts it again.
+    onExited: function(code) {
+      if (!statsProc.wanted) return
+      root.statsError = statsErr.text.trim() || "The engine stopped sending figures."
+      root.stats = ({})
+    }
+  }
+  Timer {
+    id: statsSettle
+    interval: 200
+    onTriggered: {
+      root.stats = Object.assign({}, root.stats, statsProc.pending)
+      statsProc.pending = {}
+    }
   }
 
   Query {
@@ -300,7 +372,12 @@ Item {
       stderr: StdioCollector { id: actionErr; waitForEnd: true }
       onExited: function(code) {
         root.setBusy(action.key, "")
-        if (code !== 0) {
+        // 5: karchy-containers' own sentence says it all (a container with
+        // no shell).
+        if (code === 5) {
+          root.errorText = actionErr.text.trim()
+          root.errorDetails = ""
+        } else if (code !== 0) {
           root.errorText = "Couldn't " + action.label + "."
           root.errorDetails = actionErr.text.trim()
         }
@@ -494,6 +571,7 @@ Item {
                     busyText: root.busy[modelData.id] || ""
                     showOpen: false
                     brief: true
+                    usage: Model.isRunning(modelData) ? (root.stats[modelData.id] || null) : null
                     current: root.section === "container" && root.selectedId === modelData.id
                     hasCursor: pointerOver || (containerList.activeFocus && current)
                     foreground: Commons.Color.foreground
@@ -542,6 +620,16 @@ Item {
             selected: root.section === "images"
             onClicked: root.section = "images"
           }
+          Button {
+            Layout.fillWidth: true
+            visible: !root.noEngine
+            focusable: true
+            leftAlign: true
+            iconText: Icons.glyph("containers.volume")
+            text: "Volumes" + (root.volumes.length > 0 ? "  " + root.volumes.length : "")
+            selected: root.section === "volumes"
+            onClicked: root.section = "volumes"
+          }
         }
       }
 
@@ -561,7 +649,8 @@ Item {
           return { value: "container:" + c.id, label: c.name, icon: Icons.glyph(Model.stateIcon(c.state)), detail: root.busy[c.id] || Model.statusWords(c, true) }
         }).concat([
           { value: "projects", label: "Compose projects", icon: Icons.glyph("containers.compose"), detail: root.projects.length > 0 ? String(root.projects.length) : "", separator: true },
-          { value: "images", label: "Images", icon: Icons.glyph("containers.image"), detail: root.images.length > 0 ? String(root.images.length) : "" }
+          { value: "images", label: "Images", icon: Icons.glyph("containers.image"), detail: root.images.length > 0 ? String(root.images.length) : "" },
+          { value: "volumes", label: "Volumes", icon: Icons.glyph("containers.volume"), detail: root.volumes.length > 0 ? String(root.volumes.length) : "" }
         ])
         onChanged: function(value) {
           if (value.indexOf("container:") === 0) root.select(Model.find(root.containers, value.slice(10)))
@@ -599,6 +688,7 @@ Item {
               : root.engineError !== "" ? engineErrorPage
               : root.section === "projects" ? projectsPage
               : root.section === "images" ? imagesPage
+              : root.section === "volumes" ? volumesPage
               : root.current ? containerPage
               : emptyPage
           }
@@ -679,6 +769,9 @@ Item {
       readonly property bool running: Model.isRunning(c)
       readonly property string busyText: root.busy[c.id] || ""
       readonly property string role: Model.statusRole(c)
+      // The newest CPU and memory reading, and what to say before one.
+      readonly property var usage: root.stats[c.id] || null
+      readonly property string usageState: root.statsError !== "" ? "Not available" : "Reading…"
 
       PageHeader {
         iconName: Model.stateIcon(page.c.state)
@@ -690,6 +783,17 @@ Item {
           : page.role === "success" ? Commons.Color.status.success
           : page.role === "warning" ? Commons.Color.status.warning : Commons.Color.textSecondary
 
+        Button {
+          visible: page.running
+          focusable: true
+          text: "Open shell"
+          tooltipText: "Opens bash, or sh, inside the container in a terminal"
+          iconText: Icons.glyph("app.terminal")
+          bordered: true
+          busy: page.busyText === Model.busyLabel(["shell"])
+          enabled: page.busyText === "" || busy
+          onClicked: root.act(page.c.id, ["shell", page.c.name], "open a shell in " + page.c.name)
+        }
         Button {
           visible: page.running
           focusable: true
@@ -719,6 +823,10 @@ Item {
           Layout.fillWidth: true
           rows: [{ label: "Image", value: Model.shortImage(page.c.image) }]
             .concat(page.c.project ? [{ label: "Compose project", value: page.c.project + (page.c.service ? " · " + page.c.service : "") }] : [])
+            .concat(page.running ? [
+              { label: "CPU", value: page.usage ? Model.cpuText(page.usage.cpu) : page.usageState },
+              { label: "Memory", value: page.usage ? Model.bytesText(page.usage.memory) : page.usageState }
+            ] : [])
             .concat([
               { label: "Created", value: Model.ago(page.c.created, root.now) },
               { label: "ID", value: String(page.c.id || "").slice(0, 12) }
@@ -971,6 +1079,64 @@ Item {
           onTriggered: root.confirm(
             "Remove all stopped containers, unused networks and dangling images? Volumes and tagged images are kept.",
             "Prune", "prune", ["prune"], "prune")
+        }
+      }
+    }
+  }
+
+  Component {
+    id: volumesPage
+    ColumnLayout {
+      spacing: Style.spacing.xxl
+
+      PageHeader {
+        iconName: "containers.volume"
+        title: "Volumes"
+      }
+
+      Messages {}
+
+      EmptyState {
+        visible: root.volumesError === "" && root.volumes.length === 0
+        centered: true
+        Layout.fillWidth: true
+        iconName: "containers.volume"
+        busy: !root.volumesLoaded
+        title: root.volumesLoaded ? "No volumes yet" : "Reading volumes"
+        body: root.volumesLoaded ? "Volumes made with -v name:/path show here." : ""
+      }
+
+      EmptyState {
+        visible: root.volumesError !== ""
+        centered: true
+        Layout.fillWidth: true
+        iconName: "containers.volume"
+        title: "Couldn't read the volumes"
+        body: root.volumesError
+        actionText: "Try again"
+        onAction: volumesProc.request()
+      }
+
+      Repeater {
+        model: root.volumesError === "" ? root.volumes : []
+        delegate: Card {
+          id: volumeCard
+          required property var modelData
+          readonly property string key: "volume:" + modelData.name
+          readonly property string busyAction: root.busy[key] || ""
+          readonly property bool used: (modelData.containers || []).length > 0
+          title: Model.volumeName(modelData.name)
+          subtitle: busyAction !== "" ? busyAction : Model.volumeLine(modelData)
+          trailing: Button {
+            focusable: true
+            variant: "destructive"
+            text: "Remove…"
+            tooltipText: volumeCard.used ? "In use: remove its containers first" : ""
+            busy: volumeCard.busyAction !== ""
+            enabled: !volumeCard.used || busy
+            onClicked: root.confirm("Remove the volume " + Model.volumeName(volumeCard.modelData.name) + " and the data in it?", "Remove",
+              volumeCard.key, ["remove-volume", volumeCard.modelData.name], "remove the volume")
+          }
         }
       }
     }

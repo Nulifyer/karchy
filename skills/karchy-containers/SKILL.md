@@ -12,7 +12,7 @@ Containers is karchy's window for containers, images and Compose projects, with 
 Follow the change rules in the `karchy` skill. Starting, stopping and restarting a container and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first:
 
 - Pruning: `karchy containers prune` runs `system prune --force` with no question.
-- Removing containers, images or volumes the user did not ask about.
+- Removing containers, images or volumes the user did not ask about. A removed volume's data is gone.
 - Installing or removing an engine, or the app. Which engine to use is the user's choice.
 
 ## Find the engine first
@@ -58,10 +58,14 @@ Removing the app leaves the engine, its containers, images and volumes alone. It
 karchy containers list              # every container and Compose project, as JSON
 karchy containers summary           # running containers only
 karchy containers images
+karchy containers volumes           # each volume: size in bytes (null when unknown), the containers using it
+karchy containers stats             # CPU and memory of running containers, one JSON line per reading; does not return
 karchy containers logs <container> [lines]
 karchy containers start|stop|restart|remove <container>
 karchy containers compose up|down|restart <project>
 karchy containers forget <project>
+karchy containers remove-volume <volume>
+karchy containers shell <container> # bash, else sh, in a terminal; exit 5 when the container has neither
 karchy containers open [container]  # the Containers window
 ```
 
@@ -69,10 +73,11 @@ karchy containers open [container]  # the Containers window
 - Compose projects are found from the labels Compose puts on containers. Their folder and files are remembered in `~/.local/state/karchy/containers/projects.json`, so `compose up <project>` works after `down`. `forget` drops a project from that file and does nothing to containers.
 - `compose up` fails with "compose file … is gone" when the remembered file no longer exists. Start the project from its folder instead.
 - A failed action also sends a desktop notification with the last lines of the error.
-- `follow` and `open` need the desktop session. `watch` streams events and does not return.
+- `follow`, `shell` and `open` need the desktop session. `watch` and `stats` stream and do not return; stop them when done. In `stats`, `cpu` is a percentage of one core (above 100 when a container uses more), `memory` and `limit` are bytes.
+- `remove-volume` fails while any container, stopped ones too, uses the volume. `volumes` lists who uses each.
 
 ## Panel and window
 
-The bar shows a Containers icon with a count only while containers run. Its panel lists up to six running containers with a run switch and an "Open <port>" action. The window (`karchy containers open`, or Containers in the app launcher) has stopped containers, Compose projects, images, logs, remove and prune. Both follow container events, so no refresh is needed after a command.
+The bar shows a Containers icon with a count only while containers run. Its panel lists up to six running containers with a run switch and an "Open <port>" action. The window (`karchy containers open`, or Containers in the app launcher) has stopped containers, Compose projects, images, volumes, logs, remove and prune. Each running container shows its CPU and memory; the window runs `karchy containers stats` for that only while it is open and a container runs. A running container's page has Open shell. Both follow container and volume events, so no refresh is needed after a command.
 
 If the icon does not appear after an engine was installed outside Quick install, run `karchy-shell -q karchy.containers refresh`.
