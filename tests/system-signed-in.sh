@@ -156,4 +156,29 @@ check "…anyway goes on" $'prompt: Pad is still open\nrow: Sign out anyway\tWor
   "$(execute $'Sign out anyway\tWork you haven\'t saved is lost' "[$pad]" logout)"
 # Restart, not Shut down: shutting down goes through systemd-inhibit, which a CI runner has no logind for.
 check "two apps, the class where no entry names it" "prompt: Pad and term are still open" "$(execute "" "[$pad,$other]" reboot | head -n 1)"
+
+# --- now anyway (--anyway): the password before any window closes ---
+# pkcheck stands in for polkit: $PK 0 is the password given, 1 the prompt
+# closed. The command runs in the process that pkcheck was asked about.
+cat >"$stubs/pkcheck" <<'STUB'
+#!/bin/bash
+echo "pkcheck $2 own=$(( $4 == PPID ? 1 : 0 ))" >>"$LOG"
+exit "${PK:-0}"
+STUB
+chmod +x "$stubs/pkcheck"
+anyway() {
+  : >"$LOG"
+  PK=$1 ANSWER=$2 CLIENTS=$3 "$root/bin/karchy-system" reboot --anyway >/dev/null 2>&1
+  echo "exit $?" >>"$LOG"
+  grep -v '^karchy-osd\|^karchy-state' "$LOG" | sed 's/ --wait$//'
+}
+check "anyway: the password, then the windows, then the restart" \
+  $'pkcheck org.freedesktop.login1.reboot-ignore-inhibit own=1\nkarchy-hyprland-window-close-all\nsystemctl reboot --no-wall --check-inhibitors=no\nexit 0' \
+  "$(anyway 0 "" "[]")"
+check "anyway, the password prompt closed: no window closes" \
+  $'pkcheck org.freedesktop.login1.reboot-ignore-inhibit own=1\nexit 0' \
+  "$(anyway 1 "" "[$pad]")"
+check "anyway, an app kept its window: Cancel stops the restart" \
+  $'pkcheck org.freedesktop.login1.reboot-ignore-inhibit own=1\nkarchy-hyprland-window-close-all\nprompt: Pad is still open\nrow: Restart anyway\tWork you haven\'t saved is lost\nrow: Cancel\tGo back to save your work\nexit 0' \
+  "$(anyway 0 "" "[$pad]")"
 exit "$fails"

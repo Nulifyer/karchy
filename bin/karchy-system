@@ -9,8 +9,8 @@
 # install is changing packages (karchy-system-installing), stopping it can
 # leave apps or the system broken, so it asks first (D-194), as Windows warns
 # while updates install: do it when the install is done (the default), do it
-# now anyway, or don't. Now anyway asks for the administrator's password,
-# because logind refuses to restart, shut down or sleep past an install's
+# now anyway, or don't. Now anyway asks for the administrator's password
+# before any window closes, because logind refuses to restart, shut down or sleep past an install's
 # block inhibitor without it; signing out has no inhibitor, so it doesn't.
 # A restart or shut down waiting for an install is a user unit
 # (karchy-power-pending.service), with a notification to call it off.
@@ -86,29 +86,63 @@ exit_session() {
     "${command[@]}"
     return
   fi
-  # Now anyway: logind asks for the password first, so a password prompt
-  # closed changes nothing; windows close as the session ends.
   if [[ $anyway == "true" && $action != "logout" ]]; then
-    karchy-state clear re*-required
-    "${command[@]}" || return
-    karchy-osd -i "$action" -m "$message" -d 5000
+    anyway_session
     return
   fi
-  # Every window is asked to close, and the session ends as soon as the apps
-  # exit. An app that keeps a window open after that (one asking to save, or
-  # not answering) stops it, as Windows does: it names the apps, with
-  # "… anyway" or Cancel, and Cancel leaves them open to save the work.
-  timeout 2s karchy-hyprland-window-close-all --wait
-  local open
-  open=$(open_apps)
-  if [[ -n $open && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-    still_open "$open" || return 130
-  fi
+  close_windows || return 130
   karchy-osd -i "$action" -m "$message" -d 5000
   if [[ $action != "logout" ]]; then
     karchy-state clear re*-required
   fi
   "${command[@]}"
+}
+
+# Every window is asked to close, and the session ends as soon as the apps
+# exit. An app that keeps a window open after that (one asking to save, or
+# not answering) stops it, as Windows does: it names the apps, with
+# "… anyway" or Cancel, and Cancel leaves them open to save the work. Fails
+# for Cancel.
+close_windows() {
+  timeout 2s karchy-hyprland-window-close-all --wait
+  local open
+  open=$(open_apps)
+  if [[ -n $open && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+    still_open "$open" || return 1
+  fi
+}
+
+# Now anyway: past the install's inhibitor, which logind allows after the
+# administrator's password. The password comes first, so a prompt closed
+# changes nothing; then the windows close as for any restart, with the same
+# question about apps still open. polkit keeps the password for the process
+# that gave it, so that process becomes the command (exec keeps its pid).
+anyway_session() {
+  local polkit_action=org.freedesktop.login1.reboot-ignore-inhibit answer=""
+  [[ $action == "shutdown" ]] && polkit_action=org.freedesktop.login1.power-off-ignore-inhibit
+  coproc allowed {
+    pkcheck --action-id "$polkit_action" --process "$BASHPID" --allow-user-interaction >/dev/null 2>&1 || exit 1
+    echo allowed
+    read -r go
+    [[ $go == "go" ]] && exec "${command[@]}"
+    exit 130
+  }
+  # shellcheck disable=SC2154 # coproc sets allowed_PID
+  local to=${allowed[1]} pid=$allowed_PID
+  read -r answer <&"${allowed[0]}"
+  if [[ $answer != "allowed" ]]; then
+    wait "$pid"
+    return 1
+  fi
+  if ! close_windows; then
+    echo stop >&"$to"
+    wait "$pid"
+    return 130
+  fi
+  karchy-state clear re*-required
+  karchy-osd -i "$action" -m "$message" -d 5000
+  echo go >&"$to"
+  wait "$pid"
 }
 
 # The apps that still have a window, one name a line: the name their desktop
