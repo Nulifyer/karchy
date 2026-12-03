@@ -90,8 +90,13 @@ Item {
       || (code >= 0x2190 && code <= 0x2bff)
   }
 
+  // A dimmed item (an indicator that is off) is still read: 0.45 of its
+  // color, or what 3:1 on the bar takes where that is more.
+  readonly property real dimmedOpacity: Commons.Color.alphaForContrast(foreground,
+    bar ? bar.background : Commons.Color.bar.background, Commons.Color.graphicContrast, 0.45)
+
   visible: hasVisualContent || keepSpace
-  opacity: !hasVisualContent || concealed ? 0 : (dimmed ? 0.45 : 1)
+  opacity: !hasVisualContent || concealed ? 0 : (dimmed ? dimmedOpacity : 1)
   implicitWidth: fixedWidth > 0 ? fixedWidth
     : (vertical ? barSize : (iconLabel ? Style.bar.iconSlot : Math.max(12, label.implicitWidth + scaledHorizontalMargin * 2)))
   implicitHeight: fixedHeight > 0 ? fixedHeight

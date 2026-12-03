@@ -25,7 +25,7 @@ BarIconButton {
   }
 
   function syncIndicatorOpacity() {
-    root.opacity = !belongsInBlock ? 0 : (effectiveActive ? 1 : (inactiveRevealed ? 0.45 : 0))
+    root.opacity = !belongsInBlock ? 0 : (effectiveActive ? 1 : (inactiveRevealed ? root.dimmedOpacity : 0))
   }
 
   Component.onCompleted: syncIndicatorOpacity()
@@ -34,6 +34,7 @@ BarIconButton {
   onBarChanged: syncIndicatorOpacity()
   onBelongsInBlockChanged: syncIndicatorOpacity()
   onInactiveRevealedChanged: syncIndicatorOpacity()
+  onDimmedOpacityChanged: syncIndicatorOpacity()
   onIndicatorBlockChanged: syncIndicatorOpacity()
 
   visible: belongsInBlock && (text !== "" || keepSpace)
