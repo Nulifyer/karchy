@@ -522,8 +522,11 @@ eject() {
   [[ $(lsblk -dno TYPE "$disk") == disk ]] || fail "$disk is not a whole disk."
   # Deepest first: a filesystem before the encrypted volume it is in, which
   # is locked through its partition (the parent in lsblk's tree; lsblk's
-  # PKNAME is empty for an opened volume udisks unlocked).
-  while IFS=$'\t' read -r path type parent mounts; do
+  # PKNAME is empty for an opened volume udisks unlocked). The fields are
+  # split at a unit separator, not a tab: tabs are whitespace to read, and
+  # the disk's own empty parent would shift its mount point into `parent`,
+  # so a stick with no partition table was never unmounted.
+  while IFS=$'\x1f' read -r path type parent mounts; do
     if [[ -n $mounts ]]; then
       udisks unmount -b "$path" || fail "$(lsblk -dno LABEL "$path" | grep . || echo "$path") is in use, so the disk was not ejected. Close what has it open and try again."
     fi
@@ -534,7 +537,7 @@ eject() {
     jq -r 'def rows(parent): . as $n
         | ((($n.children // []) | map(rows($n.path)) | add) // [])
           + [[$n.path, $n.type, parent, (($n.mountpoints // []) | map(select(. != null)) | join(","))]];
-      .blockdevices[0] | rows("") | .[] | @tsv')
+      .blockdevices[0] | rows("") | .[] | join("\u001f")')
   udisks power-off -b "$disk"
 }
 
