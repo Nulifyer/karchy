@@ -7,6 +7,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "SearchModel.js" as SearchModel
 
 // karchy Settings window (D-27). A normal application window: a tile on a
 // tiling workspace, floating at the size it gives itself on a floating one
@@ -28,6 +29,11 @@ import qs.Ui
 // list, an (i) tip, a question), then clears a search, asks before throwing
 // away text typed into a form, and only then closes the window. The focused
 // control shows the FocusRing and is scrolled into view.
+//
+// Find a setting (D-254): a search box at the top of the page list finds
+// single settings, not only pages (SettingsSearch, SearchIndex.json). Ctrl+F
+// goes to it. Choosing a result opens its page with the row in view, marked
+// for a moment, and the keyboard on its control.
 //
 // Narrow (a tile beside other windows, under Style.spacing.windowNarrow): the
 // section list goes behind the menu button of a SidebarSwitcher, with the
@@ -57,6 +63,8 @@ Item {
   readonly property bool actionRunning: busyPages > 0
   onSectionChanged: {
     root.textFields = []
+    root.landedFocus = null
+    root.focusWhenEnabled = null
     if (root.hasSection(root.section)) lastPageFile.setText(root.section + "\n")
     if (!root.target || root.target.section !== root.section) root.target = ({})
     // A question belongs to the page that asked it: leaving the page counts
@@ -114,6 +122,11 @@ Item {
   ]
   readonly property var sections: allSections.filter(function(entry) { return entry.visible !== false })
   function hasSection(id) { return root.sections.some(function(entry) { return entry.id === id }) }
+  function pageIcon(id) {
+    for (var i = 0; i < root.allSections.length; i++)
+      if (root.allSections[i].id === id) return root.allSections[i].iconName
+    return "settings"
+  }
   // The open page left the list (the Bluetooth adapter was taken out).
   onSectionsChanged: if (!root.hasSection(root.section)) root.section = root.sections[0].id
 
@@ -148,8 +161,13 @@ Item {
     // A page this machine doesn't list (Bluetooth without an adapter) opens
     // all the same and says why it is empty, with no row selected for it.
     var known = root.allSections.some(function(entry) { return entry.id === wanted })
+    // `karchy settings <page> <setting>`: an item that names a row of the
+    // search index opens the page at that row.
+    var setting = known && payload.item ? SearchModel.byId(root.searchIndex, wanted, String(payload.item)) : null
+    if (setting) payload = { section: wanted, setting: setting.id }
     root.section = known ? wanted : root.lastPage()
     root.target = known && payload ? payload : {}
+    if (setting) root.landOn(setting)
     if (root.page && "target" in root.page) root.page.target = root.target
     // Already open: move the keyboard to the section asked for (or let the
     // section put it on the item it was opened at).
@@ -166,6 +184,9 @@ Item {
     if (confirmDialog.opened) confirmDialog.canceled()
     root.opened = false
     root.textFields = []
+    root.query = ""
+    root.landing = null
+    root.hardwareRead = false
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
 
@@ -278,7 +299,184 @@ Item {
   // Opened at one thing in the section: the section moves the keyboard there.
   function targetsItem() {
     var t = root.target || {}
-    return !!(t.item || t.connection || t.device || t.anchor)
+    return !!(t.item || t.connection || t.device || t.anchor || t.setting)
+  }
+
+  // ---------- Find a setting ----------
+  // The index (SearchIndex.json, read through SearchModel), the words typed,
+  // and what they find on this computer.
+  FileView {
+    id: indexFile
+    path: Qt.resolvedUrl("SearchIndex.json").toString().replace(/^file:\/\//, "")
+    blockLoading: true
+    printErrors: false
+  }
+  readonly property var searchIndex: SearchModel.parse(indexFile.text())
+  property string query: ""
+  readonly property var results: root.query.trim() === "" ? [] : SearchModel.search(root.searchIndex, root.query, root.sections, root.hardware)
+  readonly property var nearest: root.query.trim() === "" || root.results.length > 0 ? [] : SearchModel.nearest(root.searchIndex, root.query, root.sections, root.hardware)
+
+  // What decides whether a row shows here (a battery, a touchpad), read once
+  // a window's search is first used; a display's brightness is asked of the
+  // displays, as the Displays page does. Until it is known those rows aren't
+  // found.
+  property var hardwareProbe: ({})
+  property bool hardwareRead: false
+  readonly property var hardware: {
+    var hw = Object.assign({}, root.hardwareProbe)
+    var monitors = Hyprland.monitors.values
+    var any = false
+    for (var i = 0; i < monitors.length; i++) {
+      var channel = DisplayBrightness.of(monitors[i].name)
+      if (channel && channel.available) any = true
+    }
+    hw.displayBrightness = any
+    return hw
+  }
+  onQueryChanged: {
+    if (root.query.trim() === "" || root.hardwareRead) return
+    root.hardwareRead = true
+    hardwareProc.running = true
+    var monitors = Hyprland.monitors.values
+    for (var i = 0; i < monitors.length; i++) {
+      var channel = DisplayBrightness.of(monitors[i].name)
+      if (channel && !channel.known) channel.read()
+    }
+  }
+  Process {
+    id: hardwareProc
+    command: ["karchy-settings-search", "--hardware"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: { try { root.hardwareProbe = JSON.parse(text) } catch (e) {} }
+    }
+  }
+
+  // Search the menu for the words (nothing in Settings matches): it also
+  // finds apps and actions, and offers Quick install.
+  function searchMenu() {
+    var words = root.query.trim()
+    root.query = ""
+    Quickshell.execDetached(["karchy-shell", "shell", "summon", "karchy.menu", JSON.stringify({ filter: words })])
+  }
+
+  // Open a result: its page, with its row in view, marked a moment, and the
+  // keyboard on its control (`reason`: Mouse leaves the keyboard where the
+  // pointer put it, on the page).
+  function openSetting(entry, reason) {
+    root.query = ""
+    if (switcher.popupOpen) switcher.finish()
+    root.section = entry.page
+    root.target = { section: entry.page, setting: entry.id }
+    root.landOn(entry)
+  }
+
+  // The row being looked for on the page that opened. A page fills in as its
+  // status arrives, so it is looked for again as the page grows, for a few
+  // seconds; then the page is left at its top.
+  property var landing: null
+  property Item landedFocus: null
+  property Item focusWhenEnabled: null
+  Connections {
+    target: root.focusWhenEnabled
+    function onActiveFocusOnTabChanged() {
+      var row = root.focusWhenEnabled
+      if (!row || !row.activeFocusOnTab) return
+      root.focusWhenEnabled = null
+      if (root.navHasKeyboard() || switcher.hasKeyboard) { row.forceActiveFocus(Qt.TabFocusReason); root.landedFocus = row }
+    }
+  }
+  function landOn(entry) {
+    root.landing = entry
+    landingTimeout.restart()
+    Qt.callLater(root.tryLanding)
+  }
+  Timer {
+    id: landingTimeout
+    interval: 3000
+    onTriggered: {
+      if (!root.landing) return
+      root.landing = null
+      root.focusSection(root.currentSectionIndex())
+    }
+  }
+  Connections {
+    target: root.page
+    function onImplicitHeightChanged() { if (root.landing) Qt.callLater(root.tryLanding) }
+  }
+  function tryLanding() {
+    var entry = root.landing
+    if (!entry || !root.page || root.section !== entry.page) return
+    var row = root.findRow(root.page, entry)
+    if (!row) return
+    root.landing = null
+    landingTimeout.stop()
+    // The control that sets it: the switch of a switch row, else the next
+    // control in Tab order when it is on the same line.
+    var control = null
+    if (typeof row.focusSwitch === "function") { row.focusSwitch(); root.landedFocus = frame.Window.activeFocusItem }
+    // The row is the control (a button named for the setting). One that
+    // waits for the page's status gets the keyboard once it can take it,
+    // unless the person has moved on from the page list meanwhile.
+    else if (row.focusable === true) {
+      if (row.activeFocusOnTab) { row.forceActiveFocus(Qt.TabFocusReason); root.landedFocus = row }
+      else { root.focusSection(root.currentSectionIndex()); root.focusWhenEnabled = row }
+    }
+    else {
+      // Past an (i), which only explains the row.
+      var next = row.nextItemInFocusChain(true)
+      for (var skip = 0; next && next !== row && typeof next.subject === "string" && skip < 3; skip++)
+        next = next.nextItemInFocusChain(true)
+      // The row's own: inside it (a heading's action), or inside what comes
+      // right after it in its layout (a label's control). A row that only
+      // shows a value has none, and the keyboard stays on the page list.
+      var owner = root.nextShown(row)
+      if (next && next !== row && (root.isInside(next, row) || (owner && root.isInside(next, owner)))) control = next
+      if (control) control.forceActiveFocus(Qt.TabFocusReason)
+      else root.focusSection(root.currentSectionIndex())
+      root.landedFocus = control
+    }
+    root.revealItem(row)
+    rowMark.show(row)
+  }
+  function isInside(item, ancestor) {
+    for (var p = item; p; p = p.parent) if (p === ancestor) return true
+    return false
+  }
+  // The next shown item beside `item` in its parent.
+  function nextShown(item) {
+    var kids = item.parent ? item.parent.children : []
+    var after = false
+    for (var i = 0; i < kids.length; i++) {
+      if (kids[i] === item) { after = true; continue }
+      if (after && kids[i].visible) return kids[i]
+    }
+    return null
+  }
+  // The row's item on the page: the first shown item whose name is the
+  // entry's label (a switch row's label, a section's title, a text), after
+  // its heading when it has one.
+  function nameOf(item) {
+    if (typeof item.title === "string" && item.title !== "") return item.title
+    if (typeof item.label === "string" && item.label !== "") return item.label
+    if (typeof item.text === "string" && item.text !== "" && item.cursorPosition === undefined) return item.text
+    return ""
+  }
+  function findRow(page, entry) {
+    var underFound = entry.under === ""
+    function walk(item) {
+      if (!item || !item.visible) return null
+      var name = root.nameOf(item)
+      if (!underFound && name === entry.under) underFound = true
+      else if (underFound && name === entry.label) return item
+      var kids = item.children
+      for (var i = 0; i < kids.length; i++) {
+        var hit = walk(kids[i])
+        if (hit) return hit
+      }
+      return null
+    }
+    return walk(page)
   }
 
   // The keyboard on the page list: the open page's row, or the menu button
@@ -330,6 +528,15 @@ Item {
       case "sound": return "SoundSection.qml"
       default: return "NetworkSection.qml"
     }
+  }
+
+  // Bring a row into view: a third of the way down when it was out of sight.
+  function revealItem(item) {
+    var margin = Style.spacing.lg
+    var top = item.mapToItem(content.contentItem, 0, 0).y
+    var maxY = Math.max(0, content.contentHeight - content.height)
+    if (top - margin < content.contentY || top + item.height + margin > content.contentY + content.height)
+      content.contentY = Math.max(0, Math.min(maxY, top - content.height / 3))
   }
 
   // Keep the focused control on screen as Tab walks down a long page.
@@ -385,6 +592,14 @@ Item {
       // Start on the open section's entry, so Tab and Escape work at once.
       if (visible && !root.targetsItem()) Qt.callLater(function() { root.focusSection(root.currentSectionIndex()) })
     }
+    // Find a setting: the box above the page list, or in the narrow window
+    // the navigation pane opened at its box.
+    Shortcut {
+      sequence: "Ctrl+F"
+      enabled: root.opened && !confirmDialog.opened
+      onActivated: root.narrow ? switcher.openSearch() : sidebarSearch.takeFocus()
+    }
+
     GridLayout {
       id: frame
       anchors.fill: parent
@@ -441,12 +656,21 @@ Item {
             Layout.bottomMargin: Style.spacing.lg
           }
 
+          SettingsSearch {
+            id: sidebarSearch
+            settings: root
+            Layout.fillWidth: true
+            Layout.fillHeight: searching
+            Layout.bottomMargin: searching ? 0 : Style.spacing.md
+          }
+
           // The pages. In a window too low for all of them (its own size
           // is, with every page listed) the list scrolls, with a scrollbar
           // in the sidebar's padding to say so, and the row the keyboard is
           // on is brought into view.
           Flickable {
             id: navList
+            visible: !sidebarSearch.searching
             WheelScroll {}
             Layout.fillWidth: true
             Layout.fillHeight: true
@@ -458,6 +682,7 @@ Item {
             // sidebar's layout would place a bar made its own child.)
             ScrollBar.vertical: ListScrollBar {
               parent: sidebar
+              visible: navList.visible
               x: sidebar.width - Math.round((Style.spacing.panelPadding + width) / 2)
               y: Style.spacing.panelPadding + navList.y
               height: navList.height
@@ -543,6 +768,21 @@ Item {
           }
         })
         onChanged: function(value) { root.section = value }
+        searching: narrowSearch.searching
+        // After a search result: the row's control, which the landing
+        // focused (or will, once the page has it).
+        focusPage: function(reason) {
+          if (root.landing) return true
+          if (!root.landedFocus) return false
+          root.landedFocus.forceActiveFocus(Qt.TabFocusReason)
+          root.landedFocus = null
+          return true
+        }
+        search: SettingsSearch {
+          id: narrowSearch
+          anchors.fill: parent
+          settings: root
+        }
       }
 
       // Section content. The page's padding at the top and bottom is the
@@ -565,6 +805,39 @@ Item {
         readonly property real pageHeight: root.shownLoader ? root.shownLoader.implicitHeight : 0
         contentHeight: pageHeight > height ? pageHeight + endRoom : pageHeight
         boundsBehavior: Flickable.StopAtBounds
+
+        // The row a search result opened, marked a moment behind its text.
+        Rectangle {
+          id: rowMark
+          property Item row: null
+          function show(item) { row = item; markFade.restart() }
+          readonly property real pad: Style.spacing.sm
+          z: -1
+          visible: row !== null
+          x: (root.shownLoader ? root.shownLoader.x : 0) - pad
+          width: (root.shownLoader ? root.shownLoader.width : 0) + pad * 2
+          // The row's place in the page, summed up its parents so that any
+          // of them moving (the page filling in above it) moves the mark.
+          y: {
+            var at = 0
+            for (var p = row; p && p !== content.contentItem; p = p.parent) at += p.y
+            return at - pad
+          }
+          height: row ? row.height + pad * 2 : 0
+          radius: Style.radius.control
+          color: Style.selectedFillFor(Commons.Color.foreground, Commons.Color.accent)
+          SequentialAnimation {
+            id: markFade
+            PropertyAction { target: rowMark; property: "opacity"; value: 1 }
+            PauseAnimation { duration: 1600 }
+            NumberAnimation { target: rowMark; property: "opacity"; to: 0; duration: Style.duration(Style.motion.slow) }
+            PropertyAction { target: rowMark; property: "row"; value: null }
+          }
+        }
+        Connections {
+          target: root
+          function onSectionChanged() { rowMark.row = null }
+        }
 
         // One Loader per page; only the open one is shown.
         Repeater {

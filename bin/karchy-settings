@@ -2,16 +2,19 @@
 
 # karchy:summary=Open the karchy Settings window
 # karchy:args=[network|bluetooth|displays|sound|input|keybindings|appearance|fonts|notifications|apps|power|storage|datetime|users|security|ssh|about] [item]
-# karchy:examples=karchy settings | karchy settings displays | karchy settings sound | karchy settings network Home-5G
+# karchy:examples=karchy settings | karchy settings displays | karchy settings about rename-this-computer | karchy settings network Home-5G
 
 # `karchy settings <section>` runs this for every section, also where a
 # karchy-settings-<section> command exists (see bin/karchy). Those commands
 # read and save the settings for the window and run under their own names:
 # `karchy-settings-input status`.
 #
-# The item opens the section at one thing in it: for network, a saved network
-# (its name, SSID or UUID), a device (wlan0) or a part of the page (dns, vpn);
-# for notifications, an app as the notification service names it (app:signal).
+# The item opens the section at one thing in it: a setting, by the id
+# `karchy settings search <words>` prints (`karchy settings about
+# rename-this-computer`), with its row in view and marked; for network, also a
+# saved network (its name, SSID or UUID), a device (wlan0) or a part of the
+# page (dns, vpn); for notifications, an app as the notification service names
+# it (app:signal).
 #
 #   --sections   Print the section names, one per line
 

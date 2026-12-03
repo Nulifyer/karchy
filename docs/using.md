@@ -42,6 +42,8 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 
 Settings is one window. Open it from the menu, or type what you look for in the menu's search ("wifi", "monitor", "timezone").
 
+**Find a setting**, at the top of the page list (`Ctrl` + `F`), finds a single setting by its name or a word you'd use for it: "hostname" finds About › Rename this computer, "snapshot" finds Storage › Restore points. Choose one and its page opens with that row marked and the keyboard on it. A setting that needs something this computer doesn't have (a battery, a touchpad) isn't offered. When nothing matches, "Search apps and actions" opens the menu with the same words. From a terminal, `karchy settings search <words>` prints the matches and the command that opens each one.
+
 Its pages:
 
 - Network, Bluetooth, Displays, Sound, Input, Keybindings

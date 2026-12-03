@@ -32,6 +32,9 @@ Item {
       root.openDmenu(payload)
     } else {
       root.openRoute(payload.initialMenu || payload.menu || "root")
+      // Opened with words already typed (Settings' "Search apps and
+      // actions" when no setting matched).
+      if (typeof payload.filter === "string" && payload.filter.trim() !== "" && root.opened) root.setFilter(payload.filter)
     }
   }
 

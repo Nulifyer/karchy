@@ -1,0 +1,137 @@
+#!/bin/bash
+
+# karchy:summary=Find a setting: which Settings page has it, and the command that opens Settings there
+# karchy:args=<words> | --all | --hardware
+# karchy:examples=karchy settings search brightness | karchy settings search restore point | karchy settings search --all
+
+# The settings the Settings window's search and the menu's search find
+# (D-254), from /usr/share/karchy/shell/plugins/settings/SearchIndex.json.
+# Each line is "Page › Setting<TAB>karchy settings <page> <id>": the command
+# opens Settings on that page with the row in view.
+#
+#   <words>     The settings these words find, best first. Every word is
+#               found at the start of a word of the setting's name, its page,
+#               or what people also call it ("hostname", "snapshot"), as the
+#               window's search finds them. Exits 1 when nothing matches.
+#   --all       Every setting in the index, on this computer or not.
+#   --hardware  JSON: what decides whether a row shows on this computer
+#               (battery, backlight, keyboardBacklight, lid, hibernation,
+#               touchpad, powerProfiles, powerSaver, fingerprint, and
+#               displayBrightness: a backlight, or ddcutil for a monitor's
+#               level). Settings reads it when its search is first used, and
+#               asks the displays themselves for displayBrightness.
+#
+# A row that shows only on some computers (the battery's, the touchpad's) is
+# found only where it shows.
+
+set -euo pipefail
+
+KARCHY=${KARCHY_PATH:-/usr/share/karchy}
+INDEX="$KARCHY/shell/plugins/settings/SearchIndex.json"
+
+usage() {
+  echo "Usage: karchy-settings-search <words> | --all | --hardware" >&2
+  exit 1
+}
+
+is() { "$@" >/dev/null 2>&1 && echo true || echo false; }
+
+# The same checks Settings › Power, Input and Security use for their rows.
+has_battery() {
+  local out
+  out=$(busctl get-property org.freedesktop.UPower /org/freedesktop/UPower/devices/DisplayDevice \
+    org.freedesktop.UPower.Device Type PowerSupply IsPresent 2>/dev/null | tr '\n' ' ') || return 1
+  [[ $out == "u 2 b true b true " ]]
+}
+has_keyboard_backlight() {
+  local max
+  max=$(karchy-brightness-keyboard max 2>/dev/null) || return 1
+  [[ $max =~ ^[0-9]+$ ]] && (( max > 0 ))
+}
+has_touchpad() {
+  hyprctl devices -j 2>/dev/null | jq -e '[.mice[]? | select(.name | test("touchpad|trackpad"; "i"))] | length > 0' >/dev/null
+}
+has_fingerprint() {
+  karchy-hw-fingerprint || command -v fprintd-enroll
+}
+
+hardware() {
+  local profiles
+  profiles=$(karchy-powerprofiles-list 2>/dev/null) || profiles=""
+  jq -n -c \
+    --argjson battery "$(is has_battery)" \
+    --argjson backlight "$(is karchy-hw-display)" \
+    --argjson keyboardBacklight "$(is has_keyboard_backlight)" \
+    --argjson lid "$(is karchy-hw-laptop)" \
+    --argjson hibernation "$(is karchy-hibernation-available)" \
+    --argjson touchpad "$(is has_touchpad)" \
+    --argjson fingerprint "$(is has_fingerprint)" \
+    --argjson ddc "$(is command -v ddcutil)" \
+    --arg profiles "$profiles" '
+    ($profiles | split("\n") | map(select(. != ""))) as $p |
+    {battery: $battery, backlight: $backlight, keyboardBacklight: $keyboardBacklight, lid: $lid,
+     hibernation: $hibernation, touchpad: $touchpad, fingerprint: $fingerprint,
+     displayBrightness: ($backlight or $ddc),
+     powerProfiles: ($p | length > 0), powerSaver: ($p | index("power-saver") != null)}'
+}
+
+[[ -r $INDEX ]] || { echo "karchy-settings-search: $INDEX is missing." >&2; exit 1; }
+(( $# > 0 )) || usage
+
+# The page names, in the window's order: "id<TAB>Label" from Settings.qml.
+pages() {
+  sed -nE 's/.*\{ id: "([a-z]+)", label: "([^"]+)".*/\1\t\2/p' "$KARCHY/shell/plugins/settings/Settings.qml"
+}
+
+# The entries as JSON with each one's id, page name and whether it shows
+# here, in the index's order.
+entries() {
+  local shows=$1
+  jq -c --argjson pages "$(pages | jq -R -s -c 'split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add')" \
+    --argjson hw "$shows" '
+    def slug: ascii_downcase | gsub("&"; " and ") | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "");
+    to_entries[] | .key as $n | .value
+    | select(($pages[.page] // null) != null)
+    | {page, label, pageLabel: $pages[.page], under: (if (.under // "") == .label then "" else (.under // "") end),
+       id: (.id // (.label | slug)), words: (.words // []), order: $n,
+       when: (.when // [] | if type == "string" then [.] else . end)}
+    | select($hw == null or (.when | all(. as $w | $hw[$w] == true)))' "$INDEX"
+}
+
+print() {
+  jq -r '"\(.pageLabel) › \(.label)\tkarchy settings \(.page) \(.id)"'
+}
+
+case $1 in
+  --hardware) hardware ;;
+  --all) entries null | print ;;
+  -h | --help) usage ;;
+  -*) usage ;;
+  *)
+    query=$(printf '%s ' "$@" | tr '[:upper:]' '[:lower:]' | sed -E 's/[._-]+/ /g; s/^ +| +$//g')
+    # The window's rule (shell/plugins/settings/SearchModel.js matches and
+    # score), without the inside-a-word matches of three letters.
+    found=$(entries "$(hardware)" | jq -c -s --arg q "$query" '
+      def starts($text; $t): ($text | test("(^|[^\\p{L}\\p{N}])" + ($t | gsub("(?<c>[^a-z0-9 ])"; "\\\(.c)"))));
+      ($q | split(" ") | map(select(. != ""))) as $terms
+      | map(. as $e
+        | ($e.label | ascii_downcase) as $label
+        | (($e.pageLabel + " " + $e.under) | ascii_downcase) as $place
+        | ($e.words | map(ascii_downcase | gsub("[._-]+"; " "))) as $words
+        | select($terms | all(. as $t | starts($label; $t) or starts($place; $t)
+            or (($t | length) >= 2 and starts($words | join(" | "); $t))
+            or (($t | length) >= 3 and ($label | contains($t)))))
+        | . + {score: (
+            if ($label | rtrimstr("…")) == $q then 0
+            elif ($words | index($q)) != null then 5
+            elif ($label | startswith($q)) then 10
+            elif starts($label; $q) then 12
+            elif ($words | any(startswith($q))) then 20
+            elif starts($words | join(" | "); $q) then 22
+            elif starts($place; $q) then 30
+            else 40 end) * 1000 + $e.order})
+      | sort_by(.score)[]')
+    [[ -n $found ]] || { echo "No settings match \"$*\"." >&2; exit 1; }
+    print <<<"$found"
+    ;;
+esac

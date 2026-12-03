@@ -52,6 +52,12 @@ import qs.Commons as Commons
 // lights up that nobody went to.
 // `takeFocus()` puts the keyboard on the button, as a window does where it
 // would have started in its sidebar.
+//
+// `search` is the sidebar's search box for the pane, above the list (Settings'
+// "Find a setting"): an item that fills the slot it is given and has
+// `takeFocus()`. While `searching`, its results take the list's place.
+// `openSearch()` opens the pane with the keyboard in the box (Ctrl+F), and
+// `finish()` closes it after the window acted on a result, as a choice does.
 Rectangle {
   id: root
 
@@ -63,9 +69,12 @@ Rectangle {
   property string note: ""
   // A function of the window's own that puts the keyboard on the page after
   // a choice, given how it was made (a Qt focus reason: Tab for a key, Mouse
-  // for the pointer). Without one a key's choice goes to the Tab stop after
-  // the button, and the pointer's stays on the button.
+  // for the pointer); returning false leaves it to the default. Without one a
+  // key's choice goes to the Tab stop after the button, and the pointer's
+  // stays on the button.
   property var focusPage: null
+  property alias search: searchSlot.data
+  property bool searching: false
 
   readonly property bool popupOpen: pane.opened
   // The keyboard is on the button or in the pane: for a window that moves
@@ -80,6 +89,22 @@ Rectangle {
   function takeFocus() { menuButton.forceActiveFocus(Qt.TabFocusReason) }
   function open() { pane.open() }
   function close() { pane.close() }
+  property bool _toSearch: false
+  function openSearch() {
+    root._toSearch = true
+    if (pane.visible) root.focusSearch()
+    else pane.open()
+  }
+  function focusSearch() {
+    root._toSearch = false
+    var box = searchSlot.children.length > 0 ? searchSlot.children[0] : null
+    if (box && typeof box.takeFocus === "function") box.takeFocus()
+  }
+  function finish() {
+    root._chosen = true
+    root._reason = Qt.TabFocusReason
+    pane.close()
+  }
 
   function optionValue(o) { return (o && typeof o === "object") ? String(o.value) : String(o) }
   function optionLabel(o) { return (o && typeof o === "object") ? String(o.label) : String(o) }
@@ -103,7 +128,8 @@ Rectangle {
     root.changed(optionValue(options[index]))
   }
   function toPage() {
-    if (typeof root.focusPage === "function") { root.focusPage(root._reason); return }
+    // A window's own answer; false leaves it to the rule below.
+    if (typeof root.focusPage === "function" && root.focusPage(root._reason) !== false) return
     var next = root._reason === Qt.MouseFocusReason ? null : menuButton.nextItemInFocusChain(true)
     if (next && next !== menuButton) next.forceActiveFocus(root._reason)
     else menuButton.forceActiveFocus(root._reason)
@@ -227,9 +253,16 @@ Rectangle {
       root._reason = Qt.MouseFocusReason
       entryList.currentIndex = Math.max(0, root.indexOfValue(root.value))
       entryList.positionViewAtIndex(entryList.currentIndex, ListView.Contain)
-      entryList.focus = true
+      // Ctrl+F: the box has the keyboard from the start, so nothing typed
+      // during the slide is lost.
+      if (root._toSearch) root.focusSearch()
+      else entryList.focus = true
     }
-    onOpened: entryList.forceActiveFocus(Qt.TabFocusReason)
+    onOpened: {
+      var focused = root.Window.activeFocusItem
+      for (var p = focused; p; p = p.parent) if (p === searchSlot) return
+      entryList.forceActiveFocus(Qt.TabFocusReason)
+    }
     onClosed: {
       PopupGuard.closed()
       if (root._hidden) return
@@ -295,12 +328,27 @@ Rectangle {
         elide: Text.ElideRight
       }
 
-      ListView {
-        id: entryList
-        WheelScroll {}
+      // The window's search box, and its results while it has words.
+      Item {
+        id: searchSlot
+        visible: children.length > 0
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: paneStatus.visible ? paneStatus.bottom : closeButton.bottom
+        anchors.margins: Style.spacing.panelPadding
+        anchors.topMargin: Style.spacing.lg
+        height: !visible ? 0
+          : root.searching ? parent.height - y - Style.spacing.panelPadding
+          : children[0].implicitHeight
+      }
+
+      ListView {
+        id: entryList
+        visible: !root.searching
+        WheelScroll {}
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: searchSlot.visible ? searchSlot.bottom : paneStatus.visible ? paneStatus.bottom : closeButton.bottom
         anchors.bottom: parent.bottom
         anchors.margins: Style.spacing.panelPadding
         anchors.topMargin: Style.spacing.lg
