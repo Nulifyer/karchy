@@ -1,46 +1,53 @@
--- Halves on a floating workspace (D-165; docs/components.md, "Window
--- modes"). Loaded by karchy/hypr/bindings.lua.
+-- Halves and quarters on a floating workspace (D-165, D-277;
+-- docs/components.md, "Window modes"). Loaded by karchy/hypr/bindings.lua.
 --
--- Super+Left and Super+Right put the window on the left or right half of its
--- monitor, as on Windows. On a tiling workspace the same keys move the focus,
--- as they always have, so each key carries two actions and each acts on its
--- own kind of workspace.
+-- Super and the arrows put the window on a half or a quarter of its monitor,
+-- as on Windows. On a tiling workspace the same keys move the focus, so each
+-- key carries two actions and each acts on its own kind of workspace.
 --
---   - A window that is not on a half goes to the half the arrow points at.
+--   - A window that is not on a half goes to the half Super+Left or
+--     Super+Right points at. Super+Up maximizes it; Super+Down minimizes it.
 --   - A window on the left half, Super+Right: back to the place and size it
 --     had before (and the other way round). One more press snaps it right.
 --   - A window on the left half, Super+Left: to the right half of the monitor
 --     on the left, if there is one, and so on across the monitors.
---   - Super+Down gives a window on a half its earlier place and size back
---     before it minimizes anything (o.window_down, below). Super+Up maximizes
---     it (o.window_up), and Super+Down then brings it back to its half. On a
---     tiling workspace Super+Up and Super+Down move the focus instead.
---   - A maximized window goes straight to the half the arrow points at.
+--   - A window on the left half, Super+Up: the top-left quarter; Super+Down:
+--     the bottom-left quarter.
+--   - A window on the top-left quarter, Super+Up: maximized; Super+Down: back
+--     to the left half; Super+Right: the top-right quarter; Super+Left: the
+--     top-right quarter of the monitor on the left. The bottom quarters the
+--     same way down: Super+Up brings the half back, Super+Down minimizes.
+--   - A maximized window goes straight to the half Super+Left or Super+Right
+--     points at; Super+Down brings it back to where it was maximized from.
 --
 -- A half is the tile a tiling workspace would give one of two windows: the
--- same gaps to the screen edge, the bar and the other half.
+-- same gaps to the screen edge, the bar and the other half. A quarter is the
+-- half split in two the same way.
 --
--- Whether a window is on a half is read from where it is, never remembered,
--- so a window dragged or resized by hand is simply no longer on one. What is
--- remembered is the place and size from before the snap, in a tag on the
--- window: it goes with the window, and survives a config reload. Hyprland
--- tells the config nothing about a drag, so a window dragged off its half
--- keeps the half's size until Super+Down gives the earlier size back.
+-- Whether a window is on a half or a quarter is read from where it is, never
+-- remembered, so a window dragged or resized by hand is simply no longer on
+-- one. What is remembered is the place and size from before the snap, in a
+-- tag on the window: it goes with the window, and survives a config reload.
+-- Hyprland tells the config nothing about a drag, so a window dragged off its
+-- half keeps the half's size until Super+Down gives the earlier size back.
 --
 -- The bar docks while a window on its monitor is maximized and floats again
 -- afterwards, which moves the top of the usable area by the bar's margin. A
--- window on a half follows: it is fitted again a moment after a window
--- enters or leaves maximized (the end of this file).
+-- window on a half or a quarter follows: it is fitted again a moment after a
+-- window enters or leaves maximized (the end of this file).
 
 require("default.hypr.helpers")
 local workspace_modes = require("default.hypr.workspace-modes")
 
 local BEFORE = "karchy-before-snap-"
 local OPPOSITE = { l = "r", r = "l" }
+-- The halves and quarters: the side, then "t" or "b" for a quarter.
+local ZONES = { "l", "r", "lt", "lb", "rt", "rb" }
 -- A window may round the size it is given (a terminal, to whole cells).
 local CLOSE = 2
 -- How far the top of a half moves when the bar docks or floats: its margin
--- to the screen edge, with room to spare. The other three edges stay.
+-- to the screen edge, with room to spare. The middle of the screen, where
+-- quarters meet, moves half as far. The other edges stay.
 local BAR_SHIFT = 8
 -- The bar is the shell's surface and answers a maximize a moment later, and
 -- Hyprland has no event for the area it reserves. Milliseconds.
@@ -55,27 +62,35 @@ local function sides(key)
   return value
 end
 
--- The left or right half of a monitor, as the box of the window itself:
--- inside its border and below its titlebar, when it has karchy's.
-local function half(monitor, side, window)
+-- A half or quarter of a monitor, as the box of the window itself: inside its
+-- border and below its titlebar, when it has karchy's.
+local function zone_box(monitor, zone, window)
   local area = workspace_modes.work_area(monitor)
   if not area then
     return nil
   end
 
+  local side, part = zone:sub(1, 1), zone:sub(2, 2)
   local outer, inner = sides("general.gaps_out"), sides("general.gaps_in")
   local border = tonumber(hl.get_config("general.border_size")) or 0
   local titlebar = workspace_modes.titlebar_height(window)
   local middle = area.x + area.w // 2
+  local center = area.y + area.h // 2
 
   local from = side == "l" and area.x + outer.left or middle + inner.left
   local to = side == "l" and middle - inner.right or area.x + area.w - outer.right
+  local top, bottom = area.y + outer.top, area.y + area.h - outer.bottom
+  if part == "t" then
+    bottom = center - inner.bottom
+  elseif part == "b" then
+    top = center + inner.top
+  end
 
   return {
     x = from + border,
-    y = area.y + outer.top + titlebar + border,
+    y = top + titlebar + border,
     w = to - from - 2 * border,
-    h = area.h - outer.top - outer.bottom - titlebar - 2 * border,
+    h = bottom - top - titlebar - 2 * border,
   }
 end
 
@@ -83,29 +98,39 @@ local function close_to(a, b, slack)
   return math.abs(a - b) <= (slack or CLOSE)
 end
 
--- The size of a half, whichever way the bar stood when it was given.
-local function same_size(window, box)
-  return close_to(window.size.x, box.w) and close_to(window.size.y, box.h, BAR_SHIFT)
+-- The size of a half or a quarter, whichever way the bar stood when it was
+-- given.
+local function zone_sized(window)
+  for _, zone in ipairs({ "l", "lt", "lb" }) do
+    local box = zone_box(window.monitor, zone, window)
+    if box and close_to(window.size.x, box.w) and close_to(window.size.y, box.h, BAR_SHIFT) then
+      return true
+    end
+  end
+  return false
 end
 
+-- An app may round its size, never its place, and the middle of the screen
+-- moves by only a couple of pixels when the bar docks.
 local function exactly(window, box)
-  return close_to(window.at.x, box.x) and close_to(window.at.y, box.y)
+  return close_to(window.at.x, box.x, 0) and close_to(window.at.y, box.y, 0)
     and close_to(window.size.x, box.w) and close_to(window.size.y, box.h)
 end
 
--- "l" or "r" when the window is on that half of its monitor: its left, right
--- and bottom edges are the half's, and its top is where the bar leaves it or
--- left it. The half's box comes back too.
-local function side_of(window)
-  for _, side in ipairs({ "l", "r" }) do
-    local box = half(window.monitor, side, window)
+-- The half or quarter the window is on, and its box: its left and right
+-- edges are the zone's, and its top and bottom are where the bar leaves them
+-- or left them.
+local function zone_of(window)
+  for _, zone in ipairs(ZONES) do
+    local box = zone_box(window.monitor, zone, window)
+    local bottom_slack = zone:sub(2, 2) == "t" and BAR_SHIFT or CLOSE
     if box
       and close_to(window.at.x, box.x)
       and close_to(window.size.x, box.w)
-      and close_to(window.at.y + window.size.y, box.y + box.h)
+      and close_to(window.at.y + window.size.y, box.y + box.h, bottom_slack)
       and close_to(window.at.y, box.y, BAR_SHIFT)
     then
-      return side, box
+      return zone, box
     end
   end
   return nil
@@ -141,6 +166,11 @@ local function put(window, box, keep_place)
   hl.dispatch(hl.dsp.window.move({ x = x, y = y, relative = false, window = window }))
 end
 
+local function on_floating_workspace(window)
+  local workspace = (window and window.workspace) or hl.get_active_workspace()
+  return workspace ~= nil and workspace_modes.floating_workspace(workspace.id)
+end
+
 -- An app window on a floating workspace. A dialog keeps the size its app
 -- gave it, a pinned window its place, a fullscreen one the screen.
 local function snappable(window)
@@ -151,8 +181,7 @@ local function snappable(window)
     return false
   end
 
-  local workspace = window.workspace
-  return workspace ~= nil and workspace_modes.floating_workspace(workspace.id)
+  return window.workspace ~= nil and workspace_modes.floating_workspace(window.workspace.id)
 end
 
 -- Gives a window the place and size it had before it was snapped. One that
@@ -165,20 +194,61 @@ local function restore(window)
     return false
   end
 
-  local on_half = side_of(window) ~= nil
-  local half_sized = on_half
-  if not on_half then
-    local left = half(window.monitor, "l", window)
-    half_sized = left ~= nil and same_size(window, left)
-  end
+  local on_zone = zone_of(window) ~= nil
+  local snapped_size = on_zone or zone_sized(window)
 
   forget(window)
-  if not half_sized then
+  if not snapped_size then
     return false
   end
 
-  put(window, box, not on_half)
+  put(window, box, not on_zone)
   return true
+end
+
+-- Puts the window on a half or quarter of its monitor, keeping what it had
+-- before the first snap: a window dragged off a zone and snapped again keeps
+-- that, one given a size by hand since is remembered as it is.
+local function snap_to(window, zone)
+  local box = zone_box(window.monitor, zone, window)
+  if not box then
+    return
+  end
+
+  if not before(window) or not zone_sized(window) then
+    remember(window, { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y })
+  end
+  put(window, box)
+end
+
+-- On to the next monitor that way, onto the zone it enters by: from a left
+-- half or quarter, the right one of the monitor on the left.
+local function to_next_monitor(window, direction, zone)
+  local selector = "address:" .. window.address
+  local from, target = window.monitor, hl.get_monitor(direction)
+  if not (from and target) or target.name == from.name then
+    return
+  end
+
+  hl.dispatch(hl.dsp.window.move({ monitor = target.name, window = selector }))
+  window = hl.get_window(selector)
+  local workspace = window and window.workspace
+  if not workspace or not workspace_modes.floating_workspace(workspace.id) then
+    -- A tiling workspace tiles it; there is no zone to keep.
+    if window then
+      forget(window)
+    end
+    return
+  end
+
+  local box, earlier = zone_box(target, OPPOSITE[direction] .. zone:sub(2, 2), window), before(window)
+  if earlier then
+    earlier.x, earlier.y = earlier.x - from.x + target.x, earlier.y - from.y + target.y
+    remember(window, earlier)
+  end
+  if box then
+    put(window, box)
+  end
 end
 
 local function snap(direction)
@@ -187,67 +257,33 @@ local function snap(direction)
     return
   end
 
-  local selector = "address:" .. window.address
   -- A maximized window goes straight to the half the arrow points at, as on
   -- Windows, whatever it was before it was maximized; what it comes back to
   -- later is the size it had before it was snapped or maximized.
-  local side = nil
+  local zone = nil
   if (window.fullscreen or 0) == 1 then
+    local selector = "address:" .. window.address
     hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", window = selector }))
     window = hl.get_window(selector)
     if not window then
       return
     end
   else
-    side = side_of(window)
+    zone = zone_of(window)
   end
 
-  if side == OPPOSITE[direction] then
-    restore(window)
-    return
-  end
+  local side, part = zone and zone:sub(1, 1), zone and zone:sub(2, 2)
 
   if side == direction then
-    -- On to the next monitor that way, onto the half it enters by.
-    local from, target = window.monitor, hl.get_monitor(direction)
-    if not (from and target) or target.name == from.name then
-      return
-    end
-
-    hl.dispatch(hl.dsp.window.move({ monitor = target.name, window = selector }))
-    window = hl.get_window(selector)
-    local workspace = window and window.workspace
-    if not workspace or not workspace_modes.floating_workspace(workspace.id) then
-      -- A tiling workspace tiles it; there is no half to keep.
-      if window then
-        forget(window)
-      end
-      return
-    end
-
-    local box, earlier = half(target, OPPOSITE[direction], window), before(window)
-    if earlier then
-      earlier.x, earlier.y = earlier.x - from.x + target.x, earlier.y - from.y + target.y
-      remember(window, earlier)
-    end
-    if box then
-      put(window, box)
-    end
-    return
+    to_next_monitor(window, direction, zone)
+  elseif side and part ~= "" then
+    -- From a quarter, the quarter beside it.
+    put(window, zone_box(window.monitor, direction .. part, window))
+  elseif side then
+    restore(window)
+  else
+    snap_to(window, direction)
   end
-
-  local box = half(window.monitor, direction, window)
-  if not box then
-    return
-  end
-
-  -- A window dragged off a half and snapped again keeps what it had before
-  -- the first snap; one given a size by hand since is remembered as it is.
-  local left = half(window.monitor, "l", window)
-  if not before(window) or not (left and same_size(window, left)) then
-    remember(window, { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y })
-  end
-  put(window, box)
 end
 
 function o.snap_window(direction)
@@ -257,11 +293,6 @@ function o.snap_window(direction)
 
   o.bind_expressions[action] = string.format("o.snap_window(%q)", direction)
   return action
-end
-
-local function on_floating_workspace(window)
-  local workspace = (window and window.workspace) or hl.get_active_workspace()
-  return workspace ~= nil and workspace_modes.floating_workspace(workspace.id)
 end
 
 -- An action that belongs to tiling workspaces, for a key that does something
@@ -278,23 +309,39 @@ function o.on_tiling_workspace(dispatcher, expression)
   return action
 end
 
--- Super+Up on a floating workspace maximizes the window. On a tiling
--- workspace the key moves the focus.
+local function minimize(window)
+  hl.exec_cmd("karchy-hyprland-window-minimize " .. window.address)
+end
+
+-- Super+Up on a floating workspace, as on Windows: a window on a half goes to
+-- the top quarter of it, one on a bottom quarter back to the half, and
+-- anything else is maximized. On a tiling workspace the key moves the focus.
 function o.window_up()
   local window = hl.get_active_window()
   if not (window and window.mapped) or not on_floating_workspace(window) then
     return
   end
+  if (window.fullscreen or 0) ~= 0 then
+    return
+  end
 
-  hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+  local zone = snappable(window) and zone_of(window)
+  if zone and #zone == 1 then
+    put(window, zone_box(window.monitor, zone .. "t", window))
+  elseif zone and zone:sub(2, 2) == "b" then
+    put(window, zone_box(window.monitor, zone:sub(1, 1), window))
+  else
+    hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+  end
 end
 
 o.bind_expressions[o.window_up] = "o.window_up()"
 
 -- Super+Down on a floating workspace, as on Windows: a maximized window comes
--- back to its size, a window on a half to the place and size it had before,
--- and anything else is minimized. On a tiling workspace the key moves the
--- focus. `karchy-hyprland-window-minimize --down` runs this too.
+-- back to its size, a window on a half goes to the bottom quarter of it, one
+-- on a top quarter back to the half, one dragged off its half gets the size
+-- it had before, and anything else is minimized. On a tiling workspace the
+-- key moves the focus. `karchy-hyprland-window-minimize --down` runs this too.
 function o.window_down()
   local window = hl.get_active_window()
   if not (window and window.mapped) or not on_floating_workspace(window) then
@@ -303,16 +350,24 @@ function o.window_down()
 
   if (window.fullscreen or 0) ~= 0 then
     hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset" }))
-  elseif not (snappable(window) and restore(window)) then
-    hl.exec_cmd("karchy-hyprland-window-minimize " .. window.address)
+    return
+  end
+
+  local zone = snappable(window) and zone_of(window)
+  if zone and #zone == 1 then
+    put(window, zone_box(window.monitor, zone .. "b", window))
+  elseif zone and zone:sub(2, 2) == "t" then
+    put(window, zone_box(window.monitor, zone:sub(1, 1), window))
+  elseif zone or not (snappable(window) and restore(window)) then
+    minimize(window)
   end
 end
 
 o.bind_commands[o.window_down] = "karchy-hyprland-window-minimize --down"
 
 -- The bar has docked or floats again once a window entered or left
--- maximized: the windows on a half of that workspace take the half as it now
--- is. One short timer per such change; nothing runs in between.
+-- maximized: the windows on a half or quarter of that workspace take it as it
+-- now is. One short timer per such change; nothing runs in between.
 hl.on("window.fullscreen", function(window)
   local workspace = window and window.workspace
   if not (workspace and workspace_modes.floating_workspace(workspace.id)) then
@@ -323,8 +378,8 @@ hl.on("window.fullscreen", function(window)
   hl.timer(function()
     for _, other in ipairs(hl.get_workspace_windows(id)) do
       if (other.fullscreen or 0) == 0 and before_tag(other) and snappable(other) then
-        local side, box = side_of(other)
-        if side and not exactly(other, box) then
+        local zone, box = zone_of(other)
+        if zone and not exactly(other, box) then
           put(other, box)
         end
       end

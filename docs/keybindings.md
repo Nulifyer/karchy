@@ -8,9 +8,9 @@ This is the complete default set. Anything not listed is unbound. New default bi
 |---|---|---|
 | Alt+F4 | Close window, as on Windows | [New] |
 | Super+W | Close window | [O] |
-| Super+Up | On a tiling workspace: focus the window above. On a floating workspace: maximize (as in Windows). The key carries the two actions, "Focus on window above" and "Maximize window" (D-276) | [O] + [New] |
-| Super+Down | On a tiling workspace: focus the window below. On a floating workspace: restore a maximized window; give a window on a half its earlier place and size back; otherwise minimize it (as in Windows). The key carries the two actions, "Focus on window below" and "Restore window, or minimize it" | [O] + [New] |
-| Super+Left / Super+Right | On a tiling workspace: focus window left/right. On a floating workspace: put the window on the left/right half of its monitor (as in Windows, D-165). The arrow the other way brings it back; the same arrow again sends it on to the next monitor that way. Each key carries the two actions, "Focus on left window" and "Snap window to the left half" | [O] + [New] |
+| Super+Up | On a tiling workspace: focus the window above. On a floating workspace, as in Windows: a window on a half goes to its top quarter, one on a bottom quarter back to the half, anything else is maximized (D-277). The key carries the two actions, "Focus on window above" and "Maximize window" (D-276) | [O] + [New] |
+| Super+Down | On a tiling workspace: focus the window below. On a floating workspace, as in Windows: restore a maximized window; a window on a half goes to its bottom quarter, one on a top quarter back to the half; give a window dragged off a half its earlier size back; otherwise minimize it. The key carries the two actions, "Focus on window below" and "Restore window, or minimize it" | [O] + [New] |
+| Super+Left / Super+Right | On a tiling workspace: focus window left/right. On a floating workspace: put the window on the left/right half of its monitor (as in Windows, D-165); from a quarter, the quarter beside it. The arrow the other way brings a half back to where it was; the same arrow again sends it on to the next monitor that way. Each key carries the two actions, "Focus on left window" and "Snap window to the left half" | [O] + [New] |
 | Super+Shift+Arrows | Swap window | [O] |
 | Super+T | Toggle floating for one window; it floats where it last floated, at the size it had | [O] |
 | Super+F | Fullscreen | [O] |

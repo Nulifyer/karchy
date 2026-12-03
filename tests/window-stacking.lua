@@ -551,17 +551,45 @@ eq(table.concat(win.tags, " "):find("before-snap", 1, true), nil, "and nothing i
 snap_right()
 eq(box(win), "647,73 621x715", "one more press puts it on the right half")
 
--- Super+Up maximizes it, Super+Down brings it back to its half, then to its
--- earlier place, then minimizes it.
-o.window_up()
-eq(win.fullscreen, 1, "Super+Up maximizes a window on a floating workspace")
+-- Super+Up maximizes it, Super+Down brings it back to its half, then puts
+-- it on the bottom quarter, then minimizes it (D-277).
+hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
 o.window_down()
 eq(win.fullscreen .. " " .. box(win), "0 647,73 621x715", "Super+Down on the maximized window: back on its half")
 o.window_down()
-eq(box(win), "200,100 800x500", "Super+Down on a half: the earlier place and size")
+eq(box(win), "647,452 621x336", "Super+Down on a half: its bottom quarter")
 eq(#executed, 0, "nothing was minimized on the way")
 o.window_down()
-eq(executed[1], "karchy-hyprland-window-minimize win", "Super+Down on a window that is on no half minimizes it")
+eq(executed[1], "karchy-hyprland-window-minimize win", "Super+Down on a bottom quarter minimizes the window")
+executed = {}
+
+-- Quarters, as on Windows: Super+Up from the bottom quarter is the half
+-- again, then the top quarter, then maximized; Super+Down walks back.
+o.window_up()
+eq(box(win), "647,73 621x715", "Super+Up on a bottom quarter: the half again")
+o.window_up()
+eq(box(win), "647,73 621x335", "Super+Up on a half: its top quarter")
+o.window_up()
+eq(win.fullscreen, 1, "Super+Up on a top quarter maximizes the window")
+o.window_down()
+eq(win.fullscreen .. " " .. box(win), "0 647,73 621x335", "and Super+Down brings it back to the quarter")
+snap_left()
+eq(box(win), "12,73 621x335", "Super+Left on the top-right quarter: the top-left one")
+snap_left()
+eq(box(win), "12,73 621x335", "and once more, with no monitor on that side: it stays")
+o.window_down()
+eq(box(win), "12,73 621x715", "Super+Down on the top quarter: the half")
+o.window_down()
+snap_right()
+eq(box(win), "647,452 621x336", "Super+Right on the bottom-left quarter: the bottom-right one")
+o.window_up()
+snap_left()
+eq(box(win), "200,100 800x500", "from the half, the arrow the other way still gives the place and size it had")
+eq(#executed, 0, "and nothing was minimized")
+o.window_up()
+eq(win.fullscreen, 1, "Super+Up on a window on no half maximizes it")
+o.window_down()
+eq(win.fullscreen .. " " .. box(win), "0 200,100 800x500", "and Super+Down brings it back")
 
 -- A maximized window goes straight to the half the arrow points at, also one
 -- maximized from the other half, and comes back to the size it had before
@@ -635,8 +663,31 @@ snap_right()
 eq(win.monitor.name .. " " .. box(win), "RIGHT 1292,73 941x995", "from the right half: the left half of the monitor on the right")
 snap_right()
 eq(box(win), "1480,100 800x500", "and Super+Right there: the place it had, on the monitor it is on")
+win.monitor, win.at = monitors[1], { x = 200, y = 100 }
+snap_right()
+o.window_up()
+snap_right()
+eq(win.monitor.name .. " " .. box(win), "RIGHT 1292,73 941x475", "from the top-right quarter: the top-left quarter of the monitor on the right")
+snap_right()
+eq(box(win), "2247,73 941x475", "and Super+Right there: the top-right quarter beside it")
+o.window_down()
+snap_left()
+eq(box(win), "1480,100 800x500", "its place from before moved with it")
 second_monitor = false
 win.monitor = monitors[1]
+
+-- A quarter follows the bar too: the middle of the screen moves with it.
+win.at, win.size = { x = 200, y = 100 }, { x = 800, y = 500 }
+monitors[1].reserved.top = 26
+snap_left()
+o.window_down()
+eq(box(win), "12,450 621x338", "a bottom quarter under the docked bar")
+monitors[1].reserved.top = 31
+fire("window.fullscreen", win)
+eq(box(win), "12,452 621x336", "the quarter follows the bar when it floats again")
+o.window_up()
+snap_right()
+eq(box(win), "200,100 800x500", "and the window still comes back to what it had")
 
 -- A dialog keeps the size its app gave it, and a tiling workspace keeps the
 -- keys for the focus.
