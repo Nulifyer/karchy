@@ -154,5 +154,6 @@ check "an app kept its window: named, Cancel keeps the session" \
   "$(execute "" "[$pad,$pad]" reboot)"
 check "…anyway goes on" $'prompt: Pad is still open\nrow: Sign out anyway\tWork you haven\'t saved is lost\nrow: Cancel\tGo back to save your work\nuwsm stop\nexit 0' \
   "$(execute $'Sign out anyway\tWork you haven\'t saved is lost' "[$pad]" logout)"
-check "two apps, the class where no entry names it" "prompt: Pad and term are still open" "$(execute "" "[$pad,$other]" shutdown | head -n 1)"
+# Restart, not Shut down: shutting down goes through systemd-inhibit, which a CI runner has no logind for.
+check "two apps, the class where no entry names it" "prompt: Pad and term are still open" "$(execute "" "[$pad,$other]" reboot | head -n 1)"
 exit "$fails"
