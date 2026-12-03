@@ -151,8 +151,12 @@ Item {
 
   // Critical waits for you. Everything else gets at least its urgency's
   // minimum, stretched up to 30s when the sender asks for longer.
-  function durationFor(urgency, requested) {
+  // `requested` is the sender's expire timeout as sent: -1 for the server's
+  // choice, 0 for never. karchy's own and notify-send's "never" (a reminder)
+  // stays until dismissed; an app's is capped as any long request is.
+  function durationFor(urgency, requested, row) {
     if (urgency === NotificationUrgency.Critical) return 0
+    if (requested === 0 && Delivery.isSystem(row)) return 0
     var base = urgency === NotificationUrgency.Low ? lowDuration : normalDuration
     return Math.min(maxDuration, Math.max(base, requested > 0 ? requested : 0))
   }
@@ -636,7 +640,7 @@ Item {
     // Otherwise the object is destroyed when this handler returns.
     notification.tracked = true
 
-    row.duration = durationFor(notification.urgency, row.expireTimeout)
+    row.duration = durationFor(notification.urgency, notification.expireTimeout, row)
 
     var previous = refs[key]
     refs[key] = notification

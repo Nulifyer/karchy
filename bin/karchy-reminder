@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # karchy:summary=Set and show lightweight desktop notification reminders
-# karchy:args=-i|--interactive | <minutes> [message] | show [-j|--json] | clear
-# karchy:examples=karchy reminder -i | karchy reminder 5 | karchy reminder 30 "Check the oven" | karchy reminder show | karchy reminder show --json | karchy reminder clear
+# karchy:args=-i|--interactive | <minutes> [message] | show [-j|--json] | cancel <unit> | clear
+# karchy:examples=karchy reminder -i | karchy reminder 5 | karchy reminder 30 "Check the oven" | karchy reminder show | karchy reminder show --json | karchy reminder cancel karchy-reminder-30m-1764700000-4242 | karchy reminder clear
 
 set -euo pipefail
 
@@ -61,10 +61,11 @@ show_reminders() {
     body+="$(karchy-i18n reminder.inRemaining "$reminder_message" "$(format_remaining $remaining)" "$(date -d "@$next" +%-H:%M)")"$'\n'
   done < <(active_reminder_timers "$now")
 
+  # A click opens the reminder card, which lists them with a Cancel each.
   if [[ -z $body ]]; then
     karchy-notification-send -g reminder "$(karchy-i18n reminder.upcoming)" "$(karchy-i18n reminder.none)"
   else
-    karchy-notification-send -g reminder "$(karchy-i18n reminder.upcoming)" "${body%$'\n'}"
+    karchy-notification-send -g reminder "$(karchy-i18n reminder.upcoming)" "${body%$'\n'}" --exec karchy-reminder -i
   fi
 }
 
@@ -129,10 +130,28 @@ clear_reminders() {
   karchy-notification-send -g reminder "$(karchy-i18n reminder.cleared)"
 }
 
+# One reminder, by the unit name `show --json` gives.
+cancel_reminder() {
+  local unit=${1:-}
+  local reminder_dir="${XDG_RUNTIME_DIR:-/tmp}/karchy-reminders"
+
+  unit=${unit%.timer}
+  if [[ ! $unit =~ ^karchy-reminder-[0-9]+m-[0-9]+-[0-9]+$ ]]; then
+    usage
+    exit 1
+  fi
+
+  systemctl --user stop "$unit.timer" 2>/dev/null || true
+  rm -f "$reminder_dir/$unit.message"
+  refresh_indicator
+  karchy-notification-send -g reminder "$(karchy-i18n reminder.cancelled)"
+}
+
 usage() {
   echo "Usage: karchy-reminder [-i|--interactive]"
   echo "       karchy-reminder <minutes> [message]"
   echo "       karchy-reminder show [-j|--json]"
+  echo "       karchy-reminder cancel <unit>"
   echo "       karchy-reminder clear"
 }
 
@@ -154,6 +173,10 @@ show | list)
     exit 1
     ;;
   esac
+  exit 0
+  ;;
+cancel)
+  cancel_reminder "${2:-}"
   exit 0
   ;;
 clear)
@@ -211,7 +234,7 @@ if [[ -n $custom_message ]]; then
 fi
 
 systemd-run --user --quiet --collect --on-active="${minutes}m" --unit="$unit" \
-  bash -c 'karchy-notification-send -g reminder "$(karchy-i18n reminder.title)" "$1"; rm -f "$2"; karchy-shell -q karchy.indicators refresh >/dev/null 2>&1 || true' bash "$message" "$message_file"
+  bash -c 'karchy-notification-send -g reminder -u normal -t 0 "$(karchy-i18n reminder.title)" "$1"; rm -f "$2"; karchy-shell -q karchy.indicators refresh >/dev/null 2>&1 || true' bash "$message" "$message_file"
 
 refresh_indicator
-karchy-notification-send -g reminder "$confirmation_title" "$confirmation"
+karchy-notification-send -g reminder "$confirmation_title" "$confirmation" --exec karchy-reminder -i

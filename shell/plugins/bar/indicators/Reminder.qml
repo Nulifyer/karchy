@@ -53,8 +53,6 @@ BarIndicator {
     }
   }
 
-  onPressed: function() {
-    if (root.reminderCount > 0) Quickshell.execDetached(["karchy-reminder", "show"])
-    else root.openReminderFlow()
-  }
+  // The reminder card: a new reminder, and the waiting ones with a Cancel each.
+  onPressed: function() { root.openReminderFlow() }
 }
