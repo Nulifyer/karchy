@@ -4,7 +4,11 @@
 # karchy:args=[--ask] [up|down|SCALE] | --keep | --go-back
 # karchy:examples=karchy hyprland monitor scaling | karchy hyprland monitor scaling 1.6 | karchy hyprland monitor scaling up | karchy hyprland monitor scaling --ask 2
 
-SCALES=(1 1.25 1.6 2 3 4)
+# The same list and limit as the shell's (shell/plugins/panels/monitor/Model.js):
+# a scale that leaves the long side under MIN_LOGICAL_WIDTH logical pixels is
+# skipped, except the first.
+SCALES=(1 1.25 1.5 1.6 2 3 4)
+MIN_LOGICAL_WIDTH=1000
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/karchy"
 SCALE_LOG="$STATE_DIR/monitor-scaling.log"
 
@@ -175,7 +179,7 @@ scale_from_current() {
   local width="${2:-}"
   local height="${3:-}"
 
-  awk -v direction="$direction" -v list="${SCALES[*]}" -v width="$width" -v height="$height" '
+  awk -v direction="$direction" -v list="${SCALES[*]}" -v width="$width" -v height="$height" -v minimum="$MIN_LOGICAL_WIDTH" '
     function gcd(a, b, t) { while (b) { t = a % b; a = b; b = t } return a }
     function clean(scale,    g, k) {
       g = gcd(width * 120, height * 120)
@@ -189,8 +193,10 @@ scale_from_current() {
       if (!found) exit 1
 
       preset_count = split(list, presets, " ")
+      long_side = (width > height) ? width : height
       for (i = 1; i <= preset_count; i++) {
         effective = clean(presets[i])
+        if (i > 1 && long_side / effective < minimum) continue
         key = sprintf("%.8f", effective)
         distance = presets[i] - effective
         if (distance < 0) distance = -distance
@@ -262,7 +268,7 @@ down)
   set_scale "$(echo "$monitor_info" | jq -r '.scale' | scale_from_current previous \
     "$(echo "$monitor_info" | jq -r '.width')" "$(echo "$monitor_info" | jq -r '.height')")" "down"
   ;;
-1 | 1.25 | 1.6 | 2 | 3 | 4)
+1 | 1.25 | 1.5 | 1.6 | 2 | 3 | 4)
   set_scale "$1" "$1"
   ;;
 *)

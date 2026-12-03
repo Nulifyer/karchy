@@ -1,7 +1,11 @@
 // The scale presets offered everywhere a monitor scale is picked: the display
-// panel and Settings › Displays. karchy-hyprland-monitor-scaling's SCALES
-// (keyboard up/down) is the same list.
-var SCALE_PRESETS = ["1", "1.25", "1.6", "2", "3", "4"]
+// panel and Settings › Displays. karchy-hyprland-monitor-scaling's SCALES and
+// MIN_LOGICAL_WIDTH (keyboard up/down) are the same list and limit.
+var SCALE_PRESETS = ["1", "1.25", "1.5", "1.6", "2", "3", "4"]
+// A scale is offered only while it leaves the screen at least this many
+// logical pixels across its long side: less doesn't fit a window beside the
+// bar's contents (1280×800 stops at 1.25x). The first preset always stays.
+var MIN_LOGICAL_WIDTH = 1000
 
 function clampBrightness(value) {
   var n = Number(value)
@@ -57,15 +61,21 @@ function matchingScaleIndex(scales, currentScale, width, height) {
   return bestIndex
 }
 
-function availableScales(scales, width, height) {
+// The presets that differ on this screen, each as the label closest to the
+// scale Hyprland really uses. `current`, the scale in effect, stays offered
+// even past MIN_LOGICAL_WIDTH, so the control can show it.
+function availableScales(scales, width, height, current) {
   if (!Array.isArray(scales) || Number(width) <= 0 || Number(height) <= 0) return scales || []
 
+  var longSide = Math.max(Number(width), Number(height))
+  var inEffect = normalizeScale(current)
   var byEffectiveScale = {}
   for (var i = 0; i < scales.length; i++) {
     var requested = Number(scales[i])
     var effective = Number(cleanScale(requested, width, height))
 
     if (!isFinite(requested) || !isFinite(effective)) continue
+    if (i > 0 && longSide / effective < MIN_LOGICAL_WIDTH && normalizeScale(effective) !== inEffect) continue
 
     var key = normalizeScale(effective)
     var existing = byEffectiveScale[key]

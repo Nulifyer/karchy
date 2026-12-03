@@ -106,7 +106,7 @@ Panel {
     for (var i = 0; i < displays.length; i++) {
       var display = displays[i]
       if (display && display.focused)
-        return Model.availableScales(scalePresets, display.width, display.height)
+        return Model.availableScales(scalePresets, display.width, display.height, display.scale)
     }
     return scalePresets
   }

@@ -92,7 +92,24 @@ ColumnLayout {
   // Resolution, refresh rate, scale and rotation can leave a screen unusable,
   // so each is undone after 15 seconds unless kept. The undo puts back what
   // was saved for the monitor, or forgets it if nothing was.
+  // The change being asked about, in words: "1.6x scale".
+  property string changeWords: ""
+  function describeChange(setting, value) {
+    var v = String(value)
+    switch (setting) {
+    case "scale": return v === "auto" ? "automatic scale" : Commons.I18n.formatNumber(Number(v)) + "x scale"
+    case "mode": {
+      var parts = v.split("@")
+      return parts[0].replace("x", "×") + (parts.length > 1 ? " at " + Commons.I18n.formatNumber(Math.round(Number(parts[1]) * 100) / 100) + " Hz" : "")
+    }
+    case "transform": return (["landscape", "portrait", "flipped landscape", "flipped portrait"][Number(v) % 4] || "this") + " orientation"
+    case "vrr": return v === "0" ? "variable refresh off" : v === "1" ? "variable refresh always on" : "variable refresh in fullscreen"
+    }
+    return "these display settings"
+  }
+
   function applyAndAsk(monitor, setting, value, fallback) {
+    root.changeWords = root.describeChange(setting, value)
     root.undoArgs = monitor.saved === null
       ? ["forget", monitor.name]
       : ["set", monitor.name, setting, String(root.savedValue(monitor, setting, fallback))]
@@ -103,8 +120,9 @@ ColumnLayout {
     var undo = root.undoArgs
     root.undoArgs = null
     if (!undo || !root.settings) return
+    var words = root.changeWords
     root.settings.askToKeep(function(n) {
-      return "Keep these display settings? They go back in " + n + (n === 1 ? " second." : " seconds.")
+      return "Keep " + words + "? It goes back in " + n + (n === 1 ? " second." : " seconds.")
     }, "Keep", "Go back", 15, function() {
       // Detached: closing Settings also undoes, and unloads this page with
       // its processes; the page reloads from Hyprland's monitor event.
@@ -422,14 +440,14 @@ ColumnLayout {
     onLoaded: item.numbers = Qt.binding(function() { return root.numbers })
   }
 
-  // The selected display: made again after every change, as Hyprland reports
-  // the monitors again.
+  // The selected display. One card that follows root.selected, not one made
+  // again each time Hyprland reports the monitors: a card made again took
+  // the keyboard with it, so after "Keep" it landed elsewhere on the page.
   Repeater {
-    model: root.selected ? [root.selected] : []
+    model: root.selected ? 1 : 0
     delegate: ColumnLayout {
       id: card
-      required property var modelData
-      readonly property var monitor: modelData
+      readonly property var monitor: root.selected
       readonly property string mode: root.currentMode(monitor)
       readonly property bool several: root.monitors.length > 1
       readonly property bool isMain: root.mainName === card.monitor.name
@@ -442,8 +460,17 @@ ColumnLayout {
       // Its brightness, the same as the bar's display panel shows for it.
       readonly property var brightness: DisplayBrightness.of(card.monitor.name)
 
-      Component.onCompleted: card.brightness.watch("settings-displays")
-      Component.onDestruction: card.brightness.unwatch("settings-displays")
+      // Watched while shown, the next one's when another display is selected.
+      property var watched: null
+      function watchBrightness() {
+        if (card.watched === card.brightness) return
+        if (card.watched) card.watched.unwatch("settings-displays")
+        card.watched = card.brightness
+        if (card.watched) card.watched.watch("settings-displays")
+      }
+      onBrightnessChanged: card.watchBrightness()
+      Component.onCompleted: card.watchBrightness()
+      Component.onDestruction: if (card.watched) card.watched.unwatch("settings-displays")
 
       Layout.fillWidth: true
       spacing: Style.spacing.xxl
@@ -608,13 +635,15 @@ ColumnLayout {
 
         SettingsLabel { text: "Scale" }
         ButtonGroup {
-          readonly property var presets: MonitorModel.availableScales(root.scalePresets, card.monitor.width, card.monitor.height)
+          readonly property var presets: MonitorModel.availableScales(root.scalePresets, card.monitor.width, card.monitor.height, card.monitor.scale)
+          readonly property bool auto: root.savedValue(card.monitor, "scale", "auto") === "auto"
           // Labelled with the scale Hyprland will really use, as the display
-          // panel does (3 on a 1280×800 screen is 3.2x).
-          options: [{ value: "auto", label: "Auto" }].concat(presets.map(function(p) {
+          // panel does (3 on a 1280×800 screen is 3.2x); Auto with the one it
+          // chose while it is in effect.
+          options: [{ value: "auto", label: auto ? "Auto (" + Commons.I18n.formatNumber(MonitorModel.normalizeScale(card.monitor.scale)) + "x)" : "Auto" }].concat(presets.map(function(p) {
             return { value: p, label: Commons.I18n.formatNumber(MonitorModel.cleanScale(Number(p), card.monitor.width, card.monitor.height)) + "x" }
           }))
-          value: root.savedValue(card.monitor, "scale", "auto") === "auto"
+          value: auto
             ? "auto"
             : presets[MonitorModel.matchingScaleIndex(presets, card.monitor.scale, card.monitor.width, card.monitor.height)] || ""
           onChanged: function(value) {
