@@ -241,6 +241,13 @@ Panel {
   // CursorSurface for the shared chrome shared by rows and pills.
   readonly property color hoverFill: Style.hoverFillFor(panelText, Commons.Color.accent)
   readonly property color selectedFill: Style.selectedFillFor(panelText, Commons.Color.accent)
+  // The password prompt's error, readable (4.5:1) on the open row whether it
+  // has the cursor, the pointer, or neither.
+  readonly property color promptErrorColor: Commons.Color.ensureContrastLightness(Commons.Color.status.error, [
+    panelSurface,
+    Util.mix(Qt.rgba(hoverFill.r, hoverFill.g, hoverFill.b, 1), panelSurface, hoverFill.a),
+    Util.mix(Qt.rgba(selectedFill.r, selectedFill.g, selectedFill.b, 1), panelSurface, selectedFill.a)
+  ], 4.5)
 
   // scannerEnabled lives on the shared WifiDevice, which has no reference
   // counting, and a bar widget is instantiated once per monitor. Tracking the
@@ -2088,7 +2095,7 @@ Panel {
         PromptField {
           id: pwField
           password: true
-          placeholderText: row.isEnterprise ? "" : Commons.I18n.t("network.passphrase")
+          placeholderText: row.isEnterprise ? "" : Commons.I18n.t("network.passwordLabel")
           text: row.isPasswordOpen ? root.passwordText : ""
           onAccepted: row.submitCredentials()
           onTextChanged: if (row.isPasswordOpen && text !== root.passwordText) { root.passwordText = text; root.clearPromptFailure() }
@@ -2142,9 +2149,11 @@ Panel {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
         text: Model.promptFailureMessage(root.failureKind, row.isEnterprise, Commons.I18n.t)
-        color: Commons.Color.status.error
+        color: root.promptErrorColor
         font.family: root.bar.fontFamily
-        font.pixelSize: Style.font.bodySmall
+        font.pixelSize: Style.font.body
+        Accessible.role: Accessible.AlertMessage
+        Accessible.name: text
       }
 
       Button {
