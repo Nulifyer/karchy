@@ -288,13 +288,37 @@ for arg in "$@"; do
   esac
 done
 
+# slurp draws its dimming and the highlighted rectangle only once the pointer
+# moves, so until then the screen looked as if nothing had happened. Once its
+# layer is on screen (a second at most), the pointer moves a pixel and back.
+show_picker() {
+  local i pos x y
+  for ((i = 0; i < 40; i++)); do
+    hyprctl layers -j 2>/dev/null | jq -e '[.. | .namespace? // empty] | index("selection")' >/dev/null && break
+    sleep 0.05
+  done
+  pos=$(hyprctl cursorpos 2>/dev/null) || return 0
+  [[ $pos =~ ^(-?[0-9]+),\ (-?[0-9]+)$ ]] || return 0
+  x=${BASH_REMATCH[1]}
+  y=${BASH_REMATCH[2]}
+  hyprctl eval "hl.dispatch(hl.dsp.cursor.move({ x = $((x + 1)), y = $y }))" >/dev/null 2>&1
+  hyprctl eval "hl.dispatch(hl.dsp.cursor.move({ x = $x, y = $y }))" >/dev/null 2>&1
+}
+
 # Runs slurp; an empty result with a marker present means one of the --take-*
 # binds was pressed, so the highlighted rectangle or the monitor is the
 # selection.
 pick() {
-  local selection
+  local selection out pid
   rm -f "$FULLSCREEN_MARKER" "$WINDOW_MARKER"
-  selection=$(slurp "$@" 2>/dev/null)
+  out=$(mktemp)
+  # stdin is the rectangles, kept explicitly: a background job's is /dev/null.
+  slurp "$@" <&0 >"$out" 2>/dev/null &
+  pid=$!
+  show_picker &
+  wait "$pid" || true
+  selection=$(<"$out")
+  rm -f "$out"
 
   if [[ -z $selection && -e $FULLSCREEN_MARKER ]]; then
     rm -f "$FULLSCREEN_MARKER"
