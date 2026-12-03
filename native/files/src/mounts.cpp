@@ -5,6 +5,7 @@
 #include <cstring>
 
 #include <gio/gio.h>
+#include <gio/gunixmounts.h>
 
 namespace {
 
@@ -29,6 +30,22 @@ QString kindOf(const QString &uri, const QString &icon) {
       || scheme == "nfs" || scheme == "afp" || scheme == "ssh")
     return QStringLiteral("network");
   return QStringLiteral("other");
+}
+
+// The names of the fstab lines gvfs shows (x-gvfs-show, as karchy writes for
+// every disk it mounts): gvfs can list such a line as a volume of its own,
+// without a drive or a device, beside the disk's own. Settings › Storage
+// lists those disks already.
+QSet<QString> fstabNames() {
+  QSet<QString> names;
+  GList *points = g_unix_mount_points_get(nullptr);
+  for (GList *l = points; l; l = l->next) {
+    char *name = g_unix_mount_point_guess_name(static_cast<GUnixMountPoint *>(l->data));
+    names.insert(QString::fromUtf8(name));
+    g_free(name);
+  }
+  g_list_free_full(points, reinterpret_cast<GDestroyNotify>(g_unix_mount_point_free));
+  return names;
 }
 
 // A volume that udisks backs is a disk Settings › Storage already lists.
@@ -238,12 +255,21 @@ void Mounts::refresh() {
   g_list_free_full(mounts, g_object_unref);
 
   // Phones and cameras plugged in but not opened yet.
+  const QSet<QString> fstabList = fstabNames();
   GList *volumes = g_volume_monitor_get_volumes(m_monitor);
   for (GList *l = volumes; l; l = l->next) {
     GVolume *v = G_VOLUME(l->data);
     GMount *m = g_volume_get_mount(v);
     if (m) { g_object_unref(m); continue; }
     if (isDisk(v)) continue;
+    GDrive *drive = g_volume_get_drive(v);
+    if (drive) g_object_unref(drive);
+    else {
+      char *volumeName = g_volume_get_name(v);
+      const bool fstab = fstabList.contains(QString::fromUtf8(volumeName));
+      g_free(volumeName);
+      if (fstab) continue;
+    }
     GIcon *icon = g_volume_get_icon(v);
     char *name = g_volume_get_name(v);
     GFile *activation = g_volume_get_activation_root(v);
