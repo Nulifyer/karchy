@@ -121,6 +121,7 @@ Item {
     step: root.step
     integer: root.integer
     value: root.value
+    onPressed: root.forceActiveFocus(Qt.MouseFocusReason)
     onMoved: function(v) { root.moved(v) }
     onReleased: function(v) { root.released(v) }
     onRightClicked: root.rightClicked()

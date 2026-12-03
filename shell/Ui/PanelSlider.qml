@@ -19,6 +19,9 @@ Item {
   property color trackBorder: Style.outlineFor(fillColor, Style.normalBorderAlpha, surface)
   property color fillColor: Commons.Color.popups.text
   property color knobColor: Commons.Color.popups.text
+  // Disabled, the fill and the knob take the disabled text color.
+  readonly property color _fill: enabled ? fillColor : Commons.Color.disabledText(fillColor, surface)
+  readonly property color _knob: enabled ? knobColor : Commons.Color.disabledText(knobColor, surface)
   property bool dragging: false
   property real trackHeight: Math.max(4, Math.round(Style.spacing.controlHeight * 0.11))
   property real knobSize: Math.max(14, Math.round(Style.spacing.controlHeight * 0.38))
@@ -35,6 +38,9 @@ Item {
 
   signal moved(real value)
   signal released(real value)
+  // A press on the track, before the value moves: PageSlider takes the
+  // keyboard with it, so the arrow keys go on from where the click put it.
+  signal pressed()
 
   // Right-click is a secondary action on the whole track — audio uses it to
   // mute the channel the slider belongs to. Dragging stays left-button only.
@@ -73,7 +79,7 @@ Item {
     anchors.left: track.left
     height: track.height
     radius: track.radius
-    color: root.fillColor
+    color: root._fill
     width: track.width * root.progress
 
     Behavior on width {
@@ -100,7 +106,7 @@ Item {
     width: root.knobSize
     height: root.knobSize
     radius: root.knobSize / 2
-    color: root.knobColor
+    color: root._knob
     borderSpec: Border.flat(root.surface, Style.border.surface)
     anchors.verticalCenter: track.verticalCenter
     x: root.trackX(root.progress) - width / 2
@@ -120,7 +126,7 @@ Item {
     id: mouseArea
     anchors.fill: parent
     hoverEnabled: true
-    cursorShape: Qt.PointingHandCursor
+    cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
 
     function valueFromX(x) {
@@ -134,6 +140,7 @@ Item {
 
     onPressed: function(mouse) {
       if (mouse.button !== Qt.LeftButton) return
+      root.pressed()
       root.dragging = true
       var next = valueFromX(mouse.x)
       root.liveValue = next
