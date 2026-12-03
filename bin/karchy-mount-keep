@@ -75,10 +75,32 @@ share_name() {
     "$(sed -n 's/.*[:,]share=\([^,]*\).*/\1/p' <<<"$1")"
 }
 
+# Whether the mount will find a server by this name: an IPv4 address, a name
+# the system's lookup knows, or its .local name (keep() explains which).
+server_found() {
+  local server=$1
+  [[ $server =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && return 0
+  getent hosts "$server" >/dev/null 2>&1 && return 0
+  [[ $server != *.* ]] && getent hosts "$server.local" >/dev/null 2>&1
+}
+
+# The server in an smb:// address or a gvfs folder.
+server_of() {
+  if [[ $1 == smb://* ]]; then
+    local address=${1#smb://}
+    address=${address#*@}
+    printf '%s' "${address%%/*}"
+  else
+    sed -n 's/.*[:,]server=\([^,]*\).*/\1/p' <<<"$1"
+  fi
+}
+
 # With no share named: pick one open in the file manager, or type an address.
+# A server this computer can't find is asked about again, with the address
+# as typed to correct.
 pick_share() {
   local -a found open=() names=()
-  local name choice other="Another share…" i
+  local name="" choice other="Another share…" i header=""
   mapfile -t found < <(open_shares)
   # Shares already kept are left out.
   for i in "${found[@]}"; do
@@ -89,19 +111,27 @@ pick_share() {
   if ((${#open[@]})); then
     choice=$(karchy-gum choose --header "Keep which share mounted?" "${names[@]}" "$other") || exit 0
     for i in "${!names[@]}"; do
-      [[ ${names[i]} == "$choice" ]] && { printf '%s' "${open[i]}"; return; }
+      [[ ${names[i]} == "$choice" ]] || continue
+      server_found "$(server_of "${open[i]}")" && { printf '%s' "${open[i]}"; return; }
+      name="smb:${names[i]}"
+      header="Can't find the server $(server_of "${open[i]}"). Try its .local name or IP address."
     done
   fi
-  # Asked again until it looks like a share; "nas/media" and "//nas/media"
-  # mean smb://nas/media.
-  local header="The share's address"
-  name=""
+  # Asked again until it looks like a share on a server this computer
+  # finds; "nas/media" and "//nas/media" mean smb://nas/media.
+  [[ -n ${header:-} ]] || header="The share's address"
+  name=${name:-}
   while true; do
     name=$(karchy-gum input --header "$header" --placeholder "smb://server/share" --value "$name") || exit 0
     [[ -n $name ]] || exit 0
     [[ $name == smb://* ]] || name="smb://${name#//}"
-    [[ $name =~ ^smb://[^/@]+@?[^/]*/[^/]+ ]] && break
-    header="The share's address: the server and the share, like smb://nas/media"
+    if [[ ! $name =~ ^smb://[^/@]+@?[^/]*/[^/]+ ]]; then
+      header="The share's address: the server and the share, like smb://nas/media"
+    elif ! server_found "$(server_of "$name")"; then
+      header="Can't find the server $(server_of "$name"). Try its .local name or IP address."
+    else
+      break
+    fi
   done
   printf '%s' "$name"
 }
