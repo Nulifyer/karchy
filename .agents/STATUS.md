@@ -511,6 +511,8 @@ Branch `t3/shell-command-lifecycle`, for the parent to review and merge. Flow-re
 
 The 2026-12-02 flow review and design audit (D-253): the fixes and the seven approved features (D-254 to D-260) are merged, pushed and on nightly as 0.1.0.r270. Open: the owner's answers to the questions in `.agents/work/ui-review-2026-12-02.md`, which also holds what was and was not tested. Owner: coordinating agent.
 
+Flow review, the owner's second answers (D-261), 2026-12-03: the bar's layout indicator, Secure Boot set up from Settings (D-262), a theme installed from Settings (D-263), SSH & Git's Delete key (D-264), Containers' shell, volumes, CPU and memory (D-265), Downloads newest first (D-266) and reminder Snooze (D-267) are merged and pushed. Open: the owner's answers in `.agents/work/ui-review-2026-12-02.md` › Questions for the owner; Secure Boot on real firmware.
+
 ## In progress
 
 Phase 2, Settings window and display control (D-56). Owner: coordinating agent.
