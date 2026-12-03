@@ -244,7 +244,15 @@ set_value() {
 forget() {
   local key config
   key=$(resolve_key "${1:-}")
-  config=$(saved | jq -c --arg k "$key" 'del(.monitors[$k]) | if .main == $k then del(.main) else . end')
+  config=$(saved)
+  # Hyprland 0.57 applies the change when a monitor's rule is dropped on a
+  # reload but doesn't tell the clients, so the bar and the wallpaper keep the
+  # old scale. A rule with the defaults first makes the change itself; dropping
+  # it after changes nothing.
+  if jq -e --arg k "$key" '.monitors[$k] != null' <<<"$config" >/dev/null; then
+    write_files "$(jq -c --arg k "$key" '.monitors[$k] = {}' <<<"$config")"
+  fi
+  config=$(jq -c --arg k "$key" 'del(.monitors[$k]) | if .main == $k then del(.main) else . end' <<<"$config")
   write_files "$config"
   status
 }
