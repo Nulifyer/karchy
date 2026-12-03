@@ -203,6 +203,48 @@ function rawStreamLabel(node) {
     || node.name
 }
 
+// One row per app, as Windows' volume mixer has it: a browser playing in
+// three tabs is one "Firefox", not three. Streams are the same app when they
+// come from the same process under the same name. A PulseAudio client names
+// its process; a native PipeWire stream does not, and its connection
+// (client.id) stands for the process. A stream whose properties are not read
+// yet stands alone until they are.
+function streamAppKey(node) {
+  if (!node) return ""
+  if (!node.ready || !node.properties) return "node:" + node.id
+  var p = nodeProps(node)
+  var process = p["application.process.id"] !== undefined
+    ? "pid:" + p["application.process.id"]
+    : "client:" + String(p["client.id"] !== undefined ? p["client.id"] : node.id)
+  return streamLabelKey(rawStreamLabel(node)) + "|" + process
+}
+
+// The first stream of each app, in the order they came.
+function oneStreamPerApp(streams) {
+  var values = Array.isArray(streams) ? streams : []
+  var seen = {}
+  var list = []
+  for (var i = 0; i < values.length; i++) {
+    var key = streamAppKey(values[i])
+    if (!key || seen[key]) continue
+    seen[key] = true
+    list.push(values[i])
+  }
+  return list
+}
+
+// The streams `node`'s row stands for: itself and its app's others.
+function appStreams(node, streams) {
+  if (!node) return []
+  var key = streamAppKey(node)
+  var values = Array.isArray(streams) ? streams : []
+  var list = []
+  for (var i = 0; i < values.length; i++)
+    if (values[i] === node || streamAppKey(values[i]) === key) list.push(values[i])
+  if (list.indexOf(node) < 0) list.unshift(node)
+  return list
+}
+
 function mprisPlayerLabel(player) {
   if (!player) return ""
   return friendlyStreamLabel(player.identity || player.desktopEntry || "")
@@ -286,6 +328,31 @@ function streamLabel(node, players, streams, tr) {
     || label) || t("audio.stream", "Stream")
 }
 
+// An app's name where another row (`rows`, nodes) has the same one, told
+// apart as devices are: by what it plays when that differs ("mpv (song.ogg)"),
+// else by its place, "mpv (2)". Alone, it is just the name.
+function distinctStreamLabel(node, rows, players, streams, tr) {
+  var label = streamLabel(node, players, streams, tr)
+  if (!node) return label
+  var list = Array.isArray(rows) ? rows : []
+  var group = []
+  for (var i = 0; i < list.length; i++)
+    if (list[i] && streamLabel(list[i], players, streams, tr) === label) group.push(list[i])
+  if (group.length < 2) return label
+  var media = function(n) { return String(nodeProps(n)["media.name"] || "").trim() }
+  var mine = media(node)
+  if (mine && mine !== label) {
+    var unique = true
+    for (var g = 0; g < group.length; g++)
+      if (group[g] !== node && group[g].id !== node.id && media(group[g]) === mine) { unique = false; break }
+    if (unique) return label + " (" + mine + ")"
+  }
+  var place = 1
+  for (var k = 0; k < group.length; k++)
+    if (group[k] === node || group[k].id === node.id) { place = k + 1; break }
+  return label + " (" + place + ")"
+}
+
 function streamRepresentsPlayer(node, player, players, streams) {
   if (!node || !player) return false
   var playerLabel = mprisPlayerLabel(player)
@@ -308,6 +375,10 @@ function isUntypedSource(node, sourceAvailability) {
 
 if (typeof module !== "undefined") {
   module.exports = {
+    distinctStreamLabel: distinctStreamLabel,
+    streamAppKey: streamAppKey,
+    oneStreamPerApp: oneStreamPerApp,
+    appStreams: appStreams,
     isPlaybackStream: isPlaybackStream,
     isAudioSource: isAudioSource,
     nodeRow: nodeRow,

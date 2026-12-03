@@ -332,7 +332,7 @@ Panel {
   // the rows carry primitives, and resolving each row back would only rebuild
   // what audioStreams already is.
   function streamLabel(node) {
-    return Model.streamLabel(node, mprisPlayers, audioStreams, Commons.I18n.t)
+    return Model.distinctStreamLabel(node, AudioControl.appStreams, mprisPlayers, audioStreams, Commons.I18n.t)
   }
 
   function streamRepresentsPlayer(node, player) {

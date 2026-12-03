@@ -472,7 +472,7 @@ ColumnLayout {
     required property var modelData
     readonly property var node: AudioControl.nodeFor(modelData)
     readonly property string name: node
-      ? AudioModel.streamLabel(node, root.mprisPlayers, AudioControl.streams, Commons.I18n.t) : ""
+      ? AudioModel.distinctStreamLabel(node, AudioControl.appStreams, root.mprisPlayers, AudioControl.streams, Commons.I18n.t) : ""
 
     Layout.fillWidth: true
     columns: root.wide ? 2 : 1

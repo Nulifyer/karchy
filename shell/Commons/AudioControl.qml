@@ -145,6 +145,11 @@ Singleton {
     return list
   }
 
+  // The apps playing something: one stream for each (Model.oneStreamPerApp),
+  // the node behind each of streamRows. Read again when a new stream's
+  // properties arrive, so it joins its app's row.
+  readonly property var appStreams: Model.oneStreamPerApp(streams)
+
   // -------------------------------------------------------------------- rows
 
   // Feed Repeaters with snapshots of primitives instead of the live PipeWire
@@ -160,7 +165,7 @@ Singleton {
 
   onSinksChanged: scheduleRowRefresh()
   onSourcesChanged: scheduleRowRefresh()
-  onStreamsChanged: scheduleRowRefresh()
+  onAppStreamsChanged: scheduleRowRefresh()
 
   // A row that outlives its node resolves to null, or to a node PipeWire recreated
   // under the same id and name; every binding on it guards for null, and a row
@@ -178,7 +183,7 @@ Singleton {
     if (!watched) return
     sinkRows = Model.rowSnapshot(sinks)
     sourceRows = Model.rowSnapshot(sources)
-    streamRows = Model.rowSnapshot(streams)
+    streamRows = Model.rowSnapshot(appStreams)
   }
 
   function scheduleRowRefresh() {
@@ -369,12 +374,21 @@ Singleton {
   }
 
   // An app's own level may go past 100%, as PipeWire allows a stream.
+  // A row is an app (Model.oneStreamPerApp): its level and Mute apply to
+  // every stream the app plays.
   function setStreamVolume(node, v) {
-    if (node && node.audio) node.audio.volume = Math.max(0, Math.min(1.5, v))
+    var level = Math.max(0, Math.min(1.5, v))
+    var list = Model.appStreams(node, streams)
+    for (var i = 0; i < list.length; i++)
+      if (list[i] && list[i].audio) list[i].audio.volume = level
   }
 
   function toggleStreamMute(node) {
-    if (node && node.audio) node.audio.muted = !node.audio.muted
+    if (!node || !node.audio) return
+    var muted = !node.audio.muted
+    var list = Model.appStreams(node, streams)
+    for (var i = 0; i < list.length; i++)
+      if (list[i] && list[i].audio) list[i].audio.muted = muted
   }
 
   function setDefaultSink(node) {
