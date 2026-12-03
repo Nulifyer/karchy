@@ -1,5 +1,6 @@
 // Settings › Sound › Apps and the audio panel's apps: one row per app, and
-// same-named apps told apart. Usage: bun tests/audio-streams.js "$PWD"
+// same-named apps told apart; a device's level and balance (D-283).
+// Usage: bun tests/audio-streams.js "$PWD"
 const assert = require("assert")
 const M = require("./lib/qml-js.js").load(process.argv[2] + "/shell/Commons/AudioControlModel.js")
 const eq = (a, b) => assert.deepStrictEqual(a, b)
@@ -33,5 +34,32 @@ eq(M.distinctStreamLabel(mpvB, rows, [], [], null), "mpv (talk.ogg)")
 const same1 = stream(6, "pw-play", "300", "")
 const same2 = stream(7, "pw-play", "301", "")
 eq(M.distinctStreamLabel(same2, [same1, same2], [], [], null), "pw-play (2)")
+
+// A device's level is its loudest channel; its balance the quieter side's share.
+const near = (a, b) => assert.ok(a.length === b.length && a.every((v, i) => Math.abs(v - b[i]) < 1e-9), JSON.stringify(a) + " is not " + JSON.stringify(b))
+const stereo = ["Front Left", "Front Right"]
+eq(M.channelSide("Front Left"), -1)
+eq(M.channelSide("rear-right"), 1)
+eq(M.channelSide("Front Center"), 0)
+eq(M.channelSide("Mono"), 0)
+eq(M.hasBalance(stereo), true)
+eq(M.hasBalance(["Mono"]), false)
+eq(M.hasBalance(["Front Left", "Front Center"]), false)
+eq(M.levelOf([0.5, 0.3]), 0.5)
+eq(M.levelOf([]), 0)
+eq(M.balanceOf(stereo, [0.5, 0.5]), 0)
+assert.ok(Math.abs(M.balanceOf(stereo, [0.5, 0.25]) + 0.5) < 1e-9, "the right at half the left is -0.5")
+assert.ok(Math.abs(M.balanceOf(stereo, [0.2, 0.8]) - 0.75) < 1e-9)
+eq(M.balanceOf(stereo, [0, 0]), 0)
+// Setting a balance turns one side down from the level; back to 0 is both.
+near(M.volumesFor(stereo, 0.8, -0.25), [0.8, 0.6])
+near(M.volumesFor(stereo, 0.8, 1), [0, 0.8])
+near(M.volumesFor(stereo, 0.8, 0), [0.8, 0.8])
+near(M.volumesFor(["Front Left", "Front Right", "Front Center", "LFE"], 0.6, 0.5), [0.3, 0.6, 0.6, 0.6])
+// A new level keeps the balance; from silence the remembered one is used.
+near(M.withLevel(stereo, [0.5, 0.25], 0.8), [0.8, 0.4])
+near(M.withLevel(stereo, [0, 0], 0.4, -0.5), [0.4, 0.2])
+near(M.withLevel(stereo, [0, 0], 0.4), [0.4, 0.4])
+assert.ok(Math.abs(M.balanceOf(stereo, M.withLevel(stereo, [0.9, 0.3], 0.1)) - M.balanceOf(stereo, [0.9, 0.3])) < 1e-9)
 
 console.log("audio streams ok")

@@ -23,12 +23,38 @@ fi
 # pactl reports the same percentage scale wpctl does (both are the raw volume
 # over PA_VOLUME_NORM), so the OSD reads identically either way.
 # pactl translates its labels and yes/no; parse them in the C locale.
+#
+# The level is the loudest channel, and a step scales every channel so the
+# balance stays (Settings › Sound › Balance; shell/Commons/AudioControlModel.js
+# does the same for the shell's keys, D-283).
+
+# Each channel's raw volume, one per line.
+channel_volumes() {
+  LC_ALL=C pactl get-sink-volume "$sink" 2>/dev/null | head -n 1 | grep -oE ': [0-9]+ /' | tr -dc '0-9\n'
+}
+
 volume_percent() {
-  LC_ALL=C pactl get-sink-volume "$sink" 2>/dev/null |
-    awk 'NR == 1 {
-      for (i = 1; i <= NF; i++)
-        if ($i ~ /%$/) {sub("%", "", $i); print $i; exit}
-    }'
+  local v max=""
+  while read -r v; do
+    [[ -n $v ]] || continue
+    if [[ -z $max ]] || ((v > max)); then max=$v; fi
+  done < <(channel_volumes)
+  [[ -n $max ]] || return 0
+  # pactl's own rounding of a raw volume to a percentage.
+  echo $(((max * 100 + 32768) / 65536))
+}
+
+# set_level <percent>: the loudest channel at it, the others at their share.
+set_level() {
+  local target=$((($1 * 65536 + 50) / 100)) max=0 v
+  local -a raw out=()
+  mapfile -t raw < <(channel_volumes)
+  ((${#raw[@]})) || return 1
+  for v in "${raw[@]}"; do ((v > max)) && max=$v; done
+  for v in "${raw[@]}"; do
+    if ((max > 0)); then out+=($(((v * target + max / 2) / max))); else out+=("$target"); fi
+  done
+  pactl set-sink-volume "$sink" "${out[@]}"
 }
 
 volume_muted() {
@@ -71,7 +97,7 @@ elif [[ $action =~ ^([+-])([0-9]+)$ ]]; then
   fi
 
   pactl set-sink-mute "$sink" 0
-  pactl set-sink-volume "$sink" "${next}%"
+  set_level "$next"
 else
   echo "Unknown volume action: $action"
   exit 1

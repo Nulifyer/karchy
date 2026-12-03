@@ -446,7 +446,9 @@ Item {
     var audio = volumeSink && volumeSink.audio
     if (!audio) return false
 
-    var step = MediaModel.volumeKeyStep(action, Math.round(audio.volume * 100), audio.muted)
+    // The level is the loudest channel, and a step keeps the balance
+    // (AudioControl, D-283), as the script's pactl steps do.
+    var step = MediaModel.volumeKeyStep(action, Math.round(AudioControl.levelOf(volumeSink) * 100), audio.muted)
     if (!step) return false
 
     if (action === "mute-toggle") {
@@ -458,7 +460,7 @@ Item {
       audio.muted = step.muted
     } else {
       audio.muted = false
-      audio.volume = step.percent / 100
+      AudioControl.setLevel(volumeSink, step.percent / 100)
     }
 
     // The payload karchy-osd builds, from the values just set: the node may

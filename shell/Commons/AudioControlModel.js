@@ -373,6 +373,76 @@ function isUntypedSource(node, sourceAvailability) {
   return name !== "" && !!sourceAvailability && Object.prototype.hasOwnProperty.call(sourceAvailability, name)
 }
 
+// ------------------------------------------------------- level and balance
+//
+// A device's level is its loudest channel, as PulseAudio, pactl and the
+// volume keys read it (D-283), not the average Quickshell's `volume` gives:
+// with the balance to one side the slider, the OSD and the keys agree. A
+// level change scales every channel, so the balance stays; a balance change
+// turns one side down from the level, as GNOME's and PulseAudio's do.
+// Channels are named as Quickshell's PwAudioChannel.toString ("Front Left")
+// or pactl ("front-left") names them.
+
+// -1 for a left channel, 1 for a right one, 0 for the rest (centre, LFE, mono).
+function channelSide(name) {
+  var n = String(name || "").toLowerCase()
+  if (n.indexOf("left") >= 0) return -1
+  if (n.indexOf("right") >= 0) return 1
+  return 0
+}
+
+// A balance needs a left and a right channel.
+function hasBalance(channels) {
+  var left = false, right = false
+  for (var i = 0; i < (channels ? channels.length : 0); i++) {
+    var side = channelSide(channels[i])
+    if (side < 0) left = true
+    else if (side > 0) right = true
+  }
+  return left && right
+}
+
+function levelOf(volumes) {
+  var level = 0
+  for (var i = 0; i < (volumes ? volumes.length : 0); i++) level = Math.max(level, Number(volumes[i]) || 0)
+  return level
+}
+
+// -1 is only the left, 1 only the right, 0 both alike.
+function balanceOf(channels, volumes) {
+  var left = 0, right = 0
+  for (var i = 0; i < (channels ? channels.length : 0); i++) {
+    var side = channelSide(channels[i]), v = Number(volumes[i]) || 0
+    if (side < 0) left = Math.max(left, v)
+    else if (side > 0) right = Math.max(right, v)
+  }
+  if (left === right) return 0
+  return left > right ? -(1 - right / left) : 1 - left / right
+}
+
+// Every channel at the level, the side away from the balance turned down.
+function volumesFor(channels, level, balance) {
+  var out = []
+  var b = Math.max(-1, Math.min(1, Number(balance) || 0))
+  for (var i = 0; i < (channels ? channels.length : 0); i++) {
+    var side = channelSide(channels[i])
+    if (side < 0 && b > 0) out.push(level * (1 - b))
+    else if (side > 0 && b < 0) out.push(level * (1 + b))
+    else out.push(level)
+  }
+  return out
+}
+
+// The volumes at another level with the same balance. From silence there is
+// no balance left to scale, so `balance` (the one it had) is used.
+function withLevel(channels, volumes, level, balance) {
+  var now = levelOf(volumes)
+  if (now <= 0) return volumesFor(channels, level, balance)
+  var out = []
+  for (var i = 0; i < volumes.length; i++) out.push((Number(volumes[i]) || 0) * level / now)
+  return out
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     distinctStreamLabel: distinctStreamLabel,
@@ -404,6 +474,12 @@ if (typeof module !== "undefined") {
     unmatchedMprisStreamLabel: unmatchedMprisStreamLabel,
     streamLabel: streamLabel,
     streamRepresentsPlayer: streamRepresentsPlayer,
-    isUntypedSource: isUntypedSource
+    isUntypedSource: isUntypedSource,
+    channelSide: channelSide,
+    hasBalance: hasBalance,
+    levelOf: levelOf,
+    balanceOf: balanceOf,
+    volumesFor: volumesFor,
+    withLevel: withLevel
   }
 }

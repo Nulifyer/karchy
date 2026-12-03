@@ -204,12 +204,54 @@ ColumnLayout {
 
       SettingsLabel { text: "Volume" }
       VolumeControl {
+        id: outputVolume
         what: "Output"
         volume: AudioControl.outputVolume
         muted: AudioControl.outputMuted
         enabled: AudioControl.hasOutput
         onVolumeSet: function(v) { AudioControl.setOutputVolume(v) }
         onMuteToggled: AudioControl.toggleOutputMute()
+      }
+
+      // Left to right, as GNOME's and macOS's balance: the louder side stays
+      // at the volume and the other is turned down (D-283). Only for an
+      // output with a left and a right channel.
+      SettingsLabel { visible: balance.visible; text: "Balance" }
+      RowLayout {
+        id: balance
+        visible: AudioControl.outputHasBalance
+        Layout.fillWidth: true
+        // Ends where the volume's value ends, under it.
+        Layout.maximumWidth: outputVolume.sliderWidth
+        spacing: Style.spacing.lg
+
+        Text {
+          textFormat: Text.PlainText
+          text: "Left"
+          color: Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
+        PageSlider {
+          // What each side plays, as Windows' Left and Right levels say it.
+          readonly property real b: dragging ? liveValue : value
+          accessibleName: "Balance, left " + root.percent(b > 0 ? 1 - b : 1) + ", right " + root.percent(b < 0 ? 1 + b : 1)
+          enabled: AudioControl.hasOutput
+          minimum: -1
+          maximum: 1
+          step: 0.05
+          tickCount: 3
+          value: AudioControl.outputBalance
+          onMoved: function(v) { AudioControl.setOutputBalance(v) }
+          onReleased: function(v) { AudioControl.setOutputBalance(v) }
+        }
+        Text {
+          textFormat: Text.PlainText
+          text: "Right"
+          color: Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
       }
 
       SettingsLabel { visible: outputProfile.visible; text: "Profile" }
@@ -421,6 +463,8 @@ ColumnLayout {
     property real maximum: 1
     // Where the slider's track ends, for a meter under it to end there too.
     readonly property real trackWidth: volumeSlider._trackEnd
+    // The slider with its value, for a row under it to end where it ends.
+    readonly property real sliderWidth: volumeSlider.width
     signal volumeSet(real value)
     signal muteToggled()
 

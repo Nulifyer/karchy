@@ -36,6 +36,7 @@
 
   {"page": "sound", "label": "Device", "under": "Output", "id": "output-device", "words": ["speakers", "headphones", "output device", "choose output", "hdmi audio"]},
   {"page": "sound", "label": "Volume", "under": "Output", "id": "output-volume", "words": ["loudness", "mute", "speaker volume", "master volume"]},
+  {"page": "sound", "label": "Balance", "words": ["left right", "left and right", "stereo balance", "pan", "one ear", "mono audio"]},
   {"page": "sound", "label": "Device", "under": "Input", "id": "input-device", "words": ["microphone", "mic", "input device", "choose microphone"]},
   {"page": "sound", "label": "Volume", "under": "Input", "id": "input-volume", "words": ["microphone volume", "mic volume", "input level", "mute microphone"]},
   {"page": "sound", "label": "Test sound", "words": ["test speakers", "play a sound"]},

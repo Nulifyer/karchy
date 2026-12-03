@@ -301,7 +301,16 @@ Singleton {
 
   // ------------------------------------------------------------------ levels
 
-  readonly property real outputVolume: volumeSink && volumeSink.audio ? volumeSink.audio.volume : 0
+  // The output's level is its loudest channel and its balance the other
+  // side's share (Model.levelOf, D-283): the keys, the OSD and pactl read it
+  // the same way.
+  readonly property var outputChannels: channelNames(volumeSink)
+  readonly property var outputVolumes: volumeSink && volumeSink.audio ? volumeSink.audio.volumes : []
+  readonly property real outputVolume: Model.levelOf(outputVolumes)
+  readonly property bool outputHasBalance: Model.hasBalance(outputChannels)
+  // At 0 the channels hold no balance: the one it had is shown and comes back.
+  readonly property real outputBalance: outputVolume > 0 || !volumeSink
+    ? Model.balanceOf(outputChannels, outputVolumes) : (heldBalances[String(volumeSink.name || "")] || 0)
   readonly property bool outputMuted: volumeSink && volumeSink.audio ? volumeSink.audio.muted : false
   // A virtual source is untyped in Quickshell (see Model.isUntypedSource), so
   // its volume and mute go through wpctl (UntypedInput), and there is no
@@ -322,13 +331,54 @@ Singleton {
   readonly property bool hasInput: !!(source && source.audio) || (inputViaWpctl && UntypedInput.known)
   readonly property bool anyAudible: (hasOutput && !outputMuted) || (hasInput && !inputMuted)
 
+  // A node's channels by name ("Front Left"), for Model's balance.
+  function channelNames(node) {
+    var out = []
+    var channels = node && node.audio ? node.audio.channels : null
+    for (var i = 0; i < (channels ? channels.length : 0); i++) out.push(PwAudioChannel.toString(channels[i]))
+    return out
+  }
+
+  // The balance each output had before its level went to 0, by name, so it
+  // comes back with the sound.
+  property var heldBalances: ({})
+  onOutputVolumesChanged: {
+    if (!volumeSink || outputVolume <= 0) return
+    var name = String(volumeSink.name || "")
+    if (heldBalances[name] === outputBalance) return
+    var next = Object.assign({}, heldBalances)
+    next[name] = outputBalance
+    heldBalances = next
+  }
+
+  // A device's level, its loudest channel.
+  function levelOf(node) {
+    return node && node.audio ? Model.levelOf(node.audio.volumes) : 0
+  }
+
+  // Sets a device's level and keeps its balance.
+  function setLevel(node, level) {
+    if (!node || !node.audio) return
+    var balance = heldBalances[String(node.name || "")] || 0
+    node.audio.volumes = Model.withLevel(channelNames(node), node.audio.volumes, level, balance)
+  }
+
   // Raising the level unmutes, as the volume keys do; lowering leaves a mute.
   function setOutputVolume(v) {
     if (!volumeSink || !volumeSink.audio) return outputVolume
     var volume = Math.max(0, Math.min(1, v))
-    if (volumeSink.audio.muted && volume > volumeSink.audio.volume) volumeSink.audio.muted = false
-    volumeSink.audio.volume = volume
+    if (volumeSink.audio.muted && volume > outputVolume) volumeSink.audio.muted = false
+    setLevel(volumeSink, volume)
     return volume
+  }
+
+  // -1 only the left, 1 only the right; the louder side stays at the level.
+  function setOutputBalance(b) {
+    if (!volumeSink || !volumeSink.audio || !outputHasBalance) return
+    var next = Object.assign({}, heldBalances)
+    next[String(volumeSink.name || "")] = b
+    heldBalances = next
+    volumeSink.audio.volumes = Model.volumesFor(outputChannels, outputVolume, b)
   }
 
   function setInputVolume(v) {

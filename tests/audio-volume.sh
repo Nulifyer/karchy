@@ -1,0 +1,96 @@
+#!/bin/bash
+# karchy-audio-output-volume, the volume keys' command (D-283): a step moves
+# the loudest channel and keeps the balance, the OSD shows that channel's
+# level, and the level stops at 100%.
+# Usage: tests/audio-volume.sh
+#
+# Changes nothing on the machine: a stand-in pactl that keeps one sink's
+# channels in a file, and stand-ins for the sink lookup and the OSD.
+set -u
+root=$(cd "$(dirname "$0")/.." && pwd)
+
+sandbox=$(mktemp -d)
+trap 'rm -rf "$sandbox"' EXIT
+mkdir -p "$sandbox/bin" "$sandbox/home" "$sandbox/run"
+export HOME=$sandbox/home XDG_RUNTIME_DIR=$sandbox/run XDG_CONFIG_HOME=$sandbox/home/.config
+export KARCHY_PATH=$root
+export PATH=$sandbox/bin:$root/bin:$PATH
+state=$sandbox/channels
+osd=$sandbox/osd
+
+# The sink's channels as "<name> <raw volume>" lines, and its mute.
+cat >"$sandbox/bin/pactl" <<EOF
+#!/bin/bash
+state=$state
+EOF
+cat >>"$sandbox/bin/pactl" <<'EOF'
+case "$1" in
+  get-sink-volume)
+    line="Volume:"
+    while read -r name raw; do
+      line+=" $name: $raw / $(((raw * 100 + 32768) / 65536))% / 0.00 dB,"
+    done <"$state"
+    echo "${line%,}"
+    echo "        balance 0.00"
+    ;;
+  get-sink-mute) echo "Mute: $(cat "$state.mute" 2>/dev/null || echo no)" ;;
+  set-sink-mute) [[ $3 == 0 ]] && echo no >"$state.mute" ;;
+  set-sink-volume)
+    shift 2
+    mapfile -t names < <(cut -d' ' -f1 "$state")
+    (($# == ${#names[@]})) || { echo "wrong channel count" >&2; exit 1; }
+    : >"$state.new"
+    for name in "${names[@]}"; do echo "$name $1" >>"$state.new"; shift; done
+    mv "$state.new" "$state"
+    ;;
+esac
+EOF
+printf '#!/bin/bash\necho alsa_output.test\n' >"$sandbox/bin/karchy-audio-output-sink"
+printf '#!/bin/bash\necho "$*" >%q\n' "$osd" >"$sandbox/bin/karchy-osd"
+chmod +x "$sandbox/bin/"*
+
+failed=0
+check() { # check <what> <command>...
+  local what=$1
+  shift
+  if "$@" >/dev/null 2>&1; then return; fi
+  echo "FAIL: $what"
+  failed=1
+}
+volume() { "$root/bin/karchy-audio-output-volume" "$@"; }
+# Each channel as pactl's percentage (a raw unit of rounding apart is the same).
+channels() { while read -r _ raw; do printf '%s ' $(((raw * 100 + 32768) / 65536)); done <"$state"; echo; }
+pct() { echo $((($1 * 65536 + 50) / 100)); }
+
+# Centred at 50%.
+printf 'front-left %s\nfront-right %s\n' "$(pct 50)" "$(pct 50)" >"$state"
+check "raise steps 5" volume raise
+check "both channels at 55%" test "$(channels)" = "55 55 "
+check "the OSD says 55" grep -q -- '-p 55' "$osd"
+
+# The right side at 60% of the left: Balance toward the left.
+printf 'front-left %s\nfront-right %s\n' "$(pct 50)" "$(pct 30)" >"$state"
+check "raise with the balance to the left" volume raise
+check "the left is at 55%, the right keeps its share" test "$(channels)" = "55 33 "
+check "the OSD reads the loudest channel" grep -q -- '-p 55' "$osd"
+check "lower" volume -15
+check "both come down together" test "$(channels)" = "40 24 "
+
+# A surround sink: the centre and the LFE move with the rest.
+printf 'front-left %s\nfront-right %s\nfront-center %s\nlfe %s\n' "$(pct 80)" "$(pct 40)" "$(pct 80)" "$(pct 80)" >"$state"
+check "raise a surround sink" volume +10
+check "every channel by its share" test "$(channels)" = "90 45 90 90 "
+
+# The top.
+printf 'front-left %s\nfront-right %s\n' "$(pct 98)" "$(pct 49)" >"$state"
+check "raise near the top" volume raise
+check "stops at 100%, the balance kept" test "$(channels)" = "100 50 "
+check "the OSD says 100" grep -q -- '-p 100' "$osd"
+
+# From silence the channels are set alike.
+printf 'front-left 0\nfront-right 0\n' >"$state"
+check "raise from 0" volume raise
+check "both at 5%" test "$(channels)" = "5 5 "
+
+((failed)) && exit 1
+echo "audio-volume: ok"
