@@ -92,6 +92,43 @@ function nodeLabel(node, tr) {
   return friendlyDeviceLabel(node.description || p["node.description"] || node.name || t("audio.unknownDevice", "Unknown"))
 }
 
+// A device's name where another in `nodes` has the same one, as Windows
+// writes it: "USB (Jabra Link 380)", from the first fact that tells them
+// apart (its full name, the product, the sound card, the profile), else its
+// place among them, "USB (2)". Alone, it is just the name.
+function distinctLabel(node, nodes, tr) {
+  var label = nodeLabel(node, tr)
+  if (!node) return label
+  var list = Array.isArray(nodes) ? nodes : []
+  var group = []
+  for (var i = 0; i < list.length; i++) {
+    var other = list[i]
+    if (other && nodeLabel(other, tr) === label) group.push(other)
+  }
+  if (group.length < 2) return label
+  var facts = [
+    function(n) { return friendlyDeviceLabel(n.description || nodeProps(n)["node.description"] || "") },
+    function(n) { return String(nodeProps(n)["device.product.name"] || "") },
+    function(n) { var p = nodeProps(n); return String(p["api.alsa.card.name"] || p["alsa.card_name"] || "") },
+    function(n) { return String(nodeProps(n)["device.profile.description"] || "") }
+  ]
+  for (var f = 0; f < facts.length; f++) {
+    var mine = facts[f](node).trim()
+    if (!mine || mine === label) continue
+    var unique = true
+    for (var g = 0; g < group.length; g++) {
+      if (group[g] === node || (group[g].id !== undefined && group[g].id === node.id)) continue
+      if (facts[f](group[g]).trim() === mine) { unique = false; break }
+    }
+    if (unique) return label + " (" + mine + ")"
+  }
+  var place = 1
+  for (var k = 0; k < group.length; k++) {
+    if (group[k] === node || (group[k].id !== undefined && group[k].id === node.id)) { place = k + 1; break }
+  }
+  return label + " (" + place + ")"
+}
+
 function isHeadphones(node) {
   if (!node) return false
   var p = nodeProps(node)
@@ -280,6 +317,7 @@ if (typeof module !== "undefined") {
     friendlyDeviceLabel: friendlyDeviceLabel,
     nodeProps: nodeProps,
     nodeLabel: nodeLabel,
+    distinctLabel: distinctLabel,
     isHeadphones: isHeadphones,
     sinkGlyph: sinkGlyph,
     sourceGlyph: sourceGlyph,

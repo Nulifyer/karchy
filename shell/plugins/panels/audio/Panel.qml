@@ -313,6 +313,13 @@ Panel {
     return AudioControl.nodeLabel(node)
   }
 
+  // A device row's name, told apart from a same-named one in its list.
+  function rowLabel(node, rows) {
+    var nodes = []
+    for (var i = 0; i < rows.length; i++) nodes.push(nodeFor(rows[i]))
+    return Model.distinctLabel(node, nodes, Commons.I18n.t)
+  }
+
   function sinkGlyph(node) {
     return Icons.glyph(Model.sinkGlyph(node))
   }
@@ -760,7 +767,7 @@ Panel {
 
       Text {
         textFormat: Text.PlainText
-        text: root.nodeLabel(sinkRow.node)
+        text: root.rowLabel(sinkRow.node, root.displayAudioSinks)
         color: root.panelText
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
@@ -821,7 +828,7 @@ Panel {
 
       Text {
         textFormat: Text.PlainText
-        text: root.nodeLabel(sourceRow.node)
+        text: root.rowLabel(sourceRow.node, root.displayAudioSources)
         color: root.panelText
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
