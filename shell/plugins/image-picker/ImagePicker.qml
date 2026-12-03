@@ -382,9 +382,14 @@ Item {
   }
 
   function openThemeRows() {
-    openSelector("", themeRows, currentThemePreview(), "", "", true, true)
+    var current = currentThemePreview()
+    openSelector("", themeRows, current, "", "", true, true)
     themeMode = true
+    // The theme in use is new since the rows were read (just installed from
+    // Settings): the refresh behind the open moves to it.
+    currentThemeMissing = current === ""
   }
+  property bool currentThemeMissing: false
 
   // A refresh asked mid-refresh (a deletion finishing behind the open-time
   // one) queues a second pass instead of leaving the list stale.
@@ -445,7 +450,8 @@ Item {
       // A theme was added or removed since the rows were last read. Keep the
       // user's place in the carousel rather than jumping back to the current;
       // a just-deleted selection lands on the theme before it.
-      selectedImage = deleteSelectionPath || currentPath() || currentThemePreview()
+      selectedImage = deleteSelectionPath || (currentThemeMissing ? currentThemePreview() : "") || currentPath() || currentThemePreview()
+      currentThemeMissing = false
       deleteSelectionPath = ""
       awaitingDeleteRefresh = false
       imageRows = rows
