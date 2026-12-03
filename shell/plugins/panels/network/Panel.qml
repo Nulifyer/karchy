@@ -1532,6 +1532,7 @@ Panel {
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             focusable: false
+            accessibleName: Commons.I18n.t("network.vpn")
             options: [
               { value: "off", label: Commons.I18n.t("network.vpnModeOff"), tooltip: Commons.I18n.t("network.vpnModeOffTooltip") },
               { value: "auto", label: Commons.I18n.t("network.vpnModeAuto"), tooltip: Commons.I18n.t("network.vpnModeAutoTooltip") },
