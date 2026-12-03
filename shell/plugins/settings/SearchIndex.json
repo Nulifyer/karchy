@@ -1,4 +1,5 @@
 [
+  {"page": "network", "label": "Airplane mode", "when": "radio", "words": ["airplane", "flight mode", "aeroplane", "radios", "wireless off", "turn off wifi and bluetooth"]},
   {"page": "network", "label": "Status", "id": "connection-status", "words": ["ip address", "connection", "mac address", "hardware address", "gateway"]},
   {"page": "network", "label": "Saved networks", "words": ["wifi", "wi-fi", "known networks", "metered", "trusted network", "forget network", "private address", "random mac", "static ip", "manual ip", "wifi band"]},
   {"page": "network", "label": "Join hidden network…", "words": ["hidden network", "ssid"]},
@@ -133,5 +134,8 @@
   {"page": "about", "label": "Rename this computer", "words": ["hostname", "rename", "computer name", "device name", "pc name"]},
   {"page": "about", "label": "Updates and channel…", "words": ["update", "updates", "channel", "nightly", "stable", "windows update"]},
   {"page": "about", "label": "Release notes", "words": ["changelog", "what's new"]},
-  {"page": "about", "label": "Warn at sign-in when drawing on the processor", "words": ["software rendering", "gpu", "graphics driver"]}
+  {"page": "about", "label": "Warn at sign-in when drawing on the processor", "words": ["software rendering", "gpu", "graphics driver"]},
+  {"page": "startup", "label": "Startup apps", "words": ["startup", "autostart", "login items", "start at sign-in", "start at login", "add startup app", "disable startup app", "stop app starting", "apps that open at sign-in"]},
+  {"page": "printers", "label": "Printers", "words": ["printer", "printing", "print", "cups", "default printer", "test page", "print queue", "print jobs", "cancel printing", "remove printer"]},
+  {"page": "printers", "label": "Add a printer…", "words": ["add printer", "network printer", "printer ip address", "install printer", "wireless printer"]}
 ]

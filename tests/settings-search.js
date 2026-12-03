@@ -36,7 +36,7 @@ for (const e of entries) {
   if (e.under) assert.ok(sourceOf[e.page].includes('"' + e.under + '"'), e.page + ": no heading \"" + e.under + "\"")
   assert.ok(!ids.has(e.page + "/" + e.id), e.page + ": two entries with the id " + e.id + " (give one an \"id\")")
   ids.add(e.page + "/" + e.id)
-  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness"].includes(need), "unknown need " + need)
+  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio"].includes(need), "unknown need " + need)
 }
 
 // The Network page opens at its own parts by these names (NetworkSection
@@ -65,7 +65,8 @@ const notSettings = {
   users: ["Users", "Remove", "New user", "Username", "Full name", "Password", "Repeat it", "Administrator", "Signing in", "New password"],
   security: ["Security", "Passwords", "Startup", "Security key"],
   ssh: ["SSH & Git", "Server", "Connect with", "Who can sign in"],
-  about: ["About", "New name"]
+  about: ["About", "New name"],
+  printers: ["Address"]
 }
 function rowsOf(source) {
   const out = []
@@ -91,7 +92,7 @@ assert.deepStrictEqual(missing, [], "rows not in shell/plugins/settings/SearchIn
 
 // 3. What people type finds the setting, best first. Everything a computer
 // can have is there.
-const all = { battery: true, backlight: true, keyboardBacklight: true, lid: true, hibernation: true, touchpad: true, powerProfiles: true, powerSaver: true, fingerprint: true, displayBrightness: true }
+const all = { battery: true, backlight: true, keyboardBacklight: true, lid: true, hibernation: true, touchpad: true, powerProfiles: true, powerSaver: true, fingerprint: true, displayBrightness: true, radio: true }
 const first = (query, hardware) => { const r = S.search(entries, query, pages, hardware || all); return r.length ? r[0].pageLabel + " › " + r[0].entry.label : "" }
 const finds = {
   "brightness": "Displays › Brightness", "restore point": "Storage › Restore points", "snapshot": "Storage › Restore points",

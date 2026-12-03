@@ -202,7 +202,7 @@ ColumnLayout {
     triggerLabel: "Add an app"
     placeholderText: "Search apps"
     emptyText: "No installed app matches"
-    enabled: root.installed.length > 0 && !act.running
+    enabled: (root.installed.length > 0 && !act.running) || busy
     busy: act.running && root.busyId !== "" && !(root.apps || []).some(function(a) { return a.id === root.busyId })
     value: ""
     options: root.installed.map(function(app) { return { value: app.id, label: app.name } })

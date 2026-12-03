@@ -302,7 +302,6 @@ ColumnLayout {
         focusable: true
         bordered: true
         text: "Look again"
-        enabled: !finder.running
         busy: finder.running
         onClicked: root.look()
       }

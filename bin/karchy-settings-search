@@ -55,6 +55,12 @@ has_fingerprint() {
   karchy-hw-fingerprint || command -v fprintd-enroll
 }
 
+# A radio karchy can switch (Wi-Fi, Bluetooth, mobile broadband): airplane
+# mode's row shows where there is one.
+has_radio() {
+  [[ -n $(rfkill -n -o TYPE 2>/dev/null) ]]
+}
+
 hardware() {
   local profiles
   profiles=$(karchy-powerprofiles-list 2>/dev/null) || profiles=""
@@ -66,11 +72,12 @@ hardware() {
     --argjson hibernation "$(is karchy-hibernation-available)" \
     --argjson touchpad "$(is has_touchpad)" \
     --argjson fingerprint "$(is has_fingerprint)" \
+    --argjson radio "$(is has_radio)" \
     --argjson ddc "$(is command -v ddcutil)" \
     --arg profiles "$profiles" '
     ($profiles | split("\n") | map(select(. != ""))) as $p |
     {battery: $battery, backlight: $backlight, keyboardBacklight: $keyboardBacklight, lid: $lid,
-     hibernation: $hibernation, touchpad: $touchpad, fingerprint: $fingerprint,
+     hibernation: $hibernation, touchpad: $touchpad, fingerprint: $fingerprint, radio: $radio,
      displayBrightness: ($backlight or $ddc),
      powerProfiles: ($p | length > 0), powerSaver: ($p | index("power-saver") != null)}'
 }
