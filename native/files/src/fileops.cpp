@@ -147,6 +147,8 @@ struct FileOps::Job {
   // Of the sources, how many were copied, moved or trashed, whole or in
   // part (not skipped, not failed): what the window's toast counts.
   int handled = 0;
+  // Where the sources went, each by its final name ("Report (2).pdf").
+  QStringList landed;
 
   ~Job() { g_object_unref(cancellable); }
 
@@ -356,6 +358,7 @@ bool copyTree(Job *job, GFile *src, GFile *dst, qint64 &base, bool top, Made *ma
       return false;
     }
     if (made && !merging) made->push_back({locOf(src), locOf(target)});
+    if (top) job->landed << locOf(target);
     ++job->doneItems;
     bool all = true;
     GFileEnumerator *en = g_file_enumerate_children(src, "standard::name", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, job->cancellable, &err);
@@ -413,11 +416,11 @@ bool copyTree(Job *job, GFile *src, GFile *dst, qint64 &base, bool top, Made *ma
     return false;
   }
   if (made) made->push_back({locOf(src), locOf(target)});
+  if (top) job->landed << locOf(target);
   base += size;
   ++job->doneItems;
   job->progress(base);
   g_object_unref(target);
-  Q_UNUSED(top);
   return true;
 }
 
@@ -571,7 +574,8 @@ void FileOps::finished(Job *job) {
       }
       Q_EMIT jobsChanged();
       Q_EMIT jobFinished(id, ok, message, j->touched,
-        QVariantMap{{QStringLiteral("handled"), j->handled}, {QStringLiteral("undoable"), undoable}});
+        QVariantMap{{QStringLiteral("handled"), j->handled}, {QStringLiteral("undoable"), undoable},
+          {QStringLiteral("landed"), j->landed}});
       // A job that went as asked leaves nothing to look at; one that failed
       // stays until dismissed.
       if (ok || canceled) dismiss(id);
@@ -738,6 +742,7 @@ int FileOps::move(const QStringList &sources, const QString &destination) {
           j->undoPairs.push_back({s, locOf(dst)});
           ++j->doneItems;
           ++j->handled;
+          j->landed << locOf(dst);
           j->progress(0);
           break;
         }

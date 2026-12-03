@@ -4,9 +4,10 @@ import Karchy.Files
 // Karchy.Files on real files (tests/files-native.sh makes them and runs
 // this): the calls that answer from background threads, what Undo takes
 // back after a merged copy, copies into themselves, a move that skipped
-// everything, a copy into a folder that can't be written, same-named files
-// in the Trash, Empty Trash, and a search while the list is sorted. Prints
-// a PASS or FAIL line for each check, and ALL PASS at the end.
+// everything, where a kept-both copy landed, a copy into a folder that
+// can't be written, same-named files in the Trash, Empty Trash, and a
+// search while the list is sorted. Prints a PASS or FAIL line for each
+// check, and ALL PASS at the end.
 Item {
   id: root
   // The folder of test files: the last argument.
@@ -89,6 +90,16 @@ Item {
         job(FileOps.move([t + "/X/notes.txt"], t + "/Y"), function(ok, message, result) {
           check("move, all skipped: nothing handled, no Undo step", ok && result.handled === 0 && !result.undoable && FileOps.undoText === before)
           next()
+        })
+      },
+      // Keep both: the copy says where it landed, under its new name.
+      function() {
+        root.answer = "both"
+        job(FileOps.copy([t + "/X/notes.txt"], t + "/Y"), function(ok, message, result) {
+          root.answer = "skip"
+          check("copy, keep both: landed as notes (2).txt, with Undo", ok && result.handled === 1 && result.undoable
+            && result.landed.length === 1 && result.landed[0] === t + "/Y/notes (2).txt")
+          job(FileOps.undo(), function() { next() })
         })
       },
       // Into a folder that can't be written: said in plain words, nothing left.

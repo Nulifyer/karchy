@@ -668,9 +668,15 @@ Item {
   Connections {
     target: FileOps
     function onJobFinished(id, ok, message, touched, result) {
+      const info = root.started[id]
+      // What was pasted or dropped here is selected, as Explorer does.
+      const landed = info && info.target === root.location && result && result.landed ? result.landed : []
+      if (landed.length > 0) {
+        root.reveal = FileOps.nameOf(landed[0])
+        root.revealMore = landed.map(function(l) { return FileOps.nameOf(l) })
+      }
       if (touched.indexOf(root.location) !== -1 || touched.indexOf(folder.location) !== -1) folder.reload()
       drives.refresh()
-      const info = root.started[id]
       if (!info || !ok) return
       if (info.after) { info.after(touched); return }
       // A copy, move or Trash counts what it did: the items skipped at a

@@ -129,7 +129,8 @@ Q_SIGNALS:
   // A job ended: what it did, in a sentence, and the folders it changed.
   // `result`: { handled } how many of a copy's, move's or trash's sources it
   // did (none when every one was skipped), { undoable } whether it added an
-  // Undo step.
+  // Undo step, { landed } where a copy's or move's sources went, each by its
+  // final name.
   void jobFinished(int id, bool ok, const QString &message, const QStringList &touched, const QVariantMap &result);
 
 private:
