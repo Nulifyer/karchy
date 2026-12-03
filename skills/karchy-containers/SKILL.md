@@ -31,7 +31,7 @@ karchy containers engines    # {"engine":"podman","also":"","cli":"docker"}
 
 | What is installed | What the app does |
 | --- | --- |
-| Neither | The window says no container engine is installed and opens Quick install at Podman and Docker. Every `karchy containers` command but `open`, `engine` and `engines` exits 3 with one sentence. The bar icon never shows. |
+| Neither | The window says no container engine is installed and opens Quick install at Podman and Docker. Every `karchy containers` command but `open` (also `karchy containers` alone, which opens the window), `engine` and `engines` exits 3 with one sentence. The bar icon never shows. |
 | Podman | Uses it. With karchy's Podman setup (`karchy-podman`), `docker` is Podman too (`podman-docker`), so `cli` is `docker`. Podman installed by hand has no `docker` command: `cli` is `podman`. |
 | Docker | Uses it. `list`, `summary` and `images` exit 4 with one sentence when Docker does not answer: its service is not running, or the user is not in the `docker` group in this session yet (Quick install adds the group, which applies at the next sign-in). The window shows that sentence. |
 | Both | Uses Podman, because it runs as the user with no service to start and no group to join. The window and the panel say that Docker is installed too. Docker's containers are not listed; use `docker ps` for them. To make the app show Docker's, the user removes Podman. |

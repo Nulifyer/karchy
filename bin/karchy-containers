@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=List and control containers with Podman or Docker, whichever is installed (D-63, D-164)
-# karchy:args=open [container] | engine | engines | summary | list | images | watch | start|stop|restart|remove <container> | logs <container> [lines] | follow <container> | compose up|down|restart <project> | forget <project> | remove-image <image> | prune
+# karchy:args=[open [container]] | engine | engines | summary | list | images | watch | start|stop|restart|remove <container> | logs <container> [lines] | follow <container> | compose up|down|restart <project> | forget <project> | remove-image <image> | prune
 # karchy:examples=karchy containers open | karchy containers list | karchy containers compose down myapp
 
 # The Containers panel and window (shell/plugins/containers) read and act
@@ -300,8 +300,9 @@ follow() {
 }
 
 case "${1:-}" in
-  # The window, at one container's page when a name is given.
-  open) exec karchy-shell shell summon karchy.containers "$(jq -cn --arg c "${2:-}" 'if $c == "" then {} else {container: $c} end')" >/dev/null ;;
+  # The window, at one container's page when a name is given; with no
+  # arguments too, as Quick install's command does.
+  "" | open) exec karchy-shell shell summon karchy.containers "$(jq -cn --arg c "${2:-}" 'if $c == "" then {} else {container: $c} end')" >/dev/null ;;
   engine) engine; exit ;;
   engines) find_engine; jq -cn --arg engine "$ENGINE" --arg also "$ALSO" --arg cli "$CLI" '{engine: $engine, also: $also, cli: $cli}'; exit ;;
 esac

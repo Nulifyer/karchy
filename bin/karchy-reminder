@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Set and show lightweight desktop notification reminders
-# karchy:args=[-i|--interactive] | <minutes> [message] | show [-j|--json] | clear
+# karchy:args=-i|--interactive | <minutes> [message] | show [-j|--json] | clear
 # karchy:examples=karchy reminder -i | karchy reminder 5 | karchy reminder 30 "Check the oven" | karchy reminder show | karchy reminder show --json | karchy reminder clear
 
 set -euo pipefail

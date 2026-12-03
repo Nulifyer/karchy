@@ -367,17 +367,30 @@ group_has_binary_commands() {
   group_has_child_commands "$group"
 }
 
+# Whether a command can't run without arguments: every form its args line
+# gives (forms are separated by " | ") needs a word. "[search] | window
+# [search] | info <id>" doesn't: its first form is all optional.
 command_requires_args() {
   local key="$1"
   local args="${COMMAND_ARGS[$key]}"
-  local required="$args"
+  local required="" form=""
 
-  while [[ $required =~ ^(.*)\[[^][]*\](.*)$ ]]; do
-    required="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+  [[ -n $args ]] || return 1
+  while [[ -n $args ]]; do
+    if [[ $args == *" | "* ]]; then
+      form=${args%% | *}
+      args=${args#* | }
+    else
+      form=$args
+      args=""
+    fi
+    required=$form
+    while [[ $required =~ ^(.*)\[[^][]*\](.*)$ ]]; do
+      required="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+    done
+    required="${required// /}"
+    [[ -n $required ]] || return 1
   done
-
-  required="${required// /}"
-  [[ -n $required ]]
 }
 
 # A command whose documented arguments are all flags can't take a word, so a
