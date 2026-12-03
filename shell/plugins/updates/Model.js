@@ -116,8 +116,12 @@ function channelLabel(channel) {
 // The choices: the channels with a release, and the one in use when it
 // isn't among them (one with no release, or a channel karchy no longer
 // has), so the group always shows it.
+// karchy's channels (bin/karchy-channel), offered while `karchy channel
+// available` couldn't reach the repository to say which have a release.
+var knownChannels = ["stable", "nightly"]
 function channelOptions(channels, current) {
-  if (channels.length === 0) return current ? [current] : []
+  if (!current) return []
+  if (channels.length === 0) channels = knownChannels
   return current && channels.indexOf(current) < 0 ? channels.concat([current]) : channels
 }
 

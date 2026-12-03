@@ -66,7 +66,14 @@ Item {
   readonly property bool updating: run.state === "running" || launching
   // Install pressed, the terminal not yet started.
   property bool launching: false
-  readonly property var runNote: Model.runMessage(run, now)
+  // A run that failed at its check says what the window's own check says
+  // (offline): one message, the check's, which tells how old the list is.
+  readonly property var runNote: {
+    var note = Model.runMessage(run, now)
+    var sameFailure = checkError && (note && note.text === checkError.error
+      || run.state === "failed" && run.step === "Checking for updates")
+    return sameFailure ? null : note
+  }
   property double now: Date.now()
   // Channels with a release, from `karchy channel available`.
   property var channels: []
@@ -169,9 +176,12 @@ Item {
     root.run = next
     root.now = Date.now()
     if (next.state === "running") root.launching = false
-    // Done (or stopped): the list on the page is history now.
+    // Done (or stopped): the list on the page is history now. Installed, it
+    // is gone from the page, so a check that fails after it (offline) never
+    // shows what was just installed as still to come.
     if (wasRunning && next.state !== "running" && root.opened) {
       root.launching = false
+      if (next.state === "done") { root.plan = null; root.checkError = null }
       root.check()
       historyProc.running = true
     }
@@ -233,6 +243,8 @@ Item {
     } else {
       root.checkError = null
       root.plan = next
+      // Offline at opening, the channels are read again once the check gets through.
+      if (root.channels.length === 0 && !channelsProc.running) channelsProc.running = true
     }
   }
 

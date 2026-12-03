@@ -123,7 +123,9 @@ assert.strictEqual(M.quiet(null), "")
 // The channel choices: a channel in use that isn't among them stays shown.
 assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "rc"), ["stable", "nightly", "rc"])
 assert.deepStrictEqual(M.channelOptions(["stable", "nightly"], "nightly"), ["stable", "nightly"])
-assert.deepStrictEqual(M.channelOptions([], "rc"), ["rc"])
+assert.deepStrictEqual(M.channelOptions([], "rc"), ["stable", "nightly", "rc"])
+// Offline, both of karchy's channels, not only the current one.
+assert.deepStrictEqual(M.channelOptions([], "nightly"), ["stable", "nightly"])
 assert.deepStrictEqual(M.channelOptions([], ""), [])
 // A list's version columns: its widest old and new version as shown (one
 // character a unit here), "new" for a new package, a dev build's stamp left
