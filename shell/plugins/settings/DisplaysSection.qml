@@ -221,6 +221,7 @@ ColumnLayout {
   // after a change and keep what was typed after a refusal.
   property int nightRevision: 0
   property string nightError: ""
+  property string nightErrorSetting: ""
   // The warmth being dragged, in kelvin; 0 while none is.
   property int nightPreview: 0
   // A warmth to save once the preview in flight has been shown; 0 for none.
@@ -258,6 +259,8 @@ ColumnLayout {
       return
     }
     root.nightError = ""
+    // A time's refusal goes under that time's field.
+    root.nightErrorSetting = args[0] === "set" && (args[1] === "from" || args[1] === "to") ? args[1] : ""
     nightProc.command = ["karchy-settings-nightlight"].concat(args)
     nightProc.running = true
   }
@@ -773,29 +776,41 @@ ColumnLayout {
         onToggled: root.setNight(["set", "schedule", root.night.schedule ? "off" : "on"])
       }
 
-      SettingsLabel { visible: root.night.schedule; text: "Turn on at" }
-      NightTimeField {
+      // Each time with the line under it: the format, or the command's own
+      // sentence about it (a time it couldn't read, hours that start and end
+      // together).
+      SettingsLabel { visible: root.night.schedule; text: "Turn on at"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
         visible: root.night.schedule
-        setting: "from"
-        saved: root.night.from
-        Accessible.name: "Turn night light on at"
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
+        NightTimeField {
+          setting: "from"
+          saved: root.night.from
+          Accessible.name: "Turn night light on at"
+        }
+        FieldNote { hint: "24-hour, like 20:00"; error: root.nightErrorSetting === "from" ? root.nightError : "" }
       }
 
-      SettingsLabel { visible: root.night.schedule; text: "Turn off at" }
-      NightTimeField {
+      SettingsLabel { visible: root.night.schedule; text: "Turn off at"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
         visible: root.night.schedule
-        setting: "to"
-        saved: root.night.to
-        Accessible.name: "Turn night light off at"
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
+        NightTimeField {
+          setting: "to"
+          saved: root.night.to
+          Accessible.name: "Turn night light off at"
+        }
+        FieldNote { hint: "24-hour, like 07:00"; error: root.nightErrorSetting === "to" ? root.nightError : "" }
       }
 
-      // The command's own sentence: a time it couldn't read, or hours that
-      // start and end together. Under the fields, so they stay where they are.
+      // Any other refusal (switching it on or off, the warmth).
       InlineMessage {
         Layout.columnSpan: root.wide ? 2 : 1
         Layout.fillWidth: true
         kind: "error"
-        details: root.nightError
+        details: root.nightErrorSetting === "" ? root.nightError : ""
         dismissible: true
         onDismissed: root.nightError = ""
       }
@@ -823,7 +838,7 @@ ColumnLayout {
 
   // A time of day, typed as hours and minutes. Saved on Enter or when the
   // field is left; a time the command refuses stays in the field with the
-  // reason shown above.
+  // reason shown under it.
   component NightTimeField: TextField {
     property string setting: ""
     property string saved: ""

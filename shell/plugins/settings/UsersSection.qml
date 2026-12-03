@@ -50,6 +50,7 @@ ColumnLayout {
   property string nameError: ""
   property string fullNameError: ""
   property string passwordError: ""
+  property string repeatError: ""
   // Adding now makes it more than one person on a computer that signs in by
   // itself: that stops.
   readonly property bool addEndsAutologin: autologin.on === true && users.length === 1
@@ -123,6 +124,7 @@ ColumnLayout {
     root.nameError = ""
     root.fullNameError = ""
     root.passwordError = ""
+    root.repeatError = ""
     if (root.failed.tag === "add") root.failed = ({})
     addName.text = ""
     addFullName.text = ""
@@ -137,9 +139,14 @@ ColumnLayout {
     root.nameError = ""
     root.fullNameError = ""
     root.passwordError = ""
-    if (name === "") { root.nameError = "Type a username."; addName.forceActiveFocus(); return }
-    if (addPassword.text === "") { root.passwordError = "Type a password."; addPassword.forceActiveFocus(); return }
-    if (addPassword.text !== addRepeat.text) { root.passwordError = "The passwords don't match."; addRepeat.forceActiveFocus(); return }
+    root.repeatError = ""
+    // Every field's problem at once, each under its field.
+    if (name === "") root.nameError = "Type a username."
+    if (addPassword.text === "") root.passwordError = "Type a password."
+    else if (addPassword.text !== addRepeat.text) root.repeatError = "The passwords don't match."
+    if (root.nameError !== "") { addName.forceActiveFocus(); return }
+    if (root.passwordError !== "") { addPassword.forceActiveFocus(); return }
+    if (root.repeatError !== "") { addRepeat.forceActiveFocus(); return }
     var endsAutologin = root.addEndsAutologin
     root.change("add", ["add", name, root.addRole].concat(full !== "" ? [full] : []), addPassword.text, function(ok, out, cancelled) {
       if (!ok) {
@@ -213,16 +220,6 @@ ColumnLayout {
     }
   }
 
-  component FieldError: Text {
-    visible: text !== ""
-    Layout.fillWidth: true
-    textFormat: Text.PlainText
-    color: Commons.Color.status.error
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-    wrapMode: Text.Wrap
-  }
-
   PageHeader {
     title: "Users"
     explanation: "Each person signs in with their own password and has a home folder nobody else can open. An administrator can change the system and these accounts; every change here asks for an administrator's password."
@@ -289,51 +286,65 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Username" }
-      TextField {
-        id: addName
+      // Each field with the line under it: its rule, or what is wrong.
+      SettingsLabel { text: "Username"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
         Layout.fillWidth: true
-        placeholderText: "lowercase letters, digits, - or _"
-        Accessible.name: "Username"
-        onTextEdited: root.nameError = ""
-        onAccepted: addFullName.forceActiveFocus()
-      }
-      Item { visible: root.wide && root.nameError !== ""; implicitWidth: 1; implicitHeight: 1 }
-      FieldError { text: root.nameError }
-
-      SettingsLabel { text: "Full name" }
-      TextField {
-        id: addFullName
-        Layout.fillWidth: true
-        placeholderText: "Optional"
-        Accessible.name: "Full name"
-        onTextEdited: root.fullNameError = ""
-        onAccepted: addPassword.forceActiveFocus()
-      }
-      Item { visible: root.wide && root.fullNameError !== ""; implicitWidth: 1; implicitHeight: 1 }
-      FieldError { text: root.fullNameError }
-
-      SettingsLabel { text: "Password" }
-      TextField {
-        id: addPassword
-        Layout.fillWidth: true
-        password: true
-        Accessible.name: "Password"
-        onTextEdited: root.passwordError = ""
-        onAccepted: addRepeat.forceActiveFocus()
+        spacing: Style.spacing.xs
+        TextField {
+          id: addName
+          Layout.fillWidth: true
+          Accessible.name: "Username"
+          Accessible.description: "Lowercase letters, digits, - or _"
+          onTextEdited: root.nameError = ""
+          onAccepted: addFullName.forceActiveFocus()
+        }
+        FieldNote { hint: "Lowercase letters, digits, - or _"; error: root.nameError }
       }
 
-      SettingsLabel { text: "Repeat it" }
-      TextField {
-        id: addRepeat
+      SettingsLabel { text: "Full name"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
         Layout.fillWidth: true
-        password: true
-        Accessible.name: "Repeat the password"
-        onTextEdited: root.passwordError = ""
-        onAccepted: root.add()
+        spacing: Style.spacing.xs
+        TextField {
+          id: addFullName
+          Layout.fillWidth: true
+          Accessible.name: "Full name"
+          onTextEdited: root.fullNameError = ""
+          onAccepted: addPassword.forceActiveFocus()
+        }
+        FieldNote { hint: "Optional"; error: root.fullNameError }
       }
-      Item { visible: root.wide && root.passwordError !== ""; implicitWidth: 1; implicitHeight: 1 }
-      FieldError { text: root.passwordError }
+
+      SettingsLabel { text: "Password"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
+        TextField {
+          id: addPassword
+          Layout.fillWidth: true
+          password: true
+          Accessible.name: "Password"
+          onTextEdited: root.passwordError = ""
+          onAccepted: addRepeat.forceActiveFocus()
+        }
+        FieldNote { error: root.passwordError }
+      }
+
+      SettingsLabel { text: "Repeat it"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
+        TextField {
+          id: addRepeat
+          Layout.fillWidth: true
+          password: true
+          Accessible.name: "Repeat the password"
+          onTextEdited: root.repeatError = ""
+          onAccepted: root.add()
+        }
+        FieldNote { error: root.repeatError }
+      }
 
       // The same switch as on each account's row (D-218), with what the
       // choice means under it.

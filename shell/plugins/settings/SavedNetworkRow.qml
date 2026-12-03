@@ -103,6 +103,12 @@ ColumnLayout {
   }
   Component.onCompleted: { resetIp(); readBands() }
 
+  // A refused IP setting's reason, under the field it is about.
+  readonly property string ipError: act.error !== "" && act.tag === "ip" ? act.error.split("\n")[0] : ""
+  readonly property string ipErrorField: root.ipError === "" ? ""
+    : /DNS server/.test(root.ipError) ? "dns"
+    : /gateway/i.test(root.ipError) ? "gateway" : "address"
+
   function saveIp() {
     act.tag = "ip"
     var dns = dnsField.text.trim().split(/[\s,]+/).filter(function(s) { return s !== "" })
@@ -301,45 +307,58 @@ ColumnLayout {
         }
       }
 
-      SettingsLabel { visible: root.ipMode === "manual"; text: "Address" }
-      TextField {
-        id: addressField
+      // Each field with the line under it: its format, or why it was refused.
+      SettingsLabel { visible: root.ipMode === "manual"; text: "Address"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
         visible: root.ipMode === "manual"
         Layout.fillWidth: true
-        placeholderText: "192.168.1.20/24"
-        onTextEdited: root.ipEdited = true
-        onAccepted: gatewayField.forceActiveFocus()
+        spacing: Style.spacing.xs
+        TextField {
+          id: addressField
+          Layout.fillWidth: true
+          placeholderText: "192.168.1.20/24"
+          onTextEdited: root.ipEdited = true
+          onAccepted: gatewayField.forceActiveFocus()
+        }
+        FieldNote { hint: "Address/size: most home networks are /24"; error: root.ipErrorField === "address" ? root.ipError : "" }
       }
 
-      SettingsLabel { visible: root.ipMode === "manual"; text: "Gateway" }
-      TextField {
-        id: gatewayField
+      SettingsLabel { visible: root.ipMode === "manual"; text: "Gateway"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
         visible: root.ipMode === "manual"
         Layout.fillWidth: true
-        placeholderText: "192.168.1.1"
-        onTextEdited: root.ipEdited = true
-        onAccepted: dnsField.forceActiveFocus()
+        spacing: Style.spacing.xs
+        TextField {
+          id: gatewayField
+          Layout.fillWidth: true
+          placeholderText: "192.168.1.1"
+          onTextEdited: root.ipEdited = true
+          onAccepted: dnsField.forceActiveFocus()
+        }
+        FieldNote { hint: "The router's address"; error: root.ipErrorField === "gateway" ? root.ipError : "" }
       }
 
-      SettingsLabel { visible: root.ipMode === "manual"; text: "DNS servers" }
-      TextField {
-        id: dnsField
+      SettingsLabel { visible: root.ipMode === "manual"; text: "DNS servers"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
         visible: root.ipMode === "manual"
         Layout.fillWidth: true
-        placeholderText: "Optional, like 192.168.1.1"
-        onTextEdited: root.ipEdited = true
-        onAccepted: root.saveIp()
+        spacing: Style.spacing.xs
+        TextField {
+          id: dnsField
+          Layout.fillWidth: true
+          placeholderText: "192.168.1.1"
+          onTextEdited: root.ipEdited = true
+          onAccepted: root.saveIp()
+        }
+        FieldNote { hint: "Optional, separated by spaces"; error: root.ipErrorField === "dns" ? root.ipError : "" }
       }
     }
 
+    // What the command printed beyond its one sentence.
     InlineMessage {
-      id: ipError
       kind: "error"
-      text: act.error !== "" && act.tag === "ip" ? act.error.split("\n")[0] : ""
+      text: act.error.indexOf("\n") >= 0 && act.tag === "ip" ? "Couldn't save the IP settings." : ""
       details: act.error.indexOf("\n") >= 0 ? act.error : ""
-      // The keyboard stays in the field; scroll the reason into view.
-      onVisibleChanged: if (visible && root.page && root.page.settings)
-        Qt.callLater(function() { root.page.settings.revealFocused(ipError) })
     }
 
     RowLayout {
