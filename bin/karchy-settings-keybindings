@@ -226,7 +226,7 @@ def read_rules(path=None):
         if not isinstance(rule, dict):
             continue
         if isinstance(rule.get("unbind"), str) and valid_keys(rule["unbind"]):
-            clean.append({key: rule[key] for key in ("unbind", "action") if isinstance(rule.get(key), str)})
+            clean.append({key: rule[key] for key in ("unbind", "action", "takenBy", "takenKeys") if isinstance(rule.get(key), str)})
         elif isinstance(rule.get("bind"), str) and valid_keys(rule["bind"]):
             if isinstance(rule.get("command"), str) and rule["command"].strip():
                 clean.append({key: rule[key] for key in ("bind", "description", "command") if isinstance(rule.get(key), str)})
@@ -537,8 +537,11 @@ def conflicts_for(rows, keys, keymap, except_row=None):
     return [row for row in rows if row["identity"] == wanted and row is not except_row and (except_row is None or row["id"] != except_row["id"])]
 
 
-def with_conflicts(rules, rows, keys, keymap, row, mode):
-    """Keys another action has: refuse, keep both, or unbind the other."""
+def with_conflicts(rules, rows, keys, keymap, row, mode, taker=None):
+    """Keys another action has: refuse, keep both, or unbind the other. An
+    unbind made here says which action took the keys (`takenBy`, `takenKeys`),
+    so resetting that action gives them back."""
+    taker = taker or (row["action"] if row else None)
     others = [other for other in conflicts_for(rows, keys, keymap, row) if row is None or other["action"] != row["action"]]
     if not others or mode == "keep":
         return rules
@@ -549,7 +552,19 @@ def with_conflicts(rules, rows, keys, keymap, row, mode):
         if other["readOnly"]:
             raise Refused(f"{canonical(keys)} is bound to {names}, which can't be unbound here. {other['readOnly']}")
         rules = change_rules(rules, other, "")
+        for rule in rules:
+            if "_n" not in rule and rule.get("action") == other["action"] and taker \
+                    and normalize(rule.get("unbind", "")) == normalize(keys):
+                rule.update(takenBy=taker, takenKeys=canonical(keys))
     return rules
+
+
+def given_back(rules, kept, action):
+    """After a reset of `action`: the keys it had taken from other actions go
+    back to them, with the bindings that took them."""
+    gone = {normalize(rule["bind"]) for rule in rules if rule not in kept and rule.get("bind")}
+    return [rule for rule in kept
+            if not (rule.get("takenBy") == action and normalize(rule.get("takenKeys", "")) in gone)]
 
 
 def check_essentials(before_rows, after_rows):
@@ -723,7 +738,7 @@ def main(argv):
         action, command, description = take_flag(args, "--action", True), take_flag(args, "--command", True), take_flag(args, "--description", True)
         if len(args) != 1 or not valid_keys(args[0]) or bool(action) == bool(command):
             usage()
-        new_rules = with_conflicts(rules, rows, args[0], keymap, None, mode)
+        new_rules = with_conflicts(rules, rows, args[0], keymap, None, mode, action or (description or command or "").strip())
         if action:
             if not any(row["action"] == action and row["layer"] != "user" and not row["custom"] for row in rows):
                 raise Refused(f"No action is called \"{action}\". See: karchy-settings-keybindings list")
@@ -756,7 +771,7 @@ def main(argv):
             check_editable(row)
             if row["custom"] or row["state"] == "added":
                 raise Refused(f"\"{row['action']}\" is a binding of your own, so there is no default to go back to. Remove it instead.")
-            new_rules = rules_without_row(rules, row)
+            new_rules = given_back(rules, rules_without_row(rules, row), row["action"])
     else:
         usage()
 

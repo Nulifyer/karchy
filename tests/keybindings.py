@@ -165,9 +165,15 @@ eq([r["action"] for r in kb.conflicts_for(rows, "SUPER + e", KEYMAP)], ["File ma
 eq([r["action"] for r in kb.conflicts_for(rows, "SUPER + minus", KEYMAP)], ["Make window narrower"], "minus is code:20")
 refused(lambda: change([], [], "Terminal", "SUPER + E"), "also bound to \"File manager\"")
 rules = change([], [], "Terminal", "SUPER + E", mode="replace")
-eq(rules, [{"unbind": "SUPER + E", "action": "File manager"}, {"unbind": "SUPER + RETURN", "action": "Terminal"}, {"bind": "SUPER + E", "action": "Terminal", "replaces": "SUPER + RETURN"}])
+eq(rules, [{"unbind": "SUPER + E", "action": "File manager", "takenBy": "Terminal", "takenKeys": "SUPER + E"}, {"unbind": "SUPER + RETURN", "action": "Terminal"}, {"bind": "SUPER + E", "action": "Terminal", "replaces": "SUPER + RETURN"}])
 rows, _ = rows_for(rules)
 eq((row(rows, "Terminal")["keys"], row(rows, "File manager")["state"], row(rows, "Terminal")["conflicts"]), ("SUPER + E", "removed", []))
+# resetting the action that took the keys gives them back
+numbered = kb.numbered(rules)
+eq(kb.unnumbered(kb.given_back(numbered, kb.rules_without_row(numbered, row(rows, "Terminal")), "Terminal")), [], "reset after Replace gives File manager its keys back")
+# a reset of another action leaves the record alone
+other = kb.numbered(rules)
+eq(len(kb.given_back(other, other, "Menu")), 3)
 rules = change([], [], "Terminal", "SUPER + E", mode="keep")
 rows, _ = rows_for(rules)
 eq((row(rows, "Terminal")["conflicts"], row(rows, "File manager")["conflicts"]), (["File manager"], ["Terminal"]), "keeping both shows on both rows")

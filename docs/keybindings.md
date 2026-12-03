@@ -130,7 +130,7 @@ Every binding belongs to a layer (D-134). They load in this order, and a later l
 - A binding set in your own `bindings.lua` shows as yours and is read-only here: it wins, and it is changed in that file (the page's header links it). Mouse bindings are shown and not edited.
 - A change that would leave no key for the menu, a terminal or this page is refused.
 
-What a change writes follows VS Code: a rule of your own wins over a default; taking a default away is a rule of its own (`{"unbind": keys, "action": name}`); moving a default writes that removal and an addition (`{"bind": keys, "action": name, "replaces": old keys}`); changing a binding you made edits its rule; a reset deletes your rules for that binding and adds nothing. `keybindings.json` holds only your changes, so no changes is no file.
+What a change writes follows VS Code: a rule of your own wins over a default; taking a default away is a rule of its own (`{"unbind": keys, "action": name}`); moving a default writes that removal and an addition (`{"bind": keys, "action": name, "replaces": old keys}`); changing a binding you made edits its rule; a reset deletes your rules for that binding and adds nothing. Keys taken from another action with Replace are unbound for it with a note of who took them (`"takenBy"`, `"takenKeys"`), and resetting the action that took them gives them back. `keybindings.json` holds only your changes, so no changes is no file.
 
 If the generated Lua fails to load, or one rule in it fails, Hyprland keeps everything bound so far (the defaults are bound before it loads) and the page says what happened. A rule whose action is gone (an add-on removed, a default renamed) does nothing and is listed as no longer applying.
 

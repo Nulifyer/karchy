@@ -151,6 +151,15 @@ ColumnLayout {
     else list.forceActiveFocus()
   }
 
+  // The whole list again: no search, no recorded keys, every binding.
+  function showAll() {
+    if (root.recording || root.recordedKeys !== "") root.stopRecording()
+    searchField.text = ""
+    root.filter = "all"
+    filterDropdown.value = "all"
+    searchField.forceActiveFocus()
+  }
+
   function stopRecording() {
     root.recording = false
     root.recordedKeys = ""
@@ -194,7 +203,15 @@ ColumnLayout {
     root.run(["reset", row.action, row.defaultKeys])
   }
 
+  // What the new binding still needs, said beside each field once Add was
+  // pressed; "" when it is there.
+  property bool addTried: false
+  readonly property string nameMissing: root.addTried && descriptionField.text.trim() === "" ? "Type a name." : ""
+  readonly property string commandMissing: root.addTried && commandField.text.trim() === "" ? "Type the command to run." : ""
+  readonly property string keysMissing: root.addTried && root.capturedKeys === "" && root.capture === "" ? "Record the keys." : ""
+
   function saveCustom() {
+    root.addTried = true
     if (descriptionField.text.trim() === "" || commandField.text.trim() === "" || root.capturedKeys === "") return
     // Keys another action has: say so once, then "Add anyway" keeps both.
     if (root.captureConflicts.length > 0 && !root.confirming) {
@@ -207,6 +224,7 @@ ColumnLayout {
 
   function closeForm() {
     root.adding = false
+    root.addTried = false
     root.confirming = false
     root.capturedKeys = ""
     root.capturedLabels = []
@@ -431,11 +449,24 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Name" }
-      TextField { id: descriptionField; Layout.fillWidth: true; placeholderText: "What it does, such as SSH to my server" }
-      SettingsLabel { text: "Command" }
-      TextField { id: commandField; Layout.fillWidth: true; placeholderText: "footclient ssh my-server" }
-      SettingsLabel { text: "Keys" }
+      SettingsLabel { text: "Name"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
+        TextField { id: descriptionField; Layout.fillWidth: true; placeholderText: "SSH to my server" }
+        FieldNote { hint: "As the list shows it"; error: root.nameMissing }
+      }
+      SettingsLabel { text: "Command"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
+        TextField { id: commandField; Layout.fillWidth: true; placeholderText: "footclient ssh my-server" }
+        FieldNote { error: root.commandMissing }
+      }
+      SettingsLabel { text: "Keys"; Layout.alignment: Qt.AlignTop }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.xs
       RowLayout {
         spacing: Style.spacing.md
         Button {
@@ -448,6 +479,8 @@ ColumnLayout {
         }
         KeyCaps { labels: root.adding ? (root.capturedKeys !== "" ? root.capturedLabels : root.capture === "custom" ? root.pendingMods : []) : [] }
         Item { Layout.fillWidth: true; implicitHeight: 1 }
+      }
+        FieldNote { error: root.keysMissing }
       }
     }
 
@@ -470,7 +503,7 @@ ColumnLayout {
         focusable: true
         variant: "primary"
         busy: changeProc.running
-        enabled: descriptionField.text.trim() !== "" && commandField.text.trim() !== "" && root.capturedKeys !== "" && root.capture === ""
+        enabled: root.capture === ""
         text: root.adding && root.confirming ? "Add anyway" : "Add keybinding"
         onClicked: root.saveCustom()
       }
@@ -478,20 +511,36 @@ ColumnLayout {
     }
   }
 
-  Text {
-    visible: root.loaded && root.rows.length === 0
+  // How many rows a search, recorded keys or a filter leaves, and the way
+  // back to the whole list.
+  readonly property bool narrowed: root.recordedKeys !== "" || root.searchText.trim() !== "" || root.filter !== "all"
+  RowLayout {
+    visible: root.loaded && (root.rows.length === 0 || root.narrowed)
     Layout.fillWidth: true
-    textFormat: Text.PlainText
-    text: root.recordedKeys !== "" ? "Nothing is bound to these keys."
-      : root.searchText.trim() !== "" ? "No keybinding matches \"" + root.searchText.trim() + "\"."
-      : root.filter === "changed" ? "Nothing is changed: every binding is as karchy ships it."
-      : root.filter === "conflicts" ? "No two actions share keys."
-      : root.filter === "yours" ? "Nothing is set in your own bindings.lua."
-      : root.filter === "addons" ? "No add-on brings keybindings."
-      : ""
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
+    spacing: Style.spacing.md
+    Text {
+      Layout.fillWidth: true
+      textFormat: Text.PlainText
+      wrapMode: Text.Wrap
+      text: root.rows.length > 0 ? (root.rows.length === 1 ? "1 keybinding" : root.rows.length + " keybindings")
+        : root.recordedKeys !== "" ? "Nothing is bound to these keys."
+        : root.searchText.trim() !== "" ? "No keybinding matches \"" + root.searchText.trim() + "\"."
+        : root.filter === "changed" ? "Nothing is changed: every binding is as karchy ships it."
+        : root.filter === "conflicts" ? "No two actions share keys."
+        : root.filter === "yours" ? "Nothing is set in your own bindings.lua."
+        : root.filter === "addons" ? "No add-on brings keybindings."
+        : ""
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+    }
+    Button {
+      visible: root.narrowed
+      focusable: true
+      bordered: true
+      text: "Show all"
+      onClicked: root.showAll()
+    }
   }
 
   // The list: one Tab stop, the current row moved with the arrows.

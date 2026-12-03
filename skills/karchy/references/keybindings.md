@@ -47,7 +47,7 @@ karchy-settings-keybindings set "Power menu" "SUPER + F12" --from "SUPER + ESCAP
 karchy-settings-keybindings add "SUPER + SHIFT + R" --command "footclient ssh my-server" --description "SSH to my server"
 karchy-settings-keybindings add "SUPER + SHIFT + SPACE" --action "Menu"      # one more binding for an existing action
 karchy-settings-keybindings remove "Screenshot region"                       # unbind it
-karchy-settings-keybindings reset "Terminal"                                 # back to karchy's default
+karchy-settings-keybindings reset "Terminal"                                 # back to karchy's default; keys it took with --replace go back
 karchy-settings-keybindings reset --all                                      # forget every change made in Settings
 karchy-settings-keybindings reset --stale                                    # drop rules that match nothing any more
 ```
