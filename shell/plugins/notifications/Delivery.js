@@ -40,6 +40,16 @@ function isEphemeral(row) {
   return app === "notify-send" || app === "karchy-action"
 }
 
+// Whether one that got no popup is kept (history, and the panel where it
+// waits). Nobody looks back at an ephemeral one, with one exception: what the
+// screensaver held back (`away`) and was sent to stay until dismissed
+// (`stays`: a due reminder, a failure) is why the person was told at all, and
+// they were not there to see it.
+function recorded(row, away, stays) {
+  if (!isEphemeral(row)) return true
+  return away === true && stays === true && row.transient !== true
+}
+
 var LOW = 0
 
 // Karchy's own toasts and bare notify-send: no app to name or to set a rule for.

@@ -667,10 +667,13 @@ Item {
     var muted = Delivery.verdict(row, doNotDisturb, appRules[row.groupKey])
     // Nobody is looking while the screensaver shows (D-184), and what would
     // pop up over it could be read by anybody passing: every one waits in
-    // the panel, sign-in codes and alerts too.
-    if (muted !== "blocked" && screensaverShown) muted = "silenced"
+    // the panel, sign-in codes and alerts too, and so does one of karchy's
+    // own that stays until dismissed (a due reminder), which quiet otherwise
+    // drops.
+    var away = muted !== "blocked" && screensaverShown
+    if (away) muted = "silenced"
     if (muted) {
-      var recorded = muted !== "blocked" && !Delivery.isEphemeral(row)
+      var recorded = muted !== "blocked" && Delivery.recorded(row, away, row.duration === 0)
       if (recorded && rowIndexFor(key) < 0 && Delivery.waits(row, muted)) parked[key] = true
       if (recorded) storeRecord(row, muted)
       if (!parked[key]) release(key)

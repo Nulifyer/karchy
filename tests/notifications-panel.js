@@ -6,7 +6,7 @@ const M = require(root + "/shell/plugins/notifications/PanelModel.js")
 // the one thing it imports stubbed.
 const fs = require("fs")
 const src = fs.readFileSync(root + "/shell/plugins/notifications/Delivery.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const D = new Function("Security", src + "\nreturn { verdict: verdict, waits: waits, silent: silent, isSystem: isSystem }")({})
+const D = new Function("Security", src + "\nreturn { verdict: verdict, waits: waits, silent: silent, isSystem: isSystem, recorded: recorded }")({})
 
 // ---- what pops up (Delivery.verdict) and what waits in the panel (Delivery.waits)
 const LOW = 0, NORMAL = 1, CRITICAL = 2
@@ -35,6 +35,13 @@ assert.strictEqual(D.waits(n("Signal", NORMAL, { transient: true }), "expired"),
 assert.strictEqual(D.waits(n("karchy-action", LOW), "expired"), false)
 assert.strictEqual(D.waits(n("karchy-action", NORMAL), "expired"), true)
 assert.deepStrictEqual(["muted", "low", "silenced", "expired"].map(D.silent), [true, true, false, false])
+// What got no popup is kept, except karchy's own toasts and bare notify-send. Held back by the
+// screensaver, one of those that stays until dismissed (a due reminder) is kept too.
+assert.strictEqual(D.recorded(n("Signal", NORMAL), false, false), true)
+assert.strictEqual(D.recorded(n("karchy-action", NORMAL), false, true), false)
+assert.strictEqual(D.recorded(n("karchy-action", NORMAL), true, false), false)
+assert.strictEqual(D.recorded(n("karchy-action", NORMAL), true, true), true)
+assert.strictEqual(D.recorded(n("notify-send", NORMAL, { transient: true }), true, true), false)
 
 // ---- the panel's rows
 const e = (key, app, ts, extra) => Object.assign({ key, app, ts, closed_ts: ts + 8, waiting: true, silent: false,
