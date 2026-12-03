@@ -667,17 +667,24 @@ Item {
 
   Connections {
     target: FileOps
-    function onJobFinished(id, ok, message, touched) {
+    function onJobFinished(id, ok, message, touched, result) {
       if (touched.indexOf(root.location) !== -1 || touched.indexOf(folder.location) !== -1) folder.reload()
       drives.refresh()
       const info = root.started[id]
       if (!info || !ok) return
       if (info.after) { info.after(touched); return }
-      const what = info.count > 0 ? Model.countText(info.count) : ""
+      // A copy, move or Trash counts what it did: the items skipped at a
+      // name already taken aren't in it, and when it did nothing it says
+      // nothing. Undo is offered only for a job that added a step, so it
+      // never takes back an earlier one.
+      const counted = ["Moved", "Copied", "Moved to the Trash"].indexOf(info.verb) !== -1
+      const count = counted ? result.handled : info.count
+      if (counted && count === 0) return
+      const what = count > 0 ? Model.countText(count) : ""
       const where = info.target ? " to " + Model.placeName(info.target, root.home) : ""
       root.toast(info.verb === "Moved to the Trash" ? "Moved " + what + " to the Trash"
-        : info.count > 0 ? info.verb + " " + what + where : info.verb,
-        FileOps.canUndo && ["Moved", "Copied", "Moved to the Trash"].indexOf(info.verb) !== -1)
+        : count > 0 ? info.verb + " " + what + where : info.verb,
+        counted && result.undoable)
     }
   }
 

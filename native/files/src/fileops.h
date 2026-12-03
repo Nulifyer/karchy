@@ -127,7 +127,10 @@ Q_SIGNALS:
   void undoChanged();
   void clipboardChanged();
   // A job ended: what it did, in a sentence, and the folders it changed.
-  void jobFinished(int id, bool ok, const QString &message, const QStringList &touched);
+  // `result`: { handled } how many of a copy's, move's or trash's sources it
+  // did (none when every one was skipped), { undoable } whether it added an
+  // Undo step.
+  void jobFinished(int id, bool ok, const QString &message, const QStringList &touched, const QVariantMap &result);
 
 private:
   int start(std::shared_ptr<Job> job);

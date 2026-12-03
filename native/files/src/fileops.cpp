@@ -144,6 +144,9 @@ struct FileOps::Job {
   QStringList touched;
   QStringList failures;
   bool skippedAny = false;
+  // Of the sources, how many were copied, moved or trashed, whole or in
+  // part (not skipped, not failed): what the window's toast counts.
+  int handled = 0;
 
   ~Job() { g_object_unref(cancellable); }
 
@@ -560,13 +563,15 @@ void FileOps::finished(Job *job) {
         canceled = j->state == "canceled";
         message = j->message;
       }
-      if (ok && !j->undoKind.isEmpty() && !j->undoPairs.isEmpty()) {
+      const bool undoable = ok && !j->undoKind.isEmpty() && !j->undoPairs.isEmpty();
+      if (undoable) {
         m_undo.push_back({QStringLiteral("Undo ") + j->title.left(1).toLower() + j->title.mid(1), j->undoKind, j->undoPairs});
         while (m_undo.size() > 20) m_undo.removeFirst();
         Q_EMIT undoChanged();
       }
       Q_EMIT jobsChanged();
-      Q_EMIT jobFinished(id, ok, message, j->touched);
+      Q_EMIT jobFinished(id, ok, message, j->touched,
+        QVariantMap{{QStringLiteral("handled"), j->handled}, {QStringLiteral("undoable"), undoable}});
       // A job that went as asked leaves nothing to look at; one that failed
       // stays until dismissed.
       if (ok || canceled) dismiss(id);
@@ -686,7 +691,7 @@ int FileOps::copy(const QStringList &sources, const QString &destination) {
       const bool beside = parent && g_file_equal(parent, dest);
       GFile *dst = beside ? uniqueChild(dest, QString::fromUtf8(n), true) : g_file_get_child(dest, n);
       Made made;
-      copyTree(j, src, dst, base, true, &made);
+      if (copyTree(j, src, dst, base, true, &made) || !made.isEmpty()) ++j->handled;
       j->undoPairs += made;
       g_free(n);
       if (parent) g_object_unref(parent);
@@ -732,6 +737,7 @@ int FileOps::move(const QStringList &sources, const QString &destination) {
         if (g_file_move(src, dst, flags, j->cancellable, nullptr, nullptr, &err)) {
           j->undoPairs.push_back({s, locOf(dst)});
           ++j->doneItems;
+          ++j->handled;
           j->progress(0);
           break;
         }
@@ -775,7 +781,7 @@ int FileOps::move(const QStringList &sources, const QString &destination) {
         g_free(n);
         Made made;
         if (copyTree(j, src, dst, base, true, &made) && !j->canceled()) {
-          if (deleteTree(j, src)) j->undoPairs += made;
+          if (deleteTree(j, src)) { j->undoPairs += made; ++j->handled; }
         }
         g_object_unref(dst);
         g_object_unref(src);
@@ -805,6 +811,7 @@ int FileOps::trash(const QStringList &locations) {
         const QString where = Listing::isLocal(s) ? findTrashed(s) : QString();
         if (!where.isEmpty()) j->undoPairs.push_back({s, where});
         ++j->doneItems;
+        ++j->handled;
         j->progress(0);
       } else if (g_error_matches(err, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED)) {
         g_error_free(err);
