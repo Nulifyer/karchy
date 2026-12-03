@@ -14,15 +14,26 @@ ColumnLayout {
   id: root
 
   readonly property var shown: FileOps.jobs.filter(function(j) { return j.state !== "done" && j.state !== "canceled" })
+  // The lines are kept by job: FileOps.jobs is a new list at every progress
+  // step, and a Repeater given it would make each line again, taking the
+  // Cancel button away between its press and its release.
+  property var ids: []
+  function syncIds() {
+    const next = root.shown.map(function(j) { return j.id })
+    if (next.join(",") !== root.ids.join(",")) root.ids = next
+  }
+  onShownChanged: syncIds()
+  Component.onCompleted: syncIds()
   visible: shown.length > 0
   spacing: 0
 
   Repeater {
-    model: root.shown
+    model: root.ids
     delegate: Item {
       id: job
-      required property var modelData
-      readonly property bool failed: modelData.state === "failed"
+      required property int modelData
+      readonly property var info: root.shown.find(function(j) { return j.id === job.modelData }) || ({ title: "", message: "", state: "", progress: -1, totalItems: 0, current: "" })
+      readonly property bool failed: info.state === "failed"
       Layout.fillWidth: true
       implicitHeight: line.implicitHeight + Style.spacing.md * 2
 
@@ -61,7 +72,7 @@ ColumnLayout {
           Text {
             Layout.fillWidth: true
             textFormat: Text.PlainText
-            text: job.failed ? job.modelData.title + " didn't finish" : job.modelData.title
+            text: job.failed ? job.info.title + " didn't finish" : job.info.title
             color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.body
@@ -71,9 +82,9 @@ ColumnLayout {
             Layout.fillWidth: true
             visible: text !== ""
             textFormat: Text.PlainText
-            text: job.failed ? job.modelData.message
-              : job.modelData.state === "asking" ? "Waiting for your answer"
-              : [Model.jobDetail(job.modelData), job.modelData.totalItems > 1 ? job.modelData.current : ""].filter(function(t) { return t !== "" }).join(", ")
+            text: job.failed ? job.info.message
+              : job.info.state === "asking" ? "Waiting for your answer"
+              : [Model.jobDetail(job.info), job.info.totalItems > 1 ? job.info.current : ""].filter(function(t) { return t !== "" }).join(", ")
             color: job.failed ? Commons.Color.status.error : Commons.Color.textSecondary
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
@@ -83,7 +94,7 @@ ColumnLayout {
         }
         // How far it is: a bar where the total is known.
         Rectangle {
-          visible: !job.failed && job.modelData.progress >= 0
+          visible: !job.failed && job.info.progress >= 0
           Layout.preferredWidth: Style.space(160)
           implicitHeight: Style.space(6)
           radius: height / 2
@@ -91,14 +102,14 @@ ColumnLayout {
           Rectangle {
             height: parent.height
             radius: parent.radius
-            width: Math.max(height, parent.width * Math.min(1, job.modelData.progress))
+            width: Math.max(height, parent.width * Math.min(1, job.info.progress))
             color: Commons.Color.accent
           }
         }
         Button {
           text: job.failed ? "Dismiss" : "Cancel"
           focusable: true
-          onClicked: job.failed ? FileOps.dismiss(job.modelData.id) : FileOps.cancel(job.modelData.id)
+          onClicked: job.failed ? FileOps.dismiss(job.modelData) : FileOps.cancel(job.modelData)
         }
       }
     }
