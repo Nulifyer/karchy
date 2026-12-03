@@ -1,8 +1,11 @@
 #!/bin/bash
 
 # karchy:summary=Open a generic image selector menu
-# karchy:args=[--selected <image>] [--print-name] [--show-labels] [--filterable] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>...
+# karchy:args=[--selected <image>] [--print-name] [--show-labels] [--filterable] [--browse] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>...
 
+# --browse adds "Browse…" to the picker, for a picture from anywhere: pressed,
+# it closes the picker and this exits 4, for the caller to open a file chooser.
+#
 # --order names a file listing image names without their extension, one per
 # line: those come first, in that order, and the rest follow by name.
 
@@ -11,6 +14,7 @@ order_file=""
 print_name=false
 show_labels=false
 filterable=false
+browse=false
 lazy_thumbnails=false
 prepare_only=false
 preload=false
@@ -19,7 +23,7 @@ print_rows=false
 image_dirs=()
 
 usage() {
-  echo "Usage: karchy-menu-images [--selected <image>] [--print-name] [--show-labels] [--filterable] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>..."
+  echo "Usage: karchy-menu-images [--selected <image>] [--print-name] [--show-labels] [--filterable] [--browse] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>..."
 }
 
 while (( $# > 0 )); do
@@ -43,6 +47,10 @@ while (( $# > 0 )); do
       ;;
     --filterable)
       filterable=true
+      shift
+      ;;
+    --browse)
+      browse=true
       shift
       ;;
     --lazy-thumbnails)
@@ -428,7 +436,14 @@ elif [[ -z $rows ]]; then
   exit 3
 fi
 
-if ! open_result=$(karchy-shell image-selector open \
+# Browse goes in the picker's own summon payload, which the positional
+# image-selector call has no place for.
+if [[ $browse == true ]]; then
+  open_result=$(karchy-shell shell summon karchy.image-picker "$(jq -cn --arg rows "$rows" --arg selected "$selected_list_image" \
+    --arg selection "$selection_file" --arg donefile "$done_file" --arg labels "$show_labels" --arg filterable "$filterable" \
+    '{imageDirs: "", imageRows: $rows, selectedImage: $selected, selectionFile: $selection, doneFile: $donefile,
+      showLabels: $labels, filterable: $filterable, browse: true}')") || open_result=""
+elif ! open_result=$(karchy-shell image-selector open \
      "" \
      "$rows_b64" \
      "$selected_list_image" \
@@ -436,6 +451,9 @@ if ! open_result=$(karchy-shell image-selector open \
      "$done_file" \
      "$show_labels" \
      "$filterable"); then
+  open_result=""
+fi
+if [[ -z $open_result ]]; then
   echo "Image selector failed to accept request" >&2
   exit 1
 fi
@@ -448,6 +466,9 @@ fi
 while [[ ! -e $done_file ]]; do
   sleep 0.01
 done
+
+# The picker writes "browse" into the done file for its Browse….
+[[ $(cat "$done_file" 2>/dev/null) == browse ]] && exit 4
 
 if [[ -s $selection_file ]]; then
   if [[ $print_name == true ]]; then

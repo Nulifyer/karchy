@@ -26,6 +26,12 @@ Item {
   property bool opened: false
   property bool showLabels: false
   property bool filterable: false
+  // The caller takes "Browse…" (karchy-menu-images --browse): a picture from
+  // anywhere, chosen in the file chooser after the picker closes.
+  property bool browsable: false
+  // The image in use when the picker opened (the current theme or
+  // background): its card carries a check mark.
+  property string markedPath: ""
   property bool layoutSettled: false
   property bool neighborImagesEnabled: false
   property int renderedFrames: 0
@@ -61,7 +67,9 @@ Item {
   property int sliceHeight: 432
   property int sliceSpacing: -30
   property int skewOffset: 28
-  property int bottomChromeHeight: showLabels ? (filterable ? 104 : 74) : (filterable ? 60 : 30)
+  // The controls under the label: the filter field, Remove theme…, Browse….
+  readonly property bool hasControls: filterable || browsable || themeMode
+  property int bottomChromeHeight: (showLabels ? 74 : 30) + (hasControls ? 48 : 0)
   // Render only what fits on this display, plus one prefetch slice per side.
   readonly property int previewRadius: Math.max(1, Math.min(16, Math.ceil((panel.width - expandedWidth) / (2 * (sliceWidth + sliceSpacing))) + 1))
   onPreviewRadiusChanged: updateVisibleItems()
@@ -220,6 +228,19 @@ Item {
     applyProc.running = true
   }
 
+  // Browse…: the picker closes and tells karchy-menu-images so (the done
+  // file says "browse"), which opens the file chooser.
+  function browse() {
+    if (!browsable || !requestActive || !doneFile) return
+    var activeDoneFile = doneFile
+    applySerial = requestSerial
+    requestActive = false
+    selectionFile = ""
+    doneFile = ""
+    applyProc.command = ["bash", "-c", "printf browse > " + Util.shellQuote(activeDoneFile)]
+    applyProc.running = true
+  }
+
   function cancel() {
     themeOpenPending = false
 
@@ -277,6 +298,8 @@ Item {
     requestSerial += 1
     themeMode = false
     themeOpenPending = false
+    browsable = false
+    markedPath = nextSelectedImage || ""
 
     imageDirs = nextImageDirs
     imageRows = nextImageRows
@@ -435,6 +458,15 @@ Item {
     path: root.stateHome + "/karchy/current/theme.name"
     watchChanges: true
     onFileChanged: reload()
+    onLoaded: root.currentThemeName = String(text() || "").trim()
+  }
+  property string currentThemeName: ""
+
+  // The card in use now: the current theme by name (its row may come later
+  // than the picker), otherwise the image the picker opened at.
+  function isMarked(path) {
+    if (!path) return false
+    return themeMode ? nameForPath(path) === currentThemeName : path === markedPath
   }
 
   Process {
@@ -562,6 +594,7 @@ Item {
     var labels = args.showLabels === true || args.showLabels === "true"
     var filter = args.filterable === true || args.filterable === "true"
     openSelector(dirs, rows, sel, selFile, doneF, labels, filter)
+    browsable = args.browse === true
   }
 
   function close() {
@@ -818,6 +851,25 @@ Item {
                 }
               }
 
+              // The one in use now.
+              Rectangle {
+                visible: root.isMarked(item.filePath)
+                width: Style.space(28)
+                height: width
+                radius: width / 2
+                color: root.selectedBorder
+                x: (root.skewOffset >= 0 ? item.topRight : item.width) - width - Style.space(item.selected ? 14 : 8)
+                y: Style.space(10)
+                Text {
+                  anchors.centerIn: parent
+                  textFormat: Text.PlainText
+                  text: Icons.glyph("ui.check")
+                  color: root.dimColor
+                  font.family: Icons.family
+                  font.pixelSize: Style.font.iconSmall
+                }
+              }
+
               MouseArea {
                 anchors.fill: parent
                 enabled: root.layoutSettled
@@ -846,23 +898,70 @@ Item {
           elide: Text.ElideRight
         }
 
-        // What is typed, under the match it picked. With no match the label
-        // above already quotes it.
-        Text {
-          textFormat: Text.PlainText
-          visible: root.filterable && root.filterText !== "" && (!root.showLabels || root.currentPath() !== "")
-          anchors.top: selectedLabel.bottom
-          anchors.topMargin: Style.space(8)
+        // The filter as a field (typing anywhere fills it), then what can be
+        // done besides picking: remove a theme of the person's own, browse
+        // for a picture. Pointer only: the keyboard stays on the carousel
+        // (Delete removes a theme).
+        Row {
+          visible: root.hasControls
+          anchors.top: root.showLabels ? selectedLabel.bottom : carousel.bottom
+          anchors.topMargin: Style.space(root.showLabels ? 12 : 16)
           anchors.horizontalCenter: carousel.horizontalCenter
-          width: root.expandedWidth
-          text: root.filterText
-          color: root.foreground
-          opacity: 0.85
-          style: Text.Outline
-          styleColor: Util.alpha(root.dimColor, 0.7)
-          font.pixelSize: Style.font.title
-          horizontalAlignment: Text.AlignHCenter
-          elide: Text.ElideRight
+          spacing: Style.spacing.lg
+
+          BorderSurface {
+            id: filterField
+            visible: root.filterable
+            width: Style.space(280)
+            height: Style.space(36)
+            radius: Style.radius.control
+            color: Util.alpha(root.dimColor, 0.85)
+            borderSpec: Border.flat(root.filterText !== "" ? root.selectedBorder : root.unselectedBorder, Style.border.control)
+            Text {
+              id: filterIcon
+              anchors.left: parent.left
+              anchors.leftMargin: Style.spacing.lg
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: Icons.glyph("files.search")
+              color: root.foreground
+              opacity: 0.7
+              font.family: Icons.family
+              font.pixelSize: Style.font.iconSmall
+            }
+            Text {
+              anchors.left: filterIcon.right
+              anchors.leftMargin: Style.spacing.md
+              anchors.right: parent.right
+              anchors.rightMargin: Style.spacing.lg
+              anchors.verticalCenter: parent.verticalCenter
+              textFormat: Text.PlainText
+              text: root.filterText !== "" ? root.filterText : Commons.I18n.t("imagePicker.typeToFilter")
+              color: root.foreground
+              opacity: root.filterText !== "" ? 1 : 0.6
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              elide: Text.ElideLeft
+            }
+          }
+
+          Button {
+            visible: root.themeMode && root.canDeleteSelectedTheme()
+            anchors.verticalCenter: parent.verticalCenter
+            bordered: true
+            text: Commons.I18n.t("imagePicker.deleteThemeButton")
+            tooltipText: Commons.I18n.t("imagePicker.deleteThemeKey")
+            onClicked: root.requestDeleteSelectedTheme()
+          }
+
+          Button {
+            visible: root.browsable
+            anchors.verticalCenter: parent.verticalCenter
+            bordered: true
+            iconText: Icons.glyph("files.image")
+            text: Commons.I18n.t("imagePicker.browse")
+            onClicked: root.browse()
+          }
         }
     }
 

@@ -5,10 +5,16 @@
 # karchy:name=bg-switcher
 # karchy:aliases=karchy background
 
+# Prints the background chosen in the picker. Its Browse… opens the file
+# chooser instead, and a picture chosen there becomes the background as Files'
+# "Set as background" makes it (karchy-file-action wallpaper), so nothing is
+# printed for the caller to set.
+
 theme_name=$(cat "$HOME/.local/state/karchy/current/theme.name" 2>/dev/null)
 current_background=$(readlink -f "$HOME/.local/state/karchy/current/background" 2>/dev/null)
 
 karchy-menu-images \
+  --browse \
   --selected "$current_background" \
   "$HOME/.local/state/karchy/current/theme/backgrounds" \
   "$HOME/.config/karchy/backgrounds/$theme_name"
@@ -17,6 +23,16 @@ status=$?
 # Exit 3: no backgrounds to offer (karchy-menu-images opens no empty picker).
 if (( status == 3 )); then
   karchy-notification-send -g look.background "$(karchy-i18n theme.noBackground)" -t 2000
+fi
+
+# Exit 4: Browse….
+if (( status == 4 )); then
+  folder=$(xdg-user-dir PICTURES 2>/dev/null)
+  [[ -d $folder ]] || folder=$HOME
+  image=$(karchy-file-choose --title "Choose a background" --folder "$folder" \
+    --filter "Images|*.jpg *.jpeg *.png *.gif *.bmp *.webp *.JPG *.JPEG *.PNG *.WEBP") || exit 0
+  [[ -n $image ]] && karchy-file-action wallpaper "$image"
+  exit 0
 fi
 
 exit "$status"
