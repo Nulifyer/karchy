@@ -161,7 +161,8 @@ BarWidget {
     fixedHeight: root.vertical ? root.verticalLines.length * Style.bar.iconSlot : -1
     horizontalMargin: 8.75
     verticalPadding: 8.75
-    tooltipText: I18n.t("clock.toggleFormat")
+    // The full date, as Windows' clock gives it on hover.
+    tooltipText: root.displayDate.toLocaleDateString(Qt.locale(I18n.formatLocale), Locale.LongFormat)
     // The clock is text to read, not an icon to press, so a click never
     // shrinks it; the format it cycles to, or the panel it opens, is feedback.
     pressFeedbackButtons: Qt.NoButton

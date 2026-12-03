@@ -537,6 +537,9 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: Icons.glyph(Quickshell.screens.length > 1 ? "display.multiple" : "display")
+    tooltipText: root.brightnessAvailable
+      ? Commons.I18n.t("monitor.brightnessLevel").arg(Commons.I18n.formatNumber(Math.round(root.brightnessPercent)))
+      : Commons.I18n.t("monitor.display")
     onPressed: function(b) { root.toggle() }
     onWheelMoved: function(delta) {
       if (!root.brightnessAvailable) return

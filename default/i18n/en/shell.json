@@ -104,6 +104,7 @@
   "agents.windowWeekly": "Weekly",
   "appLibrary.launching": "Launching %1…",
   "appLibrary.launchingApp": "Launching application…",
+  "audio.deviceLevel": "%1: %2",
   "audio.input": "Input",
   "audio.level.muted": "Muted",
   "audio.mute": "Mute",
@@ -215,7 +216,6 @@
   "clock.previousMonth": "Previous month",
   "clock.settings": "Date & time settings…",
   "clock.startWeeksOn": "Start weeks on %1",
-  "clock.toggleFormat": "Right-click for the next clock format",
   "clock.weekShort": "W",
   "clock.year": "year",
   "common.apply": "Apply",
@@ -320,6 +320,7 @@
     "other": "%1 selected"
   },
   "monitor.brightness": "Brightness",
+  "monitor.brightnessLevel": "Brightness: %1%",
   "monitor.display": "Display",
   "monitor.displays": "Displays",
   "monitor.fixedBrightness": "Fixed brightness",

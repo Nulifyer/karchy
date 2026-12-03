@@ -347,6 +347,10 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: root.outputIcon()
+    // The device and its level, as Windows' speaker says it: "Generic Analog: 35%".
+    tooltipText: root.hasOutput
+      ? Commons.I18n.t("audio.deviceLevel").arg(root.sink ? root.nodeLabel(root.sink) : Commons.I18n.t("audio.title")).arg(root.outputVolumeText(root.outputVolume, root.outputMuted))
+      : Commons.I18n.t("audio.title")
     onPressed: function(b) {
       if (b === Qt.RightButton) root.toggleAllMuted()
       else root.toggle()

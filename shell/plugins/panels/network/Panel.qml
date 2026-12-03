@@ -1256,7 +1256,10 @@ Panel {
     tooltipText: root.airplane && root.kind === "disconnected" ? Commons.I18n.t("network.airplaneMode")
       : root.hasCaptivePortal ? Commons.I18n.t("network.signInToNetwork")
       : Model.vpnTooltip(root.vpn, Commons.I18n.t) !== "" ? Model.vpnTooltip(root.vpn, Commons.I18n.t)
-      : (root.restricted ? Commons.I18n.t("network.limitedAccess") : "")
+      : root.restricted ? Commons.I18n.t("network.limitedAccess")
+      // Else what it is connected to, as Windows' network icon says.
+      : root.kind === "disconnected" ? Commons.I18n.t("network.notConnectedTitle")
+      : root.connectedTitle
 
     onPressed: function(b) {
       if (root.opened) root.close()
