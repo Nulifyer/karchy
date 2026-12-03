@@ -11,6 +11,9 @@ set -euo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export KARCHY_LSBLK_JSON=$root/tests/installer-disks/lsblk.json
+export KARCHY_INSTALL_LOG=/dev/null
+# shellcheck source=install/lib.sh
+source "$root/install/lib.sh"
 # shellcheck source=install/disks.sh
 source "$root/install/disks.sh"
 # shellcheck source=install/form.sh
@@ -93,6 +96,18 @@ same "the other disks on the form's screen" "Projects (erased), Steam Library (e
 KARCHY_UNLOCK=()
 same "an encrypted volume without its password stays locked" \
   "/dev/sda	kept, data stays locked" "$(form_disk_plan | grep '^/dev/sda	')"
+
+# An answer file's kept encrypted volumes that the install password opens.
+# cryptsetup stands in: the password x opens /dev/sda1 only. /dev/sdb2 needs
+# another; /dev/vda is erased, so it isn't tried.
+cryptsetup() { local key; key=$(cat); [[ $key == x && ${!#} == /dev/sda1 ]]; }
+unlocked() { local p; for p in "${!KARCHY_UNLOCK[@]}"; do echo "$p=${KARCHY_UNLOCK[$p]}"; done; }
+form_unlock_with_password
+same "the install password opens a kept encrypted volume" "/dev/sda1=x" "$(unlocked)"
+KARCHY_ENCRYPT=login
+form_unlock_with_password
+same "without an encrypted system disk none is opened" "" "$(unlocked)"
+KARCHY_ENCRYPT=encrypted
 
 KARCHY_DISK_NAMES=("/dev/x=data" "/dev/y=Data 2")
 same "free names count up and ignore case" "Data 3" "$(form_free_name Data)"

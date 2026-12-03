@@ -517,6 +517,24 @@ form_change_disks() {
   form_screen
 }
 
+# The encrypted volumes on the kept disks that the install password opens,
+# into KARCHY_UNLOCK: an answer file's kept encrypted disks open at boot when
+# they share the password. Only with an encrypted system disk, where their
+# keys go.
+form_unlock_with_password() {
+  local disk part fstype
+  KARCHY_UNLOCK=()
+  install_encrypted || return 0
+  while IFS= read -r disk; do
+    [[ " $KARCHY_ENCRYPT_DISKS $KARCHY_PLAIN_DISKS " != *" $disk "* ]] || continue
+    while IFS=$'\x1f' read -r part fstype _; do
+      [[ $fstype == crypto_LUKS ]] || continue
+      printf '%s' "$KARCHY_PASSWORD" | cryptsetup open --test-passphrase --key-file=- "$part" 2>/dev/null || continue
+      KARCHY_UNLOCK[$part]=$KARCHY_PASSWORD
+    done < <(disks_volumes "$disk")
+  done < <(disks_others "$KARCHY_DISK")
+}
+
 # Load answers from a file instead of asking (unattended installs and tests).
 # The file sets the same KARCHY_* variables; it must be readable only by root.
 form_load() {
@@ -569,19 +587,8 @@ form_load() {
     KARCHY_DISK_NAMES+=("$entry")
   done
   # An encrypted volume on a kept disk opens at boot when the install
-  # password opens it (and the system disk is encrypted, where its key goes).
-  KARCHY_UNLOCK=()
-  local line part fstype
-  if install_encrypted; then
-    while IFS= read -r disk; do
-      [[ " $KARCHY_ENCRYPT_DISKS $KARCHY_PLAIN_DISKS " != *" $disk "* ]] || continue
-      while IFS=$'\t' read -r part fstype _; do
-        [[ $fstype == crypto_LUKS ]] || continue
-        printf '%s' "$KARCHY_PASSWORD" | cryptsetup open --test-passphrase --key-file=- "$part" 2>/dev/null || continue
-        KARCHY_UNLOCK[$part]=$KARCHY_PASSWORD
-      done < <(disks_volumes "$disk")
-    done < <(disks_others "$KARCHY_DISK")
-  fi
+  # password opens it.
+  form_unlock_with_password
   [[ -z ${KARCHY_KEYRING_KEY_FILE:-} || $KARCHY_ENCRYPT != login ]] ||
     die "KARCHY_KEYRING_KEY_FILE can't be used with KARCHY_ENCRYPT=login: there the keyring opens with the sign-in password, not with a key; nothing was changed."
   # dev: a local packaging/build, for VM tests only.
