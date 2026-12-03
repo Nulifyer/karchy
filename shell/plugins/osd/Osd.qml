@@ -17,6 +17,8 @@ Item {
   property int value: 0
   property int maxValue: 100
   property bool hasProgress: true
+  // Muted: the bar dims and "Muted" stands for the number.
+  property bool muted: false
   property int duration: 1200
 
   readonly property bool mediaOsd: iconKey.indexOf("media") === 0 || iconKey.indexOf("player") === 0
@@ -45,7 +47,7 @@ Item {
     : root.iconInkWidth
   // Same idea for the readout: it is as wide as the longest percentage so the
   // digits don't jitter between 9% and 100%.
-  readonly property int valueWidth: Math.ceil(Math.max(valueMetrics.advanceWidth, messageMetrics.advanceWidth))
+  readonly property int valueWidth: Math.ceil(Math.max(valueMetrics.advanceWidth, mutedMetrics.advanceWidth, messageMetrics.advanceWidth))
   readonly property int messageWidth: Math.min(Math.ceil(messageMetrics.advanceWidth), root.maxMessageWidth)
   readonly property int contentWidth: root.hasProgress
     ? root.iconWidth + root.gap + root.barWidth + root.gap + root.valueWidth
@@ -68,7 +70,8 @@ Item {
     maxValue = next.maxValue
     hasProgress = next.hasProgress
     value = next.value
-    message = next.message
+    muted = next.muted
+    message = next.muted ? Commons.I18n.t("audio.level.muted") : next.message
     icon = Icons.resolve(next.icon)
     duration = next.duration
     opened = true
@@ -103,6 +106,12 @@ Item {
     id: valueMetrics
     font: messageMetrics.font
     text: Commons.I18n.formatNumber(100) + "%"
+  }
+
+  TextMetrics {
+    id: mutedMetrics
+    font: messageMetrics.font
+    text: Commons.I18n.t("audio.level.muted")
   }
 
   TextMetrics {

@@ -49,7 +49,7 @@ BorderSurface {
         anchors.left: parent.left
         height: parent.height
         width: parent.width * (osd.hasProgress ? osd.value / osd.maxValue : 0)
-        color: Commons.Color.accent
+        color: osd.muted ? Commons.Color.disabledText(Commons.Color.popups.text, Commons.Color.popups.background) : Commons.Color.accent
 
         Behavior on width {
           enabled: osd.opened

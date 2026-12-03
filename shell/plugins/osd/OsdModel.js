@@ -45,6 +45,13 @@ function followsFocus(iconKey) {
   return n === "brightness" || n === "display" || n === "app.launch"
 }
 
+// A level shown for something muted: the keys send the speaker's or the
+// microphone's muted icon with the level it will come back at.
+function isMuted(iconName) {
+  var icon = iconFor(iconName, 0)
+  return String(iconName || "") !== "" && (icon === "audio.volume.muted" || icon === "audio.mic.muted")
+}
+
 // fmt(value) writes the percentage in the display language; QML passes
 // I18n.formatNumber, and without it the digits stay as they are.
 function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, fmt) {
@@ -61,6 +68,7 @@ function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, r
     maxValue: maxValue,
     hasProgress: hasProgress,
     value: value,
+    muted: hasProgress && isMuted(iconName),
     message: String(rawMessage || (hasProgress ? (rawProgressText || number(percent) + "%") : "")),
     icon: iconFor(iconName, percent),
     duration: isNaN(parsedDuration) ? 1200 : Math.max(0, parsedDuration)
@@ -71,6 +79,7 @@ if (typeof module !== "undefined") {
   module.exports = {
     widestIcon: widestIcon,
     iconFor: iconFor,
+    isMuted: isMuted,
     stateForShow: stateForShow,
     followsFocus: followsFocus
   }
