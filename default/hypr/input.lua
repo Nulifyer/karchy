@@ -70,3 +70,25 @@ function o.touchpad_scroll(factor)
 end
 
 o.touchpad_scroll(TOUCHPAD_SCROLL)
+
+-- A touchpad's pointer speed of its own (Settings › Input › Touchpad). Hyprland
+-- has one input.sensitivity for every pointer and no touchpad option for it,
+-- so each touchpad gets a device rule by name; the mouse keeps the shared
+-- value. The same names karchy-settings-input counts as a touchpad.
+local function is_touchpad(device)
+  local name = string.lower(device.name or "")
+  return device.type == "pointer" and (name:find("touchpad", 1, true) or name:find("trackpad", 1, true)) ~= nil
+end
+
+-- Hyprland reads its config before it has found the input devices, so the
+-- rules are made again once the session has started; a config reload (every
+-- change in Settings › Input) makes them for the touchpads there are then.
+function o.touchpad_speed(speed)
+  local function apply()
+    for _, device in ipairs(hl.get_devices()) do
+      if is_touchpad(device) then hl.device({ name = device.name, sensitivity = speed }) end
+    end
+  end
+  apply()
+  hl.on("hyprland.start", apply)
+end

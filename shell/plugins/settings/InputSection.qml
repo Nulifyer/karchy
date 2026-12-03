@@ -422,7 +422,6 @@ ColumnLayout {
       high: "Fast"
       // Hyprland's -1 to 1, said as Windows' 1 to 20 would be: a place on the scale.
       spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
-      info: root.touchpad ? "Sets the touchpad's pointer speed too." : ""
       minimum: -1
       maximum: 1
       step: 0.05
@@ -454,6 +453,21 @@ ColumnLayout {
     columns: root.wide ? 2 : 1
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
+
+    // The touchpad's own, as Windows' Touchpad › Cursor speed; until it is
+    // set it is the mouse's.
+    SettingsLabel { text: "Pointer speed" }
+    RangeSlider {
+      setting: "touchpadSensitivity"
+      name: "Touchpad pointer speed"
+      low: "Slow"
+      high: "Fast"
+      spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
+      minimum: -1
+      maximum: 1
+      step: 0.05
+      fallback: root.current("sensitivity", 0)
+    }
 
     SettingsLabel { text: "Scrolling speed" }
     RangeSlider {

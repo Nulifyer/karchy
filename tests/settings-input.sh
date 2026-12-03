@@ -113,6 +113,60 @@ check "reset drops the function's line" bash -c "! grep -q touchpad_scroll '$lua
 check "and karchy's speed is back" test "$(factors)" = "0.400 1.500 2.000 0.200"
 check "status names the setting" bash -c "'$input' status | jq -e '.values | has(\"touchpadScrollFactor\")'"
 
+# ---- the touchpad's own pointer speed
+
+# The device rules Hyprland would hold: karchy's input.lua and the generated
+# file loaded while Hyprland knows no devices yet, as at its first start, then
+# the session's start with a mouse, a keyboard and two touchpads. Prints
+# "<rules before the start>|<name>=<speed> ..." in the devices' order.
+device_rules() {
+  KARCHY_PATH=$root GENERATED=$lua_file lua - <<'LUA'
+local repo = os.getenv("KARCHY_PATH")
+package.path = repo .. "/?.lua;" .. package.path
+local devices, rules, on_start = {}, {}, {}
+hl = {
+  config = function() end,
+  window_rule = function() end,
+  get_devices = function() return devices end,
+  device = function(spec) table.insert(rules, spec.name .. "=" .. string.format("%.2f", spec.sensitivity)) end,
+  on = function(event, fn) if event == "hyprland.start" then table.insert(on_start, fn) end end,
+}
+o = { window = function() end }
+dofile(repo .. "/default/hypr/input.lua")
+local generated = io.open(os.getenv("GENERATED"), "r")
+if generated then
+  generated:close()
+  dofile(os.getenv("GENERATED"))
+end
+local before = #rules
+devices = {
+  { name = "logitech-mx-master-3", type = "pointer" },
+  { name = "elan0670:00-04f3:3150-touchpad", type = "pointer" },
+  { name = "at-translated-set-2-keyboard", type = "keyboard" },
+  { name = "apple-inc.-magic-trackpad", type = "pointer" },
+}
+for _, fn in ipairs(on_start) do fn() end
+print(before .. "|" .. table.concat(rules, " "))
+LUA
+}
+
+check "without a speed of its own no touchpad gets a rule" test "$(device_rules)" = "0|"
+check "set touchpadSensitivity -0.3 is taken" "$input" set touchpadSensitivity -0.3
+check "it is written as karchy's function" grep -qx 'o.touchpad_speed(-0.3)' "$lua_file"
+check "the touchpads get it once the session starts; the mouse keeps the shared speed" \
+  test "$(device_rules)" = "0|elan0670:00-04f3:3150-touchpad=-0.30 apple-inc.-magic-trackpad=-0.30"
+check "status gives the touchpad's own speed" bash -c "'$input' status | jq -e '.values.touchpadSensitivity == -0.3'"
+check "the mouse's speed beside it" "$input" set sensitivity 0.5
+check "leaves the touchpad's" bash -c "'$input' status | jq -e '.values.touchpadSensitivity == -0.3 and .saved.sensitivity == 0.5'"
+for bad in 2 -1.5 fast ""; do
+  check "set touchpadSensitivity '$bad' is refused" refused touchpadSensitivity "$bad"
+done
+check "reset touchpadSensitivity" "$input" reset touchpadSensitivity
+check "drops the function's line" bash -c "! grep -q touchpad_speed '$lua_file'"
+check "and the touchpad follows the mouse's speed again" \
+  bash -c "'$input' status | jq -e '.saved | has(\"touchpadSensitivity\") | not'"
+"$input" reset sensitivity >/dev/null 2>&1
+
 # ---- keyboard layouts
 
 layouts_file=$XDG_CONFIG_HOME/karchy/keyboard-layouts

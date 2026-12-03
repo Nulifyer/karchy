@@ -18,7 +18,10 @@
 #                          repeatRate (10-100), repeatDelay (100-1000)
 #                          numlock, naturalScroll, touchpadNaturalScroll,
 #                          tapToClick, clickfinger, disableWhileTyping (true/false)
-#                          sensitivity (-1 to 1), accelProfile (adaptive, flat)
+#                          sensitivity (-1 to 1): the mouse's pointer speed,
+#                          and the touchpad's while it has none of its own
+#                          touchpadSensitivity (-1 to 1): the touchpad's own
+#                          accelProfile (adaptive, flat)
 #                          touchpadScrollFactor (0.1 to 1.5; karchy's is 0.4):
 #                          how far two fingers scroll, in every app; the
 #                          terminals' own rates keep their ratio to it
@@ -62,6 +65,8 @@ declare -A OPTION=(
   [clickfinger]="input:touchpad:clickfinger_behavior bool"
   [disableWhileTyping]="input:touchpad:disable_while_typing bool"
   [touchpadScrollFactor]="input:touchpad:scroll_factor float"
+  # No Hyprland option: a device rule for each touchpad (default/hypr/input.lua).
+  [touchpadSensitivity]="- float"
 )
 
 declare -A COMPOSE_OPTION=(
@@ -134,12 +139,15 @@ status() {
   local config setting values="{}" touchpad
   config=$(saved)
   for setting in "${!OPTION[@]}"; do
+    [[ ${OPTION[$setting]} != -* ]] || continue
     values=$(jq -c --arg k "$setting" --argjson v "$(effective "$setting")" '.[$k] = $v' <<<"$values")
   done
   touchpad=$(hyprctl devices -j 2>/dev/null | jq '[.mice[]? | select(.name | test("touchpad|trackpad"; "i"))] | length > 0')
   jq -n -c --argjson values "$values" --argjson saved "$(jq -c .settings <<<"$config")" --argjson touchpad "${touchpad:-false}" \
     --argjson layouts "$(layouts_json)" \
-    '{values: ($values | .switchKey //= ($saved.switchKey // "alt-shift")), saved: $saved, touchpad: $touchpad, layouts: $layouts}'
+    '{values: ($values | .switchKey //= ($saved.switchKey // "alt-shift")
+        | .touchpadSensitivity = ($saved.touchpadSensitivity // .sensitivity)),
+      saved: $saved, touchpad: $touchpad, layouts: $layouts}'
 }
 
 # ---- keyboard layouts
@@ -322,7 +330,7 @@ lua_value() {
 }
 
 write_files() {
-  local config="$1" config_tmp hypr_tmp setting value option key touchpad_lines="" input_lines="" scroll_line=""
+  local config="$1" config_tmp hypr_tmp setting value option key touchpad_lines="" input_lines="" scroll_line="" speed_line=""
   local options_line="" compose switch
   mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$HYPR_FILE")"
   config_tmp=$(mktemp "$(dirname "$CONFIG_FILE")/.input.json.XXXXXX")
@@ -356,6 +364,11 @@ write_files() {
       scroll_line="o.touchpad_scroll($(lua_value "$value"))"
       continue
     fi
+    # Hyprland has no touchpad option for it: a rule for each touchpad.
+    if [[ $setting == "touchpadSensitivity" ]]; then
+      speed_line="o.touchpad_speed($(lua_value "$value"))"
+      continue
+    fi
     case "$option" in
       # Hyprland's Lua config spells option names with underscores.
       input:touchpad:*) key=${option#input:touchpad:}; touchpad_lines+="      ${key//-/_} = $(lua_value "$value"),"$'\n' ;;
@@ -380,6 +393,7 @@ write_files() {
       echo "})"
     fi
     [[ -z $scroll_line ]] || echo "$scroll_line"
+    [[ -z $speed_line ]] || echo "$speed_line"
   } >"$hypr_tmp"
 
   chmod 644 "$config_tmp" "$hypr_tmp"
@@ -415,7 +429,7 @@ set_value() {
       ((value >= 100 && value <= 1000)) || usage
       json=$value
       ;;
-    sensitivity)
+    sensitivity | touchpadSensitivity)
       [[ $value =~ ^-?(0(\.[0-9]+)?|1(\.0+)?)$ ]] || usage
       json=$value
       ;;
