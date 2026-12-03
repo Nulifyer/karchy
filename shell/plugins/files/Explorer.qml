@@ -70,6 +70,10 @@ Item {
   property bool renameRevealed: false
 
   readonly property bool narrow: window.width < Style.spacing.windowNarrow
+  // Narrower still for the text size (a 480 px tile at a large text size):
+  // New, and the Trash's Restore and Delete, keep their icons too, named on
+  // hover, so the command bar fits.
+  readonly property bool tight: window.width < Style.space(360)
   readonly property var volume: FileOps.volumeOf(location)
   readonly property var space: atDrives || atTrash ? ({}) : FileOps.space(location)
   readonly property var pins: Model.parseBookmarks(bookmarks.text())
@@ -1157,7 +1161,8 @@ Item {
           Button {
             id: newButton
             visible: !root.atTrash
-            text: "New"
+            text: root.tight ? "" : "New"
+            tooltipText: root.tight ? "New" : ""
             iconText: Icons.glyph("files.new")
             enabled: root.canWrite
             onClicked: menu.openAt(newButton, 0, newButton.height, root.newItems())
@@ -1174,8 +1179,8 @@ Item {
             enabled: root.selected > 0 && root.canRemove
             onClicked: root.trashSelection()
           }
-          Button { visible: root.atTrash; text: "Restore"; iconText: Icons.glyph("files.restore"); enabled: root.selected > 0; onClicked: root.restoreSelection() }
-          Button { visible: root.atTrash; text: "Delete"; iconText: Icons.glyph("ui.delete"); enabled: root.selected > 0; onClicked: root.askDelete() }
+          Button { visible: root.atTrash; text: root.tight ? "" : "Restore"; tooltipText: root.tight ? "Restore" : ""; iconText: Icons.glyph("files.restore"); enabled: root.selected > 0; onClicked: root.restoreSelection() }
+          Button { visible: root.atTrash; text: root.tight ? "" : "Delete"; tooltipText: root.tight ? "Delete (Delete)" : ""; iconText: Icons.glyph("ui.delete"); enabled: root.selected > 0; onClicked: root.askDelete() }
           Button {
             visible: root.atTrash
             text: "Empty Trash"
@@ -1187,13 +1192,16 @@ Item {
           Item { Layout.fillWidth: true }
           Button {
             id: sortButton
-            text: "Sort"
+            // A narrow window keeps the icons, named on hover.
+            text: root.narrow ? "" : "Sort"
+            tooltipText: root.narrow ? "Sort" : ""
             iconText: Icons.glyph("files.sort")
             onClicked: menu.openAt(sortButton, 0, sortButton.height, root.sortItems())
           }
           Button {
             id: viewButton
-            text: "View"
+            text: root.narrow ? "" : "View"
+            tooltipText: root.narrow ? "View" : ""
             iconText: Icons.glyph(root.layout === "icons" ? "files.view.grid" : "files.view.list")
             onClicked: menu.openAt(viewButton, 0, viewButton.height, root.viewItems())
           }

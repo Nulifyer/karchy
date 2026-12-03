@@ -112,10 +112,25 @@ FocusScope {
     Layout.fillWidth: true
     spacing: Style.spacing.lg
 
-    RowLayout {
+    // The title with its actions beside it, or under it (wrapping) where the
+    // window is too narrow for both.
+    GridLayout {
+      id: header
+      // The actions' width on one line.
+      readonly property real actionsWidth: {
+        let w = 0, n = 0
+        for (let i = 0; i < actions.children.length; i++) {
+          w += actions.children[i].implicitWidth
+          n++
+        }
+        return w + Math.max(0, n - 1) * actions.spacing
+      }
       Layout.fillWidth: true
-      spacing: Style.spacing.md
+      columns: titleText.implicitWidth + columnSpacing + actionsWidth <= width ? 2 : 1
+      columnSpacing: Style.spacing.md
+      rowSpacing: Style.spacing.sm
       Text {
+        id: titleText
         Layout.fillWidth: true
         textFormat: Text.PlainText
         text: group.title
@@ -124,7 +139,12 @@ FocusScope {
         font.pixelSize: Style.font.title
         font.bold: true
       }
-      Row { id: actions; spacing: Style.spacing.md }
+      Flow {
+        id: actions
+        Layout.fillWidth: header.columns === 1
+        Layout.preferredWidth: header.columns === 1 ? -1 : header.actionsWidth
+        spacing: Style.spacing.md
+      }
     }
     Text {
       visible: group.places.length === 0
