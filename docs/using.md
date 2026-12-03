@@ -60,6 +60,8 @@ When the disk runs low on space, a notification says how much is left, and again
 
 The bar has quick panels for the things you change often: sound, network, Bluetooth, brightness and power. Click an icon to open its panel. A click on the microphone mutes or unmutes it, and a middle click opens the sound panel, which has the microphone's level and device. The arrow beside the tray opens a drawer with more, the clipboard among them.
 
+Settings › SSH & Git lists your SSH keys. **Delete** on a key removes it from this computer for good, after a question that names it: servers and Git hosts that trust that key stop accepting this computer.
+
 Airplane mode turns off Wi-Fi and Bluetooth together: it is the airplane button in the network panel, the switch at the top of Settings › Network, and the airplane key. Turning it off brings back the radios that were on before.
 
 ## Files

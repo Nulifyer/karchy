@@ -155,6 +155,13 @@ jobs:
       - name: A theme from a git repo ships colours only, and karchy makes the rest (D-161, D-166)
         run: tests/theme-git-denied.sh
 
+  ssh-keys:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Settings deletes only a key pair it lists, and the agent forgets it
+        run: tests/settings-ssh.sh
+
   apps-follow:
     runs-on: ubuntu-latest
     steps:

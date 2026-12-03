@@ -62,6 +62,7 @@ ColumnLayout {
     if (changeProc.running) return
     root.error = ""
     root.addError = ""
+    root.deleting = ""
     root.errorTitle = title
     changeProc.onDone = onDone || null
     changeProc.command = ["karchy-settings-ssh"].concat(args)
@@ -83,6 +84,21 @@ ColumnLayout {
         + (last ? " It's the only key, so nobody can sign in until you add one." : ""),
       "Remove key",
       function() { root.change(["authorized", "remove", key.fingerprint], "Couldn't remove the key.") })
+  }
+
+  // Deleting one of your keys can't be undone: the question names the key
+  // and what goes with it, and the button stands apart from Copy.
+  property string deleting: ""
+  function deleteKey(key) {
+    var about = " (" + key.type + (key.comment !== "" ? ", " + key.comment : "") + ")?"
+    var message = key.private
+      ? "Delete the key ~/.ssh/" + key.name.replace(/\.pub$/, "") + about + " Servers and Git hosts that trust it stop accepting this computer."
+      : "Delete ~/.ssh/" + key.name + about + " Only the public half is here."
+    if (key.signing === true) message += " Git signs your commits with it."
+    root.settings.ask(message, "Delete key", function() {
+      root.change(["key", "delete", key.name], "Couldn't delete the key.")
+      root.deleting = key.name
+    })
   }
 
   Component.onCompleted: refresh()
@@ -282,16 +298,30 @@ ColumnLayout {
         title: root.keyName(modelData)
         subtitle: "~/.ssh/" + modelData.name + ", " + root.shortPrint(modelData)
           + (modelData.private ? "" : "\nOnly the public half is here.")
-        trailing: Button {
-          focusable: true
-          bordered: true
-          text: root.copied === modelData.name ? "Copied" : "Copy public key"
-          accessibleName: "Copy the public key of " + root.keyName(modelData)
-          onClicked: root.change(["key", "copy", modelData.name], "Couldn't copy the key.", function() {
-            root.copied = modelData.name
-            copiedTimer.restart()
-          })
-        }
+        trailing: [
+          Button {
+            focusable: true
+            bordered: true
+            text: root.copied === modelData.name ? "Copied" : "Copy public key"
+            accessibleName: "Copy the public key of " + root.keyName(modelData)
+            onClicked: root.change(["key", "copy", modelData.name], "Couldn't copy the key.", function() {
+              root.copied = modelData.name
+              copiedTimer.restart()
+            })
+          },
+          // Apart from Copy, as Users keeps Remove apart.
+          Item { width: Style.spacing.lg; height: 1 },
+          Button {
+            focusable: true
+            bordered: true
+            variant: "destructive"
+            text: "Delete"
+            accessibleName: "Delete " + root.keyName(modelData)
+            enabled: !changeProc.running || busy
+            busy: changeProc.running && root.deleting === modelData.name
+            onClicked: root.deleteKey(modelData)
+          }
+        ]
       }
     }
 

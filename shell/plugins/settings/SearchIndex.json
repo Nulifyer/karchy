@@ -127,7 +127,7 @@
   {"page": "security", "label": "FIDO2 key", "words": ["security key", "yubikey", "fido", "hardware key", "u2f"]},
 
   {"page": "ssh", "label": "SSH server", "words": ["sshd", "remote login", "remote access", "openssh"]},
-  {"page": "ssh", "label": "Your keys", "words": ["ssh key", "public key", "create ssh key", "id_ed25519"]},
+  {"page": "ssh", "label": "Your keys", "words": ["ssh key", "public key", "create ssh key", "delete ssh key", "remove ssh key", "id_ed25519"]},
   {"page": "ssh", "label": "SSH agent", "words": ["ssh-agent", "agent"]},
   {"page": "ssh", "label": "Git", "under": "Git", "id": "git", "words": ["git name", "git email", "github", "gitconfig"]},
 

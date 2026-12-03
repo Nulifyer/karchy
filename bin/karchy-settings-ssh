@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Read and change SSH: the server, who can sign in, your own keys and the agent; and show the git identity (Settings › SSH & Git)
-# karchy:args=status | authorized add <public key|GitHub user> | authorized remove <fingerprint> | key copy <name.pub> | key new | agent on|off
+# karchy:args=status | authorized add <public key|GitHub user> | authorized remove <fingerprint> | key copy <name.pub> | key delete <name.pub> | key new | agent on|off
 # karchy:hidden=true
 
 # Settings opens the server's setup and removal in a terminal, since both ask
@@ -13,7 +13,8 @@
 #                               passwords are off, the command to connect
 #                               with), `authorized` (each key in
 #                               ~/.ssh/authorized_keys), `keys` (each
-#                               ~/.ssh/*.pub), the agent (enabled, and
+#                               ~/.ssh/*.pub, with `signing` for the one
+#                               git signs commits with), the agent (enabled, and
 #                               whether this session already uses it) and
 #                               `git` (the name and email commits are made
 #                               with, and the GitHub account gh is signed in
@@ -22,6 +23,9 @@
 #                               published keys are all added
 #   authorized remove <fp>      every line with that SHA256 fingerprint
 #   key copy <name.pub>         a public key in ~/.ssh onto the clipboard
+#   key delete <name.pub>       one of the keys `status` lists: takes it out
+#                               of the running agent, then deletes the
+#                               private file and the .pub. Nothing else.
 #   key new                     a new ed25519 key (asks for a passphrase, so
 #                               run it in a terminal; Esc cancels with 130),
 #                               copied when made
@@ -64,12 +68,35 @@ authorized_rows() {
   done <"$AUTHORIZED_KEYS"
 }
 
+# The key git signs commits with, when it signs with SSH: user.signingkey is
+# a file (~ allowed) or the public key itself ("key::ssh-ed25519 AAAA…").
+signing_key() {
+  [[ $(git config --global gpg.format 2>/dev/null) == "ssh" ]] || return 0
+  git config --global user.signingkey 2>/dev/null || true
+}
+
+is_signing_key() {
+  local pub="$1" signing="$2" type key mine_type mine_key
+  [[ -n $signing ]] || return 1
+  signing=${signing#key::}
+  if [[ $signing == *" "* ]]; then
+    read -r type key _ <<<"$signing"
+    read -r mine_type mine_key _ <"$pub" || true
+    [[ $type == "$mine_type" && $key == "$mine_key" ]]
+    return
+  fi
+  [[ $signing == \~/* ]] && signing="$HOME/${signing#\~/}"
+  [[ $signing == "$pub" || $signing == "${pub%.pub}" ]]
+}
+
 key_rows() {
-  local pub row
+  local pub row signing
+  signing=$(signing_key)
   for pub in "$SSH_DIR"/*.pub; do
     [[ -f $pub ]] || continue
     row=$(describe "$(head -n 1 "$pub")") || continue
-    printf '%s\t%s\t%s\n' "${pub##*/}" "$([[ -f ${pub%.pub} ]] && echo true || echo false)" "$row"
+    printf '%s\t%s\t%s\t%s\n' "${pub##*/}" "$([[ -f ${pub%.pub} ]] && echo true || echo false)" \
+      "$(is_signing_key "$pub" "$signing" && echo true || echo false)" "$row"
   done
 }
 
@@ -111,7 +138,7 @@ status() {
     'def rows($text): $text | split("\n") | map(select(length > 0) | split("\t"));
      {server: {enabled: $enabled, running: $running, keysOnly: $keysOnly, connect: $connect},
       authorized: [rows($authorized)[] | {fingerprint: .[0], type: .[1], comment: (.[2] // "")}],
-      keys: [rows($keys)[] | {name: .[0], private: (.[1] == "true"), fingerprint: .[2], type: .[3], comment: (.[4] // "")}],
+      keys: [rows($keys)[] | {name: .[0], private: (.[1] == "true"), signing: (.[2] == "true"), fingerprint: .[3], type: .[4], comment: (.[5] // "")}],
       agent: {enabled: $agent, inSession: $inSession},
       git: {name: $gitName, email: $gitEmail, github: $github}}'
 }
@@ -188,6 +215,33 @@ key_copy() {
   [[ $name =~ ^[A-Za-z0-9._-]+\.pub$ && -f $SSH_DIR/$name ]] || fail "There's no public key named $name in ~/.ssh."
   # wl-copy stays behind to serve the clipboard; it must not hold our output open.
   wl-copy <"$SSH_DIR/$name" >/dev/null 2>&1
+}
+
+# rm's reason after the file's name: "~/.ssh/id_ed25519: Permission denied."
+remove_file() {
+  local file="$1" out
+  [[ -f $file || -L $file ]] || return 0
+  # shellcheck disable=SC2088 # the ~ is the text people read
+  out=$(rm -f -- "$file" 2>&1) || fail "~/.ssh/${file##*/}: ${out##*: }."
+}
+
+# Only a key `status` lists, by its .pub's name: no path, nothing outside
+# ~/.ssh, no file that isn't a key. rm takes a link out, never what it points
+# to. The running agent forgets it first, so it can't keep signing in with it.
+key_delete() {
+  local name="$1" pub private listed
+  listed=$(key_rows | cut -f1)
+  if [[ ! $name =~ ^[A-Za-z0-9._-]+\.pub$ || $name == .* ]] || ! grep -qxF -- "$name" <<<"$listed"; then
+    fail "There's no key named $name in ~/.ssh."
+  fi
+  pub="$SSH_DIR/$name"
+  private="${pub%.pub}"
+  if [[ -n ${SSH_AUTH_SOCK:-} ]]; then
+    SSH_ASKPASS_REQUIRE=never timeout 5 ssh-add -d "$pub" </dev/null >/dev/null 2>&1 || true
+  fi
+  remove_file "$private"
+  remove_file "$pub"
+  status
 }
 
 # Hands the passphrase in $KARCHY_SSH_PASSPHRASE to ssh-keygen through a
@@ -273,8 +327,9 @@ authorized)
 key)
   case "${2:-}" in
   copy) key_copy "${3:-}" ;;
+  delete) key_delete "${3:-}" ;;
   new) key_new ;;
-  *) fail "Usage: karchy-settings-ssh key copy <name.pub> | new" ;;
+  *) fail "Usage: karchy-settings-ssh key copy <name.pub> | delete <name.pub> | new" ;;
   esac
   ;;
 agent)
@@ -290,5 +345,5 @@ agent)
   fi
   status
   ;;
-*) fail "Usage: karchy-settings-ssh status | authorized add|remove | key copy|new | agent on|off" ;;
+*) fail "Usage: karchy-settings-ssh status | authorized add|remove | key copy|delete|new | agent on|off" ;;
 esac
