@@ -299,6 +299,11 @@ BarWidget {
     return Util.luminance(root.bar.barForeground) > 0.18 ? Qt.rgba(0, 0, 0, 1) : Qt.rgba(1, 1, 1, 1)
   }
   readonly property color emptyForeground: Commons.Color.secondaryText(root.bar.barForeground, root.barSurface)
+  readonly property color shownFill: Style.selectedFillFor(root.bar.barForeground, Commons.Color.accent)
+  // The current workspace's mark: the accent held to 3:1 on the bar and on
+  // the selected fill over it.
+  readonly property color shownMark: Commons.Color.ensureContrastLightness(Commons.Color.accent,
+    [root.barSurface, Util.mix(Qt.rgba(root.shownFill.r, root.shownFill.g, root.shownFill.b, 1), root.barSurface, root.shownFill.a)], Commons.Color.graphicContrast)
 
   implicitWidth: grid.implicitWidth + trailingGap
   implicitHeight: grid.implicitHeight
@@ -346,15 +351,30 @@ BarWidget {
           if (!shown) root.focusWorkspace(modelData)
         }
 
-        // The workspace on screen: its number on the selected fill.
+        // The workspace on screen: its number on the selected fill, and an
+        // accent mark, as Windows' taskbar marks the app in front: the fill
+        // alone is about 1.5:1 on the bar. The mark is under the number on a
+        // horizontal bar and at its leading edge on a vertical one.
         Rectangle {
+          id: shownFill
           z: -1
           visible: parent.shown
           anchors.centerIn: parent
           width: root.vertical ? parent.width - Style.space(6) : parent.width - Style.space(2)
           height: root.vertical ? parent.height - Style.space(2) : parent.height - Style.space(6)
           radius: Style.radius.control
-          color: Style.selectedFillFor(root.bar.barForeground, Commons.Color.accent)
+          color: root.shownFill
+
+          Rectangle {
+            readonly property real thickness: Math.max(2, Style.space(3))
+            readonly property real length: Math.max(Style.space(8), Math.min(Style.space(12), (root.vertical ? parent.height : parent.width) - Style.space(8)))
+            width: root.vertical ? thickness : length
+            height: root.vertical ? length : thickness
+            radius: thickness / 2
+            x: root.vertical ? (LayoutMirroring.enabled ? parent.width - width - Style.space(2) : Style.space(2)) : (parent.width - width) / 2
+            y: root.vertical ? (parent.height - height) / 2 : parent.height - height - Style.space(2)
+            color: root.shownMark
+          }
         }
         onWheelMoved: function(delta) { root.scrollWorkspaces(delta) }
       }

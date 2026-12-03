@@ -53,7 +53,7 @@ What a karchy install contains. Tags: [O] Omarchy does it, [C] CachyOS does it, 
 
 ### Window modes (D-159)
 
-A workspace tiles or floats (Settings › Appearance › Workspace layout sets it for every workspace at once, the one on screen and its windows included, and drops the layouts single workspaces had; `karchy-hyprland-workspace-layout-toggle` then changes one workspace; user 2026-11-30). The bar shows the workspace on screen as its number on a fill, with its layout in the tooltip; a click on it does nothing (D-253). The two modes share one rule for which window is in front and one Alt+Tab (D-159, D-165). karchy's own windows are app windows in both (D-175).
+A workspace tiles or floats (Settings › Appearance › Workspace layout sets it for every workspace at once, the one on screen and its windows included, and drops the layouts single workspaces had; `karchy-hyprland-workspace-layout-toggle` then changes one workspace; user 2026-11-30). The bar shows the workspace on screen as its number on a fill with an accent mark under it (at its side on a vertical bar), as Windows' taskbar marks the app in front, with its layout in the tooltip; a click on it does nothing (D-253). The two modes share one rule for which window is in front and one Alt+Tab (D-159, D-165). karchy's own windows are app windows in both (D-175).
 
 **Tiling**
 
