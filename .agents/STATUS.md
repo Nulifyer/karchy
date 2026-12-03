@@ -509,7 +509,7 @@ Branch `t3/shell-command-lifecycle`, for the parent to review and merge. Flow-re
 
 ## Current batch
 
-The 2026-12-02 flow review and design audit: fixes in six streams, then the approved features (D-253). Record and next action: `.agents/work/ui-review-2026-12-02.md`. Owner: coordinating agent.
+The 2026-12-02 flow review and design audit (D-253): the fixes and the seven approved features (D-254 to D-260) are merged, pushed and on nightly as 0.1.0.r270. Open: the owner's answers to the questions in `.agents/work/ui-review-2026-12-02.md`, which also holds what was and was not tested. Owner: coordinating agent.
 
 ## In progress
 
