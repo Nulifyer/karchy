@@ -553,7 +553,8 @@ eq(box(win), "647,73 621x715", "one more press puts it on the right half")
 
 -- Super+Up maximizes it, Super+Down brings it back to its half, then to its
 -- earlier place, then minimizes it.
-hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+o.window_up()
+eq(win.fullscreen, 1, "Super+Up maximizes a window on a floating workspace")
 o.window_down()
 eq(win.fullscreen .. " " .. box(win), "0 647,73 621x715", "Super+Down on the maximized window: back on its half")
 o.window_down()
@@ -649,6 +650,11 @@ local float = open("float", { floating = true, monitor = monitors[1], at = { x =
 snap_left()
 focus_left()
 eq(box(float) .. " " .. moved, "100,100 400x300 1", "on a tiling workspace Super+Left moves the focus and snaps nothing")
+executed = {}
+o.window_up()
+eq(float.fullscreen, 0, "on a tiling workspace Super+Up's floating action maximizes nothing")
+o.window_down()
+eq(#executed, 0, "and Super+Down's minimizes nothing: the keys move the focus there")
 
 -- A window floats again where it last floated, at the size it had (D-275):
 -- Super+T, and a workspace set to tile and then to float again. One that

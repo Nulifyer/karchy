@@ -13,7 +13,8 @@
 --     on the left, if there is one, and so on across the monitors.
 --   - Super+Down gives a window on a half its earlier place and size back
 --     before it minimizes anything (o.window_down, below). Super+Up maximizes
---     it, and Super+Down then brings it back to its half.
+--     it (o.window_up), and Super+Down then brings it back to its half. On a
+--     tiling workspace Super+Up and Super+Down move the focus instead.
 --   - A maximized window goes straight to the half the arrow points at.
 --
 -- A half is the tile a tiling workspace would give one of two windows: the
@@ -258,13 +259,16 @@ function o.snap_window(direction)
   return action
 end
 
+local function on_floating_workspace(window)
+  local workspace = (window and window.workspace) or hl.get_active_workspace()
+  return workspace ~= nil and workspace_modes.floating_workspace(workspace.id)
+end
+
 -- An action that belongs to tiling workspaces, for a key that does something
 -- else on a floating one.
 function o.on_tiling_workspace(dispatcher, expression)
   local function action()
-    local window = hl.get_active_window()
-    local workspace = (window and window.workspace) or hl.get_active_workspace()
-    if workspace and workspace_modes.floating_workspace(workspace.id) then
+    if on_floating_workspace(hl.get_active_window()) then
       return
     end
     hl.dispatch(dispatcher)
@@ -274,12 +278,26 @@ function o.on_tiling_workspace(dispatcher, expression)
   return action
 end
 
--- Super+Down, as on Windows: a maximized window comes back to its size, a
--- window on a half to the place and size it had before, and anything else
--- is minimized. `karchy-hyprland-window-minimize --down` runs this too.
+-- Super+Up on a floating workspace maximizes the window. On a tiling
+-- workspace the key moves the focus.
+function o.window_up()
+  local window = hl.get_active_window()
+  if not (window and window.mapped) or not on_floating_workspace(window) then
+    return
+  end
+
+  hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
+end
+
+o.bind_expressions[o.window_up] = "o.window_up()"
+
+-- Super+Down on a floating workspace, as on Windows: a maximized window comes
+-- back to its size, a window on a half to the place and size it had before,
+-- and anything else is minimized. On a tiling workspace the key moves the
+-- focus. `karchy-hyprland-window-minimize --down` runs this too.
 function o.window_down()
   local window = hl.get_active_window()
-  if not (window and window.mapped) then
+  if not (window and window.mapped) or not on_floating_workspace(window) then
     return
   end
 

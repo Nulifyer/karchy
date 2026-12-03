@@ -11,13 +11,15 @@
 o.bind_group("Windows")
 o.bind("ALT + F4", "Close window", hl.dsp.window.close())
 o.bind("SUPER + W", "Close window", hl.dsp.window.close())
-o.bind("SUPER + UP", "Maximize window", hl.dsp.window.fullscreen({ mode = "maximized", action = "set" }))
--- Super+Left and Super+Right move the focus on a tiling workspace and put
--- the window on a half of the screen on a floating one, as on Windows
--- (snap.lua, D-165): two actions on each key, each for its kind of workspace.
--- Super+Down gives a window on a half its earlier size back before it
--- minimizes anything.
+-- Super and the arrows move the focus on a tiling workspace and maximize,
+-- minimize or put the window on a half of the screen on a floating one, as on
+-- Windows (snap.lua, D-165, D-276): two actions on each key, each for its
+-- kind of workspace. Super+Down gives a window on a half its earlier size
+-- back before it minimizes anything.
 require("default.hypr.snap")
+o.bind("SUPER + UP", "Focus on window above", o.on_tiling_workspace(hl.dsp.focus({ direction = "u" }), 'hl.dsp.focus({ direction = "u" })'))
+o.bind("SUPER + UP", "Maximize window", o.window_up)
+o.bind("SUPER + DOWN", "Focus on window below", o.on_tiling_workspace(hl.dsp.focus({ direction = "d" }), 'hl.dsp.focus({ direction = "d" })'))
 o.bind("SUPER + DOWN", "Restore window, or minimize it", o.window_down)
 o.bind("SUPER + LEFT", "Focus on left window", o.on_tiling_workspace(hl.dsp.focus({ direction = "l" }), 'hl.dsp.focus({ direction = "l" })'))
 o.bind("SUPER + LEFT", "Snap window to the left half", o.snap_window("l"))

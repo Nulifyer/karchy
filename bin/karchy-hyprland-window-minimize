@@ -3,9 +3,10 @@
 # karchy:summary=Minimize a window, all windows on the workspace, or (Super + Down) restore-or-minimize
 # karchy:args=[window-address | --all | --down]
 
-# Windows' keys (D-60): Super + Down restores a maximized window, gives a
-# window snapped to a half of a floating workspace its earlier place and size
-# back (D-165), and otherwise minimizes it (--down); Super + M minimizes every
+# Windows' keys (D-60): on a floating workspace Super + Down restores a
+# maximized window, gives a window snapped to a half its earlier place and
+# size back (D-165), and otherwise minimizes it (--down; on a tiling
+# workspace the key moves the focus, D-276); Super + M minimizes every
 # window on the workspace
 # (--all); the titlebar's − button minimizes its window (an address); with no
 # argument, the active window. Minimized windows wait on the special workspace
