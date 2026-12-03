@@ -144,16 +144,6 @@ ColumnLayout {
   PageHeader {
     title: "Sound"
     explanation: "The sound panel on the bar changes the same devices and levels. A profile is what a sound card does as a whole: a headset's high-quality playback or its call mode with the microphone, analog or HDMI. What you choose is remembered for each device."
-
-    // What to do when sound stops working, as the menu's Reload › Audio does:
-    // for the whole page, so at its top.
-    Button {
-      focusable: true
-      bordered: true
-      text: "Restart audio…"
-      tooltipText: "Starts the sound system again when a device or an app has gone silent"
-      onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-restart-audio"])
-    }
   }
 
   InlineMessage {
@@ -351,6 +341,34 @@ ColumnLayout {
     Repeater {
       model: AudioControl.streamRows
       delegate: AppVolume {}
+    }
+  }
+
+  // What to do when sound stops working, as the menu's Reload › Audio does:
+  // last on the page, as Windows' Sound page ends with its troubleshooter,
+  // not in the place of the page's main action.
+  Section {
+    title: "Troubleshoot"
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: Style.spacing.md
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        text: "A device or an app has gone silent"
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+      }
+      Button {
+        focusable: true
+        bordered: true
+        text: "Restart audio…"
+        tooltipText: "Starts the sound system again"
+        onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-restart-audio"])
+      }
     }
   }
 
