@@ -302,11 +302,8 @@ function imagePreviewText(entry, tr) {
   var timestamp = String(entry && entry.capturedAt || "")
   if (!timestamp) return t("clipboard.image", "Image")
 
-  var screenshot = String(entry && entry.mime || "") === "image/png"
-  var pattern = screenshot
-    ? t("clipboard.screenshotFrom", "Screenshot from %1")
-    : t("clipboard.imageFrom", "Image from %1")
-  return pattern.replace("%1", timestamp)
+  // Any app copies a PNG, so the type doesn't say it was a screenshot.
+  return t("clipboard.imageFrom", "Image from %1").replace("%1", timestamp)
 }
 
 // One line that names the entry in a list.

@@ -137,7 +137,7 @@ assert.strictEqual(H.previewText(files("many", ["file:///a"], { count: 300 })), 
 assert.strictEqual(H.fullText(two), "/home/me/a.txt\n/home/me/b.txt")
 assert.strictEqual(H.previewText(text("t", "  two\n\tlines  ")), "two lines")
 assert.strictEqual(H.fullText(text("t", "two\nlines")), "two\nlines")
-assert.strictEqual(H.previewText(image("i")), "Screenshot from Tuesday 14:02")
+assert.strictEqual(H.previewText(image("i")), "Image from Tuesday 14:02", "a PNG is an image: any app copies one")
 assert.strictEqual(H.previewText(image("i", { mime: "image/jpeg" })), "Image from Tuesday 14:02")
 assert.strictEqual(H.previewText(image("i", { capturedAt: undefined })), "Image")
 assert.strictEqual(H.fullText(image("i")), "")
