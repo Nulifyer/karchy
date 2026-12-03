@@ -357,6 +357,7 @@ Item {
   function searchMenu() {
     var words = root.query.trim()
     root.query = ""
+    if (switcher.popupOpen) switcher.close()
     Quickshell.execDetached(["karchy-shell", "shell", "summon", "karchy.menu", JSON.stringify({ filter: words })])
   }
 
