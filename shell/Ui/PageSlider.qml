@@ -110,6 +110,8 @@ Item {
     anchors.bottom: parent.bottom
     x: -root.overhang
     width: trackArea.width + 2 * root.overhang
+    // This item is the slider a screen reader sees.
+    Accessible.ignored: true
     // A window, not a panel: the slider takes the window's colors.
     surface: Commons.Color.background
     trackColor: Style.selectedFillFor(Commons.Color.foreground, Commons.Color.accent)

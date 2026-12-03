@@ -79,6 +79,8 @@ Item {
 
     BorderSurface {
       id: card
+      Accessible.role: Accessible.Dialog
+      Accessible.name: root.message
       width: Math.min(parent.width - Style.space(32), Style.space(380))
       // Grows with the wrapped message so narrow hosts (like the menu card)
       // don't squeeze the text into the buttons.

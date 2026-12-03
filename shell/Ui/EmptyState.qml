@@ -44,6 +44,11 @@ Item {
 
   readonly property color dim: Commons.Color.secondaryText(foreground, surface)
 
+  // Read as one piece: why the place is empty, then the next step.
+  Accessible.role: Accessible.StaticText
+  Accessible.name: root.title
+  Accessible.description: root.busy ? Commons.I18n.t("common.busy") : root.body
+
   implicitWidth: layout.implicitWidth
   implicitHeight: layout.implicitHeight + (centered ? Style.spacing.huge * 2 : 0)
 

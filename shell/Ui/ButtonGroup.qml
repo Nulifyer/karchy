@@ -36,6 +36,9 @@ Flow {
   property string fontFamily: Style.font.family
   property real fontSize: Style.font.body
   property bool focusable: true
+  // What a screen reader calls the group: the setting it chooses ("Bar
+  // position"). Each chip reads as a radio button, the chosen one checked.
+  property string accessibleName: ""
 
   // -1 disables the external cursor highlight (the panel-cursor case).
   // Driven by a containing panel; the group's own Tab-focus h/l
@@ -66,6 +69,8 @@ Flow {
   Layout.maximumWidth: rowWidth
 
   activeFocusOnTab: focusable
+  Accessible.role: Accessible.Grouping
+  Accessible.name: root.accessibleName
 
   function optionValue(o) {
     return (o && typeof o === "object") ? String(o.value) : String(o)
@@ -136,6 +141,9 @@ Flow {
       iconText: root.optionIcon(modelData)
       tooltipText: root.optionTooltip(modelData)
       selected: root.optionValue(modelData) === root.value
+      Accessible.role: Accessible.RadioButton
+      Accessible.checkable: true
+      Accessible.checked: selected
       // Chip lights up when either the external panel cursor lands here
       // or the group has Tab focus and h/l has walked to this index.
       hasCursor: root.cursorIndex === index

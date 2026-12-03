@@ -36,6 +36,12 @@ Item {
 
   onValueChanged: if (!dragging) liveValue = value
 
+  // What a screen reader calls the slider, with its value ("Volume, 40%").
+  // PageSlider names itself; a panel's slider is named by its panel.
+  property string accessibleName: ""
+  Accessible.role: Accessible.Slider
+  Accessible.name: root.accessibleName
+
   signal moved(real value)
   signal released(real value)
   // A press on the track, before the value moves: PageSlider takes the
