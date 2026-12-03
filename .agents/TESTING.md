@@ -42,6 +42,7 @@ tests/settings-startup.sh          # karchy-settings-startup: the autostart list
 tests/settings-printers.sh         # karchy-settings-printers against stand-in CUPS commands: no CUPS, the list, add by address, a duplicate, remove, default, a cancelled password (130)
 tests/disk-space.sh                # karchy-disk-space: the two levels, worse-only notices, leaving a level, the state file
 tests/welcome.sh                   # the welcome's marker, command, app and window rule; no firstRun strings
+tests/secureboot.sh                # karchy-secureboot against stand-in EFI variables, sudo, sbctl, pacman and limine-update: every status word, both cancels (130), a failure before enrollment, a working and a failed enroll
 KARCHY_PATH=$PWD bin/karchy commands --check   # every command has its metadata and file; in CI
 tools/busy-check             # busy is shown the one way (D-181): no turning or endless animation outside Ui/Spinner, no busy pointer, no loading glyph, `enabled` and `text` not bound to the run a control is busy for, a loading EmptyState with `busy`. On every push
 python3 tests/keybindings.py       # karchy-settings-keybindings: keys, layers, rules, the generated Lua; with lua installed, karchy's real Lua layer under a stand-in Hyprland
