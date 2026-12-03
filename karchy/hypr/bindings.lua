@@ -27,17 +27,22 @@ o.bind("SUPER + SHIFT + LEFT", "Swap window to the left", hl.dsp.window.swap({ d
 o.bind("SUPER + SHIFT + RIGHT", "Swap window to the right", hl.dsp.window.swap({ direction = "r" }))
 o.bind("SUPER + SHIFT + UP", "Swap window up", hl.dsp.window.swap({ direction = "u" }))
 o.bind("SUPER + SHIFT + DOWN", "Swap window down", hl.dsp.window.swap({ direction = "d" }))
--- A tiled window floats at a comfortable size in the middle of the screen,
--- as windows on a floating workspace open.
+-- A tiled window floats where it last floated, at the size it had then; one
+-- that never floated, at a comfortable size in the middle of the screen, as
+-- windows on a floating workspace open (D-275).
 local function toggle_floating()
   local window = hl.get_active_window()
   if not window then
     return
   end
+  local workspace_modes = require("default.hypr.workspace-modes")
   local tiled = not window.floating
+  if not tiled then
+    workspace_modes.remember_floating(window)
+  end
   hl.dispatch(hl.dsp.window.float({ action = "toggle" }))
   if tiled then
-    require("default.hypr.workspace-modes").place(window)
+    workspace_modes.place(window)
   end
 end
 o.bind_expressions[toggle_floating] = 'hl.dsp.window.float({ action = "toggle" })'

@@ -61,7 +61,7 @@ A workspace tiles or floats (Settings › Appearance › Workspace layout sets i
 - A floating window is drawn in front of every tiled one, and nothing can put a tiled window in front of it. So only a window you deal with and close floats here: a dialog, a file chooser, karchy's floating terminal, About, the calculator. A window you keep open and switch to tiles, the image viewer, the video player and the document viewer among them (D-165), and karchy's own windows: Settings, Quick install, Updates, Virtual machines and Containers (D-175, which replaces D-114's "every shell window floats" here). Each of the five lays itself out for the width its tile has: under 720 wide its sidebar is one dropdown across the top, under 560 a page's labels go above their controls, and it stays whole down to a fourth window on a 1280×800 screen (`architecture.md`, "Narrow windows").
 - Among the floating windows, the one with the keyboard is in front, whether a click, Alt+Tab or a command gave it the keyboard. Focus follows the pointer here when it enters another window, not while it moves inside one, so a window opened by a click keeps the keyboard (D-196); focus that only followed the pointer raises nothing.
 - A tile dragged onto another (Super+drag) lands on the side of that window the pointer is on: left, right, above or below it (D-273). Where a new window opens doesn't change.
-- Super+T floats one window, or tiles it again. A floated window gets a comfortable size in the middle of the screen, karchy's own windows too, and is then in front of the tiles until it is tiled or closed.
+- Super+T floats one window, or tiles it again. A floated window comes back where it last floated, at the size it had (D-275); one that never floated gets a comfortable size in the middle of the screen, karchy's own windows too. It is then in front of the tiles until it is tiled or closed.
 
 **Floating (as on Windows)**
 
@@ -80,6 +80,7 @@ A workspace tiles or floats (Settings › Appearance › Workspace layout sets i
 - A dialog keeps the size its app gave it and stays in front of its app's windows. The Open and Save dialog that apps get from the portal (Files, D-207) stays in front of every window on its workspace until it is answered.
 - Nothing else stays on top. karchy's own windows and its floating terminal go behind the window you click, like any other.
 - karchy's own windows open in the middle at the size they give themselves, not the size other app windows open at. They belong to the mode like any app window: carried to a tiling workspace, or when the workspace is set to tile, they tile.
+- A window that tiles keeps where it was and its size: when its workspace floats again, or it is carried back to a floating one, it comes back there, on the monitor it is on now and inside the screen (D-275). One that never floated gets the size windows open at.
 
 **Both**
 

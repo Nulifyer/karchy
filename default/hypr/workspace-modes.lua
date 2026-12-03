@@ -26,6 +26,9 @@ local WORKSPACE_TAG = "karchy-floating-workspace"
 -- The titlebar plugin works out which windows those are and tags them.
 local OWN_TITLEBAR_TAG = "karchy-own-titlebar"
 local OPENED_TAG = "karchy-mode-opened"
+-- Where a window was and how big while it last floated, so it floats there
+-- again: x and y from its monitor's corner, width and height (D-275).
+local FLOATED_AT = "karchy-floated-at-"
 local OPEN_RULE = "karchy-floating-open-"
 local OWN_SIZE_RULE = "karchy-floating-own-size-"
 local LAST_WORKSPACE = 2147483647
@@ -124,12 +127,107 @@ local function work_area(monitor)
   }
 end
 
--- A window the mode floats opens at a comfortable size in the middle of its
--- monitor, each one stepped from the last so a workspace floated all at once does
--- not leave every window stacked exactly on the one beneath it.
+-- A place and size kept on a window, in a tag: it goes with the window,
+-- dies with it, and survives a config reload. The numbers are x, y, width and
+-- height, a negative one written n12. snap.lua keeps one too.
+local function box_tag(window, prefix)
+  for _, name in ipairs(window.tags or {}) do
+    if name:sub(1, #prefix) == prefix then
+      return name
+    end
+  end
+  return nil
+end
+
+function M.read_box(window, prefix)
+  local name = box_tag(window, prefix)
+  if not name then
+    return nil
+  end
+
+  local numbers = {}
+  for sign, digits in name:sub(#prefix + 1):gmatch("(n?)(%d+)") do
+    table.insert(numbers, (sign == "n" and -1 or 1) * tonumber(digits))
+  end
+  if #numbers ~= 4 then
+    return nil
+  end
+  return { x = numbers[1], y = numbers[2], w = numbers[3], h = numbers[4] }
+end
+
+function M.forget_box(window, prefix)
+  local name = box_tag(window, prefix)
+  if name then
+    hl.dispatch(hl.dsp.window.tag({ tag = "-" .. name, window = window }))
+  end
+end
+
+function M.keep_box(window, prefix, box)
+  M.forget_box(window, prefix)
+
+  local words = {}
+  for _, number in ipairs({ box.x, box.y, box.w, box.h }) do
+    number = math.floor(number)
+    table.insert(words, (number < 0 and "n" or "") .. math.abs(number))
+  end
+  hl.dispatch(hl.dsp.window.tag({ tag = "+" .. prefix .. table.concat(words, "_"), window = window }))
+end
+
+-- A floating window about to tile keeps where it is and its size, from its
+-- monitor's corner, for the next time it floats. A maximized or fullscreen
+-- window's own place is not on screen to keep, so it keeps what it had.
+local function remember_floating(window)
+  if not (window.floating and window.at and window.size and window.monitor) then
+    return
+  end
+  if (window.fullscreen or 0) ~= 0 then
+    return
+  end
+
+  M.keep_box(window, FLOATED_AT, {
+    x = window.at.x - (window.monitor.x or 0),
+    y = window.at.y - (window.monitor.y or 0),
+    w = window.size.x,
+    h = window.size.y,
+  })
+end
+
+M.remember_floating = remember_floating
+
+local function clamp(value, low, high)
+  return math.max(low, math.min(value, math.max(low, high)))
+end
+
+-- A window that has floated before gets that place and size back, on the
+-- monitor it is on now and inside its usable area.
+local function place_again(window, area)
+  local box = M.read_box(window, FLOATED_AT)
+  if not box then
+    return false
+  end
+
+  local w, h = math.min(box.w, area.w), math.min(box.h, area.h)
+  local x = clamp((window.monitor.x or 0) + box.x, area.x, area.x + area.w - w)
+  local y = clamp((window.monitor.y or 0) + box.y, area.y, area.y + area.h - h)
+
+  -- Hyprland resizes a floating window around its middle, so the place is
+  -- set after the size.
+  hl.dispatch(hl.dsp.window.resize({ x = w, y = h, relative = false, window = window }))
+  hl.dispatch(hl.dsp.window.move({ x = x, y = y, relative = false, window = window }))
+  return true
+end
+
+-- A window the mode floats gets the place and size it had when it last
+-- floated (D-275). One that never floated opens at a comfortable size in the
+-- middle of its monitor, each one stepped from the last so a workspace floated
+-- all at once does not leave every window stacked exactly on the one beneath it.
 local function place(window)
   local area = work_area(window.monitor)
   if not area then
+    return
+  end
+
+  if place_again(window, area) then
     return
   end
 
@@ -179,6 +277,7 @@ local function tile_for_mode(window, mine)
     return
   end
 
+  remember_floating(window)
   set_claimed(window, false)
   set_floating(window, false)
 end
@@ -744,8 +843,10 @@ end
 -- now stand: moving the default away from floating has to give back what it
 -- floated, even though nothing names those workspaces any more.
 -- Also used by SUPER + T: a window floated from tiling would otherwise keep
--- its tiled size, which on a lone window is the whole screen.
+-- its tiled size, which on a lone window is the whole screen. It floats where
+-- it last floated, or at the mode's size in the middle.
 M.place = place
+M.FLOATED_AT = FLOATED_AT
 
 function M.apply()
   -- A default that no longer floats can leave no saved mode at all to start the

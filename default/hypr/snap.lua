@@ -110,48 +110,22 @@ local function side_of(window)
   return nil
 end
 
--- The tag carries x, y, width and height, a negative number written n12.
+-- The place and size from before the snap, kept in a tag on the window
+-- (workspace-modes.lua keeps the tag).
 local function before_tag(window)
-  for _, name in ipairs(window.tags or {}) do
-    if name:sub(1, #BEFORE) == BEFORE then
-      return name
-    end
-  end
-  return nil
+  return workspace_modes.read_box(window, BEFORE) ~= nil
 end
 
 local function before(window)
-  local name = before_tag(window)
-  if not name then
-    return nil
-  end
-
-  local numbers = {}
-  for sign, digits in name:sub(#BEFORE + 1):gmatch("(n?)(%d+)") do
-    table.insert(numbers, (sign == "n" and -1 or 1) * tonumber(digits))
-  end
-  if #numbers ~= 4 then
-    return nil
-  end
-  return { x = numbers[1], y = numbers[2], w = numbers[3], h = numbers[4] }
+  return workspace_modes.read_box(window, BEFORE)
 end
 
 local function forget(window)
-  local name = before_tag(window)
-  if name then
-    hl.dispatch(hl.dsp.window.tag({ tag = "-" .. name, window = window }))
-  end
+  workspace_modes.forget_box(window, BEFORE)
 end
 
 local function remember(window, box)
-  forget(window)
-
-  local words = {}
-  for _, number in ipairs({ box.x, box.y, box.w, box.h }) do
-    number = math.floor(number)
-    table.insert(words, (number < 0 and "n" or "") .. math.abs(number))
-  end
-  hl.dispatch(hl.dsp.window.tag({ tag = "+" .. BEFORE .. table.concat(words, "_"), window = window }))
+  workspace_modes.keep_box(window, BEFORE, box)
 end
 
 -- Hyprland resizes a floating window around its middle, so the place is set

@@ -650,6 +650,45 @@ snap_left()
 focus_left()
 eq(box(float) .. " " .. moved, "100,100 400x300 1", "on a tiling workspace Super+Left moves the focus and snaps nothing")
 
+-- A window floats again where it last floated, at the size it had (D-275):
+-- Super+T, and a workspace set to tile and then to float again. One that
+-- never floated gets the mode's size in the middle.
+reset()
+o.workspace_mode({ workspace = "4", mode = "floating" })
+workspace = { id = 4 }
+local roamer = app("roamer", { at = { x = 300, y = 200 }, size = { x = 700, y = 400 } })
+eq(tagged(roamer, workspace_modes.FLOATED_TAG), true, "the mode claims the window it opened")
+roamer.monitor = monitors[1]
+o.workspace_mode({ workspace = "4", mode = "dwindle" })
+eq(floated[#floated], "roamer off", "the workspace tiles, and so does the window")
+roamer.floating, roamer.at, roamer.size = false, { x = 10, y = 41 }, { x = 1260, y = 749 }
+o.workspace_mode({ workspace = "4", mode = "floating" })
+eq(box(roamer), "300,200 700x400", "floating again, it gets the place and size it had")
+
+roamer.floating, roamer.at, roamer.size = true, { x = 120, y = 90 }, { x = 640, y = 480 }
+workspace_modes.remember_floating(roamer)
+roamer.floating, roamer.at, roamer.size = false, { x = 10, y = 41 }, { x = 1260, y = 749 }
+workspace_modes.place(roamer)
+eq(box(roamer), "120,90 640x480", "Super+T: floated again, back where it last floated")
+
+roamer.floating, roamer.fullscreen, roamer.at, roamer.size = true, 1, { x = 0, y = 31 }, { x = 1280, y = 769 }
+workspace_modes.remember_floating(roamer)
+roamer.fullscreen = 0
+workspace_modes.place(roamer)
+eq(box(roamer), "120,90 640x480", "a maximized window keeps what it had before, not the whole screen")
+
+roamer.monitor = monitors[2]
+workspace_modes.place(roamer)
+eq(box(roamer), "1400,90 640x480", "on another monitor it keeps its place from that monitor's corner")
+roamer.monitor = { name = "SMALL", x = 0, y = 0, width = 600, height = 400, scale = 1, transform = 0, reserved = { top = 31 } }
+workspace_modes.place(roamer)
+eq(box(roamer), "0,31 600x369", "and a monitor too small for it fits it into the room there is")
+
+local fresh = app("fresh", { floating = false, at = { x = 10, y = 41 }, size = { x = 1260, y = 749 } })
+workspace_modes.place(fresh)
+eq(fresh.size.x .. "x" .. fresh.size.y, "819x522", "a window that never floated gets the mode's size")
+o.workspace_mode({ workspace = "4", mode = "dwindle" })
+
 -- A window that asks for the keyboard gets it, unless a layer holds the
 -- keyboard: a menu, or the screensaver, which the shell draws as such a layer
 -- (D-184). The window then stays urgent.
