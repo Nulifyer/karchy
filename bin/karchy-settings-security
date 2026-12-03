@@ -25,6 +25,8 @@
 #                         other encrypted drives there are)
 #            keyring      state (open, locked or none) and opensWith
 #                         (password or key): karchy-keyring status --json
+#            secureBoot   on, off, cleared, ready or unsupported:
+#                         karchy-secureboot status
 
 set -uo pipefail
 
@@ -56,12 +58,14 @@ status() {
     --arg device "$device" \
     --argjson luksCount "$luks_count" \
     --argjson keyring "$keyring" \
+    --arg secureBoot "$(karchy-secureboot status 2>/dev/null || true)" \
     '{fingerprint: {reader: $reader, setUp: $fingerprintSetUp, installed: $fprintd},
       fido2: {setUp: $fido2SetUp},
       password: {user: $user, changed: $changed},
       drive: {encrypted: ($device != ""), device: $device,
               others: ([$luksCount - (if $device != "" then 1 else 0 end), 0] | max)},
-      keyring: $keyring}'
+      keyring: $keyring,
+      secureBoot: $secureBoot}'
 }
 
 case "${1:-}" in

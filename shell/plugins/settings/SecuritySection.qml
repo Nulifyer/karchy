@@ -36,6 +36,7 @@ ColumnLayout {
   property var password: ({})
   property var drive: ({})
   property var keyring: ({})
+  property string secureBoot: ""
   property string keyringError: ""
 
   readonly property bool showFingerprint: fingerprint.reader === true || fingerprint.setUp === true || fingerprint.installed === true
@@ -50,6 +51,7 @@ ColumnLayout {
       root.password = status.password || {}
       root.drive = status.drive || {}
       root.keyring = status.keyring || {}
+      root.secureBoot = String(status.secureBoot || "")
       root.loaded = true
     } catch (e) {}
   }
@@ -212,6 +214,30 @@ ColumnLayout {
         busy: keyringReset.running
         onClicked: root.resetKeyring()
       }
+    }
+  }
+
+  // Secure Boot (D-31): whether the firmware checks what starts, in a word,
+  // with what to do behind the (i).
+  Section {
+    visible: root.secureBoot !== ""
+    title: "Startup"
+
+    StateRow {
+      label: "Secure Boot"
+      value: root.secureBoot === "on" ? "On"
+        : root.secureBoot === "unsupported" ? "Not available"
+        : root.secureBoot === "cleared" ? "Off, keys cleared"
+        : "Off"
+      info: root.secureBoot === "on"
+          ? "The firmware starts only a bootloader signed with this computer's keys."
+        : root.secureBoot === "cleared"
+          ? "A firmware update or reset removed karchy's keys. Enroll them again: karchy secureboot enroll."
+        : root.secureBoot === "ready"
+          ? "The firmware is in Setup Mode, ready for karchy's keys. Set it up: karchy secureboot setup."
+        : root.secureBoot === "unsupported"
+          ? "This computer didn't start in UEFI mode, which Secure Boot needs."
+        : "Turn it on in the firmware settings. To set it up with karchy's keys, clear the firmware's keys there first, then run karchy secureboot setup."
     }
   }
 
