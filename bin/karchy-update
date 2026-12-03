@@ -299,6 +299,10 @@ finish() {
   fi
   write_state
   record_run
+  # An update takes space (packages, their cache, a restore point), and one
+  # that failed may have failed for want of it: the low-disk warning looks
+  # now (karchy-disk-space), in the background so the exit doesn't wait.
+  (karchy-disk-space check >/dev/null 2>&1 &)
 }
 if [[ $plan_only == "true" ]]; then
   trap stop_reads EXIT

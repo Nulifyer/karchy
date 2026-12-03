@@ -1,0 +1,12 @@
+# karchy: looks at the free space of the volumes this person relies on and
+# warns when one runs low (karchy-disk-space check). Started by
+# karchy-disk-space.timer; sign-in, an update and a Files transfer run the
+# same check directly.
+[Unit]
+Description=Warn when the disk runs low on space
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/karchy-disk-space check
+Slice=background.slice

@@ -8,9 +8,10 @@
 // itself is an internal one: the programs karchy runs for the desktop's own
 // jobs. Omasnap is behind Print and Super+Shift+S, which karchy calls a
 // screenshot everywhere else; Files' service (karchy-drives, D-208) says a
-// plugged-in drive is open, as udiskie did before it. Keyed by the app's
+// plugged-in drive is open, as udiskie did before it; the low-disk warning
+// (karchy-disk-space, its first level) is Storage's. Keyed by the app's
 // name in lower case; the rule key (`app:<name>`) stays the app's own.
-var APP_LABELS = { "omasnap": "Screenshot", "karchy-drives": "Drives", "udiskie": "Drives" }
+var APP_LABELS = { "omasnap": "Screenshot", "karchy-drives": "Drives", "udiskie": "Drives", "karchy-storage": "Storage" }
 
 function appLabel(app) {
   var name = String(app || "")

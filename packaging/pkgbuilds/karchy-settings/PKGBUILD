@@ -362,12 +362,14 @@ package() {
   install -d "$pkgdir/usr/lib/systemd/user"
   cp -a default/systemd/user/. "$pkgdir/usr/lib/systemd/user/"
   # ...and the ones that start with every session without being enabled: the
-  # disk-health watcher, disconnecting network shares before sleep, and
+  # disk-health watcher, the low-disk warning's look every 10 minutes
+  # (karchy-disk-space), disconnecting network shares before sleep, and
   # putting back a dimmed screen's level when the session ends.
   install -Dm644 -t "$pkgdir/usr/lib/systemd/user" system/systemd/user/karchy-disk-health.service \
+    system/systemd/user/karchy-disk-space.service system/systemd/user/karchy-disk-space.timer \
     system/systemd/user/karchy-sleep-shares.service system/systemd/user/karchy-brightness-restore.service
   install -d "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants"
-  for unit in karchy-disk-health.service karchy-sleep-shares.service karchy-brightness-restore.service; do
+  for unit in karchy-disk-health.service karchy-disk-space.timer karchy-sleep-shares.service karchy-brightness-restore.service; do
     ln -s "../$unit" "$pkgdir/usr/lib/systemd/user/graphical-session.target.wants/$unit"
   done
 

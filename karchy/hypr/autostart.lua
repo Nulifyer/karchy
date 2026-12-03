@@ -21,6 +21,8 @@ hl.on("hyprland.start", function()
   hl.exec_cmd("karchy-user-folders")
   -- Offer to mount internal data disks that have no mount yet (D-24).
   hl.exec_cmd("karchy-disks-check")
+  -- Warn when the disk is low on space, once per level (karchy-disk-space).
+  hl.exec_cmd("karchy-disk-space check")
   -- Offer to re-enroll Secure Boot keys a firmware update cleared (D-31).
   hl.exec_cmd("karchy-secureboot check")
   -- Say so when the boot menu started a snapshot, and offer to restore it.

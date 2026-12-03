@@ -1,0 +1,17 @@
+# karchy: free space sends no event, so a disk that fills slowly (a
+# download, a log, a VM's disk) is looked at every 10 minutes while a
+# session is open: a sync and a statfs per volume. The moments karchy knows
+# space changed run the check themselves (karchy-disk-space). Started with
+# every session (graphical-session.target.wants), stopped with it.
+[Unit]
+Description=Look at free disk space every 10 minutes
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Timer]
+OnActiveSec=10min
+OnUnitActiveSec=10min
+AccuracySec=1min
+
+[Install]
+WantedBy=graphical-session.target

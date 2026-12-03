@@ -42,6 +42,13 @@ Settings › Storage has "Cleanup recommendations": four rows with a size and a 
 - `temp` removes what is in `~/.cache`, except what a running program has open, karchy's own folders, and anything holding a socket. Apps make these files again.
 - Snapshots are never removed by a clean.
 
+## Low disk space
+
+- `karchy-disk-space` warns when the volume of the home, or the system's when that is another, runs low: "Low disk space" under 5 % free and under 2 GB, "Disk almost full" under 1 % and under 500 MB. Free is df's Avail.
+- `karchy-disk-space status` prints each volume, its free and total bytes and its level (`none`, `low`, `urgent`). `karchy-disk-space check` looks now and notifies only when a level got worse; the last levels are in `~/.local/state/karchy/disk-space`.
+- It runs at sign-in, after `karchy update`, after a Files transfer and every 10 minutes (`karchy-disk-space.timer`, a user unit with the graphical session).
+- The first level is the "Storage" app in Settings › Notifications, where the person can silence it. Don't delete the state file to silence it.
+
 ## Restore points on the page
 
 - Settings › Storage › Restore points lists the system's restore points, newest first (`karchy snapshot list --json`): date, description, and Update, Apps, Manual or Package change. A package change's description is snap-pac's, pacman's command line cut at 72 characters; the page says it in words ("Installed claude-code", "Removed htop", "Updated all packages"), and `karchy snapshot list` prints it as it is. It shows the newest five; "Show all" shows the rest.

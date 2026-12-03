@@ -77,7 +77,7 @@ Read [references/privilege.md](references/privilege.md) before any change that n
 | [references/privilege.md](references/privilege.md) | needs root, or meets a password prompt it did not expect |
 | [references/packages.md](references/packages.md) | installs or removes software, runs an update, changes the release channel, or uses Quick install or the AUR |
 | [references/network.md](references/network.md) | changes Wi-Fi, trusted networks, DNS, sharing or the firewall |
-| [references/storage.md](references/storage.md) | touches disks, mounts, network shares, deduplication (bees) or disk health |
+| [references/storage.md](references/storage.md) | touches disks, mounts, network shares, deduplication (bees), disk health or the low-disk warning |
 | [references/power.md](references/power.md) | changes idle times, lid or power-button actions, sleep, hibernation, power profiles or notifications behaviour |
 | [references/snapshots.md](references/snapshots.md) | takes, lists, boots or restores a restore point (snapshot) |
 

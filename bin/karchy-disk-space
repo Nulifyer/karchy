@@ -1,0 +1,168 @@
+#!/bin/bash
+
+# karchy:summary=Warn when the disk this person's files and the system are on runs low on space
+# karchy:args=[check | status | level <free> <size> [previous]]
+# karchy:examples=karchy disk-space status | karchy disk-space check
+# karchy:hidden=true
+
+# A notification when a volume the person relies on runs low, as Windows and
+# GNOME give one: the volume their home is on, and the system's when that is
+# another one. Two levels, from GNOME's housekeeping defaults (5 % free, and
+# never above 2 GB free) and its repeat at 1 %, held under Windows' first
+# warning size where a disk is large:
+#
+#   low     free space under 5 % of the volume and under 2 GB
+#   urgent  free space under 1 % of the volume and under 500 MB
+#
+# "Free" is what statfs reports to an ordinary user (df's "Avail"), which on
+# btrfs is the filesystem's own estimate of what can still be written: space
+# that snapshots hold, or that bees has not shared yet, is not in it (D-123).
+#
+#   check   Look now. A notification only when a volume's level got worse
+#           since the last look; the first level respects Do not disturb
+#           (it is the "Storage" app's, set in Settings › Notifications), the
+#           urgent one comes through it and stays until dismissed. Once space
+#           is freed the notices that no longer hold are taken away. The last
+#           level of each volume is kept in ~/.local/state/karchy/disk-space,
+#           so a sign-in with the level unchanged says nothing.
+#   status  Each volume, its free space and size in bytes, and its level.
+#   level   The level for <free> and <size> bytes, given the level before
+#           (default none): none, low or urgent. A level is left only once
+#           free space is 10 % above its line, so a volume hovering at a line
+#           doesn't notify again and again.
+#
+# Free space sends no event, so the check runs at the moments space changes
+# or starts to matter: at sign-in (karchy/hypr/autostart.lua), when an update
+# or a Files transfer finishes, and every 10 minutes from
+# karchy-disk-space.timer while a session is open, for a slow fill nothing
+# else sees. Each run is a sync and a statfs call per volume.
+
+set -euo pipefail
+
+STATE="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/disk-space"
+LOW_TITLE="Low disk space"
+URGENT_TITLE="Disk almost full"
+
+usage() {
+  sed -n 's/^# karchy:args=/Usage: karchy-disk-space /p' "$0" >&2
+  exit 1
+}
+
+# The level for free and size bytes, given the level before.
+level() {
+  local free=$1 size=$2 previous=${3:-none} low urgent margin
+  [[ $free =~ ^[0-9]+$ && $size =~ ^[0-9]+$ ]] || return 1
+  low=$((size / 20))
+  ((low < 2000000000)) || low=2000000000
+  urgent=$((size / 100))
+  ((urgent < 500000000)) || urgent=500000000
+  # Staying at the level it had takes up to 10 % more free space to leave.
+  margin=0
+  [[ $previous == urgent ]] && margin=$((urgent / 10))
+  if ((free < urgent + margin)); then
+    echo urgent
+    return
+  fi
+  margin=0
+  [[ $previous == low || $previous == urgent ]] && margin=$((low / 10))
+  if ((free < low + margin)); then
+    echo low
+    return
+  fi
+  echo none
+}
+
+rank() {
+  case $1 in
+    urgent) echo 2 ;;
+    low) echo 1 ;;
+    *) echo 0 ;;
+  esac
+}
+
+# The volumes to watch, one line each: id, free bytes, size bytes, name.
+# The id is the filesystem's (a btrfs filesystem's subvolumes share it), so
+# a home on the system's filesystem is one volume, called System as in
+# Settings › Storage.
+volumes() {
+  local path id label target seen=" " free size name
+  for path in / "$HOME"; do
+    target=$(findmnt -n -o TARGET -T "$path") || continue
+    id=$(findmnt -n -o UUID -T "$path")
+    [[ -n $id ]] || id=$(findmnt -n -o SOURCE -T "$path" | sed 's/\[.*//')
+    [[ $seen == *" $id "* ]] && continue
+    seen+="$id "
+    # btrfs counts what was written or freed at its next commit, up to 30 s
+    # later: syncing the filesystem first makes the figure current.
+    sync -f "$path" 2>/dev/null || true
+    read -r free size < <(stat -f -c '%a %b %S' "$path" | awk '{printf "%.0f %.0f\n", $1 * $3, $2 * $3}') || continue
+    label=$(findmnt -n -o LABEL -T "$path")
+    if [[ $path == / ]]; then
+      name=System
+    elif [[ -n $label ]]; then
+      name=$label
+    else
+      name=$target
+    fi
+    printf '%s\t%s\t%s\t%s\n' "$id" "$free" "$size" "$name"
+  done
+}
+
+status() {
+  local id free size name previous
+  while IFS=$'\t' read -r id free size name; do
+    previous=$(awk -v id="$id" '$1 == id {print $2}' "$STATE" 2>/dev/null || true)
+    printf '%s\t%s\t%s\t%s\n' "$name" "$free" "$size" "$(level "$free" "$size" "${previous:-none}")"
+  done < <(volumes)
+}
+
+notify() {
+  local level=$1 name=$2 free=$3 body
+  body="$name has $(karchy-format-size "$free") free."
+  if [[ $level == urgent ]]; then
+    # karchy's own toast app: through Do not disturb, kept until dismissed.
+    karchy-notification-send -g disk -u critical "$URGENT_TITLE" "$body" \
+      --action "Storage settings" karchy-settings storage
+  else
+    karchy-notification-send --app-name karchy-storage -g disk -u normal "$LOW_TITLE" "$body" \
+      --action "Storage settings" karchy-settings storage
+  fi
+}
+
+check() {
+  local id free size name previous now lines=() levels=" "
+  mkdir -p "${STATE%/*}"
+  exec 9>>"$STATE.lock"
+  flock 9
+  while IFS=$'\t' read -r id free size name; do
+    previous=$(awk -v id="$id" '$1 == id {print $2}' "$STATE" 2>/dev/null || true)
+    previous=${previous:-none}
+    now=$(level "$free" "$size" "$previous")
+    if (($(rank "$now") > $(rank "$previous"))); then
+      # Not shown (no notification server: the greeter, a TTY): the level
+      # stays as it was, so the next look tries again.
+      karchy-notifications-wait 10 >/dev/null 2>&1 && notify "$now" "$name" "$free" >/dev/null || now=$previous
+    fi
+    levels+="$now "
+    lines+=("$id $now")
+  done < <(volumes)
+
+  printf '%s\n' "${lines[@]}" >"$STATE.new"
+  mv -f "$STATE.new" "$STATE"
+
+  # A notice that no longer holds goes: space was freed, or the urgent one
+  # took the first one's place.
+  [[ $levels == *" urgent "* ]] || karchy-shell -q notifications dismiss "$URGENT_TITLE" >/dev/null 2>&1 || true
+  [[ $levels == *" low "* ]] || karchy-shell -q notifications dismiss "$LOW_TITLE" >/dev/null 2>&1 || true
+}
+
+case ${1:-check} in
+  check) check ;;
+  status) status ;;
+  level)
+    (($# >= 3)) || usage
+    level "$2" "$3" "${4:-none}" || usage
+    ;;
+  -h | --help) usage ;;
+  *) usage ;;
+esac

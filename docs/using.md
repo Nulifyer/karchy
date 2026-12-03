@@ -52,6 +52,8 @@ Its pages:
 - Users, Security, SSH & Git
 - About
 
+When the disk runs low on space, a notification says how much is left, and again when it is almost full. **Storage settings** on it opens Settings › Storage, where **Clean up** frees the package cache, temporary files, the Trash and packages nothing needs.
+
 The bar has quick panels for the things you change often: sound, microphone, network, Bluetooth, brightness and power. Click an icon to open its panel. The arrow beside the tray opens a drawer with more, the clipboard among them.
 
 ## Files

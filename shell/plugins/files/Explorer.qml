@@ -710,6 +710,9 @@ Item {
         spaceSync.command = ["sync", "-f", root.location]
         spaceSync.running = true
       }
+      // The window that ran the job asks whether the disk is now low
+      // (karchy-disk-space); a failed copy may have filled it.
+      if (info) Quickshell.execDetached(["karchy-disk-space", "check"])
       if (!info || !ok) return
       if (info.after) { info.after(touched); return }
       // A copy, move or Trash counts what it did: the items skipped at a
