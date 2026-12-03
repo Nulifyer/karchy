@@ -61,6 +61,8 @@ If you edit `shell.json` by hand, keep it a JSON object and write only differing
 
 The clipboard history is the plugin `karchy.clipboard`: a service that records copies, the picker on Super+V (as Win+V) and Super+Ctrl+V, and a bar widget in the tray's drawer (the `tray` section). The history is switched off with "Keep a history" in the bar panel, which is `"clipboard": { "history": false }` in `shell.json`; copy and paste keep working. `karchy plugin disable karchy.clipboard` only takes the icon off the bar, and `karchy plugin enable karchy.clipboard` puts it back in the tray's drawer. To put a copy on the clipboard from a script use `wl-copy`, and for files `karchy clipboard copy files <path>...`, which a file manager can paste. A password manager's copy is never in the history, so do not look for one there.
 
+The welcome is the plugin `karchy.welcome`. It shows once, at a new account's first sign-in, while `~/.local/state/karchy/welcome` exists (`/usr/lib/karchy/user-setup` makes it, the shell removes it). `karchy-welcome`, or the Welcome app, opens it again. To show it at the next sign-in, create that file again.
+
 Plugins come from packages only: the built-in ones in `/usr/share/karchy/shell/plugins` and add-on ones in `/usr/share/karchy/plugins`. Do not write a plugin into the home folder. The shell does not load it.
 
 ## Open and Save dialogs

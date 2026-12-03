@@ -15,7 +15,7 @@ Reload      ›  Shell · Hyprland · Audio · Wi-Fi · Bluetooth · Trackpad
 Power       ›  Lock · Sleep · Hibernate · Sign out · Restart · Shut down
 ```
 
-- **Apps:** search installed desktop apps [O]. App results carry no "Apps" subtitle. The Virtual Machines and Containers windows are apps here while their feature is installed (D-116), not menu rows.
+- **Apps:** search installed desktop apps [O]. App results carry no "Apps" subtitle. The Virtual Machines and Containers windows are apps here while their feature is installed (D-116), not menu rows. So is Welcome, the welcome of a person's first sign-in opened again (D-253; found by welcome, help, tips, get started, tour, shortcuts).
 - **Packages**
   - Quick install: the Quick install window, common apps and karchy's optional features by category, searched like fzf (D-70) [New]
   - Install package: one fzf list over the repositories and the AUR (D-135) [O] + [New]. Each row says its source (the repository's name, or "AUR · built here from a user-submitted script"). Repository packages are listed before AUR ones whatever is typed, a name in both shows the repository's first, and within a source the shortest names lead, so the package named exactly what was typed is on top. The list opens on the repositories at once and the AUR's names are added as they load. Preview: `pacman -Sii`, or paru's info with the AUR's caution; Alt+B shows an AUR package's build script. Tab selects several; repository packages install with pacman and AUR ones with paru (which shows the build files and asks), in one run. `karchy pkg install`; `karchy pkg aur-install` lists the AUR only.

@@ -19,6 +19,8 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 
 [Keybindings](keybindings.md) has the complete list.
 
+At your first sign-in a welcome names the first of these, each with a **Try** button. Open it again with the **Welcome** app: type "welcome" in the menu.
+
 ![The lock screen: the time and the date over the blurred background, and a box that says "Enter your password"](screenshots/lock-screen.png)
 
 `Super` + `L` locks the computer. Type your password and press `Enter` to get back in.

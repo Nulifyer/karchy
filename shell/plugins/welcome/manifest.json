@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "karchy.welcome",
+  "name": "Welcome",
+  "version": "1.0.0",
+  "author": "Karchy",
+  "description": "The welcome at a person's first sign-in: the keys and places to start with, each to try at once",
+  "kinds": [
+    "service",
+    "panel"
+  ],
+  "entryPoints": {
+    "service": "Service.qml",
+    "panel": "Window.qml"
+  }
+}

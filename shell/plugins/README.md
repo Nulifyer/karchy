@@ -48,6 +48,7 @@ module restarts Files alone; `karchy-shell` sends `karchy.files` and
 | Updates | `karchy.updates` | `panel` | `updates/Window.qml` |
 | Virtual machines | `karchy.vms` | `bar-widget`, `panel` | `vms/Panel.qml`, `vms/Window.qml` |
 | Window switcher | `karchy.window-switcher` | `panel` | `window-switcher/Switcher.qml` |
+| Welcome (once at a person's first sign-in; the Welcome app) | `karchy.welcome` | `service`, `panel` | `welcome/Service.qml`, `welcome/Window.qml` |
 
 First-party bar-only widgets also carry manifests next to their QML files,
 e.g. `bar/widgets/Workspaces.manifest.json`. Rich popup widgets live in their

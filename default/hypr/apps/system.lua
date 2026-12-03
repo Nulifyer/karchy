@@ -36,6 +36,11 @@ o.window({ class = "^karchy-shell$", initial_title = "^Files picker .*$" }, { ta
 o.window({ class = "^karchy-shell$", initial_title = "^karchy prompt .*$" }, { float = true })
 o.window({ class = "^karchy-shell$", initial_title = "^karchy prompt .*$" }, { center = true })
 o.window({ class = "^karchy-shell$", initial_title = "^karchy prompt .*$" }, { tag = "+stay-in-front" })
+-- The welcome (D-253, plugins/welcome): a card at its own size, centred and
+-- floating in front of the tiled windows, so what its Try buttons open tiles
+-- beside it while it stays in view.
+o.window({ class = "^karchy-shell$", title = "^Welcome$" }, { float = true })
+o.window({ class = "^karchy-shell$", title = "^Welcome$" }, { center = true })
 o.window({
   class = "(sublime_text|DesktopEditors|org.gnome.Nautilus)",
   title = "^(Open.*Files?|Open [F|f]older.*|Save.*Files?|Save.*As|Save|All Files|.*wants to [open|save].*|[C|c]hoose.*)",

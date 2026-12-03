@@ -1,0 +1,16 @@
+#!/bin/bash
+
+# karchy:summary=Open the welcome: the keys and places to start with on karchy
+# karchy:examples=karchy welcome
+
+# The welcome (shell plugin karchy.welcome, D-253) shows by itself once, at a
+# person's first sign-in; this opens it again. The Welcome app runs it.
+
+set -euo pipefail
+
+if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
+  echo "Usage: karchy-welcome"
+  exit 0
+fi
+
+exec karchy-shell shell summon karchy.welcome "{}" >/dev/null

@@ -1,0 +1,12 @@
+[Desktop Entry]
+# The welcome (D-253) as an app, so it is found again in the menu's search
+# after the first sign-in showed it: "welcome", "help", "tips", "keys".
+Type=Application
+Name=Welcome
+Comment=The keys and places to start with
+Exec=karchy-welcome
+Icon=karchy-welcome
+Terminal=false
+Categories=System;
+Keywords=help;tips;get started;getting started;tour;shortcuts;
+StartupNotify=false

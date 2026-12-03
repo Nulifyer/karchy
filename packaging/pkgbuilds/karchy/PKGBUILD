@@ -59,9 +59,11 @@ package() {
   # The Virtual machines window as an app; its TryExec hides it until QEMU is
   # installed (karchy-feature-vms).
   install -Dm644 -t "$pkgdir/usr/share/applications" default/applications/karchy-vms.desktop
+  # The welcome as an app (D-253): found again in the menu's search.
+  install -Dm644 -t "$pkgdir/usr/share/applications" default/applications/karchy-welcome.desktop
   # karchy's own apps' icons, in the mark's tile and colours (D-240): Virtual
-  # machines, Containers, Files and the Project picker. Here, not with each
-  # app, so Quick install shows them before the app is installed.
+  # machines, Containers, Files, the Project picker and Welcome. Here, not
+  # with each app, so Quick install shows them before the app is installed.
   install -Dm644 -t "$pkgdir/usr/share/icons/hicolor/scalable/apps" system/icons/*.svg
   # Virtual machines, Containers and Files in one colour, the drawings karchy
   # Icons is built from (D-241), for anything that asks for -symbolic.
