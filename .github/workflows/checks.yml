@@ -75,12 +75,16 @@ jobs:
       - uses: actions/checkout@v4
       - name: Agent skills are linked safely and each one is packaged once (D-115)
         run: tests/agent-skills.sh
+      - name: Every command has its metadata and its file (karchy commands --check)
+        run: KARCHY_PATH=$PWD bin/karchy commands --check
 
   hyprland:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: sudo apt-get install -y lua5.4 && sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua
+      - name: Which window is in front, Alt+Tab and a floating workspace's halves (D-159, D-165)
+        run: lua tests/window-stacking.lua
       - name: The plugin ABI string is Hyprland's own, in any format (D-217)
         run: tests/plugin-abi.sh
       - name: The titlebars build on the machine keeps a plugin only where it loads, and never fails pacman (D-227)
