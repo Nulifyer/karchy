@@ -116,8 +116,10 @@ BorderSurface {
   readonly property bool _shownEnabled: enabled || busy
   readonly property bool _primary: variant === "primary"
   readonly property bool _destructive: variant === "destructive"
-  // The color the label, icon and borders are drawn in.
-  readonly property color _ink: !_shownEnabled ? Commons.Color.disabledText(root.foreground)
+  // The color the label, icon and borders are drawn in. A disabled selected
+  // button is a current value (a ButtonGroup's chip in a settings form that
+  // can't be changed now) and stays readable, as secondary text.
+  readonly property color _ink: !_shownEnabled ? (selected ? Commons.Color.secondaryText(root.foreground) : Commons.Color.disabledText(root.foreground))
     : _primary ? Commons.Color.accentText
     : _destructive ? Commons.Color.status.error
     : root.foreground

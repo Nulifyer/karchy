@@ -161,7 +161,9 @@ Item {
         anchors.leftMargin: trigger.borderLeft + Style.spacing.controlPaddingX
         anchors.rightMargin: trigger.borderRight + Style.spacing.md
         text: root.currentLabel()
-        color: root.enabled || root.busy ? root.foreground : Commons.Color.disabledText(root.foreground, root.background)
+        // Disabled, the value still reads (secondary text): it is the current
+        // setting, often shown nowhere else.
+        color: root.enabled || root.busy ? root.foreground : Commons.Color.secondaryText(root.foreground, root.background)
         font.family: root.fontFamily
         font.pixelSize: Style.font.body
         elide: Text.ElideRight
