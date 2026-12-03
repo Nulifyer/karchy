@@ -186,8 +186,8 @@ for (const [query, reads] of [["sc", "Apps › Disks"], ["sc", "Apps › Mission
   ["a", "Power › Shut down"], ["he", "Settings › Network"], ["in", "Apps › Thunar File Manager"]])
   assert.ok(!found(query, reads), JSON.stringify(query) + " should not find " + reads + " (" + searchAll(query).join(", ") + ")")
 // What they give now, best first.
-// (Settings' rows add screenshot, scrolling and screensaver.)
-assert.deepStrictEqual(searchAll("sc"), ["Recording", "Settings › Displays", "Keybindings", "Settings › Input", "Settings › Appearance", "Settings › Power"])
+// (Settings' rows add screenshot, scrolling, screensaver and full screen.)
+assert.deepStrictEqual(searchAll("sc"), ["Recording", "Settings › Displays", "Keybindings", "Settings › Input", "Settings › Appearance", "Settings › Notifications", "Settings › Power"])
 assert.deepStrictEqual(searchAll("up").slice(0, 3), ["Updates", "Updates › Firmware", "Settings › About"])
 // Theme first; the Settings pages after it have a setting with a word "the…"
 // ("Then hibernate after"), never "ethernet".
