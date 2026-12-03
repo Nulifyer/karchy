@@ -101,10 +101,12 @@ exit_session() {
 # Every window is asked to close, and the session ends as soon as the apps
 # exit. An app that keeps a window open after that (one asking to save, or
 # not answering) stops it, as Windows does: it names the apps, with
-# "… anyway" or Cancel, and Cancel leaves them open to save the work. Fails
-# for Cancel.
+# "… anyway" or Cancel, and Cancel leaves them open to save the work. The
+# question comes as soon as an app opens one of its own (a new window), and
+# an app that is only slow to close gets 5 seconds, as Windows gives a hung
+# app. Fails for Cancel.
 close_windows() {
-  timeout 2s karchy-hyprland-window-close-all --wait
+  timeout 5s karchy-hyprland-window-close-all --wait
   local open
   open=$(open_apps)
   if [[ -n $open && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then

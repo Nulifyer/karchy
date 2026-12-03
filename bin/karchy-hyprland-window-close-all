@@ -3,15 +3,33 @@
 # karchy:summary=Close all open windows
 # karchy:args=[--wait]
 
+# --wait returns once every app whose window was asked to close has exited,
+# or as soon as a new window opens: an app that answers the close with a
+# question (save your work?) shows it in a window, its own or karchy's prompt
+# (D-245), and the caller asks about it then. An app that is only slow to
+# close opens none, so it gets the caller's whole time.
+
 clients=$(hyprctl clients -j) || exit 1
 
 # Capture the owning processes before their windows disappear. Window closure
 # alone does not mean an application has finished writing its shutdown state.
 if [[ ${1:-} == "--wait" ]]; then
+  # The waits end with this script, also when the caller's timeout ends it.
+  trap 'pkill -P "$$" 2>/dev/null' EXIT
+  trap 'exit 143' TERM INT
   pids=$(jq -r '[.[].pid | select(. > 0)] | unique | join(",")' <<<"$clients")
   if [[ -n $pids ]]; then
     pidwait --euid "$UID" --pid "$pids" &
     waiter=$!
+    socket="${XDG_RUNTIME_DIR:-}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:-}/.socket2.sock"
+    if [[ -S $socket ]]; then
+      # Listening before the first close, so no question is missed.
+      coproc events { exec socat -U - "UNIX-CONNECT:$socket" 2>/dev/null; }
+      # A coproc's own descriptors don't reach a background job: a copy does.
+      exec {from_events}<&"${events[0]}"
+      grep -m1 -q '^openwindow>>' <&"$from_events" &
+      opened=$!
+    fi
   fi
 fi
 
@@ -24,6 +42,10 @@ jq -r ".[].address" <<<"$clients" | \
 hyprctl dispatch 'o.workspaces.focus(1)' >/dev/null 2>&1 || hyprctl dispatch workspace 1
 
 if [[ -n ${waiter:-} ]]; then
+  if [[ -n ${opened:-} ]]; then
+    wait -n "$waiter" "$opened"
+    exit 0
+  fi
   # No matching process means the applications have already exited.
   wait "$waiter" || (( $? == 1 ))
 fi
