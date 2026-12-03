@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# karchy:summary=Write a size in bytes as karchy shows sizes ("25.5 GB")
+# karchy:args=[--memory] <bytes>
+# karchy:hidden=true
+
 # A size as karchy writes it everywhere (D-197): a space before the unit and
 # one decimal at most. "25.5 GB", "4 GB", "819 GB", "277 MB", "6 kB".
 #
