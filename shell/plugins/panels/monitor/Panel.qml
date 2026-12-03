@@ -579,7 +579,15 @@ Panel {
         anchors.fill: parent
         clip: true
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
-        ScrollBar.vertical.policy: panelColumn.implicitHeight > height ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+        // Room for the scrollbar beside the content while it shows.
+        rightPadding: panelColumn.implicitHeight > height ? Style.space(10) : 0
+        // A ScrollView places only its own scrollbar, so this one says where.
+        ScrollBar.vertical: ListScrollBar {
+          parent: scrollArea
+          x: scrollArea.width - width
+          y: scrollArea.topPadding
+          height: scrollArea.availableHeight
+        }
         WheelScroll { view: scrollArea.contentItem }
         Binding {
           target: scrollArea.contentItem

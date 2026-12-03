@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls
 import Quickshell
 import qs.Commons
 import qs.Commons as Commons
@@ -299,6 +300,7 @@ Panel {
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height || contentWidth > width
+        ScrollBar.vertical: ListScrollBar {}
 
         Column {
           id: calendarColumn

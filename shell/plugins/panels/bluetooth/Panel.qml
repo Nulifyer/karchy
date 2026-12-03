@@ -649,7 +649,7 @@ Panel {
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight > height
 
-          ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+          ScrollBar.vertical: ListScrollBar {}
 
           model: root.scrollRows
           currentIndex: root.scrollRowIndex

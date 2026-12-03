@@ -1642,7 +1642,7 @@ Panel {
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
 
-        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+        ScrollBar.vertical: ListScrollBar {}
 
         model: root.wifiListVisible ? root.wifiNetworks : []
         currentIndex: root.selectedIndex
