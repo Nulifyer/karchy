@@ -283,14 +283,16 @@ ColumnLayout {
       Layout.alignment: Qt.AlignTop
       spacing: Style.spacing.huge
 
-      // The name, and the button that changes it (Windows' System › About).
-      RowLayout {
+      // The name, and the button that changes it (Windows' System › About);
+      // the button goes under the name where both don't fit on a line.
+      Flow {
         Layout.fillWidth: true
         spacing: Style.spacing.xxl
 
         Text {
-          Layout.fillWidth: true
-          Layout.maximumWidth: Math.ceil(implicitWidth) + 1
+          width: Math.min(Math.ceil(implicitWidth) + 1, parent.width)
+          height: Math.max(implicitHeight, renameButton.height)
+          verticalAlignment: Text.AlignVCenter
           textFormat: Text.PlainText
           text: root.computerName
           color: Commons.Color.focus
@@ -308,13 +310,12 @@ ColumnLayout {
           text: "Rename this computer"
           onClicked: root.startRenaming()
         }
-        Item { Layout.fillWidth: true; implicitHeight: 1 }
       }
 
       Section {
         visible: root.renaming
         Layout.topMargin: 0
-        title: "Rename your PC"
+        title: "Rename this computer"
         contentSpacing: Style.spacing.xxl
 
         GridLayout {
@@ -383,7 +384,12 @@ ColumnLayout {
       // The theme's colors, under its name: fastfetch's last line.
       Row {
         visible: About.row(root.model, "Theme") !== null
-        Layout.leftMargin: root.iconColumn + root.labelColumn + Style.spacing.lg * 2
+        // Under the theme's name, or under its label where the line is too
+        // short for that (a narrow window with large text), so the row
+        // never pushes the page wider.
+        readonly property real full: root.iconColumn + root.labelColumn + Style.spacing.lg * 2
+        Layout.leftMargin: root.width >= full + root.paletteNames.length * Style.space(24)
+          ? full : root.iconColumn + Style.spacing.lg
         Layout.topMargin: -Style.spacing.lg
         spacing: 0
         Accessible.ignored: true
