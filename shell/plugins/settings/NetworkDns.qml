@@ -27,6 +27,10 @@ ColumnLayout {
   property string pendingProvider: ""
   readonly property string provider: pendingProvider !== "" ? pendingProvider : dns.provider
   readonly property bool customHasName: tlsField.text.trim() !== ""
+  // What is wrong with the custom servers as typed, found before the
+  // password is asked for; "" until Save is tried.
+  property string addressesError: ""
+  property string nameError: ""
   readonly property bool canEncrypt: provider === "quad9" || provider === "cloudflare"
     || (provider === "custom" && (customEdited ? customHasName : root.serversHaveName()))
 
@@ -50,6 +54,8 @@ ColumnLayout {
     var names = list.map(function(s) { return String(s).split("#")[1] || "" }).filter(function(n) { return n !== "" })
     tlsField.text = names.length > 0 ? names[0] : ""
     customEdited = false
+    addressesError = ""
+    nameError = ""
   }
 
   // Every setting at once, so root writes one consistent file. `what` names
@@ -69,7 +75,8 @@ ColumnLayout {
     var args = ["karchy-network-dns", "set"]
     for (var k in next) args.push(k + "=" + next[k])
     act.start(args, function(ok, out) {
-      root.pendingProvider = ""
+      // Refused custom servers stay on screen as typed, to be corrected.
+      if (ok || what !== "custom") root.pendingProvider = ""
       if (ok) {
         root.load(out)
         root.customEdited = false
@@ -79,7 +86,26 @@ ColumnLayout {
     })
   }
 
+  // An IPv4 address, or something IPv6-shaped (root checks it again).
+  function isAddress(text) {
+    var v4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(text)
+    if (v4) return [1, 2, 3, 4].every(function(i) { return Number(v4[i]) <= 255 })
+    return /^[0-9A-Fa-f:.]+$/.test(text) && text.indexOf(":") >= 0
+  }
+
+  function checkCustom() {
+    var list = addressesField.text.trim().split(/[\s,]+/).filter(function(s) { return s !== "" })
+    var wrong = list.filter(function(s) { return !root.isAddress(s) })
+    root.addressesError = list.length === 0 ? "Enter at least one address."
+      : wrong.length > 0 ? "“" + wrong[0] + "” isn't an IP address."
+      : list.length > 8 ? "Use at most 8 addresses." : ""
+    var name = tlsField.text.trim()
+    root.nameError = name === "" || /^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(name) ? "" : "Use a host name, like dns.quad9.net."
+    return root.addressesError === "" && root.nameError === ""
+  }
+
   function saveCustom() {
+    if (!root.checkCustom()) return
     var name = tlsField.text.trim()
     var servers = addressesField.text.trim().split(/[\s,]+/).filter(function(s) { return s !== "" })
       .map(function(s) { return name !== "" ? s + "#" + name : s })
@@ -172,26 +198,36 @@ ColumnLayout {
       }
     }
 
-    SettingsLabel { visible: root.provider === "custom"; text: "Addresses" }
-    TextField {
-      id: addressesField
-      font.family: Style.font.mono
+    SettingsLabel { visible: root.provider === "custom"; text: "Addresses"; Layout.alignment: Qt.AlignTop }
+    ColumnLayout {
       visible: root.provider === "custom"
       Layout.fillWidth: true
-      placeholderText: "Like 9.9.9.9 149.112.112.112"
-      onTextEdited: root.customEdited = true
-      onAccepted: tlsField.forceActiveFocus()
+      spacing: Style.spacing.xs
+      TextField {
+        id: addressesField
+        font.family: Style.font.mono
+        Layout.fillWidth: true
+        placeholderText: "9.9.9.9 149.112.112.112"
+        onTextEdited: { root.customEdited = true; if (root.addressesError !== "") root.checkCustom() }
+        onAccepted: tlsField.forceActiveFocus()
+      }
+      FieldNote { hint: "IP addresses, separated by spaces"; error: root.addressesError }
     }
 
-    SettingsLabel { visible: root.provider === "custom"; text: "Certificate name" }
-    TextField {
-      id: tlsField
-      font.family: Style.font.mono
+    SettingsLabel { visible: root.provider === "custom"; text: "Certificate name"; Layout.alignment: Qt.AlignTop }
+    ColumnLayout {
       visible: root.provider === "custom"
       Layout.fillWidth: true
-      placeholderText: "For encrypted DNS, like dns.quad9.net"
-      onTextEdited: root.customEdited = true
-      onAccepted: root.saveCustom()
+      spacing: Style.spacing.xs
+      TextField {
+        id: tlsField
+        font.family: Style.font.mono
+        Layout.fillWidth: true
+        placeholderText: "dns.quad9.net"
+        onTextEdited: { root.customEdited = true; if (root.nameError !== "") root.checkCustom() }
+        onAccepted: root.saveCustom()
+      }
+      FieldNote { hint: "Optional. Needed for encrypted DNS"; error: root.nameError }
     }
   }
 
@@ -203,7 +239,6 @@ ColumnLayout {
       variant: "primary"
       text: "Save DNS servers"
       busy: act.running && act.tag === "custom"
-      enabled: addressesField.text.trim() !== ""
       onClicked: root.saveCustom()
     }
     Button {
