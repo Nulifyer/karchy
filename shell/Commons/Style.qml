@@ -307,6 +307,11 @@ QtObject {
     readonly property int control: Math.min(root.cornerRadius, root.space(4))
   }
 
+  // The least a pointer target takes, in px (WCAG 2.5.8). A control drawn
+  // smaller takes clicks this far around it: its look keeps its size.
+  readonly property int minTarget: 24
+  function targetOutset(size) { return Math.max(0, (minTarget - size) / 2) }
+
   readonly property QtObject border: QtObject {
     // Popups, the menu, polkit, notifications, the OSD.
     readonly property int surface: Math.max(1, root.space(2))

@@ -112,6 +112,11 @@ BorderSurface {
   MouseArea {
     id: mouse
     anchors.fill: parent
+    // A 24 px target around the smaller button.
+    anchors.leftMargin: -Style.targetOutset(root.width)
+    anchors.rightMargin: -Style.targetOutset(root.width)
+    anchors.topMargin: -Style.targetOutset(root.height)
+    anchors.bottomMargin: -Style.targetOutset(root.height)
     hoverEnabled: true
     cursorShape: root._live ? Qt.PointingHandCursor : Qt.ArrowCursor
     enabled: root.enabled

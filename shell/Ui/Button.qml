@@ -285,6 +285,12 @@ BorderSurface {
   MouseArea {
     id: mouseArea
     anchors.fill: parent
+    // A button drawn under 24 px (a compact one in a message) takes clicks
+    // over 24.
+    anchors.leftMargin: -Style.targetOutset(root.width)
+    anchors.rightMargin: -Style.targetOutset(root.width)
+    anchors.topMargin: -Style.targetOutset(root.height)
+    anchors.bottomMargin: -Style.targetOutset(root.height)
     // Undoes the press scale, so the button only looks smaller: a press near
     // its edge still counts as a click when it's let go there.
     scale: 1 / root.scale

@@ -125,6 +125,8 @@ Item {
   MouseArea {
     id: mouseArea
     anchors.fill: parent
+    anchors.topMargin: -Style.targetOutset(root.height)
+    anchors.bottomMargin: -Style.targetOutset(root.height)
     hoverEnabled: true
     cursorShape: root.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
     acceptedButtons: Qt.LeftButton | Qt.RightButton
