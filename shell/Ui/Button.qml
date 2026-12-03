@@ -9,7 +9,9 @@ import qs.Commons as Commons
 //   pressed (mouse down)         pressed fill
 //   activeFocus || hasCursor     focus fill + hover-cursor border + FocusRing
 //   hover                        hover-cursor fill + hover-cursor border
-//   selected                     selected fill + optional selected border
+//   selected                     selected fill + optional selected border; a
+//                                left-aligned button (a sidebar or list row)
+//                                also gets a SelectionMark, kept under hover
 //   active                       selected fill
 //   idle                         transparent or normal border if `bordered`
 //
@@ -205,6 +207,7 @@ BorderSurface {
   }
 
   FocusRing { id: focusRing; shown: root._showFocusRing }
+  SelectionMark { shown: root.selected && root.leftAlign && root._shownEnabled }
 
   // On the accent fill the ring's own color would vanish, so a primary
   // button's ring gets a line of the page color just inside it.
