@@ -317,9 +317,11 @@ Singleton {
   readonly property bool hasInput: !!(source && source.audio) || (inputViaWpctl && UntypedInput.known)
   readonly property bool anyAudible: (hasOutput && !outputMuted) || (hasInput && !inputMuted)
 
+  // Raising the level unmutes, as the volume keys do; lowering leaves a mute.
   function setOutputVolume(v) {
     if (!volumeSink || !volumeSink.audio) return outputVolume
     var volume = Math.max(0, Math.min(1, v))
+    if (volumeSink.audio.muted && volume > volumeSink.audio.volume) volumeSink.audio.muted = false
     volumeSink.audio.volume = volume
     return volume
   }
@@ -346,11 +348,24 @@ Singleton {
 
   // Both channels at once. It counts as on while anything is still audible,
   // which keeps muting a single channel from flipping a master switch.
+  // Unmuting gives the microphone back only if this switch muted it: a
+  // microphone muted on its own stays muted.
+  property bool inputMutedByAll: false
+  onInputMutedChanged: if (!inputMuted) inputMutedByAll = false
+
   function toggleAllMuted() {
     var mute = anyAudible
     if (hasOutput) volumeSink.audio.muted = mute
-    if (hasInput && inputViaWpctl) UntypedInput.setMuted(mute)
-    else if (hasInput) source.audio.muted = mute
+    if (!hasInput) return
+    if (mute) {
+      if (inputMuted) return
+      inputMutedByAll = true
+    } else {
+      if (!inputMutedByAll) return
+      inputMutedByAll = false
+    }
+    if (inputViaWpctl) UntypedInput.setMuted(mute)
+    else source.audio.muted = mute
   }
 
   // An app's own level may go past 100%, as PipeWire allows a stream.
