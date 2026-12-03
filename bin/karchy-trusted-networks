@@ -83,11 +83,14 @@ router_mac() {
       [[ -n $mac ]] && break
     done
   fi
-  [[ ${mac,,} =~ $MAC_RE ]] && printf '%s' "${mac,,}"
+  # Nothing printed when the router didn't answer, and no failure either:
+  # under set -e a failing $(router_mac) ended the caller.
+  if [[ ${mac,,} =~ $MAC_RE ]]; then printf '%s' "${mac,,}"; fi
 }
 
-# The network a connected device is on: "mac<TAB>ssid-hex<TAB>security", with
-# mac empty when there is no router or its address can't be read.
+# The network a connected device is on: "mac|ssid-hex|security", with mac
+# empty when there is no router or its address can't be read. Not tabs: read
+# folds a run of whitespace separators, so an empty mac took the SSID's place.
 identity() {
   local device=$1 type=$2 gateway mac="" ssid="-" security="-" line rest
   gateway=$(nmcli -g IP4.GATEWAY device show "$device" 2>/dev/null || true)
@@ -111,7 +114,7 @@ identity() {
       mac=""
     fi
   fi
-  printf '%s\t%s\t%s\n' "$mac" "$ssid" "$security"
+  printf '%s|%s|%s\n' "$mac" "$ssid" "$security"
 }
 
 # Active Wi-Fi and Ethernet connections: "uuid<TAB>device<TAB>type<TAB>name".
@@ -155,7 +158,7 @@ status() {
   all=$(records)
   while IFS=$'\t' read -r uuid device kind name; do
     [[ -n $uuid ]] || continue
-    IFS=$'\t' read -r mac ssid security < <(identity "$device" "$kind")
+    IFS='|' read -r mac ssid security < <(identity "$device" "$kind") || true
     reason=$(verdict "$uuid" "$mac" "$ssid" "$security" "$all")
     active_tsv+=$(printf '%s\t%s\t%s\t%s\t%s\t%s' "$uuid" "$device" "$kind" "$reason" "$mac" "$name")$'\n'
   done < <(active_connections)
@@ -243,7 +246,7 @@ set_trusted() {
       echo "Connect to this network first: karchy records its router to recognize it." >&2
       exit 3
     fi
-    IFS=$'\t' read -r mac ssid security < <(identity "$device" "$kind")
+    IFS='|' read -r mac ssid security < <(identity "$device" "$kind") || true
     if [[ -z $mac ]]; then
       echo "Couldn't read this network's router address, so it can't be told apart from other networks." >&2
       exit 4
