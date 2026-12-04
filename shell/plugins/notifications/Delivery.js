@@ -140,6 +140,15 @@ function autoQuiet(rules, state) {
   return ""
 }
 
+// Whether the automatic Do not disturb holds for `reason`, when the person
+// turned it off by hand while `liftedFor` held it (D-295): off stays off
+// for that reason only, so a full-screen app after a game, or a game after
+// a full-screen app, turns it on again.
+function autoQuietHolds(reason, liftedFor) {
+  var r = String(reason || "")
+  return r !== "" && r !== String(liftedFor || "")
+}
+
 // Whether a window, as Hyprland lists it, carries the `game` tag
 // (default/hypr/games.lua). A tag set by a dispatcher is listed with a "*".
 function isGame(ipc) {

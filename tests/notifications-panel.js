@@ -6,7 +6,7 @@ const M = require(root + "/shell/plugins/notifications/PanelModel.js")
 // the one thing it imports stubbed.
 const fs = require("fs")
 const src = fs.readFileSync(root + "/shell/plugins/notifications/Delivery.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const D = new Function("Security", src + "\nreturn { verdict: verdict, waits: waits, silent: silent, isSystem: isSystem, recorded: recorded, autoQuiet: autoQuiet, isGame: isGame, corner: corner, deckMargins: deckMargins }")({})
+const D = new Function("Security", src + "\nreturn { verdict: verdict, waits: waits, silent: silent, isSystem: isSystem, recorded: recorded, autoQuiet: autoQuiet, autoQuietHolds: autoQuietHolds, isGame: isGame, corner: corner, deckMargins: deckMargins }")({})
 const storeSrc = fs.readFileSync(root + "/shell/plugins/notifications/Store.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const St = new Function("Security", "Markup", storeSrc + "\nreturn { parseOptions: parseOptions }")({}, {})
 
@@ -58,6 +58,13 @@ assert.strictEqual(D.autoQuiet({ game: false }, { activeGame: true }), "")
 assert.strictEqual(D.autoQuiet({ game: false }, { activeGame: true, activeFullscreen: true }), "fullscreen")
 assert.strictEqual(D.autoQuiet({ fullscreen: false }, { activeFullscreen: true, mainFullscreen: true }), "")
 assert.strictEqual(D.autoQuiet({ game: false, fullscreen: false }, { activeGame: true, activeFullscreen: true }), "")
+// Turned off by hand, it stays off for that reason only.
+assert.strictEqual(D.autoQuietHolds("game", ""), true)
+assert.strictEqual(D.autoQuietHolds("game", "game"), false)
+assert.strictEqual(D.autoQuietHolds("fullscreen", "game"), true)
+assert.strictEqual(D.autoQuietHolds("game", "fullscreen"), true)
+assert.strictEqual(D.autoQuietHolds("", "game"), false)
+assert.strictEqual(D.autoQuietHolds("", ""), false)
 // A game is a window with the `game` tag (games.lua), set by a rule or a dispatcher ("game*").
 assert.strictEqual(D.isGame({ tags: ["game"] }), true)
 assert.strictEqual(D.isGame({ tags: ["karchy-over-game", "game*"] }), true)

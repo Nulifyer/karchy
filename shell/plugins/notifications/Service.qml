@@ -63,14 +63,16 @@ Item {
   // by hand while that lasts, it stays off until the game or the full screen
   // is over, as Windows' switch does.
   property bool doNotDisturbChosen: false
-  property bool autoQuietLifted: false
-  readonly property bool autoQuietOn: autoQuietReason !== "" && !autoQuietLifted
+  // The reason the switch was turned off under, "" when it wasn't: it stays
+  // off for that reason only, and any change of reason forgets it.
+  property string autoQuietLiftedFor: ""
+  readonly property bool autoQuietOn: Delivery.autoQuietHolds(autoQuietReason, autoQuietLiftedFor)
   readonly property bool doNotDisturb: doNotDisturbChosen || autoQuietOn
-  onAutoQuietReasonChanged: if (autoQuietReason === "") autoQuietLifted = false
+  onAutoQuietReasonChanged: if (autoQuietReason !== autoQuietLiftedFor) autoQuietLiftedFor = ""
   function setDoNotDisturb(value) {
     var on = !!value
     if (on === doNotDisturb) return
-    if (!on && autoQuietOn) autoQuietLifted = true
+    if (!on && autoQuietOn) autoQuietLiftedFor = autoQuietReason
     if (on !== doNotDisturbChosen) {
       doNotDisturbChosen = on
       saveQuiet()
