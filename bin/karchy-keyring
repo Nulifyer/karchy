@@ -43,6 +43,12 @@
 
 set -uo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 FOLDER=${XDG_DATA_HOME:-$HOME/.local/share}/keyrings
 MARK=/etc/karchy/keyring-login-password
 TOLD=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/keyring-locked-told
@@ -87,11 +93,7 @@ status() {
 reset() {
   local file
   if [[ ${1:-} != --yes ]]; then
-    echo "This erases your saved passwords: everything apps keep in your login keyring,"
-    echo "such as Brave's saved passwords and sign-ins, VS Code's sign-ins and passwords"
-    echo "for network shares. It can't be undone. Your files and your sign-in password"
-    echo "are not touched. Wi-Fi networks saved for everyone on this computer keep their"
-    echo "passwords; one saved only for you asks for its password again."
+    say keyringErase.erasesYourSavedPasswords
     echo
     karchy-gum confirm --default=false "$(karchy-i18n keyring.erase)" --affirmative "$(karchy-i18n keyring.eraseYes)" --negative "$(karchy-i18n keyring.eraseNo)" || exit 130
   fi
@@ -104,9 +106,9 @@ reset() {
   rm -f -- "$TOLD"
   systemctl --user start "$SERVICE" || { echo "Your saved passwords were erased, but the keyring service did not start. Log out and in." >&2; exit 1; }
   if [[ $(state) == open ]]; then
-    echo "Your saved passwords were erased. A new, empty keyring is ready."
+    say keyringErase.yourSavedPasswordsWere
   else
-    echo "Your saved passwords were erased. A new keyring starts the next time you sign in."
+    say keyringErase.yourSavedPasswordsWere2
   fi
 }
 

@@ -3,16 +3,22 @@
 # karchy:summary=Restart audio services and recover stuck USB audio devices.
 # karchy:examples=karchy restart audio | karchy-restart-audio
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 services=(wireplumber.service pipewire.service pipewire-pulse.service)
 
 restart_audio_services() {
-  echo -e "Restarting audio services...\n"
+  printf '%s\n\n' "$(karchy-i18n restartAudio.restartingAudioServices)"
 
   if timeout 25s systemctl --user restart "${services[@]}"; then
     return 0
   fi
 
-  echo -e "\nAudio services did not restart cleanly. Forcing stuck services down...\n"
+  printf '\n%s\n\n' "$(karchy-i18n restartAudio.audioServicesDidNot)"
   systemctl --user cancel >/dev/null 2>&1 || true
   systemctl --user kill --kill-whom=all --signal=KILL "${services[@]}" >/dev/null 2>&1 || true
   systemctl --user reset-failed "${services[@]}" >/dev/null 2>&1 || true
@@ -153,7 +159,7 @@ reset_usb_audio_device() {
   [[ -d $sysfs ]] || return 1
 
   if ! karchy-cmd-present usbreset; then
-    echo "usbreset is not installed; replug or power-cycle $device to recover it."
+    say restartAudio.usbresetNotInstalledReplug "$device"
     return 1
   fi
 
@@ -162,13 +168,13 @@ reset_usb_audio_device() {
   product=$(cat "$sysfs/product" 2>/dev/null || echo "$device")
   bus_device=$(printf '%03d/%03d' "$busnum" "$devnum")
 
-  echo -e "\nResetting stuck USB audio device: $product ($bus_device)..."
+  printf '\n%s\n' "$(karchy-i18n restartAudio.resettingStuckUsbAudio "$product" "$bus_device")"
 
   if timeout 25s sudo usbreset "$bus_device"; then
     return 0
   fi
 
-  echo "Could not reset $product automatically. Replug or power-cycle it, then run karchy-restart-audio again."
+  say restartAudio.couldNotResetAutomatically "$product"
   return 1
 }
 
@@ -183,7 +189,7 @@ recover_stuck_usb_audio() {
   done < <(stuck_usb_audio_devices)
 
   if (( ${#detected[@]} == 0 )) && audio_process_blocked_on_usb; then
-    echo "Audio service is blocked in USB I/O; resetting USB audio devices..."
+    say restartAudio.audioServiceBlockedUsb
     clear_usb_audio_defaults
     while IFS= read -r device; do
       [[ -n $device ]] && detected+=("$device")
@@ -206,20 +212,20 @@ recover_stuck_usb_audio() {
 restart_audio_services || true
 
 if ! wpctl_healthy; then
-  echo -e "\nPipeWire is still not responding. Checking for stuck USB audio devices..."
+  printf '\n%s\n' "$(karchy-i18n restartAudio.pipewireStillNotResponding)"
 
   if recover_stuck_usb_audio; then
-    echo -e "\nRestarting audio services after USB audio reset...\n"
+    printf '\n%s\n\n' "$(karchy-i18n restartAudio.restartingAudioServicesAfter)"
     restart_audio_services || true
   else
-    echo "No stuck USB audio device was detected automatically."
+    say restartAudio.noStuckUsbAudio
   fi
 fi
 
 sleep 2
 
-echo -e "\nAudio status:\n"
+printf '\n%s\n\n' "$(karchy-i18n restartAudio.audioStatus)"
 if ! timeout 5s wpctl status; then
-  echo "Audio services are still not responding. Try replugging or power-cycling the selected USB audio device."
+  say restartAudio.audioServicesAreStill
   exit 1
 fi

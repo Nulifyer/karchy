@@ -34,6 +34,12 @@
 
 set -eEuo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 EFIVARS=/sys/firmware/efi/efivars
 EFI_GLOBAL=8be4df61-93ca-11d2-aa0d-00e098032b8c
 SETUP_MODE=$EFIVARS/SetupMode-$EFI_GLOBAL
@@ -114,9 +120,9 @@ SETUP_STEP=""
 setup_failed() {
   trap - ERR
   echo >&2
-  echo "Secure Boot was not set up: $SETUP_STEP." >&2
+  say secureboot.secureBootWasNot "$SETUP_STEP" >&2
   if in_setup_mode; then
-    echo "No keys are enrolled, so the computer boots as before. Fix what the lines above show, then set it up again: Set up in Settings › Security, or karchy secureboot setup" >&2
+    say secureboot.noKeysAreEnrolled >&2
   fi
   exit 1
 }
@@ -124,9 +130,9 @@ setup_failed() {
 enroll_failed() {
   trap - ERR
   echo >&2
-  echo "The keys were not enrolled." >&2
+  say secureboot.keysWereNotEnrolled >&2
   if in_setup_mode; then
-    echo "The firmware checks nothing until they are, so the computer boots as before. Fix what the lines above show, then enroll them again: Enroll keys in Settings › Security, or karchy secureboot enroll" >&2
+    say secureboot.firmwareChecksNothingUntil >&2
   fi
   exit 1
 }
@@ -137,12 +143,12 @@ setup() {
   # do whatever it says about the boot that is running.
   if ! in_setup_mode; then
     if secure_boot_on; then
-      echo "Secure Boot is already on. Nothing to do."
+      say secureboot.secureBootAlreadyNothing
       exit 0
     fi
     if karchy_keys_enrolled; then
-      echo "karchy's keys are enrolled, and Secure Boot is off."
-      echo "Restart. If it is still off then, turn Secure Boot on in the firmware settings (karchy system firmware-setup restarts into them)."
+      say secureboot.karchysKeysAreEnrolled
+      say secureboot.restartIfStillOff
       exit 0
     fi
     cat >&2 <<'EOF'
@@ -163,16 +169,16 @@ EOF
   ask_password
   # Any command that fails from here on stops the setup with SETUP_STEP's words.
   trap setup_failed ERR
-  echo "Setting up Secure Boot with karchy's own keys."
+  say secureboot.settingUpSecureBoot
   if ! command -v sbctl >/dev/null; then
-    echo "Installing sbctl..."
-    SETUP_STEP="sbctl couldn't be installed (if a download failed, run karchy update first)"
+    say secureboot.installingSbctl
+    SETUP_STEP=$(karchy-i18n secureboot.stepSbctl)
     as_root pacman -S --needed --noconfirm sbctl
   fi
 
   # Says so and changes nothing when the keys already exist.
-  echo "Creating the keys..."
-  SETUP_STEP="sbctl couldn't create the keys"
+  say secureboot.creatingKeys
+  SETUP_STEP=$(karchy-i18n secureboot.stepKeys)
   as_root sbctl create-keys
 
   # Limine checks every file it loads against the hash in limine.conf, and
@@ -180,8 +186,8 @@ EOF
   # limine-update must then stop refreshing the firmware's fallback copy with
   # a plain Limine: karchy's hook (95-karchy-limine-fallback) keeps that copy
   # identical to the enrolled, signed binary instead.
-  echo "Turning on Limine's file checks..."
-  SETUP_STEP="$LIMINE_DEFAULTS couldn't be changed"
+  say secureboot.turningLiminesFileChecks
+  SETUP_STEP=$(karchy-i18n secureboot.stepFileUnchanged "$LIMINE_DEFAULTS")
   local line
   as_root sed -i '/^ENABLE_LIMINE_FALLBACK=/d' "$LIMINE_DEFAULTS"
   for line in ENABLE_VERIFICATION=yes ENABLE_ENROLL_LIMINE_CONFIG=yes; do
@@ -192,12 +198,12 @@ EOF
 
   # Hashes, enrolls and signs with the new keys; karchy's hook fails it
   # unless both binaries carry limine.conf's hash and are signed.
-  echo "Signing the bootloader..."
-  SETUP_STEP="limine-update failed"
+  say secureboot.signingBootloader
+  SETUP_STEP=$(karchy-i18n secureboot.stepLimineUpdate)
   as_root limine-update
   local efi
   for efi in "${LIMINE_BINARIES[@]}"; do
-    SETUP_STEP="$efi is not signed"
+    SETUP_STEP=$(karchy-i18n secureboot.stepNotSigned "$efi")
     [[ $(as_root sbctl verify "$efi" 2>&1) == *"is signed"* ]]
   done
 
@@ -205,7 +211,7 @@ EOF
   # Boot. Recorded before enrolling: if enrolling fails, the firmware is
   # still in Setup Mode and the check offers to enroll again, which is all
   # that is left to do.
-  SETUP_STEP="$INSTALL_CONF couldn't be changed"
+  SETUP_STEP=$(karchy-i18n secureboot.stepFileUnchanged "$INSTALL_CONF")
   if as_root grep -q '^KARCHY_SECUREBOOT=' "$INSTALL_CONF" 2>/dev/null; then
     as_root sed -i 's/^KARCHY_SECUREBOOT=.*/KARCHY_SECUREBOOT=yes/' "$INSTALL_CONF"
   else
@@ -213,13 +219,13 @@ EOF
     echo 'KARCHY_SECUREBOOT=yes' | as_root tee -a "$INSTALL_CONF" >/dev/null
   fi
 
-  echo "Enrolling the keys in the firmware..."
-  SETUP_STEP="the keys couldn't be enrolled"
+  say secureboot.enrollingKeysFirmware
+  SETUP_STEP=$(karchy-i18n secureboot.stepEnroll)
   enroll
   trap - ERR
   echo
-  echo "Secure Boot is set up. Restart to use it."
-  echo "If Secure Boot is still off after the restart, turn it on in the firmware settings."
+  say secureboot.secureBootSetUp
+  say secureboot.ifSecureBootStill
 }
 
 case "${1:-}" in
@@ -253,7 +259,7 @@ case "${1:-}" in
     trap enroll_failed ERR
     enroll
     trap - ERR
-    echo "Done. Restart to turn Secure Boot on. If it is still off after the restart, turn it on in the firmware settings."
+    say secureboot.doneRestartTurnSecure
     ;;
   *) sed -n 's/^# karchy:args=/Usage: karchy-secureboot /p' "$0" >&2; exit 1 ;;
 esac

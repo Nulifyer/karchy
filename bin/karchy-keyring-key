@@ -26,6 +26,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 key="/etc/credstore/karchy.keyring.$(id -u)"
 
 fail() {
@@ -36,8 +42,8 @@ fail() {
 valid() { [[ $1 =~ ^[A-Za-z0-9+/]{43}=$ ]]; }
 
 if [[ -e /etc/karchy/keyring-login-password ]]; then
-  echo "Your keyring opens with your sign-in password here, not with a key, so there is no key to save or restore."
-  echo "A restored home folder's keyring opens here if your sign-in password is the one it had."
+  say keyringKey.yourKeyringOpensYour
+  say keyringKey.restoredHomeFoldersKeyring
   exit 0
 fi
 
@@ -45,30 +51,29 @@ case "${1:-}" in
 export)
   out="${2:-}"
   [[ -n $out ]] || fail "Usage: karchy-keyring-key export <file>"
-  [[ ! -e $out ]] || fail "$out already exists. Pick a new file name."
-  value=$(sudo cat "$key" 2>/dev/null) || fail "This account has no keyring key in /etc/credstore."
+  [[ ! -e $out ]] || fail "$(karchy-i18n keyringKey.alreadyExistsPickNew "$out")"
+  value=$(sudo cat "$key" 2>/dev/null) || fail "$(karchy-i18n keyringKey.accountHasNoKeyring)"
   (umask 077 && printf '%s\n' "$value" >"$out")
-  echo "Saved your keyring key to $out (readable only by you)."
-  echo "Keep it with your backups, away from this computer: it opens every saved password."
+  say keyringKey.savedYourKeyringKey "$out"
+  say keyringKey.keepYourBackupsAway
   ;;
 import)
   in="${2:-}"
   [[ -n $in && -r $in ]] || fail "Usage: karchy-keyring-key import <file>"
   value=$(head -n 1 "$in" | tr -d '[:space:]')
-  valid "$value" || fail "$in doesn't hold a keyring key (one line from karchy-keyring-key export)."
+  valid "$value" || fail "$(karchy-i18n keyringKey.doesntHoldKeyringKey "$in")"
   current=$(sudo cat "$key" 2>/dev/null || true)
   if [[ $current == "$value" ]]; then
-    echo "That key is already this account's keyring key."
+    say keyringKey.keyAlreadyAccountsKeyring
     exit 0
   fi
-  echo "This replaces the key that opens your current keyring with the one in $in."
-  echo "Passwords saved since this install won't open afterwards (unless you import"
-  echo "the old key again; it's kept as $key.before-import)."
+  say keyringKey.replacesKeyOpensYour "$in"
+  say keyringKey.passwordsSavedSinceInstall "$key"
   karchy-gum confirm --default=false "$(karchy-i18n keyring.useKeyFrom "$in")" || exit 130
   sudo install -d -m 0700 /etc/credstore
   [[ -z $current ]] || printf '%s' "$current" | sudo install -m 0600 /dev/stdin "$key.before-import"
   printf '%s' "$value" | sudo install -m 0600 /dev/stdin "$key"
-  echo "Done. Sign out and back in: your keyring opens with the imported key."
+  say keyringKey.doneSignOutBack
   ;;
 *)
   sed -n 's/^# karchy:args=/Usage: karchy-keyring-key /p' "$0" >&2
