@@ -102,7 +102,7 @@ trash_clean() {
   done
   after=$(disk_bytes "${dirs[@]}")
   if (($(trash_scan | jq .count) > 0)); then
-    echo "failed trash Some things in the Trash could not be deleted."
+    echo "failed trash $(karchy-i18n storageCleanup.trashFailed)"
     return 1
   fi
   echo "done trash $((before > after ? before - after : 0))"
@@ -164,7 +164,7 @@ temp_clean() {
   done
   after=$(disk_bytes "${removable[@]}")
   if ((left)); then
-    echo "failed temp Some temporary files could not be deleted."
+    echo "failed temp $(karchy-i18n storageCleanup.tempFailed)"
     return 1
   fi
   echo "done temp $((before > after ? before - after : 0))"
@@ -190,7 +190,7 @@ root_scan() {
 root_clean() {
   local code=0
   [[ -x $ROOT_HELPER ]] || {
-    for item in "$@"; do echo "failed ${item%%=*} $ROOT_HELPER is missing; update karchy-settings."; done
+    for item in "$@"; do echo "failed ${item%%=*} $(karchy-i18n storageCleanup.helperMissing "$ROOT_HELPER")"; done
     return 1
   }
   pkexec "$ROOT_HELPER" "$@" 2>/dev/null || code=$?

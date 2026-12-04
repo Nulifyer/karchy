@@ -72,6 +72,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 ROOT_HELPER=/usr/lib/karchy/storage-settings
 KEPT_HELPER=/usr/lib/karchy/kept-storage
 BTRFS_SYSFS=${KARCHY_BTRFS_SYSFS:-/sys/fs/btrfs}
@@ -99,7 +105,7 @@ usage() {
 # A device named by the page: a block device under /dev, and nothing else.
 device_arg() {
   local device=${1:-}
-  [[ $device =~ ^/dev/[A-Za-z0-9._/-]+$ && $device != *..* && -b $device ]] || fail "$device is not a disk or a volume."
+  [[ $device =~ ^/dev/[A-Za-z0-9._/-]+$ && $device != *..* && -b $device ]] || fail "$(karchy-i18n settingsStorage.notDiskVolume "$device")"
   printf '%s' "$device"
 }
 
@@ -281,7 +287,7 @@ status() {
   # lsblk asks each mounted filesystem on a block device for its space; none
   # of those is a network share, but a failing disk shouldn't hold the page.
   devices=$(timeout 10 lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,ROTA,RM,HOTPLUG,FSTYPE,LABEL,UUID,PARTTYPE,MOUNTPOINTS,FSSIZE,FSUSED,FSAVAIL) ||
-    fail "The disks could not be read (lsblk)."
+    fail "$(karchy-i18n settingsStorage.disksCouldNotRead)"
 
   kept=$(kept_disks)
   if id -nG | tr ' ' '\n' | grep -qx wheel; then administrator=true; fi
@@ -299,7 +305,7 @@ status() {
 # The space figures alone, by filesystem UUID, for the page's live numbers.
 usage_now() {
   local devices
-  devices=$(timeout 10 lsblk -J -b -o UUID,FSTYPE,FSSIZE,FSUSED,FSAVAIL) || fail "The disks could not be read (lsblk)."
+  devices=$(timeout 10 lsblk -J -b -o UUID,FSTYPE,FSSIZE,FSUSED,FSAVAIL) || fail "$(karchy-i18n settingsStorage.disksCouldNotRead)"
   jq -c --argjson btrfs "$(btrfs_on_disk)" '
     [.. | objects | select(.uuid != null and .fssize != null)
      | {key: .uuid, value: {fsSize: .fssize, fsUsed: .fsused, fsAvail: .fsavail,
@@ -475,11 +481,11 @@ bees_status() {
 # request is refused; the helper's own words come through otherwise.
 as_root() {
   local out code=0
-  [[ -x $ROOT_HELPER ]] || fail "$ROOT_HELPER is missing; update karchy-settings."
+  [[ -x $ROOT_HELPER ]] || fail "$(karchy-i18n settingsStorage.missingUpdateKarchySettings "$ROOT_HELPER")"
   out=$(pkexec "$ROOT_HELPER" "$1" 2>&1 >/dev/null) || code=$?
   case $code in
     0) ;;
-    126 | 127) fail "Not changed: the password prompt was closed or the request was refused." ;;
+    126 | 127) fail "$(karchy-i18n settingsStorage.notChangedPasswordPrompt)" ;;
     *)
       out=$(tail -n 1 <<<"${out:-The request failed.}")
       out=${out#storage-settings: }
@@ -498,11 +504,11 @@ bees() {
     log)
       # What the page's "Show log" opens in a terminal when bees stopped with
       # an error. The system's log is an administrator's to read.
-      echo "Background deduplication (bees): the end of its log since startup"
+      say settingsStorage.backgroundDeduplicationBeesEnd
       echo
       journalctl -u "$BEES_UNIT" -b -n 15 --no-pager -o short 2>&1 || true
       echo
-      echo "All of it: journalctl -u $BEES_UNIT -b"
+      say settingsStorage.allJournalctlUB "$BEES_UNIT"
       ;;
     *) usage ;;
   esac
@@ -525,7 +531,7 @@ unmount_volume() {
 eject() {
   local disk path type mounts parent
   disk=$(device_arg "${1:-}")
-  [[ $(lsblk -dno TYPE "$disk") == disk ]] || fail "$disk is not a whole disk."
+  [[ $(lsblk -dno TYPE "$disk") == disk ]] || fail "$(karchy-i18n settingsStorage.notWholeDisk "$disk")"
   # Deepest first: a filesystem before the encrypted volume it is in, which
   # is locked through its partition (the parent in lsblk's tree; lsblk's
   # PKNAME is empty for an opened volume udisks unlocked). The fields are
@@ -534,7 +540,7 @@ eject() {
   # so a stick with no partition table was never unmounted.
   while IFS=$'\x1f' read -r path type parent mounts; do
     if [[ -n $mounts ]]; then
-      udisks unmount -b "$path" || fail "$(lsblk -dno LABEL "$path" | grep . || echo "$path") is in use, so the disk was not ejected. Close what has it open and try again."
+      udisks unmount -b "$path" || fail "$(karchy-i18n settingsStorage.inUseNotEjected "$(lsblk -dno LABEL "$path" | grep . || echo "$path")")"
     fi
     if [[ $type == crypt && -n $parent ]]; then
       udisks lock -b "$parent" || true
@@ -551,7 +557,7 @@ eject() {
 unlock() {
   local device clear
   device=$(device_arg "${1:-}")
-  echo "Unlock the encrypted volume $device"
+  say settingsStorage.unlockEncryptedVolume "$device"
   echo
   # A cancelled or wrong password closes the window or shows why.
   udisksctl unlock -b "$device" || exit 1
@@ -565,12 +571,12 @@ unlock() {
 # when the dialog is closed and 127 when the request isn't authorized.
 kept_change() {
   local out code=0
-  [[ -x $KEPT_HELPER ]] || fail "$KEPT_HELPER is missing; update karchy-settings."
+  [[ -x $KEPT_HELPER ]] || fail "$(karchy-i18n settingsStorage.missingUpdateKarchySettings "$KEPT_HELPER")"
   out=$("$KEPT_HELPER" check "$@" 2>&1 >/dev/null) || fail "${out#kept-storage: }"
   out=$(pkexec "$KEPT_HELPER" "$@" 2>&1 >/dev/null) || code=$?
   case $code in
     0) ;;
-    126 | 127) fail "Not changed: the password prompt was closed or the request was refused." ;;
+    126 | 127) fail "$(karchy-i18n settingsStorage.notChangedPasswordPrompt)" ;;
     *)
       out=$(tail -n 1 <<<"${out:-The request failed.}")
       fail "${out#kept-storage: }"
@@ -584,7 +590,7 @@ disk_access() {
   [[ ${2:-} == everyone || ${2:-} == me ]] || usage
   mount=$({ grep -F "$DISK_MARKER" "$FSTAB" 2>/dev/null || true; } |
     awk -v source="UUID=$(lsblk -dno UUID "$device")" '$1 == source { print $2 }' | head -n 1)
-  [[ -n $mount ]] || fail "$device is not a disk karchy keeps mounted."
+  [[ -n $mount ]] || fail "$(karchy-i18n settingsStorage.notDiskKarchyKeeps "$device")"
   kept_change disk-access "$mount" "$2"
 }
 
@@ -600,7 +606,7 @@ keep() {
   device=$(device_arg "${1:-}")
   mount=$(lsblk -dno MOUNTPOINTS "$device" | head -n 1)
   if [[ -n $mount ]]; then
-    udisks unmount -b "$device" || fail "It is in use, so it couldn't be unmounted to keep it. Close what has it open and try again."
+    udisks unmount -b "$device" || fail "$(karchy-i18n settingsStorage.useCouldntUnmountedKeep)"
   fi
   # The terminal is its own window from here on: this returns at once, and
   # what the terminal program prints is not this command's.
@@ -613,22 +619,19 @@ keep() {
 check() {
   local mount=${1:-} unit started
   [[ $mount == /* && $(findmnt -n -o FSTYPE --mountpoint "$mount" 2>/dev/null | head -n 1) == btrfs ]] ||
-    fail "$mount is not a mounted btrfs filesystem; only those can be checked while in use."
+    fail "$(karchy-i18n settingsStorage.notMountedBtrfsFilesystem "$mount")"
   unit="btrfs-scrub@$(systemd-escape -p "$mount").service"
-  echo "Check $mount for errors"
+  say settingsStorage.checkErrors "$mount"
   echo
-  echo "Every file is read and compared with its checksum; damage that can be"
-  echo "repaired from a second copy is repaired. It runs at low priority and"
-  echo "takes a few minutes per 100 GB. You can keep working, and it goes on"
-  echo "if you close this window: a warning appears if it finds anything."
+  say settingsStorage.everyFileReadCompared
   echo
   # A closed password prompt closes the window (exit 130).
-  sudo -v -p "Your password, to start the check: " || exit 130
+  sudo -v -p "$(karchy-i18n settingsStorage.passwordCheck) " || exit 130
   started=$(date '+%Y-%m-%d %H:%M:%S')
   if gum spin --title "$(karchy-i18n disk.checking "$mount")" -- sudo -n systemctl start --wait "$unit"; then
-    echo "Finished: no errors that couldn't be repaired."
+    say settingsStorage.finishedNoErrorsCouldnt
   else
-    echo "The check found errors it could not repair, or was stopped."
+    say settingsStorage.checkFoundErrorsCould
   fi
   echo
   journalctl -u "$unit" --since "$started" -o cat --no-pager 2>/dev/null |

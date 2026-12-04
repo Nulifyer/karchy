@@ -36,6 +36,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 FSTAB=/etc/fstab
 MARKER="# karchy-kept-mount"
 HELPER=/usr/lib/karchy/kept-storage
@@ -100,7 +106,8 @@ server_of() {
 # as typed to correct.
 pick_share() {
   local -a found open=() names=()
-  local name="" choice other="Another share…" i header=""
+  local name="" choice other i header=""
+  other=$(karchy-i18n mountKeep.anotherShare)
   mapfile -t found < <(open_shares)
   # Shares already kept are left out.
   for i in "${found[@]}"; do
@@ -114,21 +121,21 @@ pick_share() {
       [[ ${names[i]} == "$choice" ]] || continue
       server_found "$(server_of "${open[i]}")" && { printf '%s' "${open[i]}"; return; }
       name="smb:${names[i]}"
-      header="Can't find the server $(server_of "${open[i]}"). Try its .local name or IP address."
+      header=$(karchy-i18n mountKeep.cantFindServer "$(server_of "${open[i]}")")
     done
   fi
   # Asked again until it looks like a share on a server this computer
   # finds; "nas/media" and "//nas/media" mean smb://nas/media.
-  [[ -n ${header:-} ]] || header="The share's address"
+  [[ -n ${header:-} ]] || header=$(karchy-i18n mountKeep.address)
   name=${name:-}
   while true; do
     name=$(karchy-gum input --header "$header" --placeholder "smb://server/share" --value "$name") || exit 0
     [[ -n $name ]] || exit 0
     [[ $name == smb://* ]] || name="smb://${name#//}"
     if [[ ! $name =~ ^smb://[^/@]+@?[^/]*/[^/]+ ]]; then
-      header="The share's address: the server and the share, like smb://nas/media"
+      header=$(karchy-i18n mountKeep.addressLike)
     elif ! server_found "$(server_of "$name")"; then
-      header="Can't find the server $(server_of "$name"). Try its .local name or IP address."
+      header=$(karchy-i18n mountKeep.cantFindServer "$(server_of "$name")")
     else
       break
     fi
@@ -145,22 +152,22 @@ keep() {
     server=${address%%/*}
     share=${address#*/}
     share=${share%%/*}
-    [[ $address == */* && -n $server && -n $share ]] || die "$path is not a share address. It looks like smb://server/share."
+    [[ $address == */* && -n $server && -n $share ]] || die "$(karchy-i18n mountKeep.notShareAddressLooks "$path")"
   else
     mount_dir=$(sed -n 's#^\(/run/user/[0-9]\+/gvfs/smb-share:[^/]*\).*#\1#p' <<<"$path")
-    [[ -n $mount_dir ]] || die "$path is not on a network share. Name one as smb://server/share."
+    [[ -n $mount_dir ]] || die "$(karchy-i18n mountKeep.notNetworkShareName "$path")"
     server=$(sed -n 's/.*[:,]server=\([^,]*\).*/\1/p' <<<"$mount_dir")
     share=$(sed -n 's/.*[:,]share=\([^,]*\).*/\1/p' <<<"$mount_dir")
     user=$(sed -n 's/.*[:,]user=\([^,]*\).*/\1/p' <<<"$mount_dir")
-    [[ -n $server && -n $share ]] || die "Could not read the server and share from $mount_dir"
+    [[ -n $server && -n $share ]] || die "$(karchy-i18n mountKeep.couldNotReadServer "$mount_dir")"
   fi
   # gvfs percent-encodes names. The server controls the share's name, and it
   # becomes a folder under /mnt and part of the mount options, so only plain
   # names pass: no separators, commas, quotes or control characters.
   share=$(printf '%b' "${share//%/\\x}")
-  [[ $server =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "The server name '$server' has characters karchy won't put in /etc/fstab."
+  [[ $server =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || die "$(karchy-i18n mountKeep.serverNameHasCharacters "$server")"
   if [[ $share == "." || $share == ".." || $share =~ [/,=\\\"\'] || $share =~ [[:cntrl:]] ]]; then
-    die "The share name '$share' has characters karchy won't put in /etc/fstab."
+    die "$(karchy-i18n mountKeep.shareNameHasCharacters "$share")"
   fi
   # The mount finds the server through the system's name lookup, which, unlike
   # the file manager, doesn't know Windows (NetBIOS) names: use the .local name
@@ -170,10 +177,10 @@ keep() {
   # and an address without one would be turned away.
   if [[ ! $server =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] && ! getent hosts "$server" >/dev/null 2>&1; then
     if [[ $server != *.* ]] && getent hosts "$server.local" >/dev/null 2>&1; then
-      echo "Using $server.local, the name this computer finds the server by."
+      say mountKeep.usingLocalNameComputer "$server"
       server="$server.local"
     else
-      die "This computer can't find a server named $server. Use its .local name or its IP address, like smb://$server.local/$share or smb://192.168.1.10/$share."
+      die "$(karchy-i18n mountKeep.computerCantFindServer "$server" "$server" "$share" "$share")"
     fi
   fi
 
@@ -185,15 +192,14 @@ keep() {
     awk '$1 == ENVIRON["S"] && index("," $4 ",", "," ENVIRON["U"] ",")' | head -n 1 || true)
   if [[ -n $kept ]]; then
     target=$(fstab_unescape "$(awk '{ print $2 }' <<<"$kept")")
-    echo "//$server/$share is kept at $target already."
+    say mountKeep.keptAlready "$server" "$share" "$target"
     karchy-gum confirm "$(karchy-i18n share.changeSignIn)" || exit 130
   else
     # The helper says no here to what it would refuse later, before any
     # question is asked.
     local reason
     reason=$("$HELPER" check share-keep "//$server/$share" me 2>&1 >/dev/null) || die "${reason#kept-storage: }"
-    echo "Keep //$server/$share mounted under /mnt"
-    echo "It connects whenever its server can be reached, and never delays startup when it can't."
+    say mountKeep.keepMountedUnderMnt "$server" "$share"
   fi
   echo
 
@@ -207,7 +213,7 @@ keep() {
       "$only_me") access=me ;;
       "$everyone")
         access=everyone
-        echo "Everyone on this computer will use the share with the username you give next."
+        say mountKeep.everyoneComputerWillUse
         ;;
       *) exit 130 ;;
     esac
@@ -219,18 +225,22 @@ keep() {
   # on this computer is the default: shown as a placeholder, which typing
   # replaces. A name already given, by the address or an earlier try, is in
   # the field to be corrected.
-  local user_header="Username for //$server/$share" code out
-  [[ -n $user ]] || user_header+=" (Enter keeps $USER)"
+  local user_header code out
+  if [[ -n $user ]]; then
+    user_header=$(karchy-i18n mountKeep.username "//$server/$share")
+  else
+    user_header=$(karchy-i18n mountKeep.usernameEnterKeeps "//$server/$share" "$USER")
+  fi
   if ! groups | grep -qw wheel; then
-    echo "An administrator approves saving the share, after its username and password are checked."
-    echo "The share's password stays yours: they don't see it."
+    say mountKeep.administratorApprovesSavingShare
+    say mountKeep.sharesPasswordStaysYours
   fi
   while true; do
     user=$(karchy-gum input --header "$user_header" --placeholder "$USER" --value "$user") || exit 130
     user=${user:-$USER}
     password=$(karchy-gum input --password --header "$(karchy-i18n share.password "//$server/$share")" --placeholder "$(karchy-i18n share.passwordGuest)") || exit 130
 
-    echo "Checking the username and password with //$server/$share…"
+    say mountKeep.checkingUsernamePassword "$server" "$share"
     code=0
     if ! server_takes "$user" "$password"; then
       # Said here, without root: an administrator is only asked to approve
@@ -248,7 +258,7 @@ keep() {
       126 | 127) exit 130 ;;
       *) die "$(sed 's/^kept-storage: //' <<<"${out:-The share could not be saved.}")" ;;
     esac
-    echo "//$server/$share didn't accept them: the username or password is wrong, the share's name is, or the server is away."
+    say mountKeep.didntAcceptThemUsername "$server" "$share"
     local retry other_address
     retry=$(karchy-i18n share.retrySignIn) other_address=$(karchy-i18n share.otherAddress)
     case $(karchy-gum choose --header "$(karchy-i18n share.whatNow)" "$retry" "$other_address" "$(karchy-i18n share.stop)") in
@@ -263,13 +273,13 @@ keep() {
     target=$(sed -n 's/^target=//p' <<<"$out" | head -n 1)
     karchy-notification-send -g share "$(karchy-i18n share.kept)" "$(karchy-i18n share.isAt "//$server/$share" "$target")"
     if [[ $access == everyone ]]; then
-      echo "Done: //$server/$share is at $target, for everyone on this computer."
+      say mountKeep.doneEveryoneComputer "$server" "$share" "$target"
     else
-      echo "Done: //$server/$share is at $target. Only you can open it; Settings › Storage changes who can."
+      say mountKeep.doneOnlyYouCan "$server" "$share" "$target"
     fi
   else
     karchy-notification-send -g share "$(karchy-i18n share.changed)" "$(karchy-i18n share.at "//$server/$share" "$target")"
-    echo "Saved: $target uses the new details."
+    say mountKeep.savedUsesNewDetails "$target"
   fi
 }
 
@@ -297,7 +307,7 @@ pick_kept() {
     targets+=("$(fstab_unescape "$target")")
     labels+=("${targets[-1]}  ($(fstab_unescape "$source"))")
   done < <(grep -F "$MARKER" "$FSTAB")
-  ((${#targets[@]})) || die "No network shares of yours are kept mounted."
+  ((${#targets[@]})) || die "$(karchy-i18n mountKeep.noNetworkSharesYours)"
   if ((${#targets[@]} == 1)); then
     printf '%s' "${targets[0]}"
     return
@@ -317,11 +327,11 @@ remove() {
     [[ -z $line ]] || break
     target=$(dirname "$target")
   done
-  [[ -n $line ]] || die "$path is not inside a mount kept by karchy."
+  [[ -n $line ]] || die "$(karchy-i18n mountKeep.notInsideMountKept "$path")"
   reason=$("$HELPER" check share-remove "$target" 2>&1 >/dev/null) || die "${reason#kept-storage: }"
 
   source=$(fstab_unescape "$(awk '{ print $1 }' <<<"$line")")
-  echo "Stop keeping $source mounted at $target"
+  say mountKeep.stopKeepingMounted "$source" "$target"
   [[ -n $confirmed ]] || karchy-gum confirm "$(karchy-i18n share.stopKeeping)" || exit 130
 
   out=$(pkexec "$HELPER" share-remove "$target" 2>&1) || code=$?
@@ -337,7 +347,7 @@ remove() {
       ;;
   esac
   karchy-notification-send -g share "$(karchy-i18n share.noLongerKept)" "$(karchy-i18n share.at "$source" "$target")"
-  echo "Done: $source is no longer kept at $target."
+  say mountKeep.doneNoLongerKept "$source" "$target"
   exit "$code"
 }
 
@@ -345,8 +355,8 @@ remove() {
 # once would share the side file and the fstab rewrite. The lock is held for
 # the whole run; tmpfiles (karchy-settings) creates it at boot, writable by all.
 { exec {lock_fd}>>/run/lock/karchy-mount-keep; } 2>/dev/null ||
-  die "/run/lock/karchy-mount-keep is missing, so changing network shares isn't safe. Restart, or reinstall karchy-settings."
-flock -n "$lock_fd" || die "Another window is keeping or removing a network share. Finish that one first."
+  die "$(karchy-i18n mountKeep.runLockKarchyMount)"
+flock -n "$lock_fd" || die "$(karchy-i18n mountKeep.anotherWindowKeepingRemoving)"
 
 # The pickers run in a subshell, so an empty answer means cancelled, which
 # closes the window (exit 130, the menu terminal's cancel); for --remove with

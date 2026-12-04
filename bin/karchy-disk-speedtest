@@ -5,6 +5,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 if [[ -n ${1:-} && ! -d $1 ]]; then
   echo "Usage: karchy-disk-speedtest [target-dir]" >&2
   exit 2
@@ -92,7 +98,7 @@ source_dev=$(findmnt -no SOURCE --target "$target_dir" 2>/dev/null)
 source_dev=${source_dev%%\[*} # Strip btrfs subvolume suffix: /dev/sda2[/@home]
 
 if [[ $source_dev != /dev/* ]]; then
-  echo "Cannot find a disk behind $target_dir" >&2
+  say speedtest.cannotFindDiskBehind "$target_dir" >&2
   exit 1
 fi
 
@@ -100,13 +106,13 @@ dev=$(readlink -f "$source_dev")
 dev=${dev##*/}
 
 if [[ ! -r /sys/class/block/$dev/stat ]]; then
-  echo "No I/O statistics for $dev" >&2
+  say speedtest.noIOStatistics "$dev" >&2
   exit 1
 fi
 
 available_mb=$(df --output=avail -m "$target_dir" | tail -1 | tr -d ' ')
 if (( available_mb < parallel * file_mb * 2 )); then
-  echo "Need at least $((parallel * file_mb * 2))MB free on $target_dir" >&2
+  say speedtest.needLeastMbFree "$((parallel * file_mb * 2))" "$target_dir" >&2
   exit 1
 fi
 
@@ -196,7 +202,8 @@ run_phase() {
   alive=$(alive_workers)
   stop_workers
   if (( alive < parallel )); then
-    echo "Disk $phase test failed before finishing" >&2
+    if [[ $phase == read ]]; then karchy-i18n speedtest.readFailed >&2; else karchy-i18n speedtest.writeFailed >&2; fi
+    echo >&2
     exit 1
   fi
 
@@ -226,7 +233,7 @@ done
 worker_pids=()
 
 if (( stage_failed )) || [[ ! -s ${test_files[0]} ]]; then
-  echo "Direct disk I/O is not available on $target_dir" >&2
+  say speedtest.directDiskIO "$target_dir" >&2
   exit 1
 fi
 

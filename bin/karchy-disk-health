@@ -30,6 +30,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 STATE_DIR=${KARCHY_DISK_HEALTH_DIR:-/var/lib/karchy/disk-health}
 SEEN="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/disk-health-seen"
 
@@ -129,7 +135,7 @@ check() {
 # place, and removes one when a scrub finds the errors gone.
 watch() {
   local line
-  [[ -d $STATE_DIR ]] || { echo "karchy-disk-health: $STATE_DIR is missing (karchy-settings creates it)" >&2; exit 1; }
+  [[ -d $STATE_DIR ]] || { say diskHealth.stateMissing "$STATE_DIR" >&2; exit 1; }
   inotifywait -m -e moved_to -e delete --format '%e %f' "$STATE_DIR" 2>&1 |
     while IFS= read -r line; do
       [[ $line == "Setting up watches."* ]] && continue
@@ -140,19 +146,19 @@ watch() {
 details() {
   local file kind device mount
   # Not a failure: a later scrub found the errors gone and cleared the warning.
-  file=$(record_file "${1:-}") || { echo "That warning is gone: the problem was not found again."; exit 0; }
+  file=$(record_file "${1:-}") || { say diskHealth.warningGone; exit 0; }
   kind=$(field "$file" kind)
-  [[ $kind != scrub ]] || echo "Disk check of $(field "$file" mount) ($(field "$file" device)):"
+  [[ $kind != scrub ]] || say diskHealth.checkOf "$(field "$file" mount)" "$(field "$file" device)"
   field "$file" summary
-  [[ -z $(field "$file" info) ]] || echo "Disk: $(field "$file" info)"
-  echo "Reported: $(date -d "@$(field "$file" time)" 2>/dev/null || true)"
+  [[ -z $(field "$file" info) ]] || say diskHealth.disk "$(field "$file" info)"
+  say diskHealth.reported "$(date -d "@$(field "$file" time)" 2>/dev/null || true)"
   echo
   case $kind in
     smart)
-      device=$(record_device "$file") || { echo "$(field "$file" device) is not connected now." >&2; exit 1; }
-      echo "The disk's own report follows (smartctl -a $device)."
+      device=$(record_device "$file") || { say diskHealth.notConnected "$(field "$file" device)" >&2; exit 1; }
+      say diskHealth.disksOwnReportFollows "$device"
       # A closed password prompt closes the window (exit 130).
-      sudo -v -p "Your password, to read the disk's report: " || exit 130
+      sudo -v -p "$(karchy-i18n diskHealth.passwordReport) " || exit 130
       echo
       # smartctl's exit code is a set of flags about the disk, not a failure
       # to run; the report itself says what is wrong.
@@ -161,12 +167,12 @@ details() {
     scrub)
       mount=$(field "$file" mount)
       if [[ $mount != /* ]] || ! mountpoint -q -- "$mount"; then
-        echo "$mount is not mounted now." >&2
+        say diskHealth.notMountedNow "$mount" >&2
         exit 1
       fi
-      echo "The check's result and each disk's error counts follow."
-      echo "The damaged files are named in the system log: journalctl -k | grep -i 'btrfs.*error'"
-      sudo -v -p "Your password, to read the check's result: " || exit 130
+      say diskHealth.checksResultEachDisks
+      say diskHealth.damagedFilesAreNamed
+      sudo -v -p "$(karchy-i18n diskHealth.passwordResult) " || exit 130
       echo
       sudo btrfs scrub status -d -- "$mount" || true
       echo
