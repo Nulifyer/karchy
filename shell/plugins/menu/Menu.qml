@@ -318,7 +318,7 @@ Item {
   function rebuildItemsFromSources(skipGuards) {
     var translatedDefaults = MenuModel.applyTranslations(root.defaultMenuItems, root.menuCatalog)
     // The root row is injected by the merge (it has no JSONC entry), so its
-    // "Go" label comes from the catalog's root entry; the merge only uses
+    // label comes from the catalog's root entry; the merge only uses
     // it for the injected row, never over a user-supplied heading.
     var rootCatalog = root.menuCatalog.root
     var mergedMenu = MenuModel.mergeMenuSources(translatedDefaults, root.userMenuItems, rootCatalog && rootCatalog.label)

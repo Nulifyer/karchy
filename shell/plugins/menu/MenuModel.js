@@ -93,8 +93,9 @@ function keepMenuRows(previous, raw, required) {
 }
 
 // The root row has no JSONC entry, so the merge injects it when neither
-// source supplies one; only then does rootLabel (the catalog's translation
-// of "Go") apply. A root row from either source keeps its own label, so a
+// source supplies one; only then does rootLabel (the language catalog's
+// root label) apply, and English's "Search" (en/menu.json) where the
+// language's catalog has none, as any row it doesn't name stays English. A root row from either source keeps its own label, so a
 // user-supplied heading is never overwritten by the catalog.
 function mergeMenuSources(defaultItems, userItems, rootLabel) {
   var nextItems = ({})
@@ -117,7 +118,7 @@ function mergeMenuSources(defaultItems, userItems, rootLabel) {
   }
 
   if (!nextItems.root) {
-    nextItems.root = { id: "root", parent: "", kind: "menu", icon: "", iconName: "", label: (typeof rootLabel === "string" && rootLabel) ? rootLabel : "Go", title: "", target: "", description: "", aliases: [], searchTerms: [], when: "", checked: "", disabled: "", action: "", provider: "" }
+    nextItems.root = { id: "root", parent: "", kind: "menu", icon: "", iconName: "", label: (typeof rootLabel === "string" && rootLabel) ? rootLabel : "Search", title: "", target: "", description: "", aliases: [], searchTerms: [], when: "", checked: "", disabled: "", action: "", provider: "" }
     nextOrder.unshift("root")
   }
   for (var k3 = 0; k3 < nextOrder.length; k3++) nextItems[nextOrder[k3]].order = k3
