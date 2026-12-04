@@ -75,8 +75,12 @@ ColumnLayout {
     return String(path || "").replace(/^.*\//, "").replace(/\.[A-Za-z0-9]+$/, "")
   }
 
+  // Why the last change was refused, as the command said it.
+  property string backgroundError: ""
+
   function setBackground(args) {
     if (backgroundSetProc.running) return
+    backgroundError = ""
     backgroundSetProc.command = args
     backgroundSetProc.running = true
   }
@@ -99,6 +103,10 @@ ColumnLayout {
   }
   Process {
     id: backgroundSetProc
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.trim() !== "") root.backgroundError = text.trim()
+    }
     onExited: root.refresh()
   }
   Component.onCompleted: refresh()
@@ -246,6 +254,15 @@ ColumnLayout {
   // The background, as Windows' Personalize › Background (D-299).
   Section {
     title: "Background"
+
+    // A refused change, in the command's own words ("A display's own
+    // background is a picture; …").
+    InlineMessage {
+      kind: "error"
+      details: root.backgroundError
+      dismissible: true
+      onDismissed: root.backgroundError = ""
+    }
 
     GridLayout {
       Layout.fillWidth: true

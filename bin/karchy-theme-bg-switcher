@@ -10,8 +10,9 @@
 # "Set as background" makes it (karchy-file-action wallpaper), so nothing is
 # printed for the caller to set.
 #
-# --display <monitor> picks one display's own picture (D-299) and sets it
-# itself, through karchy-settings-background, from the picker or Browse….
+# --display <monitor> picks one display's own picture (D-299), a still, and
+# sets it itself, through karchy-settings-background, from the picker or
+# Browse…. Why one is refused goes to stderr and the exit status.
 
 display=""
 if [[ ${1:-} == "--display" ]]; then
@@ -26,8 +27,12 @@ if [[ -n $display ]]; then
   current_background=$(karchy-settings-background status 2>/dev/null | jq -r --arg d "$display" '.displays[$d] // .background // empty')
 fi
 
+stills=()
+[[ -n $display ]] && stills=(--stills)
+
 chosen=$(karchy-menu-images \
   --browse \
+  "${stills[@]}" \
   --selected "$current_background" \
   "$HOME/.local/state/karchy/current/theme/backgrounds" \
   "$HOME/.config/karchy/backgrounds/$theme_name")
@@ -45,7 +50,7 @@ if (( status == 4 )); then
   image=$(karchy-file-choose --title "Choose a background" --folder "$folder" \
     --filter "Images|*.jpg *.jpeg *.png *.gif *.bmp *.webp *.JPG *.JPEG *.PNG *.WEBP") || exit 0
   if [[ -n $display ]]; then
-    [[ -n $image ]] && karchy-settings-background picture "$display" "$image" >/dev/null
+    [[ -z $image ]] || karchy-settings-background picture "$display" "$image" >/dev/null || exit
   else
     [[ -n $image ]] && karchy-file-action wallpaper "$image"
   fi
@@ -53,7 +58,9 @@ if (( status == 4 )); then
 fi
 
 if [[ -n $display ]]; then
-  (( status == 0 )) && [[ -n $chosen ]] && karchy-settings-background picture "$display" "$chosen" >/dev/null
+  if (( status == 0 )) && [[ -n $chosen ]]; then
+    karchy-settings-background picture "$display" "$chosen" >/dev/null || exit
+  fi
   exit "$status"
 fi
 

@@ -54,6 +54,35 @@ is "picture all: every display, the link moves, own pictures and the slideshow g
   "$(q '[.mode, (.displays | length), .background]')" "[\"picture\",0,\"$work/pics/lake.jpg\"]"
 is "…as karchy-theme-bg-set does from anywhere" "$(readlink "$HOME/.local/state/karchy/current/background")" "$work/pics/lake.jpg"
 
+# A display's own picture is a still: the picker offers no videos
+# (karchy-menu-images --stills), and a refusal reaches the caller.
+mkdir -p "$work/menu/d" "$work/menu/bin"
+cp "$work/pics/lake.jpg" "$work/menu/d/a.jpg"; : >"$work/menu/d/b.mp4"
+cat >"$work/menu/bin/ffmpegthumbnailer" <<'STUB'
+#!/bin/bash
+while (( $# )); do [[ $1 == -o ]] && : >"$2"; shift; done
+STUB
+chmod 755 "$work/menu/bin/ffmpegthumbnailer"
+rows() { PATH=$work/menu/bin:$PATH XDG_CACHE_HOME=$work/menu/cache karchy-menu-images --print-rows "$@" "$work/menu/d" | cut -f1 | sed 's#.*/##' | tr '\n' ' '; }
+is "the picker offers pictures and videos" "$(rows)" "a.jpg b.mp4 "
+is "…and with --stills pictures only" "$(rows --stills)" "a.jpg "
+cat >"$work/menu/bin/karchy-menu-images" <<STUB
+#!/bin/bash
+echo "\$*" >"$work/menu/args"
+cat "$work/menu/answer"
+STUB
+chmod 755 "$work/menu/bin/karchy-menu-images"
+echo "$work/pics/lake.jpg" >"$work/menu/answer"
+PATH=$work/menu/bin:$PATH karchy-theme-bg-switcher --display DP-1 >/dev/null 2>&1
+is "the display's picker asks for stills and sets the one chosen" "$(grep -c -- --stills "$work/menu/args") $(q '.displays | length')" "1 1"
+bg forget DP-1 >/dev/null
+echo "$work/pics/clip.mp4" >"$work/menu/answer"
+err=$(PATH=$work/menu/bin:$PATH karchy-theme-bg-switcher --display DP-1 2>&1 >/dev/null); code=$?
+is "a video for a display: refused, with why, for Settings to show" "$code $(q '.displays | length') $err" \
+  "1 0 A display's own background is a picture; a video is set for every display"
+PATH=$work/menu/bin:$PATH karchy-theme-bg-switcher >/dev/null 2>&1
+is "the picker for every display offers videos too" "$(grep -c -- --stills "$work/menu/args")" "0"
+
 # A slideshow shows pictures: a video background gives way to the album's
 # first picture, and the displays keep their own pictures for afterwards.
 mkdir -p "$work/album" "$work/videos" "$HOME/.local/state/karchy/current/theme/backgrounds"

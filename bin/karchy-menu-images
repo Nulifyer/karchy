@@ -1,10 +1,12 @@
 #!/bin/bash
 
 # karchy:summary=Open a generic image selector menu
-# karchy:args=[--selected <image>] [--print-name] [--show-labels] [--filterable] [--browse] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>...
+# karchy:args=[--selected <image>] [--print-name] [--show-labels] [--filterable] [--browse] [--stills] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>...
 
 # --browse adds "Browse…" to the picker, for a picture from anywhere: pressed,
 # it closes the picker and this exits 4, for the caller to open a file chooser.
+#
+# --stills offers pictures only, no videos (a display's own background).
 #
 # --order names a file listing image names without their extension, one per
 # line: those come first, in that order, and the rest follow by name.
@@ -15,6 +17,7 @@ print_name=false
 show_labels=false
 filterable=false
 browse=false
+stills=false
 lazy_thumbnails=false
 prepare_only=false
 preload=false
@@ -23,7 +26,7 @@ print_rows=false
 image_dirs=()
 
 usage() {
-  echo "Usage: karchy-menu-images [--selected <image>] [--print-name] [--show-labels] [--filterable] [--browse] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>..."
+  echo "Usage: karchy-menu-images [--selected <image>] [--print-name] [--show-labels] [--filterable] [--browse] [--stills] [--lazy-thumbnails] [--preload] [--prepare-only] [--cache-only] [--print-rows] [--order <file>] <image-dir>..."
 }
 
 while (( $# > 0 )); do
@@ -51,6 +54,10 @@ while (( $# > 0 )); do
       ;;
     --browse)
       browse=true
+      shift
+      ;;
+    --stills)
+      stills=true
       shift
       ;;
     --lazy-thumbnails)
@@ -413,6 +420,16 @@ fi
 
 if [[ $cache_only == true || $prepare_only == true ]]; then
   exit 0
+fi
+
+# The cached rows hold every picture and video; --stills leaves the videos out.
+if [[ $stills == true && -n $rows ]]; then
+  kept=""
+  while IFS=$'\t' read -r row_image row_thumbnail; do
+    is_video_path "$row_image" && continue
+    kept+=${kept:+$'\n'}"$row_image"$'\t'"$row_thumbnail"
+  done <<<"$rows"
+  rows=$kept
 fi
 
 # The shell keeps a copy of these rows so its picker can open without waiting
