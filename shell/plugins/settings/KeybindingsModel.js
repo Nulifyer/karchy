@@ -117,7 +117,7 @@ function visibleRows(rows, text, filter, ids) {
 
 // Groups in the order of docs/keybindings.md, then whatever add-ons and the
 // person brought, each group's rows in the order the bindings were made.
-var GROUP_ORDER = ["Windows", "Workspaces and monitors", "Clipboard", "Shell and system", "Apps", "Capture", "Hardware keys"]
+var GROUP_ORDER = ["Windows", "Workspaces and monitors", "Clipboard", "Shell and system", "Accessibility", "Apps", "Capture", "Hardware keys"]
 var GROUPS_LAST = ["Your own", "Other"]
 
 function grouped(rows) {

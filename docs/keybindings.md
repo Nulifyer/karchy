@@ -84,6 +84,16 @@ Super+V (as Win+V) and Super+Ctrl+V open the history of what was copied: text, i
 | Super+Shift+Alt+Comma | Notification history: the bell's panel, open at History | [O] |
 | Ctrl+Shift+Esc | Mission Center (task manager: performance, apps, services); with Mission Center removed, btop in a terminal | [New] |
 
+## Accessibility
+
+The magnifier (Settings › Accessibility › Magnifier, D-341) enlarges the screen around the pointer. Its keys are Windows' with Ctrl added: Win+Plus and Win+Minus make a window wider and narrower here, and Win+Esc is the power menu.
+
+| Key | Action | Tag |
+|---|---|---|
+| Super+Ctrl+= (the key with + on it) | Magnifier zoom in: turns the magnifier on at its zoom level, then zooms in by its increment | [New] (Windows: Win+Plus) |
+| Super+Ctrl+Minus | Magnifier zoom out by its increment; down at no zoom the magnifier is off | [New] (Windows: Win+Minus) |
+| Super+Ctrl+Escape | Magnifier off | [New] (Windows: Win+Esc) |
+
 ## Apps
 
 | Key | Action | Tag |
@@ -119,7 +129,7 @@ This is Omarchy's full set [O]:
 
 ## Deliberately unbound
 
-Window groups, panel keys, the tiling/floating workspace toggle (Settings › Appearance only), style toggles, browser and editor launch keys, input-method switching, zoom, the time/battery notices, dictation, the scratchpad, and the extra resize steps.
+Window groups, panel keys, the tiling/floating workspace toggle (Settings › Appearance only), style toggles, browser and editor launch keys, input-method switching, the time/battery notices, dictation, the scratchpad, and the extra resize steps.
 
 ## Keyboard layout switch
 

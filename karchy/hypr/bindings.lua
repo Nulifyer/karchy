@@ -135,6 +135,15 @@ o.bind("SUPER + SHIFT + ALT + comma", "Open notification history", { ipc = "noti
 o.bind("CTRL + SHIFT + ESCAPE", "Task manager",
   "command -v missioncenter >/dev/null && karchy-launch-or-focus io.missioncenter.MissionCenter missioncenter || karchy-launch-or-focus-tui btop")
 
+-- The magnifier's keys are Windows' with Ctrl added (D-341): Win+Plus and
+-- Win+Minus resize a window here and Win+Esc is the power menu. Zooming in
+-- turns it on; code:21 is the key with = and +, code:20 the one with -.
+require("default.hypr.accessibility")
+o.bind_group("Accessibility")
+o.bind("SUPER + CTRL + code:21", "Magnifier zoom in", o.magnifier_in)
+o.bind("SUPER + CTRL + code:20", "Magnifier zoom out", o.magnifier_out)
+o.bind("SUPER + CTRL + ESCAPE", "Magnifier off", o.magnifier_off)
+
 o.bind_group("Apps")
 o.bind("SUPER + RETURN", "Terminal", o.launch_terminal())
 o.bind("SUPER + E", "File manager", "karchy-launch-files")
