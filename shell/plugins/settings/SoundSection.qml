@@ -225,7 +225,9 @@ ColumnLayout {
         Layout.fillWidth: true
         // Ends where the volume's value ends, under it.
         Layout.maximumWidth: outputVolume.sliderWidth
-        spacing: Style.spacing.lg
+        // Wide enough that the slider's focus ring, which reaches past the
+        // track by half the knob and a little more, stays off the words.
+        spacing: Style.spacing.huge
 
         Text {
           textFormat: Text.PlainText
