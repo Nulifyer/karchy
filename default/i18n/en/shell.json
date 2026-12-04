@@ -794,6 +794,8 @@
   },
   "common.save": "Save",
   "common.filterPlaceholder": "Filter  (Ctrl+F)",
+  "common.listAnd": "%1 and %2",
+  "common.listComma": ", ",
   "reminders.cancel": "Cancel reminder",
   "reminders.messageLabel": "Message",
   "reminders.messagePrompt": "Optional…",
@@ -2140,5 +2142,191 @@
   "vms.deleteVm": "Delete VM…",
   "vms.deleteAsk": "Delete %1 and its disk? This can't be undone.",
   "vms.clear": "Clear",
-  "vms.clearTip": "Don't start from an ISO"
+  "vms.clearTip": "Don't start from an ISO",
+  "quickInstall.displayLanguages": "Display languages",
+  "quickInstall.popular": "Popular",
+  "quickInstall.all": "All",
+  "quickInstall.installed": "Installed",
+  "quickInstall.showAll": "Show all %1",
+  "quickInstall.other": "Other",
+  "quickInstall.categoryApps": "Category · %1",
+  "quickInstall.inApps": "In %1 · %2",
+  "quickInstall.picked": "Picked",
+  "quickInstall.fromRepos": "from the package repositories",
+  "quickInstall.fromCachyos": "from CachyOS's repository",
+  "quickInstall.fromOmarchy": "from Omarchy's repository",
+  "quickInstall.fromAur": "from the AUR: built on this computer from a community-maintained script",
+  "quickInstall.fromReposKarchy": "from the package repositories, set up by karchy",
+  "quickInstall.fromKarchy": "from karchy's repository",
+  "quickInstall.aurBuilt": "%1 from the AUR (built on this computer from a community-maintained script)",
+  "quickInstall.aurBuiltWith": "%1 from the AUR (built on this computer from a community-maintained script), with %2 from the package repositories",
+  "quickInstall.fromRepo": "from the %1 repository",
+  "quickInstall.packagesFrom": "%1 %2",
+  "quickInstall.multilib": "Turns on Arch's 32-bit repository ([multilib]) and updates the system in the same step.",
+  "quickInstall.gpu32": "Adds the 32-bit graphics driver for this computer's graphics card.",
+  "quickInstall.turnsOn": "turns on %1",
+  "quickInstall.turnsOnForYou": "turns on %1 for you",
+  "quickInstall.sentence": "%1.",
+  "quickInstall.runsAsYou": "Runs %1 as you.",
+  "quickInstall.fullControl": "That gives you full control of this computer, so an administrator has to approve it.",
+  "quickInstall.needsRanges": "%1 needs ID ranges for your containers.",
+  "quickInstall.notSetUpFor": "Not set up for you. %1",
+  "quickInstall.signOutToFinish": "Sign out and back in to finish: your new group applies from your next sign-in.",
+  "quickInstall.addingWho": "Adding %1 to %2 gives them full control of this computer. An administrator has to approve it.",
+  "quickInstall.addingThis": "Adding this account to %1 gives them full control of this computer. An administrator has to approve it.",
+  "quickInstall.version": "Version",
+  "quickInstall.licence": "Licence",
+  "quickInstall.website": "Website",
+  "quickInstall.download": "%1 download",
+  "quickInstall.installedSize": "%1 installed",
+  "quickInstall.countedLater": "Counted once Arch's 32-bit repository is on, which installing turns on.",
+  "quickInstall.aloneLater": "%1 for %2 alone; the 32-bit packages it needs are counted once Arch's 32-bit repository is on, which installing turns on",
+  "quickInstall.alone": "%1 for %2 alone",
+  "quickInstall.aurOnTop": "%1 from the repositories; the AUR build comes on top",
+  "quickInstall.waiting": "Waiting…",
+  "quickInstall.settingUp": "Setting up…",
+  "quickInstall.setUpSignIn": "Set up for you. Sign out and back in to use it.",
+  "quickInstall.setUp": "Set up for you",
+  "quickInstall.notSetUpWhy": "Not set up: %1",
+  "quickInstall.notSetUp": "Not set up",
+  "quickInstall.removing": "Removing…",
+  "quickInstall.installing": "Installing…",
+  "quickInstall.removed": "Removed",
+  "quickInstall.inTerminal": "Continues in a terminal",
+  "quickInstall.inTerminalWhy": "Continues in a terminal: it builds from the AUR or runs karchy's setup there",
+  "quickInstall.notRemovedWhy": "Not removed: %1",
+  "quickInstall.notRemoved": "Not removed",
+  "quickInstall.notInstalledWhy": "Not installed: %1",
+  "quickInstall.notInstalled": "Not installed",
+  "quickInstall.notInstalledOffline": "Not installed: this computer is offline",
+  "quickInstall.failed": "Failed: %1",
+  "quickInstall.seeLog": "see the log",
+  "quickInstall.offline": "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again.",
+  "quickInstall.logHasSteps": "%1 The log has every step.",
+  "quickInstall.nothingChanged": "Nothing was changed.",
+  "quickInstall.removingWhat": "Removing %1…",
+  "quickInstall.settingUpWhat": "Setting up %1 for you…",
+  "quickInstall.settingUpForYou": "Setting up for you…",
+  "quickInstall.installingWhat": "Installing %1…",
+  "quickInstall.passwordFirst": "%1 The password prompt comes first.",
+  "quickInstall.addsGroups": {
+    "one": "adds you to the %1 group (from your next sign-in)",
+    "other": "adds you to the %1 groups (from your next sign-in)"
+  },
+  "quickInstall.loadsModules": {
+    "one": "loads the %1 kernel module",
+    "other": "loads the %1 kernel modules"
+  },
+  "quickInstall.fullControlGroups": {
+    "one": "Being in the %1 group gives you full control of this computer, so an administrator has to approve it.",
+    "other": "Being in the %1 groups gives you full control of this computer, so an administrator has to approve it."
+  },
+  "quickInstall.needsGroups": {
+    "one": "%1 needs you in the %2 group.",
+    "other": "%1 needs you in the %2 groups."
+  },
+  "quickInstall.notOn": {
+    "one": "%1 isn't turned on for you.",
+    "other": "%1 aren't turned on for you."
+  },
+  "quickInstall.andMore": {
+    "one": "%1 and %2 more",
+    "other": "%1 and %2 more"
+  },
+  "quickInstall.packagesNeeded": {
+    "one": "%1 package with what it needs",
+    "other": "%1 packages with what it needs"
+  },
+  "quickInstall.apps": {
+    "one": "%1 app",
+    "other": "%1 apps"
+  },
+  "quickInstall.runRemoved": {
+    "one": "%1 removed",
+    "other": "%1 removed"
+  },
+  "quickInstall.runSetUp": {
+    "one": "%1 set up for you",
+    "other": "%1 set up for you"
+  },
+  "quickInstall.runInstalled": {
+    "one": "%1 installed",
+    "other": "%1 installed"
+  },
+  "quickInstall.runFailed": {
+    "one": "%1 failed",
+    "other": "%1 failed"
+  },
+  "quickInstall.runTerminal": {
+    "one": "%1 continues in a terminal",
+    "other": "%1 continue in a terminal"
+  },
+  "quickInstall.runNotRemoved": {
+    "one": "%1 not removed",
+    "other": "%1 not removed"
+  },
+  "quickInstall.runNotSetUp": {
+    "one": "%1 not set up for you",
+    "other": "%1 not set up for you"
+  },
+  "quickInstall.runNotInstalled": {
+    "one": "%1 not installed",
+    "other": "%1 not installed"
+  },
+  "quickInstall.pickedTerminal": {
+    "one": "%1 %2 opens in a terminal.",
+    "other": "%1 %2 open in a terminal."
+  },
+  "quickInstall.appsPicked": "%1 picked.",
+  "quickInstall.appsCount": {
+    "one": "%1 app",
+    "other": "%1 apps"
+  },
+  "quickInstall.installedUnknown": "installed apps unknown",
+  "quickInstall.installedCount": {
+    "one": "%1 installed",
+    "other": "%1 installed"
+  },
+  "quickInstall.readingLower": "reading…",
+  "quickInstall.terminalShowedWhy": "the terminal showed why",
+  "quickInstall.stoppedBefore": "It stopped before this app; see the log",
+  "quickInstall.title": "Quick install",
+  "quickInstall.statusUnread": "What is installed couldn't be read.",
+  "quickInstall.categories": "Categories",
+  "quickInstall.searchApps": {
+    "one": "Search %1 app",
+    "other": "Search %1 apps"
+  },
+  "quickInstall.allResults": "All results",
+  "quickInstall.resultsIn": "Results in %1",
+  "quickInstall.listUnread": "The Quick install list couldn't be read",
+  "quickInstall.listShouldBe": "It should be at %1. Updating karchy puts it back.",
+  "quickInstall.noMatch": "No app matches “%1”",
+  "quickInstall.readingInstalled": "Reading what's installed",
+  "quickInstall.statusUnreadTitle": "What is installed couldn't be read",
+  "quickInstall.noneInstalled": "Nothing from this list is installed yet",
+  "quickInstall.categoryEmpty": "This category is empty",
+  "quickInstall.chooseAll": "Other parts of the list may have it: choose All.",
+  "quickInstall.anyPackage": "Any other package can be installed from the repositories or the AUR.",
+  "quickInstall.installPackage": "Install package…",
+  "quickInstall.showLog": "Show log",
+  "quickInstall.review": "Review",
+  "quickInstall.removeCount": "Remove %1",
+  "quickInstall.installApps": "Install %1",
+  "quickInstall.removeAsk": {
+    "one": "Remove %1? What it saved in your home folder is kept. You can install it again later.",
+    "other": "Remove %1? What they saved in your home folder is kept. You can install them again later."
+  },
+  "quickInstall.continue": "Continue",
+  "quickInstall.terminal": "Terminal",
+  "quickInstall.show": "Show",
+  "quickInstall.setUpForMe": "Set up for me",
+  "quickInstall.install": "Install",
+  "quickInstall.packages": "Packages",
+  "quickInstall.setup": "Setup",
+  "quickInstall.forYou": "For you",
+  "quickInstall.note": "Note",
+  "quickInstall.comesWith": "Comes with karchy",
+  "quickInstall.requiredBy": "Yes; it can't be removed: %1.",
+  "quickInstall.yes": "Yes"
 }

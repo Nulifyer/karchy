@@ -1,6 +1,7 @@
 // The Quick install window's words and lists, from the catalog
 // (default/karchy/quick-install.json) and `karchy-quick-install status`.
 // Plain JavaScript: names of icons, never glyphs (docs/architecture.md, Icons).
+.import "../../Commons/Words.js" as Words
 
 function parse(text, fallback) {
   try {
@@ -43,6 +44,7 @@ var icons = {
 // Fonts ("Languages" is the programming languages). With none in the
 // repositories there is no such category.
 var languageCategory = { id: "display-languages", name: "Display languages" }
+function languageCategoryName() { return Words.t("quickInstall.displayLanguages", "Display languages") }
 function withLanguages(catalog, languages) {
   var packs = (languages || []).filter(function(a) { return a && a.id && a.category === languageCategory.id })
   if (!catalog || packs.length === 0) return catalog
@@ -51,9 +53,9 @@ function withLanguages(catalog, languages) {
   var before = catalog.categories || []
   for (var i = 0; i < before.length; i++) {
     cats.push(before[i])
-    if (before[i].id === "fonts") { cats.push(languageCategory); placed = true }
+    if (before[i].id === "fonts") { cats.push({ id: languageCategory.id, name: languageCategoryName() }); placed = true }
   }
-  if (!placed) cats.push(languageCategory)
+  if (!placed) cats.push({ id: languageCategory.id, name: languageCategoryName() })
   var out = {}
   for (var key in catalog) out[key] = catalog[key]
   out.categories = cats
@@ -74,10 +76,10 @@ function categories(catalog, installed) {
     if (installed[apps[i].id] !== undefined) installedCount++
   }
   var out = [
-    { id: "popular", name: "Popular", count: popularRows(catalog, apps).filter(function(r) { return !r.app.link }).length,
+    { id: "popular", name: Words.t("quickInstall.popular", "Popular"), count: popularRows(catalog, apps).filter(function(r) { return !r.app.link }).length,
       iconName: categoryIcon("popular") },
-    { id: "all", name: "All", count: apps.length, iconName: categoryIcon("all") },
-    { id: "installed", name: "Installed", count: installedCount, iconName: categoryIcon("installed") }
+    { id: "all", name: Words.t("quickInstall.all", "All"), count: apps.length, iconName: categoryIcon("all") },
+    { id: "installed", name: Words.t("quickInstall.installed", "Installed"), count: installedCount, iconName: categoryIcon("installed") }
   ]
   var cats = (catalog && catalog.categories) || []
   for (var j = 0; j < cats.length; j++)
@@ -141,7 +143,7 @@ function popularRows(catalog, apps) {
     for (var i = 0; i < shown.length; i++)
       out.push({ app: shown[i], positions: [], section: cats[c].name, total: own.length })
     if (shown.length < own.length)
-      out.push({ app: linkApp("more", cats[c].id, "", "Show all " + own.length,
+      out.push({ app: linkApp("more", cats[c].id, "", Words.t("quickInstall.showAll", "Show all %1").replace("%1", own.length),
         "", "", cats[c].id),
         positions: [], section: cats[c].name, total: own.length })
   }
@@ -179,7 +181,7 @@ function rows(catalog, apps, category, installed, picked) {
     }
     // tools/catalog-check keeps every app of such a category in a group; one
     // that isn't still shows, last and under no heading of its own.
-    for (var j = 0; j < list.length; j++) if (!known[list[j].group]) out.push(row(list[j], "Other"))
+    for (var j = 0; j < list.length; j++) if (!known[list[j].group]) out.push(row(list[j], Words.t("quickInstall.other", "Other")))
     return out
   }
   var byCategory = category === "all" || category === "installed" || category === "picked"
@@ -227,12 +229,13 @@ function searchRows(catalog, found, places, builtins, part, installed) {
       var pl = places[p]
       var count = apps.filter(function(a) { return a.category === pl.category && (pl.group === "" || a.group === pl.group) }).length
       out.push({ app: linkApp(pl.group === "" ? "category" : "heading", pl.category, pl.group, pl.name,
-        (pl.group === "" ? "Category" : "In " + pl.parent) + " · " + plural(count, "app", "apps"), ""), positions: [], section: "" })
+        pl.group === "" ? Words.t("quickInstall.categoryApps", "Category · %1").replace("%1", appsText(count))
+          : Words.fill(Words.t("quickInstall.inApps", "In %1 · %2"), [pl.parent, appsText(count)]), ""), positions: [], section: "" })
     }
     for (var b = 0; b < builtins.length; b++) {
       var bi = builtins[b].app
       out.push({ app: { id: "@builtin:" + bi.id, link: "builtin", name: bi.name, description: bi.description,
-        icon: bi.icon || "", iconName: bi.iconName || "", open: bi.open || [], openLabel: bi.openLabel || "Open" },
+        icon: bi.icon || "", iconName: bi.iconName || "", open: bi.open || [], openLabel: bi.openLabel || Words.t("common.open", "Open") },
         positions: builtins[b].positions, section: "" })
     }
   }
@@ -254,10 +257,10 @@ function searchCounts(found, installed) {
 }
 
 function categoryName(catalog, id) {
-  if (id === "popular") return "Popular"
-  if (id === "all") return "All"
-  if (id === "installed") return "Installed"
-  if (id === "picked") return "Picked"
+  if (id === "popular") return Words.t("quickInstall.popular", "Popular")
+  if (id === "all") return Words.t("quickInstall.all", "All")
+  if (id === "installed") return Words.t("quickInstall.installed", "Installed")
+  if (id === "picked") return Words.t("quickInstall.picked", "Picked")
   var cats = (catalog && catalog.categories) || []
   for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return cats[i].name
   return id
@@ -272,7 +275,7 @@ function find(apps, id) {
 
 function list(words) {
   if (words.length <= 1) return words.join("")
-  return words.slice(0, -1).join(", ") + " and " + words[words.length - 1]
+  return Words.fill(Words.t("common.listAnd", "%1 and %2"), [words.slice(0, -1).join(Words.t("common.listComma", ", ")), words[words.length - 1]])
 }
 
 function capitalized(s) {
@@ -286,11 +289,11 @@ function capitalized(s) {
 // so the wording stays neutral until `info` names the repository.
 function sourceText(source, feature) {
   switch (source) {
-    case "arch": return "from the package repositories"
-    case "cachyos": return "from CachyOS's repository"
-    case "omarchy": return "from Omarchy's repository"
-    case "aur": return "from the AUR: built on this computer from a community-maintained script"
-    case "karchy": return feature ? "from the package repositories, set up by karchy" : "from karchy's repository"
+    case "arch": return Words.t("quickInstall.fromRepos", "from the package repositories")
+    case "cachyos": return Words.t("quickInstall.fromCachyos", "from CachyOS's repository")
+    case "omarchy": return Words.t("quickInstall.fromOmarchy", "from Omarchy's repository")
+    case "aur": return Words.t("quickInstall.fromAur", "from the AUR: built on this computer from a community-maintained script")
+    case "karchy": return feature ? Words.t("quickInstall.fromReposKarchy", "from the package repositories, set up by karchy") : Words.t("quickInstall.fromKarchy", "from karchy's repository")
     default: return ""
   }
 }
@@ -304,15 +307,16 @@ function installsText(app, info) {
   if (app.source === "aur" && packages.length > 1) {
     var built = app.aur || packages.slice(0, 1)
     var rest = packages.filter(function(p) { return built.indexOf(p) < 0 })
-    return built.join(", ") + " from the AUR (built on this computer from a community-maintained script)"
-      + (rest.length > 0 ? ", with " + rest.join(", ") + " " + sourceText("arch", false) : "")
+    if (rest.length === 0) return Words.t("quickInstall.aurBuilt", "%1 from the AUR (built on this computer from a community-maintained script)").replace("%1", built.join(", "))
+    return Words.fill(Words.t("quickInstall.aurBuiltWith", "%1 from the AUR (built on this computer from a community-maintained script), with %2 from the package repositories"),
+      [built.join(", "), rest.join(", ")])
   }
   var pkgs = packages.join(", ")
   var repo = info && typeof info === "object" ? String(info.repo || "") : ""
   var from = repo !== "" && packages.length === 1 && app.source !== "aur" && !app.feature
-    ? "from the " + repo + " repository"
+    ? Words.t("quickInstall.fromRepo", "from the %1 repository").replace("%1", repo)
     : sourceText(app.source, !!app.feature)
-  return from === "" ? pkgs : pkgs + " " + from
+  return from === "" ? pkgs : Words.fill(Words.t("quickInstall.packagesFrom", "%1 %2"), [pkgs, from])
 }
 
 // What else installing does, as sentences. `multilibOn`: Arch's 32-bit
@@ -323,27 +327,28 @@ function setupLines(app, multilibOn, held) {
   var setup = app.setup || {}
   var lines = []
   if (app.multilib && !multilibOn)
-    lines.push("Turns on Arch's 32-bit repository ([multilib]) and updates the system in the same step.")
-  if (setup.gpu32) lines.push("Adds the 32-bit graphics driver for this computer's graphics card.")
+    lines.push(Words.t("quickInstall.multilib", "Turns on Arch's 32-bit repository ([multilib]) and updates the system in the same step."))
+  if (setup.gpu32) lines.push(Words.t("quickInstall.gpu32", "Adds the 32-bit graphics driver for this computer's graphics card."))
   var clauses = []
   var services = setup.services || []
-  if (services.length > 0) clauses.push("turns on " + list(services))
+  if (services.length > 0) clauses.push(Words.t("quickInstall.turnsOn", "turns on %1").replace("%1", list(services)))
   var userServices = setup.userServices || []
-  if (userServices.length > 0) clauses.push("turns on " + list(userServices) + " for you")
+  if (userServices.length > 0) clauses.push(Words.t("quickInstall.turnsOnForYou", "turns on %1 for you").replace("%1", list(userServices)))
   var declared = setup.groups || []
   var full = declared.filter(function(g) { return (held || []).indexOf(g) >= 0 })
   var groups = declared
   if (groups.length > 0)
-    clauses.push("adds you to the " + list(groups) + " group" + (groups.length > 1 ? "s" : "") + " (from your next sign-in)")
+    clauses.push(Words.fill(Words.tn("quickInstall.addsGroups", groups.length, "adds you to the %1 group (from your next sign-in)", "adds you to the %1 groups (from your next sign-in)"), [list(groups)]))
   var modules = setup.modules || []
   if (modules.length > 0)
-    clauses.push("loads the " + list(modules) + " kernel module" + (modules.length > 1 ? "s" : ""))
-  if (clauses.length > 0) lines.push(capitalized(list(clauses)) + ".")
+    clauses.push(Words.fill(Words.tn("quickInstall.loadsModules", modules.length, "loads the %1 kernel module", "loads the %1 kernel modules"), [list(modules)]))
+  if (clauses.length > 0) lines.push(Words.t("quickInstall.sentence", "%1.").replace("%1", capitalized(list(clauses))))
   if (full.length > 0)
-    lines.push("Being in the " + list(full) + " group" + (full.length > 1 ? "s" : "")
-      + " gives you full control of this computer, so an administrator has to approve it.")
+    lines.push(Words.fill(Words.tn("quickInstall.fullControlGroups", full.length,
+      "Being in the %1 group gives you full control of this computer, so an administrator has to approve it.",
+      "Being in the %1 groups gives you full control of this computer, so an administrator has to approve it."), [list(full)]))
   var run = setup.run || []
-  for (var i = 0; i < run.length; i++) lines.push("Runs " + run[i] + " as you.")
+  for (var i = 0; i < run.length; i++) lines.push(Words.t("quickInstall.runsAsYou", "Runs %1 as you.").replace("%1", run[i]))
   return lines
 }
 
@@ -363,15 +368,15 @@ function accessText(app, need) {
     var parts = []
     var groups = need.groups || []
     if (groups.length > 0) {
-      parts.push(app.name + " needs you in the " + list(groups) + " group" + (groups.length > 1 ? "s" : "") + ".")
-      if (need.fullControl) parts.push("That gives you full control of this computer, so an administrator has to approve it.")
+      parts.push(Words.fill(Words.tn("quickInstall.needsGroups", groups.length, "%1 needs you in the %2 group.", "%1 needs you in the %2 groups."), [app.name, list(groups)]))
+      if (need.fullControl) parts.push(Words.t("quickInstall.fullControl", "That gives you full control of this computer, so an administrator has to approve it."))
     }
-    if (need.ranges) parts.push(app.name + " needs ID ranges for your containers.")
+    if (need.ranges) parts.push(Words.t("quickInstall.needsRanges", "%1 needs ID ranges for your containers.").replace("%1", app.name))
     var units = need.userServices || []
-    if (units.length > 0) parts.push(capitalized(list(units)) + (units.length > 1 ? " aren't" : " isn't") + " turned on for you.")
-    return "Not set up for you. " + parts.join(" ")
+    if (units.length > 0) parts.push(Words.fill(Words.tn("quickInstall.notOn", units.length, "%1 isn't turned on for you.", "%1 aren't turned on for you."), [capitalized(list(units))]))
+    return Words.t("quickInstall.notSetUpFor", "Not set up for you. %1").replace("%1", parts.join(" "))
   }
-  return need.signIn ? "Sign out and back in to finish: your new group applies from your next sign-in." : ""
+  return need.signIn ? Words.t("quickInstall.signOutToFinish", "Sign out and back in to finish: your new group applies from your next sign-in.") : ""
 }
 
 // Asked before the password prompt when a standard user wants a group that
@@ -379,7 +384,8 @@ function accessText(app, need) {
 function fullControlText(you, need) {
   var who = you ? String(you.fullName || you.name || "") : ""
   var groups = (need && need.groups) || []
-  return "Adding " + (who || "this account") + " to " + list(groups) + " gives them full control of this computer. An administrator has to approve it."
+  return who ? Words.fill(Words.t("quickInstall.addingWho", "Adding %1 to %2 gives them full control of this computer. An administrator has to approve it."), [who, list(groups)])
+    : Words.t("quickInstall.addingThis", "Adding this account to %1 gives them full control of this computer. An administrator has to approve it.").replace("%1", list(groups))
 }
 
 // The groups that amount to root which installing these apps in the window
@@ -410,29 +416,30 @@ function fullControlGroups(apps, ids, held) {
 function aboutRows(info) {
   if (!info || typeof info !== "object") return []
   var out = []
-  if (info.version) out.push({ label: "Version", value: String(info.version), link: "" })
+  if (info.version) out.push({ label: Words.t("quickInstall.version", "Version"), value: String(info.version), link: "" })
   var licences = String(info.licence || "").split(/\s{2,}/).filter(function(l) { return l.trim() !== "" })
-  if (licences.length > 3) out.push({ label: "Licence", value: licences.slice(0, 3).join(", ") + " and " + (licences.length - 3) + " more", link: "" })
-  else if (licences.length > 0) out.push({ label: "Licence", value: licences.join(", "), link: "" })
+  if (licences.length > 3) out.push({ label: Words.t("quickInstall.licence", "Licence"),
+    value: Words.fill(Words.tn("quickInstall.andMore", licences.length - 3, "%1 and %2 more", "%1 and %2 more"), [licences.slice(0, 3).join(", "), licences.length - 3]), link: "" })
+  else if (licences.length > 0) out.push({ label: Words.t("quickInstall.licence", "Licence"), value: licences.join(", "), link: "" })
   var site = String(info.website || "")
-  if (/^https?:\/\//.test(site)) out.push({ label: "Website", value: site.replace(/^https?:\/\//, "").replace(/\/$/, ""), link: site })
+  if (/^https?:\/\//.test(site)) out.push({ label: Words.t("quickInstall.website", "Website"), value: site.replace(/^https?:\/\//, "").replace(/\/$/, ""), link: site })
   return out
 }
 
 function sizeText(info, aur, multilibPending) {
   if (!info) return ""
   var parts = []
-  if (info.download) parts.push(info.download + " download")
-  if (info.installed) parts.push(info.installed + " installed")
+  if (info.download) parts.push(Words.t("quickInstall.download", "%1 download").replace("%1", info.download))
+  if (info.installed) parts.push(Words.t("quickInstall.installedSize", "%1 installed").replace("%1", info.installed))
   // An app that needs Arch's 32-bit repository, while that is off: pacman
   // can't say yet what the install comes to.
-  var later = "counted once Arch's 32-bit repository is on, which installing turns on"
-  if (parts.length === 0) return multilibPending ? capitalized(later) + "." : ""
+  if (parts.length === 0) return multilibPending ? Words.t("quickInstall.countedLater", "Counted once Arch's 32-bit repository is on, which installing turns on.") : ""
   if (info.alone)
-    return parts.join(", ") + " for " + info.alone + " alone" + (multilibPending ? "; the 32-bit packages it needs are " + later : "")
-  if (info.count > 1) parts.push(info.count + " packages with what it needs")
+    return Words.fill(multilibPending ? Words.t("quickInstall.aloneLater", "%1 for %2 alone; the 32-bit packages it needs are counted once Arch's 32-bit repository is on, which installing turns on")
+      : Words.t("quickInstall.alone", "%1 for %2 alone"), [parts.join(", "), info.alone])
+  if (info.count > 1) parts.push(Words.fill(Words.tn("quickInstall.packagesNeeded", info.count, "%1 package with what it needs", "%1 packages with what it needs"), [info.count]))
   var text = parts.join(", ")
-  if (aur) text += " from the repositories; the AUR build comes on top"
+  if (aur) text = Words.t("quickInstall.aurOnTop", "%1 from the repositories; the AUR build comes on top").replace("%1", text)
   return text
 }
 
@@ -481,11 +488,12 @@ function namesText(names) {
   var n = (names || []).length
   if (n === 0) return ""
   if (n === 1) return names[0]
-  return names.slice(0, n - 1).join(", ") + " and " + names[n - 1]
+  return list(names)
 }
 
-function plural(n, one, many) {
-  return n + " " + (n === 1 ? one : many)
+// "1 app", "12 apps".
+function appsText(n) {
+  return Words.fill(Words.tn("quickInstall.apps", n, "%1 app", "%1 apps"), [n])
 }
 
 // One app's line in the list while it installs or after (D-109).
@@ -493,30 +501,39 @@ function progressText(p, verb) {
   // "Set up for me" (D-204). A new group applies from the next sign-in.
   if (verb === "setup") {
     switch (p.state) {
-      case "queued": return "Waiting…"
-      case "working": return "Setting up…"
-      case "done": return p.reason === "signin" ? "Set up for you. Sign out and back in to use it." : "Set up for you"
-      case "cancelled": return "Not set up" + (p.reason ? ": " + p.reason : "")
-      case "failed": return "Failed: " + (p.reason || "see the log")
+      case "queued": return Words.t("quickInstall.waiting", "Waiting…")
+      case "working": return Words.t("quickInstall.settingUp", "Setting up…")
+      case "done": return p.reason === "signin" ? Words.t("quickInstall.setUpSignIn", "Set up for you. Sign out and back in to use it.") : Words.t("quickInstall.setUp", "Set up for you")
+      case "cancelled": return p.reason ? Words.t("quickInstall.notSetUpWhy", "Not set up: %1").replace("%1", p.reason) : Words.t("quickInstall.notSetUp", "Not set up")
+      case "failed": return failedText(p.reason)
     }
     return ""
   }
   switch (p.state) {
-    case "queued": return "Waiting…"
-    case "working": return verb === "remove" ? "Removing…" : "Installing…"
-    case "done": return verb === "remove" ? "Removed" : "Installed"
-    case "terminal": return "Continues in a terminal" + (verb === "remove" ? "" : ": it builds from the AUR or runs karchy's setup there")
+    case "queued": return Words.t("quickInstall.waiting", "Waiting…")
+    case "working": return verb === "remove" ? Words.t("quickInstall.removing", "Removing…") : Words.t("quickInstall.installing", "Installing…")
+    case "done": return verb === "remove" ? Words.t("quickInstall.removed", "Removed") : Words.t("quickInstall.installed", "Installed")
+    case "terminal": return verb === "remove" ? Words.t("quickInstall.inTerminal", "Continues in a terminal")
+      : Words.t("quickInstall.inTerminalWhy", "Continues in a terminal: it builds from the AUR or runs karchy's setup there")
     // Stopped by the person (the password prompt closed) or in the terminal,
     // which showed why: said plainly, not as an error.
-    case "cancelled": return (verb === "remove" ? "Not removed" : "Not installed") + (p.reason ? ": " + p.reason : "")
+    case "cancelled":
+      if (verb === "remove") return p.reason ? Words.t("quickInstall.notRemovedWhy", "Not removed: %1").replace("%1", p.reason) : Words.t("quickInstall.notRemoved", "Not removed")
+      return p.reason ? Words.t("quickInstall.notInstalledWhy", "Not installed: %1").replace("%1", p.reason) : Words.t("quickInstall.notInstalled", "Not installed")
     // karchy-quick-install found the computer offline before the password.
-    case "failed": return p.reason === "offline" ? "Not installed: this computer is offline" : "Failed: " + (p.reason || "see the log")
+    case "failed": return p.reason === "offline" ? Words.t("quickInstall.notInstalledOffline", "Not installed: this computer is offline") : failedText(p.reason)
   }
   return ""
 }
 
+function failedText(reason) {
+  return Words.t("quickInstall.failed", "Failed: %1").replace("%1", reason || Words.t("quickInstall.seeLog", "see the log"))
+}
+
 // Updates' words for an offline computer (karchy update's check_message).
-var OFFLINE = "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
+function offlineText() {
+  return Words.t("quickInstall.offline", "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again.")
+}
 
 // The last install or removal in a sentence, for the bar under the list:
 // `entries` are its apps as { name, state }. "Hyperfine installed.",
@@ -526,16 +543,26 @@ function runText(entries, verb) {
   for (var i = 0; i < entries.length; i++) if (n[entries[i].state] !== undefined) n[entries[i].state]++
   var total = n.done + n.failed + n.cancelled + n.terminal
   if (total === 0) return ""
-  var did = verb === "remove" ? "removed" : verb === "setup" ? "set up for you" : "installed"
-  if (n.cancelled === total) return "Nothing was changed."
-  if (entries.every(function(e) { return e.state === "failed" && e.reason === "offline" })) return OFFLINE
+  if (n.cancelled === total) return nothingChanged()
+  if (entries.every(function(e) { return e.state === "failed" && e.reason === "offline" })) return offlineText()
   var one = entries.length === 1 ? entries[0].name : ""
+  var who = function(count) { return one || count }
   var parts = []
-  if (n.done > 0) parts.push((one || n.done) + " " + did)
-  if (n.failed > 0) parts.push((one || n.failed) + " failed")
-  if (n.terminal > 0) parts.push((one || n.terminal) + (one || n.terminal === 1 ? " continues" : " continue") + " in a terminal")
-  if (n.cancelled > 0) parts.push(n.cancelled + " not " + did)
-  return capitalized(list(parts)) + "." + (n.failed > 0 ? " The log has every step." : "")
+  if (n.done > 0) parts.push(Words.fill(verb === "remove" ? Words.tn("quickInstall.runRemoved", one ? 1 : n.done, "%1 removed", "%1 removed")
+    : verb === "setup" ? Words.tn("quickInstall.runSetUp", one ? 1 : n.done, "%1 set up for you", "%1 set up for you")
+    : Words.tn("quickInstall.runInstalled", one ? 1 : n.done, "%1 installed", "%1 installed"), [who(n.done)]))
+  if (n.failed > 0) parts.push(Words.fill(Words.tn("quickInstall.runFailed", one ? 1 : n.failed, "%1 failed", "%1 failed"), [who(n.failed)]))
+  if (n.terminal > 0) parts.push(Words.fill(Words.tn("quickInstall.runTerminal", one ? 1 : n.terminal, "%1 continues in a terminal", "%1 continue in a terminal"), [who(n.terminal)]))
+  if (n.cancelled > 0) parts.push(Words.fill(verb === "remove" ? Words.tn("quickInstall.runNotRemoved", n.cancelled, "%1 not removed", "%1 not removed")
+    : verb === "setup" ? Words.tn("quickInstall.runNotSetUp", n.cancelled, "%1 not set up for you", "%1 not set up for you")
+    : Words.tn("quickInstall.runNotInstalled", n.cancelled, "%1 not installed", "%1 not installed"), [n.cancelled]))
+  var said = Words.t("quickInstall.sentence", "%1.").replace("%1", capitalized(list(parts)))
+  return n.failed > 0 ? Words.t("quickInstall.logHasSteps", "%1 The log has every step.").replace("%1", said) : said
+}
+
+// What runText says when nothing changed, which needs no notification.
+function nothingChanged() {
+  return Words.t("quickInstall.nothingChanged", "Nothing was changed.")
 }
 
 // The selection bar's words. While a run is on: what it does to which apps
@@ -544,14 +571,15 @@ function runText(entries, verb) {
 function selectionText(count, inTerminal, applying, verb, lastRun, names, awaitingPassword) {
   if (applying) {
     var n = (names || []).length
-    var what = n === 1 ? names[0] : n > 1 ? plural(n, "app", "apps") : ""
-    var doing = (verb === "remove" ? "Removing" : verb === "setup" ? "Setting up" : "Installing") + (what ? " " + what : "")
-      + (verb === "setup" ? " for you" : "") + "…"
-    return awaitingPassword ? doing + " The password prompt comes first." : doing
+    var what = n === 1 ? names[0] : n > 1 ? appsText(n) : ""
+    var doing = verb === "remove" ? (what ? Words.t("quickInstall.removingWhat", "Removing %1…").replace("%1", what) : Words.t("quickInstall.removing", "Removing…"))
+      : verb === "setup" ? (what ? Words.t("quickInstall.settingUpWhat", "Setting up %1 for you…").replace("%1", what) : Words.t("quickInstall.settingUpForYou", "Setting up for you…"))
+      : (what ? Words.t("quickInstall.installingWhat", "Installing %1…").replace("%1", what) : Words.t("quickInstall.installing", "Installing…"))
+    return awaitingPassword ? Words.t("quickInstall.passwordFirst", "%1 The password prompt comes first.").replace("%1", doing) : doing
   }
   if (count === 0) return lastRun || ""
-  var text = plural(count, "app", "apps") + " picked."
-  if (inTerminal > 0) text += " " + inTerminal + " " + (inTerminal === 1 ? "opens" : "open") + " in a terminal."
+  var text = Words.t("quickInstall.appsPicked", "%1 picked.").replace("%1", appsText(count))
+  if (inTerminal > 0) text = Words.fill(Words.tn("quickInstall.pickedTerminal", inTerminal, "%1 %2 opens in a terminal.", "%1 %2 open in a terminal."), [text, inTerminal])
   return text
 }
 

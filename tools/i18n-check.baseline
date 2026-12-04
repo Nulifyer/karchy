@@ -12,36 +12,6 @@
 1	addons/project-picker/ProjectPicker.qml	VS Code
 1	shell/plugins/files/Explorer.qml	Del
 2	shell/plugins/files/Explorer.qml	Shift+Del
-1	shell/plugins/quick-install/Window.qml	 apps
-1	shell/plugins/quick-install/Window.qml	 apps · 
-1	shell/plugins/quick-install/Window.qml	All results
-1	shell/plugins/quick-install/Window.qml	Clear
-2	shell/plugins/quick-install/Window.qml	Comes with karchy
-1	shell/plugins/quick-install/Window.qml	Continue
-1	shell/plugins/quick-install/Window.qml	For you
-1	shell/plugins/quick-install/Window.qml	Install 
-1	shell/plugins/quick-install/Window.qml	Install package…
-1	shell/plugins/quick-install/Window.qml	Installed
-1	shell/plugins/quick-install/Window.qml	No app matches “
-1	shell/plugins/quick-install/Window.qml	Note
-1	shell/plugins/quick-install/Window.qml	Open
-1	shell/plugins/quick-install/Window.qml	Packages
-3	shell/plugins/quick-install/Window.qml	Quick install
-1	shell/plugins/quick-install/Window.qml	Remove
-1	shell/plugins/quick-install/Window.qml	Remove 
-1	shell/plugins/quick-install/Window.qml	Remove…
-1	shell/plugins/quick-install/Window.qml	Results in 
-1	shell/plugins/quick-install/Window.qml	Review
-1	shell/plugins/quick-install/Window.qml	Search 
-1	shell/plugins/quick-install/Window.qml	Setup
-1	shell/plugins/quick-install/Window.qml	Show
-1	shell/plugins/quick-install/Window.qml	Show log
-1	shell/plugins/quick-install/Window.qml	Size
-1	shell/plugins/quick-install/Window.qml	Terminal
-1	shell/plugins/quick-install/Window.qml	The Quick install list couldn't be read
-1	shell/plugins/quick-install/Window.qml	What is installed couldn't be read.
-1	shell/plugins/quick-install/Window.qml	Yes
-1	shell/plugins/quick-install/Window.qml	Yes; it can't be removed: 
 1	shell/plugins/updates/Window.qml	Arch news since your last update
 1	shell/plugins/updates/Window.qml	Check for firmware updates…
 1	shell/plugins/updates/Window.qml	Check for updates again (F5)

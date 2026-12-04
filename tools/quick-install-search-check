@@ -12,7 +12,8 @@ const fs = require("node:fs")
 const path = require("node:path")
 const root = path.join(__dirname, "..")
 const Search = require(path.join(root, "shell", "plugins", "quick-install", "Search.js"))
-const Model = require(path.join(root, "shell", "plugins", "quick-install", "Model.js"))
+// Model.js imports Words.js as QML does: the loader resolves that (English here).
+const Model = require(path.join(root, "tests", "lib", "qml-js.js")).load(path.join(root, "shell", "plugins", "quick-install", "Model.js"))
 const catalog = JSON.parse(fs.readFileSync(path.join(root, "default", "karchy", "quick-install.json"), "utf8"))
 const apps = catalog.apps
 

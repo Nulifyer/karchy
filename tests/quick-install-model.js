@@ -1,6 +1,6 @@
 // Quick install's bar under the list while a run is on. Usage: bun tests/quick-install-model.js "$PWD"
 const assert = require("assert")
-const M = require(process.argv[2] + "/shell/plugins/quick-install/Model.js")
+const M = require("./lib/qml-js.js").load(process.argv[2] + "/shell/plugins/quick-install/Model.js")
 const eq = (a, b) => assert.deepStrictEqual(a, b)
 
 // Before the password: the prompt comes first. After it: what runs, by name.

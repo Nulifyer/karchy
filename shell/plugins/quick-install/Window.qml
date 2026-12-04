@@ -193,8 +193,9 @@ Item {
   readonly property var current: currentIndex >= 0 ? results[currentIndex].app : null
   readonly property int installedCount: Object.keys(installed).length
   // Under the window's name, in the sidebar and at the top of its pane.
-  readonly property string countsText: root.apps.length + " apps · "
-    + (root.statusFailed ? "installed apps unknown" : root.statusLoaded ? root.installedCount + " installed" : "reading…")
+  readonly property string countsText: Commons.I18n.tn("quickInstall.appsCount", root.apps.length).arg(Commons.I18n.formatNumber(root.apps.length)) + " · "
+    + (root.statusFailed ? Commons.I18n.t("quickInstall.installedUnknown") : root.statusLoaded
+      ? Commons.I18n.tn("quickInstall.installedCount", root.installedCount).arg(Commons.I18n.formatNumber(root.installedCount)) : Commons.I18n.t("quickInstall.readingLower"))
 
   // The window is too narrow for the categories beside the list.
   readonly property bool narrow: window.width < Style.spacing.windowNarrow
@@ -300,7 +301,7 @@ Item {
       if (p.state !== "terminal") continue
       var there = root.installed[id] !== undefined
       if (there === (p.verb === "install")) next[id] = { state: "done", reason: "", verb: p.verb }
-      else if (terminalEnded) next[id] = { state: "cancelled", reason: "the terminal showed why", verb: p.verb }
+      else if (terminalEnded) next[id] = { state: "cancelled", reason: Commons.I18n.t("quickInstall.terminalShowedWhy"), verb: p.verb }
       else continue
       changed = true
     }
@@ -564,7 +565,7 @@ Item {
         var next = Object.assign({}, root.progress), changed = false
         for (var id in next) {
           if (next[id].state === "queued" || next[id].state === "working") {
-            next[id] = { state: "failed", reason: "It stopped before this app; see the log", verb: next[id].verb }
+            next[id] = { state: "failed", reason: Commons.I18n.t("quickInstall.stoppedBefore"), verb: next[id].verb }
             changed = true
           }
         }
@@ -573,9 +574,9 @@ Item {
         // with the way back to the window. A closed password prompt changed
         // nothing and needs no word.
         var said = root.lastRunText
-        if (!root.opened && said !== "" && said !== "Nothing was changed.")
-          Quickshell.execDetached(["karchy-notification-send", "-g", "quick-install", "Quick install", said,
-            "--action", "Open Quick install", "karchy-quick-install", "window"])
+        if (!root.opened && said !== "" && said !== Model.nothingChanged())
+          Quickshell.execDetached(["karchy-notification-send", "-g", "quick-install", Commons.I18n.t("quickInstall.title"), said,
+            "--action", Commons.I18n.t("vms.openQuickInstall"), "karchy-quick-install", "window"])
         root.refresh()
         applyProc.destroy()
       }
@@ -624,7 +625,7 @@ Item {
 
   // The shell brings the window to the front by this title when it is asked
   // for while open (shell.qml, summon), and Hyprland's rules match it.
-  readonly property string windowTitle: "Quick install"
+  readonly property string windowTitle: "Quick install" // i18n: ignore (Hyprland's rules match it)
 
   // On a floating workspace the window opens at its own size (D-175).
   OwnSize {
@@ -743,7 +744,7 @@ Item {
             Layout.minimumHeight: searchField.implicitHeight
             spacing: Style.spacing.xxs
             Text {
-              text: "Quick install"
+              text: Commons.I18n.t("quickInstall.title")
               color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.title
@@ -752,7 +753,7 @@ Item {
             Text {
               Layout.fillWidth: true
               visible: root.statusFailed
-              text: "What is installed couldn't be read."
+              text: Commons.I18n.t("quickInstall.statusUnread")
               color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
@@ -767,7 +768,7 @@ Item {
             Layout.fillHeight: true
             activeFocusOnTab: true
             Accessible.role: Accessible.List
-            Accessible.name: "Categories"
+            Accessible.name: Commons.I18n.t("quickInstall.categories")
 
             Keys.onPressed: function(event) {
               if (event.key === Qt.Key_Down || event.text === "j") { root.stepCategory(1); event.accepted = true }
@@ -883,11 +884,11 @@ Item {
         id: switcher
         visible: root.narrow
         Layout.fillWidth: true
-        title: "Quick install"
+        title: Commons.I18n.t("quickInstall.title")
         status: root.countsText
         value: root.part
         // The sidebar says this under the window's name.
-        note: root.statusFailed ? "What is installed couldn't be read." : ""
+        note: root.statusFailed ? Commons.I18n.t("quickInstall.statusUnread") : ""
         options: root.categoryRows.map(function(row, i) {
           return {
             value: row.id,
@@ -929,7 +930,7 @@ Item {
           TextField {
             id: searchField
             Layout.fillWidth: true
-            placeholderText: "Search " + root.apps.length + " apps"
+            placeholderText: Commons.I18n.tn("quickInstall.searchApps", root.apps.length).arg(Commons.I18n.formatNumber(root.apps.length))
             onTextChanged: {
               if (root.query.trim() === "" && text.trim() !== "") root.searchIn = "all"
               root.query = text
@@ -964,11 +965,11 @@ Item {
         PanelSectionHeader {
           Layout.fillWidth: true
           Layout.topMargin: Style.spacing.sm
-          text: (root.searching ? (root.searchIn === "all" ? "All results" : "Results in " + Model.categoryName(root.catalog, root.searchIn))
+          text: (root.searching ? (root.searchIn === "all" ? Commons.I18n.t("quickInstall.allResults") : Commons.I18n.t("quickInstall.resultsIn").arg(Model.categoryName(root.catalog, root.searchIn)))
             : Model.categoryName(root.catalog, root.category))
-            + " · " + (root.searching ? root.results.length
-              : root.category === "popular" ? Model.plural(root.results.filter(function(r) { return !r.app.link }).length, "app", "apps")
-              : root.results.length)
+            + " · " + (root.searching ? Commons.I18n.formatNumber(root.results.length)
+              : root.category === "popular" ? Model.appsText(root.results.filter(function(r) { return !r.app.link }).length)
+              : Commons.I18n.formatNumber(root.results.length))
         }
 
         ListView {
@@ -1055,8 +1056,8 @@ Item {
             width: parent.width
             centered: true
             iconName: "quick-install"
-            title: "The Quick install list couldn't be read"
-            body: "It should be at " + catalogFile.path + ". Updating karchy puts it back."
+            title: Commons.I18n.t("quickInstall.listUnread")
+            body: Commons.I18n.t("quickInstall.listShouldBe").arg(catalogFile.path)
           }
 
           EmptyState {
@@ -1068,13 +1069,13 @@ Item {
             // read, and stays so when that couldn't be.
             busy: !root.searching && root.category === "installed" && !root.statusLoaded
             iconName: root.searching ? "quick-install" : Model.categoryIcon(root.category)
-            title: root.searching ? "No app matches “" + root.query.trim() + "”"
-              : root.category === "installed" ? (!root.statusLoaded ? "Reading what's installed"
-                : root.statusFailed ? "What is installed couldn't be read" : "Nothing from this list is installed yet")
-              : "This category is empty"
-            body: root.searching ? (root.searchIn !== "all" ? "Other parts of the list may have it: choose All."
-              : "Any other package can be installed from the repositories or the AUR.") : ""
-            actionText: root.searching && root.searchIn === "all" ? "Install package…" : ""
+            title: root.searching ? Commons.I18n.t("quickInstall.noMatch").arg(root.query.trim())
+              : root.category === "installed" ? (!root.statusLoaded ? Commons.I18n.t("quickInstall.readingInstalled")
+                : root.statusFailed ? Commons.I18n.t("quickInstall.statusUnreadTitle") : Commons.I18n.t("quickInstall.noneInstalled"))
+              : Commons.I18n.t("quickInstall.categoryEmpty")
+            body: root.searching ? (root.searchIn !== "all" ? Commons.I18n.t("quickInstall.chooseAll")
+              : Commons.I18n.t("quickInstall.anyPackage")) : ""
+            actionText: root.searching && root.searchIn === "all" ? Commons.I18n.t("quickInstall.installPackage") : ""
             onAction: Quickshell.execDetached(["xdg-terminal-exec", "--app-id=org.karchy.terminal", "karchy-pkg-install", root.query.trim()])
           }
         }
@@ -1131,7 +1132,7 @@ Item {
                 visible: root.logPath !== ""
                 focusable: true
                 bordered: true
-                text: "Show log"
+                text: Commons.I18n.t("quickInstall.showLog")
                 Keys.onTabPressed: function(event) { root.tabFromBar(logButton, event) }
                 Keys.onBacktabPressed: function(event) { root.tabFromBar(logButton, event) }
                 onClicked: root.showLog()
@@ -1141,7 +1142,7 @@ Item {
                 visible: root.selectedApps.length > 0 && root.category !== "picked"
                 focusable: true
                 bordered: true
-                text: "Review"
+                text: Commons.I18n.t("quickInstall.review")
                 Keys.onTabPressed: function(event) { root.tabFromBar(reviewButton, event) }
                 Keys.onBacktabPressed: function(event) { root.tabFromBar(reviewButton, event) }
                 onClicked: root.setCategory("picked")
@@ -1152,7 +1153,7 @@ Item {
                 enabled: !root.applying
                 focusable: true
                 bordered: true
-                text: "Clear"
+                text: Commons.I18n.t("vms.clear")
                 Keys.onTabPressed: function(event) { root.tabFromBar(clearButton, event) }
                 Keys.onBacktabPressed: function(event) { root.tabFromBar(clearButton, event) }
                 onClicked: root.clearSelected()
@@ -1164,7 +1165,7 @@ Item {
                 focusable: true
                 bordered: true
                 variant: "destructive"
-                text: "Remove " + root.selectedToRemove.length
+                text: Commons.I18n.t("quickInstall.removeCount").arg(Commons.I18n.formatNumber(root.selectedToRemove.length))
                 Keys.onTabPressed: function(event) { root.tabFromBar(removePickedButton, event) }
                 Keys.onBacktabPressed: function(event) { root.tabFromBar(removePickedButton, event) }
                 onClicked: root.askRemoveSelected()
@@ -1179,7 +1180,7 @@ Item {
                 busy: root.applyingPicked
                 bordered: true
                 variant: "primary"
-                text: "Install " + Model.plural(root.pickedToInstall, "app", "apps")
+                text: Commons.I18n.t("quickInstall.installApps").arg(Model.appsText(root.pickedToInstall))
                 Keys.onTabPressed: function(event) { root.tabFromBar(installPickedButton, event) }
                 Keys.onBacktabPressed: function(event) { root.tabFromBar(installPickedButton, event) }
                 onClicked: root.installSelected()
@@ -1204,11 +1205,9 @@ Item {
       defaultIndex: 0
       message: warning ? warning.text
         : root.pendingRemove
-        ? "Remove " + Model.namesText(root.pendingRemove.names) + (root.pendingRemove.names.length === 1
-            ? "? What it saved in your home folder is kept. You can install it again later."
-            : "? What they saved in your home folder is kept. You can install them again later.")
+        ? Commons.I18n.tn("quickInstall.removeAsk", root.pendingRemove.names.length).arg(Model.namesText(root.pendingRemove.names))
         : ""
-      confirmText: warning ? "Continue" : "Remove"
+      confirmText: warning ? Commons.I18n.t("quickInstall.continue") : Commons.I18n.t("containers.remove")
       onCanceled: {
         root.pendingRemove = null
         root.pendingSetup = null
@@ -1384,7 +1383,7 @@ Item {
               Tag {
                 id: terminalTag
                 visible: row.app.kind === "terminal"
-                text: "Terminal"
+                text: Commons.I18n.t("quickInstall.terminal")
               }
               Tag {
                 id: aurTag
@@ -1448,7 +1447,7 @@ Item {
           Text {
             // Beside an Open button in a narrow window, the check says it.
             visible: !(root.narrow && (row.hasWindow || row.needsSetup))
-            text: "Installed"
+            text: Commons.I18n.t("quickInstall.installed")
             color: Commons.Color.status.success
             font.family: Style.font.family
             font.pixelSize: Style.font.body
@@ -1467,8 +1466,8 @@ Item {
           // With apps picked, the bar's Install N apps is the main action.
           variant: row.current && root.selectedToInstall.length === 0 ? "primary" : "neutral"
           busy: row.running
-          text: row.isLink ? (row.app.link === "builtin" ? (row.app.openLabel || "Open") : "Show")
-            : row.needsSetup ? "Set up for me" : row.installedHere ? "Open" : "Install"
+          text: row.isLink ? (row.app.link === "builtin" ? (row.app.openLabel || Commons.I18n.t("common.open")) : Commons.I18n.t("quickInstall.show"))
+            : row.needsSetup ? Commons.I18n.t("quickInstall.setUpForMe") : row.installedHere ? Commons.I18n.t("common.open") : Commons.I18n.t("quickInstall.install")
           tooltipText: ""
           enabled: row.isLink || (row.installedHere && !row.needsSetup) || !row.otherRunning
           Keys.onTabPressed: function(event) { row.tabFrom(actionButton, event) }
@@ -1562,20 +1561,20 @@ Item {
     // What full control means is said where it is still to come: here before
     // the install, and in "For you" for an installed app.
     readonly property var setup: Model.setupLines(app, root.multilibOn, installedHere ? [] : root.heldGroups)
-    readonly property string size: info === "loading" ? "Reading…"
+    readonly property string size: info === "loading" ? Commons.I18n.t("files.reading")
       : Model.sizeText(info, app.source === "aur", !!app.multilib && !root.multilibOn)
     readonly property var rows: {
-      var out = [{ label: "Packages", value: Model.installsText(app, info) }]
-      if (!app.feature && size !== "") out.push({ label: "Size", value: size })
+      var out = [{ label: Commons.I18n.t("quickInstall.packages"), value: Model.installsText(app, info) }]
+      if (!app.feature && size !== "") out.push({ label: Commons.I18n.t("files.colSize"), value: size })
       if (!app.feature) out = out.concat(Model.aboutRows(info))
-      if (setup.length > 0) out.push({ label: "Setup", value: setup.join(" ") })
+      if (setup.length > 0) out.push({ label: Commons.I18n.t("quickInstall.setup"), value: setup.join(" ") })
       var access = Model.accessText(app, need)
-      if (access !== "") out.push({ label: "For you", value: access })
-      if (app.setup && app.setup.note) out.push({ label: "Note", value: app.setup.note })
+      if (access !== "") out.push({ label: Commons.I18n.t("quickInstall.forYou"), value: access })
+      if (app.setup && app.setup.note) out.push({ label: Commons.I18n.t("quickInstall.note"), value: app.setup.note })
       // The apps karchy ships (D-71): removable like any other, except the
       // few karchy itself needs.
-      if (app.required) out.push({ label: "Comes with karchy", value: "Yes; it can't be removed: " + app.required + "." })
-      else if (app.default) out.push({ label: "Comes with karchy", value: "Yes" })
+      if (app.required) out.push({ label: Commons.I18n.t("quickInstall.comesWith"), value: Commons.I18n.t("quickInstall.requiredBy").arg(app.required) })
+      else if (app.default) out.push({ label: Commons.I18n.t("quickInstall.comesWith"), value: Commons.I18n.t("quickInstall.yes") })
       return out
     }
 
@@ -1621,7 +1620,7 @@ Item {
       focusable: true
       variant: "destructive"
       bordered: true
-      text: "Remove…"
+      text: Commons.I18n.t("containers.removeMore")
       enabled: detailsView.removeEnabled
       Keys.onTabPressed: function(event) { detailsView.tabOut(removeButton, event) }
       Keys.onBacktabPressed: function(event) { detailsView.tabOut(removeButton, event) }
