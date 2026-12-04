@@ -1,0 +1,37 @@
+#!/bin/bash
+
+# karchy:summary=Sync the Karchy theme to the Fcitx candidate window
+# karchy:hidden=true
+
+# Chinese, Japanese and Korean typing (karchy-input-cjk, D-344) draws its
+# candidate window in the current theme's colours: the theme's
+# fcitx5-theme.conf, linked into ~/.local/share/fcitx5/themes/karchy, the
+# theme karchy's /etc/xdg/fcitx5/conf/classicui.conf names. Each theme change
+# runs this, and so does fcitx5's start (karchy-input-method prepare). Once
+# fcitx5 is gone it takes the link away.
+
+THEMES=${XDG_DATA_HOME:-$HOME/.local/share}/fcitx5/themes
+THEME_SOURCE=$HOME/.local/state/karchy/current/theme/fcitx5-theme.conf
+PACKAGED_THEME=/usr/share/fcitx5/themes/default
+dir=$THEMES/karchy
+
+if ! command -v fcitx5 >/dev/null 2>&1; then
+  [[ -d $dir ]] || exit 0
+  rm -f "$dir/theme.conf" "$dir"/*.svg
+  rmdir "$dir" "$THEMES" "${THEMES%/themes}" 2>/dev/null
+  exit 0
+fi
+
+mkdir -p "$dir"
+# The theme's file is written anew at each theme change, so the link follows.
+ln -sfn "$THEME_SOURCE" "$dir/theme.conf"
+# Image= entries resolve beside theme.conf: fcitx5's own glyphs are neutral
+# grey and suit every palette.
+for glyph in "$PACKAGED_THEME"/*.svg; do
+  [[ -e $glyph ]] && ln -sfn "$glyph" "$dir/${glyph##*/}"
+done
+
+# classicui reads its theme only when its config loads. Never start fcitx5
+# just to tell it.
+busctl --user --auto-start=no call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 \
+  ReloadAddonConfig s classicui >/dev/null 2>&1 || true

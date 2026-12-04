@@ -23,6 +23,9 @@ ColumnLayout {
   property var values: ({})
   property var saved: ({})
   property bool touchpad: false
+  // Chinese, Japanese and Korean typing is installed (D-344): fcitx5's own
+  // window chooses the input methods.
+  property bool inputMethods: false
   // The keyboard layouts in order: { id, name, short, latin }.
   property var layouts: []
   // Every layout xkeyboard-config knows, for Add: { id, name, short }.
@@ -79,6 +82,7 @@ ColumnLayout {
       root.values = status.values || {}
       root.saved = status.saved || {}
       root.touchpad = status.touchpad === true
+      root.inputMethods = status.inputMethods === true
       root.layouts = status.layouts || []
       // Hyprland has what was handed over: the sliders show its values again.
       if (Object.keys(root.pending).length === 0 && !applySoon.running) root.chosen = ({})
@@ -347,6 +351,27 @@ ColumnLayout {
           { value: "none", label: "None" }
         ]
         onChanged: function(value) { root.set("switchKey", value) }
+      }
+
+      RowLayout {
+        visible: root.inputMethods
+        Layout.preferredWidth: Style.spacing.formLabelWidth
+        Layout.maximumWidth: root.wide ? Style.spacing.formLabelWidth : -1
+        spacing: Style.spacing.sm
+        SettingsLabel { Layout.preferredWidth: implicitWidth; text: Commons.I18n.t("input.inputMethods") }
+        InfoTip {
+          Layout.alignment: Qt.AlignVCenter
+          subject: Commons.I18n.t("input.inputMethods")
+          text: Commons.I18n.t("input.inputMethodsTip")
+        }
+        Item { Layout.fillWidth: true }
+      }
+      Button {
+        visible: root.inputMethods
+        focusable: true
+        bordered: true
+        text: Commons.I18n.t("input.inputMethodSettings")
+        onClicked: Quickshell.execDetached(["fcitx5-config-qt"])
       }
 
       SettingsLabel { text: "Compose key" }

@@ -1,0 +1,6 @@
+# Chinese, Japanese and Korean typing (karchy-input-cjk, D-344), read by uwsm
+# at sign-in. Qt apps reach fcitx5 through its Qt module, X11 apps through
+# XIM. GTK apps use Wayland's text-input protocol, so GTK_IM_MODULE stays
+# unset.
+export QT_IM_MODULE=fcitx
+export XMODIFIERS=@im=fcitx

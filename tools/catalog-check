@@ -137,7 +137,7 @@ def closure(roots, meta):
 # features Quick install adds (D-67), whose dependencies other entries may
 # install and remove on their own, and the user's own tools karchy packages
 # (D-155).
-OPT_IN = {'karchy-project-picker', 'karchy-containers-app', 'karchy-podman', 'karchy-printing', 'guget', 'sqlgo'}
+OPT_IN = {'karchy-project-picker', 'karchy-containers-app', 'karchy-podman', 'karchy-printing', 'karchy-input-cjk', 'guget', 'sqlgo'}
 
 
 def target(app):

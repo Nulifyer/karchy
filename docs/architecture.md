@@ -46,6 +46,7 @@ The PKGBUILDs live in `packaging/pkgbuilds/`, next to the code they package, so 
 | `karchy-podman` | optional (Quick install › System › Podman): rootless Podman with `podman-docker` and `docker-compose`, Podman's user socket enabled for all, DOCKER_HOST, compose and docker-notice settings; replaces `karchy-containers` (D-164) | `packaging/pkgbuilds/karchy-podman` |
 | `karchy-containers-app` | karchy's own app (Quick install › karchy › Containers): the Containers window's launcher entry and its skill; no container engine; replaces `karchy-containers` (D-164) | `packaging/pkgbuilds/karchy-containers-app` |
 | `karchy-printing` | optional (Quick install): cups-browsed user and sandbox drop-in, ipp-usb | `packaging/pkgbuilds/karchy-printing` |
+| `karchy-input-cjk` | optional (Quick install › Fonts): fcitx5 with Pinyin, Mozc, Hangul and Chewing and Noto CJK; fcitx5's defaults, the session's input-method variables and an autostart drop-in (D-344) | `packaging/pkgbuilds/karchy-input-cjk` |
 | `karchy-lang-<code>` | optional: one display language's catalogs; `karchy` itself carries English only (D-343) | `default/i18n/<code>/`, `packaging/pkgbuilds/karchy-lang` |
 
 | `karchy-project-picker` | add-on (Quick install): the project picker overlay and its Ctrl+Alt+P binding | `addons/project-picker` |

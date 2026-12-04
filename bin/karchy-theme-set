@@ -482,6 +482,7 @@ other_theme_commands=(
   karchy-theme-set-obsidian
   karchy-theme-set-vesktop
   karchy-theme-set-keyboard
+  karchy-theme-set-fcitx5
 )
 
 theme_still_current() {

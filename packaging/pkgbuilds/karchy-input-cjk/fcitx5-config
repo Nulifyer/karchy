@@ -1,0 +1,23 @@
+# fcitx5's settings on karchy (karchy-input-cjk, D-344). fcitx5 reads this
+# file while ~/.config/fcitx5/config doesn't exist; a change in Input Method
+# Settings writes that one, which then replaces this.
+[Hotkey]
+EnumerateSkipFirst=False
+
+# The Zenkaku/Hankaku and Hangul keys of Japanese and Korean keyboards turn
+# the input method on and off. Ctrl+Space stays the apps' own.
+[Hotkey/TriggerKeys]
+0=Zenkaku_Hankaku
+1=Hangul
+
+# Alt+` goes to the next input method in the list, the keyboard layout
+# included (Pinyin, Mozc, Hangul, then the keyboard again), as Windows'
+# Win+Space goes through its input methods; with one left in the list it
+# turns that one on and off, as on Windows' Japanese IME.
+[Hotkey/EnumerateForwardKeys]
+0=Alt+grave
+
+# fcitx5's group keys are Super+Space, karchy's menu.
+[Hotkey/EnumerateGroupForwardKeys]
+
+[Hotkey/EnumerateGroupBackwardKeys]

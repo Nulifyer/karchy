@@ -325,5 +325,14 @@ printf 'XKBLAYOUT=gr\n' >"$layouts_file"
 check "reset all keeps the layouts" bash -c "'$input' reset all >/dev/null && test \"\$('$input' status | jq -r '[.layouts[].id] | join(\" \")')\" = 'us gr'"
 check "and the switch key is Alt + Shift again" test "$(xkb)" = "us,gr|,|karchy:shift_caps_compose,karchy:alt_shift_toggle"
 
+# Chinese, Japanese and Korean typing (D-344): the page's Input methods row
+# shows with fcitx5's settings window, and a layout change reaches fcitx5.
+check "no input methods without fcitx5's settings window" bash -c "'$input' status | jq -e '.inputMethods == false'"
+printf '#!/bin/bash\n' >"$sandbox/bin/fcitx5-config-qt"
+printf '#!/bin/bash\necho "$*" >>"%s/input-method"\n' "$sandbox" >"$sandbox/bin/karchy-input-method"
+chmod +x "$sandbox/bin/fcitx5-config-qt" "$sandbox/bin/karchy-input-method"
+check "with it, the row shows" bash -c "'$input' status | jq -e '.inputMethods == true'"
+check "a layout change tells fcitx5" bash -c "'$input' layout add de >/dev/null && grep -qx layout '$sandbox/input-method'"
+
 ((failed)) && exit 1
 echo "settings-input: ok"

@@ -13430,6 +13430,41 @@
       "popularity": 0.42
     },
     {
+      "id": "input-cjk",
+      "name": "Chinese, Japanese and Korean typing",
+      "category": "fonts",
+      "description": "Type Chinese, Japanese and Korean with Pinyin, Mozc and Hangul, switching with Alt+`, and read them with the Noto CJK fonts",
+      "kind": "system",
+      "icon": "fcitx",
+      "packages": [
+        "fcitx5",
+        "fcitx5-chinese-addons",
+        "fcitx5-mozc",
+        "fcitx5-hangul",
+        "fcitx5-chewing",
+        "noto-fonts-cjk"
+      ],
+      "source": "karchy",
+      "feature": "karchy-feature-input-cjk",
+      "keywords": [
+        "input method",
+        "ime",
+        "fcitx",
+        "chinese",
+        "japanese",
+        "korean",
+        "pinyin",
+        "zhuyin",
+        "mozc",
+        "kana",
+        "kanji",
+        "hangul",
+        "cjk",
+        "asian"
+      ],
+      "popularity": 2.3
+    },
+    {
       "id": "font-commit-mono",
       "name": "Commit Mono",
       "category": "fonts",
@@ -14032,28 +14067,6 @@
         "inkjet"
       ],
       "popularity": 2.2
-    },
-    {
-      "id": "fcitx5",
-      "name": "Fcitx5",
-      "category": "system",
-      "group": "devices",
-      "description": "Type Chinese, Japanese, Korean and other languages with an input method",
-      "kind": "system",
-      "icon": "fcitx",
-      "packages": [
-        "fcitx5"
-      ],
-      "source": "arch",
-      "keywords": [
-        "input method",
-        "ime",
-        "chinese",
-        "japanese",
-        "korean",
-        "pinyin"
-      ],
-      "popularity": 2.3
     },
     {
       "id": "fedora-media-writer",

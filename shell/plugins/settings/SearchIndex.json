@@ -46,6 +46,7 @@
 
   {"page": "input", "label": "Layouts", "words": ["keyboard layout", "keyboard language", "language", "add a keyboard", "input language", "qwerty", "azerty", "qwertz", "dvorak", "typing"]},
   {"page": "input", "label": "Switch layouts", "words": ["switch keyboard", "change language", "input switch", "alt shift", "layout hotkey", "language hotkey"]},
+  {"page": "input", "label": "Input methods", "when": "inputMethods", "words": ["ime", "input method", "chinese", "japanese", "korean", "pinyin", "mozc", "hangul", "fcitx", "kanji"]},
   {"page": "input", "label": "Compose key", "words": ["accents", "special characters", "dead keys"]},
   {"page": "input", "label": "Key repeat rate", "words": ["repeat", "repeat speed", "typing speed", "keyboard speed"]},
   {"page": "input", "label": "Delay before repeat", "words": ["repeat delay", "key delay"]},

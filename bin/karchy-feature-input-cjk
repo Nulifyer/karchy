@@ -1,0 +1,67 @@
+#!/bin/bash
+
+# karchy:summary=Add or remove Chinese, Japanese and Korean typing (Quick install › Fonts, D-344)
+# karchy:args=status | install | remove
+# karchy:hidden=true
+
+# install: the karchy-input-cjk package (D-344): fcitx5 with Pinyin, Mozc,
+# Hangul and Chewing, its GTK and Qt modules and settings window, the Noto
+# CJK fonts, and karchy's defaults for fcitx5 (Alt+` goes through them; the
+# candidate window in the theme's colours). fcitx5 starts at once and at
+# each sign-in; GTK and Qt 6 apps type with it at once, X11 apps opened from
+# now on. remove takes the package and what came with it away again and
+# stops fcitx5. Quick install runs install and remove in a floating
+# terminal, so pacman's progress and sudo's password prompt are visible.
+
+set -euo pipefail
+
+PACKAGE=karchy-input-cjk
+
+status() {
+  if pacman -Q "$PACKAGE" >/dev/null 2>&1; then
+    echo installed
+  else
+    echo available
+  fi
+}
+
+install_feature() {
+  echo "Adding Chinese, Japanese and Korean typing ($PACKAGE)."
+  if ! sudo pacman --color auto -S --needed --noconfirm "$PACKAGE"; then
+    # pacman said why; say what to do about the usual cause (the system is behind).
+    karchy-pkg-install-failed
+    echo "Chinese, Japanese and Korean typing wasn't added."
+    exit 1
+  fi
+  karchy-input-method start || echo "fcitx5 starts at your next sign-in."
+  karchy-notification-send -g language "$(karchy-i18n inputCjk.added)" "$(karchy-i18n inputCjk.howToSwitch)" || true
+  echo "Alt+\` goes to Pinyin, then Mozc, then Hangul, then back to your keyboard."
+  echo "If an app that was already open doesn't type them, close it and open it again."
+}
+
+remove_feature() {
+  echo "Removing Chinese, Japanese and Korean typing."
+  if pacman -Q "$PACKAGE" >/dev/null 2>&1; then
+    # -s takes what came with it that nothing else needs: fcitx5 and the
+    # fonts stay when installed by name, or when another package needs them
+    # (karchy's desktop needs the Noto CJK fonts). Check first that pacman
+    # can, so a refusal leaves typing as it was.
+    if ! pacman -Rs --print "$PACKAGE" >/dev/null 2>&1; then
+      echo "Another installed package needs Chinese, Japanese and Korean typing:"
+      pacman -Rs --print "$PACKAGE" 2>&1 | grep -i "required by\|breaks dependency" || true
+      echo "Remove that package first, then try again. Nothing was changed."
+      exit 1
+    fi
+    sudo pacman --color auto -Rns --noconfirm "$PACKAGE"
+  fi
+  karchy-input-method stop
+  karchy-notification-send -g language "$(karchy-i18n inputCjk.removed)" || true
+  echo "Done."
+}
+
+case "${1:-}" in
+  status) status ;;
+  install) install_feature ;;
+  remove) remove_feature ;;
+  *) sed -n 's/^# karchy:args=/Usage: karchy-feature-input-cjk /p' "$0" >&2; exit 1 ;;
+esac

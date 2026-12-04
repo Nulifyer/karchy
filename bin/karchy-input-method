@@ -1,0 +1,142 @@
+#!/bin/bash
+
+# karchy:summary=Start and stop Chinese, Japanese and Korean typing (fcitx5, Quick install › Fonts)
+# karchy:args=prepare | layout | start | stop
+# karchy:hidden=true
+
+# Chinese, Japanese and Korean typing is the karchy-input-cjk package
+# (D-344): fcitx5 with Pinyin, Mozc and Hangul, and karchy's defaults for it
+# in /etc/xdg/fcitx5. fcitx5 starts at sign-in from its own XDG autostart
+# entry, a user unit whose start runs `prepare` first (the package's
+# drop-in). Everything here runs as the person, never as root.
+#   prepare  Before fcitx5 starts: the input method list (~/.config/fcitx5/
+#            profile) starts with the first keyboard layout, then Pinyin,
+#            Mozc and Hangul when it is new; and the candidate window's
+#            theme (karchy-theme-set-fcitx5)
+#   layout   After the keyboard layouts changed (Settings › Input): a
+#            running fcitx5 starts again with the list's keyboard following
+#   start    Starts fcitx5 now and gives the apps opened from now on its
+#            modules (Quick install, after installing)
+#   stop     Stops fcitx5 and takes back what start and prepare added (Quick
+#            install, after removing). The list and what the engines
+#            learned stay in ~/.config/fcitx5 and ~/.local/share/fcitx5
+
+set -euo pipefail
+
+UNIT=app-org.fcitx.Fcitx5@autostart.service
+PROFILE=${XDG_CONFIG_HOME:-$HOME/.config}/fcitx5/profile
+
+installed() {
+  command -v fcitx5 >/dev/null 2>&1
+}
+
+# The first keyboard layout as fcitx5 names it: "us", "de-nodeadkeys". The
+# session's, as Hyprland loaded it (karchy puts a Latin one first), else
+# the person's list or the install's.
+first_layout() {
+  local layout="" variant="" file
+  if layout=$(hyprctl -j getoption input:kb_layout 2>/dev/null | jq -r '.str // empty' 2>/dev/null) && [[ -n $layout ]]; then
+    variant=$(hyprctl -j getoption input:kb_variant 2>/dev/null | jq -r '.str // empty' 2>/dev/null || true)
+  else
+    layout=""
+    for file in "${XDG_CONFIG_HOME:-$HOME/.config}/karchy/keyboard-layouts" /etc/vconsole.conf; do
+      [[ -r $file ]] || continue
+      layout=$(sed -n 's/^XKBLAYOUT=//p' "$file" | tr -d "\"'" | tail -n1)
+      variant=$(sed -n 's/^XKBVARIANT=//p' "$file" | tr -d "\"'" | tail -n1)
+      [[ -n $layout ]] && break
+    done
+  fi
+  layout=${layout%%,*} variant=${variant%%,*}
+  [[ $layout =~ ^[a-z0-9_]+$ ]] || layout=us
+  [[ $variant =~ ^[A-Za-z0-9_-]+$ ]] || variant=""
+  printf '%s%s' "$layout" "${variant:+-$variant}"
+}
+
+# A new list: the keyboard first, then Chinese, Japanese and Korean. Hangul
+# types on the US keys, as Korean keyboards are laid out.
+new_profile() {
+  local keyboard=$1 hangul=""
+  [[ $keyboard == us ]] || hangul=us
+  cat <<EOF
+[Groups/0]
+Name=Default
+Default Layout=$keyboard
+DefaultIM=pinyin
+
+[Groups/0/Items/0]
+Name=keyboard-$keyboard
+Layout=
+
+[Groups/0/Items/1]
+Name=pinyin
+Layout=
+
+[Groups/0/Items/2]
+Name=mozc
+Layout=
+
+[Groups/0/Items/3]
+Name=hangul
+Layout=$hangul
+
+[GroupOrder]
+0=Default
+EOF
+}
+
+# The list's first keyboard follows the first layout: fcitx5 types with its
+# own keyboard while it runs, so a stale one would change the layout. The
+# rest of the list is the person's.
+follow_layout() {
+  local keyboard=$1 tmp
+  tmp=$(mktemp "${PROFILE%/*}/.profile.XXXXXX")
+  awk -v keyboard="$keyboard" '
+    /^\[/ { group = ($0 == "[Groups/0]"); item = ($0 ~ /^\[Groups\/0\/Items\/[0-9]+\]$/) }
+    group && /^Default Layout=/ { print "Default Layout=" keyboard; next }
+    item && !done && /^Name=keyboard-/ { print "Name=keyboard-" keyboard; done = 1; next }
+    { print }
+  ' "$PROFILE" >"$tmp"
+  if cmp -s "$tmp" "$PROFILE"; then rm -f "$tmp"; else mv "$tmp" "$PROFILE"; fi
+}
+
+prepare() {
+  local keyboard
+  keyboard=$(first_layout)
+  mkdir -p "${PROFILE%/*}"
+  if [[ -s $PROFILE ]]; then
+    follow_layout "$keyboard"
+  else
+    new_profile "$keyboard" >"$PROFILE"
+  fi
+  karchy-theme-set-fcitx5
+}
+
+layout() {
+  installed || return 0
+  # fcitx5 saves its list when it stops; prepare runs before it starts.
+  if systemctl --user --quiet is-active "$UNIT" 2>/dev/null; then
+    systemctl --user restart "$UNIT"
+  fi
+}
+
+start() {
+  installed || { echo "fcitx5 isn't installed." >&2; exit 1; }
+  # The generator makes fcitx5's unit from its autostart entry.
+  systemctl --user daemon-reload
+  systemctl --user set-environment QT_IM_MODULE=fcitx XMODIFIERS=@im=fcitx
+  systemctl --user start "$UNIT"
+}
+
+stop() {
+  systemctl --user stop "$UNIT" 2>/dev/null || true
+  # One started another way (fcitx5 typed in a terminal).
+  pkill -u "$(id -u)" -x fcitx5 2>/dev/null || true
+  systemctl --user unset-environment QT_IM_MODULE XMODIFIERS 2>/dev/null || true
+  systemctl --user daemon-reload 2>/dev/null || true
+  karchy-theme-set-fcitx5
+}
+
+case "${1:-}" in
+  prepare | layout | start | stop) "$1" ;;
+  *) sed -n 's/^# karchy:args=/Usage: karchy-input-method /p' "$0" >&2; exit 1 ;;
+esac

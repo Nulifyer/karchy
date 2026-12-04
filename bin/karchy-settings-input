@@ -158,18 +158,21 @@ effective() {
 }
 
 status() {
-  local config setting values="{}" touchpad
+  local config setting values="{}" touchpad input_methods
   config=$(saved)
   for setting in "${!OPTION[@]}"; do
     [[ ${OPTION[$setting]} != -* ]] || continue
     values=$(jq -c --arg k "$setting" --argjson v "$(effective "$setting")" '.[$k] = $v' <<<"$values")
   done
   touchpad=$(hyprctl devices -j 2>/dev/null | jq '[.mice[]? | select(.name | test("touchpad|trackpad"; "i"))] | length > 0')
+  # fcitx5's settings window, with Chinese, Japanese and Korean typing (D-344).
+  input_methods=false
+  command -v fcitx5-config-qt >/dev/null 2>&1 && input_methods=true
   jq -n -c --argjson values "$values" --argjson saved "$(jq -c .settings <<<"$config")" --argjson touchpad "${touchpad:-false}" \
-    --argjson layouts "$(layouts_json)" \
+    --argjson layouts "$(layouts_json)" --argjson inputMethods "$input_methods" \
     '{values: ($values | .switchKey //= ($saved.switchKey // "alt-shift")
         | .touchpadSensitivity = ($saved.touchpadSensitivity // .sensitivity)),
-      saved: $saved, touchpad: $touchpad, layouts: $layouts}'
+      saved: $saved, touchpad: $touchpad, layouts: $layouts, inputMethods: $inputMethods}'
 }
 
 # ---- keyboard layouts
@@ -300,6 +303,8 @@ write_layouts() {
   chmod 644 "$tmp"
   mv "$tmp" "$LAYOUTS_FILE"
   hyprctl reload >/dev/null 2>&1 || true
+  # Chinese, Japanese and Korean typing types with the first layout too.
+  karchy-input-method layout >/dev/null 2>&1 || true
   publish_layouts
 }
 

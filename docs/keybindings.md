@@ -135,6 +135,10 @@ Window groups, panel keys, the tiling/floating workspace toggle (Settings › Ap
 
 Not a binding: with two keyboard layouts or more, `Left Alt` + `Left Shift`, let go without another key, goes to the next layout. It is an XKB option (karchy's `karchy:alt_shift_toggle` in `/etc/xkb`; `karchy:ctrl_shift_toggle`, `grp:alts_toggle` or none from Settings › Input › Switch layouts), so `Alt` + `Shift` + `Tab` and `Ctrl` + `Shift` + `Escape` keep working and switch nothing. Bindings fire in every layout: Hyprland reads them in the first, which always types Latin letters.
 
+## Input method switch
+
+Not a binding either: with Chinese, Japanese and Korean typing installed (Quick install › Fonts, D-344), `Alt` + `` ` `` goes to the next input method in the list, the keyboard layout included (Pinyin, Mozc, Hangul, then the keyboard again), as Windows' `Win` + `Space` goes through its input methods; with one input method left in the list it turns that one on and off, as on Windows' Japanese IME. The Zenkaku/Hankaku and Hangul keys of Japanese and Korean keyboards turn the input method on and off. They are fcitx5's own keys, set in `/etc/xdg/fcitx5/config` and changed in Settings › Input › Input Method Settings…; `Ctrl` + `Space` stays the apps', and so do `Ctrl` + `;` and `Ctrl` + `Alt` + `Shift` + `U`, which fcitx5's clipboard pop-up and character search take elsewhere (karchy's clipboard manager is `Super` + `V`).
+
 ## Layers and the editor
 
 Every binding belongs to a layer (D-134). They load in this order, and a later layer can take over what an earlier one bound:

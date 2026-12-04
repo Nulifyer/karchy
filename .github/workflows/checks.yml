@@ -219,6 +219,8 @@ jobs:
         run: tests/app-packages-rule.sh
       - name: Proton-CachyOS becomes Steam's default and lets go of it when removed
         run: python3 tests/steam-proton.py
+      - name: Chinese, Japanese and Korean typing follows the keyboard layout, switches on Alt+` and goes away whole (D-344)
+        run: tests/input-cjk.sh
 
   keyring:
     runs-on: ubuntu-latest

@@ -1,0 +1,39 @@
+# karchy-input-cjk: Chinese, Japanese and Korean typing (D-344), installed
+# from Quick install › Fonts. fcitx5 with Pinyin (and the other Chinese
+# engines of fcitx5-chinese-addons), Mozc, Hangul and Chewing, its GTK and
+# Qt modules, its settings window, and the Noto CJK fonts to read what is
+# typed. karchy's defaults for fcitx5 are in /etc/xdg/fcitx5, which fcitx5
+# reads while a person has no file of their own: Alt+` goes to the next
+# input method (Ctrl+Space stays the apps', as do Ctrl+; and
+# Ctrl+Alt+Shift+U, which fcitx5's clipboard and character search would
+# take), and the candidate window takes the theme's colours. Qt and X11
+# apps reach fcitx5 through the session's environment (uwsm's env.d); GTK
+# apps through Wayland's text-input protocol. fcitx5 starts at
+# sign-in from its own XDG autostart entry; the drop-in runs
+# `karchy-input-method prepare` before it, as each person.
+
+pkgname=karchy-input-cjk
+pkgver=0
+pkgrel=1
+pkgdesc="karchy Chinese, Japanese and Korean typing: fcitx5 with Pinyin, Mozc, Hangul and Chewing, and the Noto CJK fonts"
+arch=('any')
+url="https://github.com/Nulifyer/karchy"
+license=('MIT')
+depends=(
+  'fcitx5' 'fcitx5-gtk' 'fcitx5-qt' 'fcitx5-configtool'
+  'fcitx5-chinese-addons' 'fcitx5-mozc' 'fcitx5-hangul' 'fcitx5-chewing'
+  'noto-fonts-cjk'
+)
+source=('uwsm-env' 'fcitx5-config' 'classicui.conf' 'clipboard.conf' 'unicode.conf' 'autostart.conf')
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')
+
+package() {
+  install -Dm644 uwsm-env "$pkgdir/usr/share/uwsm/env.d/50-karchy-input-cjk"
+  install -Dm644 fcitx5-config "$pkgdir/etc/xdg/fcitx5/config"
+  install -Dm644 classicui.conf "$pkgdir/etc/xdg/fcitx5/conf/classicui.conf"
+  install -Dm644 clipboard.conf "$pkgdir/etc/xdg/fcitx5/conf/clipboard.conf"
+  install -Dm644 unicode.conf "$pkgdir/etc/xdg/fcitx5/conf/unicode.conf"
+  # The unit systemd's xdg-autostart-generator makes from fcitx5's
+  # /etc/xdg/autostart/org.fcitx.Fcitx5.desktop.
+  install -Dm644 autostart.conf "$pkgdir/usr/lib/systemd/user/app-org.fcitx.Fcitx5@autostart.service.d/karchy.conf"
+}

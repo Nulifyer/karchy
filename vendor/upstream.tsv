@@ -181,6 +181,7 @@ bin/karchy-theme-set	bin/omarchy-theme-set	4ca7c8000094ae1673cb512b8d0a31a00ef6a
 bin/karchy-theme-set-browser	bin/omarchy-theme-set-browser	d04be45db5b5e7b7edd92f68db55c945bfe90970
 bin/karchy-theme-set-browser-policy	bin/omarchy-theme-set-browser-policy	ccd077224ae5cf4c93e3adfedba859dd5743e4b9
 bin/karchy-theme-set-claude	bin/omarchy-theme-set-claude	06c2799c39fa321d49d8bc636419f37c74bb5490
+bin/karchy-theme-set-fcitx5	bin/omarchy-theme-set-fcitx5	b059e242df4b17306b35ad23ecac2922effe2d7d
 bin/karchy-theme-set-foot	bin/omarchy-theme-set-foot	6c20e6fbaaa4341b829d963c9d9262ec332c9ae0
 bin/karchy-theme-set-glass	bin/omarchy-theme-set-glass	ebdb093c1a8352c86fed224074c19a8a56990bcb
 bin/karchy-theme-set-gnome	bin/omarchy-theme-set-gnome	ca298ffb8cd4d3e888987ff420b5959d6f6056ea
