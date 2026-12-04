@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Karchy.Files
+import qs.Commons as Commons
 import "../settings/StorageModel.js" as StorageModel
 
 // Every place files are opened from, for the Drives view and the sidebar.
@@ -44,8 +45,9 @@ QtObject {
       key: "gio:" + p.location, kind: p.kind === "phone" ? "phone" : p.kind === "network" ? "gio-share" : "disk",
       name: p.name, state: p.mounted ? "open" : "mount", target: p.kind === "network" ? uri : (p.path || uri), path: p.location,
       space: root.spaceOf(p.space),
-      line: p.space && p.space.size > 0 ? StorageModel.bytes(p.space.size - p.space.free) + " used of " + StorageModel.bytes(p.space.size)
-        : p.kind === "network" ? (p.server ? "On " + p.server : "Connected") : p.mounted ? "Connected" : "Not opened yet",
+      line: p.space && p.space.size > 0 ? Commons.I18n.t("vms.diskUsedOf").arg(StorageModel.bytes(p.space.size - p.space.free)).arg(StorageModel.bytes(p.space.size))
+        : p.kind === "network" ? (p.server ? Commons.I18n.t("files.onServer").arg(p.server) : Commons.I18n.t("files.connected"))
+        : p.mounted ? Commons.I18n.t("files.connected") : Commons.I18n.t("files.notOpened"),
       canUnmount: p.canUnmount, canEject: p.canEject, gio: true
     }
   }
@@ -141,7 +143,7 @@ QtObject {
         root.loaded = true
         root.error = ""
       } catch (e) {
-        root.error = "Drives can't be read right now."
+        root.error = Commons.I18n.t("files.drivesUnread")
       }
       usageQuery.request()
     }
@@ -167,7 +169,7 @@ QtObject {
       const place = target
       root.mounting = ""
       root.refresh()
-      if (code !== 0) { root.failed((mountErr.text || mountOut.text || "It couldn't be mounted.").trim()); return }
+      if (code !== 0) { root.failed((mountErr.text || mountOut.text || Commons.I18n.t("files.notMounted")).trim()); return }
       // udisks says where: "Mounted /dev/sdb1 at /run/media/a/USB"
       const m = /at (\/.*?)\.?\s*$/m.exec(mountOut.text)
       if (m) root.opened(m[1])
@@ -177,7 +179,7 @@ QtObject {
     stderr: StdioCollector { id: ejectErr; waitForEnd: true }
     onExited: function(code) {
       root.refresh()
-      if (code !== 0) root.failed((ejectErr.text || "It couldn't be ejected.").trim())
+      if (code !== 0) root.failed((ejectErr.text || Commons.I18n.t("files.notEjectedShort")).trim())
     }
   }
 

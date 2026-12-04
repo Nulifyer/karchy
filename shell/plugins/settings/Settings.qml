@@ -649,7 +649,7 @@ Item {
         }
         // Text typed into a form isn't thrown away by a stray Escape.
         if (root.hasTypedText()) {
-          root.ask("Close Settings and discard what you typed?", "Discard", function() { root.close() }, true, "Keep editing")
+          root.ask(Commons.I18n.t("settings.discardAsk"), Commons.I18n.t("settings.discard"), function() { root.close() }, true, Commons.I18n.t("settings.keepEditing"))
           return
         }
         root.close()

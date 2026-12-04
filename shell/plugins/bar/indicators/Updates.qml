@@ -20,11 +20,11 @@ BarIndicator {
   inactiveText: Icons.glyph("update")
   activeTooltipText: {
     var parts = []
-    if (release !== "") parts.push("karchy " + release + " is available")
+    if (release !== "") parts.push(I18n.t("updates.releaseAvailable").arg(release))
     var total = packages + aur
-    if (total > 0) parts.push(total + (total === 1 ? " update" : " updates") + " waiting")
-    if (firmware.length === 1) parts.push("Firmware update for " + firmware[0])
-    else if (firmware.length > 1) parts.push(firmware.length + " firmware updates")
+    if (total > 0) parts.push(I18n.tn("updates.waiting", total).arg(I18n.formatNumber(total)))
+    if (firmware.length === 1) parts.push(I18n.t("updates.firmwareFor").arg(firmware[0]))
+    else if (firmware.length > 1) parts.push(I18n.tn("updates.firmwareCount", firmware.length).arg(I18n.formatNumber(firmware.length)))
     return parts.join("\n")
   }
   inactiveTooltipText: I18n.t("updates.upToDate")
@@ -40,7 +40,7 @@ BarIndicator {
         root.packages = Number(data.packages || 0)
         root.aur = Number(data.aur || 0)
         root.release = String(data.release && data.release.available ? data.release.available : "")
-        root.firmware = (data.firmware || []).map(function(f) { return String(f.name || "Firmware") })
+        root.firmware = (data.firmware || []).map(function(f) { return String(f.name || I18n.t("updates.firmware")) })
       } catch (e) {
         root.firmware = []
         root.packages = 0

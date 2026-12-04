@@ -89,7 +89,7 @@ ColumnLayout {
     activeFocusOnTab: true
     Controls.ScrollBar.vertical: ListScrollBar {}
     Accessible.role: Accessible.List
-    Accessible.name: "Settings found"
+    Accessible.name: Commons.I18n.t("settings.found")
     onModelChanged: currentIndex = 0
 
     Keys.onShortcutOverride: function(event) { if (event.key === Qt.Key_Escape) event.accepted = true }

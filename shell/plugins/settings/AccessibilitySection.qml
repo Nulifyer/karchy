@@ -137,7 +137,7 @@ ColumnLayout {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        var names = { "Magnifier zoom in": "in", "Magnifier zoom out": "out", "Magnifier off": "off" }
+        var names = { "Magnifier zoom in": "in", "Magnifier zoom out": "out", "Magnifier off": "off" } // i18n: ignore (the bindings' names)
         var keys = ({})
         try {
           var rows = JSON.parse(text).rows || []
@@ -153,16 +153,16 @@ ColumnLayout {
   }
   readonly property string magnifierKeysText: {
     var parts = []
-    if (magnifierKeys["in"]) parts.push(magnifierKeys["in"] + " turns it on and zooms in.")
-    if (magnifierKeys["out"]) parts.push(magnifierKeys["out"] + " zooms out.")
-    if (magnifierKeys["off"]) parts.push(magnifierKeys["off"] + " turns it off.")
-    parts.push("The keys are set under Keybindings.")
+    if (magnifierKeys["in"]) parts.push(Commons.I18n.t("accessibility.keyZoomIn").arg(magnifierKeys["in"]))
+    if (magnifierKeys["out"]) parts.push(Commons.I18n.t("accessibility.keyZoomOut").arg(magnifierKeys["out"]))
+    if (magnifierKeys["off"]) parts.push(Commons.I18n.t("accessibility.keyOff").arg(magnifierKeys["off"]))
+    parts.push(Commons.I18n.t("accessibility.keysWhere"))
     return parts.join(" ")
   }
 
   PageHeader {
     title: Commons.I18n.t("accessibility.title")
-    explanation: "A line of your own in looknfeel.lua wins over the animations here, and one that sets XCURSOR_SIZE over the pointer size."
+    explanation: Commons.I18n.t("accessibility.ownLines")
     ConfigFileLink { closes: root.settings; file: ".config/hypr/looknfeel.lua" }
   }
 
@@ -195,7 +195,7 @@ ColumnLayout {
 
     SettingRow {
       label: Commons.I18n.t("accessibility.transparency")
-      info: "Off makes see-through windows solid."
+      info: Commons.I18n.t("accessibility.transparencyInfo")
       checked: root.value("transparency", true) === true
       busy: root.busy("transparency")
       onToggled: root.set("transparency", !checked)
@@ -227,7 +227,7 @@ ColumnLayout {
         SettingsLabel { Layout.preferredWidth: implicitWidth; text: Commons.I18n.t("accessibility.pointerSize") }
         InfoTip {
           Layout.alignment: Qt.AlignVCenter
-          subject: "Pointer size"
+          subject: Commons.I18n.t("accessibility.pointerSizeName")
           text: Commons.I18n.t("accessibility.pointerRestart")
         }
         Item { Layout.fillWidth: true }
@@ -240,7 +240,7 @@ ColumnLayout {
         readonly property int px: pointerSlider.dragging
           ? pointerSlider.stepped(pointerSlider.liveValue) : Number(root.value("pointerSize", 24))
 
-        accessibleName: "Pointer size, " + pointerSlider.px + " pixels"
+        accessibleName: Commons.I18n.t("accessibility.pointerSizeValue").arg(Commons.I18n.formatNumber(pointerSlider.px))
         minimum: 24
         maximum: 192
         step: 12
@@ -258,7 +258,7 @@ ColumnLayout {
     title: Commons.I18n.t("accessibility.magnifier")
     info: root.magnifierKeysText
     subtitle: root.values.magnifier === true && root.values.zoom !== root.value("zoomLevel", 200)
-      ? "Now at " + root.values.zoom + "%" : ""
+      ? Commons.I18n.t("accessibility.nowAt").arg(Commons.I18n.formatNumber(root.values.zoom)) : ""
 
     SettingRow {
       label: Commons.I18n.t("accessibility.magnifier")
@@ -279,7 +279,7 @@ ColumnLayout {
         readonly property int percent: zoomSlider.dragging
           ? root.zoomStops[Math.round(zoomSlider.liveValue)] : Number(root.value("zoomLevel", 200))
 
-        accessibleName: "Zoom level, " + zoomSlider.percent + " percent"
+        accessibleName: Commons.I18n.t("accessibility.zoomLevelValue").arg(Commons.I18n.formatNumber(zoomSlider.percent))
         minimum: 0
         maximum: root.zoomStops.length - 1
         step: 1
@@ -294,7 +294,7 @@ ColumnLayout {
       Dropdown {
         Layout.fillWidth: true
         showLabel: false
-        accessibleName: "Zoom increment"
+        accessibleName: Commons.I18n.t("accessibility.zoomIncrement")
         options: root.zoomIncrements.map(function(percent) { return { value: String(percent), label: percent + "%" } })
         value: String(root.value("zoomIncrement", 100))
         busy: root.busy("zoomIncrement")
@@ -320,11 +320,11 @@ ColumnLayout {
       RowLayout {
         spacing: Style.spacing.md
         ButtonGroup {
-          accessibleName: "Contrast theme"
+          accessibleName: Commons.I18n.t("accessibility.contrastTheme")
           options: [
-            { value: "none", label: "None" },
-            { value: "dark", label: "Dark" },
-            { value: "light", label: "Light" }
+            { value: "none", label: Commons.I18n.t("vms.none") },
+            { value: "dark", label: Commons.I18n.t("accessibility.dark") },
+            { value: "light", label: Commons.I18n.t("accessibility.light") }
           ]
           value: String(root.value("contrast", "none"))
           onChanged: function(wanted) {
@@ -356,7 +356,7 @@ ColumnLayout {
         focusable: true
         bordered: true
         text: Commons.I18n.t("accessibility.openInput")
-        accessibleName: "Open Input, for the key repeat rate and delay"
+        accessibleName: Commons.I18n.t("accessibility.openInputName")
         onClicked: if (root.settings) root.settings.open(JSON.stringify({ section: "input", item: "key-repeat-rate" }))
       }
     }

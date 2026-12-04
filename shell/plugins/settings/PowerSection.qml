@@ -343,22 +343,22 @@ ColumnLayout {
 
   readonly property var lidChoices: {
     var out = [{ value: "sleep", label: Commons.I18n.t("power.sleep") }, { value: "ignore", label: Commons.I18n.t("power.lockStayOn") }]
-    if (root.hibernation) out.push({ value: "hibernate", label: "Hibernate" })
-    out.push({ value: "poweroff", label: "Shut down" })
+    if (root.hibernation) out.push({ value: "hibernate", label: Commons.I18n.t("power.hibernate") })
+    out.push({ value: "poweroff", label: Commons.I18n.t("power.shutDown") })
     return out
   }
 
   readonly property var dockedChoices: {
     var out = [{ value: "ignore", label: Commons.I18n.t("power.keepRunning") }, { value: "sleep", label: Commons.I18n.t("power.sleep") }]
-    if (root.hibernation) out.push({ value: "hibernate", label: "Hibernate" })
-    out.push({ value: "poweroff", label: "Shut down" })
+    if (root.hibernation) out.push({ value: "hibernate", label: Commons.I18n.t("power.hibernate") })
+    out.push({ value: "poweroff", label: Commons.I18n.t("power.shutDown") })
     return out
   }
 
   readonly property var powerKeyChoices: {
     var out = [{ value: "menu", label: Commons.I18n.t("power.openPowerMenu") }, { value: "sleep", label: Commons.I18n.t("power.sleep") }]
-    if (root.hibernation) out.push({ value: "hibernate", label: "Hibernate" })
-    out.push({ value: "shutdown", label: "Shut down" })
+    if (root.hibernation) out.push({ value: "hibernate", label: Commons.I18n.t("power.hibernate") })
+    out.push({ value: "shutdown", label: Commons.I18n.t("power.shutDown") })
     out.push({ value: "nothing", label: Commons.I18n.t("power.doNothing") })
     return out
   }
@@ -386,8 +386,8 @@ ColumnLayout {
   // UPower shuts down, and that is then the value shown.
   readonly property var criticalChoices: {
     var out = []
-    if (root.hibernation) out.push({ value: "hibernate", label: "Hibernate" })
-    out.push({ value: "poweroff", label: "Shut down" })
+    if (root.hibernation) out.push({ value: "hibernate", label: Commons.I18n.t("power.hibernate") })
+    out.push({ value: "poweroff", label: Commons.I18n.t("power.shutDown") })
     return out
   }
 

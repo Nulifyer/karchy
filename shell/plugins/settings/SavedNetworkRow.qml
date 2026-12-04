@@ -162,7 +162,7 @@ ColumnLayout {
       label: Commons.I18n.t("network.statusTrusted")
       info: Commons.I18n.t("network.trustedInfo")
       // Why a trusted network isn't treated as one right now.
-      note: root.trustReason === "different router" ? Commons.I18n.t("network.notTrustedRouter")
+      note: root.trustReason === "different router" ? Commons.I18n.t("network.notTrustedRouter") // i18n: ignore (the reason's id)
         : root.trustReason === "router unknown" ? Commons.I18n.t("network.notTrustedUnknown")
         : root.trustReason === "needs re-trust" ? Commons.I18n.t("network.notTrustedRetrust")
         : ""

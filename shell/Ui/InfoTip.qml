@@ -24,7 +24,7 @@ PanelActionButton {
   foreground: open ? Commons.Color.focus : Commons.Color.textSecondary
   hoverColor: Commons.Color.foreground
 
-  Accessible.name: subject !== "" ? "About " + subject : "More information"
+  Accessible.name: subject !== "" ? Commons.I18n.t("ui.aboutPage").arg(subject) : Commons.I18n.t("ui.moreInformation")
   Accessible.description: text
 
   onClicked: open = !open

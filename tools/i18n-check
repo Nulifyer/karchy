@@ -16,7 +16,9 @@ the menu's rows are retitled from en/menu.json. This fails on:
             translation can't reach it:
               qml     a QML property whose name ends like display text (text,
                       tooltipText, placeholderText, title, label, heading,
-                      message, hint, caption, subtitle, ...): every string on
+                      message, hint, caption, subtitle, explanation, info,
+                      note, details, status, empty, body, subject, meta,
+                      Accessible.name, accessibleName, ...): every string on
                       the line outside an I18n.t(...) call, which covers both
                       arms of a ternary and a glued "Used " + size;
               notify  a string on a karchy-notification-send line in bin/ or
@@ -71,7 +73,8 @@ CATEGORIES = {"zero", "one", "two", "few", "many", "other"}
 # at the start of a line or after { or ; (Text { text: "..." }).
 QML_DISPLAY = re.compile(
     r"(?:^|[{;])\s*(?:readonly\s+)?(?:property\s+\w+\s+)?(?:[\w.]*\.)?[A-Za-z]*"
-    r"(?:[tT]ext|[lL]abel|[tT]itle|[tT]ooltip|[pP]laceholder|[hH]eading|[mM]essage|[hH]int|[cC]aption|[sS]ubtitle|[dD]escription)\s*:"
+    r"(?:[tT]ext|[lL]abel|[tT]itle|[tT]ooltip|[pP]laceholder|[hH]eading|[mM]essage|[hH]int|[cC]aption|[sS]ubtitle|[dD]escription"
+    r"|[eE]xplanation|[iI]nfo|[nN]ote|[dD]etails?|[sS]tatus|[eE]mpty|[bB]ody|[sS]ubject|[hH]eadline|[mM]eta|Accessible\.name|accessibleName)\s*:"
 )
 # Names that end like display text but hold none.
 QML_NOT_DISPLAY = re.compile(r"^\s*(?:readonly\s+)?(?:property\s+\w+\s+)?(?:[\w.]*\.)?(?:\w*[fF]ormat|\w*[cC]olor|objectName)\s*:")

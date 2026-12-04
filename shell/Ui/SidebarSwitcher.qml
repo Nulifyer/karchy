@@ -285,7 +285,7 @@ Rectangle {
         iconText: Icons.glyph("ui.menu")
         // No tooltip: the pointer is on it the moment the pane opens, and
         // the tip would cover the first rows.
-        accessibleName: "Close navigation"
+        accessibleName: Commons.I18n.t("ui.closeNavigation")
         onClicked: root.dismiss(closeButton.focusReason !== Qt.MouseFocusReason)
       }
 
