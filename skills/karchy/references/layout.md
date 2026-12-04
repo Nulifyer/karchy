@@ -40,7 +40,7 @@ Read these to learn how a feature works.
 | `~/.config/hypr/{monitors,input,bindings,looknfeel,autostart}.lua` | the user's Hyprland overrides. They load last, so they win |
 | `~/.config/karchy/shell.json` | differences from `karchy/shell.json`: bar layout, plugins, idle times, battery warnings |
 | `~/.config/karchy/shell.toml` | shell look overrides on top of the theme, such as the font size |
-| `~/.config/karchy/{displays,input,power,nightlight,notifications}.json` | what the Settings window saved. Change them with the `karchy-settings-*` commands |
+| `~/.config/karchy/{displays,input,power,nightlight,notifications,background}.json` | what the Settings window saved. Change them with the `karchy-settings-*` commands |
 | `~/.config/karchy/themes/<name>` | the user's own themes |
 | `~/.config/karchy/backgrounds/<theme>/` | extra backgrounds for one theme |
 | `~/.config/karchy/themed/` | the user's own theme templates, used beside the packaged ones |

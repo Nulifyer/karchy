@@ -1,12 +1,14 @@
 import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
+import Quickshell.Hyprland
 import QtQuick
 import QtQuick.Effects
 import QtQuick.Shapes
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "BackgroundModel.js" as Model
 
 Item {
   id: root
@@ -57,6 +59,103 @@ Item {
 
   function isVideo(path) {
     return Util.isVideoPath(path)
+  }
+
+  // ------------------------------------------- per display and slideshow
+  //
+  // Windows' Personalize › Background (D-299): every display shows the
+  // background above (the theme's, through the background link) unless it
+  // has a picture of its own, or the slideshow gives each display a picture
+  // of its album. ~/.config/karchy/background.json holds the choice
+  // (karchy-settings-background) and is watched; a display is keyed by
+  // Hyprland's description of the monitor, as Settings › Displays keys it.
+  property var bgSettings: Model.parse("")
+  readonly property bool slideshow: bgSettings.mode === "slideshow"
+  property var albumPictures: []
+  property int slideIndex: 0
+  // Pictures of a display's own that failed to load: that display shows
+  // every display's background instead.
+  property var brokenPictures: ({})
+
+  // Each display's place in the slideshow: the main display first.
+  readonly property var slideRanks: Model.ranks(Quickshell.screens.map(function(screen) { return String(screen.name) }),
+                                                Commons.MainDisplay.name)
+
+  function slideFor(screenName) {
+    if (!slideshow) return ""
+    return Model.slide(albumPictures, slideIndex, slideRanks[screenName] || 0)
+  }
+
+  // Whether any display shows every display's background now: a change of
+  // it is drawn only there, and with none it is taken at once.
+  function anyFollows() {
+    var list = backgrounds.instances
+    for (var i = 0; i < list.length; i++) if (list[i] && list[i].follows) return true
+    return list.length === 0
+  }
+
+  function noteBroken(path) {
+    if (!path || brokenPictures[path]) return
+    var next = Object.assign({}, brokenPictures)
+    next[path] = true
+    brokenPictures = next
+  }
+
+  // The album, read when the choice or the theme changes and at each new
+  // picture, so pictures added to the folder join it.
+  function refreshAlbum() {
+    if (!slideshow) { albumPictures = []; return }
+    if (albumProc.running) { albumAgain = true; return }
+    albumProc.command = bgSettings.album !== ""
+      ? ["find", "-L", bgSettings.album, "-maxdepth", "1", "-type", "f"]
+      : ["bash", "-c", 'find -L "$1" "$HOME/.config/karchy/backgrounds/$(cat "$HOME/.local/state/karchy/current/theme.name" 2>/dev/null)" -maxdepth 1 -type f 2>/dev/null',
+         "album", currentThemeBackgrounds]
+    albumProc.running = true
+  }
+  property bool albumAgain: false
+
+  function takeAlbum(text) {
+    var pictures = Model.album(text)
+    albumPictures = pictures
+    if (pictures.length > 0) slideIndex = slideIndex % pictures.length
+    if (albumAgain) { albumAgain = false; refreshAlbum() }
+  }
+
+  function nextSlide() {
+    slideIndex = Model.nextIndex(slideIndex, albumPictures.length, bgSettings.shuffle, Math.random())
+    refreshAlbum()
+  }
+
+  onSlideshowChanged: {
+    if (slideshow && bgSettings.shuffle) slideIndex = Math.floor(Math.random() * 1000)
+    refreshAlbum()
+  }
+
+  Process {
+    id: albumProc
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.takeAlbum(text) }
+  }
+
+  FileView {
+    path: root.home + "/.config/karchy/background.json"
+    watchChanges: true
+    printErrors: false
+    onFileChanged: reload()
+    onLoaded: {
+      var before = root.bgSettings
+      root.bgSettings = Model.parse(text())
+      root.brokenPictures = ({})
+      if (before.album !== root.bgSettings.album || before.mode !== root.bgSettings.mode) root.refreshAlbum()
+    }
+    onLoadFailed: root.bgSettings = Model.parse("")
+  }
+
+  // The slideshow's clock: one picture change per interval, nothing else.
+  Timer {
+    interval: root.bgSettings.every * 1000
+    repeat: true
+    running: root.slideshow && root.albumPictures.length > 1 && !root.suspended
+    onTriggered: root.nextSlide()
   }
 
   function imageUrl(path) {
@@ -130,7 +229,8 @@ Item {
 
     // Video frames are not fed through the image-only reveal stack. Switching
     // instantly also avoids decoding two full videos during a transition.
-    if (instant || !displayedBackground || isVideo(path) || isVideo(displayedBackground)) {
+    // With every display showing a picture of its own, nothing would draw it.
+    if (instant || !displayedBackground || isVideo(path) || isVideo(displayedBackground) || !anyFollows()) {
       oldBackground = ""
       incomingBackground = ""
       preparedBackground = ""
@@ -167,6 +267,8 @@ Item {
   }
 
   function transitionBackgroundWithTheme(fromPath, path, finalPath, colorsB64, shellB64) {
+    // A slideshow of the theme's backgrounds moves to the new theme's.
+    if (slideshow && bgSettings.album === "") refreshAlbum()
     transitionBackground(fromPath, path, finalPath, false, true)
     setPendingTheme(colorsB64, shellB64)
     if (!incomingBackground || revealProgress >= 1) applyPendingTheme()
@@ -208,6 +310,10 @@ Item {
   function pruneNativeSizes() {
     var kept = {}
     var paths = [displayedBackground, incomingBackground, oldBackground, preparedBackground]
+    // And what each display with a picture of its own draws.
+    var list = backgrounds.instances
+    for (var p = 0; p < list.length; p++)
+      if (list[p]) paths.push(list[p].ownDisplayed, list[p].ownIncoming, list[p].ownOld)
     for (var i = 0; i < paths.length; i++) {
       if (paths[i] && nativeSizes[paths[i]] !== undefined) kept[paths[i]] = nativeSizes[paths[i]]
     }
@@ -336,6 +442,14 @@ Item {
         root.displayedBackground = root.currentBackground && !root.isVideo(root.currentBackground)
           ? root.currentBackground : root.incomingBackground
         root.finishingTransition = true
+        // No display draws it any more (each shows its own): nothing will
+        // report the new one drawn, so the reveal ends here.
+        if (!root.anyFollows()) {
+          root.incomingBackground = ""
+          root.oldBackground = ""
+          root.preparedBackground = ""
+          root.finishingTransition = false
+        }
       }
       root.revealProgress = 1
     }
@@ -368,6 +482,99 @@ Item {
 
       property bool maskReady: false
       property int readyFrames: 0
+
+      // What this display shows instead of every display's background (a
+      // picture of its own, or its slide), "" for that one. While it does,
+      // or while it is on its way back, the display runs its own reveal,
+      // the same one, from what it shows to what it is to show.
+      readonly property var monitor: Hyprland.monitorFor(modelData)
+      readonly property string displayKey: monitor ? String(monitor.description || "") : ""
+      readonly property string ownTarget: Model.ownPath(root.bgSettings, displayKey, root.slideFor(String(modelData.name)), root.brokenPictures)
+      property string ownDisplayed: ""
+      property string ownIncoming: ""
+      property string ownOld: ""
+      property real ownProgress: 1
+      property bool ownFinishing: false
+      // On the way back to every display's background.
+      property bool returning: false
+      readonly property bool follows: ownTarget === "" && !returning && ownDisplayed === ""
+
+      // What the layers draw: every display's background and its reveal, or
+      // this display's own.
+      readonly property string shownPath: follows ? root.displayedBackground : ownDisplayed
+      readonly property string incomingPath: follows ? root.incomingBackground : ownIncoming
+      readonly property string oldPath: follows ? root.oldBackground : ownOld
+      readonly property real progress: follows ? root.revealProgress : ownProgress
+      readonly property string preparedPath: follows ? root.preparedBackground : ""
+
+      onOwnTargetChanged: Qt.callLater(applyOwn)
+      Component.onCompleted: if (ownTarget !== "") Qt.callLater(applyOwn)
+
+      function applyOwn() {
+        var target = ownTarget
+        var to = target !== "" ? target : root.displayedBackground
+        var from = follows ? root.displayedBackground : (ownIncoming || ownDisplayed)
+        ownRevealAnimation.stop()
+        ownFinishing = false
+        if (to === from) {
+          ownIncoming = ""
+          ownOld = ""
+          ownProgress = 1
+          ownDisplayed = target !== "" ? to : ""
+          returning = false
+          return
+        }
+        returning = target === ""
+        ownDisplayed = from
+        root.requestNativeSize(to)
+        root.requestNativeSize(from)
+        // Straight there with nothing to reveal from, for a video, and while
+        // a video background has this layer put away.
+        if (!from || !to || root.isVideo(to) || root.isVideo(from) || root.suspended) {
+          ownIncoming = ""
+          ownOld = ""
+          ownProgress = 1
+          ownDisplayed = returning ? "" : to
+          returning = false
+          return
+        }
+        ownOld = from
+        ownIncoming = to
+        maskReady = false
+        ownProgress = 0
+        maybeStartReveal()
+      }
+
+      // Its reveal is over and the new picture drawn by the base layer.
+      function finishOwn() {
+        ownFinishing = false
+        ownIncoming = ""
+        ownOld = ""
+        if (returning) {
+          returning = false
+          ownDisplayed = ""
+        }
+        root.pruneNativeSizes()
+      }
+
+      NumberAnimation {
+        id: ownRevealAnimation
+        target: panel
+        property: "ownProgress"
+        from: 0
+        to: 1
+        duration: Style.duration(840)
+        easing.type: Easing.OutCubic
+        onFinished: {
+          if (panel.ownIncoming) {
+            panel.ownDisplayed = panel.ownIncoming
+            panel.ownFinishing = true
+            // The same picture already drawn: nothing to wait for.
+            if (base.ready && base.path === panel.ownDisplayed) panel.finishOwn()
+          }
+          panel.ownProgress = 1
+        }
+      }
       readonly property bool backgroundReady: base.ready && readyFrames >= 2
 
       FrameAnimation {
@@ -397,12 +604,17 @@ Item {
       }
 
       function maybeStartReveal() {
-        if (!root.incomingBackground || root.revealProgress !== 0 || maskReady) return
+        if (!panel.incomingPath || panel.progress !== 0 || maskReady) return
         if (incomingFrame.status !== Image.Ready) return
         Qt.callLater(function() {
-          if (!root.incomingBackground || root.revealProgress !== 0 || maskReady) return
+          if (!panel.incomingPath || panel.progress !== 0 || maskReady) return
           if (incomingFrame.status !== Image.Ready) return
-          root.startReveal(panel)
+          if (panel.follows) {
+            root.startReveal(panel)
+          } else {
+            maskReady = true
+            ownRevealAnimation.restart()
+          }
         })
       }
 
@@ -416,15 +628,20 @@ Item {
       BackgroundMedia {
         id: base
         anchors.fill: parent
-        path: root.displayedBackground
+        path: panel.shownPath
         version: root.reloadVersion
         cached: true
         constrainDecode: true
-        decodeSize: panel.decodeSize(root.displayedBackground)
-        onFailedChanged: if (failed) root.recoverBackground(path)
+        decodeSize: panel.decodeSize(panel.shownPath)
+        onFailedChanged: {
+          if (!failed) return
+          if (panel.follows) root.recoverBackground(path)
+          else root.noteBroken(path)
+        }
         onReadyChanged: {
           panel.readyFrames = 0
-          if (ready && root.finishingTransition) {
+          if (ready && panel.ownFinishing && path === panel.ownDisplayed) panel.finishOwn()
+          if (ready && panel.follows && root.finishingTransition) {
             root.incomingBackground = ""
             root.oldBackground = ""
             root.preparedBackground = ""
@@ -437,8 +654,8 @@ Item {
       Image {
         id: oldFrame
         anchors.fill: parent
-        readonly property size decode: panel.decodeSize(root.oldBackground)
-        source: decode.width > 0 ? root.imageUrl(root.oldBackground) : ""
+        readonly property size decode: panel.decodeSize(panel.oldPath)
+        source: decode.width > 0 ? root.imageUrl(panel.oldPath) : ""
         sourceSize.width: decode.width
         sourceSize.height: decode.height
         fillMode: Image.PreserveAspectCrop
@@ -446,15 +663,15 @@ Item {
         cache: false
         smooth: true
         mipmap: true
-        visible: root.oldBackground !== "" && root.revealProgress < 1
+        visible: panel.oldPath !== "" && panel.progress < 1
         onStatusChanged: panel.maybeStartReveal()
       }
 
       Item {
         id: incomingLayer
         anchors.fill: parent
-        visible: root.incomingBackground !== "" && incomingFrame.status === Image.Ready && (root.revealProgress >= 1 || panel.maskReady)
-        layer.enabled: root.incomingBackground !== "" && root.revealProgress < 1
+        visible: panel.incomingPath !== "" && incomingFrame.status === Image.Ready && (panel.progress >= 1 || panel.maskReady)
+        layer.enabled: panel.incomingPath !== "" && panel.progress < 1
         layer.smooth: true
         layer.effect: MultiEffect {
           maskEnabled: true
@@ -468,7 +685,7 @@ Item {
           anchors.fill: parent
           // The same URL and size as a prepared frame keeps its decoded
           // image, so a transition to it can reveal at once.
-          readonly property string framePath: root.incomingBackground || root.preparedBackground
+          readonly property string framePath: panel.incomingPath || panel.preparedPath
           readonly property size decode: panel.decodeSize(framePath)
           source: decode.width > 0 ? root.imageUrl(framePath) : ""
           sourceSize.width: decode.width
@@ -492,7 +709,7 @@ Item {
         readonly property real centerTop: width / 2 - slant * height / 2
         readonly property real centerBottom: width / 2 + slant * height / 2
         readonly property real reach: width / 2 + Math.abs(slant) * height / 2 + 4
-        readonly property real spread: reach * root.revealProgress
+        readonly property real spread: reach * panel.progress
 
         Shape {
           anchors.fill: parent
@@ -510,12 +727,9 @@ Item {
         }
       }
 
-      Connections {
-        target: root
-        function onIncomingBackgroundChanged() {
-          panel.maskReady = false
-          panel.maybeStartReveal()
-        }
+      onIncomingPathChanged: {
+        panel.maskReady = false
+        panel.maybeStartReveal()
       }
 
       MouseArea {

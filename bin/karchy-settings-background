@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+# karchy:summary=Read and set the desktop background: a picture for every display or one per display, or a slideshow (Settings › Appearance › Background)
+# karchy:args=status | mode <picture|slideshow> | picture <all|display> <file> | forget <display> | album <theme|folder> | every <seconds> | shuffle <on|off> | clear-displays [--picture]
+# karchy:hidden=true
+"""The desktop background, as Windows' Personalize › Background (D-299).
+
+  { "mode": "slideshow",
+    "displays": { "<monitor>": "/home/me/Pictures/lake.jpg" },
+    "album": "/home/me/Pictures/Walls", "every": 600, "shuffle": true }
+
+is kept in ~/.config/karchy/background.json, which the shell's background
+watches. Only what differs from karchy's defaults is written: a picture (not a
+slideshow), the theme's backgrounds as the album, a new picture every 30
+minutes, in order.
+
+A display is keyed as Settings › Displays keys it: Hyprland's description of
+the monitor (make, model and serial), so it keeps its picture on another port
+or after docking. A display without a picture of its own shows the background
+every display shows: the theme's, through ~/.local/state/karchy/current/background.
+
+  status                  JSON: mode, album, every, shuffle, the pictures of
+                          the displays that have one, and the background all
+                          displays show
+  mode <picture|slideshow>
+  picture all <file>      every display's background: karchy-theme-bg-set,
+                          which also drops the displays' own pictures and
+                          ends a slideshow, as any background set for every
+                          display does
+  picture <display> <file>
+                          one display's picture: a still, by its monitor key
+                          or connector name (DP-1)
+  forget <display>        the display shows every display's background again
+  album <theme|folder>    the slideshow's pictures: the theme's backgrounds
+                          (with the ones added to it), or a folder's
+  every <seconds>         how often the slideshow changes picture: 60, 600,
+                          1800, 3600, 21600 or 86400
+  shuffle <on|off>        the pictures in a random order
+  clear-displays [--picture]
+                          drop every display's own picture (a theme switch);
+                          --picture also ends a slideshow (karchy-theme-bg-set)
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+HOME = Path.home()
+CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "karchy/background.json"
+LINK = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "karchy/current/background"
+EVERY = (60, 600, 1800, 3600, 21600, 86400)
+DEFAULT_EVERY = 1800
+STILLS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif")
+
+
+def read():
+    try:
+        value = json.loads(CONFIG.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return value if isinstance(value, dict) else {}
+
+
+def clean(whole):
+    """The file as read, with anything karchy doesn't know or its defaults left out."""
+    out = {}
+    if whole.get("mode") == "slideshow":
+        out["mode"] = "slideshow"
+    displays = whole.get("displays")
+    if isinstance(displays, dict):
+        kept = {str(k)[:200]: str(v) for k, v in displays.items() if isinstance(v, str) and v.startswith("/")}
+        if kept:
+            out["displays"] = kept
+    if isinstance(whole.get("album"), str) and whole["album"].startswith("/"):
+        out["album"] = whole["album"]
+    if whole.get("every") in EVERY and whole["every"] != DEFAULT_EVERY:
+        out["every"] = whole["every"]
+    if whole.get("shuffle") is True:
+        out["shuffle"] = True
+    return out
+
+
+def write(whole):
+    whole = clean(whole)
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    # Written beside the file and moved over it, so the shell never reads half.
+    with tempfile.NamedTemporaryFile("w", dir=CONFIG.parent, prefix=".background.", delete=False, encoding="utf-8") as tmp:
+        json.dump(whole, tmp, indent=2, sort_keys=True)
+        tmp.write("\n")
+    os.replace(tmp.name, CONFIG)
+
+
+def status():
+    whole = clean(read())
+    try:
+        shown = str(LINK.resolve(strict=True))
+    except OSError:
+        shown = ""
+    print(json.dumps({
+        "mode": whole.get("mode", "picture"),
+        "displays": whole.get("displays", {}),
+        "album": whole.get("album", ""),
+        "every": whole.get("every", DEFAULT_EVERY),
+        "shuffle": whole.get("shuffle", False),
+        "background": shown,
+    }))
+
+
+def monitors():
+    """[{name, key}] for the monitors Hyprland knows; [] without Hyprland."""
+    try:
+        done = subprocess.run(["hyprctl", "monitors", "all", "-j"], capture_output=True, text=True, timeout=5)
+        listed = json.loads(done.stdout) if done.returncode == 0 else []
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        listed = []
+    return [{"name": str(m.get("name", "")), "key": str(m.get("description", ""))} for m in listed if isinstance(m, dict)]
+
+
+def resolve(display):
+    """A monitor key from a key or a connector name; a key not connected now is taken as given."""
+    for monitor in monitors():
+        if display in (monitor["name"], monitor["key"]) and monitor["key"]:
+            return monitor["key"]
+    if display in clean(read()).get("displays", {}):
+        return display
+    if " " in display:
+        return display
+    sys.exit(f"No display named '{display}'")
+
+
+def picture(display, file):
+    path = Path(file).expanduser()
+    if not path.is_file():
+        sys.exit(f"File does not exist: {file}")
+    path = path.resolve()
+    whole = read()
+    whole["mode"] = "picture"
+    if display == "all":
+        done = subprocess.run(["karchy-theme-bg-set", str(path)])
+        if done.returncode != 0:
+            sys.exit(done.returncode)
+    else:
+        if path.suffix.lower() not in STILLS:
+            sys.exit("A display's own background is a picture; a video is set for every display")
+        key = resolve(display)
+        displays = whole.get("displays") if isinstance(whole.get("displays"), dict) else {}
+        displays[key] = str(path)
+        whole["displays"] = displays
+        write(whole)
+    status()
+
+
+def forget(display):
+    whole = read()
+    displays = whole.get("displays") if isinstance(whole.get("displays"), dict) else {}
+    key = display if display in displays else resolve(display)
+    displays.pop(key, None)
+    whole["displays"] = displays
+    write(whole)
+    status()
+
+
+def main(argv):
+    if len(argv) == 2 and argv[1] == "status":
+        status()
+    elif len(argv) == 3 and argv[1] == "mode" and argv[2] in ("picture", "slideshow"):
+        whole = read()
+        whole["mode"] = argv[2]
+        write(whole)
+        status()
+    elif len(argv) == 4 and argv[1] == "picture":
+        picture(argv[2], argv[3])
+    elif len(argv) == 3 and argv[1] == "forget":
+        forget(argv[2])
+    elif len(argv) == 3 and argv[1] == "album":
+        whole = read()
+        if argv[2] == "theme":
+            whole.pop("album", None)
+        else:
+            folder = Path(argv[2]).expanduser()
+            if not folder.is_dir():
+                sys.exit(f"Not a folder: {argv[2]}")
+            whole["album"] = str(folder.resolve())
+        write(whole)
+        status()
+    elif len(argv) == 3 and argv[1] == "every":
+        if not argv[2].isdigit() or int(argv[2]) not in EVERY:
+            sys.exit("every takes " + ", ".join(str(e) for e in EVERY) + " seconds")
+        whole = read()
+        whole["every"] = int(argv[2])
+        write(whole)
+        status()
+    elif len(argv) == 3 and argv[1] == "shuffle" and argv[2] in ("on", "off"):
+        whole = read()
+        whole["shuffle"] = argv[2] == "on"
+        write(whole)
+        status()
+    elif len(argv) in (2, 3) and argv[1] == "clear-displays" and argv[2:] in ([], ["--picture"]):
+        whole = read()
+        ends_slideshow = argv[2:] == ["--picture"] and whole.get("mode") == "slideshow"
+        if whole.get("displays") or ends_slideshow:
+            whole.pop("displays", None)
+            if ends_slideshow:
+                whole["mode"] = "picture"
+            write(whole)
+    else:
+        print(__doc__.strip(), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

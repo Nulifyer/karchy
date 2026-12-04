@@ -17,6 +17,10 @@ if [[ ! -f $BACKGROUND ]]; then
   exit 1
 fi
 
+# A background set for every display, as Windows' "Set as desktop
+# background": the displays' own pictures go and a slideshow ends (D-299).
+karchy-settings-background clear-displays --picture 2>/dev/null || true
+
 # Create symlink to the new background media
 ln -nsf "$BACKGROUND" "$CURRENT_BACKGROUND_LINK"
 

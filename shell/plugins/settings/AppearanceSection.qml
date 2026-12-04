@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "DisplaysModel.js" as DisplaysModel
 
 // Settings › Appearance: theme, wallpaper, bar and the workspace layout,
 // through the same commands the menu and a terminal use, and the lock screen
@@ -17,7 +18,7 @@ ColumnLayout {
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
-  readonly property bool actionRunning: actionProc.running || layoutSetProc.running || installProc.running
+  readonly property bool actionRunning: actionProc.running || layoutSetProc.running || installProc.running || backgroundSetProc.running
   // Labels beside their controls where the page has room, above them where
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
@@ -46,6 +47,59 @@ ColumnLayout {
   function refresh() {
     if (!layoutProc.running) layoutProc.running = true
     if (!backgroundProc.running) backgroundProc.running = true
+    if (!backgroundStatusProc.running) backgroundStatusProc.running = true
+    if (!monitorsProc.running) monitorsProc.running = true
+  }
+
+  // ---------------------------------------------------------- background
+  //
+  // As Windows' Personalize › Background (D-299): a picture, for every
+  // display or one per display, or a slideshow of an album, through
+  // karchy-settings-background (~/.config/karchy/background.json).
+  property var background: ({ mode: "picture", displays: {}, album: "", every: 1800, shuffle: false, background: "" })
+  property var monitors: []
+  readonly property var shownMonitors: monitors.filter(function(m) { return m.enabled && String(m.mirrorOf || "none") === "none" })
+  readonly property var monitorNumbers: DisplaysModel.numbers(shownMonitors)
+  readonly property var orderedMonitors: shownMonitors.slice().sort(function(a, b) {
+    return (root.monitorNumbers[a.name] || 0) - (root.monitorNumbers[b.name] || 0)
+  })
+  readonly property bool slideshow: background.mode === "slideshow"
+  readonly property var everyChoices: [
+    { value: "60", label: "1 minute" }, { value: "600", label: "10 minutes" },
+    { value: "1800", label: "30 minutes" }, { value: "3600", label: "1 hour" },
+    { value: "21600", label: "6 hours" }, { value: "86400", label: "1 day" }
+  ]
+
+  // A picture by its file's name without the ending, a folder by its name.
+  function fileName(path) {
+    return String(path || "").replace(/^.*\//, "").replace(/\.[A-Za-z0-9]+$/, "")
+  }
+
+  function setBackground(args) {
+    if (backgroundSetProc.running) return
+    backgroundSetProc.command = args
+    backgroundSetProc.running = true
+  }
+
+  Process {
+    id: backgroundStatusProc
+    command: ["karchy-settings-background", "status"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: { try { root.background = JSON.parse(text) } catch (e) {} }
+    }
+  }
+  Process {
+    id: monitorsProc
+    command: ["karchy-settings-displays", "status"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: { try { root.monitors = JSON.parse(text).monitors || [] } catch (e) {} }
+    }
+  }
+  Process {
+    id: backgroundSetProc
+    onExited: root.refresh()
   }
   Component.onCompleted: refresh()
   Process {
@@ -151,19 +205,6 @@ ColumnLayout {
         }
       }
 
-      SettingsLabel { text: "Background" }
-      SettingValue {
-        value: root.backgroundName
-        elide: Text.ElideMiddle
-        Button {
-          focusable: true
-          bordered: true
-          text: "Change…"
-          accessibleName: "Change the background"
-          onClicked: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
-        }
-      }
-
       // A theme from its git address, as `karchy theme install` takes it.
       // Installed means applied: the Theme row above shows it, and the
       // picker lists it.
@@ -199,6 +240,135 @@ ColumnLayout {
             : "Themes come from their authors, not from karchy."
         }
       }
+    }
+  }
+
+  // The background, as Windows' Personalize › Background (D-299).
+  Section {
+    title: "Background"
+
+    GridLayout {
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      SettingsLabel { text: "Personalize your background" }
+      ButtonGroup {
+        options: [
+          { value: "picture", label: "Picture" },
+          { value: "slideshow", label: "Slideshow" }
+        ]
+        value: root.background.mode
+        onChanged: function(value) { if (value !== root.background.mode) root.setBackground(["karchy-settings-background", "mode", value]) }
+      }
+
+      // A picture: for every display, and with several, each display's own.
+      SettingsLabel { visible: !root.slideshow; text: root.orderedMonitors.length > 1 ? "All displays" : "Picture" }
+      SettingValue {
+        visible: !root.slideshow
+        value: root.backgroundName
+        elide: Text.ElideMiddle
+        Button {
+          focusable: true
+          bordered: true
+          text: "Change…"
+          accessibleName: "Change the background"
+          onClicked: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
+        }
+      }
+
+    }
+
+    // Each display's own picture, with several: "Same as all" until it has
+    // one, and the way back to it beside Change….
+    Repeater {
+      model: !root.slideshow && root.orderedMonitors.length > 1 ? root.orderedMonitors : []
+
+      delegate: GridLayout {
+        id: displayRow
+        required property var modelData
+        readonly property string own: (root.background.displays || {})[modelData.key] || ""
+        Layout.fillWidth: true
+        columns: root.wide ? 2 : 1
+        columnSpacing: Style.spacing.xxl
+        rowSpacing: Style.spacing.md
+
+        SettingsLabel {
+          text: root.monitorNumbers[displayRow.modelData.name] + "  " + DisplaysModel.displayName(displayRow.modelData)
+          elide: Text.ElideMiddle
+        }
+        SettingValue {
+          value: displayRow.own !== "" ? root.fileName(displayRow.own) : "Same as all"
+          elide: Text.ElideMiddle
+          Button {
+            visible: displayRow.own !== ""
+            focusable: true
+            iconText: Icons.glyph("ui.undo")
+            tooltipText: "Same as all displays"
+            onClicked: root.setBackground(["karchy-settings-background", "forget", displayRow.modelData.key])
+          }
+          Button {
+            focusable: true
+            bordered: true
+            text: "Change…"
+            accessibleName: "Change the background of " + DisplaysModel.displayName(displayRow.modelData)
+            onClicked: root.setBackground(["karchy-theme-bg-switcher", "--display", displayRow.modelData.key])
+          }
+        }
+      }
+    }
+
+    GridLayout {
+      visible: root.slideshow
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      // The slideshow.
+      SettingsLabel { visible: root.slideshow; text: "Picture album" }
+      SettingValue {
+        visible: root.slideshow
+        value: root.background.album !== "" ? root.fileName(root.background.album) : "Theme backgrounds"
+        elide: Text.ElideMiddle
+        Button {
+          visible: root.background.album !== ""
+          focusable: true
+          iconText: Icons.glyph("ui.undo")
+          tooltipText: "Use the theme's backgrounds"
+          onClicked: root.setBackground(["karchy-settings-background", "album", "theme"])
+        }
+        Button {
+          focusable: true
+          bordered: true
+          text: "Browse…"
+          accessibleName: "Choose the picture album"
+          onClicked: root.setBackground(["bash", "-c",
+            'folder=$(karchy-file-choose --folders --title "Choose a picture album" --folder "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME")") && [[ -n $folder ]] && karchy-settings-background album "$folder"'])
+        }
+      }
+
+      SettingsLabel { visible: root.slideshow; text: "Change picture every" }
+      Dropdown {
+        visible: root.slideshow
+        showLabel: false
+        accessibleName: "Change picture every"
+        options: root.everyChoices
+        value: String(root.background.every)
+        busy: backgroundSetProc.running
+        onChanged: function(value) {
+          if (value !== String(root.background.every)) root.setBackground(["karchy-settings-background", "every", value])
+        }
+      }
+    }
+
+    SettingRow {
+      visible: root.slideshow
+      label: "Shuffle the picture order"
+      checked: root.background.shuffle === true
+      busy: backgroundSetProc.running
+      onToggled: root.setBackground(["karchy-settings-background", "shuffle", checked ? "off" : "on"])
     }
   }
 

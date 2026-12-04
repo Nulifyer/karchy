@@ -9,15 +9,28 @@
 # chooser instead, and a picture chosen there becomes the background as Files'
 # "Set as background" makes it (karchy-file-action wallpaper), so nothing is
 # printed for the caller to set.
+#
+# --display <monitor> picks one display's own picture (D-299) and sets it
+# itself, through karchy-settings-background, from the picker or Browse….
+
+display=""
+if [[ ${1:-} == "--display" ]]; then
+  display="${2:-}"
+  [[ -n $display ]] || { echo "Usage: karchy-theme-bg-switcher [--display <monitor>]" >&2; exit 1; }
+fi
 
 theme_name=$(cat "$HOME/.local/state/karchy/current/theme.name" 2>/dev/null)
 current_background=$(readlink -f "$HOME/.local/state/karchy/current/background" 2>/dev/null)
 
-karchy-menu-images \
+if [[ -n $display ]]; then
+  current_background=$(karchy-settings-background status 2>/dev/null | jq -r --arg d "$display" '.displays[$d] // .background // empty')
+fi
+
+chosen=$(karchy-menu-images \
   --browse \
   --selected "$current_background" \
   "$HOME/.local/state/karchy/current/theme/backgrounds" \
-  "$HOME/.config/karchy/backgrounds/$theme_name"
+  "$HOME/.config/karchy/backgrounds/$theme_name")
 status=$?
 
 # Exit 3: no backgrounds to offer (karchy-menu-images opens no empty picker).
@@ -31,8 +44,18 @@ if (( status == 4 )); then
   [[ -d $folder ]] || folder=$HOME
   image=$(karchy-file-choose --title "Choose a background" --folder "$folder" \
     --filter "Images|*.jpg *.jpeg *.png *.gif *.bmp *.webp *.JPG *.JPEG *.PNG *.WEBP") || exit 0
-  [[ -n $image ]] && karchy-file-action wallpaper "$image"
+  if [[ -n $display ]]; then
+    [[ -n $image ]] && karchy-settings-background picture "$display" "$image" >/dev/null
+  else
+    [[ -n $image ]] && karchy-file-action wallpaper "$image"
+  fi
   exit 0
 fi
 
+if [[ -n $display ]]; then
+  (( status == 0 )) && [[ -n $chosen ]] && karchy-settings-background picture "$display" "$chosen" >/dev/null
+  exit "$status"
+fi
+
+[[ -n $chosen ]] && printf '%s\n' "$chosen"
 exit "$status"

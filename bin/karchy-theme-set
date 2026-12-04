@@ -212,6 +212,9 @@ set_theme_background() {
 
   new_background="$CHOSEN_THEME_BACKGROUND"
   new_background_snapshot=""
+  # A theme brings its background to every display, as a Windows theme does
+  # (D-299): the displays' own pictures go. A slideshow stays a slideshow.
+  karchy-settings-background clear-displays 2>/dev/null || true
   if [[ -n $PREPARED_BACKGROUND_SNAPSHOT && $PREPARED_BACKGROUND == "$new_background" ]]; then
     new_background_snapshot="$PREPARED_BACKGROUND_SNAPSHOT"
   else
