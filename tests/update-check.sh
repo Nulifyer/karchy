@@ -21,8 +21,12 @@ stub vercmp '[[ $1 == "$2" ]] && echo 0 || { [[ $(printf "%s\n" "$1" "$2" | sort
 stub pacman 'case $1 in -Slq) echo karchy ;; -Q) echo "hyprland 0.57.2-2" ;; -Spdd) echo 0.58.0-1 ;; esac'
 stub curl '[[ -e $FAKE/offline ]] && exit 7; cat "$FAKE/release"'
 stub karchy-update-hold 'cat "$FAKE/held" 2>/dev/null; true'
-# karchy-notification-send -g update -t 0 TITLE BODY --action LABEL COMMAND...
-stub karchy-notification-send 'echo "send $5|$6" >>"$FAKE/log"; [[ ${7:-} != --action ]] || echo "action $8|${*:9}" >>"$FAKE/log"'
+# karchy-notification-send [-g G] [-t MS] TITLE [BODY] [--action LABEL COMMAND...];
+# Its -t and -u go to $FAKE/options as "TITLE|-t MS -u URGENCY".
+stub karchy-notification-send 'options=""; while [[ ${1:-} == -* && $1 != --action ]]; do [[ $1 != -t && $1 != -u ]] || options+=" $1 $2"; shift 2; done
+title=$1 body=""; shift; [[ ${1:-} == --action ]] || { body=${1:-}; shift; }
+echo "$title|${options# }" >>"$FAKE/options"
+echo "send $title|$body" >>"$FAKE/log"; [[ ${1:-} != --action ]] || echo "action $2|${*:3}" >>"$FAKE/log"'
 # karchy-shell -q notifications withdraw TITLE
 stub karchy-shell 'echo "$3 $4" >>"$FAKE/log"'
 export PATH="$tmp/bin:$root/bin:$PATH"
@@ -84,6 +88,16 @@ rm "$FAKE/held"
 run $((t1 + 5 * day)) >/dev/null
 check "hold taken back" "$(log)" "withdraw Hyprland's update is held back"
 check "record gone" "$([[ -e $XDG_STATE_HOME/karchy/update-hold ]] && echo kept || echo none)|$(state .held)" "none|null"
+
+# A new release: announced once with Update now. It times out as a normal
+# notification does, which leaves it waiting in the panel with its button.
+published 2027-01-01T00:00:00Z
+sed -i 's/^VERSION=.*/VERSION=0.1.4/' "$FAKE/release"
+: >"$FAKE/options"
+run $((t1 + 6 * day)) >/dev/null
+check "release announced" "$(log)" "send karchy 0.1.4 is available|
+action Update now|karchy-launch-floating-terminal-with-presentation karchy-update"
+check "release times out and waits" "$(cat "$FAKE/options")" "karchy 0.1.4 is available|-u normal"
 
 echo "update-check: $pass passed, $failures failed"
 ((failures == 0))
