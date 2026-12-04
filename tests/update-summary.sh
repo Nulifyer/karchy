@@ -56,9 +56,11 @@ check "friendly names" "$(for p in linux-firmware linux nvidia-open mesa intel-u
 
 saved_plan=$tmp/plan.json confirmed=2026-12-04T10:00:00Z
 echo '{"checked":"2026-12-04T10:00:00Z","changes":[{"name":"linux","new":"6.18.1-1"},{"name":"old","new":"2-1"},{"name":"zsh","new":"5.9-1"}],"retired":{"remove":[]}}' >"$saved_plan"
-changes=$'linux\t6.18.2-1\t6.18.0-1\nzsh\t5.9-1\t5.8-1'
-retire_remove=()
-check "what changed since the check" "$(plan_difference)" "linux: now 6.18.2-1 (the check found 6.18.1-1)
+changes=$'linux\t6.18.2-1\t6.18.0-1\nzsh\t5.9-1\t5.8-1\nfresh\t1-1\t'
+retire_remove=(gone)
+check "what changed since the check" "$(plan_difference)" "New since the check: fresh 1-1
+New since the check: gone (removed)
+linux: now 6.18.2-1 (the check found 6.18.1-1)
 No longer part of the update: old"
 confirmed=2026-12-04T11:00:00Z
 check "a list that is gone" "$(plan_difference)" "The list the Updates window showed is gone; here is the list as it is now."

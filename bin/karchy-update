@@ -773,8 +773,10 @@ plan_difference() {
   shown=$(jq -r '(.changes[] | [.name, .new] | @tsv), ((.retired.remove // [])[] | [., "removed"] | @tsv)' "$saved_plan" | sort -u)
   now=$(plan_lines)
   [[ $shown != "$now" ]] || return 0
-  join -t $'\t' -a1 -a2 -e '' -o 0,1.2,2.2 <(printf '%s\n' "$shown") <(printf '%s\n' "$now") |
-    while IFS=$'\t' read -r name was is; do
+  # Read with "|" between the fields: read merges tabs, so a tab would lose
+  # the empty side of a package on only one list.
+  join -t $'\t' -a1 -a2 -e '' -o 0,1.2,2.2 <(printf '%s\n' "$shown") <(printf '%s\n' "$now") | tr '\t' '|' |
+    while IFS='|' read -r name was is; do
       [[ $was != "$is" ]] || continue
       if [[ -z $was ]]; then
         if [[ $is == removed ]]; then say update.newRemoved "$name"; else say update.newSince "$name" "$is"; fi
