@@ -36,6 +36,15 @@ assert.deepStrictEqual(["DP-3", "DP-1"].map(n => M.slide(pics, 2, ranks[n])), ["
 assert.strictEqual(M.slide(["/a/1.jpg"], 5, 1), "/a/1.jpg")
 assert.strictEqual(M.slide([], 0, 0), "")
 
+// A picture that fails to load drops out of the album: each display moves on
+// to the next one; with none left, the displays show every display's background.
+const fine = M.usable(pics, { "/a/2.jpg": true })
+assert.deepStrictEqual(fine, ["/a/1.jpg", "/a/3.jpg"])
+assert.deepStrictEqual(["DP-3", "DP-1"].map(n => M.slide(fine, 0, ranks[n])), ["/a/1.jpg", "/a/3.jpg"])
+assert.deepStrictEqual(M.usable(pics, {}), pics)
+assert.deepStrictEqual(M.usable(pics, null), pics)
+assert.strictEqual(M.slide(M.usable(["/a/1.jpg"], { "/a/1.jpg": true }), 0, 0), "")
+
 // The next picture: in order, or with shuffle another one, never the same one twice running.
 assert.strictEqual(M.nextIndex(2, 3, false, 0.5), 0)
 for (const r of [0, 0.3, 0.6, 0.99, 1]) {

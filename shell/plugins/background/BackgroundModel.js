@@ -44,6 +44,14 @@ function album(lines) {
   return out
 }
 
+// The album without the pictures that failed to load (`broken`), so a
+// slideshow goes on to the next one instead of waiting on it.
+function usable(pictures, broken) {
+  var list = pictures || []
+  if (!broken) return list
+  return list.filter(function(path) { return !broken[path] })
+}
+
 // The picture of the display ranked `rank` (the main display 0) while the
 // slideshow is at `index`: each display a different one while there are
 // enough, the next ones in the album.
@@ -89,5 +97,5 @@ function ranks(names, mainName) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { parse: parse, album: album, slide: slide, nextIndex: nextIndex, ownPath: ownPath, ranks: ranks, EVERY: EVERY }
+  module.exports = { parse: parse, album: album, usable: usable, slide: slide, nextIndex: nextIndex, ownPath: ownPath, ranks: ranks, EVERY: EVERY }
 }

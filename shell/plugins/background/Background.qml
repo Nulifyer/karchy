@@ -73,9 +73,10 @@ Item {
   readonly property bool slideshow: bgSettings.mode === "slideshow"
   property var albumPictures: []
   property int slideIndex: 0
-  // Pictures of a display's own that failed to load: that display shows
-  // every display's background instead.
+  // Pictures that failed to load: a display's own gives way to every
+  // display's background, and a slideshow goes on without it.
   property var brokenPictures: ({})
+  readonly property var slidePictures: Model.usable(albumPictures, brokenPictures)
 
   // Each display's place in the slideshow: the main display first.
   readonly property var slideRanks: Model.ranks(Quickshell.screens.map(function(screen) { return String(screen.name) }),
@@ -83,7 +84,7 @@ Item {
 
   function slideFor(screenName) {
     if (!slideshow) return ""
-    return Model.slide(albumPictures, slideIndex, slideRanks[screenName] || 0)
+    return Model.slide(slidePictures, slideIndex, slideRanks[screenName] || 0)
   }
 
   // Whether any display shows every display's background now: a change of
@@ -122,7 +123,7 @@ Item {
   }
 
   function nextSlide() {
-    slideIndex = Model.nextIndex(slideIndex, albumPictures.length, bgSettings.shuffle, Math.random())
+    slideIndex = Model.nextIndex(slideIndex, slidePictures.length, bgSettings.shuffle, Math.random())
     refreshAlbum()
   }
 
@@ -154,7 +155,7 @@ Item {
   Timer {
     interval: root.bgSettings.every * 1000
     repeat: true
-    running: root.slideshow && root.albumPictures.length > 1 && !root.suspended
+    running: root.slideshow && root.slidePictures.length > 1 && !root.suspended
     onTriggered: root.nextSlide()
   }
 
@@ -513,7 +514,10 @@ Item {
       function applyOwn() {
         var target = ownTarget
         var to = target !== "" ? target : root.displayedBackground
-        var from = follows ? root.displayedBackground : (ownIncoming || ownDisplayed)
+        // A picture that never loaded is not shown: the reveal starts from
+        // what is on screen.
+        var incoming = ownIncoming && !root.brokenPictures[ownIncoming] ? ownIncoming : ""
+        var from = follows ? root.displayedBackground : (incoming || ownDisplayed)
         ownRevealAnimation.stop()
         ownFinishing = false
         if (to === from) {
@@ -530,7 +534,7 @@ Item {
         root.requestNativeSize(from)
         // Straight there with nothing to reveal from, for a video, and while
         // a video background has this layer put away.
-        if (!from || !to || root.isVideo(to) || root.isVideo(from) || root.suspended) {
+        if (!from || !to || root.isVideo(to) || root.isVideo(from) || root.suspended || root.brokenPictures[from]) {
           ownIncoming = ""
           ownOld = ""
           ownProgress = 1
@@ -695,7 +699,13 @@ Item {
           cache: false
           smooth: true
           mipmap: true
-          onStatusChanged: panel.maybeStartReveal()
+          onStatusChanged: {
+            // A display's own picture or slide that can't be read: the
+            // display goes on to the next one rather than wait on it.
+            if (status === Image.Error && !panel.follows && framePath !== "" && framePath === panel.ownIncoming)
+              root.noteBroken(framePath)
+            panel.maybeStartReveal()
+          }
         }
       }
 
