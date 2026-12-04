@@ -206,9 +206,9 @@ ColumnLayout {
   // What the new binding still needs, said beside each field once Add was
   // pressed; "" when it is there.
   property bool addTried: false
-  readonly property string nameMissing: root.addTried && descriptionField.text.trim() === "" ? "Type a name." : ""
-  readonly property string commandMissing: root.addTried && commandField.text.trim() === "" ? "Type the command to run." : ""
-  readonly property string keysMissing: root.addTried && root.capturedKeys === "" && root.capture === "" ? "Record the keys." : ""
+  readonly property string nameMissing: root.addTried && descriptionField.text.trim() === "" ? Commons.I18n.t("keybindings.typeName") : ""
+  readonly property string commandMissing: root.addTried && commandField.text.trim() === "" ? Commons.I18n.t("keybindings.typeCommand") : ""
+  readonly property string keysMissing: root.addTried && root.capturedKeys === "" && root.capture === "" ? Commons.I18n.t("keybindings.recordKeysMissing") : ""
 
   function saveCustom() {
     root.addTried = true
@@ -333,8 +333,8 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Keybindings"
-    explanation: "Changes apply at once and are kept in keybindings.json. A binding in your own bindings.lua loads last and wins: it shows here and is changed there. In the list: Enter changes a binding, A adds another for the same action, Delete removes it, R brings the default back."
+    title: Commons.I18n.t("keybindings.title")
+    explanation: Commons.I18n.t("keybindings.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/hypr/bindings.lua" }
   }
 
@@ -354,10 +354,9 @@ ColumnLayout {
   InlineMessage {
     kind: "info"
     text: root.listing.stale && root.listing.stale.length > 0
-      ? (root.listing.stale.length === 1 ? "One of your changes no longer applies: " : root.listing.stale.length + " of your changes no longer apply: ")
-        + root.listing.stale.map(function(item) { return item.text }).join("; ") + "."
+      ? Commons.I18n.fill(Commons.I18n.tn("keybindings.staleChanges", root.listing.stale.length), [Commons.I18n.formatNumber(root.listing.stale.length), root.listing.stale.map(function(item) { return item.text }).join("; ")])
       : ""
-    actionText: "Remove"
+    actionText: Commons.I18n.t("keybindings.remove")
     onAction: root.run(["reset", "--stale"])
   }
 
@@ -375,7 +374,7 @@ ColumnLayout {
       Layout.fillWidth: true
       Layout.columnSpan: root.wide ? 1 : 3
       visible: !root.recording
-      placeholderText: "Search actions and keys"
+      placeholderText: Commons.I18n.t("keybindings.searchPlaceholder")
       onTextChanged: root.searchText = text
       Keys.onDownPressed: list.forceActiveFocus()
     }
@@ -387,11 +386,11 @@ ColumnLayout {
       spacing: Style.spacing.md
       Quiet {
         visible: root.recordedKeys === ""
-        text: root.pendingMods.length > 0 ? root.pendingMods.join(" + ") + " + …" : "Press the keys to look for"
+        text: root.pendingMods.length > 0 ? root.pendingMods.join(" + ") + " + …" : Commons.I18n.t("keybindings.pressToFind")
         font.pixelSize: Style.font.body
       }
       KeyCaps { labels: root.recordedLabels }
-      Quiet { visible: root.recordedKeys !== ""; text: root.rows.length === 0 ? "Not bound" : "" }
+      Quiet { visible: root.recordedKeys !== ""; text: root.rows.length === 0 ? Commons.I18n.t("keybindings.notBound") : "" }
       Item { Layout.fillWidth: true; implicitHeight: searchField.implicitHeight }
     }
 
@@ -401,8 +400,8 @@ ColumnLayout {
       bordered: true
       selected: root.recording
       iconText: Icons.glyph("input.keyboard")
-      text: root.recording ? "Stop" : "Record keys"
-      accessibleName: root.recording ? "Stop looking for recorded keys" : "Search by pressing a key combination"
+      text: root.recording ? Commons.I18n.t("keybindings.stop") : Commons.I18n.t("keybindings.recordKeys")
+      accessibleName: root.recording ? Commons.I18n.t("keybindings.stopRecordingName") : Commons.I18n.t("keybindings.recordName")
       onClicked: {
         if (root.recording) { root.stopRecording(); return }
         root.recording = true
@@ -417,7 +416,7 @@ ColumnLayout {
       Layout.minimumWidth: Style.spacing.rowButtonWidth
       showLabel: false
       value: root.filter
-      options: Model.FILTERS
+      options: Model.FILTERS.map(function(f) { return { value: f.value, label: Commons.I18n.t("keybindings.filter." + f.value) } })
       onChanged: function(value) { root.filter = value }
     }
 
@@ -426,8 +425,8 @@ ColumnLayout {
       focusable: true
       bordered: true
       enabled: !root.adding
-      text: "Add…"
-      accessibleName: "Add a keybinding that runs a command"
+      text: Commons.I18n.t("keybindings.add")
+      accessibleName: Commons.I18n.t("keybindings.addName")
       onClicked: {
         root.adding = true
         root.capturedKeys = ""
@@ -441,7 +440,7 @@ ColumnLayout {
   // A binding of the person's own: a name, a command and keys.
   Section {
     visible: root.adding
-    title: "New keybinding"
+    title: Commons.I18n.t("keybindings.newTitle")
 
     GridLayout {
       Layout.fillWidth: true
@@ -449,21 +448,21 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Name"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("keybindings.name"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
-        TextField { id: descriptionField; Layout.fillWidth: true; placeholderText: "SSH to my server" }
-        FieldNote { hint: "As the list shows it"; error: root.nameMissing }
+        TextField { id: descriptionField; Layout.fillWidth: true; placeholderText: Commons.I18n.t("keybindings.namePlaceholder") }
+        FieldNote { hint: Commons.I18n.t("keybindings.nameHint"); error: root.nameMissing }
       }
-      SettingsLabel { text: "Command"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("keybindings.command"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
-        TextField { id: commandField; Layout.fillWidth: true; placeholderText: "footclient ssh my-server" }
+        TextField { id: commandField; Layout.fillWidth: true; placeholderText: Commons.I18n.t("keybindings.commandPlaceholder") }
         FieldNote { error: root.commandMissing }
       }
-      SettingsLabel { text: "Keys"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("keybindings.keys"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
@@ -474,7 +473,7 @@ ColumnLayout {
           focusable: true
           bordered: true
           selected: root.capture === "custom"
-          text: root.capture === "custom" ? "Press the keys, then Enter" : root.capturedKeys === "" ? "Record keys…" : "Change…"
+          text: root.capture === "custom" ? Commons.I18n.t("keybindings.pressThenEnter") : root.capturedKeys === "" ? Commons.I18n.t("keybindings.recordKeysMore") : Commons.I18n.t("keybindings.change")
           onClicked: root.startCapture("custom")
         }
         KeyCaps { labels: root.adding ? (root.capturedKeys !== "" ? root.capturedLabels : root.capture === "custom" ? root.pendingMods : []) : [] }
@@ -489,8 +488,7 @@ ColumnLayout {
       Layout.fillWidth: true
       textFormat: Text.PlainText
       wrapMode: Text.Wrap
-      text: "Also bound to: " + root.captureConflicts.map(function(row) { return row.action }).join(", ")
-        + (root.confirming ? ". Both will run on these keys." : "")
+      text: (root.confirming ? Commons.I18n.t("keybindings.alsoBoundBoth") : Commons.I18n.t("keybindings.alsoBound")).arg(root.captureConflicts.map(function(row) { return row.action }).join(", "))
       color: Commons.Color.status.warning
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -504,10 +502,10 @@ ColumnLayout {
         variant: "primary"
         busy: changeProc.running
         enabled: root.capture === ""
-        text: root.adding && root.confirming ? "Add anyway" : "Add keybinding"
+        text: root.adding && root.confirming ? Commons.I18n.t("keybindings.addAnyway") : Commons.I18n.t("keybindings.addKeybinding")
         onClicked: root.saveCustom()
       }
-      Button { focusable: true; bordered: true; text: "Cancel"; onClicked: root.closeForm() }
+      Button { focusable: true; bordered: true; text: Commons.I18n.t("common.cancel"); onClicked: root.closeForm() }
     }
   }
 
@@ -522,13 +520,13 @@ ColumnLayout {
       Layout.fillWidth: true
       textFormat: Text.PlainText
       wrapMode: Text.Wrap
-      text: root.rows.length > 0 ? (root.rows.length === 1 ? "1 keybinding" : root.rows.length + " keybindings")
-        : root.recordedKeys !== "" ? "Nothing is bound to these keys."
-        : root.searchText.trim() !== "" ? "No keybinding matches \"" + root.searchText.trim() + "\"."
-        : root.filter === "changed" ? "Nothing is changed: every binding is as karchy ships it."
-        : root.filter === "conflicts" ? "No two actions share keys."
-        : root.filter === "yours" ? "Nothing is set in your own bindings.lua."
-        : root.filter === "addons" ? "No add-on brings keybindings."
+      text: root.rows.length > 0 ? Commons.I18n.tn("keybindings.count", root.rows.length).arg(Commons.I18n.formatNumber(root.rows.length))
+        : root.recordedKeys !== "" ? Commons.I18n.t("keybindings.nothingBound")
+        : root.searchText.trim() !== "" ? Commons.I18n.t("keybindings.noMatch").arg(root.searchText.trim())
+        : root.filter === "changed" ? Commons.I18n.t("keybindings.noneChanged")
+        : root.filter === "conflicts" ? Commons.I18n.t("keybindings.noConflicts")
+        : root.filter === "yours" ? Commons.I18n.t("keybindings.noneYours")
+        : root.filter === "addons" ? Commons.I18n.t("keybindings.noAddons")
         : ""
       color: Commons.Color.textSecondary
       font.family: Style.font.family
@@ -538,7 +536,7 @@ ColumnLayout {
       visible: root.narrowed
       focusable: true
       bordered: true
-      text: "Show all"
+      text: Commons.I18n.t("notifications.showAll")
       onClicked: root.showAll()
     }
   }
@@ -550,7 +548,7 @@ ColumnLayout {
     spacing: Style.spacing.lg
     activeFocusOnTab: root.rows.length > 0
     Accessible.role: Accessible.List
-    Accessible.name: "Keybindings"
+    Accessible.name: Commons.I18n.t("keybindings.title")
 
     // What Settings keeps in view when the keyboard comes here: the current
     // row, or nothing after a click (root.selectByPointer).
@@ -585,7 +583,13 @@ ColumnLayout {
       delegate: Section {
         id: groupSection
         required property var modelData
-        title: modelData.name
+        // karchy's own groups by their English names, which bindings.lua
+        // names them by; an add-on's group reads as it names itself.
+        title: Commons.I18n.t({ "Windows": "keybindings.group.windows", "Workspaces and monitors": "keybindings.group.workspaces",
+          "Shell and system": "keybindings.group.shell", "Accessibility": "keybindings.group.accessibility",
+          "Apps": "keybindings.group.apps", "Capture": "keybindings.group.capture", "Laptop lid": "keybindings.group.lid",
+          "Clipboard": "keybindings.group.clipboard", "Hardware keys": "keybindings.group.hardware",
+          "Your own": "keybindings.group.yours", "Other": "keybindings.group.other" }[modelData.name] || "", modelData.name)
         contentSpacing: 0
 
         Repeater {
@@ -603,7 +607,7 @@ ColumnLayout {
             Component.onDestruction: if (root.rowItems[modelData.id] === rowItem) delete root.rowItems[modelData.id]
 
             Accessible.role: Accessible.ListItem
-            Accessible.name: modelData.action + ", " + (modelData.labels.length > 0 ? modelData.labels.join(" + ") : "not bound") + ", from " + modelData.source
+            Accessible.name: Commons.I18n.t("keybindings.rowName").arg(modelData.action).arg(modelData.labels.length > 0 ? modelData.labels.join(" + ") : Commons.I18n.t("keybindings.notBoundLower")).arg(modelData.source)
 
             Rectangle {
               Layout.fillWidth: true
@@ -654,7 +658,7 @@ ColumnLayout {
                   Layout.preferredWidth: Style.size(180)
                   implicitHeight: caps.implicitHeight
                   KeyCaps { id: caps; anchors.verticalCenter: parent.verticalCenter; labels: rowItem.modelData.labels }
-                  Quiet { visible: rowItem.modelData.keys === ""; anchors.verticalCenter: parent.verticalCenter; text: "Not bound" }
+                  Quiet { visible: rowItem.modelData.keys === ""; anchors.verticalCenter: parent.verticalCenter; text: Commons.I18n.t("keybindings.notBound") }
                 }
 
                 // Where the binding in effect comes from.
@@ -684,14 +688,14 @@ ColumnLayout {
                     PanelActionButton {
                       enabled: rowItem.editable
                       iconText: Icons.glyph(rowItem.editable ? "ui.edit" : "system.lock")
-                      tooltipText: rowItem.editable ? (rowItem.modelData.keys === "" ? "Give it keys (Enter)" : "Change the keys (Enter)") : rowItem.modelData.readOnly
+                      tooltipText: rowItem.editable ? (rowItem.modelData.keys === "" ? Commons.I18n.t("keybindings.giveKeys") : Commons.I18n.t("keybindings.changeKeys")) : rowItem.modelData.readOnly
                       onClicked: { root.currentId = rowItem.modelData.id; root.startCapture("change") }
                     }
                     PanelActionButton {
                       readonly property bool resets: rowItem.modelData.defaultKeys !== "" && rowItem.modelData.state !== "default"
                       enabled: rowItem.editable && (resets || rowItem.modelData.keys !== "" || rowItem.modelData.defaultKeys === "")
                       iconText: Icons.glyph(resets ? "ui.undo" : "ui.delete")
-                      tooltipText: !rowItem.editable ? "" : resets ? "Back to the default (R)" : "Remove (Delete)"
+                      tooltipText: !rowItem.editable ? "" : resets ? Commons.I18n.t("keybindings.backToDefault") : Commons.I18n.t("keybindings.removeKey")
                       onClicked: {
                         root.currentId = rowItem.modelData.id
                         if (resets) root.resetCurrent()
@@ -734,7 +738,7 @@ ColumnLayout {
               }
               Quiet {
                 visible: rowItem.modelData.conflicts.length > 0
-                text: "Also bound to: " + rowItem.modelData.conflicts.join(", ")
+                text: Commons.I18n.t("keybindings.alsoBound").arg(rowItem.modelData.conflicts.join(", "))
                 color: Commons.Color.status.warning
               }
               Quiet {
@@ -762,13 +766,13 @@ ColumnLayout {
                   Layout.fillWidth: !root.wide
                   textFormat: Text.PlainText
                   wrapMode: Text.Wrap
-                  text: root.confirming ? "New keys:" : root.capture === "another" ? "Press one more key combination, then Enter." : "Press the new key combination, then Enter."
+                  text: root.confirming ? Commons.I18n.t("keybindings.newKeys") : root.capture === "another" ? Commons.I18n.t("keybindings.pressAnother") : Commons.I18n.t("keybindings.pressNew")
                   color: Commons.Color.foreground
                   font.family: Style.font.family
                   font.pixelSize: Style.font.body
                 }
                 KeyCaps { labels: rowItem.editing ? (root.capturedKeys !== "" ? root.capturedLabels : root.pendingMods) : [] }
-                Quiet { visible: !root.confirming; text: root.capturedKeys === "" ? "Esc cancels" : "Esc clears" }
+                Quiet { visible: !root.confirming; text: root.capturedKeys === "" ? Commons.I18n.t("keybindings.escCancels") : Commons.I18n.t("keybindings.escClears") }
                 Item { Layout.fillWidth: true; implicitHeight: 1 }
               }
               Text {
@@ -776,8 +780,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                text: "Also bound to: " + root.captureConflicts.filter(function(other) { return other.id !== rowItem.modelData.id })
-                  .map(function(other) { return other.action }).join(", ")
+                text: Commons.I18n.t("keybindings.alsoBound").arg(root.captureConflicts.filter(function(other) { return other.id !== rowItem.modelData.id })
+                  .map(function(other) { return other.action }).join(", "))
                 color: Commons.Color.status.warning
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body
@@ -794,18 +798,18 @@ ColumnLayout {
                   id: replaceButton
                   focusable: true
                   variant: "primary"
-                  text: "Replace"
-                  accessibleName: "Use these keys here and unbind the other action"
+                  text: Commons.I18n.t("keybindings.replace")
+                  accessibleName: Commons.I18n.t("keybindings.replaceName")
                   onClicked: root.commit("--replace")
                   Keys.onEscapePressed: root.endCapture(true)
                 }
-                Button { focusable: true; bordered: true; text: "Keep both"; onClicked: root.commit("--keep-both"); Keys.onEscapePressed: root.endCapture(true) }
-                Button { focusable: true; bordered: true; text: "Cancel"; onClicked: root.endCapture(true); Keys.onEscapePressed: root.endCapture(true) }
+                Button { focusable: true; bordered: true; text: Commons.I18n.t("keybindings.keepBoth"); onClicked: root.commit("--keep-both"); Keys.onEscapePressed: root.endCapture(true) }
+                Button { focusable: true; bordered: true; text: Commons.I18n.t("common.cancel"); onClicked: root.endCapture(true); Keys.onEscapePressed: root.endCapture(true) }
                 Quiet {
                   Layout.columnSpan: root.wide ? 1 : 3
                   Layout.fillWidth: true
                   wrapMode: Text.Wrap
-                  text: "Replace unbinds the other action. Keep both runs both."
+                  text: Commons.I18n.t("keybindings.replaceHint")
                 }
               }
             }
@@ -820,12 +824,11 @@ ColumnLayout {
     focusable: true
     bordered: true
     variant: "destructive"
-    text: "Reset all…"
-    accessibleName: "Remove every keybinding change made in Settings"
+    text: Commons.I18n.t("keybindings.resetAll")
+    accessibleName: Commons.I18n.t("keybindings.resetAllName")
     onClicked: if (root.settings) root.settings.ask(
-      "Go back to karchy's keybindings? " + (root.listing.changes === 1 ? "The one change" : "All " + root.listing.changes + " changes")
-        + " made here are forgotten, your own added bindings included. Your bindings.lua is not touched.",
-      "Reset all", function() { root.run(["reset", "--all"]) })
+      Commons.I18n.fill(Commons.I18n.tn("keybindings.resetAllAsk", root.listing.changes), [Commons.I18n.formatNumber(root.listing.changes)]),
+      Commons.I18n.t("keybindings.resetAllConfirm"), function() { root.run(["reset", "--all"]) })
   }
 
   // The key capture: an item that holds the keyboard while keys are wanted.

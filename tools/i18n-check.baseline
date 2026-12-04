@@ -383,44 +383,6 @@
 1	shell/plugins/settings/InputSection.qml	Tap twice and drag
 1	shell/plugins/settings/InputSection.qml	Touchpad
 1	shell/plugins/settings/InputSection.qml	Try it here
-1	shell/plugins/settings/KeybindingsSection.qml	 keybindings
-1	shell/plugins/settings/KeybindingsSection.qml	1 keybinding
-1	shell/plugins/settings/KeybindingsSection.qml	Add anyway
-1	shell/plugins/settings/KeybindingsSection.qml	Add keybinding
-1	shell/plugins/settings/KeybindingsSection.qml	Add…
-3	shell/plugins/settings/KeybindingsSection.qml	Also bound to: 
-1	shell/plugins/settings/KeybindingsSection.qml	As the list shows it
-1	shell/plugins/settings/KeybindingsSection.qml	Back to the default (R)
-2	shell/plugins/settings/KeybindingsSection.qml	Cancel
-1	shell/plugins/settings/KeybindingsSection.qml	Change the keys (Enter)
-1	shell/plugins/settings/KeybindingsSection.qml	Change…
-1	shell/plugins/settings/KeybindingsSection.qml	Command
-1	shell/plugins/settings/KeybindingsSection.qml	Esc cancels
-1	shell/plugins/settings/KeybindingsSection.qml	Esc clears
-1	shell/plugins/settings/KeybindingsSection.qml	Give it keys (Enter)
-1	shell/plugins/settings/KeybindingsSection.qml	Keep both
-1	shell/plugins/settings/KeybindingsSection.qml	Keybindings
-1	shell/plugins/settings/KeybindingsSection.qml	Keys
-1	shell/plugins/settings/KeybindingsSection.qml	Name
-1	shell/plugins/settings/KeybindingsSection.qml	New keybinding
-1	shell/plugins/settings/KeybindingsSection.qml	New keys:
-2	shell/plugins/settings/KeybindingsSection.qml	Not bound
-1	shell/plugins/settings/KeybindingsSection.qml	Press one more key combination, then Enter.
-1	shell/plugins/settings/KeybindingsSection.qml	Press the keys to look for
-1	shell/plugins/settings/KeybindingsSection.qml	Press the keys, then Enter
-1	shell/plugins/settings/KeybindingsSection.qml	Press the new key combination, then Enter.
-1	shell/plugins/settings/KeybindingsSection.qml	Record keys
-1	shell/plugins/settings/KeybindingsSection.qml	Record keys…
-1	shell/plugins/settings/KeybindingsSection.qml	Remove
-1	shell/plugins/settings/KeybindingsSection.qml	Remove (Delete)
-1	shell/plugins/settings/KeybindingsSection.qml	Replace
-1	shell/plugins/settings/KeybindingsSection.qml	Replace unbinds the other action. Keep both runs both.
-1	shell/plugins/settings/KeybindingsSection.qml	Reset all…
-1	shell/plugins/settings/KeybindingsSection.qml	SSH to my server
-1	shell/plugins/settings/KeybindingsSection.qml	Search actions and keys
-1	shell/plugins/settings/KeybindingsSection.qml	Show all
-1	shell/plugins/settings/KeybindingsSection.qml	Stop
-1	shell/plugins/settings/KeybindingsSection.qml	footclient ssh my-server
 1	shell/plugins/settings/NetworkAdvanced.qml	Advanced
 1	shell/plugins/settings/NetworkAdvanced.qml	Connectivity check
 1	shell/plugins/settings/NetworkAdvanced.qml	Couldn't change the Wi-Fi country.

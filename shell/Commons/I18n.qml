@@ -108,6 +108,16 @@ QtObject {
     return fallback !== undefined ? fallback : key
   }
 
+  // TEXT with each %1, %2… replaced by ARGS[0], ARGS[1]… in one pass, as
+  // karchy-i18n does. For a string whose forms may leave a %N out (a plural's
+  // "one" without the count), where .arg() would fill the wrong hole and warn:
+  // fill(tn("keybindings.resetAllAsk", n), [formatNumber(n)]).
+  function fill(text, args) {
+    return String(text).replace(/%(\d)/g, function(hole, n) {
+      return args[n - 1] !== undefined ? String(args[n - 1]) : hole
+    })
+  }
+
   // A number with the language's decimal separator and digits, ungrouped:
   // formatNumber(13.14, 1) is "13,1" in Danish. Pass decimals to round;
   // without them the value is written as it is.
