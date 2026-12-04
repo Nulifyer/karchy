@@ -21,11 +21,10 @@ ColumnLayout {
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
-  readonly property bool actionRunning: installProc.running || appSetProc.running || sizeSetProc.running
+  readonly property bool actionRunning: installProc.running || appSetProc.running || sizeSlider.running
   // Labels beside their controls where the page has room, above them where
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
-  readonly property var textSizeStops: [9, 10, 11, 12, 14, 16, 20]
 
   // `karchy-font-list --json`.
   property var fonts: []
@@ -122,50 +121,6 @@ ColumnLayout {
   Process {
     id: appSetProc
     onRunningChanged: if (!running) appListProc.running = true
-  }
-
-  // The stop nearest a size: one set from a terminal may lie between two.
-  function nearestTextStop(px) {
-    var best = 0
-    for (var i = 1; i < textSizeStops.length; i++)
-      if (Math.abs(textSizeStops[i] - px) < Math.abs(textSizeStops[best] - px)) best = i
-    return best
-  }
-
-  // The size just chosen, until the desktop has taken it: the slider stays
-  // where it was put. -1 while none is on its way.
-  property int textSizePending: -1
-  readonly property int textSizeIndex: textSizePending >= 0 ? textSizePending : nearestTextStop(Style.font.baseSize)
-  readonly property int textSizePx: textSizePending >= 0 ? textSizeStops[textSizePending] : Style.font.baseSize
-
-  // One change at a time: a step made while one is being set goes next.
-  function setTextSize(index) {
-    if (index === root.textSizeIndex) return
-    root.textSizePending = index
-    if (!sizeSetProc.running) root.sendTextSize()
-  }
-
-  function sendTextSize() {
-    sizeSetProc.sent = root.textSizePending
-    sizeSetProc.command = ["karchy-display-text-size", String(root.textSizeStops[root.textSizePending])]
-    sizeSetProc.running = true
-  }
-
-  Process {
-    id: sizeSetProc
-    property int sent: -1
-    onExited: function(exitCode) {
-      if (root.textSizePending >= 0 && root.textSizePending !== sent && exitCode === 0) root.sendTextSize()
-      // Refused, or the size was already this one: the slider shows what is so.
-      else if (exitCode !== 0 || root.nearestTextStop(Style.font.baseSize) === root.textSizePending) root.textSizePending = -1
-    }
-  }
-
-  Connections {
-    target: Style
-    function onFontBaseSizeChanged() {
-      if (root.nearestTextStop(Style.font.baseSize) === root.textSizePending) root.textSizePending = -1
-    }
   }
 
   Process {
@@ -333,25 +288,9 @@ ColumnLayout {
       }
     }
 
-    // A slider over the sizes, as the display panel on the bar has it and as
-    // Windows sets text size. The size shows while it is dragged; it is set
-    // when the slider is let go and at each key step, since the whole desktop
-    // lays its text out again.
+    // The same slider as Settings › Accessibility has.
     SettingsLabel { text: "Text size" }
-    PageSlider {
-      id: sizeSlider
-      readonly property int px: sizeSlider.dragging ? root.textSizeStops[Math.round(sizeSlider.liveValue)] : root.textSizePx
-
-      accessibleName: "Text size, " + sizeSlider.px + " pixels"
-      minimum: 0
-      maximum: root.textSizeStops.length - 1
-      step: 1
-      integer: true
-      tickCount: root.textSizeStops.length
-      value: root.textSizeIndex
-      onReleased: function(v) { root.setTextSize(Math.round(v)) }
-      valueText: sizeSlider.px + " px"
-    }
+    TextSizeSlider { id: sizeSlider }
   }
 
   InlineMessage {
