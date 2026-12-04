@@ -122,6 +122,7 @@
   {"page": "datetime", "label": "Set time zone automatically", "words": ["automatic time zone", "location"]},
   {"page": "datetime", "label": "Time zone", "under": "Time zone", "id": "time-zone", "words": ["timezone", "tz", "region"]},
   {"page": "datetime", "label": "Regional format", "words": ["region", "locale", "date format", "number format", "decimal comma", "decimal separator", "measurement", "metric", "currency format", "country"]},
+  {"page": "datetime", "label": "First day of week", "words": ["week starts", "start of week", "calendar", "monday", "sunday"]},
   {"page": "datetime", "label": "Bar clock", "words": ["clock format", "24 hour", "12 hour", "show seconds", "taskbar clock"]},
 
   {"page": "users", "label": "Accounts", "words": ["user accounts", "other users", "family", "administrator", "remove user", "delete account"]},

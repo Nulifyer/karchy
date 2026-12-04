@@ -1,8 +1,9 @@
 #!/bin/bash
-# Each person's regional format (D-287): karchy-settings-datetime's formats
-# and format, the root helper system/datetime/locale-generate that adds a
-# format to the computer, and the session's environment
-# (system/datetime/region-env.sh).
+# Each person's regional format and first day of the week (D-287, D-288):
+# karchy-settings-datetime's formats, format and first-day, the root helper
+# system/datetime/locale-generate that adds a format to the computer, the
+# session's environment (system/datetime/region-env.sh), and the person's
+# migration that moves the calendar's old first day.
 # Usage: tests/regional-format.sh
 #
 # Runs as an ordinary user and changes nothing on the machine: everything
@@ -122,7 +123,7 @@ is "sorted by name" "$(cut -f2 <<<"$formats" | sort -f -c 2>&1 && echo sorted)" 
 
 # ---- nothing chosen
 is "the defaults: no file" "$([[ -e $conf ]] && echo file)" ""
-is "status: the language's format" "$(region)" '{"format":"","languageFormat":"en_US.UTF-8"}'
+is "status: the language's format" "$(region)" '{"format":"","languageFormat":"en_US.UTF-8","firstDay":""}'
 
 # ---- a format this computer has
 echo en_GB.UTF-8 >>$t/compiled
@@ -131,12 +132,26 @@ is "...asks nothing of root" "$(log)" ""
 is "...is the person's" "$(keys)" "format=en_GB.UTF-8 "
 head -n 1 "$conf" | grep -q '^# Settings › Date & time' && ok "the file says what writes it" || bad "the file's first line"
 
+# ---- the first day
+datetime first-day thursday >/dev/null
+is "first day" "$(region)" '{"format":"en_GB.UTF-8","languageFormat":"en_US.UTF-8","firstDay":"thursday"}'
+datetime first-day thursday >/dev/null
+is "...again changes nothing" "$(keys)" "format=en_GB.UTF-8 firstDay=thursday "
+datetime first-day friday >/dev/null
+is "...another" "$(keys)" "format=en_GB.UTF-8 firstDay=friday "
+datetime first-day funday && bad "a day that isn't" || is "a day that isn't is refused" "$(cat $t/err)" '"funday" is not a day. One of: sunday monday tuesday wednesday thursday friday saturday'
+datetime first-day Monday >/dev/null && bad "days are lower case"
+is "...and changes nothing" "$(keys)" "format=en_GB.UTF-8 firstDay=friday "
+datetime first-day default >/dev/null
+is "default: the format's own" "$(keys)" "format=en_GB.UTF-8 "
+datetime first-day monday >/dev/null
+
 # ---- a format to add
 clear_log
 datetime format de_DE.UTF-8 >/dev/null
 is "a format to add: the helper through pkexec" "$(log)" "pkexec /usr/lib/karchy/locale-generate de_DE.UTF-8;locale-gen;"
 is "...turned on in locale.gen, in place" "$(grep -n 'de_DE' /etc/locale.gen | tr '\n' ' ')" "2:de_DE.UTF-8 UTF-8 3:#de_DE ISO-8859-1 "
-is "...the format" "$(keys)" "format=de_DE.UTF-8 "
+is "...the format, and the first day goes with the old one" "$(keys)" "format=de_DE.UTF-8 "
 clear_log
 datetime format de_DE.UTF-8 >/dev/null
 is "the same again asks nothing" "$(log)" ""
@@ -213,6 +228,44 @@ CASES
 out=$(unshare -rm bash -c "$inside" _ "$sandbox" "$root" bash "$sandbox/cases" 2>&1)
 status=$?
 echo "$out"
+
+# ---- the person's migration: the calendar's own first day moves
+migration=$root/migrations/user/1796343298-calendar-first-day.sh
+home=$sandbox/migration-home
+mkdir -p "$home/.config/karchy"
+shell=$home/.config/karchy/shell.json
+conf=$home/.config/karchy/region.conf
+migrate() { env -u HYPRLAND_INSTANCE_SIGNATURE HOME="$home" XDG_CONFIG_HOME="$home/.config" bash "$migration"; }
+check() {
+  if [[ $2 == "$3" ]]; then echo "ok   $1"; else echo "FAIL $1: got [$2], want [$3]"; status=1; fi
+}
+while read -r value want; do
+  rm -f "$conf"
+  printf '{"bar":{"position":"top","layout":{"left":[{"id":"karchy.menu"}],"center":[{"id":"karchy.clock","format":"dddd HH:mm","weekStartDay":%s}]}},"other":1}\n' "$value" >"$shell"
+  migrate
+  check "migration: $value" "$(sed -n 's/^firstDay=//p' "$conf" 2>/dev/null)" "$want"
+  check "migration: $value leaves shell.json" "$(jq -c '[.bar.layout.center[0], .other]' "$shell")" '[{"id":"karchy.clock","format":"dddd HH:mm"},1]'
+done <<'VALUES'
+"monday" monday
+"Mon" monday
+0 sunday
+6 saturday
+"3" wednesday
+"nonsense"
+VALUES
+printf 'format=en_GB.UTF-8\nfirstDay=friday\n' >"$conf"
+printf '{"bar":{"layout":{"center":[{"id":"karchy.clock","weekStartDay":"monday"}]}}}\n' >"$shell"
+migrate
+check "migration: a first day set already stays" "$(grep -v '^#' "$conf" | tr '\n' ' ')" "format=en_GB.UTF-8 firstDay=friday "
+cp "$shell" "$sandbox/before"
+migrate
+check "migration: again changes nothing" "$(cmp -s "$shell" "$sandbox/before" && echo same)" "same"
+printf 'not json\n' >"$shell"
+migrate
+check "migration: a shell.json it can't read is left as it is" "$?:$(cat "$shell")" "0:not json"
+rm -f "$shell"
+migrate
+check "migration: no shell.json" "$?" "0"
 
 (( status == 0 )) && echo "regional-format: all as expected"
 exit "$status"

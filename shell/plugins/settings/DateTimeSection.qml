@@ -10,7 +10,7 @@ import "../panels/clock/Model.js" as ClockModel
 
 // Settings › Date & time: the time zone, "Set time zone automatically"
 // (D-219), automatic time, the bar clock's format, and the person's regional
-// format (D-287), through
+// format and first day of the week (D-287, D-288), through
 // karchy-settings-datetime. The system changes ask for the password in the
 // shell's own dialog. The clock's format is the bar widget's
 // setting in shell.json, the one a right-click on the clock walks through.
@@ -43,7 +43,7 @@ ColumnLayout {
   property string error: ""
   property string errorTitle: ""
   // Which change is running: "timezone", "autoTimezone", "ntp", "sync",
-  // "clock" or "format".
+  // "clock", "format" or "firstDay".
   property string busy: ""
   property date now: new Date()
 
@@ -66,6 +66,7 @@ ColumnLayout {
       zoneDropdown.value = root.timezone
       clockDropdown.value = root.clockFormat
       formatDropdown.value = root.regionFormat
+      firstDayDropdown.value = root.firstDayName
     } catch (e) {}
   }
 
@@ -103,9 +104,12 @@ ColumnLayout {
     return options
   }
 
-  // The regional format in effect, as `formats` names it.
+  // The regional format in effect, as `formats` names it, and the first day.
   readonly property string regionFormat: Commons.I18n.regionFormat || Commons.I18n.languageFormat
+  readonly property string firstDayName: Commons.I18n.weekdayNames[Commons.I18n.firstDayOfWeek] || "monday"
   readonly property var regionLocale: Qt.locale(Commons.I18n.formatLocale)
+  // The page's own words are English (D-49), whatever the format.
+  readonly property var englishLocale: Qt.locale("en_US")
 
   // Each format with how it writes this moment, as Windows lists them, so
   // two Englishes tell apart: "03/12/2026 14:05".
@@ -122,12 +126,19 @@ ColumnLayout {
     })
   }
 
+  readonly property var firstDayOptions: Commons.I18n.weekdayNames.map(function(name, day) {
+    return { value: name, label: root.englishLocale.dayName(day, Locale.LongFormat) }
+  })
+
   Component.onCompleted: {
     refresh()
     zonesProc.running = true
     formatsProc.running = true
   }
 
+  // The format's own first day is no choice of the person's, so a new
+  // format brings its own.
+  onFirstDayNameChanged: firstDayDropdown.value = root.firstDayName
   onRegionFormatChanged: formatDropdown.value = root.regionFormat
 
   ClockPanel.WallClock {
@@ -299,6 +310,22 @@ ColumnLayout {
         value: root.regionFormat
         options: root.formatOptions
         onChanged: function(value) { root.change("format", ["format", value], "Couldn't change the regional format.") }
+      }
+
+      SettingsLabel { text: "First day of week" }
+      Dropdown {
+        id: firstDayDropdown
+        Layout.fillWidth: true
+        showLabel: false
+        accessibleName: "First day of week"
+        busy: root.busy === "firstDay"
+        enabled: root.busy === "" || busy
+        value: root.firstDayName
+        options: root.firstDayOptions
+        onChanged: function(value) {
+          root.change("firstDay", ["first-day", value === Commons.I18n.weekdayNames[Commons.I18n.formatFirstDayOfWeek] ? "default" : value],
+            "Couldn't change the first day of the week.")
+        }
       }
 
       // What the format writes, as Windows shows under it.

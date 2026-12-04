@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Read and change the time zone, automatic time zone, automatic time, the bar clock's format and your regional format (Settings › Date & time)
-# karchy:args=status | timezones [--details] | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default
+# karchy:args=status | timezones [--details] | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default | first-day <day>|default
 # karchy:hidden=true
 
 # No terminal and no sudo: the system changes go to systemd over D-Bus with
@@ -9,8 +9,9 @@
 # and systemctl only allow that from a terminal, hence busctl). "Set time zone
 # automatically" is the root helper /usr/lib/karchy/auto-timezone's, through
 # pkexec, which asks the same way. The clock's format is the bar widget's own
-# setting in shell.json, through karchy-bar. The regional format is each
-# person's own (D-287), in ~/.config/karchy/region.conf.
+# setting in shell.json, through karchy-bar. The regional format and the first
+# day of the week are each person's own (D-287, D-288), in
+# ~/.config/karchy/region.conf.
 #
 #   status             JSON: timezone, autoTimezone ("Set time zone
 #                      automatically" is on), autoTimezoneFailed (it is on
@@ -22,7 +23,7 @@
 #                      whether the bar is vertical), and region: format
 #                      (your regional format, "en_GB.UTF-8"), languageFormat
 #                      (the one your language brings, used when format is
-#                      "")
+#                      ""), firstDay ("monday"; "" for the format's own)
 #   timezones          every timezone name, one per line; --details adds its
 #                      UTC offset now and its country, tab-separated
 #                      ("America/New_York<TAB>-05:00<TAB>United States")
@@ -48,8 +49,12 @@
 #                      karchy's own dates at once. The language stays
 #                      English (D-49). A format this computer doesn't have
 #                      yet is added (the root helper
-#                      /usr/lib/karchy/locale-generate, through pkexec).
-#                      default: your language's
+#                      /usr/lib/karchy/locale-generate, through pkexec). It
+#                      also puts the first day of the week back to the
+#                      format's own. default: your language's
+#   first-day <day>|default
+#                      the first day of the week in karchy's calendar
+#                      ("monday"); default: the regional format's own
 #
 # A change prints the new status. A dismissed password dialog exits 1 with
 # "Canceled." on stderr.
@@ -62,7 +67,7 @@ fail() {
 }
 
 usage() {
-  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default"
+  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default | first-day <day>|default"
 }
 
 property() { timedatectl show -p "$1" --value 2>/dev/null; }
@@ -82,7 +87,7 @@ auto_timezone() { "$AUTO_TIMEZONE" status 2>/dev/null || echo off; }
 
 clock_key() { bar_vertical && echo verticalFormat || echo format; }
 
-# Each person's regional format (D-287):
+# Each person's regional format and first day of the week (D-287, D-288):
 # key=value lines, only what differs from the defaults. The session reads
 # format= at sign-in (/usr/lib/karchy/region-env.sh), the shell watches the
 # file (shell/Commons/I18n.qml).
@@ -90,6 +95,7 @@ REGION_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/karchy/region.conf
 SUPPORTED=/usr/share/i18n/SUPPORTED
 LOCALES=/usr/share/i18n/locales
 LOCALE_GENERATE=/usr/lib/karchy/locale-generate
+DAYS="sunday monday tuesday wednesday thursday friday saturday"
 # What a regional format sets, as GNOME sets them: LANG and LC_MESSAGES (the
 # language) and LC_CTYPE, LC_COLLATE stay the language's.
 REGION_CATEGORIES="LC_TIME LC_NUMERIC LC_MONETARY LC_MEASUREMENT LC_PAPER"
@@ -203,13 +209,14 @@ status() {
     --argjson vertical "$vertical" \
     --arg region "$(region_get format)" \
     --arg languageFormat "$(language_format)" \
+    --arg firstDay "$(region_get firstDay)" \
     '{timezone: $timezone,
       autoTimezone: ($auto | startswith("on")),
       autoTimezoneFailed: ($auto == "on\nfailed"),
       ntp: ($ntp == "yes"), synced: ($synced == "yes"),
       lastSync: ($lastSync | tonumber | floor),
       clock: {format: $format, vertical: $vertical},
-      region: {format: $region, languageFormat: $languageFormat}}'
+      region: {format: $region, languageFormat: $languageFormat, firstDay: $firstDay}}'
 }
 
 # One D-Bus call that may ask for the password. polkit's refusals become one
@@ -363,8 +370,22 @@ for name in sys.stdin.read().split():
       esac
       compiled "$name" || fail "Couldn't add $name to this computer."
     fi
-    [[ $name == "$(region_get format)" ]] || region_put format "$name"
+    # A new format brings its own first day, as in Windows.
+    if [[ $name != "$(region_get format)" ]]; then
+      region_put firstDay
+      region_put format "$name"
+    fi
     session_region "${name:-$language}"
+    status
+    ;;
+  first-day)
+    (( $# == 2 )) || usage
+    if [[ $2 == default ]]; then
+      region_put firstDay
+    else
+      [[ " $DAYS " == *" $2 "* ]] || fail "\"$2\" is not a day. One of: $DAYS"
+      region_put firstDay "$2"
+    fi
     status
     ;;
   *) usage ;;

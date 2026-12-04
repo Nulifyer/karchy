@@ -24,9 +24,10 @@ QtObject {
   readonly property string language: languageCode(languageFile.text())
   readonly property var localeSettings: parseCatalog(registryFile.text())[root.language] || ({})
 
-  // The person's regional format (Settings › Date & time, D-287), from
-  // ~/.config/karchy/region.conf, which karchy-settings-datetime writes:
-  // "en_GB.UTF-8", or "" for the language's. Read at once (blockLoading), then at every change: dates
+  // The person's regional format and first day of the week (Settings › Date
+  // & time, D-287, D-288), from ~/.config/karchy/region.conf, which
+  // karchy-settings-datetime writes: "en_GB.UTF-8" and "monday", or "" for
+  // the defaults. Read at once (blockLoading), then at every change: dates
   // follow at once. A load that fails (the file removed) clears it.
   property string regionText: regionFile.text()
   readonly property var region: parseRegion(regionText)
@@ -41,6 +42,14 @@ QtObject {
   readonly property string decimal: regionFormat !== "" ? (Qt.locale(formatLocale).decimalPoint || ".") : (localeSettings.decimal || ".")
   readonly property string zeroDigit: localeSettings.zeroDigit || "0"
   readonly property bool rightToLeft: localeSettings.direction === "rtl"
+  // 0 for Sunday to 6 for Saturday (QML's Locale.Sunday…): the person's
+  // choice, else the regional format's own.
+  readonly property int formatFirstDayOfWeek: Qt.locale(formatLocale).firstDayOfWeek
+  readonly property int firstDayOfWeek: {
+    var day = root.weekdayNames.indexOf(String(region.firstDay || ""))
+    return day >= 0 ? day : formatFirstDayOfWeek
+  }
+  readonly property var weekdayNames: ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
 
   // glibc's name for a locale as Qt takes it: "en_GB.UTF-8" is "en_GB",
   // "sr_RS@latin" is "sr_Latn_RS" (a modifier naming a script), "ca_ES@valencia" "ca_ES".
@@ -54,7 +63,7 @@ QtObject {
   function parseRegion(raw) {
     var out = ({})
     String(raw || "").split("\n").forEach(function(line) {
-      var m = /^(format)=([A-Za-z0-9_.@-]+)$/.exec(line.trim())
+      var m = /^(format|firstDay)=([A-Za-z0-9_.@-]+)$/.exec(line.trim())
       if (m) out[m[1]] = m[2]
     })
     return out

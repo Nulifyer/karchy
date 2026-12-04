@@ -64,13 +64,12 @@ Panel {
   readonly property int lifeDonePercent: Model.lifeProgressPercent(age, lifeExpectancy)
   property bool editingLife: false
 
-  // Unset falls through to the locale's own first day, so a fresh install
-  // starts out matching the rest of the desktop rather than a hardcoded
-  // convention. Clicking the grid's "W" heading writes the choice back to
-  // shell.json.
-  readonly property int weekStart: Model.normalizedWeekStart(setting("weekStartDay", null), labelLocale.firstDayOfWeek)
-  // Names and the default week start follow the Karchy language rather than
-  // the system locale, which only catches up at the next sign-in.
+  // The person's first day of the week, Settings › Date & time's (D-288):
+  // their own choice, else the regional format's. Clicking the grid's "W"
+  // heading changes that same setting.
+  readonly property int weekStart: Model.normalizedWeekStart(Commons.I18n.firstDayOfWeek, labelLocale.firstDayOfWeek)
+  // Names follow the regional format as it is now (I18n watches it), rather
+  // than the session's locale, which only catches up at the next sign-in.
   readonly property var labelLocale: Qt.locale(Commons.I18n.formatLocale)
   // Qt's MMMM is the genitive form ("октября"), right beside a day but not
   // in a month heading, so the title takes the standalone name ("октябрь")
@@ -172,10 +171,13 @@ Panel {
       root.bar.shell.updateEntryInline(root.moduleName, entry)
   }
 
+  // The regional format's own day is stored as no choice, so a new format
+  // brings its own.
   function setWeekStart(day) {
     var next = Model.normalizedWeekStart(day, root.weekStart)
     if (next === root.weekStart) return
-    persistSettings({ weekStartDay: Model.weekStartSettingName(next) })
+    Quickshell.execDetached(["karchy-settings-datetime", "first-day",
+      next === Commons.I18n.formatFirstDayOfWeek ? "default" : Model.weekStartSettingName(next)])
   }
 
   function startEditingLife() {
