@@ -251,6 +251,103 @@ with tempfile.TemporaryDirectory() as tmp:
     eq(kb.read_rules(path), ([{"bind": "SUPER + T", "action": "Terminal"}, {"unbind": "SUPER + E"}], ""))
     eq(kb.read_rules(Path(tmp) / "missing.json"), ([], ""))
 
+# ---- the migration that moved Next and Previous workspace off Super+Tab (D-316)
+with tempfile.TemporaryDirectory() as tmp:
+    tmp = Path(tmp)
+    stubs = tmp / "bin"
+    stubs.mkdir()
+    (stubs / "karchy-settings-keybindings").symlink_to(REPO / "bin/karchy-settings-keybindings")
+    # a stand-in Hyprland: never the live session's
+    (stubs / "hyprctl").write_text("#!/bin/bash\nexit 0\n")
+    (stubs / "karchy-restart-hyprctl").write_text(f"#!/bin/bash\necho reloaded >>{tmp}/reloads\n")
+    for stub in ("hyprctl", "karchy-restart-hyprctl"):
+        (stubs / stub).chmod(0o755)
+    env = {key: value for key, value in os.environ.items() if key != "HYPRLAND_INSTANCE_SIGNATURE"}
+    env.update(HOME=str(tmp), XDG_CONFIG_HOME=str(tmp / "config"), XDG_STATE_HOME=str(tmp / "state"),
+               PATH=f"{stubs}:{env.get('PATH', '/usr/bin')}")
+    config = tmp / "config/karchy/keybindings.json"
+    generated = tmp / "state/karchy/hypr/keybindings.lua"
+    migration = REPO / "migrations/user/1796354587-overview-keys.sh"
+
+    def migrate(rules):
+        config.parent.mkdir(parents=True, exist_ok=True)
+        if rules is None:
+            config.unlink(missing_ok=True)
+        else:
+            config.write_text(json.dumps({"rules": rules}))
+        generated.unlink(missing_ok=True)
+        (tmp / "reloads").unlink(missing_ok=True)
+        out = subprocess.run(["bash", "-e", str(migration)], env=env, capture_output=True, text=True)
+        eq((out.returncode, out.stderr), (0, ""), "the migration runs")
+        reloads = (tmp / "reloads").read_text().count("reloaded") if (tmp / "reloads").exists() else 0
+        rules = json.loads(config.read_text())["rules"] if config.exists() else None
+        return rules, reloads
+
+    other = {"bind": "SUPER + N", "action": "Notifications"}
+    # a removal moves to the new keys; a move replaces the new keys; others stay
+    rules, reloads = migrate([
+        {"unbind": "SUPER + TAB", "action": "Next workspace"},
+        {"unbind": "SUPER + SHIFT + TAB", "action": "Previous workspace"},
+        {"bind": "SUPER + PERIOD", "action": "Previous workspace", "replaces": "SUPER + SHIFT + TAB"},
+        other,
+    ])
+    eq(rules, [
+        {"unbind": "SUPER + CTRL + RIGHT", "action": "Next workspace"},
+        {"unbind": "SUPER + CTRL + LEFT", "action": "Previous workspace"},
+        {"bind": "SUPER + PERIOD", "action": "Previous workspace", "replaces": "SUPER + CTRL + LEFT"},
+        other,
+    ])
+
+    eq(reloads, 1, "Hyprland reloads after a change")
+    lua = generated.read_text()
+    eq(("SUPER + CTRL + RIGHT" in lua, "SUPER + TAB" in lua), (True, False), "the generated Lua is written again")
+    # running it again changes nothing (the new keys are not the old ones)
+    config.write_text(json.dumps({"rules": rules}))
+    again, reloads = migrate(rules)
+    eq((again, reloads), (rules, 0), "idempotent")
+    # Super+Tab given to another action took it from Next workspace: now from the overview
+    rules, _ = migrate([
+        {"unbind": "SUPER + TAB", "action": "Next workspace", "takenBy": "Menu", "takenKeys": "SUPER + TAB"},
+        {"bind": "SUPER + TAB", "action": "Menu", "replaces": "SUPER + SPACE"},
+        {"unbind": "SUPER + SHIFT + TAB", "action": "Previous workspace", "takenBy": "Menu", "takenKeys": "SUPER + SHIFT + TAB"},
+        {"bind": "SUPER + SHIFT + TAB", "action": "Menu"},
+    ])
+    eq(rules, [
+        {"unbind": "SUPER + TAB", "action": "Workspace overview", "takenBy": "Menu", "takenKeys": "SUPER + TAB"},
+        {"bind": "SUPER + TAB", "action": "Menu", "replaces": "SUPER + SPACE"},
+        {"bind": "SUPER + SHIFT + TAB", "action": "Menu"},
+    ])
+    # Super+Tab freed and bound to a command of the person's own stays theirs
+    rules, _ = migrate([
+        {"unbind": "SUPER + TAB", "action": "Next workspace"},
+        {"bind": "SUPER + TAB", "description": "Mine", "command": "foot"},
+    ])
+    eq(rules, [
+        {"unbind": "SUPER + CTRL + RIGHT", "action": "Next workspace"},
+        {"bind": "SUPER + TAB", "description": "Mine", "command": "foot"},
+        {"unbind": "SUPER + TAB", "action": "Workspace overview"},
+    ])
+    again, _ = migrate(rules)
+    eq(again, rules, "idempotent")
+    # moved by hand to the keys that are now the default: the default again
+    rules, _ = migrate([
+        {"unbind": "SUPER + TAB", "action": "Next workspace"},
+        {"bind": "SUPER + CTRL + RIGHT", "action": "Next workspace", "replaces": "SUPER + TAB"},
+        other,
+    ])
+    eq(rules, [other])
+    # the same keys written another way are still the old keys
+    rules, _ = migrate([{"unbind": "tab + super", "action": "Next workspace"}])
+    eq(rules, [{"unbind": "SUPER + CTRL + RIGHT", "action": "Next workspace"}])
+    # the only change gone: no file, as Settings leaves it
+    rules, reloads = migrate([{"unbind": "SUPER + SHIFT + TAB", "action": "Previous workspace", "takenBy": "Menu"}])
+    eq((rules, generated.exists(), reloads), (None, False, 1))
+    # nothing saved, or a file that doesn't parse: left alone
+    eq(migrate(None), (None, 0))
+    config.write_text("{ broken")
+    out = subprocess.run(["bash", "-e", str(migration)], env=env, capture_output=True, text=True)
+    eq((out.returncode, config.read_text()), (0, "{ broken"), "a broken file is left for the person")
+
 # ---- karchy's real Lua layer under a stand-in Hyprland
 lua_bin = shutil.which("lua")
 if lua_bin:

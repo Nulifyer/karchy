@@ -13,6 +13,7 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 | `Alt` + `F4` | Close the window |
 | `Super` + arrows | Move the focus. On a floating workspace: halves, quarters, maximize, minimize |
 | `Super` + `1` … `0` | Go to a workspace. With `Shift`, take the window along |
+| `Super` + `Tab` | Every window and workspace, to go to, move or close |
 | `Super` + `Shift` + `S` | Screenshot of a region |
 | `Super` + `L` | Lock |
 | `Super` + `Escape` | Power menu: lock, sleep, sign out, restart, shut down |
@@ -86,7 +87,8 @@ When an app asks you to open or save a file, the dialog is Files too: the same p
 - **Settings › Appearance › Workspace layout** chooses whether windows tile or float, on every workspace at once; Hover over the number of the workspace on screen in the bar to see its layout. On a floating workspace windows overlap as on Windows: each has a title bar with minimize, maximize and close, a click brings a window to the front, and a dialog stays in front of its app.
 - `Super` + the arrows move the focus. With `Shift`, they swap windows, and at the edge carry the window on to the next monitor that way.
 - On a floating workspace `Super` + `Left` / `Right` put the window on the left or right half of the screen instead, and the arrow the other way brings it back to the size it had. On a half, `Super` + `Up` / `Down` make it the top or bottom quarter, as on Windows 11. Elsewhere `Super` + `Up` maximizes and `Super` + `Down` restores or minimizes. A window that floats again goes back to where it last floated.
-- `Alt` + `Tab` goes back to the window you used last; keep `Alt` down and press `Tab` again to go further back. While you hold `Alt` a switcher shows the windows, minimized ones too: let go to switch, or press `Escape` to stay. `Super` + `Tab` goes to the next workspace.
+- `Alt` + `Tab` goes back to the window you used last; keep `Alt` down and press `Tab` again to go further back. While you hold `Alt` a switcher shows the windows, minimized ones too: let go to switch, or press `Escape` to stay.
+- `Super` + `Tab` shows the windows of the workspace and, below them, your workspaces, as Task View on Windows. Click a window or a workspace to go there, drag a window onto a workspace to move it, or type to find a window on any workspace. `Super` + `Ctrl` + `Right` / `Left` go to the next or previous workspace.
 - `Super` + `M` minimizes every window on the workspace. `Super` + `Shift` + `M` brings them back, and `Alt` + `Tab` reaches one at a time.
 
 ![A floating workspace: a terminal with karchy's title bar and its minimize, maximize and close buttons, and in front of it GNOME Text Editor, which draws its own title bar with the same three buttons](screenshots/floating.png)

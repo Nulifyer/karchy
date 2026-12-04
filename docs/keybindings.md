@@ -28,11 +28,24 @@ This is the complete default set. Anything not listed is unbound. New default bi
 |---|---|---|
 | Super+1..0 | Workspace N on the focused monitor | [O] |
 | Super+Shift+1..0 | Move window to workspace N, follow | [O] |
-| Super+Tab / Super+Shift+Tab | Next / previous workspace | [O] |
+| Super+Tab | Workspace overview, as Windows' Task View: the workspace's windows and the monitor's workspaces, to go to, move or close (D-315; its keys below) | [New] (Omarchy: next workspace) |
+| Super+Ctrl+Right / Super+Ctrl+Left | Next / previous workspace, as on Windows (D-316) | [New] (Omarchy: Super+Tab / Super+Shift+Tab) |
 | Super+Scroll | Next / previous workspace | [O] |
 | Super+` | Drop-down terminal | [O] |
 | Super+Shift+Ctrl+Arrows | Move window to monitor | [O] |
 | Ctrl+Alt+Tab | Focus next monitor | [O] |
+
+In the overview the keys are its own, not Hyprland bindings, and the mouse works as in Task View: a click on a window or a workspace goes there, a window dragged onto a workspace moves there, × or a middle click closes a window.
+
+| Key in the overview | Action |
+|---|---|
+| Arrows, Tab / Shift+Tab | Choose a window, or a workspace in the strip below them |
+| Enter | Go to the chosen window or workspace (a minimized window comes back) |
+| Delete | Close the chosen window |
+| 1..0 | Go to workspace N |
+| typing | Search the windows of every workspace, minimized ones too, by title and app |
+| Escape | Clear the search, then close |
+| Super+Tab | Close |
 
 ## Clipboard
 

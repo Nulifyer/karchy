@@ -18,6 +18,7 @@ menu theme
 menu share
 menu reminder-set
 panel karchy.clipboard
+panel karchy.overview
 panel karchy.emojis
 panel karchy.audio
 panel karchy.bluetooth

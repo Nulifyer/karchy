@@ -100,8 +100,12 @@ for workspace = 1, 10 do
   o.bind("SUPER + " .. key, "Switch to workspace " .. workspace, o.workspaces.focus(workspace))
   o.bind("SUPER + SHIFT + " .. key, "Move window to workspace " .. workspace, o.workspaces.move_window(workspace))
 end
-o.bind("SUPER + TAB", "Next workspace", hl.dsp.focus({ workspace = "m+1" }))
-o.bind("SUPER + SHIFT + TAB", "Previous workspace", hl.dsp.focus({ workspace = "m-1" }))
+-- Super+Tab shows the workspace's windows and the monitor's workspaces, as
+-- Win+Tab opens Task View; the next and previous workspace are Windows'
+-- virtual-desktop keys (D-316).
+o.bind("SUPER + TAB", "Workspace overview", { panel = "karchy.overview" })
+o.bind("SUPER + CTRL + RIGHT", "Next workspace", hl.dsp.focus({ workspace = "m+1" }))
+o.bind("SUPER + CTRL + LEFT", "Previous workspace", hl.dsp.focus({ workspace = "m-1" }))
 o.bind("SUPER + mouse_down", "Scroll active workspace forward", hl.dsp.focus({ workspace = "m+1" }))
 o.bind("SUPER + mouse_up", "Scroll active workspace backward", hl.dsp.focus({ workspace = "m-1" }))
 o.bind("SUPER + grave", "Toggle drop-down terminal", hl.dsp.workspace.toggle_special("qconsole"))
