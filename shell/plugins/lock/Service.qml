@@ -10,6 +10,7 @@ import qs.Ui
 import "FingerprintModel.js" as FingerprintModel
 import "../screensaver"
 import "../osd"
+import "../panels/power" as PowerPanel
 
 Item {
   id: root
@@ -25,11 +26,14 @@ Item {
   readonly property string currentBackgroundLink: stateHome + "/karchy/current/background"
   // The account picture, where /usr/lib/karchy/account-profile keeps it (D-290).
   readonly property string picturePath: "/var/lib/AccountsService/icons/" + userName
-  // The battery, on a machine with one (D-291).
+  // The battery, on a machine with one (D-291). Charging as the power panel
+  // and Settings › Power read it: plugged in and full, or held at the charge
+  // limit, isn't charging.
   readonly property var battery: UPower.displayDevice
   readonly property bool hasBattery: !!(battery && battery.isPresent)
   readonly property int batteryPercent: hasBattery ? Math.round(Number(battery.percentage || 0) * 100) : 0
-  readonly property bool batteryCharging: hasBattery && !UPower.onBattery
+  readonly property bool batteryCharging: hasBattery && batteryReading.charging
+  PowerPanel.BatteryReading { id: batteryReading }
 
   // The person's keyboard layouts, followed while the screen is locked
   // (D-291): the lock offers the switch when there are two or more.
