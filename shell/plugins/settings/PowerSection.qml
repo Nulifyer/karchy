@@ -492,11 +492,9 @@ ColumnLayout {
     implicitHeight: 1
   }
 
-  // A line that belongs to a group in the table.
-  // A line under a group for what its rows don't show.
-  // What a choice will do, in the page's own line height (D-307).
-  component Outcome: Note { lineHeight: 1.15 }
-  component TableOutcome: Outcome { Layout.columnSpan: table.columns }
+  // A line under a group of the table for what its rows don't show: what a
+  // choice will do.
+  component TableOutcome: Note { Layout.columnSpan: table.columns }
   component TableError: GroupError { Layout.columnSpan: table.columns; Layout.fillWidth: true }
   component TableWarning: InlineMessage { Layout.columnSpan: table.columns; Layout.fillWidth: true; kind: "warning" }
 
@@ -861,7 +859,7 @@ ColumnLayout {
         : "A file in /etc/UPower/UPower.conf.d that sorts after 60-karchy-settings.conf, or UPower hasn't started again since the change."
     }
 
-    Outcome {
+    Note {
       visible: root.battery && root.criticalNote !== ""
       text: root.criticalNote
     }

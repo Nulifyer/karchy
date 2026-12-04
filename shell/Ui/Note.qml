@@ -5,7 +5,8 @@ import qs.Commons as Commons
 
 // A line of quiet text on a window page: what a list has when it is empty
 // ("No saved networks yet."), what a choice costs, why a setting has no
-// effect. It wraps, and grows no longer than a line of running text.
+// effect. It wraps, and grows no longer than a line of running text. Every
+// note has the font's own line height: a page doesn't set one (D-332).
 //
 //   Note { visible: root.keys.length === 0; text: "No SSH key yet." }
 //   Note { kind: "warning"; text: "Sleep still uses the battery." }

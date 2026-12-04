@@ -774,7 +774,6 @@ ColumnLayout {
     Note {
       visible: root.sharesLoaded && root.shares.length === 0
       text: "No shares kept mounted."
-      lineHeight: 1.15
     }
 
     Repeater {
@@ -880,7 +879,6 @@ ColumnLayout {
     Note {
       visible: root.loaded && root.removableNames.length === 0
       text: "No USB drives plugged in."
-      lineHeight: 1.15
     }
 
     Repeater {
