@@ -8,8 +8,10 @@ const fs = require("fs")
 const root = process.argv[2] || "."
 // A QML library (.pragma): load its functions without that line.
 const src = fs.readFileSync(root + "/shell/plugins/containers/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { bytesText: bytesText, parseStats: parseStats, cpuText: cpuText,"
-  + " volumeName: volumeName, volumeLine: volumeLine, busyLabel: busyLabel }")()
+// Its words come through Words.js, which answers English here.
+const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
+const M = new Function("Words", src + "\nreturn { bytesText: bytesText, parseStats: parseStats, cpuText: cpuText,"
+  + " volumeName: volumeName, volumeLine: volumeLine, busyLabel: busyLabel }")(Words)
 
 // Sizes in powers of 1000, as the images' are; one decimal below 10.
 assert.strictEqual(M.bytesText(0), "0 B")

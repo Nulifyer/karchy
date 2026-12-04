@@ -295,7 +295,7 @@ Panel {
 
         PanelHero {
           iconText: Icons.glyph("containers")
-          title: "Containers"
+          title: Commons.I18n.t("containers.title")
           meta: root.runningCount === 0 ? Commons.I18n.t("containers.noneRunning")
             : Commons.I18n.tn("containers.running", root.runningCount).arg(Commons.I18n.formatNumber(root.runningCount))
           metaColor: root.runningCount > 0 ? Commons.Color.status.success : dim
@@ -304,7 +304,7 @@ Panel {
           trailingControl: Component {
             PanelActionButton {
               iconText: Icons.glyph("ui.open-external")
-              tooltipText: "Open as a window"
+              tooltipText: Commons.I18n.t("vms.openWindow")
               foreground: root.panelText
               fontFamily: root.bar.fontFamily
               hasCursor: root.cursorIndex === root.rows.length
@@ -364,7 +364,7 @@ Panel {
           width: parent.width
           iconName: "containers"
           busy: true
-          title: "Reading containers"
+          title: Commons.I18n.t("containers.reading")
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily

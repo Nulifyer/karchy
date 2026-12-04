@@ -1,4 +1,5 @@
 .pragma library
+.import "../../Commons/Words.js" as Words
 
 // The Containers plugin's one model, shared by the bar panel and the window so
 // both say the same thing: a container's name, icon (stateIcon), status line
@@ -15,7 +16,7 @@ function engineName(engine) {
 // reaches it: "docker" for Docker and for Podman with podman-docker.
 function startHint(cli) {
   var c = cli || "docker"
-  return c + " run or " + c + " compose up"
+  return Words.t("containers.startHint", "%1 run or %1 compose up").replace(/%1/g, c)
 }
 
 // Both engines are installed: which one this shows, and why
@@ -24,31 +25,29 @@ function startHint(cli) {
 // reason behind an (i) (bothWhy).
 function bothNote(engine, also) {
   if (!also) return ""
-  return engineName(also) + " is installed too, and its containers aren't listed here. " + usesWhy(engine)
+  return Words.fill(Words.t("containers.bothNote", "%1 is installed too, and its containers aren't listed here. %2"), [engineName(also), usesWhy(engine)])
 }
 
 function bothShort(also) {
-  return also ? engineName(also) + " is installed too" : ""
+  return also ? Words.t("containers.alsoInstalled", "%1 is installed too").replace("%1", engineName(also)) : ""
 }
 
 function bothWhy(engine) {
-  return "Its containers aren't listed here. " + usesWhy(engine)
+  return Words.t("containers.notListed", "Its containers aren't listed here. %1").replace("%1", usesWhy(engine))
 }
 
 function usesWhy(engine) {
-  return "Containers uses " + engineName(engine) + " when it has both, because "
-    + engineName(engine) + " needs no service running."
+  return Words.t("containers.usesWhy", "Containers uses %1 when it has both, because %1 needs no service running.").replace(/%1/g, engineName(engine))
 }
 
 // The same in two parts, for a line with an (i): what is so, then the
 // reason behind the (i). "" with one engine.
 function bothShort(also) {
-  return also ? engineName(also) + " is installed too" : ""
+  return also ? Words.t("containers.alsoInstalled", "%1 is installed too").replace("%1", engineName(also)) : ""
 }
 function bothReason(engine, also) {
   if (!also) return ""
-  return "Its containers aren't listed here. Containers uses " + engineName(engine)
-    + " when it has both, because " + engineName(engine) + " needs no service running."
+  return Words.t("containers.notListed", "Its containers aren't listed here. %1").replace("%1", usesWhy(engine))
 }
 
 function parse(text, fallback) {
@@ -140,18 +139,22 @@ function statusWords(c, brief) {
   var up = /^Up (.*)$/.exec(status)
   if (up) {
     var time = up[1].charAt(0).toLowerCase() + up[1].slice(1)
-    return "Running for " + time
+    return Words.t("containers.runningFor", "Running for %1").replace("%1", time)
   }
   var exited = /^Exited \((-?\d+)\)\s*(.*)$/.exec(status)
   if (exited) {
     var code = Number(exited[1])
-    var when = exited[2] && !brief ? " " + exited[2].charAt(0).toLowerCase() + exited[2].slice(1) : ""
-    if (code === 0 || code === 143 || code === 130) return "Stopped" + when
-    if (code === 137) return "Forced to stop" + when
-    if (code === 139) return "Crashed" + when
-    return brief ? "Failed" : "Failed" + when + " (exit code " + code + ")"
+    var when = exited[2] && !brief ? exited[2].charAt(0).toLowerCase() + exited[2].slice(1) : ""
+    var said = code === 0 || code === 143 || code === 130 ? [Words.t("containers.stopped", "Stopped"), Words.t("containers.stoppedWhen", "Stopped %1")]
+      : code === 137 ? [Words.t("containers.forced", "Forced to stop"), Words.t("containers.forcedWhen", "Forced to stop %1")]
+      : code === 139 ? [Words.t("containers.crashed", "Crashed"), Words.t("containers.crashedWhen", "Crashed %1")]
+      : null
+    if (said) return when ? said[1].replace("%1", when) : said[0]
+    if (brief) return Words.t("containers.failed", "Failed")
+    if (!when) return Words.t("containers.failedCode", "Failed (exit code %1)").replace("%1", code)
+    return Words.fill(Words.t("containers.failedWhenCode", "Failed %1 (exit code %2)"), [when, code])
   }
-  if (status === "Created" || c.state === "created") return "Created, never started"
+  if (status === "Created" || c.state === "created") return Words.t("containers.neverStarted", "Created, never started")
   if (status !== "") return status
   return c.state ? c.state.charAt(0).toUpperCase() + c.state.slice(1) : ""
 }
@@ -207,8 +210,15 @@ function ago(epoch, nowMs) {
   for (var i = 0; i < steps.length; i++) {
     if (value < steps[i][0]) {
       var n = Math.floor(value)
-      if (i === 0 && n < 10) return "just now"
-      return n + " " + steps[i][1] + (n === 1 ? "" : "s") + " ago"
+      if (i === 0 && n < 10) return Words.t("containers.justNow", "just now")
+      var unit = steps[i][1]
+      if (unit === "second") return Words.fill(Words.tn("containers.secondsAgo", n, "%1 second ago", "%1 seconds ago"), [n])
+      if (unit === "minute") return Words.fill(Words.tn("containers.minutesAgo", n, "%1 minute ago", "%1 minutes ago"), [n])
+      if (unit === "hour") return Words.fill(Words.tn("containers.hoursAgo", n, "%1 hour ago", "%1 hours ago"), [n])
+      if (unit === "day") return Words.fill(Words.tn("containers.daysAgo", n, "%1 day ago", "%1 days ago"), [n])
+      if (unit === "week") return Words.fill(Words.tn("containers.weeksAgo", n, "%1 week ago", "%1 weeks ago"), [n])
+      if (unit === "month") return Words.fill(Words.tn("containers.monthsAgo", n, "%1 month ago", "%1 months ago"), [n])
+      return Words.fill(Words.tn("containers.yearsAgo", n, "%1 year ago", "%1 years ago"), [n])
     }
     value = value / steps[i][0]
   }
@@ -224,9 +234,9 @@ function shortImage(image) {
 function tooltip(running) {
   var n = (running || []).length
   if (n === 0) return ""
-  var head = n === 1 ? "1 container running" : n + " containers running"
+  var head = Words.fill(Words.tn("containers.tooltipRunning", n, "%1 container running", "%1 containers running"), [n])
   var names = running.slice(0, 8).map(function(c) { return c.name })
-  if (n > 8) names.push("and " + (n - 8) + " more")
+  if (n > 8) names.push(Words.fill(Words.tn("containers.andMore", n - 8, "and %1 more", "and %1 more"), [n - 8]))
   return head + "\n" + names.join("\n")
 }
 
@@ -240,10 +250,13 @@ function runningCount(containers) {
 function busyLabel(args) {
   var verb = args[0] === "compose" ? args[1] : args[0]
   var labels = {
-    start: "Starting", stop: "Stopping", restart: "Restarting", remove: "Removing",
-    "remove-image": "Removing", "remove-volume": "Removing", shell: "Opening shell", up: "Starting", down: "Taking down", prune: "Pruning", forget: "Forgetting"
+    start: Words.t("containers.starting", "Starting…"), stop: Words.t("containers.stopping", "Stopping…"),
+    restart: Words.t("containers.restarting", "Restarting…"), remove: Words.t("containers.removing", "Removing…"),
+    "remove-image": Words.t("containers.removing", "Removing…"), "remove-volume": Words.t("containers.removing", "Removing…"),
+    shell: Words.t("containers.openingShell", "Opening shell…"), up: Words.t("containers.starting", "Starting…"),
+    down: Words.t("containers.takingDown", "Taking down…"), prune: Words.t("containers.pruning", "Pruning…"), forget: Words.t("containers.forgetting", "Forgetting…")
   }
-  return (labels[verb] || verb) + "…"
+  return labels[verb] || verb + "…"
 }
 
 // ------------------------------------------------------ CPU, memory, volumes
@@ -282,7 +295,8 @@ function volumeName(name) {
 function volumeLine(v) {
   if (!v) return ""
   var users = v.containers || []
-  var use = users.length === 0 ? "Unused"
-    : "Used by " + (users.length <= 2 ? users.join(", ") : users[0] + " and " + (users.length - 1) + " more")
+  var use = users.length === 0 ? Words.t("containers.unused", "Unused")
+    : users.length <= 2 ? Words.t("containers.usedBy", "Used by %1").replace("%1", users.join(", "))
+    : Words.fill(Words.tn("containers.usedByMore", users.length - 1, "Used by %1 and %2 more", "Used by %1 and %2 more"), [users[0], users.length - 1])
   return [bytesText(v.size), use].filter(function(s) { return s }).join(" · ")
 }

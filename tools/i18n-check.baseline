@@ -10,62 +10,6 @@
 1	addons/project-picker/ProjectPicker.qml	Search projects or paths…
 1	addons/project-picker/ProjectPicker.qml	Searching…
 1	addons/project-picker/ProjectPicker.qml	VS Code
-1	shell/plugins/containers/ContainerRow.qml	Mem
-1	shell/plugins/containers/ContainerRow.qml	Open 
-1	shell/plugins/containers/ContainerRow.qml	Start
-1	shell/plugins/containers/ContainerRow.qml	Stop
-1	shell/plugins/containers/Panel.qml	Containers
-1	shell/plugins/containers/Panel.qml	Open as a window
-1	shell/plugins/containers/Panel.qml	Reading containers
-1	shell/plugins/containers/Window.qml	 isn't answering
-1	shell/plugins/containers/Window.qml	 tag
-1	shell/plugins/containers/Window.qml	 tags
-2	shell/plugins/containers/Window.qml	Can't be undone
-1	shell/plugins/containers/Window.qml	Compose project
-2	shell/plugins/containers/Window.qml	Compose projects
-3	shell/plugins/containers/Window.qml	Containers
-1	shell/plugins/containers/Window.qml	Couldn't read the volumes
-1	shell/plugins/containers/Window.qml	Created
-1	shell/plugins/containers/Window.qml	Filter  (Ctrl+F)
-1	shell/plugins/containers/Window.qml	Follow
-1	shell/plugins/containers/Window.qml	Forget
-1	shell/plugins/containers/Window.qml	Image
-2	shell/plugins/containers/Window.qml	Images
-1	shell/plugins/containers/Window.qml	In use: remove its containers first
-1	shell/plugins/containers/Window.qml	Its image and named volumes are kept.
-1	shell/plugins/containers/Window.qml	Logs
-1	shell/plugins/containers/Window.qml	Memory
-1	shell/plugins/containers/Window.qml	No Compose projects yet
-1	shell/plugins/containers/Window.qml	No container engine is installed
-1	shell/plugins/containers/Window.qml	No container matches “
-1	shell/plugins/containers/Window.qml	No containers yet
-1	shell/plugins/containers/Window.qml	No images yet
-1	shell/plugins/containers/Window.qml	No output yet.
-1	shell/plugins/containers/Window.qml	No volumes yet
-1	shell/plugins/containers/Window.qml	Open 
-1	shell/plugins/containers/Window.qml	Open Quick install
-1	shell/plugins/containers/Window.qml	Open in terminal
-1	shell/plugins/containers/Window.qml	Open shell
-1	shell/plugins/containers/Window.qml	Opens bash, or sh, inside the container in a terminal
-1	shell/plugins/containers/Window.qml	Overview
-1	shell/plugins/containers/Window.qml	Ports
-1	shell/plugins/containers/Window.qml	Prune
-1	shell/plugins/containers/Window.qml	Prune…
-1	shell/plugins/containers/Window.qml	Reading containers
-1	shell/plugins/containers/Window.qml	Reading logs…
-1	shell/plugins/containers/Window.qml	Reading volumes
-1	shell/plugins/containers/Window.qml	Remove it from this list; its folder is left alone
-1	shell/plugins/containers/Window.qml	Remove this container
-1	shell/plugins/containers/Window.qml	Removes every stopped container, unused network and dangling image. Volumes and tagged images are kept.
-3	shell/plugins/containers/Window.qml	Remove…
-2	shell/plugins/containers/Window.qml	Restart
-1	shell/plugins/containers/Window.qml	Start
-1	shell/plugins/containers/Window.qml	Start the container to open these.
-1	shell/plugins/containers/Window.qml	Stop
-1	shell/plugins/containers/Window.qml	Take down…
-1	shell/plugins/containers/Window.qml	The engine
-2	shell/plugins/containers/Window.qml	Try again
-2	shell/plugins/containers/Window.qml	Volumes
 1	shell/plugins/files/Explorer.qml	Del
 2	shell/plugins/files/Explorer.qml	Shift+Del
 1	shell/plugins/quick-install/Window.qml	 apps

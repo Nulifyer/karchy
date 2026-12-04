@@ -129,7 +129,7 @@ CursorSurface {
           horizontalAlignment: Text.AlignRight
           text: row.usage ? Model.cpuText(row.usage.cpu) : ""
         }
-        UsageText { leftPadding: Style.spacing.lg; text: "Mem" }
+        UsageText { leftPadding: Style.spacing.lg; text: Commons.I18n.t("containers.mem") }
         UsageText {
           width: memoryWidth.advanceWidth
           horizontalAlignment: Text.AlignRight
@@ -150,7 +150,7 @@ CursorSurface {
         visible: row.openShown
         anchors.verticalCenter: parent.verticalCenter
         iconText: Icons.glyph("app.browser")
-        tooltipText: row.openShown ? "Open " + Model.portUrl(row.container.ports[0]) : ""
+        tooltipText: row.openShown ? Commons.I18n.t("containers.openUrl").arg(Model.portUrl(row.container.ports[0])) : ""
         foreground: row.foreground
         fontFamily: row.fontFamily
         hasCursor: row.actionCursor === 0
@@ -175,7 +175,7 @@ CursorSurface {
 
         PanelToolTip {
           visible: power.containsMouse
-          text: row.isRunning ? "Stop" : "Start"
+          text: row.isRunning ? Commons.I18n.t("containers.stop") : Commons.I18n.t("vms.start")
           fontFamily: row.fontFamily
         }
       }

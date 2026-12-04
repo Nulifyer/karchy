@@ -101,7 +101,7 @@ Item {
   // count from an engine that didn't answer.
   readonly property string engineLine: root.engine === "" ? ""
     : root.engineError !== "" ? Model.engineName(root.engine)
-    : root.runningCount + " running · " + Model.engineName(root.engine)
+    : Commons.I18n.tn("containers.runningEngine", root.runningCount).arg(Commons.I18n.formatNumber(root.runningCount)).arg(Model.engineName(root.engine))
   readonly property var rows: Model.sorted(containers)
   readonly property var listRows: Model.filtered(rows, filter)
   readonly property var current: section === "container" ? Model.find(containers, selectedId) : null
@@ -187,7 +187,7 @@ Item {
   function power(c) {
     if (!c || root.busy[c.id]) return
     var action = Model.switchAction(c)
-    root.act(c.id, [action, c.id], action + " " + c.name)
+    root.act(c.id, [action, c.id], (action === "stop" ? Commons.I18n.t("containers.couldntStop") : Commons.I18n.t("containers.couldntStart")).arg(c.name))
   }
 
   onCurrentChanged: {
@@ -212,7 +212,7 @@ Item {
     root.errorText = ""
     root.errorDetails = ""
     setBusy(key, Model.busyLabel(args))
-    var proc = actionComponent.createObject(root, { key: key, label: label || args[0], command: ["karchy-containers"].concat(args) })
+    var proc = actionComponent.createObject(root, { key: key, label: label || Commons.I18n.t("containers.didntWork"), command: ["karchy-containers"].concat(args) })
     proc.running = true
   }
 
@@ -268,7 +268,7 @@ Item {
     onFailed: function(code, reason) {
       // 3: the engine was removed while the window was open.
       if (code === 3) { root.noEngine = true; root.engine = ""; root.also = "" }
-      else root.engineError = reason || (Model.engineName(root.engine) || "The engine") + " did not answer."
+      else root.engineError = reason || (root.engine ? Commons.I18n.t("containers.engineNoAnswer").arg(Model.engineName(root.engine)) : Commons.I18n.t("containers.theEngineNoAnswer"))
       root.containers = []
       root.projects = []
     }
@@ -305,7 +305,7 @@ Item {
     id: volumesProc
     command: ["karchy-containers", "volumes"]
     onFailed: function(code, reason) {
-      root.volumesError = reason || "The volumes couldn't be read."
+      root.volumesError = reason || Commons.I18n.t("containers.volumesUnread")
     }
     onResult: function(text) {
       var data = Model.parse(text, null)
@@ -342,7 +342,7 @@ Item {
     // read of the list starts it again.
     onExited: function(code) {
       if (!statsProc.wanted) return
-      root.statsError = statsErr.text.trim() || "The engine stopped sending figures."
+      root.statsError = statsErr.text.trim() || Commons.I18n.t("containers.noFigures")
       root.stats = ({})
     }
   }
@@ -378,7 +378,7 @@ Item {
           root.errorText = actionErr.text.trim()
           root.errorDetails = ""
         } else if (code !== 0) {
-          root.errorText = "Couldn't " + action.label + "."
+          root.errorText = action.label
           root.errorDetails = actionErr.text.trim()
         }
         root.refresh()
@@ -405,7 +405,7 @@ Item {
 
   // The shell brings the window to the front by this title when it is asked
   // for while open (shell.qml, summon), and Hyprland's rules match it.
-  readonly property string windowTitle: "Containers"
+  readonly property string windowTitle: "Containers" // i18n: ignore (Hyprland's rules match it)
 
   // On a floating workspace the window opens at its own size (D-175).
   OwnSize {
@@ -475,7 +475,7 @@ Item {
             Layout.fillWidth: true
             spacing: Style.spacing.xxs
             Text {
-              text: "Containers"
+              text: Commons.I18n.t("containers.title")
               color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.title
@@ -518,7 +518,7 @@ Item {
             id: filterField
             visible: !root.noEngine && root.containers.length > 1
             Layout.fillWidth: true
-            placeholderText: "Filter  (Ctrl+F)"
+            placeholderText: Commons.I18n.t("common.filterPlaceholder")
             onTextChanged: root.filter = text
             Keys.onEscapePressed: function(event) {
               if (text !== "") text = ""
@@ -539,7 +539,7 @@ Item {
             Layout.fillHeight: true
             activeFocusOnTab: !root.noEngine
             Accessible.role: Accessible.List
-            Accessible.name: "Containers"
+            Accessible.name: Commons.I18n.t("containers.title")
 
             Keys.onPressed: function(event) {
               InputMode.keyPressed()
@@ -589,7 +589,7 @@ Item {
                   visible: root.loaded && root.containers.length > 0 && root.listRows.length === 0
                   width: parent.width
                   wrapMode: Text.Wrap
-                  text: "No container matches “" + root.filter + "”."
+                  text: Commons.I18n.t("containers.noMatch").arg(root.filter)
                   color: Commons.Color.textSecondary
                   font.family: Style.font.family
                   font.pixelSize: Style.font.bodySmall
@@ -606,7 +606,7 @@ Item {
             focusable: true
             leftAlign: true
             iconText: Icons.glyph("containers.compose")
-            text: "Compose projects" + (root.projects.length > 0 ? "  " + root.projects.length : "")
+            text: Commons.I18n.t("containers.composeProjects") + (root.projects.length > 0 ? "  " + Commons.I18n.formatNumber(root.projects.length) : "")
             selected: root.section === "projects"
             onClicked: root.section = "projects"
           }
@@ -616,7 +616,7 @@ Item {
             focusable: true
             leftAlign: true
             iconText: Icons.glyph("containers.image")
-            text: "Images" + (root.images.length > 0 ? "  " + root.images.length : "")
+            text: Commons.I18n.t("containers.images") + (root.images.length > 0 ? "  " + Commons.I18n.formatNumber(root.images.length) : "")
             selected: root.section === "images"
             onClicked: root.section = "images"
           }
@@ -626,7 +626,7 @@ Item {
             focusable: true
             leftAlign: true
             iconText: Icons.glyph("containers.volume")
-            text: "Volumes" + (root.volumes.length > 0 ? "  " + root.volumes.length : "")
+            text: Commons.I18n.t("containers.volumes") + (root.volumes.length > 0 ? "  " + Commons.I18n.formatNumber(root.volumes.length) : "")
             selected: root.section === "volumes"
             onClicked: root.section = "volumes"
           }
@@ -639,7 +639,7 @@ Item {
         id: switcher
         visible: root.narrow && !root.noEngine
         Layout.fillWidth: true
-        title: "Containers"
+        title: Commons.I18n.t("containers.title")
         status: root.engineLine
         statusColor: root.runningCount > 0 ? Commons.Color.status.success : Commons.Color.textSecondary
         value: root.section === "container" ? "container:" + root.selectedId : root.section
@@ -648,9 +648,9 @@ Item {
         options: root.rows.map(function(c) {
           return { value: "container:" + c.id, label: c.name, icon: Icons.glyph(Model.stateIcon(c.state)), detail: root.busy[c.id] || Model.statusWords(c, true) }
         }).concat([
-          { value: "projects", label: "Compose projects", icon: Icons.glyph("containers.compose"), detail: root.projects.length > 0 ? String(root.projects.length) : "", separator: true },
-          { value: "images", label: "Images", icon: Icons.glyph("containers.image"), detail: root.images.length > 0 ? String(root.images.length) : "" },
-          { value: "volumes", label: "Volumes", icon: Icons.glyph("containers.volume"), detail: root.volumes.length > 0 ? String(root.volumes.length) : "" }
+          { value: "projects", label: Commons.I18n.t("containers.composeProjects"), icon: Icons.glyph("containers.compose"), detail: root.projects.length > 0 ? String(root.projects.length) : "", separator: true },
+          { value: "images", label: Commons.I18n.t("containers.images"), icon: Icons.glyph("containers.image"), detail: root.images.length > 0 ? String(root.images.length) : "" },
+          { value: "volumes", label: Commons.I18n.t("containers.volumes"), icon: Icons.glyph("containers.volume"), detail: root.volumes.length > 0 ? String(root.volumes.length) : "" }
         ])
         onChanged: function(value) {
           if (value.indexOf("container:") === 0) root.select(Model.find(root.containers, value.slice(10)))
@@ -726,9 +726,9 @@ Item {
       centered: true
       Layout.fillWidth: true
       iconName: "containers"
-      title: "No container engine is installed"
-      body: "Install Podman or Docker from Quick install › System, and your containers show here."
-      actionText: "Open Quick install"
+      title: Commons.I18n.t("containers.noEngine")
+      body: Commons.I18n.t("containers.installEngine")
+      actionText: Commons.I18n.t("vms.openQuickInstall")
       // A search that finds exactly the two.
       onAction: Quickshell.execDetached(["karchy-quick-install", "window", "container engine"])
     }
@@ -740,9 +740,9 @@ Item {
       centered: true
       Layout.fillWidth: true
       iconName: "containers"
-      title: (Model.engineName(root.engine) || "The engine") + " isn't answering"
+      title: root.engine ? Commons.I18n.t("containers.engineNotAnswering").arg(Model.engineName(root.engine)) : Commons.I18n.t("containers.theEngineNotAnswering")
       body: root.engineError
-      actionText: "Try again"
+      actionText: Commons.I18n.t("printers.tryAgain")
       onAction: root.refresh()
     }
   }
@@ -754,8 +754,8 @@ Item {
       Layout.fillWidth: true
       iconName: "containers"
       busy: !root.loaded
-      title: root.loaded ? "No containers yet" : "Reading containers"
-      body: root.loaded ? "Start one with " + Model.startHint(root.cli) + " and it shows here." : ""
+      title: root.loaded ? Commons.I18n.t("containers.noContainers") : Commons.I18n.t("containers.reading")
+      body: root.loaded ? Commons.I18n.t("containers.startOne").arg(Model.startHint(root.cli)) : ""
     }
   }
 
@@ -771,7 +771,7 @@ Item {
       readonly property string role: Model.statusRole(c)
       // The newest CPU and memory reading, and what to say before one.
       readonly property var usage: root.stats[c.id] || null
-      readonly property string usageState: root.statsError !== "" ? "Not available" : "Reading…"
+      readonly property string usageState: root.statsError !== "" ? Commons.I18n.t("containers.notAvailable") : Commons.I18n.t("files.reading")
 
       PageHeader {
         iconName: Model.stateIcon(page.c.state)
@@ -786,28 +786,28 @@ Item {
         Button {
           visible: page.running
           focusable: true
-          text: "Open shell"
-          tooltipText: "Opens bash, or sh, inside the container in a terminal"
+          text: Commons.I18n.t("containers.openShell")
+          tooltipText: Commons.I18n.t("containers.openShellTip")
           iconText: Icons.glyph("app.terminal")
           bordered: true
           busy: page.busyText === Model.busyLabel(["shell"])
           enabled: page.busyText === "" || busy
-          onClicked: root.act(page.c.id, ["shell", page.c.name], "open a shell in " + page.c.name)
+          onClicked: root.act(page.c.id, ["shell", page.c.name], Commons.I18n.t("containers.couldntShell").arg(page.c.name))
         }
         Button {
           visible: page.running
           focusable: true
-          text: "Restart"
+          text: Commons.I18n.t("containers.restart")
           iconText: Icons.glyph("ui.refresh")
           bordered: true
           busy: page.busyText === Model.busyLabel(["restart"])
           enabled: page.busyText === "" || busy
-          onClicked: root.act(page.c.id, ["restart", page.c.id], "restart " + page.c.name)
+          onClicked: root.act(page.c.id, ["restart", page.c.id], Commons.I18n.t("containers.couldntRestart").arg(page.c.name))
         }
         Button {
           focusable: true
           variant: "primary"
-          text: page.running ? "Stop" : "Start"
+          text: page.running ? Commons.I18n.t("containers.stop") : Commons.I18n.t("vms.start")
           iconText: Icons.glyph(page.running ? "media.stop" : "media.play")
           busy: page.busyText === Model.busyLabel(["start"]) || page.busyText === Model.busyLabel(["stop"])
           enabled: page.busyText === "" || busy
@@ -818,17 +818,17 @@ Item {
       Messages {}
 
       Section {
-        title: "Overview"
+        title: Commons.I18n.t("containers.overview")
         KeyValueGrid {
           Layout.fillWidth: true
-          rows: [{ label: "Image", value: Model.shortImage(page.c.image) }]
-            .concat(page.c.project ? [{ label: "Compose project", value: page.c.project + (page.c.service ? " · " + page.c.service : "") }] : [])
+          rows: [{ label: Commons.I18n.t("containers.image"), value: Model.shortImage(page.c.image) }]
+            .concat(page.c.project ? [{ label: Commons.I18n.t("containers.composeProject"), value: page.c.project + (page.c.service ? " · " + page.c.service : "") }] : [])
             .concat(page.running ? [
               { label: "CPU", value: page.usage ? Model.cpuText(page.usage.cpu) : page.usageState },
-              { label: "Memory", value: page.usage ? Model.bytesText(page.usage.memory) : page.usageState }
+              { label: Commons.I18n.t("vms.memory"), value: page.usage ? Model.bytesText(page.usage.memory) : page.usageState }
             ] : [])
             .concat([
-              { label: "Created", value: Model.ago(page.c.created, root.now) },
+              { label: Commons.I18n.t("files.created"), value: Model.ago(page.c.created, root.now) },
               { label: "ID", value: String(page.c.id || "").slice(0, 12) }
             ])
         }
@@ -836,8 +836,8 @@ Item {
 
       Section {
         visible: page.c.ports && page.c.ports.length > 0
-        title: "Ports"
-        subtitle: page.running ? "" : "Start the container to open these."
+        title: Commons.I18n.t("containers.ports")
+        subtitle: page.running ? "" : Commons.I18n.t("containers.startToOpen")
         Flow {
           Layout.fillWidth: true
           spacing: Style.spacing.md
@@ -848,7 +848,7 @@ Item {
               focusable: true
               bordered: true
               iconText: Icons.glyph("app.browser")
-              text: "Open " + Model.portUrl(modelData).replace(/^https?:\/\//, "")
+              text: Commons.I18n.t("containers.openUrl").arg(Model.portUrl(modelData).replace(/^https?:\/\//, ""))
               tooltipText: Model.portLabel(modelData)
               enabled: page.running
               onClicked: Quickshell.execDetached(["xdg-open", Model.portUrl(modelData)])
@@ -859,8 +859,8 @@ Item {
 
       Section {
         id: logsCard
-        title: "Logs"
-        info: "The last 300 lines. While the container runs and Follow is on, they are read again every few seconds."
+        title: Commons.I18n.t("containers.logs")
+        info: Commons.I18n.t("containers.logsInfo")
         trailing: [
           // Only while it runs: a stopped container has nothing more to follow.
           Button {
@@ -868,13 +868,13 @@ Item {
             focusable: true
             bordered: true
             iconText: Icons.glyph("ui.arrow.down")
-            text: "Follow"
+            text: Commons.I18n.t("containers.follow")
             selected: root.logsFollow
             onClicked: root.logsFollow = !root.logsFollow
           },
           Button {
             focusable: true
-            text: "Open in terminal"
+            text: Commons.I18n.t("containers.openTerminal")
             iconText: Icons.glyph("ui.open-external")
             bordered: true
             onClicked: Quickshell.execDetached(["karchy-containers", "follow", page.c.name])
@@ -915,7 +915,7 @@ Item {
               selectByMouse: true
               wrapMode: TextEdit.WrapAnywhere
               textFormat: TextEdit.PlainText
-              text: root.logsText !== "" ? root.logsText : (logsProc.running ? "Reading logs…" : "No output yet.")
+              text: root.logsText !== "" ? root.logsText : (logsProc.running ? Commons.I18n.t("containers.readingLogs") : Commons.I18n.t("containers.noOutput"))
               color: root.logsText !== "" ? Commons.Color.foreground : Commons.Color.textSecondary
               selectionColor: Style.selectionFill
               font.family: Style.font.family
@@ -927,15 +927,14 @@ Item {
 
       // Apart at the bottom: what can't be undone, asked about first.
       Section {
-        title: "Can't be undone"
+        title: Commons.I18n.t("vms.cantUndo")
         DangerRow {
-          title: "Remove this container"
-          description: "Its image and named volumes are kept."
-            + (page.running ? " Stop it first." : "")
-          actionText: "Remove…"
+          title: Commons.I18n.t("containers.removeThis")
+          description: page.running ? Commons.I18n.t("containers.removeNoteRunning") : Commons.I18n.t("containers.removeNote")
+          actionText: Commons.I18n.t("containers.removeMore")
           actionBusy: page.busyText === Model.busyLabel(["remove"])
           actionEnabled: (!page.running && page.busyText === "") || actionBusy
-          onTriggered: root.confirm("Remove the container " + page.c.name + "?", "Remove", page.c.id, ["remove", page.c.id], "remove it")
+          onTriggered: root.confirm(Commons.I18n.t("containers.removeAsk").arg(page.c.name), Commons.I18n.t("containers.remove"), page.c.id, ["remove", page.c.id], Commons.I18n.t("containers.couldntRemove"))
         }
       }
 
@@ -950,8 +949,8 @@ Item {
 
       PageHeader {
         iconName: "containers.compose"
-        title: "Compose projects"
-        explanation: "Projects started with docker compose. One taken down stays listed, so it can be brought up again from here."
+        title: Commons.I18n.t("containers.composeProjects")
+        explanation: Commons.I18n.t("containers.projectsExplanation")
       }
 
       Messages {}
@@ -961,8 +960,8 @@ Item {
         centered: true
         Layout.fillWidth: true
         iconName: "containers.compose"
-        title: "No Compose projects yet"
-        body: "Run docker compose up in a project's folder and it shows here."
+        title: Commons.I18n.t("containers.noProjects")
+        body: Commons.I18n.t("containers.runCompose")
       }
 
       Repeater {
@@ -974,7 +973,7 @@ Item {
           title: modelData.name
           subtitle: [
             busyAction !== "" ? busyAction
-              : (modelData.total === 0 ? "Down" : modelData.running + " of " + modelData.total + " running"),
+              : (modelData.total === 0 ? Commons.I18n.t("containers.down") : Commons.I18n.tn("containers.ofRunning", modelData.total).arg(Commons.I18n.formatNumber(modelData.running)).arg(Commons.I18n.formatNumber(modelData.total))),
             modelData.workdir
           ].filter(function(s) { return s }).join(" · ")
           trailing: [
@@ -986,37 +985,37 @@ Item {
               bordered: true
               busy: projectCard.busyAction === Model.busyLabel(["compose", "up"])
               enabled: projectCard.busyAction === "" || busy
-              onClicked: root.act(projectCard.modelData.name, ["compose", "up", projectCard.modelData.name], "bring it up")
+              onClicked: root.act(projectCard.modelData.name, ["compose", "up", projectCard.modelData.name], Commons.I18n.t("containers.couldntUp"))
             },
             Button {
               visible: projectCard.modelData.running > 0
               focusable: true
-              text: "Restart"
+              text: Commons.I18n.t("containers.restart")
               bordered: true
               busy: projectCard.busyAction === Model.busyLabel(["compose", "restart"])
               enabled: projectCard.busyAction === "" || busy
-              onClicked: root.act(projectCard.modelData.name, ["compose", "restart", projectCard.modelData.name], "restart it")
+              onClicked: root.act(projectCard.modelData.name, ["compose", "restart", projectCard.modelData.name], Commons.I18n.t("containers.couldntRestartIt"))
             },
             Button {
               visible: projectCard.modelData.total > 0
               focusable: true
               variant: "destructive"
-              text: "Take down…"
+              text: Commons.I18n.t("containers.takeDownMore")
               busy: projectCard.busyAction === Model.busyLabel(["compose", "down"])
               enabled: projectCard.busyAction === "" || busy
               onClicked: root.confirm(
-                "Take " + projectCard.modelData.name + " down? Its containers are stopped and removed; volumes are kept.",
-                "Take down", projectCard.modelData.name, ["compose", "down", projectCard.modelData.name], "take it down")
+                Commons.I18n.t("containers.takeDownAsk").arg(projectCard.modelData.name),
+                Commons.I18n.t("containers.takeDown"), projectCard.modelData.name, ["compose", "down", projectCard.modelData.name], Commons.I18n.t("containers.couldntDown"))
             },
             Button {
               visible: projectCard.modelData.total === 0
               focusable: true
-              text: "Forget"
-              tooltipText: "Remove it from this list; its folder is left alone"
+              text: Commons.I18n.t("containers.forget")
+              tooltipText: Commons.I18n.t("containers.forgetTip")
               bordered: true
               busy: projectCard.busyAction === Model.busyLabel(["forget"])
               enabled: projectCard.busyAction === "" || busy
-              onClicked: root.act(projectCard.modelData.name, ["forget", projectCard.modelData.name], "forget it")
+              onClicked: root.act(projectCard.modelData.name, ["forget", projectCard.modelData.name], Commons.I18n.t("containers.couldntForget"))
             }
           ]
         }
@@ -1031,7 +1030,7 @@ Item {
 
       PageHeader {
         iconName: "containers.image"
-        title: "Images"
+        title: Commons.I18n.t("containers.images")
       }
 
       Messages {}
@@ -1041,8 +1040,8 @@ Item {
         centered: true
         Layout.fillWidth: true
         iconName: "containers.image"
-        title: "No images yet"
-        body: "Images are downloaded when a container first needs them."
+        title: Commons.I18n.t("containers.noImages")
+        body: Commons.I18n.t("containers.imagesNote")
       }
 
       Repeater {
@@ -1052,33 +1051,33 @@ Item {
           required property var modelData
           readonly property string busyAction: root.busy[modelData.id] || ""
           readonly property bool used: modelData.containers > 0
-          title: Model.shortImage(modelData.name) + (modelData.tags > 1 ? "  +" + (modelData.tags - 1) + (modelData.tags === 2 ? " tag" : " tags") : "")
+          title: Model.shortImage(modelData.name) + (modelData.tags > 1 ? "  " + Commons.I18n.tn("containers.moreTags", modelData.tags - 1).arg(Commons.I18n.formatNumber(modelData.tags - 1)) : "")
           subtitle: busyAction !== "" ? busyAction : [
             modelData.size, Model.ago(modelData.created, root.now),
-            used ? "In use" : "Unused"
+            used ? Commons.I18n.t("containers.inUse") : Commons.I18n.t("containers.unused")
           ].filter(function(s) { return s }).join(" · ")
           trailing: Button {
             focusable: true
             variant: "destructive"
-            text: "Remove…"
+            text: Commons.I18n.t("containers.removeMore")
             busy: imageCard.busyAction !== ""
             enabled: !imageCard.used || busy
-            onClicked: root.confirm("Remove the image " + Model.shortImage(imageCard.modelData.name) + "?", "Remove",
-              imageCard.modelData.id, ["remove-image", imageCard.modelData.id], "remove the image")
+            onClicked: root.confirm(Commons.I18n.t("containers.removeImageAsk").arg(Model.shortImage(imageCard.modelData.name)), Commons.I18n.t("containers.remove"),
+              imageCard.modelData.id, ["remove-image", imageCard.modelData.id], Commons.I18n.t("containers.couldntRemoveImage"))
           }
         }
       }
 
       Section {
-        title: "Can't be undone"
+        title: Commons.I18n.t("vms.cantUndo")
         DangerRow {
-          title: "Prune"
-          description: "Removes every stopped container, unused network and dangling image. Volumes and tagged images are kept."
-          actionText: "Prune…"
+          title: Commons.I18n.t("containers.prune")
+          description: Commons.I18n.t("containers.pruneNote")
+          actionText: Commons.I18n.t("containers.pruneMore")
           actionBusy: !!root.busy["prune"]
           onTriggered: root.confirm(
-            "Remove all stopped containers, unused networks and dangling images? Volumes and tagged images are kept.",
-            "Prune", "prune", ["prune"], "prune")
+            Commons.I18n.t("containers.pruneAsk"),
+            Commons.I18n.t("containers.prune"), "prune", ["prune"], Commons.I18n.t("containers.couldntPrune"))
         }
       }
     }
@@ -1091,7 +1090,7 @@ Item {
 
       PageHeader {
         iconName: "containers.volume"
-        title: "Volumes"
+        title: Commons.I18n.t("containers.volumes")
       }
 
       Messages {}
@@ -1102,8 +1101,8 @@ Item {
         Layout.fillWidth: true
         iconName: "containers.volume"
         busy: !root.volumesLoaded
-        title: root.volumesLoaded ? "No volumes yet" : "Reading volumes"
-        body: root.volumesLoaded ? "Volumes made with -v name:/path show here." : ""
+        title: root.volumesLoaded ? Commons.I18n.t("containers.noVolumes") : Commons.I18n.t("containers.readingVolumes")
+        body: root.volumesLoaded ? Commons.I18n.t("containers.volumesNote") : ""
       }
 
       EmptyState {
@@ -1111,9 +1110,9 @@ Item {
         centered: true
         Layout.fillWidth: true
         iconName: "containers.volume"
-        title: "Couldn't read the volumes"
+        title: Commons.I18n.t("containers.volumesFailed")
         body: root.volumesError
-        actionText: "Try again"
+        actionText: Commons.I18n.t("printers.tryAgain")
         onAction: volumesProc.request()
       }
 
@@ -1130,12 +1129,12 @@ Item {
           trailing: Button {
             focusable: true
             variant: "destructive"
-            text: "Remove…"
-            tooltipText: volumeCard.used ? "In use: remove its containers first" : ""
+            text: Commons.I18n.t("containers.removeMore")
+            tooltipText: volumeCard.used ? Commons.I18n.t("containers.volumeInUse") : ""
             busy: volumeCard.busyAction !== ""
             enabled: !volumeCard.used || busy
-            onClicked: root.confirm("Remove the volume " + Model.volumeName(volumeCard.modelData.name) + " and the data in it?", "Remove",
-              volumeCard.key, ["remove-volume", volumeCard.modelData.name], "remove the volume")
+            onClicked: root.confirm(Commons.I18n.t("containers.removeVolumeAsk").arg(Model.volumeName(volumeCard.modelData.name)), Commons.I18n.t("containers.remove"),
+              volumeCard.key, ["remove-volume", volumeCard.modelData.name], Commons.I18n.t("containers.couldntRemoveVolume"))
           }
         }
       }
