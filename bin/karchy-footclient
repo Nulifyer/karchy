@@ -10,6 +10,12 @@
 # a server with no windows is stopped, so its socket starts a fresh one for
 # this window; with windows open, the newer values go to the new window as
 # overrides.
+#
+# The shell in the window gets this command's environment, not the server's
+# (--client-environment): the server keeps what the session had when it
+# started, and a regional format chosen since (D-287), a language or anything
+# else Hyprland's environment has taken on would otherwise reach no terminal
+# until the server is restarted.
 
 foot_ini=$HOME/.local/state/karchy/current/theme/foot.ini
 size_ini=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/terminal/foot.ini
@@ -68,4 +74,4 @@ if ((started > 0)) && { newer_than_server "$foot_ini" || newer_than_server "$siz
   fi
 fi
 
-exec footclient "${overrides[@]}" "$@"
+exec footclient --client-environment "${overrides[@]}" "$@"
