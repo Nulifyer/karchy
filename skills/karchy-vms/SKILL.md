@@ -111,7 +111,7 @@ karchy vm share list <name> [--json]
 ```
 
 - The share's name is its 9p mount tag: letters, digits, `.`, `_` and `-`, up to 31, unique in the VM. Without `--name` it is the folder's own name made safe, with `-2` added when taken.
-- `--at` is where a karchy guest mounts it, an absolute path such as `/mnt/projects` or `/home/<person>/Projects`; without it, `/mnt/<share>`. Paths under the guest's system folders (`/usr`, `/etc`, `/boot` and the like) are refused.
+- `--at` is where a karchy guest mounts it: a folder in `/mnt`, `/media` or `/srv`, or one inside a home (`/home/<person>/Projects`, not `/home/<person>` itself); without it, `/mnt/<share>`. Any other path is refused, by `karchy vm` and again by the guest, which also refuses a mount point reached through a link.
 - A karchy guest mounts every shared folder at boot by itself (see karchy as a guest). Any other Linux guest mounts each by hand: `share list --json` gives each folder's `mount_command`, for example `sudo mkdir -p /mnt/docs && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro docs /mnt/docs`.
 - Files the guest writes there belong to the user on the host. `--read-only` keeps the guest from changing anything in it.
 - `add`, `set` and `remove` need the VM stopped.

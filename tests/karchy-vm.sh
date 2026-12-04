@@ -63,11 +63,17 @@ check "name of 32" "$(vm share add box "$tmp/Docs" --name "$(printf 'a%.0s' {1..
 vm share add box "$tmp/Docs" --name "$(printf 'a%.0s' {1..31})" >/dev/null
 check "name of 31" "$(vm share list box --json | jq -r '.[-1].name | length')" "31"
 vm share remove box "$(printf 'a%.0s' {1..31})" >/dev/null
-check "relative mount point" "$(vm share add box "$tmp/Docs" --at docs 2>&1)" "karchy-vm: the mount point is a folder path in the guest, such as /mnt/projects"
-check "mount point over the system" "$(vm share add box "$tmp/Docs" --at /usr/local/x 2>&1)" "karchy-vm: /usr/local/x belongs to the guest's system; choose a folder such as /mnt/<name> or one in your home"
-check "mount point over all homes" "$(vm share add box "$tmp/Docs" --at /home 2>&1 | cut -c1-24)" "karchy-vm: /home belongs"
-check "mount point with .." "$(vm share add box "$tmp/Docs" --at /mnt/../etc 2>&1)" "karchy-vm: the mount point can't contain '.' or '..'"
-check "mount point with |" "$(vm share add box "$tmp/Docs" --at '/mnt/a|b' 2>&1)" "karchy-vm: the mount point is a folder path in the guest, such as /mnt/projects"
+rule="a mount point is a folder in /mnt, /media or /srv, or one inside a home (/home/<person>/<folder>)"
+check "relative mount point" "$(vm share add box "$tmp/Docs" --at docs 2>&1)" "karchy-vm: docs can't be a mount point: $rule"
+check "mount point over the system" "$(vm share add box "$tmp/Docs" --at /usr/local/x 2>&1)" "karchy-vm: /usr/local/x can't be a mount point: $rule"
+# Every place outside the rule is refused, by the host as by the guest
+# (tests/root-helpers.sh runs the guest's side against the same list).
+while IFS= read -r at; do
+  check "mount point $(printf '%q' "$at") refused" "$(vm share add box "$tmp/Docs" --at "$at" 2>&1 | grep -c "can't be a mount point")" "1"
+done <"$root/tests/vm-mount-points.refused"
+while IFS= read -r at; do
+  check "mount point $at taken" "$(vm share add box "$tmp/Docs" --name probe --at "$at" >/dev/null 2>&1 && vm share list box --json | jq -r '.[] | select(.name == "probe") | .at'; vm share remove box probe >/dev/null 2>&1)" "$at"
+done <"$root/tests/vm-mount-points.allowed"
 check "the old set key points to share" "$(vm set box share "$tmp/Docs" 2>&1)" "karchy-vm: shared folders are set with: karchy vm share add|set|remove box ..."
 
 json=$(vm status box --json)

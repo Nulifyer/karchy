@@ -24,6 +24,8 @@ package() {
   install -Dm644 display.lua "$pkgdir/usr/share/karchy/hypr.d/50-karchy-vm-display.lua"
   install -Dm755 display-watch "$pkgdir/usr/lib/karchy-vm/display-watch"
   install -Dm755 mount-folder "$pkgdir/usr/lib/karchy-vm/mount-folder"
+  # ...by the mount point rule karchy vm checks on the host.
+  install -Dm644 ../../default/vm/mount-point.sh "$pkgdir/usr/lib/karchy-vm/mount-point.sh"
   install -Dm644 karchy-vm-folder@.service "$pkgdir/usr/lib/systemd/system/karchy-vm-folder@.service"
   install -Dm644 70-karchy-vm-folders.rules "$pkgdir/usr/lib/udev/rules.d/70-karchy-vm-folders.rules"
 }

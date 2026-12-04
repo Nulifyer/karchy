@@ -8,7 +8,19 @@
 #   <name> TAB <rw|ro> TAB <mount point, or empty>
 # A folder it doesn't describe, or an empty mount point, goes to /mnt/<name>.
 # Nothing here stops the boot: a folder that can't be mounted is logged and
-# left out.
+# left out, so every failure is handled where it happens (no set -e).
+#
+# The mount point follows the host's rule (mount-point.sh, D-335): a folder
+# in /mnt, /media or /srv, or one inside a home, never the guest's system.
+# A folder on the way there that is a link is refused (it could lead
+# anywhere), and the mount is checked once made: if it didn't land where it
+# was asked for, it is taken off again.
+
+set -uo pipefail
+PATH=/usr/bin
+umask 022
+# shellcheck source=../../default/vm/mount-point.sh
+source /usr/lib/karchy-vm/mount-point.sh
 
 device=${1:-}
 [[ $device =~ ^virtio[0-9]+$ ]] || exit 0
@@ -31,16 +43,24 @@ if [[ -r $credential ]]; then
   done <"$credential"
 fi
 
-# The same rules as karchy vm's: absolute, no '.' or '..', not over the
-# system.
-if [[ -n $at ]]; then
-  if [[ ! $at =~ ^(/[^/[:cntrl:]]+)+$ || /$at/ == */../* || /$at/ == */./* ||
-    $at =~ ^/(proc|sys|dev|run|usr|etc|boot|bin|sbin|lib|lib64)(/|$) || $at =~ ^/(var|home|root|tmp)$ ]]; then
-    echo "'$tag': $at can't be a mount point; using /mnt/$tag."
-    at=""
-  fi
+# The host's rule, as karchy vm applies it.
+if [[ -n $at ]] && ! vm_mount_point_ok "$at"; then
+  echo "'$tag': $(printf '%q' "$at") can't be a mount point ($VM_MOUNT_POINT_RULE); using /mnt/$tag."
+  at=""
 fi
 target=${at:-/mnt/$tag}
+
+# No folder on the way is a link.
+path=""
+IFS=/ read -ra parts <<<"${target#/}"
+for part in "${parts[@]}"; do
+  path+=/$part
+  if [[ -L $path ]]; then
+    echo "'$tag': $path is a link; not mounting at $target."
+    exit 0
+  fi
+  [[ -e $path ]] || break
+done
 
 # Already mounted (by fstab, or by hand): leave it.
 if where=$(findmnt -rn -t 9p -S "$tag" -o TARGET | head -n 1) && [[ -n $where ]]; then
@@ -54,7 +74,16 @@ fi
 
 options=trans=virtio,version=9p2000.L
 [[ $mode == ro ]] && options+=,ro
-if mkdir -p "$target" && mount -t 9p -o "$options" "$tag" "$target"; then
+if mkdir -p -- "$target" && [[ $(realpath -e -- "$target") == "$target" ]] &&
+  mount -t 9p -o "$options" -- "$tag" "$target"; then
+  # Where it landed: a folder swapped for a link in between would have taken
+  # it elsewhere.
+  landed=$(findmnt -rn -t 9p -S "$tag" -o TARGET | head -n 1)
+  if [[ $landed != "$target" ]]; then
+    [[ -z $landed ]] || umount -- "$landed" 2>/dev/null
+    echo "'$tag' didn't stay at $target; not mounted."
+    exit 0
+  fi
   echo "Mounted '$tag' at $target ($([[ $mode == ro ]] && echo read-only || echo read-write))."
 else
   echo "Could not mount '$tag' at $target."
