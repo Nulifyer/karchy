@@ -1,0 +1,237 @@
+# Everything on a karchy computer that runs as root or decides who may
+# (D-337). tests/root-surface.py installs every package and fails on anything
+# root runs, or any grant, that this list doesn't name exactly. Adding a line
+# here is the review: say why root needs it and why no more is given.
+# docs/maintenance.md › Root code says how to add one.
+#
+#   <kind> <name> [fields] -- <why>
+#
+#   unstaged <package>               packages the audit can't install here
+#   action <id> <any>/<inactive>/<active>
+#                                    a polkit action and its defaults; "yes"
+#                                    means no password at all
+#   rule <file> <action id> local+active+wheel [no-wheel]
+#   rule-grant <file> <key>=<value>[&...]
+#                                    every set of details a rule answers YES
+#                                    for (\s is a space); none for a rule over
+#                                    a whole action
+#   sudo|pam|tmpfiles|sysctl|scriptlet <file> sha:<hash>
+#                                    pinned: any change to their lines fails
+#                                    until the hash here is changed with them
+#   hook|unit|udev <file> [inline-shell]
+#   migration <file>                 machine migrations (karchy update, root)
+#   root <path> <how,...> [flags]    a program root runs, and every way it
+#                                    comes to: pkexec, sudo, pam, pacman-hook,
+#                                    systemd, udev, dispatcher, sleep, boot,
+#                                    initcpio, migration, helper (run by
+#                                    another root program)
+#   not-root <path>                  in a folder of root's programs, run as
+#                                    someone else
+#   sourced <path>                   sourced by root's programs
+#
+# Flags on root: no-errexit (each failure is handled where it happens),
+# no-pipefail, no-nounset, posix-sh, sources-etc (sources a root-owned file
+# in /etc), env:<NAME> or env:<PREFIX>* (reads that variable; root ignores
+# it or the reason says why it is safe).
+
+# --------------------------------------------------------------- packages
+
+unstaged guget -- a command-line tool for NuGet and other package lists, built from its release; installs one program and runs nothing as root
+unstaged sqlgo -- a command-line SQL client, built from its release; installs one program and runs nothing as root
+unstaged karchy-bees -- built natively from karchy's bees fork (make install): /usr/bin/bees and upstream's beesd and beesd@.service, none of them started by karchy (karchy-bees.service, in karchy-settings, runs bees-run)
+unstaged karchy-files -- built natively (cmake): the Files app, its module and its desktop file; nothing it installs runs as root
+unstaged karchy-apps -- one package of dependencies alone for each Quick install app of several packages (D-150); no files
+
+# ---------------------------------------------------------- polkit actions
+
+action org.karchy.account-profile auth_self/auth_self/yes -- your own account picture and sign-in layouts (D-290): the helper takes the account from PKEXEC_UID only, as Windows asks no password for your own picture; your own password from SSH or an inactive session
+action org.karchy.locale-generate auth_admin/auth_admin/yes -- compiles one more locale glibc ships, named exactly as SUPPORTED lists it (D-287); a regional format is each person's choice
+action org.karchy.wireguard-status no/no/yes -- reads the tunnels' handshake, server and data counters, never a key; refused outright away from the computer
+action org.karchy.charge-limit auth_admin/auth_admin/auth_admin_keep -- the battery's charge limit, 25 to 100 (D-285); 50-karchy-charge-limit.rules waives the password at the computer
+action org.karchy.power-settings auth_admin/auth_admin/auth_admin_keep -- lid, hibernate delay and critical battery from fixed lists; 50-karchy-power-settings.rules waives the password at the computer
+action org.karchy.storage-settings auth_admin/auth_admin/auth_admin_keep -- bees on or off and three reads; 50-karchy-storage-settings.rules waives the password at the computer
+action org.karchy.vpn.control auth_admin/auth_admin/auth_admin_keep -- the VPN's mode, sign-in pause and reconnect; 50-karchy-vpn.rules waives the password for those exact commands only
+action org.karchy.vpn.configure auth_admin/auth_admin/auth_admin -- writes the VPN's configuration; an administrator every time
+action org.karchy.app-packages auth_admin/auth_admin/auth_admin_keep -- installs and removes Quick install apps by catalog id (D-109)
+action org.karchy.app-access auth_admin/auth_admin/auth_admin -- an installed app's groups for the person who asks (D-204)
+action org.karchy.app-access-full-control auth_admin/auth_admin/auth_admin -- a group that amounts to root for a standard account; the prompt says so (D-200)
+action org.karchy.auto-timezone auth_admin/auth_admin/auth_admin_keep -- "Set time zone automatically" (D-219), as the time zone asks
+action org.karchy.computer-name auth_admin/auth_admin/auth_admin -- the computer's network name (D-196)
+action org.karchy.kept-storage auth_admin/auth_admin/auth_admin -- /etc/fstab lines for kept shares and data disks (D-203)
+action org.karchy.restore-point auth_admin/auth_admin/auth_admin -- an important snapshot that counts against update ones (D-223)
+action org.karchy.storage-cleanup auth_admin/auth_admin/auth_admin_keep -- removes cached and unneeded packages (D-199)
+action org.karchy.users-settings auth_admin/auth_admin/auth_admin -- who may use the computer (D-139)
+action org.karchy.trusted-networks auth_admin/auth_admin/auth_admin_keep -- which networks are trusted (D-33)
+action org.karchy.network-dns auth_admin/auth_admin/auth_admin_keep -- karchy's DNS servers (D-68)
+action org.karchy.network-country auth_admin/auth_admin/auth_admin_keep -- the Wi-Fi country
+action org.karchy.browser-theme auth_admin/auth_admin/auth_admin_keep -- the browsers' theme colour policy, when no terminal can ask sudo's password
+
+# ------------------------------------------------------------ polkit rules
+
+rule 50-karchy-charge-limit.rules org.karchy.charge-limit local+active+wheel -- the helper takes one number from 25 to 100; the worst is a battery that stops charging early
+rule 50-karchy-power-settings.rules org.karchy.power-settings local+active+wheel -- that session can already hold the lid, suspend and power off without a password
+rule 50-karchy-storage-settings.rules org.karchy.storage-settings local+active+wheel -- fixed requests; none changes a file's contents
+rule 50-karchy-vpn.rules org.karchy.vpn.control local+active+wheel -- only the five command lines below; the helper refuses anything else from pkexec too
+rule-grant 50-karchy-vpn.rules command_line=/usr/lib/karchy-vpn/control\smode\soff -- Off
+rule-grant 50-karchy-vpn.rules command_line=/usr/lib/karchy-vpn/control\smode\sauto -- Auto
+rule-grant 50-karchy-vpn.rules command_line=/usr/lib/karchy-vpn/control\smode\son -- On
+rule-grant 50-karchy-vpn.rules command_line=/usr/lib/karchy-vpn/control\sportal-pause -- five minutes for a captive portal's sign-in
+rule-grant 50-karchy-vpn.rules command_line=/usr/lib/karchy-vpn/control\sreconnect -- restart the tunnel
+rule 50-karchy-wifi-regdomain.rules org.freedesktop.systemd1.manage-units local+active+wheel -- starting the Wi-Fi country's unit after a time zone change; the unit takes no input
+rule-grant 50-karchy-wifi-regdomain.rules unit=karchy-wifi-regdomain.service&verb=start -- start, nothing else, of that one unit
+
+# ------------------------------------------------------- pinned config
+
+sudo karchy sha:5639331fd469da7f -- wheel uses sudo with its password (D-14); the credential lasts 10 minutes per terminal
+sudo karchy-theme-browser sha:b34b8b0971554d23 -- NOPASSWD for one program and six hex digits: the browsers' theme colour on every theme switch
+pam karchy-lock-password sha:7d79201e463bc229 -- the lock screen's password check: system-auth's, with faillock
+pam karchy-login sha:69c13edaf955654f -- the login screen (D-131): greetd's service plus keyring-login (pam_exec, its result ignored) and the session type
+pam karchy-polkit-auth sha:ccbb4be856a39736 -- polkit's password check (D-163): a cancelled dialog isn't a failed login; a wrong password still counts
+tmpfiles karchy.conf sha:d656146648c536bb -- two lock files every user's karchy update and mount-keep share (0666, in root's /run/lock), the disk-health folder, and the dimmed-brightness notes folder (1733: each user writes only their own note; backlight-dim trusts none)
+tmpfiles karchy-vpn.conf sha:59d0f9acbf45cf69 -- the VPN's root-only state folders
+tmpfiles karchy-greeter.conf sha:ae84d84eaf7da59c -- the login screen's own folder, for the greeter user
+tmpfiles karchy-cups-browsed.conf sha:dee2dec67bcfe22f -- (sysusers) cups-browsed's own user, in sys for CUPS administration, as Omarchy's hardened setup has it
+sysctl 60-karchy-network.conf sha:c7c681a738dcf9e4 -- ARP, MTU probing, fq and BBR; no kernel protection is changed
+scriptlet karchy-keyring/karchy-keyring.install sha:919d39ffc99c2e07 -- populates pacman's keyring with karchy's signing key
+scriptlet karchy-printing/karchy-printing.install sha:bfb24763c1fdeb7f -- on removal, takes cups-browsed out of sys and removes its cache
+
+# ------------------------------------------------------------ pacman hooks
+
+hook 10-karchy-hyprland-reload-pause.hook -- pauses each session's Hyprland config reload while karchy's files are replaced
+hook 90-karchy-hyprland-reload-resume.hook -- and resumes it
+hook 20-karchy-locale-english-names.hook -- rebuilds the English-names twins of the locales after a glibc upgrade (D-287)
+hook 95-karchy-nethogs.hook inline-shell -- nethogs for wheel only (root:wheel 0750) with the two capabilities its per-app network column needs, so Mission Center reads it without root
+hook karchy-hyprland-titlebars.hook -- builds the titlebars plugin for the installed Hyprland (D-227); the compiler runs as nobody
+hook karchy-hyprland-titlebars-remove.hook -- removes what that build made
+
+# ----------------------------------------------------------------- units
+
+unit karchy-auto-timezone.service -- one time zone lookup while "Set time zone automatically" is on (D-219)
+unit karchy-backlight-dim@.service -- undoes the idle service's dimming before systemd-backlight saves a level (D-172)
+unit karchy-bees.service -- background deduplication of the system disk (D-86)
+unit karchy-bees.service.d/50-karchy-ac-only.conf -- (karchy-laptop) bees only on AC power
+unit karchy-boot-banner.service -- the logo behind the disk password prompt (D-121)
+unit karchy-prompt-fallback.service -- the text prompt when Plymouth dies in the initramfs
+unit karchy-charge-limit.service -- (karchy-laptop) the recorded charge limit again at boot (D-285)
+unit karchy-keyring-key@.service -- a person's login keyring key before their user manager starts (D-57)
+unit karchy-localsend-firewall.service -- LocalSend's port closed at boot until a trusted network connects (D-33)
+unit karchy-mirrors.service -- weekly mirror ranking (D-29)
+unit karchy-mirrors.timer -- its timer
+unit karchy-network-privacy.service -- avahi only on trusted networks
+unit karchy-snapshot-boot.service -- notes a boot into a snapshot for the login notice
+unit karchy-vm-folder@.service -- (karchy-vm, in a VM guest) mounts a folder the host shares (D-335)
+unit karchy-vpn-check.service -- the VPN's periodic check
+unit karchy-vpn-guard.service -- closes the VPN's kill switch before networking starts, unless Off
+unit karchy-vpn-policy.path -- starts the policy when a root helper asks (a file in root's /run/karchy-vpn)
+unit karchy-vpn-policy.service -- the VPN's policy
+unit karchy-wifi-regdomain.service -- the Wi-Fi country from the time zone
+unit btrfs-scrub@.service.d/10-karchy-disk-health.conf -- records a scrub's errors for the disk-health warning
+unit cups-browsed.service.d/10-karchy.conf -- (karchy-printing) cups-browsed as its own user, sandboxed
+unit emergency.service.d/10-karchy-sulogin.conf -- the emergency shell works with root's password locked
+unit rescue.service.d/10-karchy-sulogin.conf -- and the rescue shell
+unit fprintd.service.d/10-stop-timeout.conf -- fprintd stops in time
+unit paccache.service.d/10-karchy-keep-one.conf -- the weekly cache clean keeps one version (D-326)
+unit plymouth-halt.service.d/10-karchy-splash.conf -- Plymouth only with "splash" on the kernel line
+unit plymouth-kexec.service.d/10-karchy-splash.conf -- the same
+unit plymouth-poweroff.service.d/10-karchy-splash.conf -- the same
+unit plymouth-reboot.service.d/10-karchy-splash.conf -- the same
+unit plymouth-start.service.d/10-karchy-splash.conf -- the same
+unit plymouth-halt.service.d/20-karchy-shutdown-no-pango.conf -- the shutdown splash without Pango, which held /var/cache busy
+unit plymouth-kexec.service.d/20-karchy-shutdown-no-pango.conf -- the same
+unit plymouth-poweroff.service.d/20-karchy-shutdown-no-pango.conf -- the same
+unit plymouth-reboot.service.d/20-karchy-shutdown-no-pango.conf -- the same
+unit systemd-backlight@.service.d/10-karchy-dim.conf -- binds karchy-backlight-dim@ to each backlight
+unit tmp.mount.d/karchy.conf -- /tmp's size
+unit user@.service.d/karchy-keyring.conf -- each user manager waits for its keyring key
+unit user@.service.d/karchy-snapshot-boot.conf -- and for the snapshot-boot note
+
+# ------------------------------------------------------------ udev rules
+
+udev 60-karchy-ioschedulers.rules -- each disk's I/O scheduler
+udev 90-karchy-usb-autosuspend.rules -- USB autosuspend off
+udev 85-karchy-wifi-regdomain.rules -- a Wi-Fi device appearing sets the country
+udev 90-karchy-bees-power.rules -- (karchy-laptop) bees stops on battery and starts on AC
+udev 91-karchy-charge-limit.rules -- (karchy-laptop) a battery appearing gets the charge limit
+udev 70-karchy-vm-folders.rules -- (karchy-vm) a 9p device starts its folder's mount
+
+# ------------------------------------------- programs root runs, and how
+
+root /usr/lib/karchy/account-profile helper,pkexec no-errexit -- no password at the computer: changes only the PKEXEC_UID account's picture (a checked PNG) and layouts; --user only for root's own callers (users-settings). Every failure ends in fail
+root /usr/lib/karchy/locale-generate pkexec no-errexit -- no password at the computer: one SUPPORTED UTF-8 name, one line in /etc/locale.gen, locale-gen. Every failure ends in fail
+root /usr/lib/karchy/locale-english-names helper,migration,pacman-hook env:KARCHY_LOCALE_TEST -- builds a twin from glibc's own sources into /usr/lib/locale; KARCHY_LOCALE_TEST is read only when not root
+root /usr/lib/karchy/wireguard-status pkexec -- no password at the computer: reads `wg show` without keys; takes one interface name
+root /usr/lib/karchy/charge-limit pkexec,systemd no-errexit -- no password for wheel at the computer: one number, 25 to 100, to sysfs and /etc/karchy/charge-limit. Every failure is handled (to_hardware's status)
+root /usr/lib/karchy/power-settings pkexec -- no password for wheel at the computer: seven keys from fixed lists into three drop-ins
+root /usr/lib/karchy/storage-settings pkexec -- no password for wheel at the computer: bees on or off, three reads
+root /usr/lib/karchy/storage-health helper -- SMART summaries for storage-settings; no arguments
+root /usr/lib/karchy/storage-snapshots helper -- snapper's list for storage-settings; no arguments
+root /usr/lib/karchy/bees-summary helper -- bees' status file to fixed name=value lines
+root /usr/lib/karchy-vpn/control helper,pkexec,systemd -- no password for wheel at the computer for the rule's five command lines; refuses root's own verbs to any pkexec caller
+root /usr/lib/karchy-vpn/guard helper -- the kill switch's nftables table
+root /usr/lib/karchy-vpn/policy systemd -- decides the VPN's state on every event
+root /usr/lib/karchy-vpn/configure pkexec env:PATH -- writes the VPN's configuration, every value quoted (administrator every time); sets PATH itself
+root /usr/lib/karchy/users-settings helper,pkexec no-errexit env:LANG -- accounts and automatic sign-in (administrator every time); LANG only reaches user-setup, run as the new account
+root /usr/lib/karchy/app-packages helper,pkexec no-errexit env:KARCHY_APP_ACCESS_FULL -- installs catalog ids only (administrator); the variable is set only by app-access-full-control (pkexec clears the caller's environment)
+root /usr/lib/karchy/app-access helper,pkexec no-errexit env:KARCHY_APP_ACCESS_FULL -- an installed app's groups for PKEXEC_UID (administrator); the same variable, the same way
+root /usr/lib/karchy/app-access-full-control pkexec -- sets that variable and runs one of the two (its own prompt warns the administrator)
+root /usr/lib/karchy/restore-point helper,pkexec no-errexit -- one snapper snapshot (administrator every time)
+root /usr/lib/karchy/storage-cleanup pkexec no-errexit -- pacman's cache and orphans (administrator)
+root /usr/lib/karchy/kept-storage pkexec no-errexit -- fstab lines for kept shares and disks (administrator every time); KARCHY_KEPT_FSTAB only when not root
+root /usr/lib/karchy/kept-shares helper -- mounts and unmounts kept shares by reachability
+root /usr/lib/karchy/computer-name pkexec no-errexit -- the host name (administrator every time)
+root /usr/lib/karchy/auto-timezone pkexec,systemd no-errexit -- the switch (administrator) and the lookup (its unit)
+root /usr/lib/karchy/backlight-dim systemd no-errexit -- reads each user's note in a folder anyone writes, trusting none (owner, plain file, size, range); never fails the unit
+root /usr/lib/karchy/bees-run systemd sources-etc -- runs bees with /etc/karchy/bees.conf, written only by storage-settings (root's, checked)
+root /usr/lib/karchy/bees-power udev no-errexit -- bees start or stop with the charger
+root /usr/lib/karchy/disk-health systemd -- records smartd's and scrubs' findings
+root /usr/lib/karchy/keyring-login pam no-errexit -- at sign-in, before the session: which secret opens the keyring (D-142); its result can't refuse a login
+root /usr/lib/karchy/keyring-key helper,systemd -- a person's keyring key in /etc/credstore
+root /usr/lib/karchy/wifi-regdomain helper,systemd posix-sh no-errexit -- the Wi-Fi country from the time zone; each failure is logged and changes nothing
+root /usr/lib/karchy/boot-banner helper,systemd no-errexit no-pipefail no-nounset -- draws the logo at boot, in the initramfs; takes no input, and a stop would leave the disk password prompt bare
+root /usr/lib/karchy/prompt-fallback helper,systemd no-errexit no-pipefail no-nounset -- gives the disk password back to the console when Plymouth dies; must reach its end
+root /usr/lib/initcpio/install/sd-karchy-banner initcpio -- mkinitcpio's install hook for the boot banner (sourced by mkinitcpio)
+root /etc/boot/hooks/post.d/95-karchy-limine-fallback boot no-errexit -- keeps a fallback boot entry after a kernel install
+root /usr/lib/karchy/limine-brand migration -- Limine's colours and font in limine.conf (D-121, D-271); KARCHY_DRM_DIR only when not root
+root /usr/lib/karchy-vm/mount-folder systemd no-errexit -- (VM guest) mounts a host share where the host's rule allows (D-335); never fails the boot
+root /usr/lib/karchy-hyprland-titlebars/build pacman-hook no-errexit env:KARCHY_TITLEBARS_* env:PACMAN env:TMPDIR -- builds the plugin as nobody; the variables are a test's and ignored as root; never fails pacman
+root /usr/lib/NetworkManager/dispatcher.d/90-karchy-kept-shares dispatcher posix-sh -- network change: starts kept-shares
+root /usr/lib/NetworkManager/dispatcher.d/90-karchy-localsend dispatcher posix-sh -- network change: LocalSend's port
+root /usr/lib/NetworkManager/dispatcher.d/90-karchy-vpn dispatcher -- link coming up: the guard; a change: the policy
+root /usr/lib/NetworkManager/dispatcher.d/91-karchy-privacy dispatcher posix-sh -- network change: avahi
+root /usr/lib/NetworkManager/dispatcher.d/92-karchy-auto-timezone dispatcher posix-sh -- network change: a time zone lookup while it is on
+root /usr/lib/NetworkManager/dispatcher.d/95-karchy-dns dispatcher posix-sh -- network change: karchy's DNS
+root /usr/lib/systemd/system-sleep/fprintd-resume sleep -- restarts fprintd after a wake
+root /usr/lib/systemd/system-sleep/karchy-charge-limit sleep -- the charge limit again after a wake
+root /usr/share/karchy/bin/karchy-hyprland-reload-guard pacman-hook -- talks to each session's Hyprland as its owner; every name and value from there checked
+root /usr/share/karchy/bin/karchy-hibernation-available helper -- reads /sys/power, /proc/swaps and the kernel line (test paths only when not root)
+root /usr/share/karchy/bin/karchy-localsend-firewall helper,systemd -- ufw rules for LocalSend's port
+root /usr/share/karchy/bin/karchy-mirrors-rank systemd -- ranks mirrors into the mirrorlist
+root /usr/share/karchy/bin/karchy-network-dns helper,pkexec -- karchy's DNS (administrator for a change)
+root /usr/share/karchy/bin/karchy-network-country pkexec -- the Wi-Fi country (administrator)
+root /usr/share/karchy/bin/karchy-network-privacy helper,systemd -- avahi on trusted networks only
+root /usr/share/karchy/bin/karchy-snapshot-boot systemd -- records a boot into a snapshot (its record verb; the rest runs in the session)
+root /usr/share/karchy/bin/karchy-theme-set-browser-policy pkexec,sudo -- six hex digits into the browsers' policy folders that exist
+root /usr/share/karchy/bin/karchy-trusted-networks helper,pkexec -- the trusted network list (administrator for a change)
+
+not-root /usr/lib/karchy/keyring-rekey -- keyring-login runs it as the person signing in (setpriv)
+not-root /usr/lib/karchy/user-setup -- users-settings and the installer run it as the new account (setpriv)
+not-root /usr/lib/karchy/session -- greetd runs it as the person signing in; users-settings only names it in greetd's config
+not-root /usr/lib/karchy/greeter -- greetd runs it as the greeter user
+not-root /usr/lib/karchy/greeter-session -- the greeter's session, as the greeter user
+not-root /usr/lib/karchy/polkit-pam -- the installer and karchy update run it as root to point /etc/pam.d/polkit-1 at karchy's file (sudo, with a password); no polkit action or rule
+not-root /usr/lib/karchy-hyprland-titlebars/hyprland-abi.sh -- the build runs it as nobody, with a cleared environment
+not-root /usr/lib/karchy-vm/display-watch -- the guest's session runs it as the person
+not-root /usr/share/karchy/bin/karchy-i18n -- only karchy-snapshot-boot's session verbs use it
+not-root /usr/share/karchy/bin/karchy-notification-send -- the same
+not-root /usr/share/karchy/bin/karchy-notifications-wait -- the same
+
+sourced /usr/lib/karchy-vpn/common.sh -- the VPN helpers' paths, PATH and umask
+sourced /usr/lib/karchy/region-env.sh -- the session's and login shells' regional format
+sourced /usr/lib/karchy-vm/mount-point.sh -- the mount point rule (D-335), shared with karchy vm on the host
+
+# ------------------------------------------------------ machine migrations
+
+migration 1796238686-storage-measurement-gone.sh -- removes the storage measurement's leftover state
+migration 1796335120-limine-font-by-panel.sh -- Limine's font by the built-in panel (D-271)
+migration 1796352832-cjk-fonts-kept.sh -- keeps CJK fonts installed for machines that had them (D-325)
+migration 1796353787-locale-english-names.sh -- builds the English-names twins once (D-287)
