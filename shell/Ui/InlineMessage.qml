@@ -51,8 +51,8 @@ BorderSurface {
   implicitWidth: Style.space(360)
   implicitHeight: column.implicitHeight + Style.spacing.lg * 2
   radius: Style.radius.control
-  color: Util.alpha(tone, 0.1)
-  borderSpec: Border.flat(Util.alpha(tone, 0.6), Style.border.control)
+  color: Util.alpha(tone, Style.opacity.line)
+  borderSpec: Border.flat(Util.alpha(tone, Style.opacity.edge), Style.border.control)
 
   Accessible.role: Accessible.AlertMessage
   Accessible.name: messageText.text

@@ -44,7 +44,7 @@ FocusScope {
 
   Rectangle {
     anchors.fill: parent
-    color: Util.alpha(Commons.Color.background, 0.7)
+    color: Util.alpha(Commons.Color.background, Style.opacity.scrim)
     MouseArea { anchors.fill: parent; onClicked: {} }
   }
 

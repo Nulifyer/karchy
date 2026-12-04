@@ -485,7 +485,7 @@ Item {
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
                 width: Style.normalBorderWidth
-                color: Util.alpha(root.border, 0.28)
+                color: Util.alpha(root.border, Style.opacity.ring)
               }
 
               Text {

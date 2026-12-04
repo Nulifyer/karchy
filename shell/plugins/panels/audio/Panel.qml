@@ -645,8 +645,8 @@ Panel {
                 Rectangle {
                   visible: root.inputLevelShown
                   width: parent.width
-                  height: Math.max(Style.space(5), Style.spacing.xs)
-                  color: Util.alpha(root.panelText, 0.18)
+                  height: Math.max(Style.size(5), Style.spacing.xs)
+                  color: Util.alpha(root.panelText, Style.opacity.soft)
                   opacity: root.inputMuted ? 0.35 : 1.0
 
                   Rectangle {

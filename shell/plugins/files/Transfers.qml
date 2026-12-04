@@ -44,13 +44,13 @@ ColumnLayout {
 
       Rectangle {
         anchors.fill: parent
-        color: job.failed ? Util.alpha(Commons.Color.status.error, 0.08) : Util.alpha(Commons.Color.foreground, 0.03)
+        color: job.failed ? Util.alpha(Commons.Color.status.error, Style.opacity.quiet) : Util.alpha(Commons.Color.foreground, Style.opacity.faint)
       }
       Rectangle {
         anchors.top: parent.top
         width: parent.width
         height: Style.spacing.hairline
-        color: Util.alpha(Commons.Color.foreground, 0.08)
+        color: Util.alpha(Commons.Color.foreground, Style.opacity.quiet)
       }
 
       RowLayout {
@@ -103,7 +103,7 @@ ColumnLayout {
           Layout.preferredWidth: Style.size(160)
           implicitHeight: Style.size(6)
           radius: height / 2
-          color: Util.alpha(Commons.Color.foreground, 0.12)
+          color: Util.alpha(Commons.Color.foreground, Style.opacity.line)
           Rectangle {
             height: parent.height
             radius: parent.radius

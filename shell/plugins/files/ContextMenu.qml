@@ -119,7 +119,7 @@ Controls.Popup {
             anchors.leftMargin: Style.spacing.sm
             anchors.rightMargin: Style.spacing.sm
             height: Style.spacing.hairline
-            color: Util.alpha(Commons.Color.popups.text, 0.12)
+            color: Util.alpha(Commons.Color.popups.text, Style.opacity.line)
           }
 
           Rectangle {

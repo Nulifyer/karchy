@@ -28,7 +28,7 @@ TextInput {
     color: root.color
     visible: root.activeFocus && root.selectedText === ""
   }
-  selectionColor: Util.alpha(root.color, 0.28)
+  selectionColor: Util.alpha(root.color, Style.opacity.ring)
   selectedTextColor: root.color
   onCursorPositionChanged: if (cursorPosition !== length && selectedText === "") cursorPosition = length
 }

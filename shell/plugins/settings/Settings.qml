@@ -655,7 +655,7 @@ Item {
         visible: !root.narrow
         Layout.fillHeight: true
         Layout.preferredWidth: Style.spacing.sidebarWidth
-        color: Util.alpha(Commons.Color.foreground, 0.04)
+        color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
 
         ColumnLayout {
           anchors.fill: parent
@@ -737,8 +737,8 @@ Item {
                     anchors.left: parent.left
                     anchors.right: parent.right
                     y: -Math.round((Style.spacing.lg + Style.spacing.sm) / 2) - height
-                    height: Math.max(1, Style.space(1))
-                    color: Util.alpha(Commons.Color.foreground, 0.12)
+                    height: Math.max(1, Style.spacing.hairline)
+                    color: Util.alpha(Commons.Color.foreground, Style.opacity.line)
                   }
                   // One Tab stop for the whole list: the row the keyboard is
                   // on. The others take it from the arrows and the pointer.

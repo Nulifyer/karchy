@@ -172,7 +172,7 @@ BorderSurface {
   // A primary button keeps its accent fill (Color.accentFill: the accent,
   // held so its label reads at 4.5:1) and shows hover and press by mixing in
   // its text color; the others lay the state fills over `background`.
-  readonly property color _primaryFill: !_shownEnabled ? Util.alpha(Commons.Color.accentFill, 0.35)
+  readonly property color _primaryFill: !_shownEnabled ? Util.alpha(Commons.Color.accentFill, Style.opacity.dim)
     : mouseArea.pressed && _live ? Util.mix(Commons.Color.accentText, Commons.Color.accentFill, 0.2)
     : hot || _showFocusRing ? Util.mix(Commons.Color.accentText, Commons.Color.accentFill, 0.1)
     : Commons.Color.accentFill

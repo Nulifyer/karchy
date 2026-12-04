@@ -1089,8 +1089,8 @@ Item {
       Rectangle {
         visible: !root.narrow
         Layout.fillHeight: true
-        Layout.preferredWidth: Style.space(220)
-        color: Util.alpha(Commons.Color.foreground, 0.04)
+        Layout.preferredWidth: Style.size(220)
+        color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
 
         Sidebar {
           id: sidebar
@@ -1202,7 +1202,7 @@ Item {
             enabled: root.canWrite
             onClicked: menu.openAt(newButton, 0, newButton.height, root.newItems())
           }
-          Rectangle { visible: !root.atTrash; implicitWidth: Style.spacing.hairline; implicitHeight: Style.space(18); color: Util.alpha(Commons.Color.foreground, 0.12); Layout.leftMargin: Style.spacing.sm; Layout.rightMargin: Style.spacing.sm }
+          Rectangle { visible: !root.atTrash; implicitWidth: Style.spacing.hairline; implicitHeight: Style.size(18); color: Util.alpha(Commons.Color.foreground, Style.opacity.line); Layout.leftMargin: Style.spacing.sm; Layout.rightMargin: Style.spacing.sm }
           Button { visible: !root.atTrash; iconText: Icons.glyph("files.cut"); tooltipText: "Cut (Ctrl+X)"; enabled: root.selected > 0 && root.canWrite; onClicked: root.cut() }
           Button { visible: !root.atTrash; iconText: Icons.glyph("files.copy"); tooltipText: "Copy (Ctrl+C)"; enabled: root.selected > 0; onClicked: root.copy() }
           Button { visible: !root.atTrash; iconText: Icons.glyph("files.paste"); tooltipText: "Paste (Ctrl+V)"; enabled: FileOps.clipboardHasFiles && root.canWrite; onClicked: root.paste() }
@@ -1242,7 +1242,7 @@ Item {
           }
         }
 
-        Rectangle { Layout.fillWidth: true; implicitHeight: Style.spacing.hairline; color: Util.alpha(Commons.Color.foreground, 0.08) }
+        Rectangle { Layout.fillWidth: true; implicitHeight: Style.spacing.hairline; color: Util.alpha(Commons.Color.foreground, Style.opacity.quiet) }
 
         // The folder, Drives, or why neither can be shown.
         Item {
@@ -1346,7 +1346,7 @@ Item {
           visible: root.picking
           Layout.fillWidth: true
           implicitHeight: Style.spacing.hairline
-          color: Util.alpha(Commons.Color.foreground, 0.08)
+          color: Util.alpha(Commons.Color.foreground, Style.opacity.quiet)
         }
         ColumnLayout {
           id: pickerBar

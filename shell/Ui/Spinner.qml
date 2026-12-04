@@ -44,7 +44,7 @@ Item {
 
     ShapePath {
       strokeWidth: root._line
-      strokeColor: Util.alpha(root.color, 0.25)
+      strokeColor: Util.alpha(root.color, Style.opacity.ring)
       fillColor: "transparent"
       PathAngleArc {
         centerX: root.size / 2

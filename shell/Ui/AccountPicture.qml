@@ -17,7 +17,7 @@ Item {
   property int size: 40
   // The icon and the disc behind it, when there is no picture.
   property color iconColor: Commons.Color.foreground
-  property color discColor: Util.alpha(Commons.Color.foreground, 0.12)
+  property color discColor: Util.alpha(Commons.Color.foreground, Style.opacity.line)
 
   readonly property string url: source !== "" ? "file://" + source : ""
   // The picture is read and can be drawn.

@@ -67,9 +67,9 @@ Item {
         implicitWidth: capText.implicitWidth + Style.spacing.md * 2
         implicitHeight: capText.implicitHeight + Style.spacing.xxs * 2
         radius: Style.radius.control
-        color: Util.alpha(Commons.Color.polkit.text, 0.07)
-        border.width: Math.max(1, Style.space(1))
-        border.color: Util.alpha(Commons.Color.polkit.text, 0.3)
+        color: Util.alpha(Commons.Color.polkit.text, Style.opacity.quiet)
+        border.width: Math.max(1, Style.spacing.hairline)
+        border.color: Util.alpha(Commons.Color.polkit.text, Style.opacity.ring)
         Text {
           id: capText
           anchors.centerIn: parent

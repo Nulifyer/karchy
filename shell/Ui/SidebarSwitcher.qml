@@ -154,7 +154,7 @@ Rectangle {
   implicitHeight: menuButton.height + barPadding * 2
     + (noteText.visible ? noteText.implicitHeight + Style.spacing.sm : 0)
   // The sidebar's own tint: it is the same list, folded up.
-  color: Util.alpha(Commons.Color.foreground, 0.04)
+  color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
 
   Accessible.role: Accessible.ToolBar
   Accessible.name: root.title
@@ -224,7 +224,7 @@ Rectangle {
     focus: true
     closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
 
-    Controls.Overlay.modal: Rectangle { color: Util.alpha(Commons.Color.background, 0.7) }
+    Controls.Overlay.modal: Rectangle { color: Util.alpha(Commons.Color.background, Style.opacity.scrim) }
 
     enter: Transition {
       NumberAnimation { property: "x"; from: -pane.width; to: 0; duration: Style.duration(Style.motion.base); easing.type: Easing.BezierSpline; easing.bezierCurve: Style.easeOut }
@@ -240,7 +240,7 @@ Rectangle {
         anchors.right: parent.right
         width: Math.max(1, Style.space(1))
         height: parent.height
-        color: Util.alpha(Commons.Color.foreground, 0.12)
+        color: Util.alpha(Commons.Color.foreground, Style.opacity.line)
       }
     }
 
@@ -410,7 +410,7 @@ Rectangle {
             anchors.right: parent.right
             y: Style.spacing.lg - entryList.spacing
             height: Math.max(1, Style.space(1))
-            color: Util.alpha(Commons.Color.foreground, 0.12)
+            color: Util.alpha(Commons.Color.foreground, Style.opacity.line)
           }
 
           BorderSurface {

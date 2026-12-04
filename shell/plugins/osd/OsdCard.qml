@@ -43,7 +43,7 @@ BorderSurface {
       width: osd.barWidth
       height: Math.max(Style.size(6), Style.spacing.sm)
       anchors.verticalCenter: parent.verticalCenter
-      color: Util.alpha(Commons.Color.popups.text, 0.45)
+      color: Util.alpha(Commons.Color.popups.text, Style.opacity.mark)
       Rectangle {
         // Anchored so a right-to-left layout fills from the right.
         anchors.left: parent.left

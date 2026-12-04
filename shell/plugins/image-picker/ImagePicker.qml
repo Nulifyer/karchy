@@ -897,7 +897,7 @@ Item {
           text: root.currentLabel()
           color: root.foreground
           style: Text.Outline
-          styleColor: Util.alpha(root.dimColor, 0.7)
+          styleColor: Util.alpha(root.dimColor, Style.opacity.scrim)
           font.pixelSize: Style.font.display
           font.weight: Font.DemiBold
           horizontalAlignment: Text.AlignHCenter
@@ -921,7 +921,7 @@ Item {
             width: Style.size(280)
             height: Style.size(36)
             radius: Style.radius.control
-            color: Util.alpha(root.dimColor, 0.85)
+            color: Util.alpha(root.dimColor, Style.opacity.veil)
             borderSpec: Border.flat(root.filterText !== "" ? root.selectedBorder : root.unselectedBorder, Style.border.control)
             Text {
               id: filterIcon

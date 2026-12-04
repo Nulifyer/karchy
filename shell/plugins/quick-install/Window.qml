@@ -721,8 +721,8 @@ Item {
       Rectangle {
         visible: !root.narrow
         Layout.fillHeight: true
-        Layout.preferredWidth: Style.space(250)
-        color: Util.alpha(Commons.Color.foreground, 0.04)
+        Layout.preferredWidth: Style.size(250)
+        color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
 
         ColumnLayout {
           anchors.fill: parent
@@ -1682,10 +1682,10 @@ Item {
     Rectangle {
       anchors.fill: parent
       visible: !image.visible
-      radius: Math.max(Style.radius.control, Style.space(6))
-      color: Util.alpha(icon.tint, 0.18)
+      radius: Math.max(Style.radius.control, Style.size(6))
+      color: Util.alpha(icon.tint, Style.opacity.soft)
       border.width: Style.border.control
-      border.color: Util.alpha(icon.tint, 0.45)
+      border.color: Util.alpha(icon.tint, Style.opacity.mark)
       Text {
         anchors.centerIn: parent
         visible: !icon.app.iconName

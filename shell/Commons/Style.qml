@@ -213,6 +213,25 @@ QtObject {
   readonly property color selectedAccentFill: Util.alpha(Commons.Color.accent, selectedFillAlpha)
   readonly property color selectionFill: selectionFillFor(Commons.Color.foreground, Commons.Color.accent, Commons.Color.urgent)
 
+  // ---------------------------------------------------------- opacity
+  //
+  // How strongly a colour is laid over a surface where it is not a control's
+  // state: a pane's tint, a rule, a tinted box, a scrim. One of these names,
+  // never a number (tools/style-check). A control's own states are the
+  // fill and border alphas above, which a theme can change.
+  readonly property QtObject opacity: QtObject {
+    readonly property real faint: 0.04   // a pane's tint: a sidebar, a log, a row at rest
+    readonly property real quiet: 0.08   // a rule or a fill inside a surface
+    readonly property real line: 0.12    // a divider, a track's empty part, the disc behind a picture
+    readonly property real soft: 0.18    // the box behind an icon, a level's track, a drag's rectangle
+    readonly property real ring: 0.28    // a ring at rest, a quiet border, a filter's selection
+    readonly property real dim: 0.35     // a primary button that can't be used
+    readonly property real mark: 0.45    // a tinted border, a bar's empty part on a popup
+    readonly property real edge: 0.6     // the border of a message box, of a drag's rectangle
+    readonly property real scrim: 0.7    // what dims a window behind a dialog
+    readonly property real veil: 0.85    // the plate under a label on a picture
+  }
+
   // ---------------------------------------------------------- spacing
   //
   // The spacing scale is the shell equivalent of rem for margins, gaps,

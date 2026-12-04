@@ -237,7 +237,7 @@ FocusScope {
     anchors.top: header.bottom
     width: parent.width
     height: Style.spacing.hairline
-    color: Util.alpha(Commons.Color.foreground, 0.08)
+    color: Util.alpha(Commons.Color.foreground, Style.opacity.quiet)
   }
 
   ListView {
@@ -530,8 +530,8 @@ FocusScope {
     y: Math.min(band.centroid.pressPosition.y, band.centroid.position.y) + root.view.y
     width: Math.abs(band.centroid.position.x - band.centroid.pressPosition.x)
     height: Math.abs(band.centroid.position.y - band.centroid.pressPosition.y)
-    color: Util.alpha(Commons.Color.accent, 0.15)
-    border.color: Util.alpha(Commons.Color.accent, 0.6)
+    color: Util.alpha(Commons.Color.accent, Style.opacity.soft)
+    border.color: Util.alpha(Commons.Color.accent, Style.opacity.edge)
     border.width: Style.spacing.hairline
     z: 3
   }

@@ -215,7 +215,7 @@ Item {
       enabled: !root.leaving && root.user !== null
       checking: root.leaving
       textColor: root.busy ? Commons.Color.muted : Commons.Color.foreground
-      selectionTint: Util.alpha(Commons.Color.accent, 0.45)
+      selectionTint: Util.alpha(Commons.Color.accent, Style.opacity.mark)
       // The box holds no text of its own; its caption is the text beside it.
       textSize: root.captionSize
       Accessible.name: root.user

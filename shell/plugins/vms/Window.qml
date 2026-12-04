@@ -416,8 +416,8 @@ Item {
         id: sidebar
         visible: !root.narrow
         Layout.fillHeight: true
-        Layout.preferredWidth: Style.space(250)
-        color: Util.alpha(Commons.Color.foreground, 0.04)
+        Layout.preferredWidth: Style.size(250)
+        color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
 
         ColumnLayout {
           anchors.fill: parent

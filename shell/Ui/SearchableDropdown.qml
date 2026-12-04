@@ -356,7 +356,7 @@ Item {
             y: popup.above ? searchHeader.y - height : searchHeader.height
             width: parent.width
             height: 1
-            color: Util.alpha(root.foreground, 0.10)
+            color: Util.alpha(root.foreground, Style.opacity.line)
           }
 
           Item {

@@ -28,9 +28,9 @@ Item {
   property int selectedIndex: defaultIndex
   property color background: Commons.Color.popups.background
   property color foreground: Commons.Color.popups.text
-  property color scrim: Util.alpha(Commons.Color.background, 0.7)
+  property color scrim: Util.alpha(Commons.Color.background, Style.opacity.scrim)
   // Kept for hosts that pass their own surface colors; the card's border.
-  property color selectedBackground: Util.alpha(Commons.Color.foreground, 0.08)
+  property color selectedBackground: Util.alpha(Commons.Color.foreground, Style.opacity.quiet)
   property color selectedText: Commons.Color.popups.border
   property string fontFamily: Style.font.family
   property int cornerRadius: Style.radius.surface

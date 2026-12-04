@@ -1625,7 +1625,7 @@ Item {
                 anchors.rightMargin: Style.spacing.sm
                 anchors.verticalCenter: parent.verticalCenter
                 height: Style.spacing.hairline
-                color: Util.alpha(root.foreground, 0.2)
+                color: Util.alpha(root.foreground, Style.opacity.soft)
               }
             }
 
