@@ -9,7 +9,7 @@ An installed machine runs `karchy update` (or the Updates window). That is one f
 | Part | Comes from | Who keeps it current |
 | --- | --- | --- |
 | Kernel, NVIDIA driver, pacman, Mesa, CPU-tuned builds | `[cachyos]` | CachyOS |
-| Everything else in the base (Quickshell, PipeWire, apps, Hyprland's libraries) | Arch `core` and `extra` | Arch |
+| Everything else in the base (Quickshell, PipeWire, apps, Hyprland's libraries) | Arch `core` and `extra` | Arch (Quickshell's rebuild after a Qt update too; a short gap after a Qt patch release is accepted, D-340) |
 | Hyprland and hyprpm | CachyOS's tuned build where CachyOS is configured, otherwise Arch's | CachyOS or Arch. karchy's titlebars plugin is compiled on the machine for whichever is installed (item 2, D-227); a new Hyprland series waits until the titlebars support it |
 | omasnap, omarchy-speedtest, ttfx, tzupdate, and the apps omawrite, omacalc, localsend-bin, disktree-bin | `[omarchy]` | Omarchy |
 | Signing keys and CachyOS's mirror list | each project's `-keyring` and `-mirrorlist` packages; keyrings are installed first in every update | each project |
