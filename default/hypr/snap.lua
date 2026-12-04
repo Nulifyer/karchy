@@ -174,13 +174,21 @@ local function remember(window, box)
 end
 
 -- Hyprland resizes a floating window around its middle, so the place is set
--- after the size: the box's, or the corner the window has now.
+-- after the size: the box's, or the corner the window has now. The app is
+-- given the size its box has with each edge rounded half a pixel away from
+-- zero, and a resize by an odd number of pixels leaves the window half a pixel
+-- off: left of or above zero, that would make it a pixel bigger, so the
+-- keyboard and a drag would give a half different sizes. The window is first
+-- moved to where the resize leaves it on its place (the half pixel to the
+-- right and below), whatever the place it starts from.
 local function put(window, box, keep_place)
   local x, y = box.x, box.y
   if keep_place then
     x, y = window.at.x, window.at.y
   end
 
+  local grow_x, grow_y = box.w - window.size.x, box.h - window.size.y
+  hl.dispatch(hl.dsp.window.move({ x = x + (grow_x + 1) // 2, y = y + (grow_y + 1) // 2, relative = false, window = window }))
   hl.dispatch(hl.dsp.window.resize({ x = box.w, y = box.h, relative = false, window = window }))
   hl.dispatch(hl.dsp.window.move({ x = x, y = y, relative = false, window = window }))
 end

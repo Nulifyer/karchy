@@ -48,6 +48,16 @@ local config = {
   ["plugin.hyprbars.bar_height"] = 30,
 }
 
+-- Half away from zero, as hyprutils rounds a box.
+local function rounded(value)
+  return value < 0 and -math.floor(-value + 0.5) or math.floor(value + 0.5)
+end
+
+-- A place as the Lua config is told it: cut to a whole pixel.
+local function whole(value)
+  return value < 0 and math.ceil(value) or math.floor(value)
+end
+
 local function fire(name, ...)
   for _, handler in ipairs(handlers[name] or {}) do
     handler(...)
@@ -155,11 +165,15 @@ local actions = {
       window.fullscreen = args.action == "unset" and 0 or (args.mode == "maximized" and 1 or 2)
     end
   end,
-  -- Hyprland resizes a floating window around its middle.
+  -- Hyprland resizes a floating window around its middle, and the app is
+  -- given the size its box has with each edge rounded half away from zero
+  -- (hyprutils' CBox::round).
   resize = function(args)
     local window = selected(args.window)
-    window.at = { x = window.at.x + (window.size.x - args.x) // 2, y = window.at.y + (window.size.y - args.y) // 2 }
-    window.size = { x = args.x, y = args.y }
+    local x = window.at.x + (window.size.x - args.x) / 2
+    local y = window.at.y + (window.size.y - args.y) / 2
+    window.at = { x = x, y = y }
+    window.size = { x = rounded(x + args.x) - rounded(x), y = rounded(y + args.y) - rounded(y) }
   end,
   move = function(args)
     local window = selected(args.window)
@@ -545,7 +559,7 @@ o.workspace_mode({ workspace = 3, mode = "floating" })
 -- put a window on a half, the tile two windows would share on a tiling one.
 reset()
 local function box(window)
-  return string.format("%d,%d %dx%d", window.at.x, window.at.y, window.size.x, window.size.y)
+  return string.format("%d,%d %dx%d", whole(window.at.x), whole(window.at.y), window.size.x, window.size.y)
 end
 local function app(address, fields)
   local window = { floating = true, monitor = monitors[1], at = { x = 200, y = 100 }, size = { x = 800, y = 500 }, tags = { workspace_modes.OPENED_TAG .. "*" } }
@@ -965,6 +979,7 @@ eq(box(dragged), "200,100 800x500", "and Super+Right brings back what it had bef
 o.drag_snap("start", "dragged")
 dragged.at = { x = -296, y = 443 }
 o.drag_snap("drop", "dragged", "l", "LEFT")
+eq(box(dragged), "12,73 621x715", "dropped from partly off the screen, the half is the size Super+Left gives")
 snap_right()
 eq(box(dragged), "200,100 800x500", "the place as the drag started is the one given back, not where it was let go")
 o.drag_snap("start", "dragged")
