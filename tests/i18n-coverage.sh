@@ -139,12 +139,23 @@ printf '%s\n' "$ok_plural" >"$fr"
 cov --check >/dev/null
 is "a form other than other may say the count as a word" "$?" "0"
 
+# --- The glossary: a term said otherwise is for review, not an error ---------------
+mkdir -p "$tree/tools/i18n-glossary"
+printf '# comment\nenglish\ttranslation\tsource\tnote\nFind\tChercher\tWindows 11\t\nLater\tPlus tard\tWindows 11\t\n' \
+  >"$tree/tools/i18n-glossary/fr.tsv"
+out=$(cov --glossary fr)
+is "--glossary lists a string that is a term and says something else" "$out" \
+  'fr shell:common.search: "Find" is "Rechercher"; the glossary says "Chercher"'
+has "...counted in the summary" "$(cov --summary fr)" "1 off the glossary"
+cov --check >/dev/null
+is "...and --check lets it through" "$?" "0"
+
 # --- --json ---------------------------------------------------------------------
 json=$(cov --json)
 is "--json: counts and findings per language" "$(jq -c '.ja | [.total.shell, .translated.shell, (.missing | length), (.missing[0].unit)]' <<<"$json")" \
   '[3,2,3,"shell:network.joined"]'
-is "...every kind present, empty or not" "$(jq -c '.fr | [has("stale"), has("unstamped"), has("extra"), has("placeholder"), has("plural"), has("empty"), has("invalid")]' <<<"$json")" \
-  '[true,true,true,true,true,true,true]'
+is "...every kind present, empty or not" "$(jq -c '.fr | [has("stale"), has("unstamped"), has("extra"), has("placeholder"), has("plural"), has("empty"), has("invalid"), has("glossary")]' <<<"$json")" \
+  '[true,true,true,true,true,true,true,true]'
 
 # --- --stamp with no units: what changed since git's HEAD ----------------------------
 french

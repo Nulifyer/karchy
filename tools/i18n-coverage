@@ -7,6 +7,7 @@ Usage:
   tools/i18n-coverage --json [CODE...]                 The same as JSON, for agents
   tools/i18n-coverage --check [CODE...]                Exit 1 on a structural error
   tools/i18n-coverage --todo CODE                      JSON of what CODE needs translated
+  tools/i18n-coverage --glossary [CODE...]             Strings that are a glossary term and say something else
   tools/i18n-coverage --stamp CODE [UNIT...]           Record the English these units were translated from
 
 A unit is one string people read: `shell:<key>` and `cli:<key>` in
@@ -32,6 +33,11 @@ What it finds, per language:
   empty        an empty string.
   invalid      a catalog that isn't a JSON object, a menu row that isn't an
                object of fields, a missing catalog, no locales.json entry.
+
+  glossary     a string whose English is a term of the language's glossary
+               (tools/i18n-glossary/<code>.tsv, the word Windows 11 uses)
+               and whose translation isn't that word. For review: a term
+               can read differently in context.
 
 --check fails only on extra, placeholder, plural, empty and invalid:
 missing and stale units read in English or in their old words, which is how
@@ -59,8 +65,9 @@ CATALOGS = ("shell", "cli", "menu")
 ORDER = ("zero", "one", "two", "few", "many", "other")
 PLACEHOLDER = re.compile(r"%(\d)")
 MANIFEST = "translated-from.json"
+GLOSSARY = "tools/i18n-glossary"
 STRUCTURAL = ("extra", "placeholder", "plural", "empty", "invalid")
-KINDS = ("missing", "stale", "unstamped") + STRUCTURAL
+KINDS = ("missing", "stale", "unstamped") + STRUCTURAL + ("glossary",)
 
 
 def source_hash(text):
@@ -195,6 +202,21 @@ def read_manifest(root, code):
     return data, []
 
 
+def read_glossary(root, code):
+    """{English term: translation} of the language's glossary, {} without one."""
+    path = root / GLOSSARY / f"{code}.tsv"
+    terms = {}
+    if not path.exists():
+        return terms
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.startswith("#") or line.startswith("english\t"):
+            continue
+        fields = line.split("\t")
+        if len(fields) >= 2 and fields[0] and fields[1]:
+            terms[fields[0]] = fields[1]
+    return terms
+
+
 def languages(root):
     i18n = root / "default/i18n"
     registry = read_json(i18n / "locales.json")
@@ -241,6 +263,11 @@ def report(root, code, registry, english):
     for unit in units:
         if unit not in english:
             found["extra"].append({"unit": unit, "message": "isn't in English's catalog"})
+    glossary = read_glossary(root, code)
+    for unit, source in english.items():
+        value = units.get(unit)
+        if isinstance(source, str) and source in glossary and isinstance(value, str) and value != glossary[source]:
+            found["glossary"].append({"unit": unit, "message": f"\"{source}\" is \"{value}\"; the glossary says \"{glossary[source]}\""})
     result.update(found)
     return result
 
@@ -250,7 +277,8 @@ def describe(r, summary):
     counts = "  ".join(f"{n} {r['translated'][n]}/{r['total'][n]}" for n in CATALOGS)
     errors = sum(len(r[k]) for k in STRUCTURAL)
     lines = [f"{r['code']} ({r['name']}): {done}/{total} translated, {current} current  ({counts}); "
-             f"{len(r['missing'])} missing, {len(r['stale'])} stale, {len(r['unstamped'])} unstamped, {errors} error(s)"]
+             f"{len(r['missing'])} missing, {len(r['stale'])} stale, {len(r['unstamped'])} unstamped, {errors} error(s), "
+             f"{len(r['glossary'])} off the glossary"]
     if not summary:
         for kind in KINDS:
             for item in r[kind]:
@@ -339,7 +367,7 @@ def todo(root, code, registry):
     units, _ = language_units(root, code)
     out = {}
     wanted = {}
-    for kind in ("missing", "stale", "unstamped") + STRUCTURAL:
+    for kind in KINDS:
         for item in r[kind]:
             if item["unit"] in english:
                 wanted.setdefault(item["unit"], []).append(kind if "message" not in item else f"{kind}: {item['message']}")
@@ -363,6 +391,7 @@ def main():
     mode.add_argument("--json", action="store_true")
     mode.add_argument("--summary", action="store_true")
     mode.add_argument("--check", action="store_true")
+    mode.add_argument("--glossary", action="store_true")
     mode.add_argument("--todo", metavar="CODE")
     mode.add_argument("--stamp", metavar="CODE")
     ap.add_argument("names", nargs="*", metavar="CODE|UNIT")
@@ -395,6 +424,8 @@ def main():
         errors += sum(len(r[k]) for k in STRUCTURAL)
         if args.check:
             lines = [f"{r['code']}: {kind} {item['unit']}: {item['message']}" for kind in STRUCTURAL for item in r[kind]]
+        elif args.glossary:
+            lines = [f"{r['code']} {item['unit']}: {item['message']}" for item in r["glossary"]]
         else:
             lines = describe(r, args.summary)
         for line in lines:
