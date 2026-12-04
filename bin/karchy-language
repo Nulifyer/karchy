@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Show or set the Karchy language and the session's locale
-# karchy:args=[<code>|list|locale [<code>]|seed <code>]
+# karchy:args=[<code>|list|locale [<code>]|names [<code>]|seed <code>]
 # karchy:examples=karchy language | karchy language da | karchy language list
 
 set -euo pipefail
@@ -39,6 +39,12 @@ locale_for() {
 
 name_for() {
   jq -r --arg code "$1" '.[$code].name // empty' "$locales_json"
+}
+
+# The word a regional format's twin with this language's month and day names
+# is named by ("english": de_DE.UTF-8@english, D-339).
+names_for() {
+  jq -r --arg code "$1" '.[$code].namesModifier // empty' "$locales_json"
 }
 
 list_languages() {
@@ -113,6 +119,13 @@ set_language() {
   echo "$code" >"$language_file"
   apply_session_locale "$locale"
 
+  # Month and day names follow the language (D-339): the regional format's
+  # twin with the new language's names, built if this computer lacks it, for
+  # the apps opened from now on. A format the person chose stays as it is.
+  if command -v karchy-settings-datetime >/dev/null; then
+    karchy-settings-datetime apply >/dev/null 2>&1 || true
+  fi
+
   karchy-notification-send -g language "$(karchy-i18n language.changed "$name")" "$(karchy-i18n language.newApps)"
 }
 
@@ -144,6 +157,14 @@ locale)
     exit 1
   fi
   locale_for "$code"
+  ;;
+names)
+  code=${2:-$(current_language)}
+  if ! known_language "$code"; then
+    echo "Unknown language code: $code" >&2
+    exit 1
+  fi
+  names_for "$code"
   ;;
 *)
   set_language "$1"

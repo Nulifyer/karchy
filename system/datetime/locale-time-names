@@ -1,0 +1,358 @@
+#!/usr/bin/python3 -I
+"""karchy: a regional format with the month and day names of a language
+(D-287, D-339), as root.
+
+A person picks a language and, apart from it, a regional format for how
+dates, times and numbers are written. glibc's formats name the months and
+days in their own language ("Donnerstag, 3. Dezember"), so for a format in
+another language than the person's this builds a twin that is the format in
+every way but the names, which are the language's: with English,
+de_DE.UTF-8@english writes "Thursday, 3. December"; with French,
+de_DE.UTF-8@french writes "jeudi, 3. décembre". region-env.sh sets LC_TIME to
+it only where glibc takes it, and to the format itself where it doesn't:
+glibc has no fallback from a missing twin, and a program given one would take
+C for everything.
+
+  locale-time-names <format> <language>
+        build the twin of one format with one language's names. <format> is a
+        UTF-8 locale as /usr/share/i18n/SUPPORTED names it (de_DE.UTF-8,
+        sr_RS@latin); <language> is the locale of one of karchy's languages,
+        as /usr/share/karchy/default/i18n/locales.json lists it
+        (en_US.UTF-8), which SUPPORTED lists too. Nothing when the format is
+        in that language already (en_GB with English)
+  locale-time-names --twin <format> <language>
+        the twin's folder, checking both names as above and changing
+        nothing; an empty line when no twin is needed (locale-generate asks
+        this before it touches anything)
+  locale-time-names --refresh
+        build every twin there is again, from glibc's locale sources as they
+        are now (a pacman hook, after glibc's own locale-gen)
+
+Each twin is a compiled locale folder, /usr/lib/locale/<ll_TT>.utf8@<names>,
+where <names> is the language's word in locales.json ("english", "french"),
+followed by the format's own modifier for a format with one (sr_RS@latin's
+is sr_RS.utf8@english-latin). glibc reads such folders beside its
+locale-archive. A twin holds LC_TIME alone: it is only ever LC_TIME (the
+format itself is LC_NUMERIC and the rest), and an LC_TIME compiled alone, a
+few kilobytes, sidesteps a localedef crash some formats (ko_KR) meet when
+other categories are copied beside a new LC_TIME. locale-gen deletes and
+rebuilds only the archive, so the twins outlast it; a glibc update builds
+them again from the new sources (a pacman hook). The format's LC_TIME is
+copied from its source with abday, day, abmon, mon, alt_mon and ab_alt_mon (a
+month's other grammatical form) taken from the language's (left out where
+the language has none), and am_pm too where the format has one and the
+language's isn't empty. Everything else (the order, separators, era, first
+weekday) stays the format's.
+
+Run by /usr/lib/karchy/locale-generate (through pkexec, which checked the
+caller), by the pacman hook and by a machine migration. Threat reasoning:
+both names are matched against a pattern and then against SUPPORTED's lines
+exactly, and the language against locales.json's, before anything is read;
+the names word comes from locales.json (root's, packaged), never from the
+caller, and must be lower-case letters; the only files read are those two
+lists and glibc's own sources under /usr/share/i18n/locales, the only files
+written are a temporary source (mkdtemp, root's) and the compiled folder,
+made beside its place and renamed over it; the only program run is
+/usr/bin/localedef with a fixed environment. --refresh touches only folders
+holding karchy's mark (karchy-source).
+"""
+
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+LOCALES = "/usr/share/i18n/locales"
+SUPPORTED = "/usr/share/i18n/SUPPORTED"
+LANGUAGES = "/usr/share/karchy/default/i18n/locales.json"
+COMPILED = "/usr/lib/locale"
+NAMES = ("abday", "day", "abmon", "mon", "alt_mon", "ab_alt_mon")
+ENV = {"PATH": "/usr/bin", "LC_ALL": "C"}
+MARK = "karchy-source"
+TWIN = re.compile(r"([a-z]{2,3}(?:_[A-Z]{2})?)\.utf8@([a-z]{1,32})(?:-([a-z]+))?")
+
+
+def fail(message, code=1):
+    print(f"locale-time-names: {message}", file=sys.stderr)
+    sys.exit(code)
+
+
+def supported(name):
+    """The SUPPORTED name for a UTF-8 locale ("de_DE.UTF-8"), or None."""
+    if not re.fullmatch(r"[a-z]{2,3}(_[A-Z]{2})?(\.UTF-8)?(@[a-z]+)?", name):
+        return None
+    with open(SUPPORTED, encoding="utf-8") as listed:
+        lines = {line.strip() for line in listed}
+    for candidate in (name, name.replace("@", ".UTF-8@", 1) if "." not in name and "@" in name else name + ".UTF-8"):
+        if f"{candidate} UTF-8" in lines:
+            return candidate
+    return None
+
+
+def languages():
+    """karchy's languages' locales and the word each one's twins are named
+    by: {"en_US.UTF-8": "english"}. A language whose locale glibc doesn't
+    list, or whose word isn't lower-case letters, has no twins."""
+    try:
+        with open(LANGUAGES, encoding="utf-8") as listed:
+            table = json.load(listed)
+    except (OSError, ValueError):
+        fail(f"can't read {LANGUAGES}")
+    words = {}
+    for entry in table.values() if isinstance(table, dict) else ():
+        if not isinstance(entry, dict):
+            continue
+        locale, word = entry.get("locale"), entry.get("namesModifier")
+        if isinstance(locale, str) and isinstance(word, str) and re.fullmatch(r"[a-z]{1,32}", word) \
+                and supported(locale) == locale and word not in words.values():
+            words[locale] = word
+    return words
+
+
+def language_of(name):
+    """A locale's language and its modifier, the part names follow:
+    de_DE.UTF-8 is de, sr_RS@latin is sr@latin."""
+    language = re.sub(r"[_.@].*", "", name)
+    return language + ("@" + name.split("@", 1)[1] if "@" in name else "")
+
+
+def source_of(name):
+    """glibc's source file for a SUPPORTED name: de_DE.UTF-8 is de_DE,
+    sr_RS@latin is sr_RS@latin."""
+    base = re.sub(r"\.[^@]*", "", name)
+    return base if os.path.isfile(os.path.join(LOCALES, base)) else None
+
+
+def twin_of(name, word):
+    """The twin's name and its compiled folder: de_DE.UTF-8's with English
+    is de_DE.UTF-8@english; a format with a modifier keeps it after the
+    names' word, sr_RS@latin's is sr_RS.UTF-8@english-latin, so it doesn't
+    share sr_RS's (Cyrillic) twin."""
+    base = re.sub(r"[.@].*", "", name)
+    variant = "-" + name.split("@", 1)[1] if "@" in name else ""
+    return (f"{base}.UTF-8@{word}{variant}",
+            os.path.join(COMPILED, f"{base}.utf8@{word}{variant}"))
+
+
+def format_of(entry):
+    """The format a twin's folder is for, from its name: de_DE.utf8@english
+    is de_DE.UTF-8's, sr_RS.utf8@english-latin sr_RS@latin's; None for a
+    folder that is no twin or whose format glibc doesn't have."""
+    found = TWIN.fullmatch(entry)
+    if not found:
+        return None
+    base, _, variant = found.groups()
+    if variant:
+        return supported(f"{base}@{variant}")
+    # SUPPORTED names a few UTF-8 formats without the codeset (sr_RS).
+    return supported(f"{base}.UTF-8") or supported(base)
+
+
+def logical_lines(text):
+    """A source's lines with their continuations (a line ending in the
+    escape character /) joined, comments dropped."""
+    out, held = [], ""
+    for raw in text.split("\n"):
+        line = raw.rstrip()
+        if not held and line.lstrip().startswith("%"):
+            continue
+        if line.endswith("/") and not line.endswith("//"):
+            held += line[:-1] + " "
+            continue
+        out.append(held + line)
+        held = ""
+    if held:
+        out.append(held)
+    return out
+
+
+def section(locale, category, seen=()):
+    """The keyword lines of one category, following a copy to the locale it
+    names."""
+    if locale in seen or len(seen) > 8:
+        fail(f"{category} of {locale} copies in a loop")
+    if not re.fullmatch(r"[A-Za-z0-9_@-]+", locale):
+        fail(f"a copy names {locale!r}, which is no locale")
+    path = os.path.join(LOCALES, locale)
+    if not os.path.isfile(path):
+        fail(f"glibc has no locale source {locale}")
+    with open(path, encoding="utf-8") as source:
+        lines = logical_lines(source.read())
+    inside, body = False, []
+    for line in lines:
+        word = line.split(None, 1)[0] if line.strip() else ""
+        if not inside:
+            inside = line.strip() == category
+            continue
+        if line.strip() == f"END {category}":
+            break
+        if word:
+            body.append(line.strip())
+    if not inside:
+        fail(f"{locale} has no {category}")
+    if len(body) == 1 and body[0].split(None, 1)[0] == "copy":
+        copied = re.fullmatch(r'copy\s+"([^"]+)"', body[0])
+        if not copied:
+            fail(f"{locale}'s {category} copies something unreadable")
+        return section(copied.group(1), category, seen + (locale,))
+    return body
+
+
+def keyword(line):
+    return line.split(None, 1)[0]
+
+
+def empty_am_pm(line):
+    return bool(re.fullmatch(r'am_pm\s+"";""', line))
+
+
+def twin_source(name, language):
+    """The twin's locale source: the format's LC_TIME with the language's
+    names."""
+    locale, names_locale = source_of(name), source_of(language)
+    if not locale:
+        fail(f"glibc has no locale source for {name}")
+    if not names_locale:
+        fail(f"glibc has no locale source for {language}")
+    time = section(locale, "LC_TIME")
+    names = {keyword(line): line for line in section(names_locale, "LC_TIME") if keyword(line) in NAMES + ("am_pm",)}
+    kept = []
+    for line in time:
+        word = keyword(line)
+        if word in NAMES:
+            continue
+        if word == "am_pm" and not empty_am_pm(line) and "am_pm" in names and not empty_am_pm(names["am_pm"]):
+            kept.append(names["am_pm"])
+        else:
+            kept.append(line)
+    # The language's names first, then the format's other keywords.
+    kept = [names[word] for word in NAMES if word in names] + kept
+    out = ["comment_char %", "escape_char /", "",
+           f"% {name}'s LC_TIME with {language}'s month and day names (karchy, locale-time-names)", ""]
+    out += ["LC_TIME"] + kept + ["END LC_TIME", ""]
+    return "\n".join(out)
+
+
+def checked(name, language):
+    """Both names as SUPPORTED writes them, and the language's word; exit 64
+    for either name not allowed."""
+    format_name = supported(name)
+    if not format_name:
+        fail(f"glibc has no UTF-8 locale {name}", 64)
+    words = languages()
+    if language not in words or not source_of(language):
+        fail(f"{language} is no language of karchy's", 64)
+    if needs_twin(format_name, language) and not source_of(format_name):
+        fail(f"glibc has no locale source for {format_name}", 64)
+    return format_name, words[language]
+
+
+def needs_twin(name, language):
+    """A format in the language already has its names: en_GB with English,
+    de_AT with German."""
+    return language_of(name) != language_of(language)
+
+
+def build(name, language, word):
+    """Compile the twin of a SUPPORTED name with a language's names into its
+    folder."""
+    if not needs_twin(name, language):
+        return
+    twin, folder = twin_of(name, word)
+    if os.path.islink(folder) or (os.path.exists(folder) and not os.path.isdir(folder)):
+        fail(f"{folder} is not a folder")
+    work = tempfile.mkdtemp(prefix="karchy-locale-")
+    try:
+        source = os.path.join(work, "source")
+        with open(source, "w", encoding="utf-8") as out:
+            out.write(twin_source(name, language))
+        built = os.path.join(work, "built")
+        # -c: the other categories, which it isn't given, are only warned of.
+        done = subprocess.run(["/usr/bin/localedef", "-c", "-i", source, "-f", "UTF-8", built],
+                              env=ENV, capture_output=True, text=True)
+        if done.returncode not in (0, 1) or not os.path.isfile(os.path.join(built, "LC_TIME")):
+            fail(f"localedef couldn't build {twin}: {done.stderr.strip()}")
+        # Each file written beside its place and renamed over it, so a
+        # program never reads half of one.
+        with open(os.path.join(work, MARK), "w", encoding="utf-8") as out:
+            out.write(name + "\n")
+        os.makedirs(folder, 0o755, exist_ok=True)
+        for file, made in (("LC_TIME", os.path.join(built, "LC_TIME")), (MARK, os.path.join(work, MARK))):
+            staged = os.path.join(folder, f".{file}.new")
+            shutil.copyfile(made, staged)
+            os.chmod(staged, 0o644)
+            os.replace(staged, os.path.join(folder, file))
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def refresh():
+    """Every twin built again, each for the format its folder is named for
+    and for the one it was built from: a twin an older karchy shared between
+    sr_RS and sr_RS@latin is the Cyrillic one's again, and the Latin one gets
+    its own. A twin whose format glibc no longer has, or whose language
+    karchy no longer has, goes. A folder without karchy's mark is someone
+    else's and is left alone."""
+    failed = False
+    try:
+        entries = sorted(os.listdir(COMPILED))
+    except OSError:
+        return
+    words = languages()
+    by_word = {word: locale for locale, word in words.items()}
+    wanted = set()
+    for entry in entries:
+        found = TWIN.fullmatch(entry)
+        folder = os.path.join(COMPILED, entry)
+        if not found or not os.path.isfile(os.path.join(folder, MARK)) or os.path.islink(folder):
+            continue
+        own = format_of(entry)
+        language = by_word.get(found.group(2))
+        try:
+            with open(os.path.join(folder, MARK), encoding="utf-8") as marked:
+                source = supported(marked.read().strip())
+        except OSError:
+            source = None
+        if not own or not language or not source_of(language) or not needs_twin(own, language):
+            # glibc no longer has its format, or karchy its language.
+            shutil.rmtree(folder, ignore_errors=True)
+            continue
+        wanted.add((own, language))
+        if source:
+            wanted.add((source, language))
+    for name, language in sorted(wanted):
+        try:
+            build(name, language, words[language])
+        except SystemExit:
+            failed = True
+    if failed:
+        sys.exit(1)
+
+
+def main(argv):
+    os.umask(0o022)
+    if os.geteuid() != 0:
+        # A test builds into a folder of its own; root never reads this.
+        test = os.environ.get("KARCHY_LOCALE_TEST", "")
+        if not test.startswith("/") or not os.path.isdir(test):
+            fail("must run as root", 77)
+        global COMPILED
+        COMPILED = test
+    if argv[1:] == ["--refresh"]:
+        refresh()
+        return
+    if len(argv) == 4 and argv[1] == "--twin":
+        name, word = checked(argv[2], argv[3])
+        print(twin_of(name, word)[1] if needs_twin(name, argv[3]) else "")
+        return
+    if len(argv) != 3 or argv[1].startswith("-"):
+        fail("usage: locale-time-names <format> <language> | --twin <format> <language> | --refresh", 64)
+    name, word = checked(argv[1], argv[2])
+    build(name, argv[2], word)
+
+
+if __name__ == "__main__":
+    main(sys.argv)

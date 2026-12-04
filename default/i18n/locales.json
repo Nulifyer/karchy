@@ -5,6 +5,7 @@
     "formatLocale": "en-US",
     "locale": "en_US.UTF-8",
     "decimal": ".",
-    "zeroDigit": "0"
+    "zeroDigit": "0",
+    "namesModifier": "english"
   }
 }

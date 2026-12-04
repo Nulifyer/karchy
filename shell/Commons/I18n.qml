@@ -107,9 +107,9 @@ QtObject {
   }
 
   // Dates and times are written in the regional format's order, separators
-  // and digits with the language's month and day names (D-287: "Thursday,
-  // 3. December 2026" in German's format), as karchy's text is English
-  // (D-49). dateLocale is the format, namesLocale the language's names.
+  // and digits with the language's month and day names (D-287, D-339:
+  // "Thursday, 3. December 2026" in German's format with English).
+  // dateLocale is the format, namesLocale the language's names.
   readonly property var dateLocale: Qt.locale(root.formatLocale)
   readonly property var namesLocale: Qt.locale(localeSettings.formatLocale || "en-US")
 

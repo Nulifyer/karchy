@@ -9,7 +9,8 @@
 # swapped in while it works), newlines and control characters, options where
 # a value goes, long values, globs and shell syntax, another person's name or
 # number, a missing or forged PKEXEC_UID, locales glibc doesn't list, charge
-# limits out of range. Each such call must exit non-zero, change no file and
+# limits out of range, languages karchy doesn't have or whose table names a
+# path. Each such call must exit non-zero, change no file and
 # run nothing that acts. Then root's programs with a test's environment
 # (titlebars' build, the Hyprland reload guard, hibernation, snapshot boot)
 # must ignore it, and the reload guard must trust nothing a session's
@@ -32,14 +33,14 @@ done
 sandbox=$(mktemp -d)
 trap 'chmod -R u+rwx "$sandbox" 2>/dev/null; rm -rf "$sandbox"' EXIT
 S=$sandbox
-mkdir -p "$S"/{etc,bin,lib,share}.{up,work} "$S/t"
+mkdir -p "$S"/{etc,bin,lib,share}.{up,work} "$S/t" "$S/lib.up/locale"
 
 # ------------------------------------------------ the helpers, as packaged
 
 helper() { install -Dm"${3:-755}" "$root/$1" "$S/$2"; }
 helper system/users/account-profile lib.up/karchy/account-profile
 helper system/datetime/locale-generate lib.up/karchy/locale-generate
-helper system/datetime/locale-english-names lib.up/karchy/locale-english-names
+helper system/datetime/locale-time-names lib.up/karchy/locale-time-names
 helper system/network/wireguard-status lib.up/karchy/wireguard-status
 helper system/laptop/charge-limit lib.up/karchy/charge-limit
 helper system/power/power-settings lib.up/karchy/power-settings
@@ -62,7 +63,15 @@ done
   'svc:x:1002:1002::/:/usr/bin/nologin'; } >"$S/etc.up/passwd"
 mkdir -p "$S"/share.up/{i18n,karchy} "$S"/etc.up/systemd/{logind,sleep}.conf.d \
   "$S/etc.up/UPower/UPower.conf.d" "$S/power_supply/BAT0"
-printf '%s\n' 'de_DE.UTF-8 UTF-8' 'en_XX.UTF-8 UTF-8' 'sr_RS UTF-8' 'de_DE ISO-8859-1' >"$S/share.up/i18n/SUPPORTED"
+printf '%s\n' 'de_DE.UTF-8 UTF-8' 'en_XX.UTF-8 UTF-8' 'sr_RS UTF-8' 'de_DE ISO-8859-1' 'en_US.UTF-8 UTF-8' 'fr_FR.UTF-8 UTF-8' \
+  'qq_QQ.UTF-8 UTF-8' >"$S/share.up/i18n/SUPPORTED"
+# karchy's languages (D-339): English as shipped, a French, and the ones root
+# must not take: a word that is a path, a locale glibc has no source for, a
+# locale SUPPORTED doesn't list.
+mkdir -p "$S/share.up/karchy/default/i18n"
+jq '. + {fr: {locale: "fr_FR.UTF-8", namesModifier: "french"}, path: {locale: "de_DE.UTF-8", namesModifier: "../../../etc/victim-dir"},
+  ghost: {locale: "qq_QQ.UTF-8", namesModifier: "ghost"}, unlisted: {locale: "it_IT.UTF-8", namesModifier: "italian"}}' \
+  "$root/default/i18n/locales.json" >"$S/share.up/karchy/default/i18n/locales.json"
 printf '%s\n' '#de_DE.UTF-8 UTF-8' '#en_XX.UTF-8 UTF-8' >"$S/etc.up/locale.gen"
 echo 'ENABLED=yes' >"$S/share.up/karchy/bees.conf"
 echo 'not to be touched' >"$S/etc.up/victim"
@@ -276,20 +285,55 @@ is "account-profile: a link swapped in is never written through" "$(cat /etc/vic
 
 # ------------------------------------------------------- locale-generate
 L=/usr/lib/karchy/locale-generate
-pk 1000 $L en_XX.UTF-8
+en=en_US.UTF-8
+pk 1000 $L en_XX.UTF-8 $en
 is "locale-generate: a locale glibc lists" "$(grep -c '^en_XX.UTF-8 UTF-8$' /etc/locale.gen) $(acted | grep -c '^locale-gen')" "1 1"
 rm -f /run/t/log
-for name in "${hostile[@]}" xx_YY.UTF-8 de_DE.ISO-8859-1 de_DE.utf8 "de_DE.UTF-8 UTF-8" "de_DE.UTF-8;id" $'de_DE.UTF-8\n' \
-  de_DE@euro "sr_RS.UTF-8@latin" "C.UTF-8/../../x" "de_DE.UTF-8 x"; do
-  refused "locale-generate: '${name:0:40}'" $none pk 1000 $L "$name"
+bad_locales=(xx_YY.UTF-8 de_DE.ISO-8859-1 de_DE.utf8 "de_DE.UTF-8 UTF-8" "de_DE.UTF-8;id" $'de_DE.UTF-8\n' \
+  de_DE@euro "sr_RS.UTF-8@latin" "C.UTF-8/../../x" "de_DE.UTF-8 x")
+for name in "${hostile[@]}" "${bad_locales[@]}"; do
+  refused "locale-generate: '${name:0:40}'" $none pk 1000 $L "$name" $en
+done
+# The language whose names a twin takes (D-339): SUPPORTED's and karchy's,
+# with a word that is lower-case letters, and checked before anything
+# changes.
+bad_languages=("${bad_locales[@]}" de_DE.UTF-8 en_US qq_QQ.UTF-8 it_IT.UTF-8 en_XX.UTF-8 "$en x" "../../../etc/victim-dir")
+for name in "${hostile[@]}" "${bad_languages[@]}"; do
+  refused "locale-generate: the language '${name:0:40}'" $none pk 1000 $L de_DE.UTF-8 "$name"
 done
 refused "locale-generate: no locale" $none pk 1000 $L
-refused "locale-generate: two locales" $none pk 1000 $L de_DE.UTF-8 en_XX.UTF-8
-E=/usr/lib/karchy/locale-english-names
+refused "locale-generate: no language" $none pk 1000 $L de_DE.UTF-8
+refused "locale-generate: three names" $none pk 1000 $L de_DE.UTF-8 $en $en
+E=/usr/lib/karchy/locale-time-names
 for name in "${hostile[@]}" xx_YY.UTF-8 de_DE.ISO-8859-1 "de_DE.UTF-8 x" "--refresh=x"; do
-  refused "locale-english-names: '${name:0:40}'" $none asroot $E "$name"
+  refused "locale-time-names: '${name:0:40}'" $none asroot $E "$name" $en
+  refused "locale-time-names --twin: '${name:0:40}'" $none asroot $E --twin "$name" $en
 done
-refused "locale-english-names: two names" $none asroot $E de_DE.UTF-8 en_XX.UTF-8
+for name in "${hostile[@]}" "${bad_languages[@]}"; do
+  refused "locale-time-names: the language '${name:0:40}'" $none asroot $E de_DE.UTF-8 "$name"
+  refused "locale-time-names --twin: the language '${name:0:40}'" $none asroot $E --twin de_DE.UTF-8 "$name"
+done
+refused "locale-time-names: one name" $none asroot $E de_DE.UTF-8
+refused "locale-time-names: three names" $none asroot $E de_DE.UTF-8 $en $en
+refused "locale-time-names: --twin with one name" $none asroot $E --twin de_DE.UTF-8
+refused "locale-time-names: --refresh with a name" $none asroot $E --refresh de_DE.UTF-8
+refused "locale-time-names: another option" $none asroot $E --help de_DE.UTF-8
+# A twin whose folder is a link: never written through.
+ln -s /etc/victim-dir /usr/lib/locale/de_DE.utf8@french
+refused "locale-time-names: the twin's folder is a link" $none asroot $E de_DE.UTF-8 fr_FR.UTF-8
+rm /usr/lib/locale/de_DE.utf8@french
+asroot $E de_DE.UTF-8 fr_FR.UTF-8
+is "locale-time-names: French names for a German format, one folder" "$(ls -d /usr/lib/locale/*@* | tr '\n' ' ')" \
+  "/usr/lib/locale/de_DE.utf8@french "
+# --refresh takes only folders with karchy's mark, and a word from the table.
+mkdir /usr/lib/locale/de_DE.utf8@ghost /usr/lib/locale/sr_RS.utf8@latin
+echo de_DE.UTF-8 >/usr/lib/locale/de_DE.utf8@ghost/karchy-source
+echo 'not to be touched' >/usr/lib/locale/sr_RS.utf8@latin/LC_TIME
+asroot $E --refresh
+is "locale-time-names --refresh: a twin of a language root doesn't take goes, another's folder stays" \
+  "$(ls -d /usr/lib/locale/*@* | tr '\n' ' ')$(cat /usr/lib/locale/sr_RS.utf8@latin/LC_TIME)" \
+  "/usr/lib/locale/de_DE.utf8@french /usr/lib/locale/sr_RS.utf8@latin not to be touched"
+rm -rf /usr/lib/locale/*@*
 
 # ------------------------------------------------------ wireguard-status
 W=/usr/lib/karchy/wireguard-status

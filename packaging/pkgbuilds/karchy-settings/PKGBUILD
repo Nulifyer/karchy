@@ -260,10 +260,11 @@ package() {
   # action (no password for the person at the computer), and what the session
   # and login shells source to set LC_TIME and the rest from region.conf.
   install -Dm755 datetime/locale-generate "$pkgdir/usr/lib/karchy/locale-generate"
-  # Its twin of a format with English month and day names, the person's
-  # LC_TIME, built with the format and again after a glibc update (the
-  # 20-karchy-locale-english-names hook, with the other settings hooks).
-  install -Dm755 datetime/locale-english-names "$pkgdir/usr/lib/karchy/locale-english-names"
+  # Its twin of a format with the month and day names of the person's
+  # language (D-339), the person's LC_TIME, built with the format, after a
+  # language change and again after a glibc update (the
+  # 20-karchy-locale-time-names hook, with the other settings hooks).
+  install -Dm755 datetime/locale-time-names "$pkgdir/usr/lib/karchy/locale-time-names"
   install -Dm644 polkit/actions/org.karchy.locale-generate.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.locale-generate.policy"
   install -Dm644 datetime/region-env.sh "$pkgdir/usr/lib/karchy/region-env.sh"

@@ -99,7 +99,7 @@ scriptlet karchy-printing/karchy-printing.install sha:bfb24763c1fdeb7f -- on rem
 
 hook 10-karchy-hyprland-reload-pause.hook -- pauses each session's Hyprland config reload while karchy's files are replaced
 hook 90-karchy-hyprland-reload-resume.hook -- and resumes it
-hook 20-karchy-locale-english-names.hook -- rebuilds the English-names twins of the locales after a glibc upgrade (D-287)
+hook 20-karchy-locale-time-names.hook -- rebuilds the regional formats' twins with their languages' month and day names after a glibc upgrade (D-287, D-339)
 hook 95-karchy-nethogs.hook inline-shell -- nethogs for wheel only (root:wheel 0750) with the two capabilities its per-app network column needs, so Mission Center reads it without root
 hook karchy-hyprland-titlebars.hook -- builds the titlebars plugin for the installed Hyprland (D-227); the compiler runs as nobody
 hook karchy-hyprland-titlebars-remove.hook -- removes what that build made
@@ -157,8 +157,8 @@ udev 70-karchy-vm-folders.rules -- (karchy-vm) a 9p device starts its folder's m
 # ------------------------------------------- programs root runs, and how
 
 root /usr/lib/karchy/account-profile helper,pkexec no-errexit -- no password at the computer: changes only the PKEXEC_UID account's picture (a checked PNG) and layouts; --user only for root's own callers (users-settings). Every failure ends in fail
-root /usr/lib/karchy/locale-generate pkexec no-errexit -- no password at the computer: one SUPPORTED UTF-8 name, one line in /etc/locale.gen, locale-gen. Every failure ends in fail
-root /usr/lib/karchy/locale-english-names helper,migration,pacman-hook env:KARCHY_LOCALE_TEST -- builds a twin from glibc's own sources into /usr/lib/locale; KARCHY_LOCALE_TEST is read only when not root
+root /usr/lib/karchy/locale-generate pkexec no-errexit -- no password at the computer: one SUPPORTED UTF-8 name, one line in /etc/locale.gen, locale-gen, then its twin for a second name that must be one of karchy's languages (locales.json), checked by locale-time-names --twin before anything changes. Every failure ends in fail
+root /usr/lib/karchy/locale-time-names helper,migration,pacman-hook env:KARCHY_LOCALE_TEST -- builds a format's twin with a language's month and day names from glibc's own sources into /usr/lib/locale; both names checked against SUPPORTED, the language also against karchy's packaged locales.json, which names the twin (lower-case letters); --twin only answers; --refresh touches only folders with karchy's mark; KARCHY_LOCALE_TEST is read only when not root
 root /usr/lib/karchy/wireguard-status pkexec -- no password at the computer: reads `wg show` without keys; takes one interface name
 root /usr/lib/karchy/charge-limit pkexec,systemd no-errexit -- no password for wheel at the computer: one number, 25 to 100, to sysfs and /etc/karchy/charge-limit. Every failure is handled (to_hardware's status)
 root /usr/lib/karchy/power-settings pkexec -- no password for wheel at the computer: seven keys from fixed lists into three drop-ins
@@ -234,4 +234,4 @@ sourced /usr/lib/karchy-vm/mount-point.sh -- the mount point rule (D-335), share
 migration 1796238686-storage-measurement-gone.sh -- removes the storage measurement's leftover state
 migration 1796335120-limine-font-by-panel.sh -- Limine's font by the built-in panel (D-271)
 migration 1796352832-cjk-fonts-kept.sh -- keeps CJK fonts installed for machines that had them (D-325)
-migration 1796353787-locale-english-names.sh -- builds the English-names twins once (D-287)
+migration 1796353787-locale-english-names.sh -- builds the English twins of the formats already on once (D-287, D-339)

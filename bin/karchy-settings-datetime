@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Read and change the time zone, automatic time zone, automatic time, the bar clock's format and your regional format (Settings › Date & time)
-# karchy:args=status | timezones [--details] | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default | first-day <day>|default
+# karchy:args=status | timezones [--details] | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default | first-day <day>|default | apply
 # karchy:hidden=true
 
 # No terminal and no sudo: the system changes go to systemd over D-Bus with
@@ -46,17 +46,22 @@
 #   format <locale>|default
 #                      how dates, times, numbers, money and measurements are
 #                      written for you: apps opened from now on use it, and
-#                      karchy's own dates at once. The language stays
-#                      English (D-49), and so are the month and day names
-#                      in dates. A format this computer doesn't have yet is
-#                      added, with its twin of English names (the root
-#                      helper /usr/lib/karchy/locale-generate, through
-#                      pkexec). It
+#                      karchy's own dates at once. Month and day names stay
+#                      in your language (D-339). A format this computer
+#                      doesn't have yet is added, with its twin of your
+#                      language's names (the root helper
+#                      /usr/lib/karchy/locale-generate, through pkexec). It
 #                      also puts the first day of the week back to the
 #                      format's own. default: your language's
 #   first-day <day>|default
 #                      the first day of the week in karchy's calendar
 #                      ("monday"); default: the regional format's own
+#   apply              your format (or your language's) again for apps
+#                      opened from now on, with the month and day names of
+#                      your language as it is now, building them if this
+#                      computer lacks them (through pkexec). karchy-language
+#                      runs it after a language change; the format you chose
+#                      stays as it is
 #
 # A change prints the new status. A dismissed password dialog exits 1 with
 # "Canceled." on stderr.
@@ -69,7 +74,7 @@ fail() {
 }
 
 usage() {
-  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default | first-day <day>|default"
+  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default | first-day <day>|default | apply"
 }
 
 property() { timedatectl show -p "$1" --value 2>/dev/null; }
@@ -99,9 +104,9 @@ REGION_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/karchy/region.conf
 SUPPORTED=/usr/share/i18n/SUPPORTED
 LOCALES=/usr/share/i18n/locales
 LOCALE_GENERATE=/usr/lib/karchy/locale-generate
-# Formats whose twin with English names couldn't be built, each with the glibc
-# it was tried with: not asked for again until glibc changes.
-TWIN_FAILED=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/english-names-failed
+# Twins (a format with a language's names) that couldn't be built, each with
+# the glibc it was tried with: not asked for again until glibc changes.
+TWIN_FAILED=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/time-names-failed
 DAYS="sunday monday tuesday wednesday thursday friday saturday"
 # What a regional format sets, as GNOME sets them: LANG and LC_MESSAGES (the
 # language) and LC_CTYPE, LC_COLLATE stay the language's.
@@ -133,36 +138,81 @@ region_put() {
   fi
 }
 
-# The format the language brings (en_US.UTF-8 for English).
+# The format the language brings (en_US.UTF-8 for English), whose month and
+# day names a person's dates take.
 language_format() {
   local locale
   locale=$(karchy-language locale 2>/dev/null) || locale=""
   echo "${locale:-en_US.UTF-8}"
 }
 
+# The word the language's twins are named by ("english").
+language_word() {
+  local word
+  word=$(karchy-language names 2>/dev/null) || word=""
+  echo "${word:-english}"
+}
+
+# A locale's language and modifier, what its names follow: de_AT.UTF-8 is de,
+# sr_RS@latin is sr@latin.
+language_of() {
+  local variant=""
+  [[ $1 == *@* ]] && variant="@${1#*@}"
+  echo "${1%%[_.@]*}$variant"
+}
+
 compiled() { [[ $(LC_ALL=$1 locale charmap 2>/dev/null) == UTF-8 ]]; }
 
-# Dates and times are the format's with English month and day names (D-287):
-# its twin, which the root helper builds beside it, where that works; the
-# format itself otherwise, as region-env.sh decides at sign-in.
-# A format with a modifier keeps it after the twin's: sr_RS@latin's is
-# sr_RS.UTF-8@english-latin. The twin is asked of `locale` with nothing else
-# set, so another variable naming a locale this computer lacks doesn't hide it.
-time_locale() {
-  local twin="${1%%[.@]*}.UTF-8@english"
+# Dates and times are the format's with the month and day names of the
+# person's language (D-287, D-339): for a format in another language, its
+# twin "<ll_TT>.UTF-8@<language's word>", which the root helper builds beside
+# it; a format with a modifier keeps it after the twin's: sr_RS@latin's is
+# sr_RS.UTF-8@english-latin. twin_of prints nothing for a format in the
+# language already.
+twin_of() {
+  [[ $(language_of "$1") == "$(language_of "$(language_format)")" ]] && return 0
+  local twin
+  twin="${1%%[.@]*}.UTF-8@$(language_word)"
   [[ $1 == *@* ]] && twin+="-${1#*@}"
-  if [[ $1 != en_* && -z $(env -i PATH=/usr/bin:/bin LC_TIME="$twin" locale 2>&1 >/dev/null) ]]; then
+  echo "$twin"
+}
+# LC_TIME: the twin where glibc takes it, the format itself otherwise, as
+# region-env.sh decides at sign-in. The twin is asked of `locale` with nothing
+# else set, so another variable naming a locale this computer lacks doesn't
+# hide it.
+time_locale() {
+  local twin
+  twin=$(twin_of "$1")
+  if [[ -n $twin && -z $(env -i PATH=/usr/bin:/bin LC_TIME="$twin" locale 2>&1 >/dev/null) ]]; then
     echo "$twin"
   else
     echo "$1"
   fi
 }
-english_names_ready() { [[ $1 == en_* || $(time_locale "$1") != "$1" ]]; }
+names_ready() { [[ -z $(twin_of "$1") || $(time_locale "$1") != "$1" ]]; }
 
 glibc_version() { getconf GNU_LIBC_VERSION 2>/dev/null || echo unknown; }
-twin_failed() { grep -qxF -- "$1"$'\t'"$(glibc_version)" "$TWIN_FAILED" 2>/dev/null; }
+twin_failed() { grep -qxF -- "$(twin_of "$1")"$'\t'"$(glibc_version)" "$TWIN_FAILED" 2>/dev/null; }
 remember_twin_failed() {
-  mkdir -p "${TWIN_FAILED%/*}" && printf '%s\t%s\n' "$1" "$(glibc_version)" >>"$TWIN_FAILED" 2>/dev/null || true
+  mkdir -p "${TWIN_FAILED%/*}" && printf '%s\t%s\n' "$(twin_of "$1")" "$(glibc_version)" >>"$TWIN_FAILED" 2>/dev/null || true
+}
+
+# A format ready for this person: compiled, with its twin for the language.
+# Root compiles a format the computer lacks and builds its twin. A twin that
+# can't be built leaves dates in the format itself: the format is kept, and
+# the twin isn't tried again (nor a password asked) until glibc changes.
+make_ready() {
+  local name=$1 code=0
+  compiled "$name" && { names_ready "$name" || twin_failed "$name"; } && return 0
+  [[ -x $LOCALE_GENERATE ]] || fail "$LOCALE_GENERATE is missing; update karchy-settings"
+  pkexec "$LOCALE_GENERATE" "$name" "$(language_format)" >/dev/null || code=$?
+  case $code in
+    0) ;;
+    126 | 127) fail "Canceled." ;;
+    *) compiled "$name" || fail "Couldn't add $name to this computer." ;;
+  esac
+  compiled "$name" || fail "Couldn't add $name to this computer."
+  names_ready "$name" || remember_twin_failed "$name"
 }
 
 # A name glibc supports in UTF-8, as SUPPORTED writes it ("en_GB" is
@@ -390,28 +440,30 @@ for name in sys.stdin.read().split():
     fi
     language=$(language_format)
     [[ $name == "$language" ]] && name=""
-    # Root compiles a format the computer lacks and builds its twin. A twin
-    # that can't be built leaves dates in the format itself: the format is
-    # kept, and the twin isn't tried again (nor a password asked) until glibc
-    # changes.
-    if [[ -n $name ]] && { ! compiled "$name" || { ! english_names_ready "$name" && ! twin_failed "$name"; }; }; then
-      [[ -x $LOCALE_GENERATE ]] || fail "$LOCALE_GENERATE is missing; update karchy-settings"
-      code=0
-      pkexec "$LOCALE_GENERATE" "$name" >/dev/null || code=$?
-      case $code in
-        0) ;;
-        126 | 127) fail "Canceled." ;;
-        *) compiled "$name" || fail "Couldn't add $name to this computer." ;;
-      esac
-      compiled "$name" || fail "Couldn't add $name to this computer."
-      english_names_ready "$name" || remember_twin_failed "$name"
-    fi
+    [[ -z $name ]] || make_ready "$name"
     # A new format brings its own first day, as in Windows.
     if [[ $name != "$(region_get format)" ]]; then
       region_put firstDay
       region_put format "$name"
     fi
     session_region "${name:-$language}"
+    status
+    ;;
+  apply)
+    # After a language change: the saved format is the person's and stays
+    # (D-339); only its names follow the language. Without one, the
+    # language's own format, as region-env.sh leaves it at sign-in.
+    (( $# == 1 )) || usage
+    # A format no longer on this computer is left out, as at sign-in; one
+    # whose twin can't be built (or whose dialog was dismissed) has dates in
+    # the format itself.
+    name=$(region_get format)
+    if [[ -n $name ]] && compiled "$name"; then
+      (make_ready "$name") || true
+      session_region "$name"
+    else
+      session_region "$(language_format)"
+    fi
     status
     ;;
   first-day)

@@ -292,7 +292,7 @@ ColumnLayout {
 
   Section {
     title: "Region"
-    info: "How dates, times and numbers are written for you. The language stays English, and so do the names of months and days. Apps opened from now on use a new format."
+    info: "How dates, times and numbers are written for you, with month and day names in your language. Apps opened from now on use a new format."
 
     GridLayout {
       Layout.fillWidth: true

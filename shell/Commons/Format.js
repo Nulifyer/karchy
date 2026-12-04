@@ -62,11 +62,11 @@ function dayFormat(longFormat) {
   return without(String(longFormat || ""), "y+").trim() || "dddd d MMMM"
 }
 
-// A format's pattern for the language's names (D-287): karchy writes months
-// and days in English (D-49) in the regional format's order, separators and
-// digits. The words a format quotes in its own language go with its names:
-// "dddd, d 'de' MMMM 'de' yyyy" is "dddd, d MMMM yyyy", "d MMMM yyyy 'г'."
-// is "d MMMM yyyy". Quoted punctuation stays.
+// A format's pattern for the language's names (D-287, D-339): karchy writes
+// months and days with the language's names in the regional format's order,
+// separators and digits. The words a format quotes in its own language go
+// with its names: "dddd, d 'de' MMMM 'de' yyyy" is "dddd, d MMMM yyyy",
+// "d MMMM yyyy 'г'." is "d MMMM yyyy". Quoted punctuation stays.
 function namesPattern(pattern) {
   var word = "\u0001"
   return String(pattern || "")

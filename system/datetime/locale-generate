@@ -2,21 +2,25 @@
 
 # karchy: makes one regional format available on this computer (D-287), as
 # root. Installed as /usr/lib/karchy/locale-generate and run only through
-#   pkexec /usr/lib/karchy/locale-generate <locale>
+#   pkexec /usr/lib/karchy/locale-generate <locale> <language>
 # by karchy-settings-datetime (polkit action org.karchy.locale-generate),
 # when someone picks a regional format in Settings › Date & time that this
 # computer doesn't have yet. glibc needs each locale compiled before a
 # program can use it, and the installer compiles only en_US.UTF-8: so
 # formats are compiled as people choose them, never all of them.
 #
-#   <locale>   a UTF-8 locale glibc supports, as /usr/share/i18n/SUPPORTED
-#              names it: en_GB.UTF-8, de_DE.UTF-8, sr_RS@latin
+#   <locale>     a UTF-8 locale glibc supports, as /usr/share/i18n/SUPPORTED
+#                names it: en_GB.UTF-8, de_DE.UTF-8, sr_RS@latin
+#   <language>   the locale of the person's language, as karchy's
+#                languages list it (en_US.UTF-8): whose month and day
+#                names the person's dates take
 #
 # It turns the locale's line on in /etc/locale.gen (or adds it) and runs
 # locale-gen, which compiles every line that is on. It never turns a line off:
 # someone else on the computer may use it. For a format in another language
-# than English it then builds the format's twin with English month and day
-# names, the person's LC_TIME (/usr/lib/karchy/locale-english-names).
+# than the person's it then builds the format's twin with the language's
+# month and day names, the person's LC_TIME
+# (/usr/lib/karchy/locale-time-names, D-339).
 #
 # Threat reasoning. polkit lets any active, local session run this without a
 # password: a regional format is each person's own choice, as in Windows, and
@@ -24,12 +28,16 @@
 # any program in such a session.
 # - What it can reach: one more line in /etc/locale.gen, a locale-gen run and
 #   the format's twin (a few kilobytes in /usr/lib/locale), only for a name
-#   /usr/share/i18n/SUPPORTED lists with UTF-8. The worst outcome is a few
-#   megabytes of compiled locales and a few seconds of one CPU per call.
-# - Input is argv only: one name, matched against a pattern and then against
-#   SUPPORTED's lines exactly, before anything is touched. The name is written
-#   into /etc/locale.gen only as that SUPPORTED line; nothing else from the
-#   caller is used as a path or a command.
+#   /usr/share/i18n/SUPPORTED lists with UTF-8 and one of karchy's languages
+#   (a twin per format and language: a few hundred at the most). The worst
+#   outcome is a few megabytes of compiled locales and a few seconds of one
+#   CPU per call.
+# - Input is argv only: two names, each matched against a pattern, the
+#   format then against SUPPORTED's lines exactly and the language against
+#   karchy's languages (locale-time-names --twin, which changes nothing),
+#   before anything is touched. The format is written into /etc/locale.gen
+#   only as that SUPPORTED line; nothing else from the caller is used as a
+#   path or a command.
 # - Only packaged, root-owned programs are run, by absolute path, with a
 #   fixed PATH and none of the caller's environment.
 
@@ -41,37 +49,39 @@ IFS=$' \t\n'
 
 SUPPORTED=/usr/share/i18n/SUPPORTED
 LOCALE_GEN=/etc/locale.gen
-ENGLISH_NAMES=/usr/lib/karchy/locale-english-names
+TIME_NAMES=/usr/lib/karchy/locale-time-names
 
 fail() {
   echo "locale-generate: $1" >&2
   exit "${2:-1}"
 }
 
-(( $# == 1 )) || fail "usage: locale-generate <locale>" 64
+usage="usage: locale-generate <locale> <language>"
+(( $# == 2 )) || fail "$usage" 64
 name=$1
-[[ $name =~ ^[a-z]{2,3}(_[A-Z]{2})?(\.UTF-8)?(@[a-z]+)?$ ]] || fail "usage: locale-generate <locale>" 64
+language=$2
+pattern='^[a-z]{2,3}(_[A-Z]{2})?(\.UTF-8)?(@[a-z]+)?$'
+[[ $name =~ $pattern && $language =~ $pattern ]] || fail "$usage" 64
 line="$name UTF-8"
 grep -qxF -- "$line" "$SUPPORTED" || fail "glibc has no UTF-8 locale $name" 64
 (( EUID == 0 )) || fail "must run as root, through pkexec" 77
+# The twin's folder, or nothing when the format is in the language already;
+# a language karchy doesn't have is refused here (locale-time-names says
+# why), before anything changes.
+twin=$("$TIME_NAMES" --twin "$name" "$language") || exit 64
 
 exec 9>/run/karchy-locale-generate.lock
 flock 9
 
 compiled() { [[ $(LC_ALL=$name locale charmap 2>/dev/null) == UTF-8 ]]; }
-# The twin with English names (an English format has none), as
-# locale-english-names builds it.
-base=${name%%[.@]*}
-variant=""
-[[ $name == *@* ]] && variant="-${name#*@}"
-twin_ready() { [[ $base == en_* || -f /usr/lib/locale/$base.utf8@english$variant/LC_TIME ]]; }
+twin_ready() { [[ -z $twin || -f $twin/LC_TIME ]]; }
 # The format is there; only its twin failed: 3, so the caller keeps the
 # format and doesn't ask again.
-english_names() { twin_ready || "$ENGLISH_NAMES" "$name" >/dev/null || fail "$name's English names couldn't be built" 3; }
+time_names() { twin_ready || "$TIME_NAMES" "$name" "$language" >/dev/null || fail "$name with $language's names couldn't be built" 3; }
 
 # Compiled already (by an earlier call, or by hand).
 if compiled; then
-  english_names
+  time_names
   exit 0
 fi
 
@@ -92,4 +102,4 @@ fi
 
 locale-gen >/dev/null || fail "locale-gen failed"
 compiled || fail "$name was not compiled"
-english_names
+time_names
