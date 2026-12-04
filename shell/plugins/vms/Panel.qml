@@ -217,11 +217,11 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: Icons.glyph("vms")
-    labelText: root.running.length > 0 && !vertical ? String(root.running.length) : ""
+    labelText: root.running.length > 0 && !vertical ? Commons.I18n.formatNumber(root.running.length) : ""
     slotSize: Style.bar.iconSlot * (labelText !== "" ? 1.6 : 1)
     tooltipText: root.running.length === 1
-      ? "VM running: " + root.running[0]
-      : "VMs running: " + root.running.join(", ")
+      ? Commons.I18n.t("vms.oneRunning").arg(root.running[0])
+      : Commons.I18n.t("vms.manyRunning").arg(root.running.join(", "))
     onPressed: function(b) {
       if (b === Qt.RightButton) root.manage()
       else root.toggle()
@@ -259,15 +259,16 @@ Panel {
 
         PanelHero {
           iconText: Icons.glyph("vms")
-          title: "Virtual machines"
-          meta: root.running.length > 0 ? root.running.length + " running" : (root.vms.length > 0 ? "None running" : "None")
+          title: Commons.I18n.t("vms.title")
+          meta: root.running.length > 0 ? Commons.I18n.tn("containers.running", root.running.length).arg(Commons.I18n.formatNumber(root.running.length))
+      : (root.vms.length > 0 ? Commons.I18n.t("containers.noneRunning") : Commons.I18n.t("vms.none"))
           metaColor: root.running.length > 0 ? Commons.Color.status.success : dim
           fontFamily: root.bar.fontFamily
           // Pop out: the same things, and everything else, as a window.
           trailingControl: Component {
             PanelActionButton {
               iconText: Icons.glyph("ui.open-external")
-              tooltipText: "Open as a window"
+              tooltipText: Commons.I18n.t("vms.openWindow")
               foreground: root.panelText
               fontFamily: root.bar.fontFamily
               hasCursor: root.cursorIndex === root.rows.length
@@ -299,7 +300,7 @@ Panel {
               PanelSectionHeader {
                 visible: entry.firstOfSection
                 topPadding: entry.index > 0 ? Style.spacing.lg : Math.ceil(fontSize * 0.15)
-                text: Model.isRunning(entry.modelData) ? "Running" : "Stopped"
+                text: Model.isRunning(entry.modelData) ? Commons.I18n.t("vms.running") : Commons.I18n.t("vms.stopped")
                 foreground: root.panelText
                 surface: root.panelSurface
                 fontFamily: root.bar.fontFamily
@@ -310,7 +311,7 @@ Panel {
                 vm: entry.modelData
                 cpuPercent: root.cpuPercent[entry.modelData.name]
                 pending: root.pending[entry.modelData.name] ? root.pending[entry.modelData.name].label : ""
-                note: root.ignored[entry.modelData.name] ? "Still running: it ignored the shutdown" : ""
+                note: root.ignored[entry.modelData.name] ? Commons.I18n.t("vms.ignoredShutdown") : ""
                 hasCursor: root.cursorIndex === entry.index
                 // The pointer on a row hovers the row; only the keyboard
                 // cursor marks which of its controls Enter would use.
@@ -331,7 +332,7 @@ Panel {
             visible: root.moreCount > 0
             width: parent.width
             textFormat: Text.PlainText
-            text: root.moreCount + " more in the window"
+            text: Commons.I18n.tn("containers.moreInWindow", root.moreCount).arg(Commons.I18n.formatNumber(root.moreCount))
             color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption
@@ -342,7 +343,7 @@ Panel {
           visible: root.rows.length === 0
           width: parent.width
           iconName: "vms"
-          title: "No virtual machines yet"
+          title: Commons.I18n.t("vms.noVms")
           foreground: root.panelText
           surface: root.panelSurface
           fontFamily: root.bar.fontFamily

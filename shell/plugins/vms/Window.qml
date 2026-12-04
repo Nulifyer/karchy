@@ -206,7 +206,7 @@ Item {
   // The VM whose shutdown the guest ignored: its error offers Force off.
   property string stuckVm: ""
   function forceOff(name) {
-    root.ask("Force " + name + " off? Like pulling the plug: anything unsaved in it is lost.", "Force off", function() {
+    root.ask(Commons.I18n.t("vms.forceOffAsk").arg(name), Commons.I18n.t("vms.forceOff"), function() {
       root.stuckVm = ""
       root.run(["kill", name], "Forcing off")
     })
@@ -214,7 +214,7 @@ Item {
 
   function stopVm(name) {
     root.error = ""
-    root.notice = "Asked " + name + " to shut down."
+    root.notice = Commons.I18n.t("vms.askedShutdown").arg(name)
     stopComponent.createObject(root, { vmName: name }).running = true
   }
 
@@ -229,7 +229,7 @@ Item {
         root.notice = ""
         if (code !== 0) {
           root.stuckVm = stopProc.vmName
-          root.error = stopProc.vmName + " is still running: it ignored the shutdown."
+          root.error = Commons.I18n.t("vms.stillRunning").arg(stopProc.vmName)
         }
         root.refresh()
         stopProc.destroy()
@@ -260,7 +260,7 @@ Item {
     if (chooserProc.running) return
     root.isoTarget = target
     chooserProc.command = ["karchy-vm", "choose-iso",
-      target === "boot" ? "Boot once from an ISO" : "Choose an installer ISO", root.home + "/Downloads"]
+      target === "boot" ? Commons.I18n.t("vms.bootOnceTitle") : Commons.I18n.t("vms.chooseIsoTitle"), root.home + "/Downloads"]
     chooserProc.running = true
   }
 
@@ -268,7 +268,7 @@ Item {
   function chooseShare() {
     if (chooserProc.running) return
     root.isoTarget = "share"
-    chooserProc.command = ["karchy-file-choose", "--folders", "--title", "Choose a folder to share", "--folder", root.home]
+    chooserProc.command = ["karchy-file-choose", "--folders", "--title", Commons.I18n.t("vms.chooseShareTitle"), "--folder", root.home]
     chooserProc.running = true
   }
 
@@ -355,7 +355,7 @@ Item {
       if (exitCode !== 0) {
         var said = String(errText || "").trim().replace(/^karchy-vm: /gm, "")
         // karchy-vm writes its errors as a command line's, in lower case.
-        root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : "That didn't work."
+        root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : Commons.I18n.t("vms.didntWork")
       } else {
         var out = String(outText || "").trim().split("\n")
         if (!actionProc.quiet) root.notice = out[out.length - 1] || ""
@@ -384,7 +384,7 @@ Item {
 
   // The shell brings the window to the front by this title when it is asked
   // for while open (shell.qml, summon), and Hyprland's rules match it.
-  readonly property string windowTitle: "Virtual machines"
+  readonly property string windowTitle: "Virtual machines" // i18n: ignore (Hyprland's rules match it)
 
   // On a floating workspace the window opens at its own size (D-175).
   OwnSize {
@@ -452,7 +452,7 @@ Item {
 
             Text {
               Layout.fillWidth: true
-              text: "Virtual machines"
+              text: Commons.I18n.t("vms.title")
               color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.title
@@ -465,7 +465,7 @@ Item {
               visible: root.installed
               focusable: true
               iconText: Icons.glyph("ui.add")
-              tooltipText: "New VM"
+              tooltipText: Commons.I18n.t("vms.newVm")
               selected: root.selected === "" && root.installed
               onClicked: root.selected = ""
             }
@@ -475,7 +475,7 @@ Item {
             id: filterField
             visible: root.rows.length > 1
             Layout.fillWidth: true
-            placeholderText: "Filter  (Ctrl+F)"
+            placeholderText: Commons.I18n.t("common.filterPlaceholder")
             onTextChanged: root.filter = text
             Keys.onEscapePressed: function(event) {
               if (text !== "") text = ""
@@ -493,7 +493,7 @@ Item {
             Layout.fillHeight: true
             activeFocusOnTab: true
             Accessible.role: Accessible.List
-            Accessible.name: "Virtual machines"
+            Accessible.name: Commons.I18n.t("vms.title")
 
             Keys.onPressed: function(event) {
               InputMode.keyPressed()
@@ -542,7 +542,7 @@ Item {
                   visible: root.loaded && root.rows.length > 0 && root.listRows.length === 0
                   width: parent.width
                   wrapMode: Text.Wrap
-                  text: "No VM matches “" + root.filter + "”."
+                  text: Commons.I18n.t("vms.noMatch").arg(root.filter)
                   color: Commons.Color.textSecondary
                   font.family: Style.font.family
                   font.pixelSize: Style.font.bodySmall
@@ -560,9 +560,9 @@ Item {
         id: switcher
         visible: root.narrow && (root.installed || root.rows.length > 0)
         Layout.fillWidth: true
-        title: "Virtual machines"
+        title: Commons.I18n.t("vms.title")
         value: root.selected
-        options: (root.installed ? [{ value: "", label: "New VM", icon: Icons.glyph("ui.add") }] : [])
+        options: (root.installed ? [{ value: "", label: Commons.I18n.t("vms.newVm"), icon: Icons.glyph("ui.add") }] : [])
           .concat(root.rows.map(function(vm, i) {
             return { value: vm.name, label: vm.name, icon: Icons.glyph(Model.osIcon(vm.os)), detail: Model.stateLabel(vm.state),
               separator: i === 0 && root.installed }
@@ -607,7 +607,7 @@ Item {
       property var onYes: null
       property Item returnFocus: null
       ownsKeys: true
-      confirmText: "Delete"
+      confirmText: Commons.I18n.t("common.delete")
       function finish() {
         opened = false
         onYes = null
@@ -641,9 +641,9 @@ Item {
       centered: true
       Layout.fillWidth: true
       iconName: "vms"
-      title: "Virtual machines aren't set up"
-      body: "Install Virtual machines from Quick install › karchy."
-      actionText: "Open Quick install"
+      title: Commons.I18n.t("vms.notSetUp")
+      body: Commons.I18n.t("vms.installIt")
+      actionText: Commons.I18n.t("vms.openQuickInstall")
       onAction: Quickshell.execDetached(["karchy-quick-install", "window", "@karchy"])
     }
   }
@@ -673,7 +673,7 @@ Item {
       readonly property bool creating: root.busy.indexOf("Creating") === 0
       // karchy-vm create's refusal of the ISO (moved or deleted since it was
       // chosen) goes beside the ISO, not above the page.
-      readonly property string isoError: root.error.indexOf("No such ISO") === 0 ? "The ISO isn't there any more. Choose it again." : ""
+      readonly property string isoError: root.error.indexOf("No such ISO") === 0 ? Commons.I18n.t("vms.isoGone") : ""
 
       function create() {
         if (root.busy !== "") return
@@ -693,8 +693,8 @@ Item {
 
       PageHeader {
         iconName: "ui.add"
-        title: "New VM"
-        explanation: "The VM gets a folder of its own in ~/VMs. It boots the installer ISO until a system is installed on its disk."
+        title: Commons.I18n.t("vms.newVm")
+        explanation: Commons.I18n.t("vms.newVmExplanation")
       }
 
       Messages { visible: form.isoError === "" && (root.error !== "" || root.notice !== "") }
@@ -706,25 +706,25 @@ Item {
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
 
-          FormLabel { text: "Name"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FormLabel { text: Commons.I18n.t("files.colName"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
           FieldWithError {
             error: form.errors.name
             TextField {
               id: nameField
               Layout.fillWidth: true
-              placeholderText: "e.g. arch or win11"
+              placeholderText: Commons.I18n.t("vms.namePlaceholder")
               onAccepted: form.create()
             }
           }
 
-          FormLabel { text: "System" }
+          FormLabel { text: Commons.I18n.t("vms.system") }
           ButtonGroup {
             options: [{ value: "linux", label: "Linux", icon: Icons.glyph(Model.osIcon("linux")) }, { value: "windows", label: "Windows", icon: Icons.glyph(Model.osIcon("windows")) }]
             value: form.os
             onChanged: function(value) { form.os = value }
           }
 
-          FormLabel { text: "Installer ISO"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FormLabel { text: Commons.I18n.t("vms.installerIso"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
           FieldWithError {
             error: form.isoError
             IsoPicker {
@@ -734,7 +734,7 @@ Item {
             }
           }
 
-          FormLabel { text: "Disk"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FormLabel { text: Commons.I18n.t("vms.disk"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
           FieldWithError {
             error: form.errors.disk
             RowLayout {
@@ -750,12 +750,12 @@ Item {
               Hint {
                 Layout.leftMargin: Style.spacing.lg
                 visible: root.hostFree > 0
-                text: Model.formatBytes(root.hostFree) + " free"
+                text: Commons.I18n.t("files.free").arg(Model.formatBytes(root.hostFree))
               }
             }
           }
 
-          FormLabel { text: "Memory"; Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FormLabel { text: Commons.I18n.t("vms.memory"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
           FieldWithError {
             error: form.errors.ram
             RowLayout {
@@ -769,12 +769,12 @@ Item {
               }
               Hint {
                 visible: root.hostMemory > 0
-                text: Model.formatBytes(root.hostMemory) + " in this computer"
+                text: Commons.I18n.t("vms.inThisComputer").arg(Model.formatBytes(root.hostMemory))
               }
             }
           }
 
-          FormLabel { text: "CPUs" }
+          FormLabel { text: Commons.I18n.t("vms.cpus") }
           RowLayout {
             spacing: Style.spacing.lg
             NumberField {
@@ -785,7 +785,7 @@ Item {
             }
             Hint {
               visible: root.hostCpus > 0
-              text: root.hostCpus + " in this computer"
+              text: Commons.I18n.t("vms.inThisComputer").arg(Commons.I18n.formatNumber(root.hostCpus))
             }
           }
         }
@@ -793,7 +793,7 @@ Item {
         SettingRow {
           // This page's label column (FormLabel).
           labelWidth: Style.size(140)
-          label: "Start when created"
+          label: Commons.I18n.t("vms.startWhenCreated")
           checked: form.startNow
           onToggled: form.startNow = !form.startNow
         }
@@ -802,7 +802,7 @@ Item {
       Button {
         focusable: true
         variant: "primary"
-        text: "Create VM"
+        text: Commons.I18n.t("vms.createVm")
         iconText: Icons.glyph("ui.add")
         enabled: root.busy === "" || form.creating
         busy: form.creating
@@ -839,7 +839,7 @@ Item {
         Button {
           visible: detail.vm.state === "running"
           focusable: true
-          text: "Shut down"
+          text: Commons.I18n.t("vms.shutDown")
           iconText: Icons.glyph("system.power")
           bordered: true
           onClicked: root.stopVm(detail.vm.name)
@@ -848,14 +848,14 @@ Item {
           visible: detail.vm.state === "running"
           focusable: true
           variant: "primary"
-          text: "Show screen"
+          text: Commons.I18n.t("vms.showScreen")
           iconText: Icons.glyph("display")
           onClicked: root.openVm(detail.vm.name)
         }
         Button {
           visible: !detail.running
           focusable: true
-          text: "Boot once from ISO…"
+          text: Commons.I18n.t("vms.bootOnce")
           iconText: Icons.glyph("disc")
           bordered: true
           enabled: root.busy === ""
@@ -865,7 +865,7 @@ Item {
           visible: !detail.running
           focusable: true
           variant: "primary"
-          text: "Start"
+          text: Commons.I18n.t("vms.start")
           iconText: Icons.glyph("media.play")
           busy: root.busy.indexOf("Starting") === 0
           enabled: root.busy === "" || busy
@@ -878,24 +878,24 @@ Item {
       // Live figures from the QEMU process.
       Section {
         visible: detail.vm.state === "running"
-        title: "Now"
+        title: Commons.I18n.t("vms.now")
         KeyValueGrid {
           Layout.fillWidth: true
           // The values start where the settings' controls do (FormLabel).
           valueColumn: Style.size(140) + Style.spacing.xxl
           rows: [
             { label: "CPU", value: root.cpuPercent[detail.vm.name] !== undefined
-              ? root.cpuPercent[detail.vm.name] + "% of " + detail.vm.cpus + (detail.vm.cpus === 1 ? " CPU" : " CPUs") : "…" },
-            { label: "Memory in use", value: Model.formatBytes(detail.vm.mem_used) + " of " + Model.ramLabel(detail.vm.ram) },
-            { label: "Disk", value: Model.formatBytes(detail.vm.disk_used) + " used of " + Model.formatBytes(detail.vm.disk_size) },
-            { label: "Process", value: "QEMU, PID " + detail.vm.pid }
+              ? Commons.I18n.tn("vms.cpuOf", detail.vm.cpus).arg(root.cpuPercent[detail.vm.name]).arg(Commons.I18n.formatNumber(detail.vm.cpus)) : "…" },
+            { label: Commons.I18n.t("vms.memoryInUse"), value: Commons.I18n.t("vms.memOf").arg(Model.formatBytes(detail.vm.mem_used)).arg(Model.ramLabel(detail.vm.ram)) },
+            { label: Commons.I18n.t("vms.disk"), value: Commons.I18n.t("vms.diskUsedOf").arg(Model.formatBytes(detail.vm.disk_used)).arg(Model.formatBytes(detail.vm.disk_size)) },
+            { label: Commons.I18n.t("vms.process"), value: Commons.I18n.t("vms.qemuPid").arg(detail.vm.pid) }
           ]
         }
       }
 
       Section {
-        title: "Settings"
-        subtitle: detail.running ? "Shut the VM down to change these." : ""
+        title: Commons.I18n.t("settings.title")
+        subtitle: detail.running ? Commons.I18n.t("vms.shutDownToChange") : ""
 
         GridLayout {
           Layout.fillWidth: true
@@ -904,14 +904,14 @@ Item {
           rowSpacing: Style.spacing.md
           enabled: detail.editable
 
-          FormLabel { text: "System" }
+          FormLabel { text: Commons.I18n.t("vms.system") }
           ButtonGroup {
             options: [{ value: "linux", label: "Linux" }, { value: "windows", label: "Windows" }]
             value: detail.vm.os
             onChanged: function(value) { root.setKey("os", value) }
           }
 
-          FormLabel { text: "CPUs" }
+          FormLabel { text: Commons.I18n.t("vms.cpus") }
           NumberField {
             from: 1
             to: 64
@@ -920,7 +920,7 @@ Item {
             Timer { id: cpuSave; property int value: 0; interval: 600; onTriggered: root.setKey("cpus", value) }
           }
 
-          FormLabel { text: "Memory" }
+          FormLabel { text: Commons.I18n.t("vms.memory") }
           Dropdown {
             Layout.preferredWidth: Style.size(160)
             showLabel: false
@@ -929,7 +929,7 @@ Item {
             onChanged: function(value) { root.setKey("ram", value) }
           }
 
-          FormLabel { text: "Disk size" }
+          FormLabel { text: Commons.I18n.t("vms.diskSize") }
           // The field and Grow at the end, as Installer ISO's buttons are.
           RowLayout {
             Layout.fillWidth: true
@@ -944,7 +944,7 @@ Item {
             Button {
               id: growButton
               focusable: true
-              text: "Grow"
+              text: Commons.I18n.t("vms.grow")
               bordered: true
               enabled: Model.validSize(growField.text.trim())
               busy: root.busy === "Saving disk_size"
@@ -952,21 +952,21 @@ Item {
             }
           }
 
-          FormLabel { text: "Installer ISO" }
+          FormLabel { text: Commons.I18n.t("vms.installerIso") }
           IsoPicker {
             path: detail.vm.iso
             onBrowse: root.chooseIso("set")
             onClear: root.setKey("iso", "")
           }
 
-          FormLabel { text: "Graphics" }
+          FormLabel { text: Commons.I18n.t("vms.graphics") }
           ButtonGroup {
-            options: [{ value: "virtio", label: "Virtio" }, { value: "qxl", label: "QXL" }, { value: "std", label: "Standard VGA" }]
+            options: [{ value: "virtio", label: "Virtio" }, { value: "qxl", label: "QXL" }, { value: "std", label: Commons.I18n.t("vms.standardVga") }]
             value: detail.vm.display
             onChanged: function(value) { root.setKey("display", value) }
           }
 
-          FormLabel { text: "Screens"; visible: detail.vm.display === "virtio" }
+          FormLabel { text: Commons.I18n.t("vms.screens"); visible: detail.vm.display === "virtio" }
           ButtonGroup {
             visible: detail.vm.display === "virtio"
             options: [{ value: "1", label: "1" }, { value: "2", label: "2" }]
@@ -974,23 +974,23 @@ Item {
             onChanged: function(value) { root.setKey("screens", value) }
           }
 
-          FormLabel { text: "Disk bus" }
+          FormLabel { text: Commons.I18n.t("vms.diskBus") }
           ButtonGroup {
             options: [{ value: "virtio", label: "Virtio" }, { value: "sata", label: "SATA" }]
             value: detail.vm.disk_bus
             onChanged: function(value) { root.setKey("disk_bus", value) }
           }
 
-          FormLabel { text: "Network card" }
+          FormLabel { text: Commons.I18n.t("vms.networkCard") }
           ButtonGroup {
             options: [{ value: "virtio", label: "Virtio" }, { value: "e1000e", label: "Intel e1000e" }]
             value: detail.vm.nic
             onChanged: function(value) { root.setKey("nic", value) }
           }
 
-          FormLabel { text: "Sound" }
+          FormLabel { text: Commons.I18n.t("vms.sound") }
           ButtonGroup {
-            options: [{ value: "spice", label: "In the viewer" }, { value: "pipewire", label: "Always" }, { value: "none", label: "Off" }]
+            options: [{ value: "spice", label: Commons.I18n.t("vms.inViewer") }, { value: "pipewire", label: Commons.I18n.t("files.always") }, { value: "none", label: Commons.I18n.t("common.off") }]
             value: detail.vm.audio
             onChanged: function(value) { root.setKey("audio", value) }
           }
@@ -1004,32 +1004,32 @@ Item {
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
-            label: "Network"
-            info: "Internet through the host (QEMU user networking)."
+            label: Commons.I18n.t("files.network")
+            info: Commons.I18n.t("vms.networkInfo")
             checked: detail.vm.net === "user"
             onToggled: root.setKey("net", checked ? "none" : "user")
           }
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
-            label: "UEFI firmware"
-            info: "Off boots with a legacy BIOS."
+            label: Commons.I18n.t("vms.uefi")
+            info: Commons.I18n.t("vms.uefiInfo")
             checked: detail.vm.uefi === "yes"
             onToggled: root.setKey("uefi", checked ? "no" : "yes")
           }
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
-            label: "Secure Boot"
-            info: "Firmware that can enforce Secure Boot; it starts with no keys enrolled."
+            label: Commons.I18n.t("vms.secureBoot")
+            info: Commons.I18n.t("vms.secureBootInfo")
             checked: detail.vm.secureboot === "yes"
             onToggled: root.setKey("secureboot", checked ? "no" : "yes")
           }
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
-            label: "TPM 2.0"
-            info: "A software TPM (swtpm), as Windows 11 needs."
+            label: Commons.I18n.t("vms.tpm")
+            info: Commons.I18n.t("vms.tpmInfo")
             checked: detail.vm.tpm === "yes"
             onToggled: root.setKey("tpm", checked ? "no" : "yes")
           }
@@ -1040,13 +1040,13 @@ Item {
       // for them, so a Windows VM has no such section.
       Section {
         visible: detail.vm.os === "linux"
-        title: "Shared folders"
-        subtitle: detail.running ? "Shut down to change these."
-          : detail.folders.length === 0 ? "None" : ""
-        info: "A karchy guest mounts each folder when it starts, at its mount point or at /mnt/<name>. In another Linux guest, copy its mount command."
+        title: Commons.I18n.t("vms.sharedFolders")
+        subtitle: detail.running ? Commons.I18n.t("vms.shutDownToChangeShort")
+          : detail.folders.length === 0 ? Commons.I18n.t("vms.none") : ""
+        info: Commons.I18n.t("vms.sharedInfo")
         trailing: Button {
           focusable: true
-          text: "Add folder…"
+          text: Commons.I18n.t("vms.addFolder")
           iconText: Icons.glyph("ui.add")
           bordered: true
           busy: root.busy === "Adding folder" || root.isoTarget === "share"
@@ -1090,7 +1090,7 @@ Item {
                 Layout.fillWidth: !root.wide
                 placeholderText: "/mnt/" + folderRow.modelData.name
                 text: folderRow.modelData.at
-                Accessible.name: "Mount point of " + folderRow.modelData.name
+                Accessible.name: Commons.I18n.t("vms.mountPointOf").arg(folderRow.modelData.name)
                 onEditingFinished: {
                   var at = text.trim()
                   if (at === folderRow.modelData.at) return
@@ -1101,10 +1101,10 @@ Item {
               Dropdown {
                 Layout.preferredWidth: Style.size(140)
                 showLabel: false
-                label: "Access"
-                accessibleName: "Access to " + folderRow.modelData.name
+                label: Commons.I18n.t("vms.access")
+                accessibleName: Commons.I18n.t("vms.accessTo").arg(folderRow.modelData.name)
                 value: folderRow.modelData.read_only ? "ro" : "rw"
-                options: [{ value: "rw", label: "Read/write" }, { value: "ro", label: "Read-only" }]
+                options: [{ value: "rw", label: Commons.I18n.t("vms.readWrite") }, { value: "ro", label: Commons.I18n.t("files.readOnly") }]
                 busy: root.busy === "Saving access " + folderRow.modelData.name
                 onChanged: function(value) {
                   root.run(["share", "set", detail.vm.name, folderRow.modelData.name, value === "ro" ? "--read-only" : "--read-write"],
@@ -1117,7 +1117,7 @@ Item {
               Layout.column: root.wide ? 2 : 1
               focusable: true
               iconText: Icons.glyph("copy")
-              tooltipText: "Copy mount command"
+              tooltipText: Commons.I18n.t("vms.copyMount")
               onClicked: Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "copy", folderRow.modelData.mount_command])
             }
             PanelActionButton {
@@ -1125,7 +1125,7 @@ Item {
               Layout.column: root.wide ? 3 : 2
               focusable: true
               iconText: Icons.glyph("ui.delete")
-              tooltipText: "Stop sharing"
+              tooltipText: Commons.I18n.t("vms.stopSharing")
               hoverColor: Commons.Color.status.error
               busy: root.busy === "Removing folder " + folderRow.modelData.name
               enabled: detail.editable || busy
@@ -1136,10 +1136,10 @@ Item {
       }
 
       Section {
-        title: "Snapshots"
-        subtitle: detail.running ? "Shut down to take or restore one."
-          : root.snapshots.length === 0 ? "No snapshots yet" : ""
-        info: "A snapshot saves the disk, firmware settings and TPM as they are now."
+        title: Commons.I18n.t("vms.snapshots")
+        subtitle: detail.running ? Commons.I18n.t("vms.shutDownSnapshot")
+          : root.snapshots.length === 0 ? Commons.I18n.t("vms.noSnapshots") : ""
+        info: Commons.I18n.t("vms.snapshotInfo")
         // The list's add action, on its heading line.
         trailing: RowLayout {
           spacing: Style.spacing.lg
@@ -1148,13 +1148,13 @@ Item {
             id: snapName
             Layout.minimumWidth: Style.spacing.rowButtonWidth
             Layout.preferredWidth: Style.size(200)
-            placeholderText: "Snapshot name"
+            placeholderText: Commons.I18n.t("vms.snapshotName")
             onAccepted: takeSnap.clicked()
           }
           Button {
             id: takeSnap
             focusable: true
-            text: "Take snapshot"
+            text: Commons.I18n.t("vms.takeSnapshot")
             iconText: Icons.glyph("snapshot")
             bordered: true
             // The name is cleared as the snapshot starts.
@@ -1202,11 +1202,11 @@ Item {
               Layout.row: 0
               Layout.column: root.wide ? 3 : 2
               focusable: true
-              text: "Restore…"
+              text: Commons.I18n.t("storage.restoreMore")
               bordered: true
               busy: root.busy === "Restoring " + modelData.name
               enabled: detail.editable || busy
-              onClicked: root.ask("Restore " + detail.vm.name + " to “" + modelData.name + "”? Changes since then are lost.", "Restore", function() {
+              onClicked: root.ask(Commons.I18n.t("vms.restoreAsk").arg(detail.vm.name).arg(modelData.name), Commons.I18n.t("files.restore"), function() {
                 root.run(["snapshot", "restore", detail.vm.name, modelData.name], "Restoring " + modelData.name)
               })
             }
@@ -1215,11 +1215,11 @@ Item {
               Layout.column: root.wide ? 4 : 3
               focusable: true
               iconText: Icons.glyph("ui.delete")
-              tooltipText: "Delete snapshot"
+              tooltipText: Commons.I18n.t("vms.deleteSnapshot")
               hoverColor: Commons.Color.status.error
               busy: root.busy === "Deleting snapshot " + modelData.name
               enabled: detail.editable || busy
-              onClicked: root.ask("Delete snapshot “" + modelData.name + "”?", "Delete", function() {
+              onClicked: root.ask(Commons.I18n.t("vms.deleteSnapshotAsk").arg(modelData.name), Commons.I18n.t("common.delete"), function() {
                 root.run(["snapshot", "delete", detail.vm.name, modelData.name], "Deleting snapshot " + modelData.name)
               })
             }
@@ -1229,22 +1229,22 @@ Item {
 
       // Apart at the bottom: what can't be undone, each asked about first.
       Section {
-        title: "Can't be undone"
+        title: Commons.I18n.t("vms.cantUndo")
         DangerRow {
           visible: detail.running
-          title: "Force off"
-          description: "Anything unsaved in the VM is lost."
-          actionText: "Force off…"
+          title: Commons.I18n.t("vms.forceOff")
+          description: Commons.I18n.t("vms.forceOffNote")
+          actionText: Commons.I18n.t("vms.forceOffMore")
           actionBusy: root.busy === "Forcing off"
           onTriggered: root.forceOff(detail.vm.name)
         }
         DangerRow {
-          title: "Delete this VM"
-          description: "Deletes " + detail.vm.path + ": the disk, its snapshots and the firmware settings." + (detail.running ? " Shut it down first." : "")
-          actionText: "Delete VM…"
+          title: Commons.I18n.t("vms.deleteThis")
+          description: (detail.running ? Commons.I18n.t("vms.deletesRunning") : Commons.I18n.t("vms.deletes")).arg(detail.vm.path)
+          actionText: Commons.I18n.t("vms.deleteVm")
           actionBusy: root.busy === "Deleting"
           actionEnabled: detail.editable || actionBusy
-          onTriggered: root.ask("Delete " + detail.vm.name + " and its disk? This can't be undone.", "Delete", function() {
+          onTriggered: root.ask(Commons.I18n.t("vms.deleteAsk").arg(detail.vm.name), Commons.I18n.t("common.delete"), function() {
             root.run(["delete", detail.vm.name, "--yes"], "Deleting")
           })
         }
@@ -1275,11 +1275,11 @@ Item {
     spacing: Style.spacing.md
     visible: root.error !== "" || root.notice !== ""
     InlineMessage {
-      readonly property bool stuck: root.stuckVm !== "" && root.error.indexOf(root.stuckVm + " is still running") === 0
+      readonly property bool stuck: root.stuckVm !== "" && root.error === Commons.I18n.t("vms.stillRunning").arg(root.stuckVm)
         && Model.isRunning(Model.find(root.vms, root.stuckVm))
       kind: "error"
       details: root.error
-      actionText: stuck ? "Force off…" : ""
+      actionText: stuck ? Commons.I18n.t("vms.forceOffMore") : ""
       onAction: root.forceOff(root.stuckVm)
       dismissible: true
       onDismissed: root.error = ""
@@ -1390,20 +1390,20 @@ Item {
   component IsoPicker: RowLayout {
     id: picker
     property string path: ""
-    property string clearText: "Clear"
-    property string clearTip: "Don't start from an ISO"
+    property string clearText: Commons.I18n.t("vms.clear")
+    property string clearTip: Commons.I18n.t("vms.clearTip")
     signal browse()
     signal clear()
     Layout.fillWidth: true
     spacing: Style.spacing.lg
     Value {
       Layout.fillWidth: true
-      text: picker.path !== "" ? Model.baseName(picker.path) : "None"
+      text: picker.path !== "" ? Model.baseName(picker.path) : Commons.I18n.t("vms.none")
       color: picker.path !== "" ? Commons.Color.foreground : Commons.Color.textSecondary
     }
     Button {
       focusable: true
-      text: "Choose…"
+      text: Commons.I18n.t("appearance.chooseMore")
       bordered: true
       onClicked: picker.browse()
     }

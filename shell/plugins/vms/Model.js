@@ -1,5 +1,6 @@
 .pragma library
 .import "../../Commons/Format.js" as Format
+.import "../../Commons/Words.js" as Words
 
 // The VMs plugin's one model, shared by the bar panel and the window so both
 // say the same thing: a VM's name, icon (osIcon), status line (statusLine) and
@@ -81,10 +82,10 @@ function sampleCpu(vms, prev, nowMs) {
 }
 
 function stateLabel(state) {
-  if (state === "running") return "Running"
-  if (state === "starting") return "Starting"
-  if (state === "stopping") return "Shutting down"
-  return "Stopped"
+  if (state === "running") return Words.t("vms.running", "Running")
+  if (state === "starting") return Words.t("vms.starting", "Starting")
+  if (state === "stopping") return Words.t("vms.shuttingDown", "Shutting down")
+  return Words.t("vms.stopped", "Stopped")
 }
 
 // One line under a VM's name: live use while it runs, its size otherwise.
@@ -92,13 +93,13 @@ function statusLine(vm, cpuPercent, pending) {
   if (!vm) return ""
   if (pending) return pending
   if (vm.state === "running") {
-    var parts = ["Running"]
-    if (cpuPercent !== undefined) parts.push(cpuPercent + "% CPU")
-    if (vm.mem_used > 0) parts.push(formatBytes(vm.mem_used) + " of " + ramLabel(vm.ram))
+    var parts = [Words.t("vms.running", "Running")]
+    if (cpuPercent !== undefined) parts.push(Words.t("vms.cpuPercent", "%1% CPU").replace("%1", cpuPercent))
+    if (vm.mem_used > 0) parts.push(Words.fill(Words.t("vms.memOf", "%1 of %2"), [formatBytes(vm.mem_used), ramLabel(vm.ram)]))
     return parts.join(" · ")
   }
   if (vm.state !== "stopped") return stateLabel(vm.state)
-  return "Stopped · " + vm.cpus + (vm.cpus === 1 ? " CPU · " : " CPUs · ") + ramLabel(vm.ram)
+  return Words.fill(Words.tn("vms.stoppedLine", vm.cpus, "Stopped · %1 CPU · %2", "Stopped · %1 CPUs · %2"), [vm.cpus, ramLabel(vm.ram)])
 }
 
 // Which status color a VM's state takes: "success" running, "warning" on its
@@ -120,9 +121,9 @@ function switchAction(vm) {
 
 // What the panel shows while an action it asked for is under way.
 function pendingLabel(action) {
-  if (action === "start") return "Starting…"
-  if (action === "stop") return "Shutting down…"
-  if (action === "kill") return "Forcing off…"
+  if (action === "start") return Words.t("vms.startingDots", "Starting…")
+  if (action === "stop") return Words.t("vms.shuttingDownDots", "Shutting down…")
+  if (action === "kill") return Words.t("vms.forcingOff", "Forcing off…")
   return ""
 }
 
@@ -179,13 +180,13 @@ function sizeBytes(size) {
 function createErrors(form, host, vms, tried) {
   var e = { name: "", disk: "", ram: "" }
   var name = String(form.name || "")
-  if (name === "") e.name = tried ? "Name the VM." : ""
-  else if (find(vms, name)) e.name = "There is already a VM called " + name + "."
-  else if (!validName(name)) e.name = "Use letters, digits, '.', '_' and '-'."
+  if (name === "") e.name = tried ? Words.t("vms.nameIt", "Name the VM.") : ""
+  else if (find(vms, name)) e.name = Words.t("vms.nameTaken", "There is already a VM called %1.").replace("%1", name)
+  else if (!validName(name)) e.name = Words.t("vms.nameChars", "Use letters, digits, '.', '_' and '-'.")
   var disk = diskSize(form.diskText)
-  if (disk === "") e.disk = String(form.diskText || "").trim() === "" && !tried ? "" : "Type a size in GB, such as 64."
-  else if (host.free > 0 && sizeBytes(disk) > host.free) e.disk = "More than the " + formatBytes(host.free) + " free on this computer."
-  if (host.memory > 0 && ramBytes(form.ram) >= host.memory) e.ram = "This computer has " + formatBytes(host.memory) + "; leave some for it."
+  if (disk === "") e.disk = String(form.diskText || "").trim() === "" && !tried ? "" : Words.t("vms.diskType", "Type a size in GB, such as 64.")
+  else if (host.free > 0 && sizeBytes(disk) > host.free) e.disk = Words.t("vms.diskTooBig", "More than the %1 free on this computer.").replace("%1", formatBytes(host.free))
+  if (host.memory > 0 && ramBytes(form.ram) >= host.memory) e.ram = Words.t("vms.ramTooBig", "This computer has %1; leave some for it.").replace("%1", formatBytes(host.memory))
   return e
 }
 

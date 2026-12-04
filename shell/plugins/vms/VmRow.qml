@@ -128,7 +128,7 @@ CursorSurface {
         visible: row.openShown
         anchors.verticalCenter: parent.verticalCenter
         iconText: Icons.glyph("display")
-        tooltipText: "Show its screen"
+        tooltipText: Commons.I18n.t("vms.showItsScreen")
         foreground: row.foreground
         fontFamily: row.fontFamily
         hasCursor: row.actionCursor === 0
@@ -153,7 +153,7 @@ CursorSurface {
 
         PanelToolTip {
           visible: power.containsMouse
-          text: row.isRunning ? "Shut down" : "Start"
+          text: row.isRunning ? Commons.I18n.t("vms.shutDown") : Commons.I18n.t("vms.start")
           fontFamily: row.fontFamily
         }
       }

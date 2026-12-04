@@ -18,6 +18,7 @@ Memento Mori
 # Paths and file names, written as the system has them.
 /etc/systemd/sleep.conf.d
 /etc/systemd/logind.conf.d
+/mnt/
 
 # Names of products and services, written the same in every language.
 LocalSend
