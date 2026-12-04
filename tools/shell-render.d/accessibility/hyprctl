@@ -1,0 +1,26 @@
+#!/bin/bash
+# Hyprland for Settings › Accessibility under tools/shell-render: it keeps the
+# magnifier's zoom as default/hypr/accessibility.lua does (o.magnifier, with
+# karchy's level of 200% and step of 100% unless o.magnifier_settings was told
+# others) and answers for it. A reload does nothing.
+state=$RENDER_ACCESSIBILITY
+[[ ${1:-} == -j ]] && shift
+zoom=$(cat "$state/zoom" 2>/dev/null || echo 1)
+read -r level step < <(cat "$state/magnifier" 2>/dev/null || echo "2 1")
+on() { awk -v z="$zoom" 'BEGIN { exit !(z > 1) }'; }
+zoom_to() { awk -v v="$1" 'BEGIN { print (v < 1 ? 1 : (v > 10 ? 10 : v)) }' >"$state/zoom"; }
+
+case "${1:-} ${2:-}" in
+  "getoption cursor:zoom_factor") echo "{\"float\": $zoom}" ;;
+  getoption*) echo "{}" ;;
+  "eval o.magnifier_settings("*)
+    [[ $2 =~ level\ =\ ([0-9.]+),\ step\ =\ ([0-9.]+) ]] && echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}" >"$state/magnifier"
+    ;;
+  'eval o.magnifier("on")') on || zoom_to "$level" ;;
+  'eval o.magnifier("off")') zoom_to 1 ;;
+  'eval o.magnifier("toggle")') if on; then zoom_to 1; else zoom_to "$level"; fi ;;
+  'eval o.magnifier("in")') if on; then zoom_to "$(awk -v z="$zoom" -v s="$step" 'BEGIN { print z + s }')"; else zoom_to "$level"; fi ;;
+  'eval o.magnifier("out")') zoom_to "$(awk -v z="$zoom" -v s="$step" 'BEGIN { print z - s }')" ;;
+  'eval o.magnifier("set", '*) [[ $2 =~ ([0-9.]+)\)$ ]] && zoom_to "${BASH_REMATCH[1]}" ;;
+esac
+exit 0

@@ -118,6 +118,8 @@ Item {
     { id: "power", label: "Power", iconName: "system.power", group: 3 },
     { id: "storage", label: "Storage", iconName: "disk", group: 3 },
     { id: "datetime", label: "Date & time", iconName: "time", group: 3 },
+    // Where Windows has it: after Time & language, before the accounts.
+    { id: "accessibility", label: "Accessibility", iconName: "accessibility", group: 3 },
     { id: "users", label: "Users", iconName: "account.user", group: 4 },
     { id: "security", label: "Security", iconName: "security", group: 4 },
     { id: "ssh", label: "SSH & Git", iconName: "security.ssh", group: 4 },
@@ -533,6 +535,7 @@ Item {
       case "security": return "SecuritySection.qml"
       case "ssh": return "SshSection.qml"
       case "datetime": return "DateTimeSection.qml"
+      case "accessibility": return "AccessibilitySection.qml"
       case "appearance": return "AppearanceSection.qml"
       case "fonts": return "FontsSection.qml"
       case "apps": return "DefaultAppsSection.qml"

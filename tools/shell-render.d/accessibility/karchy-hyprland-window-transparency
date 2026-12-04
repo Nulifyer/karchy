@@ -1,0 +1,6 @@
+#!/bin/bash
+# `karchy hyprland window transparency` for Settings › Accessibility under
+# tools/shell-render: the mode is kept in the window's own state.
+file=$RENDER_ACCESSIBILITY/transparency
+if (($# == 0)); then cat "$file" 2>/dev/null || echo transparent; exit 0; fi
+echo "$1" >"$file"

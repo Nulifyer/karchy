@@ -1,4 +1,5 @@
 {
+  "accessibility": {"cp": "f02e6", "nf": "md-human"},
   "account.user": {"cp": "f0004", "nf": "md-account"},
   "app.ai": {"cp": "f06a9", "nf": "md-robot"},
   "app.browser": {"cp": "f059f", "nf": "md-web"},

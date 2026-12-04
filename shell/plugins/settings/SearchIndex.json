@@ -136,6 +136,16 @@
   {"page": "datetime", "label": "First day of week", "words": ["week starts", "start of week", "calendar", "monday", "sunday"]},
   {"page": "datetime", "label": "Bar clock", "words": ["clock format", "24 hour", "12 hour", "show seconds", "taskbar clock"]},
 
+  {"page": "accessibility", "label": "Text size", "under": "Text size", "words": ["font size", "make text bigger", "larger text", "bigger text"]},
+  {"page": "accessibility", "label": "Transparency effects", "under": "Visual effects", "words": ["transparent windows", "see-through windows", "opaque windows", "glass", "blur"]},
+  {"page": "accessibility", "label": "Animation effects", "under": "Visual effects", "words": ["animations", "reduce motion", "motion", "turn off animations"]},
+  {"page": "accessibility", "label": "Size", "under": "Mouse pointer", "id": "pointer-size", "words": ["pointer size", "cursor size", "mouse cursor", "bigger pointer", "large cursor"]},
+  {"page": "accessibility", "label": "Magnifier", "under": "Magnifier", "words": ["zoom in", "screen magnifier", "magnify", "enlarge the screen"]},
+  {"page": "accessibility", "label": "Zoom level", "words": ["magnification", "magnifier level"]},
+  {"page": "accessibility", "label": "Zoom increment", "words": ["zoom step", "magnifier step"]},
+  {"page": "accessibility", "label": "Contrast theme", "under": "Contrast themes", "words": ["high contrast", "contrast", "night sky", "desert"]},
+  {"page": "accessibility", "label": "Key repeat", "under": "Keyboard", "words": ["filter keys", "repeat keys", "keyboard accessibility"]},
+
   {"page": "users", "label": "Accounts", "words": ["user accounts", "other users", "family", "administrator", "remove user", "delete account", "account picture", "profile picture", "avatar", "your info"]},
   {"page": "users", "label": "Add user…", "words": ["add account", "new user", "create user"]},
   {"page": "users", "label": "Sign in automatically", "words": ["auto login", "autologin", "automatic login", "sign-in"]},

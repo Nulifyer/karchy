@@ -62,6 +62,7 @@ const notSettings = {
   power: ["Power", "Screen & sleep", "Battery", "Second warning", "Dimmed screen brightness"],
   storage: ["Storage", "Description"],
   datetime: ["Date & time", "Time", "Now", "Last synced", "Shows", "Region", "Date", "Numbers"],
+  accessibility: ["Accessibility"],
   users: ["Users", "Remove", "New user", "Username", "Full name", "Picture", "Password", "Repeat it", "Administrator", "Signing in", "New password"],
   security: ["Security", "Passwords", "Startup", "Security key"],
   ssh: ["SSH & Git", "Server", "Connect with", "Who can sign in"],
@@ -107,7 +108,10 @@ const finds = {
   "yubikey": "Security › FIDO2 key", "screen saver": "Power › Start the screensaver after", "sleep": "Power › Make my device sleep after",
   "default browser": "Default apps › Web browser", "auto login": "Users › Sign in automatically", "dnd": "Notifications › Do not disturb",
   "resolution": "Displays › Resolution", "refresh": "Displays › Refresh rate", "primary monitor": "Displays › Make this my main display",
-  "ssh": "SSH & Git › SSH server", "wireguard": "Network › VPN", "update": "About › Updates and channel…"
+  "ssh": "SSH & Git › SSH server", "wireguard": "Network › VPN", "update": "About › Updates and channel…",
+  "magnifier": "Accessibility › Magnifier", "high contrast": "Accessibility › Contrast theme", "cursor size": "Accessibility › Size",
+  "animations": "Accessibility › Animation effects", "transparency": "Accessibility › Transparency effects",
+  "shortcuts": "Keybindings › Keybindings"
 }
 const problems = []
 for (const query in finds) if (first(query) !== finds[query]) problems.push(query + " → " + (first(query) || "nothing") + ", not " + finds[query])
@@ -148,6 +152,11 @@ assert.deepStrictEqual(S.nearest(entries, "xyzzy", pages, all), [])
 // best row on a page.
 assert.strictEqual(S.byId(entries, "about", "rename-this-computer").label, "Rename this computer")
 assert.strictEqual(S.byId(entries, "about", "nope"), null)
+// Text size is one setting on two pages, each with its own row; the link at
+// the end of Accessibility names a row of Input.
+assert.strictEqual(S.byId(entries, "accessibility", "text-size").label, "Text size")
+assert.strictEqual(S.byId(entries, "accessibility", "pointer-size").under, "Mouse pointer")
+assert.strictEqual(S.byId(entries, "input", "key-repeat-rate").label, "Key repeat rate")
 assert.ok(S.pageWords(entries, "power", all).includes("lid") && !S.pageWords(entries, "power", desktop).includes("lid"))
 assert.strictEqual(S.bestOnPage(entries, "storage", "Storage", "snapshot", all).label, "Restore points")
 assert.strictEqual(S.bestOnPage(entries, "about", "About", "about", all), null)

@@ -89,6 +89,12 @@
 #                        3440x1440 above a 38" 3840x1600 (D-236); with
 #                        RENDER_DISPLAYS=one a laptop's panel alone. Choices
 #                        made in the page are kept for the run.
+#   karchy-settings-accessibility
+#                        the real command in a home of the window's own, with
+#                        a made-up Hyprland, theme and transparency behind it
+#                        (tools/shell-render.d/accessibility): the page's
+#                        choices are kept for the run and never reach this
+#                        host's session or theme
 #   karchy-about         Settings › About's list for a made-up Framework
 #                        Laptop 13 (no Battery row with RENDER_MACHINE=desktop)
 #   UPower, karchy-battery-status

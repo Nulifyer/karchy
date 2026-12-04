@@ -43,6 +43,7 @@
   "settings.power": {"iconName":"system.power","label":"Power","aliases":["power","sleep","idle","hibernate"],"action":"karchy-settings power"},
   "settings.storage": {"iconName":"disk","label":"Storage","aliases":["disk","storage","space","bees","smart","nas","smb","samba","share","network shares","mount"],"action":"karchy-settings storage"},
   "settings.datetime": {"iconName":"time","label":"Date & time","aliases":["timezone","time","clock","date","ntp"],"action":"karchy-settings datetime"},
+  "settings.accessibility": {"iconName":"accessibility","label":"Accessibility","aliases":["accessibility","a11y","magnifier","zoom","high contrast","contrast","cursor size","animations","reduce motion"],"action":"karchy-settings accessibility"},
   "settings.users": {"iconName":"account.user","label":"Users","aliases":["user","users","account","accounts","add user","sign in","automatic sign-in","login","auto-login"],"action":"karchy-settings users"},
   "settings.security": {"iconName":"security","label":"Security","aliases":["security","fingerprint","fido2","yubikey","security key","password","passwd","change password","drive password","luks","encryption","keyring","saved passwords"],"action":"karchy-settings security"},
   "settings.ssh": {"iconName":"security.ssh","label":"SSH & Git","aliases":["ssh","sshd","ssh server","ssh agent","git","github"],"action":"karchy-settings ssh"},

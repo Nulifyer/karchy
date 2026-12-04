@@ -1,0 +1,5 @@
+#!/bin/bash
+# `karchy theme set` for Settings › Accessibility under tools/shell-render:
+# it only notes the theme's name, where the page's command reads it.
+mkdir -p "$HOME/.local/state/karchy/current"
+echo "$1" >"$HOME/.local/state/karchy/current/theme.name"

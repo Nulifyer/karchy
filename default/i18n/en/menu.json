@@ -74,6 +74,9 @@
   "settings.datetime": {
     "label": "Date & time"
   },
+  "settings.accessibility": {
+    "label": "Accessibility"
+  },
   "settings.users": {
     "label": "Users"
   },

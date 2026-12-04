@@ -517,9 +517,9 @@ QtObject {
     readonly property int iconSmall:      Math.max(1, Math.round(root.font.iconSmall * root.barScale))
   }
 
-  // Off with Hyprland's own animations, as `karchy toggle animations` turns
-  // them off for machines that render on the CPU. Every shell animation runs
-  // for Style.duration(ms), which is then 0, so nothing is drawn in between.
+  // Off with Hyprland's own animations, which Settings › Accessibility ›
+  // Animation effects turns off (D-341). Every shell animation runs for
+  // Style.duration(ms), which is then 0, so nothing is drawn in between.
   property bool reduceMotion: false
 
   function duration(ms) {

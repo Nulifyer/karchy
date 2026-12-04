@@ -1,0 +1,296 @@
+#!/bin/bash
+
+# karchy:summary=Read and save the accessibility settings (Settings › Accessibility)
+# karchy:args=status | set <setting> <value> | reset <setting>|all | magnifier on|off|toggle|in|out
+# karchy:hidden=true
+
+# Only settings changed here are saved, in ~/.config/karchy/accessibility.json,
+# and written as Hyprland config into
+# ~/.local/state/karchy/hypr/accessibility.lua. That loads after karchy's
+# defaults and before ~/.config/hypr, where a line of your own always wins
+# (D-27). Anything never changed keeps following karchy's defaults.
+#
+#   status                 JSON: each setting's value in effect, what is saved
+#                          here, and the magnifier's zoom now
+#   set <setting> <value>
+#     animations true|false     Hyprland's animations and the shell's own
+#     transparency true|false   false makes see-through windows solid (`karchy
+#                               hyprland window transparency opaque`); true
+#                               brings back what they were, transparent or
+#                               glassy
+#     pointerSize 16-256        the mouse pointer, in pixels; karchy's is 24.
+#                               Open apps other than GTK's keep their size
+#                               until they are started again
+#     zoomLevel 105-1000        the percentage the magnifier turns on at;
+#                               karchy's is 200. While it is on, the zoom goes
+#                               there at once
+#     zoomIncrement 5|10|25|50|100|150|200|400
+#                               how far a press of a zoom key goes, in
+#                               percent; karchy's is 100
+#     contrast none|dark|light  the High Contrast theme (dark), the High
+#                               Contrast Light theme, or back to the theme in
+#                               use before. It is the theme of `karchy theme`:
+#                               choosing another theme there ends it
+#   reset <setting>|all    Back to karchy's default: animations, pointerSize,
+#                          zoomLevel, zoomIncrement
+#   magnifier on|off|toggle|in|out
+#                          The magnifier, as its keys work it (Super + Ctrl +
+#                          Plus, Minus and Escape): in turns it on at
+#                          zoomLevel and then zooms a zoomIncrement further,
+#                          out zooms back and turns it off at 100%. It
+#                          magnifies the screen around the pointer and is off
+#                          again in a new session. Prints the status.
+
+set -euo pipefail
+
+CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/karchy/accessibility.json"
+STATE_HOME="${XDG_STATE_HOME:-$HOME/.local/state}"
+HYPR_FILE="$STATE_HOME/karchy/hypr/accessibility.lua"
+# What a switch brings back when it is turned on again.
+BEFORE_DIR="$STATE_HOME/karchy/accessibility"
+THEME_NAME_FILE="$HOME/.local/state/karchy/current/theme.name"
+MAGNIFIER_FILE="${XDG_RUNTIME_DIR:-/tmp}/karchy-magnifier"
+
+DEFAULT_POINTER_SIZE=24
+DEFAULT_ZOOM_LEVEL=200
+DEFAULT_ZOOM_INCREMENT=100
+DEFAULT_THEME=nulifyer
+ZOOM_INCREMENTS=" 5 10 25 50 100 150 200 400 "
+SAVED_SETTINGS=" animations pointerSize zoomLevel zoomIncrement "
+
+declare -A CONTRAST_THEME=([dark]=high-contrast [light]=high-contrast-light)
+
+usage() {
+  sed -n 's/^# karchy:args=/Usage: karchy-settings-accessibility /p' "$0" >&2
+  exit 1
+}
+
+fail() {
+  echo "$1" >&2
+  exit 1
+}
+
+saved() {
+  if [[ -f $CONFIG_FILE ]] && jq -e '.version == 1 and (.settings | type == "object")' "$CONFIG_FILE" >/dev/null 2>&1; then
+    jq -c . "$CONFIG_FILE"
+  else
+    echo '{"version":1,"settings":{}}'
+  fi
+}
+
+# Hyprland's own value of an option, or nothing without a session.
+option() {
+  hyprctl -j getoption "$1" 2>/dev/null | jq -r --arg t "$2" '.[$t] // empty' 2>/dev/null || true
+}
+
+current_theme() {
+  local name=""
+  [[ -f $THEME_NAME_FILE ]] && read -r name <"$THEME_NAME_FILE" || true
+  printf '%s' "$name"
+}
+
+contrast() {
+  case "$(current_theme)" in
+    "${CONTRAST_THEME[dark]}") echo dark ;;
+    "${CONTRAST_THEME[light]}") echo light ;;
+    *) echo none ;;
+  esac
+}
+
+# The zoom in percent: Hyprland's, else what its Lua last published.
+zoom() {
+  local factor
+  factor=$(option cursor:zoom_factor float)
+  if [[ -z $factor && -f $MAGNIFIER_FILE ]]; then read -r factor <"$MAGNIFIER_FILE" || true; fi
+  [[ $factor =~ ^[0-9]+(\.[0-9]+)?$ ]] || factor=1
+  awk -v f="$factor" 'BEGIN { printf "%d", int(f * 100 + 0.5) }'
+}
+
+status() {
+  local config animations transparency percent
+  config=$(saved)
+  # Hyprland's word for the animations: a line of the person's own, or
+  # `karchy hyprland toggle no-animations`, may have set it.
+  animations=$(option animations:enabled bool)
+  [[ $animations == true || $animations == false ]] \
+    || animations=$(jq -r 'if .settings.animations == false then "false" else "true" end' <<<"$config")
+  transparency=true
+  [[ $(karchy-hyprland-window-transparency 2>/dev/null) != opaque ]] || transparency=false
+  percent=$(zoom)
+  jq -n -c --argjson saved "$(jq -c .settings <<<"$config")" --argjson animations "$animations" \
+    --argjson transparency "$transparency" --arg contrast "$(contrast)" --argjson zoom "$percent" \
+    --argjson pointer "$DEFAULT_POINTER_SIZE" --argjson level "$DEFAULT_ZOOM_LEVEL" --argjson increment "$DEFAULT_ZOOM_INCREMENT" \
+    '{values: {animations: $animations, transparency: $transparency,
+        pointerSize: ($saved.pointerSize // $pointer),
+        zoomLevel: ($saved.zoomLevel // $level), zoomIncrement: ($saved.zoomIncrement // $increment),
+        contrast: $contrast, magnifier: ($zoom > 100), zoom: $zoom},
+      saved: $saved}'
+}
+
+# A percentage as Hyprland's factor: 250 is 2.5.
+factor() {
+  awk -v p="$1" 'BEGIN { printf "%g", p / 100 }'
+}
+
+write_files() {
+  local config="$1" config_tmp hypr_tmp value
+  mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$HYPR_FILE")"
+  config_tmp=$(mktemp "$(dirname "$CONFIG_FILE")/.accessibility.json.XXXXXX")
+  hypr_tmp=$(mktemp "$(dirname "$HYPR_FILE")/.accessibility.lua.XXXXXX")
+  trap 'rm -f "$config_tmp" "$hypr_tmp"' RETURN
+
+  jq . <<<"$config" >"$config_tmp"
+  {
+    echo "-- Generated by karchy Settings › Accessibility (karchy-settings-accessibility)."
+    echo "-- Change these there. ~/.config/hypr loads later and wins."
+    if [[ $(jq -r '.settings.animations' <<<"$config") == false ]]; then
+      echo "hl.config({ animations = { enabled = false } })"
+    fi
+    value=$(jq -r '.settings.pointerSize // empty' <<<"$config")
+    [[ ! $value =~ ^[0-9]+$ ]] || echo "o.pointer_size($value)"
+    value=$(jq -r '[(.settings.zoomLevel // empty | "level = \(. / 100)"), (.settings.zoomIncrement // empty | "step = \(. / 100)")] | join(", ")' <<<"$config")
+    [[ -z $value ]] || echo "o.magnifier_settings({ $value })"
+  } >"$hypr_tmp"
+
+  chmod 644 "$config_tmp" "$hypr_tmp"
+  mv "$config_tmp" "$CONFIG_FILE"
+  mv "$hypr_tmp" "$HYPR_FILE"
+  trap - RETURN
+}
+
+# The magnifier's level and step reach Hyprland's Lua at once; a reload reads
+# them from the generated file again.
+tell_magnifier() {
+  local config="$1" level increment
+  level=$(jq -r --argjson d "$DEFAULT_ZOOM_LEVEL" '.settings.zoomLevel // $d' <<<"$config")
+  increment=$(jq -r --argjson d "$DEFAULT_ZOOM_INCREMENT" '.settings.zoomIncrement // $d' <<<"$config")
+  hyprctl eval "o.magnifier_settings({ level = $(factor "$level"), step = $(factor "$increment") })" >/dev/null 2>&1 || true
+}
+
+# Saves the settings and brings the session along: the animations and the
+# pointer's size with a reload, the magnifier's two without one, so a zoomed
+# screen stays zoomed.
+apply() {
+  local setting="$1" config="$2"
+  write_files "$config"
+  case "$setting" in
+    zoomLevel | zoomIncrement) tell_magnifier "$config" ;;
+    all)
+      tell_magnifier "$config"
+      hyprctl reload >/dev/null 2>&1 || true
+      ;;
+    *) hyprctl reload >/dev/null 2>&1 || true ;;
+  esac
+}
+
+# Windows that are see-through or glassy become solid, and what they were
+# comes back with the switch.
+set_transparency() {
+  local mode before=""
+  mode=$(karchy-hyprland-window-transparency)
+  if [[ $1 == false ]]; then
+    [[ $mode != opaque ]] || return 0
+    mkdir -p "$BEFORE_DIR"
+    printf '%s\n' "$mode" >"$BEFORE_DIR/transparency"
+    karchy-hyprland-window-transparency opaque
+  else
+    [[ $mode == opaque ]] || return 0
+    [[ -f $BEFORE_DIR/transparency ]] && read -r before <"$BEFORE_DIR/transparency" || true
+    [[ $before == glassy ]] || before=transparent
+    karchy-hyprland-window-transparency "$before"
+    rm -f "$BEFORE_DIR/transparency"
+  fi
+}
+
+# A contrast theme is a theme: `karchy theme set` applies it, and the theme
+# in use before it comes back with None.
+set_contrast() {
+  local wanted="$1" now before=""
+  now=$(contrast)
+  [[ $wanted != "$now" ]] || return 0
+  if [[ $wanted == none ]]; then
+    [[ -f $BEFORE_DIR/theme ]] && read -r before <"$BEFORE_DIR/theme" || true
+    [[ -n $before && $before != */* && $before != .* ]] || before=$DEFAULT_THEME
+    karchy-theme-set "$before" >/dev/null || karchy-theme-set "$DEFAULT_THEME" >/dev/null
+    rm -f "$BEFORE_DIR/theme"
+    return
+  fi
+  if [[ $now == none ]]; then
+    mkdir -p "$BEFORE_DIR"
+    current_theme >"$BEFORE_DIR/theme"
+  fi
+  karchy-theme-set "${CONTRAST_THEME[$wanted]}" >/dev/null
+}
+
+set_value() {
+  local setting="${1:-}" value="${2:-}" config
+  case "$setting" in
+    animations)
+      [[ $value == true || $value == false ]] || usage
+      ;;
+    transparency)
+      [[ $value == true || $value == false ]] || usage
+      set_transparency "$value"
+      status
+      return
+      ;;
+    contrast)
+      [[ $value == none || -n ${CONTRAST_THEME[$value]:-} ]] || usage
+      set_contrast "$value"
+      status
+      return
+      ;;
+    pointerSize)
+      [[ $value =~ ^[0-9]{2,3}$ ]] || usage
+      ((value >= 16 && value <= 256)) || usage
+      ;;
+    zoomLevel)
+      [[ $value =~ ^[0-9]{3,4}$ ]] || usage
+      ((value >= 105 && value <= 1000)) || usage
+      ;;
+    zoomIncrement)
+      [[ $value =~ ^[0-9]+$ && $ZOOM_INCREMENTS == *" $value "* ]] || usage
+      ;;
+    *) usage ;;
+  esac
+  # On is karchy's default for the animations, so it is not saved.
+  if [[ $setting == animations && $value == true ]]; then
+    config=$(saved | jq -c 'del(.settings.animations)')
+  else
+    config=$(saved | jq -c --arg k "$setting" --argjson v "$value" '.settings[$k] = $v')
+  fi
+  apply "$setting" "$config"
+  # A magnifier that is on goes to its new level.
+  if [[ $setting == zoomLevel ]] && (($(zoom) > 100)); then
+    hyprctl eval "o.magnifier(\"set\", $(factor "$value"))" >/dev/null 2>&1 || true
+  fi
+  status
+}
+
+reset_value() {
+  local setting="${1:-}"
+  if [[ $setting == all ]]; then
+    apply all "$(saved | jq -c '.settings = {}')"
+  else
+    [[ $SAVED_SETTINGS == *" $setting "* ]] || usage
+    apply "$setting" "$(saved | jq -c --arg k "$setting" 'del(.settings[$k])')"
+  fi
+  status
+}
+
+magnifier() {
+  case "${1:-}" in
+    on | off | toggle | in | out) ;;
+    *) usage ;;
+  esac
+  hyprctl eval "o.magnifier(\"$1\")" >/dev/null 2>&1 || fail "The magnifier works in a karchy session."
+  status
+}
+
+case "${1:-}" in
+  status) (($# == 1)) || usage; status ;;
+  set) (($# == 3)) || usage; set_value "$2" "$3" ;;
+  reset) (($# == 2)) || usage; reset_value "$2" ;;
+  magnifier) (($# == 2)) || usage; magnifier "$2" ;;
+  *) usage ;;
+esac

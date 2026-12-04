@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Open the karchy Settings window
-# karchy:args=[network|bluetooth|printers|displays|sound|input|keybindings|appearance|fonts|notifications|apps|startup|power|storage|datetime|users|security|ssh|about] [item]
+# karchy:args=[network|bluetooth|printers|displays|sound|input|keybindings|appearance|fonts|notifications|apps|startup|power|storage|datetime|accessibility|users|security|ssh|about] [item]
 # karchy:examples=karchy settings | karchy settings displays | karchy settings about rename-this-computer | karchy settings network Home-5G
 
 # `karchy settings <section>` runs this for every section, also where a
@@ -20,7 +20,7 @@
 
 # The window's sections, in the order shell/plugins/settings/Settings.qml
 # lists them.
-sections=(network bluetooth printers displays sound input keybindings appearance fonts notifications apps startup power storage datetime users security ssh about)
+sections=(network bluetooth printers displays sound input keybindings appearance fonts notifications apps startup power storage datetime accessibility users security ssh about)
 
 if [[ ${1:-} == --sections ]]; then
   printf '%s\n' "${sections[@]}"
