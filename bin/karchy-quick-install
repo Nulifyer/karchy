@@ -22,6 +22,8 @@
 #                 open the Quick install window (the default), searching for
 #                 the given text, or at a category with `window @<category>`
 #   status        {"installed": {"<id>": "<desktop file or empty>"},
+#                  "languages": [<an entry per display language, installed
+#                    or in the repositories: id lang-<code>>],
 #                  "you": {"name": "kid", "fullName": "Kid", "admin": false,
 #                    "groups": ["kid", "docker"]},
 #                  "fullControl": ["docker", "libvirt"],
@@ -116,7 +118,30 @@ die() {
 }
 
 entry() {
+  if [[ $1 == lang-* ]]; then
+    language_entries | jq -ce --arg id "$1" '.[] | select(.id == $id)' 2>/dev/null || die "No app '$1' in the Quick install list."
+    return
+  fi
   jq -ce --arg id "$1" '.apps[] | select(.id == $id)' "$CATALOG" 2>/dev/null || die "No app '$1' in the Quick install list."
+}
+
+# The display languages (D-345): one entry per karchy-lang-<code> package,
+# installed or in the package repositories, as `karchy-language` lists them,
+# so the list is the repositories' and none is written into the catalog.
+# Their ids are lang-<code>; installing and removing one is karchy-language's
+# add and remove, in the terminal as a feature's.
+language_entries() {
+  command -v karchy-language >/dev/null || { echo '[]'; return; }
+  local rows
+  rows=$({ karchy-language list; karchy-language available; } 2>/dev/null) || true
+  jq -Rsc '
+    [split("\n")[] | select(length > 0) | split("\t") | select(.[1] != "en")
+     | {id: ("lang-" + (.[1] | ascii_downcase)), name: .[0], category: "display-languages",
+        description: ("karchy in " + .[2] + ": its menus, windows and notifications"),
+        kind: "system", icon: "preferences-desktop-locale", packages: ["karchy-lang-" + (.[1] | ascii_downcase)],
+        source: "karchy", feature: "karchy-language", language: .[1],
+        keywords: [.[2], "language", "language pack", "display language", "translation", "locale"], popularity: 0}]
+    | unique_by(.id)' <<<"$rows" 2>/dev/null || echo '[]'
 }
 
 field() { jq -r "$2" <<<"$1"; }
@@ -290,13 +315,17 @@ status() {
     while IFS=$'\t' read -r id main; do
       [[ $("$main" status 2>/dev/null) == installed ]] && printf '%s\t\n' "$id"
     done < <(jq -r '.apps[] | select(.feature) | "\(.id)\t\(.feature)"' "$CATALOG")
+    command -v karchy-language >/dev/null && karchy-language list 2>/dev/null |
+      awk -F'\t' '$2 != "en" { print "lang-" tolower($2) "\t" }'
   } | jq -Rsc --argjson setup "$(setup_needs </dev/null)" --arg name "$me" \
+    --argjson languages "$(language_entries)" \
     --arg full "$(getent passwd "$me" | cut -d: -f5 | cut -d, -f1)" \
     --argjson admin "$(id -nG "$me" | tr ' ' '\n' | grep -qxF wheel && echo true || echo false)" \
     --arg groups "$(id -nG "$me")" \
     --arg held "$(sed -n 's/^FULL_CONTROL=(\(.*\))$/\1/p' "$ACCESS" 2>/dev/null)" \
     '{installed: (split("\n") | map(select(length > 0) | split("\t") | {(.[0]): (.[1] // "")}) | add // {})}
      | . as $s
+     | .languages = $languages
      | .you = {name: $name, fullName: $full, admin: $admin, groups: ($groups | split(" ") | map(select(length > 0)))}
      | .fullControl = ($held | split(" ") | map(select(length > 0)))
      | .setup = ($setup | with_entries(select($s.installed[.key] != null)))'
@@ -482,6 +511,14 @@ install_app() {
   app=$(entry "$1") || exit 1
   name=$(field "$app" .name)
   feature=$(field "$app" '.feature // empty')
+  local language
+  language=$(field "$app" '.language // empty')
+  if [[ -n $language ]]; then
+    karchy-language add "$language"
+    local code=$?
+    refresh_window
+    return $code
+  fi
   if [[ -n $feature ]]; then
     "$feature" install
     local code=$?
@@ -611,6 +648,14 @@ remove_app() {
   required=$(field "$app" '.required // empty')
   [[ -z $required ]] || die "$name is part of karchy: $required. It can't be removed."
   feature=$(field "$app" '.feature // empty')
+  local language
+  language=$(field "$app" '.language // empty')
+  if [[ -n $language ]]; then
+    karchy-language remove "$language"
+    local code=$?
+    refresh_window
+    return $code
+  fi
   if [[ -n $feature ]]; then
     "$feature" remove
     local code=$?

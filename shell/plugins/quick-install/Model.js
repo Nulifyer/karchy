@@ -33,7 +33,32 @@ var icons = {
   network: { iconName: "app.sync" },
   utilities: { iconName: "app.utility" },
   fonts: { iconName: "look.font" },
+  "display-languages": { iconName: "language" },
   system: { iconName: "features" }
+}
+
+// The catalog with the display languages (D-345): `karchy-quick-install
+// status` lists them from the package repositories, one entry per
+// karchy-lang-<code> package, and they get a category of their own after
+// Fonts ("Languages" is the programming languages). With none in the
+// repositories there is no such category.
+var languageCategory = { id: "display-languages", name: "Display languages" }
+function withLanguages(catalog, languages) {
+  var packs = (languages || []).filter(function(a) { return a && a.id && a.category === languageCategory.id })
+  if (!catalog || packs.length === 0) return catalog
+  var cats = []
+  var placed = false
+  var before = catalog.categories || []
+  for (var i = 0; i < before.length; i++) {
+    cats.push(before[i])
+    if (before[i].id === "fonts") { cats.push(languageCategory); placed = true }
+  }
+  if (!placed) cats.push(languageCategory)
+  var out = {}
+  for (var key in catalog) out[key] = catalog[key]
+  out.categories = cats
+  out.apps = (catalog.apps || []).concat(packs)
+  return out
 }
 
 function categoryIcon(id) {
@@ -425,6 +450,7 @@ function tileKeys(name) {
 
 if (typeof module !== "undefined") {
   module.exports = {
+    withLanguages: withLanguages,
     categories: categories,
     groups: groups,
     inCategory: inCategory,

@@ -19,6 +19,9 @@
 //           Shown only when nothing matches better, since among real
 //           matches they are almost always chance ("rar" in RetroArch)
 //
+// A display language (an entry with `language`, D-345) is listed after
+// every app that matches, whatever its band.
+//
 // Words are compared without case and a plural's s ("browsers", "fonts"). An
 // app's standing is its `popularity` (tools/catalog-popularity), with a
 // terminal tool's (`kind`: "terminal") counted at three tenths: pkgstats
@@ -286,6 +289,9 @@ function search(apps, query, catalog, strongOnly) {
   if (strongOnly) found = found.filter(function(f) { return f.band === 3 || (f.band === 2 && f.score >= 3.5) })
   else if (top >= 2) found = found.filter(function(f) { return f.band >= 2 })
   found.sort(function(a, b) {
+    // A display language comes after the apps, however well it matches:
+    // "french" is a dictionary or a keyboard before it is karchy's language.
+    if (!!a.app.language !== !!b.app.language) return a.app.language ? 1 : -1
     if (a.band !== b.band) return b.band - a.band
     if (a.score !== b.score) return b.score - a.score
     var la = String(a.app.name).length

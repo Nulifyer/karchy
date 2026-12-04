@@ -355,6 +355,51 @@ check("an app outside its category's groups still shows, last", () => {
     ["One under First", "Two under Second", "Stray under Other"])
 })
 
+// Display languages (D-345), as `karchy-quick-install status` lists them
+// from the package repositories.
+const pack = (code, name, english) => ({ id: "lang-" + code, name: name, category: "display-languages",
+  description: "karchy in " + english + ": its menus, windows and notifications", kind: "system",
+  packages: ["karchy-lang-" + code], source: "karchy", feature: "karchy-language", language: code,
+  keywords: [english, "language", "language pack", "display language", "translation", "locale"], popularity: 0 })
+const packs = [pack("fr", "Français", "French"), pack("zh", "中文", "Chinese"), pack("ja", "日本語", "Japanese")]
+
+check("display languages: a category of their own after Fonts, only while the repositories have one", () => {
+  assert.equal(Model.withLanguages(catalog, []), catalog)
+  assert.ok(!Model.categories(catalog, {}).some((c) => c.id === "display-languages"))
+  const withPacks = Model.withLanguages(catalog, packs)
+  const cats = Model.categories(withPacks, { "lang-fr": "" })
+  const at = cats.findIndex((c) => c.id === "display-languages")
+  assert.equal(cats[at - 1].id, "fonts")
+  assert.deepEqual([cats[at].name, cats[at].count, cats[at].iconName], ["Display languages", 3, "language"])
+  // "Languages" stays the programming languages.
+  assert.ok(!Model.rows(withPacks, withPacks.apps, "languages", {}, null).some((r) => r.app.language))
+  assert.deepEqual(Model.rows(withPacks, withPacks.apps, "display-languages", {}, null).map((r) => r.app.name).sort(),
+    ["Français", "中文", "日本語"].sort())
+  assert.equal(catalog.apps.length + 3, withPacks.apps.length)
+})
+
+check("display languages come after every app in a search", () => {
+  const withPacks = Model.withLanguages(catalog, packs)
+  const found = (query) => Search.search(withPacks.apps, query, withPacks).map((r) => r.app)
+  for (const [query, id] of [["chinese", "lang-zh"], ["japanese", "lang-ja"], ["french", "lang-fr"], ["language", "lang-fr"]]) {
+    const list = found(query)
+    const at = list.findIndex((a) => a.id === id)
+    assert.ok(at >= 0, query + " finds " + id)
+    assert.ok(list.slice(at).every((a) => a.language), query + ": an app after a display language")
+    assert.ok(list.slice(0, at).every((a) => !a.language) || list.findIndex((a) => a.language) > 0 || list.every((a) => a.language),
+      query + ": a display language before an app")
+  }
+  // The typing entry and the fonts before the language pack.
+  const chinese = found("chinese").map((a) => a.id)
+  assert.ok(chinese.indexOf("input-cjk") >= 0 && chinese.indexOf("input-cjk") < chinese.indexOf("lang-zh"), chinese.join(", "))
+  assert.ok(chinese.indexOf("font-noto-cjk") < chinese.indexOf("lang-zh"))
+  // Even its exact name: an app that matches less well is still first.
+  const list = [packs[0], fake("French Dictionary")]
+  assert.deepEqual(Search.search(list, "français").map((r) => r.app.name), ["Français"])
+  assert.deepEqual(Search.search(list.concat([fake("Plain", { description: "français" })]), "français").map((r) => r.app.name), ["Plain", "Français"])
+  assert.deepEqual(Search.search(list, "french").map((r) => r.app.name), ["French Dictionary", "Français"])
+})
+
 let failed = 0
 for (const [name, fn] of checks) {
   try {

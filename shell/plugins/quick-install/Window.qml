@@ -73,7 +73,10 @@ Item {
   property bool opened: false
   property string karchyPath: Quickshell.env("KARCHY_PATH")
 
-  property var catalog: ({ categories: [], apps: [] })
+  // The catalog file, and with the display languages `status` lists (D-345).
+  property var baseCatalog: ({ categories: [], apps: [] })
+  property var languages: []
+  readonly property var catalog: Model.withLanguages(baseCatalog, languages)
   property bool catalogFailed: false
   // id -> desktop file ("" when it has no window), for what is installed.
   property var installed: ({})
@@ -249,6 +252,8 @@ Item {
 
   function knownCategory(id) {
     if (id === "popular" || id === "all" || id === "installed" || id === "picked") return true
+    // The display languages come with the status (D-345): known until it says.
+    if (id === Model.languageCategory.id && !root.statusLoaded) return true
     var cats = root.catalog.categories || []
     for (var i = 0; i < cats.length; i++) if (cats[i].id === id) return true
     return false
@@ -269,6 +274,7 @@ Item {
     root.statusFailed = !data
     var before = Object.keys(root.installed).sort().join(" ")
     root.installed = data ? (data.installed || {}) : {}
+    root.languages = data ? (data.languages || []) : []
     root.needs = data ? (data.setup || {}) : {}
     root.you = data ? (data.you || {}) : {}
     root.heldGroups = data && data.you && data.you.admin === false
@@ -280,6 +286,8 @@ Item {
       infoTimer.restart()
     }
     root.statusLoaded = true
+    // Opened at the display languages and the repositories have none.
+    if (!root.knownCategory(root.category)) root.category = "all"
     if (data) root.settleTerminal(terminalEnded)
   }
 
@@ -513,8 +521,8 @@ Item {
     onFileChanged: reload()
     onLoadFailed: root.catalogFailed = true
     onLoaded: {
-      root.catalog = Model.parse(text(), { categories: [], apps: [] })
-      root.catalogFailed = (root.catalog.apps || []).length === 0
+      root.baseCatalog = Model.parse(text(), { categories: [], apps: [] })
+      root.catalogFailed = (root.baseCatalog.apps || []).length === 0
       if (!root.knownCategory(root.category)) root.category = "all"
       root.pickFirst()
     }

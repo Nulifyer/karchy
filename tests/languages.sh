@@ -106,7 +106,7 @@ remove_language() { rm -rf "$K/default/i18n/fr"; }
 # The person's session: stand-ins for root, the shell and the notifications.
 home=$t/home
 mkdir -p "$home/.config" "$t/stubs"
-for cmd in karchy-notification-send karchy-restart-shell karchy-settings-datetime pkexec; do
+for cmd in karchy-notification-send karchy-restart-shell karchy-settings-datetime karchy-shell karchy-system-installing pkexec; do
   printf '#!/bin/bash\necho "%s $*" >>"%s/log"\n' "$cmd" "$t" >"$t/stubs/$cmd"
   chmod +x "$t/stubs/$cmd"
 done
@@ -261,6 +261,28 @@ is "remove: a cancelled password prompt exits 130" "$?" "130"
 is "...and the language stays installed" "$(run karchy-language list)" $'English\ten\tEnglish\nFrançais\tfr\tFrench'
 rm -f "$t/sudo-cancel"
 run karchy-language remove fr >/dev/null 2>&1
+
+# Quick install lists the same languages, and installs and removes through
+# the same command.
+status=$(run karchy-quick-install status 2>/dev/null)
+is "Quick install lists the language the repositories have" "$(jq -c '[.languages[] | [.id, .name, .category, .packages[0], .language]]' <<<"$status")" \
+  '[["lang-fr","Français","display-languages","karchy-lang-fr","fr"]]'
+is "...as not installed" "$(jq -c '.installed["lang-fr"]' <<<"$status")" "null"
+: >"$t/log"
+run karchy-quick-install install lang-fr >/dev/null 2>&1
+is "Quick install's install adds it" "$?" "0"
+has "...through pacman" "$(cat "$t/log")" "pacman --color auto -S --needed --noconfirm -- karchy-lang-fr"
+is "...without switching to it" "$(run karchy-language)" "en"
+status=$(run karchy-quick-install status 2>/dev/null)
+is "...and shows it installed" "$(jq -c '[.installed["lang-fr"], (.languages | length)]' <<<"$status")" '["",1]'
+touch "$t/sudo-cancel"
+run karchy-quick-install remove lang-fr >/dev/null 2>&1
+is "Quick install's remove: a cancelled password prompt exits 130" "$?" "130"
+rm -f "$t/sudo-cancel"
+run karchy-quick-install remove lang-fr >/dev/null 2>&1
+is "Quick install's remove takes it away" "$(run karchy-language list)" $'English\ten\tEnglish'
+run karchy-quick-install install lang-xx >/dev/null 2>&1
+is "a language the repositories don't have isn't an entry" "$?" "1"
 
 out=$(run karchy-language remove en 2>&1)
 is "English can't be removed" "$?" "1"
