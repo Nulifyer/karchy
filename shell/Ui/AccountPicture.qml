@@ -58,6 +58,9 @@ Item {
       loaded = root.url
       root.hasPicture = false
       if (loaded !== "") loadImage(loaded)
+      // A picture Qt has already read (another window drew it: the lock
+      // after Settings › Users) is ready at once, and imageLoaded never comes.
+      if (loaded !== "" && isImageLoaded(loaded)) root.hasPicture = true
       requestPaint()
     }
 
