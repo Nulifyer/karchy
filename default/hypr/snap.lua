@@ -470,6 +470,8 @@ local drag_began = {}
 
 local function drag_begin(window, text)
   workspace_modes.drag_began(window.address)
+  -- The bar opens no tooltip while the pointer carries a window over it.
+  hl.exec_cmd("karchy-shell -q karchy.bar windowDragStarted")
   local x, y, w, h = tostring(text):match("^(%-?%d+) (%-?%d+) (%d+) (%d+)$")
   drag_began[window.address] = x and {
     monitor = window.monitor,
@@ -483,6 +485,7 @@ local function drag_end(address)
   drag_from[address] = nil
   drag_began[address] = nil
   workspace_modes.drag_ended(address)
+  hl.exec_cmd("karchy-shell -q karchy.bar windowDragEnded")
 end
 
 local function drag_start(window)

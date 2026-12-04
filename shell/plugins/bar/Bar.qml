@@ -105,6 +105,9 @@ Item {
   property string tooltipText: ""
   property string pendingTooltipText: ""
   property bool tooltipShown: false
+  // A window is being dragged (default/hypr/snap.lua says so): the pointer
+  // passing over the bar with it opens no tooltip.
+  property bool windowDragged: false
   property int tooltipRequest: 0
   property var activePopout: null
   // Set by PopupCard while a click-opened card shows.
@@ -1418,7 +1421,7 @@ Item {
     var warm = tooltipShown || tooltipWarmTimer.running
     clearTooltip()
 
-    if (!targetTooltipHovered(target) || !text) {
+    if (windowDragged || !targetTooltipHovered(target) || !text) {
       tooltipRequest += 1
       return
     }
@@ -1502,6 +1505,15 @@ Item {
     // killing it here can swallow the result entirely.
     function syncHidden(): void {
       barHiddenProbe.running = true
+    }
+
+    function windowDragStarted(): void {
+      root.windowDragged = true
+      root.clearTooltip()
+    }
+
+    function windowDragEnded(): void {
+      root.windowDragged = false
     }
   }
 
