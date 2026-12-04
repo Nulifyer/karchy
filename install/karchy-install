@@ -202,8 +202,10 @@ step "Set up $KARCHY_USER's desktop" setup_user
 step "Set up bees deduplication" setup_bees
 step "Git identity" base_git_identity
 # Secure Boot comes last (it enrolls keys as its final action), before only
-# the resolv.conf link, since it still downloads sbctl.
+# the package cache's clear and the resolv.conf link, since it still
+# downloads sbctl.
 step "Set up Secure Boot" base_secureboot
+step "Clear the package cache" base_package_cache
 step "Link resolv.conf" base_resolved_link
 
 steps_run

@@ -114,6 +114,9 @@ package() {
   install -Dm644 -t "$pkgdir/usr/lib/systemd/coredump.conf.d" systemd/coredump.conf.d/10-karchy.conf
   install -Dm644 systemd/fprintd.service.d/10-stop-timeout.conf \
     "$pkgdir/usr/lib/systemd/system/fprintd.service.d/10-stop-timeout.conf"
+  # The weekly package cache clean keeps one version (D-326).
+  install -Dm644 systemd/paccache.service.d/10-karchy-keep-one.conf \
+    "$pkgdir/usr/lib/systemd/system/paccache.service.d/10-karchy-keep-one.conf"
   # LocalSend's port follows the trusted-network list (D-33).
   install -Dm755 NetworkManager/dispatcher.d/90-karchy-localsend \
     "$pkgdir/usr/lib/NetworkManager/dispatcher.d/90-karchy-localsend"

@@ -447,8 +447,10 @@ The base pacstrap includes `karchy-settings`, so the sudo policy, the mkinitcpio
 
 1. Packages: `karchy-desktop`, plus `karchy-laptop` with a battery and `karchy-nvidia` (Turing and newer) or `karchy-nvidia-580xx` (Maxwell, Pascal, Volta) with an NVIDIA GPU.
 2. greetd: auto-login for the user after the disk password and karchy's login screen after logging out; without disk encryption, the login screen at every boot. A login at that screen goes through the PAM service `karchy-login`, which opens the keyring with the login password or leaves it to its key (D-130, D-131, D-142). mDNS in `nsswitch.conf`, ufw enabled.
-3. Services: greetd, bluetooth, avahi, ufw, smartd, paccache, oomd, power-profiles-daemon (laptop); for every user, the foot server and karchy's sleep-lock and internal-monitor units.
+3. Services: greetd, bluetooth, avahi, ufw, smartd, paccache (weekly, keeping one version of each package, D-326), oomd, power-profiles-daemon (laptop); for every user, the foot server and karchy's sleep-lock and internal-monitor units.
 4. The default theme, nulifyer, applied without a session.
+
+Last, after Secure Boot (which still downloads sbctl), the installer empties the new system's package cache: the 2 GiB it downloaded is installed by then (D-326).
 
 ## VM (`tools/vm`)
 

@@ -36,7 +36,7 @@ Settings › Storage has "Cleanup recommendations": four rows with a size and a 
 
 - `karchy-storage-cleanup scan` measures and changes nothing. It prints one JSON object per line: `cache` (downloaded package files), `orphans` (packages nothing needs any more, with their names in `packages`), `trash`, and `temp` (`~/.cache`). Use it to answer "what can I free?".
 - `karchy-storage-cleanup clean [cache] [orphans=<name>,<name>...] [trash] [temp]` removes what is named and prints `done <id> <bytes>` or `failed <id> <reason>` per item. `cache` and `orphans` ask for an administrator's password; a closed prompt cancels the whole clean (exit 130).
-- `cache` keeps the newest version of every installed package and removes the rest (`paccache -rk1` and `paccache -ruk0`). The weekly `paccache.timer` already keeps three versions.
+- `cache` keeps the newest version of every installed package and removes the rest (`paccache -rk1` and `paccache -ruk0`). The weekly `paccache.timer` does the same (karchy's drop-in `/usr/lib/systemd/system/paccache.service.d/10-karchy-keep-one.conf`; `PACCACHE_ARGS=-k3` in `/etc/conf.d/pacman-contrib` keeps three), so `cache` frees what updates left since its last run. A fresh install starts with an empty cache.
 - `orphans=` takes exactly the names `scan` listed. A different list is refused and nothing is removed. Packages karchy is made of are never listed. Show the user the names before you remove them.
 - `trash` empties the Trash for good. Ask the user first.
 - `temp` removes what is in `~/.cache`, except what a running program has open, karchy's own folders, and anything holding a socket. Apps make these files again.

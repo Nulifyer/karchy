@@ -664,6 +664,14 @@ base_git_identity() {
   return 0
 }
 
+# The packages the install downloaded (about 2 GiB) are installed now; the
+# new system starts with an empty cache (D-326). Reinstalling one downloads
+# it again; snapshots, not the cache, are the way back from an update.
+base_package_cache() {
+  find "$KARCHY_MNT/var/cache/pacman/pkg" -mindepth 1 -maxdepth 1 -type f -delete
+  find "$KARCHY_MNT/var/cache/pacman/pkg" -mindepth 1 -maxdepth 1 -type d -name 'download-*' -exec rm -rf {} +
+}
+
 # arch-chroot bind-mounts resolv.conf while it runs, so link it last, from outside.
 base_resolved_link() {
   ln -sf /run/systemd/resolve/stub-resolv.conf "$KARCHY_MNT/etc/resolv.conf"

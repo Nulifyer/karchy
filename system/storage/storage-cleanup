@@ -16,8 +16,8 @@
 #              the newest version of every installed package (to reinstall
 #              or go back one) and nothing of packages no longer installed:
 #              `paccache -rk1` and `paccache -ruk0` (pacman-contrib). The
-#              weekly paccache.timer keeps three versions; this is the
-#              stricter clean a person asks for.
+#              weekly paccache.timer does the same (D-326); this is that
+#              clean now, for what updates since its last run left.
 #   orphans=…  Remove the packages that were installed for another package
 #              and that nothing needs any more (`pacman -Qdtq`), with the
 #              dependencies that only they needed. The names given must be
