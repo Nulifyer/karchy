@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Create and run QEMU/KVM virtual machines (D-63)
-# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> [--screen 1|2] | choose-iso [title] [folder] | manage [name]
+# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | share add <name> <folder> [--name NAME] [--read-only] [--at GUEST-PATH] | share set <name> <share> [--read-only|--read-write] [--at GUEST-PATH|none] | share remove <name> <share> | share list <name> [--json] | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> [--screen 1|2] | choose-iso [title] [folder] | manage [name]
 # karchy:examples=karchy vm create alpine --iso ~/Downloads/alpine.iso | karchy vm start alpine | karchy vm open alpine | karchy vm stop alpine
 
 # A VM is a folder in ~/VMs/<name>/: vm.conf (key=value), disk.qcow2, the UEFI
@@ -11,6 +11,12 @@
 # SPICE, QMP and the guest agent listen on unix sockets in
 # $XDG_RUNTIME_DIR/karchy-vm/<name>/ (`status --json` names it as "run");
 # `open` shows the display with spicy. No libvirt.
+#
+# Shared folders: a Linux guest gets each host folder in vm.conf's `folder=`
+# lines over 9p, the folder's name as its mount tag. Their mount points and
+# modes also go to the guest as the systemd credential karchy.vm.folders
+# (fw_cfg), which a karchy guest's karchy-vm package reads to mount them at
+# boot; other guests mount them by hand (`share list` gives the command).
 #
 # KARCHY_VM_ROOT puts the VMs in another folder (karchy's tools/vm keeps its
 # test VMs in ~/.local/state/karchy-vm). Their units and sockets then carry
@@ -28,7 +34,9 @@ INSTANCE=""
 OVMF_DIR=/usr/share/edk2/x64
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 NAME_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'
-CONF_KEYS=(os ram cpus disk_bus nic net uefi secureboot tpm iso display gl audio screens share share_readonly)
+CONF_KEYS=(os ram cpus disk_bus nic net uefi secureboot tpm iso display gl audio screens)
+# A shared folder's name is its 9p mount tag: QEMU takes up to 31 bytes.
+SHARE_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,30}$'
 
 die() {
   echo "karchy-vm: $*" >&2
@@ -60,15 +68,44 @@ require_vm() {
   [[ -f "$(vm_dir "$1")/vm.conf" ]] || die "no VM '$1' (karchy vm list shows them)"
 }
 
-# vm.conf is read as data, never sourced.
+# vm.conf is read as data, never sourced. Each shared folder is a line
+#   folder=<name>|<rw|ro>|<mount point in the guest, or empty>|<host folder>
+# kept in order in the SHARE_* arrays. The single share of before (share=,
+# share_readonly=) reads as the folder "share", the tag it had.
 declare -A CONF
+SHARE_NAME=() SHARE_MODE=() SHARE_AT=() SHARE_PATH=()
 load_conf() {
-  local key value
+  local key value name mode at path old_share="" old_ro=no
   load_conf_defaults linux
+  SHARE_NAME=() SHARE_MODE=() SHARE_AT=() SHARE_PATH=()
   while IFS='=' read -r key value; do
     [[ $key =~ ^[a-z_]+$ ]] || continue
-    CONF[$key]=$value
+    case $key in
+      folder)
+        IFS='|' read -r name mode at path <<<"$value"
+        [[ $name =~ $SHARE_RE && -n $path ]] || continue
+        [[ $mode == ro ]] || mode=rw
+        share_index "$name" >/dev/null && continue
+        SHARE_NAME+=("$name") SHARE_MODE+=("$mode") SHARE_AT+=("$at") SHARE_PATH+=("$path")
+        ;;
+      share) old_share=$value ;;
+      share_readonly) old_ro=$value ;;
+      *) CONF[$key]=$value ;;
+    esac
   done <"$(vm_dir "$1")/vm.conf"
+  if [[ -n $old_share ]] && ! share_index share >/dev/null; then
+    SHARE_NAME+=(share) SHARE_MODE+=("$([[ $old_ro == yes ]] && echo ro || echo rw)") SHARE_AT+=("") SHARE_PATH+=("$old_share")
+  fi
+  return 0
+}
+
+# The index of the shared folder called $1.
+share_index() {
+  local i
+  for i in "${!SHARE_NAME[@]}"; do
+    [[ ${SHARE_NAME[i]} == "$1" ]] && { echo "$i"; return 0; }
+  done
+  return 1
 }
 
 save_conf() {
@@ -78,6 +115,10 @@ save_conf() {
     echo "# karchy VM settings; edit with: karchy vm set $1 <key> <value>"
     for key in "${CONF_KEYS[@]}"; do
       echo "$key=${CONF[$key]}"
+    done
+    local i
+    for i in "${!SHARE_NAME[@]}"; do
+      echo "folder=${SHARE_NAME[i]}|${SHARE_MODE[i]}|${SHARE_AT[i]}|${SHARE_PATH[i]}"
     done
   } >"$file.new"
   mv "$file.new" "$file"
@@ -156,13 +197,13 @@ vm_json() {
     --arg disk_bus "${CONF[disk_bus]}" --arg nic "${CONF[nic]}" --arg net "${CONF[net]}" \
     --arg uefi "${CONF[uefi]}" --arg secureboot "${CONF[secureboot]}" --arg tpm "${CONF[tpm]}" \
     --arg iso "${CONF[iso]}" --arg display "${CONF[display]}" --arg gl "${CONF[gl]}" --arg audio "${CONF[audio]}" \
-    --argjson screens "${CONF[screens]:-1}" --arg share "${CONF[share]}" --arg share_readonly "${CONF[share_readonly]}" \
+    --argjson screens "${CONF[screens]:-1}" --argjson folders "$(shares_json)" \
     --arg path "$dir" --arg run "$(run_dir "$name")" \
     '{name: $name, state: $state, pid: $pid, cpu_seconds: $cpu_seconds, mem_used: $mem_used,
       disk_size: $disk_size, disk_used: $disk_used, os: $os, ram: $ram, cpus: $cpus,
       disk_bus: $disk_bus, nic: $nic, net: $net, uefi: $uefi, secureboot: $secureboot, tpm: $tpm,
       iso: $iso, display: $display, gl: $gl, audio: $audio, screens: $screens,
-      share: $share, share_readonly: $share_readonly, path: $path, run: $run}'
+      folders: $folders, path: $path, run: $run}'
 }
 
 all_names() {
@@ -276,7 +317,7 @@ cmd_create() {
 load_conf_defaults() {
   CONF=([os]=linux [ram]=4G [cpus]=2 [disk_bus]=virtio [nic]=virtio [net]=user [uefi]=yes
     [secureboot]=no [tpm]=no [iso]="" [display]=virtio [gl]=no [audio]=spice
-    [screens]=1 [share]="" [share_readonly]=no)
+    [screens]=1)
   if [[ $1 == windows ]]; then
     CONF[os]=windows CONF[ram]=8G CONF[cpus]=4 CONF[disk_bus]=sata CONF[nic]=e1000e
     CONF[secureboot]=yes CONF[tpm]=yes CONF[display]=qxl
@@ -302,16 +343,9 @@ cmd_set() {
     net) [[ $value == user || $value == none ]] || die "net is user or none" ;;
     display) [[ $value == virtio || $value == qxl || $value == std ]] || die "display is virtio, qxl or std" ;;
     audio) [[ $value == spice || $value == pipewire || $value == none ]] || die "audio is spice, pipewire or none" ;;
-    uefi | tpm | gl | share_readonly) valid_bool "$value" || die "$key is yes or no" ;;
+    uefi | tpm | gl) valid_bool "$value" || die "$key is yes or no" ;;
     screens) [[ $value == 1 || $value == 2 ]] || die "screens is 1 or 2" ;;
-    share)
-      if [[ -n $value && $value != none ]]; then
-        [[ -d $value ]] || die "no such folder: $value"
-        value=$(readlink -f "$value")
-      else
-        value=""
-      fi
-      ;;
+    share | share_readonly) die "shared folders are set with: karchy vm share add|set|remove $name ..." ;;
     secureboot)
       valid_bool "$value" || die "secureboot is yes or no"
       [[ $value == no || ${CONF[uefi]} == yes ]] || die "Secure Boot needs uefi=yes"
@@ -444,13 +478,21 @@ cmd_run() {
     pipewire) q+=(-audiodev pipewire,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0) ;;
   esac
 
-  # A host folder the guest mounts as 9p tag "share"; a comma in the path is
-  # written twice, as QEMU's options want.
-  if [[ -n ${CONF[share]} ]]; then
-    [[ -d ${CONF[share]} ]] || die "the shared folder is missing: ${CONF[share]}"
-    share="local,path=${CONF[share]//,/,,},mount_tag=share,security_model=none"
-    [[ ${CONF[share_readonly]} == yes ]] && share+=",readonly=on"
-    q+=(-virtfs "$share")
+  # Each shared folder is a 9p device tagged with its name; a comma in the
+  # path is written twice, as QEMU's options want. The guest's files belong
+  # to the user here (security_model=none). The names, modes and mount points
+  # go to the guest as a systemd credential, which a karchy guest mounts by.
+  if ((${#SHARE_NAME[@]})); then
+    local i
+    : >"$run/folders"
+    for i in "${!SHARE_NAME[@]}"; do
+      [[ -d ${SHARE_PATH[i]} ]] || die "the shared folder '${SHARE_NAME[i]}' is missing: ${SHARE_PATH[i]} (karchy vm share remove $name ${SHARE_NAME[i]})"
+      share="local,path=${SHARE_PATH[i]//,/,,},mount_tag=${SHARE_NAME[i]},security_model=none"
+      [[ ${SHARE_MODE[i]} == ro ]] && share+=",readonly=on"
+      q+=(-virtfs "$share")
+      printf '%s\t%s\t%s\n' "${SHARE_NAME[i]}" "${SHARE_MODE[i]}" "${SHARE_AT[i]}" >>"$run/folders"
+    done
+    q+=(-fw_cfg "name=opt/io.systemd.credentials/karchy.vm.folders,file=$run/folders")
   fi
 
   if [[ ${CONF[tpm]} == yes ]]; then
@@ -467,6 +509,147 @@ cmd_run() {
 
   echo "Starting: ${q[*]}"
   exec "${q[@]}"
+}
+
+# ---- Shared folders
+
+# The shared folders as JSON, each with where it mounts in the guest
+# (mount_point: its own, else /mnt/<name>) and the command that mounts it
+# there in a Linux guest that doesn't do it itself.
+shares_json() {
+  local i args=()
+  for i in "${!SHARE_NAME[@]}"; do
+    args+=("${SHARE_NAME[i]}" "${SHARE_MODE[i]}" "${SHARE_AT[i]}" "${SHARE_PATH[i]}")
+  done
+  jq -cn '[$ARGS.positional as $a | range(0; $a | length; 4) | $a[.:. + 4]
+    | {name: .[0], path: .[3], read_only: (.[1] == "ro"), at: .[2],
+       mount_point: (if .[2] == "" then "/mnt/" + .[0] else .[2] end)}
+    | (.mount_point | if test("^[A-Za-z0-9._/@+-]+$") then . else @sh end) as $q
+    | . + {mount_command: "sudo mkdir -p \($q) && sudo mount -t 9p -o trans=virtio,version=9p2000.L\(if .read_only then ",ro" else "" end) \(.name) \($q)"}]' \
+    --args "${args[@]}"
+}
+
+check_share_name() {
+  [[ $1 =~ $SHARE_RE ]] || die "'$1' is not a valid shared folder name: use letters, digits, '.', '_' and '-' (up to 31)"
+}
+
+# A mount point in the guest: absolute, without '|' or control characters,
+# and not over the guest's own system (a karchy guest mounts it at boot, as
+# root). Prints it without doubled or trailing slashes.
+guest_path() {
+  local at
+  at=$(sed -E 's#/+#/#g; s#(.)/$#\1#' <<<"$1")
+  [[ $at =~ ^(/[^/|[:cntrl:]]+)+$ ]] || die "the mount point is a folder path in the guest, such as /mnt/projects"
+  [[ /$at/ != */../* && /$at/ != */./* ]] || die "the mount point can't contain '.' or '..'"
+  [[ $at =~ ^/(proc|sys|dev|run|usr|etc|boot|bin|sbin|lib|lib64)(/|$) || $at =~ ^/(var|home|root|tmp)$ ]] &&
+    die "$at belongs to the guest's system; choose a folder such as /mnt/<name> or one in your home"
+  echo "$at"
+}
+
+# A name for a new shared folder from its folder's name: unsafe characters
+# become '-', and a number is added when the VM already has one by that name.
+share_default_name() {
+  local base n=2 name
+  base=$(printf '%s' "${1##*/}" | tr -c 'A-Za-z0-9._-' '-' | sed -E 's/^[^A-Za-z0-9]+//' | cut -c1-28)
+  [[ -n $base ]] || base=folder
+  name=$base
+  while share_index "$name" >/dev/null; do
+    name="$base-$n"
+    n=$((n + 1))
+  done
+  echo "$name"
+}
+
+cmd_share() {
+  local action=${1:-} name=${2:-} i path share="" mode="" at="" set_at=false json=false
+  [[ -n $action && -n $name ]] || usage
+  require_vm "$name"
+  load_conf "$name"
+  shift 2
+  case $action in
+    list)
+      [[ ${1:-} == --json ]] && json=true
+      if [[ $json == true ]]; then
+        shares_json
+      elif ((${#SHARE_NAME[@]} == 0)); then
+        echo "'$name' shares no folders. Add one with: karchy vm share add $name <folder>"
+      else
+        printf '%-20s %-10s %-24s %s\n' NAME ACCESS "MOUNT POINT" FOLDER
+        shares_json | jq -r '.[] | [.name, (if .read_only then "read-only" else "read-write" end), .mount_point, .path] | @tsv' |
+          while IFS=$'\t' read -r n m a p; do
+            printf '%-20s %-10s %-24s %s\n' "$n" "$m" "$a" "$p"
+          done
+      fi
+      return
+      ;;
+    add)
+      path=${1:-}
+      [[ -n $path && $path != -* ]] || usage
+      shift
+      [[ -d $path ]] || die "no such folder: $path"
+      path=$(readlink -f "$path")
+      [[ $path != *$'\n'* ]] || die "a folder whose name has a line break can't be shared"
+      mode=rw
+      while (($#)); do
+        case $1 in
+          --name) share=${2:-}; [[ -n $share ]] || die "--name takes a name"; shift ;;
+          --read-only) mode=ro ;;
+          --at) at=$(guest_path "${2:-}"); shift ;;
+          *) die "unknown option: $1" ;;
+        esac
+        shift
+      done
+      require_stopped "$name"
+      if [[ -n $share ]]; then
+        check_share_name "$share"
+        share_index "$share" >/dev/null && die "'$name' already shares a folder called '$share'"
+      else
+        share=$(share_default_name "$path")
+      fi
+      SHARE_NAME+=("$share") SHARE_MODE+=("$mode") SHARE_AT+=("$at") SHARE_PATH+=("$path")
+      save_conf "$name"
+      echo "'$name' shares $path as '$share'$([[ $mode == ro ]] && echo ", read-only")."
+      ;;
+    set)
+      share=${1:-}
+      [[ -n $share ]] || usage
+      shift
+      i=$(share_index "$share") || die "'$name' has no shared folder called '$share' (karchy vm share list $name)"
+      (($#)) || usage
+      while (($#)); do
+        case $1 in
+          --read-only) mode=ro ;;
+          --read-write) mode=rw ;;
+          --at)
+            set_at=true
+            if [[ ${2:-} == none || -z ${2:-} ]]; then at=""; else at=$(guest_path "$2"); fi
+            shift
+            ;;
+          *) die "unknown option: $1" ;;
+        esac
+        shift
+      done
+      require_stopped "$name"
+      [[ -n $mode ]] && SHARE_MODE[i]=$mode
+      [[ $set_at == true ]] && SHARE_AT[i]=$at
+      save_conf "$name"
+      echo "'$share': $([[ ${SHARE_MODE[i]} == ro ]] && echo read-only || echo read-write), mounted at ${SHARE_AT[i]:-/mnt/$share} in a karchy guest."
+      ;;
+    remove)
+      share=${1:-}
+      [[ -n $share ]] || usage
+      i=$(share_index "$share") || die "'$name' has no shared folder called '$share' (karchy vm share list $name)"
+      require_stopped "$name"
+      SHARE_NAME=("${SHARE_NAME[@]:0:i}" "${SHARE_NAME[@]:i+1}")
+      SHARE_MODE=("${SHARE_MODE[@]:0:i}" "${SHARE_MODE[@]:i+1}")
+      SHARE_AT=("${SHARE_AT[@]:0:i}" "${SHARE_AT[@]:i+1}")
+      SHARE_PATH=("${SHARE_PATH[@]:0:i}" "${SHARE_PATH[@]:i+1}")
+      save_conf "$name"
+      echo "'$name' no longer shares '$share'."
+      ;;
+    *) usage ;;
+  esac
+  notify_shell
 }
 
 # ExecStopPost of the unit: tidy the sockets and tell the shell.
@@ -728,6 +911,7 @@ case ${1:-} in
   set) shift; cmd_set "$@" ;;
   delete) shift; cmd_delete "$@" ;;
   snapshot) shift; cmd_snapshot "$@" ;;
+  share) shift; cmd_share "$@" ;;
   log) shift; cmd_log "$@" ;;
   screenshot) shift; cmd_screenshot "$@" ;;
   choose-iso) shift; cmd_choose_iso "$@" ;;

@@ -63,7 +63,7 @@ Item {
   // The sidebar's name filter (Ctrl+F).
   property string filter: ""
   // What to do with the next path the file chooser returns: "create", "set" or
-  // "boot" for an ISO, "share" for the shared folder.
+  // "boot" for an ISO, "share" for a folder to share.
   property string isoTarget: ""
   property string createIso: ""
 
@@ -264,7 +264,7 @@ Item {
     chooserProc.running = true
   }
 
-  // The folder a Linux guest sees as 9p tag "share", by the same chooser.
+  // A folder to share with a Linux guest, by the same chooser.
   function chooseShare() {
     if (chooserProc.running) return
     root.isoTarget = "share"
@@ -273,7 +273,7 @@ Item {
   }
 
   function isoChosen(path) {
-    if (root.isoTarget === "share") root.setKey("share", path)
+    if (root.isoTarget === "share" && root.current) root.run(["share", "add", root.selected, path], "Adding folder", null, true)
     else if (root.isoTarget === "create") root.createIso = path
     else if (root.isoTarget === "set") root.setKey("iso", path)
     else if (root.isoTarget === "boot" && root.current) root.run(["start", root.selected, "--iso", path], "Starting " + root.selected, null, true)
@@ -821,6 +821,10 @@ Item {
       readonly property bool running: root.currentRunning
       readonly property bool editable: !running && root.busy === ""
       readonly property string role: Model.statusRole(vm)
+      // The list is read every two seconds; the rows are rebuilt only when
+      // the folders change, so a mount point being typed stays put.
+      readonly property string foldersJson: JSON.stringify(vm.folders || [])
+      readonly property var folders: JSON.parse(foldersJson)
 
       // Name, state, and the one thing to do with it now.
       PageHeader {
@@ -955,17 +959,6 @@ Item {
             onClear: root.setKey("iso", "")
           }
 
-          // Linux guests mount it over 9p; Windows has no driver for that.
-          FormLabel { text: "Shared folder"; visible: detail.vm.os === "linux" }
-          IsoPicker {
-            visible: detail.vm.os === "linux"
-            path: detail.vm.share || ""
-            clearText: "Stop sharing"
-            clearTip: ""
-            onBrowse: root.chooseShare()
-            onClear: root.setKey("share", "none")
-          }
-
           FormLabel { text: "Graphics" }
           ButtonGroup {
             options: [{ value: "virtio", label: "Virtio" }, { value: "qxl", label: "QXL" }, { value: "std", label: "Standard VGA" }]
@@ -1035,19 +1028,109 @@ Item {
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
-            visible: detail.vm.os === "linux" && (detail.vm.share || "") !== ""
-            label: "Read-only share"
-            info: "The guest can read the shared folder but not change it. In the guest: mount -t 9p -o trans=virtio share /mnt"
-            checked: detail.vm.share_readonly === "yes"
-            onToggled: root.setKey("share_readonly", checked ? "no" : "yes")
-          }
-          SettingRow {
-            // This page's label column (FormLabel).
-            labelWidth: Style.size(140)
             label: "TPM 2.0"
             info: "A software TPM (swtpm), as Windows 11 needs."
             checked: detail.vm.tpm === "yes"
             onToggled: root.setKey("tpm", checked ? "no" : "yes")
+          }
+        }
+      }
+
+      // The host folders a Linux guest gets over 9p; Windows has no driver
+      // for them, so a Windows VM has no such section.
+      Section {
+        visible: detail.vm.os === "linux"
+        title: "Shared folders"
+        subtitle: detail.running ? "Shut down to change these."
+          : detail.folders.length === 0 ? "None" : ""
+        info: "A karchy guest mounts each folder when it starts, at its mount point or at /mnt/<name>. In another Linux guest, copy its mount command."
+        trailing: Button {
+          focusable: true
+          text: "Add folder…"
+          iconText: Icons.glyph("ui.add")
+          bordered: true
+          busy: root.busy === "Adding folder" || root.isoTarget === "share"
+          enabled: detail.editable || busy
+          onClicked: root.chooseShare()
+        }
+
+        Repeater {
+          model: detail.folders
+          // Its name and folder, where the guest mounts it, its access, then
+          // copy and remove; on a narrow page the mount point and access go
+          // on a line of their own.
+          delegate: GridLayout {
+            id: folderRow
+            required property var modelData
+            Layout.fillWidth: true
+            columns: root.wide ? 4 : 3
+            columnSpacing: Style.spacing.lg
+            rowSpacing: Style.spacing.md
+
+            ItemRow {
+              Layout.row: 0
+              Layout.column: 0
+              name: folderRow.modelData.name
+              detail: root.homePath(folderRow.modelData.path)
+              leading: Text {
+                text: Icons.glyph("files.folder")
+                color: Commons.Color.textSecondary
+                font.family: Icons.family
+                font.pixelSize: Style.font.icon
+              }
+            }
+            RowLayout {
+              Layout.row: root.wide ? 0 : 1
+              Layout.column: root.wide ? 1 : 0
+              Layout.columnSpan: root.wide ? 1 : 3
+              spacing: Style.spacing.lg
+              enabled: detail.editable
+              TextField {
+                Layout.preferredWidth: Style.size(180)
+                Layout.fillWidth: !root.wide
+                placeholderText: "/mnt/" + folderRow.modelData.name
+                text: folderRow.modelData.at
+                Accessible.name: "Mount point of " + folderRow.modelData.name
+                onEditingFinished: {
+                  var at = text.trim()
+                  if (at === folderRow.modelData.at) return
+                  root.run(["share", "set", detail.vm.name, folderRow.modelData.name, "--at", at === "" ? "none" : at],
+                    "Saving folder " + folderRow.modelData.name, null, true)
+                }
+              }
+              Dropdown {
+                Layout.preferredWidth: Style.size(140)
+                showLabel: false
+                label: "Access"
+                accessibleName: "Access to " + folderRow.modelData.name
+                value: folderRow.modelData.read_only ? "ro" : "rw"
+                options: [{ value: "rw", label: "Read/write" }, { value: "ro", label: "Read-only" }]
+                busy: root.busy === "Saving access " + folderRow.modelData.name
+                onChanged: function(value) {
+                  root.run(["share", "set", detail.vm.name, folderRow.modelData.name, value === "ro" ? "--read-only" : "--read-write"],
+                    "Saving access " + folderRow.modelData.name, null, true)
+                }
+              }
+            }
+            PanelActionButton {
+              Layout.row: 0
+              Layout.column: root.wide ? 2 : 1
+              focusable: true
+              iconText: Icons.glyph("copy")
+              tooltipText: "Copy mount command"
+              onClicked: Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "copy", folderRow.modelData.mount_command])
+            }
+            PanelActionButton {
+              Layout.row: 0
+              Layout.column: root.wide ? 3 : 2
+              focusable: true
+              iconText: Icons.glyph("ui.delete")
+              tooltipText: "Stop sharing"
+              hoverColor: Commons.Color.status.error
+              busy: root.busy === "Removing folder " + folderRow.modelData.name
+              enabled: detail.editable || busy
+              onClicked: root.run(["share", "remove", detail.vm.name, folderRow.modelData.name], "Removing folder " + folderRow.modelData.name, null, true)
+            }
           }
         }
       }
@@ -1169,6 +1252,12 @@ Item {
 
       Item { Layout.preferredHeight: Style.spacing.lg }
     }
+  }
+
+  // A folder in the home as ~/…
+  function homePath(path) {
+    var p = String(path || "")
+    return p === root.home ? "~" : p.indexOf(root.home + "/") === 0 ? "~" + p.slice(root.home.length) : p
   }
 
   // Memory choices, keeping a custom value from vm.conf in the list.

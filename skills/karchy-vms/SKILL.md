@@ -88,8 +88,6 @@ karchy vm set <name> <key> <value>
 | `iso` | a file path, or `none` to detach |
 | `display` | `virtio`, `qxl`, `std` |
 | `screens` | `1`, `2` (with `display=virtio`) |
-| `share` | a host folder, or `none` |
-| `share_readonly` | `yes`, `no` |
 | `audio` | `spice`, `pipewire`, `none` |
 | `disk_size` | a size such as `128G` |
 
@@ -98,9 +96,27 @@ karchy vm set <name> <key> <value>
 - `secureboot=yes` needs `uefi=yes`. Setting `uefi=no` turns Secure Boot off.
 - `net=user` is QEMU's user-mode network: the guest reaches out, and nothing on the host or the local network reaches the guest. `karchy vm` has no port forwarding or bridge setting. Say so instead of inventing one.
 - `gl=yes` applies to `display=virtio` only. The guest's 3D runs on the host's GPU (virgl), and QEMU reads each frame back for the viewer and for `screenshot`. It needs a render node in `/dev/dri`.
-- `share` gives a Linux guest one host folder over 9p, tag `share`: `mount -t 9p -o trans=virtio,version=9p2000.L share /mnt` in the guest. Files the guest writes there belong to the user on the host. `share_readonly=yes` keeps the guest from changing anything in it. Windows has no 9p driver, so the window offers the share for Linux guests only.
 - `screens=2` gives the guest a second display output; `open` shows each in its own spicy window.
 - Changing `disk_bus` or `uefi` on an installed guest can stop it from booting. Take a snapshot first.
+
+## Shared folders
+
+A VM shares no host folder until one is added. A Linux guest gets each shared folder over 9p.
+
+```bash
+karchy vm share add <name> <folder> [--name <share>] [--read-only] [--at <guest path>]
+karchy vm share set <name> <share> [--read-only|--read-write] [--at <guest path>|none]
+karchy vm share remove <name> <share>
+karchy vm share list <name> [--json]
+```
+
+- The share's name is its 9p mount tag: letters, digits, `.`, `_` and `-`, up to 31, unique in the VM. Without `--name` it is the folder's own name made safe, with `-2` added when taken.
+- `--at` is where a karchy guest mounts it, an absolute path such as `/mnt/projects` or `/home/<person>/Projects`; without it, `/mnt/<share>`. Paths under the guest's system folders (`/usr`, `/etc`, `/boot` and the like) are refused.
+- A karchy guest mounts every shared folder at boot by itself (see karchy as a guest). Any other Linux guest mounts each by hand: `share list --json` gives each folder's `mount_command`, for example `sudo mkdir -p /mnt/docs && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro docs /mnt/docs`.
+- Files the guest writes there belong to the user on the host. `--read-only` keeps the guest from changing anything in it.
+- `add`, `set` and `remove` need the VM stopped.
+- In `vm.conf` each one is a line `folder=<share>|<rw|ro>|<guest path or empty>|<host folder>`. A VM made before several folders existed may still have `share=` and `share_readonly=`: it reads as the share `share`, and the next change writes the new line.
+- Windows has no 9p driver, so the window offers shared folders for Linux guests only.
 
 ## Snapshots
 
@@ -121,7 +137,7 @@ karchy vm create win11 --os windows --iso ~/Downloads/Win11.iso
 
 - The Secure Boot firmware starts in Setup Mode, with no keys enrolled. karchy enrolls none.
 - The TPM is `swtpm`, started with the VM. Its state in `tpm/` belongs to that Windows install. Do not delete it or copy it between VMs.
-- Windows guests get what this list says. Do not offer shared folders or automatic guest drivers: karchy sets up neither.
+- Windows guests get what this list says. Do not offer shared folders or automatic guest drivers: Windows has no 9p driver, and karchy adds no guest drivers.
 
 ## When a VM misbehaves
 
@@ -142,7 +158,7 @@ karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, 
 
 ## Panel and window
 
-The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen. The window (`karchy vm manage`) has creation, settings (with the shared folder for Linux guests and the number of screens), snapshots, force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command.
+The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen. The window (`karchy vm manage`) has creation, settings (with the number of screens), shared folders for Linux guests (Add folder…, each with its mount point, Read/write or Read-only, its mount command to copy, and Stop sharing), snapshots, force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command.
 
 ## karchy as a guest
 

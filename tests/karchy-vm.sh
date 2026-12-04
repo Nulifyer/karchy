@@ -1,8 +1,10 @@
 #!/bin/bash
 # karchy-vm's settings and the QEMU command line it builds from them, with a
-# stand-in QEMU that prints its arguments: the shared folder (9p tag
-# "share", read-only or not), one or two screens, 3D through egl-headless,
-# and the units and sockets of VMs in another folder (KARCHY_VM_ROOT).
+# stand-in QEMU that prints its arguments: shared folders (one 9p tag each,
+# read-only or not, their names and mount points, the credential that tells a
+# karchy guest where to mount them, the single share of before and its
+# migration), one or two screens, 3D through egl-headless, and the units and
+# sockets of VMs in another folder (KARCHY_VM_ROOT).
 # Usage: tests/karchy-vm.sh [repo root]
 # shellcheck disable=SC2001 # the indent of a printed block
 set -uo pipefail
@@ -14,7 +16,7 @@ check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failure
 has() { if grep -qxF -- "$2" <<<"$3"; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: $1: no line [$2] in:"; sed 's/^/    /' <<<"$3"; fi; }
 hasnt() { if ! grep -qF -- "$2" <<<"$3"; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: $1: [$2] is there"; fi; }
 
-mkdir -p "$tmp/bin" "$tmp/home" "$tmp/run" "$tmp/shared,folder"
+mkdir -p "$tmp/bin" "$tmp/home" "$tmp/run" "$tmp/shared,folder" "$tmp/Docs" "$tmp/b/Docs" "$tmp/.hidden" "$tmp/My Stuff"
 # Stand-ins: QEMU prints one argument per line; qemu-img makes the file.
 cat >"$tmp/bin/qemu-system-x86_64" <<'EOF'
 #!/bin/bash
@@ -33,27 +35,95 @@ vm() { "$root/bin/karchy-vm" "$@"; }
 unset KARCHY_VM_ROOT
 vm create box --disk 8G >/dev/null
 json=$(vm status box --json)
-check "defaults" "$(jq -r '[.screens, .share, .share_readonly] | @tsv' <<<"$json")" $'1\t\tno'
+check "defaults" "$(jq -c '[.screens, .folders]' <<<"$json")" '[1,[]]'
 check "sockets folder in ~/VMs" "$(jq -r .run <<<"$json")" "$tmp/run/karchy-vm/box"
 
 out=$(vm __run box)
 has "one screen" "virtio-vga,id=video0,max_outputs=1" "$out"
 has "no window" "none" "$out"
 hasnt "no share without one" "-virtfs" "$out"
+hasnt "no credential without one" "-fw_cfg" "$out"
 
-check "share must exist" "$(vm set box share "$tmp/nowhere" 2>&1)" "karchy-vm: no such folder: $tmp/nowhere"
-vm set box share "$tmp/shared,folder" >/dev/null
+# ---- shared folders
+conf=$tmp/home/VMs/box/vm.conf
+check "share must exist" "$(vm share add box "$tmp/nowhere" 2>&1)" "karchy-vm: no such folder: $tmp/nowhere"
+check "add names it after the folder" "$(vm share add box "$tmp/shared,folder")" "'box' shares $tmp/shared,folder as 'shared-folder'."
+vm share add box "$tmp/Docs" --name docs --read-only --at /home/u/Docs/ >/dev/null
+vm share add box "$tmp/Docs" >/dev/null
+vm share add box "$tmp/b/Docs" >/dev/null
+vm share add box "$tmp/.hidden" >/dev/null
+vm share add box "$tmp/My Stuff" --at "/home/u/My Stuff" >/dev/null
+check "names: unique, safe, from the folder" "$(vm share list box --json | jq -r '[.[].name] | join(" ")')" "shared-folder docs Docs Docs-2 hidden My-Stuff"
+check "the file's lines" "$(grep '^folder=' "$conf" | head -n 2)" "folder=shared-folder|rw||$tmp/shared,folder"$'\n'"folder=docs|ro|/home/u/Docs|$tmp/Docs"
+check "no old keys written" "$(grep -c '^share' "$conf")" "0"
+
+check "name taken" "$(vm share add box "$tmp/Docs" --name docs 2>&1)" "karchy-vm: 'box' already shares a folder called 'docs'"
+check "name with a space" "$(vm share add box "$tmp/Docs" --name 'my docs' 2>&1)" "karchy-vm: 'my docs' is not a valid shared folder name: use letters, digits, '.', '_' and '-' (up to 31)"
+check "name of 32" "$(vm share add box "$tmp/Docs" --name "$(printf 'a%.0s' {1..32})" 2>&1 | cut -c1-30)" "karchy-vm: 'aaaaaaaaaaaaaaaaaa"
+vm share add box "$tmp/Docs" --name "$(printf 'a%.0s' {1..31})" >/dev/null
+check "name of 31" "$(vm share list box --json | jq -r '.[-1].name | length')" "31"
+vm share remove box "$(printf 'a%.0s' {1..31})" >/dev/null
+check "relative mount point" "$(vm share add box "$tmp/Docs" --at docs 2>&1)" "karchy-vm: the mount point is a folder path in the guest, such as /mnt/projects"
+check "mount point over the system" "$(vm share add box "$tmp/Docs" --at /usr/local/x 2>&1)" "karchy-vm: /usr/local/x belongs to the guest's system; choose a folder such as /mnt/<name> or one in your home"
+check "mount point over all homes" "$(vm share add box "$tmp/Docs" --at /home 2>&1 | cut -c1-24)" "karchy-vm: /home belongs"
+check "mount point with .." "$(vm share add box "$tmp/Docs" --at /mnt/../etc 2>&1)" "karchy-vm: the mount point can't contain '.' or '..'"
+check "mount point with |" "$(vm share add box "$tmp/Docs" --at '/mnt/a|b' 2>&1)" "karchy-vm: the mount point is a folder path in the guest, such as /mnt/projects"
+check "the old set key points to share" "$(vm set box share "$tmp/Docs" 2>&1)" "karchy-vm: shared folders are set with: karchy vm share add|set|remove box ..."
+
+json=$(vm status box --json)
+check "status: a folder" "$(jq -c '.folders[1] | [.name, .path, .read_only, .at, .mount_point]' <<<"$json")" "[\"docs\",\"$tmp/Docs\",true,\"/home/u/Docs\",\"/home/u/Docs\"]"
+check "status: mounted at /mnt/<name> by default" "$(jq -r '.folders[0].mount_point' <<<"$json")" "/mnt/shared-folder"
+check "mount command" "$(jq -r '.folders[1].mount_command' <<<"$json")" "sudo mkdir -p /home/u/Docs && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro docs /home/u/Docs"
+check "mount command, quoted" "$(jq -r '.folders[5].mount_command' <<<"$json")" "sudo mkdir -p '/home/u/My Stuff' && sudo mount -t 9p -o trans=virtio,version=9p2000.L My-Stuff '/home/u/My Stuff'"
+
 vm set box screens 2 >/dev/null
 check "screens 1 or 2" "$(vm set box screens 3 2>&1)" "karchy-vm: screens is 1 or 2"
 out=$(vm __run box)
 has "two screens" "virtio-vga,id=video0,max_outputs=2" "$out"
-has "read-write share, comma doubled" "local,path=$tmp/shared,,folder,mount_tag=share,security_model=none" "$out"
-vm set box share_readonly yes >/dev/null
+has "read-write share, comma doubled" "local,path=$tmp/shared,,folder,mount_tag=shared-folder,security_model=none" "$out"
+has "read-only share" "local,path=$tmp/Docs,mount_tag=docs,security_model=none,readonly=on" "$out"
+check "one 9p device each" "$(grep -c '^-virtfs$' <<<"$out")" "6"
+has "the credential" "name=opt/io.systemd.credentials/karchy.vm.folders,file=$tmp/run/karchy-vm/box/folders" "$out"
+check "the credential's lines" "$(sed -n 1,2p "$tmp/run/karchy-vm/box/folders")" $'shared-folder\trw\t\ndocs\tro\t/home/u/Docs'
+check "a mount point with a space" "$(sed -n 6p "$tmp/run/karchy-vm/box/folders")" $'My-Stuff\trw\t/home/u/My Stuff'
+
+vm share set box docs --read-write --at none >/dev/null
+check "set: read-write, default place" "$(vm share list box --json | jq -c '.[1] | [.read_only, .at, .mount_point]')" '[false,"","/mnt/docs"]'
+vm share set box docs --read-only >/dev/null
+check "set: mode only" "$(vm share list box --json | jq -c '.[1] | [.read_only, .at]')" '[true,""]'
+check "set: unknown" "$(vm share set box nope --read-only 2>&1)" "karchy-vm: 'box' has no shared folder called 'nope' (karchy vm share list box)"
+vm share remove box shared-folder >/dev/null
+check "remove keeps the order" "$(vm share list box --json | jq -r '[.[].name] | join(" ")')" "docs Docs Docs-2 hidden My-Stuff"
+for n in docs Docs Docs-2 hidden My-Stuff; do vm share remove box "$n" >/dev/null; done
 out=$(vm __run box)
-has "read-only share" "local,path=$tmp/shared,,folder,mount_tag=share,security_model=none,readonly=on" "$out"
-check "status shows the share" "$(vm status box --json | jq -r '[.share, .share_readonly, .screens] | @tsv')" "$tmp/shared,folder"$'\tyes\t2'
-vm set box share none >/dev/null
-hasnt "share removed" "-virtfs" "$(vm __run box)"
+hasnt "all removed" "-virtfs" "$out"
+hasnt "no credential left" "-fw_cfg" "$out"
+
+# The single share of before reads as the folder "share", its old tag; the
+# next save writes it in the new form.
+printf '%s\n' "share=$tmp/Docs" share_readonly=yes >>"$conf"
+check "old share read" "$(vm share list box --json | jq -c '.[] | [.name, .path, .read_only]')" "[\"share\",\"$tmp/Docs\",true]"
+has "old share's tag" "local,path=$tmp/Docs,mount_tag=share,security_model=none,readonly=on" "$(vm __run box)"
+vm set box cpus 1 >/dev/null
+check "old share rewritten" "$(grep -E '^(share|folder)' "$conf")" "folder=share|ro||$tmp/Docs"
+vm share remove box share >/dev/null
+
+# The migration turns the old lines into the new one, once.
+migration=$(ls "$root"/migrations/user/*-vm-shared-folders.sh)
+printf '%s\n' "share=$tmp/Docs" share_readonly=no >>"$conf"
+cp "$conf" "$tmp/old.conf"
+mkdir -p "$tmp/home/VMs/empty"
+printf '%s\n' os=linux share= share_readonly=no >"$tmp/home/VMs/empty/vm.conf"
+bash -e "$migration"
+check "migrated" "$(grep -E '^(share|folder)' "$conf")" "folder=share|rw||$tmp/Docs"
+check "migrated: rest kept" "$(grep -vE '^(share|folder)' "$conf")" "$(grep -vE '^(share|folder)' "$tmp/old.conf")"
+check "migrated: no share" "$(cat "$tmp/home/VMs/empty/vm.conf")" "os=linux"
+cp "$conf" "$tmp/once.conf"
+bash -e "$migration"
+check "migration is idempotent" "$(cmp -s "$conf" "$tmp/once.conf" && echo same)" "same"
+check "migrated share read" "$(vm share list box --json | jq -r '.[].name')" "share"
+rm -rf "$tmp/home/VMs/empty"
+vm share remove box share >/dev/null
 
 if compgen -G '/dev/dri/renderD*' >/dev/null; then
   vm set box gl yes >/dev/null

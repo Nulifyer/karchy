@@ -66,8 +66,9 @@
 # the guest. KARCHY_VM_ISO=<file> makes `run --iso` boot that ISO (a karchy ISO
 # from packaging/iso/build) instead of the fetched Arch ISO.
 #
-# The checkout (or $KARCHY_VM_SHARE) is karchy vm's shared folder, read-only,
-# 9p tag "share":
+# The checkout (or $KARCHY_VM_SHARE) is the VM's shared folder "share",
+# read-only. An installed karchy guest mounts it at /mnt/karchy itself (D-334);
+# in the live ISO:
 #   mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy
 # Guests use QEMU's user network, where 10.0.2.2 is the host's loopback, so
 # `repo` needs no firewall change.
@@ -450,8 +451,18 @@ cmd_new() {
   fi
   mkdir -p "$VM_ROOT"
   kvm create "$VM_NAME" --disk "$size" --ram "${KARCHY_VM_MEMORY:-4}G" --cpus "${KARCHY_VM_CPUS:-4}" "${opts[@]}"
-  kvm set "$VM_NAME" share "$SHARE_ROOT" >/dev/null
-  kvm set "$VM_NAME" share_readonly yes >/dev/null
+  share_checkout
+}
+
+# The checkout as the shared folder "share", read-only, which a karchy guest
+# mounts at /mnt/karchy (dev mode reads it there).
+share_checkout() {
+  local want have
+  want=$(realpath "$SHARE_ROOT")
+  have=$(kvm share list "$VM_NAME" --json | jq -c '.[] | select(.name == "share") | [.path, .read_only, .at]')
+  [[ $have == "$(jq -cn --arg p "$want" '[$p, true, "/mnt/karchy"]')" ]] && return 0
+  [[ -z $have ]] || kvm share remove "$VM_NAME" share >/dev/null
+  kvm share add "$VM_NAME" "$want" --name share --read-only --at /mnt/karchy >/dev/null
 }
 
 # Whether this machine can give the guest 3D: a render node to draw on.
@@ -515,8 +526,7 @@ cmd_run() {
     fi
   fi
 
-  set_if share "$(realpath "$SHARE_ROOT")"
-  set_if share_readonly yes
+  share_checkout
   set_if gl "$gl"
   set_if screens "$outputs"
   [[ -z ${KARCHY_VM_MEMORY:-} ]] || set_if ram "${KARCHY_VM_MEMORY}G"
