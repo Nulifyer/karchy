@@ -169,5 +169,19 @@ check "notice: building" "$(notice building 2)" "Window titlebars are off|They'r
 check "notice: unsupported" "$(notice unsupported 3)" "Window titlebars are off|They work with Hyprland 0.57, and Hyprland 0.57.3 is installed.|"
 check "notice: built for another" "$(notice ok 4)" "Window titlebars are off|They were built for another build of Hyprland. Reinstalling karchy-hyprland-titlebars builds them for this one.|"
 
+# karchy.patch's drag snap (D-312): the options workspace-modes.lua sets are
+# the ones the patch registers, the handler it names is snap.lua's, and the
+# new source is in the build.
+patch=$pkg/karchy.patch
+modes=$root/default/hypr/workspace-modes.lua
+for option in $(grep -o '^ *snap_[a-z_]*\(handler\|color\|size\) =' "$modes" | tr -d ' =' | sort -u); do
+  check "patch registers $option" "$(grep -c "^+.*\"plugin:hyprbars:$option\"" "$patch")" "1"
+done
+handler=$(sed -n 's/^ *snap_handler = "\(.*\)",$/\1/p' "$modes")
+check "handler is o.drag_snap" "$handler" "o.drag_snap"
+check "snap.lua defines it" "$(grep -c "^function ${handler//./\\.}(" "$root/default/hypr/snap.lua")" "1"
+check "karchySnap.cpp is built" "$(grep -c '^+set(SRC .*karchySnap\.cpp' "$patch")" "1"
+check "performSnap's signature is checked" "$(grep -c '^+.*static_assert.*performSnap' "$patch")" "1"
+
 echo "titlebars-build: $pass passed, $failures failed"
 ((failures == 0))

@@ -29,8 +29,12 @@
 -- remembered, so a window dragged or resized by hand is simply no longer on
 -- one. What is remembered is the place and size from before the snap, in a
 -- tag on the window: it goes with the window, and survives a config reload.
--- Hyprland tells the config nothing about a drag, so a window dragged off its
--- half keeps the half's size until Super+Down gives the earlier size back.
+-- A window dragged by its title bar or with Super gets that size back as
+-- the drag starts, and a window dropped with the pointer at a screen edge or
+-- corner goes on that half or quarter, or is maximized at the top (D-312).
+-- The titlebar plugin follows the drag, draws where the window will go and
+-- asks o.drag_snap, below, for the box and the snap, so the zones are worked
+-- out here only.
 --
 -- The bar docks while a window on its monitor is maximized and floats again
 -- afterwards, which moves the top of the usable area by the bar's margin. A
@@ -397,6 +401,164 @@ function o.move_to_monitor(direction)
 
   o.bind_expressions[action] = string.format("o.move_to_monitor(%q)", direction)
   return action
+end
+
+-- The drag of a floating window, for the titlebar plugin (D-312). It names
+-- the zone under the pointer ("max", "l", "r", "lt", "lb", "rt", "rb") and
+-- the monitor; this answers with what to do:
+--   start    the drag has begun: a window on a half or a quarter, or still
+--            of its size, gets the size it had before the snap, where it is
+--            (the plugin then puts it back under the pointer). Returns
+--            "restored" when it did. The place and size it had before the
+--            snap, or else the ones it has as the drag begins, are what a
+--            drop remembers, as on Windows: Super+Down gives them back.
+--   preview  where the window would go, as "x y w h" of its frame (the
+--            titlebar and the border with it), or nothing where it would not
+--            be snapped: a dialog, a monitor whose workspace tiles.
+--   drop     the window was let go there: snapped, or maximized.
+local function frame(window, box)
+  local border = tonumber(hl.get_config("general.border_size")) or 0
+  local titlebar = workspace_modes.titlebar_height(window)
+  return string.format("%d %d %d %d", box.x - border, box.y - titlebar - border, box.w + 2 * border, box.h + titlebar + 2 * border)
+end
+
+local function monitor_named(name)
+  local monitor = name and name ~= "" and hl.get_monitor(name)
+  return monitor or nil
+end
+
+-- The workspace on screen on the monitor, and whether it floats.
+local function floats_there(monitor)
+  local workspace = monitor and monitor.active_workspace
+  return workspace ~= nil and workspace_modes.floating_workspace(workspace.id)
+end
+
+-- Where each window being dragged was, by address, from its start to its
+-- drop.
+local drag_from = {}
+
+local function drag_start(window)
+  drag_from[window.address] = nil
+  if not snappable(window) or (window.fullscreen or 0) ~= 0 then
+    return nil
+  end
+
+  local box = before(window)
+  local snapped_size = box ~= nil and (zone_of(window) ~= nil or zone_sized(window))
+  drag_from[window.address] = snapped_size and box
+    or { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y }
+  if not box then
+    return nil
+  end
+
+  forget(window)
+  if not snapped_size then
+    return nil
+  end
+
+  hl.dispatch(hl.dsp.window.resize({ x = box.w, y = box.h, relative = false, window = window }))
+  return "restored"
+end
+
+local function drag_preview(window, zone, monitor)
+  if not (snappable(window) and floats_there(monitor)) then
+    return nil
+  end
+
+  if zone == "max" then
+    local area = workspace_modes.work_area(monitor)
+    if not area then
+      return nil
+    end
+    -- Hyprland maximizes a floating window inside float_gaps, or gaps_out
+    -- when a side of it is below 0.
+    local outer = sides("general.float_gaps")
+    if outer.left < 0 or outer.right < 0 or outer.top < 0 or outer.bottom < 0 then
+      outer = sides("general.gaps_out")
+    end
+    return string.format("%d %d %d %d", area.x + outer.left, area.y + outer.top,
+      area.w - outer.left - outer.right, area.h - outer.top - outer.bottom)
+  end
+
+  local box = zone_box(monitor, zone, window)
+  return box and frame(window, box) or nil
+end
+
+local function drag_drop(window, zone, monitor)
+  if not (snappable(window) and floats_there(monitor)) then
+    return nil
+  end
+
+  local selector = "address:" .. window.address
+  local from = drag_from[window.address]
+  drag_from[window.address] = nil
+  if window.monitor and window.monitor.name ~= monitor.name then
+    -- The place from before goes along, from the monitor's corner.
+    local x, y = corner(window)
+    if from then
+      from = { x = from.x - x + monitor.x, y = from.y - y + monitor.y, w = from.w, h = from.h }
+    end
+    hl.dispatch(hl.dsp.window.move({ monitor = monitor.name, window = selector }))
+    window = hl.get_window(selector)
+    if not (window and snappable(window)) then
+      return nil
+    end
+  end
+
+  if zone == "max" then
+    -- Hyprland gives a maximized window back the box it had as it was
+    -- maximized: the one from before the drag. The drop comes while Hyprland
+    -- is still ending the drag, which sets the box again, so this waits for
+    -- it to finish.
+    hl.timer(function()
+      local dropped = hl.get_window(selector)
+      if not (dropped and dropped.mapped) then
+        return
+      end
+      if from then
+        put(dropped, from)
+      end
+      hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "set", window = selector }))
+    end, { timeout = 1, type = "oneshot" })
+    return "snapped"
+  end
+
+  if not from then
+    snap_to(window, zone)
+    return "snapped"
+  end
+
+  local box = zone_box(window.monitor, zone, window)
+  if not box then
+    return nil
+  end
+  remember(window, from)
+  put(window, box)
+  return "snapped"
+end
+
+local DRAG_ZONES = { max = true, l = true, r = true, lt = true, lb = true, rt = true, rb = true }
+
+function o.drag_snap(verb, address, zone, monitor_name)
+  local window = hl.get_window("address:" .. tostring(address))
+  if not (window and window.mapped) then
+    return nil
+  end
+
+  if verb == "start" then
+    return drag_start(window)
+  end
+
+  local monitor = monitor_named(monitor_name)
+  if not (monitor and DRAG_ZONES[zone]) then
+    return nil
+  end
+  if verb == "preview" then
+    return drag_preview(window, zone, monitor)
+  elseif verb == "drop" then
+    return drag_drop(window, zone, monitor)
+  end
+  return nil
 end
 
 local function minimize(window)

@@ -1,5 +1,5 @@
 diff --git a/CMakeLists.txt b/CMakeLists.txt
-index b47ec76..91dbebb 100644
+index b47ec76..aab06cb 100644
 --- a/CMakeLists.txt
 +++ b/CMakeLists.txt
 @@ -8,7 +8,7 @@ project(omarchy-hyprland-titlebars
@@ -7,23 +7,24 @@ index b47ec76..91dbebb 100644
  set(CMAKE_CXX_STANDARD 23)
  
 -set(SRC main.cpp barDeco.cpp BarPassElement.cpp appName.cpp decorationMode.cpp)
-+set(SRC main.cpp barDeco.cpp BarPassElement.cpp appName.cpp decorationMode.cpp clientDecoration.cpp)
++set(SRC main.cpp barDeco.cpp BarPassElement.cpp appName.cpp decorationMode.cpp clientDecoration.cpp karchySnap.cpp)
  
  # Built as titlebars.so (no lib prefix). Omarchy loads it from the fixed path
  # /usr/lib/omarchy-hyprland-titlebars/titlebars.so. The Hyprland-facing plugin
 diff --git a/barDeco.cpp b/barDeco.cpp
-index 27ecb4f..1f6f165 100644
+index 27ecb4f..299fe43 100644
 --- a/barDeco.cpp
 +++ b/barDeco.cpp
-@@ -1,6 +1,7 @@
+@@ -1,6 +1,8 @@
  #include "barDeco.hpp"
  
  #include <hyprland/src/Compositor.hpp>
 +#include "clientDecoration.hpp"
++#include "karchySnap.hpp"
  #include <hyprland/src/desktop/state/FocusState.hpp>
  #include <hyprland/src/desktop/state/WindowState.hpp>
  #include <hyprland/src/desktop/state/LayerState.hpp>
-@@ -71,6 +72,56 @@ COmarchyFloatingHyprBar::COmarchyFloatingHyprBar(PHLWINDOW pWindow) : IHyprWindo
+@@ -71,6 +73,56 @@ COmarchyFloatingHyprBar::COmarchyFloatingHyprBar(PHLWINDOW pWindow) : IHyprWindo
    Animation::mgr()->createAnimation(configColor(g_pOmarchyFloatingGlobalState->config.barColor->value()), m_cRealBarColor,
                                      Config::animationTree()->getAnimationPropertyConfig("border"), pWindow, AVARDAMAGE_NONE);
    m_cRealBarColor->setUpdateCallback([&](auto) { damageEntire(); });
@@ -80,7 +81,7 @@ index 27ecb4f..1f6f165 100644
  }
  
  COmarchyFloatingHyprBar::~COmarchyFloatingHyprBar() {
-@@ -553,7 +604,7 @@ SP<Render::ITexture> COmarchyFloatingHyprBar::iconTexture(const float scale) {
+@@ -553,7 +605,7 @@ SP<Render::ITexture> COmarchyFloatingHyprBar::iconTexture(const float scale) {
  // baseline or a stroke. Drawn, they all sit in one frame with one stroke, laid
  // out in whole physical pixels: a tenth of the button for the stroke, half of
  // it for the frame.
@@ -89,7 +90,7 @@ index 27ecb4f..1f6f165 100644
    const bool MINIMIZE = shape == "minimize", MAXIMIZE = shape == "maximize", TILE = shape == "tile", CLOSE = shape == "close";
    if (!MINIMIZE && !MAXIMIZE && !TILE && !CLOSE)
      return nullptr;
-@@ -586,6 +637,17 @@ static SP<Render::ITexture> drawButtonShape(const std::string &shape, const CHyp
+@@ -586,6 +638,17 @@ static SP<Render::ITexture> drawButtonShape(const std::string &shape, const CHyp
      cairo_move_to(CAIRO, TO, FROM);
      cairo_line_to(CAIRO, FROM, TO);
      cairo_stroke(CAIRO);
@@ -107,7 +108,7 @@ index 27ecb4f..1f6f165 100644
    } else {
      cairo_rectangle(CAIRO, ORIGIN + STROKE / 2.0, ORIGIN + STROKE / 2.0, frame - STROKE, frame - STROKE);
      cairo_stroke(CAIRO);
-@@ -704,12 +766,13 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
+@@ -704,12 +767,13 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
      bool hovering = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
      noScaleOffset += BARBUTTONPADDING + button.size;
  
@@ -123,7 +124,19 @@ index 27ecb4f..1f6f165 100644
        if (!iconTex && !button.icon.empty())
          iconTex = g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.62 * scale), false, "sans", scaledButtonSize);
      }
-@@ -1020,12 +1083,31 @@ void COmarchyFloatingHyprBar::updateRules() {
+@@ -737,6 +801,11 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
+ }
+ 
+ void COmarchyFloatingHyprBar::draw(Render::CRenderContext &ctx, PHLMONITOR pMonitor, const float &a, const Render::SWindowRenderPresentation &presentation) {
++  // karchy: where a dragged window will snap, under it, also for a window
++  // with its own title bar (D-312).
++  if (validMapped(m_pWindow))
++    KarchySnap::addPreview(ctx, m_pWindow.lock(), pMonitor);
++
+   const auto ENABLED = g_pOmarchyFloatingGlobalState->config.enabled->value();
+ 
+   if (m_bLastEnabledState != ENABLED) {
+@@ -1020,12 +1089,31 @@ void COmarchyFloatingHyprBar::updateRules() {
  
    // no_bar hides the bar outright, or with "csd" only while the window draws
    // its own decorations, so one that asks to be decorated gets a bar.
@@ -544,7 +557,7 @@ index 0b6d7fe..c00c712 100644
 +  return KarchyClientDecoration::asksForServerSide(window);
  }
 diff --git a/globals.hpp b/globals.hpp
-index b28987f..46f7987 100644
+index b28987f..99274d2 100644
 --- a/globals.hpp
 +++ b/globals.hpp
 @@ -21,8 +21,9 @@ struct SOmarchyFloatingHyprButton {
@@ -559,29 +572,471 @@ index b28987f..46f7987 100644
    std::map<int, SP<Render::ITexture>> iconTex;
  };
  
-@@ -48,7 +49,7 @@ struct SOmarchyFloatingGlobalState {
+@@ -48,7 +49,11 @@ struct SOmarchyFloatingGlobalState {
      SP<Config::Values::CIntValue> buttonRounding;
      SP<Config::Values::CIntValue> buttonBorderSize;
      SP<Config::Values::CBoolValue> barBlur, barTitleEnabled, barAppIcon, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover;
 -    SP<Config::Values::CStringValue> barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick, workspaceTag;
 +    SP<Config::Values::CStringValue> barTextFont, barTextAlign, barButtonsAlignment, onDoubleClick, workspaceTag, ownTitlebarTag, onClientMinimize, onClientMaximize;
++    // karchy: snapping a dragged window at a screen edge (karchySnap.hpp).
++    SP<Config::Values::CStringValue> snapHandler;
++    SP<Config::Values::CColorValue> snapFillColor, snapBorderColor;
++    SP<Config::Values::CIntValue> snapBorderSize;
    } config;
  };
  
+diff --git a/karchySnap.cpp b/karchySnap.cpp
+new file mode 100644
+index 0000000..f0e6f4c
+--- /dev/null
++++ b/karchySnap.cpp
+@@ -0,0 +1,386 @@
++#include "karchySnap.hpp"
++
++#include <algorithm>
++#include <cstdio>
++#include <format>
++#include <optional>
++#include <type_traits>
++
++#include <hyprland/src/Compositor.hpp>
++#include <hyprland/src/config/lua/ConfigManager.hpp>
++#include <hyprland/src/desktop/view/window/Window.hpp>
++#include <hyprland/src/layout/LayoutManager.hpp>
++#include <hyprland/src/layout/supplementary/DragController.hpp>
++#include <hyprland/src/layout/target/Target.hpp>
++#include <hyprland/src/config/ConfigValue.hpp>
++#include <hyprland/src/desktop/state/WindowState.hpp>
++#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
++#include <hyprland/src/managers/input/InputManager.hpp>
++#include <hyprland/src/render/OpenGL.hpp>
++#include <hyprland/src/render/Renderer.hpp>
++#include <hyprland/src/render/pass/PassElement.hpp>
++#include <hyprland/src/state/MonitorState.hpp>
++#include <hyprland/src/plugins/HookSystem.hpp>
++
++#include "globals.hpp"
++
++using namespace Render::GL;
++
++namespace {
++  struct SDrag {
++    PHLWINDOWREF window;     // the window being moved
++    bool started = false;    // its first motion has been seen
++    bool restarting = false; // the drag is begun again under the pointer
++    std::string zone;        // under the pointer, and snappable there
++    std::string monitor;     // the pointer's
++    std::optional<CBox> preview; // the frame the window would get, global
++  };
++
++  SDrag g_drag;
++  CHyprSignalListener g_motion, g_ended;
++  CFunctionHook *g_snapHook = nullptr;
++
++  std::string handler() { return g_pOmarchyFloatingGlobalState->config.snapHandler->value(); }
++
++  std::string address(const PHLWINDOW &window) { return std::format("0x{:x}", reinterpret_cast<uintptr_t>(window.get())); }
++
++  // Asks karchy's Lua config, in this process: the same as `hyprctl dispatch`,
++  // which also evaluates a Lua expression. Returns what it returned, or "".
++  std::string ask(const std::string &verb, const PHLWINDOW &window, const std::string &zone = "", const std::string &monitor = "") {
++    const auto HANDLER = handler();
++    if (HANDLER.empty())
++      return "";
++    // A weak pointer over the manager's unique pointer: used as it is, never
++    // locked (locking one aborts).
++    const auto lua = Config::Lua::mgr();
++    if (!lua)
++      return "";
++
++    auto quoted = [](const std::string &text) {
++      std::string out = "\"";
++      for (char c : text) {
++        if (c == '"' || c == '\\')
++          out += '\\';
++        if (static_cast<unsigned char>(c) >= 32)
++          out += c;
++      }
++      return out + "\"";
++    };
++    const auto CODE = std::format("return {}({}, {}, {}, {})", HANDLER, quoted(verb), quoted(address(window)), quoted(zone), quoted(monitor));
++    const auto OUT = lua->eval(CODE, true).value_or("");
++    if (OUT == "nil" || OUT.starts_with("error"))
++      return "";
++    return OUT;
++  }
++
++  void damagePreview() {
++    if (g_drag.preview)
++      g_pHyprRenderer->damageBox(g_drag.preview->copy().expand(4));
++  }
++
++  void clearZone() {
++    damagePreview();
++    g_drag.zone.clear();
++    g_drag.monitor.clear();
++    g_drag.preview.reset();
++  }
++
++  void reset() {
++    clearZone();
++    g_drag = {};
++  }
++
++  bool onFloatingWorkspace(const PHLWINDOW &window) {
++    const auto TAG = g_pOmarchyFloatingGlobalState->config.workspaceTag->value();
++    return window->isFloating() && (TAG.empty() || window->m_ruleApplicator->m_tagKeeper.isTagged(TAG));
++  }
++
++  // The drag starts: a window on a half or quarter gets its earlier size
++  // back, under the pointer at the same place across its width, and the
++  // drag begins again from there, so Hyprland's grab point is in the
++  // window's new box.
++  void dragStarted(const PHLWINDOW &window) {
++    const auto TARGET = window->layoutTarget();
++    const auto BEFORE = TARGET->position();
++    const auto CURSOR = g_pInputManager->getMouseCoordsInternal();
++    const double ANCHOR = std::clamp((CURSOR.x - BEFORE.x) / std::max(1.0, BEFORE.w), 0.0, 1.0);
++
++    if (ask("start", window) != "restored" || !validMapped(window))
++      return;
++
++    auto box = TARGET->position();
++    box.x = CURSOR.x - box.w * ANCHOR;
++    box.y = BEFORE.y;
++    g_layoutManager->setTargetGeom(box, TARGET);
++    TARGET->warpPositionSize();
++
++    const bool EXCLUSIVE = g_layoutManager->dragController()->exclusiveDeviceGrab();
++    g_drag.restarting = true;
++    g_layoutManager->endDragTarget();
++    g_layoutManager->beginDragTarget(TARGET, MBIND_MOVE, std::nullopt, EXCLUSIVE);
++    g_drag.restarting = false;
++  }
++
++  void onMotion() {
++    if (g_drag.restarting)
++      return;
++
++    const auto &DRAG = g_layoutManager->dragController();
++    const auto TARGET = DRAG->target();
++    const auto WINDOW = TARGET ? TARGET->window() : nullptr;
++    if (!WINDOW || DRAG->mode() != MBIND_MOVE || handler().empty() || !validMapped(WINDOW)) {
++      reset();
++      return;
++    }
++
++    if (g_drag.window.lock() != WINDOW) {
++      reset();
++      g_drag.window = WINDOW;
++    }
++
++    if (!onFloatingWorkspace(WINDOW)) {
++      clearZone();
++      return;
++    }
++
++    if (!g_drag.started) {
++      g_drag.started = true;
++      dragStarted(WINDOW);
++    }
++
++    const auto CURSOR = g_pInputManager->getMouseCoordsInternal();
++    const auto MONITOR = State::monitorState()->query().vec(CURSOR).run();
++    std::string zone;
++    if (MONITOR) {
++      const auto BOX = MONITOR->logicalBox();
++      zone = KarchySnap::zoneAt(CURSOR.x - BOX.x, CURSOR.y - BOX.y, BOX.w, BOX.h);
++    }
++
++    const std::string MONITORNAME = MONITOR && !zone.empty() ? MONITOR->m_name : "";
++    if (zone == g_drag.zone && MONITORNAME == g_drag.monitor)
++      return;
++
++    clearZone();
++    if (zone.empty())
++      return;
++
++    // Where the window would go; nothing where it would not be snapped.
++    const auto ANSWER = ask("preview", WINDOW, zone, MONITORNAME);
++    double x = 0, y = 0, w = 0, h = 0;
++    if (std::sscanf(ANSWER.c_str(), "%lf %lf %lf %lf", &x, &y, &w, &h) != 4 || w < 1 || h < 1)
++      return;
++
++    g_drag.zone = zone;
++    g_drag.monitor = MONITORNAME;
++    g_drag.preview = CBox{x, y, w, h};
++    damagePreview();
++  }
++
++  void onEnded() {
++    if (g_drag.restarting)
++      return;
++
++    const auto WINDOW = g_drag.window.lock();
++    const auto ZONE = g_drag.zone, MONITOR = g_drag.monitor;
++    reset();
++
++    if (WINDOW && validMapped(WINDOW) && !ZONE.empty())
++      ask("drop", WINDOW, ZONE, MONITOR);
++  }
++
++  // The preview: a translucent fill with a thin outline in the accent color.
++  // No blur, as everywhere in karchy.
++  class CPreviewPassElement : public IPassElement {
++  public:
++    CPreviewPassElement(CBox box) : m_box(box) {}
++
++    std::vector<UP<IPassElement>> draw(Render::CRenderContext &ctx) override {
++      const auto MONITOR = ctx.m_data.pMonitor.lock();
++      if (!MONITOR)
++        return {};
++
++      const auto &CONFIG = g_pOmarchyFloatingGlobalState->config;
++      const CHyprColor FILL{static_cast<uint64_t>(CONFIG.snapFillColor->value())};
++      const CHyprColor OUTLINE{static_cast<uint64_t>(CONFIG.snapBorderColor->value())};
++      const double THICKNESS = std::max<double>(1, std::round(CONFIG.snapBorderSize->value() * MONITOR->m_scale));
++
++      CBox box = m_box.copy().translate(-MONITOR->m_position).scale(MONITOR->m_scale).round();
++      if (box.w < 1 || box.h < 1)
++        return {};
++
++      g_pHyprOpenGL->scissor(ctx, nullptr);
++      if (FILL.a > 0)
++        g_pHyprOpenGL->renderRect(ctx, box, FILL, {});
++      if (OUTLINE.a > 0 && THICKNESS > 0) {
++        g_pHyprOpenGL->renderRect(ctx, CBox{box.x, box.y, box.w, THICKNESS}, OUTLINE, {});
++        g_pHyprOpenGL->renderRect(ctx, CBox{box.x, box.y + box.h - THICKNESS, box.w, THICKNESS}, OUTLINE, {});
++        g_pHyprOpenGL->renderRect(ctx, CBox{box.x, box.y + THICKNESS, THICKNESS, box.h - 2 * THICKNESS}, OUTLINE, {});
++        g_pHyprOpenGL->renderRect(ctx, CBox{box.x + box.w - THICKNESS, box.y + THICKNESS, THICKNESS, box.h - 2 * THICKNESS}, OUTLINE, {});
++      }
++      return {};
++    }
++
++    bool needsLiveBlur(Render::CRenderContext &) override { return false; }
++    bool needsPrecomputeBlur(Render::CRenderContext &) override { return false; }
++    std::optional<CBox> boundingBox(Render::CRenderContext &ctx) override {
++      const auto MONITOR = ctx.m_data.pMonitor.lock();
++      if (!MONITOR)
++        return std::nullopt;
++      return m_box.copy().translate(-MONITOR->m_position).expand(4);
++    }
++    const char *passName() override { return "KarchySnapPreviewPassElement"; }
++    ePassElementType type() override { return EK_CUSTOM; }
++
++  private:
++    CBox m_box;
++  };
++
++  // Hyprland's edge magnet with a window's magnet first (D-313). performSnap
++  // sticks a dragged window to the windows near it and then to the monitor's
++  // edges, and the monitor's edge moves it again when both are near: a window
++  // dragged under another, with its bottom near the screen's, stopped a few
++  // pixels from the one above. For a move, the place a window's magnet gives
++  // on an axis is kept, worked out as performSnap does (the same ranges,
++  // extents and gaps); the monitor's edge still holds on an axis no window
++  // holds.
++  struct SWindowSnap {
++    std::optional<double> x, y;
++  };
++
++  SWindowSnap windowSnap(const PHLWINDOW &window, const Vector2D &pos, const Vector2D &size) {
++    static auto WINDOWGAP = CConfigValue<Config::INTEGER>("general:snap:window_gap");
++    static auto RESPECTGAPS = CConfigValue<Config::INTEGER>("general:snap:respect_gaps");
++    static auto GAPSINDATA = CConfigValue<Config::IComplexConfigValue>("general:gaps_in");
++    if (!*WINDOWGAP)
++      return {};
++
++    const double RANGE = *WINDOWGAP;
++    const auto *GAPSIN = sc<Config::CCssGapData *>(GAPSINDATA.ptr());
++    const double GAPSX = *RESPECTGAPS ? GAPSIN->m_left + GAPSIN->m_right : 0;
++    const double GAPSY = *RESPECTGAPS ? GAPSIN->m_top + GAPSIN->m_bottom : 0;
++    const auto EXTENTS = window->getWindowExtentsUnified(Desktop::View::RESERVED_EXTENTS | Desktop::View::INPUT_EXTENTS);
++    double x0 = pos.x - EXTENTS.topLeft.x, x1 = pos.x + size.x + EXTENTS.bottomRight.x;
++    double y0 = pos.y - EXTENTS.topLeft.y, y1 = pos.y + size.y + EXTENTS.bottomRight.y;
++    const auto WORKSPACE = window->m_workspace;
++    const bool FULLSCREEN = WORKSPACE && Fullscreen::controller()->hasFullscreen(WORKSPACE);
++    // How far to move a side at `a` and `b` to meet `c` and `d`, the first
++    // one near.
++    auto meet = [RANGE](double a, double c, double b, double d) -> std::optional<double> {
++      if (std::abs(a - c) < RANGE)
++        return c - a;
++      if (std::abs(b - d) < RANGE)
++        return d - b;
++      return std::nullopt;
++    };
++
++    SWindowSnap snap;
++    for (const auto &other : Desktop::windowState()->windows()) {
++      if ((FULLSCREEN && !other->isAllowedOverFullscreen()) || other == window || other->m_workspace != WORKSPACE || !other->mapped() ||
++          other->backend().traits().overrideRedirect)
++        continue;
++
++      const CBox SURF = other->getWindowBoxUnified(Desktop::View::RESERVED_EXTENTS);
++      const double BX0 = SURF.x - GAPSX, BX1 = SURF.x + SURF.w + GAPSX;
++      const double BY0 = SURF.y - GAPSY, BY1 = SURF.y + SURF.h + GAPSY;
++      if (y0 <= BY1 && BY0 <= y1) {
++        if (const auto TO = meet(x0, BX1, x1, BX0)) {
++          x0 += *TO, x1 += *TO;
++          snap.x = x0 + EXTENTS.topLeft.x;
++        }
++      }
++      if (x0 <= BX1 && BX0 <= x1) {
++        if (const auto TO = meet(y0, BY1, y1, BY0)) {
++          y0 += *TO, y1 += *TO;
++          snap.y = y0 + EXTENTS.topLeft.y;
++        }
++      }
++    }
++    return snap;
++  }
++
++  using PerformSnap = void (*)(Layout::CLayoutManager *, Vector2D &, Vector2D &, SP<Layout::ITarget>, eMouseBindMode, int, const Vector2D &);
++  static_assert(std::is_same_v<decltype(&Layout::CLayoutManager::performSnap),
++                               void (Layout::CLayoutManager::*)(Vector2D &, Vector2D &, SP<Layout::ITarget>, eMouseBindMode, int, const Vector2D &)>,
++                "performSnap changed: check the D-313 change against Hyprland's LayoutManager.cpp");
++
++  void hkPerformSnap(Layout::CLayoutManager *self, Vector2D &pos, Vector2D &size, SP<Layout::ITarget> target, eMouseBindMode mode, int corner, const Vector2D &beginSize) {
++    const auto WINDOW = target ? target->window() : nullptr;
++    SWindowSnap snap;
++    if (mode == MBIND_MOVE && validMapped(WINDOW))
++      snap = windowSnap(WINDOW, pos, size);
++
++    reinterpret_cast<PerformSnap>(g_snapHook->m_original)(self, pos, size, target, mode, corner, beginSize);
++
++    if (snap.x)
++      pos.x = *snap.x;
++    if (snap.y)
++      pos.y = *snap.y;
++  }
++
++  void hookSnap() {
++    for (const auto &match : HyprlandAPI::findFunctionsByName(OMARCHY_FLOATING_PHANDLE, "performSnap")) {
++      if (!match.demangled.contains("CLayoutManager::performSnap"))
++        continue;
++      g_snapHook = HyprlandAPI::createFunctionHook(OMARCHY_FLOATING_PHANDLE, match.address, reinterpret_cast<void *>(&hkPerformSnap));
++      if (g_snapHook && !g_snapHook->hook()) {
++        HyprlandAPI::removeFunctionHook(OMARCHY_FLOATING_PHANDLE, g_snapHook);
++        g_snapHook = nullptr;
++      }
++      break;
++    }
++    if (!g_snapHook)
++      LOG(Log::ERR, "[hyprbars] karchy: performSnap not hooked; a monitor's edge can move a window off the window it sticks to");
++  }
++} // namespace
++
++std::string KarchySnap::zoneAt(double x, double y, double w, double h) {
++  if (x < 0 || y < 0 || x >= w || y >= h)
++    return "";
++
++  constexpr double RANGE = 32, MAXIMIZE = 22, TOP = 16;
++  const bool TOP_MAX = y < MAXIMIZE, TOP_CORNER = y < MAXIMIZE + TOP;
++  const bool LEFT = x < RANGE, RIGHT = x > w - RANGE, BOTTOM = y > h - RANGE;
++  const bool LEFT_SIXTH = x < w / 6, RIGHT_SIXTH = x > w * 5 / 6;
++  const bool TOP_QUARTER = y < h / 4, BOTTOM_QUARTER = y > h * 3 / 4;
++
++  if (TOP_MAX && !LEFT_SIXTH && !RIGHT_SIXTH)
++    return "max";
++  if ((TOP_CORNER && LEFT_SIXTH) || (LEFT && TOP_QUARTER))
++    return "lt";
++  if (LEFT && !TOP_QUARTER && !BOTTOM_QUARTER)
++    return "l";
++  if ((BOTTOM && LEFT_SIXTH) || (LEFT && BOTTOM_QUARTER))
++    return "lb";
++  if ((BOTTOM && RIGHT_SIXTH) || (RIGHT && BOTTOM_QUARTER))
++    return "rb";
++  if (RIGHT && !TOP_QUARTER && !BOTTOM_QUARTER)
++    return "r";
++  if ((TOP_CORNER && RIGHT_SIXTH) || (RIGHT && TOP_QUARTER))
++    return "rt";
++  return "";
++}
++
++void KarchySnap::addPreview(Render::CRenderContext &ctx, PHLWINDOW window, PHLMONITOR monitor) {
++  if (!g_drag.preview || g_drag.window.lock() != window || !monitor || monitor->m_name != g_drag.monitor)
++    return;
++
++  Render::IHyprRenderer::addPassElement(ctx, makeUnique<CPreviewPassElement>(*g_drag.preview));
++}
++
++void KarchySnap::start() {
++  const auto &DRAG = g_layoutManager->dragController();
++  g_motion = DRAG->m_events.motion.listen([] { onMotion(); });
++  g_ended = DRAG->m_events.ended.listen([] { onEnded(); });
++  hookSnap();
++}
++
++void KarchySnap::stop() {
++  g_motion.reset();
++  g_ended.reset();
++  damagePreview();
++  g_drag = {};
++  if (g_snapHook) {
++    HyprlandAPI::removeFunctionHook(OMARCHY_FLOATING_PHANDLE, g_snapHook);
++    g_snapHook = nullptr;
++  }
++}
+diff --git a/karchySnap.hpp b/karchySnap.hpp
+new file mode 100644
+index 0000000..7364e68
+--- /dev/null
++++ b/karchySnap.hpp
+@@ -0,0 +1,39 @@
++#pragma once
++
++// karchy: a floating window dragged with the pointer at a screen edge or
++// corner snaps there, as on Windows and COSMIC (D-312). This follows Hyprland's
++// own drag (its drag controller's motion and ended signals, whoever started
++// it: this plugin's title bar, Super and the mouse, or an app's own title bar),
++// works out the zone under the pointer, draws where the window will go, and
++// asks karchy's Lua config (`plugin:hyprbars:snap_handler`, o.drag_snap in
++// default/hypr/snap.lua) for that box, for the snap on the drop and for the
++// size from before the snap as the drag starts. The zones' boxes are worked
++// out there only.
++//
++// It also gives Hyprland's edge magnet (general:snap, D-274) a window's
++// magnet first: Hyprland's performSnap lets a monitor's edge move a window
++// off the window it has just stuck to, so a window dragged under another, its
++// bottom near the screen's, stopped a few pixels from it (D-313).
++
++#include <hyprland/src/desktop/DesktopTypes.hpp>
++#include <hyprland/src/render/Context.hpp>
++#include <string>
++
++namespace KarchySnap {
++  void start();
++  void stop();
++
++  // Called from a window's bar while it is drawn: the preview goes in just
++  // before the window being dragged, so it is over the other windows and
++  // under that one.
++  void addPreview(Render::CRenderContext &ctx, PHLWINDOW window, PHLMONITOR monitor);
++
++  // The pure part: the zone a pointer at `point` is in on a monitor whose
++  // logical box is `monitor`, or "" for none. COSMIC's ranges
++  // (cosmic-comp src/shell/grabs/moving.rs, SnappingZone::contains): the top
++  // 22 pixels maximize away from the corners; a side's 32 pixels give its
++  // half; a corner is the top 38 or bottom 32 pixels of the outer sixth, or a
++  // side's 32 pixels in the outer quarter of the height. COSMIC's top and
++  // bottom halves are not karchy's zones.
++  std::string zoneAt(double x, double y, double w, double h);
++}
 diff --git a/main.cpp b/main.cpp
-index 2678274..025da62 100644
+index 2678274..4e73700 100644
 --- a/main.cpp
 +++ b/main.cpp
-@@ -22,6 +22,8 @@
+@@ -22,6 +22,9 @@
  
  #include "appName.hpp"
  #include "barDeco.hpp"
 +#include "clientDecoration.hpp"
++#include "karchySnap.hpp"
 +#include <hyprland/src/managers/eventLoop/EventLoopManager.hpp>
  #include "globals.hpp"
  #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
  
-@@ -40,9 +42,28 @@ static void onNewWindow(PHLWINDOW window) {
+@@ -40,9 +43,28 @@ static void onNewWindow(PHLWINDOW window) {
    auto bar = makeShared<COmarchyFloatingHyprBar>(window);
    g_pOmarchyFloatingGlobalState->bars.emplace_back(bar);
    bar->m_self = bar;
@@ -610,7 +1065,7 @@ index 2678274..025da62 100644
  static void onPreConfigReload() {
    g_pOmarchyFloatingGlobalState->buttons.clear();
    omarchyAppCacheInvalidate();
-@@ -218,6 +239,16 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+@@ -218,6 +240,29 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
    g_pOmarchyFloatingGlobalState->config.workspaceTag =
        makeShared<Config::Values::CStringValue>("plugin:hyprbars:workspace_tag", "Restrict bars to windows with this tag", "");
  
@@ -621,26 +1076,41 @@ index 2678274..025da62 100644
 +  g_pOmarchyFloatingGlobalState->config.onClientMaximize = makeShared<Config::Values::CStringValue>(
 +      "plugin:hyprbars:on_client_maximize", "Action to execute when a window that draws its own title bar asks to be maximized or restored", "");
 +
++  g_pOmarchyFloatingGlobalState->config.snapHandler = makeShared<Config::Values::CStringValue>(
++      "plugin:hyprbars:snap_handler", "Lua function asked where a window dragged to a screen edge goes, and to snap it there; empty: no snapping", "");
++  g_pOmarchyFloatingGlobalState->config.snapFillColor =
++      makeShared<Config::Values::CColorValue>("plugin:hyprbars:snap_fill_color", "Fill of the place a dragged window will snap to", 0x40888888);
++  g_pOmarchyFloatingGlobalState->config.snapBorderColor =
++      makeShared<Config::Values::CColorValue>("plugin:hyprbars:snap_border_color", "Outline of the place a dragged window will snap to", 0xff888888);
++  g_pOmarchyFloatingGlobalState->config.snapBorderSize =
++      makeShared<Config::Values::CIntValue>("plugin:hyprbars:snap_border_size", "Width of that outline", 2);
++
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapHandler);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapFillColor);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapBorderColor);
++  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapBorderSize);
 +  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.ownTitlebarTag);
 +  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMinimize);
 +  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMaximize);
    HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.barColor);
    HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.textColor);
    HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.inactiveBarColor);
-@@ -247,6 +278,8 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+@@ -247,6 +292,9 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
    static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
    static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
  
 +  KarchyClientDecoration::start(onClientDecorationChanged);
++  KarchySnap::start();
 +
    // add deco to existing windows
    for (auto &w : Desktop::windowState()->windows()) {
      if (w->isHidden() || !validMapped(w))
-@@ -261,6 +294,8 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+@@ -261,6 +309,9 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
  }
  
  static void exitOmarchyFloating() {
 +  KarchyClientDecoration::stop();
++  KarchySnap::stop();
 +
    if (g_pOmarchyFloatingGlobalState->topEdgeCursorOwner) {
      g_pOmarchyFloatingGlobalState->topEdgeCursorOwner = nullptr;

@@ -260,6 +260,11 @@ hl = setmetatable({
   get_config = function(key) return config[key] end,
   -- The monitor in a direction: the second is right of the first.
   get_monitor = function(direction)
+    for _, monitor in ipairs(monitors) do
+      if monitor.name == direction then
+        return monitor
+      end
+    end
     if not second_monitor then
       return nil
     end
@@ -916,5 +921,57 @@ carried.floating = true
 snap_right()
 eq(carried.at.x >= monitors[2].x, true, "the earlier place is on the monitor the window is on now: " .. box(carried))
 eq(carried.monitor.name, monitors[2].name, "and the window stays there")
+
+-- A floating window dragged with the pointer at a screen edge or corner
+-- (D-312): the titlebar plugin names the zone and the monitor, and
+-- o.drag_snap says where the window would go, snaps it on the drop, and gives
+-- a snapped window its earlier size back as a drag starts.
+reset()
+monitors[2].width, monitors[2].height = 1920, 1080
+o.workspace_mode({ workspace = "6", mode = "floating" })
+o.workspace_mode({ workspace = "7", mode = "dwindle" })
+workspace = { id = 6 }
+monitors[1].active_workspace, monitors[2].active_workspace = workspace, { id = 7 }
+monitor_workspace.LEFT, monitor_workspace.RIGHT = workspace, { id = 7 }
+local dragged = app("dragged", { workspace = workspace })
+eq(o.drag_snap("preview", "dragged", "l", "LEFT"), "10 41 625 749", "the left half's frame: the window's box with its titlebar and border")
+eq(o.drag_snap("preview", "dragged", "rt", "LEFT"), "645 41 625 369", "a quarter's")
+eq(o.drag_snap("preview", "dragged", "max", "LEFT"), "0 31 1280 769", "at the top: the usable area, where Hyprland maximizes a floating window")
+config["general.float_gaps"] = { left = -1, right = -1, top = -1, bottom = -1 }
+eq(o.drag_snap("preview", "dragged", "max", "LEFT"), "10 41 1260 749", "inside the outer gaps when float_gaps says so")
+config["general.float_gaps"] = nil
+eq(o.drag_snap("preview", "dragged", "l", "RIGHT"), nil, "nothing over a monitor whose workspace tiles")
+eq(o.drag_snap("preview", "dragged", "middle", "LEFT"), nil, "nor for a zone it doesn't know")
+eq(o.drag_snap("start", "dragged"), nil, "a drag of a window on no half changes nothing")
+eq(box(dragged), "200,100 800x500", "and leaves its size")
+eq(o.drag_snap("drop", "dragged", "l", "LEFT"), "snapped", "dropped at the left edge")
+eq(box(dragged), "12,73 621x715", "it is on the left half, the same half Super+Left gives")
+snap_right()
+eq(box(dragged), "200,100 800x500", "and Super+Right brings back what it had before the drag")
+o.drag_snap("start", "dragged")
+dragged.at = { x = -296, y = 443 }
+o.drag_snap("drop", "dragged", "l", "LEFT")
+snap_right()
+eq(box(dragged), "200,100 800x500", "the place as the drag started is the one given back, not where it was let go")
+o.drag_snap("start", "dragged")
+o.drag_snap("drop", "dragged", "l", "LEFT")
+o.drag_snap("drop", "dragged", "lb", "LEFT")
+eq(box(dragged), "12,452 621x336", "dropped at the bottom-left corner: the bottom-left quarter")
+dragged.at = { x = 400, y = 452 }
+eq(o.drag_snap("start", "dragged"), "restored", "a drag of a window still the size of a quarter gives its size back")
+eq(box(dragged) .. " " .. tostring(workspace_modes.read_box(dragged, "karchy-before-snap-at-")), "310,370 800x500 nil", "the size from before, at once, and nothing left to give back")
+o.drag_snap("drop", "dragged", "max", "LEFT")
+eq(dragged.fullscreen, 1, "dropped at the top: maximized")
+eq(box(dragged), "200,100 800x500", "from the place it had before the snap, which Hyprland gives back when it is restored")
+o.window_down()
+monitors[2].active_workspace = workspace
+monitor_workspace.RIGHT = workspace
+o.drag_snap("drop", "dragged", "r", "RIGHT")
+eq(dragged.monitor.name .. " " .. box(dragged), "RIGHT 2247,73 941x995", "dropped at the right edge of the other monitor: its right half")
+local note = open("note", { floating = true, monitor = monitors[1], at = { x = 400, y = 300 }, size = { x = 300, y = 200 }, workspace = workspace })
+eq(o.drag_snap("preview", "note", "l", "LEFT"), nil, "a dialog is not snapped")
+eq(tostring(o.drag_snap("drop", "note", "l", "LEFT")) .. " " .. box(note), "nil 400,300 300x200", "and stays where it is dropped")
+monitors[1].active_workspace, monitors[2].active_workspace = nil, nil
+monitor_workspace.LEFT, monitor_workspace.RIGHT = { id = 1 }, { id = 11 }
 
 print(string.format("window-stacking: %d checks passed", checks))

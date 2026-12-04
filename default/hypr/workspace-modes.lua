@@ -674,10 +674,16 @@ local function theme_colors()
 
   local foreground = colors.foreground or "rgb(c0caf5)"
 
+  -- Where a dragged window will snap: the theme's text color, faint, inside
+  -- an outline in its accent, as COSMIC draws it (D-312).
+  local accent = colors.accent or foreground
+
   return {
     background = background,
     foreground = foreground,
     titlebar = titlebar,
+    snap_fill = (foreground:gsub("^rgb%((%x+)%)$", "rgba(%140)")),
+    snap_outline = accent,
     -- The title of a window without the keyboard, halfway to its bar, as
     -- Windows and COSMIC grey it.
     inactive_title = M.blend(foreground, titlebar, 0.5),
@@ -834,6 +840,24 @@ local function titlebars()
           own_titlebar_tag = OWN_TITLEBAR_TAG,
           on_client_minimize = minimize,
           on_client_maximize = maximize,
+        },
+      },
+    })
+  end
+
+  -- A floating window dragged with the pointer at a screen edge or corner
+  -- shows where it will go and snaps there when let go (D-312); snap.lua's
+  -- o.drag_snap works out where. A session still running the plugin from
+  -- before has no such options.
+  local snap_known, snap_current = pcall(hl.get_config, "plugin.hyprbars.snap_handler")
+  if snap_known and snap_current ~= nil then
+    hl.config({
+      plugin = {
+        hyprbars = {
+          snap_handler = "o.drag_snap",
+          snap_fill_color = colors.snap_fill,
+          snap_border_color = colors.snap_outline,
+          snap_border_size = 2,
         },
       },
     })
