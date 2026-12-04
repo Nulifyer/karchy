@@ -346,11 +346,16 @@ function serialiseQuiet(state) {
 // ~/.config/karchy/notifications.json, which karchy-settings-notifications
 // writes: { "apps": { "<group key>": { "mode": "priority" | "allow" | "silent"
 // | "off", "name": … } } }. Returns group key -> mode for every app that is not
-// on Allow; an app the file doesn't list is on Allow.
+// on Allow; an app the file doesn't list has karchy's default for it.
 var GROUP_KEY = /^(app|web):[a-z0-9.-]{1,200}$/
 var MODES = ["priority", "allow", "silent", "off"]
+// karchy's own senders that start on another choice than Allow: the low-disk
+// warning gets through Do not disturb (D-334). Kept the same in
+// karchy-settings-notifications.
+var DEFAULT_RULES = { "app:karchy-storage": "priority" }
 function parseRules(text) {
   var out = {}
+  for (var d in DEFAULT_RULES) out[d] = DEFAULT_RULES[d]
   var raw = String(text || "")
   if (!raw.trim() || raw.length > 262144) return out
   var read
@@ -360,7 +365,8 @@ function parseRules(text) {
   for (var key in apps) {
     var mode = apps[key] && apps[key].mode
     if (!GROUP_KEY.test(key) || MODES.indexOf(mode) < 0) continue
-    if (mode !== "allow") out[key] = mode
+    if (mode === "allow") delete out[key]
+    else out[key] = mode
   }
   return out
 }

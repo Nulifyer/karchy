@@ -58,11 +58,18 @@ for (const [sender, mode, expected] of VERDICTS) {
   }
   assert.strictEqual(got.join(" "), expected, sender + " " + mode)
 }
-// The rules file: Allow unless it says otherwise.
-assert.deepStrictEqual(St.parseRules(""), {})
-assert.deepStrictEqual(St.parseRules("not json"), {})
+// The rules file: Allow unless it says otherwise, and the low-disk warning
+// (the Storage app) starts on Priority, so it gets through Do not disturb
+// (D-334) until the person picks another choice for it.
+assert.deepStrictEqual(St.parseRules(""), { "app:karchy-storage": "priority" })
+assert.deepStrictEqual(St.parseRules("not json"), { "app:karchy-storage": "priority" })
 assert.deepStrictEqual(St.parseRules('{"apps":{"app:signal":{"mode":"silent"},"app:discord":{"mode":"priority"},"app:mail":{"mode":"allow"},"app:x":{"mode":"loud"},"Bad Key":{"mode":"off"}}}'),
-  { "app:signal": "silent", "app:discord": "priority" })
+  { "app:karchy-storage": "priority", "app:signal": "silent", "app:discord": "priority" })
+assert.deepStrictEqual(St.parseRules('{"apps":{"app:karchy-storage":{"mode":"allow","name":"Storage"}}}'), {})
+assert.deepStrictEqual(St.parseRules('{"apps":{"app:karchy-storage":{"mode":"off"}}}'), { "app:karchy-storage": "off" })
+const storage = St.parseRules("")["app:karchy-storage"]
+assert.strictEqual(D.verdict(n("karchy-storage", NORMAL), true, storage), "")
+assert.strictEqual(D.verdict(n("karchy-storage", NORMAL), true, "allow"), "silenced")
 // Unanswered ones wait; answered, transient and karchy's low-urgency feedback don't.
 for (const reason of ["expired", "silenced", "muted", "low"]) assert.strictEqual(D.waits(n("Signal", NORMAL), reason), true)
 for (const reason of ["dismissed", "activated", "closed", ""]) assert.strictEqual(D.waits(n("Signal", NORMAL), reason), false)

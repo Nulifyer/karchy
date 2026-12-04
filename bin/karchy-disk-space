@@ -19,12 +19,14 @@
 # that snapshots hold, or that bees has not shared yet, is not in it (D-123).
 #
 #   check   Look now. A notification only when a volume's level got worse
-#           since the last look; the first level respects Do not disturb
-#           (it is the "Storage" app's, set in Settings › Notifications), the
-#           urgent one comes through it and stays until dismissed. Once space
-#           is freed the notices that no longer hold are taken away. The last
-#           level of each volume is kept in ~/.local/state/karchy/disk-space,
-#           so a sign-in with the level unchanged says nothing.
+#           since the last look; the first level is the "Storage" app's,
+#           which starts on Priority in Settings › Notifications and so comes
+#           through Do not disturb (D-334) unless the person sets it to Allow,
+#           Silent or Off; the urgent one always comes through it and stays
+#           until dismissed. Once space is freed the notices that no longer
+#           hold are taken away. The last level of each volume is kept in
+#           ~/.local/state/karchy/disk-space, so a sign-in with the level
+#           unchanged says nothing.
 #   status  Each volume, its free space and size in bytes, and its level.
 #   level   The level for <free> and <size> bytes, given the level before
 #           (default none): none, low or urgent. A level is left only once

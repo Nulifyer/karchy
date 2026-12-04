@@ -31,13 +31,22 @@ mode() { "$helper" status | python3 -c 'import json, sys; print({a["id"]: a["mod
 written() { python3 -c 'import json, sys; print(json.load(open(sys.argv[1])).get("apps", {}).get(sys.argv[2], {}).get("mode", "-"))' "$config" "$1" 2>/dev/null || echo -; }
 
 check "an app starts on Allow" allow "$(mode app:signal)"
+check "the low-disk warning starts on Priority" priority "$(mode app:karchy-storage)"
 
 "$helper" set app:signal priority Signal >/dev/null
 check "Priority is kept" priority "$(mode app:signal)"
 check "Priority is written" priority "$(written app:signal)"
 
+"$helper" set app:karchy-storage allow Storage >/dev/null
+check "Storage set to Allow" allow "$(mode app:karchy-storage)"
+check "Allow is written for an app that starts on Priority" allow "$(written app:karchy-storage)"
+
+"$helper" set app:karchy-storage priority >/dev/null
+check "Storage back on its default" priority "$(mode app:karchy-storage)"
+check "its default is not written" - "$(written app:karchy-storage)"
+
 "$helper" set app:signal allow >/dev/null
-check "Allow is not written" - "$(written app:signal)"
+check "Allow is not written for an ordinary app" - "$(written app:signal)"
 
 "$helper" set app:signal silent >/dev/null
 check "Silent, as before" silent "$(written app:signal)"
@@ -50,5 +59,6 @@ check "an unknown mode is refused" refused "$got"
 # A file written before Priority existed reads the same.
 printf '%s\n' '{"apps":{"app:signal":{"mode":"silent","name":"Signal"}}}' >"$config"
 check "an older file's Silent" silent "$(mode app:signal)"
+check "an older file leaves Storage on Priority" priority "$(mode app:karchy-storage)"
 
 ((failures == 0)) || exit 1

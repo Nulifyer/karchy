@@ -15,8 +15,9 @@ karchy's default: when Do not disturb turns on by itself (D-295),
 Windows; and the corner notifications pop up in (D-296), "position",
 top-right by default.
 
-Only Priority, Silent and Off are written; an app that isn't listed is on
-Allow. An app
+Only a choice that differs from the app's default is written. Every app starts
+on Allow except karchy's low-disk warning (app:karchy-storage), which starts on
+Priority (D-334); setting it to Allow writes "allow". An app
 is named by the key the service groups it under: "app:<name>" for an app,
 "web:<host>" for a site notifying through a browser. The service lists who
 has sent a notification in ~/.local/state/karchy/notifications/senders.json.
@@ -46,6 +47,9 @@ CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "karchy/n
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "karchy/notifications"
 KEY = re.compile(r"^(app|web):[a-z0-9.-]{1,200}$")
 MODES = ("priority", "allow", "silent", "off")
+# karchy's own senders that start on another choice than Allow; the shell's
+# Store.js DEFAULT_RULES is the same list.
+DEFAULTS = {"app:karchy-storage": "priority"}
 AUTOMATIC = ("game", "fullscreen")
 POSITIONS = ("top-right", "top-left", "bottom-right", "bottom-left")
 
@@ -67,6 +71,10 @@ def rules():
             if KEY.match(key) and isinstance(rule, dict) and rule.get("mode") in MODES:
                 out[key] = {"mode": rule["mode"], "name": str(rule.get("name") or "")[:128]}
     return out
+
+
+def default_mode(key):
+    return DEFAULTS.get(key, "allow")
 
 
 def fallback_name(key):
@@ -104,7 +112,7 @@ def status():
     apps = {}
     for key, sender in senders.items():
         if KEY.match(key) and isinstance(sender, dict):
-            apps[key] = {"id": key, "name": str(sender.get("name") or "")[:128] or fallback_name(key), "mode": "allow"}
+            apps[key] = {"id": key, "name": str(sender.get("name") or "")[:128] or fallback_name(key), "mode": default_mode(key)}
     for key, rule in chosen.items():
         known = apps.get(key, {})
         apps[key] = {"id": key, "name": known.get("name") or rule["name"] or fallback_name(key), "mode": rule["mode"]}
@@ -118,7 +126,7 @@ def set_mode(key, mode, name):
     if mode not in MODES:
         sys.exit(f"Mode is one of {', '.join(MODES)}; got '{mode}'")
     chosen = rules()
-    if mode == "allow":
+    if mode == default_mode(key):
         chosen.pop(key, None)
     else:
         chosen[key] = {"mode": mode, "name": (name or chosen.get(key, {}).get("name") or fallback_name(key))[:128]}
