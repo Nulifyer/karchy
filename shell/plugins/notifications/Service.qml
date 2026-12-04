@@ -68,7 +68,15 @@ Item {
   property string autoQuietLiftedFor: ""
   readonly property bool autoQuietOn: Delivery.autoQuietHolds(autoQuietReason, autoQuietLiftedFor)
   readonly property bool doNotDisturb: doNotDisturbChosen || autoQuietOn
-  onAutoQuietReasonChanged: if (autoQuietReason !== autoQuietLiftedFor) autoQuietLiftedFor = ""
+  // Forgotten once the reason has settled on another: closing a panel hands
+  // the keyboard back through an empty activewindowv2 and then the game, and
+  // that moment without a window must not end the person's choice.
+  onAutoQuietReasonChanged: liftSettle.restart()
+  Timer {
+    id: liftSettle
+    interval: 250
+    onTriggered: if (service.autoQuietReason !== service.autoQuietLiftedFor) service.autoQuietLiftedFor = ""
+  }
   function setDoNotDisturb(value) {
     var on = !!value
     if (on === doNotDisturb) return
