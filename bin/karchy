@@ -2,6 +2,12 @@
 
 set -o pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 KARCHY_BIN_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 METADATA_SCAN_LIMIT=80
 
@@ -809,7 +815,7 @@ parse_commands_args() {
       return 0
       ;;
     *)
-      echo "Unknown option for karchy commands: $1" >&2
+      say karchy.unknownOptionKarchyCommands "$1" >&2
       show_commands_help >&2
       return 2
       ;;
@@ -1017,7 +1023,7 @@ dispatch_fast_or_help() {
 
     if remaining_has_help_flag "${remaining[@]}"; then
       if ! load_command_by_binary "$DIRECT_RESOLVED_BINARY"; then
-        echo "Binary is missing or not executable: $DIRECT_RESOLVED_BINARY" >&2
+        say karchy.binaryMissingNotExecutable "$DIRECT_RESOLVED_BINARY" >&2
         return 127
       fi
 
@@ -1100,7 +1106,7 @@ dispatch_or_help() {
 
     binary_path="$KARCHY_BIN_DIR/${COMMAND_BINARY[$key]}"
     if [[ ! -x $binary_path ]]; then
-      echo "Binary is missing or not executable: ${COMMAND_BINARY[$key]}" >&2
+      say karchy.binaryMissingNotExecutable "${COMMAND_BINARY[$key]}" >&2
       return 127
     fi
 
@@ -1131,12 +1137,12 @@ dispatch_or_help() {
     return 0
   fi
 
-  echo "Unknown Karchy command: karchy ${args[*]}" >&2
+  say karchy.unknownKarchyCommandKarchy "${args[*]}" >&2
   suggestion=$(suggest_command "${args[0]}")
   if [[ -n $suggestion ]]; then
-    echo "Did you mean: karchy $suggestion ?" >&2
+    say karchy.didYouMeanKarchy "$suggestion" >&2
   fi
-  echo "Run 'karchy commands --all' to discover available commands." >&2
+  say karchy.runKarchyCommandsAll >&2
   return 127
 }
 

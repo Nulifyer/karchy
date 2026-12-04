@@ -26,5 +26,10 @@ exit 1"
 check "bar: an option it doesn't have" "$(said karchy-bar put karchy.clock --nowhere)" "karchy-bar: unknown option: --nowhere
 exit 1"
 
+# karchy
+check "karchy: a command it doesn't know" "$(said karchy frobnicate)" "Unknown Karchy command: karchy frobnicate
+Run 'karchy commands --all' to discover available commands.
+exit 127"
+
 echo "cli-messages: $pass passed, $failures failed"
 ((failures == 0))
