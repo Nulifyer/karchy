@@ -48,6 +48,7 @@ module restarts Files alone; `karchy-shell` sends `karchy.files` and
 | Updates | `karchy.updates` | `panel` | `updates/Window.qml` |
 | Virtual machines | `karchy.vms` | `bar-widget`, `panel` | `vms/Panel.qml`, `vms/Window.qml` |
 | Window switcher | `karchy.window-switcher` | `panel` | `window-switcher/Switcher.qml` |
+| Workspace overview | `karchy.overview` | `overlay` | `overview/Overview.qml` |
 | Welcome (once at a person's first sign-in; the Welcome app) | `karchy.welcome` | `service`, `panel` | `welcome/Service.qml`, `welcome/Window.qml` |
 
 First-party bar-only widgets also carry manifests next to their QML files,
@@ -83,6 +84,23 @@ icon. It appears 150 ms after the first event of a walk, or at the second,
 so a quick Alt+Tab draws nothing, and takes neither the keyboard nor the
 pointer. `karchy-shell window-switcher state` answers `closed`, `walking`
 or `open`.
+
+## Workspace overview
+
+Super+Tab (D-315, `docs/components.md`): on each monitor a full-screen
+layer with the windows of its workspace as pictures and a strip of its
+workspaces, as Windows' Task View. `Overview.qml` keeps what is shared (the
+window list, read from Quickshell's `Hyprland` and refreshed on Hyprland's
+window and workspace events while open, the monitor blocks, the actions);
+`OverviewScreen.qml` is one monitor's layer, `WindowTile.qml` and
+`WorkspaceTile.qml` its parts. The decisions (which windows, their order,
+the search, the layout, the keys, a drop) are `OverviewModel.js`
+(`tests/overview-model.js`). Going, moving and closing are Hyprland
+dispatches, so it holds no state of its own about the windows. The
+pictures are `ScreencopyView` stills taken on opening; the content is
+unloaded on closing, which lets them go. `karchy-shell overview state`
+answers `open` or `closed`; `toggle`, and `windows` (while open: each
+window's address, title, app, workspace and minimized mark as JSON).
 
 ## Image picker
 

@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "karchy.overview",
+  "name": "Workspace overview",
+  "version": "1.0.0",
+  "author": "Karchy",
+  "description": "Super+Tab: every window of the workspace and the monitor's workspaces, to go to, move or close, as Windows' Task View.",
+  "kinds": [
+    "overlay"
+  ],
+  "keepLoaded": true,
+  "entryPoints": {
+    "overlay": "Overview.qml"
+  }
+}

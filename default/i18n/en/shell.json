@@ -488,6 +488,12 @@
     "other": "%1 waiting"
   },
   "notifications.yesterday": "yesterday",
+  "overview.close": "Close",
+  "overview.empty": "No windows on this workspace",
+  "overview.minimized": "Minimized",
+  "overview.noMatch": "No windows match “%1”",
+  "overview.search": "Search windows",
+  "overview.workspace": "Workspace %1",
   "password.capsLock": "Caps Lock is on",
   "password.enter": "Enter your password",
   "password.lockedOut": {

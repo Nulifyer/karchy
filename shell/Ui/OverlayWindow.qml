@@ -17,6 +17,8 @@ PanelWindow {
 
   // Open on the main display (D-251) instead of the focused one.
   property bool onMainDisplay: false
+  // Open on this screen instead: one overlay for each monitor (the overview).
+  property var forScreen: null
   property var targetScreen: null
   readonly property var targetMonitor: {
     var monitors = Hyprland.monitors.values
@@ -46,6 +48,7 @@ PanelWindow {
   // The focused display's screen; before Hyprland has said which, the main
   // display's.
   function openingScreen() {
+    if (window.forScreen) return Quickshell.screens.indexOf(window.forScreen) >= 0 ? window.forScreen : null
     return window.onMainDisplay ? Commons.MainDisplay.screen : Commons.MainDisplay.focusedScreen()
   }
 
