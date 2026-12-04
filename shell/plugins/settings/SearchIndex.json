@@ -78,7 +78,6 @@
   {"page": "appearance", "label": "Size", "under": "Bar", "id": "bar-size", "words": ["bar size", "taskbar size", "small taskbar"]},
   {"page": "appearance", "label": "Style", "under": "Bar", "id": "bar-style", "words": ["bar style", "floating bar", "docked bar", "taskbar"]},
   {"page": "appearance", "label": "Background", "under": "Bar", "id": "bar-background", "words": ["bar background", "transparent bar", "taskbar transparency", "glassy", "opaque"]},
-  {"page": "appearance", "label": "Automatically hide the bar", "under": "Bar", "words": ["autohide", "auto-hide", "hide taskbar", "hide bar", "automatically hide the taskbar"]},
   {"page": "appearance", "label": "Workspace layout", "words": ["tiling", "floating", "scrolling layout", "window layout", "snap windows"]},
   {"page": "appearance", "label": "Show the time and date", "under": "Lock screen", "words": ["lock screen clock", "lock screen"]},
 

@@ -118,8 +118,7 @@ function summaryStartsWithGlyph(summary) {
 // when hidden, the default when there is no bar.
 function barThickness(bar, screenName, defaultBarSize) {
   if (!bar) return Number(defaultBarSize) || 0
-  // An autohiding bar keeps no space (D-298); the cards sit at the edge.
-  if (bar.barHidden || bar.autohide === true) return 0
+  if (bar.barHidden) return 0
   var size = Number(typeof bar.barSizeFor === "function" ? bar.barSizeFor(screenName) : bar.barSize)
   if (!isFinite(size) || size <= 0) size = Number(defaultBarSize) || 0
   return Math.max(0, size)

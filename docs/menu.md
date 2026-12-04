@@ -48,7 +48,7 @@ One card width at every level; the header shows where you are ("Reload"), or "Se
 | Settings › Sound | `karchy settings sound` | sound, audio, volume, speaker, speakers, microphone, mic, output, input device, headphones |
 | Settings › Input | `karchy settings input` | keyboard, mouse, touchpad, trackpad, input, input config |
 | Keybindings (the root row) | `karchy settings keybindings` | keybinds, keybindings, shortcuts, keys, hotkeys |
-| Settings › Appearance | `karchy settings appearance` | appearance, style, bar style, bar position, bar size, bar background, hide the bar, autohide, taskbar, lock screen clock, workspace layout, tiling, floating, looknfeel |
+| Settings › Appearance | `karchy settings appearance` | appearance, style, bar style, bar position, bar size, bar background, taskbar, lock screen clock, workspace layout, tiling, floating, looknfeel |
 | Settings › Fonts | `karchy settings fonts` | font, fonts, text size, monospace font, interface font, app font, terminal font |
 | Settings › Notifications | `karchy settings notifications` | notifications, do not disturb, dnd, silent |
 | Settings › Default apps | `karchy settings apps` | default apps, default browser, file associations |

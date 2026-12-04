@@ -721,29 +721,6 @@ function dockedOn(toplevels, workspaces, opts) {
   return false
 }
 
-// Whether a bar shows on its screen (D-298), as Windows' "Automatically hide
-// the taskbar": without autohide always; with it, while the pointer is on
-// the bar or has just reached the screen edge it sits on (`pointer`, which
-// the bar holds a moment after the pointer leaves), while one of its panels
-// or a card opened from it is open (`panelOpen`, `cardOpen`), while the menu
-// is open on its screen (`menuOpen`), and while a widget or the bar itself is
-// dragged (`dragging`). Under a fullscreen window the pointer doesn't bring
-// it: the window is over it, as Windows keeps the taskbar under a
-// full-screen app.
-function autohideShown(state) {
-  var s = state || {}
-  if (s.autohide !== true) return true
-  if (s.panelOpen === true || s.cardOpen === true || s.menuOpen === true || s.dragging === true) return true
-  if (s.fullscreen === true) return false
-  return s.pointer === true
-}
-
-// The space an autohiding bar keeps from windows: none, as on Windows, so
-// windows and a maximized one fill the screen and the bar shows over them.
-function reservesSpace(autohide, hidden) {
-  return autohide !== true && hidden !== true
-}
-
 function shownWorkspace(shown, workspace) {
   var name = String(workspace.name || "")
   for (var i = 0; i < shown.length; i++) {
@@ -759,8 +736,6 @@ if (typeof module !== "undefined") {
   module.exports = {
     normalizeStyle: normalizeStyle,
     dockedOn: dockedOn,
-    autohideShown: autohideShown,
-    reservesSpace: reservesSpace,
     barSizeFor: barSizeFor,
     nextPeekEdge: nextPeekEdge,
     peeksAt: peeksAt,
