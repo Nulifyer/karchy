@@ -587,10 +587,10 @@ index b28987f..99274d2 100644
  
 diff --git a/karchySnap.cpp b/karchySnap.cpp
 new file mode 100644
-index 0000000..f0e6f4c
+index 0000000..c6634a3
 --- /dev/null
 +++ b/karchySnap.cpp
-@@ -0,0 +1,386 @@
+@@ -0,0 +1,452 @@
 +#include "karchySnap.hpp"
 +
 +#include <algorithm>
@@ -631,7 +631,10 @@ index 0000000..f0e6f4c
 +
 +  SDrag g_drag;
 +  CHyprSignalListener g_motion, g_ended;
-+  CFunctionHook *g_snapHook = nullptr;
++  CFunctionHook *g_snapHook = nullptr, *g_moveHook = nullptr;
++  // The window the Lua config was told is being moved, by address, until it
++  // is told the move ended; kept apart from g_drag, which a motion resets.
++  std::string g_begun;
 +
 +  std::string handler() { return g_pOmarchyFloatingGlobalState->config.snapHandler->value(); }
 +
@@ -639,7 +642,7 @@ index 0000000..f0e6f4c
 +
 +  // Asks karchy's Lua config, in this process: the same as `hyprctl dispatch`,
 +  // which also evaluates a Lua expression. Returns what it returned, or "".
-+  std::string ask(const std::string &verb, const PHLWINDOW &window, const std::string &zone = "", const std::string &monitor = "") {
++  std::string ask(const std::string &verb, const std::string &window, const std::string &zone = "", const std::string &monitor = "") {
 +    const auto HANDLER = handler();
 +    if (HANDLER.empty())
 +      return "";
@@ -659,11 +662,15 @@ index 0000000..f0e6f4c
 +      }
 +      return out + "\"";
 +    };
-+    const auto CODE = std::format("return {}({}, {}, {}, {})", HANDLER, quoted(verb), quoted(address(window)), quoted(zone), quoted(monitor));
++    const auto CODE = std::format("return {}({}, {}, {}, {})", HANDLER, quoted(verb), quoted(window), quoted(zone), quoted(monitor));
 +    const auto OUT = lua->eval(CODE, true).value_or("");
 +    if (OUT == "nil" || OUT.starts_with("error"))
 +      return "";
 +    return OUT;
++  }
++
++  std::string ask(const std::string &verb, const PHLWINDOW &window, const std::string &zone = "", const std::string &monitor = "") {
++    return ask(verb, address(window), zone, monitor);
 +  }
 +
 +  void damagePreview() {
@@ -712,6 +719,35 @@ index 0000000..f0e6f4c
 +    g_layoutManager->endDragTarget();
 +    g_layoutManager->beginDragTarget(TARGET, MBIND_MOVE, std::nullopt, EXCLUSIVE);
 +    g_drag.restarting = false;
++  }
++
++  // A move begins: its first pointer motion, before Hyprland moves the window.
++  // The window's box now is where it was before the drag, which a drop
++  // remembers (D-312); the Lua config is told so with that box, and keeps a
++  // window that the drag carries to another workspace from being tiled there
++  // until it is let go.
++  void dragEnds() {
++    if (g_begun.empty())
++      return;
++    const auto ADDRESS = g_begun;
++    g_begun.clear();
++    ask("end", ADDRESS);
++  }
++
++  void dragBegins(Layout::Supplementary::CDragStateController *drag) {
++    if (g_drag.restarting || drag->mode() != MBIND_MOVE)
++      return;
++    const auto TARGET = drag->target();
++    const auto WINDOW = TARGET ? TARGET->window() : nullptr;
++    if (!WINDOW || !validMapped(WINDOW) || g_begun == address(WINDOW))
++      return;
++
++    dragEnds();
++    reset();
++    g_drag.window = WINDOW;
++    g_begun = address(WINDOW);
++    const auto BOX = TARGET->position();
++    ask("begin", WINDOW, std::format("{:.0f} {:.0f} {:.0f} {:.0f}", BOX.x, BOX.y, BOX.w, BOX.h));
 +  }
 +
 +  void onMotion() {
@@ -779,6 +815,8 @@ index 0000000..f0e6f4c
 +
 +    if (WINDOW && validMapped(WINDOW) && !ZONE.empty())
 +      ask("drop", WINDOW, ZONE, MONITOR);
++    // Also for a window closed during the drag: its address is let go.
++    dragEnds();
 +  }
 +
 +  // The preview: a translucent fill with a thin outline in the accent color.
@@ -910,19 +948,48 @@ index 0000000..f0e6f4c
 +      pos.y = *snap.y;
 +  }
 +
-+  void hookSnap() {
-+    for (const auto &match : HyprlandAPI::findFunctionsByName(OMARCHY_FLOATING_PHANDLE, "performSnap")) {
-+      if (!match.demangled.contains("CLayoutManager::performSnap"))
++  // A drag's pointer motion: the drag's start is seen before Hyprland moves
++  // the window (dragBegins).
++  using MouseMove = void (*)(Layout::Supplementary::CDragStateController *, const Vector2D &);
++  static_assert(std::is_same_v<decltype(&Layout::Supplementary::CDragStateController::mouseMove),
++                               void (Layout::Supplementary::CDragStateController::*)(const Vector2D &)>,
++                "mouseMove changed: check the D-312 change against Hyprland's DragController.cpp");
++
++  void hkMouseMove(Layout::Supplementary::CDragStateController *self, const Vector2D &pos) {
++    if (self->target())
++      dragBegins(self);
++    reinterpret_cast<MouseMove>(g_moveHook->m_original)(self, pos);
++  }
++
++  // Hooks the function whose demangled name contains `name`. Null when it
++  // isn't found, as when the distribution's build inlines it.
++  CFunctionHook *hook(const std::string &function, const std::string &name, void *replacement) {
++    for (const auto &match : HyprlandAPI::findFunctionsByName(OMARCHY_FLOATING_PHANDLE, function)) {
++      if (!match.demangled.contains(name))
 +        continue;
-+      g_snapHook = HyprlandAPI::createFunctionHook(OMARCHY_FLOATING_PHANDLE, match.address, reinterpret_cast<void *>(&hkPerformSnap));
-+      if (g_snapHook && !g_snapHook->hook()) {
-+        HyprlandAPI::removeFunctionHook(OMARCHY_FLOATING_PHANDLE, g_snapHook);
-+        g_snapHook = nullptr;
++      auto *hooked = HyprlandAPI::createFunctionHook(OMARCHY_FLOATING_PHANDLE, match.address, replacement);
++      if (hooked && !hooked->hook()) {
++        HyprlandAPI::removeFunctionHook(OMARCHY_FLOATING_PHANDLE, hooked);
++        hooked = nullptr;
 +      }
-+      break;
++      return hooked;
 +    }
++    return nullptr;
++  }
++
++  void unhook(CFunctionHook *&hooked) {
++    if (hooked)
++      HyprlandAPI::removeFunctionHook(OMARCHY_FLOATING_PHANDLE, hooked);
++    hooked = nullptr;
++  }
++
++  void hookFunctions() {
++    g_snapHook = hook("performSnap", "CLayoutManager::performSnap", reinterpret_cast<void *>(&hkPerformSnap));
 +    if (!g_snapHook)
 +      LOG(Log::ERR, "[hyprbars] karchy: performSnap not hooked; a monitor's edge can move a window off the window it sticks to");
++    g_moveHook = hook("mouseMove", "CDragStateController::mouseMove", reinterpret_cast<void *>(&hkMouseMove));
++    if (!g_moveHook)
++      LOG(Log::ERR, "[hyprbars] karchy: the drag's motion not hooked; a window's place before a drag is taken after its first step");
 +  }
 +} // namespace
 +
@@ -964,7 +1031,7 @@ index 0000000..f0e6f4c
 +  const auto &DRAG = g_layoutManager->dragController();
 +  g_motion = DRAG->m_events.motion.listen([] { onMotion(); });
 +  g_ended = DRAG->m_events.ended.listen([] { onEnded(); });
-+  hookSnap();
++  hookFunctions();
 +}
 +
 +void KarchySnap::stop() {
@@ -972,17 +1039,16 @@ index 0000000..f0e6f4c
 +  g_ended.reset();
 +  damagePreview();
 +  g_drag = {};
-+  if (g_snapHook) {
-+    HyprlandAPI::removeFunctionHook(OMARCHY_FLOATING_PHANDLE, g_snapHook);
-+    g_snapHook = nullptr;
-+  }
++  g_begun.clear();
++  unhook(g_moveHook);
++  unhook(g_snapHook);
 +}
 diff --git a/karchySnap.hpp b/karchySnap.hpp
 new file mode 100644
-index 0000000..7364e68
+index 0000000..1a7eeee
 --- /dev/null
 +++ b/karchySnap.hpp
-@@ -0,0 +1,39 @@
+@@ -0,0 +1,40 @@
 +#pragma once
 +
 +// karchy: a floating window dragged with the pointer at a screen edge or
@@ -993,7 +1059,8 @@ index 0000000..7364e68
 +// asks karchy's Lua config (`plugin:hyprbars:snap_handler`, o.drag_snap in
 +// default/hypr/snap.lua) for that box, for the snap on the drop and for the
 +// size from before the snap as the drag starts. The zones' boxes are worked
-+// out there only.
++// out there only. It hooks the drag's motion to tell the Lua config where the
++// window was before Hyprland's first step.
 +//
 +// It also gives Hyprland's edge magnet (general:snap, D-274) a window's
 +// magnet first: Hyprland's performSnap lets a monitor's edge move a window

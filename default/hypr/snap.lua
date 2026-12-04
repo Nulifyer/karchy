@@ -422,19 +422,24 @@ function o.move_to_monitor(direction)
   return action
 end
 
--- The drag of a floating window, for the titlebar plugin (D-312). It names
--- the zone under the pointer ("max", "l", "r", "lt", "lb", "rt", "rb") and
--- the monitor; this answers with what to do:
---   start    the drag has begun: a window on a half or a quarter, or still
---            of its size, gets the size it had before the snap, where it is
---            (the plugin then puts it back under the pointer). Returns
---            "restored" when it did. The place and size it had before the
---            snap, or else the ones it has as the drag begins, are what a
---            drop remembers, as on Windows: Super+Down gives them back.
+-- The drag of a window, for the titlebar plugin (D-312). It names the zone
+-- under the pointer ("max", "l", "r", "lt", "lb", "rt", "rb") and the
+-- monitor; this answers with what to do:
+--   begin    a window is being moved, any window on any workspace, and the
+--            third argument is its box ("x y w h") before the pointer moved
+--            it.
+--   start    the first motion of a floating window's drag: a window on a half
+--            or a quarter, or still of its size, gets the size it had before
+--            the snap, where it is (the plugin then puts it back under the
+--            pointer). Returns "restored" when it did. The place and size it
+--            had before the snap, or else the ones it had as the drag began,
+--            are what a drop remembers, as on Windows: Super+Down gives them
+--            back.
 --   preview  where the window would go, as "x y w h" of its frame (the
 --            titlebar and the border with it), or nothing where it would not
 --            be snapped: a dialog, a monitor whose workspace tiles.
 --   drop     the window was let go there: snapped, or maximized.
+--   end      the drag is over, after any drop; the window may have closed.
 local function frame(window, box)
   local border = tonumber(hl.get_config("general.border_size")) or 0
   local titlebar = workspace_modes.titlebar_height(window)
@@ -457,6 +462,24 @@ end
 -- monitor puts it there whether or not Hyprland has moved the window to that
 -- monitor yet.
 local drag_from = {}
+-- The window as each drag began, by address: its box before the pointer moved
+-- it, and its monitor then.
+local drag_began = {}
+
+local function drag_begin(window, text)
+  local x, y, w, h = tostring(text):match("^(%-?%d+) (%-?%d+) (%d+) (%d+)$")
+  drag_began[window.address] = x and {
+    monitor = window.monitor,
+    at = { x = tonumber(x), y = tonumber(y) },
+    size = { x = tonumber(w), y = tonumber(h) },
+    tags = window.tags,
+  } or nil
+end
+
+local function drag_end(address)
+  drag_from[address] = nil
+  drag_began[address] = nil
+end
 
 local function drag_start(window)
   drag_from[window.address] = nil
@@ -464,10 +487,13 @@ local function drag_start(window)
     return nil
   end
 
+  -- Where the window was as the drag began; without word of it, where it is
+  -- (one step of the pointer on).
+  local began = drag_began[window.address] or window
   local box = before(window)
-  local snapped_size = box ~= nil and (zone_of(window) ~= nil or zone_sized(window))
-  local from = snapped_size and box or { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y }
-  local x, y = corner(window)
+  local snapped_size = box ~= nil and (zone_of(began) ~= nil or zone_sized(began))
+  local from = snapped_size and box or { x = began.at.x, y = began.at.y, w = began.size.x, h = began.size.y }
+  local x, y = corner(began)
   drag_from[window.address] = { x = from.x - x, y = from.y - y, w = from.w, h = from.h }
   if not box then
     return nil
@@ -563,11 +589,18 @@ local DRAG_ZONES = { max = true, l = true, r = true, lt = true, lb = true, rt = 
 
 function o.drag_snap(verb, address, zone, monitor_name)
   local window = hl.get_window("address:" .. tostring(address))
+  if verb == "end" then
+    drag_end(window and window.address or tostring(address))
+    return nil
+  end
   if not (window and window.mapped) then
     return nil
   end
 
-  if verb == "start" then
+  if verb == "begin" then
+    drag_begin(window, zone)
+    return nil
+  elseif verb == "start" then
     return drag_start(window)
   end
 

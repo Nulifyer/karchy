@@ -1000,6 +1000,26 @@ for _, moved_during_drag in ipairs({ true, false }) do
   table.remove(stack, select(2, find("crosser")))
   table.remove(history, 1)
 end
+-- The plugin tells where the window was before the pointer moved it, and
+-- the drag's first motion comes a step later: the place given back is the
+-- one from before that step (round 2 found it 9,6 px off).
+local stepped = app("stepped", { workspace = workspace, at = { x = 287, y = 303 }, size = { x = 820, y = 544 } })
+o.drag_snap("begin", "stepped", "287 303 820 544")
+stepped.at = { x = 278, y = 309 }
+o.drag_snap("start", "stepped")
+o.drag_snap("drop", "stepped", "l", "LEFT")
+o.drag_snap("end", "stepped")
+snap_right()
+eq(box(stepped), "287,303 820x544", "Super+Right gives back the place from before the drag's first step")
+-- A half dragged off by one step is still known by its place as the drag
+-- began, and gets its earlier size back.
+o.drag_snap("drop", "stepped", "l", "LEFT")
+o.drag_snap("begin", "stepped", "12 73 621 715")
+stepped.at = { x = 21, y = 79 }
+eq(o.drag_snap("start", "stepped"), "restored", "a half moved one step gets its size back")
+o.drag_snap("end", "stepped")
+table.remove(stack, select(2, find("stepped")))
+table.remove(history, 1)
 local note = open("note", { floating = true, monitor = monitors[1], at = { x = 400, y = 300 }, size = { x = 300, y = 200 }, workspace = workspace })
 eq(o.drag_snap("preview", "note", "l", "LEFT"), nil, "a dialog is not snapped")
 eq(tostring(o.drag_snap("drop", "note", "l", "LEFT")) .. " " .. box(note), "nil 400,300 300x200", "and stays where it is dropped")
