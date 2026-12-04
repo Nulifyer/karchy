@@ -28,16 +28,19 @@ function filesOf(id) {
 const sourceOf = {}
 for (const p of pages) sourceOf[p.id] = filesOf(p.id).map(f => fs.readFileSync(dir + f, "utf8")).join("\n")
 
+// A page shows a text as written, or through I18n.t with a key whose English
+// is that text.
+const shows = (page, text) => sourceOf[page].includes('"' + text + '"')
+  || Object.keys(englishShell).some(k => englishShell[k] === text && sourceOf[page].includes('I18n.t("' + k + '")'))
+
 // 1. Every entry names a page, a label that page shows (so Settings can find
 // the row) and a heading it shows; ids are unique on a page.
 const ids = new Set()
 for (const e of entries) {
   assert.ok(sourceOf[e.page] !== undefined, e.label + ": no page " + e.page)
-  // As written, or through I18n.t with a key whose English is the label.
-  const keys = Object.keys(englishShell).filter(k => englishShell[k] === e.label)
-  assert.ok(sourceOf[e.page].includes('"' + e.label + '"') || keys.some(k => sourceOf[e.page].includes('I18n.t("' + k + '")')),
+  assert.ok(shows(e.page, e.label),
     e.page + ": the page doesn't show \"" + e.label + "\": rename or remove it in SearchIndex.json too")
-  if (e.under) assert.ok(sourceOf[e.page].includes('"' + e.under + '"'), e.page + ": no heading \"" + e.under + "\"")
+  if (e.under) assert.ok(shows(e.page, e.under), e.page + ": no heading \"" + e.under + "\"")
   assert.ok(!ids.has(e.page + "/" + e.id), e.page + ": two entries with the id " + e.id + " (give one an \"id\")")
   ids.add(e.page + "/" + e.id)
   for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "chargeLimit", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio", "firmwareSetup", "languages", "inputMethods"].includes(need), "unknown need " + need)
@@ -83,7 +86,9 @@ function rowsOf(source) {
     let flat = "", d = 0
     for (const c of source.slice(re.lastIndex, i)) { if (c === "{") d++; else if (c === "}") d--; else if (d === 0) flat += c }
     const p = /(?:^|[\s;])(?:text|label|title):\s*"([^"]+)"\s*(?:$|[;\n])/m.exec(flat)
+    const t = /(?:^|[\s;])(?:text|label|title):\s*(?:Commons\.)?I18n\.t\("([^"]+)"\)\s*(?:$|[;\n])/m.exec(flat)
     if (p) out.push(p[1])
+    else if (t && englishShell[t[1]]) out.push(englishShell[t[1]])
   }
   return out
 }
