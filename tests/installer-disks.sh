@@ -12,6 +12,7 @@ set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export KARCHY_LSBLK_JSON=$root/tests/installer-disks/lsblk.json
 export KARCHY_INSTALL_LOG=/dev/null
+KARCHY_SRC=$root
 # shellcheck source=install/lib.sh
 source "$root/install/lib.sh"
 # shellcheck source=install/disks.sh
@@ -112,5 +113,12 @@ KARCHY_ENCRYPT=encrypted
 KARCHY_DISK_NAMES=("/dev/x=data" "/dev/y=Data 2")
 same "free names count up and ignore case" "Data 3" "$(form_free_name Data)"
 same "a name in use is found whatever its case" "yes" "$(form_name_taken DATA && echo yes)"
+
+# The account the form makes: its full name is judged by the same owner as
+# the username (system/users), before anything is erased.
+same "a full name is accepted" "" "$(form_user_refusal tester "Kim Tester")"
+same "no full name is accepted" "" "$(form_user_refusal tester "")"
+same "a full name with a colon is refused" "A full name can't contain : , or =, and is 80 characters at most." \
+  "$(form_user_refusal tester "Kim: Tester")"
 
 exit "$failed"

@@ -279,8 +279,9 @@ base_user() {
   # as the shell, a home nobody else opens and, on an encrypted disk (where
   # the computer logs them in by itself), the keyring's key, before any
   # snapshot is taken. Settings › Users makes
-  # later accounts the same way. The password goes in on stdin.
-  printf '%s\n' "$KARCHY_PASSWORD" | in_target /usr/lib/karchy/users-settings add "$KARCHY_USER" admin
+  # later accounts the same way. The full name (the form's, may be empty) is
+  # the one the sign-in screen shows. The password goes in on stdin.
+  printf '%s\n' "$KARCHY_PASSWORD" | in_target /usr/lib/karchy/users-settings add "$KARCHY_USER" admin "$KARCHY_FULL_NAME"
   in_target passwd --lock root
   # The sudo policy comes from karchy-settings too.
   in_target visudo -cf /etc/sudoers.d/karchy

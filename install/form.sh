@@ -380,6 +380,7 @@ form_screen() {
   [[ -z ${KARCHY_DISK:-} ]] || ui_field "Install on" "$(disks_title "$KARCHY_DISK")"
   [[ -z ${KARCHY_ENCRYPT:-} ]] || ui_field "Encryption" "$(form_protection_label)"
   [[ -z ${KARCHY_USER:-} ]] || ui_field "User" "$KARCHY_USER"
+  [[ -z ${KARCHY_FULL_NAME:-} ]] || ui_field "Full name" "$KARCHY_FULL_NAME"
   [[ -z ${KARCHY_PASSWORD:-} ]] || ui_field "Password" "set"
   [[ -z ${FORM_OTHERS_ASKED:-} ]] || ui_field "Other disks" "$(form_other_disks_label)"
   [[ -z ${KARCHY_HOSTNAME:-} ]] || ui_field "Computer" "$KARCHY_HOSTNAME"
@@ -420,7 +421,15 @@ form_run() {
   # After the password: an encrypted volume on a kept disk is tried with it.
   form_other_disks
   form_screen
-  KARCHY_FULL_NAME=$(gum input --header "Full name (for git, optional)") || form_cancel
+  # The account's full name, shown at the sign-in screen and in Settings ›
+  # Users, and git's author name.
+  KARCHY_FULL_NAME=""
+  while true; do
+    KARCHY_FULL_NAME=$(gum input --header "Full name (optional)" --value "$KARCHY_FULL_NAME") || form_cancel
+    reason=$(form_user_refusal "$KARCHY_USER" "$KARCHY_FULL_NAME")
+    [[ -n $reason ]] || break
+    form_retry "$reason"
+  done
   while true; do
     KARCHY_EMAIL=$(gum input --header "Email (for git, optional)" --value "${KARCHY_EMAIL:-}") || form_cancel
     [[ -z $KARCHY_EMAIL || $KARCHY_EMAIL =~ ^[^[:space:]@]+@[^[:space:]@]+\.[^[:space:]@]+$ ]] && break
@@ -473,13 +482,14 @@ form_run() {
   fi
 }
 
-# Why a name can't be the new account's, or nothing. The rule is the one
+# Why a name (and a full name, the second argument) can't be the new
+# account's, or nothing. The rule is the one
 # Settings › Users applies to accounts added later (system/users): its
 # shape, and the names the installed system makes for itself (root, service
 # users, groups), which useradd would refuse only after the disk is erased.
 form_user_refusal() {
   local reason
-  reason=$("$KARCHY_SRC/system/users/users-settings" check add "$1" admin 2>&1 >/dev/null) || true
+  reason=$("$KARCHY_SRC/system/users/users-settings" check add "$1" admin "${2:-}" 2>&1 >/dev/null) || true
   printf '%s' "${reason#users-settings: }"
 }
 
@@ -551,6 +561,8 @@ form_load() {
   local refusal
   refusal=$(form_user_refusal "$KARCHY_USER")
   [[ -z $refusal ]] || die "$file names \"$KARCHY_USER\" as the user. $refusal Nothing was changed."
+  refusal=$(form_user_refusal "$KARCHY_USER" "${KARCHY_FULL_NAME:-}")
+  [[ -z $refusal ]] || die "$file sets KARCHY_FULL_NAME to \"$KARCHY_FULL_NAME\". $refusal Nothing was changed."
   [[ -b $KARCHY_DISK ]] || die "$file names $KARCHY_DISK as the disk, which is not a disk on this computer (lsblk lists them); nothing was changed."
   KARCHY_KEYMAP=${KARCHY_KEYMAP:-us}
   KARCHY_BEES=${KARCHY_BEES:-yes}

@@ -67,7 +67,7 @@ The installer asks these questions in order. Nothing is written to a disk while 
 | Disk encryption | **Encrypted** is selected already. See [Disk encryption](#disk-encryption). |
 | Username and password | One password. On an encrypted install it opens the disk and logs you in. |
 | Other internal disks | Asked for each other internal disk. See [Other internal disks](#other-internal-disks). |
-| Name and email | Used to set up git. |
+| Full name and email | Both optional. The full name is the one the sign-in screen and Settings › Users show; git uses both. |
 | Computer name | The name the computer has on the network. |
 | Timezone | |
 | Release channel | Where karchy's own updates come from. **stable** gets each change a week after nightly, **nightly** gets every change. Only channels that have a release are offered. You can change it later. |
@@ -207,7 +207,8 @@ Those five are required. The optional ones:
 | Variable | Values | Default |
 | --- | --- | --- |
 | `KARCHY_KEYMAP` | a console keyboard layout, such as `de` | `us` |
-| `KARCHY_FULL_NAME`, `KARCHY_EMAIL` | for git | none |
+| `KARCHY_FULL_NAME` | the account's full name, shown at the sign-in screen, and git's author name; up to 80 characters without `:` `,` `=` | none |
+| `KARCHY_EMAIL` | for git | none |
 | `KARCHY_ENCRYPT` | `encrypted`, or `login` for no encryption | `encrypted` |
 | `KARCHY_ENCRYPT_DISKS` | other internal disks to erase and encrypt, separated by spaces: `"/dev/sdb /dev/nvme1n1"`. Needs `KARCHY_ENCRYPT=encrypted` | none |
 | `KARCHY_PLAIN_DISKS` | other internal disks to erase as storage without encryption, separated by spaces | none |
