@@ -1,6 +1,8 @@
 // How far a touchpad swipe and a wheel notch move the shell's lists and pages
 // (D-215): shell/Ui/ScrollModel.js, and that every view that scrolls takes its
-// events through Ui/WheelScroll.
+// events through Ui/WheelScroll. Who takes the wheel over a control inside a
+// page that scrolls (D-322): the controls ask Ui/WheelGate, which WheelScroll
+// tells of every movement.
 //
 //   bun tests/scroll-model.js "$PWD"      (or node)
 const assert = require("assert")
@@ -8,7 +10,7 @@ const fs = require("fs")
 const path = require("path")
 const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/Ui/ScrollModel.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { touchpad, wheel, clamp, flingVelocity, flingDuration, flingDistance, NOTCH, MAX_FLING, MIN_FLING, REST_MS, DRAG }")()
+const M = new Function(src + "\nreturn { touchpad, wheel, clamp, flingVelocity, flingDuration, flingDistance, controlTakesWheel, NOTCH, MAX_FLING, MIN_FLING, REST_MS, DRAG, CONTROL_PAUSE_MS }")()
 const near = (got, want, by, what) => assert.ok(Math.abs(got - want) <= by, `${what}: ${got}, wanted ${want} ± ${by}`)
 
 // A touchpad: Qt's angleDelta is 12 times the compositor's value, and so are
@@ -62,6 +64,31 @@ assert.strictEqual(M.flingDistance(0, 1), 0)
 // The fastest flick goes about as far as Brave's did (1900 px).
 near(M.flingDistance(M.MAX_FLING, 10), 1900, 150, "the longest glide")
 
+// A control under the pointer: with the keyboard it takes the wheel at once;
+// without, only once the page has rested a while, so a scroll that carries a
+// slider under the pointer goes on scrolling the page.
+assert.ok(M.CONTROL_PAUSE_MS >= 500 && M.CONTROL_PAUSE_MS <= 1500, "a pause people notice: " + M.CONTROL_PAUSE_MS)
+assert.strictEqual(M.controlTakesWheel(true, 0), true, "focused, mid-scroll")
+assert.strictEqual(M.controlTakesWheel(false, 0), false, "the notch that scrolled the page")
+assert.strictEqual(M.controlTakesWheel(false, 150), false, "the next notch of the same turn")
+assert.strictEqual(M.controlTakesWheel(false, M.CONTROL_PAUSE_MS - 1), false, "just before the pause")
+assert.strictEqual(M.controlTakesWheel(false, M.CONTROL_PAUSE_MS), true, "after the pause")
+assert.strictEqual(M.controlTakesWheel(false, Date.now()), true, "a page never scrolled")
+assert.strictEqual(M.controlTakesWheel(undefined, NaN), true, "nothing known: the control's")
+
+// The controls ask the gate, and the page tells it of every movement.
+const read = name => fs.readFileSync(path.join(root, name), "utf8")
+const scroll = read("shell/Ui/WheelScroll.qml")
+assert.ok(/view\.contentY = to\s*\n\s*WheelGate\.scrolled\(\)/.test(scroll), "WheelScroll marks a touchpad's and a glide's movement")
+assert.ok(/step\.restart\(\)\s*\n\s*WheelGate\.scrolled\(\)/.test(scroll), "WheelScroll marks a wheel notch's movement")
+assert.ok(/singleton WheelGate 1\.0 WheelGate\.qml/.test(read("shell/Ui/qmldir")), "WheelGate is the module's singleton")
+const slider = read("shell/Ui/PanelSlider.qml")
+assert.ok(/onWheel:[\s\S]*?WheelGate\.controlTakesIn\(root, [^)]*focusItem\.activeFocus\)/.test(slider), "a slider asks the gate with its focus")
+assert.ok(/focusItem: root/.test(read("shell/Ui/PageSlider.qml")), "a Settings slider's focus is its own")
+const number = read("shell/Ui/NumberField.qml")
+assert.ok(/MouseArea \{[\s\S]*?acceptedButtons: Qt\.NoButton[\s\S]*?WheelGate\.controlTakesIn\(spin, spin\.activeFocus\)[\s\S]*?wheel\.accepted = false/.test(number), "a spin box asks the gate and leaves the wheel to the page")
+assert.ok(!/wheelEnabled:\s*true/.test(number), "a spin box's own wheel stays off")
+
 // Every view that scrolls up and down has a WheelScroll, and nothing reads a
 // scroll distance from a wheel event on its own.
 const files = []
@@ -81,6 +108,14 @@ for (const file of files) {
   if (name === "shell/Ui/WheelScroll.qml") continue
   const text = fs.readFileSync(file, "utf8")
   assert.ok(!/pixelDelta\.[xy]\s*(\|\||!==|\?)/.test(text) || name.includes("screensaver"), name + " turns a wheel event into a distance itself: use WheelScroll")
+  // No control takes the wheel past the gate: Qt's own wheel stays off, and
+  // a dropdown, closed, never takes it (Windows' and GNOME's don't).
+  assert.ok(!/wheelEnabled:\s*true/.test(text), name + " turns a control's own wheel on: ask WheelGate")
+  const own = new Set((text.match(/component\s+(\w+)\s*:/g) || []).map(c => c.replace(/component\s+|\s*:/g, "")))
+  const qtControls = (text.match(/^\s*(?:\w+\.)?(Slider|RangeSlider|Dial|Tumbler|ComboBox)\s*\{/gm) || [])
+    .map(c => c.trim().replace(/\s*\{$/, "")).filter(c => c.includes(".") || (!own.has(c) && /import QtQuick\.Controls\s*$/m.test(text)))
+  assert.deepStrictEqual(qtControls, [], name + " uses a Qt control that takes the wheel: use PageSlider, NumberField or Dropdown")
+  if (/(Searchable)?Dropdown\.qml$/.test(name)) assert.ok(!/onWheel|WheelHandler/.test(text.replace(/WheelScroll\s*\{[^}]*\}/g, "")), name + " takes the wheel while closed")
   const opened = (text.match(/^\s*(Flickable|ListView|GridView|ScrollView)\s*\{/gm) || []).length
   if (!opened) continue
   const want = fixed[name] ? 0 : shared[name] ? 1 : opened

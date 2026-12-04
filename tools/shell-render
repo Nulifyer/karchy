@@ -24,6 +24,9 @@
 #                                                          (drag: pressed at the
 #                                                          first point, let go at
 #                                                          the second)
+#                wheel=120,48,-120                         a mouse wheel at a
+#                                                          point: notches of 120,
+#                                                          negative down the page
 #                wait=800                                  a pause, milliseconds
 #              Shots are taken one after another in the same window, so each
 #              starts where the last one ended.

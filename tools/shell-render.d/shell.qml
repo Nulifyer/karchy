@@ -110,7 +110,7 @@ ShellRoot {
     Delete: Qt.Key_Delete, F5: Qt.Key_F5
   })
 
-  // One step: a key, a chord, text, a click or a pause. False for a step
+  // One step: a key, a chord, text, a click, a wheel or a pause. False for a step
   // that isn't known.
   function play(step) {
     var window = shell.wrapper.Window.window
@@ -131,6 +131,9 @@ ShellRoot {
     } else if (step.indexOf("move=") === 0) {
       var to = step.slice(5).split(",")
       events.mouseMove(shell.wrapper, Number(to[0]), Number(to[1]), 0, Qt.NoButton, Qt.NoModifier)
+    } else if (step.indexOf("wheel=") === 0) {
+      var w = step.slice(6).split(",").map(Number)
+      events.mouseWheel(shell.wrapper, w[0], w[1], Qt.NoButton, Qt.NoModifier, 0, w[2], 0)
     } else if (step.indexOf("wait=") === 0) {
       return Number(step.slice(5))
     } else if (step === "Backtab" || step === "Shift+Tab") {

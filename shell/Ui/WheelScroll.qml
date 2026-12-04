@@ -11,7 +11,9 @@ import "ScrollModel.js" as ScrollModel
 // on after a flick; a wheel notch moves three lines. Qt's Flickable alone moved
 // a twelfth as far for the same swipe and stopped when the fingers lifted
 // (ScrollModel.js has the numbers). At the end of the view the event is left
-// for a view around it.
+// for a view around it. Each movement is marked in WheelGate, so a slider or
+// spin box passing under the pointer leaves the rest of the scroll to the
+// page (D-322).
 WheelHandler {
   id: root
 
@@ -43,6 +45,7 @@ WheelHandler {
     const to = ScrollModel.clamp(from - delta, minY, maxY)
     if (to === from) return false
     view.contentY = to
+    WheelGate.scrolled()
     return true
   }
 
@@ -80,6 +83,7 @@ WheelHandler {
       }
       step.to = to
       step.restart()
+      WheelGate.scrolled()
     } else {
       step.stop()
       const delta = ScrollModel.touchpad(angle)

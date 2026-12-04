@@ -108,8 +108,8 @@ Item {
 
   PanelSlider {
     id: slider
-    // Settings pages keep the wheel on the slider under the pointer.
-    wheelYieldsToScroll: false
+    // The keyboard is this slider's own, so a focused one takes the wheel.
+    focusItem: root
     anchors.top: parent.top
     anchors.bottom: parent.bottom
     x: -root.overhang

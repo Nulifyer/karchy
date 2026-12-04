@@ -104,6 +104,26 @@ Column {
 
     onValueModified: root.modified(value)
 
+    // A notch steps it as its buttons do, where WheelGate lets a control
+    // take the wheel (D-322); otherwise the page around it scrolls. Qt's own
+    // wheel handling stays off. A MouseArea, not a WheelHandler: a wheel a
+    // handler leaves goes no further than the spin box, and the page would
+    // stop.
+    MouseArea {
+      anchors.fill: parent
+      z: 1
+      acceptedButtons: Qt.NoButton
+      onWheel: function(wheel) {
+        if (!spin.enabled || wheel.angleDelta.y === 0 || !WheelGate.controlTakesIn(spin, spin.activeFocus)) {
+          wheel.accepted = false
+          return
+        }
+        if (wheel.angleDelta.y > 0) spin.increase()
+        else spin.decrease()
+        root.modified(spin.value)
+      }
+    }
+
     background: BorderSurface {
       color: Style.controlFill(spin._focused, spin._hot, root.foreground, root.accent)
       borderSpec: spin._borderSpec

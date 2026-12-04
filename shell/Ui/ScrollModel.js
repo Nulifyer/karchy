@@ -34,6 +34,19 @@ var REST_MS = 200
 var SAMPLE_COUNT = 4
 var SAMPLE_MS = 120
 
+// A slider, spin box or dropdown inside a page that scrolls takes the wheel
+// only when it has the keyboard, or when the page hasn't scrolled for this
+// long (D-322): a page being scrolled goes on scrolling as controls pass
+// under the pointer, as in Windows' Settings and GNOME's, and a wheel turned
+// over a control after a pause changes it. A touchpad's glide counts as
+// scrolling until it stops. Firefox waits 1.5 s; a turn of the wheel's
+// notches comes well under 0.2 s apart.
+var CONTROL_PAUSE_MS = 800
+
+function controlTakesWheel(focused, sinceScrollMs) {
+  return focused === true || !(sinceScrollMs < CONTROL_PAUSE_MS)
+}
+
 // Pixels a touchpad event moves the content: positive scrolls back (up).
 function touchpad(angleDelta) {
   return angleDelta
