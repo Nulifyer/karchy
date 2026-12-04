@@ -59,7 +59,7 @@ FilesDialog {
   function when(ms) {
     if (!(ms > 0)) return ""
     const d = new Date(ms)
-    return I18n.longDate(d) + ", " + Qt.formatTime(d, "HH:mm")
+    return I18n.t("common.dateTime").arg(I18n.longDate(d)).arg(Qt.formatTime(d, "HH:mm"))
   }
 
   Connections {

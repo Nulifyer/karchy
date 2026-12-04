@@ -45,7 +45,7 @@ ColumnLayout {
   function summary() {
     var parts = [user.name, user.admin ? Commons.I18n.t("users.roleAdmin") : Commons.I18n.t("users.roleStandard")]
     if (user.signedIn && !you) parts.push(Commons.I18n.t("users.signedIn"))
-    return parts.join(", ")
+    return Commons.I18n.list(parts)
   }
 
   onOpenChanged: if (!open) closeParts()

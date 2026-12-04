@@ -307,11 +307,11 @@ function installsText(app, info) {
   if (app.source === "aur" && packages.length > 1) {
     var built = app.aur || packages.slice(0, 1)
     var rest = packages.filter(function(p) { return built.indexOf(p) < 0 })
-    if (rest.length === 0) return Words.t("quickInstall.aurBuilt", "%1 from the AUR (built on this computer from a community-maintained script)").replace("%1", built.join(", "))
+    if (rest.length === 0) return Words.t("quickInstall.aurBuilt", "%1 from the AUR (built on this computer from a community-maintained script)").replace("%1", Words.list(built))
     return Words.fill(Words.t("quickInstall.aurBuiltWith", "%1 from the AUR (built on this computer from a community-maintained script), with %2 from the package repositories"),
-      [built.join(", "), rest.join(", ")])
+      [Words.list(built), Words.list(rest)])
   }
-  var pkgs = packages.join(", ")
+  var pkgs = Words.list(packages)
   var repo = info && typeof info === "object" ? String(info.repo || "") : ""
   var from = repo !== "" && packages.length === 1 && app.source !== "aur" && !app.feature
     ? Words.t("quickInstall.fromRepo", "from the %1 repository").replace("%1", repo)
@@ -419,8 +419,8 @@ function aboutRows(info) {
   if (info.version) out.push({ label: Words.t("quickInstall.version", "Version"), value: String(info.version), link: "" })
   var licences = String(info.licence || "").split(/\s{2,}/).filter(function(l) { return l.trim() !== "" })
   if (licences.length > 3) out.push({ label: Words.t("quickInstall.licence", "Licence"),
-    value: Words.fill(Words.tn("quickInstall.andMore", licences.length - 3, "%1 and %2 more", "%1 and %2 more"), [licences.slice(0, 3).join(", "), licences.length - 3]), link: "" })
-  else if (licences.length > 0) out.push({ label: Words.t("quickInstall.licence", "Licence"), value: licences.join(", "), link: "" })
+    value: Words.fill(Words.tn("quickInstall.andMore", licences.length - 3, "%1 and %2 more", "%1 and %2 more"), [Words.list(licences.slice(0, 3)), licences.length - 3]), link: "" })
+  else if (licences.length > 0) out.push({ label: Words.t("quickInstall.licence", "Licence"), value: Words.list(licences), link: "" })
   var site = String(info.website || "")
   if (/^https?:\/\//.test(site)) out.push({ label: Words.t("quickInstall.website", "Website"), value: site.replace(/^https?:\/\//, "").replace(/\/$/, ""), link: site })
   return out
@@ -436,9 +436,9 @@ function sizeText(info, aur, multilibPending) {
   if (parts.length === 0) return multilibPending ? Words.t("quickInstall.countedLater", "Counted once Arch's 32-bit repository is on, which installing turns on.") : ""
   if (info.alone)
     return Words.fill(multilibPending ? Words.t("quickInstall.aloneLater", "%1 for %2 alone; the 32-bit packages it needs are counted once Arch's 32-bit repository is on, which installing turns on")
-      : Words.t("quickInstall.alone", "%1 for %2 alone"), [parts.join(", "), info.alone])
+      : Words.t("quickInstall.alone", "%1 for %2 alone"), [Words.list(parts), info.alone])
   if (info.count > 1) parts.push(Words.fill(Words.tn("quickInstall.packagesNeeded", info.count, "%1 package with what it needs", "%1 packages with what it needs"), [info.count]))
-  var text = parts.join(", ")
+  var text = Words.list(parts)
   if (aur) text = Words.t("quickInstall.aurOnTop", "%1 from the repositories; the AUR build comes on top").replace("%1", text)
   return text
 }

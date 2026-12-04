@@ -89,7 +89,7 @@ ColumnLayout {
             textFormat: Text.PlainText
             text: job.failed ? job.info.message
               : job.info.state === "asking" ? Commons.I18n.t("files.waitingAnswer")
-              : [Model.jobDetail(job.info), job.info.totalItems > 1 ? job.info.current : ""].filter(function(t) { return t !== "" }).join(", ")
+              : Commons.I18n.list([Model.jobDetail(job.info), job.info.totalItems > 1 ? job.info.current : ""].filter(function(t) { return t !== "" }))
             color: job.failed ? Commons.Color.status.error : Commons.Color.textSecondary
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall

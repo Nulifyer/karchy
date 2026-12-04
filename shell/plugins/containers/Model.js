@@ -296,7 +296,7 @@ function volumeLine(v) {
   if (!v) return ""
   var users = v.containers || []
   var use = users.length === 0 ? Words.t("containers.unused", "Unused")
-    : users.length <= 2 ? Words.t("containers.usedBy", "Used by %1").replace("%1", users.join(", "))
+    : users.length <= 2 ? Words.t("containers.usedBy", "Used by %1").replace("%1", Words.list(users))
     : Words.fill(Words.tn("containers.usedByMore", users.length - 1, "Used by %1 and %2 more", "Used by %1 and %2 more"), [users[0], users.length - 1])
   return [bytesText(v.size), use].filter(function(s) { return s }).join(" · ")
 }

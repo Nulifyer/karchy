@@ -170,8 +170,8 @@ ColumnLayout {
       SettingsLabel { text: Commons.I18n.t("datetime.now") }
       SettingValue {
         // 12-hour when the bar's clock is, so the two never disagree.
-        value: Commons.I18n.longDate(root.now) + ", " + Commons.I18n.formatTime(root.now,
-          /AP/i.test(root.clockFormat.replace(/'[^']*'?/g, "")) ? "h:mm AP" : "HH:mm")
+        value: Commons.I18n.t("common.dateTime").arg(Commons.I18n.longDate(root.now)).arg(Commons.I18n.formatTime(root.now,
+          /AP/i.test(root.clockFormat.replace(/'[^']*'?/g, "")) ? "h:mm AP" : "HH:mm"))
       }
 
       SettingRow {

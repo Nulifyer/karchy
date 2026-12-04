@@ -488,7 +488,7 @@ ColumnLayout {
       Layout.fillWidth: true
       textFormat: Text.PlainText
       wrapMode: Text.Wrap
-      text: (root.confirming ? Commons.I18n.t("keybindings.alsoBoundBoth") : Commons.I18n.t("keybindings.alsoBound")).arg(root.captureConflicts.map(function(row) { return row.action }).join(", "))
+      text: (root.confirming ? Commons.I18n.t("keybindings.alsoBoundBoth") : Commons.I18n.t("keybindings.alsoBound")).arg(Commons.I18n.list(root.captureConflicts.map(function(row) { return row.action })))
       color: Commons.Color.status.warning
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -732,7 +732,7 @@ ColumnLayout {
               }
               Quiet {
                 visible: rowItem.modelData.conflicts.length > 0
-                text: Commons.I18n.t("keybindings.alsoBound").arg(rowItem.modelData.conflicts.join(", "))
+                text: Commons.I18n.t("keybindings.alsoBound").arg(Commons.I18n.list(rowItem.modelData.conflicts))
                 color: Commons.Color.status.warning
               }
               Quiet {
@@ -774,8 +774,8 @@ ColumnLayout {
                 Layout.fillWidth: true
                 textFormat: Text.PlainText
                 wrapMode: Text.Wrap
-                text: Commons.I18n.t("keybindings.alsoBound").arg(root.captureConflicts.filter(function(other) { return other.id !== rowItem.modelData.id })
-                  .map(function(other) { return other.action }).join(", "))
+                text: Commons.I18n.t("keybindings.alsoBound").arg(Commons.I18n.list(root.captureConflicts.filter(function(other) { return other.id !== rowItem.modelData.id })
+                  .map(function(other) { return other.action })))
                 color: Commons.Color.status.warning
                 font.family: Style.font.family
                 font.pixelSize: Style.font.body

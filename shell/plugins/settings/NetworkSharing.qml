@@ -41,7 +41,7 @@ Section {
     { label: "LocalSend", value: !loaded ? "" : !fw.localsend_installed ? Commons.I18n.t("network.notInstalled")
         : Commons.I18n.tn("network.localsendReceives", trusted).arg(Commons.I18n.formatNumber(trusted)) },
     { label: Commons.I18n.t("network.openPorts"), value: !loaded ? "" : (fw.open_on || []).length === 0 ? Commons.I18n.t("network.none")
-        : Commons.I18n.t("network.localsendPort").arg(fw.port).arg(fw.open_on.map(deviceName).join(", ")) }
+        : Commons.I18n.t("network.localsendPort").arg(fw.port).arg(Commons.I18n.list(fw.open_on.map(deviceName))) }
   ]
 
   Process {

@@ -820,6 +820,7 @@
   "common.filterPlaceholder": "Filter  (Ctrl+F)",
   "common.listAnd": "%1 and %2",
   "common.listComma": ", ",
+  "common.dateTime": "%1, %2",
   "format.unit.B": "B",
   "format.unit.kB": "kB",
   "format.unit.MB": "MB",
