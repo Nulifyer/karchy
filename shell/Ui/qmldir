@@ -20,6 +20,7 @@ Dropdown 1.0 Dropdown.qml
 EmptyState 1.0 EmptyState.qml
 ExpanderRow 1.0 ExpanderRow.qml
 FilterInput 1.0 FilterInput.qml
+FolderWatch 1.0 FolderWatch.qml
 FocusRing 1.0 FocusRing.qml
 IconContentBounds 1.0 IconContentBounds.qml
 InfoTip 1.0 InfoTip.qml

@@ -10,7 +10,7 @@ Settings is where everything that is set and left lives. The menu (Super+Space) 
 
 Most sections have a command that reads and saves the same values the page does. Use that command, not the JSON file. The command validates the value, writes the file, and applies the change to the running session. The commands are hidden from `karchy commands`. Call them by their file name: `karchy-settings-input status`.
 
-Every command prints JSON for `status`. Read `status` before a change, and read it again after the change to confirm.
+Every command prints JSON for `status`. Read `status` before a change, and read it again after the change to confirm. Settings › Users and Appearance, when open, show a change made by their commands at once; there is no need to close and reopen the window for the person to see it.
 
 ## Sections
 

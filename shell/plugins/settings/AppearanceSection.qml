@@ -229,6 +229,22 @@ ColumnLayout {
     }
   }
 
+  // A background chosen outside the page, by `karchy-settings-background`,
+  // `karchy theme bg set` or Files' Set as background, shows at once
+  // (D-323): its settings file and the link to the picture in use are each
+  // replaced by a rename.
+  FolderWatch {
+    folders: [(Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/karchy",
+      Quickshell.env("HOME") + "/.local/state/karchy/current"]
+    names: {
+      var watched = {}
+      watched[folders[0]] = ["background.json"]
+      watched[folders[1]] = ["background"]
+      return watched
+    }
+    onChanged: root.readBackground()
+  }
+
   // The background in use, by its file's name without the ending
   // ("2-mountain-lake"). It is a link that a new choice replaces, read again
   // when this page's own picker is done, when the theme changes (a theme

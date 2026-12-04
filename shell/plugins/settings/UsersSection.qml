@@ -213,6 +213,15 @@ ColumnLayout {
 
   NetworkAction { id: act; polkit: true }
 
+  // A change made outside the page, by `karchy-settings-users` in a terminal
+  // or by an agent, shows at once (D-323): a picture saved or removed, an
+  // account, its name or its role (shadow's files are renamed into place).
+  FolderWatch {
+    folders: ["/var/lib/AccountsService/icons", "/etc"]
+    names: ({ "/etc": ["passwd", "group"] })
+    onChanged: root.refresh()
+  }
+
   // The terminal a password change ran in has closed: show what it left.
   Connections {
     target: Hyprland
