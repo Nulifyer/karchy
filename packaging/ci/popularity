@@ -1,0 +1,159 @@
+#!/bin/bash
+# Quick install's popularity, refreshed from Arch's pkgstats every two weeks
+# (D-338). Run by .github/workflows/upkeep.yml (job popularity) on the 2nd and
+# 16th of each month; runs on a workstation too.
+#
+# Usage: packaging/ci/popularity [--commit | --push]
+#
+#   tools/catalog-popularity writes each entry's `popularity` into
+#   default/karchy/quick-install.json. The change is kept only when it is
+#   popularity alone (tools/catalog-popularity --changes: no app added,
+#   removed, moved or edited) and the checks that read the numbers pass
+#   (every entry has one, and the window's search and headings still order
+#   as tools/quick-install-search-check expects). Then:
+#   - without an option, the changes are printed and left in the checkout.
+#   - --commit commits them here, one commit "chore(quick-install): app
+#     popularity follows Arch's pkgstats to <month>", whose body lists what
+#     moved most.
+#   - --push also pushes that commit to origin's main, rebasing onto a main
+#     that moved, and starts checks there (a push with the workflow's own
+#     token starts no workflow), so nightly takes it once they pass, as the
+#     titlebars' range moves (packaging/ci/titlebars).
+#   Anything that stops it (pkgstats or a mirror down, more than popularity
+#   changed, a check failing, the push refused) opens "Quick install
+#   popularity didn't refresh" with the reason, leaves main as it was, and
+#   fails; the next refresh that lands closes it.
+#
+# Without GH_TOKEN (a workstation), issues are printed instead of filed
+# (packaging/ci/issue). KARCHY_POPULARITY_CMD (a command run in the checkout)
+# stands in for tools/catalog-popularity and KARCHY_POPULARITY_CHECKS for the
+# checks (tests/popularity-ci.sh).
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+cd "$ROOT"
+CATALOG=default/karchy/quick-install.json
+TITLE="Quick install popularity didn't refresh"
+ISSUE=$ROOT/packaging/ci/issue
+
+run_url="a run on a workstation"
+[[ -z ${GITHUB_RUN_ID:-} ]] || run_url="${GITHUB_SERVER_URL:-https://github.com}/${GH_REPO:-${GITHUB_REPOSITORY:-}}/actions/runs/$GITHUB_RUN_ID"
+
+issue() {
+  if [[ -n ${GH_TOKEN:-} ]]; then
+    "$ISSUE" "$@"
+  else
+    printf '== issue (%s): %s\n' "$1" "$2"
+    [[ $1 != open ]] || cat
+  fi
+}
+
+# Put the list back, file the reason with the end of LOG, and fail.
+stop() {
+  local why=$1 log=${2:-}
+  git checkout --quiet -- "$CATALOG" 2>/dev/null || true
+  {
+    printf 'The two-weekly refresh of Quick install'"'"'s app popularity stopped: %s (run: %s). The list on main is as it was; it only orders apps, so nothing is broken meanwhile. The next refresh tries again, or run it now with Actions › upkeep › Run workflow and "Refresh Quick install popularity". What it does: [docs/maintenance.md](../blob/main/docs/maintenance.md), item 9.\n' "$why" "$run_url"
+    if [[ -s $log ]]; then
+      # shellcheck disable=SC2016  # backticks are Markdown here
+      printf '\n```\n%s\n```\n' "$(tail -n 60 "$log" | cut -c1-300)"
+    fi
+  } | issue open "$TITLE"
+  echo "popularity: $why" >&2
+  exit 1
+}
+
+# "202611" -> "November 2026".
+month_name() { date -u -d "${1:0:4}-${1:4:2}-01" '+%B %Y'; }
+
+commit_change() {
+  local push=$1 subject=$2 body=$3 branch=${KARCHY_UPSTREAM_BRANCH:-main} ident=()
+  [[ -z ${GITHUB_ACTIONS:-} ]] ||
+    ident=(-c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com")
+  git add -- "$CATALOG"
+  printf '%s\n\n%s\n' "$subject" "$body" | git "${ident[@]}" commit --quiet -F - || { echo "the commit failed"; return 1; }
+  [[ $push == push ]] || return 0
+  for _ in 1 2 3; do
+    if git push --quiet origin "HEAD:$branch" 2>&1; then
+      if [[ -n ${GH_TOKEN:-} ]]; then
+        gh workflow run checks.yml --ref "$branch" || { echo "pushed, but starting checks on $branch failed"; return 1; }
+      else
+        echo "popularity: pushed; checks start on $branch with a token (GH_TOKEN)"
+      fi
+      return 0
+    fi
+    if ! git fetch --quiet origin "$branch" || ! git "${ident[@]}" rebase --quiet "origin/$branch"; then
+      git rebase --abort 2>/dev/null
+      echo "the list changed on $branch meanwhile and the refresh doesn't apply on it"
+      return 1
+    fi
+  done
+  echo "pushing to $branch failed three times"
+  return 1
+}
+
+main() {
+  local commit="" log old out period="" changed rows top subject body why
+  while (($#)); do
+    case $1 in
+      --commit) commit=${commit:-commit} ;;
+      --push) commit=push ;;
+      *) echo "usage: packaging/ci/popularity [--commit | --push]" >&2; exit 2 ;;
+    esac
+    shift
+  done
+  if ! git diff --quiet HEAD -- "$CATALOG"; then
+    echo "popularity: $CATALOG has uncommitted changes; commit or drop them first" >&2
+    exit 2
+  fi
+
+  work=$(mktemp -d)
+  trap 'rm -rf "$work"' EXIT
+  log=$work/log
+  old=$work/old.json
+  cp "$CATALOG" "$old"
+
+  echo "popularity: reading Arch's pkgstats and the repositories' dependencies"
+  if ! out=$(bash -c "${KARCHY_POPULARITY_CMD:-tools/catalog-popularity}" 2>"$log"); then
+    printf '%s\n' "$out" >>"$log"
+    stop "tools/catalog-popularity failed" "$log"
+  fi
+  printf '%s\n' "$out"
+  # "popularity from pkgstats, 202512 to 202611, for 728 entries"
+  [[ $out =~ to\ ([0-9]{6}), ]] && period=$(month_name "${BASH_REMATCH[1]}")
+
+  if ! changed=$(tools/catalog-popularity --changes "$old" 2>"$log"); then
+    stop "$(tail -n 1 "$log")" "$log"
+  fi
+  if [[ -z $changed ]]; then
+    echo "popularity: no app's popularity changed"
+    issue close "$TITLE" "The refresh ran and nothing changed ($run_url)." || true
+    return 0
+  fi
+  rows=$(wc -l <<<"$changed")
+  echo "popularity: $rows app(s) changed"
+
+  if ! bash -c "${KARCHY_POPULARITY_CHECKS:-tools/catalog-popularity --check && tools/quick-install-search-check}" >"$log" 2>&1; then
+    stop "the new numbers fail the Quick install checks" "$log"
+  fi
+
+  top=$(head -n 15 <<<"$changed" | awk -F'\t' '{ printf "- %s: %s -> %s\n", $1, $2, $3 }')
+  if [[ -z $commit ]]; then
+    printf 'popularity: the list is changed here; what moved most:\n%s\n' "$top"
+    return 0
+  fi
+  subject="chore(quick-install): app popularity follows Arch's pkgstats${period:+ to $period}"
+  body=$(printf 'tools/catalog-popularity refreshed every entry'"'"'s popularity, the\nshare of Arch computers that chose it%s; %s entries changed\nand no app was added, removed or edited. Made by packaging/ci/popularity\n(run: %s), which checked the list with tools/catalog-popularity --check\nand tools/quick-install-search-check first.\n\nWhat moved most (percent):\n%s' \
+    "${period:+ over the twelve months to $period}" "$rows" "$run_url" "$top")
+  if why=$(commit_change "$commit" "$subject" "$body"); then
+    [[ -z $why ]] || echo "$why"
+    issue close "$TITLE" "The refresh landed in $(git rev-parse --short HEAD) ($run_url)." || true
+    echo "popularity: committed $(git rev-parse --short HEAD)$([[ $commit == push ]] && echo ", pushed to ${KARCHY_UPSTREAM_BRANCH:-main}")"
+    return 0
+  fi
+  printf '%s\n' "$why" >"$log"
+  stop "the commit didn't land: $why" "$log"
+}
+
+main "$@"

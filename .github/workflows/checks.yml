@@ -1,7 +1,8 @@
 # Repository checks on every push and pull request. Also started by hand
 # (Actions › checks › Run workflow) or by a bot: a push made with a
 # workflow's own token starts no workflow, so a bot that pushes to main (the
-# titlebars' Hyprland range, packaging/ci/titlebars daily) runs
+# titlebars' Hyprland range, packaging/ci/titlebars daily; Quick install's
+# popularity, packaging/ci/popularity) runs
 # `gh workflow run checks.yml --ref main`, and release.yml publishes nightly
 # after that run passes as after a push. A failed run on main opens the issue
 # "Checks failed on main" (release.yml's checks job).
@@ -197,6 +198,8 @@ jobs:
         run: tools/quick-install-search-check
       - name: Every Quick install app has a popularity, which orders the lists (D-237)
         run: tools/catalog-popularity --check
+      - name: The two-weekly popularity refresh lands popularity alone, after the checks (D-338)
+        run: tests/popularity-ci.sh
       - name: Every Quick install app has its own icon (D-238)
         run: tools/quick-install-icons --check
       - name: An app of several packages is one pacman package, made from the list (D-150)

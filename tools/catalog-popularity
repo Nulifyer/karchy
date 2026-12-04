@@ -4,6 +4,12 @@
 Usage:
   tools/catalog-popularity            Fetch and write `popularity` into every entry
   tools/catalog-popularity --check    Exit 1 when an entry has no `popularity`
+  tools/catalog-popularity --changes OLD
+                                      Compare the list with OLD, an earlier copy:
+                                      print "<id>\t<old>\t<new>" for each entry
+                                      whose popularity changed, biggest change
+                                      first. Exit 2 when anything else differs
+                                      (an app added, removed, moved or edited)
 
 `popularity` estimates the share of Arch Linux computers, in percent, where
 someone chose the entry's first package, over the last twelve whole months.
@@ -18,8 +24,9 @@ twentieth of the raw share, so such a tool still ranks among its peers.
 
 The window lists the apps under each heading most popular first, and a
 search puts the more popular of two equally good matches first (D-70). The
-number orders apps; it is never a reason an app is listed. Run it now and
-then and commit the result (docs/maintenance.md, item 9).
+number orders apps; it is never a reason an app is listed. CI refreshes it
+every two weeks and commits the result on main (packaging/ci/popularity,
+docs/maintenance.md, item 9), which --changes keeps to popularity alone.
 """
 
 import datetime
@@ -105,7 +112,42 @@ def rounded(value):
     return float(f'{value:.2g}')
 
 
+def changes(old_path):
+    """Print each entry whose popularity differs from OLD_PATH's; 2 when more differs."""
+    with open(old_path, encoding='utf-8') as f:
+        old = json.load(f)
+    with open(CATALOG, encoding='utf-8') as f:
+        new = json.load(f)
+
+    def without(catalog):
+        return {**catalog, 'apps': [{k: v for k, v in a.items() if k != 'popularity'} for a in catalog['apps']]}
+
+    if without(old) != without(new):
+        old_ids = [a['id'] for a in old['apps']]
+        new_ids = [a['id'] for a in new['apps']]
+        if old_ids != new_ids:
+            gone = sorted(set(old_ids) - set(new_ids))
+            added = sorted(set(new_ids) - set(old_ids))
+            why = f'apps added {added}, removed {gone}' if gone or added else 'apps reordered'
+        else:
+            edited = [n['id'] for o, n in zip(without(old)['apps'], without(new)['apps']) if o != n]
+            why = f'entries edited beyond popularity: {edited}' if edited else 'the categories or built-in list changed'
+        print(f'catalog-popularity: more than popularity changed ({why})', file=sys.stderr)
+        return 2
+    rows = [(n['id'], o.get('popularity'), n.get('popularity'))
+            for o, n in zip(old['apps'], new['apps']) if o.get('popularity') != n.get('popularity')]
+    rows.sort(key=lambda r: (-abs((r[2] or 0) - (r[1] or 0)), r[0]))
+    for app_id, before, after in rows:
+        print(f'{app_id}\t{before}\t{after}')
+    return 0
+
+
 def main():
+    if sys.argv[1:2] == ['--changes']:
+        if len(sys.argv) != 3:
+            print('usage: tools/catalog-popularity --changes OLD', file=sys.stderr)
+            return 2
+        return changes(sys.argv[2])
     with open(CATALOG, encoding='utf-8') as f:
         catalog = json.load(f)
     apps = catalog['apps']

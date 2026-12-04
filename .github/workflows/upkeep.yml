@@ -16,16 +16,31 @@
 # starts checks there, so nightly takes it); one that doesn't opens one
 # issue for that series, and machines hold Hyprland meanwhile
 # (karchy-update-hold).
+#
+# The popularity job refreshes how popular each Quick install app is from
+# Arch's pkgstats on the 2nd and 16th of each month (packaging/ci/popularity,
+# D-338). A change to popularity alone that passes the Quick install checks
+# is committed on main ("chore(quick-install): app popularity follows Arch's
+# pkgstats to <month>") and checks start there, so nightly takes it once they
+# pass; anything else opens "Quick install popularity didn't refresh" and
+# fails the run. Actions › upkeep › Run workflow with "Refresh Quick install
+# popularity" runs it alone, now.
 
 name: upkeep
 
 on:
   schedule:
     - cron: "43 7 * * *"
+    # Keep in step with the jobs' conditions below.
+    - cron: "29 5 2,16 * *"
   workflow_dispatch:
     inputs:
       now:
         description: "Report a failure now, without waiting for it to last"
+        type: boolean
+        default: false
+      popularity:
+        description: "Refresh Quick install popularity (only that)"
         type: boolean
         default: false
 
@@ -37,6 +52,7 @@ concurrency: { group: upkeep, cancel-in-progress: false }
 
 jobs:
   check:
+    if: github.event.schedule != '29 5 2,16 * *' && !inputs.popularity
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -60,6 +76,7 @@ jobs:
           key: upkeep-${{ github.run_id }}
 
   titlebars:
+    if: github.event.schedule != '29 5 2,16 * *' && !inputs.popularity
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -73,3 +90,22 @@ jobs:
         with: { fetch-depth: 0, ref: main }
       - name: The titlebars build against Arch's Hyprland, and a newer series that builds is taken on main
         run: packaging/ci/titlebars daily --push
+
+  popularity:
+    if: github.event.schedule == '29 5 2,16 * *' || inputs.popularity
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0, ref: main }
+      # CachyOS's database is zstd, which Python's tarfile reads from 3.14.
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.14" }
+      - name: Popularity from Arch's pkgstats, committed on main when only it changed and the checks pass
+        run: packaging/ci/popularity --push
