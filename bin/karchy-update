@@ -788,11 +788,11 @@ if [[ $ask == "true" ]]; then
   source karchy-restart-gum 2>/dev/null || true
   while :; do
     echo
-    choice=$(karchy-gum choose --header "Install these updates? Keep the computer plugged in; don't turn it off." \
-      "Update" "Show details" "Not now") || choice="Not now"
+    choice=$(karchy-gum choose --header "$(karchy-i18n update.installAsk)" \
+      "$(karchy-i18n update.update)" "$(karchy-i18n update.showDetails)" "$(karchy-i18n update.notNow)") || choice=""
     case "$choice" in
-      Update) break ;;
-      "Show details") show_details ;;
+      "$(karchy-i18n update.update)") break ;;
+      "$(karchy-i18n update.showDetails)") show_details ;;
       # Declined or Esc: the window closes (130, AGENTS.md).
       *) note "Nothing was changed."; exit 130 ;;
     esac
@@ -1094,7 +1094,7 @@ if [[ $run_restart == "true" ]]; then
     warn "Warning: the NVIDIA driver was updated. Until you restart, apps you open run"
     printf '        without the graphics card: they draw slowly, and games may not start.\n'
   fi
-  if [[ $assume_yes != "true" ]] && karchy-gum confirm --affirmative "Restart now" --negative "Later" "Restart to finish the update?"; then
+  if [[ $assume_yes != "true" ]] && karchy-gum confirm --affirmative "$(karchy-i18n update.restartNow)" --negative "$(karchy-i18n update.later)" "$(karchy-i18n update.restartToFinish)"; then
     systemctl reboot
   else
     warn "Restart when convenient to finish the update."

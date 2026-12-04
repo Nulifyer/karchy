@@ -14,9 +14,9 @@ case "$action" in
   copy-path)
     printf '%s\n' "$@" | head -c -1 | wl-copy
     if (($# == 1)); then
-      karchy-notification-send -g copy "Path copied" "$1"
+      karchy-notification-send -g copy "$(karchy-i18n files.pathCopied)" "$1"
     else
-      karchy-notification-send -g copy "$# paths copied"
+      karchy-notification-send -g copy "$(karchy-i18n --count "$#" files.pathsCopied "$#")"
     fi
     ;;
   wallpaper)

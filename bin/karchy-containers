@@ -360,7 +360,7 @@ run() {
     printf '%s\n' "$output" >&2
     local what=$2
     [[ $what == volume ]] && what="volume ${3:-}"
-    karchy-notification-send -u critical -g "$ICON" "Containers: $what failed" "$(tail -n 3 <<<"$output")" >/dev/null 2>&1 || true
+    karchy-notification-send -u critical -g "$ICON" "$(karchy-i18n containers.failed "$what")" "$(tail -n 3 <<<"$output")" >/dev/null 2>&1 || true
     exit 1
   fi
   [[ -z $output ]] || printf '%s\n' "$output"
@@ -383,7 +383,7 @@ compose() {
   fi
   if [[ $action == up ]] && ((${#args[@]} == 2)); then
     echo "The compose file of $project is gone; start it from its folder instead." >&2
-    karchy-notification-send -u critical -g "$ICON" "Can't start $project" "Its compose file was not found." >/dev/null 2>&1 || true
+    karchy-notification-send -u critical -g "$ICON" "$(karchy-i18n containers.cantStart "$project")" "$(karchy-i18n containers.composeGone)" >/dev/null 2>&1 || true
     exit 1
   fi
   [[ -n $workdir && -d $workdir ]] && cd "$workdir"

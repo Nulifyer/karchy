@@ -44,7 +44,9 @@ if [[ -z $key ]]; then
 fi
 shift
 
-i18n=$KARCHY_PATH/default/i18n
+# The packaged tree, or the checkout this command is in when KARCHY_PATH
+# isn't set (a test, a script run outside the session).
+i18n=${KARCHY_PATH:-$(cd "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/.." && pwd)}/default/i18n
 language_file=${KARCHY_LANGUAGE_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/karchy/language}
 language=en
 if [[ -f $language_file ]]; then

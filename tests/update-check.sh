@@ -29,6 +29,8 @@ echo "$title|${options# }" >>"$FAKE/options"
 echo "send $title|$body" >>"$FAKE/log"; [[ ${1:-} != --action ]] || echo "action $2|${*:3}" >>"$FAKE/log"'
 # karchy-shell -q notifications withdraw TITLE
 stub karchy-shell 'echo "$3 $4" >>"$FAKE/log"'
+# The checkout's catalogs, whatever this machine runs.
+export KARCHY_PATH=$root
 export PATH="$tmp/bin:$root/bin:$PATH"
 printf 'Server = https://example.org/repo-nightly\n# channel=nightly\n' >"$tmp/karchy-server"
 printf 'VERSION=0.1.3\n' >"$tmp/installed"

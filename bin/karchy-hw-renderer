@@ -93,9 +93,9 @@ case "${1:-}" in
     karchy-shell -q notifications dismiss "$title" >/dev/null 2>&1 || true
     karchy-notification-send -u normal -t 0 -g display \
       "$title" \
-      "It will feel slow. $reason" \
-      --action "Open Settings" karchy-settings about \
-      --action "Don't show again" karchy-hw-renderer stop-warning
+      "$(karchy-i18n renderer.slow "$reason")" \
+      --action "$(karchy-i18n renderer.openSettings)" karchy-settings about \
+      --action "$(karchy-i18n renderer.dontShowAgain)" karchy-hw-renderer stop-warning
     exit 0
     ;;
   --json)

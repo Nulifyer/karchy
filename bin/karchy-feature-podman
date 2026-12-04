@@ -140,7 +140,7 @@ install_feature() {
   sudo rm -f "$OLD_STATE"
 
   karchy-shell -q karchy.containers refresh
-  karchy-notification-send -g "$ICON" "Podman added" "Terminals already open use it once reopened." || true
+  karchy-notification-send -g "$ICON" "$(karchy-i18n podman.added)" "$(karchy-i18n podman.addedBody)" || true
   echo
   echo "Done. Try: docker run --rm docker.io/library/hello-world"
   if ! pacman -Q karchy-containers-app >/dev/null 2>&1; then
@@ -236,7 +236,7 @@ remove_feature() {
   sudo rm -f "$STATE" "$OLD_STATE"
 
   karchy-shell -q karchy.containers refresh
-  karchy-notification-send -g "$ICON" "Podman removed" || true
+  karchy-notification-send -g "$ICON" "$(karchy-i18n podman.removed)" || true
   echo
   if [[ $data == kept ]]; then
     echo "Kept: your containers, images and volumes in ~/.local/share/containers,"

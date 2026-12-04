@@ -116,8 +116,8 @@ if [[ -n $previous_notified && $available != "$previous_notified" ]] &&
 fi
 
 if [[ -n $available && $available != "$previous_notified" && $quiet == "false" ]]; then
-  karchy-notification-send -g update -u normal "karchy $available is available" \
-    --action "Update now" karchy-launch-floating-terminal-with-presentation karchy-update || true
+  karchy-notification-send -g update -u normal "$(karchy-i18n update.available "$available")" \
+    --action "$(karchy-i18n update.updateNow)" karchy-launch-floating-terminal-with-presentation karchy-update || true
   notified=$available
 fi
 
@@ -132,7 +132,7 @@ if [[ -n $quiet_notified && $quiet_key != "$quiet_notified" ]]; then
 fi
 if [[ -n $quiet_key && -z $quiet_notified && $quiet == "false" ]]; then
   karchy-notification-send -g update -t 0 "$quiet_title" "$(jq -r .message <<<"$quiet_json")" \
-    --action "Open build status" xdg-open https://github.com/Nulifyer/karchy/actions || true
+    --action "$(karchy-i18n update.openBuildStatus)" xdg-open https://github.com/Nulifyer/karchy/actions || true
   quiet_notified=$quiet_key
 fi
 
@@ -146,7 +146,7 @@ if [[ -n $hold_notified && $hold_key != "$hold_notified" ]]; then
 fi
 if [[ -n $hold_key && -z $hold_notified && $quiet == "false" ]]; then
   karchy-notification-send -g update -t 0 "$hold_title" "$(jq -r .body <<<"$hold_json")" \
-    --action "Open Updates" karchy-updates || true
+    --action "$(karchy-i18n update.openUpdates)" karchy-updates || true
   hold_notified=$hold_key
 fi
 

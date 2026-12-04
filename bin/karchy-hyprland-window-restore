@@ -80,7 +80,7 @@ for row in "${rows[@]}"; do
 done
 
 if ((${#addresses[@]} == 0)); then
-  karchy-notification-send -g window.minimized "No minimized windows"
+  karchy-notification-send -g window.minimized "$(karchy-i18n window.noneMinimized)"
   exit 0
 fi
 
@@ -90,7 +90,7 @@ if ((${#addresses[@]} == 1)); then
 fi
 
 selection=$(for key in "${labels[@]}"; do printf 'window.minimized\t%s\n' "$key"; done |
-  karchy-menu-select "Minimized windows") || exit 0
+  karchy-menu-select "$(karchy-i18n window.minimized)") || exit 0
 [[ -n $selection ]] || exit 0
 for i in "${!labels[@]}"; do
   if [[ ${labels[i]} == "$selection" ]]; then

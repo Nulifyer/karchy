@@ -294,7 +294,7 @@ key_new() {
       continue
     fi
     if [[ -n $passphrase ]]; then
-      confirmation=$(karchy-gum input --password --header "The same passphrase again") || exit 130
+      confirmation=$(karchy-gum input --password --header "$(karchy-i18n ssh.passphraseAgain)") || exit 130
       if [[ $passphrase != "$confirmation" ]]; then
         problem="The passphrases don't match. Type it again."
         continue

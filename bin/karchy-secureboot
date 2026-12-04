@@ -227,16 +227,16 @@ case "${1:-}" in
     grep -qx 'KARCHY_SECUREBOOT=yes' "$INSTALL_CONF" 2>/dev/null || exit 0
     if in_setup_mode; then
       karchy-notifications-wait || exit 0
-      karchy-notification-send -g security.secureboot -t 0 "Secure Boot keys were cleared" \
-        "A firmware update or reset removed karchy's keys, so Secure Boot is off. Enroll them again?" \
-        --action "Enroll keys" karchy-launch-floating-terminal-with-presentation karchy-secureboot enroll
+      karchy-notification-send -g security.secureboot -t 0 "$(karchy-i18n secureboot.keysCleared)" \
+        "$(karchy-i18n secureboot.keysClearedBody)" \
+        --action "$(karchy-i18n secureboot.enroll)" karchy-launch-floating-terminal-with-presentation karchy-secureboot enroll
     elif ! secure_boot_on; then
       # Turned off by hand, or the firmware restored its factory keys and
       # Secure Boot had to be turned off to boot karchy at all. `setup` tells
       # the two apart and says what to do.
       karchy-notifications-wait || exit 0
-      karchy-notification-send -g security.secureboot -t 0 "Secure Boot is off" \
-        --action "Show how" karchy-launch-floating-terminal-with-presentation karchy-secureboot setup
+      karchy-notification-send -g security.secureboot -t 0 "$(karchy-i18n secureboot.off)" \
+        --action "$(karchy-i18n secureboot.showHow)" karchy-launch-floating-terminal-with-presentation karchy-secureboot setup
     fi
     ;;
   status)

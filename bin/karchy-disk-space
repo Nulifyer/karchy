@@ -124,10 +124,10 @@ notify() {
   if [[ $level == urgent ]]; then
     # karchy's own toast app: through Do not disturb, kept until dismissed.
     karchy-notification-send -g disk -u critical "$URGENT_TITLE" "$body" \
-      --action "Storage settings" karchy-settings storage
+      --action "$(karchy-i18n disk.storageSettings)" karchy-settings storage
   else
     karchy-notification-send --app-name karchy-storage -g disk -u normal "$LOW_TITLE" "$body" \
-      --action "Storage settings" karchy-settings storage
+      --action "$(karchy-i18n disk.storageSettings)" karchy-settings storage
   fi
 }
 

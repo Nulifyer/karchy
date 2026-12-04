@@ -175,7 +175,7 @@ if (( $# < 3 )); then
   done
   APP_URL="" problem=""
   while true; do
-    APP_URL=$(karchy-gum input --header "$problem" --prompt "URL> " --placeholder "https://example.com" --value "$APP_URL") || exit 130
+    APP_URL=$(karchy-gum input --header "$problem" --prompt "$(karchy-i18n webapp.urlPrompt)" --placeholder "https://example.com" --value "$APP_URL") || exit 130
     url=$(normalize_webapp_url "$APP_URL")
     if [[ -z $APP_URL || $url =~ [[:space:]] || ! ${url,,} =~ ^https?://[^/]+ ]]; then
       problem=$(karchy-i18n webapp.urlInvalid)

@@ -46,8 +46,8 @@ fi
 if (( status == 4 )); then
   folder=$(xdg-user-dir PICTURES 2>/dev/null)
   [[ -d $folder ]] || folder=$HOME
-  image=$(karchy-file-choose --title "Choose a background" --folder "$folder" \
-    --filter "Images|*.jpg *.jpeg *.png *.gif *.bmp *.webp *.JPG *.JPEG *.PNG *.WEBP") || exit 0
+  image=$(karchy-file-choose --title "$(karchy-i18n theme.chooseBackground)" --folder "$folder" \
+    --filter "$(karchy-i18n theme.images)|*.jpg *.jpeg *.png *.gif *.bmp *.webp *.JPG *.JPEG *.PNG *.WEBP") || exit 0
   if [[ -n $display ]]; then
     [[ -z $image ]] || karchy-settings-background picture "$display" "$image" >/dev/null || exit
   else

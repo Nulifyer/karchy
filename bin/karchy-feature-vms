@@ -59,7 +59,7 @@ install_feature() {
   # The karchy-vms agent skill is linked while QEMU is installed.
   karchy-agent-skills --no-move >/dev/null 2>&1 || true
   karchy-shell -q karchy.vms refresh
-  karchy-notification-send -g vms "Virtual machines added" --action "Open VMs" karchy-vm manage 2>/dev/null || true
+  karchy-notification-send -g vms "$(karchy-i18n vms.added)" --action "$(karchy-i18n vms.open)" karchy-vm manage 2>/dev/null || true
   echo "Done."
 }
 
@@ -82,7 +82,7 @@ remove_feature() {
   [[ -d $VM_ROOT ]] && echo "Your VMs stay in $VM_ROOT; delete that folder yourself if you don't need them."
   karchy-agent-skills --no-move >/dev/null 2>&1 || true
   karchy-shell -q karchy.vms refresh
-  karchy-notification-send -g vms "Virtual machines removed" 2>/dev/null || true
+  karchy-notification-send -g vms "$(karchy-i18n vms.removed)" 2>/dev/null || true
   echo "Done."
 }
 

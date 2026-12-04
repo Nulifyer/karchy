@@ -109,7 +109,7 @@ pick_share() {
     open+=("$i") names+=("$name")
   done
   if ((${#open[@]})); then
-    choice=$(karchy-gum choose --header "Keep which share mounted?" "${names[@]}" "$other") || exit 0
+    choice=$(karchy-gum choose --header "$(karchy-i18n share.keepWhich)" "${names[@]}" "$other") || exit 0
     for i in "${!names[@]}"; do
       [[ ${names[i]} == "$choice" ]] || continue
       server_found "$(server_of "${open[i]}")" && { printf '%s' "${open[i]}"; return; }
@@ -186,7 +186,7 @@ keep() {
   if [[ -n $kept ]]; then
     target=$(fstab_unescape "$(awk '{ print $2 }' <<<"$kept")")
     echo "//$server/$share is kept at $target already."
-    karchy-gum confirm "Change the username and password karchy uses for it?" || exit 130
+    karchy-gum confirm "$(karchy-i18n share.changeSignIn)" || exit 130
   else
     # The helper says no here to what it would refuse later, before any
     # question is asked.
@@ -201,9 +201,11 @@ keep() {
   # you, unless you say otherwise. Settings › Storage changes it later.
   local access=me
   if [[ -z $kept ]]; then
-    case $(karchy-gum choose --header "Who can use it?" "Only me" "Everyone on this computer") in
-      "Only me") access=me ;;
-      "Everyone on this computer")
+    local everyone only_me
+    everyone=$(karchy-i18n storage.everyone) only_me=$(karchy-i18n storage.onlyMe)
+    case $(karchy-gum choose --header "$(karchy-i18n share.who)" "$only_me" "$everyone") in
+      "$only_me") access=me ;;
+      "$everyone")
         access=everyone
         echo "Everyone on this computer will use the share with the username you give next."
         ;;
@@ -226,7 +228,7 @@ keep() {
   while true; do
     user=$(karchy-gum input --header "$user_header" --placeholder "$USER" --value "$user") || exit 130
     user=${user:-$USER}
-    password=$(karchy-gum input --password --header "Password for //$server/$share" --placeholder "empty for a guest share") || exit 130
+    password=$(karchy-gum input --password --header "$(karchy-i18n share.password "//$server/$share")" --placeholder "$(karchy-i18n share.passwordGuest)") || exit 130
 
     echo "Checking the username and password with //$server/$share…"
     code=0
@@ -247,24 +249,26 @@ keep() {
       *) die "$(sed 's/^kept-storage: //' <<<"${out:-The share could not be saved.}")" ;;
     esac
     echo "//$server/$share didn't accept them: the username or password is wrong, the share's name is, or the server is away."
-    case $(karchy-gum choose --header "What now?" "Try another username or password" "Use another address" "Stop") in
-      "Try another username or password") ;;
+    local retry other_address
+    retry=$(karchy-i18n share.retrySignIn) other_address=$(karchy-i18n share.otherAddress)
+    case $(karchy-gum choose --header "$(karchy-i18n share.whatNow)" "$retry" "$other_address" "$(karchy-i18n share.stop)") in
+      "$retry") ;;
       # The new run takes the lock again, so this one lets go of it first.
-      "Use another address") clear; exec {lock_fd}>&-; exec "$0" ;;
+      "$other_address") clear; exec {lock_fd}>&-; exec "$0" ;;
       *) exit 130 ;;
     esac
   done
 
   if [[ -z $kept ]]; then
     target=$(sed -n 's/^target=//p' <<<"$out" | head -n 1)
-    karchy-notification-send -g share "Share kept" "//$server/$share is at $target"
+    karchy-notification-send -g share "$(karchy-i18n share.kept)" "$(karchy-i18n share.isAt "//$server/$share" "$target")"
     if [[ $access == everyone ]]; then
       echo "Done: //$server/$share is at $target, for everyone on this computer."
     else
       echo "Done: //$server/$share is at $target. Only you can open it; Settings › Storage changes who can."
     fi
   else
-    karchy-notification-send -g share "Share details changed" "//$server/$share at $target"
+    karchy-notification-send -g share "$(karchy-i18n share.changed)" "$(karchy-i18n share.at "//$server/$share" "$target")"
     echo "Saved: $target uses the new details."
   fi
 }
@@ -298,7 +302,7 @@ pick_kept() {
     printf '%s' "${targets[0]}"
     return
   fi
-  choice=$(karchy-gum choose --header "Stop keeping which share?" "${labels[@]}") || exit 0
+  choice=$(karchy-gum choose --header "$(karchy-i18n share.stopWhich)" "${labels[@]}") || exit 0
   for i in "${!labels[@]}"; do
     [[ ${labels[i]} == "$choice" ]] && { printf '%s' "${targets[i]}"; return 0; }
   done
@@ -318,7 +322,7 @@ remove() {
 
   source=$(fstab_unescape "$(awk '{ print $1 }' <<<"$line")")
   echo "Stop keeping $source mounted at $target"
-  [[ -n $confirmed ]] || karchy-gum confirm "Stop keeping it? Files on the server are not touched." || exit 130
+  [[ -n $confirmed ]] || karchy-gum confirm "$(karchy-i18n share.stopKeeping)" || exit 130
 
   out=$(pkexec "$HELPER" share-remove "$target" 2>&1) || code=$?
   case $code in
@@ -332,7 +336,7 @@ remove() {
       [[ -z $(grep -F "$MARKER" "$FSTAB" | T="$(fstab_escape "$target")" awk '$2 == ENVIRON["T"]') ]] || exit 1
       ;;
   esac
-  karchy-notification-send -g share "Share no longer kept" "$source at $target"
+  karchy-notification-send -g share "$(karchy-i18n share.noLongerKept)" "$(karchy-i18n share.at "$source" "$target")"
   echo "Done: $source is no longer kept at $target."
   exit "$code"
 }

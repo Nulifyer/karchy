@@ -93,7 +93,7 @@ reset() {
     echo "are not touched. Wi-Fi networks saved for everyone on this computer keep their"
     echo "passwords; one saved only for you asks for its password again."
     echo
-    karchy-gum confirm --default=false "Erase your saved passwords?" --affirmative "Erase" --negative "Keep them" || exit 130
+    karchy-gum confirm --default=false "$(karchy-i18n keyring.erase)" --affirmative "$(karchy-i18n keyring.eraseYes)" --negative "$(karchy-i18n keyring.eraseNo)" || exit 130
   fi
   systemctl --user stop "$SERVICE" || { echo "The keyring service could not be stopped; nothing was erased." >&2; exit 1; }
   while IFS= read -r file; do
@@ -137,8 +137,8 @@ check() {
   # screen can put it right, when the keyring has the sign-in password.
   [[ $(opens_with) != key ]] || body="Sign out and back in at the sign-in screen. If they stay locked, see Security."
   karchy-notification-send -g security -u critical -t 0 --transient \
-    "Your saved passwords are locked" "$body" \
-    --action "Open Security" karchy-settings security
+    "$(karchy-i18n keyring.locked)" "$body" \
+    --action "$(karchy-i18n keyring.openSecurity)" karchy-settings security
 }
 
 case "${1:-}" in

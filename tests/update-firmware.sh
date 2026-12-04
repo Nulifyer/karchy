@@ -44,6 +44,8 @@ case $1 in
   confirm) [[ $answer == yes ]] ;;
   *) [[ -n $answer ]] || exit 130; echo "$answer" ;;
 esac'
+# The checkout's catalogs, whatever this machine runs.
+export KARCHY_PATH=$root
 export PATH="$tmp/bin:$root/bin:$PATH"
 printf 'Server = https://example.org/repo-nightly\n# channel=nightly\n' >"$tmp/karchy-server"
 printf 'VERSION=0.1.3\n' >"$tmp/installed"

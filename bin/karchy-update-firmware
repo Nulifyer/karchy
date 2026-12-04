@@ -56,10 +56,10 @@ for update in "${list[@]}"; do
   summary=$(jq -r '.summary' <<<"$update")
   [[ -z $summary ]] || echo "$summary"
   [[ $(jq -r .skipped <<<"$update") != "true" ]] || echo "You skipped this version before."
-  choice=$(karchy-gum choose --header "Update $name to $version?" \
-    "Update" "Not now" "Skip this version") || choice=""
+  choice=$(karchy-gum choose --header "$(karchy-i18n update.firmwareAsk "$name" "$version")" \
+    "$(karchy-i18n update.update)" "$(karchy-i18n update.notNow)" "$(karchy-i18n update.skipVersion)") || choice=""
   case "$choice" in
-    Update)
+    "$(karchy-i18n update.update)")
       # fwupd asks to reboot by itself; the question comes once, at the end.
       if sudo fwupdmgr update "$id" --no-reboot-check; then
         installed=$((installed + 1))
@@ -86,7 +86,7 @@ karchy-update-check --firmware || true
 
 if [[ $restart == "true" ]]; then
   echo
-  if karchy-gum confirm --affirmative "Restart now" --negative "Later" "Restart to finish the firmware update?"; then
+  if karchy-gum confirm --affirmative "$(karchy-i18n update.restartNow)" --negative "$(karchy-i18n update.later)" "$(karchy-i18n update.restartToFinishFirmware)"; then
     systemctl reboot
   else
     echo "The firmware update finishes at the next restart."

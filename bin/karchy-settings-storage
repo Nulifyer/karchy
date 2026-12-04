@@ -625,7 +625,7 @@ check() {
   # A closed password prompt closes the window (exit 130).
   sudo -v -p "Your password, to start the check: " || exit 130
   started=$(date '+%Y-%m-%d %H:%M:%S')
-  if gum spin --title "Checking $mount…" -- sudo -n systemctl start --wait "$unit"; then
+  if gum spin --title "$(karchy-i18n disk.checking "$mount")" -- sudo -n systemctl start --wait "$unit"; then
     echo "Finished: no errors that couldn't be repaired."
   else
     echo "The check found errors it could not repair, or was stopped."

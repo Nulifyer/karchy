@@ -44,7 +44,7 @@ if [[ ${1:-} == "--remove" ]]; then
   echo "Stop keeping ${label:-the disk} ($size, $device) mounted at $mount."
   echo "It is unmounted now and no longer mounts at startup. The files on it are not touched."
   echo
-  [[ -n $confirmed ]] || karchy-gum confirm "Stop keeping it mounted?" || exit 130
+  [[ -n $confirmed ]] || karchy-gum confirm "$(karchy-i18n disk.stopKeeping)" || exit 130
   sudo -v -p "Your password, to change /etc/fstab: " || exit 130
 
   # Unmounted first: while something holds it open, nothing is changed.
@@ -60,7 +60,7 @@ if [[ ${1:-} == "--remove" ]]; then
   # The mount folder goes when it is empty; one that isn't was never the disk's.
   sudo rmdir "$mount" 2>/dev/null || true
 
-  karchy-notification-send -g disk "Disk no longer kept" "${label:-$device} was at $mount"
+  karchy-notification-send -g disk "$(karchy-i18n disk.noLongerKept)" "$(karchy-i18n disk.wasAt "${label:-$device}" "$mount")"
   echo "Done: ${label:-$device} is no longer kept at $mount."
   exit 0
 fi
@@ -78,9 +78,10 @@ echo "It appears in the file manager and never delays startup if it's missing."
 echo
 # Esc closes the window (exit 130, the menu terminal's cancel). Everyone is
 # first, so Enter keeps Windows' default for a second disk.
-case $(karchy-gum choose --header "Keep it mounted. Who can use it?" "Everyone on this computer" "Only me") in
-  "Everyone on this computer") access=everyone ;;
-  "Only me") access=me ;;
+everyone=$(karchy-i18n storage.everyone) only_me=$(karchy-i18n storage.onlyMe)
+case $(karchy-gum choose --header "$(karchy-i18n disk.keepWho)" "$everyone" "$only_me") in
+  "$everyone") access=everyone ;;
+  "$only_me") access=me ;;
   *) exit 130 ;;
 esac
 line=$(karchy-disk-fstab line "$device" "$(id -u)" "$(id -g)" "$access") || exit 1
@@ -121,7 +122,7 @@ case $(awk '{ print $3 }' <<<"$line") in
     ;;
 esac
 
-karchy-notification-send -g disk "Disk mounted" "${label:-$device} is at $mount"
+karchy-notification-send -g disk "$(karchy-i18n disk.mounted)" "$(karchy-i18n disk.isAt "${label:-$device}" "$mount")"
 if [[ $access == everyone ]]; then
   echo "Done: ${label:-$device} is at $mount, for everyone on this computer."
 else

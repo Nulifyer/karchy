@@ -597,10 +597,10 @@ install_app() {
     echo "$name is installed, but part of its setup didn't finish:"
     printf '  - %s\n' "${failed[@]}"
     echo "Run 'karchy quick-install install $1' to try the setup again."
-    karchy-notification-send -u critical -g quick-install "$name's setup didn't finish" "Run karchy quick-install install $1 to try again." 2>/dev/null || true
+    karchy-notification-send -u critical -g quick-install "$(karchy-i18n quickInstall.setupUnfinished "$name")" "$(karchy-i18n quickInstall.setupAgain "$1")" 2>/dev/null || true
     exit 1
   fi
-  karchy-notification-send -g quick-install "$name installed" 2>/dev/null || true
+  karchy-notification-send -g quick-install "$(karchy-i18n quickInstall.installed "$name")" 2>/dev/null || true
 }
 
 remove_app() {
@@ -674,7 +674,7 @@ remove_app() {
   done < <(user_teardown "$app")
   refresh_firewall "$app" || echo "Its firewall rule stays until the network next changes."
   refresh_window
-  karchy-notification-send -g quick-install "$name removed" 2>/dev/null || true
+  karchy-notification-send -g quick-install "$(karchy-i18n quickInstall.removed "$name")" 2>/dev/null || true
 }
 
 # After a browser is removed, say where links go now. karchy-launch-browser
