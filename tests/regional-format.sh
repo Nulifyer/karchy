@@ -282,8 +282,9 @@ names() { /usr/lib/karchy/locale-time-names "$@" 2>/dev/null; echo $?; }
 for arg in xx_YY '../etc' 'de_DE.UTF-8 UTF-8' '' '--help'; do
   is "locale-time-names refuses the format [$arg]" "$(names "$arg" $en)" "64"
 done
-# The language: SUPPORTED and one of karchy's, as locales.json writes it.
-for arg in xx_YY.UTF-8 de_DE.UTF-8 en_US en_GB.UTF-8 it_IT.UTF-8 '../etc' "$en x" '' '--refresh'; do
+# The language: SUPPORTED and one of karchy's, as locales.json writes it
+# (Dutch and Italian are languages karchy has no package for).
+for arg in xx_YY.UTF-8 nl_NL.UTF-8 en_US en_GB.UTF-8 it_IT.UTF-8 '../etc' "$en x" '' '--refresh'; do
   is "locale-time-names refuses the language [$arg]" "$(names de_DE.UTF-8 "$arg")" "64"
   is "...--twin too" "$(names --twin de_DE.UTF-8 "$arg")" "64"
 done
@@ -295,7 +296,7 @@ for arg in xx_YY de_DE '../etc' 'de_DE.UTF-8 UTF-8' '' '-h'; do
   is "the helper refuses [$arg]" "$code" "64"
 done
 clear_log
-for arg in xx_YY.UTF-8 de_DE.UTF-8 it_IT.UTF-8 '../etc' '' '-h'; do
+for arg in xx_YY.UTF-8 nl_NL.UTF-8 it_IT.UTF-8 '../etc' '' '-h'; do
   $helper de_AT.UTF-8 "$arg" 2>/dev/null; code=$?
   is "the helper refuses the language [$arg]" "$code" "64"
 done

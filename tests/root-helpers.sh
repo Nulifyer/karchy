@@ -297,7 +297,7 @@ done
 # The language whose names a twin takes (D-339): SUPPORTED's and karchy's,
 # with a word that is lower-case letters, and checked before anything
 # changes.
-bad_languages=("${bad_locales[@]}" de_DE.UTF-8 en_US qq_QQ.UTF-8 it_IT.UTF-8 en_XX.UTF-8 "$en x" "../../../etc/victim-dir")
+bad_languages=("${bad_locales[@]}" nl_NL.UTF-8 en_US qq_QQ.UTF-8 it_IT.UTF-8 en_XX.UTF-8 "$en x" "../../../etc/victim-dir")
 for name in "${hostile[@]}" "${bad_languages[@]}"; do
   refused "locale-generate: the language '${name:0:40}'" $none pk 1000 $L de_DE.UTF-8 "$name"
 done
