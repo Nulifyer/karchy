@@ -800,6 +800,20 @@ workspace = { id = 2 }
 local tiled_here = open("tiled-here", { floating = false, monitor = monitors[1], at = { x = 10, y = 41 }, size = { x = 1260, y = 749 } })
 to_right()
 eq(tiled_here.monitor.name, "LEFT", "on a tiling workspace the move action does nothing: the keys swap there")
+-- A window floated by hand on a tiling workspace has nothing to swap with:
+-- Super+Shift and an arrow carry it to the monitor that way, where it stays
+-- floating and keeps its place from the monitor's corner, fitted inside.
+local afloat = open("afloat", { floating = true, monitor = monitors[1], at = { x = 300, y = 120 }, size = { x = 640, y = 480 } })
+swaps = 0
+o.swap_window("l")()
+eq(afloat.monitor.name .. " " .. box(afloat) .. " " .. swaps, "LEFT 300,120 640x480 0", "a floating window on a tiling workspace with no monitor that way stays")
+o.swap_window("r")()
+eq(afloat.monitor.name .. " " .. box(afloat) .. " " .. tostring(afloat.floating) .. " " .. swaps, "RIGHT 1580,120 640x480 true 0", "a floating window on a tiling workspace goes to the monitor that way, not swapped")
+afloat.at, afloat.size = { x = 1300, y = 150 }, { x = 1700, y = 900 }
+o.swap_window("l")()
+eq(afloat.monitor.name .. " " .. box(afloat), "LEFT 2,63 1276x735", "and is made to fit inside the monitor it lands on")
+table.remove(stack, select(2, find("afloat")))
+table.remove(history, 1)
 workspace = { id = 1 }
 monitor_workspace.RIGHT = { id = 11 }
 swap_answer, second_monitor = { ok = true }, false
