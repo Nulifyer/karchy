@@ -5,6 +5,7 @@
 
 shell_output=false
 power_supply_path="${KARCHY_POWER_SUPPLY_PATH:-/sys/class/power_supply}"
+charge_record="${KARCHY_CHARGE_LIMIT_RECORD:-/etc/karchy/charge-limit}"
 
 case "${1:-}" in
   "")
@@ -89,17 +90,31 @@ power_rate=$(awk -v rate="${power_rate_raw:-0}" 'BEGIN {
   print rounded
 }')
 state=$(awk '/state/ { print $2; exit }' <<<"$battery_info")
-threshold_start=$(awk '/charge-start-threshold:/ { gsub(/%/, "", $2); print int($2); exit }' <<<"$battery_info")
-threshold_end=$(awk '/charge-end-threshold:/ { gsub(/%/, "", $2); print int($2); exit }' <<<"$battery_info")
-
-# Read the thresholds from the battery UPower resolved rather than a BAT* glob,
-# which misses every battery with another name.
-[[ -n $threshold_end || ! -r $battery_path/charge_control_end_threshold ]] || threshold_end=$(<"$battery_path/charge_control_end_threshold")
-[[ -n $threshold_start || ! -r $battery_path/charge_control_start_threshold ]] || threshold_start=$(<"$battery_path/charge_control_start_threshold")
+# The limit in effect is the battery's own: its sysfs thresholds, read from
+# the battery UPower resolved rather than a BAT* glob, which misses every
+# battery with another name. UPower's lines show the levels its own charge
+# limit would use (75 and 80 by default) whether or not that is on, so they
+# count only while it is. Framework's embedded controller holds its limit
+# where only root can read it; the one chosen in Settings › Power stands in
+# (/etc/karchy/charge-limit, D-285). 0 and 100 are a full charge.
+threshold_start="" threshold_end=""
+if [[ -r $battery_path/charge_control_end_threshold ]]; then
+  threshold_end=$(<"$battery_path/charge_control_end_threshold")
+  [[ ! -r $battery_path/charge_control_start_threshold ]] || threshold_start=$(<"$battery_path/charge_control_start_threshold")
+elif grep -qE '^\s*charge-threshold-enabled:\s+yes' <<<"$battery_info"; then
+  threshold_start=$(awk '/charge-start-threshold:/ { gsub(/%/, "", $2); print int($2); exit }' <<<"$battery_info")
+  threshold_end=$(awk '/charge-end-threshold:/ { gsub(/%/, "", $2); print int($2); exit }' <<<"$battery_info")
+elif [[ -r $charge_record ]]; then
+  threshold_end=$(<"$charge_record")
+fi
+if ! [[ $threshold_end =~ ^[0-9]+$ ]] || (( threshold_end == 0 || threshold_end >= 100 )); then
+  threshold_end="" threshold_start=""
+fi
+if ! [[ $threshold_start =~ ^[0-9]+$ ]] || (( threshold_start == 0 )); then
+  threshold_start=""
+fi
 # The time to full counts to this battery's own limit, never another one's.
 charge_limit=${threshold_end:-100}
-[[ -n $threshold_end ]] || threshold_end=$(cat "$power_supply_path"/BAT*/charge_control_end_threshold 2>/dev/null | head -1)
-[[ -n $threshold_start ]] || threshold_start=$(cat "$power_supply_path"/BAT*/charge_control_start_threshold 2>/dev/null | head -1)
 
 # Time left is the energy left over the draw shown beside it, so the two always
 # agree; charging counts up to the charge limit. UPower's own estimate averages
@@ -164,7 +179,7 @@ if [[ $shell_output == "true" ]]; then
   [[ -n $cycles ]] && printf 'cycles\t%s\n' "$cycles"
 
   if [[ -n $threshold_end ]]; then
-    if [[ -n $threshold_start && $threshold_start != $threshold_end ]]; then
+    if [[ -n $threshold_start && $threshold_start != "$threshold_end" ]]; then
       printf 'threshold\t%s-%s%%\n' "$threshold_start" "$threshold_end"
     else
       printf 'threshold\t%s%%\n' "$threshold_end"
@@ -189,7 +204,7 @@ fi
 parts=("$(karchy-i18n battery.statusLabel "$percentage")")
 
 if [[ $charge_holding == "true" ]]; then
-  if [[ -n $threshold_start && $threshold_start != $threshold_end ]]; then
+  if [[ -n $threshold_start && $threshold_start != "$threshold_end" ]]; then
     threshold_label="$(karchy-i18n --number "$threshold_start")-$(karchy-i18n --number "$threshold_end")%"
   else
     threshold_label="$(karchy-i18n --number "$threshold_end")%"

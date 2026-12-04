@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Read and save power settings: power mode, screen and keyboard brightness, screensaver, dimming and idle times on battery and plugged in, lid, power button, hibernation and battery warnings (Settings › Power)
+# karchy:summary=Read and save power settings: power mode, screen and keyboard brightness, screensaver, dimming and idle times on battery and plugged in, lid, power button, hibernation, battery warnings and the charge limit (Settings › Power)
 # karchy:args=[status | set <setting> <value> | reset]
 # karchy:examples=karchy settings power | karchy-settings-power status | karchy-settings-power set lock.ac 600 | karchy-settings-power set profile.battery power-saver
 # karchy:hidden=true
@@ -34,12 +34,19 @@
 #       karchy's packaged files (30-karchy-laptop.conf, 40-karchy-nvidia.conf,
 #       UPower's 50-karchy-laptop.conf); a file there that sorts later
 #       (90-mine.conf) still wins.
+#   charge limit                      the battery itself, and
+#       /etc/karchy/charge-limit for boot and every wake, written by
+#       karchy-laptop's root helper /usr/lib/karchy/charge-limit through
+#       pkexec (no password for the person at the computer). A setting of the
+#       computer's, so not recorded in power.json either.
 #
 #   (nothing)              Open the Settings window at Power (as `karchy settings
 #                          power` does)
 #   status                 JSON: what this machine has (`battery`, `lid`,
 #                          `hibernation`, `backlight`, `keyboard` and its
-#                          highest level `keyboardLevels`, `profiles`), each
+#                          highest level `keyboardLevels`, `profiles`,
+#                          `chargeLimit`: the battery can stop charging
+#                          early), each
 #                          setting's value in effect (`values`), what is
 #                          recorded here (`saved`), the settings something
 #                          else decides (`foreign`), and the power profile
@@ -95,6 +102,9 @@
 #       hibernate.ac       never (stay asleep while plugged in; the time
 #                          counts from when the charger is pulled), same
 #                          (hibernate after that time plugged in too)
+#       chargeLimit        percent (25 to 100; karchy's: 100, a full
+#                          charge): where the battery stops charging, on a
+#                          laptop whose battery can (`chargeLimit` in status)
 #   reset                  Forget every choice made here
 #
 # Two settings sound alike and are not the same thing:
@@ -118,6 +128,8 @@ HYPR_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/hypr/power.lua"
 # Where karchy-powerprofiles-set remembers each power source's profile.
 PROFILE_DIR="${KARCHY_POWERPROFILES_STATE_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy/powerprofiles}"
 ROOT_HELPER=/usr/lib/karchy/power-settings
+CHARGE_HELPER=/usr/lib/karchy/charge-limit
+CHARGE_RECORD=/etc/karchy/charge-limit
 POWER_KEY=XF86PowerOff
 
 # What the power button runs for each choice, and its name among the keybindings.
@@ -522,6 +534,33 @@ shell_values() { effective_config | shell_values_of; }
 shell_defaults() { shell_values_of <"$DEFAULTS_FILE"; }
 
 # The highest level of the keyboard's backlight, 0 on a machine without one.
+# The charge limit: how this battery takes one ("kernel", "framework" or
+# "none") and the one in effect (100 for none), as "<method> <limit>", from
+# the root helper's `status`, which any user may run. Without karchy-laptop
+# there is none.
+charge_limit_status() {
+  local out method limit
+  [[ -x $CHARGE_HELPER ]] && out=$("$CHARGE_HELPER" status 2>/dev/null) || out=""
+  method=$(sed -n 's/^method=//p' <<<"$out")
+  limit=$(sed -n 's/^limit=//p' <<<"$out")
+  [[ $method == kernel || $method == framework ]] || method=none
+  [[ $limit =~ ^[0-9]+$ ]] || limit=100
+  echo "$method $limit"
+}
+
+# Where charging stops, through the root helper: 100 is a full charge.
+apply_charge_limit() {
+  local code=0 err
+  [[ -x $CHARGE_HELPER ]] || fail "$CHARGE_HELPER is missing; update karchy-laptop"
+  err=$(pkexec "$CHARGE_HELPER" set "$1" 2>&1 >/dev/null) || code=$?
+  case $code in
+    0) ;;
+    126 | 127) fail "Not changed: the password prompt was closed or the request was refused" ;;
+    65) fail "The battery didn't take $1%. Some batteries stop only at certain levels, such as 80%." ;;
+    *) fail "The charge limit didn't change: ${err#charge-limit: }" ;;
+  esac
+}
+
 keyboard_levels() {
   local max
   max=$(karchy-brightness-keyboard max 2>/dev/null) || max=0
@@ -529,8 +568,9 @@ keyboard_levels() {
 }
 
 status() {
-  local values settings docked ac available profileValues='{}'
+  local values settings docked ac available profileValues='{}' charge_method charge_limit
   settings=$(saved)
+  read -r charge_method charge_limit < <(charge_limit_status)
   # A profile picked for a power source (here or in the bar's panel) counts
   # as a choice made, though its record is karchy-powerprofiles-set's.
   available=$(profiles)
@@ -551,8 +591,9 @@ status() {
     --arg hibernateAc "$(hibernate_on_ac live)" \
     --argjson criticalLevel "$(critical_battery_level live)" \
     --arg criticalAction "$(critical_battery_action live)" \
-    --argjson profiles "$profileValues" '
-    . + $profiles + {
+    --argjson profiles "$profileValues" \
+    --argjson chargeLimit "$([[ $charge_method == none ]] && echo null || echo "$charge_limit")" '
+    . + $profiles + (if $chargeLimit == null then {} else {chargeLimit: $chargeLimit} end) + {
       powerKey: $powerKey,
       "lid.battery": $lidBattery, "lid.ac": $lidAc, "lid.docked": $lidDocked,
       hibernateAfter: $hibernateAfter, "hibernate.ac": $hibernateAc,
@@ -575,6 +616,8 @@ status() {
     --argjson hibernation "$(is karchy-hibernation-available)" \
     --argjson backlight "$(is karchy-hw-display)" \
     --argjson keyboardLevels "$(keyboard_levels)" \
+    --argjson chargeLimit "$([[ $charge_method == none ]] && echo false || echo true)" \
+    --argjson chargeRecorded "$([[ $charge_method != none && -e $CHARGE_RECORD ]] && echo true || echo false)" \
     --argjson profiles "$(jq -R -n -c '[inputs | select(. != "")]' <<<"$available")" \
     --argjson values "$values" \
     --argjson saved "$settings" \
@@ -585,13 +628,16 @@ status() {
     {
       battery: $battery, lid: $lid, hibernation: $hibernation, backlight: $backlight,
       keyboard: ($keyboardLevels > 0), keyboardLevels: $keyboardLevels, profiles: $profiles,
+      chargeLimit: $chargeLimit,
       values: $values,
       # A record that only repeats the default of today is no choice. The
       # default of the screensaver follows the other times, so its record
       # is one for as long as it is what runs.
       saved: (($saved | with_entries(select(.value != $shellDefaults[.key]
                                             or ((.key | startswith("screensaver.")) and .value == $values[.key]))))
-              + ($values | with_entries(select((.key | startswith("profile.")) and .value != "balanced")))),
+              + ($values | with_entries(select((.key | startswith("profile.")) and .value != "balanced")))
+              # Chosen here, though the record of it belongs to the computer.
+              + (if $chargeRecorded then {chargeLimit: $values.chargeLimit} else {} end)),
       foreign: [$defaults | keys[] | select(($saved[.] // $defaults[.]) != $values[.])],
       overrides: $overrides,
       source: $source, profile: $profile
@@ -919,6 +965,15 @@ set_value() {
       esac
       json=$(jq -n --arg v "$value" '$v')
       ;;
+    chargeLimit)
+      [[ $(charge_limit_status) != none* ]] || fail "This battery can't stop charging early"
+      [[ $value =~ ^[1-9][0-9]{1,2}$ ]] || bad_value
+      (( value >= 25 && value <= 100 )) || bad_value
+      apply_charge_limit "$value"
+      # The computer's record, not power.json.
+      status
+      return
+      ;;
     *) echo "No setting $setting. The settings:" >&2; sed -n '/^#   set <setting> <value>/,/^#   reset/{/^#       [A-Za-z]/p}' "$0" | sed 's/^#       //; s/  .*//' >&2; exit 1 ;;
   esac
 
@@ -983,6 +1038,9 @@ reset_all() {
 
   if [[ -e $HYPR_FILE ]]; then
     apply_power_key menu
+  fi
+  if [[ -e $CHARGE_RECORD && $(charge_limit_status) != none* ]]; then
+    apply_charge_limit 100
   fi
   if jq -e 'has("lid.battery") or has("lid.ac") or has("lid.docked") or has("hibernateAfter") or has("hibernate.ac")
             or has("criticalBattery.level") or has("criticalBattery.action")' <<<"$settings" >/dev/null; then

@@ -1,0 +1,6 @@
+# karchy-laptop (D-285): a battery, or Framework's embedded controller,
+# that appears after boot (a driver loaded late, a battery put back) gets
+# the charge limit chosen in Settings › Power. The unit does nothing without
+# one.
+SUBSYSTEM=="power_supply", ACTION=="add", ATTR{type}=="Battery", TAG+="systemd", ENV{SYSTEMD_WANTS}+="karchy-charge-limit.service"
+SUBSYSTEM=="chromeos", KERNEL=="cros_ec", ACTION=="add", TAG+="systemd", ENV{SYSTEMD_WANTS}+="karchy-charge-limit.service"

@@ -104,6 +104,7 @@
   {"page": "power", "label": "Closing the lid", "when": "lid", "words": ["lid", "close lid", "laptop lid"]},
   {"page": "power", "label": "With an external display", "when": "lid", "words": ["docked", "clamshell", "lid with monitor"]},
   {"page": "power", "label": "Pressing the power button", "words": ["power button", "power key"]},
+  {"page": "power", "label": "Charge limit", "when": ["battery", "chargeLimit"], "words": ["battery health", "stop charging", "charge threshold", "smart charging", "battery care", "battery lifespan", "80%"]},
   {"page": "power", "label": "Low battery warning", "when": "battery", "words": ["battery", "battery level", "low battery", "battery saver"]},
   {"page": "power", "label": "Critical battery level", "when": "battery", "words": ["critical battery", "battery empty"]},
   {"page": "power", "label": "Critical battery action", "when": "battery", "words": ["battery shut down", "battery hibernate"]},

@@ -16,7 +16,7 @@
 #   --all       Every setting in the index, on this computer or not.
 #   --hardware  JSON: what decides whether a row shows on this computer
 #               (battery, backlight, keyboardBacklight, lid, hibernation,
-#               touchpad, powerProfiles, powerSaver, fingerprint,
+#               chargeLimit, touchpad, powerProfiles, powerSaver, fingerprint,
 #               firmwareSetup, and displayBrightness: a backlight, or
 #               ddcutil for a monitor's level). Settings reads it when its search is first used, and
 #               asks the displays themselves for displayBrightness.
@@ -48,6 +48,11 @@ has_keyboard_backlight() {
   max=$(karchy-brightness-keyboard max 2>/dev/null) || return 1
   [[ $max =~ ^[0-9]+$ ]] && (( max > 0 ))
 }
+# A battery that can stop charging early: karchy-laptop's helper says how.
+has_charge_limit() {
+  [[ -x /usr/lib/karchy/charge-limit ]] || return 1
+  ! /usr/lib/karchy/charge-limit status 2>/dev/null | grep -qx 'method=none'
+}
 has_touchpad() {
   hyprctl devices -j 2>/dev/null | jq -e '[.mice[]? | select(.name | test("touchpad|trackpad"; "i"))] | length > 0' >/dev/null
 }
@@ -70,6 +75,7 @@ hardware() {
     --argjson keyboardBacklight "$(is has_keyboard_backlight)" \
     --argjson lid "$(is karchy-hw-laptop)" \
     --argjson hibernation "$(is karchy-hibernation-available)" \
+    --argjson chargeLimit "$(is has_charge_limit)" \
     --argjson touchpad "$(is has_touchpad)" \
     --argjson fingerprint "$(is has_fingerprint)" \
     --argjson radio "$(is has_radio)" \
@@ -78,7 +84,7 @@ hardware() {
     --arg profiles "$profiles" '
     ($profiles | split("\n") | map(select(. != ""))) as $p |
     {battery: $battery, backlight: $backlight, keyboardBacklight: $keyboardBacklight, lid: $lid,
-     hibernation: $hibernation, touchpad: $touchpad, fingerprint: $fingerprint, radio: $radio,
+     hibernation: $hibernation, chargeLimit: $chargeLimit, touchpad: $touchpad, fingerprint: $fingerprint, radio: $radio,
      firmwareSetup: $firmwareSetup,
      displayBrightness: ($backlight or $ddc),
      powerProfiles: ($p | length > 0), powerSaver: ($p | index("power-saver") != null)}'

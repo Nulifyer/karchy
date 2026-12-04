@@ -1,12 +1,12 @@
 # Power, idle, sleep and notifications
 
-Read this before you change idle times, the screensaver's time, screen dimming, the lid or power button, hibernation, the power profile, screen or keyboard brightness on battery or plugged in, battery warnings, or notification settings.
+Read this before you change idle times, the screensaver's time, screen dimming, the lid or power button, hibernation, the power profile, screen or keyboard brightness on battery or plugged in, battery warnings, the battery's charge limit, or notification settings.
 
 ## Power settings
 
 `karchy-settings-power` is the Settings › Power page's command. `karchy settings power` opens the page.
 
-- `karchy-settings-power status` prints JSON: what the machine has (`battery`, `lid`, `hibernation`, `backlight`, `keyboard` for a keyboard backlight with its highest level `keyboardLevels`, and the power `profiles`), each value in effect (`values`; for `criticalBattery.action` that is what the running UPower answers), what Settings recorded (`saved`), settings that something else decides (`foreign`), the power source in use (`source`: `battery` or `ac`) and the profile running now (`profile`). Read it before a change.
+- `karchy-settings-power status` prints JSON: what the machine has (`battery`, `lid`, `hibernation`, `backlight`, `keyboard` for a keyboard backlight with its highest level `keyboardLevels`, the power `profiles`, and `chargeLimit`: the battery can stop charging early), each value in effect (`values`; for `criticalBattery.action` that is what the running UPower answers), what Settings recorded (`saved`), settings that something else decides (`foreign`), the power source in use (`source`: `battery` or `ac`) and the profile running now (`profile`). Read it before a change.
 - `karchy-settings-power set <setting> <value>` changes one setting. `karchy-settings-power reset` forgets every choice made here.
 
 | Setting | Value |
@@ -26,6 +26,7 @@ Read this before you change idle times, the screensaver's time, screen dimming, 
 | `lid.battery`, `lid.ac`, `lid.docked` | `sleep`, `ignore`, `poweroff`, `hibernate` |
 | `hibernateAfter` | `never`, or minutes asleep (5 to 1440) |
 | `hibernate.ac` | `never` (plugged in, stay asleep; the time counts from when the charger is pulled), `same` (hibernate after `hibernateAfter` plugged in too) |
+| `chargeLimit` | percent (25 to 100; 100, the default, is a full charge): "Charge limit", where the battery stops charging, on a machine where `chargeLimit` is true. A setting of the computer, for everyone on it |
 
 A desktop uses only the `.ac` settings. Example: `karchy-settings-power set lock.ac 600`.
 
@@ -48,6 +49,7 @@ Use `set` so that each value lands where the system reads it. The files matter w
 - The power button is a binding in `~/.local/state/karchy/hypr/power.lua`. A binding for the key in `~/.config/hypr` wins. It works while the screen is locked; there the power menu doesn't open, and the lock screen says "Unlock to use the power menu". At the login screen the power button is Shut down (logind ignores the key, `HandlePowerKey=ignore`), asking first while someone else is signed in.
 - The lid, the hibernate delay and hibernation while plugged in are in `/etc/systemd/logind.conf.d/60-karchy-settings.conf` and `/etc/systemd/sleep.conf.d/60-karchy-settings.conf`. The level and action for a critical battery (`criticalBattery.*`) are in `/etc/UPower/UPower.conf.d/60-karchy-settings.conf`. The root helper `/usr/lib/karchy/power-settings` writes all three through pkexec, with no password for an administrator at the computer (a standard user is asked for an administrator's), and restarts `upower.service` when its file changed. Do not write those three files by hand.
 - A drop-in that sorts later, such as `90-mine.conf`, wins over Settings. `status` reports such a setting under `foreign`. If a value does not take effect, look there first.
+- The charge limit is the battery's own: its sysfs `charge_control_end_threshold` (and the start threshold 5 under it where the driver has one), or on a Framework laptop the embedded controller through `framework_tool --charge-limit`. The root helper `/usr/lib/karchy/charge-limit` (karchy-laptop) sets it through pkexec, with no password for an administrator at the computer, and keeps it in `/etc/karchy/charge-limit` (there only while a limit is set). Firmware puts its own limit back at power-on (Framework's BIOS at every boot), so `karchy-charge-limit.service` sets it again at boot and when a battery appears, and the system-sleep hook after every wake. `/usr/lib/karchy/charge-limit status` says how this battery takes one (`method=kernel|framework|none`) and the limit in effect. A limit set in the firmware (BIOS) shows as the value in effect where the kernel can read it. Do not run `framework_tool --charge-limit` or write the sysfs files yourself: the next boot or wake puts karchy's back.
 - `~/.config/karchy/power.json` records what Settings changed. Do not edit it. Change the setting with `set`.
 
 ## Sleep and hibernation
@@ -85,7 +87,7 @@ Power profiles exist where `power-profiles-daemon` is installed, which karchy do
 - On battery at or under the first warning the battery counts as low (`karchy-battery-running-low` exits 0). Two things follow: Power saver (unless `battery.saver` is off) and no screensaver, whatever `screensaver.battery` says. The idle cycle still dims, locks and sleeps. Nothing turns the screensaver rule off; `karchy-launch-screensaver force` starts the screensaver anyway.
 - A little below the second warning UPower hibernates the machine, or powers it off where it cannot hibernate. The level is `criticalBattery.level` (3 by default) and the action `criticalBattery.action`. Do not mix them up with `battery.critical`, which is only the second warning. `set` refuses a `criticalBattery.level` at or above the last warning, and a warning at or under `criticalBattery.level`: change the other one first. Only a hand edit of `shell.json` can put a warning under the level; the page then says so.
 - UPower reads `/etc/UPower/UPower.conf`, then the files in `/etc/UPower/UPower.conf.d` named two digits, a dash, then letters, digits, dashes or underscores, then `.conf`. A drop-in overrides only keys the main file has. If `PercentageLow`, `PercentageCritical` and `PercentageAction` do not descend, UPower uses 20, 5 and 2 for all three. It reads its files only when it starts: after a hand edit run `sudo systemctl try-restart upower.service`, with the user's agreement. `busctl call org.freedesktop.UPower /org/freedesktop/UPower org.freedesktop.UPower GetCriticalAction` prints what the running UPower will do.
-- `karchy-battery-status` prints the charge and the power draw. Settings › Power shows the charge and the time left or to full at the top, read the same way as the bar's power panel.
+- `karchy-battery-status` prints the charge and the power draw, and the charge limit while one holds the battery. Settings › Power shows the charge and the time left or to full at the top, read the same way as the bar's power panel.
 
 ## Feature toggles
 

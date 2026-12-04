@@ -1,0 +1,254 @@
+#!/bin/bash
+
+# karchy-laptop: the battery's charge limit, Settings › Power "Charge limit"
+# (D-285). Installed as /usr/lib/karchy/charge-limit.
+#
+#   status        anyone: "method=<kernel|framework|none>" and
+#                 "limit=<percent>" (100 is no limit), one a line. What a
+#                 kernel driver holds is read from the battery; Framework's
+#                 limit is in the embedded controller, which only root can
+#                 read, so it is the one recorded here
+#   set <25-100>  root, through pkexec (polkit action org.karchy.charge-limit,
+#                 run by karchy-settings-power): charging stops at that
+#                 percent. 100 charges to full again and forgets the limit
+#   apply         root: the recorded limit to the battery again; nothing
+#                 without one. karchy-charge-limit.service runs it at boot
+#                 and when a battery or the embedded controller appears
+#                 (91-karchy-charge-limit.rules), and the system-sleep hook
+#                 karchy-charge-limit after every wake: firmware puts its own
+#                 limit back at power-on (Framework's BIOS at every boot) and
+#                 some drivers at every load (asus-wmi writes 100)
+#
+# The record is /etc/karchy/charge-limit, one number from 25 to 99, there
+# only while a limit is set: a laptop nobody set one on is left to its
+# firmware.
+#
+# How the limit reaches the battery:
+#   kernel     every battery (power_supply of type Battery that powers the
+#              computer, so not a mouse) with charge_control_end_threshold.
+#              Where there is also a start threshold it is set 5 under the
+#              limit, as UPower and the vendors' tools do, so a battery held
+#              at the limit isn't topped up at every percent it loses (0 with
+#              no limit: the driver's default). The two are written in the
+#              order the driver accepts (some refuse a start above the end),
+#              and the end is read back: a driver rounds to the levels it has
+#              (lg-laptop has 80 and 100 only) or refuses one. charge_types
+#              "Custom" where the driver needs it for the thresholds to count
+#              (dell-laptop), "Standard" with no limit.
+#   framework  Framework laptops, where the kernel's driver leaves the limit
+#              to the embedded controller ("Framework charge control
+#              detected, preventing load"): `framework_tool --charge-limit`
+#              (framework-system, installed on Framework laptops). It exits
+#              0 even when the controller didn't answer, so the "Maximum N%"
+#              it prints back is what counts. It takes 25 to 100.
+#
+# Threat reasoning. polkit lets an active, local session run `set` without a
+# password (50-karchy-charge-limit.rules); everyone else must authenticate as
+# an administrator. So assume the caller is any program in that session.
+# - What it can reach: the level where charging stops, from 25% up, nothing
+#   else. The worst outcome is a laptop that charges to a quarter until the
+#   limit is set back in Settings; the battery itself is never harmed by a
+#   lower limit, and the computer keeps running on the charger.
+# - Input is argv only, one subcommand and for `set` one number matched
+#   against digits and its range before anything is touched. Nothing is read
+#   from the caller's files or environment, and no argument is used as a path
+#   or a command. The files written have fixed names: the record, and the
+#   threshold files of the power_supply class, found by globbing sysfs (their
+#   names are the kernel's, not the caller's).
+# - Only packaged, root-owned programs are run, by absolute path, with a
+#   fixed PATH and none of the caller's environment.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+
+SUPPLY=/sys/class/power_supply
+RECORD=/etc/karchy/charge-limit
+VENDOR_FILE=/sys/class/dmi/id/sys_vendor
+FRAMEWORK_TOOL=/usr/bin/framework_tool
+
+fail() {
+  echo "charge-limit: $1" >&2
+  exit "${2:-1}"
+}
+
+usage() {
+  fail "usage: charge-limit status | set <25-100> | apply" 64
+}
+
+# The batteries that power the computer and take an end threshold, one sysfs
+# folder a line.
+kernel_batteries() {
+  local dir type scope
+  for dir in "$SUPPLY"/*; do
+    [[ -f $dir/charge_control_end_threshold ]] || continue
+    { read -r type <"$dir/type"; } 2>/dev/null || continue
+    [[ $type == Battery ]] || continue
+    scope=""
+    { read -r scope <"$dir/scope"; } 2>/dev/null || true
+    [[ $scope == Device ]] && continue
+    printf '%s\n' "$dir"
+  done
+}
+
+framework() {
+  local vendor=""
+  { read -r vendor <"$VENDOR_FILE"; } 2>/dev/null || return 1
+  [[ $vendor == Framework* && -x $FRAMEWORK_TOOL ]]
+}
+
+method() {
+  if [[ -n $(kernel_batteries) ]]; then
+    echo kernel
+  elif framework; then
+    echo framework
+  else
+    echo none
+  fi
+}
+
+recorded() {
+  local value=""
+  { read -r value <"$RECORD"; } 2>/dev/null || true
+  [[ $value =~ ^[1-9][0-9]$ ]] && (( value >= 25 )) && echo "$value" || echo 100
+}
+
+read_number() {
+  local value=""
+  { read -r value <"$1"; } 2>/dev/null || return 1
+  [[ $value =~ ^[0-9]+$ ]] || return 1
+  echo "$value"
+}
+
+# The limit in effect: the battery's own end threshold (the lowest, if there
+# are several), or the record where only root can ask.
+current() {
+  local dir value lowest=100
+  case $1 in
+    kernel)
+      while IFS= read -r dir; do
+        value=$(read_number "$dir/charge_control_end_threshold") || continue
+        # thinkpad_acpi and a few others read 0 for "the default", which is full.
+        (( value == 0 )) && value=100
+        (( value < lowest )) && lowest=$value
+      done < <(kernel_batteries)
+      echo "$lowest"
+      ;;
+    framework) recorded ;;
+    *) echo 100 ;;
+  esac
+}
+
+write_value() {
+  { printf '%s\n' "$2" >"$1"; } 2>/dev/null
+}
+
+# One battery to <end> (100 for none).
+set_kernel_battery() {
+  local dir=$1 end=$2 start=0 old_end got types
+  (( end < 100 )) && start=$(( end - 5 ))
+  if [[ -f $dir/charge_types ]]; then
+    types=$(<"$dir/charge_types") || types=""
+    if (( end < 100 )) && [[ $types == *Custom* ]]; then
+      write_value "$dir/charge_types" Custom || true
+    elif (( end == 100 )) && [[ $types == *Standard* ]]; then
+      write_value "$dir/charge_types" Standard || true
+    fi
+  fi
+  if [[ -f $dir/charge_control_start_threshold ]]; then
+    old_end=$(read_number "$dir/charge_control_end_threshold") || old_end=100
+    (( old_end == 0 )) && old_end=100
+    # A start over the end now is refused: the end goes first then.
+    if (( start >= old_end )); then
+      write_value "$dir/charge_control_end_threshold" "$end" || return 1
+      write_value "$dir/charge_control_start_threshold" "$start" || true
+    else
+      write_value "$dir/charge_control_start_threshold" "$start" || true
+      write_value "$dir/charge_control_end_threshold" "$end" || return 1
+    fi
+  else
+    write_value "$dir/charge_control_end_threshold" "$end" || return 1
+  fi
+  got=$(read_number "$dir/charge_control_end_threshold") || return 1
+  (( got == 0 )) && got=100
+  [[ $got == "$end" ]] || return 1
+}
+
+set_framework() {
+  local end=$1 out got
+  # It panics when the controller can't be opened; stderr says why.
+  out=$("$FRAMEWORK_TOOL" --charge-limit "$end" 2>&1) || true
+  got=$(sed -n 's/.*Maximum \([0-9][0-9]*\)%.*/\1/p' <<<"$out" | tail -n 1)
+  [[ $got == "$end" ]]
+}
+
+# The limit to the hardware; 1 when it didn't take.
+to_hardware() {
+  local end=$1 dir failed=0
+  case $(method) in
+    kernel)
+      while IFS= read -r dir; do
+        set_kernel_battery "$dir" "$end" || failed=1
+      done < <(kernel_batteries)
+      ;;
+    framework) set_framework "$end" || failed=1 ;;
+    *) return 2 ;;
+  esac
+  return "$failed"
+}
+
+record() {
+  local end=$1 tmp
+  if (( end == 100 )); then
+    rm -f -- "$RECORD"
+    return
+  fi
+  install -d -m 755 "${RECORD%/*}"
+  tmp=$(mktemp "${RECORD%/*}/.charge-limit.XXXXXX") || fail "can't write ${RECORD}"
+  printf '%s\n' "$end" >"$tmp"
+  chmod 644 "$tmp"
+  mv -f -- "$tmp" "$RECORD"
+}
+
+case ${1:-} in
+  status)
+    (( $# == 1 )) || usage
+    m=$(method)
+    printf 'method=%s\nlimit=%s\n' "$m" "$(current "$m")"
+    ;;
+  set)
+    (( $# == 2 )) || usage
+    (( EUID == 0 )) || fail "must run as root, through pkexec" 77
+    value=$2
+    [[ $value =~ ^[1-9][0-9]{1,2}$ ]] || usage
+    (( value >= 25 && value <= 100 )) || usage
+    exec 9>/run/karchy-charge-limit.lock
+    flock 9
+    to_hardware "$value"
+    case $? in
+      0) ;;
+      2) fail "this battery has no charge limit" 69 ;;
+      *)
+        # Back to what was recorded, so a refused level doesn't stay half set.
+        to_hardware "$(recorded)" || true
+        fail "the battery didn't take a limit of $value%" 65
+        ;;
+    esac
+    record "$value"
+    ;;
+  apply)
+    (( $# == 1 )) || usage
+    (( EUID == 0 )) || fail "must run as root" 77
+    [[ -e $RECORD ]] || exit 0
+    exec 9>/run/karchy-charge-limit.lock
+    flock 9
+    to_hardware "$(recorded)"
+    case $? in
+      0 | 2) ;;
+      *) fail "the battery didn't take the limit of $(recorded)%" ;;
+    esac
+    ;;
+  *) usage ;;
+esac

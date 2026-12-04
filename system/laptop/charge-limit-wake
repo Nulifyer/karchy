@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# karchy-laptop (D-285): the charge limit chosen in Settings › Power again
+# after a wake. An embedded controller can drop it while the computer is off
+# (hibernation is a power-off) and Framework's BIOS puts its own back at
+# power-on. Installed as /usr/lib/systemd/system-sleep/karchy-charge-limit.
+
+if [[ $1 == post && -e /etc/karchy/charge-limit ]]; then
+  # user.slice stays frozen until this hook returns; enqueue rather than wait.
+  systemctl --no-block start karchy-charge-limit.service 2>/dev/null || true
+fi

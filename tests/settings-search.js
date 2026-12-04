@@ -36,7 +36,7 @@ for (const e of entries) {
   if (e.under) assert.ok(sourceOf[e.page].includes('"' + e.under + '"'), e.page + ": no heading \"" + e.under + "\"")
   assert.ok(!ids.has(e.page + "/" + e.id), e.page + ": two entries with the id " + e.id + " (give one an \"id\")")
   ids.add(e.page + "/" + e.id)
-  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio", "firmwareSetup"].includes(need), "unknown need " + need)
+  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "chargeLimit", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio", "firmwareSetup"].includes(need), "unknown need " + need)
 }
 
 // The Network page opens at its own parts by these names (NetworkSection

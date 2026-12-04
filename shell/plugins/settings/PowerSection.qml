@@ -10,8 +10,8 @@ import "../panels/power" as PowerPanel
 
 // Settings › Power: on a laptop the battery's charge and time first, then
 // the power mode, the screen and sleep times, the lid and the power button,
-// on battery and plugged in; and the battery levels, through
-// karchy-settings-power.
+// on battery and plugged in; and the battery levels and charge limit,
+// through karchy-settings-power.
 //
 // The words and the grouping are the ones people know from Windows Settings ›
 // System › Power & battery (D-177, D-248): "Power", "Screen & sleep" with
@@ -58,6 +58,8 @@ ColumnLayout {
   property int keyboardLevels: 0
   property bool lid: false
   property bool hibernation: false
+  // The battery can stop charging early (karchy-laptop's charge limit).
+  property bool chargeLimit: false
   property bool ready: false
   // Why the last change didn't (fully) take, shown under the group it was in:
   // "mode", "idle", "buttons", "battery", or "" for the page.
@@ -111,6 +113,7 @@ ColumnLayout {
       root.keyboardLevels = Number(status.keyboardLevels) || 0
       root.lid = status.lid === true
       root.hibernation = status.hibernation === true
+      root.chargeLimit = status.chargeLimit === true
       root.ready = true
     } catch (e) {}
     root.loaded()
@@ -137,7 +140,7 @@ ColumnLayout {
     var name = String(setting).split(".")[0]
     if (name === "profile" || name === "brightness" || name === "keyboard") return "mode"
     if (name === "lid" || name === "powerKey") return "buttons"
-    if (name === "criticalBattery") return "battery"
+    if (name === "criticalBattery" || name === "chargeLimit") return "battery"
     if (name === "screensaver" || name === "screenOff" || name === "dim" || name === "dimBrightness" || name === "lock" || name === "sleep"
         || name === "hibernateAfter" || name === "hibernate") return "idle"
     return name
@@ -508,7 +511,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Power"
-    explanation: "Power mode is the same setting as in the bar's battery panel. " + (root.battery && root.keyboard ? "Screen and keyboard brightness are" : "Screen brightness is") + " set once, when you plug in or unplug; the brightness keys work as usual afterwards. Hibernation counts from when the computer goes to sleep. What you set by hand in shell.json wins over the brightness, the times and the battery warnings here. Lid, hibernation and critical battery are system settings, changed without a password at this computer."
+    explanation: "Power mode is the same setting as in the bar's battery panel. " + (root.battery && root.keyboard ? "Screen and keyboard brightness are" : "Screen brightness is") + " set once, when you plug in or unplug; the brightness keys work as usual afterwards. Hibernation counts from when the computer goes to sleep. What you set by hand in shell.json wins over the brightness, the times and the battery warnings here. Lid, hibernation, critical battery and the charge limit are system settings, changed without a password at this computer. A battery kept under full while plugged in lasts longer."
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }
 
@@ -774,6 +777,22 @@ ColumnLayout {
     columns: root.wide ? 2 : 1
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
+
+    // Where a battery that can stops charging, a level of the computer's
+    // (D-285): vendors' "battery health" setting, KDE's "Stop charging at".
+    // 100% is a full charge.
+    SettingsLabel { visible: root.chargeLimit; text: "Charge limit" }
+    PowerAmount {
+      visible: root.chargeLimit
+      page: root
+      setting: "chargeLimit"
+      from: 25
+      to: 100
+      stepSize: 5
+      least: 25
+      format: root.percentName
+      parse: function(text) { return root.parsePercent(text, "") }
+    }
 
     SettingsLabel { text: "Low battery warning" }
     // Each warning between its neighbours: the first over the second, both

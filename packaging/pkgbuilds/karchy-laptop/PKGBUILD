@@ -30,4 +30,17 @@ package() {
   # A battery about to run out hibernates the machine (D-93); the shell warns
   # at the levels above it.
   install -Dm644 upower.conf "$pkgdir/etc/UPower/UPower.conf.d/50-karchy-laptop.conf"
+  # The battery's charge limit (D-285): Settings › Power sets it through the
+  # root helper, and boot, a battery appearing and every wake set it again.
+  # Enabled by the package itself, so updated machines get it too; it does
+  # nothing until a limit is chosen (/etc/karchy/charge-limit).
+  install -Dm755 charge-limit "$pkgdir/usr/lib/karchy/charge-limit"
+  install -Dm644 karchy-charge-limit.service "$pkgdir/usr/lib/systemd/system/karchy-charge-limit.service"
+  install -d "$pkgdir/usr/lib/systemd/system/multi-user.target.wants"
+  ln -s ../karchy-charge-limit.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/karchy-charge-limit.service"
+  install -Dm644 91-karchy-charge-limit.rules "$pkgdir/usr/lib/udev/rules.d/91-karchy-charge-limit.rules"
+  install -Dm755 charge-limit-wake "$pkgdir/usr/lib/systemd/system-sleep/karchy-charge-limit"
+  cd "$srcdir/karchy/system/polkit"
+  install -Dm644 actions/org.karchy.charge-limit.policy "$pkgdir/usr/share/polkit-1/actions/org.karchy.charge-limit.policy"
+  install -Dm644 rules.d/50-karchy-charge-limit.rules "$pkgdir/usr/share/polkit-1/rules.d/50-karchy-charge-limit.rules"
 }

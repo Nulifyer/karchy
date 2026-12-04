@@ -25,6 +25,12 @@
 #   hyprctl, karchy-shell, systemctl
 #                     answer and do nothing
 #   pkexec            runs the helper as it is (this user is root here)
+#   framework_tool    a Framework laptop's embedded controller: the charge
+#                     limit it holds is /run/t/ec-limit; with /run/t/ec-broken
+#                     it answers with the old one, as when it can't be reached
+#   upower            one battery, BAT0, for karchy-battery-status
+# and a made-up /sys/class/power_supply and DMI vendor, for the charge limit
+# (karchy-laptop's root helper system/laptop/charge-limit).
 # jq and systemd-analyze are the real ones, so the drop-ins are read as
 # systemd reads them.
 #
@@ -61,9 +67,12 @@ new=0
 [[ -d $sandbox/t ]] || new=1
 # The drop-in folders are made in the overlay's upper layer: this user can't
 # make them inside the real, root-owned /usr/lib/systemd.
-mkdir -p "$sandbox"/{etc.up,etc.work,bin.up,bin.work,lib.up/karchy,lib.work,home,t} \
+mkdir -p "$sandbox"/{etc.up,etc.work,bin.up,bin.work,lib.up/karchy,lib.up/systemd/system-sleep,lib.work,home,t,power_supply,etc-karchy} \
   "$sandbox"/{etc-systemd,etc-upower/UPower.conf.d,lib-logind,lib-sleep} "$sandbox"/lib.up/systemd/{logind,sleep}.conf.d
 install -m755 "$root/system/power/power-settings" "$sandbox/lib.up/karchy/power-settings"
+install -m755 "$root/system/laptop/charge-limit" "$sandbox/lib.up/karchy/charge-limit"
+install -m755 "$root/system/laptop/charge-limit-wake" "$sandbox/lib.up/systemd/system-sleep/karchy-charge-limit"
+[[ -e $sandbox/vendor ]] || echo "Example Computer" >"$sandbox/vendor"
 install -Dm644 "$root/system/laptop/logind.conf" "$sandbox/laptop/logind.conf"
 install -Dm644 "$root/system/laptop/sleep.conf" "$sandbox/laptop/sleep.conf"
 install -Dm644 "$root/system/laptop/upower.conf" "$sandbox/laptop/upower.conf"
@@ -75,6 +84,10 @@ if [[ ! -e $sandbox/etc-upower/UPower.conf ]]; then
 fi
 if (( new )) && [[ $kind == laptop ]]; then
   touch "$sandbox"/t/{battery,backlight,hibernation}
+  # A battery whose driver takes a charge limit.
+  mkdir -p "$sandbox/power_supply/BAT0"
+  echo Battery >"$sandbox/power_supply/BAT0/type"
+  echo 100 >"$sandbox/power_supply/BAT0/charge_control_end_threshold"
   echo 80 >"$sandbox/t/percent"
   echo 100 >"$sandbox/t/keyboard"
   printf '%s\n' power-saver balanced performance >"$sandbox/t/profiles"
@@ -184,6 +197,42 @@ stub pkexec <<'STUB'
 #!/bin/bash
 exec "$@"
 STUB
+stub framework_tool <<'STUB'
+#!/bin/bash
+t=/run/t
+[[ $1 == --charge-limit ]] || exit 1
+echo "framework_tool $*" >>$t/log
+if [[ -n ${2:-} && ! -e $t/ec-broken ]]; then
+  echo "$2" >$t/ec-limit
+elif [[ -e $t/ec-broken ]]; then
+  echo "Failed to communicate with EC. Reason: \"timeout\""
+fi
+echo "Minimum 0%, Maximum $(cat $t/ec-limit 2>/dev/null || echo 100)%"
+STUB
+stub upower <<'STUB'
+#!/bin/bash
+t=/run/t
+case $1 in
+  -e) [[ -e $t/battery ]] && echo /org/freedesktop/UPower/devices/battery_BAT0 ;;
+  -i)
+    cat <<INFO
+  native-path:          BAT0
+  power supply:         yes
+  battery
+    present:             yes
+    state:               $(cat $t/battery-state 2>/dev/null || echo charging)
+    energy:              40 Wh
+    energy-full:         50 Wh
+    energy-rate:         0.1 W
+    percentage:          $(cat $t/percent 2>/dev/null || echo 80)%
+    charge-start-threshold:        75%
+    charge-end-threshold:          80%
+INFO
+    [[ -e $t/upower-limit-on ]] && echo "    charge-threshold-enabled:      yes"
+    ;;
+esac
+exit 0
+STUB
 
 inside='
   sandbox=$1; shift
@@ -191,9 +240,10 @@ inside='
     mount -t overlay overlay -o "lowerdir=/usr/bin,upperdir=$sandbox/bin.up,workdir=$sandbox/bin.work" /usr/bin &&
     mount -t overlay overlay -o "lowerdir=/usr/lib,upperdir=$sandbox/lib.up,workdir=$sandbox/lib.work" /usr/lib &&
     mount -t tmpfs tmpfs /run || exit 90
-  mkdir -p /run/t /etc/systemd /etc/UPower
+  mkdir -p /run/t /etc/systemd /etc/UPower /etc/karchy
   for made in etc-systemd:/etc/systemd etc-upower:/etc/UPower t:/run/t \
-    lib-logind:/usr/lib/systemd/logind.conf.d lib-sleep:/usr/lib/systemd/sleep.conf.d; do
+    lib-logind:/usr/lib/systemd/logind.conf.d lib-sleep:/usr/lib/systemd/sleep.conf.d \
+    etc-karchy:/etc/karchy power_supply:/sys/class/power_supply vendor:/sys/class/dmi/id/sys_vendor; do
     mount --bind "$sandbox/${made%%:*}" "${made#*:}" || exit 90
   done
   checkout=$1; shift
@@ -247,6 +297,8 @@ is "desktop: no keyboard backlight, and its level is left alone" "$(field '[.key
 refused "desktop: a keyboard brightness can't be set" "no keyboard backlight" set keyboard.ac off
 is "desktop: a dimmed screen is at 10%" "$(value dimBrightness)" 10
 refused "desktop: a power mode can't be set" "no power modes" set profile.ac balanced
+is "desktop: no charge limit to show" "$(field .chargeLimit) $(value chargeLimit)" "false none"
+refused "desktop: a charge limit can't be set" "can't stop charging early" set chargeLimit 80
 
 # ------------------------------------------------- a laptop, plugged in
 touch $t/battery $t/backlight $t/hibernation
@@ -696,6 +748,99 @@ $helper battery-action=hibernate >/dev/null 2>$t/err; code=$?
 is "the helper refuses hibernate there too" "$code:$(ls /etc/UPower/UPower.conf.d | tr '\n' ' ')" "1:50-karchy-laptop.conf "
 touch $t/hibernation
 
+# ------------------------------------------------- the charge limit (D-285)
+bat=/sys/class/power_supply/BAT0
+record=/etc/karchy/charge-limit
+charge_helper=/usr/lib/karchy/charge-limit
+mkdir -p $bat /sys/class/power_supply/AC /sys/class/power_supply/hid-mouse-battery
+echo Battery >$bat/type
+echo 100 >$bat/charge_control_end_threshold
+echo Mains >/sys/class/power_supply/AC/type
+# A mouse's battery with a threshold of its own is not the computer's.
+echo Battery >/sys/class/power_supply/hid-mouse-battery/type
+echo Device >/sys/class/power_supply/hid-mouse-battery/scope
+echo 100 >/sys/class/power_supply/hid-mouse-battery/charge_control_end_threshold
+is "charge limit: the battery takes one, and charges to full" "$(field .chargeLimit) $(value chargeLimit) $(field '.saved | has("chargeLimit")')" "true 100 false"
+power set chargeLimit 80 >/dev/null
+is "chargeLimit 80: the battery stops at 80 and the computer keeps it" "$(cat $bat/charge_control_end_threshold) $(cat $record 2>/dev/null)" "80 80"
+is "chargeLimit 80: in effect and counted as a choice, not in power.json" \
+  "$(field '[.values.chargeLimit, .saved.chargeLimit]') $(jq -r '.settings | has("chargeLimit")' "$HOME/.config/karchy/power.json" 2>/dev/null || echo none)" "[80,80] false"
+is "chargeLimit 80: the mouse's battery is left alone" "$(cat /sys/class/power_supply/hid-mouse-battery/charge_control_end_threshold)" 100
+for wrong in 24 101 080 8 "80;x" "" full; do refused "chargeLimit '$wrong' is refused" "It takes" set chargeLimit "$wrong"; done
+is "…and leaves the limit as it was" "$(cat $bat/charge_control_end_threshold) $(cat $record)" "80 80"
+# The firmware puts its own back at power-on; boot and every wake set it again.
+echo 100 >$bat/charge_control_end_threshold
+$charge_helper apply
+is "apply: the recorded limit back on the battery" "$(cat $bat/charge_control_end_threshold)" 80
+clear_log
+/usr/lib/systemd/system-sleep/karchy-charge-limit pre suspend
+is "the wake hook does nothing on the way to sleep" "$(log)" ""
+/usr/lib/systemd/system-sleep/karchy-charge-limit post suspend
+is "the wake hook starts the unit after a wake" "$(log)" "systemctl --no-block start karchy-charge-limit.service;"
+# A start threshold goes 5 under the end, in an order the driver accepts.
+echo 0 >$bat/charge_control_start_threshold
+echo "Standard [Custom] Long_Life" >$bat/charge_types
+power set chargeLimit 60 >/dev/null
+is "chargeLimit 60: start 55, end 60, and the thresholds made to count" \
+  "$(cat $bat/charge_control_start_threshold) $(cat $bat/charge_control_end_threshold) $(cat $bat/charge_types)" "55 60 Custom"
+power set chargeLimit 90 >/dev/null
+is "chargeLimit 90: start 85, end 90" "$(cat $bat/charge_control_start_threshold) $(cat $bat/charge_control_end_threshold)" "85 90"
+echo "[Custom] Standard Long_Life" >$bat/charge_types
+power set chargeLimit 100 >/dev/null
+is "chargeLimit 100: a full charge, the driver's default start, Standard, and no record" \
+  "$(cat $bat/charge_control_start_threshold) $(cat $bat/charge_control_end_threshold) $(cat $bat/charge_types) $([[ -e $record ]] && echo record)" "0 100 Standard "
+is "chargeLimit 100: nothing saved" "$(field '.saved | has("chargeLimit")')" false
+clear_log
+rm -f $bat/charge_control_end_threshold
+$charge_helper apply
+is "apply without a limit chosen touches nothing" "$(ls $bat | tr '\n' ' ')$(log)" "charge_control_start_threshold charge_types type "
+echo 100 >$bat/charge_control_end_threshold
+rm -f $bat/charge_control_start_threshold $bat/charge_types
+# A limit set in the firmware is what the page shows.
+echo 70 >$bat/charge_control_end_threshold
+is "a limit set elsewhere is the one shown, and no choice of the page" "$(value chargeLimit) $(field '.saved | has("chargeLimit")')" "70 false"
+echo 100 >$bat/charge_control_end_threshold
+
+# The helper by itself refuses anything but its few words.
+for wrong in "set" "set 24" "set 101" "set 80 80" "set ../x" "set 8e1" "apply now" "status x" "limit"; do
+  # shellcheck disable=SC2086 # several arguments on purpose
+  $charge_helper $wrong >/dev/null 2>$t/err; code=$?
+  is "the charge helper refuses [$wrong]" "$code $(cat $bat/charge_control_end_threshold) $([[ -e $record ]] && echo record)" "64 100 "
+done
+
+# karchy-battery-status: UPower's lines name the levels of its own charge
+# limit, which is off here, so they are not the battery's limit.
+echo charging >$t/battery-state
+is "battery status: no limit shown while the battery charges to full" "$(karchy-battery-status --shell | grep -c threshold)" 0
+echo 80 >$bat/charge_control_end_threshold
+is "battery status: the battery's own limit" "$(karchy-battery-status --shell | sed -n 's/^threshold\t//p')" "80%"
+echo 100 >$bat/charge_control_end_threshold
+touch $t/upower-limit-on
+rm $bat/charge_control_end_threshold
+is "battery status: UPower's levels while its own limit is on" "$(karchy-battery-status --shell | sed -n 's/^threshold\t//p')" "75-80%"
+rm $t/upower-limit-on
+
+# Framework: the limit is in the embedded controller, through framework_tool.
+echo Framework >/sys/class/dmi/id/sys_vendor
+is "Framework: the battery takes a limit through its controller" "$(field .chargeLimit) $(value chargeLimit)" "true 100"
+clear_log
+power set chargeLimit 80 >/dev/null
+is "Framework chargeLimit 80: the controller holds it and the computer keeps it" "$(cat $t/ec-limit) $(cat $record) $(value chargeLimit)" "80 80 80"
+is "battery status: the limit chosen stands in for the controller's" "$(karchy-battery-status --shell | sed -n 's/^threshold\t//p')" "80%"
+touch $t/ec-broken
+refused "Framework: a controller that doesn't answer is said" "didn't take 70%" set chargeLimit 70
+is "…and the limit stays as it was" "$(cat $t/ec-limit) $(cat $record) $(value chargeLimit)" "80 80 80"
+rm $t/ec-broken
+echo 100 >$t/ec-limit
+$charge_helper apply
+is "Framework apply: the controller gets the limit back after the BIOS" "$(cat $t/ec-limit)" 80
+power set chargeLimit 100 >/dev/null
+is "Framework chargeLimit 100: a full charge, no record" "$(cat $t/ec-limit) $([[ -e $record ]] && echo record)" "100 "
+echo "Example Computer" >/sys/class/dmi/id/sys_vendor
+echo 100 >$bat/charge_control_end_threshold
+power set chargeLimit 85 >/dev/null
+
+
 # The helper by itself.
 for wrong in "battery-level=1" "battery-level=21" "battery-level=03" "battery-level=3.0" "battery-level=" "battery-level=5;id" \
   "battery-level=3 battery-level=4" "battery-action=suspend" "battery-action=ignore" "battery-action=Hibernate" \
@@ -736,14 +881,15 @@ power set screensaver.battery 300 >/dev/null
 power set criticalBattery.level 4 >/dev/null
 power set criticalBattery.action poweroff >/dev/null
 power set dimBrightness 20 >/dev/null
-is "before the reset: twelve choices" "$(power status | jq -r '.saved | keys | join(" ")')" \
-  "battery.saver brightness.battery criticalBattery.action criticalBattery.level dim.ac dimBrightness hibernate.ac keyboard.battery lock.battery profile.ac profile.battery screensaver.battery"
+is "before the reset: thirteen choices" "$(power status | jq -r '.saved | keys | join(" ")')" \
+  "battery.saver brightness.battery chargeLimit criticalBattery.action criticalBattery.level dim.ac dimBrightness hibernate.ac keyboard.battery lock.battery profile.ac profile.battery screensaver.battery"
 clear_log
 power reset >/dev/null
 is "reset: nothing saved" "$(field .saved)" '{}'
 is "reset: the profiles are forgotten and Balanced runs" "$(ls "$profiles_dir" | wc -l)$(log | grep -o 'profile [a-z-]*;')" "0profile balanced;"
 is "reset: shell.json holds none of it" "$(shell_json '[has("power"), has("battery"), has("idle")]')" '[false,false,false]'
 is "reset: no drop-in, no record" "$([[ -e $sleep_file || -e $upower_file ]] && echo drop-in)$([[ -e $HOME/.config/karchy/power.json ]] && echo record)" ""
+is "reset: the battery charges to full again" "$(cat $bat/charge_control_end_threshold) $([[ -e $record ]] && echo record)" "100 "
 is "reset: UPower is started again without the choices" "$(log | grep -c 'try-restart upower')$(value criticalBattery.level)$(value criticalBattery.action)" "13hibernate"
 is "reset: the defaults again" "$(value profile.ac) $(value brightness.battery) $(value battery.saver) $(value hibernate.ac) $(value lock.battery) $(value dim.ac) $(value screensaver.battery) $(value keyboard.battery) $(value dimBrightness)" \
   "balanced 0 on never 300 0 0 keep 10"

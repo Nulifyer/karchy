@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Settings › Power's "Charge limit" (D-285): the level where a laptop's
+  battery stops charging. karchy-settings-power runs
+  /usr/lib/karchy/charge-limit set <percent> through pkexec, which picks this
+  action by the exec.path below. The defaults ask for an administrator's
+  password; 50-karchy-charge-limit.rules lets the person at the computer skip
+  it, as for the lid (org.karchy.power-settings).
+-->
+<policyconfig>
+  <vendor>karchy</vendor>
+  <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
+
+  <action id="org.karchy.charge-limit">
+    <description>Change where the battery stops charging</description>
+    <message>Change the level where this computer's battery stops charging.</message>
+    <icon_name>battery</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/charge-limit</annotate>
+  </action>
+</policyconfig>

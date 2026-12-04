@@ -1,0 +1,19 @@
+# karchy-laptop: the battery's charge limit chosen in Settings › Power
+# (D-285), set again at boot, where the firmware has put its own back
+# (Framework's BIOS does at every boot, asus-wmi at every load). Wanted by
+# multi-user.target, and by a battery or the embedded controller appearing
+# later (91-karchy-charge-limit.rules); after a wake the system-sleep hook
+# karchy-charge-limit runs the same. Nothing without a limit chosen.
+[Unit]
+Description=Set the battery's charge limit
+ConditionPathExists=/etc/karchy/charge-limit
+After=systemd-modules-load.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/karchy/charge-limit apply
+ProtectHome=yes
+PrivateTmp=yes
+
+[Install]
+WantedBy=multi-user.target
