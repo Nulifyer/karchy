@@ -51,8 +51,10 @@
 set -euo pipefail
 
 # tests/migrations.sh puts the computer's folders under a folder of its own
-# and runs the computer's part without root. sudo doesn't pass it on.
-test_root=${KARCHY_MIGRATE_TEST_ROOT:-}
+# and runs the computer's part without root. Root never takes it: su and
+# sudo -E would pass it on (D-337).
+test_root=""
+((EUID == 0)) || test_root=${KARCHY_MIGRATE_TEST_ROOT:-}
 machine_migrations=$test_root/usr/share/karchy/migrations/machine
 machine_marks=$test_root/var/lib/karchy/migrations
 user_migrations="${KARCHY_PATH:-/usr/share/karchy}/migrations/user"

@@ -36,15 +36,24 @@
 # is counted below without its UTF-8 continuation bytes.
 LC_ALL=C
 
-console=${KARCHY_BANNER_CONSOLE:-/dev/console}
-logo=${KARCHY_BANNER_LOGO:-/usr/lib/karchy/logo.txt}
-mark=${KARCHY_BANNER_MARK:-/usr/lib/karchy/logo-mark.txt}
+console=/dev/console
+logo=/usr/lib/karchy/logo.txt
+mark=/usr/lib/karchy/logo-mark.txt
+plymouth=/run/plymouth/pid
+# A test (tests/logo-colors.sh), running as itself, draws on a terminal of
+# its own; root draws on the console, whatever its environment says (D-337).
+if ((EUID != 0)); then
+  console=${KARCHY_BANNER_CONSOLE:-$console}
+  logo=${KARCHY_BANNER_LOGO:-$logo}
+  mark=${KARCHY_BANNER_MARK:-$mark}
+  plymouth=${KARCHY_BANNER_PLYMOUTH:-$plymouth}
+fi
 
 [[ -c $console && -w $console ]] || exit 0
 
 # Plymouth has the screen (its unit is ordered before this one, and the file
 # exists from the moment its daemon runs): the password is asked there.
-[[ -e ${KARCHY_BANNER_PLYMOUTH:-/run/plymouth/pid} ]] && exit 0
+[[ -e $plymouth ]] && exit 0
 
 # With "quiet" on the kernel line the framebuffer console stays switched off
 # until something is printed: until then the console is a placeholder with no

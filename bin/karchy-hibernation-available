@@ -2,9 +2,21 @@
 
 # karchy:summary=Check if hibernation is supported
 
-SYS_POWER_PATH="${KARCHY_SYS_POWER_PATH:-/sys/power}"
-SWAPS_PATH="${KARCHY_SWAPS_PATH:-/proc/swaps}"
-CMDLINE_PATH="${KARCHY_CMDLINE_PATH:-/proc/cmdline}"
+set -euo pipefail
+
+SYS_POWER_PATH=/sys/power
+SWAPS_PATH=/proc/swaps
+CMDLINE_PATH=/proc/cmdline
+stand_in=0
+# A test, running as itself, reads made-up files instead. Root
+# (/usr/lib/karchy/power-settings) reads the system's, whatever its
+# environment says (D-337).
+if ((EUID != 0)); then
+  SYS_POWER_PATH=${KARCHY_SYS_POWER_PATH:-$SYS_POWER_PATH}
+  SWAPS_PATH=${KARCHY_SWAPS_PATH:-$SWAPS_PATH}
+  CMDLINE_PATH=${KARCHY_CMDLINE_PATH:-$CMDLINE_PATH}
+  [[ -z ${KARCHY_SYS_POWER_PATH:-} ]] || stand_in=1
+fi
 
 if [[ ! -r $SYS_POWER_PATH/state || ! -r $SYS_POWER_PATH/image_size ]]; then
   exit 1
@@ -32,7 +44,7 @@ fi
 
 # systemd's own verdict, which counts sleep.conf: karchy-nvidia turns
 # hibernation off there (early KMS breaks resume, NVIDIA issue #1343).
-if [[ -z ${KARCHY_SYS_POWER_PATH:-} ]] && command -v busctl >/dev/null &&
+if ((!stand_in)) && command -v busctl >/dev/null &&
   can=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
     org.freedesktop.login1.Manager CanHibernate 2>/dev/null) &&
   [[ $can != 's "yes"' && $can != 's "challenge"' ]]; then

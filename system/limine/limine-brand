@@ -48,7 +48,9 @@ set -euo pipefail
 # base block's size in cm). A size that disagrees with the mode's shape is an
 # aspect ratio, not a size, and is ignored, as is an EDID that isn't one.
 panel_font_scale() {
-  local drm=${KARCHY_DRM_DIR:-/sys/class/drm} connector w h wmm hmm
+  local drm=/sys/class/drm connector w h wmm hmm
+  # A test, running as itself, gives made-up panels; root reads the kernel's.
+  ((EUID == 0)) || drm=${KARCHY_DRM_DIR:-$drm}
   local -a b
   for connector in "$drm"/card*-eDP-*; do
     [[ -r $connector/edid && $(cat "$connector/status" 2>/dev/null) == connected ]] || continue

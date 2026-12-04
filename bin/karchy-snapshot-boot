@@ -29,6 +29,10 @@
 set -euo pipefail
 
 RECORD=/run/karchy/snapshot-boot
+# A test, running as itself, gives a made-up kernel command line; root reads
+# the kernel's (D-337).
+CMDLINE=/proc/cmdline
+((EUID == 0)) || CMDLINE=${KARCHY_SNAPSHOT_BOOT_CMDLINE:-$CMDLINE}
 
 number=""
 subvolume=""
@@ -38,7 +42,7 @@ description=""
 # Sets `number` and `subvolume` on a snapshot boot; fails on a normal one.
 booted_snapshot() {
   local cmdline
-  cmdline=$(<"${KARCHY_SNAPSHOT_BOOT_CMDLINE:-/proc/cmdline}")
+  cmdline=$(<"$CMDLINE")
   [[ $cmdline =~ (^|[[:space:]])rootflags=([^[:space:]]*,)?subvol=([^[:space:],]*/([0-9]+)/snapshot)([[:space:],]|$) ]] || return 1
   subvolume=${BASH_REMATCH[3]}
   number=${BASH_REMATCH[4]}
