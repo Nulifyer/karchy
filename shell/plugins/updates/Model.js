@@ -1,4 +1,5 @@
 .pragma library
+.import "../../Commons/Words.js" as Words
 
 // The Updates window's reading of `karchy-update --plan` (bin/karchy-update):
 // { checked, channel, release: { installed, available, notes }, size, error,
@@ -15,7 +16,7 @@ function parse(text) {
     plan.release = plan.release || {}
     return plan
   } catch (e) {
-    return { error: "The update check gave an answer the window can't read.", details: String(text || ""), changes: [], news: [], release: {} }
+    return { error: Words.t("updates.unreadable", "The update check gave an answer the window can't read."), details: String(text || ""), changes: [], news: [], release: {} }
   }
 }
 
@@ -75,12 +76,9 @@ function count(plan) {
   return plan ? plan.changes.length + retired(plan, "remove").length : 0
 }
 
-function plural(n, one, many) {
-  return n + " " + (n === 1 ? one : many)
-}
-
 function installLabel(plan) {
-  return "Install " + plural(count(plan), "update", "updates")
+  var n = count(plan)
+  return Words.fill(Words.tn("updates.installCount", n, "Install %1 update", "Install %1 updates"), [n])
 }
 
 // The header's line under the title: its parts with a dot between them. A
@@ -96,15 +94,17 @@ function ago(iso, now, shortDate) {
   var t = Date.parse(iso || "")
   if (isNaN(t)) return ""
   var minutes = Math.round((now - t) / 60000)
-  if (minutes < 1) return "just now"
-  if (minutes < 60) return minutes + " min ago"
-  if (minutes < 24 * 60) return Math.round(minutes / 60) + " h ago"
+  if (minutes < 1) return Words.t("updates.justNow", "just now")
+  if (minutes < 60) return Words.t("updates.minAgo", "%1 min ago").replace("%1", minutes)
+  if (minutes < 24 * 60) return Words.t("updates.hAgo", "%1 h ago").replace("%1", Math.round(minutes / 60))
   return shortDate ? shortDate(new Date(t)) : new Date(t).toISOString().slice(0, 10)
 }
 
-var channelText = {
-  stable: "Releases, each change a week after nightly",
-  nightly: "Every change to karchy's main branch, for testing"
+function channelText() {
+  return {
+    stable: Words.t("updates.channelStable", "Releases, each change a week after nightly"),
+    nightly: Words.t("updates.channelNightly", "Every change to karchy's main branch, for testing")
+  }
 }
 
 // A channel's name on its button: "Stable", "Nightly", "RC".
@@ -127,9 +127,9 @@ function channelOptions(channels, current) {
 
 // The switch question: what it installs, and that it can go back in time.
 function switchMessage(from, to) {
-  return "Switch karchy to the " + to + " channel? Its packages are installed now"
-    + (from === "nightly" ? ", replacing newer nightly ones with older releases." : ".")
-    + " The desktop reloads when it's done."
+  return (from === "nightly"
+    ? Words.t("updates.switchFromNightly", "Switch karchy to the %1 channel? Its packages are installed now, replacing newer nightly ones with older releases. The desktop reloads when it's done.")
+    : Words.t("updates.switchAsk", "Switch karchy to the %1 channel? Its packages are installed now. The desktop reloads when it's done.")).replace("%1", to)
 }
 
 // A version as shown: a dev build's stamp (".l<unix time>", added by
@@ -186,30 +186,31 @@ function runMessage(run, now) {
   if (!run) return null
   if (run.state === "running") {
     if (run.step === "Waiting for your password")
-      return { kind: "info", text: "Installing updates: the terminal is waiting for your password.", action: "show" }
+      return { kind: "info", text: Words.t("updates.waitingPassword", "Installing updates: the terminal is waiting for your password."), action: "show" }
     if (run.step === "Waiting for your answer")
-      return { kind: "info", text: "Installing updates: the terminal is waiting for your answer.", action: "show" }
+      return { kind: "info", text: Words.t("updates.waitingAnswer", "Installing updates: the terminal is waiting for your answer."), action: "show" }
     if (run.step === "Waiting for another install to finish")
-      return { kind: "info", text: "Installing updates: waiting for another install to finish first.", action: "show" }
-    return { kind: "info", text: "Installing updates" + (run.step ? ": " + run.step.toLowerCase() : "") + "… Keep the computer on.", action: "show" }
+      return { kind: "info", text: Words.t("updates.waitingOther", "Installing updates: waiting for another install to finish first."), action: "show" }
+    return { kind: "info", text: run.step ? Words.t("updates.installingStep", "Installing updates: %1… Keep the computer on.").replace("%1", run.step.toLowerCase())
+      : Words.t("updates.installing", "Installing updates… Keep the computer on."), action: "show" }
   }
   var finished = Date.parse(run.finished || "")
   var recent = !isNaN(finished) && now - finished < 30 * 60000
   if (run.state === "done" && run.restart)
-    return { kind: "warning", text: "Restart to finish installing the updates.", action: "restart" }
+    return { kind: "warning", text: Words.t("updates.restartToFinish", "Restart to finish installing the updates."), action: "restart" }
   if (!recent) return null
   if (run.state === "done" && run.message && run.message.indexOf("Installed, but") === 0)
     return { kind: "warning", text: run.message, action: "" }
   if (run.state === "done" && run.before && run.after && run.before !== run.after) {
     var pair = versionPair(run.before, run.after)
-    return { kind: "info", text: "Updates installed " + ago(run.finished, now) + ": karchy " + pair.next + " (was " + pair.old + ").", action: "" }
+    return { kind: "info", text: Words.fill(Words.t("updates.installedRelease", "Updates installed %1: karchy %2 (was %3)."), [ago(run.finished, now), pair.next, pair.old]), action: "" }
   }
   if (run.state === "done" && run.message === "")
-    return { kind: "info", text: "Updates installed " + ago(run.finished, now) + ".", action: "" }
+    return { kind: "info", text: Words.t("updates.installedAgo", "Updates installed %1.").replace("%1", ago(run.finished, now)), action: "" }
   if (run.state === "failed")
-    return { kind: "error", text: run.message || "The update stopped before it finished. Its terminal says why.", action: "" }
+    return { kind: "error", text: run.message || Words.t("updates.stoppedWhy", "The update stopped before it finished. Its terminal says why."), action: "" }
   if (run.state === "stopped")
-    return { kind: "warning", text: run.message || "The update stopped before it finished.", action: "" }
+    return { kind: "warning", text: run.message || Words.t("updates.stopped", "The update stopped before it finished."), action: "" }
   return null
 }
 
@@ -237,8 +238,8 @@ function historyDate(seconds, now) {
   var day = function(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
   var days = Math.round((day(today) - day(then)) / 86400000)
   var clock = two(then.getHours()) + ":" + two(then.getMinutes())
-  if (days === 0) return "Today, " + clock
-  if (days === 1) return "Yesterday, " + clock
+  if (days === 0) return Words.t("updates.todayAt", "Today, %1").replace("%1", clock)
+  if (days === 1) return Words.t("updates.yesterdayAt", "Yesterday, %1").replace("%1", clock)
   return then.getDate() + " " + months[then.getMonth()] + " " + then.getFullYear() + ", " + clock
 }
 
@@ -261,9 +262,9 @@ function historySummary(update, brief) {
   var parts = []
   var release = historyRelease(update)
   // The system went back to before it (a snapshot restored).
-  if (update.undone === true) parts.push("Undone")
-  if (release && !brief) parts.push("karchy " + release.old + " to " + release.next)
-  parts.push(plural(update.packages.length, "package", "packages"))
+  if (update.undone === true) parts.push(Words.t("updates.undone", "Undone"))
+  if (release && !brief) parts.push(Words.fill(Words.t("updates.releaseTo", "karchy %1 to %2"), [release.old, release.next]))
+  parts.push(Words.fill(Words.tn("updates.packages", update.packages.length, "%1 package", "%1 packages"), [update.packages.length]))
   return statusLine(parts)
 }
 
@@ -271,8 +272,8 @@ function historySummary(update, brief) {
 // detail shows that in place of a pair of versions.
 function historyPackages(update) {
   return (update.packages || []).map(function(p) {
-    if (p.action === "removed") return { name: p.name, old: "", next: "", detail: "Removed" }
-    if (p.action === "reinstalled") return { name: p.name, old: "", next: "", detail: "Reinstalled " + shortVersion(p.new) }
+    if (p.action === "removed") return { name: p.name, old: "", next: "", detail: Words.t("updates.removed", "Removed") }
+    if (p.action === "reinstalled") return { name: p.name, old: "", next: "", detail: Words.t("updates.reinstalled", "Reinstalled %1").replace("%1", shortVersion(p.new)) }
     return { name: p.name, old: p.old || "", next: p.new || "", detail: "" }
   })
 }
@@ -303,20 +304,26 @@ function menuDate(snapshot) {
 // (karchy-update-history's `gone`; snapper keeps 10 at most, D-223).
 function goBackLine(update, now) {
   var state = goBackState(update)
-  if (state === "undone") return "Undone. Install updates to get it again."
+  if (state === "undone") return Words.t("updates.undoneLine", "Undone. Install updates to get it again.")
   if (state !== "offer" && state !== "gone") return ""
   var snapshot = update.snapshot
-  var name = snapshot.kind === "restore point" ? "Restore point" : "Snapshot"
+  var point = snapshot.kind === "restore point"
   if (state === "offer") {
     // "from today, 16:17".
-    return typeof snapshot.date === "number" && snapshot.date > 0
-      ? name + " from " + historyDate(snapshot.date, now).replace(/^(Today|Yesterday)/, function(w) { return w.toLowerCase() })
-      : name + " from before this update"
+    if (typeof snapshot.date === "number" && snapshot.date > 0) {
+      var then = new Date(snapshot.date * 1000)
+      var days = Math.round((new Date(new Date(now).toDateString()) - new Date(then.toDateString())) / 86400000)
+      var clock = two(then.getHours()) + ":" + two(then.getMinutes())
+      var when = days === 0 ? Words.t("updates.todayLower", "today, %1").replace("%1", clock)
+        : days === 1 ? Words.t("updates.yesterdayLower", "yesterday, %1").replace("%1", clock) : historyDate(snapshot.date, now)
+      return (point ? Words.t("updates.pointFrom", "Restore point from %1") : Words.t("updates.snapshotFrom", "Snapshot from %1")).replace("%1", when)
+    }
+    return point ? Words.t("updates.pointBefore", "Restore point from before this update") : Words.t("updates.snapshotBefore", "Snapshot from before this update")
   }
-  if (snapshot.gone === "limit") return name + " removed (karchy keeps the 10 newest)"
-  if (snapshot.gone === "space") return name + " removed to free space"
-  if (snapshot.gone === "deleted") return name + " deleted"
-  return name + " removed"
+  if (snapshot.gone === "limit") return point ? Words.t("updates.pointLimit", "Restore point removed (karchy keeps the 10 newest)") : Words.t("updates.snapshotLimit", "Snapshot removed (karchy keeps the 10 newest)")
+  if (snapshot.gone === "space") return point ? Words.t("updates.pointSpace", "Restore point removed to free space") : Words.t("updates.snapshotSpace", "Snapshot removed to free space")
+  if (snapshot.gone === "deleted") return point ? Words.t("updates.pointDeleted", "Restore point deleted") : Words.t("updates.snapshotDeleted", "Snapshot deleted")
+  return point ? Words.t("updates.pointRemoved", "Restore point removed") : Words.t("updates.snapshotRemoved", "Snapshot removed")
 }
 
 // The question behind "Go back": nothing new is done here, the restart
@@ -326,12 +333,9 @@ function goBackLine(update, now) {
 function goBackMessage(update, now) {
   var snapshot = update.snapshot
   var date = menuDate(snapshot)
-  var entry = date === "" ? "the entry from just before the update"
-    : snapshot.description ? "\"" + snapshot.description + "\" from " + date
-    : "the entry from " + date
-  return "Go back to before the update of " + historyDate(update.time, now) + "?\n\n"
-    + "The computer restarts. In the boot menu, open Snapshots and choose " + entry
-    + ". The desktop starts as it was before the update, and a notification offers \"Restore this snapshot\": "
-    + "choose it to keep that system. Until you do, nothing is changed, and another restart brings today's system back.\n\n"
-    + "Your own files stay as they are. Apps and updates installed since then are gone after the restore."
+  var entry = date === "" ? Words.t("updates.entryBefore", "the entry from just before the update")
+    : snapshot.description ? Words.fill(Words.t("updates.entryDescribed", "\"%1\" from %2"), [snapshot.description, date])
+    : Words.t("updates.entryFrom", "the entry from %1").replace("%1", date)
+  return Words.fill(Words.t("updates.goBackAsk", "Go back to before the update of %1?\n\nThe computer restarts. In the boot menu, open Snapshots and choose %2. The desktop starts as it was before the update, and a notification offers \"Restore this snapshot\": choose it to keep that system. Until you do, nothing is changed, and another restart brings today's system back.\n\nYour own files stay as they are. Apps and updates installed since then are gone after the restore."),
+    [historyDate(update.time, now), entry])
 }

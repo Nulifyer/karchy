@@ -196,7 +196,7 @@ Item {
   function askGoBack(update) {
     root.pendingConfirm = {
       message: Model.goBackMessage(update, root.now),
-      confirmText: "Restart now",
+      confirmText: Commons.I18n.t("updates.restartNow"),
       restart: true
     }
   }
@@ -205,7 +205,7 @@ Item {
     if (to === root.channel) return
     root.pendingConfirm = {
       message: Model.switchMessage(root.channel, to),
-      confirmText: "Switch to " + to,
+      confirmText: Commons.I18n.t("updates.switchTo").arg(to),
       channel: to
     }
   }
@@ -219,7 +219,7 @@ Item {
     }
     onExited: function(code) {
       if (code !== 0 && root.checking)
-        root.takeCheck({ error: "The update check stopped before it finished.", changes: [], news: [], release: {} })
+        root.takeCheck({ error: Commons.I18n.t("updates.checkStopped"), changes: [], news: [], release: {} })
     }
   }
 
@@ -464,7 +464,7 @@ Item {
     Text {
       visible: row.restartColumn > 0
       Layout.preferredWidth: row.restartColumn
-      text: row.restart ? "Needs restart" : ""
+      text: row.restart ? Commons.I18n.t("updates.needsRestart") : ""
       color: Commons.Color.textSecondary
       font: restartMetrics.font
     }
@@ -480,7 +480,7 @@ Item {
   }
   TextMetrics {
     id: restartMetrics
-    text: "Needs restart"
+    text: Commons.I18n.t("updates.needsRestart")
     font.family: Style.font.family
     font.pixelSize: Style.font.body
   }
@@ -494,7 +494,7 @@ Item {
 
   // The shell brings the window to the front by this title when it is asked
   // for while open (shell.qml, summon), and Hyprland's rules match it.
-  readonly property string windowTitle: "Updates"
+  readonly property string windowTitle: "Updates" // i18n: ignore (Hyprland's rules match it)
 
   // On a floating workspace the window opens at its own size (D-175).
   OwnSize {
@@ -543,7 +543,7 @@ Item {
         Layout.topMargin: Style.spacing.panelPadding
         Layout.bottomMargin: Style.spacing.lg
         iconName: "update"
-        title: "Updates"
+        title: Commons.I18n.t("updates.title")
         status: {
           var parts = []
           if (root.plan && root.plan.release.installed) parts.push("karchy " + Model.shortVersion(root.plan.release.installed))
@@ -562,15 +562,15 @@ Item {
           }
           return Model.statusLine(parts)
         }
-        explanation: "karchy checks for updates by itself every 6 hours. This window shows how an update is going, whoever started it."
+        explanation: Commons.I18n.t("updates.explanation")
 
         Button {
           id: checkButton
           focusable: true
           // The icon is where the spinner goes, so the label stays (D-181).
           iconText: Icons.glyph("ui.refresh")
-          text: "Check now"
-          tooltipText: "Check for updates again (F5)"
+          text: Commons.I18n.t("updates.checkNow")
+          tooltipText: Commons.I18n.t("updates.checkNowTip")
           busy: root.checking
           enabled: !root.updating
           onClicked: root.check()
@@ -613,8 +613,8 @@ Item {
             Layout.fillWidth: true
             kind: root.runNote ? root.runNote.kind : "info"
             text: root.runNote ? root.runNote.text : ""
-            actionText: !root.runNote ? "" : root.runNote.action === "show" ? "Show terminal"
-              : root.runNote.action === "restart" ? "Restart now" : ""
+            actionText: !root.runNote ? "" : root.runNote.action === "show" ? Commons.I18n.t("updates.showTerminal")
+              : root.runNote.action === "restart" ? Commons.I18n.t("updates.restartNow") : ""
             onAction: root.runAction(root.runNote.action)
           }
 
@@ -623,8 +623,9 @@ Item {
             Layout.fillWidth: true
             kind: "error"
             text: !root.hasError ? ""
-              : root.checkError.error + (root.total > 0 && root.plan.checked
-                ? " The list below is from the check " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate) + "." : "")
+              : root.total > 0 && root.plan.checked
+                ? Commons.I18n.t("updates.errorListFrom").arg(root.checkError.error).arg(Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
+                : root.checkError.error
             details: root.hasError ? root.checkError.details : ""
           }
 
@@ -637,7 +638,7 @@ Item {
             visible: !root.hasError && root.held.packages.length > 0
             kind: root.held.long ? "warning" : "info"
             text: root.held.message
-            details: "Held back: " + root.held.packages.join(", ")
+            details: Commons.I18n.t("updates.heldBack").arg(root.held.packages.join(", "))
           }
 
           // The channel has published nothing for 14 days (D-232): Arch's
@@ -647,7 +648,7 @@ Item {
             visible: !root.hasError && root.quiet !== ""
             kind: "warning"
             text: root.quiet
-            actionText: "Open build status"
+            actionText: Commons.I18n.t("updates.openBuildStatus")
             onAction: Quickshell.execDetached(["xdg-open", "https://github.com/Nulifyer/karchy/actions"])
           }
 
@@ -655,7 +656,7 @@ Item {
           Text {
             Layout.fillWidth: true
             visible: primaryButton.visible && !root.updating
-            text: "Install opens a terminal, asks for your password once and takes a restore point first."
+            text: Commons.I18n.t("updates.installNote")
             wrapMode: Text.Wrap
             color: Commons.Color.textSecondary
             font.family: Style.font.family
@@ -669,7 +670,7 @@ Item {
             Layout.topMargin: Style.size(60)
             visible: root.plan === null && root.checking
             centered: true
-            title: "Checking for updates"
+            title: Commons.I18n.t("updates.checking")
             body: ""
           }
 
@@ -679,7 +680,7 @@ Item {
             visible: root.plan !== null && !root.hasError && root.total === 0 && !root.updating
             centered: true
             iconName: "update"
-            title: root.held.packages.length > 0 || root.firmware.length > 0 ? "Everything else is up to date" : "Everything is up to date"
+            title: root.held.packages.length > 0 || root.firmware.length > 0 ? Commons.I18n.t("updates.elseUpToDate") : Commons.I18n.t("updates.allUpToDate")
             body: ""
           }
 
@@ -688,12 +689,12 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.total > 0 && root.plan.news.length > 0
-            title: "Arch news since your last update"
-            subtitle: "Some may need a manual step."
+            title: Commons.I18n.t("updates.archNews")
+            subtitle: Commons.I18n.t("updates.manualStep")
             trailing: Button {
               focusable: true
               bordered: true
-              text: "Open Arch news"
+              text: Commons.I18n.t("updates.openArchNews")
               onClicked: Quickshell.execDetached(["xdg-open", "https://archlinux.org/news/"])
             }
             Repeater {
@@ -720,7 +721,7 @@ Item {
               focusable: true
               bordered: true
               visible: !!(root.plan && root.plan.release.notes)
-              text: "Release notes"
+              text: Commons.I18n.t("updates.releaseNotes")
               onClicked: Quickshell.execDetached(["xdg-open", root.plan.release.notes])
             }
             Repeater {
@@ -738,7 +739,7 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.appChanges.length > 0
-            title: "Apps"
+            title: Commons.I18n.t("updates.apps")
             Repeater {
               model: root.appChanges
               delegate: ChangeRow {
@@ -755,12 +756,12 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.systemChanges.length > 0
-            title: "System"
+            title: Commons.I18n.t("vms.system")
             trailing: Button {
               focusable: true
               bordered: true
               visible: root.systemChanges.length > root.systemShown
-              text: root.showAllSystem ? "Show fewer" : "Show all " + root.systemChanges.length
+              text: root.showAllSystem ? Commons.I18n.t("updates.showFewer") : Commons.I18n.t("quickInstall.showAll").arg(Commons.I18n.formatNumber(root.systemChanges.length))
               onClicked: root.showAllSystem = !root.showAllSystem
             }
             Repeater {
@@ -781,7 +782,7 @@ Item {
             Layout.fillWidth: true
             visible: root.aurChanges.length > 0
             title: "AUR"
-            info: "Built on this computer. The terminal shows each package's build files to review first."
+            info: Commons.I18n.t("updates.aurInfo")
             Repeater {
               model: root.aurChanges
               delegate: ChangeRow {
@@ -799,14 +800,14 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.retiredRemove.length + root.retiredKeep.length > 0
-            title: "No longer part of karchy"
-            info: "Removed when nothing else needs them; ones you installed yourself are kept."
+            title: Commons.I18n.t("updates.retired")
+            info: Commons.I18n.t("updates.retiredInfo")
             Repeater {
               model: root.retiredRemove
               delegate: ChangeRow {
                 required property var modelData
                 name: modelData
-                detail: "Removed"
+                detail: Commons.I18n.t("updates.removed")
               }
             }
             Repeater {
@@ -814,7 +815,7 @@ Item {
               delegate: ChangeRow {
                 required property var modelData
                 name: modelData
-                detail: "Kept"
+                detail: Commons.I18n.t("updates.kept")
               }
             }
           }
@@ -827,12 +828,12 @@ Item {
             // After the list (or the check's failure), never where it comes.
             visible: root.history.length > 0 && root.plan !== null
             onVisibleChanged: if (visible && root.revealSection === "history") reveal.restart()
-            title: "Update history"
+            title: Commons.I18n.t("updates.history")
             trailing: Button {
               focusable: true
               bordered: true
               visible: root.history.length > root.historyShown
-              text: root.showAllHistory ? "Show fewer" : "Show all " + root.history.length
+              text: root.showAllHistory ? Commons.I18n.t("updates.showFewer") : Commons.I18n.t("quickInstall.showAll").arg(Commons.I18n.formatNumber(root.history.length))
               onClicked: root.showAllHistory = !root.showAllHistory
             }
             Repeater {
@@ -858,8 +859,8 @@ Item {
                     Layout.leftMargin: -horizontalPadding
                     iconText: Icons.glyph(entry.open ? "ui.chevron.down" : "ui.chevron.right")
                     text: Model.historyDate(entry.modelData.time, root.now)
-                    accessibleName: (entry.open ? "Hide" : "Show") + " the packages of the update of " + text
-                      + ", " + Model.historySummary(entry.modelData)
+                    accessibleName: (entry.open ? Commons.I18n.t("updates.hidePackages") : Commons.I18n.t("updates.showPackages"))
+                      .arg(text).arg(Model.historySummary(entry.modelData))
                     onClicked: root.historyOpen = entry.open ? 0 : entry.modelData.time
                   }
                   // The release change and the package count; the count
@@ -907,8 +908,8 @@ Item {
                       focusable: true
                       bordered: true
                       enabled: !root.updating
-                      text: "Go back…"
-                      accessibleName: "Go back to before the update of " + Model.historyDate(entry.modelData.time, root.now)
+                      text: Commons.I18n.t("updates.goBackMore")
+                      accessibleName: Commons.I18n.t("updates.goBackTo").arg(Model.historyDate(entry.modelData.time, root.now))
                       onClicked: root.askGoBack(entry.modelData)
                     }
                   }
@@ -938,13 +939,13 @@ Item {
             id: firmwareSection
             Layout.fillWidth: true
             visible: root.firmwareApplies
-            title: "Firmware"
-            info: "For this computer's own firmware (BIOS) and its devices, from their makers through fwupd. The terminal asks about each update before it installs it: Update, Not now, or Skip this version."
+            title: Commons.I18n.t("updates.firmware")
+            info: Commons.I18n.t("updates.firmwareInfo")
             trailing: Button {
               id: firmwareButton
               focusable: true
               bordered: true
-              text: root.firmware.length > 0 ? "Update firmware…" : "Check for firmware updates…"
+              text: root.firmware.length > 0 ? Commons.I18n.t("updates.updateFirmware") : Commons.I18n.t("updates.checkFirmware")
               onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-update-firmware"])
             }
             Repeater {
@@ -964,10 +965,10 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.channel !== ""
-            title: "Release channel"
+            title: Commons.I18n.t("updates.channel")
             // A channel with no description of its own (dev) adds nothing.
-            subtitle: Model.channelText[root.channel] || ""
-            info: "Only karchy's own parts follow the channel; Arch, CachyOS and AUR packages update as usual."
+            subtitle: Model.channelText()[root.channel] || ""
+            info: Commons.I18n.t("updates.channelInfo")
             ButtonGroup {
               options: Model.channelOptions(root.channels, root.channel).map(function(c) { return { value: c, label: Model.channelLabel(c) } })
               value: root.channel

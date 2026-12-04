@@ -12,32 +12,6 @@
 1	addons/project-picker/ProjectPicker.qml	VS Code
 1	shell/plugins/files/Explorer.qml	Del
 2	shell/plugins/files/Explorer.qml	Shift+Del
-1	shell/plugins/updates/Window.qml	Arch news since your last update
-1	shell/plugins/updates/Window.qml	Check for firmware updates…
-1	shell/plugins/updates/Window.qml	Check for updates again (F5)
-1	shell/plugins/updates/Window.qml	Check now
-1	shell/plugins/updates/Window.qml	Checking for updates
-1	shell/plugins/updates/Window.qml	Everything else is up to date
-1	shell/plugins/updates/Window.qml	Everything is up to date
-1	shell/plugins/updates/Window.qml	Firmware
-1	shell/plugins/updates/Window.qml	Go back…
-1	shell/plugins/updates/Window.qml	Install opens a terminal, asks for your password once and takes a restore point first.
-2	shell/plugins/updates/Window.qml	Needs restart
-1	shell/plugins/updates/Window.qml	No longer part of karchy
-1	shell/plugins/updates/Window.qml	Open Arch news
-1	shell/plugins/updates/Window.qml	Open build status
-1	shell/plugins/updates/Window.qml	Release channel
-1	shell/plugins/updates/Window.qml	Release notes
-1	shell/plugins/updates/Window.qml	Restart now
-2	shell/plugins/updates/Window.qml	Show all 
-2	shell/plugins/updates/Window.qml	Show fewer
-1	shell/plugins/updates/Window.qml	Show terminal
-1	shell/plugins/updates/Window.qml	Some may need a manual step.
-1	shell/plugins/updates/Window.qml	Switch to 
-1	shell/plugins/updates/Window.qml	System
-1	shell/plugins/updates/Window.qml	Update firmware…
-1	shell/plugins/updates/Window.qml	Update history
-2	shell/plugins/updates/Window.qml	Updates
 1	shell/plugins/welcome/Window.qml	Change settings
 1	shell/plugins/welcome/Window.qml	Close
 1	shell/plugins/welcome/Window.qml	Close a window

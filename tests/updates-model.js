@@ -8,9 +8,11 @@ const fs = require("fs")
 const root = process.argv[2] || "."
 // A QML library (.pragma): load its functions without that line.
 const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
+// Its words come through Words.js, which answers English here.
+const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
+const M = new Function("Words", src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, quiet: quiet, count: count, channelOptions: channelOptions, versionColumns: versionColumns }")()
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, quiet: quiet, count: count, channelOptions: channelOptions, versionColumns: versionColumns }")(Words)
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
