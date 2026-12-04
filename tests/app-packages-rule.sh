@@ -88,6 +88,8 @@ done
 # ---------------------------------------------------------------- the status
 mkdir -p "$tmp/bin" "$tmp/karchy/default/karchy"
 cp "$catalog" "$tmp/karchy/default/karchy/"
+# The messages people read come from the catalogs (karchy-i18n).
+ln -s "$root/default/i18n" "$tmp/karchy/default/i18n"
 cat >"$tmp/bin/pacman" <<'FAKE'
 #!/bin/bash
 case $1 in
@@ -137,6 +139,7 @@ for id in "$@"; do echo "done $id"; done
 FAKE
 chmod +x "$tmp/bin/pkexec"
 export XDG_STATE_HOME=$tmp/state # apply's log, never the real home's
+export XDG_CONFIG_HOME=$tmp/config # English, whatever the machine's language
 apply() { rm -f "$FAKE_DB/pkexec"; PATH=$tmp/bin:$PATH "$root/bin/karchy-quick-install" apply "$@" 2>/dev/null | grep -E '^(done|failed) ' | paste -sd';' -; }
 asked() { cat "$FAKE_DB/pkexec" 2>/dev/null; }
 printf '%s\n' podman podman-docker mpv foot docker >"$FAKE_DB/all"

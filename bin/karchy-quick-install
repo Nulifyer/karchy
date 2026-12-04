@@ -106,6 +106,12 @@
 
 set -uo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # Headlines in bold in a terminal (the floating install window); plain when
 # piped or with NO_COLOR.
 if [[ -t 1 && -z ${NO_COLOR:-} ]]; then BOLD=$'\e[1m' DIM=$'\e[2m' RESET=$'\e[0m'; else BOLD="" DIM="" RESET=""; fi
@@ -119,10 +125,10 @@ die() {
 
 entry() {
   if [[ $1 == lang-* ]]; then
-    language_entries | jq -ce --arg id "$1" '.[] | select(.id == $id)' 2>/dev/null || die "No app '$1' in the Quick install list."
+    language_entries | jq -ce --arg id "$1" '.[] | select(.id == $id)' 2>/dev/null || die "$(karchy-i18n quickInstall.noAppQuickInstall "$1")"
     return
   fi
-  jq -ce --arg id "$1" '.apps[] | select(.id == $id)' "$CATALOG" 2>/dev/null || die "No app '$1' in the Quick install list."
+  jq -ce --arg id "$1" '.apps[] | select(.id == $id)' "$CATALOG" 2>/dev/null || die "$(karchy-i18n quickInstall.noAppQuickInstall "$1")"
 }
 
 # The display languages (D-345): one entry per karchy-lang-<code> package,
@@ -156,8 +162,8 @@ installed() { [[ $(pacman -Qq -- "$1" 2>/dev/null) == "$1" ]]; }
 installed_explicitly() { [[ $(pacman -Qeq -- "$1" 2>/dev/null) == "$1" ]]; }
 
 # The first package the entry says the app can't be installed beside
-# (`conflicts`) that is installed, and the words for it: "It can't be
-# installed beside Podman (podman-docker)". The root helper has the same
+# (`conflicts`) that is installed, and the name for it in the refusal:
+# "Podman (podman-docker)". The root helper has the same
 # check and the reason for it; asked here first, so the refusal comes before
 # the password.
 conflict_of() {
@@ -170,7 +176,7 @@ conflict_of() {
 beside() {
   local owner
   owner=$(jq -r --arg p "$1" '[.apps[] | select(.packages | index($p)) | .name][0] // empty' "$CATALOG")
-  echo "It can't be installed beside ${owner:-$1}${owner:+ ($1)}. Remove that first"
+  echo "${owner:-$1}${owner:+ ($1)}"
 }
 
 # Why the root helper would refuse an app in the window's list, when that
@@ -180,11 +186,11 @@ beside() {
 refusal() {
   local verb=$1 app=$2 id=$3 other target main gone=() needs by name
   if [[ $verb == install ]]; then
-    other=$(conflict_of "$app") && beside "$other"
+    other=$(conflict_of "$app") && say quickInstall.besideRemoveFirst "$(beside "$other")"
     return 0
   fi
   if [[ -n $(field "$app" '.required // empty') ]]; then
-    echo "It is part of karchy and can't be removed"
+    say quickInstall.partKarchyCantRemoved
     return 0
   fi
   target=$(field "$app" "$TARGET")
@@ -199,19 +205,18 @@ refusal() {
     [[ $by == karchy-app-* ]] && name=$(jq -r --arg id "${by#karchy-app-}" '.apps[] | select(.id == $id) | .name' "$CATALOG" 2>/dev/null)
     echo "${name:-$by}"
   done | paste -sd, - | sed 's/,/, /g')
-  if [[ -n $by ]]; then echo "$by still needs it; nothing was changed"; else echo "Another installed package needs it; nothing was changed"; fi
+  if [[ -n $by ]]; then say quickInstall.stillNeedsIt "$by"; else say quickInstall.anotherPackageNeedsIt; fi
 }
 
 # pacman takes one lock; say so instead of failing midway in the terminal.
 pacman_free() {
-  [[ ! -e /var/lib/pacman/db.lck ]] || die "Another install or update is running. Wait for it to finish, then try again."
+  [[ ! -e /var/lib/pacman/db.lck ]] || die "$(karchy-i18n quickInstall.anotherInstallUpdateRunning)"
 }
 
 # NetworkManager's own check: "none" is no network at all. An install asks it
 # before the password, so an offline computer is told so instead of pacman's
 # download errors. "limited" (a network whose check address can't be reached)
 # doesn't stop an install: the repositories may still answer there.
-OFFLINE="Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
 offline() {
   local state
   command -v nmcli >/dev/null || return 1
@@ -526,36 +531,35 @@ install_app() {
     return $code
   fi
   mapfile -t pkgs < <(field "$app" '.packages[]')
-  ((${#pkgs[@]})) || die "$name lists no packages."
+  ((${#pkgs[@]})) || die "$(karchy-i18n quickInstall.listsNoPackages "$name")"
   target=$(field "$app" "$TARGET")
   pacman_free
-  ! offline || die "$OFFLINE"
+  ! offline || die "$(karchy-i18n quickInstall.offline)"
 
   # Packages the entry says the app can't be installed beside, before any
   # password is asked for (the root helper has the same check).
   local other
   if other=$(conflict_of "$app"); then
-    other=$(beside "$other")
-    die "$name ${other#It }. Nothing was changed."
+    die "$(karchy-i18n quickInstall.besideNothingChanged "$name" "$(beside "$other")")"
   fi
 
   if [[ $(field "$app" '.multilib // false') == true ]]; then
     if ! grep -q '^\[multilib\]' /etc/pacman.conf; then
-      echo "$name needs Arch's 32-bit packages ([multilib]). Turning that repository on."
-      sudo sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf || die "Couldn't edit /etc/pacman.conf. Nothing was installed."
-      grep -q '^\[multilib\]' /etc/pacman.conf || die "/etc/pacman.conf has no [multilib] section to turn on. Nothing was installed."
+      say quickInstall.needsArchsBitPackages "$name"
+      sudo sed -i '/^#\[multilib\]$/,/^#Include/ s/^#//' /etc/pacman.conf || die "$(karchy-i18n quickInstall.couldntEditEtcPacman)"
+      grep -q '^\[multilib\]' /etc/pacman.conf || die "$(karchy-i18n quickInstall.etcPacmanConfHas)"
     fi
     # Until its package list is downloaded, which a full update does (Arch
     # needs that after adding a repository); also after an earlier attempt
     # turned it on but stopped before syncing.
     if [[ ! -e /var/lib/pacman/sync/multilib.db ]]; then
-      echo "The system is updated in the same step, as Arch requires after adding a repository."
-      echo "If you stop that update, run 'karchy update' before installing anything else."
+      say quickInstall.systemUpdatedSameStep
+      say quickInstall.ifYouStopUpdate
       sync=-Syu
     fi
   fi
 
-  printf '%s%s%s %s\n' "$BOLD" "Installing $name" "$RESET" "${pkgs[*]}"
+  printf '%s%s%s %s\n' "$BOLD" "$(karchy-i18n quickInstall.installing "$name")" "$RESET" "${pkgs[*]}"
   # This machine's 32-bit graphics drivers first, as dependencies: the app's
   # package depends on the names they provide (lib32-vulkan-driver), which
   # pacman would otherwise give to the first package that has them. As
@@ -565,10 +569,10 @@ install_app() {
     mapfile -t extra < <(gpu32_packages)
     ((${#extra[@]})) && mapfile -t missing < <(pacman -T -- "${extra[@]}")
     if ((${#missing[@]})); then
-      echo "Adding the 32-bit graphics driver for this machine: ${missing[*]}"
+      say quickInstall.addingBitGraphicsDriver "${missing[*]}"
       sudo pacman --color auto "$sync" --needed --asdeps --noconfirm -- "${missing[@]}" || {
         [[ $sync != -S ]] || karchy-pkg-install-failed
-        die "$name wasn't installed."
+        die "$(karchy-i18n quickInstall.wasntInstalled "$name")"
       }
       sync=-S
     fi
@@ -578,9 +582,9 @@ install_app() {
     # other package of the entry that only the AUR has (`aur`: DroidCam's
     # kernel module); what it needs from the repositories comes with its
     # karchy-app package.
-    printf '%s%s%s\n' "$DIM" "From the AUR: built on this computer from a community-maintained script." "$RESET"
+    printf '%s%s%s\n' "$DIM" "$(karchy-i18n quickInstall.fromAur)" "$RESET"
     mapfile -t aur < <(field "$app" '(.aur // [.packages[0]])[]')
-    paru --color auto "$sync" --needed "${aur[@]}" || die "$name wasn't installed."
+    paru --color auto "$sync" --needed "${aur[@]}" || die "$(karchy-i18n quickInstall.wasntInstalled "$name")"
     sync=-S
     [[ $target == "${pkgs[0]}" ]] && target=""
   fi
@@ -589,7 +593,7 @@ install_app() {
     # installs (user 2026-11-15). paru keeps its own prompts for the AUR.
     sudo pacman --color auto "$sync" --needed --noconfirm -- "$target" || {
       [[ $sync != -S ]] || karchy-pkg-install-failed
-      die "$name wasn't installed."
+      die "$(karchy-i18n quickInstall.wasntInstalled "$name")"
     }
     # Asked for by name, so it is the user's: a copy that came as another
     # app's dependency (pnpm with Node.js) would otherwise go with that app.
@@ -597,33 +601,33 @@ install_app() {
   fi
 
   while read -r unit; do
-    [[ -z $unit ]] || sudo systemctl enable --now "$unit" || failed+=("turning on $unit")
+    [[ -z $unit ]] || sudo systemctl enable --now "$unit" || failed+=("$(karchy-i18n quickInstall.turningOn "$unit")")
   done < <(field "$app" '.setup.services[]? // empty')
   while read -r unit; do
-    [[ -z $unit ]] || systemctl --user enable --now "$unit" || failed+=("turning on $unit for you")
+    [[ -z $unit ]] || systemctl --user enable --now "$unit" || failed+=("$(karchy-i18n quickInstall.turningYou "$unit")")
   done < <(field "$app" '.setup.userServices[]? // empty')
   while read -r group; do
     [[ -n $group ]] || continue
-    getent group "$group" >/dev/null || { failed+=("adding you to the $group group (it doesn't exist)"); continue; }
+    getent group "$group" >/dev/null || { failed+=("$(karchy-i18n quickInstall.addingToMissingGroup "$group")"); continue; }
     id -nG "$USER" | tr ' ' '\n' | grep -qxF "$group" && continue
     if sudo usermod -aG "$group" "$USER"; then
-      echo "Added you to the $group group; it applies after you sign in again."
+      say quickInstall.addedYouGroupApplies "$group"
     else
-      failed+=("adding you to the $group group")
+      failed+=("$(karchy-i18n quickInstall.addingToGroup "$group")")
     fi
   done < <(field "$app" '.setup.groups[]? // empty')
   # Loaded now; the app's own package loads them at each start. A kernel that
   # was updated since this start has no modules to load until the next one.
   while read -r module; do
-    [[ -z $module ]] || sudo modprobe -- "$module" || failed+=("loading the $module kernel module (it may need a restart)")
+    [[ -z $module ]] || sudo modprobe -- "$module" || failed+=("$(karchy-i18n quickInstall.loadingModule "$module")")
   done < <(field "$app" '.setup.modules[]? // empty')
   while read -r cmd; do
-    [[ -z $cmd ]] || bash -c "$cmd" || failed+=("running $cmd")
+    [[ -z $cmd ]] || bash -c "$cmd" || failed+=("$(karchy-i18n quickInstall.running "$cmd")")
   done < <(field "$app" '.setup.run[]? // empty')
   # A coding agent installed just now sees the skills on its first run
   # (karchy-agent-skills links them into the folder that agent reads).
   if [[ $(field "$app" '.category // empty') == ai ]]; then karchy-agent-skills --move || true; fi
-  refresh_firewall "$app" || failed+=("opening its ports on trusted networks")
+  refresh_firewall "$app" || failed+=("$(karchy-i18n quickInstall.openingPorts)")
 
   local note
   note=$(field "$app" '.setup.note // empty')
@@ -631,9 +635,9 @@ install_app() {
   refresh_window
   if ((${#failed[@]})); then
     echo
-    echo "$name is installed, but part of its setup didn't finish:"
+    say quickInstall.installedButPartIts "$name"
     printf '  - %s\n' "${failed[@]}"
-    echo "Run 'karchy quick-install install $1' to try the setup again."
+    say quickInstall.runKarchyQuickInstall "$1"
     karchy-notification-send -u critical -g quick-install "$(karchy-i18n quickInstall.setupUnfinished "$name")" "$(karchy-i18n quickInstall.setupAgain "$1")" 2>/dev/null || true
     exit 1
   fi
@@ -646,7 +650,7 @@ remove_app() {
   name=$(field "$app" .name)
   local required
   required=$(field "$app" '.required // empty')
-  [[ -z $required ]] || die "$name is part of karchy: $required. It can't be removed."
+  [[ -z $required ]] || die "$(karchy-i18n quickInstall.partKarchyCantRemoved2 "$name" "$required")"
   feature=$(field "$app" '.feature // empty')
   local language
   language=$(field "$app" '.language // empty')
@@ -668,7 +672,7 @@ remove_app() {
   local target main needs by pkg
   target=$(field "$app" "$TARGET")
   main=$(field "$app" '.packages[0]')
-  [[ -n $main ]] || die "$name lists no packages."
+  [[ -n $main ]] || die "$(karchy-i18n quickInstall.listsNoPackages "$name")"
   pacman_free
   installed "$target" && gone+=("$target")
   [[ $main != "$target" ]] && installed_explicitly "$main" && gone+=("$main")
@@ -680,20 +684,20 @@ remove_app() {
   # dropped it, and it would hold the app in place.
   [[ $target != "karchy-app-$1" ]] && installed "karchy-app-$1" && gone+=("karchy-app-$1")
   if ((${#gone[@]} == 0)); then
-    echo "$name isn't installed."
+    say quickInstall.isntInstalled "$name"
     refresh_window
     return 0
   fi
   # Ask pacman first, so a refusal leaves everything as it was. It names the
   # package that still needs this one; for an app's package, the app.
   if ! needs=$(LC_ALL=C pacman -Rs --print -- "${gone[@]}" 2>&1); then
-    echo "Something installed still needs $name:"
+    say quickInstall.somethingInstalledStillNeeds "$name"
     while read -r by; do
       [[ $by == karchy-app-* ]] && by=$(jq -r --arg id "${by#karchy-app-}" --arg by "$by" \
         '[.apps[] | select(.id == $id) | .name][0] // $by' "$CATALOG")
       echo "  $by"
     done < <(sed -n 's/.* required by \([^ ]*\)$/\1/p' <<<"$needs" | sort -u)
-    die "Remove that first, then try again. Nothing was changed."
+    die "$(karchy-i18n quickInstall.removeFirstThenTry)"
   fi
   # Units are stopped before their files go; if the removal doesn't happen
   # (a wrong password, a pacman error), they are turned back on.
@@ -705,19 +709,19 @@ remove_app() {
     [[ -n $unit ]] && systemctl is-enabled --quiet "$unit" 2>/dev/null &&
       sudo systemctl disable --now "$unit" 2>/dev/null && stopped+=("$unit")
   done < <(field "$app" '.setup.services[]? // empty')
-  printf '%s%s%s %s\n' "$BOLD" "Removing $name" "$RESET" "${gone[*]}"
+  printf '%s%s%s %s\n' "$BOLD" "$(karchy-i18n quickInstall.removing "$name")" "$RESET" "${gone[*]}"
   # The window asked already; pacman still lists what it removes.
   if ! sudo pacman --color auto -Rns --noconfirm -- "${gone[@]}"; then
     for unit in "${stopped_user[@]}"; do systemctl --user enable --now "$unit"; done
     for unit in "${stopped[@]}"; do sudo systemctl enable --now "$unit"; done
-    die "$name wasn't removed."
+    die "$(karchy-i18n quickInstall.wasntRemoved "$name")"
   fi
   [[ $(field "$app" .category) == browsers ]] && browser_fallback
   local problem
   while read -r problem; do
-    echo "Part of removing $name didn't finish: $problem"
+    say quickInstall.partRemovingDidntFinish "$name" "$problem"
   done < <(user_teardown "$app")
-  refresh_firewall "$app" || echo "Its firewall rule stays until the network next changes."
+  refresh_firewall "$app" || say quickInstall.itsFirewallRuleStays
   refresh_window
   karchy-notification-send -g quick-install "$(karchy-i18n quickInstall.removed "$name")" 2>/dev/null || true
 }
@@ -730,9 +734,9 @@ browser_fallback() {
   next=$(karchy-cmd-default-browser 2>/dev/null)
   if [[ -n $next ]]; then
     [[ -r /usr/share/applications/$next ]] && label=$(sed -n 's/^Name=//p' "/usr/share/applications/$next" | head -n1)
-    echo "Links now open in ${label:-$next}."
+    say quickInstall.linksNowOpen "${label:-$next}"
   else
-    echo "No web browser is installed now. Install one from Quick install's Browsers."
+    say quickInstall.noWebBrowserInstalled
   fi
 }
 
@@ -744,17 +748,17 @@ open_app() {
   setsid uwsm-app -- "$desktop" >/dev/null 2>&1 &
 }
 
-[[ -r $CATALOG ]] || die "The Quick install list is missing: $CATALOG"
+[[ -r $CATALOG ]] || die "$(karchy-i18n quickInstall.quickInstallListMissing "$CATALOG")"
 
 # The user-level part of an app's setup: user services and commands run as
 # you. Prints what failed, one item per line.
 user_setup() {
   local app=$1 unit cmd
   while read -r unit; do
-    [[ -z $unit ]] || systemctl --user enable --now "$unit" >&2 || echo "turning on $unit for you"
+    [[ -z $unit ]] || systemctl --user enable --now "$unit" >&2 || say quickInstall.turningYou "$unit"
   done < <(field "$app" '.setup.userServices[]? // empty')
   while read -r cmd; do
-    [[ -z $cmd ]] || bash -c "$cmd" >&2 || echo "running $cmd"
+    [[ -z $cmd ]] || bash -c "$cmd" >&2 || say quickInstall.running "$cmd"
   done < <(field "$app" '.setup.run[]? // empty')
   # A coding agent installed just now sees the skills on its first run. Its
   # output goes to the log, so nothing is moved here (karchy-agent-skills).
@@ -767,7 +771,7 @@ user_setup() {
 user_teardown() {
   local app=$1 cmd
   while read -r cmd; do
-    [[ -z $cmd ]] || bash -c "$cmd" >&2 || echo "running $cmd"
+    [[ -z $cmd ]] || bash -c "$cmd" >&2 || say quickInstall.running "$cmd"
   done < <(field "$app" '.setup.runAfterRemove[]? // empty')
 }
 
@@ -775,7 +779,7 @@ user_teardown() {
 # setup, given to the person running this. The lines are apply's.
 setup_for_me() {
   local id=$1 log=$2 app need helper=$ACCESS out code=0 line problems=() unit added=""
-  app=$(entry "$id" 2>/dev/null) || { echo "failed $id It isn't in the Quick install list"; return; }
+  app=$(entry "$id" 2>/dev/null) || { echo "failed $id $(karchy-i18n quickInstall.notInList)"; return; }
   need=$(setup_needs | jq -c --arg id "$id" '.[$id] // {}')
   if [[ $(jq -r '((.groups // []) | length > 0) or (.ranges // false)' <<<"$need") == true ]]; then
     # A group that amounts to root, for a standard user: the prompt that
@@ -785,16 +789,16 @@ setup_for_me() {
     printf '%s\n' "$out" >>"$log"
     case $code in
       0 | 1) ;;
-      126) echo "cancelled $id the password prompt was closed"; return ;;
-      127) echo "failed $id The password wasn't accepted; nothing was changed"; return ;;
-      *) echo "failed $id It stopped before anything was changed; see the log"; return ;;
+      126) echo "cancelled $id $(karchy-i18n quickInstall.promptClosed)"; return ;;
+      127) echo "failed $id $(karchy-i18n quickInstall.passwordRefused)"; return ;;
+      *) echo "failed $id $(karchy-i18n quickInstall.stoppedBeforeChange)"; return ;;
     esac
     echo "working $id"
     while read -r line; do
       case $line in
         "added "*) added=1 ;;
         "failed "*) problems+=("${line#failed "$id" }") ;;
-        "approval "*) problems+=("adding you to the ${line##* } group") ;;
+        "approval "*) problems+=("$(karchy-i18n quickInstall.addingToGroup "${line##* }")") ;;
       esac
     done <<<"$out"
     if [[ $out == *"ranges $id"* ]]; then
@@ -805,10 +809,10 @@ setup_for_me() {
     echo "working $id"
   fi
   while read -r unit; do
-    [[ -z $unit ]] || systemctl --user enable --now "$unit" >>"$log" 2>&1 || problems+=("turning on $unit for you")
+    [[ -z $unit ]] || systemctl --user enable --now "$unit" >>"$log" 2>&1 || problems+=("$(karchy-i18n quickInstall.turningYou "$unit")")
   done < <(jq -r '.userServices[]? // empty' <<<"$need")
   if ((${#problems[@]})); then
-    echo "failed $id $(printf '%s, ' "${problems[@]}" | sed 's/, $//') didn't work"
+    echo "failed $id $(karchy-i18n quickInstall.didntWork "$(printf '%s, ' "${problems[@]}" | sed 's/, $//')")"
   else
     echo "done $id${added:+ signin}"
   fi
@@ -830,13 +834,14 @@ apply() {
   fi
   # Offline: every app fails before the password prompt or the terminal.
   if [[ $verb == install ]] && offline; then
-    echo "$OFFLINE" >>"$log"
+    karchy-i18n quickInstall.offline >>"$log"
+    echo >>"$log"
     for id in "$@"; do echo "failed $id offline"; done
     echo "finished"
     return
   fi
   for id in "$@"; do
-    app=$(entry "$id" 2>/dev/null) || { echo "failed $id It isn't in the Quick install list"; continue; }
+    app=$(entry "$id" 2>/dev/null) || { echo "failed $id $(karchy-i18n quickInstall.notInList)"; continue; }
     if [[ $(field "$app" .source) == aur || -n $(field "$app" '.feature // empty') ]]; then
       term+=("$id")
       echo "terminal $id"
@@ -852,7 +857,7 @@ apply() {
     local asked=() reason
     for id in "${repo[@]}"; do
       if [[ -e /var/lib/pacman/db.lck ]]; then
-        reason="Another install or update is running. Try again when it's done."
+        reason=$(karchy-i18n quickInstall.busy)
       else
         reason=$(refusal "$verb" "$(entry "$id")" "$id")
       fi
@@ -880,10 +885,10 @@ apply() {
       if [[ $state == "done" && $verb == install ]]; then
         app=$(entry "$id")
         problems=$(user_setup "$app" 2>>"$log" | paste -sd, - | sed 's/,/, /g')
-        [[ -z $problems ]] || { state=failed rest="Installed, but $problems didn't work"; }
+        [[ -z $problems ]] || { state=failed rest=$(karchy-i18n quickInstall.installedBut "$problems"); }
       elif [[ $state == "done" && $verb == remove ]]; then
         problems=$(user_teardown "$(entry "$id")" 2>>"$log" | paste -sd, - | sed 's/,/, /g')
-        [[ -z $problems ]] || { state=failed rest="Removed, but $problems didn't work"; }
+        [[ -z $problems ]] || { state=failed rest=$(karchy-i18n quickInstall.removedBut "$problems"); }
       fi
       [[ $state == "done" || $state == failed ]] && final[$id]=1
       echo "$state $id${rest:+ $rest}"
@@ -894,9 +899,9 @@ apply() {
     for id in "${repo[@]}"; do
       [[ -z ${final[$id]:-} ]] || continue
       case $code in
-        126) echo "cancelled $id the password prompt was closed" ;;
-        127) echo "failed $id The password wasn't accepted; nothing was changed" ;;
-        *) echo "failed $id It stopped before this app; see the log" ;;
+        126) echo "cancelled $id $(karchy-i18n quickInstall.promptClosed)" ;;
+        127) echo "failed $id $(karchy-i18n quickInstall.passwordRefused)" ;;
+        *) echo "failed $id $(karchy-i18n quickInstall.stoppedBeforeApp)" ;;
       esac
     done
     refresh_window >/dev/null 2>&1
@@ -930,12 +935,12 @@ case "${1:-window}" in
   # menu asks before stopping it (D-194).
   install)
     [[ -n ${2:-} ]] || die "Usage: karchy-quick-install install <id>"
-    exec {inhibit_fd}> >(exec karchy-system-installing hold "Installing apps" >/dev/null 2>&1)
+    exec {inhibit_fd}> >(exec karchy-system-installing hold "$(karchy-i18n quickInstall.holdInstalling)" >/dev/null 2>&1)
     install_app "$2"
     ;;
   remove)
     [[ -n ${2:-} ]] || die "Usage: karchy-quick-install remove <id>"
-    exec {inhibit_fd}> >(exec karchy-system-installing hold "Removing apps" >/dev/null 2>&1)
+    exec {inhibit_fd}> >(exec karchy-system-installing hold "$(karchy-i18n quickInstall.holdRemoving)" >/dev/null 2>&1)
     remove_app "$2"
     ;;
   open) [[ -n ${2:-} ]] || die "Usage: karchy-quick-install open <id>"; open_app "$2" ;;
