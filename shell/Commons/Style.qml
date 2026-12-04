@@ -237,6 +237,14 @@ QtObject {
     return Math.max(1, Math.round(n))
   }
 
+  // The size of a thing: a row's height, an icon's box, a window's width.
+  // It grows with the text as the spacing scale does, and it is not a step
+  // of that scale. Outside Commons/ and Ui/ a gap, a margin or a padding is
+  // one of `spacing`'s named steps, and a size is `size(px)` or one of the
+  // named sizes below (tools/style-check).
+  function size(px) { return space(px) }
+  function sizeReal(px) { return spaceReal(px) }
+
   function spacingToken(key, fallback) {
     var v = spacingOverrides[key]
     var n = Number(v)
@@ -295,6 +303,28 @@ QtObject {
     readonly property int formControlColumn: formLabelWidth + xxl
     readonly property int actionButtonSize: root.spacingToken("action-button-size", 22)
     readonly property int heroGap: root.spacingToken("hero-gap", 14)
+    // The column a row's leading icon stands in, centered: a panel's device
+    // rows, the tray menu's marks.
+    readonly property int iconColumn: root.spacingToken("icon-column", 22)
+    // A panel's content grows no taller than this before it scrolls.
+    readonly property int panelMaxHeight: root.spacingToken("panel-max-height", 560)
+    // A dialog's card: the password prompt, a question, Files' dialogs, the menu.
+    readonly property int dialogWidth: root.spacingToken("dialog-width", 420)
+    // The least a dialog's button is wide, so OK and Cancel are one size.
+    readonly property int dialogButtonWidth: root.spacingToken("dialog-button-width", 88)
+    // The least a button at the end of a row is wide, so the buttons of the
+    // rows above and below line up at both edges.
+    readonly property int rowButtonWidth: root.spacingToken("row-button-width", 80)
+    // What a list's row asks for before its list gives it the list's width.
+    readonly property int rowWidth: root.spacingToken("row-width", 240)
+    // A line of running text on a page grows no longer than this.
+    readonly property int textMaxWidth: root.spacingToken("text-max-width", 620)
+    // The title line of a card that is summoned over the desktop (the menu,
+    // the clipboard, a reminder): a control's padding around the title.
+    readonly property int cardHeaderHeight: Math.max(root.space(34), root.font.title + controlPaddingY * 2)
+    // How far above the screen's lower edge the OSD stands, and the lock
+    // screen's messages with it.
+    readonly property int osdBottomMargin: root.spacingToken("osd-bottom-margin", 67)
   }
 
   // ---------------------------------------------------------- shape

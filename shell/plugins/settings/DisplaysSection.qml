@@ -400,7 +400,7 @@ ColumnLayout {
     DisplaysArrangement {
       Layout.fillWidth: true
       // Lower with one monitor: there is nothing to arrange.
-      Layout.preferredHeight: Style.space(root.monitors.length > 1 ? 200 : 120)
+      Layout.preferredHeight: Style.size(root.monitors.length > 1 ? 200 : 120)
       monitors: root.monitors
       selected: root.selected ? root.selected.name : ""
       numbers: root.numbers
@@ -844,7 +844,7 @@ ColumnLayout {
     property string saved: ""
     readonly property int revision: root.nightRevision
 
-    Layout.preferredWidth: Style.space(96)
+    Layout.preferredWidth: Style.size(96)
     placeholderText: "20:00"
     inputMethodHints: Qt.ImhTime
     maximumLength: 5

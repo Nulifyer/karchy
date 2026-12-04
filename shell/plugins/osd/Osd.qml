@@ -27,15 +27,15 @@ Item {
   // keeps exactly `pad` between border and content on every side whatever
   // glyph or message it carries. Messages grow with their text up to
   // `maxMessageWidth` and elide beyond it.
-  readonly property int pad: Style.space(16)
-  readonly property int gap: Style.space(16)
+  readonly property int pad: Style.spacing.lg * 2
+  readonly property int gap: Style.spacing.lg * 2
   // A glyph next to a message reads airier than it measures: the icon outline
   // and the letterforms both fall away from their ink extremes, so the space
   // between them opens up well past the nominal gap. Text takes two thirds of
   // it; the progress bar's hard edge keeps the full gap.
   readonly property int messageGap: Math.round(root.gap * 2 / 3)
-  readonly property int barWidth: Style.space(142)
-  readonly property int maxMessageWidth: root.mediaOsd ? Style.space(325) : Style.space(190)
+  readonly property int barWidth: Style.size(142)
+  readonly property int maxMessageWidth: root.mediaOsd ? Style.size(325) : Style.size(190)
 
   // Nerd Font glyphs draw well outside their monospace cell, so the icon
   // column is measured by ink rather than by advance width. Progress OSDs pin
@@ -156,7 +156,7 @@ Item {
       osd: root
       anchors.horizontalCenter: parent.horizontalCenter
       anchors.bottom: parent.bottom
-      anchors.bottomMargin: Style.space(67)
+      anchors.bottomMargin: Style.spacing.osdBottomMargin
     }
   }
 }

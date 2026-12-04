@@ -358,7 +358,7 @@ ColumnLayout {
         Text {
           visible: !!root.page && root.page.keyringPassword === true
           Layout.fillWidth: true
-          Layout.maximumWidth: Style.space(460)
+          Layout.maximumWidth: Style.size(460)
           textFormat: Text.PlainText
           text: "Their saved passwords stay locked with the old password. They can reset them in Settings › Security."
           color: Commons.Color.status.warning
@@ -439,7 +439,7 @@ ColumnLayout {
           spacing: Style.spacing.md
           Text {
             Layout.fillWidth: true
-            Layout.maximumWidth: Style.space(460)
+            Layout.maximumWidth: Style.size(460)
             textFormat: Text.PlainText
             text: "Everything in " + root.home + " is deleted with the account: files, settings and saved passwords. This can't be undone. Copy what should be kept first."
             color: Commons.Color.status.warning

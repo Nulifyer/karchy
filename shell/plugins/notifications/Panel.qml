@@ -299,7 +299,7 @@ Panel {
     // square corners or not: a square read as a second icon beside the bell.
     Rectangle {
       visible: root.unseenCount > 0
-      width: Style.space(5)
+      width: Style.size(5)
       height: width
       radius: width / 2
       antialiasing: true
@@ -307,7 +307,7 @@ Panel {
       // Centred just outside the icon's top-right corner. Centred on the
       // corner itself, its edge met the bell's shoulder by a pixel at 1× and
       // at 1.6×; a pixel further out there is background between them.
-      readonly property real reach: Style.bar.iconSize * 0.45 + Style.space(1)
+      readonly property real reach: Style.bar.iconSize * 0.45 + Style.spacing.hairline
       x: Math.round(parent.width / 2 + reach - width / 2)
       y: Math.round(parent.height / 2 - reach - height / 2)
     }
@@ -445,8 +445,8 @@ Panel {
           width: parent.width
           // As tall as the screen leaves room for, under the switch and over
           // the buttons, so those never scroll away.
-          height: Math.min(contentHeight, Math.max(Style.space(200),
-            Math.min(Style.space(560), panel.availableCardHeight - Style.space(280))))
+          height: Math.min(contentHeight, Math.max(Style.size(200),
+            Math.min(Style.spacing.panelMaxHeight, panel.availableCardHeight - Style.size(280))))
           contentWidth: width
           contentHeight: listColumn.implicitHeight
           clip: true

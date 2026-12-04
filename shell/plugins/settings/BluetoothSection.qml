@@ -95,7 +95,7 @@ ColumnLayout {
   EmptyState {
     visible: !BluetoothControl.available
     Layout.fillWidth: true
-    Layout.topMargin: Style.space(40)
+    Layout.topMargin: Style.size(40)
     centered: true
     iconName: "bluetooth.off"
     title: Commons.I18n.t("bluetooth.noBluetoothAdapter")
@@ -179,7 +179,7 @@ ColumnLayout {
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.heading
-      font.letterSpacing: Style.space(3)
+      font.letterSpacing: Style.spacing.xs
       font.features: { "tnum": 1 }
       Accessible.name: "Code " + text
     }
@@ -188,7 +188,7 @@ ColumnLayout {
       id: pairAnswer
       visible: pairCard.typed
       Layout.fillWidth: true
-      Layout.maximumWidth: Style.space(240)
+      Layout.maximumWidth: Style.size(240)
       Accessible.name: pairCard.title
       inputMethodHints: pairCard.kind === "enter-passkey" ? Qt.ImhDigitsOnly : Qt.ImhNone
       text: BluetoothControl.pairingAnswerText

@@ -40,7 +40,7 @@ BorderSurface {
   readonly property string problem: !req ? "" : mismatch ? I18n.t("prompts.passwordsDiffer")
     : typed ? "" : Model.passwordProblem(req, I18n.t("password.wrong"))
   readonly property var stateBorderSpec: Border.surfaceSpec("polkit", problem !== "" ? "border-error" : "border",
-    problem !== "" ? Commons.Color.polkit.borderError : Commons.Color.polkit.border, Math.max(1, Style.space(2)), "border-alpha")
+    problem !== "" ? Commons.Color.polkit.borderError : Commons.Color.polkit.border, Style.border.surface, "border-alpha")
 
   // A new question, or the same one asked again.
   onShownChanged: {
@@ -247,7 +247,7 @@ BorderSurface {
 
           Button {
             text: root.req && root.req.cancel !== "" ? root.req.cancel : I18n.t("common.cancel")
-            width: Math.max(implicitWidth, Style.space(88))
+            width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
             fontFamily: root.fontFamily
             foreground: root.foreground
             accent: root.accent
@@ -258,7 +258,7 @@ BorderSurface {
 
           Button {
             text: root.req && root.req.accept !== "" ? root.req.accept : I18n.t("common.ok")
-            width: Math.max(implicitWidth, Style.space(88))
+            width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
             fontFamily: root.fontFamily
             foreground: root.foreground
             accent: root.accent

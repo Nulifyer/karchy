@@ -679,7 +679,7 @@ Item {
       visible: root.opened && root.imagesLoaded && root.imageArray.length > 0
       opacity: root.layoutSettled ? 1 : 0
       width: Math.min(parent.width - 80, root.expandedWidth + 13 * (root.sliceWidth + root.sliceSpacing) + 40)
-      height: root.expandedHeight + Style.space(30) + root.bottomChromeHeight
+      height: root.expandedHeight + Style.size(30) + root.bottomChromeHeight
       anchors.centerIn: parent
 
         MouseArea { anchors.fill: parent; enabled: root.layoutSettled; onClicked: {} }
@@ -687,7 +687,7 @@ Item {
         Item {
           id: carousel
           anchors.top: parent.top
-          anchors.topMargin: Style.space(30)
+          anchors.topMargin: Style.size(30)
           anchors.bottom: parent.bottom
           anchors.bottomMargin: root.bottomChromeHeight
           anchors.horizontalCenter: parent.horizontalCenter
@@ -860,12 +860,12 @@ Item {
               // The one in use now.
               Rectangle {
                 visible: root.isMarked(item.filePath)
-                width: Style.space(28)
+                width: Style.size(28)
                 height: width
                 radius: width / 2
                 color: root.selectedBorder
-                x: (root.skewOffset >= 0 ? item.topRight : item.width) - width - Style.space(item.selected ? 14 : 8)
-                y: Style.space(10)
+                x: (root.skewOffset >= 0 ? item.topRight : item.width) - width - (item.selected ? Style.spacing.xxxl : Style.spacing.lg)
+                y: Style.spacing.xl
                 Text {
                   anchors.centerIn: parent
                   textFormat: Text.PlainText
@@ -891,7 +891,7 @@ Item {
           textFormat: Text.PlainText
           visible: root.showLabels
           anchors.top: carousel.bottom
-          anchors.topMargin: Style.space(16)
+          anchors.topMargin: Style.spacing.lg * 2
           anchors.horizontalCenter: carousel.horizontalCenter
           width: root.expandedWidth
           text: root.currentLabel()
@@ -911,15 +911,15 @@ Item {
         Row {
           visible: root.hasControls
           anchors.top: root.showLabels ? selectedLabel.bottom : carousel.bottom
-          anchors.topMargin: Style.space(root.showLabels ? 12 : 16)
+          anchors.topMargin: root.showLabels ? Style.spacing.xxl : Style.spacing.lg * 2
           anchors.horizontalCenter: carousel.horizontalCenter
           spacing: Style.spacing.lg
 
           BorderSurface {
             id: filterField
             visible: root.filterable
-            width: Style.space(280)
-            height: Style.space(36)
+            width: Style.size(280)
+            height: Style.size(36)
             radius: Style.radius.control
             color: Util.alpha(root.dimColor, 0.85)
             borderSpec: Border.flat(root.filterText !== "" ? root.selectedBorder : root.unselectedBorder, Style.border.control)

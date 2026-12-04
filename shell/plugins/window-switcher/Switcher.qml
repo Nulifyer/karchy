@@ -48,10 +48,10 @@ Item {
 
   readonly property int pad: Style.spacing.panelPadding
   readonly property int gap: Style.spacing.lg
-  readonly property int tileWidth: Style.space(148)
+  readonly property int tileWidth: Style.size(148)
   readonly property int tilePad: Style.spacing.xxl
-  readonly property int iconSize: Style.space(48)
-  readonly property int badgeSize: Style.space(18)
+  readonly property int iconSize: Style.size(48)
+  readonly property int badgeSize: Style.size(18)
   readonly property int titleLines: 2
 
   // Hyprland's window list, by address, read when the walk says something.
@@ -120,7 +120,7 @@ Item {
     BorderSurface {
       id: card
 
-      readonly property int available: panel.width - Style.space(96) - 2 * root.pad
+      readonly property int available: panel.width - Style.size(96) - 2 * root.pad
       readonly property int columns: Model.columns(root.windows.length, root.tileWidth, root.gap, available)
 
       anchors.centerIn: parent

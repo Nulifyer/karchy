@@ -51,7 +51,7 @@ FocusScope {
   BorderSurface {
     id: card
     anchors.centerIn: parent
-    width: Math.min(parent.width - Style.space(32), Style.space(460))
+    width: Math.min(parent.width - Style.size(32), Style.size(460))
     height: column.implicitHeight + Style.spacing.huge * 2
     color: Commons.Color.popups.background
     borderSpec: Border.flat(Commons.Color.popups.border, Style.border.surface)

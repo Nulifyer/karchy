@@ -149,14 +149,14 @@ Item {
 
     BorderSurface {
       id: card
-      width: Math.min(Style.space(420), panel.width - Style.gapsOut * 2)
+      width: Math.min(Style.spacing.dialogWidth, panel.width - Style.gapsOut * 2)
       height: card.contentTopInset + card.contentBottomInset + column.implicitHeight
       radius: Style.cornerRadius
       anchors.centerIn: parent
       anchors.horizontalCenterOffset: root.shakeOffset
       color: root.background
       borderSpec: Border.surfaceSpec("polkit", root.failed ? "border-error" : "border",
-        root.failed ? Commons.Color.polkit.borderError : Commons.Color.polkit.border, Math.max(1, Style.space(2)), "border-alpha")
+        root.failed ? Commons.Color.polkit.borderError : Commons.Color.polkit.border, Style.border.surface, "border-alpha")
       padding: Style.spacing.huge
 
       MouseArea { anchors.fill: parent; onClicked: field.forceActiveFocus() }
@@ -240,7 +240,7 @@ Item {
             spacing: Style.spacing.controlGap
             Button {
               text: "Cancel"
-              width: Math.max(implicitWidth, Style.space(88))
+              width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
               fontFamily: Style.font.menuFamily
               foreground: root.foreground
               accent: root.accent
@@ -250,7 +250,7 @@ Item {
             }
             Button {
               text: "Unlock"
-              width: Math.max(implicitWidth, Style.space(88))
+              width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
               fontFamily: Style.font.menuFamily
               foreground: root.foreground
               accent: root.accent

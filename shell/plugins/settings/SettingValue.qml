@@ -29,7 +29,7 @@ RowLayout {
   default property alias actions: actionRow.data
   // Every button here is at least this wide, so the buttons of the rows
   // above and below line up at both edges ("Change…", "Reset…", "Set up…").
-  property real actionWidth: Style.space(80)
+  property real actionWidth: Style.spacing.rowButtonWidth
 
   Layout.fillWidth: true
   Layout.minimumHeight: Style.spacing.controlHeight

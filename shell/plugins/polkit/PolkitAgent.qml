@@ -22,7 +22,7 @@ Item {
   property color foreground: Commons.Color.polkit.text
   property color border: Commons.Color.polkit.border
   property color borderError: Commons.Color.polkit.borderError
-  property var borderSpec: Border.surfaceSpec("polkit", failed ? "border-error" : "border", failed ? borderError : border, Math.max(1, Style.space(2)), "border-alpha")
+  property var borderSpec: Border.surfaceSpec("polkit", failed ? "border-error" : "border", failed ? borderError : border, Style.border.surface, "border-alpha")
   property color scrim: Commons.Color.polkit.scrim
   readonly property int cornerRadius: Style.cornerRadius
 
@@ -388,7 +388,7 @@ Item {
 
     BorderSurface {
       id: card
-      width: Math.min(Style.space(420), panel.width - Style.gapsOut * 2)
+      width: Math.min(Style.spacing.dialogWidth, panel.width - Style.gapsOut * 2)
       height: card.contentTopInset + card.contentBottomInset + column.implicitHeight
       radius: root.cornerRadius
       anchors.centerIn: parent
@@ -501,8 +501,8 @@ Item {
                 required property int index
                 readonly property bool selected: index === root.chosen
                 width: chooser.width
-                height: Math.max(Style.space(36), labelText.implicitHeight + Style.spacing.md * 2)
-                radius: Math.max(0, root.cornerRadius - Style.space(4))
+                height: Math.max(Style.size(36), labelText.implicitHeight + Style.spacing.md * 2)
+                radius: Math.max(0, root.cornerRadius - Style.spacing.sm)
                 color: selected ? Style.selectionFillFor(root.foreground, root.accent)
                   : choiceMouse.containsMouse ? Style.hoverFillFor(root.foreground, root.accent) : "transparent"
                 Accessible.role: Accessible.RadioButton
@@ -514,11 +514,11 @@ Item {
                   id: radio
                   x: Style.spacing.md
                   anchors.verticalCenter: parent.verticalCenter
-                  width: Style.space(16)
+                  width: Style.size(16)
                   height: width
                   radius: width / 2
                   color: "transparent"
-                  border.width: Math.max(1, Style.space(2))
+                  border.width: Style.border.surface
                   border.color: choiceRow.selected ? root.accent : Commons.Color.secondaryText(root.foreground, root.background)
 
                   Rectangle {
@@ -575,12 +575,12 @@ Item {
 
           OpticalGlyph {
             Layout.alignment: Qt.AlignHCenter
-            Layout.preferredWidth: Style.space(40)
-            Layout.preferredHeight: Style.space(40)
+            Layout.preferredWidth: Style.size(40)
+            Layout.preferredHeight: Style.size(40)
             visible: root.fingerprintMode
             text: Icons.glyph("security.fingerprint")
             fontFamily: Icons.family
-            fontSize: Style.space(40)
+            fontSize: Style.size(40)
             color: root.failed ? Commons.Color.polkit.textError : root.accent
           }
 
@@ -647,7 +647,7 @@ Item {
 
               Button {
                 text: I18n.t("common.cancel")
-                width: Math.max(implicitWidth, Style.space(88))
+                width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
                 fontFamily: root.fontFamily
                 foreground: root.foreground
                 accent: root.accent
@@ -659,7 +659,7 @@ Item {
               Button {
                 visible: !root.fingerprintMode
                 text: I18n.t("polkit.allow")
-                width: Math.max(implicitWidth, Style.space(88))
+                width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
                 fontFamily: root.fontFamily
                 foreground: root.foreground
                 accent: root.accent

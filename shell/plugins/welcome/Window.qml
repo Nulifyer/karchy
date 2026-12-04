@@ -90,7 +90,7 @@ Item {
     color: Commons.Color.polkit.background
 
     readonly property real padding: Style.spacing.huge
-    implicitWidth: Math.round(Math.max(Style.space(420), body.implicitWidth + padding * 2))
+    implicitWidth: Math.round(Math.max(Style.spacing.dialogWidth, body.implicitWidth + padding * 2))
     implicitHeight: Math.round(body.implicitHeight + padding * 2)
     minimumSize: Qt.size(implicitWidth, implicitHeight)
     maximumSize: Qt.size(implicitWidth, implicitHeight)
@@ -155,7 +155,7 @@ Item {
         Button {
           id: closeButton
           Layout.alignment: Qt.AlignRight
-          Layout.preferredWidth: Math.max(implicitWidth, Style.space(88))
+          Layout.preferredWidth: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
           text: "Close"
           fontFamily: Style.font.menuFamily
           foreground: Commons.Color.polkit.text

@@ -33,9 +33,9 @@ Scope {
       screen: modelData
       visible: root.numbers[modelData.name] !== undefined
       anchors { top: true; left: true }
-      margins { top: Style.space(48); left: Style.space(48) }
-      implicitWidth: Style.space(160)
-      implicitHeight: Style.space(160)
+      margins { top: Style.size(48); left: Style.size(48) }
+      implicitWidth: Style.size(160)
+      implicitHeight: Style.size(160)
       exclusionMode: ExclusionMode.Ignore
       color: "transparent"
       WlrLayershell.layer: WlrLayer.Overlay
@@ -55,7 +55,7 @@ Scope {
           text: String(root.numbers[modelData.name] || "")
           color: Commons.Color.foreground
           font.family: Style.font.family
-          font.pixelSize: Style.space(96)
+          font.pixelSize: Style.size(96)
           font.bold: true
         }
       }

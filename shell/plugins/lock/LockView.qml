@@ -294,7 +294,7 @@ Item {
     // while it is on. A wrong password shows in the field itself.
     Column {
       anchors.top: inputField.bottom
-      anchors.topMargin: 18
+      anchors.topMargin: Style.spacing.huge
       anchors.horizontalCenter: inputField.horizontalCenter
       spacing: Style.spacing.lg
 

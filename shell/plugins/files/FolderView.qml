@@ -52,12 +52,12 @@ FocusScope {
   readonly property bool searching: model.search !== ""
   readonly property bool placeColumn: trash || searching
   // Columns that fit: Type goes first, then the date.
-  readonly property bool showType: width >= Style.space(640)
-  readonly property bool showDate: width >= Style.space(460)
-  readonly property real dateWidth: Style.space(trash ? 150 : 140)
-  readonly property real typeWidth: Style.space(150)
-  readonly property real sizeWidth: Style.space(80)
-  readonly property real rowHeight: Style.space(26)
+  readonly property bool showType: width >= Style.size(640)
+  readonly property bool showDate: width >= Style.size(460)
+  readonly property real dateWidth: Style.size(trash ? 150 : 140)
+  readonly property real typeWidth: Style.size(150)
+  readonly property real sizeWidth: Style.size(80)
+  readonly property real rowHeight: Style.size(26)
   readonly property real gutter: Style.spacing.lg
   readonly property real originWidth: placeColumn ? Math.round(width * 0.3) : 0
   readonly property real nameWidth: width - originWidth - (showDate ? dateWidth : 0)
@@ -149,7 +149,7 @@ FocusScope {
     }
     if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
       const item = root.view.itemAtIndex(Math.max(0, root.current))
-      root.menuAt(root.current, item || root, Style.space(40), root.rowHeight)
+      root.menuAt(root.current, item || root, Style.size(40), root.rowHeight)
       event.accepted = true
       return
     }
@@ -173,7 +173,7 @@ FocusScope {
     visible: root.layout === "details"
     x: 0
     width: parent.width
-    height: visible ? Style.space(28) : 0
+    height: visible ? Style.size(28) : 0
     z: 2
 
     component HeaderCell: Item {
@@ -253,7 +253,7 @@ FocusScope {
     currentIndex: -1
     highlightFollowsCurrentItem: false
     keyNavigationEnabled: false
-    cacheBuffer: Style.space(400)
+    cacheBuffer: Style.size(400)
     Controls.ScrollBar.vertical: ListScrollBar {}
     footer: Item { width: list.width; height: root.rowHeight }
 
@@ -405,10 +405,10 @@ FocusScope {
     currentIndex: -1
     highlightFollowsCurrentItem: false
     keyNavigationEnabled: false
-    cacheBuffer: Style.space(400)
+    cacheBuffer: Style.size(400)
     readonly property int columns: Math.max(1, Math.floor(width / cellWidth))
-    cellWidth: Style.space(104)
-    cellHeight: Style.space(104)
+    cellWidth: Style.size(104)
+    cellHeight: Style.size(104)
     Controls.ScrollBar.vertical: ListScrollBar {}
 
     delegate: Item {
@@ -443,7 +443,7 @@ FocusScope {
       FileIcon {
         anchors.horizontalCenter: parent.horizontalCenter
         y: Style.spacing.lg
-        size: Style.space(52)
+        size: Style.size(52)
         kind: cell.kind
         path: cell.path
         modified: cell.modified
@@ -453,7 +453,7 @@ FocusScope {
       Text {
         visible: root.renaming !== cell.index
         anchors.horizontalCenter: parent.horizontalCenter
-        y: Style.spacing.lg + Style.space(52) + Style.spacing.md
+        y: Style.spacing.lg + Style.size(52) + Style.spacing.md
         width: parent.width - Style.spacing.lg * 2
         horizontalAlignment: Text.AlignHCenter
         textFormat: Text.PlainText
@@ -593,8 +593,8 @@ FocusScope {
     z: 5
     parent: host || root
     x: root.layout === "details" ? root.gutter + Style.font.iconLarge + Style.spacing.md : Style.spacing.sm
-    y: root.layout === "details" ? (root.rowHeight - height) / 2 : Style.spacing.lg + Style.space(52) + Style.spacing.sm
-    width: root.layout === "details" ? Math.min(Style.space(420), root.width - x - root.sizeWidth) : grid.cellWidth - Style.spacing.sm * 2
+    y: root.layout === "details" ? (root.rowHeight - height) / 2 : Style.spacing.lg + Style.size(52) + Style.spacing.sm
+    width: root.layout === "details" ? Math.min(Style.size(420), root.width - x - root.sizeWidth) : grid.cellWidth - Style.spacing.sm * 2
     verticalPadding: Style.spacing.xxs
     font.pixelSize: Style.font.body
     onVisibleChanged: if (visible) Qt.callLater(function() {

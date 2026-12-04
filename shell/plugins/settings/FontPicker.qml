@@ -62,8 +62,8 @@ SearchableDropdown {
     }
   })
   placeholderText: "Search " + fonts.length + " fonts"
-  popupWidth: Style.space(600)
-  popupRowHeight: Style.space(40)
+  popupWidth: Style.size(600)
+  popupRowHeight: Style.size(40)
   popupRows: 7
 
   onChanged: function(value) {

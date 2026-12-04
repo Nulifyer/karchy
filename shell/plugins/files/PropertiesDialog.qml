@@ -187,7 +187,7 @@ FilesDialog {
           elide: Text.ElideRight
         }
         Dropdown {
-          Layout.preferredWidth: Style.space(200)
+          Layout.preferredWidth: Style.size(200)
           enabled: root.info.mine === true
           value: Model.accessOf(root.info.mode || 0, modelData.shift)
           options: Model.accessOptions(root.info.isDir === true)

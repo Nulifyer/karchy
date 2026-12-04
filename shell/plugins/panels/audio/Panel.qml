@@ -237,7 +237,7 @@ Panel {
     if (!flick || flick.contentY === undefined) return
     var margin = 6
     var maxY = Math.max(0, (flick.contentHeight || 0) - flick.height)
-    if (maxY <= Style.space(24) || (root.focusSection === "output" && root.selectedIndex === -1)) {
+    if (maxY <= Style.size(24) || (root.focusSection === "output" && root.selectedIndex === -1)) {
       flick.contentY = 0
       return
     }
@@ -374,8 +374,8 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(380))
-    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(560))
+    contentWidth: panel.fittedContentWidth(Style.spacing.panelWidth)
+    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.spacing.panelMaxHeight)
 
     content: PanelKeyCatcher {
       id: keyCatcher
@@ -413,7 +413,7 @@ Panel {
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         // Shown whenever the panel has more than the screen leaves room for.
         // Room for the scrollbar beside the content while it shows.
-        rightPadding: panelColumn.implicitHeight > height ? Style.space(10) : 0
+        rightPadding: panelColumn.implicitHeight > height ? Style.spacing.xl : 0
         // A ScrollView places only its own scrollbar, so this one says where.
         ScrollBar.vertical: ListScrollBar {
           parent: scrollArea
@@ -487,7 +487,7 @@ Panel {
 
           Column {
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.spacing.md
 
             Item {
               width: parent.width
@@ -573,7 +573,7 @@ Panel {
 
           Column {
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.spacing.md
             visible: root.displayAudioSources.length > 0 || !!root.source
 
             Item {
@@ -622,7 +622,7 @@ Panel {
                 anchors.rightMargin: 0
                 // Alone, the slider centres in the row the way the output slider does.
                 anchors.topMargin: root.inputLevelShown ? 0 : Style.spacing.controlGap / 2
-                spacing: Style.space(5)
+                spacing: Style.spacing.sm
 
                 PanelSlider {
                   id: inputSlider
@@ -688,7 +688,7 @@ Panel {
 
           Column {
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.spacing.md
             visible: root.displayAudioStreams.length > 0
 
             PanelSectionHeader {
@@ -755,9 +755,9 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.space(6)
-      anchors.rightMargin: Style.space(6)
-      spacing: Style.space(8)
+      anchors.leftMargin: Style.spacing.md
+      anchors.rightMargin: Style.spacing.md
+      spacing: Style.spacing.lg
 
       Text {
         textFormat: Text.PlainText
@@ -765,7 +765,7 @@ Panel {
         color: root.panelText
         font.family: Icons.family
         font.pixelSize: Style.font.icon
-        width: Style.space(22)
+        width: Style.spacing.iconColumn
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
       }
@@ -778,7 +778,7 @@ Panel {
         font.pixelSize: Style.font.body
         font.bold: sinkRow.isActive
         elide: Text.ElideRight
-        width: parent.width - Style.space(22) - Style.space(8)
+        width: parent.width - Style.spacing.iconColumn - Style.spacing.lg
         anchors.verticalCenter: parent.verticalCenter
       }
     }
@@ -816,9 +816,9 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.space(6)
-      anchors.rightMargin: Style.space(6)
-      spacing: Style.space(8)
+      anchors.leftMargin: Style.spacing.md
+      anchors.rightMargin: Style.spacing.md
+      spacing: Style.spacing.lg
 
       Text {
         textFormat: Text.PlainText
@@ -826,7 +826,7 @@ Panel {
         color: root.panelText
         font.family: Icons.family
         font.pixelSize: Style.font.icon
-        width: Style.space(22)
+        width: Style.spacing.iconColumn
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
       }
@@ -839,7 +839,7 @@ Panel {
         font.pixelSize: Style.font.body
         font.bold: sourceRow.isActive
         elide: Text.ElideRight
-        width: parent.width - Style.space(22) - Style.space(8)
+        width: parent.width - Style.spacing.iconColumn - Style.spacing.lg
         anchors.verticalCenter: parent.verticalCenter
       }
     }
@@ -885,12 +885,12 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(2)
+      spacing: Style.spacing.xxs
 
       Row {
         width: parent.width
-        leftPadding: Style.space(6)
-        spacing: Style.space(8)
+        leftPadding: Style.spacing.md
+        spacing: Style.spacing.lg
 
         Text {
           id: streamMuteIcon
@@ -899,7 +899,7 @@ Panel {
           color: root.panelText
           font.family: Icons.family
           font.pixelSize: Style.font.icon
-          width: Style.space(22)
+          width: Style.spacing.iconColumn
           horizontalAlignment: Text.AlignHCenter
           anchors.verticalCenter: parent.verticalCenter
 
@@ -918,7 +918,7 @@ Panel {
           font.pixelSize: Style.font.body
           font.bold: streamRow.isActive
           elide: Text.ElideRight
-          width: parent.width - parent.leftPadding - streamMuteIcon.width - streamPct.width - Style.space(16)
+          width: parent.width - parent.leftPadding - streamMuteIcon.width - streamPct.width - Style.size(16)
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -930,7 +930,7 @@ Panel {
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.caption
           font.bold: true
-          width: Style.space(36)
+          width: Style.size(36)
           horizontalAlignment: Text.AlignRight
           anchors.verticalCenter: parent.verticalCenter
         }

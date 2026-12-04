@@ -49,7 +49,7 @@ CursorSurface {
 
   foreground: Commons.Color.popups.text
   implicitHeight: content.implicitHeight + Style.spacing.rowPaddingX
-  implicitWidth: Style.space(240)
+  implicitWidth: Style.spacing.rowWidth
 
   Accessible.role: Accessible.ListItem
   Accessible.name: !container ? ""
@@ -74,8 +74,8 @@ CursorSurface {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    anchors.leftMargin: Style.space(10)
-    anchors.rightMargin: Style.space(6)
+    anchors.leftMargin: Style.spacing.xl
+    anchors.rightMargin: Style.spacing.md
     implicitHeight: Math.max(stateIcon.implicitHeight, info.implicitHeight, actions.implicitHeight)
 
     Text {
@@ -91,11 +91,11 @@ CursorSurface {
 
     Column {
       id: info
-      spacing: Style.space(1)
+      spacing: Style.spacing.hairline
       anchors.left: stateIcon.right
-      anchors.leftMargin: Style.space(10)
+      anchors.leftMargin: Style.spacing.xl
       anchors.right: actions.left
-      anchors.rightMargin: Style.space(8)
+      anchors.rightMargin: Style.spacing.lg
       anchors.verticalCenter: parent.verticalCenter
 
       Text {
@@ -122,14 +122,14 @@ CursorSurface {
       // as the figures change.
       Row {
         visible: row.usageShown
-        spacing: Style.space(4)
+        spacing: Style.spacing.sm
         UsageText { text: "CPU" }
         UsageText {
           width: cpuWidth.advanceWidth
           horizontalAlignment: Text.AlignRight
           text: row.usage ? Model.cpuText(row.usage.cpu) : ""
         }
-        UsageText { leftPadding: Style.space(8); text: "Mem" }
+        UsageText { leftPadding: Style.spacing.lg; text: "Mem" }
         UsageText {
           width: memoryWidth.advanceWidth
           horizontalAlignment: Text.AlignRight
@@ -144,7 +144,7 @@ CursorSurface {
       id: actions
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(4)
+      spacing: Style.spacing.sm
 
       PanelActionButton {
         visible: row.openShown
@@ -164,7 +164,7 @@ CursorSurface {
         checked: row.isRunning
         busy: row.busyText !== ""
         foreground: row.foreground
-        cursorPad: Style.space(3)
+        cursorPad: Style.spacing.xs
         // The host's cursor reaches it (h/l in the panel); in the window the
         // list is one Tab stop and the page has the same action.
         focusable: false

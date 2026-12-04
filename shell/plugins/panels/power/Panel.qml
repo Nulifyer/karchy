@@ -218,7 +218,7 @@ Panel {
     bar: root.bar
     open: root.opened && root.batteryPresent
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(380))
+    contentWidth: panel.fittedContentWidth(Style.spacing.panelWidth)
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     content: PanelKeyCatcher {
@@ -268,7 +268,7 @@ Panel {
         // ---------- Battery progress bar ----------
         Item {
           width: parent.width
-          implicitHeight: Style.space(8)
+          implicitHeight: Style.size(8)
 
           Rectangle {
             id: barTrack
@@ -336,7 +336,7 @@ Panel {
 
         Column {
           width: parent.width
-          spacing: Style.space(10)
+          spacing: Style.spacing.xl
 
           PanelSectionHeader {
             text: Commons.I18n.t("power.powerProfile")
@@ -347,7 +347,7 @@ Panel {
           Row {
             id: profileRow
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.spacing.md
 
             readonly property real cellWidth: root.profiles.length > 0
               ? (width - spacing * (root.profiles.length - 1)) / root.profiles.length
@@ -366,7 +366,7 @@ Panel {
                 foreground: root.panelText
                 fontFamily: root.bar.fontFamily
                 horizontalPadding: Style.spacing.controlPaddingX
-                verticalPadding: Style.spacing.controlPaddingY + Style.space(2)
+                verticalPadding: Style.spacing.controlPaddingY + Style.spacing.xxs
                 bordered: true
                 active: root.activeProfile === modelData
                 hasCursor: root.cursorActive && !root.stayAwakeCursor && !root.settingsCursor && root.profileIndex === index

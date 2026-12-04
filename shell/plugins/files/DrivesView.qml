@@ -20,7 +20,7 @@ FocusScope {
   required property var drives
   property int cursor: 0
   readonly property var all: drives.devices.concat(drives.network)
-  readonly property real tileWidth: Math.max(Style.space(220), Math.min(Style.space(280),
+  readonly property real tileWidth: Math.max(Style.size(220), Math.min(Style.size(280),
     (flick.width - Style.spacing.panelPadding * 2 - Style.spacing.lg * 2) / 3))
 
   signal menuRequested(var place, Item item, real x, real y)
@@ -39,7 +39,7 @@ FocusScope {
     else if (event.key === Qt.Key_Home) next = 0
     else if (event.key === Qt.Key_End) next = root.all.length - 1
     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.activate(root.cursor); event.accepted = true; return }
-    else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) { root.menuRequested(root.all[root.cursor], root, Style.space(40), Style.space(40)); event.accepted = true; return }
+    else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) { root.menuRequested(root.all[root.cursor], root, Style.size(40), Style.size(40)); event.accepted = true; return }
     if (next < 0 && event.key !== Qt.Key_Left && event.key !== Qt.Key_Up) return
     root.cursor = Math.max(0, Math.min(root.all.length - 1, next))
     event.accepted = true

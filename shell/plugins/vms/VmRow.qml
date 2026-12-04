@@ -49,7 +49,7 @@ CursorSurface {
 
   foreground: Commons.Color.popups.text
   implicitHeight: content.implicitHeight + Style.spacing.rowPaddingX
-  implicitWidth: Style.space(240)
+  implicitWidth: Style.spacing.rowWidth
 
   Accessible.role: Accessible.ListItem
   Accessible.name: vm ? vm.name + ", " + statusText : ""
@@ -73,8 +73,8 @@ CursorSurface {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    anchors.leftMargin: Style.space(10)
-    anchors.rightMargin: Style.space(6)
+    anchors.leftMargin: Style.spacing.xl
+    anchors.rightMargin: Style.spacing.md
     implicitHeight: Math.max(osIcon.implicitHeight, info.implicitHeight, actions.implicitHeight)
 
     Text {
@@ -90,11 +90,11 @@ CursorSurface {
 
     Column {
       id: info
-      spacing: Style.space(1)
+      spacing: Style.spacing.hairline
       anchors.left: osIcon.right
-      anchors.leftMargin: Style.space(10)
+      anchors.leftMargin: Style.spacing.xl
       anchors.right: actions.left
-      anchors.rightMargin: Style.space(8)
+      anchors.rightMargin: Style.spacing.lg
       anchors.verticalCenter: parent.verticalCenter
 
       Text {
@@ -122,7 +122,7 @@ CursorSurface {
       id: actions
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      spacing: Style.space(4)
+      spacing: Style.spacing.sm
 
       PanelActionButton {
         visible: row.openShown
@@ -142,7 +142,7 @@ CursorSurface {
         checked: Model.switchOn(row.vm)
         busy: row.pending !== "" || (!!row.vm && row.vm.state !== "running" && row.vm.state !== "stopped")
         foreground: row.foreground
-        cursorPad: Style.space(3)
+        cursorPad: Style.spacing.xs
         // The host's cursor reaches it (h/l in the panel); in the window the
         // list is one Tab stop and the page has the same action.
         focusable: false

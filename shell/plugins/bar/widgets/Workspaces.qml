@@ -288,7 +288,7 @@ BarWidget {
     function refresh(): void { root.broadcast("refresh") }
   }
 
-  readonly property real trailingGap: root.vertical ? 0 : Style.spaceReal(1.5)
+  readonly property real trailingGap: root.vertical ? 0 : Style.sizeReal(1.5)
 
   // What the bar's text stands on: its own color, or, where the bar is clear
   // or glassy and the text color was picked against the wallpaper, the end
@@ -313,8 +313,8 @@ BarWidget {
     anchors.fill: parent
     anchors.rightMargin: root.trailingGap
     columns: root.vertical ? 1 : root.workspaceIds().length
-    columnSpacing: root.vertical ? 0 : Style.space(1)
-    rowSpacing: root.vertical ? Style.space(2) : 0
+    columnSpacing: root.vertical ? 0 : Style.spacing.hairline
+    rowSpacing: root.vertical ? Style.spacing.xxs : 0
 
     Repeater {
       model: root.workspaceIds()
@@ -331,8 +331,8 @@ BarWidget {
         required property int index
 
         // A gap sets visiting workspaces apart from the monitor's own.
-        Layout.leftMargin: firstGuest && !root.vertical ? Style.space(6) : 0
-        Layout.topMargin: firstGuest && root.vertical ? Style.space(6) : 0
+        Layout.leftMargin: firstGuest && !root.vertical ? Style.spacing.md : 0
+        Layout.topMargin: firstGuest && root.vertical ? Style.spacing.md : 0
 
         bar: root.bar
         text: slot === root.slots ? "0" : String(slot)
@@ -344,7 +344,7 @@ BarWidget {
         horizontalMargin: 6
         verticalPadding: 6
         // 24 px at the least to aim at, at either bar size.
-        fixedWidth: root.vertical ? root.barSize : Style.space(24)
+        fixedWidth: root.vertical ? root.barSize : Style.size(24)
         fixedHeight: root.barSize
         pressable: !shown
         onPressed: function() {
@@ -360,19 +360,19 @@ BarWidget {
           z: -1
           visible: parent.shown
           anchors.centerIn: parent
-          width: root.vertical ? parent.width - Style.space(6) : parent.width - Style.space(2)
-          height: root.vertical ? parent.height - Style.space(2) : parent.height - Style.space(6)
+          width: root.vertical ? parent.width - Style.spacing.md : parent.width - Style.spacing.xxs
+          height: root.vertical ? parent.height - Style.spacing.xxs : parent.height - Style.spacing.md
           radius: Style.radius.control
           color: root.shownFill
 
           Rectangle {
-            readonly property real thickness: Math.max(2, Style.space(3))
-            readonly property real length: Math.max(Style.space(8), Math.min(Style.space(12), (root.vertical ? parent.height : parent.width) - Style.space(8)))
+            readonly property real thickness: Math.max(2, Style.size(3))
+            readonly property real length: Math.max(Style.size(8), Math.min(Style.size(12), (root.vertical ? parent.height : parent.width) - Style.spacing.lg))
             width: root.vertical ? thickness : length
             height: root.vertical ? length : thickness
             radius: thickness / 2
-            x: root.vertical ? (LayoutMirroring.enabled ? parent.width - width - Style.space(2) : Style.space(2)) : (parent.width - width) / 2
-            y: root.vertical ? (parent.height - height) / 2 : parent.height - height - Style.space(2)
+            x: root.vertical ? (LayoutMirroring.enabled ? parent.width - width - Style.spacing.xxs : Style.spacing.xxs) : (parent.width - width) / 2
+            y: root.vertical ? (parent.height - height) / 2 : parent.height - height - Style.spacing.xxs
             color: root.shownMark
           }
         }

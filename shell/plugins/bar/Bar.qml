@@ -206,7 +206,7 @@ Item {
   property bool barDragRemoveArmed: false
   // Pulling a widget this far past the bar arms its removal. Generous enough
   // that overshooting a drop keeps reading as a move.
-  readonly property real barDragRemoveDistance: Style.spaceReal(48)
+  readonly property real barDragRemoveDistance: Style.sizeReal(48)
   // A widget let go of past that, until its entry is written out of the
   // layout once its poof has played: { key, region, id }.
   property var barRemoval: null
@@ -1765,7 +1765,7 @@ Item {
         easing.bezierCurve: Style.easeOut
       }
     }
-    readonly property real hideDistance: (thickness + inset + Style.space(4)) * hideProgress
+    readonly property real hideDistance: (thickness + inset + Style.spacing.sm) * hideProgress
 
     Item {
       anchors.fill: parent
@@ -1835,8 +1835,8 @@ Item {
         // bar presses nothing.
         var along0 = root.vertical ? p.y : p.x
         var span = root.vertical ? barStrip.height : barStrip.width
-        var nearEnd = along0 < Style.space(16) || along0 >= span - Style.space(16)
-        var reach = nearEnd ? Style.space(16) : 0
+        var nearEnd = along0 < Style.size(16) || along0 >= span - Style.size(16)
+        var reach = nearEnd ? Style.size(16) : 0
         var best = null
         var bestDistance = reach
         for (var i = root.clickTargets.length - 1; i >= 0; i--) {
@@ -2003,7 +2003,7 @@ Item {
           window: barWindow
           pool: horizontalPool
           anchors.left: parent.left
-          anchors.leftMargin: Style.space(8)
+          anchors.leftMargin: Style.spacing.lg
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -2012,7 +2012,7 @@ Item {
           pool: horizontalPool
           id: rightModules
           anchors.right: parent.right
-          anchors.rightMargin: Style.space(8)
+          anchors.rightMargin: Style.spacing.lg
           anchors.verticalCenter: parent.verticalCenter
         }
 
@@ -2027,7 +2027,7 @@ Item {
           active: barWindow.centerBesideRight
           besideRight: true
           anchors.right: rightModules.left
-          anchors.rightMargin: Style.space(4)
+          anchors.rightMargin: Style.spacing.sm
           anchors.top: parent.top
           anchors.bottom: parent.bottom
         }
@@ -2052,7 +2052,7 @@ Item {
           window: barWindow
           pool: verticalPool
           anchors.top: parent.top
-          anchors.topMargin: Style.space(8)
+          anchors.topMargin: Style.spacing.lg
           anchors.horizontalCenter: parent.horizontalCenter
         }
 
@@ -2060,7 +2060,7 @@ Item {
           window: barWindow
           pool: verticalPool
           anchors.bottom: parent.bottom
-          anchors.bottomMargin: Style.space(8)
+          anchors.bottomMargin: Style.spacing.lg
           anchors.horizontalCenter: parent.horizontalCenter
         }
       }
@@ -2135,11 +2135,11 @@ Item {
       // The poof playing here, kept through its last frames.
       property var spec: ({ x: 0, y: 0, width: 0, height: 0, image: "", seed: 0 })
 
-      readonly property real spanX: Math.max(Style.spaceReal(16), poof.spec.width / 2)
-      readonly property real spanY: Math.max(Style.spaceReal(16), poof.spec.height / 2)
-      readonly property real puffSize: Util.clamp(Math.min(poof.spec.width, poof.spec.height) * 1.1, Style.spaceReal(16), Style.spaceReal(34))
+      readonly property real spanX: Math.max(Style.sizeReal(16), poof.spec.width / 2)
+      readonly property real spanY: Math.max(Style.sizeReal(16), poof.spec.height / 2)
+      readonly property real puffSize: Util.clamp(Math.min(poof.spec.width, poof.spec.height) * 1.1, Style.sizeReal(16), Style.sizeReal(34))
       // Room around the puffs at their furthest, so the blur isn't clipped.
-      readonly property real margin: puffSize * 1.4 + Style.spaceReal(16)
+      readonly property real margin: puffSize * 1.4 + Style.sizeReal(16)
 
       // A steady pseudo-random 0 to 1 for part n of this poof.
       function noise(n) {
@@ -2236,7 +2236,7 @@ Item {
             height: size
             radius: size / 2
             x: cloud.width / 2 + Math.cos(angle) * poof.spanX * reach * drift - size / 2
-            y: cloud.height / 2 + Math.sin(angle) * poof.spanY * reach * drift - Style.spaceReal(10) * poof.outCubic(t) - size / 2
+            y: cloud.height / 2 + Math.sin(angle) * poof.spanY * reach * drift - Style.sizeReal(10) * poof.outCubic(t) - size / 2
             color: root.barForeground
             // In at once, holding while it billows, thinning away after.
             opacity: Math.min(1, t / 0.08) * (1 - Math.pow(Math.max(0, t - 0.3) / 0.7, 1.4)) * 0.9
@@ -2253,7 +2253,7 @@ Item {
           readonly property real reach: 1.15 + 0.6 * poof.noise(index + 120)
           readonly property real t: poof.phase(0.04, 0.7 + 0.2 * poof.noise(index + 140))
           readonly property real fly: poof.outCubic(t)
-          readonly property real size: Style.spaceReal(2) + Style.spaceReal(1.5) * poof.noise(index + 160)
+          readonly property real size: Style.sizeReal(2) + Style.sizeReal(1.5) * poof.noise(index + 160)
 
           width: size
           height: size
@@ -2472,7 +2472,7 @@ Item {
   // ghost, on the room it leaves, and on the room it would land in.
   component RoomOutline: BorderSurface {
     anchors.fill: parent
-    anchors.margins: Style.space(1)
+    anchors.margins: Style.spacing.hairline
     color: root.transparent ? "transparent" : root.background
     borderSpec: Border.flat(root.barForeground, 1)
     radius: Math.min(Style.cornerRadius, Math.min(width, height) / 2)
@@ -2485,7 +2485,7 @@ Item {
   component DropOutline: BorderSurface {
     property real length: 0
     property bool dropInto: false
-    readonly property real across: Math.max(1, (root.vertical ? root.barDragGhostWidth : root.barDragGhostHeight) - Style.space(1) * 2)
+    readonly property real across: Math.max(1, (root.vertical ? root.barDragGhostWidth : root.barDragGhostHeight) - Style.spacing.hairline * 2)
 
     width: root.vertical ? across : Math.max(1, length)
     height: root.vertical ? Math.max(1, length) : across
@@ -2539,7 +2539,7 @@ Item {
     property bool suppressClick: false
     property real pressedX: 0
     property real pressedY: 0
-    readonly property real dragThreshold: Style.space(4)
+    readonly property real dragThreshold: Style.size(4)
 
     acceptedButtons: Qt.LeftButton
     cursorShape: dragging ? Qt.ClosedHandCursor : Qt.ArrowCursor
@@ -2924,11 +2924,11 @@ Item {
     // instead of a fraction of whatever slot it happens to fill.
     readonly property real panelIndicatorExtent: {
       var mark = panelIndicatorItem
-      if (mark) return Math.max(Style.space(10), Math.round((root.vertical ? mark.height : mark.width) * 0.55))
+      if (mark) return Math.max(Style.size(10), Math.round((root.vertical ? mark.height : mark.width) * 0.55))
       var key = root.vertical ? "openPanelIndicatorHeight" : "openPanelIndicatorWidth"
       var hint = activeItem && key in activeItem ? activeItem[key] : undefined
       if (hint !== undefined && hint !== null && hint > 0) return Math.round(hint)
-      return Math.max(Style.space(10), Math.round((root.vertical ? slot.widgetHeight : slot.widgetWidth) * 0.55))
+      return Math.max(Style.size(10), Math.round((root.vertical ? slot.widgetHeight : slot.widgetWidth) * 0.55))
     }
     // A module holding several things a panel can open from (the tray's
     // icons) names the one whose panel is open, and the mark sits under it
@@ -3049,14 +3049,14 @@ Item {
       Rectangle {
         id: openPanelIndicator
 
-        readonly property int inset: Style.space(2)
+        readonly property int inset: Style.spacing.xxs
 
         visible: opacity > 0
         opacity: slot.panelOpen && !slot.dragSource ? 0.9 : 0
         color: Commons.Color.accent
         radius: Math.min(width, height) / 2
-        width: root.vertical ? Style.space(2) : slot.panelIndicatorExtent
-        height: root.vertical ? slot.panelIndicatorExtent : Style.space(2)
+        width: root.vertical ? Style.size(2) : slot.panelIndicatorExtent
+        height: root.vertical ? slot.panelIndicatorExtent : Style.size(2)
         // The mark sits on the module's inner edge — the one facing the
         // desktop — so it underlines a top bar, overlines a bottom one, and
         // points inward from a left or right one. It reads as pointing at the
@@ -3104,7 +3104,7 @@ Item {
       property real pressedX: 0
       property real pressedY: 0
       readonly property bool canReorder: root.shell && typeof root.shell.mutateShellConfig === "function"
-      readonly property real dragThreshold: Style.space(4)
+      readonly property real dragThreshold: Style.size(4)
 
       anchors.fill: parent
       acceptedButtons: Qt.LeftButton

@@ -41,7 +41,7 @@ BorderSurface {
     Rectangle {
       visible: osd.hasProgress
       width: osd.barWidth
-      height: Math.max(Style.space(6), Style.spacing.sm)
+      height: Math.max(Style.size(6), Style.spacing.sm)
       anchors.verticalCenter: parent.verticalCenter
       color: Util.alpha(Commons.Color.popups.text, 0.45)
       Rectangle {

@@ -185,7 +185,7 @@ ColumnLayout {
         // Narrow, the description leads and the date and kind go under it.
         Quiet {
           visible: root.wide
-          Layout.preferredWidth: Style.space(120)
+          Layout.preferredWidth: Style.size(120)
           Layout.alignment: Qt.AlignTop
           text: pointRow.modelData.date
           font.pixelSize: Style.font.body
@@ -269,7 +269,7 @@ ColumnLayout {
     visible: root.formOpen
     Layout.fillWidth: true
     Layout.topMargin: Style.spacing.md
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     spacing: Style.spacing.md
 
     Text {

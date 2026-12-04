@@ -112,7 +112,7 @@ ColumnLayout {
         required property var modelData
         required property int index
         text: modelData.label
-        width: Math.max(implicitWidth, Style.space(88))
+        width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
         fontFamily: root.fontFamily
         foreground: root.foreground
         accent: root.accent

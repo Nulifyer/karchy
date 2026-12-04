@@ -28,8 +28,8 @@ ColumnLayout {
   property bool copied: false
 
   readonly property bool wide: width >= Style.spacing.formWide
-  readonly property real iconColumn: Style.space(18)
-  readonly property real labelColumn: Style.space(84)
+  readonly property real iconColumn: Style.size(18)
+  readonly property real labelColumn: Style.size(84)
 
   function refresh() {
     rowsProc.running = true
@@ -266,7 +266,7 @@ ColumnLayout {
   GridLayout {
     Layout.fillWidth: true
     columns: root.wide ? 2 : 1
-    columnSpacing: Style.space(36)
+    columnSpacing: Style.size(36)
     rowSpacing: Style.spacing.huge
 
     // karchy's mark in its two colors (D-213), as fastfetch draws it.
@@ -274,7 +274,7 @@ ColumnLayout {
       Layout.alignment: root.wide ? Qt.AlignTop : Qt.AlignHCenter
       Layout.preferredWidth: size
       Layout.preferredHeight: size
-      size: root.wide ? Style.space(124) : Style.space(68)
+      size: root.wide ? Style.size(124) : Style.size(68)
       Accessible.ignored: true
     }
 
@@ -327,7 +327,7 @@ ColumnLayout {
           TextField {
             id: newName
             Layout.fillWidth: true
-            Layout.maximumWidth: Style.space(460)
+            Layout.maximumWidth: Style.size(460)
             Accessible.name: "New name for this computer"
             enabled: !renameAct.running
             onTextEdited: { root.nameError = ""; root.renameFailure = "" }
@@ -388,7 +388,7 @@ ColumnLayout {
         // short for that (a narrow window with large text), so the row
         // never pushes the page wider.
         readonly property real full: root.iconColumn + root.labelColumn + Style.spacing.lg * 2
-        Layout.leftMargin: root.width >= full + root.paletteNames.length * Style.space(24)
+        Layout.leftMargin: root.width >= full + root.paletteNames.length * Style.size(24)
           ? full : root.iconColumn + Style.spacing.lg
         Layout.topMargin: -Style.spacing.lg
         spacing: 0
@@ -397,8 +397,8 @@ ColumnLayout {
           model: root.paletteNames
           Rectangle {
             required property string modelData
-            width: Style.space(24)
-            height: Style.space(14)
+            width: Style.size(24)
+            height: Style.size(14)
             color: Commons.Color.paletteValues[modelData] || Commons.Color.foreground
           }
         }

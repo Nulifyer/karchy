@@ -35,7 +35,7 @@ FloatingWindow {
   readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
   readonly property real padding: Style.spacing.huge
   implicitWidth: Math.round(Math.min(screenWidth * 0.9,
-    Math.max(Style.space(420), card.buttonsWidth + padding * 2)))
+    Math.max(Style.spacing.dialogWidth, card.buttonsWidth + padding * 2)))
   implicitHeight: Math.round(card.implicitHeight + padding * 2)
   minimumSize: Qt.size(implicitWidth, implicitHeight)
   maximumSize: Qt.size(implicitWidth, implicitHeight)

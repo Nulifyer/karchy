@@ -455,13 +455,13 @@ BarWidget {
     owner: root
     bar: root.bar
     open: root.managePopupOpen
-    contentWidth: managePopup.fittedContentWidth(Style.space(300))
+    contentWidth: managePopup.fittedContentWidth(Style.size(300))
     contentHeight: managePopup.fittedContentHeight(manageColumn.implicitHeight)
 
     Column {
       id: manageColumn
       anchors.fill: parent
-      spacing: Style.space(8)
+      spacing: Style.spacing.lg
 
       Text {
         text: Commons.I18n.t("tray.title")
@@ -527,9 +527,9 @@ BarWidget {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: rowIcon.right
-            anchors.leftMargin: Style.space(10)
+            anchors.leftMargin: Style.spacing.xl
             anchors.right: rowHideBtn.left
-            anchors.rightMargin: Style.space(8)
+            anchors.rightMargin: Style.spacing.lg
             text: rowRoot.displayName
             color: root.foreground
             font.family: root.fontFamily
@@ -544,8 +544,8 @@ BarWidget {
             iconText: Icons.glyph("ui.pin")
             text: rowRoot.isPinned ? Commons.I18n.t("tray.unpin") : Commons.I18n.t("tray.pin")
             foreground: root.foreground
-            horizontalPadding: 8
-            verticalPadding: 3
+            horizontalPadding: Style.spacing.lg
+            verticalPadding: Style.spacing.xs
             iconSize: Style.font.iconSmall
             fontSize: Style.font.bodySmall
             onClicked: root.togglePin(rowRoot.itemId)
@@ -555,12 +555,12 @@ BarWidget {
             id: rowHideBtn
             anchors.verticalCenter: parent.verticalCenter
             anchors.right: rowPinBtn.left
-            anchors.rightMargin: Style.space(6)
+            anchors.rightMargin: Style.spacing.md
             iconText: Icons.glyph(rowRoot.isHidden ? "ui.show" : "ui.hide")
             text: rowRoot.isHidden ? Commons.I18n.t("tray.show") : Commons.I18n.t("tray.hide")
             foreground: root.foreground
-            horizontalPadding: 8
-            verticalPadding: 3
+            horizontalPadding: Style.spacing.lg
+            verticalPadding: Style.spacing.xs
             iconSize: Style.font.iconSmall
             fontSize: Style.font.bodySmall
             onClicked: root.toggleHide(rowRoot.itemId)
@@ -588,10 +588,10 @@ BarWidget {
     // for the fade to actually finish. Switching to a different tray item
     // still resets immediately, from openTrayMenu() itself.
     onVisibleChanged: if (!visible) root.resetTrayMenu()
-    padding: Style.space(8)
+    padding: Style.spacing.lg
     borderColor: Qt.rgba(root.foreground.r, root.foreground.g, root.foreground.b, 0.45)
-    contentWidth: trayMenuPopup.fittedContentWidth(Style.space(232))
-    contentHeight: trayMenuPopup.fittedContentHeight(menuHeaderHeight + trayMenuColumn.implicitHeight, Style.space(420))
+    contentWidth: trayMenuPopup.fittedContentWidth(Style.size(232))
+    contentHeight: trayMenuPopup.fittedContentHeight(menuHeaderHeight + trayMenuColumn.implicitHeight, Style.size(420))
 
     // Column skips invisible children but keeps reporting their height, so
     // read the header's extent through its own visibility.
@@ -615,7 +615,7 @@ BarWidget {
         Item {
           id: menuBackRow
           width: menuHeader.width
-          implicitHeight: Style.space(30)
+          implicitHeight: Style.size(30)
 
           Rectangle {
             anchors.fill: parent
@@ -626,7 +626,7 @@ BarWidget {
           Text {
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            width: Style.space(22)
+            width: Style.spacing.iconColumn
             horizontalAlignment: Text.AlignHCenter
             textFormat: Text.PlainText
             // Back points against the reading direction.
@@ -640,9 +640,9 @@ BarWidget {
             textFormat: Text.PlainText
             anchors.verticalCenter: parent.verticalCenter
             anchors.left: parent.left
-            anchors.leftMargin: Style.space(28)
+            anchors.leftMargin: Style.size(28)
             anchors.right: parent.right
-            anchors.rightMargin: Style.space(10)
+            anchors.rightMargin: Style.spacing.xl
             text: root.currentTitle
             color: root.foreground
             font.family: root.fontFamily
@@ -667,13 +667,13 @@ BarWidget {
 
         Item {
           width: menuHeader.width
-          implicitHeight: Style.space(11)
+          implicitHeight: Style.size(11)
 
           Rectangle {
             anchors.left: parent.left
-            anchors.leftMargin: Style.space(10)
+            anchors.leftMargin: Style.spacing.xl
             anchors.right: parent.right
-            anchors.rightMargin: Style.space(10)
+            anchors.rightMargin: Style.spacing.xl
             anchors.verticalCenter: parent.verticalCenter
             height: 1
             color: Commons.Color.popups.border
@@ -720,7 +720,7 @@ BarWidget {
 
               visible: !hiddenRow
               width: trayMenuColumn.width
-              implicitHeight: hiddenRow ? 0 : (modelData.isSeparator ? Style.space(11) : Style.space(30))
+              implicitHeight: hiddenRow ? 0 : (modelData.isSeparator ? Style.size(11) : Style.size(30))
               // A greyed-out entry is still read, as a dimmed bar item is
               // (WidgetButton.dimmedOpacity): 3:1 on the menu at least.
               opacity: modelData.enabled ? 1.0 : root.dimmedEntryOpacity
@@ -728,9 +728,9 @@ BarWidget {
               Rectangle {
                 visible: menuRow.modelData.isSeparator
                 anchors.left: parent.left
-                anchors.leftMargin: Style.space(10)
+                anchors.leftMargin: Style.spacing.xl
                 anchors.right: parent.right
-                anchors.rightMargin: Style.space(10)
+                anchors.rightMargin: Style.spacing.xl
                 anchors.verticalCenter: parent.verticalCenter
                 height: 1
                 color: Commons.Color.popups.border
@@ -749,7 +749,7 @@ BarWidget {
                 visible: !menuRow.modelData.isSeparator && menuRow.modelData.buttonType !== QsMenuButtonType.None
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                width: Style.space(22)
+                width: Style.spacing.iconColumn
                 horizontalAlignment: Text.AlignHCenter
                 text: menuRow.modelData.checkState === Qt.Checked ? Icons.glyph("ui.check") : ""
                 color: root.foreground
@@ -762,9 +762,9 @@ BarWidget {
                 visible: !menuRow.modelData.isSeparator && String(menuRow.modelData.icon || "") !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                anchors.leftMargin: Style.space(24)
-                width: Style.space(16)
-                height: Style.space(16)
+                anchors.leftMargin: Style.size(24)
+                width: Style.size(16)
+                height: Style.size(16)
                 fillMode: Image.PreserveAspectFit
                 // Decode at physical pixels: IconImage uses the logical size,
                 // which leaves PNG icons upscaled and blurry on HiDPI displays.
@@ -778,9 +778,9 @@ BarWidget {
                 visible: !menuRow.modelData.isSeparator
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                anchors.leftMargin: menuIcon.visible ? Style.space(46) : Style.space(28)
+                anchors.leftMargin: menuIcon.visible ? Style.size(46) : Style.size(28)
                 anchors.right: submenuGlyph.left
-                anchors.rightMargin: Style.space(8)
+                anchors.rightMargin: Style.spacing.lg
                 text: menuRow.rowText
                 color: root.foreground
                 font.family: root.fontFamily
@@ -793,7 +793,7 @@ BarWidget {
                 visible: !menuRow.modelData.isSeparator && menuRow.modelData.hasChildren
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.right: parent.right
-                anchors.rightMargin: Style.space(10)
+                anchors.rightMargin: Style.spacing.xl
                 textFormat: Text.PlainText
                 text: Icons.glyph(Commons.I18n.rightToLeft ? "ui.chevron.left" : "ui.chevron.right")
                 color: root.foreground

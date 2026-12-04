@@ -571,8 +571,8 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(380))
-    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.space(560))
+    contentWidth: panel.fittedContentWidth(Style.spacing.panelWidth)
+    contentHeight: panel.fittedContentHeight(panel.loadedContentHeight, Style.spacing.panelMaxHeight)
 
     content: PanelKeyCatcher {
       id: keyCatcher
@@ -600,7 +600,7 @@ Panel {
         clip: true
         ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
         // Room for the scrollbar beside the content while it shows.
-        rightPadding: panelColumn.implicitHeight > height ? Style.space(10) : 0
+        rightPadding: panelColumn.implicitHeight > height ? Style.spacing.xl : 0
         // A ScrollView places only its own scrollbar, so this one says where.
         ScrollBar.vertical: ListScrollBar {
           parent: scrollArea
@@ -639,7 +639,7 @@ Panel {
           Column {
             visible: root.brightnessAvailable
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.spacing.md
 
             Item {
               width: parent.width
@@ -716,7 +716,7 @@ Panel {
           Column {
             visible: root.keyboardAvailable
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.spacing.md
 
             Item {
               width: parent.width
@@ -834,7 +834,7 @@ Panel {
 
           Column {
             width: parent.width
-            spacing: Style.space(6)
+            spacing: Style.spacing.md
 
             Item {
               width: parent.width
@@ -907,7 +907,7 @@ Panel {
 
           Column {
             width: parent.width
-            spacing: Style.space(10)
+            spacing: Style.spacing.xl
 
             Item {
               width: parent.width
@@ -973,7 +973,7 @@ Panel {
 
           Column {
             width: parent.width
-            spacing: Style.space(10)
+            spacing: Style.spacing.xl
             visible: root.displays.length > 1
 
             PanelSectionHeader {
@@ -1015,7 +1015,7 @@ Panel {
 
           Item {
             width: parent.width
-            height: Style.space(4)
+            height: Style.size(4)
           }
         }
       }
@@ -1070,16 +1070,16 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.space(6)
-      anchors.rightMargin: Style.space(6)
-      spacing: Style.space(8)
+      anchors.leftMargin: Style.spacing.md
+      anchors.rightMargin: Style.spacing.md
+      spacing: Style.spacing.lg
 
       Text {
         text: Icons.glyph("display")
         color: root.panelText
         font.family: Icons.family
         font.pixelSize: Style.font.icon
-        width: Style.space(22)
+        width: Style.spacing.iconColumn
         horizontalAlignment: Text.AlignHCenter
         anchors.verticalCenter: parent.verticalCenter
       }
@@ -1092,7 +1092,7 @@ Panel {
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body
         elide: Text.ElideRight
-        width: parent.width - Style.space(22) - Style.space(14) - Style.space(16)
+        width: parent.width - Style.spacing.iconColumn - Style.spacing.xxxl - Style.size(16)
           - (mainLabel.visible ? mainLabel.width + monitorInner.spacing : 0)
         anchors.verticalCenter: parent.verticalCenter
       }
@@ -1114,7 +1114,7 @@ Panel {
         color: root.panelText
         font.family: Icons.family
         font.pixelSize: Style.font.icon
-        width: Style.space(14)
+        width: Style.size(14)
         horizontalAlignment: Text.AlignRight
         anchors.verticalCenter: parent.verticalCenter
       }

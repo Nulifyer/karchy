@@ -43,12 +43,12 @@ FocusScope {
   // the pointer.
   property var frozen: null
   readonly property var area: root.frozen || Model.bounds(root.shown)
-  readonly property real margin: Style.space(24)
+  readonly property real margin: Style.size(24)
   readonly property real ratio: Math.max(0.001, Math.min((width - 2 * margin) / area.w, (height - 2 * margin) / area.h))
   readonly property real originX: (width - area.w * ratio) / 2
   readonly property real originY: (height - area.h * ratio) / 2
   // How close, in layout pixels, a monitor is pulled to an edge's end or middle.
-  readonly property real pull: Style.space(16) / ratio
+  readonly property real pull: Style.size(16) / ratio
 
   onMonitorsChanged: root.pending = null
 
@@ -72,7 +72,7 @@ FocusScope {
   function nudge(dx, dy) {
     var r = root.keyTarget || root.rectOf(root.selected)
     if (!r || root.shown.length < 2 || root.busy) return
-    var step = Style.space(24) / root.ratio
+    var step = Style.size(24) / root.ratio
     var spot = Model.snap(root.shown, r.name, r.x + dx * step, r.y + dy * step, root.pull)
     if (!spot) return
     root.keyTarget = { name: r.name, x: spot.x, y: spot.y, w: r.w, h: r.h }
@@ -158,7 +158,7 @@ FocusScope {
 
       ColumnLayout {
         anchors.centerIn: parent
-        width: parent.width - Style.space(8)
+        width: parent.width - Style.spacing.lg
         spacing: 0
 
         Text {
@@ -173,7 +173,7 @@ FocusScope {
         }
         Text {
           Layout.fillWidth: true
-          visible: tile.height > Style.space(56)
+          visible: tile.height > Style.size(56)
           horizontalAlignment: Text.AlignHCenter
           textFormat: Text.PlainText
           text: tile.modelData.name + (root.mainName === tile.modelData.name && root.shown.length > 1 ? ", main" : "")
@@ -201,7 +201,7 @@ FocusScope {
         onPositionChanged: function(mouse) {
           if (root.busy || root.shown.length < 2) return
           var dx = mouse.x - start.x, dy = mouse.y - start.y
-          if (!moving && Math.hypot(dx, dy) < Style.space(4)) return
+          if (!moving && Math.hypot(dx, dy) < Style.size(4)) return
           if (!moving) {
             moving = true
             root.frozen = root.area

@@ -87,11 +87,11 @@ Panel {
   readonly property color contentForeground: Commons.Color.popups.text
   readonly property string contentFontFamily: bar ? bar.fontFamily : Style.font.family
 
-  readonly property int cellWidth: Style.space(52)
-  readonly property int cellHeight: Style.space(34)
-  readonly property int cellSpacing: Style.space(2)
-  readonly property int weekColumnWidth: Style.space(32)
-  readonly property int gutterWidth: Style.space(14)
+  readonly property int cellWidth: Style.size(52)
+  readonly property int cellHeight: Style.size(34)
+  readonly property int cellSpacing: Style.spacing.xxs
+  readonly property int weekColumnWidth: Style.size(32)
+  readonly property int gutterWidth: Style.size(14)
 
   function open() {
     refresh()
@@ -264,7 +264,7 @@ Panel {
     // popup follows wherever the widget is placed.
     centerOnBar: false
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(560))
+    contentWidth: panel.fittedContentWidth(Style.spacing.panelWidthWide)
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     content: PanelKeyCatcher {
@@ -310,7 +310,7 @@ Panel {
           // the screen allows, and a fixed seven-column grid would otherwise
           // lose its last days off the edge instead of scrolling.
           width: Math.max(calendarScroll.width, gridColumn.width)
-          spacing: Style.space(8)
+          spacing: Style.spacing.lg
 
           // ---- Hero: today, centered. Once the view has stepped back
           //      it is also the way home — clicking the date you are
@@ -322,7 +322,7 @@ Panel {
             Row {
               id: heroRow
               anchors.horizontalCenter: parent.horizontalCenter
-              spacing: Style.space(22)
+              spacing: Style.size(22)
 
               Text {
                 // Baseline-aligned, not center-aligned: "July 26" carries a
@@ -382,10 +382,10 @@ Panel {
 
             Item {
               id: yearBlock
-              y: Style.space(6)
+              y: Style.spacing.md
               anchors.horizontalCenter: parent.horizontalCenter
               width: gridColumn.width
-              height: Math.max(yearLabel.implicitHeight, Style.space(10))
+              height: Math.max(yearLabel.implicitHeight, Style.size(10))
 
               TapHandler {
                 enabled: !root.editingLife
@@ -396,7 +396,7 @@ Panel {
                 visible: root.editingLife
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(10)
+                spacing: Style.spacing.xl
 
                 Text {
                   anchors.verticalCenter: parent.verticalCenter
@@ -410,7 +410,7 @@ Panel {
 
                 TextField {
                   id: bornField
-                  width: Style.space(70)
+                  width: Style.size(70)
                   anchors.verticalCenter: parent.verticalCenter
                   placeholderText: Commons.I18n.t("clock.year")
                   foreground: root.contentForeground
@@ -423,7 +423,7 @@ Panel {
                 Text {
                   anchors.verticalCenter: parent.verticalCenter
                   anchors.verticalCenterOffset: 0
-                  leftPadding: Style.space(6)
+                  leftPadding: Style.spacing.md
                   text: Commons.I18n.t("clock.liveTo")
                   textFormat: Text.PlainText
                   color: Commons.Color.secondaryText(root.contentForeground, Commons.Color.popups.background)
@@ -434,7 +434,7 @@ Panel {
 
                 TextField {
                   id: expectancyField
-                  width: Style.space(60)
+                  width: Style.size(60)
                   anchors.verticalCenter: parent.verticalCenter
                   placeholderText: "90"
                   foreground: root.contentForeground
@@ -475,10 +475,10 @@ Panel {
                 visible: !root.editingLife
                 anchors.left: yearLabel.right
                 anchors.right: yearPercent.left
-                anchors.leftMargin: Style.space(12)
-                anchors.rightMargin: Style.space(12)
+                anchors.leftMargin: Style.spacing.xxl
+                anchors.rightMargin: Style.spacing.xxl
                 anchors.verticalCenter: parent.verticalCenter
-                height: Style.space(6)
+                height: Style.size(6)
                 radius: Style.cornerRadius > 0 ? height / 2 : 0
                 color: Qt.rgba(root.contentForeground.r, root.contentForeground.g, root.contentForeground.b, 0.12)
 
@@ -506,7 +506,7 @@ Panel {
               id: lifeBlock
               anchors.horizontalCenter: parent.horizontalCenter
               width: gridColumn.width
-              height: Math.max(lifeLabel.implicitHeight, Style.space(10))
+              height: Math.max(lifeLabel.implicitHeight, Style.size(10))
 
               Text {
                 id: lifeLabel
@@ -534,10 +534,10 @@ Panel {
               Rectangle {
                 anchors.left: lifeLabel.right
                 anchors.right: lifePercent.left
-                anchors.leftMargin: Style.space(12)
-                anchors.rightMargin: Style.space(12)
+                anchors.leftMargin: Style.spacing.xxl
+                anchors.rightMargin: Style.spacing.xxl
                 anchors.verticalCenter: parent.verticalCenter
-                height: Style.space(6)
+                height: Style.size(6)
                 radius: Style.cornerRadius > 0 ? height / 2 : 0
                 color: Qt.rgba(root.contentForeground.r, root.contentForeground.g, root.contentForeground.b, 0.12)
 
@@ -584,10 +584,10 @@ Panel {
               id: monthNav
               // The year rail above is a solid rule; the month title needs
               // room to read as the head of the grid rather than hanging off it.
-              y: Style.space(10)
+              y: Style.spacing.xl
               anchors.horizontalCenter: parent.horizontalCenter
               width: gridColumn.width
-              height: monthLabel.implicitHeight + Style.space(10)
+              height: monthLabel.implicitHeight + Style.spacing.xl
 
               Text {
                 id: monthLabel
@@ -596,7 +596,7 @@ Panel {
                 anchors.verticalCenter: parent.verticalCenter
                 // Fixed width so the chevrons hold still between a
                 // "MAY 2026" and a "SEPTEMBER 2026".
-                width: Style.space(130)
+                width: Style.size(130)
                 horizontalAlignment: Text.AlignHCenter
                 text: root.monthYearLabel.toUpperCase()
                 color: Commons.Color.secondaryText(root.contentForeground, Commons.Color.popups.background)
@@ -609,7 +609,7 @@ Panel {
                 // Pulled out by the button's own padding so the glyph, not
                 // its hit box, lines up with the "2026" on the year rail.
                 anchors.left: parent.left
-                anchors.leftMargin: -Style.space(8)
+                anchors.leftMargin: -Style.spacing.lg
                 anchors.verticalCenter: parent.verticalCenter
                 // Previous points back along the reading direction.
                 iconText: Icons.glyph(Commons.I18n.rightToLeft ? "ui.chevron.right" : "ui.chevron.left")
@@ -621,7 +621,7 @@ Panel {
 
               PanelActionButton {
                 anchors.right: parent.right
-                anchors.rightMargin: -Style.space(8)
+                anchors.rightMargin: -Style.spacing.lg
                 anchors.verticalCenter: parent.verticalCenter
                 iconText: Icons.glyph(Commons.I18n.rightToLeft ? "ui.chevron.left" : "ui.chevron.right")
                 tooltipText: Commons.I18n.t("clock.nextMonth")
@@ -651,9 +651,9 @@ Panel {
             Column {
               id: gridColumn
               // Close under the month title it belongs to.
-              y: Style.space(2)
+              y: Style.spacing.xxs
               anchors.horizontalCenter: parent.horizontalCenter
-              spacing: Style.space(3)
+              spacing: Style.spacing.xs
 
               Row {
                 id: headerRow
@@ -665,7 +665,7 @@ Panel {
                 // click will switch to.
                 Rectangle {
                   width: root.weekColumnWidth
-                  height: Style.space(16)
+                  height: Style.size(16)
                   radius: Style.cornerRadius
                   color: weekStartMouse.containsMouse
                     ? Style.hoverFillFor(root.contentForeground, Commons.Color.accent)
@@ -701,7 +701,7 @@ Panel {
 
                 Item {
                   width: root.gutterWidth
-                  height: Style.space(16)
+                  height: Style.size(16)
                 }
 
                 Repeater {
@@ -711,7 +711,7 @@ Panel {
                     textFormat: Text.PlainText
                     required property var modelData
                     width: root.cellWidth
-                    height: Style.space(16)
+                    height: Style.size(16)
                     horizontalAlignment: Text.AlignHCenter
                     verticalAlignment: Text.AlignVCenter
                     text: root.weekdayLabel(modelData)

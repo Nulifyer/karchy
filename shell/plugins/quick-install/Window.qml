@@ -636,9 +636,9 @@ Item {
       ? Hyprland.focusedMonitor.lastIpcObject : null
     readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
     readonly property real screenHeight: fitScreen ? fitScreen.height / fitScreen.scale : 800
-    implicitWidth: Math.round(Math.min(Style.space(1000), screenWidth * 0.85))
+    implicitWidth: Math.round(Math.min(Style.size(1000), screenWidth * 0.85))
     // 740 shows every category without scrolling the sidebar.
-    implicitHeight: Math.round(Math.min(Style.space(740), screenHeight * 0.85))
+    implicitHeight: Math.round(Math.min(Style.size(740), screenHeight * 0.85))
 
     onVisibleChanged: {
       if (!visible && root.opened) root.close()
@@ -972,7 +972,7 @@ Item {
           spacing: Style.spacing.md
           boundsBehavior: Flickable.StopAtBounds
           model: root.results
-          cacheBuffer: Style.space(400)
+          cacheBuffer: Style.size(400)
           ScrollBar.vertical: ListScrollBar {}
 
           // Row buttons hand Up/Down and j/k to the list; the keyboard stays
@@ -1452,7 +1452,7 @@ Item {
           // The keyboard rests here while the list is walked: Space picks
           // the row and Enter presses this (see `spacePicks`).
           readonly property bool standsForRow: true
-          Layout.minimumWidth: Style.space(80)
+          Layout.minimumWidth: Style.spacing.rowButtonWidth
           visible: row.isLink || !row.installedHere || row.hasWindow || row.running || row.needsSetup
           focusable: row.current
           bordered: true
@@ -1479,7 +1479,7 @@ Item {
         id: details
         Layout.fillWidth: true
         // Line up with the name, past the icon; a narrow row has no room to.
-        Layout.leftMargin: root.narrow ? 0 : Style.space(34) + Style.spacing.xxl
+        Layout.leftMargin: root.narrow ? 0 : Style.size(34) + Style.spacing.xxl
         active: row.current && !row.isLink
         visible: active
         sourceComponent: AppDetails {
@@ -1608,7 +1608,7 @@ Item {
     Button {
       id: removeButton
       Layout.alignment: Qt.AlignRight
-      Layout.minimumWidth: Style.space(80)
+      Layout.minimumWidth: Style.spacing.rowButtonWidth
       visible: detailsView.installedHere && !detailsView.app.required
       focusable: true
       variant: "destructive"
@@ -1626,8 +1626,8 @@ Item {
     id: box
     property bool picked: false
     signal toggled()
-    implicitWidth: Style.space(18)
-    implicitHeight: Style.space(18)
+    implicitWidth: Style.size(18)
+    implicitHeight: Style.size(18)
     radius: Style.radius.control
     opacity: enabled ? 1 : 0.4
     color: picked ? Commons.Color.accentMark : "transparent"
@@ -1663,8 +1663,8 @@ Item {
       return Commons.Color.ensureContrastToward(hex ? Qt.color(hex) : Commons.Color.accent,
         Commons.Color.foreground, Commons.Color.background, 3.0)
     }
-    Layout.preferredWidth: Style.space(34)
-    Layout.preferredHeight: Style.space(34)
+    Layout.preferredWidth: Style.size(34)
+    Layout.preferredHeight: Style.size(34)
     Layout.alignment: Qt.AlignVCenter
 
     Image {

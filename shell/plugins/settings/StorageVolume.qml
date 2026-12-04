@@ -78,7 +78,7 @@ ColumnLayout {
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       font.bold: true
-      Layout.maximumWidth: Style.space(220)
+      Layout.maximumWidth: Style.size(220)
       elide: Text.ElideRight
     }
     InfoTip {

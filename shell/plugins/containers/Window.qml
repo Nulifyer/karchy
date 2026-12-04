@@ -425,8 +425,8 @@ Item {
       ? Hyprland.focusedMonitor.lastIpcObject : null
     readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
     readonly property real screenHeight: fitScreen ? fitScreen.height / fitScreen.scale : 800
-    implicitWidth: Math.round(Math.min(Style.space(1000), screenWidth * 0.85))
-    implicitHeight: Math.round(Math.min(Style.space(680), screenHeight * 0.85))
+    implicitWidth: Math.round(Math.min(Style.size(1000), screenWidth * 0.85))
+    implicitHeight: Math.round(Math.min(Style.size(680), screenHeight * 0.85))
 
     onVisibleChanged: {
       if (!visible && root.opened) root.close()
@@ -883,7 +883,7 @@ Item {
 
         BorderSurface {
           Layout.fillWidth: true
-          Layout.preferredHeight: Style.space(260)
+          Layout.preferredHeight: Style.size(260)
           radius: Style.radius.control
           color: Util.alpha(Commons.Color.foreground, 0.03)
           borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)

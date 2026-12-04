@@ -35,10 +35,10 @@ Item {
   property bool rescanPending: false
   property bool creating: false
   property var targetScreen: null
-  readonly property int rowHeight: Style.space(48)
+  readonly property int rowHeight: Style.size(48)
   readonly property int padding: Style.spacing.panelPadding
-  readonly property int cardWidth: Math.min(Style.space(720), panel.width - Style.gapsOut * 2)
-  readonly property int cardHeight: Math.min(Style.space(500), panel.height - Style.gapsOut * 2)
+  readonly property int cardWidth: Math.min(Style.size(720), panel.width - Style.gapsOut * 2)
+  readonly property int cardHeight: Math.min(Style.size(500), panel.height - Style.gapsOut * 2)
   readonly property var selectedBorderSpec: Border.surfaceSpec("menu", "selected-border", Commons.Color.menu.selectedBorder, 0)
   // Secondary text and errors use the shell's derived roles.
   readonly property color quietText: Commons.Color.secondaryText(Commons.Color.menu.text, Commons.Color.menu.background)
@@ -267,7 +267,7 @@ Item {
       height: root.cardHeight
       radius: Style.cornerRadius
       color: Commons.Color.menu.background
-      borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Math.max(1, Style.space(2)))
+      borderSpec: Border.surfaceSpec("menu", "border", Commons.Color.menu.border, Style.border.surface)
       padding: root.padding
 
       MouseArea {
@@ -286,7 +286,7 @@ Item {
         Item {
           id: header
           width: parent.width
-          height: Math.max(Style.space(26), title.implicitHeight, resultCount.implicitHeight)
+          height: Math.max(Style.size(26), title.implicitHeight, resultCount.implicitHeight)
           Text {
             id: title
             text: root.creating ? "New project" : "Projects"
@@ -314,7 +314,7 @@ Item {
           id: search
           visible: !root.creating
           width: parent.width
-          height: visible ? Math.max(Style.space(40), implicitHeight) : 0
+          height: visible ? Math.max(Style.size(40), implicitHeight) : 0
           foreground: Commons.Color.menu.text
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.body
@@ -344,7 +344,7 @@ Item {
           id: projectName
           visible: root.creating
           width: parent.width
-          height: visible ? Math.max(Style.space(40), implicitHeight) : 0
+          height: visible ? Math.max(Style.size(40), implicitHeight) : 0
           foreground: Commons.Color.menu.text
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.body

@@ -73,7 +73,7 @@ FilesDialog {
     id: list
     WheelScroll {}
     Layout.fillWidth: true
-    Layout.preferredHeight: Math.min(contentHeight, Style.space(34) * 7)
+    Layout.preferredHeight: Math.min(contentHeight, Style.size(34) * 7)
     clip: true
     model: root.shown
     currentIndex: root.cursor
@@ -91,7 +91,7 @@ FilesDialog {
       required property var modelData
       required property int index
       width: ListView.view.width
-      height: Style.space(34)
+      height: Style.size(34)
       readonly property bool current: root.cursor === index
       Rectangle {
         anchors.fill: parent

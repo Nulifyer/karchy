@@ -98,7 +98,7 @@ ColumnLayout {
   Text {
     visible: root.note !== ""
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     textFormat: Text.PlainText
     text: root.note
     color: root.warning ? Commons.Color.status.warning : Commons.Color.textSecondary
@@ -110,7 +110,7 @@ ColumnLayout {
   Text {
     visible: root.command !== ""
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     textFormat: Text.PlainText
     text: root.command
     color: Commons.Color.foreground

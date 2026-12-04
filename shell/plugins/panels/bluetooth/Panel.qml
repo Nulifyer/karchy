@@ -421,7 +421,7 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(380))
+    contentWidth: panel.fittedContentWidth(Style.spacing.panelWidth)
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     content: PanelKeyCatcher {
@@ -510,7 +510,7 @@ Panel {
 
           visible: root.pairingQuestion !== null
           width: parent.width
-          spacing: Style.space(10)
+          spacing: Style.spacing.xl
 
           // The field takes the keyboard for a typed answer and hands it
           // back to the panel when the question is over. A question can also
@@ -547,7 +547,7 @@ Panel {
             color: root.panelText
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.display
-            font.letterSpacing: Style.space(4)
+            font.letterSpacing: Style.spacing.sm
           }
 
           TextField {
@@ -575,7 +575,7 @@ Panel {
           }
 
           Row {
-            spacing: Style.space(8)
+            spacing: Style.spacing.lg
 
             Button {
               visible: pairCard.kind === "confirm" || pairCard.typed
@@ -606,7 +606,7 @@ Panel {
           id: connectedList
           visible: root.connectedDevices.length > 0
           width: parent.width
-          spacing: Style.space(4)
+          spacing: Style.spacing.sm
 
           PanelSectionHeader {
             text: Commons.I18n.t("bluetooth.connected")
@@ -643,8 +643,8 @@ Panel {
           // Empty, it would still take the column's gap above the foot.
           visible: root.scrollRows.length > 0
           width: parent.width
-          height: Math.min(contentHeight, Style.space(400))
-          spacing: Style.space(4)
+          height: Math.min(contentHeight, Style.size(400))
+          spacing: Style.spacing.sm
           clip: true
           boundsBehavior: Flickable.StopAtBounds
           interactive: contentHeight > height
@@ -674,7 +674,7 @@ Panel {
             Column {
               id: delegateColumn
               width: parent.width
-              spacing: Style.space(4)
+              spacing: Style.spacing.sm
 
               // Rows sit 4 px apart; a new section keeps the panel's gap
               // above and below its separator.
@@ -841,8 +841,8 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.space(10)
-      anchors.rightMargin: Style.space(10)
+      anchors.leftMargin: Style.spacing.xl
+      anchors.rightMargin: Style.spacing.xl
       implicitHeight: Math.max(deviceIcon.implicitHeight, info.implicitHeight, forgetBtn.implicitHeight)
 
       Text {
@@ -858,11 +858,11 @@ Panel {
 
       Column {
         id: info
-        spacing: Style.space(1)
+        spacing: Style.spacing.hairline
         anchors.left: deviceIcon.right
-        anchors.leftMargin: Style.space(10)
+        anchors.leftMargin: Style.spacing.xl
         anchors.right: forgetBtn.visible ? forgetBtn.left : parent.right
-        anchors.rightMargin: forgetBtn.visible ? Style.space(8) : 0
+        anchors.rightMargin: forgetBtn.visible ? Style.spacing.lg : 0
         anchors.verticalCenter: parent.verticalCenter
 
         Text {

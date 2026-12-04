@@ -240,8 +240,8 @@ Item {
         // Narrow or heavily scaled outputs: shrink the whole card rather than
         // clipping it at the screen edge.
         scale: Math.min(1,
-          (keyCatcher.width - Style.space(32)) / Math.max(1, width),
-          (keyCatcher.height - Style.space(32)) / Math.max(1, height))
+          (keyCatcher.width - Style.size(32)) / Math.max(1, width),
+          (keyCatcher.height - Style.size(32)) / Math.max(1, height))
 
         // Swallow clicks so only the scrim outside the content dismisses.
         MouseArea { anchors.fill: parent; onClicked: {} }
@@ -249,7 +249,7 @@ Item {
         ColumnLayout {
           id: content
           anchors.fill: parent
-          spacing: Style.space(16)
+          spacing: Style.spacing.lg * 2
 
           Text {
             textFormat: Text.PlainText
@@ -260,7 +260,7 @@ Item {
             font.bold: true
             font.letterSpacing: 2
             elide: Text.ElideRight
-            Layout.maximumWidth: Style.space(320)
+            Layout.maximumWidth: Style.size(320)
             Layout.alignment: Qt.AlignHCenter
             horizontalAlignment: Text.AlignHCenter
           }
@@ -273,7 +273,7 @@ Item {
           Rectangle {
             id: qrCanvas
             readonly property int moduleSize: root.qrSize > 0
-              ? Math.max(4, Math.floor(Style.space(240) / root.qrSize))
+              ? Math.max(4, Math.floor(Style.size(240) / root.qrSize))
               : 0
 
             visible: root.showingQr
@@ -326,7 +326,7 @@ Item {
             font.pixelSize: Style.font.bodySmall
             wrapMode: Text.Wrap
             Layout.fillWidth: true
-            Layout.maximumWidth: Style.space(320)
+            Layout.maximumWidth: Style.size(320)
             horizontalAlignment: Text.AlignHCenter
           }
 
@@ -353,7 +353,7 @@ Item {
             font.pixelSize: Style.font.bodySmall
             wrapMode: Text.WrapAnywhere
             Layout.fillWidth: true
-            Layout.maximumWidth: Style.space(320)
+            Layout.maximumWidth: Style.size(320)
             horizontalAlignment: Text.AlignHCenter
 
             MouseArea {

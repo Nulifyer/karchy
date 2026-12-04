@@ -196,7 +196,7 @@ ColumnLayout {
     id: addBox
     visible: root.apps !== null
     Layout.fillWidth: !root.wide
-    Layout.preferredWidth: root.wide ? Style.space(320) : -1
+    Layout.preferredWidth: root.wide ? Style.size(320) : -1
     showLabel: false
     accessibleName: "Add an app"
     triggerLabel: "Add an app"

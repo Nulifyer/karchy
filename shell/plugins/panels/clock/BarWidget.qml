@@ -95,7 +95,7 @@ BarWidget {
   // so the dot takes one line — the same mark every icon widget gets, rather
   // than a rule running the height of the whole stack.
   readonly property real openPanelIndicatorWidth: button.labelWidth
-  readonly property real openPanelIndicatorHeight: Math.max(Style.space(10), Math.round(Style.bar.iconSlot * 0.55))
+  readonly property real openPanelIndicatorHeight: Math.max(Style.size(10), Math.round(Style.bar.iconSlot * 0.55))
 
   // Forwarded so this widget can stand in for the panel as the bar's popout
   // identity: Bar.requestPopout prefers closeForPopoutSwitch over close, and

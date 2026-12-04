@@ -383,8 +383,8 @@ Item {
       ? Hyprland.focusedMonitor.lastIpcObject : null
     readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
     readonly property real screenHeight: fitScreen ? fitScreen.height / fitScreen.scale : 800
-    implicitWidth: Math.round(Math.min(Style.space(960), screenWidth * 0.85))
-    implicitHeight: Math.round(Math.min(Style.space(680), screenHeight * 0.85))
+    implicitWidth: Math.round(Math.min(Style.size(960), screenWidth * 0.85))
+    implicitHeight: Math.round(Math.min(Style.size(680), screenHeight * 0.85))
 
     onVisibleChanged: {
       if (!visible && root.opened) root.close()
@@ -721,7 +721,7 @@ Item {
               spacing: Style.spacing.md
               TextField {
                 id: diskField
-                Layout.preferredWidth: Style.space(96)
+                Layout.preferredWidth: Style.size(96)
                 text: form.diskText
                 onTextEdited: { form.diskTyped = text; form.diskEdited = true }
                 onAccepted: form.create()
@@ -741,7 +741,7 @@ Item {
             RowLayout {
               spacing: Style.spacing.lg
               Dropdown {
-                Layout.preferredWidth: Style.space(160)
+                Layout.preferredWidth: Style.size(160)
                 showLabel: false
                 value: form.ram
                 options: Model.ramChoices(form.ram, root.hostMemory).map(function(s) { return { value: s, label: Model.ramLabel(s) } })
@@ -772,7 +772,7 @@ Item {
 
         SettingRow {
           // This page's label column (FormLabel).
-          labelWidth: Style.space(140)
+          labelWidth: Style.size(140)
           label: "Start when created"
           checked: form.startNow
           onToggled: form.startNow = !form.startNow
@@ -858,7 +858,7 @@ Item {
         KeyValueGrid {
           Layout.fillWidth: true
           // The values start where the settings' controls do (FormLabel).
-          valueColumn: Style.space(140) + Style.spacing.xxl
+          valueColumn: Style.size(140) + Style.spacing.xxl
           rows: [
             { label: "CPU", value: root.cpuPercent[detail.vm.name] !== undefined
               ? root.cpuPercent[detail.vm.name] + "% of " + detail.vm.cpus + (detail.vm.cpus === 1 ? " CPU" : " CPUs") : "…" },
@@ -898,7 +898,7 @@ Item {
 
           FormLabel { text: "Memory" }
           Dropdown {
-            Layout.preferredWidth: Style.space(160)
+            Layout.preferredWidth: Style.size(160)
             showLabel: false
             value: detail.vm.ram
             options: ramOptions(detail.vm.ram)
@@ -913,7 +913,7 @@ Item {
             Value { Layout.fillWidth: true; text: Model.formatBytes(detail.vm.disk_size) }
             TextField {
               id: growField
-              Layout.preferredWidth: Style.space(110)
+              Layout.preferredWidth: Style.size(110)
               placeholderText: "e.g. 128G"
               onAccepted: if (growButton.enabled) growButton.clicked()
             }
@@ -971,7 +971,7 @@ Item {
 
           SettingRow {
             // This page's label column (FormLabel).
-            labelWidth: Style.space(140)
+            labelWidth: Style.size(140)
             label: "Network"
             info: "Internet through the host (QEMU user networking)."
             checked: detail.vm.net === "user"
@@ -979,7 +979,7 @@ Item {
           }
           SettingRow {
             // This page's label column (FormLabel).
-            labelWidth: Style.space(140)
+            labelWidth: Style.size(140)
             label: "UEFI firmware"
             info: "Off boots with a legacy BIOS."
             checked: detail.vm.uefi === "yes"
@@ -987,7 +987,7 @@ Item {
           }
           SettingRow {
             // This page's label column (FormLabel).
-            labelWidth: Style.space(140)
+            labelWidth: Style.size(140)
             label: "Secure Boot"
             info: "Firmware that can enforce Secure Boot; it starts with no keys enrolled."
             checked: detail.vm.secureboot === "yes"
@@ -995,7 +995,7 @@ Item {
           }
           SettingRow {
             // This page's label column (FormLabel).
-            labelWidth: Style.space(140)
+            labelWidth: Style.size(140)
             label: "TPM 2.0"
             info: "A software TPM (swtpm), as Windows 11 needs."
             checked: detail.vm.tpm === "yes"
@@ -1015,8 +1015,8 @@ Item {
           enabled: detail.editable
           TextField {
             id: snapName
-            Layout.minimumWidth: Style.space(80)
-            Layout.preferredWidth: Style.space(200)
+            Layout.minimumWidth: Style.spacing.rowButtonWidth
+            Layout.preferredWidth: Style.size(200)
             placeholderText: "Snapshot name"
             onAccepted: takeSnap.clicked()
           }
@@ -1196,7 +1196,7 @@ Item {
   }
 
   component FormLabel: Text {
-    Layout.preferredWidth: Style.space(140)
+    Layout.preferredWidth: Style.size(140)
     Layout.alignment: Qt.AlignVCenter
     color: Commons.Color.foreground
     font.family: Style.font.family

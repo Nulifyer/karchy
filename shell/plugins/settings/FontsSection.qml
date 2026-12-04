@@ -241,7 +241,7 @@ ColumnLayout {
         text: root.appFamily === "monospace" ? root.family : root.appFamily
         color: Commons.Color.foreground
         font.family: Style.font.family
-        font.pixelSize: Style.font.heading + Style.space(2)
+        font.pixelSize: Style.font.heading + Style.size(2)
         elide: Text.ElideRight
       }
       Text {

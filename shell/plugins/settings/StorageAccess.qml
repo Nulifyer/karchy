@@ -65,7 +65,7 @@ ColumnLayout {
 
     Text {
       visible: !!root.choice && root.choice.canChange !== true
-      Layout.maximumWidth: Style.space(320)
+      Layout.maximumWidth: Style.size(320)
       horizontalAlignment: Text.AlignRight
       textFormat: Text.PlainText
       text: root.choice ? Model.accessLabel(root.choice) : ""

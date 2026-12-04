@@ -96,7 +96,7 @@ Item {
   // Persisted: nothing on screen says the desktop is quiet, so a reload must not lift it.
   function saveQuiet() { saveSoon("quiet") }
 
-  readonly property int gap: Style.space(6)
+  readonly property int gap: Style.spacing.md
 
   // ------------------------------------------------------------- the bar
   //
@@ -112,7 +112,7 @@ Item {
   function marginsFor(screenName) {
     return Delivery.deckMargins(barPosition, Delivery.barThickness(barRef, screenName, defaultBarSize), Style.gapsOut)
   }
-  readonly property int notificationWidth: Style.space(380)
+  readonly property int notificationWidth: Style.spacing.panelWidth
   // A bar panel open on the deck's display may cover the cards: their time
   // waits until it closes, so a toast doesn't run out unseen behind it.
   readonly property bool panelOverDeck: {
@@ -400,7 +400,7 @@ Item {
       if (String(Quickshell.screens[s].name) === targetDisplayName) screen = Quickshell.screens[s]
     if (!screen) return true
     var room = screen.height - marginsFor(targetDisplayName).top - gap
-    return place.y + (place.height || Style.space(58)) <= room
+    return place.y + (place.height || Style.size(58)) <= room
   }
 
   // Past cards that do not fit: the rest of a long deck can be out of reach
@@ -520,7 +520,7 @@ Item {
   readonly property int leaveDuration: 200
   property int sceneDuration: arriveDuration
   // How far a card drops in from, and rises by on its way out.
-  readonly property real travel: Style.space(24)
+  readonly property real travel: Style.size(24)
 
   property real t: 1                 // 0..1, eased, shared by every card
   property var was: ({})             // where each card was when the target moved
@@ -609,8 +609,8 @@ Item {
       expanded: isExpanded,
       openDeck: deckKey,
       gap: gap,
-      deckGap: Style.space(11),
-      heightOf: function(key) { return service.heights[key] || Style.space(58) }
+      deckGap: Style.spacing.xxl,
+      heightOf: function(key) { return service.heights[key] || Style.size(58) }
     })
   }
 
@@ -1911,7 +1911,7 @@ Item {
 
       // Constant width and full height, so the buffer is allocated once.
       anchors { top: true; bottom: true; right: service.deckSide === "right"; left: service.deckSide === "left" }
-      implicitWidth: clipper.width + Style.space(10)
+      implicitWidth: clipper.width + Style.spacing.xl
 
       mask: Region { item: surface.showingNotifications ? deck : null }
 
@@ -1970,7 +1970,7 @@ Item {
               for (var key in places) {
                 var pl = places[key]
                 if (pl.hidden || pl.leaving) continue
-                var h = pl.height || Style.space(58)
+                var h = pl.height || Style.size(58)
                 if (ly >= pl.y && ly <= pl.y + h) { found = key; break }
               }
               service.hoverKey = found
@@ -2009,8 +2009,8 @@ Item {
                 var place = service.layout.placements[first.key]
                 if (!place) continue
                 var top = place.y
-                var bottom = top + (service.heights[first.key] || Style.space(58))
-                if (ly >= top - Style.space(6) && ly <= bottom + Style.space(6)) {
+                var bottom = top + (service.heights[first.key] || Style.size(58))
+                if (ly >= top - Style.spacing.md && ly <= bottom + Style.spacing.md) {
                   // Opening another deck would hide the keyboard's card.
                   if (service.keyboardMode && decks[i].key !== service.openDeck) service.stopKeyboard()
                   service.pointerEntered(decks[i].key)

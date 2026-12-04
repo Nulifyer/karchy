@@ -35,19 +35,19 @@ Item {
   property color background: Commons.Color.menu.background
   property color foreground: Commons.Color.menu.text
   property color border: Commons.Color.menu.border
-  property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
+  property var borderSpec: Border.surfaceSpec("menu", "border", border, Style.border.surface)
   property color scrim: Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
   readonly property int cornerRadius: Style.cornerRadius
   property string fontFamily: Style.font.menuFamily
   property int contentMargin: Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
+  property int headerHeight: Style.spacing.cardHeaderHeight
   property int footerHeight: Style.font.caption + Style.spacing.sm * 2
   property int contentSpacing: Style.spacing.md
-  property int cardWidth: Math.min(Style.space(875), panel.width - Style.gapsOut * 2)
-  property int cardHeight: Math.min(Style.space(600), panel.height - Style.gapsOut * 2)
-  property int rowHeight: Math.max(Style.space(50), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
+  property int cardWidth: Math.min(Style.size(875), panel.width - Style.gapsOut * 2)
+  property int cardHeight: Math.min(Style.size(600), panel.height - Style.gapsOut * 2)
+  property int rowHeight: Math.max(Style.size(50), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
 
   function open(payloadJson) {
     root.opened = true
@@ -367,7 +367,7 @@ Item {
                 anchors.rightMargin: root.contentMargin
                 model: displayModel
                 clip: true
-                spacing: Style.space(4)
+                spacing: Style.spacing.sm
                 boundsBehavior: Flickable.StopAtBounds
 
                 delegate: Rectangle {
@@ -395,11 +395,11 @@ Item {
 
                   Row {
                     anchors.fill: parent
-                    anchors.leftMargin: Style.space(12)
-                    anchors.rightMargin: Style.space(12) + row.actionsWidth
-                    anchors.topMargin: Style.space(8)
-                    anchors.bottomMargin: Style.space(8)
-                    spacing: Style.space(10)
+                    anchors.leftMargin: Style.spacing.xxl
+                    anchors.rightMargin: Style.spacing.xxl + row.actionsWidth
+                    anchors.topMargin: Style.spacing.lg
+                    anchors.bottomMargin: Style.spacing.lg
+                    spacing: Style.spacing.xl
 
                     SizedImage {
                       visible: row.previewImage.length > 0
@@ -443,7 +443,7 @@ Item {
                     id: pinButton
                     visible: row.hasCursor || row.pinned
                     anchors.right: deleteButton.visible ? deleteButton.left : parent.right
-                    anchors.rightMargin: deleteButton.visible ? 0 : Style.space(8)
+                    anchors.rightMargin: deleteButton.visible ? 0 : Style.spacing.lg
                     anchors.verticalCenter: parent.verticalCenter
                     iconText: Icons.glyph("ui.pin")
                     tooltipText: row.pinned ? Commons.I18n.t("clipboard.unpin") : Commons.I18n.t("clipboard.pin")
@@ -459,7 +459,7 @@ Item {
                     id: deleteButton
                     visible: row.hasCursor
                     anchors.right: parent.right
-                    anchors.rightMargin: Style.space(8)
+                    anchors.rightMargin: Style.spacing.lg
                     anchors.verticalCenter: parent.verticalCenter
                     iconText: Icons.glyph("ui.delete")
                     tooltipText: Commons.I18n.t("common.delete")
@@ -523,7 +523,7 @@ Item {
           Column {
             anchors.centerIn: parent
             width: parent.width - 2 * root.contentMargin
-            spacing: Style.space(8)
+            spacing: Style.spacing.lg
             visible: displayModel.count === 0
 
             Text {

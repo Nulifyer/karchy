@@ -24,8 +24,8 @@ BarWidget {
 
   Item {
     anchors.fill: parent
-    anchors.leftMargin: Style.space(8)
-    anchors.rightMargin: Style.space(8)
+    anchors.leftMargin: Style.spacing.lg
+    anchors.rightMargin: Style.spacing.lg
     clip: true
 
     Text {

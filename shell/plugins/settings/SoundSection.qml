@@ -351,7 +351,7 @@ ColumnLayout {
         // As long as the volume's track above it, not under its value and Mute.
         Layout.fillWidth: true
         Layout.maximumWidth: inputVolume.trackWidth
-        implicitHeight: Style.space(8)
+        implicitHeight: Style.size(8)
         Accessible.role: Accessible.ProgressBar
         Accessible.name: "Input level"
 

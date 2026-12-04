@@ -112,7 +112,7 @@ ColumnLayout {
   Text {
     visible: root.subtitle !== ""
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     textFormat: Text.PlainText
     text: root.subtitle
     color: Commons.Color.textSecondary

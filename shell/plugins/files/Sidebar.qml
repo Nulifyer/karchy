@@ -45,7 +45,7 @@ FocusScope {
     else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) && root.cursor >= 0) {
       root.chosen(root.rows[root.cursor]); event.accepted = true
     } else if ((event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) && root.cursor >= 0) {
-      root.menuRequested(root.rows[root.cursor], root, Style.space(40), Style.space(40)); event.accepted = true
+      root.menuRequested(root.rows[root.cursor], root, Style.size(40), Style.size(40)); event.accepted = true
     }
   }
 
@@ -80,7 +80,7 @@ FocusScope {
           readonly property bool hasCursor: root.activeFocus && root.cursor === index
           width: column.width
           // A heading with no words is a gap between groups.
-          height: heading ? (modelData.label ? Style.space(30) : Style.spacing.lg) : Style.spacing.popupRowHeight
+          height: heading ? (modelData.label ? Style.size(30) : Style.spacing.lg) : Style.spacing.popupRowHeight
 
           Text {
             visible: row.heading

@@ -308,7 +308,7 @@ ColumnLayout {
         implicitHeight: capText.implicitHeight + Style.spacing.xxs * 2
         radius: Style.radius.control
         color: Util.alpha(Commons.Color.foreground, parent.faded ? 0.03 : 0.07)
-        border.width: Math.max(1, Style.space(1))
+        border.width: Math.max(1, Style.spacing.hairline)
         border.color: Util.alpha(Commons.Color.foreground, parent.faded ? 0.15 : 0.3)
         Text {
           id: capText
@@ -412,9 +412,9 @@ ColumnLayout {
 
     Dropdown {
       id: filterDropdown
-      Layout.preferredWidth: Style.space(130)
+      Layout.preferredWidth: Style.size(130)
       Layout.fillWidth: !root.wide
-      Layout.minimumWidth: Style.space(80)
+      Layout.minimumWidth: Style.spacing.rowButtonWidth
       showLabel: false
       value: root.filter
       options: Model.FILTERS
@@ -651,7 +651,7 @@ ColumnLayout {
                 Item {
                   Layout.row: root.wide ? 0 : 1
                   Layout.column: root.wide ? 1 : 0
-                  Layout.preferredWidth: Style.space(180)
+                  Layout.preferredWidth: Style.size(180)
                   implicitHeight: caps.implicitHeight
                   KeyCaps { id: caps; anchors.verticalCenter: parent.verticalCenter; labels: rowItem.modelData.labels }
                   Quiet { visible: rowItem.modelData.keys === ""; anchors.verticalCenter: parent.verticalCenter; text: "Not bound" }
@@ -662,7 +662,7 @@ ColumnLayout {
                   Layout.row: root.wide ? 0 : 1
                   Layout.column: root.wide ? 2 : 1
                   Layout.columnSpan: root.wide ? 1 : 2
-                  Layout.preferredWidth: root.wide ? Style.space(128) : -1
+                  Layout.preferredWidth: root.wide ? Style.size(128) : -1
                   Layout.fillWidth: !root.wide
                   horizontalAlignment: root.wide ? Text.AlignLeft : Text.AlignRight
                   text: rowItem.modelData.source

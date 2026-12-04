@@ -184,7 +184,7 @@ ColumnLayout {
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       // One width for the words, so every row's track starts and ends alike.
-      Layout.minimumWidth: Style.space(36)
+      Layout.minimumWidth: Style.size(36)
     }
     PageSlider {
       id: slider
@@ -200,7 +200,7 @@ ColumnLayout {
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       horizontalAlignment: Text.AlignRight
-      Layout.minimumWidth: Style.space(32)
+      Layout.minimumWidth: Style.size(32)
     }
     InfoTip {
       visible: range.info !== ""

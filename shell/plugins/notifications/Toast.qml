@@ -26,7 +26,7 @@ Item {
   property bool hovered: false
   property bool selected: false              // the keyboard's card
   property double now: Date.now()
-  property real cardWidth: Style.space(380)
+  property real cardWidth: Style.spacing.panelWidth
   property var actions: []                   // what the sender put on the wire
 
   // The pointer in the deck's coordinates: the deck owns hover, so cards and
@@ -82,7 +82,7 @@ Item {
   // letter, and a summary that opens with its own glyph already has its mark.
   readonly property bool anonymous: row.app === "karchy-action" || row.app === "notify-send"
   readonly property bool glyphLed: Delivery.summaryStartsWithGlyph(row.summary)
-  readonly property real contentPaddingY: hasBody ? Style.space(10) : Style.space(7)
+  readonly property real contentPaddingY: hasBody ? Style.spacing.xl : Style.spacing.lg
   // A card behind the front of a collapsed deck is a shape: the cards are
   // translucent, so its text would read through the one in front. The text
   // fades as the deck moves (opening, closing, a card arriving over it or
@@ -231,7 +231,7 @@ Item {
     radius: Style.cornerRadius
     color: Commons.Color.notifications.background
     readonly property var surfaceBorder: Border.surfaceSpec("notifications", "border", Commons.Color.notifications.border,
-                                                            Math.max(1, Style.space(2)))
+                                                            Style.border.surface)
     // A critical notification (a failure, low battery) is edged in the error
     // color, so it doesn't read like an ordinary one.
     borderSpec: card.critical
@@ -260,10 +260,10 @@ Item {
       id: layout
       // Top-anchored: centred content would slide up as the card grows.
       anchors { left: parent.left; right: parent.right; top: parent.top
-                leftMargin: plate.contentLeftInset + Style.space(12)
-                rightMargin: plate.contentRightInset + Style.space(12)
+                leftMargin: plate.contentLeftInset + Style.spacing.xxl
+                rightMargin: plate.contentRightInset + Style.spacing.xxl
                 topMargin: plate.contentTopInset + card.contentPaddingY }
-      spacing: thumb.compact ? Style.space(8) : Style.space(12)
+      spacing: thumb.compact ? Style.spacing.lg : Style.spacing.xxl
 
       // The sender's image, else the icon resolved for its source, else the
       // glyph an Karchy sender asked for, else the first letter of the source.
@@ -274,7 +274,7 @@ Item {
         readonly property bool lettered: !pictured && !glyphed && !card.anonymous && !card.glyphLed
         // A one-line toast keeps its glyph at text size beside the line.
         readonly property bool compact: glyphed && !card.hasBody
-        readonly property real slot: Style.space(40)
+        readonly property real slot: Style.size(40)
         width: pictured || lettered ? slot : glyphed ? (compact ? glyphText.implicitWidth : slot) : 0
         height: width > 0 ? (compact ? glyphText.implicitHeight : slot) : 0
         visible: width > 0
@@ -390,7 +390,7 @@ Item {
         id: column
         y: card.textOffset
         width: layout.width - (thumb.visible ? thumb.width + layout.spacing : 0)
-        spacing: Style.space(3)
+        spacing: Style.spacing.xs
 
         // Title, marks, and when it arrived.
         Item {
@@ -419,12 +419,12 @@ Item {
             textFormat: Text.PlainText
             id: title
             anchors.left: criticalMark.visible ? criticalMark.right : parent.left
-            anchors.leftMargin: criticalMark.visible ? Style.space(6) : 0
+            anchors.leftMargin: criticalMark.visible ? Style.spacing.md : 0
             anchors.verticalCenter: parent.verticalCenter
             width: Math.max(1, parent.width - rightSide.width
-                   - (criticalMark.visible ? criticalMark.width + Style.space(6) : 0)
-                   - (titleMarks.visible ? titleMarks.width + Style.space(7) : 0)
-                   - Style.space(8))
+                   - (criticalMark.visible ? criticalMark.width + Style.spacing.md : 0)
+                   - (titleMarks.visible ? titleMarks.width + Style.spacing.lg : 0)
+                   - Style.spacing.lg)
             text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
             color: Commons.Color.notifications.text
             // The shell's own family and type roles, as the panel draws the
@@ -444,9 +444,9 @@ Item {
             // Placed by arithmetic, so it follows a right-to-left card itself.
             readonly property real titleInk: Math.min(title.implicitWidth, title.width)
             x: card.LayoutMirroring.enabled
-               ? title.x + title.width - titleInk - Style.space(7) - width
-               : title.x + titleInk + Style.space(7)
-            spacing: Style.space(5)
+               ? title.x + title.width - titleInk - Style.spacing.lg - width
+               : title.x + titleInk + Style.spacing.lg
+            spacing: Style.spacing.sm
 
             Repeater {
               model: card.marks
@@ -466,7 +466,7 @@ Item {
             id: rightSide
             anchors.right: parent.right
             anchors.verticalCenter: title.verticalCenter
-            spacing: Style.space(5)
+            spacing: Style.spacing.sm
 
             // When it arrived (a card that has stayed a while), then the
             // close button, always there: a toast that covers something can
@@ -485,7 +485,7 @@ Item {
             Item {
               id: shut
               anchors.verticalCenter: parent.verticalCenter
-              implicitWidth: closeMark.implicitWidth + Style.space(6)
+              implicitWidth: closeMark.implicitWidth + Style.spacing.md
               implicitHeight: closeMark.implicitHeight
               readonly property bool hot: card.pointerOver(shut)
               Accessible.role: Accessible.Button
@@ -505,8 +505,8 @@ Item {
               // 24 by 24 at the least, whatever the mark's own size.
               MouseArea {
                 anchors.centerIn: parent
-                width: Math.max(Style.space(24), parent.width)
-                height: Math.max(Style.space(24), parent.height)
+                width: Math.max(Style.size(24), parent.width)
+                height: Math.max(Style.size(24), parent.height)
                 cursorShape: Qt.PointingHandCursor
                 onClicked: card.dismissed()
               }
@@ -561,7 +561,7 @@ Item {
       readonly property int rows: Math.ceil(card.allDeeds.length / columns)
       readonly property real rule: 1
       readonly property color ruleColor: Qt.rgba(card.dimColor.r, card.dimColor.g, card.dimColor.b, 0.35)
-      readonly property real segmentHeight: Style.spacing.controlHeight + Style.space(6)
+      readonly property real segmentHeight: Style.spacing.controlHeight + Style.spacing.md
       readonly property real barHeight: rows * (rule + segmentHeight)
       // What the state asks for; the drawn height is whatever slack the
       // scene has given the card so far.

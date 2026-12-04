@@ -47,7 +47,7 @@ Item {
     id: content
     anchors.centerIn: parent
     anchors.verticalCenterOffset: button.rule / 2
-    spacing: Style.space(6)
+    spacing: Style.spacing.md
 
     Text {
       id: hintText
@@ -64,7 +64,7 @@ Item {
       id: label
       // Cut short only when it cannot fit: measured apart from the label, as
       // an elided label's own width can come out a hair short of the text.
-      readonly property real room: button.width - Style.space(8)
+      readonly property real room: button.width - Style.spacing.lg
                                    - (hintText.visible ? hintText.implicitWidth + content.spacing : 0)
       readonly property bool tooLong: labelMetrics.advanceWidth > room
       // Never its own implicit width, which would bind the width to itself.

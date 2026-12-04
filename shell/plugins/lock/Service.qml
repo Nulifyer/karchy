@@ -780,7 +780,7 @@ Item {
             osd: root.osd
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: Style.space(67)
+            anchors.bottomMargin: Style.spacing.osdBottomMargin
           }
         }
       }

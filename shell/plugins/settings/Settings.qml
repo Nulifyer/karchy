@@ -600,8 +600,8 @@ Item {
       ? Hyprland.focusedMonitor.lastIpcObject : null
     readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
     readonly property real screenHeight: fitScreen ? fitScreen.height / fitScreen.scale : 800
-    implicitWidth: Math.round(Math.min(Style.space(900), screenWidth * 0.85))
-    implicitHeight: Math.round(Math.min(Style.space(680), screenHeight * 0.85))
+    implicitWidth: Math.round(Math.min(Style.size(900), screenWidth * 0.85))
+    implicitHeight: Math.round(Math.min(Style.size(680), screenHeight * 0.85))
 
     onVisibleChanged: {
       if (!visible && root.opened) root.close()

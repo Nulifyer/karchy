@@ -1317,7 +1317,7 @@ Panel {
     bar: root.bar
     open: root.opened
     focusTarget: panel.loadedContent
-    contentWidth: panel.fittedContentWidth(Style.space(380))
+    contentWidth: panel.fittedContentWidth(Style.spacing.panelWidth)
     contentHeight: panel.fittedContentHeight(panel.loadedContentHeight)
 
     // Catches all unhandled keys for keyboard navigation. AfterItem priority
@@ -1396,7 +1396,7 @@ Panel {
 
         trailingControl: Component {
           RowLayout {
-            spacing: Style.space(8)
+            spacing: Style.spacing.lg
 
             PanelActionButton {
               visible: root.canShareWifi
@@ -1710,8 +1710,8 @@ Panel {
         WheelScroll {}
         visible: root.wifiListVisible
         width: parent.width
-        height: Math.min(contentHeight, Style.space(240))
-        spacing: Style.space(4)
+        height: Math.min(contentHeight, Style.size(240))
+        spacing: Style.spacing.sm
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         interactive: contentHeight > height
@@ -1735,7 +1735,7 @@ Panel {
           Column {
             id: delegateColumn
             width: parent.width
-            spacing: Style.space(4)
+            spacing: Style.spacing.sm
 
             PanelSectionHeader {
               visible: sectionTitle !== ""
@@ -1796,7 +1796,7 @@ Panel {
   // passphrase prompt goes without.
   component PromptLabel: Text {
     textFormat: Text.PlainText
-    Layout.preferredWidth: Style.space(64)
+    Layout.preferredWidth: Style.size(64)
     Layout.alignment: Qt.AlignVCenter
     color: Commons.Color.secondaryText(root.panelText, Commons.Color.popups.background)
     font.family: root.bar.fontFamily
@@ -1956,8 +1956,8 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: parent.top
-      anchors.leftMargin: Style.space(10)
-      anchors.rightMargin: Style.space(10)
+      anchors.leftMargin: Style.spacing.xl
+      anchors.rightMargin: Style.spacing.xl
       implicitHeight: Math.max(networkIcon.implicitHeight, networkInfo.implicitHeight, rightAction.implicitHeight) + Style.spacing.rowPaddingX
 
       Text {
@@ -1978,7 +1978,7 @@ Panel {
       Item {
         id: rightAction
         visible: row.requiresCredentials || row.canForget
-        width: Style.space(22)
+        width: Style.spacing.actionButtonSize
         implicitHeight: lockIndicator.implicitHeight
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
@@ -2027,11 +2027,11 @@ Panel {
 
       Column {
         id: networkInfo
-        spacing: Style.space(1)
+        spacing: Style.spacing.hairline
         anchors.left: networkIcon.right
-        anchors.leftMargin: Style.space(10)
+        anchors.leftMargin: Style.spacing.xl
         anchors.right: rightAction.visible ? rightAction.left : parent.right
-        anchors.rightMargin: rightAction.visible ? Style.space(8) : 0
+        anchors.rightMargin: rightAction.visible ? Style.spacing.lg : 0
         anchors.verticalCenter: parent.verticalCenter
 
         Text {
@@ -2076,16 +2076,16 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.top: rowMouse.bottom
-      anchors.leftMargin: Style.space(10)
-      anchors.rightMargin: Style.space(10)
-      anchors.topMargin: Style.space(4)
-      spacing: Style.space(4)
+      anchors.leftMargin: Style.spacing.xl
+      anchors.rightMargin: Style.spacing.xl
+      anchors.topMargin: Style.spacing.sm
+      spacing: Style.spacing.sm
       bottomPadding: Style.spacing.rowGap / 2
 
       RowLayout {
         visible: row.isEnterprise && !row.isBusy
         width: parent.width
-        spacing: Style.space(6)
+        spacing: Style.spacing.md
 
         PromptLabel { visible: row.isEnterprise; text: Commons.I18n.t("network.identityLabel") }
         PromptField {
@@ -2103,7 +2103,7 @@ Panel {
       RowLayout {
         visible: row.isEnterprise && !row.isBusy && !root.skipServerCheck
         width: parent.width
-        spacing: Style.space(6)
+        spacing: Style.spacing.md
 
         PromptLabel { visible: row.isEnterprise; text: Commons.I18n.t("network.domainLabel") }
         PromptField {
@@ -2136,7 +2136,7 @@ Panel {
       RowLayout {
         visible: !row.isBusy
         width: parent.width
-        spacing: Style.space(6)
+        spacing: Style.spacing.md
 
         PromptLabel { visible: row.isEnterprise; text: Commons.I18n.t("network.passwordLabel") }
         PromptField {

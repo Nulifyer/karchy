@@ -100,8 +100,8 @@ ColumnLayout {
         // How far it is: a bar where the total is known.
         Rectangle {
           visible: !job.failed && job.info.progress >= 0
-          Layout.preferredWidth: Style.space(160)
-          implicitHeight: Style.space(6)
+          Layout.preferredWidth: Style.size(160)
+          implicitHeight: Style.size(6)
           radius: height / 2
           color: Util.alpha(Commons.Color.foreground, 0.12)
           Rectangle {

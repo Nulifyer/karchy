@@ -379,7 +379,7 @@ Item {
     // A column is as wide as the list's widest version, up to a share of the
     // row: a longer one (a nightly build's, glibc's) is cut in the middle
     // rather than pushing the list's columns to the left.
-    readonly property real cap: compact ? Math.round(room * 0.4) : Math.max(Style.space(96), Math.round(room * 0.28))
+    readonly property real cap: compact ? Math.round(room * 0.4) : Math.max(Style.size(96), Math.round(room * 0.28))
     readonly property real oldColumn: Math.min(columns ? columns.old : Math.ceil(oldText.implicitWidth), cap)
     readonly property real newColumn: Math.min(columns ? columns.next : Math.ceil(newText.implicitWidth), cap)
     readonly property real restartColumn: (columns ? columns.restart : restart) ? Math.ceil(restartMetrics.advanceWidth) : 0
@@ -513,8 +513,8 @@ Item {
       ? Hyprland.focusedMonitor.lastIpcObject : null
     readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
     readonly property real screenHeight: fitScreen ? fitScreen.height / fitScreen.scale : 800
-    implicitWidth: Math.round(Math.min(Style.space(760), screenWidth * 0.85))
-    implicitHeight: Math.round(Math.min(Style.space(640), screenHeight * 0.85))
+    implicitWidth: Math.round(Math.min(Style.size(760), screenWidth * 0.85))
+    implicitHeight: Math.round(Math.min(Style.size(640), screenHeight * 0.85))
 
     onVisibleChanged: {
       if (!visible && root.opened) root.close()
@@ -666,7 +666,7 @@ Item {
           // spinner (D-250), so this place only says what is going on.
           EmptyState {
             Layout.fillWidth: true
-            Layout.topMargin: Style.space(60)
+            Layout.topMargin: Style.size(60)
             visible: root.plan === null && root.checking
             centered: true
             title: "Checking for updates"
@@ -675,7 +675,7 @@ Item {
 
           EmptyState {
             Layout.fillWidth: true
-            Layout.topMargin: Style.space(40)
+            Layout.topMargin: Style.size(40)
             visible: root.plan !== null && !root.hasError && root.total === 0 && !root.updating
             centered: true
             iconName: "update"

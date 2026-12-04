@@ -124,7 +124,7 @@ Item {
   property color background: Commons.Color.menu.background
   property color foreground: Commons.Color.menu.text
   property color border: Commons.Color.menu.border
-  property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
+  property var borderSpec: Border.surfaceSpec("menu", "border", border, Style.border.surface)
   property color scrim: Commons.Color.menu.scrim
   property color selectedBackground: Commons.Color.menu.selectedBackground
   property color selectedText: Commons.Color.menu.selectedText
@@ -136,20 +136,20 @@ Item {
   readonly property real rowReservedBorderRight: Border.right(selectedBorderSpec)
   readonly property int cornerRadius: Style.cornerRadius
   property int contentMargin: Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
+  property int headerHeight: Style.spacing.cardHeaderHeight
   property int contentSpacing: Style.spacing.md
-  property int baseRowHeight: Math.max(Style.space(50), Style.font.body + Style.spacing.rowPaddingX * 2)
-  property int detailRowHeight: Math.max(Style.space(58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
+  property int baseRowHeight: Math.max(Style.size(50), Style.font.body + Style.spacing.rowPaddingX * 2)
+  property int detailRowHeight: Math.max(Style.size(58), Style.font.body + Style.font.caption + Style.spacing.rowPaddingX * 2)
   // How much of the first hidden row stays visible at the fold — enough to
   // read as a cut-off row rather than a bottom border.
   property int rowPeek: Math.round(baseRowHeight * 0.55)
   property int rowSpacing: Style.spacing.xs
-  property int dividerHeight: Style.space(17)
+  property int dividerHeight: Style.size(17)
   property bool searchDivider: false
   property int layoutSerial: 0
   // One width for every level, so the card doesn't jump as you go deeper;
   // it fits the longest shipped label ("Desktop + Microphone + Webcam").
-  property int cardWidth: Math.min(root.dmenuActive ? Style.space(root.dmenuWidth) : Style.space(420), panel.width - Style.gapsOut * 2)
+  property int cardWidth: Math.min(root.dmenuActive ? Style.size(root.dmenuWidth) : Style.spacing.dialogWidth, panel.width - Style.gapsOut * 2)
   property int visibleRowsHeight: root.dmenuActive ? dmenuRowListHeight(layoutSerial, displayModel.count, filterText) : rowListHeight(layoutSerial, displayModel.count, filterText, searchDivider)
   property int cardHeight: root.dmenuActive
     ? Math.min(contentMargin * 2 + headerHeight + (mode === "input" ? 0 : contentSpacing + visibleRowsHeight), panel.height - Style.gapsOut * 2)
@@ -232,7 +232,7 @@ Item {
 
   function rowListHeight(_serial, _count, _filter, _divider) {
     // Nothing matches: room for what the empty state says and offers.
-    if (displayModel.count === 0) return Math.max(root.baseRowHeight, emptyState.implicitHeight + Style.space(24))
+    if (displayModel.count === 0) return Math.max(root.baseRowHeight, emptyState.implicitHeight + Style.size(24))
 
     var totals = []
     var total = 0
@@ -255,7 +255,7 @@ Item {
     if (displayModel.count === 0) return root.baseRowHeight
 
     var available = availableRowsHeight()
-    if (root.dmenuMaxHeight > 0) available = Math.min(available, Style.space(root.dmenuMaxHeight))
+    if (root.dmenuMaxHeight > 0) available = Math.min(available, Style.size(root.dmenuMaxHeight))
 
     var totals = []
     var total = 0
@@ -1620,9 +1620,9 @@ Item {
 
               Rectangle {
                 anchors.left: parent.left
-                anchors.leftMargin: Style.space(4)
+                anchors.leftMargin: Style.spacing.sm
                 anchors.right: parent.right
-                anchors.rightMargin: Style.space(4)
+                anchors.rightMargin: Style.spacing.sm
                 anchors.verticalCenter: parent.verticalCenter
                 height: Style.spacing.hairline
                 color: Util.alpha(root.foreground, 0.2)
@@ -1665,12 +1665,12 @@ Item {
 
               Rectangle {
                 visible: false
-                width: Style.space(4)
-                height: parent.height - Style.space(18)
-                radius: Math.min(root.cornerRadius, Style.space(4))
+                width: Style.size(4)
+                height: parent.height - Style.spacing.huge
+                radius: Math.min(root.cornerRadius, Style.size(4))
                 color: root.selectedBackground
                 anchors.left: parent.left
-                anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8)
+                anchors.leftMargin: root.rowReservedBorderLeft + Style.spacing.lg
                 anchors.verticalCenter: parent.verticalCenter
               }
 
@@ -1682,11 +1682,11 @@ Item {
                 color: row.hasCursor ? root.selectedText : root.foreground
                 font.family: Icons.family
                 font.pixelSize: Style.font.iconLarge
-                width: Style.space(36)
+                width: Style.size(36)
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 anchors.left: parent.left
-                anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8)
+                anchors.leftMargin: root.rowReservedBorderLeft + Style.spacing.lg
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
               }
 
@@ -1703,18 +1703,18 @@ Item {
                 source: row.isApp && root.appLibrary ? root.appLibrary.iconSource(row.appIcon) : ""
                 asynchronous: true
                 anchors.left: parent.left
-                anchors.leftMargin: root.rowReservedBorderLeft + Style.space(8) + (Style.space(36) - width) / 2
+                anchors.leftMargin: root.rowReservedBorderLeft + Style.spacing.lg + (Style.size(36) - width) / 2
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
               }
 
               Column {
                 id: contentColumn
                 anchors.left: row.hasIcon ? iconText.right : parent.left
-                anchors.leftMargin: row.hasIcon ? Style.space(6) : root.rowReservedBorderLeft + Style.space(18)
+                anchors.leftMargin: row.hasIcon ? Style.spacing.md : root.rowReservedBorderLeft + Style.spacing.huge
                 anchors.right: trail.left
-                anchors.rightMargin: Style.space(6)
+                anchors.rightMargin: Style.spacing.md
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: Style.space(3)
+                spacing: Style.spacing.xs
 
                 Row {
                   width: parent.width
@@ -1765,9 +1765,9 @@ Item {
 
               Row {
                 id: trail
-                width: Math.max(Style.space(14), checkMark.visible ? checkMark.implicitWidth : 0)
+                width: Math.max(Style.size(14), checkMark.visible ? checkMark.implicitWidth : 0)
                 anchors.right: parent.right
-                anchors.rightMargin: root.rowReservedBorderRight + Style.space(8)
+                anchors.rightMargin: root.rowReservedBorderRight + Style.spacing.lg
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
                 spacing: 0
 
@@ -1838,7 +1838,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: parent.top
-            height: Math.min(Style.space(28), parent.height / 2)
+            height: Math.min(Style.size(28), parent.height / 2)
             visible: opacity > 0
             opacity: resultList.contentHeight > resultList.height
               ? Math.max(0, Math.min(1, (resultList.contentY - resultList.originY) / height))
@@ -1853,7 +1853,7 @@ Item {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            height: Math.min(Style.space(28), parent.height / 2)
+            height: Math.min(Style.size(28), parent.height / 2)
             visible: opacity > 0
             opacity: resultList.contentHeight > resultList.height
               ? Math.max(0, Math.min(1, (resultList.originY + resultList.contentHeight - resultList.height - resultList.contentY) / height))
@@ -1867,7 +1867,7 @@ Item {
           Column {
             id: emptyState
             anchors.centerIn: parent
-            spacing: Style.space(8)
+            spacing: Style.spacing.lg
             visible: displayModel.count === 0 && root.mode !== "input"
 
             Text {
@@ -1876,7 +1876,7 @@ Item {
               font.family: Icons.family
               font.pixelSize: Style.font.iconLarge
               horizontalAlignment: Text.AlignHCenter
-              width: Style.space(320)
+              width: Style.size(320)
             }
 
             Text {
@@ -1887,7 +1887,7 @@ Item {
               font.pixelSize: Style.font.title
               horizontalAlignment: Text.AlignHCenter
               wrapMode: Text.Wrap
-              width: Style.space(320)
+              width: Style.size(320)
             }
 
             Button {

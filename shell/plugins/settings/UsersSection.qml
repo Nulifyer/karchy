@@ -365,7 +365,7 @@ ColumnLayout {
     Text {
       visible: root.addEndsAutologin
       Layout.fillWidth: true
-      Layout.maximumWidth: Style.space(620)
+      Layout.maximumWidth: Style.spacing.textMaxWidth
       textFormat: Text.PlainText
       text: "Automatic sign-in turns off: the sign-in screen shows at startup, after the disk password."
       color: Commons.Color.foreground

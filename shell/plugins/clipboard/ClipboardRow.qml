@@ -29,8 +29,8 @@ CursorSurface {
   readonly property color dim: Commons.Color.secondaryText(foreground, surface)
 
   foreground: Commons.Color.popups.text
-  implicitHeight: Math.max(Style.space(30), label.implicitHeight + Style.spacing.rowPaddingX)
-  implicitWidth: Style.space(240)
+  implicitHeight: Math.max(Style.size(30), label.implicitHeight + Style.spacing.rowPaddingX)
+  implicitWidth: Style.spacing.rowWidth
 
   Accessible.role: Accessible.ListItem
   Accessible.name: entry ? entry.previewText : ""
@@ -48,10 +48,10 @@ CursorSurface {
     id: thumbnail
     visible: row.picture !== ""
     anchors.left: parent.left
-    anchors.leftMargin: Style.space(10)
+    anchors.leftMargin: Style.spacing.xl
     anchors.verticalCenter: parent.verticalCenter
     width: visible ? height : 0
-    height: parent.height - Style.space(8)
+    height: parent.height - Style.spacing.lg
     url: row.picture
     asynchronous: true
     smooth: true
@@ -61,9 +61,9 @@ CursorSurface {
     id: label
     textFormat: Text.PlainText
     anchors.left: thumbnail.right
-    anchors.leftMargin: thumbnail.visible ? Style.space(8) : 0
+    anchors.leftMargin: thumbnail.visible ? Style.spacing.lg : 0
     anchors.right: actions.left
-    anchors.rightMargin: Style.space(8)
+    anchors.rightMargin: Style.spacing.lg
     anchors.verticalCenter: parent.verticalCenter
     text: row.entry ? row.entry.previewText : ""
     color: row.entry && row.entry.entryType !== "text" ? row.dim : row.foreground
@@ -76,9 +76,9 @@ CursorSurface {
   Row {
     id: actions
     anchors.right: parent.right
-    anchors.rightMargin: Style.space(6)
+    anchors.rightMargin: Style.spacing.md
     anchors.verticalCenter: parent.verticalCenter
-    spacing: Style.space(4)
+    spacing: Style.spacing.sm
 
     PanelActionButton {
       // A pinned entry always shows its pin; the rest show theirs under the cursor.

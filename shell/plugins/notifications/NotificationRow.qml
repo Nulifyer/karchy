@@ -60,7 +60,7 @@ CursorSurface {
 
   foreground: Commons.Color.popups.text
   implicitHeight: content.implicitHeight + Style.spacing.lg * 2
-  implicitWidth: Style.space(240)
+  implicitWidth: Style.spacing.rowWidth
 
   Accessible.role: Accessible.ListItem
   Accessible.name: appName + ", " + summary + (body !== "" ? ", " + body : "") + ", " + ageText
@@ -83,9 +83,9 @@ CursorSurface {
     anchors.left: parent.left
     anchors.right: parent.right
     anchors.verticalCenter: parent.verticalCenter
-    anchors.leftMargin: Style.space(10)
-    anchors.rightMargin: Style.space(6)
-    spacing: Style.space(2)
+    anchors.leftMargin: Style.spacing.xl
+    anchors.rightMargin: Style.spacing.md
+    spacing: Style.spacing.xxs
 
     Item {
       width: parent.width
@@ -95,7 +95,7 @@ CursorSurface {
       Rectangle {
         id: newMark
         visible: row.isNew
-        width: Style.space(6)
+        width: Style.size(6)
         height: width
         radius: Style.cornerRadius > 0 ? width / 2 : 0
         color: Commons.Color.accent
@@ -126,7 +126,7 @@ CursorSurface {
         id: buttons
         anchors.right: parent.right
         anchors.verticalCenter: parent.verticalCenter
-        spacing: Style.space(2)
+        spacing: Style.spacing.xxs
 
         Text {
           textFormat: Text.PlainText
@@ -180,7 +180,7 @@ CursorSurface {
     Text {
       id: summaryText
       visible: text !== ""
-      width: parent.width - Style.space(4)
+      width: parent.width - Style.spacing.sm
       textFormat: Text.PlainText
       text: row.summary
       color: row.foreground
@@ -195,7 +195,7 @@ CursorSurface {
     Text {
       id: bodyText
       visible: text !== ""
-      width: parent.width - Style.space(4)
+      width: parent.width - Style.spacing.sm
       textFormat: Text.PlainText
       text: row.body
       color: row.dim
@@ -209,7 +209,7 @@ CursorSurface {
     // The notification's own buttons.
     Flow {
       visible: row.deeds.length > 0
-      width: parent.width - Style.space(4)
+      width: parent.width - Style.spacing.sm
       topPadding: Style.spacing.md
       spacing: Style.spacing.md
 
@@ -232,7 +232,7 @@ CursorSurface {
     // What this app's notifications do: the same three choices as Settings.
     Text {
       visible: row.menuOpen && !row.confirmingOff
-      width: parent.width - Style.space(4)
+      width: parent.width - Style.spacing.sm
       topPadding: Style.spacing.lg
       textFormat: Text.PlainText
       text: I18n.t("notifications.appMenu").arg(row.label)
@@ -244,7 +244,7 @@ CursorSurface {
 
     Flow {
       visible: row.menuOpen && !row.confirmingOff
-      width: parent.width - Style.space(4)
+      width: parent.width - Style.spacing.sm
       topPadding: Style.spacing.sm
       spacing: Style.spacing.md
 
@@ -278,7 +278,7 @@ CursorSurface {
     // Turning an app off drops what it sends, so it is asked first.
     Column {
       visible: row.confirmingOff
-      width: parent.width - Style.space(4)
+      width: parent.width - Style.spacing.sm
       topPadding: Style.spacing.lg
       spacing: Style.spacing.md
 

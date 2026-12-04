@@ -445,7 +445,7 @@ ColumnLayout {
   // A line under a group for what its rows don't show.
   component Outcome: Text {
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
     color: Commons.Color.textSecondary

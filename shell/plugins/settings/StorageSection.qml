@@ -602,7 +602,7 @@ ColumnLayout {
 
   component Note: Text {
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
     color: Commons.Color.textSecondary
@@ -631,7 +631,7 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: Style.spacing.lg
     // As many columns as fit tiles of 196, sharing the row's width.
-    readonly property int columns: Math.max(1, Math.floor((width + spacing) / (Style.space(196) + spacing)))
+    readonly property int columns: Math.max(1, Math.floor((width + spacing) / (Style.size(196) + spacing)))
     readonly property real tileWidth: Math.floor((width - (columns - 1) * spacing) / columns)
     Repeater {
       model: root.placeKeys
@@ -646,7 +646,7 @@ ColumnLayout {
     required property int index
     readonly property var row: root.cleanupRows[index]
     // The lines under the checkbox start where its label does.
-    readonly property real indent: Style.space(18) + Style.spacing.lg
+    readonly property real indent: Style.spacing.huge + Style.spacing.lg
     Layout.fillWidth: true
     spacing: Style.spacing.xxs
 
@@ -692,7 +692,7 @@ ColumnLayout {
       visible: cleanupRow.row.id === "orphans" && root.orphansOpen && cleanupRow.row.packages.length > 0
       Layout.fillWidth: true
       Layout.leftMargin: cleanupRow.indent
-      Layout.maximumWidth: Style.space(620)
+      Layout.maximumWidth: Style.spacing.textMaxWidth
       columns: root.wide ? 3 : 2
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.sm
@@ -816,7 +816,7 @@ ColumnLayout {
               font.family: Style.font.family
               font.pixelSize: Style.font.body
               font.bold: true
-              Layout.maximumWidth: Style.space(260)
+              Layout.maximumWidth: Style.size(260)
               elide: Text.ElideRight
             }
             Text {

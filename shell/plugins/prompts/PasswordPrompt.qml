@@ -39,7 +39,7 @@ Item {
 
     PasswordCard {
       id: card
-      width: Math.min(Style.space(420), panel.width - Style.gapsOut * 2)
+      width: Math.min(Style.spacing.dialogWidth, panel.width - Style.gapsOut * 2)
       height: implicitHeight
       anchors.centerIn: parent
       service: root.service

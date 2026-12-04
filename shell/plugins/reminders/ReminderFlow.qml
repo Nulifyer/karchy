@@ -25,12 +25,12 @@ Item {
   property color background: Commons.Color.menu.background
   property color foreground: Commons.Color.menu.text
   property color border: Commons.Color.menu.border
-  property var borderSpec: Border.surfaceSpec("menu", "border", border, Math.max(1, Style.space(2)))
+  property var borderSpec: Border.surfaceSpec("menu", "border", border, Style.border.surface)
   property color scrim: Commons.Color.menu.scrim
   readonly property int cornerRadius: Style.cornerRadius
   property int contentMargin: Style.spacing.panelPadding
-  property int headerHeight: Math.max(Style.space(34), Style.font.title + Style.spacing.controlPaddingY * 2)
-  property int cardWidth: Math.min(Style.space(300), panel.width - Style.gapsOut * 2)
+  property int headerHeight: Style.spacing.cardHeaderHeight
+  property int cardWidth: Math.min(Style.size(300), panel.width - Style.gapsOut * 2)
   property int cardHeight: Math.min(contentMargin * 2 + Math.max(headerHeight, content.implicitHeight), panel.height - Style.gapsOut * 2)
   readonly property string promptText: root.step === "message" ? I18n.t("reminders.messagePrompt") : I18n.t("reminders.minutesPrompt")
   readonly property string labelText: root.step === "message" ? I18n.t("reminders.messageLabel") : I18n.t("reminders.minutesLabel")
@@ -267,7 +267,7 @@ Item {
               required property int index
               readonly property bool selected: root.selectedIndex === index
               width: content.width
-              height: Math.max(Style.space(28), rowLabel.implicitHeight + Style.spacing.xs * 2)
+              height: Math.max(Style.size(28), rowLabel.implicitHeight + Style.spacing.xs * 2)
               radius: Style.radius.control
               color: selected ? Commons.Color.menu.selectedBackground : "transparent"
 
@@ -303,8 +303,8 @@ Item {
                 id: cancelMark
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                width: Style.space(24)
-                height: Style.space(24)
+                width: Style.size(24)
+                height: Style.size(24)
                 Accessible.role: Accessible.Button
                 Accessible.name: I18n.t("reminders.cancel")
                 Accessible.onPressAction: root.cancel(waitingRow.index)

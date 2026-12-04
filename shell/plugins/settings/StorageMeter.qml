@@ -15,8 +15,8 @@ Item {
   readonly property real share: Math.max(0, Math.min(1, isFinite(value) ? value : 0))
 
   Layout.fillWidth: true
-  implicitWidth: Style.space(160)
-  implicitHeight: Style.space(12)
+  implicitWidth: Style.size(160)
+  implicitHeight: Style.size(12)
 
   Rectangle {
     anchors.fill: parent
@@ -29,7 +29,7 @@ Item {
       anchors.top: parent.top
       anchors.bottom: parent.bottom
       // A hair of fill for anything above nothing, so "a little" shows.
-      width: root.share <= 0 ? 0 : Math.max(Style.space(2), Math.round(parent.width * root.share))
+      width: root.share <= 0 ? 0 : Math.max(Style.size(2), Math.round(parent.width * root.share))
       color: Commons.Color.accent
     }
   }

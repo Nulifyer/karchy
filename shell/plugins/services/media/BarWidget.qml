@@ -24,13 +24,13 @@ BarWidget {
   property real maxLabelWidth: 180
 
   visible: hasMedia
-  implicitWidth: hasMedia ? row.implicitWidth + Style.space(14) : 0
+  implicitWidth: hasMedia ? row.implicitWidth + Style.spacing.xxxl : 0
   implicitHeight: barSize
 
   Row {
     id: row
     anchors.centerIn: parent
-    spacing: Style.space(6)
+    spacing: Style.spacing.md
 
     Text {
       id: glyph
@@ -113,21 +113,21 @@ BarWidget {
     bar: root.bar
     owner: root
     open: root.popupOpen
-    contentWidth: popup.fittedContentWidth(Style.space(320))
+    contentWidth: popup.fittedContentWidth(Style.size(320))
     contentHeight: popup.fittedContentHeight(column.implicitHeight)
 
     Column {
       id: column
       anchors.fill: parent
-      spacing: Style.space(10)
+      spacing: Style.spacing.xl
 
       Row {
-        spacing: Style.space(10)
+        spacing: Style.spacing.xl
         width: parent.width
 
         BorderSurface {
-          width: Style.space(64)
-          height: Style.space(64)
+          width: Style.size(64)
+          height: Style.size(64)
           radius: Style.spacing.labelGap
           color: Style.normalFillFor(root.bar.foreground, Commons.Color.accent)
           borderSpec: Border.controlSpec("normal", root.bar.foreground, Commons.Color.accent)
@@ -136,7 +136,7 @@ BarWidget {
           // serves it at. The popup is built on every monitor at startup.
           SizedImage {
             anchors.fill: parent
-            anchors.margins: Style.space(2)
+            anchors.margins: Style.spacing.xxs
             crop: true
             url: root.activePlayer && root.activePlayer.trackArtUrl ? root.activePlayer.trackArtUrl : ""
             visible: url != ""
@@ -153,8 +153,8 @@ BarWidget {
         }
 
         Column {
-          spacing: Style.space(4)
-          width: parent.width - Style.space(74)
+          spacing: Style.spacing.sm
+          width: parent.width - Style.size(74)
 
           Text {
             textFormat: Text.PlainText
@@ -193,7 +193,7 @@ BarWidget {
 
       Row {
         anchors.horizontalCenter: parent.horizontalCenter
-        spacing: Style.space(6)
+        spacing: Style.spacing.md
         // Transport controls keep previous, play, next in every language,
         // matching their glyphs; media controls are not mirrored.
         LayoutMirroring.enabled: false
@@ -243,7 +243,7 @@ BarWidget {
         id: sourceList
         visible: root.sourcePlayers.length > 1
         width: parent.width
-        spacing: Style.space(4)
+        spacing: Style.spacing.sm
 
         Repeater {
           model: root.sourcePlayers
@@ -259,7 +259,7 @@ BarWidget {
             readonly property string sourceDetail: player && player.trackArtist ? player.trackArtist : (player && player.identity ? player.identity : "")
 
             width: sourceList.width
-            height: sourceInner.implicitHeight + Style.space(10)
+            height: sourceInner.implicitHeight + Style.spacing.xl
             radius: Style.spacing.labelGap
             color: selected ? Style.selectedFillFor(root.bar.foreground, Commons.Color.accent) : "transparent"
             borderSpec: selected ? Border.controlSpec("normal", root.bar.foreground, Commons.Color.accent) : Border.none()
@@ -269,9 +269,9 @@ BarWidget {
               anchors.left: parent.left
               anchors.right: parent.right
               anchors.verticalCenter: parent.verticalCenter
-              anchors.leftMargin: sourceRow.borderLeft + Style.space(8)
-              anchors.rightMargin: sourceRow.borderRight + Style.space(8)
-              spacing: Style.space(8)
+              anchors.leftMargin: sourceRow.borderLeft + Style.spacing.lg
+              anchors.rightMargin: sourceRow.borderRight + Style.spacing.lg
+              spacing: Style.spacing.lg
 
               Text {
                 textFormat: Text.PlainText
@@ -279,14 +279,14 @@ BarWidget {
                 color: root.bar.foreground
                 font.family: Icons.family
                 font.pixelSize: Style.font.iconSmall
-                width: Style.space(18)
+                width: Style.size(18)
                 horizontalAlignment: Text.AlignHCenter
                 anchors.verticalCenter: parent.verticalCenter
               }
 
               Column {
-                width: parent.width - Style.space(26)
-                spacing: Style.space(1)
+                width: parent.width - Style.size(26)
+                spacing: Style.spacing.hairline
                 anchors.verticalCenter: parent.verticalCenter
 
                 Text {

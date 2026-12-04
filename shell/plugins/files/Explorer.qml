@@ -75,7 +75,7 @@ Item {
   // Narrower still for the text size (a 480 px tile at a large text size):
   // New, and the Trash's Restore and Delete, keep their icons too, named on
   // hover, so the command bar fits.
-  readonly property bool tight: window.width < Style.space(360)
+  readonly property bool tight: window.width < Style.size(360)
   readonly property var volume: FileOps.volumeOf(location)
   // The status line's free space. Read again when the folder's contents
   // change, and when a job ends (a copy or a delete anywhere can change it),
@@ -1026,8 +1026,8 @@ Item {
     readonly property real screenWidth: fitScreen ? fitScreen.width / fitScreen.scale : 1280
     readonly property real screenHeight: fitScreen ? fitScreen.height / fitScreen.scale : 800
     // A dialog opens smaller than a Files window, as Windows' does.
-    implicitWidth: Math.round(Math.min(Style.space(root.picking ? 960 : 1100), screenWidth * 0.85))
-    implicitHeight: Math.round(Math.min(Style.space(root.picking ? 620 : 700), screenHeight * 0.85))
+    implicitWidth: Math.round(Math.min(Style.size(root.picking ? 960 : 1100), screenWidth * 0.85))
+    implicitHeight: Math.round(Math.min(Style.size(root.picking ? 620 : 700), screenHeight * 0.85))
 
     onVisibleChanged: {
       if (!visible && root.opened) root.close()
@@ -1159,7 +1159,7 @@ Item {
           TextField {
             id: filterField
             visible: !root.atDrives
-            Layout.preferredWidth: root.narrow ? Style.space(120) : Style.space(220)
+            Layout.preferredWidth: root.narrow ? Style.size(120) : Style.size(220)
             Layout.leftMargin: Style.spacing.sm
             placeholderText: root.atTrash ? "Filter  (Ctrl+F)" : "Search  (Ctrl+F)"
             // Typing filters the folder at once; Enter searches its
@@ -1291,7 +1291,7 @@ Item {
 
             EmptyState {
               anchors.centerIn: parent
-              width: Math.min(parent.width - Style.spacing.panelPadding * 2, Style.space(420))
+              width: Math.min(parent.width - Style.spacing.panelPadding * 2, Style.spacing.dialogWidth)
               centered: true
               readonly property var empty: Model.emptyState(folder.status, root.filter, folder.hiddenCount, folder.totalCount, root.atTrash, folder.search, folder.searching,
                 !root.atTrash && !Model.isServer(root.location))
@@ -1377,7 +1377,7 @@ Item {
             }
             Dropdown {
               visible: root.picking && !root.pickerFolder && (root.picker.filters || []).length > 0
-              Layout.preferredWidth: Style.space(240)
+              Layout.preferredWidth: Style.size(240)
               options: root.picking ? Model.pickerFilterOptions(root.picker.filters) : []
               value: String(root.pickerFilter)
               onChanged: function(value) { root.pickerFilter = Number(value) }
@@ -1422,7 +1422,7 @@ Item {
                 }
                 Dropdown {
                   visible: modelData.options.length > 0
-                  Layout.preferredWidth: Style.space(180)
+                  Layout.preferredWidth: Style.size(180)
                   options: modelData.options.map(function(o) { return { value: o.id, label: o.label } })
                   value: root.pickerChoices[modelData.id] || ""
                   onChanged: function(value) {
@@ -1458,7 +1458,7 @@ Item {
           Layout.fillWidth: true
           Layout.leftMargin: Style.spacing.lg
           Layout.rightMargin: Style.spacing.lg
-          Layout.preferredHeight: Style.space(26)
+          Layout.preferredHeight: Style.size(26)
           spacing: Style.spacing.huge
           Text {
             textFormat: Text.PlainText
@@ -1516,7 +1516,7 @@ Item {
       // while shown.
       anchors.bottomMargin: (transfers.visible ? transfers.height : 0) + (statusLine.visible ? statusLine.height : 0) + (pickerBar.visible ? pickerBar.height : 0) + Style.spacing.lg
       z: 20
-      width: Math.min(parent.width - Style.space(32), toastRow.implicitWidth + Style.spacing.xxl * 2)
+      width: Math.min(parent.width - Style.size(32), toastRow.implicitWidth + Style.spacing.xxl * 2)
       height: toastRow.implicitHeight + Style.spacing.md * 2
       radius: Style.radius.surface
       color: Commons.Color.popups.background
@@ -1526,7 +1526,7 @@ Item {
         anchors.centerIn: parent
         spacing: Style.spacing.lg
         Text {
-          Layout.maximumWidth: Style.space(420)
+          Layout.maximumWidth: Style.spacing.dialogWidth
           textFormat: Text.PlainText
           text: root.toastText
           color: Commons.Color.popups.text

@@ -363,7 +363,7 @@ ColumnLayout {
   Text {
     visible: setupButton.visible
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     wrapMode: Text.Wrap
     textFormat: Text.PlainText
     text: "Starts on Auto: on networks you haven't trusted, the internet is blocked until the VPN connects."
@@ -397,7 +397,7 @@ ColumnLayout {
   Text {
     visible: root.packaged && root.info.configured && root.facts.length > 0 && root.vpn.mode !== "off"
     Layout.fillWidth: true
-    Layout.maximumWidth: Style.space(620)
+    Layout.maximumWidth: Style.spacing.textMaxWidth
     wrapMode: Text.Wrap
     textFormat: Text.PlainText
     text: "The internet is blocked while it connects, and stays blocked if it can't."

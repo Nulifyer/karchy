@@ -55,7 +55,7 @@ Controls.Popup {
   focus: true
   padding: Style.spacing.xs
   closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-  implicitWidth: Math.max(Style.space(200), column.implicitWidth + padding * 2)
+  implicitWidth: Math.max(Style.size(200), column.implicitWidth + padding * 2)
   // Never taller than the window: at a large text size the right-click menu
   // is, and then it scrolls.
   height: root.parent ? Math.min(implicitHeight, root.parent.height - Style.spacing.sm * 2) : implicitHeight
