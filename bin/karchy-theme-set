@@ -4,6 +4,12 @@
 # karchy:args=<theme-name>
 # karchy:examples=karchy theme list | karchy theme set "Tokyo Night"
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 if [[ -z $1 ]]; then
   echo "Usage: karchy-theme-set <theme-name>"
   exit 1
@@ -334,8 +340,7 @@ stage_installed_theme() {
 report_ignored_theme_files() {
   (( ${#IGNORED_THEME_FILES[@]} > 0 )) || return 0
 
-  echo "Ignored in $USER_THEMES_PATH/$THEME_NAME: ${IGNORED_THEME_FILES[*]}" >&2
-  echo "A theme installed from a git repo cannot supply Lua, a terminal config, vscode.json, vesktop.css or obsidian.css." >&2
+  say themeSet.ignoredThemeInstalledFrom "$USER_THEMES_PATH" "$THEME_NAME" "${IGNORED_THEME_FILES[*]}" >&2
 }
 
 # A folder of exactly the given name wins, so a hand-made "Walk Handmade Theme" or "Gruvbox" is reachable;
@@ -350,12 +355,12 @@ if [[ ${KARCHY_THEME_HEADLESS:-} == "1" || ${KARCHY_THEME_OFFLINE:-} == "1" ]]; 
 fi
 
 if [[ -z $THEME_NAME || $THEME_NAME == .* || $THEME_NAME == */* ]]; then
-  echo "Invalid theme name: $1"
+  say themeSet.invalidThemeName "$1"
   exit 1
 fi
 
 if [[ ! -d $KARCHY_THEMES_PATH/$THEME_NAME ]] && [[ ! -d $USER_THEMES_PATH/$THEME_NAME ]]; then
-  echo "Theme '$THEME_NAME' does not exist"
+  say themeSet.themeDoesNotExist "$THEME_NAME"
   exit 1
 fi
 

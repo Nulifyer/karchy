@@ -24,6 +24,8 @@ mkdir -p "$HOME"
 # The list and the staging functions, as karchy-theme-set has them.
 eval "$(sed -n '/^INSTALLED_THEME_DENIED=/p; /^IGNORED_THEME_FILES=/p' "$root/bin/karchy-theme-set")"
 eval "$(sed -n '/^is_denied_installed_file() {/,/^THEME_NAME=/p' "$root/bin/karchy-theme-set" | sed '$d')"
+# Its messages come from the catalog through its say().
+eval "$(sed -n '/^say() {/,/^}/p' "$root/bin/karchy-theme-set")"
 check "the list was read" "$(( ${#INSTALLED_THEME_DENIED[@]} > 0 ))" "1"
 check "the staging functions were read" "$(declare -F stage_installed_theme theme_came_from_a_repo report_ignored_theme_files | wc -l)" "3"
 

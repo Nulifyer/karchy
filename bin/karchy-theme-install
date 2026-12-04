@@ -12,6 +12,12 @@
 # reason it isn't (exit 1). git's progress and karchy-theme-set's report go to
 # stderr.
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 THEMES_DIR="$HOME/.config/karchy/themes"
 BATCH=false
 if [[ $1 == "--batch" ]]; then
@@ -63,15 +69,15 @@ clone_problem() {
   host=${host#*@}
   host=${host%%[/:]*}
   if grep -qiE "could not read (username|password)|terminal prompts disabled|authentication failed|permission denied \(publickey|repository not found|HTTP (401|403)" "$log"; then
-    echo "That repository is private or not there. Check the address."
+    say themeInstall.repositoryPrivateNotThere
   elif grep -qi "host key verification failed" "$log"; then
-    echo "This computer doesn't know $host's SSH key yet. Use the https address."
+    say themeInstall.computerDoesntKnowS "$host"
   elif grep -qiE "not found|does not appear to be a git repository|does not exist" "$log"; then
-    echo "There's no git repository at that address."
+    say themeInstall.theresNoGitRepository
   elif grep -qiE "could not resolve host|failed to connect|network is unreachable|timed out|operation too slow|connection refused" "$log"; then
-    echo "Couldn't reach $host. Check the address and the network."
+    say themeInstall.couldntReachCheckAddress "$host"
   else
-    echo "Couldn't download a theme from $url. Check the address and the network."
+    say themeInstall.couldntDownloadThemeFrom "$url"
   fi
 }
 
@@ -118,14 +124,14 @@ fetch_theme() {
   # Progress goes to the terminal; only the reason for a refusal is printed.
   elif ! git clone --progress -- "$url" "$new" >&2; then
     rm -rf "$new"
-    echo "Couldn't download a theme from $url. Check the address and the network."
+    say themeInstall.couldntDownloadThemeFrom "$url"
     return 1
   fi
   # A theme is its colours: colors.toml, or an older theme's alacritty.toml,
   # which karchy-theme-set reads them from.
   if [[ ! -f $new/colors.toml && ! -f $new/alacritty.toml ]]; then
     rm -rf "$new"
-    echo "That repository isn't a theme: it has no colors.toml."
+    say themeInstall.repositoryIsntThemeHas
     return 1
   fi
   rm -rf "${THEMES_DIR:?}/$THEME_NAME"
@@ -133,10 +139,10 @@ fetch_theme() {
 }
 
 if [[ -z $1 && $BATCH == true ]]; then
-  echo "Type the git address of the theme's repository."
+  say themeInstall.typeGitAddressThemes
   exit 1
 elif [[ -z $1 ]]; then
-  echo -e "\e[32mSee https://omarchy.org/themes/\n\e[0m"
+  printf '\e[32m%s\n\e[0m\n' "$(karchy-i18n themeInstall.seeHttpsOmarchyOrg)"
   # Esc closes the window (exit 130, the menu terminal's cancel); an empty or
   # refused address is asked again, keeping it, with the reason in the header.
   REPO_URL="" header=""
@@ -145,10 +151,10 @@ elif [[ -z $1 ]]; then
   while true; do
     REPO_URL=$(karchy-gum input --placeholder="$(karchy-i18n theme.repoPlaceholder)" --header="$header" --value "$REPO_URL") || exit 130
     if [[ -z $REPO_URL ]]; then
-      header="Type the git address of the theme's repository."
+      header=$(karchy-i18n themeInstall.typeGitAddressThemes)
       continue
     fi
-    echo "Downloading the theme…"
+    say themeInstall.downloadingTheme
     if fetch_theme "$REPO_URL" >"$reason"; then
       break
     fi

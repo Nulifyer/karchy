@@ -4,6 +4,12 @@
 # karchy:args=<path-to-picture>
 # karchy:examples=karchy theme bg set ~/Pictures/background.png
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 if [[ -z $1 ]]; then
   echo "Usage: karchy-theme-bg-set <path-to-picture>" >&2
   exit 1
@@ -13,16 +19,16 @@ BACKGROUND="$(realpath "$1")"
 CURRENT_BACKGROUND_LINK="$HOME/.local/state/karchy/current/background"
 
 if [[ ! -f $BACKGROUND ]]; then
-  echo "File does not exist: $BACKGROUND" >&2
+  say themeBg.fileDoesNotExist "$BACKGROUND" >&2
   exit 1
 fi
 
 # A background is a picture (D-299): the desktop draws stills only.
 if [[ ${BACKGROUND,,} =~ \.(mp4|m4v|mov|webm|mkv|avi)$ ]]; then
-  echo "A video can't be a background; choose a picture" >&2
+  say themeBg.videoCantBackgroundChoose >&2
   exit 1
 elif [[ ! ${BACKGROUND,,} =~ \.(jpe?g|png|webp|bmp|gif)$ ]]; then
-  echo "A background is a JPEG, PNG, WebP, BMP or GIF picture" >&2
+  say themeBg.backgroundJpegPngWebp >&2
   exit 1
 fi
 
