@@ -38,8 +38,8 @@ Button {
   fontFamily: Style.font.mono
   fontSize: Style.font.bodySmall
   foreground: Commons.Color.textSecondary
-  tooltipText: "Open ~/" + file + " in your editor"
-  accessibleName: "Open the config file ~/" + file
+  tooltipText: Commons.I18n.t("ui.openConfigFile").arg(file)
+  accessibleName: Commons.I18n.t("ui.openConfigFileName").arg(file)
 
   onClicked: {
     Quickshell.execDetached(["karchy-launch-config-editor", Quickshell.env("HOME") + "/" + file])

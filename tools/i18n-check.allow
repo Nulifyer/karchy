@@ -11,3 +11,6 @@ file:install/*.sh
 
 # The form of an SSH public key, as Settings › SSH & Git's field shows it.
 ssh-ed25519 AAAA... user@host
+
+# Latin, the clock's quote, said the same in every language.
+Memento Mori

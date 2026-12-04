@@ -27,7 +27,7 @@ BarIndicator {
     else if (firmware.length > 1) parts.push(firmware.length + " firmware updates")
     return parts.join("\n")
   }
-  inactiveTooltipText: "Up to date"
+  inactiveTooltipText: I18n.t("updates.upToDate")
 
   FileView {
     path: (Quickshell.env("XDG_STATE_HOME") || Quickshell.env("HOME") + "/.local/state") + "/karchy/updates.json"

@@ -15,8 +15,8 @@ BarIndicator {
   active: minimizedCount > 0
   activeText: Icons.glyph("window.minimized")
   inactiveText: Icons.glyph("window.minimized")
-  activeTooltipText: minimizedCount === 1 ? "1 minimized window" : minimizedCount + " minimized windows"
-  inactiveTooltipText: "No minimized windows"
+  activeTooltipText: I18n.tn("bar.minimizedWindows", minimizedCount).arg(I18n.formatNumber(minimizedCount))
+  inactiveTooltipText: I18n.t("bar.noMinimizedWindows")
 
   function refresh() {
     var count = 0

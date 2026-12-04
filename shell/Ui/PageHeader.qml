@@ -100,7 +100,7 @@ Item {
             visible: root.explanation !== ""
             focusable: true
             iconText: Icons.glyph("ui.explain")
-            tooltipText: root.explained ? "Hide the explanation" : "About " + root.title
+            tooltipText: root.explained ? Commons.I18n.t("ui.hideExplanation") : Commons.I18n.t("ui.aboutPage").arg(root.title)
             foreground: root.explained ? Commons.Color.focus : Commons.Color.textSecondary
             hoverColor: Commons.Color.foreground
             onClicked: root.explained = !root.explained

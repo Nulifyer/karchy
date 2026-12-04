@@ -10,18 +10,6 @@
 1	addons/project-picker/ProjectPicker.qml	Search projects or paths…
 1	addons/project-picker/ProjectPicker.qml	Searching…
 1	addons/project-picker/ProjectPicker.qml	VS Code
-1	shell/Ui/ConfigFileLink.qml	 in your editor
-1	shell/Ui/ConfigFileLink.qml	Open ~/
-1	shell/Ui/ExpanderRow.qml	Close
-1	shell/Ui/ExpanderRow.qml	Open
-1	shell/Ui/PageHeader.qml	About 
-1	shell/Ui/PageHeader.qml	Hide the explanation
-1	shell/Ui/SidebarSwitcher.qml	Open navigation
-1	shell/Ui/SidebarSwitcher.qml	Row
-1	shell/plugins/bar/indicators/Minimized.qml	 minimized windows
-1	shell/plugins/bar/indicators/Minimized.qml	1 minimized window
-1	shell/plugins/bar/indicators/Minimized.qml	No minimized windows
-1	shell/plugins/bar/indicators/Updates.qml	Up to date
 1	shell/plugins/containers/ContainerRow.qml	Mem
 1	shell/plugins/containers/ContainerRow.qml	Open 
 1	shell/plugins/containers/ContainerRow.qml	Start
@@ -232,7 +220,6 @@
 1	shell/plugins/files/Transfers.qml	Cancel
 1	shell/plugins/files/Transfers.qml	Dismiss
 1	shell/plugins/files/Window.qml	Files
-1	shell/plugins/panels/clock/Panel.qml	Memento Mori
 1	shell/plugins/quick-install/Window.qml	 apps
 1	shell/plugins/quick-install/Window.qml	 apps · 
 1	shell/plugins/quick-install/Window.qml	All results
@@ -630,12 +617,6 @@
 1	shell/plugins/settings/SecuritySection.qml	Sign out
 1	shell/plugins/settings/SecuritySection.qml	Startup
 1	shell/plugins/settings/SecuritySection.qml	Your password
-3	shell/plugins/settings/Settings.qml	Settings
-1	shell/plugins/settings/SettingsSearch.qml	 Closest:
-1	shell/plugins/settings/SettingsSearch.qml	Find a setting  (Ctrl+F)
-1	shell/plugins/settings/SettingsSearch.qml	No settings match “
-1	shell/plugins/settings/SettingsSearch.qml	Search apps and actions
-1	shell/plugins/settings/SettingsSearch.qml	The menu (Super+Space) with these words
 1	shell/plugins/settings/SoundSection.qml	A device or an app has gone silent
 1	shell/plugins/settings/SoundSection.qml	Allow volume above 100%
 1	shell/plugins/settings/SoundSection.qml	Balance
@@ -881,7 +862,3 @@
 1	shell/plugins/welcome/Window.qml	Try
 1	shell/plugins/welcome/Window.qml	Welcome
 1	shell/plugins/welcome/Window.qml	Welcome to karchy
-1	shell/shell.qml	Brightness 
-1	shell/shell.qml	Run 
-1	shell/shell.qml	Toggle the 
-1	shell/shell.qml	Volume 

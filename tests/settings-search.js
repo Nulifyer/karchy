@@ -11,7 +11,8 @@ assert.ok(entries.length > 80, "the index reads")
 
 // The pages, as the window lists them (Settings.qml allSections).
 const settingsQml = fs.readFileSync(dir + "Settings.qml", "utf8")
-const pages = [...settingsQml.matchAll(/\{ id: "([a-z]+)", label: "([^"]+)"/g)].map(m => ({ id: m[1], label: m[2] }))
+const pages = [...settingsQml.matchAll(/\{ id: "([a-z]+)", label: (?:"([^"]+)"|(?:Commons\.)?I18n\.t\("([^"]+)"\))/g)]
+  .map(m => ({ id: m[1], label: m[2] !== undefined ? m[2] : englishShell[m[3]] }))
 const sections = fs.readFileSync(root + "/bin/karchy-settings", "utf8").match(/^sections=\(([^)]*)\)/m)[1].split(" ")
 assert.deepStrictEqual(pages.map(p => p.id), sections)
 

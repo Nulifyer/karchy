@@ -47,7 +47,7 @@ BorderSurface {
   Keys.onSpacePressed: root.press()
   Accessible.role: root.canOpen ? Accessible.Button : Accessible.StaticText
   Accessible.name: root.name + (root.detail !== "" ? ", " + root.detail : "")
-  Accessible.description: !root.canOpen ? "" : root.open ? "Close" : "Open"
+  Accessible.description: !root.canOpen ? "" : root.open ? Commons.I18n.t("common.close") : Commons.I18n.t("common.open")
   Accessible.onPressAction: root.press()
 
   FocusRing { shown: root.activeFocus }

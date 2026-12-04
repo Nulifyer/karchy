@@ -165,7 +165,7 @@ Rectangle {
     y: root.barPadding
     focusable: true
     iconText: Icons.glyph("ui.menu")
-    tooltipText: "Open navigation"
+    tooltipText: Commons.I18n.t("ui.openNavigation")
     onClicked: pane.open()
     Keys.onDownPressed: pane.open()
     Keys.onTabPressed: function(event) { event.accepted = false; root.tabbed(event) }
@@ -290,7 +290,7 @@ Rectangle {
       }
 
       // A sidebar row's height, so the pane's rows are the sidebar's.
-      Button { id: rowProbe; visible: false; leftAlign: true; iconText: Icons.glyph("ui.menu"); text: "Row" }
+      Button { id: rowProbe; visible: false; leftAlign: true; iconText: Icons.glyph("ui.menu"); text: "Row" } // i18n: ignore (never shown)
 
       // The window's name, as at the top of the sidebar.
       Text {

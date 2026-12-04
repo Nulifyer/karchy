@@ -963,7 +963,7 @@ ShellRoot {
 
       appid: "karchy"
       name: modelData.name
-      description: modelData.kind === "audio" || modelData.kind === "brightness" ? (modelData.kind === "audio" ? "Volume " : "Brightness ") + modelData.target : (modelData.kind === "ipc" ? "Run " + modelData.target : "Toggle the " + modelData.target + " " + modelData.kind)
+      description: modelData.kind === "audio" || modelData.kind === "brightness" ? (modelData.kind === "audio" ? Commons.I18n.t("shortcuts.volume") : Commons.I18n.t("shortcuts.brightness")).arg(modelData.target) : (modelData.kind === "ipc" ? Commons.I18n.t("shortcuts.run").arg(modelData.target) : Commons.I18n.t("shortcuts.toggle").arg(modelData.target).arg(modelData.kind))
       onPressed: shell.runShortcut(modelData)
     }
   }

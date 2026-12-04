@@ -101,31 +101,31 @@ Item {
   // order the same in bin/karchy-settings, the menu's search rows and the
   // docs.
   readonly property var allSections: [
-    { id: "network", label: "Network", iconName: "net.network", group: 1 },
+    { id: "network", label: Commons.I18n.t("settings.network"), iconName: "net.network", group: 1 },
     // Only with a Bluetooth adapter, as the bar's panel and Reload › Bluetooth.
-    { id: "bluetooth", label: "Bluetooth", iconName: "bluetooth", group: 1, visible: BluetoothControl.available },
+    { id: "bluetooth", label: Commons.I18n.t("settings.bluetooth"), iconName: "bluetooth", group: 1, visible: BluetoothControl.available },
     // Only where printing is installed (Quick install's Printers & scanners).
-    { id: "printers", label: "Printers", iconName: "printer", group: 1, visible: root.printing },
-    { id: "displays", label: "Displays", iconName: "display", group: 1 },
-    { id: "sound", label: "Sound", iconName: "audio.speaker", group: 1 },
-    { id: "input", label: "Input", iconName: "input.keyboard", group: 1 },
-    { id: "keybindings", label: "Keybindings", iconName: "config.keybindings", group: 1 },
-    { id: "appearance", label: "Appearance", iconName: "menu.appearance", group: 2 },
-    { id: "fonts", label: "Fonts", iconName: "look.font", group: 2 },
-    { id: "notifications", label: "Notifications", iconName: "notify.bell", group: 2 },
-    { id: "apps", label: "Default apps", iconName: "menu.apps", group: 2 },
-    { id: "startup", label: "Startup apps", iconName: "app.launch", group: 2 },
-    { id: "power", label: "Power", iconName: "system.power", group: 3 },
-    { id: "storage", label: "Storage", iconName: "disk", group: 3 },
-    { id: "datetime", label: "Date & time", iconName: "time", group: 3 },
+    { id: "printers", label: Commons.I18n.t("settings.printers"), iconName: "printer", group: 1, visible: root.printing },
+    { id: "displays", label: Commons.I18n.t("settings.displays"), iconName: "display", group: 1 },
+    { id: "sound", label: Commons.I18n.t("settings.sound"), iconName: "audio.speaker", group: 1 },
+    { id: "input", label: Commons.I18n.t("settings.input"), iconName: "input.keyboard", group: 1 },
+    { id: "keybindings", label: Commons.I18n.t("settings.keybindings"), iconName: "config.keybindings", group: 1 },
+    { id: "appearance", label: Commons.I18n.t("settings.appearance"), iconName: "menu.appearance", group: 2 },
+    { id: "fonts", label: Commons.I18n.t("settings.fonts"), iconName: "look.font", group: 2 },
+    { id: "notifications", label: Commons.I18n.t("settings.notifications"), iconName: "notify.bell", group: 2 },
+    { id: "apps", label: Commons.I18n.t("settings.apps"), iconName: "menu.apps", group: 2 },
+    { id: "startup", label: Commons.I18n.t("settings.startup"), iconName: "app.launch", group: 2 },
+    { id: "power", label: Commons.I18n.t("settings.power"), iconName: "system.power", group: 3 },
+    { id: "storage", label: Commons.I18n.t("settings.storage"), iconName: "disk", group: 3 },
+    { id: "datetime", label: Commons.I18n.t("settings.datetime"), iconName: "time", group: 3 },
     // Windows' two pages of Time & language (D-345).
-    { id: "language", label: "Language & region", iconName: "language", group: 3 },
+    { id: "language", label: Commons.I18n.t("settings.language"), iconName: "language", group: 3 },
     // Where Windows has it: after Time & language, before the accounts.
-    { id: "accessibility", label: "Accessibility", iconName: "accessibility", group: 3 },
-    { id: "users", label: "Users", iconName: "account.user", group: 4 },
-    { id: "security", label: "Security", iconName: "security", group: 4 },
-    { id: "ssh", label: "SSH & Git", iconName: "security.ssh", group: 4 },
-    { id: "about", label: "About", iconName: "info", group: 5 }
+    { id: "accessibility", label: Commons.I18n.t("settings.accessibility"), iconName: "accessibility", group: 3 },
+    { id: "users", label: Commons.I18n.t("settings.users"), iconName: "account.user", group: 4 },
+    { id: "security", label: Commons.I18n.t("settings.security"), iconName: "security", group: 4 },
+    { id: "ssh", label: Commons.I18n.t("settings.ssh"), iconName: "security.ssh", group: 4 },
+    { id: "about", label: Commons.I18n.t("settings.about"), iconName: "info", group: 5 }
   ]
   readonly property var sections: allSections.filter(function(entry) { return entry.visible !== false })
   function hasSection(id) { return root.sections.some(function(entry) { return entry.id === id }) }
@@ -593,7 +593,7 @@ Item {
   // and the bar show it. The shell brings the window to the front by this
   // title when it is asked for while open (shell.qml, summon), and Hyprland's
   // rules match it, both together with the shell's class.
-  readonly property string windowTitle: "Settings"
+  readonly property string windowTitle: "Settings" // i18n: ignore (Hyprland's rules match it)
 
   FloatingWindow {
     id: window
@@ -670,7 +670,7 @@ Item {
 
           // The window's name, quieter than the page title beside it.
           Text {
-            text: "Settings"
+            text: Commons.I18n.t("settings.title")
             color: Commons.Color.textSecondary
             font.family: Style.font.family
             font.pixelSize: Style.font.title
@@ -781,7 +781,7 @@ Item {
         id: switcher
         visible: root.narrow
         Layout.fillWidth: true
-        title: "Settings"
+        title: Commons.I18n.t("settings.title")
         value: root.section
         options: root.sections.map(function(entry, i) {
           return {

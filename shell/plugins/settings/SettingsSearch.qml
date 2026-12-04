@@ -42,8 +42,8 @@ ColumnLayout {
     id: field
     objectName: "search"
     Layout.fillWidth: true
-    placeholderText: "Find a setting  (Ctrl+F)"
-    Accessible.name: "Find a setting"
+    placeholderText: Commons.I18n.t("settings.findPlaceholder")
+    Accessible.name: Commons.I18n.t("settings.find")
     text: root.settings ? root.settings.query : ""
     onTextChanged: if (root.settings && root.settings.query !== text) root.settings.query = text
     Keys.onDownPressed: if (list.count > 0) { list.currentIndex = 0; list.forceActiveFocus(Qt.TabFocusReason) }
@@ -65,7 +65,7 @@ ColumnLayout {
     Layout.fillWidth: true
     textFormat: Text.PlainText
     wrapMode: Text.Wrap
-    text: "No settings match “" + root.settings.query.trim() + "”." + (root.rows.length > 0 ? " Closest:" : "")
+    text: (root.rows.length > 0 ? Commons.I18n.t("settings.noMatchClosest") : Commons.I18n.t("settings.noMatch")).arg(root.settings.query.trim())
     color: Commons.Color.textSecondary
     font.family: Style.font.family
     font.pixelSize: Style.font.bodySmall
@@ -187,8 +187,8 @@ ColumnLayout {
     visible: root.searching && root.settings.results.length === 0
     focusable: true
     bordered: true
-    text: "Search apps and actions"
-    tooltipText: "The menu (Super+Space) with these words"
+    text: Commons.I18n.t("settings.searchMenu")
+    tooltipText: Commons.I18n.t("settings.searchMenuTip")
     onClicked: root.settings.searchMenu()
   }
 
