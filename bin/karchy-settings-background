@@ -20,22 +20,20 @@ serials) are told apart by their port: "<description> (DP-1)". A display
 without a picture of its own shows the background every display shows: the
 theme's, through ~/.local/state/karchy/current/background.
 
+A background is a picture: the desktop draws stills only, and a video is
+refused.
+
   status                  JSON: mode, album, every, shuffle, the pictures of
                           the displays that have one, and the background all
                           displays show
   mode <picture|slideshow>
-                          a slideshow shows pictures: a video background
-                          gives way to the album's first picture (or the
-                          theme's, for an album without one), as the
-                          background for every display, and the displays
-                          keep their own pictures for afterwards
   picture all <file>      every display's background: karchy-theme-bg-set,
                           which also drops the displays' own pictures and
                           ends a slideshow, as any background set for every
                           display does
   picture <display> <file>
-                          one display's picture: a still, by its monitor key
-                          or connector name (DP-1)
+                          one display's picture, by its monitor key or
+                          connector name (DP-1)
   forget <display>        the display shows every display's background again
   album <theme|folder>    the slideshow's pictures: the theme's backgrounds
                           (with the ones added to it), or a folder's
@@ -63,6 +61,7 @@ LINK = STATE / "current/background"
 EVERY = (60, 600, 1800, 3600, 21600, 86400)
 DEFAULT_EVERY = 1800
 STILLS = (".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif")
+VIDEOS = (".mp4", ".m4v", ".mov", ".webm", ".mkv", ".avi")
 
 
 def read():
@@ -122,55 +121,6 @@ def is_still(path):
     return Path(path).suffix.lower() in STILLS
 
 
-def album_pictures(whole):
-    """The slideshow's pictures, as the shell reads its album: a folder's, or
-    the theme's backgrounds with the ones added for it."""
-    if isinstance(whole.get("album"), str) and whole["album"].startswith("/"):
-        folders = [Path(whole["album"])]
-    else:
-        try:
-            theme = (STATE / "current/theme.name").read_text(encoding="utf-8").strip()
-        except OSError:
-            theme = ""
-        folders = [STATE / "current/theme/backgrounds"]
-        if theme:
-            folders.append(CONFIG_HOME / "karchy/backgrounds" / theme)
-    found = []
-    for folder in folders:
-        try:
-            found += [str(f) for f in folder.iterdir() if f.is_file() and is_still(f)]
-        except OSError:
-            pass
-    return sorted(set(found))
-
-
-def slideshow():
-    """The slideshow on. The shell draws pictures; a video is drawn for every
-    display, so a video background gives way to the album's first picture."""
-    whole = read()
-    try:
-        shown = str(LINK.resolve(strict=True))
-    except OSError:
-        shown = ""
-    still = ""
-    if shown and not is_still(shown):
-        # An album folder without pictures: the theme's stand in.
-        pictures = album_pictures(whole) or album_pictures({})
-        if not pictures:
-            sys.exit("No pictures for a slideshow: the album and the theme's backgrounds have none.")
-        still = pictures[0]
-    whole["mode"] = "slideshow"
-    write(whole)
-    if still:
-        # As karchy-theme-bg-set sets it, without ending the slideshow or
-        # dropping the displays' own pictures.
-        tmp = LINK.with_name(".background.new")
-        tmp.unlink(missing_ok=True)
-        tmp.symlink_to(still)
-        os.replace(tmp, LINK)
-        subprocess.run(["karchy-shell", "-q", "background", "set", still], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-
-
 def monitor_keys(listed):
     """{connector: key} as every part of karchy keys a monitor: its
     description, with the port after it where another monitor describes
@@ -222,6 +172,10 @@ def picture(display, file):
     if not path.is_file():
         sys.exit(f"File does not exist: {file}")
     path = path.resolve()
+    if path.suffix.lower() in VIDEOS:
+        sys.exit("A video can't be a background; choose a picture")
+    if not is_still(path):
+        sys.exit("A background is a JPEG, PNG, WebP, BMP or GIF picture")
     whole = read()
     whole["mode"] = "picture"
     if display == "all":
@@ -229,8 +183,6 @@ def picture(display, file):
         if done.returncode != 0:
             sys.exit(done.returncode)
     else:
-        if not is_still(path):
-            sys.exit("A display's own background is a picture; a video is set for every display")
         key = resolve(display)
         displays = whole.get("displays") if isinstance(whole.get("displays"), dict) else {}
         displays[key] = str(path)
@@ -267,12 +219,9 @@ def main(argv):
         lock()
     if len(argv) == 2 and argv[1] == "status":
         status()
-    elif len(argv) == 3 and argv[1] == "mode" and argv[2] == "slideshow":
-        slideshow()
-        status()
-    elif len(argv) == 3 and argv[1] == "mode" and argv[2] == "picture":
+    elif len(argv) == 3 and argv[1] == "mode" and argv[2] in ("picture", "slideshow"):
         whole = read()
-        whole["mode"] = "picture"
+        whole["mode"] = argv[2]
         write(whole)
         status()
     elif len(argv) == 4 and argv[1] == "picture":

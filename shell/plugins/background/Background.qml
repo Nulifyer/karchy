@@ -49,16 +49,11 @@ Item {
   property string pendingShellRaw: ""
   property real revealProgress: 1
   readonly property bool ready: {
-    if (isVideo(displayedBackground)) return true
     if (backgrounds.instances.length === 0) return false
     for (var panel of backgrounds.instances) {
       if (!panel.backgroundReady) return false
     }
     return true
-  }
-
-  function isVideo(path) {
-    return Util.isVideoPath(path)
   }
 
   // ------------------------------------------- per display and slideshow
@@ -371,19 +366,11 @@ Item {
     failedBackground = ""
     revealStartedVersion = -1
 
-    // OWE draws a video background and fades the last still into it. That
-    // still stays on screen until OWE has the first frame and suspends this
-    // layer, so the desktop does not show an empty background meanwhile. A
-    // running reveal finishes on its incoming still, which OWE fades from.
-    if (!instant && !root.suspended && displayedBackground && isVideo(path) && !isVideo(displayedBackground)) return
-
     revealAnimation.stop()
     finishingTransition = false
 
-    // Video frames are not fed through the image-only reveal stack. Switching
-    // instantly also avoids decoding two full videos during a transition.
     // With every display showing a picture of its own, nothing would draw it.
-    if (instant || !displayedBackground || isVideo(path) || isVideo(displayedBackground) || !anyFollows()) {
+    if (instant || !displayedBackground || !anyFollows()) {
       oldBackground = ""
       incomingBackground = ""
       preparedBackground = ""
@@ -438,15 +425,15 @@ Item {
 
   function prepareBackground(path) {
     path = String(path || "").trim()
-    // Only a still that is not already on screen is worth decoding ahead.
-    if (!path || isVideo(path) || path === lastTransitionPath || path === displayedBackground) return
+    // Only a picture that is not already on screen is worth decoding ahead.
+    if (!path || path === lastTransitionPath || path === displayedBackground) return
     requestNativeSize(path)
     preparedBackground = path
     preparedBackgroundTimer.restart()
   }
 
   function requestNativeSize(path) {
-    if (!path || isVideo(path) || nativeSizes[path] !== undefined || sizeQueue.indexOf(path) !== -1) return
+    if (!path || nativeSizes[path] !== undefined || sizeQueue.indexOf(path) !== -1) return
     sizeQueue = sizeQueue.concat([path])
     probeNextSize()
   }
@@ -590,10 +577,7 @@ Item {
     easing.type: Easing.OutCubic
     onFinished: {
       if (root.incomingBackground) {
-        // After a video was chosen during the reveal, the incoming still
-        // stays until OWE takes the background.
-        root.displayedBackground = root.currentBackground && !root.isVideo(root.currentBackground)
-          ? root.currentBackground : root.incomingBackground
+        root.displayedBackground = root.currentBackground || root.incomingBackground
         root.finishingTransition = true
         // No display draws it any more (each shows its own): nothing will
         // report the new one drawn, so the reveal ends here.
@@ -633,7 +617,7 @@ Item {
       // Keep render updates enabled. The background layer has been observed to
       // lose its committed buffer while parked with updatesEnabled=false,
       // leaving a black desktop until karchy-shell is restarted. A still
-      // wallpaper costs nothing to keep enabled. OWE manages video layers.
+      // wallpaper costs nothing to keep enabled.
       updatesEnabled: true
 
       property bool maskReady: false
@@ -686,9 +670,9 @@ Item {
         ownDisplayed = from
         root.requestNativeSize(to)
         root.requestNativeSize(from)
-        // Straight there with nothing to reveal from, for a video, and while
-        // a video background has this layer put away.
-        if (!from || !to || root.isVideo(to) || root.isVideo(from) || root.suspended || root.brokenPictures[from]) {
+        // Straight there with nothing to reveal from, and while the layer
+        // is put away.
+        if (!from || !to || root.suspended || root.brokenPictures[from]) {
           ownIncoming = ""
           ownOld = ""
           ownProgress = 1
@@ -781,8 +765,6 @@ Item {
       WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
       exclusionMode: ExclusionMode.Ignore
 
-      // OWE owns video backgrounds. This layer draws stills, and stays empty
-      // behind a video so OWE's own layer shows through.
       BackgroundMedia {
         id: base
         anchors.fill: parent

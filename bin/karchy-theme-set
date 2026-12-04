@@ -80,8 +80,9 @@ shell_ipc() {
   timeout 2 karchy-shell "$@" >/dev/null 2>&1
 }
 
-is_video_path() {
-  [[ ${1,,} =~ \.(mp4|m4v|mov|webm|mkv|avi)$ ]]
+# A background is a picture (D-299).
+is_still_path() {
+  [[ ${1,,} =~ \.(jpe?g|png|webp|bmp|gif)$ ]]
 }
 
 snapshot_background_path() {
@@ -90,7 +91,7 @@ snapshot_background_path() {
   local snapshot extension
 
   [[ -f $background ]] || return
-  is_video_path "$background" && return
+  is_still_path "$background" || return
 
   mkdir -p "$BACKGROUND_TRANSITION_CACHE"
   extension=${background##*.}
@@ -123,14 +124,6 @@ remember_current_theme_background() {
   printf '%s\n' "$current_background" >"$state_file"
 }
 
-background_transition_uses_snapshots() {
-  local next_background="$1"
-  local current_background
-
-  current_background=$(readlink -f "$CURRENT_BACKGROUND_LINK" 2>/dev/null || true)
-  ! is_video_path "$current_background" && ! is_video_path "$next_background"
-}
-
 choose_theme_background() {
   local theme_path="${1:-$CURRENT_THEME_PATH}"
   local current_theme_backgrounds="$CURRENT_THEME_PATH/backgrounds"
@@ -140,25 +133,11 @@ choose_theme_background() {
   CHOSEN_THEME_BACKGROUND=""
   mapfile -d '' -t backgrounds < <(
     find -L "$HOME/.config/karchy/backgrounds/$THEME_NAME/" "$theme_path/backgrounds/" -maxdepth 1 -type f \
-      \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.webp' \
-         -o -iname '*.mp4' -o -iname '*.m4v' -o -iname '*.mov' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.avi' \) \
+      \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.gif' -o -iname '*.bmp' -o -iname '*.webp' \) \
       -print0 2>/dev/null | sort -z
   )
 
   (( ${#backgrounds[@]} > 0 )) || return 1
-
-  # A slideshow shows pictures (D-299): while one is on, the theme brings one
-  # of its pictures rather than a video, where it has one.
-  local slideshow_on=false stills=() background
-  if [[ $(jq -r '.mode // empty' "${XDG_CONFIG_HOME:-$HOME/.config}/karchy/background.json" 2>/dev/null) == slideshow ]]; then
-    for background in "${backgrounds[@]}"; do
-      is_video_path "$background" || stills+=("$background")
-    done
-    if (( ${#stills[@]} > 0 )); then
-      slideshow_on=true
-      backgrounds=("${stills[@]}")
-    fi
-  fi
 
   if [[ $PREVIOUS_THEME_NAME == "$THEME_NAME" ]]; then
     current_background=$(readlink "$CURRENT_BACKGROUND_LINK" 2>/dev/null || true)
@@ -188,7 +167,8 @@ choose_theme_background() {
   if [[ $theme_path != "$CURRENT_THEME_PATH" && ${remembered_background%/*} == "$current_theme_backgrounds" ]]; then
     remembered_background="$theme_path/backgrounds/${remembered_background##*/}"
   fi
-  if [[ -f $remembered_background ]] && ! { [[ $slideshow_on == true ]] && is_video_path "$remembered_background"; }; then
+  # Only a picture: a video remembered from before isn't a background (D-299).
+  if [[ -f $remembered_background ]] && is_still_path "$remembered_background"; then
     CHOSEN_THEME_BACKGROUND="$remembered_background"
     return
   fi
@@ -226,20 +206,13 @@ set_theme_background() {
   new_background="$CHOSEN_THEME_BACKGROUND"
   new_background_snapshot=""
   # A theme brings its background to every display, as a Windows theme does
-  # (D-299): the displays' own pictures go. A slideshow stays a slideshow,
-  # unless the theme has videos only: a video is for every display.
-  if is_video_path "$new_background"; then
-    karchy-settings-background clear-displays --picture 2>/dev/null || true
-  else
-    karchy-settings-background clear-displays 2>/dev/null || true
-  fi
+  # (D-299): the displays' own pictures go. A slideshow stays a slideshow.
+  karchy-settings-background clear-displays 2>/dev/null || true
   if [[ -n $PREPARED_BACKGROUND_SNAPSHOT && $PREPARED_BACKGROUND == "$new_background" ]]; then
     new_background_snapshot="$PREPARED_BACKGROUND_SNAPSHOT"
   else
     [[ -z $PREPARED_BACKGROUND_SNAPSHOT ]] || rm -f "$PREPARED_BACKGROUND_SNAPSHOT"
-    if [[ $BACKGROUND_TRANSITION_SNAPSHOTS == "true" ]]; then
-      new_background_snapshot=$(snapshot_background_path "$new_background" "next")
-    fi
+    new_background_snapshot=$(snapshot_background_path "$new_background" "next")
   fi
 
   if [[ -f $OLD_BACKGROUND_SNAPSHOT && -f $new_background_snapshot ]]; then
@@ -421,24 +394,18 @@ STAGED_THEME_BACKGROUND=""
 OLD_BACKGROUND_SNAPSHOT=""
 PREPARED_BACKGROUND=""
 PREPARED_BACKGROUND_SNAPSHOT=""
-BACKGROUND_TRANSITION_SNAPSHOTS=true
 if [[ $THEME_HEADLESS != "1" && $KARCHY_THEME_SKIP_BACKGROUND != "1" ]]; then
-  # Resolve the staged choice while the old theme still exists. Video changes
-  # switch directly to the durable path in QML, so neither side needs a copy.
+  # Resolve the staged choice while the old theme still exists.
   if choose_staged_theme_background; then
-    if background_transition_uses_snapshots "$CHOSEN_THEME_BACKGROUND"; then
-      OLD_BACKGROUND_SNAPSHOT=$(snapshot_current_background)
+    OLD_BACKGROUND_SNAPSHOT=$(snapshot_current_background)
 
-      # Hand the shell the next background now, so it decodes while the
-      # templates render and the theme swaps in. The staged file is the same
-      # inode the swap moves into place, so its snapshot is the final image.
-      PREPARED_BACKGROUND="$CHOSEN_THEME_BACKGROUND"
-      PREPARED_BACKGROUND_SNAPSHOT=$(snapshot_background_path "$STAGED_THEME_BACKGROUND" "next")
-      if [[ -n $PREPARED_BACKGROUND_SNAPSHOT ]]; then
-        shell_ipc background prepare "$PREPARED_BACKGROUND_SNAPSHOT" 9>&- &
-      fi
-    else
-      BACKGROUND_TRANSITION_SNAPSHOTS=false
+    # Hand the shell the next background now, so it decodes while the
+    # templates render and the theme swaps in. The staged file is the same
+    # inode the swap moves into place, so its snapshot is the final image.
+    PREPARED_BACKGROUND="$CHOSEN_THEME_BACKGROUND"
+    PREPARED_BACKGROUND_SNAPSHOT=$(snapshot_background_path "$STAGED_THEME_BACKGROUND" "next")
+    if [[ -n $PREPARED_BACKGROUND_SNAPSHOT ]]; then
+      shell_ipc background prepare "$PREPARED_BACKGROUND_SNAPSHOT" 9>&- &
     fi
   fi
 fi

@@ -351,7 +351,8 @@ function appActions(e, paths, folder, has) {
   var single = paths.length === 1
   if (e.isDir && has("code")) out.push({ label: "Open in VS Code", icon: "files.code", argv: ["code"].concat(paths) })
   if (e.isDir && single && has("disktree")) out.push({ label: "Open in Disktree", icon: "files.drives", argv: ["disktree", paths[0]] })
-  if (e.kind === "image" && single) out.push({ label: "Set as background", icon: "files.image", argv: ["karchy-file-action", "wallpaper", paths[0]] })
+  // A background is a picture the desktop draws (karchy-theme-bg-set's).
+  if (e.kind === "image" && single && /\.(jpe?g|png|webp|bmp|gif)$/i.test(String(paths[0]))) out.push({ label: "Set as background", icon: "files.image", argv: ["karchy-file-action", "wallpaper", paths[0]] })
   if (has("localsend")) out.push({ label: "Send with LocalSend", icon: "files.send", argv: ["localsend", "--headless", "send"].concat(paths) })
   return out
 }

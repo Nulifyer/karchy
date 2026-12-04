@@ -54,8 +54,7 @@ function monitorKeys(monitors) {
   return keys
 }
 
-// The pictures a slideshow can show: stills only (a video is a background
-// for every display), each once, in order.
+// The pictures a slideshow can show, each once, in order.
 function album(lines) {
   var seen = {}, out = []
   var list = String(lines || "").split("\n")

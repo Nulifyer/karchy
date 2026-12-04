@@ -10,9 +10,11 @@
 # "Set as background" makes it (karchy-file-action wallpaper), so nothing is
 # printed for the caller to set.
 #
-# --display <monitor> picks one display's own picture (D-299), a still, and
-# sets it itself, through karchy-settings-background, from the picker or
-# Browse…. Why one is refused goes to stderr and the exit status.
+# Backgrounds are pictures (D-299): the picker offers no videos.
+#
+# --display <monitor> picks one display's own picture (D-299) and sets it
+# itself, through karchy-settings-background, from the picker or Browse….
+# Why one is refused goes to stderr and the exit status.
 
 display=""
 if [[ ${1:-} == "--display" ]]; then
@@ -27,12 +29,9 @@ if [[ -n $display ]]; then
   current_background=$(karchy-settings-background status 2>/dev/null | jq -r --arg d "$display" '.displays[$d] // .background // empty')
 fi
 
-stills=()
-[[ -n $display ]] && stills=(--stills)
-
 chosen=$(karchy-menu-images \
   --browse \
-  "${stills[@]}" \
+  --stills \
   --selected "$current_background" \
   "$HOME/.local/state/karchy/current/theme/backgrounds" \
   "$HOME/.config/karchy/backgrounds/$theme_name")

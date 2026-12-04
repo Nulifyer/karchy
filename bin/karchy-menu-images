@@ -6,7 +6,8 @@
 # --browse adds "Browse…" to the picker, for a picture from anywhere: pressed,
 # it closes the picker and this exits 4, for the caller to open a file chooser.
 #
-# --stills offers pictures only, no videos (a display's own background).
+# --stills offers pictures only, no videos (backgrounds; a theme's preview may
+# be a video).
 #
 # --order names a file listing image names without their extension, one per
 # line: those come first, in that order, and the rest follow by name.
