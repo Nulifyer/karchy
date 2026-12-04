@@ -411,6 +411,41 @@ if lua_bin:
     eq(strip(predicted), strip(rows), "predict() agrees with karchy/hypr/keys.lua")
     eq(predicted_stale, stale)
 
+    # The monitor actions moved from Super+Shift+Ctrl to Super+Shift and the
+    # arrows (D-311): the migration points saved changes at the new keys, so
+    # a moved action is only where it was moved to, one taken off its keys
+    # stays off, and freeing the old keys for another action is dropped.
+    with tempfile.TemporaryDirectory() as tmp:
+        home = Path(tmp) / "home"
+        (home / ".config/karchy").mkdir(parents=True)
+        (Path(tmp) / "bin").mkdir()
+        (Path(tmp) / "bin/karchy-settings-keybindings").symlink_to(REPO / "bin/karchy-settings-keybindings")
+        saved = home / ".config/karchy/keybindings.json"
+        saved.write_text(json.dumps({"version": 1, "rules": [
+            {"unbind": "SUPER + SHIFT + CTRL + LEFT", "action": "Move window to left monitor"},
+            {"bind": "SUPER + ALT + LEFT", "action": "Move window to left monitor", "replaces": "SUPER + SHIFT + CTRL + LEFT"},
+            {"unbind": "SUPER + CTRL + SHIFT + Up", "action": "Move window to up monitor"},
+            {"unbind": "SUPER + SHIFT + CTRL + RIGHT", "action": "Move window to right monitor", "takenBy": "Mine", "takenKeys": "SUPER + SHIFT + CTRL + RIGHT"},
+            {"bind": "SUPER + SHIFT + CTRL + RIGHT", "description": "Mine", "command": "true"},
+        ]}))
+        env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+        env.update(HOME=str(home), PATH=f"{tmp}/bin:{os.environ['PATH']}")
+        migration = REPO / "migrations/user/1796352880-monitor-keys-moved.sh"
+        for _ in range(2):
+            out = subprocess.run(["bash", str(migration)], env=env, capture_output=True, text=True)
+            eq(out.returncode, 0, out.stderr)
+        migrated, error = kb.read_rules(saved)
+        eq(error, "")
+        eq((home / ".local/state/karchy/hypr/keybindings.lua").read_text(), kb.generate_lua(migrated), "the generated Lua follows")
+    trace, live = run_layers(migrated, "")
+    rows, stale = kb.resolve(trace["events"], KEYMAP)
+    eq(stale, [], "every migrated rule applies")
+    eq(sorted(k for k, a in live if a == "Move window to left monitor"), ["super+alt+left"], "a moved action is only on its new keys")
+    eq([k for k, a in live if a == "Move window to up monitor"], [], "one taken off its keys stays off")
+    eq(sorted(a for k, a in live if k == "super+shift+left"), ["Swap window to the left"], "and the swap on the same key stays")
+    eq(sorted(a for k, a in live if k == "super+shift+right"), ["Move window to right monitor", "Swap window to the right"], "keys freed for another action leave the default where it now is")
+    eq(sorted(a for k, a in live if k == "super+ctrl+shift+right"), ["Mine"])
+
     # a generated file that doesn't load costs the changes, not the defaults
     trace, live = run_layers([], "", break_settings=True)
     eq(len(trace["errors"]), 1)

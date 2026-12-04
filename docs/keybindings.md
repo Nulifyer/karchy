@@ -11,7 +11,7 @@ This is the complete default set. Anything not listed is unbound. New default bi
 | Super+Up | Maximize, on every workspace (as in Windows). On a floating workspace a window on a half goes to its top quarter, and one on a bottom quarter back to the half (D-277) | [New] |
 | Super+Down | Restore a maximized window, otherwise minimize it, on every workspace (as in Windows; D-310). On a floating workspace a window on a half goes to its bottom quarter, one on a top quarter back to the half, and a window dragged off a half gets its earlier size back | [New] |
 | Super+Left / Super+Right | On a tiling workspace: focus window left/right. On a floating workspace: put the window on the left/right half of its monitor (as in Windows, D-165); from a quarter, the quarter beside it. The arrow the other way brings a half back to where it was; the same arrow again sends it on to the next monitor that way. Each key carries the two actions, "Focus on left window" and "Snap window to the left half" | [O] + [New] |
-| Super+Shift+Arrows | Swap window with the one that way, also on the next monitor. On a tiling workspace with no window that way: move the window to the monitor that way (D-278) | [O] + [New] |
+| Super+Shift+Arrows | On a tiling workspace: swap the window with the one that way, also on the next monitor; with no window that way, move it to the monitor that way (D-278). On a floating workspace: move the window to the monitor that way (as in Windows), where a half or quarter is the same half or quarter and a maximized window stays maximized (D-311). Each key carries the two actions, "Swap window to the left" and "Move window to left monitor" | [O] + [New] |
 | Super+T | Toggle floating for one window; it floats where it last floated, at the size it had | [O] |
 | Super+F | Fullscreen | [O] |
 | Super+M | Minimize all windows on the workspace (as in Windows) | [New] |
@@ -32,7 +32,6 @@ This is the complete default set. Anything not listed is unbound. New default bi
 | Super+Ctrl+Right / Super+Ctrl+Left | Next / previous workspace, as on Windows (D-316) | [New] (Omarchy: Super+Tab / Super+Shift+Tab) |
 | Super+Scroll | Next / previous workspace | [O] |
 | Super+` | Drop-down terminal | [O] |
-| Super+Shift+Ctrl+Arrows | Move window to monitor | [O] |
 | Ctrl+Alt+Tab | Focus next monitor | [O] |
 
 In the overview the keys are its own, not Hyprland bindings, and the mouse works as in Task View: a click on a window or a workspace goes there, a window dragged onto a workspace moves there, × or a middle click closes a window.

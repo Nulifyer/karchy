@@ -36,7 +36,7 @@ hl = setmetatable({
 dofile(repo .. "/default/hypr/bootstrap.lua")
 require("default.hypr.helpers")
 local keybindings = require("karchy.hypr.keys")
-o.workspaces = { focus = function() return function() end end, move_window = function() return function() end end, move_window_to_monitor = function() return function() end end }
+o.workspaces = { focus = function() return function() end end, move_window = function() return function() end end }
 require("default.hypr.bindings.media")
 require("default.hypr.bindings.clipboard")
 require("karchy.hypr.bindings")

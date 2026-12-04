@@ -571,17 +571,6 @@ function M.move_to_monitor(direction)
   end, "o.workspaces.move_to_monitor(" .. literal(direction) .. ")")
 end
 
--- Move the focused window onto the workspace the monitor in that direction
--- shows, and follow it there.
-function M.move_window_to_monitor(direction)
-  return action(function()
-    local target = hl.get_monitor(direction)
-    if target then
-      hl.dispatch(hl.dsp.window.move({ monitor = target.name }))
-    end
-  end, "o.workspaces.move_window_to_monitor(" .. literal(direction) .. ")")
-end
-
 -- Renumber every workspace of one block into another, each keeping its slot.
 local function move_block(from, to)
   local ids = {}

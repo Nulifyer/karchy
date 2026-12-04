@@ -322,20 +322,25 @@ function o.on_tiling_workspace(dispatcher, expression)
   return action
 end
 
--- Super+Shift and an arrow swap the window with the one that way. On a
--- tiling workspace, with no window that way, the window goes on to the
--- monitor that way instead, as the focus does (D-278). Hyprland's swap
--- already reaches a window on the next monitor; it answers "not_found" when
--- there is none to swap with.
+-- Super+Shift and an arrow on a tiling workspace swap the window with the
+-- one that way; with no window that way, the window goes on to the monitor
+-- that way instead, as the focus does (D-278). Hyprland's swap already
+-- reaches a window on the next monitor; it answers "not_found" when there is
+-- none to swap with. On a floating workspace the keys move the window to the
+-- next monitor (o.move_to_monitor, D-311).
 function o.swap_window(direction)
   local function action()
+    if on_floating_workspace(hl.get_active_window()) then
+      return
+    end
+
     local result = hl.dispatch(hl.dsp.window.swap({ direction = direction }))
     if type(result) ~= "table" or result.ok ~= false or result.code ~= "not_found" then
       return
     end
 
     local window = hl.get_active_window()
-    if not (window and window.mapped) or window.floating or on_floating_workspace(window) then
+    if not (window and window.mapped) or window.floating then
       return
     end
 
@@ -346,6 +351,51 @@ function o.swap_window(direction)
   end
 
   o.bind_expressions[action] = string.format("o.swap_window(%q)", direction)
+  return action
+end
+
+-- Super+Shift and an arrow on a floating workspace, as on Windows: the
+-- window goes to the monitor that way and is the same there. A half or a
+-- quarter is the same half or quarter, a maximized window stays maximized,
+-- and any other window keeps its place from the monitor's corner, made to fit
+-- inside the monitor (D-311). On a monitor whose workspace tiles, it tiles.
+-- On a tiling workspace the keys swap instead (o.swap_window).
+function o.move_to_monitor(direction)
+  local function action()
+    local window = hl.get_active_window()
+    if not (window and window.mapped) or not on_floating_workspace(window) then
+      return
+    end
+
+    local from, target = window.monitor, hl.get_monitor(direction)
+    if not (from and target) or target.name == from.name then
+      return
+    end
+
+    local normal = (window.fullscreen or 0) == 0 and window.floating and window.at and window.size
+    local zone = normal and snappable(window) and zone_of(window)
+    local box = normal and { x = window.at.x - (from.x or 0), y = window.at.y - (from.y or 0), w = window.size.x, h = window.size.y }
+
+    local selector = "address:" .. window.address
+    hl.dispatch(hl.dsp.window.move({ monitor = target.name, window = selector }))
+    window = hl.get_window(selector)
+    local workspace = window and window.workspace
+    if not workspace or not workspace_modes.floating_workspace(workspace.id) then
+      -- A tiling workspace tiles it; there is no zone to keep.
+      if window then
+        forget(window)
+      end
+      return
+    end
+
+    if zone then
+      put(window, zone_box(target, zone, window))
+    elseif box then
+      workspace_modes.fit(window, box)
+    end
+  end
+
+  o.bind_expressions[action] = string.format("o.move_to_monitor(%q)", direction)
   return action
 end
 

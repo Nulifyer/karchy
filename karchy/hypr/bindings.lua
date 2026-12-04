@@ -23,11 +23,18 @@ o.bind("SUPER + LEFT", "Focus on left window", o.on_tiling_workspace(hl.dsp.focu
 o.bind("SUPER + LEFT", "Snap window to the left half", o.snap_window("l"))
 o.bind("SUPER + RIGHT", "Focus on right window", o.on_tiling_workspace(hl.dsp.focus({ direction = "r" }), 'hl.dsp.focus({ direction = "r" })'))
 o.bind("SUPER + RIGHT", "Snap window to the right half", o.snap_window("r"))
--- With nothing to swap with that way, a tile goes on to the monitor that way.
+-- Super+Shift and the arrows swap tiles on a tiling workspace, and a tile
+-- with nothing to swap with goes on to the monitor that way (D-278). On a
+-- floating workspace they move the window to the monitor that way, as on
+-- Windows, keeping its half or quarter (D-311).
 o.bind("SUPER + SHIFT + LEFT", "Swap window to the left", o.swap_window("l"))
+o.bind("SUPER + SHIFT + LEFT", "Move window to left monitor", o.move_to_monitor("l"))
 o.bind("SUPER + SHIFT + RIGHT", "Swap window to the right", o.swap_window("r"))
+o.bind("SUPER + SHIFT + RIGHT", "Move window to right monitor", o.move_to_monitor("r"))
 o.bind("SUPER + SHIFT + UP", "Swap window up", o.swap_window("u"))
+o.bind("SUPER + SHIFT + UP", "Move window to up monitor", o.move_to_monitor("u"))
 o.bind("SUPER + SHIFT + DOWN", "Swap window down", o.swap_window("d"))
+o.bind("SUPER + SHIFT + DOWN", "Move window to down monitor", o.move_to_monitor("d"))
 -- A tiled window floats where it last floated, at the size it had then; one
 -- that never floated, at a comfortable size in the middle of the screen, as
 -- windows on a floating workspace open (D-275).
@@ -107,10 +114,6 @@ o.bind("SUPER + CTRL + LEFT", "Previous workspace", hl.dsp.focus({ workspace = "
 o.bind("SUPER + mouse_down", "Scroll active workspace forward", hl.dsp.focus({ workspace = "m+1" }))
 o.bind("SUPER + mouse_up", "Scroll active workspace backward", hl.dsp.focus({ workspace = "m-1" }))
 o.bind("SUPER + grave", "Toggle drop-down terminal", hl.dsp.workspace.toggle_special("qconsole"))
-o.bind("SUPER + SHIFT + CTRL + LEFT", "Move window to left monitor", o.workspaces.move_window_to_monitor("l"))
-o.bind("SUPER + SHIFT + CTRL + RIGHT", "Move window to right monitor", o.workspaces.move_window_to_monitor("r"))
-o.bind("SUPER + SHIFT + CTRL + UP", "Move window to up monitor", o.workspaces.move_window_to_monitor("u"))
-o.bind("SUPER + SHIFT + CTRL + DOWN", "Move window to down monitor", o.workspaces.move_window_to_monitor("d"))
 o.bind("CTRL + ALT + TAB", "Focus on next monitor", hl.dsp.focus({ monitor = "+1" }))
 -- Ctrl+Alt+P (the project picker) comes with its package, karchy-project-picker
 -- (/usr/share/karchy/hypr.d, loaded by karchy/hypr/init.lua).

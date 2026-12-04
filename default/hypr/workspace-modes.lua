@@ -198,14 +198,9 @@ local function clamp(value, low, high)
   return math.max(low, math.min(value, math.max(low, high)))
 end
 
--- A window that has floated before gets that place and size back, on the
--- monitor it is on now and inside its usable area.
-local function place_again(window, area)
-  local box = M.read_box(window, FLOATED_AT)
-  if not box then
-    return false
-  end
-
+-- Gives a window a place and size, from the corner of the monitor it is on,
+-- made to fit inside that monitor's usable area.
+local function fit(window, box, area)
   -- Inside its border, and with room for its titlebar under the bar.
   local border = tonumber(hl.get_config("general.border_size")) or 0
   local titlebar = M.titlebar_height(window)
@@ -219,6 +214,26 @@ local function place_again(window, area)
   -- set after the size.
   hl.dispatch(hl.dsp.window.resize({ x = w, y = h, relative = false, window = window }))
   hl.dispatch(hl.dsp.window.move({ x = x, y = y, relative = false, window = window }))
+end
+
+-- A floating window carried to another monitor keeps its place from the
+-- monitor's corner, as Hyprland moves it, and fits inside the new one.
+function M.fit(window, box)
+  local area = work_area(window.monitor)
+  if area then
+    fit(window, box, area)
+  end
+end
+
+-- A window that has floated before gets that place and size back, on the
+-- monitor it is on now and inside its usable area.
+local function place_again(window, area)
+  local box = M.read_box(window, FLOATED_AT)
+  if not box then
+    return false
+  end
+
+  fit(window, box, area)
   return true
 end
 

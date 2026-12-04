@@ -32,6 +32,7 @@ local said = {} -- every custom event: what the shell's switcher is told
 local floated = {} -- every float dispatch: "<address> on" or "<address> off"
 local alt_down = true -- whether the key that ends an Alt+Tab walk is held
 local swap_answer = { ok = true } -- what Hyprland's swap answers
+local swaps = 0 -- how many times it was asked
 -- Two monitors side by side, the bar's 31 pixels reserved on each.
 local monitors = {
   { name = "LEFT", x = 0, y = 0, width = 1280, height = 800, scale = 1, transform = 0, reserved = { top = 31 } },
@@ -140,7 +141,10 @@ local actions = {
   event = function(text)
     table.insert(said, text)
   end,
-  swap = function() return swap_answer end,
+  swap = function()
+    swaps = swaps + 1
+    return swap_answer
+  end,
   -- Recorded, not applied: the windows here say themselves whether they float.
   float = function(args)
     table.insert(floated, selected(args.window).address .. " " .. args.action)
@@ -162,6 +166,10 @@ local actions = {
     if args.monitor then
       for _, monitor in ipairs(monitors) do
         if monitor.name == args.monitor then
+          -- A floating window keeps its place from the monitor's corner.
+          if window.floating and window.at and window.monitor then
+            window.at = { x = window.at.x - window.monitor.x + monitor.x, y = window.at.y - window.monitor.y + monitor.y }
+          end
           window.monitor, window.workspace = monitor, monitor_workspace[monitor.name]
         end
       end
@@ -250,8 +258,13 @@ hl = setmetatable({
   get_active_window = function() return (find(history[1])) end,
   get_active_workspace = function() return workspace end,
   get_config = function(key) return config[key] end,
-  -- The monitor in a direction from the first one.
-  get_monitor = function(direction) return second_monitor and direction == "r" and monitors[2] or nil end,
+  -- The monitor in a direction: the second is right of the first.
+  get_monitor = function(direction)
+    if not second_monitor then
+      return nil
+    end
+    return (direction == "r" and monitors[2]) or (direction == "l" and monitors[1]) or nil
+  end,
   exec_cmd = function(command) table.insert(executed, command) end,
   plugin = { hyprbars = {}, load = function() end },
 }, { __index = function() return function() end end })
@@ -741,8 +754,49 @@ eq(tile.monitor.name, "LEFT", "a fullscreen window, which can't swap, doesn't mo
 swap_answer = { ok = false, code = "not_found", level = "info" }
 workspace = { id = 1 }
 local loose = app("loose")
+swaps = 0
 o.swap_window("r")()
-eq(loose.monitor.name, "LEFT", "on a floating workspace the window stays: swapping is all the keys do there")
+eq(loose.monitor.name .. " " .. swaps, "LEFT 0", "on a floating workspace the swap action does nothing")
+
+-- On a floating workspace Super+Shift and an arrow move the window to the
+-- monitor that way, where it is the same (D-311).
+local to_left, to_right = o.move_to_monitor("l"), o.move_to_monitor("r")
+monitor_workspace.RIGHT = workspace
+to_left()
+eq(loose.monitor.name .. " " .. box(loose), "LEFT 200,100 800x500", "with no monitor that way, it stays")
+to_right()
+eq(loose.monitor.name .. " " .. box(loose), "RIGHT 1480,100 800x500", "a free window keeps its place from the monitor's corner")
+to_left()
+eq(loose.monitor.name .. " " .. box(loose), "LEFT 200,100 800x500", "and back")
+snap_left()
+to_right()
+eq(loose.monitor.name .. " " .. box(loose), "RIGHT 1292,73 941x995", "a left half is the left half of the next monitor")
+o.window_up()
+snap_right()
+to_left()
+eq(loose.monitor.name .. " " .. box(loose), "LEFT 647,73 621x335", "a top-right quarter is the top-right quarter there")
+o.window_down()
+snap_left()
+eq(box(loose), "200,100 800x500", "and still comes back to the place it had before the snap")
+o.window_up()
+to_right()
+eq(loose.monitor.name .. " " .. loose.fullscreen, "RIGHT 1", "a maximized window stays maximized")
+o.window_down()
+loose.at, loose.size = { x = 1300, y = 150 }, { x = 1700, y = 900 }
+to_left()
+eq(loose.monitor.name .. " " .. box(loose), "LEFT 2,63 1276x735", "a window too big for the monitor is made to fit inside it")
+o.workspace_mode({ workspace = "12", mode = "dwindle" })
+monitor_workspace.RIGHT = { id = 12 }
+snap_left()
+to_right()
+eq(loose.monitor.name .. " " .. tostring(workspace_modes.read_box(loose, "karchy-before-snap-at-")), "RIGHT nil", "carried to a tiling workspace it tiles, with no half to come back from")
+loose.monitor, loose.workspace = monitors[1], workspace
+workspace = { id = 2 }
+local tiled_here = open("tiled-here", { floating = false, monitor = monitors[1], at = { x = 10, y = 41 }, size = { x = 1260, y = 749 } })
+to_right()
+eq(tiled_here.monitor.name, "LEFT", "on a tiling workspace the move action does nothing: the keys swap there")
+workspace = { id = 1 }
+monitor_workspace.RIGHT = { id = 11 }
 swap_answer, second_monitor = { ok = true }, false
 
 -- An unfocused window's title is greyed halfway to its bar (D-279).
