@@ -6,6 +6,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # --meta is opt-in so pre-existing consumers of the bare matrix (cloned
 # network widgets from before the share card became its own plugin) keep
 # parsing this output.
@@ -48,7 +54,7 @@ wep_key=${fields[4]:-}
 
 [[ -n $ssid ]] || { echo "Could not read the Wi-Fi name" >&2; exit 1; }
 [[ $key_management != *eap* && $key_management != *ieee8021x* ]] || {
-  echo "Enterprise Wi-Fi cannot be shared with a password QR code" >&2
+  say networkQr.enterpriseWiFiCannot >&2
   exit 1
 }
 

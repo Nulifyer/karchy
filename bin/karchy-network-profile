@@ -31,6 +31,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
 
 refuse() { echo "$*" >&2; exit 2; }
@@ -96,22 +102,22 @@ ipv6() {
 check_manual() {
   local address=$1 gateway=$2 prefix host mask server
   shift 2
-  [[ -n $address ]] || refuse "Enter this computer's address, like 192.168.1.20/24."
-  [[ $address == */* ]] || refuse "Add the network's size to the address, like $address/24."
+  [[ -n $address ]] || refuse "$(karchy-i18n networkProfile.enterComputersAddressLike)"
+  [[ $address == */* ]] || refuse "$(karchy-i18n networkProfile.addNetworksSizeAddress "$address")"
   host=${address%/*} prefix=${address#*/}
-  ipv4 "$host" || refuse "$host isn't an IPv4 address. Use four numbers from 0 to 255, like 192.168.1.20."
+  ipv4 "$host" || refuse "$(karchy-i18n networkProfile.isntIpvAddressUse "$host")"
   if [[ ! $prefix =~ ^[0-9]{1,2}$ ]] || (( prefix < 1 || prefix > 32 )); then
-    refuse "/$prefix isn't a network size. Use a number from 1 to 32; most home networks use /24."
+    refuse "$(karchy-i18n networkProfile.isntNetworkSizeUse "$prefix")"
   fi
   if [[ -n $gateway ]]; then
-    ipv4 "$gateway" || refuse "The gateway $gateway isn't an IPv4 address."
+    ipv4 "$gateway" || refuse "$(karchy-i18n networkProfile.gatewayIsntIpvAddress "$gateway")"
     mask=$(( prefix == 0 ? 0 : (0xffffffff << (32 - prefix)) & 0xffffffff ))
     (( ($(ipv4_number "$host") & mask) == ($(ipv4_number "$gateway") & mask) )) ||
-      refuse "The gateway $gateway isn't on the network $address. Check the address, its /size, or the gateway."
-    [[ $gateway != "$host" ]] || refuse "The gateway can't be this computer's own address."
+      refuse "$(karchy-i18n networkProfile.gatewayIsntNetworkCheck "$gateway" "$address")"
+    [[ $gateway != "$host" ]] || refuse "$(karchy-i18n networkProfile.gatewayCantComputersOwn)"
   fi
   for server in "$@"; do
-    ipv4 "$server" || ipv6 "$server" || refuse "The DNS server $server isn't an IP address."
+    ipv4 "$server" || ipv6 "$server" || refuse "$(karchy-i18n networkProfile.dnsServerIsntIp "$server")"
   done
 }
 
@@ -123,20 +129,20 @@ active_device() {
 # Applies a change that only takes effect on connecting.
 reconnect_if_active() {
   [[ -n $(active_device "$1") ]] || return 0
-  nmcli connection up uuid "$1" >/dev/null || refuse "Saved, but reconnecting failed. Connect again from the network panel."
+  nmcli connection up uuid "$1" >/dev/null || refuse "$(karchy-i18n networkProfile.savedButReconnectingFailed)"
 }
 
 set_setting() {
   local uuid=$1 setting=$2 value=${3:-} type device
   shift 3 || true
-  type=$(nmcli -g connection.type connection show uuid "$uuid" 2>/dev/null) || refuse "That network isn't saved any more."
+  type=$(nmcli -g connection.type connection show uuid "$uuid" 2>/dev/null) || refuse "$(karchy-i18n networkProfile.networkIsntSavedAny)"
   case $setting in
     autoconnect)
-      [[ $value =~ ^(yes|no)$ ]] || refuse "Connect automatically is yes or no."
+      [[ $value =~ ^(yes|no)$ ]] || refuse "$(karchy-i18n networkProfile.connectAutomaticallyYesNo)"
       nmcli connection modify uuid "$uuid" connection.autoconnect "$value"
       ;;
     metered)
-      [[ $value =~ ^(yes|no)$ ]] || refuse "Metered is yes or no."
+      [[ $value =~ ^(yes|no)$ ]] || refuse "$(karchy-i18n networkProfile.meteredYesNo)"
       nmcli connection modify uuid "$uuid" connection.metered "$value"
       # The network in use takes it now; a change to the live connection keeps
       # the DNS karchy set on it (a reapply would drop it).
@@ -144,8 +150,8 @@ set_setting() {
       [[ -z $device ]] || nmcli device modify "$device" connection.metered "$value" >/dev/null || true
       ;;
     band)
-      [[ $type == "802-11-wireless" ]] || refuse "Only Wi-Fi networks have a band."
-      [[ $value =~ ^(auto|2\.4|5|6)$ ]] || refuse "The band is auto, 2.4, 5 or 6."
+      [[ $type == "802-11-wireless" ]] || refuse "$(karchy-i18n networkProfile.onlyWiFiNetworks)"
+      [[ $value =~ ^(auto|2\.4|5|6)$ ]] || refuse "$(karchy-i18n networkProfile.bandAuto)"
       if [[ -n $(active_device "$uuid") ]]; then
         karchy-network-band "$value" 2>&1 >/dev/null | sed 's/^Error: //' >&2
         return "${PIPESTATUS[0]}"
@@ -155,11 +161,11 @@ set_setting() {
       nmcli connection modify uuid "$uuid" 802-11-wireless.band "$nm"
       ;;
     private-address)
-      [[ $type == "802-11-wireless" ]] || refuse "Only Wi-Fi networks have a private address."
+      [[ $type == "802-11-wireless" ]] || refuse "$(karchy-i18n networkProfile.onlyWiFiNetworks2)"
       case $value in
         off) value=permanent ;;
         stable) ;;
-        *) refuse "The private address is off or stable." ;;
+        *) refuse "$(karchy-i18n networkProfile.privateAddressOffStable)" ;;
       esac
       nmcli connection modify uuid "$uuid" 802-11-wireless.cloned-mac-address "$value"
       reconnect_if_active "$uuid"
@@ -177,11 +183,11 @@ set_setting() {
           nmcli connection modify uuid "$uuid" ipv4.method manual ipv4.addresses "$address" \
             ipv4.gateway "$gateway" ipv4.dns "$*"
           ;;
-        *) refuse "IP settings are auto or manual." ;;
+        *) refuse "$(karchy-i18n networkProfile.ipSettingsAreAuto)" ;;
       esac
       reconnect_if_active "$uuid"
       ;;
-    *) refuse "Unknown setting: $setting." ;;
+    *) refuse "$(karchy-i18n networkProfile.unknownSetting "$setting")" ;;
   esac
 }
 
@@ -230,33 +236,33 @@ own_profile() {
 join() {
   local hidden=$1 ssid=$2 security=$3 identity=${4:-} domain=${5:-}
   local uuid="" pw="" me secret="" created="" output
-  [[ -n $ssid ]] || refuse "Enter the network's name."
-  (( ${#ssid} <= 32 )) || refuse "A Wi-Fi name is at most 32 characters."
+  [[ -n $ssid ]] || refuse "$(karchy-i18n networkProfile.enterNetworksName)"
+  (( ${#ssid} <= 32 )) || refuse "$(karchy-i18n networkProfile.wiFiNameMost)"
   case $security in
     open | owe) ;;
     wpa)
       IFS= read -r pw || true
-      (( ${#pw} >= 8 && ${#pw} <= 63 )) || refuse "A Wi-Fi password has 8 to 63 characters."
+      (( ${#pw} >= 8 && ${#pw} <= 63 )) || refuse "$(karchy-i18n networkProfile.wiFiPasswordHas)"
       secret=802-11-wireless-security.psk
       ;;
     sae)
       IFS= read -r pw || true
-      [[ -n $pw ]] || refuse "Enter the network's password."
+      [[ -n $pw ]] || refuse "$(karchy-i18n networkProfile.enterNetworksPassword)"
       secret=802-11-wireless-security.psk
       ;;
     eap)
       IFS= read -r pw || true
-      [[ -n $identity ]] || refuse "Enter your identity for this network."
+      [[ -n $identity ]] || refuse "$(karchy-i18n networkProfile.enterYourIdentityNetwork)"
       secret=802-1x.password
       ;;
-    *) refuse "Security is open, owe, wpa, sae or eap." ;;
+    *) refuse "$(karchy-i18n networkProfile.securityOpenOweWpa)" ;;
   esac
 
   me=$(private_to)
   if [[ -n $me && -n $secret ]]; then
     # Whoever keeps the password has to be there before it is typed in.
     systemctl --user start karchy-network-agent.service 2>/dev/null ||
-      refuse "Couldn't join $ssid: the service that keeps your Wi-Fi passwords didn't start. Sign out and back in, then try again."
+      refuse "$(karchy-i18n networkProfile.couldntJoinServiceKeeps "$ssid")"
     uuid=$(own_profile "$ssid" "$me")
   fi
 
@@ -277,7 +283,7 @@ join() {
         ;;
     esac
     [[ -z $me || -z $secret ]] || args+=("$secret-flags" 1)
-    nmcli connection add "${args[@]}" >/dev/null || refuse "Couldn't save $ssid."
+    nmcli connection add "${args[@]}" >/dev/null || refuse "$(karchy-i18n networkProfile.couldntSave "$ssid")"
   fi
   if [[ -n $secret ]]; then
     printf 'set %s %s\nsave\nquit\n' "$secret" "$pw" | nmcli connection edit uuid "$uuid" >/dev/null 2>&1 || true
@@ -288,7 +294,7 @@ join() {
     # was right, so the network stays saved, for an address set by hand.
     if [[ $output == *"IP configuration could not be reserved"* ]]; then
       nmcli connection modify uuid "$uuid" connection.autoconnect yes >/dev/null 2>&1 || true
-      echo "Joined $ssid, but it gave this computer no address. Check the router, or set an address in the network's settings." >&2
+      say networkProfile.joinedButGaveComputer "$ssid" >&2
       echo "$uuid"
       exit 4
     fi
@@ -296,19 +302,19 @@ join() {
     # nmcli only says "Secrets were required" when the password (or, on work
     # Wi-Fi, the sign-in or the server's certificate) was refused.
     if [[ -n $secret && $output =~ Secrets\ were\ required|802\.1X\ supplicant ]]; then
-      if [[ $hidden == no ]]; then echo "Wrong password. Check it and try again." >&2
-      else echo "Couldn't join $ssid. Check the name and the password." >&2; fi
+      if [[ $hidden == no ]]; then say networkProfile.wrongPassword >&2
+      else say networkProfile.couldntJoinCheck "$ssid" >&2; fi
       exit 3
     fi
-    [[ $hidden == no ]] || refuse "Couldn't join $ssid. Check the name and the password, and that the network is in range."
-    refuse "Couldn't connect to $ssid. Try again."
+    [[ $hidden == no ]] || refuse "$(karchy-i18n networkProfile.couldntJoinCheckName "$ssid")"
+    refuse "$(karchy-i18n networkProfile.couldntConnectTryAgain "$ssid")"
   fi
   nmcli connection modify uuid "$uuid" connection.autoconnect yes
   echo "$uuid"
 }
 
 check_uuid() {
-  [[ ${1:-} =~ $UUID_RE ]] || refuse "Not a connection UUID: ${1:-}"
+  [[ ${1:-} =~ $UUID_RE ]] || refuse "$(karchy-i18n networkProfile.notConnectionUuid "${1:-}")"
 }
 
 case "${1:-}" in
@@ -324,7 +330,7 @@ case "${1:-}" in
     ;;
   join) join no "${2:-}" "${3:-}" "${4:-}" "${5:-}" ;;
   join-hidden)
-    [[ ${3:-} =~ ^(open|wpa)$ ]] || refuse "Security is open or wpa."
+    [[ ${3:-} =~ ^(open|wpa)$ ]] || refuse "$(karchy-i18n networkProfile.securityOpenWpa)"
     join yes "${2:-}" "$3"
     ;;
   owner)
