@@ -1,5 +1,11 @@
 // One notification card. Layout.js decides where it goes and the scene animates
 // it there; the card owns only what happens inside its own edges.
+//
+// It is laid out as the panel's row is (NotificationRow.qml, D-336): the
+// app's badge, a quiet line saying who sent it and when, the title in bold,
+// the text, and its sender's picture small at the end. One with no app to
+// name (karchy's own, bare notify-send) has no such line: its title leads,
+// and a one-line one keeps its glyph at text size beside it.
 
 import QtQuick
 import QtQuick.Effects
@@ -11,7 +17,7 @@ import qs.Ui
 import "Security.js" as Security
 import "Delivery.js" as Delivery
 import "Store.js" as Store
-import "Icons.js" as AppIcons
+import "PanelModel.js" as PanelModel
 
 Item {
   id: card
@@ -77,9 +83,11 @@ Item {
                                                : (row.urgency === 0 ? dimColor : Commons.Color.notifications.countdown)
   readonly property bool hasBody: String(row.body || "").length > 0
   readonly property bool redacted: Store.redacted(row)
-  // Karchy's own toasts and bare notify-send calls name no source worth a
-  // letter, and a summary that opens with its own glyph already has its mark.
-  readonly property bool anonymous: row.app === "karchy-action" || row.app === "notify-send"
+  // Who it is from, as the panel names it: the site for a browser's, else
+  // the app. Karchy's own toasts and bare notify-send calls name nobody.
+  readonly property var from: PanelModel.groupOf(row)
+  readonly property bool named: !from.system
+  // A summary that opens with its own glyph already has its mark.
   readonly property bool glyphLed: Delivery.summaryStartsWithGlyph(row.summary)
   readonly property real contentPaddingY: hasBody ? Style.spacing.xl : Style.spacing.lg
   // A card behind the front of a collapsed deck is a shape: the cards are
@@ -156,7 +164,7 @@ Item {
   property bool reloading: false
   onArrivalChanged: {
     remaining = Number(row.duration || 0)
-    thumb.failed = 0
+    badge.failed = 0
     reloading = true
     Qt.callLater(function() { card.reloading = false })
   }
@@ -182,15 +190,24 @@ Item {
   //
   // Summed explicitly rather than taken from the laid-out height minus the
   // action area: that area's height derives from the card's, so subtracting it
-  // back out is a binding loop. hasBody, not bodyBox.visible: Item.visible
-  // includes ancestors, and an inactive output must not shrink the measurement.
+  // back out is a binding loop. hasBody and named, not an item's `visible`:
+  // Item.visible includes ancestors, and an inactive output must not shrink
+  // the measurement.
+  //
+  // The lines above the text: who and when, then the title; the title alone
+  // for one with no app to name.
+  readonly property real leadBlock: (named ? metaLine.height + column.spacing : 0) + headline.height
+  // Where the sender's picture starts, under the first line, and ends.
+  readonly property real pictureTop: (named ? metaLine.height : headline.height) + column.spacing
+  readonly property real pictureEnd: picture.shown ? pictureTop + picture.height : 0
+
   readonly property real textBlock:
-      headline.height + (hasBody ? column.spacing + bodyBox.height : 0)
+      Math.max(pictureEnd, leadBlock + (hasBody ? column.spacing + bodyBox.height : 0))
 
   // The same block at its two-line height: the icon is centred on this so a
   // body opening on hover does not walk it down the card.
   readonly property real restingBlock:
-      headline.height + (hasBody ? column.spacing + bodyBox.restHeight : 0)
+      Math.max(pictureEnd, leadBlock + (hasBody ? column.spacing + bodyBox.restHeight : 0))
 
   // A block shorter than the mark is centred against it, measured at rest.
   readonly property real textOffset: Math.max(0, (thumb.height - restingBlock) / 2)
@@ -262,126 +279,43 @@ Item {
                 leftMargin: plate.contentLeftInset + Style.spacing.xxl
                 rightMargin: plate.contentRightInset + Style.spacing.xxl
                 topMargin: plate.contentTopInset + card.contentPaddingY }
-      spacing: thumb.compact ? Style.spacing.lg : Style.spacing.xxl
+      spacing: thumb.compact ? Style.spacing.lg : Style.spacing.xl
 
-      // The sender's image, else the icon resolved for its source, else the
-      // glyph an Karchy sender asked for, else the first letter of the source.
+      // The app's badge (AppBadge has what it draws), for an app's
+      // notification and for one of karchy's own that asked for a glyph and
+      // has text under its title. A one-line toast keeps its glyph at text
+      // size beside the line; one with no app and no glyph has no mark, nor
+      // one whose title opens with a glyph of its own.
       Item {
         id: thumb
-        readonly property bool pictured: picture.status === Image.Ready && best !== ""
-        readonly property bool glyphed: !pictured && String(card.row.glyph || "").length > 0
-        readonly property bool lettered: !pictured && !glyphed && !card.anonymous && !card.glyphLed
-        // A one-line toast keeps its glyph at text size beside the line.
-        readonly property bool compact: glyphed && !card.hasBody
-        readonly property real slot: Style.size(40)
-        width: pictured || lettered ? slot : glyphed ? (compact ? glyphText.implicitWidth : slot) : 0
-        height: width > 0 ? (compact ? glyphText.implicitHeight : slot) : 0
+        readonly property bool glyphed: String(card.row.glyph || "").length > 0
+        readonly property bool compact: !card.named && glyphed && !card.hasBody
+        readonly property bool badged: (card.named && !card.glyphLed) || (glyphed && card.hasBody)
+        width: compact ? glyphText.implicitWidth : badged ? badge.size : 0
+        height: compact ? glyphText.implicitHeight : badged ? badge.size : 0
         visible: width > 0
-        y: Math.max(0, (card.restingBlock - height) / 2)
+        // Centred on the two lines it stands beside.
+        y: Math.max(0, Math.round(((card.named ? card.leadBlock : card.restingBlock) - height) / 2))
         opacity: card.contentOpacity
 
-        function entryIcon(icon) {
-          var value = String(icon || "")
-          return value.charAt(0) === "/" ? Util.fileUrl(value) : value ? Quickshell.iconPath(value, true) : ""
-        }
-
-        // Only what the sender handed over and what is installed for its source:
-        // Quickshell.iconPath answers "" for a missing icon when asked to check,
-        // where a bare image://icon/ URL would draw a checkerboard.
-        readonly property string sent: /^image:\/\/qsimage\/[0-9]+\/[0-9]+$/.test(String(card.row.image || ""))
-                                       ? String(card.row.image) : Security.localImageUrl(card.row.image)
-
-        // Best first: the sender's picture, then the icon theme, then a
-        // desktop entry's icon (AppIcons.candidates has the names). A file that will not load gives way to the next.
-        function firstOf(names, look) {
-          for (var i = 0; i < names.length; i++) {
-            var found = look(names[i])
-            if (found) return found
-          }
-          return ""
-        }
-        readonly property var sources: {
-          var appsRevision = DesktopEntries.applications.values.length
-          var want = AppIcons.candidates(card.row)
-          var found = [sent,
-            firstOf(want.themed, function(name) { return Quickshell.iconPath(name, true) }),
-            firstOf(want.entries, function(name) {
-              var entry = DesktopEntries.heuristicLookup(name)
-              return entry ? thumb.entryIcon(entry.icon) : ""
-            })]
-          return found.filter(function(url, i) { return url && found.indexOf(url) === i })
-        }
-        readonly property string sourcesKey: sources.join("\n")
-        property int failed: 0
-        onSourcesKeyChanged: failed = 0
-        readonly property string best: sources[failed] || ""
-        readonly property bool photo: best !== "" && best === sent
-        readonly property bool mono: !photo && AppIcons.isSymbolic(best)
-
-        Rectangle {
-          anchors.fill: parent
-          visible: thumb.lettered
-          radius: Style.cornerRadius
-          color: Style.normalFillFor(Commons.Color.notifications.text, card.accentColor, Commons.Color.urgent)
-
-          Text {
-            textFormat: Text.PlainText
-            anchors.centerIn: parent
-            text: String(card.row.source || card.row.app || "?").substring(0, 1).toUpperCase()
-            color: card.critical ? Commons.Color.status.error : card.dimColor
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            font.weight: Font.DemiBold
-          }
+        AppBadge {
+          id: badge
+          visible: thumb.badged
+          row: card.row
+          label: card.named ? card.from.label : ""
+          critical: card.critical
+          foreground: Commons.Color.notifications.text
         }
 
         Text {
           id: glyphText
           textFormat: Text.PlainText
           anchors.centerIn: parent
-          visible: thumb.glyphed
+          visible: thumb.compact
           text: String(card.row.glyph || "")
           color: Commons.Color.notifications.text
           font.family: Icons.family
-          font.pixelSize: (thumb.compact ? Style.font.icon : Style.font.displayLarge)
-        }
-
-        Image {
-          id: picture
-          anchors.fill: parent
-          visible: thumb.pictured
-          source: card.reloading ? "" : thumb.best
-          onStatusChanged: if (status === Image.Error && thumb.failed < thumb.sources.length) thumb.failed += 1
-          // A photo fills its square; an app icon keeps its own shape.
-          fillMode: thumb.photo ? Image.PreserveAspectCrop : Image.PreserveAspectFit
-          // Constant, so the slot resizing never reloads the image.
-          sourceSize.width: thumb.slot * Screen.devicePixelRatio
-          sourceSize.height: thumb.slot * Screen.devicePixelRatio
-          asynchronous: true
-          // A sender may write each picture to the same path (cover art, say).
-          cache: !(thumb.photo && thumb.best.indexOf("file:") === 0)
-          // A one-colour icon is brightened to a silhouette and tinted with the
-          // theme's text colour, keeping its anti-aliased edge. A photo is
-          // rounded like the card, only when the theme rounds at all.
-          readonly property bool rounded: thumb.photo && Style.cornerRadius > 0
-          opacity: thumb.mono ? 0.85 : 1
-          layer.enabled: visible && (thumb.mono || rounded)
-          layer.effect: MultiEffect {
-            maskEnabled: picture.rounded
-            maskSource: mask
-            brightness: thumb.mono ? 1.0 : 0.0
-            colorization: thumb.mono ? 1.0 : 0.0
-            colorizationColor: Commons.Color.notifications.text
-          }
-        }
-
-        Rectangle {
-          id: mask
-          anchors.fill: parent
-          visible: false
-          layer.enabled: true
-          radius: Style.cornerRadius
-          color: "black"
+          font.pixelSize: Style.font.icon
         }
       }
 
@@ -391,11 +325,37 @@ Item {
         width: layout.width - (thumb.visible ? thumb.width + layout.spacing : 0)
         spacing: Style.spacing.xs
 
-        // Title, marks, and when it arrived.
+        // Who and when: "Signal · 12m". The time shows once the card has
+        // stayed a while.
+        Item {
+          id: metaLine
+          visible: card.named
+          width: parent.width
+          height: Math.max(meta.implicitHeight, rightSide.height)
+          opacity: card.contentOpacity
+
+          Text {
+            id: meta
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.rightMargin: rightSide.width + Style.spacing.lg
+            anchors.verticalCenter: parent.verticalCenter
+            textFormat: Text.PlainText
+            readonly property string when: card.ago()
+            text: card.from.label + (when !== "" ? " " + I18n.t("notifications.after").arg(when) : "")
+            color: card.dimColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.caption
+            elide: Text.ElideRight
+          }
+        }
+
+        // Title and marks; for one with no app to name, also when it
+        // arrived and the close button.
         Item {
           id: headline
           width: parent.width
-          height: Math.max(title.implicitHeight, rightSide.height)
+          height: Math.max(title.implicitHeight, card.named ? 0 : rightSide.height)
           opacity: card.contentOpacity
 
           // A critical notification says so with a mark before its title,
@@ -420,10 +380,10 @@ Item {
             anchors.left: criticalMark.visible ? criticalMark.right : parent.left
             anchors.leftMargin: criticalMark.visible ? Style.spacing.md : 0
             anchors.verticalCenter: parent.verticalCenter
-            width: Math.max(1, parent.width - rightSide.width
+            width: Math.max(1, parent.width
+                   - (card.named ? picture.reserved : rightSide.width + Style.spacing.lg)
                    - (criticalMark.visible ? criticalMark.width + Style.spacing.md : 0)
-                   - (titleMarks.visible ? titleMarks.width + Style.spacing.lg : 0)
-                   - Style.spacing.lg)
+                   - (titleMarks.visible ? titleMarks.width + Style.spacing.lg : 0))
             text: card.redacted ? I18n.t("notifications.redactedSummary") : String(card.row.summary || "")
             color: Commons.Color.notifications.text
             // The shell's own family and type roles, as the panel draws the
@@ -460,55 +420,58 @@ Item {
               }
             }
           }
+        }
 
-          Row {
-            id: rightSide
-            anchors.right: parent.right
-            anchors.verticalCenter: title.verticalCenter
-            spacing: Style.spacing.sm
+        // The end of the card's first line, whichever that is: when it
+        // arrived (a card with no app to name that has stayed a while; an
+        // app's says it beside its name), then the close button, always
+        // there: a toast that covers something can be put away without
+        // first finding out that hovering shows how.
+        Row {
+          id: rightSide
+          parent: card.named ? metaLine : headline
+          anchors.right: parent.right
+          anchors.verticalCenter: card.named ? parent.verticalCenter : title.verticalCenter
+          spacing: Style.spacing.sm
 
-            // When it arrived (a card that has stayed a while), then the
-            // close button, always there: a toast that covers something can
-            // be put away without first finding out that hovering shows how.
+          Text {
+            textFormat: Text.PlainText
+            id: stamp
+            anchors.verticalCenter: parent.verticalCenter
+            text: card.ago()
+            visible: text !== "" && !card.named
+            color: card.dimColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+
+          Item {
+            id: shut
+            anchors.verticalCenter: parent.verticalCenter
+            implicitWidth: closeMark.implicitWidth + Style.spacing.md
+            implicitHeight: closeMark.implicitHeight
+            readonly property bool hot: card.pointerOver(shut)
+            Accessible.role: Accessible.Button
+            Accessible.name: I18n.t("notifications.dismiss")
+            Accessible.onPressAction: card.dismissed()
+
             Text {
+              id: closeMark
+              anchors.centerIn: parent
               textFormat: Text.PlainText
-              id: stamp
-              anchors.verticalCenter: parent.verticalCenter
-              text: card.ago()
-              visible: text !== ""
-              color: card.dimColor
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
+              text: Icons.glyph("ui.close")
+              color: shut.hot ? Commons.Color.notifications.text : card.dimColor
+              font.family: Icons.family
+              font.pixelSize: Style.font.icon
             }
 
-            Item {
-              id: shut
-              anchors.verticalCenter: parent.verticalCenter
-              implicitWidth: closeMark.implicitWidth + Style.spacing.md
-              implicitHeight: closeMark.implicitHeight
-              readonly property bool hot: card.pointerOver(shut)
-              Accessible.role: Accessible.Button
-              Accessible.name: I18n.t("notifications.dismiss")
-              Accessible.onPressAction: card.dismissed()
-
-              Text {
-                id: closeMark
-                anchors.centerIn: parent
-                textFormat: Text.PlainText
-                text: Icons.glyph("ui.close")
-                color: shut.hot ? Commons.Color.notifications.text : card.dimColor
-                font.family: Icons.family
-                font.pixelSize: Style.font.icon
-              }
-
-              // 24 by 24 at the least, whatever the mark's own size.
-              MouseArea {
-                anchors.centerIn: parent
-                width: Math.max(Style.size(24), parent.width)
-                height: Math.max(Style.size(24), parent.height)
-                cursorShape: Qt.PointingHandCursor
-                onClicked: card.dismissed()
-              }
+            // 24 by 24 at the least, whatever the mark's own size.
+            MouseArea {
+              anchors.centerIn: parent
+              width: Math.max(Style.size(24), parent.width)
+              height: Math.max(Style.size(24), parent.height)
+              cursorShape: Qt.PointingHandCursor
+              onClicked: card.dismissed()
             }
           }
         }
@@ -523,7 +486,7 @@ Item {
         // keeps links clickable, and can still end a long body in an ellipsis.
         Text {
           id: bodyBox
-          width: parent.width
+          width: parent.width - picture.reserved
           // The closed height, read only by the icon so it does not move.
           readonly property real restHeight: Math.ceil(Math.max(1, metrics.height) * Math.min(2, lineCount))
           visible: card.hasBody
@@ -541,6 +504,51 @@ Item {
           // Second gate: Markup already drops anchors it will not vouch for.
           onLinkActivated: function(url) { card.linkOpened(); Security.openExternalUrl(url) }
         }
+      }
+    }
+
+    // The picture its sender handed over (a face, cover art, a site's own
+    // icon), small at the end of the card under its first line. Only that:
+    // an icon named for the theme is the badge's.
+    Item {
+      id: picture
+      readonly property string sent: Store.imageUrl(card.row.image)
+      readonly property bool shown: sent !== "" && image.status === Image.Ready
+      readonly property real reserved: shown ? width + Style.spacing.lg : 0
+      visible: shown
+      width: Style.size(40)
+      height: width
+      anchors.right: layout.right
+      anchors.top: layout.top
+      anchors.topMargin: column.y + card.pictureTop
+      opacity: card.contentOpacity
+
+      Image {
+        id: image
+        anchors.fill: parent
+        source: card.reloading ? "" : picture.sent
+        fillMode: Image.PreserveAspectCrop
+        // Constant, so the slot resizing never reloads the image.
+        sourceSize.width: picture.width * Screen.devicePixelRatio
+        sourceSize.height: picture.height * Screen.devicePixelRatio
+        asynchronous: true
+        // A sender may write each picture to the same path (cover art, say).
+        cache: picture.sent.indexOf("file:") !== 0
+        // Rounded like the card, only when the theme rounds at all.
+        layer.enabled: visible && Style.radius.control > 0
+        layer.effect: MultiEffect {
+          maskEnabled: true
+          maskSource: mask
+        }
+      }
+
+      Rectangle {
+        id: mask
+        anchors.fill: parent
+        visible: false
+        layer.enabled: true
+        radius: Style.radius.control
+        color: "black"
       }
     }
 
