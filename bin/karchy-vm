@@ -23,8 +23,18 @@
 # the folder's own prefix, so a VM there never mixes with one of the same
 # name in ~/VMs, and the VMs panel and window, which read ~/VMs, don't list
 # them.
+#
+# Exit status: 0 when done, 1 on an error (said on standard error), 3 when
+# the ISO it was given is missing, which the VMs window shows beside its
+# ISO field.
 
 set -euo pipefail
+
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
 
 VM_ROOT=${KARCHY_VM_ROOT:-$HOME/VMs}
 RUN_ROOT=${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy-vm
@@ -43,6 +53,12 @@ die() {
   exit 1
 }
 
+# The ISO named on the command line isn't there (exit 3).
+no_iso() {
+  echo "karchy-vm: $(karchy-i18n vms.noSuchIso "$1")" >&2
+  exit 3
+}
+
 usage() {
   sed -n 's/^# karchy:args=/Usage: karchy-vm /p' "$SELF" | sed 's/ | /\n  karchy-vm /g' >&2
   exit 1
@@ -51,7 +67,7 @@ usage() {
 need() {
   local cmd
   for cmd in "$@"; do
-    command -v "$cmd" >/dev/null || die "$cmd is missing; install Virtual machines from Quick install › karchy (karchy quick-install window @karchy)"
+    command -v "$cmd" >/dev/null || die "$(karchy-i18n vms.missingInstallVirtualMachines "$cmd")"
   done
 }
 
@@ -60,12 +76,12 @@ run_dir() { echo "$RUN_ROOT/$INSTANCE$1"; }
 unit() { echo "karchy-vm-$INSTANCE$1.service"; }
 
 check_name() {
-  [[ $1 =~ $NAME_RE ]] || die "'$1' is not a valid name: use letters, digits, '.', '_' and '-' (up to 40)"
+  [[ $1 =~ $NAME_RE ]] || die "$(karchy-i18n vms.notValidNameUse "$1")"
 }
 
 require_vm() {
   check_name "$1"
-  [[ -f "$(vm_dir "$1")/vm.conf" ]] || die "no VM '$1' (karchy vm list shows them)"
+  [[ -f "$(vm_dir "$1")/vm.conf" ]] || die "$(karchy-i18n vms.noVmKarchyVm "$1")"
 }
 
 # vm.conf is read as data, never sourced. Each shared folder is a line
@@ -139,12 +155,12 @@ is_running() {
 }
 
 require_stopped() {
-  is_running "$1" && die "'$1' is running; stop it first (karchy vm stop $1)"
+  is_running "$1" && die "$(karchy-i18n vms.runningStopFirstKarchy "$1" "$1")"
   return 0
 }
 
 require_running() {
-  is_running "$1" || die "'$1' is not running (karchy vm start $1)"
+  is_running "$1" || die "$(karchy-i18n vms.notRunningKarchyVm "$1" "$1")"
 }
 
 notify_shell() {
@@ -228,7 +244,7 @@ cmd_list() {
     return
   fi
   if ((${#names[@]} == 0)); then
-    echo "No VMs yet. Create one with: karchy vm create <name> --iso <file>"
+    say vms.noVmsYetCreate
     return
   fi
   printf '%-20s %-9s %-7s %5s %-8s %-17s %s\n' NAME STATE OS CPUS RAM DISK PID
@@ -264,18 +280,18 @@ cmd_create() {
       --cpus) cpus=${2:-}; shift ;;
       --tpm) tpm=yes ;;
       --secureboot) secureboot=yes ;;
-      *) die "unknown option: $1" ;;
+      *) die "$(karchy-i18n vms.unknownOption "$1")" ;;
     esac
     shift
   done
   need qemu-img
   check_name "$name"
   dir=$(vm_dir "$name")
-  [[ ! -e $dir ]] || die "'$name' already exists ($dir)"
-  [[ $os == linux || $os == windows ]] || die "--os is linux or windows"
-  valid_size "$disk" || die "--disk takes a size such as 64G"
+  [[ ! -e $dir ]] || die "$(karchy-i18n vms.alreadyExists "$name" "$dir")"
+  [[ $os == linux || $os == windows ]] || die "$(karchy-i18n vms.osLinuxWindows)"
+  valid_size "$disk" || die "$(karchy-i18n vms.diskTakesSizeSuch)"
   if [[ -n $iso ]]; then
-    [[ -f $iso ]] || die "no such ISO: $iso"
+    [[ -f $iso ]] || no_iso "$iso"
     iso=$(readlink -f "$iso")
   fi
 
@@ -285,10 +301,10 @@ cmd_create() {
   [[ -n $tpm ]] && CONF[tpm]=yes
   [[ -n $secureboot ]] && CONF[secureboot]=yes
   CONF[iso]=$iso
-  valid_ram "${CONF[ram]}" || die "--ram takes a size such as 4G"
-  [[ ${CONF[cpus]} =~ ^[1-9][0-9]*$ ]] || die "--cpus takes a number"
+  valid_ram "${CONF[ram]}" || die "$(karchy-i18n vms.ramTakesSizeSuch)"
+  [[ ${CONF[cpus]} =~ ^[1-9][0-9]*$ ]] || die "$(karchy-i18n vms.cpusTakesNumber)"
   if [[ ${CONF[secureboot]} == yes ]]; then
-    [[ -r $OVMF_DIR/OVMF_CODE.secboot.4m.fd ]] || die "Secure Boot firmware is missing (edk2-ovmf)"
+    [[ -r $OVMF_DIR/OVMF_CODE.secboot.4m.fd ]] || die "$(karchy-i18n vms.secureBootFirmwareMissing)"
   fi
 
   # Disk images rewrite in place; copy-on-write on btrfs fragments them, so the
@@ -301,13 +317,13 @@ cmd_create() {
   mkdir -p "$dir"
   qemu-img create -q -f qcow2 "$dir/disk.qcow2" "$disk"
   if [[ ${CONF[uefi]} == yes ]]; then
-    [[ -r $OVMF_DIR/OVMF_VARS.4m.fd ]] || { rm -rf "$dir"; die "UEFI firmware is missing (edk2-ovmf)"; }
+    [[ -r $OVMF_DIR/OVMF_VARS.4m.fd ]] || { rm -rf "$dir"; die "$(karchy-i18n vms.uefiFirmwareMissingEdk)"; }
     cp "$OVMF_DIR/OVMF_VARS.4m.fd" "$dir/vars.fd"
   fi
   [[ ${CONF[tpm]} == yes ]] && mkdir -p "$dir/tpm"
   save_conf "$name"
-  echo "Created '$name' in $dir ($os, ${CONF[cpus]} CPUs, ${CONF[ram]} RAM, $disk disk)."
-  [[ -n $iso ]] && echo "It boots from ${iso##*/} until the disk has a system. Start it with: karchy vm start $name"
+  say vms.createdCpusRamDisk "$name" "$dir" "$os" "${CONF[cpus]}" "${CONF[ram]}" "$disk"
+  [[ -n $iso ]] && say vms.bootsFromUntilDisk "${iso##*/}" "$name"
   notify_shell
 }
 
@@ -335,38 +351,38 @@ cmd_set() {
   require_stopped "$name"
   load_conf "$name"
   case $key in
-    ram) valid_ram "$value" || die "ram takes a size such as 4G" ;;
-    cpus) [[ $value =~ ^[1-9][0-9]*$ ]] || die "cpus takes a number" ;;
-    os) [[ $value == linux || $value == windows ]] || die "os is linux or windows" ;;
-    disk_bus) [[ $value == virtio || $value == sata ]] || die "disk_bus is virtio or sata" ;;
-    nic) [[ $value == virtio || $value == e1000e ]] || die "nic is virtio or e1000e" ;;
-    net) [[ $value == user || $value == none ]] || die "net is user or none" ;;
-    display) [[ $value == virtio || $value == qxl || $value == std ]] || die "display is virtio, qxl or std" ;;
-    audio) [[ $value == spice || $value == pipewire || $value == none ]] || die "audio is spice, pipewire or none" ;;
-    uefi | tpm | gl) valid_bool "$value" || die "$key is yes or no" ;;
-    screens) [[ $value == 1 || $value == 2 ]] || die "screens is 1 or 2" ;;
-    share | share_readonly) die "shared folders are set with: karchy vm share add|set|remove $name ..." ;;
+    ram) valid_ram "$value" || die "$(karchy-i18n vms.ramTakesSizeSuch2)" ;;
+    cpus) [[ $value =~ ^[1-9][0-9]*$ ]] || die "$(karchy-i18n vms.cpusTakesNumber2)" ;;
+    os) [[ $value == linux || $value == windows ]] || die "$(karchy-i18n vms.osLinuxWindows2)" ;;
+    disk_bus) [[ $value == virtio || $value == sata ]] || die "$(karchy-i18n vms.diskBusVirtioSata)" ;;
+    nic) [[ $value == virtio || $value == e1000e ]] || die "$(karchy-i18n vms.nicVirtioEE)" ;;
+    net) [[ $value == user || $value == none ]] || die "$(karchy-i18n vms.netUserNone)" ;;
+    display) [[ $value == virtio || $value == qxl || $value == std ]] || die "$(karchy-i18n vms.displayVirtioQxlStd)" ;;
+    audio) [[ $value == spice || $value == pipewire || $value == none ]] || die "$(karchy-i18n vms.audioSpicePipewireNone)" ;;
+    uefi | tpm | gl) valid_bool "$value" || die "$(karchy-i18n vms.yesNo "$key")" ;;
+    screens) [[ $value == 1 || $value == 2 ]] || die "$(karchy-i18n vms.screens)" ;;
+    share | share_readonly) die "$(karchy-i18n vms.sharedFoldersAreSet "$name")" ;;
     secureboot)
-      valid_bool "$value" || die "secureboot is yes or no"
-      [[ $value == no || ${CONF[uefi]} == yes ]] || die "Secure Boot needs uefi=yes"
+      valid_bool "$value" || die "$(karchy-i18n vms.securebootYesNo)"
+      [[ $value == no || ${CONF[uefi]} == yes ]] || die "$(karchy-i18n vms.secureBootNeedsUefi)"
       ;;
     iso)
       if [[ -n $value && $value != none ]]; then
-        [[ -f $value ]] || die "no such ISO: $value"
+        [[ -f $value ]] || no_iso "$value"
         value=$(readlink -f "$value")
       else
         value=""
       fi
       ;;
     disk_size)
-      valid_size "$value" || die "disk_size takes a size such as 128G"
+      valid_size "$value" || die "$(karchy-i18n vms.diskSizeTakesSize)"
       need qemu-img
-      qemu-img resize -q "$(vm_dir "$name")/disk.qcow2" "$value" || die "could not resize (images only grow here)"
-      echo "Resized the disk of '$name' to $value; grow the partition inside the guest to use it."
+      qemu-img resize -q "$(vm_dir "$name")/disk.qcow2" "$value" || die "$(karchy-i18n vms.couldNotResizeImages)"
+      say vms.resizedDiskGrowPartition "$name" "$value"
       notify_shell
       return
       ;;
-    *) die "unknown key '$key' (${CONF_KEYS[*]} disk_size)" ;;
+    *) die "$(karchy-i18n vms.unknownKeyDiskSize "$key" "${CONF_KEYS[*]}")" ;;
   esac
   CONF[$key]=$value
   if [[ $key == uefi && $value == no ]]; then
@@ -431,7 +447,7 @@ cmd_run() {
   boot_iso=2
   [[ -n $iso_once ]] && boot_iso=0
   if [[ -n $iso ]]; then
-    [[ -r $iso ]] || die "the ISO is missing: $iso"
+    [[ -r $iso ]] || die "$(karchy-i18n vms.isoMissing "$iso")"
     q+=(-drive "file=$iso,if=none,id=cd0,media=cdrom,readonly=on"
       -device "ide-cd,drive=cd0,bus=ide.2,bootindex=$boot_iso")
   fi
@@ -454,7 +470,7 @@ cmd_run() {
     *)
       if [[ ${CONF[gl]} == yes ]]; then
         node=$(compgen -G '/dev/dri/renderD*' | sort | head -n 1) || true
-        [[ -n $node ]] || die "3D (gl=yes) needs a graphics card with a render node in /dev/dri"
+        [[ -n $node ]] || die "$(karchy-i18n vms.dGlYesNeeds)"
         q+=(-device "virtio-vga-gl,id=video0,max_outputs=${CONF[screens]}")
         display="egl-headless,rendernode=$node"
       else
@@ -486,7 +502,7 @@ cmd_run() {
     local i
     : >"$run/folders"
     for i in "${!SHARE_NAME[@]}"; do
-      [[ -d ${SHARE_PATH[i]} ]] || die "the shared folder '${SHARE_NAME[i]}' is missing: ${SHARE_PATH[i]} (karchy vm share remove $name ${SHARE_NAME[i]})"
+      [[ -d ${SHARE_PATH[i]} ]] || die "$(karchy-i18n vms.sharedFolderMissingKarchy "${SHARE_NAME[i]}" "${SHARE_PATH[i]}" "$name" "${SHARE_NAME[i]}")"
       share="local,path=${SHARE_PATH[i]//,/,,},mount_tag=${SHARE_NAME[i]},security_model=none"
       [[ ${SHARE_MODE[i]} == ro ]] && share+=",readonly=on"
       q+=(-virtfs "$share")
@@ -496,12 +512,12 @@ cmd_run() {
   fi
 
   if [[ ${CONF[tpm]} == yes ]]; then
-    command -v swtpm >/dev/null || die "the VM has a TPM but swtpm is missing"
+    command -v swtpm >/dev/null || die "$(karchy-i18n vms.vmHasTpmBut)"
     mkdir -p "$dir/tpm"
     swtpm socket --tpm2 --tpmstate "dir=$dir/tpm" --ctrl "type=unixio,path=$run/swtpm.sock" --terminate &
     local tries=0
     until [[ -S $run/swtpm.sock ]]; do
-      ((tries++ < 50)) || die "swtpm did not start"
+      ((tries++ < 50)) || die "$(karchy-i18n vms.swtpmDidNotStart)"
       sleep 0.1
     done
     q+=(-chardev "socket,id=chrtpm,path=$run/swtpm.sock" -tpmdev emulator,id=tpm0,chardev=chrtpm -device tpm-crb,tpmdev=tpm0)
@@ -530,7 +546,7 @@ shares_json() {
 }
 
 check_share_name() {
-  [[ $1 =~ $SHARE_RE ]] || die "'$1' is not a valid shared folder name: use letters, digits, '.', '_' and '-' (up to 31)"
+  [[ $1 =~ $SHARE_RE ]] || die "$(karchy-i18n vms.notValidSharedFolder "$1")"
 }
 
 # A mount point in the guest, by the rule a karchy guest mounts by at boot,
@@ -541,7 +557,7 @@ source "$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}")")/../default/vm/mount-p
 guest_path() {
   local at=$1
   [[ $at =~ ^[[:print:]]*$ ]] && at=$(sed -E 's#/+#/#g; s#(.)/$#\1#' <<<"$at")
-  vm_mount_point_ok "$at" || die "$(printf '%q' "$1") can't be a mount point: $VM_MOUNT_POINT_RULE"
+  vm_mount_point_ok "$at" || die "$(karchy-i18n vms.notMountPoint "$(printf '%q' "$1")")"
   echo "$at"
 }
 
@@ -571,7 +587,7 @@ cmd_share() {
       if [[ $json == true ]]; then
         shares_json
       elif ((${#SHARE_NAME[@]} == 0)); then
-        echo "'$name' shares no folders. Add one with: karchy vm share add $name <folder>"
+        say vms.sharesNoFoldersAdd "$name" "$name"
       else
         printf '%-20s %-10s %-24s %s\n' NAME ACCESS "MOUNT POINT" FOLDER
         shares_json | jq -r '.[] | [.name, (if .read_only then "read-only" else "read-write" end), .mount_point, .path] | @tsv' |
@@ -585,35 +601,35 @@ cmd_share() {
       path=${1:-}
       [[ -n $path && $path != -* ]] || usage
       shift
-      [[ -d $path ]] || die "no such folder: $path"
+      [[ -d $path ]] || die "$(karchy-i18n vms.noSuchFolder "$path")"
       path=$(readlink -f "$path")
-      [[ $path != *$'\n'* ]] || die "a folder whose name has a line break can't be shared"
+      [[ $path != *$'\n'* ]] || die "$(karchy-i18n vms.folderWhoseNameHas)"
       mode=rw
       while (($#)); do
         case $1 in
-          --name) share=${2:-}; [[ -n $share ]] || die "--name takes a name"; shift ;;
+          --name) share=${2:-}; [[ -n $share ]] || die "$(karchy-i18n vms.nameTakesName)"; shift ;;
           --read-only) mode=ro ;;
           --at) at=$(guest_path "${2:-}"); shift ;;
-          *) die "unknown option: $1" ;;
+          *) die "$(karchy-i18n vms.unknownOption "$1")" ;;
         esac
         shift
       done
       require_stopped "$name"
       if [[ -n $share ]]; then
         check_share_name "$share"
-        share_index "$share" >/dev/null && die "'$name' already shares a folder called '$share'"
+        share_index "$share" >/dev/null && die "$(karchy-i18n vms.alreadySharesFolderCalled "$name" "$share")"
       else
         share=$(share_default_name "$path")
       fi
       SHARE_NAME+=("$share") SHARE_MODE+=("$mode") SHARE_AT+=("$at") SHARE_PATH+=("$path")
       save_conf "$name"
-      echo "'$name' shares $path as '$share'$([[ $mode == ro ]] && echo ", read-only")."
+      if [[ $mode == ro ]]; then say vms.sharesReadOnly "$name" "$path" "$share"; else say vms.shares "$name" "$path" "$share"; fi
       ;;
     set)
       share=${1:-}
       [[ -n $share ]] || usage
       shift
-      i=$(share_index "$share") || die "'$name' has no shared folder called '$share' (karchy vm share list $name)"
+      i=$(share_index "$share") || die "$(karchy-i18n vms.hasNoSharedFolder "$name" "$share" "$name")"
       (($#)) || usage
       while (($#)); do
         case $1 in
@@ -624,7 +640,7 @@ cmd_share() {
             if [[ ${2:-} == none || -z ${2:-} ]]; then at=""; else at=$(guest_path "$2"); fi
             shift
             ;;
-          *) die "unknown option: $1" ;;
+          *) die "$(karchy-i18n vms.unknownOption "$1")" ;;
         esac
         shift
       done
@@ -632,19 +648,23 @@ cmd_share() {
       [[ -n $mode ]] && SHARE_MODE[i]=$mode
       [[ $set_at == true ]] && SHARE_AT[i]=$at
       save_conf "$name"
-      echo "'$share': $([[ ${SHARE_MODE[i]} == ro ]] && echo read-only || echo read-write), mounted at ${SHARE_AT[i]:-/mnt/$share} in a karchy guest."
+      if [[ ${SHARE_MODE[i]} == ro ]]; then
+        say vms.shareReadOnly "$share" "${SHARE_AT[i]:-/mnt/$share}"
+      else
+        say vms.shareReadWrite "$share" "${SHARE_AT[i]:-/mnt/$share}"
+      fi
       ;;
     remove)
       share=${1:-}
       [[ -n $share ]] || usage
-      i=$(share_index "$share") || die "'$name' has no shared folder called '$share' (karchy vm share list $name)"
+      i=$(share_index "$share") || die "$(karchy-i18n vms.hasNoSharedFolder "$name" "$share" "$name")"
       require_stopped "$name"
       SHARE_NAME=("${SHARE_NAME[@]:0:i}" "${SHARE_NAME[@]:i+1}")
       SHARE_MODE=("${SHARE_MODE[@]:0:i}" "${SHARE_MODE[@]:i+1}")
       SHARE_AT=("${SHARE_AT[@]:0:i}" "${SHARE_AT[@]:i+1}")
       SHARE_PATH=("${SHARE_PATH[@]:0:i}" "${SHARE_PATH[@]:i+1}")
       save_conf "$name"
-      echo "'$name' no longer shares '$share'."
+      say vms.noLongerShares "$name" "$share"
       ;;
     *) usage ;;
   esac
@@ -666,16 +686,16 @@ cmd_start() {
   while (($#)); do
     case $1 in
       --iso) iso=${2:-}; shift ;;
-      *) die "unknown option: $1" ;;
+      *) die "$(karchy-i18n vms.unknownOption "$1")" ;;
     esac
     shift
   done
   require_vm "$name"
   need qemu-system-x86_64
-  [[ -w /dev/kvm ]] || die "/dev/kvm is not usable; check that virtualization is on in the firmware settings"
-  is_running "$name" && die "'$name' is already running"
+  [[ -w /dev/kvm ]] || die "$(karchy-i18n vms.devKvmNotUsable)"
+  is_running "$name" && die "$(karchy-i18n vms.alreadyRunning "$name")"
   if [[ -n $iso ]]; then
-    [[ -f $iso ]] || die "no such ISO: $iso"
+    [[ -f $iso ]] || no_iso "$iso"
     iso=$(readlink -f "$iso")
   fi
   # A failed run leaves its unit behind; clear it so the name is free again.
@@ -693,14 +713,14 @@ cmd_start() {
   until [[ -S $(run_dir "$name")/qmp.sock ]]; do
     state=$(vm_state "$name")
     if [[ $state == stopped ]] || ((tries++ > 100)); then
-      echo "karchy-vm: '$name' did not start:" >&2
+      say vms.karchyVmDidNot "$name" >&2
       journalctl --user -u "$(unit "$name")" --since "@$since" -o cat --no-pager 2>/dev/null |
         grep -v -e '^Starting: ' -e '^Started karchy VM' -e '^Stopp' -e 'Consumed .* CPU time' >&2 || true
       exit 1
     fi
     sleep 0.1
   done
-  echo "Started '$name'. Show it with: karchy vm open $name"
+  say vms.startedShowKarchyVm "$name" "$name"
   notify_shell
 }
 
@@ -708,11 +728,11 @@ cmd_start() {
 qmp() {
   local sock reply
   sock="$(run_dir "$1")/qmp.sock"
-  [[ -S $sock ]] || die "no QMP socket for '$1'"
+  [[ -S $sock ]] || die "$(karchy-i18n vms.noQmpSocket "$1")"
   # The first reply answers qmp_capabilities, the second the command.
   reply=$(printf '%s\n%s\n' '{"execute":"qmp_capabilities"}' "$2" |
     socat -t 1 - "UNIX-CONNECT:$sock" | grep -E '"(return|error)"' | sed -n 2p || true)
-  [[ -n $reply ]] || die "QEMU did not answer on QMP"
+  [[ -n $reply ]] || die "$(karchy-i18n vms.qemuDidNotAnswer)"
   [[ $reply == *'"error"'* ]] && die "QEMU: $reply"
   echo "$reply"
 }
@@ -724,19 +744,20 @@ cmd_stop() {
   while (($#)); do
     case $1 in
       --timeout) timeout=${2:-}; shift ;;
-      *) die "unknown option: $1" ;;
+      *) die "$(karchy-i18n vms.unknownOption "$1")" ;;
     esac
     shift
   done
-  [[ $timeout =~ ^[0-9]+$ ]] || die "--timeout takes seconds"
+  [[ $timeout =~ ^[0-9]+$ ]] || die "$(karchy-i18n vms.timeoutTakesSeconds)"
   require_vm "$name"
   require_running "$name"
   need socat
   qmp "$name" '{"execute":"system_powerdown"}' >/dev/null
-  echo "Asked '$name' to shut down; waiting up to ${timeout}s."
+  say vms.askedShutDownWaiting "$name" "${timeout}"
   while is_running "$name"; do
     if ((waited >= timeout * 2)); then
-      local msg="'$name' is still running after ${timeout}s; the guest may be ignoring the power button. Force it off with: karchy vm kill $name"
+      local msg
+      msg=$(karchy-i18n vms.stillRunningAfter "$name" "$timeout")
       echo "karchy-vm: $msg" >&2
       [[ -t 1 ]] || karchy-notification-send -g vms "$(karchy-i18n vms.stillRunning "$name")" "$(karchy-i18n vms.stillRunningBody)" \
         --action "$(karchy-i18n vms.open)" karchy-vm manage --with "$name" 2>/dev/null || true
@@ -745,7 +766,7 @@ cmd_stop() {
     sleep 0.5
     waited=$((waited + 1))
   done
-  echo "'$name' is off."
+  say vms.off "$name"
 }
 
 cmd_kill() {
@@ -756,7 +777,7 @@ cmd_kill() {
   # SIGTERM to QEMU and swtpm: QEMU stops at once, like pulling the plug, but
   # flushes its disk writes first.
   systemctl --user stop "$(unit "$name")"
-  echo "'$name' was forced off."
+  say vms.wasForcedOff "$name"
 }
 
 cmd_open() {
@@ -766,7 +787,7 @@ cmd_open() {
   require_running "$name"
   need spicy
   sock="$(run_dir "$name")/spice.sock"
-  [[ -S $sock ]] || die "no display socket for '$name'"
+  [[ -S $sock ]] || die "$(karchy-i18n vms.noDisplaySocket "$name")"
   if command -v uwsm-app >/dev/null; then
     setsid -f uwsm-app -- spicy --uri="spice+unix://$sock" --title="$name" >/dev/null 2>&1
   else
@@ -782,12 +803,14 @@ cmd_delete() {
   require_stopped "$name"
   dir=$(vm_dir "$name")
   if [[ $yes != true ]]; then
-    [[ -t 0 ]] || die "pass --yes to delete '$name' without a prompt"
-    read -rp "Delete '$name' and its disk ($dir)? This cannot be undone. [y/N] " answer
-    [[ $answer == [yY]* ]] || { echo "Nothing was deleted."; exit 1; }
+    [[ -t 0 ]] || die "$(karchy-i18n vms.passYesDeleteWithout "$name")"
+    # The answer is y or n in every language, so [y/N] stays outside the
+    # catalog string.
+    read -rp "$(karchy-i18n vms.deleteAsk "$name" "$dir") [y/N] " answer
+    [[ $answer == [yY]* ]] || { say vms.nothingDeleted; exit 1; }
   fi
   rm -rf -- "$dir"
-  echo "Deleted '$name'."
+  say vms.deleted "$name"
   notify_shell
 }
 
@@ -825,7 +848,7 @@ cmd_snapshot() {
         rm -rf "$dir/snapshots/$snap.tpm"
         cp -a "$dir/tpm" "$dir/snapshots/$snap.tpm"
       fi
-      echo "Saved snapshot '$snap' of '$name'."
+      say vms.savedSnapshot "$snap" "$name"
       ;;
     restore)
       qemu-img snapshot -a "$snap" "$dir/disk.qcow2"
@@ -834,12 +857,12 @@ cmd_snapshot() {
         rm -rf "$dir/tpm"
         cp -a "$dir/snapshots/$snap.tpm" "$dir/tpm"
       fi
-      echo "Restored '$name' to snapshot '$snap'."
+      say vms.restoredSnapshot "$name" "$snap"
       ;;
     delete)
       qemu-img snapshot -d "$snap" "$dir/disk.qcow2"
       rm -rf "$dir/snapshots/$snap.vars.fd" "$dir/snapshots/$snap.tpm"
-      echo "Deleted snapshot '$snap' of '$name'."
+      say vms.deletedSnapshot "$snap" "$name"
       ;;
   esac
   notify_shell
@@ -859,27 +882,27 @@ cmd_screenshot() {
   while (($#)); do
     case $1 in
       --screen) screen=${2:-}; shift ;;
-      *) die "unknown option: $1" ;;
+      *) die "$(karchy-i18n vms.unknownOption "$1")" ;;
     esac
     shift
   done
-  [[ $screen == 1 || $screen == 2 ]] || die "--screen is 1 or 2"
+  [[ $screen == 1 || $screen == 2 ]] || die "$(karchy-i18n vms.screen)"
   require_vm "$name"
   require_running "$name"
   need socat
   load_conf "$name"
   # Only the virtio display has a second screen.
-  [[ $screen == 1 || (${CONF[screens]} == 2 && ${CONF[display]} == virtio) ]] || die "'$name' has one screen"
+  [[ $screen == 1 || (${CONF[screens]} == 2 && ${CONF[display]} == virtio) ]] || die "$(karchy-i18n vms.hasOneScreen "$name")"
   file=$(readlink -f "$file")
   # With 3D the screen is a frame on the host's GPU, which QEMU's screendump
   # can't save; the viewer's own copy of the first screen is asked for instead.
   if [[ ${CONF[gl]} == yes && ${CONF[display]} == virtio ]]; then
-    ((screen == 1)) || die "with 3D on, only the first screen can be saved"
+    ((screen == 1)) || die "$(karchy-i18n vms.dOnlyFirstScreen)"
     need spicy-screenshot magick
     ppm=$(mktemp --suffix=.ppm)
     if ! timeout 20 spicy-screenshot --uri="spice+unix://$(run_dir "$name")/spice.sock" -o "$ppm" >/dev/null 2>&1 || [[ ! -s $ppm ]]; then
       rm -f "$ppm"
-      die "the screen could not be read"
+      die "$(karchy-i18n vms.screenCouldNotRead)"
     fi
     magick "$ppm" "$file"
     rm -f "$ppm"

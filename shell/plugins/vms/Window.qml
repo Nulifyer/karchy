@@ -52,6 +52,8 @@ Item {
   property var cpuPrev: ({})
   property var snapshots: []
   property string error: ""
+  // karchy-vm's exit status behind `error`: 3 is a missing ISO.
+  property int errorStatus: 0
   property string notice: ""
   property string busy: ""
   // The shell keeps the plugin loaded while an action or the ISO chooser
@@ -356,6 +358,7 @@ Item {
         var said = String(errText || "").trim().replace(/^karchy-vm: /gm, "")
         // karchy-vm writes its errors as a command line's, in lower case.
         root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : Commons.I18n.t("vms.didntWork")
+        root.errorStatus = exitCode
       } else {
         var out = String(outText || "").trim().split("\n")
         if (!actionProc.quiet) root.notice = out[out.length - 1] || ""
@@ -671,9 +674,9 @@ Item {
         { free: root.hostFree, memory: root.hostMemory }, root.vms, tried)
       readonly property bool valid: errors.name === "" && errors.disk === "" && errors.ram === "" && name !== ""
       readonly property bool creating: root.busy.indexOf("Creating") === 0
-      // karchy-vm create's refusal of the ISO (moved or deleted since it was
+      // karchy-vm create's refusal of the ISO (exit status 3: moved or deleted since it was
       // chosen) goes beside the ISO, not above the page.
-      readonly property string isoError: root.error.indexOf("No such ISO") === 0 ? Commons.I18n.t("vms.isoGone") : ""
+      readonly property string isoError: root.error !== "" && root.errorStatus === 3 ? Commons.I18n.t("vms.isoGone") : ""
 
       function create() {
         if (root.busy !== "") return

@@ -20,4 +20,6 @@ vm_mount_point_ok() {
   [[ $at =~ ^/(mnt|media|srv)/[^/]+(/[^/]+)*$ || $at =~ ^/home/[^/]+/[^/]+(/[^/]+)*$ ]]
 }
 
+# karchy-vm says the rule in the person's language: vms.notMountPoint in
+# default/i18n/en/cli.json, which changes with it.
 VM_MOUNT_POINT_RULE="a mount point is a folder in /mnt, /media or /srv, or one inside a home (/home/<person>/<folder>)"

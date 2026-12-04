@@ -88,8 +88,14 @@ done
 # ---------------------------------------------------------------- the status
 mkdir -p "$tmp/bin" "$tmp/karchy/default/karchy"
 cp "$catalog" "$tmp/karchy/default/karchy/"
-# The messages people read come from the catalogs (karchy-i18n).
+# The messages people read come from this tree's catalogs (karchy-i18n).
 ln -s "$root/default/i18n" "$tmp/karchy/default/i18n"
+ln -s "$root/bin/karchy-i18n" "$tmp/bin/karchy-i18n"
+# The running shell and the real home's editor themes are left alone.
+for stand_in in karchy-shell karchy-theme-set-vscode; do
+  printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/$stand_in"
+  chmod +x "$tmp/bin/$stand_in"
+done
 cat >"$tmp/bin/pacman" <<'FAKE'
 #!/bin/bash
 case $1 in

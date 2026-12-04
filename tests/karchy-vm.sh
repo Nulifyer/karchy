@@ -28,7 +28,13 @@ cat >"$tmp/bin/qemu-img" <<'EOF'
 exit 0
 EOF
 chmod +x "$tmp/bin/"*
-export PATH="$tmp/bin:$PATH" HOME=$tmp/home XDG_RUNTIME_DIR=$tmp/run
+# The messages come from this tree's catalogs, in English (HOME is empty).
+ln -s "$root/bin/karchy-i18n" "$tmp/bin/karchy-i18n"
+# The running shell is left alone.
+printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/karchy-shell"
+chmod +x "$tmp/bin/karchy-shell"
+export PATH="$tmp/bin:$PATH" HOME=$tmp/home XDG_RUNTIME_DIR=$tmp/run KARCHY_PATH=$root
+unset XDG_CONFIG_HOME
 vm() { "$root/bin/karchy-vm" "$@"; }
 
 # ---- in ~/VMs
