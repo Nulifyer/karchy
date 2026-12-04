@@ -3,6 +3,12 @@
 # karchy:summary=Restart the Karchy shell
 # karchy:examples=karchy restart shell
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # A caller opened after dev link/unlink may disagree with the still-running
 # desktop. The user manager receives Hyprland's environment at session start.
 session_karchy_path=$(systemctl --user show-environment 2>/dev/null | sed -n 's/^KARCHY_PATH=//p' | tail -n 1)
@@ -30,7 +36,7 @@ if karchy-hyprland-session-locked; then
   locking=$(KARCHY_PATH="$session_karchy_path" KARCHY_SHELL_IPC_TIMEOUT=0.5s karchy-shell lock status 2>/dev/null |
     jq -r '.secure or .requested' 2>/dev/null)
   if [[ $locking == "true" ]]; then
-    echo "Refusing to restart Karchy shell while the session is locked." >&2
+    say restartShell.refusingRestartKarchyShell >&2
     exit 1
   fi
   relock=1
@@ -120,7 +126,7 @@ while (( SECONDS < deadline )); do
   sleep 0.1
 done
 if (( shell_ready == 0 )); then
-  echo "Karchy shell did not become ready after restart." >&2
+  say restartShell.karchyShellDidNot >&2
   exit 1
 fi
 
@@ -129,7 +135,7 @@ fi
 # first and depends on nothing else: a user stranded behind the failsafe must
 # not wait on the notification plugin, which may be slow or absent.
 if (( relock )) && ! relock_session; then
-  echo "Karchy shell restarted, but the session lock was not re-secured." >&2
+  say restartShell.karchyShellRestartedBut >&2
   exit 1
 fi
 
@@ -145,7 +151,7 @@ if (( notifications_were_running )); then
     sleep 0.1
   done
   if (( notifications_restored == 0 )); then
-    echo "Karchy shell restarted, but its notification service did not become ready." >&2
+    say restartShell.karchyShellRestartedBut2 >&2
     exit 1
   fi
 fi

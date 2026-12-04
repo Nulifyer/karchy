@@ -18,6 +18,12 @@
 #
 #   --sections   Print the section names, one per line
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # The window's sections, in the order shell/plugins/settings/Settings.qml
 # lists them.
 sections=(network bluetooth printers displays sound input keybindings appearance fonts notifications apps startup power storage datetime language accessibility users security ssh about)
@@ -32,7 +38,7 @@ usage() {
   echo "Usage: karchy settings [${sections[*]}] [item]" >&2
   # $1 is a section here when it is set.
   if [[ -n ${1:-} ]] && command -v "karchy-settings-$1" >/dev/null; then
-    echo "To read or change these settings from a terminal, run karchy-settings-$1." >&2
+    say settings.readChangeTheseSettings "$1" >&2
   fi
   exit 1
 }
@@ -49,19 +55,19 @@ section=$1
 [[ $section == features ]] && exec karchy-quick-install window @system
 
 if [[ $section == *" "* || " ${sections[*]} " != *" $section "* ]]; then
-  echo "karchy settings: there is no \"$section\" section." >&2
+  say settings.karchySettingsThereNo "$section" >&2
   usage
 fi
 (( $# <= 2 )) || usage "$section"
 # The page opens all the same, and says so with a way to Quick install.
 if [[ $section == printers ]] && ! karchy-settings-printers available; then
-  echo "Printing isn't installed. Add Printers & scanners in Quick install: karchy quick-install printers" >&2
+  say settings.printingIsntInstalledAdd >&2
 fi
 # An item where the section's own command would have taken a subcommand
 # (`karchy settings power status`): the window opens, and this says where
 # the subcommands are.
 if [[ -n ${2:-} ]] && command -v "karchy-settings-$section" >/dev/null; then
-  echo "Opening Settings. To read or change these settings from a terminal, run karchy-settings-$section." >&2
+  say settings.openingSettingsReadChange "$section" >&2
 fi
 
 karchy-shell shell summon karchy.settings "$(jq -cn --arg section "$section" --arg item "${2:-}" \

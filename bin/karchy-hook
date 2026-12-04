@@ -5,6 +5,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 if (( $# < 1 )); then
   echo "Usage: karchy-hook [name] [args...]"
   exit 1
@@ -28,13 +34,13 @@ HOOK_DIR="$HOOK_PATH.d"
 shift
 
 if [[ -f $HOOK_PATH ]]; then
-  bash "$HOOK_PATH" "$@" || echo "Hook failed: $HOOK_PATH"
+  bash "$HOOK_PATH" "$@" || say hook.hookFailed "$HOOK_PATH"
 fi
 
 if [[ -d $HOOK_DIR ]]; then
   for hook in "$HOOK_DIR"/*; do
     [[ -f $hook ]] || continue
     [[ $hook == *.sample ]] && continue
-    bash "$hook" "$@" || echo "Hook failed: $hook"
+    bash "$hook" "$@" || say hook.hookFailed "$hook"
   done
 fi

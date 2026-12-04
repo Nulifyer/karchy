@@ -14,6 +14,12 @@
 #   monospace    the monospace font, whichever is chosen (`karchy font set`)
 #   reset        karchy's default, Noto Sans
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 SCHEMA=org.gnome.desktop.interface
 # GNOME's own sizes; the text size scales them (karchy display text size).
 INTERFACE_PT=11
@@ -42,7 +48,7 @@ case "$font_name" in
   *)
     family=$(fc-list : family | tr ',' '\n' | sed 's/^ *//; s/ *$//' | grep -ixF -m1 -- "$font_name")
     if [[ -z $family ]]; then
-      echo "'$font_name' is not an installed font. karchy font app list shows the ones that are." >&2
+      say font.notInstalledFontKarchy "$font_name" >&2
       exit 1
     fi
     ;;

@@ -15,6 +15,12 @@
 # session's start (karchy-powerprofiles-init), the charger going in or out
 # and the low-battery warning (the shell's battery service).
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 action="${1:-autodetect}"
 requested_profile="${2:-}"
 
@@ -64,7 +70,7 @@ remember() {
 
 if [[ -n $requested_profile ]]; then
   profile_available "$requested_profile" || {
-    echo "Power profile is not available: $requested_profile" >&2
+    say powerProfile.powerProfileNotAvailable "$requested_profile" >&2
     exit 1
   }
 

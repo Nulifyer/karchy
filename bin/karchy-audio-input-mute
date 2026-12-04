@@ -2,6 +2,12 @@
 
 # karchy:summary=Toggle microphone mute. Drives the hardware mic-mute LED on laptops that expose one.
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # With no default source wpctl prints an error, nothing on stdout, and exits 0,
 # so only a Volume: answer says there is a microphone to toggle.
 if wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q '^Volume:'; then
@@ -15,7 +21,7 @@ if wpctl get-volume @DEFAULT_AUDIO_SOURCE@ 2>/dev/null | grep -q '^Volume:'; the
     karchy-osd -i microphone -m "$(karchy-i18n audio.micOn)"
   fi
 else
-  echo "No microphone found." >&2
+  say audio.noMicrophoneFound >&2
   karchy-osd -i microphone-off -m "$(karchy-i18n audio.noMicrophone)"
   exit 1
 fi

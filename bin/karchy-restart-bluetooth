@@ -2,6 +2,6 @@
 
 # karchy:summary=Unblock and restart the bluetooth service.
 
-echo -e "Unblocking bluetooth...\n"
+printf '%s\n\n' "$(karchy-i18n restartBluetooth.unblockingBluetooth)"
 rfkill unblock bluetooth
 rfkill list bluetooth

@@ -19,11 +19,12 @@ pending=$(LC_ALL=C pacman -Qu 2>/dev/null | grep -vc '\[ignored\]$' || true)
 
 echo
 if ((pending > 0)); then
-  echo "This system is behind: $pending packages have updates waiting, and new packages"
-  echo "can't be added until they are installed."
-  echo "Update the system first (karchy update), then try again."
+  karchy-i18n --count "$pending" pkg.behind "$pending"
+  echo
+  karchy-i18n pkg.updateFirst
+  echo
 else
-  echo "If the message above is about a dependency or a file that couldn't be"
-  echo "downloaded, update the system first (karchy update), then try again."
+  karchy-i18n pkg.updateIfDownload
+  echo
 fi
 exit 0

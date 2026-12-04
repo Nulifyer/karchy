@@ -14,6 +14,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 module_found() {
   local dir
   local paths=${QML_IMPORT_PATH:-}
@@ -24,7 +30,7 @@ module_found() {
 }
 
 if ! module_found; then
-  echo "karchy-files: the Karchy.Files module isn't installed (the karchy-files package)" >&2
+  say files.karchyFilesKarchyFiles >&2
   exit 1
 fi
 

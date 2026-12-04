@@ -3,6 +3,12 @@
 # karchy:summary=Launch the default browser as determined by xdg-settings.
 # karchy:args=[url]
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 default_browser=$(karchy-cmd-default-browser)
 
 # Read Exec= from the same data dirs karchy-cmd-default-browser searched, in
@@ -19,7 +25,7 @@ done
 # Handing an empty command to uwsm-app surfaces as "Command not found: \"\"",
 # which fails a keybinding silently. Say what is missing and how to fix it.
 if [[ -z $browser_exec ]]; then
-  echo "karchy-launch-browser: no default browser found; set one with 'karchy default browser <browser>'" >&2
+  say launchBrowser.karchyLaunchBrowserNo >&2
   karchy-notification-send -u critical -g app.browser "$(karchy-i18n browser.notFound)" "$(karchy-i18n browser.notFoundHint)"
   exit 1
 fi

@@ -15,6 +15,12 @@
 # reads `get` and sets with `set`, so it, Settings › Power and the keys use
 # the same levels.
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 no_osd=0
 if [[ ${1:-} == "--no-osd" ]]; then
   no_osd=1
@@ -33,7 +39,7 @@ for candidate in /sys/class/leds/*kbd_backlight*; do
 done
 
 if [[ -z $device ]]; then
-  echo "No keyboard backlight device found" >&2
+  say keyboardBacklight.noKeyboardBacklightDevice >&2
   exit 1
 fi
 

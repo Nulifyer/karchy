@@ -4,12 +4,18 @@
 # karchy:args=<packages...>
 # karchy:requires-sudo=true
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 installed=()
 declare -A installed_exact=()
 declare -A selected=()
 
 if ! installed_packages=$(pacman -Qq); then
-  echo "Unable to query installed packages; no packages were removed." >&2
+  say pkg.unableQueryInstalledPackages >&2
   exit 1
 fi
 

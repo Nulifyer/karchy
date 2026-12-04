@@ -15,6 +15,12 @@
 #   --no-restart  only write the choice: apps follow as they start, and the
 #                 shell at its next start
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 usage() {
   sed -n 's/^# karchy:args=/Usage: karchy-font-set /p' "$0"
 }
@@ -48,7 +54,7 @@ else
   # proportional font or part of a name would otherwise become the terminal font.
   family=$(karchy-font-list --names | grep -ixF -m1 -- "$font_name")
   if [[ -z $family ]]; then
-    echo "'$font_name' is not an installed monospace font. karchy font list shows the ones that are." >&2
+    say font.notInstalledMonospaceFont "$font_name" >&2
     exit 1
   fi
   font_name=$family

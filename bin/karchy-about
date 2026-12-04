@@ -72,10 +72,12 @@ release() {
   local version channel
   version=$(sed -n 's/^VERSION=//p' "$RELEASE" 2>/dev/null)
   channel=$(sed -n 's/^# channel=//p' "$SERVER" 2>/dev/null | head -n 1)
+  [[ -n $version ]] || version=$(karchy-i18n about.unknownVersion)
   if [[ -n $channel ]]; then
-    echo "${version:-unknown version} ($channel channel)"
+    karchy-i18n about.versionChannel "$version" "$channel"
+    echo
   else
-    echo "${version:-unknown version}"
+    echo "$version"
   fi
 }
 

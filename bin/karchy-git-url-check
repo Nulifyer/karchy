@@ -30,11 +30,11 @@ fail() {
 url="${1-}"
 
 if [[ -z $url ]]; then
-  fail "a git URL is required"
+  fail "$(karchy-i18n gitUrl.gitUrlRequired)"
 fi
 
 if [[ $url == -* || $url =~ ^[A-Za-z0-9][A-Za-z0-9+.-]*:: ]]; then
-  fail "'$url' names a git option or transport helper, not a repository."
+  fail "$(karchy-i18n gitUrl.namesGitOptionTransport "$url")"
 fi
 
 if [[ $url =~ ^([A-Za-z0-9][A-Za-z0-9+.-]*):// ]]; then
@@ -46,5 +46,5 @@ if [[ $url =~ ^([A-Za-z0-9][A-Za-z0-9+.-]*):// ]]; then
     fi
   done
 
-  fail "'$url' names the '$scheme' transport, which Karchy does not clone from."
+  fail "$(karchy-i18n gitUrl.namesTransportWhichKarchy "$url" "$scheme")"
 fi

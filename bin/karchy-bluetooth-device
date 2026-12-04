@@ -9,6 +9,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 usage() {
   echo "Usage: karchy-bluetooth-device [pair|connect|disconnect|forget] <address>" >&2
   exit 1
@@ -40,7 +46,7 @@ case "$action" in
     # the person's choice, which pairing sets once.
     power_on
     if ! timeout 20s bluetoothctl connect "$address" >/dev/null 2>&1; then
-      echo "Didn't connect. Check that it's on and in range." >&2
+      say bluetooth.didntConnectCheckIts >&2
       exit 2
     fi
     ;;

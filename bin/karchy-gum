@@ -18,10 +18,10 @@
 
 help_for() {
   case "$1" in
-    choose) echo "↑↓ move · enter select · esc cancel" ;;
-    filter) echo "type to filter · ↑↓ move · enter select · esc cancel" ;;
-    input) echo "enter continue · esc cancel" ;;
-    confirm) echo "←→ choose · enter confirm · y yes · n no" ;;
+    choose) karchy-i18n gum.chooseKeys ;;
+    filter) karchy-i18n gum.filterKeys ;;
+    input) karchy-i18n gum.inputKeys ;;
+    confirm) karchy-i18n gum.confirmKeys ;;
   esac
 }
 
@@ -56,7 +56,7 @@ if [[ $1 == confirm ]]; then
   if ((prompt > 0)); then
     args[prompt]="${args[prompt]}"$'\n'"$help"
   else
-    args+=("Are you sure?"$'\n'"$help")
+    args+=("$(karchy-i18n gum.areYouSure)"$'\n'"$help")
   fi
 elif ((header > 0)); then
   args[header]="${args[header]}"$'\n'"$help"

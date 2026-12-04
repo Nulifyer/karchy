@@ -4,6 +4,12 @@
 # karchy:args=<raise|lower|mute-toggle|+N|-N>
 # karchy:examples=karchy audio output volume raise | karchy audio output volume lower | karchy audio output volume mute-toggle | karchy audio output volume +1
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 action="${1:-}"
 
 if [[ -z $action ]]; then
@@ -16,7 +22,7 @@ fi
 # panel and the output switcher.
 sink="$(karchy-audio-output-sink)"
 if [[ -z $sink ]]; then
-  echo "Could not resolve an audio sink to control." >&2
+  say audio.couldNotResolveAudio >&2
   exit 1
 fi
 
@@ -93,7 +99,7 @@ elif [[ $action =~ ^([+-])([0-9]+)$ ]]; then
 
   current="$(volume_percent)"
   if [[ -z $current ]]; then
-    echo "Could not read volume for $sink." >&2
+    say audio.couldNotReadVolume "$sink" >&2
     exit 1
   fi
 

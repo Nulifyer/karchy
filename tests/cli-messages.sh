@@ -37,5 +37,15 @@ exit 1"
 check "plugin: disable without an id" "$(said karchy-plugin-disable)" "karchy-plugin-disable: plugin id is required
 exit 1"
 
+# karchy settings, fonts, git addresses
+check "settings: a section it doesn't have" "$(said karchy-settings nowhere | head -n 1)" 'karchy settings: there is no "nowhere" section.'
+check "font: one that isn't installed" "$(said karchy-font-set "No Such Font Mono")" "'No Such Font Mono' is not an installed monospace font. karchy font list shows the ones that are.
+exit 1"
+check "git address: a transport helper" "$(said karchy-git-url-check "ext::sh")" "karchy-git-url-check: 'ext::sh' names a git option or transport helper, not a repository.
+exit 1"
+check "gum: the keys under a choice" "$(karchy-i18n gum.chooseKeys)" "↑↓ move · enter select · esc cancel"
+check "packages: behind" "$(karchy-i18n --count 1 pkg.behind 1)" "This system is behind: 1 packages have updates waiting, and new packages
+can't be added until they are installed."
+
 echo "cli-messages: $pass passed, $failures failed"
 ((failures == 0))

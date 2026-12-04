@@ -7,6 +7,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 desktop_id="${1-}"
 entry_name="${2-}"
 
@@ -56,7 +62,7 @@ for dir in "${desktop_dirs[@]}"; do
 done
 
 if [[ -z $desktop_file ]]; then
-  echo "Could not find launcher entry: $desktop_file_name" >&2
+  say launcherEntry.couldNotFindLauncher "$desktop_file_name" >&2
   exit 1
 fi
 
@@ -112,5 +118,5 @@ if karchy-cmd-present flatpak && flatpak info "${desktop_file_name%.desktop}" >/
   exit 0
 fi
 
-echo "Don't know how to uninstall $desktop_file_name" >&2
+say launcherEntry.dontKnowHowUninstall "$desktop_file_name" >&2
 exit 1
