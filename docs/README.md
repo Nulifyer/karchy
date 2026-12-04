@@ -13,6 +13,7 @@
 - [Architecture](architecture.md): how the repository, the packages and the shell fit together.
 - [Packaging](../packaging/README.md): how the packages are built, versioned and published.
 - [Maintenance](maintenance.md): what keeps an installed machine current, the package set, migrations and what needs a person.
+- [Releasing](releasing.md): what each change, each stable release and each new version is checked for before it ships.
 
 These three are the product's specification. A change to karchy keeps them true:
 

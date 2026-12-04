@@ -86,7 +86,7 @@ Its `popularity` job refreshes how popular each Quick install app is on the 2nd 
 
 ## Releases (D-228, D-231)
 
-Every change reaches nightly with its push, once its `checks` workflow passes. Stable takes nightly by itself once nightly has gone 7 days without a change: nobody tags a routine release. A push restarts the 7 days, so a fix for something found on nightly reaches stable with the change it fixes.
+Every change reaches nightly with its push, once its `checks` workflow passes. Stable takes nightly by itself once nightly has gone 7 days without a change: nobody tags a routine release. A push restarts the 7 days, so a fix for something found on nightly reaches stable with the change it fixes. What is checked before a release, for nightly and for stable, is `docs/releasing.md` (D-347): a stable release waits for its release pass, in an issue labelled `release-hold`.
 
 | Channel | Gets | When |
 | --- | --- | --- |
