@@ -18,15 +18,10 @@ set -euo pipefail
 # shellcheck source-path=SCRIPTDIR source=common.sh
 source /usr/lib/karchy-vpn/common.sh
 nv_require_root
-[[ -r $NV_CONFIG ]] || { printf 'karchy-vpn is not set up yet: run karchy-vpn setup.\n' >&2; exit 1; }
-nv_load_config
-install -d -m 0755 "$NV_RUN" "$NV_STATE"
-
-readonly PAUSE_SECONDS=300
 
 command=${1:-}
 # What pkexec may run is exactly what the polkit rule allows; anything else
-# is for root's own callers.
+# is for root's own callers. It is refused before anything is read or made.
 if [[ -n ${PKEXEC_UID:-} ]]; then
   case "$command ${2:-}" in
     "mode off"|"mode auto"|"mode on"|"portal-pause "|"reconnect ") ;;
@@ -34,6 +29,12 @@ if [[ -n ${PKEXEC_UID:-} ]]; then
   esac
   (( $# <= 2 )) || { printf 'Too many arguments.\n' >&2; exit 2; }
 fi
+
+[[ -r $NV_CONFIG ]] || { printf 'karchy-vpn is not set up yet: run karchy-vpn setup.\n' >&2; exit 1; }
+nv_load_config
+install -d -m 0755 "$NV_RUN" "$NV_STATE"
+
+readonly PAUSE_SECONDS=300
 
 # Apply now and wait for the result, so the command can report it.
 apply() {
