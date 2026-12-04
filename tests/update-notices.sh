@@ -10,7 +10,8 @@ trap 'rm -rf "$tmp"' EXIT
 pass=0 failures=0
 check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: $1: got [$2] want [$3]"; fi; }
 notices() { "$root/bin/karchy-update-notices" "$@"; }
-export TZ=UTC
+# This tree's catalogs, in English; month names in the C locale.
+export TZ=UTC KARCHY_PATH=$root XDG_CONFIG_HOME=$tmp/config LC_ALL=C
 day=86400
 t0=1795000000 # 2026-11-18T11:06:40Z
 

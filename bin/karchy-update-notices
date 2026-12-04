@@ -28,7 +28,9 @@ KARCHY_NOW (unix time) stands in for the clock in tests/update-notices.sh.
 """
 
 import json
+import locale
 import os
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -43,14 +45,29 @@ def now():
     return int(os.environ.get("KARCHY_NOW") or time.time())
 
 
+# The words people read come from en/cli.json through karchy-i18n, in their
+# language; the karchy-i18n beside this file, so a checkout reads its own.
+I18N = os.path.join(os.path.dirname(os.path.realpath(__file__)), "karchy-i18n")
+
+
+def t(key, *args, count=None):
+    cmd = [I18N] + (["--count", str(count)] if count is not None else []) + [key] + [str(a) for a in args]
+    return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+
+
 def day(stamp):
-    """27 Nov: the day, as karchy's notifications write it."""
+    """27 Nov: the day, as karchy's notifications write it, with the month's
+    short name in the session's language."""
     when = datetime.fromtimestamp(stamp, timezone.utc).astimezone()
+    try:
+        locale.setlocale(locale.LC_TIME, "")
+    except locale.Error:
+        pass
     return f"{when.day} {when.strftime('%b')}"
 
 
 def days(n):
-    return "1 day" if n == 1 else f"{n} days"
+    return t("updateNotices.days", n, count=n)
 
 
 def iso(stamp):
@@ -72,10 +89,8 @@ def quiet(argv):
     result = {"channel": channel, "published": iso(published), "days": age,
               "quiet": age >= QUIET_DAYS, "title": "", "message": ""}
     if result["quiet"]:
-        result["title"] = "karchy's updates have stopped arriving"
-        result["message"] = (f"karchy's {channel} channel has published nothing since {day(published)}, "
-                             f"{days(age)} ago. Updates from Arch keep arriving; karchy's own may be stuck: "
-                             f"see {BUILDS}.")
+        result["title"] = t("updateNotices.quietTitle")
+        result["message"] = t("updateNotices.quiet", channel, day(published), days(age), BUILDS)
     print(json.dumps(result))
     return 0
 
@@ -110,15 +125,10 @@ def message(names, installed, available):
     available = available.rsplit("-", 1)[0]
     if installed and available:
         others = sum(1 for name in names if name not in ("hyprland", "hyprpm"))
-        line = f"Hyprland stays at {installed}"
-        if others == 1:
-            line += ", with 1 package that goes with it,"
-        elif others > 1:
-            line += f", with {others} packages that go with it,"
-        return line + f" until karchy's window titlebars support Hyprland {available}"
-    if len(names) == 1:
-        return "1 package stays as it is, to keep Hyprland and its window titlebars matched"
-    return f"{len(names)} packages stay as they are, to keep Hyprland and its window titlebars matched"
+        if others:
+            return t("updateNotices.hyprlandStaysWith", installed, others, available, count=others)
+        return t("updateNotices.hyprlandStays", installed, available)
+    return t("updateNotices.packagesStay", len(names), count=len(names))
 
 
 def hold(argv):
@@ -145,10 +155,9 @@ def hold(argv):
               "since": iso(since), "days": age, "long": clock - since >= HOLD_DAYS * DAY,
               "note": "", "title": "", "body": ""}
     if result["long"]:
-        result["note"] = f"Held back for {days(age)}, since {day(since)}."
-        result["title"] = "Hyprland's update is held back"
-        result["body"] = (f"{result['message']}. Held back for {days(age)}, since {day(since)}: "
-                          f"{', '.join(names)}. Everything else keeps updating.")
+        result["note"] = t("updateNotices.heldNote", days(age), day(since))
+        result["title"] = t("updateNotices.heldTitle")
+        result["body"] = t("updateNotices.heldBody", result["message"], days(age), day(since), ", ".join(names))
     print(json.dumps(result))
     return 0
 

@@ -111,7 +111,8 @@ trap 'rm -f "$tmp"' EXIT
 # replaces, is taken back (D-194): its "Update now" has nothing left to do.
 if [[ -n $previous_notified && $available != "$previous_notified" ]] &&
   { [[ -z $available ]] || [[ $quiet == "false" ]]; }; then
-  karchy-shell -q notifications withdraw "karchy $previous_notified is available" >/dev/null 2>&1 || true
+  # By its title, as it was sent: in the person's language.
+  karchy-shell -q notifications withdraw "$(karchy-i18n update.available "$previous_notified")" >/dev/null 2>&1 || true
   [[ -n $available ]] || notified=""
 fi
 
@@ -123,7 +124,7 @@ fi
 
 # A quiet channel: once per stall (its PUBLISHED time), taken back when it
 # publishes again.
-quiet_title="karchy's updates have stopped arriving"
+quiet_title=$(karchy-i18n updateNotices.quietTitle)
 quiet_notified=$(jq -r '.quiet_notified // ""' "$state" 2>/dev/null || true)
 quiet_key=$(jq -r 'select(.quiet) | .published' <<<"$quiet_json" 2>/dev/null || true)
 if [[ -n $quiet_notified && $quiet_key != "$quiet_notified" ]]; then
@@ -137,7 +138,7 @@ if [[ -n $quiet_key && -z $quiet_notified && $quiet == "false" ]]; then
 fi
 
 # A hold of 3 days or more: once per hold (its start), taken back when it ends.
-hold_title="Hyprland's update is held back"
+hold_title=$(karchy-i18n updateNotices.heldTitle)
 hold_notified=$(jq -r '.hold_notified // ""' "$state" 2>/dev/null || true)
 hold_key=$(jq -r 'select(.long) | .since' <<<"$hold_json" 2>/dev/null || true)
 if [[ -n $hold_notified && $hold_key != "$hold_notified" ]]; then

@@ -25,6 +25,12 @@
 
 set -uo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 json=false
 case ${1:-} in
   "") ;;
@@ -51,11 +57,11 @@ if [[ $json == true ]]; then
   exit 0
 fi
 if [[ $points == null ]]; then
-  echo "This session can't list the restore points without a password. Run: sudo snapper -c root list" >&2
+  say snapshot.sessionCantListRestore >&2
   exit 1
 fi
 if [[ $(jq length <<<"$points") == 0 ]]; then
-  echo "No restore points yet."
+  say snapshot.noRestorePointsYet
   exit 0
 fi
 # number, date and description, as the boot menu shows the last two;

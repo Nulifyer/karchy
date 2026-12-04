@@ -38,7 +38,7 @@ From the password on, the update holds a logind block inhibitor for shutdown and
 - `karchy-update --saved-plan` prints the last check's plan (`~/.local/state/karchy/update-plan.json`) while no package has changed since, else nothing. Its `checked` says how old it is; run `--plan` for a current answer.
 - `karchy-update -y` skips the question and paru's review. Use it only when the user asks for an unattended update.
 - `karchy-update --confirmed <checked>` is the Updates window's Install: no question when the plan is still the one with that `checked` time (`~/.local/state/karchy/update-plan.json`). Do not use it yourself; the user agrees in the window.
-- `karchy-update --status` prints the run in progress or the last result as JSON (`state`: running, done, failed, cancelled, stopped or none; `step`, `message`, `restart`). It reads `$XDG_RUNTIME_DIR/karchy/update.json`. `karchy-update --focus` brings the running update's terminal forward.
+- `karchy-update --status` prints the run in progress or the last result as JSON (`state`: running, done, failed, cancelled, stopped or none; `stepId` and `step`, the step's id and its English name; `message`, in the person's language, and `messageId`, `migrationsFailed` when a migration failed; `restart`). It reads `$XDG_RUNTIME_DIR/karchy/update.json`. `karchy-update --focus` brings the running update's terminal forward.
 - Exit status: 0 done, 130 cancelled (or another update was already running), 1 failed.
 - `karchy updates` opens the Updates window, which shows the same plan and follows an update while it runs.
 - If the plan lists Arch news, tell the user to read it before the update. Arch announces manual steps there.

@@ -3,5 +3,11 @@
 # karchy:summary=Restart system time synchronization
 # karchy:requires-sudo=true
 
-echo "Updating time..."
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
+say updateTime.updatingTime
 sudo systemctl restart systemd-timesyncd

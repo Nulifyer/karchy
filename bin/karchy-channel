@@ -18,6 +18,12 @@
 
 set -Eeuo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 SERVER_FILE=/etc/pacman.d/karchy-server
 CHANNELS="stable nightly"
 
@@ -34,7 +40,7 @@ status() {
   channel=$(current_channel)
   version=$(release_field VERSION)
   echo "channel: ${channel:-unknown}"
-  echo "release: ${version:-unknown} ($(release_field COMMIT))"
+  say channel.release "${version:-unknown}" "$(release_field COMMIT)"
 }
 
 # The channels that have a release (a published repository database), one per
@@ -68,7 +74,7 @@ apply() {
   restore() {
     printf '%s\n' "$previous" >"$SERVER_FILE"
     pacman -Syy >/dev/null 2>&1 || true
-    echo "karchy-channel: the switch to $channel failed; still on the previous channel" >&2
+    say channel.karchyChannelSwitchFailed "$channel" >&2
   }
   trap restore ERR
 
@@ -103,9 +109,9 @@ case "${1:-status}" in
     channel=${2:-}
     [[ " $CHANNELS " == *" $channel "* ]] || { echo "Usage: karchy-channel set <stable|nightly>" >&2; exit 1; }
     if [[ $(current_channel) == "$channel" ]]; then
-      echo "Already on the $channel channel; making sure karchy's packages match it."
+      say channel.alreadyChannelMakingSure "$channel"
     else
-      echo "Moving karchy to the $channel channel."
+      say channel.movingKarchyChannel "$channel"
     fi
     # The password first: a cancel there closes the window (130), not Failed.
     sudo -v || exit 130

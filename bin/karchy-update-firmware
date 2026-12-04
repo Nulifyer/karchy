@@ -15,7 +15,13 @@
 # Esc stops asking. A restart to finish is asked for at the end.
 
 set -e
-echo -e "\e[32mUpdate Firmware\e[0m"
+
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+printf '\e[32m%s\e[0m\n' "$(karchy-i18n firmware.updateFirmware)"
 
 # The password first: Esc or Ctrl+C at it is a cancel (exit 130), so the
 # window closes instead of showing Failed.
@@ -32,12 +38,12 @@ skipped_file="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/firmware-skipped"
 fwupdmgr refresh --force
 
 if ! updates=$(karchy-update-firmware-list --all); then
-  echo "fwupd didn't answer. Nothing was changed." >&2
+  say firmware.fwupdDidntAnswerNothing >&2
   exit 1
 fi
 if [[ $(jq length <<<"$updates") == "0" ]]; then
   echo
-  echo "No firmware updates for this computer."
+  say firmware.noFirmwareUpdatesComputer
   karchy-update-check --firmware || true
   exit 0
 fi
@@ -55,7 +61,7 @@ for update in "${list[@]}"; do
   printf '\e[1m%s\e[0m  %s → %s\n' "$name" "$(jq -r .current <<<"$update")" "$version"
   summary=$(jq -r '.summary' <<<"$update")
   [[ -z $summary ]] || echo "$summary"
-  [[ $(jq -r .skipped <<<"$update") != "true" ]] || echo "You skipped this version before."
+  [[ $(jq -r .skipped <<<"$update") != "true" ]] || say firmware.youSkippedVersionBefore
   choice=$(karchy-gum choose --header "$(karchy-i18n update.firmwareAsk "$name" "$version")" \
     "$(karchy-i18n update.update)" "$(karchy-i18n update.notNow)" "$(karchy-i18n update.skipVersion)") || choice=""
   case "$choice" in
@@ -66,14 +72,14 @@ for update in "${list[@]}"; do
         [[ $(jq -r .restart <<<"$update") != "true" ]] || restart=true
         sed -i "\|^$id |d" "$skipped_file" 2>/dev/null || true
       else
-        echo "$name wasn't updated."
+        say firmware.wasntUpdated "$name"
       fi
       ;;
     "Not now") ;;
     "Skip this version")
       mkdir -p "$(dirname "$skipped_file")"
       grep -qxF "$id $version" "$skipped_file" 2>/dev/null || echo "$id $version" >>"$skipped_file"
-      echo "The bar and the Updates window stop showing $name $version. A newer version shows again."
+      say firmware.barUpdatesWindowStop "$name" "$version"
       ;;
     *)
       stopped=true
@@ -89,7 +95,7 @@ if [[ $restart == "true" ]]; then
   if karchy-gum confirm --affirmative "$(karchy-i18n update.restartNow)" --negative "$(karchy-i18n update.later)" "$(karchy-i18n update.restartToFinishFirmware)"; then
     systemctl reboot
   else
-    echo "The firmware update finishes at the next restart."
+    say firmware.firmwareUpdateFinishesNext
   fi
 fi
 

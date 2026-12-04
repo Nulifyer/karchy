@@ -138,6 +138,11 @@ else
   bold="" dim="" green="" yellow="" red="" blue="" reset=""
 fi
 step_total=6
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
 step() { printf '\n%s[%s/%s]%s %s%s%s\n' "$blue$bold" "$1" "$step_total" "$reset" "$bold" "$2" "$reset"; }
 note() { printf '      %s%s%s\n' "$dim" "$*" "$reset"; }
 good() { printf '      %s✓%s %s\n' "$green" "$reset" "$*"; }
@@ -154,13 +159,13 @@ run_migrations() {
   local result name log
   while read -r result name; do
     case $result in
-      done) note "migration $name" ;;
+      done) note "$(karchy-i18n update.migration "$name")" ;;
       # The computer's part, where sudo has no password now.
       waiting) ;;
       *)
         log=$state_dir/migrations/$name.log
         [[ $name == machine/* ]] && log=/var/lib/karchy/migrations/${name#machine/}.log
-        warn "migration $name failed; it runs again at the next update (log: $log)"
+        warn "$(karchy-i18n update.migrationFailed "$name" "$log")"
         failed_migrations+=("$name")
         ;;
     esac
@@ -185,20 +190,20 @@ transaction_started() {
 network_down() {
   local state
   # A session without the right to ask again (polkit) reads the last answer.
-  state=$(timeout 10 nmcli -t networking connectivity check 2>/dev/null) ||
-    state=$(timeout 5 nmcli -t networking connectivity 2>/dev/null) || return 1
+  state=$(LC_ALL=C timeout 10 nmcli -t networking connectivity check 2>/dev/null) ||
+    state=$(LC_ALL=C timeout 5 nmcli -t networking connectivity 2>/dev/null) || return 1
   [[ $state == none || $state == limited ]]
 }
 on_error() {
   local message
   if [[ $failed_reason == network ]] && ! transaction_started; then
-    message="The network went away. Nothing was changed. Run karchy update again when you're back online."
+    message=$(karchy-i18n update.networkGone)
   elif [[ $failed_reason == network ]]; then
-    message="The network went away during the update. What was installed before stays; run karchy update again when you're back online to finish."
+    message=$(karchy-i18n update.networkGoneDuring)
   elif transaction_started; then
-    message="The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Some packages may already be updated; the restore point from before the update is in the boot menu under Snapshots. Fix the cause and run karchy update again."
+    message=$(karchy-i18n update.stepFailedChanged "${failed_command:-$BASH_COMMAND}")
   else
-    message="The update stopped: this step failed: ${failed_command:-$BASH_COMMAND}. Nothing was changed. Fix the cause and run karchy update again."
+    message=$(karchy-i18n update.stepFailed "${failed_command:-$BASH_COMMAND}")
   fi
   fail "$message"
   run_result=failed run_message=$message
@@ -215,18 +220,24 @@ if [[ $plan_only != "true" ]]; then
     if [[ $(read_status | jq -r .state) == running ]]; then
       # Not a failure: the update asked for is running. Its terminal comes
       # forward and this one closes.
-      note "An update is already running in another window."
+      note "$(karchy-i18n update.alreadyRunning)"
       karchy-update --focus >/dev/null 2>&1 || true
       exit 130
     fi
-    note "Waiting for karchy's mirror ranking to finish…"
+    note "$(karchy-i18n update.waitingMirrors)"
     flock "$lock_fd"
   fi
 fi
 
 # ------------------------------------------------------------------ run state
 # What the Updates window shows while this runs (update.json, above).
-run_step="Checking for updates" run_result="" run_message="" run_restart=false
+# The step is an id (stepId), which the window says in the person's language
+# (updates.stepName.<id>), and its English name (step), for a window from
+# before stepId. messageId names a message the window acts on.
+declare -A step_names=([check]="Checking for updates" [waitInstall]="Waiting for another install to finish"
+  [answer]="Waiting for your answer" [password]="Waiting for your password" [restorePoint]="Taking a restore point"
+  [keys]="Signing keys" [packages]="System packages" [aur]="AUR packages" [configs]="Config files" [desktop]="Desktop")
+run_step_id=check run_step=${step_names[check]} run_result="" run_message="" run_message_id="" run_restart=false
 run_started=$(date -u +%Y-%m-%dT%H:%M:%SZ)
 write_state() {
   [[ $plan_only != "true" ]] || return 0
@@ -234,16 +245,17 @@ write_state() {
   mkdir -p "${run_state%/*}" 2>/dev/null || return 0
   tmp=$(mktemp "$run_state.XXXXXX" 2>/dev/null) || return 0
   jq -n --argjson pid "$$" --arg terminal "${KARCHY_TERMINAL_KEY:-}" \
-    --arg state "${run_result:-running}" --arg step "$run_step" --arg message "$run_message" \
+    --arg state "${run_result:-running}" --arg step "$run_step" --arg stepId "$run_step_id" \
+    --arg message "$run_message" --arg messageId "$run_message_id" \
     --arg started "$run_started" --arg before "${before:-}" --arg after "${after:-}" \
     --argjson restart "$run_restart" \
     --arg finished "$([[ -n $run_result ]] && date -u +%Y-%m-%dT%H:%M:%SZ)" \
-    '{state: $state, pid: $pid, terminal: $terminal, step: $step, message: $message,
+    '{state: $state, pid: $pid, terminal: $terminal, step: $step, stepId: $stepId, message: $message, messageId: $messageId,
       started: $started, finished: $finished, before: $before, after: $after, restart: $restart}' >"$tmp" 2>/dev/null &&
     mv "$tmp" "$run_state" || rm -f "$tmp"
 }
 step_state() {
-  run_step=$1
+  run_step_id=$1 run_step=${step_names[$1]}
   write_state
 }
 # The Updates window's history (karchy-update-history) shows what pacman
@@ -293,7 +305,7 @@ finish() {
     case $code in
       0) run_result="done" ;;
       130) run_result=cancelled ;;
-      129) run_result=stopped run_message="The update's window was closed before it finished." ;;
+      129) run_result=stopped run_message=$(karchy-i18n update.windowClosed) ;;
       *) run_result=failed ;;
     esac
   fi
@@ -309,7 +321,7 @@ if [[ $plan_only == "true" ]]; then
 else
   trap 'finish $?' EXIT
 fi
-step_state "Checking for updates"
+step_state check
 
 # A missing file (a dev checkout has no release file) reads as unknown.
 release_version() {
@@ -368,10 +380,10 @@ emit_plan() {
   if [[ -z $error ]]; then mv "$saved_plan.tmp" "$saved_plan"; else rm -f "$saved_plan.tmp"; fi
 }
 
-printf '%skarchy update%s  %s%s, %s channel%s\n' "$bold" "$reset" "$dim" "${before:-unknown}" "${channel:-unknown}" "$reset"
+printf '%skarchy update%s  %s%s%s\n' "$bold" "$reset" "$dim" "$(karchy-i18n update.header "${before:-$(karchy-i18n update.unknown)}" "${channel:-$(karchy-i18n update.unknown)}")" "$reset"
 
 # ------------------------------------------------------------ 1. check, no root
-step 1 "Checking for updates"
+step 1 "$(karchy-i18n update.step.check)"
 db="${TMPDIR:-/tmp}/karchy-update-db-$UID"
 # A plan reads its own copy, so it never races an update's. Install in the
 # Updates window reads that same copy: it is minutes old at most, so the sync
@@ -385,14 +397,14 @@ held=() hold_args=() held_line="" hold_json=null quiet_json=null quiet_line=""
 wait_for_installs() {
   local what
   if what=$(karchy-system-installing list --packages 2>/dev/null); then
-    step_state "Waiting for another install to finish"
-    note "Waiting for another install to finish: $(head -n 1 <<<"$what")…"
+    step_state waitInstall
+    note "$(karchy-i18n update.waitingInstall "$(head -n 1 <<<"$what")")"
     karchy-system-installing wait --packages
-    good "It finished"
+    good "$(karchy-i18n update.itFinished)"
   fi
   if [[ -e /var/lib/pacman/db.lck ]] && ! pgrep -x pacman >/dev/null; then
-    fail "pacman's lock file is left from an install that stopped (/var/lib/pacman/db.lck). Nothing is installing now, so remove it: sudo rm /var/lib/pacman/db.lck, then run karchy update again."
-    run_result=failed run_message="pacman's lock file is left from an install that stopped. Remove /var/lib/pacman/db.lck, then try again."
+    fail "$(karchy-i18n update.lockLeft)"
+    run_result=failed run_message=$(karchy-i18n update.lockLeftShort)
     exit 1
   fi
 }
@@ -469,9 +481,9 @@ check_details=$(head -c 4000 "$check_errors")
 rm -f "$check_errors"
 if ((rc != 0 && rc != 2)); then
   if network_down; then
-    check_message="Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
+    check_message=$(karchy-i18n update.offline)
   else
-    check_message="Couldn't reach the package repositories. Check the network and try again."
+    check_message=$(karchy-i18n update.unreachable)
   fi
   if [[ $plan_only == "true" ]]; then
     emit_plan "$check_message" "$check_details"
@@ -522,11 +534,11 @@ if ((${#held[@]} > 0)); then
   # Said as what the update does and why, not as something karchy is behind
   # on (AGENTS.md); the names are in the plan and behind the window's Details.
   held_line=$(jq -r '.message // ""' <<<"$hold_json")
-  [[ -n $held_line ]] || held_line="${#held[@]} package(s) stay as they are, to keep Hyprland and its window titlebars matched"
+  [[ -n $held_line ]] || held_line=$(karchy-i18n --count "${#held[@]}" update.heldPackages "${#held[@]}")
   if [[ -n $repo_updates || -n $aur_updates || ${#retire_remove[@]} -gt 0 ]]; then
-    held_line+="; the rest is updated."
+    held_line=$(karchy-i18n update.heldRestUpdated "$held_line")
   else
-    held_line+="; everything else is up to date."
+    held_line=$(karchy-i18n update.heldRestCurrent "$held_line")
   fi
   hold_note=$(jq -r '.note // ""' <<<"$hold_json")
   [[ -z $hold_note ]] || held_line+=" $hold_note"
@@ -558,29 +570,29 @@ if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
     warn "$held_line"
     run_result="done" run_message=$held_line
   else
-    good "Everything is up to date."
-    run_result="done" run_message="Everything was already up to date."
+    good "$(karchy-i18n update.upToDate)"
+    run_result="done" run_message=$(karchy-i18n update.wasUpToDate)
   fi
   # karchy's changes to this computer that haven't run yet (one failed, or
   # the computer was updated with pacman alone) need the password; a
   # person's own run without it.
   if karchy-migrate status --machine 2>/dev/null | grep -q '^pending '; then
     if id -nG | grep -qw wheel; then
-      note "karchy has changes to finish on this computer."
-      LC_MESSAGES=C sudo -v || note "They wait for the next update."
+      note "$(karchy-i18n update.changesToFinish)"
+      LC_MESSAGES=C sudo -v || note "$(karchy-i18n update.changesWait)"
     else
-      note "An administrator's karchy update finishes karchy's changes to this computer."
+      note "$(karchy-i18n update.changesByAdmin)"
     fi
   fi
   run_migrations
   notify_failed_migrations
   if ((${#failed_migrations[@]} > 0)); then
-    run_message="Everything was already up to date, but ${#failed_migrations[@]} migration(s) failed; they run again at the next update."
+    run_message=$(karchy-i18n --count "${#failed_migrations[@]}" update.upToDateMigrationsFailed "${#failed_migrations[@]}")
   fi
   # A feature added or removed since the last run gains or loses its skill,
   # and an agent's skills folder is brought into ~/.agents/skills.
   while read -r line; do
-    note "agent skills: $line"
+    note "$(karchy-i18n update.agentSkills "$line")"
   done < <(karchy-agent-skills --move 2>&1 || true)
   karchy-update-check --quiet >/dev/null 2>&1 || true
   exit 0
@@ -627,12 +639,12 @@ done < <(pacman -Qo /usr/share/applications/*.desktop 2>/dev/null)
 restart_pattern='^(linux|linux-[a-z0-9-]+|nvidia.*|lib32-nvidia.*|mesa|lib32-mesa|systemd|glibc|linux-firmware.*|amd-ucode|intel-ucode|hyprland)$'
 friendly() {
   case "$1" in
-    linux | linux-*-headers | linux-[a-z]*) [[ $1 == linux-firmware* ]] && echo "Device firmware" || echo "Linux kernel" ;;
-    nvidia* | lib32-nvidia*) echo "NVIDIA driver" ;;
-    mesa | lib32-mesa) echo "Graphics drivers (Mesa)" ;;
-    amd-ucode | intel-ucode) echo "CPU microcode" ;;
+    linux | linux-*-headers | linux-[a-z]*) [[ $1 == linux-firmware* ]] && say update.friendly.firmware || say update.friendly.kernel ;;
+    nvidia* | lib32-nvidia*) say update.friendly.nvidia ;;
+    mesa | lib32-mesa) say update.friendly.mesa ;;
+    amd-ucode | intel-ucode) say update.friendly.microcode ;;
     systemd) echo "systemd" ;;
-    glibc) echo "C library (glibc)" ;;
+    glibc) say update.friendly.glibc ;;
     hyprland) echo "Hyprland" ;;
     *) echo "$1" ;;
   esac
@@ -682,47 +694,51 @@ show_summary() {
     printf '\n      %skarchy %s → %s%s\n' "$bold" "$before" "$latest" "$reset"
   elif ((karchy_count > 0)); then
     # Parts of the installed release (karchy-settings, karchy-themes…).
-    printf '\n      %skarchy%s: %s updated\n' "$bold" "$reset" "$( ((karchy_count == 1)) && echo "1 package" || echo "$karchy_count packages")"
+    printf '\n      %skarchy%s: %s\n' "$bold" "$reset" "$(karchy-i18n --count "$karchy_count" update.karchyPackages "$karchy_count")"
   fi
   if ((${#apps[@]} > 0)); then
-    printf '\n      %sApps%s\n' "$bold" "$reset"
+    printf '\n      %s%s%s\n' "$bold" "$(karchy-i18n update.apps)" "$reset"
     printf '%s\n' "${apps[@]}" | sort -f | while IFS=$'\t' read -r name old new; do
       printf '        %-28s %s%s%s → %s\n' "$name" "$dim" "$old" "$reset" "$new"
     done
   fi
   if ((system > 0)); then
-    local line="${system} system component(s)"
+    local line
     if ((${#notable[@]} > 0)); then
-      line+=", including $(printf '%s\n' "${!notable[@]}" | sort | paste -sd, - | sed 's/,/, /g')"
+      line=$(karchy-i18n --count "$system" update.systemIncluding "$system" "$(printf '%s\n' "${!notable[@]}" | sort | paste -sd, - | sed 's/,/, /g')")
+    else
+      line=$(karchy-i18n --count "$system" update.systemComponents "$system")
     fi
-    printf '\n      %sSystem%s  %s\n' "$bold" "$reset" "$line"
+    printf '\n      %s%s%s  %s\n' "$bold" "$(karchy-i18n update.system)" "$reset" "$line"
   fi
   if ((${#retire_remove[@]} > 0)); then
-    printf '\n      %sRemoved by karchy%s  %s %s(no longer part of karchy)%s\n' "$bold" "$reset" "${retire_remove[*]}" "$dim" "$reset"
+    printf '\n      %s%s%s  %s %s%s%s\n' "$bold" "$(karchy-i18n update.removedByKarchy)" "$reset" "${retire_remove[*]}" "$dim" "$(karchy-i18n update.noLongerPart)" "$reset"
   fi
   if ((${#retire_keep[@]} > 0)); then
-    printf '\n      %sKept%s  %s %s(no longer part of karchy, but you installed it yourself)%s\n' "$bold" "$reset" "${retire_keep[*]}" "$dim" "$reset"
+    printf '\n      %s%s%s  %s %s%s%s\n' "$bold" "$(karchy-i18n update.kept)" "$reset" "${retire_keep[*]}" "$dim" "$(karchy-i18n update.keptYours)" "$reset"
   fi
   if [[ -n $held_line ]]; then
     printf '\n      %s!%s %s\n' "$yellow" "$reset" "$held_line"
   fi
-  [[ -n $size ]] && printf '\n      %s%s to download%s\n' "$dim" "$size" "$reset"
+  [[ -n $size ]] && printf '\n      %s%s%s\n' "$dim" "$(karchy-i18n update.toDownload "$size")" "$reset"
   if [[ $needs_restart == "true" ]]; then
-    printf '      %s↻ A restart finishes this update.%s\n' "$yellow" "$reset"
+    printf '      %s↻ %s%s\n' "$yellow" "$(karchy-i18n update.restartFinishes)" "$reset"
   fi
 }
 
 # Every package, for anyone who wants to see them all.
 show_details() {
-  printf '\n      %sEvery package%s\n' "$bold" "$reset"
+  local new_word
+  new_word=$(karchy-i18n update.new)
+  printf '\n      %s%s%s\n' "$bold" "$(karchy-i18n update.everyPackage)" "$reset"
   while IFS=$'\t' read -r name new old; do
     [[ -n $name ]] || continue
     marker=" "
     is_karchy "$name" && marker="${blue}k${reset}"
     [[ $name =~ $restart_pattern ]] && marker="${yellow}↻${reset}"
-    printf '      %s %-28s %s%s%s → %s\n' "$marker" "$name" "$dim" "${old:-new}" "$reset" "$new"
+    printf '      %s %-28s %s%s%s → %s\n' "$marker" "$name" "$dim" "${old:-$new_word}" "$reset" "$new"
   done <<<"$changes"
-  printf '\n      %sk%s karchy   %s↻%s needs a restart\n' "$blue" "$reset" "$yellow" "$reset"
+  printf '\n      %sk%s karchy   %s↻%s %s\n' "$blue" "$reset" "$yellow" "$reset" "$(karchy-i18n update.needsRestart)"
 }
 
 show_summary
@@ -735,7 +751,7 @@ if [[ $plan_only == "true" ]]; then
 fi
 # The window showed the news already.
 if [[ -n $news_tsv && -z $confirmed ]]; then
-  printf '\n      %sArch news since your last update%s (read before updating: https://archlinux.org/news/)\n' "$yellow$bold" "$reset"
+  printf '\n      %s%s%s %s\n' "$yellow$bold" "$(karchy-i18n update.archNews)" "$reset" "$(karchy-i18n update.archNewsRead)"
   while IFS=$'\t' read -r date title; do printf '        %s  %s\n' "$date" "$title"; done <<<"$news_tsv"
 fi
 
@@ -751,7 +767,7 @@ plan_lines() {
 plan_difference() {
   local shown now
   [[ $(jq -r '.checked // ""' "$saved_plan" 2>/dev/null) == "$confirmed" ]] || {
-    echo "The list the Updates window showed is gone; here is the list as it is now."
+    say update.listGone
     return
   }
   shown=$(jq -r '(.changes[] | [.name, .new] | @tsv), ((.retired.remove // [])[] | [., "removed"] | @tsv)' "$saved_plan" | sort -u)
@@ -761,11 +777,11 @@ plan_difference() {
     while IFS=$'\t' read -r name was is; do
       [[ $was != "$is" ]] || continue
       if [[ -z $was ]]; then
-        echo "New since the check: $name ${is/removed/(removed)}"
+        if [[ $is == removed ]]; then say update.newRemoved "$name"; else say update.newSince "$name" "$is"; fi
       elif [[ -z $is ]]; then
-        echo "No longer part of the update: $name"
+        say update.noLongerInUpdate "$name"
       else
-        echo "$name: now $is (the check found $was)"
+        say update.nowIs "$name" "$is" "$was"
       fi
     done
 }
@@ -779,12 +795,12 @@ if [[ -n $confirmed ]]; then
     ask=false
   else
     printf '\n'
-    warn "Since the Updates window checked, the list changed:"
+    warn "$(karchy-i18n update.listChanged)"
     sed 's/^/        /' <<<"$difference"
   fi
 fi
 if [[ $ask == "true" ]]; then
-  step_state "Waiting for your answer"
+  step_state answer
   source karchy-restart-gum 2>/dev/null || true
   while :; do
     echo
@@ -794,21 +810,21 @@ if [[ $ask == "true" ]]; then
       "$(karchy-i18n update.update)") break ;;
       "$(karchy-i18n update.showDetails)") show_details ;;
       # Declined or Esc: the window closes (130, AGENTS.md).
-      *) note "Nothing was changed."; exit 130 ;;
+      *) note "$(karchy-i18n update.nothingChanged)"; exit 130 ;;
     esac
   done
 fi
 
 # The password once. Its prompt closed (Ctrl+C, or Enter on an empty
 # password) is a cancel; sudo's own three wrong tries are a failure.
-step_state "Waiting for your password"
+step_state password
 sudo_errors=$(mktemp)
 if ! LC_MESSAGES=C sudo -v 2> >(tee "$sudo_errors" >&2); then
   wait 2>/dev/null || true
-  note "Nothing was changed."
+  note "$(karchy-i18n update.nothingChanged)"
   if grep -q "incorrect password attempt" "$sudo_errors"; then
     rm -f "$sudo_errors"
-    run_result=failed run_message="The password was wrong three times. Nothing was changed."
+    run_result=failed run_message=$(karchy-i18n update.passwordWrong)
     exit 1
   fi
   rm -f "$sudo_errors"
@@ -823,7 +839,7 @@ keepalive=$!
 wait_for_installs
 # A restart, shut down or sleep now would stop the update partway: logind
 # refuses one that doesn't ignore this, and the power menu asks first.
-exec {inhibit_fd}> >(exec karchy-system-installing hold "Installing updates" >/dev/null 2>&1)
+exec {inhibit_fd}> >(exec karchy-system-installing hold "$(karchy-i18n update.holdReason)" >/dev/null 2>&1)
 # What decides, after the packages, whether the shell restarts (A-18): its
 # own files, and Quickshell and Qt, which the running shell has loaded.
 shell_files() {
@@ -854,12 +870,12 @@ restore_point() {
     run_snapshot=$number
     snap_skip=(SNAP_PAC_SKIP=y)
     paru_skip=(--sudoflags --preserve-env=SNAP_PAC_SKIP)
-    good "Restore point $number: \"Before update: $what\" (in the boot menu under Snapshots)"
+    good "$(karchy-i18n update.restorePoint "$number" "Before update: $what")"
   else
-    warn "Couldn't take a restore point; pacman's own snapshots are taken instead"
+    warn "$(karchy-i18n update.noRestorePoint)"
   fi
 }
-step_state "Taking a restore point"
+step_state restorePoint
 restore_point
 
 # pacman for the two steps that download, with a way round a mirror caught in
@@ -889,7 +905,7 @@ pacman_sync() {
     # configuration, so no file of the user's may be part of it (pacman.conf
     # can name hooks and download commands). pacman's output is only read.
     conf=$(sudo karchy-mirrors-demote --config <"$out" 2>/dev/null) || { conf=""; break; }
-    warn "A mirror could not serve a package; trying the next ones"
+    warn "$(karchy-i18n update.mirrorFailed)"
     if sudo env "${snap_skip[@]}" pacman --config "$conf" --color auto "$@"; then
       rm -f "$out"
       sudo rm -rf "${conf%/*}"
@@ -909,8 +925,8 @@ pacman_sync() {
 }
 
 # ----------------------------------------------------------------- 3. keyrings
-step 2 "Signing keys"
-step_state "Signing keys"
+step 2 "$(karchy-i18n update.step.keys)"
+step_state keys
 mapfile -t keyrings < <(awk '{ print $1 }' <<<"$repo_updates" | grep -E '^(archlinux|cachyos|omarchy|karchy)-keyring$' || true)
 if ((${#keyrings[@]} > 0)); then
   pacman_sync -Sy --needed --noconfirm "${keyrings[@]}"
@@ -920,12 +936,12 @@ else
 fi
 
 # ---------------------------------------------------------- 4. system packages
-step 3 "System packages"
-step_state "System packages"
+step 3 "$(karchy-i18n update.step.packages)"
+step_state packages
 if [[ -n $repo_updates ]]; then
   log_lines=$(wc -l </var/log/pacman.log 2>/dev/null || echo 0)
   pacman_sync -Syu --noconfirm "${hold_args[@]}"
-  good "System packages updated"
+  good "$(karchy-i18n update.packagesUpdated)"
   [[ -z $held_line ]] || warn "$held_line"
   # What packages printed while installing (manual steps, changed defaults)
   # scrolls past above; repeat it where it can be read. Hooks' output (the
@@ -936,7 +952,7 @@ if [[ -n $repo_updates ]]; then
          / \[ALPM\] / { hook = 0; next }
          !hook && sub(/^\[[^]]*\] \[ALPM-SCRIPTLET\] /, "") && NF' | head -n 40 || true)
   if [[ -n $notices ]]; then
-    warn "Notes from the updated packages:"
+    warn "$(karchy-i18n update.packageNotes)"
     sed 's/^/        /' <<<"$notices"
   fi
 else
@@ -958,60 +974,60 @@ for _round in 1 2 3 4 5 6 7 8; do
   if sudo env "${snap_skip[@]}" pacman --color auto -Rn --noconfirm -- "${removable[@]}"; then
     removed+=("${removable[@]}")
   else
-    warn "Couldn't remove ${removable[*]}; the next update tries again"
+    warn "$(karchy-i18n update.couldntRemove "${removable[*]}")"
     break
   fi
 done
 if ((${#removed[@]} > 0)); then
-  good "Removed what karchy no longer uses: ${removed[*]}"
+  good "$(karchy-i18n update.removedUnused "${removed[*]}")"
 fi
 if ((${#retire_remove[@]} > 0)); then
   for name in "${retire_remove[@]}"; do
     printf '%s\n' "${removed[@]:-}" | grep -qxF -- "$name" && continue
-    pacman -Qq -- "$name" >/dev/null 2>&1 && note "$name stays: another installed package still needs it"
+    pacman -Qq -- "$name" >/dev/null 2>&1 && note "$(karchy-i18n update.stillNeeded "$name")"
   done
 fi
 
 # ------------------------------------------------------------- 5. AUR packages
-step 4 "AUR packages"
-step_state "AUR packages"
+step 4 "$(karchy-i18n update.step.aur)"
+step_state aur
 if [[ -n $aur_updates ]]; then
   if [[ $assume_yes == "true" ]]; then
     env "${snap_skip[@]}" paru "${paru_skip[@]}" --color auto -Sua --noconfirm --skipreview
   else
     # paru shows each changed build script before building it with your
     # rights; read it before you continue (Arch Wiki, AUR).
-    note "paru shows what changed in each AUR package's build files; review it before you continue"
+    note "$(karchy-i18n update.paruReview)"
     env "${snap_skip[@]}" paru "${paru_skip[@]}" --color auto -Sua
   fi
-  good "AUR packages updated"
+  good "$(karchy-i18n update.aurUpdated)"
 else
   good "Nothing to update"
 fi
 
 # ----------------------------------------------------- 6. config files, desktop
-step 5 "Config files"
-step_state "Config files"
+step 5 "$(karchy-i18n update.step.configs)"
+step_state configs
 # Config files that an update could not replace because they were changed
 # here: pacman leaves the new version beside them as .pacnew (or keeps the old
 # one as .pacsave). Merging them is a person's call, so say so.
 mapfile -t pacnew < <(pacdiff --output 2>/dev/null)
 if ((${#pacnew[@]} > 0)); then
-  warn "${#pacnew[@]} updated config file(s) wait beside your changed ones:"
+  warn "$(karchy-i18n --count "${#pacnew[@]}" update.pacnewWait "${#pacnew[@]}")"
   printf '        %s\n' "${pacnew[@]}"
   if command -v code >/dev/null; then
-    note "Merge them with: DIFFPROG='code --wait --diff' pacdiff -s"
+    note "$(karchy-i18n update.mergeWith "DIFFPROG='code --wait --diff' pacdiff -s")"
   else
-    note "Review them with: DIFFPROG='diff -u' pacdiff -s"
+    note "$(karchy-i18n update.reviewWith "DIFFPROG='diff -u' pacdiff -s")"
   fi
   karchy-notification-send -g config "$(karchy-i18n update.pacnewTitle)" \
     "$(karchy-i18n --count "${#pacnew[@]}" update.pacnew "${#pacnew[@]}")" {inhibit_fd}>&- || true
 else
-  good "No config files to review"
+  good "$(karchy-i18n update.noConfigs)"
 fi
 
-step 6 "Desktop"
-step_state "Desktop"
+step 6 "$(karchy-i18n update.step.desktop)"
+step_state desktop
 run_migrations
 notify_failed_migrations {inhibit_fd}>&-
 # Agent skills (karchy-agent-skills): a feature package this update added or
@@ -1020,7 +1036,7 @@ notify_failed_migrations {inhibit_fd}>&-
 # that moved is said again in the summary.
 agent_skills_moved=()
 while read -r line; do
-  note "agent skills: $line"
+  note "$(karchy-i18n update.agentSkills "$line")"
   [[ $line == "brought "* ]] && agent_skills_moved+=("$line")
 done < <(karchy-agent-skills --move 2>&1 || true)
 # The shell restarts only when what it runs changed: a restart closes the
@@ -1028,12 +1044,12 @@ done < <(karchy-agent-skills --move 2>&1 || true)
 # update of other packages leaves them be (A-18). Hyprland reloads its own
 # configuration after a karchy package (the reload-guard pacman hook).
 if [[ -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  good "Done (no desktop session to reload)"
+  good "$(karchy-i18n update.doneNoDesktop)"
 elif [[ $(shell_files) != "$shell_before" ]]; then
   karchy-reload-desktop {inhibit_fd}>&-
-  good "Desktop reloaded"
+  good "$(karchy-i18n update.desktopReloaded)"
 else
-  good "Nothing on the desktop to reload"
+  good "$(karchy-i18n update.nothingToReload)"
 fi
 # The user's own post-update hook (~/.config/karchy/hooks/post-update and
 # post-update.d/), as Omarchy runs it: as the user, with no arguments, after
@@ -1050,26 +1066,26 @@ date +%s >"$state_dir/last-update"
 after=$(release_version)
 echo
 if ((${#failed_migrations[@]} > 0)); then
-  printf '%s! Update complete, but %s migration(s) failed:%s\n' "$yellow$bold" "${#failed_migrations[@]}" "$reset"
+  printf '%s! %s%s\n' "$yellow$bold" "$(karchy-i18n --count "${#failed_migrations[@]}" update.completeMigrationsFailed "${#failed_migrations[@]}")" "$reset"
   printf '    %s\n' "${failed_migrations[@]}"
-  printf '  %sThey run again at the next update; the log of each is named above.%s\n' "$dim" "$reset"
+  printf '  %s%s%s\n' "$dim" "$(karchy-i18n update.migrationsRunAgain)" "$reset"
 else
-  printf '%s✓ Update complete%s\n' "$green$bold" "$reset"
+  printf '%s✓ %s%s\n' "$green$bold" "$(karchy-i18n update.complete)" "$reset"
 fi
 [[ -z $held_line ]] || printf '  %s\n' "$held_line"
 if [[ -n $after && $after != "$before" ]]; then
   printf '  karchy %s → %s\n' "$before" "$after"
   notes=$(notes_url "$after")
-  [[ -z $notes ]] || printf '  %sRelease notes: %s%s\n' "$dim" "$notes" "$reset"
+  [[ -z $notes ]] || printf '  %s%s%s\n' "$dim" "$(karchy-i18n update.releaseNotes "$notes")" "$reset"
 fi
 for line in "${agent_skills_moved[@]}"; do
-  printf '  Agent skills: %s %s(details above)%s\n' "$line" "$dim" "$reset"
+  printf '  %s %s%s%s\n' "$(karchy-i18n update.agentSkillsMoved "$line")" "$dim" "$(karchy-i18n update.detailsAbove)" "$reset"
 done
 # Packages nothing needs any more that karchy didn't retire: yours to judge.
 mapfile -t orphans < <(karchy-package-retire orphans 2>/dev/null || true)
 if ((${#orphans[@]} > 0)); then
-  printf '  %sNo longer needed by anything (left installed): %s%s\n' "$dim" "${orphans[*]}" "$reset"
-  printf '  %sRemove them with: sudo pacman -Rns %s%s\n' "$dim" "${orphans[*]}" "$reset"
+  printf '  %s%s%s\n' "$dim" "$(karchy-i18n update.orphans "${orphans[*]}")" "$reset"
+  printf '  %s%s%s\n' "$dim" "$(karchy-i18n update.removeOrphans "sudo pacman -Rns ${orphans[*]}")" "$reset"
 fi
 # The running kernel's modules are gone once its package was replaced.
 if [[ ! -d /usr/lib/modules/$(uname -r) ]] || [[ $needs_restart == "true" ]]; then
@@ -1078,7 +1094,8 @@ fi
 run_result="done"
 [[ -z $held_line ]] || run_message=$held_line
 if ((${#failed_migrations[@]} > 0)); then
-  run_message="Installed, but ${#failed_migrations[@]} migration(s) failed; they run again at the next update."
+  run_message=$(karchy-i18n --count "${#failed_migrations[@]}" update.installedMigrationsFailed "${#failed_migrations[@]}")
+  run_message_id=migrationsFailed
 fi
 write_state
 record_run
@@ -1091,12 +1108,11 @@ if [[ $run_restart == "true" ]]; then
   # (karchy-hw-nvidia-stale): what is opened from here on has no graphics
   # card until the restart, which makes this restart worth doing now.
   if karchy-hw-nvidia-stale; then
-    warn "Warning: the NVIDIA driver was updated. Until you restart, apps you open run"
-    printf '        without the graphics card: they draw slowly, and games may not start.\n'
+    warn "$(karchy-i18n update.nvidiaStale | sed '2,$s/^/        /')"
   fi
   if [[ $assume_yes != "true" ]] && karchy-gum confirm --affirmative "$(karchy-i18n update.restartNow)" --negative "$(karchy-i18n update.later)" "$(karchy-i18n update.restartToFinish)"; then
     systemctl reboot
   else
-    warn "Restart when convenient to finish the update."
+    warn "$(karchy-i18n update.restartLater)"
   fi
 fi

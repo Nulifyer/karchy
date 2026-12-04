@@ -115,6 +115,8 @@ jobs:
         run: tests/update-hold.sh
       - name: A channel quiet for 14 days and a hold of 3 are said once each, and taken back when they end (D-232)
         run: tests/update-notices.sh && tests/update-check.sh
+      - name: karchy update's summary says what changes, in the catalog's English
+        run: tests/update-summary.sh
       - name: Firmware updates fwupd knows of show in the bar and the Updates window, and a skipped version stays hidden (D-300)
         run: tests/update-firmware.sh
 

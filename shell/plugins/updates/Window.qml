@@ -71,7 +71,7 @@ Item {
   readonly property var runNote: {
     var note = Model.runMessage(run, now)
     var sameFailure = checkError && (note && note.text === checkError.error
-      || run.state === "failed" && run.step === "Checking for updates")
+      || run.state === "failed" && Model.stepId(run) === "check")
     return sameFailure ? null : note
   }
   property double now: Date.now()

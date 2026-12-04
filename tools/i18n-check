@@ -91,6 +91,9 @@ SHELL_CALL = re.compile(r"(?<![\w.$])(?:(?:Commons\.)?I18n\.|strings\.|Words\.)?
 CLI_KEY = re.compile(r"(['\"]?)([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)\1(?=[\s)\"'`;|,]|$)")
 # A script's own short name for karchy-i18n: say() { karchy-i18n "$@"; ...
 CLI_WRAPPER = re.compile(r"^\s*(?:function\s+)?([\w-]+)\s*\(\)\s*\{\s*(?:\n\s*)?karchy-i18n\s+\"\$@\"", re.M)
+# A Python command's: def t(key, *args, ...) that runs karchy-i18n, called
+# t("key", ...).
+CLI_PY_WRAPPER = re.compile(r"^def\s+(\w+)\(key\b", re.M)
 NOTIFY_LINE = re.compile(r"\bkarchy-notification-send\b")
 PROMPT_LINE = re.compile(r"\bkarchy-menu-select\b|\bkarchy-gum\s+(?:confirm|choose|input)\b|"
                          r"(?<![\w-])gum\s+(?:confirm|choose|input|spin)\b|\bkarchy-file-choose\b.*--title")
@@ -422,6 +425,9 @@ def cli_keys_used(root):
             # karchy-capture-screenshot names them in one.
             names = ["karchy-i18n"] + [re.escape(n) for n in CLI_WRAPPER.findall(text)]
             call = re.compile(r"(?<![\w-])(?:" + "|".join(names) + r")\s+")
+            py = [re.escape(n) for n in CLI_PY_WRAPPER.findall(text)]
+            if py:
+                call = re.compile(r"(?<![\w-])(?:(?:" + "|".join(names) + r")\s+|(?:" + "|".join(py) + r")\(\s*)")
             for m in call.finditer(text):
                 i = m.end()
                 if text.startswith("--count", i):

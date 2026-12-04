@@ -12,7 +12,7 @@ const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").re
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
 const M = new Function("Words", src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, quiet: quiet, count: count, channelOptions: channelOptions, versionColumns: versionColumns }")(Words)
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, stepId: stepId, quiet: quiet, count: count, channelOptions: channelOptions, versionColumns: versionColumns }")(Words)
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -43,6 +43,16 @@ assert.strictEqual(M.runMessage({ state: "failed", message: "The network went aw
 assert.match(M.runMessage({ state: "failed", message: "", finished: ago(1) }, now).text, /terminal says why/)
 assert.strictEqual(M.runMessage({ state: "stopped", message: "", finished: ago(1) }, now).kind, "warning")
 assert.strictEqual(M.runMessage({ state: "done", message: "Installed, but 1 migration(s) failed; they run again at the next update.", finished: ago(1) }, now).kind, "warning")
+// The step and the message by their ids, whatever language the run's words
+// are in (karchy-update's stepId and messageId); the English words count
+// only in a file from before the ids.
+note = M.runMessage({ state: "running", step: "System packages", stepId: "packages" }, now)
+assert.strictEqual(note.text, "Installing updates: system packages… Keep the computer on.")
+assert.match(M.runMessage({ state: "running", step: "Warten", stepId: "password" }, now).text, /password/)
+assert.strictEqual(M.stepId({ step: "Checking for updates" }), "check")
+assert.strictEqual(M.stepId({ step: "Checking for updates", stepId: "check" }), "check")
+assert.strictEqual(M.runMessage({ state: "done", message: "Installiert, aber 1 Migration schlug fehl.", messageId: "migrationsFailed", finished: ago(1) }, now).kind, "warning")
+assert.strictEqual(M.runMessage({ state: "done", message: "Installed, but this is a hold's line", messageId: "", finished: ago(1) }, now), null)
 
 // Update history (karchy-update-history, D-199).
 assert.deepStrictEqual(M.parseHistory("not json"), [])

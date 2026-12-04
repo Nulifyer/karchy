@@ -33,6 +33,12 @@
 
 set -uo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # KARCHY_RESTORE_POINT stands in for the helper (tests).
 HELPER=${KARCHY_RESTORE_POINT:-/usr/lib/karchy/restore-point}
 
@@ -64,7 +70,7 @@ else
   description="Before $description"
 fi
 
-[[ -x $HELPER ]] || { echo "karchy-snapshot-create: $HELPER is missing; is karchy-settings installed?" >&2; exit 1; }
+[[ -x $HELPER ]] || { say snapshot.helperMissing "$HELPER" >&2; exit 1; }
 # Judged before anything is asked.
 "$HELPER" check "$description" || exit 65
 
@@ -72,19 +78,19 @@ code=0
 if ((EUID == 0)); then
   number=$("$HELPER" create "$description") || code=$?
 else
-  echo "Creating a restore point: \"$description\". An administrator's password is asked for." >&2
+  say snapshot.creatingRestorePointAdministrators "$description" >&2
   number=$(pkexec "$HELPER" create "$description") || code=$?
 fi
 case $code in
   0) ;;
-  126) echo "Cancelled: no restore point was made." >&2; exit 130 ;;
-  127) echo "The password wasn't accepted: no restore point was made." >&2; exit 1 ;;
-  *) echo "No restore point was made (snapper failed)." >&2; exit 1 ;;
+  126) say snapshot.cancelled >&2; exit 130 ;;
+  127) say snapshot.passwordRefused >&2; exit 1 ;;
+  *) say snapshot.snapperFailed >&2; exit 1 ;;
 esac
 
 if [[ $json == true ]]; then
   jq -n -c --argjson number "$number" --arg description "$description" '{number: $number, description: $description}'
 else
-  echo "Restore point $number made: \"$description\". It is in the boot menu under Snapshots." >&2
+  say snapshot.restorePointMadeBoot "$number" "$description" >&2
   echo "$number"
 fi

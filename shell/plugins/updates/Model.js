@@ -183,16 +183,31 @@ function parseRun(text) {
 // { kind, text, action } with action "show" (bring the terminal forward) or
 // "restart". A finished run is told for half an hour; one that needs a
 // restart until the restart, which clears the file.
+// The run's step by its id (karchy-update's stepId), or by its English name
+// in a file written before stepId.
+var STEP_IDS = {
+  "Checking for updates": "check", "Waiting for another install to finish": "waitInstall",
+  "Waiting for your answer": "answer", "Waiting for your password": "password",
+  "Taking a restore point": "restorePoint", "Signing keys": "keys", "System packages": "packages",
+  "AUR packages": "aur", "Config files": "configs", "Desktop": "desktop"
+}
+function stepId(run) {
+  return run ? run.stepId || STEP_IDS[run.step] || "" : ""
+}
+
 function runMessage(run, now) {
   if (!run) return null
   if (run.state === "running") {
-    if (run.step === "Waiting for your password")
+    var step = stepId(run)
+    if (step === "password")
       return { kind: "info", text: Words.t("updates.waitingPassword", "Installing updates: the terminal is waiting for your password."), action: "show" }
-    if (run.step === "Waiting for your answer")
+    if (step === "answer")
       return { kind: "info", text: Words.t("updates.waitingAnswer", "Installing updates: the terminal is waiting for your answer."), action: "show" }
-    if (run.step === "Waiting for another install to finish")
+    if (step === "waitInstall")
       return { kind: "info", text: Words.t("updates.waitingOther", "Installing updates: waiting for another install to finish first."), action: "show" }
-    return { kind: "info", text: run.step ? Words.t("updates.installingStep", "Installing updates: %1… Keep the computer on.").replace("%1", run.step.toLowerCase())
+    // The step's name as it reads inside the sentence ("system packages").
+    var name = step !== "" ? Words.t("updates.stepName." + step, String(run.step || "").toLowerCase()) : String(run.step || "").toLowerCase()
+    return { kind: "info", text: name ? Words.t("updates.installingStep", "Installing updates: %1… Keep the computer on.").replace("%1", name)
       : Words.t("updates.installing", "Installing updates… Keep the computer on."), action: "show" }
   }
   var finished = Date.parse(run.finished || "")
@@ -200,7 +215,9 @@ function runMessage(run, now) {
   if (run.state === "done" && run.restart)
     return { kind: "warning", text: Words.t("updates.restartToFinish", "Restart to finish installing the updates."), action: "restart" }
   if (!recent) return null
-  if (run.state === "done" && run.message && run.message.indexOf("Installed, but") === 0)
+  // Installed, but a migration failed: by its id, or by its English words
+  // in a file written before messageId.
+  if (run.state === "done" && run.message && (run.messageId !== undefined ? run.messageId === "migrationsFailed" : run.message.indexOf("Installed, but") === 0))
     return { kind: "warning", text: run.message, action: "" }
   if (run.state === "done" && run.before && run.after && run.before !== run.after) {
     var pair = versionPair(run.before, run.after)

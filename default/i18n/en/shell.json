@@ -1201,6 +1201,13 @@
     "other": "%1 firmware updates"
   },
   "updates.dateAt": "%1, %2",
+  "updates.stepName.check": "checking for updates",
+  "updates.stepName.restorePoint": "taking a restore point",
+  "updates.stepName.keys": "signing keys",
+  "updates.stepName.packages": "system packages",
+  "updates.stepName.aur": "aur packages",
+  "updates.stepName.configs": "config files",
+  "updates.stepName.desktop": "desktop",
   "settings.findPlaceholder": "Find a setting  (Ctrl+F)",
   "settings.find": "Find a setting",
   "settings.noMatch": "No settings match “%1”.",
