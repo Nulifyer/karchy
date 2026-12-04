@@ -1,7 +1,8 @@
 #!/bin/bash
 # A language as a package of its own (D-343), with the test-only French of
 # tests/languages/: karchy-lang builds nothing without a language folder and
-# karchy-lang-fr with one; karchy's own package leaves the folder to it;
+# karchy-lang-fr with one, and one package for each of karchy's own languages
+# (with makepkg: their files and dependencies); karchy's own package leaves the folder to it;
 # installed into a made-up root, `karchy-language` lists it and switches to
 # it, suggests languages from a made-up computer's time zone, regional format
 # and keyboard layouts (D-346), karchy-i18n, the session's LANG and (with Quickshell) the shell and
@@ -23,13 +24,15 @@ lacks() { if grep -qF -- "$3" <<<"$2"; then bad "$1: [$3] is there"; else ok "$1
 # A QML warning or error names its file and line ("Foo.qml:12: TypeError").
 qml_errors() { grep -E '\.qml:[0-9]+|TypeError|ReferenceError|SyntaxError' "$1"; }
 
-# The tree karchy is packaged from, with the test language added as a
-# translator would add one: its folder and its locales.json entry.
+# The tree karchy is packaged from, its languages replaced by the test
+# language, added as a translator would add one: its folder and its
+# locales.json entry. The test's French is small and fixed, so what it
+# checks doesn't move as the real French is translated.
 tree=$t/tree
 mkdir -p "$tree"
 git -C "$root" ls-files -z -co --exclude-standard | grep -zv '^themes/' |
   tar -C "$root" --null -T - -cf - 2>/dev/null | tar -C "$tree" -xf -
-plain_registry=$(cat "$tree/default/i18n/locales.json")
+find "$tree/default/i18n" -mindepth 1 -maxdepth 1 -type d ! -name en -exec rm -rf {} +
 cp -r "$root/tests/languages/fr" "$tree/default/i18n/fr"
 jq -s '.[0] * .[1]' "$root/default/i18n/locales.json" "$root/tests/languages/locales.json" >"$tree/default/i18n/locales.json"
 
@@ -54,12 +57,19 @@ loader.exec_module(build)
 print(" ".join(build.split_names(Path(sys.argv[2]), dict(os.environ))))' "$root/packaging/build" "$1"; }
 
 mkdir -p "$t/english/default/i18n"
-cp -r "$root/default/i18n/." "$t/english/default/i18n/"
+cp -r "$root/default/i18n/en" "$root/default/i18n/locales.json" "$root/default/i18n/plural.jq" "$t/english/default/i18n/"
 cp "$root/LICENSE" "$t/english/"
 build_dir "$t/build-en" "$t/english"
 is "karchy-lang makes nothing while English is the only language" "$(names "$t/build-en")" ""
 build_dir "$t/build" "$tree"
 is "...and karchy-lang-fr from default/i18n/fr" "$(names "$t/build")" "karchy-lang-fr"
+# karchy's own languages, as packaging/build makes them from this repository.
+mkdir -p "$t/shipped"
+cp -r "$root/default" "$root/LICENSE" "$t/shipped/"
+build_dir "$t/build-shipped" "$t/shipped"
+shipped_codes=$(jq -r 'keys - ["en"] | .[]' "$root/default/i18n/locales.json")
+is "...one package for each language locales.json describes" "$(names "$t/build-shipped")" \
+  "$(for code in $shipped_codes; do printf 'karchy-lang-%s ' "${code,,}"; done | sed 's/ $//')"
 
 pkg=""
 if [[ -z ${NO_MAKEPKG:-} ]] && command -v makepkg >/dev/null && command -v fakeroot >/dev/null && (( EUID != 0 )); then
@@ -78,6 +88,22 @@ if [[ -z ${NO_MAKEPKG:-} ]] && command -v makepkg >/dev/null && command -v faker
   fi
 else
   echo "skip makepkg is not here: the package() functions stand in"
+fi
+if [[ -n $pkg ]]; then
+  if (cd "$t/build-shipped" && PKGDEST=$t/build-shipped SRCDEST=$t/build-shipped BUILDDIR=$t/build-shipped/work \
+    makepkg --config "$t/makepkg.conf" --nodeps --noconfirm >"$t/makepkg-shipped.log" 2>&1); then
+    for code in $shipped_codes; do
+      lang_pkg=$(echo "$t"/build-shipped/karchy-lang-"${code,,}"-*.pkg.tar.zst)
+      [[ -f $lang_pkg ]] || { bad "makepkg made no karchy-lang-${code,,}"; continue; }
+      is "karchy-lang-${code,,}: the three catalogs and the license, not the maintainers' translated-from.json" \
+        "$(tar -tf "$lang_pkg" | grep -v '^\.' | grep -v '/$' | sort | tr '\n' ' ')" \
+        "usr/share/karchy/default/i18n/$code/cli.json usr/share/karchy/default/i18n/$code/menu.json usr/share/karchy/default/i18n/$code/shell.json usr/share/licenses/karchy-lang-${code,,}/LICENSE "
+      want=$(jq -r --arg c "$code" '["karchy"] + (.[$c].packages // []) | join(" ")' "$root/default/i18n/locales.json")
+      is "...depending on $want" "$(tar -xOf "$lang_pkg" .PKGINFO | sed -n 's/^depend = //p' | paste -sd' ')" "$want"
+    done
+  else
+    bad "makepkg of karchy's languages: $(tail -5 "$t/makepkg-shipped.log")"
+  fi
 fi
 
 # --- Installed into a made-up root ------------------------------------------
@@ -451,9 +477,17 @@ has "...and says why" "$out" "French can't be added: the package repositories ha
 out=$(run karchy-language add xx 2>&1)
 has "an unknown code is refused" "$out" "Unknown language code: xx"
 
-# English's registry is karchy's own; the test language never reaches it.
-is "the shipped locales.json is English's alone" "$plain_registry" "$(cat "$root/default/i18n/locales.json")"
-is "...and lists English" "$(jq -r 'keys | join(" ")' "$root/default/i18n/locales.json")" "en"
+# The registry describes karchy's languages, each with its folder; the test
+# language never reaches them.
+is "the shipped locales.json lists English and karchy's languages" "$(jq -r 'keys | join(" ")' "$root/default/i18n/locales.json")" \
+  "de en es-MX fr ja pt-BR zh-CN"
+for code in $shipped_codes; do
+  [[ -f $root/default/i18n/$code/shell.json && -f $root/default/i18n/$code/cli.json && -f $root/default/i18n/$code/menu.json ]] ||
+    bad "default/i18n/$code/ lacks a catalog"
+done
+cmp -s "$root/default/i18n/fr/shell.json" "$root/tests/languages/fr/shell.json" &&
+  bad "default/i18n/fr is the test's French"
+ok "...each with its folder of three catalogs"
 
 echo "languages: $pass passed, $failed failed"
 ((failed == 0))

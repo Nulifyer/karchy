@@ -7,5 +7,65 @@
     "decimal": ".",
     "zeroDigit": "0",
     "namesModifier": "english"
+  },
+  "de": {
+    "name": "Deutsch",
+    "englishName": "German",
+    "formatLocale": "de-DE",
+    "locale": "de_DE.UTF-8",
+    "decimal": ",",
+    "zeroDigit": "0",
+    "namesModifier": "german"
+  },
+  "es-MX": {
+    "name": "Español (México)",
+    "englishName": "Spanish (Mexico)",
+    "formatLocale": "es-MX",
+    "locale": "es_MX.UTF-8",
+    "decimal": ".",
+    "zeroDigit": "0",
+    "namesModifier": "mexican"
+  },
+  "fr": {
+    "name": "Français",
+    "englishName": "French",
+    "formatLocale": "fr-FR",
+    "locale": "fr_FR.UTF-8",
+    "decimal": ",",
+    "zeroDigit": "0",
+    "namesModifier": "french"
+  },
+  "ja": {
+    "name": "日本語",
+    "englishName": "Japanese",
+    "formatLocale": "ja-JP",
+    "locale": "ja_JP.UTF-8",
+    "decimal": ".",
+    "zeroDigit": "0",
+    "namesModifier": "japanese",
+    "packages": [
+      "noto-fonts-cjk"
+    ]
+  },
+  "pt-BR": {
+    "name": "Português (Brasil)",
+    "englishName": "Portuguese (Brazil)",
+    "formatLocale": "pt-BR",
+    "locale": "pt_BR.UTF-8",
+    "decimal": ",",
+    "zeroDigit": "0",
+    "namesModifier": "brazilian"
+  },
+  "zh-CN": {
+    "name": "简体中文",
+    "englishName": "Chinese (Simplified)",
+    "formatLocale": "zh-CN",
+    "locale": "zh_CN.UTF-8",
+    "decimal": ".",
+    "zeroDigit": "0",
+    "namesModifier": "simplifiedchinese",
+    "packages": [
+      "noto-fonts-cjk"
+    ]
   }
 }

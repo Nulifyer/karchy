@@ -1,0 +1,168 @@
+#!/usr/bin/env python3
+"""Start a language's catalogs from Omarchy's translations (D-343).
+
+Usage:
+  tools/i18n-seed --omarchy DIR [--dry-run] CODE...
+
+DIR is an Omarchy checkout at the release the strings are taken from
+(vendor/upstream.tsv names it). For each English unit karchy has (a string,
+a plural entry or a menu field; tools/i18n-coverage), the language gets
+Omarchy's translation of the same English text: karchy renamed and moved
+many keys, so a unit is matched by its English text, never by its key
+alone. Only a translation Omarchy records as current is taken (its
+translation-manifest.json hash is its English's), and only one that passes
+karchy's own checks for that language (placeholders, plural forms). Where
+one English text has several translations in Omarchy, the one under the
+same key wins, then the same key in another catalog, then the one used most.
+"Omarchy" in the English is read as "karchy" (or "Karchy") when karchy's
+English says that, and the translation is changed to match.
+
+Units the language has already are kept as they are, so seeding again only
+adds. Each unit taken is stamped (tools/i18n-coverage --stamp), and the
+counts are printed per catalog.
+"""
+
+import argparse
+import collections
+import json
+import sys
+from importlib.machinery import SourceFileLoader
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+coverage = SourceFileLoader("coverage", str(ROOT / "tools" / "i18n-coverage")).load_module()
+CATALOGS = coverage.CATALOGS
+OMARCHY_CATALOGS = ("shell", "cli", "menu", "keybindings")
+
+
+def omarchy_units(folder):
+    units = {}
+    for name in OMARCHY_CATALOGS:
+        path = folder / f"{name}.json"
+        if path.exists():
+            for suffix, value in coverage.units_of(coverage.read_json(path), name == "menu").items():
+                units[f"{name}:{suffix}"] = value
+    return units
+
+
+def text_key(value):
+    return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, sort_keys=True)
+
+
+def rebranded(value, name):
+    if isinstance(value, str):
+        return value.replace("Omarchy", name)
+    return {k: v.replace("Omarchy", name) for k, v in value.items()}
+
+
+def candidates_by_text(omarchy, code):
+    """{English text: [(omarchy unit, translation)]} of Omarchy's current translations."""
+    i18n = omarchy / "default/i18n"
+    english = omarchy_units(i18n / "en")
+    translated = omarchy_units(i18n / code)
+    manifest = coverage.read_json(i18n / "translation-manifest.json").get(code, {})
+    index = collections.defaultdict(list)
+    for unit, value in translated.items():
+        source = english.get(unit)
+        if source is None or manifest.get(unit) != coverage.source_hash(source):
+            continue
+        index[text_key(source)].append((unit, value))
+        if "Omarchy" in text_key(source):
+            for name in ("karchy", "Karchy"):
+                index[text_key(rebranded(source, name))].append((unit, rebranded(value, name)))
+    return index
+
+
+def choose(unit, options):
+    """The translation for UNIT among Omarchy's of the same English."""
+    if not options:
+        return None
+    for o_unit, value in options:
+        if o_unit == unit:
+            return value
+    key = unit.split(":", 1)[1]
+    for o_unit, value in options:
+        if o_unit.split(":", 1)[1] == key:
+            return value
+    counts = collections.Counter(text_key(value) for _, value in options)
+    best = max(options, key=lambda o: (counts[text_key(o[1])], [-ord(c) for c in o[0]]))
+    return best[1]
+
+
+def seed(root, omarchy, code, dry_run):
+    english = coverage.english_units(root)
+    folder = root / "default/i18n" / code
+    current = {}
+    for name in CATALOGS:
+        path = folder / f"{name}.json"
+        current[name] = coverage.read_json(path) if path.exists() else {}
+    index = candidates_by_text(omarchy, code)
+    taken = []
+    for unit, source in english.items():
+        name, suffix = unit.split(":", 1)
+        if name == "menu":
+            row, field = suffix.rsplit(".", 1)
+            if field in current["menu"].get(row, {}):
+                continue
+        elif suffix in current[name]:
+            continue
+        options = [(u, v) for u, v in index.get(text_key(source), [])
+                   if not coverage.unit_problems(root, code, unit, v, source)]
+        value = choose(unit, options)
+        if value is None:
+            continue
+        if name == "menu":
+            current["menu"].setdefault(row, {})[field] = value
+        else:
+            current[name][suffix] = value
+        taken.append(unit)
+    # English's order, so a catalog reads alongside en/*.json.
+    order = {name: list(coverage.read_json(root / "default/i18n/en" / f"{name}.json")) for name in CATALOGS}
+    for name in CATALOGS:
+        current[name] = {k: current[name][k] for k in sorted(current[name], key=lambda k: order[name].index(k) if k in order[name] else len(order[name]))}
+        if name == "menu":
+            fields = {row: list(fields) for row, fields in coverage.read_json(root / "default/i18n/en/menu.json").items()}
+            current[name] = {row: {f: v[f] for f in sorted(v, key=lambda f: fields.get(row, []).index(f) if f in fields.get(row, []) else 9)}
+                             for row, v in current[name].items()}
+    counts = {name: sum(1 for u in taken if u.startswith(name + ":")) for name in CATALOGS}
+    totals = {name: sum(1 for u in english if u.startswith(name + ":")) for name in CATALOGS}
+    print(f"{code}: seeded " + "  ".join(f"{n} {counts[n]}/{totals[n]}" for n in CATALOGS)
+          + f"  (all {len(taken)}/{len(english)})")
+    if dry_run:
+        return 0
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in CATALOGS:
+        coverage.write_json(folder / f"{name}.json", current[name])
+    if taken:
+        manifest, _ = coverage.read_manifest(root, code)
+        for unit in taken:
+            manifest[unit] = coverage.source_hash(english[unit])
+        coverage.write_json(folder / coverage.MANIFEST, dict(sorted(manifest.items())))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--omarchy", required=True, help="an Omarchy checkout")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("codes", nargs="+", metavar="CODE")
+    args = ap.parse_args()
+    root, omarchy = Path(args.root).resolve(), Path(args.omarchy).resolve()
+    registry = coverage.read_json(root / "default/i18n/locales.json")
+    status = 0
+    for code in args.codes:
+        if code not in registry or code == "en":
+            print(f"i18n-seed: {code} has no entry in default/i18n/locales.json; add it first", file=sys.stderr)
+            status = 1
+            continue
+        if not (omarchy / "default/i18n" / code / "shell.json").exists():
+            print(f"i18n-seed: Omarchy has no {code} in {omarchy}", file=sys.stderr)
+            status = 1
+            continue
+        status |= seed(root, omarchy, code, args.dry_run)
+    return status
+
+
+if __name__ == "__main__":
+    sys.exit(main())

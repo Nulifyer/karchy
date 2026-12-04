@@ -4,7 +4,7 @@
 # depends on karchy, whose locales.json describes the language (its name,
 # locale, number signs, month-name word) and on the packages its entry
 # lists under "packages" (the fonts its script needs). Installed, the
-# language shows in Settings › Date & time and `karchy language list`;
+# language shows in Settings › Language & region and `karchy language list`;
 # removed, whoever had it picked is in English again.
 #
 # Built from the folders that exist: until default/i18n/<code>/ is there for
@@ -55,6 +55,7 @@ done
 unset _code _name _deps _pkg
 
 _package_language() {
+  # The three catalogs only: translated-from.json is for maintainers.
   cd "$srcdir/karchy/default/i18n/$1"
   install -Dm644 -t "$pkgdir/usr/share/karchy/default/i18n/$1" shell.json cli.json menu.json
   # karchy's, with Omarchy's notice: a catalog may start from Omarchy's.
