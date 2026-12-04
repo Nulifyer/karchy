@@ -31,5 +31,11 @@ check "karchy: a command it doesn't know" "$(said karchy frobnicate)" "Unknown K
 Run 'karchy commands --all' to discover available commands.
 exit 127"
 
+# karchy plugin
+check "plugin: enable at a section the bar doesn't have" "$(said karchy-plugin-enable karchy.clock --section nowhere)" "karchy-plugin-enable: section must be left, centerBegin, center, centerEnd, tray, or right
+exit 1"
+check "plugin: disable without an id" "$(said karchy-plugin-disable)" "karchy-plugin-disable: plugin id is required
+exit 1"
+
 echo "cli-messages: $pass passed, $failures failed"
 ((failures == 0))

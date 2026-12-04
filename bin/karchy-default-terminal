@@ -5,6 +5,12 @@
 # karchy:examples=karchy default terminal ghostty | karchy default terminal kitty
 
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 if (($# == 0)); then
   desktop_id=$(xdg-terminal-exec --print-id 2>/dev/null || true)
   desktop_id=${desktop_id%%:*}
@@ -32,7 +38,7 @@ esac
 
 # karchy has no installer catalog (D-48): install the terminal with pacman first.
 if karchy-cmd-missing "$terminal"; then
-  echo "$name is not installed. Install it first, for example: sudo pacman -S $terminal" >&2
+  say defaultTerminal.notInstalledInstallFirst "$name" "$terminal" >&2
   exit 1
 fi
 

@@ -3,10 +3,16 @@
 # karchy:summary=Show a fuzzy-finder TUI for picking packages installed on the system to be removed.
 # karchy:requires-sudo=true
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 fzf_args=(
   --multi
   --preview 'paru -Qi {1}'
-  --preview-label='alt-p: toggle description, alt-j/k: scroll, tab: multi-select'
+  --preview-label="$(karchy-i18n pkg.removeKeys)"
   --preview-label-pos='bottom'
   --preview-window 'down:65%:wrap'
   --bind 'alt-p:toggle-preview'
@@ -35,7 +41,7 @@ fi
 # The confirmation is asked here, so "no" (or Esc) is told apart from a
 # failure: it closes the window. A wrong password or a busy pacman after it
 # shows Failed with pacman's reason.
-echo "These will be removed:"
+say pkg.theseWillRemoved
 sed 's/^/  /' <<<"$plan"
 echo
 karchy-gum confirm "$(karchy-i18n --count "$(wc -l <<<"$plan")" packages.removeAsk "$(wc -l <<<"$plan")")" --affirmative "$(karchy-i18n packages.remove)" --negative "$(karchy-i18n packages.keep)" --default=false || exit 130

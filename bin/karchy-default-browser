@@ -4,6 +4,12 @@
 # karchy:args=[chromium|chrome|brave|brave-origin|edge|firefox|zen]
 # karchy:examples=karchy default browser firefox | karchy default browser brave
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 if (($# == 0)); then
   current_browser=$(karchy-cmd-default-browser)
   case "$current_browser" in
@@ -36,7 +42,7 @@ esac
 # karchy has no installer catalog (D-48): install the browser first, with
 # pacman or paru.
 if karchy-cmd-missing "$command"; then
-  echo "$name is not installed. Install it first, then set it as the default." >&2
+  say defaultBrowser.notInstalledInstallFirst "$name" >&2
   exit 1
 fi
 

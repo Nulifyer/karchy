@@ -5,6 +5,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 OLD_ICON_DIR="$HOME/.local/share/applications/icons"
 DESKTOP_DIR="$HOME/.local/share/applications/"
@@ -38,7 +44,7 @@ if (( $# == 0 )); then
     mapfile -t SORTED_WEB_APPS < <(printf '%s\n' "${WEB_APPS[@]}" | sort)
     APP_NAME=$(karchy-menu-select "$(karchy-i18n webapp.selectRemove)" "${SORTED_WEB_APPS[@]}" -- --width 520 --maxheight 520)
   else
-    echo "No web apps to remove."
+    say webapp.noWebAppsRemove
     exit 1
   fi
 else
@@ -46,7 +52,7 @@ else
 fi
 
 if [[ -z $APP_NAME ]]; then
-  echo "You must select a web app to remove."
+  say webapp.youMustSelectWeb
   exit 1
 fi
 

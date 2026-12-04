@@ -5,6 +5,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
 # For a site with no icon of its own (Papirus has it).
 GENERIC_ICON=applications-internet
@@ -22,7 +28,7 @@ require_plain_name() {
   # altogether. Refuse rather than silently renaming what the user typed -- most
   # often it is a URL entered in the name field.
   if [[ $1 == */* ]]; then
-    echo "App name cannot contain '/': $1"
+    say webapp.appNameCannotContain "$1"
     exit 1
   fi
 }
@@ -74,12 +80,12 @@ require_http_url() {
   local url=$1
 
   if [[ $url =~ [[:space:]] ]]; then
-    echo "Error: web app URL must not contain whitespace." >&2
+    say webapp.errorWebAppUrl >&2
     exit 1
   fi
 
   if [[ ! ${url,,} =~ ^https?:// ]]; then
-    echo "Error: web app URL must be http or https." >&2
+    say webapp.errorWebAppUrl2 >&2
     exit 1
   fi
 }
@@ -225,7 +231,7 @@ fi
 
 # Ensure valid execution
 if [[ -z $APP_NAME || -z $APP_URL ]]; then
-  echo "You must set app name and app URL!"
+  say webapp.youMustSetApp
   exit 1
 fi
 
@@ -244,7 +250,7 @@ elif [[ $ICON_REF =~ ^https?:// ]]; then
   ICON_VALUE=$(safe_icon_name "$APP_NAME")
   mkdir -p "$ICON_DIR"
   if ! download_icon "$ICON_REF" "$ICON_DIR/$ICON_VALUE.png"; then
-    echo "Error: Failed to download icon."
+    say webapp.errorFailedDownloadIcon
     exit 1
   fi
   gtk-update-icon-cache "$HOME/.local/share/icons/hicolor" &>/dev/null || true
@@ -301,5 +307,5 @@ fi
 chmod +x "$DESKTOP_FILE"
 
 if [[ $INTERACTIVE_MODE == "true" ]]; then
-  echo -e "You can now find $APP_NAME using the app launcher (SUPER + SPACE)\n"
+  printf '%s\n\n' "$(karchy-i18n webapp.youCanNowFind "$APP_NAME")"
 fi

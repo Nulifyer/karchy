@@ -25,6 +25,12 @@
 # The list calls this command again for a row's preview (--preview) and its
 # build script (--pkgbuild).
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 AUR_NOTE="AUR · built here from a user-submitted script"
 
 # name<TAB>source for every repository package, shortest names first. A name
@@ -53,8 +59,8 @@ case ${1:-} in
   --preview)
     name=${2%% *}
     if [[ ${3:-} == AUR ]]; then
-      echo "From the AUR: built on this computer from a script a user submitted."
-      echo "alt-b shows the script. Nobody at Arch or karchy has reviewed it."
+      say pkg.fromAurBuiltComputer
+      say pkg.altBShowsScript
       echo
       paru -Siia "$name" 2>/dev/null
     else
@@ -67,8 +73,8 @@ case ${1:-} in
     if [[ ${3:-} == AUR ]]; then
       paru -Gpa "$name" 2>/dev/null | tail -n +5
     else
-      echo "$name comes from the $3 repository, built and signed by its packagers."
-      echo "Only AUR packages have a build script to read here."
+      say pkg.comesFromRepositoryBuilt "$name" "$3"
+      say pkg.onlyAurPackagesHave
     fi
     exit 0
     ;;
@@ -92,7 +98,7 @@ esac
 connectivity=$(timeout 10 nmcli -t networking connectivity check 2>/dev/null) ||
   connectivity=$(timeout 5 nmcli -t networking connectivity 2>/dev/null) || connectivity=""
 if [[ $connectivity == none ]]; then
-  echo "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again."
+  say pkg.couldntReachPackageRepositories
   karchy-show-done 1
   exit 1
 fi
@@ -118,9 +124,9 @@ fzf_args=(
   # exact name, being the shortest match, comes first.
   --exact
   --no-sort
-  --header $'Repository packages first, then the AUR.  tab: select several  enter: install'
+  --header "$(karchy-i18n pkg.installHeader)"
   --preview "$self --preview {1} {3}"
-  --preview-label='alt-p: toggle description, alt-b/B: build script (AUR), alt-j/k: scroll'
+  --preview-label="$(karchy-i18n pkg.installKeys)"
   --preview-label-pos='bottom'
   --preview-window 'down:60%:wrap'
   --bind 'alt-p:toggle-preview'
@@ -156,7 +162,7 @@ fi
 # The AUR packages wait for the repositories' to succeed: one may need the other.
 if (( code == 0 && ${#aur_packages[@]} )); then
   echo
-  echo "From the AUR, built on this computer from user-submitted scripts: ${aur_packages[*]#aur/}"
+  say pkg.fromAurBuiltComputer2 "${aur_packages[*]#aur/}"
   # paru keeps its questions (D-77): the build files are shown to be read.
   paru --color auto -S -- "${aur_packages[@]}" || code=$?
   # Where a locate database is kept (plocate is no part of karchy), tell it.

@@ -6,6 +6,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 fail() {
   echo "karchy-plugin-disable: $*" >&2
   exit 1
@@ -17,10 +23,10 @@ if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
 fi
 
 id="${1:-}"
-[[ -n $id ]] || fail "plugin id is required"
+[[ -n $id ]] || fail "$(karchy-i18n pluginDisable.pluginIdRequired)"
 
 result=$(karchy-shell shell setPluginEnabled "$id" false)
-[[ $result != "unknown" ]] || fail "plugin '$id' is not known; run: karchy plugin list"
+[[ $result != "unknown" ]] || fail "$(karchy-i18n pluginDisable.pluginNotKnownRun "$id")"
 [[ $result == "ok" ]] || fail "$result"
 
-echo "Disabled $id"
+say pluginDisable.disabled "$id"

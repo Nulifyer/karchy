@@ -7,6 +7,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 fail() {
   echo "karchy-plugin-enable: $*" >&2
   exit 1
@@ -18,7 +24,7 @@ if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
 fi
 
 id="${1:-}"
-[[ -n $id ]] || fail "plugin id is required"
+[[ -n $id ]] || fail "$(karchy-i18n pluginEnable.pluginIdRequired)"
 shift
 
 section=""
@@ -32,37 +38,37 @@ fi
 while (( $# > 0 )); do
   case "$1" in
     --section)
-      [[ -z $section ]] || fail "specify a section positionally or with --section, not both"
+      [[ -z $section ]] || fail "$(karchy-i18n pluginEnable.specifySectionPositionallySection)"
       section="${2:-}"
-      [[ -n $section ]] || fail "--section requires a section"
+      [[ -n $section ]] || fail "$(karchy-i18n pluginEnable.sectionRequiresSection)"
       shift 2
       ;;
     --index)
       index="${2:-}"
-      [[ -n $index ]] || fail "--index requires an index"
+      [[ -n $index ]] || fail "$(karchy-i18n pluginEnable.indexRequiresIndex)"
       shift 2
       ;;
     --before)
       before="${2:-}"
-      [[ -n $before ]] || fail "--before requires a widget id"
+      [[ -n $before ]] || fail "$(karchy-i18n pluginEnable.beforeRequiresWidgetId)"
       shift 2
       ;;
     --after)
       after="${2:-}"
-      [[ -n $after ]] || fail "--after requires a widget id"
+      [[ -n $after ]] || fail "$(karchy-i18n pluginEnable.afterRequiresWidgetId)"
       shift 2
       ;;
     *)
-      fail "unknown placement option: $1"
+      fail "$(karchy-i18n pluginEnable.unknownPlacementOption "$1")"
       ;;
   esac
 done
 
 [[ -z $section || $section =~ ^(left|centerBegin|center|centerEnd|tray|right)$ ]] ||
-  fail "section must be left, centerBegin, center, centerEnd, tray, or right"
+  fail "$(karchy-i18n pluginEnable.sectionMustLeftCenterbegin)"
 [[ -z $index || $index =~ ^[0-9]+$ ]] ||
-  fail "index must be a non-negative integer"
-[[ -z $before || -z $after ]] || fail "use only one of --before or --after"
+  fail "$(karchy-i18n pluginEnable.indexMustNonNegative)"
+[[ -z $before || -z $after ]] || fail "$(karchy-i18n pluginEnable.useOnlyOneBefore)"
 
 placement=$(jq -cn \
   --arg section "$section" \
@@ -88,13 +94,13 @@ if [[ $result == "unknown" || $result == "not ready" ]]; then
   done
 fi
 if [[ $result == "unknown" ]]; then
-  fail "plugin '$id' is not known; is its package installed?"
+  fail "$(karchy-i18n pluginEnable.pluginNotKnownIts "$id")"
 elif [[ $result != "ok" ]]; then
   fail "$result"
 fi
 
 if [[ $placement != "{}" ]]; then
-  echo "Enabled and moved $id"
+  say pluginEnable.enabledMoved "$id"
 else
-  echo "Enabled $id"
+  say pluginEnable.enabled "$id"
 fi

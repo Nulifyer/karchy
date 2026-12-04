@@ -39,6 +39,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/containers"
 PROJECTS_FILE="$STATE_DIR/projects.json"
 ICON=containers
@@ -84,7 +90,7 @@ find_engine() {
 require_engine() {
   find_engine
   [[ -n $ENGINE ]] && return
-  echo "No container engine is installed. Install Podman or Docker from Quick install › System." >&2
+  say containers.noContainerEngineInstalled >&2
   exit 3
 }
 
@@ -94,13 +100,13 @@ unreachable() {
   local error
   error=$("$ENGINE" ps -q 2>&1 >/dev/null) || true
   if [[ $ENGINE == docker && $error == *"permission denied"* ]]; then
-    echo "Docker is installed, but you aren't in the docker group in this session yet. Sign out and in again." >&2
+    say containers.dockerInstalledButYou >&2
   elif [[ $ENGINE == docker && $error == *"Cannot connect to the Docker daemon"* ]]; then
-    echo "Docker is installed, but its service isn't running. Start it with: sudo systemctl enable --now docker.socket" >&2
+    say containers.dockerInstalledButIts >&2
   elif [[ -n $error ]]; then
     printf '%s did not answer: %s\n' "${ENGINE^}" "$(tail -n 1 <<<"$error")" >&2
   else
-    echo "${ENGINE^} did not answer." >&2
+    say containers.didNotAnswer "${ENGINE^}" >&2
   fi
   exit 4
 }
@@ -313,7 +319,7 @@ shell() {
     exit 1
   }
   if [[ $running != true ]]; then
-    echo "$name isn't running. Start it first." >&2
+    say containers.isntRunningStartFirst "$name" >&2
     exit 1
   fi
   if "$ENGINE" exec "$name" bash -c : >/dev/null 2>&1; then
@@ -321,7 +327,7 @@ shell() {
   elif "$ENGINE" exec "$name" sh -c : >/dev/null 2>&1; then
     login="sh"
   else
-    echo "$name has no shell: its image has neither bash nor sh." >&2
+    say containers.hasNoShellIts "$name" >&2
     exit 5
   fi
   # Forked and away from this command's output, so the command returns as
@@ -382,7 +388,7 @@ compose() {
     done
   fi
   if [[ $action == up ]] && ((${#args[@]} == 2)); then
-    echo "The compose file of $project is gone; start it from its folder instead." >&2
+    say containers.composeFileGoneStart "$project" >&2
     karchy-notification-send -u critical -g "$ICON" "$(karchy-i18n containers.cantStart "$project")" "$(karchy-i18n containers.composeGone)" >/dev/null 2>&1 || true
     exit 1
   fi
