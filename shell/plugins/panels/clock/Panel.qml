@@ -65,14 +65,13 @@ Panel {
   property bool editingLife: false
 
   // The person's first day of the week, Settings › Date & time's (D-288):
-  // their own choice, else the regional format's. Clicking the grid's "W"
-  // heading changes that same setting.
+  // their own choice, else the regional format's. The calendar only follows
+  // it; it is set in Settings.
   readonly property int weekStart: Model.normalizedWeekStart(Commons.I18n.firstDayOfWeek, Commons.I18n.formatFirstDayOfWeek)
   // The regional format's order with the language's names (D-287), as it is
   // now (I18n watches it), rather than the session's locale, which only
   // catches up at the next sign-in: "December 2026", "2026. December".
   readonly property string monthYearLabel: Commons.I18n.monthYear(viewDate)
-  readonly property string nextWeekStartLabel: Commons.I18n.namesLocale.dayName(Model.toggledWeekStart(weekStart), Locale.LongFormat)
   readonly property var weekdays: Model.weekdayOrder(weekStart)
   readonly property var weeks: Model.monthGrid(viewYear, viewMonth, weekStart, todayKey)
 
@@ -166,15 +165,6 @@ Panel {
       root.bar.shell.updateEntryInline(root.moduleName, entry)
   }
 
-  // The regional format's own day is stored as no choice, so a new format
-  // brings its own.
-  function setWeekStart(day) {
-    var next = Model.normalizedWeekStart(day, root.weekStart)
-    if (next === root.weekStart) return
-    Quickshell.execDetached(["karchy-settings-datetime", "first-day",
-      next === Commons.I18n.formatFirstDayOfWeek ? "default" : Model.weekStartSettingName(next)])
-  }
-
   function startEditingLife() {
     root.editingLife = true
     Qt.callLater(function() {
@@ -230,10 +220,6 @@ Panel {
     cancelEditingLife()
   }
 
-  function toggleWeekStart() {
-    setWeekStart(Model.toggledWeekStart(root.weekStart))
-  }
-
   // The language's short day names, as the rest of the interface.
   function weekdayLabel(weekday) {
     return String(Commons.I18n.namesLocale.dayName(weekday, Locale.ShortFormat)).toUpperCase()
@@ -282,9 +268,8 @@ Panel {
         else if (t === "{") root.moveYear(-1)
         else if (t === "}") root.moveYear(1)
         else if (t === "t" || t === "T") root.goToToday()
-        else if (t === "w" || t === "W") root.toggleWeekStart()
         // The arrows and Enter are the calendar's, so the foot's link has a
-        // letter, as Today and the week start do.
+        // letter, as Today does.
         else if (t === "s" || t === "S") root.showSettings()
       }
 
@@ -654,44 +639,20 @@ Panel {
                 id: headerRow
                 spacing: root.cellSpacing
 
-                // The week-number heading doubles as the week-start toggle.
-                // It is the one control in the panel whose meaning is not
-                // self-evident, so it carries a tooltip naming the day the
-                // click will switch to.
-                Rectangle {
+                // The week numbers' heading. The first day of the week is
+                // set in Settings › Date & time (D-288).
+                Text {
                   width: root.weekColumnWidth
                   height: Style.size(16)
-                  radius: Style.cornerRadius
-                  color: weekStartMouse.containsMouse
-                    ? Style.hoverFillFor(root.contentForeground, Commons.Color.accent)
-                    : "transparent"
-
-                  Text {
-                    anchors.centerIn: parent
-                    textFormat: Text.PlainText
-                    text: Commons.I18n.t("clock.weekShort")
-                    color: weekStartMouse.containsMouse
-                      ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
-                      : Commons.Color.secondaryText(root.contentForeground, Commons.Color.popups.background)
-                    font.family: root.contentFontFamily
-                    font.pixelSize: Style.font.caption
-                    font.letterSpacing: 1
-                    font.bold: true
-                  }
-
-                  MouseArea {
-                    id: weekStartMouse
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.toggleWeekStart()
-                  }
-
-                  PanelToolTip {
-                    visible: weekStartMouse.containsMouse
-                    text: Commons.I18n.t("clock.startWeeksOn").arg(root.nextWeekStartLabel)
-                    fontFamily: root.contentFontFamily
-                  }
+                  horizontalAlignment: Text.AlignHCenter
+                  verticalAlignment: Text.AlignVCenter
+                  textFormat: Text.PlainText
+                  text: Commons.I18n.t("clock.weekShort")
+                  color: Commons.Color.secondaryText(root.contentForeground, Commons.Color.popups.background)
+                  font.family: root.contentFontFamily
+                  font.pixelSize: Style.font.caption
+                  font.letterSpacing: 1
+                  font.bold: true
                 }
 
                 Item {
