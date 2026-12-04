@@ -17,7 +17,7 @@ format_remaining() {
   if ((minutes > 0 && remainder > 0)); then
     karchy-i18n reminder.durationMinutesSeconds "$minutes" "$remainder"
   elif ((minutes > 0)); then
-    karchy-i18n battery.durationMinutes "$minutes"
+    karchy-i18n reminder.durationMinutes "$minutes"
   else
     karchy-i18n reminder.durationSeconds "$remainder"
   fi

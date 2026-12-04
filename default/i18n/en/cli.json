@@ -706,6 +706,7 @@
   "reminder.title": "Reminder",
   "reminder.upcoming": "Upcoming reminders",
   "reminder.willRemindAt": "You'll be reminded at %1",
+  "reminder.durationMinutes": "%1m",
   "renderer.dontShowAgain": "Don't show again",
   "renderer.openSettings": "Open Settings",
   "renderer.slow": "It will feel slow. %1",
