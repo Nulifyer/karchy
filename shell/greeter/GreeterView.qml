@@ -280,6 +280,8 @@ Item {
     Accessible.role: Accessible.List
     Accessible.name: Commons.I18n.t("greeter.people")
 
+    WheelScroll { line: 48 + Style.spacing.xs }
+
     delegate: Rectangle {
       id: person
       required property var modelData
