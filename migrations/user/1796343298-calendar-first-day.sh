@@ -20,9 +20,24 @@ day=$(jq -r '
          // ($t | tonumber? | days[((. | round) % 7 + 7) % 7]))
     else empty end // empty' "$shell" 2>/dev/null) || exit 0
 
+# Written beside region.conf and moved over it, as karchy-settings-datetime
+# writes it; a last line without its newline keeps its own line.
 if [[ -n $day ]] && ! grep -q '^firstDay=' "$region" 2>/dev/null; then
-  [[ -f $region ]] || printf '# Settings › Date & time › Region (karchy-settings-datetime)\n' >"$region"
-  printf 'firstDay=%s\n' "$day" >>"$region"
+  tmp=$(mktemp "$config/.region.conf.XXXXXX") || exit 1
+  if {
+    if [[ -s $region ]]; then
+      cat "$region"
+      [[ -z $(tail -c 1 "$region") ]] || echo
+    else
+      printf '# Settings › Date & time › Region (karchy-settings-datetime)\n'
+    fi
+    printf 'firstDay=%s\n' "$day"
+  } >"$tmp"; then
+    mv -f "$tmp" "$region"
+  else
+    rm -f "$tmp"
+    exit 1
+  fi
 fi
 
 if jq -e '[.bar.layout[]? | arrays | .[] | objects | select(.id == "karchy.clock" and has("weekStartDay"))] | length > 0' "$shell" >/dev/null 2>&1; then

@@ -257,6 +257,13 @@ printf 'format=en_GB.UTF-8\nfirstDay=friday\n' >"$conf"
 printf '{"bar":{"layout":{"center":[{"id":"karchy.clock","weekStartDay":"monday"}]}}}\n' >"$shell"
 migrate
 check "migration: a first day set already stays" "$(grep -v '^#' "$conf" | tr '\n' ' ')" "format=en_GB.UTF-8 firstDay=friday "
+printf 'format=en_GB.UTF-8' >"$conf"
+printf '{"bar":{"layout":{"center":[{"id":"karchy.clock","weekStartDay":"monday"}]}}}\n' >"$shell"
+migrate
+check "migration: a last line without its newline keeps its line" "$(grep -v '^#' "$conf" | tr '\n' ' ')" "format=en_GB.UTF-8 firstDay=monday "
+cp "$conf" "$sandbox/conf-before"
+migrate
+check "migration: again leaves region.conf" "$(cmp -s "$conf" "$sandbox/conf-before" && echo same)" "same"
 cp "$shell" "$sandbox/before"
 migrate
 check "migration: again changes nothing" "$(cmp -s "$shell" "$sandbox/before" && echo same)" "same"
