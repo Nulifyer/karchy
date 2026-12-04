@@ -72,7 +72,7 @@ usage() {
   exit 1
 }
 
-[[ -x $HELPER ]] || fail "$HELPER is missing; update karchy-settings."
+[[ -x $HELPER ]] || fail "$(karchy-i18n settingsUsers.missingUpdateKarchySettings "$HELPER")"
 
 # The helper judges the change as you first; then pkexec runs it, with this
 # command's stdin (a password) and output. pkexec exits 126 when the
@@ -145,9 +145,9 @@ change_own_password() {
 # file's first frame, turned upright, 256 pixels a side, as a PNG on stdout.
 # ImageMagick reads the file as you, never as root.
 square_png() {
-  [[ -f $1 && -r $1 ]] || fail "$1 can't be read."
+  [[ -f $1 && -r $1 ]] || fail "$(karchy-i18n settingsUsers.cantRead "$1")"
   magick "$1[0]" -auto-orient -thumbnail '256x256^' -gravity center -extent 256x256 -strip png:- 2>/dev/null ||
-    fail "That file isn't a picture karchy can open."
+    fail "$(karchy-i18n settingsUsers.fileIsntPictureKarchy)"
 }
 
 # The PNG made on the way; the script's own, not picture()'s, because the
@@ -157,7 +157,7 @@ png=""
 picture() {
   local name=$1 file=$2
   if [[ $name == "$(id -un)" ]]; then
-    [[ -x $PROFILE ]] || fail "$PROFILE is missing; update karchy-settings."
+    [[ -x $PROFILE ]] || fail "$(karchy-i18n settingsUsers.missingUpdateKarchySettings "$PROFILE")"
     if [[ $file == none ]]; then
       exec pkexec "$PROFILE" picture remove
     fi

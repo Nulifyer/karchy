@@ -122,15 +122,15 @@ region_get() {
 region_put() {
   local key=$1 value=${2:-} dir tmp
   dir=$(dirname "$REGION_FILE")
-  mkdir -p "$dir" || fail "Couldn't save $REGION_FILE."
-  tmp=$(mktemp "$dir/.region.conf.XXXXXX") || fail "Couldn't save $REGION_FILE."
+  mkdir -p "$dir" || fail "$(karchy-i18n settingsDatetime.couldntSave "$REGION_FILE")"
+  tmp=$(mktemp "$dir/.region.conf.XXXXXX") || fail "$(karchy-i18n settingsDatetime.couldntSave "$REGION_FILE")"
   [[ -r $REGION_FILE ]] && grep -v -e "^$key=" -e '^#' -e '^$' "$REGION_FILE" >"$tmp"
   [[ -n $value ]] && printf '%s=%s\n' "$key" "$value" >>"$tmp"
   if [[ -s $tmp ]]; then
     if ! { printf '# Settings › Language & region (karchy-settings-datetime)\n'; cat "$tmp"; } >"$tmp.new" ||
       ! mv -f "$tmp.new" "$REGION_FILE"; then
       rm -f "$tmp" "$tmp.new"
-      fail "Couldn't save $REGION_FILE."
+      fail "$(karchy-i18n settingsDatetime.couldntSave "$REGION_FILE")"
     fi
     rm -f "$tmp"
   else
@@ -204,14 +204,14 @@ remember_twin_failed() {
 make_ready() {
   local name=$1 code=0
   compiled "$name" && { names_ready "$name" || twin_failed "$name"; } && return 0
-  [[ -x $LOCALE_GENERATE ]] || fail "$LOCALE_GENERATE is missing; update karchy-settings"
+  [[ -x $LOCALE_GENERATE ]] || fail "$(karchy-i18n settingsDatetime.missingUpdateKarchySettings "$LOCALE_GENERATE")"
   pkexec "$LOCALE_GENERATE" "$name" "$(language_format)" >/dev/null || code=$?
   case $code in
     0) ;;
-    126 | 127) fail "Canceled." ;;
-    *) compiled "$name" || fail "Couldn't add $name to this computer." ;;
+    126 | 127) fail "$(karchy-i18n settingsDatetime.canceled)" ;;
+    *) compiled "$name" || fail "$(karchy-i18n settingsDatetime.couldntAddComputer "$name")" ;;
   esac
-  compiled "$name" || fail "Couldn't add $name to this computer."
+  compiled "$name" || fail "$(karchy-i18n settingsDatetime.couldntAddComputer "$name")"
   names_ready "$name" || remember_twin_failed "$name"
 }
 
@@ -310,7 +310,7 @@ privileged() {
   if ! out=$(busctl call --timeout=infinity --allow-interactive-authorization=yes "$@" 2>&1 >/dev/null); then
     case $out in
       *"Interactive authentication required"* | *"Access denied"* | *"Permission denied"* | *NotAuthorized* | *"dismissed"*)
-        fail "Canceled." ;;
+        fail "$(karchy-i18n settingsDatetime.canceled)" ;;
       *) fail "${out#Call failed: }" ;;
     esac
   fi
@@ -366,9 +366,9 @@ for name in sys.stdin.read().split():
     # (Read whole before grep -q can close the pipe on it, which pipefail
     # would count as a failure.)
     zones=$(timedatectl list-timezones)
-    grep -qxF -- "$2" <<<"$zones" || fail "\"$2\" is not a timezone. See: karchy-settings-datetime timezones"
+    grep -qxF -- "$2" <<<"$zones" || fail "$(karchy-i18n settingsDatetime.notTimezoneSeeKarchy "$2")"
     [[ $(auto_timezone) != on* || $(property Timezone) == "$2" ]] ||
-      fail "The time zone is set automatically. To choose one, turn that off: karchy-settings-datetime auto-timezone off"
+      fail "$(karchy-i18n settingsDatetime.timeZoneSetAutomatically)"
     if [[ $(property Timezone) != "$2" ]]; then
       timedate SetTimezone sb "$2" true
       # The Wi-Fi country follows the timezone (karchy-settings). A path unit on
@@ -382,14 +382,14 @@ for name in sys.stdin.read().split():
   auto-timezone)
     (( $# == 2 )) || usage
     [[ $2 == on || $2 == off ]] || usage
-    [[ -x $AUTO_TIMEZONE ]] || fail "$AUTO_TIMEZONE is missing; update karchy-settings"
+    [[ -x $AUTO_TIMEZONE ]] || fail "$(karchy-i18n settingsDatetime.missingUpdateKarchySettings "$AUTO_TIMEZONE")"
     # pkexec exits 126 when the password dialog is dismissed and 127 when the
     # request is refused.
     code=0
     pkexec "$AUTO_TIMEZONE" "$2" >/dev/null || code=$?
     case $code in
       0) ;;
-      126 | 127) fail "Canceled." ;;
+      126 | 127) fail "$(karchy-i18n settingsDatetime.canceled)" ;;
       *) exit "$code" ;;
     esac
     karchy-shell -q karchy.clock refresh 2>/dev/null || true
@@ -406,7 +406,7 @@ for name in sys.stdin.read().split():
     ;;
   sync)
     (( $# == 1 )) || usage
-    [[ $(property NTP) == yes ]] || fail "Automatic time is off. Turn it on first."
+    [[ $(property NTP) == yes ]] || fail "$(karchy-i18n settingsDatetime.automaticTimeOffTurn)"
     before=$(sync_stamp)
     privileged org.freedesktop.systemd1 /org/freedesktop/systemd1 org.freedesktop.systemd1.Manager \
       RestartUnit ss systemd-timesyncd.service replace
@@ -417,13 +417,13 @@ for name in sys.stdin.read().split():
       [[ $(sync_stamp) != "$before" ]] && { synced=1; break; }
       sleep 0.5
     done
-    (( synced )) || fail "No time server answered. Check the network connection."
+    (( synced )) || fail "$(karchy-i18n settingsDatetime.noTimeServerAnswered)"
     karchy-shell -q karchy.clock refresh 2>/dev/null || true
     status
     ;;
   clock)
     (( $# == 2 )) && [[ -n $2 ]] || usage
-    karchy-bar set karchy.clock "$(clock_key)" "$2" >/dev/null || fail "Couldn't save the clock's format."
+    karchy-bar set karchy.clock "$(clock_key)" "$2" >/dev/null || fail "$(karchy-i18n settingsDatetime.couldntSaveClocksFormat)"
     status
     ;;
   formats)
@@ -436,7 +436,7 @@ for name in sys.stdin.read().split():
       name=""
     else
       name=$(supported_name "$2")
-      [[ -n $name ]] || fail "\"$2\" is not a regional format. See: karchy-settings-datetime formats"
+      [[ -n $name ]] || fail "$(karchy-i18n settingsDatetime.notRegionalFormatSee "$2")"
     fi
     language=$(language_format)
     [[ $name == "$language" ]] && name=""
@@ -471,7 +471,7 @@ for name in sys.stdin.read().split():
     if [[ $2 == default ]]; then
       region_put firstDay
     else
-      [[ " $DAYS " == *" $2 "* ]] || fail "\"$2\" is not a day. One of: $DAYS"
+      [[ " $DAYS " == *" $2 "* ]] || fail "$(karchy-i18n settingsDatetime.notDayOne "$2" "$DAYS")"
       region_put firstDay "$2"
     fi
     status

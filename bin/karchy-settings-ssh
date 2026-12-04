@@ -34,6 +34,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 SSH_DIR="$HOME/.ssh"
 AUTHORIZED_KEYS="$SSH_DIR/authorized_keys"
 
@@ -169,30 +175,30 @@ authorized_add() {
   local value="$1" keys added
   value="${value#"${value%%[![:space:]]*}"}"
   value="${value%"${value##*[![:space:]]}"}"
-  [[ -n $value ]] || fail "Paste a public key, or type a GitHub username."
+  [[ -n $value ]] || fail "$(karchy-i18n settingsSsh.pastePublicKeyType)"
   if [[ $value == *BEGIN* || $value == *PRIVATE* ]]; then
-    fail "That's a private key. Paste the public one: the line in the .pub file."
+    fail "$(karchy-i18n settingsSsh.thatsPrivateKeyPaste)"
   elif [[ $value =~ ^(ssh-|ecdsa-|sk-) || $value == *" ssh-"* ]]; then
-    [[ $value != *$'\n'* ]] || fail "Paste one key at a time."
-    describe "$value" >/dev/null || fail "That isn't a valid SSH public key."
+    [[ $value != *$'\n'* ]] || fail "$(karchy-i18n settingsSsh.pasteOneKeyTime)"
+    describe "$value" >/dev/null || fail "$(karchy-i18n settingsSsh.isntValidSshPublic)"
     added=$(authorize "$value")
-    ((added > 0)) || fail "That key can already sign in."
+    ((added > 0)) || fail "$(karchy-i18n settingsSsh.keyCanAlreadySign)"
   elif [[ $value =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,38})$ ]]; then
     keys=$(curl -fsSL --max-time 15 "https://github.com/$value.keys" 2>/dev/null) ||
-      fail "Couldn't get $value's keys from GitHub. Check the username and the network."
-    [[ -n $keys ]] || fail "$value has no SSH keys on GitHub."
+      fail "$(karchy-i18n settingsSsh.couldntGetSKeys "$value")"
+    [[ -n $keys ]] || fail "$(karchy-i18n settingsSsh.hasNoSshKeys "$value")"
     added=$(authorize "$keys")
-    ((added > 0)) || fail "All of $value's GitHub keys can already sign in."
+    ((added > 0)) || fail "$(karchy-i18n settingsSsh.allSGithubKeys "$value")"
   else
-    fail "That's neither a public key nor a GitHub username."
+    fail "$(karchy-i18n settingsSsh.thatsNeitherPublicKey)"
   fi
   status
 }
 
 authorized_remove() {
   local target="$1" line fp tmp removed=0
-  [[ $target =~ ^SHA256:[A-Za-z0-9+/]+$ ]] || fail "That isn't a key fingerprint."
-  [[ -f $AUTHORIZED_KEYS ]] || fail "No keys can sign in."
+  [[ $target =~ ^SHA256:[A-Za-z0-9+/]+$ ]] || fail "$(karchy-i18n settingsSsh.isntKeyFingerprint)"
+  [[ -f $AUTHORIZED_KEYS ]] || fail "$(karchy-i18n settingsSsh.noKeysCanSign)"
   tmp=$(mktemp "$SSH_DIR/.authorized_keys.XXXXXX")
   trap 'rm -f "$tmp"' EXIT
   while IFS= read -r line || [[ -n $line ]]; do
@@ -203,7 +209,7 @@ authorized_remove() {
       printf '%s\n' "$line" >>"$tmp"
     fi
   done <"$AUTHORIZED_KEYS"
-  ((removed > 0)) || fail "That key can't sign in any more."
+  ((removed > 0)) || fail "$(karchy-i18n settingsSsh.keyCantSignAny)"
   chmod 600 "$tmp"
   mv "$tmp" "$AUTHORIZED_KEYS"
   trap - EXIT
@@ -212,7 +218,7 @@ authorized_remove() {
 
 key_copy() {
   local name="$1"
-  [[ $name =~ ^[A-Za-z0-9._-]+\.pub$ && -f $SSH_DIR/$name ]] || fail "There's no public key named $name in ~/.ssh."
+  [[ $name =~ ^[A-Za-z0-9._-]+\.pub$ && -f $SSH_DIR/$name ]] || fail "$(karchy-i18n settingsSsh.theresNoPublicKey "$name")"
   # wl-copy stays behind to serve the clipboard; it must not hold our output open.
   wl-copy <"$SSH_DIR/$name" >/dev/null 2>&1
 }
@@ -222,7 +228,7 @@ remove_file() {
   local file="$1" out
   [[ -f $file || -L $file ]] || return 0
   # shellcheck disable=SC2088 # the ~ is the text people read
-  out=$(rm -f -- "$file" 2>&1) || fail "~/.ssh/${file##*/}: ${out##*: }."
+  out=$(rm -f -- "$file" 2>&1) || fail "$(karchy-i18n settingsSsh.ssh "${file##*/}" "${out##*: }")"
 }
 
 # Only a key `status` lists, by its .pub's name: no path, nothing outside
@@ -232,7 +238,7 @@ key_delete() {
   local name="$1" pub private listed
   listed=$(key_rows | cut -f1)
   if [[ ! $name =~ ^[A-Za-z0-9._-]+\.pub$ || $name == .* ]] || ! grep -qxF -- "$name" <<<"$listed"; then
-    fail "There's no key named $name in ~/.ssh."
+    fail "$(karchy-i18n settingsSsh.theresNoKeyNamed "$name")"
   fi
   pub="$SSH_DIR/$name"
   private="${pub%.pub}"
@@ -283,20 +289,20 @@ key_new() {
   done
   mkdir -p "$SSH_DIR"
   chmod 700 "$SSH_DIR"
-  echo "Creating a new SSH key in $file."
-  echo "A passphrase protects the key if someone copies it. Leave it empty for none."
+  say settingsSsh.creatingNewSshKey "$file"
+  say settingsSsh.passphraseProtectsKeyIf
   echo
   while :; do
     passphrase=$(karchy-gum input --password --header "${problem:+$problem
 }Passphrase (empty for none)") || exit 130
     if [[ $passphrase == *[[:cntrl:]]* ]]; then
-      problem="A passphrase can't hold control characters. Type it again."
+      problem=$(karchy-i18n settingsSsh.passphraseControl)
       continue
     fi
     if [[ -n $passphrase ]]; then
       confirmation=$(karchy-gum input --password --header "$(karchy-i18n ssh.passphraseAgain)") || exit 130
       if [[ $passphrase != "$confirmation" ]]; then
-        problem="The passphrases don't match. Type it again."
+        problem=$(karchy-i18n settingsSsh.passphraseMismatch)
         continue
       fi
     fi
@@ -309,8 +315,7 @@ key_new() {
   fi
   wl-copy <"$file.pub" >/dev/null 2>&1 || true
   echo
-  echo "Your new public key is on the clipboard. Paste it into GitHub, or a server's"
-  echo "authorized keys, to sign in there with it:"
+  say settingsSsh.yourNewPublicKey
   echo
   cat "$file.pub"
 }
