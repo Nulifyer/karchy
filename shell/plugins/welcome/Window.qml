@@ -24,16 +24,16 @@ Item {
   property bool opened: false
 
   // Hyprland's rule and the shell's summon find the window by this title.
-  readonly property string windowTitle: "Welcome"
+  readonly property string windowTitle: "Welcome" // i18n: ignore (Hyprland's rules match it)
 
   // keys: key caps; via: the menu path where the thing has no key of its
   // own; run: what Try does (none for Close a window: Super+W closes this).
   readonly property var rows: [
-    { label: "Open apps and the menu", keys: ["Super", "Space"], orMark: true, run: "menu" },
-    { label: "See every key", keys: ["Super", "K"], run: "keys" },
-    { label: "Change settings", via: "Menu › Settings", run: "settings" },
-    { label: "Install apps", via: "Menu › Packages › Quick install", run: "install" },
-    { label: "Close a window", keys: ["Super", "W"], run: "" }
+    { label: Commons.I18n.t("welcome.openMenu"), keys: ["Super", "Space"], orMark: true, run: "menu" },
+    { label: Commons.I18n.t("welcome.seeKeys"), keys: ["Super", "K"], run: "keys" },
+    { label: Commons.I18n.t("welcome.changeSettings"), via: Commons.I18n.t("welcome.viaSettings"), run: "settings" },
+    { label: Commons.I18n.t("welcome.installApps"), via: Commons.I18n.t("welcome.viaQuickInstall"), run: "install" },
+    { label: Commons.I18n.t("welcome.closeWindow"), keys: ["Super", "W"], run: "" }
   ]
 
   function open(payloadJson) {
@@ -121,7 +121,7 @@ Item {
         Text {
           Layout.fillWidth: true
           textFormat: Text.PlainText
-          text: "Welcome to karchy"
+          text: Commons.I18n.t("welcome.title")
           color: Commons.Color.polkit.text
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.subtitle
@@ -156,7 +156,7 @@ Item {
           id: closeButton
           Layout.alignment: Qt.AlignRight
           Layout.preferredWidth: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
-          text: "Close"
+          text: Commons.I18n.t("common.close")
           fontFamily: Style.font.menuFamily
           foreground: Commons.Color.polkit.text
           accent: Commons.Color.polkit.accent
@@ -204,7 +204,7 @@ Item {
       color: Commons.Color.polkit.text
       font.family: Icons.family
       font.pixelSize: Style.font.icon
-      Accessible.name: "the K on the bar"
+      Accessible.name: Commons.I18n.t("welcome.barMark")
     }
     Text {
       visible: !!row.via
@@ -224,8 +224,8 @@ Item {
     Button {
       id: tryButton
       visible: !!row.run
-      text: "Try"
-      accessibleName: "Try: " + String(row.label || "")
+      text: Commons.I18n.t("welcome.try")
+      accessibleName: Commons.I18n.t("welcome.tryName").arg(String(row.label || ""))
       fontFamily: Style.font.menuFamily
       foreground: Commons.Color.polkit.text
       accent: Commons.Color.polkit.accent

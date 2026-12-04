@@ -90,13 +90,13 @@ Item {
       var nextEditor = settings.editor === undefined ? ["code"] : settings.editor
       if (!Array.isArray(nextEditor) || !nextEditor.length || nextEditor.some(function(arg) {
         return typeof arg !== "string" || !arg.length
-      })) throw new Error("editor must be an array, for example [\"code\"]")
+      })) throw new Error(Commons.I18n.t("projectPicker.editorArray"))
       var changed = nextRoot !== root.projectsRoot
       root.projectsRoot = nextRoot
       root.editor = nextEditor
       if (changed || !root.projects.length) root.refresh()
     } catch (error) {
-      root.errorText = "Project picker settings: " + error.message
+      root.errorText = Commons.I18n.t("projectPicker.settingsError").arg(error.message)
     }
   }
 
@@ -203,7 +203,7 @@ Item {
           if (typeof row.name !== "string" || typeof row.path !== "string") return
           root.scanRows.push(row)
           if (!batch.running) batch.start()
-        } catch (error) { root.errorText = "Could not read project discovery results." }
+        } catch (error) { root.errorText = Commons.I18n.t("projectPicker.unreadable") }
       }
     }
     stderr: StdioCollector {}
@@ -212,7 +212,7 @@ Item {
       if (code === 0 && exitStatus === 0) root.projects = root.scanRows.slice()
       else {
         root.projects = root.previousProjects
-        root.errorText = stderr.text.trim() || "Project discovery failed. Press Ctrl+R to retry."
+        root.errorText = stderr.text.trim() || Commons.I18n.t("projectPicker.discoveryFailed")
       }
       root.rebuild(true)
       if (root.rescanPending) {
@@ -242,7 +242,7 @@ Item {
     stderr: StdioCollector {}
     onExited: function(code, exitStatus) {
       if (code === 0 && exitStatus === 0) root.dismiss()
-      else root.launchError = stderr.text.trim() || "Could not open the project."
+      else root.launchError = stderr.text.trim() || Commons.I18n.t("projectPicker.openFailed")
     }
   }
 
@@ -289,7 +289,7 @@ Item {
           height: Math.max(Style.size(26), title.implicitHeight, resultCount.implicitHeight)
           Text {
             id: title
-            text: root.creating ? "New project" : "Projects"
+            text: root.creating ? Commons.I18n.t("projectPicker.newProject") : Commons.I18n.t("projectPicker.projects")
             textFormat: Text.PlainText
             color: Commons.Color.menu.text
             font.family: Style.font.menuFamily
@@ -302,7 +302,7 @@ Item {
             visible: !root.creating
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
-            text: scan.running ? "Searching…" : root.matchCount + " / " + root.projects.length
+            text: scan.running ? Commons.I18n.t("files.searching") : Commons.I18n.formatNumber(root.matchCount) + " / " + Commons.I18n.formatNumber(root.projects.length)
             textFormat: Text.PlainText
             color: root.quietText
             font.family: Style.font.menuFamily
@@ -318,7 +318,7 @@ Item {
           foreground: Commons.Color.menu.text
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.body
-          placeholderText: "Search projects or paths…"
+          placeholderText: Commons.I18n.t("projectPicker.searchPlaceholder")
           selectByMouse: true
           focus: true
           onTextChanged: { root.selectedIndex = 0; filterDelay.restart() }
@@ -348,7 +348,7 @@ Item {
           foreground: Commons.Color.menu.text
           font.family: Style.font.menuFamily
           font.pixelSize: Style.font.body
-          placeholderText: "Project name"
+          placeholderText: Commons.I18n.t("projectPicker.namePlaceholder")
           selectByMouse: true
           onTextChanged: root.launchError = ""
           Keys.priority: Keys.BeforeItem
@@ -369,8 +369,8 @@ Item {
           Text {
             width: parent.width
             text: projectName.text.trim().length
-              ? "Creates " + root.projectsRootLabel + "/" + projectName.text.trim() + " and opens it in " + root.editorLabel + "."
-              : "Type a name for the new folder in " + root.projectsRootLabel + "."
+              ? Commons.I18n.t("projectPicker.creates").arg(root.projectsRootLabel + "/" + projectName.text.trim()).arg(root.editorLabel)
+              : Commons.I18n.t("projectPicker.typeName").arg(root.projectsRootLabel)
             textFormat: Text.PlainText
             color: root.quietText
             font.family: Style.font.menuFamily
@@ -415,7 +415,7 @@ Item {
               Text {
                 width: parent.width
                 text: row.isNew
-                  ? (row.query.length ? "+  New project “" + row.query + "”" : "+  New project…")
+                  ? (row.query.length ? Commons.I18n.t("projectPicker.newNamed").arg(row.query) : Commons.I18n.t("projectPicker.newMore"))
                   : Search.plainLabel(row.modelData.name)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
@@ -427,7 +427,7 @@ Item {
               Text {
                 width: parent.width
                 text: row.isNew
-                  ? "Create a folder in " + root.projectsRootLabel + " and open it in " + root.editorLabel
+                  ? Commons.I18n.t("projectPicker.createIn").arg(root.projectsRootLabel).arg(root.editorLabel)
                   : Search.plainLabel(row.modelData.displayPath)
                 textFormat: Text.PlainText
                 elide: Text.ElideMiddle
@@ -449,7 +449,7 @@ Item {
           Text {
             anchors.centerIn: parent
             visible: root.matchCount === 0 && !scan.running
-            text: search.text.length ? "No matching projects" : "No projects in " + root.projectsRootLabel + " yet"
+            text: search.text.length ? Commons.I18n.t("projectPicker.noMatch") : Commons.I18n.t("projectPicker.none").arg(root.projectsRootLabel)
             textFormat: Text.PlainText
             color: root.quietText
             font.family: Style.font.menuFamily
@@ -480,8 +480,8 @@ Item {
           id: footer
           width: parent.width
           text: root.creating
-            ? "Enter  create and open     Esc  back"
-            : "Enter  editor     Ctrl+E  terminal     Ctrl+Shift+N  new project     Ctrl+R  refresh     Esc  close"
+            ? Commons.I18n.t("projectPicker.keysCreating")
+            : Commons.I18n.t("projectPicker.keys")
           textFormat: Text.PlainText
           color: root.quietText
           font.family: Style.font.menuFamily

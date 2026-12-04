@@ -20,6 +20,11 @@ Memento Mori
 /etc/systemd/logind.conf.d
 /mnt/
 
+# Key names as the keyboard prints them, in the shortcut column of a menu.
+Del
+Shift+Del
+
 # Names of products and services, written the same in every language.
 LocalSend
 GitHub
+VS Code

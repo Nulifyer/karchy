@@ -1,25 +1,3 @@
 # English written into the interface before tools/i18n-check (D-342): count, file, string.
 # A file may hold a listed string this many times and no more. Moving one into a
 # catalog shrinks this list: tools/i18n-check --baseline. Nothing is ever added by hand.
-1	addons/project-picker/ProjectPicker.qml	 yet
-1	addons/project-picker/ProjectPicker.qml	New project
-1	addons/project-picker/ProjectPicker.qml	No matching projects
-1	addons/project-picker/ProjectPicker.qml	No projects in 
-1	addons/project-picker/ProjectPicker.qml	Project name
-1	addons/project-picker/ProjectPicker.qml	Projects
-1	addons/project-picker/ProjectPicker.qml	Search projects or paths…
-1	addons/project-picker/ProjectPicker.qml	Searching…
-1	addons/project-picker/ProjectPicker.qml	VS Code
-1	shell/plugins/files/Explorer.qml	Del
-2	shell/plugins/files/Explorer.qml	Shift+Del
-1	shell/plugins/welcome/Window.qml	Change settings
-1	shell/plugins/welcome/Window.qml	Close
-1	shell/plugins/welcome/Window.qml	Close a window
-1	shell/plugins/welcome/Window.qml	Install apps
-1	shell/plugins/welcome/Window.qml	Menu › Packages › Quick install
-1	shell/plugins/welcome/Window.qml	Menu › Settings
-1	shell/plugins/welcome/Window.qml	Open apps and the menu
-1	shell/plugins/welcome/Window.qml	See every key
-1	shell/plugins/welcome/Window.qml	Try
-1	shell/plugins/welcome/Window.qml	Welcome
-1	shell/plugins/welcome/Window.qml	Welcome to karchy
