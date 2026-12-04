@@ -54,6 +54,27 @@ for (const r of [0, 0.3, 0.6, 0.99, 1]) {
 assert.strictEqual(M.nextIndex(0, 1, true, 0.5), 0)
 assert.strictEqual(M.nextIndex(4, 0, false, 0), 0)
 
+// The slideshow's place, kept across sessions: its album, its picture, when that came.
+const place = M.parsePlace(M.placeText("/home/me/Walls", 4, 1796000000000.4))
+assert.deepStrictEqual(place, { album: "/home/me/Walls", index: 4, changedAt: 1796000000000 })
+assert.deepStrictEqual(M.parsePlace(M.placeText("", 0, 5)), { album: "", index: 0, changedAt: 5 })
+for (const bad of ["", "nonsense", "[]", '{"album":"","index":-1,"changedAt":5}', '{"album":"","index":1.5,"changedAt":5}',
+                   '{"album":3,"index":1,"changedAt":5}', '{"album":"","index":1,"changedAt":0}', '{"album":"","index":"1","changedAt":5}'])
+  assert.strictEqual(M.parsePlace(bad), null, bad)
+// Only for the same album; a time ahead of the clock counts from now.
+const now = 1796000600000
+assert.deepStrictEqual(M.placeFor(place, "/home/me/Walls", now), { index: 4, changedAt: 1796000000000 })
+assert.strictEqual(M.placeFor(place, "", now), null)
+assert.strictEqual(M.placeFor(null, "", now), null)
+assert.deepStrictEqual(M.placeFor(place, "/home/me/Walls", 1795999000000), { index: 4, changedAt: 1795999000000 })
+// The time left, by the wall clock: 10 minutes after a picture, 20 of 30 are left;
+// after a long sleep or a night off it is due at once.
+assert.strictEqual(M.untilNext(now - 600000, 1800, now), 1200000)
+assert.strictEqual(M.untilNext(now - 2 * 86400000, 1800, now), 0)
+assert.strictEqual(M.untilNext(now - 60000, 60, now), 0)
+assert.strictEqual(M.untilNext(now + 5000, 600, now), 600000)
+assert.strictEqual(M.untilNext(now, 7, now), 1800000)
+
 // Windows' "Change picture every" choices.
 assert.deepStrictEqual(M.EVERY, [60, 600, 1800, 3600, 21600, 86400])
 

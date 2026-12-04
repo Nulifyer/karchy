@@ -122,14 +122,126 @@ Item {
     if (albumAgain) { albumAgain = false; refreshAlbum() }
   }
 
-  function nextSlide() {
-    slideIndex = Model.nextIndex(slideIndex, slidePictures.length, bgSettings.shuffle, Math.random())
+  // ------------------------------------------------ the slideshow's clock
+  //
+  // Where the slideshow is stays across sessions, in
+  // ~/.local/state/karchy/background-slideshow.json: its album, its picture
+  // and when that came. The interval is counted on the wall clock, as
+  // Windows counts it: at start, and when logind says the computer woke,
+  // the time left is worked out again and one timer is set for it (a timer
+  // stands still through a sleep). A shuffled order goes on from where it
+  // was. Turned on again within a session, it keeps its picture and counts
+  // from then.
+  property bool settingsRead: false
+  property bool placeRead: false
+  property var savedPlace: null
+  property double slideChangedAt: 0
+  property bool resumeFromClock: true
+
+  function startSlideshow() {
+    if (!settingsRead || !placeRead) return
+    var fromClock = resumeFromClock
+    resumeFromClock = false
+    slideTimer.stop()
+    if (!slideshow) {
+      refreshAlbum()
+      return
+    }
+    var now = Date.now()
+    var place = Model.placeFor(savedPlace, bgSettings.album, now)
+    if (place) {
+      slideIndex = place.index
+      slideChangedAt = fromClock ? place.changedAt : now
+    } else {
+      slideIndex = bgSettings.shuffle ? Math.floor(Math.random() * 1000) : 0
+      slideChangedAt = now
+    }
+    saveSlidePlace()
     refreshAlbum()
+    armSlideTimer()
   }
 
-  onSlideshowChanged: {
-    if (slideshow && bgSettings.shuffle) slideIndex = Math.floor(Math.random() * 1000)
+  // The next picture when it is due, or a timer for the time left.
+  function armSlideTimer() {
+    slideTimer.stop()
+    if (!settingsRead || !placeRead || !slideshow || slidePictures.length < 2 || suspended) return
+    var wait = Model.untilNext(slideChangedAt, bgSettings.every, Date.now())
+    if (wait <= 0) {
+      nextSlide()
+      return
+    }
+    slideTimer.interval = wait
+    slideTimer.start()
+  }
+
+  function nextSlide() {
+    slideIndex = Model.nextIndex(slideIndex, slidePictures.length, bgSettings.shuffle, Math.random())
+    slideChangedAt = Date.now()
+    saveSlidePlace()
     refreshAlbum()
+    armSlideTimer()
+  }
+
+  // Written once the current call is done: a write from inside the file's
+  // own load would be dropped.
+  property string placeToWrite: ""
+  function saveSlidePlace() {
+    placeToWrite = Model.placeText(bgSettings.album, slideIndex, slideChangedAt)
+    savedPlace = Model.parsePlace(placeToWrite)
+    Qt.callLater(writeSlidePlace)
+  }
+  function writeSlidePlace() {
+    if (placeToWrite === "") return
+    placeFile.setText(placeToWrite)
+    placeToWrite = ""
+  }
+
+  // The album read again, or the picture of one that failed dropped: the
+  // timer is set for the pictures there are.
+  onSlidePicturesChanged: armSlideTimer()
+  onSuspendedChanged: armSlideTimer()
+  onSlideshowChanged: sleepWatch.running = slideshow
+
+  Timer {
+    id: slideTimer
+    repeat: false
+    // Checked against the wall clock again, so a clock set back waits on.
+    onTriggered: root.armSlideTimer()
+  }
+
+  FileView {
+    id: placeFile
+    path: root.stateHome + "/karchy/background-slideshow.json"
+    atomicWrites: true
+    printErrors: false
+    onLoaded: {
+      root.savedPlace = Model.parsePlace(text())
+      if (root.placeRead) return
+      root.placeRead = true
+      root.startSlideshow()
+    }
+    onLoadFailed: {
+      if (root.placeRead) return
+      root.placeRead = true
+      root.startSlideshow()
+    }
+  }
+
+  // logind's PrepareForSleep (false): the computer woke.
+  Process {
+    id: sleepWatch
+    command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
+    stdout: SplitParser {
+      onRead: function(line) {
+        if (String(line).indexOf(".PrepareForSleep (false") !== -1) root.armSlideTimer()
+      }
+    }
+    onExited: if (root.slideshow) sleepWatchRetry.restart()
+  }
+  Timer {
+    id: sleepWatchRetry
+    interval: 30000
+    onTriggered: if (root.slideshow && !sleepWatch.running) sleepWatch.running = true
   }
 
   Process {
@@ -144,19 +256,20 @@ Item {
     onFileChanged: reload()
     onLoaded: {
       var before = root.bgSettings
+      var first = !root.settingsRead
       root.bgSettings = Model.parse(text())
+      root.settingsRead = true
       root.brokenPictures = ({})
-      if (before.album !== root.bgSettings.album || before.mode !== root.bgSettings.mode) root.refreshAlbum()
+      if (first || before.album !== root.bgSettings.album || before.mode !== root.bgSettings.mode) root.startSlideshow()
+      else root.armSlideTimer()
     }
-    onLoadFailed: root.bgSettings = Model.parse("")
-  }
-
-  // The slideshow's clock: one picture change per interval, nothing else.
-  Timer {
-    interval: root.bgSettings.every * 1000
-    repeat: true
-    running: root.slideshow && root.slidePictures.length > 1 && !root.suspended
-    onTriggered: root.nextSlide()
+    onLoadFailed: {
+      var first = !root.settingsRead
+      var before = root.bgSettings
+      root.bgSettings = Model.parse("")
+      root.settingsRead = true
+      if (first || before.mode !== root.bgSettings.mode) root.startSlideshow()
+    }
   }
 
   function imageUrl(path) {

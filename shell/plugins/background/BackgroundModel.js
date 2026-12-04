@@ -85,6 +85,41 @@ function ownPath(settings, key, slidePath, broken) {
   return path
 }
 
+// Where the slideshow is, kept across sessions in
+// ~/.local/state/karchy/background-slideshow.json: the album it is of (""
+// for the theme's backgrounds), the picture it is at and when that picture
+// came (milliseconds since the epoch). Anything else reads as none.
+function parsePlace(text) {
+  var read
+  try { read = JSON.parse(String(text || "")) } catch (e) { return null }
+  if (!read || typeof read !== "object" || Array.isArray(read)) return null
+  var index = read.index, at = read.changedAt
+  if (typeof read.album !== "string" || typeof index !== "number" || index < 0 || Math.floor(index) !== index) return null
+  if (typeof at !== "number" || !isFinite(at) || at <= 0) return null
+  return { album: read.album, index: index, changedAt: at }
+}
+
+function placeText(album, index, changedAt) {
+  return JSON.stringify({ album: String(album || ""), index: Math.max(0, Math.floor(Number(index) || 0)),
+                          changedAt: Math.round(Number(changedAt) || 0) }) + "\n"
+}
+
+// The saved place for the slideshow of `album`, or null for another album's.
+// A time ahead of the clock (the clock was set back) counts from `now`.
+function placeFor(place, album, now) {
+  if (!place || place.album !== String(album || "")) return null
+  return { index: place.index, changedAt: Math.min(place.changedAt, now) }
+}
+
+// How long until the next picture, in milliseconds, by the wall clock, as
+// Windows counts the interval: a sleep or a shell that wasn't running
+// counts. 0 when it is due.
+function untilNext(changedAt, every, now) {
+  var span = (EVERY.indexOf(every) >= 0 ? every : DEFAULT_EVERY) * 1000
+  var at = Math.min(Number(changedAt) || 0, now)
+  return Math.max(0, at + span - now)
+}
+
 // The displays' order for the slideshow: the main display first, then by
 // connector name.
 function ranks(names, mainName) {
@@ -97,5 +132,6 @@ function ranks(names, mainName) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { parse: parse, album: album, usable: usable, slide: slide, nextIndex: nextIndex, ownPath: ownPath, ranks: ranks, EVERY: EVERY }
+  module.exports = { parse: parse, album: album, usable: usable, slide: slide, nextIndex: nextIndex, ownPath: ownPath, ranks: ranks,
+    parsePlace: parsePlace, placeText: placeText, placeFor: placeFor, untilNext: untilNext, EVERY: EVERY }
 }
