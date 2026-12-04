@@ -5,8 +5,8 @@
 #
 #   tools/footprint [user] > report.txt
 #
-# In a test VM (the checkout is shared as 9p "karchy"):
-#   tools/vm exec 'mkdir -p /root/karchy && mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /root/karchy; /root/karchy/tools/footprint'
+# In a test VM (the checkout is shared as 9p "share"):
+#   tools/vm exec 'mkdir -p /root/karchy && mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy; /root/karchy/tools/footprint'
 #
 # The report starts with a summary (idle memory, disk, packages, units, boot),
 # then each command and its raw output. user is the person whose session is

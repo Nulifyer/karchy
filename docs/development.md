@@ -54,18 +54,24 @@ tools/vm new --name inst
 tools/vm run --name inst --iso
 # in the VM:
 mkdir -p /root/karchy
-mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /root/karchy
+mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy
 /root/karchy/install/karchy-install --config /root/karchy/tests/vm-install.conf
 # then stop the VM and boot it without --iso
+```
+
+The test VMs are `karchy vm`'s, the same QEMU/KVM setup as the Virtual machines window's, kept in `~/.local/state/karchy-vm` so the window, which lists `~/VMs`, doesn't show them. `tools/vm` makes, starts, stops and snapshots them through the checkout's `bin/karchy-vm`, opens their screen in spicy (`--headless` doesn't), shares the checkout read-only as 9p tag `share`, and turns on 3D (virgl) where this machine has a render node (`KARCHY_VM_GL=0` turns it off). `type`, `key`, `click`, `drag` and `exec` go to the VM's QMP and guest agent sockets. To change a test VM's settings, use `KARCHY_VM_ROOT=~/.local/state/karchy-vm bin/karchy-vm set <vm> <key> <value>`. The same commands can run the unattended install from the host:
+
+```sh
+tools/vm exec 'mkdir -p /root/karchy && mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy && KARCHY_UI=plain /root/karchy/install/karchy-install --config /root/karchy/tests/vm-install.conf'
 ```
 
 To test an update, change the checkout, run `packaging/build` again and run `karchy update` in the VM. Only the packages whose contents changed get new versions.
 
 To measure a release's footprint (memory at idle, disk, packages, services, boot), run `tools/footprint` as root in the VM after the desktop has been idle for about 13 minutes, and compare it with the last one in `docs/evidence/footprint/`, whose README has the whole run.
 
-### On a Proxmox host, with 3D
+### On a Proxmox host
 
-Local VMs draw in software (llvmpipe), so anything that needs a GPU can't be tested in them. With `--pve <ssh-target>` (or `KARCHY_VM_PVE`), `tools/vm` drives a VM on a Proxmox VE host instead, with VirGL (`vga: virtio-gl`) rendering on the host's GPU. The host must accept `ssh <ssh-target>` as root with a key and have `libgl1` and `libegl1` installed. The VM is the Proxmox VM named `karchy-<name>`, tagged `temp`; it boots with an empty CD drive unless started with `run --iso`.
+Local VMs draw with virgl on this machine's GPU, or in software where it has no render node. With `--pve <ssh-target>` (or `KARCHY_VM_PVE`), `tools/vm` drives a VM on a Proxmox VE host instead, with VirGL (`vga: virtio-gl`) rendering on the host's GPU. The host must accept `ssh <ssh-target>` as root with a key and have `libgl1` and `libegl1` installed. The VM is the Proxmox VM named `karchy-<name>`, tagged `temp`; it boots with an empty CD drive unless started with `run --iso`.
 
 The guest is on the host's LAN bridge, so it can't see `10.0.2.2`. Instead, `repo` serves `out/` on this machine's loopback and opens an SSH reverse tunnel into the guest, through the Proxmox host. The guest reads the repository at `http://127.0.0.1:8090`, and this machine's firewall stays closed. `ssh`, `push` and `repo` sign in with a throwaway key (`~/.local/state/karchy-vm/pve/`), which the guest agent installs for root along with starting sshd and, until the next reboot, an iptables rule that lets the Proxmox host through the installed system's ufw. Rerun `repo` after each guest reboot.
 
@@ -81,7 +87,7 @@ $pve ssh /root/karchy/install/karchy-install --config /root/karchy/tests/pve-ins
 $pve stop && $pve run       # boots the installed system; type karchy-test at the disk prompt
 ```
 
-`screenshot`, `type`, `key`, `click`, `drag`, `exec [--user]`, `stop`, `status` and `snap`/`restore`/`snapshots` work as they do with libvirt. Screenshots come from the VM's VNC socket (QMP `screendump` has nothing to dump once the guest shows a VirGL frame), and need `gvnccapture` (gtk-vnc) on this machine. `define` and `destroy` aren't offered: change or delete the VM in the Proxmox web UI.
+`screenshot`, `type`, `key`, `click`, `drag`, `exec [--user]`, `stop`, `status` and `snap`/`restore`/`snapshots` work as they do locally. Screenshots come from the VM's VNC socket (QMP `screendump` has nothing to dump once the guest shows a VirGL frame), and need `gvnccapture` (gtk-vnc) on this machine. `define` and `destroy` aren't offered: change or delete the VM in the Proxmox web UI.
 
 ## The pictures in the README and the docs
 

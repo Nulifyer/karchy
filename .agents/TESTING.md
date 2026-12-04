@@ -154,9 +154,9 @@ tools/shell-render --bin <dir with a karchy-update that sleeps> updates busy:0x0
 
 ```text
 tools/vm fetch                       # download + verify (sha256 and Arch keyring signature) the Arch ISO
-tools/vm new [--secureboot] [--tpm]  # 40 GiB qcow2 + blank UEFI vars (Setup Mode), defined in libvirt as karchy-<vm>
-tools/vm run --iso [--headless]      # boot the ISO and open the console in virt-manager; repo shared read-only as 9p tag "karchy"
-tools/vm screenshot <file.png>       # evidence screenshots via virsh
+tools/vm new [--secureboot] [--tpm]  # karchy vm create: 40 GiB, blank UEFI vars (Setup Mode), the checkout as read-only shared folder
+tools/vm run --iso [--headless] [--outputs 2]  # karchy vm start (+ open in spicy); checkout shared read-only as 9p tag "share"; 3D where a render node exists
+tools/vm screenshot <file.png>       # karchy vm screenshot (with 3D: through the SPICE socket)
 tools/vm type <text> / key <combo>   # drive the VM for unattended checks
 tools/vm click <x> <y>               # click at a screenshot pixel
 tools/vm exec [--user] <command>     # run in the guest (as root, or in the desktop session) via the guest agent
@@ -165,17 +165,17 @@ tools/vm snap/restore <name>         # retry installs from a known state
 tools/vm repo                        # serve out/repo-<channel> (from packaging/build) to guests at http://10.0.2.2:8090
 ```
 
-Inside the live ISO: `mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /root/karchy` (not under `/mnt`, which the installer mounts over), then `/root/karchy/install/karchy-install --config /root/karchy/tests/vm-install.conf`. Build the packages first with `packaging/build`.
+Inside the live ISO: `mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy` (not under `/mnt`, which the installer mounts over), then `/root/karchy/install/karchy-install --config /root/karchy/tests/vm-install.conf`. Build the packages first with `packaging/build`.
 
-Dev mode in a test VM (D-55), to try shell and command changes without rebuilding packages: add `karchy /mnt/karchy 9p trans=virtio,version=9p2000.L,ro,nofail 0 0` to the guest's fstab and `KARCHY_PATH=/mnt/karchy` to `/etc/karchy.conf`, reboot, then `karchy-restart-shell` after each change. System files still come from the packages.
+Dev mode in a test VM (D-55), to try shell and command changes without rebuilding packages: add `share /mnt/karchy 9p trans=virtio,version=9p2000.L,ro,nofail 0 0` to the guest's fstab (guests set up before D-327 name the tag `karchy`: change it) and `KARCHY_PATH=/mnt/karchy` to `/etc/karchy.conf`, reboot, then `karchy-restart-shell` after each change. System files still come from the packages.
 
 ## Environment
 
-- Host: CachyOS with KDE Plasma, RTX 5080, 31 GiB RAM. Test VMs are libvirt domains on `qemu:///system` (the user is in the `libvirt` group), visible in virt-manager. `tools/vm` needs libvirt, virt-manager, qemu-desktop, edk2-ovmf, acl (setfacl), imagemagick, gpg and archlinux-keyring, and swtpm for `--tpm`.
-- VM files: `${KARCHY_VM_DIR:-~/.local/state/karchy-vm}`. Override the VM size with `KARCHY_VM_CPUS`, `KARCHY_VM_MEMORY` and `KARCHY_VM_DISPLAY`.
+- Host: CachyOS with KDE Plasma, RTX 5080, 31 GiB RAM. Test VMs are `karchy vm` VMs (D-327) run from the checkout's `bin/karchy-vm`, as transient user units; libvirt is not needed and not installed. `tools/vm` needs qemu-desktop, edk2-ovmf, spice-gtk (spicy, spicy-screenshot), socat, jq, python3, imagemagick, gpg and archlinux-keyring, and swtpm for `--tpm`. `tools/readme-shots` and `tools/theme-previews` still call virsh and need porting before their next run.
+- VM files: `${KARCHY_VM_DIR:-~/.local/state/karchy-vm}`, karchy vm's layout; a folder from the libvirt-era tools/vm is taken over at its first use. Override the VM size with `KARCHY_VM_CPUS` and `KARCHY_VM_MEMORY`; `KARCHY_VM_GL=0` turns 3D off.
 - Install media: the current stock Arch Linux ISO, from `geo.mirror.pkgbuild.com/iso/latest`.
 
-- The VMs have QEMU's iTCO watchdog (libvirt adds it to q35 machines, action reset). A watchdog left running survives a forced reset: systemd arms it for 10 minutes on the way into a reboot, so a reboot that hangs and is then forced can reset the VM again up to 10 minutes later, in the middle of the next boot. Look for `event 'watchdog'` in `virsh event --domain karchy-<vm> --all --loop` before blaming the guest.
+- The VMs have QEMU's iTCO watchdog (q35's ICH9, action reset). A watchdog left running survives a forced reset: systemd arms it for 10 minutes on the way into a reboot, so a reboot that hangs and is then forced can reset the VM again up to 10 minutes later, in the middle of the next boot. Look for a `WATCHDOG` event on the VM's QMP socket before blaming the guest.
 
 ## Known gaps
 

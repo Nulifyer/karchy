@@ -454,11 +454,13 @@ Last, after Secure Boot (which still downloads sbctl), the installer empties the
 
 ## VM (`tools/vm`)
 
-- `tools/vm fetch` downloads the current Arch ISO and checks its signature.
-- `tools/vm new` creates a 40 GiB qcow2 disk and UEFI variables (OVMF; the Secure Boot firmware with `--secureboot`) and defines the VM in libvirt (`qemu:///system`) as `karchy-<vm>`, so it shows in virt-manager.
-- `tools/vm run` starts it and opens its console in virt-manager (`--headless` skips the window): 4 vCPUs, 8 GiB RAM, virtio graphics over SPICE (3D with `KARCHY_VM_GL=1`), QEMU's user network, and the karchy checkout shared read-only over 9p, so the installer runs from the local branch without a push. The CD drive boots first and is saved empty, so starting the VM anywhere (virt-manager included) boots the disk; `--iso` loads the ISO for that one boot.
-- `screenshot`, `type` and `key` go through virsh, so unattended checks work on a VM you are also watching.
-- `tools/vm repo` serves a local `packaging/build` to guests at `http://10.0.2.2:8090`; `tests/vm-install.conf` installs from it.
-- `tools/vm snap` and `restore` use qcow2 snapshots for quick retries.
+Test VMs are `karchy vm`'s own (D-327): `tools/vm` runs the checkout's `bin/karchy-vm` with `KARCHY_VM_ROOT=~/.local/state/karchy-vm`, so they are made, started, stopped and snapshotted as the Virtual machines window's VMs are, and adds only what testing needs.
 
-Host check: `qemu-desktop` 11.1.3, libvirt 12.9, `edk2-ovmf` (including `OVMF_CODE.secboot.4m.fd`), swtpm and `/dev/kvm` are present. libvirt runs QEMU as `libvirt-qemu`; `tools/vm` adds an execute-only ACL for it only on directories under `$HOME` that it can't already enter.
+- `tools/vm fetch` downloads the current Arch ISO and checks its signature.
+- `tools/vm new` is `karchy vm create` (40 GiB, 4 CPUs, 4 GiB, `--secureboot`, `--tpm`), with the checkout as the VM's read-only shared folder.
+- `tools/vm run` sets the run's settings (the checkout shared, 3D on where this machine has a render node, one or two screens) and is `karchy vm start` (`--iso` boots the ISO for that one boot), then `karchy vm open` unless `--headless`. QEMU's user network; the checkout is 9p tag `share` in the guest, so the installer runs from the local branch without a push.
+- `screenshot` is `karchy vm screenshot`; `type`, `key`, `click` and `drag` go to the VM's QMP socket and `exec` to its guest agent socket, both in the folder `karchy vm status --json` names as `run`.
+- `tools/vm repo` serves a local `packaging/build` to guests at `http://10.0.2.2:8090`; `tests/vm-install.conf` installs from it.
+- `tools/vm snap` and `restore` are `karchy vm snapshot create` and `restore`.
+
+Host: `qemu-desktop`, `edk2-ovmf` (with `OVMF_CODE.secboot.4m.fd`), `swtpm`, `spice-gtk` (spicy and spicy-screenshot), `socat`, `jq`, `python3` and a writable `/dev/kvm`; no libvirt.

@@ -1,48 +1,69 @@
 #!/bin/bash
 
-# Create, boot and snapshot karchy test VMs. Each VM is a libvirt domain named
-# karchy-<vm> on qemu:///system, so virt-manager shows it like any other VM.
+# Create, boot, drive and snapshot karchy test VMs. The VMs are karchy's own
+# (`karchy vm`, bin/karchy-vm of this checkout, the QEMU/KVM setup of the
+# Virtual machines window, no libvirt), kept in their own folder; tools/vm
+# adds what testing needs on top: the Arch ISO, the checkout shared into the
+# guest, the package repository, and keys, pointer, screenshots and commands
+# through the sockets karchy vm gives each running VM.
 #
 # Usage: tools/vm <command> [options]
 #
 #   fetch                       Download the current Arch ISO and verify it
 #   new [--secureboot] [--tpm] [--size 40G] [--force]
-#                               Create a VM disk and UEFI variables and define it
-#   run [--iso] [--headless]    Boot the VM and open its console in virt-manager
-#                               (--iso boots the Arch ISO this once; --headless
-#                               opens no window). Starting it in virt-manager
-#                               boots the disk.
-#   screenshot [file.png]       Save the running VM's screen
+#                               Create a VM (karchy vm create)
+#   run [--iso] [--headless] [--outputs 2]
+#                               Boot the VM and open its screen in spicy (karchy
+#                               vm start, then open). --iso boots the Arch ISO
+#                               this once, before the disk; --headless opens no
+#                               window; --outputs 2 gives it a second screen.
+#                               Each run shares this checkout and sets 3D
+#   screenshot [--output N] [file.png]
+#                               Save the running VM's screen (--output 1: the
+#                               second screen, without 3D)
 #   type [--no-enter] <text>    Type text into the VM (US layout), then Enter
 #   key <combo>...              Press QEMU key combos in turn (meta_l-ret, alt-f4)
 #   click <x> <y> [right]       Click at a screenshot pixel position
 #   drag <x1> <y1> <x2> <y2>    Drag from one screenshot pixel to another
 #   exec <command>              Run a shell command in the guest as root, through
-#                               the QEMU guest agent (karchy-vm installs it), and
-#                               print its output; `exec --user` runs it as the
-#                               desktop user inside the Hyprland session
-#   define                      Rewrite the VM's libvirt definition from tools/vm's
-#                               template (replaces changes made in virt-manager)
-#   snap <name>                 Snapshot the (stopped) VM disk
-#   restore <name>              Return the (stopped) VM disk to a snapshot
+#                               the QEMU guest agent (the Arch ISO has it, and
+#                               karchy-vm installs it), and print its output;
+#                               `exec --user` runs it as the desktop user inside
+#                               the Hyprland session
+#   snap <name>                 Snapshot the (stopped) VM: disk, UEFI variables, TPM
+#   restore <name>              Return the (stopped) VM to a snapshot
 #   snapshots                   List snapshots
-#   stop [--force]              Shut the VM down (--force: pull the plug)
-#   status                      Show VM files and state
-#   destroy                     Delete the VM and its libvirt definition (asks first)
-#   repo [dir]                  Serve karchy's channel repositories to guests at
-#                               http://10.0.2.2:8090/repo-<channel> (default dir:
-#                               out, where packaging/build writes repo-<channel>)
+#   stop [--force]              Shut the VM down through the guest agent, else
+#                               the power button (--force: pull the plug)
+#   status                      Show the VM's settings and state
+#   destroy                     Delete the VM (asks first)
+#   repo [--port N] [dir]       Serve karchy's channel repositories to guests at
+#                               http://10.0.2.2:<port>/repo-<channel> (port 8090;
+#                               default dir: out, where packaging/build writes
+#                               repo-<channel>)
 #
-# Every command takes --name <vm> (default: default). VM files live in
-# ${KARCHY_VM_DIR:-$XDG_STATE_HOME/karchy-vm}/<vm>; the ISO cache is shared.
-# The repository (or $KARCHY_VM_SHARE) is shared read-only into the guest as
-# 9p tag "karchy":
-#   mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /root/karchy
+# Every command takes --name <vm> (default: default). The VMs live in
+# ${KARCHY_VM_DIR:-$XDG_STATE_HOME/karchy-vm}/<vm>, karchy vm's layout
+# (vm.conf, disk.qcow2, vars.fd, tpm/); karchy vm runs with KARCHY_VM_ROOT set
+# to that folder, so the VMs panel and window, which read ~/VMs, don't list
+# them, and their units and sockets don't meet a VM of the same name there.
+# `KARCHY_VM_ROOT=<that folder> bin/karchy-vm ...` reaches one directly. A
+# folder made by an older tools/vm (OVMF_VARS.4m.fd, its own vm.conf) is
+# taken over at its first use, its files kept. The ISO cache is shared.
+#
+# The machine is karchy vm's Linux profile: q35, KVM, the host's CPU, UEFI
+# (the Secure Boot firmware with --secureboot, in Setup Mode), virtio disk,
+# network and GPU, swtpm with --tpm. KARCHY_VM_CPUS (4) and KARCHY_VM_MEMORY
+# (GiB, 4) size a new VM, and a run when set. 3D (virgl on the host's GPU) is
+# on when this machine has a render node; KARCHY_VM_GL=0 draws in software in
+# the guest. KARCHY_VM_ISO=<file> makes `run --iso` boot that ISO (a karchy ISO
+# from packaging/iso/build) instead of the fetched Arch ISO.
+#
+# The checkout (or $KARCHY_VM_SHARE) is karchy vm's shared folder, read-only,
+# 9p tag "share":
+#   mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy
 # Guests use QEMU's user network, where 10.0.2.2 is the host's loopback, so
-# `repo` needs no firewall change. KARCHY_VM_GL=1 turns on 3D (virgl);
-# KARCHY_VM_CPUS and KARCHY_VM_MEMORY (GiB) size the VM. KARCHY_VM_ISO=<file>
-# makes `run --iso` boot that ISO (a karchy ISO from packaging/iso/build)
-# instead of the fetched Arch ISO.
+# `repo` needs no firewall change.
 #
 # Proxmox VE: --pve <ssh-target> (or KARCHY_VM_PVE=<ssh-target>) runs the
 # commands on a Proxmox host instead, for 3D tests on the host's real GPU
@@ -89,18 +110,16 @@ VM_ROOT=${KARCHY_VM_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy-vm}
 ISO_DIR="$VM_ROOT/iso"
 ISO_MIRROR=${KARCHY_ISO_MIRROR:-https://geo.mirror.pkgbuild.com/iso/latest}
 ISO_NAME="archlinux-x86_64.iso"
-# What `run --iso` boots (libvirt only): the fetched Arch ISO, or another one.
+# What `run --iso` boots: the fetched Arch ISO, or another one.
 RUN_ISO=${KARCHY_VM_ISO:-$ISO_DIR/$ISO_NAME}
-OVMF_DIR=/usr/share/edk2/x64
 ARCH_KEYRING=/usr/share/pacman/keyrings/archlinux.gpg
-LIBVIRT_URI=${KARCHY_VM_URI:-qemu:///system}
 # The Proxmox backend: the host's SSH target, and the VM's ID once found.
 PVE_HOST=${KARCHY_VM_PVE:-}
 PVE_VMID=""
 PVE_ISO_STORAGE=local
 PVE_GUEST_KEY="$VM_ROOT/pve/guest_ed25519"
 PVE_GUEST_SSH=()
-REPO_PORT=8090
+REPO_PORT=${KARCHY_VM_REPO_PORT:-8090}
 REPO_SERVER_PID=""
 
 VM_NAME="default"
@@ -135,20 +154,151 @@ domain() {
   echo "karchy-$VM_NAME"
 }
 
-virsh_() {
-  virsh -q -c "$LIBVIRT_URI" "$@"
+# A QMP client, for this machine and for a Proxmox host (which has python3
+# but no tools for this): it sends each JSON command read on stdin to the
+# QMP socket $1, waits for its reply, and pauses $2 seconds; an error reply
+# fails it. With a third argument it prints each reply's return value as a
+# JSON line. QEMU serves one client at a time, so others wait their turn.
+# shellcheck disable=SC2016 # Python, not shell
+QMP_CLIENT_PY='
+import json, socket, sys, time
+sock = socket.socket(socket.AF_UNIX)
+sock.connect(sys.argv[1])
+stream = sock.makefile("rw")
+def send(command):
+    stream.write(command.strip() + "\n")
+    stream.flush()
+    while True:
+        line = stream.readline()
+        if not line:
+            sys.exit("qmp: connection closed")
+        reply = json.loads(line)
+        if "error" in reply:
+            sys.exit("qmp: " + reply["error"]["desc"])
+        if "return" in reply:
+            return reply["return"]
+stream.readline()
+send("{\"execute\": \"qmp_capabilities\"}")
+for command in sys.stdin:
+    if command.strip():
+        result = send(command)
+        if len(sys.argv) > 3:
+            print(json.dumps(result), flush=True)
+        time.sleep(float(sys.argv[2]))
+'
+
+# The guest agent's client: `ping` (exit 0 when the agent answers within $2
+# seconds), `exec` (the bash command on stdin, as root; its output and exit
+# status), `shutdown`. A guest-sync with a fresh number first skips whatever
+# an earlier client left unread on the channel.
+# shellcheck disable=SC2016 # Python, not shell
+QGA_CLIENT_PY='
+import base64, json, random, socket, sys, time
+path, mode, wait = sys.argv[1], sys.argv[2], float(sys.argv[3])
+sock = socket.socket(socket.AF_UNIX)
+sock.connect(path)
+buf = b""
+def line():
+    global buf
+    while b"\n" not in buf:
+        chunk = sock.recv(65536)
+        if not chunk:
+            sys.exit("vm: the guest agent closed the connection")
+        buf += chunk
+    first, buf = buf.split(b"\n", 1)
+    return first
+def call(command, arguments=None):
+    message = {"execute": command}
+    if arguments is not None:
+        message["arguments"] = arguments
+    sock.sendall(json.dumps(message).encode() + b"\n")
+    while True:
+        text = line().strip(b"\xff \r\t")
+        try:
+            reply = json.loads(text)
+        except ValueError:
+            continue
+        if "error" in reply:
+            sys.exit("vm: guest agent: " + reply["error"].get("desc", str(reply["error"])))
+        if "return" in reply:
+            return reply["return"]
+sock.settimeout(wait)
+token = random.randrange(1, 2 ** 31)
+try:
+    while call("guest-sync", {"id": token}) != token:
+        pass
+except (socket.timeout, OSError):
+    if mode == "ping":
+        sys.exit(1)
+    sys.exit("vm: the guest agent did not answer (is qemu-guest-agent running?)")
+sock.settimeout(None)
+if mode == "exec":
+    command = sys.stdin.read()
+    pid = call("guest-exec", {"path": "/bin/bash", "arg": ["-c", command], "capture-output": True})["pid"]
+    # The agent serves one connection at a time: let go of it between looks,
+    # so another exec, a status or a shutdown can be served meanwhile.
+    while True:
+        sock.close()
+        time.sleep(0.3)
+        sock = socket.socket(socket.AF_UNIX)
+        sock.connect(path)
+        buf = b""
+        token = random.randrange(1, 2 ** 31)
+        while call("guest-sync", {"id": token}) != token:
+            pass
+        status = call("guest-exec-status", {"pid": pid})
+        if status.get("exited"):
+            break
+    sys.stdout.buffer.write(base64.b64decode(status.get("out-data", "")))
+    sys.stderr.buffer.write(base64.b64decode(status.get("err-data", "")))
+    sys.exit(status["exitcode"] if "exitcode" in status else 128 + status.get("signal", 1))
+elif mode == "shutdown":
+    # No reply comes when it works: the guest powers off.
+    sock.sendall(b"{\"execute\": \"guest-shutdown\", \"arguments\": {\"mode\": \"powerdown\"}}\n")
+    time.sleep(0.5)
+'
+
+# karchy vm of this checkout, on tools/vm's folder of VMs.
+KARCHY_VM_CMD=${KARCHY_VM_CMD:-$REPO_ROOT/bin/karchy-vm}
+kvm() {
+  KARCHY_VM_ROOT=$VM_ROOT "$KARCHY_VM_CMD" "$@"
 }
 
-domain_defined() {
-  virsh_ dominfo "$(domain)" >/dev/null 2>&1
+# One field of the VM's `karchy vm status --json`.
+vm_field() {
+  kvm status "$VM_NAME" --json | jq -r --arg f "$1" '.[$f] // empty'
+}
+
+# Where the running VM's sockets are (qmp.sock, qga.sock, spice.sock).
+RUN_DIR=""
+run_dir() {
+  [[ -n $RUN_DIR ]] || RUN_DIR=$(vm_field run)
+  echo "$RUN_DIR"
+}
+
+# A QEMU that has the VM's disk open but wasn't started by karchy vm (a
+# script's own command line): it runs, with none of the sockets.
+other_qemu() {
+  [[ $(vm_field state 2>/dev/null) == stopped ]] &&
+    pgrep -u "$(id -u)" -f -- "file=$(vm_dir)/disk.qcow2" >/dev/null
 }
 
 vm_running() {
   if [[ -n $PVE_HOST ]]; then
     [[ $(pve_ssh qm status "$PVE_VMID") == "status: running" ]]
   else
-    [[ $(virsh_ domstate "$(domain)" 2>/dev/null) == "running" ]]
+    [[ -f "$(vm_dir)/vm.conf" ]] || return 1
+    [[ $(vm_field state) != stopped ]] || other_qemu
   fi
+}
+
+# Commands that drive a running VM need karchy vm's sockets.
+require_driven() {
+  [[ -n $PVE_HOST ]] && return 0
+  require_vm
+  [[ $(vm_field state) == running ]] && return 0
+  other_qemu && die "VM '$VM_NAME' runs, but karchy vm didn't start it, so it has no sockets"
+  die "VM '$VM_NAME' is not running"
 }
 
 require_stopped() {
@@ -159,128 +309,60 @@ require_stopped() {
 
 require_vm() {
   [[ -f "$(vm_dir)/disk.qcow2" ]] || die "no VM '$VM_NAME'; create it with: tools/vm new --name $VM_NAME"
+  adopt
 }
 
-conf_value() {
-  sed -n "s/^$1=//p" "$(vm_dir)/vm.conf"
-}
-
-# Run a QEMU monitor command through libvirt.
-hmp() {
-  virsh_ qemu-monitor-command --hmp "$(domain)" "$1" >/dev/null
-}
-
-# libvirt runs QEMU as libvirt-qemu. Where "other" permissions don't already
-# let it in, give it the least it needs under $HOME, as virt-manager offers to
-# for home-dir images: traverse (x) on each directory, and read on a shared
-# directory. A named ACL entry replaces "other" for that user, so add one only
-# where it is missing access.
-grant_qemu_access() {
-  need setfacl
-  local leaf_mode="$1" path mode
-  shift
-  for path in "$@"; do
-    mode=$leaf_mode
-    while [[ $path == "$HOME"/* ]]; do
-      if ! other_allows "$path" "$mode"; then
-        setfacl -m "u:libvirt-qemu:$mode" "$path"
-      fi
-      path=$(dirname "$path")
-      mode=x
-    done
-  done
-}
-
-# Whether a path's "other" permission bits include every letter in MODE.
-other_allows() {
-  local bits mode="$2" i
-  bits=$(stat -c %A "$1")
-  bits=${bits:7:3}
-  for ((i = 0; i < ${#mode}; i++)); do
-    [[ $bits == *"${mode:i:1}"* ]] || return 1
-  done
-}
-
-xml_escape() {
-  local text="$1"
-  text=${text//&/&amp;}
-  text=${text//</&lt;}
-  text=${text//>/&gt;}
-  text=${text//\'/&apos;}
-  printf '%s' "$text"
-}
-
-# Write the libvirt domain from vm.conf and define it: at `new`, and at the
-# first run of a VM folder made before tools/vm used libvirt.
-define_domain() {
-  local dir code secure=no uuid_xml="" tpm_xml="" gl_xml="" accel_xml=""
+# A folder an older tools/vm made (its own vm.conf with code=, or none, and
+# OVMF_VARS.4m.fd) becomes karchy vm's: vm.conf in karchy vm's keys, and
+# vars.fd and each snapshot's variables as second names (hard links) of the
+# files that are there, so nothing is moved or lost. Not while it runs.
+adopt() {
+  local dir secure=no tpm=no file snap
   dir=$(vm_dir)
-  # Redefining keeps the domain's identity (and its place in virt-manager).
-  if domain_defined; then
-    uuid_xml="<uuid>$(virsh_ domuuid "$(domain)")</uuid>"
+  [[ -f $dir/vm.conf ]] && grep -q '^uefi=' "$dir/vm.conf" && return 0
+  pgrep -u "$(id -u)" -f -- "file=$dir/disk.qcow2" >/dev/null &&
+    die "VM '$VM_NAME' was made by an older tools/vm and runs now; stop it, then run tools/vm again"
+  if [[ -f $dir/vm.conf ]]; then
+    [[ $(sed -n 's/^secureboot=//p' "$dir/vm.conf") == true ]] && secure=yes
+    [[ $(sed -n 's/^tpm=//p' "$dir/vm.conf") == true ]] && tpm=yes
+    mv "$dir/vm.conf" "$dir/vm.conf.tools-vm"
   fi
-  code=$(conf_value code)
-  [[ $(conf_value secureboot) == "true" ]] && secure=yes
-  [[ $(conf_value tpm) == "true" ]] && tpm_xml="<tpm model='tpm-crb'><backend type='emulator' version='2.0'/></tpm>"
-  if [[ ${KARCHY_VM_GL:-0} == "1" ]]; then
-    accel_xml="<acceleration accel3d='yes'/>"
-    # The render node is named so libvirt puts it in QEMU's private /dev.
-    gl_xml="<listen type='none'/><gl enable='yes' rendernode='/dev/dri/renderD128'/>"
+  if [[ ! -e $dir/vars.fd && -f $dir/OVMF_VARS.4m.fd ]]; then
+    ln "$dir/OVMF_VARS.4m.fd" "$dir/vars.fd" 2>/dev/null || cp "$dir/OVMF_VARS.4m.fd" "$dir/vars.fd"
   fi
+  for file in "$dir"/OVMF_VARS.*.fd; do
+    [[ -f $file && $file != "$dir/OVMF_VARS.4m.fd" ]] || continue
+    snap=${file#"$dir/OVMF_VARS."}
+    snap=${snap%.fd}
+    mkdir -p "$dir/snapshots"
+    [[ -e $dir/snapshots/$snap.vars.fd ]] || ln "$file" "$dir/snapshots/$snap.vars.fd" 2>/dev/null ||
+      cp "$file" "$dir/snapshots/$snap.vars.fd"
+  done
+  [[ $tpm == no ]] || mkdir -p "$dir/tpm"
+  printf '%s\n' "# karchy VM settings; edit with: karchy vm set $VM_NAME <key> <value>" \
+    os=linux "ram=${KARCHY_VM_MEMORY:-4}G" "cpus=${KARCHY_VM_CPUS:-4}" uefi=yes \
+    "secureboot=$secure" "tpm=$tpm" >"$dir/vm.conf"
+  info "VM '$VM_NAME' is now karchy vm's (secureboot=$secure, tpm=$tpm); its old settings are in vm.conf.tools-vm"
+}
 
-  grant_qemu_access x "$dir" "$ISO_DIR"
-  grant_qemu_access rx "$SHARE_ROOT"
+# Send JSON commands (one per line on stdin) to the VM's monitor, pausing $1
+# seconds after each; with a second argument, print each reply.
+qmp_pipe() {
+  if [[ -n $PVE_HOST ]]; then
+    pve_ssh_in "$(pve_qmp_client "$1")"
+  else
+    python3 -c "$QMP_CLIENT_PY" "$(run_dir)/qmp.sock" "$1" ${2:+print}
+  fi
+}
 
-  cat >"$dir/domain.xml" <<XML
-<domain type='kvm'>
-  <name>$(domain)</name>
-  $uuid_xml
-  <title>karchy test VM ($VM_NAME)</title>
-  <description>Made by karchy tools/vm; files in $(xml_escape "$dir")</description>
-  <memory unit='GiB'>${KARCHY_VM_MEMORY:-4}</memory>
-  <vcpu>${KARCHY_VM_CPUS:-4}</vcpu>
-  <os>
-    <type arch='x86_64' machine='q35'>hvm</type>
-    <loader readonly='yes' secure='$secure' type='pflash' format='raw'>$(xml_escape "$code")</loader>
-    <nvram format='raw'>$(xml_escape "$dir/OVMF_VARS.4m.fd")</nvram>
-    <bootmenu enable='yes'/>
-  </os>
-  <features><acpi/><apic/><smm state='on'/><vmport state='off'/></features>
-  <cpu mode='host-passthrough'/>
-  <clock offset='utc'/>
-  <devices>
-    <disk type='file' device='disk'>
-      <driver name='qemu' type='qcow2' discard='unmap'/>
-      <source file='$(xml_escape "$dir/disk.qcow2")'/>
-      <target dev='vda' bus='virtio'/>
-      <boot order='2'/>
-    </disk>
-    <disk type='file' device='cdrom'>
-      <driver name='qemu' type='raw'/>
-      <target dev='sda' bus='sata'/>
-      <readonly/>
-      <boot order='1'/>
-    </disk>
-    <filesystem type='mount' accessmode='squash'>
-      <source dir='$(xml_escape "$SHARE_ROOT")'/>
-      <target dir='karchy'/>
-      <readonly/>
-    </filesystem>
-    <interface type='user'>
-      <model type='virtio'/>
-    </interface>
-    <input type='tablet' bus='usb'/>
-    <graphics type='spice'>$gl_xml</graphics>
-    <video><model type='virtio' heads='1'>$accel_xml</model></video>
-    <sound model='ich9'/>
-    <audio id='1' type='spice'/>
-    <channel type='spicevmc'><target type='virtio' name='com.redhat.spice.0'/></channel>
-    <channel type='unix'><target type='virtio' name='org.qemu.guest_agent.0'/></channel>
-    $tpm_xml
-  </devices>
-</domain>
-XML
-  virsh_ define "$dir/domain.xml" >/dev/null
+qmp() {
+  printf '%s\n' "$1" | qmp_pipe 0 ${2:+print}
+}
+
+# The guest agent through its socket: qga ping|exec|shutdown [seconds to wait
+# for an answer].
+qga() {
+  python3 -c "$QGA_CLIENT_PY" "$(run_dir)/qga.sock" "$1" "${2:-10}"
 }
 
 cmd_fetch() {
@@ -324,11 +406,12 @@ isoinfo_version() {
 }
 
 cmd_new() {
-  local secureboot=false tpm=false size="40G" force=false
+  local size="40G" force=false
+  local -a opts=()
   while (($#)); do
     case "$1" in
-      --secureboot) secureboot=true ;;
-      --tpm) tpm=true ;;
+      --secureboot) opts+=(--secureboot) ;;
+      --tpm) opts+=(--tpm) ;;
       --size)
         size="${2:-}"
         shift
@@ -339,148 +422,154 @@ cmd_new() {
     shift
   done
 
-  need qemu-img virsh
-  local dir
-  dir=$(vm_dir)
-  if [[ -e "$dir/disk.qcow2" ]]; then
-    if [[ $force == "true" ]]; then
-      require_stopped
-      rm -f "$dir/disk.qcow2" "$dir/OVMF_VARS.4m.fd"
-    else
-      die "VM '$VM_NAME' already exists (use --force to replace it)"
-    fi
+  need jq
+  if [[ -e "$(vm_dir)/disk.qcow2" ]]; then
+    [[ $force == "true" ]] || die "VM '$VM_NAME' already exists (use --force to replace it)"
+    require_vm
+    require_stopped
+    kvm delete "$VM_NAME" --yes >/dev/null
   fi
+  mkdir -p "$VM_ROOT"
+  kvm create "$VM_NAME" --disk "$size" --ram "${KARCHY_VM_MEMORY:-4}G" --cpus "${KARCHY_VM_CPUS:-4}" "${opts[@]}"
+  kvm set "$VM_NAME" share "$SHARE_ROOT" >/dev/null
+  kvm set "$VM_NAME" share_readonly yes >/dev/null
+}
 
-  local code="$OVMF_DIR/OVMF_CODE.4m.fd"
-  if [[ $secureboot == "true" ]]; then
-    code="$OVMF_DIR/OVMF_CODE.secboot.4m.fd"
-  fi
-  [[ -r $code && -r "$OVMF_DIR/OVMF_VARS.4m.fd" ]] || die "missing OVMF firmware (install edk2-ovmf)"
+# Whether this machine can give the guest 3D: a render node to draw on.
+have_render_node() {
+  local node
+  node=$(compgen -G '/dev/dri/renderD*' | sort | head -n 1) || return 1
+  [[ -r $node && -w $node ]]
+}
 
-  mkdir -p "$dir"
-  qemu-img create -q -f qcow2 "$dir/disk.qcow2" "$size"
-  # Blank variables: no keys enrolled, so Secure Boot firmware starts in Setup Mode.
-  cp "$OVMF_DIR/OVMF_VARS.4m.fd" "$dir/OVMF_VARS.4m.fd"
-  printf 'code=%s\nsecureboot=%s\ntpm=%s\nsize=%s\n' "$code" "$secureboot" "$tpm" "$size" >"$dir/vm.conf"
-  define_domain
-  info "created VM '$VM_NAME' ($size, secureboot=$secureboot, tpm=$tpm) as $(domain)"
+# The settings a test run wants, changed only where they differ.
+set_if() {
+  [[ $(vm_field "$1") == "$2" ]] || kvm set "$VM_NAME" "$1" "$2" >/dev/null
 }
 
 cmd_run() {
-  local with_iso=false headless=false
+  local with_iso=false headless=false outputs=1 gl=no
   while (($#)); do
     case "$1" in
       --iso) with_iso=true ;;
       --headless) headless=true ;;
-      --tpm) die "run: --tpm is now chosen at creation: tools/vm new --tpm" ;;
+      --outputs)
+        outputs="${2:-}"
+        shift
+        ;;
+      --tpm) die "run: --tpm is chosen at creation: tools/vm new --tpm" ;;
       *) die "run: unknown option $1" ;;
     esac
     shift
   done
+  [[ $outputs == 1 || $outputs == 2 ]] || die "run: --outputs takes 1 or 2"
 
-  need virsh
+  need jq python3
   require_vm
   require_stopped
   [[ $with_iso == "false" || -r $RUN_ISO ]] || die "no ISO at $RUN_ISO; run: tools/vm fetch"
   [[ $with_iso == "false" ]] || RUN_ISO=$(realpath "$RUN_ISO")
-  # Define it once; after that the domain is yours to change in virt-manager
-  # (memory, extra disks…), and a run never rewrites it.
-  if domain_defined; then
-    grant_qemu_access x "$(vm_dir)" "$ISO_DIR"
-    grant_qemu_access rx "$SHARE_ROOT"
-  else
-    define_domain
+  if [[ ${KARCHY_VM_GL:-1} == "1" ]]; then
+    if have_render_node; then
+      gl=yes
+    else
+      info "no usable render node in /dev/dri: the guest draws in software"
+    fi
   fi
-  [[ $with_iso == "false" ]] || grant_qemu_access r "$RUN_ISO"
 
-  # The CD drive boots first and is saved empty, so a start from anywhere,
-  # virt-manager included, boots the disk. --iso loads the ISO for this boot
-  # only: it goes into the saved settings for the start, then straight back
-  # out, while the running VM keeps it until it powers off.
-  info "booting $(domain) (iso=$with_iso)"
+  set_if share "$(realpath "$SHARE_ROOT")"
+  set_if share_readonly yes
+  set_if gl "$gl"
+  set_if screens "$outputs"
+  [[ -z ${KARCHY_VM_MEMORY:-} ]] || set_if ram "${KARCHY_VM_MEMORY}G"
+  [[ -z ${KARCHY_VM_CPUS:-} ]] || set_if cpus "$KARCHY_VM_CPUS"
+
+  info "booting $VM_NAME (iso=$with_iso, 3D=$gl, screens=$outputs)"
   if [[ $with_iso == "true" ]]; then
-    virsh_ change-media "$(domain)" sda "$RUN_ISO" --update --config >/dev/null
-    virsh_ start "$(domain)" >/dev/null
-    virsh_ change-media "$(domain)" sda --eject --config >/dev/null
+    kvm start "$VM_NAME" --iso "$RUN_ISO" >/dev/null
   else
-    virsh_ start "$(domain)" >/dev/null
+    kvm start "$VM_NAME" >/dev/null
   fi
   if [[ $headless == "true" ]]; then
-    info "running without a window; open it in virt-manager or: tools/vm screenshot --name $VM_NAME"
+    info "running without a window: tools/vm screenshot --name $VM_NAME"
   else
-    need virt-manager
-    virt-manager --connect "$LIBVIRT_URI" --show-domain-console "$(domain)" >/dev/null 2>&1 &
-    disown
-    info "running; console opened in virt-manager"
+    kvm open "$VM_NAME"
+    info "running; its screen is in spicy (closing spicy leaves the VM running)"
   fi
 }
 
 cmd_screenshot() {
-  vm_running || die "VM '$VM_NAME' is not running"
-  need magick
-  local out="${1:-$(vm_dir)/screenshot-$(date +%Y%m%d-%H%M%S).png}"
-  out=$(realpath -m "$out")
+  local head=0 out=""
+  while (($#)); do
+    case "$1" in
+      --output)
+        head="${2:-}"
+        shift
+        ;;
+      *) out=$1 ;;
+    esac
+    shift
+  done
+  [[ $head =~ ^[01]$ ]] || die "screenshot: --output is 0 or 1"
+  require_driven
+  out=$(realpath -m "${out:-$(vm_dir)/screenshot-$(date +%Y%m%d-%H%M%S).png}")
   mkdir -p "$(dirname "$out")"
-  local raw
-  raw=$(mktemp --suffix=.ppm)
-  if ! grab_screen "$raw"; then
-    rm -f "$raw"
+  local png
+  png=$(mktemp --suffix=.png)
+  if ! grab_screen "$png" "$head"; then
+    rm -f "$png"
     die "screenshot failed"
   fi
-  magick "$raw" "$out"
-  rm -f "$raw"
+  if [[ $out == *.png ]]; then
+    mv -f "$png" "$out"
+  else
+    need magick
+    magick "$png" "$out"
+    rm -f "$png"
+  fi
   info "saved $out"
 }
 
-# Write the VM's screen to an image file (PPM from libvirt, PNG from Proxmox;
-# ImageMagick reads either whatever the name says).
+# Write the VM's screen ($2: 0 or 1) to a PNG file: karchy vm's screenshot
+# here, the VNC socket on Proxmox.
 grab_screen() {
   if [[ -n $PVE_HOST ]]; then
     pve_grab_screen "$1"
   else
-    virsh_ screenshot "$(domain)" "$1" >/dev/null
+    kvm screenshot "$VM_NAME" "$1" --screen $((${2:-0} + 1)) >/dev/null && [[ -s $1 ]]
   fi
 }
 
-# Print the screen's width and height in pixels.
 screen_size() {
-  need magick
-  local raw size
-  raw=$(mktemp --suffix=.ppm)
-  grab_screen "$raw" || { rm -f "$raw"; die "could not read the screen"; }
-  size=$(magick identify -format '%w %h' "$raw")
-  rm -f "$raw"
+  local png size
+  png=$(mktemp --suffix=.png)
+  grab_screen "$png" 0 || { rm -f "$png"; die "could not read the screen"; }
+  size=$(od -An -tu1 -j16 -N8 "$png" | awk '{ print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }')
+  rm -f "$png"
   echo "$size"
 }
 
-# Press QEMU key combos in turn, each held HOLD ms, PAUSE seconds apart.
+# Press QEMU key combos in turn, each held HOLD ms, PAUSE seconds apart, over
+# one monitor connection. QEMU acknowledges a key at once, but the emulated
+# keyboard's buffer is small, so even typing is paced.
 send_keys() {
-  local hold="$1" pause="$2" combo
+  local hold="$1" pause="$2" combo part keys
   shift 2
-  if [[ -n $PVE_HOST ]]; then
-    local -a lines=() parts
-    local part keys
-    for combo in "$@"; do
-      IFS=- read -ra parts <<<"$combo"
-      keys=""
-      for part in "${parts[@]}"; do
-        keys+="${keys:+,}{\"type\":\"qcode\",\"data\":\"$part\"}"
-      done
-      lines+=("{\"execute\":\"send-key\",\"arguments\":{\"keys\":[$keys],\"hold-time\":$hold}}")
+  local -a lines=() parts
+  for combo in "$@"; do
+    IFS=- read -ra parts <<<"$combo"
+    keys=""
+    for part in "${parts[@]}"; do
+      keys+="${keys:+,}{\"type\":\"qcode\",\"data\":\"$part\"}"
     done
-    # One connection for all the keys, paced as one virsh call per key is.
-    [[ $pause == "0" ]] && pause=0.04
-    printf '%s\n' "${lines[@]}" | pve_ssh_in "$(pve_qmp_client "$pause")"
-  else
-    for combo in "$@"; do
-      hmp "sendkey $combo $hold"
-      [[ $pause == "0" ]] || sleep "$pause"
-    done
-  fi
+    lines+=("{\"execute\":\"send-key\",\"arguments\":{\"keys\":[$keys],\"hold-time\":$hold}}")
+  done
+  [[ $pause == "0" ]] && pause=0.04
+  printf '%s\n' "${lines[@]}" | qmp_pipe "$pause"
 }
 
 key_for_char() {
-  # Print the QEMU sendkey name for one character.
+  # Print the QEMU key name for one character.
   local c="$1"
   case "$c" in
     [a-z0-9]) echo "$c" ;;
@@ -532,7 +621,7 @@ cmd_type() {
     esac
     shift
   done
-  vm_running || die "VM '$VM_NAME' is not running"
+  require_driven
 
   local -a keys=()
   local i key
@@ -543,15 +632,13 @@ cmd_type() {
   if [[ $enter == "true" ]]; then
     keys+=("ret")
   fi
-
-  # QEMU acknowledges a key at once, but the emulated keyboard's buffer is
-  # small; send_keys paces them so none are dropped.
+  ((${#keys[@]})) || return 0
   send_keys 10 0 "${keys[@]}"
 }
 
 cmd_key() {
   (($#)) || die "key: name at least one combo, such as meta_l-ret"
-  vm_running || die "VM '$VM_NAME' is not running"
+  require_driven
   local combo
   for combo in "$@"; do
     [[ $combo =~ ^[a-z0-9_-]+$ ]] || die "key: not a QEMU key combo: $combo"
@@ -560,13 +647,12 @@ cmd_key() {
 }
 
 # The USB tablet takes absolute positions from 0 to 32767 on each axis, so a
-# pixel from a screenshot is scaled by the current screen size. HMP's
-# mouse_move is relative only, so this uses QMP's input-send-event.
+# pixel from a screenshot is scaled by the current screen size.
 cmd_click() {
   local x="${1:-}" y="${2:-}" button=left size width height ax ay
   [[ $x =~ ^[0-9]+$ && $y =~ ^[0-9]+$ ]] || die "click: give x and y in pixels"
   [[ ${3:-} == "right" ]] && button=right
-  vm_running || die "VM '$VM_NAME' is not running"
+  require_driven
   size=$(screen_size)
   read -r width height <<<"$size"
   # Arrive with a short move, as a real pointer does: the shell ignores clicks
@@ -588,7 +674,7 @@ cmd_click() {
 cmd_drag() {
   local x1="${1:-}" y1="${2:-}" x2="${3:-}" y2="${4:-}" size width height i x y
   [[ $x1 =~ ^[0-9]+$ && $y1 =~ ^[0-9]+$ && $x2 =~ ^[0-9]+$ && $y2 =~ ^[0-9]+$ ]] || die "drag: give x1 y1 x2 y2 in pixels"
-  vm_running || die "VM '$VM_NAME' is not running"
+  require_driven
   size=$(screen_size)
   read -r width height <<<"$size"
   move() {
@@ -607,19 +693,14 @@ cmd_drag() {
 }
 
 qmp_input() {
-  local request="{\"execute\":\"input-send-event\",\"arguments\":{\"events\":$1}}"
-  if [[ -n $PVE_HOST ]]; then
-    printf '%s\n' "$request" | pve_ssh_in "$(pve_qmp_client 0)"
-  else
-    virsh_ qemu-monitor-command "$(domain)" "$request" >/dev/null
-  fi
+  qmp "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":$1}}"
 }
 
 cmd_exec() {
   local as_user=false
   [[ ${1:-} == "--user" ]] && { as_user=true; shift; }
   (($#)) || die "exec: give a command"
-  vm_running || die "VM '$VM_NAME' is not running"
+  require_driven
   local command="$*"
   if [[ $as_user == "true" ]]; then
     # Run with the session's own environment, copied from the running shell
@@ -639,7 +720,7 @@ guest_exec() {
   local reply
   if [[ -n $PVE_HOST ]]; then
     # The command goes in on stdin, so it needs no quoting for the host's shell;
-    # it then runs with stdin closed, as through libvirt.
+    # it then runs with stdin closed.
     # shellcheck disable=SC2016 # expanded in the guest
     local wrapper='command=$(cat); exec /bin/bash -c "$command" </dev/null'
     reply=$(printf '%s' "$1" | pve_ssh_in "qm guest exec $PVE_VMID --pass-stdin 1 -- /bin/bash -c $(printf '%q' "$wrapper")" 2> >(grep -v '^timeout reached' >&2)) ||
@@ -656,33 +737,26 @@ guest_exec() {
     jq -j '."err-data" // empty' <<<"$reply" >&2
     return "$(jq -r '.exitcode // 1' <<<"$reply")"
   fi
-  local request pid
-  request=$(jq -cn --arg c "$1" '{execute: "guest-exec", arguments: {path: "/bin/bash", arg: ["-c", $c], "capture-output": true}}')
-  pid=$(virsh_ qemu-agent-command "$(domain)" "$request" | jq -r '.return.pid') ||
-    die "exec: the guest agent did not answer (is qemu-guest-agent installed?)"
-  while true; do
-    reply=$(virsh_ qemu-agent-command "$(domain)" "{\"execute\":\"guest-exec-status\",\"arguments\":{\"pid\":$pid}}")
-    [[ $(jq -r '.return.exited' <<<"$reply") == "true" ]] && break
-    sleep 0.2
-  done
-  jq -r '.return["out-data"] // empty' <<<"$reply" | base64 -d
-  jq -r '.return["err-data"] // empty' <<<"$reply" | base64 -d >&2
-  return "$(jq -r '.return.exitcode // 1' <<<"$reply")"
+  printf '%s' "$1" | qga exec
 }
 
 # A clean shutdown, so the guest's recent writes reach its disk (btrfs commits
-# every 30 s). --force, or a guest that hasn't stopped after 60 s, is pulled
-# off like a power cord.
+# every 30 s): the guest agent's (a karchy guest signed in answers its power
+# button with a menu), else karchy vm's power button. --force, or a guest that
+# hasn't stopped after 60 s, is pulled off like a power cord.
 cmd_stop() {
   local force=false
   [[ ${1:-} == "--force" ]] && force=true
   vm_running || die "VM '$VM_NAME' is not running"
+  require_driven
   if [[ $force == "false" ]]; then
     if [[ -n $PVE_HOST ]]; then
       # Through the guest agent when it answers, else ACPI.
       pve_ssh qm shutdown "$PVE_VMID" --timeout 60 >/dev/null 2>&1 || true
+    elif qga ping 3; then
+      qga shutdown || true
     else
-      virsh_ shutdown "$(domain)" --mode agent,acpi >/dev/null 2>&1 || true
+      kvm stop "$VM_NAME" --timeout 60 >/dev/null 2>&1 || true
     fi
     local waited=0
     while vm_running && ((waited < 60)); do
@@ -694,7 +768,7 @@ cmd_stop() {
     if [[ -n $PVE_HOST ]]; then
       pve_ssh qm stop "$PVE_VMID" >/dev/null
     else
-      virsh_ destroy "$(domain)" >/dev/null
+      kvm kill "$VM_NAME" >/dev/null
     fi
     info "powered off VM '$VM_NAME'"
   else
@@ -707,8 +781,7 @@ cmd_snap() {
   [[ -n $name ]] || die "snap: name required"
   require_vm
   require_stopped
-  qemu-img snapshot -c "$name" "$(vm_dir)/disk.qcow2"
-  cp "$(vm_dir)/OVMF_VARS.4m.fd" "$(vm_dir)/OVMF_VARS.$name.fd"
+  kvm snapshot create "$VM_NAME" "$name" >/dev/null
   info "snapshot '$name' saved"
 }
 
@@ -717,62 +790,63 @@ cmd_restore() {
   [[ -n $name ]] || die "restore: name required"
   require_vm
   require_stopped
-  qemu-img snapshot -a "$name" "$(vm_dir)/disk.qcow2"
-  if [[ -f "$(vm_dir)/OVMF_VARS.$name.fd" ]]; then
-    cp "$(vm_dir)/OVMF_VARS.$name.fd" "$(vm_dir)/OVMF_VARS.4m.fd"
-  fi
+  kvm snapshot restore "$VM_NAME" "$name" >/dev/null
   info "restored snapshot '$name'"
 }
 
 cmd_snapshots() {
   require_vm
-  qemu-img snapshot -l "$(vm_dir)/disk.qcow2"
+  kvm snapshot list "$VM_NAME"
 }
 
 cmd_status() {
-  local dir
-  dir=$(vm_dir)
-  echo "vm:       $VM_NAME ($(domain) on $LIBVIRT_URI)"
-  echo "dir:      $dir"
-  if [[ -f "$dir/vm.conf" ]]; then
-    echo "firmware: $(conf_value code)"
-    echo "size:     $(conf_value size)"
+  if [[ ! -f "$(vm_dir)/disk.qcow2" ]]; then
+    echo "vm:       $VM_NAME (not created)"
   else
-    echo "files:    not created"
-  fi
-  if domain_defined; then
-    echo "state:    $(virsh_ domstate "$(domain)")"
-  else
-    echo "state:    not defined in libvirt (defined on the next run)"
+    require_vm
+    kvm status "$VM_NAME"
+    if [[ $(vm_field state) == running ]]; then
+      if qga ping 2; then
+        echo "agent: answering"
+      else
+        echo "agent: not answering"
+      fi
+    elif other_qemu; then
+      echo "note: a QEMU karchy vm didn't start has its disk open"
+    fi
   fi
   if [[ -r "$ISO_DIR/$ISO_NAME" ]]; then
-    echo "iso:      $ISO_DIR/$ISO_NAME"
+    echo "iso: $ISO_DIR/$ISO_NAME"
   else
-    echo "iso:      not fetched"
+    echo "iso: not fetched"
   fi
 }
 
 cmd_destroy() {
+  require_vm
   require_stopped
-  local dir
-  dir=$(vm_dir)
-  [[ -d $dir ]] || die "no VM '$VM_NAME'"
-  read -r -p "Delete VM '$VM_NAME' at $dir? Type the VM name to confirm: " answer
-  [[ $answer == "$VM_NAME" ]] || die "not confirmed"
-  if domain_defined; then
-    virsh_ undefine "$(domain)" --keep-nvram >/dev/null
-  fi
-  rm -rf "$dir"
-  info "deleted VM '$VM_NAME'"
+  kvm delete "$VM_NAME"
 }
 
 # Serve a package repository on the host's loopback; QEMU's user network shows
 # it to the guest as 10.0.2.2. Runs until interrupted.
 cmd_repo() {
-  local dir="${1:-$REPO_ROOT/out}"
+  local dir=""
+  while (($#)); do
+    case "$1" in
+      --port)
+        REPO_PORT="${2:-}"
+        shift
+        ;;
+      *) dir=$1 ;;
+    esac
+    shift
+  done
+  dir=${dir:-$REPO_ROOT/out}
+  [[ $REPO_PORT =~ ^[0-9]+$ ]] || die "repo: --port takes a number"
   compgen -G "$dir/repo-*/karchy.db" >/dev/null || die "no karchy repositories in $dir/repo-* (run packaging/build)"
-  echo "Serving $dir at http://10.0.2.2:8090 for guests (Ctrl+C stops)"
-  exec python3 -m http.server --bind 127.0.0.1 --directory "$dir" 8090
+  echo "Serving $dir at http://10.0.2.2:$REPO_PORT for guests (Ctrl+C stops)"
+  exec python3 -m http.server --bind 127.0.0.1 --directory "$dir" "$REPO_PORT"
 }
 
 # ---- Proxmox VE backend (--pve) ----
@@ -819,36 +893,9 @@ pve_grab_screen() {
   mv -f "$png" "$1"
 }
 
-# A QMP client for the host, which has python3 but no tools for this: it sends
-# each JSON command read on stdin to the VM's QMP socket, waits for its reply,
-# and pauses $1 seconds; an error reply fails it. Proxmox connects to the same
-# socket for its own calls; QEMU serves one client at a time, so the others wait.
+# The QMP client on the Proxmox host, for its VM's socket.
 pve_qmp_client() {
-  local code='
-import json, socket, sys, time
-sock = socket.socket(socket.AF_UNIX)
-sock.connect(sys.argv[1])
-stream = sock.makefile("rw")
-def send(command):
-    stream.write(command.strip() + "\n")
-    stream.flush()
-    while True:
-        line = stream.readline()
-        if not line:
-            sys.exit("qmp: connection closed")
-        reply = json.loads(line)
-        if "error" in reply:
-            sys.exit("qmp: " + reply["error"]["desc"])
-        if "return" in reply:
-            return
-stream.readline()
-send("{\"execute\": \"qmp_capabilities\"}")
-for command in sys.stdin:
-    if command.strip():
-        send(command)
-        time.sleep(float(sys.argv[2]))
-'
-  printf 'python3 -c %q /var/run/qemu-server/%s.qmp %s' "$code" "$PVE_VMID" "$1"
+  printf 'python3 -c %q /var/run/qemu-server/%s.qmp %s' "$QMP_CLIENT_PY" "$PVE_VMID" "$1"
 }
 
 # Find the Proxmox VM named karchy-<vm>.
@@ -1143,13 +1190,8 @@ case "$COMMAND" in
   status) cmd_status ;;
   destroy) cmd_destroy ;;
   repo) cmd_repo "${ARGS[@]}" ;;
-  define)
-    require_vm
-    require_stopped
-    define_domain
-    info "redefined $(domain) from tools/vm's template"
-    ;;
-  ssh | push) die "$COMMAND: only on Proxmox (--pve); libvirt guests share the checkout over 9p" ;;
+  define) die "define: tools/vm has no definition to rewrite; each run starts QEMU from vm.conf" ;;
+  ssh | push) die "$COMMAND: only on Proxmox (--pve); local guests share the checkout over 9p" ;;
   "") usage ;;
   *) die "unknown command: $COMMAND (see tools/vm --help)" ;;
 esac
