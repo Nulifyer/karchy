@@ -164,7 +164,7 @@ check "json: installed fonts first, by name" "$(jq -r '[.fonts[] | select(.insta
 check "json: an installed listed font keeps its id" "$(jq -r '.fonts[] | select(.family == "AtkynsonMono Nerd Font Mono") | .id' <<<"$json")" "font-atkinson-hyperlegible-mono"
 check "json: icons from the font or the fallback" "$(jq -r '[.fonts[] | select(.installed) | .icons] | join(",")' <<<"$json")" "false,false,true,true,false"
 check "json: listed fonts that aren't installed follow" "$(jq -r '[.fonts[] | select(.installed | not)] | length' <<<"$json")" \
-  "$(($(jq '[.apps[] | select(.category == "fonts")] | length' "$root/default/karchy/quick-install.json") - 1))"
+  "$(($(jq '[.apps[] | select(.category == "fonts" and .font)] | length' "$root/default/karchy/quick-install.json") - 1))"
 check "json: each has a picture that exists" "$(jq -r '.fonts[] | select(.id != "") | .specimen' <<<"$json" | while read -r f; do [[ -s $f ]] || echo "$f"; done)" ""
 
 # ---- the app font ---------------------------------------------------------
@@ -184,8 +184,13 @@ check "app set reset" "$(ls "$FAKE_GSETTINGS")" ""
 
 # ---- the list --------------------------------------------------------------
 catalog=$root/default/karchy/quick-install.json
+# A font the picker lists names its family and one package. The Fonts
+# category also holds entries that aren't a font to choose (Noto CJK, the
+# CJK typing feature); they name no family, and the picker leaves them out.
 check "every listed font names its family and one package" \
-  "$(jq -r '.apps[] | select(.category == "fonts") | select((.font | not) or (.packages | length) != 1) | .id' "$catalog")" ""
+  "$(jq -r '.apps[] | select(.category == "fonts" and .font) | select((.packages | length) != 1) | .id' "$catalog")" ""
+check "the Fonts category's other entries are the known ones" \
+  "$(jq -r '[.apps[] | select(.category == "fonts" and (.font | not)) | .id] | sort | join(" ")' "$catalog")" "font-noto-cjk input-cjk"
 check "every listed font has a picture, and no picture is left over" "$("$root/tools/font-specimens" --check 2>&1)" ""
 
 echo "fonts: $pass passed, $failures failed"
