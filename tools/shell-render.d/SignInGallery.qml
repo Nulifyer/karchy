@@ -13,7 +13,7 @@ import "../../shell/plugins/lock"
 //   {"screen": "greeter" | "lock",
 //    "people": 3,            how many people (greeter; the first is chosen)
 //    "layouts": 2,           how many keyboard layouts (English, German, Russian)
-//    "battery": 64,          the lock's battery in percent; leave out for a desktop
+//    "battery": 64,          the battery in percent; leave out for a desktop
 //    "charging": true,
 //    "picture": "<png>",     everyone's picture; leave out for none
 //    "wallpaper": "<image>", the lock's background
@@ -67,6 +67,9 @@ Item {
         failure: root.request.failure || ""
         layouts: root.layouts
         activeLayout: root.activeLayout
+        hasBattery: root.request.battery !== undefined
+        batteryPercent: Number(root.request.battery || 0)
+        batteryCharging: root.request.charging === true
         onUserStepped: function(delta) { root.userIndex = (root.userIndex + delta + root.users.length) % root.users.length }
         onUserChosen: function(index) { root.userIndex = index }
         onNextLayoutRequested: root.activeLayout = (root.activeLayout + 1) % root.layouts.length

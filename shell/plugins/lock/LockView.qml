@@ -61,11 +61,6 @@ Item {
   signal nextLayoutRequested()
 
   readonly property var currentLayout: layouts.length > 0 ? layouts[Math.min(activeLayout, layouts.length - 1)] : null
-  // power.battery.10 .. power.battery.100 by tenths, as the bar's.
-  readonly property string batteryIcon: {
-    var level = (Math.max(0, Math.min(9, Math.floor(batteryPercent / 10))) + 1) * 10
-    return (batteryCharging ? "power.battery.charging." : "power.battery.") + level
-  }
 
   function forcePasswordFocus() {
     passwordInput.forceActiveFocus()
@@ -368,31 +363,15 @@ Item {
         shadowOpacity: 0.8
       }
 
-      Row {
+      BatteryLevel {
         objectName: "lockBattery"
         anchors.verticalCenter: parent.verticalCenter
         visible: root.hasBattery
-        spacing: Style.spacing.sm
-        Accessible.role: Accessible.StaticText
-        Accessible.name: Commons.I18n.t(root.batteryCharging ? "lock.batteryCharging" : "lock.battery").arg(root.batteryPercent)
-
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: Icons.glyph(root.batteryIcon)
-          color: Commons.Color.lock.text
-          font.family: Icons.family
-          font.pixelSize: Style.font.iconLarge
-        }
-        Text {
-          anchors.verticalCenter: parent.verticalCenter
-          textFormat: Text.PlainText
-          text: Commons.I18n.t("lock.batteryPercent").arg(root.batteryPercent)
-          color: Commons.Color.lock.text
-          font.family: Style.font.family
-          font.pixelSize: Style.font.heading
-          font.features: { "tnum": 1 }
-        }
+        percent: root.batteryPercent
+        charging: root.batteryCharging
+        color: Commons.Color.lock.text
+        fontSize: Style.font.heading
+        iconSize: Style.font.iconLarge
       }
 
       // The layout's short name (EN, DE); a click goes to the next one, as

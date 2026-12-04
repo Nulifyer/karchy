@@ -15,7 +15,9 @@ import qs.Ui
 // password. One person is never listed: their name is above the box. A
 // picture chosen in Settings › Users shows beside the name and in the list
 // (D-290). The keyboard layout is at the bottom right beside the power
-// buttons; with two layouts or more a click goes to the next (D-291).
+// buttons; with two layouts or more a click goes to the next (D-291). On a
+// laptop the battery's charge comes first in that row, as on the lock screen
+// and Windows' sign-in screen (D-321).
 //
 // Keyboard: typing goes to the password; Enter signs in; Tab walks to the
 // people, the layout and the power buttons and back; the power key is Shut
@@ -42,6 +44,11 @@ Item {
   property var layouts: []
   property int activeLayout: 0
   property bool canSuspend: true
+  // The battery on a machine that has one (D-321): its charge in percent and
+  // whether it charges.
+  property bool hasBattery: false
+  property int batteryPercent: 0
+  property bool batteryCharging: false
   property string passwordText: ""
   // "reboot", "poweroff" or "suspend" waiting for "… anyway" while the
   // people in othersSignedIn are signed in; empty when nothing waits.
@@ -360,6 +367,17 @@ Item {
     anchors.bottom: parent.bottom
     anchors.margins: root.edge
     spacing: Style.spacing.md
+
+    // Lined up with the buttons' text, as the one layout's name is.
+    BatteryLevel {
+      objectName: "greeterBattery"
+      anchors.verticalCenter: parent.verticalCenter
+      visible: root.hasBattery
+      percent: root.batteryPercent
+      charging: root.batteryCharging
+      color: root.softText
+      rightPadding: Style.spacing.lg
+    }
 
     // The layout the password is typed in. With two or more, its short name
     // (EN, DE) and a click goes to the next, as Left Alt + Left Shift does.

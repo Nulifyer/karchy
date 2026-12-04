@@ -9,14 +9,16 @@ import qs.Commons
 import qs.Commons as Commons
 import "greeter"
 import "greeter/Layouts.js" as Layouts
+import "plugins/panels/power" as PowerPanel
 
 // karchy's login screen: greetd's greeter (D-130). It runs as the `greeter`
 // user in a bare Hyprland (system/greetd/greeter starts both), shows
 // greeter/GreeterView.qml on every display, hands the password to greetd,
 // and starts the session greetd then allows (/usr/lib/karchy/session).
 //
-// It shares the desktop shell's tokens and controls (qs.Commons, qs.Ui) but
-// none of its plugins, and always wears the default theme: KARCHY_THEME_DIR
+// It shares the desktop shell's tokens and controls (qs.Commons, qs.Ui) and
+// the battery's reading (PowerPanel.BatteryReading, UPower's, as the lock
+// screen reads it) but none of its plugins, and always wears the default theme: KARCHY_THEME_DIR
 // points Commons.Color at it (system/greetd/greeter).
 //
 // When this screen can't come up, greetd still has a login: the launcher
@@ -64,6 +66,9 @@ ShellRoot {
   property string powerPending: ""
   property var othersSignedIn: []
   property bool readyMarked: false
+  // The battery on a laptop (D-321), from UPower as the lock screen reads it;
+  // a desktop has none and shows nothing.
+  PowerPanel.BatteryReading { id: battery }
 
   readonly property var user: users.length > 0 ? users[Math.min(userIndex, users.length - 1)] : null
 
@@ -427,6 +432,9 @@ ShellRoot {
       layouts: root.layouts
       activeLayout: root.activeLayout
       canSuspend: root.canSuspend
+      hasBattery: battery.present
+      batteryPercent: battery.present ? Math.round(battery.fraction * 100) : 0
+      batteryCharging: battery.charging
       powerPending: root.powerPending
       othersSignedIn: root.othersSignedIn
       passwordText: root.passwordText

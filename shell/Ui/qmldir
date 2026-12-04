@@ -2,6 +2,7 @@ module qs.Ui
 
 AccountPicture 1.0 AccountPicture.qml
 BackgroundMedia 1.0 BackgroundMedia.qml
+BatteryLevel 1.0 BatteryLevel.qml
 BarIconButton 1.0 BarIconButton.qml
 BarIconContent 1.0 BarIconContent.qml
 BarIndicator 1.0 BarIndicator.qml
