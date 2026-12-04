@@ -80,7 +80,8 @@ assert.strictEqual(M.controlTakesWheel(undefined, NaN), true, "nothing known: th
 const read = name => fs.readFileSync(path.join(root, name), "utf8")
 const scroll = read("shell/Ui/WheelScroll.qml")
 assert.ok(/view\.contentY = to\s*\n\s*WheelGate\.scrolled\(\)/.test(scroll), "WheelScroll marks a touchpad's and a glide's movement")
-assert.ok(/step\.restart\(\)\s*\n\s*WheelGate\.scrolled\(\)/.test(scroll), "WheelScroll marks a wheel notch's movement")
+assert.ok(/onWheel: function\(event\) \{\s*if \(!view \|\| !view\.visible\) \{[^}]*\}[^{}]*?WheelGate\.scrolled\(\)\s*\n\s*const now/.test(scroll),
+  "WheelScroll marks every wheel event before it looks for the end of the view, so a scroll past the end leaves a slider alone")
 assert.ok(/singleton WheelGate 1\.0 WheelGate\.qml/.test(read("shell/Ui/qmldir")), "WheelGate is the module's singleton")
 const slider = read("shell/Ui/PanelSlider.qml")
 assert.ok(/onWheel:[\s\S]*?WheelGate\.controlTakesIn\(root, [^)]*focusItem\.activeFocus\)/.test(slider), "a slider asks the gate with its focus")

@@ -11,9 +11,9 @@ import "ScrollModel.js" as ScrollModel
 // on after a flick; a wheel notch moves three lines. Qt's Flickable alone moved
 // a twelfth as far for the same swipe and stopped when the fingers lifted
 // (ScrollModel.js has the numbers). At the end of the view the event is left
-// for a view around it. Each movement is marked in WheelGate, so a slider or
-// spin box passing under the pointer leaves the rest of the scroll to the
-// page (D-322).
+// for a view around it. Each wheel event and each glide's movement is marked
+// in WheelGate, so a slider or spin box passing under the pointer leaves the
+// rest of the scroll to the page (D-322).
 WheelHandler {
   id: root
 
@@ -54,6 +54,10 @@ WheelHandler {
       event.accepted = false
       return
     }
+    // Every wheel event the page gets is marked, also one at its end that it
+    // leaves unaccepted: a scroll that goes on past the end isn't a pause,
+    // and a slider passing under the pointer still leaves it alone.
+    WheelGate.scrolled()
     const now = Date.now()
     if (event.phase === Qt.ScrollEnd) {
       const velocity = Style.reduceMotion ? 0 : ScrollModel.flingVelocity(samples, now)
@@ -83,7 +87,6 @@ WheelHandler {
       }
       step.to = to
       step.restart()
-      WheelGate.scrolled()
     } else {
       step.stop()
       const delta = ScrollModel.touchpad(angle)
