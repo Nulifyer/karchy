@@ -42,10 +42,10 @@ Item {
   readonly property bool showingQr: qrSize > 0 && !loading && error === ""
 
   // The scrim below is a fixed near-black regardless of theme, so text on
-  // it needs a fixed light palette, not the themed foreground.
-  readonly property color onScrim: "white"
-  readonly property color onScrimDim: Qt.rgba(1, 1, 1, 0.55)
-  readonly property color onScrimUrgent: "#ff6b6b"
+  // it has that scrim's fixed light palette, not the themed foreground.
+  readonly property color onScrim: Color.deepScrim.text
+  readonly property color onScrimDim: Color.deepScrim.textDim
+  readonly property color onScrimUrgent: Color.deepScrim.urgent
   readonly property string fontFamily: Style.font.family
 
   function open(payloadJson) {
@@ -218,7 +218,7 @@ Item {
     // on any wallpaper.
     Rectangle {
       anchors.fill: parent
-      color: Qt.rgba(0, 0, 0, 0.78)
+      color: Color.deepScrim.background
 
       MouseArea {
         anchors.fill: parent
@@ -279,7 +279,7 @@ Item {
             visible: root.showingQr
             width: root.qrSize * moduleSize
             height: width
-            color: "white"
+            color: Color.deepScrim.codePaper
             radius: Style.cornerRadius
             Layout.alignment: Qt.AlignHCenter
 
@@ -300,7 +300,7 @@ Item {
 
                   width: qrCanvas.moduleSize
                   height: qrCanvas.moduleSize
-                  color: root.qrRows[matrixRow].charAt(matrixColumn) === "1" ? "#111111" : "transparent"
+                  color: root.qrRows[matrixRow].charAt(matrixColumn) === "1" ? Color.deepScrim.codeInk : "transparent"
                 }
               }
             }

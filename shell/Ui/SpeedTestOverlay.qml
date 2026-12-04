@@ -71,10 +71,10 @@ PanelWindow {
   }
 
   // The scrim below is a fixed near-black regardless of theme, so text and
-  // ticks on it need a fixed light palette, not the themed bar.foreground.
-  readonly property color onScrim: "white"
-  readonly property color onScrimDim: Qt.rgba(1, 1, 1, 0.55)
-  readonly property color onScrimUrgent: "#ff6b6b"
+  // ticks on it have its fixed light palette, not the themed bar.foreground.
+  readonly property color onScrim: Commons.Color.deepScrim.text
+  readonly property color onScrimDim: Commons.Color.deepScrim.textDim
+  readonly property color onScrimUrgent: Commons.Color.deepScrim.urgent
 
   visible: open
   // The window is instantiated hidden, so re-acquire focus after mapping and
@@ -99,7 +99,7 @@ PanelWindow {
   // panel behind a real cluster.
   Rectangle {
     anchors.fill: parent
-    color: Qt.rgba(0, 0, 0, 0.78)
+    color: Commons.Color.deepScrim.background
 
     MouseArea {
       anchors.fill: parent

@@ -338,6 +338,18 @@ QtObject {
       background, text)
     property color selectedBorder: root.composed("menu.selected-border", "menu.selected-border-alpha", root.foreground, 0.0)
   }
+  // An overlay with no card of its own (the speed test, a Wi-Fi code)
+  // darkens the whole screen to a fixed near-black, whatever the theme, so
+  // what stands on it has a fixed light palette and not the themed text. A
+  // code people scan is dark on white for the same reason.
+  readonly property QtObject deepScrim: QtObject {
+    readonly property color background: Qt.rgba(0, 0, 0, 0.78)
+    readonly property color text: "white"
+    readonly property color textDim: Qt.rgba(1, 1, 1, 0.55)
+    readonly property color urgent: "#ff6b6b"
+    readonly property color codeInk: "#111111"
+    readonly property color codePaper: "white"
+  }
   // polkit + lock share a single border-alpha across border / border-active /
   // border-error: the three states are mutually exclusive in time, so one
   // companion is enough.
