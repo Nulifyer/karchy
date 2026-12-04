@@ -45,6 +45,7 @@ every display shows: the theme's, through ~/.local/state/karchy/current/backgrou
                           --picture also ends a slideshow (karchy-theme-bg-set)
 """
 
+import fcntl
 import json
 import os
 import subprocess
@@ -222,7 +223,22 @@ def forget(display):
     status()
 
 
+def lock():
+    """One change at a time: each reads the file, changes it and writes it
+    whole, so two at once (Settings' controls, the display picker, a theme
+    switch) would lose one. The folder is locked until this exits; the
+    commands this one runs (karchy-theme-bg-set) inherit the lock."""
+    if os.environ.get("KARCHY_BACKGROUND_LOCKED") == "1":
+        return
+    CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    held = os.open(CONFIG.parent, os.O_RDONLY | os.O_DIRECTORY)
+    fcntl.flock(held, fcntl.LOCK_EX)
+    os.environ["KARCHY_BACKGROUND_LOCKED"] = "1"
+
+
 def main(argv):
+    if argv[1:2] != ["status"]:
+        lock()
     if len(argv) == 2 and argv[1] == "status":
         status()
     elif len(argv) == 3 and argv[1] == "mode" and argv[2] == "slideshow":

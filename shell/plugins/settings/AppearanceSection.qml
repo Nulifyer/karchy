@@ -18,7 +18,7 @@ ColumnLayout {
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
-  readonly property bool actionRunning: actionProc.running || layoutSetProc.running || installProc.running || backgroundSetProc.running
+  readonly property bool actionRunning: actionProc.running || layoutSetProc.running || installProc.running || backgroundSetProc.running || pickProc.running
   // Labels beside their controls where the page has room, above them where
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
@@ -46,9 +46,25 @@ ColumnLayout {
   property string workspaceLayout: ""
   function refresh() {
     if (!layoutProc.running) layoutProc.running = true
-    if (!backgroundProc.running) backgroundProc.running = true
-    if (!backgroundStatusProc.running) backgroundStatusProc.running = true
+    readBackground()
     if (!monitorsProc.running) monitorsProc.running = true
+  }
+
+  // The background as saved, read again after every change. A change that
+  // ends while the last reading runs is read once more after it, so the page
+  // never stays on what was there before.
+  property bool backgroundReadAgain: false
+  function readBackground() {
+    if (backgroundProc.running || backgroundStatusProc.running) {
+      backgroundReadAgain = true
+      return
+    }
+    backgroundReadAgain = false
+    backgroundProc.running = true
+    backgroundStatusProc.running = true
+  }
+  function backgroundRead() {
+    if (backgroundReadAgain && !backgroundProc.running && !backgroundStatusProc.running) Qt.callLater(readBackground)
   }
 
   // ---------------------------------------------------------- background
@@ -75,14 +91,44 @@ ColumnLayout {
     return String(path || "").replace(/^.*\//, "").replace(/\.[A-Za-z0-9]+$/, "")
   }
 
+  // Each change runs in turn, none dropped: a control's request waiting
+  // behind another is replaced by its newer one, so what the page shows is
+  // always what was saved. A control is busy while its own change waits or
+  // runs. Choosing a display's picture or the album (a picker or a file
+  // chooser, open as long as the person likes) runs beside them, one at a
+  // time; karchy-settings-background takes the writes in turn.
+  property var backgroundQueue: []
+  property string backgroundRunning: ""
+  property string backgroundPicking: ""
   // Why the last change was refused, as the command said it.
   property string backgroundError: ""
 
-  function setBackground(args) {
-    if (backgroundSetProc.running) return
+  function setBackground(key, args) {
     backgroundError = ""
-    backgroundSetProc.command = args
+    var queue = backgroundQueue.filter(function(request) { return request.key !== key })
+    queue.push({ key: key, args: args })
+    backgroundQueue = queue
+    runNextBackground()
+  }
+  function runNextBackground() {
+    if (backgroundSetProc.running || backgroundQueue.length === 0) return
+    var next = backgroundQueue[0]
+    backgroundQueue = backgroundQueue.slice(1)
+    backgroundRunning = next.key
+    backgroundSetProc.command = next.args
     backgroundSetProc.running = true
+  }
+  function backgroundBusy(key) {
+    if (backgroundRunning === key) return true
+    for (var i = 0; i < backgroundQueue.length; i++) if (backgroundQueue[i].key === key) return true
+    return false
+  }
+  function pickBackground(key, args) {
+    if (pickProc.running) return
+    backgroundError = ""
+    backgroundPicking = key
+    pickProc.command = args
+    pickProc.running = true
   }
 
   Process {
@@ -92,6 +138,7 @@ ColumnLayout {
       waitForEnd: true
       onStreamFinished: { try { root.background = JSON.parse(text) } catch (e) {} }
     }
+    onExited: root.backgroundRead()
   }
   Process {
     id: monitorsProc
@@ -107,7 +154,22 @@ ColumnLayout {
       waitForEnd: true
       onStreamFinished: if (text.trim() !== "") root.backgroundError = text.trim()
     }
-    onExited: root.refresh()
+    onExited: {
+      root.backgroundRunning = ""
+      root.refresh()
+      root.runNextBackground()
+    }
+  }
+  Process {
+    id: pickProc
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: if (text.trim() !== "") root.backgroundError = text.trim()
+    }
+    onExited: {
+      root.backgroundPicking = ""
+      root.refresh()
+    }
   }
   Component.onCompleted: refresh()
   Process {
@@ -179,6 +241,7 @@ ColumnLayout {
       waitForEnd: true
       onStreamFinished: root.backgroundName = text.trim().replace(/^.*\//, "").replace(/\.[A-Za-z0-9]+$/, "")
     }
+    onExited: root.backgroundRead()
   }
 
   PageHeader {
@@ -277,7 +340,7 @@ ColumnLayout {
           { value: "slideshow", label: "Slideshow" }
         ]
         value: root.background.mode
-        onChanged: function(value) { if (value !== root.background.mode) root.setBackground(["karchy-settings-background", "mode", value]) }
+        onChanged: function(value) { root.setBackground("mode", ["karchy-settings-background", "mode", value]) }
       }
 
       // A picture: for every display, and with several, each display's own.
@@ -323,14 +386,17 @@ ColumnLayout {
             focusable: true
             iconText: Icons.glyph("ui.undo")
             tooltipText: "Same as all displays"
-            onClicked: root.setBackground(["karchy-settings-background", "forget", displayRow.modelData.key])
+            busy: root.backgroundBusy("forget:" + displayRow.modelData.key)
+            onClicked: root.setBackground("forget:" + displayRow.modelData.key, ["karchy-settings-background", "forget", displayRow.modelData.key])
           }
           Button {
             focusable: true
             bordered: true
             text: "Change…"
             accessibleName: "Change the background of " + DisplaysModel.displayName(displayRow.modelData)
-            onClicked: root.setBackground(["karchy-theme-bg-switcher", "--display", displayRow.modelData.key])
+            busy: root.backgroundPicking === "display:" + displayRow.modelData.key
+            enabled: !pickProc.running || busy
+            onClicked: root.pickBackground("display:" + displayRow.modelData.key, ["karchy-theme-bg-switcher", "--display", displayRow.modelData.key])
           }
         }
       }
@@ -354,14 +420,17 @@ ColumnLayout {
           focusable: true
           iconText: Icons.glyph("ui.undo")
           tooltipText: "Use the theme's backgrounds"
-          onClicked: root.setBackground(["karchy-settings-background", "album", "theme"])
+          busy: root.backgroundBusy("album")
+          onClicked: root.setBackground("album", ["karchy-settings-background", "album", "theme"])
         }
         Button {
           focusable: true
           bordered: true
           text: "Browse…"
           accessibleName: "Choose the picture album"
-          onClicked: root.setBackground(["bash", "-c",
+          busy: root.backgroundPicking === "album"
+          enabled: !pickProc.running || busy
+          onClicked: root.pickBackground("album", ["bash", "-c",
             'folder=$(karchy-file-choose --folders --title "Choose a picture album" --folder "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME")") && [[ -n $folder ]] && karchy-settings-background album "$folder"'])
         }
       }
@@ -373,9 +442,9 @@ ColumnLayout {
         accessibleName: "Change picture every"
         options: root.everyChoices
         value: String(root.background.every)
-        busy: backgroundSetProc.running
+        busy: root.backgroundBusy("every")
         onChanged: function(value) {
-          if (value !== String(root.background.every)) root.setBackground(["karchy-settings-background", "every", value])
+          if (value !== String(root.background.every)) root.setBackground("every", ["karchy-settings-background", "every", value])
         }
       }
     }
@@ -384,8 +453,8 @@ ColumnLayout {
       visible: root.slideshow
       label: "Shuffle the picture order"
       checked: root.background.shuffle === true
-      busy: backgroundSetProc.running
-      onToggled: root.setBackground(["karchy-settings-background", "shuffle", checked ? "off" : "on"])
+      busy: root.backgroundBusy("shuffle")
+      onToggled: root.setBackground("shuffle", ["karchy-settings-background", "shuffle", checked ? "off" : "on"])
     }
   }
 

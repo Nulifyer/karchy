@@ -83,6 +83,16 @@ is "a video for a display: refused, with why, for Settings to show" "$code $(q '
 PATH=$work/menu/bin:$PATH karchy-theme-bg-switcher >/dev/null 2>&1
 is "the picker for every display offers videos too" "$(grep -c -- --stills "$work/menu/args")" "0"
 
+# Changes at once (Settings' controls, the display picker, a theme switch)
+# take turns: none is lost.
+bg mode picture >/dev/null; bg every 1800 >/dev/null; bg shuffle off >/dev/null; bg album theme >/dev/null
+for round in 1 2 3; do
+  bg every 600 >/dev/null & bg shuffle on >/dev/null & bg picture DP-1 "$work/pics/lake.jpg" >/dev/null & bg album "$work/pics" >/dev/null &
+  wait
+  is "changes at once all kept ($round)" "$(q '[.every, .shuffle, (.displays | length), .album]')" "[600,true,1,\"$work/pics\"]"
+  bg every 1800 >/dev/null; bg shuffle off >/dev/null; bg forget DP-1 >/dev/null; bg album theme >/dev/null
+done
+
 # A slideshow shows pictures: a video background gives way to the album's
 # first picture, and the displays keep their own pictures for afterwards.
 mkdir -p "$work/album" "$work/videos" "$HOME/.local/state/karchy/current/theme/backgrounds"
