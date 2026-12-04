@@ -33,19 +33,40 @@
 # Usage: build [--force]   build even when nothing changed
 #        build --remove    remove what it built (the package's removal hook)
 #
-# Tests (tests/titlebars-build.sh) point it elsewhere: KARCHY_TITLEBARS_SRC,
-# _SHARE, _LIB, _DEST and _HEADERS, PACMAN, and KARCHY_TITLEBARS_COMPILE (a
-# command run in the source folder instead of cmake, which leaves
-# build/titlebars.so).
+# Tests (tests/titlebars-build.sh), which run it as themselves, point it
+# elsewhere: KARCHY_TITLEBARS_SRC, _SHARE, _LIB, _DEST and _HEADERS, PACMAN,
+# TMPDIR, and KARCHY_TITLEBARS_COMPILE (a command run in the source folder
+# instead of cmake, which leaves build/titlebars.so). As root none of them
+# counts: pacman keeps the environment of whoever started it (su, sudo -E),
+# and a folder to remove or a command to run must never come from there
+# (D-337). Root's PATH and umask are the system's for the same reason.
+#
+# Every failure is handled where it happens (|| exit 0, ok=false): a build
+# that fails must not fail pacman.
 
 set -uo pipefail
 
-SHARE=${KARCHY_TITLEBARS_SHARE:-/usr/share/karchy-hyprland-titlebars}
-SRC=${KARCHY_TITLEBARS_SRC:-$SHARE/src}
-LIB=${KARCHY_TITLEBARS_LIB:-/usr/lib/karchy-hyprland-titlebars}
-DEST=${KARCHY_TITLEBARS_DEST:-/var/lib/karchy-hyprland-titlebars}
-HEADERS=${KARCHY_TITLEBARS_HEADERS:-/usr/include/hyprland}
-PACMAN=${PACMAN:-pacman}
+SHARE=/usr/share/karchy-hyprland-titlebars
+SRC=$SHARE/src
+LIB=/usr/lib/karchy-hyprland-titlebars
+DEST=/var/lib/karchy-hyprland-titlebars
+HEADERS=/usr/include/hyprland
+PACMAN=pacman
+TEMP=/tmp
+COMPILE=""
+if ((EUID == 0)); then
+  PATH=/usr/bin
+  umask 022
+else
+  SHARE=${KARCHY_TITLEBARS_SHARE:-$SHARE}
+  SRC=${KARCHY_TITLEBARS_SRC:-$SHARE/src}
+  LIB=${KARCHY_TITLEBARS_LIB:-$LIB}
+  DEST=${KARCHY_TITLEBARS_DEST:-$DEST}
+  HEADERS=${KARCHY_TITLEBARS_HEADERS:-$HEADERS}
+  PACMAN=${PACMAN:-$PACMAN}
+  TEMP=${TMPDIR:-$TEMP}
+  COMPILE=${KARCHY_TITLEBARS_COMPILE:-}
+fi
 # The packages whose versions decide a rebuild: Hyprland, the libraries its
 # plugin ABI string names (and whose headers the plugin compiles), and the
 # plugin's own package.
@@ -108,7 +129,7 @@ if [[ -z $min || -z $below ]] || (($(vercmp "$version" "$min") < 0 || $(vercmp "
 fi
 
 # The compiler's own folder, owned by nobody when root runs this.
-work=$(mktemp -d "${TMPDIR:-/tmp}/karchy-titlebars.XXXXXX") || exit 0
+work=$(mktemp -d "$TEMP/karchy-titlebars.XXXXXX") || exit 0
 trap 'rm -rf "$work"' EXIT
 if ! cp -r "$SRC" "$work/src" || ! mkdir "$work/home"; then
   say "couldn't copy the source"
@@ -142,8 +163,8 @@ log=$DEST/build.log
 abi=$(in_work bash "$LIB/hyprland-abi.sh" "$HEADERS" 2>>"$log")
 ok=false
 if [[ -n $abi ]]; then
-  if [[ -n ${KARCHY_TITLEBARS_COMPILE:-} ]]; then
-    in_work bash -c "$KARCHY_TITLEBARS_COMPILE" >>"$log" 2>&1 && ok=true
+  if [[ -n $COMPILE ]]; then
+    in_work bash -c "$COMPILE" >>"$log" 2>&1 && ok=true
   else
     in_work cmake -S . -B build -DCMAKE_BUILD_TYPE=Release >>"$log" 2>&1 &&
       in_work cmake --build build -j "$jobs" >>"$log" 2>&1 && ok=true
