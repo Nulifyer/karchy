@@ -276,6 +276,34 @@ load(nil, "config.reloaded")
 check("the second twin, now holding 1-10, gets the pointer by its port: " .. tostring(default_monitor),
   default_monitor == "Virtual-2")
 
+-- ---- a dock that renumbers its ports puts another monitor on the main
+-- twin's port: it isn't the main display, and the twin's rule isn't its own
+
+local DELL = "Dell Inc. DELL U2720Q ABC123"
+write("monitor-workspaces", "0\tVirtual-1\t" .. QEMU .. "\n1\tVirtual-2\t" .. QEMU .. " #2\n")
+setup({ { 1, "DP-1", 2, true }, { 11, "DP-3", 3, true } })
+monitors[1].name, monitors[1].description = "Virtual-1", QEMU
+monitors[2].name, monitors[2].description = "Virtual-2", DELL
+local M = load(QEMU .. " (Virtual-2)", "config.reloaded", "Virtual-2")
+check("another monitor on the main twin's port doesn't take 1-10: " .. held("Virtual-2"), held("Virtual-2"):sub(1, 2) ~= "1:")
+check("the twin left keeps 1-10: " .. held("Virtual-1"), held("Virtual-1") == "1:2")
+check("the twin's rule is left out for another monitor on its port", M.port_rule("Virtual-2", QEMU) == false)
+check("and kept for the twin on its own", M.port_rule("Virtual-1", QEMU) == true)
+local executed = {}
+hl.exec_cmd = function(command) executed[#executed + 1] = command end
+check("the twin back on its port is checked", M.check_port_rule({ name = "Virtual-2", description = QEMU }) == true)
+check("and the config loaded again for it: " .. table.concat(executed, ","), executed[1] == "hyprctl reload")
+executed = {}
+monitors[2].description = QEMU
+M = load(QEMU .. " (Virtual-2)", "config.reloaded", "Virtual-2")
+M.port_rule("Virtual-2", QEMU)
+check("the twin on its own port is the main display: " .. held("Virtual-2"), held("Virtual-2") == "1:3")
+check("the twin plugged in again on its port reloads nothing", M.check_port_rule(monitors[2]) == false and #executed == 0)
+check("another monitor plugged in on the port reloads", M.check_port_rule({ name = "Virtual-2", description = DELL }) == true)
+monitors = {}
+M = load(nil, "config.reloaded")
+check("with nothing on the port, as the session starts, the rule applies", M.port_rule("Virtual-2", QEMU) == true)
+
 os.execute("rm -rf " .. state)
 if failed > 0 then
   os.exit(1)

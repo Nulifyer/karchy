@@ -116,17 +116,23 @@ lua_quote() {
 }
 
 write_files() {
-  local config="$1" config_tmp hypr_tmp key line vrr output
+  local config="$1" config_tmp hypr_tmp key line vrr output description now
+  now=$(monitors)
   # A monitor keyed by its port (a twin, or one without a description) can't
-  # be matched by `desc:`: its rule names the port, kept beside its settings.
-  config=$(jq -c --argjson m "$(monitors)" '
-    reduce ($m[] | select(.key != .description)) as $x (.;
-      if .monitors[$x.key] then .monitors[$x.key].output = $x.name else . end
-      | if .main == $x.key then .mainOutput = $x.name else . end)
-    # The port of the main display only while it is the one keyed by it.
-    | (.mainOutput // "") as $o
-    | if $o != "" and ((.main // "") as $k | $k != $o and ($k | endswith(" (" + $o + ")") | not))
-      then del(.mainOutput) else . end' <<<"$config")
+  # be matched by `desc:`: its rule names the port, kept beside its settings,
+  # but only while a monitor keyed so is plugged in. A twin that is gone
+  # leaves no port rule behind, which would override the settings of the one
+  # left (keyed by its description alone now) or of another monitor put on
+  # that port; the main display among twins is handed over with its port the
+  # same way.
+  config=$(jq -c --argjson m "$now" '
+    ($m | map(select(.key != .description))) as $ports
+    | .monitors |= with_entries(.value |= del(.output))
+    | reduce $ports[] as $x (.;
+        if .monitors[$x.key] then .monitors[$x.key].output = $x.name else . end)
+    | (.main // "") as $k
+    | (first($ports[] | select(.key == $k) | .name) // null) as $o
+    | if $o then .mainOutput = $o else del(.mainOutput) end' <<<"$config")
   mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$HYPR_FILE")"
   config_tmp=$(mktemp "$(dirname "$CONFIG_FILE")/.displays.json.XXXXXX")
   hypr_tmp=$(mktemp "$(dirname "$HYPR_FILE")/.displays.lua.XXXXXX")
@@ -139,6 +145,12 @@ write_files() {
     echo "-- monitor loads later and wins."
     while IFS= read -r key; do
       output=$(jq -r --arg k "$key" '.monitors[$k].output // empty' <<<"$config")
+      # Settings saved under a description that two monitors plugged in now
+      # share (saved before twins were told apart) would put both on one
+      # place: they wait for one of them to be alone again.
+      if [[ -z $output ]] && jq -e --arg k "$key" '[.[] | select(.description == $k)] | length > 1' <<<"$now" >/dev/null; then
+        continue
+      fi
       line="hl.monitor({ output = $(lua_quote "${output:-desc:$key}")"
       if [[ $(jq -r --arg k "$key" '.monitors[$k].enabled // true' <<<"$config") == "false" ]]; then
         line+=", disabled = true"
@@ -159,7 +171,14 @@ write_files() {
               (if ($m.mirror // "none") != "none" then ", mirror = \"\($m.mirror)\"" else empty end) ]
           | join("")' <<<"$config")
       fi
-      echo "$line })"
+      line+=" })"
+      if [[ -n $output ]]; then
+        # A port can hold another monitor after a dock renumbers its ports:
+        # the rule is for the one with this description.
+        description=$(jq -r --arg o "$output" 'first(.[] | select(.name == $o) | .description // "") // ""' <<<"$now")
+        line="if not (o and o.workspaces) or o.workspaces.port_rule($(lua_quote "$output"), $(lua_quote "$description")) then $line end"
+      fi
+      echo "$line"
     done < <(jq -r '.monitors | keys[]' <<<"$config")
     key=$(jq -r '.main // empty' <<<"$config")
     output=$(jq -r '.mainOutput // empty' <<<"$config")

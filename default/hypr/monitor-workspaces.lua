@@ -55,15 +55,63 @@ function M.set_main(identity, output)
   start_pointer_on(M.main, M.main_output)
 end
 
--- Whether a monitor is the chosen main display.
+-- A monitor's key where Settings keys it by its port: one of two monitors
+-- that describe themselves alike, or one without a description.
+local function port_key(monitor)
+  local description = monitor.description or ""
+  if description == "" then
+    return monitor.name
+  end
+  return description .. " (" .. monitor.name .. ")"
+end
+
+-- Whether a monitor is the chosen main display. One chosen by its port is the
+-- monitor on that port with its description: a dock that renumbers its ports
+-- can put another one there.
 local function is_main(monitor)
   if not M.main then
     return false
   end
   if M.main_output then
-    return monitor.name == M.main_output
+    return monitor.name == M.main_output and port_key(monitor) == M.main
   end
   return (monitor.description or "") == M.main
+end
+
+-- The rules Settings › Displays writes by port (a twin's), each with the
+-- description of the monitor it is for: port -> { description, applied }.
+-- Set again on every config load.
+local port_rules = {}
+
+local function on_port(port)
+  for _, monitor in ipairs(hl.get_monitors()) do
+    if monitor.name == port then
+      return monitor
+    end
+  end
+end
+
+-- Whether the rule for the monitor with this description on this port
+-- applies: not when another monitor is on the port now. With nothing there
+-- (the session starting, or the monitor off) it does, and a monitor that turns
+-- up there is checked as it comes (M.check_port_rule).
+function M.port_rule(port, description)
+  local monitor = on_port(port)
+  local applies = not monitor or (monitor.description or "") == description
+  port_rules[port] = { description = description, applied = applies }
+  return applies
+end
+
+-- A monitor plugged in on a port with a rule for another one, or for itself
+-- when the rule was left out: the config is loaded again, which leaves the rule
+-- out or puts it in.
+function M.check_port_rule(monitor)
+  local rule = monitor and port_rules[monitor.name]
+  if rule and ((monitor.description or "") == rule.description) ~= rule.applied then
+    hl.exec_cmd("hyprctl reload")
+    return true
+  end
+  return false
 end
 
 -- Identity -> block, kept across sessions.
@@ -846,6 +894,7 @@ hl.on("config.reloaded", function()
 end)
 
 hl.on("monitor.added", function(monitor)
+  M.check_port_rule(monitor)
   M.reconcile(monitor and monitor.name)
 end)
 

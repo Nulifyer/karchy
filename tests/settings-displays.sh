@@ -93,6 +93,8 @@ check "twins are keyed by their port" jq -e --arg q "$qemu" '[.monitors[].key] =
 check "each twin keeps its own position" jq -e --arg q "$qemu" \
   '.monitors["\($q) (Virtual-1)"].position == "1280x0" and .monitors["\($q) (Virtual-2)"].position == "0x0"' "$json"
 check "a twin's rule names its port" grep -qF 'hl.monitor({ output = "Virtual-2", mode = "preferred", position = "0x0"' "$lua_file"
+check "a twin's rule is for the monitor with its description on that port" \
+  grep -qF "if not (o and o.workspaces) or o.workspaces.port_rule(\"Virtual-2\", \"$qemu\") then hl.monitor({ output = \"Virtual-2\"" "$lua_file"
 check "no twin's rule matches by description" bash -c "! grep -q 'desc:' '$lua_file'"
 status=$("$displays" status)
 check "status shows the twins where they were put" jq -e '[.monitors[] | [.name, .x]] == [["Virtual-1", 1280], ["Virtual-2", 0]]' <<<"$status"
@@ -101,6 +103,32 @@ check "the main twin is named with its port" grep -qxF "if o and o.workspaces th
 check "status marks only that twin main" jq -e '[.monitors[] | select(.main) | .name] == ["Virtual-2"]' <<<"$("$displays" status)"
 "$displays" set Virtual-2 main false >/dev/null
 check "the main twin's port goes with the choice" jq -e '.main == null and .mainOutput == null' "$json"
+
+# One twin unplugged: the one left is keyed by its description alone, and
+# the twins' port rules and main stay out of the file, where they would
+# override its settings.
+"$displays" set Virtual-1 main true >/dev/null
+export RENDER_DISPLAYS=twin-alone
+status=$("$displays" status)
+check "the twin left is keyed by its description" jq -e --arg q "$qemu" '[.monitors[].key] == [$q]' <<<"$status"
+"$displays" set Virtual-1 position 0x0 >/dev/null
+check "the twin left gets a rule by its description" grep -qF "hl.monitor({ output = \"desc:$qemu\", mode = \"preferred\", position = \"0x0\"" "$lua_file"
+check "no port rule is left for the twins" bash -c "! grep -q 'output = \"Virtual-' '$lua_file'"
+check "the twins keep their settings for when they are back" jq -e --arg q "$qemu" \
+  '.monitors["\($q) (Virtual-1)"].position == "1280x0" and .monitors["\($q) (Virtual-2)"].position == "0x0"' "$json"
+check "no saved port is left beside them" jq -e '[.monitors[].output] | all(. == null)' "$json"
+check "the main twin's port is left out while it isn't plugged in" jq -e '.mainOutput == null' "$json"
+check "and no main is handed over by port" bash -c "! grep -q 'Virtual-1\") end' '$lua_file'"
+
+# Both back: their port rules return; the settings saved under the bare
+# description while both were plugged in (before twins were told apart)
+# would put both on one place, so they get no rule while both are here.
+export RENDER_DISPLAYS=twins
+"$displays" set Virtual-1 transform 0 >/dev/null
+check "the twins' port rules are back" grep -qF 'port_rule("Virtual-1"' "$lua_file"
+check "the main twin is handed over by its port again" grep -qxF "if o and o.workspaces then o.workspaces.set_main(\"$qemu (Virtual-1)\", \"Virtual-1\") end" "$lua_file"
+check "the bare description's settings have no rule while both twins are here" bash -c "! grep -q 'desc:' '$lua_file'"
+check "and are kept" jq -e --arg q "$qemu" '.monitors[$q].position == "0x0"' "$json"
 unset RENDER_DISPLAYS
 
 if ((failed)); then exit 1; fi

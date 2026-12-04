@@ -16,6 +16,11 @@ elif [[ ${RENDER_DISPLAYS:-} == twins ]]; then
    {"name":"Virtual-2","description":"Red Hat Inc. QEMU Monitor","make":"Red Hat Inc.","model":"QEMU Monitor","serial":"",
     "width":1280,"height":800,"refreshRate":75,"x":1280,"y":0,"scale":1,"transform":0,"disabled":false,
     "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["1280x800@75.00Hz","1024x768@75.00Hz"]}]'
+elif [[ ${RENDER_DISPLAYS:-} == twin-alone ]]; then
+  # One of QEMU's two heads, the other unplugged.
+  monitors='[{"name":"Virtual-1","description":"Red Hat Inc. QEMU Monitor","make":"Red Hat Inc.","model":"QEMU Monitor","serial":"",
+    "width":1280,"height":800,"refreshRate":75,"x":0,"y":0,"scale":1,"transform":0,"disabled":false,
+    "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["1280x800@75.00Hz","1024x768@75.00Hz"]}]'
 else
   monitors='[{"name":"DP-1","description":"LG Electronics LG HDR WQHD 0x000691FD","make":"LG Electronics","model":"LG HDR WQHD","serial":"0x000691FD",
     "width":3440,"height":1440,"refreshRate":59.973,"x":0,"y":0,"scale":1,"transform":0,"disabled":false,
