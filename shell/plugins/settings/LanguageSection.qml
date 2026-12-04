@@ -8,11 +8,15 @@ import qs.Ui
 import "../panels/clock" as ClockPanel
 
 // Settings › Language & region (D-345), as Windows' page of that name:
-// Language, with the display language, the installed languages (each but
-// English and the one in use with Remove) and "Add a language", which lists
-// the language packages the repositories have (karchy-lang-<code>, D-343);
-// adding and removing run `karchy-language add|remove` in the floating
-// terminal, as Quick install's features do. Then Region, with the person's
+// Language, with the display language and the installed languages (each but
+// English and the one in use with Remove). Display language lists every
+// language karchy can show (D-346): the installed ones, the one in use
+// first, then the language packages the repositories have (karchy-lang-<code>,
+// D-343), each marked "Not installed", the ones this person is likely to
+// want first (`karchy-language suggested`). Picking one that isn't installed
+// adds it and switches to it; adding and removing run `karchy-language
+// add|remove` in the floating terminal, as Quick install's features do. Then
+// Region, with the person's
 // regional format and first day of the week (D-287, D-288) through
 // karchy-settings-datetime, and how the format writes a date, a time and a
 // number. The region is ~/.config/karchy/region.conf, which I18n watches:
@@ -32,11 +36,11 @@ ColumnLayout {
   // Kingdom)" }, from `karchy-settings-datetime formats`.
   property var formats: []
   // The installed languages by their own names, { value: "fr", label:
-  // "Français", description: "French" }, and the ones that can be added.
+  // "Français", description: "French" }, the ones that can be added, and
+  // which of those lead the list.
   property var languages: []
   property var available: []
-  // Windows' "Set as my display language", for the language added next.
-  property bool switchToAdded: true
+  property var suggested: []
   property string error: ""
   property string errorTitle: ""
   // Which change is running: "language", "format" or "firstDay".
@@ -91,11 +95,58 @@ ColumnLayout {
   function refreshLanguages() {
     languagesProc.running = true
     availableProc.running = true
+    suggestedProc.running = true
   }
 
-  function addLanguage(code) {
-    Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-language", "add", code]
-      .concat(root.switchToAdded ? ["--switch"] : []))
+  function installed(code) {
+    return root.languages.some(function(language) { return language.value === code })
+  }
+
+  // Display language's list: the installed languages, the one in use first
+  // and the others by English name; then the ones to add, the suggested
+  // ones as `karchy-language suggested` orders them and the rest by English
+  // name, as `available` does.
+  readonly property var languageOptions: {
+    var inUse = Commons.I18n.language
+    var english = function(language) { return language.description || language.label }
+    var list = (root.languages.length > 0 ? root.languages : [{ value: "en", label: "English", description: "" }]).slice()
+    list.sort(function(a, b) {
+      if ((a.value === inUse) !== (b.value === inUse)) return a.value === inUse ? -1 : 1
+      return english(a).localeCompare(english(b), "en")
+    })
+    var toAdd = function(language, group) {
+      return { value: language.value, label: language.label, description: language.description, group: group,
+               trailIcon: "ui.download", trailText: Commons.I18n.t("language.notInstalled") }
+    }
+    var known = {}
+    list.forEach(function(language) { known[language.value] = true })
+    var canAdd = {}
+    root.available.forEach(function(language) { canAdd[language.value] = true })
+    root.suggested.forEach(function(language) {
+      if (known[language.value] || !canAdd[language.value]) return
+      known[language.value] = true
+      list.push(toAdd(language, Commons.I18n.t("language.suggested")))
+    })
+    root.available.forEach(function(language) {
+      if (known[language.value]) return
+      list.push(toAdd(language, Commons.I18n.t("language.otherLanguages")))
+    })
+    return list
+  }
+
+  // An installed language is switched to; another is added first, in the
+  // terminal, which switches to it once it is there (a cancelled password
+  // leaves the language as it was).
+  function chooseLanguage(code) {
+    if (languageProc.running || code === Commons.I18n.language) return
+    root.error = ""
+    if (!root.installed(code)) {
+      Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-language", "add", code, "--switch"])
+      return
+    }
+    root.busy = "language"
+    languageProc.command = ["karchy-language", code]
+    languageProc.running = true
   }
 
   function removeLanguage(language) {
@@ -158,6 +209,15 @@ ColumnLayout {
   }
 
   Process {
+    id: suggestedProc
+    command: ["karchy-language", "suggested"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.suggested = root.languageRows(text)
+    }
+  }
+
+  Process {
     id: languageProc
     stderr: StdioCollector {
       waitForEnd: true
@@ -210,24 +270,27 @@ ColumnLayout {
       rowSpacing: Style.spacing.md
 
       SettingsLabel { text: Commons.I18n.t("language.displayLanguage") }
-      Dropdown {
+      SearchableDropdown {
+        id: languageDropdown
         Layout.fillWidth: true
         showLabel: false
         accessibleName: Commons.I18n.t("language.displayLanguage")
         busy: root.busy === "language"
         enabled: root.busy === "" || busy
         value: Commons.I18n.language
-        options: root.languages.length > 0 ? root.languages : [{ value: "en", label: "English" }]
+        options: root.languageOptions
+        // The headings sort the list; a language is found by its names.
+        searchGroups: false
+        // Room for the installed and the suggested ones without scrolling.
+        popupRows: 10
+        // The language in use is the one shown, until a change has happened.
         onChanged: function(value) {
-          if (languageProc.running || value === Commons.I18n.language) return
-          root.error = ""
-          root.busy = "language"
-          languageProc.command = ["karchy-language", value]
-          languageProc.running = true
+          languageDropdown.value = Qt.binding(function() { return Commons.I18n.language })
+          root.chooseLanguage(value)
         }
       }
 
-      // Windows' list of languages: the installed ones, and Add under them.
+      // Windows' list of languages: the installed ones.
       SettingsLabel { Layout.alignment: Qt.AlignTop; text: Commons.I18n.t("language.installed") }
       ColumnLayout {
         Layout.fillWidth: true
@@ -280,29 +343,6 @@ ColumnLayout {
               onClicked: root.removeLanguage(languageRow.modelData)
             }
           }
-        }
-
-        SearchableDropdown {
-          id: addPicker
-          Layout.fillWidth: true
-          showLabel: false
-          accessibleName: Commons.I18n.t("language.add")
-          triggerLabel: Commons.I18n.t("language.add")
-          emptyText: root.available.length === 0 ? Commons.I18n.t("language.noneAvailable") : Commons.I18n.t("common.noMatches")
-          value: ""
-          options: root.available
-          // A picker that adds: it goes back to "Add a language" at once.
-          onChanged: function(value) {
-            addPicker.value = ""
-            if (value !== "") root.addLanguage(value)
-          }
-        }
-
-        CheckBox {
-          visible: root.available.length > 0
-          text: Commons.I18n.t("language.setAsDisplay")
-          checked: root.switchToAdded
-          onToggled: root.switchToAdded = !root.switchToAdded
         }
       }
     }

@@ -242,6 +242,7 @@
   "ui.close": {"cp": "f0156", "nf": "md-close"},
   "ui.close.circle": {"cp": "f0159", "nf": "md-close_circle"},
   "ui.delete": {"cp": "f01b4", "nf": "md-delete"},
+  "ui.download": {"cp": "f01da", "nf": "md-download"},
   "ui.edit": {"cp": "f03eb", "nf": "md-pencil"},
   "ui.error": {"cp": "f0028", "nf": "md-alert_circle"},
   "ui.explain": {"cp": "f02fd", "nf": "md-information_outline"},

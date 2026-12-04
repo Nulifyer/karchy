@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Show or set the Karchy language and the session's locale
-# karchy:args=[<code>|list|available|add <code> [--switch]|remove <code>|locale [<code>]|names [<code>]|seed <code>]
+# karchy:args=[<code>|list|available|suggested|add <code> [--switch]|remove <code>|locale [<code>]|names [<code>]|seed <code>]
 # karchy:examples=karchy language | karchy language da | karchy language list | karchy language available | karchy language add da --switch | karchy language remove da
 
 # English is always there; another language is its package, karchy-lang-<code>
@@ -16,6 +16,11 @@
 #                karchy-lang-<code> packages of the package repositories
 #                (pacman's lists as they were last downloaded) that aren't
 #                installed and that locales.json describes
+#   suggested    the ones of `available` this person is likely to want, in
+#                the same form, likeliest first: the language of their
+#                regional format, then the languages of the time zone's
+#                country, then those of their keyboard layouts. All read
+#                from this computer's own files, nothing kept
 #   add <code> [--switch]
 #                install the language's package, and with --switch make it
 #                your display language once it is there
@@ -25,7 +30,9 @@
 #
 # add and remove ask for the password with sudo, so they run in a terminal:
 # Settings › Language & region and Quick install open them in the floating
-# one (D-345). A password prompt that is cancelled exits 130.
+# one (D-345). Settings' Display language lists the installed languages, then
+# `suggested`, then the rest of `available` (D-346); picking one that isn't
+# installed is `add <code> --switch`. A password prompt that is cancelled exits 130.
 
 set -euo pipefail
 
@@ -125,6 +132,123 @@ available_codes() {
     grep -qxF -- "$(package_for "$code")" <<<"$packages" && echo "$code"
   done < <(jq -r 'keys[]' "$locales_json")
   return 0
+}
+
+# What the suggestions are read from. KARCHY_HINT_ROOT puts a made-up
+# computer in front of them (tests/languages.sh).
+hint_root=${KARCHY_HINT_ROOT:-}
+glibc_locales=$hint_root/usr/share/i18n/locales
+zoneinfo=$hint_root/usr/share/zoneinfo
+xkb_rules=$hint_root/usr/share/X11/xkb/rules/evdev.xml
+
+# The first value of key= in a file, without quotes.
+conf_value() {
+  [[ -f $1 ]] || return 0
+  sed -n "s/^[[:space:]]*$2[[:space:]]*=[[:space:]]*//p" "$1" | head -n 1 | sed -E 's/[[:space:]]+#.*$//; s/[[:space:]]+$//; s/^"(.*)"$/\1/'
+}
+
+# The time zone's countries: zone.tab names one country for each zone a
+# country has ever had, zone1970.tab every country a zone of today covers.
+zone_countries() {
+  local zone tab found
+  zone=$(readlink -f "$hint_root/etc/localtime" 2>/dev/null) || return 0
+  [[ $zone == */zoneinfo/* ]] || return 0
+  zone=${zone##*/zoneinfo/}
+  for tab in "$zoneinfo/zone.tab" "$zoneinfo/zone1970.tab"; do
+    [[ -f $tab ]] || continue
+    found=$(awk -F '\t' -v zone="$zone" '!/^#/ && $3 == zone { gsub(",", "\n", $1); print $1; exit }' "$tab")
+    if [[ -n $found ]]; then echo "$found"; return 0; fi
+  done
+  return 0
+}
+
+# What points at a language, likeliest first, as "<language> <territory>"
+# lines: the language as glibc names it (de) or as ISO 639-3 does (deu),
+# the territory as ISO 3166 does (DE) or "-".
+language_hints() {
+  local format country file name layouts
+  # The regional format (de_AT.UTF-8): chosen by the person, so it leads.
+  format=$(conf_value "${XDG_CONFIG_HOME:-$HOME/.config}/karchy/region.conf" format)
+  if [[ $format =~ ^([a-z]{2,3})_([A-Z]{2}) ]]; then echo "${BASH_REMATCH[1]} ${BASH_REMATCH[2]}"; fi
+
+  # The time zone's country, and the languages glibc has a locale of there
+  # (CH: de, fr, it).
+  while read -r country; do
+    [[ $country =~ ^[A-Z]{2}$ ]] || continue
+    for file in "$glibc_locales"/*_"$country"; do
+      [[ -f $file ]] || continue
+      name=${file##*/}
+      echo "${name%%_*} $country"
+    done
+  done < <(zone_countries)
+
+  # The keyboard layouts (the person's, else the computer's), and the
+  # languages xkeyboard-config says each is for (ch: deu, gsw, fra).
+  layouts=$(conf_value "${XDG_CONFIG_HOME:-$HOME/.config}/karchy/keyboard-layouts" XKBLAYOUT)
+  [[ -n $layouts ]] || layouts=$(conf_value "$hint_root/etc/vconsole.conf" XKBLAYOUT)
+  [[ -n $layouts && -f $xkb_rules ]] || return 0
+  awk -v layouts="$layouts" '
+    BEGIN { count = split(layouts, order, ",") }
+    function inner(line) { sub(/^[^>]*>/, "", line); sub(/<.*$/, "", line); return line }
+    /<layout>/ { top = 1; name = ""; country = "-"; languages = "" }
+    /<variantList/ { top = 0 }
+    top && /<name>/ { name = inner($0) }
+    top && /<iso3166Id>/ && country == "-" { country = inner($0) }
+    top && /<iso639Id>/ { languages = languages " " inner($0) }
+    /<\/layout>/ { found[name] = languages; where[name] = country; top = 0 }
+    END {
+      for (i = 1; i <= count; i++) {
+        n = split(found[order[i]], list, " ")
+        for (j = 1; j <= n; j++) print list[j], where[order[i]]
+      }
+    }
+  ' "$xkb_rules"
+}
+
+# The available languages the hints point at, likeliest first. A hint's
+# language is a karchy language when it is the language of that one's locale
+# (pt of pt_BR.UTF-8) or one of its ISO 639 codes there (glibc's lang_term
+# and lang_lib: deu, ger); of several (pt, pt-BR), the one of the hint's
+# territory leads, then the others by English name.
+suggested_codes() {
+  local available
+  available=$(available_codes)
+  [[ -n $available ]] || return 0
+  # "<code>\t<language>\t<territory>\t<ISO 639 codes>" by English name.
+  local table="" code locale name file iso
+  while IFS=$'\t' read -r code locale; do
+    name=${locale%%[.@]*}
+    file=$glibc_locales/$name
+    iso=""
+    if [[ $name =~ ^[A-Za-z_]+$ && -f $file ]]; then
+      iso=$(sed -n 's/^lang_\(term\|lib\)[[:space:]]*"\([a-z]*\)".*/\2/p' "$file" | tr '\n' ' ')
+    fi
+    table+="$code"$'\t'"${name%%_*}"$'\t'"${name#*_}"$'\t'"$iso"$'\n'
+  done < <(jq -r '
+    to_entries
+    | map(select(.key as $code | $ARGS.positional | index([$code])))
+    | sort_by(.value.englishName)
+    | .[] | [.key, .value.locale] | @tsv
+  ' "$locales_json" --args $available)
+
+  { printf '%s--\n' "$table"; language_hints; } | awk -F '\t' '
+    !hints && $0 == "--" { hints = 1; next }
+    !hints { count++; code[count] = $1; language[count] = $2; territory[count] = $3; iso[count] = " " $4; next }
+    function speaks(i, lang) { return language[i] == lang || index(iso[i], " " lang " ") > 0 }
+    function suggest(i) { if (!(i in done)) { done[i] = 1; print code[i] } }
+    {
+      split($0, hint, " ")
+      for (i = 1; i <= count; i++) if (speaks(i, hint[1]) && territory[i] == hint[2]) suggest(i)
+      for (i = 1; i <= count; i++) if (speaks(i, hint[1])) suggest(i)
+    }
+  '
+}
+
+list_suggested() {
+  local code
+  while read -r code; do
+    rows_for "$code"
+  done < <(suggested_codes)
 }
 
 rows_for() {
@@ -283,7 +407,7 @@ apply_session_locale() {
 set_language() {
   local code=$1
   if ! installed_language "$code"; then
-    echo "Usage: karchy-language [<code>|list|available|add <code>|remove <code>|locale [<code>]]" >&2
+    echo "Usage: karchy-language [<code>|list|available|suggested|add <code> [--switch]|remove <code>|locale [<code>]]" >&2
     if known_language "$code"; then
       echo "$(english_name_for "$code") isn't installed: add it first with 'karchy language add $code'." >&2
     else
@@ -324,6 +448,9 @@ list)
   ;;
 available)
   list_available
+  ;;
+suggested)
+  list_suggested
   ;;
 add)
   shift

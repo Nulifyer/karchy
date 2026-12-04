@@ -85,9 +85,9 @@
 #                        locales (a --home with .config/karchy/region.conf
 #                        opens the page on a format)
 #   karchy-language      Settings › Language & region: the languages that can
-#                        be added are none, or with RENDER_LANGUAGES=1 three
-#                        made-up ones, never this host's package lists;
-#                        adding and removing do nothing
+#                        be added are none, or with RENDER_LANGUAGES=1 seven
+#                        made-up ones, two of them suggested, never this
+#                        host's package lists; adding and removing do nothing
 #   karchy-settings-displays
 #                        the real command on two made-up monitors, a 34"
 #                        3440x1440 above a 38" 3840x1600 (D-236); with

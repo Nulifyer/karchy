@@ -2,13 +2,14 @@
 # tools/shell-render stand-in: the languages of Settings › Language & region.
 # What is installed is the drawn checkout's own (English, and the folders
 # under its default/i18n); what can be added never comes from this host's
-# package lists: nothing, or with RENDER_LANGUAGES=1 three made-up languages.
-# Adding and removing do nothing.
+# package lists: nothing, or with RENDER_LANGUAGES=1 seven made-up languages,
+# of which German and Dutch are suggested (the made-up computer is in
+# Europe/Berlin with a Dutch keyboard layout). Adding and removing do nothing.
 real=$(dirname "$0")/../../../bin/karchy-language
+rows() { [[ -z ${RENDER_LANGUAGES:-} ]] || printf '%s\t%s\t%s\n' "$@"; }
 case "${1:-}" in
-  available)
-    [[ -z ${RENDER_LANGUAGES:-} ]] || printf '%s\t%s\t%s\n' Deutsch de German Español es Spanish 日本語 ja Japanese
-    ;;
+  available) rows Nederlands nl Dutch Français fr French Deutsch de German Italiano it Italian 日本語 ja Japanese Português pt Portuguese Español es Spanish ;;
+  suggested) rows Deutsch de German Nederlands nl Dutch ;;
   add | remove) ;;
   *) exec "$real" "$@" ;;
 esac

@@ -3,7 +3,8 @@
 # tests/languages/: karchy-lang builds nothing without a language folder and
 # karchy-lang-fr with one; karchy's own package leaves the folder to it;
 # installed into a made-up root, `karchy-language` lists it and switches to
-# it, karchy-i18n, the session's LANG and (with Quickshell) the shell and
+# it, suggests languages from a made-up computer's time zone, regional format
+# and keyboard layouts (D-346), karchy-i18n, the session's LANG and (with Quickshell) the shell and
 # Settings › Language & region follow; removed, everyone who had it is in English
 # again, without errors. makepkg builds the real package where it is
 # installed; without it, the PKGBUILDs' package() functions are run as
@@ -261,6 +262,162 @@ is "remove: a cancelled password prompt exits 130" "$?" "130"
 is "...and the language stays installed" "$(run karchy-language list)" $'English\ten\tEnglish\nFrançais\tfr\tFrench'
 rm -f "$t/sudo-cancel"
 run karchy-language remove fr >/dev/null 2>&1
+
+# --- Display language lists every language (D-346) ----------------------------
+# Suggestions come from a made-up computer (KARCHY_HINT_ROOT): its time zone,
+# glibc's locales, xkeyboard-config's layouts; the person's regional format
+# and layouts are their own files. Made-up languages join French in the
+# registry and the package lists for this part.
+hints=$t/hints
+mkdir -p "$hints/etc" "$hints/usr/share/zoneinfo/Europe" "$hints/usr/share/i18n/locales" "$hints/usr/share/X11/xkb/rules"
+printf '# country\tcoordinates\tzone\nCH\t+4723+00832\tEurope/Zurich\nDE\t+5230+01322\tEurope/Berlin\tmost of Germany\n' >"$hints/usr/share/zoneinfo/zone.tab"
+printf 'DE,DK,NO,SE,SJ\t+5230+01322\tEurope/Berlin\nFR,MC\t+4852+00220\tEurope/Paris\n' >"$hints/usr/share/zoneinfo/zone1970.tab"
+touch "$hints/usr/share/zoneinfo/"{UTC,Europe/Berlin,Europe/Zurich,Europe/Paris}
+glibc_locale() { printf 'LC_ADDRESS\nlang_ab      "%s"\nlang_term    "%s"\nlang_lib    "%s"\nEND LC_ADDRESS\n' "${1%%_*}" "$2" "$3" >"$hints/usr/share/i18n/locales/$1"; }
+glibc_locale de_DE deu ger; glibc_locale de_CH deu ger; glibc_locale fr_CH fra fre; glibc_locale it_CH ita ita
+glibc_locale fr_FR fra fre; glibc_locale fr_MC fra fre; glibc_locale es_ES spa spa; glibc_locale ja_JP jpn jpn
+glibc_locale pt_PT por por; glibc_locale pt_BR por por; glibc_locale en_US eng eng
+xkb_layout() { # <name> <country> <language>...
+  local name=$1 country=$2 language
+  shift 2
+  printf '<layout>\n<configItem>\n<name>%s</name>\n<countryList>\n<iso3166Id>%s</iso3166Id>\n</countryList>\n<languageList>\n' "$name" "$country"
+  for language; do printf '<iso639Id>%s</iso639Id>\n' "$language"; done
+  printf '</languageList>\n</configItem>\n<variantList>\n<variant>\n<configItem>\n<name>nodeadkeys</name>\n<languageList><iso639Id>zzz</iso639Id></languageList>\n</configItem>\n</variant>\n</variantList>\n</layout>\n'
+}
+{ echo '<layoutList>'; xkb_layout us US eng; xkb_layout de DE deu; xkb_layout jp JP jpn; xkb_layout br BR por; xkb_layout ch CH deu gsw; echo '</layoutList>'; } \
+  >"$hints/usr/share/X11/xkb/rules/evdev.xml"
+computer() { # <time zone> <layouts> [<regional format>]
+  ln -sfn "$hints/usr/share/zoneinfo/$1" "$hints/etc/localtime"
+  mkdir -p "$home/.config/karchy"
+  echo "XKBLAYOUT=$2" >"$home/.config/karchy/keyboard-layouts"
+  if [[ -n ${3:-} ]]; then echo "format=$3" >"$home/.config/karchy/region.conf"; else rm -f "$home/.config/karchy/region.conf"; fi
+}
+codes() { cut -f2 | tr '\n' ' '; }
+
+registry=$(cat "$K/default/i18n/locales.json")
+jq '. + {
+  de: {name: "Deutsch", englishName: "German", locale: "de_DE.UTF-8"},
+  es: {name: "Español", englishName: "Spanish", locale: "es_ES.UTF-8"},
+  ja: {name: "日本語", englishName: "Japanese", locale: "ja_JP.UTF-8"},
+  pt: {name: "Português", englishName: "Portuguese", locale: "pt_PT.UTF-8"},
+  "pt-BR": {name: "Português (Brasil)", englishName: "Portuguese (Brazil)", locale: "pt_BR.UTF-8"}
+}' <<<"$registry" >"$K/default/i18n/locales.json"
+printf 'karchy\nkarchy-lang-%s\n' de es fr ja pt pt-br >"$t/syncdb"
+export KARCHY_HINT_ROOT=$hints
+
+computer UTC us
+is "suggested: nothing where nothing points at a language" "$(run karchy-language suggested)" ""
+is "available: by English name" "$(run karchy-language available | codes)" "fr de ja pt pt-BR es "
+computer Europe/Berlin de
+is "suggested: Europe/Berlin with a German layout is German" "$(run karchy-language suggested)" $'Deutsch\tde\tGerman'
+computer Europe/Berlin us
+is "...and so is the time zone alone, with its one country of zone.tab" "$(run karchy-language suggested | codes)" "de "
+computer Europe/Paris us
+is "...a zone only zone1970.tab has" "$(run karchy-language suggested | codes)" "fr "
+computer UTC us,jp
+is "...the keyboard layouts alone" "$(run karchy-language suggested | codes)" "ja "
+computer Europe/Zurich jp pt_BR.UTF-8
+is "...the regional format first, its own territory leading, then the zone's country, then the layouts" \
+  "$(run karchy-language suggested | codes)" "pt-BR pt de fr ja "
+computer UTC br
+is "...a layout's country picks among one language's" "$(run karchy-language suggested | codes)" "pt-BR pt "
+computer Europe/Paris us
+cp -r "$t/langpkg/fr" "$K/default/i18n/fr"
+is "...an installed language isn't suggested" "$(run karchy-language suggested)" ""
+rm -rf "$K/default/i18n/fr"
+
+# The page: the installed languages, then Suggested, then the rest; picking
+# one that isn't installed adds it in the terminal and switches to it.
+if command -v quickshell >/dev/null && [[ -z ${CI:-} ]]; then
+  mkdir -p "$t/pagebin"
+  cat >"$t/pagebin/karchy-language" <<STUB
+#!/bin/bash
+exec env -u HYPRLAND_INSTANCE_SIGNATURE PATH="$t/stubs:$K/bin:\$PATH" KARCHY_PATH="$K" KARCHY_HINT_ROOT="$hints" "$K/bin/karchy-language" "\$@"
+STUB
+  # The floating terminal: the command is run here, and its exit status kept.
+  cat >"$t/pagebin/karchy-launch-floating-terminal-with-presentation" <<STUB
+#!/bin/bash
+echo "terminal \$*" >>"$t/log"
+"\$@" >/dev/null 2>&1
+echo "terminal exit \$?" >>"$t/log"
+STUB
+  chmod +x "$t/pagebin/"*
+  page() { # <shot>...
+    ln -sfn "$root/themes" "$K/themes"
+    "$root/tools/shell-render" --log --repo "$K" --home "$home" --bin "$t/pagebin" --out "$t/shots" --wait 3000 \
+      --payload '{"section":"language"}' settings "$@" >"$t/render-page.log" 2>&1
+  }
+  # "<x>,<y>" inside the first drawn text that is exactly this, right of the labels.
+  point() { awk -F '\t' -v text="$2" '$NF == text && $2 > 400 { print $2 + 20 "," $1 + 6; exit }' "$t/shots/$1.txt"; }
+  row() { awk -F '\t' -v text="$2" '$NF == text && $2 > 400 { print NR; exit }' "$t/shots/$1.txt"; }
+  below() { # <shot> <text>...: each drawn under the one before
+    local shot=$1 last=0 line text
+    shift
+    for text; do
+      line=$(awk -F '\t' -v text="$text" -v last="$last" '$NF == text && $2 > 400 && $1 > last { print $1; exit }' "$t/shots/$shot.txt")
+      [[ -n $line ]] || return 1
+      last=$line
+    done
+  }
+
+  computer Europe/Berlin de
+  page closed:1100x800
+  trigger=$(point closed English)
+  page "list:1100x800:click=$trigger wait=500"
+  text=$(cat "$t/shots/list.txt" 2>/dev/null)
+  if below list English SUGGESTED Deutsch German "OTHER LANGUAGES" Français French 日本語 Português "Português (Brasil)" Español; then
+    ok "Display language lists the installed language, the suggested one, then the rest by English name"
+  else
+    bad "Display language's list: $text"
+  fi
+  is "...no QML warning" "$(qml_errors "$t/render-page.log")" ""
+  mkdir -p "$root/out/languages" && cp "$t/shots/list.png" "$root/out/languages/" 2>/dev/null
+
+  # Typing finds a language by either name; the headings don't match.
+  page "find:1100x800:click=$trigger wait=400 text=span wait=300"
+  text=$(sed 1d "$t/shots/find.txt" | awk -F '\t' '$2 > 400')
+  has "typing an English name finds the language" "$text" "Español"
+  lacks "...and no other" "$text" "Deutsch"
+  page "find-heading:1100x800:click=$trigger wait=400 text=other wait=300"
+  lacks "a heading isn't matched" "$(awk -F '\t' '$2 > 400' "$t/shots/find-heading.txt")" "Français"
+
+  # A cancelled password: the terminal closes (130) and English stays.
+  french=$(point list Français)
+  touch "$t/sudo-cancel"
+  : >"$t/log"
+  page "cancelled:1100x800:click=$trigger wait=500 move=$french click=$french wait=1500"
+  has "picking a language that isn't installed adds it in the terminal, to switch" "$(cat "$t/log")" "terminal karchy-language add fr --switch"
+  has "...a cancelled password prompt exits 130" "$(cat "$t/log")" "terminal exit 130"
+  is "...and the display language stays" "$(run karchy-language)" "en"
+  has "...on the page too" "$(cat "$t/shots/cancelled.txt")" "Display language"
+  rm -f "$t/sudo-cancel"
+
+  : >"$t/log"
+  page "picked:1100x800:click=$trigger wait=500 move=$french click=$french wait=2500" "picked-list:1100x800:click=$trigger wait=500"
+  has "with the password, the package is installed" "$(cat "$t/log")" "pacman --color auto -S --needed --noconfirm -- karchy-lang-fr"
+  has "...the terminal ends well" "$(cat "$t/log")" "terminal exit 0"
+  is "...and the new language is the display language" "$(run karchy-language)" "fr"
+  has "...which the page follows" "$(cat "$t/shots/picked.txt")" "Langue d'affichage"
+  if below picked-list Français English SUGGESTED Deutsch "OTHER LANGUAGES" 日本語; then
+    ok "...and lists first, as the one in use, before English"
+  else
+    bad "the list after the switch: $(cat "$t/shots/picked-list.txt")"
+  fi
+  is "...no QML warning" "$(qml_errors "$t/render-page.log")" ""
+  run karchy-language en >/dev/null 2>&1
+  run karchy-language remove fr >/dev/null 2>&1
+fi
+
+# The same from the command: a cancelled add that would switch changes nothing.
+touch "$t/sudo-cancel"
+run karchy-language add fr --switch >"$t/add.log" 2>&1
+is "add --switch: a cancelled password prompt exits 130" "$?" "130"
+is "...and keeps the language" "$(run karchy-language)" "en"
+rm -f "$t/sudo-cancel"
+unset KARCHY_HINT_ROOT
+printf '%s\n' "$registry" >"$K/default/i18n/locales.json"
+printf 'karchy\nkarchy-lang-fr\nkarchy-lang-xx\n' >"$t/syncdb"
+rm -f "$home/.config/karchy/keyboard-layouts" "$home/.config/karchy/region.conf"
 
 # Quick install lists the same languages, and installs and removes through
 # the same command.

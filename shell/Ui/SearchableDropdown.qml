@@ -19,7 +19,12 @@ import qs.Commons as Commons
 // the cursor) and `chosen` (the option that is the value); `popupWidth` makes
 // the popup wider than the trigger, kept inside the window; `popupRows` is
 // how many rows show before the list scrolls. An option's `group` puts a
-// heading over the first row of each run of options that share it.
+// heading over the first row of each run of options that share it;
+// `searchGroups: false` keeps those headings out of what typing matches,
+// for headings that sort the list instead of naming what a row is. An
+// option's `trailIcon` (a name of the icon map) draws a quiet icon at the
+// row's end and `trailText` says what it means, in its tooltip and to a
+// screen reader ("Not installed").
 //
 // Keyboard: Tab to focus the trigger, Enter/Space opens (search focused
 // immediately). The list opens at the present choice, with the cursor on
@@ -65,6 +70,7 @@ Item {
   // 0: as wide as the trigger.
   property real popupWidth: 0
   property int popupRows: 6
+  property bool searchGroups: true
   // What a screen reader calls the dropdown: its label, or a name given where
   // no label is shown.
   property string accessibleName: label
@@ -101,6 +107,12 @@ Item {
   function optionGroup(o) {
     return (o && typeof o === "object" && o.group) ? String(o.group) : ""
   }
+  function optionTrailIcon(o) {
+    return (o && typeof o === "object" && o.trailIcon) ? String(o.trailIcon) : ""
+  }
+  function optionTrailText(o) {
+    return (o && typeof o === "object" && o.trailText) ? String(o.trailText) : ""
+  }
   function currentLabel() {
     for (var i = 0; i < options.length; i++) {
       if (optionValue(options[i]) === value) return optionLabel(options[i])
@@ -111,7 +123,7 @@ Item {
   property var filtered: options
   // Every word of `query` in the option's label, description or group.
   function matches(option, words) {
-    var hay = (optionLabel(option) + " " + optionDescription(option) + " " + optionGroup(option)).toLowerCase()
+    var hay = (optionLabel(option) + " " + optionDescription(option) + (searchGroups ? " " + optionGroup(option) : "")).toLowerCase()
     for (var w = 0; w < words.length; w++)
       if (hay.indexOf(words[w]) === -1) return false
     return true
@@ -489,7 +501,8 @@ Item {
                   readonly property bool chosen: root.optionValue(optionItem.modelData) === root.value
                   Accessible.role: Accessible.ListItem
                   Accessible.name: root.optionLabel(optionItem.modelData)
-                  Accessible.description: root.optionDescription(optionItem.modelData)
+                  Accessible.description: [root.optionDescription(optionItem.modelData), root.optionTrailText(optionItem.modelData)]
+                    .filter(function(part) { return part !== "" }).join(", ")
                   Accessible.selectable: true
                   Accessible.selected: chosen
 
@@ -514,10 +527,10 @@ Item {
                     id: rowContent
                     visible: root.rowDelegate === null
                     anchors.left: parent.left
-                    anchors.right: parent.right
+                    anchors.right: trailIcon.visible ? trailIcon.left : parent.right
                     anchors.verticalCenter: parent.verticalCenter
                     anchors.leftMargin: Style.spacing.controlPaddingX
-                    anchors.rightMargin: Style.spacing.controlPaddingX
+                    anchors.rightMargin: trailIcon.visible ? Style.spacing.md : Style.spacing.controlPaddingX
                     spacing: Style.spacing.xxs
 
                     Text {
@@ -541,7 +554,28 @@ Item {
                     }
                   }
 
+                  Text {
+                    id: trailIcon
+                    textFormat: Text.PlainText
+                    visible: root.rowDelegate === null && text !== ""
+                    anchors.right: parent.right
+                    anchors.rightMargin: Style.spacing.controlPaddingX
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: root.optionTrailIcon(optionItem.modelData) !== "" ? Icons.glyph(root.optionTrailIcon(optionItem.modelData)) : ""
+                    color: Commons.Color.secondaryText(root.foreground, root.background)
+                    font.family: Icons.family
+                    font.pixelSize: Style.font.title
+
+                    PanelToolTip {
+                      visible: trailIcon.visible && text !== "" && rowMouse.containsMouse
+                        && rowMouse.mouseX >= trailIcon.x - Style.spacing.md
+                      text: root.optionTrailText(optionItem.modelData)
+                      fontFamily: root.fontFamily
+                    }
+                  }
+
                   MouseArea {
+                    id: rowMouse
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
