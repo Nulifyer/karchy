@@ -253,10 +253,30 @@ def is_text(literal, allowed):
     # A key or a combination of keys ("Super", "Ctrl+V"): key names stay.
     if KEYS.fullmatch(literal):
         return False
-    # A date or time pattern of Qt's letters ("ddd d MMM", "HH:mm").
-    if re.fullmatch(r"[dMyhHmsapAPtz ,.:/'-]+", literal):
+    # A date or time pattern of Qt's letters ("ddd d MMM", "HH:mm"): each run
+    # one of Qt's tokens, and more than one only with a separator between, so
+    # a word made of those letters ("Apps", "Ham") is still text.
+    if is_date_pattern(literal):
         return False
     return True
+
+
+DATE_TOKEN = re.compile(r"AP|ap|d{1,4}|M{1,4}|yyyy|yy|h{1,2}|H{1,2}|m{1,2}|s{1,2}|z{1,3}|[aAt]|'[^']*'|[ ,.:/-]+")
+DATE_SEPARATOR = re.compile(r"[ ,.:/-]+|'[^']*'")
+
+
+def is_date_pattern(literal):
+    tokens, i = [], 0
+    while i < len(literal):
+        m = DATE_TOKEN.match(literal, i)
+        if not m:
+            return False
+        tokens.append(m.group())
+        i = m.end()
+    if all(DATE_SEPARATOR.fullmatch(t) for t in tokens):
+        return False
+    # Runs side by side with nothing between ("Ham": H, a, m) make a word.
+    return all(DATE_SEPARATOR.fullmatch(a) or DATE_SEPARATOR.fullmatch(b) for a, b in zip(tokens, tokens[1:]))
 
 
 def shell_files(root):

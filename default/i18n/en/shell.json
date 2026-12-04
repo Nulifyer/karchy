@@ -607,6 +607,7 @@
   "network.wifiOffHardwareSwitch": "With the hardware switch",
   "network.wrongPassword": "Wrong password",
   "notifications.after": "· %1",
+  "notifications.apps": "Apps",
   "notifications.appSettings": "Notification settings for %1",
   "notifications.back": "Notifications",
   "notifications.clearAll": "Clear all",
@@ -806,6 +807,7 @@
     "other": "%1 days"
   },
   "common.save": "Save",
+  "common.add": "Add",
   "common.filterPlaceholder": "Filter  (Ctrl+F)",
   "common.listAnd": "%1 and %2",
   "common.listComma": ", ",
@@ -1280,6 +1282,7 @@
   "keybindings.group.other": "Other",
   "sound.notPluggedIn": "%1 (not plugged in)",
   "sound.changeFailed": "Couldn't change the sound setting.",
+  "sound.apps": "Apps",
   "sound.testFailed": "Couldn't play the test sound.",
   "sound.title": "Sound",
   "sound.explanation": "The sound panel on the bar changes the same devices and levels. A profile is what a sound card does as a whole: a headset's high-quality playback or its call mode with the microphone, analog or HDMI. What you choose is remembered for each device.",

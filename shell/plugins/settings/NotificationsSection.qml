@@ -184,7 +184,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Apps"
+    title: Commons.I18n.t("notifications.apps")
     contentSpacing: Style.spacing.xxl
 
     TextField {

@@ -57,6 +57,10 @@ sed -i '0,/^}$/{/^}$/d}' "$t/r/shell/plugins/demo/Page.qml"
 fails "a QML text written in English" 'literal (qml): "Hello there"'
 
 fresh
+sed -i 's|I18n.t("demo.title")|"Apps"|' "$t/r/shell/plugins/demo/Page.qml"
+fails "a word made only of date-pattern letters" 'literal (qml): "Apps"'
+
+fresh
 sed -i 's|I18n.t("demo.title")|root.busy ? "Working…" : I18n.t("demo.title")|' "$t/r/shell/plugins/demo/Page.qml"
 fails "...either arm of a ternary" '"Working…"'
 

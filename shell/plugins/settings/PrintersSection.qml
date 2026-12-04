@@ -200,7 +200,7 @@ ColumnLayout {
         Button {
           focusable: true
           bordered: true
-          text: "Add"
+          text: Commons.I18n.t("common.add")
           accessibleName: Commons.I18n.t("printers.addNamed").arg(modelData.description || modelData.uri)
           enabled: !act.running
           busy: root.actKind === "add" && root.actName === modelData.uri
@@ -248,7 +248,7 @@ ColumnLayout {
           id: addAddress
           focusable: true
           bordered: true
-          text: "Add"
+          text: Commons.I18n.t("common.add")
           accessibleName: Commons.I18n.t("printers.addByAddress")
           enabled: addressField.text.trim() !== "" && !act.running
           busy: root.actKind === "address"

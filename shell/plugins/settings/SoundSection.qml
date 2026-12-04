@@ -402,7 +402,7 @@ ColumnLayout {
 
   Section {
     visible: AudioControl.streamRows.length > 0
-    title: "Apps"
+    title: Commons.I18n.t("sound.apps")
 
     Repeater {
       model: AudioControl.streamRows
