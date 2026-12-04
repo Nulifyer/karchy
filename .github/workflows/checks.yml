@@ -153,6 +153,8 @@ jobs:
         run: tests/network-join.sh
       - name: Commands read other programs the same in a German session (D-343)
         run: tests/locale-parsing.sh
+      - name: Commands' refusals read from the catalog, in its English
+        run: tests/cli-messages.sh
       - name: Who can use kept shares and data disks (D-203)
         run: tests/kept-storage.sh
       - name: Workspace layout in Settings applies to every workspace (D-159)

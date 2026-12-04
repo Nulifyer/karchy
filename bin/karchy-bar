@@ -7,6 +7,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 source karchy-shell-config
 
 usage() {
@@ -68,11 +74,11 @@ USAGE
 
 validate_section() {
   [[ $1 =~ ^(left|centerBegin|center|centerEnd|tray|right)$ ]] ||
-    fail "section must be left, centerBegin, center, centerEnd, tray, or right"
+    fail "$(karchy-i18n bar.sectionMustLeftCenterbegin)"
 }
 
 validate_index() {
-  [[ $1 =~ ^[0-9]+$ ]] || fail "index must be a non-negative integer"
+  [[ $1 =~ ^[0-9]+$ ]] || fail "$(karchy-i18n bar.indexMustNonNegative)"
 }
 
 # --------------------------------------------------------------------- placement
@@ -99,12 +105,12 @@ parse_placement() {
         ;;
       --before)
         PLACEMENT_BEFORE="${2:-}"
-        [[ -n $PLACEMENT_BEFORE ]] || fail "--before requires a widget id"
+        [[ -n $PLACEMENT_BEFORE ]] || fail "$(karchy-i18n bar.beforeRequiresWidgetId)"
         shift 2
         ;;
       --after)
         PLACEMENT_AFTER="${2:-}"
-        [[ -n $PLACEMENT_AFTER ]] || fail "--after requires a widget id"
+        [[ -n $PLACEMENT_AFTER ]] || fail "$(karchy-i18n bar.afterRequiresWidgetId)"
         shift 2
         ;;
       --from-section)
@@ -122,12 +128,12 @@ parse_placement() {
         exit 0
         ;;
       *)
-        fail "unknown option: $1"
+        fail "$(karchy-i18n bar.unknownOption "$1")"
         ;;
     esac
   done
 
-  [[ -z $PLACEMENT_BEFORE || -z $PLACEMENT_AFTER ]] || fail "use only one of --before or --after"
+  [[ -z $PLACEMENT_BEFORE || -z $PLACEMENT_AFTER ]] || fail "$(karchy-i18n bar.useOnlyOneBefore)"
 }
 
 placement_json() {
@@ -151,7 +157,7 @@ placement_json() {
 # -------------------------------------------------------------------- commands
 
 cmd_defaults() {
-  (( $# == 0 )) || fail "defaults does not take arguments"
+  (( $# == 0 )) || fail "$(karchy-i18n bar.defaultsDoesNotTake)"
 
   # Omarchy added its Dropbox and Tailscale widgets here when installed;
   # karchy has neither, so there are no optional widgets to place.
@@ -176,8 +182,8 @@ cmd_defaults() {
   " \
     --slurpfile defaults "$DEFAULTS_FILE" \
     --argjson widgets "$optional_widgets"
-  sync_glass || fail "could not change the blur behind the bar"
-  echo "Restored the default Karchy bar"
+  sync_glass || fail "$(karchy-i18n bar.couldNotChangeBlur)"
+  say bar.restoredDefaultKarchyBar
 }
 
 cmd_position() {
@@ -187,10 +193,10 @@ cmd_position() {
   fi
 
   local position="$1"
-  (( $# == 1 )) || fail "position takes a single value"
-  [[ $position =~ ^(top|bottom|left|right)$ ]] || fail "position must be top, bottom, left, or right"
+  (( $# == 1 )) || fail "$(karchy-i18n bar.positionTakesSingleValue)"
+  [[ $position =~ ^(top|bottom|left|right)$ ]] || fail "$(karchy-i18n bar.positionMustTopBottom)"
   commit "$NORMALIZE | .bar.position = \$position" --arg position "$position"
-  echo "Bar position set to $position"
+  say bar.barPositionSet "$position"
 }
 
 # The bar background is opaque, glassy, or none. A shell.json from before it
@@ -207,8 +213,8 @@ cmd_background() {
   fi
 
   local background="$1"
-  (( $# == 1 )) || fail "background takes a single value"
-  [[ $background =~ ^(opaque|glassy|none|cycle)$ ]] || fail "background must be opaque, glassy, none, or cycle"
+  (( $# == 1 )) || fail "$(karchy-i18n bar.backgroundTakesSingleValue)"
+  [[ $background =~ ^(opaque|glassy|none|cycle)$ ]] || fail "$(karchy-i18n bar.backgroundMustOpaqueGlassy)"
 
   if [[ $background == "cycle" ]]; then
     # Each step changes the bar by one degree: clear, then glassy, then opaque.
@@ -224,9 +230,9 @@ cmd_background() {
   commit "$NORMALIZE | .bar.background = \$background | del(.bar.transparent)" --arg background "$background"
   if ! sync_glass; then
     commit "$NORMALIZE | .bar.background = \$background | del(.bar.transparent)" --arg background "$previous"
-    fail "could not change the blur behind the bar"
+    fail "$(karchy-i18n bar.couldNotChangeBlur)"
   fi
-  echo "Bar background set to $background"
+  say bar.barBackgroundSet "$background"
 }
 
 # The bar style is auto, floating or docked; a shell.json without one is auto.
@@ -241,8 +247,8 @@ cmd_style() {
   fi
 
   local style="$1"
-  (( $# == 1 )) || fail "style takes a single value"
-  [[ $style =~ ^(auto|floating|docked|cycle)$ ]] || fail "style must be auto, floating, docked, or cycle"
+  (( $# == 1 )) || fail "$(karchy-i18n bar.styleTakesSingleValue)"
+  [[ $style =~ ^(auto|floating|docked|cycle)$ ]] || fail "$(karchy-i18n bar.styleMustAutoFloating)"
 
   if [[ $style == "cycle" ]]; then
     case $(current_style) in
@@ -253,7 +259,7 @@ cmd_style() {
   fi
 
   commit "$NORMALIZE | .bar.style = \$style" --arg style "$style"
-  echo "Bar style set to $style"
+  say bar.barStyleSet "$style"
 }
 
 # The bar size is small or large; a shell.json without one is small.
@@ -268,19 +274,19 @@ cmd_size() {
   fi
 
   local size="$1"
-  (( $# == 1 )) || fail "size takes a single value"
-  [[ $size =~ ^(small|large)$ ]] || fail "size must be small or large"
+  (( $# == 1 )) || fail "$(karchy-i18n bar.sizeTakesSingleValue)"
+  [[ $size =~ ^(small|large)$ ]] || fail "$(karchy-i18n bar.sizeMustSmallLarge)"
   commit "$NORMALIZE | .bar.size = \$size" --arg size "$size"
-  echo "Bar size set to $size"
+  say bar.barSizeSet "$size"
 }
 
 # The older on/off form of the background, kept for scripts and dotfiles:
 # transparent is none, and not transparent is opaque.
 cmd_transparent() {
   local transparent="${1:-}"
-  [[ -n $transparent ]] || fail "transparent is required"
-  (( $# == 1 )) || fail "transparent takes a single value"
-  [[ $transparent =~ ^(true|false|toggle)$ ]] || fail "transparent must be true, false, or toggle"
+  [[ -n $transparent ]] || fail "$(karchy-i18n bar.transparentRequired)"
+  (( $# == 1 )) || fail "$(karchy-i18n bar.transparentTakesSingleValue)"
+  [[ $transparent =~ ^(true|false|toggle)$ ]] || fail "$(karchy-i18n bar.transparentMustTrueFalse)"
   if [[ $transparent == "toggle" ]]; then
     [[ $(current_background) == "none" ]] && transparent="false" || transparent="true"
   fi
@@ -332,7 +338,7 @@ ask_to_put() {
       # is left where it is. Each miss costs the whole window, so only a few.
       SHELL_ANSWERED=1
       if (( timeouts == 0 )); then
-        echo "karchy-shell is not responding; asking again" >&2
+        say bar.karchyShellNotResponding >&2
       fi
       if (( ++timeouts >= ${KARCHY_SHELL_TIMEOUT_ATTEMPTS:-5} )); then
         break
@@ -345,18 +351,18 @@ ask_to_put() {
       # A shell being spawned has no socket yet, and nothing says a launch is
       # under way, so give one a few seconds to turn up.
       if (( ++absent >= ${KARCHY_SHELL_ABSENT_ATTEMPTS:-30} )); then
-        echo "karchy-shell is not running; $id was not put on the bar" >&2
+        say bar.karchyShellNotRunning "$id" >&2
         return 1
       fi
     else
-      fail "could not put $id on the bar: $PUT_RESULT"
+      fail "$(karchy-i18n bar.couldNotPutBar "$id" "$PUT_RESULT")"
     fi
     sleep 0.1
   done
   # Never a definitive answer. Carried on like an absent shell — the update
   # finishes and the migration marks done — rather than wedging every
   # subsequent update on a shell that keeps timing out.
-  echo "karchy-shell did not become ready; $id was not put on the bar" >&2
+  say bar.karchyShellDidNot "$id" >&2
   return 1
 }
 
@@ -364,7 +370,7 @@ ask_to_put() {
 # a widget therefore asks the shell rather than editing the file behind it.
 cmd_put() {
   local id="${1:-}"
-  [[ -n $id ]] || fail "put requires a widget id"
+  [[ -n $id ]] || fail "$(karchy-i18n bar.putRequiresWidgetId)"
   shift
 
   local positional_section=""
@@ -376,10 +382,10 @@ cmd_put() {
 
   parse_placement "$@"
   [[ -z $positional_section || -z $PLACEMENT_SECTION ]] ||
-    fail "specify a section positionally or with --section, not both"
+    fail "$(karchy-i18n bar.specifySectionPositionallySection)"
   [[ -z $positional_section ]] || PLACEMENT_SECTION="$positional_section"
   [[ -z $PLACEMENT_FROM_SECTION && -z $PLACEMENT_FROM_INDEX ]] ||
-    fail "put does not accept --from-section or --from-index"
+    fail "$(karchy-i18n bar.putDoesNotAccept)"
 
   local placement
   placement=$(placement_json)
@@ -393,16 +399,16 @@ cmd_put() {
     ask_to_put "$id" "$(placement_json)" || return 0
   fi
 
-  [[ $PUT_RESULT != "unknown" ]] || fail "$id is not a known widget; run 'karchy plugin list'"
+  [[ $PUT_RESULT != "unknown" ]] || fail "$(karchy-i18n bar.notKnownWidgetRun "$id")"
   [[ $PUT_RESULT == "ok" ]] || fail "$PUT_RESULT"
   # Says nothing about whether it had to be placed: a widget already on the bar
   # is left where it is, and both outcomes are the same answer to the caller.
-  echo "$id is on the bar"
+  say bar.bar "$id"
 }
 
 cmd_move() {
   local id="${1:-}"
-  [[ -n $id ]] || fail "move requires a widget id"
+  [[ -n $id ]] || fail "$(karchy-i18n bar.moveRequiresWidgetId)"
   shift
 
   local positional_section=""
@@ -414,28 +420,28 @@ cmd_move() {
 
   parse_placement "$@"
   [[ -z $positional_section || -z $PLACEMENT_SECTION ]] ||
-    fail "specify a section positionally or with --section, not both"
+    fail "$(karchy-i18n bar.specifySectionPositionallySection)"
   [[ -z $positional_section || -z $PLACEMENT_INDEX ]] ||
-    fail "specify a section positionally or use --index, not both"
+    fail "$(karchy-i18n bar.specifySectionPositionallyUse)"
   [[ -z $positional_section || -z $PLACEMENT_BEFORE ]] ||
-    fail "specify a section positionally or use --before, not both"
+    fail "$(karchy-i18n bar.specifySectionPositionallyUse2)"
   [[ -z $positional_section || -z $PLACEMENT_AFTER ]] ||
-    fail "specify a section positionally or use --after, not both"
+    fail "$(karchy-i18n bar.specifySectionPositionallyUse3)"
   [[ -z $positional_section ]] || PLACEMENT_SECTION="$positional_section"
 
   local result
   result=$(karchy-shell shell moveBarWidget "$id" "$(placement_json)")
   [[ $result == "ok" ]] || fail "$result"
-  echo "Moved $id"
+  say bar.moved "$id"
 }
 
 cmd_set() {
   local id="${1:-}"
   local key="${2:-}"
   local value="${3:-}"
-  [[ -n $id ]] || fail "set requires a widget id"
-  [[ -n $key ]] || fail "set requires a setting key"
-  (( $# >= 3 )) || fail "set requires a value"
+  [[ -n $id ]] || fail "$(karchy-i18n bar.setRequiresWidgetId)"
+  [[ -n $key ]] || fail "$(karchy-i18n bar.setRequiresSettingKey)"
+  (( $# >= 3 )) || fail "$(karchy-i18n bar.setRequiresValue)"
   shift 3
 
   local value_is_json="false"
@@ -445,12 +451,12 @@ cmd_set() {
   fi
   parse_placement "$@"
   [[ -z $PLACEMENT_BEFORE && -z $PLACEMENT_AFTER ]] ||
-    fail "set does not accept --before or --after"
+    fail "$(karchy-i18n bar.setDoesNotAccept)"
 
   local value_json
   if [[ $value_is_json == "true" ]]; then
     value_json=$(jq -cn --argjson value "$value" '$value') ||
-      fail "invalid JSON value: $value"
+      fail "$(karchy-i18n bar.invalidJsonValue "$value")"
   else
     value_json=$(jq -cn --arg value "$value" '$value')
   fi
@@ -458,7 +464,7 @@ cmd_set() {
   local result
   result=$(karchy-shell shell setBarWidget "$id" "$key" "$value_json" "$(placement_json)")
   [[ $result == "ok" ]] || fail "$result"
-  echo "Set $key on $id"
+  say bar.set "$key" "$id"
 }
 
 # Prints the option from the first instance of the widget on the bar, raw for a
@@ -466,9 +472,9 @@ cmd_set() {
 cmd_get() {
   local id="${1:-}"
   local key="${2:-}"
-  [[ -n $id ]] || fail "get requires a widget id"
-  [[ -n $key ]] || fail "get requires a setting key"
-  (( $# == 2 )) || fail "get takes a widget id and a setting key"
+  [[ -n $id ]] || fail "$(karchy-i18n bar.getRequiresWidgetId)"
+  [[ -n $key ]] || fail "$(karchy-i18n bar.getRequiresSettingKey)"
+  (( $# == 2 )) || fail "$(karchy-i18n bar.getTakesWidgetId)"
 
   effective_config 2>/dev/null | jq -e -r --arg id "$id" --arg key "$key" '
     first(.bar.layout[]?[]? | select(.id == $id) | .[$key] | select(. != null))
@@ -503,7 +509,7 @@ case "$command" in
   # Internal: the shell runs this when it loads a bar background, so one set
   # by editing shell.json gets its blur too.
   sync-glass)
-    sync_glass || fail "could not change the blur behind the bar"
+    sync_glass || fail "$(karchy-i18n bar.couldNotChangeBlur)"
     ;;
   put)
     cmd_put "$@"
@@ -521,6 +527,6 @@ case "$command" in
     usage
     ;;
   *)
-    fail "unknown command: $command"
+    fail "$(karchy-i18n bar.unknownCommand "$command")"
     ;;
 esac

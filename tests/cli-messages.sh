@@ -1,0 +1,30 @@
+#!/bin/bash
+# What karchy's commands say when they refuse something, before they change
+# anything, in English from en/cli.json (karchy-i18n). Each case stops at
+# its first check: nothing here writes outside a temporary folder or talks
+# to the running shell.
+# Usage: tests/cli-messages.sh [repo root]
+set -uo pipefail
+root=$(realpath "${1:-.}")
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+pass=0 failures=0
+check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: $1: got [$2] want [$3]"; fi; }
+mkdir -p "$tmp/bin" "$tmp/home"
+# The running shell is left alone.
+printf '#!/bin/bash\nexit 1\n' >"$tmp/bin/karchy-shell"
+chmod +x "$tmp/bin/karchy-shell"
+export KARCHY_PATH=$root HOME=$tmp/home XDG_CONFIG_HOME=$tmp/home/.config XDG_STATE_HOME=$tmp/home/.local/state
+export PATH=$tmp/bin:$root/bin:$PATH
+said() { "$@" 2>&1; echo "exit $?"; }
+
+# karchy bar
+check "bar: a position it doesn't have" "$(said karchy-bar position middle)" "karchy-bar: position must be top, bottom, left, or right
+exit 1"
+check "bar: two sizes" "$(said karchy-bar size small large)" "karchy-bar: size takes a single value
+exit 1"
+check "bar: an option it doesn't have" "$(said karchy-bar put karchy.clock --nowhere)" "karchy-bar: unknown option: --nowhere
+exit 1"
+
+echo "cli-messages: $pass passed, $failures failed"
+((failures == 0))
