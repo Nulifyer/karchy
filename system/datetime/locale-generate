@@ -62,8 +62,12 @@ compiled() { [[ $(LC_ALL=$name locale charmap 2>/dev/null) == UTF-8 ]]; }
 # The twin with English names (an English format has none), as
 # locale-english-names builds it.
 base=${name%%[.@]*}
-twin_ready() { [[ $base == en_* || -f /usr/lib/locale/$base.utf8@english/LC_TIME ]]; }
-english_names() { twin_ready || "$ENGLISH_NAMES" "$name" >/dev/null || fail "$name's English names couldn't be built"; }
+variant=""
+[[ $name == *@* ]] && variant="-${name#*@}"
+twin_ready() { [[ $base == en_* || -f /usr/lib/locale/$base.utf8@english$variant/LC_TIME ]]; }
+# The format is there; only its twin failed: 3, so the caller keeps the
+# format and doesn't ask again.
+english_names() { twin_ready || "$ENGLISH_NAMES" "$name" >/dev/null || fail "$name's English names couldn't be built" 3; }
 
 # Compiled already (by an earlier call, or by hand).
 if compiled; then

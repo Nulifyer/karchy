@@ -44,9 +44,13 @@ name=${LC_ALL:-${LC_NUMERIC:-${LANG:-C}}}
 there() { [[ $1 == C* || $1 == POSIX ]] || grep -qxF -- "$1" /run/t/compiled 2>/dev/null; }
 case ${1:-} in
   '') time=${LC_TIME:-}
-      if [[ $time == *@english && ! -f /usr/lib/locale/${time%%.*}.utf8@english/LC_TIME ]]; then
+      if [[ $time == *@english* && ! -f /usr/lib/locale/${time%%.*}.utf8@${time#*@}/LC_TIME ]]; then
         echo "locale: Cannot set LC_TIME to default locale" >&2
-      fi ;;
+      fi
+      # Any other variable naming a locale that isn't there is warned of too.
+      for var in LC_CTYPE LC_NUMERIC LC_MONETARY LC_MEASUREMENT LC_PAPER; do
+        [[ -z ${!var:-} ]] || there "${!var}" || echo "locale: Cannot set $var to default locale" >&2
+      done ;;
   charmap) if there "$name"; then echo UTF-8; else echo "locale: Cannot set LC_ALL to default locale" >&2; echo ANSI_X3.4-1968; fi ;;
   decimal_point) if there "$name" && [[ $name == de_* || $name == fr_* ]]; then echo ,; else echo .; fi ;;
 esac
@@ -175,6 +179,29 @@ datetime format '../../etc/passwd' && bad "a path"
 datetime format 'de_DE.UTF-8 UTF-8' && bad "a line of SUPPORTED"
 is "...and keep the format" "$(keys)" "format=de_DE.UTF-8 "
 
+# ---- a format whose twin can't be built: kept, dates in the format itself,
+# and not asked for again until glibc changes
+cp /usr/lib/karchy/locale-english-names $t/english-names
+printf '#!/bin/bash\nexit 1\n' >/usr/lib/karchy/locale-english-names
+clear_log
+datetime format it_IT.UTF-8 >/dev/null
+is "a twin that fails: the format is still saved" "$(keys)" "format=it_IT.UTF-8 "
+is "...after one try" "$(log)" "pkexec /usr/lib/karchy/locale-generate it_IT.UTF-8;locale-gen;"
+datetime format de_DE.UTF-8 >/dev/null
+clear_log
+datetime format it_IT.UTF-8 >/dev/null
+is "...picked again, nothing is asked" "$(log)" ""
+is "...and it is the format" "$(keys)" "format=it_IT.UTF-8 "
+cp $t/english-names /usr/lib/karchy/locale-english-names
+datetime format de_DE.UTF-8 >/dev/null
+
+# ---- the twin seen through a session with another variable naming a locale
+# that isn't there
+datetime format en_GB.UTF-8 >/dev/null
+clear_log
+(HYPRLAND_INSTANCE_SIGNATURE=x LC_CTYPE=xx_XX.UTF-8 datetime format de_DE.UTF-8 >/dev/null) 2>/dev/null
+is "the session's dates take the twin whatever else is set" "$(log | grep -o 'hl.env("LC_TIME", "[^"]*"')" 'hl.env("LC_TIME", "de_DE.UTF-8@english"'
+
 # ---- the session: apps opened from now on, through Hyprland
 clear_log
 HYPRLAND_INSTANCE_SIGNATURE=x datetime format en_GB.UTF-8 >/dev/null
@@ -198,7 +225,10 @@ $helper fr_FR.UTF-8
 is "one already there: nothing" "$(log)" ""
 is "...and no second line" "$(grep -c '^fr_FR.UTF-8 UTF-8$' /etc/locale.gen)" "1"
 $helper sr_RS@latin && is "a modifier" "$(grep -c '^sr_RS@latin UTF-8$' /etc/locale.gen)" "1" || bad "a modifier: $?"
-is "...whose twin drops its modifier" "$(cat /usr/lib/locale/sr_RS.utf8@english/karchy-source)" "sr_RS@latin"
+is "...whose twin keeps its modifier" "$(cat /usr/lib/locale/sr_RS.utf8@english-latin/karchy-source)" "sr_RS@latin"
+$helper sr_RS >/dev/null
+is "...apart from the Cyrillic format's" "$(cat /usr/lib/locale/sr_RS.utf8@english/karchy-source) $(cat /usr/lib/locale/sr_RS.utf8@english-latin/karchy-source)" "sr_RS sr_RS@latin"
+is "...which writes its own dates" "$(LOCPATH=/usr/lib/locale LANG=C LC_TIME=sr_RS.UTF-8@english-latin date -d 2026-12-03 '+%A %B')" "Thursday December"
 $helper en_GB.UTF-8 >/dev/null
 is "an English format has no twin" "$([[ -e /usr/lib/locale/en_GB.utf8@english ]] && echo twin)" ""
 rm -rf /usr/lib/locale/fr_FR.utf8@english
@@ -209,9 +239,15 @@ LC_TIME"
 : >/usr/lib/locale/fr_FR.utf8@english/LC_TIME
 /usr/lib/karchy/locale-english-names --refresh
 is "refresh (after a glibc update): every twin built again" "$(LOCPATH=/usr/lib/locale LANG=C LC_TIME=fr_FR.UTF-8@english date -d 2026-12-03 '+%x %B')" "03/12/2026 December"
-echo "xx_YY.UTF-8" >/usr/lib/locale/fr_FR.utf8@english/karchy-source
+mkdir /usr/lib/locale/xx_YY.utf8@english && echo "xx_YY.UTF-8" >/usr/lib/locale/xx_YY.utf8@english/karchy-source
 /usr/lib/karchy/locale-english-names --refresh
-is "...and one whose format glibc no longer has goes" "$([[ -e /usr/lib/locale/fr_FR.utf8@english ]] && echo there)" ""
+is "...and one whose format glibc no longer has goes" "$([[ -e /usr/lib/locale/xx_YY.utf8@english ]] && echo there)" ""
+# A twin an earlier build shared between sr_RS and sr_RS@latin: the Cyrillic
+# format's again, and the Latin one gets its own.
+rm -rf /usr/lib/locale/sr_RS.utf8@english-latin
+echo sr_RS@latin >/usr/lib/locale/sr_RS.utf8@english/karchy-source
+/usr/lib/karchy/locale-english-names --refresh
+is "...and a shared twin is split" "$(cat /usr/lib/locale/sr_RS.utf8@english/karchy-source) $(cat /usr/lib/locale/sr_RS.utf8@english-latin/karchy-source)" "sr_RS sr_RS@latin"
 for arg in xx_YY '../etc' 'de_DE.UTF-8 UTF-8' '' '--help'; do
   /usr/lib/karchy/locale-english-names "$arg" 2>/dev/null; code=$?
   is "locale-english-names refuses [$arg]" "$code" "64"
@@ -228,14 +264,16 @@ rm -rf /usr/lib/locale/*@english
 printf 'de_AT.UTF-8 UTF-8\n' >>/etc/locale.gen
 bash -euo pipefail "$(ls "$KARCHY_PATH"/migrations/machine/*-locale-english-names.sh)"
 is "machine migration: a twin for each format that is on, none for English" "$(ls /usr/lib/locale | grep '@english' | tr '\n' ' ')" \
-  "de_AT.utf8@english de_DE.utf8@english fr_FR.utf8@english sr_RS.utf8@english "
+  "de_AT.utf8@english de_DE.utf8@english fr_FR.utf8@english it_IT.utf8@english sr_RS.utf8@english sr_RS.utf8@english-latin "
 sed -i '/^de_AT.UTF-8 UTF-8$/d' /etc/locale.gen
 
 # ---- the session's environment at sign-in
-region_env() { env -i HOME=$HOME XDG_CONFIG_HOME=$XDG_CONFIG_HOME PATH=/usr/bin sh -c '. /usr/lib/karchy/region-env.sh; echo "${LC_TIME:-none} ${LC_NUMERIC:-none} ${LC_MONETARY:-none} ${LC_MEASUREMENT:-none} ${LC_PAPER:-none} ${karchy_region:-clean}"' 2>/dev/null; }
+region_env() { region_env_with; }
+region_env_with() { env -i HOME=$HOME XDG_CONFIG_HOME=$XDG_CONFIG_HOME PATH=/usr/bin "$@" sh -c '. /usr/lib/karchy/region-env.sh; echo "${LC_TIME:-none} ${LC_NUMERIC:-none} ${LC_MONETARY:-none} ${LC_MEASUREMENT:-none} ${LC_PAPER:-none} ${karchy_region:-clean}"' 2>/dev/null; }
 is "no format: nothing set" "$(region_env)" "none none none none none clean"
 datetime format de_DE.UTF-8 >/dev/null
 is "a format: the five, dates with English names" "$(region_env)" "de_DE.UTF-8@english de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 clean"
+is "...also with another variable naming a locale that isn't there" "$(region_env_with LC_CTYPE=xx_XX.UTF-8)" "de_DE.UTF-8@english de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 clean"
 mv /usr/lib/locale/de_DE.utf8@english /run/t/twin
 is "...without its twin, dates in the format itself" "$(region_env)" "de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 clean"
 mv /run/t/twin /usr/lib/locale/de_DE.utf8@english

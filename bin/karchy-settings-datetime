@@ -99,6 +99,9 @@ REGION_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/karchy/region.conf
 SUPPORTED=/usr/share/i18n/SUPPORTED
 LOCALES=/usr/share/i18n/locales
 LOCALE_GENERATE=/usr/lib/karchy/locale-generate
+# Formats whose twin with English names couldn't be built, each with the glibc
+# it was tried with: not asked for again until glibc changes.
+TWIN_FAILED=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/english-names-failed
 DAYS="sunday monday tuesday wednesday thursday friday saturday"
 # What a regional format sets, as GNOME sets them: LANG and LC_MESSAGES (the
 # language) and LC_CTYPE, LC_COLLATE stay the language's.
@@ -142,15 +145,25 @@ compiled() { [[ $(LC_ALL=$1 locale charmap 2>/dev/null) == UTF-8 ]]; }
 # Dates and times are the format's with English month and day names (D-287):
 # its twin, which the root helper builds beside it, where that works; the
 # format itself otherwise, as region-env.sh decides at sign-in.
+# A format with a modifier keeps it after the twin's: sr_RS@latin's is
+# sr_RS.UTF-8@english-latin. The twin is asked of `locale` with nothing else
+# set, so another variable naming a locale this computer lacks doesn't hide it.
 time_locale() {
   local twin="${1%%[.@]*}.UTF-8@english"
-  if [[ $1 != en_* && -z $(LC_ALL='' LC_TIME=$twin locale 2>&1 >/dev/null) ]]; then
+  [[ $1 == *@* ]] && twin+="-${1#*@}"
+  if [[ $1 != en_* && -z $(env -i PATH=/usr/bin:/bin LC_TIME="$twin" locale 2>&1 >/dev/null) ]]; then
     echo "$twin"
   else
     echo "$1"
   fi
 }
 english_names_ready() { [[ $1 == en_* || $(time_locale "$1") != "$1" ]]; }
+
+glibc_version() { getconf GNU_LIBC_VERSION 2>/dev/null || echo unknown; }
+twin_failed() { grep -qxF -- "$1"$'\t'"$(glibc_version)" "$TWIN_FAILED" 2>/dev/null; }
+remember_twin_failed() {
+  mkdir -p "${TWIN_FAILED%/*}" && printf '%s\t%s\n' "$1" "$(glibc_version)" >>"$TWIN_FAILED" 2>/dev/null || true
+}
 
 # A name glibc supports in UTF-8, as SUPPORTED writes it ("en_GB" is
 # en_GB.UTF-8); nothing for anything else.
@@ -377,16 +390,21 @@ for name in sys.stdin.read().split():
     fi
     language=$(language_format)
     [[ $name == "$language" ]] && name=""
-    if [[ -n $name ]] && { ! compiled "$name" || ! english_names_ready "$name"; }; then
+    # Root compiles a format the computer lacks and builds its twin. A twin
+    # that can't be built leaves dates in the format itself: the format is
+    # kept, and the twin isn't tried again (nor a password asked) until glibc
+    # changes.
+    if [[ -n $name ]] && { ! compiled "$name" || { ! english_names_ready "$name" && ! twin_failed "$name"; }; }; then
       [[ -x $LOCALE_GENERATE ]] || fail "$LOCALE_GENERATE is missing; update karchy-settings"
       code=0
       pkexec "$LOCALE_GENERATE" "$name" >/dev/null || code=$?
       case $code in
         0) ;;
         126 | 127) fail "Canceled." ;;
-        *) fail "Couldn't add $name to this computer." ;;
+        *) compiled "$name" || fail "Couldn't add $name to this computer." ;;
       esac
       compiled "$name" || fail "Couldn't add $name to this computer."
+      english_names_ready "$name" || remember_twin_failed "$name"
     fi
     # A new format brings its own first day, as in Windows.
     if [[ $name != "$(region_get format)" ]]; then

@@ -6,7 +6,9 @@
 [[ -x /usr/lib/karchy/locale-english-names && -r /etc/locale.gen ]] || exit 0
 while read -r name charset _; do
   [[ $charset == UTF-8 && $name != en_* && $name != C.* ]] || continue
-  [[ -f /usr/lib/locale/${name%%[.@]*}.utf8@english/LC_TIME ]] && continue
+  variant=""
+  [[ $name == *@* ]] && variant="-${name#*@}"
+  [[ -f /usr/lib/locale/${name%%[.@]*}.utf8@english$variant/LC_TIME ]] && continue
   /usr/lib/karchy/locale-english-names "$name" || echo "Couldn't build $name with English names" >&2
 done < <(grep -E '^[a-z]' /etc/locale.gen)
 exit 0

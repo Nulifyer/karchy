@@ -6,7 +6,7 @@
 # now. A format this computer hasn't compiled is left out rather than leaving
 # glibc to fall back to C. Dates and times (LC_TIME) are the format's with
 # English month and day names (karchy's language, D-49): its twin
-# "<ll_TT>.UTF-8@english", which /usr/lib/karchy/locale-english-names builds
+# "<ll_TT>.UTF-8@english" ("…@english-latin" for sr_RS@latin), which /usr/lib/karchy/locale-english-names builds
 # when the format is added; where the twin doesn't work, the format itself
 # (glibc doesn't fall back from a missing one, and a program would take C for
 # everything). KARCHY_REGION remembers what was set here, so going back to the
@@ -25,8 +25,14 @@ if [ -n "$karchy_region" ]; then
   case $karchy_region in
     en_*) ;;
     *)
-      karchy_names="${karchy_region%%[.@]*}.UTF-8@english"
-      if [ -z "$(LC_ALL='' LC_TIME="$karchy_names" locale 2>&1 >/dev/null)" ]; then
+      # sr_RS@latin's twin is sr_RS.UTF-8@english-latin.
+      case $karchy_region in
+        *@*) karchy_names="${karchy_region%%[.@]*}.UTF-8@english-${karchy_region#*@}" ;;
+        *) karchy_names="${karchy_region%%[.@]*}.UTF-8@english" ;;
+      esac
+      # Asked with nothing else set, so another variable naming a locale
+      # this computer lacks doesn't hide a twin that works.
+      if [ -z "$(env -i PATH=/usr/bin:/bin LC_TIME="$karchy_names" locale 2>&1 >/dev/null)" ]; then
         karchy_time="$karchy_names"
       fi
       ;;
@@ -35,7 +41,7 @@ if [ -n "$karchy_region" ]; then
     LC_MEASUREMENT="$karchy_region" LC_PAPER="$karchy_region" KARCHY_REGION="$karchy_region"
 elif [ -n "${KARCHY_REGION:-}" ]; then
   case ${LC_TIME:-} in
-    "$KARCHY_REGION" | "${KARCHY_REGION%%[.@]*}.UTF-8@english") unset LC_TIME ;;
+    "$KARCHY_REGION" | "${KARCHY_REGION%%[.@]*}.UTF-8@english" | "${KARCHY_REGION%%[.@]*}.UTF-8@english-${KARCHY_REGION#*@}") unset LC_TIME ;;
   esac
   [ "${LC_NUMERIC:-}" = "$KARCHY_REGION" ] && unset LC_NUMERIC
   [ "${LC_MONETARY:-}" = "$KARCHY_REGION" ] && unset LC_MONETARY

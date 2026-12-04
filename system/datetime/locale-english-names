@@ -18,7 +18,8 @@ twin, and a program given one would take C for everything.
                                    glibc's locale sources as they are now (a
                                    pacman hook, after glibc's own locale-gen)
 
-Each twin is a compiled locale folder, /usr/lib/locale/<ll_TT>.utf8@english,
+Each twin is a compiled locale folder, /usr/lib/locale/<ll_TT>.utf8@english
+(…@english-latin for a format with a modifier, sr_RS@latin),
 which glibc reads beside its locale-archive, holding LC_TIME alone: it is only
 ever LC_TIME (the format itself is LC_NUMERIC and the rest), and an LC_TIME
 compiled alone, a few kilobytes, sidesteps a localedef crash some formats
@@ -79,10 +80,28 @@ def source_of(name):
 
 
 def twin_of(name):
-    """The twin's name and its compiled folder: de_DE.UTF-8 and sr_RS@latin
-    both lose any modifier of their own ("de_DE.UTF-8@english")."""
+    """The twin's name and its compiled folder: de_DE.UTF-8's is
+    de_DE.UTF-8@english; a format with a modifier keeps it after the twin's,
+    sr_RS@latin's is sr_RS.UTF-8@english-latin, so it doesn't share sr_RS's
+    (Cyrillic) twin."""
     base = re.sub(r"[.@].*", "", name)
-    return f"{base}.UTF-8@{MODIFIER}", os.path.join(COMPILED, f"{base}.utf8@{MODIFIER}")
+    variant = "-" + name.split("@", 1)[1] if "@" in name else ""
+    return (f"{base}.UTF-8@{MODIFIER}{variant}",
+            os.path.join(COMPILED, f"{base}.utf8@{MODIFIER}{variant}"))
+
+
+def format_of(entry):
+    """The format a twin's folder is for, from its name: de_DE.utf8@english
+    is de_DE.UTF-8's, sr_RS.utf8@english-latin sr_RS@latin's; None for a
+    folder that is no twin or whose format glibc doesn't have."""
+    found = re.fullmatch(rf"([a-z]{{2,3}}(?:_[A-Z]{{2}})?)\.utf8@{MODIFIER}(?:-([a-z]+))?", entry)
+    if not found:
+        return None
+    base, variant = found.groups()
+    if variant:
+        return supported(f"{base}@{variant}")
+    # SUPPORTED names a few UTF-8 formats without the codeset (sr_RS).
+    return supported(f"{base}.UTF-8") or supported(base)
 
 
 def logical_lines(text):
@@ -192,24 +211,34 @@ def build(name):
 
 
 def refresh():
+    """Every twin built again, each for the format its folder is named for
+    and for the one it was built from: a twin an older karchy shared between
+    sr_RS and sr_RS@latin is the Cyrillic one's again, and the Latin one gets
+    its own. A twin whose format glibc no longer has goes."""
     failed = False
     try:
         entries = sorted(os.listdir(COMPILED))
     except OSError:
         return
+    names = set()
     for entry in entries:
-        if not entry.endswith(f".utf8@{MODIFIER}"):
+        if not re.fullmatch(rf".*\.utf8@{MODIFIER}(-[a-z]+)?", entry):
             continue
         folder = os.path.join(COMPILED, entry)
+        own = format_of(entry)
         try:
             with open(os.path.join(folder, "karchy-source"), encoding="utf-8") as marked:
-                name = supported(marked.read().strip())
+                source = supported(marked.read().strip())
         except OSError:
-            name = None
-        if not name:
+            source = None
+        if not own:
             # glibc no longer has its format: the twin goes with it.
             shutil.rmtree(folder, ignore_errors=True)
             continue
+        names.add(own)
+        if source:
+            names.add(source)
+    for name in sorted(names):
         try:
             build(name)
         except SystemExit:
