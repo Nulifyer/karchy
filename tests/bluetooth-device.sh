@@ -21,7 +21,7 @@ esac
 exit 0
 S
 chmod +x "$T/bin/bluetoothctl"
-export LOG=$T/log PATH=$T/bin:$PATH
+export LOG=$T/log PATH=$T/bin:$(realpath "$(dirname "$0")/../bin"):$PATH
 
 : >"$LOG"
 err=$("$P" connect AA:BB:CC:DD:EE:FF 2>&1); rc=$?

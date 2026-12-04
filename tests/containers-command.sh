@@ -72,7 +72,7 @@ FAKE
 chmod +x "$work/podman/podman"
 export CALLS=$log
 
-podman() { PATH=$work/podman:/usr/bin:/bin "$cmd" "$@"; }
+podman() { PATH=$work/podman:$root/bin:/usr/bin:/bin "$cmd" "$@"; }
 
 # Volumes: who uses each (stopped containers too), its size, its age.
 out=$(podman volumes)

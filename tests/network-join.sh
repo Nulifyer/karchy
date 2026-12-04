@@ -63,7 +63,7 @@ exit 0
 S
 chmod +x "$T/bin/"*
 # The session's language is German: what nmcli says is matched in English.
-export LOG=$T/log PATH=$T/bin:$PATH LANG=de_DE.UTF-8
+export LOG=$T/log PATH=$T/bin:$(realpath "$(dirname "$0")/../bin"):$PATH LANG=de_DE.UTF-8
 
 run() { # run <user> <groups> <stdin> <args...>: sets out, err, rc; the log is fresh
   local user=$1 groups=$2 input=$3

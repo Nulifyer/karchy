@@ -36,7 +36,7 @@ if [[ $1 == mode && -n ${2:-} ]]; then printf '%s\n' "$2" >"$WORK/mode"; echo "m
 exit 0
 STUB
 chmod +x "$work/bin/"*
-export WORK=$work PATH="$work/bin:$PATH"
+export WORK=$work PATH="$work/bin:$root/bin:$PATH"
 
 profile() { printf '%s\n' "$@" >"$work/profile"; rm -f "$work/config" "$work/modified"; }
 run() { "$root/bin/karchy-network-vpn" setup "$@" 2>"$work/err"; }

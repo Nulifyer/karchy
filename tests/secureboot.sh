@@ -42,7 +42,7 @@ exit 0
 EOF
 done
 chmod +x "$tmp/bin/"*
-export PATH="$tmp/bin:$PATH"
+export PATH="$tmp/bin:$root/bin:$PATH"
 
 # One byte after the four attribute bytes, as efivarfs shows a variable.
 var() { printf '\x07\x00\x00\x00%b' "\\x0$2" >"$efi/$1-$guid"; }
