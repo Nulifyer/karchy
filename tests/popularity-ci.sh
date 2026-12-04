@@ -129,7 +129,7 @@ check "tool: list restored" "$(pristine)" "yes"
 if command -v node >/dev/null || command -v bun >/dev/null; then
   runner=$(command -v node || command -v bun)
   (cd "$root" && cp --parents tools/quick-install-search-check shell/plugins/quick-install/Search.js \
-    shell/plugins/quick-install/Model.js shell/Commons/Words.js tests/lib/qml-js.js bin/karchy-* "$tmp/co/")
+    shell/plugins/quick-install/Model.js shell/Commons/Words.js shell/Commons/Format.js tests/lib/qml-js.js bin/karchy-* "$tmp/co/")
   out=$(run change "tools/catalog-popularity --check && $runner tools/quick-install-search-check"); status=$?
   check "real checks: pass" "$status" "0"
   (cd "$tmp/co" && git checkout --quiet -- "$catalog")
