@@ -247,6 +247,10 @@ OverlayWindow {
               panel.dragPoint = Qt.point(-1, -1)
               if (target) panel.overview.dropWindow(modelData, target.workspaceId)
             }
+            onDragCanceled: {
+              panel.dragged = null
+              panel.dragPoint = Qt.point(-1, -1)
+            }
             x: rect.x
             y: rect.y - panel.headerHeight
             width: rect.w

@@ -31,10 +31,20 @@ Item {
     Hyprland.refreshMonitors()
     Hyprland.refreshWorkspaces()
     Hyprland.refreshToplevels()
-    var focused = Hyprland.focusedMonitor
-    root.keyboardMonitor = focused ? focused.name : ""
+    root.keyboardMonitor = root.keyboardMonitorName()
     root.query = ""
     root.opened = true
+  }
+
+  // The monitor that takes the keyboard: the focused one, else the active
+  // window's, else the first, so there is always one to type into.
+  function keyboardMonitorName() {
+    var focused = Hyprland.focusedMonitor
+    if (focused) return focused.name
+    var active = Hyprland.activeToplevel
+    if (active && active.monitor) return active.monitor.name
+    var monitors = Hyprland.monitors.values
+    return monitors.length > 0 ? monitors[0].name : ""
   }
 
   function close() {
@@ -120,6 +130,12 @@ Item {
     enabled: root.opened
     function onRawEvent(event) {
       var name = String(event.name)
+      // Alt+Tab while it is open switches windows as it does anywhere: the
+      // overview gives way to the switcher, as Task View does.
+      if (name === "custom" && Model.isWindowSwitch(String(event.data))) {
+        root.close()
+        return
+      }
       if (["openwindow", "closewindow", "movewindowv2", "changefloatingmode", "fullscreen", "resizewindow", "windowtitlev2"].indexOf(name) >= 0)
         Hyprland.refreshToplevels()
       if (["createworkspacev2", "destroyworkspacev2", "moveworkspacev2", "renameworkspace"].indexOf(name) >= 0)

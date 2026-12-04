@@ -8,7 +8,7 @@ const fs = require("fs")
 const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/overview/OverviewModel.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const names = ["SLOTS", "blockOf", "slotOf", "minimizedFrom", "isShown", "workspaceWindows", "stripIds", "matches", "search",
-  "aspectOf", "layout", "splitRows", "step", "keyAction", "dropAction", "goAction", "miniRect", "stackOrder"]
+  "aspectOf", "layout", "splitRows", "step", "keyAction", "dropAction", "goAction", "miniRect", "stackOrder", "isWindowSwitch"]
 const M = new Function(src + "\nreturn {" + names.map(n => n + ":" + n).join(",") + "}")()
 const eq = (got, want, what) => assert.deepStrictEqual(got, want, what)
 
@@ -140,5 +140,23 @@ eq(M.goAction(minimized("m", 0, 0), 7), { restore: "m", workspace: 7 }, "minimiz
 eq(M.miniRect({ at: [1700, 50], size: [800, 400] }, { x: 1600, y: 0 }, 0.1, 160, 90), { x: 10, y: 5, w: 80, h: 40 })
 eq(M.miniRect({ at: [3000, 50], size: [800, 400] }, { x: 1600, y: 0 }, 0.1, 160, 90), { x: 140, y: 5, w: 20, h: 40 }, "cut at the edge")
 eq(M.stackOrder([win("a", 1, 2), win("b", 1, 0), win("c", 1, 1)]).map(w => w.address), ["a", "c", "b"], "last used on top")
+
+// Alt+Tab's walk shown while the overview is open closes it, as Task View
+// gives way to the switcher; the walk's end and other events don't.
+eq(M.isWindowSwitch("karchy-window-switch show 1 abc def"), true)
+eq(M.isWindowSwitch("karchy-window-switch hide"), false)
+eq(M.isWindowSwitch("something-else show"), false)
+eq(M.isWindowSwitch(undefined), false)
+const read = name => fs.readFileSync(root + "/shell/plugins/overview/" + name, "utf8")
+const overview = read("Overview.qml")
+assert.ok(/name === "custom" && Model\.isWindowSwitch\(String\(event\.data\)\)\)\s*\{\s*root\.close\(\)/.test(overview), "the overview closes for Alt+Tab")
+// The keyboard always has a monitor: the focused one, else the active
+// window's, else the first.
+assert.ok(/root\.keyboardMonitor = root\.keyboardMonitorName\(\)/.test(overview) &&
+  /Hyprland\.activeToplevel[\s\S]*?Hyprland\.monitors\.values/.test(overview), "a monitor takes the keyboard without a focused one")
+// A drag the pointer is taken from mid-way drops nothing and leaves no
+// workspace marked.
+assert.ok(/onCanceled:\s*\{\s*tile\.dragCanceled\(\)/.test(read("WindowTile.qml")), "a cancelled drag is told")
+assert.ok(/onDragCanceled:\s*\{\s*panel\.dragged = null/.test(read("OverviewScreen.qml")), "and its mark is cleared")
 
 console.log("overview-model: ok")

@@ -28,6 +28,8 @@ Item {
   // go, in the window's coordinates: the screen finds the workspace there.
   signal dragMoved(point at)
   signal dragEnded(point at)
+  // The drag ended without a drop: the grab was taken away.
+  signal dragCanceled()
 
   z: mouse.drag.active ? 1 : 0
 
@@ -63,7 +65,13 @@ Item {
       still.x = 0
       still.y = tile.headerHeight
     }
-
+    // The pointer taken away mid-drag (another surface grabbed it): the still
+    // goes back and the workspace under it is no longer marked.
+    onCanceled: {
+      tile.dragCanceled()
+      still.x = 0
+      still.y = tile.headerHeight
+    }
   }
 
   // ---------------------------------------------------------- the header

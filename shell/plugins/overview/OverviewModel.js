@@ -242,6 +242,12 @@ function keyAction(key, query) {
   return { type: "type" }
 }
 
+// Whether a custom Hyprland event is Alt+Tab's walk being shown
+// (default/hypr/window-switch.lua): the overview closes for it.
+function isWindowSwitch(data) {
+  return /^karchy-window-switch show( |$)/.test(String(data || ""))
+}
+
 // What dropping a window on a workspace's tile does: move it there, staying
 // in the overview; a minimized window is brought back there. Nothing when it
 // is already there.
