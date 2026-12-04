@@ -161,21 +161,21 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Accessibility"
+    title: Commons.I18n.t("accessibility.title")
     explanation: "A line of your own in looknfeel.lua wins over the animations here, and one that sets XCURSOR_SIZE over the pointer size."
     ConfigFileLink { closes: root.settings; file: ".config/hypr/looknfeel.lua" }
   }
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "Couldn't change the setting." : ""
+    text: root.error !== "" ? Commons.I18n.t("accessibility.failed") : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
   }
 
   Section {
-    title: "Text size"
+    title: Commons.I18n.t("accessibility.textSize")
 
     GridLayout {
       Layout.fillWidth: true
@@ -185,23 +185,23 @@ ColumnLayout {
 
       // One size for the whole desktop, as Windows has one: the shell, apps
       // and terminals. A display's own size is its scale, under Displays.
-      SettingsLabel { text: "Text size" }
+      SettingsLabel { text: Commons.I18n.t("accessibility.textSize") }
       TextSizeSlider { id: textSize }
     }
   }
 
   Section {
-    title: "Visual effects"
+    title: Commons.I18n.t("accessibility.visualEffects")
 
     SettingRow {
-      label: "Transparency effects"
+      label: Commons.I18n.t("accessibility.transparency")
       info: "Off makes see-through windows solid."
       checked: root.value("transparency", true) === true
       busy: root.busy("transparency")
       onToggled: root.set("transparency", !checked)
     }
     SettingRow {
-      label: "Animation effects"
+      label: Commons.I18n.t("accessibility.animations")
       checked: root.value("animations", true) === true
       busy: root.busy("animations")
       onToggled: root.set("animations", !checked)
@@ -209,7 +209,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Mouse pointer"
+    title: Commons.I18n.t("accessibility.pointer")
 
     GridLayout {
       Layout.fillWidth: true
@@ -224,11 +224,11 @@ ColumnLayout {
         Layout.preferredWidth: Style.spacing.formLabelWidth
         Layout.maximumWidth: root.wide ? Style.spacing.formLabelWidth : -1
         spacing: Style.spacing.sm
-        SettingsLabel { Layout.preferredWidth: implicitWidth; text: "Size" }
+        SettingsLabel { Layout.preferredWidth: implicitWidth; text: Commons.I18n.t("accessibility.pointerSize") }
         InfoTip {
           Layout.alignment: Qt.AlignVCenter
           subject: "Pointer size"
-          text: "Some open apps keep the old size until they are started again."
+          text: Commons.I18n.t("accessibility.pointerRestart")
         }
         Item { Layout.fillWidth: true }
       }
@@ -255,13 +255,13 @@ ColumnLayout {
   // The magnifier, as Windows': a switch, the level it turns on at and how
   // far a key press zooms. Its zoom follows the keys while the page is open.
   Section {
-    title: "Magnifier"
+    title: Commons.I18n.t("accessibility.magnifier")
     info: root.magnifierKeysText
     subtitle: root.values.magnifier === true && root.values.zoom !== root.value("zoomLevel", 200)
       ? "Now at " + root.values.zoom + "%" : ""
 
     SettingRow {
-      label: "Magnifier"
+      label: Commons.I18n.t("accessibility.magnifier")
       checked: root.values.magnifier === true
       busy: root.busy("magnifier")
       onToggled: root.change("magnifier", ["magnifier", checked ? "off" : "on"])
@@ -273,7 +273,7 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Zoom level" }
+      SettingsLabel { text: Commons.I18n.t("accessibility.zoomLevel") }
       PageSlider {
         id: zoomSlider
         readonly property int percent: zoomSlider.dragging
@@ -290,7 +290,7 @@ ColumnLayout {
         valueText: zoomSlider.percent + "%"
       }
 
-      SettingsLabel { text: "Zoom increment" }
+      SettingsLabel { text: Commons.I18n.t("accessibility.zoomIncrement") }
       Dropdown {
         Layout.fillWidth: true
         showLabel: false
@@ -308,7 +308,7 @@ ColumnLayout {
   // A contrast theme is a theme like any other (Appearance lists both); None
   // brings back the theme in use before it.
   Section {
-    title: "Contrast themes"
+    title: Commons.I18n.t("accessibility.contrastThemes")
 
     GridLayout {
       Layout.fillWidth: true
@@ -316,7 +316,7 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Contrast theme" }
+      SettingsLabel { text: Commons.I18n.t("accessibility.contrastTheme") }
       RowLayout {
         spacing: Style.spacing.md
         ButtonGroup {
@@ -343,7 +343,7 @@ ColumnLayout {
 
   // What Windows keeps under Keyboard and karchy has on other pages.
   Section {
-    title: "Keyboard"
+    title: Commons.I18n.t("accessibility.keyboard")
 
     GridLayout {
       Layout.fillWidth: true
@@ -351,11 +351,11 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Key repeat" }
+      SettingsLabel { text: Commons.I18n.t("accessibility.keyRepeat") }
       Button {
         focusable: true
         bordered: true
-        text: "Open Input"
+        text: Commons.I18n.t("accessibility.openInput")
         accessibleName: "Open Input, for the key repeat rate and delay"
         onClicked: if (root.settings) root.settings.open(JSON.stringify({ section: "input", item: "key-repeat-rate" }))
       }
