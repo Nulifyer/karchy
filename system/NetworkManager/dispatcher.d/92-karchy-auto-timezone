@@ -6,6 +6,8 @@
 # public address the lookup goes by. Run outside the dispatcher, which runs
 # one script at a time; the unit waits out the burst of events one change
 # makes and looks up once.
+set -eu
+
 [ -e /etc/karchy/auto-timezone ] || exit 0
 # NetworkManager names the connectivity only for connectivity-change; for
 # the other events it is what it last found, asked without a new check.

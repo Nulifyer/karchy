@@ -30,6 +30,9 @@
 # (/var/lib/karchy/auto-timezone-local, D-233): through a VPN the lookup
 # finds the server's place, and the radio is where the computer is.
 
+# Every failure is logged and leaves the regulatory domain as it is (no set -e).
+set -u
+
 OVERRIDE=/etc/karchy/wifi-country
 AUTO=/etc/karchy/auto-timezone
 AUTO_LOCAL=/var/lib/karchy/auto-timezone-local

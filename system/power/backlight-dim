@@ -32,7 +32,7 @@
 # and levels within the backlight's range are acted on. Nothing is printed
 # from it. It never fails the unit: systemd-backlight saves either way.
 
-set -u
+set -uo pipefail
 
 notes_dir=/var/lib/karchy/brightness-dim
 mode="${1:-}"
