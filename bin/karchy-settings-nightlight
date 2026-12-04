@@ -27,6 +27,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/karchy/nightlight.json"
 USER_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprsunset.conf"
 STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/nightlight"
@@ -259,7 +265,7 @@ clock_time() {
 kelvin() {
   local value="$1"
   if ! [[ $value =~ ^[0-9]+$ ]] || ((10#$value < 1000 || 10#$value > 6500)); then
-    echo "The warmth must be a color temperature from 1000 to 6500" >&2
+    say nightlight.warmthMustColorTemperature >&2
     exit 1
   fi
   echo "$((10#$value))"
@@ -275,7 +281,7 @@ set_value() {
     from | to)
       time=$(clock_time "$value")
       if [[ $key == from && $time == "$TO" ]] || [[ $key == to && $time == "$FROM" ]]; then
-        echo "The night light can't turn on and off at the same time" >&2
+        say nightlight.nightLightCantTurn >&2
         exit 1
       fi
       save "$key" "\"$time\"" "\"$([[ $key == from ]] && echo "$DEFAULT_FROM" || echo "$DEFAULT_TO")\""

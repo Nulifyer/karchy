@@ -17,6 +17,12 @@
 # theme switches) and the shell watches the file, so shell text re-flows live.
 # Accepts an integer from 9 to 20 (px).
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 MIN=9
 MAX=20
 GKEY_SCHEMA="org.gnome.desktop.interface"
@@ -240,7 +246,7 @@ esac
 
 size="$1"
 if [[ ! $size =~ ^[0-9]+$ ]] || ((size < MIN || size > MAX)); then
-  echo "Size must be an integer between $MIN and $MAX (px)." >&2
+  say textSize.sizeMustIntegerBetween "$MIN" "$MAX" >&2
   usage >&2
   exit 1
 fi

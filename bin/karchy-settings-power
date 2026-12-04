@@ -120,6 +120,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # shellcheck source=bin/karchy-shell-config
 source karchy-shell-config
 
@@ -154,7 +160,7 @@ usage() {
 # A value the setting doesn't take: what it takes, from the list above.
 # shellcheck disable=SC2154 # $setting and $value are set_value's
 bad_value() {
-  echo "$setting doesn't take \"$value\". It takes:" >&2
+  say settingsPower.doesntTakeTakes "$setting" "$value" >&2
   awk -v s="$setting" '
     /^#   set <setting> <value>/ { on = 1; next }
     /^#   [a-z]/ { if (on) { flush(); exit } }
@@ -551,13 +557,13 @@ charge_limit_status() {
 # Where charging stops, through the root helper: 100 is a full charge.
 apply_charge_limit() {
   local code=0 err
-  [[ -x $CHARGE_HELPER ]] || fail "$CHARGE_HELPER is missing; update karchy-laptop"
+  [[ -x $CHARGE_HELPER ]] || fail "$(karchy-i18n settingsPower.missingUpdateKarchyLaptop "$CHARGE_HELPER")"
   err=$(pkexec "$CHARGE_HELPER" set "$1" 2>&1 >/dev/null) || code=$?
   case $code in
     0) ;;
-    126 | 127) fail "Not changed: the password prompt was closed or the request was refused" ;;
-    65) fail "The battery didn't take $1%. Some batteries stop only at certain levels, such as 80%." ;;
-    *) fail "The charge limit didn't change: ${err#charge-limit: }" ;;
+    126 | 127) fail "$(karchy-i18n settingsPower.notChangedPasswordPrompt)" ;;
+    65) fail "$(karchy-i18n settingsPower.batteryDidntTakeSome "$1")" ;;
+    *) fail "$(karchy-i18n settingsPower.chargeLimitDidntChange "${err#charge-limit: }")" ;;
   esac
 }
 
@@ -784,7 +790,7 @@ apply_power_key() {
 # the request is refused.
 apply_system() {
   local settings="$1" args=() key value code=0
-  [[ -x $ROOT_HELPER ]] || fail "$ROOT_HELPER is missing; update karchy-settings"
+  [[ -x $ROOT_HELPER ]] || fail "$(karchy-i18n settingsPower.missingUpdateKarchySettings "$ROOT_HELPER")"
   for key in lid.battery lid.ac lid.docked hibernateAfter hibernate.ac criticalBattery.level criticalBattery.action; do
     value=$(jq -r --arg k "$key" '.[$k] // empty' <<<"$settings")
     [[ -n $value ]] || continue
@@ -805,7 +811,7 @@ apply_system() {
   pkexec "$ROOT_HELPER" "${args[@]}" >/dev/null || code=$?
   case $code in
     0) ;;
-    126 | 127) fail "Not changed: the password prompt was closed or the request was refused" ;;
+    126 | 127) fail "$(karchy-i18n settingsPower.notChangedPasswordPrompt)" ;;
     *) exit "$code" ;;
   esac
 }
@@ -826,13 +832,13 @@ set_value() {
     profile.battery | profile.ac)
       local available
       available=$(profiles)
-      [[ -n $available ]] || fail "This computer has no power modes (power-profiles-daemon isn't running)"
+      [[ -n $available ]] || fail "$(karchy-i18n settingsPower.computerHasNoPower)"
       case $value in
         power-saver | balanced | performance) ;;
         *) bad_value ;;
       esac
-      grep -qxF "$value" <<<"$available" || fail "This computer has no $value mode"
-      karchy-powerprofiles-set "${setting#profile.}" "$value" >/dev/null || fail "The power mode didn't change"
+      grep -qxF "$value" <<<"$available" || fail "$(karchy-i18n settingsPower.computerHasNoMode "$value")"
+      karchy-powerprofiles-set "${setting#profile.}" "$value" >/dev/null || fail "$(karchy-i18n settingsPower.powerModeDidntChange)"
       # Remembered by karchy-powerprofiles-set, not in power.json.
       status
       return
@@ -849,7 +855,7 @@ set_value() {
       json=$number
       ;;
     keyboard.battery | keyboard.ac)
-      (( $(keyboard_levels) > 0 )) || fail "This computer has no keyboard backlight"
+      (( $(keyboard_levels) > 0 )) || fail "$(karchy-i18n settingsPower.computerHasNoKeyboard)"
       case $value in
         keep) number=-1; json='"keep"' ;;
         off | 0) number=0; json='"off"' ;;
@@ -904,14 +910,14 @@ set_value() {
       last_resort=$(critical_battery_level live)
       if [[ $setting == battery.low ]]; then
         (( value >= 5 && value <= 50 )) || bad_value
-        (( value > critical )) || fail "The first warning has to come before the second one ($critical%)"
+        (( value > critical )) || fail "$(karchy-i18n settingsPower.firstWarningHasCome "$critical")"
       else
         (( value >= 3 && value <= 30 )) || bad_value
-        (( low == 0 || value < low )) || fail "The second warning has to come after the first one ($low%)"
+        (( low == 0 || value < low )) || fail "$(karchy-i18n settingsPower.secondWarningHasCome "$low")"
       fi
       # A warning at or under the level where the computer hibernates or
       # shuts down would never be seen.
-      (( value > last_resort )) || fail "A warning has to come before the critical battery level ($last_resort%). Lower that level first."
+      (( value > last_resort )) || fail "$(karchy-i18n settingsPower.warningHasComeBefore "$last_resort")"
       outcome=$(apply_battery "$setting" "$value")
       json=$value
       ;;
@@ -921,13 +927,13 @@ set_value() {
       local warning
       warning=$(last_warning)
       (( warning == 0 || value < warning )) ||
-        fail "That would be before the last battery warning ($warning%). Raise the warning first, or pick a lower level."
+        fail "$(karchy-i18n settingsPower.wouldBeforeLastBattery "$warning")"
       json=$value
       ;;
     criticalBattery.action)
       case $value in
         poweroff) ;;
-        hibernate) karchy-hibernation-available || fail "This computer can't hibernate" ;;
+        hibernate) karchy-hibernation-available || fail "$(karchy-i18n settingsPower.computerCantHibernate)" ;;
         *) bad_value ;;
       esac
       json=$(jq -n --arg v "$value" '$v')
@@ -935,7 +941,7 @@ set_value() {
     powerKey)
       case $value in
         menu | sleep | shutdown | nothing) ;;
-        hibernate) karchy-hibernation-available || fail "This computer can't hibernate" ;;
+        hibernate) karchy-hibernation-available || fail "$(karchy-i18n settingsPower.computerCantHibernate)" ;;
         *) bad_value ;;
       esac
       apply_power_key "$value"
@@ -944,7 +950,7 @@ set_value() {
     lid.battery | lid.ac | lid.docked)
       case $value in
         sleep | ignore | poweroff) ;;
-        hibernate) karchy-hibernation-available || fail "This computer can't hibernate" ;;
+        hibernate) karchy-hibernation-available || fail "$(karchy-i18n settingsPower.computerCantHibernate)" ;;
         *) bad_value ;;
       esac
       json=$(jq -n --arg v "$value" '$v')
@@ -966,7 +972,7 @@ set_value() {
       json=$(jq -n --arg v "$value" '$v')
       ;;
     chargeLimit)
-      [[ $(charge_limit_status) != none* ]] || fail "This battery can't stop charging early"
+      [[ $(charge_limit_status) != none* ]] || fail "$(karchy-i18n settingsPower.batteryCantStopCharging)"
       [[ $value =~ ^[1-9][0-9]{1,2}$ ]] || bad_value
       (( value >= 25 && value <= 100 )) || bad_value
       apply_charge_limit "$value"
@@ -993,7 +999,7 @@ set_value() {
   # Said after the status, which the page still shows: the choice is recorded,
   # but something that loads later decides.
   if [[ $setting == powerKey && $(power_key) != "$value" ]]; then
-    fail "The power button didn't change: Hyprland still has it doing something else. A binding for $POWER_KEY in ~/.config/hypr wins over this setting."
+    fail "$(karchy-i18n settingsPower.powerButtonDidntChange "$POWER_KEY")"
   fi
 }
 

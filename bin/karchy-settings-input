@@ -285,8 +285,8 @@ catalog() {
 write_layouts() {
   local list="$1" tmp line kb_layout="" kb_variant="" first
   first=${list%%$'\n'*}
-  [[ -n $list ]] || fail "One keyboard layout stays."
-  non_latin "${first%%:*}" "${first#*:}" && fail "Shortcuts need a layout that types Latin letters first."
+  [[ -n $list ]] || fail "$(karchy-i18n settingsInput.oneKeyboardLayoutStays)"
+  non_latin "${first%%:*}" "${first#*:}" && fail "$(karchy-i18n settingsInput.shortcutsNeedLayoutTypes)"
   while IFS= read -r line; do
     [[ -n $line ]] || continue
     kb_layout+="${kb_layout:+,}${line%%:*}"
@@ -364,17 +364,17 @@ layout_command() {
   done
   case "$action" in
     add)
-      ((index < 0)) || fail "$id is already in the list."
-      [[ $'\n'$(registry | cut -f1)$'\n' == *$'\n'"$line"$'\n'* ]] || fail "xkeyboard-config has no layout $id."
+      ((index < 0)) || fail "$(karchy-i18n settingsInput.alreadyList "$id")"
+      [[ $'\n'$(registry | cut -f1)$'\n' == *$'\n'"$line"$'\n'* ]] || fail "$(karchy-i18n settingsInput.xkeyboardConfigHasNo "$id")"
       lines+=("$line")
       ;;
     remove)
-      ((index >= 0)) || fail "$id isn't in the list."
-      ((${#lines[@]} > 1)) || fail "One keyboard layout stays."
+      ((index >= 0)) || fail "$(karchy-i18n settingsInput.isntList "$id")"
+      ((${#lines[@]} > 1)) || fail "$(karchy-i18n settingsInput.oneKeyboardLayoutStays)"
       lines=("${lines[@]:0:index}" "${lines[@]:index+1}")
       ;;
     move)
-      ((index >= 0)) || fail "$id isn't in the list."
+      ((index >= 0)) || fail "$(karchy-i18n settingsInput.isntList "$id")"
       case "${3:-}" in
         up) ((index > 0)) || usage; lines=("${lines[@]:0:index-1}" "${lines[index]}" "${lines[index-1]}" "${lines[@]:index+1}") ;;
         down) ((index < ${#lines[@]} - 1)) || usage; lines=("${lines[@]:0:index}" "${lines[index+1]}" "${lines[index]}" "${lines[@]:index+2}") ;;

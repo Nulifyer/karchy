@@ -38,6 +38,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 CONFIG_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/karchy/displays.json"
 HYPR_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/hypr/displays.lua"
 
@@ -216,7 +222,7 @@ set_value() {
         config=$(jq -c --arg k "$key" '.monitors[$k].scale = "auto"' <<<"$config")
       else
         if ! [[ $value =~ ^[0-9]+(\.[0-9]+)?$ ]] || ! awk -v s="$value" 'BEGIN { exit !(s >= 0.5 && s <= 4) }'; then
-          echo "Scale must be auto or a number from 0.5 to 4" >&2
+          say settingsDisplays.scaleMustAutoNumber >&2
           exit 1
         fi
         config=$(jq -c --arg k "$key" --argjson v "$value" '.monitors[$k].scale = $v' <<<"$config")
@@ -244,7 +250,7 @@ set_value() {
       local low=0.5 high=3
       [[ $setting == sdrsaturation ]] && high=2
       if ! [[ $value =~ ^[0-9]+(\.[0-9]+)?$ ]] || ! awk -v v="$value" -v l="$low" -v h="$high" 'BEGIN { exit !(v >= l && v <= h) }'; then
-        echo "$setting must be a number from $low to $high" >&2
+        say settingsDisplays.mustNumberFrom "$setting" "$low" "$high" >&2
         exit 1
       fi
       config=$(jq -c --arg k "$key" --arg s "$setting" --argjson v "$value" '.monitors[$k][$s] = $v' <<<"$config")

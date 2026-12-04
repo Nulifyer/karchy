@@ -4,6 +4,12 @@
 # karchy:args=[--ask] [up|down|SCALE] | --keep | --go-back
 # karchy:examples=karchy hyprland monitor scaling | karchy hyprland monitor scaling 1.6 | karchy hyprland monitor scaling up | karchy hyprland monitor scaling --ask 2
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # The same list and limit as the shell's (shell/plugins/panels/monitor/Model.js):
 # a scale that leaves the long side under MIN_LOGICAL_WIDTH logical pixels is
 # skipped, except the first.
@@ -99,7 +105,7 @@ set_scale() {
   # active_monitor is written into the Lua string eval'd below, so only a plain
   # connector name may pass; a hostile output name could execute otherwise.
   if [[ ! $active_monitor =~ ^[A-Za-z0-9._-]+$ ]]; then
-    echo "Refusing unsafe monitor name" >&2
+    say display.refusingUnsafeMonitorName >&2
     exit 1
   fi
 

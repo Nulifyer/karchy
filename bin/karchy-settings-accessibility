@@ -283,7 +283,7 @@ magnifier() {
     on | off | toggle | in | out) ;;
     *) usage ;;
   esac
-  hyprctl eval "o.magnifier(\"$1\")" >/dev/null 2>&1 || fail "The magnifier works in a karchy session."
+  hyprctl eval "o.magnifier(\"$1\")" >/dev/null 2>&1 || fail "$(karchy-i18n settingsAccessibility.magnifierWorksKarchySession)"
   status
 }
 
