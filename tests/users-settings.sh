@@ -48,6 +48,8 @@ expect "the home choice is gone: removing always deletes" 64 usage: remove "$me"
 expect "a path as an account" 64 usage: reset-password /etc/shadow
 expect "a path through an account" 64 usage: full-name ../root "A Name"
 expect "shell text as an account" 64 usage: role 'x;id' admin
+expect "a picture without set or remove" 64 usage: picture "$me"
+expect "a picture with another word" 64 usage: picture "$me" crop
 
 # A new account's name: the installer's rule.
 expect "a name in capitals" 65 "lowercase letters" add Sam standard
@@ -74,6 +76,7 @@ expect "removing root" 65 "not a person" remove root
 expect "a password for root" 65 "not a person" reset-password root
 expect "a role for a service account" 65 "not a person" role nobody admin
 expect "removing nobody in particular" 65 "not a person" remove "$free"
+expect "a picture for root" 65 "not a person" picture root set
 
 # Yourself.
 expect "removing yourself" 65 "signed in with" remove "$me"
@@ -92,6 +95,7 @@ if ((EUID != 0)); then
   expect "a good new account, not as root" 77 "root" add "$free" standard "Sam Example"
   expect "a good name change, not as root" 77 "root" full-name "$me" "Sam Example"
   expect "automatic sign-in off, not as root" 77 "root" autologin off
+  expect "a picture, not as root" 77 "root" picture "$me" remove
 fi
 if getent passwd "$free" >/dev/null; then bad "an account named $free exists after the checks"; else ok "no account was made"; fi
 
@@ -278,6 +282,117 @@ as 1100 "a config that is a link is not written" 1 "not a regular file" autologi
 exit "$fails"
 CASES
   unshare -rm bash -c "$inside" _ "$sandbox" "$sandbox/cases" "$(realpath "$helper")" || fails=1
+fi
+
+# The account picture and the sign-in screen's layouts (D-290, D-291):
+# /usr/lib/karchy/account-profile beside the helper. As a user it turns away
+# what isn't a request and needs root for the rest; then, in a user namespace
+# where this user plays root, with a made-up /etc and an empty /var/lib, what
+# it writes and refuses, and users-settings handing an administrator's
+# change on to it (the checkout's copy stands at its installed path there).
+profile=$(dirname "$helper")/account-profile
+if [[ ! -x $profile ]]; then
+  bad "no account-profile beside $helper"
+else
+  pexpect() { local saved=$helper; helper=$profile; expect "$@"; helper=$saved; }
+  pexpect "profile: no request" 64 usage:
+  pexpect "profile: a picture without set or remove" 64 usage: picture
+  pexpect "profile: a layout with shell text" 64 usage: layouts 'us;id'
+  pexpect "profile: a layout with a space" 64 usage: layouts "de nodeadkeys"
+  pexpect "profile: nine layouts" 65 "At most 8" layouts us de fr it es pt nl se "fi"
+  pexpect "profile: forget needs a person named" 64 usage: forget
+  if ((EUID != 0)); then
+    pexpect "profile: your layouts, not as root" 77 "root" layouts us de
+    pexpect "profile: your picture, not as root" 77 "root" picture remove
+  fi
+  code=0
+  err=$(PKEXEC_UID=1000 "$profile" --user "$me" picture remove 2>&1 </dev/null) || code=$?
+  if ((code == 65)) && [[ $err == *"your own"* ]]; then ok "profile: --user through pkexec is refused"
+  else bad "profile: --user with PKEXEC_UID: exit $code [$err]"; fi
+
+  psandbox=$(mktemp -d)
+  mkdir -p "$psandbox/etc-upper" "$psandbox/etc-work" "$psandbox/lib-upper/karchy" "$psandbox/lib-work"
+  cp "$profile" "$psandbox/lib-upper/karchy/account-profile"
+  # shellcheck disable=SC2016 # expanded by the inner shell
+  pinside='
+    mount -t overlay overlay -o "lowerdir=/etc,upperdir=$1/etc-upper,workdir=$1/etc-work" /etc || exit 90
+    mount -t overlay overlay -o "lowerdir=/usr/lib,upperdir=$1/lib-upper,workdir=$1/lib-work" /usr/lib || exit 90
+    mount -t tmpfs tmpfs /var/lib || exit 90
+    mount -t tmpfs tmpfs /run || exit 90
+    shift
+    exec bash "$@"'
+  if ! unshare -rm bash -c "$pinside" _ "$psandbox" -c true 2>/dev/null; then
+    echo "skip the account picture as root (no user namespace with an overlay here)"
+    [[ -z ${CI:-} ]] || fails=1
+  else
+    cat >"$psandbox/cases" <<'CASES'
+helper=$1
+profile=/usr/lib/karchy/account-profile
+fails=0
+ok() { echo "ok   $1"; }
+bad() { echo "FAIL $1"; fails=1; }
+# run <name> <exit> <words> <uid or -> [arguments...]: stdin is the caller's
+run() {
+  local name=$1 want=$2 words=$3 uid=$4 code=0 err
+  shift 4
+  if [[ $uid == - ]]; then err=$(env -u PKEXEC_UID "$@" 2>&1 >/dev/null) || code=$?
+  else err=$(PKEXEC_UID=$uid "$@" 2>&1 >/dev/null) || code=$?; fi
+  if ((code == want)) && [[ -z $words || $err == *"$words"* ]]; then ok "$name"; else bad "$name: exit $code (want $want) [$err]"; fi
+}
+# A PNG's signature and header, <width> <height> as 8 hex digits each.
+png() { printf '\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR'; printf "$(sed 's/../\\x&/g' <<<"$1$2")"; printf '\x08\x06\x00\x00\x00'; }
+rm -f /etc/passwd /etc/group
+{
+  echo "root:x:0:0::/root:/usr/bin/bash"
+  echo "svc:x:1150:1150::/:/usr/bin/nologin"
+  echo "ada:x:1100:1100:Ada Example:/home/ada:/usr/bin/fish"
+  echo "sam:x:1101:1101::/home/sam:/usr/bin/fish"
+} >/etc/passwd
+echo "wheel:x:998:ada" >/etc/group
+icons=/var/lib/AccountsService/icons
+signin=/var/lib/karchy/sign-in
+
+png 00000100 00000100 >/run/good.png
+run "your own picture" 0 "" 1101 "$profile" picture set </run/good.png
+cmp -s /run/good.png "$icons/sam" && ok "it is kept byte for byte" || bad "the picture: $(od -c "$icons/sam" 2>&1 | head -2)"
+[[ $(stat -c '%a %u' "$icons/sam" "$icons") == $'644 0\n755 0' ]] && ok "readable by the sign-in screen, root's" || bad "modes: $(stat -c '%n %a %u' "$icons/sam" "$icons")"
+echo "not a picture" | run "a file that isn't a PNG" 65 "not a PNG" 1101 "$profile" picture set
+png 00000800 00000100 | run "a picture 2048 wide" 65 "1024 pixels" 1101 "$profile" picture set
+{ png 00000100 00000100; head -c 1100000 /dev/zero; } | run "a picture over 1 MB" 65 "larger than 1 MB" 1101 "$profile" picture set
+cmp -s /run/good.png "$icons/sam" && ok "a refused picture leaves the one there" || bad "a refused picture changed it"
+[[ -z $(find "$icons" -name ".*") ]] && ok "and no half-written file" || bad "left: $(ls -a "$icons")"
+run "a service account's picture" 65 "not a person" 1150 "$profile" picture set </run/good.png
+run "your own picture taken away" 0 "" 1101 "$profile" picture remove
+[[ ! -e $icons/sam ]] && ok "it is gone" || bad "still there"
+ln -s /etc/shadow "$icons/sam"
+run "a link in its place is not written through" 1 "not a file of root's" 1101 "$profile" picture set </run/good.png
+[[ -L $icons/sam ]] && ok "the link is left as it was" || bad "the link was replaced"
+rm -f "$icons/sam"
+
+run "your layouts" 0 "" 1101 "$profile" layouts us de:nodeadkeys
+[[ $(grep -v '^#' "$signin/sam.layouts") == $'XKBLAYOUT=us,de\nXKBVARIANT=,nodeadkeys' ]] && ok "the file pairs layouts and variants" || bad "layouts: $(cat "$signin/sam.layouts")"
+[[ $(stat -c '%a' "$signin/sam.layouts") == 644 ]] && ok "readable by the sign-in screen" || bad "mode: $(stat -c %a "$signin/sam.layouts")"
+run "one layout" 0 "" 1101 "$profile" layouts us
+[[ $(grep -v '^#' "$signin/sam.layouts") == "XKBLAYOUT=us" ]] && ok "no variant line for none" || bad "layouts: $(cat "$signin/sam.layouts")"
+run "no layouts: the install's again" 0 "" 1101 "$profile" layouts
+[[ ! -e $signin/sam.layouts ]] && ok "the file is gone" || bad "still there"
+
+# An administrator changes another person's picture through users-settings.
+run "an administrator sets another's picture" 0 "" 1100 "$helper" picture sam set </run/good.png
+cmp -s /run/good.png "$icons/sam" && ok "it is that person's" || bad "sam has no picture"
+status=$(PKEXEC_UID=1100 "$helper" status)
+jq -e '(.users[] | select(.name == "sam") | .picture | test("^/var/lib/AccountsService/icons/sam[?][0-9]+$"))
+  and (.users[] | select(.name == "ada") | .picture == "")' <<<"$status" >/dev/null &&
+  ok "status names the picture with its time" || bad "status: $status"
+run "an administrator takes it away" 0 "" 1100 "$helper" picture sam remove
+[[ ! -e $icons/sam ]] && ok "it is gone" || bad "still there"
+run "root forgets a removed account" 0 "" - "$profile" --user sam forget </dev/null
+exit "$fails"
+CASES
+    unshare -rm bash -c "$pinside" _ "$psandbox" "$psandbox/cases" "$(realpath "$helper")" || fails=1
+  fi
+  chmod -R u+rwx "$psandbox" 2>/dev/null
+  rm -rf "$psandbox"
 fi
 
 # karchy-password-changed, which Security's "changed …" reads: the system's

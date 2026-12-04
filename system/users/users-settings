@@ -27,6 +27,11 @@
 #   role <name> admin|standard           Administrator (group wheel) or not
 #   reset-password <name>                Another person's password: one line
 #                                        on stdin
+#   picture <name> set|remove            A person's account picture: a PNG on
+#                                        stdin for set. Kept by
+#                                        /usr/lib/karchy/account-profile, which
+#                                        changes your own without a password
+#                                        (D-290)
 #   autologin on|off                     Whether the computer logs its one
 #                                        person in after the disk password
 #   autologin-finish <name>              Turn automatic sign-in on for the
@@ -115,6 +120,8 @@
 # - Nothing is read from the caller's files or environment except
 #   PKEXEC_UID, which pkexec sets, to know who is asking. Nothing of the
 #   caller's is sourced or evaluated.
+# - A picture's bytes go on to account-profile, which checks them; nothing
+#   here reads them.
 # - Files written: the account databases through shadow's own tools;
 #   /etc/greetd/config.toml and /etc/pam.d/passwd, each only when it is a
 #   regular file owned by root, by a temporary file and a rename; the three
@@ -151,6 +158,9 @@ AUTOLOGIN_BEFORE_ADD=/etc/karchy/autologin-before-add
 PAM_PASSWD=/etc/pam.d/passwd
 LOGIN_SERVICE=karchy-login
 USER_SETUP=/usr/lib/karchy/user-setup
+# A person's picture and sign-in layouts (D-290), and where the picture is.
+PROFILE=/usr/lib/karchy/account-profile
+PICTURES=/var/lib/AccountsService/icons
 APP_ACCESS=/usr/lib/karchy/app-access
 LOGIN_SHELL=/usr/bin/fish
 ADMIN_GROUP=wheel
@@ -166,7 +176,7 @@ fail() {
 refuse() { fail "$1" 65; }
 
 usage() {
-  fail "usage: users-settings status | [check] add <name> admin|standard [full name] | remove <name> | full-name <name> [full name] | role <name> admin|standard | reset-password <name> | autologin on|off | autologin-finish <name>" 64
+  fail "usage: users-settings status | [check] add <name> admin|standard [full name] | remove <name> | full-name <name> [full name] | role <name> admin|standard | reset-password <name> | picture <name> set|remove | autologin on|off | autologin-finish <name>" 64
 }
 
 # ---- what is on this computer ----
@@ -321,6 +331,15 @@ autologin_refusal() {
 
 # ---- status ----
 
+# The person's picture with its time, "<path>?<seconds>" (the time tells a
+# page that shows it to read it again), or nothing.
+picture_of() {
+  local file=$PICTURES/$1 changed
+  [[ -f $file && ! -L $file ]] || return 0
+  changed=$(stat -c %Y -- "$file" 2>/dev/null) || return 0
+  printf '%s?%s' "$file" "$changed"
+}
+
 status() {
   local who auto wanted can_auto name uid full home rows=""
   who=$(asker)
@@ -334,8 +353,10 @@ status() {
       --argjson signedIn "$(signed_in "$name" && echo true || echo false)" \
       --arg remove "$(remove_refusal "$name" "$who")" \
       --arg role "$(role_refusal "$name" "$who")" \
+      --arg picture "$(picture_of "$name")" \
       '{name: $name, uid: $uid, fullName: $full, home: $home, admin: $admin, you: $you,
-        signedIn: $signedIn, cannotRemove: $remove, cannotChangeRole: $role}')$'\n'
+        signedIn: $signedIn, cannotRemove: $remove, cannotChangeRole: $role,
+        picture: $picture}')$'\n'
   done < <(people)
   jq -cn --arg who "$who" \
     --argjson admin "$([[ -n $who ]] && is_admin "$who" && echo true || echo false)" \
@@ -428,6 +449,12 @@ judge() {
         reason=$(autologin_refusal)
         [[ -z $reason ]] || refuse "$reason"
       fi
+      ;;
+    picture)
+      (($# == 3)) || usage
+      choice=$3
+      [[ $choice == set || $choice == remove ]] || usage
+      existing_person "$name"
       ;;
     autologin-finish)
       (($# == 2)) || usage
@@ -680,6 +707,8 @@ remove() {
   # No key outlives its account (D-142): nobody else is to open that
   # keyring, and a later account with the same user number must not get it.
   rm -f -- "$key" "$key.next" "$key.before-import"
+  # Nor does their picture or their layouts at the sign-in screen.
+  env -u PKEXEC_UID "$PROFILE" --user "$name" forget >&2 || true
   offer_autologin
 }
 
@@ -706,6 +735,10 @@ case $verb in
     out=$(set_password 2>&1) || fail "Couldn't change the password of $name (${out##*$'\n'})."
     # A reset is also the way back in after too many wrong tries.
     faillock --user "$name" --reset >/dev/null 2>&1
+    ;;
+  picture)
+    # The bytes come on stdin, straight to the helper that keeps them.
+    env -u PKEXEC_UID "$PROFILE" --user "$name" picture "$choice" || exit
     ;;
   autologin)
     if [[ $choice == on ]]; then autologin_on; else autologin_off; fi

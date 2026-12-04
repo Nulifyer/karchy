@@ -1,0 +1,193 @@
+#!/bin/bash
+
+# karchy: what the sign-in screen shows of a person's account, kept where
+# the screen can read it (D-290). Installed as /usr/lib/karchy/account-profile.
+# The sign-in screen runs as its own user (greeter) and can't open anyone's
+# home, so these live outside the homes, owned by root and readable by all:
+#
+#   /var/lib/AccountsService/icons/<name>     the account picture: a PNG,
+#                                             where AccountsService and every
+#                                             freedesktop sign-in screen look
+#   /var/lib/karchy/sign-in/<name>.layouts    the keyboard layouts the person
+#                                             types in (XKBLAYOUT=us,de and
+#                                             XKBVARIANT=,nodeadkeys, as in
+#                                             ~/.config/karchy/keyboard-layouts)
+#
+# A person changes their own through pkexec (polkit action
+# org.karchy.account-profile: no password for the person at the computer,
+# as Windows asks none for your own picture):
+#   pkexec /usr/lib/karchy/account-profile picture set   a PNG on stdin
+#   pkexec /usr/lib/karchy/account-profile picture remove
+#   pkexec /usr/lib/karchy/account-profile layouts [<layout>[:<variant>]...]
+#                                             none: the install's layout
+# Root itself (users-settings, for an administrator changing another person,
+# and when an account is removed) names the person:
+#   account-profile --user <name> picture set|remove
+#   account-profile --user <name> layouts ...
+#   account-profile --user <name> forget       both, for a removed account
+#
+# Exit status: 0 done; 64 not a request this takes; 65 a request it refuses,
+# with one sentence for a person on stderr; 77 not root; 1 it failed.
+#
+# Threat reasoning. With no password asked, assume the caller is any program
+# in the session of the person at the computer.
+# - Whose: through pkexec only the caller's own account, from PKEXEC_UID,
+#   which pkexec sets; --user is refused there. Without PKEXEC_UID the caller
+#   is root already. The account must be a person (user number 1000-59999
+#   with a login shell), as users-settings has it.
+# - What: a picture is the bytes of a PNG of at most 1 MiB and 1024 pixels a
+#   side (the signature and the header's size are checked; root never decodes
+#   it: the sign-in screen and the lock screen, unprivileged, do). The
+#   person's command makes it from their file, as them. Layouts are up to 8
+#   names of xkeyboard-config's form (letters, digits, _ and -), joined by
+#   ":" to a variant of the same form: nothing that could be read as anything
+#   else by Hyprland's config, which the sign-in screen hands them to.
+# - Where: only the two folders above, made here as root's and 0755 (umask) when
+#   missing, refused when they or the file are a link or not root's; each file
+#   is written beside its place and renamed into it.
+# - Nothing of the caller's is read but stdin and argv, and nothing is run
+#   but packaged programs from a fixed PATH.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+cd / || exit 1
+
+PASSWD=/etc/passwd
+PICTURES=/var/lib/AccountsService/icons
+LAYOUTS=/var/lib/karchy/sign-in
+MAX_BYTES=$((1024 * 1024))
+MAX_SIDE=1024
+MAX_LAYOUTS=8
+
+fail() {
+  echo "account-profile: $1" >&2
+  exit "${2:-1}"
+}
+refuse() { fail "$1" 65; }
+usage() {
+  fail "usage: account-profile [--user <name>] picture set|remove | layouts [<layout>[:<variant>]...] | forget" 64
+}
+
+# A person: a regular account with a login shell (users-settings' rule).
+is_person() {
+  awk -F: -v name="$1" '
+    $1 == name && $3 ~ /^[0-9]+$/ && $3 + 0 >= 1000 && $3 + 0 <= 59999 && $7 !~ /(nologin|false)$/ { found = 1 }
+    END { exit !found }' "$PASSWD" 2>/dev/null
+}
+
+name=""
+if [[ ${1:-} == --user ]]; then
+  [[ -z ${PKEXEC_UID:-} ]] || refuse "Only your own account's picture and layouts can be changed here."
+  name=${2:-}
+  shift 2 2>/dev/null || usage
+  [[ $name =~ ^[a-z_][a-z0-9_-]{0,31}$ ]] || usage
+fi
+
+verb=${1:-}
+case $verb in
+  picture)
+    (($# == 2)) || usage
+    [[ $2 == set || $2 == remove ]] || usage
+    ;;
+  layouts)
+    (($# - 1 <= MAX_LAYOUTS)) || refuse "At most $MAX_LAYOUTS keyboard layouts are kept for the sign-in screen."
+    for layout in "${@:2}"; do
+      [[ $layout =~ ^[a-z0-9_-]{1,32}(:[A-Za-z0-9_-]{1,64})?$ ]] || usage
+    done
+    ;;
+  forget)
+    (($# == 1)) || usage
+    [[ -n $name ]] || usage
+    ;;
+  *) usage ;;
+esac
+
+((EUID == 0)) || fail "This must run as root, through pkexec." 77
+
+if [[ -z $name ]]; then
+  [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]] || fail "Run this through pkexec, or name the person with --user." 64
+  name=$(awk -F: -v uid="$PKEXEC_UID" '$3 == uid { print $1; exit }' "$PASSWD")
+fi
+# A removed account is forgotten after it is gone from the passwd file.
+[[ $verb == forget ]] || is_person "$name" || refuse "$name is not a person's account on this computer."
+
+# The folder, root's and not a link; made when missing.
+folder() {
+  local dir=$1
+  if [[ ! -e $dir && ! -L $dir ]]; then
+    mkdir -p -- "$dir" || fail "Couldn't make $dir."
+  fi
+  [[ -d $dir && ! -L $dir && -O $dir ]] || fail "$dir is not a folder of root's."
+}
+
+# A file in place: not a link and root's, or not there.
+replaceable() {
+  [[ ! -L $1 ]] && { [[ ! -e $1 ]] || [[ -f $1 && -O $1 ]]; } || fail "$1 is not a file of root's."
+}
+
+tmp=""
+trap '[[ -z $tmp ]] || rm -f -- "$tmp"' EXIT
+
+set_picture() {
+  local target=$PICTURES/$name size header width height
+  folder "$PICTURES"
+  replaceable "$target"
+  tmp=$(mktemp "$PICTURES/.$name.XXXXXX") || fail "Couldn't write in $PICTURES."
+  head -c $((MAX_BYTES + 1)) >"$tmp"
+  size=$(stat -c %s -- "$tmp")
+  ((size <= MAX_BYTES)) || refuse "The picture is larger than 1 MB."
+  # The PNG signature, then the IHDR chunk: its width and height.
+  header=$(head -c 24 -- "$tmp" | od -An -v -tx1 | tr -d ' \n')
+  [[ ${header:0:16} == 89504e470d0a1a0a && ${header:24:8} == 49484452 ]] || refuse "That is not a PNG picture."
+  width=$((16#${header:32:8}))
+  height=$((16#${header:40:8}))
+  ((width >= 1 && height >= 1 && width <= MAX_SIDE && height <= MAX_SIDE)) ||
+    refuse "A picture is at most $MAX_SIDE pixels on each side."
+  chmod 0644 -- "$tmp" && mv -f -- "$tmp" "$target" || fail "Couldn't save the picture of $name."
+  tmp=""
+}
+
+remove_picture() {
+  [[ -d $PICTURES ]] || return 0
+  replaceable "$PICTURES/$name"
+  rm -f -- "$PICTURES/$name" || fail "Couldn't remove the picture of $name."
+}
+
+set_layouts() {
+  local target=$LAYOUTS/$name.layouts kb_layout="" kb_variant="" layout
+  if (($# == 0)); then
+    [[ -d $LAYOUTS ]] || return 0
+    replaceable "$target"
+    rm -f -- "$target" || fail "Couldn't remove the layouts of $name."
+    return 0
+  fi
+  for layout in "$@"; do
+    kb_layout+="${kb_layout:+,}${layout%%:*}"
+    [[ $layout == *:* ]] && kb_variant+=",${layout#*:}" || kb_variant+=","
+  done
+  kb_variant=${kb_variant#,}
+  folder "$(dirname "$LAYOUTS")"
+  folder "$LAYOUTS"
+  replaceable "$target"
+  tmp=$(mktemp "$LAYOUTS/.$name.XXXXXX") || fail "Couldn't write in $LAYOUTS."
+  {
+    echo "# The keyboard layouts $name types in, for the sign-in screen (Settings › Input)."
+    echo "XKBLAYOUT=$kb_layout"
+    [[ ${kb_variant//,/} == "" ]] || echo "XKBVARIANT=$kb_variant"
+  } >"$tmp"
+  chmod 0644 -- "$tmp" && mv -f -- "$tmp" "$target" || fail "Couldn't save the layouts of $name."
+  tmp=""
+}
+
+case $verb in
+  picture) if [[ $2 == set ]]; then set_picture; else remove_picture; fi ;;
+  layouts) set_layouts "${@:2}" ;;
+  forget)
+    remove_picture
+    set_layouts
+    ;;
+esac
+exit 0

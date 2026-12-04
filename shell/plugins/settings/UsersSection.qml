@@ -10,7 +10,8 @@ import qs.Ui
 // Settings › Users: the people who use this computer, and whether it logs
 // in by itself (D-139). The page shows what karchy-settings-users status
 // says and sends every change through that command, which asks for an
-// administrator's password each time (/usr/lib/karchy/users-settings). The
+// administrator's password each time (/usr/lib/karchy/users-settings), but
+// for your own picture (/usr/lib/karchy/account-profile, D-290). The
 // rules are the helper's: a control the helper would refuse is switched off
 // with the helper's reason beside it, and a refused name comes back under
 // its field in the helper's words.
@@ -87,7 +88,7 @@ ColumnLayout {
   // The helper's sentence: its last line, without the program's name.
   function sentence(text) {
     var lines = String(text || "").split("\n").map(function(l) { return l.trim() }).filter(function(l) { return l !== "" })
-    return lines.length === 0 ? "" : lines[lines.length - 1].replace(/^users-settings: /, "")
+    return lines.length === 0 ? "" : lines[lines.length - 1].replace(/^(users-settings|account-profile): /, "")
   }
 
   function busy(tag) { return act.running && act.tag === tag }
@@ -222,7 +223,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Users"
-    explanation: "Each person signs in with their own password and has a home folder nobody else can open. An administrator can change the system and these accounts; every change here asks for an administrator's password."
+    explanation: "Each person signs in with their own password and has a home folder nobody else can open. An administrator can change the system and these accounts, with an administrator's password each time."
   }
 
   InlineMessage {

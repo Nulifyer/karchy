@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # karchy:summary=List, add, change and remove this computer's accounts, and set automatic sign-in (Settings › Users)
-# karchy:args=[status | add <name> admin|standard [full name] | remove <name> | full-name <name> [full name] | role <name> admin|standard | reset-password <name> | autologin on|off | password]
-# karchy:examples=karchy settings users | karchy-settings-users status | karchy-settings-users add sam standard "Sam Example" | karchy-settings-users remove sam
+# karchy:args=[status | add <name> admin|standard [full name] | remove <name> | full-name <name> [full name] | role <name> admin|standard | reset-password <name> | picture <name> <file>|none | autologin on|off | password]
+# karchy:examples=karchy settings users | karchy-settings-users status | karchy-settings-users add sam standard "Sam Example" | karchy-settings-users remove sam | karchy-settings-users picture "$USER" ~/Pictures/me.jpg
 # karchy:hidden=true
 
 # The page's side of Settings › Users. Nothing here runs as root: every
@@ -36,6 +36,14 @@
 #                       saved passwords (the keyring) stay locked with the
 #                       old one; they reset them with `karchy-keyring reset`
 #                       or in Settings › Security (D-142)
+#   picture <name> <file>|none
+#                       The account picture the sign-in screen, the lock
+#                       screen and this page show (D-290): any picture
+#                       ImageMagick opens, cut to its middle square and made
+#                       256 pixels, here, as you. none takes it away. Your
+#                       own asks for no password
+#                       (/usr/lib/karchy/account-profile); another person's
+#                       asks for an administrator's
 #   autologin on|off    On an encrypted computer with one person: start the
 #                       desktop after the disk password, or show the login
 #                       screen. Applies at the next start. Off locks saved
@@ -51,6 +59,7 @@
 set -euo pipefail
 
 HELPER=/usr/lib/karchy/users-settings
+PROFILE=/usr/lib/karchy/account-profile
 
 # Messages here are shown on the Settings page as they are.
 fail() {
@@ -132,8 +141,47 @@ change_own_password() {
   karchy-i18n users.passwordChanged
 }
 
+# The picture as the sign-in screen keeps it: the middle square of the
+# file's first frame, turned upright, 256 pixels a side, as a PNG on stdout.
+# ImageMagick reads the file as you, never as root.
+square_png() {
+  [[ -f $1 && -r $1 ]] || fail "$1 can't be read."
+  magick "$1[0]" -auto-orient -thumbnail '256x256^' -gravity center -extent 256x256 -strip png:- 2>/dev/null ||
+    fail "That file isn't a picture karchy can open."
+}
+
+picture() {
+  local name=$1 file=$2 png
+  if [[ $name == "$(id -un)" ]]; then
+    [[ -x $PROFILE ]] || fail "$PROFILE is missing; update karchy-settings."
+    if [[ $file == none ]]; then
+      exec pkexec "$PROFILE" picture remove
+    fi
+    png=$(mktemp)
+    trap 'rm -f "$png"' EXIT
+    square_png "$file" >"$png"
+    pkexec "$PROFILE" picture set <"$png"
+    return
+  fi
+  if [[ $file == none ]]; then
+    as_root picture "$name" remove </dev/null
+  fi
+  # Judged before the picture is made, so a refusal costs no work.
+  local reason code=0
+  reason=$("$HELPER" check picture "$name" set 2>&1 >/dev/null) || code=$?
+  ((code == 0)) || fail "${reason#users-settings: }" "$code"
+  png=$(mktemp)
+  trap 'rm -f "$png"' EXIT
+  square_png "$file" >"$png"
+  pkexec "$HELPER" picture "$name" set <"$png"
+}
+
 case "${1:-}" in
   "") exec karchy-settings users ;;
+  picture)
+    (($# == 3)) || usage
+    picture "$2" "$3"
+    ;;
   status)
     (($# == 1)) || usage
     exec "$HELPER" status

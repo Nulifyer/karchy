@@ -1,3 +1,4 @@
+import Quickshell
 import QtQuick
 import QtQuick.Layouts
 import qs.Commons
@@ -11,8 +12,9 @@ import qs.Ui
 // control switched off with the reason beside it, in the helper's words
 // (karchy-settings-users status).
 //
-// Your own row opens for everyone: it links to Settings › Security, where
-// your password is changed. Other rows open only for an administrator.
+// Your own row opens for everyone: your picture (D-290), and a link to
+// Settings › Security, where your password is changed. Other rows open only
+// for an administrator, who can change their picture too.
 ColumnLayout {
   id: root
   spacing: Style.spacing.md
@@ -28,6 +30,8 @@ ColumnLayout {
   readonly property bool you: user.you === true
   readonly property bool canOpen: you || (page && page.admin)
   readonly property bool canChange: !!(page && page.admin)
+  // Your own picture needs no administrator.
+  readonly property bool canChangePicture: you || canChange
   readonly property string shownName: user.fullName ? user.fullName : user.name
   readonly property string home: user.home || "/home/" + user.name
 
@@ -72,6 +76,23 @@ ColumnLayout {
     })
   }
 
+  // A picture from a file the person picks, through the portal's chooser
+  // (Files). karchy-settings-users makes it square and small.
+  function choosePicture() {
+    if (!page || chooser.running) return
+    chooser.start(["karchy-file-choose", "--title", "Choose a picture", "--folder", Quickshell.env("HOME") + "/Pictures",
+      "--filter", "Pictures|*.png *.jpg *.jpeg *.webp *.gif *.bmp *.avif *.heic *.PNG *.JPG *.JPEG"], function(ok, out) {
+        var path = String(out || "").trim()
+        if (ok && path !== "") page.change("picture:" + user.name, ["picture", user.name, path])
+      })
+  }
+
+  function removePicture() {
+    if (page) page.change("picture:" + user.name, ["picture", user.name, "none"])
+  }
+
+  NetworkAction { id: chooser }
+
   function remove() {
     page.settings.ask(
       "Remove " + user.name + " and delete their home folder with everything in it? This can't be undone.",
@@ -107,12 +128,9 @@ ColumnLayout {
       anchors.rightMargin: Style.spacing.rowPaddingX
       spacing: Style.spacing.lg
 
-      Text {
-        textFormat: Text.PlainText
-        text: Icons.glyph("account.user")
-        color: Commons.Color.foreground
-        font.family: Icons.family
-        font.pixelSize: Style.font.iconLarge
+      AccountPicture {
+        size: 32
+        source: root.user.picture || ""
       }
 
       ColumnLayout {
@@ -175,6 +193,44 @@ ColumnLayout {
       text: root.page ? root.page.failedFor(root.user.name) : ""
       dismissible: true
       onDismissed: root.page.failed = ({})
+    }
+
+    // The picture the sign-in screen, the lock screen and this list show
+    // (Windows: Your info › Choose a file).
+    GridLayout {
+      visible: root.canChangePicture
+      Layout.fillWidth: true
+      columns: root.wide ? 3 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+      SettingsLabel { text: "Picture" }
+      RowLayout {
+        spacing: Style.spacing.controlGap
+        AccountPicture {
+          id: bigPicture
+          size: 64
+          source: root.user.picture || ""
+        }
+        Button {
+          focusable: true
+          bordered: true
+          text: "Choose a file…"
+          accessibleName: root.you ? "Choose a file for your picture" : "Choose a file for the picture of " + root.user.name
+          enabled: !chooser.running
+          busy: !!root.page && root.page.busy("picture:" + root.user.name)
+          onClicked: root.choosePicture()
+        }
+        Button {
+          visible: (root.user.picture || "") !== ""
+          focusable: true
+          bordered: true
+          text: "Remove"
+          accessibleName: root.you ? "Remove your picture" : "Remove the picture of " + root.user.name
+          enabled: !(!!root.page && root.page.busy("picture:" + root.user.name))
+          onClicked: root.removePicture()
+        }
+      }
+      Item { visible: root.wide; Layout.fillWidth: true; implicitHeight: 1 }
     }
 
     GridLayout {

@@ -125,7 +125,7 @@
   {"page": "datetime", "label": "First day of week", "words": ["week starts", "start of week", "calendar", "monday", "sunday"]},
   {"page": "datetime", "label": "Bar clock", "words": ["clock format", "24 hour", "12 hour", "show seconds", "taskbar clock"]},
 
-  {"page": "users", "label": "Accounts", "words": ["user accounts", "other users", "family", "administrator", "remove user", "delete account"]},
+  {"page": "users", "label": "Accounts", "words": ["user accounts", "other users", "family", "administrator", "remove user", "delete account", "account picture", "profile picture", "avatar", "your info"]},
   {"page": "users", "label": "Add user…", "words": ["add account", "new user", "create user"]},
   {"page": "users", "label": "Sign in automatically", "words": ["auto login", "autologin", "automatic login", "sign-in"]},
 
