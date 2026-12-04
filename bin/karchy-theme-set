@@ -147,6 +147,19 @@ choose_theme_background() {
 
   (( ${#backgrounds[@]} > 0 )) || return 1
 
+  # A slideshow shows pictures (D-299): while one is on, the theme brings one
+  # of its pictures rather than a video, where it has one.
+  local slideshow_on=false stills=() background
+  if [[ $(jq -r '.mode // empty' "${XDG_CONFIG_HOME:-$HOME/.config}/karchy/background.json" 2>/dev/null) == slideshow ]]; then
+    for background in "${backgrounds[@]}"; do
+      is_video_path "$background" || stills+=("$background")
+    done
+    if (( ${#stills[@]} > 0 )); then
+      slideshow_on=true
+      backgrounds=("${stills[@]}")
+    fi
+  fi
+
   if [[ $PREVIOUS_THEME_NAME == "$THEME_NAME" ]]; then
     current_background=$(readlink "$CURRENT_BACKGROUND_LINK" 2>/dev/null || true)
     if [[ $theme_path != "$CURRENT_THEME_PATH" && ${current_background%/*} == "$current_theme_backgrounds" ]]; then
@@ -175,7 +188,7 @@ choose_theme_background() {
   if [[ $theme_path != "$CURRENT_THEME_PATH" && ${remembered_background%/*} == "$current_theme_backgrounds" ]]; then
     remembered_background="$theme_path/backgrounds/${remembered_background##*/}"
   fi
-  if [[ -f $remembered_background ]]; then
+  if [[ -f $remembered_background ]] && ! { [[ $slideshow_on == true ]] && is_video_path "$remembered_background"; }; then
     CHOSEN_THEME_BACKGROUND="$remembered_background"
     return
   fi
@@ -213,8 +226,13 @@ set_theme_background() {
   new_background="$CHOSEN_THEME_BACKGROUND"
   new_background_snapshot=""
   # A theme brings its background to every display, as a Windows theme does
-  # (D-299): the displays' own pictures go. A slideshow stays a slideshow.
-  karchy-settings-background clear-displays 2>/dev/null || true
+  # (D-299): the displays' own pictures go. A slideshow stays a slideshow,
+  # unless the theme has videos only: a video is for every display.
+  if is_video_path "$new_background"; then
+    karchy-settings-background clear-displays --picture 2>/dev/null || true
+  else
+    karchy-settings-background clear-displays 2>/dev/null || true
+  fi
   if [[ -n $PREPARED_BACKGROUND_SNAPSHOT && $PREPARED_BACKGROUND == "$new_background" ]]; then
     new_background_snapshot="$PREPARED_BACKGROUND_SNAPSHOT"
   else

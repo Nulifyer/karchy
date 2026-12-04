@@ -54,5 +54,57 @@ is "picture all: every display, the link moves, own pictures and the slideshow g
   "$(q '[.mode, (.displays | length), .background]')" "[\"picture\",0,\"$work/pics/lake.jpg\"]"
 is "…as karchy-theme-bg-set does from anywhere" "$(readlink "$HOME/.local/state/karchy/current/background")" "$work/pics/lake.jpg"
 
+# A slideshow shows pictures: a video background gives way to the album's
+# first picture, and the displays keep their own pictures for afterwards.
+mkdir -p "$work/album" "$work/videos" "$HOME/.local/state/karchy/current/theme/backgrounds"
+cp "$work/pics/lake.jpg" "$work/album/b.jpg"; cp "$work/pics/lake.jpg" "$work/album/a.png"; : >"$work/album/c.mp4"
+cp "$work/pics/lake.jpg" "$HOME/.local/state/karchy/current/theme/backgrounds/1-theme.jpg"
+printf '#!/bin/bash\necho "$*" >>"%s"\n' "$work/shell-calls" >"$work/bin/karchy-shell"
+karchy-theme-bg-set "$work/pics/clip.mp4" >/dev/null 2>&1
+bg picture DP-1 "$work/pics/lake.jpg" >/dev/null
+bg album "$work/album" >/dev/null
+: >"$work/shell-calls"
+bg mode slideshow >/dev/null
+is "slideshow over a video: the album's first picture becomes the background" \
+  "$(q '[.mode, .background, (.displays | length)]')" "[\"slideshow\",\"$work/album/a.png\",1]"
+is "…and the shell is told" "$(cat "$work/shell-calls")" "-q background set $work/album/a.png"
+bg mode picture >/dev/null
+karchy-theme-bg-set "$work/pics/clip.mp4" >/dev/null 2>&1
+bg album "$work/videos" >/dev/null
+bg mode slideshow >/dev/null
+is "an album without pictures: the theme's first one" "$(q '[.mode, .background]')" "[\"slideshow\",\"$HOME/.local/state/karchy/current/theme/backgrounds/1-theme.jpg\"]"
+bg mode picture >/dev/null
+karchy-theme-bg-set "$work/pics/clip.mp4" >/dev/null 2>&1
+rm "$HOME/.local/state/karchy/current/theme/backgrounds/1-theme.jpg"
+err=$(karchy-settings-background mode slideshow 2>&1 >/dev/null); code=$?
+is "no pictures anywhere: refused, the video stays" "$code $(q '[.mode, .background]')" "1 [\"picture\",\"$work/pics/clip.mp4\"]"
+is "…saying why" "$err" "No pictures for a slideshow: the album and the theme's backgrounds have none."
+bg mode slideshow >/dev/null 2>&1
+karchy-theme-bg-set "$work/pics/lake.jpg" >/dev/null 2>&1
+: >"$work/shell-calls"
+bg mode slideshow >/dev/null
+is "a picture background stays as it is" "$(q '[.mode, .background]')$(cat "$work/shell-calls")" "[\"slideshow\",\"$work/pics/lake.jpg\"]"
+
+# A theme switch during a slideshow brings one of the theme's pictures, not
+# the video it would otherwise bring back (karchy-theme-set).
+theme=$work/theme
+mkdir -p "$theme/backgrounds"
+: >"$theme/backgrounds/0-clip.mp4"; : >"$theme/backgrounds/1-hill.jpg"
+choose() {
+  ( THEME_NAME=none CURRENT_THEME_PATH=$theme PREVIOUS_THEME_NAME=other CURRENT_BACKGROUND_LINK=$work/none
+    theme_background_state_file() { echo "$work/remembered"; }
+    eval "$(sed -n -e '/^is_video_path() {/,/^}/p' -e '/^choose_theme_background() {/,/^}/p' "$root/bin/karchy-theme-set")"
+    choose_theme_background && echo "$CHOSEN_THEME_BACKGROUND" )
+}
+echo "$theme/backgrounds/0-clip.mp4" >"$work/remembered"
+bg mode picture >/dev/null
+is "a theme switch brings back the video it had" "$(choose)" "$theme/backgrounds/0-clip.mp4"
+bg mode slideshow >/dev/null
+is "…but during a slideshow one of its pictures" "$(choose)" "$theme/backgrounds/1-hill.jpg"
+rm "$theme/backgrounds/1-hill.jpg"
+is "…or the video, where it has no picture" "$(choose)" "$theme/backgrounds/0-clip.mp4"
+grep -q 'is_video_path "$new_background"' "$root/bin/karchy-theme-set" && grep -q 'clear-displays --picture' "$root/bin/karchy-theme-set"
+is "…which ends the slideshow, as a video set for every display does" "$?" 0
+
 (( fails )) || echo "settings-background: all as expected"
 exit "$fails"
