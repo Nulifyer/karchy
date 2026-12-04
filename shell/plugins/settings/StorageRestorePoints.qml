@@ -44,7 +44,7 @@ ColumnLayout {
   // KARCHY_RESTORE_POINT stands in for the helper, as karchy-snapshot-create
   // takes it (tools/shell-render).
   readonly property string helper: Quickshell.env("KARCHY_RESTORE_POINT") || "/usr/lib/karchy/restore-point"
-  readonly property var rows: Model.restorePointRows(points, page ? page.nowMs : Date.now(), showAll)
+  readonly property var rows: Model.restorePointRows(points, page ? page.nowMs : Date.now(), showAll, Commons.I18n.shortDate)
   readonly property int total: Array.isArray(points) ? points.length : 0
   readonly property bool wide: page ? page.wide : true
 

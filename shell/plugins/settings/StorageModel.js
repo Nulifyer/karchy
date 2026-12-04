@@ -1,4 +1,5 @@
 .import "../../Commons/Format.js" as Format
+.import "../../Commons/Words.js" as Words
 
 // The sums and the words of Settings › Storage, apart from the page so they
 // can be checked on their own (tests/storage-model.js). Everything here works
@@ -53,11 +54,15 @@ function live(volume, space) {
 // "1.6 GB used of 4.3 GB" under every bar.
 function liveLine(figures) {
   if (!figures) return ""
-  return bytes(figures.used) + " used of " + bytes(figures.size)
+  return usedOf(figures.used, figures.size)
+}
+
+function usedOf(used, size) {
+  return Words.fill(Words.t("storage.usedOf", "%1 used of %2"), [bytes(used), bytes(size)])
 }
 
 function fsName(fstype) {
-  var names = { vfat: "FAT", exfat: "exFAT", ntfs: "NTFS", ntfs3: "NTFS", swap: "swap space" }
+  var names = { vfat: "FAT", exfat: "exFAT", ntfs: "NTFS", ntfs3: "NTFS", swap: Words.t("storage.swapSpace", "swap space") }
   return names[fstype] || String(fstype || "")
 }
 
@@ -70,8 +75,9 @@ function mountsText(mounts) {
   })
   if (list.length === 0) return ""
   if (list.length === 1) return list[0]
-  if (list.length === 2) return list[0] + " and " + list[1]
-  return list[0] + ", " + list[1] + " and " + (list.length - 2) + " more"
+  if (list.length === 2) return Words.fill(Words.t("common.listAnd", "%1 and %2"), [list[0], list[1]])
+  return Words.fill(Words.tn("storage.mountsMore", list.length - 2, "%1, %2 and %3 more", "%1, %2 and %3 more"),
+    [list[0], list[1], list.length - 2])
 }
 
 // The mount point a volume is opened at in the file manager: the shortest.
@@ -82,53 +88,59 @@ function mainMount(volume) {
 
 function volumeName(volume) {
   if (!volume) return ""
-  if (volume.role === "system") return "System"
-  if (volume.role === "boot") return "Boot"
-  if (volume.role === "swap") return "Swap"
+  if (volume.role === "system") return Words.t("storage.system", "System")
+  if (volume.role === "boot") return Words.t("storage.boot", "Boot")
+  if (volume.role === "swap") return Words.t("storage.swap", "Swap")
   // The name given to a kept disk (the installer's, as Files shows it), then
   // its own label.
   if (volume.keptName) return String(volume.keptName)
   if (volume.label) return String(volume.label)
   var mount = mainMount(volume)
   if (mount) return mount.split("/").pop() || mount
-  if (volume.locked) return "Encrypted volume"
-  return bytes(volume.size) + " volume"
+  if (volume.locked) return Words.t("storage.encryptedVolume", "Encrypted volume")
+  return Words.fill(Words.t("storage.sizedVolume", "%1 volume"), [bytes(volume.size)])
 }
 
 // "btrfs, encrypted · / and /home", "ext4 · not mounted", "locked".
 function volumeDetail(volume) {
   if (!volume) return ""
-  if (volume.locked) return "encrypted, locked"
-  var kind = fsName(volume.fstype) + (volume.encrypted ? ", encrypted" : "")
+  if (volume.locked) return Words.t("storage.encryptedLocked", "encrypted, locked")
+  var kind = volume.encrypted ? Words.fill(Words.t("storage.fsEncrypted", "%1, encrypted"), [fsName(volume.fstype)]) : fsName(volume.fstype)
   if (volume.role === "swap") return kind
   var where = mountsText(volume.mounts)
-  return kind + " · " + (where !== "" ? where : "not mounted")
+  return kind + " · " + (where !== "" ? where : Words.t("storage.notMountedLower", "not mounted"))
 }
 
 function diskTitle(disk) {
   if (!disk) return ""
   if (disk.model) return String(disk.model)
-  if (disk.transport === "virtio") return "Virtual disk"
-  return "Disk " + disk.name
+  if (disk.transport === "virtio") return Words.t("storage.virtualDisk", "Virtual disk")
+  return Words.fill(Words.t("storage.diskNamed", "Disk %1"), [disk.name])
 }
 
 // "NVMe, 1 TB".
 function diskKind(disk) {
-  var names = { nvme: "NVMe", sata: "SATA", ata: "SATA", usb: "USB", mmc: "Card", virtio: "Virtual", sas: "SAS", scsi: "SCSI" }
+  var names = { nvme: "NVMe", sata: "SATA", ata: "SATA", usb: "USB", mmc: Words.t("storage.transportCard", "Card"),
+    virtio: Words.t("storage.transportVirtual", "Virtual"), sas: "SAS", scsi: "SCSI" }
   var kind = names[disk && disk.transport] || ""
   var size = diskSize(disk && disk.size)
-  return kind !== "" ? kind + ", " + size : size
+  return kind !== "" ? Words.fill(Words.t("storage.diskKindSize", "%1, %2"), [kind, size]) : size
 }
 
-var problems = {
-  "failing": "the disk reports that it is failing",
-  "critical": "the disk raised a critical warning",
-  "media-errors": "data could not be read or written",
-  "spare-low": "its spare blocks are nearly used up",
-  "reallocated": "damaged blocks were replaced by spares",
-  "pending": "blocks are waiting to be replaced",
-  "unreadable": "blocks can't be read",
-  "worn": "it is near the end of its rated life"
+// What a health problem code means, as a clause: the clauses are joined
+// with "; " and the first is capitalized.
+function problemText(code) {
+  var problems = {
+    "failing": Words.t("storage.problem.failing", "the disk reports that it is failing"),
+    "critical": Words.t("storage.problem.critical", "the disk raised a critical warning"),
+    "media-errors": Words.t("storage.problem.mediaErrors", "data could not be read or written"),
+    "spare-low": Words.t("storage.problem.spareLow", "its spare blocks are nearly used up"),
+    "reallocated": Words.t("storage.problem.reallocated", "damaged blocks were replaced by spares"),
+    "pending": Words.t("storage.problem.pending", "blocks are waiting to be replaced"),
+    "unreadable": Words.t("storage.problem.unreadable", "blocks can't be read"),
+    "worn": Words.t("storage.problem.worn", "it is near the end of its rated life")
+  }
+  return problems.hasOwnProperty(code) ? problems[code] : ""
 }
 
 // The entry of `karchy-settings-storage health` that is this disk's: the same
@@ -151,16 +163,17 @@ function health(disk) {
   var h = disk && disk.health
   if (!h) return { state: "", text: "", facts: "", details: "" }
   var facts = []
-  if (typeof h.wear === "number") facts.push(Math.round(h.wear) + "% worn")
-  if (typeof h.temperature === "number") facts.push(Math.round(h.temperature) + " °C")
-  var found = (h.problems || []).map(function(code) { return problems[code] }).filter(function(text) { return !!text })
-  var details = found.length ? found.join("; ") : ""
-  if (details !== "") details = details.charAt(0).toUpperCase() + details.slice(1) + ". Back up what is on this disk."
+  if (typeof h.wear === "number") facts.push(Words.fill(Words.t("storage.worn", "%1% worn"), [Math.round(h.wear)]))
+  if (typeof h.temperature === "number") facts.push(Words.fill(Words.t("storage.celsius", "%1 °C"), [Math.round(h.temperature)]))
+  var found = (h.problems || []).map(problemText).filter(function(text) { return !!text })
+  var details = found.length ? found.join(Words.t("storage.problemJoin", "; ")) : ""
+  if (details !== "") details = Words.fill(Words.t("storage.backUpDisk", "%1. Back up what is on this disk."),
+    [details.charAt(0).toUpperCase() + details.slice(1)])
   var state = ["good", "warning", "asleep"].indexOf(h.health) !== -1 ? h.health : "unknown"
-  return { state: state, text: state === "asleep" ? "" : state, facts: facts.join(", "), details: details }
+  var words = { good: Words.t("storage.health.good", "good"), warning: Words.t("storage.health.warning", "warning"),
+    unknown: Words.t("storage.health.unknown", "unknown"), asleep: "" }
+  return { state: state, text: words[state], facts: facts.join(Words.t("common.listComma", ", ")), details: details }
 }
-
-function plural(n, unit) { return n + " " + unit + (n === 1 ? "" : "s") }
 
 function two(n) { return (n < 10 ? "0" : "") + n }
 function clock(date) { return two(date.getHours()) + ":" + two(date.getMinutes()) }
@@ -180,14 +193,17 @@ var beesKeepingUp = 60
 // error", beside which the page offers the log.
 function beesLine(bees) {
   if (!bees || !bees.available) return ""
-  if (bees.lockedOff) return "Off in this release"
-  if (!bees.on && !bees.active) return "Off"
-  if (!bees.active) return bees.failed ? "Stopped with an error" : bees.waitsForPower ? "Paused" : "Stopped"
-  if (bees.state === "idle") return "Idle"
-  if (bees.state === "starting") return "Running"
+  var off = Words.t("common.off", "Off"), on = Words.t("common.on", "On"), running = Words.t("storage.bees.running", "Running")
+  if (bees.lockedOff) return Words.t("storage.bees.lockedOff", "Off in this release")
+  if (!bees.on && !bees.active) return off
+  if (!bees.active)
+    return bees.failed ? Words.t("storage.bees.failed", "Stopped with an error")
+      : bees.waitsForPower ? Words.t("storage.bees.paused", "Paused") : Words.t("storage.bees.stopped", "Stopped")
+  if (bees.state === "idle") return Words.t("storage.bees.idle", "Idle")
+  if (bees.state === "starting") return running
   if (bees.state === "scanning")
-    return bees.firstPass || !(bees.backlog >= 0 && bees.backlog <= beesKeepingUp) ? "Running" : "On"
-  return "On"
+    return bees.firstPass || !(bees.backlog >= 0 && bees.backlog <= beesKeepingUp) ? running : on
+  return on
 }
 
 // "media" and "truenas" from "//truenas/media".
@@ -198,8 +214,12 @@ function shareName(share) {
 
 function shareState(share) {
   var state = share && share.state
-  if (state === "private") return "only " + ((share && share.keeper) || "its keeper") + " can open it"
-  return state === "connected" ? "connected" : state === "unreachable" ? "not reachable" : "connects when opened"
+  if (state === "private")
+    return share.keeper ? Words.fill(Words.t("storage.share.privateTo", "only %1 can open it"), [share.keeper])
+      : Words.t("storage.share.privateKeeper", "only its keeper can open it")
+  return state === "connected" ? Words.t("storage.share.connected", "connected")
+    : state === "unreachable" ? Words.t("storage.share.unreachable", "not reachable")
+    : Words.t("storage.share.whenOpened", "connects when opened")
 }
 
 // "Who can use it" (D-203), for a kept data disk and a kept share: the
@@ -214,16 +234,17 @@ function diskAccess(volume, administrator) {
   var access = volume && volume.kept ? String(volume.access || "") : ""
   if (access !== "everyone" && access !== "me" && access !== "read") return null
   var owner = String(volume.accessOwner || "")
-  var options = [{ value: "everyone", label: "Everyone on this computer" }, { value: "me", label: "Only me" }]
+  var options = [{ value: "everyone", label: everyoneLabel() }, { value: "me", label: onlyMeLabel() }]
   var value = access
   if (access === "me" && !volume.accessMine) {
     value = "other"
-    options.push({ value: "other", label: owner ? "Only " + owner : "Only its owner" })
+    options.push({ value: "other", label: owner ? onlyLabel(owner) : Words.t("storage.access.onlyOwner", "Only its owner") })
   } else if (access === "read") {
-    options.push({ value: "read", label: owner ? "Only " + owner + " can change files" : "Everyone can open, not change" })
+    options.push({ value: "read", label: owner ? Words.fill(Words.t("storage.access.ownerChanges", "Only %1 can change files"), [owner])
+      : Words.t("storage.access.readOnly", "Everyone can open, not change") })
   }
   return { value: value, options: options, canChange: administrator === true,
-    note: administrator === true ? "" : "An administrator can change this." }
+    note: administrator === true ? "" : Words.t("storage.access.adminChanges", "An administrator can change this.") }
 }
 
 // A share is its keeper's, as a mapped drive is: theirs alone by default.
@@ -233,14 +254,23 @@ function shareAccess(share) {
   if (access !== "everyone" && access !== "me" && access !== "read") return null
   var keeper = String(share.keeper || "")
   var names = shareName(share)
-  var options = [{ value: "me", label: share.mine || !keeper ? "Only me" : "Only " + keeper },
-    { value: "everyone", label: "Everyone on this computer" }]
-  if (access === "read") options.push({ value: "read", label: "Everyone can open" })
-  var whose = share.mine ? "your" : keeper ? keeper + "'s" : "its keeper's"
-  return { value: access, options: options, canChange: share.manage === true,
-    note: access === "everyone" ? "Everyone uses " + whose + " account on " + names.server + "."
-      : share.manage === true ? "" : (keeper || "The person who kept it") + " or an administrator can change this." }
+  var options = [{ value: "me", label: share.mine || !keeper ? onlyMeLabel() : onlyLabel(keeper) },
+    { value: "everyone", label: everyoneLabel() }]
+  if (access === "read") options.push({ value: "read", label: Words.t("storage.access.everyoneOpens", "Everyone can open") })
+  var note = ""
+  if (access === "everyone")
+    note = share.mine ? Words.fill(Words.t("storage.access.usesYours", "Everyone uses your account on %1."), [names.server])
+      : keeper ? Words.fill(Words.t("storage.access.usesKeepers", "Everyone uses %1's account on %2."), [keeper, names.server])
+      : Words.fill(Words.t("storage.access.usesItsKeepers", "Everyone uses its keeper's account on %1."), [names.server])
+  else if (share.manage !== true)
+    note = keeper ? Words.fill(Words.t("storage.access.keeperChanges", "%1 or an administrator can change this."), [keeper])
+      : Words.t("storage.access.keeperOrAdmin", "The person who kept it or an administrator can change this.")
+  return { value: access, options: options, canChange: share.manage === true, note: note }
 }
+
+function everyoneLabel() { return Words.t("storage.access.everyone", "Everyone on this computer") }
+function onlyMeLabel() { return Words.t("storage.access.onlyMe", "Only me") }
+function onlyLabel(name) { return Words.fill(Words.t("storage.access.only", "Only %1"), [name]) }
 
 function accessLabel(choice) {
   if (!choice) return ""
@@ -338,9 +368,9 @@ function places(disks, shares, usage) {
       out.push({
         key: volume.path, kind: system ? "system" : kind, name: volumeName(volume), state: state,
         target: !mounted ? "" : system ? "/" : mainMount(volume), path: volume.path, space: space,
-        line: space ? bytes(space.share * space.size) + " used of " + bytes(space.size)
-          : state === "unlock" ? "Locked · " + bytes(volume.size)
-          : state === "mount" ? "Not mounted · " + bytes(volume.size) : bytes(volume.size)
+        line: space ? usedOf(space.share * space.size, space.size)
+          : state === "unlock" ? Words.fill(Words.t("storage.place.locked", "Locked · %1"), [bytes(volume.size)])
+          : state === "mount" ? Words.fill(Words.t("storage.place.notMounted", "Not mounted · %1"), [bytes(volume.size)]) : bytes(volume.size)
       })
     })
   }
@@ -357,8 +387,10 @@ function places(disks, shares, usage) {
     out.push({
       key: "share:" + share.target, kind: "share", name: names.name,
       state: share.state === "unreachable" ? "unreachable" : "open", target: share.target, path: "", space: space,
-      line: space ? bytes(space.share * space.size) + " used of " + bytes(space.size)
-        : share.state === "unreachable" ? "Not reachable" : share.state === "connected" ? "On " + names.server : "Connects when opened"
+      line: space ? usedOf(space.share * space.size, space.size)
+        : share.state === "unreachable" ? Words.t("storage.place.unreachable", "Not reachable")
+        : share.state === "connected" ? Words.fill(Words.t("storage.place.onServer", "On %1"), [names.server])
+        : Words.t("storage.place.whenOpened", "Connects when opened")
     })
   })
   return out
@@ -367,10 +399,10 @@ function places(disks, shares, usage) {
 // What activating a tile does, as its button says it.
 function placeAction(place) {
   if (!place) return ""
-  if (place.state === "unlock") return "Unlock " + place.name + "…"
-  if (place.state === "mount") return "Mount " + place.name
-  if (place.state === "unreachable") return place.name + " can't be reached"
-  return "Open " + place.name + " in Files"
+  if (place.state === "unlock") return Words.fill(Words.t("storage.place.unlock", "Unlock %1…"), [place.name])
+  if (place.state === "mount") return Words.fill(Words.t("storage.place.mount", "Mount %1"), [place.name])
+  if (place.state === "unreachable") return Words.fill(Words.t("storage.place.cantReach", "%1 can't be reached"), [place.name])
+  return Words.fill(Words.t("storage.openInFilesNamed", "Open %1 in Files"), [place.name])
 }
 
 // Internal disks first, as the system sees them; removable ones apart.
@@ -392,7 +424,12 @@ function split(disks) {
 // size is "Empty" (the Trash) or "None" with nothing to remove.
 // known is false until that row's line has arrived.
 var cleanupOrder = ["cache", "temp", "trash", "orphans"]
-var cleanupTitles = { cache: "Package cache", temp: "Temporary files", trash: "Trash", orphans: "Unneeded packages" }
+function cleanupTitle(id) {
+  if (id === "cache") return Words.t("storage.cleanup.cache", "Package cache")
+  if (id === "temp") return Words.t("storage.cleanup.temp", "Temporary files")
+  if (id === "trash") return Words.t("storage.cleanup.trash", "Trash")
+  return Words.t("storage.cleanup.orphans", "Unneeded packages")
+}
 var cleanupOnByDefault = { cache: true, temp: true }
 
 function cleanupItems(text) {
@@ -407,16 +444,17 @@ function cleanupItems(text) {
 }
 
 // What a row is, read once behind its (i). The Trash needs none.
-var cleanupInfo = {
-  cache: "Downloaded copies of older package versions and of packages no longer installed. The newest version of each installed package is kept.",
-  temp: "Files apps keep to start and load faster; they make them again when needed. What open apps are using stays.",
-  orphans: "Packages that came with something else and that nothing needs any more. They are listed by name before anything is removed."
+function cleanupInfo(id) {
+  if (id === "cache") return Words.t("storage.cleanup.cacheInfo", "Downloaded copies of older package versions and of packages no longer installed. The newest version of each installed package is kept.")
+  if (id === "temp") return Words.t("storage.cleanup.tempInfo", "Files apps keep to start and load faster; they make them again when needed. What open apps are using stays.")
+  if (id === "orphans") return Words.t("storage.cleanup.orphansInfo", "Packages that came with something else and that nothing needs any more. They are listed by name before anything is removed.")
+  return ""
 }
 
 // The size, or a word for nothing to remove.
 function cleanupSize(id, item) {
   if (!item) return ""
-  if ((Number(item.count) || 0) === 0) return id === "trash" ? "Empty" : "None"
+  if ((Number(item.count) || 0) === 0) return id === "trash" ? Words.t("storage.cleanup.empty", "Empty") : Words.t("storage.cleanup.none", "None")
   return bytes(Number(item.bytes) || 0)
 }
 
@@ -427,7 +465,7 @@ function cleanupRows(items, picked) {
     var empty = !item || (Number(item.count) || 0) === 0
     var choice = picked && picked[id] !== undefined ? picked[id] === true : cleanupOnByDefault[id] === true
     return {
-      id: id, title: cleanupTitles[id], info: cleanupInfo[id] || "",
+      id: id, title: cleanupTitle(id), info: cleanupInfo(id),
       bytes: bytesNow, size: cleanupSize(id, item), known: !!item, empty: empty,
       checked: !empty && choice, packages: item && Array.isArray(item.packages) ? item.packages : []
     }
@@ -445,7 +483,8 @@ function cleanupTotal(rows) {
 // The button: "Clean up 1.25 GB", or "Clean up" with nothing ticked (it is
 // disabled then). Packages are counted by their installed size.
 function cleanupLabel(rows) {
-  return cleanupChecked(rows).length === 0 ? "Clean up" : "Clean up " + bytes(cleanupTotal(rows))
+  return cleanupChecked(rows).length === 0 ? Words.t("storage.cleanUp", "Clean up")
+    : Words.fill(Words.t("storage.cleanUpSize", "Clean up %1"), [bytes(cleanupTotal(rows))])
 }
 
 // `karchy-storage-cleanup clean`'s arguments for the ticked rows. The
@@ -461,13 +500,14 @@ function cleanupArgs(rows) {
 function cleanupQuestion(rows) {
   var parts = []
   cleanupChecked(rows).forEach(function(row) {
-    if (row.id === "trash") parts.push("everything in the Trash is deleted for good")
-    if (row.id === "orphans") parts.push(plural(row.packages.length, "package") + " "
-      + (row.packages.length === 1 ? "is" : "are") + " removed (" + row.packages.map(function(p) { return p.name }).join(", ") + ")")
+    if (row.id === "trash") parts.push(Words.t("storage.cleanup.trashGone", "everything in the Trash is deleted for good"))
+    if (row.id === "orphans")
+      parts.push(Words.fill(Words.tn("storage.cleanup.packagesGone", row.packages.length, "%1 package is removed (%2)", "%1 packages are removed (%2)"),
+        [row.packages.length, row.packages.map(function(p) { return p.name }).join(", ")]))
   })
   if (parts.length === 0) return ""
-  var text = parts.join(", and ")
-  return "Clean up " + bytes(cleanupTotal(rows)) + "? " + text.charAt(0).toUpperCase() + text.slice(1) + "."
+  var text = parts.join(Words.t("storage.cleanup.join", ", and "))
+  return Words.fill(Words.t("storage.cleanup.ask", "Clean up %1? %2."), [bytes(cleanupTotal(rows)), text.charAt(0).toUpperCase() + text.slice(1)])
 }
 
 // What `clean` printed, as the page says it:
@@ -482,7 +522,7 @@ function cleanupOutcome(text) {
     else if (words[0] === "done" && words.length === 3) { done++; freed += Number(words[2]) || 0 }
     else if (words[0] === "failed" && words.length > 2) failures.push(words.slice(2).join(" "))
   })
-  var said = cancelled ? "" : done > 0 ? "Freed " + bytes(freed) + "." : ""
+  var said = cancelled ? "" : done > 0 ? Words.fill(Words.t("storage.cleanup.freed", "Freed %1."), [bytes(freed)]) : ""
   return { cancelled: cancelled, freed: freed, failures: failures,
     text: failures.length > 0 ? (said !== "" ? said + " " : "") + failures.join(" ") : said,
     kind: failures.length > 0 ? "error" : "info" }
@@ -503,31 +543,41 @@ function restorePointName(typed) {
   var text = String(typed || "").trim()
   if (text === "") return ""
   if (/^before /i.test(text)) return "B" + text.slice(1)
+  // The name karchy-snapshot-create gives it, stored with the snapshot.
   return "Before " + text
 }
 
 // The line under the description box: what the boot menu will call it.
 function restorePointHint(typed) {
   var name = restorePointName(typed)
-  if (name === "") return "Say what you are about to change. The date and time are added automatically."
-  return "Listed as “" + name + "”, with the date and time."
+  if (name === "") return Words.t("storage.point.hint", "Say what you are about to change. The date and time are added automatically.")
+  return Words.fill(Words.t("storage.point.listedAs", "Listed as “%1”, with the date and time."), [name])
 }
 
 // "Today 04:12", "Yesterday 04:12", "12 Nov 04:12", and "12 Nov 2025" for
-// another year: a restore point's date in the list.
-function restorePointDate(seconds, nowMs) {
+// another year: a restore point's date in the list. With `shortDate`
+// (I18n.shortDate, the regional format's), an older one is that date and
+// its time, as Files writes a date.
+function restorePointDate(seconds, nowMs, shortDate) {
   var then = new Date(Number(seconds) * 1000)
   var now = new Date(nowMs)
   if (!isFinite(then.getTime()) || Number(seconds) <= 0) return ""
   var day = function(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
   var days = Math.round((day(now) - day(then)) / 86400000)
-  if (days === 0) return "Today " + clock(then)
-  if (days === 1) return "Yesterday " + clock(then)
+  if (days === 0) return Words.fill(Words.t("storage.point.today", "Today %1"), [clock(then)])
+  if (days === 1) return Words.fill(Words.t("storage.point.yesterday", "Yesterday %1"), [clock(then)])
+  if (shortDate) return shortDate(then) + " " + clock(then)
   var date = then.getDate() + " " + months[then.getMonth()]
   return then.getFullYear() === now.getFullYear() ? date + " " + clock(then) : date + " " + then.getFullYear()
 }
 
-var restorePointKinds = { update: "Update", apps: "Apps", manual: "Manual", "package": "Package change" }
+function restorePointKind(kind) {
+  if (kind === "update") return Words.t("storage.point.kindUpdate", "Update")
+  if (kind === "apps") return Words.t("storage.point.kindApps", "Apps")
+  if (kind === "manual") return Words.t("storage.point.kindManual", "Manual")
+  if (kind === "package") return Words.t("storage.point.kindPackage", "Package change")
+  return ""
+}
 
 // A package change's description in words. snap-pac describes the restore
 // point it takes before pacman runs by pacman's own command line, cut at 72
@@ -577,30 +627,31 @@ function packageChangeWords(text) {
   }).filter(function(n) { return n !== "" })
   // "a", "a and b", "a, b and c", "a, b and 3 more"; "a, b and more" where
   // the line was cut.
-  var list = function(verb) {
+  var list = function() {
     if (names.length === 0) return ""
-    var items = cut ? names.slice(0, 2).concat(["more"])
-      : names.length > 3 ? names.slice(0, 2).concat([(names.length - 2) + " more"]) : names
-    var last = items[items.length - 1]
-    return verb + " " + (items.length === 1 ? last : items.slice(0, -1).join(", ") + " and " + last)
+    if (names.length === 1 && !cut) return names[0]
+    var head = names.slice(0, 2)
+    if (cut) return Words.fill(Words.t("storage.point.namesAndMore", "%1 and more"), [head.join(", ")])
+    if (names.length > 3) return Words.fill(Words.tn("storage.point.namesMore", names.length - 2, "%1 and %2 more", "%1 and %2 more"), [head.join(", "), names.length - 2])
+    return Words.fill(Words.t("common.listAnd", "%1 and %2"), [names.slice(0, -1).join(", "), names[names.length - 1]])
   }
-  if (op === "S" && upgrade) {
-    var also = list("installed")
-    return "Updated all packages" + (also !== "" ? " and " + also : "")
-  }
-  var said = list(op === "R" ? "Removed" : "Installed")
-  return said !== "" ? said : raw
+  var said = list()
+  if (op === "S" && upgrade)
+    return said !== "" ? Words.fill(Words.t("storage.point.updatedAllAnd", "Updated all packages and installed %1"), [said])
+      : Words.t("storage.point.updatedAll", "Updated all packages")
+  if (said === "") return raw
+  return Words.fill(op === "R" ? Words.t("storage.point.removed", "Removed %1") : Words.t("storage.point.installed", "Installed %1"), [said])
 }
 
 // The list's rows, newest first: { number, date, description, kind }. All of
 // them when `all`, else the newest `restorePointsShown`.
 var restorePointsShown = 5
-function restorePointRows(points, nowMs, all) {
+function restorePointRows(points, nowMs, all, shortDate) {
   if (!Array.isArray(points)) return []
   var rows = points.filter(function(p) { return p && typeof p === "object" }).map(function(p) {
-    return { number: Number(p.number), date: restorePointDate(p.date, nowMs),
+    return { number: Number(p.number), date: restorePointDate(p.date, nowMs, shortDate),
       description: p.kind === "package" ? packageChangeWords(p.description) : String(p.description || ""),
-      kind: restorePointKinds[p.kind] || "" }
+      kind: restorePointKind(p.kind) }
   })
   return all ? rows : rows.slice(0, restorePointsShown)
 }
@@ -611,7 +662,7 @@ function restorePointRefusal(exitCode, stderr) {
   if (exitCode === 0) return ""
   var said = lastLine(stderr)
   if (exitCode === 65 && said !== "") return said
-  return said !== "" ? said : "The description could not be checked."
+  return said !== "" ? said : Words.t("storage.point.notChecked", "The description could not be checked.")
 }
 
 function lastLine(text) {
@@ -626,12 +677,13 @@ function lastLine(text) {
 function restorePointOutcome(exitCode, stdout, stderr) {
   if (exitCode === 130) return { state: "cancelled", text: "" }
   var said = lastLine(stderr)
-  if (exitCode === 65) return { state: "refused", text: said !== "" ? said : "That description can't be used." }
-  if (exitCode !== 0) return { state: "failed", text: said !== "" ? said : "No restore point was made." }
+  if (exitCode === 65) return { state: "refused", text: said !== "" ? said : Words.t("storage.point.refused", "That description can't be used.") }
+  if (exitCode !== 0) return { state: "failed", text: said !== "" ? said : Words.t("storage.point.failed", "No restore point was made.") }
   var made
   try { made = JSON.parse(stdout) } catch (e) { made = null }
-  var name = made && made.description ? " “" + made.description + "”" : ""
-  return { state: "created", text: "The restore point" + name + " was created." }
+  return { state: "created", text: made && made.description
+    ? Words.fill(Words.t("storage.point.createdNamed", "The restore point “%1” was created."), [made.description])
+    : Words.t("storage.point.created", "The restore point was created.") }
 }
 
 if (typeof module !== "undefined") {
@@ -642,7 +694,7 @@ if (typeof module !== "undefined") {
     beesLine: beesLine, shareName: shareName, shareState: shareState,
     diskAccess: diskAccess, shareAccess: shareAccess, accessLabel: accessLabel,
     volumeActions: volumeActions, split: split, deviceText: deviceText,
-    opensAsPlace: opensAsPlace, places: places, placeAction: placeAction, plural: plural,
+    opensAsPlace: opensAsPlace, places: places, placeAction: placeAction,
     cleanupItems: cleanupItems, cleanupRows: cleanupRows, cleanupTotal: cleanupTotal, cleanupLabel: cleanupLabel,
     cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome,
     restorePoints: restorePoints, restorePointName: restorePointName, restorePointHint: restorePointHint,
