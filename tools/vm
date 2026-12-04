@@ -816,9 +816,9 @@ cmd_status() {
     fi
   fi
   if [[ -r "$ISO_DIR/$ISO_NAME" ]]; then
-    echo "iso: $ISO_DIR/$ISO_NAME"
+    echo "fetched iso: $ISO_DIR/$ISO_NAME"
   else
-    echo "iso: not fetched"
+    echo "fetched iso: none (tools/vm fetch)"
   fi
 }
 
