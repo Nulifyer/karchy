@@ -829,4 +829,25 @@ table.sort(floated)
 eq(table.concat(floated, ", "), "first off, hidden off, second off", "back to tiling, they all tile")
 eq(tagged(first, workspace_modes.FLOATED_TAG) or tagged(second, "karchy-floating-workspace"), false, "and nothing of the floating mode stays on them")
 
+
+-- A window on a half tiles, is carried to a same-size monitor whose workspace
+-- floats and comes back on the half there (D-275): the arrow the other way
+-- gives it its earlier place on that monitor, not on the first one.
+reset()
+monitors[2].width, monitors[2].height = 1280, 800
+o.workspace_mode({ workspace = "4", mode = "floating" })
+workspace = { id = 4 }
+local carried = app("carried", { workspace = { id = 4 } })
+
+snap_left()
+o.workspace_mode({ workspace = "4", mode = "dwindle" })
+carried.floating, carried.at, carried.size = false, { x = 10, y = 41 }, { x = 1260, y = 749 }
+carried.monitor, carried.workspace = monitors[2], { id = 5 }
+workspace = { id = 5 }
+o.workspace_mode({ workspace = "5", mode = "floating" })
+carried.floating = true
+snap_right()
+eq(carried.at.x >= monitors[2].x, true, "the earlier place is on the monitor the window is on now: " .. box(carried))
+eq(carried.monitor.name, monitors[2].name, "and the window stays there")
+
 print(string.format("window-stacking: %d checks passed", checks))

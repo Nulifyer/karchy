@@ -39,7 +39,10 @@
 require("default.hypr.helpers")
 local workspace_modes = require("default.hypr.workspace-modes")
 
-local BEFORE = "karchy-before-snap-"
+-- The place and size from before the first snap, from the corner of the
+-- window's monitor, so it stays right when the window is carried to another
+-- monitor or floats again on one (D-275).
+local BEFORE = "karchy-before-snap-at-"
 local OPPOSITE = { l = "r", r = "l" }
 -- The halves and quarters: the side, then "t" or "b" for a quarter.
 local ZONES = { "l", "r", "lt", "lb", "rt", "rb" }
@@ -142,8 +145,18 @@ local function before_tag(window)
   return workspace_modes.read_box(window, BEFORE) ~= nil
 end
 
+local function corner(window)
+  local monitor = window.monitor
+  return monitor and monitor.x or 0, monitor and monitor.y or 0
+end
+
 local function before(window)
-  return workspace_modes.read_box(window, BEFORE)
+  local box = workspace_modes.read_box(window, BEFORE)
+  if box then
+    local x, y = corner(window)
+    box.x, box.y = box.x + x, box.y + y
+  end
+  return box
 end
 
 local function forget(window)
@@ -151,7 +164,8 @@ local function forget(window)
 end
 
 local function remember(window, box)
-  workspace_modes.keep_box(window, BEFORE, box)
+  local x, y = corner(window)
+  workspace_modes.keep_box(window, BEFORE, { x = box.x - x, y = box.y - y, w = box.w, h = box.h })
 end
 
 -- Hyprland resizes a floating window around its middle, so the place is set
@@ -241,11 +255,9 @@ local function to_next_monitor(window, direction, zone)
     return
   end
 
-  local box, earlier = zone_box(target, OPPOSITE[direction] .. zone:sub(2, 2), window), before(window)
-  if earlier then
-    earlier.x, earlier.y = earlier.x - from.x + target.x, earlier.y - from.y + target.y
-    remember(window, earlier)
-  end
+  -- The place from before the snap is kept from the monitor's corner, so it
+  -- is on this monitor now without being moved.
+  local box = zone_box(target, OPPOSITE[direction] .. zone:sub(2, 2), window)
   if box then
     put(window, box)
   end
