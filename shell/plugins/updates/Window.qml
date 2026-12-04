@@ -756,12 +756,12 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.systemChanges.length > 0
-            title: Commons.I18n.t("vms.system")
+            title: Commons.I18n.t("updates.system")
             trailing: Button {
               focusable: true
               bordered: true
               visible: root.systemChanges.length > root.systemShown
-              text: root.showAllSystem ? Commons.I18n.t("updates.showFewer") : Commons.I18n.t("quickInstall.showAll").arg(Commons.I18n.formatNumber(root.systemChanges.length))
+              text: root.showAllSystem ? Commons.I18n.t("updates.showFewer") : Commons.I18n.t("updates.showAll").arg(Commons.I18n.formatNumber(root.systemChanges.length))
               onClicked: root.showAllSystem = !root.showAllSystem
             }
             Repeater {
@@ -833,7 +833,7 @@ Item {
               focusable: true
               bordered: true
               visible: root.history.length > root.historyShown
-              text: root.showAllHistory ? Commons.I18n.t("updates.showFewer") : Commons.I18n.t("quickInstall.showAll").arg(Commons.I18n.formatNumber(root.history.length))
+              text: root.showAllHistory ? Commons.I18n.t("updates.showFewer") : Commons.I18n.t("updates.showAll").arg(Commons.I18n.formatNumber(root.history.length))
               onClicked: root.showAllHistory = !root.showAllHistory
             }
             Repeater {

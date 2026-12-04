@@ -69,7 +69,7 @@ ColumnLayout {
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: if (text.trim() !== "") root.load(text) }
     stderr: StdioCollector { id: actErr; waitForEnd: true }
     onExited: function(code) {
-      if (code !== 0) root.error = actErr.text.trim() || Commons.I18n.t("network.commandFailed").arg(code)
+      if (code !== 0) root.error = actErr.text.trim() || Commons.I18n.t("startup.commandFailed").arg(code)
       root.busyId = ""
     }
   }
@@ -94,7 +94,7 @@ ColumnLayout {
     busy: !root.readFailed
     iconName: "app.launch"
     title: root.readFailed ? Commons.I18n.t("startup.readFailed") : Commons.I18n.t("startup.reading")
-    actionText: root.readFailed ? Commons.I18n.t("printers.tryAgain") : ""
+    actionText: root.readFailed ? Commons.I18n.t("startup.tryAgain") : ""
     actionFocusable: true
     onAction: { root.readFailed = false; root.refresh() }
   }

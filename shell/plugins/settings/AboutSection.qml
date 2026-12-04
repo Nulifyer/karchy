@@ -233,8 +233,8 @@ ColumnLayout {
           visible: fact.isTheme
           focusable: true
           bordered: true
-          text: Commons.I18n.t("appearance.change")
-          accessibleName: Commons.I18n.t("appearance.changeTheme")
+          text: Commons.I18n.t("about.change")
+          accessibleName: Commons.I18n.t("about.changeTheme")
           onClicked: Quickshell.execDetached(["karchy-shell", "shell", "summon", "karchy.image-picker", "{\"source\":\"themes\"}"])
         }
         Item { visible: fact.isTheme; Layout.fillWidth: true; implicitHeight: 1 }
@@ -251,7 +251,7 @@ ColumnLayout {
       bordered: true
       enabled: root.model.groups.length > 0
       iconText: Icons.glyph("copy")
-      text: root.copied ? Commons.I18n.t("ssh.copied") : Commons.I18n.t("network.copy")
+      text: root.copied ? Commons.I18n.t("about.copied") : Commons.I18n.t("about.copy")
       accessibleName: Commons.I18n.t("about.copyList")
       onClicked: root.copy()
     }
@@ -261,7 +261,7 @@ ColumnLayout {
     Layout.fillWidth: true
     kind: "error"
     text: root.failed ? Commons.I18n.t("about.readFailed") : ""
-    actionText: Commons.I18n.t("printers.tryAgain")
+    actionText: Commons.I18n.t("about.tryAgain")
     onAction: root.refresh()
   }
 

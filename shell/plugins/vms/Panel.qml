@@ -260,8 +260,8 @@ Panel {
         PanelHero {
           iconText: Icons.glyph("vms")
           title: Commons.I18n.t("vms.title")
-          meta: root.running.length > 0 ? Commons.I18n.tn("containers.running", root.running.length).arg(Commons.I18n.formatNumber(root.running.length))
-      : (root.vms.length > 0 ? Commons.I18n.t("containers.noneRunning") : Commons.I18n.t("vms.none"))
+          meta: root.running.length > 0 ? Commons.I18n.tn("vms.runningCount", root.running.length).arg(Commons.I18n.formatNumber(root.running.length))
+      : (root.vms.length > 0 ? Commons.I18n.t("vms.noneRunning") : Commons.I18n.t("vms.none"))
           metaColor: root.running.length > 0 ? Commons.Color.status.success : dim
           fontFamily: root.bar.fontFamily
           // Pop out: the same things, and everything else, as a window.
@@ -332,7 +332,7 @@ Panel {
             visible: root.moreCount > 0
             width: parent.width
             textFormat: Text.PlainText
-            text: Commons.I18n.tn("containers.moreInWindow", root.moreCount).arg(Commons.I18n.formatNumber(root.moreCount))
+            text: Commons.I18n.tn("vms.moreInWindow", root.moreCount).arg(Commons.I18n.formatNumber(root.moreCount))
             color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
             font.family: root.bar.fontFamily
             font.pixelSize: Style.font.caption

@@ -45,7 +45,7 @@ QtObject {
       key: "gio:" + p.location, kind: p.kind === "phone" ? "phone" : p.kind === "network" ? "gio-share" : "disk",
       name: p.name, state: p.mounted ? "open" : "mount", target: p.kind === "network" ? uri : (p.path || uri), path: p.location,
       space: root.spaceOf(p.space),
-      line: p.space && p.space.size > 0 ? Commons.I18n.t("vms.diskUsedOf").arg(StorageModel.bytes(p.space.size - p.space.free)).arg(StorageModel.bytes(p.space.size))
+      line: p.space && p.space.size > 0 ? Commons.I18n.t("files.diskUsedOf").arg(StorageModel.bytes(p.space.size - p.space.free)).arg(StorageModel.bytes(p.space.size))
         : p.kind === "network" ? (p.server ? Commons.I18n.t("files.onServer").arg(p.server) : Commons.I18n.t("files.connected"))
         : p.mounted ? Commons.I18n.t("files.connected") : Commons.I18n.t("files.notOpened"),
       canUnmount: p.canUnmount, canEject: p.canEject, gio: true

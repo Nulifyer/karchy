@@ -576,7 +576,7 @@ Item {
         var said = root.lastRunText
         if (!root.opened && said !== "" && said !== Model.nothingChanged())
           Quickshell.execDetached(["karchy-notification-send", "-g", "quick-install", Commons.I18n.t("quickInstall.title"), said,
-            "--action", Commons.I18n.t("vms.openQuickInstall"), "karchy-quick-install", "window"])
+            "--action", Commons.I18n.t("quickInstall.openQuickInstall"), "karchy-quick-install", "window"])
         root.refresh()
         applyProc.destroy()
       }
@@ -1153,7 +1153,7 @@ Item {
                 enabled: !root.applying
                 focusable: true
                 bordered: true
-                text: Commons.I18n.t("vms.clear")
+                text: Commons.I18n.t("quickInstall.clear")
                 Keys.onTabPressed: function(event) { root.tabFromBar(clearButton, event) }
                 Keys.onBacktabPressed: function(event) { root.tabFromBar(clearButton, event) }
                 onClicked: root.clearSelected()
@@ -1207,7 +1207,7 @@ Item {
         : root.pendingRemove
         ? Commons.I18n.tn("quickInstall.removeAsk", root.pendingRemove.names.length).arg(Model.namesText(root.pendingRemove.names))
         : ""
-      confirmText: warning ? Commons.I18n.t("quickInstall.continue") : Commons.I18n.t("containers.remove")
+      confirmText: warning ? Commons.I18n.t("quickInstall.continue") : Commons.I18n.t("quickInstall.uninstall")
       onCanceled: {
         root.pendingRemove = null
         root.pendingSetup = null
@@ -1561,11 +1561,11 @@ Item {
     // What full control means is said where it is still to come: here before
     // the install, and in "For you" for an installed app.
     readonly property var setup: Model.setupLines(app, root.multilibOn, installedHere ? [] : root.heldGroups)
-    readonly property string size: info === "loading" ? Commons.I18n.t("files.reading")
+    readonly property string size: info === "loading" ? Commons.I18n.t("quickInstall.reading")
       : Model.sizeText(info, app.source === "aur", !!app.multilib && !root.multilibOn)
     readonly property var rows: {
       var out = [{ label: Commons.I18n.t("quickInstall.packages"), value: Model.installsText(app, info) }]
-      if (!app.feature && size !== "") out.push({ label: Commons.I18n.t("files.colSize"), value: size })
+      if (!app.feature && size !== "") out.push({ label: Commons.I18n.t("quickInstall.colSize"), value: size })
       if (!app.feature) out = out.concat(Model.aboutRows(info))
       if (setup.length > 0) out.push({ label: Commons.I18n.t("quickInstall.setup"), value: setup.join(" ") })
       var access = Model.accessText(app, need)
@@ -1620,7 +1620,7 @@ Item {
       focusable: true
       variant: "destructive"
       bordered: true
-      text: Commons.I18n.t("containers.removeMore")
+      text: Commons.I18n.t("quickInstall.uninstallMore")
       enabled: detailsView.removeEnabled
       Keys.onTabPressed: function(event) { detailsView.tabOut(removeButton, event) }
       Keys.onBacktabPressed: function(event) { detailsView.tabOut(removeButton, event) }

@@ -291,7 +291,7 @@ ColumnLayout {
         ]
 
         SettingRow {
-          label: Commons.I18n.t("network.connectAutomatically")
+          label: Commons.I18n.t("bluetooth.connectAutomatically")
           labelWidth: 0
           checked: deviceCard.modelData.trusted
           onToggled: BluetoothControl.setTrusted(root.deviceFor(deviceCard.modelData), !deviceCard.modelData.trusted)

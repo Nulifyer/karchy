@@ -465,7 +465,7 @@ function driveNotice(result) {
   var body = result.size > 0 ? Words.t("files.driveSizeOpen", "A %1 drive. Select to open it in Files.").replace("%1", Words.bytes(result.size))
     : Words.t("files.driveOpen", "Select to open it in Files.")
   var actions = [{ label: Words.t("files.openInFiles", "Open in Files"), argv: ["karchy-files", result.location] }]
-  if (result.drive) actions.push({ label: Words.t("storage.eject", "Eject"), argv: ["karchy-shell", "karchy.drives", "eject", result.drive, String(result.name || "")] })
+  if (result.drive) actions.push({ label: Words.t("files.eject", "Eject"), argv: ["karchy-shell", "karchy.drives", "eject", result.drive, String(result.name || "")] })
   return { headline: named ? Words.t("files.driveConnected", "“%1” is connected").replace("%1", result.name) : Words.t("files.theDriveConnected", "The drive is connected"),
     body: body, actions: actions }
 }

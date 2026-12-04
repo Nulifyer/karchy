@@ -709,7 +709,7 @@ Item {
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
 
-          FormLabel { text: Commons.I18n.t("files.colName"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FormLabel { text: Commons.I18n.t("vms.name"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
           FieldWithError {
             error: form.errors.name
             TextField {
@@ -753,7 +753,7 @@ Item {
               Hint {
                 Layout.leftMargin: Style.spacing.lg
                 visible: root.hostFree > 0
-                text: Commons.I18n.t("files.free").arg(Model.formatBytes(root.hostFree))
+                text: Commons.I18n.t("vms.hostFree").arg(Model.formatBytes(root.hostFree))
               }
             }
           }
@@ -897,7 +897,7 @@ Item {
       }
 
       Section {
-        title: Commons.I18n.t("settings.title")
+        title: Commons.I18n.t("vms.settingsTitle")
         subtitle: detail.running ? Commons.I18n.t("vms.shutDownToChange") : ""
 
         GridLayout {
@@ -993,7 +993,7 @@ Item {
 
           FormLabel { text: Commons.I18n.t("vms.sound") }
           ButtonGroup {
-            options: [{ value: "spice", label: Commons.I18n.t("vms.inViewer") }, { value: "pipewire", label: Commons.I18n.t("files.always") }, { value: "none", label: Commons.I18n.t("common.off") }]
+            options: [{ value: "spice", label: Commons.I18n.t("vms.inViewer") }, { value: "pipewire", label: Commons.I18n.t("vms.soundAlways") }, { value: "none", label: Commons.I18n.t("common.off") }]
             value: detail.vm.audio
             onChanged: function(value) { root.setKey("audio", value) }
           }
@@ -1007,7 +1007,7 @@ Item {
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
-            label: Commons.I18n.t("files.network")
+            label: Commons.I18n.t("vms.network")
             info: Commons.I18n.t("vms.networkInfo")
             checked: detail.vm.net === "user"
             onToggled: root.setKey("net", checked ? "none" : "user")
@@ -1107,7 +1107,7 @@ Item {
                 label: Commons.I18n.t("vms.access")
                 accessibleName: Commons.I18n.t("vms.accessTo").arg(folderRow.modelData.name)
                 value: folderRow.modelData.read_only ? "ro" : "rw"
-                options: [{ value: "rw", label: Commons.I18n.t("vms.readWrite") }, { value: "ro", label: Commons.I18n.t("files.readOnly") }]
+                options: [{ value: "rw", label: Commons.I18n.t("vms.readWrite") }, { value: "ro", label: Commons.I18n.t("vms.readOnly") }]
                 busy: root.busy === "Saving access " + folderRow.modelData.name
                 onChanged: function(value) {
                   root.run(["share", "set", detail.vm.name, folderRow.modelData.name, value === "ro" ? "--read-only" : "--read-write"],
@@ -1205,11 +1205,11 @@ Item {
               Layout.row: 0
               Layout.column: root.wide ? 3 : 2
               focusable: true
-              text: Commons.I18n.t("storage.restoreMore")
+              text: Commons.I18n.t("vms.restoreMore")
               bordered: true
               busy: root.busy === "Restoring " + modelData.name
               enabled: detail.editable || busy
-              onClicked: root.ask(Commons.I18n.t("vms.restoreAsk").arg(detail.vm.name).arg(modelData.name), Commons.I18n.t("files.restore"), function() {
+              onClicked: root.ask(Commons.I18n.t("vms.restoreAsk").arg(detail.vm.name).arg(modelData.name), Commons.I18n.t("vms.restore"), function() {
                 root.run(["snapshot", "restore", detail.vm.name, modelData.name], "Restoring " + modelData.name)
               })
             }
@@ -1406,7 +1406,7 @@ Item {
     }
     Button {
       focusable: true
-      text: Commons.I18n.t("appearance.chooseMore")
+      text: Commons.I18n.t("vms.chooseMore")
       bordered: true
       onClicked: picker.browse()
     }

@@ -728,7 +728,7 @@ Item {
       iconName: "containers"
       title: Commons.I18n.t("containers.noEngine")
       body: Commons.I18n.t("containers.installEngine")
-      actionText: Commons.I18n.t("vms.openQuickInstall")
+      actionText: Commons.I18n.t("containers.openQuickInstall")
       // A search that finds exactly the two.
       onAction: Quickshell.execDetached(["karchy-quick-install", "window", "container engine"])
     }
@@ -742,7 +742,7 @@ Item {
       iconName: "containers"
       title: root.engine ? Commons.I18n.t("containers.engineNotAnswering").arg(Model.engineName(root.engine)) : Commons.I18n.t("containers.theEngineNotAnswering")
       body: root.engineError
-      actionText: Commons.I18n.t("printers.tryAgain")
+      actionText: Commons.I18n.t("containers.tryAgain")
       onAction: root.refresh()
     }
   }
@@ -771,7 +771,7 @@ Item {
       readonly property string role: Model.statusRole(c)
       // The newest CPU and memory reading, and what to say before one.
       readonly property var usage: root.stats[c.id] || null
-      readonly property string usageState: root.statsError !== "" ? Commons.I18n.t("containers.notAvailable") : Commons.I18n.t("files.reading")
+      readonly property string usageState: root.statsError !== "" ? Commons.I18n.t("containers.notAvailable") : Commons.I18n.t("containers.readingShort")
 
       PageHeader {
         iconName: Model.stateIcon(page.c.state)
@@ -807,7 +807,7 @@ Item {
         Button {
           focusable: true
           variant: "primary"
-          text: page.running ? Commons.I18n.t("containers.stop") : Commons.I18n.t("vms.start")
+          text: page.running ? Commons.I18n.t("containers.stop") : Commons.I18n.t("containers.start")
           iconText: Icons.glyph(page.running ? "media.stop" : "media.play")
           busy: page.busyText === Model.busyLabel(["start"]) || page.busyText === Model.busyLabel(["stop"])
           enabled: page.busyText === "" || busy
@@ -825,10 +825,10 @@ Item {
             .concat(page.c.project ? [{ label: Commons.I18n.t("containers.composeProject"), value: page.c.project + (page.c.service ? " · " + page.c.service : "") }] : [])
             .concat(page.running ? [
               { label: Commons.I18n.t("containers.cpu"), value: page.usage ? Model.cpuText(page.usage.cpu) : page.usageState },
-              { label: Commons.I18n.t("vms.memory"), value: page.usage ? Model.bytesText(page.usage.memory) : page.usageState }
+              { label: Commons.I18n.t("containers.memory"), value: page.usage ? Model.bytesText(page.usage.memory) : page.usageState }
             ] : [])
             .concat([
-              { label: Commons.I18n.t("files.created"), value: Model.ago(page.c.created, root.now) },
+              { label: Commons.I18n.t("containers.created"), value: Model.ago(page.c.created, root.now) },
               { label: "ID", value: String(page.c.id || "").slice(0, 12) }
             ])
         }
@@ -927,7 +927,7 @@ Item {
 
       // Apart at the bottom: what can't be undone, asked about first.
       Section {
-        title: Commons.I18n.t("vms.cantUndo")
+        title: Commons.I18n.t("containers.cantUndo")
         DangerRow {
           title: Commons.I18n.t("containers.removeThis")
           description: page.running ? Commons.I18n.t("containers.removeNoteRunning") : Commons.I18n.t("containers.removeNote")
@@ -1069,7 +1069,7 @@ Item {
       }
 
       Section {
-        title: Commons.I18n.t("vms.cantUndo")
+        title: Commons.I18n.t("containers.cantUndo")
         DangerRow {
           title: Commons.I18n.t("containers.prune")
           description: Commons.I18n.t("containers.pruneNote")
@@ -1112,7 +1112,7 @@ Item {
         iconName: "containers.volume"
         title: Commons.I18n.t("containers.volumesFailed")
         body: root.volumesError
-        actionText: Commons.I18n.t("printers.tryAgain")
+        actionText: Commons.I18n.t("containers.tryAgain")
         onAction: volumesProc.request()
       }
 

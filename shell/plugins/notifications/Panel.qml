@@ -39,7 +39,7 @@ Panel {
     anchors.fill: parent
     bar: root.bar
     text: Icons.glyph(root.doNotDisturb ? "notify.silenced" : "notify.bell")
-    tooltipText: root.doNotDisturb ? I18n.t("bar.doNotDisturbOn")
+    tooltipText: root.doNotDisturb ? I18n.t("notifications.doNotDisturbIsOn")
       : root.unseenCount > 0
         ? I18n.tn("notifications.newCount", root.unseenCount).arg(I18n.formatNumber(root.unseenCount))
         : I18n.t("notifications.title")

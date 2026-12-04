@@ -322,7 +322,7 @@ ColumnLayout {
         ButtonGroup {
           accessibleName: Commons.I18n.t("accessibility.contrastTheme")
           options: [
-            { value: "none", label: Commons.I18n.t("vms.none") },
+            { value: "none", label: Commons.I18n.t("accessibility.none") },
             { value: "dark", label: Commons.I18n.t("accessibility.dark") },
             { value: "light", label: Commons.I18n.t("accessibility.light") }
           ]

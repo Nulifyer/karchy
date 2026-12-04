@@ -208,9 +208,9 @@ Item {
             password: true
             foreground: root.foreground
             accent: root.accent
-            placeholderText: Commons.I18n.t("network.passwordLabel")
+            placeholderText: Commons.I18n.t("files.passwordLabel")
             enabled: panel.visible
-            Accessible.name: Commons.I18n.t("network.passwordLabel")
+            Accessible.name: Commons.I18n.t("files.passwordLabel")
             onAccepted: prompt.submit()
           }
 

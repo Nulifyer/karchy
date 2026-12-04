@@ -67,7 +67,7 @@ FocusScope {
         visible: root.drives.error !== ""
         kind: "error"
         text: root.drives.error
-        actionText: Commons.I18n.t("printers.tryAgain")
+        actionText: Commons.I18n.t("files.tryAgain")
         onAction: root.drives.refresh()
       }
 

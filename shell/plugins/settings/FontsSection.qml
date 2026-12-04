@@ -296,7 +296,7 @@ ColumnLayout {
   InlineMessage {
     kind: "error"
     text: root.installError
-    actionText: Commons.I18n.t("printers.tryAgain")
+    actionText: Commons.I18n.t("fonts.tryAgain")
     onAction: if (root.failed) root.installFont(root.failed.id, root.failed.name, root.failed.family)
     dismissible: true
     onDismissed: root.installError = ""

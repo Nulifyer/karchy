@@ -965,8 +965,8 @@ Item {
     let list = []
     if (row.location) list.push({ label: Commons.I18n.t("common.open"), icon: "files.open", run: function() { root.go(row.location) } })
     if (row.pin) list = list.concat([
-      { label: Commons.I18n.t("input.moveUp"), icon: "ui.arrow.up", enabled: Model.pinIndex(root.pins, row.location) > 0, run: function() { root.movePin(row.location, -1) } },
-      { label: Commons.I18n.t("input.moveDown"), icon: "ui.arrow.down", enabled: Model.pinIndex(root.pins, row.location) < root.pins.length - 1, run: function() { root.movePin(row.location, 1) } },
+      { label: Commons.I18n.t("files.moveUp"), icon: "ui.arrow.up", enabled: Model.pinIndex(root.pins, row.location) > 0, run: function() { root.movePin(row.location, -1) } },
+      { label: Commons.I18n.t("files.moveDown"), icon: "ui.arrow.down", enabled: Model.pinIndex(root.pins, row.location) < root.pins.length - 1, run: function() { root.movePin(row.location, 1) } },
       { separator: true },
       { label: Commons.I18n.t("files.unpin"), icon: "files.pin.off", run: function() { root.unpin(row.location) } }
     ])
@@ -977,9 +977,9 @@ Item {
 
   function placeItems(place) {
     const list = []
-    if (place.state !== "open") list.push({ label: place.state === "unlock" ? Commons.I18n.t("storage.unlockMore") : Commons.I18n.t("storage.mount"), icon: "files.open", run: function() { drives.open(place) } })
+    if (place.state !== "open") list.push({ label: place.state === "unlock" ? Commons.I18n.t("files.unlockMore") : Commons.I18n.t("files.mount"), icon: "files.open", run: function() { drives.open(place) } })
     if (place.state === "open" && (place.kind === "usb" || place.kind === "phone" || (place.gio && place.canEject)))
-      list.push({ label: Commons.I18n.t("storage.eject"), icon: "files.eject", run: function() { drives.eject(place) } })
+      list.push({ label: Commons.I18n.t("files.eject"), icon: "files.eject", run: function() { drives.eject(place) } })
     else if (place.gio && place.state === "open")
       list.push({ label: Commons.I18n.t("files.disconnect"), icon: "files.eject", run: function() { drives.eject(place) } })
     if (place.state === "open" && place.target) list.push({ label: Commons.I18n.t("files.copyPath"), icon: "files.copy.path", run: function() { FileOps.copyText(place.target); root.toast(Commons.I18n.t("files.pathCopied"), false) } })
@@ -1322,7 +1322,7 @@ Item {
               body: root.connectError !== "" ? root.connectError
                 : folder.status === FolderModel.Failed || folder.status === FolderModel.NotFound ? folder.errorText
                 : folder.status === FolderModel.Ready ? empty.body : ""
-              actionText: root.connectError !== "" || folder.status === FolderModel.Failed ? Commons.I18n.t("printers.tryAgain")
+              actionText: root.connectError !== "" || folder.status === FolderModel.Failed ? Commons.I18n.t("files.tryAgain")
                 : folder.status === FolderModel.NotFound ? Commons.I18n.t("files.goUp")
                 : folder.status === FolderModel.Ready ? (empty.actionText || "") : ""
               onAction: {
@@ -1600,7 +1600,7 @@ Item {
         onToggled: checked = !checked
       }
       buttons: [
-        Button { text: Commons.I18n.t("keybindings.keepBoth"); variant: "primary"; focusable: true; onClicked: FileOps.resolve(conflictDialog.job.id, "both", forAll.checked) },
+        Button { text: Commons.I18n.t("files.keepBoth"); variant: "primary"; focusable: true; onClicked: FileOps.resolve(conflictDialog.job.id, "both", forAll.checked) },
         Button { text: Commons.I18n.t("files.replace"); focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "replace", forAll.checked) },
         Button { text: Commons.I18n.t("files.skip"); focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "skip", forAll.checked) }
       ]
@@ -1623,7 +1623,7 @@ Item {
         archivePassword.text = ""
       }
 
-      TextField { id: archivePassword; Layout.fillWidth: true; password: true; placeholderText: Commons.I18n.t("network.passwordLabel"); onAccepted: archivePasswordDialog.send() }
+      TextField { id: archivePassword; Layout.fillWidth: true; password: true; placeholderText: Commons.I18n.t("files.passwordLabel"); onAccepted: archivePasswordDialog.send() }
       Text {
         visible: archivePasswordDialog.q.wrong === true
         Layout.fillWidth: true
@@ -1667,7 +1667,7 @@ Item {
         spacing: Style.spacing.controlGap
         TextField { id: destField; Layout.fillWidth: true; onAccepted: extractDialog.run() }
         Button {
-          text: Commons.I18n.t("appearance.browse")
+          text: Commons.I18n.t("files.browse")
           focusable: true
           bordered: true
           enabled: !browse.running
@@ -1736,11 +1736,11 @@ Item {
       TextField { id: userField; Layout.fillWidth: true; visible: passwordDialog.q.needUser !== false; onAccepted: passwordField.forceActiveFocus() }
       Text { text: Commons.I18n.t("files.domain"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; visible: passwordDialog.q.needDomain === true }
       TextField { id: domainField; Layout.fillWidth: true; visible: passwordDialog.q.needDomain === true }
-      Text { text: Commons.I18n.t("network.passwordLabel"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
+      Text { text: Commons.I18n.t("files.passwordLabel"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
       TextField { id: passwordField; Layout.fillWidth: true; password: true; onAccepted: passwordDialog.reply(false) }
       CheckBox { id: remember; visible: passwordDialog.q.canRemember === true; text: Commons.I18n.t("files.rememberPassword"); checked: true; onToggled: checked = !checked }
       buttons: [
-        Button { text: Commons.I18n.t("network.connect"); variant: "primary"; focusable: true; onClicked: passwordDialog.reply(false) },
+        Button { text: Commons.I18n.t("files.connect"); variant: "primary"; focusable: true; onClicked: passwordDialog.reply(false) },
         Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: passwordDialog.cancel() },
         Button { visible: passwordDialog.q.anonymousAllowed === true; text: Commons.I18n.t("files.connectGuest"); focusable: true; bordered: true; onClicked: passwordDialog.reply(true) }
       ]
@@ -1819,7 +1819,7 @@ Item {
       }
       title: Commons.I18n.t("files.addLocation")
       onEscaped: locationDialog.opened = false
-      Text { text: Commons.I18n.t("network.address"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
+      Text { text: Commons.I18n.t("files.address"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
       TextField { id: addressField; Layout.fillWidth: true; placeholderText: Commons.I18n.t("files.sharePlaceholder"); onAccepted: locationDialog.go(); onTextEdited: locationDialog.error = "" }
       Text {
         visible: locationDialog.error !== ""
@@ -1832,7 +1832,7 @@ Item {
       }
       CheckBox { id: pinIt; text: Commons.I18n.t("files.pinIt"); checked: true; onToggled: checked = !checked }
       buttons: [
-        Button { text: Commons.I18n.t("network.connect"); variant: "primary"; focusable: true; onClicked: locationDialog.go() },
+        Button { text: Commons.I18n.t("files.connect"); variant: "primary"; focusable: true; onClicked: locationDialog.go() },
         Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: locationDialog.opened = false }
       ]
     }

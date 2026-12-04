@@ -234,7 +234,7 @@ ColumnLayout {
   InlineMessage {
     kind: "error"
     text: root.loadError
-    actionText: Commons.I18n.t("printers.tryAgain")
+    actionText: Commons.I18n.t("users.tryAgain")
     onAction: root.refresh()
   }
 
@@ -322,7 +322,7 @@ ColumnLayout {
         FieldNote { hint: Commons.I18n.t("users.optional"); error: root.fullNameError }
       }
 
-      SettingsLabel { text: Commons.I18n.t("network.passwordLabel"); Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("users.passwordLabel"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
@@ -330,7 +330,7 @@ ColumnLayout {
           id: addPassword
           Layout.fillWidth: true
           password: true
-          Accessible.name: Commons.I18n.t("network.passwordLabel")
+          Accessible.name: Commons.I18n.t("users.passwordLabel")
           onTextEdited: root.passwordError = ""
           onAccepted: addRepeat.forceActiveFocus()
         }

@@ -536,7 +536,7 @@ ColumnLayout {
       visible: root.narrowed
       focusable: true
       bordered: true
-      text: Commons.I18n.t("notifications.showAll")
+      text: Commons.I18n.t("keybindings.showAll")
       onClicked: root.showAll()
     }
   }

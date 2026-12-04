@@ -175,7 +175,7 @@ CursorSurface {
 
         PanelToolTip {
           visible: power.containsMouse
-          text: row.isRunning ? Commons.I18n.t("containers.stop") : Commons.I18n.t("vms.start")
+          text: row.isRunning ? Commons.I18n.t("containers.stop") : Commons.I18n.t("containers.start")
           fontFamily: row.fontFamily
         }
       }

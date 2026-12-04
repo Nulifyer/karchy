@@ -304,7 +304,7 @@ Panel {
           trailingControl: Component {
             PanelActionButton {
               iconText: Icons.glyph("ui.open-external")
-              tooltipText: Commons.I18n.t("vms.openWindow")
+              tooltipText: Commons.I18n.t("containers.openWindow")
               foreground: root.panelText
               fontFamily: root.bar.fontFamily
               hasCursor: root.cursorIndex === root.rows.length

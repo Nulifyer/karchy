@@ -217,7 +217,7 @@ ColumnLayout {
       columns: root.wide ? 3 : 1
       columnSpacing: Style.spacing.xxl
       rowSpacing: 0
-      SettingsLabel { text: Commons.I18n.t("network.passwordLabel") }
+      SettingsLabel { text: Commons.I18n.t("users.passwordLabel") }
       Button {
         focusable: true
         bordered: true
@@ -234,7 +234,7 @@ ColumnLayout {
       columns: root.wide ? 3 : 1
       columnSpacing: Style.spacing.xxl
       rowSpacing: 0
-      SettingsLabel { text: Commons.I18n.t("network.passwordLabel") }
+      SettingsLabel { text: Commons.I18n.t("users.passwordLabel") }
       Button {
         focusable: true
         bordered: true

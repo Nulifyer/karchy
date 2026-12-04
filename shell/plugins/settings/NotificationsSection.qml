@@ -116,7 +116,7 @@ ColumnLayout {
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? Commons.I18n.t("accessibility.failed") : ""
+    text: root.error !== "" ? Commons.I18n.t("notifications.failed") : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
@@ -163,11 +163,11 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: Commons.I18n.t("appearance.position") }
+      SettingsLabel { text: Commons.I18n.t("notifications.position") }
       Dropdown {
         objectName: "position"
         showLabel: false
-        accessibleName: Commons.I18n.t("appearance.position")
+        accessibleName: Commons.I18n.t("notifications.position")
         options: [
           { value: "top-right", label: Commons.I18n.t("notifications.topRight") },
           { value: "top-left", label: Commons.I18n.t("notifications.topLeft") },
@@ -191,8 +191,8 @@ ColumnLayout {
       objectName: "search"
       visible: root.searchable
       Layout.fillWidth: true
-      placeholderText: Commons.I18n.t("startup.searchApps")
-      Accessible.name: Commons.I18n.t("startup.searchApps")
+      placeholderText: Commons.I18n.t("notifications.searchApps")
+      Accessible.name: Commons.I18n.t("notifications.searchApps")
       onTextChanged: root.filter = text
     }
 

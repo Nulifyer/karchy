@@ -122,7 +122,7 @@ ColumnLayout {
       // 130: the password card was cancelled; nothing changed.
       if (code === 130) return
       if (code !== 0) {
-        var message = actErr.text.trim() || Commons.I18n.t("network.commandFailed").arg(code)
+        var message = actErr.text.trim() || Commons.I18n.t("printers.commandFailed").arg(code)
         if (kind === "address") root.addressError = message
         else root.error = message
         return
@@ -230,7 +230,7 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: Commons.I18n.t("network.address") }
+      SettingsLabel { text: Commons.I18n.t("printers.addressLabel") }
       // The field and its Add stay on one line at every width.
       RowLayout {
         Layout.fillWidth: true
