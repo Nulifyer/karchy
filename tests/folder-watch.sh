@@ -95,6 +95,18 @@ expect "a picture in it, back" 12
 sleep 2
 expect "quiet while nothing changes" 12
 
+# The watcher ends with the shell, even when the shell is killed.
+kill -KILL "$shell"
+wait "$shell" 2>/dev/null || true
+sleep 0.5
+if pgrep -f "inotifywait.*$work" >/dev/null; then
+  echo "FAIL the watcher outlives the shell"
+  pkill -f "inotifywait.*$work" || true
+  failures=$((failures + 1))
+else
+  echo "ok   the watcher ends with the shell"
+fi
+
 if ((failures)); then
   echo "folder-watch: $failures failed"
   sed -E 's/\x1b\[[0-9;]*m//g' "$work/log" | tail -20

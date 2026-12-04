@@ -69,7 +69,7 @@ Item {
     command: ["bash", "-c",
       "dirs=(); for dir in \"$@\"; do while [[ ! -d $dir && $dir == /*/* ]]; do dir=${dir%/*}; done; [[ -d $dir ]] && dirs+=(\"$dir\"); done; "
         + "((${#dirs[@]})) || exit 0; "
-        + "exec inotifywait -m -e close_write,moved_to,create,delete,delete_self,move_self --format '%e %w%f' \"${dirs[@]}\"",
+        + "exec setpriv --pdeathsig TERM inotifywait -m -e close_write,moved_to,create,delete,delete_self,move_self --format '%e %w%f' \"${dirs[@]}\"",
       "folder-watch"].concat(root.folders)
     onRunningChanged: if (running) root.startedAt = Date.now()
     stdout: SplitParser {
