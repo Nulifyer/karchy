@@ -282,7 +282,8 @@ join() {
   if [[ -n $secret ]]; then
     printf 'set %s %s\nsave\nquit\n' "$secret" "$pw" | nmcli connection edit uuid "$uuid" >/dev/null 2>&1 || true
   fi
-  if ! output=$(nmcli connection up uuid "$uuid" 2>&1 >/dev/null); then
+  # NetworkManager's words are matched below, so they are read in English.
+  if ! output=$(LC_ALL=C nmcli connection up uuid "$uuid" 2>&1 >/dev/null); then
     # The network let the computer in but gave it no address: the password
     # was right, so the network stays saved, for an address set by hand.
     if [[ $output == *"IP configuration could not be reserved"* ]]; then

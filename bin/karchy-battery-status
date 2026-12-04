@@ -44,7 +44,9 @@ battery=""
 battery_info=""
 while read -r candidate; do
   [[ -n $candidate ]] || continue
-  candidate_info=$(upower -i "$candidate" 2>/dev/null) || continue
+  # In the C locale: UPower writes its figures with the locale's decimal
+  # sign ("13,1 W"), which awk would read as 13.
+  candidate_info=$(LC_ALL=C upower -i "$candidate" 2>/dev/null) || continue
   if grep -qE '^\s*power supply:\s+yes' <<<"$candidate_info"; then
     battery=$candidate
     battery_info=$candidate_info

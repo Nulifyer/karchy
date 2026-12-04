@@ -188,13 +188,30 @@ ColumnLayout {
   // The seconds a typed time stands for: "7" (in `unit` seconds: a minute
   // for most rows), "90 seconds", "2.5 min", "1 hour 30 minutes", "1h30m",
   // "never". NaN for anything else, which keeps the value.
+  // The unit words a typed time may use: English's always, and the
+  // language's own, as its catalog writes "%1 minutes" in each plural form
+  // ("Minuten", "minutos"), so the shown text can be typed back.
+  function timeUnits() {
+    var units = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60,
+                  s: 1, sec: 1, secs: 1, second: 1, seconds: 1 }
+    var sizes = { "common.seconds": 1, "common.minutes": 60, "common.hours": 3600 }
+    Object.keys(sizes).forEach(function(key) {
+      var entry = Commons.I18n.strings[key]
+      var forms = entry && typeof entry === "object" ? Object.keys(entry).map(function(form) { return entry[form] }) : [entry]
+      forms.forEach(function(form) {
+        var word = String(form || "").replace("%1", "").trim().toLowerCase()
+        if (word !== "" && !/[\s\d]/.test(word)) units[word] = sizes[key]
+      })
+    })
+    return units
+  }
+
   function parseTime(text, unit) {
     var typed = String(text).trim().toLowerCase()
     if (/^(never|off)$/.test(typed) || typed === Commons.I18n.t("common.never").toLowerCase() || typed === Commons.I18n.t("common.off").toLowerCase()) return 0
-    var units = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60,
-                  s: 1, sec: 1, secs: 1, second: 1, seconds: 1 }
+    var units = root.timeUnits()
     var total = 0, found = false, bad = false
-    var rest = typed.replace(/(\d+(?:[.,]\d+)?)\s*([a-z]*)/g, function(all, amount, name) {
+    var rest = typed.replace(/(\d+(?:[.,]\d+)?)\s*([^\s\d.,]*)/g, function(all, amount, name) {
       var size = name === "" ? unit : units[name]
       if (size === undefined) bad = true
       else total += Number(amount.replace(",", ".")) * size

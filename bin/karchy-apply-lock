@@ -31,7 +31,8 @@ as_root() {
 
 # Keep the privileged probe pinned to /usr/bin; failure is not empty enrollment.
 if [[ -x /usr/bin/fprintd-list ]]; then
-  fingerprint_status=$(/usr/bin/fprintd-list "$target_user" 2>&1 || true)
+  # fprintd's words are matched below, so they are read in English.
+  fingerprint_status=$(LC_ALL=C /usr/bin/fprintd-list "$target_user" 2>&1 || true)
 else
   fingerprint_status="no"
 fi

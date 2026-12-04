@@ -104,7 +104,8 @@ fetch_theme() {
     # stalls for 30 seconds gives up. A credential helper or the SSH agent
     # still answers by itself.
     log=$(mktemp)
-    if ! GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false SSH_ASKPASS_REQUIRE=never \
+    # clone_problem reads git's words, so git speaks English here.
+    if ! LC_ALL=C GIT_TERMINAL_PROMPT=0 GIT_ASKPASS=/bin/false SSH_ASKPASS=/bin/false SSH_ASKPASS_REQUIRE=never \
       GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=15" \
       git -c http.lowSpeedLimit=1000 -c http.lowSpeedTime=30 clone --progress -- "$url" "$new" </dev/null 2>"$log"; then
       cat "$log" >&2

@@ -57,7 +57,7 @@ if ! sudo -n true 2>/dev/null && ! sudo -v; then
 fi
 # fprintd finds no reader when it is off or unplugged: then nothing could be
 # deleted from it, which is said plainly rather than as a failure.
-if karchy-cmd-present fprintd-delete && ! delete_output=$(sudo fprintd-delete "$fingerprint_user" 2>&1); then
+if karchy-cmd-present fprintd-delete && ! delete_output=$(sudo env LC_ALL=C fprintd-delete "$fingerprint_user" 2>&1); then
   if [[ $delete_output == *"No devices available"* ]]; then
     echo -e "\e[33mNo fingerprint reader is available now, so any fingerprints stored on the reader itself stay there.\e[0m"
   else

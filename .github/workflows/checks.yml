@@ -149,6 +149,8 @@ jobs:
         run: tests/theme-browser-policy.sh
       - name: Who a joined Wi-Fi network is saved for (D-202)
         run: tests/network-join.sh
+      - name: Commands read other programs the same in a German session (D-343)
+        run: tests/locale-parsing.sh
       - name: Who can use kept shares and data disks (D-203)
         run: tests/kept-storage.sh
       - name: Workspace layout in Settings applies to every workspace (D-159)

@@ -207,7 +207,7 @@ remove_feature() {
   # everything as it was.
   if ((${#installed[@]} > 0)) && ! pacman -Rs --print "${installed[@]}" >/dev/null 2>&1; then
     echo "Another installed package needs part of Podman:"
-    pacman -Rs --print "${installed[@]}" 2>&1 | grep -i "required by\|breaks dependency" || true
+    LC_ALL=C pacman -Rs --print "${installed[@]}" 2>&1 | grep -i "required by\|breaks dependency" || true
     echo "Remove that package first, then try again. Nothing was changed."
     exit 1
   fi

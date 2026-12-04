@@ -13,8 +13,9 @@
 # more than was asked for.
 
 # Updates pending against the package lists already on disk: no root, no
-# network, and exactly what the failed install was working from.
-pending=$(pacman -Qu 2>/dev/null | grep -vc '\[ignored\]$' || true)
+# network, and exactly what the failed install was working from. pacman
+# translates "[ignored]", so it is read in the C locale.
+pending=$(LC_ALL=C pacman -Qu 2>/dev/null | grep -vc '\[ignored\]$' || true)
 
 echo
 if ((pending > 0)); then

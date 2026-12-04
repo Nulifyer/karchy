@@ -33,9 +33,13 @@ echo "systemctl $*" >>"$LOG"
 exit "${FAKE_AGENT_RC:-0}"
 S
 # connection show lists $FAKE_SAVED ("uuid" of the person's own KarchyTest
-# profile, or nothing); connection up fails as $FAKE_UP says.
+# profile, or nothing); connection up fails as $FAKE_UP says, in German
+# unless it is run in the C locale, as NetworkManager's translations do (the
+# session's LANG is German below).
 cat >"$T/bin/nmcli" <<'S'
 #!/bin/bash
+locale=${LC_ALL:-${LC_MESSAGES:-${LANG:-C}}}
+german() { [[ $locale == de_* ]]; }
 if [[ " $* " == *" connection edit "* ]]; then
   echo "nmcli $* <<< $(head -n 1)" >>"$LOG"
   exit 0
@@ -47,16 +51,19 @@ case " $* " in
   *" -g connection.permissions connection show "*) echo "user:kid" ;;
   *" connection up "*)
     case ${FAKE_UP:-ok} in
-      secrets) echo "Error: Connection activation failed: Secrets were required, but not provided" >&2; exit 4 ;;
+      secrets) if german; then echo "Fehler: Aktivierung der Verbindung ist fehlgeschlagen: Secrets wurden benötigt, aber nicht angegeben" >&2
+        else echo "Error: Connection activation failed: Secrets were required, but not provided" >&2; fi; exit 4 ;;
       lost) echo "Error: Connection activation failed: The Wi-Fi network could not be found" >&2; exit 4 ;;
-      noip) echo "Error: Connection activation failed: IP configuration could not be reserved (no available address, timeout, etc.)." >&2; exit 4 ;;
+      noip) if german; then echo "Fehler: Aktivierung der Verbindung ist fehlgeschlagen: IP-Konfiguration konnte nicht reserviert werden (keine Adresse verfügbar, Zeitüberschreitung usw.)." >&2
+        else echo "Error: Connection activation failed: IP configuration could not be reserved (no available address, timeout, etc.)." >&2; fi; exit 4 ;;
     esac
     ;;
 esac
 exit 0
 S
 chmod +x "$T/bin/"*
-export LOG=$T/log PATH=$T/bin:$PATH
+# The session's language is German: what nmcli says is matched in English.
+export LOG=$T/log PATH=$T/bin:$PATH LANG=de_DE.UTF-8
 
 run() { # run <user> <groups> <stdin> <args...>: sets out, err, rc; the log is fresh
   local user=$1 groups=$2 input=$3

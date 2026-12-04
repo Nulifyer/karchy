@@ -48,7 +48,7 @@ remove_feature() {
     # can, so a refusal leaves typing as it was.
     if ! pacman -Rs --print "$PACKAGE" >/dev/null 2>&1; then
       echo "Another installed package needs Chinese, Japanese and Korean typing:"
-      pacman -Rs --print "$PACKAGE" 2>&1 | grep -i "required by\|breaks dependency" || true
+      LC_ALL=C pacman -Rs --print "$PACKAGE" 2>&1 | grep -i "required by\|breaks dependency" || true
       echo "Remove that package first, then try again. Nothing was changed."
       exit 1
     fi

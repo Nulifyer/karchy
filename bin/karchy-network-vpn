@@ -104,7 +104,8 @@ import_conf() {
     refuse "A VPN profile named $base is already here. To import this file again, remove that profile first."
   fi
   install -m 600 "$file" "$dir/$base.conf"
-  if ! out=$(nmcli connection import type wireguard file "$dir/$base.conf" 2>&1); then
+  # LC_ALL=C: NetworkManager's "Error: " prefix is taken off its reason.
+  if ! out=$(LC_ALL=C nmcli connection import type wireguard file "$dir/$base.conf" 2>&1); then
     refuse "NetworkManager couldn't import it: ${out#Error: }"
   fi
   uuid=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' <<<"$out" | head -n 1)
@@ -127,7 +128,7 @@ remove() {
     karchy-vpn mode off >/dev/null || refuse "Couldn't turn the VPN off, so the profile it uses stays."
   fi
   local out
-  out=$(nmcli connection delete uuid "$uuid" 2>&1) || refuse "NetworkManager couldn't remove it: ${out#Error: }"
+  out=$(LC_ALL=C nmcli connection delete uuid "$uuid" 2>&1) || refuse "NetworkManager couldn't remove it: ${out#Error: }"
 }
 
 home_lan() {
