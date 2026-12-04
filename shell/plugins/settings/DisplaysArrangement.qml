@@ -91,7 +91,7 @@ FocusScope {
 
   activeFocusOnTab: root.shown.length > 0
   Accessible.role: Accessible.Grouping
-  Accessible.name: "Arrangement of the displays. The arrow keys move display " + (root.numbers[root.selected] || "") + "."
+  Accessible.name: Commons.I18n.t("displays.arrangementName").arg(root.numbers[root.selected] || "")
 
   // The ring shows while the keyboard is here and was used last, not after a
   // click on a monitor.
@@ -176,7 +176,7 @@ FocusScope {
           visible: tile.height > Style.size(56)
           horizontalAlignment: Text.AlignHCenter
           textFormat: Text.PlainText
-          text: tile.modelData.name + (root.mainName === tile.modelData.name && root.shown.length > 1 ? ", main" : "")
+          text: root.mainName === tile.modelData.name && root.shown.length > 1 ? Commons.I18n.t("displays.tileMain").arg(tile.modelData.name) : tile.modelData.name
           color: Commons.Color.textSecondary
           font.family: Style.font.family
           font.pixelSize: Style.font.caption

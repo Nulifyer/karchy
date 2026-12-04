@@ -288,34 +288,6 @@
 1	shell/plugins/settings/DefaultAppsSection.qml	Couldn't change the default app.
 1	shell/plugins/settings/DefaultAppsSection.qml	Default apps
 1	shell/plugins/settings/DefaultAppsSection.qml	File types
-1	shell/plugins/settings/DisplaysArrangement.qml	, main
-1	shell/plugins/settings/DisplaysSection.qml	24-hour, like 07:00
-1	shell/plugins/settings/DisplaysSection.qml	24-hour, like 20:00
-1	shell/plugins/settings/DisplaysSection.qml	Back to automatic
-1	shell/plugins/settings/DisplaysSection.qml	Brightness
-1	shell/plugins/settings/DisplaysSection.qml	Brightness & color
-1	shell/plugins/settings/DisplaysSection.qml	Color depth
-1	shell/plugins/settings/DisplaysSection.qml	Color mode
-1	shell/plugins/settings/DisplaysSection.qml	Couldn't change the display.
-1	shell/plugins/settings/DisplaysSection.qml	Displays
-1	shell/plugins/settings/DisplaysSection.qml	Identify
-1	shell/plugins/settings/DisplaysSection.qml	Make this my main display
-1	shell/plugins/settings/DisplaysSection.qml	Mirror
-2	shell/plugins/settings/DisplaysSection.qml	Night light
-1	shell/plugins/settings/DisplaysSection.qml	Night light needs the hyprsunset package, which isn't installed.
-1	shell/plugins/settings/DisplaysSection.qml	On a schedule
-1	shell/plugins/settings/DisplaysSection.qml	Orientation
-2	shell/plugins/settings/DisplaysSection.qml	Refresh rate
-1	shell/plugins/settings/DisplaysSection.qml	Resolution
-1	shell/plugins/settings/DisplaysSection.qml	SDR brightness
-1	shell/plugins/settings/DisplaysSection.qml	SDR saturation
-1	shell/plugins/settings/DisplaysSection.qml	Scale
-1	shell/plugins/settings/DisplaysSection.qml	Scale & layout
-1	shell/plugins/settings/DisplaysSection.qml	Turn off at
-1	shell/plugins/settings/DisplaysSection.qml	Turn on at
-1	shell/plugins/settings/DisplaysSection.qml	Use this display
-1	shell/plugins/settings/DisplaysSection.qml	Variable refresh
-1	shell/plugins/settings/DisplaysSection.qml	Warmth
 1	shell/plugins/settings/FontPicker.qml	 fonts
 1	shell/plugins/settings/FontPicker.qml	Search 
 1	shell/plugins/settings/FontsSection.qml	 until it finishes.

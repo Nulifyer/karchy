@@ -97,15 +97,15 @@ ColumnLayout {
   function describeChange(setting, value) {
     var v = String(value)
     switch (setting) {
-    case "scale": return v === "auto" ? "automatic scale" : Commons.I18n.formatNumber(Number(v)) + "x scale"
+    case "scale": return v === "auto" ? Commons.I18n.t("displays.changeAutoScale") : Commons.I18n.t("displays.changeScale").arg(Commons.I18n.formatNumber(Number(v)))
     case "mode": {
       var parts = v.split("@")
-      return parts[0].replace("x", "×") + (parts.length > 1 ? " at " + Commons.I18n.formatNumber(Math.round(Number(parts[1]) * 100) / 100) + " Hz" : "")
+      return parts.length > 1 ? Commons.I18n.t("displays.changeMode").arg(parts[0].replace("x", "×")).arg(Commons.I18n.formatNumber(Math.round(Number(parts[1]) * 100) / 100)) : parts[0].replace("x", "×")
     }
-    case "transform": return (["landscape", "portrait", "flipped landscape", "flipped portrait"][Number(v) % 4] || "this") + " orientation"
-    case "vrr": return v === "0" ? "variable refresh off" : v === "1" ? "variable refresh always on" : "variable refresh in fullscreen"
+    case "transform": return [Commons.I18n.t("displays.changeLandscape"), Commons.I18n.t("displays.changePortrait"), Commons.I18n.t("displays.changeLandscapeFlipped"), Commons.I18n.t("displays.changePortraitFlipped")][Number(v) % 4] || Commons.I18n.t("displays.changeOrientation")
+    case "vrr": return v === "0" ? Commons.I18n.t("displays.changeVrrOff") : v === "1" ? Commons.I18n.t("displays.changeVrrAlways") : Commons.I18n.t("displays.changeVrrFullscreen")
     }
-    return "these display settings"
+    return Commons.I18n.t("displays.changeSettings")
   }
 
   function applyAndAsk(monitor, setting, value, fallback) {
@@ -122,8 +122,8 @@ ColumnLayout {
     if (!undo || !root.settings) return
     var words = root.changeWords
     root.settings.askToKeep(function(n) {
-      return "Keep " + words + "? It goes back in " + n + (n === 1 ? " second." : " seconds.")
-    }, "Keep", "Go back", 15, function() {
+      return Commons.I18n.fill(Commons.I18n.tn("displays.keepAsk", n), [words, Commons.I18n.formatNumber(n)])
+    }, Commons.I18n.t("displays.keep"), Commons.I18n.t("displays.goBack"), 15, function() {
       // Detached: closing Settings also undoes, and unloads this page with
       // its processes; the page reloads from Hyprland's monitor event.
       Quickshell.execDetached(["karchy-settings-displays"].concat(undo))
@@ -181,7 +181,7 @@ ColumnLayout {
   function rates(monitor, res) {
     return modesOf(monitor)
       .filter(function(m) { return resolution(m) === res })
-      .map(function(m) { return { value: m, label: Number(m.split("@")[1]).toFixed(2) + " Hz" } })
+      .map(function(m) { return { value: m, label: Commons.I18n.t("displays.hz").arg(Commons.I18n.formatNumber(Number(m.split("@")[1]), 2)) } })
   }
 
   // Of a resolution's modes, the one whose refresh rate is nearest the rate
@@ -288,7 +288,7 @@ ColumnLayout {
   // With hours set, the card also says when the night light next changes.
   function nightSummary() {
     if (root.night.until === "") return ""
-    return (root.night.on ? "On until " : "Off until ") + root.night.until
+    return (root.night.on ? Commons.I18n.t("displays.onUntil") : Commons.I18n.t("displays.offUntil")).arg(root.night.until)
   }
 
   // Milliseconds until the schedule next changes the night light, a moment
@@ -378,14 +378,14 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Displays"
-    explanation: "Select a display to change its settings, and drag the displays to match how they stand on your desk. Settings are remembered for each monitor. A rule for the same monitor in monitors.lua wins over these."
+    title: Commons.I18n.t("displays.title")
+    explanation: Commons.I18n.t("displays.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/hypr/monitors.lua" }
   }
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "Couldn't change the display." : ""
+    text: root.error !== "" ? Commons.I18n.t("displays.changeFailed") : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
@@ -426,7 +426,7 @@ ColumnLayout {
       Button {
         focusable: true
         bordered: true
-        text: "Identify"
+        text: Commons.I18n.t("displays.identify")
         onClicked: {
           identify.active = true
           if (identify.item) identify.item.show()
@@ -494,11 +494,11 @@ ColumnLayout {
           // display on can't be turned off; the note says why.
           SettingRow {
             Layout.columnSpan: root.wide ? 2 : 1
-            label: "Use this display"
+            label: Commons.I18n.t("displays.useDisplay")
             checked: card.monitor.enabled
             enabled: !card.lastOn
             busy: root.applying === card.monitor.name + " enabled"
-            note: card.lastOn ? "It's the only display on." : ""
+            note: card.lastOn ? Commons.I18n.t("displays.onlyOne") : ""
             onToggled: root.apply(["set", card.monitor.name, "enabled", card.monitor.enabled ? "false" : "true"])
           }
 
@@ -507,8 +507,8 @@ ColumnLayout {
           SettingRow {
             visible: card.monitor.enabled
             Layout.columnSpan: root.wide ? 2 : 1
-            label: "Make this my main display"
-            info: "The main display has workspaces 1 to 10, notifications and the volume indicator. The session starts on it, and games open on it."
+            label: Commons.I18n.t("displays.makeMain")
+            info: Commons.I18n.t("displays.makeMainInfo")
             checked: card.isMain
             enabled: !card.isMain
             busy: root.applying === card.monitor.name + " main"
@@ -516,15 +516,15 @@ ColumnLayout {
           }
 
           // Show another monitor's picture here, as for a projector.
-          SettingsLabel { visible: card.monitor.enabled; text: "Mirror" }
+          SettingsLabel { visible: card.monitor.enabled; text: Commons.I18n.t("displays.mirror") }
           Dropdown {
             visible: card.monitor.enabled
             Layout.fillWidth: true
             showLabel: false
             value: String(root.savedValue(card.monitor, "mirror", "none"))
-            options: [{ value: "none", label: "Off: its own picture" }].concat(
+            options: [{ value: "none", label: Commons.I18n.t("displays.mirrorOff") }].concat(
               root.ordered.filter(function(m) { return m.name !== card.monitor.name && m.enabled })
-                .map(function(m) { return { value: m.name, label: "Show " + root.label(m) + "'s picture" } }))
+                .map(function(m) { return { value: m.name, label: Commons.I18n.t("displays.mirrorOf").arg(root.label(m)) } }))
             onChanged: function(value) { root.applyAndAsk(card.monitor, "mirror", value, "none") }
           }
         }
@@ -532,7 +532,7 @@ ColumnLayout {
 
       Section {
         visible: card.monitor.enabled
-        title: "Brightness & color"
+        title: Commons.I18n.t("displays.brightnessColor")
 
         GridLayout {
           visible: card.monitor.enabled
@@ -544,12 +544,12 @@ ColumnLayout {
           // The screen's own brightness: the backlight of a laptop's screen, a
           // monitor's over DDC/CI. Applied while dragged, as the bar's display
           // panel does; not there for a monitor that doesn't take it.
-          SettingsLabel { visible: card.brightness.available; text: "Brightness" }
+          SettingsLabel { visible: card.brightness.available; text: Commons.I18n.t("displays.brightness") }
           PageSlider {
             visible: card.brightness.available
             id: brightnessSlider
             readonly property int percent: Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : card.brightness.level)
-            accessibleName: "Brightness, " + brightnessSlider.percent + " percent"
+            accessibleName: Commons.I18n.t("displays.brightnessName").arg(Commons.I18n.formatNumber(brightnessSlider.percent))
             minimum: 1
             maximum: 100
             step: 1
@@ -562,7 +562,7 @@ ColumnLayout {
 
           // What the monitor's colors are taken to be, so apps' colors come out
           // right on it. A wide-gamut monitor shows them true with its own.
-          SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop }
+          SettingsLabel { text: Commons.I18n.t("displays.colorMode"); Layout.alignment: Qt.AlignTop }
           ColumnLayout {
             Layout.fillWidth: true
             spacing: Style.spacing.sm
@@ -571,15 +571,15 @@ ColumnLayout {
               showLabel: false
               value: card.colorMode
               options: [
-                { value: "auto", label: "Automatic" },
-                { value: "srgb", label: "Standard (sRGB)" },
-                { value: "edid", label: "The monitor's own colors" },
+                { value: "auto", label: Commons.I18n.t("displays.cmAuto") },
+                { value: "srgb", label: Commons.I18n.t("displays.cmSrgb") },
+                { value: "edid", label: Commons.I18n.t("displays.cmEdid") },
                 { value: "dcip3", label: "DCI-P3" },
-                { value: "dp3", label: "Display P3" },
-                { value: "adobe", label: "Adobe RGB" },
-                { value: "wide", label: "Wide color (BT.2020)" },
+                { value: "dp3", label: Commons.I18n.t("displays.cmP3") },
+                { value: "adobe", label: Commons.I18n.t("displays.cmAdobe") },
+                { value: "wide", label: Commons.I18n.t("displays.cmWide") },
                 { value: "hdr", label: "HDR" },
-                { value: "hdredid", label: "HDR, with the monitor's brightness range" }
+                { value: "hdredid", label: Commons.I18n.t("displays.cmHdrEdid") }
               ]
               onChanged: function(value) { root.applyAndAsk(card.monitor, "cm", value, "auto") }
             }
@@ -587,36 +587,36 @@ ColumnLayout {
               Layout.fillWidth: true
               kind: "warning"
               text: card.hdr && String(card.monitor.colorMode || "").indexOf("hdr") < 0
-                ? "HDR isn't on: this monitor doesn't report HDR support, or the graphics card can't drive it." : ""
+                ? Commons.I18n.t("displays.hdrOff") : ""
             }
           }
 
           // How SDR windows (most apps) look while the screen is in HDR.
-          SettingsLabel { visible: card.hdr; text: "SDR brightness" }
+          SettingsLabel { visible: card.hdr; text: Commons.I18n.t("displays.sdrBrightness") }
           SdrSlider {
             visible: card.hdr
             monitor: card.monitor
             setting: "sdrbrightness"
-            name: "SDR brightness"
+            name: Commons.I18n.t("displays.sdrBrightness")
             maximum: 2
           }
 
-          SettingsLabel { visible: card.hdr; text: "SDR saturation" }
+          SettingsLabel { visible: card.hdr; text: Commons.I18n.t("displays.sdrSaturation") }
           SdrSlider {
             visible: card.hdr
             monitor: card.monitor
             setting: "sdrsaturation"
-            name: "SDR saturation"
+            name: Commons.I18n.t("displays.sdrSaturation")
             maximum: 1.5
           }
 
           // 10-bit color: smoother gradients, if the monitor, its cable and the
           // GPU all take it. A change can blank the screen, so it asks to be kept.
-          SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop }
+          SettingsLabel { text: Commons.I18n.t("displays.colorDepth"); Layout.alignment: Qt.AlignTop }
           ColumnLayout {
             spacing: Style.spacing.sm
             ButtonGroup {
-              options: [{ value: "8", label: "8-bit" }, { value: "10", label: "10-bit" }]
+              options: [{ value: "8", label: Commons.I18n.t("displays.bit8") }, { value: "10", label: Commons.I18n.t("displays.bit10") }]
               value: String(root.savedValue(card.monitor, "bitdepth", 8))
               onChanged: function(value) { root.applyAndAsk(card.monitor, "bitdepth", value, "8") }
             }
@@ -624,7 +624,7 @@ ColumnLayout {
               Layout.fillWidth: true
               kind: "warning"
               text: String(root.savedValue(card.monitor, "bitdepth", 8)) === "10" && String(card.monitor.format || "").indexOf("2101010") < 0
-                ? "Still 8-bit: this monitor, its cable or the graphics card doesn't take 10-bit here." : ""
+                ? Commons.I18n.t("displays.still8bit") : ""
             }
           }
         }
@@ -632,7 +632,7 @@ ColumnLayout {
 
       Section {
         visible: card.monitor.enabled
-        title: "Scale & layout"
+        title: Commons.I18n.t("displays.scaleLayout")
 
         GridLayout {
           visible: card.monitor.enabled
@@ -641,15 +641,15 @@ ColumnLayout {
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
 
-          SettingsLabel { text: "Scale" }
+          SettingsLabel { text: Commons.I18n.t("displays.scale") }
           ButtonGroup {
             readonly property var presets: MonitorModel.availableScales(root.scalePresets, card.monitor.width, card.monitor.height, card.monitor.scale)
             readonly property bool auto: root.savedValue(card.monitor, "scale", "auto") === "auto"
             // Labelled with the scale Hyprland will really use, as the display
             // panel does (3 on a 1280×800 screen is 3.2x); Auto with the one it
             // chose while it is in effect.
-            options: [{ value: "auto", label: auto ? "Auto (" + Commons.I18n.formatNumber(MonitorModel.normalizeScale(card.monitor.scale)) + "x)" : "Auto" }].concat(presets.map(function(p) {
-              return { value: p, label: Commons.I18n.formatNumber(MonitorModel.cleanScale(Number(p), card.monitor.width, card.monitor.height)) + "x" }
+            options: [{ value: "auto", label: auto ? Commons.I18n.t("displays.autoScaleNow").arg(Commons.I18n.formatNumber(MonitorModel.normalizeScale(card.monitor.scale))) : Commons.I18n.t("displays.auto") }].concat(presets.map(function(p) {
+              return { value: p, label: Commons.I18n.t("displays.scaleValue").arg(Commons.I18n.formatNumber(MonitorModel.cleanScale(Number(p), card.monitor.width, card.monitor.height))) }
             }))
             value: auto
               ? "auto"
@@ -660,7 +660,7 @@ ColumnLayout {
             }
           }
 
-          SettingsLabel { text: "Resolution" }
+          SettingsLabel { text: Commons.I18n.t("displays.resolution") }
           Dropdown {
             Layout.fillWidth: true
             showLabel: false
@@ -672,16 +672,16 @@ ColumnLayout {
             }
           }
 
-          SettingsLabel { text: "Orientation" }
+          SettingsLabel { text: Commons.I18n.t("displays.orientation") }
           Dropdown {
             Layout.fillWidth: true
             showLabel: false
             value: String(card.monitor.transform % 4)
             options: [
-              { value: "0", label: "Landscape" },
-              { value: "1", label: "Portrait" },
-              { value: "2", label: "Landscape (flipped)" },
-              { value: "3", label: "Portrait (flipped)" }
+              { value: "0", label: Commons.I18n.t("displays.landscape") },
+              { value: "1", label: Commons.I18n.t("displays.portrait") },
+              { value: "2", label: Commons.I18n.t("displays.landscapeFlipped") },
+              { value: "3", label: Commons.I18n.t("displays.portraitFlipped") }
             ]
             onChanged: function(value) { root.applyAndAsk(card.monitor, "transform", value, "0") }
           }
@@ -690,7 +690,7 @@ ColumnLayout {
 
       Section {
         visible: card.monitor.enabled
-        title: "Refresh rate"
+        title: Commons.I18n.t("displays.refreshRate")
 
         GridLayout {
           visible: card.monitor.enabled
@@ -699,7 +699,7 @@ ColumnLayout {
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
 
-          SettingsLabel { text: "Refresh rate" }
+          SettingsLabel { text: Commons.I18n.t("displays.refreshRate") }
           Dropdown {
             Layout.fillWidth: true
             showLabel: false
@@ -710,15 +710,15 @@ ColumnLayout {
 
           // FreeSync / G-Sync / Adaptive-Sync. Some monitors flicker or go
           // dark with it, so a change asks to be kept like the others.
-          SettingsLabel { text: "Variable refresh" }
+          SettingsLabel { text: Commons.I18n.t("displays.vrr") }
           Dropdown {
             Layout.fillWidth: true
             showLabel: false
             value: String(root.savedValue(card.monitor, "vrr", 0))
             options: [
-              { value: "0", label: "Off" },
-              { value: "2", label: "In fullscreen apps and games" },
-              { value: "1", label: "Always" }
+              { value: "0", label: Commons.I18n.t("common.off") },
+              { value: "2", label: Commons.I18n.t("displays.vrrFullscreen") },
+              { value: "1", label: Commons.I18n.t("displays.vrrAlways") }
             ]
             onChanged: function(value) { root.applyAndAsk(card.monitor, "vrr", value, "0") }
           }
@@ -728,13 +728,13 @@ ColumnLayout {
       Button {
         focusable: true
         visible: card.monitor.saved !== null
-        text: "Back to automatic"
+        text: Commons.I18n.t("displays.backToAutomatic")
         bordered: true
         // Forgets every choice saved for this monitor, so it asks first.
         onClicked: {
           var name = card.monitor.name
-          if (root.settings) root.settings.ask("Forget what's saved for " + DisplaysModel.displayName(card.monitor) + "? Its resolution, scale, position, orientation, variable refresh, color and mirroring go back to automatic.",
-            "Back to automatic", function() { root.apply(["forget", name]) })
+          if (root.settings) root.settings.ask(Commons.I18n.t("displays.forgetAsk").arg(DisplaysModel.displayName(card.monitor)),
+            Commons.I18n.t("displays.backToAutomatic"), function() { root.apply(["forget", name]) })
         }
       }
     }
@@ -744,20 +744,20 @@ ColumnLayout {
   // warmth. Applies to every monitor.
   Section {
     id: nightCard
-    title: "Night light"
+    title: Commons.I18n.t("displays.nightLight")
     subtitle: root.nightSummary()
 
     InlineMessage {
       Layout.fillWidth: true
       kind: "warning"
-      text: root.night.installed ? "" : "Night light needs the hyprsunset package, which isn't installed."
+      text: root.night.installed ? "" : Commons.I18n.t("displays.needsHyprsunset")
     }
 
     InlineMessage {
       Layout.fillWidth: true
       kind: "info"
       text: root.night.installed && root.night.userConfig
-        ? "Your ~/.config/hypr/hyprsunset.conf sets the hours and warmth, so those below have no effect. The switch still works."
+        ? Commons.I18n.t("displays.ownHyprsunset")
         : ""
     }
 
@@ -771,7 +771,7 @@ ColumnLayout {
       // SettingRows, so the switches stay beside their labels on a narrow page.
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Night light"
+        label: Commons.I18n.t("displays.nightLight")
         checked: root.night.on
         busy: root.nightActing === "power"
         onToggled: root.setNight([root.night.on ? "off" : "on"])
@@ -779,7 +779,7 @@ ColumnLayout {
 
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "On a schedule"
+        label: Commons.I18n.t("displays.onSchedule")
         checked: root.night.schedule
         busy: root.nightActing === "schedule"
         onToggled: root.setNight(["set", "schedule", root.night.schedule ? "off" : "on"])
@@ -788,7 +788,7 @@ ColumnLayout {
       // Each time with the line under it: the format, or the command's own
       // sentence about it (a time it couldn't read, hours that start and end
       // together).
-      SettingsLabel { visible: root.night.schedule; text: "Turn on at"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { visible: root.night.schedule; text: Commons.I18n.t("displays.turnOnAt"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         visible: root.night.schedule
         Layout.fillWidth: true
@@ -796,12 +796,12 @@ ColumnLayout {
         NightTimeField {
           setting: "from"
           saved: root.night.from
-          Accessible.name: "Turn night light on at"
+          Accessible.name: Commons.I18n.t("displays.turnOnAtName")
         }
-        FieldNote { hint: "24-hour, like 20:00"; error: root.nightErrorSetting === "from" ? root.nightError : "" }
+        FieldNote { hint: Commons.I18n.t("displays.timeHintFrom"); error: root.nightErrorSetting === "from" ? root.nightError : "" }
       }
 
-      SettingsLabel { visible: root.night.schedule; text: "Turn off at"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { visible: root.night.schedule; text: Commons.I18n.t("displays.turnOffAt"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         visible: root.night.schedule
         Layout.fillWidth: true
@@ -809,9 +809,9 @@ ColumnLayout {
         NightTimeField {
           setting: "to"
           saved: root.night.to
-          Accessible.name: "Turn night light off at"
+          Accessible.name: Commons.I18n.t("displays.turnOffAtName")
         }
-        FieldNote { hint: "24-hour, like 07:00"; error: root.nightErrorSetting === "to" ? root.nightError : "" }
+        FieldNote { hint: Commons.I18n.t("displays.timeHintTo"); error: root.nightErrorSetting === "to" ? root.nightError : "" }
       }
 
       // Any other refusal (switching it on or off, the warmth).
@@ -824,7 +824,7 @@ ColumnLayout {
         onDismissed: root.nightError = ""
       }
 
-      SettingsLabel { text: "Warmth" }
+      SettingsLabel { text: Commons.I18n.t("displays.warmth") }
       // Tab reaches the slider; Left and Right move it a step and save.
       PageSlider {
         id: warmth
@@ -832,7 +832,7 @@ ColumnLayout {
           ? root.nightCoolest - Math.round(warmth.liveValue) * root.nightStep
           : root.nightWarmth
 
-        accessibleName: "Night light warmth, " + warmth.kelvin + " kelvin"
+        accessibleName: Commons.I18n.t("displays.warmthName").arg(Commons.I18n.formatNumber(warmth.kelvin))
         minimum: 0
         maximum: (root.nightCoolest - root.nightWarmest) / root.nightStep
         step: 1
@@ -840,7 +840,7 @@ ColumnLayout {
         value: (root.nightCoolest - root.nightWarmth) / root.nightStep
         onMoved: function(v) { root.previewNight(root.nightCoolest - Math.round(v) * root.nightStep) }
         onReleased: function(v) { root.saveNightWarmth(root.nightCoolest - Math.round(v) * root.nightStep) }
-        valueText: Commons.I18n.formatNumber(warmth.kelvin) + " K"
+        valueText: Commons.I18n.t("displays.kelvin").arg(Commons.I18n.formatNumber(warmth.kelvin))
       }
     }
   }
@@ -896,7 +896,7 @@ ColumnLayout {
 
     PageSlider {
       id: slider
-      accessibleName: sdr.name + ", " + sdr.percent + " percent"
+      accessibleName: Commons.I18n.t("displays.levelName").arg(sdr.name).arg(Commons.I18n.formatNumber(sdr.percent))
       minimum: 0.5
       step: 0.05
       value: sdr.level
