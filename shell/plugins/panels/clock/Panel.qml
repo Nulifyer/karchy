@@ -349,7 +349,7 @@ Panel {
                   ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
                   : root.contentForeground
                 font.family: root.contentFontFamily
-                font.pixelSize: 52
+                font.pixelSize: Style.size(52)
                 font.bold: true
               }
             }

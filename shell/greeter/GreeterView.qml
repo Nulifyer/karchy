@@ -77,6 +77,13 @@ Item {
   readonly property int entryHeight: 48
   readonly property int markToEntry: 56
   readonly property int captionSize: 15
+  // The box's corners and its lock, and how far the lock, the typing and
+  // the corners' rows stand from an edge.
+  readonly property int boxRadius: 6
+  readonly property int lockSize: 16
+  readonly property int edge: 16
+  readonly property int pictureSize: 32
+  readonly property int personHeight: 48
 
   readonly property string caption: failure.length > 0 && !busy ? failure
     : phase === "checking" ? Commons.I18n.t("greeter.checking")
@@ -163,7 +170,7 @@ Item {
       id: userPicture
       anchors.verticalCenter: parent.verticalCenter
       visible: hasPicture
-      size: 32
+      size: root.pictureSize
       source: root.user ? root.user.picture || "" : ""
       iconColor: root.softText
     }
@@ -189,26 +196,26 @@ Item {
     y: mark.y + mark.height + root.markToEntry
     width: root.entryWidth
     height: root.entryHeight
-    radius: 6
+    radius: root.boxRadius
     color: root.fieldColor
     borderSpec: Border.flat(root.boxBorder, 2)
 
     Text {
       id: lockIcon
-      x: 16
+      x: root.edge
       anchors.verticalCenter: parent.verticalCenter
       textFormat: Text.PlainText
       text: Icons.glyph("system.lock")
       color: root.busy ? Commons.Color.muted : root.softText
       font.family: Icons.family
-      font.pixelSize: 16
+      font.pixelSize: root.lockSize
     }
 
     PasswordInput {
       id: passwordInput
       anchors.fill: parent
-      anchors.leftMargin: 44
-      anchors.rightMargin: 16
+      anchors.leftMargin: root.edge + root.lockSize + Style.spacing.xxl
+      anchors.rightMargin: root.edge
       focus: true
       // Usable while a password is tried: what is typed then is the next
       // try (shell/greeter.qml keeps an Enter until the answer is in).
@@ -268,7 +275,7 @@ Item {
     visible: root.severalUsers
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    anchors.margins: 16
+    anchors.margins: root.edge
     width: Math.min(280, Math.round(root.width / 3))
     height: Math.min(contentHeight, Math.round(root.height * 0.4))
     interactive: contentHeight > height
@@ -295,8 +302,8 @@ Item {
       }
 
       width: people.width
-      height: 48
-      radius: 6
+      height: root.personHeight
+      radius: root.boxRadius
       color: chosen ? Style.selectedFill
         : hot || activeFocus ? Style.controlFill(activeFocus, hot, Commons.Color.foreground, Commons.Color.accent)
         : "transparent"
@@ -319,14 +326,14 @@ Item {
 
         AccountPicture {
           anchors.verticalCenter: parent.verticalCenter
-          size: 32
+          size: root.pictureSize
           source: person.modelData.picture || ""
           iconColor: root.softText
         }
 
         Text {
           anchors.verticalCenter: parent.verticalCenter
-          width: person.width - 32 - Style.spacing.lg * 2 - Style.spacing.xxl
+          width: person.width - root.pictureSize - Style.spacing.lg * 2 - Style.spacing.xxl
           textFormat: Text.PlainText
           text: person.modelData.label
           color: person.chosen ? Commons.Color.foreground : root.softText
@@ -351,7 +358,7 @@ Item {
     id: powerRow
     anchors.right: parent.right
     anchors.bottom: parent.bottom
-    anchors.margins: 16
+    anchors.margins: root.edge
     spacing: Style.spacing.md
 
     // The layout the password is typed in. With two or more, its short name
@@ -430,7 +437,7 @@ Item {
   // "Restart anyway".
   Column {
     anchors.right: parent.right
-    anchors.rightMargin: 16
+    anchors.rightMargin: root.edge
     anchors.bottom: powerRow.top
     anchors.bottomMargin: Style.spacing.huge
     spacing: Style.spacing.md
