@@ -1870,10 +1870,12 @@ Item {
       }
     }
 
-    // The bar itself, along its screen edge.
+    // The bar itself, along its screen edge. Hidden (autohide) it is clear,
+    // not invisible: an invisible strip gives up its widgets, and they unload
+    // with what they answer, as the bell's Super+Shift+Alt+Comma.
     Item {
       id: barStrip
-      visible: barWindow.hideProgress < 1
+      opacity: barWindow.hideProgress < 1 ? 1 : 0
       transform: Translate {
         x: root.position === "left" ? -barWindow.hideDistance : root.position === "right" ? barWindow.hideDistance : 0
         y: root.position === "top" ? -barWindow.hideDistance : root.position === "bottom" ? barWindow.hideDistance : 0
