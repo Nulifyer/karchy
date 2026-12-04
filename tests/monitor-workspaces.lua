@@ -27,6 +27,7 @@ end
 -- ---- the stand-in
 
 local monitors, workspaces, handlers, focused, default_monitor
+local timers -- when set, hl.timer callbacks wait here instead of running at once
 
 local function monitor_of(name)
   for _, monitor in ipairs(monitors) do
@@ -84,7 +85,13 @@ hl = {
     handlers[name] = handlers[name] or {}
     table.insert(handlers[name], fn)
   end,
-  timer = function(fn) fn() end,
+  timer = function(fn)
+    if timers then
+      timers[#timers + 1] = fn
+    else
+      fn()
+    end
+  end,
   config = function(config)
     if config.cursor and config.cursor.default_monitor then
       default_monitor = config.cursor.default_monitor
@@ -303,6 +310,48 @@ check("another monitor plugged in on the port reloads", M.check_port_rule({ name
 monitors = {}
 M = load(nil, "config.reloaded")
 check("with nothing on the port, as the session starts, the rule applies", M.port_rule("Virtual-2", QEMU) == true)
+
+-- ---- the shell learns a renumbered workspace: Quickshell reads every
+-- workspace again only when the config loads, so a renumber outside a load
+-- loads it once more (round 2: a "3" left on display 2's bar)
+
+write("monitor-workspaces", "0\tVirtual-1\t" .. QEMU .. "\n1\tVirtual-2\t" .. QEMU .. " #2\n")
+write("monitor-workspaces-merged", "")
+setup({ { 1, "DP-1", 1 }, { 2, "DP-1", 2, true }, { 11, "DP-3", 1, true } })
+monitors[1].name, monitors[1].description = "Virtual-1", QEMU
+monitors[2].name, monitors[2].description = "Virtual-2", QEMU
+local second = monitors[2]
+executed = {}
+M = load(nil, "config.reloaded")
+check("a config load reloads nothing: " .. table.concat(executed, ","), #executed == 0)
+-- Unplugged: Hyprland moves its workspace to the monitor left.
+monitors = { monitors[1] }
+workspace_of(11).monitor = monitors[1]
+focused = monitors[1]
+for _, fn in ipairs(handlers["monitor.removed"]) do
+  fn(second)
+end
+check("display 2's workspace joins display 1's block: " .. held("Virtual-1"), held("Virtual-1") == "1:1 2:2 3:1")
+check("and the config loads once more for the shell: " .. table.concat(executed, ","), #executed == 1 and executed[1] == "hyprctl reload")
+-- Plugged in again: Hyprland shows the next free number on it. The timers
+-- wait here, to see that the load comes once, after the renumbering.
+timers = {}
+executed = {}
+monitors[2] = second
+workspaces[#workspaces + 1] = { id = 4, name = "4", special = false, monitor = second, windows = 0 }
+second.active_workspace = workspaces[#workspaces]
+for _, fn in ipairs(handlers["monitor.added"]) do
+  fn(second)
+end
+check("display 2 has its own workspace back: " .. held("Virtual-2"), held("Virtual-2"):find("11:1", 1, true) ~= nil)
+check("and shows it: " .. tostring(second.active_workspace and second.active_workspace.id), second.active_workspace and second.active_workspace.id == 11)
+check("the config waits to load: " .. table.concat(executed, ","), #executed == 0)
+local waiting = timers
+timers = nil
+for _, fn in ipairs(waiting) do
+  fn()
+end
+check("then loads once more for the shell, once: " .. table.concat(executed, ","), #executed == 1 and executed[1] == "hyprctl reload")
 
 os.execute("rm -rf " .. state)
 if failed > 0 then

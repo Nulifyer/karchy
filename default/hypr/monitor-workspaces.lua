@@ -363,10 +363,50 @@ local function identity_of_block(block)
   return nil
 end
 
+-- The shell (Quickshell 0.3.2) keys a workspace by the number it first saw
+-- and reads every workspace again only when the config loads, so a workspace
+-- given another number stayed in the bar and the overview under its old one: a
+-- "3" on display 2's bar after an unplug and replug. A renumber outside a
+-- config load loads the config once more; one inside it needs nothing, since
+-- Hyprland tells the shell about the load after its handlers have run. The
+-- shell skips that full read while a read of its own is pending, and the bar
+-- asks after every renumber, so the load waits until renumbering has been
+-- quiet for a moment. Milliseconds.
+local SHELL_SETTLES = 250
+local loading = false
+local reload_asked = 0
+
+local function tell_shell()
+  if loading then
+    return
+  end
+  reload_asked = reload_asked + 1
+  local asked = reload_asked
+  hl.timer(function()
+    if asked == reload_asked then
+      hl.exec_cmd("hyprctl reload")
+    end
+  end, { type = "oneshot", timeout = SHELL_SETTLES })
+end
+
+-- Runs `fn` as part of a config load or the session's start, when the shell
+-- reads every workspace afterwards anyway.
+local function while_loading(fn)
+  -- A load also does what a load still waiting to be asked for would.
+  reload_asked = reload_asked + 1
+  loading = true
+  local ok, err = pcall(fn)
+  loading = false
+  if not ok then
+    error(err, 0)
+  end
+end
+
 -- Give a workspace another id, carrying where it came from with it.
 local function renumber(workspace, id)
   local old = workspace.id
   hl.dispatch(hl.dsp.workspace.change_id({ workspace = tostring(old), id = id }))
+  tell_shell()
 
   -- A record left under the new id belonged to a workspace that has gone.
   if merged[old] or merged[id] then
@@ -871,7 +911,7 @@ hl.on("hyprland.start", function()
   -- Windows don't outlive a session, so neither do the workspaces that held them.
   merged = {}
   save_merged()
-  M.reconcile()
+  while_loading(M.reconcile)
 
   -- The session starts on the main display.
   local main = M.main_monitor()
@@ -890,7 +930,7 @@ hl.on("workspace.created", function(workspace)
 end)
 
 hl.on("config.reloaded", function()
-  M.reconcile()
+  while_loading(M.reconcile)
 end)
 
 hl.on("monitor.added", function(monitor)
