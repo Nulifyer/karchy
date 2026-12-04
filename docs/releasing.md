@@ -55,23 +55,8 @@ Note in the issue each area that changed, and these in particular, which decide 
 Every language karchy ships is complete and current for the candidate.
 
 - `tools/i18n-check` passes and its baseline (`tools/i18n-check.baseline`) didn't grow.
-- New keys: for each language in `default/i18n/` other than `en`, the keys English has and it lacks:
-
-  ```sh
-  for code in default/i18n/*/; do code=$(basename "$code"); [[ $code == en ]] && continue
-    for f in shell cli menu; do
-      jq -r --slurpfile t "default/i18n/$code/$f.json" 'paths(scalars) as $p | select(($t[0] | getpath($p)) == null) | $p | join(".")' "default/i18n/en/$f.json" | sed "s|^|$code $f |"
-    done
-  done
-  ```
-
-- Changed English: a key whose English text changed since `$S` is translated again in every language, since the old translation says the old thing:
-
-  ```sh
-  git diff "$S" "$C" -- default/i18n/en/
-  ```
-
-- Translated by an agent per language, keeping placeholders (`%1`), plural forms (`plural.jq`) and the terms the language's catalog already uses. Then `tests/languages.sh`, and Settings rendered in German (long words) and in each script karchy ships (CJK, Cyrillic, Greek) at the narrow width, looking for cut-off or overflowing text.
+- `tools/i18n-coverage --summary` lists, per language in `default/i18n/`, what is missing (English added it), stale (English changed since it was translated: the old translation says the old thing), unstamped and wrong; `tools/i18n-coverage` lists each string. The pass leaves every language at all of its strings translated and current, with no error.
+- Translated by an agent per language from `tools/i18n-coverage --todo <code>`, as `docs/development.md` › Fixing a translation says: placeholders (`%1`), plural forms (`plural.jq`), the language's glossary (`tools/i18n-glossary/<code>.tsv`) and the terms its catalog already uses; then `tools/i18n-coverage --stamp <code>`, `--check` and `--glossary <code>` (a term said otherwise is looked at, not changed blindly). Translation fix issues are closed in the same pass. Then `tests/languages.sh`, and Settings rendered in German (long words) and in each other script its languages use (CJK, for Japanese and Chinese) at the narrow width, looking for cut-off or overflowing text.
 
 ### 3. Updating from stable
 

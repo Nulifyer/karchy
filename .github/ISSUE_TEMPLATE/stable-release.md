@@ -11,7 +11,7 @@ Stable now (`$S`):
 Candidate (`$C`, nightly's commit): 
 
 - [ ] **1. Scope:** areas changed, and whether migrations, the package set, root's code, the installer, the boot path, `karchy update` or pinned versions changed
-- [ ] **2. Translations:** `tools/i18n-check` passes; no language lacks a key; changed English translated again; `tests/languages.sh`; renders in German and each script at the narrow width
+- [ ] **2. Translations:** `tools/i18n-check` passes; `tools/i18n-coverage --summary` shows every language with nothing missing, stale or wrong; Translation fix issues answered; `tests/languages.sh`; renders in German and each script at the narrow width
 - [ ] **3. Updating from stable:** VM on `$S` with a non-default setup, `karchy update` to `$C`, migrations once, nothing left to do on a second update, no `.pacnew`, restart to a clean desktop, settings kept (and from the release before `$S`, and the pre-update snapshot boots, when migrations or the package set changed)
 - [ ] **4. Fresh install:** the installer and first start on `$C`
 - [ ] **5. User flows and UI/UX:** each changed surface walked end to end, reviewed against `frontend-design`, seen in a light, a dark and a contrast theme, narrow and translated, compared with `$S`; docs screenshots retaken where they changed

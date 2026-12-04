@@ -51,7 +51,7 @@ Its pages:
 
 - Network, Bluetooth, Printers, Displays, Sound, Input, Keybindings
 - Appearance, Fonts, Notifications, Default apps, Startup apps
-- Power, Storage, Date & time
+- Power, Storage, Date & time, Language & region
 - Users, Security, SSH & Git
 - About
 
@@ -176,6 +176,12 @@ In a terminal: `karchy theme list`, `karchy theme set "<name>"` and `karchy them
 **Settings › Input › Layouts** lists your keyboard layouts in order. Add one by its name ("German", "English (US, intl., with dead keys)"), move it up or down, or remove it. The first is the default: each sign-in and the lock screen start in it. With two layouts or more, `Left Alt` + `Left Shift` goes to the next one when you let go of both keys, as on Windows, so `Alt` + `Shift` + `Tab` still goes back through the windows; **Switch layouts** on the same page picks another key or none. The bar shows the layout in use while you have more than one; a click on it goes to the next.
 
 Shortcuts work in every layout. They are read in the first layout, so one that can't type Latin letters (Russian, Greek, Arabic) never goes first: English (US) stays in front of it.
+
+## Display language
+
+karchy is in English. **Settings › Language & region › Display language** also lists German, Spanish (Mexico), French, Japanese, Portuguese (Brazil) and Chinese (Simplified). Pick one and its package is installed (`karchy-lang-<code>`; Japanese and Chinese bring the Noto CJK fonts) and karchy's menu, windows and notifications switch to it. Apps you open from then on follow it too. Quick install lists the same languages under Display languages, and `karchy language add <code> --switch` does the same from a terminal.
+
+These languages are machine-translated, and no native speaker has reviewed them. Text a language doesn't have shows in English. If a word is wrong or reads oddly, report it with the [Translation fix](https://github.com/Nulifyer/karchy/issues/new?template=translation.md) form: the language, where you saw it, what it says and what it should say. Catalogs are plain JSON, so a fix can also be a pull request ([Fixing a translation](development.md#fixing-a-translation)).
 
 ## Your own config files
 
