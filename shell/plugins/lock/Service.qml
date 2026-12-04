@@ -24,8 +24,28 @@ Item {
   readonly property string stateHome: home + "/.local/state"
   readonly property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME")
   readonly property string currentBackgroundLink: stateHome + "/karchy/current/background"
-  // The account picture, where /usr/lib/karchy/account-profile keeps it (D-290).
-  readonly property string picturePath: "/var/lib/AccountsService/icons/" + userName
+  // The account picture, where /usr/lib/karchy/account-profile keeps it
+  // (D-290), with "?<time it changed>" as Settings › Users shows it: the
+  // file is replaced in place, and a new time reads it again instead of the
+  // image cache's copy. Read at each lock and preview.
+  readonly property string pictureFile: "/var/lib/AccountsService/icons/" + userName
+  property string picturePath: ""
+  function readPicture() {
+    if (!pictureProc.running) pictureProc.running = true
+  }
+  Process {
+    id: pictureProc
+    command: ["stat", "-Lc", "%Y", root.pictureFile]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var changed = text.trim()
+        root.picturePath = /^[0-9]+$/.test(changed) ? root.pictureFile + "?" + changed : ""
+      }
+    }
+  }
+  onLockedChanged: if (locked) readPicture()
+  onPreviewVisibleChanged: if (previewVisible) readPicture()
   // The battery, on a machine with one (D-291). Charging as the power panel
   // and Settings › Power read it: plugged in and full, or held at the charge
   // limit, isn't charging.
@@ -1165,6 +1185,7 @@ Item {
   }
 
   Component.onCompleted: {
+    readPicture()
     knownScreenCount = realScreenCount()
     refreshBackground()
     refreshFingerprintStatus()
