@@ -225,3 +225,28 @@ jobs:
         run: tests/auto-timezone.sh
       - name: karchy's DNS beside the VPN (D-232)
         run: tests/network-dns-vpn.sh
+
+  # Nothing hands out root by accident (D-337): everything installed that
+  # runs as root or decides who may is in tests/root-surface.allow and meets
+  # the rules there, and the helpers a person reaches through pkexec refuse
+  # what a hostile program could send them.
+  root:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install shellcheck 0.11.0 (the version karchy's root code is checked with)
+        run: |
+          curl -fsSL -o /tmp/shellcheck.tar.xz \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  /tmp/shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/shellcheck.tar.xz -C /tmp
+          sudo install -m755 /tmp/shellcheck-v0.11.0/shellcheck /usr/local/bin/shellcheck
+          shellcheck --version
+      - name: Everything that runs as root, and every polkit grant, is listed and checked (root-surface.allow)
+        run: python3 tests/root-surface.py
+      - name: Allow the user namespace the helper tests work in (Ubuntu's AppArmor refuses it)
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+      - name: The root helpers refuse what a hostile caller sends, and root ignores a test's environment
+        run: tests/root-helpers.sh
+      - name: A VM's shared folder mounts only where a guest's files go (D-335)
+        run: tests/karchy-vm.sh
