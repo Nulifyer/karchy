@@ -84,7 +84,7 @@ Item {
   // "game", "fullscreen" or "": why Do not disturb is on by itself.
   readonly property string autoQuietReason: {
     var revision = hyprRevision
-    var active = Hyprland.activeToplevel
+    var active = noWindowFocused ? null : Hyprland.activeToplevel
     var ipc = active ? (active.lastIpcObject || {}) : {}
     return Delivery.autoQuiet(options.automatic, {
       activeGame: !!active && Delivery.isGame(ipc),
@@ -160,9 +160,16 @@ Item {
     return false
   }
 
+  // No window has the keyboard: Hyprland says so with an empty
+  // activewindowv2 (a switch to an empty workspace), which Quickshell's
+  // activeToplevel doesn't follow; it keeps the window that had it, a game
+  // left on another workspace. It is cleared only when that window closes.
+  property bool noWindowFocused: false
+
   Connections {
     target: Hyprland
     function onRawEvent(event) {
+      if (event.name === "activewindowv2") service.noWindowFocused = String(event.data || "").trim() === ""
       switch (event.name) {
       case "fullscreen": case "openwindow": case "closewindow": case "movewindowv2":
       case "activewindowv2": case "workspacev2": case "focusedmonv2": case "changefloatingmode":
