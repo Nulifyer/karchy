@@ -3,12 +3,13 @@
 # the guest cleanly. Both start from udev when their virtio port exists, so
 # nothing needs enabling. The display follows the viewer's window size (D-174):
 # Hyprland keeps its mode when the virtual connector's preferred one changes,
-# so a watcher started with the session applies the new size.
+# so a watcher started with the session applies the new size. Each folder the
+# host shares over 9p is mounted at boot where the host asked (D-334).
 
 pkgname=karchy-vm
 pkgver=0
 pkgrel=1
-pkgdesc="karchy virtual machine additions: SPICE and QEMU guest agents, a display that follows the viewer's window"
+pkgdesc="karchy virtual machine additions: SPICE and QEMU guest agents, a display that follows the viewer's window, the host's shared folders"
 arch=('any')
 url="https://github.com/Nulifyer/karchy"
 license=('MIT')
@@ -22,4 +23,7 @@ package() {
   # person's monitors.lua, so their rules are recorded and win.
   install -Dm644 display.lua "$pkgdir/usr/share/karchy/hypr.d/50-karchy-vm-display.lua"
   install -Dm755 display-watch "$pkgdir/usr/lib/karchy-vm/display-watch"
+  install -Dm755 mount-folder "$pkgdir/usr/lib/karchy-vm/mount-folder"
+  install -Dm644 karchy-vm-folder@.service "$pkgdir/usr/lib/systemd/system/karchy-vm-folder@.service"
+  install -Dm644 70-karchy-vm-folders.rules "$pkgdir/usr/lib/udev/rules.d/70-karchy-vm-folders.rules"
 }

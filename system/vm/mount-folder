@@ -1,0 +1,62 @@
+#!/bin/bash
+
+# karchy as a VM guest (D-334): mount a folder the host shares over 9p.
+# karchy-vm-folder@<virtio device>.service runs this as root when the 9p
+# driver takes the device (70-karchy-vm-folders.rules), at boot or when one
+# is added. The device's mount tag is the folder's name. karchy vm on the host
+# also passes the systemd credential karchy.vm.folders, one line per folder:
+#   <name> TAB <rw|ro> TAB <mount point, or empty>
+# A folder it doesn't describe, or an empty mount point, goes to /mnt/<name>.
+# Nothing here stops the boot: a folder that can't be mounted is logged and
+# left out.
+
+device=${1:-}
+[[ $device =~ ^virtio[0-9]+$ ]] || exit 0
+tag_file=/sys/bus/virtio/devices/$device/mount_tag
+[[ -r $tag_file ]] || exit 0
+tag=$(tr -d '\0' <"$tag_file")
+if [[ ! $tag =~ ^[A-Za-z0-9][A-Za-z0-9._-]{0,30}$ ]]; then
+  echo "A shared folder's name has characters karchy doesn't mount by; mount it by hand."
+  exit 0
+fi
+
+mode=rw
+at=""
+credential=${CREDENTIALS_DIRECTORY:-/nonexistent}/karchy.vm.folders
+if [[ -r $credential ]]; then
+  while IFS=$'\t' read -r name m a; do
+    [[ $name == "$tag" ]] || continue
+    [[ $m == ro ]] && mode=ro
+    at=$a
+  done <"$credential"
+fi
+
+# The same rules as karchy vm's: absolute, no '.' or '..', not over the
+# system.
+if [[ -n $at ]]; then
+  if [[ ! $at =~ ^(/[^/[:cntrl:]]+)+$ || /$at/ == */../* || /$at/ == */./* ||
+    $at =~ ^/(proc|sys|dev|run|usr|etc|boot|bin|sbin|lib|lib64)(/|$) || $at =~ ^/(var|home|root|tmp)$ ]]; then
+    echo "'$tag': $at can't be a mount point; using /mnt/$tag."
+    at=""
+  fi
+fi
+target=${at:-/mnt/$tag}
+
+# Already mounted (by fstab, or by hand): leave it.
+if where=$(findmnt -rn -t 9p -S "$tag" -o TARGET | head -n 1) && [[ -n $where ]]; then
+  echo "'$tag' is already mounted at $where."
+  exit 0
+fi
+if mountpoint -q "$target"; then
+  echo "'$tag': something else is mounted at $target; not mounting."
+  exit 0
+fi
+
+options=trans=virtio,version=9p2000.L
+[[ $mode == ro ]] && options+=,ro
+if mkdir -p "$target" && mount -t 9p -o "$options" "$tag" "$target"; then
+  echo "Mounted '$tag' at $target ($([[ $mode == ro ]] && echo read-only || echo read-write))."
+else
+  echo "Could not mount '$tag' at $target."
+fi
+exit 0
