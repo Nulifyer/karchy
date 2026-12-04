@@ -81,9 +81,12 @@ ColumnLayout {
   })
   readonly property bool slideshow: background.mode === "slideshow"
   readonly property var everyChoices: [
-    { value: "60", label: "1 minute" }, { value: "600", label: "10 minutes" },
-    { value: "1800", label: "30 minutes" }, { value: "3600", label: "1 hour" },
-    { value: "21600", label: "6 hours" }, { value: "86400", label: "1 day" }
+    { value: "60", label: Commons.I18n.tn("common.minutes", 1).arg(Commons.I18n.formatNumber(1)) },
+    { value: "600", label: Commons.I18n.tn("common.minutes", 10).arg(Commons.I18n.formatNumber(10)) },
+    { value: "1800", label: Commons.I18n.tn("common.minutes", 30).arg(Commons.I18n.formatNumber(30)) },
+    { value: "3600", label: Commons.I18n.tn("common.hours", 1).arg(Commons.I18n.formatNumber(1)) },
+    { value: "21600", label: Commons.I18n.tn("common.hours", 6).arg(Commons.I18n.formatNumber(6)) },
+    { value: "86400", label: Commons.I18n.tn("common.days", 1).arg(Commons.I18n.formatNumber(1)) }
   ]
 
   // A picture by its file's name without the ending, a folder by its name.
@@ -192,7 +195,7 @@ ColumnLayout {
     var address = themeAddress.text.trim()
     if (installProc.running) return
     if (address === "") {
-      root.installError = "Type the git address of the theme's repository."
+      root.installError = Commons.I18n.t("appearance.typeAddress")
       return
     }
     root.installError = ""
@@ -209,7 +212,7 @@ ColumnLayout {
         root.installedTheme = said
         themeAddress.text = ""
       } else {
-        root.installError = said || "Couldn't install the theme."
+        root.installError = said || Commons.I18n.t("appearance.installFailed")
       }
     }
   }
@@ -261,8 +264,8 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Appearance"
-    explanation: "Fonts and the text size are under Fonts; monitor scale is under Displays. In VS Code, pick the color theme \"Karchy\" once and it follows every theme. Gaps, borders and animations of your own go in looknfeel.lua; bar and shell options are in shell.json."
+    title: Commons.I18n.t("appearance.title")
+    explanation: Commons.I18n.t("appearance.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/hypr/looknfeel.lua" }
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }
@@ -270,7 +273,7 @@ ColumnLayout {
   // Grouped as Windows' Personalization pages: the theme and background, then
   // the bar, then the windows, then the lock screen.
   Section {
-    title: "Theme"
+    title: Commons.I18n.t("appearance.theme")
 
     GridLayout {
       Layout.fillWidth: true
@@ -279,15 +282,15 @@ ColumnLayout {
       rowSpacing: Style.spacing.md
 
       // The value, then the button that opens its picker, as Security's rows.
-      SettingsLabel { text: "Theme" }
+      SettingsLabel { text: Commons.I18n.t("appearance.theme") }
       SettingValue {
         value: root.themeName
         elide: Text.ElideMiddle
         Button {
           focusable: true
           bordered: true
-          text: "Change…"
-          accessibleName: "Change the theme"
+          text: Commons.I18n.t("appearance.change")
+          accessibleName: Commons.I18n.t("appearance.changeTheme")
           onClicked: root.run("karchy-shell shell summon karchy.image-picker '{\"source\":\"themes\"}'")
         }
       }
@@ -295,7 +298,7 @@ ColumnLayout {
       // A theme from its git address, as `karchy theme install` takes it.
       // Installed means applied: the Theme row above shows it, and the
       // picker lists it.
-      SettingsLabel { text: "Install a theme"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("appearance.installTheme"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
@@ -307,24 +310,24 @@ ColumnLayout {
             Layout.fillWidth: true
             readOnly: installProc.running
             placeholderText: "https://github.com/someone/omarchy-name-theme"
-            Accessible.name: "Theme's git address"
+            Accessible.name: Commons.I18n.t("appearance.themeAddress")
             onTextEdited: { root.installError = ""; root.installedTheme = "" }
             onAccepted: root.installTheme()
           }
           Button {
             focusable: true
             bordered: true
-            text: "Install"
-            accessibleName: "Install the theme"
+            text: Commons.I18n.t("appearance.install")
+            accessibleName: Commons.I18n.t("appearance.installName")
             busy: installProc.running
             onClicked: root.installTheme()
           }
         }
         FieldNote {
           error: root.installError
-          hint: installProc.running ? "Downloading and applying the theme…"
-            : root.installedTheme !== "" ? "Installed " + root.installedTheme + "."
-            : "Themes come from their authors, not from karchy."
+          hint: installProc.running ? Commons.I18n.t("appearance.installing")
+            : root.installedTheme !== "" ? Commons.I18n.t("appearance.installed").arg(root.installedTheme)
+            : Commons.I18n.t("appearance.themesFromAuthors")
         }
       }
     }
@@ -332,7 +335,7 @@ ColumnLayout {
 
   // The background, as Windows' Personalize › Background (D-299).
   Section {
-    title: "Background"
+    title: Commons.I18n.t("appearance.background")
 
     // A refused change, in the command's own words ("A display's own
     // background is a picture; …").
@@ -349,18 +352,18 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Personalize your background" }
+      SettingsLabel { text: Commons.I18n.t("appearance.personalize") }
       ButtonGroup {
         options: [
-          { value: "picture", label: "Picture" },
-          { value: "slideshow", label: "Slideshow" }
+          { value: "picture", label: Commons.I18n.t("appearance.picture") },
+          { value: "slideshow", label: Commons.I18n.t("appearance.slideshow") }
         ]
         value: root.background.mode
         onChanged: function(value) { root.setBackground("mode", ["karchy-settings-background", "mode", value]) }
       }
 
       // A picture: for every display, and with several, each display's own.
-      SettingsLabel { visible: !root.slideshow; text: root.orderedMonitors.length > 1 ? "All displays" : "Picture" }
+      SettingsLabel { visible: !root.slideshow; text: root.orderedMonitors.length > 1 ? Commons.I18n.t("appearance.allDisplays") : Commons.I18n.t("appearance.picture") }
       SettingValue {
         visible: !root.slideshow
         value: root.backgroundName
@@ -368,8 +371,8 @@ ColumnLayout {
         Button {
           focusable: true
           bordered: true
-          text: "Change…"
-          accessibleName: "Change the background"
+          text: Commons.I18n.t("appearance.change")
+          accessibleName: Commons.I18n.t("appearance.changeBackground")
           onClicked: root.run("background=$(karchy-theme-bg-switcher); [[ -n $background ]] && karchy-theme-bg-set \"$background\"")
         }
       }
@@ -395,21 +398,21 @@ ColumnLayout {
           elide: Text.ElideMiddle
         }
         SettingValue {
-          value: displayRow.own !== "" ? root.fileName(displayRow.own) : "Same as all"
+          value: displayRow.own !== "" ? root.fileName(displayRow.own) : Commons.I18n.t("appearance.sameAsAll")
           elide: Text.ElideMiddle
           Button {
             visible: displayRow.own !== ""
             focusable: true
             iconText: Icons.glyph("ui.undo")
-            tooltipText: "Same as all displays"
+            tooltipText: Commons.I18n.t("appearance.sameAsAllDisplays")
             busy: root.backgroundBusy("forget:" + displayRow.modelData.key)
             onClicked: root.setBackground("forget:" + displayRow.modelData.key, ["karchy-settings-background", "forget", displayRow.modelData.key])
           }
           Button {
             focusable: true
             bordered: true
-            text: "Change…"
-            accessibleName: "Change the background of " + DisplaysModel.displayName(displayRow.modelData)
+            text: Commons.I18n.t("appearance.change")
+            accessibleName: Commons.I18n.t("appearance.changeBackgroundOf").arg(DisplaysModel.displayName(displayRow.modelData))
             busy: root.backgroundPicking === "display:" + displayRow.modelData.key
             enabled: !pickProc.running || busy
             onClicked: root.pickBackground("display:" + displayRow.modelData.key, ["karchy-theme-bg-switcher", "--display", displayRow.modelData.key])
@@ -426,36 +429,37 @@ ColumnLayout {
       rowSpacing: Style.spacing.md
 
       // The slideshow.
-      SettingsLabel { visible: root.slideshow; text: "Picture album" }
+      SettingsLabel { visible: root.slideshow; text: Commons.I18n.t("appearance.album") }
       SettingValue {
         visible: root.slideshow
-        value: root.background.album !== "" ? root.fileName(root.background.album) : "Theme backgrounds"
+        value: root.background.album !== "" ? root.fileName(root.background.album) : Commons.I18n.t("appearance.themeBackgrounds")
         elide: Text.ElideMiddle
         Button {
           visible: root.background.album !== ""
           focusable: true
           iconText: Icons.glyph("ui.undo")
-          tooltipText: "Use the theme's backgrounds"
+          tooltipText: Commons.I18n.t("appearance.useThemeBackgrounds")
           busy: root.backgroundBusy("album")
           onClicked: root.setBackground("album", ["karchy-settings-background", "album", "theme"])
         }
         Button {
           focusable: true
           bordered: true
-          text: "Browse…"
-          accessibleName: "Choose the picture album"
+          text: Commons.I18n.t("appearance.browse")
+          accessibleName: Commons.I18n.t("appearance.chooseAlbum")
           busy: root.backgroundPicking === "album"
           enabled: !pickProc.running || busy
           onClicked: root.pickBackground("album", ["bash", "-c",
-            'folder=$(karchy-file-choose --folders --title "Choose a picture album" --folder "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME")") && [[ -n $folder ]] && karchy-settings-background album "$folder"'])
+            'folder=$(karchy-file-choose --folders --title "$1" --folder "$(xdg-user-dir PICTURES 2>/dev/null || echo "$HOME")") && [[ -n $folder ]] && karchy-settings-background album "$folder"',
+            "_", Commons.I18n.t("appearance.chooseAlbumTitle")])
         }
       }
 
-      SettingsLabel { visible: root.slideshow; text: "Change picture every" }
+      SettingsLabel { visible: root.slideshow; text: Commons.I18n.t("appearance.changeEvery") }
       Dropdown {
         visible: root.slideshow
         showLabel: false
-        accessibleName: "Change picture every"
+        accessibleName: Commons.I18n.t("appearance.changeEvery")
         options: root.everyChoices
         value: String(root.background.every)
         busy: root.backgroundBusy("every")
@@ -467,7 +471,7 @@ ColumnLayout {
 
     SettingRow {
       visible: root.slideshow
-      label: "Shuffle the picture order"
+      label: Commons.I18n.t("appearance.shuffle")
       checked: root.background.shuffle === true
       busy: root.backgroundBusy("shuffle")
       onToggled: root.setBackground("shuffle", ["karchy-settings-background", "shuffle", checked ? "off" : "on"])
@@ -477,7 +481,7 @@ ColumnLayout {
   // The bar, as Windows' Taskbar settings: one setting for every display's
   // bar, each set through `karchy bar`, which the bar on screen follows.
   Section {
-    title: "Bar"
+    title: Commons.I18n.t("appearance.bar")
 
     GridLayout {
       Layout.fillWidth: true
@@ -485,38 +489,38 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Position" }
+      SettingsLabel { text: Commons.I18n.t("appearance.position") }
       ButtonGroup {
         options: [
-          { value: "top", label: "Top" },
-          { value: "bottom", label: "Bottom" },
-          { value: "left", label: "Left" },
-          { value: "right", label: "Right" }
+          { value: "top", label: Commons.I18n.t("appearance.top") },
+          { value: "bottom", label: Commons.I18n.t("appearance.bottom") },
+          { value: "left", label: Commons.I18n.t("appearance.left") },
+          { value: "right", label: Commons.I18n.t("appearance.right") }
         ]
         value: root.barValue("position", "top")
         onChanged: function(value) { root.run("karchy-bar position " + value) }
       }
 
-      SettingsLabel { text: "Size" }
+      SettingsLabel { text: Commons.I18n.t("appearance.size") }
       ButtonGroup {
         options: [
-          { value: "small", label: "Small" },
-          { value: "large", label: "Large" }
+          { value: "small", label: Commons.I18n.t("appearance.small") },
+          { value: "large", label: Commons.I18n.t("appearance.large") }
         ]
         value: root.barValue("size", "small")
         onChanged: function(value) { root.run("karchy-bar size " + value) }
       }
 
-      SettingsLabel { text: "Style" }
+      SettingsLabel { text: Commons.I18n.t("appearance.style") }
       Row {
         spacing: Style.spacing.md
 
         ButtonGroup {
           anchors.verticalCenter: parent.verticalCenter
           options: [
-            { value: "auto", label: "Auto" },
-            { value: "floating", label: "Floating" },
-            { value: "docked", label: "Docked" }
+            { value: "auto", label: Commons.I18n.t("appearance.auto") },
+            { value: "floating", label: Commons.I18n.t("appearance.floating") },
+            { value: "docked", label: Commons.I18n.t("appearance.docked") }
           ]
           value: root.barValue("style", "auto")
           onChanged: function(value) { root.run("karchy-bar style " + value) }
@@ -524,17 +528,17 @@ ColumnLayout {
 
         InfoTip {
           anchors.verticalCenter: parent.verticalCenter
-          subject: "Style"
-          text: "Auto docks the bar while a window is maximized."
+          subject: Commons.I18n.t("appearance.style")
+          text: Commons.I18n.t("appearance.styleTip")
         }
       }
 
-      SettingsLabel { text: "Background" }
+      SettingsLabel { text: Commons.I18n.t("appearance.background") }
       ButtonGroup {
         options: [
-          { value: "none", label: "Clear" },
-          { value: "glassy", label: "Glassy" },
-          { value: "opaque", label: "Opaque" }
+          { value: "none", label: Commons.I18n.t("appearance.clear") },
+          { value: "glassy", label: Commons.I18n.t("appearance.glassy") },
+          { value: "opaque", label: Commons.I18n.t("appearance.opaque") }
         ]
         value: root.barValue("background", "opaque")
         onChanged: function(value) { root.run("karchy-bar background " + value) }
@@ -543,7 +547,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Desktop"
+    title: Commons.I18n.t("appearance.desktop")
 
     GridLayout {
       Layout.fillWidth: true
@@ -551,7 +555,7 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Workspace layout" }
+      SettingsLabel { text: Commons.I18n.t("appearance.workspaceLayout") }
       Row {
         spacing: Style.spacing.md
 
@@ -560,9 +564,9 @@ ColumnLayout {
           // Scrolling is offered only while it is the layout in use (set from a
           // terminal), so the choice shown is never missing.
           options: [
-            { value: "dwindle", label: "Tiling" },
-            { value: "floating", label: "Floating" }
-          ].concat(root.workspaceLayout === "scrolling" ? [{ value: "scrolling", label: "Scrolling" }] : [])
+            { value: "dwindle", label: Commons.I18n.t("appearance.tiling") },
+            { value: "floating", label: Commons.I18n.t("appearance.floating") }
+          ].concat(root.workspaceLayout === "scrolling" ? [{ value: "scrolling", label: Commons.I18n.t("appearance.scrolling") }] : [])
           value: root.workspaceLayout
           onChanged: function(value) {
             if (value === root.workspaceLayout || layoutSetProc.running) return
@@ -574,19 +578,19 @@ ColumnLayout {
         // The change itself says this in a notification.
         InfoTip {
           anchors.verticalCenter: parent.verticalCenter
-          subject: "Workspace layout"
-          text: "Applies to every workspace."
+          subject: Commons.I18n.t("appearance.workspaceLayout")
+          text: Commons.I18n.t("appearance.workspaceLayoutTip")
         }
       }
     }
   }
 
   Section {
-    title: "Lock screen"
+    title: Commons.I18n.t("appearance.lockScreen")
 
     SettingRow {
       readonly property var shell: root.settings ? root.settings.shell : null
-      label: "Show the time and date"
+      label: Commons.I18n.t("appearance.showTimeDate")
       checked: !(shell && shell.shellConfig && shell.shellConfig.lock && shell.shellConfig.lock.clock === false)
       onToggled: {
         var on = !checked

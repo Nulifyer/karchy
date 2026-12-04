@@ -91,7 +91,7 @@ ColumnLayout {
 
   function apply(args, title) {
     root.error = ""
-    root.errorTitle = title || "Couldn't change the input setting."
+    root.errorTitle = title || Commons.I18n.t("input.changeFailed")
     setProc.command = ["karchy-settings-input"].concat(args)
     setProc.running = true
   }
@@ -102,7 +102,7 @@ ColumnLayout {
   function changeLayout(action, id, direction) {
     if (setProc.running) return
     root.layoutBusy = action + " " + id + (direction ? " " + direction : "")
-    root.apply(["layout", action, id].concat(direction ? [direction] : []), "Couldn't change the keyboard layouts.")
+    root.apply(["layout", action, id].concat(direction ? [direction] : []), Commons.I18n.t("input.layoutsFailed"))
   }
 
   // Shortcuts are read in the first layout, so one that can't type Latin
@@ -215,8 +215,8 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Input"
-    explanation: "A setting in input.lua wins over the one here."
+    title: Commons.I18n.t("input.title")
+    explanation: Commons.I18n.t("input.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/hypr/input.lua" }
   }
 
@@ -229,7 +229,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Keyboard"
+    title: Commons.I18n.t("input.keyboard")
 
     GridLayout {
       Layout.fillWidth: true
@@ -244,12 +244,12 @@ ColumnLayout {
         Layout.maximumWidth: root.wide ? Style.spacing.formLabelWidth : -1
         Layout.alignment: Qt.AlignTop
         spacing: Style.spacing.sm
-        SettingsLabel { Layout.preferredWidth: implicitWidth; text: "Layouts" }
+        SettingsLabel { Layout.preferredWidth: implicitWidth; text: Commons.I18n.t("input.layouts") }
         InfoTip {
           visible: root.hasNonLatin
           Layout.alignment: Qt.AlignVCenter
-          subject: "Layouts"
-          text: "Shortcuts are read in the first layout, so one that types Latin letters stays at the top."
+          subject: Commons.I18n.t("input.layouts")
+          text: Commons.I18n.t("input.layoutsTip")
         }
         Item { Layout.fillWidth: true }
       }
@@ -279,7 +279,7 @@ ColumnLayout {
             Text {
               visible: layoutRow.index === 0 && root.layouts.length > 1
               textFormat: Text.PlainText
-              text: "Default"
+              text: Commons.I18n.t("input.default")
               color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.body
@@ -290,8 +290,8 @@ ColumnLayout {
               enabled: !setProc.running && root.canMoveUp(layoutRow.index)
               busy: root.layoutBusy === "move " + layoutRow.modelData.id + " up"
               iconText: Icons.glyph("ui.arrow.up")
-              tooltipText: "Move up"
-              Accessible.name: "Move " + layoutRow.modelData.name + " up"
+              tooltipText: Commons.I18n.t("input.moveUp")
+              Accessible.name: Commons.I18n.t("input.moveLayoutUp").arg(layoutRow.modelData.name)
               onClicked: root.changeLayout("move", layoutRow.modelData.id, "up")
             }
             PanelActionButton {
@@ -300,8 +300,8 @@ ColumnLayout {
               enabled: !setProc.running && root.canMoveDown(layoutRow.index)
               busy: root.layoutBusy === "move " + layoutRow.modelData.id + " down"
               iconText: Icons.glyph("ui.arrow.down")
-              tooltipText: "Move down"
-              Accessible.name: "Move " + layoutRow.modelData.name + " down"
+              tooltipText: Commons.I18n.t("input.moveDown")
+              Accessible.name: Commons.I18n.t("input.moveLayoutDown").arg(layoutRow.modelData.name)
               onClicked: root.changeLayout("move", layoutRow.modelData.id, "down")
             }
             PanelActionButton {
@@ -310,9 +310,9 @@ ColumnLayout {
               enabled: !setProc.running && root.canRemove(layoutRow.index)
               busy: root.layoutBusy === "remove " + layoutRow.modelData.id
               iconText: Icons.glyph("ui.delete")
-              tooltipText: "Remove"
+              tooltipText: Commons.I18n.t("input.remove")
               hoverColor: Commons.Color.status.error
-              Accessible.name: "Remove " + layoutRow.modelData.name
+              Accessible.name: Commons.I18n.t("input.removeLayout").arg(layoutRow.modelData.name)
               onClicked: root.changeLayout("remove", layoutRow.modelData.id)
             }
           }
@@ -322,8 +322,8 @@ ColumnLayout {
           id: addPicker
           Layout.fillWidth: true
           showLabel: false
-          accessibleName: "Add a layout"
-          triggerLabel: "Add a layout"
+          accessibleName: Commons.I18n.t("input.addLayout")
+          triggerLabel: Commons.I18n.t("input.addLayout")
           value: ""
           busy: root.layoutBusy.indexOf("add ") === 0
           enabled: !setProc.running && root.addOptions.length > 0
@@ -337,18 +337,18 @@ ColumnLayout {
         }
       }
 
-      SettingsLabel { visible: root.layouts.length > 1; text: "Switch layouts" }
+      SettingsLabel { visible: root.layouts.length > 1; text: Commons.I18n.t("input.switchLayouts") }
       Dropdown {
         visible: root.layouts.length > 1
         Layout.fillWidth: true
         showLabel: false
-        accessibleName: "Switch layouts"
+        accessibleName: Commons.I18n.t("input.switchLayouts")
         value: root.values.switchKey || "alt-shift"
         options: [
-          { value: "alt-shift", label: "Left Alt + Left Shift" },
-          { value: "ctrl-shift", label: "Left Ctrl + Left Shift" },
-          { value: "alts", label: "Left Alt + Right Alt" },
-          { value: "none", label: "None" }
+          { value: "alt-shift", label: Commons.I18n.t("input.leftAltLeftShift") },
+          { value: "ctrl-shift", label: Commons.I18n.t("input.leftCtrlLeftShift") },
+          { value: "alts", label: Commons.I18n.t("input.leftAltRightAlt") },
+          { value: "none", label: Commons.I18n.t("input.none") }
         ]
         onChanged: function(value) { root.set("switchKey", value) }
       }
@@ -374,28 +374,28 @@ ColumnLayout {
         onClicked: Quickshell.execDetached(["fcitx5-config-qt"])
       }
 
-      SettingsLabel { text: "Compose key" }
+      SettingsLabel { text: Commons.I18n.t("input.composeKey") }
       Dropdown {
         Layout.fillWidth: true
         showLabel: false
         value: root.values.compose || "shift-caps"
         options: [
-          { value: "shift-caps", label: "Shift + Caps Lock" },
-          { value: "caps", label: "Caps Lock" },
-          { value: "ralt", label: "Right Alt" },
-          { value: "menu", label: "Menu" },
-          { value: "none", label: "None" }
+          { value: "shift-caps", label: Commons.I18n.t("input.shiftCaps") },
+          { value: "caps", label: Commons.I18n.t("input.capsLock") },
+          { value: "ralt", label: Commons.I18n.t("input.rightAlt") },
+          { value: "menu", label: Commons.I18n.t("input.menuKey") },
+          { value: "none", label: Commons.I18n.t("input.none") }
         ]
         onChanged: function(value) { root.set("compose", value) }
       }
 
-      SettingsLabel { text: "Key repeat rate" }
+      SettingsLabel { text: Commons.I18n.t("input.keyRepeatRate") }
       RangeSlider {
         setting: "repeatRate"
-        name: "Key repeat rate"
-        low: "Slow"
-        high: "Fast"
-        spoken: function(value) { return value + " per second" }
+        name: Commons.I18n.t("input.keyRepeatRate")
+        low: Commons.I18n.t("input.slow")
+        high: Commons.I18n.t("input.fast")
+        spoken: function(value) { return Commons.I18n.t("input.perSecond").arg(Commons.I18n.formatNumber(value)) }
         minimum: 10
         maximum: 100
         step: 5
@@ -403,12 +403,12 @@ ColumnLayout {
         fallback: 40
       }
 
-      SettingsLabel { text: "Delay before repeat" }
+      SettingsLabel { text: Commons.I18n.t("input.repeatDelay") }
       RangeSlider {
         setting: "repeatDelay"
-        name: "Delay before repeat"
-        low: "Short"
-        high: "Long"
+        name: Commons.I18n.t("input.repeatDelay")
+        low: Commons.I18n.t("input.short")
+        high: Commons.I18n.t("input.long")
         spoken: function(value) { return value + " milliseconds" }
         minimum: 100
         maximum: 1000
@@ -417,16 +417,16 @@ ColumnLayout {
         fallback: 250
       }
 
-      SettingsLabel { text: "Try it here" }
+      SettingsLabel { text: Commons.I18n.t("input.tryHere") }
       TextField {
         Layout.fillWidth: true
-        Accessible.name: "Try the key repeat here"
-        placeholderText: "Hold down a key"
+        Accessible.name: Commons.I18n.t("input.tryHereName")
+        placeholderText: Commons.I18n.t("input.tryPlaceholder")
       }
 
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Num Lock at startup"
+        label: Commons.I18n.t("input.numLock")
         checked: root.values.numlock === true
         onToggled: root.set("numlock", !checked)
       }
@@ -434,7 +434,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Mouse"
+    title: Commons.I18n.t("input.mouse")
 
     GridLayout {
       Layout.fillWidth: true
@@ -442,12 +442,12 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Pointer speed" }
+      SettingsLabel { text: Commons.I18n.t("input.pointerSpeed") }
       RangeSlider {
         setting: "sensitivity"
-        name: "Pointer speed"
-        low: "Slow"
-        high: "Fast"
+        name: Commons.I18n.t("input.pointerSpeed")
+        low: Commons.I18n.t("input.slow")
+        high: Commons.I18n.t("input.fast")
         // Hyprland's -1 to 1, said as Windows' 1 to 20 would be: a place on the scale.
         spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
         minimum: -1
@@ -458,12 +458,12 @@ ColumnLayout {
 
       // How far a wheel's notch goes, in every app (Hyprland's
       // input.scroll_factor; the touchpad has its own below).
-      SettingsLabel { text: "Scrolling speed" }
+      SettingsLabel { text: Commons.I18n.t("input.scrollingSpeed") }
       RangeSlider {
         setting: "scrollFactor"
-        name: "Mouse scrolling speed"
-        low: "Slow"
-        high: "Fast"
+        name: Commons.I18n.t("input.mouseScrollingSpeed")
+        low: Commons.I18n.t("input.slow")
+        high: Commons.I18n.t("input.fast")
         spoken: function(value) { return Math.round((value - 0.25) / 2.75 * 100) + " percent" }
         minimum: 0.25
         maximum: 3
@@ -473,16 +473,16 @@ ColumnLayout {
 
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Pointer acceleration"
-        info: "Faster movements travel further. Off moves the pointer exactly with the mouse."
+        label: Commons.I18n.t("input.acceleration")
+        info: Commons.I18n.t("input.accelerationInfo")
         checked: root.values.accelProfile !== "flat"
         onToggled: root.set("accelProfile", checked ? "flat" : "adaptive")
       }
 
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Natural scrolling"
-        info: "Content follows the wheel, like a touchscreen."
+        label: Commons.I18n.t("input.naturalScrolling")
+        info: Commons.I18n.t("input.naturalScrollingInfo")
         checked: root.values.naturalScroll === true
         onToggled: root.set("naturalScroll", !checked)
       }
@@ -491,7 +491,7 @@ ColumnLayout {
 
   Section {
     visible: root.touchpad
-    title: "Touchpad"
+    title: Commons.I18n.t("input.touchpad")
 
     GridLayout {
       visible: root.touchpad
@@ -502,12 +502,12 @@ ColumnLayout {
 
       // The touchpad's own, as Windows' Touchpad › Cursor speed; until it is
       // set it is the mouse's.
-      SettingsLabel { text: "Pointer speed" }
+      SettingsLabel { text: Commons.I18n.t("input.pointerSpeed") }
       RangeSlider {
         setting: "touchpadSensitivity"
-        name: "Touchpad pointer speed"
-        low: "Slow"
-        high: "Fast"
+        name: Commons.I18n.t("input.touchpadPointerSpeed")
+        low: Commons.I18n.t("input.slow")
+        high: Commons.I18n.t("input.fast")
         spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
         minimum: -1
         maximum: 1
@@ -515,12 +515,12 @@ ColumnLayout {
         fallback: root.current("sensitivity", 0)
       }
 
-      SettingsLabel { text: "Scrolling speed" }
+      SettingsLabel { text: Commons.I18n.t("input.scrollingSpeed") }
       RangeSlider {
         setting: "touchpadScrollFactor"
-        name: "Touchpad scrolling speed"
-        low: "Slow"
-        high: "Fast"
+        name: Commons.I18n.t("input.touchpadScrollingSpeed")
+        low: Commons.I18n.t("input.slow")
+        high: Commons.I18n.t("input.fast")
         // Hyprland's factor, said as a place on the scale like the pointer's.
         spoken: function(value) { return Math.round((value - 0.1) / 1.4 * 100) + " percent" }
         minimum: 0.1
@@ -531,43 +531,43 @@ ColumnLayout {
 
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Tap to click"
+        label: Commons.I18n.t("input.tapToClick")
         checked: root.values.tapToClick === true
         onToggled: root.set("tapToClick", !checked)
       }
       // Windows' "Tap twice and drag"; both need tapping on.
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Tap twice and drag"
-        info: "Tap, then touch again and move to drag."
+        label: Commons.I18n.t("input.tapDrag")
+        info: Commons.I18n.t("input.tapDragInfo")
         enabled: root.values.tapToClick === true
         checked: root.values.tapAndDrag === true
         onToggled: root.set("tapAndDrag", !checked)
       }
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Drag lock"
-        info: "Lifting your finger doesn't drop what you drag. Tap to drop it."
+        label: Commons.I18n.t("input.dragLock")
+        info: Commons.I18n.t("input.dragLockInfo")
         enabled: root.values.tapToClick === true && root.values.tapAndDrag === true
         checked: root.values.dragLock === true
         onToggled: root.set("dragLock", !checked)
       }
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Click with fingers"
-        info: "Two fingers right-click and three middle-click, anywhere on the pad."
+        label: Commons.I18n.t("input.clickFingers")
+        info: Commons.I18n.t("input.clickFingersInfo")
         checked: root.values.clickfinger === true
         onToggled: root.set("clickfinger", !checked)
       }
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Natural scrolling"
+        label: Commons.I18n.t("input.naturalScrolling")
         checked: root.values.touchpadNaturalScroll === true
         onToggled: root.set("touchpadNaturalScroll", !checked)
       }
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Off while typing"
+        label: Commons.I18n.t("input.offWhileTyping")
         checked: root.values.disableWhileTyping === true
         onToggled: root.set("disableWhileTyping", !checked)
       }
@@ -578,10 +578,10 @@ ColumnLayout {
     focusable: true
     visible: Object.keys(root.saved).length > 0
     Layout.topMargin: Style.spacing.lg
-    text: "Back to karchy's defaults"
+    text: Commons.I18n.t("common.backToKarchyDefaults")
     bordered: true
     // Drops every input choice saved here, so it asks first.
-    onClicked: if (root.settings) root.settings.ask("Go back to karchy's defaults? Every keyboard, mouse and touchpad choice made here is forgotten. The keyboard layouts stay.",
-      "Back to defaults", function() { root.resetAll() })
+    onClicked: if (root.settings) root.settings.ask(Commons.I18n.t("input.resetAsk"),
+      Commons.I18n.t("common.backToDefaults"), function() { root.resetAll() })
   }
 }

@@ -265,32 +265,6 @@
 1	shell/plugins/settings/AboutSection.qml	Updates and channel…
 1	shell/plugins/settings/AboutSection.qml	Use letters, numbers and hyphens, up to 63 characters.
 1	shell/plugins/settings/AboutSection.qml	Warn at sign-in when drawing on the processor
-1	shell/plugins/settings/AppearanceSection.qml	All displays
-1	shell/plugins/settings/AppearanceSection.qml	Appearance
-1	shell/plugins/settings/AppearanceSection.qml	Applies to every workspace.
-1	shell/plugins/settings/AppearanceSection.qml	Auto docks the bar while a window is maximized.
-2	shell/plugins/settings/AppearanceSection.qml	Background
-1	shell/plugins/settings/AppearanceSection.qml	Bar
-1	shell/plugins/settings/AppearanceSection.qml	Browse…
-1	shell/plugins/settings/AppearanceSection.qml	Change picture every
-3	shell/plugins/settings/AppearanceSection.qml	Change…
-1	shell/plugins/settings/AppearanceSection.qml	Desktop
-1	shell/plugins/settings/AppearanceSection.qml	Downloading and applying the theme…
-1	shell/plugins/settings/AppearanceSection.qml	Install
-1	shell/plugins/settings/AppearanceSection.qml	Install a theme
-1	shell/plugins/settings/AppearanceSection.qml	Lock screen
-1	shell/plugins/settings/AppearanceSection.qml	Personalize your background
-1	shell/plugins/settings/AppearanceSection.qml	Picture
-1	shell/plugins/settings/AppearanceSection.qml	Picture album
-1	shell/plugins/settings/AppearanceSection.qml	Position
-1	shell/plugins/settings/AppearanceSection.qml	Same as all displays
-1	shell/plugins/settings/AppearanceSection.qml	Show the time and date
-1	shell/plugins/settings/AppearanceSection.qml	Shuffle the picture order
-1	shell/plugins/settings/AppearanceSection.qml	Size
-1	shell/plugins/settings/AppearanceSection.qml	Style
-2	shell/plugins/settings/AppearanceSection.qml	Theme
-1	shell/plugins/settings/AppearanceSection.qml	Use the theme's backgrounds
-1	shell/plugins/settings/AppearanceSection.qml	Workspace layout
 1	shell/plugins/settings/BluetoothSection.qml	Add device…
 2	shell/plugins/settings/BluetoothSection.qml	Bluetooth
 1	shell/plugins/settings/BluetoothSection.qml	Connect automatically
@@ -355,34 +329,6 @@
 1	shell/plugins/settings/FontsSection.qml	The quick brown fox jumps over the lazy dog  0123456789
 1	shell/plugins/settings/FontsSection.qml	Try again
 1	shell/plugins/settings/FontsSection.qml	ghostty config
-1	shell/plugins/settings/InputSection.qml	Add a layout
-1	shell/plugins/settings/InputSection.qml	Back to karchy's defaults
-1	shell/plugins/settings/InputSection.qml	Click with fingers
-1	shell/plugins/settings/InputSection.qml	Compose key
-1	shell/plugins/settings/InputSection.qml	Default
-1	shell/plugins/settings/InputSection.qml	Delay before repeat
-1	shell/plugins/settings/InputSection.qml	Drag lock
-1	shell/plugins/settings/InputSection.qml	Hold down a key
-1	shell/plugins/settings/InputSection.qml	Input
-1	shell/plugins/settings/InputSection.qml	Key repeat rate
-1	shell/plugins/settings/InputSection.qml	Keyboard
-1	shell/plugins/settings/InputSection.qml	Layouts
-1	shell/plugins/settings/InputSection.qml	Mouse
-1	shell/plugins/settings/InputSection.qml	Move down
-1	shell/plugins/settings/InputSection.qml	Move up
-2	shell/plugins/settings/InputSection.qml	Natural scrolling
-1	shell/plugins/settings/InputSection.qml	Num Lock at startup
-1	shell/plugins/settings/InputSection.qml	Off while typing
-1	shell/plugins/settings/InputSection.qml	Pointer acceleration
-2	shell/plugins/settings/InputSection.qml	Pointer speed
-1	shell/plugins/settings/InputSection.qml	Remove
-2	shell/plugins/settings/InputSection.qml	Scrolling speed
-1	shell/plugins/settings/InputSection.qml	Shortcuts are read in the first layout, so one that types Latin letters stays at the top.
-1	shell/plugins/settings/InputSection.qml	Switch layouts
-1	shell/plugins/settings/InputSection.qml	Tap to click
-1	shell/plugins/settings/InputSection.qml	Tap twice and drag
-1	shell/plugins/settings/InputSection.qml	Touchpad
-1	shell/plugins/settings/InputSection.qml	Try it here
 1	shell/plugins/settings/NetworkAdvanced.qml	Advanced
 1	shell/plugins/settings/NetworkAdvanced.qml	Connectivity check
 1	shell/plugins/settings/NetworkAdvanced.qml	Couldn't change the Wi-Fi country.
@@ -542,26 +488,6 @@
 1	shell/plugins/settings/SecuritySection.qml	Sign out
 1	shell/plugins/settings/SecuritySection.qml	Startup
 1	shell/plugins/settings/SecuritySection.qml	Your password
-1	shell/plugins/settings/SoundSection.qml	A device or an app has gone silent
-1	shell/plugins/settings/SoundSection.qml	Allow volume above 100%
-1	shell/plugins/settings/SoundSection.qml	Balance
-2	shell/plugins/settings/SoundSection.qml	Device
-1	shell/plugins/settings/SoundSection.qml	Input
-1	shell/plugins/settings/SoundSection.qml	Left
-1	shell/plugins/settings/SoundSection.qml	Level
-1	shell/plugins/settings/SoundSection.qml	Mute
-1	shell/plugins/settings/SoundSection.qml	Muted
-1	shell/plugins/settings/SoundSection.qml	Output
-2	shell/plugins/settings/SoundSection.qml	Port
-2	shell/plugins/settings/SoundSection.qml	Profile
-1	shell/plugins/settings/SoundSection.qml	Restart audio…
-1	shell/plugins/settings/SoundSection.qml	Right
-1	shell/plugins/settings/SoundSection.qml	Says \"front left\" and \"front right\" from each speaker
-1	shell/plugins/settings/SoundSection.qml	Sound
-1	shell/plugins/settings/SoundSection.qml	Starts the sound system again
-1	shell/plugins/settings/SoundSection.qml	Test sound
-1	shell/plugins/settings/SoundSection.qml	Troubleshoot
-2	shell/plugins/settings/SoundSection.qml	Volume
 1	shell/plugins/settings/SshSection.qml	Add key
 1	shell/plugins/settings/SshSection.qml	Add their GitHub keys
 1	shell/plugins/settings/SshSection.qml	Change…

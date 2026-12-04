@@ -881,10 +881,10 @@ ColumnLayout {
     focusable: true
     visible: Object.keys(root.saved).length > 0
     Layout.topMargin: Style.spacing.lg
-    text: Commons.I18n.t("power.reset")
+    text: Commons.I18n.t("common.backToKarchyDefaults")
     bordered: true
     // Drops every power choice saved here, so it asks first.
     onClicked: if (root.settings) root.settings.ask(Commons.I18n.t("power.resetAsk"),
-      Commons.I18n.t("power.resetConfirm"), function() { root.run(["reset"]) })
+      Commons.I18n.t("common.backToDefaults"), function() { root.run(["reset"]) })
   }
 }

@@ -70,7 +70,7 @@ ColumnLayout {
 
   function choices(list) {
     return (list || []).map(function(entry) {
-      return { value: entry.name, label: entry.available === false ? entry.label + " (not plugged in)" : entry.label }
+      return { value: entry.name, label: entry.available === false ? Commons.I18n.t("sound.notPluggedIn").arg(entry.label) : entry.label }
     })
   }
 
@@ -81,7 +81,7 @@ ColumnLayout {
   }
 
   function percent(volume) {
-    return Commons.I18n.formatNumber(Math.round(volume * 100)) + "%"
+    return Commons.I18n.t("common.percent").arg(Commons.I18n.formatNumber(Math.round(volume * 100)))
   }
 
   Component.onCompleted: {
@@ -123,7 +123,7 @@ ColumnLayout {
     stderr: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        root.errorTitle = "Couldn't change the sound setting."
+        root.errorTitle = Commons.I18n.t("sound.changeFailed")
         root.error = text.trim()
       }
     }
@@ -136,15 +136,15 @@ ColumnLayout {
     stderr: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
-        root.errorTitle = "Couldn't play the test sound."
+        root.errorTitle = Commons.I18n.t("sound.testFailed")
         root.error = text.trim()
       }
     }
   }
 
   PageHeader {
-    title: "Sound"
-    explanation: "The sound panel on the bar changes the same devices and levels. A profile is what a sound card does as a whole: a headset's high-quality playback or its call mode with the microphone, analog or HDMI. What you choose is remembered for each device."
+    title: Commons.I18n.t("sound.title")
+    explanation: Commons.I18n.t("sound.explanation")
   }
 
   InlineMessage {
@@ -159,14 +159,14 @@ ColumnLayout {
 
   // Test sound at the end of the heading, for the output in use.
   Section {
-    title: "Output"
+    title: Commons.I18n.t("sound.output")
     trailing: Button {
       id: testButton
       visible: root.status.canTest === true
       focusable: true
       bordered: true
-      text: "Test sound"
-      tooltipText: "Says \"front left\" and \"front right\" from each speaker"
+      text: Commons.I18n.t("sound.testSound")
+      tooltipText: Commons.I18n.t("sound.testSoundTip")
       busy: testProc.running
       enabled: AudioControl.hasOutput
       onClicked: {
@@ -180,8 +180,8 @@ ColumnLayout {
       Layout.fillWidth: true
       textFormat: Text.PlainText
       text: root.inputPart && root.inputPart.profileDropsOther === true
-        ? "No output device. The input's profile, " + root.inputPart.profileLabel + ", leaves the card's output off."
-        : "No output device."
+        ? Commons.I18n.t("sound.noOutputProfile").arg(root.inputPart.profileLabel)
+        : Commons.I18n.t("sound.noOutput")
       wrapMode: Text.Wrap
       color: Commons.Color.textSecondary
       font.family: Style.font.family
@@ -195,18 +195,19 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Device" }
+      SettingsLabel { text: Commons.I18n.t("sound.device") }
       DeviceChoice {
-        accessibleName: "Output device"
+        accessibleName: Commons.I18n.t("sound.outputDevice")
         rows: AudioControl.sinkRows
         current: root.sink
         onChosen: function(node) { AudioControl.setDefaultSink(node) }
       }
 
-      SettingsLabel { text: "Volume" }
+      SettingsLabel { text: Commons.I18n.t("sound.volume") }
       VolumeControl {
         id: outputVolume
-        what: "Output"
+        what: Commons.I18n.t("sound.output")
+        muteName: Commons.I18n.t("sound.muteOutput")
         maximum: AudioControl.maxVolume
         volume: AudioControl.outputVolume
         muted: AudioControl.outputMuted
@@ -218,7 +219,7 @@ ColumnLayout {
       // Left to right, as GNOME's and macOS's balance: the louder side stays
       // at the volume and the other is turned down (D-283). Only for an
       // output with a left and a right channel.
-      SettingsLabel { visible: balance.visible; text: "Balance" }
+      SettingsLabel { visible: balance.visible; text: Commons.I18n.t("sound.balance") }
       RowLayout {
         id: balance
         visible: AudioControl.outputHasBalance
@@ -231,7 +232,7 @@ ColumnLayout {
 
         Text {
           textFormat: Text.PlainText
-          text: "Left"
+          text: Commons.I18n.t("sound.left")
           color: Commons.Color.textSecondary
           font.family: Style.font.family
           font.pixelSize: Style.font.body
@@ -239,7 +240,7 @@ ColumnLayout {
         PageSlider {
           // What each side plays, as Windows' Left and Right levels say it.
           readonly property real b: dragging ? liveValue : value
-          accessibleName: "Balance, left " + root.percent(b > 0 ? 1 - b : 1) + ", right " + root.percent(b < 0 ? 1 + b : 1)
+          accessibleName: Commons.I18n.t("sound.balanceName").arg(root.percent(b > 0 ? 1 - b : 1)).arg(root.percent(b < 0 ? 1 + b : 1))
           enabled: AudioControl.hasOutput
           minimum: -1
           maximum: 1
@@ -251,7 +252,7 @@ ColumnLayout {
         }
         Text {
           textFormat: Text.PlainText
-          text: "Right"
+          text: Commons.I18n.t("sound.right")
           color: Commons.Color.textSecondary
           font.family: Style.font.family
           font.pixelSize: Style.font.body
@@ -264,8 +265,8 @@ ColumnLayout {
       SettingRow {
         readonly property var shell: root.settings ? root.settings.shell : null
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Allow volume above 100%"
-        info: "Up to 150%, for the output and each app. Sound can distort."
+        label: Commons.I18n.t("sound.above100")
+        info: Commons.I18n.t("sound.above100Info")
         checked: AudioControl.overAmplification
         onToggled: {
           var on = !checked
@@ -276,7 +277,7 @@ ColumnLayout {
         }
       }
 
-      SettingsLabel { visible: outputProfile.visible; text: "Profile" }
+      SettingsLabel { visible: outputProfile.visible; text: Commons.I18n.t("sound.profile") }
       Dropdown {
         id: outputProfile
         visible: !!root.outputPart && root.outputPart.profiles.length > 0
@@ -287,7 +288,7 @@ ColumnLayout {
         onChanged: function(value) { root.run(["profile", root.outputPart.card, value]) }
       }
 
-      SettingsLabel { visible: outputPort.visible; text: "Port" }
+      SettingsLabel { visible: outputPort.visible; text: Commons.I18n.t("sound.port") }
       Dropdown {
         id: outputPort
         visible: !!root.outputPart && root.outputPart.ports.length > 0
@@ -303,7 +304,7 @@ ColumnLayout {
   // ------------------------------------------------------------------- input
 
   Section {
-    title: "Input"
+    title: Commons.I18n.t("sound.input")
 
     Text {
       visible: !root.source
@@ -311,8 +312,8 @@ ColumnLayout {
       textFormat: Text.PlainText
       // A card on an output-only profile has no input: say which choice did it.
       text: root.outputPart && root.outputPart.profileDropsOther === true
-        ? "No input device. The output's profile, " + root.outputPart.profileLabel + ", leaves the card's input off."
-        : "No input device."
+        ? Commons.I18n.t("sound.noInputProfile").arg(root.outputPart.profileLabel)
+        : Commons.I18n.t("sound.noInput")
       wrapMode: Text.Wrap
       color: Commons.Color.textSecondary
       font.family: Style.font.family
@@ -326,18 +327,19 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Device" }
+      SettingsLabel { text: Commons.I18n.t("sound.device") }
       DeviceChoice {
-        accessibleName: "Input device"
+        accessibleName: Commons.I18n.t("sound.inputDevice")
         rows: AudioControl.sourceRows
         current: root.source
         onChosen: function(node) { AudioControl.setDefaultSource(node) }
       }
 
-      SettingsLabel { text: "Volume" }
+      SettingsLabel { text: Commons.I18n.t("sound.volume") }
       VolumeControl {
         id: inputVolume
-        what: "Input"
+        what: Commons.I18n.t("sound.input")
+        muteName: Commons.I18n.t("sound.muteInput")
         volume: AudioControl.inputVolume
         muted: AudioControl.inputMuted
         enabled: AudioControl.hasInput && AudioControl.inputLevelKnown
@@ -346,7 +348,7 @@ ColumnLayout {
       }
 
       // What the microphone hears right now.
-      SettingsLabel { visible: level.visible; text: "Level" }
+      SettingsLabel { visible: level.visible; text: Commons.I18n.t("sound.level") }
       Item {
         id: level
         visible: AudioControl.inputLevelShown
@@ -355,7 +357,7 @@ ColumnLayout {
         Layout.maximumWidth: inputVolume.trackWidth
         implicitHeight: Style.size(8)
         Accessible.role: Accessible.ProgressBar
-        Accessible.name: "Input level"
+        Accessible.name: Commons.I18n.t("sound.inputLevel")
 
         Rectangle {
           anchors.fill: parent
@@ -372,7 +374,7 @@ ColumnLayout {
       }
 
       // The input's own card, when it isn't the output's.
-      SettingsLabel { visible: inputProfile.visible; text: "Profile" }
+      SettingsLabel { visible: inputProfile.visible; text: Commons.I18n.t("sound.profile") }
       Dropdown {
         id: inputProfile
         visible: !!root.inputPart && !root.sharedCard && root.inputPart.profiles.length > 0
@@ -383,7 +385,7 @@ ColumnLayout {
         onChanged: function(value) { root.run(["profile", root.inputPart.card, value]) }
       }
 
-      SettingsLabel { visible: inputPort.visible; text: "Port" }
+      SettingsLabel { visible: inputPort.visible; text: Commons.I18n.t("sound.port") }
       Dropdown {
         id: inputPort
         visible: !!root.inputPart && root.inputPart.ports.length > 0
@@ -412,16 +414,16 @@ ColumnLayout {
   // last on the page, as Windows' Sound page ends with its troubleshooter,
   // not in the place of the page's main action.
   Section {
-    title: "Troubleshoot"
+    title: Commons.I18n.t("sound.troubleshoot")
 
     LabelRow {
-      label: "A device or an app has gone silent"
+      label: Commons.I18n.t("sound.silent")
 
       Button {
         focusable: true
         bordered: true
-        text: "Restart audio…"
-        tooltipText: "Starts the sound system again"
+        text: Commons.I18n.t("sound.restartAudio")
+        tooltipText: Commons.I18n.t("sound.restartAudioTip")
         onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-restart-audio"])
       }
     }
@@ -471,6 +473,8 @@ ColumnLayout {
   component VolumeControl: RowLayout {
     id: control
     property string what: ""
+    // The Mute switch's name: "Mute output", or "Mute " and the app's name.
+    property string muteName: Commons.I18n.t("sound.muteApp").arg(control.what.toLowerCase())
     property real volume: 0
     property bool muted: false
     property real maximum: 1
@@ -486,12 +490,12 @@ ColumnLayout {
 
     PageSlider {
       id: volumeSlider
-      accessibleName: control.what + " volume, " + (control.muted ? "muted" : root.percent(control.volume))
+      accessibleName: control.muted ? Commons.I18n.t("sound.volumeMutedName").arg(control.what) : Commons.I18n.t("sound.volumeName").arg(control.what).arg(root.percent(control.volume))
       enabled: control.enabled
       dimmed: control.muted
       maximum: control.maximum
       value: control.volume
-      valueText: control.muted ? "Muted" : root.percent(control.volume)
+      valueText: control.muted ? Commons.I18n.t("sound.muted") : root.percent(control.volume)
       onMoved: function(v) { control.volumeSet(v) }
       onReleased: function(v) { control.volumeSet(v) }
       onRightClicked: control.muteToggled()
@@ -499,7 +503,7 @@ ColumnLayout {
 
     Text {
       textFormat: Text.PlainText
-      text: "Mute"
+      text: Commons.I18n.t("sound.mute")
       color: control.enabled ? Commons.Color.foreground : Commons.Color.textDisabled
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -518,7 +522,7 @@ ColumnLayout {
       flush: true
       enabled: control.enabled
       checked: control.muted
-      accessibleName: "Mute " + control.what.toLowerCase()
+      accessibleName: control.muteName
       onToggled: control.muteToggled()
     }
   }
