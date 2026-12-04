@@ -11,6 +11,9 @@
 #              of a plugin's QML under shell/ (plugins/settings/Settings.qml).
 #              ../tools/shell-render.d/BusyGallery.qml is every shared
 #              control idle, busy and disabled on one page
+#              ../tools/shell-render.d/NotificationGallery.qml is the
+#              bell's panel and the popup cards with made-up notifications
+#              (--payload '{"scene":"mixed"}'; its header lists the scenes)
 #   <shot>     name:WIDTHxHEIGHT[:steps]   one picture; 0x0 keeps the size the
 #              window gives itself. The steps are played first, in order,
 #              separated by spaces:
