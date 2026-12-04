@@ -328,7 +328,7 @@ require_vm() {
 # vars.fd and each snapshot's variables as second names (hard links) of the
 # files that are there, so nothing is moved or lost. Not while it runs.
 adopt() {
-  local dir secure=no tpm=no file snap
+  local dir secure=no tpm=no file snap kept=""
   dir=$(vm_dir)
   [[ -f $dir/vm.conf ]] && grep -q '^uefi=' "$dir/vm.conf" && return 0
   pgrep -u "$(id -u)" -f -- "file=$dir/disk.qcow2" >/dev/null &&
@@ -337,6 +337,7 @@ adopt() {
     [[ $(sed -n 's/^secureboot=//p' "$dir/vm.conf") == true ]] && secure=yes
     [[ $(sed -n 's/^tpm=//p' "$dir/vm.conf") == true ]] && tpm=yes
     mv "$dir/vm.conf" "$dir/vm.conf.tools-vm"
+    kept="; its old settings are in vm.conf.tools-vm"
   fi
   if [[ ! -e $dir/vars.fd && -f $dir/OVMF_VARS.4m.fd ]]; then
     ln "$dir/OVMF_VARS.4m.fd" "$dir/vars.fd" 2>/dev/null || cp "$dir/OVMF_VARS.4m.fd" "$dir/vars.fd"
@@ -353,7 +354,7 @@ adopt() {
   printf '%s\n' "# karchy VM settings; edit with: karchy vm set $VM_NAME <key> <value>" \
     os=linux "ram=${KARCHY_VM_MEMORY:-4}G" "cpus=${KARCHY_VM_CPUS:-4}" uefi=yes \
     "secureboot=$secure" "tpm=$tpm" >"$dir/vm.conf"
-  info "VM '$VM_NAME' is now karchy vm's (secureboot=$secure, tpm=$tpm); its old settings are in vm.conf.tools-vm"
+  info "VM '$VM_NAME' is now karchy vm's (secureboot=$secure, tpm=$tpm)$kept"
 }
 
 # Send JSON commands (one per line on stdin) to the VM's monitor, pausing $1
