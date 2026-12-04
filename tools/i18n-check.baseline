@@ -1,0 +1,892 @@
+# English written into the interface before tools/i18n-check (D-342): count, file, string.
+# A file may hold a listed string this many times and no more. Moving one into a
+# catalog shrinks this list: tools/i18n-check --baseline. Nothing is ever added by hand.
+1	addons/project-picker/ProjectPicker.qml	 yet
+1	addons/project-picker/ProjectPicker.qml	New project
+1	addons/project-picker/ProjectPicker.qml	No matching projects
+1	addons/project-picker/ProjectPicker.qml	No projects in 
+1	addons/project-picker/ProjectPicker.qml	Project name
+1	addons/project-picker/ProjectPicker.qml	Projects
+1	addons/project-picker/ProjectPicker.qml	Search projects or paths…
+1	addons/project-picker/ProjectPicker.qml	Searching…
+1	addons/project-picker/ProjectPicker.qml	VS Code
+1	shell/Ui/ConfigFileLink.qml	 in your editor
+1	shell/Ui/ConfigFileLink.qml	Open ~/
+1	shell/Ui/ExpanderRow.qml	Close
+1	shell/Ui/ExpanderRow.qml	Open
+1	shell/Ui/PageHeader.qml	About 
+1	shell/Ui/PageHeader.qml	Hide the explanation
+1	shell/Ui/SidebarSwitcher.qml	Open navigation
+1	shell/Ui/SidebarSwitcher.qml	Row
+1	shell/plugins/bar/indicators/Minimized.qml	 minimized windows
+1	shell/plugins/bar/indicators/Minimized.qml	1 minimized window
+1	shell/plugins/bar/indicators/Minimized.qml	No minimized windows
+1	shell/plugins/bar/indicators/Updates.qml	Up to date
+1	shell/plugins/containers/ContainerRow.qml	Mem
+1	shell/plugins/containers/ContainerRow.qml	Open 
+1	shell/plugins/containers/ContainerRow.qml	Start
+1	shell/plugins/containers/ContainerRow.qml	Stop
+1	shell/plugins/containers/Panel.qml	Containers
+1	shell/plugins/containers/Panel.qml	Open as a window
+1	shell/plugins/containers/Panel.qml	Reading containers
+1	shell/plugins/containers/Window.qml	 isn't answering
+1	shell/plugins/containers/Window.qml	 tag
+1	shell/plugins/containers/Window.qml	 tags
+2	shell/plugins/containers/Window.qml	Can't be undone
+1	shell/plugins/containers/Window.qml	Compose project
+2	shell/plugins/containers/Window.qml	Compose projects
+3	shell/plugins/containers/Window.qml	Containers
+1	shell/plugins/containers/Window.qml	Couldn't read the volumes
+1	shell/plugins/containers/Window.qml	Created
+1	shell/plugins/containers/Window.qml	Filter  (Ctrl+F)
+1	shell/plugins/containers/Window.qml	Follow
+1	shell/plugins/containers/Window.qml	Forget
+1	shell/plugins/containers/Window.qml	Image
+2	shell/plugins/containers/Window.qml	Images
+1	shell/plugins/containers/Window.qml	In use: remove its containers first
+1	shell/plugins/containers/Window.qml	Its image and named volumes are kept.
+1	shell/plugins/containers/Window.qml	Logs
+1	shell/plugins/containers/Window.qml	Memory
+1	shell/plugins/containers/Window.qml	No Compose projects yet
+1	shell/plugins/containers/Window.qml	No container engine is installed
+1	shell/plugins/containers/Window.qml	No container matches “
+1	shell/plugins/containers/Window.qml	No containers yet
+1	shell/plugins/containers/Window.qml	No images yet
+1	shell/plugins/containers/Window.qml	No output yet.
+1	shell/plugins/containers/Window.qml	No volumes yet
+1	shell/plugins/containers/Window.qml	Open 
+1	shell/plugins/containers/Window.qml	Open Quick install
+1	shell/plugins/containers/Window.qml	Open in terminal
+1	shell/plugins/containers/Window.qml	Open shell
+1	shell/plugins/containers/Window.qml	Opens bash, or sh, inside the container in a terminal
+1	shell/plugins/containers/Window.qml	Overview
+1	shell/plugins/containers/Window.qml	Ports
+1	shell/plugins/containers/Window.qml	Prune
+1	shell/plugins/containers/Window.qml	Prune…
+1	shell/plugins/containers/Window.qml	Reading containers
+1	shell/plugins/containers/Window.qml	Reading logs…
+1	shell/plugins/containers/Window.qml	Reading volumes
+1	shell/plugins/containers/Window.qml	Remove it from this list; its folder is left alone
+1	shell/plugins/containers/Window.qml	Remove this container
+1	shell/plugins/containers/Window.qml	Removes every stopped container, unused network and dangling image. Volumes and tagged images are kept.
+3	shell/plugins/containers/Window.qml	Remove…
+2	shell/plugins/containers/Window.qml	Restart
+1	shell/plugins/containers/Window.qml	Start
+1	shell/plugins/containers/Window.qml	Start the container to open these.
+1	shell/plugins/containers/Window.qml	Stop
+1	shell/plugins/containers/Window.qml	Take down…
+1	shell/plugins/containers/Window.qml	The engine
+2	shell/plugins/containers/Window.qml	Try again
+2	shell/plugins/containers/Window.qml	Volumes
+1	shell/plugins/files/AddressBar.qml	Type a folder, or a share such as \\\\nas\\media
+1	shell/plugins/files/DrivesView.qml	Add a network location…
+1	shell/plugins/files/DrivesView.qml	Connect a share at every sign-in, as a mapped drive
+1	shell/plugins/files/DrivesView.qml	Devices and drives
+1	shell/plugins/files/DrivesView.qml	Keep a share mounted…
+1	shell/plugins/files/DrivesView.qml	Network locations
+1	shell/plugins/files/DrivesView.qml	Try again
+1	shell/plugins/files/Explorer.qml	 free
+1	shell/plugins/files/Explorer.qml	 named “
+1	shell/plugins/files/Explorer.qml	Add a network location
+1	shell/plugins/files/Explorer.qml	Address
+1	shell/plugins/files/Explorer.qml	Ascending
+1	shell/plugins/files/Explorer.qml	Back (Alt+Left)
+1	shell/plugins/files/Explorer.qml	Browse…
+5	shell/plugins/files/Explorer.qml	Cancel
+1	shell/plugins/files/Explorer.qml	Compress to ZIP file
+2	shell/plugins/files/Explorer.qml	Connect
+1	shell/plugins/files/Explorer.qml	Connect as guest
+2	shell/plugins/files/Explorer.qml	Connect to 
+1	shell/plugins/files/Explorer.qml	Connecting to 
+1	shell/plugins/files/Explorer.qml	Copy
+1	shell/plugins/files/Explorer.qml	Copy (Ctrl+C)
+3	shell/plugins/files/Explorer.qml	Copy path
+1	shell/plugins/files/Explorer.qml	Copy paths
+1	shell/plugins/files/Explorer.qml	Cut
+1	shell/plugins/files/Explorer.qml	Cut (Ctrl+X)
+1	shell/plugins/files/Explorer.qml	Del
+2	shell/plugins/files/Explorer.qml	Delete
+2	shell/plugins/files/Explorer.qml	Delete (Delete)
+2	shell/plugins/files/Explorer.qml	Delete permanently
+1	shell/plugins/files/Explorer.qml	Descending
+1	shell/plugins/files/Explorer.qml	Details
+1	shell/plugins/files/Explorer.qml	Disconnect
+1	shell/plugins/files/Explorer.qml	Do this for every conflict
+1	shell/plugins/files/Explorer.qml	Domain
+1	shell/plugins/files/Explorer.qml	Drives
+1	shell/plugins/files/Explorer.qml	Eject
+4	shell/plugins/files/Explorer.qml	Empty Trash
+1	shell/plugins/files/Explorer.qml	Empty file
+1	shell/plugins/files/Explorer.qml	Extract
+1	shell/plugins/files/Explorer.qml	Extract All
+1	shell/plugins/files/Explorer.qml	Extract All…
+1	shell/plugins/files/Explorer.qml	Extract here
+1	shell/plugins/files/Explorer.qml	Files
+1	shell/plugins/files/Explorer.qml	Files will be extracted to this folder:
+1	shell/plugins/files/Explorer.qml	Filter  (Ctrl+F)
+1	shell/plugins/files/Explorer.qml	Folder
+1	shell/plugins/files/Explorer.qml	Forward (Alt+Right)
+1	shell/plugins/files/Explorer.qml	From “
+1	shell/plugins/files/Explorer.qml	Hidden items
+1	shell/plugins/files/Explorer.qml	Home
+1	shell/plugins/files/Explorer.qml	Icons
+1	shell/plugins/files/Explorer.qml	Keep both
+1	shell/plugins/files/Explorer.qml	Mount
+1	shell/plugins/files/Explorer.qml	Move down
+1	shell/plugins/files/Explorer.qml	Move to Trash
+1	shell/plugins/files/Explorer.qml	Move to Trash (Delete)
+1	shell/plugins/files/Explorer.qml	Move up
+3	shell/plugins/files/Explorer.qml	New
+2	shell/plugins/files/Explorer.qml	Open
+1	shell/plugins/files/Explorer.qml	Open file location
+1	shell/plugins/files/Explorer.qml	Open folder location
+2	shell/plugins/files/Explorer.qml	Open in Terminal
+1	shell/plugins/files/Explorer.qml	Open in new window
+1	shell/plugins/files/Explorer.qml	Open with…
+2	shell/plugins/files/Explorer.qml	Password
+1	shell/plugins/files/Explorer.qml	Password needed
+1	shell/plugins/files/Explorer.qml	Paste
+1	shell/plugins/files/Explorer.qml	Paste (Ctrl+V)
+1	shell/plugins/files/Explorer.qml	Paste into folder
+1	shell/plugins/files/Explorer.qml	Path copied
+1	shell/plugins/files/Explorer.qml	Permanently delete everything in the Trash? This can't be undone.
+2	shell/plugins/files/Explorer.qml	Pin to sidebar
+1	shell/plugins/files/Explorer.qml	Pin to the sidebar
+3	shell/plugins/files/Explorer.qml	Properties
+1	shell/plugins/files/Explorer.qml	Read-only
+1	shell/plugins/files/Explorer.qml	Remember my password
+1	shell/plugins/files/Explorer.qml	Rename
+1	shell/plugins/files/Explorer.qml	Rename (F2)
+2	shell/plugins/files/Explorer.qml	Replace
+1	shell/plugins/files/Explorer.qml	Replace or skip files
+3	shell/plugins/files/Explorer.qml	Restore
+1	shell/plugins/files/Explorer.qml	Search  (Ctrl+F)
+2	shell/plugins/files/Explorer.qml	Shift+Del
+1	shell/plugins/files/Explorer.qml	Show extracted files when complete
+1	shell/plugins/files/Explorer.qml	Skip
+2	shell/plugins/files/Explorer.qml	Sort
+1	shell/plugins/files/Explorer.qml	Sort by
+1	shell/plugins/files/Explorer.qml	That didn't work. Check the user name and password, and try again.
+1	shell/plugins/files/Explorer.qml	The password is incorrect. Try again.
+1	shell/plugins/files/Explorer.qml	Trash
+1	shell/plugins/files/Explorer.qml	Try again
+1	shell/plugins/files/Explorer.qml	Undo
+1	shell/plugins/files/Explorer.qml	Unlock…
+3	shell/plugins/files/Explorer.qml	Unpin from sidebar
+1	shell/plugins/files/Explorer.qml	Up (Alt+Up)
+1	shell/plugins/files/Explorer.qml	User name
+3	shell/plugins/files/Explorer.qml	View
+1	shell/plugins/files/Explorer.qml	\\\\nas\\media or smb://nas/media
+1	shell/plugins/files/Explorer.qml	a file
+1	shell/plugins/files/Explorer.qml	a folder
+2	shell/plugins/files/Explorer.qml	the server
+1	shell/plugins/files/Explorer.qml	” already exists. Do you want to replace it?
+1	shell/plugins/files/Explorer.qml	” already has 
+1	shell/plugins/files/Explorer.qml	” is a program, and it isn't allowed to run yet. If you trust it, turn on “Allow running as a program” in its Properties.
+1	shell/plugins/files/Explorer.qml	” is password protected. Enter its password to extract it.
+1	shell/plugins/files/FolderView.qml	Date deleted
+1	shell/plugins/files/FolderView.qml	Date modified
+1	shell/plugins/files/FolderView.qml	Folder
+1	shell/plugins/files/FolderView.qml	Name
+1	shell/plugins/files/FolderView.qml	Original location
+1	shell/plugins/files/FolderView.qml	Size
+1	shell/plugins/files/FolderView.qml	Type
+1	shell/plugins/files/OpenWithDialog.qml	 files
+1	shell/plugins/files/OpenWithDialog.qml	. Choose any app.
+1	shell/plugins/files/OpenWithDialog.qml	Always
+1	shell/plugins/files/OpenWithDialog.qml	Cancel
+1	shell/plugins/files/OpenWithDialog.qml	Choose the app that opens 
+1	shell/plugins/files/OpenWithDialog.qml	Current default
+1	shell/plugins/files/OpenWithDialog.qml	Just once
+1	shell/plugins/files/OpenWithDialog.qml	More apps
+1	shell/plugins/files/OpenWithDialog.qml	No app says it opens 
+1	shell/plugins/files/OpenWithDialog.qml	Search apps
+1	shell/plugins/files/OpenWithDialog.qml	this kind of file
+1	shell/plugins/files/PluggedDrives.qml	Cancel
+1	shell/plugins/files/PluggedDrives.qml	Password
+1	shell/plugins/files/PluggedDrives.qml	Unlock
+1	shell/plugins/files/PropertiesDialog.qml	 (missing)
+1	shell/plugins/files/PropertiesDialog.qml	 can change these.
+1	shell/plugins/files/PropertiesDialog.qml	Accessed
+1	shell/plugins/files/PropertiesDialog.qml	Allow running as a program
+1	shell/plugins/files/PropertiesDialog.qml	Change…
+1	shell/plugins/files/PropertiesDialog.qml	Close
+1	shell/plugins/files/PropertiesDialog.qml	Contains
+1	shell/plugins/files/PropertiesDialog.qml	Created
+1	shell/plugins/files/PropertiesDialog.qml	Details
+1	shell/plugins/files/PropertiesDialog.qml	Everyone else
+1	shell/plugins/files/PropertiesDialog.qml	Group (
+1	shell/plugins/files/PropertiesDialog.qml	Location
+1	shell/plugins/files/PropertiesDialog.qml	Modified
+1	shell/plugins/files/PropertiesDialog.qml	Only 
+1	shell/plugins/files/PropertiesDialog.qml	Opens with: 
+1	shell/plugins/files/PropertiesDialog.qml	Owner (
+1	shell/plugins/files/PropertiesDialog.qml	Permissions
+1	shell/plugins/files/PropertiesDialog.qml	Points to
+1	shell/plugins/files/PropertiesDialog.qml	Reading…
+1	shell/plugins/files/PropertiesDialog.qml	Size
+1	shell/plugins/files/PropertiesDialog.qml	Type
+1	shell/plugins/files/PropertiesDialog.qml	You
+1	shell/plugins/files/PropertiesDialog.qml	no app chosen
+1	shell/plugins/files/Transfers.qml	 didn't finish
+1	shell/plugins/files/Transfers.qml	Cancel
+1	shell/plugins/files/Transfers.qml	Dismiss
+1	shell/plugins/files/Window.qml	Files
+1	shell/plugins/panels/clock/Panel.qml	Memento Mori
+1	shell/plugins/quick-install/Window.qml	 apps
+1	shell/plugins/quick-install/Window.qml	 apps · 
+1	shell/plugins/quick-install/Window.qml	All results
+1	shell/plugins/quick-install/Window.qml	Clear
+2	shell/plugins/quick-install/Window.qml	Comes with karchy
+1	shell/plugins/quick-install/Window.qml	Continue
+1	shell/plugins/quick-install/Window.qml	For you
+1	shell/plugins/quick-install/Window.qml	Install 
+1	shell/plugins/quick-install/Window.qml	Install package…
+1	shell/plugins/quick-install/Window.qml	Installed
+1	shell/plugins/quick-install/Window.qml	No app matches “
+1	shell/plugins/quick-install/Window.qml	Note
+1	shell/plugins/quick-install/Window.qml	Open
+1	shell/plugins/quick-install/Window.qml	Packages
+3	shell/plugins/quick-install/Window.qml	Quick install
+1	shell/plugins/quick-install/Window.qml	Remove
+1	shell/plugins/quick-install/Window.qml	Remove 
+1	shell/plugins/quick-install/Window.qml	Remove…
+1	shell/plugins/quick-install/Window.qml	Results in 
+1	shell/plugins/quick-install/Window.qml	Review
+1	shell/plugins/quick-install/Window.qml	Search 
+1	shell/plugins/quick-install/Window.qml	Setup
+1	shell/plugins/quick-install/Window.qml	Show
+1	shell/plugins/quick-install/Window.qml	Show log
+1	shell/plugins/quick-install/Window.qml	Size
+1	shell/plugins/quick-install/Window.qml	Terminal
+1	shell/plugins/quick-install/Window.qml	The Quick install list couldn't be read
+1	shell/plugins/quick-install/Window.qml	What is installed couldn't be read.
+1	shell/plugins/quick-install/Window.qml	Yes
+1	shell/plugins/quick-install/Window.qml	Yes; it can't be removed: 
+1	shell/plugins/settings/AboutSection.qml	About
+1	shell/plugins/settings/AboutSection.qml	Cancel
+1	shell/plugins/settings/AboutSection.qml	Change…
+1	shell/plugins/settings/AboutSection.qml	Copied
+1	shell/plugins/settings/AboutSection.qml	Copy
+1	shell/plugins/settings/AboutSection.qml	New name
+1	shell/plugins/settings/AboutSection.qml	Open in a terminal
+1	shell/plugins/settings/AboutSection.qml	Release notes
+1	shell/plugins/settings/AboutSection.qml	Rename
+2	shell/plugins/settings/AboutSection.qml	Rename this computer
+1	shell/plugins/settings/AboutSection.qml	This computer's details couldn't be read.
+1	shell/plugins/settings/AboutSection.qml	Try again
+1	shell/plugins/settings/AboutSection.qml	Updates and channel…
+1	shell/plugins/settings/AboutSection.qml	Use letters, numbers and hyphens, up to 63 characters.
+1	shell/plugins/settings/AboutSection.qml	Warn at sign-in when drawing on the processor
+1	shell/plugins/settings/AppearanceSection.qml	All displays
+1	shell/plugins/settings/AppearanceSection.qml	Appearance
+1	shell/plugins/settings/AppearanceSection.qml	Applies to every workspace.
+1	shell/plugins/settings/AppearanceSection.qml	Auto docks the bar while a window is maximized.
+2	shell/plugins/settings/AppearanceSection.qml	Background
+1	shell/plugins/settings/AppearanceSection.qml	Bar
+1	shell/plugins/settings/AppearanceSection.qml	Browse…
+1	shell/plugins/settings/AppearanceSection.qml	Change picture every
+3	shell/plugins/settings/AppearanceSection.qml	Change…
+1	shell/plugins/settings/AppearanceSection.qml	Desktop
+1	shell/plugins/settings/AppearanceSection.qml	Downloading and applying the theme…
+1	shell/plugins/settings/AppearanceSection.qml	Install
+1	shell/plugins/settings/AppearanceSection.qml	Install a theme
+1	shell/plugins/settings/AppearanceSection.qml	Lock screen
+1	shell/plugins/settings/AppearanceSection.qml	Personalize your background
+1	shell/plugins/settings/AppearanceSection.qml	Picture
+1	shell/plugins/settings/AppearanceSection.qml	Picture album
+1	shell/plugins/settings/AppearanceSection.qml	Position
+1	shell/plugins/settings/AppearanceSection.qml	Same as all displays
+1	shell/plugins/settings/AppearanceSection.qml	Show the time and date
+1	shell/plugins/settings/AppearanceSection.qml	Shuffle the picture order
+1	shell/plugins/settings/AppearanceSection.qml	Size
+1	shell/plugins/settings/AppearanceSection.qml	Style
+2	shell/plugins/settings/AppearanceSection.qml	Theme
+1	shell/plugins/settings/AppearanceSection.qml	Use the theme's backgrounds
+1	shell/plugins/settings/AppearanceSection.qml	Workspace layout
+1	shell/plugins/settings/BluetoothSection.qml	Add device…
+2	shell/plugins/settings/BluetoothSection.qml	Bluetooth
+1	shell/plugins/settings/BluetoothSection.qml	Connect automatically
+1	shell/plugins/settings/BluetoothSection.qml	Devices
+1	shell/plugins/settings/BluetoothSection.qml	Done
+1	shell/plugins/settings/BluetoothSection.qml	Name
+1	shell/plugins/settings/BluetoothSection.qml	Nearby devices
+1	shell/plugins/settings/BluetoothSection.qml	No paired devices.
+1	shell/plugins/settings/BluetoothSection.qml	This computer
+1	shell/plugins/settings/BluetoothSection.qml	Visible to nearby devices
+1	shell/plugins/settings/DateTimeSection.qml	Bar clock
+1	shell/plugins/settings/DateTimeSection.qml	Date
+1	shell/plugins/settings/DateTimeSection.qml	Date & time
+1	shell/plugins/settings/DateTimeSection.qml	First day of week
+1	shell/plugins/settings/DateTimeSection.qml	Last synced
+1	shell/plugins/settings/DateTimeSection.qml	Now
+1	shell/plugins/settings/DateTimeSection.qml	Numbers
+1	shell/plugins/settings/DateTimeSection.qml	Region
+1	shell/plugins/settings/DateTimeSection.qml	Regional format
+1	shell/plugins/settings/DateTimeSection.qml	Set time automatically
+1	shell/plugins/settings/DateTimeSection.qml	Set time zone automatically
+1	shell/plugins/settings/DateTimeSection.qml	Shows
+1	shell/plugins/settings/DateTimeSection.qml	Sync now
+2	shell/plugins/settings/DateTimeSection.qml	Time
+2	shell/plugins/settings/DateTimeSection.qml	Time zone
+1	shell/plugins/settings/DefaultAppsSection.qml	Couldn't change the default app.
+1	shell/plugins/settings/DefaultAppsSection.qml	Default apps
+1	shell/plugins/settings/DefaultAppsSection.qml	File types
+1	shell/plugins/settings/DisplaysArrangement.qml	, main
+1	shell/plugins/settings/DisplaysSection.qml	24-hour, like 07:00
+1	shell/plugins/settings/DisplaysSection.qml	24-hour, like 20:00
+1	shell/plugins/settings/DisplaysSection.qml	Back to automatic
+1	shell/plugins/settings/DisplaysSection.qml	Brightness
+1	shell/plugins/settings/DisplaysSection.qml	Brightness & color
+1	shell/plugins/settings/DisplaysSection.qml	Color depth
+1	shell/plugins/settings/DisplaysSection.qml	Color mode
+1	shell/plugins/settings/DisplaysSection.qml	Couldn't change the display.
+1	shell/plugins/settings/DisplaysSection.qml	Displays
+1	shell/plugins/settings/DisplaysSection.qml	Identify
+1	shell/plugins/settings/DisplaysSection.qml	Make this my main display
+1	shell/plugins/settings/DisplaysSection.qml	Mirror
+2	shell/plugins/settings/DisplaysSection.qml	Night light
+1	shell/plugins/settings/DisplaysSection.qml	Night light needs the hyprsunset package, which isn't installed.
+1	shell/plugins/settings/DisplaysSection.qml	On a schedule
+1	shell/plugins/settings/DisplaysSection.qml	Orientation
+2	shell/plugins/settings/DisplaysSection.qml	Refresh rate
+1	shell/plugins/settings/DisplaysSection.qml	Resolution
+1	shell/plugins/settings/DisplaysSection.qml	SDR brightness
+1	shell/plugins/settings/DisplaysSection.qml	SDR saturation
+1	shell/plugins/settings/DisplaysSection.qml	Scale
+1	shell/plugins/settings/DisplaysSection.qml	Scale & layout
+1	shell/plugins/settings/DisplaysSection.qml	Turn off at
+1	shell/plugins/settings/DisplaysSection.qml	Turn on at
+1	shell/plugins/settings/DisplaysSection.qml	Use this display
+1	shell/plugins/settings/DisplaysSection.qml	Variable refresh
+1	shell/plugins/settings/DisplaysSection.qml	Warmth
+1	shell/plugins/settings/FontPicker.qml	 fonts
+1	shell/plugins/settings/FontPicker.qml	Search 
+1	shell/plugins/settings/FontsSection.qml	 until it finishes.
+1	shell/plugins/settings/FontsSection.qml	Changing it restarts the desktop, which goes blank for a few seconds.
+1	shell/plugins/settings/FontsSection.qml	Fonts
+1	shell/plugins/settings/FontsSection.qml	Installing 
+1	shell/plugins/settings/FontsSection.qml	Interface font
+1	shell/plugins/settings/FontsSection.qml	Monospace font
+1	shell/plugins/settings/FontsSection.qml	Still using 
+1	shell/plugins/settings/FontsSection.qml	Text size
+1	shell/plugins/settings/FontsSection.qml	The quick brown fox jumps over the lazy dog  0123456789
+1	shell/plugins/settings/FontsSection.qml	Try again
+1	shell/plugins/settings/FontsSection.qml	ghostty config
+1	shell/plugins/settings/InputSection.qml	Add a layout
+1	shell/plugins/settings/InputSection.qml	Back to karchy's defaults
+1	shell/plugins/settings/InputSection.qml	Click with fingers
+1	shell/plugins/settings/InputSection.qml	Compose key
+1	shell/plugins/settings/InputSection.qml	Default
+1	shell/plugins/settings/InputSection.qml	Delay before repeat
+1	shell/plugins/settings/InputSection.qml	Drag lock
+1	shell/plugins/settings/InputSection.qml	Hold down a key
+1	shell/plugins/settings/InputSection.qml	Input
+1	shell/plugins/settings/InputSection.qml	Key repeat rate
+1	shell/plugins/settings/InputSection.qml	Keyboard
+1	shell/plugins/settings/InputSection.qml	Layouts
+1	shell/plugins/settings/InputSection.qml	Mouse
+1	shell/plugins/settings/InputSection.qml	Move down
+1	shell/plugins/settings/InputSection.qml	Move up
+2	shell/plugins/settings/InputSection.qml	Natural scrolling
+1	shell/plugins/settings/InputSection.qml	Num Lock at startup
+1	shell/plugins/settings/InputSection.qml	Off while typing
+1	shell/plugins/settings/InputSection.qml	Pointer acceleration
+2	shell/plugins/settings/InputSection.qml	Pointer speed
+1	shell/plugins/settings/InputSection.qml	Remove
+2	shell/plugins/settings/InputSection.qml	Scrolling speed
+1	shell/plugins/settings/InputSection.qml	Shortcuts are read in the first layout, so one that types Latin letters stays at the top.
+1	shell/plugins/settings/InputSection.qml	Switch layouts
+1	shell/plugins/settings/InputSection.qml	Tap to click
+1	shell/plugins/settings/InputSection.qml	Tap twice and drag
+1	shell/plugins/settings/InputSection.qml	Touchpad
+1	shell/plugins/settings/InputSection.qml	Try it here
+1	shell/plugins/settings/KeybindingsSection.qml	 keybindings
+1	shell/plugins/settings/KeybindingsSection.qml	1 keybinding
+1	shell/plugins/settings/KeybindingsSection.qml	Add anyway
+1	shell/plugins/settings/KeybindingsSection.qml	Add keybinding
+1	shell/plugins/settings/KeybindingsSection.qml	Add…
+3	shell/plugins/settings/KeybindingsSection.qml	Also bound to: 
+1	shell/plugins/settings/KeybindingsSection.qml	As the list shows it
+1	shell/plugins/settings/KeybindingsSection.qml	Back to the default (R)
+2	shell/plugins/settings/KeybindingsSection.qml	Cancel
+1	shell/plugins/settings/KeybindingsSection.qml	Change the keys (Enter)
+1	shell/plugins/settings/KeybindingsSection.qml	Change…
+1	shell/plugins/settings/KeybindingsSection.qml	Command
+1	shell/plugins/settings/KeybindingsSection.qml	Esc cancels
+1	shell/plugins/settings/KeybindingsSection.qml	Esc clears
+1	shell/plugins/settings/KeybindingsSection.qml	Give it keys (Enter)
+1	shell/plugins/settings/KeybindingsSection.qml	Keep both
+1	shell/plugins/settings/KeybindingsSection.qml	Keybindings
+1	shell/plugins/settings/KeybindingsSection.qml	Keys
+1	shell/plugins/settings/KeybindingsSection.qml	Name
+1	shell/plugins/settings/KeybindingsSection.qml	New keybinding
+1	shell/plugins/settings/KeybindingsSection.qml	New keys:
+2	shell/plugins/settings/KeybindingsSection.qml	Not bound
+1	shell/plugins/settings/KeybindingsSection.qml	Press one more key combination, then Enter.
+1	shell/plugins/settings/KeybindingsSection.qml	Press the keys to look for
+1	shell/plugins/settings/KeybindingsSection.qml	Press the keys, then Enter
+1	shell/plugins/settings/KeybindingsSection.qml	Press the new key combination, then Enter.
+1	shell/plugins/settings/KeybindingsSection.qml	Record keys
+1	shell/plugins/settings/KeybindingsSection.qml	Record keys…
+1	shell/plugins/settings/KeybindingsSection.qml	Remove
+1	shell/plugins/settings/KeybindingsSection.qml	Remove (Delete)
+1	shell/plugins/settings/KeybindingsSection.qml	Replace
+1	shell/plugins/settings/KeybindingsSection.qml	Replace unbinds the other action. Keep both runs both.
+1	shell/plugins/settings/KeybindingsSection.qml	Reset all…
+1	shell/plugins/settings/KeybindingsSection.qml	SSH to my server
+1	shell/plugins/settings/KeybindingsSection.qml	Search actions and keys
+1	shell/plugins/settings/KeybindingsSection.qml	Show all
+1	shell/plugins/settings/KeybindingsSection.qml	Stop
+1	shell/plugins/settings/KeybindingsSection.qml	footclient ssh my-server
+1	shell/plugins/settings/NetworkAdvanced.qml	Advanced
+1	shell/plugins/settings/NetworkAdvanced.qml	Connectivity check
+1	shell/plugins/settings/NetworkAdvanced.qml	Couldn't change the Wi-Fi country.
+1	shell/plugins/settings/NetworkAdvanced.qml	Couldn't change the connectivity check.
+1	shell/plugins/settings/NetworkAdvanced.qml	Wi-Fi country
+1	shell/plugins/settings/NetworkAirplane.qml	Airplane mode
+1	shell/plugins/settings/NetworkAirplane.qml	Couldn't change airplane mode.
+1	shell/plugins/settings/NetworkDns.qml	Addresses
+1	shell/plugins/settings/NetworkDns.qml	Certificate name
+1	shell/plugins/settings/NetworkDns.qml	Couldn't change the DNS settings.
+1	shell/plugins/settings/NetworkDns.qml	DNS servers
+1	shell/plugins/settings/NetworkDns.qml	Encrypted DNS
+1	shell/plugins/settings/NetworkDns.qml	Encrypted only
+1	shell/plugins/settings/NetworkDns.qml	IP addresses, separated by spaces
+1	shell/plugins/settings/NetworkDns.qml	In use
+1	shell/plugins/settings/NetworkDns.qml	On trusted networks too
+1	shell/plugins/settings/NetworkDns.qml	Optional. Needed for encrypted DNS
+1	shell/plugins/settings/NetworkDns.qml	Save DNS servers
+1	shell/plugins/settings/NetworkDns.qml	Undo changes
+1	shell/plugins/settings/NetworkSaved.qml	Cancel
+1	shell/plugins/settings/NetworkSaved.qml	Exactly as the router has it
+1	shell/plugins/settings/NetworkSaved.qml	Join
+1	shell/plugins/settings/NetworkSaved.qml	Join a hidden network
+1	shell/plugins/settings/NetworkSaved.qml	Join hidden network…
+1	shell/plugins/settings/NetworkSaved.qml	Network name
+1	shell/plugins/settings/NetworkSaved.qml	No saved networks yet.
+1	shell/plugins/settings/NetworkSaved.qml	Password
+1	shell/plugins/settings/NetworkSaved.qml	Saved networks
+1	shell/plugins/settings/NetworkSaved.qml	Security
+1	shell/plugins/settings/NetworkSaved.qml	Type its name exactly.
+1	shell/plugins/settings/NetworkSection.qml	Network
+1	shell/plugins/settings/NetworkSharing.qml	Firewall
+1	shell/plugins/settings/NetworkSharing.qml	LocalSend
+1	shell/plugins/settings/NetworkSharing.qml	None
+1	shell/plugins/settings/NetworkSharing.qml	Not installed
+1	shell/plugins/settings/NetworkSharing.qml	Open ports
+1	shell/plugins/settings/NetworkSharing.qml	Sharing & firewall
+1	shell/plugins/settings/NetworkStatus.qml	All internet traffic
+1	shell/plugins/settings/NetworkStatus.qml	Band and speed
+1	shell/plugins/settings/NetworkStatus.qml	Carries
+4	shell/plugins/settings/NetworkStatus.qml	Copy
+1	shell/plugins/settings/NetworkStatus.qml	DNS servers
+1	shell/plugins/settings/NetworkStatus.qml	Encrypted DNS
+1	shell/plugins/settings/NetworkStatus.qml	Gateway
+1	shell/plugins/settings/NetworkStatus.qml	Hardware address
+1	shell/plugins/settings/NetworkStatus.qml	IPv4 address
+1	shell/plugins/settings/NetworkStatus.qml	IPv6 address
+1	shell/plugins/settings/NetworkStatus.qml	Link speed
+1	shell/plugins/settings/NetworkStatus.qml	Not connected
+1	shell/plugins/settings/NetworkStatus.qml	Only its own networks
+1	shell/plugins/settings/NetworkStatus.qml	Status
+1	shell/plugins/settings/NetworkStatus.qml	Yes, DNS over TLS
+1	shell/plugins/settings/NetworkVpn.qml	 instead
+1	shell/plugins/settings/NetworkVpn.qml	Can't be read in this session
+1	shell/plugins/settings/NetworkVpn.qml	Checking…
+1	shell/plugins/settings/NetworkVpn.qml	Copy
+1	shell/plugins/settings/NetworkVpn.qml	Couldn't change the VPN's settings.
+1	shell/plugins/settings/NetworkVpn.qml	Couldn't change the VPN.
+1	shell/plugins/settings/NetworkVpn.qml	Couldn't remove the VPN profile.
+1	shell/plugins/settings/NetworkVpn.qml	Couldn't set up the VPN: 
+1	shell/plugins/settings/NetworkVpn.qml	Couldn't switch the VPN.
+1	shell/plugins/settings/NetworkVpn.qml	DNS server
+4	shell/plugins/settings/NetworkVpn.qml	Health
+1	shell/plugins/settings/NetworkVpn.qml	Import WireGuard file…
+1	shell/plugins/settings/NetworkVpn.qml	Local devices on trusted networks
+1	shell/plugins/settings/NetworkVpn.qml	Mode
+1	shell/plugins/settings/NetworkVpn.qml	Network
+1	shell/plugins/settings/NetworkVpn.qml	No VPN yet.
+1	shell/plugins/settings/NetworkVpn.qml	No server in this profile
+1	shell/plugins/settings/NetworkVpn.qml	Now
+1	shell/plugins/settings/NetworkVpn.qml	One inside the VPN, like 10.0.0.1
+1	shell/plugins/settings/NetworkVpn.qml	Profile
+1	shell/plugins/settings/NetworkVpn.qml	Received
+1	shell/plugins/settings/NetworkVpn.qml	Remove
+1	shell/plugins/settings/NetworkVpn.qml	Sent
+1	shell/plugins/settings/NetworkVpn.qml	Server
+1	shell/plugins/settings/NetworkVpn.qml	Set up VPN
+1	shell/plugins/settings/NetworkVpn.qml	Since
+1	shell/plugins/settings/NetworkVpn.qml	Starts on Auto: on networks you haven't trusted, the internet is blocked until the VPN connects.
+1	shell/plugins/settings/NetworkVpn.qml	The internet is blocked while it connects, and stays blocked if it can't.
+1	shell/plugins/settings/NetworkVpn.qml	Tunnel
+1	shell/plugins/settings/NetworkVpn.qml	Use 
+1	shell/plugins/settings/NetworkVpn.qml	Use for the VPN
+1	shell/plugins/settings/NotificationsSection.qml	Couldn't change the setting.
+1	shell/plugins/settings/NotificationsSection.qml	Do not disturb
+1	shell/plugins/settings/NotificationsSection.qml	No app has sent a notification yet.
+1	shell/plugins/settings/NotificationsSection.qml	Notifications
+1	shell/plugins/settings/NotificationsSection.qml	Popups
+1	shell/plugins/settings/NotificationsSection.qml	Position
+1	shell/plugins/settings/NotificationsSection.qml	Search apps
+1	shell/plugins/settings/NotificationsSection.qml	Turn on do not disturb automatically
+1	shell/plugins/settings/NotificationsSection.qml	When playing a game
+1	shell/plugins/settings/NotificationsSection.qml	When using a full-screen app
+1	shell/plugins/settings/PowerSection.qml	%) is not under the last warning (
+1	shell/plugins/settings/PowerSection.qml	%), so that warning never shows.
+1	shell/plugins/settings/PowerSection.qml	A closed laptop that stays on can overheat in a bag and drain the battery.
+1	shell/plugins/settings/PowerSection.qml	Automatic Power saver
+1	shell/plugins/settings/PowerSection.qml	Back to karchy's defaults
+1	shell/plugins/settings/PowerSection.qml	Battery
+1	shell/plugins/settings/PowerSection.qml	Charge limit
+1	shell/plugins/settings/PowerSection.qml	Closing the lid
+1	shell/plugins/settings/PowerSection.qml	Critical battery action
+1	shell/plugins/settings/PowerSection.qml	Critical battery level
+1	shell/plugins/settings/PowerSection.qml	Dim my screen
+1	shell/plugins/settings/PowerSection.qml	Dimmed screen brightness
+1	shell/plugins/settings/PowerSection.qml	Keyboard brightness
+1	shell/plugins/settings/PowerSection.qml	Lid & power button
+1	shell/plugins/settings/PowerSection.qml	Lock my screen after
+1	shell/plugins/settings/PowerSection.qml	Low battery warning
+1	shell/plugins/settings/PowerSection.qml	Make my device sleep after
+3	shell/plugins/settings/PowerSection.qml	On battery
+3	shell/plugins/settings/PowerSection.qml	Plugged in
+2	shell/plugins/settings/PowerSection.qml	Power
+1	shell/plugins/settings/PowerSection.qml	Power button
+1	shell/plugins/settings/PowerSection.qml	Power mode
+1	shell/plugins/settings/PowerSection.qml	Pressing the power button
+1	shell/plugins/settings/PowerSection.qml	Screen & sleep
+1	shell/plugins/settings/PowerSection.qml	Screen brightness
+1	shell/plugins/settings/PowerSection.qml	Second warning
+1	shell/plugins/settings/PowerSection.qml	Sleep still uses the battery: it runs down over days.
+1	shell/plugins/settings/PowerSection.qml	Start the screensaver after
+1	shell/plugins/settings/PowerSection.qml	The critical battery level (
+1	shell/plugins/settings/PowerSection.qml	Then hibernate after
+1	shell/plugins/settings/PowerSection.qml	Turn my screen off after
+1	shell/plugins/settings/PowerSection.qml	With an external display
+1	shell/plugins/settings/PowerSection.qml	Your own Hyprland binding for the power button overrides this setting.
+1	shell/plugins/settings/PowerSection.qml	that choice
+1	shell/plugins/settings/PowerSection.qml	the critical battery
+1	shell/plugins/settings/PowerSection.qml	the lid
+2	shell/plugins/settings/PowerSection.qml	these choices
+1	shell/plugins/settings/PrintersSection.qml	Add a printer
+1	shell/plugins/settings/PrintersSection.qml	Add a printer that needs a driver
+1	shell/plugins/settings/PrintersSection.qml	Add a printer…
+1	shell/plugins/settings/PrintersSection.qml	Address
+1	shell/plugins/settings/PrintersSection.qml	Cancel
+1	shell/plugins/settings/PrintersSection.qml	Couldn't change the printer.
+1	shell/plugins/settings/PrintersSection.qml	Couldn't read the printers
+1	shell/plugins/settings/PrintersSection.qml	IP address or host name
+1	shell/plugins/settings/PrintersSection.qml	Look again
+1	shell/plugins/settings/PrintersSection.qml	Looking for printers
+1	shell/plugins/settings/PrintersSection.qml	Network settings
+1	shell/plugins/settings/PrintersSection.qml	No printers
+1	shell/plugins/settings/PrintersSection.qml	No printers found. Check that the printer is on, or add it by its address.
+1	shell/plugins/settings/PrintersSection.qml	Open Quick install
+1	shell/plugins/settings/PrintersSection.qml	Open print queue
+1	shell/plugins/settings/PrintersSection.qml	Print Settings…
+1	shell/plugins/settings/PrintersSection.qml	Print a test page
+1	shell/plugins/settings/PrintersSection.qml	Printers
+1	shell/plugins/settings/PrintersSection.qml	Printers on the network are found only on a trusted network, and this one isn't trusted. Trust it in Network, or add the printer by its address.
+1	shell/plugins/settings/PrintersSection.qml	Printing isn't installed
+1	shell/plugins/settings/PrintersSection.qml	Reading printers
+1	shell/plugins/settings/PrintersSection.qml	Remove
+1	shell/plugins/settings/PrintersSection.qml	Set as default
+1	shell/plugins/settings/PrintersSection.qml	Test page sent.
+1	shell/plugins/settings/PrintersSection.qml	Try again
+1	shell/plugins/settings/SavedNetworkRow.qml	 is trusted.
+1	shell/plugins/settings/SavedNetworkRow.qml	Address
+1	shell/plugins/settings/SavedNetworkRow.qml	Address/size: most home networks are /24
+1	shell/plugins/settings/SavedNetworkRow.qml	Connect automatically
+1	shell/plugins/settings/SavedNetworkRow.qml	Couldn't change whether 
+1	shell/plugins/settings/SavedNetworkRow.qml	Couldn't save the IP settings.
+1	shell/plugins/settings/SavedNetworkRow.qml	DNS servers
+1	shell/plugins/settings/SavedNetworkRow.qml	Forget
+1	shell/plugins/settings/SavedNetworkRow.qml	Gateway
+1	shell/plugins/settings/SavedNetworkRow.qml	IP settings (IPv4)
+1	shell/plugins/settings/SavedNetworkRow.qml	Metered
+1	shell/plugins/settings/SavedNetworkRow.qml	Optional, separated by spaces
+1	shell/plugins/settings/SavedNetworkRow.qml	Private Wi-Fi address
+1	shell/plugins/settings/SavedNetworkRow.qml	Save IP settings
+1	shell/plugins/settings/SavedNetworkRow.qml	Save and reconnect
+1	shell/plugins/settings/SavedNetworkRow.qml	Share…
+1	shell/plugins/settings/SavedNetworkRow.qml	Show a QR code a phone can join with
+1	shell/plugins/settings/SavedNetworkRow.qml	The router's address
+1	shell/plugins/settings/SavedNetworkRow.qml	Trusted network
+1	shell/plugins/settings/SavedNetworkRow.qml	Undo changes
+1	shell/plugins/settings/SavedNetworkRow.qml	Wi-Fi band
+2	shell/plugins/settings/SecuritySection.qml	Change…
+1	shell/plugins/settings/SecuritySection.qml	Drive password
+1	shell/plugins/settings/SecuritySection.qml	Enroll keys…
+1	shell/plugins/settings/SecuritySection.qml	FIDO2 key
+2	shell/plugins/settings/SecuritySection.qml	Fingerprint
+1	shell/plugins/settings/SecuritySection.qml	Firmware settings
+1	shell/plugins/settings/SecuritySection.qml	Passwords
+2	shell/plugins/settings/SecuritySection.qml	Remove
+1	shell/plugins/settings/SecuritySection.qml	Reset…
+1	shell/plugins/settings/SecuritySection.qml	Restart
+1	shell/plugins/settings/SecuritySection.qml	Restart…
+1	shell/plugins/settings/SecuritySection.qml	Saved passwords
+1	shell/plugins/settings/SecuritySection.qml	Secure Boot
+1	shell/plugins/settings/SecuritySection.qml	Security
+1	shell/plugins/settings/SecuritySection.qml	Security key
+1	shell/plugins/settings/SecuritySection.qml	Set up again…
+3	shell/plugins/settings/SecuritySection.qml	Set up…
+1	shell/plugins/settings/SecuritySection.qml	Sign out
+1	shell/plugins/settings/SecuritySection.qml	Startup
+1	shell/plugins/settings/SecuritySection.qml	Your password
+3	shell/plugins/settings/Settings.qml	Settings
+1	shell/plugins/settings/SettingsSearch.qml	 Closest:
+1	shell/plugins/settings/SettingsSearch.qml	Find a setting  (Ctrl+F)
+1	shell/plugins/settings/SettingsSearch.qml	No settings match “
+1	shell/plugins/settings/SettingsSearch.qml	Search apps and actions
+1	shell/plugins/settings/SettingsSearch.qml	The menu (Super+Space) with these words
+1	shell/plugins/settings/SoundSection.qml	A device or an app has gone silent
+1	shell/plugins/settings/SoundSection.qml	Allow volume above 100%
+1	shell/plugins/settings/SoundSection.qml	Balance
+2	shell/plugins/settings/SoundSection.qml	Device
+1	shell/plugins/settings/SoundSection.qml	Input
+1	shell/plugins/settings/SoundSection.qml	Left
+1	shell/plugins/settings/SoundSection.qml	Level
+1	shell/plugins/settings/SoundSection.qml	Mute
+1	shell/plugins/settings/SoundSection.qml	Muted
+1	shell/plugins/settings/SoundSection.qml	Output
+2	shell/plugins/settings/SoundSection.qml	Port
+2	shell/plugins/settings/SoundSection.qml	Profile
+1	shell/plugins/settings/SoundSection.qml	Restart audio…
+1	shell/plugins/settings/SoundSection.qml	Right
+1	shell/plugins/settings/SoundSection.qml	Says \"front left\" and \"front right\" from each speaker
+1	shell/plugins/settings/SoundSection.qml	Sound
+1	shell/plugins/settings/SoundSection.qml	Starts the sound system again
+1	shell/plugins/settings/SoundSection.qml	Test sound
+1	shell/plugins/settings/SoundSection.qml	Troubleshoot
+2	shell/plugins/settings/SoundSection.qml	Volume
+1	shell/plugins/settings/SshSection.qml	Add key
+1	shell/plugins/settings/SshSection.qml	Add their GitHub keys
+1	shell/plugins/settings/SshSection.qml	Change…
+1	shell/plugins/settings/SshSection.qml	Connect with
+1	shell/plugins/settings/SshSection.qml	Copied
+1	shell/plugins/settings/SshSection.qml	Copy public key
+1	shell/plugins/settings/SshSection.qml	Create a key…
+1	shell/plugins/settings/SshSection.qml	Delete
+1	shell/plugins/settings/SshSection.qml	Email
+1	shell/plugins/settings/SshSection.qml	Git
+1	shell/plugins/settings/SshSection.qml	GitHub
+1	shell/plugins/settings/SshSection.qml	Name
+1	shell/plugins/settings/SshSection.qml	No SSH key yet.
+1	shell/plugins/settings/SshSection.qml	No keys yet, so nobody can sign in. Add one below.
+1	shell/plugins/settings/SshSection.qml	Not set
+1	shell/plugins/settings/SshSection.qml	Not signed in
+1	shell/plugins/settings/SshSection.qml	Paste a public key, or type a GitHub username
+1	shell/plugins/settings/SshSection.qml	Remove
+1	shell/plugins/settings/SshSection.qml	SSH & Git
+1	shell/plugins/settings/SshSection.qml	SSH agent
+1	shell/plugins/settings/SshSection.qml	SSH server
+1	shell/plugins/settings/SshSection.qml	Server
+1	shell/plugins/settings/SshSection.qml	Set up Git…
+1	shell/plugins/settings/SshSection.qml	Signed in as 
+1	shell/plugins/settings/SshSection.qml	Who can sign in
+1	shell/plugins/settings/SshSection.qml	Your keys
+1	shell/plugins/settings/SshSection.qml	ssh config
+1	shell/plugins/settings/SshSection.qml	~/.ssh/
+1	shell/plugins/settings/StartupSection.qml	Add an app
+1	shell/plugins/settings/StartupSection.qml	Couldn't change the startup app.
+1	shell/plugins/settings/StartupSection.qml	Couldn't read the startup apps
+1	shell/plugins/settings/StartupSection.qml	No installed app matches
+1	shell/plugins/settings/StartupSection.qml	No startup apps
+1	shell/plugins/settings/StartupSection.qml	Reading startup apps
+1	shell/plugins/settings/StartupSection.qml	Remove 
+1	shell/plugins/settings/StartupSection.qml	Search apps
+1	shell/plugins/settings/StartupSection.qml	Startup apps
+1	shell/plugins/settings/StartupSection.qml	Try again
+1	shell/plugins/settings/StorageAccess.qml	Who can use 
+1	shell/plugins/settings/StorageAccess.qml	Who can use it
+1	shell/plugins/settings/StoragePlaceTile.qml	Mounting…
+1	shell/plugins/settings/StorageRestorePoints.qml	Cancel
+1	shell/plugins/settings/StorageRestorePoints.qml	Checking the description…
+1	shell/plugins/settings/StorageRestorePoints.qml	Create
+1	shell/plugins/settings/StorageRestorePoints.qml	Create a restore point
+1	shell/plugins/settings/StorageRestorePoints.qml	Create restore point…
+1	shell/plugins/settings/StorageRestorePoints.qml	Description
+1	shell/plugins/settings/StorageRestorePoints.qml	No restore points yet.
+1	shell/plugins/settings/StorageRestorePoints.qml	Show all 
+1	shell/plugins/settings/StorageRestorePoints.qml	Show fewer
+1	shell/plugins/settings/StorageRestorePoints.qml	Update history
+1	shell/plugins/settings/StorageRestorePoints.qml	Waiting for an administrator's password…
+1	shell/plugins/settings/StorageRestorePoints.qml	editing /etc/fstab
+1	shell/plugins/settings/StorageSection.qml	Calculating…
+1	shell/plugins/settings/StorageSection.qml	Cleanup recommendations
+1	shell/plugins/settings/StorageSection.qml	Details…
+1	shell/plugins/settings/StorageSection.qml	Disks
+1	shell/plugins/settings/StorageSection.qml	Eject
+1	shell/plugins/settings/StorageSection.qml	Hide packages
+1	shell/plugins/settings/StorageSection.qml	Keep a share mounted…
+1	shell/plugins/settings/StorageSection.qml	Network shares
+1	shell/plugins/settings/StorageSection.qml	No USB drives plugged in.
+1	shell/plugins/settings/StorageSection.qml	No shares kept mounted.
+1	shell/plugins/settings/StorageSection.qml	Nothing on this disk that can be mounted.
+1	shell/plugins/settings/StorageSection.qml	Open
+1	shell/plugins/settings/StorageSection.qml	Restore points
+1	shell/plugins/settings/StorageSection.qml	Show packages
+1	shell/plugins/settings/StorageSection.qml	Stop keeping…
+1	shell/plugins/settings/StorageSection.qml	Storage
+1	shell/plugins/settings/StorageSection.qml	USB drives
+1	shell/plugins/settings/StorageVolume.qml	Background deduplication
+1	shell/plugins/settings/StorageVolume.qml	Details…
+1	shell/plugins/settings/StorageVolume.qml	Show log
+1	shell/plugins/settings/StorageVolume.qml	The last check found errors: 
+1	shell/plugins/settings/StorageVolume.qml	kept mounted
+1	shell/plugins/settings/StorageVolume.qml	mounts at startup
+1	shell/plugins/settings/UsersAccountRow.qml	 and delete files
+1	shell/plugins/settings/UsersAccountRow.qml	 is deleted with the account: files, settings and saved passwords. This can't be undone. Copy what should be kept first.
+1	shell/plugins/settings/UsersAccountRow.qml	Administrator
+2	shell/plugins/settings/UsersAccountRow.qml	Cancel
+1	shell/plugins/settings/UsersAccountRow.qml	Change in Security…
+1	shell/plugins/settings/UsersAccountRow.qml	Choose a file…
+1	shell/plugins/settings/UsersAccountRow.qml	Everything in 
+1	shell/plugins/settings/UsersAccountRow.qml	Full name
+1	shell/plugins/settings/UsersAccountRow.qml	New password
+2	shell/plugins/settings/UsersAccountRow.qml	Password
+1	shell/plugins/settings/UsersAccountRow.qml	Picture
+2	shell/plugins/settings/UsersAccountRow.qml	Remove
+1	shell/plugins/settings/UsersAccountRow.qml	Remove 
+1	shell/plugins/settings/UsersAccountRow.qml	Remove user…
+1	shell/plugins/settings/UsersAccountRow.qml	Repeat it
+1	shell/plugins/settings/UsersAccountRow.qml	Reset password…
+1	shell/plugins/settings/UsersAccountRow.qml	Save
+1	shell/plugins/settings/UsersAccountRow.qml	Set password
+1	shell/plugins/settings/UsersAccountRow.qml	Shown at the sign-in screen
+1	shell/plugins/settings/UsersAccountRow.qml	Their saved passwords stay locked with the old password. They can reset them in Settings › Security.
+1	shell/plugins/settings/UsersSection.qml	Accounts
+1	shell/plugins/settings/UsersSection.qml	Add user
+1	shell/plugins/settings/UsersSection.qml	Add user…
+1	shell/plugins/settings/UsersSection.qml	Administrator
+1	shell/plugins/settings/UsersSection.qml	Automatic sign-in turns off: the sign-in screen shows at startup, after the disk password.
+1	shell/plugins/settings/UsersSection.qml	Cancel
+1	shell/plugins/settings/UsersSection.qml	Full name
+2	shell/plugins/settings/UsersSection.qml	Lowercase letters, digits, - or _
+1	shell/plugins/settings/UsersSection.qml	New user
+1	shell/plugins/settings/UsersSection.qml	Only an administrator can add, change or remove accounts.
+1	shell/plugins/settings/UsersSection.qml	Optional
+1	shell/plugins/settings/UsersSection.qml	Password
+1	shell/plugins/settings/UsersSection.qml	Repeat it
+1	shell/plugins/settings/UsersSection.qml	Sign in automatically
+1	shell/plugins/settings/UsersSection.qml	Signing in
+1	shell/plugins/settings/UsersSection.qml	Try again
+1	shell/plugins/settings/UsersSection.qml	Username
+1	shell/plugins/settings/UsersSection.qml	Users
+1	shell/plugins/updates/Window.qml	Arch news since your last update
+1	shell/plugins/updates/Window.qml	Check for firmware updates…
+1	shell/plugins/updates/Window.qml	Check for updates again (F5)
+1	shell/plugins/updates/Window.qml	Check now
+1	shell/plugins/updates/Window.qml	Checking for updates
+1	shell/plugins/updates/Window.qml	Everything else is up to date
+1	shell/plugins/updates/Window.qml	Everything is up to date
+1	shell/plugins/updates/Window.qml	Firmware
+1	shell/plugins/updates/Window.qml	Go back…
+1	shell/plugins/updates/Window.qml	Install opens a terminal, asks for your password once and takes a restore point first.
+2	shell/plugins/updates/Window.qml	Needs restart
+1	shell/plugins/updates/Window.qml	No longer part of karchy
+1	shell/plugins/updates/Window.qml	Open Arch news
+1	shell/plugins/updates/Window.qml	Open build status
+1	shell/plugins/updates/Window.qml	Release channel
+1	shell/plugins/updates/Window.qml	Release notes
+1	shell/plugins/updates/Window.qml	Restart now
+2	shell/plugins/updates/Window.qml	Show all 
+2	shell/plugins/updates/Window.qml	Show fewer
+1	shell/plugins/updates/Window.qml	Show terminal
+1	shell/plugins/updates/Window.qml	Some may need a manual step.
+1	shell/plugins/updates/Window.qml	Switch to 
+1	shell/plugins/updates/Window.qml	System
+1	shell/plugins/updates/Window.qml	Update firmware…
+1	shell/plugins/updates/Window.qml	Update history
+2	shell/plugins/updates/Window.qml	Updates
+1	shell/plugins/vms/Panel.qml	 more in the window
+1	shell/plugins/vms/Panel.qml	No virtual machines yet
+1	shell/plugins/vms/Panel.qml	Open as a window
+1	shell/plugins/vms/Panel.qml	Running
+1	shell/plugins/vms/Panel.qml	Stopped
+1	shell/plugins/vms/Panel.qml	Virtual machines
+1	shell/plugins/vms/VmRow.qml	Show its screen
+1	shell/plugins/vms/VmRow.qml	Shut down
+1	shell/plugins/vms/VmRow.qml	Start
+1	shell/plugins/vms/Window.qml	 Shut it down first.
+1	shell/plugins/vms/Window.qml	 free
+2	shell/plugins/vms/Window.qml	 in this computer
+1	shell/plugins/vms/Window.qml	 used of 
+1	shell/plugins/vms/Window.qml	/mnt/
+1	shell/plugins/vms/Window.qml	: the disk, its snapshots and the firmware settings.
+1	shell/plugins/vms/Window.qml	Access
+1	shell/plugins/vms/Window.qml	Add folder…
+1	shell/plugins/vms/Window.qml	Anything unsaved in the VM is lost.
+1	shell/plugins/vms/Window.qml	Boot once from ISO…
+2	shell/plugins/vms/Window.qml	CPUs
+1	shell/plugins/vms/Window.qml	Can't be undone
+1	shell/plugins/vms/Window.qml	Choose…
+1	shell/plugins/vms/Window.qml	Clear
+1	shell/plugins/vms/Window.qml	Copy mount command
+1	shell/plugins/vms/Window.qml	Create VM
+1	shell/plugins/vms/Window.qml	Delete
+1	shell/plugins/vms/Window.qml	Delete VM…
+1	shell/plugins/vms/Window.qml	Delete snapshot
+1	shell/plugins/vms/Window.qml	Delete this VM
+1	shell/plugins/vms/Window.qml	Deletes 
+2	shell/plugins/vms/Window.qml	Disk
+1	shell/plugins/vms/Window.qml	Disk bus
+1	shell/plugins/vms/Window.qml	Disk size
+1	shell/plugins/vms/Window.qml	Filter  (Ctrl+F)
+1	shell/plugins/vms/Window.qml	Force off
+2	shell/plugins/vms/Window.qml	Force off…
+1	shell/plugins/vms/Window.qml	Graphics
+1	shell/plugins/vms/Window.qml	Grow
+2	shell/plugins/vms/Window.qml	Installer ISO
+2	shell/plugins/vms/Window.qml	Memory
+1	shell/plugins/vms/Window.qml	Memory in use
+1	shell/plugins/vms/Window.qml	Name
+1	shell/plugins/vms/Window.qml	Network
+1	shell/plugins/vms/Window.qml	Network card
+2	shell/plugins/vms/Window.qml	New VM
+1	shell/plugins/vms/Window.qml	No VM matches “
+1	shell/plugins/vms/Window.qml	None
+1	shell/plugins/vms/Window.qml	Now
+1	shell/plugins/vms/Window.qml	Open Quick install
+1	shell/plugins/vms/Window.qml	Process
+1	shell/plugins/vms/Window.qml	QEMU, PID 
+1	shell/plugins/vms/Window.qml	Restore…
+1	shell/plugins/vms/Window.qml	Screens
+1	shell/plugins/vms/Window.qml	Secure Boot
+1	shell/plugins/vms/Window.qml	Settings
+1	shell/plugins/vms/Window.qml	Shared folders
+1	shell/plugins/vms/Window.qml	Show screen
+1	shell/plugins/vms/Window.qml	Shut down
+1	shell/plugins/vms/Window.qml	Shut down to change these.
+1	shell/plugins/vms/Window.qml	Shut down to take or restore one.
+1	shell/plugins/vms/Window.qml	Shut the VM down to change these.
+1	shell/plugins/vms/Window.qml	Snapshot name
+1	shell/plugins/vms/Window.qml	Snapshots
+1	shell/plugins/vms/Window.qml	Sound
+1	shell/plugins/vms/Window.qml	Start
+1	shell/plugins/vms/Window.qml	Start when created
+1	shell/plugins/vms/Window.qml	Stop sharing
+2	shell/plugins/vms/Window.qml	System
+1	shell/plugins/vms/Window.qml	TPM 2.0
+1	shell/plugins/vms/Window.qml	Take snapshot
+1	shell/plugins/vms/Window.qml	UEFI firmware
+3	shell/plugins/vms/Window.qml	Virtual machines
+1	shell/plugins/vms/Window.qml	Virtual machines aren't set up
+1	shell/plugins/vms/Window.qml	e.g. arch or win11
+1	shell/plugins/welcome/Window.qml	Change settings
+1	shell/plugins/welcome/Window.qml	Close
+1	shell/plugins/welcome/Window.qml	Close a window
+1	shell/plugins/welcome/Window.qml	Install apps
+1	shell/plugins/welcome/Window.qml	Menu › Packages › Quick install
+1	shell/plugins/welcome/Window.qml	Menu › Settings
+1	shell/plugins/welcome/Window.qml	Open apps and the menu
+1	shell/plugins/welcome/Window.qml	See every key
+1	shell/plugins/welcome/Window.qml	Try
+1	shell/plugins/welcome/Window.qml	Welcome
+1	shell/plugins/welcome/Window.qml	Welcome to karchy
+1	shell/shell.qml	Brightness 
+1	shell/shell.qml	Run 
+1	shell/shell.qml	Toggle the 
+1	shell/shell.qml	Volume 

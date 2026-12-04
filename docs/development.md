@@ -89,6 +89,12 @@ $pve stop && $pve run       # boots the installed system; type karchy-test at th
 
 `screenshot`, `type`, `key`, `click`, `drag`, `exec [--user]`, `stop`, `status` and `snap`/`restore`/`snapshots` work as they do locally. Screenshots come from the VM's VNC socket (QMP `screendump` has nothing to dump once the guest shows a VirGL frame), and need `gvnccapture` (gtk-vnc) on this machine. `define` and `destroy` aren't offered: change or delete the VM in the Proxmox web UI.
 
+## Interface text and translations
+
+karchy's interface is English (D-49), written so a language package can translate it. The shell reads its words with `I18n.t("area.key")` (`I18n.tn` for a count) from `default/i18n/en/shell.json`, commands with `karchy-i18n area.key` from `en/cli.json`, and the menu's rows are retitled from `en/menu.json`, which names each row of `default/karchy/karchy-menu.jsonc` as the menu does. A new string goes into the catalog with its code; a sentence stays whole in one key with `%1`-style holes, since other languages order words differently.
+
+`tools/i18n-check` (in CI) fails on English written straight into a QML display property (`text:`, `title:`, `tooltipText:`, `placeholderText:` and the like) or into a command's notification or prompt, on a key the code reads that `en/*.json` lacks, and on a key there that nothing reads. A string that stays as written in every language (a brand, an example) goes into `tools/i18n-check.allow`; one line is let through by an `i18n: ignore` comment on it. The English the shell already had is listed in `tools/i18n-check.baseline`: it may stay, but not grow, and when a string moves into the catalog, `tools/i18n-check --baseline` shrinks the list. `tools/i18n-check --list` prints every literal it sees.
+
 ## The pictures in the README and the docs
 
 `docs/screenshots/` is retaken by `tools/readme-shots`, in a test VM updated to the release, so the pictures follow the desktop without anyone arranging windows by hand. Its header has the whole run. It gives the VM a generic processor and model name, fills the home with made-up files, takes each picture on the Framework's screen (2256x1504 at scale 1.6) and compresses it. Look at every picture before committing it: nothing of the computer the VM runs on may be in one.

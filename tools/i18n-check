@@ -1,0 +1,637 @@
+#!/usr/bin/env python3
+"""Check that interface text goes through the translation catalogs (D-342).
+
+Usage:
+  tools/i18n-check [--root DIR]            Check; exit 1 on any problem
+  tools/i18n-check [--root DIR] --list     Print every literal found, baselined or not
+  tools/i18n-check [--root DIR] --baseline Rewrite the baseline from what is found now
+
+karchy's interface is English (D-49), but its text is written so a language
+package (karchy-lang-<code>, docs/development.md › Languages) can translate
+it: the shell reads its words with I18n.t / I18n.tn from
+default/i18n/en/shell.json, commands with karchy-i18n from en/cli.json, and
+the menu's rows are retitled from en/menu.json. This fails on:
+
+  literal   English written straight into what people read, where a
+            translation can't reach it:
+              qml     a QML property whose name ends like display text (text,
+                      tooltipText, placeholderText, title, label, heading,
+                      message, hint, caption, subtitle, ...): every string on
+                      the line outside an I18n.t(...) call, which covers both
+                      arms of a ternary and a glued "Used " + size;
+              notify  a string on a karchy-notification-send line in bin/ or
+                      install/;
+              prompt  a string on a prompt line in bin/ or install/
+                      (karchy-menu-select, karchy-gum and gum's confirm,
+                      choose, input and spin, karchy-file-choose --title).
+            A string is text when, with $(...), ${...} and $name taken out,
+            it holds a word of three letters and isn't an identifier
+            ("network.ready", "image/png"). Text that must stay as written
+            (a brand, a command's own name) is listed in tools/i18n-check.allow,
+            and one line is let through by an "i18n: ignore" comment on it.
+  baseline  what was written before this check existed is listed in
+            tools/i18n-check.baseline, by file and string (not by line, so
+            edits elsewhere don't disturb it): a file may hold a listed string
+            as many times as listed and no more. When a string leaves a file,
+            the baseline must shrink with it (--baseline), so it only ever
+            gets smaller.
+  key       a key read with I18n.t / tn (shell/, addons/) or karchy-i18n
+            (bin/, install/, system/, shell/, default/) that en/*.json
+            doesn't have, or a key en/shell.json or en/cli.json has that no
+            code reads.
+  menu      en/menu.json doesn't name each row of karchy-menu.jsonc as the
+            menu does (its label, title and description).
+  catalog   a catalog that isn't a JSON object of strings and plural entries
+            ({"one": ..., "other": ...}, CLDR's categories, "other" always);
+            a plural form with a %N its "other" lacks; a language folder
+            (default/i18n/<code>/) whose code locales.json doesn't list, that
+            lacks one of the three catalogs, or whose strings carry other
+            %N placeholders than English's, or keys English doesn't have.
+
+What it cannot see: English in a JavaScript model's return value, in a QML
+function body, or built from pieces; a string a command prints with echo.
+Those are for review.
+"""
+
+import argparse
+import collections
+import json
+import re
+import sys
+from pathlib import Path, PurePosixPath
+
+ROOT = Path(__file__).resolve().parent.parent
+ALLOW_FILE = "tools/i18n-check.allow"
+BASELINE_FILE = "tools/i18n-check.baseline"
+IGNORE_MARK = "i18n: ignore"
+CATALOGS = ("shell", "cli", "menu")
+CATEGORIES = {"zero", "one", "two", "few", "many", "other"}
+
+# A property whose name ends like display text, so a new name can't slip past,
+# at the start of a line or after { or ; (Text { text: "..." }).
+QML_DISPLAY = re.compile(
+    r"(?:^|[{;])\s*(?:readonly\s+)?(?:property\s+\w+\s+)?(?:[\w.]*\.)?[A-Za-z]*"
+    r"(?:[tT]ext|[lL]abel|[tT]itle|[tT]ooltip|[pP]laceholder|[hH]eading|[mM]essage|[hH]int|[cC]aption|[sS]ubtitle|[dD]escription)\s*:"
+)
+# Names that end like display text but hold none.
+QML_NOT_DISPLAY = re.compile(r"^\s*(?:readonly\s+)?(?:property\s+\w+\s+)?(?:[\w.]*\.)?(?:\w*[fF]ormat|\w*[cC]olor|objectName)\s*:")
+STRING = re.compile(r'"((?:[^"\\]|\\.)*)"')
+KEY = re.compile(r"^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+$")
+# The start of keys a call completes at run time: I18n.t("notifications.section." + id).
+KEY_PREFIX = re.compile(r"^[a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)*\.$")
+IDENTIFIER = re.compile(r"^[a-z0-9.][A-Za-z0-9_.:/+@#=-]*$|^[A-Z0-9_]+$|^-")
+KEY_NAME = r"(?:Super|Ctrl|Alt|Shift|Enter|Return|Esc|Escape|Tab|Space|Backspace|Delete|Home|End|PgUp|PgDn|Print|Insert|Left|Right|Up|Down|F\d{1,2}|[A-Z0-9]|[^\sA-Za-z0-9])"
+KEYS = re.compile(rf"(?:Super|Ctrl|Alt|Shift|Enter|Esc|Tab|Space|F\d{{1,2}})|{KEY_NAME}(?:\s*\+\s*{KEY_NAME})+")
+PLACEHOLDER = re.compile(r"%(\d)")
+# Where the shell reads a key: I18n.t( / I18n.tn( and the models' t, tn, tr.
+SHELL_CALL = re.compile(r"(?<![\w.$])(?:(?:Commons\.)?I18n\.|strings\.)?(t|tn|tr)\(")
+CLI_KEY = re.compile(r"(['\"]?)([a-z][a-zA-Z0-9]*(?:\.[a-zA-Z0-9]+)+)\1(?=[\s)\"'`;|,]|$)")
+# A script's own short name for karchy-i18n: say() { karchy-i18n "$@"; ...
+CLI_WRAPPER = re.compile(r"^\s*(?:function\s+)?([\w-]+)\s*\(\)\s*\{\s*(?:\n\s*)?karchy-i18n\s+\"\$@\"", re.M)
+NOTIFY_LINE = re.compile(r"\bkarchy-notification-send\b")
+PROMPT_LINE = re.compile(r"\bkarchy-menu-select\b|\bkarchy-gum\s+(?:confirm|choose|input)\b|"
+                         r"(?<![\w-])gum\s+(?:confirm|choose|input|spin)\b|\bkarchy-file-choose\b.*--title")
+
+
+# The commands whose lines are prompts; their own files are their usage text.
+PROMPT_COMMANDS = ("karchy-notification-send", "karchy-menu-select", "karchy-gum", "karchy-file-choose")
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def end_of_call(text, start):
+    """The index just past the parenthesis that closes the call opened at START-1."""
+    depth, i, quote = 1, start, None
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in "\"'`":
+            quote = c
+        elif c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return i + 1
+        i += 1
+    return len(text)
+
+
+def first_argument(text, start):
+    """The text of a call's first argument, the call opened at START-1."""
+    depth, i, quote = 0, start, None
+    while i < len(text):
+        c = text[i]
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in "\"'`":
+            quote = c
+        elif c in "([{":
+            depth += 1
+        elif c in ")]}":
+            if depth == 0:
+                return text[start:i]
+            depth -= 1
+        elif c == "," and depth == 0:
+            return text[start:i]
+        i += 1
+    return text[start:]
+
+
+def without_calls(line):
+    """LINE with the arguments of every I18n.t(...) call taken out."""
+    out, i = [], 0
+    for m in SHELL_CALL.finditer(line):
+        if m.start() < i:
+            continue
+        out.append(line[i:m.end()])
+        i = end_of_call(line, m.end())
+        out.append(")")
+    out.append(line[i:])
+    return "".join(out)
+
+
+def without_comment(line, hash_comments=False):
+    """LINE without a trailing // (or #) comment outside a string."""
+    quote = None
+    for i, c in enumerate(line):
+        if quote:
+            if c == "\\":
+                continue
+            if c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+        elif not hash_comments and line.startswith("//", i):
+            return line[:i]
+        elif hash_comments and c == "#" and (i == 0 or line[i - 1] in " \t;"):
+            return line[:i]
+    return line
+
+
+def bash_strings(text):
+    """The text of each quoted string in a line of bash, each $(...) inside
+    read as a line of its own and taken out of the string around it, with
+    ${...}, $name and `...` taken out too. A $(karchy-i18n ...) is the
+    catalog's, so nothing in it counts."""
+    found, i = [], 0
+
+    def substitution(i):
+        end = end_of_call(text, i + 2)
+        inner = text[i + 2:end - 1]
+        if not re.match(r"\s*karchy-i18n\b", inner):
+            found.extend(bash_strings(inner))
+        return end
+
+    while i < len(text):
+        c = text[i]
+        if text.startswith("$(", i):
+            i = substitution(i)
+        elif c == "'":
+            j = text.find("'", i + 1)
+            j = len(text) if j < 0 else j
+            if "$" not in text[i + 1:j]:  # else code for another shell (bash -c '...')
+                found.append(text[i + 1:j])
+            i = j + 1
+        elif c == '"':
+            out, i = [], i + 1
+            while i < len(text) and text[i] != '"':
+                if text[i] == "\\":
+                    out.append(text[i + 1:i + 2])
+                    i += 2
+                elif text.startswith("$(", i):
+                    i = substitution(i)
+                elif text.startswith("${", i):
+                    depth, i = 1, i + 2
+                    while i < len(text) and depth:
+                        depth += {"{": 1, "}": -1}.get(text[i], 0)
+                        i += 1
+                elif text[i] == "$" and re.match(r"\$(?:\w+|[@*#?!-])", text[i:i + 2] + text[i + 2:i + 40]):
+                    i += re.match(r"\$(?:\w+|[@*#?!-])", text[i:]).end()
+                elif text[i] == "`":
+                    j = text.find("`", i + 1)
+                    i = len(text) if j < 0 else j + 1
+                else:
+                    out.append(text[i])
+                    i += 1
+            found.append("".join(out))
+            i += 1
+        else:
+            i += 1
+    return found
+
+
+def is_text(literal, allowed):
+    # A word beside a value taken out ("$name installed") is a sentence,
+    # not an identifier, so the space it leaves stays for that test.
+    spliced = literal != literal.strip(" ") and re.search(r"[A-Za-z]{3}", literal)
+    literal = literal.strip()
+    if not literal or literal in allowed:
+        return False
+    if spliced and not literal.startswith("-"):
+        return True
+    # File patterns ("Disk images|*.iso *.img") hold no words.
+    if not re.search(r"[A-Za-z]{3}", re.sub(r"\*\.\w+", "", literal)):
+        return False
+    if IDENTIFIER.match(literal) or KEY.match(literal):
+        return False
+    if re.fullmatch(r"(?:\\u[0-9a-fA-F]{4})+", literal):
+        return False  # an icon's glyph
+    # A key or a combination of keys ("Super", "Ctrl+V"): key names stay.
+    if KEYS.fullmatch(literal):
+        return False
+    # A date or time pattern of Qt's letters ("ddd d MMM", "HH:mm").
+    if re.fullmatch(r"[dMyhHmsapAPtz ,.:/'-]+", literal):
+        return False
+    return True
+
+
+def shell_files(root):
+    for top in ("shell", "addons"):
+        base = root / top
+        if base.is_dir():
+            yield from sorted(p for p in base.rglob("*") if p.suffix in (".qml", ".js") and p.is_file())
+
+
+def script_files(root):
+    paths = []
+    if (root / "bin").is_dir():
+        paths += sorted(p for p in (root / "bin").iterdir() if p.is_file())
+    if (root / "install").is_dir():
+        paths += sorted(p for p in (root / "install").rglob("*") if p.is_file() and p.suffix in (".sh", ""))
+    return paths
+
+
+def scan_literals(root, allow):
+    """(kind, file, line number, literal) of each string people read that skips the catalogs."""
+    allowed, skipped = allow
+    found = []
+    for path in shell_files(root):
+        if path.suffix != ".qml":
+            continue
+        rel = path.relative_to(root).as_posix()
+        if any(PurePosixPath(rel).match(pattern) for pattern in skipped):
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if IGNORE_MARK in line or line.lstrip().startswith("//"):
+                continue
+            if not QML_DISPLAY.search(line) or QML_NOT_DISPLAY.match(line):
+                continue
+            code = without_calls(without_comment(line))
+            for m in STRING.finditer(code):
+                if is_text(m.group(1), allowed):
+                    found.append(("qml", rel, number, m.group(1)))
+    for path in script_files(root):
+        rel = path.relative_to(root).as_posix()
+        try:
+            lines = path.read_text(encoding="utf-8").splitlines()
+        except UnicodeDecodeError:
+            continue
+        if not lines or not re.match(r"#!.*\b(ba)?sh\b", lines[0]) and path.suffix != ".sh":
+            continue
+        if path.name in PROMPT_COMMANDS or any(PurePosixPath(rel).match(pattern) for pattern in skipped):
+            continue  # a prompt command's own usage text, or a file let through
+        for number, line in logical_lines(lines):
+            if IGNORE_MARK in line or line.lstrip().startswith("#"):
+                continue
+            kind = "notify" if NOTIFY_LINE.search(line) else "prompt" if PROMPT_LINE.search(line) else None
+            if not kind:
+                continue
+            for literal in bash_strings(without_comment(line, hash_comments=True)):
+                if is_text(literal, allowed):
+                    found.append((kind, rel, number, literal))
+    return found
+
+
+def logical_lines(lines):
+    """(first line number, line) with each backslash-continued command joined."""
+    number, pending = 0, []
+    for i, line in enumerate(lines, 1):
+        if not pending:
+            number = i
+        if line.endswith("\\") and not line.lstrip().startswith("#"):
+            pending.append(line[:-1])
+            continue
+        yield number, " ".join(pending + [line])
+        pending = []
+    if pending:
+        yield number, " ".join(pending)
+
+
+def read_allowed(root):
+    """The strings let through, and the files left out ("file:<path>")."""
+    path = root / ALLOW_FILE
+    lines = path.read_text(encoding="utf-8").splitlines() if path.exists() else []
+    lines = [line for line in lines if line.strip() and not line.startswith("#")]
+    files = [line[5:].strip() for line in lines if line.startswith("file:")]
+    return {line for line in lines if not line.startswith("file:")}, files
+
+
+def read_baseline(root):
+    counts = collections.Counter()
+    path = root / BASELINE_FILE
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip() or line.startswith("#"):
+                continue
+            count, rel, literal = line.split("\t", 2)
+            counts[(rel, literal)] = int(count)
+    return counts
+
+
+def write_baseline(root, found):
+    counts = collections.Counter((rel, literal) for _, rel, _, literal in found)
+    lines = ["# English written into the interface before tools/i18n-check (D-342): count, file, string.",
+             "# A file may hold a listed string this many times and no more. Moving one into a",
+             "# catalog shrinks this list: tools/i18n-check --baseline. Nothing is ever added by hand."]
+    lines += [f"{n}\t{rel}\t{literal}" for (rel, literal), n in sorted(counts.items())]
+    (root / BASELINE_FILE).write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return sum(counts.values())
+
+
+def shell_keys_used(root):
+    """Each key the shell reads, with where; and the prefixes of keys it completes."""
+    used, prefixes = collections.defaultdict(list), set()
+    for path in shell_files(root):
+        rel = path.relative_to(root).as_posix()
+        # Comments name keys in examples; blank them, keeping the line numbers.
+        text = "\n".join("" if line.lstrip().startswith("//") else line
+                         for line in path.read_text(encoding="utf-8").splitlines())
+        for m in SHELL_CALL.finditer(text):
+            argument = first_argument(text, m.end())
+            for s in STRING.finditer(argument):
+                if KEY.match(s.group(1)):
+                    used[s.group(1)].append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1}")
+                elif KEY_PREFIX.match(s.group(1)):
+                    prefixes.add(s.group(1))
+    return used, prefixes
+
+
+def cli_keys_used(root):
+    """Each key commands read, with where; and patterns of the keys they
+    complete at run time ("system.${words}Failed")."""
+    used, patterns = collections.defaultdict(list), set()
+    tops = [root / d for d in ("bin", "install", "system", "shell", "default", "addons", "migrations")]
+    for top in tops:
+        if not top.is_dir():
+            continue
+        for path in sorted(p for p in top.rglob("*") if p.is_file()):
+            if "i18n" in path.parts and path.suffix == ".json":
+                continue
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue
+            if "karchy-i18n" not in text:
+                continue
+            rel = path.relative_to(root).as_posix()
+            # Comments count: omasnap reads its toast's keys itself, and
+            # karchy-capture-screenshot names them in one.
+            names = ["karchy-i18n"] + [re.escape(n) for n in CLI_WRAPPER.findall(text)]
+            call = re.compile(r"(?<![\w-])(?:" + "|".join(names) + r")\s+")
+            for m in call.finditer(text):
+                i = m.end()
+                if text.startswith("--count", i):
+                    i = skip_word(text, skip_space(text, skip_word(text, i)))
+                i = skip_space(text, i)
+                key = CLI_KEY.match(text, i)
+                if key:
+                    used[key.group(2)].append(f"{rel}:{text.count(chr(10), 0, m.start()) + 1}")
+                    continue
+                word = text[i:skip_word(text, i)].strip("\"'")
+                if "$" in word and re.match(r"[a-z][a-zA-Z0-9]*\.", word):
+                    pattern = re.sub(r"\\\$\\\{[^}]*\\\}|\\\$\w+", "[A-Za-z0-9]*", re.escape(word))
+                    patterns.add(re.compile(pattern + "$"))
+    return used, patterns
+
+
+def skip_space(text, i):
+    while i < len(text) and text[i] in " \t":
+        i += 1
+    return i
+
+
+def skip_word(text, i):
+    """The index past the shell word at I ("$(grep -c . <<<"$x")" is one)."""
+    quote = None
+    while i < len(text):
+        c = text[i]
+        if text.startswith("$(", i):
+            i = end_of_call(text, i + 2)
+            continue
+        if quote:
+            if c == "\\":
+                i += 1
+            elif c == quote:
+                quote = None
+        elif c in "\"'":
+            quote = c
+        elif c in " \t\n;|)":
+            return i
+        i += 1
+    return i
+
+
+def strip_jsonc(raw):
+    out, i, quote = [], 0, False
+    while i < len(raw):
+        c = raw[i]
+        if quote:
+            out.append(c)
+            if c == "\\":
+                out.append(raw[i + 1])
+                i += 1
+            elif c == '"':
+                quote = False
+        elif c == '"':
+            quote = True
+            out.append(c)
+        elif raw.startswith("//", i):
+            while i < len(raw) and raw[i] != "\n":
+                i += 1
+            continue
+        else:
+            out.append(c)
+        i += 1
+    return re.sub(r",(\s*[}\]])", r"\1", "".join(out))
+
+
+def menu_problems(root):
+    menu_path = root / "default/karchy/karchy-menu.jsonc"
+    catalog_path = root / "default/i18n/en/menu.json"
+    if not menu_path.exists() or not catalog_path.exists():
+        return []
+    menu = json.loads(strip_jsonc(menu_path.read_text(encoding="utf-8")))
+    catalog = read_json(catalog_path)
+    problems = []
+    for mid, entry in menu.items():
+        if not isinstance(entry, dict):
+            continue
+        want = {k: entry[k] for k in ("label", "title", "description") if entry.get(k)}
+        have = catalog.get(mid, {})
+        if want and have != want and not (mid == "root" and not entry.get("label")):
+            problems.append(f"en/menu.json: {mid} is {json.dumps(have, ensure_ascii=False)}, "
+                            f"the menu has {json.dumps(want, ensure_ascii=False)}")
+    for mid in catalog:
+        if mid != "root" and mid not in menu:
+            problems.append(f"en/menu.json: {mid} names a row karchy-menu.jsonc doesn't have")
+    return problems
+
+
+def placeholders(value):
+    return sorted(PLACEHOLDER.findall(value))
+
+
+def entry_problems(where, key, value, english=None):
+    """What is wrong with one catalog entry (against ENGLISH's, for a translation)."""
+    if isinstance(value, str):
+        if not value:
+            return [f"{where}: {key} is empty"]
+        if english is not None:
+            source = english.get("other") if isinstance(english, dict) else english
+            if isinstance(source, str) and placeholders(value) != placeholders(source):
+                return [f"{where}: {key} has {placeholders(value)}, English has {placeholders(source)}"]
+        return []
+    if not isinstance(value, dict) or not value:
+        return [f"{where}: {key} is neither a string nor a plural entry"]
+    problems = []
+    unknown = set(value) - CATEGORIES
+    if unknown:
+        problems.append(f"{where}: {key} has forms that aren't CLDR's: {sorted(unknown)}")
+    if not isinstance(value.get("other"), str) or not value["other"]:
+        return problems + [f"{where}: {key} has no \"other\" form"]
+    other = set(placeholders(value["other"]))
+    for form, text in value.items():
+        if not isinstance(text, str) or not text:
+            problems.append(f"{where}: {key}.{form} is empty")
+        elif not set(placeholders(text)) <= other:
+            problems.append(f"{where}: {key}.{form} has a %N its \"other\" lacks")
+    if english is not None:
+        source = english.get("other") if isinstance(english, dict) else english
+        if isinstance(source, str) and placeholders(value["other"]) != placeholders(source):
+            problems.append(f"{where}: {key}.other has {placeholders(value['other'])}, English has {placeholders(source)}")
+    return problems
+
+
+def catalog_problems(root):
+    i18n = root / "default/i18n"
+    problems = []
+    try:
+        registry = read_json(i18n / "locales.json")
+    except (OSError, ValueError) as e:
+        return [f"locales.json: {e}"]
+    english = {}
+    for name in CATALOGS:
+        try:
+            english[name] = read_json(i18n / "en" / f"{name}.json")
+        except (OSError, ValueError) as e:
+            problems.append(f"en/{name}.json: {e}")
+            english[name] = {}
+    for key, value in english["shell"].items():
+        problems += entry_problems("en/shell.json", key, value)
+    for key, value in english["cli"].items():
+        problems += entry_problems("en/cli.json", key, value)
+    for folder in sorted(p for p in i18n.iterdir() if p.is_dir() and p.name != "en"):
+        code = folder.name
+        if code not in registry:
+            problems.append(f"{code}/: locales.json has no entry for {code}")
+        for name in CATALOGS:
+            path = folder / f"{name}.json"
+            try:
+                catalog = read_json(path)
+            except FileNotFoundError:
+                problems.append(f"{code}/{name}.json is missing (a language has all three catalogs, {{}} when empty)")
+                continue
+            except ValueError as e:
+                problems.append(f"{code}/{name}.json: {e}")
+                continue
+            if not isinstance(catalog, dict):
+                problems.append(f"{code}/{name}.json is not a JSON object")
+                continue
+            for key, value in catalog.items():
+                if key not in english[name]:
+                    problems.append(f"{code}/{name}.json: {key} isn't in English's catalog")
+                elif name == "menu":
+                    if not isinstance(value, dict):
+                        problems.append(f"{code}/menu.json: {key} isn't an object of label, title, description")
+                        continue
+                    for field, text in value.items():
+                        if field not in english[name][key]:
+                            problems.append(f"{code}/menu.json: {key}.{field} isn't in English's")
+                        elif not isinstance(text, str) or not text:
+                            problems.append(f"{code}/menu.json: {key}.{field} is empty")
+                else:
+                    problems += entry_problems(f"{code}/{name}.json", key, value, english[name][key])
+    return problems
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=str(ROOT))
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--baseline", action="store_true")
+    args = ap.parse_args()
+    root = Path(args.root).resolve()
+
+    found = scan_literals(root, read_allowed(root))
+    if args.list:
+        for kind, rel, number, literal in found:
+            print(f"{rel}:{number}: {kind}: {literal}")
+        print(f"{len(found)} literal(s)", file=sys.stderr)
+        return 0
+    if args.baseline:
+        total = write_baseline(root, found)
+        print(f"i18n-check: the baseline lists {total} literal(s)")
+        return 0
+
+    problems = []
+    baseline = read_baseline(root)
+    seen = collections.Counter((rel, literal) for _, rel, _, literal in found)
+    for kind, rel, number, literal in found:
+        if seen[(rel, literal)] > baseline.get((rel, literal), 0):
+            problems.append(f"{rel}:{number}: literal ({kind}): \"{literal}\" doesn't go through the catalog")
+    # Report each file and string once.
+    problems = list(dict.fromkeys(problems))
+    gone = sorted(k for k, n in baseline.items() if seen[k] < n)
+    if gone:
+        problems.append(f"{BASELINE_FILE}: {len(gone)} string(s) left their file or became fewer "
+                        f"(first: {gone[0][0]}: \"{gone[0][1]}\"); shrink it with tools/i18n-check --baseline")
+
+    i18n = root / "default/i18n/en"
+    shell_catalog = read_json(i18n / "shell.json") if (i18n / "shell.json").exists() else {}
+    cli_catalog = read_json(i18n / "cli.json") if (i18n / "cli.json").exists() else {}
+    (shell_used, prefixes), (cli_used, cli_patterns) = shell_keys_used(root), cli_keys_used(root)
+    for key, where in sorted(shell_used.items()):
+        if key not in shell_catalog:
+            problems.append(f"{where[0]}: key: {key} isn't in en/shell.json")
+    for key in sorted(k for k in set(shell_catalog) - set(shell_used) if not k.startswith(tuple(prefixes))):
+        problems.append(f"en/shell.json: key: {key} is read nowhere")
+    for key, where in sorted(cli_used.items()):
+        if key not in cli_catalog:
+            problems.append(f"{where[0]}: key: {key} isn't in en/cli.json")
+    for key in sorted(k for k in set(cli_catalog) - set(cli_used) if not any(p.match(k) for p in cli_patterns)):
+        problems.append(f"en/cli.json: key: {key} is read nowhere")
+    problems += [f"menu: {p}" for p in menu_problems(root)]
+    problems += [f"catalog: {p}" for p in catalog_problems(root)]
+
+    for problem in problems:
+        print(problem)
+    if problems:
+        print(f"i18n-check: {len(problems)} problem(s)")
+        return 1
+    print(f"i18n-check: ok ({sum(baseline.values())} baselined literal(s) left)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,13 @@
+# What tools/i18n-check lets through. A string, one per line exactly as
+# written, passes everywhere: names and examples that stay as they are in
+# every language. "file:<pattern>" leaves files out (a path pattern matched
+# from the right, as pathlib's). For one line, put "i18n: ignore" in a
+# comment on it.
+
+# The live installer runs from the ISO, before karchy-i18n or any language
+# exists; only install/helpers and install/provisioning go into the package.
+file:install/karchy-install
+file:install/*.sh
+
+# The form of an SSH public key, as Settings › SSH & Git's field shows it.
+ssh-ed25519 AAAA... user@host

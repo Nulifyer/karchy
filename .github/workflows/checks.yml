@@ -65,6 +65,15 @@ jobs:
       - name: The shell's look comes from its tokens (D-305)
         run: tools/style-check
 
+  i18n:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Interface text goes through the translation catalogs, and every key is in English's (D-342)
+        run: tools/i18n-check
+      - name: The check itself, on made-up trees
+        run: tests/i18n-check.sh
+
   nvidia-generation:
     runs-on: ubuntu-latest
     steps:
