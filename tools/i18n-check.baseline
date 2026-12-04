@@ -514,43 +514,6 @@
 1	shell/plugins/settings/NotificationsSection.qml	Turn on do not disturb automatically
 1	shell/plugins/settings/NotificationsSection.qml	When playing a game
 1	shell/plugins/settings/NotificationsSection.qml	When using a full-screen app
-1	shell/plugins/settings/PowerSection.qml	%) is not under the last warning (
-1	shell/plugins/settings/PowerSection.qml	%), so that warning never shows.
-1	shell/plugins/settings/PowerSection.qml	A closed laptop that stays on can overheat in a bag and drain the battery.
-1	shell/plugins/settings/PowerSection.qml	Automatic Power saver
-1	shell/plugins/settings/PowerSection.qml	Back to karchy's defaults
-1	shell/plugins/settings/PowerSection.qml	Battery
-1	shell/plugins/settings/PowerSection.qml	Charge limit
-1	shell/plugins/settings/PowerSection.qml	Closing the lid
-1	shell/plugins/settings/PowerSection.qml	Critical battery action
-1	shell/plugins/settings/PowerSection.qml	Critical battery level
-1	shell/plugins/settings/PowerSection.qml	Dim my screen
-1	shell/plugins/settings/PowerSection.qml	Dimmed screen brightness
-1	shell/plugins/settings/PowerSection.qml	Keyboard brightness
-1	shell/plugins/settings/PowerSection.qml	Lid & power button
-1	shell/plugins/settings/PowerSection.qml	Lock my screen after
-1	shell/plugins/settings/PowerSection.qml	Low battery warning
-1	shell/plugins/settings/PowerSection.qml	Make my device sleep after
-3	shell/plugins/settings/PowerSection.qml	On battery
-3	shell/plugins/settings/PowerSection.qml	Plugged in
-2	shell/plugins/settings/PowerSection.qml	Power
-1	shell/plugins/settings/PowerSection.qml	Power button
-1	shell/plugins/settings/PowerSection.qml	Power mode
-1	shell/plugins/settings/PowerSection.qml	Pressing the power button
-1	shell/plugins/settings/PowerSection.qml	Screen & sleep
-1	shell/plugins/settings/PowerSection.qml	Screen brightness
-1	shell/plugins/settings/PowerSection.qml	Second warning
-1	shell/plugins/settings/PowerSection.qml	Sleep still uses the battery: it runs down over days.
-1	shell/plugins/settings/PowerSection.qml	Start the screensaver after
-1	shell/plugins/settings/PowerSection.qml	The critical battery level (
-1	shell/plugins/settings/PowerSection.qml	Then hibernate after
-1	shell/plugins/settings/PowerSection.qml	Turn my screen off after
-1	shell/plugins/settings/PowerSection.qml	With an external display
-1	shell/plugins/settings/PowerSection.qml	Your own Hyprland binding for the power button overrides this setting.
-1	shell/plugins/settings/PowerSection.qml	that choice
-1	shell/plugins/settings/PowerSection.qml	the critical battery
-1	shell/plugins/settings/PowerSection.qml	the lid
-2	shell/plugins/settings/PowerSection.qml	these choices
 1	shell/plugins/settings/PrintersSection.qml	Add a printer
 1	shell/plugins/settings/PrintersSection.qml	Add a printer that needs a driver
 1	shell/plugins/settings/PrintersSection.qml	Add a printer…

@@ -152,38 +152,45 @@ ColumnLayout {
   // `overrides`), named in the warning about it.
   property var overrides: ({})
   function overrideFiles(area) { return (root.overrides || {})[area] || [] }
-  function overrideText(area, what, choices) {
+  // One sentence for each area, so a language words it whole: the files
+  // ("a.conf and b.conf"), or a system configuration file when none is named.
+  function overrideText(area) {
     var files = root.overrideFiles(area)
-    return (files.length === 1 ? files[0] : files.length > 1 ? files.join(" and ") : "A system configuration file")
-      + (files.length > 1 ? " control " : " controls ") + what + ", so " + choices + " may have no effect."
+    if (files.length === 0)
+      return { hibernation: Commons.I18n.t("power.overrideHibernationUnknown"), lid: Commons.I18n.t("power.overrideLidUnknown"),
+               criticalBattery: Commons.I18n.t("power.overrideCriticalUnknown") }[area]
+    var named = files.reduce(function(list, file) { return Commons.I18n.t("power.filesAnd").arg(list).arg(file) })
+    var text = { hibernation: Commons.I18n.tn("power.overrideHibernation", files.length), lid: Commons.I18n.tn("power.overrideLid", files.length),
+                 criticalBattery: Commons.I18n.tn("power.overrideCritical", files.length) }[area]
+    return text.arg(named)
   }
   function overrideDetails(area, dir) {
     return root.overrideFiles(area).length > 0
-      ? "They load after karchy's 60-karchy-settings.conf. Remove the setting there to choose here."
-      : "A file in " + dir + " that sorts after 60-karchy-settings.conf."
+      ? Commons.I18n.t("power.overrideLoadsAfter")
+      : Commons.I18n.t("power.overrideFileIn").arg(dir)
   }
 
-  function plural(n, unit) { return n + " " + unit + (n === 1 ? "" : "s") }
+  function plural(n, unit) { return Commons.I18n.tn("common." + unit + "s", n).arg(Commons.I18n.formatNumber(n)) }
 
   // "5 minutes", "2.5 minutes", "1 hour 30 minutes", "45 seconds".
   function duration(seconds) {
     seconds = Number(seconds)
-    if (seconds > 60 && seconds < 600 && seconds % 60 === 30) return (seconds / 60) + " minutes"
+    if (seconds > 60 && seconds < 600 && seconds % 60 === 30) return Commons.I18n.tn("common.minutes", seconds / 60).arg(Commons.I18n.formatNumber(seconds / 60))
     if (seconds < 60 || (seconds < 600 && seconds % 60 !== 0)) return plural(seconds, "second")
     var minutes = Math.round(seconds / 60)
     if (minutes < 60) return plural(minutes, "minute")
     var hours = Math.floor(minutes / 60)
-    return plural(hours, "hour") + (minutes % 60 ? " " + plural(minutes % 60, "minute") : "")
+    return minutes % 60 ? Commons.I18n.t("common.hoursMinutes").arg(plural(hours, "hour")).arg(plural(minutes % 60, "minute")) : plural(hours, "hour")
   }
 
-  function timeName(seconds) { return Number(seconds) === 0 ? "Never" : root.duration(seconds) }
+  function timeName(seconds) { return Number(seconds) === 0 ? Commons.I18n.t("common.never") : root.duration(seconds) }
 
   // The seconds a typed time stands for: "7" (in `unit` seconds: a minute
   // for most rows), "90 seconds", "2.5 min", "1 hour 30 minutes", "1h30m",
   // "never". NaN for anything else, which keeps the value.
   function parseTime(text, unit) {
     var typed = String(text).trim().toLowerCase()
-    if (/^(never|off)$/.test(typed)) return 0
+    if (/^(never|off)$/.test(typed) || typed === Commons.I18n.t("common.never").toLowerCase() || typed === Commons.I18n.t("common.off").toLowerCase()) return 0
     var units = { h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600, m: 60, min: 60, mins: 60, minute: 60, minutes: 60,
                   s: 1, sec: 1, secs: 1, second: 1, seconds: 1 }
     var total = 0, found = false, bad = false
@@ -206,10 +213,10 @@ ColumnLayout {
     return match ? Number(match[1]) : NaN
   }
 
-  function percentName(percent) { return percent + "%" }
+  function percentName(percent) { return Commons.I18n.t("common.percent").arg(Commons.I18n.formatNumber(percent)) }
 
   function profileName(profile) {
-    var names = { "power-saver": "Power saver", "balanced": "Balanced", "performance": "Performance" }
+    var names = { "power-saver": Commons.I18n.t("power.profilePowerSaver"), "balanced": Commons.I18n.t("power.profileBalanced"), "performance": Commons.I18n.t("power.profilePerformance") }
     return names[profile] || String(profile)
   }
 
@@ -224,10 +231,10 @@ ColumnLayout {
   readonly property string profileNote: {
     var chosen = String(root.values["profile." + root.sourceNow] || "")
     if (!root.ready || chosen === "" || root.runningProfile === "" || root.runningProfile === chosen) return ""
-    return root.profileName(root.runningProfile) + " is on now: a low battery or an app can hold another power mode for a while."
+    return Commons.I18n.t("power.profileHeld").arg(root.profileName(root.runningProfile))
   }
 
-  function brightnessName(percent) { return Number(percent) === 0 ? "Don't change" : percent + "%" }
+  function brightnessName(percent) { return Number(percent) === 0 ? Commons.I18n.t("power.dontChange") : root.percentName(percent) }
 
   function parseBrightness(text) { return root.parsePercent(text, root.brightnessName(0)) }
 
@@ -235,7 +242,7 @@ ColumnLayout {
   // level. A keyboard with a few steps gets each of them, one with a fine
   // range the quarters.
   function keyboardName(level) {
-    return level === "keep" ? "Don't change" : level === "off" ? "Off" : level + "%"
+    return level === "keep" ? Commons.I18n.t("power.dontChange") : level === "off" ? Commons.I18n.t("common.off") : root.percentName(level)
   }
 
   readonly property var keyboardChoices: {
@@ -243,7 +250,7 @@ ColumnLayout {
     var steps = root.keyboardLevels > 0 && root.keyboardLevels <= 10 ? root.keyboardLevels : 4
     for (var i = 1; i <= steps; i++) {
       var percent = Math.round(i * 100 / steps)
-      out.push({ value: String(percent), label: percent + "%" })
+      out.push({ value: String(percent), label: root.percentName(percent) })
     }
     out.push({ value: "keep", label: root.keyboardName("keep") })
     return out
@@ -264,9 +271,15 @@ ColumnLayout {
   readonly property bool dims: (root.battery && Number(root.values["dim.battery"] || 0) > 0) || Number(root.values["dim.ac"] || 0) > 0
 
   // How long before the screen turns off the built-in screen is dimmed.
-  function dimName(seconds) { return Number(seconds) === 0 ? "Never" : root.duration(seconds) + " before" }
+  function dimName(seconds) { return Number(seconds) === 0 ? Commons.I18n.t("common.never") : Commons.I18n.t("power.dimBefore").arg(root.duration(seconds)) }
 
-  function parseDim(text) { return root.parseTime(String(text).replace(/before/i, ""), 1) }
+  // The words around the time ("%1 before") are taken out, the language's and English's.
+  function parseDim(text) {
+    var words = Commons.I18n.t("power.dimBefore").replace("%1", "").trim().toLowerCase()
+    var typed = String(text).toLowerCase()
+    if (words !== "") typed = typed.split(words).join("")
+    return root.parseTime(typed.replace(/before/i, ""), 1)
+  }
 
   // Whether the screen ever turns off by itself on a power source: at the
   // screen-off time, or the lock's where that comes first, or when the
@@ -296,11 +309,10 @@ ColumnLayout {
     var notes = []
     var first = root.firstOf(off, 0, sleep)
     if (saver > 0 && first > 0 && saver >= first) {
-      notes.push("the screensaver never starts: "
-        + (first === sleep ? "the computer is asleep" : "the screen is off") + " by then")
+      notes.push(first === sleep ? Commons.I18n.t("power.noteSaverAsleep") : Commons.I18n.t("power.noteSaverScreenOff"))
     }
     if (!(saver > 0) && lock > 0 && off > lock && !(sleep > 0 && lock >= sleep))
-      notes.push("the screen turns off when it locks, after " + duration(lock))
+      notes.push(Commons.I18n.t("power.noteOffWhenLocked").arg(duration(lock)))
     return notes
   }
 
@@ -318,11 +330,11 @@ ColumnLayout {
   readonly property string idleNote: {
     if (!root.ready) return ""
     var lines = []
-    var sources = root.battery ? [["battery", "On battery, "], ["ac", "Plugged in, "]] : [["ac", ""]]
+    var sources = root.battery ? [["battery", Commons.I18n.t("power.noteOnBattery")], ["ac", Commons.I18n.t("power.notePluggedIn")]] : [["ac", ""]]
     for (var i = 0; i < sources.length; i++) {
       var notes = root.idleNotes(sources[i][0])
       for (var j = 0; j < notes.length; j++)
-        lines.push(sources[i][1] === "" ? root.capitalized(notes[j]) + "." : sources[i][1] + notes[j] + ".")
+        lines.push(sources[i][1] === "" ? Commons.I18n.t("power.noteAlone").arg(root.capitalized(notes[j])) : sources[i][1].arg(notes[j]))
     }
     return lines.join("\n")
   }
@@ -330,31 +342,31 @@ ColumnLayout {
   function capitalized(text) { return text.charAt(0).toUpperCase() + text.slice(1) }
 
   readonly property var lidChoices: {
-    var out = [{ value: "sleep", label: "Sleep" }, { value: "ignore", label: "Lock and stay on" }]
+    var out = [{ value: "sleep", label: Commons.I18n.t("power.sleep") }, { value: "ignore", label: Commons.I18n.t("power.lockStayOn") }]
     if (root.hibernation) out.push({ value: "hibernate", label: "Hibernate" })
     out.push({ value: "poweroff", label: "Shut down" })
     return out
   }
 
   readonly property var dockedChoices: {
-    var out = [{ value: "ignore", label: "Keep running on that display" }, { value: "sleep", label: "Sleep" }]
+    var out = [{ value: "ignore", label: Commons.I18n.t("power.keepRunning") }, { value: "sleep", label: Commons.I18n.t("power.sleep") }]
     if (root.hibernation) out.push({ value: "hibernate", label: "Hibernate" })
     out.push({ value: "poweroff", label: "Shut down" })
     return out
   }
 
   readonly property var powerKeyChoices: {
-    var out = [{ value: "menu", label: "Open the power menu" }, { value: "sleep", label: "Sleep" }]
+    var out = [{ value: "menu", label: Commons.I18n.t("power.openPowerMenu") }, { value: "sleep", label: Commons.I18n.t("power.sleep") }]
     if (root.hibernation) out.push({ value: "hibernate", label: "Hibernate" })
     out.push({ value: "shutdown", label: "Shut down" })
-    out.push({ value: "nothing", label: "Do nothing" })
+    out.push({ value: "nothing", label: Commons.I18n.t("power.doNothing") })
     return out
   }
 
   // logind's own names for the actions the page doesn't offer.
   function actionName(action) {
-    var names = { lock: "Lock", reboot: "Restart", halt: "Halt", kexec: "Restart (kexec)", hibernate: "Hibernate",
-                  custom: "Set in your Hyprland config" }
+    var names = { lock: Commons.I18n.t("power.lock"), reboot: Commons.I18n.t("power.restart"), halt: Commons.I18n.t("power.halt"), kexec: Commons.I18n.t("power.restartKexec"),
+                  hibernate: Commons.I18n.t("power.hibernate"), custom: Commons.I18n.t("power.setInHyprland") }
     return names[action] || String(action)
   }
 
@@ -381,8 +393,8 @@ ColumnLayout {
 
   // UPower's own names for what the page doesn't offer (set in a file).
   function criticalName(action) {
-    var names = { hibernate: "Hibernate", poweroff: "Shut down", hybridsleep: "Sleep, saved to disk too",
-                  suspend: "Sleep", sleep: "Sleep", ignore: "Nothing" }
+    var names = { hibernate: Commons.I18n.t("power.hibernate"), poweroff: Commons.I18n.t("power.shutDown"), hybridsleep: Commons.I18n.t("power.hybridSleep"),
+                  suspend: Commons.I18n.t("power.sleep"), sleep: Commons.I18n.t("power.sleep"), ignore: Commons.I18n.t("power.nothing") }
     return names[action] || String(action)
   }
 
@@ -391,12 +403,12 @@ ColumnLayout {
   readonly property string criticalNote: {
     var action = String(root.values["criticalBattery.action"] || "")
     if (root.criticalLevel <= 0 || action === "" || action === "hibernate" || action === "hybridsleep") return ""
-    return action === "poweroff" ? "Unsaved work is lost when it shuts down."
-      : "Unsaved work is lost when the battery runs out."
+    return action === "poweroff" ? Commons.I18n.t("power.lostOnShutdown")
+      : Commons.I18n.t("power.lostOnEmpty")
   }
 
   function hibernateName(minutes) {
-    return Number(minutes) < 0 ? "When the battery runs low" : root.timeName(Number(minutes) * 60)
+    return Number(minutes) < 0 ? Commons.I18n.t("power.whenLow") : root.timeName(Number(minutes) * 60)
   }
 
   // In minutes, as the setting is.
@@ -409,7 +421,7 @@ ColumnLayout {
   // all: the time then counts from when the charger is pulled.
   readonly property var hibernateAcChoices: [
     { value: "same", label: root.hibernateName(root.values.hibernateAfter) },
-    { value: "never", label: Number(root.values.hibernateAfter) === 0 ? "Never" : "Not while plugged in" }
+    { value: "never", label: Number(root.values.hibernateAfter) === 0 ? Commons.I18n.t("common.never") : Commons.I18n.t("power.notPluggedIn") }
   ]
 
   Component.onCompleted: refresh()
@@ -499,8 +511,8 @@ ColumnLayout {
   component TableWarning: InlineMessage { Layout.columnSpan: table.columns; Layout.fillWidth: true; kind: "warning" }
 
   PageHeader {
-    title: "Power"
-    explanation: "Power mode is the same setting as in the bar's battery panel. " + (root.battery && root.keyboard ? "Screen and keyboard brightness are" : "Screen brightness is") + " set once, when you plug in or unplug; the brightness keys work as usual afterwards. Hibernation counts from when the computer goes to sleep. What you set by hand in shell.json wins over the brightness, the times and the battery warnings here. Lid, hibernation, critical battery and the charge limit are system settings, changed without a password at this computer. A battery kept under full while plugged in lasts longer."
+    title: Commons.I18n.t("power.title")
+    explanation: root.battery && root.keyboard ? Commons.I18n.t("power.explanationKeyboard") : Commons.I18n.t("power.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }
 
@@ -517,10 +529,10 @@ ColumnLayout {
     visible: root.battery && batteryNow.present
     Layout.fillWidth: true
     spacing: Style.spacing.sm
-    readonly property string percent: Commons.I18n.formatNumber(Math.round(batteryNow.fraction * 100)) + "%"
+    readonly property string percent: root.percentName(Math.round(batteryNow.fraction * 100))
 
     Accessible.role: Accessible.StaticText
-    Accessible.name: "Battery " + percent + (batteryNow.statusText !== "" ? ", " + batteryNow.statusText : "")
+    Accessible.name: batteryNow.statusText !== "" ? Commons.I18n.t("power.batteryNowStatus").arg(percent).arg(batteryNow.statusText) : Commons.I18n.t("power.batteryNow").arg(percent)
 
     RowLayout {
       Layout.fillWidth: true
@@ -583,24 +595,24 @@ ColumnLayout {
     // "Power", as Windows 11 heads the group of Power & battery that holds
     // the power mode (D-248).
     GroupRule { visible: table.modeGroup; Layout.topMargin: Style.spacing.lg }
-    GroupName { visible: table.modeGroup; text: "Power" }
-    SourceHeading { visible: table.modeGroup && root.battery; text: "On battery" }
-    SourceHeading { visible: table.modeGroup && root.battery; text: "Plugged in" }
+    GroupName { visible: table.modeGroup; text: Commons.I18n.t("power.title") }
+    SourceHeading { visible: table.modeGroup && root.battery; text: Commons.I18n.t("power.onBattery") }
+    SourceHeading { visible: table.modeGroup && root.battery; text: Commons.I18n.t("power.pluggedIn") }
     NoHeading { visible: table.modeGroup && !root.battery && root.wide }
 
-    RowLabel { visible: root.profiles.length > 0; text: "Power mode" }
+    RowLabel { visible: root.profiles.length > 0; text: Commons.I18n.t("power.powerProfile") }
     PowerChoice { visible: root.profiles.length > 0 && root.battery; page: root; setting: "profile.battery"; choices: root.profileChoices; nameFor: root.profileName }
     PowerChoice { visible: root.profiles.length > 0; page: root; setting: "profile.ac"; choices: root.profileChoices; nameFor: root.profileName }
 
     // Set once, when the charger goes in or out; the brightness keys work as
     // before afterwards.
-    RowLabel { visible: root.battery && root.backlight; text: "Screen brightness" }
+    RowLabel { visible: root.battery && root.backlight; text: Commons.I18n.t("power.screenBrightness") }
     PowerAmount { visible: root.battery && root.backlight; page: root; setting: "brightness.battery"; to: 100; stepSize: 5; format: root.brightnessName; parse: root.parseBrightness }
     PowerAmount { visible: root.battery && root.backlight; page: root; setting: "brightness.ac"; to: 100; stepSize: 5; format: root.brightnessName; parse: root.parseBrightness }
 
     // The same, for the keyboard's backlight where there is one; "Off" is a
     // level here, so leaving it alone is "Don't change", as for the screen.
-    RowLabel { visible: root.battery && root.keyboard; text: "Keyboard brightness" }
+    RowLabel { visible: root.battery && root.keyboard; text: Commons.I18n.t("power.keyboardBrightness") }
     PowerChoice { visible: root.battery && root.keyboard; page: root; setting: "keyboard.battery"; choices: root.keyboardChoices; nameFor: root.keyboardName }
     PowerChoice { visible: root.battery && root.keyboard; page: root; setting: "keyboard.ac"; choices: root.keyboardChoices; nameFor: root.keyboardName }
 
@@ -613,23 +625,23 @@ ColumnLayout {
 
     // ---------- Screen & sleep: screensaver, screen, lock, sleep, hibernation ----------
     GroupRule { Layout.topMargin: table.modeGroup ? Style.spacing.xxl + Style.spacing.lg - table.rowSpacing : Style.spacing.lg }
-    GroupName { text: "Screen & sleep" }
-    SourceHeading { text: "On battery" }
-    SourceHeading { text: "Plugged in" }
+    GroupName { text: Commons.I18n.t("power.screenAndSleep") }
+    SourceHeading { text: Commons.I18n.t("power.onBattery") }
+    SourceHeading { text: Commons.I18n.t("power.pluggedIn") }
     NoHeading {}
 
     // First in the list as it is first in time. Where it isn't chosen it
     // follows the rows under it: Never where all three of them are.
-    RowLabel { text: "Start the screensaver after" }
+    RowLabel { text: Commons.I18n.t("power.screensaverAfter") }
     PowerAmount { visible: root.battery; page: root; setting: "screensaver.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
     PowerAmount { page: root; setting: "screensaver.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
-    RowLabel { text: "Turn my screen off after" }
+    RowLabel { text: Commons.I18n.t("power.screenOffAfter") }
     PowerAmount { visible: root.battery; page: root; setting: "screenOff.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
     PowerAmount { page: root; setting: "screenOff.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
     // The built-in screen only, and only where it ever turns off by itself.
-    RowLabel { visible: root.backlight; text: "Dim my screen" }
+    RowLabel { visible: root.backlight; text: Commons.I18n.t("power.dimScreen") }
     PowerAmount {
       visible: root.backlight && root.battery
       enabled: current !== "" && root.screenTurnsOff("battery")
@@ -644,7 +656,7 @@ ColumnLayout {
     // A degree, so a slider with its value (D-218), over the levels worth
     // telling apart; one level for both power sources. Windows' power plans
     // call it "Dimmed display brightness". Not shown while nothing dims.
-    RowLabel { visible: root.backlight && root.dims; text: "Dimmed screen brightness" }
+    RowLabel { visible: root.backlight && root.dims; text: Commons.I18n.t("power.dimmedBrightness") }
     PageSlider {
       visible: root.backlight && root.dims
       Layout.columnSpan: table.bothSources
@@ -652,7 +664,7 @@ ColumnLayout {
       readonly property int percent: dimSlider.dragging
         ? root.dimLevelStops[Math.round(dimSlider.liveValue)] : root.dimLevel
 
-      accessibleName: "Dimmed screen brightness, " + dimSlider.percent + "%"
+      accessibleName: Commons.I18n.t("power.dimmedBrightnessNow").arg(root.percentName(dimSlider.percent))
       minimum: 0
       maximum: root.dimLevelStops.length - 1
       step: 1
@@ -663,11 +675,11 @@ ColumnLayout {
       valueText: dimSlider.percent + "%"
     }
 
-    RowLabel { text: "Lock my screen after" }
+    RowLabel { text: Commons.I18n.t("power.lockAfter") }
     PowerAmount { visible: root.battery; page: root; setting: "lock.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
     PowerAmount { page: root; setting: "lock.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
-    RowLabel { text: "Make my device sleep after" }
+    RowLabel { text: Commons.I18n.t("power.sleepAfter") }
     PowerAmount { visible: root.battery; page: root; setting: "sleep.battery"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
     PowerAmount { page: root; setting: "sleep.ac"; to: 86400; stepSize: 60; least: 10; format: root.timeName; parse: root.parseIdle }
 
@@ -675,7 +687,7 @@ ColumnLayout {
     // desktop has the one time; a laptop also says whether it counts while
     // plugged in. "Then": the time counts from when sleep begins, where
     // Windows' "hibernate after" counts from when the device was last used.
-    RowLabel { visible: root.hibernation; text: "Then hibernate after" }
+    RowLabel { visible: root.hibernation; text: Commons.I18n.t("power.hibernateAfter") }
     PowerAmount { visible: root.hibernation; page: root; setting: "hibernateAfter"; to: 1440; stepSize: 15; least: 5; format: root.hibernateName; parse: root.parseHibernate }
     PowerChoice {
       visible: root.hibernation && root.battery
@@ -695,29 +707,29 @@ ColumnLayout {
 
     TableWarning {
       visible: root.hibernation && root.ready && (root.isForeign("hibernateAfter") || root.isForeign("hibernate.ac"))
-      text: root.overrideText("hibernation", "hibernation", "that choice")
+      text: root.overrideText("hibernation")
       details: root.overrideDetails("hibernation", "/etc/systemd/sleep.conf.d")
     }
 
     // What "Never" costs a laptop.
     TableOutcome {
       visible: root.hibernation && root.battery && root.ready && !root.isForeign("hibernateAfter") && Number(root.values.hibernateAfter) === 0
-      text: "Sleep still uses the battery: it runs down over days."
+      text: Commons.I18n.t("power.sleepDrains")
     }
 
     // ---------- Lid and power button ----------
     GroupRule {}
-    GroupName { text: root.lid ? "Lid & power button" : "Power button" }
-    SourceHeading { visible: root.lid && root.battery; text: "On battery" }
-    SourceHeading { visible: root.lid && root.battery; text: "Plugged in" }
+    GroupName { text: root.lid ? Commons.I18n.t("power.lidAndButton") : Commons.I18n.t("power.powerButton") }
+    SourceHeading { visible: root.lid && root.battery; text: Commons.I18n.t("power.onBattery") }
+    SourceHeading { visible: root.lid && root.battery; text: Commons.I18n.t("power.pluggedIn") }
     // No lid: nothing here differs by power source.
     Item { visible: root.wide && !(root.lid && root.battery); Layout.columnSpan: table.bothSources; implicitWidth: 1; implicitHeight: 1 }
 
-    RowLabel { visible: root.lid; text: "Closing the lid" }
+    RowLabel { visible: root.lid; text: Commons.I18n.t("power.closingLid") }
     PowerChoice { visible: root.lid && root.battery; page: root; setting: "lid.battery"; choices: root.lidChoices; nameFor: root.actionName }
     PowerChoice { visible: root.lid; page: root; setting: "lid.ac"; choices: root.lidChoices; nameFor: root.actionName }
 
-    RowLabel { visible: root.lid; text: "With an external display" }
+    RowLabel { visible: root.lid; text: Commons.I18n.t("power.externalDisplay") }
     PowerChoice {
       visible: root.lid
       Layout.columnSpan: table.bothSources
@@ -727,7 +739,7 @@ ColumnLayout {
       nameFor: root.actionName
     }
 
-    RowLabel { text: "Pressing the power button" }
+    RowLabel { text: Commons.I18n.t("power.pressingButton") }
     PowerChoice {
       Layout.columnSpan: table.bothSources
       page: root
@@ -740,27 +752,27 @@ ColumnLayout {
 
     TableWarning {
       visible: root.error === "" && root.isForeign("powerKey") && root.values.powerKey === "custom"
-      text: "Your own Hyprland binding for the power button overrides this setting."
-      details: "A binding for XF86PowerOff in ~/.config/hypr."
+      text: Commons.I18n.t("power.ownBinding")
+      details: Commons.I18n.t("power.ownBindingDetails")
     }
 
     // Stays while the choice does: a consequence, not an explanation.
     TableWarning {
       visible: root.lid && (root.values["lid.battery"] === "ignore" || root.values["lid.ac"] === "ignore")
-      text: "A closed laptop that stays on can overheat in a bag and drain the battery."
+      text: Commons.I18n.t("power.lidOverheat")
     }
 
     // Why a choice may do nothing; which file, for whoever goes looking.
     TableWarning {
       visible: root.lid && (root.isForeign("lid.battery") || root.isForeign("lid.ac") || root.isForeign("lid.docked"))
-      text: root.overrideText("lid", "the lid", "these choices")
+      text: root.overrideText("lid")
       details: root.overrideDetails("lid", "/etc/systemd/logind.conf.d")
     }
   }
 
   Section {
     visible: root.battery
-    title: "Battery"
+    title: Commons.I18n.t("power.battery")
     contentSpacing: Style.spacing.xxl
 
     GridLayout {
@@ -773,7 +785,7 @@ ColumnLayout {
       // Where a battery that can stops charging, a level of the computer's
       // (D-285): vendors' "battery health" setting, KDE's "Stop charging at".
       // 100% is a full charge.
-      SettingsLabel { visible: root.chargeLimit; text: "Charge limit" }
+      SettingsLabel { visible: root.chargeLimit; text: Commons.I18n.t("power.chargeLimit") }
       PowerAmount {
         visible: root.chargeLimit
         page: root
@@ -786,7 +798,7 @@ ColumnLayout {
         parse: function(text) { return root.parsePercent(text, "") }
       }
 
-      SettingsLabel { text: "Low battery warning" }
+      SettingsLabel { text: Commons.I18n.t("power.lowWarning") }
       // Each warning between its neighbours: the first over the second, both
       // over the critical battery level.
       PowerAmount {
@@ -795,24 +807,24 @@ ColumnLayout {
         from: Math.max(5, root.warnAgain + 1, root.criticalLevel + 1)
         to: 50
         least: from
-        format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+        format: function(level) { return Number(level) === 0 ? Commons.I18n.t("common.off") : root.percentName(level) }
         parse: function(text) { return root.parsePercent(text, "") }
       }
 
-      SettingsLabel { text: "Second warning" }
+      SettingsLabel { text: Commons.I18n.t("power.secondWarning") }
       PowerAmount {
         page: root
         setting: "battery.critical"
         from: Math.max(3, root.criticalLevel + 1)
         to: Number(root.values["battery.low"] || 0) > 0 ? Math.min(30, Number(root.values["battery.low"]) - 1) : 30
         least: from
-        format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+        format: function(level) { return Number(level) === 0 ? Commons.I18n.t("common.off") : root.percentName(level) }
         parse: function(text) { return root.parsePercent(text, "") }
       }
 
       // UPower's last resort for a laptop nobody plugs in: always under the
       // last warning, so the warnings come first.
-      SettingsLabel { text: "Critical battery level" }
+      SettingsLabel { text: Commons.I18n.t("power.criticalLevel") }
       PowerAmount {
         page: root
         setting: "criticalBattery.level"
@@ -823,7 +835,7 @@ ColumnLayout {
         parse: function(text) { return root.parsePercent(text, "") }
       }
 
-      SettingsLabel { text: "Critical battery action" }
+      SettingsLabel { text: Commons.I18n.t("power.criticalAction") }
       PowerChoice { page: root; setting: "criticalBattery.action"; choices: root.criticalChoices; nameFor: root.criticalName }
 
       // Power saver from the first warning until the charger goes in, or until
@@ -832,8 +844,8 @@ ColumnLayout {
       SettingRow {
         visible: root.profiles.indexOf("power-saver") !== -1
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Automatic Power saver"
-        info: "Power saver turns on at the low battery warning, until the charger goes in or you pick another power mode."
+        label: Commons.I18n.t("power.autoSaver")
+        info: Commons.I18n.t("power.autoSaverInfo")
         enabled: root.values["battery.saver"] !== undefined
         checked: root.values["battery.saver"] === "on"
         busy: setProc.running && setProc.command.length > 2 && setProc.command[2] === "battery.saver"
@@ -847,16 +859,16 @@ ColumnLayout {
     InlineMessage {
       visible: root.battery && root.ready && root.lastWarning > 0 && root.criticalLevel >= root.lastWarning
       kind: "warning"
-      text: "The critical battery level (" + root.criticalLevel + "%) is not under the last warning (" + root.lastWarning + "%), so that warning never shows."
+      text: Commons.I18n.t("power.criticalOverWarning").arg(root.percentName(root.criticalLevel)).arg(root.percentName(root.lastWarning))
     }
 
     InlineMessage {
       visible: root.battery && root.ready && (root.isForeign("criticalBattery.level") || root.isForeign("criticalBattery.action"))
       kind: "warning"
-      text: root.overrideText("criticalBattery", "the critical battery", "these choices")
+      text: root.overrideText("criticalBattery")
       details: root.overrideFiles("criticalBattery").length > 0
         ? root.overrideDetails("criticalBattery", "")
-        : "A file in /etc/UPower/UPower.conf.d that sorts after 60-karchy-settings.conf, or UPower hasn't started again since the change."
+        : Commons.I18n.t("power.overrideUpower")
     }
 
     Note {
@@ -869,10 +881,10 @@ ColumnLayout {
     focusable: true
     visible: Object.keys(root.saved).length > 0
     Layout.topMargin: Style.spacing.lg
-    text: "Back to karchy's defaults"
+    text: Commons.I18n.t("power.reset")
     bordered: true
     // Drops every power choice saved here, so it asks first.
-    onClicked: if (root.settings) root.settings.ask("Go back to karchy's defaults? Every choice made on this page is forgotten.",
-      "Back to defaults", function() { root.run(["reset"]) })
+    onClicked: if (root.settings) root.settings.ask(Commons.I18n.t("power.resetAsk"),
+      Commons.I18n.t("power.resetConfirm"), function() { root.run(["reset"]) })
   }
 }
