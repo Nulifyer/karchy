@@ -67,6 +67,41 @@ assert.deepStrictEqual(St.parseRules('{"apps":{"app:signal":{"mode":"silent"},"a
   { "app:karchy-storage": "priority", "app:signal": "silent", "app:discord": "priority" })
 assert.deepStrictEqual(St.parseRules('{"apps":{"app:karchy-storage":{"mode":"allow","name":"Storage"}}}'), {})
 assert.deepStrictEqual(St.parseRules('{"apps":{"app:karchy-storage":{"mode":"off"}}}'), { "app:karchy-storage": "off" })
+// Per site: a browser's notification is the site's (Markup.regroup, from the
+// origin link the browser opens its body with), so a web app such as Discord
+// in Brave Origin can be set to Priority by itself, and the browser's other
+// sites and its own notifications keep theirs.
+const securitySrc = fs.readFileSync(root + "/shell/plugins/notifications/Security.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
+const Sec = new Function(securitySrc + "\nreturn { canonicalHostname: canonicalHostname, hostOf: hostOf, bounded: bounded, safeHttpUrl: safeHttpUrl, MAX_BODY: MAX_BODY }")()
+const markupSrc = fs.readFileSync(root + "/shell/plugins/notifications/Markup.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
+const Mk = new Function("Security", markupSrc + "\nreturn { identify: identify, regroup: regroup }")(Sec)
+const browser = (body, urgency) => {
+  const row = Object.assign({ app: "Brave Origin", summary: "Ana", urgency: urgency === undefined ? NORMAL : urgency }, Mk.identify({ app: "Brave Origin", body, summary: "Ana" }))
+  row.groupKey = Mk.regroup(row)
+  return row
+}
+const siteRules = St.parseRules('{"apps":{"web:discord.com":{"mode":"priority","name":"discord.com"},"web:mail.example.com":{"mode":"silent","name":"mail.example.com"}}}')
+const discord = browser('<a href="https://discord.com/">discord.com</a>\n\nare you on tonight?')
+assert.strictEqual(discord.groupKey, "web:discord.com")
+assert.strictEqual(discord.body, "are you on tonight?")
+assert.strictEqual(D.verdict(discord, true, siteRules[discord.groupKey]), "")
+assert.strictEqual(D.verdict(browser('<a href="https://discord.com/">discord.com</a>ping', CRITICAL), true, siteRules["web:discord.com"]), "")
+// Another site in the same browser is still held by Do not disturb, and keeps its own Silent.
+const mail = browser('<a href="https://mail.example.com/">mail.example.com</a>New mail')
+assert.strictEqual(mail.groupKey, "web:mail.example.com")
+assert.strictEqual(D.verdict(mail, true, siteRules[mail.groupKey]), "silenced")
+assert.strictEqual(D.verdict(mail, false, siteRules[mail.groupKey]), "muted")
+// Without the origin link it is the browser's own, under its app entry: not the site's Priority.
+const bare = browser("are you on tonight?")
+assert.strictEqual(bare.groupKey, "app:brave-origin")
+assert.strictEqual(D.verdict(bare, true, siteRules[bare.groupKey]), "silenced")
+// A link in the text that isn't an origin label doesn't make it the site's.
+const linked = browser('<a href="https://discord.com/channels/1">see this</a> now')
+assert.strictEqual(linked.groupKey, "app:brave-origin")
+assert.strictEqual(D.verdict(linked, true, siteRules[linked.groupKey]), "silenced")
+// The browser's own entry set to Priority covers only what isn't a site's.
+assert.strictEqual(D.verdict(bare, true, "priority"), "")
+assert.strictEqual(D.verdict(mail, true, St.parseRules('{"apps":{"app:brave-origin":{"mode":"priority"}}}')[mail.groupKey]), "silenced")
 const storage = St.parseRules("")["app:karchy-storage"]
 assert.strictEqual(D.verdict(n("karchy-storage", NORMAL), true, storage), "")
 assert.strictEqual(D.verdict(n("karchy-storage", NORMAL), true, "allow"), "silenced")
