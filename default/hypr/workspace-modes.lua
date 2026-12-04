@@ -206,9 +206,14 @@ local function place_again(window, area)
     return false
   end
 
-  local w, h = math.min(box.w, area.w), math.min(box.h, area.h)
-  local x = clamp((window.monitor.x or 0) + box.x, area.x, area.x + area.w - w)
-  local y = clamp((window.monitor.y or 0) + box.y, area.y, area.y + area.h - h)
+  -- Inside its border, and with room for its titlebar under the bar.
+  local border = tonumber(hl.get_config("general.border_size")) or 0
+  local titlebar = M.titlebar_height(window)
+  local left, top = area.x + border, area.y + titlebar + border
+  local w = math.min(box.w, area.w - 2 * border)
+  local h = math.min(box.h, area.h - titlebar - 2 * border)
+  local x = clamp((window.monitor.x or 0) + box.x, left, area.x + area.w - border - w)
+  local y = clamp((window.monitor.y or 0) + box.y, top, area.y + area.h - border - h)
 
   -- Hyprland resizes a floating window around its middle, so the place is
   -- set after the size.

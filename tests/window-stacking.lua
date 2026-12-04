@@ -769,7 +769,7 @@ workspace_modes.place(roamer)
 eq(box(roamer), "1400,90 640x480", "on another monitor it keeps its place from that monitor's corner")
 roamer.monitor = { name = "SMALL", x = 0, y = 0, width = 600, height = 400, scale = 1, transform = 0, reserved = { top = 31 } }
 workspace_modes.place(roamer)
-eq(box(roamer), "0,31 600x369", "and a monitor too small for it fits it into the room there is")
+eq(box(roamer), "2,63 596x335", "and a monitor too small for it fits it into the room there is, its titlebar and border under the bar")
 
 local fresh = app("fresh", { floating = false, at = { x = 10, y = 41 }, size = { x = 1260, y = 749 } })
 workspace_modes.place(fresh)
