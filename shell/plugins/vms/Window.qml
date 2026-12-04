@@ -62,7 +62,8 @@ Item {
   readonly property bool actionRunning: busy !== "" || isoTarget !== ""
   // The sidebar's name filter (Ctrl+F).
   property string filter: ""
-  // What to do with the next ISO the file chooser returns: "create", "set" or "boot".
+  // What to do with the next path the file chooser returns: "create", "set" or
+  // "boot" for an ISO, "share" for the shared folder.
   property string isoTarget: ""
   property string createIso: ""
 
@@ -254,8 +255,17 @@ Item {
     chooserProc.running = true
   }
 
+  // The folder a Linux guest sees as 9p tag "share", by the same chooser.
+  function chooseShare() {
+    if (chooserProc.running) return
+    root.isoTarget = "share"
+    chooserProc.command = ["karchy-file-choose", "--folders", "--title", "Choose a folder to share", "--folder", root.home]
+    chooserProc.running = true
+  }
+
   function isoChosen(path) {
-    if (root.isoTarget === "create") root.createIso = path
+    if (root.isoTarget === "share") root.setKey("share", path)
+    else if (root.isoTarget === "create") root.createIso = path
     else if (root.isoTarget === "set") root.setKey("iso", path)
     else if (root.isoTarget === "boot" && root.current) root.run(["start", root.selected, "--iso", path], "Starting " + root.selected)
     root.isoTarget = ""
@@ -935,11 +945,30 @@ Item {
             onClear: root.setKey("iso", "")
           }
 
+          // Linux guests mount it over 9p; Windows has no driver for that.
+          FormLabel { text: "Shared folder"; visible: detail.vm.os === "linux" }
+          IsoPicker {
+            visible: detail.vm.os === "linux"
+            path: detail.vm.share || ""
+            clearText: "Stop sharing"
+            clearTip: ""
+            onBrowse: root.chooseShare()
+            onClear: root.setKey("share", "none")
+          }
+
           FormLabel { text: "Graphics" }
           ButtonGroup {
             options: [{ value: "virtio", label: "Virtio" }, { value: "qxl", label: "QXL" }, { value: "std", label: "Standard VGA" }]
             value: detail.vm.display
             onChanged: function(value) { root.setKey("display", value) }
+          }
+
+          FormLabel { text: "Screens"; visible: detail.vm.display === "virtio" }
+          ButtonGroup {
+            visible: detail.vm.display === "virtio"
+            options: [{ value: "1", label: "1" }, { value: "2", label: "2" }]
+            value: String(detail.vm.screens || 1)
+            onChanged: function(value) { root.setKey("screens", value) }
           }
 
           FormLabel { text: "Disk bus" }
@@ -992,6 +1021,15 @@ Item {
             info: "Firmware that can enforce Secure Boot; it starts with no keys enrolled."
             checked: detail.vm.secureboot === "yes"
             onToggled: root.setKey("secureboot", checked ? "no" : "yes")
+          }
+          SettingRow {
+            // This page's label column (FormLabel).
+            labelWidth: Style.size(140)
+            visible: detail.vm.os === "linux" && (detail.vm.share || "") !== ""
+            label: "Read-only share"
+            info: "The guest can read the shared folder but not change it. In the guest: mount -t 9p -o trans=virtio share /mnt"
+            checked: detail.vm.share_readonly === "yes"
+            onToggled: root.setKey("share_readonly", checked ? "no" : "yes")
           }
           SettingRow {
             // This page's label column (FormLabel).
@@ -1253,6 +1291,8 @@ Item {
   component IsoPicker: RowLayout {
     id: picker
     property string path: ""
+    property string clearText: "Clear"
+    property string clearTip: "Don't start from an ISO"
     signal browse()
     signal clear()
     Layout.fillWidth: true
@@ -1271,8 +1311,8 @@ Item {
     Button {
       visible: picker.path !== ""
       focusable: true
-      text: "Clear"
-      tooltipText: "Don't start from an ISO"
+      text: picker.clearText
+      tooltipText: picker.clearTip
       bordered: true
       onClicked: picker.clear()
     }

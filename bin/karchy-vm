@@ -1,24 +1,34 @@
 #!/bin/bash
 
 # karchy:summary=Create and run QEMU/KVM virtual machines (D-63)
-# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> | choose-iso [title] [folder] | manage [name]
+# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> [--screen 1|2] | choose-iso [title] [folder] | manage [name]
 # karchy:examples=karchy vm create alpine --iso ~/Downloads/alpine.iso | karchy vm start alpine | karchy vm open alpine | karchy vm stop alpine
 
 # A VM is a folder in ~/VMs/<name>/: vm.conf (key=value), disk.qcow2, the UEFI
 # variables (vars.fd) and the TPM state (tpm/). It runs QEMU/KVM as the user,
 # headless, inside a transient systemd user unit karchy-vm-<name>.service, so
 # it keeps running when the shell restarts and its output goes to the journal.
-# SPICE and QMP listen on unix sockets in $XDG_RUNTIME_DIR/karchy-vm/<name>/;
+# SPICE, QMP and the guest agent listen on unix sockets in
+# $XDG_RUNTIME_DIR/karchy-vm/<name>/ (`status --json` names it as "run");
 # `open` shows the display with spicy. No libvirt.
+#
+# KARCHY_VM_ROOT puts the VMs in another folder (karchy's tools/vm keeps its
+# test VMs in ~/.local/state/karchy-vm). Their units and sockets then carry
+# the folder's own prefix, so a VM there never mixes with one of the same
+# name in ~/VMs, and the VMs panel and window, which read ~/VMs, don't list
+# them.
 
 set -euo pipefail
 
 VM_ROOT=${KARCHY_VM_ROOT:-$HOME/VMs}
 RUN_ROOT=${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy-vm
+# Units and sockets of VMs outside ~/VMs: "<8 hex digits of the folder>-<name>".
+INSTANCE=""
+[[ $VM_ROOT == "$HOME/VMs" ]] || INSTANCE="$(printf '%s' "$VM_ROOT" | sha256sum | cut -c1-8)-"
 OVMF_DIR=/usr/share/edk2/x64
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 NAME_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'
-CONF_KEYS=(os ram cpus disk_bus nic net uefi secureboot tpm iso display gl audio)
+CONF_KEYS=(os ram cpus disk_bus nic net uefi secureboot tpm iso display gl audio screens share share_readonly)
 
 die() {
   echo "karchy-vm: $*" >&2
@@ -38,8 +48,8 @@ need() {
 }
 
 vm_dir() { echo "$VM_ROOT/$1"; }
-run_dir() { echo "$RUN_ROOT/$1"; }
-unit() { echo "karchy-vm-$1.service"; }
+run_dir() { echo "$RUN_ROOT/$INSTANCE$1"; }
+unit() { echo "karchy-vm-$INSTANCE$1.service"; }
 
 check_name() {
   [[ $1 =~ $NAME_RE ]] || die "'$1' is not a valid name: use letters, digits, '.', '_' and '-' (up to 40)"
@@ -146,11 +156,13 @@ vm_json() {
     --arg disk_bus "${CONF[disk_bus]}" --arg nic "${CONF[nic]}" --arg net "${CONF[net]}" \
     --arg uefi "${CONF[uefi]}" --arg secureboot "${CONF[secureboot]}" --arg tpm "${CONF[tpm]}" \
     --arg iso "${CONF[iso]}" --arg display "${CONF[display]}" --arg gl "${CONF[gl]}" --arg audio "${CONF[audio]}" \
-    --arg path "$dir" \
+    --argjson screens "${CONF[screens]:-1}" --arg share "${CONF[share]}" --arg share_readonly "${CONF[share_readonly]}" \
+    --arg path "$dir" --arg run "$(run_dir "$name")" \
     '{name: $name, state: $state, pid: $pid, cpu_seconds: $cpu_seconds, mem_used: $mem_used,
       disk_size: $disk_size, disk_used: $disk_used, os: $os, ram: $ram, cpus: $cpus,
       disk_bus: $disk_bus, nic: $nic, net: $net, uefi: $uefi, secureboot: $secureboot, tpm: $tpm,
-      iso: $iso, display: $display, gl: $gl, audio: $audio, path: $path}'
+      iso: $iso, display: $display, gl: $gl, audio: $audio, screens: $screens,
+      share: $share, share_readonly: $share_readonly, path: $path, run: $run}'
 }
 
 all_names() {
@@ -263,7 +275,8 @@ cmd_create() {
 # and Secure Boot firmware Windows 11 checks for.
 load_conf_defaults() {
   CONF=([os]=linux [ram]=4G [cpus]=2 [disk_bus]=virtio [nic]=virtio [net]=user [uefi]=yes
-    [secureboot]=no [tpm]=no [iso]="" [display]=virtio [gl]=no [audio]=spice)
+    [secureboot]=no [tpm]=no [iso]="" [display]=virtio [gl]=no [audio]=spice
+    [screens]=1 [share]="" [share_readonly]=no)
   if [[ $1 == windows ]]; then
     CONF[os]=windows CONF[ram]=8G CONF[cpus]=4 CONF[disk_bus]=sata CONF[nic]=e1000e
     CONF[secureboot]=yes CONF[tpm]=yes CONF[display]=qxl
@@ -289,7 +302,16 @@ cmd_set() {
     net) [[ $value == user || $value == none ]] || die "net is user or none" ;;
     display) [[ $value == virtio || $value == qxl || $value == std ]] || die "display is virtio, qxl or std" ;;
     audio) [[ $value == spice || $value == pipewire || $value == none ]] || die "audio is spice, pipewire or none" ;;
-    uefi | tpm | gl) valid_bool "$value" || die "$key is yes or no" ;;
+    uefi | tpm | gl | share_readonly) valid_bool "$value" || die "$key is yes or no" ;;
+    screens) [[ $value == 1 || $value == 2 ]] || die "screens is 1 or 2" ;;
+    share)
+      if [[ -n $value && $value != none ]]; then
+        [[ -d $value ]] || die "no such folder: $value"
+        value=$(readlink -f "$value")
+      else
+        value=""
+      fi
+      ;;
     secureboot)
       valid_bool "$value" || die "secureboot is yes or no"
       [[ $value == no || ${CONF[uefi]} == yes ]] || die "Secure Boot needs uefi=yes"
@@ -329,7 +351,7 @@ cmd_set() {
 # comma-separated within one word, which SC2054 mistakes for array syntax.
 # shellcheck disable=SC2054
 cmd_run() {
-  local name=$1 iso_once=${2:-} dir run code q=() iso boot_iso
+  local name=$1 iso_once=${2:-} dir run code q=() iso boot_iso display=none node share
   require_vm "$name"
   load_conf "$name"
   dir=$(vm_dir "$name")
@@ -338,7 +360,7 @@ cmd_run() {
   rm -f "$run"/*.sock
 
   q=(qemu-system-x86_64 -name "$name,process=karchy-vm-$name" -nodefaults -no-user-config
-    -accel kvm -smp "${CONF[cpus]}" -m "${CONF[ram]}" -display none
+    -accel kvm -smp "${CONF[cpus]}" -m "${CONF[ram]}"
     -qmp "unix:$run/qmp.sock,server=on,wait=off")
 
   if [[ ${CONF[os]} == windows ]]; then
@@ -389,20 +411,24 @@ cmd_run() {
     fi
   fi
 
-  local spice="unix=on,addr=$run/spice.sock,disable-ticketing=on"
+  # 3D (virgl) draws on the host's GPU, and QEMU reads each frame back from
+  # it (egl-headless), so the viewer gets the screen as it does without 3D and
+  # `screenshot` can save it.
   case ${CONF[display]} in
-    qxl) q+=(-device qxl-vga) ;;
-    std) q+=(-device VGA) ;;
+    qxl) q+=(-device qxl-vga,id=video0) ;;
+    std) q+=(-device VGA,id=video0) ;;
     *)
       if [[ ${CONF[gl]} == yes ]]; then
-        q+=(-device virtio-vga-gl)
-        spice+=",gl=on"
+        node=$(compgen -G '/dev/dri/renderD*' | sort | head -n 1) || true
+        [[ -n $node ]] || die "3D (gl=yes) needs a graphics card with a render node in /dev/dri"
+        q+=(-device "virtio-vga-gl,id=video0,max_outputs=${CONF[screens]}")
+        display="egl-headless,rendernode=$node"
       else
-        q+=(-device virtio-vga)
+        q+=(-device "virtio-vga,id=video0,max_outputs=${CONF[screens]}")
       fi
       ;;
   esac
-  q+=(-spice "$spice"
+  q+=(-display "$display" -spice "unix=on,addr=$run/spice.sock,disable-ticketing=on"
     -device virtio-serial-pci
     -chardev spicevmc,id=vdagent,name=vdagent
     -device virtserialport,chardev=vdagent,name=com.redhat.spice.0
@@ -417,6 +443,15 @@ cmd_run() {
     spice) q+=(-audiodev spice,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0) ;;
     pipewire) q+=(-audiodev pipewire,id=snd0 -device ich9-intel-hda -device hda-duplex,audiodev=snd0) ;;
   esac
+
+  # A host folder the guest mounts as 9p tag "share"; a comma in the path is
+  # written twice, as QEMU's options want.
+  if [[ -n ${CONF[share]} ]]; then
+    [[ -d ${CONF[share]} ]] || die "the shared folder is missing: ${CONF[share]}"
+    share="local,path=${CONF[share]//,/,,},mount_tag=share,security_model=none"
+    [[ ${CONF[share_readonly]} == yes ]] && share+=",readonly=on"
+    q+=(-virtfs "$share")
+  fi
 
   if [[ ${CONF[tpm]} == yes ]]; then
     command -v swtpm >/dev/null || die "the VM has a TPM but swtpm is missing"
@@ -438,7 +473,7 @@ cmd_run() {
 cmd_stopped() {
   local name=$1
   check_name "$name"
-  rm -rf "${RUN_ROOT:?}/$name"
+  rm -rf "$(run_dir "$name")"
   notify_shell
 }
 
@@ -636,13 +671,41 @@ cmd_log() {
 }
 
 cmd_screenshot() {
-  local name=${1:-} file=${2:-}
+  local name=${1:-} file=${2:-} screen=1 reply ppm
   [[ -n $name && -n $file ]] || usage
+  shift 2
+  while (($#)); do
+    case $1 in
+      --screen) screen=${2:-}; shift ;;
+      *) die "unknown option: $1" ;;
+    esac
+    shift
+  done
+  [[ $screen == 1 || $screen == 2 ]] || die "--screen is 1 or 2"
   require_vm "$name"
   require_running "$name"
   need socat
+  load_conf "$name"
+  # Only the virtio display has a second screen.
+  [[ $screen == 1 || (${CONF[screens]} == 2 && ${CONF[display]} == virtio) ]] || die "'$name' has one screen"
   file=$(readlink -f "$file")
-  qmp "$name" "$(jq -cn --arg f "$file" '{execute: "screendump", arguments: {filename: $f, format: "png"}}')" >/dev/null
+  # With 3D the screen is a frame on the host's GPU, which QEMU's screendump
+  # can't save; the viewer's own copy of the first screen is asked for instead.
+  if [[ ${CONF[gl]} == yes && ${CONF[display]} == virtio ]]; then
+    ((screen == 1)) || die "with 3D on, only the first screen can be saved"
+    need spicy-screenshot magick
+    ppm=$(mktemp --suffix=.ppm)
+    if ! timeout 20 spicy-screenshot --uri="spice+unix://$(run_dir "$name")/spice.sock" -o "$ppm" >/dev/null 2>&1 || [[ ! -s $ppm ]]; then
+      rm -f "$ppm"
+      die "the screen could not be read"
+    fi
+    magick "$ppm" "$file"
+    rm -f "$ppm"
+  else
+    reply=$(jq -cn --arg f "$file" --argjson head $((screen - 1)) \
+      '{execute: "screendump", arguments: {filename: $f, format: "png", device: "video0", head: $head}}')
+    qmp "$name" "$reply" >/dev/null
+  fi
   echo "$file"
 }
 

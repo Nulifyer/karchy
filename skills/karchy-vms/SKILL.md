@@ -29,7 +29,9 @@ Follow the change rules in the `karchy` skill. Creating, starting, stopping and 
 | TPM state | `tpm/`, present when `tpm=yes` |
 | Snapshot copies of the UEFI variables and TPM | `snapshots/<snapshot>.vars.fd`, `snapshots/<snapshot>.tpm` |
 | The running VM | user unit `karchy-vm-<name>.service` |
-| Sockets while it runs | `$XDG_RUNTIME_DIR/karchy-vm/<name>/`: `qmp.sock`, `spice.sock`, `qga.sock`, and `swtpm.sock` with a TPM |
+| Sockets while it runs | `$XDG_RUNTIME_DIR/karchy-vm/<name>/` (`status --json` gives it as `run`): `qmp.sock`, `spice.sock`, `qga.sock` (the guest agent), and `swtpm.sock` with a TPM |
+
+`KARCHY_VM_ROOT=<folder>` keeps VMs in another folder. karchy's development tool `tools/vm` keeps its test VMs in `~/.local/state/karchy-vm` this way. Their units and socket folders carry 8 hex digits of that folder before the name (`karchy-vm-1a2b3c4d-<name>.service`), and the VMs panel and window, which read `~/VMs`, don't list them. Pass the same `KARCHY_VM_ROOT` to reach them.
 
 A VM name starts with a letter or digit and uses letters, digits, `.`, `_` and `-`, up to 40 characters. Snapshot names follow the same rule.
 
@@ -85,6 +87,9 @@ karchy vm set <name> <key> <value>
 | `uefi`, `secureboot`, `tpm`, `gl` | `yes`, `no` |
 | `iso` | a file path, or `none` to detach |
 | `display` | `virtio`, `qxl`, `std` |
+| `screens` | `1`, `2` (with `display=virtio`) |
+| `share` | a host folder, or `none` |
+| `share_readonly` | `yes`, `no` |
 | `audio` | `spice`, `pipewire`, `none` |
 | `disk_size` | a size such as `128G` |
 
@@ -92,7 +97,9 @@ karchy vm set <name> <key> <value>
 - `disk_size` only grows the image. Grow the partition inside the guest afterwards.
 - `secureboot=yes` needs `uefi=yes`. Setting `uefi=no` turns Secure Boot off.
 - `net=user` is QEMU's user-mode network: the guest reaches out, and nothing on the host or the local network reaches the guest. `karchy vm` has no port forwarding or bridge setting. Say so instead of inventing one.
-- `gl=yes` applies to `display=virtio` only.
+- `gl=yes` applies to `display=virtio` only. The guest's 3D runs on the host's GPU (virgl), and QEMU reads each frame back for the viewer and for `screenshot`. It needs a render node in `/dev/dri`.
+- `share` gives a Linux guest one host folder over 9p, tag `share`: `mount -t 9p -o trans=virtio,version=9p2000.L share /mnt` in the guest. Files the guest writes there belong to the user on the host. `share_readonly=yes` keeps the guest from changing anything in it. Windows has no 9p driver, so the window offers the share for Linux guests only.
+- `screens=2` gives the guest a second display output; `open` shows each in its own spicy window.
 - Changing `disk_bus` or `uefi` on an installed guest can stop it from booting. Take a snapshot first.
 
 ## Snapshots
@@ -122,19 +129,20 @@ karchy vm create win11 --os windows --iso ~/Downloads/Win11.iso
 karchy vm log <name>                                   # last 100 journal lines of the unit
 journalctl --user -u karchy-vm-<name>.service -b       # the full log; the first line is the QEMU command
 systemctl --user status karchy-vm-<name>.service
-karchy vm screenshot <name> <file.png>                 # what the screen shows, without opening a window
+karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, without opening a window
 ```
 
 - "`<command>` is missing" from `karchy vm` means the feature is not installed.
 - "the VM has a TPM but swtpm is missing" means the same, or `swtpm` was removed.
 - `open` reports "no display socket" when the VM is not fully up. Check `status` and the log.
+- `screenshot` of a VM with 3D on reads the first screen through the viewer's socket (`spicy-screenshot`); `--screen 2` is refused there.
 - A unit left in the failed state is cleared by the next `start`.
 - Do not run `karchy-vm __run` or `__stopped` by hand. The unit calls them.
 - Talking to `qmp.sock` directly can change or stop the VM. Use it only when `karchy vm` has no command for the job, and say what was sent.
 
 ## Panel and window
 
-The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen. The window (`karchy vm manage`) has creation, settings, snapshots, force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command.
+The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen. The window (`karchy vm manage`) has creation, settings (with the shared folder for Linux guests and the number of screens), snapshots, force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command.
 
 ## karchy as a guest
 

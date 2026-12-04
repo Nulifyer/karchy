@@ -123,6 +123,7 @@ tests/titlebars-ci.sh        # packaging/ci/titlebars daily offline (D-227): a m
 packaging/ci/titlebars try   # the titlebars package built and installed with Arch's current Hyprland in a fresh build container: its own hook compiles the plugin (a minute with warm caches)
 tests/update-hold.sh         # karchy-update-hold against a pacman stand-in (D-227): a Hyprland past the titlebars' range held with hyprpm, a library whose new soname came with it and what needs it; a library moving under the same Hyprland, another failure, or no titlebars package hold nothing
 tests/update-firmware.sh     # firmware updates (D-300) against a stand-in fwupdmgr in fwupd 2.1.10's JSON: the list (none, nothing to do, a failure, newest release, restart), updates.json for the bar keeping the last list when fwupd fails, --firmware, and karchy-update-firmware's Update, Not now, Skip this version, Esc and the restart question
+tests/karchy-vm.sh           # karchy vm's settings and QEMU command line with a stand-in QEMU (D-327): the shared folder (9p tag share, read-only, a comma in the path), one or two screens, 3D through egl-headless, and the units and sockets of a VM folder outside ~/VMs. Needs edk2-ovmf (OVMF_VARS) on the machine
 tools/keyring-check          # the same lock change against the real oo7 of today's repositories, in a stock Arch container (podman): a keyring made with a key takes a password and the key back, keeps its secrets, and reads as locked with a wrong secret. On every push and in the daily upkeep
 ```
 
