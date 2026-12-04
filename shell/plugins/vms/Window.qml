@@ -178,20 +178,26 @@ Item {
   // Run one karchy-vm command; its message or error shows at the top of the
   // page. `label` names the run in `busy`, so the control that asked for it
   // is the one that is busy ("Restoring <snapshot>", "Saving disk_size").
-  function run(args, label, after) {
+  // `quiet` keeps a success's message off the page: a setting's own control
+  // shows the new value, and a message there would push every row down under
+  // the pointer.
+  function run(args, label, after, quiet) {
     if (actionProc.running) return
     root.error = ""
     root.notice = ""
     root.busy = label || ""
     actionProc.after = after || null
+    actionProc.quiet = quiet === true
     actionProc.pendingParts = 3
     actionProc.command = ["karchy-vm"].concat(args)
     actionProc.running = true
   }
 
-  function setKey(key, value) {
+  // `say` shows the command's message, for a change with more to do (a
+  // grown disk's partition is grown in the guest).
+  function setKey(key, value, say) {
     if (!root.current) return
-    root.run(["set", root.selected, key, String(value)], "Saving " + key)
+    root.run(["set", root.selected, key, String(value)], "Saving " + key, null, say !== true)
   }
 
   // Stop waits for the guest (up to 90 s), beside the page's own commands;
@@ -329,6 +335,7 @@ Item {
   Process {
     id: actionProc
     property var after: null
+    property bool quiet: false
     property int pendingParts: 0
     property int exitCode: 0
     property string outText: ""
@@ -348,7 +355,7 @@ Item {
         root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : "That didn't work."
       } else {
         var out = String(outText || "").trim().split("\n")
-        root.notice = out[out.length - 1] || ""
+        if (!actionProc.quiet) root.notice = out[out.length - 1] || ""
         if (typeof after === "function") Qt.callLater(after)
       }
       root.refresh()
@@ -934,7 +941,7 @@ Item {
               bordered: true
               enabled: Model.validSize(growField.text.trim())
               busy: root.busy === "Saving disk_size"
-              onClicked: root.setKey("disk_size", growField.text.trim())
+              onClicked: root.setKey("disk_size", growField.text.trim(), true)
             }
           }
 
