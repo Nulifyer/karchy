@@ -29,6 +29,31 @@ function parse(text) {
   return out
 }
 
+// Each monitor's key, as every part of karchy keys a monitor (D-299, D-236):
+// Hyprland's description (make, model and serial), with the port after it
+// where another monitor describes itself alike, as two of one model without
+// serials do ("Red Hat Inc. QEMU Monitor (Virtual-1)"), or the port alone
+// without a description. `monitors` is every monitor Hyprland knows, on or
+// off ([{ name, description }]); returns { <name>: <key> }. As
+// karchy-settings-background's monitor_keys and karchy-settings-displays.
+function monitorKeys(monitors) {
+  var list = Array.isArray(monitors) ? monitors : []
+  var count = {}
+  for (var i = 0; i < list.length; i++) {
+    var d = String((list[i] && list[i].description) || "")
+    count[d] = (count[d] || 0) + 1
+  }
+  var keys = {}
+  for (var j = 0; j < list.length; j++) {
+    var m = list[j] || {}
+    var name = String(m.name || "")
+    if (!name) continue
+    var description = String(m.description || "")
+    keys[name] = !description ? name : count[description] > 1 ? description + " (" + name + ")" : description
+  }
+  return keys
+}
+
 // The pictures a slideshow can show: stills only (a video is a background
 // for every display), each once, in order.
 function album(lines) {
@@ -132,6 +157,6 @@ function ranks(names, mainName) {
 }
 
 if (typeof module !== "undefined") {
-  module.exports = { parse: parse, album: album, usable: usable, slide: slide, nextIndex: nextIndex, ownPath: ownPath, ranks: ranks,
+  module.exports = { parse: parse, monitorKeys: monitorKeys, album: album, usable: usable, slide: slide, nextIndex: nextIndex, ownPath: ownPath, ranks: ranks,
     parsePlace: parsePlace, placeText: placeText, placeFor: placeFor, untilNext: untilNext, EVERY: EVERY }
 }

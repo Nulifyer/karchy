@@ -68,8 +68,47 @@ Item {
   // has a picture of its own, or the slideshow gives each display a picture
   // of its album. ~/.config/karchy/background.json holds the choice
   // (karchy-settings-background) and is watched; a display is keyed by
-  // Hyprland's description of the monitor, as Settings › Displays keys it.
+  // Hyprland's description of the monitor, as Settings › Displays keys it,
+  // with its port where two monitors describe themselves alike.
   property var bgSettings: Model.parse("")
+
+  // { <connector>: <key> } from every monitor Hyprland knows, on or off
+  // (`hyprctl monitors all`; Quickshell lists only those on), read again
+  // when one comes, goes or the config reloads. Until then, from the ones on.
+  property var allMonitorKeys: null
+  readonly property var monitorKeys: allMonitorKeys || Model.monitorKeys(Hyprland.monitors.values.map(function(m) {
+    return { name: String(m.name || ""), description: String(m.description || "") }
+  }))
+
+  function refreshMonitorKeys() {
+    if (monitorKeysProc.running) { monitorKeysAgain = true; return }
+    monitorKeysProc.running = true
+  }
+  property bool monitorKeysAgain: false
+
+  Process {
+    id: monitorKeysProc
+    command: ["hyprctl", "monitors", "all", "-j"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var listed = JSON.parse(text)
+          if (Array.isArray(listed)) root.allMonitorKeys = Model.monitorKeys(listed)
+        } catch (e) {}
+        if (root.monitorKeysAgain) { root.monitorKeysAgain = false; root.refreshMonitorKeys() }
+      }
+    }
+  }
+
+  Connections {
+    target: Hyprland
+    function onRawEvent(event) {
+      var name = event ? String(event.name) : ""
+      if (name.indexOf("monitoradded") === 0 || name.indexOf("monitorremoved") === 0 || name === "configreloaded")
+        root.refreshMonitorKeys()
+    }
+  }
   readonly property bool slideshow: bgSettings.mode === "slideshow"
   property var albumPictures: []
   property int slideIndex: 0
@@ -569,7 +608,10 @@ Item {
     }
   }
 
-  Component.onCompleted: refreshBackground()
+  Component.onCompleted: {
+    refreshBackground()
+    refreshMonitorKeys()
+  }
 
   Variants {
     id: backgrounds
@@ -601,8 +643,7 @@ Item {
       // picture of its own, or its slide), "" for that one. While it does,
       // or while it is on its way back, the display runs its own reveal,
       // the same one, from what it shows to what it is to show.
-      readonly property var monitor: Hyprland.monitorFor(modelData)
-      readonly property string displayKey: monitor ? String(monitor.description || "") : ""
+      readonly property string displayKey: root.monitorKeys[String(modelData.name)] || ""
       readonly property string ownTarget: Model.ownPath(root.bgSettings, displayKey, root.slideFor(String(modelData.name)), root.brokenPictures)
       property string ownDisplayed: ""
       property string ownIncoming: ""

@@ -8,6 +8,14 @@ if [[ ${RENDER_DISPLAYS:-} == one ]]; then
   monitors='[{"name":"eDP-1","description":"BOE NE135A1M-NY1","make":"BOE","model":"NE135A1M-NY1","serial":"",
     "width":2880,"height":1920,"refreshRate":120,"x":0,"y":0,"scale":2,"transform":0,"disabled":false,
     "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["2880x1920@120.00Hz","2880x1920@60.00Hz"]}]'
+elif [[ ${RENDER_DISPLAYS:-} == twins ]]; then
+  # QEMU's two heads: the same make and model, no serial.
+  monitors='[{"name":"Virtual-1","description":"Red Hat Inc. QEMU Monitor","make":"Red Hat Inc.","model":"QEMU Monitor","serial":"",
+    "width":1280,"height":800,"refreshRate":75,"x":0,"y":0,"scale":1,"transform":0,"disabled":false,
+    "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["1280x800@75.00Hz","1024x768@75.00Hz"]},
+   {"name":"Virtual-2","description":"Red Hat Inc. QEMU Monitor","make":"Red Hat Inc.","model":"QEMU Monitor","serial":"",
+    "width":1280,"height":800,"refreshRate":75,"x":1280,"y":0,"scale":1,"transform":0,"disabled":false,
+    "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["1280x800@75.00Hz","1024x768@75.00Hz"]}]'
 else
   monitors='[{"name":"DP-1","description":"LG Electronics LG HDR WQHD 0x000691FD","make":"LG Electronics","model":"LG HDR WQHD","serial":"0x000691FD",
     "width":3440,"height":1440,"refreshRate":59.973,"x":0,"y":0,"scale":1,"transform":0,"disabled":false,
@@ -18,7 +26,8 @@ else
 fi
 jq -c --slurpfile saved <(cat "$saved" 2>/dev/null || echo '{}') '
   ($saved[0].monitors // {}) as $s
-  | map(. as $m | ($s[$m.description] // {}) as $c
+  | (reduce .[] as $m ({}; .[$m.description] += 1)) as $count
+  | map(. as $m | ($s[if $count[$m.description] > 1 then "\($m.description) (\($m.name))" else $m.description end] // {}) as $c
     | . + {
         x: (if ($c.position // "") | test("^-?[0-9]+x") then ($c.position | split("x")[0] | tonumber) else .x end),
         y: (if ($c.position // "") | test("^-?[0-9]+x") then ($c.position | split("x")[1] | tonumber) else .y end),

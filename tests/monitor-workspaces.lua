@@ -132,12 +132,12 @@ end
 
 -- Load the module as a config load does: fresh, with the main display the
 -- generated displays.lua names, then the event that follows the load.
-local function load(main, event)
+local function load(main, event, output)
   handlers = {}
   package.loaded["default.hypr.monitor-workspaces"] = nil
   local M = require("default.hypr.monitor-workspaces")
   if main then
-    M.set_main(main)
+    M.set_main(main, output)
   end
   for _, fn in ipairs(handlers[event] or {}) do
     fn()
@@ -256,6 +256,25 @@ check("the focus stays: " .. focused.name, focused.name == "DP-3")
 check("the minimized mark came off", table.concat(dispatched, " "):find("tag") ~= nil)
 check("its expression replays it", o.bind_expressions[M.move_window_to("0xabc", 4, "DP-1")] == 'o.workspaces.move_window_to("0xabc", 4, "DP-1")')
 hl.get_window, hl.dispatch = saved_get_window, saved_dispatch
+-- ---- two monitors that describe themselves alike (QEMU's two heads, no
+-- serial): Settings keys the main one by its port (karchy-settings-displays)
+
+local QEMU = "Red Hat Inc. QEMU Monitor"
+write("monitor-workspaces", "0\tVirtual-1\t" .. QEMU .. "\n1\tVirtual-2\t" .. QEMU .. " #2\n")
+setup({ { 1, "DP-1", 2, true }, { 11, "DP-3", 3, true } })
+monitors[1].name, monitors[1].description = "Virtual-1", QEMU
+monitors[2].name, monitors[2].description = "Virtual-2", QEMU
+default_monitor = nil
+load(nil, "config.reloaded")
+check("the first twin holding 1-10 gets the pointer by its port: " .. tostring(default_monitor),
+  default_monitor == "Virtual-1")
+load(QEMU .. " (Virtual-2)", "config.reloaded", "Virtual-2")
+check("the second twin chosen holds 1-10: " .. held("Virtual-2"), held("Virtual-2") == "1:3")
+check("the first twin holds 11-20: " .. held("Virtual-1"), held("Virtual-1") == "11:2")
+check("the pointer starts on the chosen twin, by its port: " .. tostring(default_monitor), default_monitor == "Virtual-2")
+load(nil, "config.reloaded")
+check("the second twin, now holding 1-10, gets the pointer by its port: " .. tostring(default_monitor),
+  default_monitor == "Virtual-2")
 
 os.execute("rm -rf " .. state)
 if failed > 0 then

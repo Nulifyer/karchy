@@ -6,7 +6,11 @@
 
 # Settings are saved per physical monitor, keyed by Hyprland's description of it
 # (make, model and serial, as `desc:` rules match), so a
-# laptop finds its desk monitor's settings again after docking. They live in
+# laptop finds its desk monitor's settings again after docking. Two monitors
+# that describe themselves alike (a pair without serials) are told apart by
+# their port, "<description> (DP-1)", and their rules name the port; a monitor
+# without a description is keyed by its port. Settings › Appearance's
+# backgrounds key monitors the same way (karchy-settings-background). They live in
 # ~/.config/karchy/displays.json and are written as Hyprland rules into
 # ~/.local/state/karchy/hypr/displays.lua, which karchy loads before
 # ~/.config/hypr/monitors.lua: a rule written there by hand always wins (D-27).
@@ -53,9 +57,12 @@ saved() {
 # Every monitor Hyprland knows, connected and disabled alike, with the key its
 # settings are saved under.
 monitors() {
-  hyprctl monitors all -j | jq -c '[.[] | {
+  hyprctl monitors all -j | jq -c '
+    (reduce .[] as $m ({}; .[$m.description // ""] += 1)) as $count
+    | [.[] | {
     name,
-    key: .description,
+    key: ((.description // "") as $d
+      | if $d == "" then .name elif $count[$d] > 1 then "\($d) (\(.name))" else $d end),
     description, make, model, serial,
     enabled: (.disabled | not),
     width, height, refreshRate, scale, x, y, transform,
@@ -66,12 +73,15 @@ monitors() {
 }
 
 # Each monitor's block of workspaces (default/hypr/monitor-workspaces.lua):
-# block 0 holds workspaces 1-10. {"<identity>": block}.
+# block 0 holds workspaces 1-10. {"<identity>": block}, and the plugged-in
+# ones by connector, {"@<connector>": block}, since the module tells twins
+# apart its own way.
 blocks() {
   local file="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/monitor-workspaces"
   if [[ -f $file ]]; then
     jq -R -s -c '[split("\n")[] | select(. != "") | split("\t") | select(length == 3)
-      | {key: .[2], value: (.[0] | tonumber)}] | from_entries' "$file"
+      | {key: .[2], value: (.[0] | tonumber)},
+        (select(.[1] != "") | {key: ("@" + .[1]), value: (.[0] | tonumber)})] | from_entries' "$file"
   else
     echo '{}'
   fi
@@ -83,7 +93,7 @@ status() {
      monitors: [$monitors[] | . + {
        saved: ($saved.monitors[.key] // null),
        main: (($saved.main // null) == .key),
-       block: ($blocks[.key] // null)}]}'
+       block: ($blocks["@" + .name] // $blocks[.key] // null)}]}'
 }
 
 # A monitor argument is a connector name or a saved key; print its key.
@@ -106,7 +116,17 @@ lua_quote() {
 }
 
 write_files() {
-  local config="$1" config_tmp hypr_tmp key line vrr
+  local config="$1" config_tmp hypr_tmp key line vrr output
+  # A monitor keyed by its port (a twin, or one without a description) can't
+  # be matched by `desc:`: its rule names the port, kept beside its settings.
+  config=$(jq -c --argjson m "$(monitors)" '
+    reduce ($m[] | select(.key != .description)) as $x (.;
+      if .monitors[$x.key] then .monitors[$x.key].output = $x.name else . end
+      | if .main == $x.key then .mainOutput = $x.name else . end)
+    # The port of the main display only while it is the one keyed by it.
+    | (.mainOutput // "") as $o
+    | if $o != "" and ((.main // "") as $k | $k != $o and ($k | endswith(" (" + $o + ")") | not))
+      then del(.mainOutput) else . end' <<<"$config")
   mkdir -p "$(dirname "$CONFIG_FILE")" "$(dirname "$HYPR_FILE")"
   config_tmp=$(mktemp "$(dirname "$CONFIG_FILE")/.displays.json.XXXXXX")
   hypr_tmp=$(mktemp "$(dirname "$HYPR_FILE")/.displays.lua.XXXXXX")
@@ -118,7 +138,8 @@ write_files() {
     echo "-- Change these there. A rule in ~/.config/hypr/monitors.lua for the same"
     echo "-- monitor loads later and wins."
     while IFS= read -r key; do
-      line="hl.monitor({ output = $(lua_quote "desc:$key")"
+      output=$(jq -r --arg k "$key" '.monitors[$k].output // empty' <<<"$config")
+      line="hl.monitor({ output = $(lua_quote "${output:-desc:$key}")"
       if [[ $(jq -r --arg k "$key" '.monitors[$k].enabled // true' <<<"$config") == "false" ]]; then
         line+=", disabled = true"
       else
@@ -141,7 +162,10 @@ write_files() {
       echo "$line })"
     done < <(jq -r '.monitors | keys[]' <<<"$config")
     key=$(jq -r '.main // empty' <<<"$config")
-    if [[ -n $key ]]; then
+    output=$(jq -r '.mainOutput // empty' <<<"$config")
+    if [[ -n $output ]]; then
+      echo "if o and o.workspaces then o.workspaces.set_main($(lua_quote "$key"), $(lua_quote "$output")) end"
+    elif [[ -n $key ]]; then
       echo "if o and o.workspaces then o.workspaces.set_main($(lua_quote "$key")) end"
     fi
   } >"$hypr_tmp"

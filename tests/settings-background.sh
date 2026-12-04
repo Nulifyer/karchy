@@ -10,7 +10,11 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work"/{bin,home,pics} "$work/home/.local/state/karchy/current"
 cat >"$work/bin/hyprctl" <<'STUB'
 #!/bin/bash
-echo '[{"name":"DP-1","description":"LG Electronics LG HDR WQHD 0x000691FD"},{"name":"DP-3","description":"LG Electronics 38GL950G #ASPjok0DoVjd"}]'
+if [[ -n ${TWINS:-} ]]; then
+  echo '[{"name":"Virtual-1","description":"Red Hat Inc. QEMU Monitor"},{"name":"Virtual-2","description":"Red Hat Inc. QEMU Monitor"}]'
+else
+  echo '[{"name":"DP-1","description":"LG Electronics LG HDR WQHD 0x000691FD"},{"name":"DP-3","description":"LG Electronics 38GL950G #ASPjok0DoVjd"}]'
+fi
 STUB
 printf '#!/bin/bash\nexit 0\n' >"$work/bin/karchy-shell"
 chmod 755 "$work"/bin/*
@@ -31,6 +35,14 @@ is "karchy's default: a picture, the theme's album, 30 minutes, in order" "$(q '
 bg picture DP-3 "$work/pics/lake.jpg" >/dev/null
 is "a display's own picture, by its connector, saved under its monitor's key" "$(jq -c '.displays' "$file")" "{\"$lg\":\"$work/pics/lake.jpg\"}"
 bg picture DP-1 "$work/pics/clip.mp4" >/dev/null; is "a video is refused for one display" "$?" 1
+
+# Two monitors that describe themselves alike (QEMU's two heads, no serial)
+# each keep their own picture, keyed with the port.
+qemu="Red Hat Inc. QEMU Monitor"
+TWINS=1 bg picture Virtual-2 "$work/pics/lake.jpg" >/dev/null
+is "a twin's picture is kept under its description and port" "$(jq -c --arg q "$qemu" '.displays | with_entries(select(.key | startswith($q)))' "$file")" "{\"$qemu (Virtual-2)\":\"$work/pics/lake.jpg\"}"
+TWINS=1 bg forget Virtual-2 >/dev/null
+is "…and forgotten by its port" "$(jq -c '.displays | keys' "$file")" "[\"$lg\"]"
 bg picture HDMI-A-9 "$work/pics/lake.jpg" >/dev/null; is "a display that isn't there is refused" "$?" 1
 bg forget DP-3 >/dev/null
 is "forget: back to every display's background (nothing left to write)" "$(cat "$file")" "{}"

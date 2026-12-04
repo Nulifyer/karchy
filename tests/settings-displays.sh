@@ -81,5 +81,27 @@ check "forget drops the monitor's settings" jq -e --arg l "$large" '.monitors[$l
 check "forget drops it as the main display" jq -e '.main == null' "$json"
 check "forget keeps the other monitor's" jq -e --arg s "$small" '.monitors[$s].position == "200x0"' "$json"
 
+# Two monitors that describe themselves alike (QEMU's two heads, no serial):
+# each keyed with its port, its rule naming the port, not `desc:`, which
+# would match both.
+rm -f "$json"
+export RENDER_DISPLAYS=twins
+qemu="Red Hat Inc. QEMU Monitor"
+status=$("$displays" status)
+check "twins are keyed by their port" jq -e --arg q "$qemu" '[.monitors[].key] == ["\($q) (Virtual-1)", "\($q) (Virtual-2)"]' <<<"$status"
+"$displays" arrange Virtual-1=1280x0 Virtual-2=0x0 >/dev/null
+check "each twin keeps its own position" jq -e --arg q "$qemu" \
+  '.monitors["\($q) (Virtual-1)"].position == "1280x0" and .monitors["\($q) (Virtual-2)"].position == "0x0"' "$json"
+check "a twin's rule names its port" grep -qF 'hl.monitor({ output = "Virtual-2", mode = "preferred", position = "0x0"' "$lua_file"
+check "no twin's rule matches by description" bash -c "! grep -q 'desc:' '$lua_file'"
+status=$("$displays" status)
+check "status shows the twins where they were put" jq -e '[.monitors[] | [.name, .x]] == [["Virtual-1", 1280], ["Virtual-2", 0]]' <<<"$status"
+"$displays" set Virtual-2 main true >/dev/null
+check "the main twin is named with its port" grep -qxF "if o and o.workspaces then o.workspaces.set_main(\"$qemu (Virtual-2)\", \"Virtual-2\") end" "$lua_file"
+check "status marks only that twin main" jq -e '[.monitors[] | select(.main) | .name] == ["Virtual-2"]' <<<"$("$displays" status)"
+"$displays" set Virtual-2 main false >/dev/null
+check "the main twin's port goes with the choice" jq -e '.main == null and .mainOutput == null' "$json"
+unset RENDER_DISPLAYS
+
 if ((failed)); then exit 1; fi
 echo "settings-displays: ok"

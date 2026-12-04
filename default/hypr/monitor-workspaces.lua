@@ -32,24 +32,38 @@ local MERGED_FILE = STATE_DIR .. "/monitor-workspaces-merged"
 
 local M = { slots = SLOTS }
 
--- The main display's identity (its description, as Settings saves it), or nil.
--- Set again on every config load, so a main display that is no longer chosen
--- is forgotten with the reload.
+-- The main display's key (its description, as Settings saves it), or nil, and
+-- its port where Settings keys it by the port: one of two monitors that
+-- describe themselves alike. Set again on every config load, so a main
+-- display that is no longer chosen is forgotten with the reload.
 M.main = nil
+M.main_output = nil
 
 -- The pointer starts on the main display. Hyprland puts it on the first monitor
 -- it finds, which focus then follows, unless cursor.default_monitor names
 -- another; it reads that while the monitors connect, before hyprland.start, so
 -- it is set while the config loads.
-local function start_pointer_on(identity)
+local function start_pointer_on(identity, output)
   if identity and hl.config then
-    hl.config({ cursor = { default_monitor = "desc:" .. identity } })
+    hl.config({ cursor = { default_monitor = output or ("desc:" .. identity) } })
   end
 end
 
-function M.set_main(identity)
+function M.set_main(identity, output)
   M.main = identity ~= "" and identity or nil
-  start_pointer_on(M.main)
+  M.main_output = M.main and output ~= nil and output ~= "" and output or nil
+  start_pointer_on(M.main, M.main_output)
+end
+
+-- Whether a monitor is the chosen main display.
+local function is_main(monitor)
+  if not M.main then
+    return false
+  end
+  if M.main_output then
+    return monitor.name == M.main_output
+  end
+  return (monitor.description or "") == M.main
 end
 
 -- Identity -> block, kept across sessions.
@@ -80,10 +94,18 @@ end
 
 load_blocks()
 
--- Without a choice in Settings, the display that held workspaces 1-10 last.
+-- Without a choice in Settings, the display that held workspaces 1-10 last:
+-- one of a pair that describe themselves alike ("<description> #2") by its
+-- port.
 for identity, block in pairs(blocks) do
   if block == 0 then
-    start_pointer_on(identity)
+    local connector = nil
+    for name, held in pairs(current) do
+      if held == identity and (identity:match(" #%d+$") or blocks[identity .. " #2"]) then
+        connector = name
+      end
+    end
+    start_pointer_on(identity, connector)
   end
 end
 
@@ -188,12 +210,9 @@ local function connected(gone)
 
   -- The main display comes first, then the laptop panel, so a laptop keeps
   -- 1-10 on its own screen whatever is plugged in unless another is chosen.
-  local function main(monitor)
-    return M.main ~= nil and (monitor.description or "") == M.main
-  end
   table.sort(monitors, function(left, right)
-    if main(left) ~= main(right) then
-      return main(left)
+    if is_main(left) ~= is_main(right) then
+      return is_main(left)
     end
     if (internal(left) ~= nil) ~= (internal(right) ~= nil) then
       return internal(left) ~= nil
@@ -600,14 +619,15 @@ local function promote_main(monitors, identities)
     return false
   end
 
-  local plugged_in = false
+  -- Its identity here: the description, or with a twin "<description> #2".
+  local main = nil
   for _, monitor in ipairs(monitors) do
-    if identities[monitor.name] == M.main then
-      plugged_in = true
+    if is_main(monitor) then
+      main = identities[monitor.name]
     end
   end
 
-  local block = plugged_in and blocks[M.main]
+  local block = main and blocks[main]
   if not block or block == 0 then
     return false
   end
@@ -627,7 +647,7 @@ local function promote_main(monitors, identities)
   end
   save_merged()
 
-  blocks[M.main] = 0
+  blocks[main] = 0
   if first then
     blocks[first] = block
   end

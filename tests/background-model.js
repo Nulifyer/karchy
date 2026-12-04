@@ -24,6 +24,21 @@ assert.strictEqual(M.ownPath(read, lg, "", { "/p/lake.jpg": true }), "")
 // A slideshow gives every display its slide, own pictures aside.
 assert.strictEqual(M.ownPath({ mode: "slideshow", displays: read.displays }, lg, "/a/2.jpg", {}), "/a/2.jpg")
 
+// Each monitor's key: its description; with the port where two describe
+// themselves alike (QEMU's two heads, two of one model without serials);
+// the port alone without a description. As karchy-settings-displays keys it.
+const qemu = "Red Hat Inc. QEMU Monitor"
+assert.deepStrictEqual(M.monitorKeys([{ name: "DP-1", description: lg }, { name: "Virtual-1", description: qemu },
+  { name: "Virtual-2", description: qemu }, { name: "HDMI-A-1", description: "" }, { description: "nameless" }]),
+  { "DP-1": lg, "Virtual-1": qemu + " (Virtual-1)", "Virtual-2": qemu + " (Virtual-2)", "HDMI-A-1": "HDMI-A-1" })
+assert.deepStrictEqual(M.monitorKeys([{ name: "Virtual-1", description: qemu }]), { "Virtual-1": qemu })
+assert.deepStrictEqual(M.monitorKeys(null), {})
+// Twins each show their own picture.
+const twins = M.parse(JSON.stringify({ displays: { [qemu + " (Virtual-2)"]: "/p/lake.jpg" } }))
+const keys = M.monitorKeys([{ name: "Virtual-1", description: qemu }, { name: "Virtual-2", description: qemu }])
+assert.strictEqual(M.ownPath(twins, keys["Virtual-1"], "", {}), "")
+assert.strictEqual(M.ownPath(twins, keys["Virtual-2"], "", {}), "/p/lake.jpg")
+
 // The album: stills only, each once, in order.
 assert.deepStrictEqual(M.album("/a/3.png\n/a/1.jpg\n/a/clip.mp4\nrelative.jpg\n\n/a/1.jpg\n/a/2.WEBP"), ["/a/1.jpg", "/a/2.WEBP", "/a/3.png"])
 
