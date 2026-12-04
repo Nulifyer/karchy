@@ -225,8 +225,9 @@ Item {
       property string vmName: ""
       command: ["karchy-vm", "stop", vmName]
       onExited: function(code) {
+        // Stopped, the row says so.
+        root.notice = ""
         if (code !== 0) {
-          root.notice = ""
           root.stuckVm = stopProc.vmName
           root.error = stopProc.vmName + " is still running: it ignored the shutdown."
         }
@@ -241,15 +242,17 @@ Item {
   // Follow-ups live here, not in a page: a page can be gone (create swaps
   // to the new VM's page) by the time its command finishes.
   function startAndOpen(name) {
-    root.run(["start", name], "Starting " + name, function() { root.openVm(name) })
+    // Quiet: the screen opens and the row says Running.
+    root.run(["start", name], "Starting " + name, function() { root.openVm(name) }, true)
   }
 
+  // Quiet: the new VM's row is selected, with its own Start.
   function createVm(args, name, start) {
     root.run(args, "Creating " + name, function() {
       root.createIso = ""
       root.selected = name
       if (start) root.startAndOpen(name)
-    })
+    }, true)
   }
 
   // The portal's file chooser, through karchy-vm (out of the shell's process).
@@ -273,7 +276,7 @@ Item {
     if (root.isoTarget === "share") root.setKey("share", path)
     else if (root.isoTarget === "create") root.createIso = path
     else if (root.isoTarget === "set") root.setKey("iso", path)
-    else if (root.isoTarget === "boot" && root.current) root.run(["start", root.selected, "--iso", path], "Starting " + root.selected)
+    else if (root.isoTarget === "boot" && root.current) root.run(["start", root.selected, "--iso", path], "Starting " + root.selected, null, true)
     root.isoTarget = ""
   }
 
