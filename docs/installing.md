@@ -10,6 +10,17 @@ You need:
 - a USB stick of 2 GB or more; everything on it is erased
 - a network connection: a cable, or Wi-Fi with a password
 
+### System requirements
+
+| | Minimum | Recommended |
+| --- | --- | --- |
+| Processor | 64-bit x86 (x86_64), 2 cores | 4 cores or more, Intel Haswell (2013) or AMD Zen and newer (x86-64-v3), which get CachyOS's faster builds |
+| Memory | 4 GB | 8 GB or more |
+| Disk | 32 GB | 64 GB or more, on an SSD |
+| Graphics | Any. Without a working 3D driver the desktop draws on the processor and feels slow | Intel or AMD graphics, or NVIDIA GTX 900 series or newer |
+
+At idle after the first sign-in the desktop uses about 1.2 GB of memory with a 3D driver, and 1.7 GB when it draws on the processor, so 4 GB leaves 2 to 3 GB for apps: a browser with a few tabs fits, much more does not. A new install takes about 6 GB of disk for the system and 2 GB for the packages it downloaded, which pacman keeps, plus the 4 GiB EFI partition and a swap file the size of the memory; snapshots and updates need room beyond that. The measurement behind these figures is in [docs/evidence/footprint](evidence/footprint/README.md).
+
 Know this before you begin:
 
 - **The installer erases one whole disk.** karchy can't be installed beside another system on the same disk. Copy anything you want to keep to another disk first.

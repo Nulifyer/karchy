@@ -61,6 +61,8 @@ mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /root/karchy
 
 To test an update, change the checkout, run `packaging/build` again and run `karchy update` in the VM. Only the packages whose contents changed get new versions.
 
+To measure a release's footprint (memory at idle, disk, packages, services, boot), run `tools/footprint` as root in the VM after the desktop has been idle for about 13 minutes, and compare it with the last one in `docs/evidence/footprint/`, whose README has the whole run.
+
 ### On a Proxmox host, with 3D
 
 Local VMs draw in software (llvmpipe), so anything that needs a GPU can't be tested in them. With `--pve <ssh-target>` (or `KARCHY_VM_PVE`), `tools/vm` drives a VM on a Proxmox VE host instead, with VirGL (`vga: virtio-gl`) rendering on the host's GPU. The host must accept `ssh <ssh-target>` as root with a key and have `libgl1` and `libegl1` installed. The VM is the Proxmox VM named `karchy-<name>`, tagged `temp`; it boots with an empty CD drive unless started with `run --iso`.

@@ -1,0 +1,464 @@
+karchy footprint
+Date:      2026-12-04T00:37:41Z
+karchy:    0.1.0.r302.g1001879.l1796341759 (100187909307)
+Kernel:    7.3.7-2-cachyos
+Machine:   kvm Standard PC (Q35 + ICH9, 2009), 4 CPUs, 3899 MiB memory
+Up:        up 13 minutes
+
+Memory used (MemTotal - MemAvailable):  1165 MiB
+  Session of tester (PSS):              754 MiB
+  All processes (PSS):                  901 MiB
+Disk used, btrfs after compression, without swap:  5989 MiB
+  System files, uncompressed (du /, /boot, /home, /var/log):  6050 MiB
+  pacman's package cache (du /var/cache/pacman/pkg):          2007 MiB
+  Swap file:                                                  4095 MiB
+Packages:  691 (43 explicitly installed), 5165 MiB installed
+Services running:  18 system, 28 of tester's
+Boot:      Startup finished in 1.045s (firmware) + 3.261s (loader) + 652ms (kernel) + 26.369s (initrd) + 1.086s (userspace) = 32.416s 
+
+== Memory
+
+$ cat /proc/meminfo
+MemTotal:        3992816 kB
+MemFree:         1775288 kB
+MemAvailable:    2680128 kB
+Buffers:            7736 kB
+Cached:          1007824 kB
+SwapCached:            0 kB
+Active:           646648 kB
+Inactive:         895948 kB
+Active(anon):     646648 kB
+Inactive(anon):        0 kB
+Active(file):          0 kB
+Inactive(file):   895948 kB
+Unevictable:      157364 kB
+Mlocked:           79936 kB
+SwapTotal:       4194300 kB
+SwapFree:        4194300 kB
+Zswap:                 0 kB
+Zswapped:              0 kB
+Dirty:               696 kB
+Writeback:             0 kB
+AnonPages:        684260 kB
+Mapped:           238696 kB
+Shmem:            107416 kB
+KReclaimable:     301344 kB
+Slab:             377952 kB
+SReclaimable:     301344 kB
+SUnreclaim:        76608 kB
+KernelStack:        5728 kB
+PageTables:        12420 kB
+SecPageTables:         0 kB
+NFS_Unstable:          0 kB
+Bounce:                0 kB
+WritebackTmp:          0 kB
+CommitLimit:     6190708 kB
+Committed_AS:    2013112 kB
+VmallocTotal:   34359738367 kB
+VmallocUsed:       19520 kB
+VmallocChunk:          0 kB
+Percpu:             2800 kB
+HardwareCorrupted:     0 kB
+AnonHugePages:    466944 kB
+ShmemHugePages:        0 kB
+ShmemPmdMapped:        0 kB
+FileHugePages:         0 kB
+FilePmdMapped:         0 kB
+CmaTotal:              0 kB
+CmaFree:               0 kB
+Unaccepted:            0 kB
+Balloon:               0 kB
+GPUActive:             0 kB
+GPUReclaim:            0 kB
+HugePages_Total:       0
+HugePages_Free:        0
+HugePages_Rsvd:        0
+HugePages_Surp:        0
+Hugepagesize:       2048 kB
+Hugetlb:               0 kB
+DirectMap4k:      106572 kB
+DirectMap2M:     4081664 kB
+DirectMap1G:     2097152 kB
+
+$ free -m
+               total        used        free      shared  buff/cache   available
+Mem:            3899        1281        1733         104        1286        2617
+Swap:           4095           0        4095
+
+$ top 30 processes by PSS (KiB): pid user pss rss name
+1889	tester	324431	405288	quickshell
+1586	tester	122106	169388	Hyprland
+2447	tester	118089	188612	quickshell
+631	root	68227	72172	bees
+2167	tester	33655	70836	Xwayland
+2464	tester	19000	26860	uwsm
+3150	tester	18330	32476	python3
+3053	tester	17928	32116	python3
+2463	tester	17579	31540	python3
+2804	tester	13877	45652	xdg-desktop-por
+773	root	12967	27560	NetworkManager
+2560	tester	12670	30908	xdg-desktop-por
+419	root	11260	17756	systemd-journal
+2797	tester	11072	22060	wireplumber
+841	root	8414	14528	greetd
+2905	root	7768	18484	udisksd
+455	systemd-resolve	7681	17044	systemd-resolve
+1	root	7539	17660	systemd
+883	tester	5489	14388	systemd
+2467	tester	5452	17300	xdg-desktop-por
+972	tester	5363	7816	oo7-daemon
+2796	tester	4580	10860	pipewire
+2901	tester	3946	16056	gvfs-udisks2-vo
+1955	tester	3908	13260	gvfsd
+1218	polkitd	3270	10936	polkitd
+1941	root	3186	11124	upowerd
+2430	tester	2771	5192	wl-clip-persist
+480	root	2665	12908	systemd-udevd
+3156	tester	2164	8796	pipewire-pulse
+896	tester	1914	3948	(sd-pam)
+
+$ PSS by process name (KiB), top 30: pss count name
+442520	2	quickshell
+122106	1	Hyprland
+68227	1	bees
+53837	3	python3
+33655	1	Xwayland
+31999	3	xdg-desktop-por
+19000	1	uwsm
+13028	2	systemd
+12967	1	NetworkManager
+11260	1	systemd-journal
+11072	1	wireplumber
+9530	2	greetd
+7768	1	udisksd
+7681	1	systemd-resolve
+5363	1	oo7-daemon
+4580	1	pipewire
+3946	1	gvfs-udisks2-vo
+3908	1	gvfsd
+3270	1	polkitd
+3186	1	upowerd
+3040	2	(udev-worker)
+2771	1	wl-clip-persist
+2665	1	systemd-udevd
+2663	3	dbus-broker
+2482	3	systemd-userwor
+2164	1	pipewire-pulse
+2068	3	dbus-broker-lau
+1914	1	(sd-pam)
+1821	2	gsettings
+1802	1	systemd-logind
+
+== Disk
+
+$ df -h / /boot
+Filesystem                                             Size  Used Avail Use% Mounted on
+/dev/mapper/luks-f3f29d36-27f0-491b-9b33-fa2d392dc5cc   36G  9.9G   26G  28% /
+/dev/vda1                                              4.0G   91M  4.0G   3% /boot
+
+$ btrfs filesystem usage /
+Overall:
+    Device size:		  35.98GiB
+    Device allocated:		  12.02GiB
+    Device unallocated:		  23.96GiB
+    Device missing:		     0.00B
+    Device slack:		   3.50KiB
+    Used:			   9.85GiB
+    Free (estimated):		  25.55GiB	(min: 13.57GiB)
+    Free (statfs, df):		  25.55GiB
+    Data ratio:			      1.00
+    Metadata ratio:		      2.00
+    Global reserve:		  13.73MiB	(used: 0.00B)
+    Multiple profiles:		        no
+
+Data,single: Size:11.01GiB, Used:9.42GiB (85.57%)
+   /dev/mapper/luks-f3f29d36-27f0-491b-9b33-fa2d392dc5cc	  11.01GiB
+
+Metadata,DUP: Size:512.00MiB, Used:220.22MiB (43.01%)
+   /dev/mapper/luks-f3f29d36-27f0-491b-9b33-fa2d392dc5cc	   1.00GiB
+
+System,DUP: Size:8.00MiB, Used:16.00KiB (0.20%)
+   /dev/mapper/luks-f3f29d36-27f0-491b-9b33-fa2d392dc5cc	  16.00MiB
+
+Unallocated:
+   /dev/mapper/luks-f3f29d36-27f0-491b-9b33-fa2d392dc5cc	  23.96GiB
+
+$ btrfs subvolume list /
+ID 256 gen 86 top level 5 path @
+ID 257 gen 83 top level 5 path @home
+ID 258 gen 27 top level 5 path @root
+ID 259 gen 11 top level 5 path @srv
+ID 260 gen 43 top level 5 path @cache
+ID 261 gen 84 top level 5 path @log
+ID 262 gen 68 top level 5 path @tmp
+ID 263 gen 10 top level 5 path @swap
+ID 264 gen 14 top level 256 path var/lib/portables
+ID 265 gen 14 top level 256 path var/lib/machines
+ID 266 gen 14 top level 256 path .snapshots
+ID 267 gen 68 top level 5 path .beeshome
+
+$ swapon --show
+NAME           TYPE SIZE USED PRIO
+/swap/swapfile file   4G   0B   -1
+
+$ du -sxm / /boot /home /var/log /var/cache/pacman/pkg /usr
+5917	/
+91	/boot
+25	/home
+17	/var/log
+2007	/var/cache/pacman/pkg
+
+== Packages
+
+$ pacman -Q | wc -l
+691
+
+$ pacman -Qe | wc -l
+43
+
+$ pacman -Qd | wc -l
+648
+
+$ installed size by package, top 30 (MiB)
+451.0	brave-origin-bin
+298.8	noto-fonts-cjk
+234.4	gcc
+231.9	ttf-jetbrains-mono-nerd
+162.3	linux-cachyos-lts
+151.3	linux-cachyos
+146.7	llvm-libs
+142.2	linux-firmware-intel
+137.2	qt6-declarative
+111.5	papirus-icon-theme
+106.8	noto-fonts
+105.6	cmake
+104.0	linux-firmware-nvidia
+82.6	karchy-themes
+75.3	python
+68.8	qt6-base
+65.3	hyprland
+63.9	mesa
+62.4	perl
+57.4	gtk4
+55.7	guile
+53.9	gtk3
+53.7	localsend-bin
+53.4	linux-firmware-atheros
+52.5	ffmpeg
+51.6	boost-libs
+51.0	glibc
+45.1	binutils
+43.8	icu
+40.6	systemd
+
+$ pacman -Qqe
+amd-ucode
+base
+base-devel
+brave-origin-bin
+btrfs-progs
+cachyos-keyring
+cachyos-mirrorlist
+cachyos-v3-mirrorlist
+cachyos-v4-mirrorlist
+cryptsetup
+disktree-bin
+dosfstools
+efibootmgr
+fish
+git
+gnome-disk-utility
+imv
+iptables
+karchy-app-mission-center
+karchy-desktop
+karchy-keyring
+karchy-settings
+karchy-vm
+limine
+limine-mkinitcpio-hook
+limine-snapper-sync
+linux-cachyos
+linux-cachyos-lts
+linux-firmware
+localsend-bin
+man-db
+man-pages
+micro
+mkinitcpio
+mpv
+networkmanager
+omacalc
+omarchy-keyring
+omawrite
+snap-pac
+snapper
+sudo
+zlib-ng-compat
+
+== Units
+
+$ systemctl list-units --type=service --state=running --no-legend
+  dbus-broker.service         loaded active running D-Bus System Message Bus
+  greetd.service              loaded active running Greeter daemon
+  karchy-bees.service         loaded active running Background deduplication of the system disk (bees)
+  limine-snapper-sync.service loaded active running [limine-snapper-sync.service] automatically synchronizes boot entries with the Snapper snapshot list.
+  NetworkManager.service      loaded active running Network Manager
+  polkit.service              loaded active running Authorization Manager
+  qemu-guest-agent.service    loaded active running QEMU Guest Agent
+  rtkit-daemon.service        loaded active running RealtimeKit Scheduling Policy Service
+  systemd-journald.service    loaded active running Journal Service
+  systemd-logind.service      loaded active running User Login Management
+  systemd-oomd.service        loaded active running Userspace Out-Of-Memory (OOM) Killer
+  systemd-resolved.service    loaded active running Network Name Resolution
+  systemd-timesyncd.service   loaded active running Network Time Synchronization
+  systemd-udevd.service       loaded active running Rule-based Manager for Device Events and Files
+  systemd-userdbd.service     loaded active running User Database Manager
+  udisks2.service             loaded active running Disk Manager
+  upower.service              loaded active running Daemon for power management
+  user@1000.service           loaded active running User Manager for UID 1000
+
+$ systemctl list-unit-files --state=enabled --no-legend
+bluetooth.service                  enabled disabled
+getty@.service                     enabled enabled
+greetd.service                     enabled disabled
+karchy-bees.service                enabled disabled
+karchy-localsend-firewall.service  enabled disabled
+karchy-network-privacy.service     enabled disabled
+limine-snapper-sync.service        enabled disabled
+linux-modules-cleanup.service      enabled disabled
+NetworkManager-dispatcher.service  enabled disabled
+NetworkManager-wait-online.service enabled disabled
+NetworkManager.service             enabled disabled
+smartd.service                     enabled disabled
+systemd-oomd.service               enabled disabled
+systemd-resolved.service           enabled enabled
+systemd-timesyncd.service          enabled enabled
+ufw.service                        enabled disabled
+systemd-oomd.socket                enabled disabled
+systemd-resolved-monitor.socket    enabled disabled
+systemd-resolved-varlink.socket    enabled disabled
+systemd-userdbd.socket             enabled enabled
+remote-fs.target                   enabled enabled
+fstrim.timer                       enabled disabled
+fwupd-refresh.timer                enabled disabled
+karchy-mirrors.timer               enabled disabled
+paccache.timer                     enabled disabled
+snapper-cleanup.timer              enabled disabled
+
+$ systemctl list-timers --all --no-legend
+Thu 2026-12-03 19:38:50 EST        1min 8s -                                      - systemd-tmpfiles-clean.timer     systemd-tmpfiles-clean.service
+Thu 2026-12-03 19:43:27 EST           5min Thu 2026-12-03 18:57:38 EST            - fwupd-refresh.timer              fwupd-refresh.service
+Thu 2026-12-03 20:34:04 EST          56min Thu 2026-12-03 19:34:04 EST 3min 37s ago snapper-cleanup.timer            snapper-cleanup.service
+Fri 2026-12-04 00:00:00 EST       4h 22min Thu 2026-12-03 18:57:38 EST            - shadow.timer                     shadow.service
+Fri 2026-12-04 00:09:39 EST       4h 31min Thu 2026-12-03 18:57:38 EST            - man-db.timer                     man-db.service
+Mon 2026-12-07 00:00:00 EST         3 days Thu 2026-12-03 18:57:38 EST            - paccache.timer                   paccache.service
+Mon 2026-12-07 01:23:12 EST         3 days Thu 2026-12-03 18:57:38 EST            - fstrim.timer                     fstrim.service
+Mon 2026-12-07 04:12:39 EST         3 days Thu 2026-12-03 18:57:38 EST            - karchy-mirrors.timer             karchy-mirrors.service
+Fri 2026-12-11 23:25:31 EST   1 week 1 day Thu 2026-12-03 18:57:38 EST            - archlinux-keyring-wkd-sync.timer archlinux-keyring-wkd-sync.service
+Sun 2027-01-03 04:13:43 EST 4 weeks 2 days Thu 2026-12-03 18:57:38 EST            - btrfs-scrub@-.timer              btrfs-scrub@-.service
+
+$ systemctl --user -M tester@ list-units --type=service --state=running --no-legend
+  app-limine\x2dsnapper\x2dnotify@autostart.service loaded active running Limine-snapper-notify
+  at-spi-dbus-bus.service                           loaded active running Accessibility services bus
+  dbus-:1.34-org.a11y.atspi.Registry@0.service      loaded active running dbus-:1.34-org.a11y.atspi.Registry@0.service
+  dbus-broker.service                               loaded active running D-Bus User Message Bus
+  dconf.service                                     loaded active running User preferences database
+  gvfs-daemon.service                               loaded active running Virtual filesystem service
+  gvfs-mtp-volume-monitor.service                   loaded active running Virtual filesystem service - Media Transfer Protocol monitor
+  gvfs-udisks2-volume-monitor.service               loaded active running Virtual filesystem service - disk device monitor
+  karchy-clipboard-persist.service                  loaded active running Keep the clipboard after the app that copied closes (wl-clip-persist)
+  karchy-disk-health.service                        loaded active running Show disk-health warnings
+  karchy-files.service                              loaded active running Files (karchy's file explorer and drives)
+  karchy-idle-inhibit.service                       loaded active running Karchy idle inhibitors (org.freedesktop.ScreenSaver, PowerManagement)
+  karchy-prompter.service                           loaded active running Password prompts for the keyring and the SSH agent
+  karchy-session-lock-watch.service                 loaded active running Lock the screen when you switch away
+  karchy-sleep-lock.service                         loaded active running Lock Karchy before suspend
+  karchy-sleep-shares.service                       loaded active running Disconnect network shares before sleep
+  oo7-daemon.service                                loaded active running Secret service (oo7 implementation)
+  pipewire-pulse.service                            loaded active running PipeWire PulseAudio
+  pipewire.service                                  loaded active running PipeWire Multimedia Service
+  wayland-session-bindpid@1002.service              loaded active running Bind graphical session to PID 1002
+  wayland-wm-app-daemon.service                     loaded active running Fast application argument generator
+  wayland-wm@hyprland.desktop.service               loaded active running Main service for Hyprland, An intelligent dynamic tiling Wayland compositor
+  wireplumber.service                               loaded active running Multimedia Service Session Manager
+  xdg-desktop-portal-gtk.service                    loaded active running Portal service (GTK/GNOME implementation)
+  xdg-desktop-portal-hyprland.service               loaded active running Portal service (Hyprland implementation)
+  xdg-desktop-portal.service                        loaded active running Portal service
+  xdg-document-portal.service                       loaded active running flatpak document portal service
+  xdg-permission-store.service                      loaded active running sandboxed app permission store
+
+$ systemctl --user -M tester@ list-unit-files --state=enabled --no-legend
+karchy-recover-internal-monitor.service enabled enabled
+karchy-sleep-lock.service               enabled enabled
+oo7-daemon.service                      enabled enabled
+wireplumber.service                     enabled enabled
+xdg-user-dirs.service                   enabled enabled
+foot-server.socket                      enabled enabled
+p11-kit-server.socket                   enabled enabled
+pipewire-pulse.socket                   enabled enabled
+pipewire.socket                         enabled enabled
+karchy-update-check.timer               enabled enabled
+
+$ systemctl --user -M tester@ list-timers --all --no-legend
+Thu 2026-12-03 19:37:49 EST   7s -                                      - karchy-update-check.timer karchy-update-check.service
+Thu 2026-12-03 19:44:21 EST 6min Thu 2026-12-03 19:34:21 EST 3min 20s ago karchy-disk-space.timer   karchy-disk-space.service
+
+== Boot
+
+$ systemd-analyze
+Startup finished in 1.045s (firmware) + 3.261s (loader) + 652ms (kernel) + 26.369s (initrd) + 1.086s (userspace) = 32.416s 
+graphical.target reached after 1.086s in userspace.
+
+$ systemd-analyze blame | head -n 30
+26.713s sys-devices-pci0000:00-0000:00:07.0-virtio4-virtio\x2dports-vport4p1.device
+26.713s dev-virtio\x2dports-org.qemu.guest_agent.0.device
+26.713s dev-vport4p1.device
+26.700s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2dpartlabel-EFI.device
+26.700s dev-disk-by\x2dlabel-EFI.device
+26.700s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart1.device
+26.700s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2duuid-1150\x2dE0E5.device
+26.700s dev-disk-by\x2ddiskseq-1\x2dpart1.device
+26.700s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2dpartnum-1.device
+26.700s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2dlabel-EFI.device
+26.700s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2dpartuuid-db686622\x2dc76f\x2d425c\x2dae93\x2d7476550a927e.device
+26.700s dev-disk-by\x2ddesignator-esp.device
+26.700s dev-disk-by\x2dpartuuid-db686622\x2dc76f\x2d425c\x2dae93\x2d7476550a927e.device
+26.700s dev-disk-by\x2dpartlabel-EFI.device
+26.700s sys-devices-pci0000:00-0000:00:01.0-virtio0-block-vda-vda1.device
+26.700s dev-vda1.device
+26.700s dev-disk-by\x2duuid-1150\x2dE0E5.device
+26.700s dev-disk-by\x2dpath-virtio\x2dpci\x2d0000:00:01.0\x2dpart1.device
+26.698s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2dpartuuid-3a3d54c1\x2ddbea\x2d486d\x2d8eff\x2db334fc610dd4.device
+26.698s dev-disk-by\x2dpartuuid-3a3d54c1\x2ddbea\x2d486d\x2d8eff\x2db334fc610dd4.device
+26.698s dev-disk-by\x2dpartlabel-karchy.device
+26.698s dev-disk-by\x2ddiskseq-1\x2dpart2.device
+26.698s dev-disk-by\x2dpath-virtio\x2dpci\x2d0000:00:01.0\x2dpart2.device
+26.698s dev-disk-by\x2duuid-f3f29d36\x2d27f0\x2d491b\x2d9b33\x2dfa2d392dc5cc.device
+26.698s sys-devices-pci0000:00-0000:00:01.0-virtio0-block-vda-vda2.device
+26.698s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2dlabel-karchy.device
+26.698s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2duuid-f3f29d36\x2d27f0\x2d491b\x2d9b33\x2dfa2d392dc5cc.device
+26.698s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart2.device
+26.698s dev-vda2.device
+26.698s dev-disk-by\x2dpath-pci\x2d0000:00:01.0\x2dpart-by\x2dpartnum-2.device
+
+$ systemd-analyze critical-chain
+The time when unit became active or started is printed after the "@" character.
+The time the unit took to start is printed after the "+" character.
+
+graphical.target @1.086s
+└─greetd.service @1.085s
+  └─plymouth-quit-wait.service @1.044s +39ms
+    └─systemd-user-sessions.service @1.037s +5ms
+      └─network.target @1.031s
+        └─NetworkManager.service @932ms +98ms
+          └─basic.target @697ms
+            └─dbus-broker.service @672ms +24ms
+              └─dbus.socket @669ms +40us
+                └─sysinit.target @668ms
+                  └─systemd-update-utmp.service @653ms +15ms
+                    └─systemd-tmpfiles-setup.service @593ms +58ms
+                      └─local-fs.target @588ms
+                        └─boot.mount @527ms +60ms
+                          └─systemd-fsck@dev-disk-by\x2duuid-1150\x2dE0E5.service @459ms +62ms
+                            └─dev-disk-by\x2duuid-1150\x2dE0E5.device

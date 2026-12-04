@@ -1,0 +1,29 @@
+# Boot 2 (virgl), from the guest's journal (journalctl -b -o short-monotonic)
+[    0.813616] cachyos systemd[1]: Started Forward Password Requests to Plymouth.
+[   24.166230] cachyos systemd-cryptsetup[159]: Set cipher aes, mode xts-plain64, key size 512 bits for device /dev/disk/by-uuid/f3f29d36-27f0-491b-9b33-fa2d392dc5cc.
+[   25.868990] cachyos systemd[1]: Reached target Initrd Root Device.
+[   26.969826] cachyos systemd[1]: Switching root.
+[   28.109043] karchy-vm systemd[1]: Reached target Graphical Interface.
+[   28.109663] karchy-vm systemd[1]: Startup finished in 1.045s (firmware) + 3.261s (loader) + 652ms (kernel) + 26.369s (initrd) + 1.086s (userspace) = 32.416s.
+[   29.722426] karchy-vm systemd[883]: Started Main service for Hyprland, An intelligent dynamic tiling Wayland compositor.
+[   30.716417] karchy-vm systemd[883]: Startup finished in 2.488s.
+Startup finished in 1.045s (firmware) + 3.261s (loader) + 652ms (kernel) + 26.369s (initrd) + 1.086s (userspace) = 32.416s 
+graphical.target reached after 1.086s in userspace.
+timeout: 3
+default_entry: 2
+
+# Boot 1 (llvmpipe, the first boot after the install), the same lines
+[    0.866292] Started Forward Password Requests to Plymouth.
+[   14.330465] systemd-cryptsetup[161]: Set cipher aes, mode xts-plain64, key size 512 bits
+[   16.077542] Reached target Initrd Root Device.
+[   17.169392] Switching root.
+[   18.970669] Reached target Graphical Interface.
+[   18.977043] Startup finished in 1.056s (firmware) + 3.270s (loader) + 663ms (kernel) + 16.558s (initrd) + 1.754s (userspace) = 23.304s.
+systemd-cryptsetup@…service: Consumed 5.617s CPU time over 16.621s wall clock time, 1G memory peak.
+
+# Power on to graphical.target without the menu wait (3 s) and the password typing:
+#   firmware + (loader - 3 s) + kernel + initrd up to the prompt + ~2 s key derivation
+#   + "Set cipher" to "Switching root" + userspace
+# Boot 1: 1.056 + 0.270 + 0.663 + 0.866 + 2 + 2.839 + 1.754 = 9.45 s
+# Boot 2: 1.045 + 0.261 + 0.652 + 0.814 + 2 + 2.804 + 1.086 = 8.66 s
+# LUKS2 header: argon2id, time cost 9, memory 1048576 KiB, 4 threads (cryptsetup's default 2 s target)

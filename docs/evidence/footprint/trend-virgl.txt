@@ -1,0 +1,6 @@
+# time (UTC), quickshell main process PSS KiB, Hyprland PSS KiB, MemAvailable KiB; once a minute, desktop idle, GPU drawing (virgl)
+00:37:28 324432 122107 2799192
+00:38:29 324339 122107 2710556
+00:39:29 324255 122106 2675312
+00:40:30 324436 122106 2684748
+00:41:30 324396 122107 2685988

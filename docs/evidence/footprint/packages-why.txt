@@ -1,0 +1,92 @@
+$ pacman -Qi <package>  (Installed Size, Required By), in the VM
+gcc <- base-devel karchy-hyprland-titlebars
+cmake <- karchy-hyprland-titlebars
+binutils <- base-devel gcc libmakepkg-dropins mkinitcpio
+boost-libs <- gdb snapper source-highlight
+guile <- gdb gdb-common make
+perl <- autoconf automake git groff i2c-tools perl-error perl-timedate texinfo
+python <- gdb gdb-common karchy karchy-settings python-dbus python-gobject python-pyxdg smbclient snap-pac ufw uwsm vapoursynth
+ttf-jetbrains-mono-nerd <- karchy-desktop
+noto-fonts-cjk <- karchy-desktop
+papirus-icon-theme <- karchy-desktop
+linux-firmware-nvidia <- linux-firmware
+linux-firmware-intel <- linux-firmware
+llvm-libs <- mesa
+localsend-bin <- None
+brave-origin-bin <- None
+meson <- 
+ninja <- 
+make <- base-devel karchy-hyprland-titlebars
+amd-ucode base base-devel brave-origin-bin btrfs-progs cachyos-keyring cachyos-mirrorlist cachyos-v3-mirrorlist cachyos-v4-mirrorlist cryptsetup disktree-bin dosfstools efibootmgr fish git gnome-disk-utility imv iptables karchy-app-mission-center karchy-desktop karchy-keyring karchy-settings karchy-vm limine limine-mkinitcpio-hook limine-snapper-sync linux-cachyos linux-cachyos-lts linux-firmware localsend-bin man-db man-pages micro mkinitcpio mpv networkmanager omacalc omarchy-keyring omawrite snap-pac snapper sudo zlib-ng-compat gdb [35.22 MiB] <- debugedit
+gdb-common [1189.77 KiB] <- gdb
+source-highlight [3.35 MiB] <- gdb
+vapoursynth [14.05 MiB] <- ffmpeg mpv
+smbclient [30.07 MiB] <- gvfs-smb
+karchy-vm [7.92 KiB] <- None
+qemu-guest-agent [1075.84 KiB] <- karchy-vm
+spice-vdagent [136.88 KiB] <- karchy-vm
+texinfo [12.78 MiB] <- base-devel
+groff [9.45 MiB] <- base-devel man-db
+autoconf [2.25 MiB] <- base-devel
+automake [1728.71 KiB] <- base-devel
+ffmpeg [52.47 MiB] <- ffmpegthumbnailer gpu-screen-recorder karchy mpv qt6-multimedia-ffmpeg
+gtk4 [57.41 MiB] <- libadwaita mission-center
+gtk3 [53.90 MiB] <- ayatana-ido brave-origin-bin gnome-disk-utility karchy-files libayatana-appindicator libayatana-indicator libdbusmenu-gtk3 libhandy spice-vdagent xdg-desktop-portal-gtk
+qt6-declarative [137.25 MiB] <- karchy-files omacalc omawrite qt6-multimedia-ffmpeg qt6-wayland quickshell
+noto-fonts [106.82 MiB] <- brave-origin-bin karchy-desktop
+karchy-themes [82.58 MiB] <- karchy karchy-desktop
+Description     : karchy virtual machine additions: SPICE and QEMU guest agents, a display that follows the viewer's window
+Depends On      : karchy-desktop  spice-vdagent  qemu-guest-agent
+
+== -Rsp base-devel
+base-devel 0
+which 39066
+texinfo 13403811
+patch 194379
+flex 1336167
+fakeroot 149186
+debugedit 138892
+gdb 36933021
+source-highlight 3508103
+gdb-common 1218329
+cpio 1075249
+bison 2742994
+automake 1770197
+autoconf 2359671
+m4 768567
+total 63 MiB
+== -Rspdd titlebars
+karchy-hyprland-titlebars 112508
+cmake 110690686
+cppdap 1769671
+jsoncpp 896678
+libuv 740194
+rhash 371189
+total 109 MiB
+== both
+total 471 MiB, 28 packages
+
+$ linux-firmware splits (MiB), package cache, fonts, icons, journal
+linux-firmware 0.0
+linux-firmware-amd 0.9
+linux-firmware-amdgpu 27.8
+linux-firmware-atheros 53.4
+linux-firmware-broadcom 12.9
+linux-firmware-cirrus 3.1
+linux-firmware-intel 142.2
+linux-firmware-mediatek 37.0
+linux-firmware-nvidia 104.0
+linux-firmware-other 20.5
+linux-firmware-radeon 2.3
+linux-firmware-realtek 8.6
+linux-firmware-ti 5.8
+linux-firmware-whence 0.5
+total 419 MiB
+1372
+2.0G	/var/cache/pacman/pkg
+825
+48
+388M	/usr/share/icons/Papirus
+33M	/usr/share/icons/Papirus-Dark
+32M	/usr/share/icons/Papirus-Light
+Archived and active journals take up 16M in the file system.
