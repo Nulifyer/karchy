@@ -1,12 +1,14 @@
 //@ pragma UseQApplication
 import QtQuick
 import Quickshell
+import Quickshell.Hyprland
 import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Services.Greetd
 import qs.Commons
 import qs.Commons as Commons
 import "greeter"
+import "greeter/Layouts.js" as Layouts
 
 // karchy's login screen: greetd's greeter (D-130). It runs as the `greeter`
 // user in a bare Hyprland (system/greetd/greeter starts both), shows
@@ -25,7 +27,14 @@ import "greeter"
 // KARCHY_GREETER_PREVIEW=1 runs it without greetd, as a window, to look at:
 // "karchy-test" is the right password, the power buttons do nothing.
 // KARCHY_GREETER_PREVIEW_SIGNED_IN="kid,Alex Adult" makes them ask as they
-// do while those people are signed in.
+// do while those people are signed in. The layout button steps through the
+// layouts without changing the keyboard.
+//
+// What it shows of a person comes from files root keeps for this screen,
+// which can't open anyone's home (/usr/lib/karchy/account-profile, D-290):
+// their picture in /var/lib/AccountsService/icons/<name> and the keyboard
+// layouts they type in, /var/lib/karchy/sign-in/<name>.layouts. A person
+// without that file types in the install's layout (/etc/vconsole.conf).
 ShellRoot {
   id: root
 
@@ -58,19 +67,42 @@ ShellRoot {
 
   readonly property var user: users.length > 0 ? users[Math.min(userIndex, users.length - 1)] : null
 
-  // The layout Hyprland was given (system/greetd/hyprland.lua reads the same
-  // file); named on the screen unless it is plain US.
-  readonly property string keyboardLayout: {
-    var layout = "", variant = ""
-    var lines = String(vconsoleFile.text() || "").split("\n")
-    for (var i = 0; i < lines.length; i++) {
-      var m = lines[i].match(/^\s*(XKBLAYOUT|XKBVARIANT)\s*=\s*"?([^"#]*?)"?\s*$/)
-      if (!m) continue
-      if (m[1] === "XKBLAYOUT") layout = m[2]
-      else variant = m[2]
+  // Keyboard layouts (D-291), as <layout> or <layout>:<variant>: the ones
+  // Hyprland was given (system/greetd/hyprland.lua reads the same file), and
+  // the chosen person's own when they have some, which this screen loads.
+  readonly property var installLayouts: Layouts.ids(vconsoleFile.text())
+  readonly property var personLayouts: Layouts.ids(personLayoutsFile.text())
+  readonly property var wantedLayouts: personLayouts.length > 0 ? personLayouts : installLayouts
+  // What Hyprland has now (Layouts.key; nothing: the install's).
+  property string appliedLayouts: ""
+  // xkeyboard-config's names: id -> { name, short } (karchy-settings-input).
+  property var layoutNames: ({})
+  property int activeLayout: 0
+  // The main keyboard, whose layout is shown.
+  property string mainKeyboard: ""
+  readonly property var layouts: Layouts.described(wantedLayouts, layoutNames)
+
+  // Gives Hyprland the chosen person's layouts when they aren't the ones it
+  // has; the first is in use after.
+  function applyLayouts() {
+    var key = Layouts.key(wantedLayouts)
+    if (key === (appliedLayouts || Layouts.key(installLayouts))) return
+    appliedLayouts = key
+    activeLayout = 0
+    var call = Layouts.hyprlandCall(wantedLayouts)
+    if (preview || call === "") return
+    layoutProc.command = ["hyprctl", "eval", call]
+    layoutProc.running = true
+  }
+  onWantedLayoutsChanged: Qt.callLater(applyLayouts)
+
+  function nextLayout() {
+    if (layouts.length < 2) return
+    if (preview) {
+      activeLayout = (activeLayout + 1) % layouts.length
+      return
     }
-    if (layout === "" || (layout === "us" && variant === "")) return ""
-    return variant !== "" ? layout + " (" + variant + ")" : layout
+    Quickshell.execDetached(["hyprctl", "switchxkblayout", "all", "next"])
   }
 
   function fail(message) {
@@ -83,6 +115,11 @@ ShellRoot {
     // that is the error onError lets pass), and a session asked for before
     // then fails with "unable to send message".
     if (queuedPassword !== "") retryTimer.restart()
+  }
+
+  // With several layouts the one in use may be the wrong one (D-291).
+  function wrongPassword() {
+    return Commons.I18n.t(layouts.length > 1 ? "password.wrongLayout" : "password.wrong")
   }
 
   function submit(password) {
@@ -105,9 +142,14 @@ ShellRoot {
   }
 
   function stepUser(delta) {
-    if (phase !== "idle" || users.length < 2) return
+    if (users.length < 2) return
+    chooseUser((userIndex + delta + users.length) % users.length)
+  }
+
+  function chooseUser(index) {
+    if (phase !== "idle" || index < 0 || index >= users.length || index === userIndex) return
     queuedPassword = ""
-    userIndex = (userIndex + delta + users.length) % users.length
+    userIndex = index
     failure = ""
     passwordText = ""
   }
@@ -149,7 +191,7 @@ ShellRoot {
       if (!(uid >= 1000 && uid < 60000)) continue
       if (/(nologin|false)$/.test(f[6])) continue
       var full = f[4].split(",")[0].trim()
-      found.push({ name: f[0], label: full !== "" ? full : f[0] })
+      found.push({ name: f[0], label: full !== "" ? full : f[0], picture: "/var/lib/AccountsService/icons/" + f[0] })
     }
     users = found
     var wanted = String(last || "").trim()
@@ -157,7 +199,10 @@ ShellRoot {
       if (found[j].name === wanted) userIndex = j
   }
 
-  Component.onCompleted: loadUsers(passwdFile.text(), lastUserFile.text())
+  Component.onCompleted: {
+    loadUsers(passwdFile.text(), lastUserFile.text())
+    if (!preview) keyboardProc.running = true
+  }
 
   FileView {
     id: passwdFile
@@ -186,6 +231,73 @@ ShellRoot {
     printErrors: false
   }
 
+  // The chosen person's layouts; a change made while this screen shows (from
+  // their session on another seat, or over SSH) follows.
+  FileView {
+    id: personLayoutsFile
+    path: root.user ? "/var/lib/karchy/sign-in/" + root.user.name + ".layouts" : ""
+    blockLoading: true
+    printErrors: false
+    watchChanges: true
+    onFileChanged: reload()
+  }
+
+  // The layouts' names and short names, once.
+  Process {
+    id: layoutNamesProc
+    command: ["karchy-settings-input", "catalog"]
+    running: true
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var names = {}
+          JSON.parse(text).forEach(function(l) { names[l.id] = { name: l.name, short: l.short } })
+          root.layoutNames = names
+        } catch (e) {}
+      }
+    }
+  }
+
+  Process {
+    id: layoutProc
+    onExited: function(exitCode) {
+      if (exitCode !== 0) console.warn("greeter: Hyprland did not take the keyboard layouts", command[2])
+      keyboardProc.running = true
+    }
+  }
+
+  // Which layout the main keyboard is in.
+  Process {
+    id: keyboardProc
+    command: ["hyprctl", "-j", "devices"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try {
+          var keyboards = JSON.parse(text).keyboards || []
+          for (var i = 0; i < keyboards.length; i++) {
+            if (!keyboards[i].main) continue
+            root.mainKeyboard = String(keyboards[i].name)
+            root.activeLayout = Number(keyboards[i].active_layout_index) || 0
+          }
+        } catch (e) {}
+      }
+    }
+  }
+
+  // The layout switched (the button, or the switch key).
+  Connections {
+    target: Hyprland
+    enabled: !root.preview
+    function onRawEvent(event) {
+      if (String(event.name) !== "activelayout") return
+      var data = String(event.data)
+      if (root.mainKeyboard !== "" && data.slice(0, data.indexOf(",")) !== root.mainKeyboard) return
+      keyboardProc.running = true
+    }
+  }
+
   Connections {
     target: Greetd
     enabled: !root.preview
@@ -211,7 +323,7 @@ ShellRoot {
     }
 
     function onAuthFailure(message) {
-      root.fail(root.pamNotes.length > 0 ? root.pamNotes.join(" ") : Commons.I18n.t("password.wrong"))
+      root.fail(root.pamNotes.length > 0 ? root.pamNotes.join(" ") : root.wrongPassword())
     }
 
     function onReadyToLaunch() {
@@ -255,7 +367,7 @@ ShellRoot {
     onTriggered: {
       if (root.pendingPassword === "karchy-test") { root.phase = "starting"; root.queuedPassword = ""; root.passwordText = "" }
       else if (root.pendingPassword === "locked") root.fail("The account is locked due to 10 failed sign-ins. (2 minutes left to unlock)")
-      else root.fail(Commons.I18n.t("password.wrong"))
+      else root.fail(root.wrongPassword())
     }
   }
 
@@ -312,7 +424,8 @@ ShellRoot {
       userIndex: root.userIndex
       phase: root.phase
       failure: root.failure
-      keyboardLayout: root.keyboardLayout
+      layouts: root.layouts
+      activeLayout: root.activeLayout
       canSuspend: root.canSuspend
       powerPending: root.powerPending
       othersSignedIn: root.othersSignedIn
@@ -324,6 +437,8 @@ ShellRoot {
       }
       onSubmitted: function(password) { root.submit(password) }
       onUserStepped: function(delta) { root.stepUser(delta) }
+      onUserChosen: function(index) { root.chooseUser(index) }
+      onNextLayoutRequested: root.nextLayout()
       onPowerRequested: function(action) { root.power(action) }
       onPowerConfirmed: root.powerAnyway()
       onPowerCancelled: root.powerPending = ""

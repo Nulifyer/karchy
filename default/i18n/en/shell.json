@@ -274,12 +274,11 @@
     "other": "%1 and %2 others"
   },
   "greeter.namesTwo": "%1 and %2",
-  "greeter.nextUser": "Next person",
   "greeter.passwordFor": "Password for %1",
+  "greeter.people": "People on this computer",
   "greeter.powerFailed.poweroff": "Could not shut down.",
   "greeter.powerFailed.reboot": "Could not restart.",
   "greeter.powerFailed.suspend": "Could not go to sleep.",
-  "greeter.previousUser": "Previous person",
   "greeter.restart": "Restart",
   "greeter.shutDown": "Shut down",
   "greeter.signedIn": {
@@ -289,6 +288,7 @@
   "greeter.signedInDetail.poweroff": "If you shut down now, they could lose unsaved work.",
   "greeter.signedInDetail.reboot": "If you restart now, they could lose unsaved work.",
   "greeter.signedInDetail.suspend": "Their apps pause until the computer wakes.",
+  "greeter.signInAs": "Sign in as %1",
   "greeter.signingInAs": "Signing in as %1",
   "greeter.starting": "Starting the desktop…",
   "greeter.suspend": "Sleep",
@@ -493,6 +493,7 @@
     "other": "Too many tries. Wait %1 minutes"
   },
   "password.wrong": "Wrong password. Try again.",
+  "password.wrongLayout": "Wrong password. Check the keyboard layout and try again.",
   "polkit.allow": "Allow",
   "polkit.authenticationNeeded": "Authentication required",
   "polkit.authorizeRunning": "Authorize running '%1'",

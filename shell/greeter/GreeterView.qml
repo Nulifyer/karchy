@@ -10,10 +10,16 @@ import qs.Ui
 // (tools/plymouth-theme), so the two screens line up when one follows the
 // other.
 //
-// Keyboard: typing goes to the password; Enter signs in; Up and Down pick
-// another person when there are several (the buttons beside the name point
-// the same way); Tab walks to the power buttons and back; the power key is
-// Shut down. A power button
+// Several people are listed at the bottom left, as Windows' sign-in screen
+// lists its accounts (D-292): a click picks one, and so do Up and Down in the
+// password. One person is never listed: their name is above the box. A
+// picture chosen in Settings › Users shows beside the name and in the list
+// (D-290). The keyboard layout is at the bottom right beside the power
+// buttons; with two layouts or more a click goes to the next (D-291).
+//
+// Keyboard: typing goes to the password; Enter signs in; Tab walks to the
+// people, the layout and the power buttons and back; the power key is Shut
+// down. A power button
 // pressed while someone else is signed in asks in their place, naming them:
 // "… anyway" or Cancel (Esc). While a password is
 // being tried the box still takes typing, so a retry begun before "Wrong
@@ -23,15 +29,18 @@ import qs.Ui
 Item {
   id: root
 
-  // [{ name, label }], and which one signs in.
+  // [{ name, label, picture }], and which one signs in. picture is the path
+  // of their account picture, which may not be there.
   property var users: []
   property int userIndex: 0
   // "idle", "checking" (the password is being tried) or "starting".
   property string phase: "idle"
   // Why the last try or power action failed; empty when nothing did.
   property string failure: ""
-  // The keyboard layout to name under the box, empty when it is plain US.
-  property string keyboardLayout: ""
+  // The layouts the chosen person types in ({ id, name, short }) and the one
+  // in use. One layout that is plain US isn't shown.
+  property var layouts: []
+  property int activeLayout: 0
   property bool canSuspend: true
   property string passwordText: ""
   // "reboot", "poweroff" or "suspend" waiting for "… anyway" while the
@@ -42,6 +51,8 @@ Item {
   signal passwordEdited(string password)
   signal submitted(string password)
   signal userStepped(int delta)
+  signal userChosen(int index)
+  signal nextLayoutRequested()
   signal powerRequested(string action)
   signal powerConfirmed()
   signal powerCancelled()
@@ -52,6 +63,7 @@ Item {
   // Signed in and on the way to the desktop: nothing more is typed.
   readonly property bool leaving: phase === "starting"
   readonly property bool wrong: failure.length > 0 && !busy
+  readonly property var currentLayout: layouts.length > 0 ? layouts[Math.min(activeLayout, layouts.length - 1)] : null
 
   // The default theme's colours by role (themes/nulifyer; a user's own theme
   // never applies before login, D-121).
@@ -139,22 +151,21 @@ Item {
     size: root.markSize
   }
 
-  // Who signs in, between the mark and the box. One person: the name alone.
-  // Several: the arrows step through them, as Up and Down do in the field.
+  // Who signs in, between the mark and the box: their picture, when they
+  // chose one, and their name.
   Row {
     id: userRow
     anchors.horizontalCenter: parent.horizontalCenter
     y: mark.y + mark.height + Math.round((root.markToEntry - height) / 2)
-    spacing: Style.spacing.md
+    spacing: Style.spacing.lg
 
-    Button {
-      visible: root.severalUsers
+    AccountPicture {
+      id: userPicture
       anchors.verticalCenter: parent.verticalCenter
-      iconText: Icons.glyph("ui.chevron.up")
-      accessibleName: Commons.I18n.t("greeter.previousUser")
-      focusable: true
-      enabled: !root.busy
-      onClicked: root.userStepped(-1)
+      visible: hasPicture
+      size: 32
+      source: root.user ? root.user.picture || "" : ""
+      iconColor: root.softText
     }
 
     Text {
@@ -166,19 +177,9 @@ Item {
       font.pixelSize: root.captionSize
       horizontalAlignment: Text.AlignHCenter
       elide: Text.ElideRight
-      width: Math.min(implicitWidth, root.entryWidth)
+      width: Math.min(implicitWidth, root.entryWidth - (userPicture.visible ? userPicture.width + userRow.spacing : 0))
       Accessible.role: Accessible.StaticText
       Accessible.name: Commons.I18n.t("greeter.signingInAs").arg(text)
-    }
-
-    Button {
-      visible: root.severalUsers
-      anchors.verticalCenter: parent.verticalCenter
-      iconText: Icons.glyph("ui.chevron.down")
-      accessibleName: Commons.I18n.t("greeter.nextUser")
-      focusable: true
-      enabled: !root.busy
-      onClicked: root.userStepped(1)
     }
   }
 
@@ -258,31 +259,88 @@ Item {
     wrapMode: Text.NoWrap
   }
 
-  // The layout the password is typed in, when it is not plain US. The
-  // keyboard icon labels it on the screen; a screen reader hears the words.
-  Row {
+  // Everyone who can sign in, at the bottom left as on Windows, when there
+  // is more than one: the one chosen is marked. A click, Enter or Space
+  // picks another, and the keyboard goes back to the password.
+  ListView {
+    id: people
+    objectName: "greeterPeople"
+    visible: root.severalUsers
     anchors.left: parent.left
     anchors.bottom: parent.bottom
-    anchors.margins: 24
-    visible: root.keyboardLayout.length > 0
-    spacing: Style.spacing.md
-    Text {
-      anchors.verticalCenter: parent.verticalCenter
-      textFormat: Text.PlainText
-      text: Icons.glyph("input.keyboard")
-      color: root.quietText
-      font.family: Icons.family
-      font.pixelSize: Style.font.body
-    }
-    Text {
-      anchors.verticalCenter: parent.verticalCenter
-      textFormat: Text.PlainText
-      text: root.keyboardLayout
-      color: root.quietText
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      Accessible.role: Accessible.StaticText
-      Accessible.name: Commons.I18n.t("greeter.keyboardLayout").arg(text)
+    anchors.margins: 16
+    width: Math.min(280, Math.round(root.width / 3))
+    height: Math.min(contentHeight, Math.round(root.height * 0.4))
+    interactive: contentHeight > height
+    clip: interactive
+    spacing: Style.spacing.xs
+    model: root.users
+    currentIndex: root.userIndex
+    keyNavigationEnabled: false
+    Accessible.role: Accessible.List
+    Accessible.name: Commons.I18n.t("greeter.people")
+
+    delegate: Rectangle {
+      id: person
+      required property var modelData
+      required property int index
+      readonly property bool chosen: index === root.userIndex
+      readonly property bool hot: personMouse.containsMouse && !root.busy
+
+      function choose() {
+        if (!root.busy) root.userChosen(index)
+        root.focusPassword()
+      }
+
+      width: people.width
+      height: 48
+      radius: 6
+      color: chosen ? Style.selectedFill
+        : hot || activeFocus ? Style.controlFill(activeFocus, hot, Commons.Color.foreground, Commons.Color.accent)
+        : "transparent"
+      activeFocusOnTab: true
+      Keys.onReturnPressed: choose()
+      Keys.onEnterPressed: choose()
+      Keys.onSpacePressed: choose()
+      Accessible.role: Accessible.Button
+      Accessible.name: Commons.I18n.t("greeter.signInAs").arg(modelData.label)
+      Accessible.checkable: true
+      Accessible.checked: chosen
+
+      FocusRing { shown: person.activeFocus }
+
+      Row {
+        anchors.left: parent.left
+        anchors.leftMargin: Style.spacing.lg
+        anchors.verticalCenter: parent.verticalCenter
+        spacing: Style.spacing.xxl
+
+        AccountPicture {
+          anchors.verticalCenter: parent.verticalCenter
+          size: 32
+          source: person.modelData.picture || ""
+          iconColor: root.softText
+        }
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          width: person.width - 32 - Style.spacing.lg * 2 - Style.spacing.xxl
+          textFormat: Text.PlainText
+          text: person.modelData.label
+          color: person.chosen ? Commons.Color.foreground : root.softText
+          font.family: Style.font.family
+          font.pixelSize: root.captionSize
+          elide: Text.ElideRight
+        }
+      }
+
+      MouseArea {
+        id: personMouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: person.choose()
+      }
     }
   }
 
@@ -293,6 +351,47 @@ Item {
     anchors.bottom: parent.bottom
     anchors.margins: 16
     spacing: Style.spacing.md
+
+    // The layout the password is typed in. With two or more, its short name
+    // (EN, DE) and a click goes to the next, as Left Alt + Left Shift does.
+    Button {
+      objectName: "greeterLayout"
+      visible: root.layouts.length > 1
+      iconText: Icons.glyph("input.keyboard")
+      text: root.currentLayout ? String(root.currentLayout.short).toUpperCase() : ""
+      tooltipText: root.currentLayout ? root.currentLayout.name : ""
+      accessibleName: Commons.I18n.t("greeter.keyboardLayout").arg(root.currentLayout ? root.currentLayout.name : "")
+      foreground: root.softText
+      focusable: true
+      enabled: !root.leaving
+      onClicked: { root.nextLayoutRequested(); root.focusPassword() }
+    }
+
+    // One layout that isn't plain US: named, with nothing to switch to.
+    Row {
+      anchors.verticalCenter: parent.verticalCenter
+      visible: root.layouts.length === 1 && root.layouts[0].id !== "us"
+      spacing: Style.spacing.md
+      rightPadding: Style.spacing.lg
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: Icons.glyph("input.keyboard")
+        color: root.quietText
+        font.family: Icons.family
+        font.pixelSize: Style.font.body
+      }
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        textFormat: Text.PlainText
+        text: root.layouts.length > 0 ? root.layouts[0].name : ""
+        color: root.quietText
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        Accessible.role: Accessible.StaticText
+        Accessible.name: Commons.I18n.t("greeter.keyboardLayout").arg(text)
+      }
+    }
 
     Button {
       visible: root.canSuspend
