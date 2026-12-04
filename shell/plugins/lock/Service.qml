@@ -2,9 +2,11 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import Quickshell.Services.Pam
+import Quickshell.Services.UPower
 import Quickshell.Wayland
 import qs.Commons
 import qs.Commons as Commons
+import qs.Ui
 import "FingerprintModel.js" as FingerprintModel
 import "../screensaver"
 import "../osd"
@@ -21,6 +23,20 @@ Item {
   readonly property string stateHome: home + "/.local/state"
   readonly property string userName: Quickshell.env("USER") || Quickshell.env("LOGNAME")
   readonly property string currentBackgroundLink: stateHome + "/karchy/current/background"
+  // The account picture, where /usr/lib/karchy/account-profile keeps it (D-290).
+  readonly property string picturePath: "/var/lib/AccountsService/icons/" + userName
+  // The battery, on a machine with one (D-291).
+  readonly property var battery: UPower.displayDevice
+  readonly property bool hasBattery: !!(battery && battery.isPresent)
+  readonly property int batteryPercent: hasBattery ? Math.round(Number(battery.percentage || 0) * 100) : 0
+  readonly property bool batteryCharging: hasBattery && !UPower.onBattery
+
+  // The person's keyboard layouts, followed while the screen is locked
+  // (D-291): the lock offers the switch when there are two or more.
+  KeyboardLayouts {
+    id: keyboardLayouts
+    watching: root.locked || root.previewVisible
+  }
 
   property bool lockRequested: false
   property bool pendingSessionLock: false
@@ -695,6 +711,13 @@ Item {
         fingerprintUnavailable: root.fingerprintUnavailable
         showClock: root.showClock
         clockTwelveHour: root.clockTwelveHour
+        picturePath: root.picturePath
+        layouts: keyboardLayouts.layouts
+        activeLayout: keyboardLayouts.active
+        hasBattery: root.hasBattery
+        batteryPercent: root.batteryPercent
+        batteryCharging: root.batteryCharging
+        onNextLayoutRequested: keyboardLayouts.next()
         authenticatingPassword: root.authenticatingPassword
         failureMessage: root.failureMessage
         failedAttempts: root.failedAttempts
@@ -763,6 +786,12 @@ Item {
       fingerprintUnavailable: root.fingerprintUnavailable
       showClock: root.showClock
       clockTwelveHour: root.clockTwelveHour
+      picturePath: root.picturePath
+      layouts: keyboardLayouts.layouts
+      activeLayout: keyboardLayouts.active
+      hasBattery: root.hasBattery
+      batteryPercent: root.batteryPercent
+      batteryCharging: root.batteryCharging
       authenticatingPassword: false
       failureMessage: ""
       failedAttempts: 0

@@ -24,6 +24,18 @@ Item {
   property bool showClock: true
   property bool clockTwelveHour: false
   property date now: new Date()
+  // The person's account picture (D-290); the lock shows it above the field
+  // when there is one.
+  property string picturePath: ""
+  // The person's keyboard layouts ({ id, name, short }) and the one in use
+  // (D-291): shown, and switched with a click, while there are two or more.
+  property var layouts: []
+  property int activeLayout: 0
+  // The battery on a machine that has one (D-291): its charge in percent and
+  // whether it charges.
+  property bool hasBattery: false
+  property int batteryPercent: 0
+  property bool batteryCharging: false
 
   readonly property string placeholderText: Commons.I18n.t("password.enter")
   readonly property int fieldWidth: 381
@@ -46,6 +58,14 @@ Item {
   signal passwordTextEdited(string password)
   signal clearFailureRequested()
   signal wakeRequested()
+  signal nextLayoutRequested()
+
+  readonly property var currentLayout: layouts.length > 0 ? layouts[Math.min(activeLayout, layouts.length - 1)] : null
+  // power.battery.10 .. power.battery.100 by tenths, as the bar's.
+  readonly property string batteryIcon: {
+    var level = (Math.max(0, Math.min(9, Math.floor(batteryPercent / 10))) + 1) * 10
+    return (batteryCharging ? "power.battery.charging." : "power.battery.") + level
+  }
 
   function forcePasswordFocus() {
     passwordInput.forceActiveFocus()
@@ -142,7 +162,7 @@ Item {
       id: clock
       objectName: "lockClock"
       visible: root.showClock
-      anchors.bottom: inputField.top
+      anchors.bottom: picture.visible ? picture.top : inputField.top
       anchors.bottomMargin: Style.spacing.huge * 2
       anchors.horizontalCenter: inputField.horizontalCenter
       spacing: Style.spacing.sm
@@ -173,6 +193,18 @@ Item {
         font.family: Style.font.family
         font.pixelSize: Style.font.display
       }
+    }
+
+    // Whose computer this is, above the field, as Windows' lock shows it.
+    AccountPicture {
+      id: picture
+      objectName: "lockPicture"
+      visible: root.picturePath !== "" && hasPicture
+      anchors.bottom: inputField.top
+      anchors.bottomMargin: Style.spacing.huge * 2
+      anchors.horizontalCenter: inputField.horizontalCenter
+      size: Math.round(root.fieldHeight * 1.5)
+      source: root.picturePath
     }
 
     BorderSurface {
@@ -257,9 +289,9 @@ Item {
     }
 
     // Under the field, where nothing else moves when a line comes or goes:
-    // the broken reader, which stays, the power key's note for a few
-    // seconds, then Caps Lock while it is on. A
-    // wrong password shows in the field itself.
+    // the broken reader, which stays, the layout to check after a wrong
+    // password, the power key's note for a few seconds, then Caps Lock
+    // while it is on. A wrong password shows in the field itself.
     Column {
       anchors.top: inputField.bottom
       anchors.topMargin: 18
@@ -282,6 +314,20 @@ Item {
         horizontalAlignment: Text.AlignHCenter
       }
 
+      // A wrong password with several layouts: perhaps typed in the wrong
+      // one (D-291). The field says the password was wrong.
+      Text {
+        objectName: "layoutNotice"
+        textFormat: Text.PlainText
+        anchors.horizontalCenter: parent.horizontalCenter
+        visible: root.layouts.length > 1 && root.failureMessage === Commons.I18n.t("password.wrong")
+        text: Commons.I18n.t("lock.checkLayout")
+        color: Commons.Color.lock.text
+        font.family: Style.font.family
+        font.pixelSize: Style.font.heading
+        horizontalAlignment: Text.AlignHCenter
+      }
+
       Text {
         objectName: "powerMenuNotice"
         textFormat: Text.PlainText
@@ -301,6 +347,72 @@ Item {
         font.pixelSize: Style.font.heading
         horizontalAlignment: Text.AlignHCenter
         wrapMode: Text.NoWrap
+      }
+    }
+
+    // In the corner, as on Windows' lock screen: the battery and the
+    // keyboard layout, so a password typed in the wrong layout can be fixed
+    // without unlocking. The same shadow as the clock.
+    Row {
+      objectName: "lockStatus"
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      anchors.margins: Style.spacing.huge * 2
+      spacing: Style.spacing.xxl
+      visible: root.hasBattery || root.layouts.length > 1
+      layer.enabled: visible
+      layer.effect: MultiEffect {
+        shadowEnabled: true
+        shadowColor: Commons.Color.lock.background
+        shadowBlur: 0.6
+        shadowOpacity: 0.8
+      }
+
+      Row {
+        objectName: "lockBattery"
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.hasBattery
+        spacing: Style.spacing.sm
+        Accessible.role: Accessible.StaticText
+        Accessible.name: Commons.I18n.t(root.batteryCharging ? "lock.batteryCharging" : "lock.battery").arg(root.batteryPercent)
+
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: Icons.glyph(root.batteryIcon)
+          color: Commons.Color.lock.text
+          font.family: Icons.family
+          font.pixelSize: Style.font.iconLarge
+        }
+        Text {
+          anchors.verticalCenter: parent.verticalCenter
+          textFormat: Text.PlainText
+          text: Commons.I18n.t("lock.batteryPercent").arg(root.batteryPercent)
+          color: Commons.Color.lock.text
+          font.family: Style.font.family
+          font.pixelSize: Style.font.heading
+          font.features: { "tnum": 1 }
+        }
+      }
+
+      // The layout's short name (EN, DE); a click goes to the next one, as
+      // the switch key does. The field keeps the keyboard.
+      Button {
+        objectName: "lockLayout"
+        anchors.verticalCenter: parent.verticalCenter
+        visible: root.layouts.length > 1
+        iconText: Icons.glyph("input.keyboard")
+        text: root.currentLayout ? String(root.currentLayout.short).toUpperCase() : ""
+        tooltipText: root.currentLayout ? root.currentLayout.name : ""
+        accessibleName: Commons.I18n.t("greeter.keyboardLayout").arg(root.currentLayout ? root.currentLayout.name : "")
+        foreground: Commons.Color.lock.text
+        fontSize: Style.font.heading
+        iconSize: Style.font.iconLarge
+        onClicked: {
+          root.nextLayoutRequested()
+          root.wakeRequested()
+          root.forcePasswordFocus()
+        }
       }
     }
   }

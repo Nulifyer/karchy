@@ -1,0 +1,15 @@
+# karchy: give the sign-in screen this person's keyboard layouts when their
+# session starts (karchy-settings-input layout publish, D-291), so a list
+# edited by hand, or made before karchy kept one for the sign-in screen,
+# reaches it. Changes nothing when the sign-in screen already has them;
+# Settings › Input passes every change of its own at once.
+[Unit]
+Description=Give the sign-in screen your keyboard layouts
+ConditionPathExists=/usr/lib/karchy/account-profile
+# Not the login screen's own account.
+ConditionUser=!@system
+After=graphical-session.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/karchy-settings-input layout publish

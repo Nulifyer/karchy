@@ -6,7 +6,7 @@
 # terminals' own scroll_touchpad rules together. The keyboard layouts: what
 # `layout add|remove|move` keep and refuse, that the list the command shows
 # is the one default/hypr/keyboard.lua hands Hyprland, and the switch key's
-# XKB option.
+# XKB option, and the copy of the layouts the sign-in screen reads.
 # Usage: tests/settings-input.sh
 #
 # Changes nothing on the machine: a made-up home, a hyprctl with no
@@ -21,7 +21,28 @@ sandbox=$(mktemp -d)
 trap 'rm -rf "$sandbox"' EXIT
 mkdir -p "$sandbox/bin" "$sandbox/home"
 printf '#!/bin/bash\necho "{}"\n' >"$sandbox/bin/hyprctl"
-chmod +x "$sandbox/bin/hyprctl"
+# pkexec runs the root helper as it is; the helper stands in for
+# /usr/lib/karchy/account-profile: it writes the sign-in screen's layouts
+# file as that one does, and counts its calls.
+printf '#!/bin/bash\nexec "$@"\n' >"$sandbox/bin/pkexec"
+mkdir -p "$sandbox/sign-in"
+cat >"$sandbox/profile" <<'PROFILE'
+#!/bin/bash
+[[ $1 == layouts ]] || exit 64
+shift
+echo call >>"$KARCHY_SIGN_IN_DIR/calls"
+target=$KARCHY_SIGN_IN_DIR/$(id -un).layouts
+if (($# == 0)); then rm -f "$target"; exit 0; fi
+layout="" variant=""
+for l in "$@"; do
+  layout+="${layout:+,}${l%%:*}"
+  [[ $l == *:* ]] && variant+=",${l#*:}" || variant+=","
+done
+variant=${variant#,}
+{ echo "XKBLAYOUT=$layout"; [[ ${variant//,/} == "" ]] || echo "XKBVARIANT=$variant"; } >"$target"
+PROFILE
+chmod +x "$sandbox/bin/hyprctl" "$sandbox/bin/pkexec" "$sandbox/profile"
+export KARCHY_ACCOUNT_PROFILE=$sandbox/profile KARCHY_SIGN_IN_DIR=$sandbox/sign-in
 
 export HOME=$sandbox/home XDG_CONFIG_HOME=$sandbox/home/.config XDG_STATE_HOME=$sandbox/home/.local/state
 export PATH=$sandbox/bin:$PATH
@@ -276,6 +297,31 @@ check "status says none" bash -c "'$input' status | jq -e '.values.switchKey == 
 check "a key not offered is refused" refused switchKey super-space
 check "the catalog names German without dead keys" \
   bash -c "'$input' catalog | jq -e 'any(.[]; .id == \"de:nodeadkeys\" and .name == \"German (no dead keys)\" and .short == \"de\")'"
+# The sign-in screen's copy (D-291): written with every change, the way the
+# desktop loads the list, asked of root only when it differs, and taken away
+# with the person's own file.
+published=$sandbox/sign-in/$(id -un).layouts
+calls() { wc -l <"$sandbox/sign-in/calls" 2>/dev/null || echo 0; }
+printf 'XKBLAYOUT=us\n' >"$layouts_file"
+check "publish gives the sign-in screen the list" "$input" layout publish
+check "one layout as it is" test "$(cat "$published")" = "XKBLAYOUT=us"
+check "add German without dead keys, for the sign-in screen too" "$input" layout add de:nodeadkeys
+check "the sign-in screen has both, with the variant" \
+  test "$(cat "$published")" = $'XKBLAYOUT=us,de\nXKBVARIANT=,nodeadkeys'
+before=$(calls)
+check "publish again" "$input" layout publish
+check "an unchanged list asks root nothing" test "$(calls)" = "$before"
+printf 'XKBLAYOUT="ru,us"\nXKBVARIANT=phonetic,intl\n' >"$layouts_file"
+check "a hand-written file at the session's start" "$input" layout publish
+check "reaches it as the desktop loads it" test "$(cat "$published")" = $'XKBLAYOUT=us,ru\nXKBVARIANT=intl,phonetic'
+rm -f "$layouts_file"
+check "without a file of the person's" "$input" layout publish
+check "the sign-in screen uses the install's again" test ! -e "$published"
+before=$(calls)
+check "and stays so" "$input" layout publish
+check "without asking root" test "$(calls)" = "$before"
+printf 'XKBLAYOUT=gr\n' >"$layouts_file"
+
 check "reset all keeps the layouts" bash -c "'$input' reset all >/dev/null && test \"\$('$input' status | jq -r '[.layouts[].id] | join(\" \")')\" = 'us gr'"
 check "and the switch key is Alt + Shift again" test "$(xkb)" = "us,gr|,|karchy:shift_caps_compose,karchy:alt_shift_toggle"
 
