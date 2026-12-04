@@ -313,6 +313,7 @@ else
   psandbox=$(mktemp -d)
   mkdir -p "$psandbox/etc-upper" "$psandbox/etc-work" "$psandbox/lib-upper/karchy" "$psandbox/lib-work"
   cp "$profile" "$psandbox/lib-upper/karchy/account-profile"
+  [[ -e $psandbox/lib-upper/karchy/users-settings ]] || cp "$helper" "$psandbox/lib-upper/karchy/users-settings"
   # shellcheck disable=SC2016 # expanded by the inner shell
   pinside='
     mount -t overlay overlay -o "lowerdir=/etc,upperdir=$1/etc-upper,workdir=$1/etc-work" /etc || exit 90
@@ -387,9 +388,26 @@ jq -e '(.users[] | select(.name == "sam") | .picture | test("^/var/lib/AccountsS
 run "an administrator takes it away" 0 "" 1100 "$helper" picture sam remove
 [[ ! -e $icons/sam ]] && ok "it is gone" || bad "still there"
 run "root forgets a removed account" 0 "" - "$profile" --user sam forget </dev/null
+
+# Settings › Users' own command, as the page runs it for your own picture
+# (pkexec stood in for): it says it worked, and the PNG it made on the way
+# is gone afterwards.
+page=${2:-}
+if [[ -x $page ]] && command -v magick >/dev/null; then
+  mkdir -p /run/stub /run/tmp
+  printf '#!/bin/bash\ncat >/dev/null\n' >/run/stub/pkexec && chmod 755 /run/stub/pkexec
+  magick -size 40x30 xc:orange /run/pic.png
+  code=0
+  err=$(TMPDIR=/run/tmp PATH=/run/stub:$PATH "$page" picture "$(id -un)" /run/pic.png 2>&1) || code=$?
+  ((code == 0)) && [[ -z $err ]] && ok "the page's command: your picture" || bad "the page's command: exit $code [$err]"
+  [[ -z $(ls -A /run/tmp) ]] && ok "the page's command leaves no file" || bad "left behind: $(ls -A /run/tmp)"
+else
+  echo "skip the page's command (no checkout beside the helper, or no ImageMagick)"
+fi
 exit "$fails"
 CASES
-    unshare -rm bash -c "$pinside" _ "$psandbox" "$psandbox/cases" "$(realpath "$helper")" || fails=1
+    page=$(realpath "$(dirname "$helper")/../../bin/karchy-settings-users" 2>/dev/null)
+    unshare -rm bash -c "$pinside" _ "$psandbox" "$psandbox/cases" "$(realpath "$helper")" "${page:-}" || fails=1
   fi
   chmod -R u+rwx "$psandbox" 2>/dev/null
   rm -rf "$psandbox"

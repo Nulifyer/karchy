@@ -150,8 +150,12 @@ square_png() {
     fail "That file isn't a picture karchy can open."
 }
 
+# The PNG made on the way; the script's own, not picture()'s, because the
+# EXIT trap that removes it runs after picture() has returned.
+png=""
+
 picture() {
-  local name=$1 file=$2 png
+  local name=$1 file=$2
   if [[ $name == "$(id -un)" ]]; then
     [[ -x $PROFILE ]] || fail "$PROFILE is missing; update karchy-settings."
     if [[ $file == none ]]; then
