@@ -23,8 +23,11 @@
 #                               second screen, without 3D)
 #   type [--no-enter] <text>    Type text into the VM (US layout), then Enter
 #   key <combo>...              Press QEMU key combos in turn (meta_l-ret, alt-f4)
-#   click <x> <y> [right]       Click at a screenshot pixel position
-#   drag <x1> <y1> <x2> <y2>    Drag from one screenshot pixel to another
+#   click [--output N] <x> <y> [right]
+#                               Click at a screenshot pixel position (of the
+#                               second screen with --output 1)
+#   drag [--output N] <x1> <y1> <x2> <y2>
+#                               Drag from one screenshot pixel to another
 #   exec <command>              Run a shell command in the guest as root, through
 #                               the QEMU guest agent (the Arch ISO has it, and
 #                               karchy-vm installs it), and print its output;
@@ -561,6 +564,39 @@ screen_size() {
   echo "$size"
 }
 
+# The USB tablet's 0 to 32767 spans every screen the guest has turned on, side
+# by side as a run gives them (the guest lays the second to the right of the
+# first): "<width> <height> <screens on>", the width and height of one screen.
+# Clicking the second screen (--output 1) needs it on.
+pointer_area() {
+  local head=$1 size on=1
+  size=$(screen_size)
+  if [[ -z $PVE_HOST && $(vm_field screens) == 2 ]] &&
+    [[ $(guest_exec 'cat /sys/class/drm/card*-Virtual-2/status 2>/dev/null' 2>/dev/null) == connected ]]; then
+    on=2
+  fi
+  ((head < on)) || die "the guest has no screen $((head + 1)) turned on"
+  echo "$size $on"
+}
+
+# Parse [--output N] before a pointer command's numbers into POINTER_HEAD and
+# POINTER_ARGS.
+pointer_args() {
+  POINTER_HEAD=0
+  POINTER_ARGS=()
+  while (($#)); do
+    case "$1" in
+      --output)
+        POINTER_HEAD="${2:-}"
+        shift
+        ;;
+      *) POINTER_ARGS+=("$1") ;;
+    esac
+    shift
+  done
+  [[ $POINTER_HEAD =~ ^[01]$ ]] || die "--output is 0 or 1"
+}
+
 # Press QEMU key combos in turn, each held HOLD ms, PAUSE seconds apart, over
 # one monitor connection. QEMU acknowledges a key at once, but the emulated
 # keyboard's buffer is small, so even typing is paced.
@@ -659,20 +695,23 @@ cmd_key() {
 }
 
 # The USB tablet takes absolute positions from 0 to 32767 on each axis, so a
-# pixel from a screenshot is scaled by the current screen size.
+# pixel from a screenshot is scaled by the size of every screen on.
 cmd_click() {
-  local x="${1:-}" y="${2:-}" button=left size width height ax ay
+  pointer_args "$@"
+  set -- "${POINTER_ARGS[@]}"
+  local x="${1:-}" y="${2:-}" button=left width height on ax ay
   [[ $x =~ ^[0-9]+$ && $y =~ ^[0-9]+$ ]] || die "click: give x and y in pixels"
   [[ ${3:-} == "right" ]] && button=right
   require_driven
-  size=$(screen_size)
-  read -r width height <<<"$size"
+  read -r width height on <<<"$(pointer_area "$POINTER_HEAD")"
+  x=$((x + POINTER_HEAD * width))
+  width=$((width * on))
   # Arrive with a short move, as a real pointer does: the shell ignores clicks
   # on items the pointer has not moved over (Ui/PointerMoveGate.qml).
   local step
   for step in 6 0; do
-    ax=$(((x - step) * 32767 / width))
-    ay=$(((y - step) * 32767 / height))
+    ax=$(((2 * (x - step) + 1) * 32767 / (2 * width)))
+    ay=$(((2 * (y - step) + 1) * 32767 / (2 * height)))
     qmp_input "[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$ax}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$ay}}]"
     sleep 0.08
   done
@@ -684,13 +723,17 @@ cmd_click() {
 # Press at one screenshot pixel, move in steps, release at another: region
 # selectors (slurp) and anything else that needs a real drag.
 cmd_drag() {
-  local x1="${1:-}" y1="${2:-}" x2="${3:-}" y2="${4:-}" size width height i x y
+  pointer_args "$@"
+  set -- "${POINTER_ARGS[@]}"
+  local x1="${1:-}" y1="${2:-}" x2="${3:-}" y2="${4:-}" width height on i x y
   [[ $x1 =~ ^[0-9]+$ && $y1 =~ ^[0-9]+$ && $x2 =~ ^[0-9]+$ && $y2 =~ ^[0-9]+$ ]] || die "drag: give x1 y1 x2 y2 in pixels"
   require_driven
-  size=$(screen_size)
-  read -r width height <<<"$size"
+  read -r width height on <<<"$(pointer_area "$POINTER_HEAD")"
+  x1=$((x1 + POINTER_HEAD * width))
+  x2=$((x2 + POINTER_HEAD * width))
+  width=$((width * on))
   move() {
-    qmp_input "[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$(($1 * 32767 / width))}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$(($2 * 32767 / height))}}]"
+    qmp_input "[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$(((2 * $1 + 1) * 32767 / (2 * width)))}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$(((2 * $2 + 1) * 32767 / (2 * height)))}}]"
   }
   move $((x1 - 6)) $((y1 - 6)); sleep 0.08
   move "$x1" "$y1"; sleep 0.08

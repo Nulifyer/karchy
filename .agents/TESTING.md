@@ -159,7 +159,7 @@ tools/vm new [--secureboot] [--tpm]  # karchy vm create: 40 GiB, blank UEFI vars
 tools/vm run --iso [--headless] [--outputs 2]  # karchy vm start (+ open in spicy); checkout shared read-only as 9p tag "share"; 3D where a render node exists
 tools/vm screenshot <file.png>       # karchy vm screenshot (with 3D: through the SPICE socket)
 tools/vm type <text> / key <combo>   # drive the VM for unattended checks
-tools/vm click <x> <y>               # click at a screenshot pixel
+tools/vm click [--output 1] <x> <y>  # click at a screenshot pixel (of the second screen with --output 1)
 tools/vm exec [--user] <command>     # run in the guest (as root, or in the desktop session) via the guest agent
 tools/vm stop [--force]              # clean shutdown; --force pulls the plug (recent guest writes can be lost)
 tools/vm snap/restore <name>         # retry installs from a known state
