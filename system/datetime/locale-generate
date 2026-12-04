@@ -14,16 +14,18 @@
 #
 # It turns the locale's line on in /etc/locale.gen (or adds it) and runs
 # locale-gen, which compiles every line that is on. It never turns a line off:
-# someone else on the computer may use it.
+# someone else on the computer may use it. For a format in another language
+# than English it then builds the format's twin with English month and day
+# names, the person's LC_TIME (/usr/lib/karchy/locale-english-names).
 #
 # Threat reasoning. polkit lets any active, local session run this without a
 # password: a regional format is each person's own choice, as in Windows, and
 # all this does is compile locale data glibc ships. So assume the caller is
 # any program in such a session.
-# - What it can reach: one more line in /etc/locale.gen and a locale-gen
-#   run, only for a name /usr/share/i18n/SUPPORTED lists with UTF-8. The
-#   worst outcome is a few megabytes of compiled locales and a few seconds of
-#   one CPU per call.
+# - What it can reach: one more line in /etc/locale.gen, a locale-gen run and
+#   the format's twin (a few kilobytes in /usr/lib/locale), only for a name
+#   /usr/share/i18n/SUPPORTED lists with UTF-8. The worst outcome is a few
+#   megabytes of compiled locales and a few seconds of one CPU per call.
 # - Input is argv only: one name, matched against a pattern and then against
 #   SUPPORTED's lines exactly, before anything is touched. The name is written
 #   into /etc/locale.gen only as that SUPPORTED line; nothing else from the
@@ -39,6 +41,7 @@ IFS=$' \t\n'
 
 SUPPORTED=/usr/share/i18n/SUPPORTED
 LOCALE_GEN=/etc/locale.gen
+ENGLISH_NAMES=/usr/lib/karchy/locale-english-names
 
 fail() {
   echo "locale-generate: $1" >&2
@@ -55,8 +58,18 @@ grep -qxF -- "$line" "$SUPPORTED" || fail "glibc has no UTF-8 locale $name" 64
 exec 9>/run/karchy-locale-generate.lock
 flock 9
 
+compiled() { [[ $(LC_ALL=$name locale charmap 2>/dev/null) == UTF-8 ]]; }
+# The twin with English names (an English format has none), as
+# locale-english-names builds it.
+base=${name%%[.@]*}
+twin_ready() { [[ $base == en_* || -f /usr/lib/locale/$base.utf8@english/LC_TIME ]]; }
+english_names() { twin_ready || "$ENGLISH_NAMES" "$name" >/dev/null || fail "$name's English names couldn't be built"; }
+
 # Compiled already (by an earlier call, or by hand).
-[[ $(LC_ALL=$name locale charmap 2>/dev/null) == UTF-8 ]] && exit 0
+if compiled; then
+  english_names
+  exit 0
+fi
 
 if ! grep -qxF -- "$line" "$LOCALE_GEN"; then
   tmp=$(mktemp "${LOCALE_GEN%/*}/.locale.gen.XXXXXX") || fail "can't write $LOCALE_GEN"
@@ -74,4 +87,5 @@ if ! grep -qxF -- "$line" "$LOCALE_GEN"; then
 fi
 
 locale-gen >/dev/null || fail "locale-gen failed"
-[[ $(LC_ALL=$name locale charmap 2>/dev/null) == UTF-8 ]] || fail "$name was not compiled"
+compiled || fail "$name was not compiled"
+english_names

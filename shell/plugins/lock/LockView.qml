@@ -177,7 +177,7 @@ Item {
       Text {
         anchors.horizontalCenter: parent.horizontalCenter
         textFormat: Text.PlainText
-        text: root.now.toLocaleString(Qt.locale(Commons.I18n.formatLocale), root.clockTwelveHour ? "h:mm AP" : "HH:mm")
+        text: Commons.I18n.formatTime(root.now, root.clockTwelveHour ? "h:mm AP" : "HH:mm")
         color: Commons.Color.lock.text
         font.family: Style.font.family
         font.pixelSize: Style.font.displayLarge * 3

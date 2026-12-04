@@ -82,7 +82,7 @@ ColumnLayout {
   // A format as the clock would show this moment: "Thursday 14:32".
   function sample(format) {
     var week = ClockModel.isoWeekLiteral(root.now.getFullYear(), root.now.getMonth(), root.now.getDate())
-    return root.now.toLocaleString(Qt.locale(Commons.I18n.formatLocale), String(format).replace(/ww/g, week)).replace(/\n/g, " ")
+    return Commons.I18n.written(root.now, String(format).replace(/ww/g, week)).replace(/\n/g, " ")
   }
 
   function agoText(then) {
@@ -112,7 +112,8 @@ ColumnLayout {
   readonly property var englishLocale: Qt.locale("en_US")
 
   // Each format with how it writes this moment, as Windows lists them, so
-  // two Englishes tell apart: "03/12/2026 14:05".
+  // two Englishes tell apart: "03/12/2026 14:05" (its order and digits, the
+  // language's names, D-287).
   readonly property var formatOptions: {
     var now = root.now
     var list = root.formats.length > 0 ? root.formats : [{ value: root.regionFormat, label: root.regionFormat }]
@@ -121,7 +122,7 @@ ColumnLayout {
       return {
         value: format.value,
         label: format.label,
-        description: now.toLocaleDateString(locale, Locale.ShortFormat) + " " + now.toLocaleTimeString(locale, Locale.ShortFormat)
+        description: Commons.I18n.formatDate(now, Locale.ShortFormat, locale) + " " + Commons.I18n.formatTime(now, Locale.ShortFormat, locale)
       }
     })
   }
@@ -220,7 +221,7 @@ ColumnLayout {
       SettingsLabel { text: "Now" }
       SettingValue {
         // 12-hour when the bar's clock is, so the two never disagree.
-        value: Commons.I18n.longDate(root.now) + ", " + root.now.toLocaleString(Commons.I18n.dateLocale,
+        value: Commons.I18n.longDate(root.now) + ", " + Commons.I18n.formatTime(root.now,
           /AP/i.test(root.clockFormat.replace(/'[^']*'?/g, "")) ? "h:mm AP" : "HH:mm")
       }
 
@@ -291,7 +292,7 @@ ColumnLayout {
 
   Section {
     title: "Region"
-    info: "How dates, times and numbers are written for you. The language stays English. Apps opened from now on use a new format."
+    info: "How dates, times and numbers are written for you. The language stays English, and so do the names of months and days. Apps opened from now on use a new format."
 
     GridLayout {
       Layout.fillWidth: true
@@ -333,7 +334,7 @@ ColumnLayout {
       SettingValue { value: Commons.I18n.longDate(root.now) }
 
       SettingsLabel { text: "Time" }
-      SettingValue { value: root.now.toLocaleTimeString(root.regionLocale, Locale.ShortFormat) }
+      SettingValue { value: Commons.I18n.formatTime(root.now, Locale.ShortFormat) }
 
       SettingsLabel { text: "Numbers" }
       SettingValue { value: Number(1234567.89).toLocaleString(root.regionLocale, "f", 2) }

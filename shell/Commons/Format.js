@@ -1,6 +1,7 @@
 // How karchy writes a size and a date, everywhere (D-197). Sizes here; dates
-// through `I18n.shortDate` and `I18n.longDate`, which use the formats below
-// with the language's locale.
+// through `I18n.shortDate`, `I18n.longDate` and the rest, which take the
+// regional format's patterns below with the language's month and day names
+// (D-287).
 //
 // A size has a space before its unit and one decimal at most: "25.5 GB",
 // "4 GB", "819 GB", "277 MB", "6 kB".
@@ -61,6 +62,57 @@ function dayFormat(longFormat) {
   return without(String(longFormat || ""), "y+").trim() || "dddd d MMMM"
 }
 
+// A format's pattern for the language's names (D-287): karchy writes months
+// and days in English (D-49) in the regional format's order, separators and
+// digits. The words a format quotes in its own language go with its names:
+// "dddd, d 'de' MMMM 'de' yyyy" is "dddd, d MMMM yyyy", "d MMMM yyyy 'г'."
+// is "d MMMM yyyy". Quoted punctuation stays.
+function namesPattern(pattern) {
+  var word = "\u0001"
+  return String(pattern || "")
+    .replace(/'([^']*)'\.?/g, function(all, inner) { return /[^\s\d.,:;\/()\-]/.test(inner) ? word : all })
+    .replace(/\(\u0001\)/g, word)
+    .replace(/\s*\u0001+\s*/g, " ")
+    .replace(/\s+([,.;])/g, "$1")
+    .replace(/\s{2,}/g, " ")
+    .replace(/^[\s,]+|[\s,]+$/g, "")
+}
+
+// The stretch of a pattern from the first of two fields to the last, with
+// what writes the last one's unit after it ("月", "일", an ordinal's "."),
+// and without the other fields inside it and what joined them on. The heading
+// of a month ("MMMM yyyy", "yyyy年M月", "yyyy. MMMM") and a day of a month
+// ("MMMM d", "d. MMMM", "M月d日") come from a format's long date this way.
+function stretch(longFormat, first, second, others) {
+  var f = String(longFormat || "")
+  var a = new RegExp(first).exec(f), b = new RegExp(second).exec(f)
+  if (!a || !b) return ""
+  var start = Math.min(a.index, b.index)
+  var end = Math.max(a.index + a[0].length, b.index + b[0].length)
+  var tail = /^(?:[\u3000-\u9fff\uac00-\ud7af]+|\.)/.exec(f.slice(end))
+  if (tail) end += tail[0].length
+  return f.slice(start, end).replace(new RegExp(others + "(?:[^A-Za-z']|'[^']*')*", "g"), "").trim()
+}
+
+// The heading of a month: "MMMM yyyy", "yyyy. MMMM", "yyyy年M月".
+function monthYearFormat(longFormat) {
+  return stretch(longFormat, "M+", "y+", "d+") || "MMMM yyyy"
+}
+
+// A day of a month: "MMMM d", "d. MMMM", "M月d日".
+function dayMonthFormat(longFormat) {
+  return stretch(longFormat, "M+", "(^|[^d])d{1,2}(?!d)", "y+|d{3,}").replace(/^[^A-Za-z]+/, "") || "d MMMM"
+}
+
+// Western digits written with a format's own zero ("۰" for Persian).
+function digits(text, zero) {
+  var z = String(zero || "0")
+  if (z === "0" || z.length !== 1) return String(text)
+  var base = z.charCodeAt(0)
+  return String(text).replace(/[0-9]/g, function(d) { return String.fromCharCode(base + Number(d)) })
+}
+
 if (typeof module !== "undefined") {
-  module.exports = { bytes: bytes, memory: memory, shortDateFormat: shortDateFormat, dayFormat: dayFormat }
+  module.exports = { bytes: bytes, memory: memory, shortDateFormat: shortDateFormat, dayFormat: dayFormat,
+    namesPattern: namesPattern, monthYearFormat: monthYearFormat, dayMonthFormat: dayMonthFormat, digits: digits }
 }

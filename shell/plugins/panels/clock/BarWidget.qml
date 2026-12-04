@@ -56,16 +56,15 @@ BarWidget {
       root.bar.shell.updateEntryInline(root.moduleName, entry)
   }
 
-  // Day and month names follow the Karchy language, not the system locale,
-  // which only catches up at the next sign-in.
-  readonly property var formatLocale: Qt.locale(I18n.formatLocale)
-
+  // The regional format's order with the language's names (D-287), as they
+  // are now, not the session's locale, which only catches up at the next
+  // sign-in.
   // The ISO week goes in as a literal, so its digits are localized here the
   // way Qt localizes the rest of the format.
   function formatted(date) {
     var week = Model.isoWeekLiteral(date.getFullYear(), date.getMonth(), date.getDate())
     week = week.split("").map(function(digit) { return I18n.formatNumber(digit) }).join("")
-    return date.toLocaleString(root.formatLocale, activeFormat.replace(/ww/g, week))
+    return I18n.written(date, activeFormat.replace(/ww/g, week))
   }
 
   // ---- Calendar popup. Shape contract for shell.summon/hide/toggle
@@ -162,7 +161,7 @@ BarWidget {
     horizontalMargin: 8.75
     verticalPadding: 8.75
     // The full date, as Windows' clock gives it on hover.
-    tooltipText: root.displayDate.toLocaleDateString(Qt.locale(I18n.formatLocale), Locale.LongFormat)
+    tooltipText: I18n.longDate(root.displayDate)
     // The clock is text to read, not an icon to press, so a click never
     // shrinks it; the format it cycles to, or the panel it opens, is feedback.
     pressFeedbackButtons: Qt.NoButton

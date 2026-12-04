@@ -12,7 +12,9 @@
 # /usr/lib/karchy, and made-up programs over the ones that compile locales or
 # reach the session:
 #   locale       a locale is there when /run/t/compiled lists it; de_* and
-#                fr_* write "," for a decimal
+#                fr_* write "," for a decimal; an LC_TIME twin with English
+#                names when its folder is in /usr/lib/locale (built by the
+#                real locale-english-names and localedef)
 #   locale-gen   "compiles" every line that is on in /etc/locale.gen
 #   pkexec       runs the helper as it is; /run/t/dismiss is a dismissed
 #                password dialog
@@ -29,8 +31,9 @@ done
 
 sandbox=$(mktemp -d)
 trap 'chmod -R u+rwx "$sandbox" 2>/dev/null; rm -rf "$sandbox"' EXIT
-mkdir -p "$sandbox"/{etc.up,etc.work,bin.up,bin.work,lib.up/karchy,lib.work,home,locales}
+mkdir -p "$sandbox"/{etc.up,etc.work,bin.up,bin.work,lib.up/karchy,lib.up/locale,lib.work,home,locales}
 install -m755 "$root/system/datetime/locale-generate" "$sandbox/lib.up/karchy/locale-generate"
+install -m755 "$root/system/datetime/locale-english-names" "$sandbox/lib.up/karchy/locale-english-names"
 install -m644 "$root/system/datetime/region-env.sh" "$sandbox/lib.up/karchy/region-env.sh"
 printf '# made up\n#de_DE.UTF-8 UTF-8\n#de_DE ISO-8859-1\nen_US.UTF-8 UTF-8\n' >"$sandbox/etc.up/locale.gen"
 
@@ -39,7 +42,11 @@ stub locale <<'STUB'
 #!/bin/bash
 name=${LC_ALL:-${LC_NUMERIC:-${LANG:-C}}}
 there() { [[ $1 == C* || $1 == POSIX ]] || grep -qxF -- "$1" /run/t/compiled 2>/dev/null; }
-case $1 in
+case ${1:-} in
+  '') time=${LC_TIME:-}
+      if [[ $time == *@english && ! -f /usr/lib/locale/${time%%.*}.utf8@english/LC_TIME ]]; then
+        echo "locale: Cannot set LC_TIME to default locale" >&2
+      fi ;;
   charmap) if there "$name"; then echo UTF-8; else echo "locale: Cannot set LC_ALL to default locale" >&2; echo ANSI_X3.4-1968; fi ;;
   decimal_point) if there "$name" && [[ $name == de_* || $name == fr_* ]]; then echo ,; else echo .; fi ;;
 esac
@@ -152,6 +159,8 @@ datetime format de_DE.UTF-8 >/dev/null
 is "a format to add: the helper through pkexec" "$(log)" "pkexec /usr/lib/karchy/locale-generate de_DE.UTF-8;locale-gen;"
 is "...turned on in locale.gen, in place" "$(grep -n 'de_DE' /etc/locale.gen | tr '\n' ' ')" "2:de_DE.UTF-8 UTF-8 3:#de_DE ISO-8859-1 "
 is "...the format, and the first day goes with the old one" "$(keys)" "format=de_DE.UTF-8 "
+is "...and its twin with English names, LC_TIME alone" "$(ls /usr/lib/locale/de_DE.utf8@english | tr '\n' ' ')" "karchy-source LC_TIME "
+is "...whose months are English" "$(LOCPATH=/usr/lib/locale LANG=C LC_TIME=de_DE.UTF-8@english date -d 2026-12-03 '+%A, %x, %B' 2>&1)" "Thursday, 03.12.2026, December"
 clear_log
 datetime format de_DE.UTF-8 >/dev/null
 is "the same again asks nothing" "$(log)" ""
@@ -189,6 +198,24 @@ $helper fr_FR.UTF-8
 is "one already there: nothing" "$(log)" ""
 is "...and no second line" "$(grep -c '^fr_FR.UTF-8 UTF-8$' /etc/locale.gen)" "1"
 $helper sr_RS@latin && is "a modifier" "$(grep -c '^sr_RS@latin UTF-8$' /etc/locale.gen)" "1" || bad "a modifier: $?"
+is "...whose twin drops its modifier" "$(cat /usr/lib/locale/sr_RS.utf8@english/karchy-source)" "sr_RS@latin"
+$helper en_GB.UTF-8 >/dev/null
+is "an English format has no twin" "$([[ -e /usr/lib/locale/en_GB.utf8@english ]] && echo twin)" ""
+rm -rf /usr/lib/locale/fr_FR.utf8@english
+clear_log
+$helper fr_FR.UTF-8
+is "a format there without its twin: the twin is built, nothing compiled" "$(log)$(ls /usr/lib/locale/fr_FR.utf8@english)" "karchy-source
+LC_TIME"
+: >/usr/lib/locale/fr_FR.utf8@english/LC_TIME
+/usr/lib/karchy/locale-english-names --refresh
+is "refresh (after a glibc update): every twin built again" "$(LOCPATH=/usr/lib/locale LANG=C LC_TIME=fr_FR.UTF-8@english date -d 2026-12-03 '+%x %B')" "03/12/2026 December"
+echo "xx_YY.UTF-8" >/usr/lib/locale/fr_FR.utf8@english/karchy-source
+/usr/lib/karchy/locale-english-names --refresh
+is "...and one whose format glibc no longer has goes" "$([[ -e /usr/lib/locale/fr_FR.utf8@english ]] && echo there)" ""
+for arg in xx_YY '../etc' 'de_DE.UTF-8 UTF-8' '' '--help'; do
+  /usr/lib/karchy/locale-english-names "$arg" 2>/dev/null; code=$?
+  is "locale-english-names refuses [$arg]" "$code" "64"
+done
 for arg in xx_YY de_DE '../etc' 'de_DE.UTF-8 UTF-8' '' '-h'; do
   $helper "$arg" 2>/dev/null; code=$?
   is "the helper refuses [$arg]" "$code" "64"
@@ -196,11 +223,22 @@ done
 $helper de_DE.UTF-8 extra 2>/dev/null; is "...and two arguments" "$?" "64"
 is "locale.gen keeps its comments" "$(head -n 1 /etc/locale.gen)" "# made up"
 
+# ---- the computer's migration: twins for the formats picked before
+rm -rf /usr/lib/locale/*@english
+printf 'de_AT.UTF-8 UTF-8\n' >>/etc/locale.gen
+bash -euo pipefail "$(ls "$KARCHY_PATH"/migrations/machine/*-locale-english-names.sh)"
+is "machine migration: a twin for each format that is on, none for English" "$(ls /usr/lib/locale | grep '@english' | tr '\n' ' ')" \
+  "de_AT.utf8@english de_DE.utf8@english fr_FR.utf8@english sr_RS.utf8@english "
+sed -i '/^de_AT.UTF-8 UTF-8$/d' /etc/locale.gen
+
 # ---- the session's environment at sign-in
 region_env() { env -i HOME=$HOME XDG_CONFIG_HOME=$XDG_CONFIG_HOME PATH=/usr/bin sh -c '. /usr/lib/karchy/region-env.sh; echo "${LC_TIME:-none} ${LC_NUMERIC:-none} ${LC_MONETARY:-none} ${LC_MEASUREMENT:-none} ${LC_PAPER:-none} ${karchy_region:-clean}"' 2>/dev/null; }
 is "no format: nothing set" "$(region_env)" "none none none none none clean"
 datetime format de_DE.UTF-8 >/dev/null
-is "a format: the five" "$(region_env)" "de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 clean"
+is "a format: the five, dates with English names" "$(region_env)" "de_DE.UTF-8@english de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 clean"
+mv /usr/lib/locale/de_DE.utf8@english /run/t/twin
+is "...without its twin, dates in the format itself" "$(region_env)" "de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 de_DE.UTF-8 clean"
+mv /run/t/twin /usr/lib/locale/de_DE.utf8@english
 sed -i '/^de_DE.UTF-8$/d' $t/compiled
 is "a format no longer there: nothing set" "$(region_env)" "none none none none none clean"
 echo de_DE.UTF-8 >>$t/compiled
@@ -209,6 +247,7 @@ echo de_DE.UTF-8 >>$t/compiled
 rm -f "$conf"
 inherited() { env -i HOME=$HOME XDG_CONFIG_HOME=$XDG_CONFIG_HOME PATH=/usr/bin "$@" sh -c '. /usr/lib/karchy/region-env.sh; echo "${LC_TIME:-none} ${LC_PAPER:-none} ${KARCHY_REGION:-none}"' 2>/dev/null; }
 is "default again: what it set is undone" "$(inherited LC_TIME=de_DE.UTF-8 LC_PAPER=de_DE.UTF-8 KARCHY_REGION=de_DE.UTF-8)" "none none none"
+is "...the twin too" "$(inherited LC_TIME=de_DE.UTF-8@english LC_PAPER=de_DE.UTF-8 KARCHY_REGION=de_DE.UTF-8)" "none none none"
 is "...but not the person's own" "$(inherited LC_TIME=en_DK.UTF-8 LC_PAPER=de_DE.UTF-8 KARCHY_REGION=de_DE.UTF-8)" "en_DK.UTF-8 none none"
 is "...nor without a mark of its own" "$(inherited LC_TIME=de_DE.UTF-8)" "de_DE.UTF-8 none none"
 printf 'format=en_GB.UTF-8\n' >"$conf"

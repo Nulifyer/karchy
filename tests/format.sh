@@ -84,5 +84,32 @@ dddd, d. MMMM yyyy|d. MMM yyyy|dddd, d. MMMM
 dddd 'den' d. MMMM yyyy|d. MMM yyyy|dddd 'den' d. MMMM
 DATES
 
+# A format's long date for the language's names (D-287): the words it quotes
+# in its own language go; then the calendar's month heading and today's day,
+# in the format's order. The long dates are Qt 6's for each locale.
+while IFS='|' read -r locale long names month day; do
+  check "names of $locale" "$(format namesPattern "$long")" "$names"
+  check "month heading of $locale" "$(format monthYearFormat "$names")" "$month"
+  check "day of the month of $locale" "$(format dayMonthFormat "$names")" "$day"
+done <<'DATES'
+en_US|dddd, MMMM d, yyyy|dddd, MMMM d, yyyy|MMMM yyyy|MMMM d
+en_GB|dddd, d MMMM yyyy|dddd, d MMMM yyyy|MMMM yyyy|d MMMM
+de_DE|dddd, d. MMMM yyyy|dddd, d. MMMM yyyy|MMMM yyyy|d. MMMM
+es_ES|dddd, d 'de' MMMM 'de' yyyy|dddd, d MMMM yyyy|MMMM yyyy|d MMMM
+ru_RU|dddd, d MMMM yyyy 'г'.|dddd, d MMMM yyyy|MMMM yyyy|d MMMM
+hu_HU|yyyy. MMMM d., dddd|yyyy. MMMM d., dddd|yyyy. MMMM|MMMM d.
+da_DK|dddd 'den' d. MMMM yyyy|dddd d. MMMM yyyy|MMMM yyyy|d. MMMM
+ja_JP|yyyy年M月d日dddd|yyyy年M月d日dddd|yyyy年M月|M月d日
+ko_KR|yyyy년 MMMM d일 dddd|yyyy년 MMMM d일 dddd|yyyy년 MMMM|MMMM d일
+sr_RS|dddd, d. MMMM yyyy.|dddd, d. MMMM yyyy.|MMMM yyyy.|d. MMMM
+lt_LT|yyyy 'm'. MMMM d 'd'., dddd|yyyy MMMM d, dddd|yyyy MMMM|MMMM d
+lv_LV|dddd, yyyy. 'gada' d. MMMM|dddd, yyyy. d. MMMM|yyyy. MMMM|d. MMMM
+eu_ES|yyyy('e')'ko' MMMM'ren' d('a'), dddd|yyyy MMMM d, dddd|yyyy MMMM|MMMM d
+DATES
+check "quoted punctuation stays" "$(format namesPattern "H:mm:ss (tttt)")" "H:mm:ss (tttt)"
+check "a time's word goes" "$(format namesPattern "H:mm:ss 'ч'. tttt")" "H:mm:ss tttt"
+check "a format's own digits" "$(format digits "03.12.2026" "۰")" "۰۳.۱۲.۲۰۲۶"
+check "western digits stay" "$(format digits "03.12.2026" "0")" "03.12.2026"
+
 ((fail == 0)) && echo "format ok"
 exit "$fail"

@@ -106,19 +106,54 @@ QtObject {
     return Numbers.format(value, decimals, root.decimal, root.zeroDigit)
   }
 
-  // karchy's two dates (D-197), in the language's own order and words:
-  // shortDate is "Nov 24, 2026" (never all digits: "11/12/26" reads two
-  // ways), longDate "Tuesday, November 24, 2026". dayDate is the long one
-  // without its year, for a clock face.
+  // Dates and times are written in the regional format's order, separators
+  // and digits with the language's month and day names (D-287: "Thursday,
+  // 3. December 2026" in German's format), as karchy's text is English
+  // (D-49). dateLocale is the format, namesLocale the language's names.
   readonly property var dateLocale: Qt.locale(root.formatLocale)
+  readonly property var namesLocale: Qt.locale(localeSettings.formatLocale || "en-US")
+
+  // A date or time by a pattern of Qt's letters, with the names of the
+  // language and the digits of the format (`locale`, the regional format's
+  // by default).
+  function written(date, pattern, locale) {
+    return Format.digits(date.toLocaleString(root.namesLocale, String(pattern)), (locale || root.dateLocale).zeroDigit)
+  }
+  // `format` is a pattern of Qt's letters ("HH:mm") or one of the format's
+  // own (Locale.LongFormat, Locale.ShortFormat), which loses the words it
+  // quotes in its language (Format.namesPattern).
+  function formatDate(date, format, locale) {
+    var l = locale || root.dateLocale
+    return written(date, typeof format === "string" ? format : Format.namesPattern(l.dateFormat(format)), l)
+  }
+  function formatTime(date, format, locale) {
+    var l = locale || root.dateLocale
+    return written(date, typeof format === "string" ? format : Format.namesPattern(l.timeFormat(format)), l)
+  }
+  readonly property string longPattern: Format.namesPattern(root.dateLocale.dateFormat(Locale.LongFormat))
+
+  // karchy's two dates (D-197), in the format's order: shortDate is "Nov 24,
+  // 2026" (never all digits: "11/12/26" reads two ways), longDate "Tuesday,
+  // November 24, 2026". dayDate is the long one without its year, for a
+  // clock face; dayMonth today's day in the calendar's heading ("December 3",
+  // "3. December"); monthYear a month's heading ("December 2026", "2026.
+  // December", "2026年12月").
   function shortDate(date) {
-    return date.toLocaleDateString(root.dateLocale, Format.shortDateFormat(root.dateLocale.dateFormat(Locale.LongFormat)))
+    return written(date, Format.shortDateFormat(root.longPattern))
   }
   function longDate(date) {
-    return date.toLocaleDateString(root.dateLocale, Locale.LongFormat)
+    return written(date, root.longPattern)
   }
   function dayDate(date) {
-    return date.toLocaleDateString(root.dateLocale, Format.dayFormat(root.dateLocale.dateFormat(Locale.LongFormat)))
+    return written(date, Format.dayFormat(root.longPattern))
+  }
+  function dayMonth(date) {
+    return written(date, Format.dayMonthFormat(root.longPattern))
+  }
+  function monthYear(date) {
+    // A month by itself is its standalone form, where a language has two.
+    var name = String(root.namesLocale.standaloneMonthName(date.getMonth(), Locale.LongFormat)).replace(/'/g, "''")
+    return written(date, Format.monthYearFormat(root.longPattern).replace(/M{4}/, "'" + name + "'"))
   }
 
   function parseCatalog(raw) {

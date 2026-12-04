@@ -1,0 +1,13 @@
+# karchy: each regional format in another language has a twin with English
+# month and day names, the person's LC_TIME (D-287). A glibc update brings new
+# locale sources and may change what it reads, so every twin is built again
+# from them (/usr/lib/karchy/locale-english-names --refresh).
+[Trigger]
+Operation = Upgrade
+Type = Package
+Target = glibc
+
+[Action]
+Description = Building regional formats with English month and day names...
+When = PostTransaction
+Exec = /usr/lib/karchy/locale-english-names --refresh

@@ -67,17 +67,12 @@ Panel {
   // The person's first day of the week, Settings › Date & time's (D-288):
   // their own choice, else the regional format's. Clicking the grid's "W"
   // heading changes that same setting.
-  readonly property int weekStart: Model.normalizedWeekStart(Commons.I18n.firstDayOfWeek, labelLocale.firstDayOfWeek)
-  // Names follow the regional format as it is now (I18n watches it), rather
-  // than the session's locale, which only catches up at the next sign-in.
-  readonly property var labelLocale: Qt.locale(Commons.I18n.formatLocale)
-  // Qt's MMMM is the genitive form ("октября"), right beside a day but not
-  // in a month heading, so the title takes the standalone name ("октябрь")
-  // and lets each language order it against the year.
-  readonly property string monthYearLabel: Commons.I18n.t("clock.monthYear")
-    .arg(labelLocale.standaloneMonthName(viewMonth, Locale.LongFormat))
-    .arg(viewDate.toLocaleDateString(labelLocale, "yyyy"))
-  readonly property string nextWeekStartLabel: labelLocale.dayName(Model.toggledWeekStart(weekStart), Locale.LongFormat)
+  readonly property int weekStart: Model.normalizedWeekStart(Commons.I18n.firstDayOfWeek, Commons.I18n.formatFirstDayOfWeek)
+  // The regional format's order with the language's names (D-287), as it is
+  // now (I18n watches it), rather than the session's locale, which only
+  // catches up at the next sign-in: "December 2026", "2026. December".
+  readonly property string monthYearLabel: Commons.I18n.monthYear(viewDate)
+  readonly property string nextWeekStartLabel: Commons.I18n.namesLocale.dayName(Model.toggledWeekStart(weekStart), Locale.LongFormat)
   readonly property var weekdays: Model.weekdayOrder(weekStart)
   readonly property var weeks: Model.monthGrid(viewYear, viewMonth, weekStart, todayKey)
 
@@ -239,9 +234,9 @@ Panel {
     setWeekStart(Model.toggledWeekStart(root.weekStart))
   }
 
-  // English short day names, matching the rest of the interface.
+  // The language's short day names, as the rest of the interface.
   function weekdayLabel(weekday) {
-    return String(labelLocale.dayName(weekday, Locale.ShortFormat)).toUpperCase()
+    return String(Commons.I18n.namesLocale.dayName(weekday, Locale.ShortFormat)).toUpperCase()
   }
 
   WallClock {
@@ -344,7 +339,7 @@ Panel {
                 id: heroDate
                 textFormat: Text.PlainText
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.today.toLocaleDateString(root.labelLocale, Commons.I18n.t("clock.dayMonthFormat"))
+                text: Commons.I18n.dayMonth(root.today)
                 color: heroMouse.containsMouse
                   ? Style.hoverStateColor(root.contentForeground, Commons.Color.accent)
                   : root.contentForeground

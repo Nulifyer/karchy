@@ -228,12 +228,11 @@ Panel {
 
   function ageText(entry) {
     var age = Model.age(entry.ts, now, midnight)
-    var locale = Qt.locale(I18n.formatLocale)
     if (age.kind === "now") return I18n.t("notifications.now")
     if (age.kind === "minutes") return I18n.t("notifications.minutesAgo").arg(I18n.formatNumber(age.value))
-    if (age.kind === "time") return locale.toString(new Date(entry.ts * 1000), "HH:mm")
+    if (age.kind === "time") return I18n.formatTime(new Date(entry.ts * 1000), "HH:mm")
     if (age.kind === "yesterday") return I18n.t("notifications.yesterday")
-    if (age.kind === "day") return locale.toString(new Date(entry.ts * 1000), "ddd")
+    if (age.kind === "day") return I18n.formatDate(new Date(entry.ts * 1000), "ddd")
     return ""
   }
 

@@ -91,7 +91,7 @@ Item {
   // When a snapshot was taken: the short date and the time.
   function snapshotDate(seconds) {
     var date = new Date((Number(seconds) || 0) * 1000)
-    return Commons.I18n.shortDate(date) + ", " + date.toLocaleTimeString(Commons.I18n.dateLocale, "HH:mm")
+    return Commons.I18n.shortDate(date) + ", " + Commons.I18n.formatTime(date, "HH:mm")
   }
 
   function focusList() {

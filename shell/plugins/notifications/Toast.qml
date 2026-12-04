@@ -52,12 +52,11 @@ Item {
     if (s < 300) return ""
     if (s < 3600) return I18n.t("notifications.minutesAgo").arg(I18n.formatNumber(Math.round(s / 60)))
     var then = new Date(t)
-    var locale = Qt.locale(I18n.formatLocale)
     var sameDay = new Date(now).toDateString() === then.toDateString()
-    if (sameDay) return locale.toString(then, "HH:mm")
+    if (sameDay) return I18n.formatTime(then, "HH:mm")
     var yest = new Date(now - 86400000).toDateString() === then.toDateString()
     if (yest) return I18n.t("notifications.yesterday")
-    return locale.toString(then, "ddd")
+    return I18n.formatDate(then, "ddd")
   }
 
   // The card's only duration: crossfades inside its own edges.

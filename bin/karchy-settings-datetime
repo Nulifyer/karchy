@@ -47,9 +47,11 @@
 #                      how dates, times, numbers, money and measurements are
 #                      written for you: apps opened from now on use it, and
 #                      karchy's own dates at once. The language stays
-#                      English (D-49). A format this computer doesn't have
-#                      yet is added (the root helper
-#                      /usr/lib/karchy/locale-generate, through pkexec). It
+#                      English (D-49), and so are the month and day names
+#                      in dates. A format this computer doesn't have yet is
+#                      added, with its twin of English names (the root
+#                      helper /usr/lib/karchy/locale-generate, through
+#                      pkexec). It
 #                      also puts the first day of the week back to the
 #                      format's own. default: your language's
 #   first-day <day>|default
@@ -137,6 +139,19 @@ language_format() {
 
 compiled() { [[ $(LC_ALL=$1 locale charmap 2>/dev/null) == UTF-8 ]]; }
 
+# Dates and times are the format's with English month and day names (D-287):
+# its twin, which the root helper builds beside it, where that works; the
+# format itself otherwise, as region-env.sh decides at sign-in.
+time_locale() {
+  local twin="${1%%[.@]*}.UTF-8@english"
+  if [[ $1 != en_* && -z $(LC_ALL='' LC_TIME=$twin locale 2>&1 >/dev/null) ]]; then
+    echo "$twin"
+  else
+    echo "$1"
+  fi
+}
+english_names_ready() { [[ $1 == en_* || $(time_locale "$1") != "$1" ]]; }
+
 # A name glibc supports in UTF-8, as SUPPORTED writes it ("en_GB" is
 # en_GB.UTF-8); nothing for anything else.
 supported_name() {
@@ -153,6 +168,7 @@ session_region() {
   local value=$1 category
   [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || return 0
   for category in $REGION_CATEGORIES; do
+    [[ $category == LC_TIME ]] && value=$(time_locale "$1") || value=$1
     hyprctl eval "hl.env(\"$category\", \"$value\", true)" >/dev/null 2>&1 || true
   done
 }
@@ -361,7 +377,7 @@ for name in sys.stdin.read().split():
     fi
     language=$(language_format)
     [[ $name == "$language" ]] && name=""
-    if [[ -n $name ]] && ! compiled "$name"; then
+    if [[ -n $name ]] && { ! compiled "$name" || ! english_names_ready "$name"; }; then
       [[ -x $LOCALE_GENERATE ]] || fail "$LOCALE_GENERATE is missing; update karchy-settings"
       code=0
       pkexec "$LOCALE_GENERATE" "$name" >/dev/null || code=$?
