@@ -224,321 +224,331 @@ ColumnLayout {
     onDismissed: root.error = ""
   }
 
-  SettingsHeader { text: "Keyboard" }
+  Section {
+    title: "Keyboard"
+    headingGap: Style.spacing.xxl
 
-  GridLayout {
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
-
-    // Windows' keyboard list: the layouts in order, the first one the
-    // default, and Add under them.
-    RowLayout {
-      Layout.preferredWidth: Style.spacing.formLabelWidth
-      Layout.maximumWidth: root.wide ? Style.spacing.formLabelWidth : -1
-      Layout.alignment: Qt.AlignTop
-      spacing: Style.spacing.sm
-      SettingsLabel { Layout.preferredWidth: implicitWidth; text: "Layouts" }
-      InfoTip {
-        visible: root.hasNonLatin
-        Layout.alignment: Qt.AlignVCenter
-        subject: "Layouts"
-        text: "Shortcuts are read in the first layout, so one that types Latin letters stays at the top."
-      }
-      Item { Layout.fillWidth: true }
-    }
-    ColumnLayout {
+    GridLayout {
       Layout.fillWidth: true
-      spacing: Style.spacing.sm
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
 
-      Repeater {
-        model: root.layouts
-        delegate: RowLayout {
-          id: layoutRow
-          required property var modelData
-          required property int index
-          Layout.fillWidth: true
-          Layout.minimumHeight: Style.spacing.controlHeight
-          spacing: Style.spacing.md
+      // Windows' keyboard list: the layouts in order, the first one the
+      // default, and Add under them.
+      RowLayout {
+        Layout.preferredWidth: Style.spacing.formLabelWidth
+        Layout.maximumWidth: root.wide ? Style.spacing.formLabelWidth : -1
+        Layout.alignment: Qt.AlignTop
+        spacing: Style.spacing.sm
+        SettingsLabel { Layout.preferredWidth: implicitWidth; text: "Layouts" }
+        InfoTip {
+          visible: root.hasNonLatin
+          Layout.alignment: Qt.AlignVCenter
+          subject: "Layouts"
+          text: "Shortcuts are read in the first layout, so one that types Latin letters stays at the top."
+        }
+        Item { Layout.fillWidth: true }
+      }
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.sm
 
-          Text {
+        Repeater {
+          model: root.layouts
+          delegate: RowLayout {
+            id: layoutRow
+            required property var modelData
+            required property int index
             Layout.fillWidth: true
-            textFormat: Text.PlainText
-            text: layoutRow.modelData.name
-            color: Commons.Color.foreground
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            elide: Text.ElideRight
+            Layout.minimumHeight: Style.spacing.controlHeight
+            spacing: Style.spacing.md
+
+            Text {
+              Layout.fillWidth: true
+              textFormat: Text.PlainText
+              text: layoutRow.modelData.name
+              color: Commons.Color.foreground
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              elide: Text.ElideRight
+            }
+            Text {
+              visible: layoutRow.index === 0 && root.layouts.length > 1
+              textFormat: Text.PlainText
+              text: "Default"
+              color: Commons.Color.textSecondary
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+            }
+            PanelActionButton {
+              visible: root.layouts.length > 1
+              focusable: true
+              enabled: !setProc.running && root.canMoveUp(layoutRow.index)
+              busy: root.layoutBusy === "move " + layoutRow.modelData.id + " up"
+              iconText: Icons.glyph("ui.arrow.up")
+              tooltipText: "Move up"
+              Accessible.name: "Move " + layoutRow.modelData.name + " up"
+              onClicked: root.changeLayout("move", layoutRow.modelData.id, "up")
+            }
+            PanelActionButton {
+              visible: root.layouts.length > 1
+              focusable: true
+              enabled: !setProc.running && root.canMoveDown(layoutRow.index)
+              busy: root.layoutBusy === "move " + layoutRow.modelData.id + " down"
+              iconText: Icons.glyph("ui.arrow.down")
+              tooltipText: "Move down"
+              Accessible.name: "Move " + layoutRow.modelData.name + " down"
+              onClicked: root.changeLayout("move", layoutRow.modelData.id, "down")
+            }
+            PanelActionButton {
+              visible: root.layouts.length > 1
+              focusable: true
+              enabled: !setProc.running && root.canRemove(layoutRow.index)
+              busy: root.layoutBusy === "remove " + layoutRow.modelData.id
+              iconText: Icons.glyph("ui.delete")
+              tooltipText: "Remove"
+              hoverColor: Commons.Color.status.error
+              Accessible.name: "Remove " + layoutRow.modelData.name
+              onClicked: root.changeLayout("remove", layoutRow.modelData.id)
+            }
           }
-          Text {
-            visible: layoutRow.index === 0 && root.layouts.length > 1
-            textFormat: Text.PlainText
-            text: "Default"
-            color: Commons.Color.textSecondary
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-          }
-          PanelActionButton {
-            visible: root.layouts.length > 1
-            focusable: true
-            enabled: !setProc.running && root.canMoveUp(layoutRow.index)
-            busy: root.layoutBusy === "move " + layoutRow.modelData.id + " up"
-            iconText: Icons.glyph("ui.arrow.up")
-            tooltipText: "Move up"
-            Accessible.name: "Move " + layoutRow.modelData.name + " up"
-            onClicked: root.changeLayout("move", layoutRow.modelData.id, "up")
-          }
-          PanelActionButton {
-            visible: root.layouts.length > 1
-            focusable: true
-            enabled: !setProc.running && root.canMoveDown(layoutRow.index)
-            busy: root.layoutBusy === "move " + layoutRow.modelData.id + " down"
-            iconText: Icons.glyph("ui.arrow.down")
-            tooltipText: "Move down"
-            Accessible.name: "Move " + layoutRow.modelData.name + " down"
-            onClicked: root.changeLayout("move", layoutRow.modelData.id, "down")
-          }
-          PanelActionButton {
-            visible: root.layouts.length > 1
-            focusable: true
-            enabled: !setProc.running && root.canRemove(layoutRow.index)
-            busy: root.layoutBusy === "remove " + layoutRow.modelData.id
-            iconText: Icons.glyph("ui.delete")
-            tooltipText: "Remove"
-            hoverColor: Commons.Color.status.error
-            Accessible.name: "Remove " + layoutRow.modelData.name
-            onClicked: root.changeLayout("remove", layoutRow.modelData.id)
+        }
+
+        SearchableDropdown {
+          id: addPicker
+          Layout.fillWidth: true
+          showLabel: false
+          accessibleName: "Add a layout"
+          triggerLabel: "Add a layout"
+          value: ""
+          busy: root.layoutBusy.indexOf("add ") === 0
+          enabled: !setProc.running && root.addOptions.length > 0
+          options: root.addOptions
+          popupRows: 8
+          // A picker that adds: it goes back to "Add a layout" at once.
+          onChanged: function(value) {
+            addPicker.value = ""
+            root.changeLayout("add", value)
           }
         }
       }
 
-      SearchableDropdown {
-        id: addPicker
+      SettingsLabel { visible: root.layouts.length > 1; text: "Switch layouts" }
+      Dropdown {
+        visible: root.layouts.length > 1
         Layout.fillWidth: true
         showLabel: false
-        accessibleName: "Add a layout"
-        triggerLabel: "Add a layout"
-        value: ""
-        busy: root.layoutBusy.indexOf("add ") === 0
-        enabled: !setProc.running && root.addOptions.length > 0
-        options: root.addOptions
-        popupRows: 8
-        // A picker that adds: it goes back to "Add a layout" at once.
-        onChanged: function(value) {
-          addPicker.value = ""
-          root.changeLayout("add", value)
-        }
+        accessibleName: "Switch layouts"
+        value: root.values.switchKey || "alt-shift"
+        options: [
+          { value: "alt-shift", label: "Left Alt + Left Shift" },
+          { value: "ctrl-shift", label: "Left Ctrl + Left Shift" },
+          { value: "alts", label: "Left Alt + Right Alt" },
+          { value: "none", label: "None" }
+        ]
+        onChanged: function(value) { root.set("switchKey", value) }
+      }
+
+      SettingsLabel { text: "Compose key" }
+      Dropdown {
+        Layout.fillWidth: true
+        showLabel: false
+        value: root.values.compose || "shift-caps"
+        options: [
+          { value: "shift-caps", label: "Shift + Caps Lock" },
+          { value: "caps", label: "Caps Lock" },
+          { value: "ralt", label: "Right Alt" },
+          { value: "menu", label: "Menu" },
+          { value: "none", label: "None" }
+        ]
+        onChanged: function(value) { root.set("compose", value) }
+      }
+
+      SettingsLabel { text: "Key repeat rate" }
+      RangeSlider {
+        setting: "repeatRate"
+        name: "Key repeat rate"
+        low: "Slow"
+        high: "Fast"
+        spoken: function(value) { return value + " per second" }
+        minimum: 10
+        maximum: 100
+        step: 5
+        integer: true
+        fallback: 40
+      }
+
+      SettingsLabel { text: "Delay before repeat" }
+      RangeSlider {
+        setting: "repeatDelay"
+        name: "Delay before repeat"
+        low: "Short"
+        high: "Long"
+        spoken: function(value) { return value + " milliseconds" }
+        minimum: 100
+        maximum: 1000
+        step: 50
+        integer: true
+        fallback: 250
+      }
+
+      SettingsLabel { text: "Try it here" }
+      TextField {
+        Layout.fillWidth: true
+        Accessible.name: "Try the key repeat here"
+        placeholderText: "Hold down a key"
+      }
+
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Num Lock at startup"
+        checked: root.values.numlock === true
+        onToggled: root.set("numlock", !checked)
       }
     }
+  }
 
-    SettingsLabel { visible: root.layouts.length > 1; text: "Switch layouts" }
-    Dropdown {
-      visible: root.layouts.length > 1
+  Section {
+    title: "Mouse"
+    headingGap: Style.spacing.xxl
+
+    GridLayout {
       Layout.fillWidth: true
-      showLabel: false
-      accessibleName: "Switch layouts"
-      value: root.values.switchKey || "alt-shift"
-      options: [
-        { value: "alt-shift", label: "Left Alt + Left Shift" },
-        { value: "ctrl-shift", label: "Left Ctrl + Left Shift" },
-        { value: "alts", label: "Left Alt + Right Alt" },
-        { value: "none", label: "None" }
-      ]
-      onChanged: function(value) { root.set("switchKey", value) }
-    }
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Compose key" }
-    Dropdown {
-      Layout.fillWidth: true
-      showLabel: false
-      value: root.values.compose || "shift-caps"
-      options: [
-        { value: "shift-caps", label: "Shift + Caps Lock" },
-        { value: "caps", label: "Caps Lock" },
-        { value: "ralt", label: "Right Alt" },
-        { value: "menu", label: "Menu" },
-        { value: "none", label: "None" }
-      ]
-      onChanged: function(value) { root.set("compose", value) }
-    }
+      SettingsLabel { text: "Pointer speed" }
+      RangeSlider {
+        setting: "sensitivity"
+        name: "Pointer speed"
+        low: "Slow"
+        high: "Fast"
+        // Hyprland's -1 to 1, said as Windows' 1 to 20 would be: a place on the scale.
+        spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
+        minimum: -1
+        maximum: 1
+        step: 0.05
+        fallback: 0
+      }
 
-    SettingsLabel { text: "Key repeat rate" }
-    RangeSlider {
-      setting: "repeatRate"
-      name: "Key repeat rate"
-      low: "Slow"
-      high: "Fast"
-      spoken: function(value) { return value + " per second" }
-      minimum: 10
-      maximum: 100
-      step: 5
-      integer: true
-      fallback: 40
-    }
+      // How far a wheel's notch goes, in every app (Hyprland's
+      // input.scroll_factor; the touchpad has its own below).
+      SettingsLabel { text: "Scrolling speed" }
+      RangeSlider {
+        setting: "scrollFactor"
+        name: "Mouse scrolling speed"
+        low: "Slow"
+        high: "Fast"
+        spoken: function(value) { return Math.round((value - 0.25) / 2.75 * 100) + " percent" }
+        minimum: 0.25
+        maximum: 3
+        step: 0.05
+        fallback: 1
+      }
 
-    SettingsLabel { text: "Delay before repeat" }
-    RangeSlider {
-      setting: "repeatDelay"
-      name: "Delay before repeat"
-      low: "Short"
-      high: "Long"
-      spoken: function(value) { return value + " milliseconds" }
-      minimum: 100
-      maximum: 1000
-      step: 50
-      integer: true
-      fallback: 250
-    }
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Pointer acceleration"
+        info: "Faster movements travel further. Off moves the pointer exactly with the mouse."
+        checked: root.values.accelProfile !== "flat"
+        onToggled: root.set("accelProfile", checked ? "flat" : "adaptive")
+      }
 
-    SettingsLabel { text: "Try it here" }
-    TextField {
-      Layout.fillWidth: true
-      Accessible.name: "Try the key repeat here"
-      placeholderText: "Hold down a key"
-    }
-
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Num Lock at startup"
-      checked: root.values.numlock === true
-      onToggled: root.set("numlock", !checked)
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Natural scrolling"
+        info: "Content follows the wheel, like a touchscreen."
+        checked: root.values.naturalScroll === true
+        onToggled: root.set("naturalScroll", !checked)
+      }
     }
   }
 
-  SettingsHeader { text: "Mouse" }
-
-  GridLayout {
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
-
-    SettingsLabel { text: "Pointer speed" }
-    RangeSlider {
-      setting: "sensitivity"
-      name: "Pointer speed"
-      low: "Slow"
-      high: "Fast"
-      // Hyprland's -1 to 1, said as Windows' 1 to 20 would be: a place on the scale.
-      spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
-      minimum: -1
-      maximum: 1
-      step: 0.05
-      fallback: 0
-    }
-
-    // How far a wheel's notch goes, in every app (Hyprland's
-    // input.scroll_factor; the touchpad has its own below).
-    SettingsLabel { text: "Scrolling speed" }
-    RangeSlider {
-      setting: "scrollFactor"
-      name: "Mouse scrolling speed"
-      low: "Slow"
-      high: "Fast"
-      spoken: function(value) { return Math.round((value - 0.25) / 2.75 * 100) + " percent" }
-      minimum: 0.25
-      maximum: 3
-      step: 0.05
-      fallback: 1
-    }
-
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Pointer acceleration"
-      info: "Faster movements travel further. Off moves the pointer exactly with the mouse."
-      checked: root.values.accelProfile !== "flat"
-      onToggled: root.set("accelProfile", checked ? "flat" : "adaptive")
-    }
-
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Natural scrolling"
-      info: "Content follows the wheel, like a touchscreen."
-      checked: root.values.naturalScroll === true
-      onToggled: root.set("naturalScroll", !checked)
-    }
-  }
-
-  SettingsHeader { visible: root.touchpad; text: "Touchpad" }
-
-  GridLayout {
+  Section {
     visible: root.touchpad
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
+    title: "Touchpad"
+    headingGap: Style.spacing.xxl
 
-    // The touchpad's own, as Windows' Touchpad › Cursor speed; until it is
-    // set it is the mouse's.
-    SettingsLabel { text: "Pointer speed" }
-    RangeSlider {
-      setting: "touchpadSensitivity"
-      name: "Touchpad pointer speed"
-      low: "Slow"
-      high: "Fast"
-      spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
-      minimum: -1
-      maximum: 1
-      step: 0.05
-      fallback: root.current("sensitivity", 0)
-    }
+    GridLayout {
+      visible: root.touchpad
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Scrolling speed" }
-    RangeSlider {
-      setting: "touchpadScrollFactor"
-      name: "Touchpad scrolling speed"
-      low: "Slow"
-      high: "Fast"
-      // Hyprland's factor, said as a place on the scale like the pointer's.
-      spoken: function(value) { return Math.round((value - 0.1) / 1.4 * 100) + " percent" }
-      minimum: 0.1
-      maximum: 1.5
-      step: 0.05
-      fallback: 0.4
-    }
+      // The touchpad's own, as Windows' Touchpad › Cursor speed; until it is
+      // set it is the mouse's.
+      SettingsLabel { text: "Pointer speed" }
+      RangeSlider {
+        setting: "touchpadSensitivity"
+        name: "Touchpad pointer speed"
+        low: "Slow"
+        high: "Fast"
+        spoken: function(value) { return Math.round((value + 1) * 50) + " percent" }
+        minimum: -1
+        maximum: 1
+        step: 0.05
+        fallback: root.current("sensitivity", 0)
+      }
 
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Tap to click"
-      checked: root.values.tapToClick === true
-      onToggled: root.set("tapToClick", !checked)
-    }
-    // Windows' "Tap twice and drag"; both need tapping on.
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Tap twice and drag"
-      info: "Tap, then touch again and move to drag."
-      enabled: root.values.tapToClick === true
-      checked: root.values.tapAndDrag === true
-      onToggled: root.set("tapAndDrag", !checked)
-    }
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Drag lock"
-      info: "Lifting your finger doesn't drop what you drag. Tap to drop it."
-      enabled: root.values.tapToClick === true && root.values.tapAndDrag === true
-      checked: root.values.dragLock === true
-      onToggled: root.set("dragLock", !checked)
-    }
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Click with fingers"
-      info: "Two fingers right-click and three middle-click, anywhere on the pad."
-      checked: root.values.clickfinger === true
-      onToggled: root.set("clickfinger", !checked)
-    }
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Natural scrolling"
-      checked: root.values.touchpadNaturalScroll === true
-      onToggled: root.set("touchpadNaturalScroll", !checked)
-    }
-    SettingRow {
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Off while typing"
-      checked: root.values.disableWhileTyping === true
-      onToggled: root.set("disableWhileTyping", !checked)
+      SettingsLabel { text: "Scrolling speed" }
+      RangeSlider {
+        setting: "touchpadScrollFactor"
+        name: "Touchpad scrolling speed"
+        low: "Slow"
+        high: "Fast"
+        // Hyprland's factor, said as a place on the scale like the pointer's.
+        spoken: function(value) { return Math.round((value - 0.1) / 1.4 * 100) + " percent" }
+        minimum: 0.1
+        maximum: 1.5
+        step: 0.05
+        fallback: 0.4
+      }
+
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Tap to click"
+        checked: root.values.tapToClick === true
+        onToggled: root.set("tapToClick", !checked)
+      }
+      // Windows' "Tap twice and drag"; both need tapping on.
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Tap twice and drag"
+        info: "Tap, then touch again and move to drag."
+        enabled: root.values.tapToClick === true
+        checked: root.values.tapAndDrag === true
+        onToggled: root.set("tapAndDrag", !checked)
+      }
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Drag lock"
+        info: "Lifting your finger doesn't drop what you drag. Tap to drop it."
+        enabled: root.values.tapToClick === true && root.values.tapAndDrag === true
+        checked: root.values.dragLock === true
+        onToggled: root.set("dragLock", !checked)
+      }
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Click with fingers"
+        info: "Two fingers right-click and three middle-click, anywhere on the pad."
+        checked: root.values.clickfinger === true
+        onToggled: root.set("clickfinger", !checked)
+      }
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Natural scrolling"
+        checked: root.values.touchpadNaturalScroll === true
+        onToggled: root.set("touchpadNaturalScroll", !checked)
+      }
+      SettingRow {
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Off while typing"
+        checked: root.values.disableWhileTyping === true
+        onToggled: root.set("disableWhileTyping", !checked)
+      }
     }
   }
 

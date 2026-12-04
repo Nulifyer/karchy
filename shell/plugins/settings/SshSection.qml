@@ -198,75 +198,77 @@ ColumnLayout {
     }
   }
 
-  SettingsHeader {
+  Section {
     visible: root.server.enabled === true || root.authorized.length > 0
-    text: "Who can sign in"
-  }
+    title: "Who can sign in"
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
-  Text {
-    visible: root.server.enabled === true && root.authorized.length === 0
-    Layout.fillWidth: true
-    wrapMode: Text.WordWrap
-    textFormat: Text.PlainText
-    text: "No keys yet, so nobody can sign in. Add one below."
-    color: Commons.Color.status.warning
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-  }
-
-  Repeater {
-    model: root.authorized
-    delegate: Card {
-      required property var modelData
+    Text {
+      visible: root.server.enabled === true && root.authorized.length === 0
       Layout.fillWidth: true
-      title: root.keyName(modelData)
-      subtitle: root.shortPrint(modelData)
-      trailing: Button {
-        focusable: true
-        bordered: true
-        variant: "destructive"
-        text: "Remove"
-        accessibleName: "Remove " + root.keyName(modelData)
-        onClicked: root.removeAuthorized(modelData)
+      wrapMode: Text.WordWrap
+      textFormat: Text.PlainText
+      text: "No keys yet, so nobody can sign in. Add one below."
+      color: Commons.Color.status.warning
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+    }
+
+    Repeater {
+      model: root.authorized
+      delegate: Card {
+        required property var modelData
+        Layout.fillWidth: true
+        title: root.keyName(modelData)
+        subtitle: root.shortPrint(modelData)
+        trailing: Button {
+          focusable: true
+          bordered: true
+          variant: "destructive"
+          text: "Remove"
+          accessibleName: "Remove " + root.keyName(modelData)
+          onClicked: root.removeAuthorized(modelData)
+        }
       }
     }
-  }
 
-  RowLayout {
-    visible: root.server.enabled === true || root.authorized.length > 0
-    Layout.fillWidth: true
-    spacing: Style.spacing.md
-
-    TextField {
-      id: addField
+    RowLayout {
+      visible: root.server.enabled === true || root.authorized.length > 0
       Layout.fillWidth: true
-      placeholderText: "Paste a public key, or type a GitHub username"
-      onTextEdited: root.addError = ""
-      onAccepted: addButton.clicked()
+      spacing: Style.spacing.md
+
+      TextField {
+        id: addField
+        Layout.fillWidth: true
+        placeholderText: "Paste a public key, or type a GitHub username"
+        onTextEdited: root.addError = ""
+        onAccepted: addButton.clicked()
+      }
+
+      Button {
+        id: addButton
+        focusable: true
+        bordered: true
+        enabled: root.addValue !== ""
+        busy: changeProc.running && root.errorTitle === "Couldn't add the key."
+        text: root.addIsGithub ? "Add their GitHub keys" : "Add key"
+        onClicked: if (enabled) root.change(["authorized", "add", root.addValue], "Couldn't add the key.",
+          function() { addField.text = "" })
+      }
     }
 
-    Button {
-      id: addButton
-      focusable: true
-      bordered: true
-      enabled: root.addValue !== ""
-      busy: changeProc.running && root.errorTitle === "Couldn't add the key."
-      text: root.addIsGithub ? "Add their GitHub keys" : "Add key"
-      onClicked: if (enabled) root.change(["authorized", "add", root.addValue], "Couldn't add the key.",
-        function() { addField.text = "" })
+    Text {
+      visible: root.addError !== ""
+      Layout.fillWidth: true
+      Layout.topMargin: -Style.spacing.lg
+      wrapMode: Text.WordWrap
+      textFormat: Text.PlainText
+      text: root.addError
+      color: Commons.Color.status.error
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
     }
-  }
-
-  Text {
-    visible: root.addError !== ""
-    Layout.fillWidth: true
-    Layout.topMargin: -Style.spacing.lg
-    wrapMode: Text.WordWrap
-    textFormat: Text.PlainText
-    text: root.addError
-    color: Commons.Color.status.error
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
   }
 
   // Create a key… at the end of the heading, as Users' Add user….

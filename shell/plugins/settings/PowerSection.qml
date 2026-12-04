@@ -769,107 +769,112 @@ ColumnLayout {
     }
   }
 
-  SettingsHeader { visible: root.battery; text: "Battery" }
-
-  GridLayout {
+  Section {
     visible: root.battery
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
+    title: "Battery"
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
-    // Where a battery that can stops charging, a level of the computer's
-    // (D-285): vendors' "battery health" setting, KDE's "Stop charging at".
-    // 100% is a full charge.
-    SettingsLabel { visible: root.chargeLimit; text: "Charge limit" }
-    PowerAmount {
-      visible: root.chargeLimit
-      page: root
-      setting: "chargeLimit"
-      from: 25
-      to: 100
-      stepSize: 5
-      least: 25
-      format: root.percentName
-      parse: function(text) { return root.parsePercent(text, "") }
+    GridLayout {
+      visible: root.battery
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      // Where a battery that can stops charging, a level of the computer's
+      // (D-285): vendors' "battery health" setting, KDE's "Stop charging at".
+      // 100% is a full charge.
+      SettingsLabel { visible: root.chargeLimit; text: "Charge limit" }
+      PowerAmount {
+        visible: root.chargeLimit
+        page: root
+        setting: "chargeLimit"
+        from: 25
+        to: 100
+        stepSize: 5
+        least: 25
+        format: root.percentName
+        parse: function(text) { return root.parsePercent(text, "") }
+      }
+
+      SettingsLabel { text: "Low battery warning" }
+      // Each warning between its neighbours: the first over the second, both
+      // over the critical battery level.
+      PowerAmount {
+        page: root
+        setting: "battery.low"
+        from: Math.max(5, root.warnAgain + 1, root.criticalLevel + 1)
+        to: 50
+        least: from
+        format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+        parse: function(text) { return root.parsePercent(text, "") }
+      }
+
+      SettingsLabel { text: "Second warning" }
+      PowerAmount {
+        page: root
+        setting: "battery.critical"
+        from: Math.max(3, root.criticalLevel + 1)
+        to: Number(root.values["battery.low"] || 0) > 0 ? Math.min(30, Number(root.values["battery.low"]) - 1) : 30
+        least: from
+        format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
+        parse: function(text) { return root.parsePercent(text, "") }
+      }
+
+      // UPower's last resort for a laptop nobody plugs in: always under the
+      // last warning, so the warnings come first.
+      SettingsLabel { text: "Critical battery level" }
+      PowerAmount {
+        page: root
+        setting: "criticalBattery.level"
+        from: 2
+        to: root.lastWarning > 0 ? Math.min(20, root.lastWarning - 1) : 20
+        least: from
+        format: root.percentName
+        parse: function(text) { return root.parsePercent(text, "") }
+      }
+
+      SettingsLabel { text: "Critical battery action" }
+      PowerChoice { page: root; setting: "criticalBattery.action"; choices: root.criticalChoices; nameFor: root.criticalName }
+
+      // Power saver from the first warning until the charger goes in, or until
+      // another mode is picked by hand: karchy's default.
+      // On or off, so a switch, as GNOME's Automatic Power Saver is.
+      SettingRow {
+        visible: root.profiles.indexOf("power-saver") !== -1
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Automatic Power saver"
+        info: "Power saver turns on at the low battery warning, until the charger goes in or you pick another power mode."
+        enabled: root.values["battery.saver"] !== undefined
+        checked: root.values["battery.saver"] === "on"
+        busy: setProc.running && setProc.command.length > 2 && setProc.command[2] === "battery.saver"
+        onToggled: root.set("battery.saver", checked ? "off" : "on")
+      }
     }
 
-    SettingsLabel { text: "Low battery warning" }
-    // Each warning between its neighbours: the first over the second, both
-    // over the critical battery level.
-    PowerAmount {
-      page: root
-      setting: "battery.low"
-      from: Math.max(5, root.warnAgain + 1, root.criticalLevel + 1)
-      to: 50
-      least: from
-      format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
-      parse: function(text) { return root.parsePercent(text, "") }
+    GroupError { group: "battery" }
+
+    // Set by hand in shell.json: a warning the computer never gets to show.
+    InlineMessage {
+      visible: root.battery && root.ready && root.lastWarning > 0 && root.criticalLevel >= root.lastWarning
+      kind: "warning"
+      text: "The critical battery level (" + root.criticalLevel + "%) is not under the last warning (" + root.lastWarning + "%), so that warning never shows."
     }
 
-    SettingsLabel { text: "Second warning" }
-    PowerAmount {
-      page: root
-      setting: "battery.critical"
-      from: Math.max(3, root.criticalLevel + 1)
-      to: Number(root.values["battery.low"] || 0) > 0 ? Math.min(30, Number(root.values["battery.low"]) - 1) : 30
-      least: from
-      format: function(level) { return Number(level) === 0 ? "Off" : level + "%" }
-      parse: function(text) { return root.parsePercent(text, "") }
+    InlineMessage {
+      visible: root.battery && root.ready && (root.isForeign("criticalBattery.level") || root.isForeign("criticalBattery.action"))
+      kind: "warning"
+      text: root.overrideText("criticalBattery", "the critical battery", "these choices")
+      details: root.overrideFiles("criticalBattery").length > 0
+        ? root.overrideDetails("criticalBattery", "")
+        : "A file in /etc/UPower/UPower.conf.d that sorts after 60-karchy-settings.conf, or UPower hasn't started again since the change."
     }
 
-    // UPower's last resort for a laptop nobody plugs in: always under the
-    // last warning, so the warnings come first.
-    SettingsLabel { text: "Critical battery level" }
-    PowerAmount {
-      page: root
-      setting: "criticalBattery.level"
-      from: 2
-      to: root.lastWarning > 0 ? Math.min(20, root.lastWarning - 1) : 20
-      least: from
-      format: root.percentName
-      parse: function(text) { return root.parsePercent(text, "") }
+    Outcome {
+      visible: root.battery && root.criticalNote !== ""
+      text: root.criticalNote
     }
-
-    SettingsLabel { text: "Critical battery action" }
-    PowerChoice { page: root; setting: "criticalBattery.action"; choices: root.criticalChoices; nameFor: root.criticalName }
-
-    // Power saver from the first warning until the charger goes in, or until
-    // another mode is picked by hand: karchy's default.
-    // On or off, so a switch, as GNOME's Automatic Power Saver is.
-    SettingRow {
-      visible: root.profiles.indexOf("power-saver") !== -1
-      Layout.columnSpan: root.wide ? 2 : 1
-      label: "Automatic Power saver"
-      info: "Power saver turns on at the low battery warning, until the charger goes in or you pick another power mode."
-      enabled: root.values["battery.saver"] !== undefined
-      checked: root.values["battery.saver"] === "on"
-      busy: setProc.running && setProc.command.length > 2 && setProc.command[2] === "battery.saver"
-      onToggled: root.set("battery.saver", checked ? "off" : "on")
-    }
-  }
-
-  GroupError { group: "battery" }
-
-  // Set by hand in shell.json: a warning the computer never gets to show.
-  InlineMessage {
-    visible: root.battery && root.ready && root.lastWarning > 0 && root.criticalLevel >= root.lastWarning
-    kind: "warning"
-    text: "The critical battery level (" + root.criticalLevel + "%) is not under the last warning (" + root.lastWarning + "%), so that warning never shows."
-  }
-
-  InlineMessage {
-    visible: root.battery && root.ready && (root.isForeign("criticalBattery.level") || root.isForeign("criticalBattery.action"))
-    kind: "warning"
-    text: root.overrideText("criticalBattery", "the critical battery", "these choices")
-    details: root.overrideFiles("criticalBattery").length > 0
-      ? root.overrideDetails("criticalBattery", "")
-      : "A file in /etc/UPower/UPower.conf.d that sorts after 60-karchy-settings.conf, or UPower hasn't started again since the change."
-  }
-
-  Outcome {
-    visible: root.battery && root.criticalNote !== ""
-    text: root.criticalNote
   }
 
   Button {

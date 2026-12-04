@@ -9,10 +9,11 @@ import "../panels/network/Model.js" as NetModel
 // Settings › Network › Status: one card per active connection (Wi-Fi,
 // Ethernet, VPN), with the facts the panel has no room for. Names and icons
 // are the panel's.
-ColumnLayout {
+Section {
   id: root
   Layout.fillWidth: true
-  spacing: Style.spacing.lg
+  title: "Status"
+  contentSpacing: Style.spacing.lg
 
   property var page: null
   readonly property var connections: page ? page.connections : []
@@ -73,8 +74,6 @@ ColumnLayout {
   function copy(value) {
     Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "copy", value])
   }
-
-  SettingsHeader { id: header; text: "Status" }
 
   EmptyState {
     visible: root.connections.length === 0

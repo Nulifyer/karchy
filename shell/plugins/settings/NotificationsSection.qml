@@ -135,111 +135,122 @@ ColumnLayout {
 
   // Windows' "Turn on do not disturb automatically", both on by default as
   // there. What it holds back waits in the panel, as under the switch.
-  SettingsHeader { text: "Turn on do not disturb automatically" }
+  Section {
+    title: "Turn on do not disturb automatically"
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
-  SettingRow {
-    label: "When playing a game"
-    checked: root.automatic.game !== false
-    busy: setProc.running
-    onToggled: root.setAutomatic("game", !checked)
-  }
-
-  SettingRow {
-    label: "When using a full-screen app"
-    checked: root.automatic.fullscreen !== false
-    busy: setProc.running
-    onToggled: root.setAutomatic("fullscreen", !checked)
-  }
-
-  SettingsHeader { text: "Popups" }
-
-  GridLayout {
-    Layout.fillWidth: true
-    columns: root.wide ? 2 : 1
-    columnSpacing: Style.spacing.xxl
-    rowSpacing: Style.spacing.md
-
-    SettingsLabel { text: "Position" }
-    Dropdown {
-      objectName: "position"
-      showLabel: false
-      accessibleName: "Position"
-      options: [
-        { value: "top-right", label: "Top right" },
-        { value: "top-left", label: "Top left" },
-        { value: "bottom-right", label: "Bottom right" },
-        { value: "bottom-left", label: "Bottom left" }
-      ]
-      value: root.position
+    SettingRow {
+      label: "When playing a game"
+      checked: root.automatic.game !== false
       busy: setProc.running
-      onChanged: function(value) {
-        if (value !== root.position) root.run(["karchy-settings-notifications", "position", value])
+      onToggled: root.setAutomatic("game", !checked)
+    }
+
+    SettingRow {
+      label: "When using a full-screen app"
+      checked: root.automatic.fullscreen !== false
+      busy: setProc.running
+      onToggled: root.setAutomatic("fullscreen", !checked)
+    }
+  }
+
+  Section {
+    title: "Popups"
+    headingGap: Style.spacing.xxl
+
+    GridLayout {
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      SettingsLabel { text: "Position" }
+      Dropdown {
+        objectName: "position"
+        showLabel: false
+        accessibleName: "Position"
+        options: [
+          { value: "top-right", label: "Top right" },
+          { value: "top-left", label: "Top left" },
+          { value: "bottom-right", label: "Bottom right" },
+          { value: "bottom-left", label: "Bottom left" }
+        ]
+        value: root.position
+        busy: setProc.running
+        onChanged: function(value) {
+          if (value !== root.position) root.run(["karchy-settings-notifications", "position", value])
+        }
       }
     }
   }
 
-  SettingsHeader { text: "Apps" }
+  Section {
+    title: "Apps"
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
-  TextField {
-    objectName: "search"
-    visible: root.searchable
-    Layout.fillWidth: true
-    placeholderText: "Search apps"
-    Accessible.name: "Search apps"
-    onTextChanged: root.filter = text
-  }
+    TextField {
+      objectName: "search"
+      visible: root.searchable
+      Layout.fillWidth: true
+      placeholderText: "Search apps"
+      Accessible.name: "Search apps"
+      onTextChanged: root.filter = text
+    }
 
-  Text {
-    visible: root.shownApps.length === 0
-    Layout.fillWidth: true
-    textFormat: Text.PlainText
-    text: root.apps.length === 0 ? "No app has sent a notification yet."
-      : "No app matches “" + root.filter.trim() + "”."
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-    wrapMode: Text.Wrap
-  }
+    Text {
+      visible: root.shownApps.length === 0
+      Layout.fillWidth: true
+      textFormat: Text.PlainText
+      text: root.apps.length === 0 ? "No app has sent a notification yet."
+        : "No app matches “" + root.filter.trim() + "”."
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      wrapMode: Text.Wrap
+    }
 
-  ColumnLayout {
-    visible: root.shownApps.length > 0
-    Layout.fillWidth: true
-    spacing: Style.spacing.md
+    ColumnLayout {
+      visible: root.shownApps.length > 0
+      Layout.fillWidth: true
+      spacing: Style.spacing.md
 
-    Repeater {
-      id: appRepeater
-      model: root.shownApps
+      Repeater {
+        id: appRepeater
+        model: root.shownApps
 
-      GridLayout {
-        id: appRow
-        required property var modelData
-        Layout.fillWidth: true
-        columns: root.wide ? 3 : 1
-        columnSpacing: Style.spacing.xxl
-        rowSpacing: 0
+        GridLayout {
+          id: appRow
+          required property var modelData
+          Layout.fillWidth: true
+          columns: root.wide ? 3 : 1
+          columnSpacing: Style.spacing.xxl
+          rowSpacing: 0
 
-        function focusChoice() { choice.forceActiveFocus() }
+          function focusChoice() { choice.forceActiveFocus() }
 
-        // In the form's label column, so the choices line up with the
-        // controls above; a long site name keeps both of its ends.
-        SettingsLabel {
-          text: appRow.modelData.name
-          elide: Text.ElideMiddle
+          // In the form's label column, so the choices line up with the
+          // controls above; a long site name keeps both of its ends.
+          SettingsLabel {
+            text: appRow.modelData.name
+            elide: Text.ElideMiddle
+          }
+
+          ButtonGroup {
+            id: choice
+            Accessible.name: appRow.modelData.name
+            options: [
+              { value: "allow", label: "Allow" },
+              { value: "silent", label: "Silent" },
+              { value: "off", label: "Off" }
+            ]
+            value: appRow.modelData.mode
+            onChanged: function(value) { root.setMode(appRow.modelData, value) }
+          }
+
+          Item { visible: root.wide; Layout.fillWidth: true; implicitHeight: 1 }
         }
-
-        ButtonGroup {
-          id: choice
-          Accessible.name: appRow.modelData.name
-          options: [
-            { value: "allow", label: "Allow" },
-            { value: "silent", label: "Silent" },
-            { value: "off", label: "Off" }
-          ]
-          value: appRow.modelData.mode
-          onChanged: function(value) { root.setMode(appRow.modelData, value) }
-        }
-
-        Item { visible: root.wide; Layout.fillWidth: true; implicitHeight: 1 }
       }
     }
   }

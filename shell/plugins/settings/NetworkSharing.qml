@@ -9,17 +9,19 @@ import qs.Ui
 // Settings › Network › Sharing & firewall, read-only: whether the firewall
 // is on, where LocalSend may receive files, and what is open right now
 // (karchy-localsend-firewall status). There is no rule editor.
-ColumnLayout {
+Section {
   id: root
   Layout.fillWidth: true
-  spacing: Style.spacing.md
+  title: "Sharing & firewall"
+  info: "The firewall turns away connections from other devices. It opens only the ports of LocalSend and of the Quick install apps that need them (KDE Connect, Jellyfin, Plex), and only on trusted networks. Rules you add with ufw yourself aren't listed here."
+  headingGap: Style.spacing.md
 
   property var page: null
   property var fw: ({ firewall: false, incoming: "", localsend_installed: false, port: 53317, open_on: [] })
   property bool loaded: false
 
   function refresh() { if (!query.running) query.running = true }
-  function focusFirst() { header.focusInfo() }
+  function focusFirst() { root.focusInfo() }
 
   function load(text) {
     try { root.fw = JSON.parse(text); root.loaded = true } catch (e) {}
@@ -47,12 +49,6 @@ ColumnLayout {
     id: query
     command: ["karchy-localsend-firewall", "status"]
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.load(text) }
-  }
-
-  SettingsHeader {
-    id: header
-    text: "Sharing & firewall"
-    info: "The firewall turns away connections from other devices. It opens only the ports of LocalSend and of the Quick install apps that need them (KDE Connect, Jellyfin, Plex), and only on trusted networks. Rules you add with ufw yourself aren't listed here."
   }
 
   KeyValueGrid {

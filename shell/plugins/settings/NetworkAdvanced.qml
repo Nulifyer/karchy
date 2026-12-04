@@ -9,10 +9,11 @@ import qs.Ui
 // Settings › Network › Advanced: the Wi-Fi country (karchy-network-country,
 // a password through polkit) and NetworkManager's connectivity check (on or
 // off over D-Bus; local users may change it without a password).
-ColumnLayout {
+Section {
   id: root
   Layout.fillWidth: true
-  spacing: Style.spacing.md
+  title: "Advanced"
+  headingGap: Style.spacing.md
 
   property var page: null
   // karchy-network-country status --json.
@@ -69,8 +70,6 @@ ColumnLayout {
 
   NetworkAction { id: countryAct; polkit: true }
   NetworkAction { id: checkAct }
-
-  SettingsHeader { text: "Advanced" }
 
   GridLayout {
     // Hidden whole with no Wi-Fi: an empty grid would still take a row.

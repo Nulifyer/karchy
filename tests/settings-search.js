@@ -70,7 +70,7 @@ const notSettings = {
 }
 function rowsOf(source) {
   const out = []
-  const re = /\b(SettingsLabel|RowLabel|SettingsHeader|SettingRow|Section|GroupName|PageHeader)\s*\{/g
+  const re = /\b(SettingsLabel|RowLabel|SettingRow|Section|GroupName|PageHeader)\s*\{/g
   let m
   while ((m = re.exec(source))) {
     let i = re.lastIndex, depth = 1

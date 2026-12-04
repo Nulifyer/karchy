@@ -16,15 +16,26 @@ import "../panels/network/Model.js" as NetModel
 // which the VPN doesn't run); Remove on every one. A WireGuard file from a
 // VPN provider is imported here. The status is the VPN's own file, read the
 // way the network panel reads it (Model.js).
-ColumnLayout {
+Section {
   id: root
   Layout.fillWidth: true
-  spacing: Style.spacing.md
+  title: "VPN"
+  info: "Import the WireGuard file your VPN provider gives you."
+  trailing: Button {
+    id: importButton
+    focusable: true
+    bordered: true
+    text: "Import WireGuard file…"
+    // Not while the file is being chosen: that waits for the person.
+    busy: importAct.running
+    onClicked: root.importFile()
+  }
+  headingGap: Style.spacing.md
 
   property var page: null
   readonly property bool wide: width >= Style.spacing.formWide
   // karchy-network-vpn status.
-  property var info: ({ package: false, configured: false, home_lan: true, connection: "", connect_timeout: 30, profiles: [] })
+  property var setup: ({ package: false, configured: false, home_lan: true, connection: "", connect_timeout: 30, profiles: [] })
   property var vpn: NetModel.parseVpnStatus("")
   property string imported: ""
   // Setting the package up with a profile ("Set up VPN"): the profile chosen,
@@ -32,7 +43,7 @@ ColumnLayout {
   property string setupUuid: ""
   property string setupDone: ""
   property string setupError: ""
-  readonly property var wireguardProfiles: (info.profiles || []).filter(function(p) { return p.type === "wireguard" })
+  readonly property var wireguardProfiles: (setup.profiles || []).filter(function(p) { return p.type === "wireguard" })
   readonly property var setupProfile: {
     for (var i = 0; i < wireguardProfiles.length; i++)
       if (wireguardProfiles[i].uuid === setupUuid) return wireguardProfiles[i]
@@ -41,7 +52,7 @@ ColumnLayout {
   // A profile's name for what the VPN's configuration and status call it:
   // its UUID, or its name in a configuration written before (D-195).
   function profileName(ref) {
-    var profiles = info.profiles || []
+    var profiles = setup.profiles || []
     for (var i = 0; i < profiles.length; i++)
       if (profiles[i].uuid === ref) return profiles[i].name
     return String(ref || "")
@@ -70,12 +81,12 @@ ColumnLayout {
       if (root.page) root.page.refreshConnections()
     })
   }
-  readonly property bool packaged: info.package === true
+  readonly property bool packaged: setup.package === true
   readonly property string home: Quickshell.env("HOME")
 
   function refresh() { if (!infoQuery.running) infoQuery.running = true }
   function focusFirst() {
-    (packaged && info.configured ? modeGroup : setupButton.visible ? setupButton : importButton).forceActiveFocus()
+    (packaged && setup.configured ? modeGroup : setupButton.visible ? setupButton : importButton).forceActiveFocus()
   }
 
   // Profile rows keyed by UUID, rebuilt only when the set changes, so a
@@ -90,7 +101,7 @@ ColumnLayout {
     var list = next.profiles || []
     for (var i = 0; i < list.length; i++) map[list[i].uuid] = list[i]
     var ids = list.map(function(p) { return p.uuid })
-    root.info = next
+    root.setup = next
     root.profileMap = map
     if (ids.join(" ") !== root.profileIds.join(" ")) root.profileIds = ids
   }
@@ -134,7 +145,7 @@ ColumnLayout {
 
   function profileSubtitle(p) {
     var parts = [p.type === "wireguard" ? "WireGuard" : "VPN"]
-    if (root.info.configured && p.in_use) parts.push("used by the VPN")
+    if (root.setup.configured && p.in_use) parts.push("used by the VPN")
     if (p.active) parts.push("connected")
     return parts.join(", ")
   }
@@ -162,7 +173,7 @@ ColumnLayout {
 
   function askRemove(p) {
     if (!p || !p.uuid || removeAct.running || !root.page || !root.page.settings) return
-    var used = root.info.configured && p.in_use
+    var used = root.setup.configured && p.in_use
     root.page.settings.ask("Remove " + p.name + "? "
       + (used ? "The VPN turns off, and its keys and settings are deleted. To use the VPN again, import a WireGuard file and set it up."
               : "Its keys and settings are deleted. Importing its WireGuard file again brings it back."),
@@ -262,24 +273,11 @@ ColumnLayout {
   NetworkAction { id: setupAct; polkit: true }
 
   // Import at the end of the heading, as a list's "add" is everywhere.
-  SettingsHeader {
-    text: "VPN"
-    info: "Import the WireGuard file your VPN provider gives you."
-    trailing: Button {
-      id: importButton
-      focusable: true
-      bordered: true
-      text: "Import WireGuard file…"
-      // Not while the file is being chosen: that waits for the person.
-      busy: importAct.running
-      onClicked: root.importFile()
-    }
-  }
 
   // ---- with the VPN package ----
   GridLayout {
     // A mode means nothing until the VPN has a profile to use.
-    visible: root.packaged && root.info.configured
+    visible: root.packaged && root.setup.configured
     Layout.fillWidth: true
     columns: root.wide ? 2 : 1
     columnSpacing: Style.spacing.xxl
@@ -309,7 +307,7 @@ ColumnLayout {
   // Not set up: with a profile to use, one action sets it up; with none, the
   // next step is the import in the heading.
   Text {
-    visible: root.packaged && !root.info.configured && root.wireguardProfiles.length === 0
+    visible: root.packaged && !root.setup.configured && root.wireguardProfiles.length === 0
     Layout.fillWidth: true
     wrapMode: Text.Wrap
     textFormat: Text.PlainText
@@ -320,7 +318,7 @@ ColumnLayout {
   }
 
   GridLayout {
-    visible: root.packaged && !root.info.configured && root.wireguardProfiles.length > 0
+    visible: root.packaged && !root.setup.configured && root.wireguardProfiles.length > 0
     Layout.fillWidth: true
     columns: root.wide ? 2 : 1
     columnSpacing: Style.spacing.xxl
@@ -350,7 +348,7 @@ ColumnLayout {
 
   Button {
     id: setupButton
-    visible: root.packaged && !root.info.configured && root.wireguardProfiles.length > 0
+    visible: root.packaged && !root.setup.configured && root.wireguardProfiles.length > 0
     focusable: true
     variant: "primary"
     text: "Set up VPN"
@@ -389,13 +387,13 @@ ColumnLayout {
   // What it is doing now: rows under the VPN heading, not a section of
   // their own (a rule inside a section reads as a new one).
   KeyValueGrid {
-    visible: root.packaged && root.info.configured && root.facts.length > 0
+    visible: root.packaged && root.setup.configured && root.facts.length > 0
     Layout.fillWidth: true
     valueColumn: Style.spacing.formControlColumn
     rows: root.facts
   }
   Text {
-    visible: root.packaged && root.info.configured && root.facts.length > 0 && root.vpn.mode !== "off"
+    visible: root.packaged && root.setup.configured && root.facts.length > 0 && root.vpn.mode !== "off"
     Layout.fillWidth: true
     Layout.maximumWidth: Style.spacing.textMaxWidth
     wrapMode: Text.Wrap
@@ -407,10 +405,10 @@ ColumnLayout {
   }
 
   SettingRow {
-    visible: root.packaged && root.info.configured
+    visible: root.packaged && root.setup.configured
     label: "Local devices on trusted networks"
     info: "With the VPN on at home, the NAS, the printer and names like nas.lan stay reachable beside it."
-    checked: root.info.home_lan
+    checked: root.setup.home_lan
     busy: homeAct.running
     onToggled: homeAct.start(["karchy-network-vpn", "home-lan", checked ? "no" : "yes"], function() { root.refresh() })
   }
@@ -439,7 +437,7 @@ ColumnLayout {
       subtitle: root.profileSubtitle(card.profile)
       trailing: [
         Button {
-          visible: card.profile.type === "wireguard" && root.info.configured && !card.profile.in_use
+          visible: card.profile.type === "wireguard" && root.setup.configured && !card.profile.in_use
           focusable: true
           bordered: true
           text: "Use for the VPN"
@@ -506,10 +504,10 @@ ColumnLayout {
   }
   // A profile imported while the VPN uses another: one action switches it.
   InlineMessage {
-    readonly property bool other: root.packaged && root.info.configured
+    readonly property bool other: root.packaged && root.setup.configured
     kind: "info"
     text: root.imported === "" ? ""
-      : other ? "Imported as " + root.imported + ". The VPN uses " + (root.profileName(root.info.connection) || "another profile") + "."
+      : other ? "Imported as " + root.imported + ". The VPN uses " + (root.profileName(root.setup.connection) || "another profile") + "."
       : root.packaged ? "Imported as " + root.imported + ". Choose Set up VPN to use it."
       : "Imported as " + root.imported + ". Switch it on above to connect."
     actionText: other && root.setupProfile ? "Use " + root.imported + " instead" : ""

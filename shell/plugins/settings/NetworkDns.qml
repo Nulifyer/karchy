@@ -11,10 +11,12 @@ import qs.Ui
 // D-68). Changes are written by its root helper (a password through polkit,
 // remembered for a few minutes) and applied to the connections at once.
 // Below the choices: what each connection uses right now, in words.
-ColumnLayout {
+Section {
   id: root
   Layout.fillWidth: true
-  spacing: Style.spacing.md
+  title: "DNS"
+  info: "These servers are used on networks you haven't trusted."
+  headingGap: Style.spacing.md
 
   property var page: null
   // karchy-network-dns status.
@@ -170,8 +172,6 @@ ColumnLayout {
       onFileChanged: { reload(); root.refresh() }
     }
   }
-
-  SettingsHeader { text: "DNS"; info: "These servers are used on networks you haven't trusted." }
 
   InlineMessage {
     kind: "error"

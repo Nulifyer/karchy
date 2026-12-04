@@ -5,8 +5,11 @@ import qs.Commons as Commons
 
 // A part of a window page: a rule, a small-caps heading, then its content,
 // with no box around it. Every page of Settings and of the Updates, VMs and
-// Containers windows is built from these (D-114); `Card` is for one item
-// among like items (a disk, a key, a connection), not for a part of a page.
+// Containers windows is built from these (D-114, D-306), and it is the only
+// heading a window page has; `Card` is for one item among like items (a
+// disk, a key, a connection), not for a part of a page. The heading's text
+// is a `PanelSectionHeader`, which a bar panel uses by itself and a window
+// only as the caption of a list or of a table's column.
 //
 //   Section {
 //     title: "Night light"
@@ -37,6 +40,11 @@ ColumnLayout {
   // The gap between the section's own children: the gap between a form's
   // rows, so rows keep one pitch whether a grid or the section stacks them.
   property int contentSpacing: Style.spacing.md
+  // The gap between the heading and the content under it.
+  property int headingGap: Style.spacing.lg
+
+  // The keyboard on the (i), for a section a page opens at.
+  function focusInfo() { infoTip.forceActiveFocus() }
 
   Layout.fillWidth: true
   Layout.topMargin: Style.spacing.lg
@@ -124,6 +132,7 @@ ColumnLayout {
   ColumnLayout {
     id: body
     Layout.fillWidth: true
+    Layout.topMargin: root.headingGap - root.spacing
     spacing: root.contentSpacing
   }
 }

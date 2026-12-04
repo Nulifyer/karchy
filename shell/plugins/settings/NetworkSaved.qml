@@ -8,10 +8,22 @@ import qs.Ui
 // Settings › Network › Saved networks: the one in use first, then the rest
 // by name. A row opens in place with everything about that network; one row
 // is open at a time. "Join hidden network…" is at the end of the heading.
-ColumnLayout {
+Section {
   id: root
   Layout.fillWidth: true
-  spacing: Style.spacing.md
+  title: "Saved networks"
+  trailing: Button {
+    id: joinButton
+    enabled: !root.joining
+    focusable: true
+    bordered: true
+    text: "Join hidden network…"
+    onClicked: {
+      root.joining = true
+      Qt.callLater(function() { joinName.forceActiveFocus() })
+    }
+  }
+  headingGap: Style.spacing.md
 
   property var page: null
   readonly property bool wide: width >= Style.spacing.formWide
@@ -44,20 +56,6 @@ ColumnLayout {
 
   // Join hidden network… at the end of the heading, as Windows' "Add
   // network" beside its known networks.
-  SettingsHeader {
-    text: "Saved networks"
-    trailing: Button {
-      id: joinButton
-      enabled: !root.joining
-      focusable: true
-      bordered: true
-      text: "Join hidden network…"
-      onClicked: {
-        root.joining = true
-        Qt.callLater(function() { joinName.forceActiveFocus() })
-      }
-    }
-  }
 
   Text {
     visible: root.page && root.page.profilesLoaded && root.profiles.length === 0

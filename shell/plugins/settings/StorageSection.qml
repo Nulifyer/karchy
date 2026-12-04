@@ -718,61 +718,70 @@ ColumnLayout {
     }
   }
 
-  SettingsHeader { text: "Cleanup recommendations" }
+  Section {
+    title: "Cleanup recommendations"
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
-  InlineMessage {
-    Layout.fillWidth: true
-    kind: root.cleanupNote ? root.cleanupNote.kind : "info"
-    text: root.cleanupNote ? root.cleanupNote.text : ""
-    dismissible: true
-    onDismissed: root.cleanupNote = null
+    InlineMessage {
+      Layout.fillWidth: true
+      kind: root.cleanupNote ? root.cleanupNote.kind : "info"
+      text: root.cleanupNote ? root.cleanupNote.text : ""
+      dismissible: true
+      onDismissed: root.cleanupNote = null
+    }
+
+    ColumnLayout {
+      Layout.fillWidth: true
+      spacing: Style.spacing.xl
+
+      Repeater {
+        model: root.cleanupRows.length
+        delegate: CleanupRow {}
+      }
+
+      Button {
+        focusable: true
+        bordered: true
+        // The icon is where the spinner goes, so the label stays (D-181).
+        iconText: Icons.glyph("ui.delete")
+        text: Model.cleanupLabel(root.cleanupRows)
+        accessibleName: text
+        enabled: (Model.cleanupArgs(root.cleanupRows).length > 0 && root.acting === "") || busy
+        busy: root.cleaning
+        onClicked: root.cleanUp()
+      }
+    }
   }
 
-  ColumnLayout {
-    Layout.fillWidth: true
-    spacing: Style.spacing.xl
+  Section {
+    title: "Restore points"
+    info: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu."
+    headingGap: Style.spacing.xxl
+
+    StorageRestorePoints {
+      id: restorePoints
+      page: root
+    }
+  }
+
+  Section {
+    title: "Disks"
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
     Repeater {
-      model: root.cleanupRows.length
-      delegate: CleanupRow {}
-    }
-
-    Button {
-      focusable: true
-      bordered: true
-      // The icon is where the spinner goes, so the label stays (D-181).
-      iconText: Icons.glyph("ui.delete")
-      text: Model.cleanupLabel(root.cleanupRows)
-      accessibleName: text
-      enabled: (Model.cleanupArgs(root.cleanupRows).length > 0 && root.acting === "") || busy
-      busy: root.cleaning
-      onClicked: root.cleanUp()
-    }
-  }
-
-  SettingsHeader {
-    text: "Restore points"
-    info: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu."
-  }
-
-  StorageRestorePoints {
-    id: restorePoints
-    page: root
-  }
-
-  SettingsHeader { text: "Disks" }
-
-  Repeater {
-    model: root.internalNames
-    delegate: DiskCard {
-      required property string modelData
-      diskName: modelData
+      model: root.internalNames
+      delegate: DiskCard {
+        required property string modelData
+        diskName: modelData
+      }
     }
   }
 
   // Keep a share mounted… at the end of the heading, as every list's "add".
-  SettingsHeader {
-    text: "Network shares"
+  Section {
+    title: "Network shares"
     info: "A kept share appears under /mnt and in Files, and connects when its server can be reached. It is yours alone unless you choose Everyone on this computer; they then use it with your account on the server."
     trailing: Button {
       focusable: true
@@ -780,120 +789,126 @@ ColumnLayout {
       text: "Keep a share mounted…"
       onClicked: root.inTerminal(["karchy-mount-keep"])
     }
-  }
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
-  Note {
-    visible: root.sharesLoaded && root.shares.length === 0
-    text: "No shares kept mounted."
-  }
+    Note {
+      visible: root.sharesLoaded && root.shares.length === 0
+      text: "No shares kept mounted."
+    }
 
-  Repeater {
-    model: root.shares
-    delegate: ColumnLayout {
-      id: shareRow
-      required property var modelData
-      required property int index
-      readonly property var names: Model.shareName(modelData)
-      Layout.fillWidth: true
-      spacing: Style.spacing.md
-
-      PanelSeparator { visible: shareRow.index > 0; Layout.fillWidth: true }
-
-      RowLayout {
+    Repeater {
+      model: root.shares
+      delegate: ColumnLayout {
+        id: shareRow
+        required property var modelData
+        required property int index
+        readonly property var names: Model.shareName(modelData)
         Layout.fillWidth: true
-        spacing: Style.spacing.lg
+        spacing: Style.spacing.md
 
-        ColumnLayout {
+        PanelSeparator { visible: shareRow.index > 0; Layout.fillWidth: true }
+
+        RowLayout {
           Layout.fillWidth: true
-          spacing: Style.spacing.xxs
-          RowLayout {
+          spacing: Style.spacing.lg
+
+          ColumnLayout {
             Layout.fillWidth: true
-            spacing: Style.spacing.lg
-            Text {
-              textFormat: Text.PlainText
-              text: shareRow.names.name
-              color: Commons.Color.foreground
-              font.family: Style.font.family
-              font.pixelSize: Style.font.body
-              font.bold: true
-              Layout.maximumWidth: Style.size(260)
-              elide: Text.ElideRight
+            spacing: Style.spacing.xxs
+            RowLayout {
+              Layout.fillWidth: true
+              spacing: Style.spacing.lg
+              Text {
+                textFormat: Text.PlainText
+                text: shareRow.names.name
+                color: Commons.Color.foreground
+                font.family: Style.font.family
+                font.pixelSize: Style.font.body
+                font.bold: true
+                Layout.maximumWidth: Style.size(260)
+                elide: Text.ElideRight
+              }
+              Text {
+                Layout.fillWidth: true
+                textFormat: Text.PlainText
+                text: "on " + shareRow.names.server + " · " + Model.shareState(shareRow.modelData)
+                color: shareRow.modelData.state === "unreachable" ? Commons.Color.status.warning : Commons.Color.textSecondary
+                font.family: Style.font.family
+                font.pixelSize: Style.font.bodySmall
+                elide: Text.ElideRight
+              }
             }
             Text {
               Layout.fillWidth: true
               textFormat: Text.PlainText
-              text: "on " + shareRow.names.server + " · " + Model.shareState(shareRow.modelData)
-              color: shareRow.modelData.state === "unreachable" ? Commons.Color.status.warning : Commons.Color.textSecondary
+              text: shareRow.modelData.state === "connected"
+                ? Model.bytes(shareRow.modelData.size - shareRow.modelData.avail) + " used of " + Model.bytes(shareRow.modelData.size) + " · " + shareRow.modelData.target
+                : shareRow.modelData.target
+              color: Commons.Color.textSecondary
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
-              elide: Text.ElideRight
+              font.features: { "tnum": 1 }
+              elide: Text.ElideMiddle
             }
           }
-          Text {
-            Layout.fillWidth: true
-            textFormat: Text.PlainText
-            text: shareRow.modelData.state === "connected"
-              ? Model.bytes(shareRow.modelData.size - shareRow.modelData.avail) + " used of " + Model.bytes(shareRow.modelData.size) + " · " + shareRow.modelData.target
-              : shareRow.modelData.target
-            color: Commons.Color.textSecondary
-            font.family: Style.font.family
-            font.pixelSize: Style.font.bodySmall
-            font.features: { "tnum": 1 }
-            elide: Text.ElideMiddle
+
+          Button {
+            focusable: true
+            bordered: true
+            // Opening a share whose server is away would make the file manager
+            // wait for it.
+            enabled: shareRow.modelData.state !== "unreachable"
+            visible: shareRow.modelData.state !== "private"
+            text: "Open"
+            accessibleName: "Open " + shareRow.names.name + " in Files"
+            onClicked: Quickshell.execDetached(["xdg-open", shareRow.modelData.target])
+          }
+          Button {
+            focusable: true
+            bordered: true
+            visible: shareRow.modelData.manage !== false
+            text: "Stop keeping…"
+            accessibleName: "Stop keeping " + shareRow.names.name + " mounted"
+            onClicked: root.stopKeepingShare(shareRow.modelData)
           }
         }
 
-        Button {
-          focusable: true
-          bordered: true
-          // Opening a share whose server is away would make the file manager
-          // wait for it.
-          enabled: shareRow.modelData.state !== "unreachable"
-          visible: shareRow.modelData.state !== "private"
-          text: "Open"
-          accessibleName: "Open " + shareRow.names.name + " in Files"
-          onClicked: Quickshell.execDetached(["xdg-open", shareRow.modelData.target])
+        StorageAccess {
+          choice: Model.shareAccess(shareRow.modelData)
+          subject: shareRow.names.name
+          busy: root.acting === "access " + shareRow.modelData.target
+          blocked: root.acting !== ""
+          onChosen: function(value) { root.setShareAccess(shareRow.modelData, value) }
         }
-        Button {
-          focusable: true
-          bordered: true
-          visible: shareRow.modelData.manage !== false
-          text: "Stop keeping…"
-          accessibleName: "Stop keeping " + shareRow.names.name + " mounted"
-          onClicked: root.stopKeepingShare(shareRow.modelData)
+
+        InlineMessage {
+          Layout.fillWidth: true
+          kind: "error"
+          text: root.errorKey === shareRow.modelData.target ? root.error : ""
+          dismissible: true
+          onDismissed: root.error = ""
         }
-      }
-
-      StorageAccess {
-        choice: Model.shareAccess(shareRow.modelData)
-        subject: shareRow.names.name
-        busy: root.acting === "access " + shareRow.modelData.target
-        blocked: root.acting !== ""
-        onChosen: function(value) { root.setShareAccess(shareRow.modelData, value) }
-      }
-
-      InlineMessage {
-        Layout.fillWidth: true
-        kind: "error"
-        text: root.errorKey === shareRow.modelData.target ? root.error : ""
-        dismissible: true
-        onDismissed: root.error = ""
       }
     }
   }
 
-  SettingsHeader { text: "USB drives" }
+  Section {
+    title: "USB drives"
+    contentSpacing: Style.spacing.xxl
+    headingGap: Style.spacing.xxl
 
-  Note {
-    visible: root.loaded && root.removableNames.length === 0
-    text: "No USB drives plugged in."
-  }
+    Note {
+      visible: root.loaded && root.removableNames.length === 0
+      text: "No USB drives plugged in."
+    }
 
-  Repeater {
-    model: root.removableNames
-    delegate: DiskCard {
-      required property string modelData
-      diskName: modelData
+    Repeater {
+      model: root.removableNames
+      delegate: DiskCard {
+        required property string modelData
+        diskName: modelData
+      }
     }
   }
 }

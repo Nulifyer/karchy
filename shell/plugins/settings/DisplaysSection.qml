@@ -530,189 +530,201 @@ ColumnLayout {
         }
       }
 
-      SettingsHeader { visible: card.monitor.enabled; text: "Brightness & color" }
-
-      GridLayout {
+      Section {
         visible: card.monitor.enabled
-        Layout.fillWidth: true
-        columns: root.wide ? 2 : 1
-        columnSpacing: Style.spacing.xxl
-        rowSpacing: Style.spacing.md
+        title: "Brightness & color"
+        headingGap: Style.spacing.xxl
 
-        // The screen's own brightness: the backlight of a laptop's screen, a
-        // monitor's over DDC/CI. Applied while dragged, as the bar's display
-        // panel does; not there for a monitor that doesn't take it.
-        SettingsLabel { visible: card.brightness.available; text: "Brightness" }
-        PageSlider {
-          visible: card.brightness.available
-          id: brightnessSlider
-          readonly property int percent: Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : card.brightness.level)
-          accessibleName: "Brightness, " + brightnessSlider.percent + " percent"
-          minimum: 1
-          maximum: 100
-          step: 1
-          integer: true
-          value: card.brightness.level
-          onMoved: function(v) { card.brightness.set(v) }
-          onReleased: function(v) { card.brightness.set(v) }
-          valueText: Commons.I18n.formatNumber(brightnessSlider.percent) + "%"
-        }
-
-        // What the monitor's colors are taken to be, so apps' colors come out
-        // right on it. A wide-gamut monitor shows them true with its own.
-        SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop }
-        ColumnLayout {
+        GridLayout {
+          visible: card.monitor.enabled
           Layout.fillWidth: true
-          spacing: Style.spacing.sm
+          columns: root.wide ? 2 : 1
+          columnSpacing: Style.spacing.xxl
+          rowSpacing: Style.spacing.md
+
+          // The screen's own brightness: the backlight of a laptop's screen, a
+          // monitor's over DDC/CI. Applied while dragged, as the bar's display
+          // panel does; not there for a monitor that doesn't take it.
+          SettingsLabel { visible: card.brightness.available; text: "Brightness" }
+          PageSlider {
+            visible: card.brightness.available
+            id: brightnessSlider
+            readonly property int percent: Math.round(brightnessSlider.dragging ? brightnessSlider.liveValue : card.brightness.level)
+            accessibleName: "Brightness, " + brightnessSlider.percent + " percent"
+            minimum: 1
+            maximum: 100
+            step: 1
+            integer: true
+            value: card.brightness.level
+            onMoved: function(v) { card.brightness.set(v) }
+            onReleased: function(v) { card.brightness.set(v) }
+            valueText: Commons.I18n.formatNumber(brightnessSlider.percent) + "%"
+          }
+
+          // What the monitor's colors are taken to be, so apps' colors come out
+          // right on it. A wide-gamut monitor shows them true with its own.
+          SettingsLabel { text: "Color mode"; Layout.alignment: Qt.AlignTop }
+          ColumnLayout {
+            Layout.fillWidth: true
+            spacing: Style.spacing.sm
+            Dropdown {
+              Layout.fillWidth: true
+              showLabel: false
+              value: card.colorMode
+              options: [
+                { value: "auto", label: "Automatic" },
+                { value: "srgb", label: "Standard (sRGB)" },
+                { value: "edid", label: "The monitor's own colors" },
+                { value: "dcip3", label: "DCI-P3" },
+                { value: "dp3", label: "Display P3" },
+                { value: "adobe", label: "Adobe RGB" },
+                { value: "wide", label: "Wide color (BT.2020)" },
+                { value: "hdr", label: "HDR" },
+                { value: "hdredid", label: "HDR, with the monitor's brightness range" }
+              ]
+              onChanged: function(value) { root.applyAndAsk(card.monitor, "cm", value, "auto") }
+            }
+            InlineMessage {
+              Layout.fillWidth: true
+              kind: "warning"
+              text: card.hdr && String(card.monitor.colorMode || "").indexOf("hdr") < 0
+                ? "HDR isn't on: this monitor doesn't report HDR support, or the graphics card can't drive it." : ""
+            }
+          }
+
+          // How SDR windows (most apps) look while the screen is in HDR.
+          SettingsLabel { visible: card.hdr; text: "SDR brightness" }
+          SdrSlider {
+            visible: card.hdr
+            monitor: card.monitor
+            setting: "sdrbrightness"
+            name: "SDR brightness"
+            maximum: 2
+          }
+
+          SettingsLabel { visible: card.hdr; text: "SDR saturation" }
+          SdrSlider {
+            visible: card.hdr
+            monitor: card.monitor
+            setting: "sdrsaturation"
+            name: "SDR saturation"
+            maximum: 1.5
+          }
+
+          // 10-bit color: smoother gradients, if the monitor, its cable and the
+          // GPU all take it. A change can blank the screen, so it asks to be kept.
+          SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop }
+          ColumnLayout {
+            spacing: Style.spacing.sm
+            ButtonGroup {
+              options: [{ value: "8", label: "8-bit" }, { value: "10", label: "10-bit" }]
+              value: String(root.savedValue(card.monitor, "bitdepth", 8))
+              onChanged: function(value) { root.applyAndAsk(card.monitor, "bitdepth", value, "8") }
+            }
+            InlineMessage {
+              Layout.fillWidth: true
+              kind: "warning"
+              text: String(root.savedValue(card.monitor, "bitdepth", 8)) === "10" && String(card.monitor.format || "").indexOf("2101010") < 0
+                ? "Still 8-bit: this monitor, its cable or the graphics card doesn't take 10-bit here." : ""
+            }
+          }
+        }
+      }
+
+      Section {
+        visible: card.monitor.enabled
+        title: "Scale & layout"
+        headingGap: Style.spacing.xxl
+
+        GridLayout {
+          visible: card.monitor.enabled
+          Layout.fillWidth: true
+          columns: root.wide ? 2 : 1
+          columnSpacing: Style.spacing.xxl
+          rowSpacing: Style.spacing.md
+
+          SettingsLabel { text: "Scale" }
+          ButtonGroup {
+            readonly property var presets: MonitorModel.availableScales(root.scalePresets, card.monitor.width, card.monitor.height, card.monitor.scale)
+            readonly property bool auto: root.savedValue(card.monitor, "scale", "auto") === "auto"
+            // Labelled with the scale Hyprland will really use, as the display
+            // panel does (3 on a 1280×800 screen is 3.2x); Auto with the one it
+            // chose while it is in effect.
+            options: [{ value: "auto", label: auto ? "Auto (" + Commons.I18n.formatNumber(MonitorModel.normalizeScale(card.monitor.scale)) + "x)" : "Auto" }].concat(presets.map(function(p) {
+              return { value: p, label: Commons.I18n.formatNumber(MonitorModel.cleanScale(Number(p), card.monitor.width, card.monitor.height)) + "x" }
+            }))
+            value: auto
+              ? "auto"
+              : presets[MonitorModel.matchingScaleIndex(presets, card.monitor.scale, card.monitor.width, card.monitor.height)] || ""
+            onChanged: function(value) {
+              var scale = value === "auto" ? "auto" : MonitorModel.cleanScale(Number(value), card.monitor.width, card.monitor.height)
+              root.applyAndAsk(card.monitor, "scale", scale, "auto")
+            }
+          }
+
+          SettingsLabel { text: "Resolution" }
           Dropdown {
             Layout.fillWidth: true
             showLabel: false
-            value: card.colorMode
+            value: root.resolution(card.mode)
+            options: root.resolutions(card.monitor)
+            onChanged: function(value) {
+              var choices = root.rates(card.monitor, value)
+              if (choices.length > 0) root.applyAndAsk(card.monitor, "mode", root.nearestRate(choices, card.monitor.refreshRate), "preferred")
+            }
+          }
+
+          SettingsLabel { text: "Orientation" }
+          Dropdown {
+            Layout.fillWidth: true
+            showLabel: false
+            value: String(card.monitor.transform % 4)
             options: [
-              { value: "auto", label: "Automatic" },
-              { value: "srgb", label: "Standard (sRGB)" },
-              { value: "edid", label: "The monitor's own colors" },
-              { value: "dcip3", label: "DCI-P3" },
-              { value: "dp3", label: "Display P3" },
-              { value: "adobe", label: "Adobe RGB" },
-              { value: "wide", label: "Wide color (BT.2020)" },
-              { value: "hdr", label: "HDR" },
-              { value: "hdredid", label: "HDR, with the monitor's brightness range" }
+              { value: "0", label: "Landscape" },
+              { value: "1", label: "Portrait" },
+              { value: "2", label: "Landscape (flipped)" },
+              { value: "3", label: "Portrait (flipped)" }
             ]
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "cm", value, "auto") }
-          }
-          InlineMessage {
-            Layout.fillWidth: true
-            kind: "warning"
-            text: card.hdr && String(card.monitor.colorMode || "").indexOf("hdr") < 0
-              ? "HDR isn't on: this monitor doesn't report HDR support, or the graphics card can't drive it." : ""
-          }
-        }
-
-        // How SDR windows (most apps) look while the screen is in HDR.
-        SettingsLabel { visible: card.hdr; text: "SDR brightness" }
-        SdrSlider {
-          visible: card.hdr
-          monitor: card.monitor
-          setting: "sdrbrightness"
-          name: "SDR brightness"
-          maximum: 2
-        }
-
-        SettingsLabel { visible: card.hdr; text: "SDR saturation" }
-        SdrSlider {
-          visible: card.hdr
-          monitor: card.monitor
-          setting: "sdrsaturation"
-          name: "SDR saturation"
-          maximum: 1.5
-        }
-
-        // 10-bit color: smoother gradients, if the monitor, its cable and the
-        // GPU all take it. A change can blank the screen, so it asks to be kept.
-        SettingsLabel { text: "Color depth"; Layout.alignment: Qt.AlignTop }
-        ColumnLayout {
-          spacing: Style.spacing.sm
-          ButtonGroup {
-            options: [{ value: "8", label: "8-bit" }, { value: "10", label: "10-bit" }]
-            value: String(root.savedValue(card.monitor, "bitdepth", 8))
-            onChanged: function(value) { root.applyAndAsk(card.monitor, "bitdepth", value, "8") }
-          }
-          InlineMessage {
-            Layout.fillWidth: true
-            kind: "warning"
-            text: String(root.savedValue(card.monitor, "bitdepth", 8)) === "10" && String(card.monitor.format || "").indexOf("2101010") < 0
-              ? "Still 8-bit: this monitor, its cable or the graphics card doesn't take 10-bit here." : ""
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "transform", value, "0") }
           }
         }
       }
 
-      SettingsHeader { visible: card.monitor.enabled; text: "Scale & layout" }
-
-      GridLayout {
+      Section {
         visible: card.monitor.enabled
-        Layout.fillWidth: true
-        columns: root.wide ? 2 : 1
-        columnSpacing: Style.spacing.xxl
-        rowSpacing: Style.spacing.md
+        title: "Refresh rate"
+        headingGap: Style.spacing.xxl
 
-        SettingsLabel { text: "Scale" }
-        ButtonGroup {
-          readonly property var presets: MonitorModel.availableScales(root.scalePresets, card.monitor.width, card.monitor.height, card.monitor.scale)
-          readonly property bool auto: root.savedValue(card.monitor, "scale", "auto") === "auto"
-          // Labelled with the scale Hyprland will really use, as the display
-          // panel does (3 on a 1280×800 screen is 3.2x); Auto with the one it
-          // chose while it is in effect.
-          options: [{ value: "auto", label: auto ? "Auto (" + Commons.I18n.formatNumber(MonitorModel.normalizeScale(card.monitor.scale)) + "x)" : "Auto" }].concat(presets.map(function(p) {
-            return { value: p, label: Commons.I18n.formatNumber(MonitorModel.cleanScale(Number(p), card.monitor.width, card.monitor.height)) + "x" }
-          }))
-          value: auto
-            ? "auto"
-            : presets[MonitorModel.matchingScaleIndex(presets, card.monitor.scale, card.monitor.width, card.monitor.height)] || ""
-          onChanged: function(value) {
-            var scale = value === "auto" ? "auto" : MonitorModel.cleanScale(Number(value), card.monitor.width, card.monitor.height)
-            root.applyAndAsk(card.monitor, "scale", scale, "auto")
+        GridLayout {
+          visible: card.monitor.enabled
+          Layout.fillWidth: true
+          columns: root.wide ? 2 : 1
+          columnSpacing: Style.spacing.xxl
+          rowSpacing: Style.spacing.md
+
+          SettingsLabel { text: "Refresh rate" }
+          Dropdown {
+            Layout.fillWidth: true
+            showLabel: false
+            value: card.mode
+            options: root.rates(card.monitor, root.resolution(card.mode))
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "mode", value, "preferred") }
           }
-        }
 
-        SettingsLabel { text: "Resolution" }
-        Dropdown {
-          Layout.fillWidth: true
-          showLabel: false
-          value: root.resolution(card.mode)
-          options: root.resolutions(card.monitor)
-          onChanged: function(value) {
-            var choices = root.rates(card.monitor, value)
-            if (choices.length > 0) root.applyAndAsk(card.monitor, "mode", root.nearestRate(choices, card.monitor.refreshRate), "preferred")
+          // FreeSync / G-Sync / Adaptive-Sync. Some monitors flicker or go
+          // dark with it, so a change asks to be kept like the others.
+          SettingsLabel { text: "Variable refresh" }
+          Dropdown {
+            Layout.fillWidth: true
+            showLabel: false
+            value: String(root.savedValue(card.monitor, "vrr", 0))
+            options: [
+              { value: "0", label: "Off" },
+              { value: "2", label: "In fullscreen apps and games" },
+              { value: "1", label: "Always" }
+            ]
+            onChanged: function(value) { root.applyAndAsk(card.monitor, "vrr", value, "0") }
           }
-        }
-
-        SettingsLabel { text: "Orientation" }
-        Dropdown {
-          Layout.fillWidth: true
-          showLabel: false
-          value: String(card.monitor.transform % 4)
-          options: [
-            { value: "0", label: "Landscape" },
-            { value: "1", label: "Portrait" },
-            { value: "2", label: "Landscape (flipped)" },
-            { value: "3", label: "Portrait (flipped)" }
-          ]
-          onChanged: function(value) { root.applyAndAsk(card.monitor, "transform", value, "0") }
-        }
-      }
-
-      SettingsHeader { visible: card.monitor.enabled; text: "Refresh rate" }
-
-      GridLayout {
-        visible: card.monitor.enabled
-        Layout.fillWidth: true
-        columns: root.wide ? 2 : 1
-        columnSpacing: Style.spacing.xxl
-        rowSpacing: Style.spacing.md
-
-        SettingsLabel { text: "Refresh rate" }
-        Dropdown {
-          Layout.fillWidth: true
-          showLabel: false
-          value: card.mode
-          options: root.rates(card.monitor, root.resolution(card.mode))
-          onChanged: function(value) { root.applyAndAsk(card.monitor, "mode", value, "preferred") }
-        }
-
-        // FreeSync / G-Sync / Adaptive-Sync. Some monitors flicker or go
-        // dark with it, so a change asks to be kept like the others.
-        SettingsLabel { text: "Variable refresh" }
-        Dropdown {
-          Layout.fillWidth: true
-          showLabel: false
-          value: String(root.savedValue(card.monitor, "vrr", 0))
-          options: [
-            { value: "0", label: "Off" },
-            { value: "2", label: "In fullscreen apps and games" },
-            { value: "1", label: "Always" }
-          ]
-          onChanged: function(value) { root.applyAndAsk(card.monitor, "vrr", value, "0") }
         }
       }
 
