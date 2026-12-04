@@ -5,19 +5,25 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
 
-echo -e "\e[32mRemoving SSH server access.\n\e[0m"
+printf '\e[32m%s\n\e[0m\n' "$(karchy-i18n sshd.removingSshServerAccess)"
 
 # The password first: Esc or Ctrl+C at it is a cancel (exit 130), so the
 # window closes instead of showing Failed.
 sudo -v || exit 130
 
-echo "Stopping and disabling the OpenSSH server..."
+say sshd.stoppingDisablingOpensshServer
 sudo systemctl disable --now sshd.service 2>/dev/null || true
 
 if karchy-cmd-present ufw; then
-  echo "Removing standard SSH firewall rules..."
+  say sshd.removingStandardSshFirewall
   sudo ufw --force delete limit 22/tcp >/dev/null
   sudo ufw --force delete allow 22/tcp >/dev/null
   sudo ufw --force delete allow ssh >/dev/null
@@ -25,18 +31,18 @@ if karchy-cmd-present ufw; then
   sudo ufw --force delete allow to any app SSH >/dev/null
   sudo ufw --force delete limit to any app SSH >/dev/null
   sudo ufw reload >/dev/null
-  echo "Standard SSH firewall rules removed. Review custom firewall rules separately."
+  say sshd.standardSshFirewallRules
 fi
 
 if [[ -s $AUTHORIZED_KEYS ]]; then
   echo
   if karchy-gum confirm --default=false --affirmative "$(karchy-i18n common.yes)" --negative "$(karchy-i18n common.no)" "$(karchy-i18n sshd.removeAuthorizedKeys "$AUTHORIZED_KEYS")"; then
     rm -f "$AUTHORIZED_KEYS"
-    echo "Authorized keys removed."
+    say sshd.authorizedKeysRemoved
   else
-    echo "Keeping authorized keys."
+    say sshd.keepingAuthorizedKeys
   fi
 fi
 
-echo -e "\e[32m\nThe SSH server has been disabled.\e[0m"
-echo "The openssh package remains installed since it also provides the ssh client."
+printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n sshd.sshServerHasBeen)"
+say sshd.opensshPackageRemainsInstalled

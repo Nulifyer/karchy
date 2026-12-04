@@ -7,6 +7,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
 KEY=""
 GITHUB_USER=""
@@ -17,7 +23,7 @@ GITHUB_USER=""
 # username and set the server up on its way to failing.
 require_github_user() {
   if [[ -z $1 || $1 == -* ]]; then
-    echo "karchy-setup-security-sshd: --gh-keys needs a GitHub username." >&2
+    say sshd.karchySetupSecuritySshd >&2
     exit 2
   fi
 }
@@ -37,15 +43,13 @@ while (( $# > 0 )); do
   -h | --help)
     echo "Usage: karchy-setup-security-sshd [--key=<public-key>] [--gh-keys <github-username>]"
     echo
-    echo "Sets up the OpenSSH server, opens the SSH port in the UFW firewall,"
-    echo "and authorizes an SSH key (from GitHub, pasted, or passed via --key)."
+    say sshd.setsUpOpensshServer
     echo
-    echo "Passing --key or --gh-keys skips the prompts, so the command can run"
-    echo "unattended from a script or a fresh machine's first login."
+    say sshd.passingKeyGhKeys
     exit 0
     ;;
   *)
-    echo "karchy-setup-security-sshd: unknown option '$1'. Try --help." >&2
+    say sshd.karchySetupSecuritySshd2 "$1" >&2
     exit 2
     ;;
   esac
@@ -53,12 +57,12 @@ while (( $# > 0 )); do
 done
 
 if [[ -n $KEY && -n $GITHUB_USER ]]; then
-  echo "karchy-setup-security-sshd: pass either --key or --gh-keys, not both." >&2
+  say sshd.karchySetupSecuritySshd3 >&2
   exit 2
 fi
 
 install_openssh() {
-  echo "Installing the OpenSSH server..."
+  say sshd.installingOpensshServer
   karchy-pkg-add openssh
 
   # sshd validates no config without host keys, and the server is not started
@@ -69,18 +73,18 @@ install_openssh() {
 # Reload rather than restart a server that is already running, so an
 # administrator already connected keeps their session.
 start_sshd() {
-  echo "Starting the OpenSSH server..."
+  say sshd.startingOpensshServer
   sudo systemctl enable sshd.service
   sudo systemctl reload-or-restart sshd.service
 }
 
 open_firewall() {
   if karchy-cmd-missing ufw; then
-    echo "UFW is not installed; skipping firewall rule."
+    say sshd.ufwNotInstalledSkipping
     return
   fi
 
-  echo "Opening the SSH port in the firewall (rate limited against brute force)..."
+  say sshd.openingSshPortFirewall
   sudo ufw limit 22/tcp comment "karchy-sshd" >/dev/null
   sudo ufw reload >/dev/null
 }
@@ -93,7 +97,7 @@ authorize_key() {
   local key="$1"
 
   if ! valid_key "$key"; then
-    echo -e "\e[31mNot a valid SSH public key: $key\e[0m" >&2
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.notValidSshPublic "$key")" >&2
     return 1
   fi
 
@@ -113,9 +117,9 @@ authorize_key() {
 authorize_keys_from_github() {
   local username="$1" keys added=0
 
-  echo "Fetching keys from https://github.com/$username.keys..."
+  say sshd.fetchingKeysFromHttps "$username"
   if ! keys=$(curl -fsSL "https://github.com/$username.keys") || [[ -z $keys ]]; then
-    echo -e "\e[31mCould not fetch any SSH keys for GitHub user '$username'.\e[0m" >&2
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.couldNotFetchAny "$username")" >&2
     return 1
   fi
 
@@ -125,7 +129,7 @@ authorize_keys_from_github() {
   done <<<"$keys"
 
   if (( added == 0 )); then
-    echo -e "\e[31mNo valid SSH keys found for GitHub user '$username'.\e[0m" >&2
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.noValidSshKeys "$username")" >&2
     return 1
   fi
 }
@@ -157,11 +161,11 @@ disable_password_auth() {
   local effective_config
 
   if [[ ! -s $AUTHORIZED_KEYS ]]; then
-    echo -e "\e[31mCannot disable SSH password authentication without an authorized key.\e[0m" >&2
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.cannotDisableSshPassword)" >&2
     return 1
   fi
 
-  echo "Disabling SSH password authentication, now that a key is authorized..."
+  say sshd.disablingSshPasswordAuthentication
   sudo install -Dm644 /dev/stdin "$config" <<'CONF'
 # Written by karchy-setup-security-sshd once an SSH key was authorized.
 # Delete this file and reload sshd to allow password logins again.
@@ -172,7 +176,7 @@ CONF
   # Validate before reloading: a config sshd rejects would otherwise take the
   # service down on its next restart, potentially stranding a remote owner.
   if ! sudo sshd -t; then
-    echo -e "\e[31msshd rejected the hardening config; removing it and leaving passwords on.\e[0m" >&2
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.sshdRejectedHardeningConfig)" >&2
     sudo rm -f "$config"
     return 1
   fi
@@ -184,13 +188,13 @@ CONF
   if ! effective_config=$(sudo sshd -T) ||
     ! grep -qixF "passwordauthentication no" <<<"$effective_config" ||
     ! grep -qixF "kbdinteractiveauthentication no" <<<"$effective_config"; then
-    echo -e "\e[31msshd did not apply the password-authentication restrictions; removing the ineffective config.\e[0m" >&2
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.sshdDidNotApply)" >&2
     sudo rm -f "$config"
     return 1
   fi
 }
 
-echo -e "\e[32mSetting up SSH server access with key-based authentication.\n\e[0m"
+printf '\e[32m%s\n\e[0m\n' "$(karchy-i18n sshd.settingUpSshServer)"
 
 # Nothing listens and no port opens until a key is authorized and passwords are
 # off, so a cancelled prompt or a rejected key leaves the machine as it was.
@@ -203,7 +207,7 @@ elif [[ -n $GITHUB_USER ]]; then
   authorize_keys_from_github "$GITHUB_USER" || exit 1
 elif authorized=$(ssh-keygen -lf "$AUTHORIZED_KEYS" 2>/dev/null) && [[ -n $authorized ]]; then
   # Keys added earlier (Settings › SSH) are enough; more can be added there.
-  echo "These keys can sign in:"
+  say sshd.theseKeysCanSign
   sed 's/^/  /' <<<"$authorized"
 else
   from_github=$(karchy-i18n sshd.keyFromGithub)
@@ -220,6 +224,6 @@ disable_password_auth
 start_sshd
 open_firewall
 
-echo -e "\e[32m\nPerfect! The SSH server is running and your key is authorized.\e[0m"
-echo "Password logins are off; this machine now accepts authorized keys only."
-echo "You can now connect with: ssh $USER@$(uname -n)"
+printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n sshd.perfectSshServerRunning)"
+say sshd.passwordLoginsAreOff
+say sshd.youCanNowConnect "$USER" "$(uname -n)"

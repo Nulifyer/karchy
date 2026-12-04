@@ -5,6 +5,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 # The password first: Esc or Ctrl+C at it is a cancel (exit 130), so the
 # window closes instead of showing Failed.
 sudo -v || exit 130
@@ -12,18 +18,18 @@ sudo -v || exit 130
 remove_pam_config() {
   # Remove from sudo
   if grep -q pam_u2f.so /etc/pam.d/sudo; then
-    echo "Removing FIDO2 authentication from sudo..."
+    say fido2.removingFidoAuthenticationFrom
     sudo sed -i '/pam_u2f\.so/d' /etc/pam.d/sudo
   fi
 
   # Remove from polkit
   if [[ -f /etc/pam.d/polkit-1 ]] && grep -Fq 'pam_u2f.so' /etc/pam.d/polkit-1; then
-    echo "Removing FIDO2 authentication from polkit..."
+    say fido2.removingFidoAuthenticationFrom2
     sudo sed -i '/pam_u2f\.so/d' /etc/pam.d/polkit-1
   fi
 }
 
-echo -e "\e[32mRemoving FIDO2 device from authentication.\n\e[0m"
+printf '\e[32m%s\n\e[0m\n' "$(karchy-i18n fido2.removingFidoDeviceFrom)"
 
 remove_pam_config
 
@@ -33,11 +39,11 @@ authdir=/etc/fido2
 # a later setup would install the authfile through it. rm -rf on a symlink
 # removes the link itself, never the directory it points at.
 if [[ -e $authdir || -L $authdir ]]; then
-  echo "Removing FIDO2 configuration..."
+  say fido2.removingFidoConfiguration
   sudo rm -rf "$authdir"
 fi
 
-echo "Removing FIDO2 packages..."
+say fido2.removingFidoPackages
 karchy-pkg-drop libfido2 pam-u2f
 
-echo -e "\e[32mFIDO2 authentication has been completely removed.\e[0m"
+printf '\e[32m%s\e[0m\n' "$(karchy-i18n fido2.fidoAuthenticationHasBeen)"

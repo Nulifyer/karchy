@@ -5,6 +5,12 @@
 
 set -e
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 
 setup_pam_config() {
   # A clamshell gate runs before pam_fprintd in every stack: when the lid is
@@ -27,11 +33,11 @@ setup_pam_config() {
   # its password check.
   sudo /usr/lib/karchy/polkit-pam
   if ! grep -q 'pam_fprintd.so' /etc/pam.d/polkit-1; then
-    echo "Configuring polkit for fingerprint authentication..."
+    say fingerprint.configuringPolkitFingerprintAuthenticati
     sudo sed -i '1i auth      sufficient pam_fprintd.so' /etc/pam.d/polkit-1
   fi
   if ! grep -q 'karchy-hw-laptop-closed' /etc/pam.d/polkit-1; then
-    echo "Adding clamshell gate to polkit..."
+    say fingerprint.addingClamshellGatePolkit
     sudo sed -i "/pam_fprintd\.so/i $fprintd_gate" /etc/pam.d/polkit-1
   fi
 }
@@ -69,20 +75,20 @@ enroll_progress() {
     case ${line#Enroll result: } in
       enroll-stage-passed)
         if (( ++stages > duplicate_check )); then
-          echo "  ✓ Step $(( ++steps )) done. $again"
+          printf '  ✓ %s\n' "$(karchy-i18n fingerprint.stepDone "$(( ++steps ))" "$again")"
         fi
         ;;
-      enroll-retry-scan) echo "  That one didn't read. $again" ;;
-      enroll-swipe-too-short) echo "  Too short. $again" ;;
-      enroll-finger-not-centered) echo "  Not centered: use the middle of the sensor. $again" ;;
-      enroll-remove-and-retry) echo "  Lift your finger off the sensor, then try again." ;;
-      enroll-too-fast) echo "  Too fast. $again" ;;
-      enroll-completed) echo "  ✓ Enrolled." ;;
-      enroll-duplicate) echo "  ✗ That finger is already enrolled." ;;
-      enroll-data-full) echo "  ✗ The reader has no room for another fingerprint." ;;
-      enroll-disconnected) echo "  ✗ The reader was disconnected." ;;
+      enroll-retry-scan) printf '  %s\n' "$(karchy-i18n fingerprint.oneDidntRead "$again")" ;;
+      enroll-swipe-too-short) printf '  %s\n' "$(karchy-i18n fingerprint.tooShort "$again")" ;;
+      enroll-finger-not-centered) printf '  %s\n' "$(karchy-i18n fingerprint.notCenteredUseMiddle "$again")" ;;
+      enroll-remove-and-retry) printf '  %s\n' "$(karchy-i18n fingerprint.liftYourFingerOff)" ;;
+      enroll-too-fast) printf '  %s\n' "$(karchy-i18n fingerprint.tooFast "$again")" ;;
+      enroll-completed) printf '  ✓ %s\n' "$(karchy-i18n fingerprint.enrolled)" ;;
+      enroll-duplicate) printf '  ✗ %s\n' "$(karchy-i18n fingerprint.fingerAlreadyEnrolled)" ;;
+      enroll-data-full) printf '  ✗ %s\n' "$(karchy-i18n fingerprint.readerHasNoRoom)" ;;
+      enroll-disconnected) printf '  ✗ %s\n' "$(karchy-i18n fingerprint.readerWasDisconnected)" ;;
       enroll-failed | enroll-unknown-error)
-        echo "  ✗ Enrollment stopped. If you stopped before it said Enrolled, run this again and keep going." ;;
+        printf '  ✗ %s\n' "$(karchy-i18n fingerprint.enrollmentStoppedIfYou)" ;;
       *) echo "  ${line#Enroll result: }" ;;
     esac
   done
@@ -101,28 +107,28 @@ verify_progress() {
     line=${line#Verify result: }
     if [[ $line == *" (not done)" ]]; then
       case ${line% (*} in
-        verify-swipe-too-short) echo "  Too short. $again" ;;
-        verify-finger-not-centered) echo "  Not centered: use the middle of the sensor. $again" ;;
-        verify-remove-and-retry) echo "  Lift your finger off the sensor, then try again." ;;
-        verify-too-fast) echo "  Too fast. $again" ;;
-        *) echo "  That one didn't read. $again" ;;
+        verify-swipe-too-short) printf '  %s\n' "$(karchy-i18n fingerprint.tooShort "$again")" ;;
+        verify-finger-not-centered) printf '  %s\n' "$(karchy-i18n fingerprint.notCenteredUseMiddle "$again")" ;;
+        verify-remove-and-retry) printf '  %s\n' "$(karchy-i18n fingerprint.liftYourFingerOff)" ;;
+        verify-too-fast) printf '  %s\n' "$(karchy-i18n fingerprint.tooFast "$again")" ;;
+        *) printf '  %s\n' "$(karchy-i18n fingerprint.oneDidntRead "$again")" ;;
       esac
       continue
     fi
     case ${line% (*)} in
-      verify-match) echo "  ✓ Matched." ;;
-      verify-no-match) echo "  ✗ No match." ;;
-      verify-disconnected) echo "  ✗ The reader was disconnected." ;;
-      *) echo "  ✗ The check stopped (${line% (*)})." ;;
+      verify-match) printf '  ✓ %s\n' "$(karchy-i18n fingerprint.matched)" ;;
+      verify-no-match) printf '  ✗ %s\n' "$(karchy-i18n fingerprint.noMatch)" ;;
+      verify-disconnected) printf '  ✗ %s\n' "$(karchy-i18n fingerprint.readerWasDisconnected)" ;;
+      *) printf '  ✗ %s\n' "$(karchy-i18n fingerprint.checkStopped "${line% (*)}")" ;;
     esac
   done
 }
 
-echo -e "\e[32mSetting up fingerprint scanner for authentication.\n\e[0m"
+printf '\e[32m%s\n\e[0m\n' "$(karchy-i18n fingerprint.settingUpFingerprintScanner)"
 
 # Bail before installing anything if there's no reader to talk to.
 if ! karchy-hw-fingerprint; then
-  echo -e "\e[31mNo fingerprint sensor detected.\e[0m"
+  printf '\e[31m%s\e[0m\n' "$(karchy-i18n fingerprint.noFingerprintSensorDetected)"
   exit 1
 fi
 
@@ -131,7 +137,7 @@ fi
 # --noconfirm answers that prompt with N; --ask 4 accepts the replacement in
 # one transaction, so a failed install leaves the existing driver in place.
 if karchy-pkg-missing libfprint-git fprintd usbutils; then
-  echo "Installing required packages..."
+  say fingerprint.installingRequiredPackages
   # A cancelled password closes the window (130) instead of showing Failed.
   sudo -v || exit 130
   sudo pacman --color auto -S --needed --noconfirm --ask 4 -- libfprint-git fprintd usbutils
@@ -142,31 +148,31 @@ fi
 # asks for a touch of its own, which must not pass for the first sample.
 authenticate() {
   if ! sudo -n true 2>/dev/null; then
-    echo -e "\n$1 Setup needs administrator rights to enroll."
+    printf '\n%s\n' "$(karchy-i18n fingerprint.setupNeedsAdministratorRights "$1")"
     if ! sudo -v; then
-      echo -e "\e[31mSetup needs administrator rights to enroll a fingerprint.\e[0m"
+      printf '\e[31m%s\e[0m\n' "$(karchy-i18n fingerprint.setupNeedsAdministratorRights2)"
       exit 130
     fi
   fi
 }
 authenticate "First, confirm it's you."
 
-echo -e "\e[32m\nLet's set up your right index finger as the first fingerprint.\e[0m"
+printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n fingerprint.letsSetUpYour)"
 # A press sensor needs a touch for each sample; a swipe sensor a moving finger.
 # When fprintd can't say which, the prompts name neither. Each line stays short,
 # since the setup terminal wraps a long one mid-word.
 case $(fingerprint_reader scan-type) in
   press)
     start="Touch the sensor." again="Keep lifting your finger and touching the sensor."
-    echo -e "Touch the sensor, lift your finger and touch it again.\nKeep going until it says Enrolled. A step can take a few touches.\n"
+    printf '%s\n\n' "$(karchy-i18n fingerprint.touchSensorLiftYour)"
     ;;
   swipe)
     start="Swipe your finger across the sensor." again="Swipe it again."
-    echo -e "Keep moving the finger around on sensor until it says Enrolled.\n"
+    printf '%s\n\n' "$(karchy-i18n fingerprint.keepMovingFingerAround)"
     ;;
   *)
     start="Touch or swipe the sensor." again="Touch or swipe it again."
-    echo -e "Touch or swipe the sensor, and keep going until it says Enrolled.\nA step can take a few tries.\n"
+    printf '%s\n\n' "$(karchy-i18n fingerprint.touchSwipeSensorKeep)"
     ;;
 esac
 
@@ -178,10 +184,10 @@ duplicate_check=0
 sudo fprintd-enroll "$USER" | enroll_progress "$again" "$duplicate_check"
 enroll_status=${PIPESTATUS[0]}
 if (( enroll_status == 0 )); then
-  echo -e "\e[32m\nFingerprint enrolled successfully!\e[0m"
+  printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n fingerprint.fingerprintEnrolledSuccessfully)"
 
   # Verify
-  echo -e "\nNow let's verify that it's working correctly. $start\n"
+  printf '\n%s\n\n' "$(karchy-i18n fingerprint.nowLetsVerifyIts "$start")"
   fprintd-verify | verify_progress "$again"
   verify_status=${PIPESTATUS[0]}
   if (( verify_status == 0 )); then
@@ -193,19 +199,17 @@ if (( enroll_status == 0 )); then
     setup_pam_config
     "$KARCHY_PATH/bin/karchy-apply-lock"
     if [[ ! -f /etc/pam.d/karchy-lock-fingerprint ]]; then
-      echo "Fingerprint enrollment succeeded, but lock-screen configuration could not be confirmed. Run karchy-apply-lock and try again." >&2
+      say fingerprint.fingerprintEnrollmentSucceededBut >&2
       exit 1
     fi
-    echo -e "\e[32m\nPerfect! Fingerprint authentication is now configured.\e[0m"
-    echo "Your fingerprint now unlocks the lock screen (Super + Ctrl + L) and answers password"
-    echo "prompts from apps. sudo in a terminal still asks for your password."
+    printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n fingerprint.perfectFingerprintAuthenticationNow)"
+    say fingerprint.yourFingerprintNowUnlocks
   else
-    echo -e "\e[31m\nVerification failed. You may want to try enrolling again.\e[0m"
+    printf '\e[31m\n%s\e[0m\n' "$(karchy-i18n fingerprint.verificationFailedYouMay)"
     exit 1
   fi
 else
-  echo -e "\e[31m\nEnrollment failed. Please try again.\e[0m"
-  echo "If it keeps failing, the reader may need newer firmware: open Update from the"
-  echo "menu, check for firmware updates there, then set up the fingerprint again."
+  printf '\e[31m\n%s\e[0m\n' "$(karchy-i18n fingerprint.enrollmentFailedPleaseTry)"
+  say fingerprint.ifKeepsFailingReader
   exit 1
 fi
