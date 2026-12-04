@@ -44,7 +44,6 @@ Item {
       }
     }
   }
-  onLockedChanged: if (locked) readPicture()
   onPreviewVisibleChanged: if (previewVisible) readPicture()
   // The battery, on a machine with one (D-291). Charging as the power panel
   // and Settings › Power read it: plugged in and full, or held at the charge
@@ -336,6 +335,9 @@ Item {
     resetAuthenticationState()
     screenDark = false
     lockRequested = true
+    // Here, not on `locked`: that binding can stay true after an unlock (see
+    // currentlyLocked), and the next lock would show the picture before.
+    readPicture()
     // Locking under the screensaver: it goes on, on the lock screen.
     // Under one whose screen has already turned off, the screen stays off.
     if (screensaver && screensaver.overlayShown && screensaver.paused) screenDark = true
