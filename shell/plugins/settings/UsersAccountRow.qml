@@ -103,7 +103,7 @@ ColumnLayout {
   // ---- the row itself ----
   ExpanderRow {
     id: header
-    name: root.shownName + (root.you ? " (you)" : "")
+    name: root.you ? Commons.I18n.t("users.nameYou").arg(root.shownName) : root.shownName
     detail: root.summary()
     open: root.open
     canOpen: root.canOpen

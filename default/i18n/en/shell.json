@@ -1755,6 +1755,7 @@
   "users.removeNamed": "Remove %1",
   "users.removeWarning": "Everything in %1 is deleted with the account: files, settings and saved passwords. This can't be undone. Copy what should be kept first.",
   "users.removeAndDeleteNamed": "Remove %1 and delete files",
+  "users.nameYou": "%1 (you)",
   "storage.cleanUp": "Clean up",
   "storage.unkeepDiskAsk": "Stop keeping %1 mounted at %2? It is unmounted and no longer mounts at startup. The files on it are not touched.",
   "storage.stopKeeping": "Stop keeping",
