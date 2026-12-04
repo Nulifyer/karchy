@@ -72,7 +72,8 @@ assert.deepStrictEqual(St.parseRules('{"apps":{"app:karchy-storage":{"mode":"off
 // in Brave Origin can be set to Priority by itself, and the browser's other
 // sites and its own notifications keep theirs.
 const securitySrc = fs.readFileSync(root + "/shell/plugins/notifications/Security.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const Sec = new Function(securitySrc + "\nreturn { canonicalHostname: canonicalHostname, hostOf: hostOf, bounded: bounded, safeHttpUrl: safeHttpUrl, MAX_BODY: MAX_BODY }")()
+const Sec = new Function(securitySrc + "\nreturn { canonicalHostname: canonicalHostname, hostOf: hostOf, bounded: bounded, safeHttpUrl: safeHttpUrl, MAX_BODY: MAX_BODY, localImagePath: localImagePath, localImageUrl: localImageUrl }")()
+const Im = new Function("Security", "Markup", storeSrc + "\nreturn { sentImage: sentImage, imageUrl: imageUrl }")(Sec, {})
 const markupSrc = fs.readFileSync(root + "/shell/plugins/notifications/Markup.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const Mk = new Function("Security", markupSrc + "\nreturn { identify: identify, regroup: regroup }")(Sec)
 const browser = (body, urgency) => {
@@ -168,17 +169,33 @@ assert.deepStrictEqual(St.parseOptions('{"automatic":{"fullscreen":"no"},"positi
 // ---- the panel's rows
 const e = (key, app, ts, extra) => Object.assign({ key, app, ts, closed_ts: ts + 8, waiting: true, silent: false,
   groupKey: "app:" + app.toLowerCase() }, extra || {})
-const show = (rows) => rows.map((r) => r.kind === "entry" ? r.entry.key
-  : r.kind === "header" ? "[" + r.section + "]" : (r.open ? "less" : "more:" + r.count))
+// A row as the tests read it: a notification by its key ("held*3" the top of a closed stack of
+// three, "-c" one under its opened group's head), "[silent]" a section's header, "Signal:3" the
+// head of an opened group of three.
+const show = (rows) => rows.map((r) => r.kind === "entry" ? (r.grouped ? "-" : "") + r.entry.key + (r.stack ? "*" + r.stack : "")
+  : r.kind === "header" ? "[" + r.section + "]" : r.label + ":" + r.count)
+const gaps = (rows) => rows.map((r) => r.gap)
 
-// One kind of notification: just a list. One from an app stands alone; two or more fold under the newest.
+// One kind of notification: just a list. One from an app stands alone; two or more stack under the
+// newest, which carries how many the stack holds.
 const list = [e("a", "Signal", 100), e("b", "Mail", 300), e("c", "Signal", 200), e("held", "Signal", 400, { closed_ts: 400 })]
-assert.deepStrictEqual(show(M.rows(list, {}, {})), ["held", "more:2", "b"])
-assert.deepStrictEqual(show(M.rows(list, {}, { "alerting/app:signal": true })), ["held", "c", "a", "less", "b"])
-// Only what waits is listed; the rest is history, newest first, unfolded.
+assert.deepStrictEqual(show(M.rows(list, {}, {})), ["held*3", "b"])
+// Opened, the group is a head naming the app and its count, then every one of its notifications.
+const opened = M.rows(list, {}, { "alerting/app:signal": true })
+assert.deepStrictEqual(show(opened), ["Signal:3", "-held", "-c", "-a", "b"])
+assert.strictEqual(opened[0].kind, "fold")
+assert.strictEqual(opened[0].entry.key, "held")
+// Cards stand a gap apart; an opened group's rows are joined into one block.
+assert.deepStrictEqual(gaps(M.rows(list, {}, {})), ["", "card"])
+assert.deepStrictEqual(gaps(opened), ["", "joined", "joined", "joined", "card"])
+// Closing a group puts the cursor on the notification that then stands for it.
+assert.strictEqual(M.groupHead(opened, "alerting/app:signal"), M.entryId(list[3]))
+assert.strictEqual(M.groupHead(opened, "alerting/app:none"), "")
+// Only what waits is listed; the rest is history, newest first, one row each.
 const done = e("done", "Mail", 500, { waiting: false })
-assert.deepStrictEqual(show(M.rows(list.concat([done]), {}, {})), ["held", "more:2", "b"])
+assert.deepStrictEqual(show(M.rows(list.concat([done]), {}, {})), ["held*3", "b"])
 assert.deepStrictEqual(show(M.historyRows(list.concat([done, e("old", "Mail", 50, { waiting: false })]))), ["done", "old"])
+assert.deepStrictEqual(gaps(M.historyRows([done, e("old", "Mail", 50, { waiting: false })])), ["", "card"])
 // Sections: ongoing, then alerting, then silent; headers only with more than one section,
 // and none over the alerting section when it comes first.
 const quiet = e("q", "Sync", 600, { silent: true })
@@ -186,14 +203,16 @@ const going = e("dl", "Transmission", 50)
 const ongoing = {}; ongoing[M.entryId(going)] = true
 assert.deepStrictEqual(show(M.rows([quiet], {}, {})), ["q"])
 assert.deepStrictEqual(show(M.rows([going], ongoing, {})), ["dl"])
-assert.deepStrictEqual(show(M.rows(list.concat([quiet]), {}, {})), ["held", "more:2", "b", "[silent]", "q"])
+assert.deepStrictEqual(show(M.rows(list.concat([quiet]), {}, {})), ["held*3", "b", "[silent]", "q"])
 assert.deepStrictEqual(show(M.rows(list.concat([quiet, going]), ongoing, {})),
-  ["[ongoing]", "dl", "[alerting]", "held", "more:2", "b", "[silent]", "q"])
+  ["[ongoing]", "dl", "[alerting]", "held*3", "b", "[silent]", "q"])
+assert.deepStrictEqual(gaps(M.rows(list.concat([quiet, going]), ongoing, {})),
+  ["", "card", "section", "card", "card", "section", "card"])
 // An app with one ongoing and one alerting notification has one row in each section, not a group.
 assert.deepStrictEqual(show(M.rows([going, e("t2", "Transmission", 60)], ongoing, {})), ["[ongoing]", "dl", "[alerting]", "t2"])
 // Karchy's own toasts and bare notify-send have no app to name: one System group, with no rule key.
 const sys = M.rows([e("x", "notify-send", 2), e("y", "karchy-action", 1, { groupKey: "toast:y" })], {}, {})
-assert.deepStrictEqual(show(sys), ["x", "more:1"])
+assert.deepStrictEqual(show(sys), ["x*2"])
 assert.strictEqual(sys[0].system, true)
 assert.strictEqual(sys[0].app, "system")
 // A browser's notification is grouped, named and ruled by its site.
@@ -210,11 +229,62 @@ const twice = M.historyRows([e("k", "Chat", 1, { waiting: false }), e("k", "Chat
 assert.notStrictEqual(twice[0].id, twice[1].id)
 // When a row leaves, the cursor takes the next row, else the one before, never a header.
 const rows = M.rows(list.concat([quiet]), {}, {})
+assert.deepStrictEqual(show(rows), ["held*3", "b", "[silent]", "q"])
 assert.strictEqual(M.neighbour(rows, 0), rows[1].id)
-assert.strictEqual(M.neighbour(rows, 2), rows[4].id)
-assert.strictEqual(M.neighbour(rows, 4), rows[2].id)
+assert.strictEqual(M.neighbour(rows, 1), rows[3].id)
+assert.strictEqual(M.neighbour(rows, 3), rows[1].id)
 assert.strictEqual(M.neighbour([rows[0]], 0), "")
-assert.strictEqual(M.indexOfId(rows, rows[4].id), 4)
+assert.strictEqual(M.indexOfId(rows, rows[3].id), 3)
+
+// ---- what a notification shows (D-336)
+// The first of an opened list starts with all its text and its buttons out, as the top one of
+// Android's shade; the rest are closed until their chevron. A stack is opened to its group
+// instead, so a list that starts with one has no such first.
+const plain = M.rows([e("m1", "Mail", 300), e("s1", "Signal", 200)], {}, {})
+assert.strictEqual(M.firstEntryId(plain), plain[0].id)
+assert.strictEqual(M.firstEntryId(M.rows(list.concat([going]), ongoing, {})), M.entryId(going))
+assert.strictEqual(M.firstEntryId(M.rows(list, {}, {})), "")
+assert.strictEqual(M.firstEntryId(opened), M.entryId(list[3]))
+assert.strictEqual(M.firstEntryId([]), "")
+const first = plain[0].id, second = plain[1].id
+assert.strictEqual(M.expanded(first, {}, first), true)
+assert.strictEqual(M.expanded(second, {}, first), false)
+// The person's own choice wins either way, and holds for that notification only.
+assert.strictEqual(M.expanded(first, { [first]: false }, first), false)
+assert.strictEqual(M.expanded(second, { [second]: true }, first), true)
+assert.strictEqual(M.expanded(second, { [first]: false }, first), false)
+// The history opens nothing by itself.
+assert.strictEqual(M.expanded(first, {}, ""), false)
+assert.strictEqual(M.expanded("", {}, ""), false)
+// What Left and Right walk through on one notification. Its buttons show only while it is opened.
+const walk = (o) => M.controls(Object.assign({ stack: 0, expandable: false, expanded: false, readOnly: false, system: false, deeds: 0 }, o))
+assert.deepStrictEqual(walk({}), ["main", "settings", "dismiss"])
+assert.deepStrictEqual(walk({ expandable: true, deeds: 2 }), ["main", "settings", "unfold", "dismiss"])
+assert.deepStrictEqual(walk({ expandable: true, expanded: true, deeds: 2 }), ["main", "settings", "unfold", "dismiss", "deed:0", "deed:1"])
+// The top of a stack opens its group; its own buttons wait for that.
+assert.deepStrictEqual(walk({ stack: 3, expandable: true, expanded: true, deeds: 2 }), ["main", "settings", "group", "dismiss"])
+// Karchy's own and bare notify-send have no app to open in Settings; the history is text only.
+assert.deepStrictEqual(walk({ system: true }), ["main", "dismiss"])
+assert.deepStrictEqual(walk({ readOnly: true, expandable: true, deeds: 1 }), ["main", "unfold"])
+// What an app's notifications do (Priority, Allow, Silent, Off) is chosen in Settings ›
+// Notifications, which "settings" opens at the app: the panel offers none of the four.
+for (const o of [{}, { expandable: true, expanded: true, deeds: 3 }, { stack: 2 }, { system: true }, { readOnly: true }])
+  assert.deepStrictEqual(walk(o).filter((c) => /^(mode|off|menu)/.test(c)), [])
+const panelText = ["PanelView.qml", "NotificationRow.qml", "GroupHead.qml"].map((f) => fs.readFileSync(root + "/shell/plugins/notifications/" + f, "utf8")).join("\n")
+assert.ok(!/setAppMode|karchy-settings-notifications|mode:/.test(panelText), "the panel sets no app's mode")
+assert.ok(/service\.showAppSettings\(row\.app\)/.test(panelText), "the panel opens Settings at the app")
+
+// ---- the sender's picture (Store.sentImage, Store.imageUrl): a picture is a file or the
+// server's own pixels; `-i name` is an icon to look up, never a picture.
+assert.deepStrictEqual(Im.sentImage({ image: "image://icon/dialog-information" }), { image: "", named: "dialog-information" })
+assert.deepStrictEqual(Im.sentImage({ image: "/tmp/.org.chromium.Chromium.x1/icon" }), { image: "/tmp/.org.chromium.Chromium.x1/icon", named: "" })
+assert.deepStrictEqual(Im.sentImage({ image: "image://qsimage/12/3" }), { image: "image://qsimage/12/3", named: "" })
+assert.deepStrictEqual(Im.sentImage({ image: "https://example.org/a.png" }), { image: "", named: "" })
+assert.deepStrictEqual(Im.sentImage({ image: "/proc/self/environ" }), { image: "", named: "" })
+assert.strictEqual(Im.imageUrl("image://qsimage/12/3"), "image://qsimage/12/3")
+assert.strictEqual(Im.imageUrl("/home/ana/My Pictures/a b.png"), "file:///home/ana/My%20Pictures/a%20b.png")
+assert.strictEqual(Im.imageUrl("image://icon/x"), "")
+assert.strictEqual(Im.imageUrl(""), "")
 // Ages: now, minutes, the clock time today, yesterday, then the day.
 const midnight = 1000 * 86400000, now = midnight + 10 * 3600000
 const age = (secondsAgo) => M.age((now - secondsAgo * 1000) / 1000, now, midnight).kind
@@ -224,9 +294,4 @@ assert.strictEqual(age(2 * 3600), "time")
 assert.strictEqual(age(11 * 3600), "yesterday")
 assert.strictEqual(age(40 * 3600), "day")
 assert.strictEqual(M.age(0, now, midnight).kind, "")
-// What an app's notifications do (Priority, Allow, Silent, Off) is chosen in Settings ›
-// Notifications, which a notification's gear opens at its app: the panel sets no mode itself.
-const panelText = ["PanelView.qml", "NotificationRow.qml"].map((f) => fs.readFileSync(root + "/shell/plugins/notifications/" + f, "utf8")).join("\n")
-assert.ok(!/setAppMode|karchy-settings-notifications|mode:/.test(panelText), "the panel sets no app's mode")
-assert.ok(/service\.showAppSettings\(row\.app\)/.test(panelText), "the panel opens Settings at the app")
 console.log("notifications panel model ok")

@@ -131,7 +131,7 @@ Item {
       var buttons = (from ? from.actions : []).filter(function(a) { return a.id !== "default" })
       return Delivery.deeds(entry, buttons).filter(function(deed) { return deed.kind !== "code" })
     }
-    function entryImage(entry, revision) { return senders[entry.key] ? senders[entry.key].image : "" }
+    function entryImage(entry, revision) { return senders[entry.key] ? Store.imageUrl(senders[entry.key].image) : "" }
     function entryOpens(entry, revision) { return !Store.redacted(entry) }
     function settle(entry) {
       if (isOngoing(entry)) return

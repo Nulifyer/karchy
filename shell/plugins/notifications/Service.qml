@@ -1291,6 +1291,13 @@ Item {
     return all.filter(function(deed) { return deed.kind !== "code" })
   }
 
+  // The picture its sender handed over, as a URL, while the sender is there:
+  // a stored entry keeps none.
+  function entryImage(entry, revision) {
+    var sender = entry && parked[entry.key] ? refs[entry.key] : null
+    return sender ? Store.imageUrl(Store.sentImage(sender).image) : ""
+  }
+
   // Answered: it leaves the panel, unless it is ongoing.
   function settleEntry(entry, reason) {
     if (isOngoing(entry)) return
@@ -1378,8 +1385,8 @@ Item {
     }, { waiting: false, seen: true }))
   }
 
-  // Settings › Notifications at one app or site, where its choice is made:
-  // the panel's way there from one of its notifications.
+  // Settings › Notifications at one app or site, where its choice is made
+  // (D-336): the panel's way there from one of its notifications.
   function showAppSettings(groupKey) {
     Quickshell.execDetached(["karchy-settings", "notifications", String(groupKey)])
   }

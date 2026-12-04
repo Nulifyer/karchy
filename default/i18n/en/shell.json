@@ -431,6 +431,7 @@
   "network.wifiOff": "Wi-Fi is off",
   "network.wifiOffHardwareSwitch": "With the hardware switch",
   "network.wrongPassword": "Wrong password",
+  "notifications.after": "· %1",
   "notifications.appSettings": "Notification settings for %1",
   "notifications.back": "Notifications",
   "notifications.clearAll": "Clear all",
@@ -446,10 +447,6 @@
   "notifications.historyEmpty": "No history",
   "notifications.historyMeta": "Last 24 hours",
   "notifications.minutesAgo": "%1m",
-  "notifications.moreFrom": {
-    "one": "%1 more from %2",
-    "other": "%1 more from %2"
-  },
   "notifications.newCount": {
     "one": "%1 new notification",
     "other": "%1 new notifications"
@@ -469,6 +466,7 @@
   "notifications.section.silent": "Silent",
   "notifications.showAll": "Show all",
   "notifications.showLess": "Show less",
+  "notifications.stackOpen": "Show all %1",
   "notifications.system": "System",
   "notifications.title": "Notifications",
   "notifications.waitingShort": {

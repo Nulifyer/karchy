@@ -7,24 +7,33 @@
 
 var QSIMAGE = /^image:\/\/qsimage\/[0-9]+\/[0-9]+$/
 
+// What a sender's `image` is: { image, named }. `-i some-icon` arrives as
+// image "image://icon/some-icon": a theme name to look up (`named`), not a
+// picture (drawn raw it is a checkerboard), pulled out before the qsimage
+// check discards it. An absolute path (Chromium's site icon) is kept as that
+// path, once it passes Security.localImagePath.
+function sentImage(n) {
+  var img = Security.bounded(n.image, 256)
+  if (img.indexOf("image://icon/") === 0 && !/^image:\/\/icon\/(?:\/|file:)/i.test(img))
+    return { image: "", named: img.substring("image://icon/".length) }
+  // Read whole: a path cut short names another file.
+  return { image: QSIMAGE.test(img) ? img : Security.localImagePath(n.image), named: "" }
+}
+
+// The URL a row's picture is drawn from: in-process pixels as they are, a
+// local path as a file URL, anything else not at all.
+function imageUrl(image) {
+  var text = String(image || "")
+  return QSIMAGE.test(text) ? text : Security.localImageUrl(text)
+}
+
 // Everything a card draws and a history entry needs, read defensively from an
 // arbitrary sender.
 function snapshot(n, key, urgencyEnum) {
   var expire = Number(n.expireTimeout || 0)
   if (!isFinite(expire) || expire < 0) expire = 0
-  // `-i some-icon` arrives as image "image://icon/some-icon": a theme name to
-  // look up, not a picture (drawn raw it is a checkerboard). Pull the name out
-  // before the qsimage check discards it. An absolute path (Chromium's site
-  // icon) is kept as that path, once it passes Security.localImagePath.
-  var img = Security.bounded(n.image, 256)
-  var named = ""
-  if (img.indexOf("image://icon/") === 0 && !/^image:\/\/icon\/(?:\/|file:)/i.test(img)) {
-    named = img.substring("image://icon/".length)
-    img = ""
-  } else if (!QSIMAGE.test(img)) {
-    // Read whole: a path cut short names another file.
-    img = Security.localImagePath(n.image)
-  }
+  var sent = sentImage(n)
+  var img = sent.image, named = sent.named
   var hints = n.hints || {}
   var raw = { app: Security.bounded(n.appName, Security.MAX_APP_NAME), summary: Security.bounded(n.summary, Security.MAX_SUMMARY),
               body: Security.bounded(n.body, Security.MAX_BODY) }

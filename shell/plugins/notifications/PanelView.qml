@@ -7,12 +7,14 @@ import "PanelModel.js" as Model
 
 // What the bell's panel shows (D-112): the notifications nobody answered,
 // and under History the ones dismissed or answered in the last day. It
-// behaves as Android's shade does, in karchy's panel style: ongoing ones
-// first, then the rest, then a Silent section (PanelModel.js); several from
-// one app fold into a group showing the newest; a notification keeps its
-// buttons. What an app's notifications do is chosen in Settings ›
-// Notifications, which a notification's gear (or a right click) opens at its
-// app. Do not disturb is switched here.
+// behaves and is laid out as Android's shade, in karchy's colours and type
+// (D-336): ongoing ones first, then the rest, then a Silent section
+// (PanelModel.js), each notification a card (NotificationRow.qml); several
+// from one app stack under the newest and open under a head
+// (GroupHead.qml); the first of the list starts with its text and buttons
+// out, the others get theirs from their chevron. What an app's notifications
+// do is chosen in Settings › Notifications, which a notification's gear (or
+// a right click) opens at its app. Do not disturb is switched here.
 //
 // Panel.qml holds this in its popup; it is its own component so that
 // tools/shell-render can draw it without a bar (NotificationGallery.qml).
@@ -24,9 +26,10 @@ import "PanelModel.js" as Model
 // Keyboard: Up/Down (j/k) move through the switch, the notifications and the
 // buttons under them; Left/Right (h/l) move through one notification's
 // controls; Enter uses the one the cursor is on (on the notification itself
-// it opens it, or unfolds its text when there is nothing to open); x or
-// Delete dismisses; d switches Do not disturb; Tab goes to the next panel;
-// Escape closes the history, then the panel.
+// it opens it, or shows all of it when there is nothing to open; on a stack
+// it opens the group, on a group's head it closes it); x or Delete
+// dismisses; d switches Do not disturb; Tab goes to the next panel; Escape
+// closes the history, then the panel.
 PanelKeyCatcher {
   id: root
 
@@ -50,9 +53,12 @@ PanelKeyCatcher {
 
   // "list" (what waits) or "history" (what was dismissed or answered).
   property string view: "list"
-  // Group ids opened, and entry ids showing all their text.
+  // Group ids opened; entry ids the person opened (true) or closed (false);
+  // and the one the list opened with, which shows all of itself until they
+  // close it (Model.expanded).
   property var openedGroups: ({})
-  property var unfolded: ({})
+  property var chosen: ({})
+  property string firstId: ""
   // The entries that were new when the panel opened: they keep their mark
   // while it is open, though opening has already marked them seen.
   property var newIds: ({})
@@ -140,19 +146,25 @@ PanelKeyCatcher {
     cursorControl = list[Math.max(0, Math.min(list.length - 1, at + step))]
   }
 
-  function setUnfolded(id, on) {
-    if (!!unfolded[id] === on) return
-    var next = Object.assign({}, unfolded)
-    if (on) next[id] = true
-    else delete next[id]
-    unfolded = next
+  function isExpanded(id) {
+    return Model.expanded(id, chosen, view === "list" ? firstId : "")
   }
 
+  function toggleExpanded(id) {
+    var next = Object.assign({}, chosen)
+    next[id] = !isExpanded(id)
+    chosen = next
+  }
+
+  // Closing a group leaves the cursor on the notification that stands for it.
   function setGroupOpen(group, on) {
+    var at = rowById(cursorId)
+    var inside = !on && !!at && at.group === group
     var next = Object.assign({}, openedGroups)
     if (on) next[group] = true
     else delete next[group]
     openedGroups = next
+    if (inside) cursorId = Model.groupHead(rows, group)
   }
 
   // The cursor goes to the row that takes this one's place.
@@ -175,12 +187,14 @@ PanelKeyCatcher {
     if (!row || row.kind !== "entry" || !service) return
     var entry = row.entry
     if (control === "main") {
-      if (view === "list" && service.entryOpens(entry, senderRevision)) {
+      if (row.stack > 0) setGroupOpen(row.group, true)
+      else if (view === "list" && service.entryOpens(entry, senderRevision)) {
         if (!root.ongoing[id]) leaveRow(id)
         close()
         service.openEntry(entry)
-      } else setUnfolded(id, !unfolded[id])
-    } else if (control === "unfold") setUnfolded(id, !unfolded[id])
+      } else toggleExpanded(id)
+    } else if (control === "unfold") toggleExpanded(id)
+    else if (control === "group") setGroupOpen(row.group, true)
     else if (control === "dismiss") dismiss(id)
     else if (control.indexOf("deed:") === 0) {
       var deed = service.entryDeeds(entry, senderRevision)[Number(control.slice(5))]
@@ -210,7 +224,7 @@ PanelKeyCatcher {
     if (cursorId === "clearHistory") { if (service) service.clearHistory(); cursorId = "back"; return }
     var row = rowById(cursorId)
     if (!row) return
-    if (row.kind === "fold") setGroupOpen(row.group, !row.open)
+    if (row.kind === "fold") setGroupOpen(row.group, false)
     else trigger(row.id, cursorControl)
   }
 
@@ -233,7 +247,7 @@ PanelKeyCatcher {
     else close()
   }
 
-  // A new opening starts at the list with nothing unfolded. Entries past
+  // A new opening starts at the list with its groups closed. Entries past
   // their day go before the list is drawn.
   property bool wasOpen: false
   function syncOpened() {
@@ -244,7 +258,7 @@ PanelKeyCatcher {
     view = "list"
     cursorId = ""
     openedGroups = ({})
-    unfolded = ({})
+    chosen = ({})
     var current = service ? service.currentHistory() : []
     var fresh = {}
     for (var i = 0; i < current.length; i++) {
@@ -253,6 +267,7 @@ PanelKeyCatcher {
     }
     newIds = fresh
     markSeen()
+    firstId = Model.firstEntryId(listRows)
     if (startInHistory) { showHistory(true); historyStarted() }
   }
   onOpenedChanged: syncOpened()
@@ -401,27 +416,39 @@ PanelKeyCatcher {
       Column {
         id: listColumn
         width: list.width
-        spacing: Style.spacing.sm
 
         Repeater {
           id: rowRepeater
           model: root.rows
-          delegate: Loader {
+          delegate: Item {
             id: slot
             required property var modelData
             required property int index
             readonly property bool hasCursor: root.cursorId === modelData.id
+            readonly property alias item: loader.item
+            // What stands above it: cards a small gap apart, the rows of an
+            // opened group a hairline, so they read as one block.
+            readonly property real gap: modelData.gap === "joined" ? Style.spacing.hairline
+              : modelData.gap === "card" ? Style.spacing.sm : 0
             width: listColumn.width
-            sourceComponent: modelData.kind === "header" ? headerRow
-              : modelData.kind === "fold" ? foldRow : entryRow
+            height: gap + loader.height
             onHasCursorChanged: if (hasCursor) list.reveal(slot)
             onHeightChanged: if (hasCursor) list.reveal(slot)
+
+            Loader {
+              id: loader
+              y: slot.gap
+              width: parent.width
+              sourceComponent: slot.modelData.kind === "header" ? headerRow
+                : slot.modelData.kind === "fold" ? foldRow : entryRow
+            }
 
             Component {
               id: headerRow
               PanelSectionHeader {
                 text: I18n.t("notifications.section." + slot.modelData.section)
-                topPadding: slot.index > 0 ? Style.spacing.lg : Math.ceil(fontSize * 0.15)
+                topPadding: slot.index > 0 ? Style.spacing.xxl : Math.ceil(fontSize * 0.15)
+                bottomPadding: Style.spacing.xxs
                 foreground: root.panelText
                 surface: root.panelSurface
                 fontFamily: root.fontFamily
@@ -430,17 +457,17 @@ PanelKeyCatcher {
 
             Component {
               id: foldRow
-              Button {
-                readonly property string who: slot.modelData.system ? I18n.t("notifications.system") : slot.modelData.label
-                leftAlign: true
-                text: slot.modelData.open ? I18n.t("notifications.showLess")
-                  : I18n.tn("notifications.moreFrom", slot.modelData.count).arg(I18n.formatNumber(slot.modelData.count)).arg(who)
-                iconText: Icons.glyph(slot.modelData.open ? "ui.chevron.up" : "ui.chevron.down")
-                foreground: root.panelText
-                fontFamily: root.fontFamily
+              GroupHead {
+                entry: slot.modelData.entry
+                label: slot.modelData.label
+                system: slot.modelData.system
+                count: slot.modelData.count
                 hasCursor: slot.hasCursor
-                onClicked: root.setGroupOpen(slot.modelData.group, !slot.modelData.open)
-                onHovered: function(h) { if (h) root.cursorId = slot.modelData.id }
+                foreground: root.panelText
+                surface: root.panelSurface
+                fontFamily: root.fontFamily
+                onPointerEntered: root.cursorId = slot.modelData.id
+                onTriggered: root.setGroupOpen(slot.modelData.group, false)
               }
             }
 
@@ -451,11 +478,14 @@ PanelKeyCatcher {
                 entry: slot.modelData.entry
                 label: slot.modelData.label
                 system: slot.modelData.system
+                stack: slot.modelData.stack
+                grouped: slot.modelData.grouped
                 readOnly: root.view === "history"
                 deeds: readOnly || !root.service ? [] : root.service.entryDeeds(entry, root.senderRevision)
                 opens: !readOnly && root.opened && !!root.service && root.service.entryOpens(entry, root.senderRevision)
+                picture: readOnly || !root.service ? "" : root.service.entryImage(entry, root.senderRevision)
                 isNew: !readOnly && root.newIds[entryId] === true
-                unfolded: root.unfolded[entryId] === true
+                expanded: Model.expanded(entryId, root.chosen, root.view === "list" ? root.firstId : "")
                 ageText: root.ageText(entry)
                 hasCursor: slot.hasCursor
                 // The pointer on a row hovers the row; only the keyboard
