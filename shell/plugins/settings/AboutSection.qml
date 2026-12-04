@@ -162,6 +162,8 @@ ColumnLayout {
   // The theme's colors as the terminal has them (colors 1 to 7 of every
   // terminal karchy themes), in fastfetch's order.
   readonly property var paletteNames: ["red", "green", "yellow", "blue", "magenta", "cyan", "foreground"]
+  // One colour of the theme's palette, under the theme's name.
+  readonly property real swatchWidth: Style.size(24)
 
   // One group of the list: its heading, then a row per fact.
   component Group: ColumnLayout {
@@ -382,7 +384,7 @@ ColumnLayout {
         // short for that (a narrow window with large text), so the row
         // never pushes the page wider.
         readonly property real full: root.iconColumn + root.labelColumn + Style.spacing.lg * 2
-        Layout.leftMargin: root.width >= full + root.paletteNames.length * Style.size(24)
+        Layout.leftMargin: root.width >= full + root.paletteNames.length * root.swatchWidth
           ? full : root.iconColumn + Style.spacing.lg
         Layout.topMargin: -Style.spacing.lg
         spacing: 0
@@ -391,7 +393,7 @@ ColumnLayout {
           model: root.paletteNames
           Rectangle {
             required property string modelData
-            width: Style.size(24)
+            width: root.swatchWidth
             height: Style.size(14)
             color: Commons.Color.paletteValues[modelData] || Commons.Color.foreground
           }

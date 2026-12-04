@@ -133,7 +133,7 @@ PanelWindow {
       ColumnLayout {
         id: content
         anchors.fill: parent
-        spacing: Style.space(16)
+        spacing: Style.spacing.lg2
 
         Text {
           textFormat: Text.PlainText

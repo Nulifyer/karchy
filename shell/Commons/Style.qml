@@ -283,6 +283,10 @@ QtObject {
     readonly property int xxl: root.spacingToken("xxl", 12)
     readonly property int xxxl: root.spacingToken("xxxl", 14)
     readonly property int huge: root.spacingToken("huge", 18)
+    // Two and three of `lg`, the gap between controls: the wide gaps (a
+    // card's padding around one large thing, the room over a caption).
+    readonly property int lg2: root.spacingToken("lg2", 16)
+    readonly property int lg3: root.spacingToken("lg3", 24)
 
     readonly property int controlGap: root.spacingToken("control-gap", 8)
     readonly property int controlPaddingX: root.spacingToken("control-padding-x", 10)

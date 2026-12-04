@@ -249,7 +249,7 @@ Item {
         ColumnLayout {
           id: content
           anchors.fill: parent
-          spacing: Style.spacing.lg * 2
+          spacing: Style.spacing.lg2
 
           Text {
             textFormat: Text.PlainText

@@ -16,10 +16,13 @@ a number or a colour written where a token belongs:
   space     `Style.space(` or `Style.spaceReal(` outside Commons/ and Ui/.
             A gap is a named step (`Style.spacing.lg`), a size is
             `Style.size(px)` or a named size (`Style.spacing.panelWidth`).
-  gap       a gap, a margin or a padding that is a bare number, or a
-            `Style.size(n)` no larger than the scale's largest step: use the
-            step (or a whole multiple of one, `Style.spacing.lg * 2`). A
-            larger distance places a whole block and is a size.
+  gap       a gap, a margin or a padding that is a bare number, a
+            `Style.size(n)` that a step covers (up to `huge`, or one of the
+            two wide steps, 16 and 24), or a multiple of a step that is a
+            step itself (`Style.spacing.lg * 2` is `Style.spacing.lg2`): use
+            the step. A whole multiple stays where no step is that wide
+            (`Style.spacing.huge * 2`); a distance past `huge` that is no
+            step places a whole block and is a size.
   font      a font size that is a number: `Style.font.*`.
   radius    a corner radius that is a number other than 0:
             `Style.radius.control` or `.surface`.
@@ -43,8 +46,13 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SHELL_DIRS = ("shell/", "addons/")
 TOKENS = ("shell/Commons/",)
 KIT = ("shell/Commons/", "shell/Ui/")
-# The largest step of Style.spacing (`huge`) at the default text size.
-LARGEST_STEP = 18
+# Style.spacing's steps at the default text size (D-305, D-331). Up to
+# `huge` every gap is a step; past it, `lg2` and `lg3` are the wide ones.
+STEPS = {"hairline": 1, "xxs": 2, "xs": 3, "sm": 4, "md": 6, "lg": 8, "xl": 10,
+         "xxl": 12, "xxxl": 14, "lg2": 16, "huge": 18, "lg3": 24}
+STEP_NAMES = {px: name for name, px in STEPS.items()}
+# The end of the run in which every gap is a step.
+RUN_END = STEPS["huge"]
 
 # (file, rule, text the line holds): why it stays.
 ALLOWED = [
@@ -68,6 +76,9 @@ GAP_PROPERTY = re.compile(
     r"(?:left|right|top|bottom|horizontal|vertical)(?:Margin|Padding))\s*:\s*([^;}]*)")
 BARE_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
 SMALL_SIZE = re.compile(r"Style\.size(?:Real)?\(\s*(\d+(?:\.\d+)?)\s*\)")
+STEP_MULTIPLE = re.compile(
+    r"Style\.spacing\.(%s)\s*\*\s*(\d+)\b|\b(\d+)\s*\*\s*Style\.spacing\.(%s)\b"
+    % ("|".join(STEPS), "|".join(STEPS)))
 RAW_SPACE = re.compile(r"\bStyle\.space(?:Real)?\(")
 FONT_SIZE = re.compile(r"\b(?:pixelSize|pointSize)\s*:\s*\d")
 RADIUS = re.compile(r"(?:^|[\s{;.])[rR]adius\s*:\s*(\d+(?:\.\d+)?)\s*(?:$|[;}])")
@@ -147,9 +158,17 @@ def problems_in(path, text):
                 if BARE_NUMBER.fullmatch(value) and float(value) != 0:
                     report("gap", "%s is a bare number: a step of Style.spacing" % match.group(1))
                 for size in SMALL_SIZE.finditer(value):
-                    if float(size.group(1)) <= LARGEST_STEP:
+                    px = float(size.group(1))
+                    if px <= RUN_END or px in STEP_NAMES:
                         report("gap", "%s is Style.size(%s): a step of Style.spacing"
                                % (match.group(1), size.group(1)))
+                for multiple in STEP_MULTIPLE.finditer(value):
+                    name = multiple.group(1) or multiple.group(4)
+                    times = int(multiple.group(2) or multiple.group(3))
+                    px = STEPS[name] * times
+                    if times > 1 and px in STEP_NAMES:
+                        report("gap", "%s is Style.spacing.%s * %d: the step Style.spacing.%s"
+                               % (match.group(1), name, times, STEP_NAMES[px]))
             if FONT_SIZE.search(line):
                 report("font", "a font size as a number: a size of Style.font")
             radius = RADIUS.search(line)

@@ -891,7 +891,7 @@ Item {
           textFormat: Text.PlainText
           visible: root.showLabels
           anchors.top: carousel.bottom
-          anchors.topMargin: Style.spacing.lg * 2
+          anchors.topMargin: Style.spacing.lg2
           anchors.horizontalCenter: carousel.horizontalCenter
           width: root.expandedWidth
           text: root.currentLabel()
@@ -911,7 +911,7 @@ Item {
         Row {
           visible: root.hasControls
           anchors.top: root.showLabels ? selectedLabel.bottom : carousel.bottom
-          anchors.topMargin: root.showLabels ? Style.spacing.xxl : Style.spacing.lg * 2
+          anchors.topMargin: root.showLabels ? Style.spacing.xxl : Style.spacing.lg2
           anchors.horizontalCenter: carousel.horizontalCenter
           spacing: Style.spacing.lg
 

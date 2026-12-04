@@ -762,7 +762,7 @@ BarWidget {
                 visible: !menuRow.modelData.isSeparator && String(menuRow.modelData.icon || "") !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 anchors.left: parent.left
-                anchors.leftMargin: Style.size(24)
+                anchors.leftMargin: Style.spacing.lg3
                 width: Style.size(16)
                 height: Style.size(16)
                 fillMode: Image.PreserveAspectFit

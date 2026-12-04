@@ -27,8 +27,8 @@ Item {
   // keeps exactly `pad` between border and content on every side whatever
   // glyph or message it carries. Messages grow with their text up to
   // `maxMessageWidth` and elide beyond it.
-  readonly property int pad: Style.spacing.lg * 2
-  readonly property int gap: Style.spacing.lg * 2
+  readonly property int pad: Style.spacing.lg2
+  readonly property int gap: Style.spacing.lg2
   // A glyph next to a message reads airier than it measures: the icon outline
   // and the letterforms both fall away from their ink extremes, so the space
   // between them opens up well past the nominal gap. Text takes two thirds of
