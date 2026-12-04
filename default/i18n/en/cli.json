@@ -21,6 +21,8 @@
   "battery.timeLeft": "%1 left",
   "battery.toFull": "%1 to full",
   "bluetooth.pair.confirm": "Does the device show %1? Type yes or no.",
+  "bluetooth.pair.yesWord": "yes",
+  "bluetooth.pair.noWord": "no",
   "bluetooth.pair.connected": "Connected.",
   "bluetooth.pair.enterPasskey": "Type the number the device shows.",
   "bluetooth.pair.enterPin": "Type the device's PIN (often 0000 or 1234; its manual has it).",

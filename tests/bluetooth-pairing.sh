@@ -465,6 +465,39 @@ else
   pass "a malformed address is refused"
 fi
 
+# On a terminal the question is asked in the person's language, and its
+# words for yes and no are answers (German's ja, here), as is yes itself.
+answer_on_terminal() {
+  local language=$1 answer=$2
+  : >"$FAKE_LOG"
+  mkdir -p "$work/config/karchy"
+  printf '%s\n' "$language" >"$work/config/karchy/language"
+  { sleep 2; printf '%s\n' "$answer"; sleep 3; } |
+    XDG_CONFIG_HOME="$work/config" KARCHY_PATH="$root" FAKE_SCENARIO=confirm \
+      timeout 20 script -qec "karchy-bluetooth-pair $address" /dev/null >"$work/terminal" 2>&1
+}
+if command -v script >/dev/null; then
+  answer_on_terminal de ja
+  if grep -q 'Geben Sie ja oder nein ein' "$work/terminal" && [[ $(typed_log) == "pair $address|yes|trust $address|connect $address|" ]]; then
+    pass "on a terminal, German's ja answers the code question"
+  else
+    fail "on a terminal, German's ja answers the code question" "$(typed_log) / $(tr -d '\r' <"$work/terminal" | head -3)"
+  fi
+  answer_on_terminal de nein
+  if [[ $(typed_log) == "pair $address|no|" ]]; then
+    pass "on a terminal, nein declines"
+  else
+    fail "on a terminal, nein declines" "$(typed_log)"
+  fi
+  answer_on_terminal de yes
+  if [[ $(typed_log) == "pair $address|yes|trust $address|connect $address|" ]]; then
+    pass "on a terminal, yes is an answer in any language"
+  else
+    fail "on a terminal, yes is an answer in any language" "$(typed_log)"
+  fi
+  rm -f "$work/config/karchy/language"
+fi
+
 leftover=$(find "${XDG_RUNTIME_DIR:-/tmp}" -maxdepth 1 -name 'karchy-bluetooth-pair.*' 2>/dev/null | wc -l)
 if ((leftover == 0)); then
   pass "no working directory is left behind"

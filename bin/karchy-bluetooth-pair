@@ -169,6 +169,15 @@ answer() {
 
   case $question in
     confirm)
+      # On a terminal the person may answer in their language's words, as
+      # the question asks them to (bluetooth.pair.yesWord, noWord).
+      if ((human)); then
+        local yes_word no_word
+        yes_word=$(karchy-i18n bluetooth.pair.yesWord 2>/dev/null) || yes_word=yes
+        no_word=$(karchy-i18n bluetooth.pair.noWord 2>/dev/null) || no_word=no
+        [[ ${line,,} == "${yes_word,,}" ]] && line=yes
+        [[ ${line,,} == "${no_word,,}" ]] && line=no
+      fi
       [[ $line == yes || $line == no ]] || return
       ;;
     enter-pin)
