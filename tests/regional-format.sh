@@ -358,6 +358,22 @@ datetime first-day sunday >/dev/null
 french
 is "karchy-language: French's names" "$(karchy-language names)" "french"
 is "...English's" "$(karchy-language names en)" "english"
+# The formats' names in the display language: CLDR's, from ICU, where ICU
+# has the name; the English one stays beside it for the search.
+if compgen -G "/usr/lib/libicuuc.so.[0-9]*" >/dev/null; then
+  french_formats=$(datetime formats)
+  is "formats in French: the same formats" "$(cut -f1 <<<"$french_formats" | sort)" "$(cut -f1 <<<"$formats" | sort)"
+  for row in "en_GB.UTF-8	English (United Kingdom)	Anglais (Royaume-Uni)" \
+    "de_CH.UTF-8	German (Switzerland)	Allemand (Suisse)" \
+    "sr_RS@latin	Serbian (Serbia, Latin)	Serbe (latin, Serbie)" \
+    "tt_RU@iqtelif	Tatar (Russia, IQTElif)"; do
+    grep -qxF -- "$row" <<<"$french_formats" && ok "...${row%%	*} as [${row#*	}]" || bad "...lists [$row]: $(grep -F -- "${row%%	*}	" <<<"$french_formats")"
+  done
+  is "...in French order" "$(grep -E '^(de_DE|el_GR|en_GB)\.' <<<"$french_formats" | cut -f3 | tr '\n' '|')" \
+    "Allemand (Allemagne)|Anglais (Royaume-Uni)|Grec (Grèce)|"
+else
+  ok "formats in French: no ICU here, the names stay English"
+fi
 clear_log
 HYPRLAND_INSTANCE_SIGNATURE=x datetime apply >/dev/null
 is "a language change: the saved format's twin with the new names, through pkexec" "$(log | grep -o 'pkexec [^;]*')" \

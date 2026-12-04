@@ -104,6 +104,11 @@ Item {
   function optionDescription(o) {
     return (o && typeof o === "object" && o.description) ? String(o.description) : ""
   }
+  // Words the search finds the option by beside what it shows (an English
+  // name under a translated one).
+  function optionSearchText(o) {
+    return (o && typeof o === "object" && o.searchText) ? String(o.searchText) : ""
+  }
   function optionGroup(o) {
     return (o && typeof o === "object" && o.group) ? String(o.group) : ""
   }
@@ -121,9 +126,11 @@ Item {
   }
 
   property var filtered: options
-  // Every word of `query` in the option's label, description or group.
+  // Every word of `query` in the option's label, description, search text
+  // or group.
   function matches(option, words) {
-    var hay = (optionLabel(option) + " " + optionDescription(option) + (searchGroups ? " " + optionGroup(option) : "")).toLowerCase()
+    var hay = (optionLabel(option) + " " + optionDescription(option) + " " + optionSearchText(option)
+      + (searchGroups ? " " + optionGroup(option) : "")).toLowerCase()
     for (var w = 0; w < words.length; w++)
       if (hay.indexOf(words[w]) === -1) return false
     return true

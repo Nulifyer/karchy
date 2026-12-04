@@ -33,7 +33,9 @@ ColumnLayout {
   // it is narrow (the window is a tile).
   readonly property bool wide: width >= Style.spacing.formWide
   // Every regional format: { value: "en_GB.UTF-8", label: "English (United
-  // Kingdom)" }, from `karchy-settings-datetime formats`.
+  // Kingdom)", englishName }, from `karchy-settings-datetime formats`: the
+  // label in the display language where ICU names it ("英語 (イギリス)"),
+  // with the English name for the search.
   property var formats: []
   // The installed languages by their own names, { value: "fr", label:
   // "Français", description: "French" }, the ones that can be added, and
@@ -60,8 +62,6 @@ ColumnLayout {
   readonly property string regionFormat: Commons.I18n.regionFormat || Commons.I18n.languageFormat
   readonly property string firstDayName: Commons.I18n.weekdayNames[Commons.I18n.firstDayOfWeek] || "monday"
   readonly property var regionLocale: Qt.locale(Commons.I18n.formatLocale)
-  // The page's own words are English (D-49), whatever the format.
-  readonly property var englishLocale: Qt.locale("en_US")
 
   // Each format with how it writes this moment, as Windows lists them, so
   // two Englishes tell apart: "03/12/2026 14:05" (its order and digits, the
@@ -74,13 +74,14 @@ ColumnLayout {
       return {
         value: format.value,
         label: format.label,
+        searchText: format.englishName,
         description: Commons.I18n.formatDate(now, Locale.ShortFormat, locale) + " " + Commons.I18n.formatTime(now, Locale.ShortFormat, locale)
       }
     })
   }
 
   readonly property var firstDayOptions: Commons.I18n.weekdayNames.map(function(name, day) {
-    return { value: name, label: root.englishLocale.dayName(day, Locale.LongFormat) }
+    return { value: name, label: Commons.I18n.namesLocale.standaloneDayName(day, Locale.LongFormat) }
   })
 
   // "<its own name>\t<code>\t<English name>" lines, as karchy-language
@@ -170,6 +171,12 @@ ColumnLayout {
     onChanged: root.refreshLanguages()
   }
 
+  // The formats are named in the display language: read again when it changes.
+  Connections {
+    target: Commons.I18n
+    function onLanguageChanged() { formatsProc.running = true }
+  }
+
   // The format's own first day is no choice of the person's, so a new
   // format brings its own.
   onFirstDayNameChanged: firstDayDropdown.value = root.firstDayName
@@ -186,8 +193,10 @@ ColumnLayout {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: root.formats = text.split("\n").filter(function(line) { return line !== "" }).map(function(line) {
+        // The name in the display language where there is one, found by
+        // its English name too.
         var f = line.split("\t")
-        return { value: f[0], label: f[1] || f[0] }
+        return { value: f[0], label: f[2] || f[1] || f[0], englishName: f[2] ? f[1] : "" }
       })
     }
   }

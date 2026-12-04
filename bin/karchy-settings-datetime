@@ -42,7 +42,10 @@
 #                      "dddd HH:mm" or "h:mm AP"
 #   formats            every regional format glibc has, one per line, its
 #                      name and its English name tab-separated
-#                      ("en_GB.UTF-8<TAB>English (United Kingdom)")
+#                      ("en_GB.UTF-8<TAB>English (United Kingdom)"); in
+#                      another display language a third field names it in
+#                      that language where ICU's data has the name
+#                      ("英語 (イギリス)"), and the list is in its order
 #   format <locale>|default
 #                      how dates, times, numbers, money and measurements are
 #                      written for you: apps opened from now on use it, and
@@ -273,7 +276,105 @@ formats() {
       if ($1 ~ /@/) { mod = $1; sub(/.*@/, "", mod); extra = ", " (mod in script ? script[mod] : mod) }
       label = territory != "" ? language " (" territory extra ")" : language (extra != "" ? " (" substr(extra, 3) ")" : "")
       print $1 "\t" label
-    }' | sort -t$'\t' -k2,2 -f
+    }' | sort -t$'\t' -k2,2 -f | local_names
+}
+
+# The formats' names in the display language, as Windows lists them there:
+# CLDR's, from the ICU library Qt already brings, called directly because
+# nothing on the computer offers them otherwise. Each line gets a third
+# field where ICU has the language and the country in that language, and
+# the list is sorted by it in that language's order. A format with a
+# modifier ICU can't name keeps its English name; without ICU, or in
+# English, the lines pass as they are.
+local_names() {
+  local language
+  language=$(karchy-language 2>/dev/null) || language=en
+  if [[ $language == en || -z $language ]]; then
+    cat
+    return
+  fi
+  python3 -c '
+import ctypes, glob, re, sys
+
+lines = [line.rstrip("\n").split("\t") for line in sys.stdin if line.strip()]
+
+def emit(rows):
+    for row in rows:
+        print("\t".join(row))
+
+libs = sorted(glob.glob("/usr/lib/libicuuc.so.[0-9]*"), key=len)
+lib = None
+try:
+    version = re.search(r"\.so\.(\d+)", libs[0]).group(1)
+    uc = ctypes.CDLL(libs[0])
+    i18n = ctypes.CDLL(libs[0].replace("libicuuc", "libicui18n"))
+    def fn(library, name, restype, *argtypes):
+        f = getattr(library, name + "_" + version)
+        f.restype, f.argtypes = restype, argtypes
+        return f
+    P, I = ctypes.c_void_p, ctypes.c_int32
+    status_t = ctypes.POINTER(ctypes.c_int)
+    open_names = fn(uc, "uldn_openForContext", P, ctypes.c_char_p, ctypes.POINTER(I), I, status_t)
+    locale_name = fn(uc, "uldn_localeDisplayName", I, P, ctypes.c_char_p, P, I, status_t)
+    open_collator = fn(i18n, "ucol_open", P, ctypes.c_char_p, status_t)
+    sort_key = fn(i18n, "ucol_getSortKey", I, P, ctypes.c_char_p, I, ctypes.c_char_p, I)
+    display = sys.argv[1].replace("-", "_")
+    status = ctypes.c_int(0)
+    # Standard names ("English (United Kingdom)"), capitalized for a list,
+    # and nothing where ICU has no name of its own.
+    contexts = (I * 3)(0, 259, 769)
+    names = open_names(display.encode(), contexts, 3, ctypes.byref(status))
+    collator = open_collator(display.encode(), ctypes.byref(status))
+    if status.value > 0 or not names or not collator:
+        raise OSError
+except (IndexError, AttributeError, OSError):
+    emit(lines)
+    sys.exit(0)
+
+scripts = {"latin": "Latn", "cyrillic": "Cyrl", "devanagari": "Deva"}
+variants = {"valencia": "VALENCIA"}
+
+def icu_id(name):
+    m = re.match(r"^([a-z]{2,3})(?:_([A-Z]{2}))?(?:\.[^@]*)?(?:@([a-z]+))?$", name)
+    if not m:
+        return None
+    language, territory, modifier = m.groups()
+    if modifier and modifier not in scripts and modifier not in variants:
+        return None
+    parts = [language]
+    if modifier in scripts:
+        parts.append(scripts[modifier])
+    if territory:
+        parts.append(territory)
+    if modifier in variants:
+        parts.append(variants[modifier])
+    return "_".join(parts)
+
+def named(locale_id):
+    buffer = ctypes.create_string_buffer(1024)
+    status = ctypes.c_int(0)
+    length = locale_name(names, locale_id.encode(), buffer, 512, ctypes.byref(status))
+    if status.value > 0 or length <= 0:
+        return ""
+    return buffer.raw[:length * 2].decode("utf-16-le")
+
+def key(text):
+    utf16 = text.encode("utf-16-le")
+    buffer = ctypes.create_string_buffer(1024)
+    length = sort_key(collator, utf16, len(utf16) // 2, buffer, 1024)
+    return buffer.raw[:length]
+
+rows = []
+for row in lines:
+    locale_id = icu_id(row[0])
+    name = named(locale_id) if locale_id else ""
+    # ICU writes a code it has no name for as the code itself.
+    if name and not re.search(r"(^|[ (（])[a-z]{2,3}([ )）,，]|$)", name):
+        row = row[:2] + [name]
+    rows.append(row)
+rows.sort(key=lambda row: key(row[-1]))
+emit(rows)
+' "$language"
 }
 
 status() {
