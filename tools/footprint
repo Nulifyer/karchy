@@ -1,0 +1,134 @@
+#!/bin/bash
+# Measure an installed karchy system's footprint, for comparing releases
+# (docs/evidence/footprint/). Run it as root on the machine measured, at the
+# desktop after it has sat idle for a few minutes; it changes nothing.
+#
+#   tools/footprint [user] > report.txt
+#
+# In a test VM (the checkout is shared as 9p "karchy"):
+#   tools/vm exec 'mkdir -p /root/karchy && mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /root/karchy; /root/karchy/tools/footprint'
+#
+# The report starts with a summary (idle memory, disk, packages, units, boot),
+# then each command and its raw output. user is the person whose session is
+# measured (default: the owner of the running quickshell).
+# Memory "used" is MemTotal - MemAvailable, the figure free(1) and GNOME's
+# System Monitor show; PSS splits shared pages between the processes that
+# share them, so the session's PSS adds up. Disk "used" is btrfs's data and
+# metadata as written (after zstd compression), less the swap file: the
+# system, the package cache and the snapshots together. The system files'
+# uncompressed size and the package cache are du's.
+set -uo pipefail
+
+((EUID == 0)) || { echo "footprint: run as root" >&2; exit 1; }
+user=${1:-$(ps -o user= -p "$(pgrep -o -x quickshell || pgrep -o -x Hyprland)" 2>/dev/null | tr -d ' ')}
+uid=$(id -u "$user" 2>/dev/null || true)
+
+kib() { awk -v k="$1" 'BEGIN { printf "%.0f MiB", k / 1024 }'; }
+meminfo() { awk -v k="$1:" '$1 == k { print $2 }' /proc/meminfo; }
+run() {
+  printf '\n$ %s\n' "$*"
+  bash -c "$*" 2>&1
+}
+
+# Per process: pid, user, PSS and RSS in KiB, command name.
+processes() {
+  local dir pid
+  for dir in /proc/[0-9]*; do
+    pid=${dir#/proc/}
+    [[ -r $dir/smaps_rollup ]] || continue
+    awk -v pid="$pid" -v user="$(stat -c %U "$dir" 2>/dev/null)" -v comm="$(cat "$dir/comm" 2>/dev/null)" '
+      $1 == "Rss:" { rss = $2 } $1 == "Pss:" { pss = $2 }
+      END { if (rss > 0) printf "%s\t%s\t%d\t%d\t%s\n", pid, user, pss, rss, comm }' "$dir/smaps_rollup" 2>/dev/null
+  done
+}
+procs=$(processes)
+
+total=$(meminfo MemTotal)
+available=$(meminfo MemAvailable)
+used=$((total - available))
+session_pss=$(awk -F'\t' -v u="$user" '$2 == u { s += $3 } END { print s + 0 }' <<<"$procs")
+all_pss=$(awk -F'\t' '{ s += $3 } END { print s + 0 }' <<<"$procs")
+
+swapfile=$(swapon --show=NAME,SIZE --bytes --noheadings 2>/dev/null | awk '$1 ~ /^\// { s += $2 } END { print s + 0 }')
+btrfs_used=$(btrfs filesystem usage -b / 2>/dev/null | awk '$1 == "Used:" { print $2; exit }')
+disk_used=$(((${btrfs_used:-0} - swapfile) / 1048576))
+# du -x stays on one subvolume: / is @, and /home, /var/cache and /var/log
+# are their own.
+du_used=$(du -sxm / /boot /home /var/log 2>/dev/null | awk '{ s += $1 } END { print s }')
+pkg_cache=$(du -sm /var/cache/pacman/pkg 2>/dev/null | awk '{ print $1 }')
+
+packages=$(pacman -Qq | wc -l)
+explicit=$(pacman -Qqe | wc -l)
+installed_kib=$(LC_ALL=C pacman -Qi | awk -F': ' '/^Installed Size/ {
+  split($2, a, " "); m = (a[2] == "GiB" ? 1048576 : a[2] == "MiB" ? 1024 : a[2] == "KiB" ? 1 : 1 / 1024); s += a[1] * m }
+  END { printf "%.0f", s }')
+
+services_running=$(systemctl list-units --type=service --state=running --no-legend | wc -l)
+user_running=0
+[[ -n $uid ]] && user_running=$(systemctl --user -M "$user@" list-units --type=service --state=running --no-legend 2>/dev/null | wc -l)
+
+cat <<EOF
+karchy footprint
+Date:      $(date -u +%Y-%m-%dT%H:%M:%SZ)
+karchy:    $(sed -n 's/^VERSION=//p' /usr/share/karchy/release 2>/dev/null) ($(sed -n 's/^COMMIT=//p' /usr/share/karchy/release 2>/dev/null))
+Kernel:    $(uname -r)
+Machine:   $(systemd-detect-virt 2>/dev/null || true) $(cat /sys/class/dmi/id/product_name 2>/dev/null), $(nproc) CPUs, $(kib "$total") memory
+Up:        $(uptime -p)
+
+Memory used (MemTotal - MemAvailable):  $(kib "$used")
+  Session of $user (PSS):              $(kib "$session_pss")
+  All processes (PSS):                  $(kib "$all_pss")
+Disk used, btrfs after compression, without swap:  $disk_used MiB
+  System files, uncompressed (du /, /boot, /home, /var/log):  $du_used MiB
+  pacman's package cache (du /var/cache/pacman/pkg):          ${pkg_cache:-0} MiB
+  Swap file:                                                  $((swapfile / 1048576)) MiB
+Packages:  $packages ($explicit explicitly installed), $(kib "$installed_kib") installed
+Services running:  $services_running system, $user_running of $user's
+Boot:      $(systemd-analyze 2>/dev/null | head -n 1)
+EOF
+
+echo
+echo "== Memory"
+run "cat /proc/meminfo"
+run "free -m"
+printf '\n$ %s\n' "top 30 processes by PSS (KiB): pid user pss rss name"
+sort -t$'\t' -k3,3nr <<<"$procs" | head -n 30
+printf '\n$ %s\n' "PSS by process name (KiB), top 30: pss count name"
+awk -F'\t' '{ s[$5] += $3; n[$5]++ } END { for (c in s) printf "%d\t%d\t%s\n", s[c], n[c], c }' <<<"$procs" | sort -nr | head -n 30
+
+echo
+echo "== Disk"
+run "df -h / /boot"
+run "btrfs filesystem usage /"
+run "btrfs subvolume list /"
+run "swapon --show"
+run "du -sxm / /boot /home /var/log /var/cache/pacman/pkg /usr"
+
+echo
+echo "== Packages"
+run "pacman -Q | wc -l"
+run "pacman -Qe | wc -l"
+run "pacman -Qd | wc -l"
+printf '\n$ %s\n' "installed size by package, top 30 (MiB)"
+LC_ALL=C pacman -Qi | awk -F': ' '
+  /^Name/ { name = $2 }
+  /^Installed Size/ { split($2, a, " "); m = (a[2] == "GiB" ? 1024 : a[2] == "MiB" ? 1 : a[2] == "KiB" ? 1 / 1024 : 1 / 1048576); printf "%.1f\t%s\n", a[1] * m, name }' |
+  sort -nr | head -n 30
+run "pacman -Qqe"
+
+echo
+echo "== Units"
+run "systemctl list-units --type=service --state=running --no-legend"
+run "systemctl list-unit-files --state=enabled --no-legend"
+run "systemctl list-timers --all --no-legend"
+if [[ -n $uid ]]; then
+  run "systemctl --user -M $user@ list-units --type=service --state=running --no-legend"
+  run "systemctl --user -M $user@ list-unit-files --state=enabled --no-legend"
+  run "systemctl --user -M $user@ list-timers --all --no-legend"
+fi
+
+echo
+echo "== Boot"
+run "systemd-analyze"
+run "systemd-analyze blame | head -n 30"
+run "systemd-analyze critical-chain"
