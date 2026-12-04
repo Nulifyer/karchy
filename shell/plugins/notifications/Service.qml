@@ -1893,11 +1893,15 @@ Item {
 
           // One hover region over the whole deck, so crossing between cards does
           // not flicker it shut. It accepts no buttons; clicks reach the cards.
+          // Exactly the deck's size, so its coordinates are the deck's: the
+          // cards place themselves and find their buttons in those. Offset,
+          // the bottom edge of a card would hit no card, its buttons would go,
+          // the card would shrink from under the pointer and the deck would
+          // close and open again for as long as the pointer stayed there.
           MouseArea {
             id: hoverArea
             z: 5000
             anchors.fill: parent
-            anchors.margins: -Style.space(4)
             hoverEnabled: true
             acceptedButtons: Qt.NoButton
             propagateComposedEvents: true
