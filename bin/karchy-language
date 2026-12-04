@@ -167,7 +167,11 @@ add_language() {
   if installed_language "$code"; then
     echo "$name is installed."
   else
-    if ! available_codes | grep -qxF -- "$code"; then
+    # Read whole before it is searched: grep -q leaves at the first match,
+    # and under pipefail a list cut short would read as "not there".
+    local available
+    available=$(available_codes)
+    if ! grep -qxF -- "$code" <<<"$available"; then
       echo "$name can't be added: the package repositories have no $package package." >&2
       exit 1
     fi
