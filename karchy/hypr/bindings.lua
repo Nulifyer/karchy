@@ -14,8 +14,8 @@ o.bind("SUPER + W", "Close window", hl.dsp.window.close())
 -- Super and the arrows move the focus on a tiling workspace and maximize,
 -- minimize or put the window on a half of the screen on a floating one, as on
 -- Windows (snap.lua, D-165, D-276): two actions on each key, each for its
--- kind of workspace. Super+Down gives a window on a half its earlier size
--- back before it minimizes anything.
+-- kind of workspace. On a half, Super+Up and Super+Down make a quarter
+-- (D-277).
 require("default.hypr.snap")
 o.bind("SUPER + UP", "Focus on window above", o.on_tiling_workspace(hl.dsp.focus({ direction = "u" }), 'hl.dsp.focus({ direction = "u" })'))
 o.bind("SUPER + UP", "Maximize window", o.window_up)

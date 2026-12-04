@@ -11,7 +11,7 @@ A short guide to the things you do in the first days. `Super` is the Windows key
 | `Super` + `E` | Files |
 | `Super` + `K` | Every keybinding, and the editor to change them |
 | `Alt` + `F4` | Close the window |
-| `Super` + `Up` / `Down` | Maximize / restore or minimize |
+| `Super` + arrows | Move the focus. On a floating workspace: halves, quarters, maximize, minimize |
 | `Super` + `1` … `0` | Go to a workspace. With `Shift`, take the window along |
 | `Super` + `Shift` + `S` | Screenshot of a region |
 | `Super` + `L` | Lock |
@@ -84,8 +84,8 @@ When an app asks you to open or save a file, the dialog is Files too: the same p
 
 - New windows tile: they share the workspace without overlapping. `Super` + `T` makes one window float. Settings, Quick install, Updates, Virtual machines and Containers tile too, and fold into a narrower layout beside other windows: their list of pages goes behind the menu button at the top left, beside the window's name. Click it, or press `Enter` on it, to see the list over the page; `Esc` or a click beside the list closes it.
 - **Settings › Appearance › Workspace layout** chooses whether windows tile or float, on every workspace at once; Hover over the number of the workspace on screen in the bar to see its layout. On a floating workspace windows overlap as on Windows: each has a title bar with minimize, maximize and close, a click brings a window to the front, and a dialog stays in front of its app.
-- `Super` + `Left` / `Right` moves the focus. With `Shift`, the arrows swap windows.
-- On a floating workspace `Super` + `Left` / `Right` put the window on the left or right half of the screen instead. The arrow the other way, or `Super` + `Down`, brings it back to the size it had.
+- `Super` + the arrows move the focus. With `Shift`, they swap windows, and at the edge carry the window on to the next monitor that way.
+- On a floating workspace `Super` + `Left` / `Right` put the window on the left or right half of the screen instead, and the arrow the other way brings it back to the size it had. On a half, `Super` + `Up` / `Down` make it the top or bottom quarter, as on Windows 11. Elsewhere `Super` + `Up` maximizes and `Super` + `Down` restores or minimizes. A window that floats again goes back to where it last floated.
 - `Alt` + `Tab` goes back to the window you used last; keep `Alt` down and press `Tab` again to go further back. While you hold `Alt` a switcher shows the windows, minimized ones too: let go to switch, or press `Escape` to stay. `Super` + `Tab` goes to the next workspace.
 - `Super` + `M` minimizes every window on the workspace. `Super` + `Shift` + `M` brings them back, and `Alt` + `Tab` reaches one at a time.
 
