@@ -83,8 +83,8 @@ ColumnLayout {
     if (!(then > 0)) return Commons.I18n.t("datetime.notYet")
     var minutes = Math.round((root.now.getTime() - then) / 60000)
     if (minutes < 1) return Commons.I18n.t("datetime.justNow")
-    if (minutes < 60) return Commons.I18n.t("network.ageMinutes").arg(Commons.I18n.formatNumber(minutes))
-    if (minutes < 24 * 60) return Commons.I18n.t("network.ageHours").arg(Commons.I18n.formatNumber(Math.round(minutes / 60)))
+    if (minutes < 60) return Commons.I18n.fill(Commons.I18n.tn("network.ageMinutes", minutes), [Commons.I18n.formatNumber(minutes)])
+    if (minutes < 24 * 60) return Commons.I18n.fill(Commons.I18n.tn("network.ageHours", Math.round(minutes / 60)), [Commons.I18n.formatNumber(Math.round(minutes / 60))])
     return Commons.I18n.shortDate(new Date(then))
   }
 

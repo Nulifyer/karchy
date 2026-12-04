@@ -99,7 +99,7 @@ Section {
     var wrong = list.filter(function(s) { return !root.isAddress(s) })
     root.addressesError = list.length === 0 ? Commons.I18n.t("network.dnsEnterAddress")
       : wrong.length > 0 ? Commons.I18n.t("network.dnsNotAddress").arg(wrong[0])
-      : list.length > 8 ? Commons.I18n.t("network.dnsTooMany").arg(Commons.I18n.formatNumber(8)) : ""
+      : list.length > 8 ? Commons.I18n.tn("network.dnsTooMany", 8).arg(Commons.I18n.formatNumber(8)) : ""
     var name = tlsField.text.trim()
     root.nameError = name === "" || /^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(name) ? "" : Commons.I18n.t("network.dnsHostName")
     return root.addressesError === "" && root.nameError === ""

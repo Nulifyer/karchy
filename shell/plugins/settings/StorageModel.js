@@ -1,4 +1,3 @@
-.import "../../Commons/Format.js" as Format
 .import "../../Commons/Words.js" as Words
 
 // The sums and the words of Settings › Storage, apart from the page so they
@@ -7,7 +6,7 @@
 
 // A size as karchy writes one: Commons/Format.js.
 function bytes(value) {
-  return Format.bytes(value)
+  return Words.bytes(value)
 }
 
 // A whole disk's size the way its box says it: "1 TB", "500 GB", "43 GB".
@@ -18,7 +17,7 @@ function diskSize(value) {
   var unit = 0
   while (n >= 999.5 && unit < units.length - 1) { n /= 1000; unit++ }
   var text = n < 9.95 ? n.toFixed(1).replace(/\.0$/, "") : String(Math.round(n))
-  return text + " " + units[unit]
+  return Words.number(Number(text)) + " " + Words.unit(units[unit])
 }
 
 // A mounted volume's space as it is now, from the filesystem itself: `space`

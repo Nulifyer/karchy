@@ -3,7 +3,6 @@ import QtQuick.Effects
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
-import "../../Commons/Format.js" as Format
 
 // The monospace font picker of Settings › Fonts: SearchableDropdown with a
 // row per font that shows the font itself: its name and a sample line with
@@ -46,7 +45,7 @@ SearchableDropdown {
   function roundedSize(size) {
     var m = String(size || "").match(/^([0-9.]+)\s*([KMG]i)?B$/)
     if (!m) return ""
-    return Format.bytes(Number(m[1]) * ({ Ki: 1024, Mi: 1048576, Gi: 1073741824 }[m[2]] || 1))
+    return Commons.I18n.bytes(Number(m[1]) * ({ Ki: 1024, Mi: 1048576, Gi: 1073741824 }[m[2]] || 1))
   }
 
   value: busyLabel !== "" ? "" : family

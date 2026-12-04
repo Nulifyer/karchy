@@ -1,5 +1,4 @@
 .pragma library
-.import "../../Commons/Format.js" as Format
 .import "../../Commons/Words.js" as Words
 
 // The VMs plugin's one model, shared by the bar panel and the window so both
@@ -46,7 +45,7 @@ function find(vms, name) {
 // sets both in binary units ("4G", "64G"), so the size someone chose reads
 // as they chose it, "64 GB".
 function formatBytes(bytes) {
-  return Format.memory(Number(bytes) || 0)
+  return Words.memory(Number(bytes) || 0)
 }
 
 // vm.conf sizes: "4G", "512M" or plain MiB.
@@ -60,7 +59,7 @@ function ramBytes(ram) {
 function ramLabel(ram) {
   var m = /^(\d+)([MG]?)$/.exec(String(ram || ""))
   if (!m) return String(ram || "")
-  return Format.memory(ramBytes(ram))
+  return Words.memory(ramBytes(ram))
 }
 
 // CPU use between two polls, as a share of the VM's own CPUs. `prev` maps a

@@ -824,7 +824,7 @@ Item {
           rows: [{ label: Commons.I18n.t("containers.image"), value: Model.shortImage(page.c.image) }]
             .concat(page.c.project ? [{ label: Commons.I18n.t("containers.composeProject"), value: page.c.project + (page.c.service ? " · " + page.c.service : "") }] : [])
             .concat(page.running ? [
-              { label: "CPU", value: page.usage ? Model.cpuText(page.usage.cpu) : page.usageState },
+              { label: Commons.I18n.t("containers.cpu"), value: page.usage ? Model.cpuText(page.usage.cpu) : page.usageState },
               { label: Commons.I18n.t("vms.memory"), value: page.usage ? Model.bytesText(page.usage.memory) : page.usageState }
             ] : [])
             .concat([

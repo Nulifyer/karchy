@@ -195,7 +195,7 @@ Item {
 
   function askGoBack(update) {
     root.pendingConfirm = {
-      message: Model.goBackMessage(update, root.now),
+      message: Model.goBackMessage(update, root.now, Commons.I18n.shortDate),
       confirmText: Commons.I18n.t("updates.restartNow"),
       restart: true
     }
@@ -858,7 +858,7 @@ Item {
                     // The arrow lines up with the heading; the padding hangs out.
                     Layout.leftMargin: -horizontalPadding
                     iconText: Icons.glyph(entry.open ? "ui.chevron.down" : "ui.chevron.right")
-                    text: Model.historyDate(entry.modelData.time, root.now)
+                    text: Model.historyDate(entry.modelData.time, root.now, Commons.I18n.shortDate)
                     accessibleName: (entry.open ? Commons.I18n.t("updates.hidePackages") : Commons.I18n.t("updates.showPackages"))
                       .arg(text).arg(Model.historySummary(entry.modelData))
                     onClicked: root.historyOpen = entry.open ? 0 : entry.modelData.time
@@ -898,7 +898,7 @@ Item {
                       Layout.fillWidth: true
                       textFormat: Text.PlainText
                       wrapMode: Text.Wrap
-                      text: Model.goBackLine(entry.modelData, root.now)
+                      text: Model.goBackLine(entry.modelData, root.now, Commons.I18n.shortDate)
                       color: Commons.Color.textSecondary
                       font.family: Style.font.family
                       font.pixelSize: Style.font.body
@@ -909,7 +909,7 @@ Item {
                       bordered: true
                       enabled: !root.updating
                       text: Commons.I18n.t("updates.goBackMore")
-                      accessibleName: Commons.I18n.t("updates.goBackTo").arg(Model.historyDate(entry.modelData.time, root.now))
+                      accessibleName: Commons.I18n.t("updates.goBackTo").arg(Model.historyDate(entry.modelData.time, root.now, Commons.I18n.shortDate))
                       onClicked: root.askGoBack(entry.modelData)
                     }
                   }

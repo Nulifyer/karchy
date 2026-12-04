@@ -1,4 +1,3 @@
-.import "../../Commons/Format.js" as Format
 .import "../../Commons/Words.js" as Words
 
 // The words and the small decisions of the Files window, apart from its QML
@@ -19,9 +18,9 @@ function glyphName(kind) {
   return names[kind] || "files.file"
 }
 
-// 1234567 as "1,234,567".
+// 1234567 as "1,234,567", grouped as the regional format groups it.
 function number(n) {
-  return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ",")
+  return Words.count(n)
 }
 
 function countText(n) {
@@ -32,12 +31,12 @@ function countText(n) {
 function selectionText(count, bytes, folders) {
   if (count <= 0) return ""
   if (bytes > 0 || folders < count)
-    return Words.fill(Words.tn("files.selectedSize", count, "%1 selected, %2", "%1 selected, %2"), [count, Format.bytes(bytes)])
+    return Words.fill(Words.tn("files.selectedSize", count, "%1 selected, %2", "%1 selected, %2"), [count, Words.bytes(bytes)])
   return Words.fill(Words.tn("files.selected", count, "%1 selected", "%1 selected"), [count])
 }
 
 function sizeText(isDir, size) {
-  return isDir ? "" : Format.bytes(size)
+  return isDir ? "" : Words.bytes(size)
 }
 
 function two(n) { return (n < 10 ? "0" : "") + n }
@@ -172,7 +171,7 @@ function jobDetail(job) {
   if (!job) return ""
   if (job.total > 0) {
     var left = timeLeft(job.secondsLeft)
-    return Words.fill(left ? Words.t("files.jobBytesLeft", "%1 of %2, %3") : Words.t("files.jobBytes", "%1 of %2"), [Format.bytes(job.done), Format.bytes(job.total), left])
+    return Words.fill(left ? Words.t("files.jobBytesLeft", "%1 of %2, %3") : Words.t("files.jobBytes", "%1 of %2"), [Words.bytes(job.done), Words.bytes(job.total), left])
   }
   if (job.totalItems > 1) return Words.fill(Words.t("files.jobItems", "%1 of %2"), [job.doneItems, job.totalItems])
   return ""
@@ -196,7 +195,7 @@ function fileFacts(info, shortDate, nowMs, other) {
   var newer = other && other.modified !== undefined && info.modified > other.modified
   var when = dateText(info.modified, nowMs, shortDate)
   if (info.isDir) return (newer ? Words.t("files.folderFactsNewer", "Folder, modified %1 (newer)") : Words.t("files.folderFacts", "Folder, modified %1")).replace("%1", when)
-  return Words.fill(newer ? Words.t("files.fileFactsNewer", "%1, modified %2 (newer)") : Words.t("files.fileFacts", "%1, modified %2"), [Format.bytes(info.size), when])
+  return Words.fill(newer ? Words.t("files.fileFactsNewer", "%1, modified %2 (newer)") : Words.t("files.fileFacts", "%1, modified %2"), [Words.bytes(info.size), when])
 }
 
 // Where a drop moves rather than copies: the same filesystem, as Explorer
@@ -412,11 +411,11 @@ function unreadable(totals) {
 }
 
 function totalsText(counted, size, totals) {
-  if (!counted) return size >= 1000 ? Words.fill(Words.tn("files.sizeBytes", size, "%1 (%2 byte)", "%1 (%2 bytes)"), [Format.bytes(size), number(size)])
+  if (!counted) return size >= 1000 ? Words.fill(Words.tn("files.sizeBytes", size, "%1 (%2 byte)", "%1 (%2 bytes)"), [Words.bytes(size), number(size)])
     : Words.fill(Words.tn("files.bytes", size, "%1 byte", "%1 bytes"), [number(size)])
   if (!totals) return Words.t("files.counting", "Counting…")
   if (unreadable(totals)) return Words.t("files.unknown", "Unknown")
-  return Format.bytes(totals.bytes) + (totals.done ? "" : "…")
+  return Words.bytes(totals.bytes) + (totals.done ? "" : "…")
 }
 
 function containsText(totals) {
@@ -463,7 +462,7 @@ function driveNotice(result) {
     return { headline: named ? Words.t("files.driveNotOpened", "“%1” couldn't be opened").replace("%1", result.name) : Words.t("files.theDriveNotOpened", "The drive couldn't be opened"),
       body: String(result.error || ""), actions: [] }
   }
-  var body = result.size > 0 ? Words.t("files.driveSizeOpen", "A %1 drive. Select to open it in Files.").replace("%1", Format.bytes(result.size))
+  var body = result.size > 0 ? Words.t("files.driveSizeOpen", "A %1 drive. Select to open it in Files.").replace("%1", Words.bytes(result.size))
     : Words.t("files.driveOpen", "Select to open it in Files.")
   var actions = [{ label: Words.t("files.openInFiles", "Open in Files"), argv: ["karchy-files", result.location] }]
   if (result.drive) actions.push({ label: Words.t("storage.eject", "Eject"), argv: ["karchy-shell", "karchy.drives", "eject", result.drive, String(result.name || "")] })

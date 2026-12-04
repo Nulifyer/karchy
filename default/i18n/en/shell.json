@@ -16,11 +16,17 @@
   "accessibility.keyboard": "Keyboard",
   "accessibility.keyRepeat": "Key repeat",
   "accessibility.openInput": "Open Input",
-  "accessibility.textSizeName": "Text size, %1 pixels",
+  "accessibility.textSizeName": {
+    "one": "Text size, %1 pixel",
+    "other": "Text size, %1 pixels"
+  },
   "accessibility.ownLines": "A line of your own in looknfeel.lua wins over the animations here, and one that sets XCURSOR_SIZE over the pointer size.",
   "accessibility.transparencyInfo": "Off makes see-through windows solid.",
   "accessibility.pointerSizeName": "Pointer size",
-  "accessibility.pointerSizeValue": "Pointer size, %1 pixels",
+  "accessibility.pointerSizeValue": {
+    "one": "Pointer size, %1 pixel",
+    "other": "Pointer size, %1 pixels"
+  },
   "accessibility.zoomLevelValue": "Zoom level, %1 percent",
   "accessibility.openInputName": "Open Input, for the key repeat rate and delay",
   "accessibility.keyZoomIn": "%1 turns it on and zooms in.",
@@ -357,6 +363,9 @@
     "one": "%1 running · %2",
     "other": "%1 running · %2"
   },
+  "containers.usageName": "CPU %1, memory %2",
+  "containers.cpu": "CPU",
+  "containers.cpuPercent": "%1%",
   "language.title": "Language & region",
   "language.language": "Language",
   "language.displayLanguage": "Display language",
@@ -811,6 +820,13 @@
   "common.filterPlaceholder": "Filter  (Ctrl+F)",
   "common.listAnd": "%1 and %2",
   "common.listComma": ", ",
+  "format.unit.B": "B",
+  "format.unit.kB": "kB",
+  "format.unit.MB": "MB",
+  "format.unit.GB": "GB",
+  "format.unit.TB": "TB",
+  "format.unit.PB": "PB",
+  "format.unit.KB": "KB",
   "reminders.cancel": "Cancel reminder",
   "reminders.messageLabel": "Message",
   "reminders.messagePrompt": "Optional…",
@@ -868,10 +884,22 @@
   "network.noNetworksTitle": "No Wi-Fi networks found",
   "network.noNetworksBody": "Press R to scan again.",
   "network.ageNow": "just now",
-  "network.ageSeconds": "%1 s ago",
-  "network.ageMinutes": "%1 min ago",
-  "network.ageHours": "%1 h ago",
-  "network.ageDays": "%1 days ago",
+  "network.ageSeconds": {
+    "one": "%1 s ago",
+    "other": "%1 s ago"
+  },
+  "network.ageMinutes": {
+    "one": "%1 min ago",
+    "other": "%1 min ago"
+  },
+  "network.ageHours": {
+    "one": "%1 h ago",
+    "other": "%1 h ago"
+  },
+  "network.ageDays": {
+    "one": "%1 day ago",
+    "other": "%1 days ago"
+  },
   "network.wgHealthy": "Working, last handshake %1",
   "network.wgStale": "The server stopped answering, last handshake %1",
   "network.wgIdle": "Idle, last handshake %1",
@@ -983,7 +1011,10 @@
   "network.dnsInfo": "These servers are used on networks you haven't trusted.",
   "network.dnsEnterAddress": "Enter at least one address.",
   "network.dnsNotAddress": "“%1” isn't an IP address.",
-  "network.dnsTooMany": "Use at most %1 addresses.",
+  "network.dnsTooMany": {
+    "one": "Use at most %1 address.",
+    "other": "Use at most %1 addresses."
+  },
   "network.dnsHostName": "Use a host name, like dns.quad9.net.",
   "network.dnsYourServers": "your servers",
   "network.dnsEncrypted": "%1, encrypted",
@@ -1067,8 +1098,14 @@
   "updates.upToDate": "Up to date",
   "updates.unreadable": "The update check gave an answer the window can't read.",
   "updates.justNow": "just now",
-  "updates.minAgo": "%1 min ago",
-  "updates.hAgo": "%1 h ago",
+  "updates.minAgo": {
+    "one": "%1 min ago",
+    "other": "%1 min ago"
+  },
+  "updates.hAgo": {
+    "one": "%1 h ago",
+    "other": "%1 h ago"
+  },
   "updates.channelStable": "Releases, each change a week after nightly",
   "updates.channelNightly": "Every change to karchy's main branch, for testing",
   "updates.switchFromNightly": "Switch karchy to the %1 channel? Its packages are installed now, replacing newer nightly ones with older releases. The desktop reloads when it's done.",
@@ -1163,6 +1200,7 @@
     "one": "%1 firmware update",
     "other": "%1 firmware updates"
   },
+  "updates.dateAt": "%1, %2",
   "settings.findPlaceholder": "Find a setting  (Ctrl+F)",
   "settings.find": "Find a setting",
   "settings.noMatch": "No settings match “%1”.",

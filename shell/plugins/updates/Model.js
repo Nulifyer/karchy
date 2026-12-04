@@ -95,8 +95,9 @@ function ago(iso, now, shortDate) {
   if (isNaN(t)) return ""
   var minutes = Math.round((now - t) / 60000)
   if (minutes < 1) return Words.t("updates.justNow", "just now")
-  if (minutes < 60) return Words.t("updates.minAgo", "%1 min ago").replace("%1", minutes)
-  if (minutes < 24 * 60) return Words.t("updates.hAgo", "%1 h ago").replace("%1", Math.round(minutes / 60))
+  if (minutes < 60) return Words.fill(Words.tn("updates.minAgo", minutes, "%1 min ago", "%1 min ago"), [Words.number(minutes)])
+  var hours = Math.round(minutes / 60)
+  if (minutes < 24 * 60) return Words.fill(Words.tn("updates.hAgo", hours, "%1 h ago", "%1 h ago"), [Words.number(hours)])
   return shortDate ? shortDate(new Date(t)) : new Date(t).toISOString().slice(0, 10)
 }
 
@@ -231,8 +232,10 @@ var months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oc
 function two(n) { return (n < 10 ? "0" : "") + n }
 
 // "Today, 23:33", "Yesterday, 23:33" or "25 Nov 2026, 23:33", for a time in
-// seconds since 1970 and the time now in milliseconds.
-function historyDate(seconds, now) {
+// seconds since 1970 and the time now in milliseconds. With `shortDate`
+// (I18n.shortDate) an older one is the regional format's short date:
+// "Nov 25, 2026, 23:33".
+function historyDate(seconds, now, shortDate) {
   var then = new Date(Number(seconds) * 1000)
   var today = new Date(now)
   var day = function(d) { return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() }
@@ -240,6 +243,7 @@ function historyDate(seconds, now) {
   var clock = two(then.getHours()) + ":" + two(then.getMinutes())
   if (days === 0) return Words.t("updates.todayAt", "Today, %1").replace("%1", clock)
   if (days === 1) return Words.t("updates.yesterdayAt", "Yesterday, %1").replace("%1", clock)
+  if (shortDate) return Words.fill(Words.t("updates.dateAt", "%1, %2"), [shortDate(then), clock])
   return then.getDate() + " " + months[then.getMonth()] + " " + then.getFullYear() + ", " + clock
 }
 
@@ -302,7 +306,7 @@ function menuDate(snapshot) {
 // The line beside "Go back…" (goBackState): what holds the system from
 // before the update while it is there, and why it is gone when it isn't
 // (karchy-update-history's `gone`; snapper keeps 10 at most, D-223).
-function goBackLine(update, now) {
+function goBackLine(update, now, shortDate) {
   var state = goBackState(update)
   if (state === "undone") return Words.t("updates.undoneLine", "Undone. Install updates to get it again.")
   if (state !== "offer" && state !== "gone") return ""
@@ -315,7 +319,7 @@ function goBackLine(update, now) {
       var days = Math.round((new Date(new Date(now).toDateString()) - new Date(then.toDateString())) / 86400000)
       var clock = two(then.getHours()) + ":" + two(then.getMinutes())
       var when = days === 0 ? Words.t("updates.todayLower", "today, %1").replace("%1", clock)
-        : days === 1 ? Words.t("updates.yesterdayLower", "yesterday, %1").replace("%1", clock) : historyDate(snapshot.date, now)
+        : days === 1 ? Words.t("updates.yesterdayLower", "yesterday, %1").replace("%1", clock) : historyDate(snapshot.date, now, shortDate)
       return (point ? Words.t("updates.pointFrom", "Restore point from %1") : Words.t("updates.snapshotFrom", "Snapshot from %1")).replace("%1", when)
     }
     return point ? Words.t("updates.pointBefore", "Restore point from before this update") : Words.t("updates.snapshotBefore", "Snapshot from before this update")
@@ -330,12 +334,12 @@ function goBackLine(update, now) {
 // leads to karchy's own way back (docs/recovery.md): the restore point is
 // started from the boot menu, and the desktop then offers to restore it.
 // The menu lists it by date and description.
-function goBackMessage(update, now) {
+function goBackMessage(update, now, shortDate) {
   var snapshot = update.snapshot
   var date = menuDate(snapshot)
   var entry = date === "" ? Words.t("updates.entryBefore", "the entry from just before the update")
     : snapshot.description ? Words.fill(Words.t("updates.entryDescribed", "\"%1\" from %2"), [snapshot.description, date])
     : Words.t("updates.entryFrom", "the entry from %1").replace("%1", date)
   return Words.fill(Words.t("updates.goBackAsk", "Go back to before the update of %1?\n\nThe computer restarts. In the boot menu, open Snapshots and choose %2. The desktop starts as it was before the update, and a notification offers \"Restore this snapshot\": choose it to keep that system. Until you do, nothing is changed, and another restart brings today's system back.\n\nYour own files stay as they are. Apps and updates installed since then are gone after the restore."),
-    [historyDate(update.time, now), entry])
+    [historyDate(update.time, now, shortDate), entry])
 }

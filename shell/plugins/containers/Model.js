@@ -269,7 +269,7 @@ function bytesText(bytes) {
   var value = Number(bytes), i = 0
   while (value >= 1000 && i < units.length - 1) { value /= 1000; i++ }
   var digits = i === 0 || value >= 10 ? 0 : 1
-  return value.toFixed(digits) + " " + units[i]
+  return Words.number(value, digits) + " " + Words.unit(units[i])
 }
 
 // One reading of `karchy-containers stats`, or null for a line that isn't.
@@ -282,7 +282,7 @@ function parseStats(line) {
 // CPU as the engine counts it, a share of one core, so a busy container can
 // pass 100%: "0.4%". The places that show it give it a fixed width.
 function cpuText(cpu) {
-  return (Number(cpu) || 0).toFixed(1) + "%"
+  return Words.fill(Words.t("containers.cpuPercent", "%1%"), [Words.number(Number(cpu) || 0, 1)])
 }
 
 // An anonymous volume is named by a 64-digit hash: its first 12, as an ID.

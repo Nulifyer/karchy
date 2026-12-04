@@ -125,6 +125,25 @@ QtObject {
     return Numbers.format(value, decimals, root.decimal, root.zeroDigit)
   }
 
+  // A count grouped by thousands with the regional format's separator:
+  // formatCount(50000) is "50,000", "50.000" in German's format.
+  readonly property string groupSeparator: Qt.locale(root.formatLocale).groupSeparator || ","
+  function formatCount(value) {
+    return Numbers.format(Math.round(Number(value) || 0), undefined, root.decimal, root.zeroDigit, root.groupSeparator)
+  }
+
+  // A size as Format.bytes and Format.memory write it, with the units the
+  // language names them by (format.unit.<unit>).
+  function units(names) {
+    return names.map(function(name) { return root.t("format.unit." + name, name) })
+  }
+  function bytes(value) {
+    return Format.bytes(value, undefined, root.units(Format.byteUnits))
+  }
+  function memory(value) {
+    return Format.memory(value, undefined, root.units(Format.memoryUnits))
+  }
+
   // Dates and times are written in the regional format's order, separators
   // and digits with the language's month and day names (D-287, D-339:
   // "Thursday, 3. December 2026" in German's format with English).

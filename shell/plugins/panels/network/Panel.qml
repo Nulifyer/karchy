@@ -704,7 +704,7 @@ Panel {
     var tone = vpnHealth.tone === "error" ? Commons.Color.status.error : root.panelText
     return [
       { label: Commons.I18n.t("network.vpnHandshake"), color: tone,
-        value: vpnHealth.age < 0 ? Commons.I18n.t("network.vpnHandshakeNever") : Model.formatAge(vpnHealth.age, Commons.I18n.t) },
+        value: vpnHealth.age < 0 ? Commons.I18n.t("network.vpnHandshakeNever") : Model.formatAge(vpnHealth.age) },
       { label: Commons.I18n.t("network.vpnServer"), value: vpnPeer.endpoint || "", copyable: true, mono: true,
         tooltip: Commons.I18n.t("network.vpnCopyServer") },
       { label: Commons.I18n.t("network.vpnReceived"), value: Model.formatBytes(vpnPeer.rx_bytes) },

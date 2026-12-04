@@ -197,7 +197,7 @@ set_reminder() {
   # When it fires: the message, kept on screen until answered, with Snooze.
   # A click on the card only closes it; Snooze sets the same words again.
   systemd-run --user --quiet --collect --on-active="${minutes}m" --unit="$unit" \
-    bash -c 'karchy-notification-send -g reminder -u normal -t 0 --click-closes "$(karchy-i18n reminder.title)" "$1" --action "$(karchy-i18n reminder.snooze "$3")" karchy-reminder snooze --with "$1"; rm -f "$2"; karchy-shell -q karchy.indicators refresh >/dev/null 2>&1 || true' bash "$message" "$message_file" "$snooze_minutes"
+    bash -c 'karchy-notification-send -g reminder -u normal -t 0 --click-closes "$(karchy-i18n reminder.title)" "$1" --action "$(karchy-i18n --count "$3" reminder.snooze "$3")" karchy-reminder snooze --with "$1"; rm -f "$2"; karchy-shell -q karchy.indicators refresh >/dev/null 2>&1 || true' bash "$message" "$message_file" "$snooze_minutes"
 
   refresh_indicator
   ((quiet)) || karchy-notification-send -g reminder "$confirmation_title" "$confirmation" --exec karchy-reminder -i

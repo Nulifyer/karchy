@@ -53,7 +53,7 @@ CursorSurface {
 
   Accessible.role: Accessible.ListItem
   Accessible.name: !container ? ""
-    : container.name + ", " + (usageShown ? "CPU " + Model.cpuText(usage.cpu) + ", memory " + Model.bytesText(usage.memory) : statusText)
+    : container.name + ", " + (usageShown ? Commons.I18n.t("containers.usageName").arg(Model.cpuText(usage.cpu)).arg(Model.bytesText(usage.memory)) : statusText)
 
   // The pointer is over the row (a window highlights hover from this; a panel
   // moves its cursor on pointerEntered instead).

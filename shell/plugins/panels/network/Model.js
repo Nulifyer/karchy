@@ -1,4 +1,4 @@
-.import "../../../Commons/Format.js" as Format
+.import "../../../Commons/Words.js" as Words
 
 // Display numbers go through the shell's I18n.formatNumber when QML passes
 // it; Node tests leave it out and get plain English digits.
@@ -228,14 +228,14 @@ function wireguardHealth(peer, now) {
 }
 
 // "12 s ago", "4 min ago", "2 h ago", "3 days ago".
-function formatAge(seconds, tr) {
-  var t = typeof tr === "function" ? tr : function(key, english) { return english }
+function formatAge(seconds) {
   var s = Math.max(0, Math.round(Number(seconds) || 0))
-  if (s < 5) return t("network.ageNow", "just now")
-  if (s < 60) return t("network.ageSeconds", "%1 s ago").replace("%1", s)
-  if (s < 3600) return t("network.ageMinutes", "%1 min ago").replace("%1", Math.floor(s / 60))
-  if (s < 172800) return t("network.ageHours", "%1 h ago").replace("%1", Math.floor(s / 3600))
-  return t("network.ageDays", "%1 days ago").replace("%1", Math.floor(s / 86400))
+  var m = Math.floor(s / 60), h = Math.floor(s / 3600), d = Math.floor(s / 86400)
+  if (s < 5) return Words.t("network.ageNow", "just now")
+  if (s < 60) return Words.fill(Words.tn("network.ageSeconds", s, "%1 s ago", "%1 s ago"), [Words.number(s)])
+  if (s < 3600) return Words.fill(Words.tn("network.ageMinutes", m, "%1 min ago", "%1 min ago"), [Words.number(m)])
+  if (s < 172800) return Words.fill(Words.tn("network.ageHours", h, "%1 h ago", "%1 h ago"), [Words.number(h)])
+  return Words.fill(Words.tn("network.ageDays", d, "%1 day ago", "%1 days ago"), [Words.number(d)])
 }
 
 // One line for the health row.
@@ -243,17 +243,17 @@ function wireguardHealthText(health, tr) {
   var t = typeof tr === "function" ? tr : function(key, english) { return english }
   var h = health || {}
   switch (h.state) {
-  case "healthy": return t("network.wgHealthy", "Working, last handshake %1").replace("%1", formatAge(h.age, tr))
-  case "stale": return t("network.wgStale", "The server stopped answering, last handshake %1").replace("%1", formatAge(h.age, tr))
-  case "idle": return t("network.wgIdle", "Idle, last handshake %1").replace("%1", formatAge(h.age, tr))
+  case "healthy": return t("network.wgHealthy", "Working, last handshake %1").replace("%1", formatAge(h.age))
+  case "stale": return t("network.wgStale", "The server stopped answering, last handshake %1").replace("%1", formatAge(h.age))
+  case "idle": return t("network.wgIdle", "Idle, last handshake %1").replace("%1", formatAge(h.age))
   case "no-handshake": return t("network.wgNoHandshake", "No handshake with the server yet")
   }
   return ""
 }
 
-// "1.2 GB", "340 kB": Commons/Format.js.
+// "1.2 GB", "340 kB": Commons/Format.js, its units in the language.
 function formatBytes(bytes) {
-  return Format.bytes(bytes)
+  return Words.bytes(bytes)
 }
 
 // ---- Radios and airplane mode (rfkill) --------------------------------------

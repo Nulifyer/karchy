@@ -101,7 +101,10 @@
   "display.restartFootForFontSize": "New terminal windows use the new size; open ones keep theirs",
   "display.scaleGoBack": "Go back",
   "display.scaleKeep": "Keep",
-  "display.scaleKeepBody": "It goes back in %1 seconds.",
+  "display.scaleKeepBody": {
+    "one": "It goes back in %1 second.",
+    "other": "It goes back in %1 seconds."
+  },
   "display.scaleKeepTitle": "Keep this scale?",
   "done.failed": "Failed (exit code %1)! Press any key to close...",
   "done.success": "Done! Press any key to close...",
@@ -228,7 +231,10 @@
     "other": "Reminder set for %1 minutes"
   },
   "reminder.setTooltip": "Set Reminder",
-  "reminder.snooze": "Snooze %1 min",
+  "reminder.snooze": {
+    "one": "Snooze %1 min",
+    "other": "Snooze %1 min"
+  },
   "reminder.title": "Reminder",
   "reminder.upcoming": "Upcoming reminders",
   "reminder.willRemindAt": "You'll be reminded at %1",

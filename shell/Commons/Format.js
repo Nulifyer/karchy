@@ -32,12 +32,17 @@ function scaled(value, base, units, decimal) {
   return text.replace(".", decimal === undefined ? decimalSign() : decimal) + " " + units[unit]
 }
 
-function bytes(value, decimal) {
-  return scaled(value, 1000, ["B", "kB", "MB", "GB", "TB", "PB"], decimal)
+// The units' names, which a language may write its own way ("Go" in
+// French): I18n.bytes and I18n.memory pass them translated.
+var byteUnits = ["B", "kB", "MB", "GB", "TB", "PB"]
+var memoryUnits = ["B", "KB", "MB", "GB", "TB"]
+
+function bytes(value, decimal, units) {
+  return scaled(value, 1000, units || byteUnits, decimal)
 }
 
-function memory(value, decimal) {
-  return scaled(value, 1024, ["B", "KB", "MB", "GB", "TB"], decimal)
+function memory(value, decimal, units) {
+  return scaled(value, 1024, units || memoryUnits, decimal)
 }
 
 // The short date, from a locale's long one (Qt's format letters): without the

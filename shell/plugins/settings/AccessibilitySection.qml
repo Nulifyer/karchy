@@ -240,7 +240,7 @@ ColumnLayout {
         readonly property int px: pointerSlider.dragging
           ? pointerSlider.stepped(pointerSlider.liveValue) : Number(root.value("pointerSize", 24))
 
-        accessibleName: Commons.I18n.t("accessibility.pointerSizeValue").arg(Commons.I18n.formatNumber(pointerSlider.px))
+        accessibleName: Commons.I18n.tn("accessibility.pointerSizeValue", pointerSlider.px).arg(Commons.I18n.formatNumber(pointerSlider.px))
         minimum: 24
         maximum: 192
         step: 12
