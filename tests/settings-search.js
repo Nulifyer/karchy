@@ -6,6 +6,7 @@ const root = process.argv[2] || "."
 const dir = root + "/shell/plugins/settings/"
 const S = require(dir + "SearchModel.js")
 const entries = S.parse(fs.readFileSync(dir + "SearchIndex.json", "utf8"))
+const englishShell = JSON.parse(fs.readFileSync(root + "/default/i18n/en/shell.json", "utf8"))
 assert.ok(entries.length > 80, "the index reads")
 
 // The pages, as the window lists them (Settings.qml allSections).
@@ -32,11 +33,14 @@ for (const p of pages) sourceOf[p.id] = filesOf(p.id).map(f => fs.readFileSync(d
 const ids = new Set()
 for (const e of entries) {
   assert.ok(sourceOf[e.page] !== undefined, e.label + ": no page " + e.page)
-  assert.ok(sourceOf[e.page].includes('"' + e.label + '"'), e.page + ": the page doesn't show \"" + e.label + "\": rename or remove it in SearchIndex.json too")
+  // As written, or through I18n.t with a key whose English is the label.
+  const keys = Object.keys(englishShell).filter(k => englishShell[k] === e.label)
+  assert.ok(sourceOf[e.page].includes('"' + e.label + '"') || keys.some(k => sourceOf[e.page].includes('I18n.t("' + k + '")')),
+    e.page + ": the page doesn't show \"" + e.label + "\": rename or remove it in SearchIndex.json too")
   if (e.under) assert.ok(sourceOf[e.page].includes('"' + e.under + '"'), e.page + ": no heading \"" + e.under + "\"")
   assert.ok(!ids.has(e.page + "/" + e.id), e.page + ": two entries with the id " + e.id + " (give one an \"id\")")
   ids.add(e.page + "/" + e.id)
-  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "chargeLimit", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio", "firmwareSetup"].includes(need), "unknown need " + need)
+  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "chargeLimit", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio", "firmwareSetup", "languages"].includes(need), "unknown need " + need)
 }
 
 // The Network page opens at its own parts by these names (NetworkSection

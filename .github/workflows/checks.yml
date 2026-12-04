@@ -73,6 +73,8 @@ jobs:
         run: tools/i18n-check
       - name: The check itself, on made-up trees
         run: tests/i18n-check.sh
+      - name: A language is a package of its own, and removing it puts everyone back in English (D-343)
+        run: tests/languages.sh
 
   nvidia-generation:
     runs-on: ubuntu-latest

@@ -56,6 +56,12 @@ package() {
   # Where add-on packages (addons/) put their shell UI and Hyprland drop-ins.
   install -d "$share/plugins" "$share/hypr.d"
   cp -a default "$share/"
+  # Each language but English is a package of its own, karchy-lang-<code>
+  # (packaging/pkgbuilds/karchy-lang, D-343).
+  local language
+  for language in "$share"/default/i18n/*/; do
+    [[ ${language%/} == */en ]] || rm -rf "$language"
+  done
   # The Virtual machines window as an app; its TryExec hides it until QEMU is
   # installed (karchy-feature-vms).
   install -Dm644 -t "$pkgdir/usr/share/applications" default/applications/karchy-vms.desktop

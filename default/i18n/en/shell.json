@@ -128,6 +128,8 @@
     "one": "%1 running",
     "other": "%1 running"
   },
+  "datetime.displayLanguage": "Display language",
+  "datetime.languageFailed": "Couldn't change the language.",
   "diskSpeedtest.failed": "Disk speed test failed",
   "diskSpeedtest.read": "READ",
   "diskSpeedtest.write": "WRITE",

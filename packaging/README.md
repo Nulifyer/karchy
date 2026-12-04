@@ -21,6 +21,7 @@
 | `karchy-podman` | Optional feature (D-67, D-164): karchy's rootless Podman setup with `podman-docker` and `docker-compose`, the user socket and `DOCKER_HOST`; installed by Quick install › System › Podman (`karchy-feature-podman`). Replaces `karchy-containers` |
 | `karchy-printing` | Optional feature (D-67): the cups-browsed user and sandbox drop-in, ipp-usb; installed by Quick install › System › Printers & scanners |
 | `guget`, `sqlgo` | Native: the user's own tools, repackaged from a pinned GitHub release's `linux_amd64` binary with its checksum (D-155); offered in Quick install › Developer tools and › Databases & APIs |
+| `karchy-lang-<code>` | A display language (D-343): its three catalogs in `/usr/share/karchy/default/i18n/<code>/`; depends on `karchy`, which carries English only. All made by one PKGBUILD, `pkgbuilds/karchy-lang`, from the folders under `default/i18n/`; Settings › Date & time offers the language once it is installed |
 | `karchy-app-<id>` | Meta, one per Quick install app of several packages (D-150): no files, depends on the app's packages, so pacman removes them with the app. All made by one PKGBUILD, `pkgbuilds/karchy-apps`, from `default/karchy/quick-install.json` |
 
 ## Channels and versions (D-61)
@@ -38,7 +39,9 @@ The add-ons (`karchy-project-picker`) are built from this repository like `karch
 
 A package whose folder in `pkgbuilds/` is deleted is taken out of each channel's repository by that channel's next full build, so a renamed or split package doesn't stay installable beside the ones that replace it (`karchy-containers`, D-164).
 
-`pkgbuilds/karchy-apps` is the one PKGBUILD that makes several packages (`# karchy:split=karchy-app-`). It reads the catalog, which the build puts beside it (`# karchy:beside=`), so an app's packages are written down once. Each `karchy-app-<id>` is compared and versioned on its own, so a release that changes one entry publishes one small package; an entry that stops being several packages has its package taken out of the repository.
+`pkgbuilds/karchy-apps` makes several packages (`# karchy:split=karchy-app-`). It reads the catalog, which the build puts beside it (`# karchy:beside=`), so an app's packages are written down once. Each `karchy-app-<id>` is compared and versioned on its own, so a release that changes one entry publishes one small package; an entry that stops being several packages has its package taken out of the repository.
+
+`pkgbuilds/karchy-lang` splits the same way (`# karchy:split=karchy-lang-`): one `karchy-lang-<code>` for each folder under `default/i18n/` besides `en`. While there are none it makes no package, and the build skips it.
 
 ## Building
 

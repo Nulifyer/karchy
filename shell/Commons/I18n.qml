@@ -21,8 +21,17 @@ QtObject {
   readonly property string karchyPath: Quickshell.env("KARCHY_PATH")
   readonly property string configHome: Quickshell.env("XDG_CONFIG_HOME") || (Quickshell.env("HOME") + "/.config")
 
-  readonly property string language: languageCode(languageFile.text())
-  readonly property var localeSettings: parseCatalog(registryFile.text())[root.language] || ({})
+  // The language saved in the file, and the one in use: the saved one while
+  // its package (karchy-lang-<code>, D-343) is installed, which is when
+  // locales.json lists it and its shell.json is there; else English, so a
+  // removed language falls back without a trace of it in dates or numbers.
+  readonly property string savedLanguage: languageCode(languageFile.text())
+  readonly property var registry: parseCatalog(registryFile.text())
+  property string languageCatalogText: languageCatalogFile.text()
+  readonly property bool savedInstalled: root.savedLanguage === "en"
+    || (root.languageCatalogText !== "" && root.registry[root.savedLanguage] !== undefined)
+  readonly property string language: root.savedInstalled ? root.savedLanguage : "en"
+  readonly property var localeSettings: root.registry[root.language] || ({})
 
   // The person's regional format and first day of the week (Settings › Date
   // & time, D-287, D-288), from ~/.config/karchy/region.conf, which
@@ -72,7 +81,7 @@ QtObject {
   // Reading text() makes blockLoading take effect on the first lookup.
   // These bindings also rebuild the maps when a watched catalog changes.
   readonly property var englishStrings: parseCatalog(englishCatalogFile.text())
-  readonly property var languageStrings: parseCatalog(languageCatalogFile.text())
+  readonly property var languageStrings: root.language === "en" ? ({}) : parseCatalog(root.languageCatalogText)
   readonly property var strings: {
     var merged = ({})
     for (var k in root.englishStrings) merged[k] = root.englishStrings[k]
@@ -191,12 +200,16 @@ QtObject {
     onFileChanged: reload()
   }
 
+  // The saved language's, whether or not it is installed: what decides it.
   property FileView languageCatalogFile: FileView {
-    path: root.karchyPath + "/default/i18n/" + root.language + "/shell.json"
+    path: root.karchyPath + "/default/i18n/" + root.savedLanguage + "/shell.json"
     watchChanges: true
     printErrors: false
     blockLoading: true
     onFileChanged: reload()
+    onLoaded: root.languageCatalogText = text()
+    // Gone when the package is removed, whatever text() still holds.
+    onLoadFailed: root.languageCatalogText = ""
   }
 
   property FileView regionFile: FileView {

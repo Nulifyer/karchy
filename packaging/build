@@ -42,6 +42,10 @@ size and packager). Only a package whose hash changed takes the new version,
 so an update downloads only what changed. The `karchy` package always changes:
 it carries /usr/share/karchy/release (version, channel, commit).
 
+A split PKGBUILD that makes no package this time (an empty pkgname, as
+karchy-lang until some default/i18n/<code>/ exists) is skipped, and the
+packages it made before leave the repository.
+
 A package can name a file it needs ("# karchy:requires=<path>", relative to
 the repository); without that file it is skipped, as karchy-keyring is until
 the signing key's public half is in packaging/keyring.
@@ -194,6 +198,16 @@ def split_prefix(pkg):
     """The name prefix of the packages a split PKGBUILD makes, or None."""
     m = re.search(r"^# karchy:split=(\S+)$", pkgbuild_text(pkg), re.M)
     return m.group(1) if m else None
+
+
+def split_names(build_dir, env):
+    """The packages a split PKGBUILD in BUILD_DIR makes this time, as makepkg
+    would source it there."""
+    out = subprocess.run(["bash", "-c", 'source ./PKGBUILD >/dev/null && printf "%s\\n" "${pkgname[@]}"'],
+                         cwd=build_dir, env=env, capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit(f"build: {build_dir.name}'s PKGBUILD failed: {out.stderr.strip()}")
+    return [n for n in out.stdout.split() if n]
 
 
 def made_names(pkg):
@@ -359,10 +373,12 @@ def build(pkg, version, source, conf, workdir, env, native):
         with tarfile.open(source, "r:gz") as tar:
             data = tar.extractfile(f"karchy/{rel.strip()}").read()
         (build_dir / Path(rel.strip()).name).write_bytes(data)
+    prefix = split_prefix(pkg)
+    if prefix and not split_names(build_dir, env):
+        return {}
     deps = ["--syncdeps"] if native else ["--nodeps"]
     run(["makepkg", "--config", conf, *deps, "--clean", "--cleanbuild", "--force", "--noconfirm"],
         cwd=build_dir, stdout=subprocess.DEVNULL, env=env)
-    prefix = split_prefix(pkg)
     if prefix:
         found = {package_name(f.name): f for f in build_dir.glob(f"{prefix}*-{version}-*.pkg.tar.zst")}
         if not found:
@@ -487,6 +503,8 @@ def main():
                 if pkg_version:
                     sys.exit(f"build: {pkg} makes several packages, so it takes karchy's version, not its own")
                 made = build(pkg, version, source, conf, workdir, env, native=False)
+                if not made:
+                    print(f"{pkg}: makes no package now")
                 for name, pkgfile in sorted(made.items()):
                     digest = content_hash(pkgfile)
                     if changed_since(name, version, digest):

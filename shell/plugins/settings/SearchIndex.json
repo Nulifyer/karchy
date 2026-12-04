@@ -132,6 +132,7 @@
   {"page": "datetime", "label": "Sync now", "words": ["synchronize clock"]},
   {"page": "datetime", "label": "Set time zone automatically", "words": ["automatic time zone", "location"]},
   {"page": "datetime", "label": "Time zone", "under": "Time zone", "id": "time-zone", "words": ["timezone", "tz", "region"]},
+  {"page": "datetime", "label": "Display language", "when": "languages", "words": ["language", "interface language", "translation", "windows display language"]},
   {"page": "datetime", "label": "Regional format", "words": ["region", "locale", "date format", "number format", "decimal comma", "decimal separator", "measurement", "metric", "currency format", "country"]},
   {"page": "datetime", "label": "First day of week", "words": ["week starts", "start of week", "calendar", "monday", "sunday"]},
   {"page": "datetime", "label": "Bar clock", "words": ["clock format", "24 hour", "12 hour", "show seconds", "taskbar clock"]},

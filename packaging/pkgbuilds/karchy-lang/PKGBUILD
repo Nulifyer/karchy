@@ -1,0 +1,62 @@
+# karchy-lang: one package per language besides English (D-343).
+# `karchy-lang-<code>` holds default/i18n/<code>/, the language's three
+# catalogs (shell.json, cli.json, menu.json), in /usr/share/karchy, and
+# depends on karchy, whose locales.json describes the language (its name,
+# locale, number signs, month-name word) and on the packages its entry
+# lists under "packages" (the fonts its script needs). Installed, the
+# language shows in Settings › Date & time and `karchy language list`;
+# removed, whoever had it picked is in English again.
+#
+# Built from the folders that exist: until default/i18n/<code>/ is there for
+# some language, this makes no package and packaging/build skips it.
+#
+# karchy:beside=default/i18n/locales.json
+# karchy:split=karchy-lang-
+
+pkgbase=karchy-lang
+pkgver=0
+pkgrel=1
+pkgdesc="karchy: the interface in a language besides English"
+arch=('any')
+url="https://github.com/Nulifyer/karchy"
+license=('MIT')
+makedepends=('jq')
+source=("karchy-src.tar.gz")
+sha256sums=('SKIP')
+
+_dir="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
+_registry="$_dir/locales.json"
+
+# The language folders of the packaged tree, English's aside.
+_codes=$(tar -tzf "$_dir/karchy-src.tar.gz" 2>/dev/null |
+  sed -n 's|^karchy/default/i18n/\([^/]*\)/shell\.json$|\1|p' | grep -vx en | sort -u) || true
+
+pkgname=()
+for _code in $_codes; do
+  # Codes and package names go into code below: only what they may hold.
+  if [[ ! $_code =~ ^[a-z]{2,3}(-[A-Za-z]{2})?$ ]]; then
+    echo "karchy-lang: '$_code' is not a language code" >&2
+    exit 1
+  fi
+  _name=$(jq -r --arg c "$_code" '.[$c].englishName // empty' "$_registry")
+  _deps=$(jq -r --arg c "$_code" '(.[$c].packages // []) | join(" ")' "$_registry")
+  if [[ -z $_name || ! $_deps =~ ^[a-z0-9@._+\ -]*$ ]]; then
+    echo "karchy-lang: locales.json has no entry for '$_code', or its packages aren't package names" >&2
+    exit 1
+  fi
+  _pkg="karchy-lang-${_code,,}"
+  pkgname+=("$_pkg")
+  eval "package_$_pkg() {
+    pkgdesc=$(printf '%q' "karchy in $_name")
+    depends=(karchy $_deps)
+    _package_language $(printf '%q' "$_code")
+  }"
+done
+unset _code _name _deps _pkg
+
+_package_language() {
+  cd "$srcdir/karchy/default/i18n/$1"
+  install -Dm644 -t "$pkgdir/usr/share/karchy/default/i18n/$1" shell.json cli.json menu.json
+  # karchy's, with Omarchy's notice: a catalog may start from Omarchy's.
+  install -Dm644 "$srcdir/karchy/LICENSE" "$pkgdir/usr/share/licenses/karchy-lang-${1,,}/LICENSE"
+}

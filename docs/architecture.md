@@ -46,6 +46,7 @@ The PKGBUILDs live in `packaging/pkgbuilds/`, next to the code they package, so 
 | `karchy-podman` | optional (Quick install › System › Podman): rootless Podman with `podman-docker` and `docker-compose`, Podman's user socket enabled for all, DOCKER_HOST, compose and docker-notice settings; replaces `karchy-containers` (D-164) | `packaging/pkgbuilds/karchy-podman` |
 | `karchy-containers-app` | karchy's own app (Quick install › karchy › Containers): the Containers window's launcher entry and its skill; no container engine; replaces `karchy-containers` (D-164) | `packaging/pkgbuilds/karchy-containers-app` |
 | `karchy-printing` | optional (Quick install): cups-browsed user and sandbox drop-in, ipp-usb | `packaging/pkgbuilds/karchy-printing` |
+| `karchy-lang-<code>` | optional: one display language's catalogs; `karchy` itself carries English only (D-343) | `default/i18n/<code>/`, `packaging/pkgbuilds/karchy-lang` |
 
 | `karchy-project-picker` | add-on (Quick install): the project picker overlay and its Ctrl+Alt+P binding | `addons/project-picker` |
 | `guget`, `sqlgo` | apps (Quick install): the user's NuGet and SQL TUIs, `/usr/bin/guget` and `/usr/bin/sqlgo` from a pinned GitHub release (D-155) | `packaging/pkgbuilds/guget`, `packaging/pkgbuilds/sqlgo` |

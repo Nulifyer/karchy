@@ -15,7 +15,9 @@ import "../panels/clock/Model.js" as ClockModel
 // shell's own dialog. The clock's format is the bar widget's
 // setting in shell.json, the one a right-click on the clock walks through.
 // The region is ~/.config/karchy/region.conf, which I18n watches: what the
-// page shows of it is I18n's.
+// page shows of it is I18n's. The display language (karchy-language) is a
+// row of the Region section while a language besides English is installed
+// (D-343), as Windows has its display language beside the regional format.
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -40,6 +42,9 @@ ColumnLayout {
   // Every regional format: { value: "en_GB.UTF-8", label: "English (United
   // Kingdom)" }, from `karchy-settings-datetime formats`.
   property var formats: []
+  // The installed languages by their own names, { value: "fr", label:
+  // "Français" }; English alone hides the row.
+  property var languages: []
   property string error: ""
   property string errorTitle: ""
   // Which change is running: "timezone", "autoTimezone", "ntp", "sync",
@@ -135,6 +140,7 @@ ColumnLayout {
     refresh()
     zonesProc.running = true
     formatsProc.running = true
+    languagesProc.running = true
   }
 
   // The format's own first day is no choice of the person's, so a new
@@ -177,6 +183,30 @@ ColumnLayout {
         return { value: f[0], label: f[1] || f[0] }
       })
     }
+  }
+
+  Process {
+    id: languagesProc
+    command: ["karchy-language", "list"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.languages = text.split("\n").filter(function(line) { return line !== "" }).map(function(line) {
+        var f = line.split("\t")
+        return { value: f[1], label: f[0] }
+      })
+    }
+  }
+
+  Process {
+    id: languageProc
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        root.error = text.trim()
+        if (root.error !== "") root.errorTitle = Commons.I18n.t("datetime.languageFailed")
+      }
+    }
+    onExited: root.busy = ""
   }
 
   // A change prints the new status on success and its reason on stderr.
@@ -299,6 +329,25 @@ ColumnLayout {
       columns: root.wide ? 2 : 1
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
+
+      SettingsLabel { visible: root.languages.length > 1; text: Commons.I18n.t("datetime.displayLanguage") }
+      Dropdown {
+        visible: root.languages.length > 1
+        Layout.fillWidth: true
+        showLabel: false
+        accessibleName: Commons.I18n.t("datetime.displayLanguage")
+        busy: root.busy === "language"
+        enabled: root.busy === "" || busy
+        value: Commons.I18n.language
+        options: root.languages
+        onChanged: function(value) {
+          if (languageProc.running || value === Commons.I18n.language) return
+          root.error = ""
+          root.busy = "language"
+          languageProc.command = ["karchy-language", value]
+          languageProc.running = true
+        }
+      }
 
       SettingsLabel { text: "Regional format" }
       SearchableDropdown {

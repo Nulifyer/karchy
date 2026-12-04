@@ -48,6 +48,9 @@ jq '. + {fr: {name: "Français", englishName: "French", formatLocale: "fr-FR", l
   decimal: ",", zeroDigit: "0", namesModifier: "french"},
   xx: {name: "X", englishName: "X", formatLocale: "it-IT", locale: "it_IT.UTF-8", decimal: ",", zeroDigit: "0",
   namesModifier: "../x"}}' "$root/default/i18n/locales.json" >"$sandbox/share.up/karchy/default/i18n/locales.json"
+# French installed, as its package would put it (D-343): its catalogs.
+mkdir -p "$sandbox/share.up/karchy/default/i18n/fr"
+for catalog in shell cli menu; do echo '{}' >"$sandbox/share.up/karchy/default/i18n/fr/$catalog.json"; done
 install -m644 "$root/system/datetime/region-env.sh" "$sandbox/lib.up/karchy/region-env.sh"
 printf '# made up\n#de_DE.UTF-8 UTF-8\n#de_DE ISO-8859-1\nen_US.UTF-8 UTF-8\n' >"$sandbox/etc.up/locale.gen"
 

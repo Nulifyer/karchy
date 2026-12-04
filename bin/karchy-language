@@ -4,9 +4,16 @@
 # karchy:args=[<code>|list|locale [<code>]|names [<code>]|seed <code>]
 # karchy:examples=karchy language | karchy language da | karchy language list
 
+# English is always there; another language is its package, karchy-lang-<code>
+# (D-343), which puts its catalogs in default/i18n/<code>/. A language is
+# installed when locales.json lists it and its shell.json is there: `list`
+# shows those only, and a saved language whose package was removed reads as
+# English.
+
 set -euo pipefail
 
 locales_json=${KARCHY_LOCALES_JSON:-$KARCHY_PATH/default/i18n/locales.json}
+i18n_dir=$(dirname "$locales_json")
 language_file=${KARCHY_LANGUAGE_FILE:-${XDG_CONFIG_HOME:-$HOME/.config}/karchy/language}
 
 # Root always writes the real file; the override is for unprivileged tests
@@ -20,13 +27,29 @@ known_language() {
   jq -e --arg code "$1" 'has($code)' "$locales_json" >/dev/null 2>&1
 }
 
+# Listed, and its package's catalogs are there (English's are karchy's own).
+installed_language() {
+  known_language "$1" && [[ $1 == en || ( $1 =~ ^[a-z]{2,3}(-[A-Za-z]{2})?$ && -f $i18n_dir/$1/shell.json ) ]]
+}
+
+installed_codes() {
+  echo en
+  local dir code
+  for dir in "$i18n_dir"/*/; do
+    code=${dir%/}
+    code=${code##*/}
+    if [[ $code != en ]] && installed_language "$code"; then echo "$code"; fi
+  done
+  return 0
+}
+
 current_language() {
   local code=""
   if [[ -f $language_file ]]; then
     code=$(head -n 1 "$language_file" | tr -d '[:space:]')
   fi
 
-  if [[ -n $code ]] && known_language "$code"; then
+  if [[ -n $code ]] && installed_language "$code"; then
     echo "$code"
   else
     echo "en"
@@ -48,16 +71,19 @@ names_for() {
 }
 
 list_languages() {
-  # One tab-delimited row per language: native name, code, English name.
-  # English first, the rest sorted by English name so the picker is findable
-  # in any language.
+  # One tab-delimited row per installed language: native name, code, English
+  # name. English first, the rest sorted by English name so the picker is
+  # findable in any language.
+  local codes
+  mapfile -t codes < <(installed_codes)
   jq -r '
-    to_entries
+    with_entries(select(.key as $code | $ARGS.positional | index([$code])))
+    | to_entries
     | map({code: .key, name: .value.name, englishName: .value.englishName})
     | sort_by(if .code == "en" then "" else .englishName end)
     | .[]
     | [.name, .code, .englishName] | @tsv
-  ' "$locales_json"
+  ' "$locales_json" --args "${codes[@]}"
 }
 
 locale_generated() {
@@ -72,13 +98,30 @@ locale_generated() {
 # uwsm sources this at sign-in and exports it to every app it launches.
 session_env=${XDG_CONFIG_HOME:-$HOME/.config}/uwsm/env.d/50-karchy-language
 
-# karchy ships English only (D-49), and the installer generates en_US.UTF-8,
-# so there is no locale to generate here.
+# The installer compiles en_US.UTF-8 only; another language's locale is
+# compiled when it is picked, by the root helper a regional format uses
+# (D-287): pkexec, no password for the person at the computer.
 generate_locale() {
   local locale=$2
   locale_generated "$locale" && return
-  echo "The $locale locale is not generated; karchy ships English only." >&2
-  return 1
+  pkexec /usr/lib/karchy/locale-generate "$locale" "$locale" || {
+    echo "The $locale locale couldn't be compiled, so the language stays as it was." >&2
+    return 1
+  }
+}
+
+# The file uwsm sources at sign-in. Another language's LANG holds only while
+# its package is installed: without it the session is English again, with
+# nothing to undo (the check is a file test, no command, as sh reads it).
+write_session_env() {
+  local code=$1 locale=$2
+  mkdir -p "$(dirname "$session_env")"
+  if [[ $code == en ]]; then
+    printf '# The session language, set by karchy-language (Settings > Date & time).\nexport LANG=%s\n' "$locale" >"$session_env"
+  else
+    printf '# The session language, set by karchy-language (Settings > Date & time),\n# while its package (karchy-lang-%s) is installed.\nif [ -f "${KARCHY_PATH:-/usr/share/karchy}/default/i18n/%s/shell.json" ]; then\n  export LANG=%s\nelse\n  export LANG=%s\nfi\n' \
+      "$code" "$code" "$locale" "$(locale_for en)" >"$session_env"
+  fi
 }
 
 # Sets LANG for the next sign-in, and for the apps opened from now on. uwsm-app
@@ -88,9 +131,8 @@ generate_locale() {
 # environments services start from, and the shell is respawned from Hyprland
 # to inherit it. Apps already running keep the language they started with.
 apply_session_locale() {
-  local locale=$1
-  mkdir -p "$(dirname "$session_env")"
-  printf '# The session language, set by karchy-language (Setup > Language).\nexport LANG=%s\n' "$locale" >"$session_env"
+  local code=$1 locale=$2
+  write_session_env "$code" "$locale"
 
   if [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] && hyprctl eval "hl.env(\"LANG\", \"$locale\", true)" >/dev/null 2>&1; then
     karchy-restart-shell >/dev/null 2>&1 || true
@@ -100,10 +142,14 @@ apply_session_locale() {
 
 set_language() {
   local code=$1
-  if ! known_language "$code"; then
+  if ! installed_language "$code"; then
     echo "Usage: karchy-language [<code>|list|locale [<code>]]" >&2
-    echo "Unknown language code: $code" >&2
-    echo "Run 'karchy-language list' to see the available codes." >&2
+    if known_language "$code"; then
+      echo "$(jq -r --arg code "$code" '.[$code].englishName // $code' "$locales_json") isn't installed: install the karchy-lang-$code package first." >&2
+    else
+      echo "Unknown language code: $code" >&2
+    fi
+    echo "Run 'karchy-language list' to see the installed languages." >&2
     exit 1
   fi
 
@@ -117,7 +163,7 @@ set_language() {
   # password prompt cannot leave the interface switched with LANG behind it.
   mkdir -p "$(dirname "$language_file")"
   echo "$code" >"$language_file"
-  apply_session_locale "$locale"
+  apply_session_locale "$code" "$locale"
 
   # Month and day names follow the language (D-339): the regional format's
   # twin with the new language's names, built if this computer lacks it, for
@@ -141,13 +187,13 @@ seed)
   # there is no session yet, so only files are written, and a language the
   # user already chose is kept: the preset is a default, never an override.
   code=${2:-}
-  if ! known_language "$code"; then
-    echo "Unknown language code: $code" >&2
+  if ! installed_language "$code"; then
+    echo "Language not installed: $code" >&2
     exit 1
   fi
   [[ -s $language_file ]] && exit 0
-  mkdir -p "$(dirname "$session_env")" "$(dirname "$language_file")"
-  printf '# The session language, set by karchy-language (Setup > Language).\nexport LANG=%s\n' "$(locale_for "$code")" >"$session_env"
+  mkdir -p "$(dirname "$language_file")"
+  write_session_env "$code" "$(locale_for "$code")"
   echo "$code" >"$language_file"
   ;;
 locale)

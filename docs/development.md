@@ -95,6 +95,18 @@ karchy's interface is English (D-49), written so a language package can translat
 
 `tools/i18n-check` (in CI) fails on English written straight into a QML display property (`text:`, `title:`, `tooltipText:`, `placeholderText:` and the like) or into a command's notification or prompt, on a key the code reads that `en/*.json` lacks, and on a key there that nothing reads. A string that stays as written in every language (a brand, an example) goes into `tools/i18n-check.allow`; one line is let through by an `i18n: ignore` comment on it. The English the shell already had is listed in `tools/i18n-check.baseline`: it may stay, but not grow, and when a string moves into the catalog, `tools/i18n-check --baseline` shrinks the list. `tools/i18n-check --list` prints every literal it sees.
 
+### Adding a language
+
+A language is a package of its own, `karchy-lang-<code>` (D-343), so the base stays English and small. To add one:
+
+1. Give it an entry in `default/i18n/locales.json`: `name` (its own name, "Français"), `englishName`, `formatLocale` (Qt's, `fr-FR`), `locale` (glibc's, `fr_FR.UTF-8`), `decimal`, `zeroDigit`, `namesModifier` (the lowercase word its month-name twins are named by, `french`, D-339), `direction: "rtl"` for a right-to-left script, and `packages`, what the package depends on besides karchy (`["noto-fonts-cjk"]` for Chinese, Japanese and Korean). An entry without a folder changes nothing: `karchy-language list` shows installed languages only.
+2. Make `default/i18n/<code>/` with `shell.json`, `cli.json` and `menu.json`, each English's keys (a subset is fine: a missing key reads in English) with the same `%1`-style holes; `{}` for a catalog with nothing yet. Plural entries carry the CLDR categories the language uses (`default/i18n/plural.jq` and `shell/Commons/Plural.js` know each language's rules).
+3. `tools/i18n-check` checks the folder; `tests/languages.sh` shows the whole path with its test-only French. `packaging/build` then makes `karchy-lang-<code>` from the folder (`packaging/pkgbuilds/karchy-lang`, a split PKGBUILD that makes nothing while no folder exists), and the `karchy` package leaves the folder out.
+
+Installed, the language shows in Settings › Date & time › Display language and `karchy language`; picking it compiles its glibc locale through the regional format's root helper (no password at the computer). Removed, whoever had it reads English again, and their choice stays saved for a reinstall.
+
+Omarchy's catalogs (`default/i18n/<code>/` in its repository, 49 languages) can seed one: many keys are the same, since karchy's catalogs started as Omarchy's. Take only the keys `en/*.json` still has, and check each against karchy's English, which has changed since. Omarchy is MIT-licensed like karchy, which asks that its copyright notice stays with what is copied: `LICENSE` carries it for the parts taken from Omarchy at v4.5.0 (each language package installs `LICENSE`), so strings taken from a later Omarchy widen that line to the version they come from, and each catalog taken gets its row in `vendor/upstream.tsv` with the Omarchy commit, as every file karchy took from Omarchy has.
+
 ## The pictures in the README and the docs
 
 `docs/screenshots/` is retaken by `tools/readme-shots`, in a test VM updated to the release, so the pictures follow the desktop without anyone arranging windows by hand. Its header has the whole run. It gives the VM a generic processor and model name, fills the home with made-up files, takes each picture on the Framework's screen (2256x1504 at scale 1.6) and compresses it. Look at every picture before committing it: nothing of the computer the VM runs on may be in one.

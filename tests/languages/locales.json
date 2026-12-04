@@ -1,0 +1,11 @@
+{
+  "fr": {
+    "name": "Français",
+    "englishName": "French",
+    "formatLocale": "fr-FR",
+    "locale": "fr_FR.UTF-8",
+    "decimal": ",",
+    "zeroDigit": "0",
+    "namesModifier": "french"
+  }
+}
