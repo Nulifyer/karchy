@@ -20,8 +20,9 @@ import qs.Commons as Commons
 //     GridLayout { … }
 //   }
 //
-// Its children stack in a column. With no title it is a rule and its
-// content: a group that needs no name (a page's closing actions).
+// Its children stack in a column, one step (`spacing.lg`) under the heading
+// in every section (D-330). With no title it is a rule and its content: a
+// group that needs no name (a page's closing actions).
 //
 // Where the page is too narrow for the title and the trailing controls on
 // one line, the controls go on a line of their own under the title, as a
@@ -40,8 +41,6 @@ ColumnLayout {
   // The gap between the section's own children: the gap between a form's
   // rows, so rows keep one pitch whether a grid or the section stacks them.
   property int contentSpacing: Style.spacing.md
-  // The gap between the heading and the content under it.
-  property int headingGap: Style.spacing.lg
 
   // The keyboard on the (i), for a section a page opens at.
   function focusInfo() { infoTip.forceActiveFocus() }
@@ -132,7 +131,6 @@ ColumnLayout {
   ColumnLayout {
     id: body
     Layout.fillWidth: true
-    Layout.topMargin: root.headingGap - root.spacing
     spacing: root.contentSpacing
   }
 }

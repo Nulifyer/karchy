@@ -30,7 +30,6 @@ Section {
     busy: importAct.running
     onClicked: root.importFile()
   }
-  headingGap: Style.spacing.md
 
   property var page: null
   readonly property bool wide: width >= Style.spacing.formWide

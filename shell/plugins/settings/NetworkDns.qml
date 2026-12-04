@@ -16,7 +16,6 @@ Section {
   Layout.fillWidth: true
   title: "DNS"
   info: "These servers are used on networks you haven't trusted."
-  headingGap: Style.spacing.md
 
   property var page: null
   // karchy-network-dns status.

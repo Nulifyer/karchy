@@ -13,7 +13,6 @@ Section {
   id: root
   Layout.fillWidth: true
   title: "Advanced"
-  headingGap: Style.spacing.md
 
   property var page: null
   // karchy-network-country status --json.

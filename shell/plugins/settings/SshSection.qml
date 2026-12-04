@@ -202,7 +202,6 @@ ColumnLayout {
     visible: root.server.enabled === true || root.authorized.length > 0
     title: "Who can sign in"
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     Note {
       visible: root.server.enabled === true && root.authorized.length === 0

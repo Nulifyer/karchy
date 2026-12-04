@@ -23,7 +23,6 @@ Section {
       Qt.callLater(function() { joinName.forceActiveFocus() })
     }
   }
-  headingGap: Style.spacing.md
 
   property var page: null
   readonly property bool wide: width >= Style.spacing.formWide

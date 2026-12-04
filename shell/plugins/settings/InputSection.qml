@@ -226,7 +226,6 @@ ColumnLayout {
 
   Section {
     title: "Keyboard"
-    headingGap: Style.spacing.xxl
 
     GridLayout {
       Layout.fillWidth: true
@@ -411,7 +410,6 @@ ColumnLayout {
 
   Section {
     title: "Mouse"
-    headingGap: Style.spacing.xxl
 
     GridLayout {
       Layout.fillWidth: true
@@ -469,7 +467,6 @@ ColumnLayout {
   Section {
     visible: root.touchpad
     title: "Touchpad"
-    headingGap: Style.spacing.xxl
 
     GridLayout {
       visible: root.touchpad

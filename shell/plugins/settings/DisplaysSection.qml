@@ -533,7 +533,6 @@ ColumnLayout {
       Section {
         visible: card.monitor.enabled
         title: "Brightness & color"
-        headingGap: Style.spacing.xxl
 
         GridLayout {
           visible: card.monitor.enabled
@@ -634,7 +633,6 @@ ColumnLayout {
       Section {
         visible: card.monitor.enabled
         title: "Scale & layout"
-        headingGap: Style.spacing.xxl
 
         GridLayout {
           visible: card.monitor.enabled
@@ -693,7 +691,6 @@ ColumnLayout {
       Section {
         visible: card.monitor.enabled
         title: "Refresh rate"
-        headingGap: Style.spacing.xxl
 
         GridLayout {
           visible: card.monitor.enabled

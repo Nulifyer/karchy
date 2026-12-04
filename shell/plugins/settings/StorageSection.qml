@@ -704,7 +704,6 @@ ColumnLayout {
   Section {
     title: "Cleanup recommendations"
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     InlineMessage {
       Layout.fillWidth: true
@@ -740,7 +739,6 @@ ColumnLayout {
   Section {
     title: "Restore points"
     info: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu."
-    headingGap: Style.spacing.xxl
 
     StorageRestorePoints {
       id: restorePoints
@@ -751,7 +749,6 @@ ColumnLayout {
   Section {
     title: "Disks"
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     Repeater {
       model: root.internalNames
@@ -773,7 +770,6 @@ ColumnLayout {
       onClicked: root.inTerminal(["karchy-mount-keep"])
     }
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     Note {
       visible: root.sharesLoaded && root.shares.length === 0
@@ -880,7 +876,6 @@ ColumnLayout {
   Section {
     title: "USB drives"
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     Note {
       visible: root.loaded && root.removableNames.length === 0

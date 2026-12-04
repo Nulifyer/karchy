@@ -764,7 +764,6 @@ ColumnLayout {
     visible: root.battery
     title: "Battery"
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     GridLayout {
       visible: root.battery

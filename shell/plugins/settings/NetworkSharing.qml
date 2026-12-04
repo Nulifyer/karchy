@@ -14,7 +14,6 @@ Section {
   Layout.fillWidth: true
   title: "Sharing & firewall"
   info: "The firewall turns away connections from other devices. It opens only the ports of LocalSend and of the Quick install apps that need them (KDE Connect, Jellyfin, Plex), and only on trusted networks. Rules you add with ufw yourself aren't listed here."
-  headingGap: Style.spacing.md
 
   property var page: null
   property var fw: ({ firewall: false, incoming: "", localsend_installed: false, port: 53317, open_on: [] })

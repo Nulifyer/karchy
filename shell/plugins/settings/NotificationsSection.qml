@@ -138,7 +138,6 @@ ColumnLayout {
   Section {
     title: "Turn on do not disturb automatically"
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     SettingRow {
       label: "When playing a game"
@@ -157,7 +156,6 @@ ColumnLayout {
 
   Section {
     title: "Popups"
-    headingGap: Style.spacing.xxl
 
     GridLayout {
       Layout.fillWidth: true
@@ -188,7 +186,6 @@ ColumnLayout {
   Section {
     title: "Apps"
     contentSpacing: Style.spacing.xxl
-    headingGap: Style.spacing.xxl
 
     TextField {
       objectName: "search"
