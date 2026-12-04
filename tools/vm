@@ -221,6 +221,10 @@ def call(command, arguments=None):
         if "error" in reply:
             sys.exit("vm: guest agent: " + reply["error"].get("desc", str(reply["error"])))
         if "return" in reply:
+            # A guest-sync answer left over from an earlier connection (a
+            # client stopped mid-sync) is no answer to anything else.
+            if command != "guest-sync" and isinstance(reply["return"], int):
+                continue
             return reply["return"]
 sock.settimeout(wait)
 token = random.randrange(1, 2 ** 31)
@@ -236,17 +240,24 @@ if mode == "exec":
     command = sys.stdin.read()
     pid = call("guest-exec", {"path": "/bin/bash", "arg": ["-c", command], "capture-output": True})["pid"]
     # The agent serves one connection at a time: let go of it between looks,
-    # so another exec, a status or a shutdown can be served meanwhile.
+    # so another exec, a status or a shutdown can be served meanwhile. Each
+    # look waits as long as the first: an agent that stops answering (the
+    # command restarted or stopped the guest) ends the wait, so this client
+    # never keeps the one connection the agent serves.
     while True:
         sock.close()
         time.sleep(0.3)
         sock = socket.socket(socket.AF_UNIX)
-        sock.connect(path)
+        sock.settimeout(wait)
         buf = b""
         token = random.randrange(1, 2 ** 31)
-        while call("guest-sync", {"id": token}) != token:
-            pass
-        status = call("guest-exec-status", {"pid": pid})
+        try:
+            sock.connect(path)
+            while call("guest-sync", {"id": token}) != token:
+                pass
+            status = call("guest-exec-status", {"pid": pid})
+        except (socket.timeout, OSError):
+            sys.exit("vm: the guest agent stopped answering while the command ran (did it restart or stop the guest?)")
         if status.get("exited"):
             break
     sys.stdout.buffer.write(base64.b64decode(status.get("out-data", "")))
