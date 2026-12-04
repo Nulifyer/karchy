@@ -16,6 +16,8 @@ set -euo pipefail
 # keeps the caller's PATH so it can still find sudo/pkexec.
 if (( EUID == 0 )); then
   export PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:/bin:/sbin
+  # pkexec keeps its caller's umask; what root writes stays root's to change.
+  umask 022
 fi
 
 # Enterprise policy trust roots. The list is fixed here rather than taken from
@@ -79,6 +81,7 @@ staged=""
 # Bash 5.3 makes the EXIT trap's last command decide the script's exit status,
 # so this handler must not end on a false test. Every successful run clears
 # staged, and a trailing `[[ -n $staged ]] && ...` would report that as failure.
+# shellcheck disable=SC2329 # run by the trap below
 cleanup() {
   if [[ -n $staged ]]; then
     rm -f "$staged"

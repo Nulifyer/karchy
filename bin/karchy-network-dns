@@ -54,6 +54,13 @@
 #   fallback=yes        no: encrypted only, never the network's DNS on untrusted networks
 
 set -euo pipefail
+# As root (pkexec, NetworkManager's dispatcher, the VPN's helpers) it runs
+# the system's programs only, and what it writes no one else can change:
+# pkexec keeps its caller's umask (D-337).
+if (( EUID == 0 )); then
+  PATH=/usr/bin:/usr/sbin
+  umask 022
+fi
 
 CONFIG=/etc/karchy/dns
 STATE_DIR=/run/karchy/dns

@@ -23,6 +23,10 @@
 # This only says which prompt was answered. pkexec starts it with an
 # environment of its own making, so nothing but this file sets the variable.
 
+set -euo pipefail
+PATH=/usr/bin
+umask 022
+
 case ${1:-} in
   grant) KARCHY_APP_ACCESS_FULL=1 exec /usr/lib/karchy/app-access "$@" ;;
   install) KARCHY_APP_ACCESS_FULL=1 exec /usr/lib/karchy/app-packages "$@" ;;

@@ -28,6 +28,13 @@
 # format 1 (before D-68): that network shows as needing to be trusted again.
 
 set -euo pipefail
+# As root (pkexec, NetworkManager's dispatcher, the VPN's helpers) it runs
+# the system's programs only, and what it writes no one else can change:
+# pkexec keeps its caller's umask (D-337).
+if (( EUID == 0 )); then
+  PATH=/usr/bin:/usr/sbin
+  umask 022
+fi
 
 TRUSTED=/etc/karchy/trusted-networks
 UUID_RE='^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
