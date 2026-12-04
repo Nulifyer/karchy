@@ -14,18 +14,53 @@ case "$command" in
     ;;
 esac
 
-run_root="${KARCHY_HYPRLAND_RELOAD_GUARD_RUN_ROOT:-/run/user}"
-state_dir="${KARCHY_HYPRLAND_RELOAD_GUARD_STATE_DIR:-/run/karchy/hyprland-reload-guard}"
-hyprctl_bin="${HYPRCTL:-/usr/bin/hyprctl}"
-proc_root="${KARCHY_HYPRLAND_RELOAD_GUARD_PROC_ROOT:-/proc}"
+# pacman runs the pause and resume as root, with the environment of whoever
+# started it (su and sudo -E keep the person's): as root the folders and
+# hyprctl are the system's, never the environment's, and hyprctl talks to
+# each session's Hyprland as the person it belongs to, so a session can only
+# ever reach its own compositor (D-337). Every name and value read from a
+# session's folder or its compositor is checked before it is used. A test,
+# running as itself, points the folders and hyprctl elsewhere.
+run_root=/run/user
+state_dir=/run/karchy/hyprland-reload-guard
+hyprctl_bin=/usr/bin/hyprctl
+proc_root=/proc
+if ((EUID == 0)); then
+  PATH=/usr/bin
+  umask 022
+else
+  run_root="${KARCHY_HYPRLAND_RELOAD_GUARD_RUN_ROOT:-$run_root}"
+  state_dir="${KARCHY_HYPRLAND_RELOAD_GUARD_STATE_DIR:-$state_dir}"
+  hyprctl_bin="${HYPRCTL:-$hyprctl_bin}"
+  proc_root="${KARCHY_HYPRLAND_RELOAD_GUARD_PROC_ROOT:-$proc_root}"
+fi
 
+# A Hyprland instance's signature: its commit hash, start time and a number.
+SIGNATURE_RE='^[A-Za-z0-9_]{1,128}$'
+
+# hyprctl for one instance, as the owner of its runtime folder when root.
 hyprctl_instance() {
   local runtime_dir="$1"
   local signature="$2"
   shift 2
-
-  XDG_RUNTIME_DIR="$runtime_dir" "$hyprctl_bin" --instance "$signature" "$@"
+  as_owner "$runtime_dir" env XDG_RUNTIME_DIR="$runtime_dir" "$hyprctl_bin" --instance "$signature" "$@"
 }
+
+as_owner() {
+  local runtime_dir="$1" uid gid
+  shift
+  if ((EUID != 0)); then
+    "$@"
+    return
+  fi
+  uid=${runtime_dir##*/}
+  gid=$(stat -c %g -- "$runtime_dir" 2>/dev/null) || return 1
+  [[ $uid =~ ^[0-9]+$ && $gid =~ ^[0-9]+$ && $(stat -c %u -- "$runtime_dir" 2>/dev/null) == "$uid" ]] || return 1
+  ((uid != 0)) || return 1
+  setpriv --reuid="$uid" --regid="$gid" --clear-groups -- "$@"
+}
+
+is_bool() { [[ $1 == true || $1 == false ]]; }
 
 option_bool() {
   local runtime_dir="$1"
@@ -50,7 +85,7 @@ instances() {
     runtime_dir="${hypr_dir%/*}"
     uid="${runtime_dir##*/}"
 
-    [[ $uid =~ ^[0-9]+$ ]] || continue
+    [[ $uid =~ ^[0-9]+$ && $signature =~ $SIGNATURE_RE && $runtime_dir == "$run_root/$uid" ]] || continue
 
     printf '%s\t%s\n' "$runtime_dir" "$signature"
   done
@@ -66,6 +101,8 @@ pause_instance() {
   if [[ ! -f $state_file ]]; then
     disable_autoreload=$(option_bool "$runtime_dir" "$signature" misc.disable_autoreload) || return 0
     suppress_errors=$(option_bool "$runtime_dir" "$signature" debug.suppress_errors) || return 0
+    # The answers go back into Lua on resume: true or false, nothing else.
+    is_bool "$disable_autoreload" && is_bool "$suppress_errors" || return 0
     printf '%s\t%s\t%s\n' "$runtime_dir" "$disable_autoreload" "$suppress_errors" >"$state_file"
   fi
 
@@ -82,9 +119,9 @@ running_replaced_binary() {
   local signature="$2"
   local pid
 
-  pid=$(XDG_RUNTIME_DIR="$runtime_dir" "$hyprctl_bin" -j instances 2>/dev/null |
+  pid=$(as_owner "$runtime_dir" env XDG_RUNTIME_DIR="$runtime_dir" "$hyprctl_bin" -j instances 2>/dev/null |
     jq -r --arg signature "$signature" '.[] | select(.instance == $signature) | .pid' 2>/dev/null) || return 1
-  [[ -n $pid && $(readlink "$proc_root/$pid/exe" 2>/dev/null) == *" (deleted)" ]]
+  [[ $pid =~ ^[0-9]+$ && $(readlink "$proc_root/$pid/exe" 2>/dev/null) == *" (deleted)" ]]
 }
 
 resume_instance() {
@@ -93,6 +130,11 @@ resume_instance() {
   local runtime_dir disable_autoreload suppress_errors
 
   IFS=$'\t' read -r runtime_dir disable_autoreload suppress_errors <"$state_file" || return 0
+  if [[ ! $signature =~ $SIGNATURE_RE || ! $runtime_dir =~ ^"$run_root"/[0-9]+$ ]] ||
+    ! is_bool "$disable_autoreload" || ! is_bool "$suppress_errors"; then
+    rm -f -- "$state_file"
+    return 0
+  fi
 
   # Leave reloads off and errors hidden until the session restarts on the new
   # binary; both settings go with the old compositor.
