@@ -93,7 +93,7 @@ The audit above covered the files karchy vendored. Omarchy also ships an `etc/` 
 | `logind.conf.d/20-inhibit-delay.conf` | The lock-before-sleep unit needs up to 15 s; logind's default 5 s can let a laptop suspend unlocked |
 | `xkb/rules/evdev`, `xkb/symbols/karchy` | `default/hypr/input.lua` sets the `karchy:shift_caps_compose` option (Shift + Caps Lock is Compose); without these files it silently did nothing |
 | `sudoers.d/karchy-theme-browser` | Every theme switch asked for a password to recolor the browser |
-| `fontconfig/50-karchy.conf` (simplified from `default/fontconfig/conf.avail/50-omarchy.conf`) | Without it the system monospace font was Noto Sans Mono while the terminal used JetBrainsMono, and `karchy-font-set` assumes a package default under it. Kept: monospace, system-UI aliases, emoji fallback. Dropped: CJK and Arabic language rules and the Liberation fonts (English only, D-49) |
+| `fontconfig/50-karchy.conf` (simplified from `default/fontconfig/conf.avail/50-omarchy.conf`) | Without it the system monospace font was Noto Sans Mono while the terminal used JetBrainsMono, and `karchy-font-set` assumes a package default under it. Kept: monospace, system-UI aliases, emoji fallback, and (D-343) a Noto CJK face for each Chinese, Japanese and Korean language. Dropped: Omarchy's CJK tag folding, the Arabic rules and the Liberation fonts (D-49) |
 
 The rest are tuning choices, all decided (the remaining skips accepted by the user 2026-11-16). The network rows were **decided 2026-11-14** (networking plan, step 1) and ship in karchy-settings under `/usr/lib`, so a file in `/etc` wins. Recommendations or decisions in the last column.
 

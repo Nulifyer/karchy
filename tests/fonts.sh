@@ -44,6 +44,15 @@ if command -v fc-pattern >/dev/null; then
   check "ui-monospace is the monospace font" "$(families 'ui\-monospace' | cut -d, -f1-2)" "ui-monospace,Noto Sans Mono"
   check "a font asked for by name stays first" "$(families 'Hack:family=monospace' | cut -d, -f1-2)" "Hack,Noto Sans Mono"
   check "system-ui is Noto Sans" "$(families 'system\-ui' | cut -d, -f1)" "Noto Sans"
+  # Chinese, Japanese and Korean: the language's Noto CJK face after the
+  # generic family's Latin font, from the pattern's language or the session's LANG.
+  check "Japanese gets Noto Sans, then Noto Sans CJK JP" "$(families 'sans\-serif:lang=ja' | cut -d, -f6-)" "Noto Sans,Noto Sans CJK JP"
+  check "...from the session's LANG too" "$(LANG=ja_JP.UTF-8 families 'sans\-serif' | cut -d, -f6-)" "Noto Sans,Noto Sans CJK JP"
+  check "Simplified Chinese gets Noto Serif CJK SC for serif" "$(families 'serif:lang=zh-cn' | cut -d, -f6-)" "Noto Serif,Noto Serif CJK SC"
+  check "...and Noto Sans Mono CJK SC after the monospace font" "$(LANG=zh_CN.UTF-8 families monospace | cut -d, -f1,7-)" "Noto Sans Mono,Noto Sans Mono CJK SC"
+  check "Traditional Chinese, Hong Kong's and Korean their own" \
+    "$(for l in zh-tw zh-hk ko; do families "sans\\-serif:lang=$l" | cut -d, -f7; done | paste -sd, -)" "Noto Sans CJK TC,Noto Sans CJK HK,Noto Sans CJK KR"
+  check "other languages are as before" "$(families 'sans\-serif:lang=fr')" "$(families 'sans\-serif')"
 else
   echo "skip: fc-pattern is not installed"
 fi
