@@ -47,6 +47,17 @@ function controlTakesWheel(focused, sinceScrollMs) {
   return focused === true || !(sinceScrollMs < CONTROL_PAUSE_MS)
 }
 
+// The steps a control takes for a turn of the wheel: one a notch (120 of
+// angleDelta), the turn added up over its events, since a touchpad or a
+// high-resolution wheel sends a notch in pieces. `rest` is what was left over
+// from the events before; a turn the other way starts again from nothing.
+// { steps: whole notches, positive up, rest: left over for the next event }
+function notches(rest, angleDelta) {
+  var total = (rest * angleDelta < 0 ? 0 : rest) + angleDelta
+  var steps = Math.trunc(total / NOTCH) || 0
+  return { steps: steps, rest: total - steps * NOTCH }
+}
+
 // Pixels a touchpad event moves the content: positive scrolls back (up).
 function touchpad(angleDelta) {
   return angleDelta

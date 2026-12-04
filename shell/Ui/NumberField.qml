@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls as QQC
 import qs.Commons
 import qs.Commons as Commons
+import "ScrollModel.js" as ScrollModel
 
 Column {
   id: root
@@ -109,18 +110,28 @@ Column {
     // wheel handling stays off. A MouseArea, not a WheelHandler: a wheel a
     // handler leaves goes no further than the spin box, and the page would
     // stop.
+    // A notch is one step, however many events it comes in (a touchpad's
+    // swipe, a high-resolution wheel).
     MouseArea {
       anchors.fill: parent
       z: 1
       acceptedButtons: Qt.NoButton
+      property real turned: 0
       onWheel: function(wheel) {
         if (!spin.enabled || wheel.angleDelta.y === 0 || !WheelGate.controlTakesIn(spin, spin.activeFocus)) {
+          turned = 0
           wheel.accepted = false
           return
         }
-        if (wheel.angleDelta.y > 0) spin.increase()
-        else spin.decrease()
-        root.modified(spin.value)
+        const turn = ScrollModel.notches(turned, wheel.angleDelta.y)
+        turned = turn.rest
+        if (turn.steps === 0) return
+        const before = spin.value
+        for (let i = 0; i < Math.abs(turn.steps); i++) {
+          if (turn.steps > 0) spin.increase()
+          else spin.decrease()
+        }
+        if (spin.value !== before) root.modified(spin.value)
       }
     }
 

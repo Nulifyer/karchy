@@ -10,7 +10,7 @@ const fs = require("fs")
 const path = require("path")
 const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/Ui/ScrollModel.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { touchpad, wheel, clamp, flingVelocity, flingDuration, flingDistance, controlTakesWheel, NOTCH, MAX_FLING, MIN_FLING, REST_MS, DRAG, CONTROL_PAUSE_MS }")()
+const M = new Function(src + "\nreturn { notches, touchpad, wheel, clamp, flingVelocity, flingDuration, flingDistance, controlTakesWheel, NOTCH, MAX_FLING, MIN_FLING, REST_MS, DRAG, CONTROL_PAUSE_MS }")()
 const near = (got, want, by, what) => assert.ok(Math.abs(got - want) <= by, `${what}: ${got}, wanted ${want} ± ${by}`)
 
 // A touchpad: Qt's angleDelta is 12 times the compositor's value, and so are
@@ -75,6 +75,21 @@ assert.strictEqual(M.controlTakesWheel(false, M.CONTROL_PAUSE_MS - 1), false, "j
 assert.strictEqual(M.controlTakesWheel(false, M.CONTROL_PAUSE_MS), true, "after the pause")
 assert.strictEqual(M.controlTakesWheel(false, Date.now()), true, "a page never scrolled")
 assert.strictEqual(M.controlTakesWheel(undefined, NaN), true, "nothing known: the control's")
+
+// A spin box steps once a notch, a notch sent in pieces (a touchpad, a
+// high-resolution wheel) added up; a turn the other way starts again.
+assert.deepStrictEqual(M.notches(0, 120), { steps: 1, rest: 0 }, "a notch")
+assert.deepStrictEqual(M.notches(0, -240), { steps: -2, rest: 0 }, "two notches down at once")
+let rest = 0, steps = 0
+for (const piece of [15, 15, 15, 15, 15, 15, 15, 15, 15]) { const t = M.notches(rest, piece); rest = t.rest; steps += t.steps }
+assert.strictEqual(steps, 1, "nine pieces of 15: one step, not nine")
+assert.strictEqual(rest, 15, "and the piece over is kept")
+assert.deepStrictEqual(M.notches(100, -30), { steps: 0, rest: -30 }, "a turn the other way drops what was left")
+const numberField = fs.readFileSync(path.join(root, "shell/Ui/NumberField.qml"), "utf8")
+assert.ok(/ScrollModel\.notches\(turned, wheel\.angleDelta\.y\)/.test(numberField), "a spin box adds a turn up before it steps")
+// Any Flickable around a control that scrolls counts, not only the nearest.
+const gate = fs.readFileSync(path.join(root, "shell/Ui/WheelGate.qml"), "utf8")
+assert.ok(/if \(p instanceof Flickable && p\.contentHeight > p\.height \+ 1\) return p/.test(gate), "the gate looks past a list that fits to a page that scrolls")
 
 // The controls ask the gate, and the page tells it of every movement.
 const read = name => fs.readFileSync(path.join(root, name), "utf8")

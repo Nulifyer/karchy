@@ -20,11 +20,12 @@ Singleton {
     return ScrollModel.controlTakesWheel(focused, Date.now() - lastScroll)
   }
 
-  // The Flickable around an item that has more to show than fits; null when
-  // nothing around it scrolls, and a control then always takes the wheel.
+  // The nearest Flickable around an item that has more to show than fits, a
+  // page around a list that fits included; null when nothing around it
+  // scrolls, and a control then always takes the wheel.
   function scrollingView(item) {
     for (var p = item ? item.parent : null; p; p = p.parent) {
-      if (p instanceof Flickable) return p.contentHeight > p.height + 1 ? p : null
+      if (p instanceof Flickable && p.contentHeight > p.height + 1) return p
     }
     return null
   }
