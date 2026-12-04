@@ -269,7 +269,8 @@ Item {
               visible: !row.readOnly
               anchors.verticalCenter: parent.verticalCenter
               iconText: Icons.glyph("ui.close")
-              tooltipText: I18n.t("notifications.dismiss")
+              // A closed stack goes as a whole, as a swiped group does on Android.
+              tooltipText: I18n.t(row.stack > 0 ? "notifications.dismissAll" : "notifications.dismiss")
               foreground: row.dim
               hoverColor: row.foreground
               fontFamily: row.fontFamily

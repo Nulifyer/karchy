@@ -52,6 +52,16 @@ function sectionOf(entry, ongoing) {
   return entry.silent === true ? "silent" : "alerting"
 }
 
+// The entries of one group (a `group` id of rows()), newest first: what a
+// closed stack stands for.
+function groupEntries(entries, ongoing, group) {
+  var all = sections(entries, ongoing)
+  for (var s = 0; s < all.length; s++)
+    for (var g = 0; g < all[s].groups.length; g++)
+      if (all[s].groups[g].id === group) return all[s].groups[g].entries
+  return []
+}
+
 // The waiting entries as sections of groups: [{ section, groups: [{ id,
 // app, label, system, entries }] }], empty sections left out. Groups come in
 // the order of their newest entry; entries newest first.
@@ -215,6 +225,7 @@ if (typeof module !== "undefined") {
     byArrival: byArrival,
     sectionOf: sectionOf,
     sections: sections,
+    groupEntries: groupEntries,
     rows: rows,
     firstEntryId: firstEntryId,
     expanded: expanded,

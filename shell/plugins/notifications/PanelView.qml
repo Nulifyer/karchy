@@ -178,7 +178,10 @@ PanelKeyCatcher {
     var row = rowById(id)
     if (!row || row.kind !== "entry" || view !== "list" || !service) return
     leaveRow(id)
-    service.dismissEntry(row.entry.key, row.entry.closed_ts)
+    // A closed stack is dismissed whole, as Android dismisses a swiped
+    // group; one notification of an opened group goes alone.
+    var gone = row.stack > 0 ? Model.groupEntries(entries, ongoing, row.group) : [row.entry]
+    service.dismissEntries(gone)
   }
 
   // One control of one notification, from the pointer or the keyboard.

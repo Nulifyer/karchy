@@ -1343,8 +1343,15 @@ Item {
   }
 
   function dismissEntry(key, closedTs) {
+    dismissEntries([{ key: key, closed_ts: closedTs }])
+  }
+
+  // Several at once (a closed stack), in one write.
+  function dismissEntries(list) {
     setHistory(Store.patchHistory(historyEntries, function(entry) {
-      return Store.sameEntry(entry, String(key), Number(closedTs))
+      for (var i = 0; i < list.length; i++)
+        if (Store.sameEntry(entry, String(list[i].key), Number(list[i].closed_ts))) return true
+      return false
     }, { waiting: false, seen: true }))
   }
 

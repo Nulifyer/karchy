@@ -188,6 +188,12 @@ assert.strictEqual(opened[0].entry.key, "held")
 // Cards stand a gap apart; an opened group's rows are joined into one block.
 assert.deepStrictEqual(gaps(M.rows(list, {}, {})), ["", "card"])
 assert.deepStrictEqual(gaps(opened), ["", "joined", "joined", "joined", "card"])
+// A closed stack's × dismisses every notification it stands for, as a swiped group on Android;
+// the other apps' are left. One under an opened group goes alone (PanelView.dismiss).
+const closed = M.rows(list, {}, {})
+assert.deepStrictEqual(M.groupEntries(list, {}, closed[0].group).map((x) => x.key), ["held", "c", "a"])
+assert.deepStrictEqual(M.groupEntries(list, {}, closed[1].group).map((x) => x.key), ["b"])
+assert.deepStrictEqual(M.groupEntries(list, {}, "alerting/app:nobody"), [])
 // Closing a group puts the cursor on the notification that then stands for it.
 assert.strictEqual(M.groupHead(opened, "alerting/app:signal"), M.entryId(list[3]))
 assert.strictEqual(M.groupHead(opened, "alerting/app:none"), "")

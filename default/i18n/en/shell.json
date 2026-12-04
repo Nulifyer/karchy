@@ -440,6 +440,7 @@
   "notifications.copyThisCode": "Copy %1",
   "notifications.critical": "Critical",
   "notifications.dismiss": "Dismiss",
+  "notifications.dismissAll": "Dismiss all",
   "notifications.doNotDisturb": "Do not disturb",
   "notifications.doNotDisturbOn": "Only sign-in codes, system alerts and Priority apps pop up.",
   "notifications.empty": "No notifications",

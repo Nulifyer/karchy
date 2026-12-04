@@ -139,9 +139,12 @@ Item {
     }
     function openEntry(entry) { console.log("RENDER open", entry.summary); settle(entry) }
     function runEntryDeed(entry, deed) { console.log("RENDER deed", entry.summary, deed ? deed.label : ""); settle(entry) }
-    function dismissEntry(key, closedTs) {
+    function dismissEntry(key, closedTs) { dismissEntries([{ key: key, closed_ts: closedTs }]) }
+    function dismissEntries(list) {
       historyEntries = Store.patchHistory(historyEntries, function(entry) {
-        return Store.sameEntry(entry, String(key), Number(closedTs))
+        for (var i = 0; i < list.length; i++)
+          if (Store.sameEntry(entry, String(list[i].key), Number(list[i].closed_ts))) return true
+        return false
       }, { waiting: false, seen: true })
     }
     function clearWaiting() {
