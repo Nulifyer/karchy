@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Check that the shell's look comes from its tokens (docs/architecture.md,
+"Shell design foundations"; D-305).
+
+Usage:
+  tools/style-check            Check the working tree; exit 1 on any problem
+  tools/style-check --count    Print how many of each there are, and exit 0
+
+`shell/Commons` holds the tokens (Style: the spacing steps, the named sizes,
+the type sizes, the radii, the opacities; Color: the colour roles) and
+`shell/Ui` the components drawn from them. Everything else, the plugins, the
+greeter and the windows, places those components and names a token where it
+draws something of its own. This fails, in the QML of shell/ and addons/, on
+a number or a colour written where a token belongs:
+
+  space     `Style.space(` or `Style.spaceReal(` outside Commons/ and Ui/.
+            A gap is a named step (`Style.spacing.lg`), a size is
+            `Style.size(px)` or a named size (`Style.spacing.panelWidth`).
+  gap       a gap, a margin or a padding that is a bare number, or a
+            `Style.size(n)` no larger than the scale's largest step: use the
+            step (or a whole multiple of one, `Style.spacing.lg * 2`). A
+            larger distance places a whole block and is a size.
+  font      a font size that is a number: `Style.font.*`.
+  radius    a corner radius that is a number other than 0:
+            `Style.radius.control` or `.surface`.
+  hex       a colour written as "#rrggbb" outside Commons/ and Ui/: a role
+            of `Commons.Color`.
+  alpha     `Util.alpha(colour, 0.12)` with a number other than 0 or 1,
+            outside Commons/: a name of `Style.opacity`, or a state fill.
+
+ALLOWED names the lines that are right as they are, each with its reason.
+What it cannot see: a number hidden in a property of the file's own
+(`readonly property int gap: 7`), a size used as a gap in arithmetic, and a
+token that is the wrong one for the job. Those are for review.
+"""
+
+import os
+import re
+import subprocess
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SHELL_DIRS = ("shell/", "addons/")
+TOKENS = ("shell/Commons/",)
+KIT = ("shell/Commons/", "shell/Ui/")
+# The largest step of Style.spacing (`huge`) at the default text size.
+LARGEST_STEP = 18
+
+# (file, rule, text the line holds): why it stays.
+ALLOWED = [
+    ("shell/plugins/screensaver/Service.qml", "font", "font.pixelSize: 100",
+     "a unit to measure a character cell with; nothing is drawn at it"),
+    # Ui/WidgetButton takes these two in px at the default text size and
+    # scales them itself (scaledHorizontalMargin, scaledVerticalPadding).
+    ("shell/plugins/bar/widgets/Workspaces.qml", "gap", "horizontalMargin: 6",
+     "WidgetButton's own unit, which it scales"),
+    ("shell/plugins/bar/widgets/Workspaces.qml", "gap", "verticalPadding: 6",
+     "WidgetButton's own unit, which it scales"),
+    ("shell/plugins/panels/clock/BarWidget.qml", "gap", "horizontalMargin: 8.75",
+     "WidgetButton's own unit, which it scales"),
+    ("shell/plugins/panels/clock/BarWidget.qml", "gap", "verticalPadding: 8.75",
+     "WidgetButton's own unit, which it scales"),
+]
+
+GAP_PROPERTY = re.compile(
+    r"(?:^|[\s{;(])(?:anchors\.|Layout\.)?"
+    r"(spacing|rowSpacing|columnSpacing|margins|padding|"
+    r"(?:left|right|top|bottom|horizontal|vertical)(?:Margin|Padding))\s*:\s*([^;}]*)")
+BARE_NUMBER = re.compile(r"-?\d+(?:\.\d+)?")
+SMALL_SIZE = re.compile(r"Style\.size(?:Real)?\(\s*(\d+(?:\.\d+)?)\s*\)")
+RAW_SPACE = re.compile(r"\bStyle\.space(?:Real)?\(")
+FONT_SIZE = re.compile(r"\b(?:pixelSize|pointSize)\s*:\s*\d")
+RADIUS = re.compile(r"(?:^|[\s{;.])[rR]adius\s*:\s*(\d+(?:\.\d+)?)\s*(?:$|[;}])")
+HEX = re.compile(r"""["']#(?:[0-9A-Fa-f]{3,4}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})["']""")
+ALPHA = re.compile(r"\bUtil\.alpha\((?:[^()]|\([^()]*\))*,\s*(\d*\.?\d+)\s*\)")
+
+
+def tracked(suffix):
+    out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "--", *SHELL_DIRS],
+                         cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    return sorted(path for path in out.splitlines()
+                  if path.endswith(suffix) and os.path.isfile(os.path.join(ROOT, path)))
+
+
+def code_lines(text):
+    """The file's lines without their comments; strings stay as they are."""
+    out, line, i, n = [], [], 0, len(text)
+    quote, block = "", False
+    while i < n:
+        ch = text[i]
+        two = text[i:i + 2]
+        if block:
+            if two == "*/":
+                block, i = False, i + 2
+                continue
+            if ch == "\n":
+                out.append("".join(line))
+                line = []
+            i += 1
+            continue
+        if quote:
+            line.append(ch)
+            if ch == "\\" and i + 1 < n and text[i + 1] != "\n":
+                line.append(text[i + 1])
+                i += 2
+                continue
+            if ch == quote or ch == "\n":
+                if ch == "\n":
+                    out.append("".join(line[:-1]))
+                    line = []
+                quote = ""
+            i += 1
+            continue
+        if two == "//":
+            while i < n and text[i] != "\n":
+                i += 1
+            continue
+        if two == "/*":
+            block, i = True, i + 2
+            continue
+        if ch in "\"'`":
+            quote = ch
+        if ch == "\n":
+            out.append("".join(line))
+            line = []
+        else:
+            line.append(ch)
+        i += 1
+    out.append("".join(line))
+    return out
+
+
+def problems_in(path, text):
+    found = []
+    in_kit = path.startswith(KIT)
+    in_tokens = path.startswith(TOKENS)
+    for number, line in enumerate(code_lines(text), 1):
+        def report(rule, what):
+            found.append((path, number, rule, what, line.strip()))
+
+        if not in_kit:
+            if RAW_SPACE.search(line):
+                report("space", "Style.space() outside Commons/ and Ui/: a named step of Style.spacing, "
+                                "or Style.size() for the size of a thing")
+            for match in GAP_PROPERTY.finditer(line):
+                value = match.group(2).strip()
+                if BARE_NUMBER.fullmatch(value) and float(value) != 0:
+                    report("gap", "%s is a bare number: a step of Style.spacing" % match.group(1))
+                for size in SMALL_SIZE.finditer(value):
+                    if float(size.group(1)) <= LARGEST_STEP:
+                        report("gap", "%s is Style.size(%s): a step of Style.spacing"
+                               % (match.group(1), size.group(1)))
+            if FONT_SIZE.search(line):
+                report("font", "a font size as a number: a size of Style.font")
+            radius = RADIUS.search(line)
+            if radius and float(radius.group(1)) != 0:
+                report("radius", "a radius as a number: Style.radius.control or .surface")
+            if HEX.search(line):
+                report("hex", "a colour as a hex string: a role of Commons.Color")
+        if not in_tokens:
+            for match in ALPHA.finditer(line):
+                if float(match.group(1)) not in (0.0, 1.0):
+                    report("alpha", "Util.alpha() with the number %s: a name of Style.opacity"
+                           % match.group(1))
+    return found
+
+
+def allowed(problem):
+    path, _, rule, _, line = problem
+    return any(path == a_path and rule == a_rule and a_text in line
+               for a_path, a_rule, a_text, _ in ALLOWED)
+
+
+def main():
+    counting = "--count" in sys.argv[1:]
+    found = []
+    for path in tracked(".qml"):
+        with open(os.path.join(ROOT, path), encoding="utf-8") as handle:
+            found += problems_in(path, handle.read())
+    used = set()
+    kept = []
+    for problem in found:
+        if allowed(problem):
+            used.add((problem[0], problem[2], next(a[2] for a in ALLOWED if a[0] == problem[0] and a[1] == problem[2] and a[2] in problem[4])))
+        else:
+            kept.append(problem)
+    stale = [entry for entry in ALLOWED if entry[:3] not in used]
+
+    if counting:
+        totals = {}
+        for problem in kept:
+            totals[problem[2]] = totals.get(problem[2], 0) + 1
+        for rule in ("space", "gap", "font", "radius", "hex", "alpha"):
+            print("%-7s %d" % (rule, totals.get(rule, 0)))
+        print("allowed %d" % len(used))
+        return 0
+
+    for path, number, rule, what, line in kept:
+        print("%s:%d: [%s] %s\n    %s" % (path, number, rule, what, line[:160]))
+    for path, rule, text, _ in stale:
+        print("%s: [%s] ALLOWED names a line that is gone: %s" % (path, rule, text))
+    if kept or stale:
+        print("\nstyle-check: %d problem(s). docs/architecture.md, \"Shell design foundations\"."
+              % (len(kept) + len(stale)), file=sys.stderr)
+        return 1
+    print("style-check: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

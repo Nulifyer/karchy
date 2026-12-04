@@ -61,6 +61,8 @@ jobs:
         run: tools/icon-check
       - name: Busy is shown the one way (D-181)
         run: tools/busy-check
+      - name: The shell's look comes from its tokens (D-305)
+        run: tools/style-check
 
   nvidia-generation:
     runs-on: ubuntu-latest
