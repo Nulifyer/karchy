@@ -128,6 +128,7 @@ tools/keyring-check          # the same lock change against the real oo7 of toda
 ```text
 tools/shell-render --payload '{"section":"power"}' settings wide:0x0 narrow:480x740   # Settings › Power on a made-up laptop, at the window's own size and as a tile
 RENDER_MACHINE=desktop tools/shell-render --payload '{"section":"power"}' settings desktop:0x0   # the same page on a desktop
+RENDER_UPOWER=charging:45:50 tools/shell-render --payload '{"section":"power"}' settings wide:1100x900   # with a stand-in UPower (its own bus, fake-upower.py): the battery's charge at the top; discharging:62:135, full:100 and holding:80 for the other states
 tools/shell-render --payload '{"section":"about"}' settings wide:1100x700 narrow:400x900   # Settings › About on a made-up Framework Laptop 13 (the stand-in karchy-about; RENDER_MACHINE=desktop has no Battery row). The mark is a box on a host without the karchy Symbols font
 tools/shell-render vms closed:480x700 open:480x700:Return chosen:480x700:Down\ Return   # the narrow pane: closed, opened with Enter, the next VM chosen
 tools/shell-render --repo <export of main> --out out/before quick-install wide:0x0   # another checkout's window, to compare (magick compare -metric AE)
@@ -285,6 +286,7 @@ Framework 13 AMD (commands and pass criteria for most lines: `.agents/research/p
 - A USB4 dock: Ethernet and USB behind it work (bolt).
 - Suspend with a VM running.
 - Charge limit set in the BIOS or with `sudo framework_tool --charge-limit 80`: `sudo framework_tool --charge-limit` reports 80 and charging stops there. The battery panel shows no limit and `/sys/class/power_supply/BAT1/charge_control_end_threshold` does not exist; both are expected (the kernel's charge-control driver does not load on Framework, `03-framework-readiness.md` row 15).
+- The charge at the top of Settings › Power (D-286): unplugged it reads the same percentage and time left as the bar's power panel, and both move together as the battery drains (no faster than UPower's own updates, about every 30 s to 2 min); plug in: "Charging, … until full" within a few seconds; full or held at the limit: "Fully charged" or "Plugged in, not charging".
 - The disk-password splash appears at the panel's own resolution, sharp, with the box in the middle; a wrong password says so; the desktop follows without text in between. With `plymouth.enable=0` the text prompt is readable, and no kernel or boot message prints over it (quiet boot).
 - A 2880x1920 panel (13.5-inch, or any screen Plymouth takes for high-resolution; D-173): the disk-password splash and the shutdown splash are sharp and use the large pictures (the mark 192 pixels high), the same as a boot with `plymouth.force-scale=1` added in the Limine editor; with `plymouth.force-scale=2` they are doubled and blurred. `grep DeviceScale /etc/plymouth/plymouthd.conf` shows `DeviceScale=1`.
 - Settings › Storage (D-104): the NVMe drive shows health, wear and temperature; the figures at the top of each volume move within seconds while a large file is copied, and `systemctl list-timers` shows no storage timer (D-123); an expansion-card or USB drive mounts, unmounts and ejects from the page.

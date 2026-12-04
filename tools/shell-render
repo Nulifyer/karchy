@@ -80,6 +80,14 @@
 #                        made in the page are kept for the run.
 #   karchy-about         Settings › About's list for a made-up Framework
 #                        Laptop 13 (no Battery row with RENDER_MACHINE=desktop)
+#   UPower, karchy-battery-status
+#                        with RENDER_UPOWER=<state>:<percent>[:<minutes>]
+#                        (state charging, discharging, full or holding, at a
+#                        charge limit) a battery, on a bus of the window's own
+#                        that stands in for the system bus (fake-upower.py):
+#                        the charge at the top of Settings › Power. The rest
+#                        of the system bus (NetworkManager, BlueZ, logind)
+#                        is then not there
 #   hyprctl              answers nothing: there is no compositor
 # Everything else a page reads is this host's own: Settings › Network, Users,
 # Storage and Sound show the real network, accounts and disks. Keep those
@@ -91,7 +99,8 @@
 #   - the bar, panels and overlays (layer-shell surfaces), and a window as
 #     the running shell holds it, with its services: serviceFor() is null
 #     here, so Settings › Power reads the profile from the command only
-#   - "On battery" as the source in use: that comes from this host's UPower
+#   - "On battery" as the source in use: that comes from this host's UPower,
+#     or with RENDER_UPOWER from the stand-in
 #   - the GPU renderer: this is Qt's software renderer, so no blur or shader
 #     effects, and text may differ from the screen by a pixel
 #   - pointer hover states unless a `move=` step puts the pointer there, and
@@ -148,10 +157,12 @@ mkdir -p "$out" || exit 2
 out=$(realpath "$out")
 
 work=$(mktemp -d)
-job=""
+job="" bus=""
 cleanup() {
   # Whatever the window started and left running (a stand-in that waits).
   [[ -n $job ]] && kill -- "-$job" 2>/dev/null
+  # shellcheck disable=SC2086 # the bus and the stand-in UPower
+  [[ -n $bus ]] && kill $bus 2>/dev/null
   chmod -R u+rwx "$work" 2>/dev/null
   rm -rf "$work"
 }
@@ -166,6 +177,20 @@ path=$repo/bin:$PATH
 (( real )) || path=$here/bin:$path
 for dir in "${extra[@]}"; do path=$dir:$path; done
 
+# A stand-in UPower on a bus of this window's own (RENDER_UPOWER).
+buses=()
+if [[ -n ${RENDER_UPOWER:-} ]]; then
+  command -v dbus-daemon >/dev/null || { echo "shell-render: RENDER_UPOWER needs dbus-daemon" >&2; exit 2; }
+  socket=$work/system_bus_socket
+  dbus-daemon --session --nofork --nopidfile --address="unix:path=$socket" &
+  bus=$!
+  for _ in $(seq 50); do [[ -S $socket ]] && break; sleep 0.1; done
+  python3 "$here/fake-upower.py" "unix:path=$socket" "$RENDER_UPOWER" &
+  bus="$bus $!"
+  sleep 0.5
+  buses=(DBUS_SYSTEM_BUS_ADDRESS="unix:path=$socket" RENDER_UPOWER="$RENDER_UPOWER")
+fi
+
 shots=$(printf '%s\n' "$@")
 homes=()
 [[ -n $home ]] && homes=(HOME="$home")
@@ -173,7 +198,7 @@ xdg_config=$work/xdg-config
 [[ -n $home ]] && xdg_config=$home/.config
 set -m
 env PATH="$path" KARCHY_PATH="$repo" KARCHY_THEME_DIR="$repo/themes/$theme" \
-  XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$xdg_config" "${homes[@]}" \
+  XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$xdg_config" "${homes[@]}" "${buses[@]}" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   RENDER_PLUGIN="file://$repo/shell/$plugin" RENDER_PAYLOAD="$payload" RENDER_SHOTS="$shots" \
   RENDER_OUT="$out" RENDER_WAIT="$wait" RENDER_STATE="$work/state" RENDER_MACHINE="${RENDER_MACHINE:-laptop}" \

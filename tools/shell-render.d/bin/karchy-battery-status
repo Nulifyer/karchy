@@ -1,0 +1,20 @@
+#!/bin/bash
+# shell-render's battery (RENDER_UPOWER=<state>:<percent>[:<minutes>], the
+# stand-in UPower's), as karchy-battery-status --shell reads it; without one,
+# the real command.
+[[ -n ${RENDER_UPOWER:-} ]] || exec "$KARCHY_PATH/bin/karchy-battery-status" "$@"
+IFS=: read -r state percent minutes <<<"$RENDER_UPOWER"
+percent=${percent%.*} minutes=${minutes:-135}
+case $state in
+  discharging) shown=discharging ;;
+  charging) shown=charging ;;
+  holding) shown=holding ;;
+  *) shown=fully-charged ;;
+esac
+time=""
+if [[ $state == charging || $state == discharging ]]; then
+  if (( minutes >= 60 )); then time="$(( minutes / 60 ))h $(( minutes % 60 ))m"; else time="${minutes}m"; fi
+fi
+printf 'percentage\t%s%%\nstate\t%s\nrate\t9.6W\nsize\t55Wh\ntime\t%s\ncycles\t214\n' "$percent" "$shown" "$time"
+[[ $state == holding ]] && printf 'threshold\t%s%%\n' "$percent"
+exit 0

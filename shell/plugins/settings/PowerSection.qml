@@ -6,10 +6,12 @@ import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
+import "../panels/power" as PowerPanel
 
-// Settings › Power: the power mode, the screen and sleep times, the lid and
-// the power button, on battery and plugged in; and the battery levels,
-// through karchy-settings-power.
+// Settings › Power: on a laptop the battery's charge and time first, then
+// the power mode, the screen and sleep times, the lid and the power button,
+// on battery and plugged in; and the battery levels, through
+// karchy-settings-power.
 //
 // The words and the grouping are the ones people know from Windows Settings ›
 // System › Power & battery (D-177, D-248): "Power", "Screen & sleep" with
@@ -508,6 +510,63 @@ ColumnLayout {
     title: "Power"
     explanation: "Power mode is the same setting as in the bar's battery panel. " + (root.battery && root.keyboard ? "Screen and keyboard brightness are" : "Screen brightness is") + " set once, when you plug in or unplug; the brightness keys work as usual afterwards. Hibernation counts from when the computer goes to sleep. What you set by hand in shell.json wins over the brightness, the times and the battery warnings here. Lid, hibernation and critical battery are system settings, changed without a password at this computer."
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
+  }
+
+  // The battery now, as Windows' Power & battery opens with it (D-286): the
+  // charge, then what it is doing and for how long, read as the bar's power
+  // panel reads it.
+  PowerPanel.BatteryReading {
+    id: batteryNow
+    followChanges: root.battery
+  }
+
+  ColumnLayout {
+    id: batterySummary
+    visible: root.battery && batteryNow.present
+    Layout.fillWidth: true
+    spacing: Style.spacing.sm
+    readonly property string percent: Commons.I18n.formatNumber(Math.round(batteryNow.fraction * 100)) + "%"
+
+    Accessible.role: Accessible.StaticText
+    Accessible.name: "Battery " + percent + (batteryNow.statusText !== "" ? ", " + batteryNow.statusText : "")
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: Style.spacing.md
+
+      Text {
+        textFormat: Text.PlainText
+        text: Icons.glyph(batteryNow.iconName())
+        color: Commons.Color.foreground
+        font.family: Icons.family
+        font.pixelSize: Style.font.display
+        Layout.alignment: Qt.AlignVCenter
+      }
+
+      Text {
+        textFormat: Text.PlainText
+        text: batterySummary.percent
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.display
+        font.bold: true
+        font.features: { "tnum": 1 }
+        Layout.alignment: Qt.AlignVCenter
+      }
+
+      Text {
+        Layout.fillWidth: true
+        Layout.alignment: Qt.AlignVCenter
+        textFormat: Text.PlainText
+        text: batteryNow.statusText
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        elide: Text.ElideRight
+      }
+    }
+
+    StorageMeter { value: batteryNow.fraction }
   }
 
   GroupError { group: "" }

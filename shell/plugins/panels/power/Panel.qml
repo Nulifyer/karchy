@@ -15,7 +15,6 @@ Panel {
   // manageIpc: false so this panel can own the single IpcHandler the target
   // permits — needed for the togglePercentage method below.
   manageIpc: false
-  property var batteryInfo: ({})
   property var systemInfo: ({})
   property var profiles: []
   property string activeProfile: ""
@@ -30,19 +29,11 @@ Panel {
   // icon, so the open-panel mark takes the painted width instead of the
   // icon-sized fraction of the slot the fallback assumes.
   readonly property real openPanelIndicatorWidth: showPercentage && !button.vertical ? button.glyphPaintedWidth : 0
-  readonly property bool batteryPresent: {
-    var device = UPower.displayDevice
-    return !!(device && device.isPresent)
-  }
-
-  function upowerStates() {
-    return {
-      Charging: UPowerDeviceState.Charging,
-      Discharging: UPowerDeviceState.Discharging,
-      FullyCharged: UPowerDeviceState.FullyCharged,
-      PendingCharge: UPowerDeviceState.PendingCharge
-    }
-  }
+  // What the battery is doing, read the same way as at the top of Settings ›
+  // Power (BatteryReading.qml).
+  BatteryReading { id: batteryReading }
+  readonly property var batteryInfo: batteryReading.info
+  readonly property bool batteryPresent: batteryReading.present
 
   function selectProfileByDelta(delta) {
     profileIndex = Model.selectProfileIndex(profileIndex, delta, profiles)
@@ -83,76 +74,36 @@ Panel {
   }
 
   function batteryIcon() {
-    var device = UPower.displayDevice
-    return Icons.glyph(Model.batteryIcon(device, root.discharging, upowerStates(), root.chargeRateFresh))
+    return Icons.glyph(batteryReading.iconName())
   }
 
   function profileIcon(name) {
     return Icons.glyph(Model.profileIcon(name))
   }
 
-  readonly property bool fullyCharged: {
-    var device = UPower.displayDevice
-    return device && device.isPresent && device.state === UPowerDeviceState.FullyCharged && !root.chargeThresholdActive
-  }
-  readonly property bool discharging: {
-    var device = UPower.displayDevice
-    return !!(device && device.isPresent && UPower.onBattery)
-  }
-  // False from the moment external power arrives until the battery has had
-  // time to report a charge rate measured with it. Some batteries refresh
-  // the rate only every half minute, and until then it reads 0 W.
-  property bool chargeRateFresh: true
-  onDischargingChanged: {
-    chargeRateFresh = discharging
-    if (discharging) chargeRateSettle.stop()
-    else chargeRateSettle.restart()
-  }
-  Timer {
-    id: chargeRateSettle
-    interval: 90000
-    onTriggered: root.chargeRateFresh = true
-  }
-  readonly property bool chargeThresholdActive: {
-    var device = UPower.displayDevice
-    return Model.chargeThresholdActive(device, root.discharging, upowerStates(), root.chargeRateFresh)
-  }
-  readonly property bool batteryFull: fullyCharged || (!root.discharging && batteryFraction >= 1)
-  readonly property bool batteryFlowIdle: batteryFull || chargeThresholdActive
-
+  readonly property bool fullyCharged: batteryReading.fullyCharged
+  readonly property bool discharging: batteryReading.discharging
+  readonly property bool chargeThresholdActive: batteryReading.chargeThresholdActive
+  readonly property bool batteryFull: batteryReading.full
+  readonly property bool batteryFlowIdle: batteryReading.flowIdle
   // 0..1 charge level, used by the visual progress bar.
-  readonly property real batteryFraction: {
-    var d = UPower.displayDevice
-    return Model.batteryFraction(d)
-  }
-
-  readonly property bool charging: {
-    var d = UPower.displayDevice
-    return d && d.isPresent && !UPower.onBattery && !root.batteryFlowIdle
-  }
+  readonly property real batteryFraction: batteryReading.fraction
+  readonly property bool charging: batteryReading.charging
 
   readonly property color batteryFillColor: {
     return root.panelText
   }
 
-  // The battery script's readings in the current language's digits; the
-  // time field already comes translated, so it is shown as it arrives.
   function reading(raw) {
-    return Model.localizeReading(raw, Commons.I18n.formatNumber)
+    return batteryReading.reading(raw)
   }
 
-  // "Charging, 1h 20m until full", "45m left", "Fully charged" (Model.statusLine).
-  // The script's time only while its reading flows the way the battery does
-  // now: the last one, from before the charger went in or out, is the other way.
-  readonly property string flowTime: (root.discharging ? root.batteryInfo.state === "discharging" : root.batteryInfo.state === "charging")
-    ? (root.batteryInfo.time || "") : ""
-  readonly property string heroStatusText: Model.statusLine(UPower.displayDevice, root.discharging, upowerStates(),
-    root.chargeRateFresh, root.flowTime, Commons.I18n.t)
+  readonly property string heroStatusText: batteryReading.statusText
 
   function refresh() {
     if (!batteryPresent) return
 
-    if (!batteryProc.running) batteryProc.running = true
+    batteryReading.refresh()
     if (!profilesProc.running) profilesProc.running = true
     if (!systemProc.running) systemProc.running = true
   }
@@ -162,8 +113,7 @@ Panel {
     // Keep last known good data if a refresh briefly returns nothing — happens
     // around AC plug/unplug events. Avoids the section collapsing mid-transition.
     if (Object.keys(next).length === 0) return
-    if (targetName === "battery") batteryInfo = next
-    else systemInfo = next
+    systemInfo = next
   }
 
   function updateProfiles(raw) {
@@ -226,12 +176,6 @@ Panel {
   visible: batteryPresent
   implicitWidth: batteryPresent ? button.implicitWidth : 0
   implicitHeight: batteryPresent ? button.implicitHeight : 0
-
-  Process {
-    id: batteryProc
-    command: ["karchy-battery-status", "--shell"]
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.updateKeyValue(text, "battery") }
-  }
 
   Process {
     id: profilesProc
