@@ -453,7 +453,9 @@ local function floats_there(monitor)
 end
 
 -- Where each window being dragged was, by address, from its start to its
--- drop.
+-- drop: from the corner of the monitor it started on, so a drop on another
+-- monitor puts it there whether or not Hyprland has moved the window to that
+-- monitor yet.
 local drag_from = {}
 
 local function drag_start(window)
@@ -464,8 +466,9 @@ local function drag_start(window)
 
   local box = before(window)
   local snapped_size = box ~= nil and (zone_of(window) ~= nil or zone_sized(window))
-  drag_from[window.address] = snapped_size and box
-    or { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y }
+  local from = snapped_size and box or { x = window.at.x, y = window.at.y, w = window.size.x, h = window.size.y }
+  local x, y = corner(window)
+  drag_from[window.address] = { x = from.x - x, y = from.y - y, w = from.w, h = from.h }
   if not box then
     return nil
   end
@@ -511,12 +514,12 @@ local function drag_drop(window, zone, monitor)
   local selector = "address:" .. window.address
   local from = drag_from[window.address]
   drag_from[window.address] = nil
+  -- The place from before goes along to the monitor it is dropped on, from
+  -- the monitor's corner.
+  if from then
+    from = { x = from.x + (monitor.x or 0), y = from.y + (monitor.y or 0), w = from.w, h = from.h }
+  end
   if window.monitor and window.monitor.name ~= monitor.name then
-    -- The place from before goes along, from the monitor's corner.
-    local x, y = corner(window)
-    if from then
-      from = { x = from.x - x + monitor.x, y = from.y - y + monitor.y, w = from.w, h = from.h }
-    end
     hl.dispatch(hl.dsp.window.move({ monitor = monitor.name, window = selector }))
     window = hl.get_window(selector)
     if not (window and snappable(window)) then

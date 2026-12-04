@@ -982,6 +982,24 @@ monitors[2].active_workspace = workspace
 monitor_workspace.RIGHT = workspace
 o.drag_snap("drop", "dragged", "r", "RIGHT")
 eq(dragged.monitor.name .. " " .. box(dragged), "RIGHT 2247,73 941x995", "dropped at the right edge of the other monitor: its right half")
+-- Dragged from one monitor and dropped on the other's edge, the place it had
+-- as the drag began comes back on the monitor it was dropped on, from that
+-- monitor's corner: whether Hyprland moved it there during the drag or the
+-- drop does.
+for _, moved_during_drag in ipairs({ true, false }) do
+  local crosser = app("crosser", { workspace = workspace })
+  o.drag_snap("start", "crosser")
+  if moved_during_drag then
+    crosser.monitor, crosser.at = monitors[2], { x = 1500, y = 300 }
+  end
+  o.drag_snap("drop", "crosser", "l", "RIGHT")
+  eq(crosser.monitor.name .. " " .. box(crosser), "RIGHT 1292,73 941x995", "dropped on the other monitor's left edge: its left half")
+  snap_right()
+  eq(crosser.monitor.name .. " " .. box(crosser), "RIGHT 1480,100 800x500",
+    "Super+Right gives back the place from before the drag on that monitor" .. (moved_during_drag and ", moved there mid-drag" or ""))
+  table.remove(stack, select(2, find("crosser")))
+  table.remove(history, 1)
+end
 local note = open("note", { floating = true, monitor = monitors[1], at = { x = 400, y = 300 }, size = { x = 300, y = 200 }, workspace = workspace })
 eq(o.drag_snap("preview", "note", "l", "LEFT"), nil, "a dialog is not snapped")
 eq(tostring(o.drag_snap("drop", "note", "l", "LEFT")) .. " " .. box(note), "nil 400,300 300x200", "and stays where it is dropped")
