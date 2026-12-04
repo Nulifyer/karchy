@@ -158,5 +158,27 @@ check "the command refuses Docker as well, before sudo" \
   "$(PATH=$tmp/bin:$PATH "$root/bin/karchy-quick-install" install docker 2>&1)" \
   "Docker can't be installed beside Podman (podman-docker). Remove that first. Nothing was changed."
 
+# ------------------------------------------------- the terminal's last word
+# A feature (or an AUR app) goes on in a floating terminal, which shows Done
+# or Failed and waits for a key: the command line it gets ends with the
+# outcome as its status, not an exit that would close the window first.
+cat >"$tmp/bin/karchy-launch-floating-terminal-with-presentation" <<'FAKE'
+#!/bin/bash
+printf '%s' "$1" >"$FAKE_DB/terminal"
+FAKE
+chmod +x "$tmp/bin/karchy-launch-floating-terminal-with-presentation"
+PATH=$tmp/bin:$PATH "$root/bin/karchy-quick-install" apply remove printing >/dev/null 2>&1
+for _ in {1..50}; do [[ -s $FAKE_DB/terminal ]] && break; sleep 0.1; done
+mkdir -p "$tmp/term"
+printf '#!/bin/bash\nexit 0\n' >"$tmp/term/karchy-shell"
+# As the wrapper runs it: in a group of its own shell, then the prompt.
+presented() {
+  printf '#!/bin/bash\nexit %s\n' "$1" >"$tmp/term/karchy-quick-install"
+  chmod +x "$tmp/term/karchy-shell" "$tmp/term/karchy-quick-install"
+  PATH=$tmp/term:$PATH bash -c "{ $(cat "$FAKE_DB/terminal")"$'\n'"}; echo \"prompt \$?\""
+}
+check "a failed feature's terminal reaches the Failed prompt" "$(presented 1)" "prompt 1"
+check "a finished one reaches Done" "$(presented 0)" "prompt 0"
+
 echo "app-packages-rule: $pass passed, $failures failed"
 ((failures == 0))

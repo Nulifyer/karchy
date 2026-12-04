@@ -859,8 +859,10 @@ apply() {
 
   if ((${#term[@]})); then
     # Ids are catalog ids ([a-z0-9.+-]), so the command line needs no quoting.
+    # Its status is a subshell's exit: the wrapper runs the line in its own
+    # shell, and an exit there would close the window before Done or Failed.
     setsid karchy-launch-floating-terminal-with-presentation \
-      "for id in ${term[*]}; do karchy-quick-install $verb \"\$id\" || failed=1; done; karchy-shell -q shell call karchy.quick-install finished terminal >/dev/null 2>&1; exit \${failed:-0}" \
+      "for id in ${term[*]}; do karchy-quick-install $verb \"\$id\" || failed=1; done; karchy-shell -q shell call karchy.quick-install finished terminal >/dev/null 2>&1; (exit \${failed:-0})" \
       >/dev/null 2>&1 </dev/null &
   fi
   echo "finished"
