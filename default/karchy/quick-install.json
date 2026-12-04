@@ -1412,7 +1412,7 @@
       "name": "WeChat",
       "category": "chat",
       "group": "messaging",
-      "description": "Official WeChat (微信) messenger from Tencent",
+      "description": "Official WeChat messenger from Tencent",
       "kind": "window",
       "icon": "wechat",
       "packages": [
@@ -13668,6 +13668,31 @@
         "Mononoki Nerd Font"
       ],
       "popularity": 0.31
+    },
+    {
+      "id": "font-noto-cjk",
+      "name": "Noto CJK",
+      "category": "fonts",
+      "description": "Chinese, Japanese and Korean text in every app and on web pages",
+      "kind": "system",
+      "icon": "preferences-desktop-font",
+      "packages": [
+        "noto-fonts-cjk"
+      ],
+      "source": "arch",
+      "keywords": [
+        "font",
+        "cjk",
+        "chinese",
+        "japanese",
+        "korean",
+        "kanji",
+        "hanzi",
+        "hangul",
+        "asian",
+        "noto"
+      ],
+      "popularity": 42.0
     },
     {
       "id": "font-roboto-mono",

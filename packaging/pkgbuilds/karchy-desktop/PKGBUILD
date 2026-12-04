@@ -21,8 +21,9 @@ depends=(
   'bluez'
   # Network, firewall and local names (D-15, D-28)
   'ufw' 'avahi' 'nss-mdns'
-  # Fonts and themes (D-22)
-  'ttf-jetbrains-mono-nerd' 'noto-fonts' 'noto-fonts-cjk' 'noto-fonts-emoji'
+  # Fonts and themes (D-22). Chinese, Japanese and Korean fonts (noto-fonts-cjk)
+  # are a Quick install entry, not installed by default (D-325)
+  'ttf-jetbrains-mono-nerd' 'noto-fonts' 'noto-fonts-emoji'
   # Papirus: app icons, with folders recolored to each theme's accent by
   # karchy-theme-set-gnome
   'gnome-themes-extra' 'adw-gtk-theme' 'papirus-icon-theme'
