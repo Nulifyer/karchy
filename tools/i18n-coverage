@@ -1,0 +1,412 @@
+#!/usr/bin/env python3
+"""How far each language's translation reaches, and what in it is wrong.
+
+Usage:
+  tools/i18n-coverage [--root DIR] [CODE...]           Each language: counts, then every problem
+  tools/i18n-coverage --summary [CODE...]              Only the counts
+  tools/i18n-coverage --json [CODE...]                 The same as JSON, for agents
+  tools/i18n-coverage --check [CODE...]                Exit 1 on a structural error
+  tools/i18n-coverage --todo CODE                      JSON of what CODE needs translated
+  tools/i18n-coverage --stamp CODE [UNIT...]           Record the English these units were translated from
+
+A unit is one string people read: `shell:<key>` and `cli:<key>` in
+shell.json and cli.json (a plural entry is one unit), `menu:<row>.<field>`
+in menu.json. For every language, default/i18n/<code>/translated-from.json
+records, per unit, a hash of the English text it was translated from: the
+first 12 hex digits of SHA-256 of the text (a plural entry hashed as its JSON
+with sorted keys), as Omarchy's translation-manifest.json does, so the two
+can be compared. That file is for maintainers: no package installs it.
+
+What it finds, per language:
+
+  missing      English has the unit and the language doesn't. Reads in English.
+  stale        English changed since the unit was translated (its record's
+               hash isn't the English text's). Reads the old translation.
+  unstamped    translated, with no record of the English it came from.
+  extra        the language has a unit English doesn't (English removed it).
+  placeholder  the %1..%9 a string carries aren't English's (a plural form
+               other than "other" may leave out what "other" has).
+  plural       a plural entry where English has a string or the other way
+               round, or forms that aren't the ones the language's plural
+               rule uses (default/i18n/plural.jq).
+  empty        an empty string.
+  invalid      a catalog that isn't a JSON object, a menu row that isn't an
+               object of fields, a missing catalog, no locales.json entry.
+
+--check fails only on extra, placeholder, plural, empty and invalid:
+missing and stale units read in English or in their old words, which is how
+a language that isn't complete works (docs/releasing.md checks them before
+a stable release).
+
+--stamp records the current English for each UNIT given (a unit id, or a
+key if one catalog has it); with none, for every unit whose translation
+differs from the one in git's HEAD, which is what a translator just did. A
+unit that is missing or has a structural error isn't stamped. Records of
+units English or the language no longer has are dropped.
+"""
+
+import argparse
+import hashlib
+import json
+import re
+import signal
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+CATALOGS = ("shell", "cli", "menu")
+ORDER = ("zero", "one", "two", "few", "many", "other")
+PLACEHOLDER = re.compile(r"%(\d)")
+MANIFEST = "translated-from.json"
+STRUCTURAL = ("extra", "placeholder", "plural", "empty", "invalid")
+KINDS = ("missing", "stale", "unstamped") + STRUCTURAL
+
+
+def source_hash(text):
+    if not isinstance(text, str):
+        text = json.dumps(text, ensure_ascii=False, sort_keys=True)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def read_json(path):
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def write_json(path, data):
+    Path(path).write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+
+def units_of(catalog, menu=False):
+    """{unit suffix: value} of one parsed catalog; values as they are."""
+    out = {}
+    for key, value in catalog.items():
+        if menu and isinstance(value, dict):
+            for field, text in value.items():
+                out[f"{key}.{field}"] = text
+        else:
+            out[key] = value
+    return out
+
+
+def english_units(root):
+    units = {}
+    for name in CATALOGS:
+        for suffix, value in units_of(read_json(root / "default/i18n/en" / f"{name}.json"), name == "menu").items():
+            units[f"{name}:{suffix}"] = value
+    return units
+
+
+_categories = {}
+
+
+def plural_categories(root, code):
+    """The CLDR categories a plural entry has in CODE, from plural.jq."""
+    if code not in _categories:
+        program = 'include "plural"; [range(0; 1001), 1000000 | plural_category($code; .)] + ["other"] | unique'
+        out = subprocess.run(["jq", "-c", "-n", "-L", str(root / "default/i18n"), "--arg", "code", code, program],
+                             capture_output=True, text=True, check=True).stdout
+        found = set(json.loads(out))
+        _categories[code] = [c for c in ORDER if c in found]
+    return _categories[code]
+
+
+def placeholders(text):
+    return sorted(set(PLACEHOLDER.findall(text)))
+
+
+def holes(values):
+    return "[" + ", ".join("%" + n for n in values) + "]"
+
+
+def unit_problems(root, code, unit, value, english):
+    """[(kind, message)] for one translated unit against its English."""
+    if isinstance(english, dict):
+        if not isinstance(value, dict):
+            return [("plural", "is a string; English's is a plural entry, "
+                               f"forms {', '.join(plural_categories(root, code))}")]
+        want = plural_categories(root, code)
+        problems = []
+        if set(value) != set(want):
+            problems.append(("plural", f"has forms {', '.join(c for c in ORDER if c in value) or 'none'}"
+                                       f"{' and ' + ', '.join(sorted(set(value) - set(ORDER))) if set(value) - set(ORDER) else ''}; "
+                                       f"{code} uses {', '.join(want)}"))
+        other = value.get("other")
+        source = placeholders(english.get("other", ""))
+        for form in ORDER:
+            if form not in value:
+                continue
+            text = value[form]
+            if not isinstance(text, str) or not text.strip():
+                problems.append(("empty", f"{form} is empty"))
+            elif form == "other" and placeholders(text) != source:
+                problems.append(("placeholder", f"other has {holes(placeholders(text))}, English has {holes(source)}"))
+            elif form != "other" and isinstance(other, str) and not set(placeholders(text)) <= set(placeholders(other)):
+                problems.append(("placeholder", f"{form} has {holes(placeholders(text))}, beyond other's {holes(placeholders(other))}"))
+        return problems
+    if isinstance(value, dict):
+        return [("plural", "is a plural entry; English's is a string")]
+    if not isinstance(value, str):
+        return [("invalid", "isn't a string")]
+    if not value.strip():
+        return [("empty", "is empty")]
+    if placeholders(value) != placeholders(english):
+        return [("placeholder", f"has {holes(placeholders(value))}, English has {holes(placeholders(english))}")]
+    return []
+
+
+def language_units(root, code):
+    """({unit: value}, [(kind, unit, message)]) of a language's catalogs."""
+    units, problems = {}, []
+    folder = root / "default/i18n" / code
+    for name in CATALOGS:
+        path = folder / f"{name}.json"
+        try:
+            catalog = read_json(path)
+        except FileNotFoundError:
+            problems.append(("invalid", f"{name}.json", "is missing (a language has all three catalogs, {} when empty)"))
+            continue
+        except ValueError as e:
+            problems.append(("invalid", f"{name}.json", f"isn't JSON: {e}"))
+            continue
+        if not isinstance(catalog, dict):
+            problems.append(("invalid", f"{name}.json", "isn't a JSON object"))
+            continue
+        if name == "menu":
+            for key, value in catalog.items():
+                if not isinstance(value, dict):
+                    problems.append(("invalid", f"menu:{key}", "isn't an object of label, title, description"))
+        for suffix, value in units_of(catalog, name == "menu").items():
+            units[f"{name}:{suffix}"] = value
+    return units, problems
+
+
+def read_manifest(root, code):
+    path = root / "default/i18n" / code / MANIFEST
+    try:
+        data = read_json(path)
+    except FileNotFoundError:
+        return {}, []
+    except ValueError as e:
+        return {}, [("invalid", MANIFEST, f"isn't JSON: {e}")]
+    if not isinstance(data, dict) or not all(isinstance(v, str) for v in data.values()):
+        return {}, [("invalid", MANIFEST, "isn't an object of unit: hash")]
+    return data, []
+
+
+def languages(root):
+    i18n = root / "default/i18n"
+    registry = read_json(i18n / "locales.json")
+    codes = set(registry) | {p.name for p in i18n.iterdir() if p.is_dir() and (p / "shell.json").exists()}
+    codes.discard("en")
+    return registry, sorted(codes)
+
+
+def report(root, code, registry, english):
+    folder = root / "default/i18n" / code
+    entry = registry.get(code, {})
+    result = {"code": code, "name": entry.get("englishName", code),
+              "total": {n: 0 for n in CATALOGS}, "translated": {n: 0 for n in CATALOGS}, "current": {n: 0 for n in CATALOGS}}
+    found = {kind: [] for kind in KINDS}
+    for unit in english:
+        result["total"][unit.split(":", 1)[0]] += 1
+    if not folder.is_dir():
+        # An entry without its folder is a language with nothing translated.
+        found["missing"] = [{"unit": unit} for unit in english]
+        result.update(found)
+        return result
+    if code not in registry:
+        found["invalid"].append({"unit": "locales.json", "message": f"has no entry for {code}"})
+    units, problems = language_units(root, code)
+    manifest, manifest_problems = read_manifest(root, code)
+    for kind, unit, message in problems + manifest_problems:
+        found[kind].append({"unit": unit, "message": message})
+    for unit, source in english.items():
+        if unit not in units:
+            found["missing"].append({"unit": unit})
+            continue
+        catalog = unit.split(":", 1)[0]
+        result["translated"][catalog] += 1
+        broken = unit_problems(root, code, unit, units[unit], source)
+        for kind, message in broken:
+            found[kind].append({"unit": unit, "message": message})
+        recorded = manifest.get(unit)
+        if recorded is None:
+            found["unstamped"].append({"unit": unit})
+        elif recorded != source_hash(source):
+            found["stale"].append({"unit": unit})
+        elif not broken:
+            result["current"][catalog] += 1
+    for unit in units:
+        if unit not in english:
+            found["extra"].append({"unit": unit, "message": "isn't in English's catalog"})
+    result.update(found)
+    return result
+
+
+def describe(r, summary):
+    total, done, current = (sum(r[k].values()) for k in ("total", "translated", "current"))
+    counts = "  ".join(f"{n} {r['translated'][n]}/{r['total'][n]}" for n in CATALOGS)
+    errors = sum(len(r[k]) for k in STRUCTURAL)
+    lines = [f"{r['code']} ({r['name']}): {done}/{total} translated, {current} current  ({counts}); "
+             f"{len(r['missing'])} missing, {len(r['stale'])} stale, {len(r['unstamped'])} unstamped, {errors} error(s)"]
+    if not summary:
+        for kind in KINDS:
+            for item in r[kind]:
+                message = item.get("message")
+                lines.append(f"  {kind:<11} {item['unit']}" + (f": {message}" if message else ""))
+    return lines
+
+
+def resolve_units(english, units, names):
+    """Unit ids from what was asked: a unit id, or a key one catalog has."""
+    out, unknown = [], []
+    for name in names:
+        if name in english or name in units:
+            out.append(name)
+            continue
+        matches = [u for u in english if u.split(":", 1)[1] == name]
+        if len(matches) == 1:
+            out.append(matches[0])
+        else:
+            unknown.append(name)
+    return out, unknown
+
+
+def committed_units(root, code):
+    """The language's units as git's HEAD has them, {} where it has none."""
+    units = {}
+    for name in CATALOGS:
+        rel = f"default/i18n/{code}/{name}.json"
+        shown = subprocess.run(["git", "-C", str(root), "show", f"HEAD:{rel}"], capture_output=True, text=True)
+        if shown.returncode != 0:
+            continue
+        try:
+            catalog = json.loads(shown.stdout)
+        except ValueError:
+            continue
+        if isinstance(catalog, dict):
+            for suffix, value in units_of(catalog, name == "menu").items():
+                units[f"{name}:{suffix}"] = value
+    return units
+
+
+def stamp(root, code, names):
+    english = english_units(root)
+    units, problems = language_units(root, code)
+    if problems:
+        for kind, unit, message in problems:
+            print(f"{code}: {kind} {unit}: {message}", file=sys.stderr)
+        return 1
+    manifest, manifest_problems = read_manifest(root, code)
+    if manifest_problems:
+        print(f"{code}: {MANIFEST}: {manifest_problems[0][2]}", file=sys.stderr)
+        return 1
+    if names:
+        chosen, unknown = resolve_units(english, units, names)
+        if unknown:
+            print(f"{code}: no such unit: {', '.join(unknown)} (a unit is shell:<key>, cli:<key> or menu:<row>.<field>)",
+                  file=sys.stderr)
+            return 1
+    else:
+        before = committed_units(root, code)
+        chosen = [u for u in english if u in units and units[u] != before.get(u)]
+    refused, stamped = [], 0
+    for unit in chosen:
+        if unit not in english:
+            refused.append(f"{unit}: English doesn't have it")
+        elif unit not in units:
+            refused.append(f"{unit}: not translated")
+        else:
+            broken = unit_problems(root, code, unit, units[unit], english[unit])
+            if broken:
+                refused.append(f"{unit}: {broken[0][0]}: {broken[0][1]}")
+            else:
+                manifest[unit] = source_hash(english[unit])
+                stamped += 1
+    manifest = {u: h for u, h in sorted(manifest.items()) if u in english and u in units}
+    write_json(root / "default/i18n" / code / MANIFEST, manifest)
+    for line in refused:
+        print(f"{code}: not stamped: {line}", file=sys.stderr)
+    print(f"{code}: stamped {stamped} unit(s); {len(manifest)} recorded")
+    return 1 if refused else 0
+
+
+def todo(root, code, registry):
+    english = english_units(root)
+    r = report(root, code, registry, english)
+    units, _ = language_units(root, code)
+    out = {}
+    wanted = {}
+    for kind in ("missing", "stale", "unstamped") + STRUCTURAL:
+        for item in r[kind]:
+            if item["unit"] in english:
+                wanted.setdefault(item["unit"], []).append(kind if "message" not in item else f"{kind}: {item['message']}")
+    for unit in english:
+        if unit not in wanted:
+            continue
+        entry = {"why": wanted[unit], "english": english[unit]}
+        if unit in units:
+            entry["translation"] = units[unit]
+        if isinstance(english[unit], dict):
+            entry["forms"] = plural_categories(root, code)
+        out[unit] = entry
+    print(json.dumps(out, ensure_ascii=False, indent=2))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--root", default=str(ROOT))
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--json", action="store_true")
+    mode.add_argument("--summary", action="store_true")
+    mode.add_argument("--check", action="store_true")
+    mode.add_argument("--todo", metavar="CODE")
+    mode.add_argument("--stamp", metavar="CODE")
+    ap.add_argument("names", nargs="*", metavar="CODE|UNIT")
+    args = ap.parse_args()
+    root = Path(args.root).resolve()
+
+    try:
+        registry, codes = languages(root)
+        english = english_units(root)
+    except (OSError, ValueError) as e:
+        print(f"i18n-coverage: can't read English or locales.json: {e}", file=sys.stderr)
+        return 1
+    if args.stamp or args.todo:
+        code = args.stamp or args.todo
+        if code not in codes or not (root / "default/i18n" / code).is_dir():
+            print(f"i18n-coverage: no language {code} (default/i18n/{code}/)", file=sys.stderr)
+            return 1
+        return stamp(root, code, args.names) if args.stamp else todo(root, code, registry)
+
+    unknown = [c for c in args.names if c not in codes]
+    if unknown:
+        print(f"i18n-coverage: no language {', '.join(unknown)}; there are: {', '.join(codes) or 'none'}", file=sys.stderr)
+        return 1
+    results = [report(root, code, registry, english) for code in (args.names or codes)]
+    if args.json:
+        print(json.dumps({r["code"]: r for r in results}, ensure_ascii=False, indent=2))
+        return 0
+    errors = 0
+    for r in results:
+        errors += sum(len(r[k]) for k in STRUCTURAL)
+        if args.check:
+            lines = [f"{r['code']}: {kind} {item['unit']}: {item['message']}" for kind in STRUCTURAL for item in r[kind]]
+        else:
+            lines = describe(r, args.summary)
+        for line in lines:
+            print(line)
+    if args.check:
+        if errors:
+            print(f"i18n-coverage: {errors} structural error(s)")
+            return 1
+        print(f"i18n-coverage: ok ({len(results)} language(s); missing and stale units read in English)")
+    return 0
+
+
+if __name__ == "__main__":
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    sys.exit(main())

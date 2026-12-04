@@ -73,6 +73,10 @@ jobs:
         run: tools/i18n-check
       - name: The check itself, on made-up trees
         run: tests/i18n-check.sh
+      - name: Each language's catalogs are well formed (placeholders, plural forms, no key English lacks); missing and stale units read in English
+        run: tools/i18n-coverage --check
+      - name: The coverage tool itself, on made-up catalogs
+        run: tests/i18n-coverage.sh
       - name: A language is a package of its own, and removing it puts everyone back in English (D-343)
         run: tests/languages.sh
 
