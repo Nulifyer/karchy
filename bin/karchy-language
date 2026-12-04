@@ -47,6 +47,12 @@ if (( EUID != 0 )); then
   locale_gen=${KARCHY_LOCALE_GEN:-$locale_gen}
 fi
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 known_language() {
   jq -e --arg code "$1" 'has($code)' "$locales_json" >/dev/null 2>&1
 }
@@ -270,7 +276,7 @@ refresh_windows() {
 
 pacman_free() {
   [[ ! -e /var/lib/pacman/db.lck ]] || {
-    echo "Another install or update is running. Wait for it to finish, then try again." >&2
+    say pkg.busy >&2
     exit 1
   }
 }
@@ -282,40 +288,40 @@ add_language() {
     exit 1
   fi
   if [[ $code == en ]] || ! known_language "$code"; then
-    if [[ $code == en ]]; then echo "English is part of karchy." >&2; else echo "Unknown language code: $code" >&2; fi
-    echo "Run 'karchy-language available' to see the languages that can be added." >&2
+    if [[ $code == en ]]; then say language.englishBuiltIn >&2; else say language.unknown "$code" >&2; fi
+    say language.seeAvailable >&2
     exit 1
   fi
   name=$(english_name_for "$code")
   package=$(package_for "$code")
   if installed_language "$code"; then
-    echo "$name is installed."
+    say language.isInstalled "$name"
   else
     # Read whole before it is searched: grep -q leaves at the first match,
     # and under pipefail a list cut short would read as "not there".
     local available
     available=$(available_codes)
     if ! grep -qxF -- "$code" <<<"$available"; then
-      echo "$name can't be added: the package repositories have no $package package." >&2
+      say language.noPackage "$name" "$package" >&2
       exit 1
     fi
     pacman_free
-    echo "Adding $name ($package)."
+    say language.adding "$name" "$package"
     # A password prompt cancelled or failed is the person's cancel.
     sudo -v || exit 130
     if ! sudo pacman --color auto -S --needed --noconfirm -- "$package"; then
       command -v karchy-pkg-install-failed >/dev/null && karchy-pkg-install-failed
-      echo "$name wasn't added." >&2
+      say language.notAdded "$name" >&2
       exit 1
     fi
     refresh_windows
   fi
   if [[ -n $switch ]]; then
     set_language "$code"
-    echo "$name is your display language now. Apps opened from now on use it."
+    say language.switched "$name"
   else
     karchy-notification-send -g language "$(karchy-i18n language.added "$(name_for "$code")")" "$(karchy-i18n language.chooseIn)" || true
-    echo "Choose it in Settings › Language & region, or run: karchy language $code"
+    say language.chooseOrRun "$code"
   fi
 }
 
@@ -326,24 +332,24 @@ remove_language() {
     exit 1
   fi
   if [[ $code == en ]]; then
-    echo "English is part of karchy and can't be removed." >&2
+    say language.englishStays >&2
     exit 1
   fi
   if ! installed_language "$code"; then
-    if known_language "$code"; then echo "$(english_name_for "$code") isn't installed." >&2; else echo "Unknown language code: $code" >&2; fi
+    if known_language "$code"; then say language.notInstalled "$(english_name_for "$code")" >&2; else say language.unknown "$code" >&2; fi
     exit 1
   fi
   name=$(english_name_for "$code")
   package=$(package_for "$code")
   if [[ $(current_language) == "$code" ]]; then
-    echo "$name is your display language. Switch to another language first, then remove it." >&2
+    say language.inUse "$name" >&2
     exit 1
   fi
   pacman_free
-  echo "Removing $name ($package)."
+  say language.removing "$name" "$package"
   sudo -v || exit 130
   if ! sudo pacman --color auto -Rns --noconfirm -- "$package"; then
-    echo "$name wasn't removed." >&2
+    say language.notRemoved "$name" >&2
     exit 1
   fi
   refresh_windows
@@ -369,7 +375,7 @@ generate_locale() {
   local locale=$2
   locale_generated "$locale" && return
   pkexec /usr/lib/karchy/locale-generate "$locale" "$locale" || {
-    echo "The $locale locale couldn't be compiled, so the language stays as it was." >&2
+    say language.localeFailed "$locale" >&2
     return 1
   }
 }
@@ -409,11 +415,11 @@ set_language() {
   if ! installed_language "$code"; then
     echo "Usage: karchy-language [<code>|list|available|suggested|add <code> [--switch]|remove <code>|locale [<code>]]" >&2
     if known_language "$code"; then
-      echo "$(english_name_for "$code") isn't installed: add it first with 'karchy language add $code'." >&2
+      say language.addFirst "$(english_name_for "$code")" "$code" >&2
     else
-      echo "Unknown language code: $code" >&2
+      say language.unknown "$code" >&2
     fi
-    echo "Run 'karchy-language list' to see the installed languages." >&2
+    say language.seeList >&2
     exit 1
   fi
 
@@ -466,7 +472,7 @@ seed)
   # user already chose is kept: the preset is a default, never an override.
   code=${2:-}
   if ! installed_language "$code"; then
-    echo "Language not installed: $code" >&2
+    say language.notInstalledCode "$code" >&2
     exit 1
   fi
   [[ -s $language_file ]] && exit 0
@@ -477,7 +483,7 @@ seed)
 locale)
   code=${2:-$(current_language)}
   if ! known_language "$code"; then
-    echo "Unknown language code: $code" >&2
+    say language.unknown "$code" >&2
     exit 1
   fi
   locale_for "$code"
@@ -485,7 +491,7 @@ locale)
 names)
   code=${2:-$(current_language)}
   if ! known_language "$code"; then
-    echo "Unknown language code: $code" >&2
+    say language.unknown "$code" >&2
     exit 1
   fi
   names_for "$code"

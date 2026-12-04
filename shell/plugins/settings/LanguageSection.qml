@@ -109,7 +109,9 @@ ColumnLayout {
   readonly property var languageOptions: {
     var inUse = Commons.I18n.language
     var english = function(language) { return language.description || language.label }
-    var list = (root.languages.length > 0 ? root.languages : [{ value: "en", label: "English", description: "" }]).slice()
+    // Before the list is read, English by its own name, as locales.json has it.
+    var english0 = { value: "en", label: (Commons.I18n.registry.en && Commons.I18n.registry.en.name) || "en", description: "" }
+    var list = (root.languages.length > 0 ? root.languages : [english0]).slice()
     list.sort(function(a, b) {
       if ((a.value === inUse) !== (b.value === inUse)) return a.value === inUse ? -1 : 1
       return english(a).localeCompare(english(b), "en")
