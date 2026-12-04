@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Controls
-import Quickshell
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -11,8 +10,9 @@ import "PanelModel.js" as Model
 // behaves as Android's shade does, in karchy's panel style: ongoing ones
 // first, then the rest, then a Silent section (PanelModel.js); several from
 // one app fold into a group showing the newest; a notification keeps its
-// buttons; ⋯ sets what its app's notifications do. Do not disturb is switched
-// here.
+// buttons. What an app's notifications do is chosen in Settings ›
+// Notifications, which a notification's gear (or a right click) opens at its
+// app. Do not disturb is switched here.
 //
 // Panel.qml holds this in its popup; it is its own component so that
 // tools/shell-render can draw it without a bar (NotificationGallery.qml).
@@ -26,7 +26,7 @@ import "PanelModel.js" as Model
 // controls; Enter uses the one the cursor is on (on the notification itself
 // it opens it, or unfolds its text when there is nothing to open); x or
 // Delete dismisses; d switches Do not disturb; Tab goes to the next panel;
-// Escape closes the menu, then the history, then the panel.
+// Escape closes the history, then the panel.
 PanelKeyCatcher {
   id: root
 
@@ -50,12 +50,9 @@ PanelKeyCatcher {
 
   // "list" (what waits) or "history" (what was dismissed or answered).
   property string view: "list"
-  // Group ids opened, entry ids showing all their text, and the entry whose
-  // app menu is open (and whether it is asking about turning the app off).
+  // Group ids opened, and entry ids showing all their text.
   property var openedGroups: ({})
   property var unfolded: ({})
-  property string menuId: ""
-  property bool confirmingOff: false
   // The entries that were new when the panel opened: they keep their mark
   // while it is open, though opening has already marked them seen.
   property var newIds: ({})
@@ -158,11 +155,6 @@ PanelKeyCatcher {
     openedGroups = next
   }
 
-  function closeMenu() {
-    menuId = ""
-    confirmingOff = false
-  }
-
   // The cursor goes to the row that takes this one's place.
   function leaveRow(id) {
     if (cursorId !== id) return
@@ -173,7 +165,6 @@ PanelKeyCatcher {
   function dismiss(id) {
     var row = rowById(id)
     if (!row || row.kind !== "entry" || view !== "list" || !service) return
-    if (menuId === id) closeMenu()
     leaveRow(id)
     service.dismissEntry(row.entry.key, row.entry.closed_ts)
   }
@@ -191,38 +182,21 @@ PanelKeyCatcher {
       } else setUnfolded(id, !unfolded[id])
     } else if (control === "unfold") setUnfolded(id, !unfolded[id])
     else if (control === "dismiss") dismiss(id)
-    else if (control === "menu") {
-      var opening = menuId !== id
-      closeMenu()
-      if (opening) menuId = id
-    } else if (control.indexOf("deed:") === 0) {
+    else if (control.indexOf("deed:") === 0) {
       var deed = service.entryDeeds(entry, senderRevision)[Number(control.slice(5))]
       if (!root.ongoing[id]) leaveRow(id)
       // An action that opens or does something elsewhere closes the panel, as
       // a click on the notification does; copying a code leaves it open.
       if (deed && deed.kind !== "code") close()
       service.runEntryDeed(entry, deed)
-    } else if (control === "mode:off") {
-      confirmingOff = true
-      if (cursorId === id) cursorControl = "off:cancel"
-    } else if (control.indexOf("mode:") === 0) {
-      service.setAppMode(row.app, row.label, control.slice(5))
-      closeMenu()
-    } else if (control === "off:cancel") {
-      confirmingOff = false
-      if (cursorId === id) cursorControl = "menu"
-    } else if (control === "off:confirm") {
-      closeMenu()
-      leaveRow(id)
-      service.setAppMode(row.app, row.label, "off")
     } else if (control === "settings") {
+      // Settings › Notifications at this app, where its choice is made.
       close()
-      Quickshell.execDetached(["karchy-settings", "notifications", row.app])
+      service.showAppSettings(row.app)
     }
   }
 
   function showHistory(on) {
-    closeMenu()
     view = on ? "history" : "list"
     cursorId = on ? "back" : "history"
   }
@@ -255,8 +229,7 @@ PanelKeyCatcher {
   }
 
   function closeOneLayer() {
-    if (menuId !== "") closeMenu()
-    else if (view === "history") showHistory(false)
+    if (view === "history") showHistory(false)
     else close()
   }
 
@@ -272,7 +245,6 @@ PanelKeyCatcher {
     cursorId = ""
     openedGroups = ({})
     unfolded = ({})
-    closeMenu()
     var current = service ? service.currentHistory() : []
     var fresh = {}
     for (var i = 0; i < current.length; i++) {
@@ -484,9 +456,6 @@ PanelKeyCatcher {
                 opens: !readOnly && root.opened && !!root.service && root.service.entryOpens(entry, root.senderRevision)
                 isNew: !readOnly && root.newIds[entryId] === true
                 unfolded: root.unfolded[entryId] === true
-                menuOpen: root.menuId === entryId
-                confirmingOff: menuOpen && root.confirmingOff
-                mode: root.service ? root.service.appRules[slot.modelData.app] || "allow" : "allow"
                 ageText: root.ageText(entry)
                 hasCursor: slot.hasCursor
                 // The pointer on a row hovers the row; only the keyboard

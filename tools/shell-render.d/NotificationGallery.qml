@@ -11,7 +11,7 @@ import "../../shell/plugins/notifications/Delivery.js" as Delivery
 // cards (Toast.qml) in a window, since their real places are layer-shell
 // surfaces. A made-up service stands in for Service.qml: it keeps the
 // entries, answers what the panel asks and prints what the panel tells it
-// ("RENDER open", "RENDER deed", "RENDER settings").
+// ("RENDER open", "RENDER deed", "RENDER settings <app>").
 //
 //   tools/shell-render --payload '{"scene":"mixed"}' \
 //     ../tools/shell-render.d/NotificationGallery.qml panel:0x0 \
@@ -150,7 +150,7 @@ Item {
       }, { waiting: false, seen: true })
     }
     function clearHistory() { historyEntries = historyEntries.filter(function(entry) { return entry.waiting }) }
-    function setAppMode(groupKey, name, mode) { console.log("RENDER mode", groupKey, mode) }
+    function showAppSettings(groupKey) { console.log("RENDER settings", groupKey) }
   }
 
   // Panel.qml's part: what the panel asks of the bar widget that holds it.

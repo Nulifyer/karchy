@@ -1378,8 +1378,10 @@ Item {
     }, { waiting: false, seen: true }))
   }
 
-  function setAppMode(groupKey, name, mode) {
-    Quickshell.execDetached(["karchy-settings-notifications", "set", String(groupKey), String(mode), String(name || "")])
+  // Settings › Notifications at one app or site, where its choice is made:
+  // the panel's way there from one of its notifications.
+  function showAppSettings(groupKey) {
+    Quickshell.execDetached(["karchy-settings", "notifications", String(groupKey)])
   }
 
   function noteSender(row) {

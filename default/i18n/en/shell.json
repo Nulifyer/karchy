@@ -431,7 +431,7 @@
   "network.wifiOff": "Wi-Fi is off",
   "network.wifiOffHardwareSwitch": "With the hardware switch",
   "network.wrongPassword": "Wrong password",
-  "notifications.appMenu": "Notifications from %1",
+  "notifications.appSettings": "Notification settings for %1",
   "notifications.back": "Notifications",
   "notifications.clearAll": "Clear all",
   "notifications.clearHistory": "Clear history",
@@ -446,14 +446,6 @@
   "notifications.historyEmpty": "No history",
   "notifications.historyMeta": "Last 24 hours",
   "notifications.minutesAgo": "%1m",
-  "notifications.modeAllow": "Allow",
-  "notifications.modeAllowHint": "Popup, and waits in the panel",
-  "notifications.modeOff": "Off",
-  "notifications.modeOffHint": "Dropped",
-  "notifications.modePriority": "Priority",
-  "notifications.modePriorityHint": "Popup, also during Do not disturb",
-  "notifications.modeSilent": "Silent",
-  "notifications.modeSilentHint": "No popup; waits in the panel's Silent section",
   "notifications.moreFrom": {
     "one": "%1 more from %2",
     "other": "%1 more from %2"
@@ -475,13 +467,10 @@
   "notifications.section.alerting": "Notifications",
   "notifications.section.ongoing": "Ongoing",
   "notifications.section.silent": "Silent",
-  "notifications.settings": "Settings…",
   "notifications.showAll": "Show all",
   "notifications.showLess": "Show less",
   "notifications.system": "System",
   "notifications.title": "Notifications",
-  "notifications.turnOff": "Turn off",
-  "notifications.turnOffAsk": "Turn off notifications from %1? Turn them back on in Settings › Notifications.",
   "notifications.waitingShort": {
     "one": "%1 waiting",
     "other": "%1 waiting"

@@ -224,4 +224,9 @@ assert.strictEqual(age(2 * 3600), "time")
 assert.strictEqual(age(11 * 3600), "yesterday")
 assert.strictEqual(age(40 * 3600), "day")
 assert.strictEqual(M.age(0, now, midnight).kind, "")
+// What an app's notifications do (Priority, Allow, Silent, Off) is chosen in Settings ›
+// Notifications, which a notification's gear opens at its app: the panel sets no mode itself.
+const panelText = ["PanelView.qml", "NotificationRow.qml"].map((f) => fs.readFileSync(root + "/shell/plugins/notifications/" + f, "utf8")).join("\n")
+assert.ok(!/setAppMode|karchy-settings-notifications|mode:/.test(panelText), "the panel sets no app's mode")
+assert.ok(/service\.showAppSettings\(row\.app\)/.test(panelText), "the panel opens Settings at the app")
 console.log("notifications panel model ok")

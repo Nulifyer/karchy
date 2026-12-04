@@ -7,7 +7,8 @@ import "Markup.js" as Markup
 
 // One notification in the notifications panel: who sent it and when, the
 // summary, the body (two lines until unfolded), its buttons when it has any,
-// and behind the ⋯ button what its app's notifications do.
+// and a gear that opens its app in Settings › Notifications, where what the
+// app's notifications do is chosen.
 //
 // The row paints, the panel decides (as VmRow does): `hasCursor` and
 // `actionCursor` (the control the keyboard is on, from `controls`) come from
@@ -23,9 +24,6 @@ CursorSurface {
   property bool opens: false
   property bool isNew: false
   property bool unfolded: false
-  property bool menuOpen: false
-  property bool confirmingOff: false
-  property string mode: "allow"
   property string ageText: ""
   property bool readOnly: false
   property string actionCursor: ""
@@ -50,11 +48,9 @@ CursorSurface {
   readonly property var controls: {
     var list = ["main"]
     if (unfolds) list.push("unfold")
-    if (hasMenu) list.push("menu")
+    if (hasMenu) list.push("settings")
     if (!readOnly) list.push("dismiss")
     for (var i = 0; i < deeds.length; i++) list.push("deed:" + i)
-    if (menuOpen && !confirmingOff) list.push("mode:priority", "mode:allow", "mode:silent", "mode:off", "settings")
-    if (confirmingOff) list.push("off:cancel", "off:confirm")
     return list
   }
 
@@ -73,7 +69,7 @@ CursorSurface {
     onEntered: row.pointerEntered()
     onPositionChanged: InputMode.pointerMoved()
     onClicked: function(mouse) {
-      if (mouse.button === Qt.RightButton) { if (row.hasMenu) row.triggered("menu") }
+      if (mouse.button === Qt.RightButton) { if (row.hasMenu) row.triggered("settings") }
       else row.triggered("main")
     }
   }
@@ -154,13 +150,13 @@ CursorSurface {
         PanelActionButton {
           visible: row.hasMenu
           anchors.verticalCenter: parent.verticalCenter
-          iconText: Icons.glyph("ui.more")
-          tooltipText: I18n.t("notifications.appMenu").arg(row.appName)
-          foreground: row.menuOpen ? Commons.Color.accent : row.foreground
+          iconText: Icons.glyph("settings")
+          tooltipText: I18n.t("notifications.appSettings").arg(row.appName)
+          foreground: row.foreground
           fontFamily: row.fontFamily
-          hasCursor: row.actionCursor === "menu"
-          onHovered: function(h) { if (h) row.controlHovered("menu") }
-          onClicked: row.triggered("menu")
+          hasCursor: row.actionCursor === "settings"
+          onHovered: function(h) { if (h) row.controlHovered("settings") }
+          onClicked: row.triggered("settings")
         }
 
         PanelActionButton {
@@ -225,96 +221,6 @@ CursorSurface {
           hasCursor: row.actionCursor === "deed:" + index
           onHovered: function(h) { if (h) row.controlHovered("deed:" + index) }
           onClicked: row.triggered("deed:" + index)
-        }
-      }
-    }
-
-    // What this app's notifications do: the same three choices as Settings.
-    Text {
-      visible: row.menuOpen && !row.confirmingOff
-      width: parent.width - Style.spacing.sm
-      topPadding: Style.spacing.lg
-      textFormat: Text.PlainText
-      text: I18n.t("notifications.appMenu").arg(row.label)
-      color: row.dim
-      font.family: row.fontFamily
-      font.pixelSize: Style.font.bodySmall
-      elide: Text.ElideRight
-    }
-
-    Flow {
-      visible: row.menuOpen && !row.confirmingOff
-      width: parent.width - Style.spacing.sm
-      topPadding: Style.spacing.sm
-      spacing: Style.spacing.md
-
-      ButtonGroup {
-        id: modes
-        readonly property var names: ["priority", "allow", "silent", "off"]
-        focusable: false
-        options: [
-          { value: "priority", label: I18n.t("notifications.modePriority"), tooltip: I18n.t("notifications.modePriorityHint") },
-          { value: "allow", label: I18n.t("notifications.modeAllow"), tooltip: I18n.t("notifications.modeAllowHint") },
-          { value: "silent", label: I18n.t("notifications.modeSilent"), tooltip: I18n.t("notifications.modeSilentHint") },
-          { value: "off", label: I18n.t("notifications.modeOff"), tooltip: I18n.t("notifications.modeOffHint") }
-        ]
-        value: row.mode
-        cursorIndex: row.actionCursor.indexOf("mode:") === 0 ? names.indexOf(row.actionCursor.slice(5)) : -1
-        foreground: row.foreground
-        fontFamily: row.fontFamily
-        onChanged: function(value) { row.triggered("mode:" + value) }
-        onHovered: function(index, h) { if (h) row.controlHovered("mode:" + names[index]) }
-      }
-
-      Button {
-        text: I18n.t("notifications.settings")
-        foreground: row.foreground
-        fontFamily: row.fontFamily
-        hasCursor: row.actionCursor === "settings"
-        onHovered: function(h) { if (h) row.controlHovered("settings") }
-        onClicked: row.triggered("settings")
-      }
-    }
-
-    // Turning an app off drops what it sends, so it is asked first.
-    Column {
-      visible: row.confirmingOff
-      width: parent.width - Style.spacing.sm
-      topPadding: Style.spacing.lg
-      spacing: Style.spacing.md
-
-      Text {
-        width: parent.width
-        textFormat: Text.PlainText
-        text: I18n.t("notifications.turnOffAsk").arg(row.appName)
-        color: row.foreground
-        font.family: row.fontFamily
-        font.pixelSize: Style.font.body
-        wrapMode: Text.Wrap
-      }
-
-      Row {
-        spacing: Style.spacing.md
-
-        Button {
-          text: I18n.t("common.cancel")
-          bordered: true
-          foreground: row.foreground
-          fontFamily: row.fontFamily
-          hasCursor: row.actionCursor === "off:cancel"
-          onHovered: function(h) { if (h) row.controlHovered("off:cancel") }
-          onClicked: row.triggered("off:cancel")
-        }
-
-        Button {
-          text: I18n.t("notifications.turnOff")
-          variant: "destructive"
-          bordered: true
-          foreground: row.foreground
-          fontFamily: row.fontFamily
-          hasCursor: row.actionCursor === "off:confirm"
-          onHovered: function(h) { if (h) row.controlHovered("off:confirm") }
-          onClicked: row.triggered("off:confirm")
         }
       }
     }
