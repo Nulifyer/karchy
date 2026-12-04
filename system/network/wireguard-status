@@ -19,8 +19,9 @@ set -euo pipefail
 export PATH=/usr/bin
 
 (( EUID == 0 )) || { echo "This command must run as root." >&2; exit 1; }
+(( $# <= 1 )) || { echo "Usage: wireguard-status [interface]" >&2; exit 2; }
 only=${1:-}
-[[ -z $only || $only =~ ^[A-Za-z0-9_=+.-]{1,15}$ ]] || { echo "Not an interface name: $only" >&2; exit 2; }
+[[ -z $only || $only =~ ^[A-Za-z0-9_=+][A-Za-z0-9_=+.-]{0,14}$ ]] || { echo "Not an interface name: $only" >&2; exit 2; }
 
 now=$(date +%s)
 # `wg show all dump`: an interface's line has 5 fields (name, private key,
