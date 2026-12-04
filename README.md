@@ -26,7 +26,7 @@ system is updated, never reinstalled.
 ## What's in it
 
 - **The desktop.** A bar, a menu that searches apps and settings with
-  `Super` + `Space`, a notifications panel, and 24 themes that recolor
+  `Super` + `Space`, a notifications panel, and 26 themes that recolor
   everything at once.
 - **Settings.** One window for network, displays, input, keybindings,
   appearance, power, storage, users and more. Your own config files still win.

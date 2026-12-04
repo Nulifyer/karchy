@@ -10,7 +10,7 @@ karchy's code started as a selection of Omarchy v4.5.0, renamed to karchy (D-47)
 karchy/
 ├── bin/                      karchy-* commands and the karchy router
 ├── shell/                    the Quickshell shell, without the dropped plugins
-├── themes/                   Omarchy's 23 themes + nulifyer
+├── themes/                   Omarchy's 23 themes, nulifyer and two high-contrast themes
 ├── default/                  defaults the code reads: hypr modules, themed templates,
 │                             karchy/karchy-menu.jsonc (the menu), karchy/icons.json
 │                             (the icon map), user systemd units
@@ -68,7 +68,7 @@ There is no sync. `vendor/upstream.tsv` lists, for each karchy file taken from O
 
 ## Themes
 
-Omarchy's 23 themes (about 80 MB, mostly wallpapers) are committed under `themes/`, alongside karchy's `nulifyer` (D-42). They ship as `karchy-themes`, which changes rarely, so desktop updates don't download them again.
+Omarchy's 23 themes (about 80 MB, mostly wallpapers) are committed under `themes/`, alongside karchy's `nulifyer` (D-42) and its two high-contrast themes (`high-contrast`, `high-contrast-light`, D-341). They ship as `karchy-themes`, which changes rarely, so desktop updates don't download them again.
 
 ## Shell processes (D-211)
 
