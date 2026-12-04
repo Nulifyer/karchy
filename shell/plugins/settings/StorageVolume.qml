@@ -102,7 +102,7 @@ ColumnLayout {
     Text {
       textFormat: Text.PlainText
       text: root.live && root.live.free !== null
-        ? Model.bytes(root.live.free) + " free" : Model.bytes(root.volume.size)
+        ? Commons.I18n.t("storage.free").arg(Model.bytes(root.live.free)) : Model.bytes(root.volume.size)
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body
