@@ -8,7 +8,7 @@ const fs = require("fs")
 const src = fs.readFileSync(root + "/shell/plugins/notifications/Delivery.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const D = new Function("Security", src + "\nreturn { verdict: verdict, waits: waits, silent: silent, isSystem: isSystem, recorded: recorded, autoQuiet: autoQuiet, autoQuietHolds: autoQuietHolds, isGame: isGame, corner: corner, deckMargins: deckMargins }")({})
 const storeSrc = fs.readFileSync(root + "/shell/plugins/notifications/Store.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const St = new Function("Security", "Markup", storeSrc + "\nreturn { parseOptions: parseOptions }")({}, {})
+const St = new Function("Security", "Markup", storeSrc + "\nreturn { parseOptions: parseOptions, parseRules: parseRules }")({}, {})
 
 // ---- what pops up (Delivery.verdict) and what waits in the panel (Delivery.waits)
 const LOW = 0, NORMAL = 1, CRITICAL = 2
@@ -30,6 +30,39 @@ assert.strictEqual(D.verdict(n("Signal", NORMAL, { code: "123456" }), true, "sil
 assert.strictEqual(D.verdict(n("karchy-action", NORMAL), true, undefined), "")
 assert.strictEqual(D.verdict(n("notify-send", CRITICAL), true, undefined), "")
 assert.strictEqual(D.verdict(n("notify-send", NORMAL), true, undefined), "silenced")
+// The whole table: each sender × the app's mode × Do not disturb × urgency.
+// Six results per line: Do not disturb off (low, normal, critical), then on.
+// "." is a popup. Priority (Windows' priority notifications) is Allow that
+// also gets through Do not disturb; an app's own critical still doesn't.
+const VERDICTS = [
+  ["Signal", undefined, "low . . | silenced silenced silenced"],
+  ["Signal", "allow", "low . . | silenced silenced silenced"],
+  ["Signal", "priority", "low . . | low . ."],
+  ["Signal", "silent", "muted muted . | silenced silenced silenced"],
+  ["Signal", "off", "blocked blocked blocked | blocked blocked blocked"],
+  ["code", undefined, ". . . | . . ."],
+  ["code", "silent", ". . . | . . ."],
+  ["code", "priority", ". . . | . . ."],
+  ["code", "off", "blocked blocked blocked | blocked blocked blocked"],
+  ["karchy-action", undefined, ". . . | . . ."],
+  ["notify-send", undefined, ". . . | silenced silenced ."],
+]
+for (const [sender, mode, expected] of VERDICTS) {
+  const got = []
+  for (const dnd of [false, true]) {
+    for (const urgency of [LOW, NORMAL, CRITICAL]) {
+      const row = sender === "code" ? n("Signal", urgency, { code: "123456" }) : n(sender, urgency)
+      got.push(D.verdict(row, dnd, mode) || ".")
+    }
+    if (!dnd) got.push("|")
+  }
+  assert.strictEqual(got.join(" "), expected, sender + " " + mode)
+}
+// The rules file: Allow unless it says otherwise.
+assert.deepStrictEqual(St.parseRules(""), {})
+assert.deepStrictEqual(St.parseRules("not json"), {})
+assert.deepStrictEqual(St.parseRules('{"apps":{"app:signal":{"mode":"silent"},"app:discord":{"mode":"priority"},"app:mail":{"mode":"allow"},"app:x":{"mode":"loud"},"Bad Key":{"mode":"off"}}}'),
+  { "app:signal": "silent", "app:discord": "priority" })
 // Unanswered ones wait; answered, transient and karchy's low-urgency feedback don't.
 for (const reason of ["expired", "silenced", "muted", "low"]) assert.strictEqual(D.waits(n("Signal", NORMAL), reason), true)
 for (const reason of ["dismissed", "activated", "closed", ""]) assert.strictEqual(D.waits(n("Signal", NORMAL), reason), false)

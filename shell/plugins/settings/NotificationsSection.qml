@@ -111,7 +111,7 @@ ColumnLayout {
 
   PageHeader {
     title: "Notifications"
-    explanation: "Allow: a popup, then the notification waits in the panel until you answer it. Silent: no popup; it waits in the panel's Silent section. Off: the app's notifications are dropped. An app is listed once it has sent a notification."
+    explanation: "Priority: as Allow, and also during Do not disturb. Allow: a popup, then the notification waits in the panel until you answer it. Silent: no popup; it waits in the panel's Silent section. Off: the app's notifications are dropped. An app is listed once it has sent a notification."
   }
 
   InlineMessage {
@@ -129,7 +129,7 @@ ColumnLayout {
     // What the choice costs, said only while it applies.
     note: root.autoReason === "game" ? "On while you play a game."
       : root.autoReason === "fullscreen" ? "On while an app is full screen."
-      : root.doNotDisturb ? "Notifications wait in the panel. Sign-in codes and system alerts still show." : ""
+      : root.doNotDisturb ? "Notifications wait in the panel. Sign-in codes, system alerts and Priority apps still show." : ""
     onToggled: if (root.service) root.service.setDoNotDisturb(!root.doNotDisturb)
   }
 
@@ -238,6 +238,7 @@ ColumnLayout {
             id: choice
             Accessible.name: appRow.modelData.name
             options: [
+              { value: "priority", label: "Priority" },
               { value: "allow", label: "Allow" },
               { value: "silent", label: "Silent" },
               { value: "off", label: "Off" }

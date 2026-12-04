@@ -440,7 +440,7 @@
   "notifications.critical": "Critical",
   "notifications.dismiss": "Dismiss",
   "notifications.doNotDisturb": "Do not disturb",
-  "notifications.doNotDisturbOn": "Only sign-in codes and system alerts pop up.",
+  "notifications.doNotDisturbOn": "Only sign-in codes, system alerts and Priority apps pop up.",
   "notifications.empty": "No notifications",
   "notifications.history": "History",
   "notifications.historyEmpty": "No history",
@@ -450,6 +450,8 @@
   "notifications.modeAllowHint": "Popup, and waits in the panel",
   "notifications.modeOff": "Off",
   "notifications.modeOffHint": "Dropped",
+  "notifications.modePriority": "Priority",
+  "notifications.modePriorityHint": "Popup, also during Do not disturb",
   "notifications.modeSilent": "Silent",
   "notifications.modeSilentHint": "No popup; waits in the panel's Silent section",
   "notifications.moreFrom": {

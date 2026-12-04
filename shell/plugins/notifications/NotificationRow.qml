@@ -53,7 +53,7 @@ CursorSurface {
     if (hasMenu) list.push("menu")
     if (!readOnly) list.push("dismiss")
     for (var i = 0; i < deeds.length; i++) list.push("deed:" + i)
-    if (menuOpen && !confirmingOff) list.push("mode:allow", "mode:silent", "mode:off", "settings")
+    if (menuOpen && !confirmingOff) list.push("mode:priority", "mode:allow", "mode:silent", "mode:off", "settings")
     if (confirmingOff) list.push("off:cancel", "off:confirm")
     return list
   }
@@ -250,9 +250,10 @@ CursorSurface {
 
       ButtonGroup {
         id: modes
-        readonly property var names: ["allow", "silent", "off"]
+        readonly property var names: ["priority", "allow", "silent", "off"]
         focusable: false
         options: [
+          { value: "priority", label: I18n.t("notifications.modePriority"), tooltip: I18n.t("notifications.modePriorityHint") },
           { value: "allow", label: I18n.t("notifications.modeAllow"), tooltip: I18n.t("notifications.modeAllowHint") },
           { value: "silent", label: I18n.t("notifications.modeSilent"), tooltip: I18n.t("notifications.modeSilentHint") },
           { value: "off", label: I18n.t("notifications.modeOff"), tooltip: I18n.t("notifications.modeOffHint") }

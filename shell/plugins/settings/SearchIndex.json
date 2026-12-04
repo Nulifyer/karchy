@@ -91,7 +91,7 @@
   {"page": "notifications", "label": "When using a full-screen app", "under": "Turn on do not disturb automatically", "words": ["fullscreen", "full screen", "presentation", "video"]},
   {"page": "notifications", "label": "Popups", "words": ["banners", "toasts"]},
   {"page": "notifications", "label": "Position", "under": "Popups", "id": "popup-position", "words": ["notification position", "notification corner", "corner", "bottom right", "top left", "where notifications appear"]},
-  {"page": "notifications", "label": "Apps", "id": "apps", "words": ["app notifications", "notifications from apps"]},
+  {"page": "notifications", "label": "Apps", "id": "apps", "words": ["app notifications", "notifications from apps", "priority notifications", "priority apps"]},
 
   {"page": "apps", "label": "Web browser", "words": ["default browser", "browser"]},
   {"page": "apps", "label": "File manager", "words": ["default file manager", "explorer"]},

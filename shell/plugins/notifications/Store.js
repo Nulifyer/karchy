@@ -344,11 +344,14 @@ function serialiseQuiet(state) {
 }
 
 // ~/.config/karchy/notifications.json, which karchy-settings-notifications
-// writes: { "apps": { "<group key>": { "mode": "silent" | "off", "name": … } } }.
-// Returns group key -> mode; anything else in the file is Allow.
+// writes: { "apps": { "<group key>": { "mode": "priority" | "allow" | "silent"
+// | "off", "name": … } } }. Returns group key -> mode for every app that is not
+// on Allow; an app the file doesn't list is on Allow.
 var GROUP_KEY = /^(app|web):[a-z0-9.-]{1,200}$/
+var MODES = ["priority", "allow", "silent", "off"]
 function parseRules(text) {
-  var raw = String(text || ""), out = {}
+  var out = {}
+  var raw = String(text || "")
   if (!raw.trim() || raw.length > 262144) return out
   var read
   try { read = JSON.parse(raw) } catch (e) { return out }
@@ -356,7 +359,8 @@ function parseRules(text) {
   if (!apps || typeof apps !== "object" || Array.isArray(apps)) return out
   for (var key in apps) {
     var mode = apps[key] && apps[key].mode
-    if (GROUP_KEY.test(key) && (mode === "silent" || mode === "off")) out[key] = mode
+    if (!GROUP_KEY.test(key) || MODES.indexOf(mode) < 0) continue
+    if (mode !== "allow") out[key] = mode
   }
   return out
 }

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # karchy:summary=Read and set notification settings (Settings › Notifications)
-# karchy:args=status | set <app> <allow|silent|off> [name] | dnd <on|off> | automatic <game|fullscreen> <on|off> | position <corner>
+# karchy:args=status | set <app> <priority|allow|silent|off> [name] | dnd <on|off> | automatic <game|fullscreen> <on|off> | position <corner>
 # karchy:hidden=true
 """Notification settings for karchy Settings and the notifications panel (D-112).
 
 What each app's notifications do is kept in ~/.config/karchy/notifications.json,
 which the notification service reads and watches:
 
-  { "apps": { "app:signal": { "mode": "silent", "name": "Signal" } } }
+  { "apps": { "app:signal": { "mode": "priority", "name": "Signal" } } }
 
 Two settings sit beside the apps, each written only while it differs from
 karchy's default: when Do not disturb turns on by itself (D-295),
@@ -15,14 +15,16 @@ karchy's default: when Do not disturb turns on by itself (D-295),
 Windows; and the corner notifications pop up in (D-296), "position",
 top-right by default.
 
-Only Silent and Off are written; an app that isn't listed is on Allow. An app
+Only Priority, Silent and Off are written; an app that isn't listed is on
+Allow. An app
 is named by the key the service groups it under: "app:<name>" for an app,
 "web:<host>" for a site notifying through a browser. The service lists who
 has sent a notification in ~/.local/state/karchy/notifications/senders.json.
 
   status                    JSON: Do not disturb, and every app that has sent
                             a notification or has a setting, with its mode
-  set <app> <mode> [name]   allow (popup and panel), silent (panel only, no
+  set <app> <mode> [name]   priority (as allow, and through Do not disturb),
+                            allow (popup and panel), silent (panel only, no
                             popup) or off (dropped); name is what to call it
   dnd <on|off>              Do not disturb
   automatic <game|fullscreen> <on|off>
@@ -43,7 +45,7 @@ HOME = Path.home()
 CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config") / "karchy/notifications.json"
 STATE = Path(os.environ.get("XDG_STATE_HOME") or HOME / ".local/state") / "karchy/notifications"
 KEY = re.compile(r"^(app|web):[a-z0-9.-]{1,200}$")
-MODES = ("allow", "silent", "off")
+MODES = ("priority", "allow", "silent", "off")
 AUTOMATIC = ("game", "fullscreen")
 POSITIONS = ("top-right", "top-left", "bottom-right", "bottom-left")
 
@@ -57,12 +59,12 @@ def read_json(path):
 
 
 def rules():
-    """{key: {mode, name}} for the apps set to Silent or Off."""
+    """{key: {mode, name}} for the choices written in the file."""
     apps = read_json(CONFIG).get("apps")
     out = {}
     if isinstance(apps, dict):
         for key, rule in apps.items():
-            if KEY.match(key) and isinstance(rule, dict) and rule.get("mode") in ("silent", "off"):
+            if KEY.match(key) and isinstance(rule, dict) and rule.get("mode") in MODES:
                 out[key] = {"mode": rule["mode"], "name": str(rule.get("name") or "")[:128]}
     return out
 

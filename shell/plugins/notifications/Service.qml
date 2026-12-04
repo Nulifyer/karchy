@@ -1355,10 +1355,11 @@ Item {
 
   // ------------------------------------------------------------- per app
   //
-  // Allow, Silent or Off for an app or a site, by its group key. The file is
+  // Priority, Allow, Silent or Off for an app or a site, by its group key
+  // (an app on Allow is not listed). The file is
   // karchy-settings-notifications' (D-56): this reads it and asks that
   // command to change it. `senders` is who has sent anything, for Settings.
-  property var appRules: ({})
+  property var appRules: Store.parseRules("")
   property var senders: ({})
   property bool sendersLoaded: false
   // senders.json was written: what karchy-settings-notifications reads,
@@ -1663,7 +1664,7 @@ Item {
       service.options = Store.parseOptions(text())
     }
     onLoadFailed: {
-      service.appRules = ({})
+      service.appRules = Store.parseRules("")
       service.options = Store.parseOptions("")
     }
   }

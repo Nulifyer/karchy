@@ -59,7 +59,7 @@ function isSystem(row) {
 }
 
 // Why a notification gets no popup, or "" when it gets one. `mode` is the
-// sender's setting: "silent", "off", or anything else for Allow.
+// sender's setting: "priority", "silent", "off", or anything else for Allow.
 //   blocked   its app is turned off: it is dropped
 //   silenced  Do not disturb is on
 //   muted     its app is set to Silent
@@ -67,12 +67,14 @@ function isSystem(row) {
 // A verification code always shows: it was asked for a moment ago and expires
 // in minutes. Critical gets past an app's Silent setting and its own low
 // urgency, but not past Do not disturb: chat apps send critical to force
-// visibility (bypassesQuiet has the ones that do pass).
+// visibility (bypassesQuiet has the ones that do pass). An app the person set
+// to Priority (Windows' priority notifications) gets past Do not disturb and is
+// otherwise Allow.
 function verdict(row, doNotDisturb, mode) {
   if (mode === "off") return "blocked"
   if (String((row && row.code) || "")) return ""
   if (bypassesQuiet(row)) return ""
-  if (doNotDisturb) return "silenced"
+  if (doNotDisturb && mode !== "priority") return "silenced"
   if (Number(row && row.urgency) === CRITICAL) return ""
   if (mode === "silent") return "muted"
   // Karchy's own low-urgency toasts are feedback for something just done.
