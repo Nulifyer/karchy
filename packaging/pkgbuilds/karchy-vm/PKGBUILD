@@ -4,7 +4,7 @@
 # nothing needs enabling. The display follows the viewer's window size (D-174):
 # Hyprland keeps its mode when the virtual connector's preferred one changes,
 # so a watcher started with the session applies the new size. Each folder the
-# host shares over 9p is mounted at boot where the host asked (D-334).
+# host shares over 9p is mounted at boot where the host asked (D-335).
 
 pkgname=karchy-vm
 pkgver=0

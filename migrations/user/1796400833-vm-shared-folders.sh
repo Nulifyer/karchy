@@ -1,4 +1,4 @@
-# A VM shares any number of host folders (D-334), each a line in its vm.conf:
+# A VM shares any number of host folders (D-335), each a line in its vm.conf:
 #   folder=<name>|<rw|ro>|<mount point in the guest, or empty>|<host folder>
 # The one shared folder of before (share=, share_readonly=) becomes the folder
 # "share", the 9p tag it had, so a guest that mounts it by that tag still

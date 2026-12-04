@@ -67,7 +67,7 @@
 # from packaging/iso/build) instead of the fetched Arch ISO.
 #
 # The checkout (or $KARCHY_VM_SHARE) is the VM's shared folder "share",
-# read-only. An installed karchy guest mounts it at /mnt/karchy itself (D-334);
+# read-only. An installed karchy guest mounts it at /mnt/karchy itself (D-335);
 # in the live ISO:
 #   mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy
 # Guests use QEMU's user network, where 10.0.2.2 is the host's loopback, so

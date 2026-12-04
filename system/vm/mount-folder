@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy as a VM guest (D-334): mount a folder the host shares over 9p.
+# karchy as a VM guest (D-335): mount a folder the host shares over 9p.
 # karchy-vm-folder@<virtio device>.service runs this as root when the 9p
 # driver takes the device (70-karchy-vm-folders.rules), at boot or when one
 # is added. The device's mount tag is the folder's name. karchy vm on the host

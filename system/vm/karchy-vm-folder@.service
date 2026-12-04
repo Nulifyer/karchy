@@ -1,4 +1,4 @@
-# karchy as a VM guest (D-334): one folder the host shares over 9p, mounted
+# karchy as a VM guest (D-335): one folder the host shares over 9p, mounted
 # where the host asked (the karchy.vm.folders credential) or at /mnt/<name>.
 # Started by 70-karchy-vm-folders.rules for each 9p device.
 [Unit]

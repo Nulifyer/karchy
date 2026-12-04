@@ -1,4 +1,4 @@
-# karchy as a VM guest (D-334): mount each folder the host shares over 9p once
+# karchy as a VM guest (D-335): mount each folder the host shares over 9p once
 # its driver has the device: at boot ("add" when the driver is already
 # loaded, "bind" when it loads for it).
 ACTION=="add|bind", SUBSYSTEM=="virtio", DRIVER=="9pnet_virtio", RUN+="/usr/bin/systemctl --no-block start karchy-vm-folder@%k.service"
