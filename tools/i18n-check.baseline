@@ -301,89 +301,7 @@
 1	shell/plugins/settings/FontsSection.qml	The quick brown fox jumps over the lazy dog  0123456789
 1	shell/plugins/settings/FontsSection.qml	Try again
 1	shell/plugins/settings/FontsSection.qml	ghostty config
-1	shell/plugins/settings/NetworkAdvanced.qml	Advanced
-1	shell/plugins/settings/NetworkAdvanced.qml	Connectivity check
-1	shell/plugins/settings/NetworkAdvanced.qml	Couldn't change the Wi-Fi country.
-1	shell/plugins/settings/NetworkAdvanced.qml	Couldn't change the connectivity check.
-1	shell/plugins/settings/NetworkAdvanced.qml	Wi-Fi country
-1	shell/plugins/settings/NetworkAirplane.qml	Airplane mode
-1	shell/plugins/settings/NetworkAirplane.qml	Couldn't change airplane mode.
-1	shell/plugins/settings/NetworkDns.qml	Addresses
-1	shell/plugins/settings/NetworkDns.qml	Certificate name
-1	shell/plugins/settings/NetworkDns.qml	Couldn't change the DNS settings.
-1	shell/plugins/settings/NetworkDns.qml	DNS servers
-1	shell/plugins/settings/NetworkDns.qml	Encrypted DNS
-1	shell/plugins/settings/NetworkDns.qml	Encrypted only
-1	shell/plugins/settings/NetworkDns.qml	IP addresses, separated by spaces
-1	shell/plugins/settings/NetworkDns.qml	In use
-1	shell/plugins/settings/NetworkDns.qml	On trusted networks too
-1	shell/plugins/settings/NetworkDns.qml	Optional. Needed for encrypted DNS
-1	shell/plugins/settings/NetworkDns.qml	Save DNS servers
-1	shell/plugins/settings/NetworkDns.qml	Undo changes
-1	shell/plugins/settings/NetworkSaved.qml	Cancel
-1	shell/plugins/settings/NetworkSaved.qml	Exactly as the router has it
-1	shell/plugins/settings/NetworkSaved.qml	Join
-1	shell/plugins/settings/NetworkSaved.qml	Join a hidden network
-1	shell/plugins/settings/NetworkSaved.qml	Join hidden network…
-1	shell/plugins/settings/NetworkSaved.qml	Network name
-1	shell/plugins/settings/NetworkSaved.qml	No saved networks yet.
-1	shell/plugins/settings/NetworkSaved.qml	Password
-1	shell/plugins/settings/NetworkSaved.qml	Saved networks
-1	shell/plugins/settings/NetworkSaved.qml	Security
-1	shell/plugins/settings/NetworkSaved.qml	Type its name exactly.
-1	shell/plugins/settings/NetworkSection.qml	Network
-1	shell/plugins/settings/NetworkSharing.qml	Firewall
 1	shell/plugins/settings/NetworkSharing.qml	LocalSend
-1	shell/plugins/settings/NetworkSharing.qml	None
-1	shell/plugins/settings/NetworkSharing.qml	Not installed
-1	shell/plugins/settings/NetworkSharing.qml	Open ports
-1	shell/plugins/settings/NetworkSharing.qml	Sharing & firewall
-1	shell/plugins/settings/NetworkStatus.qml	All internet traffic
-1	shell/plugins/settings/NetworkStatus.qml	Band and speed
-1	shell/plugins/settings/NetworkStatus.qml	Carries
-4	shell/plugins/settings/NetworkStatus.qml	Copy
-1	shell/plugins/settings/NetworkStatus.qml	DNS servers
-1	shell/plugins/settings/NetworkStatus.qml	Encrypted DNS
-1	shell/plugins/settings/NetworkStatus.qml	Gateway
-1	shell/plugins/settings/NetworkStatus.qml	Hardware address
-1	shell/plugins/settings/NetworkStatus.qml	IPv4 address
-1	shell/plugins/settings/NetworkStatus.qml	IPv6 address
-1	shell/plugins/settings/NetworkStatus.qml	Link speed
-1	shell/plugins/settings/NetworkStatus.qml	Not connected
-1	shell/plugins/settings/NetworkStatus.qml	Only its own networks
-1	shell/plugins/settings/NetworkStatus.qml	Status
-1	shell/plugins/settings/NetworkStatus.qml	Yes, DNS over TLS
-1	shell/plugins/settings/NetworkVpn.qml	 instead
-1	shell/plugins/settings/NetworkVpn.qml	Can't be read in this session
-1	shell/plugins/settings/NetworkVpn.qml	Checking…
-1	shell/plugins/settings/NetworkVpn.qml	Copy
-1	shell/plugins/settings/NetworkVpn.qml	Couldn't change the VPN's settings.
-1	shell/plugins/settings/NetworkVpn.qml	Couldn't change the VPN.
-1	shell/plugins/settings/NetworkVpn.qml	Couldn't remove the VPN profile.
-1	shell/plugins/settings/NetworkVpn.qml	Couldn't set up the VPN: 
-1	shell/plugins/settings/NetworkVpn.qml	Couldn't switch the VPN.
-1	shell/plugins/settings/NetworkVpn.qml	DNS server
-4	shell/plugins/settings/NetworkVpn.qml	Health
-1	shell/plugins/settings/NetworkVpn.qml	Import WireGuard file…
-1	shell/plugins/settings/NetworkVpn.qml	Local devices on trusted networks
-1	shell/plugins/settings/NetworkVpn.qml	Mode
-1	shell/plugins/settings/NetworkVpn.qml	Network
-1	shell/plugins/settings/NetworkVpn.qml	No VPN yet.
-1	shell/plugins/settings/NetworkVpn.qml	No server in this profile
-1	shell/plugins/settings/NetworkVpn.qml	Now
-1	shell/plugins/settings/NetworkVpn.qml	One inside the VPN, like 10.0.0.1
-1	shell/plugins/settings/NetworkVpn.qml	Profile
-1	shell/plugins/settings/NetworkVpn.qml	Received
-1	shell/plugins/settings/NetworkVpn.qml	Remove
-1	shell/plugins/settings/NetworkVpn.qml	Sent
-1	shell/plugins/settings/NetworkVpn.qml	Server
-1	shell/plugins/settings/NetworkVpn.qml	Set up VPN
-1	shell/plugins/settings/NetworkVpn.qml	Since
-1	shell/plugins/settings/NetworkVpn.qml	Starts on Auto: on networks you haven't trusted, the internet is blocked until the VPN connects.
-1	shell/plugins/settings/NetworkVpn.qml	The internet is blocked while it connects, and stays blocked if it can't.
-1	shell/plugins/settings/NetworkVpn.qml	Tunnel
-1	shell/plugins/settings/NetworkVpn.qml	Use 
-1	shell/plugins/settings/NetworkVpn.qml	Use for the VPN
 1	shell/plugins/settings/NotificationsSection.qml	Couldn't change the setting.
 1	shell/plugins/settings/NotificationsSection.qml	Do not disturb
 1	shell/plugins/settings/NotificationsSection.qml	No app has sent a notification yet.
@@ -419,27 +337,6 @@
 1	shell/plugins/settings/PrintersSection.qml	Set as default
 1	shell/plugins/settings/PrintersSection.qml	Test page sent.
 1	shell/plugins/settings/PrintersSection.qml	Try again
-1	shell/plugins/settings/SavedNetworkRow.qml	 is trusted.
-1	shell/plugins/settings/SavedNetworkRow.qml	Address
-1	shell/plugins/settings/SavedNetworkRow.qml	Address/size: most home networks are /24
-1	shell/plugins/settings/SavedNetworkRow.qml	Connect automatically
-1	shell/plugins/settings/SavedNetworkRow.qml	Couldn't change whether 
-1	shell/plugins/settings/SavedNetworkRow.qml	Couldn't save the IP settings.
-1	shell/plugins/settings/SavedNetworkRow.qml	DNS servers
-1	shell/plugins/settings/SavedNetworkRow.qml	Forget
-1	shell/plugins/settings/SavedNetworkRow.qml	Gateway
-1	shell/plugins/settings/SavedNetworkRow.qml	IP settings (IPv4)
-1	shell/plugins/settings/SavedNetworkRow.qml	Metered
-1	shell/plugins/settings/SavedNetworkRow.qml	Optional, separated by spaces
-1	shell/plugins/settings/SavedNetworkRow.qml	Private Wi-Fi address
-1	shell/plugins/settings/SavedNetworkRow.qml	Save IP settings
-1	shell/plugins/settings/SavedNetworkRow.qml	Save and reconnect
-1	shell/plugins/settings/SavedNetworkRow.qml	Share…
-1	shell/plugins/settings/SavedNetworkRow.qml	Show a QR code a phone can join with
-1	shell/plugins/settings/SavedNetworkRow.qml	The router's address
-1	shell/plugins/settings/SavedNetworkRow.qml	Trusted network
-1	shell/plugins/settings/SavedNetworkRow.qml	Undo changes
-1	shell/plugins/settings/SavedNetworkRow.qml	Wi-Fi band
 2	shell/plugins/settings/SecuritySection.qml	Change…
 1	shell/plugins/settings/SecuritySection.qml	Drive password
 1	shell/plugins/settings/SecuritySection.qml	Enroll keys…

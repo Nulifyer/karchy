@@ -12,8 +12,8 @@ import qs.Ui
 Section {
   id: root
   Layout.fillWidth: true
-  title: "Sharing & firewall"
-  info: "The firewall turns away connections from other devices. It opens only the ports of LocalSend and of the Quick install apps that need them (KDE Connect, Jellyfin, Plex), and only on trusted networks. Rules you add with ufw yourself aren't listed here."
+  title: Commons.I18n.t("network.sharingFirewall")
+  info: Commons.I18n.t("network.sharingInfo")
 
   property var page: null
   property var fw: ({ firewall: false, incoming: "", localsend_installed: false, port: 53317, open_on: [] })
@@ -34,14 +34,14 @@ Section {
 
   readonly property int trusted: page ? page.trustedCount : 0
   readonly property var rows: [
-    { label: "Firewall", value: !loaded ? "" : fw.firewall
-        ? (fw.incoming === "drop" || fw.incoming === "reject" ? "On, blocking incoming connections" : "On")
-        : "Off: incoming connections aren't blocked",
+    { label: Commons.I18n.t("network.firewall"), value: !loaded ? "" : fw.firewall
+        ? (fw.incoming === "drop" || fw.incoming === "reject" ? Commons.I18n.t("network.firewallBlocking") : Commons.I18n.t("common.on"))
+        : Commons.I18n.t("network.firewallOff"),
       color: loaded && !fw.firewall ? Commons.Color.status.warning : undefined },
-    { label: "LocalSend", value: !loaded ? "" : !fw.localsend_installed ? "Not installed"
-        : "Receives files on trusted networks (" + trusted + (trusted === 1 ? " network)" : " networks)") },
-    { label: "Open ports", value: !loaded ? "" : (fw.open_on || []).length === 0 ? "None"
-        : "LocalSend (port " + fw.port + ") on " + fw.open_on.map(deviceName).join(", ") }
+    { label: "LocalSend", value: !loaded ? "" : !fw.localsend_installed ? Commons.I18n.t("network.notInstalled")
+        : Commons.I18n.tn("network.localsendReceives", trusted).arg(Commons.I18n.formatNumber(trusted)) },
+    { label: Commons.I18n.t("network.openPorts"), value: !loaded ? "" : (fw.open_on || []).length === 0 ? Commons.I18n.t("network.none")
+        : Commons.I18n.t("network.localsendPort").arg(fw.port).arg(fw.open_on.map(deviceName).join(", ")) }
   ]
 
   Process {

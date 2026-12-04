@@ -168,8 +168,8 @@ ColumnLayout {
   Timer { id: changes; interval: 700; onTriggered: root.refreshConnections() }
 
   PageHeader {
-    title: "Network"
-    explanation: "On a trusted network, such as home, LocalSend can receive files and the network's own DNS is used, so names like nas.lan work. Everywhere else LocalSend's port stays closed and DNS goes to the servers chosen here. Trust follows the network's router, not its name. While a VPN is connected, its DNS is used."
+    title: Commons.I18n.t("network.title")
+    explanation: Commons.I18n.t("network.explanation")
   }
 
   NetworkAirplane { id: airplanePart; page: root }

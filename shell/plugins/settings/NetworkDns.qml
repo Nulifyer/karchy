@@ -15,7 +15,7 @@ Section {
   id: root
   Layout.fillWidth: true
   title: "DNS"
-  info: "These servers are used on networks you haven't trusted."
+  info: Commons.I18n.t("network.dnsInfo")
 
   property var page: null
   // karchy-network-dns status.
@@ -97,11 +97,11 @@ Section {
   function checkCustom() {
     var list = addressesField.text.trim().split(/[\s,]+/).filter(function(s) { return s !== "" })
     var wrong = list.filter(function(s) { return !root.isAddress(s) })
-    root.addressesError = list.length === 0 ? "Enter at least one address."
-      : wrong.length > 0 ? "“" + wrong[0] + "” isn't an IP address."
-      : list.length > 8 ? "Use at most 8 addresses." : ""
+    root.addressesError = list.length === 0 ? Commons.I18n.t("network.dnsEnterAddress")
+      : wrong.length > 0 ? Commons.I18n.t("network.dnsNotAddress").arg(wrong[0])
+      : list.length > 8 ? Commons.I18n.t("network.dnsTooMany").arg(Commons.I18n.formatNumber(8)) : ""
     var name = tlsField.text.trim()
-    root.nameError = name === "" || /^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(name) ? "" : "Use a host name, like dns.quad9.net."
+    root.nameError = name === "" || /^[A-Za-z0-9][A-Za-z0-9.-]{0,252}$/.test(name) ? "" : Commons.I18n.t("network.dnsHostName")
     return root.addressesError === "" && root.nameError === ""
   }
 
@@ -115,15 +115,15 @@ Section {
 
   // What a link's state means, in words.
   function linkWords(state) {
-    var name = dns.provider === "cloudflare" ? "Cloudflare" : dns.provider === "custom" ? "your servers" : "Quad9"
+    var name = dns.provider === "cloudflare" ? "Cloudflare" : dns.provider === "custom" ? Commons.I18n.t("network.dnsYourServers") : "Quad9"
     switch (state) {
-    case "applied": return name + (dns.encrypted ? ", encrypted" : ", not encrypted")
-    case "network": return dns.provider === "network" ? "The network's DNS" : "The network's DNS (trusted network)"
-    case "waiting": return "The network's DNS while the connection is checked"
-    case "portal": return "The network's DNS while you sign in"
-    case "fallback": return "The network's DNS: encrypted DNS is blocked"
-    case "blocked": return "None: encrypted DNS is blocked here"
-    case "vpn": return "The VPN's DNS"
+    case "applied": return (dns.encrypted ? Commons.I18n.t("network.dnsEncrypted") : Commons.I18n.t("network.dnsNotEncrypted")).arg(name)
+    case "network": return dns.provider === "network" ? Commons.I18n.t("network.dnsNetwork") : Commons.I18n.t("network.dnsNetworkTrusted")
+    case "waiting": return Commons.I18n.t("network.dnsWaiting")
+    case "portal": return Commons.I18n.t("network.dnsPortal")
+    case "fallback": return Commons.I18n.t("network.dnsFallbackState")
+    case "blocked": return Commons.I18n.t("network.dnsBlockedState")
+    case "vpn": return Commons.I18n.t("network.dnsVpn")
     }
     return state
   }
@@ -174,7 +174,7 @@ Section {
 
   InlineMessage {
     kind: "error"
-    text: act.error !== "" ? "Couldn't change the DNS settings." : ""
+    text: act.error !== "" ? Commons.I18n.t("network.dnsChangeFailed") : ""
     details: act.error
     dismissible: true
     onDismissed: act.error = ""
@@ -186,7 +186,7 @@ Section {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "DNS servers" }
+    SettingsLabel { text: Commons.I18n.t("network.dnsServers") }
     Dropdown {
       id: providerBox
       Layout.fillWidth: true
@@ -195,10 +195,10 @@ Section {
       enabled: !act.running || busy
       value: root.provider
       options: [
-        { value: "network", label: "Automatic (from the network)" },
+        { value: "network", label: Commons.I18n.t("network.dnsAutomatic") },
         { value: "quad9", label: "Quad9" },
         { value: "cloudflare", label: "Cloudflare" },
-        { value: "custom", label: "Custom" }
+        { value: "custom", label: Commons.I18n.t("network.dnsCustom") }
       ]
       onChanged: function(value) {
         if (value === root.dns.provider) { root.pendingProvider = ""; return }
@@ -214,7 +214,7 @@ Section {
       }
     }
 
-    SettingsLabel { visible: root.provider === "custom"; text: "Addresses"; Layout.alignment: Qt.AlignTop }
+    SettingsLabel { visible: root.provider === "custom"; text: Commons.I18n.t("network.addresses"); Layout.alignment: Qt.AlignTop }
     ColumnLayout {
       visible: root.provider === "custom"
       Layout.fillWidth: true
@@ -227,10 +227,10 @@ Section {
         onTextEdited: { root.customEdited = true; if (root.addressesError !== "") root.checkCustom() }
         onAccepted: tlsField.forceActiveFocus()
       }
-      FieldNote { hint: "IP addresses, separated by spaces"; error: root.addressesError }
+      FieldNote { hint: Commons.I18n.t("network.dnsAddressesHint"); error: root.addressesError }
     }
 
-    SettingsLabel { visible: root.provider === "custom"; text: "Certificate name"; Layout.alignment: Qt.AlignTop }
+    SettingsLabel { visible: root.provider === "custom"; text: Commons.I18n.t("network.certificateName"); Layout.alignment: Qt.AlignTop }
     ColumnLayout {
       visible: root.provider === "custom"
       Layout.fillWidth: true
@@ -243,7 +243,7 @@ Section {
         onTextEdited: { root.customEdited = true; if (root.nameError !== "") root.checkCustom() }
         onAccepted: root.saveCustom()
       }
-      FieldNote { hint: "Optional. Needed for encrypted DNS"; error: root.nameError }
+      FieldNote { hint: Commons.I18n.t("network.certificateHint"); error: root.nameError }
     }
   }
 
@@ -253,14 +253,14 @@ Section {
     Button {
       focusable: true
       variant: "primary"
-      text: "Save DNS servers"
+      text: Commons.I18n.t("network.saveDns")
       busy: act.running && act.tag === "custom"
       onClicked: root.saveCustom()
     }
     Button {
       focusable: true
       bordered: true
-      text: "Undo changes"
+      text: Commons.I18n.t("network.undoChanges")
       onClicked: { root.pendingProvider = ""; root.resetCustom() }
     }
   }
@@ -272,10 +272,10 @@ Section {
 
     SettingRow {
       enabled: root.canEncrypt && (!act.running || busy)
-      label: "Encrypted DNS"
-      info: "DNS over TLS: the network can't see or change which sites you look up."
+      label: Commons.I18n.t("network.encryptedDns")
+      info: Commons.I18n.t("network.encryptedDnsInfo")
       // Why it can't be switched on.
-      note: root.canEncrypt ? "" : "Needs the servers' certificate name."
+      note: root.canEncrypt ? "" : Commons.I18n.t("network.needsCertificate")
       checked: root.dns.encrypted && root.canEncrypt
       busy: act.running && act.tag === "encrypted"
       onToggled: root.apply({ encrypted: checked ? "no" : "yes" }, "encrypted")
@@ -285,8 +285,8 @@ Section {
     // behind (i).
     SettingRow {
       visible: root.dns.encrypted && root.canEncrypt
-      label: "Encrypted only"
-      note: root.dns.fallback_allowed ? "" : "Websites won't load on networks that block encrypted DNS, or on sign-in pages."
+      label: Commons.I18n.t("network.encryptedOnly")
+      note: root.dns.fallback_allowed ? "" : Commons.I18n.t("network.encryptedOnlyNote")
       warning: !root.dns.fallback_allowed
       checked: !root.dns.fallback_allowed
       busy: act.running && act.tag === "fallback"
@@ -295,9 +295,9 @@ Section {
     }
 
     SettingRow {
-      label: "On trusted networks too"
-      info: "Off, a trusted network keeps its own DNS."
-      note: root.dns.trusted_too ? "Local names such as nas.lan may stop working on trusted networks." : ""
+      label: Commons.I18n.t("network.trustedToo")
+      info: Commons.I18n.t("network.trustedTooInfo")
+      note: root.dns.trusted_too ? Commons.I18n.t("network.trustedTooNote") : ""
       checked: root.dns.trusted_too
       busy: act.running && act.tag === "trusted"
       enabled: !act.running || busy
@@ -314,7 +314,7 @@ Section {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.sm
 
-    SettingsLabel { text: "In use"; Layout.alignment: Qt.AlignTop }
+    SettingsLabel { text: Commons.I18n.t("network.inUse"); Layout.alignment: Qt.AlignTop }
     ColumnLayout {
       Layout.fillWidth: true
       Layout.minimumHeight: Style.spacing.controlHeight

@@ -1,5 +1,6 @@
 import Quickshell.Io
 import QtQuick
+import qs.Commons as Commons
 
 // One command run for Settings › Network: what it printed, and the error to
 // show. `polkit` marks commands that ask for a password: pkexec exits 126
@@ -102,7 +103,7 @@ Item {
       return
     }
     output = outText.text
-    error = _code === 0 || cancelled ? "" : (errText.text.trim() || "The command stopped with code " + _code + ".")
+    error = _code === 0 || cancelled ? "" : (errText.text.trim() || Commons.I18n.t("network.commandFailed").arg(_code))
     var done = _done
     _done = null
     // The page holds on to its host through the answer: `held` in

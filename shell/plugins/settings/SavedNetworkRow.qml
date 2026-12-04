@@ -36,14 +36,14 @@ ColumnLayout {
   function focusHeader() { header.forceActiveFocus() }
 
   function summary() {
-    var parts = [wifi ? "Wi-Fi" : "Ethernet"]
-    if (profile.active) parts.push("connected")
-    if (trustReason === "trusted" || (trusted && !profile.active)) parts.push("trusted")
-    else if (trustReason === "different router") parts.push("trusted, but a different router")
-    else if (trustReason === "router unknown") parts.push("trusted, but the router couldn't be checked")
-    else if (trustReason === "needs re-trust") parts.push("trusted before routers were recorded")
-    if (profile.metered) parts.push("metered")
-    if (!profile.autoconnect) parts.push("doesn't connect by itself")
+    var parts = [wifi ? "Wi-Fi" : Commons.I18n.t("network.ethernet")]
+    if (profile.active) parts.push(Commons.I18n.t("network.profileConnected"))
+    if (trustReason === "trusted" || (trusted && !profile.active)) parts.push(Commons.I18n.t("network.savedTrusted"))
+    else if (trustReason === "different router") parts.push(Commons.I18n.t("network.savedDifferentRouter"))
+    else if (trustReason === "router unknown") parts.push(Commons.I18n.t("network.savedRouterUnknown"))
+    else if (trustReason === "needs re-trust") parts.push(Commons.I18n.t("network.savedNeedsRetrust"))
+    if (profile.metered) parts.push(Commons.I18n.t("network.savedMetered"))
+    if (!profile.autoconnect) parts.push(Commons.I18n.t("network.savedNoAuto"))
     return parts.join(", ")
   }
 
@@ -61,7 +61,7 @@ ColumnLayout {
   function toggleTrust() {
     connectFirst = ""
     if (!trusted && !profile.active) {
-      connectFirst = "Connect to " + profile.name + " first: trust is tied to its router."
+      connectFirst = Commons.I18n.t("network.connectFirst").arg(profile.name)
       return
     }
     trustAct.start(["karchy-trusted-networks", "set", profile.uuid, trusted ? "false" : "true"], function() {
@@ -159,12 +159,12 @@ ColumnLayout {
     // Trusting opens LocalSend's port and keeps the network's own DNS, so it
     // asks for a password; it records this network's router.
     SettingRow {
-      label: "Trusted network"
-      info: "LocalSend can receive files here, local names like nas.lan work, and the VPN stands by."
+      label: Commons.I18n.t("network.statusTrusted")
+      info: Commons.I18n.t("network.trustedInfo")
       // Why a trusted network isn't treated as one right now.
-      note: root.trustReason === "different router" ? "Not trusted now: this is a different router. Turn on to trust it too."
-        : root.trustReason === "router unknown" ? "Not trusted now: the router couldn't be checked."
-        : root.trustReason === "needs re-trust" ? "Not trusted now: turn off and on again while connected."
+      note: root.trustReason === "different router" ? Commons.I18n.t("network.notTrustedRouter")
+        : root.trustReason === "router unknown" ? Commons.I18n.t("network.notTrustedUnknown")
+        : root.trustReason === "needs re-trust" ? Commons.I18n.t("network.notTrustedRetrust")
         : ""
       warning: root.trustWarning
       checked: root.trusted
@@ -179,22 +179,22 @@ ColumnLayout {
     }
     InlineMessage {
       kind: "error"
-      text: trustAct.error !== "" ? (/Connect to this network|router address/.test(trustAct.error) ? trustAct.error : "Couldn't change whether " + root.profile.name + " is trusted.") : ""
+      text: trustAct.error !== "" ? (/Connect to this network|router address/.test(trustAct.error) ? trustAct.error : Commons.I18n.t("network.trustFailed").arg(root.profile.name)) : ""
       details: /Connect to this network|router address/.test(trustAct.error) ? "" : trustAct.error
       dismissible: true
       onDismissed: trustAct.error = ""
     }
 
     SettingRow {
-      label: "Connect automatically"
+      label: Commons.I18n.t("network.connectAutomatically")
       checked: !!root.profile.autoconnect
       busy: act.running && act.tag === "autoconnect"
       onToggled: { act.tag = "autoconnect"; root.set(["autoconnect", checked ? "no" : "yes"]) }
     }
 
     SettingRow {
-      label: "Metered"
-      info: "For a phone's hotspot or a data plan: updates and apps are asked to hold back here."
+      label: Commons.I18n.t("network.metered")
+      info: Commons.I18n.t("network.meteredInfo")
       checked: !!root.profile.metered
       busy: act.running && act.tag === "metered"
       onToggled: { act.tag = "metered"; root.set(["metered", checked ? "no" : "yes"]) }
@@ -206,27 +206,27 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { visible: root.wifi; text: "Wi-Fi band" }
+      SettingsLabel { visible: root.wifi; text: Commons.I18n.t("network.wifiBand") }
       ButtonGroup {
         visible: root.wifi
-        options: [{ value: "auto", label: "Automatic", tooltip: "Let Wi-Fi pick the band" }].concat(root.bands.map(function(b) {
-          return { value: b, label: b + " GHz", tooltip: "Stay on " + b + " GHz" }
+        options: [{ value: "auto", label: Commons.I18n.t("network.automatic"), tooltip: Commons.I18n.t("network.bandAuto") }].concat(root.bands.map(function(b) {
+          return { value: b, label: Commons.I18n.t("network.ghz").arg(b), tooltip: Commons.I18n.t("network.stayOnBand").arg(b) }
         }))
         value: root.profile.band || "auto"
         onChanged: function(value) { act.tag = "band"; root.set(["band", value]) }
       }
 
-      SettingsLabel { visible: root.wifi; text: "Private Wi-Fi address" }
+      SettingsLabel { visible: root.wifi; text: Commons.I18n.t("network.privateAddress") }
       Dropdown {
         visible: root.wifi
         Layout.fillWidth: true
         showLabel: false
         value: root.profile.private_address || "off"
         options: [
-          { value: "off", label: "Off: the hardware address" },
-          { value: "stable", label: "On: a random address kept for this network" }
+          { value: "off", label: Commons.I18n.t("network.privateOff") },
+          { value: "stable", label: Commons.I18n.t("network.privateStable") }
         ].concat(root.profile.private_address && ["off", "stable"].indexOf(root.profile.private_address) < 0
-          ? [{ value: root.profile.private_address, label: "Set elsewhere: " + root.profile.private_address }] : [])
+          ? [{ value: root.profile.private_address, label: Commons.I18n.t("network.setElsewhere").arg(root.profile.private_address) }] : [])
         onChanged: function(value) {
           if (value === root.profile.private_address || (value !== "off" && value !== "stable")) return
           act.tag = "private-address"
@@ -234,9 +234,9 @@ ColumnLayout {
         }
       }
 
-      SettingsLabel { text: "IP settings (IPv4)" }
+      SettingsLabel { text: Commons.I18n.t("network.ipSettings") }
       ButtonGroup {
-        options: [{ value: "auto", label: "Automatic" }, { value: "manual", label: "Manual" }]
+        options: [{ value: "auto", label: Commons.I18n.t("network.automatic") }, { value: "manual", label: Commons.I18n.t("network.manual") }]
         value: root.ipMode
         onChanged: function(value) {
           root.ipMode = value
@@ -247,7 +247,7 @@ ColumnLayout {
       }
 
       // Each field with the line under it: its format, or why it was refused.
-      SettingsLabel { visible: root.ipMode === "manual"; text: "Address"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { visible: root.ipMode === "manual"; text: Commons.I18n.t("network.address"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         visible: root.ipMode === "manual"
         Layout.fillWidth: true
@@ -259,10 +259,10 @@ ColumnLayout {
           onTextEdited: root.ipEdited = true
           onAccepted: gatewayField.forceActiveFocus()
         }
-        FieldNote { hint: "Address/size: most home networks are /24"; error: root.ipErrorField === "address" ? root.ipError : "" }
+        FieldNote { hint: Commons.I18n.t("network.addressHint"); error: root.ipErrorField === "address" ? root.ipError : "" }
       }
 
-      SettingsLabel { visible: root.ipMode === "manual"; text: "Gateway"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { visible: root.ipMode === "manual"; text: Commons.I18n.t("network.gateway"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         visible: root.ipMode === "manual"
         Layout.fillWidth: true
@@ -274,10 +274,10 @@ ColumnLayout {
           onTextEdited: root.ipEdited = true
           onAccepted: dnsField.forceActiveFocus()
         }
-        FieldNote { hint: "The router's address"; error: root.ipErrorField === "gateway" ? root.ipError : "" }
+        FieldNote { hint: Commons.I18n.t("network.gatewayHint"); error: root.ipErrorField === "gateway" ? root.ipError : "" }
       }
 
-      SettingsLabel { visible: root.ipMode === "manual"; text: "DNS servers"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { visible: root.ipMode === "manual"; text: Commons.I18n.t("network.dnsServers"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         visible: root.ipMode === "manual"
         Layout.fillWidth: true
@@ -289,14 +289,14 @@ ColumnLayout {
           onTextEdited: root.ipEdited = true
           onAccepted: root.saveIp()
         }
-        FieldNote { hint: "Optional, separated by spaces"; error: root.ipErrorField === "dns" ? root.ipError : "" }
+        FieldNote { hint: Commons.I18n.t("network.dnsServersHint"); error: root.ipErrorField === "dns" ? root.ipError : "" }
       }
     }
 
     // What the command printed beyond its one sentence.
     InlineMessage {
       kind: "error"
-      text: act.error.indexOf("\n") >= 0 && act.tag === "ip" ? "Couldn't save the IP settings." : ""
+      text: act.error.indexOf("\n") >= 0 && act.tag === "ip" ? Commons.I18n.t("network.ipSaveFailed") : ""
       details: act.error.indexOf("\n") >= 0 ? act.error : ""
     }
 
@@ -306,14 +306,14 @@ ColumnLayout {
       Button {
         focusable: true
         variant: "primary"
-        text: root.profile.active ? "Save and reconnect" : "Save IP settings"
+        text: root.profile.active ? Commons.I18n.t("network.saveReconnect") : Commons.I18n.t("network.saveIp")
         busy: act.running && act.tag === "ip"
         onClicked: { act.tag = "ip"; root.saveIp() }
       }
       Button {
         focusable: true
         bordered: true
-        text: "Undo changes"
+        text: Commons.I18n.t("network.undoChanges")
         onClicked: root.resetIp()
       }
     }
@@ -327,8 +327,8 @@ ColumnLayout {
         focusable: true
         bordered: true
         iconText: Icons.glyph("net.qr")
-        text: "Share…"
-        tooltipText: "Show a QR code a phone can join with"
+        text: Commons.I18n.t("network.share")
+        tooltipText: Commons.I18n.t("network.shareTip")
         onClicked: if (root.page && root.page.settings && root.page.settings.shell)
           root.page.settings.shell.summon("karchy.wifiqr", JSON.stringify({ iface: root.profile.device, ssid: root.profile.ssid }))
       }
@@ -340,12 +340,11 @@ ColumnLayout {
         focusable: true
         variant: "destructive"
         bordered: true
-        text: "Forget"
+        text: Commons.I18n.t("network.forget")
         busy: act.running && act.tag === "forget"
         onClicked: if (root.page && root.page.settings) root.page.settings.ask(
-          "Forget " + root.profile.name + "? Its password and settings are removed"
-            + (root.trusted ? ", and it is no longer trusted" : "") + ". karchy won't join it again until you do.",
-          "Forget", function() {
+          (root.trusted ? Commons.I18n.t("network.forgetTrustedAsk") : Commons.I18n.t("network.forgetAsk")).arg(root.profile.name),
+          Commons.I18n.t("network.forget"), function() {
             act.tag = "forget"
             act.start(["karchy-network-profile", "forget", root.profile.uuid], function(ok) {
               if (ok) root.forgotten()

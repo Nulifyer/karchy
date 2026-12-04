@@ -20,12 +20,12 @@ Section {
   id: root
   Layout.fillWidth: true
   title: "VPN"
-  info: "Import the WireGuard file your VPN provider gives you."
+  info: Commons.I18n.t("network.importInfo")
   trailing: Button {
     id: importButton
     focusable: true
     bordered: true
-    text: "Import WireGuard file…"
+    text: Commons.I18n.t("network.importWireguard")
     // Not while the file is being chosen: that waits for the person.
     busy: importAct.running
     onClicked: root.importFile()
@@ -70,7 +70,7 @@ Section {
     if (root.setupNeedsDns && dnsField.text.trim() !== "") command.push(dnsField.text.trim())
     setupAct.start(command, function(ok, out, cancelled) {
       if (ok) {
-        root.setupDone = "The VPN is set up with " + profile.name + "."
+        root.setupDone = Commons.I18n.t("network.vpnSetUpWith").arg(profile.name)
         root.imported = ""
       } else if (!cancelled) {
         var lines = setupAct.error.trim().split("\n")
@@ -120,13 +120,13 @@ Section {
   readonly property var facts: {
     var rows = []
     if (!vpn.present) return rows
-    rows.push({ label: "Now", value: NetModel.vpnStatusLine(vpn, null, formatTime),
+    rows.push({ label: Commons.I18n.t("network.factNow"), value: NetModel.vpnStatusLine(vpn, Commons.I18n.t, formatTime),
       color: NetModel.vpnTone(vpn) === "error" ? Commons.Color.status.error
         : NetModel.vpnTone(vpn) === "warning" ? Commons.Color.status.warning : undefined })
-    if (vpn.since) rows.push({ label: "Since", value: since(vpn.since) })
-    if (vpn.network) rows.push({ label: "Network", value: (vpn.network.name || vpn.network.device)
-      + (vpn.network.trusted ? ", trusted" : ", not trusted") })
-    if (vpn.tunnel) rows.push({ label: "Tunnel", value: profileName(vpn.tunnel.name) + (vpn.tunnel.interface ? " (" + vpn.tunnel.interface + ")" : "") })
+    if (vpn.since) rows.push({ label: Commons.I18n.t("network.factSince"), value: since(vpn.since) })
+    if (vpn.network) rows.push({ label: Commons.I18n.t("network.factNetwork"),
+      value: (vpn.network.trusted ? Commons.I18n.t("network.factTrusted") : Commons.I18n.t("network.factNotTrusted")).arg(vpn.network.name || vpn.network.device) })
+    if (vpn.tunnel) rows.push({ label: Commons.I18n.t("network.factTunnel"), value: vpn.tunnel.interface ? Commons.I18n.t("network.tunnelInterface").arg(profileName(vpn.tunnel.name)).arg(vpn.tunnel.interface) : profileName(vpn.tunnel.name) })
     return rows
   }
 
@@ -143,9 +143,9 @@ Section {
   readonly property real healthNow: health ? Math.max(health.now, health.now + clock - healthAt) : 0
 
   function profileSubtitle(p) {
-    var parts = [p.type === "wireguard" ? "WireGuard" : "VPN"]
-    if (root.setup.configured && p.in_use) parts.push("used by the VPN")
-    if (p.active) parts.push("connected")
+    var parts = [p.type === "wireguard" ? "WireGuard" : Commons.I18n.t("network.vpn")]
+    if (root.setup.configured && p.in_use) parts.push(Commons.I18n.t("network.profileInUse"))
+    if (p.active) parts.push(Commons.I18n.t("network.profileConnected"))
     return parts.join(", ")
   }
 
@@ -153,16 +153,16 @@ Section {
   // the Status cards above.
   function healthRows(p) {
     if (!p || !p.active || p.type !== "wireguard") return []
-    if (root.healthFailed) return [{ label: "Health", value: "Can't be read in this session", color: Commons.Color.textSecondary }]
-    if (!root.health) return [{ label: "Health", value: "Checking…", color: Commons.Color.textSecondary }]
+    if (root.healthFailed) return [{ label: Commons.I18n.t("network.health"), value: Commons.I18n.t("network.healthUnreadable"), color: Commons.Color.textSecondary }]
+    if (!root.health) return [{ label: Commons.I18n.t("network.health"), value: Commons.I18n.t("network.healthChecking"), color: Commons.Color.textSecondary }]
     var peer = NetModel.wireguardPeer(root.health, p.device)
-    if (!peer) return [{ label: "Health", value: "No server in this profile", color: Commons.Color.status.error }]
+    if (!peer) return [{ label: Commons.I18n.t("network.health"), value: Commons.I18n.t("network.healthNoServer"), color: Commons.Color.status.error }]
     var state = NetModel.wireguardHealth(peer, root.healthNow)
-    var rows = [{ label: "Health", value: NetModel.wireguardHealthText(state),
+    var rows = [{ label: Commons.I18n.t("network.health"), value: NetModel.wireguardHealthText(state, Commons.I18n.t),
       color: state.tone === "error" ? Commons.Color.status.error : undefined }]
-    if (peer.endpoint) rows.push({ label: "Server", value: peer.endpoint, copyable: true, mono: true, tooltip: "Copy" })
-    rows.push({ label: "Received", value: NetModel.formatBytes(peer.rx_bytes) })
-    rows.push({ label: "Sent", value: NetModel.formatBytes(peer.tx_bytes) })
+    if (peer.endpoint) rows.push({ label: Commons.I18n.t("network.vpnServer"), value: peer.endpoint, copyable: true, mono: true, tooltip: Commons.I18n.t("network.copy") })
+    rows.push({ label: Commons.I18n.t("network.vpnReceived"), value: NetModel.formatBytes(peer.rx_bytes) })
+    rows.push({ label: Commons.I18n.t("network.vpnSent"), value: NetModel.formatBytes(peer.tx_bytes) })
     return rows
   }
 
@@ -173,10 +173,8 @@ Section {
   function askRemove(p) {
     if (!p || !p.uuid || removeAct.running || !root.page || !root.page.settings) return
     var used = root.setup.configured && p.in_use
-    root.page.settings.ask("Remove " + p.name + "? "
-      + (used ? "The VPN turns off, and its keys and settings are deleted. To use the VPN again, import a WireGuard file and set it up."
-              : "Its keys and settings are deleted. Importing its WireGuard file again brings it back."),
-      "Remove", function() {
+    root.page.settings.ask((used ? Commons.I18n.t("network.removeUsedAsk") : Commons.I18n.t("network.removeAsk")).arg(p.name),
+      Commons.I18n.t("network.remove"), function() {
         removeAct.tag = p.uuid
         removeAct.start(["karchy-network-vpn", "remove", p.uuid], function() {
           if (root.setupUuid === p.uuid) root.setupUuid = ""
@@ -220,8 +218,8 @@ Section {
   function importFile() {
     if (chooser.running || importAct.running) return
     root.imported = ""
-    chooser.start(["karchy-file-choose", "--title", "Import a WireGuard file", "--folder", root.home + "/Downloads",
-      "--filter", "WireGuard configuration|*.conf"], function(ok, out) {
+    chooser.start(["karchy-file-choose", "--title", Commons.I18n.t("network.importTitle"), "--folder", root.home + "/Downloads",
+      "--filter", Commons.I18n.t("network.importFilter") + "|*.conf"], function(ok, out) {
         var path = String(out || "").trim()
         if (!ok || path === "") return
         importAct.start(["karchy-network-vpn", "import", path], function(done, result) {
@@ -230,7 +228,7 @@ Section {
             var made = JSON.parse(result)
             root.imported = made.name
             root.setupUuid = made.uuid
-          } catch (e) { root.imported = "the file" }
+          } catch (e) { root.imported = Commons.I18n.t("network.importedFile") }
           root.refresh()
         })
       })
@@ -282,13 +280,13 @@ Section {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Mode" }
+    SettingsLabel { text: Commons.I18n.t("network.mode") }
     ButtonGroup {
       id: modeGroup
       options: [
-        { value: "off", label: "Off", tooltip: "Never use the VPN" },
-        { value: "auto", label: "Auto", tooltip: "Use the VPN except on trusted networks" },
-        { value: "on", label: "On", tooltip: "Use the VPN on every network" }
+        { value: "off", label: Commons.I18n.t("network.vpnModeOff"), tooltip: Commons.I18n.t("network.vpnModeOffTooltip") },
+        { value: "auto", label: Commons.I18n.t("network.vpnModeAuto"), tooltip: Commons.I18n.t("network.vpnModeAutoTooltip") },
+        { value: "on", label: Commons.I18n.t("network.vpnModeOn"), tooltip: Commons.I18n.t("network.vpnModeOnTooltip") }
       ]
       value: root.vpn.present ? root.vpn.mode : ""
       onChanged: function(value) { modeAct.start(["karchy-vpn", "mode", value]) }
@@ -297,7 +295,7 @@ Section {
 
   InlineMessage {
     kind: "error"
-    text: modeAct.error !== "" ? "Couldn't change the VPN." : ""
+    text: modeAct.error !== "" ? Commons.I18n.t("network.vpnChangeFailed") : ""
     details: modeAct.error
     dismissible: true
     onDismissed: modeAct.error = ""
@@ -307,7 +305,7 @@ Section {
   // next step is the import in the heading.
   Note {
     visible: root.packaged && !root.setup.configured && root.wireguardProfiles.length === 0
-    text: "No VPN yet."
+    text: Commons.I18n.t("network.noVpn")
   }
 
   GridLayout {
@@ -317,7 +315,7 @@ Section {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Profile" }
+    SettingsLabel { text: Commons.I18n.t("network.profile") }
     Dropdown {
       Layout.fillWidth: true
       showLabel: false
@@ -327,14 +325,14 @@ Section {
       onChanged: function(value) { root.setupUuid = value }
     }
 
-    SettingsLabel { visible: root.setupNeedsDns; text: "DNS server" }
+    SettingsLabel { visible: root.setupNeedsDns; text: Commons.I18n.t("network.dnsServer") }
     TextField {
       id: dnsField
       visible: root.setupNeedsDns
       Layout.fillWidth: true
       enabled: !setupAct.running
-      placeholderText: "One inside the VPN, like 10.0.0.1"
-      Accessible.name: "DNS server inside the VPN"
+      placeholderText: Commons.I18n.t("network.dnsInsidePlaceholder")
+      Accessible.name: Commons.I18n.t("network.dnsInsideName")
       onAccepted: root.setUp(root.setupProfile)
     }
   }
@@ -344,7 +342,7 @@ Section {
     visible: root.packaged && !root.setup.configured && root.wireguardProfiles.length > 0
     focusable: true
     variant: "primary"
-    text: "Set up VPN"
+    text: Commons.I18n.t("network.setUpVpn")
     busy: setupAct.running
     enabled: !root.setupNeedsDns || dnsField.text.trim() !== ""
     onClicked: root.setUp(root.setupProfile)
@@ -353,12 +351,12 @@ Section {
   // What setting it up does to this network, before it is done.
   Note {
     visible: setupButton.visible
-    text: "Starts on Auto: on networks you haven't trusted, the internet is blocked until the VPN connects."
+    text: Commons.I18n.t("network.startsOnAuto")
   }
 
   InlineMessage {
     kind: "error"
-    text: root.setupError !== "" ? "Couldn't set up the VPN: " + root.setupError : ""
+    text: root.setupError !== "" ? Commons.I18n.t("network.setupFailed").arg(root.setupError) : ""
     details: setupAct.error.trim().indexOf("\n") >= 0 ? setupAct.error : ""
     dismissible: true
     onDismissed: root.setupError = ""
@@ -380,20 +378,20 @@ Section {
   }
   Note {
     visible: root.packaged && root.setup.configured && root.facts.length > 0 && root.vpn.mode !== "off"
-    text: "The internet is blocked while it connects, and stays blocked if it can't."
+    text: Commons.I18n.t("network.blockedWhileConnecting")
   }
 
   SettingRow {
     visible: root.packaged && root.setup.configured
-    label: "Local devices on trusted networks"
-    info: "With the VPN on at home, the NAS, the printer and names like nas.lan stay reachable beside it."
+    label: Commons.I18n.t("network.localDevices")
+    info: Commons.I18n.t("network.localDevicesInfo")
     checked: root.setup.home_lan
     busy: homeAct.running
     onToggled: homeAct.start(["karchy-network-vpn", "home-lan", checked ? "no" : "yes"], function() { root.refresh() })
   }
   InlineMessage {
     kind: "error"
-    text: homeAct.error !== "" ? "Couldn't change the VPN's settings." : ""
+    text: homeAct.error !== "" ? Commons.I18n.t("network.vpnSettingsFailed") : ""
     details: homeAct.error
     dismissible: true
     onDismissed: homeAct.error = ""
@@ -419,7 +417,7 @@ Section {
           visible: card.profile.type === "wireguard" && root.setup.configured && !card.profile.in_use
           focusable: true
           bordered: true
-          text: "Use for the VPN"
+          text: Commons.I18n.t("network.useForVpn")
           busy: setupAct.running && root.setupUuid === card.modelData
           onClicked: { root.setupUuid = card.modelData; root.setUp(card.profile) }
         },
@@ -441,8 +439,8 @@ Section {
           focusable: true
           variant: "destructive"
           bordered: true
-          text: "Remove"
-          accessibleName: "Remove " + (card.profile.name || "VPN")
+          text: Commons.I18n.t("network.remove")
+          accessibleName: Commons.I18n.t("network.removeProfile").arg(card.profile.name || Commons.I18n.t("network.vpn"))
           busy: removeAct.running && removeAct.tag === card.modelData
           onClicked: root.askRemove(card.profile)
         }
@@ -462,14 +460,14 @@ Section {
   }
   InlineMessage {
     kind: "error"
-    text: switchAct.error !== "" ? "Couldn't switch the VPN." : ""
+    text: switchAct.error !== "" ? Commons.I18n.t("network.switchFailed") : ""
     details: switchAct.error
     dismissible: true
     onDismissed: switchAct.error = ""
   }
   InlineMessage {
     kind: "error"
-    text: removeAct.error !== "" ? "Couldn't remove the VPN profile." : ""
+    text: removeAct.error !== "" ? Commons.I18n.t("network.removeFailed") : ""
     details: removeAct.error
     dismissible: true
     onDismissed: removeAct.error = ""
@@ -486,10 +484,10 @@ Section {
     readonly property bool other: root.packaged && root.setup.configured
     kind: "info"
     text: root.imported === "" ? ""
-      : other ? "Imported as " + root.imported + ". The VPN uses " + (root.profileName(root.setup.connection) || "another profile") + "."
-      : root.packaged ? "Imported as " + root.imported + ". Choose Set up VPN to use it."
-      : "Imported as " + root.imported + ". Switch it on above to connect."
-    actionText: other && root.setupProfile ? "Use " + root.imported + " instead" : ""
+      : other ? Commons.I18n.t("network.importedOther").arg(root.imported).arg(root.profileName(root.setup.connection) || Commons.I18n.t("network.anotherProfile"))
+      : root.packaged ? Commons.I18n.t("network.importedSetUp").arg(root.imported)
+      : Commons.I18n.t("network.importedSwitch").arg(root.imported)
+    actionText: other && root.setupProfile ? Commons.I18n.t("network.useInstead").arg(root.imported) : ""
     onAction: root.setUp(root.setupProfile)
     dismissible: true
     onDismissed: root.imported = ""

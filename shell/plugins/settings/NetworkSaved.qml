@@ -11,13 +11,13 @@ import qs.Ui
 Section {
   id: root
   Layout.fillWidth: true
-  title: "Saved networks"
+  title: Commons.I18n.t("network.savedNetworks")
   trailing: Button {
     id: joinButton
     enabled: !root.joining
     focusable: true
     bordered: true
-    text: "Join hidden network…"
+    text: Commons.I18n.t("network.joinHidden")
     onClicked: {
       root.joining = true
       Qt.callLater(function() { joinName.forceActiveFocus() })
@@ -58,7 +58,7 @@ Section {
 
   Note {
     visible: root.page && root.page.profilesLoaded && root.profiles.length === 0
-    text: "No saved networks yet."
+    text: Commons.I18n.t("network.noSaved")
   }
 
   Repeater {
@@ -84,8 +84,8 @@ Section {
   Card {
     id: joinCard
     visible: root.joining
-    title: "Join a hidden network"
-    subtitle: "Type its name exactly."
+    title: Commons.I18n.t("network.joinHiddenTitle")
+    subtitle: Commons.I18n.t("network.typeNameExactly")
 
     property string security: "wpa"
 
@@ -110,25 +110,25 @@ Section {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Network name" }
+      SettingsLabel { text: Commons.I18n.t("network.networkName") }
       TextField {
         id: joinName
         Layout.fillWidth: true
-        placeholderText: "Exactly as the router has it"
+        placeholderText: Commons.I18n.t("network.namePlaceholder")
         onAccepted: joinPassword.visible ? joinPassword.forceActiveFocus() : joinCard.join()
         Keys.onEscapePressed: root.closeJoin()
       }
 
-      SettingsLabel { text: "Security" }
+      SettingsLabel { text: Commons.I18n.t("network.security") }
       Dropdown {
         Layout.fillWidth: true
         showLabel: false
         value: joinCard.security
-        options: [{ value: "wpa", label: "WPA or WPA2 password" }, { value: "open", label: "None (open network)" }]
+        options: [{ value: "wpa", label: Commons.I18n.t("network.securityWpa") }, { value: "open", label: Commons.I18n.t("network.securityOpen") }]
         onChanged: function(value) { joinCard.security = value }
       }
 
-      SettingsLabel { visible: joinCard.security === "wpa"; text: "Password" }
+      SettingsLabel { visible: joinCard.security === "wpa"; text: Commons.I18n.t("network.passwordLabel") }
       TextField {
         id: joinPassword
         visible: joinCard.security === "wpa"
@@ -149,7 +149,7 @@ Section {
       Button {
         focusable: true
         variant: "primary"
-        text: "Join"
+        text: Commons.I18n.t("network.join")
         busy: joinAct.running
         enabled: joinName.text.trim() !== "" && (joinCard.security === "open" || joinPassword.text.length >= 8)
         onClicked: joinCard.join()
@@ -157,7 +157,7 @@ Section {
       Button {
         focusable: true
         bordered: true
-        text: "Cancel"
+        text: Commons.I18n.t("common.cancel")
         onClicked: root.closeJoin()
       }
     }

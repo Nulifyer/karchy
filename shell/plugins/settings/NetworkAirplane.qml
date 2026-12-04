@@ -49,15 +49,15 @@ ColumnLayout {
 
   SettingRow {
     id: row
-    label: "Airplane mode"
-    info: "Turns off Wi-Fi, Bluetooth and mobile broadband. Turning it off brings back the ones that were on."
+    label: Commons.I18n.t("network.airplane")
+    info: Commons.I18n.t("network.airplaneInfo")
     checked: root.airplane
     busy: act.running
     onToggled: act.start(["karchy-airplane", root.airplane ? "off" : "on"])
   }
   InlineMessage {
     kind: "error"
-    text: act.error !== "" ? "Couldn't change airplane mode." : ""
+    text: act.error !== "" ? Commons.I18n.t("network.airplaneFailed") : ""
     details: act.error
     dismissible: true
     onDismissed: act.error = ""

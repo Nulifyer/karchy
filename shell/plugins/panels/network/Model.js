@@ -228,23 +228,25 @@ function wireguardHealth(peer, now) {
 }
 
 // "12 s ago", "4 min ago", "2 h ago", "3 days ago".
-function formatAge(seconds) {
+function formatAge(seconds, tr) {
+  var t = typeof tr === "function" ? tr : function(key, english) { return english }
   var s = Math.max(0, Math.round(Number(seconds) || 0))
-  if (s < 5) return "just now"
-  if (s < 60) return s + " s ago"
-  if (s < 3600) return Math.floor(s / 60) + " min ago"
-  if (s < 172800) return Math.floor(s / 3600) + " h ago"
-  return Math.floor(s / 86400) + " days ago"
+  if (s < 5) return t("network.ageNow", "just now")
+  if (s < 60) return t("network.ageSeconds", "%1 s ago").replace("%1", s)
+  if (s < 3600) return t("network.ageMinutes", "%1 min ago").replace("%1", Math.floor(s / 60))
+  if (s < 172800) return t("network.ageHours", "%1 h ago").replace("%1", Math.floor(s / 3600))
+  return t("network.ageDays", "%1 days ago").replace("%1", Math.floor(s / 86400))
 }
 
 // One line for the health row.
-function wireguardHealthText(health) {
+function wireguardHealthText(health, tr) {
+  var t = typeof tr === "function" ? tr : function(key, english) { return english }
   var h = health || {}
   switch (h.state) {
-  case "healthy": return "Working, last handshake " + formatAge(h.age)
-  case "stale": return "The server stopped answering, last handshake " + formatAge(h.age)
-  case "idle": return "Idle, last handshake " + formatAge(h.age)
-  case "no-handshake": return "No handshake with the server yet"
+  case "healthy": return t("network.wgHealthy", "Working, last handshake %1").replace("%1", formatAge(h.age, tr))
+  case "stale": return t("network.wgStale", "The server stopped answering, last handshake %1").replace("%1", formatAge(h.age, tr))
+  case "idle": return t("network.wgIdle", "Idle, last handshake %1").replace("%1", formatAge(h.age, tr))
+  case "no-handshake": return t("network.wgNoHandshake", "No handshake with the server yet")
   }
   return ""
 }

@@ -12,7 +12,7 @@ import "../panels/network/Model.js" as NetModel
 Section {
   id: root
   Layout.fillWidth: true
-  title: "Status"
+  title: Commons.I18n.t("network.status")
   contentSpacing: Style.spacing.lg
 
   property var page: null
@@ -28,14 +28,14 @@ Section {
   }
 
   function kindLabel(c) {
-    return c.type === "wifi" ? "Wi-Fi" : c.type === "ethernet" ? "Ethernet" : "VPN"
+    return c.type === "wifi" ? "Wi-Fi" : c.type === "ethernet" ? Commons.I18n.t("network.ethernet") : Commons.I18n.t("network.vpn")
   }
 
   // "9.9.9.9 (dns.quad9.net)": the address, and the name its certificate is
   // checked against.
   function dnsText(c) {
     if (c.type !== "vpn" && root.page && root.page.vpnFull)
-      return "Not used while the VPN is connected"
+      return Commons.I18n.t("network.dnsUnusedVpn")
     // One certificate name for all of them (a provider's servers) is said once.
     var servers = (c.dns || []).map(function(server) { return String(server).split("#") })
     var names = servers.map(function(parts) { return parts[1] || "" })
@@ -45,29 +45,29 @@ Section {
   }
 
   function linkText(c) {
-    if (c.type === "ethernet") return c.speed_mbps ? (c.speed_mbps >= 1000 ? (c.speed_mbps / 1000) + " Gbit/s" : c.speed_mbps + " Mbit/s") : ""
+    if (c.type === "ethernet") return c.speed_mbps ? (c.speed_mbps >= 1000 ? Commons.I18n.t("network.gbits").arg(Commons.I18n.formatNumber(c.speed_mbps / 1000)) : Commons.I18n.t("network.mbits").arg(Commons.I18n.formatNumber(c.speed_mbps))) : ""
     if (c.type !== "wifi") return ""
     var parts = []
-    var band = NetModel.formatHeaderFreq(c.freq_mhz || 0)
+    var band = NetModel.formatHeaderFreq(c.freq_mhz || 0, Commons.I18n.formatNumber)
     if (band !== "") parts.push(band)
-    if (c.bitrate_mbps) parts.push(Math.round(c.bitrate_mbps) + " Mbit/s")
-    if (c.signal) parts.push("signal " + c.signal + "%")
+    if (c.bitrate_mbps) parts.push(Commons.I18n.t("network.mbits").arg(Commons.I18n.formatNumber(Math.round(c.bitrate_mbps))))
+    if (c.signal) parts.push(Commons.I18n.t("network.signalPercent").arg(Commons.I18n.formatNumber(c.signal)))
     return parts.join(", ")
   }
 
   function rowsFor(c) {
     var rows = []
-    if ((c.ipv4 || []).length > 0) rows.push({ label: "IPv4 address", value: c.ipv4.join(", "), copyable: true, mono: true, tooltip: "Copy" })
-    if ((c.ipv6 || []).length > 0) rows.push({ label: "IPv6 address", value: c.ipv6.join(", "), copyable: true, mono: true, tooltip: "Copy" })
-    if (c.gateway4 || c.gateway6) rows.push({ label: "Gateway", value: [c.gateway4, c.gateway6].filter(function(g) { return !!g }).join(", "), copyable: true, mono: true, tooltip: "Copy" })
-    rows.push({ label: "DNS servers", value: dnsText(c), mono: true })
+    if ((c.ipv4 || []).length > 0) rows.push({ label: Commons.I18n.t("network.ipv4Address"), value: c.ipv4.join(", "), copyable: true, mono: true, tooltip: Commons.I18n.t("network.copy") })
+    if ((c.ipv6 || []).length > 0) rows.push({ label: Commons.I18n.t("network.ipv6Address"), value: c.ipv6.join(", "), copyable: true, mono: true, tooltip: Commons.I18n.t("network.copy") })
+    if (c.gateway4 || c.gateway6) rows.push({ label: Commons.I18n.t("network.gateway"), value: [c.gateway4, c.gateway6].filter(function(g) { return !!g }).join(", "), copyable: true, mono: true, tooltip: Commons.I18n.t("network.copy") })
+    rows.push({ label: Commons.I18n.t("network.dnsServers"), value: dnsText(c), mono: true })
     if (!(c.type !== "vpn" && root.page && root.page.vpnFull) && (c.dns || []).length > 0)
-      rows.push({ label: "Encrypted DNS", value: c.dns_encrypted ? "Yes, DNS over TLS" : "No",
+      rows.push({ label: Commons.I18n.t("network.encryptedDns"), value: c.dns_encrypted ? Commons.I18n.t("network.encryptedYes") : Commons.I18n.t("network.encryptedNo"),
         color: c.dns_encrypted ? undefined : Commons.Color.textSecondary })
-    if (c.type === "vpn") rows.push({ label: "Carries", value: c.vpn_full ? "All internet traffic" : "Only its own networks" })
+    if (c.type === "vpn") rows.push({ label: Commons.I18n.t("network.carries"), value: c.vpn_full ? Commons.I18n.t("network.carriesAll") : Commons.I18n.t("network.carriesOwn") })
     var link = linkText(c)
-    if (link !== "") rows.push({ label: c.type === "wifi" ? "Band and speed" : "Link speed", value: link })
-    if (c.mac && c.type !== "vpn") rows.push({ label: "Hardware address", value: c.mac, copyable: true, mono: true, tooltip: "Copy" })
+    if (link !== "") rows.push({ label: c.type === "wifi" ? Commons.I18n.t("network.bandSpeed") : Commons.I18n.t("network.linkSpeed"), value: link })
+    if (c.mac && c.type !== "vpn") rows.push({ label: Commons.I18n.t("network.hardwareAddress"), value: c.mac, copyable: true, mono: true, tooltip: Commons.I18n.t("network.copy") })
     return rows
   }
 
@@ -79,8 +79,8 @@ Section {
     visible: root.connections.length === 0
     Layout.fillWidth: true
     iconName: "net.wifi.off"
-    title: "Not connected"
-    body: "Connect to Wi-Fi or plug in a cable from the network panel in the bar."
+    title: Commons.I18n.t("network.notConnectedTitle")
+    body: Commons.I18n.t("network.notConnectedBody")
   }
 
   Repeater {
@@ -91,8 +91,8 @@ Section {
       Layout.fillWidth: true
       iconName: root.iconFor(modelData)
       title: modelData.type === "wifi" && modelData.ssid ? modelData.ssid : modelData.name
-      subtitle: root.kindLabel(modelData) + ", " + modelData.device
-        + (root.page && root.page.trust[modelData.uuid] && root.page.trust[modelData.uuid].trusted ? ", trusted network" : "")
+      subtitle: (root.page && root.page.trust[modelData.uuid] && root.page.trust[modelData.uuid].trusted ? Commons.I18n.t("network.cardTrusted") : Commons.I18n.t("network.card"))
+        .arg(root.kindLabel(modelData)).arg(modelData.device)
 
       KeyValueGrid {
         Layout.fillWidth: true

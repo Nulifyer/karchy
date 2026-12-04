@@ -12,7 +12,7 @@ import qs.Ui
 Section {
   id: root
   Layout.fillWidth: true
-  title: "Advanced"
+  title: Commons.I18n.t("network.advanced")
 
   property var page: null
   // karchy-network-country status --json.
@@ -28,7 +28,7 @@ Section {
   function focusFirst() { if (root.hasWifi) countryBox.takeFocus() }
 
   readonly property var countryOptions: {
-    var auto = "Automatic (from the time zone)" + (country.timezone ? ": " + country.timezone.name : "")
+    var auto = country.timezone ? Commons.I18n.t("network.countryAutoNamed").arg(country.timezone.name) : Commons.I18n.t("network.countryAuto")
     return [{ value: "auto", label: auto }].concat((country.countries || []).map(function(c) {
       return { value: c.code, label: c.name + " (" + c.code + ")" }
     }))
@@ -41,9 +41,9 @@ Section {
   // keeps its own).
   readonly property string chosenCode: country.override || (country.timezone ? country.timezone.code : "")
   readonly property string inForce: !country.effective
-    ? "None in use, so Wi-Fi follows the strictest rules (no 6 GHz)."
+    ? Commons.I18n.t("network.countryNone")
     : country.effective.code === chosenCode ? ""
-    : "Wi-Fi uses the rules of " + country.effective.name + " (" + country.effective.code + ")."
+    : Commons.I18n.t("network.countryInForce").arg(country.effective.name).arg(country.effective.code)
 
   Process {
     id: countryQuery
@@ -78,7 +78,7 @@ Section {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Wi-Fi country"; visible: root.hasWifi }
+    SettingsLabel { text: Commons.I18n.t("network.wifiCountry"); visible: root.hasWifi }
     SearchableDropdown {
       id: countryBox
       visible: root.hasWifi
@@ -106,7 +106,7 @@ Section {
 
   InlineMessage {
     kind: "error"
-    text: countryAct.error !== "" ? "Couldn't change the Wi-Fi country." : ""
+    text: countryAct.error !== "" ? Commons.I18n.t("network.countryFailed") : ""
     details: countryAct.error
     dismissible: true
     onDismissed: countryAct.error = ""
@@ -114,11 +114,11 @@ Section {
 
   // Where it connects stays beside the switch; how it works is behind (i).
   SettingRow {
-    label: "Connectivity check"
-    info: "Finds sign-in pages and networks without internet, by fetching a small file when a network connects and every few minutes."
+    label: Commons.I18n.t("network.connectivityCheck")
+    info: Commons.I18n.t("network.connectivityInfo")
     note: root.checkEnabled
-      ? "Contacts " + (root.checkHost || "Arch Linux's server") + ", which sees your public IP address."
-      : "Sign-in pages and networks without internet aren't detected."
+      ? Commons.I18n.t("network.connectivityContacts").arg(root.checkHost || Commons.I18n.t("network.archServer"))
+      : Commons.I18n.t("network.connectivityOff")
     checked: root.checkEnabled
     busy: checkAct.running
     onToggled: checkAct.start(["busctl", "set-property", "org.freedesktop.NetworkManager", "/org/freedesktop/NetworkManager",
@@ -126,7 +126,7 @@ Section {
   }
   InlineMessage {
     kind: "error"
-    text: checkAct.error !== "" ? "Couldn't change the connectivity check." : ""
+    text: checkAct.error !== "" ? Commons.I18n.t("network.connectivityFailed") : ""
     details: checkAct.error
     dismissible: true
     onDismissed: checkAct.error = ""
