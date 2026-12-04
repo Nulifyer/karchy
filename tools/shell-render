@@ -72,7 +72,11 @@
 #   karchy-settings-datetime
 #                        Settings › Date & time in Europe/Berlin (run with
 #                        TZ=Europe/Berlin); RENDER_AUTO_TIMEZONE=off|on|failed
-#                        is "Set time zone automatically"
+#                        is "Set time zone automatically". The regional
+#                        formats are this host's list; choosing one writes
+#                        the window's own region.conf, never the computer's
+#                        locales (a --home with .config/karchy/region.conf
+#                        opens the page on a format)
 #   karchy-settings-displays
 #                        the real command on two made-up monitors, a 34"
 #                        3440x1440 above a 38" 3840x1600 (D-236); with

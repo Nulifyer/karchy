@@ -14,3 +14,5 @@ if [ "$KARCHY_PATH" != /usr/share/karchy ]; then
     *) export PATH="$KARCHY_PATH/bin:$PATH" ;;
   esac
 fi
+# The person's regional format (Settings › Date & time, D-287).
+[ -r /usr/lib/karchy/region-env.sh ] && . /usr/lib/karchy/region-env.sh

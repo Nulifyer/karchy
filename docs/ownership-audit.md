@@ -31,7 +31,7 @@ Decided so far (2026-11-13):
 | `audio-tuning` (+ `default/audio`, its user service) | 247 | Speaker EQ profiles; ships profiles only for the ASUS ProArt P14 (N1X) and Dell XPS 2026 | Nothing for your hardware |
 | `theme-set-hermes`, `-pi`, `-hunk`, `-herdr-machines`, `-obsidian`, `-fcitx5`, `restart-helix` | 350 | Theme sync for Hermes, Pi, hunk, herdr, Obsidian, fcitx5 and Helix | Those apps' colors following the theme. None of them are in karchy; add one back if you start using it. **`-pi` and `-obsidian` restored 2026-11-14** (the user installs them later) |
 | `restart-xcompose`, `setup-input` | 40 | Apply XCompose and pick CJK input methods (fcitx5) | CJK input-method setup. fcitx5 and XCompose were dropped |
-| `locale-generate` | 39 | Generates system locales for the 54 Omarchy languages (needs a NOPASSWD sudo rule) | Switching the system language from the shell (English only now) |
+| `locale-generate` | 39 | Generates system locales for the 54 Omarchy languages (needs a NOPASSWD sudo rule) | Switching the system language from the shell (English only now). **Revisited 2026-12-03 (D-287):** a regional format needs its locale compiled, so karchy has its own `/usr/lib/karchy/locale-generate` (karchy-settings), run through pkexec for the one format a person picks; no sudo rule, and Omarchy's stays dropped |
 | `theme-bg-boot-intro` (+ intro code in `BackgroundIntro.qml` and the image picker) | 174 | Plays a theme's intro video at boot and on theme switch | Nothing: intro videos aren't shipped and intros were dropped |
 | `toggle-animations` | 14 | Turns animations on or off | The command. Its menu entry was already dropped; Hyprland config still works |
 

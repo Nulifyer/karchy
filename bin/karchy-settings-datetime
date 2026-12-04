@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# karchy:summary=Read and change the time zone, automatic time zone, automatic time and the bar clock's format (Settings › Date & time)
-# karchy:args=status | timezones [--details] | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format>
+# karchy:summary=Read and change the time zone, automatic time zone, automatic time, the bar clock's format and your regional format (Settings › Date & time)
+# karchy:args=status | timezones [--details] | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default
 # karchy:hidden=true
 
 # No terminal and no sudo: the system changes go to systemd over D-Bus with
@@ -9,7 +9,8 @@
 # and systemctl only allow that from a terminal, hence busctl). "Set time zone
 # automatically" is the root helper /usr/lib/karchy/auto-timezone's, through
 # pkexec, which asks the same way. The clock's format is the bar widget's own
-# setting in shell.json, through karchy-bar.
+# setting in shell.json, through karchy-bar. The regional format is each
+# person's own (D-287), in ~/.config/karchy/region.conf.
 #
 #   status             JSON: timezone, autoTimezone ("Set time zone
 #                      automatically" is on), autoTimezoneFailed (it is on
@@ -18,7 +19,10 @@
 #                      clock has been set from the network), lastSync (when a
 #                      time server last answered, in seconds since 1970; 0
 #                      for never), and clock (the bar clock's format, and
-#                      whether the bar is vertical)
+#                      whether the bar is vertical), and region: format
+#                      (your regional format, "en_GB.UTF-8"), languageFormat
+#                      (the one your language brings, used when format is
+#                      "")
 #   timezones          every timezone name, one per line; --details adds its
 #                      UTC offset now and its country, tab-separated
 #                      ("America/New_York<TAB>-05:00<TAB>United States")
@@ -35,6 +39,17 @@
 #                      systemd-timesyncd and waits for a server's answer)
 #   clock <format>     a Qt date format for the bar's clock, such as
 #                      "dddd HH:mm" or "h:mm AP"
+#   formats            every regional format glibc has, one per line, its
+#                      name and its English name tab-separated
+#                      ("en_GB.UTF-8<TAB>English (United Kingdom)")
+#   format <locale>|default
+#                      how dates, times, numbers, money and measurements are
+#                      written for you: apps opened from now on use it, and
+#                      karchy's own dates at once. The language stays
+#                      English (D-49). A format this computer doesn't have
+#                      yet is added (the root helper
+#                      /usr/lib/karchy/locale-generate, through pkexec).
+#                      default: your language's
 #
 # A change prints the new status. A dismissed password dialog exits 1 with
 # "Canceled." on stderr.
@@ -47,7 +62,7 @@ fail() {
 }
 
 usage() {
-  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format>"
+  fail "Usage: karchy-settings-datetime status | timezones | timezone <Area/City> | auto-timezone on|off | ntp on|off | sync | clock <format> | formats | format <locale>|default"
 }
 
 property() { timedatectl show -p "$1" --value 2>/dev/null; }
@@ -67,6 +82,113 @@ auto_timezone() { "$AUTO_TIMEZONE" status 2>/dev/null || echo off; }
 
 clock_key() { bar_vertical && echo verticalFormat || echo format; }
 
+# Each person's regional format (D-287):
+# key=value lines, only what differs from the defaults. The session reads
+# format= at sign-in (/usr/lib/karchy/region-env.sh), the shell watches the
+# file (shell/Commons/I18n.qml).
+REGION_FILE=${XDG_CONFIG_HOME:-$HOME/.config}/karchy/region.conf
+SUPPORTED=/usr/share/i18n/SUPPORTED
+LOCALES=/usr/share/i18n/locales
+LOCALE_GENERATE=/usr/lib/karchy/locale-generate
+# What a regional format sets, as GNOME sets them: LANG and LC_MESSAGES (the
+# language) and LC_CTYPE, LC_COLLATE stay the language's.
+REGION_CATEGORIES="LC_TIME LC_NUMERIC LC_MONETARY LC_MEASUREMENT LC_PAPER"
+
+region_get() {
+  [[ -r $REGION_FILE ]] || return 0
+  sed -n "s/^$1=//p" "$REGION_FILE" | tail -n 1
+}
+
+# region_put <key> [<value>]: without a value the key goes. The file goes
+# with its last key, so a person with the defaults has none.
+region_put() {
+  local key=$1 value=${2:-} dir tmp
+  dir=$(dirname "$REGION_FILE")
+  mkdir -p "$dir" || fail "Couldn't save $REGION_FILE."
+  tmp=$(mktemp "$dir/.region.conf.XXXXXX") || fail "Couldn't save $REGION_FILE."
+  [[ -r $REGION_FILE ]] && grep -v -e "^$key=" -e '^#' -e '^$' "$REGION_FILE" >"$tmp"
+  [[ -n $value ]] && printf '%s=%s\n' "$key" "$value" >>"$tmp"
+  if [[ -s $tmp ]]; then
+    if ! { printf '# Settings › Date & time › Region (karchy-settings-datetime)\n'; cat "$tmp"; } >"$tmp.new" ||
+      ! mv -f "$tmp.new" "$REGION_FILE"; then
+      rm -f "$tmp" "$tmp.new"
+      fail "Couldn't save $REGION_FILE."
+    fi
+    rm -f "$tmp"
+  else
+    rm -f "$tmp" "$REGION_FILE"
+  fi
+}
+
+# The format the language brings (en_US.UTF-8 for English).
+language_format() {
+  local locale
+  locale=$(karchy-language locale 2>/dev/null) || locale=""
+  echo "${locale:-en_US.UTF-8}"
+}
+
+compiled() { [[ $(LC_ALL=$1 locale charmap 2>/dev/null) == UTF-8 ]]; }
+
+# A name glibc supports in UTF-8, as SUPPORTED writes it ("en_GB" is
+# en_GB.UTF-8); nothing for anything else.
+supported_name() {
+  local name
+  for name in "$1" "$1.UTF-8"; do
+    grep -qxF -- "$name UTF-8" "$SUPPORTED" 2>/dev/null && { echo "$name"; return; }
+  done
+}
+
+# Apps opened from now on: Hyprland's environment, which uwsm-app starts them
+# from, passed on to systemd's and D-Bus's (as karchy-language does). Apps
+# already open keep theirs; the next sign-in reads region.conf.
+session_region() {
+  local value=$1 category
+  [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || return 0
+  for category in $REGION_CATEGORIES; do
+    hyprctl eval "hl.env(\"$category\", \"$value\", true)" >/dev/null 2>&1 || true
+  done
+}
+
+# name<TAB>English name for every UTF-8 locale, from each one's own
+# LC_IDENTIFICATION. Windows' words: "English (United Kingdom)", the
+# language without glibc's "British", "Swiss High" and the like.
+formats() {
+  local name base file
+  while read -r name _; do
+    [[ $name == C.* ]] && continue
+    base=${name/.UTF-8/}
+    file=$LOCALES/$base
+    [[ -f $file ]] || file=$LOCALES/${base%@*}
+    [[ -f $file ]] || continue
+    printf '%s\t%s\n' "$name" "$file"
+  done < <(grep ' UTF-8$' "$SUPPORTED") | awk -F'\t' '
+    function value(line) { sub(/^[a-z]+[ \t]+/, "", line); gsub(/"/, "", line); return line }
+    BEGIN {
+      demonym["American"] demonym["Australian"] demonym["Austrian"] demonym["Brazilian"]
+      demonym["British"] demonym["Canadian"] demonym["European"] demonym["Mexican"] demonym["Swiss"]
+      script["latin"] = "Latin"; script["cyrillic"] = "Cyrillic"; script["devanagari"] = "Devanagari"
+      script["valencia"] = "Valencian"; script["iqtelif"] = "IQTElif"; script["abegede"] = "Abegede"
+    }
+    {
+      language = territory = ""; inside = 0
+      while ((getline line < $2) > 0) {
+        if (line ~ /^LC_IDENTIFICATION/) inside = 1
+        else if (inside && line ~ /^language[ \t]/) language = value(line)
+        else if (inside && line ~ /^territory[ \t]/) territory = value(line)
+        else if (line ~ /^END LC_IDENTIFICATION/) break
+      }
+      close($2)
+      if (language == "") next
+      if (language ~ /^Swiss High /) sub(/^Swiss High /, "", language)
+      split(language, words, " ")
+      if (words[1] in demonym && length(words) > 1) sub(/^[^ ]+ /, "", language)
+      extra = ""
+      if ($1 ~ /@/) { mod = $1; sub(/.*@/, "", mod); extra = ", " (mod in script ? script[mod] : mod) }
+      label = territory != "" ? language " (" territory extra ")" : language (extra != "" ? " (" substr(extra, 3) ")" : "")
+      print $1 "\t" label
+    }' | sort -t$'\t' -k2,2 -f
+}
+
 status() {
   local vertical=false auto
   bar_vertical && vertical=true
@@ -79,12 +201,15 @@ status() {
     --arg lastSync "$(sync_stamp)" \
     --arg format "$(karchy-bar get karchy.clock "$(clock_key)" 2>/dev/null)" \
     --argjson vertical "$vertical" \
+    --arg region "$(region_get format)" \
+    --arg languageFormat "$(language_format)" \
     '{timezone: $timezone,
       autoTimezone: ($auto | startswith("on")),
       autoTimezoneFailed: ($auto == "on\nfailed"),
       ntp: ($ntp == "yes"), synced: ($synced == "yes"),
       lastSync: ($lastSync | tonumber | floor),
-      clock: {format: $format, vertical: $vertical}}'
+      clock: {format: $format, vertical: $vertical},
+      region: {format: $region, languageFormat: $languageFormat}}'
 }
 
 # One D-Bus call that may ask for the password. polkit's refusals become one
@@ -211,6 +336,35 @@ for name in sys.stdin.read().split():
   clock)
     (( $# == 2 )) && [[ -n $2 ]] || usage
     karchy-bar set karchy.clock "$(clock_key)" "$2" >/dev/null || fail "Couldn't save the clock's format."
+    status
+    ;;
+  formats)
+    (( $# == 1 )) || usage
+    formats
+    ;;
+  format)
+    (( $# == 2 )) || usage
+    if [[ $2 == default ]]; then
+      name=""
+    else
+      name=$(supported_name "$2")
+      [[ -n $name ]] || fail "\"$2\" is not a regional format. See: karchy-settings-datetime formats"
+    fi
+    language=$(language_format)
+    [[ $name == "$language" ]] && name=""
+    if [[ -n $name ]] && ! compiled "$name"; then
+      [[ -x $LOCALE_GENERATE ]] || fail "$LOCALE_GENERATE is missing; update karchy-settings"
+      code=0
+      pkexec "$LOCALE_GENERATE" "$name" >/dev/null || code=$?
+      case $code in
+        0) ;;
+        126 | 127) fail "Canceled." ;;
+        *) fail "Couldn't add $name to this computer." ;;
+      esac
+      compiled "$name" || fail "Couldn't add $name to this computer."
+    fi
+    [[ $name == "$(region_get format)" ]] || region_put format "$name"
+    session_region "${name:-$language}"
     status
     ;;
   *) usage ;;

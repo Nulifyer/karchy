@@ -9,10 +9,13 @@ import "../panels/clock" as ClockPanel
 import "../panels/clock/Model.js" as ClockModel
 
 // Settings › Date & time: the time zone, "Set time zone automatically"
-// (D-219), automatic time and the bar clock's format, through
+// (D-219), automatic time, the bar clock's format, and the person's regional
+// format (D-287), through
 // karchy-settings-datetime. The system changes ask for the password in the
 // shell's own dialog. The clock's format is the bar widget's
 // setting in shell.json, the one a right-click on the clock walks through.
+// The region is ~/.config/karchy/region.conf, which I18n watches: what the
+// page shows of it is I18n's.
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -34,9 +37,13 @@ ColumnLayout {
   property string clockFormat: ""
   property bool clockVertical: false
   property var timezones: []
+  // Every regional format: { value: "en_GB.UTF-8", label: "English (United
+  // Kingdom)" }, from `karchy-settings-datetime formats`.
+  property var formats: []
   property string error: ""
   property string errorTitle: ""
-  // Which change is running: "timezone", "autoTimezone", "ntp", "sync" or "clock".
+  // Which change is running: "timezone", "autoTimezone", "ntp", "sync",
+  // "clock" or "format".
   property string busy: ""
   property date now: new Date()
 
@@ -58,6 +65,7 @@ ColumnLayout {
       // canceled goes back to what the system has.
       zoneDropdown.value = root.timezone
       clockDropdown.value = root.clockFormat
+      formatDropdown.value = root.regionFormat
     } catch (e) {}
   }
 
@@ -95,10 +103,32 @@ ColumnLayout {
     return options
   }
 
+  // The regional format in effect, as `formats` names it.
+  readonly property string regionFormat: Commons.I18n.regionFormat || Commons.I18n.languageFormat
+  readonly property var regionLocale: Qt.locale(Commons.I18n.formatLocale)
+
+  // Each format with how it writes this moment, as Windows lists them, so
+  // two Englishes tell apart: "03/12/2026 14:05".
+  readonly property var formatOptions: {
+    var now = root.now
+    var list = root.formats.length > 0 ? root.formats : [{ value: root.regionFormat, label: root.regionFormat }]
+    return list.map(function(format) {
+      var locale = Qt.locale(Commons.I18n.qtLocaleName(format.value))
+      return {
+        value: format.value,
+        label: format.label,
+        description: now.toLocaleDateString(locale, Locale.ShortFormat) + " " + now.toLocaleTimeString(locale, Locale.ShortFormat)
+      }
+    })
+  }
+
   Component.onCompleted: {
     refresh()
     zonesProc.running = true
+    formatsProc.running = true
   }
+
+  onRegionFormatChanged: formatDropdown.value = root.regionFormat
 
   ClockPanel.WallClock {
     step: 60000
@@ -121,6 +151,18 @@ ColumnLayout {
       onStreamFinished: root.timezones = text.split("\n").filter(function(line) { return line !== "" }).map(function(line) {
         var f = line.split("\t")
         return { value: f[0], label: (f[1] ? "(UTC" + f[1] + ") " : "") + f[0].replace(/_/g, " "), description: f[2] || "" }
+      })
+    }
+  }
+
+  Process {
+    id: formatsProc
+    command: ["karchy-settings-datetime", "formats"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: root.formats = text.split("\n").filter(function(line) { return line !== "" }).map(function(line) {
+        var f = line.split("\t")
+        return { value: f[0], label: f[1] || f[0] }
       })
     }
   }
@@ -233,6 +275,41 @@ ColumnLayout {
         options: root.timezones.length > 0 ? root.timezones : (root.timezone !== "" ? [root.timezone] : [])
         onChanged: function(value) { root.change("timezone", ["timezone", value], "Couldn't change the time zone.") }
       }
+    }
+  }
+
+  Section {
+    title: "Region"
+    info: "How dates, times and numbers are written for you. The language stays English. Apps opened from now on use a new format."
+
+    GridLayout {
+      Layout.fillWidth: true
+      columns: root.wide ? 2 : 1
+      columnSpacing: Style.spacing.xxl
+      rowSpacing: Style.spacing.md
+
+      SettingsLabel { text: "Regional format" }
+      SearchableDropdown {
+        id: formatDropdown
+        Layout.fillWidth: true
+        showLabel: false
+        accessibleName: "Regional format"
+        busy: root.busy === "format"
+        enabled: root.busy === "" || busy
+        value: root.regionFormat
+        options: root.formatOptions
+        onChanged: function(value) { root.change("format", ["format", value], "Couldn't change the regional format.") }
+      }
+
+      // What the format writes, as Windows shows under it.
+      SettingsLabel { text: "Date" }
+      SettingValue { value: Commons.I18n.longDate(root.now) }
+
+      SettingsLabel { text: "Time" }
+      SettingValue { value: root.now.toLocaleTimeString(root.regionLocale, Locale.ShortFormat) }
+
+      SettingsLabel { text: "Numbers" }
+      SettingValue { value: Number(1234567.89).toLocaleString(root.regionLocale, "f", 2) }
     }
   }
 

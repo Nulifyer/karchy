@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Settings › Date & time's "Regional format" (D-287): compile a locale this
+  computer doesn't have yet. karchy-settings-datetime runs
+  /usr/lib/karchy/locale-generate <locale> through pkexec, which picks this
+  action by the exec.path below. No password for an active, local session:
+  a regional format is each person's own choice, and the helper only
+  compiles locale data glibc ships.
+-->
+<policyconfig>
+  <vendor>karchy</vendor>
+  <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
+
+  <action id="org.karchy.locale-generate">
+    <description>Add a regional format</description>
+    <message>Add a regional format for dates, times and numbers to this computer.</message>
+    <icon_name>preferences-desktop-locale</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/locale-generate</annotate>
+  </action>
+</policyconfig>

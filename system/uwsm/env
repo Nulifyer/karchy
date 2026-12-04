@@ -10,3 +10,5 @@ fi
 export TERMINAL=xdg-terminal-exec
 # Terminal editor for git, sudoedit and friends (D-58); your own EDITOR wins.
 export EDITOR="${EDITOR:-micro}"
+# The person's regional format (Settings › Date & time, D-287).
+[ -r /usr/lib/karchy/region-env.sh ] && . /usr/lib/karchy/region-env.sh

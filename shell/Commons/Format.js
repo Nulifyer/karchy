@@ -12,9 +12,15 @@
 //             sold and as every system's own page names it, so a 16 GB
 //             machine reads "16 GB" and never "17.2 GB"
 // Neither writes GiB: one unit name on screen, and the base follows what is
-// measured.
+// measured. The decimal sign is the person's regional format's ("25,5 GB" in
+// German, D-287): the session's LC_NUMERIC, which Qt's default locale reads at
+// sign-in, as karchy-format-size reads it. Pass one to override.
 
-function scaled(value, base, units) {
+function decimalSign() {
+  return typeof Qt !== "undefined" && Qt.locale ? (Qt.locale().decimalPoint || ".") : "."
+}
+
+function scaled(value, base, units, decimal) {
   var n = Number(value)
   if (!isFinite(n) || n < 0) return ""
   var unit = 0
@@ -22,15 +28,15 @@ function scaled(value, base, units) {
   while (unit < units.length - 1 && n >= base - 0.5) { n /= base; unit++ }
   // Bytes and kilobytes are whole; above that one decimal, none from 100 up.
   var text = unit < 2 || n >= 99.95 ? String(Math.round(n)) : n.toFixed(1).replace(/\.0$/, "")
-  return text + " " + units[unit]
+  return text.replace(".", decimal === undefined ? decimalSign() : decimal) + " " + units[unit]
 }
 
-function bytes(value) {
-  return scaled(value, 1000, ["B", "kB", "MB", "GB", "TB", "PB"])
+function bytes(value, decimal) {
+  return scaled(value, 1000, ["B", "kB", "MB", "GB", "TB", "PB"], decimal)
 }
 
-function memory(value) {
-  return scaled(value, 1024, ["B", "KB", "MB", "GB", "TB"])
+function memory(value, decimal) {
+  return scaled(value, 1024, ["B", "KB", "MB", "GB", "TB"], decimal)
 }
 
 // The short date, from a locale's long one (Qt's format letters): without the

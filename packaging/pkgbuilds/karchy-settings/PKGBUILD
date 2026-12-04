@@ -252,6 +252,14 @@ package() {
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.auto-timezone.policy"
   install -Dm755 NetworkManager/dispatcher.d/92-karchy-auto-timezone \
     "$pkgdir/usr/lib/NetworkManager/dispatcher.d/92-karchy-auto-timezone"
+  # Each person's regional format (D-287): the root helper that adds a
+  # format to the computer when someone picks one it doesn't have, its polkit
+  # action (no password for the person at the computer), and what the session
+  # and login shells source to set LC_TIME and the rest from region.conf.
+  install -Dm755 datetime/locale-generate "$pkgdir/usr/lib/karchy/locale-generate"
+  install -Dm644 polkit/actions/org.karchy.locale-generate.policy \
+    "$pkgdir/usr/share/polkit-1/actions/org.karchy.locale-generate.policy"
+  install -Dm644 datetime/region-env.sh "$pkgdir/usr/lib/karchy/region-env.sh"
   # Settings › Power: the root helper that writes the lid and hibernate-delay
   # drop-ins (/etc/systemd/{logind,sleep}.conf.d/60-karchy-settings.conf), its
   # polkit action, and the rule that spares the person at the computer the

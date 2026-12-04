@@ -13,8 +13,9 @@
 #                                         written GB, as memory is sold
 #                                         ("16 GB")
 #
-# The shell's own is shell/Commons/Format.js; the two give the same text
-# (tests/format.sh).
+# The decimal sign is the regional format's (LC_NUMERIC: "25,5 GB" in
+# German, D-287). The shell's own is shell/Commons/Format.js; the two give the
+# same text (tests/format.sh).
 
 base=1000 kilo=kB
 if [[ ${1:-} == --memory ]]; then
@@ -23,11 +24,15 @@ if [[ ${1:-} == --memory ]]; then
 fi
 [[ ${1:-} =~ ^[0-9]+$ ]] || { echo "Usage: karchy-format-size [--memory] <bytes>" >&2; exit 2; }
 
-awk -v n="$1" -v base="$base" -v kilo="$kilo" 'BEGIN {
+decimal=$(locale decimal_point 2>/dev/null)
+[[ -n $decimal ]] || decimal=.
+
+# awk itself writes "." whatever LC_NUMERIC says (POSIX mode aside).
+LC_ALL=C awk -v n="$1" -v base="$base" -v kilo="$kilo" -v decimal="$decimal" 'BEGIN {
   split("B " kilo " MB GB TB PB", units, " ")
   unit = 1
   while (unit < 6 && n >= base - 0.5) { n /= base; unit++ }
   if (unit < 3 || n >= 99.95) text = sprintf("%d", n + 0.5)
-  else { text = sprintf("%.1f", n); sub(/\.0$/, "", text) }
+  else { text = sprintf("%.1f", n); sub(/\.0$/, "", text); sub(/\./, decimal, text) }
   print text " " units[unit]
 }'

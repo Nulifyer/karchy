@@ -23,11 +23,42 @@ QtObject {
 
   readonly property string language: languageCode(languageFile.text())
   readonly property var localeSettings: parseCatalog(registryFile.text())[root.language] || ({})
-  readonly property string formatLocale: localeSettings.formatLocale || "en-US"
-  // From the registry: how numbers are written and which way text runs.
-  readonly property string decimal: localeSettings.decimal || "."
+
+  // The person's regional format (Settings › Date & time, D-287), from
+  // ~/.config/karchy/region.conf, which karchy-settings-datetime writes:
+  // "en_GB.UTF-8", or "" for the language's. Read at once (blockLoading), then at every change: dates
+  // follow at once. A load that fails (the file removed) clears it.
+  property string regionText: regionFile.text()
+  readonly property var region: parseRegion(regionText)
+  readonly property string regionFormat: region.format || ""
+  // The format the language brings, used without one of the person's own.
+  readonly property string languageFormat: localeSettings.locale || "en_US.UTF-8"
+
+  // Dates, times and numbers in the regional format, else the language's.
+  readonly property string formatLocale: regionFormat !== "" ? qtLocaleName(regionFormat) : (localeSettings.formatLocale || "en-US")
+  // How numbers are written (the regional format's decimal sign, else the
+  // registry's) and which way text runs.
+  readonly property string decimal: regionFormat !== "" ? (Qt.locale(formatLocale).decimalPoint || ".") : (localeSettings.decimal || ".")
   readonly property string zeroDigit: localeSettings.zeroDigit || "0"
   readonly property bool rightToLeft: localeSettings.direction === "rtl"
+
+  // glibc's name for a locale as Qt takes it: "en_GB.UTF-8" is "en_GB",
+  // "sr_RS@latin" is "sr_Latn_RS" (a modifier naming a script), "ca_ES@valencia" "ca_ES".
+  function qtLocaleName(name) {
+    var m = /^([a-z]{2,3})(?:_([A-Z]{2}))?(?:\.[^@]*)?(?:@([a-z]+))?$/.exec(String(name || ""))
+    if (!m) return "C"
+    var script = { latin: "Latn", cyrillic: "Cyrl", devanagari: "Deva" }[m[3] || ""]
+    return [m[1], script, m[2]].filter(function(part) { return !!part }).join("_")
+  }
+
+  function parseRegion(raw) {
+    var out = ({})
+    String(raw || "").split("\n").forEach(function(line) {
+      var m = /^(format)=([A-Za-z0-9_.@-]+)$/.exec(line.trim())
+      if (m) out[m[1]] = m[2]
+    })
+    return out
+  }
 
   // Reading text() makes blockLoading take effect on the first lookup.
   // These bindings also rebuild the maps when a watched catalog changes.
@@ -122,6 +153,17 @@ QtObject {
     printErrors: false
     blockLoading: true
     onFileChanged: reload()
+  }
+
+  property FileView regionFile: FileView {
+    path: root.configHome + "/karchy/region.conf"
+    watchChanges: true
+    printErrors: false
+    blockLoading: true
+    onFileChanged: reload()
+    onLoaded: root.regionText = text()
+    // Gone when the defaults come back, whatever text() still holds.
+    onLoadFailed: root.regionText = ""
   }
 
   property FileView registryFile: FileView {

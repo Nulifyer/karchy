@@ -15,7 +15,7 @@ check() {
 }
 
 format() {
-  "$js" -e 'const F = require(process.argv[1]); console.log(F[process.argv[2]](process.argv[3]))' \
+  "$js" -e 'const F = require(process.argv[1]); console.log(F[process.argv[2]](process.argv[3], process.argv[4]))' \
     "$root/shell/Commons/Format.js" "$@"
 }
 
@@ -52,6 +52,26 @@ done <<'SIZES'
 SIZES
 
 "$root/bin/karchy-format-size" x 2>/dev/null && { echo "FAIL: a size that is not a number is accepted"; fail=1; }
+
+# The regional format's decimal sign (D-287): the shell's when given one, the
+# command's from LC_NUMERIC, through a German locale compiled for the test
+# alone (localedef into a folder of its own, read through LOCPATH; glibc then
+# looks nowhere else, so the whole locale is German).
+check "bytes with a decimal comma (shell)" "$(format bytes 25460000000 ,)" "25,5 GB"
+check "memory with a decimal comma (shell)" "$(format memory 2362232012 ,)" "2,2 GB"
+check "whole sizes have no sign (shell)" "$(format bytes 4000000000 ,)" "4 GB"
+locales=$(mktemp -d)
+trap 'rm -rf "$locales"' EXIT
+if localedef -i de_DE -f UTF-8 "$locales/de_DE.UTF-8" 2>/dev/null; then
+  german() { LOCPATH=$locales LC_ALL=de_DE.UTF-8 "$root/bin/karchy-format-size" "$@"; }
+  check "bytes with a decimal comma (command)" "$(german 25460000000)" "25,5 GB"
+  check "memory with a decimal comma (command)" "$(german --memory 2362232012)" "2,2 GB"
+  check "whole sizes have no sign (command)" "$(german 4000000000)" "4 GB"
+else
+  echo "skip: the decimal comma of the command (localedef couldn't compile de_DE)"
+  [[ -z ${CI:-} ]] || fail=1
+fi
+check "a locale that isn't there writes a point" "$(env -u LC_ALL LC_NUMERIC=xx_YY.UTF-8 "$root/bin/karchy-format-size" 25460000000 2>/dev/null)" "25.5 GB"
 
 # The short date and the clock face's date, from a locale's long format.
 while IFS='|' read -r long short day; do

@@ -61,7 +61,7 @@ const notSettings = {
   apps: ["Default apps"],
   power: ["Power", "Screen & sleep", "Battery", "Second warning", "Dimmed screen brightness"],
   storage: ["Storage", "Description"],
-  datetime: ["Date & time", "Time", "Now", "Last synced", "Shows"],
+  datetime: ["Date & time", "Time", "Now", "Last synced", "Shows", "Region", "Date", "Numbers"],
   users: ["Users", "Remove", "New user", "Username", "Full name", "Password", "Repeat it", "Administrator", "Signing in", "New password"],
   security: ["Security", "Passwords", "Startup", "Security key"],
   ssh: ["SSH & Git", "Server", "Connect with", "Who can sign in"],

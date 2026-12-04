@@ -1,0 +1,77 @@
+#!/bin/bash
+
+# karchy: makes one regional format available on this computer (D-287), as
+# root. Installed as /usr/lib/karchy/locale-generate and run only through
+#   pkexec /usr/lib/karchy/locale-generate <locale>
+# by karchy-settings-datetime (polkit action org.karchy.locale-generate),
+# when someone picks a regional format in Settings › Date & time that this
+# computer doesn't have yet. glibc needs each locale compiled before a
+# program can use it, and the installer compiles only en_US.UTF-8: so
+# formats are compiled as people choose them, never all of them.
+#
+#   <locale>   a UTF-8 locale glibc supports, as /usr/share/i18n/SUPPORTED
+#              names it: en_GB.UTF-8, de_DE.UTF-8, sr_RS@latin
+#
+# It turns the locale's line on in /etc/locale.gen (or adds it) and runs
+# locale-gen, which compiles every line that is on. It never turns a line off:
+# someone else on the computer may use it.
+#
+# Threat reasoning. polkit lets any active, local session run this without a
+# password: a regional format is each person's own choice, as in Windows, and
+# all this does is compile locale data glibc ships. So assume the caller is
+# any program in such a session.
+# - What it can reach: one more line in /etc/locale.gen and a locale-gen
+#   run, only for a name /usr/share/i18n/SUPPORTED lists with UTF-8. The
+#   worst outcome is a few megabytes of compiled locales and a few seconds of
+#   one CPU per call.
+# - Input is argv only: one name, matched against a pattern and then against
+#   SUPPORTED's lines exactly, before anything is touched. The name is written
+#   into /etc/locale.gen only as that SUPPORTED line; nothing else from the
+#   caller is used as a path or a command.
+# - Only packaged, root-owned programs are run, by absolute path, with a
+#   fixed PATH and none of the caller's environment.
+
+set -uo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+
+SUPPORTED=/usr/share/i18n/SUPPORTED
+LOCALE_GEN=/etc/locale.gen
+
+fail() {
+  echo "locale-generate: $1" >&2
+  exit "${2:-1}"
+}
+
+(( $# == 1 )) || fail "usage: locale-generate <locale>" 64
+name=$1
+[[ $name =~ ^[a-z]{2,3}(_[A-Z]{2})?(\.UTF-8)?(@[a-z]+)?$ ]] || fail "usage: locale-generate <locale>" 64
+line="$name UTF-8"
+grep -qxF -- "$line" "$SUPPORTED" || fail "glibc has no UTF-8 locale $name" 64
+(( EUID == 0 )) || fail "must run as root, through pkexec" 77
+
+exec 9>/run/karchy-locale-generate.lock
+flock 9
+
+# Compiled already (by an earlier call, or by hand).
+[[ $(LC_ALL=$name locale charmap 2>/dev/null) == UTF-8 ]] && exit 0
+
+if ! grep -qxF -- "$line" "$LOCALE_GEN"; then
+  tmp=$(mktemp "${LOCALE_GEN%/*}/.locale.gen.XXXXXX") || fail "can't write $LOCALE_GEN"
+  trap 'rm -f -- "$tmp"' EXIT
+  # Its commented line, as glibc ships the file, is turned on in place.
+  if grep -qxF -- "#$line" "$LOCALE_GEN"; then
+    awk -v off="#$line" -v on="$line" '$0 == off && !done { print on; done = 1; next } { print }' "$LOCALE_GEN" >"$tmp"
+  else
+    cat -- "$LOCALE_GEN" >"$tmp"
+    printf '%s\n' "$line" >>"$tmp"
+  fi
+  chmod 644 "$tmp"
+  mv -f -- "$tmp" "$LOCALE_GEN"
+  trap - EXIT
+fi
+
+locale-gen >/dev/null || fail "locale-gen failed"
+[[ $(LC_ALL=$name locale charmap 2>/dev/null) == UTF-8 ]] || fail "$name was not compiled"
