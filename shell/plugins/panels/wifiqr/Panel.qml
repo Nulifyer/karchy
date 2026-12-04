@@ -253,7 +253,7 @@ Item {
 
           Text {
             textFormat: Text.PlainText
-            text: root.ssid || "Wi-Fi"
+            text: root.ssid || I18n.t("wifiqr.wifi")
             color: root.onScrimDim
             font.family: root.fontFamily
             font.pixelSize: Style.font.caption

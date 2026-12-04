@@ -171,7 +171,7 @@ function health(disk) {
   var state = ["good", "warning", "asleep"].indexOf(h.health) !== -1 ? h.health : "unknown"
   var words = { good: Words.t("storage.health.good", "good"), warning: Words.t("storage.health.warning", "warning"),
     unknown: Words.t("storage.health.unknown", "unknown"), asleep: "" }
-  return { state: state, text: words[state], facts: facts.join(Words.t("common.listComma", ", ")), details: details }
+  return { state: state, text: words[state], facts: Words.list(facts), details: details }
 }
 
 function two(n) { return (n < 10 ? "0" : "") + n }

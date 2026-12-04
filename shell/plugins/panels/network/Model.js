@@ -434,7 +434,7 @@ function headerDetail(info, fmt) {
 function speedTestConnection(info, tr) {
   var value = info || {}
   var name = ""
-  if (value.type === "wifi") name = value.ssid || "Wi-Fi"
+  if (value.type === "wifi") name = value.ssid || tr("network.wifi")
   else if (value.type === "ethernet") name = tr("network.ethernet")
   if (name && value.vpn_full === "yes") name = tr("network.viaVpn").replace("%1", name)
   return name

@@ -24,6 +24,12 @@ function tn(key, count, one, other) {
   return source ? source.tn(key, count, english) : english
 }
 
+// ITEMS joined as a list in the language's way (I18n.list).
+function list(items) {
+  var source = i18n()
+  return source ? source.list(items) : items.join(", ")
+}
+
 // TEXT with each %1, %2… replaced by ARGS[0], ARGS[1]… in one pass.
 function fill(text, args) {
   return String(text).replace(/%(\d)/g, function(hole, n) {
@@ -63,4 +69,4 @@ function memory(value) {
 }
 
 if (typeof module !== "undefined")
-  module.exports = { t: t, tn: tn, fill: fill, number: number, count: count, unit: unit, bytes: bytes, memory: memory }
+  module.exports = { t: t, tn: tn, list: list, fill: fill, number: number, count: count, unit: unit, bytes: bytes, memory: memory }

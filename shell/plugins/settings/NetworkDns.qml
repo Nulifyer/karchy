@@ -328,7 +328,7 @@ Section {
           Layout.minimumHeight: root.linkRows.length === 1 ? Style.spacing.controlHeight : 0
           verticalAlignment: Text.AlignVCenter
           textFormat: Text.PlainText
-          text: modelData.value + ", on " + modelData.label
+          text: Commons.I18n.t("network.dnsOnLink").arg(modelData.value).arg(modelData.label)
           color: modelData.color !== undefined ? modelData.color : Commons.Color.textSecondary
           font.family: Style.font.family
           font.pixelSize: Style.font.body

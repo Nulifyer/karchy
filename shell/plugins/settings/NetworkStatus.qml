@@ -28,7 +28,7 @@ Section {
   }
 
   function kindLabel(c) {
-    return c.type === "wifi" ? "Wi-Fi" : c.type === "ethernet" ? Commons.I18n.t("network.ethernet") : Commons.I18n.t("network.vpn")
+    return c.type === "wifi" ? Commons.I18n.t("network.wifi") : c.type === "ethernet" ? Commons.I18n.t("network.ethernet") : Commons.I18n.t("network.vpn")
   }
 
   // "9.9.9.9 (dns.quad9.net)": the address, and the name its certificate is
@@ -41,7 +41,7 @@ Section {
     var names = servers.map(function(parts) { return parts[1] || "" })
     var shared = names.length > 0 && names.every(function(n) { return n !== "" && n === names[0] })
     var list = servers.map(function(parts) { return !shared && parts[1] ? parts[0] + " (" + parts[1] + ")" : parts[0] })
-    return list.join(", ") + (shared ? " (" + names[0] + ")" : "")
+    return Commons.I18n.list(list) + (shared ? " (" + names[0] + ")" : "")
   }
 
   function linkText(c) {
@@ -52,7 +52,7 @@ Section {
     if (band !== "") parts.push(band)
     if (c.bitrate_mbps) parts.push(Commons.I18n.t("network.mbits").arg(Commons.I18n.formatNumber(Math.round(c.bitrate_mbps))))
     if (c.signal) parts.push(Commons.I18n.t("network.signalPercent").arg(Commons.I18n.formatNumber(c.signal)))
-    return parts.join(", ")
+    return Commons.I18n.list(parts)
   }
 
   function rowsFor(c) {

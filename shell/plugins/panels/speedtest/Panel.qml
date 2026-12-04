@@ -183,7 +183,7 @@ Item {
       onStreamFinished: {
         var fields = String(text || "").replace(/\n+$/, "").split("\t")
         var name = ""
-        if (fields[0] === "wifi") name = fields[1] || "Wi-Fi"
+        if (fields[0] === "wifi") name = fields[1] || I18n.t("network.wifi")
         else if (fields[0] === "ethernet") name = I18n.t("network.ethernet")
         // The fifth field is the VPN the internet goes through, if any.
         if (name && fields[4]) name = I18n.t("network.viaVpn").arg(name)

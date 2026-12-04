@@ -99,6 +99,11 @@ QtObject {
     return fallback !== undefined ? fallback : key
   }
 
+  // ITEMS joined as a list in the language's way (", " in English).
+  function list(items) {
+    return items.join(t("common.listComma", ", "))
+  }
+
   // The form of a plural entry for count, by the language's plural rules
   // (Plural.js). The English entry answers when the translation has none.
   function tn(key, count, fallback) {

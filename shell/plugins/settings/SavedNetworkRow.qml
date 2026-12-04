@@ -36,7 +36,7 @@ ColumnLayout {
   function focusHeader() { header.forceActiveFocus() }
 
   function summary() {
-    var parts = [wifi ? "Wi-Fi" : Commons.I18n.t("network.ethernet")]
+    var parts = [wifi ? Commons.I18n.t("network.wifi") : Commons.I18n.t("network.ethernet")]
     if (profile.active) parts.push(Commons.I18n.t("network.profileConnected"))
     if (trustReason === "trusted" || (trusted && !profile.active)) parts.push(Commons.I18n.t("network.savedTrusted"))
     else if (trustReason === "different router") parts.push(Commons.I18n.t("network.savedDifferentRouter"))
@@ -44,7 +44,7 @@ ColumnLayout {
     else if (trustReason === "needs re-trust") parts.push(Commons.I18n.t("network.savedNeedsRetrust"))
     if (profile.metered) parts.push(Commons.I18n.t("network.savedMetered"))
     if (!profile.autoconnect) parts.push(Commons.I18n.t("network.savedNoAuto"))
-    return parts.join(", ")
+    return Commons.I18n.list(parts)
   }
 
   readonly property bool trustWarning: ["different router", "router unknown", "needs re-trust"].indexOf(trustReason) >= 0

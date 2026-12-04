@@ -275,7 +275,7 @@ function find(apps, id) {
 
 function list(words) {
   if (words.length <= 1) return words.join("")
-  return Words.fill(Words.t("common.listAnd", "%1 and %2"), [words.slice(0, -1).join(Words.t("common.listComma", ", ")), words[words.length - 1]])
+  return Words.fill(Words.t("common.listAnd", "%1 and %2"), [Words.list(words.slice(0, -1)), words[words.length - 1]])
 }
 
 function capitalized(s) {

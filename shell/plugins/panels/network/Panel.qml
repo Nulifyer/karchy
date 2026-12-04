@@ -587,8 +587,8 @@ Panel {
   // The connected network's title: the SSID, or "Ethernet (1gbit)".
   readonly property string connectedTitle: {
     var title = ""
-    if (kind === "wifi" && connectedWifiNetwork) title = connectedWifiNetwork.name || "Wi-Fi"
-    else if (kind === "wifi") title = info.ssid || "Wi-Fi"
+    if (kind === "wifi" && connectedWifiNetwork) title = connectedWifiNetwork.name || Commons.I18n.t("network.wifi")
+    else if (kind === "wifi") title = info.ssid || Commons.I18n.t("network.wifi")
     else if (kind === "ethernet") title = Commons.I18n.t("network.ethernet")
     var detail = kind === "ethernet" ? headerDetail() : ""
     return detail !== "" ? title + " (" + detail + ")" : title
@@ -1431,7 +1431,7 @@ Panel {
               checked: Networking.wifiEnabled
               hasCursor: root.toggleHeaderHasCursor
               foreground: root.panelText
-              accessibleName: "Wi-Fi"
+              accessibleName: Commons.I18n.t("network.wifi")
               Layout.alignment: Qt.AlignVCenter
               onHovered: function(on) { if (on) root.setHeaderCursor(root.toggleHeaderIndex) }
               onToggled: root.toggleNetwork()
