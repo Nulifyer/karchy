@@ -29,7 +29,7 @@ if [[ -n $day ]] && ! grep -q '^firstDay=' "$region" 2>/dev/null; then
       cat "$region"
       [[ -z $(tail -c 1 "$region") ]] || echo
     else
-      printf '# Settings › Date & time › Region (karchy-settings-datetime)\n'
+      printf '# Settings › Language & region (karchy-settings-datetime)\n'
     fi
     printf 'firstDay=%s\n' "$day"
   } >"$tmp"; then

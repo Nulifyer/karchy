@@ -1,4 +1,4 @@
 {
-  "datetime.displayLanguage": "Langue d'affichage",
-  "datetime.languageFailed": "Impossible de changer la langue."
+  "language.displayLanguage": "Langue d'affichage",
+  "language.languageFailed": "Impossible de changer la langue."
 }

@@ -56,6 +56,7 @@ One card width at every level; the header shows where you are ("Reload"), or "Se
 | Settings › Power | `karchy settings power` | power, sleep, idle, hibernate |
 | Settings › Storage | `karchy settings storage` | disk, storage, space, bees, smart, nas, smb, samba, share, network shares, mount |
 | Settings › Date & time | `karchy settings datetime` | timezone, time, clock, date, ntp |
+| Settings › Language & region | `karchy settings language` | language, region, locale, regional format, date format, number format, display language, first day of week |
 | Settings › Accessibility | `karchy settings accessibility` | accessibility, a11y, magnifier, zoom, high contrast, contrast, cursor size, animations, reduce motion |
 | Settings › Users | `karchy settings users` | user, users, account, accounts, add user, sign in, automatic sign-in, login, auto-login |
 | Settings › Security | `karchy settings security` | security, fingerprint, fido2, yubikey, security key, password, passwd, change password, drive password, luks, encryption, keyring, saved passwords |

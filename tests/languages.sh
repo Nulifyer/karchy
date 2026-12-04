@@ -4,7 +4,7 @@
 # karchy-lang-fr with one; karchy's own package leaves the folder to it;
 # installed into a made-up root, `karchy-language` lists it and switches to
 # it, karchy-i18n, the session's LANG and (with Quickshell) the shell and
-# Settings › Date & time follow; removed, everyone who had it is in English
+# Settings › Language & region follow; removed, everyone who had it is in English
 # again, without errors. makepkg builds the real package where it is
 # installed; without it, the PKGBUILDs' package() functions are run as
 # makepkg runs them (NO_MAKEPKG=1 tries that here).
@@ -140,20 +140,26 @@ is "karchy-language names" "$(run karchy-language names)" "french"
 has "Settings' search finds the language row" "$(run karchy-settings-search --hardware)" '"languages":true'
 
 # The shell, drawn offscreen with the installed tree (tools/shell-render).
-render() { # <name>
+render() { # <name> [<page>]
   ln -sfn "$root/themes" "$K/themes"
   "$root/tools/shell-render" --log --repo "$K" --home "$home" --out "$t/shots" --wait 3000 \
-    --payload '{"section":"datetime"}' settings "$1:1100x1600" >"$t/render-$1.log" 2>&1
+    --payload "{\"section\":\"${2:-language}\"}" settings "$1:1100x800" >"$t/render-$1.log" 2>&1
 }
 month_fr=$(LC_ALL=C date +%m | awk '{split("janvier février mars avril mai juin juillet août septembre octobre novembre décembre", m, " "); print m[$1 + 0]}')
 month_en=$(LC_ALL=C date +%B)
 if command -v quickshell >/dev/null && [[ -z ${CI:-} ]]; then
   render fr
   text=$(cat "$t/shots/fr.txt" 2>/dev/null)
-  has "Settings › Date & time shows the language row, in French" "$text" "Langue d'affichage"
+  has "Settings › Language & region shows the language row, in French" "$text" "Langue d'affichage"
   has "...with French picked" "$text" "Français"
   has "...and the date with French month names" "$text" "$month_fr"
   is "...no QML warning" "$(qml_errors "$t/render-fr.log")" ""
+  # The language is that page's alone (D-345).
+  render fr-datetime datetime
+  text=$(cat "$t/shots/fr-datetime.txt" 2>/dev/null)
+  has "Settings › Date & time is drawn" "$text" "Time zone"
+  lacks "...without the language row" "$text" "Langue d'affichage"
+  is "...no QML warning" "$(qml_errors "$t/render-fr-datetime.log")" ""
 else
   echo "skip Quickshell is not here: the shell isn't drawn"
 fi
@@ -173,12 +179,12 @@ has "...and French can't be picked" "$out" "isn't installed"
 if command -v quickshell >/dev/null && [[ -z ${CI:-} ]]; then
   render en
   text=$(cat "$t/shots/en.txt" 2>/dev/null)
-  lacks "Settings › Date & time has no language row" "$text" "Langue d'affichage"
+  lacks "Settings › Language & region has no language row" "$text" "Langue d'affichage"
   lacks "...nor an English one" "$text" "Display language"
   has "...and the date has English month names" "$text" "$month_en"
   is "...no QML warning" "$(qml_errors "$t/render-en.log")" ""
   # The pictures, for a person to look at.
-  mkdir -p "$root/out/languages" && cp "$t/shots/fr.png" "$t/shots/en.png" "$root/out/languages/" 2>/dev/null
+  mkdir -p "$root/out/languages" && cp "$t/shots/fr.png" "$t/shots/fr-datetime.png" "$t/shots/en.png" "$root/out/languages/" 2>/dev/null
 fi
 
 # English's registry is karchy's own; the test language never reaches it.

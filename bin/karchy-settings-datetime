@@ -127,7 +127,7 @@ region_put() {
   [[ -r $REGION_FILE ]] && grep -v -e "^$key=" -e '^#' -e '^$' "$REGION_FILE" >"$tmp"
   [[ -n $value ]] && printf '%s=%s\n' "$key" "$value" >>"$tmp"
   if [[ -s $tmp ]]; then
-    if ! { printf '# Settings › Date & time › Region (karchy-settings-datetime)\n'; cat "$tmp"; } >"$tmp.new" ||
+    if ! { printf '# Settings › Language & region (karchy-settings-datetime)\n'; cat "$tmp"; } >"$tmp.new" ||
       ! mv -f "$tmp.new" "$REGION_FILE"; then
       rm -f "$tmp" "$tmp.new"
       fail "Couldn't save $REGION_FILE."

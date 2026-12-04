@@ -117,9 +117,9 @@ write_session_env() {
   local code=$1 locale=$2
   mkdir -p "$(dirname "$session_env")"
   if [[ $code == en ]]; then
-    printf '# The session language, set by karchy-language (Settings > Date & time).\nexport LANG=%s\n' "$locale" >"$session_env"
+    printf '# The session language, set by karchy-language (Settings > Language & region).\nexport LANG=%s\n' "$locale" >"$session_env"
   else
-    printf '# The session language, set by karchy-language (Settings > Date & time),\n# while its package (karchy-lang-%s) is installed.\nif [ -f "${KARCHY_PATH:-/usr/share/karchy}/default/i18n/%s/shell.json" ]; then\n  export LANG=%s\nelse\n  export LANG=%s\nfi\n' \
+    printf '# The session language, set by karchy-language (Settings > Language & region),\n# while its package (karchy-lang-%s) is installed.\nif [ -f "${KARCHY_PATH:-/usr/share/karchy}/default/i18n/%s/shell.json" ]; then\n  export LANG=%s\nelse\n  export LANG=%s\nfi\n' \
       "$code" "$code" "$locale" "$(locale_for en)" >"$session_env"
   fi
 }

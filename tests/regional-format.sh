@@ -157,7 +157,7 @@ echo en_GB.UTF-8 >>$t/compiled
 is "a format that is there" "$(datetime format en_GB | jq -c '.region.format')" '"en_GB.UTF-8"'
 is "...asks nothing of root" "$(log)" ""
 is "...is the person's" "$(keys)" "format=en_GB.UTF-8 "
-head -n 1 "$conf" | grep -q '^# Settings › Date & time' && ok "the file says what writes it" || bad "the file's first line"
+head -n 1 "$conf" | grep -q '^# Settings › Language & region' && ok "the file says what writes it" || bad "the file's first line"
 
 # ---- the first day
 datetime first-day thursday >/dev/null

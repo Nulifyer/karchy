@@ -8,16 +8,13 @@ import qs.Ui
 import "../panels/clock" as ClockPanel
 import "../panels/clock/Model.js" as ClockModel
 
-// Settings › Date & time: the time zone, "Set time zone automatically"
-// (D-219), automatic time, the bar clock's format, and the person's regional
-// format and first day of the week (D-287, D-288), through
-// karchy-settings-datetime. The system changes ask for the password in the
-// shell's own dialog. The clock's format is the bar widget's
-// setting in shell.json, the one a right-click on the clock walks through.
-// The region is ~/.config/karchy/region.conf, which I18n watches: what the
-// page shows of it is I18n's. The display language (karchy-language) is a
-// row of the Region section while a language besides English is installed
-// (D-343), as Windows has its display language beside the regional format.
+// Settings › Date & time, as Windows' page of that name: the time, automatic
+// time, the time zone with "Set time zone automatically" (D-219), and the
+// bar clock's format, through karchy-settings-datetime. The system changes
+// ask for the password in the shell's own dialog. The clock's format is the
+// bar widget's setting in shell.json, the one a right-click on the clock
+// walks through. The language and the regional format are the next page's,
+// Language & region (D-345).
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -39,16 +36,10 @@ ColumnLayout {
   property string clockFormat: ""
   property bool clockVertical: false
   property var timezones: []
-  // Every regional format: { value: "en_GB.UTF-8", label: "English (United
-  // Kingdom)" }, from `karchy-settings-datetime formats`.
-  property var formats: []
-  // The installed languages by their own names, { value: "fr", label:
-  // "Français" }; English alone hides the row.
-  property var languages: []
   property string error: ""
   property string errorTitle: ""
-  // Which change is running: "timezone", "autoTimezone", "ntp", "sync",
-  // "clock", "format" or "firstDay".
+  // Which change is running: "timezone", "autoTimezone", "ntp", "sync" or
+  // "clock".
   property string busy: ""
   property date now: new Date()
 
@@ -70,8 +61,6 @@ ColumnLayout {
       // canceled goes back to what the system has.
       zoneDropdown.value = root.timezone
       clockDropdown.value = root.clockFormat
-      formatDropdown.value = root.regionFormat
-      firstDayDropdown.value = root.firstDayName
     } catch (e) {}
   }
 
@@ -109,44 +98,10 @@ ColumnLayout {
     return options
   }
 
-  // The regional format in effect, as `formats` names it, and the first day.
-  readonly property string regionFormat: Commons.I18n.regionFormat || Commons.I18n.languageFormat
-  readonly property string firstDayName: Commons.I18n.weekdayNames[Commons.I18n.firstDayOfWeek] || "monday"
-  readonly property var regionLocale: Qt.locale(Commons.I18n.formatLocale)
-  // The page's own words are English (D-49), whatever the format.
-  readonly property var englishLocale: Qt.locale("en_US")
-
-  // Each format with how it writes this moment, as Windows lists them, so
-  // two Englishes tell apart: "03/12/2026 14:05" (its order and digits, the
-  // language's names, D-287).
-  readonly property var formatOptions: {
-    var now = root.now
-    var list = root.formats.length > 0 ? root.formats : [{ value: root.regionFormat, label: root.regionFormat }]
-    return list.map(function(format) {
-      var locale = Qt.locale(Commons.I18n.qtLocaleName(format.value))
-      return {
-        value: format.value,
-        label: format.label,
-        description: Commons.I18n.formatDate(now, Locale.ShortFormat, locale) + " " + Commons.I18n.formatTime(now, Locale.ShortFormat, locale)
-      }
-    })
-  }
-
-  readonly property var firstDayOptions: Commons.I18n.weekdayNames.map(function(name, day) {
-    return { value: name, label: root.englishLocale.dayName(day, Locale.LongFormat) }
-  })
-
   Component.onCompleted: {
     refresh()
     zonesProc.running = true
-    formatsProc.running = true
-    languagesProc.running = true
   }
-
-  // The format's own first day is no choice of the person's, so a new
-  // format brings its own.
-  onFirstDayNameChanged: firstDayDropdown.value = root.firstDayName
-  onRegionFormatChanged: formatDropdown.value = root.regionFormat
 
   ClockPanel.WallClock {
     step: 60000
@@ -171,42 +126,6 @@ ColumnLayout {
         return { value: f[0], label: (f[1] ? "(UTC" + f[1] + ") " : "") + f[0].replace(/_/g, " "), description: f[2] || "" }
       })
     }
-  }
-
-  Process {
-    id: formatsProc
-    command: ["karchy-settings-datetime", "formats"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.formats = text.split("\n").filter(function(line) { return line !== "" }).map(function(line) {
-        var f = line.split("\t")
-        return { value: f[0], label: f[1] || f[0] }
-      })
-    }
-  }
-
-  Process {
-    id: languagesProc
-    command: ["karchy-language", "list"]
-    stdout: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: root.languages = text.split("\n").filter(function(line) { return line !== "" }).map(function(line) {
-        var f = line.split("\t")
-        return { value: f[1], label: f[0] }
-      })
-    }
-  }
-
-  Process {
-    id: languageProc
-    stderr: StdioCollector {
-      waitForEnd: true
-      onStreamFinished: {
-        root.error = text.trim()
-        if (root.error !== "") root.errorTitle = Commons.I18n.t("datetime.languageFailed")
-      }
-    }
-    onExited: root.busy = ""
   }
 
   // A change prints the new status on success and its reason on stderr.
@@ -317,76 +236,6 @@ ColumnLayout {
         options: root.timezones.length > 0 ? root.timezones : (root.timezone !== "" ? [root.timezone] : [])
         onChanged: function(value) { root.change("timezone", ["timezone", value], "Couldn't change the time zone.") }
       }
-    }
-  }
-
-  Section {
-    title: "Region"
-    info: "How dates, times and numbers are written for you, with month and day names in your language. Apps opened from now on use a new format."
-
-    GridLayout {
-      Layout.fillWidth: true
-      columns: root.wide ? 2 : 1
-      columnSpacing: Style.spacing.xxl
-      rowSpacing: Style.spacing.md
-
-      SettingsLabel { visible: root.languages.length > 1; text: Commons.I18n.t("datetime.displayLanguage") }
-      Dropdown {
-        visible: root.languages.length > 1
-        Layout.fillWidth: true
-        showLabel: false
-        accessibleName: Commons.I18n.t("datetime.displayLanguage")
-        busy: root.busy === "language"
-        enabled: root.busy === "" || busy
-        value: Commons.I18n.language
-        options: root.languages
-        onChanged: function(value) {
-          if (languageProc.running || value === Commons.I18n.language) return
-          root.error = ""
-          root.busy = "language"
-          languageProc.command = ["karchy-language", value]
-          languageProc.running = true
-        }
-      }
-
-      SettingsLabel { text: "Regional format" }
-      SearchableDropdown {
-        id: formatDropdown
-        Layout.fillWidth: true
-        showLabel: false
-        accessibleName: "Regional format"
-        busy: root.busy === "format"
-        enabled: root.busy === "" || busy
-        value: root.regionFormat
-        options: root.formatOptions
-        onChanged: function(value) { root.change("format", ["format", value], "Couldn't change the regional format.") }
-      }
-
-      SettingsLabel { text: "First day of week" }
-      Dropdown {
-        id: firstDayDropdown
-        Layout.fillWidth: true
-        showLabel: false
-        accessibleName: "First day of week"
-        busy: root.busy === "firstDay"
-        enabled: root.busy === "" || busy
-        value: root.firstDayName
-        options: root.firstDayOptions
-        onChanged: function(value) {
-          root.change("firstDay", ["first-day", value === Commons.I18n.weekdayNames[Commons.I18n.formatFirstDayOfWeek] ? "default" : value],
-            "Couldn't change the first day of the week.")
-        }
-      }
-
-      // What the format writes, as Windows shows under it.
-      SettingsLabel { text: "Date" }
-      SettingValue { value: Commons.I18n.longDate(root.now) }
-
-      SettingsLabel { text: "Time" }
-      SettingValue { value: Commons.I18n.formatTime(root.now, Locale.ShortFormat) }
-
-      SettingsLabel { text: "Numbers" }
-      SettingValue { value: Number(1234567.89).toLocaleString(root.regionLocale, "f", 2) }
     }
   }
 

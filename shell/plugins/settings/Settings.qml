@@ -118,6 +118,8 @@ Item {
     { id: "power", label: "Power", iconName: "system.power", group: 3 },
     { id: "storage", label: "Storage", iconName: "disk", group: 3 },
     { id: "datetime", label: "Date & time", iconName: "time", group: 3 },
+    // Windows' two pages of Time & language (D-345).
+    { id: "language", label: "Language & region", iconName: "language", group: 3 },
     // Where Windows has it: after Time & language, before the accounts.
     { id: "accessibility", label: "Accessibility", iconName: "accessibility", group: 3 },
     { id: "users", label: "Users", iconName: "account.user", group: 4 },
@@ -535,6 +537,7 @@ Item {
       case "security": return "SecuritySection.qml"
       case "ssh": return "SshSection.qml"
       case "datetime": return "DateTimeSection.qml"
+      case "language": return "LanguageSection.qml"
       case "accessibility": return "AccessibilitySection.qml"
       case "appearance": return "AppearanceSection.qml"
       case "fonts": return "FontsSection.qml"

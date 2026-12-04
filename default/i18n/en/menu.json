@@ -74,6 +74,9 @@
   "settings.datetime": {
     "label": "Date & time"
   },
+  "settings.language": {
+    "label": "Language & region"
+  },
   "settings.accessibility": {
     "label": "Accessibility"
   },

@@ -33,8 +33,8 @@ QtObject {
   readonly property string language: root.savedInstalled ? root.savedLanguage : "en"
   readonly property var localeSettings: root.registry[root.language] || ({})
 
-  // The person's regional format and first day of the week (Settings › Date
-  // & time, D-287, D-288), from ~/.config/karchy/region.conf, which
+  // The person's regional format and first day of the week (Settings ›
+  // Language & region, D-287, D-288), from ~/.config/karchy/region.conf, which
   // karchy-settings-datetime writes: "en_GB.UTF-8" and "monday", or "" for
   // the defaults. Read at once (blockLoading), then at every change: dates
   // follow at once. A load that fails (the file removed) clears it.

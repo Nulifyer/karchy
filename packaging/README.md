@@ -22,7 +22,7 @@
 | `karchy-printing` | Optional feature (D-67): the cups-browsed user and sandbox drop-in, ipp-usb; installed by Quick install › System › Printers & scanners |
 | `karchy-input-cjk` | Optional feature (D-344): fcitx5 with its Chinese, Japanese and Korean engines and the Noto CJK fonts as dependencies; karchy's fcitx5 defaults in `/etc/xdg/fcitx5`, the session's `QT_IM_MODULE` and `XMODIFIERS` (`/usr/share/uwsm/env.d`), and a drop-in for fcitx5's autostart unit; installed by Quick install › Fonts › Chinese, Japanese and Korean typing |
 | `guget`, `sqlgo` | Native: the user's own tools, repackaged from a pinned GitHub release's `linux_amd64` binary with its checksum (D-155); offered in Quick install › Developer tools and › Databases & APIs |
-| `karchy-lang-<code>` | A display language (D-343): its three catalogs in `/usr/share/karchy/default/i18n/<code>/`; depends on `karchy`, which carries English only. All made by one PKGBUILD, `pkgbuilds/karchy-lang`, from the folders under `default/i18n/`; Settings › Date & time offers the language once it is installed |
+| `karchy-lang-<code>` | A display language (D-343): its three catalogs in `/usr/share/karchy/default/i18n/<code>/`; depends on `karchy`, which carries English only. All made by one PKGBUILD, `pkgbuilds/karchy-lang`, from the folders under `default/i18n/`; Settings › Language & region offers the language once it is installed |
 | `karchy-app-<id>` | Meta, one per Quick install app of several packages (D-150): no files, depends on the app's packages, so pacman removes them with the app. All made by one PKGBUILD, `pkgbuilds/karchy-apps`, from `default/karchy/quick-install.json` |
 
 ## Channels and versions (D-61)

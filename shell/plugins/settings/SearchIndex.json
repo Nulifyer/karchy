@@ -9,7 +9,7 @@
   {"page": "network", "label": "Sharing & firewall", "words": ["ports", "open ports"]},
   {"page": "network", "label": "Firewall", "words": ["ufw", "windows firewall", "network protection"]},
   {"page": "network", "label": "LocalSend", "words": ["airdrop", "nearby sharing", "send files"]},
-  {"page": "network", "label": "Wi-Fi country", "words": ["regulatory domain", "region", "wifi channel"]},
+  {"page": "network", "label": "Wi-Fi country", "words": ["regulatory domain", "wifi region", "wifi channel"]},
   {"page": "network", "label": "Connectivity check", "words": ["captive portal", "hotel wifi", "internet check"]},
 
   {"page": "bluetooth", "label": "Bluetooth", "under": "This computer", "words": ["turn bluetooth on", "turn bluetooth off", "bt"]},
@@ -44,7 +44,7 @@
   {"page": "sound", "label": "Apps", "under": "Apps", "id": "apps", "words": ["app volume", "volume mixer", "mixer", "per app volume"]},
   {"page": "sound", "label": "Restart audio…", "words": ["no sound", "audio not working", "pipewire", "troubleshoot sound"]},
 
-  {"page": "input", "label": "Layouts", "words": ["keyboard layout", "keyboard language", "language", "add a keyboard", "input language", "qwerty", "azerty", "qwertz", "dvorak", "typing"]},
+  {"page": "input", "label": "Layouts", "words": ["keyboard layout", "keyboard language", "add a keyboard", "input language", "qwerty", "azerty", "qwertz", "dvorak", "typing"]},
   {"page": "input", "label": "Switch layouts", "words": ["switch keyboard", "change language", "input switch", "alt shift", "layout hotkey", "language hotkey"]},
   {"page": "input", "label": "Input methods", "when": "inputMethods", "words": ["ime", "input method", "chinese", "japanese", "korean", "pinyin", "mozc", "hangul", "fcitx", "kanji"]},
   {"page": "input", "label": "Compose key", "words": ["accents", "special characters", "dead keys"]},
@@ -125,18 +125,19 @@
   {"page": "storage", "label": "Cleanup recommendations", "words": ["cleanup", "clean up", "disk cleanup", "free up space", "temporary files", "package cache", "trash", "storage sense"]},
   {"page": "storage", "label": "Restore points", "words": ["restore point", "snapshot", "snapshots", "system restore", "system protection", "snapper", "rollback", "backup"]},
   {"page": "storage", "label": "Update history", "words": ["installed updates", "pacman log"]},
-  {"page": "storage", "label": "Disks", "words": ["disk health", "smart", "drives", "partitions", "mount", "unmount", "format", "speed test", "deduplication", "bees"]},
+  {"page": "storage", "label": "Disks", "words": ["disk health", "smart", "drives", "partitions", "mount", "unmount", "format a drive", "speed test", "deduplication", "bees"]},
   {"page": "storage", "label": "Network shares", "words": ["nas", "smb", "samba", "map network drive", "shares"]},
   {"page": "storage", "label": "USB drives", "words": ["usb stick", "flash drive", "eject", "removable"]},
 
   {"page": "datetime", "label": "Set time automatically", "words": ["ntp", "time sync", "internet time"]},
   {"page": "datetime", "label": "Sync now", "words": ["synchronize clock"]},
   {"page": "datetime", "label": "Set time zone automatically", "words": ["automatic time zone", "location"]},
-  {"page": "datetime", "label": "Time zone", "under": "Time zone", "id": "time-zone", "words": ["timezone", "tz", "region"]},
-  {"page": "datetime", "label": "Display language", "when": "languages", "words": ["language", "interface language", "translation", "windows display language"]},
-  {"page": "datetime", "label": "Regional format", "words": ["region", "locale", "date format", "number format", "decimal comma", "decimal separator", "measurement", "metric", "currency format", "country"]},
-  {"page": "datetime", "label": "First day of week", "words": ["week starts", "start of week", "calendar", "monday", "sunday"]},
+  {"page": "datetime", "label": "Time zone", "under": "Time zone", "id": "time-zone", "words": ["timezone", "tz"]},
   {"page": "datetime", "label": "Bar clock", "words": ["clock format", "24 hour", "12 hour", "show seconds", "taskbar clock"]},
+
+  {"page": "language", "label": "Display language", "under": "Language", "when": "languages", "words": ["language", "system language", "interface language", "translation", "windows display language"]},
+  {"page": "language", "label": "Regional format", "under": "Region", "words": ["region", "locale", "format", "date format", "time format", "number format", "decimal comma", "decimal separator", "measurement", "metric", "currency format", "country", "language"]},
+  {"page": "language", "label": "First day of week", "under": "Region", "words": ["week starts", "start of week", "calendar", "monday", "sunday"]},
 
   {"page": "accessibility", "label": "Text size", "under": "Text size", "words": ["font size", "make text bigger", "larger text", "bigger text"]},
   {"page": "accessibility", "label": "Transparency effects", "under": "Visual effects", "words": ["transparent windows", "see-through windows", "opaque windows", "glass", "blur"]},

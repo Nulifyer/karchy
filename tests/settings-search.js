@@ -68,7 +68,8 @@ const notSettings = {
   apps: ["Default apps"],
   power: ["Power", "Screen & sleep", "Battery", "Second warning", "Dimmed screen brightness"],
   storage: ["Storage", "Description"],
-  datetime: ["Date & time", "Time", "Now", "Last synced", "Shows", "Region", "Date", "Numbers"],
+  datetime: ["Date & time", "Time", "Now", "Last synced", "Shows"],
+  language: ["Language & region", "Language", "Region", "Date", "Time", "Numbers"],
   accessibility: ["Accessibility"],
   users: ["Users", "Remove", "New user", "Username", "Full name", "Picture", "Password", "Repeat it", "Administrator", "Signing in", "New password"],
   security: ["Security", "Passwords", "Startup", "Security key"],
@@ -120,11 +121,20 @@ const finds = {
   "ssh": "SSH & Git › SSH server", "wireguard": "Network › VPN", "update": "About › Updates and channel…",
   "magnifier": "Accessibility › Magnifier", "high contrast": "Accessibility › Contrast theme", "cursor size": "Accessibility › Size",
   "animations": "Accessibility › Animation effects", "transparency": "Accessibility › Transparency effects",
-  "shortcuts": "Keybindings › Keybindings"
+  "shortcuts": "Keybindings › Keybindings",
+  "region": "Language & region › Regional format", "locale": "Language & region › Regional format",
+  "format": "Language & region › Regional format", "language": "Language & region › Regional format",
+  "date format": "Language & region › Regional format", "first day": "Language & region › First day of week"
 }
 const problems = []
 for (const query in finds) if (first(query) !== finds[query]) problems.push(query + " → " + (first(query) || "nothing") + ", not " + finds[query])
 assert.deepStrictEqual(problems, [])
+// With a language installed, its row is what "language" finds (D-343, D-345).
+const withLanguages = Object.assign({ languages: true }, all)
+assert.strictEqual(first("language", withLanguages), "Language & region › Display language")
+assert.strictEqual(first("windows display language", withLanguages), "Language & region › Display language")
+assert.strictEqual(first("windows display language"), "")
+assert.strictEqual(S.byId(entries, "language", "regional-format").under, "Region")
 // The words of a heading or page narrow it: "touchpad scroll" is the touchpad's.
 assert.strictEqual(first("touchpad natural"), "Input › Natural scrolling")
 assert.strictEqual(S.search(entries, "touchpad natural", pages, all)[0].entry.id, "touchpad-natural-scrolling")

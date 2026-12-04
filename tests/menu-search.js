@@ -45,7 +45,7 @@ assert.deepStrictEqual(order.filter(id => items[id].searchOnly).map(id => items[
 // Rows under a row that runs an action never list: Settings' pages, in the window's order.
 assert.strictEqual(items.settings.kind, "action")
 assert.strictEqual(items.update.kind, "action")
-assert.deepStrictEqual(listed("settings"), ["Network", "Bluetooth", "Printers", "Displays", "Sound", "Input", "Appearance", "Fonts", "Notifications", "Default apps", "Startup apps", "Power", "Storage", "Date & time", "Accessibility", "Users", "Security", "SSH & Git", "About"])
+assert.deepStrictEqual(listed("settings"), ["Network", "Bluetooth", "Printers", "Displays", "Sound", "Input", "Appearance", "Fonts", "Notifications", "Default apps", "Startup apps", "Power", "Storage", "Date & time", "Language & region", "Accessibility", "Users", "Security", "SSH & Git", "About"])
 const sections = fs.readFileSync(root + "/bin/karchy-settings", "utf8").match(/^sections=\(([^)]*)\)/m)[1].split(" ")
 assert.deepStrictEqual(order.filter(id => items[id].parent === "settings").map(id => id.split(".")[1]), sections.filter(id => id !== "keybindings"), "the search rows follow karchy-settings' order")
 for (const id of order) assert.ok(!/^(appearance|setup|about|restart)(\.|$)|^packages\.aur$|^update\.(restart|password|time|timezone|system)/.test(id), id + " should be gone")
@@ -56,6 +56,7 @@ const finds = {
   "Settings › Security": ["security", "fingerprint", "fido2", "yubikey", "security key", "password", "passwd", "change password", "drive password", "luks", "encryption", "keyring", "saved passwords"],
   "Settings › Users": ["user", "users", "account", "accounts", "add user", "login", "auto-login", "sign in", "automatic sign-in"],
   "Settings › Date & time": ["timezone", "time", "clock", "date", "ntp"],
+  "Settings › Language & region": ["language", "region", "locale", "regional format", "date format", "display language", "first day of week"],
   "Settings › Accessibility": ["accessibility", "a11y", "magnifier", "high contrast", "pointer size", "cursor size", "reduce motion"],
   "Settings › SSH & Git": ["ssh", "git", "github"],
   "Settings › Storage": ["disk", "storage", "space", "bees", "smart", "nas", "smb", "samba", "share", "mount"],

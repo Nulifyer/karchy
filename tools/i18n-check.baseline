@@ -315,19 +315,14 @@
 1	shell/plugins/settings/BluetoothSection.qml	This computer
 1	shell/plugins/settings/BluetoothSection.qml	Visible to nearby devices
 1	shell/plugins/settings/DateTimeSection.qml	Bar clock
-1	shell/plugins/settings/DateTimeSection.qml	Date
 1	shell/plugins/settings/DateTimeSection.qml	Date & time
-1	shell/plugins/settings/DateTimeSection.qml	First day of week
 1	shell/plugins/settings/DateTimeSection.qml	Last synced
 1	shell/plugins/settings/DateTimeSection.qml	Now
-1	shell/plugins/settings/DateTimeSection.qml	Numbers
-1	shell/plugins/settings/DateTimeSection.qml	Region
-1	shell/plugins/settings/DateTimeSection.qml	Regional format
 1	shell/plugins/settings/DateTimeSection.qml	Set time automatically
 1	shell/plugins/settings/DateTimeSection.qml	Set time zone automatically
 1	shell/plugins/settings/DateTimeSection.qml	Shows
 1	shell/plugins/settings/DateTimeSection.qml	Sync now
-2	shell/plugins/settings/DateTimeSection.qml	Time
+1	shell/plugins/settings/DateTimeSection.qml	Time
 2	shell/plugins/settings/DateTimeSection.qml	Time zone
 1	shell/plugins/settings/DefaultAppsSection.qml	Couldn't change the default app.
 1	shell/plugins/settings/DefaultAppsSection.qml	Default apps
