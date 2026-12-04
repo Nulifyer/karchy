@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Check for updates: karchy releases and system packages (D-61)
-# karchy:args=[--quiet]
+# karchy:args=[--quiet|--firmware]
 # karchy:hidden=true
 
 # Run by karchy-update-check.timer, and after updates and channel changes.
@@ -20,6 +20,11 @@
 # held packages back for 3 days (karchy-update-hold, D-227, on the same
 # database copy; each package's first hold is kept in
 # ~/.local/state/karchy/update-hold).
+# Firmware updates (D-300) come from what fwupd already knows
+# (karchy-update-firmware-list: fwupd-refresh.timer fetches its metadata, so
+# this adds no network traffic); they show in the bar's indicator and the
+# Updates window like package updates, and are not announced. --firmware
+# reads them again and changes nothing else, for after a firmware update.
 
 set -euo pipefail
 
@@ -28,6 +33,22 @@ state="$state_dir/updates.json"
 quiet=false
 [[ ${1:-} == "--quiet" ]] && quiet=true
 mkdir -p "$state_dir"
+
+# What fwupd knows now; when it can't be asked, what the last check knew.
+firmware_updates() {
+  karchy-update-firmware-list 2>/dev/null || jq -c '.firmware // []' "$state" 2>/dev/null || echo '[]'
+}
+
+if [[ ${1:-} == "--firmware" ]]; then
+  firmware=$(firmware_updates)
+  tmp=$(mktemp "$state.XXXXXX")
+  trap 'rm -f "$tmp"' EXIT
+  { jq --argjson firmware "$firmware" '.firmware = $firmware' "$state" 2>/dev/null ||
+    jq -n --argjson firmware "$firmware" '{firmware: $firmware}'; } >"$tmp"
+  mv "$tmp" "$state"
+  trap - EXIT
+  exit 0
+fi
 
 release_field() {
   sed -n "s/^$1=//p" "$2" 2>/dev/null | head -n 1
@@ -78,6 +99,8 @@ if ((${#held[@]} > 0)); then
 fi
 hold_json=$(karchy-update-notices hold "$state_dir/update-hold" --hyprland "$hypr_now" "$hypr_new" "${held[@]}" 2>/dev/null || true)
 [[ -n $hold_json ]] || hold_json=null
+
+firmware=$(firmware_updates)
 
 previous_notified=$(jq -r '.notified // ""' "$state" 2>/dev/null || true)
 notified=$previous_notified
@@ -138,12 +161,13 @@ jq -n \
   --arg notified "$notified" \
   --argjson quiet_state "$quiet_json" --arg quiet_notified "$quiet_notified" \
   --argjson hold "$hold_json" --arg hold_notified "$hold_notified" \
+  --argjson firmware "$firmware" \
   '{checked: $checked, packages: $packages, aur: $aur, karchy: $karchy, channel: $channel,
     release: {installed: $installed, available: $available}, notified: $notified,
     quiet: $quiet_state, quiet_notified: $quiet_notified,
     held: (if $hold then {packages: $hold.packages, since: $hold.since, days: $hold.days, long: $hold.long}
       else null end),
-    hold_notified: $hold_notified}' >"$tmp"
+    hold_notified: $hold_notified, firmware: $firmware}' >"$tmp"
 mv "$tmp" "$state"
 trap - EXIT
 jq -c 'del(.notified, .quiet_notified, .hold_notified)' "$state"

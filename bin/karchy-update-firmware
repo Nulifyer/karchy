@@ -3,6 +3,17 @@
 # karchy:summary=Update system firmware using fwupd
 # karchy:requires-sudo=true
 
+# Run by the Updates window's Firmware part in the floating terminal. Fetches
+# fwupd's newest metadata, then asks about each update in turn (D-300):
+#   Update             fwupd shows the release notes, asks once more and
+#                      installs it (a BIOS update finishes during a restart)
+#   Not now            nothing; the bar keeps showing it
+#   Skip this version  the bar and the Updates window stop showing this
+#                      version (~/.local/state/karchy/firmware-skipped); a
+#                      newer one is shown again, and this terminal still
+#                      offers it
+# Esc stops asking. A restart to finish is asked for at the end.
+
 set -e
 echo -e "\e[32mUpdate Firmware\e[0m"
 
@@ -14,7 +25,74 @@ if karchy-cmd-missing fwupdmgr; then
   karchy-pkg-add fwupd
 fi
 
+skipped_file="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/firmware-skipped"
+
 # fwupd puts its EFI loader on the ESP itself; under karchy's Secure Boot it
 # uses the copy karchy-secureboot signed (fwupdx64.efi.signed).
 fwupdmgr refresh --force
-sudo fwupdmgr update
+
+if ! updates=$(karchy-update-firmware-list --all); then
+  echo "fwupd didn't answer. Nothing was changed." >&2
+  exit 1
+fi
+if [[ $(jq length <<<"$updates") == "0" ]]; then
+  echo
+  echo "No firmware updates for this computer."
+  karchy-update-check --firmware || true
+  exit 0
+fi
+
+installed=0
+restart=false
+stopped=false
+# Read first: fwupdmgr and gum below read the terminal.
+mapfile -t list < <(jq -c '.[]' <<<"$updates")
+for update in "${list[@]}"; do
+  name=$(jq -r .name <<<"$update")
+  id=$(jq -r .id <<<"$update")
+  version=$(jq -r .version <<<"$update")
+  echo
+  printf '\e[1m%s\e[0m  %s → %s\n' "$name" "$(jq -r .current <<<"$update")" "$version"
+  summary=$(jq -r '.summary' <<<"$update")
+  [[ -z $summary ]] || echo "$summary"
+  [[ $(jq -r .skipped <<<"$update") != "true" ]] || echo "You skipped this version before."
+  choice=$(karchy-gum choose --header "Update $name to $version?" \
+    "Update" "Not now" "Skip this version") || choice=""
+  case "$choice" in
+    Update)
+      # fwupd asks to reboot by itself; the question comes once, at the end.
+      if sudo fwupdmgr update "$id" --no-reboot-check; then
+        installed=$((installed + 1))
+        [[ $(jq -r .restart <<<"$update") != "true" ]] || restart=true
+        sed -i "\|^$id |d" "$skipped_file" 2>/dev/null || true
+      else
+        echo "$name wasn't updated."
+      fi
+      ;;
+    "Not now") ;;
+    "Skip this version")
+      mkdir -p "$(dirname "$skipped_file")"
+      grep -qxF "$id $version" "$skipped_file" 2>/dev/null || echo "$id $version" >>"$skipped_file"
+      echo "The bar and the Updates window stop showing $name $version. A newer version shows again."
+      ;;
+    *)
+      stopped=true
+      break
+      ;;
+  esac
+done
+
+karchy-update-check --firmware || true
+
+if [[ $restart == "true" ]]; then
+  echo
+  if karchy-gum confirm --affirmative "Restart now" --negative "Later" "Restart to finish the firmware update?"; then
+    systemctl reboot
+  else
+    echo "The firmware update finishes at the next restart."
+  fi
+fi
+
+# Esc before anything was installed closes the window (AGENTS.md).
+[[ $stopped == "true" && $installed == "0" ]] && exit 130
+exit 0

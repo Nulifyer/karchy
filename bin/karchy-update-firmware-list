@@ -1,0 +1,51 @@
+#!/bin/bash
+
+# karchy:summary=List the firmware updates fwupd knows of, as JSON (D-300)
+# karchy:args=[--all]
+# karchy:hidden=true
+
+# Asks the fwupd daemon what it already knows: its metadata comes from
+# fwupd's own fwupd-refresh.timer, so this sends nothing over the network and
+# needs no root. Prints a JSON array, one entry per device with an update:
+#   {name, id, current, version, release, summary, restart, skipped}
+# restart is true when the update finishes during a restart (a BIOS update).
+# A version the person skipped in karchy-update-firmware ("Skip this
+# version", a line "<device id> <version>" in
+# ~/.local/state/karchy/firmware-skipped) is left out, so the bar and the
+# Updates window stop showing it until a newer one comes; --all keeps it,
+# marked skipped. [] when there is nothing: no fwupd, no device it can
+# update, nothing newer. Exits 1 when fwupd couldn't be asked, so a caller can
+# keep what it knew.
+
+set -uo pipefail
+
+all=false
+[[ ${1:-} == "--all" ]] && all=true
+skipped_file="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/firmware-skipped"
+
+command -v fwupdmgr >/dev/null || { echo '[]'; exit 0; }
+
+# --json asks nothing; the other flags keep fwupdmgr from looking at the
+# network, the report history or its remotes on the way.
+out=$(fwupdmgr get-updates --json --no-unreported-check --no-metadata-check --no-remote-check \
+  --no-security-fix 2>/dev/null)
+rc=$?
+# 2 is fwupdmgr's "nothing to do".
+((rc == 2)) && { echo '[]'; exit 0; }
+((rc == 0)) || exit 1
+
+skipped=$(cat "$skipped_file" 2>/dev/null || true)
+jq -c --arg skipped "$skipped" --argjson all "$all" '
+  ($skipped | split("\n") | map(select(. != ""))) as $skips
+  | [(.Devices // [])[]
+    | . as $device
+    | ($device.Releases // [])[0] as $release
+    | select($release != null)
+    | {name: ($device.Name // "Firmware"), id: ($device.DeviceId // ""),
+       current: ($device.Version // ""), version: ($release.Version // ""),
+       release: ($release.Name // ""), summary: ($release.Summary // ""),
+       restart: ((($device.Flags // []) | index("needs-reboot")) != null)}
+    | . as $update
+    | .skipped = (($skips | index($update.id + " " + $update.version)) != null)
+    | select($all or (.skipped | not))]
+' <<<"$out" 2>/dev/null || exit 1

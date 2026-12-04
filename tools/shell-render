@@ -57,7 +57,8 @@
 # load, a step is unknown, or a step closed the window before a shot.
 #
 # Stand-in data (tools/shell-render.d/bin, before the checkout's bin on PATH):
-#   karchy-vm, karchy-containers, karchy-update, karchy-channel
+#   karchy-vm, karchy-containers, karchy-update, karchy-update-firmware-list,
+#   karchy-channel
 #                        three VMs, four containers, an update of 18 packages;
 #                        RENDER_PLAN_SECONDS=5 holds the update check that
 #                        long, and RENDER_SAVED_PLAN=1 gives the window the

@@ -4,23 +4,27 @@ import Quickshell.Io
 import qs.Commons
 import qs.Ui
 
-// Shows while updates are waiting (karchy-update-check writes the state every
-// few hours); clicking opens the Updates window.
+// Shows while updates are waiting, firmware ones included (karchy-update-check
+// writes the state every few hours); clicking opens the Updates window.
 BarIndicator {
   id: root
 
   property int packages: 0
   property int aur: 0
   property string release: ""
+  // Device names with a firmware update (D-300).
+  property var firmware: []
 
-  active: packages + aur > 0
+  active: packages + aur + firmware.length > 0
   activeText: Icons.glyph("update")
   inactiveText: Icons.glyph("update")
   activeTooltipText: {
     var parts = []
     if (release !== "") parts.push("karchy " + release + " is available")
     var total = packages + aur
-    parts.push(total + (total === 1 ? " update" : " updates") + " waiting")
+    if (total > 0) parts.push(total + (total === 1 ? " update" : " updates") + " waiting")
+    if (firmware.length === 1) parts.push("Firmware update for " + firmware[0])
+    else if (firmware.length > 1) parts.push(firmware.length + " firmware updates")
     return parts.join("\n")
   }
   inactiveTooltipText: "Up to date"
@@ -36,7 +40,9 @@ BarIndicator {
         root.packages = Number(data.packages || 0)
         root.aur = Number(data.aur || 0)
         root.release = String(data.release && data.release.available ? data.release.available : "")
+        root.firmware = (data.firmware || []).map(function(f) { return String(f.name || "Firmware") })
       } catch (e) {
+        root.firmware = []
         root.packages = 0
         root.aur = 0
         root.release = ""

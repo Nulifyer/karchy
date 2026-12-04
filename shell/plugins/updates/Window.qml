@@ -101,6 +101,11 @@ Item {
   readonly property var appColumns: versionColumns(appChanges)
   readonly property var systemColumns: versionColumns(systemChanges)
   readonly property var aurColumns: versionColumns(aurChanges)
+  // The firmware updates fwupd knows of (karchy-update-firmware-list, D-300),
+  // as rows of the same columns.
+  property var firmware: []
+  readonly property var firmwareRows: firmware.map(function(f) { return { old: f.current, new: f.version, restart: f.restart } })
+  readonly property var firmwareColumns: versionColumns(firmwareRows)
   readonly property var retiredRemove: Model.retired(plan, "remove")
   readonly property var retiredKeep: Model.retired(plan, "keep")
   readonly property var held: Model.held(plan)
@@ -123,6 +128,7 @@ Item {
     root.revealSection = payload && (payload.section === "firmware" || payload.section === "history") ? payload.section : ""
     if (root.revealSection !== "") reveal.restart()
     historyProc.running = true
+    if (root.firmwareApplies) firmwareProc.running = true
     // An update started elsewhere, or one that was killed: the file says
     // running either way, so ask the command, which knows.
     statusProc.running = true
@@ -279,7 +285,23 @@ Item {
   Process {
     running: true
     command: ["sh", "-c", "[ -d /sys/firmware/efi ] || command -v fwupdmgr >/dev/null"]
-    onExited: function(code) { root.firmwareApplies = code === 0 }
+    onExited: function(code) {
+      root.firmwareApplies = code === 0
+      if (root.firmwareApplies && root.opened) firmwareProc.running = true
+    }
+  }
+
+  // What fwupd already knows, from its own metadata refresh: quick, no
+  // network, no root. A failed read keeps the last list.
+  Process {
+    id: firmwareProc
+    command: ["karchy-update-firmware-list"]
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        try { root.firmware = JSON.parse(text) || [] } catch (e) {}
+      }
+    }
   }
 
   // Once the window is laid out: the part asked for in view, and the
@@ -657,7 +679,7 @@ Item {
             visible: root.plan !== null && !root.hasError && root.total === 0 && !root.updating
             centered: true
             iconName: "update"
-            title: root.held.packages.length > 0 ? "Everything else is up to date" : "Everything is up to date"
+            title: root.held.packages.length > 0 || root.firmware.length > 0 ? "Everything else is up to date" : "Everything is up to date"
             body: ""
           }
 
@@ -917,13 +939,24 @@ Item {
             Layout.fillWidth: true
             visible: root.firmwareApplies
             title: "Firmware"
-            info: "For this computer's own firmware (BIOS) and its devices, from their makers through fwupd. The terminal lists what is available and asks before it installs anything."
+            info: "For this computer's own firmware (BIOS) and its devices, from their makers through fwupd. The terminal asks about each update before it installs it: Update, Not now, or Skip this version."
             trailing: Button {
               id: firmwareButton
               focusable: true
               bordered: true
-              text: "Check for firmware updates…"
+              text: root.firmware.length > 0 ? "Update firmware…" : "Check for firmware updates…"
               onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-update-firmware"])
+            }
+            Repeater {
+              model: root.firmware
+              delegate: ChangeRow {
+                required property var modelData
+                name: modelData.name
+                oldVersion: modelData.current
+                newVersion: modelData.version
+                restart: modelData.restart
+                columns: root.firmwareColumns
+              }
             }
           }
 
