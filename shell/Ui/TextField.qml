@@ -13,7 +13,8 @@ import qs.Commons as Commons
 // instance. Mouse hover paints the hover-cursor state; activeFocus and the
 // panel cursor add the FocusRing, as Button, Toggle and Dropdown do. The
 // placeholder uses the secondary text role, so it reads as a hint (quieter
-// than typed text) in light and dark themes alike.
+// than typed text) in light and dark themes alike, and stays quieter than the
+// text when the field is disabled.
 //
 // A `password` field masks what is typed with the dots every password field
 // draws (Ui/PasswordDots), sized from the field's text size and the same in
@@ -73,7 +74,8 @@ TextField {
   selectionColor: _masked ? "transparent" : selectionTint
   selectedTextColor: foreground
   cursorDelegate: _masked ? dots.cursor : null
-  placeholderTextColor: Commons.Color.secondaryText(foreground)
+  placeholderTextColor: enabled ? Commons.Color.secondaryText(foreground)
+                                 : Commons.Color.disabledText(Commons.Color.disabledText(foreground))
 
   onActiveFocusChanged: if (password && activeFocus) Commons.CapsLock.refresh()
   Keys.onPressed: function(event) { if (root.password) Commons.CapsLock.observe(event) }
