@@ -192,33 +192,10 @@ ColumnLayout {
 
     Repeater {
       model: root.found || []
-      RowLayout {
+      ItemRow {
         required property var modelData
-        Layout.fillWidth: true
-        spacing: Style.spacing.lg
-        ColumnLayout {
-          Layout.fillWidth: true
-          spacing: 0
-          Text {
-            Layout.fillWidth: true
-            textFormat: Text.PlainText
-            text: modelData.description || modelData.model || modelData.uri
-            color: Commons.Color.foreground
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            elide: Text.ElideRight
-          }
-          Text {
-            visible: modelData.model !== "" && modelData.model !== modelData.description
-            Layout.fillWidth: true
-            textFormat: Text.PlainText
-            text: modelData.model
-            color: Commons.Color.textSecondary
-            font.family: Style.font.family
-            font.pixelSize: Style.font.caption
-            elide: Text.ElideRight
-          }
-        }
+        name: modelData.description || modelData.model || modelData.uri
+        detail: modelData.model !== "" && modelData.model !== modelData.description ? modelData.model : ""
         Button {
           focusable: true
           bordered: true

@@ -120,80 +120,19 @@ ColumnLayout {
   NetworkAction { id: trustAct; polkit: true }
 
   // ---- the row itself ----
-  BorderSurface {
+  ExpanderRow {
     id: header
-    Layout.fillWidth: true
-    implicitHeight: headerRow.implicitHeight + Style.spacing.lg * 2
-    radius: Style.radius.control
-    activeFocusOnTab: true
-    readonly property bool hot: mouse.containsMouse
-    color: Style.controlFill(activeFocus, hot, Commons.Color.foreground, Commons.Color.accent)
-    borderSpec: Border.controlSpec(activeFocus || hot || root.open ? "hover-cursor" : "normal", Commons.Color.foreground, Commons.Color.accent)
-    Keys.onReturnPressed: root.toggleRequested()
-    Keys.onEnterPressed: root.toggleRequested()
-    Keys.onSpacePressed: root.toggleRequested()
-    Accessible.role: Accessible.Button
-    Accessible.name: root.profile.name + ", " + root.summary()
-    Accessible.description: root.open ? "Close" : "Open"
-
-    FocusRing { shown: header.activeFocus }
-
-    RowLayout {
-      id: headerRow
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.spacing.rowPaddingX
-      anchors.rightMargin: Style.spacing.rowPaddingX
-      spacing: Style.spacing.lg
-
-      Text {
-        textFormat: Text.PlainText
-        text: Icons.glyph(root.wifi ? "net.wifi.4" : "net.ethernet")
-        color: root.profile.active ? Commons.Color.foreground : Commons.Color.textSecondary
-        font.family: Icons.family
-        font.pixelSize: Style.font.iconLarge
-      }
-
-      ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Style.spacing.xxs
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: root.profile.name
-          color: Commons.Color.foreground
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
-          elide: Text.ElideRight
-        }
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: root.summary()
-          color: root.trustWarning ? Commons.Color.status.warning : Commons.Color.textSecondary
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          wrapMode: Text.Wrap
-        }
-      }
-
-      Text {
-        textFormat: Text.PlainText
-        text: Icons.glyph(root.open ? "ui.chevron.up" : "ui.chevron.down")
-        color: Commons.Color.textSecondary
-        font.family: Icons.family
-        font.pixelSize: Style.font.icon
-      }
-    }
-
-    MouseArea {
-      id: mouse
-      anchors.fill: parent
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      onClicked: root.toggleRequested()
+    name: root.profile.name
+    detail: root.summary()
+    warning: root.trustWarning
+    open: root.open
+    onToggled: root.toggleRequested()
+    leading: Text {
+      textFormat: Text.PlainText
+      text: Icons.glyph(root.wifi ? "net.wifi.4" : "net.ethernet")
+      color: root.profile.active ? Commons.Color.foreground : Commons.Color.textSecondary
+      font.family: Icons.family
+      font.pixelSize: Style.font.iconLarge
     }
   }
 

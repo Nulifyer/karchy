@@ -101,80 +101,16 @@ ColumnLayout {
   }
 
   // ---- the row itself ----
-  BorderSurface {
+  ExpanderRow {
     id: header
-    Layout.fillWidth: true
-    implicitHeight: headerRow.implicitHeight + Style.spacing.lg * 2
-    radius: Style.radius.control
-    activeFocusOnTab: root.canOpen
-    readonly property bool hot: root.canOpen && mouse.containsMouse
-    color: Style.controlFill(activeFocus, hot, Commons.Color.foreground, Commons.Color.accent)
-    borderSpec: Border.controlSpec(activeFocus || hot || root.open ? "hover-cursor" : "normal", Commons.Color.foreground, Commons.Color.accent)
-    Keys.onReturnPressed: if (root.canOpen) root.toggleRequested()
-    Keys.onEnterPressed: if (root.canOpen) root.toggleRequested()
-    Keys.onSpacePressed: if (root.canOpen) root.toggleRequested()
-    Accessible.role: root.canOpen ? Accessible.Button : Accessible.StaticText
-    Accessible.name: root.shownName + (root.you ? " (you)" : "") + ", " + root.summary()
-    Accessible.description: !root.canOpen ? "" : root.open ? "Close" : "Open"
-
-    FocusRing { shown: header.activeFocus }
-
-    RowLayout {
-      id: headerRow
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.spacing.rowPaddingX
-      anchors.rightMargin: Style.spacing.rowPaddingX
-      spacing: Style.spacing.lg
-
-      AccountPicture {
-        size: 32
-        source: root.user.picture || ""
-      }
-
-      ColumnLayout {
-        Layout.fillWidth: true
-        spacing: Style.spacing.xxs
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: root.shownName + (root.you ? " (you)" : "")
-          color: Commons.Color.foreground
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
-          elide: Text.ElideRight
-        }
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: root.summary()
-          color: Commons.Color.textSecondary
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          elide: Text.ElideRight
-        }
-      }
-
-      Text {
-        visible: root.canOpen
-        textFormat: Text.PlainText
-        text: Icons.glyph(root.open ? "ui.chevron.up" : "ui.chevron.down")
-        color: Commons.Color.textSecondary
-        font.family: Icons.family
-        font.pixelSize: Style.font.icon
-      }
-    }
-
-    MouseArea {
-      id: mouse
-      anchors.fill: parent
-      enabled: root.canOpen
-      hoverEnabled: true
-      cursorShape: Qt.PointingHandCursor
-      // The keyboard follows the pointer to the row it opened.
-      onClicked: { header.forceActiveFocus(); root.toggleRequested() }
+    name: root.shownName + (root.you ? " (you)" : "")
+    detail: root.summary()
+    open: root.open
+    canOpen: root.canOpen
+    onToggled: root.toggleRequested()
+    leading: AccountPicture {
+      size: 32
+      source: root.user.picture || ""
     }
   }
 

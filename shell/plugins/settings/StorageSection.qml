@@ -503,95 +503,26 @@ ColumnLayout {
     }
   }
 
-  // One place files are opened from, on the overview: its name, how full it
-  // is and the room left. The whole tile is the button.
-  component PlaceTile: BorderSurface {
+  // One place files are opened from, on the overview. A tile takes no press
+  // while another place is being mounted.
+  component PlaceTile: StoragePlaceTile {
     id: tile
     required property string modelData
-    readonly property var place: root.placeMap[modelData] || ({ name: "", line: "", state: "open", kind: "disk", space: null })
-    readonly property bool usable: place.state !== "unreachable" && (root.acting === "" || busy)
-    readonly property bool busy: root.acting === "mount " + place.path
-    readonly property string actionWord: place.state === "mount" ? "Mount" : place.state === "unlock" ? "Unlock…" : ""
+    place: root.placeMap[modelData] || ({ name: "", line: "", state: "open", kind: "disk", space: null })
+    iconName: place.state === "unlock" ? "system.lock"
+      : place.kind === "usb" ? "disk.usb" : place.kind === "share" ? "share" : "disk"
+    usable: place.state !== "unreachable" && (root.acting === "" || busy)
+    busy: root.acting === "mount " + place.path
 
     function activate() { if (tile.usable) root.openPlace(tile.place) }
 
     width: tiles.tileWidth
-    implicitHeight: tileColumn.implicitHeight + Style.spacing.xxl * 2
-    radius: Style.radius.surface
-    color: Style.controlFill(tile.activeFocus, tileHover.hovered && tile.usable, Commons.Color.foreground, Commons.Color.accent)
-    borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)
-    opacity: place.state === "unreachable" ? 0.6 : 1
     activeFocusOnTab: true
-    Accessible.role: Accessible.Button
     Accessible.name: Model.placeAction(place) + ", " + place.line
     Keys.onReturnPressed: tile.activate()
     Keys.onEnterPressed: tile.activate()
     Keys.onSpacePressed: tile.activate()
-
-    FocusRing { shown: tile.activeFocus; control: tile }
-    HoverHandler { id: tileHover; cursorShape: tile.usable ? Qt.PointingHandCursor : Qt.ArrowCursor }
-    TapHandler { onTapped: tile.activate() }
-
-    ColumnLayout {
-      id: tileColumn
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.margins: Style.spacing.xxl
-      spacing: Style.spacing.md
-
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Style.spacing.md
-        Text {
-          textFormat: Text.PlainText
-          text: Icons.glyph(tile.place.state === "unlock" ? "system.lock"
-            : tile.place.kind === "usb" ? "disk.usb" : tile.place.kind === "share" ? "share" : "disk")
-          color: Commons.Color.foreground
-          font.family: Icons.family
-          font.pixelSize: Style.font.icon
-        }
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: tile.place.name
-          color: Commons.Color.foreground
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
-          elide: Text.ElideRight
-        }
-      }
-      // The meter's room is kept on a tile with no figures, so the tiles'
-      // lines stay level.
-      StorageMeter {
-        value: tile.place.space ? tile.place.space.share : 0
-        opacity: tile.place.space ? 1 : 0
-      }
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Style.spacing.md
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: tile.place.line
-          color: tile.place.state === "unreachable" ? Commons.Color.status.warning : Commons.Color.textSecondary
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          font.features: { "tnum": 1 }
-          elide: Text.ElideRight
-        }
-        // What the tile does when it doesn't simply open.
-        Text {
-          visible: tile.actionWord !== ""
-          textFormat: Text.PlainText
-          text: tile.busy ? "Mounting…" : tile.actionWord
-          color: Commons.Color.focus
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-        }
-      }
-    }
+    onTapped: tile.activate()
   }
 
   PageHeader {
@@ -788,49 +719,13 @@ ColumnLayout {
 
         PanelSeparator { visible: shareRow.index > 0; Layout.fillWidth: true }
 
-        RowLayout {
-          Layout.fillWidth: true
-          spacing: Style.spacing.lg
-
-          ColumnLayout {
-            Layout.fillWidth: true
-            spacing: Style.spacing.xxs
-            RowLayout {
-              Layout.fillWidth: true
-              spacing: Style.spacing.lg
-              Text {
-                textFormat: Text.PlainText
-                text: shareRow.names.name
-                color: Commons.Color.foreground
-                font.family: Style.font.family
-                font.pixelSize: Style.font.body
-                font.bold: true
-                Layout.maximumWidth: Style.size(260)
-                elide: Text.ElideRight
-              }
-              Text {
-                Layout.fillWidth: true
-                textFormat: Text.PlainText
-                text: "on " + shareRow.names.server + " · " + Model.shareState(shareRow.modelData)
-                color: shareRow.modelData.state === "unreachable" ? Commons.Color.status.warning : Commons.Color.textSecondary
-                font.family: Style.font.family
-                font.pixelSize: Style.font.bodySmall
-                elide: Text.ElideRight
-              }
-            }
-            Text {
-              Layout.fillWidth: true
-              textFormat: Text.PlainText
-              text: shareRow.modelData.state === "connected"
-                ? Model.bytes(shareRow.modelData.size - shareRow.modelData.avail) + " used of " + Model.bytes(shareRow.modelData.size) + " · " + shareRow.modelData.target
-                : shareRow.modelData.target
-              color: Commons.Color.textSecondary
-              font.family: Style.font.family
-              font.pixelSize: Style.font.bodySmall
-              font.features: { "tnum": 1 }
-              elide: Text.ElideMiddle
-            }
-          }
+        ItemRow {
+          name: shareRow.names.name
+          status: "on " + shareRow.names.server + " · " + Model.shareState(shareRow.modelData)
+          warning: shareRow.modelData.state === "unreachable"
+          detail: shareRow.modelData.state === "connected"
+            ? Model.bytes(shareRow.modelData.size - shareRow.modelData.avail) + " used of " + Model.bytes(shareRow.modelData.size) + " · " + shareRow.modelData.target
+            : shareRow.modelData.target
 
           Button {
             focusable: true

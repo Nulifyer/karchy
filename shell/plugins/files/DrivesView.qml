@@ -171,92 +171,26 @@ FocusScope {
     }
   }
 
-  component Tile: BorderSurface {
+  component Tile: Settings.StoragePlaceTile {
     id: tile
-    property var place: ({})
     property int flatIndex: 0
-    readonly property bool usable: place.state !== "unreachable"
-    readonly property bool busy: root.drives.mounting !== "" && root.drives.mounting === place.path
     readonly property bool hasCursor: root.activeFocus && root.cursor === flatIndex
-    readonly property string actionWord: place.state === "mount" ? "Mount" : place.state === "unlock" ? "Unlock…" : ""
+    iconName: place.state === "unlock" ? "system.lock"
+      : place.kind === "usb" ? "disk.usb"
+      : place.kind === "phone" ? "files.phone"
+      : place.kind === "share" || place.kind === "gio-share" ? "files.network" : "disk"
+    busy: root.drives.mounting !== "" && root.drives.mounting === place.path
+    // The view holds the keyboard and walks the tiles with a cursor.
+    current: hasCursor
+    focusControl: root
     width: root.tileWidth
-    implicitHeight: column.implicitHeight + Style.spacing.xxl * 2
-    radius: Style.radius.surface
-    color: Style.controlFill(tile.hasCursor, hover.hovered && tile.usable, Commons.Color.foreground, Commons.Color.accent)
-    borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)
-    opacity: tile.usable ? 1 : 0.6
-    Accessible.role: Accessible.Button
     Accessible.name: tile.place.name + ", " + tile.place.line
 
-    FocusRing { shown: tile.hasCursor; control: root; keyboardOnly: true }
-    HoverHandler { id: hover; cursorShape: tile.usable ? Qt.PointingHandCursor : Qt.ArrowCursor; onPointChanged: InputMode.pointerMoved() }
-    TapHandler {
-      onTapped: { root.cursor = tile.flatIndex; root.forceActiveFocus(Qt.MouseFocusReason); root.drives.open(tile.place) }
-    }
+    HoverHandler { onPointChanged: InputMode.pointerMoved() }
+    onTapped: { root.cursor = tile.flatIndex; root.forceActiveFocus(Qt.MouseFocusReason); root.drives.open(tile.place) }
     TapHandler {
       acceptedButtons: Qt.RightButton
       onTapped: function(p) { root.cursor = tile.flatIndex; root.menuRequested(tile.place, tile, p.position.x, p.position.y) }
-    }
-
-    ColumnLayout {
-      id: column
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.margins: Style.spacing.xxl
-      spacing: Style.spacing.md
-
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Style.spacing.md
-        Text {
-          textFormat: Text.PlainText
-          text: Icons.glyph(tile.place.state === "unlock" ? "system.lock"
-            : tile.place.kind === "usb" ? "disk.usb"
-            : tile.place.kind === "phone" ? "files.phone"
-            : tile.place.kind === "share" || tile.place.kind === "gio-share" ? "files.network" : "disk")
-          color: Commons.Color.foreground
-          font.family: Icons.family
-          font.pixelSize: Style.font.iconLarge
-        }
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: tile.place.name
-          color: Commons.Color.foreground
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          font.bold: true
-          elide: Text.ElideRight
-        }
-        Spinner { visible: tile.busy; running: visible; size: Style.font.icon }
-      }
-      Settings.StorageMeter {
-        value: tile.place.space ? tile.place.space.share : 0
-        opacity: tile.place.space ? 1 : 0
-      }
-      RowLayout {
-        Layout.fillWidth: true
-        spacing: Style.spacing.md
-        Text {
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
-          text: tile.place.line
-          color: tile.place.state === "unreachable" ? Commons.Color.status.warning : Commons.Color.textSecondary
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-          font.features: { "tnum": 1 }
-          elide: Text.ElideRight
-        }
-        Text {
-          visible: tile.actionWord !== ""
-          textFormat: Text.PlainText
-          text: tile.busy ? "Mounting…" : tile.actionWord
-          color: Commons.Color.focus
-          font.family: Style.font.family
-          font.pixelSize: Style.font.bodySmall
-        }
-      }
     }
   }
 }

@@ -17,6 +17,7 @@ ConfirmDialog 1.0 ConfirmDialog.qml
 CursorSurface 1.0 CursorSurface.qml
 Dropdown 1.0 Dropdown.qml
 EmptyState 1.0 EmptyState.qml
+ExpanderRow 1.0 ExpanderRow.qml
 FilterInput 1.0 FilterInput.qml
 FocusRing 1.0 FocusRing.qml
 IconContentBounds 1.0 IconContentBounds.qml
@@ -24,6 +25,7 @@ InfoTip 1.0 InfoTip.qml
 InlineMessage 1.0 InlineMessage.qml
 LabelRow 1.0 LabelRow.qml
 ListScrollBar 1.0 ListScrollBar.qml
+ItemRow 1.0 ItemRow.qml
 KarchyMark 1.0 KarchyMark.qml
 KeyboardLayouts 1.0 KeyboardLayouts.qml
 KeyboardPanel 1.0 KeyboardPanel.qml
