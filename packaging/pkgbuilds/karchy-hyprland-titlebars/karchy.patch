@@ -587,10 +587,10 @@ index b28987f..99274d2 100644
  
 diff --git a/karchySnap.cpp b/karchySnap.cpp
 new file mode 100644
-index 0000000..c6634a3
+index 0000000..237c46b
 --- /dev/null
 +++ b/karchySnap.cpp
-@@ -0,0 +1,452 @@
+@@ -0,0 +1,490 @@
 +#include "karchySnap.hpp"
 +
 +#include <algorithm>
@@ -605,6 +605,8 @@ index 0000000..c6634a3
 +#include <hyprland/src/layout/LayoutManager.hpp>
 +#include <hyprland/src/layout/supplementary/DragController.hpp>
 +#include <hyprland/src/layout/target/Target.hpp>
++#include <hyprland/src/layout/target/WindowTarget.hpp>
++#include <hyprland/src/layout/space/Space.hpp>
 +#include <hyprland/src/config/ConfigValue.hpp>
 +#include <hyprland/src/desktop/state/WindowState.hpp>
 +#include <hyprland/src/managers/fullscreen/FullscreenController.hpp>
@@ -631,7 +633,9 @@ index 0000000..c6634a3
 +
 +  SDrag g_drag;
 +  CHyprSignalListener g_motion, g_ended;
-+  CFunctionHook *g_snapHook = nullptr, *g_moveHook = nullptr;
++  CFunctionHook *g_snapHook = nullptr, *g_moveHook = nullptr, *g_assignHook = nullptr;
++  // Inside Hyprland's handling of a drag's pointer motion.
++  bool g_inMove = false;
 +  // The window the Lua config was told is being moved, by address, until it
 +  // is told the move ended; kept apart from g_drag, which a motion resets.
 +  std::string g_begun;
@@ -949,7 +953,8 @@ index 0000000..c6634a3
 +  }
 +
 +  // A drag's pointer motion: the drag's start is seen before Hyprland moves
-+  // the window (dragBegins).
++  // the window (dragBegins), and the window's monitor follows the pointer
++  // (hkAssignToSpace).
 +  using MouseMove = void (*)(Layout::Supplementary::CDragStateController *, const Vector2D &);
 +  static_assert(std::is_same_v<decltype(&Layout::Supplementary::CDragStateController::mouseMove),
 +                               void (Layout::Supplementary::CDragStateController::*)(const Vector2D &)>,
@@ -958,7 +963,35 @@ index 0000000..c6634a3
 +  void hkMouseMove(Layout::Supplementary::CDragStateController *self, const Vector2D &pos) {
 +    if (self->target())
 +      dragBegins(self);
++    g_inMove = true;
 +    reinterpret_cast<MouseMove>(g_moveHook->m_original)(self, pos);
++    g_inMove = false;
++  }
++
++  // Hyprland gives a floating window being dragged to the monitor under its
++  // middle, so a window dragged toward the edge two monitors share went to the
++  // other one halfway there, onto that monitor's workspace, and the zones at
++  // that edge could not be reached. A window being moved goes to the monitor
++  // the pointer is on instead, as on Windows (D-312); a resize is left to
++  // Hyprland.
++  using AssignToSpace = void (*)(Layout::CWindowTarget *, const SP<Layout::CSpace> &, std::optional<Vector2D>);
++  static_assert(std::is_same_v<decltype(&Layout::CWindowTarget::assignToSpace),
++                               void (Layout::CWindowTarget::*)(const SP<Layout::CSpace> &, std::optional<Vector2D>)>,
++                "assignToSpace changed: check the D-312 change against Hyprland's WindowTarget.cpp");
++
++  void hkAssignToSpace(Layout::CWindowTarget *self, const SP<Layout::CSpace> &space, std::optional<Vector2D> focalPoint) {
++    const auto ORIGINAL = reinterpret_cast<AssignToSpace>(g_assignHook->m_original);
++    const auto &DRAG = g_layoutManager->dragController();
++    if (g_inMove && space && DRAG->mode() == MBIND_MOVE && DRAG->target().get() == static_cast<Layout::ITarget *>(self)) {
++      const auto MONITOR = State::monitorState()->query().vec(g_pInputManager->getMouseCoordsInternal()).run();
++      const auto WORKSPACE = MONITOR ? (MONITOR->m_activeSpecialWorkspace ? MONITOR->m_activeSpecialWorkspace : MONITOR->m_activeWorkspace) : nullptr;
++      if (WORKSPACE && WORKSPACE->space() && WORKSPACE->space() != space) {
++        if (self->space() != WORKSPACE->space())
++          ORIGINAL(self, WORKSPACE->space(), focalPoint);
++        return;
++      }
++    }
++    ORIGINAL(self, space, focalPoint);
 +  }
 +
 +  // Hooks the function whose demangled name contains `name`. Null when it
@@ -990,6 +1023,10 @@ index 0000000..c6634a3
 +    g_moveHook = hook("mouseMove", "CDragStateController::mouseMove", reinterpret_cast<void *>(&hkMouseMove));
 +    if (!g_moveHook)
 +      LOG(Log::ERR, "[hyprbars] karchy: the drag's motion not hooked; a window's place before a drag is taken after its first step");
++    // Only with the motion hooked: it says when the drag is moving the window.
++    g_assignHook = g_moveHook ? hook("assignToSpace", "CWindowTarget::assignToSpace", reinterpret_cast<void *>(&hkAssignToSpace)) : nullptr;
++    if (!g_assignHook)
++      LOG(Log::ERR, "[hyprbars] karchy: assignToSpace not hooked; a dragged window goes to the monitor under its middle");
 +  }
 +} // namespace
 +
@@ -1040,15 +1077,16 @@ index 0000000..c6634a3
 +  damagePreview();
 +  g_drag = {};
 +  g_begun.clear();
++  unhook(g_assignHook);
 +  unhook(g_moveHook);
 +  unhook(g_snapHook);
 +}
 diff --git a/karchySnap.hpp b/karchySnap.hpp
 new file mode 100644
-index 0000000..1a7eeee
+index 0000000..7b578a2
 --- /dev/null
 +++ b/karchySnap.hpp
-@@ -0,0 +1,40 @@
+@@ -0,0 +1,42 @@
 +#pragma once
 +
 +// karchy: a floating window dragged with the pointer at a screen edge or
@@ -1060,7 +1098,9 @@ index 0000000..1a7eeee
 +// default/hypr/snap.lua) for that box, for the snap on the drop and for the
 +// size from before the snap as the drag starts. The zones' boxes are worked
 +// out there only. It hooks the drag's motion to tell the Lua config where the
-+// window was before Hyprland's first step.
++// window was before Hyprland's first step, and a dragged window's move to
++// another workspace so that it goes to the monitor the pointer is on, not the
++// one under the window's middle.
 +//
 +// It also gives Hyprland's edge magnet (general:snap, D-274) a window's
 +// magnet first: Hyprland's performSnap lets a monitor's edge move a window

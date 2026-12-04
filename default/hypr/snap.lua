@@ -427,7 +427,9 @@ end
 -- monitor; this answers with what to do:
 --   begin    a window is being moved, any window on any workspace, and the
 --            third argument is its box ("x y w h") before the pointer moved
---            it.
+--            it. Until the drag ends, a move to another workspace doesn't
+--            arrange it (workspace-modes.lua): a floating window carried onto
+--            a monitor whose workspace tiles is tiled when it is let go.
 --   start    the first motion of a floating window's drag: a window on a half
 --            or a quarter, or still of its size, gets the size it had before
 --            the snap, where it is (the plugin then puts it back under the
@@ -467,6 +469,7 @@ local drag_from = {}
 local drag_began = {}
 
 local function drag_begin(window, text)
+  workspace_modes.drag_began(window.address)
   local x, y, w, h = tostring(text):match("^(%-?%d+) (%-?%d+) (%d+) (%d+)$")
   drag_began[window.address] = x and {
     monitor = window.monitor,
@@ -479,6 +482,7 @@ end
 local function drag_end(address)
   drag_from[address] = nil
   drag_began[address] = nil
+  workspace_modes.drag_ended(address)
 end
 
 local function drag_start(window)

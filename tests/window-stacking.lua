@@ -1020,6 +1020,26 @@ eq(o.drag_snap("start", "stepped"), "restored", "a half moved one step gets its 
 o.drag_snap("end", "stepped")
 table.remove(stack, select(2, find("stepped")))
 table.remove(history, 1)
+-- A window the mode floated, dragged onto a monitor whose workspace tiles,
+-- is tiled when it is let go, not under the pointer (round 2: halfway to the
+-- shared edge).
+floated = {}
+local carried_off = app("carried-off", { workspace = workspace, tags = { workspace_modes.FLOATED_TAG .. "*" } })
+o.drag_snap("begin", "carried-off", "200 100 800 500")
+fire("window.move_to_workspace", carried_off, { id = 7 })
+eq(#floated, 0, "carried onto a tiling workspace during a drag, it stays floating")
+fire("window.move_to_workspace", carried_off, { id = 6 })
+carried_off.workspace = { id = 7 }
+o.drag_snap("end", "carried-off")
+eq(floated[#floated], "carried-off off", "let go there, it tiles")
+floated = {}
+o.drag_snap("begin", "carried-off", "200 100 800 500")
+o.drag_snap("end", "carried-off")
+eq(#floated, 0, "a drag that carried it to no other workspace arranges nothing")
+fire("window.move_to_workspace", carried_off, { id = 7 })
+eq(#floated, 1, "and a move once the drag is over is arranged at once")
+table.remove(stack, select(2, find("carried-off")))
+table.remove(history, 1)
 local note = open("note", { floating = true, monitor = monitors[1], at = { x = 400, y = 300 }, size = { x = 300, y = 200 }, workspace = workspace })
 eq(o.drag_snap("preview", "note", "l", "LEFT"), nil, "a dialog is not snapped")
 eq(tostring(o.drag_snap("drop", "note", "l", "LEFT")) .. " " .. box(note), "nil 400,300 300x200", "and stays where it is dropped")

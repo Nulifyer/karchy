@@ -497,6 +497,31 @@ local function arrange(windows, workspace)
   float_for_mode(floating)
 end
 
+-- A window being dragged with the pointer is arranged when it is let go, not
+-- as the drag carries it onto another monitor's workspace, which would tile
+-- it under the pointer (D-312). The titlebar plugin says when a drag begins
+-- and ends (snap.lua's o.drag_snap). By address: whether the drag has carried
+-- it to another workspace.
+local dragging = {}
+
+function M.drag_began(address)
+  dragging[address] = false
+end
+
+function M.drag_ended(address)
+  local carried = dragging[address]
+  dragging[address] = nil
+  if carried then
+    -- The drop is still being handled; let it land first, as a move.
+    hl.timer(function()
+      local window = hl.get_window("address:" .. address)
+      if window and window.mapped then
+        arrange({ window })
+      end
+    end, { type = "oneshot", timeout = 1 })
+  end
+end
+
 -- Overlapping windows are placed with the pointer, so a floating workspace
 -- focuses on click rather than on hover. Every other workspace keeps the user's
 -- own setting.
@@ -578,6 +603,10 @@ local function watch()
   -- A move is still being committed when this fires, and changing the window's
   -- floating state underneath it loses the move. Let it land first.
   hl.on("window.move_to_workspace", function(window, workspace)
+    if window and dragging[window.address] ~= nil then
+      dragging[window.address] = true
+      return
+    end
     hl.timer(function()
       arrange({ window }, workspace)
     end, { type = "oneshot", timeout = 1 })
