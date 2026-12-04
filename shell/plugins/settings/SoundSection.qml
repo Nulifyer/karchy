@@ -271,8 +271,6 @@ ColumnLayout {
             if (!config.sound || typeof config.sound !== "object") config.sound = {}
             config.sound.overAmplification = on
           })
-          // The shell binds the setting from the config it just saved.
-          if (!on) Qt.callLater(AudioControl.capLevels)
         }
       }
 

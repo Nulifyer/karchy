@@ -371,7 +371,10 @@ Singleton {
   readonly property real maxVolume: overAmplification ? 1.5 : 1
 
   // Turning the setting off brings the output and the playing apps down to
-  // 100%, as GNOME does, so nothing stays louder than the controls reach.
+  // 100%, as GNOME does, so nothing stays louder than the controls reach:
+  // by any route (the switch, shell.json edited by hand, a reset). Off is
+  // the default, so the first value at startup is no change when it is off.
+  onOverAmplificationChanged: if (!overAmplification) Qt.callLater(capLevels)
   function capLevels() {
     if (overAmplification) return
     if (volumeSink && volumeSink.audio && outputVolume > 1) setLevel(volumeSink, 1)

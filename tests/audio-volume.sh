@@ -124,5 +124,12 @@ if command -v bun >/dev/null; then
   ' "$root"
 fi
 
+# Off brings the levels down by any route, not only Settings' switch: the
+# shell's AudioControl caps when the setting it is bound to turns off.
+check "the shell caps when the setting turns off, wherever it is changed" \
+  grep -q 'onOverAmplificationChanged: if (!overAmplification) Qt.callLater(capLevels)' "$root/shell/Commons/AudioControl.qml"
+check "Settings' switch leaves the capping to the shell" \
+  bash -c '! grep -q capLevels "$1"' _ "$root/shell/plugins/settings/SoundSection.qml"
+
 ((failed)) && exit 1
 echo "audio-volume: ok"
