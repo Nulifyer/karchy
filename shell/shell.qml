@@ -168,6 +168,13 @@ ShellRoot {
     property: "barLarge"
     value: shell.barConfig && shell.barConfig.size === "large"
   }
+  // Settings › Sound › "Allow volume above 100%" (sound.overAmplification):
+  // how far every volume control in the shell goes (D-284).
+  Binding {
+    target: AudioControl
+    property: "overAmplification"
+    value: !!(shell.shellConfig && shell.shellConfig.sound && shell.shellConfig.sound.overAmplification === true)
+  }
   FileView {
     id: defaultsFile
     path: shell.defaultsPath

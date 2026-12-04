@@ -296,7 +296,8 @@ Panel {
     if (!bar || !bar.shell) return
     bar.shell.summon("karchy.osd", JSON.stringify({
       icon: outputIconName(volume),
-      value: Math.round(volume * 100)
+      value: Math.round(volume * 100),
+      max: Math.round(AudioControl.maxVolume * 100)
     }))
   }
 
@@ -531,7 +532,7 @@ Panel {
                 anchors.leftMargin: -knobSize / 2
                 anchors.rightMargin: -knobSize / 2
                 minimum: 0
-                maximum: 1
+                maximum: AudioControl.maxVolume
                 step: 0.05
                 value: root.outputVolume
                 dimmed: root.outputMuted
@@ -941,7 +942,7 @@ Panel {
         x: -knobSize / 2
         width: parent.width + knobSize
         minimum: 0
-        maximum: 1.5
+        maximum: AudioControl.maxVolume
         step: 0.05
         value: streamRow.streamVolume
         dimmed: streamRow.streamMuted

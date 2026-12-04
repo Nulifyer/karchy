@@ -37,7 +37,7 @@ tests/app-access.sh                # on a karchy machine or test VM, as a user a
 tests/trusted-networks.sh          # karchy-trusted-networks against stand-in nmcli, ip and ping: a network whose router doesn't answer is listed with no router address and the command goes on
 tests/bluetooth-device.sh          # karchy-bluetooth-device connect against a stand-in bluetoothctl: a connect doesn't trust the device again; a failed connect exits 2 with one sentence
 bun tests/audio-streams.js "$PWD"  # Sound › Apps and the audio panel: one row per app, level and Mute reach all its streams, same-named apps told apart; a device's level (its loudest channel) and balance (D-283)
-tests/audio-volume.sh              # karchy-audio-output-volume against a stand-in pactl: steps keep the balance, the OSD shows the loudest channel, the top (D-283)
+tests/audio-volume.sh              # karchy-audio-output-volume against a stand-in pactl: steps keep the balance, the OSD shows the loudest channel, the top at 100% or 150% and the OSD's bar with it (D-283, D-284), and the shell's own key step
 bun tests/settings-search.js "$PWD"   # Settings' search index (D-254): every row a page shows is indexed and every indexed label is on its page; what people type finds the setting; hardware rows only where they show
 tests/settings-input.sh            # karchy-settings-input: the layout list (add, remove, move, the non-Latin guard, the switch key) matches what keyboard.lua hands Hyprland
 tests/airplane.sh                  # karchy-airplane: on records the radios that were on, off brings back only those, the key's path, no radios

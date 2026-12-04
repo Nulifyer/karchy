@@ -18,6 +18,9 @@
   "clipboard": {
     "history": true
   },
+  "sound": {
+    "overAmplification": false
+  },
   "battery": {
     "low": 15,
     "critical": 5,

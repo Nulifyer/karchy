@@ -161,11 +161,13 @@ function osdMessage(player, fallback) {
 }
 
 // What a volume key does to the output, by karchy-audio-output-volume's rules:
-// raise and lower step 5 and clamp to 0..100 (so a boosted sink drops to 100
-// on raise), unmuting as they go; mute-toggle flips mute and keeps the volume.
-function volumeKeyStep(action, percent, muted) {
-  if (action === "raise") return { percent: Math.min(percent + 5, 100), muted: false }
-  if (action === "lower") return { percent: Math.max(percent - 5, 0), muted: false }
+// raise and lower step 5 and clamp to 0..max, 100 or 150 with "Allow volume
+// above 100%" (so a sink set louder elsewhere drops to the top on raise),
+// unmuting as they go; mute-toggle flips mute and keeps the volume.
+function volumeKeyStep(action, percent, muted, max) {
+  var top = max === undefined ? 100 : max
+  if (action === "raise") return { percent: Math.min(percent + 5, top), muted: false }
+  if (action === "lower") return { percent: Math.max(Math.min(percent - 5, top), 0), muted: false }
   if (action === "mute-toggle") return { percent: percent, muted: !muted }
   return null
 }

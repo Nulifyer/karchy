@@ -61,6 +61,15 @@ volume_muted() {
   [[ $(LC_ALL=C pactl get-sink-mute "$sink" 2>/dev/null) == *yes ]]
 }
 
+# How loud the keys go: 100%, or 150% with Settings › Sound › "Allow volume
+# above 100%" (sound.overAmplification in shell.json), as the shell's volume
+# controls (shell/Commons/AudioControl.qml maxVolume, D-284).
+top=100
+# shellcheck source=bin/karchy-shell-config
+if [[ $(source karchy-shell-config 2>/dev/null && effective_config 2>/dev/null | jq -r '.sound.overAmplification == true') == "true" ]]; then
+  top=150
+fi
+
 case "$action" in
   raise) action="+5" ;;
   lower) action="-5" ;;
@@ -90,11 +99,12 @@ elif [[ $action =~ ^([+-])([0-9]+)$ ]]; then
 
   if [[ $direction == "+" ]]; then
     next=$((current + step))
-    ((next <= 100)) || next=100
   else
     next=$((current - step))
-    ((next >= 0)) || next=0
   fi
+  # A level set louder elsewhere comes to the top with either key.
+  ((next <= top)) || next=$top
+  ((next >= 0)) || next=0
 
   pactl set-sink-mute "$sink" 0
   set_level "$next"
@@ -110,4 +120,4 @@ else
   icon="volume-high"
 fi
 
-karchy-osd -i "$icon" -p "${percent:-0}"
+karchy-osd -i "$icon" -p "${percent:-0}" -x "$top"

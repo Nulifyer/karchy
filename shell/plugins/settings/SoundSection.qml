@@ -24,6 +24,7 @@ ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
 
+  // The Settings window, for the shell's config (set by its Loader).
   property var settings: null
   // A change of this page's still running: Settings keeps the page while it
   // does (D-192), so leaving the page or closing the window doesn't cut it off.
@@ -206,6 +207,7 @@ ColumnLayout {
       VolumeControl {
         id: outputVolume
         what: "Output"
+        maximum: AudioControl.maxVolume
         volume: AudioControl.outputVolume
         muted: AudioControl.outputMuted
         enabled: AudioControl.hasOutput
@@ -251,6 +253,26 @@ ColumnLayout {
           color: Commons.Color.textSecondary
           font.family: Style.font.family
           font.pixelSize: Style.font.body
+        }
+      }
+
+      // GNOME's Over-Amplification, in KDE's plainer words ("Raise maximum
+      // volume"): every volume control goes to 150% (D-284). Off brings what
+      // is above 100% down to it.
+      SettingRow {
+        readonly property var shell: root.settings ? root.settings.shell : null
+        Layout.columnSpan: root.wide ? 2 : 1
+        label: "Allow volume above 100%"
+        info: "Up to 150%, for the output and each app. Sound can distort."
+        checked: AudioControl.overAmplification
+        onToggled: {
+          var on = !checked
+          if (shell) shell.mutateShellConfig(function(config) {
+            if (!config.sound || typeof config.sound !== "object") config.sound = {}
+            config.sound.overAmplification = on
+          })
+          // The shell binds the setting from the config it just saved.
+          if (!on) Qt.callLater(AudioControl.capLevels)
         }
       }
 
@@ -530,8 +552,8 @@ ColumnLayout {
     }
     VolumeControl {
       what: app.name
-      // An app's own level may go past 100%, as in the panel.
-      maximum: 1.5
+      // As far as the output goes, as in the panel.
+      maximum: AudioControl.maxVolume
       volume: app.node && app.node.audio ? app.node.audio.volume : 0
       muted: app.node && app.node.audio ? app.node.audio.muted : false
       enabled: !!(app.node && app.node.audio)

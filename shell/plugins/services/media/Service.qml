@@ -448,7 +448,8 @@ Item {
 
     // The level is the loudest channel, and a step keeps the balance
     // (AudioControl, D-283), as the script's pactl steps do.
-    var step = MediaModel.volumeKeyStep(action, Math.round(AudioControl.levelOf(volumeSink) * 100), audio.muted)
+    var top = Math.round(AudioControl.maxVolume * 100)
+    var step = MediaModel.volumeKeyStep(action, Math.round(AudioControl.levelOf(volumeSink) * 100), audio.muted, top)
     if (!step) return false
 
     if (action === "mute-toggle") {
@@ -470,7 +471,7 @@ Item {
       message: "",
       value: String(step.percent),
       progressText: I18n.formatNumber(step.percent) + "%",
-      max: "100",
+      max: String(top),
       duration: ""
     }))
     return true

@@ -25,6 +25,12 @@ ShellRoot {
   property var shellConfig: {
     try { return JSON.parse(shellJson.text() || "{}") } catch (e) { return {} }
   }
+  // As shell.qml binds it: how far Settings › Sound's sliders go (D-284).
+  Binding {
+    target: AudioControl
+    property: "overAmplification"
+    value: !!(shell.shellConfig.sound && shell.shellConfig.sound.overAmplification === true)
+  }
   FileView {
     id: shellJson
     path: (Quickshell.env("XDG_CONFIG_HOME") || Quickshell.env("HOME") + "/.config") + "/karchy/shell.json"

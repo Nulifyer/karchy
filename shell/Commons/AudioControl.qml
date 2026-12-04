@@ -363,10 +363,28 @@ Singleton {
     node.audio.volumes = Model.withLevel(channelNames(node), node.audio.volumes, level, balance)
   }
 
+  // How loud a level may be set, the output's and each app's: 100%, or 150%
+  // with Settings › Sound › "Allow volume above 100%" (sound.overAmplification
+  // in shell.json, bound by the shell). The volume keys, the OSD and
+  // karchy-audio-output-volume follow the same setting (D-284).
+  property bool overAmplification: false
+  readonly property real maxVolume: overAmplification ? 1.5 : 1
+
+  // Turning the setting off brings the output and the playing apps down to
+  // 100%, as GNOME does, so nothing stays louder than the controls reach.
+  function capLevels() {
+    if (overAmplification) return
+    if (volumeSink && volumeSink.audio && outputVolume > 1) setLevel(volumeSink, 1)
+    for (var i = 0; i < streams.length; i++) {
+      var audio = streams[i] && streams[i].audio
+      if (audio && audio.volume > 1) audio.volume = 1
+    }
+  }
+
   // Raising the level unmutes, as the volume keys do; lowering leaves a mute.
   function setOutputVolume(v) {
     if (!volumeSink || !volumeSink.audio) return outputVolume
-    var volume = Math.max(0, Math.min(1, v))
+    var volume = Math.max(0, Math.min(maxVolume, v))
     if (volumeSink.audio.muted && volume > outputVolume) volumeSink.audio.muted = false
     setLevel(volumeSink, volume)
     return volume
@@ -423,11 +441,11 @@ Singleton {
     else source.audio.muted = mute
   }
 
-  // An app's own level may go past 100%, as PipeWire allows a stream.
+  // An app's own level goes as far as the output's (maxVolume).
   // A row is an app (Model.oneStreamPerApp): its level and Mute apply to
   // every stream the app plays.
   function setStreamVolume(node, v) {
-    var level = Math.max(0, Math.min(1.5, v))
+    var level = Math.max(0, Math.min(maxVolume, v))
     var list = Model.appStreams(node, streams)
     for (var i = 0; i < list.length; i++)
       if (list[i] && list[i].audio) list[i].audio.volume = level

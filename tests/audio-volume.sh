@@ -1,7 +1,8 @@
 #!/bin/bash
 # karchy-audio-output-volume, the volume keys' command (D-283): a step moves
 # the loudest channel and keeps the balance, the OSD shows that channel's
-# level, and the level stops at 100%.
+# level, and the level stops at 100%, or at 150% with "Allow volume above
+# 100%" (D-284). Also the shell's own key step (MediaModel.volumeKeyStep).
 # Usage: tests/audio-volume.sh
 #
 # Changes nothing on the machine: a stand-in pactl that keeps one sink's
@@ -91,6 +92,37 @@ check "the OSD says 100" grep -q -- '-p 100' "$osd"
 printf 'front-left 0\nfront-right 0\n' >"$state"
 check "raise from 0" volume raise
 check "both at 5%" test "$(channels)" = "5 5 "
+check "the OSD's bar ends at 100" grep -q -- '-x 100' "$osd"
+
+# Allow volume above 100% (D-284): the keys go to 150 and the OSD's bar with them.
+mkdir -p "$HOME/.config/karchy"
+printf '{"version": 1, "sound": {"overAmplification": true}}\n' >"$HOME/.config/karchy/shell.json"
+printf 'front-left %s\nfront-right %s\n' "$(pct 98)" "$(pct 49)" >"$state"
+check "raise past 100 with the setting on" volume raise
+check "103%, the balance kept" test "$(channels)" = "103 52 "
+check "the OSD's bar ends at 150" grep -q -- '-p 103 -x 150' "$osd"
+printf 'front-left %s\nfront-right %s\n' "$(pct 148)" "$(pct 148)" >"$state"
+check "raise near 150" volume raise
+check "stops at 150%" test "$(channels)" = "150 150 "
+# Off again: a level set louder elsewhere comes down to 100 with either key.
+printf '{"version": 1, "sound": {"overAmplification": false}}\n' >"$HOME/.config/karchy/shell.json"
+check "lower from 150 with the setting off" volume lower
+check "at 100%" test "$(channels)" = "100 100 "
+check "and the OSD's bar ends at 100 again" grep -q -- '-p 100 -x 100' "$osd"
+
+# The shell's keys take the same steps.
+if command -v bun >/dev/null; then
+  check "the shell's key step agrees" bun -e '
+    const M = require(process.argv[1] + "/tests/lib/qml-js.js").load(process.argv[1] + "/shell/plugins/services/media/MediaModel.js")
+    const eq = (a, b) => { if (JSON.stringify(a) !== JSON.stringify(b)) throw new Error(JSON.stringify(a) + " is not " + JSON.stringify(b)) }
+    eq(M.volumeKeyStep("raise", 98, true), { percent: 100, muted: false })
+    eq(M.volumeKeyStep("raise", 98, false, 150), { percent: 103, muted: false })
+    eq(M.volumeKeyStep("raise", 148, false, 150), { percent: 150, muted: false })
+    eq(M.volumeKeyStep("lower", 150, false, 100), { percent: 100, muted: false })
+    eq(M.volumeKeyStep("lower", 3, false, 100), { percent: 0, muted: false })
+    eq(M.volumeKeyStep("mute-toggle", 120, false, 100), { percent: 120, muted: true })
+  ' "$root"
+fi
 
 ((failed)) && exit 1
 echo "audio-volume: ok"
