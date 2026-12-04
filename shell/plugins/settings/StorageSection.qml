@@ -487,15 +487,9 @@ ColumnLayout {
       onDismissed: root.error = ""
     }
 
-    Text {
+    Note {
       visible: card.volumePaths.length === 0
-      Layout.fillWidth: true
-      textFormat: Text.PlainText
-      wrapMode: Text.Wrap
       text: "Nothing on this disk that can be mounted."
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
     }
 
     Repeater {
@@ -598,17 +592,6 @@ ColumnLayout {
         }
       }
     }
-  }
-
-  component Note: Text {
-    Layout.fillWidth: true
-    Layout.maximumWidth: Style.spacing.textMaxWidth
-    textFormat: Text.PlainText
-    wrapMode: Text.Wrap
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-    lineHeight: 1.15
   }
 
   PageHeader {
@@ -795,6 +778,7 @@ ColumnLayout {
     Note {
       visible: root.sharesLoaded && root.shares.length === 0
       text: "No shares kept mounted."
+      lineHeight: 1.15
     }
 
     Repeater {
@@ -901,6 +885,7 @@ ColumnLayout {
     Note {
       visible: root.loaded && root.removableNames.length === 0
       text: "No USB drives plugged in."
+      lineHeight: 1.15
     }
 
     Repeater {

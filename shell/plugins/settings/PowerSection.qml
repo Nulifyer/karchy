@@ -442,18 +442,6 @@ ColumnLayout {
     }
   }
 
-  // A line under a group for what its rows don't show.
-  component Outcome: Text {
-    Layout.fillWidth: true
-    Layout.maximumWidth: Style.spacing.textMaxWidth
-    textFormat: Text.PlainText
-    wrapMode: Text.Wrap
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-    lineHeight: 1.15
-  }
-
   // What went wrong with a change, under the group it was made in, so it is
   // in view wherever the page is scrolled to.
   component GroupError: InlineMessage {
@@ -505,6 +493,9 @@ ColumnLayout {
   }
 
   // A line that belongs to a group in the table.
+  // A line under a group for what its rows don't show.
+  // What a choice will do, in the page's own line height (D-307).
+  component Outcome: Note { lineHeight: 1.15 }
   component TableOutcome: Outcome { Layout.columnSpan: table.columns }
   component TableError: GroupError { Layout.columnSpan: table.columns; Layout.fillWidth: true }
   component TableWarning: InlineMessage { Layout.columnSpan: table.columns; Layout.fillWidth: true; kind: "warning" }

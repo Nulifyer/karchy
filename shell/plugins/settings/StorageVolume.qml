@@ -126,28 +126,10 @@ ColumnLayout {
 
   // Background deduplication, on the system disk.
   readonly property bool beesFailed: !!root.page && root.page.bees.on === true && root.page.bees.active !== true && root.page.bees.failed === true
-  RowLayout {
+  LabelRow {
     visible: root.volume.role === "system" && !!root.page && root.page.bees.available === true
-    Layout.fillWidth: true
-    spacing: Style.spacing.lg
-
-    Text {
-      // Its own width, on two lines where the card is narrow.
-      Layout.fillWidth: true
-      Layout.maximumWidth: Math.ceil(implicitWidth)
-      textFormat: Text.PlainText
-      text: "Background deduplication"
-      color: Commons.Color.foreground
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      wrapMode: Text.Wrap
-    }
-    InfoTip {
-      Layout.alignment: Qt.AlignVCenter
-      subject: "Background deduplication"
-      text: "Finds the same data in different files and stores it once (bees), while the computer is idle. On a laptop it runs while plugged in."
-    }
-    Item { Layout.fillWidth: true; implicitHeight: 1 }
+    label: "Background deduplication"
+    info: "Finds the same data in different files and stores it once (bees), while the computer is idle. On a laptop it runs while plugged in."
 
     // One word: Idle, Running, Paused, Off…
     Text {

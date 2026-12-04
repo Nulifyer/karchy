@@ -306,15 +306,9 @@ Section {
 
   // Not set up: with a profile to use, one action sets it up; with none, the
   // next step is the import in the heading.
-  Text {
+  Note {
     visible: root.packaged && !root.setup.configured && root.wireguardProfiles.length === 0
-    Layout.fillWidth: true
-    wrapMode: Text.Wrap
-    textFormat: Text.PlainText
     text: "No VPN yet."
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
   }
 
   GridLayout {
@@ -358,16 +352,9 @@ Section {
   }
 
   // What setting it up does to this network, before it is done.
-  Text {
+  Note {
     visible: setupButton.visible
-    Layout.fillWidth: true
-    Layout.maximumWidth: Style.spacing.textMaxWidth
-    wrapMode: Text.Wrap
-    textFormat: Text.PlainText
     text: "Starts on Auto: on networks you haven't trusted, the internet is blocked until the VPN connects."
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
   }
 
   InlineMessage {
@@ -392,16 +379,9 @@ Section {
     valueColumn: Style.spacing.formControlColumn
     rows: root.facts
   }
-  Text {
+  Note {
     visible: root.packaged && root.setup.configured && root.facts.length > 0 && root.vpn.mode !== "off"
-    Layout.fillWidth: true
-    Layout.maximumWidth: Style.spacing.textMaxWidth
-    wrapMode: Text.Wrap
-    textFormat: Text.PlainText
     text: "The internet is blocked while it connects, and stays blocked if it can't."
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
   }
 
   SettingRow {

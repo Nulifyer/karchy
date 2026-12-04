@@ -412,18 +412,9 @@ ColumnLayout {
   Section {
     title: "Troubleshoot"
 
-    RowLayout {
-      Layout.fillWidth: true
-      spacing: Style.spacing.md
-      Text {
-        Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        text: "A device or an app has gone silent"
-        color: Commons.Color.foreground
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
-      }
+    LabelRow {
+      label: "A device or an app has gone silent"
+
       Button {
         focusable: true
         bordered: true

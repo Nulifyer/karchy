@@ -57,15 +57,9 @@ Section {
   // Join hidden network… at the end of the heading, as Windows' "Add
   // network" beside its known networks.
 
-  Text {
+  Note {
     visible: root.page && root.page.profilesLoaded && root.profiles.length === 0
-    Layout.fillWidth: true
-    wrapMode: Text.Wrap
-    textFormat: Text.PlainText
     text: "No saved networks yet."
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
   }
 
   Repeater {

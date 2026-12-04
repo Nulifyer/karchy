@@ -343,15 +343,10 @@ ColumnLayout {
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.md
-        Text {
+        Note {
           visible: root.passwordError !== ""
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
+          kind: "error"
           text: root.passwordError
-          color: Commons.Color.status.error
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          wrapMode: Text.Wrap
         }
         // Where the sign-in screen is in force the keyring opens with the
         // sign-in password (D-142), and a reset can't give it the new one.
@@ -414,15 +409,9 @@ ColumnLayout {
             root.removing = true
           }
         }
-        Text {
+        Note {
           visible: (root.user.cannotRemove || "") !== ""
-          Layout.fillWidth: true
-          textFormat: Text.PlainText
           text: root.user.cannotRemove || ""
-          color: Commons.Color.textSecondary
-          font.family: Style.font.family
-          font.pixelSize: Style.font.body
-          wrapMode: Text.Wrap
         }
       }
 

@@ -333,14 +333,8 @@ ColumnLayout {
             onTextEdited: { root.nameError = ""; root.renameFailure = "" }
             onAccepted: root.rename()
           }
-          Text {
-            Layout.fillWidth: true
-            textFormat: Text.PlainText
+          Note {
             text: "Use letters, numbers and hyphens, up to 63 characters."
-            color: Commons.Color.textSecondary
-            font.family: Style.font.family
-            font.pixelSize: Style.font.body
-            wrapMode: Text.Wrap
           }
           FieldError { text: root.nameError }
         }

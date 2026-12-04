@@ -100,15 +100,9 @@ Section {
   }
   Timer { id: countryLater; interval: 1500; onTriggered: root.refresh() }
 
-  Text {
+  Note {
     visible: root.hasWifi && root.inForce !== ""
-    Layout.fillWidth: true
-    wrapMode: Text.Wrap
-    textFormat: Text.PlainText
     text: root.inForce
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
   }
 
   InlineMessage {

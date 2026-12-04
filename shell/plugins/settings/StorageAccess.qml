@@ -32,19 +32,8 @@ ColumnLayout {
   Layout.fillWidth: true
   spacing: Style.spacing.xxs
 
-  RowLayout {
-    Layout.fillWidth: true
-    spacing: Style.spacing.lg
-
-    Text {
-      Layout.fillWidth: true
-      textFormat: Text.PlainText
-      text: "Who can use it"
-      color: Commons.Color.foreground
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      elide: Text.ElideRight
-    }
+  LabelRow {
+    label: "Who can use it"
 
     Dropdown {
       id: picker

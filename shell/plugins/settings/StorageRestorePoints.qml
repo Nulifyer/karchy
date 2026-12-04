@@ -225,15 +225,9 @@ ColumnLayout {
     }
   }
 
-  Text {
+  Note {
     visible: root.loaded && Array.isArray(root.points) && root.total === 0
-    Layout.fillWidth: true
-    textFormat: Text.PlainText
-    wrapMode: Text.Wrap
     text: "No restore points yet."
-    color: Commons.Color.textSecondary
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
   }
 
   // How the last one went, where the form was.

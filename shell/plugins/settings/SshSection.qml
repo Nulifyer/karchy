@@ -204,15 +204,10 @@ ColumnLayout {
     contentSpacing: Style.spacing.xxl
     headingGap: Style.spacing.xxl
 
-    Text {
+    Note {
       visible: root.server.enabled === true && root.authorized.length === 0
-      Layout.fillWidth: true
-      wrapMode: Text.WordWrap
-      textFormat: Text.PlainText
+      kind: "warning"
       text: "No keys yet, so nobody can sign in. Add one below."
-      color: Commons.Color.status.warning
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
     }
 
     Repeater {
@@ -258,16 +253,11 @@ ColumnLayout {
       }
     }
 
-    Text {
+    Note {
       visible: root.addError !== ""
-      Layout.fillWidth: true
       Layout.topMargin: -Style.spacing.lg
-      wrapMode: Text.WordWrap
-      textFormat: Text.PlainText
+      kind: "error"
       text: root.addError
-      color: Commons.Color.status.error
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
     }
   }
 
@@ -281,15 +271,9 @@ ColumnLayout {
       onClicked: root.inTerminal("karchy-settings-ssh key new")
     }
 
-    Text {
+    Note {
       visible: root.keys.length === 0
-      Layout.fillWidth: true
-      wrapMode: Text.WordWrap
-      textFormat: Text.PlainText
       text: "No SSH key yet."
-      color: Commons.Color.secondaryText(Commons.Color.foreground, Commons.Color.background)
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
     }
 
     Repeater {

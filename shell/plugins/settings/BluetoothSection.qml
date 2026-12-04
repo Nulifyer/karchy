@@ -197,15 +197,9 @@ ColumnLayout {
       Keys.onEscapePressed: BluetoothControl.declinePairingQuestion()
     }
 
-    Text {
+    Note {
       visible: pairCard.kind === "enter-pin"
-      Layout.fillWidth: true
-      textFormat: Text.PlainText
       text: Commons.I18n.t("bluetooth.pairEnterPinHint")
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
-      wrapMode: Text.Wrap
     }
 
     RowLayout {

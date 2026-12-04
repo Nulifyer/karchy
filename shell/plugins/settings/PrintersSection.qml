@@ -233,15 +233,9 @@ ColumnLayout {
 
     // Nothing found: on a network that isn't trusted avahi is off
     // (karchy-network-privacy), so nothing on the network can be found.
-    Text {
+    Note {
       visible: root.found !== null && root.found.length === 0 && root.announcing
-      Layout.fillWidth: true
-      wrapMode: Text.Wrap
-      textFormat: Text.PlainText
       text: "No printers found. Check that the printer is on, or add it by its address."
-      color: Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
     }
     InlineMessage {
       visible: root.found !== null && !root.announcing
@@ -284,15 +278,10 @@ ColumnLayout {
         }
       }
     }
-    Text {
+    Note {
       visible: root.addressError !== ""
-      Layout.fillWidth: true
-      wrapMode: Text.Wrap
-      textFormat: Text.PlainText
+      kind: "error"
       text: root.addressError
-      color: Commons.Color.status.error
-      font.family: Style.font.family
-      font.pixelSize: Style.font.body
     }
 
     Flow {
@@ -397,15 +386,9 @@ ColumnLayout {
         }
       }
 
-      Text {
+      Note {
         visible: root.testSent === printerCard.modelData.name
-        Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
         text: "Test page sent."
-        color: Commons.Color.textSecondary
-        font.family: Style.font.family
-        font.pixelSize: Style.font.body
       }
     }
   }
