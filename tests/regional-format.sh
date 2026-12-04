@@ -29,7 +29,7 @@ done
 
 sandbox=$(mktemp -d)
 trap 'chmod -R u+rwx "$sandbox" 2>/dev/null; rm -rf "$sandbox"' EXIT
-mkdir -p "$sandbox"/{etc.up,etc.work,bin.up,bin.work,lib.up/karchy,lib.work,home}
+mkdir -p "$sandbox"/{etc.up,etc.work,bin.up,bin.work,lib.up/karchy,lib.work,home,locales}
 install -m755 "$root/system/datetime/locale-generate" "$sandbox/lib.up/karchy/locale-generate"
 install -m644 "$root/system/datetime/region-env.sh" "$sandbox/lib.up/karchy/region-env.sh"
 printf '# made up\n#de_DE.UTF-8 UTF-8\n#de_DE ISO-8859-1\nen_US.UTF-8 UTF-8\n' >"$sandbox/etc.up/locale.gen"
@@ -222,8 +222,27 @@ echo de_DE.UTF-8 >>$t/compiled
 is "a size in German" "$(LC_NUMERIC=de_DE.UTF-8 karchy-format-size 25460000000)" "25,5 GB"
 is "a size in English" "$(LC_NUMERIC=en_GB.UTF-8 karchy-format-size 25460000000)" "25.5 GB"
 
+# ---- the status in a session whose decimal sign is a comma: the clock's
+# last sync is still a number (stat writes its fraction in LC_NUMERIC's sign;
+# LC_ALL, since glibc takes none of a locale when one part of it is missing)
+mkdir -p /run/systemd/timesync && touch -d @1796346699.25 /run/systemd/timesync/synchronized
+if [[ -n ${GERMAN_LOCPATH:-} ]]; then
+  is "status in German: the last sync" "$(LOCPATH=$GERMAN_LOCPATH LC_ALL=de_DE.UTF-8 datetime status | jq -c '.lastSync')" "1796346699"
+else
+  echo "skip: the status in German (localedef couldn't compile de_DE)"
+fi
+
 exit $fails
 CASES
+
+# A German locale of the test's own, for the status's numbers (localedef into
+# a folder read through LOCPATH, as tests/format.sh does).
+if localedef -i de_DE -f UTF-8 "$sandbox/locales/de_DE.UTF-8" 2>/dev/null; then
+  export GERMAN_LOCPATH=$sandbox/locales
+elif [[ -n ${CI:-} ]]; then
+  echo "FAIL: localedef couldn't compile de_DE"
+  exit 1
+fi
 
 out=$(unshare -rm bash -c "$inside" _ "$sandbox" "$root" bash "$sandbox/cases" 2>&1)
 status=$?

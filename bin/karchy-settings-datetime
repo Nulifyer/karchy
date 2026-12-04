@@ -77,8 +77,10 @@ bar_vertical() {
   return 1
 }
 
-# When systemd-timesyncd last set the clock from a server, with the fraction.
-sync_stamp() { stat -c %.9Y /run/systemd/timesync/synchronized 2>/dev/null || echo 0; }
+# When systemd-timesyncd last set the clock from a server, in whole seconds:
+# stat writes a fraction with the regional format's decimal sign (1796346699,25
+# in German), which jq can't read.
+sync_stamp() { stat -c %Y /run/systemd/timesync/synchronized 2>/dev/null || echo 0; }
 
 AUTO_TIMEZONE=/usr/lib/karchy/auto-timezone
 
