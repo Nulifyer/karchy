@@ -157,6 +157,7 @@ tools/shell-render --bin <dir with a karchy-update that sleeps> updates busy:0x0
 tools/vm fetch                       # download + verify (sha256 and Arch keyring signature) the Arch ISO
 tools/vm new [--secureboot] [--tpm]  # karchy vm create: 40 GiB, blank UEFI vars (Setup Mode), the checkout as read-only shared folder
 tools/vm run --iso [--headless] [--outputs 2]  # karchy vm start (+ open in spicy); checkout shared read-only as 9p tag "share"; 3D where a render node exists
+                                     # headless --outputs 2: tools/vm-heads keeps screen 2 on; kill -USR1 $(cat <run dir>/heads.pid) unplugs/replugs it
 tools/vm screenshot <file.png>       # karchy vm screenshot (with 3D: through the SPICE socket)
 tools/vm type <text> / key <combo>   # drive the VM for unattended checks
 tools/vm click [--output 1] <x> <y>  # click at a screenshot pixel (of the second screen with --output 1)

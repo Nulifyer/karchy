@@ -16,8 +16,12 @@
 #                               Boot the VM and open its screen in spicy (karchy
 #                               vm start, then open). --iso boots the Arch ISO
 #                               this once, before the disk; --headless opens no
-#                               window; --outputs 2 gives it a second screen.
-#                               Each run shares this checkout and sets 3D
+#                               window; --outputs 2 gives it a second screen,
+#                               kept on headless by tools/vm-heads (kill -USR1
+#                               the pid in heads.pid of the VM's run folder
+#                               unplugs it and plugs it back; needs spice-gtk
+#                               and python-gobject). Each run shares this
+#                               checkout and sets 3D
 #   screenshot [--output N] [file.png]
 #                               Save the running VM's screen (--output 1: the
 #                               second screen, without 3D)
@@ -462,6 +466,25 @@ set_if() {
   [[ $(vm_field "$1") == "$2" ]] || kvm set "$VM_NAME" "$1" "$2" >/dev/null
 }
 
+# Headless, no viewer sends virtio-gpu the screen layout, and it turns its
+# second head on only when a SPICE client does: tools/vm-heads stays connected
+# to the VM's SPICE socket and asks for both heads. It ends with the VM.
+start_heads() {
+  local sock pid tries=0
+  if ! python3 -c "import gi; gi.require_version('SpiceClientGLib', '2.0')" 2>/dev/null; then
+    info "the second screen stays off without a viewer: install spice-gtk and python-gobject, or run without --headless"
+    return 0
+  fi
+  sock="$(run_dir)/spice.sock"
+  until [[ -S $sock ]] || ((tries++ > 100)); do
+    sleep 0.1
+  done
+  pid=$(vm_field pid)
+  setsid python3 "$REPO_ROOT/tools/vm-heads" "$sock" "$pid" 2 >"$(vm_dir)/heads.log" 2>&1 </dev/null &
+  echo "$!" >"$(run_dir)/heads.pid"
+  info "the second screen is on through tools/vm-heads (pid $!; kill -USR1 unplugs it and plugs it back)"
+}
+
 cmd_run() {
   local with_iso=false headless=false outputs=1 gl=no
   while (($#)); do
@@ -506,6 +529,7 @@ cmd_run() {
     kvm start "$VM_NAME" >/dev/null
   fi
   if [[ $headless == "true" ]]; then
+    [[ $outputs == 1 ]] || start_heads
     info "running without a window: tools/vm screenshot --name $VM_NAME"
   else
     kvm open "$VM_NAME"
