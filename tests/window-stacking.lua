@@ -704,11 +704,24 @@ local float = open("float", { floating = true, monitor = monitors[1], at = { x =
 snap_left()
 focus_left()
 eq(box(float) .. " " .. moved, "100,100 400x300 1", "on a tiling workspace Super+Left moves the focus and snaps nothing")
+-- Super+Up and Super+Down maximize and restore or minimize on a tiling
+-- workspace too (D-310, which reverses D-276).
 executed = {}
 o.window_up()
-eq(float.fullscreen, 0, "on a tiling workspace Super+Up's floating action maximizes nothing")
+eq(float.fullscreen, 1, "on a tiling workspace Super+Up maximizes the window")
 o.window_down()
-eq(#executed, 0, "and Super+Down's minimizes nothing: the keys move the focus there")
+eq(float.fullscreen .. " " .. #executed, "0 0", "and Super+Down brings it back")
+o.window_down()
+eq(executed[1], "karchy-hyprland-window-minimize float", "and then minimizes it")
+local tiled = open("tiled", { floating = false, monitor = monitors[1], at = { x = 10, y = 41 }, size = { x = 1260, y = 749 } })
+o.window_up()
+eq(tiled.fullscreen .. " " .. box(tiled), "1 10,41 1260x749", "a tile is maximized, not made a quarter")
+o.window_down()
+eq(tiled.fullscreen, 0, "and comes back as a tile")
+table.remove(stack, select(2, find("tiled")))
+table.remove(history, 1)
+focus(float, 4)
+executed = {}
 
 -- Super+Shift and an arrow swap; on a tiling workspace with no window that
 -- way the window goes on to the monitor that way (D-278).
