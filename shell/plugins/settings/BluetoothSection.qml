@@ -57,10 +57,10 @@ ColumnLayout {
     if (BluetoothControl.pairingAddress === row.address) return Commons.I18n.t("bluetooth.pairing")
     if (BluetoothControl.pairFailureAddress === row.address && BluetoothControl.pairFailureText !== "")
       return BluetoothControl.pairFailureText
-    if (!row.connected) return "Not connected"
+    if (!row.connected) return Commons.I18n.t("bluetooth.notConnected")
     // BlueZ reports the battery as a share of 1.
     return row.batteryAvailable
-      ? "Connected · battery " + Commons.I18n.formatNumber(Math.round(row.battery * 100)) + "%"
+      ? Commons.I18n.t("bluetooth.connectedBattery").arg(Commons.I18n.formatNumber(Math.round(row.battery * 100)))
       : Commons.I18n.t("bluetooth.connectedStatus")
   }
 
@@ -87,8 +87,8 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Bluetooth"
-    explanation: "The Bluetooth panel on the bar shows the same devices. Bluetooth stays on or off across restarts. A device set to connect automatically does so when it is switched on in range."
+    title: Commons.I18n.t("bluetooth.title")
+    explanation: Commons.I18n.t("bluetooth.explanation")
   }
 
   // No adapter: the page is not in the list, and says why if it is opened anyway.
@@ -108,10 +108,10 @@ ColumnLayout {
   // others can find it follow while it is on.
   Section {
     visible: BluetoothControl.available
-    title: "This computer"
+    title: Commons.I18n.t("bluetooth.thisComputer")
 
     SettingRow {
-      label: "Bluetooth"
+      label: Commons.I18n.t("bluetooth.title")
       checked: root.on
       onToggled: BluetoothControl.togglePower()
     }
@@ -123,11 +123,11 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Name" }
+      SettingsLabel { text: Commons.I18n.t("bluetooth.name") }
       TextField {
         id: nameField
         Layout.fillWidth: true
-        Accessible.name: "This computer's Bluetooth name"
+        Accessible.name: Commons.I18n.t("bluetooth.nameName")
         // What other devices see. Saved on Enter or when the field is left.
         text: root.adapter ? root.adapter.name : ""
         maximumLength: 64
@@ -142,8 +142,8 @@ ColumnLayout {
 
     SettingRow {
       visible: root.on
-      label: "Visible to nearby devices"
-      info: "Needed only for a device that starts the pairing itself, such as a phone. Pairing from here doesn't need it."
+      label: Commons.I18n.t("bluetooth.visible")
+      info: Commons.I18n.t("bluetooth.visibleInfo")
       checked: root.adapter !== null && root.adapter.discoverable === true
       note: checked ? root.visibleNote() : ""
       onToggled: if (root.adapter) root.adapter.discoverable = !root.adapter.discoverable
@@ -153,10 +153,10 @@ ColumnLayout {
   function visibleNote() {
     var name = root.adapter ? root.adapter.name : ""
     var seconds = root.adapter ? Number(root.adapter.discoverableTimeout) : 0
-    var how = seconds > 0
-      ? " It turns off by itself after " + (seconds >= 120 ? Math.round(seconds / 60) + " minutes." : seconds + " seconds.")
-      : ""
-    return "Other devices can find " + name + " and ask to pair." + how
+    if (!(seconds > 0)) return Commons.I18n.t("bluetooth.visibleNote").arg(name)
+    var after = seconds >= 120 ? Commons.I18n.tn("common.minutes", Math.round(seconds / 60)).arg(Commons.I18n.formatNumber(Math.round(seconds / 60)))
+      : Commons.I18n.tn("common.seconds", seconds).arg(Commons.I18n.formatNumber(seconds))
+    return Commons.I18n.t("bluetooth.visibleNoteTimeout").arg(name).arg(after)
   }
 
   // ---------------------------------------------------------------- pairing
@@ -181,7 +181,7 @@ ColumnLayout {
       font.pixelSize: Style.font.heading
       font.letterSpacing: Style.spacing.xs
       font.features: { "tnum": 1 }
-      Accessible.name: "Code " + text
+      Accessible.name: Commons.I18n.t("bluetooth.codeName").arg(text)
     }
 
     TextField {
@@ -228,12 +228,12 @@ ColumnLayout {
 
   Section {
     visible: root.on
-    title: "Devices"
+    title: Commons.I18n.t("bluetooth.devices")
     // Opens the list of nearby devices below, and closes it again.
     trailing: Button {
       focusable: true
       bordered: true
-      text: root.adding ? "Done" : "Add device…"
+      text: root.adding ? Commons.I18n.t("bluetooth.done") : Commons.I18n.t("bluetooth.addDevice")
       onClicked: root.setAdding(!root.adding)
     }
 
@@ -241,7 +241,7 @@ ColumnLayout {
       visible: root.pairedRows.length === 0
       Layout.fillWidth: true
       textFormat: Text.PlainText
-      text: "No paired devices."
+      text: Commons.I18n.t("bluetooth.noPaired")
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -283,7 +283,7 @@ ColumnLayout {
             onClicked: {
               var address = deviceCard.modelData.address, label = deviceCard.modelData.label
               if (!root.settings) return
-              root.settings.ask("Forget " + label + "? It is disconnected and unpaired; to use it again, pair it again.",
+              root.settings.ask(Commons.I18n.t("bluetooth.forgetAsk").arg(label),
                 Commons.I18n.t("bluetooth.forget"),
                 function() { BluetoothControl.forgetDevice(BluetoothControl.deviceForAddress(address)) })
             }
@@ -291,7 +291,7 @@ ColumnLayout {
         ]
 
         SettingRow {
-          label: "Connect automatically"
+          label: Commons.I18n.t("network.connectAutomatically")
           labelWidth: 0
           checked: deviceCard.modelData.trusted
           onToggled: BluetoothControl.setTrusted(root.deviceFor(deviceCard.modelData), !deviceCard.modelData.trusted)
@@ -304,10 +304,10 @@ ColumnLayout {
 
   Section {
     visible: root.on && root.adding
-    title: "Nearby devices"
+    title: Commons.I18n.t("bluetooth.nearby")
     subtitle: root.nearbyRows.length === 0
-      ? "Searching… Put the device in pairing mode."
-      : "Searching…"
+      ? Commons.I18n.t("bluetooth.searchingPairing")
+      : Commons.I18n.t("bluetooth.searching")
 
     Repeater {
       model: root.nearbyRows

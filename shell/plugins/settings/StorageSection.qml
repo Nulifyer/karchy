@@ -144,7 +144,7 @@ ColumnLayout {
       cleanProc.command = ["karchy-storage-cleanup", "clean"].concat(args)
       cleanProc.running = true
     }
-    if (question !== "" && root.settings) root.settings.ask(question, "Clean up", start)
+    if (question !== "" && root.settings) root.settings.ask(question, Commons.I18n.t("storage.cleanUp"), start)
     else start()
   }
 
@@ -253,8 +253,8 @@ ColumnLayout {
       case "unkeep":
         // Takes it out of /etc/fstab, so it asks first; the terminal then
         // only asks for the password.
-        if (root.settings) root.settings.ask("Stop keeping " + name + " mounted at " + volume.kept + "? It is unmounted and no longer mounts at startup. The files on it are not touched.",
-          "Stop keeping", function() { root.inTerminal(["karchy-disk-keep", "--remove", "--yes", volume.path]) })
+        if (root.settings) root.settings.ask(Commons.I18n.t("storage.unkeepDiskAsk").arg(name).arg(volume.kept),
+          Commons.I18n.t("storage.stopKeeping"), function() { root.inTerminal(["karchy-disk-keep", "--remove", "--yes", volume.path]) })
         break
       case "check": root.inTerminal(["karchy-settings-storage", "check", Model.mainMount(volume)]); break
       case "speedtest":
@@ -277,8 +277,8 @@ ColumnLayout {
 
   function stopKeepingShare(share) {
     var names = Model.shareName(share)
-    if (root.settings) root.settings.ask("Stop keeping " + names.name + " on " + names.server + " mounted at " + share.target + "? Its saved password is removed. Files on the server are not touched.",
-      "Stop keeping", function() { root.inTerminal(["karchy-mount-keep", "--remove", "--yes", share.target]) })
+    if (root.settings) root.settings.ask(Commons.I18n.t("storage.unkeepShareAsk").arg(names.name).arg(names.server).arg(share.target),
+      Commons.I18n.t("storage.stopKeeping"), function() { root.inTerminal(["karchy-mount-keep", "--remove", "--yes", share.target]) })
   }
 
   Component.onCompleted: refresh()
@@ -375,7 +375,7 @@ ColumnLayout {
       var wasBees = root.acting === "bees"
       root.acting = ""
       actionProc.failed = exitCode !== 0
-      if (actionProc.failed) root.error = actionProc.said !== "" ? actionProc.said : "That didn't work, and nothing said why."
+      if (actionProc.failed) root.error = actionProc.said !== "" ? actionProc.said : Commons.I18n.t("storage.failedNoReason")
       else if (typeof done === "function") done()
       // A refused change puts the switch back where it is.
       if (wasBees && actionProc.failed) beesQuery.request()
@@ -444,17 +444,17 @@ ColumnLayout {
 
     Layout.fillWidth: true
     title: Model.diskTitle(disk)
-    subtitle: Model.diskKind(disk) + (health.state === "" ? ""
-      : health.state === "unknown" ? " · This disk reports no health data"
-      : health.state === "asleep" ? " · Asleep, so its health was not checked" + (health.facts !== "" ? " (" + health.facts + ")" : "")
-      : " · Health " + health.text + (health.facts !== "" ? ", " + health.facts : ""))
+    subtitle: health.state === "" ? Model.diskKind(disk)
+      : health.state === "unknown" ? Commons.I18n.t("storage.diskNoHealth").arg(Model.diskKind(disk))
+      : health.state === "asleep" ? (health.facts !== "" ? Commons.I18n.t("storage.diskAsleepFacts").arg(Model.diskKind(disk)).arg(health.facts) : Commons.I18n.t("storage.diskAsleep").arg(Model.diskKind(disk)))
+      : (health.facts !== "" ? Commons.I18n.t("storage.diskHealthFacts").arg(Model.diskKind(disk)).arg(health.text).arg(health.facts) : Commons.I18n.t("storage.diskHealth").arg(Model.diskKind(disk)).arg(health.text))
 
     trailing: Button {
       visible: card.disk.removable === true
       focusable: true
       bordered: true
-      text: "Eject"
-      accessibleName: "Eject " + card.title
+      text: Commons.I18n.t("storage.eject")
+      accessibleName: Commons.I18n.t("storage.ejectNamed").arg(card.title)
       enabled: root.acting === "" || busy
       busy: root.acting === "eject " + card.disk.path
       onClicked: root.act("eject " + card.disk.path, card.disk.path, ["eject", card.disk.path])
@@ -474,7 +474,7 @@ ColumnLayout {
         Layout.fillWidth: true
         kind: "warning"
         text: modelData.summary
-        actionText: "Details…"
+        actionText: Commons.I18n.t("storage.details")
         onAction: root.inTerminal(["karchy-disk-health", "details", modelData.name])
       }
     }
@@ -489,7 +489,7 @@ ColumnLayout {
 
     Note {
       visible: card.volumePaths.length === 0
-      text: "Nothing on this disk that can be mounted."
+      text: Commons.I18n.t("storage.nothingMountable")
     }
 
     Repeater {
@@ -526,8 +526,8 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Storage"
-    explanation: "The tiles at the top open each place in the file manager. How full each volume is comes from the filesystem itself and follows what you do. 1 GB is a thousand MB, as disks are sold."
+    title: Commons.I18n.t("storage.title")
+    explanation: Commons.I18n.t("storage.explanation")
   }
 
   InlineMessage {
@@ -583,7 +583,7 @@ ColumnLayout {
       Item { Layout.fillWidth: true; implicitHeight: 1 }
       Text {
         textFormat: Text.PlainText
-        text: cleanupRow.row.known ? cleanupRow.row.size : "Calculating…"
+        text: cleanupRow.row.known ? cleanupRow.row.size : Commons.I18n.t("storage.calculating")
         color: cleanupRow.row.known && !cleanupRow.row.empty ? Commons.Color.foreground : Commons.Color.textSecondary
         font.family: Style.font.family
         font.pixelSize: Style.font.body
@@ -598,8 +598,8 @@ ColumnLayout {
       leftAlign: true
       Layout.leftMargin: cleanupRow.indent - horizontalPadding
       iconText: Icons.glyph(root.orphansOpen ? "ui.chevron.down" : "ui.chevron.right")
-      text: root.orphansOpen ? "Hide packages" : "Show packages"
-      accessibleName: (root.orphansOpen ? "Hide" : "Show") + " the unneeded packages"
+      text: root.orphansOpen ? Commons.I18n.t("storage.hidePackages") : Commons.I18n.t("storage.showPackages")
+      accessibleName: root.orphansOpen ? Commons.I18n.t("storage.hidePackagesName") : Commons.I18n.t("storage.showPackagesName")
       onClicked: root.orphansOpen = !root.orphansOpen
     }
     GridLayout {
@@ -633,7 +633,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Cleanup recommendations"
+    title: Commons.I18n.t("storage.cleanup")
     contentSpacing: Style.spacing.xxl
 
     InlineMessage {
@@ -668,8 +668,8 @@ ColumnLayout {
   }
 
   Section {
-    title: "Restore points"
-    info: "A restore point is a copy of the system (apps, settings in /etc), not of your home folder. karchy takes one before each update and app change. To go back to one, restart the computer and choose Snapshots in the boot menu."
+    title: Commons.I18n.t("storage.restorePoints")
+    info: Commons.I18n.t("storage.restorePointsInfo")
 
     StorageRestorePoints {
       id: restorePoints
@@ -678,7 +678,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Disks"
+    title: Commons.I18n.t("storage.disks")
     contentSpacing: Style.spacing.xxl
 
     Repeater {
@@ -692,19 +692,19 @@ ColumnLayout {
 
   // Keep a share mounted… at the end of the heading, as every list's "add".
   Section {
-    title: "Network shares"
-    info: "A kept share appears under /mnt and in Files, and connects when its server can be reached. It is yours alone unless you choose Everyone on this computer; they then use it with your account on the server."
+    title: Commons.I18n.t("storage.networkShares")
+    info: Commons.I18n.t("storage.networkSharesInfo")
     trailing: Button {
       focusable: true
       bordered: true
-      text: "Keep a share mounted…"
+      text: Commons.I18n.t("storage.keepShare")
       onClicked: root.inTerminal(["karchy-mount-keep"])
     }
     contentSpacing: Style.spacing.xxl
 
     Note {
       visible: root.sharesLoaded && root.shares.length === 0
-      text: "No shares kept mounted."
+      text: Commons.I18n.t("storage.noShares")
     }
 
     Repeater {
@@ -721,10 +721,10 @@ ColumnLayout {
 
         ItemRow {
           name: shareRow.names.name
-          status: "on " + shareRow.names.server + " · " + Model.shareState(shareRow.modelData)
+          status: Commons.I18n.t("storage.shareStatus").arg(shareRow.names.server).arg(Model.shareState(shareRow.modelData))
           warning: shareRow.modelData.state === "unreachable"
           detail: shareRow.modelData.state === "connected"
-            ? Model.bytes(shareRow.modelData.size - shareRow.modelData.avail) + " used of " + Model.bytes(shareRow.modelData.size) + " · " + shareRow.modelData.target
+            ? Commons.I18n.t("storage.shareUsed").arg(Model.bytes(shareRow.modelData.size - shareRow.modelData.avail)).arg(Model.bytes(shareRow.modelData.size)).arg(shareRow.modelData.target)
             : shareRow.modelData.target
 
           Button {
@@ -734,16 +734,16 @@ ColumnLayout {
             // wait for it.
             enabled: shareRow.modelData.state !== "unreachable"
             visible: shareRow.modelData.state !== "private"
-            text: "Open"
-            accessibleName: "Open " + shareRow.names.name + " in Files"
+            text: Commons.I18n.t("common.open")
+            accessibleName: Commons.I18n.t("storage.openInFilesNamed").arg(shareRow.names.name)
             onClicked: Quickshell.execDetached(["xdg-open", shareRow.modelData.target])
           }
           Button {
             focusable: true
             bordered: true
             visible: shareRow.modelData.manage !== false
-            text: "Stop keeping…"
-            accessibleName: "Stop keeping " + shareRow.names.name + " mounted"
+            text: Commons.I18n.t("storage.stopKeepingMore")
+            accessibleName: Commons.I18n.t("storage.stopKeepingNamed").arg(shareRow.names.name)
             onClicked: root.stopKeepingShare(shareRow.modelData)
           }
         }
@@ -768,12 +768,12 @@ ColumnLayout {
   }
 
   Section {
-    title: "USB drives"
+    title: Commons.I18n.t("storage.usbDrives")
     contentSpacing: Style.spacing.xxl
 
     Note {
       visible: root.loaded && root.removableNames.length === 0
-      text: "No USB drives plugged in."
+      text: Commons.I18n.t("storage.noUsb")
     }
 
     Repeater {

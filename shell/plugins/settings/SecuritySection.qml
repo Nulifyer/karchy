@@ -68,18 +68,15 @@ ColumnLayout {
     if (parts.length !== 3) return ""
     var date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]))
     var today = new Date()
-    if (date.toDateString() === today.toDateString()) return "changed today"
-    return "changed " + Commons.I18n.shortDate(date)
+    if (date.toDateString() === today.toDateString()) return Commons.I18n.t("security.changedToday")
+    return Commons.I18n.t("security.changedOn").arg(Commons.I18n.shortDate(date))
   }
 
   function resetKeyring() {
     if (!root.settings || keyringReset.running) return
     root.settings.ask(
-      "Erase your saved passwords? Everything apps keep there is gone for good, such as Brave's saved passwords and sign-ins, "
-        + "VS Code's sign-ins and passwords for network shares. Apps will ask you to sign in again.\n\n"
-        + "Your files and your sign-in password are not touched. Wi-Fi networks saved for everyone on this computer keep "
-        + "their passwords; one saved only for you asks for its password again.",
-      "Erase saved passwords", function() {
+      Commons.I18n.t("security.eraseAsk"),
+      Commons.I18n.t("security.eraseConfirm"), function() {
         root.keyringError = ""
         keyringReset.running = true
       })
@@ -92,7 +89,7 @@ ColumnLayout {
     command: ["karchy-keyring", "reset", "--yes"]
     stderr: StdioCollector { id: keyringResetErr; waitForEnd: true }
     onExited: function(code) {
-      if (code !== 0) root.keyringError = keyringResetErr.text.trim() || "Your saved passwords could not be reset."
+      if (code !== 0) root.keyringError = keyringResetErr.text.trim() || Commons.I18n.t("security.resetFailed")
       root.refresh()
     }
   }
@@ -138,9 +135,8 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Security"
-    explanation: "Each change opens a terminal, which asks for your password first."
-      + (root.loaded && !root.showFingerprint ? " Fingerprint appears here on a computer with a reader." : "")
+    title: Commons.I18n.t("security.title")
+    explanation: root.loaded && !root.showFingerprint ? Commons.I18n.t("security.explanationNoReader") : Commons.I18n.t("security.explanation")
   }
 
   InlineMessage {
@@ -151,63 +147,62 @@ ColumnLayout {
   }
 
   Section {
-    title: "Passwords"
+    title: Commons.I18n.t("security.passwords")
 
     StateRow {
-      label: "Your password"
-      value: (root.password.user || "") + (root.changedText(root.password.changed) !== "" ? ", " + root.changedText(root.password.changed) : "")
+      label: Commons.I18n.t("security.yourPassword")
+      value: root.changedText(root.password.changed) !== "" ? Commons.I18n.t("security.userChanged").arg(root.password.user || "").arg(root.changedText(root.password.changed)) : (root.password.user || "")
       info: root.drive.encrypted === true
-        ? "For the lock screen, sudo and password prompts. The drive password is a separate one."
-        : "For the sign-in screen, the lock screen, sudo and password prompts."
+        ? Commons.I18n.t("security.passwordDriveInfo")
+        : Commons.I18n.t("security.passwordInfo")
       Button {
         focusable: true
         bordered: true
-        text: "Change…"
-        accessibleName: "Change your password"
+        text: Commons.I18n.t("security.change")
+        accessibleName: Commons.I18n.t("security.changePassword")
         onClicked: root.inTerminal("karchy-settings-users password")
       }
     }
 
     StateRow {
-      label: "Drive password"
+      label: Commons.I18n.t("security.drivePassword")
       value: !root.loaded ? ""
-        : root.drive.encrypted !== true ? "Not encrypted"
-        : "Encrypted" + (root.drive.others > 0 ? ", and " + root.drive.others + (root.drive.others === 1 ? " other drive" : " other drives") : "")
+        : root.drive.encrypted !== true ? Commons.I18n.t("security.notEncrypted")
+        : root.drive.others > 0 ? Commons.I18n.tn("security.encryptedOthers", root.drive.others).arg(Commons.I18n.formatNumber(root.drive.others)) : Commons.I18n.t("security.encrypted")
       info: root.drive.encrypted === true
-        ? "Asked when the computer starts. Other encrypted drives that open with the same password are offered the new one."
-        : "The system disk was installed without encryption, so there is no drive password. The sign-in screen asks for your password instead."
+        ? Commons.I18n.t("security.driveInfo")
+        : Commons.I18n.t("security.noDriveInfo")
       Button {
         visible: root.drive.encrypted === true
         focusable: true
         bordered: true
-        text: "Change…"
-        accessibleName: "Change the drive password"
+        text: Commons.I18n.t("security.change")
+        accessibleName: Commons.I18n.t("security.changeDrivePassword")
         onClicked: root.inTerminal("karchy-drive-password")
       }
     }
 
     StateRow {
-      label: "Saved passwords"
+      label: Commons.I18n.t("security.savedPasswords")
       // One word where it can be: the reason is the info beside it.
       value: !root.loaded ? ""
-        : root.keyring.state === "open" ? "Open"
-        : root.keyring.state === "locked" ? "Locked"
-        : root.keyring.state === "none" ? "Empty until next sign-in"
+        : root.keyring.state === "open" ? Commons.I18n.t("security.open")
+        : root.keyring.state === "locked" ? Commons.I18n.t("security.locked")
+        : root.keyring.state === "none" ? Commons.I18n.t("security.emptyUntilSignIn")
         : ""
       info: root.keyring.state === "locked" && root.keyring.opensWith === "key"
-          ? "The key of this computer that opens them at sign-in doesn't fit. Sign out and in once at the sign-in screen. If they stay locked, Reset erases them so apps can save again."
+          ? Commons.I18n.t("security.keyringKey")
         : root.keyring.state === "locked"
-          ? "They were saved under another password and can't be opened. That happens when a password is reset without the old one. Reset erases them so apps can save again."
+          ? Commons.I18n.t("security.keyringOther")
         : root.keyring.state === "none"
-          ? "They were reset. Apps can save again after you sign out and in."
-        : "What apps keep for you, such as Brave's saved passwords and sign-ins. They open when you sign in"
-          + (root.keyring.opensWith === "key" ? "." : ", with your sign-in password.")
+          ? Commons.I18n.t("security.keyringReset")
+        : root.keyring.opensWith === "key" ? Commons.I18n.t("security.keyringInfoKey") : Commons.I18n.t("security.keyringInfo")
       Button {
         visible: root.keyring.state === "none"
         focusable: true
         bordered: true
-        text: "Sign out"
-        accessibleName: "Sign out, to start saving passwords again"
+        text: Commons.I18n.t("security.signOut")
+        accessibleName: Commons.I18n.t("security.signOutName")
         onClicked: Quickshell.execDetached(["karchy-system", "logout"])
       }
       Button {
@@ -215,8 +210,8 @@ ColumnLayout {
         focusable: true
         bordered: true
         variant: "destructive"
-        text: "Reset…"
-        accessibleName: "Reset your saved passwords"
+        text: Commons.I18n.t("security.reset")
+        accessibleName: Commons.I18n.t("security.resetName")
         busy: keyringReset.running
         onClicked: root.resetKeyring()
       }
@@ -233,87 +228,87 @@ ColumnLayout {
   // open them (D-269; Windows' Advanced startup).
   Section {
     visible: root.secureBoot !== "" || root.firmwareSetup
-    title: "Startup"
+    title: Commons.I18n.t("security.startup")
 
     StateRow {
       visible: root.secureBoot !== ""
-      label: "Secure Boot"
-      value: root.secureBoot === "on" ? "On"
-        : root.secureBoot === "unsupported" ? "Not available"
-        : root.secureBoot === "cleared" ? "Off, keys cleared"
-        : root.secureBoot === "restart" ? "Restart needed"
-        : "Off"
+      label: Commons.I18n.t("security.secureBoot")
+      value: root.secureBoot === "on" ? Commons.I18n.t("common.on")
+        : root.secureBoot === "unsupported" ? Commons.I18n.t("security.notAvailable")
+        : root.secureBoot === "cleared" ? Commons.I18n.t("security.keysCleared")
+        : root.secureBoot === "restart" ? Commons.I18n.t("security.restartNeeded")
+        : Commons.I18n.t("common.off")
       info: root.secureBoot === "on"
-          ? "The firmware starts only a bootloader signed with this computer's keys."
+          ? Commons.I18n.t("security.sbOn")
         : root.secureBoot === "restart"
-          ? "If Secure Boot is still off after the restart, turn it on in the firmware settings."
+          ? Commons.I18n.t("security.sbRestart")
         : root.secureBoot === "unsupported"
-          ? "This computer didn't start in UEFI mode, which Secure Boot needs."
+          ? Commons.I18n.t("security.sbUnsupported")
         : root.secureBoot === "off"
-          ? "Turn it on in the firmware settings. To use karchy's own keys, erase the Secure Boot keys there first (Setup Mode). Set up appears here after the next start."
+          ? Commons.I18n.t("security.sbOff")
         : ""
       note: root.secureBoot === "ready"
-          ? "Creates keys for this computer and enrolls them with Microsoft's, which Windows and some hardware need. Secure Boot turns on after a restart."
+          ? Commons.I18n.t("security.sbReady")
         : root.secureBoot === "cleared"
-          ? "A firmware update or reset removed karchy's keys. Enrolling them again turns Secure Boot back on after a restart."
+          ? Commons.I18n.t("security.sbCleared")
         : ""
       Button {
         visible: root.secureBoot === "ready"
         focusable: true
         bordered: true
-        text: "Set up…"
-        accessibleName: "Set up Secure Boot"
+        text: Commons.I18n.t("security.setUpMore")
+        accessibleName: Commons.I18n.t("security.setUpSecureBoot")
         onClicked: root.inTerminal("karchy-secureboot setup")
       }
       Button {
         visible: root.secureBoot === "cleared"
         focusable: true
         bordered: true
-        text: "Enroll keys…"
-        accessibleName: "Enroll karchy's Secure Boot keys again"
+        text: Commons.I18n.t("security.enrollKeys")
+        accessibleName: Commons.I18n.t("security.enrollKeysName")
         onClicked: root.inTerminal("karchy-secureboot enroll")
       }
       Button {
         visible: root.secureBoot === "restart"
         focusable: true
         bordered: true
-        text: "Restart"
-        accessibleName: "Restart to turn Secure Boot on"
+        text: Commons.I18n.t("security.restart")
+        accessibleName: Commons.I18n.t("security.restartSbName")
         onClicked: Quickshell.execDetached(["karchy-system", "reboot"])
       }
     }
 
     StateRow {
       visible: root.firmwareSetup
-      label: "Firmware settings"
+      label: Commons.I18n.t("security.firmwareSettings")
       Button {
         focusable: true
         bordered: true
-        text: "Restart…"
-        accessibleName: "Restart into the firmware settings"
+        text: Commons.I18n.t("security.restartMore")
+        accessibleName: Commons.I18n.t("security.restartFirmwareName")
         onClicked: if (root.settings) root.settings.ask(
-          "Restart and open the firmware settings?",
-          "Restart", function() { Quickshell.execDetached(["karchy-system", "firmware-setup"]) }, false)
+          Commons.I18n.t("security.restartFirmwareAsk"),
+          Commons.I18n.t("security.restart"), function() { Quickshell.execDetached(["karchy-system", "firmware-setup"]) }, false)
       }
     }
   }
 
   Section {
     visible: root.showFingerprint
-    title: "Fingerprint"
-    info: "Unlocks the lock screen and answers password prompts from apps. sudo in a terminal and the sign-in screen keep asking for the password."
+    title: Commons.I18n.t("security.fingerprint")
+    info: Commons.I18n.t("security.fingerprintInfo")
 
     StateRow {
-      label: "Fingerprint"
-      value: root.fingerprint.setUp === true ? "Set up"
-        : root.fingerprint.reader !== true ? "No reader found"
-        : "Not set up"
+      label: Commons.I18n.t("security.fingerprint")
+      value: root.fingerprint.setUp === true ? Commons.I18n.t("security.setUp")
+        : root.fingerprint.reader !== true ? Commons.I18n.t("security.noReader")
+        : Commons.I18n.t("security.notSetUp")
       Button {
         visible: root.fingerprint.reader === true
         focusable: true
         bordered: true
-        text: root.fingerprint.setUp === true ? "Set up again…" : "Set up…"
-        accessibleName: root.fingerprint.setUp === true ? "Set up the fingerprint again" : "Set up a fingerprint"
+        text: root.fingerprint.setUp === true ? Commons.I18n.t("security.setUpAgain") : Commons.I18n.t("security.setUpMore")
+        accessibleName: root.fingerprint.setUp === true ? Commons.I18n.t("security.setUpFingerprintAgain") : Commons.I18n.t("security.setUpFingerprint")
         onClicked: root.inTerminal("karchy-setup-security-fingerprint")
       }
       Button {
@@ -321,28 +316,28 @@ ColumnLayout {
         focusable: true
         bordered: true
         variant: "destructive"
-        text: "Remove"
-        accessibleName: "Remove the fingerprint"
+        text: Commons.I18n.t("security.remove")
+        accessibleName: Commons.I18n.t("security.removeFingerprintName")
         onClicked: if (root.settings) root.settings.ask(
-          "Remove your fingerprint? The lock screen and password prompts ask for your password again.",
-          "Remove fingerprint", function() { root.inTerminal("karchy-remove-security-fingerprint") })
+          Commons.I18n.t("security.removeFingerprintAsk"),
+          Commons.I18n.t("security.removeFingerprint"), function() { root.inTerminal("karchy-remove-security-fingerprint") })
       }
     }
   }
 
   Section {
-    title: "Security key"
-    info: "A FIDO2 key, such as a YubiKey. A touch of it answers sudo and password prompts from apps; the password keeps working."
+    title: Commons.I18n.t("security.securityKey")
+    info: Commons.I18n.t("security.securityKeyInfo")
 
     StateRow {
-      label: "FIDO2 key"
-      value: !root.loaded ? "" : root.fido2.setUp === true ? "Set up" : "Not set up"
+      label: Commons.I18n.t("security.fido2Key")
+      value: !root.loaded ? "" : root.fido2.setUp === true ? Commons.I18n.t("security.setUp") : Commons.I18n.t("security.notSetUp")
       Button {
         visible: root.loaded && root.fido2.setUp !== true
         focusable: true
         bordered: true
-        text: "Set up…"
-        accessibleName: "Set up a FIDO2 key"
+        text: Commons.I18n.t("security.setUpMore")
+        accessibleName: Commons.I18n.t("security.setUpFido2")
         onClicked: root.inTerminal("karchy-setup-security-fido2")
       }
       Button {
@@ -350,11 +345,11 @@ ColumnLayout {
         focusable: true
         bordered: true
         variant: "destructive"
-        text: "Remove"
-        accessibleName: "Remove the FIDO2 key"
+        text: Commons.I18n.t("security.remove")
+        accessibleName: Commons.I18n.t("security.removeFido2Name")
         onClicked: if (root.settings) root.settings.ask(
-          "Remove the FIDO2 key? sudo and password prompts ask for your password only.",
-          "Remove key", function() { root.inTerminal("karchy-remove-security-fido2") })
+          Commons.I18n.t("security.removeFido2Ask"),
+          Commons.I18n.t("security.removeKey"), function() { root.inTerminal("karchy-remove-security-fido2") })
       }
     }
   }

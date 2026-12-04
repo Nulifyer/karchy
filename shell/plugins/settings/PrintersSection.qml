@@ -88,18 +88,19 @@ ColumnLayout {
 
   // "Default, Idle, 2 documents waiting": what Windows' list says.
   readonly property var reasonWords: ({
-    "offline": "Offline", "connecting-to-device": "Connecting", "media-empty": "Out of paper",
-    "media-needed": "Out of paper", "media-jam": "Paper jam", "toner-empty": "Out of toner",
-    "marker-supply-empty": "Out of toner", "toner-low": "Toner low", "marker-supply-low": "Toner low",
-    "door-open": "Door open", "cover-open": "Cover open"
+    "offline": Commons.I18n.t("printers.offline"), "connecting-to-device": Commons.I18n.t("printers.connecting"),
+    "media-empty": Commons.I18n.t("printers.outOfPaper"), "media-needed": Commons.I18n.t("printers.outOfPaper"), "media-jam": Commons.I18n.t("printers.paperJam"),
+    "toner-empty": Commons.I18n.t("printers.outOfToner"), "marker-supply-empty": Commons.I18n.t("printers.outOfToner"),
+    "toner-low": Commons.I18n.t("printers.tonerLow"), "marker-supply-low": Commons.I18n.t("printers.tonerLow"),
+    "door-open": Commons.I18n.t("printers.doorOpen"), "cover-open": Commons.I18n.t("printers.coverOpen")
   })
   function statusText(p) {
     var parts = []
-    if (p.default) parts.push("Default")
+    if (p.default) parts.push(Commons.I18n.t("printers.default"))
     var problems = (p.reasons || []).map(function(r) { return root.reasonWords[r] || "" }).filter(function(w) { return w !== "" })
     if (problems.length > 0) parts = parts.concat(problems)
-    else parts.push(p.state === "printing" ? "Printing" : p.state === "stopped" ? "Paused" : "Idle")
-    if (p.jobs > 0) parts.push(p.jobs === 1 ? "1 document waiting" : p.jobs + " documents waiting")
+    else parts.push(p.state === "printing" ? Commons.I18n.t("printers.printing") : p.state === "stopped" ? Commons.I18n.t("printers.paused") : Commons.I18n.t("printers.idle"))
+    if (p.jobs > 0) parts.push(Commons.I18n.tn("printers.waiting", p.jobs).arg(Commons.I18n.formatNumber(p.jobs)))
     return parts.join(", ")
   }
 
@@ -121,7 +122,7 @@ ColumnLayout {
       // 130: the password card was cancelled; nothing changed.
       if (code === 130) return
       if (code !== 0) {
-        var message = actErr.text.trim() || "The command stopped with code " + code + "."
+        var message = actErr.text.trim() || Commons.I18n.t("network.commandFailed").arg(code)
         if (kind === "address") root.addressError = message
         else root.error = message
         return
@@ -144,15 +145,15 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Printers"
-    explanation: "Printers that need no driver are added here. One that needs a driver is added in Print Settings."
+    title: Commons.I18n.t("printers.title")
+    explanation: Commons.I18n.t("printers.explanation")
     Button {
       id: addButton
       visible: root.installed
       focusable: true
       bordered: true
       enabled: !root.adding
-      text: "Add a printer…"
+      text: Commons.I18n.t("printers.addMore")
       onClicked: root.openAdd()
     }
   }
@@ -161,16 +162,16 @@ ColumnLayout {
     visible: !root.installed
     Layout.fillWidth: true
     iconName: "printer"
-    title: "Printing isn't installed"
-    body: "Add Printers & scanners in Quick install to print."
-    actionText: "Open Quick install"
+    title: Commons.I18n.t("printers.notInstalled")
+    body: Commons.I18n.t("printers.notInstalledBody")
+    actionText: Commons.I18n.t("printers.openQuickInstall")
     actionFocusable: true
     onAction: Quickshell.execDetached(["karchy-quick-install", "window", "Printers & scanners"])
   }
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "Couldn't change the printer." : ""
+    text: root.error !== "" ? Commons.I18n.t("printers.changeFailed") : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
@@ -181,13 +182,13 @@ ColumnLayout {
   Card {
     visible: root.installed && root.adding
     Layout.fillWidth: true
-    title: "Add a printer"
+    title: Commons.I18n.t("printers.add")
 
     EmptyState {
       visible: root.found === null
       Layout.fillWidth: true
       busy: true
-      title: "Looking for printers"
+      title: Commons.I18n.t("printers.looking")
     }
 
     Repeater {
@@ -200,7 +201,7 @@ ColumnLayout {
           focusable: true
           bordered: true
           text: "Add"
-          accessibleName: "Add " + (modelData.description || modelData.uri)
+          accessibleName: Commons.I18n.t("printers.addNamed").arg(modelData.description || modelData.uri)
           enabled: !act.running
           busy: root.actKind === "add" && root.actName === modelData.uri
           onClicked: root.run("add", modelData.uri, ["add", modelData.uri].concat(modelData.description ? [modelData.description] : []))
@@ -212,14 +213,14 @@ ColumnLayout {
     // (karchy-network-privacy), so nothing on the network can be found.
     Note {
       visible: root.found !== null && root.found.length === 0 && root.announcing
-      text: "No printers found. Check that the printer is on, or add it by its address."
+      text: Commons.I18n.t("printers.noneFound")
     }
     InlineMessage {
       visible: root.found !== null && !root.announcing
       Layout.fillWidth: true
       kind: "info"
-      text: "Printers on the network are found only on a trusted network, and this one isn't trusted. Trust it in Network, or add the printer by its address."
-      actionText: "Network settings"
+      text: Commons.I18n.t("printers.untrusted")
+      actionText: Commons.I18n.t("printers.networkSettings")
       onAction: if (root.settings) root.settings.open(JSON.stringify({ section: "network", anchor: "saved" }))
     }
 
@@ -229,7 +230,7 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Address" }
+      SettingsLabel { text: Commons.I18n.t("network.address") }
       // The field and its Add stay on one line at every width.
       RowLayout {
         Layout.fillWidth: true
@@ -237,8 +238,8 @@ ColumnLayout {
         TextField {
           id: addressField
           Layout.fillWidth: true
-          placeholderText: "IP address or host name"
-          Accessible.name: "Printer address"
+          placeholderText: Commons.I18n.t("printers.addressPlaceholder")
+          Accessible.name: Commons.I18n.t("printers.address")
           onTextEdited: root.addressError = ""
           onAccepted: addAddress.clicked()
           Keys.onEscapePressed: root.closeAdd()
@@ -248,7 +249,7 @@ ColumnLayout {
           focusable: true
           bordered: true
           text: "Add"
-          accessibleName: "Add by address"
+          accessibleName: Commons.I18n.t("printers.addByAddress")
           enabled: addressField.text.trim() !== "" && !act.running
           busy: root.actKind === "address"
           onClicked: if (enabled) root.run("address", "", ["add-address", addressField.text.trim()])
@@ -267,7 +268,7 @@ ColumnLayout {
       Button {
         focusable: true
         bordered: true
-        text: "Look again"
+        text: Commons.I18n.t("printers.lookAgain")
         busy: finder.running
         onClicked: root.look()
       }
@@ -276,14 +277,14 @@ ColumnLayout {
       Button {
         focusable: true
         bordered: true
-        text: "Print Settings…"
-        tooltipText: "Add a printer that needs a driver"
+        text: Commons.I18n.t("printers.printSettings")
+        tooltipText: Commons.I18n.t("printers.printSettingsTip")
         onClicked: Quickshell.execDetached(["system-config-printer"])
       }
       Button {
         focusable: true
         bordered: true
-        text: "Cancel"
+        text: Commons.I18n.t("common.cancel")
         onClicked: root.closeAdd()
       }
     }
@@ -294,8 +295,8 @@ ColumnLayout {
     Layout.fillWidth: true
     busy: !root.readFailed
     iconName: "printer"
-    title: root.readFailed ? "Couldn't read the printers" : "Reading printers"
-    actionText: root.readFailed ? "Try again" : ""
+    title: root.readFailed ? Commons.I18n.t("printers.readFailed") : Commons.I18n.t("printers.reading")
+    actionText: root.readFailed ? Commons.I18n.t("printers.tryAgain") : ""
     actionFocusable: true
     onAction: { root.readFailed = false; root.refresh() }
   }
@@ -304,8 +305,8 @@ ColumnLayout {
     visible: root.installed && root.printers !== null && root.printers.length === 0 && !root.adding
     Layout.fillWidth: true
     iconName: "printer"
-    title: "No printers"
-    body: "Add a printer to print to it."
+    title: Commons.I18n.t("printers.none")
+    body: Commons.I18n.t("printers.noneBody")
   }
 
   Repeater {
@@ -327,7 +328,7 @@ ColumnLayout {
         Button {
           focusable: true
           bordered: true
-          text: "Set as default"
+          text: Commons.I18n.t("printers.setDefault")
           enabled: !act.running && !printerCard.modelData.default
           busy: printerCard.mine && root.actKind === "default"
           onClicked: root.run("default", printerCard.modelData.name, ["default", printerCard.modelData.name])
@@ -335,7 +336,7 @@ ColumnLayout {
         Button {
           focusable: true
           bordered: true
-          text: "Print a test page"
+          text: Commons.I18n.t("printers.testPage")
           enabled: !act.running
           busy: printerCard.mine && root.actKind === "test"
           onClicked: { root.testSent = ""; root.run("test", printerCard.modelData.name, ["test", printerCard.modelData.name]) }
@@ -343,20 +344,20 @@ ColumnLayout {
         Button {
           focusable: true
           bordered: true
-          text: "Open print queue"
+          text: Commons.I18n.t("printers.openQueue")
           onClicked: Qt.openUrlExternally("http://localhost:631/printers/" + encodeURIComponent(printerCard.modelData.name))
         }
         Button {
           focusable: true
           bordered: true
           variant: "destructive"
-          text: "Remove"
-          accessibleName: "Remove " + printerCard.modelData.description
+          text: Commons.I18n.t("printers.remove")
+          accessibleName: Commons.I18n.t("printers.removeNamed").arg(printerCard.modelData.description)
           enabled: !act.running
           busy: printerCard.mine && root.actKind === "remove"
           onClicked: {
             var name = printerCard.modelData.name
-            if (root.settings) root.settings.ask("Remove " + printerCard.modelData.description + "?", "Remove",
+            if (root.settings) root.settings.ask(Commons.I18n.t("printers.removeAsk").arg(printerCard.modelData.description), Commons.I18n.t("printers.remove"),
               function() { root.run("remove", name, ["remove", name]) })
             else root.run("remove", name, ["remove", name])
           }
@@ -365,7 +366,7 @@ ColumnLayout {
 
       Note {
         visible: root.testSent === printerCard.modelData.name
-        text: "Test page sent."
+        text: Commons.I18n.t("printers.testSent")
       }
     }
   }

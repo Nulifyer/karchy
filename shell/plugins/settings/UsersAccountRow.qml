@@ -43,8 +43,8 @@ ColumnLayout {
   function focusHeader() { header.forceActiveFocus() }
 
   function summary() {
-    var parts = [user.name, user.admin ? "administrator" : "standard"]
-    if (user.signedIn && !you) parts.push("signed in")
+    var parts = [user.name, user.admin ? Commons.I18n.t("users.roleAdmin") : Commons.I18n.t("users.roleStandard")]
+    if (user.signedIn && !you) parts.push(Commons.I18n.t("users.signedIn"))
     return parts.join(", ")
   }
 
@@ -65,8 +65,8 @@ ColumnLayout {
 
   function setPassword() {
     passwordError = ""
-    if (newPassword.text === "") { passwordError = "Type a password."; newPassword.forceActiveFocus(); return }
-    if (newPassword.text !== repeatPassword.text) { passwordError = "The passwords don't match."; repeatPassword.forceActiveFocus(); return }
+    if (newPassword.text === "") { passwordError = Commons.I18n.t("users.typePassword"); newPassword.forceActiveFocus(); return }
+    if (newPassword.text !== repeatPassword.text) { passwordError = Commons.I18n.t("users.noMatch"); repeatPassword.forceActiveFocus(); return }
     var typed = newPassword.text
     page.change("password:" + user.name, ["reset-password", user.name], typed, function(ok) {
       if (!ok) return
@@ -80,8 +80,8 @@ ColumnLayout {
   // (Files). karchy-settings-users makes it square and small.
   function choosePicture() {
     if (!page || chooser.running) return
-    chooser.start(["karchy-file-choose", "--title", "Choose a picture", "--folder", Quickshell.env("HOME") + "/Pictures",
-      "--filter", "Pictures|*.png *.jpg *.jpeg *.webp *.gif *.bmp *.avif *.heic *.PNG *.JPG *.JPEG"], function(ok, out) {
+    chooser.start(["karchy-file-choose", "--title", Commons.I18n.t("users.choosePicture"), "--folder", Quickshell.env("HOME") + "/Pictures",
+      "--filter", Commons.I18n.t("users.pictures") + "|*.png *.jpg *.jpeg *.webp *.gif *.bmp *.avif *.heic *.PNG *.JPG *.JPEG"], function(ok, out) {
         var path = String(out || "").trim()
         if (ok && path !== "") page.change("picture:" + user.name, ["picture", user.name, path])
       })
@@ -95,8 +95,8 @@ ColumnLayout {
 
   function remove() {
     page.settings.ask(
-      "Remove " + user.name + " and delete their home folder with everything in it? This can't be undone.",
-      "Remove and delete",
+      Commons.I18n.t("users.removeAsk").arg(user.name),
+      Commons.I18n.t("users.removeAndDelete"),
       function() { page.change("remove:" + user.name, ["remove", user.name], undefined, page.removed) })
   }
 
@@ -139,7 +139,7 @@ ColumnLayout {
       columns: root.wide ? 3 : 1
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
-      SettingsLabel { text: "Picture" }
+      SettingsLabel { text: Commons.I18n.t("users.picture") }
       RowLayout {
         spacing: Style.spacing.controlGap
         AccountPicture {
@@ -150,8 +150,8 @@ ColumnLayout {
         Button {
           focusable: true
           bordered: true
-          text: "Choose a file…"
-          accessibleName: root.you ? "Choose a file for your picture" : "Choose a file for the picture of " + root.user.name
+          text: Commons.I18n.t("users.chooseFile")
+          accessibleName: root.you ? Commons.I18n.t("users.chooseYourPicture") : Commons.I18n.t("users.chooseTheirPicture").arg(root.user.name)
           enabled: !chooser.running
           busy: !!root.page && root.page.busy("picture:" + root.user.name)
           onClicked: root.choosePicture()
@@ -160,8 +160,8 @@ ColumnLayout {
           visible: (root.user.picture || "") !== ""
           focusable: true
           bordered: true
-          text: "Remove"
-          accessibleName: root.you ? "Remove your picture" : "Remove the picture of " + root.user.name
+          text: Commons.I18n.t("users.remove")
+          accessibleName: root.you ? Commons.I18n.t("users.removeYourPicture") : Commons.I18n.t("users.removeTheirPicture").arg(root.user.name)
           enabled: !(!!root.page && root.page.busy("picture:" + root.user.name))
           onClicked: root.removePicture()
         }
@@ -176,15 +176,15 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: 0
 
-      SettingsLabel { text: "Full name"; Layout.columnSpan: root.wide ? 1 : 2 }
+      SettingsLabel { text: Commons.I18n.t("users.fullName"); Layout.columnSpan: root.wide ? 1 : 2 }
       TextField {
         id: nameField
         Layout.fillWidth: true
         text: root.user.fullName || ""
-        placeholderText: "Shown at the sign-in screen"
+        placeholderText: Commons.I18n.t("users.fullNamePlaceholder")
         // A long name shows its start, not its end.
         Component.onCompleted: cursorPosition = 0
-        Accessible.name: "Full name of " + root.user.name
+        Accessible.name: Commons.I18n.t("users.fullNameOf").arg(root.user.name)
         onAccepted: if (saveNameButton.enabled) root.saveName()
       }
       Button {
@@ -192,8 +192,8 @@ ColumnLayout {
         visible: nameField.text.trim() !== (root.user.fullName || "")
         focusable: true
         bordered: true
-        text: "Save"
-        accessibleName: "Save the full name of " + root.user.name
+        text: Commons.I18n.t("users.save")
+        accessibleName: Commons.I18n.t("users.saveFullNameOf").arg(root.user.name)
         busy: !!root.page && root.page.busy("name:" + root.user.name)
         onClicked: root.saveName()
       }
@@ -202,8 +202,8 @@ ColumnLayout {
     SettingRow {
       visible: root.canChange
       enabled: (root.user.cannotChangeRole || "") === ""
-      label: "Administrator"
-      info: "Can change system settings, install software and manage accounts."
+      label: Commons.I18n.t("users.administrator")
+      info: Commons.I18n.t("users.adminNote")
       note: root.user.cannotChangeRole || ""
       checked: root.user.admin === true
       busy: !!root.page && root.page.busy("role:" + root.user.name)
@@ -217,12 +217,12 @@ ColumnLayout {
       columns: root.wide ? 3 : 1
       columnSpacing: Style.spacing.xxl
       rowSpacing: 0
-      SettingsLabel { text: "Password" }
+      SettingsLabel { text: Commons.I18n.t("network.passwordLabel") }
       Button {
         focusable: true
         bordered: true
-        text: "Change in Security…"
-        accessibleName: "Change your password in Settings, Security"
+        text: Commons.I18n.t("users.changeInSecurity")
+        accessibleName: Commons.I18n.t("users.changeInSecurityName")
         onClicked: if (root.page && root.page.settings) root.page.settings.section = "security"
       }
       Item { visible: root.wide; Layout.fillWidth: true; implicitHeight: 1 }
@@ -234,12 +234,12 @@ ColumnLayout {
       columns: root.wide ? 3 : 1
       columnSpacing: Style.spacing.xxl
       rowSpacing: 0
-      SettingsLabel { text: "Password" }
+      SettingsLabel { text: Commons.I18n.t("network.passwordLabel") }
       Button {
         focusable: true
         bordered: true
-        text: "Reset password…"
-        accessibleName: "Reset the password of " + root.user.name
+        text: Commons.I18n.t("users.resetPassword")
+        accessibleName: Commons.I18n.t("users.resetPasswordOf").arg(root.user.name)
         onClicked: {
           root.removing = false
           root.resetting = true
@@ -256,21 +256,21 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "New password" }
+      SettingsLabel { text: Commons.I18n.t("users.newPassword") }
       TextField {
         id: newPassword
         Layout.fillWidth: true
         password: true
-        Accessible.name: "New password for " + root.user.name
+        Accessible.name: Commons.I18n.t("users.newPasswordFor").arg(root.user.name)
         onTextEdited: root.passwordError = ""
         onAccepted: repeatPassword.forceActiveFocus()
       }
-      SettingsLabel { text: "Repeat it" }
+      SettingsLabel { text: Commons.I18n.t("users.repeatIt") }
       TextField {
         id: repeatPassword
         Layout.fillWidth: true
         password: true
-        Accessible.name: "Repeat the new password"
+        Accessible.name: Commons.I18n.t("users.repeatNewPassword")
         onTextEdited: root.passwordError = ""
         onAccepted: root.setPassword()
       }
@@ -291,7 +291,7 @@ ColumnLayout {
           Layout.fillWidth: true
           Layout.maximumWidth: Style.size(460)
           textFormat: Text.PlainText
-          text: "Their saved passwords stay locked with the old password. They can reset them in Settings › Security."
+          text: Commons.I18n.t("users.keyringStaysLocked")
           color: Commons.Color.status.warning
           font.family: Style.font.family
           font.pixelSize: Style.font.body
@@ -302,14 +302,14 @@ ColumnLayout {
           Button {
             focusable: true
             variant: "primary"
-            text: "Set password"
+            text: Commons.I18n.t("users.setPassword")
             busy: !!root.page && root.page.busy("password:" + root.user.name)
             onClicked: root.setPassword()
           }
           Button {
             focusable: true
             bordered: true
-            text: "Cancel"
+            text: Commons.I18n.t("common.cancel")
             onClicked: {
               root.resetting = false
               root.passwordError = ""
@@ -338,8 +338,8 @@ ColumnLayout {
           bordered: true
           variant: "destructive"
           enabled: (root.user.cannotRemove || "") === ""
-          text: "Remove user…"
-          accessibleName: "Remove " + root.user.name
+          text: Commons.I18n.t("users.removeUserMore")
+          accessibleName: Commons.I18n.t("users.removeNamed").arg(root.user.name)
           onClicked: {
             root.resetting = false
             root.removing = true
@@ -358,7 +358,7 @@ ColumnLayout {
         columnSpacing: Style.spacing.xxl
         rowSpacing: Style.spacing.md
 
-        SettingsLabel { text: "Remove"; Layout.alignment: Qt.AlignTop }
+        SettingsLabel { text: Commons.I18n.t("users.remove"); Layout.alignment: Qt.AlignTop }
         ColumnLayout {
           Layout.fillWidth: true
           spacing: Style.spacing.md
@@ -366,7 +366,7 @@ ColumnLayout {
             Layout.fillWidth: true
             Layout.maximumWidth: Style.size(460)
             textFormat: Text.PlainText
-            text: "Everything in " + root.home + " is deleted with the account: files, settings and saved passwords. This can't be undone. Copy what should be kept first."
+            text: Commons.I18n.t("users.removeWarning").arg(root.home)
             color: Commons.Color.status.warning
             font.family: Style.font.family
             font.pixelSize: Style.font.body
@@ -380,14 +380,14 @@ ColumnLayout {
               focusable: true
               bordered: true
               variant: "destructive"
-              text: "Remove " + root.user.name + " and delete files"
+              text: Commons.I18n.t("users.removeAndDeleteNamed").arg(root.user.name)
               busy: !!root.page && root.page.busy("remove:" + root.user.name)
               onClicked: root.remove()
             }
             Button {
               focusable: true
               bordered: true
-              text: "Cancel"
+              text: Commons.I18n.t("common.cancel")
               onClicked: root.removing = false
             }
           }

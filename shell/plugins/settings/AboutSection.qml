@@ -114,7 +114,7 @@ ColumnLayout {
     if (name === root.computerName) { root.stopRenaming(); return }
     renameAct.start([root.nameHelper, "check", name], function(ok) {
       if (!ok) {
-        root.nameError = root.sentence(renameAct.error) || "This name can't be used."
+        root.nameError = root.sentence(renameAct.error) || Commons.I18n.t("about.nameRefused")
         newName.forceActiveFocus()
         return
       }
@@ -233,8 +233,8 @@ ColumnLayout {
           visible: fact.isTheme
           focusable: true
           bordered: true
-          text: "Change…"
-          accessibleName: "Change the theme"
+          text: Commons.I18n.t("appearance.change")
+          accessibleName: Commons.I18n.t("appearance.changeTheme")
           onClicked: Quickshell.execDetached(["karchy-shell", "shell", "summon", "karchy.image-picker", "{\"source\":\"themes\"}"])
         }
         Item { visible: fact.isTheme; Layout.fillWidth: true; implicitHeight: 1 }
@@ -243,16 +243,16 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "About"
-    explanation: "The same list as fastfetch in a terminal. hyprland.lua is the desktop's main config: it loads karchy's defaults, then your own files, which win."
+    title: Commons.I18n.t("about.title")
+    explanation: Commons.I18n.t("about.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/hypr/hyprland.lua" }
     Button {
       focusable: true
       bordered: true
       enabled: root.model.groups.length > 0
       iconText: Icons.glyph("copy")
-      text: root.copied ? "Copied" : "Copy"
-      accessibleName: "Copy this list"
+      text: root.copied ? Commons.I18n.t("ssh.copied") : Commons.I18n.t("network.copy")
+      accessibleName: Commons.I18n.t("about.copyList")
       onClicked: root.copy()
     }
   }
@@ -260,8 +260,8 @@ ColumnLayout {
   InlineMessage {
     Layout.fillWidth: true
     kind: "error"
-    text: root.failed ? "This computer's details couldn't be read." : ""
-    actionText: "Try again"
+    text: root.failed ? Commons.I18n.t("about.readFailed") : ""
+    actionText: Commons.I18n.t("printers.tryAgain")
     onAction: root.refresh()
   }
 
@@ -302,14 +302,14 @@ ColumnLayout {
           font.pixelSize: Style.font.heading
           font.bold: true
           elide: Text.ElideRight
-          Accessible.name: "Device name: " + text
+          Accessible.name: Commons.I18n.t("about.deviceName").arg(text)
         }
         Button {
           id: renameButton
           focusable: true
           bordered: true
           enabled: !root.renaming && root.computerName !== ""
-          text: "Rename this computer"
+          text: Commons.I18n.t("about.rename")
           onClicked: root.startRenaming()
         }
       }
@@ -317,7 +317,7 @@ ColumnLayout {
       Section {
         visible: root.renaming
         Layout.topMargin: 0
-        title: "Rename this computer"
+        title: Commons.I18n.t("about.rename")
         contentSpacing: Style.spacing.xxl
 
         GridLayout {
@@ -325,18 +325,18 @@ ColumnLayout {
           columns: 1
           rowSpacing: Style.spacing.md
 
-          SettingsLabel { text: "New name"; Layout.minimumHeight: 0 }
+          SettingsLabel { text: Commons.I18n.t("about.newName"); Layout.minimumHeight: 0 }
           TextField {
             id: newName
             Layout.fillWidth: true
             Layout.maximumWidth: Style.size(460)
-            Accessible.name: "New name for this computer"
+            Accessible.name: Commons.I18n.t("about.newNameName")
             enabled: !renameAct.running
             onTextEdited: { root.nameError = ""; root.renameFailure = "" }
             onAccepted: root.rename()
           }
           Note {
-            text: "Use letters, numbers and hyphens, up to 63 characters."
+            text: Commons.I18n.t("about.nameRules")
           }
           FieldError { text: root.nameError }
         }
@@ -352,14 +352,14 @@ ColumnLayout {
           Button {
             focusable: true
             variant: "primary"
-            text: "Rename"
+            text: Commons.I18n.t("about.renameButton")
             busy: renameAct.running
             onClicked: root.rename()
           }
           Button {
             focusable: true
             bordered: true
-            text: "Cancel"
+            text: Commons.I18n.t("common.cancel")
             enabled: !renameAct.running
             onClicked: root.stopRenaming()
           }
@@ -407,14 +407,14 @@ ColumnLayout {
     Layout.fillWidth: true
     kind: "warning"
     text: root.renderer.software
-      ? "The desktop is drawing on the processor, so it will feel slow. " + root.renderer.reason + " " + root.renderer.fix
+      ? Commons.I18n.t("about.softwareRenderer").arg(root.renderer.reason).arg(root.renderer.fix)
       : ""
   }
 
   // The login warning can be turned back on after "Don't show again".
   SettingRow {
     visible: root.renderer.software === true || root.renderer.warn === false
-    label: "Warn at sign-in when drawing on the processor"
+    label: Commons.I18n.t("about.warnRenderer")
     checked: root.renderer.warn !== false
     onToggled: {
       warnProc.command = ["karchy-hw-renderer", checked ? "stop-warning" : "warn-again"]
@@ -431,7 +431,7 @@ ColumnLayout {
       Button {
         focusable: true
         variant: "primary"
-        text: "Updates and channel…"
+        text: Commons.I18n.t("about.updates")
         // The Updates window: what's waiting, Install, and the release channel.
         // It takes Settings' place: Settings steps aside, where it would float
         // in front of it or halve its tile.
@@ -446,7 +446,7 @@ ColumnLayout {
         visible: root.notesUrl !== ""
         focusable: true
         bordered: true
-        text: "Release notes"
+        text: Commons.I18n.t("about.releaseNotes")
         onClicked: Quickshell.execDetached(["xdg-open", root.notesUrl])
       }
 
@@ -454,8 +454,8 @@ ColumnLayout {
       Button {
         focusable: true
         bordered: true
-        text: "Open in a terminal"
-        accessibleName: "Open this list in a terminal, as fastfetch shows it"
+        text: Commons.I18n.t("about.openTerminal")
+        accessibleName: Commons.I18n.t("about.openTerminalName")
         onClicked: Quickshell.execDetached(["karchy-launch-about"])
       }
     }

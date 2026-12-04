@@ -32,7 +32,7 @@ BorderSurface {
 
   signal tapped()
 
-  readonly property string actionWord: place.state === "mount" ? "Mount" : place.state === "unlock" ? "Unlock…" : ""
+  readonly property string actionWord: place.state === "mount" ? Commons.I18n.t("storage.mount") : place.state === "unlock" ? Commons.I18n.t("storage.unlockMore") : ""
 
   implicitHeight: column.implicitHeight + Style.spacing.xxl * 2
   radius: Style.radius.surface
@@ -98,7 +98,7 @@ BorderSurface {
       Text {
         visible: root.actionWord !== ""
         textFormat: Text.PlainText
-        text: root.busy ? "Mounting…" : root.actionWord
+        text: root.busy ? Commons.I18n.t("storage.mounting") : root.actionWord
         color: Commons.Color.focus
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall

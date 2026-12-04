@@ -33,13 +33,13 @@ ColumnLayout {
   spacing: Style.spacing.xxs
 
   LabelRow {
-    label: "Who can use it"
+    label: Commons.I18n.t("storage.whoCanUse")
 
     Dropdown {
       id: picker
       visible: !!root.choice && root.choice.canChange === true
       showLabel: false
-      label: "Who can use " + root.subject
+      label: Commons.I18n.t("storage.whoCanUseNamed").arg(root.subject)
       options: root.choice ? root.choice.options : []
       enabled: !root.blocked || root.busy
       busy: root.busy

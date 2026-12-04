@@ -142,9 +142,9 @@ ColumnLayout {
     root.passwordError = ""
     root.repeatError = ""
     // Every field's problem at once, each under its field.
-    if (name === "") root.nameError = "Type a username."
-    if (addPassword.text === "") root.passwordError = "Type a password."
-    else if (addPassword.text !== addRepeat.text) root.repeatError = "The passwords don't match."
+    if (name === "") root.nameError = Commons.I18n.t("users.typeUsername")
+    if (addPassword.text === "") root.passwordError = Commons.I18n.t("users.typePassword")
+    else if (addPassword.text !== addRepeat.text) root.repeatError = Commons.I18n.t("users.noMatch")
     if (root.nameError !== "") { addName.forceActiveFocus(); return }
     if (root.passwordError !== "") { addPassword.forceActiveFocus(); return }
     if (root.repeatError !== "") { addRepeat.forceActiveFocus(); return }
@@ -176,12 +176,10 @@ ColumnLayout {
     if (!root.visible) { root.offerFor = added; return }
     root.offerFor = ""
     root.settings.ask(
-      added + " was added. The sign-in screen now shows at startup, after the disk password, and each person signs in as themselves.\n\n"
-        + "Your password is still the disk password, which everyone who starts this computer has to know. "
-        + "Change yours so only you can sign in as you. The disk password itself stays as it is.",
-      "Change my password…",
+      Commons.I18n.t("users.addedAsk").arg(added),
+      Commons.I18n.t("users.changeMyPassword"),
       function() { root.inTerminal("karchy-settings-users password") },
-      false, "Not now")
+      false, Commons.I18n.t("users.notNow"))
   }
 
   // Removing the last other person leaves automatic sign-in off; the helper
@@ -191,12 +189,10 @@ ColumnLayout {
   function removed(ok, out) {
     if (!ok || !root.settings || !/^autologin=offer$/m.test(String(out || ""))) return
     root.settings.ask(
-      "Turn automatic sign-in back on?\n\n"
-        + "You're the only person on this computer again. Automatic sign-in was turned off when the second account was added, "
-        + "so the sign-in screen still shows at startup, after the disk password. Turned back on, the disk password is the only one asked.",
-      "Turn on",
+      Commons.I18n.t("users.autologinAgainAsk"),
+      Commons.I18n.t("users.turnOn"),
       function() { root.change("autologin", ["autologin", "on"]) },
-      false, "Keep it off")
+      false, Commons.I18n.t("users.keepOff"))
   }
 
   Component.onCompleted: refresh()
@@ -207,7 +203,7 @@ ColumnLayout {
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.load(text) }
     stderr: StdioCollector { id: statusErr; waitForEnd: true }
     onExited: function(code) {
-      if (code !== 0) root.loadError = root.sentence(statusErr.text) || "The accounts couldn't be read."
+      if (code !== 0) root.loadError = root.sentence(statusErr.text) || Commons.I18n.t("users.readFailed")
     }
   }
 
@@ -231,14 +227,14 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Users"
-    explanation: "Each person signs in with their own password and has a home folder nobody else can open. An administrator can change the system and these accounts, with an administrator's password each time."
+    title: Commons.I18n.t("users.title")
+    explanation: Commons.I18n.t("users.explanation")
   }
 
   InlineMessage {
     kind: "error"
     text: root.loadError
-    actionText: "Try again"
+    actionText: Commons.I18n.t("printers.tryAgain")
     onAction: root.refresh()
   }
 
@@ -252,11 +248,11 @@ ColumnLayout {
 
   InlineMessage {
     kind: "info"
-    text: root.loaded && !root.admin ? "Only an administrator can add, change or remove accounts." : ""
+    text: root.loaded && !root.admin ? Commons.I18n.t("users.onlyAdmin") : ""
   }
 
   Section {
-    title: "Accounts"
+    title: Commons.I18n.t("users.accounts")
     contentSpacing: Style.spacing.md
     // Kept in place while the form is open, so the list doesn't move.
     trailing: Button {
@@ -264,7 +260,7 @@ ColumnLayout {
       enabled: !root.adding
       focusable: true
       bordered: true
-      text: "Add user…"
+      text: Commons.I18n.t("users.addUserMore")
       onClicked: root.startAdding()
     }
 
@@ -287,7 +283,7 @@ ColumnLayout {
 
   Section {
     visible: root.adding
-    title: "New user"
+    title: Commons.I18n.t("users.newUser")
     contentSpacing: Style.spacing.xxl
 
     GridLayout {
@@ -297,36 +293,36 @@ ColumnLayout {
       rowSpacing: Style.spacing.md
 
       // Each field with the line under it: its rule, or what is wrong.
-      SettingsLabel { text: "Username"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("users.username"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
         TextField {
           id: addName
           Layout.fillWidth: true
-          Accessible.name: "Username"
-          Accessible.description: "Lowercase letters, digits, - or _"
+          Accessible.name: Commons.I18n.t("users.username")
+          Accessible.description: Commons.I18n.t("users.usernameHint")
           onTextEdited: root.nameError = ""
           onAccepted: addFullName.forceActiveFocus()
         }
-        FieldNote { hint: "Lowercase letters, digits, - or _"; error: root.nameError }
+        FieldNote { hint: Commons.I18n.t("users.usernameHint"); error: root.nameError }
       }
 
-      SettingsLabel { text: "Full name"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("users.fullName"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
         TextField {
           id: addFullName
           Layout.fillWidth: true
-          Accessible.name: "Full name"
+          Accessible.name: Commons.I18n.t("users.fullName")
           onTextEdited: root.fullNameError = ""
           onAccepted: addPassword.forceActiveFocus()
         }
-        FieldNote { hint: "Optional"; error: root.fullNameError }
+        FieldNote { hint: Commons.I18n.t("users.optional"); error: root.fullNameError }
       }
 
-      SettingsLabel { text: "Password"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("network.passwordLabel"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
@@ -334,14 +330,14 @@ ColumnLayout {
           id: addPassword
           Layout.fillWidth: true
           password: true
-          Accessible.name: "Password"
+          Accessible.name: Commons.I18n.t("network.passwordLabel")
           onTextEdited: root.passwordError = ""
           onAccepted: addRepeat.forceActiveFocus()
         }
         FieldNote { error: root.passwordError }
       }
 
-      SettingsLabel { text: "Repeat it"; Layout.alignment: Qt.AlignTop }
+      SettingsLabel { text: Commons.I18n.t("users.repeatIt"); Layout.alignment: Qt.AlignTop }
       ColumnLayout {
         Layout.fillWidth: true
         spacing: Style.spacing.xs
@@ -349,7 +345,7 @@ ColumnLayout {
           id: addRepeat
           Layout.fillWidth: true
           password: true
-          Accessible.name: "Repeat the password"
+          Accessible.name: Commons.I18n.t("users.repeatPassword")
           onTextEdited: root.repeatError = ""
           onAccepted: root.add()
         }
@@ -361,10 +357,10 @@ ColumnLayout {
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
         Layout.fillWidth: true
-        label: "Administrator"
+        label: Commons.I18n.t("users.administrator")
         note: root.addRole === "admin"
-          ? "Can change system settings, install software and manage accounts."
-          : "Uses the computer and their own files; system changes need an administrator's password."
+          ? Commons.I18n.t("users.adminNote")
+          : Commons.I18n.t("users.standardNote")
         checked: root.addRole === "admin"
         onToggled: root.addRole = checked ? "standard" : "admin"
       }
@@ -376,7 +372,7 @@ ColumnLayout {
       Layout.fillWidth: true
       Layout.maximumWidth: Style.spacing.textMaxWidth
       textFormat: Text.PlainText
-      text: "Automatic sign-in turns off: the sign-in screen shows at startup, after the disk password."
+      text: Commons.I18n.t("users.autologinTurnsOff")
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -393,14 +389,14 @@ ColumnLayout {
       Button {
         focusable: true
         variant: "primary"
-        text: "Add user"
+        text: Commons.I18n.t("users.addUser")
         busy: root.busy("add")
         onClicked: root.add()
       }
       Button {
         focusable: true
         bordered: true
-        text: "Cancel"
+        text: Commons.I18n.t("common.cancel")
         enabled: !root.busy("add")
         onClicked: root.stopAdding()
       }
@@ -408,17 +404,17 @@ ColumnLayout {
   }
 
   Section {
-    title: "Signing in"
+    title: Commons.I18n.t("users.signingIn")
 
     SettingRow {
-      label: "Sign in automatically"
+      label: Commons.I18n.t("users.signInAutomatically")
       // Off can always be chosen; on only where the helper allows it. Asked
       // for while saved passwords open with the sign-in password, it waits
       // for a login, which is when they can be given a key instead.
       readonly property bool wanted: root.autologin.on === true || root.autologin.pending === true
       enabled: root.admin && (wanted || (root.autologin.cannotTurnOn || "") === "")
-      info: "On: after the disk password the computer starts your desktop without asking for yours. Off: the sign-in screen asks for it too. A change applies the next time the computer starts."
-      note: root.autologin.pending === true ? "Starts after you next sign in at the sign-in screen."
+      info: Commons.I18n.t("users.autologinInfo")
+      note: root.autologin.pending === true ? Commons.I18n.t("users.autologinPending")
         : root.autologin.on === true ? "" : (root.autologin.cannotTurnOn || "")
       checked: wanted
       busy: root.busy("autologin")

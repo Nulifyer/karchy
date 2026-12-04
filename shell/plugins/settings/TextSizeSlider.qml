@@ -60,7 +60,7 @@ PageSlider {
     }
   }
 
-  accessibleName: "Text size, " + root.px + " pixels"
+  accessibleName: I18n.t("accessibility.textSizeName").arg(I18n.formatNumber(root.px))
   minimum: 0
   maximum: root.stops.length - 1
   step: 1

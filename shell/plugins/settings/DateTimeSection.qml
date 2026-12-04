@@ -80,11 +80,11 @@ ColumnLayout {
   }
 
   function agoText(then) {
-    if (!(then > 0)) return "Not yet"
+    if (!(then > 0)) return Commons.I18n.t("datetime.notYet")
     var minutes = Math.round((root.now.getTime() - then) / 60000)
-    if (minutes < 1) return "Just now"
-    if (minutes < 60) return minutes + " min ago"
-    if (minutes < 24 * 60) return Math.round(minutes / 60) + " h ago"
+    if (minutes < 1) return Commons.I18n.t("datetime.justNow")
+    if (minutes < 60) return Commons.I18n.t("network.ageMinutes").arg(Commons.I18n.formatNumber(minutes))
+    if (minutes < 24 * 60) return Commons.I18n.t("network.ageHours").arg(Commons.I18n.formatNumber(Math.round(minutes / 60)))
     return Commons.I18n.shortDate(new Date(then))
   }
 
@@ -94,7 +94,7 @@ ColumnLayout {
     var presets = ClockModel.clockFormats(root.clockVertical)
     var options = presets.map(function(format) { return { value: format, label: root.sample(format) } })
     if (root.clockFormat !== "" && presets.indexOf(root.clockFormat) < 0)
-      options.push({ value: root.clockFormat, label: root.sample(root.clockFormat) + " (your own format)" })
+      options.push({ value: root.clockFormat, label: Commons.I18n.t("datetime.ownFormat").arg(root.sample(root.clockFormat)) })
     return options
   }
 
@@ -145,8 +145,8 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Date & time"
-    explanation: "Changing the time zone or automatic time asks for your password. A clock format of your own goes in shell.json, as the format of karchy.clock."
+    title: Commons.I18n.t("datetime.title")
+    explanation: Commons.I18n.t("datetime.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/karchy/shell.json" }
   }
 
@@ -159,7 +159,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Time"
+    title: Commons.I18n.t("datetime.time")
 
     GridLayout {
       Layout.fillWidth: true
@@ -167,7 +167,7 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Now" }
+      SettingsLabel { text: Commons.I18n.t("datetime.now") }
       SettingValue {
         // 12-hour when the bar's clock is, so the two never disagree.
         value: Commons.I18n.longDate(root.now) + ", " + Commons.I18n.formatTime(root.now,
@@ -176,33 +176,33 @@ ColumnLayout {
 
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Set time automatically"
+        label: Commons.I18n.t("datetime.setTimeAuto")
         checked: root.ntp
         busy: root.busy === "ntp"
         enabled: root.busy === "" || busy
         warning: true
-        note: root.loaded && !root.ntp ? "The clock drifts while this is off." : ""
-        onToggled: root.change("ntp", ["ntp", checked ? "off" : "on"], "Couldn't change automatic time.")
+        note: root.loaded && !root.ntp ? Commons.I18n.t("datetime.drifts") : ""
+        onToggled: root.change("ntp", ["ntp", checked ? "off" : "on"], Commons.I18n.t("datetime.ntpFailed"))
       }
 
-      SettingsLabel { visible: root.ntp; text: "Last synced" }
+      SettingsLabel { visible: root.ntp; text: Commons.I18n.t("datetime.lastSynced") }
       SettingValue {
         visible: root.ntp
         value: root.agoText(root.lastSync)
         Button {
           focusable: true
           bordered: true
-          text: "Sync now"
+          text: Commons.I18n.t("datetime.syncNow")
           busy: root.busy === "sync"
           enabled: root.busy === "" || root.busy === "sync"
-          onClicked: root.change("sync", ["sync"], "Couldn't set the clock from the network.")
+          onClicked: root.change("sync", ["sync"], Commons.I18n.t("datetime.syncFailed"))
         }
       }
     }
   }
 
   Section {
-    title: "Time zone"
+    title: Commons.I18n.t("datetime.timeZone")
 
     GridLayout {
       Layout.fillWidth: true
@@ -212,19 +212,19 @@ ColumnLayout {
 
       SettingRow {
         Layout.columnSpan: root.wide ? 2 : 1
-        label: "Set time zone automatically"
-        info: "The time zone is looked up when you turn this on and each time the network changes. With a VPN connected, the location is the VPN server's. The Wi-Fi country follows the time zone, except one found through a VPN: Wi-Fi follows the rules of where you are."
+        label: Commons.I18n.t("datetime.setZoneAuto")
+        info: Commons.I18n.t("datetime.setZoneAutoInfo")
         checked: root.autoTimezone
         busy: root.busy === "autoTimezone"
         enabled: root.busy === "" || busy
         warning: root.autoTimezoneFailed
         note: root.autoTimezoneFailed
-          ? "Couldn't look up the time zone on this network. It stays " + root.timezone + "."
-          : "Sends this computer's public IP address to a location service."
-        onToggled: root.change("autoTimezone", ["auto-timezone", checked ? "off" : "on"], "Couldn't change setting the time zone automatically.")
+          ? Commons.I18n.t("datetime.zoneLookupFailed").arg(root.timezone)
+          : Commons.I18n.t("datetime.zoneLookupNote")
+        onToggled: root.change("autoTimezone", ["auto-timezone", checked ? "off" : "on"], Commons.I18n.t("datetime.autoZoneFailed"))
       }
 
-      SettingsLabel { text: "Time zone" }
+      SettingsLabel { text: Commons.I18n.t("datetime.timeZone") }
       SearchableDropdown {
         id: zoneDropdown
         Layout.fillWidth: true
@@ -234,14 +234,14 @@ ColumnLayout {
         enabled: !root.autoTimezone && (root.busy === "" || busy)
         value: root.timezone
         options: root.timezones.length > 0 ? root.timezones : (root.timezone !== "" ? [root.timezone] : [])
-        onChanged: function(value) { root.change("timezone", ["timezone", value], "Couldn't change the time zone.") }
+        onChanged: function(value) { root.change("timezone", ["timezone", value], Commons.I18n.t("datetime.zoneFailed")) }
       }
     }
   }
 
   Section {
-    title: "Bar clock"
-    info: "A right-click on the clock walks through the same formats."
+    title: Commons.I18n.t("datetime.barClock")
+    info: Commons.I18n.t("datetime.barClockInfo")
 
     GridLayout {
       Layout.fillWidth: true
@@ -249,14 +249,14 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Shows" }
+      SettingsLabel { text: Commons.I18n.t("datetime.shows") }
       Dropdown {
         id: clockDropdown
         Layout.fillWidth: true
         showLabel: false
         value: root.clockFormat
         options: root.clockOptions
-        onChanged: function(value) { root.change("clock", ["clock", value], "Couldn't change the clock's format.") }
+        onChanged: function(value) { root.change("clock", ["clock", value], Commons.I18n.t("datetime.clockFailed")) }
       }
     }
   }

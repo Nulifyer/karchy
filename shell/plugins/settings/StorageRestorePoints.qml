@@ -219,15 +219,15 @@ ColumnLayout {
       leftAlign: true
       Layout.leftMargin: -horizontalPadding
       iconText: Icons.glyph(root.showAll ? "ui.chevron.down" : "ui.chevron.right")
-      text: root.showAll ? "Show fewer" : "Show all " + root.total
-      accessibleName: root.showAll ? "Show only the newest restore points" : "Show all " + root.total + " restore points"
+      text: root.showAll ? Commons.I18n.t("storage.showFewer") : Commons.I18n.t("storage.showAllCount").arg(Commons.I18n.formatNumber(root.total))
+      accessibleName: root.showAll ? Commons.I18n.t("storage.showNewest") : Commons.I18n.tn("storage.showAllPoints", root.total).arg(Commons.I18n.formatNumber(root.total))
       onClicked: root.showAll = !root.showAll
     }
   }
 
   Note {
     visible: root.loaded && Array.isArray(root.points) && root.total === 0
-    text: "No restore points yet."
+    text: Commons.I18n.t("storage.noRestorePoints")
   }
 
   // How the last one went, where the form was.
@@ -246,14 +246,14 @@ ColumnLayout {
       id: openButton
       focusable: true
       bordered: true
-      text: "Create restore point…"
+      text: Commons.I18n.t("storage.createPointMore")
       onClicked: root.open()
     }
     Button {
       focusable: true
       bordered: true
-      text: "Update history"
-      accessibleName: "Open the update history, where an update is gone back to"
+      text: Commons.I18n.t("storage.updateHistory")
+      accessibleName: Commons.I18n.t("storage.updateHistoryName")
       onClicked: Quickshell.execDetached(["karchy-updates", "history"])
     }
   }
@@ -268,7 +268,7 @@ ColumnLayout {
 
     Text {
       textFormat: Text.PlainText
-      text: "Create a restore point"
+      text: Commons.I18n.t("storage.createPoint")
       color: Commons.Color.foreground
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -280,14 +280,14 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.xs
 
-      SettingsLabel { text: "Description"; Layout.minimumHeight: root.wide ? Style.spacing.controlHeight : 0 }
+      SettingsLabel { text: Commons.I18n.t("storage.description"); Layout.minimumHeight: root.wide ? Style.spacing.controlHeight : 0 }
       TextField {
         id: description
         Layout.fillWidth: true
         // Kept in focus while it is made, so the keyboard stays in the form.
         readOnly: root.running
-        placeholderText: "editing /etc/fstab"
-        Accessible.name: "Description of the restore point"
+        placeholderText: Commons.I18n.t("storage.descriptionPlaceholder")
+        Accessible.name: Commons.I18n.t("storage.descriptionName")
         Accessible.description: hint.text
         onTextEdited: root.refusal = ""
         onAccepted: root.create()
@@ -313,8 +313,8 @@ ColumnLayout {
         focusable: true
         bordered: true
         variant: "primary"
-        text: "Create"
-        accessibleName: "Create the restore point"
+        text: Commons.I18n.t("storage.create")
+        accessibleName: Commons.I18n.t("storage.createName")
         enabled: Model.restorePointName(description.text) !== "" || busy
         busy: root.running
         onClicked: root.create()
@@ -322,7 +322,7 @@ ColumnLayout {
       Button {
         focusable: true
         bordered: true
-        text: "Cancel"
+        text: Commons.I18n.t("common.cancel")
         enabled: !root.running
         onClicked: root.close()
       }
@@ -330,7 +330,7 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.leftMargin: Style.spacing.md
         wrapMode: Text.Wrap
-        text: checkProc.running ? "Checking the description…" : createProc.running ? "Waiting for an administrator's password…" : ""
+        text: checkProc.running ? Commons.I18n.t("storage.checkingDescription") : createProc.running ? Commons.I18n.t("storage.waitingAdmin") : ""
       }
     }
   }

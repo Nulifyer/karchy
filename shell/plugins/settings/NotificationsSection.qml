@@ -110,44 +110,44 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Notifications"
-    explanation: "Priority: as Allow, and also during Do not disturb. Allow: a popup, then the notification waits in the panel until you answer it. Silent: no popup; it waits in the panel's Silent section. Off: the app's notifications are dropped. An app is listed once it has sent a notification."
+    title: Commons.I18n.t("notifications.title")
+    explanation: Commons.I18n.t("notifications.explanation")
   }
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "Couldn't change the setting." : ""
+    text: root.error !== "" ? Commons.I18n.t("accessibility.failed") : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
   }
 
   SettingRow {
-    label: "Do not disturb"
+    label: Commons.I18n.t("notifications.doNotDisturb")
     enabled: root.service !== null
     checked: root.doNotDisturb
     // What the choice costs, said only while it applies.
-    note: root.autoReason === "game" ? "On while you play a game."
-      : root.autoReason === "fullscreen" ? "On while an app is full screen."
-      : root.doNotDisturb ? "Notifications wait in the panel. Sign-in codes, system alerts and Priority apps still show." : ""
+    note: root.autoReason === "game" ? Commons.I18n.t("notifications.dndGame")
+      : root.autoReason === "fullscreen" ? Commons.I18n.t("notifications.dndFullscreen")
+      : root.doNotDisturb ? Commons.I18n.t("notifications.dndOn") : ""
     onToggled: if (root.service) root.service.setDoNotDisturb(!root.doNotDisturb)
   }
 
   // Windows' "Turn on do not disturb automatically", both on by default as
   // there. What it holds back waits in the panel, as under the switch.
   Section {
-    title: "Turn on do not disturb automatically"
+    title: Commons.I18n.t("notifications.dndAuto")
     contentSpacing: Style.spacing.xxl
 
     SettingRow {
-      label: "When playing a game"
+      label: Commons.I18n.t("notifications.dndWhenGame")
       checked: root.automatic.game !== false
       busy: setProc.running
       onToggled: root.setAutomatic("game", !checked)
     }
 
     SettingRow {
-      label: "When using a full-screen app"
+      label: Commons.I18n.t("notifications.dndWhenFullscreen")
       checked: root.automatic.fullscreen !== false
       busy: setProc.running
       onToggled: root.setAutomatic("fullscreen", !checked)
@@ -155,7 +155,7 @@ ColumnLayout {
   }
 
   Section {
-    title: "Popups"
+    title: Commons.I18n.t("notifications.popups")
 
     GridLayout {
       Layout.fillWidth: true
@@ -163,16 +163,16 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Position" }
+      SettingsLabel { text: Commons.I18n.t("appearance.position") }
       Dropdown {
         objectName: "position"
         showLabel: false
-        accessibleName: "Position"
+        accessibleName: Commons.I18n.t("appearance.position")
         options: [
-          { value: "top-right", label: "Top right" },
-          { value: "top-left", label: "Top left" },
-          { value: "bottom-right", label: "Bottom right" },
-          { value: "bottom-left", label: "Bottom left" }
+          { value: "top-right", label: Commons.I18n.t("notifications.topRight") },
+          { value: "top-left", label: Commons.I18n.t("notifications.topLeft") },
+          { value: "bottom-right", label: Commons.I18n.t("notifications.bottomRight") },
+          { value: "bottom-left", label: Commons.I18n.t("notifications.bottomLeft") }
         ]
         value: root.position
         busy: setProc.running
@@ -191,8 +191,8 @@ ColumnLayout {
       objectName: "search"
       visible: root.searchable
       Layout.fillWidth: true
-      placeholderText: "Search apps"
-      Accessible.name: "Search apps"
+      placeholderText: Commons.I18n.t("startup.searchApps")
+      Accessible.name: Commons.I18n.t("startup.searchApps")
       onTextChanged: root.filter = text
     }
 
@@ -200,8 +200,8 @@ ColumnLayout {
       visible: root.shownApps.length === 0
       Layout.fillWidth: true
       textFormat: Text.PlainText
-      text: root.apps.length === 0 ? "No app has sent a notification yet."
-        : "No app matches “" + root.filter.trim() + "”."
+      text: root.apps.length === 0 ? Commons.I18n.t("notifications.noApps")
+        : Commons.I18n.t("notifications.noAppMatches").arg(root.filter.trim())
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -238,10 +238,10 @@ ColumnLayout {
             id: choice
             Accessible.name: appRow.modelData.name
             options: [
-              { value: "priority", label: "Priority" },
-              { value: "allow", label: "Allow" },
-              { value: "silent", label: "Silent" },
-              { value: "off", label: "Off" }
+              { value: "priority", label: Commons.I18n.t("notifications.levelPriority") },
+              { value: "allow", label: Commons.I18n.t("notifications.levelAllow") },
+              { value: "silent", label: Commons.I18n.t("notifications.levelSilent") },
+              { value: "off", label: Commons.I18n.t("common.off") }
             ]
             value: appRow.modelData.mode
             onChanged: function(value) { root.setMode(appRow.modelData, value) }

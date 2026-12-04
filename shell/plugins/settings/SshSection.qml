@@ -70,33 +70,32 @@ ColumnLayout {
   }
 
   function keyName(key) {
-    return key.comment !== "" ? key.comment : (key.name || "Key without a name")
+    return key.comment !== "" ? key.comment : (key.name || Commons.I18n.t("ssh.unnamedKey"))
   }
 
   function shortPrint(key) {
-    return key.type + " key, " + key.fingerprint.slice(0, 19) + "…"
+    return Commons.I18n.t("ssh.shortPrint").arg(key.type).arg(key.fingerprint.slice(0, 19))
   }
 
   function removeAuthorized(key) {
     var last = root.authorized.length === 1 && root.server.enabled === true
     root.settings.ask(
-      "Stop " + root.keyName(key) + " signing in to this computer over SSH?"
-        + (last ? " It's the only key, so nobody can sign in until you add one." : ""),
-      "Remove key",
-      function() { root.change(["authorized", "remove", key.fingerprint], "Couldn't remove the key.") })
+      (last ? Commons.I18n.t("ssh.removeLastAsk") : Commons.I18n.t("ssh.removeAsk")).arg(root.keyName(key)),
+      Commons.I18n.t("ssh.removeKey"),
+      function() { root.change(["authorized", "remove", key.fingerprint], Commons.I18n.t("ssh.removeFailed")) })
   }
 
   // Deleting one of your keys can't be undone: the question names the key
   // and what goes with it, and the button stands apart from Copy.
   property string deleting: ""
   function deleteKey(key) {
-    var about = " (" + key.type + (key.comment !== "" ? ", " + key.comment : "") + ")?"
+    var about = key.comment !== "" ? Commons.I18n.t("ssh.keyAbout").arg(key.type).arg(key.comment) : key.type
     var message = key.private
-      ? "Delete the key ~/.ssh/" + key.name.replace(/\.pub$/, "") + about + " Servers and Git hosts that trust it stop accepting this computer."
-      : "Delete ~/.ssh/" + key.name + about + " Only the public half is here."
-    if (key.signing === true) message += " Git signs your commits with it."
-    root.settings.ask(message, "Delete key", function() {
-      root.change(["key", "delete", key.name], "Couldn't delete the key.")
+      ? Commons.I18n.t("ssh.deletePrivateAsk").arg(key.name.replace(/\.pub$/, "")).arg(about)
+      : Commons.I18n.t("ssh.deletePublicAsk").arg(key.name).arg(about)
+    if (key.signing === true) message = Commons.I18n.t("ssh.deleteSigning").arg(message)
+    root.settings.ask(message, Commons.I18n.t("ssh.deleteKey"), function() {
+      root.change(["key", "delete", key.name], Commons.I18n.t("ssh.deleteFailed"))
       root.deleting = key.name
     })
   }
@@ -131,7 +130,7 @@ ColumnLayout {
       waitForEnd: true
       onStreamFinished: {
         if (text.trim() === "") return
-        if (root.errorTitle === "Couldn't add the key.") root.addError = text.trim()
+        if (root.errorTitle === Commons.I18n.t("ssh.addFailed")) root.addError = text.trim()
         else root.error = text.trim()
       }
     }
@@ -143,9 +142,9 @@ ColumnLayout {
   Process { id: terminalProc }
 
   PageHeader {
-    title: "SSH & Git"
-    explanation: "The server lets other computers sign in here with a key. Your keys sign you in to servers and GitHub; the agent remembers their passphrases. Git signs your commits with the name and email below."
-    ConfigFileLink { closes: root.settings; file: ".ssh/config"; label: "ssh config" }
+    title: Commons.I18n.t("ssh.title")
+    explanation: Commons.I18n.t("ssh.explanation")
+    ConfigFileLink { closes: root.settings; file: ".ssh/config"; label: Commons.I18n.t("ssh.sshConfig") }
     ConfigFileLink { closes: root.settings; file: ".gitconfig" }
   }
 
@@ -158,17 +157,17 @@ ColumnLayout {
   }
 
   Section {
-    title: "Server"
+    title: Commons.I18n.t("ssh.server")
 
     SettingRow {
-      label: "SSH server"
+      label: Commons.I18n.t("ssh.sshServer")
       checked: root.server.enabled === true
       warning: root.server.enabled === true && (root.server.running !== true || root.server.keysOnly !== true)
       // Why it isn't working, or what else can sign in.
       note: {
         if (root.server.enabled !== true) return ""
-        if (root.server.running !== true) return "Turned on but not running. Turn it off and on again, or check:"
-        return root.server.keysOnly === true ? "" : "Passwords can sign in too."
+        if (root.server.running !== true) return Commons.I18n.t("ssh.notRunning")
+        return root.server.keysOnly === true ? "" : Commons.I18n.t("ssh.passwordsToo")
       }
       command: root.server.enabled === true && root.server.running !== true ? "systemctl status sshd" : ""
       onToggled: root.inTerminal(checked ? "karchy-remove-security-sshd" : "karchy-setup-security-sshd")
@@ -183,7 +182,7 @@ ColumnLayout {
       columnSpacing: Style.spacing.xxl
       rowSpacing: Style.spacing.md
 
-      SettingsLabel { text: "Connect with" }
+      SettingsLabel { text: Commons.I18n.t("ssh.connectWith") }
       Text {
         Layout.fillWidth: true
         Layout.minimumHeight: Style.spacing.controlHeight
@@ -200,13 +199,13 @@ ColumnLayout {
 
   Section {
     visible: root.server.enabled === true || root.authorized.length > 0
-    title: "Who can sign in"
+    title: Commons.I18n.t("ssh.whoCanSignIn")
     contentSpacing: Style.spacing.xxl
 
     Note {
       visible: root.server.enabled === true && root.authorized.length === 0
       kind: "warning"
-      text: "No keys yet, so nobody can sign in. Add one below."
+      text: Commons.I18n.t("ssh.noKeys")
     }
 
     Repeater {
@@ -220,8 +219,8 @@ ColumnLayout {
           focusable: true
           bordered: true
           variant: "destructive"
-          text: "Remove"
-          accessibleName: "Remove " + root.keyName(modelData)
+          text: Commons.I18n.t("ssh.remove")
+          accessibleName: Commons.I18n.t("ssh.removeNamed").arg(root.keyName(modelData))
           onClicked: root.removeAuthorized(modelData)
         }
       }
@@ -235,7 +234,7 @@ ColumnLayout {
       TextField {
         id: addField
         Layout.fillWidth: true
-        placeholderText: "Paste a public key, or type a GitHub username"
+        placeholderText: Commons.I18n.t("ssh.addPlaceholder")
         onTextEdited: root.addError = ""
         onAccepted: addButton.clicked()
       }
@@ -245,9 +244,9 @@ ColumnLayout {
         focusable: true
         bordered: true
         enabled: root.addValue !== ""
-        busy: changeProc.running && root.errorTitle === "Couldn't add the key."
-        text: root.addIsGithub ? "Add their GitHub keys" : "Add key"
-        onClicked: if (enabled) root.change(["authorized", "add", root.addValue], "Couldn't add the key.",
+        busy: changeProc.running && root.errorTitle === Commons.I18n.t("ssh.addFailed")
+        text: root.addIsGithub ? Commons.I18n.t("ssh.addGithub") : Commons.I18n.t("ssh.addKey")
+        onClicked: if (enabled) root.change(["authorized", "add", root.addValue], Commons.I18n.t("ssh.addFailed"),
           function() { addField.text = "" })
       }
     }
@@ -262,17 +261,17 @@ ColumnLayout {
 
   // Create a key… at the end of the heading, as Users' Add user….
   Section {
-    title: "Your keys"
+    title: Commons.I18n.t("ssh.yourKeys")
     trailing: Button {
       focusable: true
       bordered: true
-      text: "Create a key…"
+      text: Commons.I18n.t("ssh.createKey")
       onClicked: root.inTerminal("karchy-settings-ssh key new")
     }
 
     Note {
       visible: root.keys.length === 0
-      text: "No SSH key yet."
+      text: Commons.I18n.t("ssh.noSshKey")
     }
 
     Repeater {
@@ -281,15 +280,14 @@ ColumnLayout {
         required property var modelData
         Layout.fillWidth: true
         title: root.keyName(modelData)
-        subtitle: "~/.ssh/" + modelData.name + ", " + root.shortPrint(modelData)
-          + (modelData.private ? "" : "\nOnly the public half is here.")
+        subtitle: (modelData.private ? Commons.I18n.t("ssh.keySubtitle") : Commons.I18n.t("ssh.keySubtitlePublic")).arg(modelData.name).arg(root.shortPrint(modelData))
         trailing: [
           Button {
             focusable: true
             bordered: true
-            text: root.copied === modelData.name ? "Copied" : "Copy public key"
-            accessibleName: "Copy the public key of " + root.keyName(modelData)
-            onClicked: root.change(["key", "copy", modelData.name], "Couldn't copy the key.", function() {
+            text: root.copied === modelData.name ? Commons.I18n.t("ssh.copied") : Commons.I18n.t("ssh.copyPublic")
+            accessibleName: Commons.I18n.t("ssh.copyPublicOf").arg(root.keyName(modelData))
+            onClicked: root.change(["key", "copy", modelData.name], Commons.I18n.t("ssh.copyFailed"), function() {
               root.copied = modelData.name
               copiedTimer.restart()
             })
@@ -300,8 +298,8 @@ ColumnLayout {
             focusable: true
             bordered: true
             variant: "destructive"
-            text: "Delete"
-            accessibleName: "Delete " + root.keyName(modelData)
+            text: Commons.I18n.t("ssh.delete")
+            accessibleName: Commons.I18n.t("ssh.deleteNamed").arg(root.keyName(modelData))
             enabled: !changeProc.running || busy
             busy: changeProc.running && root.deleting === modelData.name
             onClicked: root.deleteKey(modelData)
@@ -312,42 +310,42 @@ ColumnLayout {
 
     // What remembers the keys' passphrases, after the keys.
     SettingRow {
-      label: "SSH agent"
+      label: Commons.I18n.t("ssh.agent")
       checked: root.agent.enabled === true
-      busy: changeProc.running && root.errorTitle === "Couldn't change the SSH agent."
+      busy: changeProc.running && root.errorTitle === Commons.I18n.t("ssh.agentFailed")
       // The agent reaches apps through the session's environment, which is set
       // at sign-in.
       warning: root.agent.enabled !== root.agent.inSession
-      info: "Asks for a key's passphrase once, with the option to remember it in the keyring."
+      info: Commons.I18n.t("ssh.agentInfo")
       note: {
         if (root.agent.enabled === true && root.agent.inSession !== true)
-          return "Sign out and back in so every app uses it."
+          return Commons.I18n.t("ssh.agentSignOutOn")
         if (root.agent.enabled !== true && root.agent.inSession === true)
-          return "Sign out and back in so apps stop looking for it."
+          return Commons.I18n.t("ssh.agentSignOutOff")
         return ""
       }
-      onToggled: root.change(["agent", checked ? "off" : "on"], "Couldn't change the SSH agent.")
+      onToggled: root.change(["agent", checked ? "off" : "on"], Commons.I18n.t("ssh.agentFailed"))
     }
   }
 
   Section {
-    title: "Git"
+    title: Commons.I18n.t("ssh.git")
     trailing: Button {
       focusable: true
       bordered: true
-      text: root.git.name || root.git.email ? "Change…" : "Set up Git…"
-      accessibleName: "Set the git name and email, and sign in to GitHub"
+      text: root.git.name || root.git.email ? Commons.I18n.t("ssh.change") : Commons.I18n.t("ssh.setUpGit")
+      accessibleName: Commons.I18n.t("ssh.setUpGitName")
       onClicked: root.inTerminal("karchy-setup-git")
     }
 
     KeyValueGrid {
       Layout.fillWidth: true
       valueColumn: Style.spacing.formControlColumn
-      placeholder: "Not set"
+      placeholder: Commons.I18n.t("ssh.notSet")
       rows: [
-        { label: "Name", value: root.git.name || "" },
-        { label: "Email", value: root.git.email || "" },
-        { label: "GitHub", value: root.git.github ? "Signed in as " + root.git.github : "Not signed in" }
+        { label: Commons.I18n.t("ssh.name"), value: root.git.name || "" },
+        { label: Commons.I18n.t("ssh.email"), value: root.git.email || "" },
+        { label: "GitHub", value: root.git.github ? Commons.I18n.t("ssh.signedInAs").arg(root.git.github) : Commons.I18n.t("ssh.notSignedIn") }
       ]
     }
   }

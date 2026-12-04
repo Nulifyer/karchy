@@ -69,20 +69,20 @@ ColumnLayout {
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: if (text.trim() !== "") root.load(text) }
     stderr: StdioCollector { id: actErr; waitForEnd: true }
     onExited: function(code) {
-      if (code !== 0) root.error = actErr.text.trim() || "The command stopped with code " + code + "."
+      if (code !== 0) root.error = actErr.text.trim() || Commons.I18n.t("network.commandFailed").arg(code)
       root.busyId = ""
     }
   }
 
   PageHeader {
-    title: "Startup apps"
-    status: "Changes apply the next time you sign in."
-    explanation: "Apps in ~/.config/autostart and /etc/xdg/autostart. karchy's own parts, such as the bar and the desktop, always start and aren't listed."
+    title: Commons.I18n.t("startup.title")
+    status: Commons.I18n.t("startup.status")
+    explanation: Commons.I18n.t("startup.explanation")
   }
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "Couldn't change the startup app." : ""
+    text: root.error !== "" ? Commons.I18n.t("startup.changeFailed") : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
@@ -93,8 +93,8 @@ ColumnLayout {
     Layout.fillWidth: true
     busy: !root.readFailed
     iconName: "app.launch"
-    title: root.readFailed ? "Couldn't read the startup apps" : "Reading startup apps"
-    actionText: root.readFailed ? "Try again" : ""
+    title: root.readFailed ? Commons.I18n.t("startup.readFailed") : Commons.I18n.t("startup.reading")
+    actionText: root.readFailed ? Commons.I18n.t("printers.tryAgain") : ""
     actionFocusable: true
     onAction: { root.readFailed = false; root.refresh() }
   }
@@ -103,8 +103,8 @@ ColumnLayout {
     visible: root.apps !== null && root.apps.length === 0
     Layout.fillWidth: true
     iconName: "app.launch"
-    title: "No startup apps"
-    body: "Add an app to start it when you sign in."
+    title: Commons.I18n.t("startup.none")
+    body: Commons.I18n.t("startup.noneBody")
   }
 
   ColumnLayout {
@@ -172,7 +172,7 @@ ColumnLayout {
           focusable: true
           enabled: !act.running
           iconText: Icons.glyph("ui.delete")
-          tooltipText: "Remove " + appRow.modelData.name
+          tooltipText: Commons.I18n.t("startup.removeNamed").arg(appRow.modelData.name)
           Layout.alignment: Qt.AlignVCenter
           onClicked: root.run(appRow.modelData.id, ["remove", appRow.modelData.id])
         }
@@ -198,10 +198,10 @@ ColumnLayout {
     Layout.fillWidth: !root.wide
     Layout.preferredWidth: root.wide ? Style.size(320) : -1
     showLabel: false
-    accessibleName: "Add an app"
-    triggerLabel: "Add an app"
-    placeholderText: "Search apps"
-    emptyText: "No installed app matches"
+    accessibleName: Commons.I18n.t("startup.addApp")
+    triggerLabel: Commons.I18n.t("startup.addApp")
+    placeholderText: Commons.I18n.t("startup.searchApps")
+    emptyText: Commons.I18n.t("startup.noAppMatches")
     enabled: (root.installed.length > 0 && !act.running) || busy
     busy: act.running && root.busyId !== "" && !(root.apps || []).some(function(a) { return a.id === root.busyId })
     value: ""

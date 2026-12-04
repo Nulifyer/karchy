@@ -57,11 +57,11 @@ SearchableDropdown {
       label: f.name,
       // Searched, not shown: the family as fontconfig names it, and the package.
       description: f.family + " " + f.package,
-      group: f.installed ? "Installed" : "From the Arch repositories",
+      group: f.installed ? Commons.I18n.t("fonts.installed") : Commons.I18n.t("fonts.fromArch"),
       font: f
     }
   })
-  placeholderText: "Search " + fonts.length + " fonts"
+  placeholderText: Commons.I18n.tn("fonts.search", fonts.length).arg(Commons.I18n.formatNumber(fonts.length))
   popupWidth: Style.size(600)
   popupRowHeight: Style.size(40)
   popupRows: 7
@@ -168,12 +168,12 @@ SearchableDropdown {
           anchors.verticalCenter: parent.verticalCenter
           text: {
             if (!row.font) return ""
-            if (row.chosen) return "In use"
+            if (row.chosen) return Commons.I18n.t("fonts.inUse")
             if (!row.font.installed) {
               var size = root.roundedSize(row.font.size)
-              return "Install and use" + (size !== "" ? " · " + size : "")
+              return size !== "" ? Commons.I18n.t("fonts.installUseSize").arg(size) : Commons.I18n.t("fonts.installUse")
             }
-            return row.font.icons ? "" : "Icons from a fallback font"
+            return row.font.icons ? "" : Commons.I18n.t("fonts.iconsFallback")
           }
           color: row.chosen ? row.ink : Commons.Color.secondaryText(row.ink, Commons.Color.popups.background)
           font.family: root.fontFamily

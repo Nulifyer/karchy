@@ -48,9 +48,9 @@ ColumnLayout {
   Component.onCompleted: syncActions()
 
   readonly property var actionLabels: ({
-    open: "Open in Files", mount: "Mount", unmount: "Unmount", unlock: "Unlock…",
-    keep: "Keep mounted…", unkeep: "Stop keeping mounted…", check: "Check for errors…",
-    speedtest: "Speed test", password: "Change password…"
+    open: Commons.I18n.t("storage.openInFiles"), mount: Commons.I18n.t("storage.mount"), unmount: Commons.I18n.t("storage.unmount"),
+    unlock: Commons.I18n.t("storage.unlockMore"), keep: Commons.I18n.t("storage.keepMounted"), unkeep: Commons.I18n.t("storage.unkeepMounted"),
+    check: Commons.I18n.t("storage.checkErrors"), speedtest: Commons.I18n.t("storage.speedTest"), password: Commons.I18n.t("storage.changePassword")
   })
 
   Layout.fillWidth: true
@@ -97,7 +97,7 @@ ColumnLayout {
       implicitHeight: keptText.implicitHeight + Style.spacing.xxs * 2
       color: "transparent"
       borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)
-      Quiet { id: keptText; anchors.centerIn: parent; text: root.mounted ? "kept mounted" : "mounts at startup" }
+      Quiet { id: keptText; anchors.centerIn: parent; text: root.mounted ? Commons.I18n.t("storage.keptMounted") : Commons.I18n.t("storage.mountsAtStartup") }
     }
     Text {
       textFormat: Text.PlainText
@@ -128,8 +128,8 @@ ColumnLayout {
   readonly property bool beesFailed: !!root.page && root.page.bees.on === true && root.page.bees.active !== true && root.page.bees.failed === true
   LabelRow {
     visible: root.volume.role === "system" && !!root.page && root.page.bees.available === true
-    label: "Background deduplication"
-    info: "Finds the same data in different files and stores it once (bees), while the computer is idle. On a laptop it runs while plugged in."
+    label: Commons.I18n.t("storage.dedup")
+    info: Commons.I18n.t("storage.dedupInfo")
 
     // One word: Idle, Running, Paused, Off…
     Text {
@@ -147,8 +147,8 @@ ColumnLayout {
       Layout.alignment: Qt.AlignVCenter
       focusable: true
       bordered: true
-      text: "Show log"
-      accessibleName: "Show the log of background deduplication"
+      text: Commons.I18n.t("storage.showLog")
+      accessibleName: Commons.I18n.t("storage.showLogName")
       onClicked: root.page.showBeesLog()
     }
 
@@ -158,7 +158,7 @@ ColumnLayout {
       enabled: !!root.page && !root.page.bees.lockedOff && (root.page.acting === "" || busy)
       checked: !!root.page && root.page.bees.on === true
       busy: !!root.page && root.page.acting === "bees"
-      accessibleName: "Background deduplication"
+      accessibleName: Commons.I18n.t("storage.dedup")
       onToggled: if (root.page) root.page.setBees(!checked, root.volume.path)
     }
   }
@@ -170,8 +170,8 @@ ColumnLayout {
       required property var modelData
       Layout.fillWidth: true
       kind: "warning"
-      text: "The last check found errors: " + modelData.summary
-      actionText: "Details…"
+      text: Commons.I18n.t("storage.checkFoundErrors").arg(modelData.summary)
+      actionText: Commons.I18n.t("storage.details")
       onAction: root.page.inTerminal(["karchy-disk-health", "details", modelData.name])
     }
   }

@@ -57,9 +57,9 @@ ColumnLayout {
   function setFont(family) {
     Quickshell.execDetached(["bash", "-c",
       "if ! out=$(karchy-font-set \"$1\" 2>&1 >/dev/null); then "
-        + "karchy-notification-send -g look.font \"Couldn't change the monospace font\" \"$(tail -n 1 <<<\"$out\")\"; fi; "
+        + "karchy-notification-send -g look.font \"$2\" \"$(tail -n 1 <<<\"$out\")\"; fi; "
         + "karchy-settings fonts",
-      "karchy-font-set", family])
+      "karchy-font-set", family, Commons.I18n.t("fonts.monoFailed")])
   }
 
   function installFont(id, name, family) {
@@ -79,7 +79,7 @@ ColumnLayout {
     if (!m) return
     if (m[1] === "log") { root.installLog = m[2] || ""; return }
     if (m[2] !== root.installingId) return
-    if (m[1] === "failed") root.installError = m[3] || "The install stopped."
+    if (m[1] === "failed") root.installError = m[3] || Commons.I18n.t("fonts.installStopped")
     else if (m[1] === "done") installProc.succeeded = true
   }
 
@@ -134,7 +134,7 @@ ColumnLayout {
         root.setFont(font.family)
       } else {
         root.failed = font
-        root.installError = font.name + " wasn't installed: " + (root.installError !== "" ? root.installError : "the install stopped.")
+        root.installError = Commons.I18n.t("fonts.notInstalled").arg(font.name).arg(root.installError !== "" ? root.installError : Commons.I18n.t("fonts.installStoppedLower"))
         fontListProc.running = true
       }
     }
@@ -164,12 +164,12 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Fonts"
-    explanation: "The interface font is for text that is read: the shell's own, and Files, Disks and other GTK and Qt apps. The monospace font is for terminals, code editors and what reads as code, such as key names and addresses. Websites use the fonts they ask for and Brave's own font settings. The boot menu and the disk-password screen always use JetBrains Mono. A font or size line of your own in a terminal's config wins over these."
+    title: Commons.I18n.t("fonts.title")
+    explanation: Commons.I18n.t("fonts.explanation")
     ConfigFileLink {
       closes: root.settings
       file: root.terminalConfig
-      label: root.terminalConfig === ".config/ghostty/config" ? "ghostty config" : root.terminalConfig.split("/").pop()
+      label: root.terminalConfig === ".config/ghostty/config" ? Commons.I18n.t("fonts.ghosttyConfig") : root.terminalConfig.split("/").pop()
     }
   }
 
@@ -202,7 +202,7 @@ ColumnLayout {
       Text {
         textFormat: Text.PlainText
         width: parent.width
-        text: "The quick brown fox jumps over the lazy dog  0123456789"
+        text: Commons.I18n.t("fonts.sample")
         color: Commons.Color.textSecondary
         font.family: Style.font.family
         font.pixelSize: Style.font.body
@@ -237,13 +237,13 @@ ColumnLayout {
     columnSpacing: Style.spacing.xxl
     rowSpacing: Style.spacing.md
 
-    SettingsLabel { text: "Interface font" }
+    SettingsLabel { text: Commons.I18n.t("fonts.interfaceFont") }
     SearchableDropdown {
         Layout.fillWidth: true
         showLabel: false
         value: root.appFamily
         // karchy's default first, then the choice that follows the font below.
-        options: [{ value: root.appDefault, label: root.appDefault }, { value: "monospace", label: "Same as monospace" }]
+        options: [{ value: root.appDefault, label: root.appDefault }, { value: "monospace", label: Commons.I18n.t("fonts.sameAsMono") }]
           .concat(root.appFonts.filter(function(f) { return f !== root.appDefault })
             .map(function(f) { return { value: f, label: f } }))
         onChanged: function(value) {
@@ -252,7 +252,7 @@ ColumnLayout {
         }
     }
 
-    SettingsLabel { text: "Monospace font"; Layout.alignment: Qt.AlignTop }
+    SettingsLabel { text: Commons.I18n.t("fonts.monoFont"); Layout.alignment: Qt.AlignTop }
     ColumnLayout {
       Layout.fillWidth: true
       spacing: Style.spacing.sm
@@ -263,7 +263,7 @@ ColumnLayout {
         fonts: root.fonts
         family: root.family
         busy: root.installingId !== ""
-        busyLabel: root.installingId !== "" ? "Installing " + root.installingName + "…" : ""
+        busyLabel: root.installingId !== "" ? Commons.I18n.t("fonts.installing").arg(root.installingName) : ""
         onChosen: function(family) { root.setFont(family) }
         onInstall: function(id, name, family) { root.installFont(id, name, family) }
       }
@@ -273,7 +273,7 @@ ColumnLayout {
         Layout.fillWidth: true
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
-        text: "Changing it restarts the desktop, which goes blank for a few seconds."
+        text: Commons.I18n.t("fonts.restartsDesktop")
         color: Commons.Color.textSecondary
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
@@ -281,7 +281,7 @@ ColumnLayout {
       Text {
         visible: root.installingId !== ""
         textFormat: Text.PlainText
-        text: "Still using " + root.family + " until it finishes."
+        text: Commons.I18n.t("fonts.stillUsing").arg(root.family)
         color: Commons.Color.textSecondary
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
@@ -289,14 +289,14 @@ ColumnLayout {
     }
 
     // The same slider as Settings › Accessibility has.
-    SettingsLabel { text: "Text size" }
+    SettingsLabel { text: Commons.I18n.t("accessibility.textSize") }
     TextSizeSlider { id: sizeSlider }
   }
 
   InlineMessage {
     kind: "error"
     text: root.installError
-    actionText: "Try again"
+    actionText: Commons.I18n.t("printers.tryAgain")
     onAction: if (root.failed) root.installFont(root.failed.id, root.failed.name, root.failed.family)
     dismissible: true
     onDismissed: root.installError = ""

@@ -24,18 +24,18 @@ ColumnLayout {
   // Grouped as Windows' Default apps: the apps people pick by what they are,
   // then what opens each kind of file.
   readonly property var groups: [
-    { title: "Apps", roles: [
-      { id: "browser", label: "Web browser" },
-      { id: "files", label: "File manager" },
-      { id: "terminal", label: "Terminal" },
-      { id: "editor", label: "Text editor" }
+    { title: Commons.I18n.t("defaultApps.apps"), roles: [
+      { id: "browser", label: Commons.I18n.t("defaultApps.browser") },
+      { id: "files", label: Commons.I18n.t("defaultApps.files") },
+      { id: "terminal", label: Commons.I18n.t("defaultApps.terminal") },
+      { id: "editor", label: Commons.I18n.t("defaultApps.editor") }
     ] },
-    { title: "File types", roles: [
-      { id: "image", label: "Images" },
-      { id: "video", label: "Video" },
-      { id: "music", label: "Music" },
-      { id: "pdf", label: "PDF documents" },
-      { id: "archive", label: "Archives" }
+    { title: Commons.I18n.t("defaultApps.fileTypes"), roles: [
+      { id: "image", label: Commons.I18n.t("defaultApps.images") },
+      { id: "video", label: Commons.I18n.t("defaultApps.video") },
+      { id: "music", label: Commons.I18n.t("defaultApps.music") },
+      { id: "pdf", label: Commons.I18n.t("defaultApps.pdf") },
+      { id: "archive", label: Commons.I18n.t("defaultApps.archives") }
     ] }
   ]
 
@@ -60,14 +60,14 @@ ColumnLayout {
   }
 
   PageHeader {
-    title: "Default apps"
-    explanation: "What opens links and files. Open with › Always in Files changes the same list, mimeapps.list."
+    title: Commons.I18n.t("defaultApps.title")
+    explanation: Commons.I18n.t("defaultApps.explanation")
     ConfigFileLink { closes: root.settings; file: ".config/mimeapps.list" }
   }
 
   InlineMessage {
     kind: "error"
-    text: root.error !== "" ? "Couldn't change the default app." : ""
+    text: root.error !== "" ? Commons.I18n.t("defaultApps.changeFailed") : ""
     details: root.error
     dismissible: true
     onDismissed: root.error = ""
@@ -110,7 +110,7 @@ ColumnLayout {
             value: role.current
             options: role.choices.length > 0
               ? role.choices.map(function(c) { return { value: c.id, label: c.name } })
-              : [{ value: "", label: "No app installed for this" }]
+              : [{ value: "", label: Commons.I18n.t("defaultApps.noApp") }]
             onChanged: function(value) {
               if (value === "" || value === role.current) return
               root.error = ""
