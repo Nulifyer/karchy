@@ -14,6 +14,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 PACKAGE=karchy-printing
 # Files an earlier version of this command wrote; the package's own copies
 # in /usr/lib replace them.
@@ -45,36 +51,36 @@ removable() {
 }
 
 install_feature() {
-  echo "Adding printers & scanners ($PACKAGE)."
+  say printing.addingPrintersScanners "$PACKAGE"
   remove_legacy
   if ! sudo pacman --color auto -S --needed --noconfirm "$PACKAGE"; then
     # pacman said why; say what to do about the usual cause (the system is behind).
     karchy-pkg-install-failed
-    echo "Printers & scanners weren't added."
+    say printing.printersScannersWerentAdded
     exit 1
   fi
   sudo systemctl enable --now cups.socket cups-browsed.service
   karchy-notification-send -g printer "$(karchy-i18n printing.added)" || true
-  echo "Done."
+  say printing.done
 }
 
 remove_feature() {
-  echo "Removing printers & scanners."
+  say printing.removingPrintersScanners
   local installed=()
   mapfile -t installed < <(removable)
   # Check first that pacman can remove them all, so a refusal leaves
   # printing as it was.
   if ((${#installed[@]} > 0)) && ! pacman -Rs --print "${installed[@]}" >/dev/null 2>&1; then
-    echo "Another installed package needs part of printing:"
+    say printing.anotherInstalledPackageNeeds
     LC_ALL=C pacman -Rs --print "${installed[@]}" 2>&1 | grep -i "required by\|breaks dependency" || true
-    echo "Remove that package first, then try again. Nothing was changed."
+    say printing.removePackageFirstThen
     exit 1
   fi
   sudo systemctl disable --now cups-browsed.service cups.socket cups.service 2>/dev/null || true
   remove_legacy
   ((${#installed[@]} == 0)) || sudo pacman --color auto -Rns --noconfirm "${installed[@]}"
   karchy-notification-send -g printer "$(karchy-i18n printing.removed)" || true
-  echo "Done."
+  say printing.done
 }
 
 case "${1:-}" in

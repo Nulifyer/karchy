@@ -97,6 +97,10 @@ has "pending updates: the ignored one isn't counted" "$out" "1 packages have upd
 # karchy-feature-vms remove: what still needs a package is named.
 out=$(de karchy-feature-vms remove 2>&1)
 has "feature removal: the package that needs it is named" "$out" "required by gnome-boxes"
+# karchy's own words are the person's language's (English here, from the
+# catalog), whatever LANG says.
+has "feature removal: says what it does" "$out" "Removing virtual machines."
+has "feature removal: says nothing changed" "$out" "Remove that package first, then try again. Nothing was changed."
 
 echo "locale-parsing: $pass passed, $failed failed"
 ((failed == 0))

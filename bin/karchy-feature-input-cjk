@@ -15,6 +15,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 PACKAGE=karchy-input-cjk
 
 status() {
@@ -26,37 +32,37 @@ status() {
 }
 
 install_feature() {
-  echo "Adding Chinese, Japanese and Korean typing ($PACKAGE)."
+  say inputCjk.addingChineseJapaneseKorean "$PACKAGE"
   if ! sudo pacman --color auto -S --needed --noconfirm "$PACKAGE"; then
     # pacman said why; say what to do about the usual cause (the system is behind).
     karchy-pkg-install-failed
-    echo "Chinese, Japanese and Korean typing wasn't added."
+    say inputCjk.chineseJapaneseKoreanTyping
     exit 1
   fi
-  karchy-input-method start || echo "fcitx5 starts at your next sign-in."
+  karchy-input-method start || say inputCjk.fcitxStartsYourNext
   karchy-notification-send -g language "$(karchy-i18n inputCjk.added)" "$(karchy-i18n inputCjk.howToSwitch)" || true
-  echo "Alt+\` goes to Pinyin, then Mozc, then Hangul, then back to your keyboard."
-  echo "If an app that was already open doesn't type them, close it and open it again."
+  say inputCjk.altGoesPinyinThen
+  say inputCjk.ifAppWasAlready
 }
 
 remove_feature() {
-  echo "Removing Chinese, Japanese and Korean typing."
+  say inputCjk.removingChineseJapaneseKorean
   if pacman -Q "$PACKAGE" >/dev/null 2>&1; then
     # -s takes what came with it that nothing else needs: fcitx5 and the
     # fonts stay when installed by name, or when another package needs them
     # (karchy's desktop needs the Noto CJK fonts). Check first that pacman
     # can, so a refusal leaves typing as it was.
     if ! pacman -Rs --print "$PACKAGE" >/dev/null 2>&1; then
-      echo "Another installed package needs Chinese, Japanese and Korean typing:"
+      say inputCjk.anotherInstalledPackageNeeds
       LC_ALL=C pacman -Rs --print "$PACKAGE" 2>&1 | grep -i "required by\|breaks dependency" || true
-      echo "Remove that package first, then try again. Nothing was changed."
+      say inputCjk.removePackageFirstThen
       exit 1
     fi
     sudo pacman --color auto -Rns --noconfirm "$PACKAGE"
   fi
   karchy-input-method stop
   karchy-notification-send -g language "$(karchy-i18n inputCjk.removed)" || true
-  echo "Done."
+  say inputCjk.done
 }
 
 case "${1:-}" in

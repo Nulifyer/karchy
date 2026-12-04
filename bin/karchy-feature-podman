@@ -22,6 +22,12 @@
 
 set -euo pipefail
 
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
 PACKAGE=karchy-podman
 GPU_PACKAGES=(nvidia-container-toolkit)
 # What install added besides the package (subordinate IDs, GPU packages), so
@@ -90,26 +96,26 @@ install_failed() {
 
 install_gpu() {
   echo
-  echo "This machine has the NVIDIA driver (karchy-nvidia): adding GPU containers."
+  say podman.machineHasNvidiaDriver
   mapfile -t GPU_ADDED < <(pacman -T "${GPU_PACKAGES[@]}" || true)
-  sudo pacman --color auto -S --needed --noconfirm "${GPU_PACKAGES[@]}" || install_failed "GPU containers weren't added; Podman itself is."
+  sudo pacman --color auto -S --needed --noconfirm "${GPU_PACKAGES[@]}" || install_failed "$(karchy-i18n podman.gpuContainersWerentAdded)"
   # The toolkit's nvidia-cdi-refresh units write /var/run/cdi/nvidia.yaml at
   # boot, when the driver module loads and after driver updates.
-  sudo systemctl start nvidia-cdi-refresh.service || echo "The GPU spec is written once the NVIDIA driver is loaded (after a reboot)."
-  echo "Run GPU containers with: podman run --device nvidia.com/gpu=all ..."
+  sudo systemctl start nvidia-cdi-refresh.service || say podman.gpuSpecWrittenOnce
+  say podman.runGpuContainersPodman
 }
 
 install_feature() {
   # pacman -Q answers for provides too, and podman-docker provides docker.
   if [[ $(pacman -Qq docker 2>/dev/null) == docker ]]; then
-    echo "Docker is installed, and karchy's Podman setup would replace its docker command."
-    echo "To use Podman instead, remove Docker first (Quick install › System)."
-    echo "Nothing was changed."
+    say podman.dockerInstalledKarchysPodman
+    say podman.usePodmanInsteadRemove
+    say podman.nothingWasChanged
     exit 1
   fi
-  echo "Adding Podman ($PACKAGE)."
+  say podman.addingPodman "$PACKAGE"
   remove_legacy
-  sudo pacman --color auto -S --needed --noconfirm "$PACKAGE" || install_failed "Podman wasn't added."
+  sudo pacman --color auto -S --needed --noconfirm "$PACKAGE" || install_failed "$(karchy-i18n podman.podmanWasntAdded)"
   # Asked for by name: a copy that came with something else is the user's now.
   [[ $(pacman -Qeq -- "$PACKAGE" 2>/dev/null) == "$PACKAGE" ]] || sudo pacman -D --asexplicit -- "$PACKAGE" >/dev/null
 
@@ -142,9 +148,9 @@ install_feature() {
   karchy-shell -q karchy.containers refresh
   karchy-notification-send -g "$ICON" "$(karchy-i18n podman.added)" "$(karchy-i18n podman.addedBody)" || true
   echo
-  echo "Done. Try: docker run --rm docker.io/library/hello-world"
+  say podman.doneTryDockerRun
   if ! pacman -Q karchy-containers-app >/dev/null 2>&1; then
-    echo "To see and manage containers in a window, add Containers from Quick install › karchy."
+    say podman.seeManageContainersWindow
   fi
 }
 
@@ -156,7 +162,8 @@ remove_user_data() {
   local containers images volumes running
   running=$(podman ps -q | wc -l)
   if ((running > 0)); then
-    echo "Stopping $running running containers." >&2
+    karchy-i18n --count "$running" podman.stopping "$running" >&2
+    echo >&2
     podman stop --all >/dev/null
   fi
   containers=$(podman ps -aq | wc -l)
@@ -167,9 +174,10 @@ remove_user_data() {
     echo deleted
     return
   fi
-  echo "You have $containers containers, $images images and $volumes volumes." >&2
+  say podman.youHave "$containers" "$images" "$volumes" >&2
   local answer=""
-  read -rp "Delete them too? [y/N] " answer </dev/tty >&2 || true
+  # y or n in every language: [y/N] stays outside the catalog string.
+  read -rp "$(karchy-i18n podman.deleteToo) [y/N] " answer </dev/tty >&2 || true
   if [[ $answer =~ ^[Yy] ]]; then
     podman system reset --force >&2
     echo deleted
@@ -188,7 +196,7 @@ removable() {
 }
 
 remove_feature() {
-  echo "Removing Podman."
+  say podman.removingPodman
   local packages subids subids_user gpu_packages
   # packages=: what an earlier version of this command installed itself.
   packages=$(state_get packages)
@@ -206,9 +214,9 @@ remove_feature() {
   # Check first that pacman can remove them all, so a refusal leaves
   # everything as it was.
   if ((${#installed[@]} > 0)) && ! pacman -Rs --print "${installed[@]}" >/dev/null 2>&1; then
-    echo "Another installed package needs part of Podman:"
+    say podman.anotherInstalledPackageNeeds
     LC_ALL=C pacman -Rs --print "${installed[@]}" 2>&1 | grep -i "required by\|breaks dependency" || true
-    echo "Remove that package first, then try again. Nothing was changed."
+    say podman.removePackageFirstThen
     exit 1
   fi
 
@@ -239,11 +247,9 @@ remove_feature() {
   karchy-notification-send -g "$ICON" "$(karchy-i18n podman.removed)" || true
   echo
   if [[ $data == kept ]]; then
-    echo "Kept: your containers, images and volumes in ~/.local/share/containers,"
-    echo "and your subordinate ID ranges, which own their files. Add Podman"
-    echo "again to use them, or delete that folder to free the space."
+    say podman.keptYourContainersImages
   fi
-  echo "Done."
+  say podman.done
 }
 
 case "${1:-}" in
