@@ -28,7 +28,6 @@ PASS: seen working. FIXED: failed, fixed on this branch and checked again in the
 | D-275 | Super+T twice on a tiling workspace puts the window back where it floated (337,223 500×350); a floating workspace made tiling and floating again puts both windows back; the same on the second display | PASS | notes |
 | D-276 | Super+Up and Super+Down move the focus on a tiling workspace; at an edge it wraps, as Left and Right do | PASS | notes |
 | D-277 | Quarters from the keyboard: half, quarter, maximized, quarter, half, bottom quarter, minimized; a quarter on to the next display and back | PASS | `quarter-next-display.png` |
-| D-277 | A half after the bar's autohide changes | FAIL: see Findings 1 | `autohide-*.png` |
 | D-278 | Super+Shift+arrow moves a tile to an empty workspace on the next display and swaps with a tile that is there, both ways | PASS | `swap-to-empty-display.png` |
 | D-279 | An unfocused window's title is greyed: brightest title pixel 130,119,99 against 218,197,159 focused | PASS | `titles.png` |
 | D-275, D-277 | A half made tiling, moved to the other display's floating workspace, Super+Right: back at its earlier place there | PASS | `half-carried-restore.png` |
@@ -88,12 +87,7 @@ PASS: seen working. FIXED: failed, fixed on this branch and checked again in the
 | D-296 | All four corners; in a bottom corner the stack rises with the older card above; top right is written nowhere | PASS | `notification-corners.png` |
 | D-297 | No keyboard backlight: no slider in the display panel | PASS | `display-panel-no-kbd.png`, `firmware-and-kbd-backlight.txt` |
 | D-297 | The slider on a backlit keyboard | NOT RUNNABLE: no `kbd_backlight` LED in the VM | |
-| D-298 | Autohide on: hidden on both displays with nothing reserved; a display's edge shows its bar alone; it hides after the pointer leaves; at the top, bottom and left | PASS | `ah-*.png`, `ah2-*.png`, `ahb-*.png`, `ahl-*.png` |
-| D-298 | A panel opened from the bar keeps it shown; Esc hides it | PASS | `ah-panel.png`, `ah-panel-closed.png` |
-| D-298 | Under a full-screen window the edge does nothing | PASS | `ah-fs-edge.png` |
-| D-298 | The menu (Super+Space) under a full-screen window | PASS as designed: the menu opens; the full-screen window covers the bar's layer, with autohide or without | `ah-fs-menu.png` |
-| D-298 | The bar's keys and commands while it is hidden | FIXED (`c94a84b0`): hidden, the bar unloaded its widgets, so "Open notification history" and every `karchy-shell karchy.<widget>` call failed with "Target not found" | `ah-history-key.png` |
-| D-298 | Changing the bar's position while it autohides | FAIL: see Findings 2 | `autohide-position-reserved.txt` |
+| D-298 | Bar autohide: shown and hidden per display, kept shown by a panel, held under a full-screen window | Checked here, then removed by the user on 2026-12-04 with the feature (D-298); the bar keeps D-252's styles. Its two failures, findings 1 and 2, went with it | `ah*.png`, `autohide-*` |
 | D-299 | Settings › Appearance › Background: Picture and Slideshow, All displays, a row per display; Change… for display 2 opens the picker over the window and sets a picture | PASS | `settings-background.png`, `bg-display-picker.png` |
 | D-299 | That picture is display 2's alone | FAIL: see Findings 3 (QEMU's two monitors are twins) | `bg-display2-own.png`, `bg-both-displays.png` |
 | D-299 | Undo back to "Same as all", with the change animated | PASS | `bg-undo-fade.png` |
@@ -128,8 +122,8 @@ PASS: seen working. FIXED: failed, fixed on this branch and checked again in the
 
 ## Findings not fixed here
 
-1. **A half and the bar's autohide (D-277, D-298).** `snap.lua` recognizes a half by its position against the monitor's reserved area, with 8 px slack, and refits only on full-screen events. A half made with the bar shown, then autohide on: Super+Up maximizes instead of making a quarter. A half made while the bar autohides (1292,42 621×747), then autohide off: the window isn't refitted, the bar covers its titlebar, and Super+Up maximizes. Something has to refit or re-recognize halves when the reserved area changes.
-2. **The bar's position under autohide (D-298).** Changing the position while the bar autohides sometimes leaves the bar's thickness reserved at the new edge until the shell restarts (top to left: 33 px; left to top: 31 px; another run: none). Windows then sit below a hidden bar. Setting the layer's exclusive zone to 0 while it reserves nothing didn't help.
+1. **Removed with bar autohide (D-298).** A half made before autohide changed the reserved area wasn't refitted, so Super+Up maximized it.
+2. **Removed with bar autohide (D-298).** Changing the position while the bar autohid sometimes left its thickness reserved at the new edge.
 3. **Two identical monitors without serials share one background (D-299).** A display's picture is kept under Hyprland's description, as Settings › Displays keys its settings (D-236). QEMU's two heads are both "Red Hat Inc. QEMU Monitor" with no serial, so display 2's picture shows on both, and both rows show it. `monitor-workspaces.lua` already tells such twins apart (" #2"); Displays and Background don't.
 4. **A video background shows nothing new (before this batch).** The "All displays" picker offers videos, and `karchy-settings-background picture all <video>` accepts one, but the shell draws stills only, and OWE, which drew videos, isn't part of karchy (`docs/components.md`). The screen keeps the last still. Choosing one also logs a binding loop on `BackgroundMedia.ready`.
 5. **Minor.** Sticking below another window leaves 4 px, not 10 (D-274). The German calendar heading reads "Dezember 3" (D-288). The mouse wheel over a Settings slider changes its value while scrolling the page. Settings › Users and Appearance don't follow changes made by command while open. `KARCHY_REGION` isn't in Hyprland's environment. The installer leaves the first account's full name empty (before this batch).
