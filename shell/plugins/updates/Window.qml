@@ -546,19 +546,19 @@ Item {
         title: Commons.I18n.t("updates.title")
         status: {
           var parts = []
-          if (root.plan && root.plan.release.installed) parts.push("karchy " + Model.shortVersion(root.plan.release.installed))
-          if (root.channel !== "") parts.push(root.channel + " channel")
-          if (root.updating) parts.push("installing…")
+          if (root.plan && root.plan.release.installed) parts.push(Commons.I18n.t("updates.header.version").arg(Model.shortVersion(root.plan.release.installed)))
+          if (root.channel !== "") parts.push(Commons.I18n.t("updates.header.channel").arg(root.channel))
+          if (root.updating) parts.push(Commons.I18n.t("updates.header.installing"))
           else if (root.checking) {
             // The list on the page is the last check's until this one ends.
             if (root.plan && root.plan.checked && !root.plan.error)
-              parts.push("checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
-            parts.push("checking…")
+              parts.push(Commons.I18n.t("updates.header.checked").arg(Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate)))
+            parts.push(Commons.I18n.t("updates.header.checking"))
           }
-          else if (root.hasError) parts.push("couldn't check")
+          else if (root.hasError) parts.push(Commons.I18n.t("updates.header.couldntCheck"))
           else {
-            if (root.total > 0 && root.plan && root.plan.size) parts.push(root.plan.size + " to download")
-            if (root.plan && root.plan.checked) parts.push("checked " + Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate))
+            if (root.total > 0 && root.plan && root.plan.size) parts.push(Commons.I18n.t("updates.header.toDownload").arg(root.plan.size))
+            if (root.plan && root.plan.checked) parts.push(Commons.I18n.t("updates.header.checked").arg(Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate)))
           }
           return Model.statusLine(parts)
         }
@@ -715,7 +715,7 @@ Item {
             subtitle: {
               if (!root.plan || !root.plan.release.available) return ""
               var pair = Model.versionPair(root.plan.release.installed, root.plan.release.available)
-              return pair.old + " to " + pair.next
+              return Commons.I18n.t("updates.versionChange").arg(pair.old).arg(pair.next)
             }
             trailing: Button {
               focusable: true
