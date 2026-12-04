@@ -416,7 +416,7 @@ ColumnLayout {
       Layout.minimumWidth: Style.spacing.rowButtonWidth
       showLabel: false
       value: root.filter
-      options: Model.FILTERS.map(function(f) { return { value: f.value, label: Commons.I18n.t("keybindings.filter." + f.value) } })
+      options: Model.FILTERS.map(function(f) { return { value: f.value, label: Model.filterTitle(f) } })
       onChanged: function(value) { root.filter = value }
     }
 
@@ -583,13 +583,7 @@ ColumnLayout {
       delegate: Section {
         id: groupSection
         required property var modelData
-        // karchy's own groups by their English names, which bindings.lua
-        // names them by; an add-on's group reads as it names itself.
-        title: Commons.I18n.t({ "Windows": "keybindings.group.windows", "Workspaces and monitors": "keybindings.group.workspaces",
-          "Shell and system": "keybindings.group.shell", "Accessibility": "keybindings.group.accessibility",
-          "Apps": "keybindings.group.apps", "Capture": "keybindings.group.capture", "Laptop lid": "keybindings.group.lid",
-          "Clipboard": "keybindings.group.clipboard", "Hardware keys": "keybindings.group.hardware",
-          "Your own": "keybindings.group.yours", "Other": "keybindings.group.other" }[modelData.name] || "", modelData.name)
+        title: Model.groupTitle(modelData.name)
         contentSpacing: 0
 
         Repeater {

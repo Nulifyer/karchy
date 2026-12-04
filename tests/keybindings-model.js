@@ -4,10 +4,7 @@
 const assert = require("assert")
 const fs = require("fs")
 const root = process.argv[2] || "."
-// The file is a QML library (.pragma), which is not JavaScript: load it without that line.
-const source = fs.readFileSync(root + "/shell/plugins/settings/KeybindingsModel.js", "utf8").replace(/^\.pragma library$/m, "")
-const M = {}
-new Function("module", source)({ set exports(value) { Object.assign(M, value) } })
+const M = require("./lib/qml-js.js").load(root + "/shell/plugins/settings/KeybindingsModel.js")
 const eq = (a, b, msg) => assert.deepStrictEqual(a, b, msg)
 
 const SHIFT = 0x02000000, CTRL = 0x04000000, ALT = 0x08000000, META = 0x10000000

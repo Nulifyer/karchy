@@ -2600,5 +2600,10 @@
   "storage.mountsMore": {
     "one": "%1, %2 and %3 more",
     "other": "%1, %2 and %3 more"
-  }
+  },
+  "keybindings.chain.wins": "wins",
+  "keybindings.chain.removedIn": "removed in %1",
+  "keybindings.chain.removed": "removed",
+  "keybindings.chain.replacedIn": "replaced in %1",
+  "keybindings.chain.replaced": "replaced"
 }

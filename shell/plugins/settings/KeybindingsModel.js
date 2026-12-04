@@ -1,4 +1,5 @@
 .pragma library
+.import "../../Commons/Words.js" as Words
 
 // Settings › Keybindings: what the page works out for itself. The list, the
 // layers and every change are karchy-settings-keybindings's; this is the
@@ -73,6 +74,11 @@ var FILTERS = [
   { value: "conflicts", label: "Conflicts" }
 ]
 
+// A filter's name in the language.
+function filterTitle(filter) {
+  return Words.t("keybindings.filter." + filter.value, filter.label)
+}
+
 // Changed: anything that isn't as karchy or an add-on ships it. Yours: set
 // by the person's own files. Add-ons: an add-on's binding, changed or not.
 function matchesFilter(row, filter) {
@@ -87,7 +93,7 @@ function matchesFilter(row, filter) {
 // now or before ("super+t" and "super t" both find Super+T), where it comes
 // from, or what it runs.
 function searchText(row) {
-  var parts = [row.action, row.source, row.what, row.group]
+  var parts = [row.action, row.source, row.what, row.group, groupTitle(row.group || "Other")]
   var keys = [row.labels].concat(row.chain.map(function(link) { return link.labels }))
   for (var i = 0; i < keys.length; i++) {
     parts.push(keys[i].join("+"))
@@ -120,6 +126,17 @@ function visibleRows(rows, text, filter, ids) {
 var GROUP_ORDER = ["Windows", "Workspaces and monitors", "Clipboard", "Shell and system", "Accessibility", "Apps", "Capture", "Hardware keys"]
 var GROUPS_LAST = ["Your own", "Other"]
 
+// A group's title in the language: karchy's own groups by the English names
+// bindings.lua gives them; an add-on's group reads as it names itself.
+var GROUP_KEYS = { "Windows": "windows", "Workspaces and monitors": "workspaces", "Shell and system": "shell",
+  "Accessibility": "accessibility", "Apps": "apps", "Capture": "capture", "Laptop lid": "lid",
+  "Clipboard": "clipboard", "Hardware keys": "hardware", "Your own": "yours", "Other": "other" }
+
+function groupTitle(name) {
+  var key = GROUP_KEYS.hasOwnProperty(name) ? GROUP_KEYS[name] : ""
+  return key !== "" ? Words.t("keybindings.group." + key, name) : String(name || "")
+}
+
 function grouped(rows) {
   var byName = {}, names = []
   for (var i = 0; i < rows.length; i++) {
@@ -144,14 +161,16 @@ function chainShown(row) {
 }
 
 function chainNote(link) {
-  if (link.state === "wins") return "wins"
-  return (link.state === "removed" ? "removed" : "replaced") + (link.by ? " in " + link.by : "")
+  if (link.state === "wins") return Words.t("keybindings.chain.wins", "wins")
+  if (link.state === "removed")
+    return link.by ? Words.fill(Words.t("keybindings.chain.removedIn", "removed in %1"), [link.by]) : Words.t("keybindings.chain.removed", "removed")
+  return link.by ? Words.fill(Words.t("keybindings.chain.replacedIn", "replaced in %1"), [link.by]) : Words.t("keybindings.chain.replaced", "replaced")
 }
 
 if (typeof module !== "undefined") {
   module.exports = {
-    captureKeys: captureKeys, isPlain: isPlain, roughLabels: roughLabels, FILTERS: FILTERS,
+    captureKeys: captureKeys, isPlain: isPlain, roughLabels: roughLabels, FILTERS: FILTERS, filterTitle: filterTitle,
     matchesFilter: matchesFilter, matchesSearch: matchesSearch, visibleRows: visibleRows,
-    grouped: grouped, chainShown: chainShown, chainNote: chainNote
+    grouped: grouped, groupTitle: groupTitle, chainShown: chainShown, chainNote: chainNote
   }
 }
