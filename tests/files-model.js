@@ -79,8 +79,8 @@ eq(M.fileFacts(older, short, now, newer), "1 kB, modified Oct 2, 2026 08:05")
 // folder, and a folder of hidden files offers to show them.
 eq(M.emptyState(2, "tax", 0, 12, false).action, "Clear filter")
 // Where subfolders can be searched, that is what it offers, in the search's words.
-eq(M.emptyState(2, "tax", 0, 12, false, "", false, true), { title: "No items match “tax”", body: "", action: "Search subfolders" })
-eq(M.emptyState(2, "", 3, 3, false), { title: "This folder has only hidden items", body: "", action: "Show hidden items" })
+eq(M.emptyState(2, "tax", 0, 12, false, "", false, true), { title: "No items match “tax”", body: "", action: "Search subfolders", actionText: "Search subfolders" })
+eq(M.emptyState(2, "", 3, 3, false), { title: "This folder has only hidden items", body: "", action: "Show hidden items", actionText: "Show hidden items" })
 eq(M.emptyState(2, "", 0, 0, false).title, "This folder is empty")
 eq(M.emptyState(2, "", 0, 0, true).title, "The Trash is empty")
 eq(M.emptyState(2, "", 0, 0, true).body, "")

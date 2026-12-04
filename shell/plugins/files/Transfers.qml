@@ -77,7 +77,7 @@ ColumnLayout {
           Text {
             Layout.fillWidth: true
             textFormat: Text.PlainText
-            text: job.failed ? job.info.title + " didn't finish" : job.info.title
+            text: job.failed ? Commons.I18n.t("files.didntFinish").arg(job.info.title) : job.info.title
             color: Commons.Color.foreground
             font.family: Style.font.family
             font.pixelSize: Style.font.body
@@ -88,7 +88,7 @@ ColumnLayout {
             visible: text !== ""
             textFormat: Text.PlainText
             text: job.failed ? job.info.message
-              : job.info.state === "asking" ? "Waiting for your answer"
+              : job.info.state === "asking" ? Commons.I18n.t("files.waitingAnswer")
               : [Model.jobDetail(job.info), job.info.totalItems > 1 ? job.info.current : ""].filter(function(t) { return t !== "" }).join(", ")
             color: job.failed ? Commons.Color.status.error : Commons.Color.textSecondary
             font.family: Style.font.family
@@ -112,7 +112,7 @@ ColumnLayout {
           }
         }
         Button {
-          text: job.failed ? "Dismiss" : "Cancel"
+          text: job.failed ? Commons.I18n.t("files.dismiss") : Commons.I18n.t("common.cancel")
           focusable: true
           onClicked: job.failed ? FileOps.dismiss(job.modelData) : FileOps.cancel(job.modelData)
         }

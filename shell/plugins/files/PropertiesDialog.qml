@@ -97,21 +97,21 @@ FilesDialog {
     rows: {
       // Until the facts come (a share can be slow), say so rather than show
       // a size of nothing.
-      if (root.reading >= 0) return [{ label: "Details", value: "Reading…" }]
+      if (root.reading >= 0) return [{ label: Commons.I18n.t("common.details"), value: Commons.I18n.t("files.reading") }]
       // Gone, or unreadable: the message says so, and nothing else is known.
       if (root.info.error) return []
       const i = root.info, t = root.totals
       const size = Model.totalsText(root.many || i.isDir, i.size, t)
       const out = []
-      if (!root.many) out.push({ label: "Type", value: Model.typeLine(i, Apps.describe(i.mime || "")) })
-      out.push({ label: "Location", value: root.many ? FileOps.parentOf(root.locations[0]) : (i.folder || i.location) })
-      if (!root.many && i.isLink) out.push({ label: "Points to", value: i.target + (i.broken ? " (missing)" : "") })
-      out.push({ label: "Size", value: size })
-      if (root.many || i.isDir) out.push({ label: "Contains", value: Model.containsText(t) })
+      if (!root.many) out.push({ label: Commons.I18n.t("files.colType"), value: Model.typeLine(i, Apps.describe(i.mime || "")) })
+      out.push({ label: Commons.I18n.t("files.location"), value: root.many ? FileOps.parentOf(root.locations[0]) : (i.folder || i.location) })
+      if (!root.many && i.isLink) out.push({ label: Commons.I18n.t("files.pointsTo"), value: i.broken ? Commons.I18n.t("files.missingTarget").arg(i.target) : i.target })
+      out.push({ label: Commons.I18n.t("files.colSize"), value: size })
+      if (root.many || i.isDir) out.push({ label: Commons.I18n.t("files.containsLabel"), value: Model.containsText(t) })
       if (!root.many) {
-        if (i.created > 0) out.push({ label: "Created", value: root.when(i.created) })
-        out.push({ label: "Modified", value: root.when(i.modified) })
-        if (i.accessed > 0) out.push({ label: "Accessed", value: root.when(i.accessed) })
+        if (i.created > 0) out.push({ label: Commons.I18n.t("files.created"), value: root.when(i.created) })
+        out.push({ label: Commons.I18n.t("files.modified"), value: root.when(i.modified) })
+        if (i.accessed > 0) out.push({ label: Commons.I18n.t("files.accessed"), value: root.when(i.accessed) })
       }
       return out
     }
@@ -127,14 +127,14 @@ FilesDialog {
     Text {
       Layout.fillWidth: true
       textFormat: Text.PlainText
-      text: "Opens with: " + (root.opener.name || "no app chosen")
+      text: root.opener.name ? Commons.I18n.t("files.opensWith").arg(root.opener.name) : Commons.I18n.t("files.opensWithNone")
       color: Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       elide: Text.ElideRight
     }
     Button {
-      text: "Change…"
+      text: Commons.I18n.t("files.change")
       focusable: true
       bordered: true
       onClicked: root.changeApp({ name: root.info.name, path: root.info.path, location: root.info.location,
@@ -151,7 +151,7 @@ FilesDialog {
     Text {
       Layout.topMargin: Style.spacing.sm
       textFormat: Text.PlainText
-      text: "Permissions"
+      text: Commons.I18n.t("files.permissions")
       color: Commons.Color.popups.text
       font.family: Style.font.family
       font.pixelSize: Style.font.body
@@ -162,16 +162,16 @@ FilesDialog {
       Layout.fillWidth: true
       textFormat: Text.PlainText
       wrapMode: Text.Wrap
-      text: "Only " + root.info.owner + " can change these."
+      text: Commons.I18n.t("files.onlyOwner").arg(root.info.owner)
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
     }
     Repeater {
       model: [
-        { label: root.info.mine ? "You" : "Owner (" + (root.info.owner || "") + ")", shift: 6 },
-        { label: "Group (" + (root.info.group || "") + ")", shift: 3 },
-        { label: "Everyone else", shift: 0 }
+        { label: root.info.mine ? Commons.I18n.t("files.you") : Commons.I18n.t("files.owner").arg(root.info.owner || ""), shift: 6 },
+        { label: Commons.I18n.t("files.group").arg(root.info.group || ""), shift: 3 },
+        { label: Commons.I18n.t("files.everyoneElse"), shift: 0 }
       ]
       delegate: RowLayout {
         required property var modelData
@@ -198,7 +198,7 @@ FilesDialog {
     CheckBox {
       visible: !root.info.isDir
       enabled: root.info.mine === true
-      text: "Allow running as a program"
+      text: Commons.I18n.t("files.allowRun")
       checked: root.info.executable === true
       onToggled: root.apply(Model.withRun(root.info.mode, !checked))
     }
@@ -215,6 +215,6 @@ FilesDialog {
   }
 
   buttons: [
-    Button { id: closeButton; text: "Close"; variant: "primary"; focusable: true; onClicked: root.hide() }
+    Button { id: closeButton; text: Commons.I18n.t("common.close"); variant: "primary"; focusable: true; onClicked: root.hide() }
   ]
 }

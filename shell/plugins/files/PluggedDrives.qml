@@ -208,9 +208,9 @@ Item {
             password: true
             foreground: root.foreground
             accent: root.accent
-            placeholderText: "Password"
+            placeholderText: Commons.I18n.t("network.passwordLabel")
             enabled: panel.visible
-            Accessible.name: "Password"
+            Accessible.name: Commons.I18n.t("network.passwordLabel")
             onAccepted: prompt.submit()
           }
 
@@ -239,7 +239,7 @@ Item {
             Layout.alignment: Qt.AlignRight
             spacing: Style.spacing.controlGap
             Button {
-              text: "Cancel"
+              text: Commons.I18n.t("common.cancel")
               width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
               fontFamily: Style.font.menuFamily
               foreground: root.foreground
@@ -249,7 +249,7 @@ Item {
               onClicked: prompt.cancel()
             }
             Button {
-              text: "Unlock"
+              text: Commons.I18n.t("files.unlock")
               width: Math.max(implicitWidth, Style.spacing.dialogButtonWidth)
               fontFamily: Style.font.menuFamily
               foreground: root.foreground

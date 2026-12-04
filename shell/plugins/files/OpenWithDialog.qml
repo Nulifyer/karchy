@@ -54,16 +54,16 @@ FilesDialog {
     root.chosen(root.picked, always)
   }
 
-  title: root.changeOnly ? "Choose the app that opens " + (root.file.typeName || "these") + " files"
-    : "Select an app to open “" + (root.file.name || "") + "”"
-  message: root.apps.length === 0 ? "No app says it opens " + (root.file.typeName || "this kind of file") + ". Choose any app." : ""
+  title: root.changeOnly ? (root.file.typeName ? Commons.I18n.t("files.chooseAppFor").arg(root.file.typeName) : Commons.I18n.t("files.chooseAppForThese"))
+    : Commons.I18n.t("files.selectApp").arg(root.file.name || "")
+  message: root.apps.length === 0 ? (root.file.typeName ? Commons.I18n.t("files.noAppFor").arg(root.file.typeName) : Commons.I18n.t("files.noAppForKind")) : ""
   onEscaped: root.opened = false
 
   TextField {
     id: moreFilter
     visible: root.more
     Layout.fillWidth: true
-    placeholderText: "Search apps"
+    placeholderText: Commons.I18n.t("files.searchApps")
     onTextChanged: root.cursor = 0
     Keys.onDownPressed: list.forceActiveFocus(Qt.TabFocusReason)
     onAccepted: root.choose(root.changeOnly)
@@ -126,7 +126,7 @@ FilesDialog {
         Text {
           visible: app.modelData.isDefault === true
           textFormat: Text.PlainText
-          text: "Current default"
+          text: Commons.I18n.t("files.currentDefault")
           color: Commons.Color.textSecondary
           font.family: Style.font.family
           font.pixelSize: Style.font.bodySmall
@@ -142,7 +142,7 @@ FilesDialog {
 
   Button {
     visible: !root.more
-    text: "More apps"
+    text: Commons.I18n.t("files.moreApps")
     iconText: Icons.glyph("ui.chevron.down")
     focusable: true
     onClicked: { root.more = true; moreFilter.forceActiveFocus(Qt.TabFocusReason) }
@@ -150,8 +150,8 @@ FilesDialog {
 
   buttons: [
     Button { visible: root.changeOnly; text: "OK"; variant: "primary"; focusable: visible; enabled: root.picked !== null; onClicked: root.choose(true) },
-    Button { visible: !root.changeOnly; text: "Just once"; variant: "primary"; focusable: visible; enabled: root.picked !== null; onClicked: root.choose(false) },
-    Button { visible: !root.changeOnly && !root.generic; text: "Always"; focusable: visible; bordered: true; enabled: root.picked !== null; onClicked: root.choose(true) },
-    Button { text: "Cancel"; focusable: true; bordered: true; onClicked: root.opened = false }
+    Button { visible: !root.changeOnly; text: Commons.I18n.t("files.justOnce"); variant: "primary"; focusable: visible; enabled: root.picked !== null; onClicked: root.choose(false) },
+    Button { visible: !root.changeOnly && !root.generic; text: Commons.I18n.t("files.always"); focusable: visible; bordered: true; enabled: root.picked !== null; onClicked: root.choose(true) },
+    Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: root.opened = false }
   ]
 }

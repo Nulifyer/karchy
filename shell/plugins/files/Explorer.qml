@@ -137,7 +137,7 @@ Item {
   // The window opens under a title Hyprland's picker rule knows (it floats
   // in front, as a dialog does); once placed it shows the app's title.
   property bool pickerPlaced: false
-  readonly property string pickerMark: root.picking ? "Files picker " + root.picker.id : ""
+  readonly property string pickerMark: root.picking ? "Files picker " + root.picker.id : "" // i18n: ignore (Hyprland's rule matches it)
 
   function startPicker(request) {
     root.picker = request
@@ -172,7 +172,7 @@ Item {
         ? chosen[0].location
         : named.length === 1 && named[0] !== FileOps.nameOf(root.location) ? Model.pickerTarget(root.location, named[0]) : root.location
       root.whenAnswered(FileOps.lookup(FileOps.normalize(target)), function(r) {
-        if (!r.isDir) { root.pickerError = "“" + typed + "” isn't a folder here. Choose a folder, or type its name."; return }
+        if (!r.isDir) { root.pickerError = Commons.I18n.t("files.notAFolder").arg(typed); return }
         if (root.picker.kind !== "savefiles") { root.pickerFinish([FileOps.normalize(target)]); return }
         const dir = FileOps.normalize(target)
         root.pickerFinish((root.picker.files || []).map(function(f) { return Model.pickerTarget(dir, f) }))
@@ -186,27 +186,27 @@ Item {
         return
       }
       const names = Model.pickerNames(typed)
-      if (names.length === 0) { root.pickerError = "Choose a file, or type its name."; return }
-      if (names.length > 1 && !root.pickerWords.multiple) { root.pickerError = "Choose one file."; return }
+      if (names.length === 0) { root.pickerError = Commons.I18n.t("files.chooseFile"); return }
+      if (names.length > 1 && !root.pickerWords.multiple) { root.pickerError = Commons.I18n.t("files.chooseOne"); return }
       const targets = names.map(function(n) { return FileOps.normalize(Model.pickerTarget(root.location, n)) })
       root.whenAnswered(FileOps.lookup(targets[0]), function(r) {
         if (r.isDir && targets.length === 1) { root.go(targets[0]); nameField.text = ""; return }
-        if (!r.exists) { root.pickerError = "“" + names[0] + "” isn't here. Check the name and try again."; return }
+        if (!r.exists) { root.pickerError = Commons.I18n.t("files.notHere").arg(names[0]); return }
         root.pickerFinish(targets)
       })
       return
     }
-    if (typed === "") { root.pickerError = "Type a name for the file."; return }
+    if (typed === "") { root.pickerError = Commons.I18n.t("files.typeName"); return }
     const target = FileOps.normalize(Model.pickerTarget(root.location, typed))
-    if (target === "") { root.pickerError = "“" + typed + "” can't be a file's name."; return }
+    if (target === "") { root.pickerError = Commons.I18n.t("files.badName").arg(typed); return }
     root.whenAnswered(FileOps.lookup(target), function(r) {
       if (r.isDir) { root.go(target); nameField.text = ""; return }
       // A GTK 3 app that asks this itself says so (confirmOverwrite false,
       // D-209), so the question isn't asked twice.
       if (!r.exists || root.picker.confirmOverwrite === false) { root.pickerFinish([target]); return }
       root.confirm({
-        message: "“" + FileOps.nameOf(target) + "” already exists. Do you want to replace it?",
-        confirmText: "Replace",
+        message: Commons.I18n.t("files.replaceAsk").arg(FileOps.nameOf(target)),
+        confirmText: Commons.I18n.t("files.replace"),
         run: function() { root.pickerFinish([target]) }
       })
     })
@@ -219,7 +219,7 @@ Item {
     for (let i = 0; i < locations.length; i++) {
       const path = FileOps.localPath(locations[i])
       if (path === "") {
-        root.pickerError = "This place can't be given to the app. Choose a folder on this computer or a connected share."
+        root.pickerError = Commons.I18n.t("files.notGivable")
         return
       }
       uris.push(FileOps.uriOf(path))
@@ -386,14 +386,14 @@ Item {
     if (t.toLowerCase() === "drives") { root.go(Model.drives); return }
     const target = FileOps.normalize(t)
     if (target === "") {
-      addressBar.error = "Files can't find “" + t + "”. Check the spelling and try again."
+      addressBar.error = Commons.I18n.t("files.cantFind").arg(t)
       return
     }
     if (Model.isRemote(target) || target === Model.trash) { root.go(target); return }
     root.whenAnswered(FileOps.lookup(target), function(r) {
       if (r.isDir) root.go(target)
       else if (r.exists) { root.reveal = FileOps.nameOf(target); root.go(FileOps.parentOf(target)) }
-      else addressBar.error = "Files can't find “" + t + "”. Check the spelling and try again."
+      else addressBar.error = Commons.I18n.t("files.cantFind").arg(t)
     })
   }
 
@@ -462,7 +462,7 @@ Item {
   function pin(location) {
     if (Model.pinIndex(root.pins, location) !== -1) return
     bookmarks.setText(Model.bookmarksText(root.pins.concat([{ uri: Model.uriFor(location), location: location, label: "" }])))
-    root.toast("Pinned " + Model.placeName(location, root.home) + " to the sidebar", false)
+    root.toast(Commons.I18n.t("files.pinned").arg(Model.placeName(location, root.home)), false)
   }
   function unpin(location) {
     bookmarks.setText(Model.bookmarksText(root.pins.filter(function(p) { return p.location !== location })))
@@ -478,25 +478,25 @@ Item {
   // ------------------------------------------------------------ the sidebar
 
   readonly property var sideRows: {
-    const rows = [{ label: "Home", icon: "files.home", location: root.home }]
-    if (root.pins.length) rows.push({ kind: "heading", label: "Pinned" })
+    const rows = [{ label: Commons.I18n.t("files.home"), icon: "files.home", location: root.home }]
+    if (root.pins.length) rows.push({ kind: "heading", label: Commons.I18n.t("files.pinnedHeading") })
     root.pins.forEach(function(p) {
       rows.push({ label: p.label || Model.placeName(p.location, root.home), icon: Model.pinGlyph(p.location), location: p.location, pin: true })
     })
     rows.push({ kind: "heading", label: "" })
-    rows.push({ label: "Drives", icon: "files.drives", location: Model.drives })
+    rows.push({ label: Commons.I18n.t("files.drives"), icon: "files.drives", location: Model.drives })
     drives.devices.forEach(function(d) {
       rows.push({ label: d.name, icon: d.kind === "usb" ? "disk.usb" : d.kind === "phone" ? "files.phone" : "disk",
         location: d.state === "open" ? d.target : "", place: d, indent: true, busy: drives.mounting === d.path })
     })
     if (drives.network.length) {
-      rows.push({ kind: "heading", label: "Network" })
+      rows.push({ kind: "heading", label: Commons.I18n.t("files.network") })
       drives.network.forEach(function(d) {
         rows.push({ label: d.name, icon: "files.network", location: d.state === "open" ? d.target : "", place: d })
       })
     }
     rows.push({ kind: "heading", label: "" })
-    rows.push({ label: "Trash", icon: "files.trash", location: Model.trash })
+    rows.push({ label: Commons.I18n.t("files.trash"), icon: "files.trash", location: Model.trash })
     return rows
   }
 
@@ -529,11 +529,11 @@ Item {
     // A program runs in its own folder, as one started from Explorer does.
     if (action === "run") { root.launch(["sh", "-c", 'cd "$1" && exec "$2"', "run", FileOps.parentOf(path), path]); return }
     if (action === "launch") { root.launch(["gio", "launch", path]); return }
-    if (action === "broken") { root.toast("“" + e.name + "” links to an item that isn't there anymore", false); return }
+    if (action === "broken") { root.toast(Commons.I18n.t("files.brokenLink").arg(e.name), false); return }
     if (action === "blocked") {
       root.confirm({
-        message: "“" + e.name + "” is a program, and it isn't allowed to run yet. If you trust it, turn on “Allow running as a program” in its Properties.",
-        confirmText: "Properties",
+        message: Commons.I18n.t("files.blockedProgram").arg(e.name),
+        confirmText: Commons.I18n.t("files.properties"),
         destructive: false,
         run: function() { propertiesDialog.show([path]) }
       })
@@ -581,8 +581,8 @@ Item {
 
   // Not in the Trash: a file cut there and pasted elsewhere would leave its
   // .trashinfo behind (Restore puts it back).
-  function cut() { if (root.selected && root.canWrite) { FileOps.setClipboard(root.selection(), true); root.toast(Model.countText(root.selected) + " ready to move", false) } }
-  function copy() { if (root.selected) { FileOps.setClipboard(root.selection(), false); root.toast(Model.countText(root.selected) + " ready to copy", false) } }
+  function cut() { if (root.selected && root.canWrite) { FileOps.setClipboard(root.selection(), true); root.toast(Commons.I18n.t("files.readyToMove").arg(Model.countText(root.selected)), false) } }
+  function copy() { if (root.selected) { FileOps.setClipboard(root.selection(), false); root.toast(Commons.I18n.t("files.readyToCopy").arg(Model.countText(root.selected)), false) } }
 
   function paste(into) {
     const target = into || root.location
@@ -611,9 +611,9 @@ Item {
     if (!list.length || !root.canRemove) return
     root.confirm({
       message: list.length === 1
-        ? "Permanently delete “" + folder.get(folder.indexOfName(folder.selectedNames()[0])).name + "”? This can't be undone."
-        : "Permanently delete these " + list.length + " items? This can't be undone.",
-      confirmText: "Delete",
+        ? Commons.I18n.t("files.deleteOneAsk").arg(folder.get(folder.indexOfName(folder.selectedNames()[0])).name)
+        : Commons.I18n.tn("files.deleteManyAsk", list.length).arg(Model.number(list.length)),
+      confirmText: Commons.I18n.t("common.delete"),
       run: function() { root.track(FileOps.deleteForever(list), "Deleted", list.length, "") }
     })
   }
@@ -625,15 +625,15 @@ Item {
 
   function emptyTrash() {
     root.confirm({
-      message: "Permanently delete everything in the Trash? This can't be undone.",
-      confirmText: "Empty Trash",
+      message: Commons.I18n.t("files.emptyTrashAsk"),
+      confirmText: Commons.I18n.t("files.emptyTrash"),
       run: function() { root.track(FileOps.emptyTrash(), "Emptied the Trash", 0, "") }
     })
   }
 
   function newFolder() {
     if (!root.canWrite) return
-    root.made(FileOps.makeFolder(root.location, "New folder"), root.location)
+    root.made(FileOps.makeFolder(root.location, Commons.I18n.t("files.newFolderName")), root.location)
   }
 
   // A new folder or file, once made: selected, with its name to type.
@@ -649,7 +649,7 @@ Item {
 
   function newFile(template) {
     if (!root.canWrite) return
-    root.made(FileOps.makeFile(root.location, template ? template.name : "New file", template ? template.path : ""), root.location)
+    root.made(FileOps.makeFile(root.location, template ? template.name : Commons.I18n.t("files.newFileName"), template ? template.path : ""), root.location)
   }
 
   function rename() {
@@ -679,7 +679,7 @@ Item {
   function copyPath() {
     const list = root.selected ? root.selection() : [root.location]
     FileOps.copyText(list.join("\n"))
-    root.toast(list.length === 1 ? "Path copied" : list.length + " paths copied", false)
+    root.toast(list.length === 1 ? Commons.I18n.t("files.pathCopied") : Commons.I18n.tn("files.pathsCopied", list.length).arg(Model.number(list.length)), false)
   }
 
   // A drop: onto the Trash it trashes; on the same drive it moves, onto
@@ -730,12 +730,26 @@ Item {
       const counted = ["Moved", "Copied", "Moved to the Trash"].indexOf(info.verb) !== -1
       const count = counted ? result.handled : info.count
       if (counted && count === 0) return
-      const what = count > 0 ? Model.countText(count) : ""
-      const where = info.target ? " to " + Model.placeName(info.target, root.home) : ""
-      root.toast(info.verb === "Moved to the Trash" ? "Moved " + what + " to the Trash"
-        : count > 0 ? info.verb + " " + what + where : info.verb,
-        counted && result.undoable)
+      root.toast(root.doneText(info.verb, count, info.target), counted && result.undoable)
     }
+  }
+
+  // What a finished job says: "Moved 3 items to Documents", "Deleted".
+  function doneText(verb, count, target) {
+    const what = count > 0 ? Model.countText(count) : ""
+    const where = target ? Model.placeName(target, root.home) : ""
+    if (verb === "Moved to the Trash") return Commons.I18n.t("files.doneTrashed").arg(what)
+    if (count > 0 && where !== "" && verb === "Moved") return Commons.I18n.t("files.doneMovedTo").arg(what).arg(where)
+    if (count > 0 && where !== "" && verb === "Copied") return Commons.I18n.t("files.doneCopiedTo").arg(what).arg(where)
+    const done = { "Moved": [Commons.I18n.t("files.doneMoved"), Commons.I18n.t("files.verbMoved")],
+      "Copied": [Commons.I18n.t("files.doneCopied"), Commons.I18n.t("files.verbCopied")],
+      "Deleted": [Commons.I18n.t("files.doneDeleted"), Commons.I18n.t("files.verbDeleted")],
+      "Restored": [Commons.I18n.t("files.doneRestored"), Commons.I18n.t("files.verbRestored")],
+      "Emptied the Trash": [Commons.I18n.t("files.verbEmptied"), Commons.I18n.t("files.verbEmptied")],
+      "Extracted": [Commons.I18n.t("files.verbExtracted"), Commons.I18n.t("files.verbExtracted")],
+      "Compressed": [Commons.I18n.t("files.verbCompressed"), Commons.I18n.t("files.verbCompressed")] }[verb]
+    if (!done) return verb
+    return count > 0 ? done[0].arg(what) : done[1]
   }
 
   function toast(text, undo) {
@@ -785,7 +799,7 @@ Item {
       const was = root.onDrive
       if (Model.driveGone(was, root.location, drives.devices)) {
         root.onDrive = null
-        root.toast("“" + was.name + "” isn't connected anymore", false)
+        root.toast(Commons.I18n.t("files.notConnected").arg(was.name), false)
         root.go(Model.drives)
         return
       }
@@ -815,8 +829,8 @@ Item {
       passwordDialog.answered = false
       passwordDialog.retry = false
       if (ok) folder.reload()
-      else root.connectError = error === "canceled" ? "You canceled connecting to " + Model.serverOf(location) + "."
-        : denied ? "The server didn't accept the user name and password." : error
+      else root.connectError = error === "canceled" ? Commons.I18n.t("files.connectCanceled").arg(Model.serverOf(location))
+        : denied ? Commons.I18n.t("files.connectDenied") : error
     }
     function onAsked(question) {
       if (root.connecting || (root.isActive && !root.host.anyConnecting())) passwordDialog.ask(question)
@@ -837,10 +851,10 @@ Item {
     if (root.picking || root.atTrash || !folder.isLocal || !e || paths.some(function(p) { return !p })) return []
     const rows = []
     if (e.kind === "archive" && !many) {
-      rows.push({ label: "Extract All…", icon: "files.archive", run: function() { extractDialog.show(e.path) } })
-      rows.push({ label: "Extract here", icon: "files.archive", enabled: root.canWrite, run: function() { root.extractHere(e.path) } })
+      rows.push({ label: Commons.I18n.t("files.extractAll"), icon: "files.archive", run: function() { extractDialog.show(e.path) } })
+      rows.push({ label: Commons.I18n.t("files.extractHere"), icon: "files.archive", enabled: root.canWrite, run: function() { root.extractHere(e.path) } })
     }
-    rows.push({ label: "Compress to ZIP file", icon: "files.archive", enabled: root.canWrite, run: function() { root.compress(paths, e) } })
+    rows.push({ label: Commons.I18n.t("files.compressZip"), icon: "files.archive", enabled: root.canWrite, run: function() { root.compress(paths, e) } })
     return rows
   }
 
@@ -849,7 +863,7 @@ Item {
     root.track(FileOps.extract(path, "", true), "Extracted", 0, "", function(touched) {
       // The folder it made, or the one item it held, is selected.
       if (root.location === where && touched[0] && touched[0] !== where) { root.reveal = FileOps.nameOf(touched[0]); folder.reload() }
-      root.toast("Extracted “" + FileOps.nameOf(path) + "”", FileOps.canUndo)
+      root.toast(Commons.I18n.t("files.extracted").arg(FileOps.nameOf(path)), FileOps.canUndo)
     })
   }
 
@@ -857,7 +871,7 @@ Item {
     root.track(FileOps.extract(path, destination, false), "Extracted", 0, "", function(touched) {
       // As Explorer does: the files in a window of their own.
       if (showAfter && touched[0]) root.host.newWindow({ location: touched[0] })
-      else root.toast("Extracted “" + FileOps.nameOf(path) + "” to " + Model.placeName(touched[0] || destination, root.home), FileOps.canUndo)
+      else root.toast(Commons.I18n.t("files.extractedTo").arg(FileOps.nameOf(path)).arg(Model.placeName(touched[0] || destination, root.home)), FileOps.canUndo)
     })
   }
 
@@ -882,11 +896,11 @@ Item {
     let list
     if (root.atTrash) {
       list = e ? [
-        { label: "Restore", icon: "files.restore", run: root.restoreSelection },
+        { label: Commons.I18n.t("files.restore"), icon: "files.restore", run: root.restoreSelection },
         { separator: true },
-        { label: "Delete permanently", icon: "ui.delete", destructive: true, keys: "Shift+Del", run: root.askDelete }
+        { label: Commons.I18n.t("files.deletePermanently"), icon: "ui.delete", destructive: true, keys: "Shift+Del", run: root.askDelete }
       ] : [
-        { label: "Empty Trash", icon: "ui.delete", destructive: true, enabled: folder.count > 0, run: root.emptyTrash }
+        { label: Commons.I18n.t("files.emptyTrash"), icon: "ui.delete", destructive: true, enabled: folder.count > 0, run: root.emptyTrash }
       ]
     } else if (e) {
       const paths = folder.selectedEntries().map(function(x) { return x.path })
@@ -894,81 +908,81 @@ Item {
         return { label: a.label, icon: a.icon, run: function() { root.launch(a.argv) } }
       })
       list = [
-        { label: "Open", icon: "files.open", keys: "Enter", enabled: !many, run: function() { root.openRow(row) } },
+        { label: Commons.I18n.t("common.open"), icon: "files.open", keys: "Enter", enabled: !many, run: function() { root.openRow(row) } },
         root.picking ? null
-          : e.isDir ? { label: "Open in new window", icon: "files.window.new", enabled: !many, run: function() { root.host.newWindow({ location: e.location }) } }
-          : { label: "Open with…", icon: "files.openwith", enabled: !many, run: function() { root.openWith(e) } },
-        e.isDir && !root.picking ? { label: "Open in Terminal", icon: "files.terminal", enabled: !many && e.path !== "", run: function() { root.openTerminal(e.location) } } : null,
+          : e.isDir ? { label: Commons.I18n.t("files.openNewWindow"), icon: "files.window.new", enabled: !many, run: function() { root.host.newWindow({ location: e.location }) } }
+          : { label: Commons.I18n.t("files.openWith"), icon: "files.openwith", enabled: !many, run: function() { root.openWith(e) } },
+        e.isDir && !root.picking ? { label: Commons.I18n.t("files.openTerminal"), icon: "files.terminal", enabled: !many && e.path !== "", run: function() { root.openTerminal(e.location) } } : null,
         // A search result: the folder it is in, with it selected.
-        folder.search !== "" && !many ? { label: e.isDir ? "Open folder location" : "Open file location", icon: "files.folder", run: function() { root.openLocation(e) } } : null,
+        folder.search !== "" && !many ? { label: e.isDir ? Commons.I18n.t("files.openFolderLocation") : Commons.I18n.t("files.openFileLocation"), icon: "files.folder", run: function() { root.openLocation(e) } } : null,
       ].concat(apps).concat(root.archiveRows(e, paths, many)).concat([
         { separator: true },
-        { label: "Cut", icon: "files.cut", keys: "Ctrl+X", enabled: root.canWrite, run: root.cut },
-        { label: "Copy", icon: "files.copy", keys: "Ctrl+C", run: root.copy },
-        e.isDir && !many ? { label: "Paste into folder", icon: "files.paste", enabled: FileOps.clipboardHasFiles, run: function() { root.paste(e.location) } } : null,
+        { label: Commons.I18n.t("files.cut"), icon: "files.cut", keys: "Ctrl+X", enabled: root.canWrite, run: root.cut },
+        { label: Commons.I18n.t("files.copy"), icon: "files.copy", keys: "Ctrl+C", run: root.copy },
+        e.isDir && !many ? { label: Commons.I18n.t("files.pasteInto"), icon: "files.paste", enabled: FileOps.clipboardHasFiles, run: function() { root.paste(e.location) } } : null,
         { separator: true },
-        { label: "Rename", icon: "files.rename", keys: "F2", enabled: !many && root.canWrite, run: root.rename },
-        { label: "Move to Trash", icon: "files.trash", keys: "Del", enabled: folder.isLocal && root.canRemove, run: root.trashSelection },
-        { label: "Delete permanently", icon: "ui.delete", destructive: true, keys: "Shift+Del", enabled: root.canRemove, run: root.askDelete },
+        { label: Commons.I18n.t("files.rename"), icon: "files.rename", keys: "F2", enabled: !many && root.canWrite, run: root.rename },
+        { label: Commons.I18n.t("files.moveToTrash"), icon: "files.trash", keys: "Del", enabled: folder.isLocal && root.canRemove, run: root.trashSelection },
+        { label: Commons.I18n.t("files.deletePermanently"), icon: "ui.delete", destructive: true, keys: "Shift+Del", enabled: root.canRemove, run: root.askDelete },
         { separator: true },
         e.isDir && !many ? (Model.pinIndex(root.pins, e.location) === -1
-          ? { label: "Pin to sidebar", icon: "files.pin", run: function() { root.pin(e.location) } }
-          : { label: "Unpin from sidebar", icon: "files.pin.off", run: function() { root.unpin(e.location) } }) : null,
-        { label: many ? "Copy paths" : "Copy path", icon: "files.copy.path", run: root.copyPath },
+          ? { label: Commons.I18n.t("files.pin"), icon: "files.pin", run: function() { root.pin(e.location) } }
+          : { label: Commons.I18n.t("files.unpin"), icon: "files.pin.off", run: function() { root.unpin(e.location) } }) : null,
+        { label: many ? Commons.I18n.t("files.copyPaths") : Commons.I18n.t("files.copyPath"), icon: "files.copy.path", run: root.copyPath },
         { separator: true },
-        { label: "Properties", icon: "files.properties", keys: "Alt+Enter", run: root.properties }
+        { label: Commons.I18n.t("files.properties"), icon: "files.properties", keys: "Alt+Enter", run: root.properties }
       ])
     } else {
       list = [
-        { label: "New", icon: "files.file.new", enabled: root.canWrite, more: root.newItems },
-        { label: "Sort by", icon: "files.sort", more: root.sortItems },
-        { label: "View", icon: root.layout === "icons" ? "files.view.grid" : "files.view.list", more: root.viewItems },
+        { label: Commons.I18n.t("files.new"), icon: "files.file.new", enabled: root.canWrite, more: root.newItems },
+        { label: Commons.I18n.t("files.sortBy"), icon: "files.sort", more: root.sortItems },
+        { label: Commons.I18n.t("files.view"), icon: root.layout === "icons" ? "files.view.grid" : "files.view.list", more: root.viewItems },
         { separator: true },
-        { label: "Paste", icon: "files.paste", keys: "Ctrl+V", enabled: FileOps.clipboardHasFiles && root.canWrite, run: function() { root.paste() } },
-        root.picking ? null : { label: "Open in Terminal", icon: "files.terminal", enabled: folder.isLocal, run: function() { root.openTerminal(root.location) } },
+        { label: Commons.I18n.t("files.paste"), icon: "files.paste", keys: "Ctrl+V", enabled: FileOps.clipboardHasFiles && root.canWrite, run: function() { root.paste() } },
+        root.picking ? null : { label: Commons.I18n.t("files.openTerminal"), icon: "files.terminal", enabled: folder.isLocal, run: function() { root.openTerminal(root.location) } },
         { separator: true },
-        root.pinned ? { label: "Unpin from sidebar", icon: "files.pin.off", run: function() { root.unpin(root.location) } }
-          : { label: "Pin to sidebar", icon: "files.pin", run: function() { root.pin(root.location) } },
-        { label: "Copy path", icon: "files.copy.path", run: root.copyPath },
+        root.pinned ? { label: Commons.I18n.t("files.unpin"), icon: "files.pin.off", run: function() { root.unpin(root.location) } }
+          : { label: Commons.I18n.t("files.pin"), icon: "files.pin", run: function() { root.pin(root.location) } },
+        { label: Commons.I18n.t("files.copyPath"), icon: "files.copy.path", run: root.copyPath },
         { separator: true },
-        { label: "Properties", icon: "files.properties", keys: "Alt+Enter", enabled: !Model.isServer(root.location), run: root.properties }
+        { label: Commons.I18n.t("files.properties"), icon: "files.properties", keys: "Alt+Enter", enabled: !Model.isServer(root.location), run: root.properties }
       ]
     }
     menu.openAt(item, x, y, list)
   }
 
   function newItems() {
-    const list = [{ label: "Folder", icon: "files.folder.new", keys: "Ctrl+Shift+N", enabled: root.canWrite, run: root.newFolder }]
+    const list = [{ label: Commons.I18n.t("files.folder"), icon: "files.folder.new", keys: "Ctrl+Shift+N", enabled: root.canWrite, run: root.newFolder }]
     FileOps.templates().forEach(function(t) {
       list.push({ label: t.label, icon: "files.file.new", enabled: root.canWrite, run: function() { root.newFile(t) } })
     })
-    list.push({ label: "Empty file", icon: "files.file.new", enabled: root.canWrite, run: function() { root.newFile(null) } })
+    list.push({ label: Commons.I18n.t("files.emptyFile"), icon: "files.file.new", enabled: root.canWrite, run: function() { root.newFile(null) } })
     return list
   }
 
   function sideMenu(row, item, x, y) {
     if (!row) return
     let list = []
-    if (row.location) list.push({ label: "Open", icon: "files.open", run: function() { root.go(row.location) } })
+    if (row.location) list.push({ label: Commons.I18n.t("common.open"), icon: "files.open", run: function() { root.go(row.location) } })
     if (row.pin) list = list.concat([
-      { label: "Move up", icon: "ui.arrow.up", enabled: Model.pinIndex(root.pins, row.location) > 0, run: function() { root.movePin(row.location, -1) } },
-      { label: "Move down", icon: "ui.arrow.down", enabled: Model.pinIndex(root.pins, row.location) < root.pins.length - 1, run: function() { root.movePin(row.location, 1) } },
+      { label: Commons.I18n.t("input.moveUp"), icon: "ui.arrow.up", enabled: Model.pinIndex(root.pins, row.location) > 0, run: function() { root.movePin(row.location, -1) } },
+      { label: Commons.I18n.t("input.moveDown"), icon: "ui.arrow.down", enabled: Model.pinIndex(root.pins, row.location) < root.pins.length - 1, run: function() { root.movePin(row.location, 1) } },
       { separator: true },
-      { label: "Unpin from sidebar", icon: "files.pin.off", run: function() { root.unpin(row.location) } }
+      { label: Commons.I18n.t("files.unpin"), icon: "files.pin.off", run: function() { root.unpin(row.location) } }
     ])
     if (row.place) list = list.concat(root.placeItems(row.place))
-    if (row.location === Model.trash) list.push({ label: "Empty Trash", icon: "ui.delete", destructive: true, run: root.emptyTrash })
+    if (row.location === Model.trash) list.push({ label: Commons.I18n.t("files.emptyTrash"), icon: "ui.delete", destructive: true, run: root.emptyTrash })
     if (list.length) menu.openAt(item, x, y, list)
   }
 
   function placeItems(place) {
     const list = []
-    if (place.state !== "open") list.push({ label: place.state === "unlock" ? "Unlock…" : "Mount", icon: "files.open", run: function() { drives.open(place) } })
+    if (place.state !== "open") list.push({ label: place.state === "unlock" ? Commons.I18n.t("storage.unlockMore") : Commons.I18n.t("storage.mount"), icon: "files.open", run: function() { drives.open(place) } })
     if (place.state === "open" && (place.kind === "usb" || place.kind === "phone" || (place.gio && place.canEject)))
-      list.push({ label: "Eject", icon: "files.eject", run: function() { drives.eject(place) } })
+      list.push({ label: Commons.I18n.t("storage.eject"), icon: "files.eject", run: function() { drives.eject(place) } })
     else if (place.gio && place.state === "open")
-      list.push({ label: "Disconnect", icon: "files.eject", run: function() { drives.eject(place) } })
-    if (place.state === "open" && place.target) list.push({ label: "Copy path", icon: "files.copy.path", run: function() { FileOps.copyText(place.target); root.toast("Path copied", false) } })
+      list.push({ label: Commons.I18n.t("files.disconnect"), icon: "files.eject", run: function() { drives.eject(place) } })
+    if (place.state === "open" && place.target) list.push({ label: Commons.I18n.t("files.copyPath"), icon: "files.copy.path", run: function() { FileOps.copyText(place.target); root.toast(Commons.I18n.t("files.pathCopied"), false) } })
     return list
   }
 
@@ -979,23 +993,23 @@ Item {
 
   function sortItems() {
     const keys = root.atTrash
-      ? [["name", "Name"], ["origin", "Original location"], ["deleted", "Date deleted"], ["size", "Size"]]
-      : [["name", "Name"], ["modified", "Date modified"], ["type", "Type"], ["size", "Size"]]
+      ? [["name", Commons.I18n.t("files.colName")], ["origin", Commons.I18n.t("files.colOrigin")], ["deleted", Commons.I18n.t("files.colDeleted")], ["size", Commons.I18n.t("files.colSize")]]
+      : [["name", Commons.I18n.t("files.colName")], ["modified", Commons.I18n.t("files.colModified")], ["type", Commons.I18n.t("files.colType")], ["size", Commons.I18n.t("files.colSize")]]
     return keys.map(function(k) {
       return { label: k[1], checked: folder.sortKey === k[0], run: function() { folder.sortKey = k[0]; root.saveView() } }
     }).concat([
       { separator: true },
-      { label: "Ascending", checked: !folder.sortDescending, run: function() { folder.sortDescending = false; root.saveView() } },
-      { label: "Descending", checked: folder.sortDescending, run: function() { folder.sortDescending = true; root.saveView() } }
+      { label: Commons.I18n.t("files.ascending"), checked: !folder.sortDescending, run: function() { folder.sortDescending = false; root.saveView() } },
+      { label: Commons.I18n.t("files.descending"), checked: folder.sortDescending, run: function() { folder.sortDescending = true; root.saveView() } }
     ])
   }
 
   function viewItems() {
     return [
-      { label: "Details", icon: "files.view.list", checked: root.layout === "details", keys: "Ctrl+1", run: function() { root.setLayout("details") } },
-      { label: "Icons", icon: "files.view.grid", checked: root.layout === "icons", keys: "Ctrl+2", run: function() { root.setLayout("icons") } },
+      { label: Commons.I18n.t("common.details"), icon: "files.view.list", checked: root.layout === "details", keys: "Ctrl+1", run: function() { root.setLayout("details") } },
+      { label: Commons.I18n.t("files.icons"), icon: "files.view.grid", checked: root.layout === "icons", keys: "Ctrl+2", run: function() { root.setLayout("icons") } },
       { separator: true },
-      { label: "Hidden items", checked: folder.showHidden, keys: "Ctrl+H", run: root.toggleHidden }
+      { label: Commons.I18n.t("files.hiddenItems"), checked: folder.showHidden, keys: "Ctrl+H", run: root.toggleHidden }
     ]
   }
 
@@ -1109,7 +1123,7 @@ Item {
         id: switcher
         visible: root.narrow
         Layout.fillWidth: true
-        title: "Files"
+        title: Commons.I18n.t("files.title")
         value: root.location
         options: root.sideRows.filter(function(r) { return r.kind !== "heading" && r.location }).map(function(r) {
           return { value: r.location, label: r.label, icon: Icons.glyph(r.icon) }
@@ -1131,19 +1145,19 @@ Item {
           spacing: Style.spacing.xs
           Button {
             iconText: Icons.glyph("ui.arrow.left")
-            tooltipText: "Back (Alt+Left)"
+            tooltipText: Commons.I18n.t("files.back")
             enabled: root.backStack.length > 0
             onClicked: root.back()
           }
           Button {
             iconText: Icons.glyph("ui.arrow.right")
-            tooltipText: "Forward (Alt+Right)"
+            tooltipText: Commons.I18n.t("files.forward")
             enabled: root.forwardStack.length > 0
             onClicked: root.forward()
           }
           Button {
             iconText: Icons.glyph("files.up")
-            tooltipText: "Up (Alt+Up)"
+            tooltipText: Commons.I18n.t("files.up")
             enabled: !root.atDrives && !root.atTrash
             onClicked: root.up()
           }
@@ -1152,7 +1166,7 @@ Item {
             Layout.fillWidth: true
             Layout.leftMargin: Style.spacing.sm
             crumbs: Model.crumbs(root.location, root.home, root.volume)
-            address: root.atDrives ? "Drives" : root.location
+            address: root.atDrives ? Commons.I18n.t("files.drives") : root.location
             onNavigate: function(location) { root.go(location) }
             onSubmitted: function(text) { root.submitAddress(text) }
           }
@@ -1161,7 +1175,7 @@ Item {
             visible: !root.atDrives
             Layout.preferredWidth: root.narrow ? Style.size(120) : Style.size(220)
             Layout.leftMargin: Style.spacing.sm
-            placeholderText: root.atTrash ? "Filter  (Ctrl+F)" : "Search  (Ctrl+F)"
+            placeholderText: root.atTrash ? Commons.I18n.t("files.filterPlaceholder") : Commons.I18n.t("files.searchPlaceholder")
             // Typing filters the folder at once; Enter searches its
             // subfolders too, as Explorer's search box does.
             onTextChanged: {
@@ -1196,29 +1210,29 @@ Item {
           Button {
             id: newButton
             visible: !root.atTrash
-            text: root.tight ? "" : "New"
-            tooltipText: root.tight ? "New" : ""
+            text: root.tight ? "" : Commons.I18n.t("files.new")
+            tooltipText: root.tight ? Commons.I18n.t("files.new") : ""
             iconText: Icons.glyph("files.new")
             enabled: root.canWrite
             onClicked: menu.openAt(newButton, 0, newButton.height, root.newItems())
           }
           Rectangle { visible: !root.atTrash; implicitWidth: Style.spacing.hairline; implicitHeight: Style.size(18); color: Util.alpha(Commons.Color.foreground, Style.opacity.line); Layout.leftMargin: Style.spacing.sm; Layout.rightMargin: Style.spacing.sm }
-          Button { visible: !root.atTrash; iconText: Icons.glyph("files.cut"); tooltipText: "Cut (Ctrl+X)"; enabled: root.selected > 0 && root.canWrite; onClicked: root.cut() }
-          Button { visible: !root.atTrash; iconText: Icons.glyph("files.copy"); tooltipText: "Copy (Ctrl+C)"; enabled: root.selected > 0; onClicked: root.copy() }
-          Button { visible: !root.atTrash; iconText: Icons.glyph("files.paste"); tooltipText: "Paste (Ctrl+V)"; enabled: FileOps.clipboardHasFiles && root.canWrite; onClicked: root.paste() }
-          Button { visible: !root.atTrash; iconText: Icons.glyph("files.rename"); tooltipText: "Rename (F2)"; enabled: root.selected === 1 && root.canWrite; onClicked: root.rename() }
+          Button { visible: !root.atTrash; iconText: Icons.glyph("files.cut"); tooltipText: Commons.I18n.t("files.cutTip"); enabled: root.selected > 0 && root.canWrite; onClicked: root.cut() }
+          Button { visible: !root.atTrash; iconText: Icons.glyph("files.copy"); tooltipText: Commons.I18n.t("files.copyTip"); enabled: root.selected > 0; onClicked: root.copy() }
+          Button { visible: !root.atTrash; iconText: Icons.glyph("files.paste"); tooltipText: Commons.I18n.t("files.pasteTip"); enabled: FileOps.clipboardHasFiles && root.canWrite; onClicked: root.paste() }
+          Button { visible: !root.atTrash; iconText: Icons.glyph("files.rename"); tooltipText: Commons.I18n.t("files.renameTip"); enabled: root.selected === 1 && root.canWrite; onClicked: root.rename() }
           Button {
             visible: !root.atTrash
             iconText: Icons.glyph("files.trash")
-            tooltipText: folder.isLocal ? "Move to Trash (Delete)" : "Delete (Delete)"
+            tooltipText: folder.isLocal ? Commons.I18n.t("files.trashTip") : Commons.I18n.t("files.deleteTip")
             enabled: root.selected > 0 && root.canRemove
             onClicked: root.trashSelection()
           }
-          Button { visible: root.atTrash; text: root.tight ? "" : "Restore"; tooltipText: root.tight ? "Restore" : ""; iconText: Icons.glyph("files.restore"); enabled: root.selected > 0; onClicked: root.restoreSelection() }
-          Button { visible: root.atTrash; text: root.tight ? "" : "Delete"; tooltipText: root.tight ? "Delete (Delete)" : ""; iconText: Icons.glyph("ui.delete"); enabled: root.selected > 0; onClicked: root.askDelete() }
+          Button { visible: root.atTrash; text: root.tight ? "" : Commons.I18n.t("files.restore"); tooltipText: root.tight ? Commons.I18n.t("files.restore") : ""; iconText: Icons.glyph("files.restore"); enabled: root.selected > 0; onClicked: root.restoreSelection() }
+          Button { visible: root.atTrash; text: root.tight ? "" : Commons.I18n.t("common.delete"); tooltipText: root.tight ? Commons.I18n.t("files.deleteTip") : ""; iconText: Icons.glyph("ui.delete"); enabled: root.selected > 0; onClicked: root.askDelete() }
           Button {
             visible: root.atTrash
-            text: "Empty Trash"
+            text: Commons.I18n.t("files.emptyTrash")
             iconText: Icons.glyph("ui.delete")
             variant: "destructive"
             enabled: folder.count > 0
@@ -1228,15 +1242,15 @@ Item {
           Button {
             id: sortButton
             // A narrow window keeps the icons, named on hover.
-            text: root.narrow ? "" : "Sort"
-            tooltipText: root.narrow ? "Sort" : ""
+            text: root.narrow ? "" : Commons.I18n.t("files.sort")
+            tooltipText: root.narrow ? Commons.I18n.t("files.sort") : ""
             iconText: Icons.glyph("files.sort")
             onClicked: menu.openAt(sortButton, 0, sortButton.height, root.sortItems())
           }
           Button {
             id: viewButton
-            text: root.narrow ? "" : "View"
-            tooltipText: root.narrow ? "View" : ""
+            text: root.narrow ? "" : Commons.I18n.t("files.view")
+            tooltipText: root.narrow ? Commons.I18n.t("files.view") : ""
             iconText: Icons.glyph(root.layout === "icons" ? "files.view.grid" : "files.view.list")
             onClicked: menu.openAt(viewButton, 0, viewButton.height, root.viewItems())
           }
@@ -1299,18 +1313,18 @@ Item {
                 || (folder.searching && folder.count === 0)
               iconName: folder.status === FolderModel.Failed || folder.status === FolderModel.NotFound || root.connectError !== "" ? "ui.close.circle"
                 : root.atTrash ? "files.trash" : "files.folder"
-              title: root.connecting ? "Connecting to " + Model.serverOf(folder.location) + "…"
-                : root.connectError !== "" ? Model.serverOf(folder.location) + " can't be opened"
-                : folder.status === FolderModel.Loading ? (folder.search !== "" ? "Searching…" : slowLoad.slow ? "Opening " + Model.placeName(folder.location, root.home) + "…" : "")
-                : folder.status === FolderModel.NotFound ? "This folder isn't there anymore"
-                : folder.status === FolderModel.Failed ? Model.placeName(folder.location, root.home) + " can't be opened"
+              title: root.connecting ? Commons.I18n.t("files.connecting").arg(Model.serverOf(folder.location))
+                : root.connectError !== "" ? Commons.I18n.t("files.cantOpen").arg(Model.serverOf(folder.location))
+                : folder.status === FolderModel.Loading ? (folder.search !== "" ? Commons.I18n.t("files.searching") : slowLoad.slow ? Commons.I18n.t("files.opening").arg(Model.placeName(folder.location, root.home)) : "")
+                : folder.status === FolderModel.NotFound ? Commons.I18n.t("files.folderGone")
+                : folder.status === FolderModel.Failed ? Commons.I18n.t("files.cantOpen").arg(Model.placeName(folder.location, root.home))
                 : empty.title
               body: root.connectError !== "" ? root.connectError
                 : folder.status === FolderModel.Failed || folder.status === FolderModel.NotFound ? folder.errorText
                 : folder.status === FolderModel.Ready ? empty.body : ""
-              actionText: root.connectError !== "" || folder.status === FolderModel.Failed ? "Try again"
-                : folder.status === FolderModel.NotFound ? "Go up"
-                : folder.status === FolderModel.Ready ? empty.action : ""
+              actionText: root.connectError !== "" || folder.status === FolderModel.Failed ? Commons.I18n.t("printers.tryAgain")
+                : folder.status === FolderModel.NotFound ? Commons.I18n.t("files.goUp")
+                : folder.status === FolderModel.Ready ? (empty.actionText || "") : ""
               onAction: {
                 if (root.connectError !== "") { root.connectError = ""; root.connecting = true; Mounts.connectTo(folder.location) }
                 else if (folder.status === FolderModel.Failed) folder.reload()
@@ -1441,7 +1455,7 @@ Item {
               onClicked: root.pickerAccept()
             }
             Button {
-              text: "Cancel"
+              text: Commons.I18n.t("common.cancel")
               focusable: true
               bordered: true
               onClicked: root.close()
@@ -1465,8 +1479,8 @@ Item {
             text: folder.search !== "" ? Model.searchText(folder.count, folder.searching, folder.searchLimited)
               : folder.status !== FolderModel.Ready ? ""
               // Of the items the folder shows: hidden ones count only when shown.
-              : root.filter !== "" ? Model.number(folder.count) + " of " + Model.countText(folder.totalCount - (folder.showHidden ? 0 : folder.hiddenCount))
-                + (folder.count > 0 ? " · Enter searches subfolders" : "")
+              : root.filter !== "" ? (folder.count > 0 ? Commons.I18n.t("files.filteredEnter") : Commons.I18n.t("files.filtered"))
+                  .arg(Model.number(folder.count)).arg(Model.countText(folder.totalCount - (folder.showHidden ? 0 : folder.hiddenCount)))
               : Model.countText(folder.count)
             color: Commons.Color.textSecondary
             font.family: Style.font.family
@@ -1487,7 +1501,7 @@ Item {
           Text {
             visible: !root.atTrash && folder.status === FolderModel.Ready && !folder.writable
             textFormat: Text.PlainText
-            text: "Read-only"
+            text: Commons.I18n.t("files.readOnly")
             color: Commons.Color.textSecondary
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
@@ -1495,7 +1509,7 @@ Item {
           Text {
             visible: root.space.free !== undefined
             textFormat: Text.PlainText
-            text: root.space.free !== undefined ? Model.sizeText(false, root.space.free) + " free" : ""
+            text: root.space.free !== undefined ? Commons.I18n.t("files.free").arg(Model.sizeText(false, root.space.free)) : ""
             color: Commons.Color.textSecondary
             font.family: Style.font.family
             font.pixelSize: Style.font.bodySmall
@@ -1536,7 +1550,7 @@ Item {
         }
         Button {
           visible: root.toastUndo
-          text: "Undo"
+          text: Commons.I18n.t("files.undo")
           onClicked: { FileOps.undo(); root.toastText = "" }
         }
       }
@@ -1568,27 +1582,27 @@ Item {
       readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" && j.question.kind !== "password" })[0] || null
       readonly property var q: job ? job.question : ({})
       opened: job !== null && root.opened && root.asksFor(job.id)
-      title: "Replace or skip files"
-      message: q.name ? "“" + q.folder + "” already has " + (q.existing && q.existing.isDir ? "a folder" : "a file") + " named “" + q.name + "”." : ""
+      title: Commons.I18n.t("files.replaceOrSkip")
+      message: q.name ? (q.existing && q.existing.isDir ? Commons.I18n.t("files.hasFolderNamed") : Commons.I18n.t("files.hasFileNamed")).arg(q.folder).arg(q.name) : ""
       onEscaped: if (job) FileOps.resolve(job.id, "skip", forAll.checked)
 
       KeyValueGrid {
         Layout.fillWidth: true
         rows: [
-          { label: "From “" + (conflictDialog.q.from || "") + "”", value: Model.fileFacts(conflictDialog.q.source, I18n.shortDate, root.nowMs, conflictDialog.q.existing) },
-          { label: "In “" + (conflictDialog.q.folder || "") + "”", value: Model.fileFacts(conflictDialog.q.existing, I18n.shortDate, root.nowMs, conflictDialog.q.source) }
+          { label: Commons.I18n.t("files.from").arg(conflictDialog.q.from || ""), value: Model.fileFacts(conflictDialog.q.source, I18n.shortDate, root.nowMs, conflictDialog.q.existing) },
+          { label: Commons.I18n.t("files.in").arg(conflictDialog.q.folder || ""), value: Model.fileFacts(conflictDialog.q.existing, I18n.shortDate, root.nowMs, conflictDialog.q.source) }
         ]
       }
       CheckBox {
         id: forAll
         visible: conflictDialog.job && conflictDialog.job.totalItems > 1
-        text: "Do this for every conflict"
+        text: Commons.I18n.t("files.forEvery")
         onToggled: checked = !checked
       }
       buttons: [
-        Button { text: "Keep both"; variant: "primary"; focusable: true; onClicked: FileOps.resolve(conflictDialog.job.id, "both", forAll.checked) },
-        Button { text: "Replace"; focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "replace", forAll.checked) },
-        Button { text: "Skip"; focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "skip", forAll.checked) }
+        Button { text: Commons.I18n.t("keybindings.keepBoth"); variant: "primary"; focusable: true; onClicked: FileOps.resolve(conflictDialog.job.id, "both", forAll.checked) },
+        Button { text: Commons.I18n.t("files.replace"); focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "replace", forAll.checked) },
+        Button { text: Commons.I18n.t("files.skip"); focusable: true; bordered: true; onClicked: FileOps.resolve(conflictDialog.job.id, "skip", forAll.checked) }
       ]
     }
 
@@ -1600,8 +1614,8 @@ Item {
       readonly property var q: job ? job.question : ({})
       opened: job !== null && root.opened && root.asksFor(job.id)
       initialFocus: archivePassword
-      title: "Password needed"
-      message: "“" + (q.name || "") + "” is password protected. Enter its password to extract it."
+      title: Commons.I18n.t("files.passwordNeeded")
+      message: Commons.I18n.t("files.archivePassword").arg(q.name || "")
       onOpenedChanged: if (opened) archivePassword.text = ""
       onEscaped: if (job) FileOps.cancel(job.id)
       function send() {
@@ -1609,11 +1623,11 @@ Item {
         archivePassword.text = ""
       }
 
-      TextField { id: archivePassword; Layout.fillWidth: true; password: true; placeholderText: "Password"; onAccepted: archivePasswordDialog.send() }
+      TextField { id: archivePassword; Layout.fillWidth: true; password: true; placeholderText: Commons.I18n.t("network.passwordLabel"); onAccepted: archivePasswordDialog.send() }
       Text {
         visible: archivePasswordDialog.q.wrong === true
         Layout.fillWidth: true
-        text: "The password is incorrect. Try again."
+        text: Commons.I18n.t("files.wrongPassword")
         color: Commons.Color.status.error
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
@@ -1621,7 +1635,7 @@ Item {
       }
       buttons: [
         Button { text: "OK"; variant: "primary"; focusable: true; enabled: archivePassword.text !== ""; onClicked: archivePasswordDialog.send() },
-        Button { text: "Cancel"; focusable: true; bordered: true; onClicked: if (archivePasswordDialog.job) FileOps.cancel(archivePasswordDialog.job.id) }
+        Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: if (archivePasswordDialog.job) FileOps.cancel(archivePasswordDialog.job.id) }
       ]
     }
 
@@ -1631,8 +1645,8 @@ Item {
       anchors.fill: parent
       property string archive: ""
       initialFocus: destField
-      title: "Extract All"
-      message: "Files will be extracted to this folder:"
+      title: Commons.I18n.t("files.extractAllTitle")
+      message: Commons.I18n.t("files.extractTo")
       onEscaped: extractDialog.opened = false
       onOpenedChanged: if (!opened) Qt.callLater(root.focusPage)
       function show(path) {
@@ -1643,7 +1657,7 @@ Item {
       }
       function run() {
         const dest = FileOps.normalize(destField.text.trim())
-        if (dest === "" || !FileOps.localPath(dest)) { root.toast("Choose a folder on this computer or a connected share.", false); return }
+        if (dest === "" || !FileOps.localPath(dest)) { root.toast(Commons.I18n.t("files.chooseLocal"), false); return }
         extractDialog.opened = false
         root.extractTo(extractDialog.archive, dest, showAfter.checked)
       }
@@ -1653,20 +1667,20 @@ Item {
         spacing: Style.spacing.controlGap
         TextField { id: destField; Layout.fillWidth: true; onAccepted: extractDialog.run() }
         Button {
-          text: "Browse…"
+          text: Commons.I18n.t("appearance.browse")
           focusable: true
           bordered: true
           enabled: !browse.running
           onClicked: {
-            browse.command = ["karchy-file-choose", "--folders", "--title", "Select a destination", "--folder", FileOps.parentOf(extractDialog.archive)]
+            browse.command = ["karchy-file-choose", "--folders", "--title", Commons.I18n.t("files.selectDestination"), "--folder", FileOps.parentOf(extractDialog.archive)]
             browse.running = true
           }
         }
       }
-      CheckBox { id: showAfter; text: "Show extracted files when complete"; checked: true; onToggled: checked = !checked }
+      CheckBox { id: showAfter; text: Commons.I18n.t("files.showExtracted"); checked: true; onToggled: checked = !checked }
       buttons: [
-        Button { text: "Extract"; variant: "primary"; focusable: true; enabled: destField.text.trim() !== ""; onClicked: extractDialog.run() },
-        Button { text: "Cancel"; focusable: true; bordered: true; onClicked: extractDialog.opened = false }
+        Button { text: Commons.I18n.t("files.extract"); variant: "primary"; focusable: true; enabled: destField.text.trim() !== ""; onClicked: extractDialog.run() },
+        Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: extractDialog.opened = false }
       ]
 
       Process {
@@ -1713,22 +1727,22 @@ Item {
         passwordDialog.retry = false
         passwordDialog.answered = false
       }
-      title: "Connect to " + (Model.serverOf(folder.location) || "the server")
-      message: passwordDialog.retry ? "That didn't work. Check the user name and password, and try again."
-        : "Enter your user name and password for “" + Model.placeName(folder.location, root.home) + "”."
+      title: Commons.I18n.t("files.connectTo").arg(Model.serverOf(folder.location) || Commons.I18n.t("files.theServer"))
+      message: passwordDialog.retry ? Commons.I18n.t("files.retryPassword")
+        : Commons.I18n.t("files.enterPassword").arg(Model.placeName(folder.location, root.home))
       onEscaped: passwordDialog.cancel()
 
-      Text { text: "User name"; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; visible: passwordDialog.q.needUser !== false }
+      Text { text: Commons.I18n.t("files.userName"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; visible: passwordDialog.q.needUser !== false }
       TextField { id: userField; Layout.fillWidth: true; visible: passwordDialog.q.needUser !== false; onAccepted: passwordField.forceActiveFocus() }
-      Text { text: "Domain"; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; visible: passwordDialog.q.needDomain === true }
+      Text { text: Commons.I18n.t("files.domain"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; visible: passwordDialog.q.needDomain === true }
       TextField { id: domainField; Layout.fillWidth: true; visible: passwordDialog.q.needDomain === true }
-      Text { text: "Password"; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
+      Text { text: Commons.I18n.t("network.passwordLabel"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
       TextField { id: passwordField; Layout.fillWidth: true; password: true; onAccepted: passwordDialog.reply(false) }
-      CheckBox { id: remember; visible: passwordDialog.q.canRemember === true; text: "Remember my password"; checked: true; onToggled: checked = !checked }
+      CheckBox { id: remember; visible: passwordDialog.q.canRemember === true; text: Commons.I18n.t("files.rememberPassword"); checked: true; onToggled: checked = !checked }
       buttons: [
-        Button { text: "Connect"; variant: "primary"; focusable: true; onClicked: passwordDialog.reply(false) },
-        Button { text: "Cancel"; focusable: true; bordered: true; onClicked: passwordDialog.cancel() },
-        Button { visible: passwordDialog.q.anonymousAllowed === true; text: "Connect as guest"; focusable: true; bordered: true; onClicked: passwordDialog.reply(true) }
+        Button { text: Commons.I18n.t("network.connect"); variant: "primary"; focusable: true; onClicked: passwordDialog.reply(false) },
+        Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: passwordDialog.cancel() },
+        Button { visible: passwordDialog.q.anonymousAllowed === true; text: Commons.I18n.t("files.connectGuest"); focusable: true; bordered: true; onClicked: passwordDialog.reply(true) }
       ]
     }
 
@@ -1769,7 +1783,7 @@ Item {
         Mounts.answer(questionDialog.q.request, { choice: i })
       }
       readonly property var lines: String(questionDialog.q.message || "").split("\n")
-      title: questionDialog.lines[0] || ("Connect to " + (Model.serverOf(folder.location) || "the server"))
+      title: questionDialog.lines[0] || Commons.I18n.t("files.connectTo").arg(Model.serverOf(folder.location) || Commons.I18n.t("files.theServer"))
       message: questionDialog.lines.slice(1).join("\n").trim()
       onEscaped: { questionDialog.opened = false; Mounts.abort(questionDialog.q.request) }
       buttons: [
@@ -1798,15 +1812,15 @@ Item {
       function show() { addressField.text = ""; locationDialog.error = ""; locationDialog.opened = true }
       function go() {
         const target = FileOps.normalize(addressField.text)
-        if (!Model.isRemote(target)) { locationDialog.error = "Type a share's address, such as \\\\nas\\media or smb://nas/media."; return }
+        if (!Model.isRemote(target)) { locationDialog.error = Commons.I18n.t("files.typeShare"); return }
         locationDialog.opened = false
         if (pinIt.checked) root.pin(target)
         root.go(target)
       }
-      title: "Add a network location"
+      title: Commons.I18n.t("files.addLocation")
       onEscaped: locationDialog.opened = false
-      Text { text: "Address"; color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
-      TextField { id: addressField; Layout.fillWidth: true; placeholderText: "\\\\nas\\media or smb://nas/media"; onAccepted: locationDialog.go(); onTextEdited: locationDialog.error = "" }
+      Text { text: Commons.I18n.t("network.address"); color: Commons.Color.popups.text; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall }
+      TextField { id: addressField; Layout.fillWidth: true; placeholderText: Commons.I18n.t("files.sharePlaceholder"); onAccepted: locationDialog.go(); onTextEdited: locationDialog.error = "" }
       Text {
         visible: locationDialog.error !== ""
         Layout.fillWidth: true
@@ -1816,10 +1830,10 @@ Item {
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }
-      CheckBox { id: pinIt; text: "Pin to the sidebar"; checked: true; onToggled: checked = !checked }
+      CheckBox { id: pinIt; text: Commons.I18n.t("files.pinIt"); checked: true; onToggled: checked = !checked }
       buttons: [
-        Button { text: "Connect"; variant: "primary"; focusable: true; onClicked: locationDialog.go() },
-        Button { text: "Cancel"; focusable: true; bordered: true; onClicked: locationDialog.opened = false }
+        Button { text: Commons.I18n.t("network.connect"); variant: "primary"; focusable: true; onClicked: locationDialog.go() },
+        Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: locationDialog.opened = false }
       ]
     }
   }

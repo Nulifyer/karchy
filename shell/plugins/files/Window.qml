@@ -1,5 +1,6 @@
 import QtQuick
 import Karchy.Files
+import qs.Commons as Commons
 
 // Files: karchy's file explorer. Each window is an Explorer.qml, a normal
 // application window like Settings: a tile on a tiling workspace, floating
@@ -30,7 +31,7 @@ Item {
   // workspace): nothing is brought forward then, the new one gets the
   // keyboard as it maps.
   property bool justMade: false
-  readonly property string windowTitle: root.justMade ? "" : root.activeWindow ? root.activeWindow.windowTitle : "Files"
+  readonly property string windowTitle: root.justMade ? "" : root.activeWindow ? root.activeWindow.windowTitle : "Files" // i18n: ignore (the window switcher knows Files by it)
   readonly property bool actionRunning: FileOps.jobs.some(function(j) { return j.state === "running" || j.state === "asking" })
 
   Component { id: explorer; Explorer {} }

@@ -1,4 +1,5 @@
 .import "../../Commons/Format.js" as Format
+.import "../../Commons/Words.js" as Words
 
 // The words and the small decisions of the Files window, apart from its QML
 // so they can be checked on their own. Locations are a local path ("/home/a"),
@@ -24,15 +25,15 @@ function number(n) {
 }
 
 function countText(n) {
-  return n === 1 ? "1 item" : number(n) + " items"
+  return Words.fill(Words.tn("files.items", n, "%1 item", "%1 items"), [number(n)])
 }
 
 // "3 selected, 4.2 MB": what a selection holds. Folders aren't counted up.
 function selectionText(count, bytes, folders) {
   if (count <= 0) return ""
-  var text = count + " selected"
-  if (bytes > 0 || folders < count) text += ", " + Format.bytes(bytes)
-  return text
+  if (bytes > 0 || folders < count)
+    return Words.fill(Words.tn("files.selectedSize", count, "%1 selected, %2", "%1 selected, %2"), [count, Format.bytes(bytes)])
+  return Words.fill(Words.tn("files.selected", count, "%1 selected", "%1 selected"), [count])
 }
 
 function sizeText(isDir, size) {
@@ -49,7 +50,7 @@ function dateText(ms, nowMs, shortDate) {
   var now = new Date(nowMs)
   var time = two(d.getHours()) + ":" + two(d.getMinutes())
   if (d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth() && d.getDate() === now.getDate())
-    return "Today " + time
+    return Words.t("files.today", "Today %1").replace("%1", time)
   return shortDate(d) + " " + time
 }
 
@@ -71,8 +72,8 @@ function serverOf(location) {
 // is "Home"; a drive's own folder starts with its name; a network place
 // with its server.
 function crumbs(location, home, volume) {
-  if (location === drives) return [{ label: "Drives", location: drives }]
-  if (location === trash) return [{ label: "Trash", location: trash }]
+  if (location === drives) return [{ label: Words.t("files.drives", "Drives"), location: drives }]
+  if (location === trash) return [{ label: Words.t("files.trash", "Trash"), location: trash }]
   if (isRemote(location)) {
     var m = /^([a-z][a-z0-9+.-]*:\/\/)([^\/]*)\/?(.*)$/.exec(location)
     if (!m) return [{ label: location, location: location }]
@@ -90,10 +91,10 @@ function crumbs(location, home, volume) {
     baseLabel = volume.name
   } else if (location === home || location.indexOf(home + "/") === 0) {
     base = home
-    baseLabel = "Home"
+    baseLabel = Words.t("files.home", "Home")
   } else {
     base = "/"
-    baseLabel = "System"
+    baseLabel = Words.t("files.system", "System")
   }
   var parts = [{ label: baseLabel, location: base }]
   var rest = location.slice(base.length).split("/").filter(function(p) { return p !== "" })
@@ -118,10 +119,10 @@ function pathText(path, home) {
 // What a location is called: in the sidebar, the window's list and the
 // sentences about it.
 function placeName(location, home) {
-  if (location === drives) return "Drives"
-  if (location === trash) return "Trash"
-  if (location === home) return "Home"
-  if (location === "/") return "System"
+  if (location === drives) return Words.t("files.drives", "Drives")
+  if (location === trash) return Words.t("files.trash", "Trash")
+  if (location === home) return Words.t("files.home", "Home")
+  if (location === "/") return Words.t("files.system", "System")
   var c = location.replace(/\/+$/, "")
   if (isRemote(location)) {
     var parts = crumbs(location, home, null)
@@ -169,8 +170,11 @@ function pinGlyph(location, dirs) {
 // A running job's second line: how far it is.
 function jobDetail(job) {
   if (!job) return ""
-  if (job.total > 0) return Format.bytes(job.done) + " of " + Format.bytes(job.total) + timeLeft(job.secondsLeft)
-  if (job.totalItems > 1) return job.doneItems + " of " + job.totalItems
+  if (job.total > 0) {
+    var left = timeLeft(job.secondsLeft)
+    return Words.fill(left ? Words.t("files.jobBytesLeft", "%1 of %2, %3") : Words.t("files.jobBytes", "%1 of %2"), [Format.bytes(job.done), Format.bytes(job.total), left])
+  }
+  if (job.totalItems > 1) return Words.fill(Words.t("files.jobItems", "%1 of %2"), [job.doneItems, job.totalItems])
   return ""
 }
 
@@ -178,20 +182,21 @@ function jobDetail(job) {
 // there is a rate to go by.
 function timeLeft(seconds) {
   if (seconds === undefined || seconds < 0) return ""
-  if (seconds < 60) return ", less than a minute left"
+  if (seconds < 60) return Words.t("files.lessThanMinuteLeft", "less than a minute left")
   var minutes = Math.round(seconds / 60)
-  if (minutes < 60) return minutes === 1 ? ", about 1 minute left" : ", about " + minutes + " minutes left"
+  if (minutes < 60) return Words.fill(Words.tn("files.minutesLeft", minutes, "about %1 minute left", "about %1 minutes left"), [minutes])
   var hours = Math.round(seconds / 3600)
-  return hours === 1 ? ", about 1 hour left" : ", about " + hours + " hours left"
+  return Words.fill(Words.tn("files.hoursLeft", hours, "about %1 hour left", "about %1 hours left"), [hours])
 }
 
 // The conflict question's two files, side by side; the newer one says so,
 // as Explorer's "Replace or Skip Files" does.
 function fileFacts(info, shortDate, nowMs, other) {
   if (!info || info.size === undefined) return ""
-  var newer = other && other.modified !== undefined && info.modified > other.modified ? " (newer)" : ""
-  if (info.isDir) return "Folder, modified " + dateText(info.modified, nowMs, shortDate) + newer
-  return Format.bytes(info.size) + ", modified " + dateText(info.modified, nowMs, shortDate) + newer
+  var newer = other && other.modified !== undefined && info.modified > other.modified
+  var when = dateText(info.modified, nowMs, shortDate)
+  if (info.isDir) return (newer ? Words.t("files.folderFactsNewer", "Folder, modified %1 (newer)") : Words.t("files.folderFacts", "Folder, modified %1")).replace("%1", when)
+  return Words.fill(newer ? Words.t("files.fileFactsNewer", "%1, modified %2 (newer)") : Words.t("files.fileFacts", "%1, modified %2"), [Format.bytes(info.size), when])
 }
 
 // Where a drop moves rather than copies: the same filesystem, as Explorer
@@ -210,15 +215,20 @@ function dropAction(sameDevice, modifiers) {
 // Trash, not a server's list of shares), as Enter in the box does.
 function emptyState(status, filter, hiddenCount, total, isTrash, search, searching, canSearch) {
   if (search) {
-    if (searching) return { title: "Searching…", body: "", action: "" }
-    return { title: "No items match “" + search + "”", body: "", action: "Clear search" }
+    if (searching) return { title: Words.t("files.searching", "Searching…"), body: "", action: "" }
+    return { title: noMatch(search), body: "", action: "Clear search", actionText: Words.t("files.clearSearch", "Clear search") }
   }
   if (filter !== "" && total > 0)
-    return { title: "No items match “" + filter + "”", body: "", action: canSearch ? "Search subfolders" : "Clear filter" }
-  if (isTrash) return { title: "The Trash is empty", body: "", action: "" }
+    return canSearch ? { title: noMatch(filter), body: "", action: "Search subfolders", actionText: Words.t("files.searchSubfolders", "Search subfolders") }
+      : { title: noMatch(filter), body: "", action: "Clear filter", actionText: Words.t("files.clearFilter", "Clear filter") }
+  if (isTrash) return { title: Words.t("files.trashEmpty", "The Trash is empty"), body: "", action: "" }
   if (hiddenCount > 0 && hiddenCount === total)
-    return { title: "This folder has only hidden items", body: "", action: "Show hidden items" }
-  return { title: "This folder is empty", body: "", action: "" }
+    return { title: Words.t("files.onlyHidden", "This folder has only hidden items"), body: "", action: "Show hidden items", actionText: Words.t("files.showHidden", "Show hidden items") }
+  return { title: Words.t("files.folderEmpty", "This folder is empty"), body: "", action: "" }
+}
+
+function noMatch(text) {
+  return Words.t("files.noMatch", "No items match “%1”").replace("%1", text)
 }
 
 // Where a search result is: the folder searched and the result's folder
@@ -264,9 +274,10 @@ function pickerWords(request) {
   return {
     folder: folder,
     saving: request.kind === "save",
-    title: request.title || (request.kind === "save" ? "Save As" : folder ? "Select Folder" : "Open"),
-    accept: accept || (request.kind === "save" ? "Save" : request.kind === "savefiles" ? "Save here" : folder ? "Select Folder" : "Open"),
-    nameLabel: folder ? "Folder:" : "File name:",
+    title: request.title || (request.kind === "save" ? Words.t("files.saveAs", "Save As") : folder ? Words.t("files.selectFolder", "Select Folder") : Words.t("common.open", "Open")),
+    accept: accept || (request.kind === "save" ? Words.t("common.save", "Save") : request.kind === "savefiles" ? Words.t("files.saveHere", "Save here")
+      : folder ? Words.t("files.selectFolder", "Select Folder") : Words.t("common.open", "Open")),
+    nameLabel: folder ? Words.t("files.folderLabel", "Folder:") : Words.t("files.fileNameLabel", "File name:"),
     multiple: !!request.multiple && !saving
   }
 }
@@ -330,13 +341,14 @@ function pickerFilterOptions(filters) {
 
 // The status line of a search: how many it found, and whether it goes on.
 function searchText(count, searching, limited) {
-  if (searching) return "Searching… " + (count === 1 ? "1 result" : number(count) + " results")
-  if (limited) return "The first " + number(count) + " results"
-  return count === 1 ? "1 result" : number(count) + " results"
+  if (searching) return Words.fill(Words.tn("files.searchingResults", count, "Searching… %1 result", "Searching… %1 results"), [number(count)])
+  if (limited) return Words.fill(Words.tn("files.firstResults", count, "The first %1 result", "The first %1 results"), [number(count)])
+  return Words.fill(Words.tn("files.results", count, "%1 result", "%1 results"), [number(count)])
 }
 
 // A window's title: its folder, then the app ("Documents – Files").
 function windowTitle(location, home) {
+  // "Files" stays as it is: the window switcher knows Files' windows by it.
   return (location ? placeName(location, home) + " – " : "") + "Files"
 }
 
@@ -349,11 +361,11 @@ function appActions(e, paths, folder, has) {
   var out = []
   if (!e || !paths.length || paths.some(function(p) { return !p })) return out
   var single = paths.length === 1
-  if (e.isDir && has("code")) out.push({ label: "Open in VS Code", icon: "files.code", argv: ["code"].concat(paths) })
-  if (e.isDir && single && has("disktree")) out.push({ label: "Open in Disktree", icon: "files.drives", argv: ["disktree", paths[0]] })
+  if (e.isDir && has("code")) out.push({ label: Words.t("files.openVsCode", "Open in VS Code"), icon: "files.code", argv: ["code"].concat(paths) })
+  if (e.isDir && single && has("disktree")) out.push({ label: Words.t("files.openDisktree", "Open in Disktree"), icon: "files.drives", argv: ["disktree", paths[0]] })
   // A background is a picture the desktop draws (karchy-theme-bg-set's).
-  if (e.kind === "image" && single && /\.(jpe?g|png|webp|bmp|gif)$/i.test(String(paths[0]))) out.push({ label: "Set as background", icon: "files.image", argv: ["karchy-file-action", "wallpaper", paths[0]] })
-  if (has("localsend")) out.push({ label: "Send with LocalSend", icon: "files.send", argv: ["localsend", "--headless", "send"].concat(paths) })
+  if (e.kind === "image" && single && /\.(jpe?g|png|webp|bmp|gif)$/i.test(String(paths[0]))) out.push({ label: Words.t("files.setBackground", "Set as background"), icon: "files.image", argv: ["karchy-file-action", "wallpaper", paths[0]] })
+  if (has("localsend")) out.push({ label: Words.t("files.sendLocalSend", "Send with LocalSend"), icon: "files.send", argv: ["localsend", "--headless", "send"].concat(paths) })
   return out
 }
 
@@ -368,8 +380,10 @@ function accessOf(mode, shift) {
 
 function accessOptions(isDir) {
   return isDir
-    ? [{ value: "write", label: "Create and delete files" }, { value: "read", label: "Open files" }, { value: "none", label: "None" }]
-    : [{ value: "write", label: "Read and write" }, { value: "read", label: "Read only" }, { value: "none", label: "None" }]
+    ? [{ value: "write", label: Words.t("files.accessCreateDelete", "Create and delete files") }, { value: "read", label: Words.t("files.accessOpen", "Open files") },
+      { value: "none", label: Words.t("files.accessNone", "None") }]
+    : [{ value: "write", label: Words.t("files.accessReadWrite", "Read and write") }, { value: "read", label: Words.t("files.accessReadOnly", "Read only") },
+      { value: "none", label: Words.t("files.accessNone", "None") }]
 }
 
 // The mode with one class's access changed. A folder's x (enter it) goes
@@ -398,23 +412,26 @@ function unreadable(totals) {
 }
 
 function totalsText(counted, size, totals) {
-  if (!counted) return size >= 1000 ? Format.bytes(size) + " (" + number(size) + " bytes)" : number(size) + " bytes"
-  if (!totals) return "Counting…"
-  if (unreadable(totals)) return "Unknown"
+  if (!counted) return size >= 1000 ? Words.fill(Words.tn("files.sizeBytes", size, "%1 (%2 byte)", "%1 (%2 bytes)"), [Format.bytes(size), number(size)])
+    : Words.fill(Words.tn("files.bytes", size, "%1 byte", "%1 bytes"), [number(size)])
+  if (!totals) return Words.t("files.counting", "Counting…")
+  if (unreadable(totals)) return Words.t("files.unknown", "Unknown")
   return Format.bytes(totals.bytes) + (totals.done ? "" : "…")
 }
 
 function containsText(totals) {
-  if (!totals) return "Counting…"
-  if (unreadable(totals)) return "No permission to open"
-  var files = totals.files === 1 ? "1 file" : number(totals.files) + " files"
-  var folders = totals.folders === 1 ? "1 folder" : number(totals.folders) + " folders"
-  var some = totals.done && totals.unreadable > 0 ? " (some folders can't be read)" : ""
-  return files + ", " + folders + (totals.done ? "" : "…") + some
+  if (!totals) return Words.t("files.counting", "Counting…")
+  if (unreadable(totals)) return Words.t("files.noPermission", "No permission to open")
+  var files = Words.fill(Words.tn("files.fileCount", totals.files, "%1 file", "%1 files"), [number(totals.files)])
+  var folders = Words.fill(Words.tn("files.folderCount", totals.folders, "%1 folder", "%1 folders"), [number(totals.folders)])
+  var text = !totals.done ? Words.t("files.containsCounting", "%1, %2…")
+    : totals.unreadable > 0 ? Words.t("files.containsSome", "%1, %2 (some folders can't be read)")
+    : Words.t("files.contains", "%1, %2")
+  return Words.fill(text, [files, folders])
 }
 
 function typeLine(info, described) {
-  if (info.isLink) return (info.broken ? "Link (its target is missing)" : "Link to " + described.toLowerCase())
+  if (info.isLink) return info.broken ? Words.t("files.linkBroken", "Link (its target is missing)") : Words.t("files.linkTo", "Link to %1").replace("%1", described.toLowerCase())
   return described
 }
 
@@ -440,23 +457,27 @@ function openAction(e) {
 // AutoMount's: { name, location, drive, size, ok, error }. Null when there
 // is nothing to say (the person canceled the password).
 function driveNotice(result) {
-  var quoted = result.name ? "“" + result.name + "”" : "The drive"
+  var named = !!result.name
   if (!result.ok) {
     if (result.error === "canceled") return null
-    return { headline: quoted + " couldn't be opened", body: String(result.error || ""), actions: [] }
+    return { headline: named ? Words.t("files.driveNotOpened", "“%1” couldn't be opened").replace("%1", result.name) : Words.t("files.theDriveNotOpened", "The drive couldn't be opened"),
+      body: String(result.error || ""), actions: [] }
   }
-  var size = result.size > 0 ? "A " + Format.bytes(result.size) + " drive. " : ""
-  var actions = [{ label: "Open in Files", argv: ["karchy-files", result.location] }]
-  if (result.drive) actions.push({ label: "Eject", argv: ["karchy-shell", "karchy.drives", "eject", result.drive, String(result.name || "")] })
-  return { headline: quoted + " is connected", body: size + "Select to open it in Files.", actions: actions }
+  var body = result.size > 0 ? Words.t("files.driveSizeOpen", "A %1 drive. Select to open it in Files.").replace("%1", Format.bytes(result.size))
+    : Words.t("files.driveOpen", "Select to open it in Files.")
+  var actions = [{ label: Words.t("files.openInFiles", "Open in Files"), argv: ["karchy-files", result.location] }]
+  if (result.drive) actions.push({ label: Words.t("storage.eject", "Eject"), argv: ["karchy-shell", "karchy.drives", "eject", result.drive, String(result.name || "")] })
+  return { headline: named ? Words.t("files.driveConnected", "“%1” is connected").replace("%1", result.name) : Words.t("files.theDriveConnected", "The drive is connected"),
+    body: body, actions: actions }
 }
 
 // The notification after Eject: Windows' "Safe to remove hardware", or what
 // still has it open.
 function ejectNotice(name, ok, error) {
-  var quoted = name ? "“" + name + "”" : "The drive"
-  if (ok) return { headline: "Safe to remove " + (name ? quoted : "the drive"), body: "It can be unplugged now." }
-  return { headline: quoted + " wasn't ejected", body: String(error || "").trim() || "Close what has it open and try again." }
+  if (ok) return { headline: name ? Words.t("files.safeToRemove", "Safe to remove “%1”").replace("%1", name) : Words.t("files.safeToRemoveDrive", "Safe to remove the drive"),
+    body: Words.t("files.canUnplug", "It can be unplugged now.") }
+  return { headline: name ? Words.t("files.notEjected", "“%1” wasn't ejected").replace("%1", name) : Words.t("files.driveNotEjected", "The drive wasn't ejected"),
+    body: String(error || "").trim() || Words.t("files.closeAndRetry", "Close what has it open and try again.") }
 }
 
 // karchy-notification-send's arguments for a notice: shown as it comes
@@ -471,10 +492,10 @@ function noticeArgv(notice) {
 // BitLocker drive.
 function unlockWords(question) {
   return {
-    title: String(question.name || "") || "Encrypted drive",
-    message: "Enter the password to unlock this drive.",
-    error: question.retry ? "The password is incorrect. Try again." : "",
-    remember: question.canRemember ? "Automatically unlock on this computer" : ""
+    title: String(question.name || "") || Words.t("files.encryptedDrive", "Encrypted drive"),
+    message: Words.t("files.unlockAsk", "Enter the password to unlock this drive."),
+    error: question.retry ? Words.t("files.wrongPassword", "The password is incorrect. Try again.") : "",
+    remember: question.canRemember ? Words.t("files.autoUnlock", "Automatically unlock on this computer") : ""
   }
 }
 

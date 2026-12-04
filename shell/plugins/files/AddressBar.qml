@@ -111,7 +111,7 @@ FocusScope {
     id: field
     anchors.fill: parent
     visible: false
-    placeholderText: "Type a folder, or a share such as \\\\nas\\media"
+    placeholderText: Commons.I18n.t("files.addressPlaceholder")
     onAccepted: root.submitted(text)
     Keys.onEscapePressed: function(event) { root.stopEditing(); event.accepted = true }
     onActiveFocusChanged: if (!activeFocus) root.stopEditing()

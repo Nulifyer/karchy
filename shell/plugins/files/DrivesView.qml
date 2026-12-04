@@ -67,34 +67,34 @@ FocusScope {
         visible: root.drives.error !== ""
         kind: "error"
         text: root.drives.error
-        actionText: "Try again"
+        actionText: Commons.I18n.t("printers.tryAgain")
         onAction: root.drives.refresh()
       }
 
       Group {
-        title: "Devices and drives"
+        title: Commons.I18n.t("files.devicesDrives")
         places: root.drives.devices
         offset: 0
-        empty: root.drives.loaded ? "No drives are connected." : "Reading the drives…"
+        empty: root.drives.loaded ? Commons.I18n.t("files.noDrives") : Commons.I18n.t("files.readingDrives")
       }
 
       Group {
-        title: "Network locations"
+        title: Commons.I18n.t("files.networkLocations")
         places: root.drives.network
         offset: root.drives.devices.length
-        empty: "No network locations yet"
+        empty: Commons.I18n.t("files.noNetworkLocations")
         trailing: [
           Button {
-            text: "Add a network location…"
+            text: Commons.I18n.t("files.addLocationMore")
             iconText: Icons.glyph("files.network")
             focusable: true
             onClicked: root.addLocation()
           },
           Button {
-            text: "Keep a share mounted…"
+            text: Commons.I18n.t("files.keepShare")
             iconText: Icons.glyph("share.keep")
             focusable: true
-            tooltipText: "Connect a share at every sign-in, as a mapped drive"
+            tooltipText: Commons.I18n.t("files.keepShareTip")
             onClicked: Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", "karchy-mount-keep"])
           }
         ]

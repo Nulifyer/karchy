@@ -223,14 +223,14 @@ FocusScope {
         }
       }
       Accessible.role: Accessible.ColumnHeader
-      Accessible.name: "Sort by " + cell.label
+      Accessible.name: Commons.I18n.t("files.sortByName").arg(cell.label)
     }
 
-    HeaderCell { label: "Name"; key: "name"; width: root.nameWidth }
-    HeaderCell { visible: root.placeColumn; label: root.trash ? "Original location" : "Folder"; key: root.trash ? "origin" : "folder"; width: root.originWidth }
-    HeaderCell { visible: root.showDate; label: root.trash ? "Date deleted" : "Date modified"; key: root.trash ? "deleted" : "modified"; width: root.dateWidth }
-    HeaderCell { visible: root.showType && !root.trash; label: "Type"; key: "type"; width: root.typeWidth }
-    HeaderCell { label: "Size"; key: "size"; width: root.sizeWidth; alignRight: true }
+    HeaderCell { label: Commons.I18n.t("files.colName"); key: "name"; width: root.nameWidth }
+    HeaderCell { visible: root.placeColumn; label: root.trash ? Commons.I18n.t("files.colOrigin") : Commons.I18n.t("files.folder"); key: root.trash ? "origin" : "folder"; width: root.originWidth }
+    HeaderCell { visible: root.showDate; label: root.trash ? Commons.I18n.t("files.colDeleted") : Commons.I18n.t("files.colModified"); key: root.trash ? "deleted" : "modified"; width: root.dateWidth }
+    HeaderCell { visible: root.showType && !root.trash; label: Commons.I18n.t("files.colType"); key: "type"; width: root.typeWidth }
+    HeaderCell { label: Commons.I18n.t("files.colSize"); key: "size"; width: root.sizeWidth; alignRight: true }
   }
   Rectangle {
     visible: header.visible
