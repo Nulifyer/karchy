@@ -135,8 +135,9 @@
   {"page": "datetime", "label": "Time zone", "under": "Time zone", "id": "time-zone", "words": ["timezone", "tz"]},
   {"page": "datetime", "label": "Bar clock", "words": ["clock format", "24 hour", "12 hour", "show seconds", "taskbar clock"]},
 
-  {"page": "language", "label": "Display language", "under": "Language", "when": "languages", "words": ["language", "system language", "interface language", "translation", "windows display language"]},
-  {"page": "language", "label": "Regional format", "under": "Region", "words": ["region", "locale", "format", "date format", "time format", "number format", "decimal comma", "decimal separator", "measurement", "metric", "currency format", "country", "language"]},
+  {"page": "language", "label": "Display language", "under": "Language", "words": ["language", "system language", "interface language", "translation", "windows display language"]},
+  {"page": "language", "label": "Installed languages", "under": "Language", "words": ["add language", "add a language", "install language", "install a language", "remove a language", "language pack", "more languages", "preferred languages"]},
+  {"page": "language", "label": "Regional format", "under": "Region", "words": ["region", "locale", "format", "date format", "time format", "number format", "decimal comma", "decimal separator", "measurement", "metric", "currency format", "country"]},
   {"page": "language", "label": "First day of week", "under": "Region", "words": ["week starts", "start of week", "calendar", "monday", "sunday"]},
 
   {"page": "accessibility", "label": "Text size", "under": "Text size", "words": ["font size", "make text bigger", "larger text", "bigger text"]},

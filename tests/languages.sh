@@ -117,7 +117,7 @@ session_lang() { env -i KARCHY_PATH="$K" sh -c '. "$1"; echo "$LANG"' _ "$home/.
 is "English alone: list" "$(run karchy-language list)" $'English\ten\tEnglish'
 out=$(run karchy-language fr 2>&1)
 is "English alone: French can't be picked" "$?" "1"
-has "...and it says which package" "$out" "French isn't installed: install the karchy-lang-fr package first."
+has "...and it says how to add it" "$out" "French isn't installed: add it first with 'karchy language add fr'."
 
 install_language
 is "installed: list" "$(run karchy-language list)" $'English\ten\tEnglish\nFrançais\tfr\tFrench'
@@ -137,7 +137,6 @@ is "karchy-i18n reads French" "$(run karchy-i18n update.later)" "Plus tard"
 is "...and English where French has nothing" "$(run karchy-i18n update.restartNow)" "Restart now"
 is "karchy-language locale" "$(run karchy-language locale)" "fr_FR.UTF-8"
 is "karchy-language names" "$(run karchy-language names)" "french"
-has "Settings' search finds the language row" "$(run karchy-settings-search --hardware)" '"languages":true'
 
 # The shell, drawn offscreen with the installed tree (tools/shell-render).
 render() { # <name> [<page>]
@@ -152,6 +151,7 @@ if command -v quickshell >/dev/null && [[ -z ${CI:-} ]]; then
   text=$(cat "$t/shots/fr.txt" 2>/dev/null)
   has "Settings › Language & region shows the language row, in French" "$text" "Langue d'affichage"
   has "...with French picked" "$text" "Français"
+  has "...and marked as the one in use" "$text" "In use"
   has "...and the date with French month names" "$text" "$month_fr"
   is "...no QML warning" "$(qml_errors "$t/render-fr.log")" ""
   # The language is that page's alone (D-345).
@@ -173,19 +173,104 @@ is "...karchy-i18n in English" "$(run karchy-i18n update.later)" "Later"
 is "...the session's LANG at the next sign-in" "$(session_lang)" "en_US.UTF-8"
 is "...the locale" "$(run karchy-language locale)" "en_US.UTF-8"
 is "...the month-name word" "$(run karchy-language names)" "english"
-has "...Settings' search has no language row" "$(run karchy-settings-search --hardware)" '"languages":false'
 out=$(run karchy-language fr 2>&1)
 has "...and French can't be picked" "$out" "isn't installed"
 if command -v quickshell >/dev/null && [[ -z ${CI:-} ]]; then
   render en
   text=$(cat "$t/shots/en.txt" 2>/dev/null)
-  lacks "Settings › Language & region has no language row" "$text" "Langue d'affichage"
-  lacks "...nor an English one" "$text" "Display language"
+  lacks "Settings › Language & region reads English again" "$text" "Langue d'affichage"
+  has "...with English as the one language" "$text" "Display language"
   has "...and the date has English month names" "$text" "$month_en"
   is "...no QML warning" "$(qml_errors "$t/render-en.log")" ""
   # The pictures, for a person to look at.
   mkdir -p "$root/out/languages" && cp "$t/shots/fr.png" "$t/shots/fr-datetime.png" "$t/shots/en.png" "$root/out/languages/" 2>/dev/null
 fi
+
+# --- Added and removed from a terminal (D-345) --------------------------------
+# pacman and sudo are stand-ins: the package lists are a file, installing
+# puts the package's folder into the made-up root, removing takes it out, and
+# sudo's password prompt is cancelled while $t/sudo-cancel is there.
+install_language
+mkdir -p "$t/langpkg" && mv "$K/default/i18n/fr" "$t/langpkg/fr"
+cat >"$t/stubs/pacman" <<STUB
+#!/bin/bash
+echo "pacman \$*" >>"$t/log"
+case " \$* " in
+  *" -Slq "*) cat "$t/syncdb" 2>/dev/null ;;
+  *" -S "*) [[ " \$* " == *" karchy-lang-fr "* ]] && cp -r "$t/langpkg/fr" "$K/default/i18n/fr" ;;
+  *" -Rns "*) [[ " \$* " == *" karchy-lang-fr "* ]] && rm -rf "$K/default/i18n/fr" ;;
+esac
+STUB
+cat >"$t/stubs/sudo" <<STUB
+#!/bin/bash
+if [[ \$1 == -v ]]; then [[ ! -e "$t/sudo-cancel" ]]; exit; fi
+exec "\$@"
+STUB
+chmod +x "$t/stubs/pacman" "$t/stubs/sudo"
+run karchy-language en >/dev/null 2>&1
+
+: >"$t/syncdb"
+is "available: nothing while the repositories have no language" "$(run karchy-language available)" ""
+printf 'karchy\nkarchy-lang-fr\nkarchy-lang-xx\n' >"$t/syncdb"
+is "...and the languages they have that locales.json describes" "$(run karchy-language available)" $'Français\tfr\tFrench'
+
+touch "$t/sudo-cancel"
+run karchy-language add fr >/dev/null 2>&1
+is "add: a cancelled password prompt exits 130" "$?" "130"
+is "...and nothing is installed" "$(run karchy-language list)" $'English\ten\tEnglish'
+rm -f "$t/sudo-cancel"
+
+: >"$t/log"
+out=$(run karchy-language add fr 2>&1)
+is "add without switching" "$?" "0"
+has "...installs the language's package" "$(cat "$t/log")" "pacman --color auto -S --needed --noconfirm -- karchy-lang-fr"
+is "...which is installed now" "$(run karchy-language list)" $'English\ten\tEnglish\nFrançais\tfr\tFrench'
+is "...and no longer available" "$(run karchy-language available)" ""
+is "...the display language stays" "$(run karchy-language)" "en"
+has "...with where to choose it" "$out" "Choose it in Settings › Language & region, or run: karchy language fr"
+has "...and a notification" "$(cat "$t/log")" "karchy-notification-send -g language Français is installed Choose it in Settings › Language & region."
+if command -v quickshell >/dev/null && [[ -z ${CI:-} ]]; then
+  render en-fr
+  text=$(cat "$t/shots/en-fr.txt" 2>/dev/null)
+  has "Settings › Language & region lists it under Installed languages" "$text" "Français"
+  has "...with English as the one in use" "$text" "In use"
+  has "...and the page still in English" "$text" "Display language"
+  is "...no QML warning" "$(qml_errors "$t/render-en-fr.log")" ""
+  mkdir -p "$root/out/languages" && cp "$t/shots/en-fr.png" "$root/out/languages/" 2>/dev/null
+fi
+
+run karchy-language remove fr >/dev/null 2>&1
+is "remove another language" "$?" "0"
+is "...takes its package away" "$(run karchy-language list)" $'English\ten\tEnglish'
+has "...with pacman" "$(cat "$t/log")" "pacman --color auto -Rns --noconfirm -- karchy-lang-fr"
+
+out=$(run karchy-language add fr --switch 2>&1)
+is "add and switch" "$?" "0"
+is "...the display language is the new one" "$(run karchy-language)" "fr"
+has "...and says so" "$out" "French is your display language now."
+
+out=$(run karchy-language remove fr 2>&1)
+is "remove is refused for the language in use" "$?" "1"
+has "...with what to do" "$out" "French is your display language. Switch to another language first, then remove it."
+is "...and it stays" "$(run karchy-language)" "fr"
+
+run karchy-language en >/dev/null 2>&1
+touch "$t/sudo-cancel"
+run karchy-language remove fr >/dev/null 2>&1
+is "remove: a cancelled password prompt exits 130" "$?" "130"
+is "...and the language stays installed" "$(run karchy-language list)" $'English\ten\tEnglish\nFrançais\tfr\tFrench'
+rm -f "$t/sudo-cancel"
+run karchy-language remove fr >/dev/null 2>&1
+
+out=$(run karchy-language remove en 2>&1)
+is "English can't be removed" "$?" "1"
+has "...as part of karchy" "$out" "English is part of karchy and can't be removed."
+printf 'karchy\n' >"$t/syncdb"
+out=$(run karchy-language add fr 2>&1)
+is "a language the repositories don't have can't be added" "$?" "1"
+has "...and says why" "$out" "French can't be added: the package repositories have no karchy-lang-fr package."
+out=$(run karchy-language add xx 2>&1)
+has "an unknown code is refused" "$out" "Unknown language code: xx"
 
 # English's registry is karchy's own; the test language never reaches it.
 is "the shipped locales.json is English's alone" "$plain_registry" "$(cat "$root/default/i18n/locales.json")"

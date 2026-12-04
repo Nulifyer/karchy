@@ -43,7 +43,7 @@ for (const e of entries) {
   if (e.under) assert.ok(shows(e.page, e.under), e.page + ": no heading \"" + e.under + "\"")
   assert.ok(!ids.has(e.page + "/" + e.id), e.page + ": two entries with the id " + e.id + " (give one an \"id\")")
   ids.add(e.page + "/" + e.id)
-  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "chargeLimit", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio", "firmwareSetup", "languages", "inputMethods"].includes(need), "unknown need " + need)
+  for (const need of e.when) assert.ok(["battery", "backlight", "keyboardBacklight", "lid", "hibernation", "chargeLimit", "touchpad", "powerProfiles", "powerSaver", "fingerprint", "displayBrightness", "radio", "firmwareSetup", "inputMethods"].includes(need), "unknown need " + need)
 }
 
 // The Network page opens at its own parts by these names (NetworkSection
@@ -123,17 +123,14 @@ const finds = {
   "animations": "Accessibility › Animation effects", "transparency": "Accessibility › Transparency effects",
   "shortcuts": "Keybindings › Keybindings",
   "region": "Language & region › Regional format", "locale": "Language & region › Regional format",
-  "format": "Language & region › Regional format", "language": "Language & region › Regional format",
+  "format": "Language & region › Regional format", "language": "Language & region › Display language",
+  "windows display language": "Language & region › Display language", "add language": "Language & region › Installed languages",
+  "language pack": "Language & region › Installed languages",
   "date format": "Language & region › Regional format", "first day": "Language & region › First day of week"
 }
 const problems = []
 for (const query in finds) if (first(query) !== finds[query]) problems.push(query + " → " + (first(query) || "nothing") + ", not " + finds[query])
 assert.deepStrictEqual(problems, [])
-// With a language installed, its row is what "language" finds (D-343, D-345).
-const withLanguages = Object.assign({ languages: true }, all)
-assert.strictEqual(first("language", withLanguages), "Language & region › Display language")
-assert.strictEqual(first("windows display language", withLanguages), "Language & region › Display language")
-assert.strictEqual(first("windows display language"), "")
 assert.strictEqual(S.byId(entries, "language", "regional-format").under, "Region")
 // The words of a heading or page narrow it: "touchpad scroll" is the touchpad's.
 assert.strictEqual(first("touchpad natural"), "Input › Natural scrolling")
