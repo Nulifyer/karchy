@@ -2405,6 +2405,7 @@
     "one": "%1 running",
     "other": "%1 running"
   },
+  "vms.growExample": "e.g. %1",
   "quickInstall.displayLanguages": "Display languages",
   "quickInstall.popular": "Popular",
   "quickInstall.all": "All",

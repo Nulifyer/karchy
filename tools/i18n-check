@@ -27,10 +27,11 @@ the menu's rows are retitled from en/menu.json. This fails on:
                       (karchy-menu-select, karchy-gum and gum's confirm,
                       choose, input and spin, karchy-file-choose --title).
             A string is text when, with $(...), ${...} and $name taken out,
-            it holds a word of three letters and isn't an identifier
-            ("network.ready", "image/png"). Text that must stay as written
-            (a brand, a command's own name) is listed in tools/i18n-check.allow,
-            and one line is let through by an "i18n: ignore" comment on it.
+            it holds a word of three letters, or "e.g." or "i.e.", and isn't
+            an identifier ("network.ready", "image/png"). Text that must stay
+            as written (a brand, a command's own name) is listed in
+            tools/i18n-check.allow, and one line is let through by an
+            "i18n: ignore" comment on it.
   baseline  what was written before this check existed is listed in
             tools/i18n-check.baseline, by file and string (not by line, so
             edits elsewhere don't disturb it): a file may hold a listed string
@@ -245,6 +246,9 @@ def is_text(literal, allowed):
     if not literal or literal in allowed:
         return False
     if spliced and not literal.startswith("-"):
+        return True
+    # "e.g. 128G": the abbreviation is English though no word has three letters.
+    if re.search(r"\b(?:e\.g|i\.e)\.", literal):
         return True
     # File patterns ("Disk images|*.iso *.img") hold no words.
     if not re.search(r"[A-Za-z]{3}", re.sub(r"\*\.\w+", "", literal)):

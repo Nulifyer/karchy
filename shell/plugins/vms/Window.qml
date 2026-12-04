@@ -941,7 +941,7 @@ Item {
             TextField {
               id: growField
               Layout.preferredWidth: Style.size(110)
-              placeholderText: "e.g. 128G"
+              placeholderText: Commons.I18n.t("vms.growExample").arg("128G")
               onAccepted: if (growButton.enabled) growButton.clicked()
             }
             Button {
