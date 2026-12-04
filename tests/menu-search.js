@@ -118,7 +118,7 @@ const settingFinds = {
   "hostname": "Settings › About / Rename this computer / karchy-settings about rename-this-computer",
   "rename": "Settings › About / Rename this computer / karchy-settings about rename-this-computer",
   "clipboard": "Keybindings / Keybindings / karchy-settings keybindings keybindings",
-  "scroll": "Settings › Input / Scrolling speed / karchy-settings input scrolling-speed",
+  "scroll": "Settings › Input / Scrolling speed / karchy-settings input mouse-scrolling-speed",
   "pointer": "Settings › Input / Pointer speed / karchy-settings input pointer-speed",
   "repeat": "Settings › Input / Key repeat rate / karchy-settings input key-repeat-rate",
   "hdr": "Settings › Displays / Color mode / karchy-settings displays color-mode",
