@@ -496,6 +496,34 @@ function M.move_window(slot, follow)
   end, "o.workspaces.move_window(" .. slot .. (follow == false and ", false" or "") .. ")")
 end
 
+-- Move one window, by address, to a slot on a monitor without following it:
+-- a window dropped on a workspace in the overview (D-315). A workspace that
+-- didn't exist is made on that monitor. A minimized window comes back there
+-- and is no longer minimized from anywhere, as karchy-hyprland-window-restore
+-- leaves it.
+function M.move_window_to(address, slot, monitor_name)
+  return action(function()
+    local monitor = target_monitor(monitor_name)
+    local window = hl.get_window("address:" .. tostring(address))
+    if not monitor or not window then
+      return
+    end
+
+    local id = M.workspace_id(monitor, slot)
+    reclaim(monitor, id)
+    hl.dispatch(hl.dsp.window.move({ workspace = tostring(id), follow = false, window = "address:" .. window.address }))
+    local workspace = hl.get_workspace(id)
+    if workspace and workspace.monitor and workspace.monitor.name ~= monitor.name then
+      hl.dispatch(hl.dsp.workspace.move({ workspace = tostring(id), monitor = monitor.name }))
+    end
+    for _, tag in ipairs(window.tags or {}) do
+      if tag:match("^karchy%-minimized%-from%-%-?%d+$") then
+        hl.dispatch(hl.dsp.window.tag({ tag = "-" .. tag, window = "address:" .. window.address }))
+      end
+    end
+  end, "o.workspaces.move_window_to(" .. literal(address) .. ", " .. slot .. ", " .. literal(monitor_name) .. ")")
+end
+
 -- Move the active workspace to the monitor in a direction, where it joins that
 -- monitor's block, under the same number when it is free. With all ten taken it
 -- keeps its number and stays a guest until its own monitor wants it back.

@@ -221,6 +221,42 @@ setup({ { 1, "DP-1", 2, true }, { 11, "DP-3", 3, true } })
 load("Dell U2720Q ABC123", "config.reloaded")
 check("an unplugged main display moves nothing: " .. held("DP-1"), held("DP-1") == "1:2")
 
+-- ---- the overview's drop (D-315): a window to a slot of a monitor, not
+-- followed; a workspace that didn't exist is made on that monitor
+
+write("monitor-workspaces", BLOCKS)
+setup({ { 1, "DP-1", 1, true }, { 11, "DP-3", 1, true } })
+focused = monitor_of("DP-3")
+local window = { address = "0xabc", tags = { "terminal*", "karchy-minimized-from-1" } }
+local dispatched = {}
+local saved_get_window, saved_dispatch = hl.get_window, hl.dispatch
+hl.get_window = function(selector) return selector == "address:0xabc" and window or nil end
+hl.dsp.window.tag = function(args) return { "tag", args } end
+hl.dispatch = function(action)
+  local kind, args = action[1], action[2]
+  dispatched[#dispatched + 1] = kind
+  if kind == "window_move" then
+    -- Hyprland makes a missing workspace on the focused monitor.
+    if not workspace_of(tonumber(args.workspace)) then
+      workspaces[#workspaces + 1] = { id = tonumber(args.workspace), name = args.workspace, special = false, monitor = focused, windows = 0 }
+    end
+    check("a drop is not followed", args.follow == false)
+    workspace_of(tonumber(args.workspace)).windows = workspace_of(tonumber(args.workspace)).windows + 1
+  elseif kind == "tag" then
+    check("only the minimized mark comes off: " .. args.tag, args.tag == "-karchy-minimized-from-1")
+  else
+    saved_dispatch(action)
+  end
+end
+local M = load(nil, "config.reloaded")
+M.move_window_to("0xabc", 4, "DP-1")()
+check("the window is on DP-1's fourth workspace: " .. held("DP-1"), held("DP-1") == "1:1 4:1")
+check("DP-3 is left as it was: " .. held("DP-3"), held("DP-3") == "11:1")
+check("the focus stays: " .. focused.name, focused.name == "DP-3")
+check("the minimized mark came off", table.concat(dispatched, " "):find("tag") ~= nil)
+check("its expression replays it", o.bind_expressions[M.move_window_to("0xabc", 4, "DP-1")] == 'o.workspaces.move_window_to("0xabc", 4, "DP-1")')
+hl.get_window, hl.dispatch = saved_get_window, saved_dispatch
+
 os.execute("rm -rf " .. state)
 if failed > 0 then
   os.exit(1)
