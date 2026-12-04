@@ -75,9 +75,25 @@ expect "a picture removed" 5
 for name in a b c d; do echo "$name" >"$icons/$name"; done
 expect "four pictures at once, one change" 6
 
+# The pictures' folder deleted and made again: heard once each, and watched
+# again once it is back, a picture written at once included.
+rm -rf "$icons"
+expect "the folder deleted, with its pictures, one change" 7
+mkdir -p "$icons" && echo e >"$icons/e"
+expect "the folder made again with a picture at once, one change" 8
+sleep 0.3
+echo f >"$icons/f"
+expect "a picture in the folder made again" 9
+mv "$icons" "$icons.away"
+expect "the folder moved away" 10
+mv "$icons.away" "$icons"
+expect "and back" 11
+echo g >"$icons/g"
+expect "a picture in it, back" 12
+
 # Nothing polls: with nothing changing, nothing is heard.
 sleep 2
-expect "quiet while nothing changes" 6
+expect "quiet while nothing changes" 12
 
 if ((failures)); then
   echo "folder-watch: $failures failed"
