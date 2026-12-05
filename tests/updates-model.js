@@ -42,7 +42,7 @@ assert.strictEqual(M.runMessage({ state: "cancelled", finished: ago(1) }, now), 
 assert.strictEqual(M.runMessage({ state: "failed", message: "The network went away. Nothing was changed.", finished: ago(1) }, now).kind, "error")
 assert.match(M.runMessage({ state: "failed", message: "", finished: ago(1) }, now).text, /terminal says why/)
 assert.strictEqual(M.runMessage({ state: "stopped", message: "", finished: ago(1) }, now).kind, "warning")
-assert.strictEqual(M.runMessage({ state: "done", message: "Installed, but 1 migration(s) failed; they run again at the next update.", finished: ago(1) }, now).kind, "warning")
+assert.strictEqual(M.runMessage({ state: "done", message: "Installed, but 1 migration failed; it runs again at the next update.", finished: ago(1) }, now).kind, "warning")
 // The step and the message by their ids, whatever language the run's words
 // are in (karchy-update's stepId and messageId); the English words count
 // only in a file from before the ids.

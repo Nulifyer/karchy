@@ -564,7 +564,7 @@
   "pkg.installKeys": "alt-p: toggle description, alt-b/B: build script (AUR), alt-j/k: scroll",
   "pkg.removeKeys": "alt-p: toggle description, alt-j/k: scroll, tab: multi-select",
   "pkg.behind": {
-    "one": "This system is behind: %1 packages have updates waiting, and new packages\ncan't be added until they are installed.",
+    "one": "This system is behind: %1 package has an update waiting, and new packages\ncan't be added until it is installed.",
     "other": "This system is behind: %1 packages have updates waiting, and new packages\ncan't be added until they are installed."
   },
   "pkg.updateFirst": "Update the system first (karchy update), then try again.",
@@ -607,7 +607,7 @@
   "podman.gpuContainersWerentAdded": "GPU containers weren't added; Podman itself is.",
   "podman.podmanWasntAdded": "Podman wasn't added.",
   "podman.stopping": {
-    "one": "Stopping %1 running containers.",
+    "one": "Stopping %1 running container.",
     "other": "Stopping %1 running containers."
   },
   "podman.youHave": "You have %1 containers, %2 images and %3 volumes.",
@@ -1100,8 +1100,8 @@
   "update.offline": "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again.",
   "update.unreachable": "Couldn't reach the package repositories. Check the network and try again.",
   "update.heldPackages": {
-    "one": "%1 package(s) stay as they are, to keep Hyprland and its window titlebars matched",
-    "other": "%1 package(s) stay as they are, to keep Hyprland and its window titlebars matched"
+    "one": "%1 package stays as it is, to keep Hyprland and its window titlebars matched",
+    "other": "%1 packages stay as they are, to keep Hyprland and its window titlebars matched"
   },
   "update.heldRestUpdated": "%1; the rest is updated.",
   "update.heldRestCurrent": "%1; everything else is up to date.",
@@ -1111,8 +1111,8 @@
   "update.changesWait": "They wait for the next update.",
   "update.changesByAdmin": "An administrator's karchy update finishes karchy's changes to this computer.",
   "update.upToDateMigrationsFailed": {
-    "one": "Everything was already up to date, but %1 migration(s) failed; they run again at the next update.",
-    "other": "Everything was already up to date, but %1 migration(s) failed; they run again at the next update."
+    "one": "Everything was already up to date, but %1 migration failed; it runs again at the next update.",
+    "other": "Everything was already up to date, but %1 migrations failed; they run again at the next update."
   },
   "update.agentSkills": "agent skills: %1",
   "update.friendly.firmware": "Device firmware",
@@ -1128,12 +1128,12 @@
   "update.apps": "Apps",
   "update.system": "System",
   "update.systemComponents": {
-    "one": "%1 system component(s)",
-    "other": "%1 system component(s)"
+    "one": "%1 system component",
+    "other": "%1 system components"
   },
   "update.systemIncluding": {
-    "one": "%1 system component(s), including %2",
-    "other": "%1 system component(s), including %2"
+    "one": "%1 system component, including %2",
+    "other": "%1 system components, including %2"
   },
   "update.removedByKarchy": "Removed by karchy",
   "update.noLongerPart": "(no longer part of karchy)",
@@ -1166,8 +1166,8 @@
   "update.paruReview": "paru shows what changed in each AUR package's build files; review it before you continue",
   "update.aurUpdated": "AUR packages updated",
   "update.pacnewWait": {
-    "one": "%1 updated config file(s) wait beside your changed ones:",
-    "other": "%1 updated config file(s) wait beside your changed ones:"
+    "one": "%1 updated config file waits beside your changed one:",
+    "other": "%1 updated config files wait beside your changed ones:"
   },
   "update.mergeWith": "Merge them with: %1",
   "update.reviewWith": "Review them with: %1",
@@ -1176,8 +1176,8 @@
   "update.desktopReloaded": "Desktop reloaded",
   "update.nothingToReload": "Nothing on the desktop to reload",
   "update.completeMigrationsFailed": {
-    "one": "Update complete, but %1 migration(s) failed:",
-    "other": "Update complete, but %1 migration(s) failed:"
+    "one": "Update complete, but %1 migration failed:",
+    "other": "Update complete, but %1 migrations failed:"
   },
   "update.migrationsRunAgain": "They run again at the next update; the log of each is named above.",
   "update.complete": "Update complete",
@@ -1187,8 +1187,8 @@
   "update.orphans": "No longer needed by anything (left installed): %1",
   "update.removeOrphans": "Remove them with: %1",
   "update.installedMigrationsFailed": {
-    "one": "Installed, but %1 migration(s) failed; they run again at the next update.",
-    "other": "Installed, but %1 migration(s) failed; they run again at the next update."
+    "one": "Installed, but %1 migration failed; it runs again at the next update.",
+    "other": "Installed, but %1 migrations failed; they run again at the next update."
   },
   "update.nvidiaStale": "Warning: the NVIDIA driver was updated. Until you restart, apps you open run\nwithout the graphics card: they draw slowly, and games may not start.",
   "update.restartLater": "Restart when convenient to finish the update.",

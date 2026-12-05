@@ -92,7 +92,7 @@ has "battery: the time left is the energy over the draw (2 h 30 min)" "$out" $'t
 
 # karchy-pkg-install-failed: an ignored update isn't one waiting.
 out=$(de karchy-pkg-install-failed)
-has "pending updates: the ignored one isn't counted" "$out" "1 packages have updates waiting"
+has "pending updates: the ignored one isn't counted" "$out" "1 package has an update waiting"
 
 # karchy-feature-vms remove: what still needs a package is named.
 out=$(de karchy-feature-vms remove 2>&1)

@@ -44,8 +44,8 @@ exit 1"
 check "git address: a transport helper" "$(said karchy-git-url-check "ext::sh")" "karchy-git-url-check: 'ext::sh' names a git option or transport helper, not a repository.
 exit 1"
 check "gum: the keys under a choice" "$(karchy-i18n gum.chooseKeys)" "↑↓ move · enter select · esc cancel"
-check "packages: behind" "$(karchy-i18n --count 1 pkg.behind 1)" "This system is behind: 1 packages have updates waiting, and new packages
-can't be added until they are installed."
+check "packages: behind" "$(karchy-i18n --count 1 pkg.behind 1)" "This system is behind: 1 package has an update waiting, and new packages
+can't be added until it is installed."
 
 echo "cli-messages: $pass passed, $failures failed"
 ((failures == 0))

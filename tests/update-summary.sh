@@ -29,7 +29,7 @@ check "summary" "$(show_summary)" "
       Apps
         Firefox                      140.0-1 → 141.0-1
 
-      System  3 system component(s), including Linux kernel, NVIDIA driver
+      System  3 system components, including Linux kernel, NVIDIA driver
 
       Removed by karchy  thunar (no longer part of karchy)
 
@@ -41,7 +41,7 @@ karchy_count=1 latest="" apps=() system=1 notable=() retire_remove=() retire_kee
 check "one of each" "$(show_summary)" "
       karchy: 1 package updated
 
-      System  1 system component(s)"
+      System  1 system component"
 
 changes=$'linux\t6.18.1-1\t6.18.0-1\nkarchy-shell\t0.1.5-1\t0.1.4-1\nnewlib\t1.0-1\t'
 check "every package" "$(show_details)" "
@@ -73,7 +73,7 @@ check "warn and note" "$(warn "$(karchy-i18n update.nvidiaStale | sed '2,$s/^/  
 check "a failed step" "$(karchy-i18n update.stepFailed "sudo pacman -Syu")" \
   "The update stopped: this step failed: sudo pacman -Syu. Nothing was changed. Fix the cause and run karchy update again."
 check "failed migrations" "$(karchy-i18n --count 2 update.installedMigrationsFailed 2)" \
-  "Installed, but 2 migration(s) failed; they run again at the next update."
+  "Installed, but 2 migrations failed; they run again at the next update."
 
 echo "update-summary: $pass passed, $failures failed"
 ((failures == 0))
