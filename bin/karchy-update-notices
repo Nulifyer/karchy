@@ -30,6 +30,7 @@ KARCHY_NOW (unix time) stands in for the clock in tests/update-notices.sh.
 import json
 import locale
 import os
+import re
 import subprocess
 import sys
 import time
@@ -55,15 +56,34 @@ def t(key, *args, count=None):
     return subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
 
 
+def day_month(date_fmt):
+    """The day and the month's short name in a regional format's order, from
+    its full date pattern (glibc's date_fmt) without the weekday, the time,
+    the zone and the year: "%a %-d. %b %H:%M:%S %Z %Y" gives "%-d. %b" (3.
+    Nov), "%a %b %e %r %Z %Y" gives "%b %-d" (Nov 3), "%Y年 %b %e日 %A ..."
+    gives "%b %-d日". "%-d %b" when nothing is left of it."""
+    rest = re.sub(r"%-?[HIkl]:%-?M(:%-?S)?|%-?[YyG]年?|%-?[aAHIklMSTrRZzpPXc]", " ", date_fmt)
+    rest = re.sub(r"%-?[ed]", "%-d", rest).replace("%m", "%-m")
+    rest = re.sub(r"\s+", " ", rest).strip(" ,")
+    return rest if "%-d" in rest and re.search(r"%[bBh]|%-m", rest) else "%-d %b"
+
+
 def day(stamp):
-    """27 Nov: the day, as karchy's notifications write it, with the month's
-    short name in the session's language."""
+    """3 Nov, 3. Nov, Nov 3, 11月 3日: the day, as the person's regional
+    format writes a day of a month, with the month's short name in its
+    language (D-287). "3 Nov" in the C locale."""
     when = datetime.fromtimestamp(stamp, timezone.utc).astimezone()
     try:
-        locale.setlocale(locale.LC_TIME, "")
+        name = locale.setlocale(locale.LC_TIME, "")
     except locale.Error:
-        pass
-    return f"{when.day} {when.strftime('%b')}"
+        name = "C"
+    pattern = "%-d %b"
+    if not re.match(r"(C|POSIX)([._]|$)", name):
+        try:
+            pattern = day_month(subprocess.run(["locale", "date_fmt"], capture_output=True, text=True, check=True).stdout.strip())
+        except (OSError, subprocess.CalledProcessError):
+            pass
+    return when.strftime(pattern)
 
 
 def days(n):

@@ -4,6 +4,9 @@
 # package from the check that first held it and is long from 3 days on.
 # Usage: tests/update-notices.sh [repo root]
 set -uo pipefail
+# Days read "18 Nov" in the C locale; a regional format's own order is
+# checked below from its date pattern.
+export LC_ALL=C
 root=$(realpath "${1:-.}")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
@@ -58,6 +61,17 @@ check "no versions" "$(KARCHY_NOW=$t0 notices hold "$tmp/other" glibc | jq -r .m
   "1 package stays as it is, to keep Hyprland and its window titlebars matched"
 check "a broken record" "$(echo nonsense >"$tmp/broken"; KARCHY_NOW=$t0 notices hold "$tmp/broken" hyprland | jq -r .since)" "2026-11-18T11:06:40Z"
 check "usage" "$(notices hold >/dev/null 2>&1; echo $?)" "2"
+
+# A day of a month in a regional format's order, from glibc's date_fmt.
+day_month() {
+  python3 -I -c 'import importlib.machinery as m, importlib.util as u, sys; l = m.SourceFileLoader("n", sys.argv[1]); n = u.module_from_spec(u.spec_from_loader("n", l)); l.exec_module(n); print(n.day_month(sys.argv[2]))' "$root/bin/karchy-update-notices" "$1" 2>/dev/null
+}
+check "German: 3. Nov" "$(day_month '%a %-d. %b %H:%M:%S %Z %Y')" "%-d. %b"
+check "US English: Nov 3" "$(day_month '%a %b %e %r %Z %Y')" "%b %-d"
+check "French: 3 nov." "$(day_month '%a %d %b %Y %T %Z')" "%-d %b"
+check "Japanese: 11月 3日" "$(day_month '%Y年 %b %e日 %A %H:%M:%S %Z')" "%b %-d日"
+check "Chinese: 11月 3日" "$(day_month '%Y年 %m月 %d日 %A %H:%M:%S %Z')" "%-m月 %-d日"
+check "a pattern with no day" "$(day_month '%H:%M')" "%-d %b"
 
 echo "update-notices: $pass passed, $failures failed"
 ((failures == 0))

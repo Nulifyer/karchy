@@ -6,6 +6,9 @@
 # end; --quiet announces nothing; an unreachable channel keeps what was known.
 # Usage: tests/update-check.sh [repo root]
 set -uo pipefail
+# Notices write days as the C locale does ("18 Nov"); tests/update-notices.sh
+# checks the regional formats' own order.
+export LC_ALL=C
 root=$(realpath "${1:-.}")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
