@@ -47,7 +47,11 @@ if [[ ${1:-} == "--remove" ]]; then
   label=$(lsblk -dno LABEL "$device")
   size=$(lsblk -dno SIZE "$device" | tr -d " ")
 
-  say diskKeep.stopKeepingMounted "${label:-the disk}" "$size" "$device" "$mount"
+  if [[ -n $label ]]; then
+    say diskKeep.stopKeepingMounted "$label" "$size" "$device" "$mount"
+  else
+    say diskKeep.stopKeepingUnnamed "$size" "$device" "$mount"
+  fi
   say diskKeep.unmountedNowNoLonger
   echo
   [[ -n $confirmed ]] || karchy-gum confirm "$(karchy-i18n disk.stopKeeping)" || exit 130

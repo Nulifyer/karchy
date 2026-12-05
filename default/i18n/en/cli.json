@@ -182,6 +182,7 @@
   "diskHealth.passwordResult": "Your password, to read the check's result:",
   "diskKeep.notDiskKarchyKeeps": "%1 is not a disk karchy keeps mounted.",
   "diskKeep.stopKeepingMounted": "Stop keeping %1 (%2, %3) mounted at %4.",
+  "diskKeep.stopKeepingUnnamed": "Stop keeping the disk (%1, %2) mounted at %3.",
   "diskKeep.unmountedNowNoLonger": "It is unmounted now and no longer mounts at startup. The files on it are not touched.",
   "diskKeep.useProbablyOpenApp": "%1 is in use, probably open in an app or a terminal. Close it and try again; nothing was changed.",
   "diskKeep.doneNoLongerKept": "Done: %1 is no longer kept at %2.",
