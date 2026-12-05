@@ -750,6 +750,15 @@ open_app() {
 
 [[ -r $CATALOG ]] || die "$(karchy-i18n quickInstall.quickInstallListMissing "$CATALOG")"
 
+# Its arguments as one list, with the language's separator (", ", "、"):
+# the parts of a setup that failed.
+join_list() {
+  local sep out="" item
+  sep=$(karchy-i18n quickInstall.listSeparator)
+  for item in "$@"; do out+=${out:+$sep}$item; done
+  printf '%s' "$out"
+}
+
 # The user-level part of an app's setup: user services and commands run as
 # you. Prints what failed, one item per line.
 user_setup() {
@@ -812,7 +821,7 @@ setup_for_me() {
     [[ -z $unit ]] || systemctl --user enable --now "$unit" >>"$log" 2>&1 || problems+=("$(karchy-i18n quickInstall.turningYou "$unit")")
   done < <(jq -r '.userServices[]? // empty' <<<"$need")
   if ((${#problems[@]})); then
-    echo "failed $id $(karchy-i18n quickInstall.didntWork "$(printf '%s, ' "${problems[@]}" | sed 's/, $//')")"
+    echo "failed $id $(karchy-i18n quickInstall.didntWork "$(join_list "${problems[@]}")")"
   else
     echo "done $id${added:+ signin}"
   fi
@@ -820,7 +829,7 @@ setup_for_me() {
 
 # The window's install or removal of several apps (D-109).
 apply() {
-  local verb=$1 id app repo=() term=() state rest problems log code=0
+  local verb=$1 id app repo=() term=() state rest problems failed=() log code=0
   shift
   [[ $verb == install || $verb == remove || $verb == setup ]] || die "Usage: karchy-quick-install apply install|remove|setup <id>..."
   log="${XDG_STATE_HOME:-$HOME/.local/state}/karchy/quick-install.log"
@@ -884,10 +893,12 @@ apply() {
       [[ $state == pkexec ]] && { code=$id; continue; }
       if [[ $state == "done" && $verb == install ]]; then
         app=$(entry "$id")
-        problems=$(user_setup "$app" 2>>"$log" | paste -sd, - | sed 's/,/, /g')
+        mapfile -t failed < <(user_setup "$app" 2>>"$log")
+        problems=$(join_list "${failed[@]}")
         [[ -z $problems ]] || { state=failed rest=$(karchy-i18n quickInstall.installedBut "$problems"); }
       elif [[ $state == "done" && $verb == remove ]]; then
-        problems=$(user_teardown "$(entry "$id")" 2>>"$log" | paste -sd, - | sed 's/,/, /g')
+        mapfile -t failed < <(user_teardown "$(entry "$id")" 2>>"$log")
+        problems=$(join_list "${failed[@]}")
         [[ -z $problems ]] || { state=failed rest=$(karchy-i18n quickInstall.removedBut "$problems"); }
       fi
       [[ $state == "done" || $state == failed ]] && final[$id]=1
