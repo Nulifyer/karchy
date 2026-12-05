@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Toggle bar visibility without killing the Karchy shell (on hides the bar, off shows it)
+# karchy:summary=Toggle bar visibility without killing the karchy shell (on hides the bar, off shows it)
 # karchy:args=[toggle|on|off]
 # karchy:examples=karchy toggle bar | karchy toggle bar off | karchy toggle bar on
 

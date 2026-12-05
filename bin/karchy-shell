@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Send an IPC call to the running Karchy shell
+# karchy:summary=Send an IPC call to the running karchy shell
 # karchy:args=[-q] <target> <method> [args...]
 # karchy:examples=karchy shell shell ping | karchy-shell shell toggle karchy.menu '{"menu":"root"}'
 
@@ -20,7 +20,7 @@ if (( $# == 0 )) || [[ $1 == "-h" || $1 == "--help" ]]; then
   cat <<USAGE
 Usage: karchy-shell [-q] <target> <method> [args...]
 
-Forwards an IPC call to the running Karchy shell. The shell is expected
+Forwards an IPC call to the running karchy shell. The shell is expected
 to already be running; this command does not start it.
 
 Options:

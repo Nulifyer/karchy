@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Launch the Karchy shell with its log kept in the journal
+# karchy:summary=Launch the karchy shell with its log kept in the journal
 # karchy:hidden=true
 
 # Quickshell only logs to its instance runtime dir (tmpfs), so when the shell
@@ -88,10 +88,10 @@ while true; do
   fi
 
   if (( ++attempts > 5 )); then
-    logger -t karchy-shell "Giving up on the Karchy shell after $attempts relaunches in under a minute."
+    logger -t karchy-shell "Giving up on the karchy shell after $attempts relaunches in under a minute."
     exit 1
   fi
 
-  logger -t karchy-shell "Karchy shell exited with status $status; relaunching."
+  logger -t karchy-shell "karchy shell exited with status $status; relaunching."
   sleep 1
 done
