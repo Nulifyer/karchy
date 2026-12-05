@@ -276,5 +276,14 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The root helpers refuse what a hostile caller sends, and root ignores a test's environment
         run: tests/root-helpers.sh
+      - name: UEFI firmware where Arch's edk2-ovmf puts it, for karchy vm
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends ovmf
+          sudo mkdir -p /usr/share/edk2/x64
+          sudo ln -sf /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd
+          sudo ln -sf /usr/share/OVMF/OVMF_CODE_4M.secboot.fd /usr/share/edk2/x64/OVMF_CODE.secboot.4m.fd
+          sudo ln -sf /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/edk2/x64/OVMF_VARS.4m.fd
+          ls -lL /usr/share/edk2/x64
       - name: A VM's shared folder mounts only where a guest's files go (D-335)
         run: tests/karchy-vm.sh
