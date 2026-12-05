@@ -112,6 +112,18 @@ check_fails "a placeholder English doesn't have" "$fr" \
   '{"network.joined": "Connecté à %2"}' "fr: placeholder shell:network.joined: has [%2], English has [%1]"
 check_fails "a placeholder left out" "$fr" \
   '{"network.joined": "Connecté"}' "fr: placeholder shell:network.joined: has [], English has [%1]"
+# A Windows share in the English (\\nas\media) is kept as it is: a lost
+# backslash once turned "\\nas" into a line break.
+encli=$tree/default/i18n/en/cli.json frcli=$tree/default/i18n/fr/cli.json
+saved_en=$(cat "$encli") saved_fr=$(cat "$frcli")
+printf '%s\n' '{"update.later": "Later", "files.share": "a share such as \\\\nas\\media"}' >"$encli"
+printf '%s\n' '{"update.later": "Plus tard", "files.share": "un partage comme \\\nas\\media"}' >"$frcli"
+out=$(cov --check); status=$?
+is "a backslash word changed: --check fails" "$status" "1"
+has "...naming it" "$out" 'fr: verbatim cli:files.share: lacks \\nas\media as English writes it'
+printf '%s\n' '{"update.later": "Plus tard", "files.share": "un partage comme \\\\nas\\media"}' >"$frcli"
+lacks "...kept as it is, it passes" "$(cov --check)" "verbatim"
+printf '%s\n' "$saved_en" >"$encli"; printf '%s\n' "$saved_fr" >"$frcli"
 check_fails "a plural entry without the forms French uses" "$fr" \
   '{"bluetooth.deviceCount": {"one": "%1 appareil", "other": "%1 appareils"}}' \
   "fr: plural shell:bluetooth.deviceCount: has forms one, other; fr uses one, many, other"

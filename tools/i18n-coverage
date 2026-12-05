@@ -31,6 +31,8 @@ What it finds, per language:
                round, or forms that aren't the ones the language's plural
                rule uses (default/i18n/plural.jq).
   empty        an empty string.
+  verbatim     a word of English's with a backslash in it (a Windows share,
+               \\\\nas\\media) isn't in the translation as it is.
   invalid      a catalog that isn't a JSON object, a menu row that isn't an
                object of fields, a missing catalog, no locales.json entry.
 
@@ -39,7 +41,7 @@ What it finds, per language:
                and whose translation isn't that word. For review: a term
                can read differently in context.
 
---check fails only on extra, placeholder, plural, empty and invalid:
+--check fails only on extra, placeholder, plural, empty, verbatim and invalid:
 missing and stale units read in English or in their old words, which is how
 a language that isn't complete works (docs/releasing.md checks them before
 a stable release).
@@ -66,7 +68,7 @@ ORDER = ("zero", "one", "two", "few", "many", "other")
 PLACEHOLDER = re.compile(r"%(\d)")
 MANIFEST = "translated-from.json"
 GLOSSARY = "tools/i18n-glossary"
-STRUCTURAL = ("extra", "placeholder", "plural", "empty", "invalid")
+STRUCTURAL = ("extra", "placeholder", "plural", "empty", "verbatim", "invalid")
 KINDS = ("missing", "stale", "unstamped") + STRUCTURAL + ("glossary",)
 
 
@@ -160,6 +162,9 @@ def unit_problems(root, code, unit, value, english):
         return [("empty", "is empty")]
     if placeholders(value) != placeholders(english):
         return [("placeholder", f"has {holes(placeholders(value))}, English has {holes(placeholders(english))}")]
+    lost = [word for word in re.findall(r"\S*\\\S*", english) if word not in value]
+    if lost:
+        return [("verbatim", f"lacks {', '.join(lost)} as English writes it")]
     return []
 
 
