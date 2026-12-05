@@ -8,6 +8,9 @@
 # issue and leaves the list and main as they were.
 # Usage: tests/popularity-ci.sh [repo root]
 set -uo pipefail
+# The issue's maintainer comes from GH_REPO below, not from the CI run's
+# repository (GitHub Actions sets GITHUB_REPOSITORY_OWNER).
+unset GITHUB_REPOSITORY_OWNER KARCHY_MAINTAINER
 root=$(realpath "${1:-.}")
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
