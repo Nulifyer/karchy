@@ -10,6 +10,8 @@
 # agent's config folder appearing: karchy-agent-skills-agent@.path.
 [Unit]
 Description=Watch karchy's agent skills
+# The sign-in screen's account (greeter, home /) has no skills folder.
+ConditionUser=!@system
 
 [Path]
 PathChanged=/usr/share/karchy/agents/skills

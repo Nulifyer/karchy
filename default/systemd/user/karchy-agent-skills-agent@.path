@@ -12,6 +12,8 @@
 # finished.
 [Unit]
 Description=Watch for ~/.%I to appear, for its agent skills
+# The sign-in screen's account (greeter, home /) has no skills folder.
+ConditionUser=!@system
 
 [Path]
 PathExists=%h/.%I

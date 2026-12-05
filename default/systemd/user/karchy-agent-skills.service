@@ -8,6 +8,8 @@
 # it never moves, so a unit from before --no-move can't trigger one; D-180.)
 [Unit]
 Description=Link karchy's agent skills
+# The sign-in screen's account (greeter, home /) has no skills folder.
+ConditionUser=!@system
 ConditionPathExists=/usr/bin/karchy-agent-skills
 
 [Service]

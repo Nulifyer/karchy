@@ -5,6 +5,8 @@
 # update or a skills folder changing runs the command again.
 [Unit]
 Description=Link agent skills for ~/.%I
+# The sign-in screen's account (greeter, home /) has no skills folder.
+ConditionUser=!@system
 
 [Service]
 Type=oneshot
