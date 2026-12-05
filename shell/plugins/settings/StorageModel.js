@@ -215,7 +215,7 @@ function shareState(share) {
   var state = share && share.state
   if (state === "private")
     return share.keeper ? Words.fill(Words.t("storage.share.privateTo", "only %1 can open it"), [share.keeper])
-      : Words.t("storage.share.privateKeeper", "only its keeper can open it")
+      : Words.t("storage.share.privateKeeper", "only the person who set it up can open it")
   return state === "connected" ? Words.t("storage.share.connected", "connected")
     : state === "unreachable" ? Words.t("storage.share.unreachable", "not reachable")
     : Words.t("storage.share.whenOpened", "connects when opened")
@@ -260,10 +260,10 @@ function shareAccess(share) {
   if (access === "everyone")
     note = share.mine ? Words.fill(Words.t("storage.access.usesYours", "Everyone uses your account on %1."), [names.server])
       : keeper ? Words.fill(Words.t("storage.access.usesKeepers", "Everyone uses %1's account on %2."), [keeper, names.server])
-      : Words.fill(Words.t("storage.access.usesItsKeepers", "Everyone uses its keeper's account on %1."), [names.server])
+      : Words.fill(Words.t("storage.access.usesItsKeepers", "Everyone uses the account of the person who set it up, on %1."), [names.server])
   else if (share.manage !== true)
     note = keeper ? Words.fill(Words.t("storage.access.keeperChanges", "%1 or an administrator can change this."), [keeper])
-      : Words.t("storage.access.keeperOrAdmin", "The person who kept it or an administrator can change this.")
+      : Words.t("storage.access.keeperOrAdmin", "The person who set it up or an administrator can change this.")
   return { value: access, options: options, canChange: share.manage === true, note: note }
 }
 
