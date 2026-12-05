@@ -52,11 +52,11 @@ Note in the issue each area that changed, and these in particular, which decide 
 
 ### 2. Translations
 
-Every language karchy ships is complete and current for the candidate.
+Every language karchy ships besides English is complete and current for the candidate. While `default/i18n/` holds English alone, this step is the first item.
 
 - `tools/i18n-check` passes and its baseline (`tools/i18n-check.baseline`) didn't grow.
 - `tools/i18n-coverage --summary` lists, per language in `default/i18n/`, what is missing (English added it), stale (English changed since it was translated: the old translation says the old thing), unstamped and wrong; `tools/i18n-coverage` lists each string. The pass leaves every language at all of its strings translated and current, with no error.
-- Translated by an agent per language from `tools/i18n-coverage --todo <code>`, as `docs/development.md` › Fixing a translation says: placeholders (`%1`), plural forms (`plural.jq`), the language's glossary (`tools/i18n-glossary/<code>.tsv`) and the terms its catalog already uses; then `tools/i18n-coverage --stamp <code>`, `--check` and `--glossary <code>` (a term said otherwise is looked at, not changed blindly). Translation fix issues are closed in the same pass. Then `tests/languages.sh`, and Settings rendered in German (long words) and in each other script its languages use (CJK, for Japanese and Chinese) at the narrow width, looking for cut-off or overflowing text.
+- Translated by an agent per language from `tools/i18n-coverage --todo <code>`, as `docs/development.md` › Fixing a translation says: placeholders (`%1`), plural forms (`plural.jq`), the language's glossary (`tools/i18n-glossary/<code>.tsv`) and the terms its catalog already uses; then `tools/i18n-coverage --stamp <code>`, `--check` and `--glossary <code>` (a term said otherwise is looked at, not changed blindly). Then `tests/languages.sh`, and Settings rendered in German (long words) and in each other script its languages use (CJK, for Japanese and Chinese) at the narrow width, looking for cut-off or overflowing text.
 
 ### 3. Updating from stable
 
@@ -84,7 +84,7 @@ For each surface that changed (from step 1), as a person meets it:
 
 - Walk the flow end to end in the VM: what someone wants to do, from where they'd start (the menu, the bar, Settings' search), to done, including the wrong answer, the cancel and the empty state. The flows already written down in `.agents/TESTING.md` and the task records are run again where their area changed.
 - Review it against the `frontend-design` skill and AGENTS.md's UI rules: Windows' wording and layout unless karchy behaves differently, sparse text, no "not yet" wording, keyboard only (Tab, Esc, Enter), tooltips on icon-only controls.
-- Look at it in the default theme, a light theme, a contrast theme (Settings › Accessibility), at the narrow width, and in a translated language.
+- Look at it in the default theme, a light theme, a contrast theme (Settings › Accessibility), at the narrow width, and in a translated language when karchy ships one.
 - Compare with `$S`: render the same pages from both and put them side by side in the issue. Anything that got worse is fixed or is the maintainer's call.
 - Retake the pictures in `docs/screenshots` (`tools/readme-shots`) and the theme previews (`tools/theme-previews`) when what they show changed.
 

@@ -467,13 +467,26 @@ fi
 
 # On a terminal the question is asked in the person's language, and its
 # words for yes and no are answers (German's ja, here), as is yes itself.
+# karchy ships English alone (D-349): the German is the test's own.
+lang_root=$work/lang-root
+mkdir -p "$lang_root/default/i18n/de"
+cp -r "$root/default/i18n/en" "$root/default/i18n/locales.json" "$root/default/i18n/plural.jq" "$lang_root/default/i18n/"
+echo '{}' >"$lang_root/default/i18n/de/shell.json"
+echo '{}' >"$lang_root/default/i18n/de/menu.json"
+cat >"$lang_root/default/i18n/de/cli.json" <<'JSON'
+{
+  "bluetooth.pair.confirm": "Zeigt das Gerät %1 an? Geben Sie ja oder nein ein.",
+  "bluetooth.pair.yesWord": "ja",
+  "bluetooth.pair.noWord": "nein"
+}
+JSON
 answer_on_terminal() {
   local language=$1 answer=$2
   : >"$FAKE_LOG"
   mkdir -p "$work/config/karchy"
   printf '%s\n' "$language" >"$work/config/karchy/language"
   { sleep 2; printf '%s\n' "$answer"; sleep 3; } |
-    XDG_CONFIG_HOME="$work/config" KARCHY_PATH="$root" FAKE_SCENARIO=confirm \
+    XDG_CONFIG_HOME="$work/config" KARCHY_PATH="$lang_root" FAKE_SCENARIO=confirm \
       timeout 20 script -qec "karchy-bluetooth-pair $address" /dev/null >"$work/terminal" 2>&1
 }
 if command -v script >/dev/null; then

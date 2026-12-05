@@ -179,9 +179,7 @@ Shortcuts work in every layout. They are read in the first layout, so one that c
 
 ## Display language
 
-karchy is in English. **Settings › Language & region › Display language** also lists German, Spanish (Mexico), French, Japanese, Portuguese (Brazil) and Chinese (Simplified). Pick one and its package is installed (`karchy-lang-<code>`; Japanese and Chinese bring the Noto CJK fonts) and karchy's menu, windows and notifications switch to it. Apps you open from then on follow it too. Quick install lists the same languages under Display languages, and `karchy language add <code> --switch` does the same from a terminal.
-
-These languages are machine-translated, and no native speaker has reviewed them. Text a language doesn't have shows in English. If a word is wrong or reads oddly, report it with the [Translation fix](https://github.com/Nulifyer/karchy/issues/new?template=translation.md) form: the language, where you saw it, what it says and what it should say. Catalogs are plain JSON, so a fix can also be a pull request ([Fixing a translation](development.md#fixing-a-translation)).
+karchy is in English. Its text is kept in catalogs (`default/i18n/en/`) so that a language package, `karchy-lang-<code>`, can translate it; **Settings › Language & region › Display language** lists English and any language package installed or in the package repositories, and karchy's repository has English alone.
 
 ## Your own config files
 

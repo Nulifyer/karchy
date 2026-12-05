@@ -67,8 +67,10 @@ is "...and karchy-lang-fr from default/i18n/fr" "$(names "$t/build")" "karchy-la
 mkdir -p "$t/shipped"
 cp -r "$root/default" "$root/LICENSE" "$t/shipped/"
 build_dir "$t/build-shipped" "$t/shipped"
-shipped_codes=$(jq -r 'keys - ["en"] | .[]' "$root/default/i18n/locales.json")
-is "...one package for each language locales.json describes" "$(names "$t/build-shipped")" \
+# The folders under default/i18n besides English: none while karchy ships
+# English alone (D-349), and then no package.
+shipped_codes=$(find "$root/default/i18n" -mindepth 1 -maxdepth 1 -type d ! -name en -printf '%f\n' | sort)
+is "...one package for each language folder default/i18n has" "$(names "$t/build-shipped")" \
   "$(for code in $shipped_codes; do printf 'karchy-lang-%s ' "${code,,}"; done | sed 's/ $//')"
 
 pkg=""
@@ -89,7 +91,7 @@ if [[ -z ${NO_MAKEPKG:-} ]] && command -v makepkg >/dev/null && command -v faker
 else
   echo "skip makepkg is not here: the package() functions stand in"
 fi
-if [[ -n $pkg ]]; then
+if [[ -n $pkg && -n $shipped_codes ]]; then
   if (cd "$t/build-shipped" && PKGDEST=$t/build-shipped SRCDEST=$t/build-shipped BUILDDIR=$t/build-shipped/work \
     makepkg --config "$t/makepkg.conf" --nodeps --noconfirm >"$t/makepkg-shipped.log" 2>&1); then
     for code in $shipped_codes; do
@@ -477,11 +479,11 @@ has "...and says why" "$out" "French can't be added: the package repositories ha
 out=$(run karchy-language add xx 2>&1)
 has "an unknown code is refused" "$out" "Unknown language code: xx"
 
-# The registry describes karchy's languages, each with its folder; the test
-# language never reaches them.
-is "the shipped locales.json lists English and karchy's languages" "$(jq -r 'keys | join(" ")' "$root/default/i18n/locales.json")" \
-  "de en es-MX fr ja pt-BR zh-CN"
+# Each language karchy ships has its entry in the registry and its three
+# catalogs; the test language never reaches them.
+has "the shipped locales.json describes English" "$(jq -r 'keys | join(" ")' "$root/default/i18n/locales.json")" "en"
 for code in $shipped_codes; do
+  jq -e --arg c "$code" 'has($c)' "$root/default/i18n/locales.json" >/dev/null || bad "locales.json has no entry for $code"
   [[ -f $root/default/i18n/$code/shell.json && -f $root/default/i18n/$code/cli.json && -f $root/default/i18n/$code/menu.json ]] ||
     bad "default/i18n/$code/ lacks a catalog"
 done
