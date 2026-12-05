@@ -610,7 +610,7 @@
     "one": "Stopping %1 running container.",
     "other": "Stopping %1 running containers."
   },
-  "podman.youHave": "You have %1 containers, %2 images and %3 volumes.",
+  "podman.youHave": "Containers: %1. Images: %2. Volumes: %3.",
   "podman.deleteToo": "Delete them too?",
   "powerProfile.powerProfileNotAvailable": "Power profile is not available: %1",
   "printing.added": "Printers & scanners added",
