@@ -67,6 +67,8 @@ tools/vm exec 'mkdir -p /root/karchy && mount -t 9p -o trans=virtio,version=9p20
 
 To test an update, change the checkout, run `packaging/build` again and run `karchy update` in the VM. Only the packages whose contents changed get new versions.
 
+Then `tools/vm stop` and `tools/vm run --headless`; `tools/vm unlock` types the disk password once the boot asks for it. `tests/vm-smoke.sh` does all of this and checks the result, as CI's `vm` job does before nightly: with `tools/vm repo` running, `packaging/ci/dev-repo` (this commit on top of nightly's repository), then `tests/vm-smoke.sh` for a fresh install or `tests/vm-smoke.sh --update` for nightly updated to the build. Its results are in `out/vm-smoke/<vm>/`.
+
 To measure a release's footprint (memory at idle, disk, packages, services, boot), run `tools/footprint` as root in the VM after the desktop has been idle for about 13 minutes, and compare it with the last one in `docs/evidence/footprint/`, whose README has the whole run.
 
 ### On a Proxmox host

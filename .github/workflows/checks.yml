@@ -72,6 +72,69 @@ jobs:
       - name: The lint tool itself, on a made-up tree
         run: tests/lint.sh
 
+  # karchy installed in a VM from this commit's packages and started
+  # (tests/vm-smoke.sh), before nightly publishes the commit: on a push to
+  # main, a bot's dispatch on main and Actions › checks › Run workflow. Two
+  # runs side by side: a fresh install, and nightly as published updated to
+  # this build with karchy update, the path karchy machines take. A newer
+  # push cancels an older one's runs, so nightly takes the newest commit.
+  # The commit installed in a VM, and nightly as published updated to it,
+  # each signed in to the desktop (tests/vm-smoke.sh). On main, so nightly
+  # publishes only what started; a newer push cancels the older run, which
+  # neither publishes nor opens "Checks failed on main".
+  vm:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        path: [install, update]
+    concurrency:
+      group: vm-${{ github.ref }}-${{ matrix.path }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v4
+        # The build's version counts the commits since the last tag.
+        with: { fetch-depth: 0 }
+      - name: KVM for the runner's user; QEMU, and UEFI firmware where karchy vm looks
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 qemu-system-modules-spice qemu-utils ovmf socat archlinux-keyring
+          sudo mkdir -p /usr/share/edk2/x64 /usr/share/pacman/keyrings
+          sudo ln -sf /usr/share/OVMF/OVMF_CODE_4M.fd /usr/share/edk2/x64/OVMF_CODE.4m.fd
+          sudo ln -sf /usr/share/OVMF/OVMF_VARS_4M.fd /usr/share/edk2/x64/OVMF_VARS.4m.fd
+          sudo ln -sf /usr/share/keyrings/archlinux.gpg /usr/share/pacman/keyrings/archlinux.gpg
+          ls -l /dev/kvm
+      - name: This commit's packages on top of nightly's repository (packaging/ci/dev-repo)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: packaging/ci/dev-repo
+      - name: The Arch ISO, checked against its signature
+        run: tools/vm fetch
+      - name: Install karchy in a VM and start it (tests/vm-smoke.sh)
+        env:
+          KARCHY_VM_GL: "0"
+          # karchy vm says what it does through karchy-i18n, from this checkout.
+          KARCHY_PATH: ${{ github.workspace }}
+          PATH_ARG: ${{ matrix.path == 'update' && '--update' || '' }}
+        run: |
+          export PATH="$PWD/bin:$PATH"
+          tools/vm repo >"$RUNNER_TEMP/repo.log" 2>&1 &
+          # shellcheck disable=SC2086 # empty for a fresh install
+          tests/vm-smoke.sh $PATH_ARG --out "out/vm-smoke/${{ matrix.path }}"
+      - name: Keep the install log, journals and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vm-${{ matrix.path }}
+          path: out/vm-smoke/
+          if-no-files-found: ignore
+
   release:
     runs-on: ubuntu-latest
     steps:

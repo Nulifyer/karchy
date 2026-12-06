@@ -171,6 +171,8 @@ tools/vm stop [--force]              # clean shutdown; --force pulls the plug (r
 tools/vm snap/restore <name>         # retry installs from a known state
 tools/vm repo                        # serve out/repo-<channel> (from packaging/build) to guests at http://10.0.2.2:8090
 tools/vm unlock [password]           # type the disk password once the boot asks for it (the disk goes quiet after the kernel and initramfs are read)
+packaging/ci/dev-repo                # this commit's packages on top of nightly's published repository, unsigned, into out/repo-dev
+tests/vm-smoke.sh [--update]         # with tools/vm repo serving out/: install from out/repo-dev (or nightly, then karchy update to it), unlock, sign in, check (checks.yml's vm job)
 ```
 
 Inside the live ISO: `mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy` (not under `/mnt`, which the installer mounts over), then `/root/karchy/install/karchy-install --config /root/karchy/tests/vm-install.conf`. Build the packages first with `packaging/build`.

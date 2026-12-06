@@ -20,6 +20,7 @@ What AGENTS.md asks of every change, which `checks.yml` enforces where it can:
 - A UI change is reviewed against the `frontend-design` skill and seen in an offscreen render (`tools/shell-render`), in the default theme at least.
 - New interface text goes through the catalogs (`I18n.t`, `karchy-i18n`). The other languages may lack it: until it is translated it shows in English, which is fine on nightly.
 - A change that touches root's code gets the root surface review of D-337 (`tests/root-surface.py`'s allowlist changes only with a reason).
+- On main, `checks.yml`'s `vm` job installs the commit in a VM and updates nightly as published to it (`tests/vm-smoke.sh`, `docs/maintenance.md` › Releases); nightly waits for it.
 - **A VM run before the push** when the change alters how a machine updates or starts: a migration (run it twice in the VM: the second run changes nothing), a retired or demoted package, a change to `karchy update`, the boot path (Limine, mkinitcpio, Plymouth, greetd, the session start), or the installer. Nightly machines take it within the hour.
 - Docs, skills and `docs/maintenance.md` rows in the same commit as the behaviour they describe.
 

@@ -1,0 +1,37 @@
+#!/bin/bash
+# Build this checkout's commit into out/repo-dev the way nightly would
+# publish it, unsigned, for a VM test (checks.yml's vm job installs from it
+# with tests/vm-smoke.sh).
+#
+# Usage: packaging/ci/dev-repo
+#
+# As packaging/ci/publish builds nightly: the nightly repository published
+# on GitHub is downloaded, and packaging/build --native adds what this commit
+# changes (a native package only when its version is new, so Files' module,
+# bees and the titlebars come from nightly unless this commit moves them).
+# Nothing is signed or uploaded: the published signatures are dropped, so
+# the whole repository is unsigned and a test VM reads it with SigLevel
+# Optional (tests/vm-install.conf). The build is the dev channel's, which
+# versions every package above nightly's.
+#
+# Needs gh (signed in, or GH_TOKEN) and what packaging/build needs (podman).
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
+repo="$ROOT/out/repo-dev"
+
+rm -rf "$repo"
+mkdir -p "$repo"
+echo "dev-repo: downloading nightly's repository"
+gh release download repo-nightly --repo "${GH_REPO:-Nulifyer/karchy}" --dir "$repo" --clobber
+rm -f "$repo"/*.sig "$repo/history"
+# The published database files are copies under pacman's names; repo-add
+# keeps them as links to the .tar.gz it writes (publish does the same).
+for db in karchy.db karchy.files; do
+  rm -f "$repo/$db"
+  [[ -f $repo/$db.tar.gz ]] && ln -s "$db.tar.gz" "$repo/$db"
+done
+echo "dev-repo: nightly holds $(sed -n 's/^COMMIT=//p' "$repo/release" 2>/dev/null || echo nothing)"
+
+"$ROOT/packaging/build" --channel dev --repo "$repo" --native
