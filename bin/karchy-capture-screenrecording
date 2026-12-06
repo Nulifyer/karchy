@@ -67,6 +67,8 @@ CANCEL_FILE="$RUNTIME_DIR/karchy-screenrecord-cancel"
 # whose picker waits on the user.
 READY_TIMEOUT_TICKS=75
 LOG_FILE="$RUNTIME_DIR/karchy-screenrecord.log"
+# The command line, for the log of each recorder tried.
+SCRIPT_ARGS="$*"
 
 for arg in "$@"; do
   case "$arg" in
@@ -375,7 +377,7 @@ start_screenrecording() {
 
   for backend in $(recorder_backends); do
     [[ $backend == "wf-recorder" && $target == "portal" ]] && continue
-    echo "===== $(date '+%F %T') args: $* backend: $backend target: $target =====" >>"$LOG_FILE"
+    echo "===== $(date '+%F %T') args: $SCRIPT_ARGS backend: $backend target: $target =====" >>"$LOG_FILE"
 
     if [[ $backend == "wf-recorder" ]]; then
       launch_wf_recorder "$target" "$filename" || continue
