@@ -10,6 +10,6 @@ Exec=karchy-files %U
 Icon=karchy-files
 Terminal=false
 Categories=System;FileTools;FileManager;
-Keywords=files;folders;explorer;drives;network;share;smb;
+Keywords=folders;explorer;drives;network;share;smb;
 MimeType=inode/directory;application/zip;application/x-7z-compressed;application/vnd.rar;application/x-rar;application/x-tar;application/x-compressed-tar;application/x-xz-compressed-tar;application/x-zstd-compressed-tar;application/x-bzip2-compressed-tar;application/gzip;application/x-xz;application/zstd;application/x-cpio;application/x-iso9660-image;
 StartupNotify=false
