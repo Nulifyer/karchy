@@ -272,7 +272,9 @@ compress() {
 # type with QEMU's version in it. karchy vm starts QEMU by its name on the
 # PATH, so for this boot a stand-in in the VM's folder runs it with -cpu host
 # under another name (every feature of the host's processor, so the guest is
-# as fast) and the machine's name in SMBIOS. QEMU takes the last -cpu.
+# as fast) and the machine's name in SMBIOS. QEMU takes the last -cpu. A
+# second monitor socket beside karchy vm's, qmp-record.sock, is for
+# tools/readme-demo's recorder, so keys and the pointer don't wait for it.
 cmd_run() {
   local bin="$VM_ROOT/$VM_NAME/readme-shots-bin"
   [[ -f $VM_ROOT/$VM_NAME/disk.qcow2 ]] || die "no VM '$VM_NAME'"
@@ -281,7 +283,11 @@ cmd_run() {
 #!/bin/bash
 # tools/readme-shots: QEMU with generic hardware names, for one boot.
 PATH=\${PATH#"$bin:"}
-exec qemu-system-x86_64 "\$@" -cpu "host,model-id=$CPU_NAME" \\
+extra=()
+for arg; do
+  [[ \$arg == unix:*/qmp.sock,* ]] && extra+=(-qmp "\${arg/\/qmp.sock,/\/qmp-record.sock,}")
+done
+exec qemu-system-x86_64 "\$@" "\${extra[@]}" -cpu "host,model-id=$CPU_NAME" \\
   -smbios "type=1,manufacturer=QEMU,product=$MACHINE_NAME,version=Not Specified"
 QEMU
   chmod +x "$bin/qemu-system-x86_64"

@@ -86,7 +86,7 @@ For each surface that changed (from step 1), as a person meets it:
 - Review it against the `frontend-design` skill and AGENTS.md's UI rules: Windows' wording and layout unless karchy behaves differently, sparse text, no "not yet" wording, keyboard only (Tab, Esc, Enter), tooltips on icon-only controls.
 - Look at it in the default theme, a light theme, a contrast theme (Settings › Accessibility), at the narrow width, and in a translated language when karchy ships one.
 - Compare with `$S`: render the same pages from both and put them side by side in the issue. Anything that got worse is fixed or is the maintainer's call.
-- Retake the pictures in `docs/screenshots` (`tools/readme-shots`) and the theme previews (`tools/theme-previews`) when what they show changed.
+- Retake the pictures in `docs/screenshots` (`tools/readme-shots`), the README's demo (`tools/readme-demo`) and the theme previews (`tools/theme-previews`) when what they show changed.
 
 ### 6. Root surface and security
 

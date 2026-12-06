@@ -123,6 +123,8 @@ A language's text is three JSON files in `default/i18n/<code>/`: `shell.json` (t
 
 `docs/screenshots/` is retaken by `tools/readme-shots`, in a test VM updated to the release, so the pictures follow the desktop without anyone arranging windows by hand. Its header has the whole run. It gives the VM a generic processor and model name, fills the home with made-up files, takes each picture on the Framework's screen (2256x1504 at scale 1.6) and compresses it. Look at every picture before committing it: nothing of the computer the VM runs on may be in one.
 
+The README's demo, `docs/screenshots/demo.gif`, is recorded by `tools/readme-demo` in the same VM and home: about 20 seconds of the menu opening Files, a terminal tiled beside it, a theme change and the workspace overview, typed as a person would, 960x640 at 12 frames a second. The VM draws without 3D for it (`KARCHY_VM_GL=0`), so QEMU can save the screen 12 times a second. It also keeps a full-size still of each scene in `out/readme-demo/`. Its header has the whole run.
+
 ## The themes' backgrounds and previews
 
 Each theme's karchy background (`backgrounds/karchy.webp`; `2-karchy.webp` in flexoki-light, `06-karchy.webp` in lupine) is drawn by `tools/theme-brand-backgrounds`: the name from `logo.txt` on the theme's `background` colour, the stem in its `accent` and the rest in its `foreground`, 3840x2160. Run it after changing the logo or a theme's colours, and commit what it writes; `--variant mark` or `both` draws the mark instead of, or above, the name, and `--compare <dir>` writes all three for a theme to look at. The files keep their names, because a chosen background is remembered by its path. It also repaints the name in rose-pine's `3-karchy-plants.webp`.
