@@ -32,6 +32,9 @@
 #                               second screen with --output 1)
 #   drag [--output N] <x1> <y1> <x2> <y2>
 #                               Drag from one screenshot pixel to another
+#   qmp <json>...               Send QMP commands to the running VM's monitor
+#                               in turn and print each reply's return value
+#                               (a USB disk plugged in, the pointer moved)
 #   exec <command>              Run a shell command in the guest as root, through
 #                               the QEMU guest agent (the Arch ISO has it, and
 #                               karchy-vm installs it), and print its output;
@@ -369,7 +372,7 @@ adopt() {
 # seconds after each; with a second argument, print each reply.
 qmp_pipe() {
   if [[ -n $PVE_HOST ]]; then
-    pve_ssh_in "$(pve_qmp_client "$1")"
+    pve_ssh_in "$(pve_qmp_client "$1" ${2:+print})"
   else
     python3 -c "$QMP_CLIENT_PY" "$(run_dir)/qmp.sock" "$1" ${2:+print}
   fi
@@ -781,6 +784,12 @@ cmd_drag() {
   qmp_input '[{"type":"btn","data":{"down":false,"button":"left"}}]'
 }
 
+cmd_qmp() {
+  (($#)) || die "qmp: give a command, such as '{\"execute\": \"query-status\"}'"
+  require_driven
+  printf '%s\n' "$@" | qmp_pipe 0 print
+}
+
 qmp_input() {
   qmp "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":$1}}"
 }
@@ -984,7 +993,7 @@ pve_grab_screen() {
 
 # The QMP client on the Proxmox host, for its VM's socket.
 pve_qmp_client() {
-  printf 'python3 -c %q /var/run/qemu-server/%s.qmp %s' "$QMP_CLIENT_PY" "$PVE_VMID" "$1"
+  printf 'python3 -c %q /var/run/qemu-server/%s.qmp %s %s' "$QMP_CLIENT_PY" "$PVE_VMID" "$1" "${2:-}"
 }
 
 # Find the Proxmox VM named karchy-<vm>.
@@ -1222,6 +1231,7 @@ pve_main() {
     key) cmd_key "${ARGS[@]}" ;;
     click) cmd_click "${ARGS[@]}" ;;
     drag) cmd_drag "${ARGS[@]}" ;;
+    qmp) cmd_qmp "${ARGS[@]}" ;;
     exec) cmd_exec "${ARGS[@]}" ;;
     stop) cmd_stop "${ARGS[@]}" ;;
     define | destroy) die "$COMMAND: not on Proxmox; change or delete the VM in the Proxmox web UI" ;;
@@ -1271,6 +1281,7 @@ case "$COMMAND" in
   key) cmd_key "${ARGS[@]}" ;;
   click) cmd_click "${ARGS[@]}" ;;
   drag) cmd_drag "${ARGS[@]}" ;;
+  qmp) cmd_qmp "${ARGS[@]}" ;;
   exec) cmd_exec "${ARGS[@]}" ;;
   snap) cmd_snap "${ARGS[@]}" ;;
   restore) cmd_restore "${ARGS[@]}" ;;

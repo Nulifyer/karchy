@@ -6,10 +6,10 @@
 #
 # Usage: tools/readme-shots [--name <vm>] [--out <dir>] [--no-setup] <command | shot...>
 #
-#   hardware    Give the (stopped) VM a processor and a model with generic
-#               names ("QEMU Virtual CPU", "QEMU Virtual Machine"), so the
-#               pictures show nothing of the computer the VM runs on.
-#               `tools/vm define` puts the VM's own definition back.
+#   run         Boot the (stopped) VM without a window, with a processor
+#               and a model with generic names ("QEMU Virtual CPU", "QEMU
+#               Virtual Machine"), so the pictures show nothing of the
+#               computer the VM runs on. Only this boot has them.
 #   setup       Only prepare the guest: screen, theme, name, files, apps
 #   all         Prepare the guest, then take every shot
 #   <shot>...   Prepare the guest, then take the shots named:
@@ -32,11 +32,10 @@
 # A whole run, from a snapshot of the release to shoot:
 #
 #   tools/vm --name gate restore rc23     # the release, updated and shut down
-#   tools/readme-shots --name gate hardware
-#   tools/vm --name gate run --headless   # unlock the disk, wait for the desktop
+#   tools/readme-shots --name gate run
+#   tools/vm --name gate type karchy-test # unlock the disk or sign in; wait for the desktop
 #   tools/readme-shots --name gate all
 #   tools/vm --name gate stop
-#   tools/vm --name gate restore rc23 && tools/vm --name gate define
 #
 # What the pictures show is the same on every run: the screen of a Framework
 # Laptop 13 (2256x1504 at scale 1.6), karchy's default theme, the computer
@@ -55,8 +54,8 @@
 # The pictures are 2256x1504 PNGs made small without a visible change:
 # pngquant's 256-color palette where it keeps quality 90, then oxipng. The
 # host's tools when it has both, else the guest's (installed there with
-# pacman; the picture goes through the 9p share, so the VM must share this
-# checkout: `tools/vm define` from here, which `hardware` runs).
+# pacman; the picture goes through the checkout tools/vm shares, which a
+# karchy guest mounts at /mnt/karchy).
 #
 # Needs: a VM made by tools/vm with karchy installed and its desktop user
 # signed in, the guest online (pacman installs GNOME Text Editor, oxipng and
@@ -66,7 +65,6 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-LIBVIRT_URI=${KARCHY_VM_URI:-qemu:///system}
 VM_ROOT=${KARCHY_VM_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy-vm}
 
 VM_NAME="default"
@@ -106,12 +104,15 @@ vm() {
   "$ROOT/tools/vm" --name "$VM_NAME" "$@"
 }
 
-domain() {
-  echo "karchy-$VM_NAME"
+# Commands for the VM's QEMU monitor, one JSON object each; prints each
+# reply.
+qmp() {
+  vm qmp "$@"
 }
 
-virsh_() {
-  virsh -q -c "$LIBVIRT_URI" "$@"
+# The guest agent answers once the VM runs and the guest has booted.
+require_running() {
+  vm exec true >/dev/null 2>&1 || die "VM '$VM_NAME' is not running, or its guest has not booted"
 }
 
 # Run a script in the guest as root.
@@ -133,8 +134,7 @@ dispatch() {
 # window under it, and it is drawn in the picture.
 pointer() {
   local x=$(($1 * 32767 / SCREEN_WIDTH)) y=$(($2 * 32767 / SCREEN_HEIGHT))
-  virsh_ qemu-monitor-command "$(domain)" \
-    "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$x}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$y}}]}}" >/dev/null
+  qmp "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$x}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$y}}]}}" >/dev/null
 }
 
 # Out of the way: the bottom right corner. set_screen makes Hyprland hide a
@@ -252,12 +252,8 @@ compress() {
     relative=${raw#"$ROOT"/}
     guest "
       set -e
-      mountpoint -q /run/readme-shots || {
-        mkdir -p /run/readme-shots
-        mount -t 9p -o trans=virtio,version=9p2000.L,ro karchy /run/readme-shots
-      }
-      raw=/run/readme-shots/$relative
-      [[ -r \$raw ]] || { echo 'the VM does not share this checkout: run tools/vm define from it' >&2; exit 1; }
+      raw=/mnt/karchy/$relative
+      [[ -r \$raw ]] || { echo 'the VM does not share this checkout: boot it with tools/readme-shots run from here' >&2; exit 1; }
       pngquant --quality 90-100 --speed 1 --strip --force --output /tmp/readme-shot.png 256 \"\$raw\" || cp \"\$raw\" /tmp/readme-shot.png
       oxipng -q -o max --strip safe /tmp/readme-shot.png
       base64 -w0 /tmp/readme-shot.png
@@ -270,24 +266,27 @@ compress() {
   mv -f "$packed" "$out"
 }
 
-# --- hardware ---------------------------------------------------------------
+# --- run --------------------------------------------------------------------
 
 # What a guest shows of its host is the processor's name and the machine
-# type with QEMU's version in it. QEMU's -cpu host with another name keeps
-# every feature of the host's processor, so the guest is as fast; the
-# machine's name comes from SMBIOS.
-cmd_hardware() {
-  [[ $(virsh_ domstate "$(domain)" 2>/dev/null) != "running" ]] || die "VM '$VM_NAME' is running; stop it first"
-  vm define >/dev/null
-  local xml
-  xml=$(mktemp --suffix=.xml)
-  virsh_ dumpxml --inactive "$(domain)" |
-    sed -e "1s|<domain type='kvm'|<domain type='kvm' xmlns:qemu='http://libvirt.org/schemas/domain/qemu/1.0'|" \
-      -e "s|^  <os\(.*\)>$|  <sysinfo type='smbios'><system><entry name='manufacturer'>QEMU</entry><entry name='product'>$MACHINE_NAME</entry><entry name='version'>Not Specified</entry></system></sysinfo>\n  <os\1>\n    <smbios mode='sysinfo'/>|" \
-      -e "s|</domain>|  <qemu:commandline><qemu:arg value='-cpu'/><qemu:arg value='host,model-id=$CPU_NAME'/></qemu:commandline>\n</domain>|" >"$xml"
-  virsh_ define "$xml" >/dev/null
-  rm -f "$xml"
-  info "VM '$VM_NAME' is now a \"$MACHINE_NAME\" with a \"$CPU_NAME\"; tools/vm --name $VM_NAME define puts its own back"
+# type with QEMU's version in it. karchy vm starts QEMU by its name on the
+# PATH, so for this boot a stand-in in the VM's folder runs it with -cpu host
+# under another name (every feature of the host's processor, so the guest is
+# as fast) and the machine's name in SMBIOS. QEMU takes the last -cpu.
+cmd_run() {
+  local bin="$VM_ROOT/$VM_NAME/readme-shots-bin"
+  [[ -f $VM_ROOT/$VM_NAME/disk.qcow2 ]] || die "no VM '$VM_NAME'"
+  mkdir -p "$bin"
+  cat >"$bin/qemu-system-x86_64" <<QEMU
+#!/bin/bash
+# tools/readme-shots: QEMU with generic hardware names, for one boot.
+PATH=\${PATH#"$bin:"}
+exec qemu-system-x86_64 "\$@" -cpu "host,model-id=$CPU_NAME" \\
+  -smbios "type=1,manufacturer=QEMU,product=$MACHINE_NAME,version=Not Specified"
+QEMU
+  chmod +x "$bin/qemu-system-x86_64"
+  PATH="$bin:$PATH" vm run --headless
+  info "VM '$VM_NAME' runs as a \"$MACHINE_NAME\" with a \"$CPU_NAME\"; unlock its disk or sign in (tools/vm --name $VM_NAME type <password>), then wait for the desktop"
 }
 
 # --- setup ------------------------------------------------------------------
@@ -295,7 +294,7 @@ cmd_hardware() {
 cmd_setup() {
   local cpu
   cpu=$(guest "sed -n 's/^model name[[:space:]]*: //p' /proc/cpuinfo | head -n 1")
-  [[ $cpu == "$CPU_NAME" ]] || die "the guest's processor is \"$cpu\": stop the VM and run: tools/readme-shots --name $VM_NAME hardware"
+  [[ $cpu == "$CPU_NAME" ]] || die "the guest's processor is \"$cpu\": stop the VM and boot it with: tools/readme-shots --name $VM_NAME run"
 
   info "preparing the guest"
   guest "
@@ -400,7 +399,6 @@ make_usb_stick() {
   unplug_usb_stick
   rm -f "$image"
   truncate -s 512M "$image"
-  setfacl -m u:libvirt-qemu:rw "$image" 2>/dev/null || chmod o+rw "$image"
   plug_usb_stick
   guest "
     set -e
@@ -424,19 +422,37 @@ make_usb_stick() {
   unplug_usb_stick
 }
 
+# A USB mass storage device on the VM's USB controller (xhci), its disk the
+# image.
 plug_usb_stick() {
-  virsh_ attach-disk "$(domain)" "$VM_ROOT/$VM_NAME/readme-shots-usb.img" sdb \
-    --targetbus usb --serial "$USB_SERIAL" --driver qemu --subdriver raw --live >/dev/null
+  qmp "$(jq -cn --arg f "$VM_ROOT/$VM_NAME/readme-shots-usb.img" \
+    '{execute: "blockdev-add", arguments: {driver: "raw", "node-name": "readme-shots-usb", file: {driver: "file", filename: $f}}}')" \
+    "{\"execute\":\"device_add\",\"arguments\":{\"driver\":\"usb-storage\",\"id\":\"readme-shots-usb\",\"bus\":\"xhci.0\",\"drive\":\"readme-shots-usb\",\"serial\":\"$USB_SERIAL\",\"removable\":true}}" >/dev/null
+}
+
+usb_stick_plugged() {
+  qmp '{"execute":"query-named-block-nodes","arguments":{"flat":true}}' | jq -e 'any(.[]; .["node-name"] == "readme-shots-usb")' >/dev/null
+}
+
+usb_device_present() {
+  qmp '{"execute":"qom-list","arguments":{"path":"/machine/peripheral"}}' | jq -e 'any(.[]; .name == "readme-shots-usb")' >/dev/null
 }
 
 unplug_usb_stick() {
-  virsh_ domblklist "$(domain)" | awk '{ print $1 }' | grep -qx sdb || return 0
+  usb_stick_plugged || return 0
   # Unmounted first, as a person would eject it.
   guest "
     disk=\$(lsblk -dno PATH,SERIAL | awk '\$2 == \"$USB_SERIAL\" { print \$1 }')
     [[ -z \$disk ]] || udisksctl unmount -b \"\$disk\" >/dev/null 2>&1 || umount \"\$disk\" 2>/dev/null || true
   "
-  virsh_ detach-disk "$(domain)" sdb --live >/dev/null
+  if usb_device_present; then
+    qmp '{"execute":"device_del","arguments":{"id":"readme-shots-usb"}}' >/dev/null
+    for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+      usb_device_present || break
+      sleep 0.25
+    done
+  fi
+  qmp '{"execute":"blockdev-del","arguments":{"node-name":"readme-shots-usb"}}' >/dev/null
   sleep 1
 }
 
@@ -683,11 +699,12 @@ command -v jq >/dev/null || die "missing command: jq"
 command -v magick >/dev/null || die "missing command: magick"
 
 case "${args[0]}" in
-  hardware)
-    cmd_hardware
+  run)
+    cmd_run
     exit 0
     ;;
   setup)
+    require_running
     cmd_setup
     exit 0
     ;;
@@ -697,7 +714,7 @@ esac
 for shot in "${args[@]}"; do
   [[ " ${SHOTS[*]} " == *" $shot "* ]] || die "no shot named $shot (${SHOTS[*]})"
 done
-[[ $(virsh_ domstate "$(domain)" 2>/dev/null) == "running" ]] || die "VM '$VM_NAME' is not running"
+require_running
 [[ $SETUP == "false" ]] || cmd_setup
 for shot in "${args[@]}"; do
   clear_desktop

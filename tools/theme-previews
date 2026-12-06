@@ -15,11 +15,10 @@
 # backgrounds of this checkout (or after installing this checkout's build):
 #
 #   tools/vm --name gate restore rc23
-#   tools/readme-shots --name gate hardware
-#   tools/vm --name gate run --headless   # unlock the disk, wait for the desktop
+#   tools/readme-shots --name gate run
+#   tools/vm --name gate type karchy-test # unlock the disk or sign in; wait for the desktop
 #   tools/theme-previews --name gate all
 #   tools/vm --name gate stop
-#   tools/vm --name gate restore rc23 && tools/vm --name gate define
 #
 # One scene for every theme, so the pictures differ only by the theme: on the
 # theme's karchy background (a theme without one: its first background), a
@@ -164,7 +163,7 @@ fi
 for theme in "${args[@]}"; do
   [[ -f $ROOT/themes/$theme/colors.toml ]] || die "no theme named $theme"
 done
-[[ $(virsh_ domstate "$(domain)" 2>/dev/null) == "running" ]] || die "VM '$VM_NAME' is not running"
+require_running
 if [[ $SETUP == "true" ]]; then
   cmd_setup
   # Files with the made-up home's folders only: nothing plugged in.

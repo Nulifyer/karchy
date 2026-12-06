@@ -178,7 +178,7 @@ Dev mode in a test VM (D-55), to try shell and command changes without rebuildin
 
 ## Environment
 
-- Host: CachyOS with KDE Plasma, RTX 5080, 31 GiB RAM. Test VMs are `karchy vm` VMs (D-327) run from the checkout's `bin/karchy-vm`, as transient user units; libvirt is not needed and not installed. `tools/vm` needs qemu-desktop, edk2-ovmf, spice-gtk (spicy, spicy-screenshot), socat, jq, python3, imagemagick, gpg and archlinux-keyring, and swtpm for `--tpm`. `tools/readme-shots` and `tools/theme-previews` still call virsh and need porting before their next run.
+- Host: CachyOS with KDE Plasma, RTX 5080, 31 GiB RAM. Test VMs are `karchy vm` VMs (D-327) run from the checkout's `bin/karchy-vm`, as transient user units; libvirt is not needed and not installed. `tools/vm` needs qemu-desktop, edk2-ovmf, spice-gtk (spicy, spicy-screenshot), socat, jq, python3, imagemagick, gpg and archlinux-keyring, and swtpm for `--tpm`. `tools/readme-shots` and `tools/theme-previews` drive the VM through `tools/vm` (`readme-shots run` boots it with generic hardware names; pointer and USB stick through `tools/vm qmp`).
 - VM files: `${KARCHY_VM_DIR:-~/.local/state/karchy-vm}`, karchy vm's layout; a folder from the libvirt-era tools/vm is taken over at its first use. Override the VM size with `KARCHY_VM_CPUS` and `KARCHY_VM_MEMORY`; `KARCHY_VM_GL=0` turns 3D off.
 - Install media: the current stock Arch Linux ISO, from `geo.mirror.pkgbuild.com/iso/latest`.
 
