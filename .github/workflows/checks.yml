@@ -45,6 +45,33 @@ jobs:
       - name: The subject check itself
         run: tests/commit-subjects.sh
 
+  # Fast static checks (tools/lint): shellcheck on every script, and each
+  # config file karchy ships through its own validator (JSON, TOML, XML,
+  # Python, Lua, systemd units, desktop entries, udev and polkit rules,
+  # sudoers, these workflows). In Arch, so systemd and the validators are the
+  # versions karchy machines run; shellcheck is the root job's pinned one.
+  lint:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: The validators, from Arch
+        run: |
+          pacman -Syu --noconfirm --needed git python lua nodejs sudo desktop-file-utils actionlint
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+      - name: Install shellcheck 0.11.0 (the version the root job uses)
+        run: |
+          curl -fsSL -o /tmp/shellcheck.tar.xz \
+            https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz
+          echo "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198  /tmp/shellcheck.tar.xz" | sha256sum -c -
+          tar -xJf /tmp/shellcheck.tar.xz -C /tmp
+          install -m755 /tmp/shellcheck-v0.11.0/shellcheck /usr/local/bin/shellcheck
+          shellcheck --version
+      - uses: actions/checkout@v4
+      - name: Every script passes shellcheck, and every config file its validator (tools/lint)
+        run: tools/lint
+      - name: The lint tool itself, on a made-up tree
+        run: tests/lint.sh
+
   release:
     runs-on: ubuntu-latest
     steps:

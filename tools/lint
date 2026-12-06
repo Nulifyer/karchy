@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""Fast static checks over karchy's tree: what the files' own tools reject.
+
+Usage:
+  tools/lint [--root DIR] [CHECK...]   run the checks (default: all); exit 1 on any problem
+  tools/lint --list                    name each check and the program it needs
+
+Each problem is one line, `file:line:col: message` where the tool gives a
+place. The checks, each on the tracked and untracked (not ignored) files:
+
+  shell     shellcheck on every bash and sh script: a #!/bin/bash or
+            #!/bin/sh file, a `# shellcheck shell=` file, *.sh, PKGBUILD and
+            pacman's *.install. Info level and up, sources followed, except:
+            SC1091 (a sourced file that isn't in the tree), SC2015 (`a && b
+            || c` is how karchy's scripts stop at a failure), SC2016 (awk and
+            jq programs are single-quoted on purpose) and SC2155 (`local
+            x=$(...)` in scripts that don't run under set -e). tests/ at
+            warning level, without SC2034: a test sets the variables of the
+            code it sources. PKGBUILDs without SC2034, SC2154 and SC2164:
+            makepkg reads their variables, sets srcdir and pkgdir, and stops
+            at a failed cd. A file with no #! and no directive is bash. A
+            finding that is intended takes a commented
+            `# shellcheck disable=SCxxxx # why` on the line before
+  json      *.json parse; *.jsonc parse once their comments are taken out
+  toml      *.toml parse
+  xml       *.xml, *.policy (polkit actions) and *.svg are well formed
+  python    *.py and #!python scripts compile
+  lua       *.lua compile (luac -p; Hyprland's config is run by
+            tests/keybindings.py)
+  units     systemd units pass `systemd-analyze verify`, user units as a
+            user's manager reads them; a link (a .wants entry) points at a
+            unit in the tree. A command the unit runs that this machine
+            lacks is not reported: CI has neither karchy's programs nor all
+            of their dependencies
+  desktop   *.desktop pass desktop-file-validate, warnings included
+  udev      udev rules pass `udevadm verify`
+  polkit    polkit's JavaScript rules parse (node --check)
+  sudoers   sudoers drop-ins pass `visudo -c`: one that doesn't stops sudo
+  workflows .github/workflows pass actionlint
+
+A check whose program isn't installed is skipped with a note, and fails
+under CI (CI=true), so CI never passes on a check that didn't run.
+"""
+
+import argparse
+import concurrent.futures
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+import xml.etree.ElementTree as ET
+
+CHECKS = {
+    "shell": "shellcheck",
+    "json": None,
+    "toml": None,
+    "xml": None,
+    "python": None,
+    "lua": "luac",
+    "units": "systemd-analyze",
+    "desktop": "desktop-file-validate",
+    "udev": "udevadm",
+    "polkit": "node",
+    "sudoers": "visudo",
+    "workflows": "actionlint",
+}
+
+SHELLCHECK_BASE = ["-f", "gcc", "-x", "-P", "SCRIPTDIR", "-e", "SC1091,SC2015,SC2016,SC2155"]
+UNIT_SUFFIXES = (".service", ".socket", ".timer", ".path", ".target", ".mount", ".automount", ".slice", ".swap")
+
+problems = []
+skipped = []
+
+
+def problem(line):
+    problems.append(line)
+
+
+def tracked(root):
+    """The tree's files, tracked and untracked but not ignored, relative to ROOT."""
+    out = subprocess.run(["git", "-C", root, "ls-files", "-z", "--cached", "--others", "--exclude-standard"],
+                         capture_output=True, text=True)
+    if out.returncode != 0:
+        sys.exit(f"lint: {root} is not a git checkout: {out.stderr.strip()}")
+    files = sorted(set(f for f in out.stdout.split("\0") if f))
+    return [f for f in files if os.path.lexists(os.path.join(root, f))]
+
+
+def read(root, rel):
+    try:
+        with open(os.path.join(root, rel), encoding="utf-8") as f:
+            return f.read()
+    except (UnicodeDecodeError, OSError):
+        return None
+
+
+def regular(root, files):
+    return [f for f in files if os.path.isfile(os.path.join(root, f)) and not os.path.islink(os.path.join(root, f))]
+
+
+# ------------------------------------------------------------------- shell
+
+def shell_of(rel, text):
+    """'bash', 'sh', or None when the file isn't a shell script. A directive
+    names the shell itself ('directive'), as does a #! line ('shebang')."""
+    first = text.split("\n", 1)[0]
+    if first.startswith("#!"):
+        if re.search(r"\bbash\b", first):
+            return "shebang"
+        if re.match(r"#!\s*(/usr)?/bin/(env\s+)?sh\b", first):
+            return "shebang"
+        return None
+    if re.search(r"^#\s*shellcheck\s+shell=\w+", text[:2000], re.M):
+        return "directive"
+    name = os.path.basename(rel)
+    if name.endswith(".sh") or name == "PKGBUILD" or name.endswith(".install"):
+        return "bash"
+    return None
+
+
+def shellcheck_args(rel):
+    name = os.path.basename(rel)
+    if rel.startswith("tests/"):
+        return ("-S", "warning", "-e", "SC2034")
+    if name == "PKGBUILD":
+        return ("-S", "info", "-e", "SC2034,SC2154,SC2164")
+    return ("-S", "info")
+
+
+def check_shell(root, files):
+    groups = {}
+    for rel in regular(root, files):
+        text = read(root, rel)
+        if text is None:
+            continue
+        kind = shell_of(rel, text)
+        if not kind:
+            continue
+        args = shellcheck_args(rel) + (("-s", "bash") if kind == "bash" else ())
+        groups.setdefault(args, []).append(rel)
+    jobs = []
+    for args, rels in groups.items():
+        for i in range(0, len(rels), 16):
+            jobs.append(["shellcheck", *SHELLCHECK_BASE, *args, *rels[i:i + 16]])
+    seen = set()
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        for out in pool.map(lambda cmd: subprocess.run(cmd, capture_output=True, text=True, cwd=root), jobs):
+            if out.returncode not in (0, 1):
+                problem(f"shellcheck failed: {out.stderr.strip()}")
+            for line in out.stdout.splitlines():
+                if line not in seen:
+                    seen.add(line)
+                    problem(line)
+
+
+# -------------------------------------------------------------- data files
+
+def strip_jsonc(text):
+    """JSONC without its // and /* */ comments; strings are kept as written."""
+    out, i, n = [], 0, len(text)
+    while i < n:
+        c = text[i]
+        if c == '"':
+            j = i + 1
+            while j < n and text[j] != '"':
+                j += 2 if text[j] == "\\" else 1
+            out.append(text[i:j + 1])
+            i = j + 1
+        elif text.startswith("//", i):
+            j = text.find("\n", i)
+            i = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            # Keep the line count, so a parse error names the right line.
+            out.append("\n" * text.count("\n", i, n if j < 0 else j))
+            i = n if j < 0 else j + 2
+        else:
+            out.append(c)
+            i += 1
+    return "".join(out)
+
+
+def check_json(root, files):
+    for rel in regular(root, files):
+        if not rel.endswith((".json", ".jsonc")):
+            continue
+        text = read(root, rel)
+        if text is None:
+            problem(f"{rel}:1:1: not UTF-8 text")
+            continue
+        try:
+            json.loads(strip_jsonc(text) if rel.endswith(".jsonc") else text)
+        except json.JSONDecodeError as e:
+            problem(f"{rel}:{e.lineno}:{e.colno}: {e.msg}")
+
+
+def check_toml(root, files):
+    for rel in regular(root, files):
+        if not rel.endswith(".toml"):
+            continue
+        text = read(root, rel)
+        try:
+            tomllib.loads(text if text is not None else "�")
+        except tomllib.TOMLDecodeError as e:
+            where = re.search(r"\(at line (\d+), column (\d+)\)", str(e))
+            line, col = where.groups() if where else ("1", "1")
+            problem(f"{rel}:{line}:{col}: {re.sub(r' \(at line.*', '', str(e))}")
+
+
+def check_xml(root, files):
+    for rel in regular(root, files):
+        if not rel.endswith((".xml", ".policy", ".svg")):
+            continue
+        try:
+            ET.parse(os.path.join(root, rel))
+        except ET.ParseError as e:
+            line, col = e.position
+            problem(f"{rel}:{line}:{col + 1}: {e.msg if hasattr(e, 'msg') else e}")
+
+
+def check_python(root, files):
+    for rel in regular(root, files):
+        text = read(root, rel)
+        if text is None:
+            continue
+        if not (rel.endswith(".py") or re.match(r"#!.*\bpython", text.split("\n", 1)[0])):
+            continue
+        try:
+            compile(text, rel, "exec", dont_inherit=True)
+        except SyntaxError as e:
+            problem(f"{rel}:{e.lineno or 1}:{e.offset or 1}: {e.msg}")
+
+
+def check_lua(root, files):
+    for rel in regular(root, files):
+        if not rel.endswith(".lua"):
+            continue
+        out = subprocess.run(["luac", "-p", "--", rel], capture_output=True, text=True, cwd=root)
+        if out.returncode != 0:
+            # luac: <file>:<line>: <message>
+            msg = out.stderr.strip().removeprefix("luac: ")
+            m = re.match(re.escape(rel) + r":(\d+): (.*)", msg, re.S)
+            problem(f"{rel}:{m.group(1)}:1: {m.group(2)}" if m else f"{rel}:1:1: {msg}")
+
+
+# ------------------------------------------------------------ system files
+
+def is_user_unit(rel):
+    return "/systemd/user/" in "/" + rel
+
+
+def check_units(root, files):
+    units = {}
+    for rel in files:
+        if not rel.endswith(UNIT_SUFFIXES):
+            continue
+        path = os.path.join(root, rel)
+        if os.path.islink(path):
+            if not os.path.isfile(path):
+                problem(f"{rel}:1:1: links to {os.readlink(path)}, which isn't there")
+            continue
+        text = read(root, rel) or ""
+        # A D-Bus activation file (org.freedesktop.*.service) is not a unit.
+        if re.search(r"^\[D-BUS Service\]", text, re.M):
+            continue
+        units[rel] = text
+    # A short folder: the user manager puts its sockets' paths under
+    # XDG_RUNTIME_DIR, and a long one is refused (and reported) for every
+    # socket the host has.
+    with tempfile.TemporaryDirectory(prefix="lint-", dir="/tmp") as tmp:
+        runtime = os.path.join(tmp, "r")
+        os.mkdir(runtime, 0o700)
+        for user in (False, True):
+            chosen = {rel: text for rel, text in units.items() if is_user_unit(rel) == user}
+            if not chosen:
+                continue
+            # Each unit under its own name in one folder; the same name twice
+            # (a system and a packaged copy) is checked from separate runs.
+            batches = []
+            for rel in chosen:
+                name = os.path.basename(rel)
+                for batch in batches:
+                    if name not in batch:
+                        batch[name] = rel
+                        break
+                else:
+                    batches.append({name: rel})
+            for n, batch in enumerate(batches):
+                folder = os.path.join(tmp, f"{'user' if user else 'system'}{n}")
+                os.mkdir(folder)
+                for name, rel in batch.items():
+                    shutil.copyfile(os.path.join(root, rel), os.path.join(folder, name))
+                env = {k: v for k, v in os.environ.items() if k != "DBUS_SESSION_BUS_ADDRESS"}
+                env["XDG_RUNTIME_DIR"] = runtime
+                env["SYSTEMD_LOG_COLOR"] = "0"
+                cmd = ["systemd-analyze", *(["--user"] if user else []), "verify", "--man=no",
+                       *[os.path.join(folder, name) for name in batch]]
+                out = subprocess.run(cmd, capture_output=True, text=True, env=env, cwd=folder)
+                for line in (out.stdout + out.stderr).splitlines():
+                    if "is not executable: No such file or directory" in line:
+                        continue
+                    m = re.match(re.escape(folder) + r"/([^:]+):(\d+): (.*)", line)
+                    if m and m.group(1) in batch:
+                        problem(f"{batch[m.group(1)]}:{m.group(2)}:1: {m.group(3)}")
+                        continue
+                    m = re.match(r"([^\s:]+): (.*)", line)
+                    if m:
+                        unit = m.group(1)
+                        # A template is verified as <name>@test_instance.<type>.
+                        template = re.sub(r"@[^.]*\.", "@.", unit)
+                        rel = batch.get(unit) or batch.get(template)
+                        if rel:
+                            problem(f"{rel}:1:1: {m.group(2)}")
+
+
+def check_desktop(root, files):
+    for rel in regular(root, files):
+        if not rel.endswith(".desktop"):
+            continue
+        out = subprocess.run(["desktop-file-validate", rel], capture_output=True, text=True, cwd=root)
+        for line in (out.stdout + out.stderr).splitlines():
+            problem(f"{rel}:1:1: {line.removeprefix(rel + ': ')}")
+
+
+def polkit_rule(rel, text):
+    return rel.endswith(".rules") and ("/polkit" in "/" + rel or "polkit.addRule" in text)
+
+
+def check_udev(root, files):
+    rules = [rel for rel in regular(root, files)
+             if rel.endswith(".rules") and not polkit_rule(rel, read(root, rel) or "")]
+    for rel in rules:
+        out = subprocess.run(["udevadm", "verify", "--resolve-names=never", "--", rel],
+                             capture_output=True, text=True, cwd=root)
+        if out.returncode != 0:
+            for line in out.stderr.splitlines():
+                if line.startswith(rel + ":"):
+                    m = re.match(re.escape(rel) + r":(\d+) (.*)", line)
+                    problem(f"{rel}:{m.group(1)}:1: {m.group(2)}" if m else line)
+            if not any(p.startswith(rel + ":") for p in problems):
+                problem(f"{rel}:1:1: {out.stderr.strip() or 'udevadm verify failed'}")
+
+
+def check_polkit(root, files):
+    for rel in regular(root, files):
+        if not polkit_rule(rel, read(root, rel) or ""):
+            continue
+        # node reads a .rules file by its contents, as a script.
+        with tempfile.NamedTemporaryFile("w", suffix=".js") as js:
+            js.write(read(root, rel) or "")
+            js.flush()
+            out = subprocess.run(["node", "--check", js.name], capture_output=True, text=True)
+        if out.returncode != 0:
+            m = re.search(re.escape(js.name) + r":(\d+)", out.stderr)
+            msg = next((line for line in out.stderr.splitlines() if re.match(r"\w*Error:", line)), out.stderr.strip())
+            problem(f"{rel}:{m.group(1) if m else 1}:1: {msg}")
+
+
+def check_sudoers(root, files):
+    for rel in regular(root, files):
+        if os.path.basename(os.path.dirname(rel)) != "sudoers.d" and os.path.basename(rel) != "sudoers":
+            continue
+        out = subprocess.run(["visudo", "-c", "-q", "-f", rel], capture_output=True, text=True, cwd=root)
+        if out.returncode != 0:
+            for line in (out.stdout + out.stderr).strip().splitlines() or ["visudo -c failed"]:
+                m = re.search(r"near line (\d+)", line)
+                problem(f"{rel}:{m.group(1) if m else 1}:1: {line}")
+
+
+def check_workflows(root, files):
+    flows = [rel for rel in regular(root, files)
+             if rel.startswith(".github/workflows/") and rel.endswith((".yml", ".yaml"))]
+    if not flows:
+        return
+    out = subprocess.run(["actionlint", "-oneline", "-no-color", *flows], capture_output=True, text=True, cwd=root)
+    for line in out.stdout.splitlines():
+        problem(line)
+    if out.returncode not in (0, 1):
+        problem(f"actionlint failed: {out.stderr.strip()}")
+
+
+RUN = {
+    "shell": check_shell, "json": check_json, "toml": check_toml, "xml": check_xml,
+    "python": check_python, "lua": check_lua, "units": check_units, "desktop": check_desktop,
+    "udev": check_udev, "polkit": check_polkit, "sudoers": check_sudoers, "workflows": check_workflows,
+}
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--root", default=os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("-h", "--help", action="store_true")
+    ap.add_argument("checks", nargs="*")
+    args = ap.parse_args()
+    if args.help:
+        print(__doc__.strip())
+        return 0
+    if args.list:
+        for name, program in CHECKS.items():
+            have = "" if not program or shutil.which(program) else " (not installed)"
+            print(f"{name:10} {program or 'python3'}{have}")
+        return 0
+    unknown = [c for c in args.checks if c not in CHECKS]
+    if unknown:
+        sys.exit(f"lint: no check {', '.join(unknown)} (tools/lint --list)")
+    root = os.path.realpath(args.root)
+    files = tracked(root)
+    for name in args.checks or CHECKS:
+        program = CHECKS[name]
+        if program and not shutil.which(program):
+            skipped.append(f"{name} ({program} is not installed)")
+            continue
+        RUN[name](root, files)
+    for line in problems:
+        print(line)
+    for note in skipped:
+        print(f"lint: skipped {note}", file=sys.stderr)
+    if skipped and os.environ.get("CI") == "true":
+        print("lint: under CI every check runs; install what is missing", file=sys.stderr)
+        return 1
+    if problems:
+        print(f"lint: {len(problems)} problem{'s' if len(problems) != 1 else ''}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

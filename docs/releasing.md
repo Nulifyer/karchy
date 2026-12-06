@@ -15,7 +15,7 @@ Nightly runs on real computers too, the maintainer's among them, so "lighter" me
 
 What AGENTS.md asks of every change, which `checks.yml` enforces where it can:
 
-- One logical change per commit, with a `type(scope): sentence` subject; `checks.yml` passes (`commit-subjects`, the tests, `root` for code root runs, `tools/i18n-check`).
+- One logical change per commit, with a `type(scope): sentence` subject; `checks.yml` passes (`commit-subjects`, the tests, `lint` for shellcheck and the config files' validators, `root` for code root runs, `tools/i18n-check`). `tools/lint` runs the same checks locally.
 - The tests of the area changed run and pass; a new behaviour has a test.
 - A UI change is reviewed against the `frontend-design` skill and seen in an offscreen render (`tools/shell-render`), in the default theme at least.
 - New interface text goes through the catalogs (`I18n.t`, `karchy-i18n`). The other languages may lack it: until it is translated it shows in English, which is fine on nightly.

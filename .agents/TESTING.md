@@ -24,7 +24,7 @@ Environment: QEMU/KVM on this host, UEFI (OVMF), virtio-gpu with 3D (virgl), and
 ## Fast checks
 
 ```text
-shellcheck tools/vm          # extend to install/ and karchy's own bin/ as they land
+tools/lint                         # shellcheck on every script, and each config file through its validator: JSON, TOML, XML, Python, Lua, systemd units, desktop entries, udev and polkit rules, sudoers, the workflows (`tools/lint --help`; CI's `lint` job); tests/lint.sh checks the tool
 tests/installer-network.sh         # the installer's Wi-Fi list from scan text, the network kept from a wpa_supplicant join, and that the network is asked for before the keyring
 tests/limine-font-scale.sh         # limine-brand's boot-menu font size from made-up EDIDs (D-271): 2x2 on a connected eDP panel of 150 ppi or more below 2560x1440, Limine's own size for monitors, wide panels, and sizes that are missing or only an aspect ratio
 tests/installer-disks.sh          # the installer's disks from a made-up lsblk (D-272): picker rows (model, decimal size, contents; media, zram and read-only left out), titles, the other internal disks, kept volumes, the disk plan and the name rules
