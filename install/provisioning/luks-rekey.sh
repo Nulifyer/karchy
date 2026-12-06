@@ -286,5 +286,5 @@ luks_rekey() {
     shred -u "$PROVISIONING_DIR/luks-key" 2>/dev/null || rm -f "$PROVISIONING_DIR/luks-key" || return 1
   fi
   rm -f "$REKEY_STATE".??????
-  [[ $phase == "done" ]] || rekey_state_put phase done
+  [[ $phase == "done" ]] || rekey_state_put phase "done"
 }

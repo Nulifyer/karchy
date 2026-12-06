@@ -9,6 +9,6 @@ else
   APP_ID="org.karchy.$(basename "$1")"
 fi
 
-LAUNCH_COMMAND="karchy-launch-tui $@"
+LAUNCH_COMMAND="karchy-launch-tui $*"
 
 exec karchy-launch-or-focus "$APP_ID" "$LAUNCH_COMMAND"

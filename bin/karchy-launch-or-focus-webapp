@@ -10,6 +10,6 @@ fi
 
 WINDOW_PATTERN="$1"
 shift
-LAUNCH_COMMAND="karchy-launch-webapp $@"
+LAUNCH_COMMAND="karchy-launch-webapp $*"
 
 exec karchy-launch-or-focus "$WINDOW_PATTERN" "$LAUNCH_COMMAND"
