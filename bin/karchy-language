@@ -220,6 +220,8 @@ suggested_codes() {
   local available
   available=$(available_codes)
   [[ -n $available ]] || return 0
+  local -a codes
+  mapfile -t codes <<<"$available"
   # "<code>\t<language>\t<territory>\t<ISO 639 codes>" by English name.
   local table="" code locale name file iso
   while IFS=$'\t' read -r code locale; do
@@ -235,7 +237,7 @@ suggested_codes() {
     | map(select(.key as $code | $ARGS.positional | index([$code])))
     | sort_by(.value.englishName)
     | .[] | [.key, .value.locale] | @tsv
-  ' "$locales_json" --args $available)
+  ' "$locales_json" --args "${codes[@]}")
 
   { printf '%s--\n' "$table"; language_hints; } | awk -F '\t' '
     !hints && $0 == "--" { hints = 1; next }
