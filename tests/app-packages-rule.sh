@@ -38,6 +38,7 @@ made() {
     cd "$dir" || exit 1
     # shellcheck disable=SC1091
     source ./PKGBUILD || exit 1
+    # shellcheck disable=SC2154 # set by the PKGBUILD sourced above
     for name in "${pkgname[@]}"; do
       depends=()
       "package_$name"

@@ -901,11 +901,13 @@ pacman_sync() {
   conf=""
   for ((try = 1; try <= 5; try++)); do
     # Download only: what is already in the cache is not fetched again.
+    # shellcheck disable=SC2024 # the output goes to the user's own file
     sudo env LC_ALL=C "${snap_skip[@]}" pacman ${conf:+--config "$conf"} --color never --noprogressbar -w "$@" >"$out" 2>&1 || true
     [[ -z $conf ]] || sudo rm -rf "${conf%/*}"
     # Made by root, in a folder only root can write: root's pacman reads this
     # configuration, so no file of the user's may be part of it (pacman.conf
     # can name hooks and download commands). pacman's output is only read.
+    # shellcheck disable=SC2024 # root reads the user's file through stdin
     conf=$(sudo karchy-mirrors-demote --config <"$out" 2>/dev/null) || { conf=""; break; }
     warn "$(karchy-i18n update.mirrorFailed)"
     if sudo env "${snap_skip[@]}" pacman --config "$conf" --color auto "$@"; then

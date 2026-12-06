@@ -951,6 +951,7 @@ case "${1:-window}" in
     ;;
   remove)
     [[ -n ${2:-} ]] || die "Usage: karchy-quick-install remove <id>"
+    # shellcheck disable=SC2034 # held open until the removal ends, then closed by exit
     exec {inhibit_fd}> >(exec karchy-system-installing hold "$(karchy-i18n quickInstall.holdRemoving)" >/dev/null 2>&1)
     remove_app "$2"
     ;;

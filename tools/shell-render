@@ -179,6 +179,7 @@ out=$(realpath "$out")
 
 work=$(mktemp -d)
 job="" bus=""
+# shellcheck disable=SC2329 # run by the EXIT trap
 cleanup() {
   # Whatever the window started and left running (a stand-in that waits).
   [[ -n $job ]] && kill -- "-$job" 2>/dev/null

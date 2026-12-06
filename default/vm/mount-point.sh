@@ -22,4 +22,5 @@ vm_mount_point_ok() {
 
 # karchy-vm says the rule in the person's language: vms.notMountPoint in
 # default/i18n/en/cli.json, which changes with it.
+# shellcheck disable=SC2034 # read by the scripts that source this file
 VM_MOUNT_POINT_RULE="a mount point is a folder in /mnt, /media or /srv, or one inside a home (/home/<person>/<folder>)"

@@ -4,6 +4,7 @@
 
 source "$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)/as-root.sh"
 
+# shellcheck disable=SC2034 # read by the scripts that source this file
 BROWSER_POLICY_MANAGED_DIRS=(
   /etc/chromium/policies/managed
   /etc/opt/chrome/policies/managed
@@ -24,6 +25,7 @@ BROWSER_POLICY_PARENT_DIRS=(
   /etc/brave/policies
 )
 
+# shellcheck disable=SC2034 # read by the scripts that source this file
 BROWSER_POLICY_FIREFOX_DIRS=(
   /usr/lib/firefox/distribution
   /opt/zen-browser/distribution

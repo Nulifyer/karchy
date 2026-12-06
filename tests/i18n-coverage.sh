@@ -131,6 +131,7 @@ check_fails "a plural entry as a string" "$fr" \
   '{"bluetooth.deviceCount": "%1 appareils"}' "fr: plural shell:bluetooth.deviceCount: is a string"
 check_fails "a string as a plural entry" "$fr" \
   '{"common.search": {"one": "a", "other": "b"}}' "fr: plural shell:common.search: is a plural entry; English's is a string"
+# shellcheck disable=SC1112 # French's apostrophe, in single quotes
 check_fails "a plural form with a %N its other lacks" "$fr" \
   '{"bluetooth.deviceCount": {"one": "%2 appareil", "many": "%1 d’appareils", "other": "%1 appareils"}}' \
   "fr: placeholder shell:bluetooth.deviceCount: one has [%2], beyond other's [%1]"
@@ -146,6 +147,7 @@ out=$(cov --check)
 is "a folder locales.json doesn't describe: --check fails" "$?" "1"
 has "...naming it" "$out" "xx: invalid locales.json: has no entry for xx"
 rm -rf "$tree/default/i18n/xx"
+# shellcheck disable=SC1112 # French's apostrophe, in single quotes
 ok_plural='{"common.search": "Rechercher", "bluetooth.deviceCount": {"one": "un appareil", "many": "%1 d’appareils", "other": "%1 appareils"}}'
 printf '%s\n' "$ok_plural" >"$fr"
 cov --check >/dev/null

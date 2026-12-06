@@ -101,7 +101,7 @@ import_conf() {
   base=${base:0:15}
   [[ -n $base && $base != "." && $base != ".." ]] || base=wg0
   dir=$(mktemp -d)
-  # Expanded now: $dir is local, and gone by the time the trap runs.
+  # shellcheck disable=SC2064 # expanded now: $dir is local, and gone by the time the trap runs
   trap "rm -rf '$dir'" EXIT
   # NetworkManager would make a second profile with the same name, which
   # nothing can then tell apart. As Windows and WireGuard's own app do, a
@@ -143,6 +143,7 @@ home_lan() {
   command -v karchy-vpn >/dev/null || refuse "$(karchy-i18n networkVpn.vpnIsntInstalledKarchy)"
   [[ -r $CONFIG ]] || refuse "$(karchy-i18n networkVpn.vpnIsntSetUp)"
   tmp=$(mktemp)
+  # shellcheck disable=SC2064 # expanded now: $tmp is local
   trap "rm -f '$tmp'" EXIT
   grep -v '^HOME_LAN=' "$CONFIG" >"$tmp" || true
   printf 'HOME_LAN=%s\n' "$value" >>"$tmp"
@@ -194,6 +195,7 @@ setup() {
     refuse "$(karchy-i18n networkVpn.networkmanagerCouldntPrepareProfile)"
 
   tmp=$(mktemp)
+  # shellcheck disable=SC2064 # expanded now: $tmp is local
   trap "rm -f '$tmp'" EXIT
   # What was chosen before (local devices, timeouts) stays; the profile's
   # facts replace the rest.

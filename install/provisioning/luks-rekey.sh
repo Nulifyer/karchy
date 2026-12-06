@@ -107,6 +107,7 @@ luks_rekey_accepts_password() {
   local device=$1
 
   [[ -f $REKEY_STATE ]] || return 0
+  # shellcheck disable=SC2154 # the caller's password, as for every function here
   [[ -n $(luks_slot_for "$password" "$device") || -n $(staged_key_slot "$device") ]]
 }
 

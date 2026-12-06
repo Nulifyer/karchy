@@ -74,6 +74,7 @@ luks_format_open() {
 
 disk_encrypt() {
   luks_format_open "$KARCHY_ROOT_PART" karchy
+  # shellcheck disable=SC2034 # base.sh, sourced beside this file, reads it
   KARCHY_LUKS_UUID=$LUKS_UUID
   KARCHY_ROOT_DEV="/dev/mapper/$LUKS_MAPPER"
 }

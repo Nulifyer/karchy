@@ -32,6 +32,7 @@ say() {
   echo
 }
 
+# shellcheck source=/dev/null # the person's own folder settings
 [[ -f ~/.config/user-dirs.dirs ]] && source ~/.config/user-dirs.dirs
 OUTPUT_DIR="${KARCHY_SCREENRECORD_DIR:-${XDG_VIDEOS_DIR:-$HOME/Videos}}"
 

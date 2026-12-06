@@ -57,6 +57,7 @@ runtime_dir="${XDG_RUNTIME_DIR:-/run/user/$UID}"
 display_socket=${WAYLAND_DISPLAY:-}
 [[ $display_socket == /* ]] || display_socket="$runtime_dir/$display_socket"
 if [[ -z ${WAYLAND_DISPLAY:-} || ! -e $display_socket ]]; then
+  # shellcheck disable=SC2010 # the newest socket; their names are plain
   socket=$(ls -t "$runtime_dir"/wayland-[0-9]* 2>/dev/null | grep -v '\.lock$' | head -n1)
   [[ -n $socket ]] && export WAYLAND_DISPLAY=${socket##*/}
 fi

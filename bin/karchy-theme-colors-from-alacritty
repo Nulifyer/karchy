@@ -121,10 +121,12 @@ foreground=${foreground:-$color7}
 color0=$background
 color7=$foreground
 selection_background=${selection_background:-$foreground}
+# shellcheck disable=SC2154 # color0-15 are set by printf -v above
 accent=$color4
 
 mkdir -p "$THEME_SOURCE"
 
+# shellcheck disable=SC2154 # color0-15 are set by printf -v above
 cat > "$COLORS_OUTPUT" <<EOF
 accent = "$accent"
 selection = "$selection_background"

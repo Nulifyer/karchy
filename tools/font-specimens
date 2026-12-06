@@ -52,6 +52,7 @@ fi
 sample="0O1lI => !="
 for name in "${SAMPLE_ICONS[@]}"; do
   cp=$(jq -r --arg n "$name" '.[$n].cp' "$icons")
+  # shellcheck disable=SC2059 # the escape is built to be printed
   sample+="  $(printf "\\U$(printf '%08x' "0x$cp")")"
 done
 

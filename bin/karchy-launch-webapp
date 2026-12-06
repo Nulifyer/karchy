@@ -37,5 +37,6 @@ if [[ -z $browser_exec ]]; then
 fi
 
 if ! karchy-cmd-browser-handoff "$browser_exec" --app="$1" "${@:2}"; then
+  # shellcheck disable=SC2086 # the browser's command with its own flags
   exec setsid uwsm-app -- $browser_exec --app="$1" "${@:2}"
 fi

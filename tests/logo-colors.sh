@@ -56,15 +56,15 @@ out=$(show 100)
 check "show-logo: no marker is printed" "" "$(grep -o '\$[1-9]' <<<"$out" | head -n 1)"
 check "show-logo: the wordmark where it fits" "$wordmark_first" "$(plain <<<"$out" | sed -n 2p)"
 check "show-logo: without a theme, the terminal's yellow and its text colour" \
-  "$esc[33m████$esc[39m" "$(sed -n 2p <<<"$out" | grep -o "^$esc\[33m█*$esc\[39m")"
+  "${esc}[33m████${esc}[39m" "$(sed -n 2p <<<"$out" | grep -o "^${esc}\[33m█*${esc}\[39m")"
 check "show-logo: the wordmark at exactly its width" "$wordmark_first" "$(show "$wordmark_cols" | plain | sed -n 2p)"
 check "show-logo: the mark in a narrower terminal" "$mark_first" "$(show $((wordmark_cols - 1)) | plain | sed -n 2p)"
 
 printf 'accent = "#89b4fa"\nbackground = "#1e1e2e"\nforeground = "#cdd6f4"\n' \
   >"$work/home/.local/state/karchy/current/theme/colors.toml"
 check "show-logo: the theme's accent and foreground" \
-  "$esc[38;2;137;180;250m████$esc[38;2;205;214;244m" \
-  "$(show 100 | sed -n 2p | grep -o "^$esc\[38;2;137;180;250m█*$esc\[38;2;205;214;244m")"
+  "${esc}[38;2;137;180;250m████${esc}[38;2;205;214;244m" \
+  "$(show 100 | sed -n 2p | grep -o "^${esc}\[38;2;137;180;250m█*${esc}\[38;2;205;214;244m")"
 
 # --- the boot screen -----------------------------------------------------------
 # It only draws on a console, so it gets a pty of a known size (script), and
@@ -84,14 +84,14 @@ if command -v script >/dev/null; then
   # Centred by the logo's own width: (120 - 76) / 2 + 1.
   left=$(((120 - wordmark_cols) / 2 + 1))
   check "boot screen: the wordmark, centred without the markers, accent then text colour" \
-    "$esc[14;${left}H$esc[33m████$esc[39m" "$(grep -o "$esc\[14;[0-9]*H$esc\[33m█*$esc\[39m" <<<"$out")"
+    "${esc}[14;${left}H${esc}[33m████${esc}[39m" "$(grep -o "${esc}\[14;[0-9]*H${esc}\[33m█*${esc}\[39m" <<<"$out")"
   out=$(banner 40 $((wordmark_cols + 1)))
   left=$(((wordmark_cols + 1 - mark_cols) / 2 + 1))
   check "boot screen: the mark on a screen too narrow for the wordmark" \
-    "$esc[11;${left}H$esc[33m████████$esc[39m" "$(grep -o "$esc\[11;[0-9]*H$esc\[33m█*$esc\[39m" <<<"$out")"
+    "${esc}[11;${left}H${esc}[33m████████${esc}[39m" "$(grep -o "${esc}\[11;[0-9]*H${esc}\[33m█*${esc}\[39m" <<<"$out")"
   out=$(banner 40 $((wordmark_cols + 2)))
   check "boot screen: the wordmark with one column each side" \
-    "$esc[14;2H$esc[33m████$esc[39m" "$(grep -o "$esc\[14;[0-9]*H$esc\[33m█*$esc\[39m" <<<"$out")"
+    "${esc}[14;2H${esc}[33m████${esc}[39m" "$(grep -o "${esc}\[14;[0-9]*H${esc}\[33m█*${esc}\[39m" <<<"$out")"
 else
   echo "skip boot screen: no script(1)"
 fi
@@ -109,7 +109,7 @@ header() {
 out=$(TERM=xterm header 40 100)
 check "installer: no marker is printed" "" "$(grep -o '\$[1-9]' <<<"$out" | head -n 1)"
 check "installer: the wordmark, accent then text colour" \
-  "  $esc[33m████$esc[39m" "$(grep -o "^  $esc\[33m█*$esc\[39m" <<<"$out" | head -n 1)"
+  "  ${esc}[33m████${esc}[39m" "$(grep -o "^  ${esc}\[33m█*${esc}\[39m" <<<"$out" | head -n 1)"
 check "installer: the wordmark's own lines" "$wordmark_first" "$(plain <<<"$out" | sed -n '2{s/^  //;p}')"
 check "installer: the wordmark with one column each side" "$wordmark_first" \
   "$(TERM=xterm header 40 $((wordmark_cols + 2)) | plain | sed -n '2{s/^  //;p}')"
@@ -127,8 +127,8 @@ check "fastfetch: it reads the mark's file" "/usr/lib/karchy/logo-mark.txt" "$(j
 if command -v fastfetch >/dev/null; then
   out=$(fastfetch -c none --logo-type file --logo "$root/logo-mark.txt" --logo-color-1 yellow \
     --logo-color-2 default --structure break --pipe false 2>/dev/null)
-  check "fastfetch: the markers become the two colours" "$esc[33m████████$esc[39m" \
-    "$(grep -o "$esc\[33m█*$esc\[39m" <<<"$out" | head -n 1)"
+  check "fastfetch: the markers become the two colours" "${esc}[33m████████${esc}[39m" \
+    "$(grep -o "${esc}\[33m█*${esc}\[39m" <<<"$out" | head -n 1)"
   check "fastfetch: no marker is printed" "" "$(grep -o '\$[1-9]' <<<"$out" | head -n 1)"
 else
   echo "skip fastfetch's own output: not installed"
