@@ -29,3 +29,5 @@ color12 {{ bright_blue }}
 color13 {{ bright_magenta }}
 color14 {{ bright_cyan }}
 color15 {{ bright_foreground }}
+# The theme's orange, for the fish prompt's folder.
+color208 {{ orange }}

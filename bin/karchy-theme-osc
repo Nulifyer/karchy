@@ -31,3 +31,8 @@ for i in {0..15}; do
   [[ -n ${COLORS[color$i]:-} ]] || continue
   printf '\033]4;%d;%s\007' "$i" "${COLORS[color$i]}"
 done
+
+# Slot 208 is the theme's orange, the fish prompt's folder (fish_prompt.fish).
+if [[ -n ${COLORS[orange]:-} ]]; then
+  printf '\033]4;208;%s\007' "${COLORS[orange]}"
+fi

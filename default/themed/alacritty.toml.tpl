@@ -45,3 +45,8 @@ blue = "{{ bright_blue }}"
 magenta = "{{ bright_magenta }}"
 cyan = "{{ bright_cyan }}"
 white = "{{ bright_foreground }}"
+
+# The theme's orange, for the fish prompt's folder.
+[[colors.indexed_colors]]
+index = 208
+color = "{{ orange }}"

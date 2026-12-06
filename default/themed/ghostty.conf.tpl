@@ -20,3 +20,5 @@ palette = 12={{ bright_blue }}
 palette = 13={{ bright_magenta }}
 palette = 14={{ bright_cyan }}
 palette = 15={{ bright_foreground }}
+# The theme's orange, for the fish prompt's folder.
+palette = 208={{ orange }}

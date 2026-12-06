@@ -26,3 +26,6 @@ bright4={{ bright_blue_strip }}
 bright5={{ bright_magenta_strip }}
 bright6={{ bright_cyan_strip }}
 bright7={{ bright_foreground_strip }}
+
+# The theme's orange, for the fish prompt's folder (fish_prompt.fish).
+208={{ orange_strip }}

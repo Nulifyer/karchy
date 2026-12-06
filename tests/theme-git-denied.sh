@@ -31,7 +31,7 @@ check "the staging functions were read" "$(declare -F stage_installed_theme them
 
 # ---- every template is a decision -------------------------------------------
 # Colour only: they set colours and fonts and load nothing.
-colour_only=(btop.theme chromium.theme claude.json fcitx5-theme.conf fish.fish gtk.css gtk4.css helix.toml
+colour_only=(btop.theme chromium.theme claude.json fcitx5-theme.conf gtk.css gtk4.css helix.toml
   hermes.yaml keyboard.rgb micro.micro pi.json shell.toml t3code.json vscode-theme.json)
 for tpl in "$root"/default/themed/*.tpl; do
   name=$(basename "$tpl" .tpl)
@@ -87,20 +87,6 @@ for name in obsidian.css vesktop.css; do
   check "$name has the theme's accent" "$(grep -qi -- "$accent" "$current/$name" && echo yes)" "yes"
 done
 check "obsidian.css is rendered from the template" "$(head -n 1 "$current/obsidian.css")" "/* Karchy Theme for Obsidian */"
-
-# fish.fish is sourced by the prompt: a colour that is a command substitution
-# stays a quoted word and never runs.
-mkdir -p "$NEXT_THEME_PATH"
-sed '/^orange *=/d' "$root/themes/catppuccin/colors.toml" >"$NEXT_THEME_PATH/colors.toml"
-printf 'orange = "(touch %s/ran)"\n' "$tmp" >>"$NEXT_THEME_PATH/colors.toml"
-karchy-theme-set-templates
-check "fish.fish quotes the colour" "$(grep karchy_prompt_path "$NEXT_THEME_PATH/fish.fish")" \
-  "set -g karchy_prompt_path '(touch $tmp/ran)'"
-if command -v fish >/dev/null; then
-  fish --no-config -c "source $NEXT_THEME_PATH/fish.fish" 2>/dev/null
-  check "a colour in fish.fish runs nothing" "$([[ -e $tmp/ran ]] && echo ran || echo no)" "no"
-fi
-rm -rf "$NEXT_THEME_PATH"
 
 # karchy-theme-set-obsidian copies it into each vault Obsidian knows.
 vault=$HOME/Notes
