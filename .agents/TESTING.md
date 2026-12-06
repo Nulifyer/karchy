@@ -170,6 +170,7 @@ tools/vm exec [--user] <command>     # run in the guest (as root, or in the desk
 tools/vm stop [--force]              # clean shutdown; --force pulls the plug (recent guest writes can be lost)
 tools/vm snap/restore <name>         # retry installs from a known state
 tools/vm repo                        # serve out/repo-<channel> (from packaging/build) to guests at http://10.0.2.2:8090
+tools/vm unlock [password]           # type the disk password once the boot asks for it (the disk goes quiet after the kernel and initramfs are read)
 ```
 
 Inside the live ISO: `mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy` (not under `/mnt`, which the installer mounts over), then `/root/karchy/install/karchy-install --config /root/karchy/tests/vm-install.conf`. Build the packages first with `packaging/build`.

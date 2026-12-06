@@ -26,6 +26,11 @@
 #                               Save the running VM's screen (--output 1: the
 #                               second screen, without 3D)
 #   type [--no-enter] <text>    Type text into the VM (US layout), then Enter
+#   unlock [password]           Type the disk password (default karchy-test,
+#                               tests/vm-install.conf's) once the boot asks
+#                               for it: after the kernel and initramfs are
+#                               read and the disk goes quiet. Again when the
+#                               boot doesn't go on, up to 3 times
 #   key <combo>...              Press QEMU key combos in turn (meta_l-ret, alt-f4)
 #   click [--output N] <x> <y> [right]
 #                               Click at a screenshot pixel position (of the
@@ -721,6 +726,58 @@ cmd_type() {
   send_keys 10 0 "${keys[@]}"
 }
 
+# Bytes the guest has read from its disk since QEMU started.
+disk_read_bytes() {
+  qmp '{"execute": "query-blockstats"}' print |
+    jq -r '[.[] | select(.device == "disk0") | .stats.rd_bytes] | first // 0'
+}
+
+# The disk password, typed when the boot asks for it. Before the prompt the
+# firmware and Limine read the kernel and its initramfs (more than
+# KARCHY_VM_UNLOCK_MIN_MB, 24, megabytes); then the disk is quiet while the
+# kernel starts and the initramfs waits at the prompt. Keys typed earlier
+# would reach Limine's menu, and on a slow host the kernel can still be
+# starting when the disk goes quiet, so the keys are lost: once the password
+# is taken the boot reads the root filesystem, and when it hasn't within
+# KARCHY_VM_UNLOCK_WAIT seconds (30), what was typed is erased and the
+# password typed again, until KARCHY_VM_UNLOCK_TIMEOUT (300).
+cmd_unlock() {
+  local password=${1:-karchy-test} min tries=0 bytes last quiet since
+  [[ -z $PVE_HOST ]] || die "unlock: type the password with tools/vm --pve ... type"
+  require_driven
+  min=$((${KARCHY_VM_UNLOCK_MIN_MB:-24} * 1048576))
+  local wait=${KARCHY_VM_UNLOCK_WAIT:-30}
+  local deadline=$((SECONDS + ${KARCHY_VM_UNLOCK_TIMEOUT:-300}))
+  last=-1 quiet=0
+  while :; do
+    ((SECONDS < deadline)) || die "unlock: the boot never asked for the disk password"
+    bytes=$(disk_read_bytes)
+    if ((bytes == last)); then quiet=$((quiet + 1)); else quiet=0 last=$bytes; fi
+    ((bytes > min && quiet >= 3)) && break
+    sleep 1
+  done
+  while ((SECONDS < deadline)); do
+    if ((tries > 0)); then
+      info "the boot didn't go on; typing the password again"
+      local -a erase=()
+      for ((quiet = 0; quiet < 40; quiet++)); do erase+=(backspace); done
+      send_keys 10 0 "${erase[@]}"
+    fi
+    bytes=$(disk_read_bytes)
+    cmd_type "$password"
+    tries=$((tries + 1))
+    since=$SECONDS
+    while ((SECONDS - since < wait)); do
+      sleep 2
+      if (($(disk_read_bytes) > bytes + 16 * 1048576)); then
+        info "unlocked the disk of '$VM_NAME'"
+        return 0
+      fi
+    done
+  done
+  die "unlock: the boot didn't go on after $tries tries"
+}
+
 cmd_key() {
   (($#)) || die "key: name at least one combo, such as meta_l-ret"
   require_driven
@@ -1279,6 +1336,7 @@ case "$COMMAND" in
   screenshot) cmd_screenshot "${ARGS[@]}" ;;
   type) cmd_type "${ARGS[@]}" ;;
   key) cmd_key "${ARGS[@]}" ;;
+  unlock) cmd_unlock "${ARGS[@]}" ;;
   click) cmd_click "${ARGS[@]}" ;;
   drag) cmd_drag "${ARGS[@]}" ;;
   qmp) cmd_qmp "${ARGS[@]}" ;;
