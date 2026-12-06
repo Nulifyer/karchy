@@ -404,7 +404,7 @@ start_screenrecording() {
     fi
 
     local ticks=0
-    while kill -0 $pid 2>/dev/null && [[ ! -f $filename ]]; do
+    while kill -0 "$pid" 2>/dev/null && [[ ! -f $filename ]]; do
       start_cancelled && break
       if [[ $target != "portal" ]] && (( ++ticks > READY_TIMEOUT_TICKS )); then
         end_launched_recorder "$pid"
@@ -422,7 +422,7 @@ start_screenrecording() {
       return 1
     fi
 
-    if kill -0 $pid 2>/dev/null; then
+    if kill -0 "$pid" 2>/dev/null; then
       echo "$pid" >"$REC_PID_FILE"
       echo "$filename" >"$RECORDING_FILE"
       toggle_screenrecording_indicator

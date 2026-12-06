@@ -17,7 +17,7 @@ CHROMIUM_THEME=$HOME/.local/state/karchy/current/theme/chromium.theme
 THEME_HEX_COLOR=$BROWSER_POLICY_DEFAULT_COLOR
 
 if [[ -f $CHROMIUM_THEME ]]; then
-  THEME_HEX_COLOR=$(browser_policy_theme_hex "$(<$CHROMIUM_THEME)")
+  THEME_HEX_COLOR=$(browser_policy_theme_hex "$(<"$CHROMIUM_THEME")")
 fi
 
 # Tests override this with a temporary directory list; production uses the
