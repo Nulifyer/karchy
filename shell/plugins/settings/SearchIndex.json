@@ -159,7 +159,7 @@
   {"page": "security", "label": "Saved passwords", "words": ["keyring", "credential manager", "secrets"]},
   {"page": "security", "label": "Secure Boot", "words": ["uefi", "boot security", "sbctl", "setup mode", "enroll keys"]},
   {"page": "security", "label": "Firmware settings", "when": "firmwareSetup", "words": ["uefi", "bios", "restart to firmware", "advanced startup", "boot order"]},
-  {"page": "security", "label": "Fingerprint", "under": "Fingerprint", "id": "fingerprint", "when": "fingerprint", "words": ["fingerprint reader", "windows hello", "fprintd", "biometric"]},
+  {"page": "security", "label": "Fingerprints", "under": "Fingerprint", "id": "fingerprint", "when": "fingerprint", "words": ["fingerprint reader", "windows hello", "fprintd", "biometric", "finger", "add a finger", "remove a finger"]},
   {"page": "security", "label": "FIDO2 key", "words": ["security key", "yubikey", "fido", "hardware key", "u2f"]},
 
   {"page": "ssh", "label": "SSH server", "words": ["sshd", "remote login", "remote access", "openssh"]},

@@ -8,7 +8,7 @@ import qs.Commons as Commons
 import qs.Ui
 
 // Settings › Security: how this computer is unlocked. Your password and the
-// drive password, a fingerprint where there is a reader, and a FIDO2 key.
+// drive password, fingerprints where there is a reader, and a FIDO2 key.
 // The page shows the state (karchy-settings-security status) and starts each
 // change in a terminal, since every one of them asks for the password, a touch
 // or a typed secret. It reads the state again when a window closes, which is
@@ -18,6 +18,10 @@ import qs.Ui
 // have no prompt of their own. The row shows whether they did, and Reset
 // erases them (karchy-keyring reset), which is the one way out when they are
 // locked with a password nobody has any more.
+//
+// Fingerprints are set up finger by finger, as in Windows Hello: two hands
+// with a button on each fingertip (SecurityFingerprintHands) and, under them,
+// the row of the finger chosen there.
 ColumnLayout {
   id: root
   spacing: Style.spacing.xxl
@@ -32,6 +36,10 @@ ColumnLayout {
   readonly property bool wide: width >= Style.spacing.formWide
   property bool loaded: false
   property var fingerprint: ({})
+  // The fingers with a print, in fprintd's names, and the one whose row shows
+  // under the hands.
+  readonly property var fingers: Array.isArray(fingerprint.fingers) ? fingerprint.fingers : []
+  property string selectedFinger: ""
   property var fido2: ({})
   property var password: ({})
   property var drive: ({})
@@ -54,12 +62,47 @@ ColumnLayout {
       root.keyring = status.keyring || {}
       root.secureBoot = String(status.secureBoot || "")
       root.firmwareSetup = status.firmwareSetup === true
+      // The page opens on the first finger that has a print, or the right
+      // index finger, fprintd's own first choice. After a change the choice
+      // stays where it was.
+      if (root.selectedFinger === "") root.selectedFinger = root.firstFinger()
       root.loaded = true
     } catch (e) {}
   }
 
+  // A command line, or a program and its arguments.
   function inTerminal(command) {
-    Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation", command])
+    Quickshell.execDetached(["karchy-launch-floating-terminal-with-presentation"].concat(command))
+  }
+
+  readonly property var fingerOrder: [
+    "right-index-finger", "right-thumb", "right-middle-finger", "right-ring-finger", "right-little-finger",
+    "left-index-finger", "left-thumb", "left-middle-finger", "left-ring-finger", "left-little-finger"
+  ]
+  function firstFinger() {
+    for (var i = 0; i < fingerOrder.length; i++)
+      if (root.fingers.indexOf(fingerOrder[i]) >= 0) return fingerOrder[i]
+    return fingerOrder[0]
+  }
+  readonly property bool selectedSetUp: root.fingers.indexOf(root.selectedFinger) >= 0
+  readonly property string selectedName: hands.fingerName(root.selectedFinger)
+
+  function removeAllFingerprints() {
+    if (!root.settings) return
+    root.settings.ask(
+      Commons.I18n.t("security.removeAllFingerprintsAsk"),
+      Commons.I18n.t("security.removeAllFingerprints"), function() { root.inTerminal("karchy-remove-security-fingerprint") })
+  }
+
+  // One finger's print. The last one takes fingerprint out of the prompts and
+  // the lock screen as well, which is asked first, as Remove all is.
+  function removeFinger(finger) {
+    var command = ["karchy-remove-security-fingerprint", "--finger", finger]
+    if (root.fingers.length > 1 || root.fingers.indexOf(finger) < 0) { root.inTerminal(command); return }
+    if (!root.settings) return
+    root.settings.ask(
+      Commons.I18n.t("security.removeLastFingerprintAsk"),
+      Commons.I18n.t("security.removeFingerprint"), function() { root.inTerminal(command) })
   }
 
   // "2026-11-19" as "today" or the short date.
@@ -117,6 +160,7 @@ ColumnLayout {
     property string info: ""
     // What the row's action does, on a line under it while it applies.
     property string note: ""
+    property alias valueColor: valueRow.valueColor
     default property alias actions: valueRow.actions
     Layout.fillWidth: true
     columns: root.wide ? 2 : 1
@@ -299,28 +343,53 @@ ColumnLayout {
     info: Commons.I18n.t("security.fingerprintInfo")
 
     StateRow {
-      label: Commons.I18n.t("security.fingerprint")
-      value: root.fingerprint.setUp === true ? Commons.I18n.t("security.setUp")
-        : root.fingerprint.reader !== true ? Commons.I18n.t("security.noReader")
+      label: Commons.I18n.t("security.fingerprints")
+      value: root.fingerprint.reader !== true ? Commons.I18n.t("security.noReader")
+        : root.fingers.length > 0 ? Commons.I18n.tn("security.fingersSetUp", root.fingers.length).arg(Commons.I18n.formatNumber(root.fingers.length))
+        : root.fingerprint.setUp === true ? Commons.I18n.t("security.setUp")
         : Commons.I18n.t("security.notSetUp")
       Button {
-        visible: root.fingerprint.reader === true
+        visible: root.fingers.length > 0 || root.fingerprint.setUp === true || root.fingerprint.installed === true
         focusable: true
         bordered: true
-        text: root.fingerprint.setUp === true ? Commons.I18n.t("security.setUpAgain") : Commons.I18n.t("security.setUpMore")
-        accessibleName: root.fingerprint.setUp === true ? Commons.I18n.t("security.setUpFingerprintAgain") : Commons.I18n.t("security.setUpFingerprint")
-        onClicked: root.inTerminal("karchy-setup-security-fingerprint")
+        variant: "destructive"
+        text: Commons.I18n.t("security.removeAll")
+        accessibleName: Commons.I18n.t("security.removeAllFingerprints")
+        onClicked: root.removeAllFingerprints()
+      }
+    }
+
+    SecurityFingerprintHands {
+      id: hands
+      visible: root.fingerprint.reader === true
+      Layout.fillWidth: true
+      Layout.topMargin: Style.spacing.md
+      enrolled: root.fingers
+      selected: root.selectedFinger
+      onChosen: function(finger) { root.selectedFinger = finger }
+    }
+
+    // The finger chosen on the hands.
+    StateRow {
+      visible: root.fingerprint.reader === true && root.selectedFinger !== ""
+      label: root.selectedName
+      value: root.selectedSetUp ? Commons.I18n.t("security.setUp") : Commons.I18n.t("security.notSetUp")
+      valueColor: root.selectedSetUp ? Commons.Color.status.success : Commons.Color.textSecondary
+      Button {
+        focusable: true
+        bordered: true
+        text: root.selectedSetUp ? Commons.I18n.t("security.setUpAgain") : Commons.I18n.t("security.setUpMore")
+        accessibleName: (root.selectedSetUp ? Commons.I18n.t("security.setUpFingerAgainName") : Commons.I18n.t("security.setUpFingerName")).arg(root.selectedName)
+        onClicked: root.inTerminal(["karchy-setup-security-fingerprint", "--finger", root.selectedFinger])
       }
       Button {
-        visible: root.fingerprint.setUp === true || root.fingerprint.installed === true
+        visible: root.selectedSetUp
         focusable: true
         bordered: true
         variant: "destructive"
         text: Commons.I18n.t("security.remove")
-        accessibleName: Commons.I18n.t("security.removeFingerprintName")
-        onClicked: if (root.settings) root.settings.ask(
-          Commons.I18n.t("security.removeFingerprintAsk"),
-          Commons.I18n.t("security.removeFingerprint"), function() { root.inTerminal("karchy-remove-security-fingerprint") })
+        accessibleName: Commons.I18n.t("security.removeFingerName").arg(root.selectedName)
+        onClicked: root.removeFinger(root.selectedFinger)
       }
     }
   }
