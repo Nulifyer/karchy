@@ -74,8 +74,10 @@ enroll_progress() {
     fi
     case ${line#Enroll result: } in
       enroll-stage-passed)
+        # Counted out here: inside the $( ) below the count would be lost.
         if (( ++stages > duplicate_check )); then
-          printf '  ✓ %s\n' "$(karchy-i18n fingerprint.stepDone "$(( ++steps ))" "$again")"
+          (( ++steps ))
+          printf '  ✓ %s\n' "$(karchy-i18n fingerprint.stepDone "$steps" "$again")"
         fi
         ;;
       enroll-retry-scan) printf '  %s\n' "$(karchy-i18n fingerprint.oneDidntRead "$again")" ;;
