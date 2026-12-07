@@ -1,0 +1,42 @@
+# karchy-task-manager: the native half of Task manager, karchy's own
+# (shell/plugins/task-manager, D-351): the Karchy.TaskManager QML module
+# built from native/task-manager (the sampler that reads units, processes
+# and devices on its own thread, the models, the scene-graph graphs and the
+# systemd services list). The window
+# itself ships with karchy's shell. karchy-desktop depends on it.
+#
+# It uses only Qt's public API, so a Qt 6 update doesn't need a rebuild
+# (docs/maintenance.md); NVIDIA's libnvidia-ml is opened at run time where
+# it is installed, never linked.
+#
+# Native package: packaging/build builds it only with --native. Its version
+# is the time native/task-manager last changed: its last commit, or, while
+# it has changes not committed yet (a dev build), its newest file's. Both in
+# UTC, so a commit never reads as older than the dev builds before it.
+
+# karchy:version-cmd=if [ -n "$(git status --porcelain -- native/task-manager)" ]; then date -u -d "@$(find native/task-manager -path native/task-manager/build -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)" +%Y%m%d.%H%M%S; else TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d.%H%M%S -- native/task-manager; fi
+
+pkgname=karchy-task-manager
+pkgver=0
+pkgrel=1
+pkgdesc="Task manager, karchy's own: its native module"
+arch=('x86_64')
+url="https://github.com/Nulifyer/karchy"
+license=('MIT')
+# Not 'karchy': the build container can't install it, and Task manager is
+# only installed on a karchy computer, whose shell has the window.
+# nethogs: Processes' per-app network column, run only while that page is
+# shown. hwdata: pci.ids, for the GPU's product name.
+depends=('qt6-base' 'qt6-declarative' 'nethogs' 'hwdata')
+makedepends=('cmake')
+source=("karchy-src.tar.gz")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$srcdir/karchy/native/task-manager" -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}
