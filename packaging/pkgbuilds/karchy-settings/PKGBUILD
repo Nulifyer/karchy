@@ -176,7 +176,7 @@ package() {
   install -Dm644 -t "$pkgdir/usr/lib/systemd/system.conf.d" systemd/system.conf.d/*.conf
   install -Dm644 -t "$pkgdir/usr/lib/systemd/user.conf.d" systemd/user.conf.d/*.conf
   install -Dm644 udev/60-karchy-ioschedulers.rules "$pkgdir/usr/lib/udev/rules.d/60-karchy-ioschedulers.rules"
-  # USB autosuspend off (user 2026-11-16), except Framework's display cards.
+  # USB autosuspend off (user 2026-11-16), except what systemd's hwdb lists (D-350).
   install -Dm644 udev/90-karchy-usb-autosuspend.rules "$pkgdir/usr/lib/udev/rules.d/90-karchy-usb-autosuspend.rules"
   install -Dm644 -t "$pkgdir/usr/lib/systemd/user/wayland-wm@hyprland.desktop.service.d" \
     "systemd/user/wayland-wm@hyprland.desktop.service.d/10-karchy-keep-shell.conf"

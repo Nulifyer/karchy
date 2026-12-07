@@ -1,12 +1,11 @@
-# karchy (user 2026-11-16, as Omarchy): USB devices are never suspended when
-# idle, so mice, keyboards, docks and audio interfaces that drop out after
-# waking (a common firmware bug) keep working. Costs a little laptop battery.
+# karchy (user 2026-11-16, as Omarchy; narrowed 2026-12-07, D-350): USB devices
+# are kept awake when idle, so mice, keyboards, docks and audio interfaces that
+# drop out after waking (a common firmware bug) keep working. The exception is
+# every device systemd's hwdb lists as safe to autosuspend (ID_AUTOSUSPEND=1:
+# fingerprint readers, Framework's display cards, ChromeOS's tested hubs and
+# others), which 60-autosuspend.rules has already set to suspend; kept awake,
+# a Framework HDMI card alone draws about 0.3-1 W with no monitor attached.
+# A device can be added there with /etc/udev/hwdb.d/61-autosuspend-local.hwdb.
 # A rule rather than usbcore.autosuspend: usbcore is built into the kernel, so
-# a modprobe.d option never reaches it. After systemd's 60-autosuspend.rules,
-# which turns autosuspend on for devices its hwdb lists.
-ACTION=="add", SUBSYSTEM=="usb", TEST=="power/control", ATTR{power/control}="on"
-
-# Except Framework's HDMI and DisplayPort expansion cards (32ac:0002, 32ac:0003),
-# which systemd's hwdb has listed as safe to autosuspend since 255: kept awake,
-# each draws about 0.3-1 W from the battery with no monitor attached.
-ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="32ac", ATTR{idProduct}=="0002|0003", TEST=="power/control", ATTR{power/control}="auto"
+# a modprobe.d option never reaches it.
+ACTION=="add", SUBSYSTEM=="usb", ENV{ID_AUTOSUSPEND}!="1", TEST=="power/control", ATTR{power/control}="on"
