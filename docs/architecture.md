@@ -151,7 +151,7 @@ Every component owns its look; a caller places it and never overrides its height
 
 | Component | What it's for |
 |---|---|
-| `Button` | `variant`: `neutral` (default), `primary` (accent fill; the one action a page or dialog is for), `destructive` (error text and border; keep it apart and confirm it). `busy`: see Busy, below. `focusable: true` in windows. The accessible name is the label, else the tooltip. |
+| `Button` | `variant`: `neutral` (default), `primary` (accent fill; the one action a page or dialog is for), `destructive` (error text and border; keep it apart and confirm it). `busy`: see Busy, below. `focusable: true` in windows. The accessible name is the label, else the tooltip. `trailingIconText`: a quiet mark at the end of a left-aligned button, the open-external icon on a sidebar entry that opens another window (Task manager's links, D-351). |
 | `PanelActionButton` | The icon button. Its tooltip is its accessible name. `busy` as `Button`. |
 | `Spinner` | The busy indication, and the only one: a ring with a quarter arc that turns about the ring's centre, drawn (not a glyph) so it holds the same `size` square in every frame and at every display scale. `size` is an icon size, `color` the text it stands beside. Still under reduced motion. Every busy control holds it (Busy, below). |
 | `SettingRow` | A switch as one line of a form on a window page: label in the label column, switch, optional `info` behind an (i), and one short `note` (with `warning`) for a consequence or why the setting has no effect, shown only while it applies. The form for every switch in Settings and the VM page (D-113). |
@@ -181,6 +181,7 @@ Every component owns its look; a caller places it and never overrides its height
 | `PanelHero` | The top of every bar panel: icon (no empty slot without one), title, status line, trailing control. |
 | `PanelSettingsLink` | The foot of every bar panel with a page in Settings (D-247): a rule and a quiet "Sound settings…" link that closes the panel and opens the page (`Panel.settingsSection`, `Panel.showSettings(target)`), with the panel's own quiet links (History) at the trailing edge. A keyboard stop in the panel's cursor model. |
 | `ConfirmDialog` | See above. |
+| `ContextMenu` | A right-click menu, and the menu of a ⋯ or command-bar button: entries of `{ label, icon, keys, run, destructive, checked, enabled, separator }`, opened at a point with `openAt(item, x, y, items)`, kept inside the window. Up and Down (or j and k) move, Enter chooses, Escape closes. Files' menus and Task manager's row menu. |
 
 ### Busy
 

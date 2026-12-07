@@ -15,6 +15,7 @@ Card 1.0 Card.qml
 CheckBox 1.0 CheckBox.qml
 ConfigFileLink 1.0 ConfigFileLink.qml
 ConfirmDialog 1.0 ConfirmDialog.qml
+ContextMenu 1.0 ContextMenu.qml
 CursorSurface 1.0 CursorSurface.qml
 Dropdown 1.0 Dropdown.qml
 EmptyState 1.0 EmptyState.qml

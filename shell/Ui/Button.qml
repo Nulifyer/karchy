@@ -75,6 +75,9 @@ BorderSurface {
   property real verticalPadding: Math.max(Style.spacing.controlPaddingY / 2,
     (Style.spacing.controlHeight - row.implicitHeight - _reservedBorderTop - _reservedBorderBottom) / 2)
   property bool leftAlign: false
+  // A quiet mark at the end of a left-aligned button: the icon of an entry
+  // that opens another window (Task manager's sidebar links, D-351).
+  property string trailingIconText: ""
 
   leftPadding: horizontalPadding
   rightPadding: horizontalPadding
@@ -159,11 +162,12 @@ BorderSurface {
   readonly property real _iconRoom: root.iconText !== "" ? iconGlyph.implicitWidth + (root.text !== "" ? row.spacing : 0) : 0
   // With no icon to stand in for, the spinner stands in for the label.
   readonly property bool _spinnerOverLabel: root.busy && root.iconText === ""
-  readonly property real _contentNaturalWidth: _iconRoom + (root.text !== "" ? label.implicitWidth : 0)
+  readonly property real _trailingRoom: root.trailingIconText !== "" ? trailingGlyph.implicitWidth + row.spacing : 0
+  readonly property real _contentNaturalWidth: _iconRoom + (root.text !== "" ? label.implicitWidth : 0) + _trailingRoom
   // A translated label can outgrow a button laid out at a fixed width (a
   // grid of equal pills): it first spends half the padding, then shrinks to
   // fit, and elides only when even the smallest size does not.
-  readonly property real _labelRoom: width - horizontalPadding - _reservedBorderLeft - _reservedBorderRight - _iconRoom
+  readonly property real _labelRoom: width - horizontalPadding - _reservedBorderLeft - _reservedBorderRight - _iconRoom - _trailingRoom
   readonly property var _borderSpec: hot || _showFocusRing ? _hoverBorderSpec
     : selected                 ? (Border.controlHasWidth("selected") ? _selectedBorderSpec : (bordered ? _normalBorderSpec : Border.none()))
     : bordered || _primary || _destructive ? _normalBorderSpec
@@ -273,6 +277,19 @@ BorderSurface {
       elide: Text.ElideRight
       anchors.verticalCenter: parent.verticalCenter
     }
+  }
+
+  Text {
+    id: trailingGlyph
+    textFormat: Text.PlainText
+    visible: root.trailingIconText !== ""
+    text: root.trailingIconText
+    color: root._shownEnabled ? Commons.Color.secondaryText(root.foreground) : root._ink
+    font.family: Icons.family
+    font.pixelSize: Style.font.iconSmall
+    anchors.right: parent.right
+    anchors.rightMargin: root._reservedBorderRight + root.rightPadding
+    anchors.verticalCenter: parent.verticalCenter
   }
 
   // In the icon's place, or in the middle of a button that has none.
