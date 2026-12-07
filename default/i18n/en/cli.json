@@ -1346,5 +1346,6 @@
   "webapp.noWebAppsRemove": "No web apps to remove.",
   "webapp.youMustSelectWeb": "You must select a web app to remove.",
   "window.minimized": "Minimized windows",
-  "window.noneMinimized": "No minimized windows"
+  "window.noneMinimized": "No minimized windows",
+  "taskManager.usage": "Usage: karchy-task-manager [processes | performance | services] [vm:<name> | container:<id> | <unit>]"
 }

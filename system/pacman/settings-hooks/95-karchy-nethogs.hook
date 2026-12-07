@@ -1,8 +1,10 @@
-# karchy: Mission Center's per-app network column uses nethogs, which needs to
-# capture packets. Grant it only that (cap_net_raw, cap_net_admin), not the
+# karchy: Task manager's per-app network column (D-351; karchy-task-manager
+# depends on nethogs) and Mission Center's use nethogs, which needs to capture
+# packets. Grant it only that (cap_net_raw, cap_net_admin), not the
 # read-any-file and inspect-any-process powers Mission Center's own setup
-# adds, and let only admin users (wheel) run it. pacman resets both on every
-# nethogs update, so this runs after each one.
+# adds, and let only admin users (wheel) run it: for anyone else the column
+# is left out. pacman resets both on every nethogs update, so this runs after
+# each one.
 [Trigger]
 Operation = Install
 Operation = Upgrade

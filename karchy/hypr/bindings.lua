@@ -131,9 +131,9 @@ o.bind("SUPER + CTRL + R", "Set reminder", "karchy-reminder -i")
 o.bind("SUPER + comma", "Dismiss last notification", { ipc = "notifications.dismissOne" })
 o.bind("SUPER + SHIFT + comma", "Dismiss all notifications", { ipc = "notifications.dismissAll" })
 o.bind("SUPER + SHIFT + ALT + comma", "Open notification history", { ipc = "notificationHistory.open" })
--- Mission Center is a shipped app that may have been removed; btop is core.
-o.bind("CTRL + SHIFT + ESCAPE", "Task manager",
-  "command -v missioncenter >/dev/null && karchy-launch-or-focus io.missioncenter.MissionCenter missioncenter || karchy-launch-or-focus-tui btop")
+-- karchy's Task manager (D-351): its process registers the shortcut, so the
+-- key starts nothing; karchy-task-manager opens btop when it doesn't answer.
+o.bind("CTRL + SHIFT + ESCAPE", "Task manager", { window = "task-manager" })
 
 -- The magnifier's keys are Windows' with Ctrl added (D-341): Win+Plus and
 -- Win+Minus resize a window here and Win+Esc is the power menu. Zooming in

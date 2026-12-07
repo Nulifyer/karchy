@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "karchy.task-manager",
+  "name": "Task manager",
+  "version": "1.0.0",
+  "author": "Karchy",
+  "process": "task-manager",
+  "description": "What uses the computer and how to stop it: processes, performance and services, in a process of its own that keeps working while the computer struggles",
+  "kinds": [
+    "panel"
+  ],
+  "entryPoints": {
+    "panel": "Window.qml"
+  }
+}

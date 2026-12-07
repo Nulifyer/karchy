@@ -101,7 +101,7 @@ while timeout 30 quickshell kill -p "$CONFIG_DIR" --any-display >/dev/null 2>&1;
 
 shell_instance_running() {
   quickshell list -a -j 2>/dev/null |
-    jq -e --arg dir "$CONFIG_DIR/" 'any(.[]; (.config_path | startswith($dir)) and (.config_path | endswith("/files.qml") | not))' >/dev/null 2>&1
+    jq -e --arg dir "$CONFIG_DIR/" 'any(.[]; (.config_path | startswith($dir)) and (.config_path | endswith("/files.qml") | not) and (.config_path | endswith("/task-manager.qml") | not))' >/dev/null 2>&1
 }
 
 deadline=$((SECONDS + 30))
@@ -168,6 +168,10 @@ systemctl --user try-restart 'karchy-*-invitation.service' 2>/dev/null || true
 # user's manager until it reads its units again.
 systemctl --user cat karchy-files.service >/dev/null 2>&1 || systemctl --user daemon-reload 2>/dev/null || true
 systemctl --user restart karchy-files.service 2>/dev/null || true
+# Task manager's process too (karchy-task-manager.service, D-351), so it runs
+# the same code; its window starts hidden.
+systemctl --user cat karchy-task-manager.service >/dev/null 2>&1 || systemctl --user daemon-reload 2>/dev/null || true
+systemctl --user restart karchy-task-manager.service 2>/dev/null || true
 if [[ -n $files_reopen ]]; then
   for (( attempt = 0; attempt < 100; attempt++ )); do
     KARCHY_PATH="$session_karchy_path" KARCHY_SHELL_IPC_TIMEOUT=0.5s karchy-shell karchy.files ping >/dev/null 2>&1 && break

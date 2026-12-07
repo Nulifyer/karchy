@@ -70,4 +70,4 @@ df -h; sudo btrfs filesystem usage /
 
 ## Load
 
-`karchy-system-stats` prints the CPU and memory figures the bar uses. `btop` is installed for a live view. `systemd-cgtop` shows which unit uses the resources.
+Task manager (Ctrl+Shift+Esc, `karchy-task-manager [processes|performance|services]`) is where the person looks: one row per app with its CPU, memory, disk, network and GPU share, and a warning line naming memory or the disk when they hold programs up, with the app using the most. Its figures come from the same places you can read: per unit `systemd-cgtop`, pressure (the share of the last 10 seconds programs waited) `cat /proc/pressure/memory /proc/pressure/io /proc/pressure/cpu` (a `full avg10` above 10 for memory or 30 for io is what Task manager warns about). `karchy-system-stats` prints the CPU and memory figures the bar uses. `btop` is installed for a live view, and `karchy-task-manager` opens it when Task manager's process doesn't answer.

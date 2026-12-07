@@ -106,6 +106,10 @@ local function command_from(value, description)
   elseif value.ipc then
     local target, method = value.ipc:match("^([^.]+)%.(.+)$")
     return shell_dispatcher("ipc", value.ipc, "karchy-shell " .. shell_quote(target) .. " " .. shell_quote(method))
+  elseif value.window then
+    -- A window in a process of its own, which registers its shortcut itself
+    -- (Task manager, D-351); its command when the shortcut isn't listed.
+    return shell_dispatcher("window", value.window, "karchy-" .. value.window)
   elseif value.focus and value.launch then
     return o.launch_sole(value.focus, value.launch)
   elseif value.launch then
@@ -142,7 +146,7 @@ local function describe_dispatcher(value)
   if type(value) == "string" then
     return value
   elseif type(value) == "table" then
-    for _, kind in ipairs({ "menu", "panel", "ipc", "audio", "brightness", "karchy", "launch", "webapp", "tui" }) do
+    for _, kind in ipairs({ "menu", "panel", "ipc", "audio", "brightness", "window", "karchy", "launch", "webapp", "tui" }) do
       if value[kind] then return kind .. "=" .. tostring(value[kind]) end
     end
     return ""

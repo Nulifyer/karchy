@@ -832,6 +832,18 @@ Item {
               { label: "ID", value: String(page.c.id || "").slice(0, 12) }
             ])
         }
+        // The same container in Task manager, beside the computer's other
+        // apps (D-351).
+        Button {
+          visible: page.running
+          focusable: true
+          bordered: true
+          iconText: Icons.glyph("task.manager")
+          trailingIconText: Icons.glyph("ui.open-external")
+          text: Commons.I18n.t("containers.taskManager")
+          tooltipText: Commons.I18n.t("containers.taskManagerTip")
+          onClicked: Quickshell.execDetached(["karchy-task-manager", "processes", "container:" + String(page.c.id || "").slice(0, 12)])
+        }
       }
 
       Section {

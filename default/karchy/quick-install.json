@@ -12887,11 +12887,10 @@
       "kind": "window",
       "icon": "io.missioncenter.MissionCenter",
       "packages": [
-        "mission-center",
-        "nethogs"
+        "mission-center"
       ],
       "source": "arch",
-      "default": true,
+      "default": false,
       "keywords": [
         "task manager",
         "monitor",
@@ -12901,7 +12900,7 @@
         "top"
       ],
       "setup": {
-        "note": "Ctrl+Shift+Esc opens it. nethogs comes with it, for the network use of each app."
+        "note": "Its Apps page shows each app's network use for administrators (nethogs, which karchy installs)."
       },
       "popularity": 5.7
     },

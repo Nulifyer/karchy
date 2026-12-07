@@ -894,6 +894,17 @@ Item {
             { label: Commons.I18n.t("vms.process"), value: Commons.I18n.t("vms.qemuPid").arg(detail.vm.pid) }
           ]
         }
+        // The same machine in Task manager, beside the computer's other
+        // apps (D-351).
+        Button {
+          focusable: true
+          bordered: true
+          iconText: Icons.glyph("task.manager")
+          trailingIconText: Icons.glyph("ui.open-external")
+          text: Commons.I18n.t("vms.taskManager")
+          tooltipText: Commons.I18n.t("vms.taskManagerTip")
+          onClicked: Quickshell.execDetached(["karchy-task-manager", "processes", "vm:" + detail.vm.name])
+        }
       }
 
       Section {

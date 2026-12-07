@@ -7,7 +7,9 @@
 #
 # Usage: tools/shell-render [options] <window> <shot>...
 #
-#   <window>   settings, quick-install, updates, vms, containers, or the path
+#   <window>   settings, quick-install, updates, vms, containers, task-manager
+#              (its module built: QML_IMPORT_PATH=native/task-manager/build/qml,
+#              and KARCHY_TASK_MANAGER_ROOT for a fixture computer), or the path
 #              of a plugin's QML under shell/ (plugins/settings/Settings.qml).
 #              ../tools/shell-render.d/BusyGallery.qml is every shared
 #              control idle, busy and disabled on one page
@@ -160,7 +162,7 @@ done
 
 case "$1" in
   settings) plugin=plugins/settings/Settings.qml ;;
-  quick-install | updates | vms | containers) plugin=plugins/$1/Window.qml ;;
+  quick-install | updates | vms | containers | task-manager) plugin=plugins/$1/Window.qml ;;
   *) plugin=${1#shell/} ;;
 esac
 shift

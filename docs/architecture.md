@@ -74,12 +74,13 @@ Omarchy's 23 themes (about 80 MB, mostly wallpapers) are committed under `themes
 
 ## Shell processes (D-211)
 
-The shell is two Quickshell processes on one config folder (`shell/`), both with the app id `karchy-shell`:
+The shell is three Quickshell processes on one config folder (`shell/`), all with the app id `karchy-shell`:
 
 - `shell/shell.qml`, started by Hyprland through `karchy-launch-shell`: the bar, the menu, panels, notifications, the lock screen, Settings and every other plugin. A crash relaunches it (Quickshell's crash handler, and `karchy-launch-shell`'s supervision).
 - `shell/files.qml`, the user unit `karchy-files.service`: Files, the only plugin with native code of karchy's own (Karchy.Files). A crash there ends this process alone; systemd starts it again a second later (Quickshell's crash handler off) and it reopens the folders that were open, while the bar and the rest go on. Five crashes in a minute stop it; opening Files starts it again.
+- `shell/task-manager.qml`, the user unit `karchy-task-manager.service` (D-351): Task manager on its native module (Karchy.TaskManager), which reads the computer on a thread of its own. The window is made at sign-in and kept hidden, and registers Ctrl+Shift+Esc as a Hyprland global shortcut itself (`window task-manager` in `default/karchy/shortcuts`; helpers.lua's `{ window = ... }`), so the key starts nothing while the computer struggles. systemd restarts it always and never stops trying; it reads nothing while hidden unless the kernel's pressure triggers fire. `karchy-task-manager` opens btop when it doesn't answer.
 
-A plugin whose manifest names another `"process"` isn't loaded by the shell. `karchy-shell` sends `karchy.files` and `karchy.drives` to the Files process; theme switches (`karchy-theme-set`) and `karchy-restart-shell` reach both. Each process loads its own copy of `Commons` and `Ui`.
+A plugin whose manifest names another `"process"` isn't loaded by the shell. `karchy-shell` sends `karchy.files` and `karchy.drives` to the Files process and `karchy.task-manager` to Task manager's; theme switches (`karchy-theme-set`) and `karchy-restart-shell` reach all three. Each process loads its own copy of `Commons` and `Ui`.
 
 ## Shell design foundations
 
@@ -135,7 +136,7 @@ A bar panel has no label column, only its two edges: headings, slider tracks, va
 
 ### Narrow windows
 
-karchy's five windows (Settings, Quick install, Updates, Virtual machines, Containers) are tiles on a tiling workspace (D-175), so each lays itself out for the width it is given, down to a fourth window on a 1280×800 screen (about 300 by 360). They all change form the same way, at the same widths, and at the sizes they give themselves on a floating workspace nothing differs from before.
+karchy's six windows (Settings, Quick install, Updates, Virtual machines, Containers, Task manager) are tiles on a tiling workspace (D-175), so each lays itself out for the width it is given, down to a fourth window on a 1280×800 screen (about 300 by 360). They all change form the same way, at the same widths, and at the sizes they give themselves on a floating workspace nothing differs from before.
 
 - **The window, under `spacing.windowNarrow`:** the sidebar goes behind a menu button, as the navigation pane of Windows Settings does in a narrow window (D-177). A `SidebarSwitcher` across the top holds the button with the window's name beside it, as at the top of the sidebar. The open page is named once, by its own heading under the bar, which also has what the sidebar showed beside the name (a category's count, a VM's state, a container's status), so the bar repeats neither (D-178). The button opens the sidebar's list as a pane over the page, from the window's left edge: the window's name, the line under it, then what the sidebar listed, in the same order, with the same icons, rules and details. A row chooses and closes it; Escape, the button again or a click beside it closes it. The button is one Tab stop where the sidebar was in the Tab order, and the keyboard starts there where it started in the sidebar; in the pane the arrows or j/k move, Enter or Space chooses, and the keyboard then goes to the page. The page takes the whole width, with `panelPadding` at its sides instead of twice that. Each window keeps `readonly property bool narrow` for it.
 - **The page, under `spacing.formWide`** (`readonly property bool wide` on the page): labels go above their controls (`columns: root.wide ? 2 : 1` on the form's grid; a `SettingRow` keeps its one line). A row with several columns gives up or moves its least important one: an update shows the new version and not the one it replaces, a keybinding's keys and source go under its action, a snapshot's date under its name, a "Can't be undone" button under its sentence.

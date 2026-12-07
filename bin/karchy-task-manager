@@ -1,0 +1,53 @@
+#!/bin/bash
+
+# karchy:summary=Open Task manager at a page, or at a row of Processes
+# karchy:args=[processes | performance | services] [vm:<name> | container:<id> | <unit>]
+# karchy:examples=karchy-task-manager | karchy-task-manager performance | karchy-task-manager processes vm:win11
+
+# Task manager is a shell window (shell/plugins/task-manager) in a process of
+# its own (shell/task-manager.qml, karchy-task-manager.service, D-351) on the
+# Karchy.TaskManager module, which the karchy-task-manager package builds from
+# native/task-manager. Ctrl+Shift+Esc reaches the window without this command
+# (a Hyprland global shortcut); this is for the menu, the other windows'
+# Task manager links and a terminal.
+#
+# It has to work while the computer is failing: when the process doesn't
+# answer within 2 seconds, even after being started, btop opens in a terminal
+# instead.
+
+set -uo pipefail
+
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
+page=${1:-}
+select=${2:-}
+case $page in
+  "" | processes | performance | services) ;;
+  *)
+    say taskManager.usage >&2
+    exit 2
+    ;;
+esac
+
+payload=$(jq -cn --arg p "$page" --arg s "$select" '{} + (if $p == "" then {} else {page: $p} end) + (if $s == "" then {} else {select: $s} end)')
+
+open() {
+  KARCHY_SHELL_IPC_TIMEOUT=${1:-1s} karchy-shell karchy.task-manager open "$payload" >/dev/null 2>&1
+}
+
+open 1s && exit 0
+
+# Not answering: it stopped after crashing again and again, or the session
+# started without it. Start it and ask once more within the 2 seconds.
+systemctl --user reset-failed karchy-task-manager.service 2>/dev/null
+systemctl --user start --no-block karchy-task-manager.service 2>/dev/null
+deadline=$((SECONDS + 2))
+while ((SECONDS < deadline)); do
+  KARCHY_SHELL_IPC_TIMEOUT=0.3s karchy-shell karchy.task-manager ping >/dev/null 2>&1 && open 1s && exit 0
+  sleep 0.1
+done
+
+exec karchy-launch-or-focus-tui btop

@@ -82,7 +82,7 @@ Super+V (as Win+V) and Super+Ctrl+V open the history of what was copied: text, i
 | Super+Comma | Dismiss latest notification | [O] |
 | Super+Shift+Comma | Dismiss all notifications | [O] |
 | Super+Shift+Alt+Comma | Notification history: the bell's panel, open at History | [O] |
-| Ctrl+Shift+Esc | Mission Center (task manager: performance, apps, services); with Mission Center removed, btop in a terminal | [New] |
+| Ctrl+Shift+Esc | Task manager (D-351): processes, performance, services; reached through its global shortcut, so the key starts nothing; btop in a terminal from `karchy-task-manager` when it doesn't answer | [New] |
 
 ## Accessibility
 

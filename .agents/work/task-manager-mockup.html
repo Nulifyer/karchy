@@ -1,0 +1,710 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Task manager: final design</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;700&family=Noto+Sans+Mono&display=swap" rel="stylesheet">
+<style>
+.doc, .doc[data-theme="dark"] {
+  --bg:#202020; --side:#2a2827; --raise:#262423; --text:#ddc7a1; --strong:#ebdbb2; --text2:#a99a83;
+  --accent:#d8a657; --accentText:#202020; --line:rgba(221,199,161,.14); --hover:rgba(221,199,161,.06); --sel:rgba(221,199,161,.11);
+  --err:#ea6962; --warn:#d8a657; --ok:#a9b665;
+  --c-cpu:#7daea3; --c-mem:#d3869b; --c-disk:#a9b665; --c-net:#e78a4e; --c-gpu:#d8a657;
+  --heat:216,166,87; --outline:rgba(221,199,161,.35);
+}
+.doc[data-theme="light"] {
+  --bg:#FFFCF0; --side:#f2efe4; --raise:#f7f4e8; --text:#100F0F; --strong:#000; --text2:#5d5b57;
+  --accent:#205EA6; --accentText:#FFFCF0; --line:rgba(16,15,15,.13); --hover:rgba(16,15,15,.05); --sel:rgba(16,15,15,.09);
+  --err:#AF3029; --warn:#8a6800; --ok:#56690a;
+  --c-cpu:#205EA6; --c-mem:#A02F6F; --c-disk:#56690a; --c-net:#BC5215; --c-gpu:#8a6800;
+  --heat:32,94,166; --outline:rgba(16,15,15,.4);
+}
+* { box-sizing:border-box; }
+html,body { margin:0; }
+.doc { color:var(--text); font-family:"Noto Sans",system-ui,sans-serif; }
+.doc.embed { padding:0; }
+.doc.embed .opt { border-top:0; margin-top:0; padding-top:0; }
+.doc { font-size:14px; line-height:1.5; }
+.doc { max-width:1180px; margin:0 auto; padding:24px 16px 64px; }
+.doc h1 { font-size:24px; margin:0 0 4px; color:var(--strong); }
+.doc h2 { font-size:19px; margin:0; color:var(--strong); }
+.doc p { margin:6px 0; max-width:78ch; }
+.lead { color:var(--text2); }
+.controls { display:flex; flex-wrap:wrap; gap:16px; align-items:center; margin:16px 0 8px; }
+.seg { display:inline-flex; border:1px solid var(--outline); border-radius:4px; overflow:hidden; }
+.seg button { font:inherit; font-size:13px; background:transparent; color:var(--text); border:0; padding:5px 12px; cursor:pointer; }
+.seg button[aria-pressed="true"] { background:var(--accent); color:var(--accentText); font-weight:700; }
+.seg button:focus-visible, .w button:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+.ctl-label { font-size:13px; color:var(--text2); margin-right:6px; }
+.shared { border-top:1px solid var(--line); margin-top:20px; padding-top:16px; }
+.shared ul, .opt ul { margin:6px 0; padding-left:20px; max-width:80ch; }
+.shared li, .opt li { margin:3px 0; }
+.opt { border-top:1px solid var(--line); margin-top:32px; padding-top:20px; }
+.opt .tag { display:inline-block; font-weight:700; color:var(--accent); margin-right:6px; }
+.pc { display:grid; grid-template-columns:1fr 1fr; gap:8px 32px; margin:10px 0 14px; max-width:900px; }
+.pc h3 { font-size:13px; margin:0; color:var(--text2); font-weight:700; }
+@media (max-width:700px){ .pc { grid-template-columns:1fr; } }
+.frames { display:flex; flex-wrap:wrap; gap:20px; align-items:flex-start; }
+.fwrap { flex:1 1 100%; min-width:0; }
+.fwrap.narrow { flex:0 1 auto; max-width:100%; }
+.fcap { font-size:12px; color:var(--text2); margin:0 0 6px; }
+.scaler { position:relative; overflow:hidden; }
+.scaler > .w { position:absolute; left:0; top:0; transform-origin:0 0; }
+.rec { border:2px solid var(--accent); border-radius:4px; padding:16px 18px; margin-top:36px; }
+.rec h2 { margin-bottom:6px; }
+
+/* ---- the karchy window, at karchy's sizes (body 12, caption 11, title 14, heading 16) ---- */
+.w { width:1040px; height:620px; background:var(--bg); color:var(--text); border:2px solid var(--accent); display:flex; font-size:12px; line-height:1.45; overflow:hidden; }
+.w.n { width:360px; height:640px; flex-direction:column; }
+.w button { font:inherit; color:inherit; }
+.side { width:200px; flex:none; background:var(--side); padding:14px 10px; display:flex; flex-direction:column; gap:2px; }
+.wname { font-size:16px; font-weight:700; color:var(--strong); padding:0 8px; }
+.wstat { color:var(--text2); font-size:11px; padding:0 8px 10px; font-variant-numeric:tabular-nums; }
+.nav { display:flex; align-items:center; gap:10px; border:0; background:transparent; text-align:left; padding:7px 8px; border-radius:4px; cursor:pointer; position:relative; }
+.nav:hover { background:var(--hover); }
+.nav[aria-current="page"] { background:var(--sel); }
+.nav[aria-current="page"]::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:2px; background:var(--accent); }
+.nav .grow { flex:1; }
+.nav .v { color:var(--text2); font-variant-numeric:tabular-nums; font-size:11px; }
+.ico { width:16px; height:16px; flex:none; stroke:currentColor; fill:none; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round; }
+.page { flex:1; min-width:0; padding:16px 22px; display:flex; flex-direction:column; gap:12px; overflow:hidden; }
+.ph { display:flex; align-items:center; gap:10px; min-height:30px; }
+.ph h1 { font-size:16px; margin:0; color:var(--strong); flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.field { height:28px; border:1px solid var(--outline); border-radius:4px; display:flex; align-items:center; gap:6px; padding:0 8px; color:var(--text2); width:220px; }
+.btn { height:28px; border:1px solid var(--outline); background:transparent; border-radius:4px; padding:0 12px; display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap; }
+.btn:hover { background:var(--hover); }
+.btn.primary { background:var(--accent); color:var(--accentText); border-color:var(--accent); font-weight:700; }
+.btn.danger { color:var(--err); border-color:var(--err); }
+.btn:disabled { opacity:.45; cursor:default; }
+.label { font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:var(--text2); }
+.rule { border-top:1px solid var(--line); }
+/* tables */
+.tbl { flex:1; overflow:hidden; display:flex; flex-direction:column; min-height:0; }
+.tr { display:grid; align-items:center; min-height:26px; border-radius:4px; cursor:default; position:relative; }
+.tr.row:hover { background:var(--hover); }
+.tr.row.sel { background:var(--sel); }
+.tr.row.sel::before { content:""; position:absolute; left:0; top:6px; bottom:6px; width:3px; border-radius:2px; background:var(--accent); }
+.tr > div { padding:0 8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tr .num { text-align:right; font-variant-numeric:tabular-nums; height:100%; display:flex; align-items:center; justify-content:flex-end; }
+.th { color:var(--text2); border-bottom:1px solid var(--line); min-height:40px; }
+.th .num { flex-direction:column; align-items:flex-end; justify-content:center; line-height:1.2; cursor:pointer; }
+.th .num b { font-size:14px; color:var(--text); font-variant-numeric:tabular-nums; }
+.th .num.sorted span::after { content:" ▾"; }
+.grp { color:var(--text2); font-weight:700; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; padding:10px 8px 4px; }
+.namecell { display:flex !important; align-items:center; gap:8px; }
+.chev { width:12px; color:var(--text2); flex:none; }
+.appico { width:18px; height:18px; border-radius:4px; flex:none; display:grid; place-items:center; font-size:10px; font-weight:700; color:var(--bg); }
+.cnt { color:var(--text2); }
+.child .namecell { padding-left:28px !important; }
+.status-closing { color:var(--text2); font-style:italic; }
+/* performance */
+.perf { display:flex; gap:16px; flex:1; min-height:0; }
+.devs { width:230px; flex:none; display:flex; flex-direction:column; gap:2px; }
+.dev { display:grid; grid-template-columns:70px 1fr; gap:10px; align-items:center; padding:6px; border:0; background:transparent; text-align:left; border-radius:4px; cursor:pointer; position:relative; }
+.dev:hover { background:var(--hover); }
+.dev[aria-current="true"] { background:var(--sel); }
+.dev[aria-current="true"]::before { content:""; position:absolute; left:0; top:8px; bottom:8px; width:3px; border-radius:2px; background:var(--accent); }
+.dev canvas { width:70px; height:36px; border:1px solid var(--line); border-radius:3px; display:block; }
+.dev .dn { font-weight:700; color:var(--strong); }
+.dev .dv { color:var(--text2); font-size:11px; font-variant-numeric:tabular-nums; }
+.detail { flex:1; min-width:0; display:flex; flex-direction:column; gap:10px; }
+.dh { display:flex; align-items:baseline; gap:10px; }
+.dh h2 { font-size:16px; margin:0; color:var(--strong); }
+.dh .model { margin-left:auto; color:var(--text2); }
+.big { position:relative; border:1px solid var(--line); border-radius:4px; }
+.big canvas { width:100%; height:100%; display:block; }
+.axis { display:flex; justify-content:space-between; color:var(--text2); font-size:11px; }
+.kv { display:grid; grid-template-columns:repeat(4, auto 1fr); gap:3px 12px; font-variant-numeric:tabular-nums; }
+.kv .k { color:var(--text2); }
+.kv .v { color:var(--text); }
+.cores { display:grid; grid-template-columns:repeat(8,1fr); gap:4px; }
+.cores canvas { width:100%; height:34px; border:1px solid var(--line); border-radius:3px; display:block; }
+/* option B */
+.verdict { display:flex; gap:12px; align-items:center; }
+.vicon { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; flex:none; }
+.vicon.ok { background:rgba(169,182,101,.18); color:var(--ok); }
+.vicon.bad { background:rgba(234,105,98,.18); color:var(--err); }
+.vt { font-size:16px; font-weight:700; color:var(--strong); }
+.vd { color:var(--text2); }
+.strip { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+.tile { border:1px solid var(--line); border-radius:4px; padding:8px 10px 6px; background:transparent; text-align:left; cursor:pointer; position:relative; display:flex; flex-direction:column; gap:4px; }
+.tile:hover { background:var(--hover); }
+.tile[aria-pressed="true"] { background:var(--sel); border-color:var(--outline); }
+.tile[aria-pressed="true"]::before { content:""; position:absolute; left:-1px; top:10px; bottom:10px; width:3px; border-radius:2px; background:var(--accent); }
+.tile .tl { display:flex; justify-content:space-between; gap:8px; }
+.tile .tn { font-weight:700; color:var(--strong); }
+.tile .tv { font-variant-numeric:tabular-nums; }
+.tile.hot .tv { color:var(--err); font-weight:700; }
+.tile canvas { width:100%; height:34px; display:block; }
+.tile .ts { color:var(--text2); font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tabs { display:flex; gap:2px; border-bottom:1px solid var(--line); }
+.tab { border:0; background:transparent; padding:6px 12px; cursor:pointer; color:var(--text2); position:relative; }
+.tab[aria-selected="true"] { color:var(--strong); font-weight:700; }
+.tab[aria-selected="true"]::after { content:""; position:absolute; left:10px; right:10px; bottom:-1px; height:3px; border-radius:2px; background:var(--accent); }
+.expand { display:grid; grid-template-columns:1fr 260px; gap:14px; border:1px solid var(--line); border-radius:4px; padding:10px; }
+.expand .kv { grid-template-columns:auto 1fr; }
+/* option C */
+.cgrid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.card { border:1px solid var(--line); border-radius:4px; padding:8px 10px; display:flex; flex-direction:column; gap:4px; min-width:0; }
+.card .tl { display:flex; justify-content:space-between; gap:8px; align-items:baseline; }
+.card .tn { font-weight:700; color:var(--strong); }
+.card .tv { font-variant-numeric:tabular-nums; color:var(--text2); }
+.card canvas { width:100%; height:70px; display:block; }
+.legend { display:flex; gap:12px; color:var(--text2); font-size:11px; font-variant-numeric:tabular-nums; }
+.legend i { display:inline-block; width:10px; height:2px; vertical-align:middle; margin-right:4px; }
+.psi { display:flex; flex-direction:column; gap:7px; padding-top:4px; }
+.psi .pr { display:grid; grid-template-columns:70px 1fr 40px; gap:8px; align-items:center; font-variant-numeric:tabular-nums; }
+.psi .bar { height:6px; border-radius:3px; background:var(--line); overflow:hidden; }
+.psi .bar i { display:block; height:100%; background:var(--c-cpu); transition:width .3s; }
+.psi .pr.hot .bar i { background:var(--err); }
+.psi .pr .num { text-align:right; }
+/* narrow */
+.nbar { display:flex; align-items:center; gap:10px; padding:10px 12px; background:var(--side); }
+.nbar .wname { padding:0; font-size:14px; }
+.nbar .wstat { padding:0; margin-left:auto; }
+.n .page { padding:12px 14px; gap:10px; }
+.n .field { width:auto; flex:none; }
+.n .ph .field { flex:1; }
+.nrow { display:grid; grid-template-columns:18px 1fr auto; gap:8px; align-items:center; padding:5px 6px; border-radius:4px; position:relative; }
+.nrow:hover { background:var(--hover); }
+.nrow.sel { background:var(--sel); }
+.nrow .nn { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.nrow .nd { color:var(--text2); font-size:11px; font-variant-numeric:tabular-nums; }
+.nrow .nv { font-variant-numeric:tabular-nums; text-align:right; }
+.n .strip { grid-template-columns:1fr 1fr; }
+.n .tile canvas { height:24px; }
+.n .cgrid { grid-template-columns:1fr; }
+.n .card canvas { height:44px; }
+.scroll { overflow-x:hidden; overflow-y:auto; scrollbar-width:thin; scrollbar-color:var(--outline) transparent; flex:1; min-height:0; display:flex; flex-direction:column; gap:2px; }
+.scroll > * { flex:none; }
+@media (prefers-reduced-motion: reduce) { .psi .bar i { transition:none; } }
+
+/* ---- final design additions ---- */
+.st { color:var(--text2); margin-left:2px; display:inline-flex; align-items:center; gap:5px; }
+.st.warn { color:var(--warn); }
+.gsum { color:var(--text2); font-size:11px; }
+.grp.tr { padding:0; min-height:30px; align-items:end; letter-spacing:0; text-transform:none; font-weight:400; }
+.grp.tr > div { padding-bottom:4px; }
+.grp.tr .gl { font-weight:700; font-size:11px; letter-spacing:1.2px; text-transform:uppercase; }
+.msg { display:flex; gap:10px; align-items:center; border:1px solid var(--warn); border-radius:4px; padding:7px 10px; }
+.msg.err { border-color:var(--err); }
+.msg .mi { color:var(--warn); flex:none; display:flex; }
+.msg.err .mi { color:var(--err); }
+.msg .mt { flex:1; min-width:0; }
+.msg b { color:var(--strong); }
+.why { color:var(--text2); white-space:nowrap; }
+.ibtn { width:28px; height:28px; padding:0; justify-content:center; }
+.ibtn[aria-pressed="true"] { background:var(--sel); }
+.more { position:relative; }
+.pop { position:absolute; right:0; top:32px; z-index:5; background:var(--raise); border:1px solid var(--outline); border-radius:4px; padding:4px; min-width:150px; display:flex; flex-direction:column; box-shadow:0 6px 18px rgba(0,0,0,.35); }
+.pop button { border:0; background:transparent; text-align:left; padding:6px 10px; border-radius:3px; cursor:pointer; }
+.pop button:hover { background:var(--hover); }
+.pop .dz { color:var(--err); }
+.spin { width:12px; height:12px; border-radius:50%; border:1.6px solid var(--line); border-top-color:currentColor; display:inline-block; animation:sp 0.9s linear infinite; flex:none; }
+@keyframes sp { to { transform:rotate(360deg); } }
+.empty { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; color:var(--text2); }
+.empty b { color:var(--strong); font-size:14px; }
+.pane { position:absolute; left:0; top:0; bottom:0; width:240px; background:var(--side); padding:14px 10px; display:flex; flex-direction:column; gap:2px; z-index:6; box-shadow:8px 0 24px rgba(0,0,0,.35); }
+.w.n { position:relative; }
+.scrim { position:absolute; inset:0; background:rgba(0,0,0,.45); z-index:5; }
+.nbar button { border:0; background:transparent; padding:4px; display:flex; cursor:pointer; border-radius:4px; }
+.back { border:0; background:transparent; display:inline-flex; align-items:center; gap:4px; padding:4px 6px 4px 0; cursor:pointer; color:var(--text2); }
+.log { flex:1; min-height:0; overflow:hidden; border:1px solid var(--line); border-radius:4px; padding:8px 10px; font-family:"Noto Sans Mono",monospace; font-size:11px; line-height:1.6; white-space:pre-wrap; overflow-wrap:anywhere; }
+.log .t { color:var(--text2); }
+.log .e { color:var(--err); }
+.srow { display:flex; align-items:center; gap:12px; min-height:28px; }
+.srow .sl { width:170px; flex:none; }
+.sw { width:34px; height:18px; border-radius:9px; border:1px solid var(--outline); position:relative; flex:none; background:transparent; cursor:pointer; padding:0; }
+.sw::after { content:""; position:absolute; top:2px; left:2px; width:12px; height:12px; border-radius:50%; background:var(--text2); }
+.sw[aria-checked="true"] { background:var(--accent); border-color:var(--accent); }
+.sw[aria-checked="true"]::after { left:18px; background:var(--accentText); }
+.kv.two { grid-template-columns:auto 1fr; }
+.n .kv { grid-template-columns:1fr 1fr; gap:8px 12px; }
+.n .kv .pair { display:flex; flex-direction:column; }
+.kv .pair { display:contents; }
+.n .cores { grid-template-columns:repeat(4,1fr); }
+.n .dev { grid-template-columns:70px 1fr auto; }
+.n .devs { width:auto; }
+.nfig { display:flex; justify-content:space-between; align-items:center; }
+.nfig .btn { height:24px; padding:0 8px; }
+.fans { display:grid; grid-template-columns:1fr auto; gap:4px 16px; font-variant-numeric:tabular-nums; }
+.decide { margin:10px 0 0; padding-left:20px; max-width:86ch; }
+.decide li { margin:3px 0; }
+.secth { font-size:16px; color:var(--strong); margin:28px 0 8px; border-top:1px solid var(--line); padding-top:16px; }
+@media (prefers-reduced-motion: reduce) { .spin { animation:none; } }
+</style>
+</head>
+<body>
+<div class="doc">
+  <h1>Task manager: final design</h1>
+  <p class="lead">Option A, with the decisions from the spec applied. Graphs are live. Click rows, column headings, sidebar pages, devices and the buttons; End task on Zed shows an app that does not close.</p>
+
+  <div class="controls">
+    <span><span class="ctl-label">Theme</span><span class="seg" id="segTheme"><button data-v="dark" aria-pressed="true">nulifyer</button><button data-v="light" aria-pressed="false">flexoki-light</button></span></span>
+    <span><span class="ctl-label">Computer</span><span class="seg" id="segState"><button data-v="calm" aria-pressed="true">Running normally</button><button data-v="strain" aria-pressed="false">Out of memory</button></span></span>
+  </div>
+
+  <h2 class="secth">Processes</h2>
+  <div class="frames">
+    <div class="fwrap"><p class="fcap">Wide (1040 × 620). The sidebar switches pages. With "Out of memory", the line above the table names the cause.</p><div class="scaler" data-preset='{"page":"proc","main":true}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">Tile (360 × 640): one figure, chosen in the heading</p><div class="scaler" data-preset='{"narrow":true,"page":"proc","main":true}'></div></div>
+  </div>
+
+  <h2 class="secth">Performance</h2>
+  <div class="frames">
+    <div class="fwrap"><p class="fcap">Wide. Choose a device.</p><div class="scaler" data-preset='{"page":"perf"}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">Tile: the device list</p><div class="scaler" data-preset='{"narrow":true,"page":"perf","dev":null}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">Tile: one device</p><div class="scaler" data-preset='{"narrow":true,"page":"perf","dev":"cpu"}'></div></div>
+  </div>
+
+  <h2 class="secth">Services</h2>
+  <div class="frames">
+    <div class="fwrap"><p class="fcap">Wide: the list. Failed services come first.</p><div class="scaler" data-preset='{"page":"svc","svc":"cups"}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">Tile</p><div class="scaler" data-preset='{"narrow":true,"page":"svc"}'></div></div>
+  </div>
+  <div class="frames" style="margin-top:20px">
+    <div class="fwrap"><p class="fcap">Wide: one service, opened with Details, Enter or a double-click</p><div class="scaler" data-preset='{"page":"svc","svc":"smartd","svcDetail":true}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">Tile: the sidebar behind the menu button</p><div class="scaler" data-preset='{"narrow":true,"page":"svc","menu":true}'></div></div>
+  </div>
+
+  <h2 class="secth">States</h2>
+  <div class="frames">
+    <div class="fwrap"><p class="fcap">An app that did not close within 5 seconds: End task becomes Force stop</p><div class="scaler" data-preset='{"page":"proc","sel":"zed","closing":{"zed":"stuck"}}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">A filter with no match</p><div class="scaler" data-preset='{"narrow":true,"page":"proc","filter":"blender"}'></div></div>
+  </div>
+  <div class="frames" style="margin-top:20px">
+    <div class="fwrap"><p class="fcap">A virtual machine selected: its own actions, and the way to its window</p><div class="scaler" data-preset='{"page":"proc","sel":"vm-win11"}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">Services could not be read</p><div class="scaler" data-preset='{"narrow":true,"page":"svc","error":true}'></div></div>
+  </div>
+  <div class="frames" style="margin-top:20px">
+    <div class="fwrap"><p class="fcap">A system process selected (the person cannot end it), on a computer that reports no GPU or per-app network figures: those columns and the GPU device are left out</p><div class="scaler" data-preset='{"page":"proc","sel":"nm","noGpu":true,"noNet":true}'></div></div>
+    <div class="fwrap narrow"><p class="fcap">A suspended app</p><div class="scaler" data-preset='{"narrow":true,"page":"proc","sel":"vesktop","frozen":{"vesktop":true}}'></div></div>
+  </div>
+</div>
+
+<script>
+(() => {
+"use strict";
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const root = document.querySelector(".doc");
+let theme = matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+let scen = "calm";
+const css = n => getComputedStyle(root).getPropertyValue(n).trim();
+
+// ---------- icons (one stroke family) ----------
+const I = {
+  list:'<path d="M5 4h9M5 8h9M5 12h9M2 4h.01M2 8h.01M2 12h.01"/>',
+  gauge:'<path d="M2.5 11a5.5 5.5 0 1 1 11 0"/><path d="M8 11l3-3"/>',
+  gear:'<circle cx="8" cy="8" r="2.2"/><path d="M8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4"/>',
+  search:'<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/>',
+  stop:'<rect x="3.5" y="3.5" width="9" height="9" rx="1"/>',
+  menu:'<path d="M2.5 4h11M2.5 8h11M2.5 12h11"/>',
+  warn:'<path d="M8 2.5l6 11H2z"/><path d="M8 7v3M8 12h.01"/>',
+  chevR:'<path d="M6 4l4 4-4 4"/>', chevD:'<path d="M4 6l4 4 4-4"/>', chevL:'<path d="M10 4L6 8l4 4"/>',
+  monitor:'<rect x="2" y="2.5" width="12" height="8.5" rx="1"/><path d="M6 14h4M8 11v3"/>',
+  box:'<path d="M2.5 5L8 2.5 13.5 5v6L8 13.5 2.5 11z"/><path d="M2.5 5L8 7.5 13.5 5M8 7.5v6"/>',
+  ext:'<path d="M9 2.5h4.5V7M13.5 2.5L7.5 8.5"/><path d="M12 9.5v3a1 1 0 0 1-1 1H3.5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3"/>',
+  rocket:'<path d="M8 1.5c2.5 1.5 3.5 4 3 7l-1.5 2h-3L5 8.5c-.5-3 .5-5.5 3-7z"/><circle cx="8" cy="6" r="1.2"/><path d="M5.5 10.5L3.5 13M10.5 10.5l2 2.5"/>',
+  play:'<path d="M5 3.5l7 4.5-7 4.5z"/>', restart:'<path d="M3 8a5 5 0 1 0 1.5-3.6"/><path d="M3 2.5V5h2.5"/>',
+  pause:'<path d="M5.5 3.5v9M10.5 3.5v9"/>', dots:'<path d="M3.5 8h.01M8 8h.01M12.5 8h.01"/>',
+  info:'<circle cx="8" cy="8" r="5.5"/><path d="M8 7.5v3.5M8 5h.01"/>'
+};
+const ico = (n, s=16) => `<svg class="ico" viewBox="0 0 16 16" style="width:${s}px;height:${s}px" aria-hidden="true">${I[n]}</svg>`;
+
+// ---------- the machine ----------
+const RES = [
+  {id:"cpu", name:"CPU", color:"--c-cpu", max:100, model:"AMD Ryzen 7 7840U"},
+  {id:"mem", name:"Memory", color:"--c-mem", max:15.3, model:"LPDDR5x"},
+  {id:"disk", name:"Disk", color:"--c-disk", max:100, model:"nvme0n1 · WD SN810"},
+  {id:"net", name:"Wi-Fi", color:"--c-net", max:100, model:"wlan0 · Home Wi-Fi"},
+  {id:"gpu", name:"GPU", color:"--c-gpu", max:100, model:"AMD Radeon 780M"},
+  {id:"fan", name:"Fans", color:"--c-cpu", max:6000, model:"2 fans"}
+];
+const TARGET = {
+  calm:   {cpu:13, mem:7.4, disk:2, net:4, gpu:7, fan:1800, psiCpu:1, psiMem:0, psiIo:1, swap:0},
+  strain: {cpu:97, mem:14.7, disk:68, net:1, gpu:5, fan:5200, psiCpu:24, psiMem:41, psiIo:37, swap:3.1}
+};
+// [calm, strain]: cpu % of the whole computer, mem GB, disk MB/s, net Mb/s, gpu %
+const ROWS = [
+  {id:"foot", grp:"app", name:"foot", col:"#7daea3", n:4, cpu:[0.2,76], mem:[0.06,6.9], disk:[0,41], net:[0,0], gpu:[0,0],
+    kids:[{id:"rustc", name:"rustc", only:"strain", cpu:[0,74], mem:[0,6.8], disk:[0,40]}, {id:"cargo", name:"cargo build --release", only:"strain", cpu:[0,1.4], mem:[0,0.09]}, {id:"fish", name:"fish", cpu:[0.1,0], mem:[0.01,0.01]}]},
+  {id:"brave", grp:"app", name:"Brave Origin", col:"#e78a4e", n:14, cpu:[3.1,4.6], mem:[1.9,2.4], disk:[0.1,0.3], net:[2.8,0.6], gpu:[2,1]},
+  {id:"zed", grp:"app", name:"Zed", col:"#89b482", n:3, cpu:[1.2,2.0], mem:[0.62,0.71], disk:[0,0.1], net:[0,0], gpu:[1,1]},
+  {id:"vesktop", grp:"app", name:"Vesktop", col:"#d3869b", n:6, cpu:[0.8,1.1], mem:[0.74,0.74], disk:[0,0], net:[0.3,0.2], gpu:[1,0]},
+  {id:"mpv", grp:"app", name:"mpv", col:"#a9b665", n:1, cpu:[2.4,2.9], mem:[0.21,0.21], disk:[0.6,0.4], net:[0,0], gpu:[6,4]},
+  {id:"files", grp:"app", name:"Files", col:"#d8a657", n:1, cpu:[0,0], mem:[0.09,0.09], disk:[0,0], net:[0,0], gpu:[0,0]},
+  {id:"vm-win11", grp:"vm", name:"Windows 11", n:1, cpu:[3.8,4.2], mem:[2.1,2.1], disk:[0.4,0.2], net:[0.2,0.1], gpu:[0,0]},
+  {id:"ct-jellyfin", grp:"ct", name:"jellyfin", n:1, cpu:[0.6,0.5], mem:[0.42,0.42], disk:[0.1,0], net:[1.1,0.1], gpu:[0,0]},
+  {id:"ct-blogdb", grp:"ct", name:"blog-db-1", n:1, cpu:[0.1,0.1], mem:[0.08,0.08], disk:[0,0], net:[0,0], gpu:[0,0]},
+  {id:"shell", grp:"bg", name:"karchy shell", n:1, cpu:[1.1,1.6], mem:[0.31,0.31], gpu:[1,1]},
+  {id:"tm", grp:"bg", name:"Task manager", n:1, cpu:[0.4,0.5], mem:[0.09,0.09], gpu:[1,1]},
+  {id:"localsend", grp:"bg", name:"LocalSend", n:1, cpu:[0.1,0.1], mem:[0.12,0.12], net:[0.1,0]},
+  {id:"pw", grp:"bg", name:"PipeWire", n:3, cpu:[0.3,0.3], mem:[0.04,0.04]},
+  {id:"portal", grp:"bg", name:"Desktop portals", n:3, cpu:[0,0], mem:[0.06,0.06]},
+  {id:"hypr", grp:"bg", name:"Hyprland", n:1, cpu:[2.1,1.4], mem:[0.18,0.18], gpu:[3,2]},
+  {id:"nm", grp:"sys", name:"NetworkManager", n:1, cpu:[0,0], mem:[0.02,0.02], svc:true},
+  {id:"journald", grp:"sys", name:"systemd-journald", n:1, cpu:[0,0.3], mem:[0.03,0.03], disk:[0,0.2], svc:true},
+  {id:"kernel", grp:"sys", name:"Linux kernel", n:1, cpu:[0.3,1.0], mem:[0,0]}
+];
+const GROUPS = [["app","Apps"],["vm","Virtual machines"],["ct","Containers"],["bg","Background processes"],["sys","System"]];
+const SERVICES = [
+  ["smartd","Disk health checks","Failed","At startup"],
+  ["NetworkManager","Network connections","Running","At startup"],
+  ["bluetooth","Bluetooth","Running","At startup"],
+  ["systemd-timesyncd","Clock sync","Running","At startup"],
+  ["ufw","Firewall","Running","At startup"],
+  ["upower","Battery","Running","At startup"],
+  ["cups","Printing","Stopped","When needed"],
+  ["podman","Containers","Stopped","When needed"],
+  ["sshd","SSH server","Stopped","Off"]
+];
+const LOGS = {
+  smartd: [["14:02:11","smartd 7.5 starting"],["14:02:11","Device: /dev/nvme0, opened"],["14:02:12","Device: /dev/nvme0, Critical Warning (0x04): Reliability", true],["14:02:12","Unable to register device /dev/sda: no such device", true],["14:02:12","smartd.service: Main process exited, status=17", true],["14:02:12","Failed to start Disk health checks.", true]],
+  _: [["13:58:40","Started."],["13:58:41","Ready."]]
+};
+
+// live values
+const N = 61;
+const hist = {}; const cur = {}; const coreHist = [];
+const seed = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+function step(v, t, k, jitter) { return Math.max(0, v + (t - v) * k + (seed() - 0.5) * jitter); }
+function initHist() {
+  const T = TARGET[scen];
+  for (const r of RES) { hist[r.id] = Array.from({length:N}, () => T[r.id]); cur[r.id] = T[r.id]; }
+  for (const k of ["psiCpu","psiMem","psiIo","swap"]) cur[k] = T[k];
+  hist.read = Array(N).fill(1); hist.write = Array(N).fill(0.5); hist.down = Array(N).fill(3); hist.up = Array(N).fill(0.4);
+  for (let c = 0; c < 16; c++) coreHist[c] = Array(N).fill(T.cpu);
+}
+let lastTick = performance.now();
+let paused = false;
+function tick() {
+  if (paused) return;
+  const T = TARGET[scen];
+  for (const r of RES) {
+    const j = r.id === "mem" ? 0.08 : r.id === "fan" ? 60 : (r.id === "cpu" ? (scen === "strain" ? 4 : 6) : 4);
+    let v = step(cur[r.id], T[r.id], 0.25, j);
+    v = Math.min(r.max, v); cur[r.id] = v; hist[r.id].push(v); hist[r.id].shift();
+  }
+  for (const k of ["psiCpu","psiMem","psiIo","swap"]) cur[k] = Math.max(0, step(cur[k], T[k], 0.3, k === "swap" ? 0.05 : 3));
+  const rd = step(hist.read[N-1], scen === "strain" ? 180 : 1.2, .3, scen === "strain" ? 40 : 1.5);
+  const wr = step(hist.write[N-1], scen === "strain" ? 95 : .4, .3, scen === "strain" ? 30 : 1);
+  const dn = step(hist.down[N-1], scen === "strain" ? .6 : 3.2, .3, 2.5); const up = step(hist.up[N-1], .3, .3, .4);
+  for (const [k,v] of [["read",rd],["write",wr],["down",dn],["up",up]]) { hist[k].push(v); hist[k].shift(); }
+  for (let c = 0; c < 16; c++) {
+    const base = scen === "strain" ? 92 : (c < 3 ? 22 : 4);
+    coreHist[c].push(Math.min(100, step(coreHist[c][N-1], base, .3, scen === "strain" ? 10 : 12))); coreHist[c].shift();
+  }
+  lastTick = performance.now();
+  updateText();
+}
+
+// ---------- formatting ----------
+const pct = v => `${Math.round(v)}%`;
+const gb = v => v >= 1 ? `${v.toFixed(1)} GB` : `${Math.round(v * 1024)} MB`;
+const mbs = v => v < 0.05 ? "0 MB/s" : `${v.toFixed(1)} MB/s`;
+const mbit = v => v < 0.05 ? "0 Mb/s" : `${v.toFixed(1)} Mb/s`;
+const SI = () => scen === "strain" ? 1 : 0;
+const wob = (v, id) => v === 0 ? 0 : v * (0.9 + 0.1 * Math.abs(Math.sin(performance.now() / 1700 + id.length)));
+const val = (a, k) => a[k] ? wob(a[k][SI()], a.id) : 0;
+const find = id => { for (const a of ROWS) { if (a.id === id) return a; for (const c of a.kids || []) if (c.id === id) return c; } return null; };
+const fmt = (k, v) => k === "cpu" || k === "gpu" ? `${v.toFixed(1)}%` : k === "mem" ? gb(v) : k === "disk" ? mbs(v) : mbit(v);
+const frac = (k, v) => k === "cpu" || k === "gpu" ? v / 100 : k === "mem" ? v / 15.3 * 4 : k === "disk" ? v / 60 : v / 10;
+function heat(f) {
+  const a = f < 0.03 ? 0 : f < 0.15 ? .07 : f < 0.4 ? .13 : f < 0.7 ? .22 : .34;
+  return a ? `background:rgba(${css("--heat")},${a})` : "";
+}
+function resLine(id) {
+  if (id === "cpu") return `${pct(cur.cpu)}  ${scen === "strain" ? "4.9" : "3.1"} GHz`;
+  if (id === "mem") return `${cur.mem.toFixed(1)} of 15.3 GB`;
+  if (id === "disk") return `${pct(cur.disk)}  SSD`;
+  if (id === "net") return `↓ ${mbit(hist.down[N-1])} ↑ ${mbit(hist.up[N-1])}`;
+  if (id === "gpu") return `${pct(cur.gpu)}  48 °C`;
+  if (id === "fan") return `${Math.round(cur.fan / 10) * 10} rpm`;
+}
+const TOT = {
+  cpu: () => pct(cur.cpu), mem: () => pct(cur.mem / 15.3 * 100), disk: () => pct(cur.disk),
+  net: () => mbit(hist.down[N-1] + hist.up[N-1]), gpu: () => pct(cur.gpu)
+};
+function facts(id) {
+  const pairs = {
+    cpu: [["Utilization", pct(cur.cpu)], ["Speed", scen === "strain" ? "4.9 GHz" : "3.1 GHz"], ["Temperature", scen === "strain" ? "94 °C" : "51 °C"], ["Waiting", pct(cur.psiCpu)], ["Processes", "312"], ["Threads", scen === "strain" ? "2,140" : "1,894"], ["Cores", "8"], ["Logical processors", "16"]],
+    mem: [["In use", `${cur.mem.toFixed(1)} GB`], ["Available", `${(15.3 - cur.mem).toFixed(1)} GB`], ["Cached", scen === "strain" ? "0.3 GB" : "4.1 GB"], ["Waiting", pct(cur.psiMem)], ["Swap used", `${cur.swap.toFixed(1)} of 7.6 GB`], ["Compressed", scen === "strain" ? "2.2 GB" : "0 GB"], ["Total", "15.3 GB"], ["Speed", "6400 MT/s"]],
+    disk: [["Active time", pct(cur.disk)], ["Read", mbs(hist.read[N-1])], ["Write", mbs(hist.write[N-1])], ["Waiting", pct(cur.psiIo)], ["Used", "412 GB of 1 TB"], ["Temperature", "39 °C"], ["Type", "SSD"], ["Model", "WD SN810"]],
+    net: [["Download", mbit(hist.down[N-1])], ["Upload", mbit(hist.up[N-1])], ["Network", "Home Wi-Fi"], ["Signal", "Strong"], ["IPv4", "192.168.1.24"], ["Adapter", "wlan0"], ["Band", "5 GHz"], ["Link speed", "866 Mb/s"]],
+    gpu: [["Utilization", pct(cur.gpu)], ["Video memory", "1.1 of 4.0 GB"], ["Video decode", scen === "calm" ? "12%" : "9%"], ["Video encode", "0%"], ["Temperature", "48 °C"], ["Shared memory", "0.4 GB"], ["Driver", "amdgpu"], ["Model", "Radeon 780M"]],
+    fan: [["Fan 1", `${Math.round(cur.fan / 10) * 10} rpm`], ["Fan 2", `${Math.round(cur.fan * 0.94 / 10) * 10} rpm`], ["Processor", scen === "strain" ? "94 °C" : "51 °C"], ["GPU", "48 °C"], ["Disk", "39 °C"], ["Battery", "31 °C"]]
+  }[id];
+  return pairs.map(([k, v]) => `<span class="pair"><span class="k">${k}</span><span class="v">${v}</span></span>`).join("");
+}
+function verdict() {
+  const r = find("rustc");
+  return { title:"Memory is full.", rest:` Apps wait for it ${pct(cur.psiMem)} of the time. rustc, in foot, uses the most: ${gb(val(r, "mem"))}.` };
+}
+
+// ---------- graphs ----------
+const graphs = [];
+function graph(canvas, opt) { graphs.push(Object.assign({canvas}, opt)); }
+function drawAll(now) {
+  const p = reduce || paused ? 0 : Math.min(1, (now - lastTick) / 1000);
+  for (let i = graphs.length - 1; i >= 0; i--) {
+    const g = graphs[i];
+    if (!g.canvas.isConnected) { graphs.splice(i, 1); continue; }
+    const c = g.canvas, dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) continue;
+    if (c.width !== Math.round(w * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const x = c.getContext("2d"); x.setTransform(dpr,0,0,dpr,0,0); x.clearRect(0,0,w,h);
+    if (g.grid) {
+      x.strokeStyle = css("--line"); x.lineWidth = 1;
+      for (let k = 1; k < 4; k++) { const y = Math.round(h * k / 4) + .5; x.beginPath(); x.moveTo(0,y); x.lineTo(w,y); x.stroke(); }
+    }
+    for (const s of g.series) {
+      const d = s.data(), max = g.max(), col = css(s.color), dx = w / (N - 2);
+      x.beginPath();
+      for (let k = 0; k < N; k++) {
+        const xx = (k - 1 - p) * dx, yy = h - 1 - Math.min(1, d[k] / max) * (h - 3);
+        k ? x.lineTo(xx, yy) : x.moveTo(xx, yy);
+      }
+      x.strokeStyle = col; x.lineWidth = g.thin ? 1.2 : 1.6; x.lineJoin = "round"; x.stroke();
+      if (s.fill) { x.lineTo(w + dx, h); x.lineTo(-dx * 2, h); x.closePath(); x.globalAlpha = .18; x.fillStyle = col; x.fill(); x.globalAlpha = 1; }
+    }
+  }
+  requestAnimationFrame(drawAll);
+}
+const resGraph = (cv, id, extra={}) => { const r = RES.find(r => r.id === id); graph(cv, Object.assign({series:[{data:() => hist[id], color:r.color, fill:true}], max:() => id === "net" ? 10 : r.max}, extra)); };
+function hookGraphs(el) {
+  el.querySelectorAll("canvas[data-g]").forEach(cv => {
+    const g = cv.dataset.g, grid = cv.dataset.grid === "1";
+    if (g === "disk" && grid) graph(cv, {grid, series:[{data:() => hist.read, color:"--c-disk", fill:true},{data:() => hist.write, color:"--c-net"}], max:() => scen === "strain" ? 260 : 10});
+    else if (g === "net") graph(cv, {grid, series:[{data:() => hist.down, color:"--c-net", fill:true},{data:() => hist.up, color:"--c-cpu"}], max:() => 10});
+    else if (g.startsWith("core")) graph(cv, {series:[{data:() => coreHist[+g.slice(4)], color:"--c-cpu", fill:true}], max:() => 100, thin:true});
+    else resGraph(cv, g, {grid});
+  });
+}
+
+// ---------- live text ----------
+function updateText() {
+  document.querySelectorAll("[data-k]").forEach(n => {
+    const [f, a, b] = n.dataset.k.split(":");
+    if (f === "cell") { const v = val(find(a), b); n.textContent = fmt(b, v); if (n.parentElement.classList.contains("num")) n.parentElement.style.cssText = heat(Math.min(1, frac(b, v))); }
+    else if (f === "gsum") { n.textContent = fmt(b, ROWS.filter(r => r.grp === a).reduce((s, r) => s + val(r, b), 0)); }
+    else if (f === "facts") n.innerHTML = facts(a);
+    else if (f === "res") n.textContent = resLine(a);
+    else if (f === "tot") n.textContent = TOT[a]();
+    else if (f === "sum") n.textContent = `CPU ${pct(cur.cpu)} · Memory ${pct(cur.mem / 15.3 * 100)}`;
+    else if (f === "vd") n.textContent = verdict().rest;
+  });
+}
+
+// ---------- one window ----------
+const COLS = [["cpu","CPU"],["mem","Memory"],["disk","Disk"],["net","Network"],["gpu","GPU"]];
+const fresh = preset => Object.assign({narrow:false, page:"proc", dev:"cpu", sel:null, sort:"cpu", closing:{}, frozen:{}, open:{}, svc:null,
+  svcDetail:false, filter:"", menu:false, more:false, scope:"system", error:false, noGpu:false, noNet:false, main:false, gone:{}}, JSON.parse(JSON.stringify(preset)));
+const cols = o => COLS.filter(([k]) => !(o.noGpu && k === "gpu") && !(o.noNet && k === "net"));
+const rowIcon = a => a.grp === "vm" || a.grp === "ct" ? `<span class="appico" style="background:var(--c-cpu)">${ico(a.grp === "vm" ? "monitor" : "box", 12)}</span>`
+  : a.col ? `<span class="appico" style="background:${a.col}">${a.name[0].toUpperCase()}</span>` : `<span class="appico" style="background:var(--text2)">${ico("gear",12)}</span>`;
+function statusOf(o, a) {
+  const c = o.closing[a.id];
+  if (c === "closing") return `<span class="st"><span class="spin"></span>${a.grp === "vm" ? "Shutting down…" : a.grp === "ct" ? "Stopping…" : "Closing…"}</span>`;
+  if (c === "stuck") return `<span class="st warn">Not closing</span>`;
+  if (o.frozen[a.id]) return `<span class="st">Suspended</span>`;
+  return "";
+}
+const visible = (o, a) => !o.gone[a.id] && (!a.only || a.only === scen) && (!o.filter || a.name.toLowerCase().includes(o.filter));
+const sorted = (o, list) => [...list].sort((a, b) => (b[o.sort] ? b[o.sort][SI()] : 0) - (a[o.sort] ? a[o.sort][SI()] : 0));
+
+function actions(o) {
+  const a = o.sel && find(o.sel), c = a && o.closing[a.id];
+  if (!a) return `<button class="btn" disabled>${ico("stop",14)}End task</button>`;
+  if (a.grp === "vm") return `<button class="btn" data-act="open">${ico("ext",14)}Open in Virtual machines</button><button class="btn" data-act="end" ${c ? "disabled" : ""}>${ico("stop",14)}Shut down</button>`;
+  if (a.grp === "ct") return `<button class="btn" data-act="open">${ico("ext",14)}Open in Containers</button><button class="btn" data-act="end" ${c ? "disabled" : ""}>${ico("stop",14)}Stop</button>`;
+  if (a.grp === "sys" && !a.own) return `<span class="why">Run by the system</span>${a.svc ? `<button class="btn" data-act="svc">${ico("gear",14)}Open in Services</button>` : ""}`;
+  const main = c === "stuck" ? `<button class="btn danger" data-act="force">${ico("stop",14)}Force stop</button>`
+    : `<button class="btn" data-act="end" ${c ? "disabled" : ""}>${c ? `<span class="spin"></span>` : ico("stop",14)}End task</button>`;
+  return `${main}<span class="more"><button class="btn ibtn" data-act="more" title="More actions" aria-label="More actions" aria-expanded="${o.more}">${ico("dots",14)}</button>
+    ${o.more ? `<span class="pop" role="menu"><button role="menuitem" data-act="freeze">${o.frozen[a.id] ? "Resume" : "Suspend"}</button><button role="menuitem" class="dz" data-act="force">Force stop</button></span>` : ""}</span>`;
+}
+const pauseBtn = () => `<button class="btn ibtn" data-act="pause" aria-pressed="${paused}" title="${paused ? "Resume updates" : "Pause updates"}" aria-label="${paused ? "Resume updates" : "Pause updates"}">${ico(paused ? "play" : "pause",14)}</button>`;
+const filterField = o => `<span class="field">${ico("search",14)}<span style="${o.filter ? "color:var(--text)" : ""}">${o.filter || "Filter"}</span></span>`;
+const verdictHtml = o => scen === "strain" && !o.gone.rustc && !o.filter ? `<div class="msg" role="status"><span class="mi">${ico("warn")}</span>
+  <div class="mt"><b>Memory is full.</b><span data-k="vd"></span></div><button class="btn" data-act="show">Show rustc</button></div>` : "";
+const emptyHtml = o => `<div class="empty">${ico("search",22)}<b>No processes match “${o.filter}”</b><button class="btn" data-act="clear">Clear filter</button></div>`;
+
+function procWide(o) {
+  const cs = cols(o), tmpl = `grid-template-columns:minmax(0,1fr) ${cs.map(() => "88px").join(" ")}`;
+  let h = `<div class="ph"><h1>Processes</h1>${filterField(o)}${actions(o)}${pauseBtn()}</div>${verdictHtml(o)}
+    <div class="tbl"><div class="tr th" style="${tmpl}"><div>Name</div>${cs.map(([k,l]) =>
+    `<div class="num ${o.sort === k ? "sorted" : ""}" data-sort="${k}" role="button" tabindex="0"><b data-k="tot:${k}"></b><span>${l}</span></div>`).join("")}</div><div class="scroll">`;
+  const row = (a, child) => `<div class="tr row ${child ? "child" : ""} ${o.sel === a.id ? "sel" : ""}" data-row="${a.id}" style="${tmpl}">
+      <div class="namecell">${child ? "" : (a.kids ? `<span class="chev" data-toggle="${a.id}">${ico(o.open[a.id] ? "chevD" : "chevR", 12)}</span>` : `<span class="chev"></span>`) + rowIcon(a)}<span>${a.name}</span>${a.n > 1 ? `<span class="cnt">(${a.n})</span>` : ""}${statusOf(o, a)}</div>
+      ${cs.map(([k]) => `<div class="num"><span data-k="cell:${a.id}:${k}"></span></div>`).join("")}</div>`;
+  let any = false;
+  for (const [g, label] of GROUPS) {
+    const list = sorted(o, ROWS.filter(r => r.grp === g && (visible(o, r) || (r.kids || []).some(c => visible(o, c) && o.filter))));
+    if (!list.length) continue;
+    any = true;
+    h += `<div class="tr grp" style="${tmpl}"><div><span class="gl">${label}</span> <span class="gsum">(${list.length})</span></div>${cs.map(([k]) => `<div class="num gsum"><span data-k="gsum:${g}:${k}"></span></div>`).join("")}</div>`;
+    for (const a of list) {
+      h += row(a, false);
+      if (a.kids && (o.open[a.id] || o.filter)) for (const c of sorted(o, a.kids)) if (visible(o, c)) h += row(c, true);
+    }
+  }
+  return h + (any ? "" : emptyHtml(o)) + "</div></div>";
+}
+function procNarrow(o) {
+  const other = o.sort === "cpu" ? "mem" : "cpu", label = COLS.find(c => c[0] === o.sort)[1];
+  const list = sorted(o, ROWS.filter(r => visible(o, r))).slice(0, 12);
+  const a = o.sel && find(o.sel), c = a && o.closing[a.id];
+  const btn = a && (a.grp === "sys" && !a.own) ? `<span class="why">Run by the system</span>`
+    : c === "stuck" ? `<button class="btn danger" data-act="force">${ico("stop",14)}Force stop</button>`
+    : `<button class="btn" data-act="end" ${a && !c ? "" : "disabled"}>${ico("stop",14)}${a && a.grp === "vm" ? "Shut down" : a && a.grp === "ct" ? "Stop" : "End task"}</button>`;
+  const more = a && a.grp !== "sys" ? `<span class="more"><button class="btn ibtn" data-act="more" title="More actions" aria-label="More actions">${ico("dots",14)}</button>
+    ${o.more ? `<span class="pop" role="menu">${a.grp === "vm" ? `<button data-act="open">Open in Virtual machines</button>` : a.grp === "ct" ? `<button data-act="open">Open in Containers</button>` : `<button data-act="freeze">${o.frozen[a.id] ? "Resume" : "Suspend"}</button>`}<button class="dz" data-act="force">Force stop</button></span>` : ""}</span>` : "";
+  return `<div class="ph"><h1>Processes</h1>${btn}${more}</div>${filterField(o)}${verdictHtml(o)}
+    ${list.length ? `<div class="nfig"><span class="label">Name</span><button class="btn" data-act="cycle" title="Figure shown">${label}${ico("chevD",12)}</button></div>
+    <div class="scroll">${list.map(r => `<div class="nrow ${o.sel === r.id ? "sel" : ""}" data-row="${r.id}">${rowIcon(r)}
+      <span class="nn">${r.name}${r.n > 1 ? ` <span class="cnt">(${r.n})</span>` : ""}<br><span class="nd">${statusOf(o, r) || `<span data-k="cell:${r.id}:${other}"></span>`}</span></span>
+      <span class="nv"><span data-k="cell:${r.id}:${o.sort}"></span></span></div>`).join("")}</div>` : emptyHtml(o)}`;
+}
+const devList = o => RES.filter(d => !(o.noGpu && d.id === "gpu"));
+function devDetail(o) {
+  const r = RES.find(r => r.id === o.dev), d = o.dev;
+  const top = d === "mem" ? "Memory in use" : d === "disk" ? "Read and write" : d === "net" ? "Download and upload" : d === "fan" ? "Fan 1 speed" : "Utilization";
+  const cap = d === "mem" ? "15.3 GB" : d === "net" ? "10 Mb/s" : d === "disk" ? (scen === "strain" ? "260 MB/s" : "10 MB/s") : d === "fan" ? "6,000 rpm" : "100%";
+  const tall = o.narrow ? (d === "cpu" ? 96 : 130) : d === "cpu" ? 170 : 250;
+  return `<div class="dh"><h2>${r.name}</h2><span class="model">${r.model}</span></div>
+    <div class="axis"><span>${top}</span><span>${cap}</span></div>
+    <div class="big" style="height:${tall}px"><canvas data-g="${d}" data-grid="1"></canvas></div>
+    <div class="axis"><span>60 seconds</span><span>0</span></div>
+    ${d === "cpu" ? `<div class="cores">${Array.from({length:16}, (_, c) => `<canvas data-g="core${c}" title="Logical processor ${c}"></canvas>`).join("")}</div>` : ""}
+    <div class="kv" data-k="facts:${d}"></div>`;
+}
+function perfWide(o) {
+  return `<div class="ph"><h1>Performance</h1>${pauseBtn()}</div>
+    <div class="perf"><div class="devs">${devList(o).map(d => `<button class="dev" data-dev="${d.id}" aria-current="${o.dev === d.id}">
+      <canvas data-g="${d.id}"></canvas><span><span class="dn">${d.name}</span><br><span class="dv" data-k="res:${d.id}"></span></span></button>`).join("")}</div>
+    <div class="detail">${devDetail(o)}</div></div>`;
+}
+function perfNarrow(o) {
+  if (o.dev) return `<div><button class="back" data-dev="">${ico("chevL",14)}Performance</button></div><div class="detail">${devDetail(o)}</div>`;
+  return `<div class="ph"><h1>Performance</h1>${pauseBtn()}</div><div class="devs">${devList(o).map(d => `<button class="dev" data-dev="${d.id}">
+    <canvas data-g="${d.id}"></canvas><span><span class="dn">${d.name}</span><br><span class="dv" data-k="res:${d.id}"></span></span>${ico("chevR",12)}</button>`).join("")}</div>`;
+}
+const svcColor = s => s === "Running" ? "var(--ok)" : s === "Failed" ? "var(--err)" : "var(--text2)";
+function svcButtons(s, small) {
+  const run = s && s[2] === "Running";
+  return `<button class="btn" ${s ? "" : "disabled"}>${ico(run ? "stop" : "play",14)}${run ? "Stop" : "Start"}</button><button class="btn" ${s && run ? "" : "disabled"}>${ico("restart",14)}Restart</button>${small ? "" : `<button class="btn" data-act="detail" ${s ? "" : "disabled"}>Details</button>`}`;
+}
+function svcDetail(o) {
+  const s = SERVICES.find(s => s[0] === o.svc), log = LOGS[s[0]] || LOGS._;
+  return `<div><button class="back" data-act="back">${ico("chevL",14)}Services</button></div>
+    <div class="ph"><h1>${s[0]} <span class="st" style="font-size:12px;font-weight:400;color:${svcColor(s[2])}">${s[2]}</span></h1>${svcButtons(s, true)}</div>
+    <div class="srow"><span class="sl">Start automatically</span><button class="sw" role="switch" aria-checked="${s[3] !== "Off"}" aria-label="Start automatically" data-act="sw"></button><span class="why">${s[3] === "Off" ? "" : s[3]}</span></div>
+    <div class="kv ${o.narrow ? "" : "two"}" style="${o.narrow ? "" : "grid-template-columns:170px 1fr"}">${[["Description", s[1]], ["Unit", s[0] + ".service"], [s[2] === "Failed" ? "Failed" : "Since", s[2] === "Failed" ? "Today, 14:02 (exit code 17)" : s[2] === "Running" ? "Today, 11:48" : "Not started"], ["Memory", s[2] === "Running" ? "18 MB" : "None"]].map(([k, v]) => `<span class="pair"><span class="k">${k}</span><span class="v">${v}</span></span>`).join("")}</div>
+    <div class="nfig"><span class="label">Log</span><button class="btn">Copy</button></div>
+    <div class="log">${log.map(([t, m, e]) => `<span class="t">${t}</span>  <span class="${e ? "e" : ""}">${m}</span>`).join("\n")}</div>`;
+}
+function svcPage(o) {
+  if (o.error) return `<div class="ph"><h1>Services</h1></div><div class="msg err" role="alert"><span class="mi">${ico("warn")}</span><div class="mt"><b>Can't read the services.</b> systemd did not answer.</div><button class="btn" data-act="retry">Try again</button></div><div style="flex:1"></div>`;
+  if (o.svcDetail && o.svc) return svcDetail(o);
+  const s = SERVICES.find(s => s[0] === o.svc), seg = `<span class="seg"><button aria-pressed="${o.scope === "system"}" data-scope="system">System</button><button aria-pressed="${o.scope === "user"}" data-scope="user">Yours</button></span>`;
+  if (o.narrow) return `<div class="ph"><h1>Services</h1>${seg}</div>${filterField(o)}
+    <div class="scroll">${SERVICES.map(v => `<div class="nrow" data-svc="${v[0]}" style="grid-template-columns:1fr auto 12px"><span class="nn">${v[0]}<br><span class="nd">${v[1]}</span></span><span class="nv" style="color:${svcColor(v[2])}">${v[2]}</span>${ico("chevR",12)}</div>`).join("")}</div>`;
+  const tmpl = "grid-template-columns:180px minmax(0,1fr) 90px 110px";
+  return `<div class="ph"><h1>Services</h1>${seg}${filterField(o)}${svcButtons(s)}</div>
+    <div class="tbl"><div class="tr th" style="${tmpl};min-height:30px"><div>Name</div><div>Description</div><div>Status</div><div>Starts</div></div><div class="scroll">
+    ${SERVICES.map(v => `<div class="tr row ${o.svc === v[0] ? "sel" : ""}" data-svc="${v[0]}" style="${tmpl}"><div>${v[0]}</div><div>${v[1]}</div><div style="color:${svcColor(v[2])}">${v[2]}</div><div>${v[3]}</div></div>`).join("")}</div></div>`;
+}
+function navHtml(o) {
+  const nav = [["proc","Processes","list",""],["perf","Performance","gauge",""],["svc","Services","gear","1 failed"]];
+  const links = [["Startup apps","rocket","Settings › Startup apps"],["Virtual machines","monitor","Virtual machines"],["Containers","box","Containers"]];
+  return `<div class="wname">Task manager</div><div class="wstat" data-k="sum"></div>
+    ${nav.map(([id,l,i,d]) => `<button class="nav" data-page="${id}" aria-current="${o.page === id ? "page" : "false"}">${ico(i)}<span class="grow">${l}</span>${d ? `<span class="v" style="color:var(--err)">${d}</span>` : ""}</button>`).join("")}
+    <div class="rule" style="margin:10px 8px"></div>
+    ${links.map(([l,i,t]) => `<button class="nav" title="Opens ${t}" aria-label="${l}, opens ${t}">${ico(i)}<span class="grow">${l}</span><span class="v">${ico("ext",12)}</span></button>`).join("")}`;
+}
+function render(el, o) {
+  const was = el.querySelector(".scroll"); const keep = was ? was.scrollTop : null;
+  const page = o.page === "proc" ? (o.narrow ? procNarrow(o) : procWide(o)) : o.page === "perf" ? (o.narrow ? perfNarrow(o) : perfWide(o)) : svcPage(o);
+  el.innerHTML = o.narrow
+    ? `<div class="w n"><div class="nbar"><button data-act="menu" aria-label="Menu" aria-expanded="${o.menu}">${ico("menu")}</button><span class="wname">Task manager</span><span class="wstat" data-k="sum"></span></div>
+       <main class="page">${page}</main>${o.menu ? `<div class="scrim" data-act="menu"></div><aside class="pane">${navHtml(o)}</aside>` : ""}</div>`
+    : `<div class="w"><aside class="side">${navHtml(o)}</aside><main class="page">${page}</main></div>`;
+  const again = () => { render(el, o); fit(); };
+  const on = (sel, fn) => el.querySelectorAll(sel).forEach(n => n.addEventListener("click", e => fn(n, e)));
+  on("[data-page]", n => { o.page = n.dataset.page; o.sel = null; o.menu = false; o.more = false; o.svcDetail = false; if (o.narrow && o.page === "perf") o.dev = null; again(); });
+  on("[data-dev]", n => { o.dev = n.dataset.dev || null; again(); });
+  on("[data-svc]", n => { if (o.narrow) { o.svc = n.dataset.svc; o.svcDetail = true; } else o.svc = o.svc === n.dataset.svc ? null : n.dataset.svc; again(); });
+  el.querySelectorAll("[data-svc]").forEach(n => n.addEventListener("dblclick", () => { o.svc = n.dataset.svc; o.svcDetail = true; again(); }));
+  on("[data-scope]", n => { o.scope = n.dataset.scope; again(); });
+  on("[data-sort]", n => { o.sort = n.dataset.sort; again(); });
+  on("[data-row]", (n, e) => {
+    const t = e.target.closest("[data-toggle]");
+    if (t) o.open[t.dataset.toggle] = !o.open[t.dataset.toggle]; else o.sel = o.sel === n.dataset.row ? null : n.dataset.row;
+    o.more = false; again();
+  });
+  const end = (id, force) => {
+    o.closing[id] = "closing"; o.more = false; again();
+    setTimeout(() => {
+      if (o.closing[id] !== "closing") return;
+      if (id === "zed" && !force) o.closing[id] = "stuck";
+      else { o.gone[id] = true; delete o.closing[id]; if (o.sel === id) o.sel = null; if (id === "rustc" || id === "foot") { scenTo("calm"); return; } }
+      again();
+    }, force ? 500 : 1600);
+  };
+  on("[data-act]", (n, e) => {
+    const a = n.dataset.act; e.stopPropagation();
+    if (a === "end" && o.sel) end(o.sel, false);
+    else if (a === "force" && o.sel) end(o.sel, true);
+    else if (a === "more") { o.more = !o.more; again(); }
+    else if (a === "freeze") { o.frozen[o.sel] = !o.frozen[o.sel]; o.more = false; again(); }
+    else if (a === "pause") { paused = !paused; lastTick = performance.now(); renderAllFrames(); }
+    else if (a === "show") { o.open.foot = true; o.sort = "mem"; o.sel = o.narrow ? "foot" : "rustc"; again(); }
+    else if (a === "clear") { o.filter = ""; again(); }
+    else if (a === "menu") { o.menu = !o.menu; again(); }
+    else if (a === "cycle") { const cs = cols(o); o.sort = cs[(cs.findIndex(c => c[0] === o.sort) + 1) % cs.length][0]; again(); }
+    else if (a === "svc") { o.page = "svc"; o.svc = "NetworkManager"; o.svcDetail = true; again(); }
+    else if (a === "detail" && o.svc) { o.svcDetail = true; again(); }
+    else if (a === "back") { o.svcDetail = false; again(); }
+    else if (a === "retry") { o.error = false; again(); }
+    else if (a === "sw") n.setAttribute("aria-checked", n.getAttribute("aria-checked") !== "true");
+  });
+  const sc = el.querySelector(".scroll"), cur = el.querySelector(".row.sel, .nrow.sel");
+  if (sc && keep !== null) sc.scrollTop = keep;
+  else if (sc && cur) { const k = sc.getBoundingClientRect().width / sc.offsetWidth || 1; sc.scrollTop = (cur.getBoundingClientRect().top - sc.getBoundingClientRect().top) / k - sc.clientHeight / 2; }
+  hookGraphs(el); updateText();
+}
+
+// ---------- frames and scaling ----------
+const frames = [...document.querySelectorAll(".scaler")].map(el => { const preset = JSON.parse(el.dataset.preset); return {el, preset, o: fresh(preset)}; });
+function renderAllFrames() { frames.forEach(f => render(f.el, f.o)); fit(); }
+function fit() {
+  frames.forEach(({el}) => {
+    const w = el.firstElementChild; if (!w) return;
+    const natW = w.offsetWidth, natH = w.offsetHeight;
+    const s = Math.min(1, el.parentElement.clientWidth / natW);
+    w.style.transform = `scale(${s})`; el.style.width = `${natW * s}px`; el.style.height = `${natH * s}px`;
+  });
+}
+addEventListener("resize", fit);
+function setTheme(t) { theme = t; root.dataset.theme = t; document.body.style.background = css("--bg"); document.querySelectorAll("#segTheme button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === t)); updateText(); }
+function scenTo(s) {
+  scen = s;
+  document.querySelectorAll("#segState button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === s));
+  frames.forEach(f => { f.o = fresh(f.preset); if (f.o.main) { f.o.open.foot = s === "strain" && !f.o.narrow; if (s === "strain") f.o.sort = "mem"; } });
+  renderAllFrames();
+}
+document.querySelectorAll("#segTheme button").forEach(b => b.addEventListener("click", () => setTheme(b.dataset.v)));
+document.querySelectorAll("#segState button").forEach(b => b.addEventListener("click", () => { if (scen !== b.dataset.v) scenTo(b.dataset.v); }));
+setTheme(theme);
+initHist();
+if (new URLSearchParams(location.search).get("state") === "strain") { scen = "strain"; initHist(); scenTo("strain"); } else renderAllFrames();
+if (new URLSearchParams(location.search).get("theme")) setTheme(new URLSearchParams(location.search).get("theme"));
+setInterval(tick, 1000);
+requestAnimationFrame(drawAll);
+})();
+</script>
+
+</body>
+</html>

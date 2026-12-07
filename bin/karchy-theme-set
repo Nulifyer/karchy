@@ -457,6 +457,8 @@ else
 fi
 # Files' process (D-211) takes the theme as the shell does.
 [[ $THEME_HEADLESS == "1" ]] || shell_ipc karchy.files applyTheme "$colors_payload" "$shell_payload" || true
+# And Task manager's (D-351).
+[[ $THEME_HEADLESS == "1" ]] || shell_ipc karchy.task-manager applyTheme "$colors_payload" "$shell_payload" || true
 
 # The shared staging/current symlinks are updated and the shell has accepted
 # the transition. Let another theme selection queue only behind that critical

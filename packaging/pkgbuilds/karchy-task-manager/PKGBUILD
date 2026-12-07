@@ -2,7 +2,7 @@
 # (shell/plugins/task-manager, D-351): the Karchy.TaskManager QML module
 # built from native/task-manager (the sampler that reads units, processes
 # and devices on its own thread, the models, the scene-graph graphs and the
-# systemd services list). The window
+# systemd services list), and the Task manager launcher entry. The window
 # itself ships with karchy's shell. karchy-desktop depends on it.
 #
 # It uses only Qt's public API, so a Qt 6 update doesn't need a rebuild
@@ -19,7 +19,7 @@
 pkgname=karchy-task-manager
 pkgver=0
 pkgrel=1
-pkgdesc="Task manager, karchy's own: its native module"
+pkgdesc="Task manager, karchy's own: its native module and launcher entry"
 arch=('x86_64')
 url="https://github.com/Nulifyer/karchy"
 license=('MIT')
@@ -39,4 +39,5 @@ build() {
 
 package() {
   DESTDIR="$pkgdir" cmake --install build
+  install -Dm644 -t "$pkgdir/usr/share/applications" "$srcdir/karchy/default/applications/karchy-task-manager.desktop"
 }

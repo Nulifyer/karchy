@@ -38,11 +38,13 @@ fi
 
 (( $# >= 2 )) || fail "Usage: karchy-shell <target> <method> [args...]"
 [[ -n ${KARCHY_PATH:-} ]] || fail "KARCHY_PATH is not set"
-# Files runs in a process of its own (shell/files.qml, karchy-files.service,
-# D-211): its targets go there, through qs ipc.
+# Files and Task manager run in processes of their own (shell/files.qml,
+# karchy-files.service, D-211; shell/task-manager.qml,
+# karchy-task-manager.service, D-351): their targets go there, through qs ipc.
 config="$KARCHY_PATH/shell"
 case $1 in
   karchy.files | karchy.drives) config="$KARCHY_PATH/shell/files.qml" ;;
+  karchy.task-manager) config="$KARCHY_PATH/shell/task-manager.qml" ;;
 esac
 [[ -f $KARCHY_PATH/shell/shell.qml ]] || fail "karchy-shell config not found: $KARCHY_PATH/shell/shell.qml"
 

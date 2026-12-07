@@ -1,0 +1,559 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import qs.Commons
+import qs.Commons as Commons
+import qs.Ui
+import Karchy.TaskManager
+import "Model.js" as Model
+
+// Services (D-351): systemd's services, the system's or the person's own, as
+// Windows' Services tab: name, description, status and how each starts. The
+// chosen one opens in place (Details, Enter or a double click) with Start or
+// Stop, Restart, Start automatically and its log, which follows new lines
+// while it shows. A system service asks for the password through karchy's
+// polkit prompt; a closed prompt changes nothing and says nothing.
+//
+// The list follows systemd's own signals (Karchy.TaskManager's ServiceList),
+// so a service changed in a terminal changes here too.
+FocusScope {
+  id: page
+
+  required property Item window
+  readonly property bool narrow: window.narrow
+  property string selectedUnit: ""
+  property bool details: false
+  // The chosen service's roles, from its row.
+  property var service: null
+  property string errorText: ""
+  property string errorDetails: ""
+  // Actions under way: unit -> "start" | "stop" | "restart" | "automatic".
+  property var pending: ({})
+
+  function takeFocus() {
+    if (page.details) backButton.forceActiveFocus(Qt.TabFocusReason)
+    else list.forceActiveFocus(Qt.TabFocusReason)
+  }
+  function focusFilter() {
+    if (page.details) page.closeDetails()
+    filterField.forceActiveFocus(Qt.ShortcutFocusReason)
+    filterField.selectAll()
+  }
+  function openDetails(unit) {
+    page.selectedUnit = unit
+    page.details = true
+    Qt.callLater(page.takeFocus)
+  }
+  function closeDetails() {
+    page.details = false
+    Qt.callLater(page.takeFocus)
+  }
+  function act(what, unit, value) {
+    var p = Object.assign({}, page.pending)
+    p[unit] = what
+    page.pending = p
+    page.errorText = ""
+    if (what === "start") services.start(unit)
+    else if (what === "stop") services.stop(unit)
+    else if (what === "restart") services.restart(unit)
+    else if (what === "automatic") services.setAutomatic(unit, value)
+  }
+  function done(unit) {
+    var p = Object.assign({}, page.pending)
+    delete p[unit]
+    page.pending = p
+  }
+
+  // A row's Services link from Processes: that service, opened.
+  Component.onCompleted: {
+    if (page.window.serviceWanted !== "") {
+      page.openDetails(page.window.serviceWanted)
+      page.window.serviceWanted = ""
+    }
+  }
+
+  ServiceList {
+    id: services
+    scope: page.window.servicesScope
+    active: true
+    filter: filterField.text
+    onFailed: function(unit, message) {
+      page.done(unit)
+      var name = unit.replace(/\.service$/, "")
+      page.errorText = Commons.I18n.fill(Commons.I18n.t("taskManager.couldntChange"), [name])
+      page.errorDetails = message
+    }
+  }
+
+  ColumnLayout {
+    anchors.fill: parent
+    spacing: Style.spacing.lg
+    visible: !page.details
+
+    PageHeader {
+      Layout.fillWidth: true
+      title: Commons.I18n.t("taskManager.services")
+
+      ButtonGroup {
+        accessibleName: Commons.I18n.t("taskManager.services")
+        options: [
+          { value: "system", label: Commons.I18n.t("taskManager.servicesSystem") },
+          { value: "user", label: Commons.I18n.t("taskManager.servicesYours") }
+        ]
+        value: page.window.servicesScope
+        onChanged: function(value) {
+          page.window.servicesScope = value
+          page.selectedUnit = ""
+        }
+      }
+      TextField {
+        id: filterField
+        visible: !page.narrow
+        Layout.preferredWidth: Style.size(180)
+        placeholderText: Commons.I18n.t("common.filterPlaceholder")
+        Keys.onEscapePressed: if (text !== "") text = ""; else list.forceActiveFocus(Qt.TabFocusReason)
+        Keys.onDownPressed: list.forceActiveFocus(Qt.TabFocusReason)
+        onAccepted: list.forceActiveFocus(Qt.TabFocusReason)
+      }
+      Button {
+        visible: !page.narrow && page.service !== null
+        focusable: true
+        bordered: true
+        iconText: Icons.glyph(page.service && page.service.status === "running" ? "media.stop" : "media.play")
+        text: page.service && page.service.status === "running" ? Commons.I18n.t("taskManager.svcStop") : Commons.I18n.t("taskManager.svcStart")
+        busy: page.service !== null && (page.pending[page.service.unit] === "start" || page.pending[page.service.unit] === "stop")
+        onClicked: page.act(page.service.status === "running" ? "stop" : "start", page.service.unit)
+      }
+      Button {
+        visible: !page.narrow && page.service !== null
+        focusable: true
+        bordered: true
+        iconText: Icons.glyph("ui.refresh")
+        text: Commons.I18n.t("taskManager.svcRestart")
+        busy: page.service !== null && page.pending[page.service.unit] === "restart"
+        onClicked: page.act("restart", page.service.unit)
+      }
+      Button {
+        visible: !page.narrow && page.service !== null
+        focusable: true
+        variant: "primary"
+        text: Commons.I18n.t("common.details")
+        onClicked: page.openDetails(page.service.unit)
+      }
+    }
+
+    TextField {
+      visible: page.narrow
+      Layout.fillWidth: true
+      placeholderText: Commons.I18n.t("common.filterPlaceholder")
+      text: filterField.text
+      onTextChanged: if (filterField.text !== text) filterField.text = text
+      Keys.onDownPressed: list.forceActiveFocus(Qt.TabFocusReason)
+    }
+
+    InlineMessage {
+      visible: page.errorText !== ""
+      Layout.fillWidth: true
+      kind: "error"
+      text: page.errorText
+      details: page.errorDetails
+      dismissible: true
+      onDismissed: { page.errorText = ""; page.errorDetails = "" }
+    }
+    InlineMessage {
+      visible: services.error !== ""
+      Layout.fillWidth: true
+      kind: "error"
+      text: Commons.I18n.t("taskManager.cantReadServices")
+      details: services.error
+      actionText: Commons.I18n.t("taskManager.tryAgain")
+      onAction: services.reload()
+    }
+
+    // ---------- Headings ----------
+    RowLayout {
+      visible: !page.narrow && services.error === "" && list.count > 0
+      Layout.fillWidth: true
+      Layout.leftMargin: Style.spacing.md
+      Layout.rightMargin: Style.spacing.lg
+      spacing: Style.spacing.lg
+      Repeater {
+        model: [
+          { label: Commons.I18n.t("taskManager.colName"), width: Style.size(200) },
+          { label: Commons.I18n.t("taskManager.colDescription"), width: -1 },
+          { label: Commons.I18n.t("taskManager.colStatus"), width: Style.size(90) },
+          { label: Commons.I18n.t("taskManager.colStarts"), width: Style.size(100) }
+        ]
+        delegate: Text {
+          required property var modelData
+          Layout.preferredWidth: modelData.width
+          Layout.fillWidth: modelData.width < 0
+          text: modelData.label
+          color: Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.caption
+          elide: Text.ElideRight
+          Accessible.role: Accessible.ColumnHeader
+        }
+      }
+    }
+
+    ListView {
+      id: list
+      visible: services.error === "" && count > 0
+      Layout.fillWidth: true
+      Layout.fillHeight: true
+      clip: true
+      focus: true
+      model: services
+      boundsBehavior: Flickable.StopAtBounds
+      keyNavigationEnabled: false
+      currentIndex: -1
+      reuseItems: true
+      ScrollBar.vertical: ListScrollBar {}
+      WheelScroll {}
+      Accessible.role: Accessible.Table
+      Accessible.name: Commons.I18n.t("taskManager.services")
+
+      function moveBy(step) {
+        var i = Math.max(0, Math.min(list.count - 1, list.currentIndex + step))
+        list.currentIndex = i
+        list.positionViewAtIndex(i, ListView.Contain)
+        if (list.currentItem) page.selectedUnit = list.currentItem.unit
+      }
+      Keys.onPressed: function(event) {
+        var page_ = Math.max(1, Math.floor(list.height / Style.spacing.controlHeight))
+        if (event.key === Qt.Key_Down || event.key === Qt.Key_J) { list.moveBy(1); event.accepted = true }
+        else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) { list.moveBy(-1); event.accepted = true }
+        else if (event.key === Qt.Key_PageDown) { list.moveBy(page_); event.accepted = true }
+        else if (event.key === Qt.Key_PageUp) { list.moveBy(-page_); event.accepted = true }
+        else if (event.key === Qt.Key_Home) { list.currentIndex = 0; list.moveBy(0); event.accepted = true }
+        else if (event.key === Qt.Key_End) { list.currentIndex = list.count - 1; list.moveBy(0); event.accepted = true }
+        else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && page.selectedUnit !== "") { page.openDetails(page.selectedUnit); event.accepted = true }
+      }
+
+      delegate: Item {
+        id: svc
+        required property var model
+        required property int index
+        readonly property string unit: model.unit
+        readonly property bool selected: unit === page.selectedUnit
+        readonly property var roles: ({ unit: model.unit, name: model.name, description: model.description, status: model.status,
+          starts: model.starts, since: model.since, exitCode: model.exitCode, result: model.result, memory: model.memory,
+          mainPid: model.mainPid, canToggle: model.canToggle, pending: model.pending })
+        width: list.width
+        height: page.narrow ? Style.font.body * 2 + Style.font.caption + Style.spacing.md : Math.max(Style.spacing.controlHeight, Style.font.body * 2 + Style.spacing.sm)
+
+        onSelectedChanged: if (selected) list.currentIndex = index
+        // The chosen service, for the header and Details.
+        Binding { target: page; property: "service"; value: svc.roles; when: svc.selected }
+        // A service's action ends when systemd's job does.
+        onRolesChanged: if (!model.pending && page.pending[unit] !== undefined) Qt.callLater(page.done, unit)
+
+        Accessible.role: Accessible.Row
+        Accessible.name: model.name + ", " + Model.serviceStatus(model.status)
+        Accessible.selected: selected
+
+        Rectangle {
+          anchors.fill: parent
+          visible: svc.selected || svcMouse.containsMouse
+          radius: Style.radius.control
+          color: svc.selected ? Style.selectedFill : Style.hoverFill
+          border.width: svc.selected && list.activeFocus ? Style.focusBorderWidth : 0
+          border.color: Style.focusBorderColor
+        }
+        MouseArea {
+          id: svcMouse
+          anchors.fill: parent
+          hoverEnabled: true
+          onPressed: {
+            page.selectedUnit = svc.unit
+            list.currentIndex = svc.index
+            list.forceActiveFocus(Qt.MouseFocusReason)
+          }
+          onClicked: if (page.narrow) page.openDetails(svc.unit)
+          onDoubleClicked: page.openDetails(svc.unit)
+        }
+
+        readonly property color statusColor: model.status === "failed" ? Commons.Color.status.error
+          : model.status === "running" ? Commons.Color.foreground : Commons.Color.textSecondary
+
+        RowLayout {
+          visible: !page.narrow
+          anchors.fill: parent
+          anchors.leftMargin: Style.spacing.md
+          anchors.rightMargin: Style.spacing.lg
+          spacing: Style.spacing.lg
+          Text {
+            Layout.preferredWidth: Style.size(200)
+            text: svc.model.name
+            color: Commons.Color.foreground
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            elide: Text.ElideRight
+          }
+          Text {
+            Layout.fillWidth: true
+            text: svc.model.description
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            elide: Text.ElideRight
+          }
+          Text {
+            Layout.preferredWidth: Style.size(90)
+            text: Model.serviceStatus(svc.model.status)
+            color: svc.statusColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            elide: Text.ElideRight
+          }
+          Text {
+            Layout.preferredWidth: Style.size(100)
+            text: Model.serviceStarts(svc.model.starts)
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+            elide: Text.ElideRight
+          }
+        }
+
+        RowLayout {
+          visible: page.narrow
+          anchors.fill: parent
+          anchors.leftMargin: Style.spacing.md
+          anchors.rightMargin: Style.spacing.md
+          spacing: Style.spacing.md
+          ColumnLayout {
+            Layout.fillWidth: true
+            spacing: 0
+            Text {
+              Layout.fillWidth: true
+              text: svc.model.name
+              color: Commons.Color.foreground
+              font.family: Style.font.family
+              font.pixelSize: Style.font.body
+              elide: Text.ElideRight
+            }
+            Text {
+              Layout.fillWidth: true
+              text: svc.model.description
+              color: Commons.Color.textSecondary
+              font.family: Style.font.family
+              font.pixelSize: Style.font.caption
+              elide: Text.ElideRight
+            }
+          }
+          Text {
+            text: Model.serviceStatus(svc.model.status)
+            color: svc.statusColor
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+          }
+        }
+      }
+    }
+
+    EmptyState {
+      visible: services.error === "" && list.count === 0
+      centered: true
+      Layout.fillWidth: true
+      Layout.fillHeight: true
+      iconName: "task.services"
+      busy: services.loading
+      title: services.loading ? Commons.I18n.t("taskManager.readingServices")
+        : Commons.I18n.fill(Commons.I18n.t("taskManager.noServiceMatch"), [filterField.text])
+      actionText: !services.loading && filterField.text !== "" ? Commons.I18n.t("taskManager.clearFilter") : ""
+      onAction: { filterField.text = ""; list.forceActiveFocus(Qt.TabFocusReason) }
+    }
+  }
+
+  // ---------- Details ----------
+  Flickable {
+    id: detailsView
+    visible: page.details
+    anchors.fill: parent
+    clip: true
+    contentWidth: width
+    contentHeight: detailsColumn.implicitHeight
+    boundsBehavior: Flickable.StopAtBounds
+    ScrollBar.vertical: ListScrollBar {}
+    WheelScroll {}
+
+    readonly property var s: page.service && page.service.unit === page.selectedUnit ? page.service : null
+
+    ColumnLayout {
+      id: detailsColumn
+      width: detailsView.width
+      spacing: Style.spacing.xxl
+
+      Button {
+        id: backButton
+        focusable: true
+        leftAlign: true
+        iconText: Icons.glyph("ui.chevron.left")
+        text: Commons.I18n.t("taskManager.services")
+        onClicked: page.closeDetails()
+        Keys.onEscapePressed: page.closeDetails()
+      }
+
+      PageHeader {
+        Layout.fillWidth: true
+        title: detailsView.s ? detailsView.s.name : page.selectedUnit.replace(/\.service$/, "")
+        status: detailsView.s ? Model.serviceStatus(detailsView.s.status) : ""
+        statusColor: detailsView.s && detailsView.s.status === "failed" ? Commons.Color.status.error : Commons.Color.textSecondary
+
+        Button {
+          visible: detailsView.s !== null
+          focusable: true
+          bordered: true
+          iconText: Icons.glyph("ui.refresh")
+          text: Commons.I18n.t("taskManager.svcRestart")
+          busy: detailsView.s !== null && page.pending[detailsView.s.unit] === "restart"
+          onClicked: page.act("restart", detailsView.s.unit)
+        }
+        Button {
+          visible: detailsView.s !== null
+          focusable: true
+          variant: "primary"
+          iconText: Icons.glyph(detailsView.s && detailsView.s.status === "running" ? "media.stop" : "media.play")
+          text: detailsView.s && detailsView.s.status === "running" ? Commons.I18n.t("taskManager.svcStop") : Commons.I18n.t("taskManager.svcStart")
+          busy: detailsView.s !== null && (page.pending[detailsView.s.unit] === "start" || page.pending[detailsView.s.unit] === "stop")
+          onClicked: page.act(detailsView.s.status === "running" ? "stop" : "start", detailsView.s.unit)
+        }
+      }
+
+      InlineMessage {
+        visible: page.errorText !== ""
+        Layout.fillWidth: true
+        kind: "error"
+        text: page.errorText
+        details: page.errorDetails
+        dismissible: true
+        onDismissed: { page.errorText = ""; page.errorDetails = "" }
+      }
+
+      Toggle {
+        visible: detailsView.s !== null && detailsView.s.canToggle
+        Layout.fillWidth: true
+        label: Commons.I18n.t("taskManager.startAutomatically")
+        description: detailsView.s ? Model.serviceStarts(detailsView.s.starts) : ""
+        checked: detailsView.s !== null && (detailsView.s.starts === "startup" || detailsView.s.starts === "signin")
+        busy: detailsView.s !== null && page.pending[detailsView.s.unit] === "automatic"
+        onClicked: page.act("automatic", detailsView.s.unit, !checked)
+      }
+
+      KeyValueGrid {
+        Layout.fillWidth: true
+        rows: {
+          var s = detailsView.s
+          if (!s) return []
+          var since = s.since > 0 ? new Date(s.since) : null
+          var when = since ? Commons.I18n.fill(Commons.I18n.t("common.dateTime"), [Commons.I18n.shortDate(since), Commons.I18n.formatTime(since, Locale.ShortFormat)]) : ""
+          return [
+            { label: Commons.I18n.t("taskManager.colDescription"), value: s.description },
+            { label: Commons.I18n.t("taskManager.unit"), value: s.unit },
+            s.status === "failed"
+              ? { label: Commons.I18n.t("taskManager.svcFailed"), value: s.exitCode !== 0 ? Commons.I18n.fill(Commons.I18n.t("taskManager.exitCode"), [when, s.exitCode]) : when }
+              : { label: Commons.I18n.t("taskManager.since"), value: when },
+            { label: Commons.I18n.t("taskManager.colStarts"), value: Model.serviceStarts(s.starts) },
+            { label: Commons.I18n.t("taskManager.colMemory"), value: s.memory >= 0 ? Model.memoryText(s.memory) : "" },
+            { label: Commons.I18n.t("taskManager.mainProcess"), value: s.mainPid > 0 ? String(s.mainPid) : "" }
+          ].filter(function(r) { return r.value !== "" })
+        }
+      }
+
+      Button {
+        visible: detailsView.s !== null && detailsView.s.mainPid > 0
+        focusable: true
+        bordered: true
+        iconText: Icons.glyph("task.processes")
+        text: Commons.I18n.t("taskManager.showInProcesses")
+        onClicked: {
+          page.window.wanted = detailsView.s.unit
+          page.window.page = "processes"
+        }
+      }
+
+      // ---------- Log ----------
+      Section {
+        Layout.fillWidth: true
+        title: Commons.I18n.t("taskManager.log")
+
+        Note {
+          visible: log.denied
+          text: Commons.I18n.t("taskManager.logDenied")
+        }
+        Rectangle {
+          visible: !log.denied
+          Layout.fillWidth: true
+          Layout.preferredHeight: Style.size(260)
+          radius: Style.radius.control
+          color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
+          Flickable {
+            id: logFlick
+            anchors.fill: parent
+            anchors.margins: Style.spacing.md
+            clip: true
+            contentWidth: width
+            contentHeight: logText.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+            ScrollBar.vertical: ListScrollBar {}
+            WheelScroll {}
+            // Following the end until the person scrolls up.
+            property bool atEnd: true
+            onContentYChanged: atEnd = contentY >= contentHeight - height - Style.spacing.md
+            onContentHeightChanged: if (atEnd) contentY = Math.max(0, contentHeight - height)
+            TextEdit {
+              id: logText
+              width: logFlick.width
+              readOnly: true
+              selectByMouse: true
+              wrapMode: TextEdit.WrapAnywhere
+              text: log.lines.join("\n")
+              color: Commons.Color.foreground
+              selectionColor: Style.selectionFill
+              font.family: Style.monoFontFamily
+              font.pixelSize: Style.font.bodySmall
+            }
+          }
+        }
+        Button {
+          visible: !log.denied && log.lines.length > 0
+          focusable: true
+          bordered: true
+          iconText: Icons.glyph("copy")
+          text: Commons.I18n.t("taskManager.copyLog")
+          onClicked: Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "copy", log.lines.join("\n")])
+        }
+      }
+    }
+  }
+
+  // The service's journal: the last 200 lines, then new ones as they come,
+  // only while Details shows.
+  Process {
+    id: log
+    property var lines: []
+    property bool denied: false
+    readonly property string unit: page.details ? page.selectedUnit : ""
+    command: page.window.servicesScope === "user"
+      ? ["journalctl", "--user", "-u", unit, "-n", "200", "-f", "-q", "--no-pager", "-o", "short"]
+      : ["journalctl", "-u", unit, "-n", "200", "-f", "-q", "--no-pager", "-o", "short"]
+    running: unit !== "" && page.window.opened
+    onUnitChanged: { lines = []; denied = false }
+    stdout: SplitParser {
+      onRead: function(line) {
+        var next = log.lines.concat([line])
+        log.lines = next.length > 1000 ? next.slice(next.length - 1000) : next
+      }
+    }
+    stderr: SplitParser {
+      onRead: function(line) {
+        if (/insufficient permissions|not seeing messages/i.test(line)) log.denied = log.lines.length === 0
+      }
+    }
+  }
+}

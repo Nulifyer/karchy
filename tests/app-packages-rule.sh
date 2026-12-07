@@ -62,8 +62,9 @@ check "each depends on its entry's packages" "$packages" "$expected"
 check "Lutris brings its parts and a 32-bit driver" \
   "$(grep -P '^karchy-app-lutris\t' <<<"$packages" | cut -f2)" \
   "lutris umu-launcher wine-staging winetricks vulkan-driver lib32-vulkan-driver lib32-opengl-driver"
-check "Mission Center brings nethogs" \
-  "$(grep -P '^karchy-app-mission-center\t' <<<"$packages" | cut -f2)" "mission-center nethogs"
+# Mission Center is one package since karchy installs nethogs (D-351).
+check "Mission Center has no package of its own" \
+  "$(grep -cP '^karchy-app-mission-center\t' <<<"$packages")" "0"
 check "DroidCam's package holds the headers its module is built with, not the AUR's two" \
   "$(grep -P '^karchy-app-droidcam\t' <<<"$packages" | cut -f2)" \
   "android-tools usbmuxd linux-cachyos-headers linux-cachyos-lts-headers"

@@ -1,12 +1,14 @@
 # Hyprland global shortcuts the Karchy shell registers, one per line: a menu
 # route to toggle, a panel plugin to toggle, a volume or brightness key, or an
-# argument-free IPC call as target.method. A binding written as o.bind(keys,
-# description, { menu = "theme" }), { panel = "karchy.emojis" },
-# { audio = "raise" }, { brightness = "raise" } or { ipc = "media.next" }
-# dispatches the matching shortcut straight to the shell, with no process to
+# argument-free IPC call as target.method, or a window that runs in a process
+# of its own and registers its shortcut itself (shell/task-manager.qml, D-351).
+# A binding written as o.bind(keys, description, { menu = "theme" }),
+# { panel = "karchy.emojis" }, { audio = "raise" }, { brightness = "raise" },
+# { ipc = "media.next" } or { window = "task-manager" } dispatches the
+# matching shortcut straight to the shell or that process, with no process to
 # spawn per keypress. Anything missing here still binds, through the
-# karchy-menu, karchy-shell, karchy-audio-output-volume or
-# karchy-brightness-display command instead.
+# karchy-menu, karchy-shell, karchy-audio-output-volume,
+# karchy-brightness-display or karchy-<window> command instead.
 menu root
 menu apps
 menu capture
@@ -39,3 +41,4 @@ ipc notifications.act
 ipc notifications.dismissOne
 ipc notifications.dismissAll
 ipc notifications.invokeLast
+window task-manager

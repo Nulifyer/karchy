@@ -1,0 +1,13 @@
+[Desktop Entry]
+# Task manager, karchy's own (shell/plugins/task-manager, D-351), installed by
+# the karchy-task-manager package with the native module it runs on.
+# Ctrl+Shift+Esc opens it too.
+Type=Application
+Name=Task Manager
+Comment=See what uses the computer, and stop it
+Exec=karchy-task-manager
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Monitor;
+Keywords=processes;performance;services;resource monitor;system monitor;cpu;memory;disk;network;gpu;end task;kill;
+StartupNotify=false
