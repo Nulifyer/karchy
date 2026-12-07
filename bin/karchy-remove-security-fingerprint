@@ -1,7 +1,14 @@
 #!/bin/bash
 
 # karchy:summary=Remove fingerprint authentication from polkit and the lock screen (and sudo, where older setups added it)
+# karchy:args=[--finger <finger>]
 # karchy:requires-sudo=true
+
+# With no argument it deletes every print of the user, takes fingerprint out of
+# polkit and the lock screen and drops fprintd. With --finger (fprintd's name
+# for it, such as right-index-finger) it deletes that finger's print alone, and
+# does all of that once no other finger has one, so a prompt never waits for a
+# fingerprint nobody has.
 
 set -e
 
@@ -27,6 +34,45 @@ if [[ -z $fingerprint_user || $fingerprint_user == "." || $fingerprint_user == "
   exit 1
 fi
 
+# A finger in the owner's words, from fprintd's name; nothing for a name fprintd
+# doesn't have. karchy-setup-security-fingerprint has the same list.
+finger_words() {
+  case $1 in
+    left-thumb) karchy-i18n fingerprint.fingerLeftThumb ;;
+    left-index-finger) karchy-i18n fingerprint.fingerLeftIndex ;;
+    left-middle-finger) karchy-i18n fingerprint.fingerLeftMiddle ;;
+    left-ring-finger) karchy-i18n fingerprint.fingerLeftRing ;;
+    left-little-finger) karchy-i18n fingerprint.fingerLeftLittle ;;
+    right-thumb) karchy-i18n fingerprint.fingerRightThumb ;;
+    right-index-finger) karchy-i18n fingerprint.fingerRightIndex ;;
+    right-middle-finger) karchy-i18n fingerprint.fingerRightMiddle ;;
+    right-ring-finger) karchy-i18n fingerprint.fingerRightRing ;;
+    right-little-finger) karchy-i18n fingerprint.fingerRightLittle ;;
+    *) return 1 ;;
+  esac
+}
+
+usage() {
+  echo "Usage: karchy-remove-security-fingerprint [--finger <finger>]" >&2
+  echo "A finger is fprintd's name for it: left-thumb, left-index-finger, ..., right-little-finger." >&2
+  exit 1
+}
+
+finger=""
+case $# in
+  0) ;;
+  2) [[ $1 == --finger ]] || usage; finger=$2; finger_name=$(finger_words "$finger") || usage ;;
+  *) usage ;;
+esac
+
+# The fingers that still have a print, one per line; fails when fprintd can't
+# be asked, so nothing is taken for gone that may not be.
+enrolled_fingers() {
+  local listed
+  listed=$(sudo env LC_ALL=C timeout 10 fprintd-list "$fingerprint_user" 2>&1) || return 1
+  sed -n 's/^ - #[0-9]*: //p' <<<"$listed"
+}
+
 
 remove_pam_config() {
   # Remove from sudo (both the fingerprint module and its clamshell gate)
@@ -50,6 +96,32 @@ remove_lock_fingerprint_pam() {
   fi
 }
 
+
+# One finger: its print alone, unless it was the last one.
+if [[ -n $finger ]]; then
+  printf '\e[32m%s\n\e[0m\n' "$(karchy-i18n fingerprint.removingFinger "$finger_name")"
+  if ! sudo -n true 2>/dev/null && ! sudo -v; then
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n fingerprint.removingFingerprintAuthenticationNeeds)"
+    exit 130
+  fi
+  # fprintd-delete says why when it fails, and exits 0 on an option it
+  # couldn't read: the list afterwards is what counts.
+  delete_output=$(sudo env LC_ALL=C fprintd-delete "$fingerprint_user" -f "$finger" 2>&1) || true
+  if ! remaining=$(enrolled_fingers); then
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n fingerprint.fingerNotRemoved "$finger_name" "$(tail -n 1 <<<"$delete_output")")"
+    exit 1
+  fi
+  if grep -qx -- "$finger" <<<"$remaining"; then
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n fingerprint.fingerNotRemoved "$finger_name" "$(tail -n 1 <<<"$delete_output")")"
+    exit 1
+  fi
+  if [[ -n $remaining ]]; then
+    printf '\e[32m%s\e[0m\n' "$(karchy-i18n fingerprint.fingerRemoved "$finger_name")"
+    exit 0
+  fi
+  say fingerprint.lastFingerRemoved
+  echo
+fi
 
 printf '\e[32m%s\n\e[0m\n' "$(karchy-i18n fingerprint.removingFingerprintScannerFrom)"
 

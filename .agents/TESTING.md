@@ -49,6 +49,7 @@ tests/welcome.sh                   # the welcome's marker, command, app and wind
 tests/secureboot.sh                # karchy-secureboot against stand-in EFI variables, sudo, sbctl, pacman and limine-update: every status word, both cancels (130), a failure before enrollment, a working and a failed enroll
 tests/theme-install.sh             # karchy-theme-install --batch against local repositories and a stand-in server: asks nothing, refuses a non-theme, an installed and a shipped theme; in CI
 tests/settings-ssh.sh              # karchy-settings-ssh key delete in a temporary HOME with its own agent: only a listed key, a link not its target, the signing flag; in CI
+tests/settings-security.sh         # Settings › Security's fingerprints against stand-in fprintd and sudo: the status's fingers (none without a reader, from an fprintd that finds none or hangs), setup --finger enrolls and verifies that finger, remove --finger deletes it alone and everything with the last one; in CI
 tests/containers-command.sh        # karchy-containers volumes, stats, shell and remove-volume against a fake Podman and a fake Docker
 bun tests/containers-model.js "$PWD"   # the Containers window's figures and volume lines
 tests/hw-nvidia-stale.sh           # karchy-hw-nvidia-stale from stand-in files: the loaded NVIDIA module against the libraries on disk; in CI

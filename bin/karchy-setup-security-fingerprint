@@ -1,7 +1,13 @@
 #!/bin/bash
 
 # karchy:summary=Set up fingerprint authentication for polkit prompts and the lock screen
+# karchy:args=[--finger <finger>]
 # karchy:requires-sudo=true
+
+# Enrolls one finger, the right index finger unless --finger names another in
+# fprintd's words (left-thumb, right-middle-finger, ...), then sets up polkit
+# and the lock screen. Settings › Security runs it for the finger chosen on its
+# hands. A finger that has a print already gets a new one (fprintd replaces it).
 
 set -e
 
@@ -10,6 +16,38 @@ say() {
   karchy-i18n "$@"
   echo
 }
+
+# A finger in the owner's words, from fprintd's name; nothing for a name fprintd
+# doesn't have. karchy-remove-security-fingerprint has the same list.
+finger_words() {
+  case $1 in
+    left-thumb) karchy-i18n fingerprint.fingerLeftThumb ;;
+    left-index-finger) karchy-i18n fingerprint.fingerLeftIndex ;;
+    left-middle-finger) karchy-i18n fingerprint.fingerLeftMiddle ;;
+    left-ring-finger) karchy-i18n fingerprint.fingerLeftRing ;;
+    left-little-finger) karchy-i18n fingerprint.fingerLeftLittle ;;
+    right-thumb) karchy-i18n fingerprint.fingerRightThumb ;;
+    right-index-finger) karchy-i18n fingerprint.fingerRightIndex ;;
+    right-middle-finger) karchy-i18n fingerprint.fingerRightMiddle ;;
+    right-ring-finger) karchy-i18n fingerprint.fingerRightRing ;;
+    right-little-finger) karchy-i18n fingerprint.fingerRightLittle ;;
+    *) return 1 ;;
+  esac
+}
+
+usage() {
+  echo "Usage: karchy-setup-security-fingerprint [--finger <finger>]" >&2
+  echo "A finger is fprintd's name for it: left-thumb, left-index-finger, ..., right-little-finger." >&2
+  exit 1
+}
+
+finger=right-index-finger
+case $# in
+  0) ;;
+  2) [[ $1 == --finger ]] || usage; finger=$2 ;;
+  *) usage ;;
+esac
+finger_name=$(finger_words "$finger") || usage
 
 
 setup_pam_config() {
@@ -145,7 +183,6 @@ if karchy-pkg-missing libfprint-git fprintd usbutils; then
   sudo pacman --color auto -S --needed --noconfirm --ask 4 -- libfprint-git fprintd usbutils
 fi
 
-# Enroll first fingerprint
 # Authenticate sudo first, and say so: with fingerprint sudo already set up it
 # asks for a touch of its own, which must not pass for the first sample.
 authenticate() {
@@ -159,22 +196,25 @@ authenticate() {
 }
 authenticate "First, confirm it's you."
 
-printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n fingerprint.letsSetUpYour)"
+printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n fingerprint.letsSetUpFinger "$finger_name")"
 # A press sensor needs a touch for each sample; a swipe sensor a moving finger.
 # When fprintd can't say which, the prompts name neither. Each line stays short,
 # since the setup terminal wraps a long one mid-word.
 case $(fingerprint_reader scan-type) in
   press)
-    start="Touch the sensor." again="Keep lifting your finger and touching the sensor."
-    printf '%s\n\n' "$(karchy-i18n fingerprint.touchSensorLiftYour)"
+    start=$(karchy-i18n fingerprint.startPress "$finger_name")
+    again=$(karchy-i18n fingerprint.againPress)
+    printf '%s\n\n' "$(karchy-i18n fingerprint.touchSensorLiftYour "$finger_name")"
     ;;
   swipe)
-    start="Swipe your finger across the sensor." again="Swipe it again."
-    printf '%s\n\n' "$(karchy-i18n fingerprint.keepMovingFingerAround)"
+    start=$(karchy-i18n fingerprint.startSwipe "$finger_name")
+    again=$(karchy-i18n fingerprint.againSwipe)
+    printf '%s\n\n' "$(karchy-i18n fingerprint.keepMovingFingerAround "$finger_name")"
     ;;
   *)
-    start="Touch or swipe the sensor." again="Touch or swipe it again."
-    printf '%s\n\n' "$(karchy-i18n fingerprint.touchSwipeSensorKeep)"
+    start=$(karchy-i18n fingerprint.startAny "$finger_name")
+    again=$(karchy-i18n fingerprint.againAny)
+    printf '%s\n\n' "$(karchy-i18n fingerprint.touchSwipeSensorKeep "$finger_name")"
     ;;
 esac
 
@@ -183,14 +223,14 @@ esac
 # counts its first stage, touched or not.
 duplicate_check=0
 # The filters only print; the exit status is fprintd's.
-sudo fprintd-enroll "$USER" | enroll_progress "$again" "$duplicate_check"
+sudo fprintd-enroll -f "$finger" "$USER" | enroll_progress "$again" "$duplicate_check"
 enroll_status=${PIPESTATUS[0]}
 if (( enroll_status == 0 )); then
   printf '\e[32m\n%s\e[0m\n' "$(karchy-i18n fingerprint.fingerprintEnrolledSuccessfully)"
 
   # Verify
   printf '\n%s\n\n' "$(karchy-i18n fingerprint.nowLetsVerifyIts "$start")"
-  fprintd-verify | verify_progress "$again"
+  fprintd-verify -f "$finger" | verify_progress "$again"
   verify_status=${PIPESTATUS[0]}
   if (( verify_status == 0 )); then
     # PAM comes last, once a print is enrolled and verified. Detection only

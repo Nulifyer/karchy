@@ -286,6 +286,13 @@ jobs:
       - name: Settings deletes only a key pair it lists, and the agent forgets it
         run: tests/settings-ssh.sh
 
+  fingerprints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Settings lists the fingers with a print, and sets up and removes one finger
+        run: tests/settings-security.sh
+
   apps-follow:
     runs-on: ubuntu-latest
     steps:

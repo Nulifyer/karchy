@@ -17,7 +17,10 @@
 #   status   JSON, read without root:
 #            fingerprint  reader (one is present), setUp (prompts and the lock
 #                         screen take it), installed (fprintd is installed, so
-#                         there may be prints to remove)
+#                         there may be prints to remove), fingers (the fingers
+#                         with a print, in fprintd's names such as
+#                         right-index-finger; [] when there is no reader or
+#                         fprintd doesn't answer within a few seconds)
 #            fido2        setUp (a key is registered or sudo asks for one)
 #            password     user, changed (the day it was last changed, as a
 #                         local date: YYYY-MM-DD, or "")
@@ -41,9 +44,20 @@ root_luks_device() {
   lsblk -nsrpo NAME,TYPE,FSTYPE "${root_source%%[*}" 2>/dev/null | awk '$3 == "crypto_LUKS" { print $1; exit }'
 }
 
+# The fingers with a print, as a JSON array. fprintd lists a user's own prints
+# without root in the session at the computer (polkit's verify action); it is
+# started on demand, so a reader that hangs is given a few seconds.
+enrolled_fingers() {
+  [[ $1 == true ]] && command -v fprintd-list >/dev/null || { echo '[]'; return; }
+  { timeout 3 env LC_ALL=C fprintd-list "$2" 2>/dev/null || true; } |
+    sed -n 's/^ - #[0-9]*: \([a-z-]*-finger\|[a-z]*-thumb\)$/\1/p' |
+    jq -Rsc 'split("\n") | map(select(. != "")) | unique'
+}
+
 status() {
-  local user device luks_count changed keyring
+  local user device luks_count changed keyring reader
   user=$(id -un)
+  reader=$(is karchy-hw-fingerprint)
   device=$(root_luks_device)
   luks_count=$(lsblk -nrpo NAME,FSTYPE 2>/dev/null | awk '$2 == "crypto_LUKS" && !seen[$1]++ { n++ } END { print n + 0 }')
   # The day to show beside the local date: the system records it in UTC.
@@ -51,7 +65,8 @@ status() {
   keyring=$(karchy-keyring status --json 2>/dev/null) && [[ -n $keyring ]] || keyring='{}'
 
   jq -n \
-    --argjson reader "$(is karchy-hw-fingerprint)" \
+    --argjson reader "$reader" \
+    --argjson fingers "$(enrolled_fingers "$reader" "$user")" \
     --argjson fingerprintSetUp "$(is grep -qs pam_fprintd /etc/pam.d/polkit-1 /etc/pam.d/karchy-lock-fingerprint)" \
     --argjson fprintd "$(is pacman -Qq fprintd)" \
     --argjson fido2SetUp "$([[ -e /etc/fido2/fido2 ]] || grep -qs pam_u2f /etc/pam.d/sudo && echo true || echo false)" \
@@ -62,7 +77,7 @@ status() {
     --argjson keyring "$keyring" \
     --arg secureBoot "$(karchy-secureboot status 2>/dev/null || true)" \
     --argjson firmwareSetup "$(is karchy-system firmware-setup --available)" \
-    '{fingerprint: {reader: $reader, setUp: $fingerprintSetUp, installed: $fprintd},
+    '{fingerprint: {reader: $reader, setUp: $fingerprintSetUp, installed: $fprintd, fingers: $fingers},
       fido2: {setUp: $fido2SetUp},
       password: {user: $user, changed: $changed},
       drive: {encrypted: ($device != ""), device: $device,
