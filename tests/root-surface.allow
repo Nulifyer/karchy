@@ -148,7 +148,7 @@ unit user@.service.d/karchy-snapshot-boot.conf -- and for the snapshot-boot note
 # ------------------------------------------------------------ udev rules
 
 udev 60-karchy-ioschedulers.rules -- each disk's I/O scheduler
-udev 90-karchy-usb-autosuspend.rules -- USB autosuspend off
+udev 90-karchy-usb-autosuspend.rules -- USB autosuspend off, except Framework's display cards
 udev 85-karchy-wifi-regdomain.rules -- a Wi-Fi device appearing sets the country
 udev 90-karchy-bees-power.rules -- (karchy-laptop) bees stops on battery and starts on AC
 udev 91-karchy-charge-limit.rules -- (karchy-laptop) a battery appearing gets the charge limit

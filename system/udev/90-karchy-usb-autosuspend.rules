@@ -5,3 +5,8 @@
 # a modprobe.d option never reaches it. After systemd's 60-autosuspend.rules,
 # which turns autosuspend on for devices its hwdb lists.
 ACTION=="add", SUBSYSTEM=="usb", TEST=="power/control", ATTR{power/control}="on"
+
+# Except Framework's HDMI and DisplayPort expansion cards (32ac:0002, 32ac:0003),
+# which systemd's hwdb has listed as safe to autosuspend since 255: kept awake,
+# each draws about 0.3-1 W from the battery with no monitor attached.
+ACTION=="add", SUBSYSTEM=="usb", ATTR{idVendor}=="32ac", ATTR{idProduct}=="0002|0003", TEST=="power/control", ATTR{power/control}="auto"
