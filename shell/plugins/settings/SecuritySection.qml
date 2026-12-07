@@ -40,6 +40,13 @@ ColumnLayout {
   // under the hands.
   readonly property var fingers: Array.isArray(fingerprint.fingers) ? fingerprint.fingers : []
   property string selectedFinger: ""
+  // Verify on the chosen finger's row: "" (not run), waiting, match,
+  // no-match, timeout or unavailable (karchy-settings-security verify). It
+  // checks the finger on the page, with no terminal, and changes nothing.
+  property string verifyResult: ""
+  property string verifyFinger: ""
+  readonly property bool verifying: verifyResult === "waiting"
+  onSelectedFingerChanged: stopVerify()
   property var fido2: ({})
   property var password: ({})
   property var drive: ({})
@@ -86,6 +93,23 @@ ColumnLayout {
   }
   readonly property bool selectedSetUp: root.fingers.indexOf(root.selectedFinger) >= 0
   readonly property string selectedName: hands.fingerName(root.selectedFinger)
+
+  function startVerify() {
+    root.verifyFinger = root.selectedFinger
+    root.verifyResult = "waiting"
+    verifyProc.running = true
+  }
+  function stopVerify() {
+    root.verifyResult = ""
+    verifyProc.running = false
+  }
+  readonly property string verifyText: root.verifyFinger !== root.selectedFinger ? ""
+    : root.verifyResult === "waiting" ? Commons.I18n.t("security.touchSensor")
+    : root.verifyResult === "match" ? Commons.I18n.t("security.matched")
+    : root.verifyResult === "no-match" ? Commons.I18n.t("security.noMatch")
+    : root.verifyResult === "timeout" ? Commons.I18n.t("security.verifyTimedOut")
+    : root.verifyResult === "unavailable" ? Commons.I18n.t("security.verifyFailed")
+    : ""
 
   function removeAllFingerprints() {
     if (!root.settings) return
@@ -134,6 +158,16 @@ ColumnLayout {
     onExited: function(code) {
       if (code !== 0) root.keyringError = keyringResetErr.text.trim() || Commons.I18n.t("security.resetFailed")
       root.refresh()
+    }
+  }
+
+  Process {
+    id: verifyProc
+    command: ["karchy-settings-security", "verify", root.verifyFinger]
+    stdout: StdioCollector {
+      waitForEnd: true
+      // A verify stopped by Cancel or another finger has nothing to say.
+      onStreamFinished: if (root.verifying) root.verifyResult = text.trim() || "unavailable"
     }
   }
 
@@ -373,9 +407,25 @@ ColumnLayout {
     StateRow {
       visible: root.fingerprint.reader === true && root.selectedFinger !== ""
       label: root.selectedName
-      value: root.selectedSetUp ? Commons.I18n.t("security.setUp") : Commons.I18n.t("security.notSetUp")
-      valueColor: root.selectedSetUp ? Commons.Color.status.success : Commons.Color.textSecondary
+      value: root.verifyText !== "" ? root.verifyText
+        : root.selectedSetUp ? Commons.I18n.t("security.setUp") : Commons.I18n.t("security.notSetUp")
+      valueColor: root.verifyText === "" ? (root.selectedSetUp ? Commons.Color.status.success : Commons.Color.textSecondary)
+        : root.verifyResult === "match" ? Commons.Color.status.success
+        : root.verifyResult === "waiting" ? Commons.Color.foreground
+        : Commons.Color.status.error
+      // Verify becomes Cancel while it waits for the touch, in place, so the
+      // keyboard's focus stays on it.
       Button {
+        visible: root.selectedSetUp
+        focusable: true
+        bordered: true
+        text: root.verifying ? Commons.I18n.t("common.cancel") : Commons.I18n.t("security.verify")
+        accessibleName: root.verifying ? Commons.I18n.t("common.cancel")
+          : Commons.I18n.t("security.verifyFingerName").arg(root.selectedName)
+        onClicked: root.verifying ? root.stopVerify() : root.startVerify()
+      }
+      Button {
+        enabled: !root.verifying
         focusable: true
         bordered: true
         text: root.selectedSetUp ? Commons.I18n.t("security.setUpAgain") : Commons.I18n.t("security.setUpMore")
@@ -386,6 +436,7 @@ ColumnLayout {
         visible: root.selectedSetUp
         focusable: true
         bordered: true
+        enabled: !root.verifying
         variant: "destructive"
         text: Commons.I18n.t("security.remove")
         accessibleName: Commons.I18n.t("security.removeFingerName").arg(root.selectedName)

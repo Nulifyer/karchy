@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Show how this computer is unlocked: fingerprint, FIDO2 key, your password and the drive password (Settings › Security)
-# karchy:args=status
+# karchy:args=status | verify <finger>
 # karchy:hidden=true
 
 # The page reads this and changes nothing itself. Every change asks for the
@@ -32,6 +32,12 @@
 #                         karchy-secureboot status
 #            firmwareSetup  a restart can open the firmware's settings:
 #                         karchy-system firmware-setup --available
+#
+#   verify <finger>   waits for a touch of that finger (fprintd's name, such
+#            as right-index-finger) and prints one word: match, no-match,
+#            timeout (no touch within 30 seconds) or unavailable (no reader,
+#            no print of that finger, or fprintd refused). Settings' Verify;
+#            it changes nothing and needs no root.
 
 set -uo pipefail
 
@@ -87,10 +93,39 @@ status() {
       firmwareSetup: $firmwareSetup}'
 }
 
+# One finger against its stored print. fprintd-verify waits through a touch it
+# asks to repeat (too short, off centre) and ends on a match or no match.
+verify() {
+  local finger=$1 output code
+  command -v fprintd-verify >/dev/null || { echo unavailable; return 0; }
+  output=$(timeout 30 env LC_ALL=C fprintd-verify -f "$finger" "$(id -un)" 2>&1)
+  code=$?
+  if (( code == 124 )); then
+    echo timeout
+  elif [[ $output == *"verify-no-match"* ]]; then
+    echo no-match
+  elif [[ $output == *"verify-match"* ]]; then
+    echo match
+  else
+    echo unavailable
+  fi
+}
+
+usage() {
+  echo "Usage: karchy-settings-security status | verify <finger>" >&2
+}
+
 case "${1:-}" in
-  status) (( $# == 1 )) || { echo "Usage: karchy-settings-security status" >&2; exit 1; }; status ;;
+  status) (( $# == 1 )) || { usage; exit 1; }; status ;;
+  verify)
+    if (( $# != 2 )) || [[ ! $2 =~ ^(left|right)-(thumb|(index|middle|ring|little)-finger)$ ]]; then
+      usage
+      exit 1
+    fi
+    verify "$2"
+    ;;
   *)
-    echo "Usage: karchy-settings-security status" >&2
+    usage
     echo "To open the page: karchy settings security" >&2
     exit 1
     ;;

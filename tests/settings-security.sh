@@ -5,6 +5,8 @@
 #   - karchy-settings-security status lists the fingers with a print, none
 #     without a reader or fprintd, and none, in time, from an fprintd that
 #     hangs or finds no device;
+#   - karchy-settings-security verify <finger> says match, no-match,
+#     timeout or unavailable, and refuses anything but a finger's name;
 #   - karchy-setup-security-fingerprint takes --finger and enrolls and
 #     verifies that finger, named in its messages, step by counted step; the right index finger
 #     with no argument; anything else is refused before it asks for anything;
@@ -35,7 +37,8 @@ mkdir -p "$tmp/bin" "$tmp/pam.d"
 # Stand-ins. Each logs its arguments to $tmp/log. The prints are the lines of
 # $tmp/prints; READER=no is a computer without one, LIST=hang an fprintd that
 # doesn't answer, LIST=none one that finds no reader, KEEP=yes an
-# fprintd-delete that deletes nothing.
+# fprintd-delete that deletes nothing; VERIFY=no-match, hang or fail an
+# fprintd-verify that doesn't match, waits for a touch or refuses.
 cat >"$tmp/bin/sudo" <<'EOF'
 #!/bin/bash
 [[ $1 == -v || $1 == -n ]] && exit 0
@@ -84,7 +87,12 @@ EOF
 cat >"$tmp/bin/fprintd-verify" <<'EOF'
 #!/bin/bash
 echo "fprintd-verify $*" >>"$LOG"
-echo "Verify result: verify-match (done)"
+case ${VERIFY:-match} in
+  match) echo "Verify result: verify-swipe-too-short (not done)"; echo "Verify result: verify-match (done)" ;;
+  no-match) echo "Verify result: verify-no-match (done)"; exit 1 ;;
+  hang) sleep 60 ;;
+  fail) echo "VerifyStart failed: No enrolled prints"; exit 1 ;;
+esac
 EOF
 cat >"$tmp/bin/karchy-apply-lock" <<'EOF'
 #!/bin/bash
@@ -95,6 +103,10 @@ for tool in pacman busctl karchy-pkg-drop karchy-password-changed karchy-keyring
   printf '#!/bin/bash\necho "%s $*" >>"$LOG"\n[[ %s == pacman || %s == busctl ]] && exit 1\nexit 0\n' "$tool" "$tool" "$tool" >"$tmp/bin/$tool"
 done
 printf '#!/bin/bash\nexit 1\n' >"$tmp/bin/karchy-pkg-missing"
+# verify's 30 seconds, as 1.
+mkdir -p "$tmp/fast"
+printf '#!/bin/bash\nshift\nexec %s 1 "$@"\n' "$(command -v timeout)" >"$tmp/fast/timeout"
+chmod +x "$tmp/fast/timeout"
 chmod +x "$tmp/bin/"*
 
 # The two commands that change things, with their PAM files and stored prints
@@ -133,6 +145,19 @@ start=$SECONDS
 result=$(LIST=hang fingers)
 check "status gives up on an fprintd that hangs" [ "$result" = '[]' ]
 check "within a few seconds" [ $((SECONDS - start)) -lt 10 ]
+
+# --- verify ---------------------------------------------------------------
+security=$root/bin/karchy-settings-security
+check "verify says match, after a touch it asked to repeat" [ "$("$security" verify left-thumb)" = match ]
+check "verifies that finger as the user, without sudo" grep -qx "fprintd-verify -f left-thumb $user" "$LOG"
+check "verify says no-match" [ "$(VERIFY=no-match "$security" verify left-thumb)" = no-match ]
+check "verify says unavailable when fprintd refuses" [ "$(VERIFY=fail "$security" verify left-thumb)" = unavailable ]
+result=$(VERIFY=hang PATH="$tmp/fast:$PATH" "$security" verify left-thumb)
+check "verify says timeout when nothing touches the sensor" [ "$result" = timeout ]
+"$security" verify right-pinky >/dev/null 2>&1
+check "verify refuses a finger fprintd doesn't have" [ $? = 1 ]
+"$security" verify >/dev/null 2>&1
+check "verify refuses no finger" [ $? = 1 ]
 
 # --- setup ----------------------------------------------------------------
 setup="$tmp/karchy-setup-security-fingerprint"
