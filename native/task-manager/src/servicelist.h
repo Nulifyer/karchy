@@ -6,6 +6,7 @@
 #include <QDBusConnection>
 #include <QDBusMessage>
 #include <QDBusObjectPath>
+#include <QSet>
 #include <QTimer>
 #include <QtQml/qqmlregistration.h>
 #include <optional>
@@ -95,6 +96,9 @@ private:
   void disconnectBus();
   void load();
   void fetch(const QString &unit);
+  void pump();
+  void checkNew();
+  void drained();
   void applyProperties(Info &info, const QVariantMap &props);
   void scheduleRebuild();
   void rebuild();
@@ -110,7 +114,15 @@ private:
   bool m_loading = false;
   int m_failedCount = 0;
   int m_generation = 0;
-  int m_waiting = 0;
+  bool m_firstLoad = false;
+  // Details are read a few units at a time, each unit once however many
+  // signals ask for it, so a burst of changes can't pile replies up on
+  // the bus.
+  QStringList m_queue;
+  QSet<QString> m_queued, m_inFlight, m_again;
+  // Units systemd announced, looked up together a moment later.
+  QSet<QString> m_announced;
+  QTimer m_check;
   std::optional<QDBusConnection> m_bus;
   bool m_connected = false;
   QHash<QString, Info> m_units;

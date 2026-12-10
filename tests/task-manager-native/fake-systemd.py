@@ -12,7 +12,13 @@ and static-never (static; only the first has run), timer-run (started by a
 timer), masked, notfound, a template, and offline (an enabled unit file that
 isn't loaded). static-ran starts 1.5 s after Subscribe as if from a
 terminal: only PropertiesChanged tells of it.
+
+passing.service is loaded only while something reads it, as systemd loads
+a unit by its path and lets it go at once: it is announced 0.5 s after
+Subscribe, and reading it after that loads and announces it again. How
+often it was loaded goes to <folder>/loads, which must stay low.
 """
+import fnmatch
 import os
 import sys
 import time
@@ -89,7 +95,11 @@ UNITS = {
     "timer-run.service": unit("Started by a timer", triggered=["timer-run.timer"]),
     "masked.service": unit("Masked", load="masked", file="masked"),
     "notfound.service": unit("", load="not-found", file=""),
+    "passing.service": unit("Loaded for a moment", file=""),
 }
+TRANSIENT = "passing.service"
+loaded = {n for n in UNITS if n != TRANSIENT}
+loads = [0]
 os.makedirs(folder, exist_ok=True)
 offline_path = os.path.join(folder, "offline.service")
 with open(offline_path, "w") as f:
@@ -158,6 +168,8 @@ def manager_call(conn, sender, path, iface, method, params, invocation):
     if method == "ListUnitsByPatterns":
         out = []
         for name, u in UNITS.items():
+            if name not in loaded or (args[1] and not any(fnmatch.fnmatchcase(name, p) for p in args[1])):
+                continue
             out.append((name, u["Description"], u["LoadState"], u["ActiveState"], u["SubState"], "", path_of(name),
                         0, "", "/"))
         invocation.return_value(GLib.Variant("(a(ssssssouso))", (out,)))
@@ -166,6 +178,8 @@ def manager_call(conn, sender, path, iface, method, params, invocation):
         invocation.return_value(GLib.Variant("(a(ss))", (out,)))
     elif method == "Subscribe":
         invocation.return_value(None)
+
+        GLib.timeout_add(500, lambda: load(TRANSIENT) and False)
 
         # Someone starts static-ran.service from a terminal: no job of
         # Services', only the unit's PropertiesChanged.
@@ -219,10 +233,27 @@ def manager_call(conn, sender, path, iface, method, params, invocation):
         invocation.return_dbus_error("org.freedesktop.DBus.Error.UnknownMethod", method)
 
 
+def load(name):
+    if name in loaded:
+        return
+    loaded.add(name)
+    loads[0] += 1
+    with open(os.path.join(folder, "loads"), "w") as f:
+        f.write(str(loads[0]))
+    emit("UnitNew", "(so)", (name, path_of(name)))
+
+    def let_go():
+        loaded.discard(name)
+        emit("UnitRemoved", "(so)", (name, path_of(name)))
+        return False
+    GLib.idle_add(let_go, priority=GLib.PRIORITY_HIGH)
+
+
 def unit_get(conn, sender, path, iface, prop):
     name = PATHS.get(path)
     if name is None:
         return None
+    load(name)
     return variant(prop, UNITS[name][prop])
 
 

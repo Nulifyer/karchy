@@ -26,5 +26,13 @@ out=$(timeout 60 dbus-run-session -- bash -c '
 out+=$'\n'
 out+=$(DBUS_SESSION_BUS_ADDRESS=unix:path=/nonexistent timeout 30 qml6 "$repo/tests/task-manager-native/services.qml" -- absent 2>&1 |
   grep -E "PASS|FAIL" | sed "s/^qml: //" || true)
+# A unit systemd loads for a moment is read at most once, never loaded
+# over and over by reading it.
+loads=$(cat "$t/loads" 2>/dev/null || echo 0)
+if (( loads >= 1 && loads <= 2 )); then
+  out+=$'\nPASS services: a unit loaded for a moment isn\'t loaded again and again'
+else
+  out+=$'\nFAIL services: a unit loaded for a moment was loaded '"$loads"' times'
+fi
 echo "$out"
 [[ $out != *"FAIL"* && $(grep -c "ALL PASS" <<<"$out") -eq 2 ]]

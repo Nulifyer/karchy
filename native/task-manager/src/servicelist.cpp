@@ -16,13 +16,16 @@ static const QString kUnit = QStringLiteral("org.freedesktop.systemd1.Unit");
 static const QString kServiceIface = QStringLiteral("org.freedesktop.systemd1.Service");
 static const QString kProperties = QStringLiteral("org.freedesktop.DBus.Properties");
 
-ServiceList::ServiceList(QObject *parent) : KeyedRows<ServiceRow>(parent), m_rebuild(this) {
+ServiceList::ServiceList(QObject *parent) : KeyedRows<ServiceRow>(parent), m_check(this), m_rebuild(this) {
   m_guard = std::make_shared<kt::Guard>(this);
   // Many signals arrive together (a restart sends several); one rebuild
   // after them.
   m_rebuild.setSingleShot(true);
   m_rebuild.setInterval(0);
   connect(&m_rebuild, &QTimer::timeout, this, &ServiceList::rebuild);
+  m_check.setSingleShot(true);
+  m_check.setInterval(300);
+  connect(&m_check, &QTimer::timeout, this, &ServiceList::checkNew);
 }
 
 ServiceList::~ServiceList() {
@@ -113,6 +116,11 @@ QDBusMessage ServiceList::managerCall(const QString &method) const {
 
 void ServiceList::connectBus() {
   const int generation = ++m_generation;
+  m_queue.clear();
+  m_queued.clear();
+  m_inFlight.clear();
+  m_again.clear();
+  m_announced.clear();
   setLoading(true);
   const auto withBus = [this, generation](QDBusConnection bus) {
     if (generation != m_generation || !m_active) return;
@@ -140,6 +148,12 @@ void ServiceList::connectBus() {
 
 void ServiceList::disconnectBus() {
   m_generation++;
+  m_queue.clear();
+  m_queued.clear();
+  m_inFlight.clear();
+  m_again.clear();
+  m_announced.clear();
+  m_check.stop();
   if (!m_bus || !m_connected) return;
   m_connected = false;
   QDBusConnection bus = *m_bus;
@@ -200,10 +214,10 @@ void ServiceList::load() {
     m_byPath.clear();
     for (auto it = m_units.cbegin(); it != m_units.cend(); ++it)
       if (!it->path.isEmpty()) m_byPath.insert(it->path, it.key());
-    m_waiting = 0;
+    m_firstLoad = true;
     for (auto it = m_units.cbegin(); it != m_units.cend(); ++it)
       if (it->loaded) fetch(it.key());
-    if (m_waiting == 0) setLoading(false);
+    drained();
     // Descriptions of the files not loaded, read off this thread.
     if (!toRead.isEmpty()) {
       auto guard = m_guard;
@@ -284,30 +298,93 @@ void ServiceList::load() {
 
 void ServiceList::fetch(const QString &unit) {
   if (!m_bus || !m_units.contains(unit)) return;
-  const QString path = m_units.value(unit).path;
-  if (path.isEmpty()) return;
-  const int generation = m_generation;
-  for (const QString &iface : {kUnit, kServiceIface}) {
-    QDBusMessage get = QDBusMessage::createMethodCall(kService, path, kProperties, QStringLiteral("GetAll"));
-    get << iface;
-    m_waiting++;
-    auto *watch = new QDBusPendingCallWatcher(m_bus->asyncCall(get, 15000), this);
-    connect(watch, &QDBusPendingCallWatcher::finished, this, [this, unit, generation, iface](QDBusPendingCallWatcher *w) {
-      w->deleteLater();
-      if (generation != m_generation) return;
-      QDBusPendingReply<QVariantMap> reply = *w;
-      auto it = m_units.find(unit);
-      if (it != m_units.end() && !reply.isError()) {
-        applyProperties(*it, reply.value());
-        if (iface == kUnit) it->detailed = true;
-      }
-      if (--m_waiting <= 0) {
-        m_waiting = 0;
-        setLoading(false);
-      }
-      scheduleRebuild();
-    });
+  if (m_inFlight.contains(unit)) m_again.insert(unit);
+  else if (!m_queued.contains(unit)) {
+    m_queued.insert(unit);
+    m_queue << unit;
   }
+  pump();
+}
+
+void ServiceList::pump() {
+  static constexpr int kAtOnce = 6;
+  const int generation = m_generation;
+  while (m_inFlight.size() < kAtOnce && !m_queue.isEmpty()) {
+    const QString unit = m_queue.takeFirst();
+    m_queued.remove(unit);
+    // Reading a unit systemd has let go of loads it again: only ones still
+    // loaded are read.
+    const auto found = m_units.constFind(unit);
+    if (found == m_units.cend() || !found->loaded || found->path.isEmpty()) continue;
+    m_inFlight.insert(unit);
+    auto left = std::make_shared<int>(2);
+    for (const QString &iface : {kUnit, kServiceIface}) {
+      QDBusMessage get = QDBusMessage::createMethodCall(kService, found->path, kProperties, QStringLiteral("GetAll"));
+      get << iface;
+      auto *watch = new QDBusPendingCallWatcher(m_bus->asyncCall(get, 15000), this);
+      connect(watch, &QDBusPendingCallWatcher::finished, this, [this, unit, generation, iface, left](QDBusPendingCallWatcher *w) {
+        w->deleteLater();
+        if (generation != m_generation) return;
+        QDBusPendingReply<QVariantMap> reply = *w;
+        auto it = m_units.find(unit);
+        if (it != m_units.end() && !reply.isError()) {
+          applyProperties(*it, reply.value());
+          if (iface == kUnit) it->detailed = true;
+        }
+        scheduleRebuild();
+        if (--*left > 0) return;
+        m_inFlight.remove(unit);
+        if (m_again.remove(unit)) fetch(unit);
+        else pump();
+        drained();
+      });
+    }
+  }
+}
+
+void ServiceList::drained() {
+  if (m_firstLoad && m_queue.isEmpty() && m_inFlight.isEmpty()) {
+    m_firstLoad = false;
+    setLoading(false);
+  }
+}
+
+// Units systemd announced: the ones still loaded a moment later are read.
+// Many are loaded only for an instant (a "systemctl status", a unit another
+// one names) and let go again; reading those would load them once more.
+void ServiceList::checkNew() {
+  if (!m_bus || m_announced.isEmpty()) return;
+  const QStringList names(m_announced.cbegin(), m_announced.cend());
+  m_announced.clear();
+  const int generation = m_generation;
+  QDBusMessage list = managerCall(QStringLiteral("ListUnitsByPatterns"));
+  list << QStringList() << names;
+  auto *watch = new QDBusPendingCallWatcher(m_bus->asyncCall(list, 15000), this);
+  connect(watch, &QDBusPendingCallWatcher::finished, this, [this, generation](QDBusPendingCallWatcher *w) {
+    w->deleteLater();
+    const QDBusMessage reply = w->reply();
+    if (generation != m_generation || reply.type() == QDBusMessage::ErrorMessage) return;
+    const QDBusArgument arg = reply.arguments().value(0).value<QDBusArgument>();
+    arg.beginArray();
+    while (!arg.atEnd()) {
+      QString name, description, load, active, sub, following, jobType;
+      QDBusObjectPath path, jobPath;
+      uint jobId = 0;
+      arg.beginStructure();
+      arg >> name >> description >> load >> active >> sub >> following >> path >> jobId >> jobType >> jobPath;
+      arg.endStructure();
+      auto it = m_units.find(name);
+      if (it == m_units.end() || !it->loaded) continue;
+      it->description = description;
+      it->loadState = load;
+      it->activeState = active;
+      it->subState = sub;
+      it->job = jobId != 0;
+      fetch(name);
+    }
+    arg.endArray();
+    scheduleRebuild();
+  });
 }
 
 void ServiceList::applyProperties(Info &info, const QVariantMap &props) {
@@ -366,7 +443,8 @@ void ServiceList::onUnitNew(const QString &unit, const QDBusObjectPath &path) {
   info.loaded = true;
   info.path = path.path();
   m_byPath.insert(info.path, unit);
-  fetch(unit);
+  m_announced.insert(unit);
+  if (!m_check.isActive()) m_check.start();
 }
 
 void ServiceList::onUnitRemoved(const QString &unit, const QDBusObjectPath &path) {
