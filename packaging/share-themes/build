@@ -1,0 +1,170 @@
+#!/bin/bash
+# karchy's themes for other computers: every theme rendered for the apps that
+# run outside karchy too, by karchy's own renderer (karchy-theme-set-templates),
+# so a shared theme is the file a karchy machine writes. packaging/ci/publish
+# uploads what this makes to the channel's release, where karchy-themes.sh
+# (Linux) and karchy-themes.ps1 (Windows) fetch it.
+#
+# Usage: packaging/share-themes/build --out <dir>
+# Makes in <dir>:
+#   karchy-themes.tar.gz, karchy-themes.zip   the same files, for each system:
+#     karchy-themes/themes.tsv                id, name, light or dark
+#     karchy-themes/<id>/<app file>           alacritty.toml, kitty.conf, ...
+#     karchy-themes/<id>/colors.tsv           the theme's colours (name, #rrggbb),
+#                                             which the installers draw it with
+#     karchy-themes/karchy-themes.vsix        every theme for VS Code
+#     karchy-themes/version                   the commit they come from
+#   karchy-themes.sh, karchy-themes.ps1       the installers
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/../.." && pwd)
+here=$root/packaging/share-themes
+out=""
+while (($# > 0)); do
+  case "$1" in
+    --out) out=$2; shift 2 ;;
+    *) echo "Usage: packaging/share-themes/build --out <dir>" >&2; exit 2 ;;
+  esac
+done
+[[ -n $out ]] || { echo "Usage: packaging/share-themes/build --out <dir>" >&2; exit 2; }
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+stage=$work/karchy-themes
+mkdir -p "$stage" "$work/bin"
+
+# The files each app takes, as the renderer names them.
+files=(alacritty.toml kitty.conf ghostty.conf foot.ini helix.toml neovim-colors.lua
+  micro.micro btop.theme vesktop.css obsidian.css vscode-theme.json)
+
+# The renderer in a home of its own, without the glass tint, which follows a
+# karchy desktop setting.
+printf '#!/bin/bash\nexit 0\n' >"$work/bin/karchy-theme-set-glass"
+chmod +x "$work/bin/karchy-theme-set-glass"
+home=$work/home
+next=$home/.local/state/karchy/current/next-theme
+
+# "tokyo-night" -> "Tokyo Night", as the theme picker names it.
+theme_name() {
+  local word name=""
+  for word in ${1//-/ }; do
+    name+="${name:+ }${word^}"
+  done
+  printf '%s' "$name"
+}
+
+: >"$stage/themes.tsv"
+# By name, the same on every computer: a glob's order follows the locale.
+while IFS= read -r id; do
+  dir=$root/themes/$id
+  [[ -f $dir/colors.toml ]] || continue
+
+  rm -rf "$next"
+  mkdir -p "$next"
+  find "$dir" -maxdepth 1 -type f ! -name preview.png -exec cp {} "$next/" \;
+  HOME=$home KARCHY_PATH=$root PATH="$work/bin:$root/bin:$PATH" "$root/bin/karchy-theme-set-templates"
+
+  mkdir -p "$stage/$id"
+  for file in "${files[@]}"; do
+    [[ -f $next/$file ]] || { echo "build: $id has no $file" >&2; exit 1; }
+    if grep -q '{{' "$next/$file"; then
+      echo "build: $id's $file has a colour left unfilled" >&2
+      exit 1
+    fi
+    cp "$next/$file" "$stage/$id/$file"
+  done
+
+  name=$(theme_name "$id")
+  mode=$(KARCHY_PATH=$root "$root/bin/karchy-theme-color" --file "$dir/colors.toml" mode)
+  printf '%s\t%s\t%s\n' "$id" "$name" "$mode" >>"$stage/themes.tsv"
+
+  # The theme's colours as the renderer resolves them, for the installers to
+  # show the theme in the terminal before it is chosen.
+  KARCHY_PATH=$root "$root/bin/karchy-theme-color" --file "$dir/colors.toml" --all |
+    awk -F'\t' '$2 ~ /^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/' >"$stage/$id/colors.tsv"
+  for key in background foreground accent lighter_background color{0..15}; do
+    grep -q "^$key"$'\t' "$stage/$id/colors.tsv" || { echo "build: $id has no colour $key" >&2; exit 1; }
+  done
+
+  # The notes at the top of these say where a karchy machine keeps them;
+  # elsewhere they only mislead.
+  for file in micro.micro neovim-colors.lua; do
+    awk 'started || !/^(#|--)/ { started = 1; print }' "$stage/$id/$file" >"$work/file"
+    cat "$work/file" >"$stage/$id/$file"
+  done
+  sed -i "s|^ \* @description .*| * @description Discord in karchy's $name colours.|" "$stage/$id/vesktop.css"
+  # kitty's and foot's settings for karchy's glassy windows aren't colours,
+  # and an older foot refuses blur.
+  sed -i -e '/^# Lets a reload change the background opacity/,/^dynamic_background_opacity/d' \
+    -e '/^dynamic_background_opacity/d' "$stage/$id/kitty.conf"
+  sed -i -e '/^# Blur only applies/,/^blur=/d' -e '/^blur=/d' "$stage/$id/foot.ini"
+done < <(find "$root/themes" -mindepth 1 -maxdepth 1 -type d -printf "%f\n" | LC_ALL=C sort)
+
+[[ -s $stage/themes.tsv ]] || { echo "build: no themes found in $root/themes" >&2; exit 1; }
+
+commit=$(git -C "$root" rev-parse HEAD 2>/dev/null || echo unknown)
+printf '%s\n' "$commit" >"$stage/version"
+
+# VS Code: one extension with every theme, installed with
+# `code --install-extension`. Its version grows with each build, so
+# installing a newer one replaces the older.
+vsix=$work/vsix
+mkdir -p "$vsix/extension/themes"
+seconds=$(git -C "$root" log -1 --format=%ct 2>/dev/null || date +%s)
+version="1.$(date -u -d "@$seconds" +%Y%m%d).$((10#$(date -u -d "@$seconds" +%H%M%S)))"
+contributes=$(
+  while IFS=$'\t' read -r id name mode; do
+    ui=vs-dark
+    [[ $mode == light ]] && ui=vs
+    jq --arg name "Karchy $name" '.name = $name' "$stage/$id/vscode-theme.json" >"$vsix/extension/themes/$id.json"
+    jq -n --arg id "karchy-$id" --arg label "Karchy $name" --arg ui "$ui" --arg path "./themes/$id.json" \
+      '{id: $id, label: $label, uiTheme: $ui, path: $path}'
+  done <"$stage/themes.tsv" | jq -s .
+)
+jq -n --arg version "$version" --argjson themes "$contributes" '{
+  name: "karchy-themes",
+  displayName: "karchy themes",
+  description: "The colour themes of karchy.",
+  publisher: "nulifyer",
+  version: $version,
+  engines: { vscode: "^1.70.0" },
+  categories: ["Themes"],
+  contributes: { themes: $themes }
+}' >"$vsix/extension/package.json"
+cat >"$vsix/extension.vsixmanifest" <<EOF
+<?xml version="1.0" encoding="utf-8"?>
+<PackageManifest Version="2.0.0" xmlns="http://schemas.microsoft.com/developer/vsx-schema/2011" xmlns:d="http://schemas.microsoft.com/developer/vsx-schema-design/2011">
+  <Metadata>
+    <Identity Language="en-US" Id="karchy-themes" Version="$version" Publisher="nulifyer" />
+    <DisplayName>karchy themes</DisplayName>
+    <Description xml:space="preserve">The colour themes of karchy.</Description>
+    <Categories>Themes</Categories>
+    <Properties>
+      <Property Id="Microsoft.VisualStudio.Code.Engine" Value="^1.70.0" />
+    </Properties>
+  </Metadata>
+  <Installation>
+    <InstallationTarget Id="Microsoft.VisualStudio.Code" />
+  </Installation>
+  <Dependencies />
+  <Assets>
+    <Asset Type="Microsoft.VisualStudio.Code.Manifest" Path="extension/package.json" Addressable="true" />
+  </Assets>
+</PackageManifest>
+EOF
+cat >"$vsix/[Content_Types].xml" <<'EOF'
+<?xml version="1.0" encoding="utf-8"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension=".json" ContentType="application/json" /><Default Extension=".vsixmanifest" ContentType="text/xml" /></Types>
+EOF
+(cd "$vsix" && bsdtar --format zip -cf "$stage/karchy-themes.vsix" '[Content_Types].xml' extension.vsixmanifest extension)
+
+# Only the vsix is needed from the VS Code files now.
+rm -f "$stage"/*/vscode-theme.json
+
+(cd "$work" && bsdtar -czf "$out/karchy-themes.tar.gz" --uid 0 --gid 0 --uname root --gname root karchy-themes)
+(cd "$work" && bsdtar --format zip -cf "$out/karchy-themes.zip" karchy-themes)
+install -m755 "$here/karchy-themes.sh" "$out/karchy-themes.sh"
+install -m644 "$here/karchy-themes.ps1" "$out/karchy-themes.ps1"
+echo "build: $(wc -l <"$stage/themes.tsv") themes in $out"

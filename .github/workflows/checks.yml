@@ -277,6 +277,17 @@ jobs:
       - name: Settings installs a theme without asking anything, and says why it won't
         run: tests/theme-install.sh
 
+  # karchy's themes for other computers (packaging/share-themes). The runner
+  # has PowerShell, so the Windows script runs here too.
+  share-themes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: bsdtar, which makes the zip files
+        run: sudo apt-get install -y --no-install-recommends libarchive-tools
+      - name: Every theme builds for every app, and the Linux and Windows scripts put it in, update it and take it out
+        run: tests/share-themes.sh
+
   ssh-keys:
     runs-on: ubuntu-latest
     steps:
