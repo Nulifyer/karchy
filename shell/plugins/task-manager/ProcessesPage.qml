@@ -21,6 +21,9 @@ FocusScope {
   readonly property var selected: { Sampler.tick; window.endings; return window.row(window.selectedKey) }
   readonly property string action: window.actionFor(selected)
   readonly property string ending: selected ? window.endingState(selected.key) : ""
+  // Once an app hasn't closed, the button forces it; each phase keeps its
+  // label while it runs (Closing: End task, Stopping: Force stop).
+  readonly property bool forceNext: ending === "notClosing" || ending === "stopping" || ending === "cantStop"
   // The verdict line: "memory", "disk" or "" (Model.verdictResource).
   property string verdict: ""
   readonly property var verdictTop: { Sampler.tick; return verdict !== "" ? Sampler.units.top(Model.verdictColumn(verdict)) : ({}) }
@@ -132,8 +135,7 @@ FocusScope {
         focusable: true
         variant: page.ending === "notClosing" ? "destructive" : "primary"
         iconText: Icons.glyph("task.end")
-        text: page.ending === "notClosing" || page.ending === "stopping" || page.ending === "cantStop"
-          ? Commons.I18n.t("taskManager.forceStop") : Commons.I18n.t("taskManager.endTask")
+        text: page.forceNext ? Commons.I18n.t("taskManager.forceStop") : Commons.I18n.t("taskManager.endTask")
         enabled: page.action === "end" && page.ending !== "cantStop"
         busy: page.ending === "closing" || page.ending === "stopping"
         onClicked: page.window.endSelected()

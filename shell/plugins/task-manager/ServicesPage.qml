@@ -31,6 +31,15 @@ FocusScope {
   property string errorDetails: ""
   // Actions under way: unit -> "start" | "stop" | "restart" | "automatic".
   property var pending: ({})
+  // Start or Stop: the one under way keeps its label until it ends, though
+  // systemd may tell of the new state first.
+  function verbFor(s) {
+    if (!s) return "start"
+    var p = page.pending[s.unit]
+    if (p === "start" || p === "stop") return p
+    return s.status === "running" ? "stop" : "start"
+  }
+  readonly property string serviceVerb: verbFor(service)
 
   function takeFocus() {
     if (page.details) backButton.forceActiveFocus(Qt.TabFocusReason)
@@ -121,10 +130,10 @@ FocusScope {
         visible: !page.narrow && page.service !== null
         focusable: true
         bordered: true
-        iconText: Icons.glyph(page.service && page.service.status === "running" ? "media.stop" : "media.play")
-        text: page.service && page.service.status === "running" ? Commons.I18n.t("taskManager.svcStop") : Commons.I18n.t("taskManager.svcStart")
+        iconText: Icons.glyph(page.serviceVerb === "stop" ? "media.stop" : "media.play")
+        text: page.serviceVerb === "stop" ? Commons.I18n.t("taskManager.svcStop") : Commons.I18n.t("taskManager.svcStart")
         busy: page.service !== null && (page.pending[page.service.unit] === "start" || page.pending[page.service.unit] === "stop")
-        onClicked: page.act(page.service.status === "running" ? "stop" : "start", page.service.unit)
+        onClicked: page.act(page.serviceVerb, page.service.unit)
       }
       Button {
         visible: !page.narrow && page.service !== null
@@ -383,6 +392,7 @@ FocusScope {
     WheelScroll {}
 
     readonly property var s: page.service && page.service.unit === page.selectedUnit ? page.service : null
+    readonly property string verb: page.verbFor(s)
 
     ColumnLayout {
       id: detailsColumn
@@ -418,10 +428,10 @@ FocusScope {
           visible: detailsView.s !== null
           focusable: true
           variant: "primary"
-          iconText: Icons.glyph(detailsView.s && detailsView.s.status === "running" ? "media.stop" : "media.play")
-          text: detailsView.s && detailsView.s.status === "running" ? Commons.I18n.t("taskManager.svcStop") : Commons.I18n.t("taskManager.svcStart")
+          iconText: Icons.glyph(detailsView.verb === "stop" ? "media.stop" : "media.play")
+          text: detailsView.verb === "stop" ? Commons.I18n.t("taskManager.svcStop") : Commons.I18n.t("taskManager.svcStart")
           busy: detailsView.s !== null && (page.pending[detailsView.s.unit] === "start" || page.pending[detailsView.s.unit] === "stop")
-          onClicked: page.act(detailsView.s.status === "running" ? "stop" : "start", detailsView.s.unit)
+          onClicked: page.act(detailsView.verb, detailsView.s.unit)
         }
       }
 
