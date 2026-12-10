@@ -3,15 +3,18 @@
 #include <QColor>
 #include <QPointer>
 #include <QQuickItem>
+#include <QTimer>
 #include <QtQml/qqmlregistration.h>
 
 #include "sampler.h"
 
 // A history graph drawn on the scene graph: a line and the area under it,
 // for one series of the sampler (two for read and write, down and up).
-// Between readings it slides left at the display's frame rate; with slide
-// false it steps once a reading. It asks for frames only while it is
-// visible and a reading has come since it last stood still.
+// Between readings it slides left a whole device pixel at a time, asking
+// for a frame only when the next pixel is due (a wide graph about a dozen
+// a second, a small one a few); with slide false it steps once a reading.
+// It asks for frames only while it is visible and a reading has come since
+// it last stood still.
 class Graph : public QQuickItem {
   Q_OBJECT
   QML_ELEMENT
@@ -83,4 +86,5 @@ private:
   int m_gridLines = 0;
   bool m_slide = true;
   QMetaObject::Connection m_tick;
+  QTimer m_frame;
 };

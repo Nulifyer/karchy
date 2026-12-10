@@ -3,6 +3,7 @@
 #include "sampler.h"
 
 #include <QSGFlatColorMaterial>
+#include <QQuickWindow>
 #include <QSGGeometryNode>
 #include <cmath>
 
@@ -10,6 +11,11 @@ Graph::Graph(QQuickItem *parent) : QQuickItem(parent) {
   setFlag(ItemHasContents, true);
   // The newest point enters from beyond the right edge while it slides.
   setClip(true);
+  m_frame.setSingleShot(true);
+  m_frame.setTimerType(Qt::PreciseTimer);
+  connect(&m_frame, &QTimer::timeout, this, [this] {
+    if (isVisible()) update();
+  });
 }
 
 void Graph::componentComplete() {
@@ -206,6 +212,21 @@ QSGNode *Graph::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
   paintColor(grid, m_gridColor, 1);
 
   const qreal step = w / (Sampler::kHistory - 1);
+  // How far the newest point still is beyond the edge, in whole device
+  // pixels: a move smaller than a pixel shows nothing, so the next frame
+  // is asked for when the next pixel is due.
+  qreal ahead = (1 - frac) * step;
+  if (moving) {
+    const qreal dpr = window() ? window()->effectiveDevicePixelRatio() : 1;
+    const qreal stepPx = step * dpr;
+    const qreal leftPx = (1 - frac) * stepPx;
+    const qreal shownPx = std::ceil(leftPx);
+    ahead = shownPx / dpr;
+    if (stepPx > 0 && shownPx > 0) {
+      const int ms = std::max(33, int(std::ceil((leftPx - (shownPx - 1)) / stepPx * sampler->interval())));
+      QMetaObject::invokeMethod(this, [this, ms] { m_frame.start(ms); }, Qt::QueuedConnection);
+    }
+  }
   const qreal top = m_top > 0 ? m_top : 1;
   const auto points = [&](const Sampler::Series *s) {
     QVector<QPointF> pts;
@@ -213,7 +234,7 @@ QSGNode *Graph::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
     pts.reserve(s->count);
     for (int i = 0; i < s->count; i++) {
       const int fromNewest = s->count - 1 - i;
-      const qreal x = w + (1 - frac) * step - fromNewest * step;
+      const qreal x = w + ahead - fromNewest * step;
       const qreal v = std::clamp(s->at(i) / top, 0.0, 1.0);
       pts << QPointF(x, h - v * (h - m_lineWidth / 2) - m_lineWidth / 4);
     }
@@ -227,6 +248,5 @@ QSGNode *Graph::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
   paintColor(child(root, 3), m_color2, m_fillOpacity);
   paintColor(child(root, 4), m_color2, 1);
 
-  if (moving && isVisible()) update();
   return root;
 }

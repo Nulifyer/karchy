@@ -194,6 +194,7 @@ FocusScope {
                 color: Commons.Color.focus
                 fillOpacity: 0.18
                 lineWidth: 1
+                slide: false
               }
               Text {
                 anchors.centerIn: parent
@@ -400,6 +401,7 @@ FocusScope {
                 color: Commons.Color.focus
                 fillOpacity: 0.18
                 lineWidth: 1
+                slide: false
               }
             }
           }
@@ -432,6 +434,7 @@ FocusScope {
                 color: Commons.Color.focus
                 fillOpacity: 0.18
                 lineWidth: 1
+                slide: false
               }
             }
           }
