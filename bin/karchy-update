@@ -614,7 +614,9 @@ if [[ -n $repo_updates ]]; then
   if ((bytes > 0)); then size=$(karchy-format-size "$bytes" 2>/dev/null || true); fi
 fi
 
-mapfile -t karchy_names < <(pacman -Slq karchy 2>/dev/null)
+# From the check's copy of the lists: a package new in this release isn't in
+# the computer's own lists until the update syncs them.
+mapfile -t karchy_names < <(pacman -Slq --dbpath "$db" karchy 2>/dev/null)
 is_karchy() { printf '%s\n' "${karchy_names[@]:-}" | grep -qxF "$1"; }
 
 # Apps are packages that own a launcher entry you'd see (a .desktop file not
