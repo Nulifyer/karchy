@@ -4,6 +4,16 @@
 Usage:
   tools/catalog-check            Check the list; exit 1 on any error
   tools/catalog-check --strict   Treat AUR health warnings as errors too
+  tools/catalog-check --changed  As a push checks it (checks.yml): everything
+                                 that reads only this tree, and against the
+                                 repositories only the entries the push
+                                 changes (tools/push-range): the
+                                 repositories move under every entry, and
+                                 a push that didn't touch one shouldn't fail
+                                 for that. Every entry when the push changes
+                                 karchy's packages (what an entry may
+                                 install) or this check. The daily upkeep
+                                 runs it without --changed
 
 Errors:
   - malformed entries: missing fields, duplicate ids, unknown categories,
@@ -62,9 +72,10 @@ the bar for being listed at all: 100+ votes, a maintainer, not flagged out
 of date.
 
 It downloads the repositories' package lists and asks the AUR's API, so it
-needs the network. Runs in CI (.github/workflows/checks.yml).
+needs the network. Runs in CI: .github/workflows/checks.yml with --changed,
+and every day in full (packaging/ci/upkeep).
 """
-import io, json, os, re, sys, tarfile, urllib.parse, urllib.request
+import io, json, os, re, subprocess, sys, tarfile, urllib.parse, urllib.request
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CATALOG = os.path.join(ROOT, 'default/karchy/quick-install.json')
@@ -165,6 +176,30 @@ def karchy_base():
     return base
 
 
+# What, changed by the push, makes every entry's check count again.
+WHOLE_LIST_PATHS = ['packaging/pkgbuilds', 'tools/catalog-check', 'system/packages/app-access']
+
+
+def changed_entries(apps):
+    """The ids of the entries the push changes (new or different), or None
+    for all of them."""
+    def push_range(*args):
+        return subprocess.run([os.path.join(ROOT, 'tools/push-range'), *args], cwd=ROOT,
+                              capture_output=True, text=True)
+    if push_range('--touches', *WHOLE_LIST_PATHS).returncode == 0:
+        return None
+    base = push_range('--base').stdout.strip()
+    old = subprocess.run(['git', 'show', f'{base}:default/karchy/quick-install.json'], cwd=ROOT,
+                         capture_output=True, text=True)
+    if not base or old.returncode != 0:
+        return None
+    try:
+        before = {a.get('id'): a for a in json.loads(old.stdout).get('apps', [])}
+    except ValueError:
+        return None
+    return {a.get('id') for a in apps if before.get(a.get('id')) != a}
+
+
 def main():
     strict = '--strict' in sys.argv[1:]
     errors, warnings = [], []
@@ -247,6 +282,26 @@ def main():
     for before, after in zip(data['apps'], data['apps'][1:]):
         if key(after) < key(before):
             errors.append(f'{after.get("id")}: out of order after {before.get("id")} (by category, then by name)')
+
+    # The apps karchy ships (D-71): karchy-desktop's optdepends, installed
+    # by the installer from the catalog's default entries. Both lists match.
+    text = '\n'.join(l.split('#', 1)[0] for l in open(os.path.join(ROOT, 'packaging/pkgbuilds/karchy-desktop/PKGBUILD')).read().splitlines())
+    m = re.search(r'\boptdepends=\((.*?)\n\)', text, re.S)
+    shipped = {re.split(r'[:<>=]', x)[0] for x in re.findall(r"'([^']+)'", m.group(1))} if m else set()
+    defaults = {target(a) for a in data['apps'] if a.get('default') and not a.get('required')}
+    for p in sorted(shipped - defaults):
+        errors.append(f'karchy-desktop optdepends {p}, but no default entry in the list installs it')
+    for p in sorted(defaults - shipped):
+        errors.append(f'{p} is what a default entry installs, but not in karchy-desktop\'s optdepends')
+    for a in data['apps']:
+        if a.get('required') and not a.get('default'):
+            errors.append(f'{a["id"]}: required apps must also be default')
+
+    # Against the repositories: every entry, or with --changed the push's.
+    scope = changed_entries(data['apps']) if '--changed' in sys.argv[1:] else None
+    if scope is not None and not scope:
+        return report(data, errors, warnings, strict, 'the push changes no entry; upkeep checks them against the repositories daily')
+    offline_errors, offline_warnings = len(errors), len(warnings)
 
     meta = {}
     repos = {name: repo_db(url, meta) for name, url in REPOS.items()}
@@ -371,27 +426,26 @@ def main():
         if main != want:
             errors.append(f'{a["id"]}: use {want} instead of {main} (Arch\'s own package first, then the -bin build)')
 
-    # The apps karchy ships (D-71): karchy-desktop's optdepends, installed
-    # by the installer from the catalog's default entries. Both lists match.
-    text = '\n'.join(l.split('#', 1)[0] for l in open(os.path.join(ROOT, 'packaging/pkgbuilds/karchy-desktop/PKGBUILD')).read().splitlines())
-    m = re.search(r'\boptdepends=\((.*?)\n\)', text, re.S)
-    shipped = {re.split(r'[:<>=]', x)[0] for x in re.findall(r"'([^']+)'", m.group(1))} if m else set()
-    defaults = {target(a) for a in data['apps'] if a.get('default') and not a.get('required')}
-    for p in sorted(shipped - defaults):
-        errors.append(f'karchy-desktop optdepends {p}, but no default entry in the list installs it')
-    for p in sorted(defaults - shipped):
-        errors.append(f'{p} is what a default entry installs, but not in karchy-desktop\'s optdepends')
-    for a in data['apps']:
-        if a.get('required') and not a.get('default'):
-            errors.append(f'{a["id"]}: required apps must also be default')
+    note = ''
+    if scope is not None:
+        # The entries the push didn't change answer to upkeep.
+        others = {a.get('id') for a in data['apps']} - scope
+        def theirs(message):
+            return message.split(':', 1)[0] in others
+        errors = errors[:offline_errors] + [e for e in errors[offline_errors:] if not theirs(e)]
+        warnings = warnings[:offline_warnings] + [w for w in warnings[offline_warnings:] if not theirs(w)]
+        note = f'{len(scope)} changed by the push checked against the repositories: {", ".join(sorted(scope))}'
+    return report(data, errors, warnings, strict, note)
 
+
+def report(data, errors, warnings, strict, note=''):
     for w in warnings:
         print('warning:', w)
     for e in errors:
         print('error:', e)
     if strict:
-        errors += warnings
-    print(f'catalog-check: {len(data["apps"])} apps, {len(errors)} errors, {len(warnings)} warnings')
+        errors = errors + warnings
+    print(f'catalog-check: {len(data["apps"])} apps, {len(errors)} errors, {len(warnings)} warnings' + (f' ({note})' if note else ''))
     return 1 if errors else 0
 
 

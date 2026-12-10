@@ -17,9 +17,10 @@ on:
 permissions:
   contents: read
 
-# What the push or pull request brings (tools/push-range), for the commit
-# subjects. tools/checks leaves them empty, so a run before a push reads
-# origin/main to the commit.
+# What the push or pull request brings (tools/push-range): the commit
+# subjects, and the checks against the live repositories, which a push runs
+# for what it changes (upkeep.yml runs them whole every day). tools/checks
+# leaves them empty, so a run before a push reads origin/main to the commit.
 env:
   PUSH_BEFORE: ${{ github.event.before }}
   PUSH_BASE: ${{ github.event.pull_request.base.sha }}
@@ -309,8 +310,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Every Quick install app comes from a signed repo or a well-kept AUR package (D-70)
-        run: tools/catalog-check
+        # What the push changed in the list (tools/push-range).
+        with: { fetch-depth: 0 }
+      - name: Every Quick install app the push changes comes from a signed repo or a well-kept AUR package (D-70; all of them daily, upkeep.yml)
+        run: tools/catalog-check --changed
       - name: Quick install search ranks apps as expected
         run: tools/quick-install-search-check
       - name: Every Quick install app has a popularity, which orders the lists (D-237)
@@ -330,8 +333,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: The login keyring changes its lock with the oo7 the repositories carry (D-142)
-        run: tools/keyring-check
+        # Whether the push changed the keyring's code (tools/push-range).
+        with: { fetch-depth: 0 }
+      - name: The login keyring changes its lock with the oo7 the repositories carry (D-142; daily too, upkeep.yml)
+        run: |
+          if tools/push-range --touches system/keyring bin/karchy-keyring bin/karchy-keyring-key \
+            tools/keyring-check packaging/container/Containerfile; then
+            tools/keyring-check
+          else
+            echo "keyring-check: the push changes none of the keyring's code; upkeep runs it against the repositories daily"
+          fi
 
   users:
     runs-on: ubuntu-latest

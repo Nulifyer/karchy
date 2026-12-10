@@ -20,8 +20,8 @@
 #   3. The daemon, started again with the key, still gives both secrets.
 #   4. What `karchy keyring status` reads: with a secret that doesn't fit the
 #      daemon stays up and says the keyring is locked.
-# Exits 1 on any failure. Run on every push (checks.yml) and daily
-# (packaging/ci/upkeep). Needs podman (rootless) and the network.
+# Exits 1 on any failure. Run on a push that changes the keyring's code
+# (checks.yml, tools/push-range) and daily (packaging/ci/upkeep). Needs podman (rootless) and the network.
 
 set -euo pipefail
 
