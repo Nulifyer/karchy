@@ -17,6 +17,14 @@ on:
 permissions:
   contents: read
 
+# What the push or pull request brings (tools/push-range), for the commit
+# subjects. tools/checks leaves them empty, so a run before a push reads
+# origin/main to the commit.
+env:
+  PUSH_BEFORE: ${{ github.event.before }}
+  PUSH_BASE: ${{ github.event.pull_request.base.sha }}
+  PUSH_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+
 jobs:
   # A pushed subject can't be changed; this tells the maintainer at once, and
   # .github/release-notes-overrides fixes it for the notes.
@@ -26,24 +34,11 @@ jobs:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
       - name: Commit subjects are release notes (type(scope) and sentence, nothing unfinished)
-        env:
-          BEFORE: ${{ github.event.before }}
-          BASE: ${{ github.event.pull_request.base.sha }}
-          HEAD: ${{ github.event.pull_request.head.sha }}
-        run: |
-          HEAD=${HEAD:-$(git rev-parse HEAD)}
-          if [[ -n $BASE ]]; then
-            range="$BASE..$HEAD"
-          elif [[ -n $BEFORE && ! $BEFORE =~ ^0+$ ]] && git cat-file -e "$BEFORE^{commit}" 2>/dev/null; then
-            range="$BEFORE..$HEAD"
-          elif [[ $GITHUB_EVENT_NAME == push ]] && git rev-parse --verify --quiet origin/main >/dev/null; then
-            range="origin/main..$HEAD"
-          else
-            range="$HEAD^!"
-          fi
-          tools/commit-subjects "$range"
+        run: tools/commit-subjects "$(tools/push-range)"
       - name: The subject check itself
         run: tests/commit-subjects.sh
+      - name: tools/checks runs these checks before a push as they run here (the pre-push hook)
+        run: tests/checks-local.sh
 
   # Fast static checks (tools/lint): shellcheck on every script, and each
   # config file karchy ships through its own validator (JSON, TOML, XML,

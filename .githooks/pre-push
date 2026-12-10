@@ -1,0 +1,25 @@
+#!/bin/bash
+
+# Before a push: the commit being pushed passes checks.yml here first
+# (tools/checks), so GitHub's checks don't fail on it after the push.
+# Turned on once per clone: git config core.hooksPath .githooks
+# `git push --no-verify` skips it.
+#
+# git hands the hook one line per ref: <local ref> <local sha> <remote ref>
+# <remote sha>. A deleted ref has nothing to check.
+
+set -euo pipefail
+
+root=$(git rev-parse --show-toplevel)
+checked=()
+while read -r _ local_sha _ _; do
+  [[ $local_sha =~ ^0+$ ]] && continue
+  [[ " ${checked[*]} " == *" $local_sha "* ]] && continue
+  checked+=("$local_sha")
+  if ! "$root/tools/checks" --commit "$local_sha"; then
+    echo >&2
+    echo "pre-push: ${local_sha:0:8} fails checks.yml here, so it would fail on GitHub too. Nothing was pushed." >&2
+    echo "pre-push: fix it and push again (out/checks has each job's log)." >&2
+    exit 1
+  fi
+done

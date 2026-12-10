@@ -1,0 +1,51 @@
+#!/bin/bash
+
+# The commits a push or pull request brings, for the steps of checks.yml that
+# look at what changed (the commit subjects, and the checks against the live
+# repositories, which a push runs only for what it touches; upkeep runs them
+# whole every day).
+#
+# Usage:
+#   tools/push-range                    print the range: PUSH_BASE..HEAD for a
+#                                       pull request, PUSH_BEFORE..HEAD for a
+#                                       push, else origin/main..HEAD, else HEAD^!
+#   tools/push-range --touches PATH...  exit 0 when the range changes one of
+#                                       the paths (or can't be read), 1 when not
+#   tools/push-range --base             print where the range starts
+#
+# checks.yml sets PUSH_BEFORE, PUSH_BASE and PUSH_HEAD from the event;
+# tools/checks leaves them empty, so a run before a push reads
+# origin/main..HEAD. HEAD is PUSH_HEAD when set.
+
+set -euo pipefail
+
+head=${PUSH_HEAD:-$(git rev-parse HEAD)}
+before=${PUSH_BEFORE:-}
+if [[ -n ${PUSH_BASE:-} ]]; then
+  base=$PUSH_BASE range="$PUSH_BASE..$head"
+elif [[ -n $before && ! $before =~ ^0+$ ]] && git cat-file -e "$before^{commit}" 2>/dev/null; then
+  base=$before range="$before..$head"
+elif git rev-parse --verify --quiet origin/main >/dev/null; then
+  base=origin/main range="origin/main..$head"
+else
+  base="$head^" range="$head^!"
+fi
+
+case ${1:-} in
+  "") echo "$range"; exit 0 ;;
+  --base) git rev-parse "$base"; exit 0 ;;
+  --touches) ;;
+  *) echo "Usage: tools/push-range [--base | --touches PATH...]" >&2; exit 2 ;;
+esac
+shift
+(($# > 0)) || { echo "Usage: tools/push-range --touches PATH..." >&2; exit 2; }
+# Without PUSH_HEAD (tools/checks, before a push), what isn't committed
+# counts too: the base against the files as they are. A range git can't diff
+# (a first commit, a missing base) counts as touching.
+if [[ -n ${PUSH_HEAD:-} ]]; then
+  changed=$(git diff --name-only "$base" "$head" -- "$@" 2>/dev/null) || exit 0
+else
+  changed=$(git diff --name-only "$base" -- "$@" 2>/dev/null) || exit 0
+  changed+=$(git ls-files --others --exclude-standard -- "$@")
+fi
+[[ -n $changed ]]

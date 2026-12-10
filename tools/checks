@@ -1,0 +1,320 @@
+#!/usr/bin/env python3
+"""Run .github/workflows/checks.yml on this computer, before a push.
+
+Usage:
+  tools/checks [--commit REV] [--jobs N] [JOB...]   run the checks; exit 1 on a failure
+  tools/checks --list [JOB...]                       name each job's steps, and what is left to CI
+
+  --workflow FILE   another workflow than checks.yml, and --out DIR another
+                    folder than out/checks (tests/checks-local.sh)
+
+Every job of checks.yml runs here as it does on GitHub, from the same file,
+so a check added there is run here without a second list to keep:
+
+  - each job in its own copy of the tree (out/checks/<job>, copied with
+    reflinks where the filesystem has them), several at once; its steps in
+    order, the job stopping at its first failure, as Actions does
+  - the tree is a clone of this repository sharing its objects, with the
+    whole history as a `fetch-depth: 0` checkout has it and origin/main
+    where this repository has it: at the commit REV with --commit (the
+    pre-push hook passes the commit being pushed), otherwise at HEAD with
+    the working tree's changes and untracked (not ignored) files staged
+  - what a push brings (tools/push-range) is origin/main to the commit,
+    and without --commit the changes not yet committed too
+  - left to CI: `uses:` steps (checkout, caches, artifacts), the steps that
+    prepare a runner (any step that runs sudo, apt-get, pacman -S or curl:
+    those install programs, which this computer has from its own packages),
+    and jobs with an `if:` (the VM job, which runs only on main)
+
+Each job runs as on a fresh runner: a clean environment (none of the
+desktop session's variables, so no test reaches the running desktop, its
+D-Bus or Hyprland) and a home folder of its own (out/checks/<job>.home), so
+no test reads or writes yours. Two programs are made to match the runner:
+shellcheck is the version checks.yml pins, downloaded once from the address
+and checksum there (out/checks-tools), and where `node` is missing, bun
+runs the scripts written for it.
+
+What a check skipped here and runs on GitHub (a validator that isn't
+installed, a sandbox the kernel refuses) is listed after the results: such
+a pass is not CI's.
+
+A failed step prints its last 60 lines and where the whole log is
+(out/checks/<job>.log). Missing programs fail the step that needs them,
+with the name of the program in its output: install it with pacman.
+
+Run by .githooks/pre-push (`git config core.hooksPath .githooks` once per
+clone); `git push --no-verify` skips it.
+"""
+import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+WORKFLOW = os.path.join(ROOT, ".github/workflows/checks.yml")
+OUT = os.path.join(ROOT, "out/checks")
+SETUP = re.compile(r"(^|[\s;&|(])(sudo|apt-get|curl)\s|pacman\s+-S")
+EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
+TAIL = 60
+TOOLS = os.path.join(ROOT, "out/checks-tools")
+# What a runner's environment carries over from this one.
+KEEP = ("PATH", "USER", "LOGNAME", "TERM", "TZ")
+SHELLCHECK = re.compile(r"(https://\S*shellcheck-v([0-9.]+)\.linux\.x86_64\.tar\.xz)")
+# A test's own word for what it didn't check here.
+SKIPPED = re.compile(r"^([\w-]+: )?skip(ped)? ", re.I)
+SHA256 = re.compile(r"\b([0-9a-f]{64})\b")
+
+
+def load_workflow(path):
+    """The workflow as data: PyYAML where Python has it, otherwise Ruby's or
+    bun's YAML reader (GitHub's runners have Ruby; an Arch computer may have
+    neither PyYAML nor Ruby, and bun reads YAML too)."""
+    try:
+        import yaml  # noqa: PLC0415
+        with open(path) as f:
+            return yaml.safe_load(f)
+    except ImportError:
+        pass
+    if shutil.which("ruby"):
+        out = subprocess.run(["ruby", "-ryaml", "-rjson", "-e", "print JSON.dump(YAML.load_file(ARGV[0]))", path],
+                             check=True, capture_output=True, text=True).stdout
+        return json.loads(out)
+    if shutil.which("bun"):
+        out = subprocess.run(
+            ["bun", "-e", "process.stdout.write(JSON.stringify(Bun.YAML.parse(await Bun.file(process.argv[1]).text())))", path],
+            check=True, capture_output=True, text=True).stdout
+        return json.loads(out)
+    sys.exit("checks: reading checks.yml needs python-yaml, ruby or bun (pacman -S python-yaml)")
+
+
+def plain(value):
+    """An env value with its ${{ }} expressions taken out: GitHub's context
+    isn't here."""
+    return EXPRESSION.sub("", str(value))
+
+
+def plan(workflow):
+    """(jobs to run, what is left to CI). A job: name, steps (name, script,
+    env), env (the workflow's, then the job's)."""
+    jobs, left = [], []
+    common = {k: plain(v) for k, v in (workflow.get("env") or {}).items()}
+    for name, job in (workflow.get("jobs") or {}).items():
+        if "if" in job:
+            left.append(f"{name}: the whole job (it runs only where its condition holds: {job['if']})")
+            continue
+        steps = []
+        for i, step in enumerate(job.get("steps") or []):
+            label = step.get("name") or (step["run"].strip().splitlines()[0] if step.get("run") else f"step {i + 1}")
+            if "uses" in step:
+                continue
+            script = step.get("run", "")
+            if SETUP.search(script):
+                left.append(f"{name}: {label} (prepares the runner)")
+                continue
+            env = {k: plain(v) for k, v in (step.get("env") or {}).items()}
+            steps.append({"name": label, "script": script, "env": env})
+        if steps:
+            jobs.append({"name": name, "steps": steps,
+                         "env": dict(common, **{k: plain(v) for k, v in (job.get("env") or {}).items()})})
+    return jobs, left
+
+
+def runner_tools(workflow):
+    """A bin folder with what makes this computer a runner: checks.yml's
+    pinned shellcheck, and node as bun where node is missing."""
+    bin_dir = os.path.join(TOOLS, "bin")
+    os.makedirs(bin_dir, exist_ok=True)
+    scripts = [step.get("run", "") for job in workflow["jobs"].values() for step in job.get("steps") or []]
+    pin = next(((m.group(1), m.group(2), SHA256.search(script)) for script in scripts
+                for m in [SHELLCHECK.search(script)] if m), None)
+    if pin and pin[2]:
+        url, version, sha = pin[0], pin[1], pin[2].group(1)
+        target = os.path.join(bin_dir, "shellcheck")
+        have = subprocess.run([target, "--version"], capture_output=True, text=True).stdout if os.path.exists(target) else ""
+        if f"version: {version}" not in have:
+            print(f"checks: getting shellcheck {version}, the version checks.yml pins")
+            with tempfile.TemporaryDirectory() as tmp:
+                archive = os.path.join(tmp, "shellcheck.tar.xz")
+                subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", archive, url], check=True)
+                got = subprocess.run(["sha256sum", archive], check=True, capture_output=True, text=True).stdout.split()[0]
+                if got != sha:
+                    sys.exit(f"checks: shellcheck {version} doesn't match the checksum in checks.yml")
+                subprocess.run(["tar", "-xJf", archive, "-C", tmp], check=True)
+                shutil.copy(os.path.join(tmp, f"shellcheck-v{version}", "shellcheck"), target)
+                os.chmod(target, 0o755)
+    node = os.path.join(bin_dir, "node")
+    # A node of this computer's, not the stand-in this folder already has.
+    elsewhere = os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep)
+                                if os.path.realpath(d) != os.path.realpath(bin_dir))
+    if not shutil.which("node", path=elsewhere) and shutil.which("bun", path=elsewhere):
+        with open(node, "w") as f:
+            # node --check parses without running: bun's build does that.
+            f.write('#!/bin/sh\nif [ "$1" = --check ]; then exec bun build --no-bundle "$2" >/dev/null; fi\nexec bun "$@"\n')
+        os.chmod(node, 0o755)
+    elif os.path.exists(node):
+        os.remove(node)
+    return bin_dir
+
+
+def remove(path):
+    """A job's leftovers, also what it can't delete as itself: folders left
+    without write permission, and podman's storage, whose files belong to
+    the user's sub-IDs (the keyring check runs a container)."""
+    if not os.path.lexists(path):
+        return
+    subprocess.run(["chmod", "-R", "u+rwX", path], capture_output=True)
+    shutil.rmtree(path, ignore_errors=True)
+    if os.path.lexists(path) and shutil.which("podman"):
+        subprocess.run(["podman", "unshare", "rm", "-rf", path], capture_output=True)
+    if os.path.lexists(path):
+        sys.exit(f"checks: couldn't remove {os.path.relpath(path, ROOT)}; remove it, then run again")
+
+
+def git(*args, **kw):
+    return subprocess.run(["git", "-C", ROOT, *args], check=True, capture_output=True, **kw).stdout
+
+
+def export_tree(commit, dest):
+    """The tree to check, once: a clone sharing this repository's objects,
+    at the commit, or at HEAD with the working tree's changes staged."""
+    git("clone", "-q", "--shared", "--no-checkout", ROOT, dest)
+    subprocess.run(["git", "-C", dest, "checkout", "-q", "--detach", commit or "HEAD"], check=True)
+    # origin/main as this repository last fetched it, for what a push brings.
+    upstream = subprocess.run(["git", "-C", ROOT, "rev-parse", "--verify", "--quiet", "refs/remotes/origin/main"],
+                              capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "-C", dest, "update-ref", "-d", "refs/remotes/origin/main"], capture_output=True)
+    if upstream:
+        subprocess.run(["git", "-C", dest, "update-ref", "refs/remotes/origin/main", upstream], check=True)
+    if commit:
+        return
+    files = git("ls-files", "-z", "--cached", "--others", "--exclude-standard")
+    present = [f for f in files.split(b"\0") if f and os.path.lexists(os.path.join(ROOT, os.fsdecode(f)))]
+    gone = [f for f in git("ls-files", "-z", "--deleted").split(b"\0") if f]
+    pack = subprocess.Popen(["tar", "-c", "-C", ROOT, "--null", "-T", "-", "-f", "-"],
+                            stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+    unpack = subprocess.Popen(["tar", "-x", "-C", dest, "-f", "-"], stdin=pack.stdout)
+    pack.stdout.close()
+    pack.stdin.write(b"\0".join(present))
+    pack.stdin.close()
+    if pack.wait() != 0 or unpack.wait() != 0:
+        sys.exit("checks: copying the working tree failed")
+    for f in gone:
+        path = os.path.join(dest, os.fsdecode(f))
+        if os.path.lexists(path):
+            os.remove(path)
+    subprocess.run(["git", "-C", dest, "add", "-A"], check=True)
+
+
+def run_job(job, tree, commit, log_dir, bin_dir):
+    """Runs one job's steps in order; returns (name, ok, failed step, seconds)."""
+    start = time.monotonic()
+    cwd = os.path.join(log_dir, job["name"])
+    subprocess.run(["cp", "-a", "--reflink=auto", tree, cwd], check=True)
+    home = os.path.join(log_dir, job["name"] + ".home")
+    os.makedirs(home)
+    # In the system's temp folder, as a runner's: tests hide /home in
+    # their sandboxes.
+    temp = tempfile.mkdtemp(prefix=f"karchy-checks-{job['name']}-")
+    env = {k: os.environ[k] for k in KEEP if k in os.environ}
+    env.update({"PATH": bin_dir + os.pathsep + env.get("PATH", "/usr/bin"), "HOME": home, "SHELL": "/bin/bash",
+                "LANG": "C.UTF-8", "TMPDIR": temp, "RUNNER_TEMP": temp,
+                "GITHUB_WORKSPACE": cwd, "GITHUB_EVENT_NAME": "push"})
+    env.update(job["env"])
+    log_path = os.path.join(log_dir, job["name"] + ".log")
+    try:
+        return run_steps(job, cwd, env, log_path, start)
+    finally:
+        remove(temp)
+
+
+def run_steps(job, cwd, env, log_path, start):
+    with open(log_path, "w") as log:
+        for step in job["steps"]:
+            log.write(f"=== {step['name']}\n")
+            log.flush()
+            step_env = dict(env, **step["env"])
+            result = subprocess.run(["bash", "-e", "-c", step["script"]], cwd=cwd, env=step_env,
+                                    stdout=log, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
+            if result.returncode != 0:
+                log.write(f"=== failed (exit {result.returncode})\n")
+                return job["name"], False, step["name"], time.monotonic() - start
+    return job["name"], True, None, time.monotonic() - start
+
+
+def main():
+    ap = argparse.ArgumentParser(add_help=False)
+    ap.add_argument("--commit")
+    ap.add_argument("--jobs", type=int, default=min(os.cpu_count() or 4, 8))
+    ap.add_argument("--list", action="store_true")
+    ap.add_argument("--workflow", default=WORKFLOW)
+    ap.add_argument("--out", default=OUT)
+    ap.add_argument("-h", "--help", action="store_true")
+    ap.add_argument("names", nargs="*")
+    args = ap.parse_args()
+    if args.help:
+        print(__doc__.strip())
+        return 0
+    workflow = load_workflow(args.workflow)
+    out = os.path.abspath(args.out)
+    jobs, left = plan(workflow)
+    known = {j["name"] for j in jobs}
+    unknown = [n for n in args.names if n not in known]
+    if unknown:
+        sys.exit(f"checks: no job {', '.join(unknown)} here (tools/checks --list)")
+    if args.names:
+        jobs = [j for j in jobs if j["name"] in args.names]
+    if args.list:
+        for job in jobs:
+            print(job["name"])
+            for step in job["steps"]:
+                print(f"  {step['name']}")
+        print("\nleft to CI:")
+        for line in left:
+            print(f"  {line}")
+        return 0
+
+    commit = None
+    if args.commit:
+        commit = git("rev-parse", "--verify", args.commit + "^{commit}", text=True).strip()
+    remove(out)
+    os.makedirs(out)
+    bin_dir = runner_tools(workflow)
+    tree = os.path.join(out, ".tree")
+    export_tree(commit, tree)
+    what = f"commit {commit[:8]}" if commit else "the working tree"
+    print(f"checks: {len(jobs)} jobs of checks.yml on {what}, {args.jobs} at a time")
+    failed = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
+        futures = [pool.submit(run_job, job, tree, commit, out, bin_dir) for job in jobs]
+        for future in concurrent.futures.as_completed(futures):
+            name, ok, step, seconds = future.result()
+            if ok:
+                print(f"ok   {name} ({seconds:.0f}s)")
+            else:
+                print(f"FAIL {name} ({seconds:.0f}s): {step}")
+                failed.append(name)
+    remove(tree)
+    skipped = []
+    for job in jobs:
+        with open(os.path.join(out, job["name"] + ".log"), errors="replace") as f:
+            skipped += [f"{job['name']}: {line.strip()}" for line in f if SKIPPED.match(line.strip())]
+    if skipped:
+        print("\nnot checked here (GitHub runs these):")
+        for line in sorted(set(skipped)):
+            print(f"  {line}")
+    for name in failed:
+        log_path = os.path.join(out, name + ".log")
+        with open(log_path, errors="replace") as f:
+            lines = f.read().splitlines()
+        print(f"\n--- {name}: the last {min(TAIL, len(lines))} lines of {os.path.relpath(log_path, ROOT)}")
+        print("\n".join(lines[-TAIL:]))
+    if failed:
+        print(f"\nchecks: {len(failed)} of {len(jobs)} jobs failed: {', '.join(failed)}")
+        return 1
+    print(f"checks: all {len(jobs)} jobs passed")
+    # The job copies go; the logs stay for a look.
+    for job in jobs:
+        remove(os.path.join(out, job["name"]))
+        remove(os.path.join(out, job["name"] + ".home"))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
