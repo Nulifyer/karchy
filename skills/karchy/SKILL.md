@@ -1,6 +1,6 @@
 ---
 name: karchy
-description: Use on a karchy system (Arch Linux with Hyprland and a Quickshell shell) before changing its settings, desktop, keybindings, themes, packages, updates, network, storage, power or snapshots, or any file under ~/.config/karchy, ~/.config/hypr or /usr/share/karchy. Use karchy-troubleshoot when something is broken.
+description: Use on a karchy system (Arch Linux with Hyprland and a Quickshell shell) before changing its settings, desktop, keybindings, themes, packages, updates, network, storage, power or snapshots, or any file under ~/.config/karchy, ~/.config/hypr or /usr/share/karchy, and to see or work its screens: list workspaces and windows, open an app, take a screenshot. Use karchy-troubleshoot when something is broken.
 ---
 
 # karchy
@@ -69,6 +69,7 @@ Read [references/privilege.md](references/privilege.md) before any change that n
 
 | Read | When the task |
 | --- | --- |
+| [references/desktop.md](references/desktop.md) | looks at the screens or acts on them: lists workspaces, windows or installed apps, opens an app, focuses, moves or closes a window, waits for one, or takes a screenshot of a window or a screen. Read it before using `hyprctl` to answer about windows |
 | [references/layout.md](references/layout.md) | needs to know where a file lives, who owns it, or whether an edit survives an update. Also for hooks, the menu extension and dev mode |
 | [references/settings.md](references/settings.md) | changes something the Settings window shows: displays, input, power, notifications, default apps, security (passwords, fingerprint, FIDO2), SSH and git, date and time, appearance, fonts |
 | [references/keybindings.md](references/keybindings.md) | adds, changes, removes or looks up a keyboard shortcut. karchy has its own keybinding system with layers; use `karchy-settings-keybindings` |

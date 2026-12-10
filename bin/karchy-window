@@ -1,0 +1,12 @@
+#!/bin/bash
+
+# karchy:summary=List, focus, close, minimize, restore, move, wait for or screenshot a window
+# karchy:args=list [words] [--all] [--json] | focus|close|minimize|restore <window> | move <window> <workspace> [--monitor <name>] | wait <words> [--timeout <seconds>] | screenshot <window> [file]
+# karchy:examples=karchy window list | karchy window focus firefox | karchy window move active 3 | karchy window screenshot settings /tmp/settings.png
+
+# A <window> is its id from `karchy window list` (0x...), "active", or words
+# from its app's name or its title. Workspaces are karchy's per-monitor
+# numbers, 1-10, as the bar shows them. karchy-desktop does the work; its
+# header has the details.
+
+exec "$(dirname "${BASH_SOURCE[0]}")/karchy-desktop" window "$@"

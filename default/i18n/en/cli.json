@@ -1348,5 +1348,50 @@
   "webapp.youMustSelectWeb": "You must select a web app to remove.",
   "window.minimized": "Minimized windows",
   "window.noneMinimized": "No minimized windows",
-  "taskManager.usage": "Usage: karchy-task-manager [processes | performance | services] [vm:<name> | container:<id> | <unit>]"
+  "taskManager.usage": "Usage: karchy-task-manager [processes | performance | services] [vm:<name> | container:<id> | <unit>]",
+  "desktop.appsMatch": {
+    "one": "\"%1\" matches %2 app. Name one by its id:",
+    "other": "\"%1\" matches %2 apps. Name one by its id:"
+  },
+  "desktop.columnApp": "APP",
+  "desktop.columnId": "ID",
+  "desktop.columnTitle": "TITLE",
+  "desktop.columnWhere": "WHERE",
+  "desktop.couldNotStart": "Hyprland didn't start %1: %2",
+  "desktop.empty": "empty",
+  "desktop.focused": "focused",
+  "desktop.from": "from %1",
+  "desktop.guest": "guest",
+  "desktop.hyprlandRefused": "Hyprland refused: %1",
+  "desktop.minimized": "Minimized",
+  "desktop.minimizedFrom": "minimized (from %1)",
+  "desktop.noAppMatches": "No app matches \"%1\". `karchy app list` shows the installed apps.",
+  "desktop.noAppsMatch": "No apps match.",
+  "desktop.noHyprland": "Hyprland isn't answering. Run this in the desktop session.",
+  "desktop.noMonitor": "No monitor \"%1\". Monitors: %2",
+  "desktop.noNewWindow": {
+    "one": "%1 started, and no new window of its own opened within %2 second. An app that was already running may have answered in a window it already had.",
+    "other": "%1 started, and no new window of its own opened within %2 seconds. An app that was already running may have answered in a window it already had."
+  },
+  "desktop.noToplevelId": "This Hyprland doesn't give windows an id grim can capture.",
+  "desktop.noWindowMatches": "No window matches \"%1\". `karchy window list` shows the open windows.",
+  "desktop.noWindows": "No windows are open.",
+  "desktop.noWindowsMatch": "No windows match.",
+  "desktop.nothingToCapture": "nothing to capture",
+  "desktop.screenshotFailed": "grim couldn't take the screenshot: %1",
+  "desktop.showing": "showing",
+  "desktop.unknownAction": "Unknown action \"%1\". `%2 --help` lists them.",
+  "desktop.unknownArgument": "Unknown argument \"%1\". `karchy desktop --help` shows the usage.",
+  "desktop.usage": "Usage: %1",
+  "desktop.waitTimedOut": {
+    "one": "No window matching \"%1\" opened within %2 second.",
+    "other": "No window matching \"%1\" opened within %2 seconds."
+  },
+  "desktop.windowsMatch": {
+    "one": "\"%1\" matches %2 window. Name one by its id:",
+    "other": "\"%1\" matches %2 windows. Name one by its id:"
+  },
+  "desktop.workspace": "Workspace %1",
+  "desktop.workspaceNumber": "A workspace is a number from 1 to %1.",
+  "desktop.timeoutSeconds": "A timeout is a whole number of seconds, 1 or more."
 }

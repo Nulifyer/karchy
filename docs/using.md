@@ -233,3 +233,12 @@ karchy                    # lists the command groups
 karchy <group> --help     # lists a group
 karchy commands           # lists every command with a one-line summary
 ```
+
+A few answer what is on your screens, for scripts and for agents:
+
+```sh
+karchy desktop                              # each monitor's workspaces and their windows
+karchy window list                          # every window, with its id
+karchy app open firefox --workspace 3       # opens on workspace 3 without going there
+karchy capture screenshot --window firefox  # a picture of one window, its path printed
+```

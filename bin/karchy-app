@@ -1,0 +1,13 @@
+#!/bin/bash
+
+# karchy:summary=List the installed apps, or open one, on a workspace of your choice
+# karchy:args=list [words] [--all] [--json] | open <app> [args...] [--workspace <n>] [--monitor <name>] [--wait] [--timeout <seconds>]
+# karchy:examples=karchy app list | karchy app list browser | karchy app open firefox https://archlinux.org | karchy app open files --workspace 4 --wait
+
+# An <app> is its desktop id, its name or words that pick out one app. The
+# app opens as the menu opens it, through Hyprland. With --workspace it opens
+# on that workspace without switching to it; --wait prints its window's id
+# once the window is open. karchy-desktop does the work; its header has the
+# details.
+
+exec "$(dirname "${BASH_SOURCE[0]}")/karchy-desktop" app "$@"

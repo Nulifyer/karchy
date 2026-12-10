@@ -1,0 +1,869 @@
+#!/usr/bin/env python3
+# karchy:summary=Show what is on the screens: each monitor's workspaces, their layout and their windows
+# karchy:args=[--json]
+# karchy:examples=karchy desktop | karchy desktop --json
+"""What is on the desktop, as karchy numbers and names it, and the commands
+that act on it (D-352). `karchy window`, `karchy app` and the --screen and
+--window forms of `karchy capture screenshot` run this program.
+
+  karchy-desktop [--json]
+      Every monitor, its workspaces that hold a window or are showing, their
+      layout (dwindle, scrolling or floating) and their windows, then the
+      minimized windows.
+
+  karchy-desktop window list [words] [--all] [--json]
+  karchy-desktop window focus|close|minimize|restore <window>
+  karchy-desktop window move <window> <workspace> [--monitor <name>]
+  karchy-desktop window wait <words> [--timeout <seconds>]
+  karchy-desktop window screenshot <window> [file]
+  karchy-desktop app list [words] [--all] [--json]
+  karchy-desktop app open <app> [args...] [--workspace <n>] [--monitor <name>] [--wait] [--timeout <seconds>]
+  karchy-desktop shot --screen [<monitor>|all] [file] | --window <window> [file]
+
+Hyprland's own view differs from what the person sees in three ways, and
+this program answers in karchy's terms:
+
+- Workspaces are per monitor (default/hypr/monitor-workspaces.lua): each
+  monitor owns a block of ten Hyprland ids, and the bar shows the slot, 1-10.
+  Hyprland's workspace 11 is the second monitor's workspace 1. A workspace of
+  an unplugged monitor's block that sits on another monitor is a guest there.
+- Minimized windows wait on special:minimized, tagged with the workspace
+  they came from (karchy-hyprland-window-minimize).
+- karchy's own windows (Settings, Quick install, Updates, ...) share the
+  class karchy-shell and are told apart by title; agent terminals share
+  org.karchy.agent and keep the terminal's name in their first title.
+
+A <window> is a window id (its Hyprland address, 0x...), "active" for the
+focused window, or words found in its app's name, its app id or its title.
+Where words match several windows, focus, restore, move, minimize and
+screenshot take the one used last; close asks for one window.
+
+Apps are the desktop entries in $XDG_DATA_HOME/applications and
+$XDG_DATA_DIRS/*/applications, the first of an id winning, as the menu finds
+them. An <app> is its desktop id (firefox or firefox.desktop), its name, or
+words that match one app's name or id. `app open` starts it through Hyprland
+(uwsm-app inside Hyprland's exec), so it gets the session's environment
+rather than the caller's, as an app the menu opens does. With --workspace
+the app opens on that workspace of the focused monitor (or --monitor's)
+without switching to it. --wait returns once its window is open and prints
+the window's id; it reads Hyprland's events and doesn't poll.
+
+Screenshots are taken with grim, without an overlay, the clipboard or a
+notification, and the file's path is printed. A window is captured by its
+foreign-toplevel id, so one on a workspace that isn't showing, or
+minimized, is captured as it is. Without a file the picture goes where
+screenshots go: $KARCHY_SCREENSHOT_DIR, $OMASNAP_SCREENSHOT_DIR or
+Pictures/Screenshots.
+"""
+
+import json
+import os
+import re
+import shlex
+import shutil
+import socket
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+SLOTS = 10
+MINIMIZED = "special:minimized"
+MINIMIZED_FROM = re.compile(r"^karchy-minimized-from-(-?[0-9]+)$")
+SHELL_CLASS = "karchy-shell"
+AGENT_CLASS = "org.karchy.agent"
+STATE_HOME = Path(os.environ.get("XDG_STATE_HOME") or Path.home() / ".local/state")
+BLOCKS_FILE = STATE_HOME / "karchy/monitor-workspaces"
+LAYOUTS_DIR = STATE_HOME / "karchy/workspace-layouts"
+# karchy's other commands, beside this one in a checkout as in /usr/bin.
+BIN = Path(__file__).parent
+_words = {}
+
+
+def t(key, *args, count=None):
+    """The words people read, from en/cli.json through karchy-i18n, in
+    their language."""
+    cache = (key, args, count)
+    if cache not in _words:
+        cmd = [str(BIN / "karchy-i18n")] + (["--count", str(count)] if count is not None else []) + [key] + [str(a) for a in args]
+        try:
+            _words[cache] = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            _words[cache] = key
+    return _words[cache]
+
+
+class Failure(Exception):
+    """A message for the person, and the exit status."""
+
+    def __init__(self, message, status=1):
+        super().__init__(message)
+        self.status = status
+
+
+# --- Hyprland -------------------------------------------------------------
+
+
+def hyprctl_json(what):
+    try:
+        out = subprocess.run(["hyprctl", "-j", what], capture_output=True, text=True, check=True).stdout
+        return json.loads(out)
+    except (OSError, subprocess.CalledProcessError, json.JSONDecodeError):
+        raise Failure(t("desktop.noHyprland"))
+
+
+def dispatch(expression):
+    result = subprocess.run(["hyprctl", "dispatch", expression], capture_output=True, text=True)
+    if result.returncode != 0 or result.stdout.strip() not in ("ok", ""):
+        raise Failure(t("desktop.hyprlandRefused", result.stdout.strip() or result.stderr.strip()))
+
+
+def lua_string(text):
+    return '"' + text.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
+
+
+def event_socket():
+    """Hyprland's event socket, connected; None outside a session."""
+    signature = os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+    runtime = os.environ.get("XDG_RUNTIME_DIR") or f"/run/user/{os.getuid()}"
+    if not signature:
+        return None
+    path = f"{runtime}/hypr/{signature}/.socket2.sock"
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    try:
+        sock.connect(path)
+    except OSError:
+        sock.close()
+        return None
+    return sock
+
+
+def wait_for(sock, timeout, found):
+    """Call found() now and after each window event until it returns a value
+    or the time is up. Reads events, doesn't poll."""
+    deadline = time.monotonic() + timeout
+    result = found()
+    buffer = b""
+    while result is None:
+        left = deadline - time.monotonic()
+        if left <= 0 or sock is None:
+            return None
+        sock.settimeout(left)
+        try:
+            chunk = sock.recv(65536)
+        except socket.timeout:
+            return None
+        if not chunk:
+            return None
+        buffer += chunk
+        *lines, buffer = buffer.split(b"\n")
+        if any(line.split(b">>", 1)[0] in (b"openwindow", b"windowtitlev2", b"windowtitle", b"movewindowv2") for line in lines):
+            result = found()
+    return result
+
+
+# --- Apps (desktop entries) -----------------------------------------------
+
+
+def application_dirs():
+    data_home = os.environ.get("XDG_DATA_HOME") or str(Path.home() / ".local/share")
+    data_dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    seen = []
+    for base in [data_home, *data_dirs.split(":")]:
+        folder = Path(base) / "applications"
+        if base and folder.is_dir() and folder not in seen:
+            seen.append(folder)
+    return seen
+
+
+def read_entry(path):
+    """The [Desktop Entry] group's keys, unlocalized."""
+    keys = {}
+    group = None
+    try:
+        with open(path, encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                line = line.strip()
+                if line.startswith("["):
+                    group = line
+                    continue
+                if group != "[Desktop Entry]" or "=" not in line or line.startswith("#"):
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                if "[" not in key:
+                    keys.setdefault(key, value.strip())
+    except OSError:
+        return None
+    return keys
+
+
+def exec_program(exec_line):
+    try:
+        words = shlex.split(exec_line)
+    except ValueError:
+        words = exec_line.split()
+    words = [w for w in words if not re.match(r"^(env|[A-Za-z_][A-Za-z0-9_]*=.*)$", w)]
+    return os.path.basename(words[0]) if words else ""
+
+
+def load_apps():
+    apps = {}
+    for folder in application_dirs():
+        for path in sorted(folder.rglob("*.desktop")):
+            app_id = str(path.relative_to(folder)).replace("/", "-")[: -len(".desktop")]
+            if app_id in apps:
+                continue
+            keys = read_entry(path)
+            if keys is None:
+                continue
+            # The first of an id wins even where it hides the app: that is how
+            # a person removes a packaged entry.
+            apps[app_id] = None
+            if keys.get("Type", "Application") != "Application" or keys.get("Hidden", "").lower() == "true":
+                continue
+            try_exec = keys.get("TryExec", "")
+            if try_exec and not (shutil.which(try_exec) or os.access(try_exec, os.X_OK)):
+                continue
+            apps[app_id] = {
+                "id": app_id,
+                "name": keys.get("Name", app_id),
+                "comment": keys.get("Comment", ""),
+                "wmClass": keys.get("StartupWMClass", ""),
+                "program": exec_program(keys.get("Exec", "")),
+                "terminal": keys.get("Terminal", "").lower() == "true",
+                "listed": keys.get("NoDisplay", "").lower() != "true",
+                "file": str(path),
+            }
+    return [app for app in apps.values() if app]
+
+
+def app_classes(app):
+    """The window classes an app's windows may have."""
+    classes = {app["id"].lower(), app["id"].lower().rsplit(".", 1)[-1]}
+    if app["wmClass"]:
+        classes.add(app["wmClass"].lower())
+    if app["program"] and app["program"] not in ("sh", "bash", "uwsm-app", "uwsm", "xdg-terminal-exec"):
+        classes.add(app["program"].lower())
+    return {c for c in classes if c}
+
+
+def app_index(apps):
+    """Window class (lowercase) -> app, the entry naming it most exactly first."""
+    index = {}
+    for rank in ("wmClass", "id", "short", "program"):
+        for app in apps:
+            if rank == "wmClass":
+                key = app["wmClass"].lower()
+            elif rank == "id":
+                key = app["id"].lower()
+            elif rank == "short":
+                key = app["id"].lower().rsplit(".", 1)[-1]
+            else:
+                key = app["program"].lower()
+            if key and key not in index and (app["listed"] or rank in ("wmClass", "id")):
+                index[key] = app
+    return index
+
+
+def words_of(text):
+    return [w for w in str(text or "").lower().split() if w]
+
+
+def matches(words, *fields):
+    text = "\n".join(str(f or "").lower() for f in fields)
+    return all(w in text for w in words)
+
+
+def find_app(query, apps):
+    wanted = query[: -len(".desktop")] if query.endswith(".desktop") else query
+    for app in apps:
+        if app["id"] == wanted or app["id"].lower() == wanted.lower():
+            return app
+    named = [a for a in apps if a["name"].lower() == wanted.lower()]
+    listed = [a for a in named if a["listed"]] or named
+    if len(listed) == 1:
+        return listed[0]
+    words = words_of(wanted)
+    found = [a for a in apps if a["listed"] and matches(words, a["name"], a["id"])]
+    if len(found) == 1:
+        return found[0]
+    if not found:
+        raise Failure(t("desktop.noAppMatches", query))
+    choices = "\n".join(f"  {a['name']}  ({a['id']})" for a in sorted(found, key=lambda a: a["name"].lower())[:20])
+    raise Failure(t("desktop.appsMatch", query, len(found), count=len(found)) + "\n" + choices)
+
+
+# --- Monitors, workspaces and windows -------------------------------------
+
+
+def block_of(workspace_id):
+    return (workspace_id - 1) // SLOTS
+
+
+def slot_of(workspace_id):
+    return (workspace_id - 1) % SLOTS + 1
+
+
+def monitor_blocks(monitors):
+    """Connector -> its block of workspaces, from the state file the Hyprland
+    layer keeps, or from the workspace showing on it."""
+    blocks = {}
+    try:
+        for line in BLOCKS_FILE.read_text().splitlines():
+            parts = line.split("\t")
+            if len(parts) >= 3 and parts[0].isdigit() and parts[1]:
+                blocks[parts[1]] = int(parts[0])
+    except OSError:
+        pass
+    for monitor in monitors:
+        if monitor["name"] not in blocks:
+            active = (monitor.get("activeWorkspace") or {}).get("id") or 1
+            blocks[monitor["name"]] = block_of(active) if active > 0 else 0
+    return blocks
+
+
+def layout_of(workspace):
+    """dwindle, scrolling or floating, as karchy-hyprland-workspace-layout-current says."""
+    def saved(path, key):
+        try:
+            match = re.search(key + r'\s*=\s*"([a-z]+)"', path.read_text())
+            return match.group(1) if match else None
+        except OSError:
+            return None
+
+    mode = None
+    if workspace["id"] >= 1:
+        mode = saved(LAYOUTS_DIR / f"{workspace['id']}.lua", "mode") or saved(LAYOUTS_DIR / "default.lua", "default")
+    return mode or workspace.get("tiledLayout") or "dwindle"
+
+
+class Desktop:
+    def __init__(self, with_apps=True):
+        self.monitors = hyprctl_json("monitors")
+        # Special workspaces (minimized, the drop-down terminal) have no id.
+        self.workspaces = [w for w in hyprctl_json("workspaces") if isinstance(w.get("id"), int)]
+        self.clients = hyprctl_json("clients")
+        self.blocks = monitor_blocks(self.monitors)
+        self.apps = load_apps() if with_apps else []
+        self.index = app_index(self.apps)
+        self.monitor_of_workspace = {w["id"]: w.get("monitor") for w in self.workspaces}
+        self.windows = [self.window(c) for c in self.clients if c.get("mapped", True)]
+
+    def focused_monitor(self):
+        return next((m for m in self.monitors if m.get("focused")), self.monitors[0] if self.monitors else None)
+
+    def monitor(self, name):
+        if name is None:
+            return self.focused_monitor()
+        for m in self.monitors:
+            if m["name"].lower() == name.lower() or (m.get("description") or "").lower() == name.lower():
+                return m
+        found = [m for m in self.monitors if matches(words_of(name), m["name"], m.get("description"))]
+        if len(found) == 1:
+            return found[0]
+        names = ", ".join(m["name"] for m in self.monitors)
+        raise Failure(t("desktop.noMonitor", name, names))
+
+    def place(self, workspace_id):
+        """karchy's name for a workspace: its monitor and number, and whether
+        it is a guest from an unplugged monitor's block."""
+        monitor = self.monitor_of_workspace.get(workspace_id)
+        if monitor is None:
+            # A workspace that holds nothing but minimized windows is gone
+            # from Hyprland's list: it belongs to the monitor of its block.
+            monitor = next((name for name, block in self.blocks.items() if block == block_of(workspace_id)
+                            and any(m["name"] == name for m in self.monitors)), None)
+        block = self.blocks.get(monitor)
+        return {
+            "monitor": monitor,
+            "workspace": slot_of(workspace_id),
+            "guest": block is not None and block_of(workspace_id) != block,
+        }
+
+    def window(self, c):
+        cls = c.get("class") or c.get("initialClass") or ""
+        title = c.get("title") or ""
+        ws = c.get("workspace") or {}
+        ws_name = ws.get("name") or ""
+        app = None
+        if cls == SHELL_CLASS:
+            app_id, name = SHELL_CLASS, title or "karchy"
+        elif cls == AGENT_CLASS:
+            app_id, name = AGENT_CLASS, c.get("initialTitle") or AGENT_CLASS
+        else:
+            app = self.index.get(cls.lower()) or self.index.get((c.get("initialClass") or "").lower())
+            app_id = app["id"] if app else cls
+            name = app["name"] if app else cls
+        minimized = ws_name == MINIMIZED
+        home = ws.get("id")
+        if minimized:
+            home = next((int(m.group(1)) for t in c.get("tags") or [] if (m := MINIMIZED_FROM.match(t))), None)
+        place = self.place(home) if home and home > 0 else {"monitor": c.get("monitor") and self.monitor_name(c["monitor"]), "workspace": None, "guest": False}
+        return {
+            "id": c["address"],
+            "app": app_id,
+            "appName": name,
+            "class": cls,
+            "title": title,
+            "monitor": place["monitor"],
+            "workspace": place["workspace"] if (minimized or (ws.get("id") or 0) > 0) else ws_name,
+            "guest": place["guest"],
+            "hyprlandWorkspace": ws_name,
+            "minimized": minimized,
+            "special": ws_name.startswith("special:") and not minimized,
+            "focused": c.get("focusHistoryID") == 0,
+            "floating": bool(c.get("floating")),
+            "fullscreen": bool(c.get("fullscreen")),
+            "pid": c.get("pid"),
+            "position": c.get("at"),
+            "size": c.get("size"),
+            "lastUsed": c.get("focusHistoryID", -1),
+            "stableId": c.get("stableId"),
+        }
+
+    def monitor_name(self, monitor_id):
+        return next((m["name"] for m in self.monitors if m.get("id") == monitor_id), None)
+
+    def shown_windows(self, include_special=False):
+        found = [w for w in self.windows if include_special or not w["special"]]
+        return sorted(found, key=lambda w: (w["lastUsed"] if w["lastUsed"] >= 0 else 1 << 30, w["id"]))
+
+    def find_windows(self, selector):
+        if selector == "active":
+            return [w for w in self.windows if w["focused"]]
+        if re.fullmatch(r"0x[0-9a-fA-F]+", selector):
+            return [w for w in self.windows if w["id"].lower() == selector.lower()]
+        exact = [w for w in self.shown_windows() if selector.lower() in (w["app"].lower(), w["appName"].lower(), w["class"].lower())]
+        if exact:
+            return exact
+        words = words_of(selector)
+        return [w for w in self.shown_windows() if matches(words, w["title"], w["appName"], w["app"], w["class"])]
+
+    def one_window(self, selector, unique=False):
+        found = self.find_windows(selector)
+        if not found:
+            raise Failure(t("desktop.noWindowMatches", selector))
+        if unique and len(found) > 1:
+            raise Failure(t("desktop.windowsMatch", selector, len(found), count=len(found)) + "\n" + format_windows(found))
+        return found[0]
+
+    def workspace_id(self, number, monitor_name=None):
+        if not re.fullmatch(r"[0-9]+", str(number)) or not 1 <= int(number) <= SLOTS:
+            raise Failure(t("desktop.workspaceNumber", SLOTS), 2)
+        monitor = self.monitor(monitor_name)
+        return self.blocks.get(monitor["name"], 0) * SLOTS + int(number), monitor["name"]
+
+
+def where(w):
+    if w["minimized"]:
+        place = f"{w['monitor']} · {w['workspace']}" if w["workspace"] else "?"
+        return t("desktop.minimizedFrom", place)
+    if isinstance(w["workspace"], int):
+        return f"{w['monitor']} · {w['workspace']}" + (f" ({t('desktop.guest')})" if w["guest"] else "")
+    return str(w["workspace"])
+
+
+def format_windows(windows):
+    if not windows:
+        return ""
+    rows = [("", t("desktop.columnApp"), t("desktop.columnTitle"), t("desktop.columnWhere"), t("desktop.columnId"))]
+    for w in windows:
+        title = w["title"] if len(w["title"]) <= 60 else w["title"][:59] + "…"
+        rows.append(("*" if w["focused"] else "", w["appName"], title, where(w), w["id"]))
+    widths = [max(len(r[i]) for r in rows) for i in range(4)]
+    return "\n".join(
+        f"{r[0]:<1} {r[1]:<{widths[1]}}  {r[2]:<{widths[2]}}  {r[3]:<{widths[3]}}  {r[4]}".rstrip() for r in rows
+    )
+
+
+def emit_json(data):
+    json.dump(data, sys.stdout, indent=2, ensure_ascii=False)
+    sys.stdout.write("\n")
+
+
+PUBLIC_WINDOW_KEYS = ("id", "app", "appName", "class", "title", "monitor", "workspace", "guest", "minimized",
+                      "special", "focused", "floating", "fullscreen", "pid", "position", "size")
+
+
+def public(w):
+    return {k: w[k] for k in PUBLIC_WINDOW_KEYS}
+
+
+# --- karchy desktop -------------------------------------------------------
+
+
+def overview(desktop):
+    windows = desktop.shown_windows()
+    result = {"monitors": [], "minimized": [public(w) for w in windows if w["minimized"]]}
+    for m in desktop.monitors:
+        showing = (m.get("activeWorkspace") or {}).get("id")
+        ids = sorted({w["id"] for w in desktop.workspaces if w.get("monitor") == m["name"] and w["id"] > 0} | ({showing} if showing and showing > 0 else set()))
+        by_id = {w["id"]: w for w in desktop.workspaces}
+        block = desktop.blocks.get(m["name"])
+        entries = []
+        for ws_id in sorted(ids, key=lambda i: (block_of(i) != block, i)):
+            ws = by_id.get(ws_id, {"id": ws_id})
+            inside = [w for w in windows if not w["minimized"] and w["hyprlandWorkspace"] == ws.get("name", str(ws_id))]
+            entries.append({
+                "workspace": slot_of(ws_id),
+                "guest": block is not None and block_of(ws_id) != block,
+                "showing": ws_id == showing,
+                "layout": layout_of(ws),
+                "windows": [public(w) for w in inside],
+            })
+        result["monitors"].append({
+            "name": m["name"],
+            "description": m.get("description") or "",
+            "focused": bool(m.get("focused")),
+            "size": [m.get("width"), m.get("height")],
+            "scale": m.get("scale"),
+            "workspaces": entries,
+        })
+    return result
+
+
+def print_overview(data):
+    lines = []
+    for m in data["monitors"]:
+        lines.append(f"{m['name']}  {m['description']}" + (f"  ({t('desktop.focused')})" if m["focused"] else ""))
+        for ws in m["workspaces"]:
+            notes = [ws["layout"]] + ([t("desktop.showing")] if ws["showing"] else []) + ([t("desktop.guest")] if ws["guest"] else [])
+            lines.append(f"  {t('desktop.workspace', ws['workspace'])}  ({', '.join(notes)})")
+            for w in ws["windows"]:
+                lines.append(f"    {'*' if w['focused'] else ' '} {w['appName']} — {w['title']}  {w['id']}")
+            if not ws["windows"]:
+                lines.append(f"      ({t('desktop.empty')})")
+    if data["minimized"]:
+        lines.append(t("desktop.minimized"))
+        for w in data["minimized"]:
+            came_from = t("desktop.from", f"{w['monitor']} · {w['workspace']}")
+            lines.append(f"    {w['appName']} — {w['title']}  {w['id']}  {came_from}")
+    print("\n".join(lines))
+
+
+# --- karchy window ----------------------------------------------------------
+
+
+def window_command(args):
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    action, rest = args[0], args[1:]
+    if action == "list":
+        as_json, everything, words = "--json" in rest, "--all" in rest, [a for a in rest if not a.startswith("--")]
+        desktop = Desktop()
+        found = [w for w in desktop.shown_windows(everything) if matches(words_of(" ".join(words)), w["title"], w["appName"], w["app"], w["class"])]
+        if as_json:
+            emit_json([public(w) for w in found])
+        elif found:
+            print(format_windows(found))
+        else:
+            print(t("desktop.noWindowsMatch") if words else t("desktop.noWindows"))
+        return 0
+
+    if action == "wait":
+        timeout, words = take_option(rest, "--timeout", "30")
+        if not words:
+            raise Failure(t("desktop.usage", "karchy window wait <words> [--timeout <seconds>]"), 2)
+        selector = " ".join(words)
+        apps = load_apps()
+        sock = event_socket()
+        try:
+            found = wait_for(sock, seconds(timeout), lambda: first_or_none(window_matches(selector, apps)))
+        finally:
+            if sock:
+                sock.close()
+        if found is None:
+            raise Failure(t("desktop.waitTimedOut", selector, seconds(timeout), count=seconds(timeout)))
+        print(found["id"])
+        return 0
+
+    if action in ("focus", "close", "minimize", "restore", "screenshot"):
+        if not rest:
+            raise Failure(t("desktop.usage", f"karchy window {action} <window>" + (" [file]" if action == "screenshot" else "")), 2)
+        desktop = Desktop()
+        w = desktop.one_window(rest[0], unique=action == "close")
+        target = f'window = "address:{w["id"]}"'
+        if action == "screenshot":
+            print(capture_window(w, rest[1] if len(rest) > 1 else None))
+        elif action == "close":
+            dispatch(f"hl.dsp.window.close({{ {target} }})")
+        elif action == "minimize":
+            if not w["minimized"]:
+                subprocess.run([str(BIN / "karchy-hyprland-window-minimize"), w["id"]], check=True)
+        elif action == "restore" or w["minimized"]:
+            if w["minimized"]:
+                subprocess.run([str(BIN / "karchy-hyprland-window-restore"), w["id"]], check=True)
+            else:
+                dispatch(f"hl.dsp.focus({{ {target} }})")
+        else:
+            dispatch(f"hl.dsp.focus({{ {target} }})")
+        return 0
+
+    if action == "move":
+        monitor, rest = take_option(rest, "--monitor", None)
+        if len(rest) != 2:
+            raise Failure(t("desktop.usage", "karchy window move <window> <workspace> [--monitor <name>]"), 2)
+        desktop = Desktop()
+        w = desktop.one_window(rest[0])
+        ws_id, _ = desktop.workspace_id(rest[1], monitor)
+        move_window(w, ws_id)
+        return 0
+
+    raise Failure(t("desktop.unknownAction", action, "karchy window"), 2)
+
+
+def move_window(w, ws_id):
+    target = f'window = "address:{w["id"]}"'
+    if w["minimized"]:
+        subprocess.run([str(BIN / "karchy-hyprland-window-restore"), w["id"]], check=True)
+    dispatch(f'hl.dsp.window.move({{ workspace = "{ws_id}", follow = false, {target} }})')
+
+
+def seconds(timeout):
+    """A --timeout: whole seconds."""
+    if not re.fullmatch(r"[0-9]+", str(timeout)) or int(timeout) < 1:
+        raise Failure(t("desktop.timeoutSeconds"), 2)
+    return int(timeout)
+
+
+def first_or_none(items):
+    return items[0] if items else None
+
+
+def window_matches(selector, apps):
+    desktop = Desktop(with_apps=False)
+    desktop.apps, desktop.index = apps, app_index(apps)
+    desktop.windows = [desktop.window(c) for c in desktop.clients if c.get("mapped", True)]
+    return desktop.find_windows(selector)
+
+
+def take_option(args, name, default):
+    rest, value, i = [], default, 0
+    while i < len(args):
+        if args[i] == name and i + 1 < len(args):
+            value, i = args[i + 1], i + 2
+            continue
+        if args[i].startswith(name + "="):
+            value, i = args[i].split("=", 1)[1], i + 1
+            continue
+        rest.append(args[i])
+        i += 1
+    return value, rest
+
+
+# --- karchy app -------------------------------------------------------------
+
+
+def app_command(args):
+    if not args or args[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    action, rest = args[0], args[1:]
+    if action == "list":
+        as_json, everything = "--json" in rest, "--all" in rest
+        words = words_of(" ".join(a for a in rest if not a.startswith("--")))
+        apps = [a for a in load_apps() if (everything or a["listed"]) and matches(words, a["name"], a["id"], a["comment"])]
+        apps.sort(key=lambda a: a["name"].lower())
+        running = running_apps(apps)
+        if as_json:
+            emit_json([{"id": a["id"], "name": a["name"], "comment": a["comment"], "running": a["id"] in running,
+                        "windows": running.get(a["id"], []), "terminal": a["terminal"], "listed": a["listed"],
+                        "file": a["file"]} for a in apps])
+        elif apps:
+            width = max(len(a["name"]) for a in apps)
+            for a in apps:
+                print(f"{'*' if a['id'] in running else ' '} {a['name']:<{width}}  {a['id']}")
+        else:
+            print(t("desktop.noAppsMatch"))
+        return 0
+
+    if action == "open":
+        workspace, rest = take_option(rest, "--workspace", None)
+        monitor, rest = take_option(rest, "--monitor", None)
+        timeout, rest = take_option(rest, "--timeout", "30")
+        wait = "--wait" in rest
+        rest = [a for a in rest if a != "--wait"]
+        if not rest:
+            raise Failure(t("desktop.usage", "karchy app open <app> [args...] [--workspace <n>] [--monitor <name>] [--wait]"), 2)
+        return open_app(rest[0], rest[1:], workspace, monitor, wait, seconds(timeout))
+
+    raise Failure(t("desktop.unknownAction", action, "karchy app"), 2)
+
+
+def running_apps(apps):
+    index = app_index(apps)
+    running = {}
+    try:
+        clients = hyprctl_json("clients")
+    except Failure:
+        return running
+    for c in clients:
+        app = index.get((c.get("class") or "").lower()) or index.get((c.get("initialClass") or "").lower())
+        if app:
+            running.setdefault(app["id"], []).append(c["address"])
+    return running
+
+
+def open_app(query, app_args, workspace, monitor, wait, timeout):
+    apps = load_apps()
+    app = find_app(query, apps)
+    # The app starts in Hyprland's working folder, so a file given relative
+    # to the caller's is made whole.
+    app_args = [str(Path(a).resolve()) if not re.match(r"^[a-z][a-z0-9+.-]*:", a) and Path(a).exists() else a for a in app_args]
+    command = shlex.join(["uwsm-app", "--", f"{app['id']}.desktop", *app_args])
+
+    ws_id = None
+    if workspace is not None or monitor is not None:
+        desktop = Desktop(with_apps=False)
+        if workspace is None:
+            mon = desktop.monitor(monitor)
+            workspace = slot_of((mon.get("activeWorkspace") or {}).get("id") or 1)
+        ws_id, _ = desktop.workspace_id(workspace, monitor)
+
+    before = {c["address"] for c in hyprctl_json("clients")}
+    classes = app_classes(app)
+    sock = event_socket() if wait or ws_id is not None else None
+    rules = f", {{ workspace = \"{ws_id} silent\" }}" if ws_id is not None else ""
+    result = subprocess.run(["hyprctl", "eval", f"hl.exec_cmd({lua_string(command)}{rules})"], capture_output=True, text=True)
+    if result.returncode != 0 or result.stdout.strip() != "ok":
+        if sock:
+            sock.close()
+        raise Failure(t("desktop.couldNotStart", app["name"], result.stdout.strip() or result.stderr.strip()))
+    if sock is None:
+        return 0
+
+    def opened():
+        for c in hyprctl_json("clients"):
+            if c["address"] not in before and c.get("mapped", True) and \
+                    ((c.get("class") or "").lower() in classes or (c.get("initialClass") or "").lower() in classes):
+                return c
+        return None
+
+    try:
+        window = wait_for(sock, timeout, opened)
+    finally:
+        sock.close()
+    if window is None:
+        if wait:
+            raise Failure(t("desktop.noNewWindow", app["name"], timeout, count=timeout))
+        return 0
+    # An app that was already running opens its window from its first
+    # process, which the workspace rule doesn't follow.
+    if ws_id is not None and (window.get("workspace") or {}).get("id") != ws_id:
+        dispatch(f'hl.dsp.window.move({{ workspace = "{ws_id}", follow = false, window = "address:{window["address"]}" }})')
+    if wait:
+        print(window["address"])
+    return 0
+
+
+# --- Screenshots ----------------------------------------------------------
+
+
+def screenshot_path(file, label):
+    if file:
+        path = Path(file).expanduser()
+        if path.is_dir():
+            path = path / f"screenshot-{time.strftime('%Y-%m-%d_%H-%M-%S')}-{label}.png"
+    else:
+        folder = os.environ.get("KARCHY_SCREENSHOT_DIR") or os.environ.get("OMASNAP_SCREENSHOT_DIR")
+        if not folder:
+            try:
+                pictures = subprocess.run(["xdg-user-dir", "PICTURES"], capture_output=True, text=True).stdout.strip()
+            except OSError:
+                pictures = ""
+            folder = str(Path(pictures or Path.home() / "Pictures") / "Screenshots")
+        path = Path(folder) / f"screenshot-{time.strftime('%Y-%m-%d_%H-%M-%S')}-{label}.png"
+    path = path.resolve()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def safe_label(text):
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-").lower() or "window"
+
+
+def grim(args, path):
+    # A window that has only just opened may not have drawn its first frame,
+    # and grim then fails without a word: it gets a moment to draw.
+    for delay in (0, 0.2, 0.5, 1.0):
+        time.sleep(delay)
+        result = subprocess.run(["grim", *args, str(path)], capture_output=True, text=True)
+        if result.returncode == 0:
+            return str(path)
+        if result.stderr.strip():
+            break
+    raise Failure(t("desktop.screenshotFailed", result.stderr.strip() or t("desktop.nothingToCapture")))
+
+
+def capture_window(w, file):
+    if not w.get("stableId"):
+        raise Failure(t("desktop.noToplevelId"))
+    return grim(["-T", w["stableId"]], screenshot_path(file, safe_label(w["app"].rsplit(".", 1)[-1])))
+
+
+SHOT_USAGE = "karchy capture screenshot --screen [<monitor>|all] [file] | --window <window> [file]"
+
+
+def shot_command(args):
+    if not args or args[0] in ("-h", "--help"):
+        print(t("desktop.usage", SHOT_USAGE))
+        return 0
+    if args[0] == "--window":
+        if len(args) < 2:
+            raise Failure(t("desktop.usage", "karchy capture screenshot --window <window> [file]"), 2)
+        desktop = Desktop()
+        print(capture_window(desktop.one_window(args[1]), args[2] if len(args) > 2 else None))
+        return 0
+    if args[0] == "--screen":
+        rest = args[1:]
+        desktop = Desktop(with_apps=False)
+        names = {m["name"].lower() for m in desktop.monitors} | {"all"}
+        target = None
+        # A file has a folder or an image's extension in its name; another
+        # word names a monitor.
+        if rest and (rest[0].lower() in names or not ("/" in rest[0] or re.search(r"\.(png|jpe?g|ppm)$", rest[0], re.I))):
+            target, rest = rest[0], rest[1:]
+        file = rest[0] if rest else None
+        if target and target.lower() == "all":
+            print(grim([], screenshot_path(file, "all-screens")))
+        else:
+            monitor = desktop.monitor(target)
+            print(grim(["-o", monitor["name"]], screenshot_path(file, safe_label(monitor["name"]))))
+        return 0
+    raise Failure(t("desktop.usage", SHOT_USAGE), 2)
+
+
+# --- main -------------------------------------------------------------------
+
+
+def main(argv):
+    try:
+        if argv and argv[0] == "window":
+            return window_command(argv[1:])
+        if argv and argv[0] == "app":
+            return app_command(argv[1:])
+        if argv and argv[0] == "shot":
+            return shot_command(argv[1:])
+        if argv and argv[0] in ("-h", "--help"):
+            print(__doc__)
+            return 0
+        unknown = [a for a in argv if a != "--json"]
+        if unknown:
+            raise Failure(t("desktop.unknownArgument", unknown[0]), 2)
+        data = overview(Desktop())
+        if "--json" in argv:
+            emit_json(data)
+        else:
+            print_overview(data)
+        return 0
+    except Failure as failure:
+        print(failure, file=sys.stderr)
+        return failure.status
+    except BrokenPipeError:
+        return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
