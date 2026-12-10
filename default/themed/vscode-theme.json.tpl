@@ -4,40 +4,55 @@
     "type": "{{ theme_type }}",
     "semanticHighlighting": true,
     "semanticTokenColors": {
-        "parameter": "{{ cyan }}",
-        "parameter.declaration": "{{ cyan }}",
+        "parameter": "{{ foreground }}",
+        "parameter.declaration": "{{ foreground }}",
         "variable": "{{ foreground }}",
         "variable.declaration": "{{ foreground }}",
-        "variable.readonly": "{{ bright_yellow }}",
+        "variable.readonly": "{{ foreground }}",
         "variable.defaultLibrary": "{{ foreground }}",
-        "property": "{{ cyan }}",
-        "property.declaration": "{{ cyan }}",
-        "property.readonly": "{{ cyan }}",
-        "function": "{{ blue }}",
-        "function.declaration": "{{ blue }}",
-        "function.defaultLibrary": "{{ cyan }}",
-        "method": "{{ blue }}",
-        "method.declaration": "{{ blue }}",
-        "class": "{{ yellow }}",
-        "class.declaration": "{{ yellow }}",
-        "class.defaultLibrary": "{{ yellow }}",
-        "interface": "{{ yellow }}",
-        "interface.declaration": "{{ yellow }}",
-        "enum": "{{ yellow }}",
-        "enumMember": "{{ orange }}",
-        "type": "{{ yellow }}",
-        "type.declaration": "{{ yellow }}",
-        "type.defaultLibrary": "{{ foreground }}",
-        "typeParameter": "{{ yellow }}",
-        "namespace": "{{ blue }}",
-        "macro": "{{ cyan }}",
-        "decorator": "{{ blue }}",
-        "string": "{{ green }}",
-        "number": "{{ orange }}",
-        "boolean": "{{ orange }}",
-        "regexp": "{{ bright_cyan }}",
-        "operator": "{{ bright_blue }}",
-        "keyword": "{{ bright_magenta }}",
+        "variable.readonly.defaultLibrary:go": "{{ code_value }}",
+        "property": "{{ foreground }}",
+        "property.declaration": "{{ foreground }}",
+        "property.readonly": "{{ foreground }}",
+        "event": "{{ foreground }}",
+        "tomlArrayKey": "{{ code_function }}",
+        "tomlTableKey": "{{ code_function }}",
+        "function": "{{ code_function }}",
+        "function.declaration": "{{ code_function }}",
+        "function.defaultLibrary": "{{ code_function }}",
+        "method": "{{ code_function }}",
+        "method.declaration": "{{ code_function }}",
+        "class": "{{ code_type }}",
+        "class.declaration": "{{ code_type }}",
+        "class.defaultLibrary": "{{ code_type }}",
+        "interface": "{{ code_type }}",
+        "interface.declaration": "{{ code_type }}",
+        "enum": "{{ code_type }}",
+        "enumMember": "{{ code_value }}",
+        "errorTag": "{{ code_value }}",
+        "type": "{{ code_type }}",
+        "type.declaration": "{{ code_type }}",
+        "type.defaultLibrary": "{{ code_type }}",
+        "typeParameter": "{{ code_type }}",
+        "lifetime": "{{ code_type }}",
+        "label": "{{ foreground }}",
+        "delegate": "{{ code_type }}",
+        "namespace": "{{ foreground }}",
+        "macro": "{{ code_function }}",
+        "decorator": "{{ code_function }}",
+        "decorator:rust": "{{ code_function }}",
+        "attribute": "{{ code_function }}",
+        "keyword.attribute:rust": "{{ code_function }}",
+        "string": "{{ code_string }}",
+        "escapeSequence": "{{ code_operator }}",
+        "formatSpecifier": "{{ code_operator }}",
+        "stringEscapeCharacter": "{{ code_operator }}",
+        "number": "{{ code_value }}",
+        "boolean": "{{ code_value }}",
+        "regexp": "{{ code_regex }}",
+        "operator": "{{ code_operator }}",
+        "operatorOverloaded": "{{ code_operator }}",
+        "keyword": "{{ code_keyword }}",
         "comment": {"foreground": "{{ muted }}", "fontStyle": "italic"},
         "comment.documentation": {"foreground": "{{ muted }}", "fontStyle": "italic"}
     },
@@ -768,38 +783,38 @@
         },
         {
             "name": "Variable",
-            "scope": ["variable", "string constant.other.placeholder"],
+            "scope": ["variable", "string constant.other.placeholder", "support.type.metaclass.python", "entity.name.variable.preprocessor.symbol.cs", "support.type.object.module", "support.type.custom-property", "entity.name.class.lua", "meta.embedded.lua"],
             "settings": {
                 "foreground": "{{ foreground }}"
             }
         },
         {
             "name": "Variable Parameter",
-            "scope": ["variable.parameter", "entity.name.variable.parameter", "meta.function.parameter"],
+            "scope": ["variable.parameter", "entity.name.variable.parameter", "meta.function.parameter", "meta.function.parameter variable.other.php", "meta.function.parameter punctuation.definition.variable.php", "meta.parameters entity.name.function", "variable.language.self.lua"],
             "settings": {
-                "foreground": "{{ cyan }}",
+                "foreground": "{{ foreground }}",
                 "fontStyle": "italic"
             }
         },
         {
             "name": "Variable Property",
-            "scope": ["variable.other.property", "variable.other.object.property"],
+            "scope": ["variable.other.property", "variable.other.object.property", "variable.other.member", "entity.name.variable.field", "entity.name.variable.property", "entity.name.variable.event", "variable.other.class.php", "variable.object.property", "variable.other.constant.property", "support.variable.property", "entity.other.attribute.lua"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ foreground }}"
             }
         },
         {
             "name": "Variable Constant",
-            "scope": ["variable.other.constant"],
+            "scope": ["variable.other.constant", "source.php support.constant"],
             "settings": {
-                "foreground": "{{ bright_yellow }}"
+                "foreground": "{{ foreground }}"
             }
         },
         {
             "name": "Enum Member",
-            "scope": ["variable.other.enummember"],
+            "scope": ["variable.other.enummember", "entity.name.variable.enum-member", "constant.character.enum.graphql", "support.type.location.graphql", "entity.name.error.zig"],
             "settings": {
-                "foreground": "{{ orange }}"
+                "foreground": "{{ code_value }}"
             }
         },
         {
@@ -814,211 +829,317 @@
             "name": "Invalid Deprecated",
             "scope": ["invalid.deprecated"],
             "settings": {
-                "foreground": "{{ yellow }}",
+                "foreground": "{{ red }}",
                 "fontStyle": "strikethrough"
             }
         },
         {
             "name": "Keyword",
-            "scope": ["keyword", "storage.type.class", "storage.type.function"],
+            "scope": ["keyword", "storage.type", "storage.modifier", "storage.type.built-in.primitive", "storage.type.class", "storage.type.function", "support.function.construct", "variable.other.value.cs", "variable.language.discard.cs", "storage.type.alias.shell"],
             "settings": {
-                "foreground": "{{ bright_magenta }}"
-            }
-        },
-        {
-            "name": "Storage Modifier",
-            "scope": ["storage.modifier"],
-            "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_keyword }}"
             }
         },
         {
             "name": "Keyword Control",
             "scope": ["keyword.control", "keyword.control.flow"],
             "settings": {
-                "foreground": "{{ bright_magenta }}"
-            }
-        },
-        {
-            "name": "Keyword Import",
-            "scope": ["keyword.control.import", "keyword.control.export", "keyword.control.from", "keyword.control.as"],
-            "settings": {
-                "foreground": "{{ blue }}"
+                "foreground": "{{ code_keyword }}"
             }
         },
         {
             "name": "Keyword Operator",
-            "scope": ["keyword.operator", "keyword.operator.new", "keyword.operator.expression", "keyword.operator.logical", "keyword.operator.comparison"],
+            "scope": ["keyword.operator", "keyword.operator.logical", "keyword.operator.comparison", "storage.type.function.arrow", "constant.language.import-export-all", "punctuation.or.graphql"],
             "settings": {
-                "foreground": "{{ bright_blue }}"
+                "foreground": "{{ code_operator }}"
+            }
+        },
+        {
+            "name": "Keyword Operator Word",
+            "scope": ["keyword.operator.new", "keyword.operator.expression", "keyword.operator.type.asserts", "keyword.operator.logical.and.media.css", "keyword.operator.logical.not.media.css", "keyword.operator.logical.only.media.css", "keyword.operator.logical.feature", "keyword.operator.logical.scss", "keyword.operator.logic.media.less", "keyword.operator.logical.python", "keyword.operator.sizeof", "keyword.operator.wordlike keyword.operator", "keyword.operator.functionlike keyword.operator", "keyword.operator.as.php", "keyword.operator.type.php", "keyword.operator.logical.lua"],
+            "settings": {
+                "foreground": "{{ code_keyword }}"
             }
         },
         {
             "name": "Operator",
-            "scope": ["punctuation.accessor", "punctuation.separator.key-value"],
+            "scope": ["punctuation.accessor", "punctuation.separator.question-mark.cs", "punctuation.separator.dot-access", "punctuation.separator.pointer-access", "punctuation.separator.inheritance.php", "punctuation.definition.arrow.php", "keyword.definition.arrow.php", "storage.modifier.pointer", "storage.modifier.reference", "entity.name.operator", "punctuation.separator.scope-resolution"],
             "settings": {
-                "foreground": "{{ bright_blue }}"
+                "foreground": "{{ code_operator }}"
             }
         },
         {
             "name": "Type",
-            "scope": ["storage.type", "entity.name.type"],
+            "scope": ["entity.name.type", "support.type", "storage.type.built-in"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_type }}"
             }
         },
         {
             "name": "Type Builtin",
-            "scope": ["storage.type.primitive", "support.type"],
+            "scope": ["storage.type.primitive", "support.type.primitive", "support.type.builtin"],
             "settings": {
-                "foreground": "{{ foreground }}"
+                "foreground": "{{ code_keyword }}"
+            }
+        },
+        {
+            "name": "Type Builtin Name",
+            "scope": ["support.type.python", "support.type.exception.python", "storage.type.numeric.go", "storage.type.string.go", "storage.type.error.go", "storage.type.byte.go", "storage.type.boolean.go", "storage.type.rune.go", "storage.type.uintptr.go", "storage.type.numeric.rust", "storage.type.primitive.rust", "support.type.primitive.odin", "keyword.type.integer.zig", "keyword.type.c.zig"],
+            "settings": {
+                "foreground": "{{ code_type }}"
             }
         },
         {
             "name": "Type Class",
-            "scope": ["entity.name.type.class", "support.class", "entity.other.inherited-class"],
+            "scope": ["entity.name.type.class", "support.class", "entity.other.inherited-class", "support.attribute"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_type }}"
             }
         },
         {
             "name": "Type Interface",
             "scope": ["entity.name.type.interface"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_type }}"
             }
         },
         {
             "name": "Type Enum",
             "scope": ["entity.name.type.enum"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_type }}"
             }
         },
         {
             "name": "Type Parameter",
             "scope": ["entity.name.type.parameter"],
             "settings": {
-                "foreground": "{{ yellow }}",
+                "foreground": "{{ code_type }}",
                 "fontStyle": "italic"
             }
         },
         {
             "name": "Namespace",
-            "scope": ["entity.name.namespace", "entity.name.type.module"],
+            "scope": ["entity.name.namespace", "entity.name.type.module", "entity.name.type.namespace", "support.other.namespace", "entity.name.module", "storage.modifier.import", "storage.modifier.package"],
             "settings": {
-                "foreground": "{{ blue }}"
+                "foreground": "{{ foreground }}"
             }
         },
         {
             "name": "Function",
-            "scope": ["entity.name.function", "meta.function-call.generic"],
+            "scope": ["entity.name.function", "meta.function-call.generic", "support.function"],
             "settings": {
-                "foreground": "{{ blue }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "Function Builtin",
-            "scope": ["support.function"],
+            "scope": ["support.function.builtin", "support.function.library", "support.function.std.rust", "support.function.kernel.ruby", "support.function.lua", "support.function.zig"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}",
+                "fontStyle": "bold"
             }
         },
         {
             "name": "Function Method",
             "scope": ["entity.name.function.method", "meta.method.declaration"],
             "settings": {
-                "foreground": "{{ blue }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "Function Decorator",
-            "scope": ["entity.name.function.decorator", "meta.decorator", "punctuation.decorator"],
+            "scope": ["entity.name.function.decorator", "meta.decorator", "punctuation.decorator", "meta.decorator variable.other.readwrite", "punctuation.definition.decorator.python", "meta.function.decorator.python support.type.python"],
             "settings": {
-                "foreground": "{{ cyan }}",
+                "foreground": "{{ code_function }}",
                 "fontStyle": "italic"
             }
         },
         {
             "name": "Punctuation",
-            "scope": ["punctuation", "meta.brace", "meta.bracket"],
+            "scope": ["punctuation", "meta.brace", "meta.bracket", "keyword.operator.return-value.php", "storage.modifier.array.bracket", "source.lua", "source.zig", "punctuation.section.embedded.begin.lua", "punctuation.section.embedded.end.lua", "punctuation.separator.key-value.zig", "keyword.operator.type.annotation.odin", "punctuation.separator.key-value.html", "meta.tag.xml", "meta.tag.preprocessor.xml"],
+            "settings": {
+                "foreground": "{{ dark_foreground }}"
+            }
+        },
+        {
+            "name": "Punctuation Type Annotation",
+            "scope": ["keyword.operator.type.annotation", "keyword.operator.optional", "keyword.operator.definiteassignment", "keyword.operator.type.modifier", "keyword.operator.nulltype.graphql", "meta.tag.attributes keyword.operator.assignment"],
             "settings": {
                 "foreground": "{{ dark_foreground }}"
             }
         },
         {
             "name": "Constant Numeric",
-            "scope": ["constant.numeric", "constant.numeric.integer", "constant.numeric.float", "constant.numeric.hex", "constant.numeric.octal", "constant.numeric.binary"],
+            "scope": ["constant.numeric", "constant.numeric.integer", "constant.numeric.float", "constant.numeric.hex", "constant.numeric.octal", "constant.numeric.binary", "keyword.other.unit", "storage.type.numeric.bigint"],
             "settings": {
-                "foreground": "{{ orange }}"
+                "foreground": "{{ code_value }}"
+            }
+        },
+        {
+            "name": "Number Affix",
+            "scope": ["storage.type.number.python", "storage.type.imaginary.number.python", "keyword.other.unit.hexadecimal.go", "keyword.other.unit.octal.go", "keyword.other.unit.binary.go", "keyword.other.unit.imaginary.go", "keyword.other.unit.exponent.decimal.go", "keyword.other.unit.exponent.hexadecimal.go", "constant.numeric storage.type.numeric.rust", "punctuation.separator.dot.decimal.rust"],
+            "settings": {
+                "foreground": "{{ code_value }}"
             }
         },
         {
             "name": "Constant Boolean",
             "scope": ["constant.language.boolean"],
             "settings": {
-                "foreground": "{{ orange }}"
+                "foreground": "{{ code_value }}"
             }
         },
         {
             "name": "Constant Builtin",
             "scope": ["constant.language", "constant.language.null", "constant.language.undefined"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_value }}"
+            }
+        },
+        {
+            "name": "C# Keyword Literal",
+            "scope": ["source.cs constant.language", "source.cs constant.language.boolean", "source.cs constant.language.null"],
+            "settings": {
+                "foreground": "{{ code_keyword }}"
+            }
+        },
+        {
+            "name": "Constant Builtin Name",
+            "scope": ["constant.language.nan", "constant.language.infinity"],
+            "settings": {
+                "foreground": "{{ foreground }}"
             }
         },
         {
             "name": "Constant Character",
             "scope": ["constant.character"],
             "settings": {
-                "foreground": "{{ green }}"
+                "foreground": "{{ code_string }}"
             }
         },
         {
             "name": "Constant Character Escape",
-            "scope": ["constant.character.escape"],
+            "scope": ["constant.character.escape", "constant.character.entity", "constant.character.entity punctuation.definition.entity", "constant.character.entity punctuation.definition.constant"],
             "settings": {
-                "foreground": "{{ bright_magenta }}"
+                "foreground": "{{ code_operator }}"
             }
         },
         {
             "name": "String",
-            "scope": ["string", "string.quoted", "string.template"],
+            "scope": ["string", "string.quoted", "string.template", "punctuation.definition.string", "punctuation.definition.char"],
             "settings": {
-                "foreground": "{{ green }}"
+                "foreground": "{{ code_string }}"
+            }
+        },
+        {
+            "name": "String Quote",
+            "scope": ["punctuation.definition.string.begin.python", "punctuation.definition.string.end.python", "punctuation.definition.string.begin.go", "punctuation.definition.string.end.go", "punctuation.definition.string.rust", "punctuation.definition.string.raw.rust", "punctuation.definition.char.rust"],
+            "settings": {
+                "foreground": "{{ code_string }}"
+            }
+        },
+        {
+            "name": "String Prefix",
+            "scope": ["storage.type.string.python"],
+            "settings": {
+                "foreground": "{{ code_string }}"
+            }
+        },
+        {
+            "name": "String Format",
+            "scope": ["storage.type.format.python", "constant.other.placeholder.go", "punctuation.definition.interpolation.rust"],
+            "settings": {
+                "foreground": "{{ code_operator }}"
+            }
+        },
+        {
+            "name": "Go Rune",
+            "scope": ["string.quoted.rune.go", "string.quoted.rune.go punctuation.definition.string.begin.go", "string.quoted.rune.go punctuation.definition.string.end.go", "constant.other.rune.go"],
+            "settings": {
+                "foreground": "{{ code_value }}"
             }
         },
         {
             "name": "String Interpolation",
             "scope": ["punctuation.definition.template-expression", "punctuation.section.embedded", "meta.embedded.line"],
             "settings": {
-                "foreground": "{{ bright_blue }}"
+                "foreground": "{{ code_operator }}"
             }
         },
         {
             "name": "String Regexp",
-            "scope": ["string.regexp", "constant.other.character-class.regexp", "constant.character.escape.regexp"],
+            "scope": ["string.regexp", "constant.character.escape.regexp", "storage.modifier.flag.regexp"],
             "settings": {
-                "foreground": "{{ bright_cyan }}"
+                "foreground": "{{ code_regex }}"
+            }
+        },
+        {
+            "name": "Regexp Class",
+            "scope": ["constant.other.character-class.regexp", "constant.character.character-class.regexp", "constant.other.character-class.set.regexp", "constant.character.set.regexp"],
+            "settings": {
+                "foreground": "{{ code_keyword }}"
+            }
+        },
+        {
+            "name": "Regexp Anchor",
+            "scope": ["keyword.control.anchor.regexp", "keyword.operator.or.regexp"],
+            "settings": {
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "Regexp Group",
+            "scope": ["punctuation.definition.group.regexp", "punctuation.definition.group.assertion.regexp", "punctuation.definition.character-class.regexp", "support.other.parenthesis.regexp"],
+            "settings": {
+                "foreground": "{{ code_string }}"
             }
         },
         {
             "name": "Support",
-            "scope": ["support.type.property-name", "support.constant"],
+            "scope": ["support.type.property-name", "support.type.map.key"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "Support Constant",
+            "scope": ["support.constant"],
+            "settings": {
+                "foreground": "{{ code_value }}"
             }
         },
         {
             "name": "Tag",
-            "scope": ["entity.name.tag", "meta.tag"],
+            "scope": ["entity.name.tag"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "Tag Attribute",
             "scope": ["entity.other.attribute-name"],
+            "settings": {
+                "foreground": "{{ code_operator }}"
+            }
+        },
+        {
+            "name": "Tag Namespace",
+            "scope": ["entity.name.tag.namespace", "entity.other.attribute-name.namespace"],
+            "settings": {
+                "foreground": "{{ foreground }}"
+            }
+        },
+        {
+            "name": "Markup Doctype",
+            "scope": ["meta.tag.metadata.doctype.html entity.name.tag.html"],
+            "settings": {
+                "foreground": "{{ code_keyword }}"
+            }
+        },
+        {
+            "name": "Markup Doctype Name",
+            "scope": ["meta.tag.metadata.doctype.html entity.other.attribute-name.html"],
             "settings": {
                 "foreground": "{{ foreground }}"
             }
@@ -1027,28 +1148,28 @@
             "name": "CSS Property",
             "scope": ["support.type.property-name.css", "support.type.vendored.property-name.css", "meta.property-name.css"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "CSS Value",
             "scope": ["support.constant.property-value.css", "meta.property-value.css"],
             "settings": {
-                "foreground": "{{ foreground }}"
+                "foreground": "{{ code_string }}"
             }
         },
         {
             "name": "CSS Selector",
-            "scope": ["entity.other.attribute-name.class.css", "entity.other.attribute-name.id.css"],
+            "scope": ["entity.other.attribute-name.class", "entity.other.attribute-name.id", "entity.other.attribute-name.placeholder"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_operator }}"
             }
         },
         {
             "name": "CSS Pseudo",
-            "scope": ["entity.other.attribute-name.pseudo-class.css", "entity.other.attribute-name.pseudo-element.css"],
+            "scope": ["entity.other.attribute-name.pseudo-class", "entity.other.attribute-name.pseudo-element"],
             "settings": {
-                "foreground": "{{ cyan }}",
+                "foreground": "{{ code_operator }}",
                 "fontStyle": "italic"
             }
         },
@@ -1056,7 +1177,7 @@
             "name": "CSS Units",
             "scope": ["keyword.other.unit.css"],
             "settings": {
-                "foreground": "{{ orange }}"
+                "foreground": "{{ code_value }}"
             }
         },
         {
@@ -1105,7 +1226,7 @@
             "name": "Markdown Heading",
             "scope": ["markup.heading", "entity.name.section.markdown", "punctuation.definition.heading.markdown"],
             "settings": {
-                "foreground": "{{ blue }}",
+                "foreground": "{{ code_function }}",
                 "fontStyle": "bold"
             }
         },
@@ -1136,7 +1257,7 @@
             "name": "Markdown Code",
             "scope": ["markup.inline.raw", "markup.fenced_code.block", "markup.raw.block"],
             "settings": {
-                "foreground": "{{ green }}"
+                "foreground": "{{ code_string }}"
             }
         },
         {
@@ -1149,9 +1270,9 @@
         },
         {
             "name": "Markdown List",
-            "scope": ["punctuation.definition.list.begin.markdown", "markup.list.numbered", "markup.list.unnumbered"],
+            "scope": ["punctuation.definition.list.begin.markdown"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_operator }}"
             }
         },
         {
@@ -1177,15 +1298,22 @@
         },
         {
             "name": "This/Self",
-            "scope": ["variable.language.this", "variable.language.self", "variable.language.special.self"],
+            "scope": ["variable.language.this", "variable.language.self", "variable.language.base", "variable.language.super", "variable.language.this.php punctuation.definition.variable.php"],
             "settings": {
-                "foreground": "{{ foreground }}",
+                "foreground": "{{ code_keyword }}",
                 "fontStyle": "italic"
             }
         },
         {
             "name": "Object Keys",
-            "scope": ["meta.object-literal.key", "string.unquoted.label.js"],
+            "scope": ["meta.object-literal.key", "string.unquoted.alias.graphql", "string.unquoted.graphql", "constant.object.key.graphql"],
+            "settings": {
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "Label",
+            "scope": ["string.unquoted.label.js", "entity.name.label", "string.tag.lua"],
             "settings": {
                 "foreground": "{{ foreground }}"
             }
@@ -1194,7 +1322,7 @@
             "name": "Rust Lifetime",
             "scope": ["entity.name.type.lifetime.rust", "punctuation.definition.lifetime.rust"],
             "settings": {
-                "foreground": "{{ cyan }}",
+                "foreground": "{{ code_type }}",
                 "fontStyle": "italic"
             }
         },
@@ -1202,12 +1330,48 @@
             "name": "Rust Macro",
             "scope": ["entity.name.function.macro.rust", "support.function.macro.rust"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "Rust Keyword",
+            "scope": ["storage.type.rust", "entity.name.function.macro.rules.rust"],
+            "settings": {
+                "foreground": "{{ code_keyword }}"
+            }
+        },
+        {
+            "name": "Rust Attribute",
+            "scope": ["meta.attribute.rust", "meta.attribute.rust entity.name.type.rust"],
+            "settings": {
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "Rust Enum Variant",
+            "scope": ["entity.name.type.option.rust", "entity.name.type.result.rust"],
+            "settings": {
+                "foreground": "{{ code_value }}"
+            }
+        },
+        {
+            "name": "Rust Parameter",
+            "scope": ["meta.function.definition.rust variable.other.rust"],
+            "settings": {
+                "foreground": "{{ foreground }}",
+                "fontStyle": "italic"
+            }
+        },
+        {
+            "name": "Rust Separator",
+            "scope": ["keyword.operator.key-value.rust"],
+            "settings": {
+                "foreground": "{{ dark_foreground }}"
             }
         },
         {
             "name": "Shell Variable",
-            "scope": ["variable.other.normal.shell", "variable.other.positional.shell", "variable.other.bracket.shell"],
+            "scope": ["variable.other.normal.shell", "variable.other.positional.shell", "variable.other.bracket.shell", "variable.language.special.shell"],
             "settings": {
                 "foreground": "{{ foreground }}"
             }
@@ -1216,75 +1380,147 @@
             "name": "Shell Command",
             "scope": ["entity.name.command.shell"],
             "settings": {
-                "foreground": "{{ blue }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "Shell Builtin",
             "scope": ["support.function.builtin.shell"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "Shell Operator",
+            "scope": ["punctuation.separator.statement.and.shell", "punctuation.separator.statement.or.shell"],
+            "settings": {
+                "foreground": "{{ code_operator }}"
             }
         },
         {
             "name": "YAML Key",
             "scope": ["entity.name.tag.yaml"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "YAML Constant",
+            "scope": ["constant.language.boolean.yaml", "constant.language.null.yaml"],
+            "settings": {
+                "foreground": "{{ code_value }}"
+            }
+        },
+        {
+            "name": "YAML Anchor",
+            "scope": ["entity.name.type.anchor.yaml", "variable.other.anchor.yaml", "variable.other.alias.yaml"],
+            "settings": {
+                "foreground": "{{ foreground }}"
+            }
+        },
+        {
+            "name": "YAML Tag",
+            "scope": ["storage.type.tag-handle.yaml", "storage.type.tag.yaml", "storage.type.tag.shorthand.yaml", "storage.type.tag.verbatim.yaml", "storage.type.tag.non-specific.yaml"],
+            "settings": {
+                "foreground": "{{ code_type }}"
+            }
+        },
+        {
+            "name": "YAML Block Scalar",
+            "scope": ["keyword.control.flow.block-scalar.literal.yaml", "keyword.control.flow.block-scalar.folded.yaml", "storage.modifier.chomping-indicator.yaml"],
+            "settings": {
+                "foreground": "{{ dark_foreground }}"
             }
         },
         {
             "name": "TOML Key",
             "scope": ["keyword.key.toml", "support.type.property-name.toml"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "TOML Table",
-            "scope": ["entity.other.attribute-name.table.toml", "support.type.property-name.table.toml"],
+            "scope": ["entity.other.attribute-name.table.toml", "support.type.property-name.table.toml", "support.type.property-name.array.toml"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_function }}",
+                "fontStyle": "bold"
+            }
+        },
+        {
+            "name": "TOML Constant",
+            "scope": ["constant.language.boolean.toml", "constant.other.time.date.toml", "constant.other.time.time.toml", "constant.other.time.datetime.local.toml", "constant.other.time.datetime.offset.toml"],
+            "settings": {
+                "foreground": "{{ code_value }}"
             }
         },
         {
             "name": "INI Section",
-            "scope": ["entity.name.section.group-title.ini", "punctuation.definition.entity.ini"],
+            "scope": ["entity.name.section.group-title.ini"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_function }}",
+                "fontStyle": "bold"
             }
         },
         {
             "name": "INI Key",
             "scope": ["keyword.other.definition.ini"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "Make Target",
             "scope": ["entity.name.function.target.makefile"],
             "settings": {
-                "foreground": "{{ blue }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
             "name": "Make Variable",
-            "scope": ["variable.other.makefile"],
+            "scope": ["variable.other.makefile", "variable.language.makefile"],
             "settings": {
                 "foreground": "{{ foreground }}"
             }
         },
         {
-            "name": "Go Package",
-            "scope": ["entity.name.package.go"],
+            "name": "Make Operator",
+            "scope": ["punctuation.separator.key-value.makefile"],
             "settings": {
-                "foreground": "{{ blue }}"
+                "foreground": "{{ code_operator }}"
+            }
+        },
+        {
+            "name": "Make Target Separator",
+            "scope": ["meta.scope.target.makefile punctuation.separator.key-value.makefile"],
+            "settings": {
+                "foreground": "{{ dark_foreground }}"
+            }
+        },
+        {
+            "name": "Go Package",
+            "scope": ["entity.name.package.go", "entity.name.type.package.go", "variable.other.import.go", "entity.name.import.go"],
+            "settings": {
+                "foreground": "{{ foreground }}"
+            }
+        },
+        {
+            "name": "Java Type",
+            "scope": ["storage.type.java", "storage.type.generic.java", "storage.type.object.array.java"],
+            "settings": {
+                "foreground": "{{ code_type }}"
+            }
+        },
+        {
+            "name": "Java Package",
+            "scope": ["storage.modifier.import.java", "storage.modifier.package.java"],
+            "settings": {
+                "foreground": "{{ foreground }}"
             }
         },
         {
             "name": "Python Self",
-            "scope": ["variable.parameter.function.language.special.self.python"],
+            "scope": ["variable.parameter.function.language.special.self.python", "variable.parameter.function.language.special.cls.python", "variable.language.special.self.python", "variable.language.special.cls.python"],
             "settings": {
                 "foreground": "{{ foreground }}",
                 "fontStyle": "italic"
@@ -1292,9 +1528,17 @@
         },
         {
             "name": "Python Magic",
-            "scope": ["support.function.magic.python", "support.variable.magic.python"],
+            "scope": ["support.function.magic.python"],
             "settings": {
-                "foreground": "{{ cyan }}",
+                "foreground": "{{ code_function }}",
+                "fontStyle": "italic"
+            }
+        },
+        {
+            "name": "Python Magic Variable",
+            "scope": ["support.variable.magic.python"],
+            "settings": {
+                "foreground": "{{ foreground }}",
                 "fontStyle": "italic"
             }
         },
@@ -1307,35 +1551,50 @@
         },
         {
             "name": "C Preprocessor",
-            "scope": ["meta.preprocessor.c", "meta.preprocessor.include.c", "keyword.control.directive.include.c"],
+            "scope": ["meta.preprocessor.c", "meta.preprocessor.include.c", "keyword.control.directive", "keyword.control.directive punctuation.definition.directive", "entity.name.function.preprocessor", "entity.name.other.preprocessor"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
             }
         },
         {
-            "name": "C# Attribute",
-            "scope": ["meta.attribute.csharp", "entity.name.type.attribute.csharp"],
+            "name": "Odin Directive",
+            "scope": ["entity.name.tag.odin", "keyword.other.odin", "keyword.control.attribute.odin", "entity.other.attribute-name.odin"],
             "settings": {
-                "foreground": "{{ cyan }}"
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "C# Preprocessor",
+            "scope": ["meta.preprocessor.cs", "meta.preprocessor.cs keyword.preprocessor", "meta.preprocessor.cs punctuation.separator.hash"],
+            "settings": {
+                "foreground": "{{ code_function }}"
+            }
+        },
+        {
+            "name": "Doc Comment",
+            "scope": ["comment.block.documentation.cs entity.name.tag", "comment.block.documentation.cs entity.other.attribute-name", "comment.block.documentation.cs punctuation", "comment.block.documentation.cs punctuation.definition.tag", "comment.block.documentation.cs punctuation.separator.equals", "comment.block.documentation.cs punctuation.definition.string", "comment.block.documentation.cs string.quoted", "comment.block.documentation.phpdoc.php keyword"],
+            "settings": {
+                "foreground": "{{ muted }}",
+                "fontStyle": "italic"
             }
         },
         {
             "name": "SQL Keyword",
             "scope": ["keyword.other.DML.sql", "keyword.other.DDL.sql"],
             "settings": {
-                "foreground": "{{ bright_magenta }}"
+                "foreground": "{{ code_keyword }}"
             }
         },
         {
             "name": "GraphQL Type",
-            "scope": ["support.type.graphql", "entity.name.type.graphql"],
+            "scope": ["support.type.graphql", "entity.name.type.graphql", "support.type.builtin.graphql", "entity.scalar.graphql"],
             "settings": {
-                "foreground": "{{ yellow }}"
+                "foreground": "{{ code_type }}"
             }
         },
         {
             "name": "GraphQL Field",
-            "scope": ["variable.graphql", "variable.other.graphql"],
+            "scope": ["variable.graphql", "variable.other.graphql", "variable.arguments.graphql"],
             "settings": {
                 "foreground": "{{ foreground }}"
             }

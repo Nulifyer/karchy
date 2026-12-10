@@ -244,6 +244,16 @@ resolve_theme_colors() {
   alias_theme_color purple magenta
   alias_theme_color bright_purple bright_magenta
 
+  # Code editors colour each kind of token by its role. A theme whose palette
+  # makes a role hard to read sets the code_ key alone, so terminals keep theirs.
+  [[ ${THEME_COLORS[code_keyword]} ]]  || THEME_COLORS[code_keyword]="${THEME_COLORS[red]}"
+  [[ ${THEME_COLORS[code_type]} ]]     || THEME_COLORS[code_type]="${THEME_COLORS[green]}"
+  [[ ${THEME_COLORS[code_function]} ]] || THEME_COLORS[code_function]="${THEME_COLORS[yellow]}"
+  [[ ${THEME_COLORS[code_value]} ]]    || THEME_COLORS[code_value]="${THEME_COLORS[magenta]}"
+  [[ ${THEME_COLORS[code_operator]} ]] || THEME_COLORS[code_operator]="${THEME_COLORS[orange]}"
+  [[ ${THEME_COLORS[code_string]} ]]   || THEME_COLORS[code_string]="${THEME_COLORS[bright_green]}"
+  [[ ${THEME_COLORS[code_regex]} ]]    || THEME_COLORS[code_regex]="${THEME_COLORS[cyan]}"
+
   # Keep semantic themes compatible with consumers that still reference the
   # legacy ANSI names directly.
   declare -A ansi_alias=(
