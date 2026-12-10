@@ -21,6 +21,7 @@ active_tab_background = "#a5a0b6"
 
 red = "#c38b7b"
 yellow = "#6B5E73"
+orange = "#d6a877"
 green = "#87a9b0"
 cyan = "#a5a0b6"
 blue = "#b59790"
@@ -32,3 +33,6 @@ bright_green = "#87a9b0"
 bright_cyan = "#a5a0b6"
 bright_blue = "#b59790"
 bright_magenta = "#c4d8e2"
+
+# VS Code's code colours.
+code_function = "#d6c98f"

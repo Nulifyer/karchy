@@ -26,9 +26,12 @@ blue = "#7daea3"
 magenta = "#d3869b"
 brown = "#70432e"
 
-bright_red = "#ea6962"
-bright_yellow = "#d8a657"
-bright_green = "#a9b665"
-bright_cyan = "#89b482"
-bright_blue = "#7daea3"
-bright_magenta = "#d3869b"
+# Each bright colour is its normal one lighter and a little stronger, so bold
+# and bright text stands out. bright_green is also yellower: strings
+# (bright_green) read apart from type names (green).
+bright_red = "#fd8076"
+bright_yellow = "#f1b84a"
+bright_green = "#bfc340"
+bright_cyan = "#91cb84"
+bright_blue = "#7ec6b9"
+bright_magenta = "#ed99b3"

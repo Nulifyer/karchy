@@ -29,3 +29,6 @@ bright_green = "#028391"
 bright_cyan = "#8cbfb8"
 bright_blue = "#faa968"
 bright_magenta = "#3f8f8a"
+
+# VS Code's code colours.
+code_type = "#1fa9b8"
