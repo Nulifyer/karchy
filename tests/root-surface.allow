@@ -40,6 +40,7 @@ unstaged guget -- a command-line tool for NuGet and other package lists, built f
 unstaged sqlgo -- a command-line SQL client, built from its release; installs one program and runs nothing as root
 unstaged karchy-bees -- built natively from karchy's bees fork (make install): /usr/bin/bees and upstream's beesd and beesd@.service, none of them started by karchy (karchy-bees.service, in karchy-settings, runs bees-run)
 unstaged karchy-files -- built natively (cmake): the Files app, its module and its desktop file; nothing it installs runs as root
+unstaged karchy-task-manager -- built natively (cmake): Task manager's QML module and its desktop file; nothing it installs runs as root (the window runs as the person, karchy-task-manager.service in karchy-settings)
 unstaged karchy-apps -- one package of dependencies alone for each Quick install app of several packages (D-150); no files
 
 # ---------------------------------------------------------- polkit actions
@@ -235,3 +236,4 @@ migration 1796238686-storage-measurement-gone.sh -- removes the storage measurem
 migration 1796335120-limine-font-by-panel.sh -- Limine's font by the built-in panel (D-271)
 migration 1796352832-cjk-fonts-kept.sh -- keeps CJK fonts installed for machines that had them (D-325)
 migration 1796353787-locale-english-names.sh -- builds the English twins of the formats already on once (D-287, D-339)
+migration 1796674064-mission-center-own-app.sh -- keeps Mission Center as the person's own app (marked explicitly installed) and removes the empty karchy-app-mission-center package (D-351)
