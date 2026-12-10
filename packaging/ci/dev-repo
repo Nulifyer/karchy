@@ -24,7 +24,15 @@ repo="$ROOT/out/repo-dev"
 rm -rf "$repo"
 mkdir -p "$repo"
 echo "dev-repo: downloading nightly's repository"
-gh release download repo-nightly --repo "${GH_REPO:-Nulifyer/karchy}" --dir "$repo" --clobber
+# GitHub's download servers drop a connection now and then ("connection
+# reset by peer"); a dropped download is tried again, whole (--clobber),
+# before the job fails for it.
+for try in 1 2 3 4; do
+  gh release download repo-nightly --repo "${GH_REPO:-Nulifyer/karchy}" --dir "$repo" --clobber && break
+  ((try < 4)) || { echo "dev-repo: nightly's repository couldn't be downloaded, 4 tries" >&2; exit 1; }
+  echo "dev-repo: the download failed; trying again in $((try * 15)) s" >&2
+  sleep $((try * 15))
+done
 rm -f "$repo"/*.sig "$repo/history"
 # The published database files are copies under pacman's names; repo-add
 # keeps them as links to the .tar.gz it writes (publish does the same).

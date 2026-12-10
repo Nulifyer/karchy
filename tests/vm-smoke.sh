@@ -16,7 +16,9 @@
 #   --name     the VM (default ci-smoke, or ci-update with --update); one of
 #              that name is replaced
 #   --out      where the results go (default out/vm-smoke/<name>): the
-#              install log, checks.txt, the journals, screenshots
+#              install log, checks.txt, the journals, screenshots, and for
+#              an install that fails or runs out of time its detailed log
+#              (karchy-install.log: each step's commands and their output)
 #   --keep     leave the VM (stopped) instead of deleting it
 #
 # A check passes when the machine reaches each point with nothing failed:
@@ -106,6 +108,16 @@ wait_agent() {
   done
 }
 
+# The installer's detailed log, from the live ISO: install.log has only the
+# steps, this has what each step's commands printed (pacstrap's error).
+keep_install_log() {
+  guest 'cat /var/log/karchy-install.log' >"$out/karchy-install.log" 2>/dev/null ||
+    echo "note the installer's detailed log couldn't be read" | tee -a "$out/checks.txt"
+  [[ -s $out/karchy-install.log ]] || return 0
+  echo "== the last lines of the installer's detailed log (karchy-install.log):"
+  tail -n 40 "$out/karchy-install.log"
+}
+
 # The install, unattended, in the live ISO; its log is printed as it grows.
 install() {
   local conf=$out/install.conf
@@ -140,10 +152,10 @@ install() {
     size=$(stat -c %s "$out/install.log")
     status=$(guest 'cat /root/install.status 2>/dev/null' 2>/dev/null)
     [[ -z $status ]] || break
-    ((SECONDS < until)) || stop_here "the install took longer than $install_limit minutes"
+    ((SECONDS < until)) || { keep_install_log; stop_here "the install took longer than $install_limit minutes"; }
   done
   guest "tail -c +$((size + 1)) /root/install.log" 2>/dev/null | tee -a "$out/install.log"
-  if [[ $status == 0 ]]; then ok "the install finished"; else stop_here "the install exited $status"; fi
+  if [[ $status == 0 ]]; then ok "the install finished"; else keep_install_log; stop_here "the install exited $status"; fi
   v stop >/dev/null
 }
 
