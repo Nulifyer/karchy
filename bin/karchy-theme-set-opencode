@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# karchy:summary=Sync the generated Karchy theme to OpenCode
+# karchy:hidden=true
+
+set -euo pipefail
+
+OPENCODE_SOURCE_PATH="$HOME/.local/state/karchy/current/theme/opencode.json"
+OPENCODE_CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+OPENCODE_THEME_PATH="$OPENCODE_CONFIG_DIR/themes/karchy.json"
+
+[[ -f $OPENCODE_SOURCE_PATH ]] || exit 0
+
+# Nothing is written for a machine without OpenCode.
+if [[ ! -d $OPENCODE_CONFIG_DIR ]] && ! command -v opencode >/dev/null; then
+  exit 0
+fi
+
+# OpenCode reads each file in its themes folder as a theme named after the
+# file, so this is "karchy" in its theme list. The file is in OpenCode's first
+# theme format, which OpenCode 1 reads and OpenCode 2 converts.
+mkdir -p "$(dirname "$OPENCODE_THEME_PATH")"
+if ! cmp -s "$OPENCODE_SOURCE_PATH" "$OPENCODE_THEME_PATH"; then
+  tmp=$(mktemp "$OPENCODE_THEME_PATH.XXXXXX")
+  cp "$OPENCODE_SOURCE_PATH" "$tmp"
+  mv "$tmp" "$OPENCODE_THEME_PATH"
+fi
+
+# An open OpenCode reads its themes again on SIGUSR2.
+karchy-restart-opencode

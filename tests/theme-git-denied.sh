@@ -31,8 +31,9 @@ check "the staging functions were read" "$(declare -F stage_installed_theme them
 
 # ---- every template is a decision -------------------------------------------
 # Colour only: they set colours and fonts and load nothing.
-colour_only=(btop.theme chromium.theme claude.json fcitx5-theme.conf gtk.css gtk4.css helix.toml
-  hermes.yaml keyboard.rgb micro.micro pi.json shell.toml t3code.json vscode-theme.json)
+colour_only=(btop.theme chromium.theme claude.json codex.tmTheme fcitx5-theme.conf gtk.css gtk4.css
+  helix.toml hermes.yaml keyboard.rgb micro.micro opencode.json pi.json shell.toml t3code.json
+  vscode-theme.json)
 for tpl in "$root"/default/themed/*.tpl; do
   name=$(basename "$tpl" .tpl)
   if is_denied_installed_file "$name"; then

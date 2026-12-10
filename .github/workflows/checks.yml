@@ -310,6 +310,8 @@ jobs:
         run: tests/vesktop-theme.sh
       - name: T3 Code follows the theme (D-171)
         run: tests/t3code-theme.sh
+      - name: OpenCode and Codex have the theme to pick
+        run: tests/agent-themes.sh
       - name: What a copy becomes in the clipboard history (D-167)
         run: tests/clipboard-capture.sh
       - name: A reminder and its Snooze (D-261)

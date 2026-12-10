@@ -472,7 +472,7 @@ visible_theme_commands=(
   karchy-restart-terminal
   karchy-theme-set-foot
   karchy-restart-btop
-  karchy-restart-opencode
+  karchy-theme-set-opencode
   karchy-theme-set-neovim
 )
 
@@ -484,6 +484,7 @@ other_theme_commands=(
   karchy-theme-set-pi
   karchy-theme-set-claude
   karchy-theme-set-t3code
+  karchy-theme-set-codex
   karchy-theme-set-browser
   karchy-theme-set-vscode
   karchy-theme-set-obsidian

@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# karchy:summary=Sync the generated Karchy theme to Codex
+# karchy:hidden=true
+
+set -euo pipefail
+
+CODEX_SOURCE_PATH="$HOME/.local/state/karchy/current/theme/codex.tmTheme"
+CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
+CODEX_THEME_PATH="$CODEX_HOME/themes/karchy.tmTheme"
+
+[[ -f $CODEX_SOURCE_PATH ]] || exit 0
+
+# Nothing is written for a machine without Codex.
+if [[ ! -d $CODEX_HOME ]] && ! command -v codex >/dev/null; then
+  exit 0
+fi
+
+# Codex names a theme in its themes folder after the file, so this is
+# "karchy" in /theme. Besides code and diffs, it colours Codex's own accent and
+# status text through the codex.* scopes.
+mkdir -p "$(dirname "$CODEX_THEME_PATH")"
+if ! cmp -s "$CODEX_SOURCE_PATH" "$CODEX_THEME_PATH"; then
+  tmp=$(mktemp "$CODEX_THEME_PATH.XXXXXX")
+  cp "$CODEX_SOURCE_PATH" "$tmp"
+  mv "$tmp" "$CODEX_THEME_PATH"
+fi
