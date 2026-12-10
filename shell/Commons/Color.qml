@@ -250,6 +250,67 @@ QtObject {
     readonly property color successText: root.background
   }
 
+  // ---------------------------------------------------------- device colors
+  //
+  // Task manager draws each kind of device in its own color, so a graph is
+  // told apart at a glance: CPU blue, memory purple, disk green, network
+  // orange, GPU cyan; fans take the focus color. Each starts from the
+  // theme's palette slot when its hue fits (a theme's blue may lean teal)
+  // and stands 25 degrees of hue from the kinds before it, else the first
+  // of karchy's own colors that does, else the hue farthest from theirs;
+  // then it is kept at 3:1 on the background. A device's second line (disk write, network upload) is its
+  // color moved halfway to the text color.
+  readonly property var deviceHues: [
+    { kind: "cpu", ranges: [[150, 260]], keys: ["blue", "bright_blue", "color4", "color12"], fallbacks: ["#6d9fd8"] },
+    { kind: "memory", ranges: [[255, 350]], keys: ["magenta", "purple", "bright_magenta", "color5", "color13"],
+      fallbacks: ["#b48ead", "#d3869b"] },
+    { kind: "disk", ranges: [[62, 150]], keys: ["green", "bright_green", "color2", "color10"], fallbacks: ["#a9b665", "#89b482"] },
+    { kind: "net", ranges: [[15, 62]], keys: ["orange", "yellow", "bright_yellow", "color3", "color11"],
+      fallbacks: ["#e1875c", "#d8a657"] },
+    { kind: "gpu", ranges: [[150, 215]], keys: ["cyan", "bright_cyan", "color6", "color14"],
+      fallbacks: ["#7fc8c2", "#6d9fd8", "#d8a657"] }
+  ]
+
+  readonly property var device: {
+    var out = { fans: focus }
+    var hues = []
+    function apart(c) {
+      for (var j = 0; j < hues.length; j++) {
+        var d = Math.abs(c.hsvHue * 360 - hues[j])
+        if (Math.min(d, 360 - d) < 25) return false
+      }
+      return true
+    }
+    for (var i = 0; i < deviceHues.length; i++) {
+      var spec = deviceHues[i]
+      var base = null
+      for (var k = 0; !base && k < spec.keys.length; k++) {
+        var hex = paletteValues[spec.keys[k]]
+        if (hex && hueFits(Qt.color(hex), spec.ranges) && apart(Qt.color(hex))) base = Qt.color(hex)
+      }
+      for (var f = 0; !base && f < spec.fallbacks.length; f++)
+        if (apart(Qt.color(spec.fallbacks[f]))) base = Qt.color(spec.fallbacks[f])
+      if (!base) {
+        var best = 0, far = -1
+        for (var h = 0; h < 360; h += 5) {
+          var near = 360
+          for (var n = 0; n < hues.length; n++) near = Math.min(near, Math.abs(h - hues[n]), 360 - Math.abs(h - hues[n]))
+          if (near > far) { far = near; best = h }
+        }
+        base = Qt.hsva(best / 360, 0.45, 0.82, 1)
+      }
+      hues.push(base.hsvHue * 360)
+      out[spec.kind] = ensureContrastLightness(base, [background], graphicContrast)
+    }
+    return out
+  }
+
+  function deviceColor(kind) { return device[kind] || focus }
+
+  function deviceColor2(kind) {
+    return ensureContrastLightness(Util.mix(deviceColor(kind), foreground, 0.5), [background], graphicContrast)
+  }
+
   // Flat dictionary of "section.key" -> raw string from shell.toml.
   // Reassigning this whole property is what makes surface bindings below
   // re-evaluate when the theme swaps; mutating it in place would not.

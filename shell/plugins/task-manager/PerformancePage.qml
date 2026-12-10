@@ -191,7 +191,7 @@ FocusScope {
                 anchors.margins: Style.spacing.hairline
                 series: page.headline(entry.roles)
                 ceiling: page.ceilingFor(entry.roles)
-                color: Commons.Color.focus
+                color: Commons.Color.deviceColor(entry.model.kind)
                 fillOpacity: 0.18
                 lineWidth: 1
                 slide: false
@@ -327,8 +327,8 @@ FocusScope {
               series: page.headline(page.device) === "" ? "" : page.device.kind === "disk" ? page.device.id + ".read" : page.headline(page.device)
               series2: !page.device ? "" : page.device.kind === "disk" ? page.device.id + ".write" : page.device.kind === "net" ? page.device.id + ".up" : ""
               ceiling: page.ceilingFor(page.device)
-              color: Commons.Color.focus
-              color2: Commons.Color.textSecondary
+              color: Commons.Color.deviceColor(page.device ? page.device.kind : "")
+              color2: Commons.Color.deviceColor2(page.device ? page.device.kind : "")
               fillOpacity: 0.18
               gridColor: Util.alpha(Commons.Color.foreground, Style.opacity.quiet)
               gridLines: 4
@@ -398,7 +398,7 @@ FocusScope {
                 anchors.margins: Style.spacing.hairline
                 series: "cpu." + index
                 ceiling: 100
-                color: Commons.Color.focus
+                color: Commons.Color.device.cpu
                 fillOpacity: 0.18
                 lineWidth: 1
                 slide: false
@@ -431,7 +431,7 @@ FocusScope {
                 anchors.fill: parent
                 anchors.margins: Style.spacing.hairline
                 series: "fans." + String(modelData.key).slice(4)
-                color: Commons.Color.focus
+                color: Commons.Color.device.fans
                 fillOpacity: 0.18
                 lineWidth: 1
                 slide: false
