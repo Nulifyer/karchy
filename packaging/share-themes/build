@@ -37,7 +37,8 @@ mkdir -p "$stage" "$work/bin"
 
 # The files each app takes, as the renderer names them.
 files=(alacritty.toml kitty.conf ghostty.conf foot.ini helix.toml neovim-colors.lua
-  micro.micro btop.theme vesktop.css obsidian.css vscode-theme.json)
+  micro.micro btop.theme vesktop.css obsidian.css vscode-theme.json t3code.json claude.json
+  codex.tmTheme opencode.json pi.json fcitx5-theme.conf)
 
 # The renderer in a home of its own, without the glass tint, which follows a
 # karchy desktop setting.
@@ -100,6 +101,11 @@ while IFS= read -r id; do
   sed -i -e '/^# Lets a reload change the background opacity/,/^dynamic_background_opacity/d' \
     -e '/^dynamic_background_opacity/d' "$stage/$id/kitty.conf"
   sed -i -e '/^# Blur only applies/,/^blur=/d' -e '/^blur=/d' "$stage/$id/foot.ini"
+  # On karchy OpenCode draws on the terminal's background, which is the
+  # theme's; elsewhere the terminal's may be any colour, so it gets the theme's.
+  sed -i 's|^\(  *"background": \)"none",$|\1"karchyBackground",|' "$stage/$id/opencode.json"
+  grep -q '"background": "karchyBackground",' "$stage/$id/opencode.json" ||
+    { echo "build: $id's opencode.json has no background to set" >&2; exit 1; }
 done < <(find "$root/themes" -mindepth 1 -maxdepth 1 -type d -printf "%f\n" | LC_ALL=C sort)
 
 [[ -s $stage/themes.tsv ]] || { echo "build: no themes found in $root/themes" >&2; exit 1; }

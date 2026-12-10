@@ -63,14 +63,15 @@ to confirm before any app is changed. Run it again later to update the theme,
 choose another one, or remove it.
 
 Linux (Alacritty, kitty, Ghostty, foot, Helix, Neovim, micro, btop, VS Code,
-Discord with Vesktop or Vencord, Obsidian):
+Discord with Vesktop or Vencord, Obsidian, T3 Code, Claude Code, Codex,
+OpenCode, Pi, Fcitx 5):
 
 ```sh
 bash <(curl -fsSL https://github.com/Nulifyer/karchy/releases/download/repo-stable/karchy-themes.sh)
 ```
 
 Windows, in PowerShell (Alacritty, Helix, Neovim, micro, VS Code, Discord with
-Vesktop or Vencord, Obsidian):
+Vesktop or Vencord, Obsidian, T3 Code, Claude Code, Codex, OpenCode, Pi):
 
 ```powershell
 irm https://github.com/Nulifyer/karchy/releases/download/repo-stable/karchy-themes.ps1 | iex

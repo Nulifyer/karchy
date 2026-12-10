@@ -30,12 +30,17 @@ STATE=$CONFIG/karchy-themes
 CHOICES=$STATE/choices
 MARK=karchy-themes
 
-APPS=(alacritty kitty ghostty foot helix neovim micro btop vscode discord obsidian)
+APPS=(alacritty kitty ghostty foot helix neovim micro btop vscode discord obsidian t3code claude codex opencode pi fcitx5)
 declare -A APP_NAME=(
   [alacritty]=Alacritty [kitty]=kitty [ghostty]=Ghostty [foot]=foot [helix]=Helix
   [neovim]=Neovim [micro]=micro [btop]=btop [vscode]="VS Code"
-  [discord]="Discord (Vesktop, Vencord)" [obsidian]=Obsidian
+  [discord]="Discord (Vesktop, Vencord)" [obsidian]=Obsidian [t3code]="T3 Code"
+  [claude]="Claude Code" [codex]=Codex [opencode]=OpenCode [pi]=Pi [fcitx5]="Fcitx 5"
 )
+T3_HOME=${T3CODE_HOME:-$HOME/.t3}
+CLAUDE_HOME=${CLAUDE_CONFIG_DIR:-$HOME/.claude}
+CODEX_DIR=${CODEX_HOME:-$HOME/.codex}
+PI_DIR=$HOME/.pi/agent
 
 die() {
   echo "karchy-themes: $*" >&2
@@ -153,7 +158,7 @@ tidy_created() {
   [[ -f $STATE/created ]] || return 0
   while IFS= read -r file; do
     [[ -f $file ]] || continue
-    kept=$(grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*[{}][[:space:]]*$' -e '^color_theme = ' "$file" || true)
+    kept=$(grep -v -e '^[[:space:]]*$' -e '^[[:space:]]*[{}]*[[:space:]]*$' -e '^color_theme = ' "$file" || true)
     if [[ -z $kept ]]; then
       rm -f "$file"
     else
@@ -604,6 +609,192 @@ remove_obsidian() {
       note "Obsidian: choose another theme in Settings › Appearance in $vault."
     rm -rf "$vault/.obsidian/themes/Karchy"
   done < <(obsidian_vaults)
+}
+
+# T3 Code's environment theme, which `t3 theme set` sets; a window keeps one
+# picked in its own Settings › Appearance.
+t3_theme() {
+  t3 theme show 2>/dev/null | sed -n '1s/^Environment theme: "\(.*\)"\.$/\1/p'
+}
+found_t3code() { have t3 || have t3code || [[ -d $T3_HOME/userdata ]]; }
+apply_t3code() {
+  put "$BUNDLE/$1/t3code.json" "$T3_HOME/userdata/themes/karchy.json"
+  if ! have t3; then
+    note "T3 Code: choose Karchy in Settings › Appearance."
+    return 0
+  fi
+  remember t3code "$(t3_theme)"
+  t3 theme set karchy >/dev/null 2>&1 || note "T3 Code: choose Karchy in Settings › Appearance."
+  if [[ -d $CONFIG/t3code-v2 || -d $CONFIG/t3code ]]; then
+    note "T3 Code: a window with a theme of its own keeps it; choose Karchy in its Settings › Appearance."
+  fi
+  return 0
+}
+remove_t3code() {
+  if have t3 && recall t3code; then
+    # Only while the theme is still karchy's: one the person chose since stays.
+    if [[ $(t3_theme) == karchy ]]; then
+      if [[ -n $REPLY ]]; then
+        t3 theme set "$REPLY" >/dev/null 2>&1 || t3 theme clear >/dev/null 2>&1 || true
+      else
+        t3 theme clear >/dev/null 2>&1 || true
+      fi
+    fi
+    forget t3code
+  fi
+  rm -f "$T3_HOME/userdata/themes/karchy.json"
+}
+
+found_claude() { have claude || [[ -d $CLAUDE_HOME ]]; }
+apply_claude() {
+  # Claude Code reads its themes folder again when a file changes.
+  put "$BUNDLE/$1/claude.json" "$CLAUDE_HOME/themes/karchy.json"
+  json_set "$CLAUDE_HOME/settings.json" theme '"custom:karchy"' claude ||
+    note "Claude Code: choose Karchy in /theme."
+}
+remove_claude() {
+  json_restore "$CLAUDE_HOME/settings.json" theme '. == "custom:karchy"' claude ||
+    note "Claude Code: choose your theme again in /theme."
+  rm -f "$CLAUDE_HOME/themes/karchy.json"
+}
+
+# Codex's theme is tui.theme in config.toml. The line goes into its [tui]
+# table, or a [tui] table of its own at the end; a theme line there already is
+# turned off and put back on remove.
+found_codex() { have codex || [[ -d $CODEX_DIR ]]; }
+apply_codex() {
+  local conf=$CODEX_DIR/config.toml tmp
+  put "$BUNDLE/$1/codex.tmTheme" "$CODEX_DIR/themes/karchy.tmTheme"
+  remove_codex_line
+  if [[ -f $conf ]] && grep -qE '^[[:space:]]*tui[[:space:]]*[.=]' "$conf"; then
+    # tui as dotted keys or an inline table: a [tui] table can't join it.
+    note "Codex: choose karchy in /theme."
+  elif [[ -f $conf ]] && grep -qE '^[[:space:]]*\[[[:space:]]*tui[[:space:]]*\]' "$conf"; then
+    tmp=$(mktemp)
+    awk -v line="theme = \"karchy\" # $MARK" -v off="# $MARK: " '
+      /^[[:space:]]*\[/ { intui = ($0 ~ /^[[:space:]]*\[[[:space:]]*tui[[:space:]]*\]/) }
+      intui && /^[[:space:]]*theme[[:space:]]*=/ { print off $0; next }
+      { print }
+      intui && !done && /^[[:space:]]*\[[[:space:]]*tui[[:space:]]*\]/ { print line; done = 1 }
+    ' "$conf" >"$tmp"
+    replace_with "$conf" "$tmp"
+  else
+    block_add "$conf" "#" end "[tui]" 'theme = "karchy"'
+  fi
+}
+# karchy-themes' line out of [tui], and the person's put back, unless Codex
+# (its /theme) has set another theme since.
+remove_codex_line() {
+  local conf=$CODEX_DIR/config.toml tmp
+  block_remove "$conf" "#"
+  [[ -f $conf ]] && grep -q "$MARK" "$conf" || return 0
+  tmp=$(mktemp)
+  awk -v mark="# $MARK" -v off="# $MARK: " '
+    function ours(l) { return substr(l, length(l) - length(mark) + 1) == mark }
+    function karchy(l) { return l ~ /^[[:space:]]*theme[[:space:]]*=[[:space:]]*"karchy"/ }
+    function plain(l) { sub(/[[:space:]]*# karchy-themes$/, "", l); return l }
+    FNR == 1 { intui = 0 }
+    /^[[:space:]]*\[/ { intui = ($0 ~ /^[[:space:]]*\[[[:space:]]*tui[[:space:]]*\]/) }
+    NR == FNR {
+      if (intui && /^[[:space:]]*theme[[:space:]]*=/ && !(ours($0) && karchy($0))) other = 1
+      next
+    }
+    ours($0) { if (!karchy($0)) print plain($0); next }
+    index($0, off) == 1 { if (!other) print substr($0, length(off) + 1); next }
+    { print }
+  ' "$conf" "$conf" >"$tmp"
+  replace_with "$conf" "$tmp"
+}
+remove_codex() {
+  remove_codex_line
+  rm -f "$CODEX_DIR/themes/karchy.tmTheme"
+}
+
+# OpenCode 2 keeps its theme in cli.json, as {name, mode}; OpenCode 1 in
+# tui.json, as a name.
+opencode_major() {
+  if have opencode; then
+    opencode --version 2>/dev/null | grep -oE '[0-9]+' | head -n 1
+  elif [[ -f $CONFIG/opencode/tui.json && ! -f $CONFIG/opencode/cli.json ]]; then
+    echo 1
+  else
+    echo 2
+  fi
+}
+found_opencode() { have opencode || [[ -d $CONFIG/opencode ]]; }
+apply_opencode() {
+  local major
+  put "$BUNDLE/$1/opencode.json" "$CONFIG/opencode/themes/karchy.json"
+  major=$(opencode_major)
+  if ((${major:-2} < 2)); then
+    json_set "$CONFIG/opencode/tui.json" theme '"karchy"' opencode-tui ||
+      note "OpenCode: choose karchy in /theme."
+  else
+    json_set "$CONFIG/opencode/cli.json" theme "{\"name\": \"karchy\", \"mode\": \"${THEME_MODE[$1]}\"}" opencode-cli ||
+      note "OpenCode: choose karchy in /themes."
+  fi
+  # An open OpenCode reads its themes again.
+  pkill -USR2 -x -u "$(id -u)" opencode 2>/dev/null || true
+}
+remove_opencode() {
+  json_restore "$CONFIG/opencode/cli.json" theme '(type == "object") and .name == "karchy"' opencode-cli ||
+    note "OpenCode: choose your theme again in /themes."
+  json_restore "$CONFIG/opencode/tui.json" theme '. == "karchy"' opencode-tui ||
+    note "OpenCode: choose your theme again in /theme."
+  rm -f "$CONFIG/opencode/themes/karchy.json"
+}
+
+found_pi() { have pi || [[ -d $PI_DIR ]]; }
+apply_pi() {
+  put "$BUNDLE/$1/pi.json" "$PI_DIR/themes/karchy-system.json"
+  json_set "$PI_DIR/settings.json" theme '"karchy-system"' pi ||
+    note "Pi: choose karchy-system in /settings › Theme."
+}
+remove_pi() {
+  json_restore "$PI_DIR/settings.json" theme '. == "karchy-system"' pi ||
+    note "Pi: choose your theme again in /settings › Theme."
+  rm -f "$PI_DIR/themes/karchy-system.json"
+}
+
+# Fcitx 5's candidate window. Its classic UI names the theme in
+# classicui.conf, which Fcitx writes again when its settings are saved, so the
+# theme it had is kept apart, as btop's is.
+found_fcitx5() { have fcitx5; }
+apply_fcitx5() {
+  local dir=$DATA/fcitx5/themes/karchy conf=$CONFIG/fcitx5/conf/classicui.conf glyph tmp
+  put "$BUNDLE/$1/fcitx5-theme.conf" "$dir/theme.conf"
+  # The theme's arrows and radio buttons are Fcitx's own.
+  for glyph in /usr/share/fcitx5/themes/default/*.svg; do
+    if [[ -f $glyph ]]; then cp "$glyph" "$dir/"; fi
+  done
+  ensure_file "$conf"
+  remember fcitx5 "$(sed -n 's/^Theme=//p' "$conf" | head -n 1)"
+  tmp=$(mktemp)
+  awk '
+    /^Theme=/ { if (!done) print "Theme=karchy"; done = 1; next }
+    { print }
+    END { if (!done) print "Theme=karchy" }
+  ' "$conf" >"$tmp"
+  replace_with "$conf" "$tmp"
+  fcitx5_reload
+}
+remove_fcitx5() {
+  local conf=$CONFIG/fcitx5/conf/classicui.conf tmp
+  rm -rf "$DATA/fcitx5/themes/karchy"
+  recall fcitx5 || REPLY=""
+  forget fcitx5
+  [[ -f $conf ]] && grep -qx 'Theme=karchy' "$conf" || return 0
+  tmp=$(mktemp)
+  awk -v value="$REPLY" '/^Theme=/ { if (value != "") print "Theme=" value; next } { print }' "$conf" >"$tmp"
+  replace_with "$conf" "$tmp"
+  fcitx5_reload
+}
+# A running Fcitx reads its classic UI's settings again; one that isn't
+# running isn't started.
+fcitx5_reload() {
+  have busctl || return 0
+  busctl --user --auto-start=no call org.fcitx.Fcitx5 /controller org.fcitx.Fcitx.Controller1 \
+    ReloadAddonConfig s classicui >/dev/null 2>&1 || true
 }
 
 # ------------------------------------------------------------------- prompts

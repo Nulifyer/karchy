@@ -32,7 +32,8 @@ B=$tmp/bundle/karchy-themes
 themes=$(find "$root/themes" -mindepth 2 -maxdepth 2 -name colors.toml | wc -l)
 check "every theme is in the list" "$(wc -l <"$B/themes.tsv")" "$themes"
 missing="" unfilled=""
-apps=(alacritty.toml kitty.conf ghostty.conf foot.ini helix.toml neovim-colors.lua micro.micro btop.theme vesktop.css obsidian.css)
+apps=(alacritty.toml kitty.conf ghostty.conf foot.ini helix.toml neovim-colors.lua micro.micro btop.theme vesktop.css obsidian.css
+  t3code.json claude.json codex.tmTheme opencode.json pi.json fcitx5-theme.conf)
 while IFS=$'\t' read -r id _ _; do
   for file in "${apps[@]}"; do
     [[ -s $B/$id/$file ]] || missing+=" $id/$file"
@@ -92,12 +93,43 @@ printf '{"vaults":{"a1":{"path":"%s","ts":1}}}\n' "$H/Notes" >"$H/.config/obsidi
 printf '{\n  "cssTheme": "Minimal"\n}\n' >"$H/Notes/.obsidian/appearance.json"
 printf 'vim.o.number = true\n' >"$H/.config/nvim/init.lua"
 printf 'color_theme = "Default"\nupdate_ms = 2000\n' >"$H/.config/btop/btop.conf"
+# The coding agents: Claude Code and OpenCode with themes of their own, Codex
+# with one in its [tui] table, Pi with no settings yet, T3 Code with an
+# environment theme, and Fcitx 5's classic UI with its default.
+mkdir -p "$H/.claude" "$H/.codex" "$H/.config/opencode" "$H/.pi/agent" "$H/.t3/userdata" "$H/.config/fcitx5/conf"
+printf '{\n  "model": "opus",\n  "theme": "dark"\n}\n' >"$H/.claude/settings.json"
+printf 'model = "gpt-6"\n\n[tui]\ntheme = "dracula"\nanimations = false\n\n[projects."/src"]\ntrust_level = "trusted"\n' >"$H/.codex/config.toml"
+printf '{\n  "theme": {\n    "name": "tokyonight",\n    "mode": "dark"\n  }\n}\n' >"$H/.config/opencode/cli.json"
+printf '{\n  "favorites": ["a"],\n  "defaultTheme": "ember"\n}\n' >"$H/.t3/userdata/settings.json"
+printf 'Vertical Candidate List=False\nTheme=default\nFont="Sans 10"\n' >"$H/.config/fcitx5/conf/classicui.conf"
 cp -a "$H" "$tmp/original"
 
+# The agents' own commands, as far as the script uses them: `t3 theme` on T3
+# Code's settings, OpenCode's version, and no session bus to reach Fcitx on.
+mkdir -p "$tmp/agents"
+cat >"$tmp/agents/t3" <<'EOF'
+#!/bin/bash
+settings=${T3CODE_HOME:-$HOME/.t3}/userdata/settings.json
+[[ -s $settings ]] || echo '{}' >"$settings"
+case "$1 $2" in
+  "theme show")
+    theme=$(jq -r '.defaultTheme // empty' "$settings")
+    if [[ -n $theme ]]; then echo "Environment theme: \"$theme\"."; else echo "Environment theme: not set."; fi
+    ;;
+  "theme set") jq --indent 2 --arg t "$3" '.defaultTheme = $t' "$settings" >"$settings.new" && mv "$settings.new" "$settings" ;;
+  "theme clear") jq --indent 2 'del(.defaultTheme)' "$settings" >"$settings.new" && mv "$settings.new" "$settings" ;;
+esac
+EOF
+printf '#!/bin/bash\necho "%s"\n' "${OPENCODE_VERSION:-2.5.0}" >"$tmp/agents/opencode"
+printf '#!/bin/bash\nexit 1\n' >"$tmp/agents/busctl"
+chmod +x "$tmp/agents"/*
+
 run() {
-  env -i HOME="$H" PATH="$tmp/bin:/usr/bin:/bin" KARCHY_THEMES_ANYWHERE=1 \
+  env -i HOME="$H" PATH="$tmp/bin:$tmp/agents:/usr/bin:/bin" KARCHY_THEMES_ANYWHERE=1 \
     KARCHY_THEMES_URL="file://$tmp/out" bash "$root/packaging/share-themes/karchy-themes.sh" "$@"
 }
+# A TOML file's data as Python reads it, for Codex's config.
+toml() { python3 -c 'import json, sys, tomllib; print(json.dumps(tomllib.load(open(sys.argv[1], "rb")), sort_keys=True))' "$1" 2>&1; }
 # Two folders hold the same files with the same text: a JSON file the same
 # data, as an app reads it (writing one again may space it differently).
 # Empty folders, which a removed app leaves and nothing reads, don't count.
@@ -120,7 +152,7 @@ same_tree() {
 }
 same_home() { same_tree "$1" "$H"; }
 
-all=alacritty,kitty,ghostty,foot,helix,neovim,micro,btop,vscode,discord,obsidian
+all=alacritty,kitty,ghostty,foot,helix,neovim,micro,btop,vscode,discord,obsidian,t3code,claude,codex,opencode,pi,fcitx5
 run --theme nord --apps "$all" >"$tmp/out.txt" 2>&1
 check "it themes every app" "$?" "0"
 C=$H/.config
@@ -145,6 +177,22 @@ check "...its file" "$(cmp -s "$B/nord/vesktop.css" "$C/vesktop/themes/karchy.th
 check "Obsidian's theme in each vault" "$(jq -r .cssTheme "$H/Notes/.obsidian/appearance.json")" "Karchy"
 check "...with its manifest" "$(jq -r .name "$H/Notes/.obsidian/themes/Karchy/manifest.json")" "Karchy"
 check "it says what it did" "$(sed -n 3p "$tmp/out.txt")" "Karchy's Nord theme in:"
+check "T3 Code's theme" "$(cmp -s "$B/nord/t3code.json" "$H/.t3/userdata/themes/karchy.json" && echo same)" same
+check "...chosen with t3 theme set, its other settings kept" "$(jq -c . "$H/.t3/userdata/settings.json")" '{"favorites":["a"],"defaultTheme":"karchy"}'
+check "Claude Code's theme" "$(cmp -s "$B/nord/claude.json" "$H/.claude/themes/karchy.json" && echo same)" same
+check "...chosen, its other settings kept" "$(jq -c . "$H/.claude/settings.json")" '{"model":"opus","theme":"custom:karchy"}'
+check "Codex's theme" "$(cmp -s "$B/nord/codex.tmTheme" "$H/.codex/themes/karchy.tmTheme" && echo same)" same
+check "...chosen in its [tui] table, its own turned off" "$(sed -n 3,6p "$H/.codex/config.toml")" \
+  $'[tui]\ntheme = "karchy" # karchy-themes\n# karchy-themes: theme = "dracula"\nanimations = false'
+check "...as TOML Codex reads" "$(toml "$H/.codex/config.toml")" \
+  '{"model": "gpt-6", "projects": {"/src": {"trust_level": "trusted"}}, "tui": {"animations": false, "theme": "karchy"}}'
+check "OpenCode's theme" "$(cmp -s "$B/nord/opencode.json" "$C/opencode/themes/karchy.json" && echo same)" same
+check "...with the theme's background" "$(jq -r '.defs[.theme.background]' "$C/opencode/themes/karchy.json")" "$(sed -n $'s/^background\t//p' "$B/nord/colors.tsv")"
+check "...chosen in OpenCode 2's cli.json" "$(jq -c .theme "$C/opencode/cli.json")" '{"name":"karchy","mode":"dark"}'
+check "Pi's theme" "$(cmp -s "$B/nord/pi.json" "$H/.pi/agent/themes/karchy-system.json" && echo same)" same
+check "...chosen in a new settings.json" "$(jq -c . "$H/.pi/agent/settings.json")" '{"theme":"karchy-system"}'
+check "Fcitx 5's theme" "$(cmp -s "$B/nord/fcitx5-theme.conf" "$H/.local/share/fcitx5/themes/karchy/theme.conf" && echo same)" same
+check "...chosen, its other settings kept" "$(cat "$C/fcitx5/conf/classicui.conf")" $'Vertical Candidate List=False\nTheme=karchy\nFont="Sans 10"'
 
 cp -a "$H" "$tmp/after-nord"
 : >"$tmp/code.log"
@@ -153,9 +201,12 @@ check "an update with nothing new changes nothing" "$(same_home "$tmp/after-nord
 
 run --theme lumon --apps "$all" >/dev/null 2>&1
 check "another theme replaces the theme file" "$(cmp -s "$B/lumon/kitty.conf" "$C/kitty/karchy-theme.conf" && echo same)" same
-for file in alacritty/alacritty.toml kitty/kitty.conf helix/config.toml nvim/init.lua foot/foot.ini ghostty/config btop/btop.conf micro/settings.json; do
-  check "...and leaves $file as it was" "$(cmp -s "$tmp/after-nord/.config/$file" "$C/$file" && echo same)" same
+for file in .config/{alacritty/alacritty.toml,kitty/kitty.conf,helix/config.toml,nvim/init.lua,foot/foot.ini,ghostty/config,btop/btop.conf,micro/settings.json,fcitx5/conf/classicui.conf} \
+  .claude/settings.json .codex/config.toml .pi/agent/settings.json .t3/userdata/settings.json; do
+  check "...and leaves $file as it was" "$(cmp -s "$tmp/after-nord/$file" "$H/$file" && echo same)" same
 done
+check "...OpenCode's light theme as light" "$(run --theme catppuccin-latte --apps opencode >/dev/null 2>&1; jq -r .theme.mode "$C/opencode/cli.json")" "light"
+run --theme lumon --apps "$all" >/dev/null 2>&1
 check "...VS Code's theme follows" "$(jq -r '."workbench.colorTheme"' "$C/Code/User/settings.json")" "Karchy Lumon"
 
 run --theme lumon --apps helix,kitty >/dev/null 2>&1
@@ -352,6 +403,52 @@ run remove >/dev/null 2>&1
 check "...and remove takes the theme out of the apps done before it" \
   "$(cmp -s "$tmp/original/.config/kitty/kitty.conf" "$C/kitty/kitty.conf" && echo same)" same
 
+# Codex: a config without a [tui] table gets one of its own at the end, and
+# remove gives the file back.
+fresh
+printf 'model = "gpt-6"\n\n[projects."/src"]\ntrust_level = "trusted"\n' >"$H/.codex/config.toml"
+cp "$H/.codex/config.toml" "$tmp/codex.toml"
+run --theme nord --apps codex >/dev/null 2>&1
+check "Codex without a [tui] table: one of its own" "$(toml "$H/.codex/config.toml")" \
+  '{"model": "gpt-6", "projects": {"/src": {"trust_level": "trusted"}}, "tui": {"theme": "karchy"}}'
+run remove >/dev/null 2>&1
+check "...and remove gives the file back" "$(cmp -s "$tmp/codex.toml" "$H/.codex/config.toml" && echo same)" same
+# Another theme picked in Codex's /theme since, which rewrites the line: it
+# stays, and the theme karchy's turned off doesn't come back beside it.
+fresh
+run --theme nord --apps codex >/dev/null 2>&1
+sed -i 's/^theme = "karchy" # karchy-themes$/theme = "ansi"/' "$H/.codex/config.toml"
+run remove >/dev/null 2>&1
+check "Codex: a theme picked since stays, alone" "$(toml "$H/.codex/config.toml" | jq -c .tui)" '{"animations":false,"theme":"ansi"}'
+check "...with none of karchy-themes' lines" "$(grep -c karchy "$H/.codex/config.toml")" 0
+# tui as dotted keys: no [tui] table can join them, so it says how instead.
+fresh
+printf 'tui.animations = false\n' >"$H/.codex/config.toml"
+run --theme nord --apps codex >"$tmp/out.txt" 2>&1
+check "Codex with dotted tui keys: the config is left alone" "$(cat "$H/.codex/config.toml")" 'tui.animations = false'
+check "...and it says how to choose the theme" "$(grep -c '^Codex: choose karchy in /theme\.$' "$tmp/out.txt")" 1
+run remove >/dev/null 2>&1
+
+# OpenCode 1 keeps its theme in tui.json, as a name.
+fresh
+mkdir -p "$tmp/opencode-1"
+printf '#!/bin/bash\necho "1.4.3"\n' >"$tmp/opencode-1/opencode"
+chmod +x "$tmp/opencode-1/opencode"
+printf '{\n  "theme": "gruvbox"\n}\n' >"$C/opencode/tui.json"
+env -i HOME="$H" PATH="$tmp/opencode-1:$tmp/bin:$tmp/agents:/usr/bin:/bin" KARCHY_THEMES_ANYWHERE=1 KARCHY_THEMES_URL="file://$tmp/out" \
+  bash "$root/packaging/share-themes/karchy-themes.sh" --theme nord --apps opencode >/dev/null 2>&1
+check "OpenCode 1: the theme in tui.json" "$(jq -r .theme "$C/opencode/tui.json")" "karchy"
+check "...and cli.json left alone" "$(jq -c .theme "$C/opencode/cli.json")" '{"name":"tokyonight","mode":"dark"}'
+run remove >/dev/null 2>&1
+check "...and remove puts its own back" "$(jq -r .theme "$C/opencode/tui.json")" "gruvbox"
+
+# T3 Code: a theme set since stays.
+fresh
+run --theme nord --apps t3code >/dev/null 2>&1
+PATH=$tmp/agents:$PATH HOME=$H "$tmp/agents/t3" theme set nightfall
+run remove >/dev/null 2>&1
+check "T3 Code: a theme set since stays" "$(jq -r .defaultTheme "$H/.t3/userdata/settings.json")" "nightfall"
+
 # --------------------------------------------------- karchy-themes.ps1 at work
 
 PWSH=${PWSH:-pwsh}
@@ -372,6 +469,12 @@ printf '{\n  // my settings\n  "editor.fontSize": 14\n}\n' >"$A/Code/User/settin
 printf '{"enabledThemes":["other.css"]}\n' >"$A/vesktop/settings/settings.json"
 printf '{"vaults":{"a1":{"path":"%s","ts":1}}}\n' "$W/Notes" >"$A/obsidian/obsidian.json"
 printf '{"cssTheme":"Minimal"}\n' >"$W/Notes/.obsidian/appearance.json"
+# The agents keep their folders in the home folder there too. No t3 command:
+# T3 Code gets the theme to choose.
+mkdir -p "$W/.claude" "$W/.codex" "$W/.config/opencode" "$W/.pi/agent" "$W/.t3/userdata"
+printf '{"model":"opus","theme":"dark"}\n' >"$W/.claude/settings.json"
+printf 'model = "gpt-6"\r\n\r\n[tui]\r\ntheme = "dracula"\r\nanimations = false\r\n' >"$W/.codex/config.toml"
+printf '{"theme":{"name":"tokyonight","mode":"dark"}}\n' >"$W/.config/opencode/cli.json"
 cp -a "$W" "$tmp/windows-original"
 : >"$tmp/code.log"
 
@@ -381,7 +484,7 @@ ps() {
 }
 same_windows() { same_tree "$1" "$W"; }
 
-ps -Theme nord -Apps alacritty,helix,neovim,micro,vscode,discord,obsidian >"$tmp/out.txt" 2>&1
+ps -Theme nord -Apps alacritty,helix,neovim,micro,vscode,discord,obsidian,t3code,claude,codex,opencode,pi >"$tmp/out.txt" 2>&1
 check "PowerShell: it says what it did" "$(grep -c "Karchy's Nord theme in:" "$tmp/out.txt")" 1 || cat "$tmp/out.txt"
 check "PowerShell: Alacritty's theme, loaded first" "$(head -n 1 "$A/alacritty/alacritty.toml" | tr -d '\r')" \
   "general.import = ['$A/alacritty/karchy-theme.toml'] # karchy-themes"
@@ -397,12 +500,21 @@ check "PowerShell: ...saying how to choose the theme" "$(grep -c 'choose "Karchy
 check "PowerShell: Vesktop's theme, alone" "$(jq -c .enabledThemes "$A/vesktop/settings/settings.json")" '["karchy.theme.css"]'
 check "PowerShell: Obsidian's theme" "$(jq -r .cssTheme "$W/Notes/.obsidian/appearance.json")" "Karchy"
 check "PowerShell: the JSON it writes has no byte-order mark" "$(head -c 1 "$W/.config/micro/settings.json")" "{"
+check "PowerShell: T3 Code's theme" "$(cmp -s "$B/nord/t3code.json" "$W/.t3/userdata/themes/karchy.json" && echo same)" same
+check "PowerShell: ...to choose, without its t3 command" "$(grep -c '^T3 Code: choose Karchy in Settings > Appearance\.$' "$tmp/out.txt")" 1
+check "PowerShell: Claude Code's theme, chosen" "$(cmp -s "$B/nord/claude.json" "$W/.claude/themes/karchy.json" && jq -c . "$W/.claude/settings.json")" '{"model":"opus","theme":"custom:karchy"}'
+check "PowerShell: Codex's theme" "$(cmp -s "$B/nord/codex.tmTheme" "$W/.codex/themes/karchy.tmTheme" && echo same)" same
+check "PowerShell: ...chosen in its [tui] table, Windows line ends kept" "$(sed -n 3,6p "$W/.codex/config.toml")" \
+  $'[tui]\r\ntheme = "karchy" # karchy-themes\r\n# karchy-themes: theme = "dracula"\r\nanimations = false\r'
+check "PowerShell: ...as TOML Codex reads" "$(toml "$W/.codex/config.toml")" '{"model": "gpt-6", "tui": {"animations": false, "theme": "karchy"}}'
+check "PowerShell: OpenCode's theme, chosen in cli.json" "$(cmp -s "$B/nord/opencode.json" "$W/.config/opencode/themes/karchy.json" && jq -c .theme "$W/.config/opencode/cli.json")" '{"name":"karchy","mode":"dark"}'
+check "PowerShell: Pi's theme, chosen" "$(cmp -s "$B/nord/pi.json" "$W/.pi/agent/themes/karchy-system.json" && jq -c . "$W/.pi/agent/settings.json")" '{"theme":"karchy-system"}'
 
 cp -a "$W" "$tmp/windows-after"
 ps update >/dev/null 2>&1
 check "PowerShell: an update with nothing new changes nothing" "$(same_windows "$tmp/windows-after")" same
 ps remove >"$tmp/out.txt" 2>&1
-check "PowerShell: remove says where from" "$(grep -c "Karchy's theme is out of: Alacritty, Helix, Neovim, micro, VS Code, Discord (Vesktop, Vencord), Obsidian." "$tmp/out.txt")" 1
+check "PowerShell: remove says where from" "$(grep -c "Karchy's theme is out of: Alacritty, Helix, Neovim, micro, VS Code, Discord (Vesktop, Vencord), Obsidian, T3 Code, Claude Code, Codex, OpenCode, Pi." "$tmp/out.txt")" 1
 check "PowerShell: remove gives the folders back as they were" "$(same_windows "$tmp/windows-original")" same
 
 printf '%s\n2\n' "$nord" | env APPDATA="$A" LOCALAPPDATA="$L" USERPROFILE="$W" KARCHY_THEMES_URL="$tmp/out" PATH="$tmp/bin:$PATH" \

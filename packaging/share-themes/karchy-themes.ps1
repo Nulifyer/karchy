@@ -45,11 +45,17 @@ param(
   $Mark = 'karchy-themes'
   $Utf8 = New-Object System.Text.UTF8Encoding $false
 
-  $AppIds = @('alacritty', 'helix', 'neovim', 'micro', 'vscode', 'discord', 'obsidian')
+  $AppIds = @('alacritty', 'helix', 'neovim', 'micro', 'vscode', 'discord', 'obsidian', 't3code', 'claude', 'codex', 'opencode', 'pi')
   $AppName = @{
     alacritty = 'Alacritty'; helix = 'Helix'; neovim = 'Neovim'; micro = 'micro'
     vscode = 'VS Code'; discord = 'Discord (Vesktop, Vencord)'; obsidian = 'Obsidian'
+    t3code = 'T3 Code'; claude = 'Claude Code'; codex = 'Codex'; opencode = 'OpenCode'; pi = 'Pi'
   }
+  $T3Home = if ($env:T3CODE_HOME) { $env:T3CODE_HOME } else { J $UserHome '.t3' }
+  $ClaudeHome = if ($env:CLAUDE_CONFIG_DIR) { $env:CLAUDE_CONFIG_DIR } else { J $UserHome '.claude' }
+  $CodexDir = if ($env:CODEX_HOME) { $env:CODEX_HOME } else { J $UserHome '.codex' }
+  $OpenCodeDir = if ($env:XDG_CONFIG_HOME) { J $env:XDG_CONFIG_HOME 'opencode' } else { J $UserHome '.config\opencode' }
+  $PiDir = J $UserHome '.pi\agent'
   $script:Notes = New-Object System.Collections.Generic.List[string]
   $script:Bundle = $null
   $script:ThemeIds = @()
@@ -111,7 +117,7 @@ param(
     $rest = @()
     foreach ($path in (Get-Content $list | Select-Object -Unique)) {
       if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { continue }
-      $kept = (Read-Text $path) -split "`r?`n" | Where-Object { $_ -notmatch '^\s*$' -and $_ -notmatch '^\s*[{}]\s*$' }
+      $kept = (Read-Text $path) -split "`r?`n" | Where-Object { $_ -notmatch '^\s*$' -and $_ -notmatch '^\s*[{}]*\s*$' }
       if ($kept) { $rest += $path } else { Remove-Item -Force -LiteralPath $path }
     }
     if ($rest) { Set-Content -Path $list -Value $rest -Encoding UTF8 } else { Remove-Item -Force $list }
@@ -453,6 +459,156 @@ param(
       }
       Remove-Item -Recurse -Force -ErrorAction SilentlyContinue (J $vault '.obsidian\themes\Karchy')
     }
+  }
+
+  # T3 Code's environment theme, which `t3 theme set` sets; a window keeps one
+  # picked in its own Settings > Appearance.
+  function T3-Theme {
+    $ErrorActionPreference = 'Continue'
+    $first = & t3 theme show 2>$null | Select-Object -First 1
+    if ("$first" -match '^Environment theme: "(.*)"\.$') { return $Matches[1] }
+    return ''
+  }
+  function Found-t3code { (Have t3) -or (Test-Path (J $T3Home 'userdata') -PathType Container) }
+  function Apply-t3code([string]$Id) {
+    Put (J $script:Bundle "$Id\t3code.json") (J $T3Home 'userdata\themes\karchy.json')
+    if (-not (Have t3)) { Note 'T3 Code: choose Karchy in Settings > Appearance.'; return }
+    Remember 't3code' (T3-Theme)
+    if ((Run-Quiet 't3' @('theme', 'set', 'karchy')) -ne 0) { Note 'T3 Code: choose Karchy in Settings > Appearance.' }
+    if ((Test-Path (J $AppData 't3code-v2')) -or (Test-Path (J $AppData 't3code'))) {
+      Note 'T3 Code: a window with a theme of its own keeps it; choose Karchy in its Settings > Appearance.'
+    }
+  }
+  function Remove-t3code {
+    $old = Recall 't3code'
+    if ((Have t3) -and $null -ne $old) {
+      # Only while the theme is still karchy's: one the person chose since stays.
+      if ((T3-Theme) -eq 'karchy') {
+        if (-not $old -or (Run-Quiet 't3' @('theme', 'set', $old)) -ne 0) { [void](Run-Quiet 't3' @('theme', 'clear')) }
+      }
+      Forget 't3code'
+    }
+    Remove-Item -Force -ErrorAction SilentlyContinue (J $T3Home 'userdata\themes\karchy.json')
+  }
+
+  function Found-claude { (Have claude) -or (Test-Path $ClaudeHome -PathType Container) }
+  function Apply-claude([string]$Id) {
+    # Claude Code reads its themes folder again when a file changes.
+    Put (J $script:Bundle "$Id\claude.json") (J $ClaudeHome 'themes\karchy.json')
+    if (-not (Json-Set (J $ClaudeHome 'settings.json') 'theme' '"custom:karchy"' 'claude')) {
+      Note 'Claude Code: choose Karchy in /theme.'
+    }
+  }
+  function Remove-claude {
+    if (-not (Json-Restore (J $ClaudeHome 'settings.json') 'theme' { param($v) $v -eq 'custom:karchy' } 'claude')) {
+      Note 'Claude Code: choose your theme again in /theme.'
+    }
+    Remove-Item -Force -ErrorAction SilentlyContinue (J $ClaudeHome 'themes\karchy.json')
+  }
+
+  # Codex's theme is tui.theme in config.toml. The line goes into its [tui]
+  # table, or a [tui] table of its own at the end; a theme line there already
+  # is turned off and put back on remove.
+  function Found-codex { (Have codex) -or (Test-Path $CodexDir -PathType Container) }
+  function Apply-codex([string]$Id) {
+    $conf = J $CodexDir 'config.toml'
+    Put (J $script:Bundle "$Id\codex.tmTheme") (J $CodexDir 'themes\karchy.tmTheme')
+    Remove-CodexLine
+    $text = if (Test-Path -LiteralPath $conf -PathType Leaf) { Read-Text $conf } else { '' }
+    if ($text -match '(?m)^\s*tui\s*[.=]') {
+      # tui as dotted keys or an inline table: a [tui] table can't join it.
+      Note 'Codex: choose karchy in /theme.'
+    } elseif ($text -match '(?m)^\s*\[\s*tui\s*\]') {
+      $doc = Read-Lines $conf; $nl = $doc.Nl; $final = $doc.Final
+      $out = New-Object System.Collections.Generic.List[string]
+      $tui = $false; $done = $false
+      foreach ($line in $doc.Lines) {
+        if ($line -match '^\s*\[') { $tui = $line -match '^\s*\[\s*tui\s*\]' }
+        if ($tui -and $line -match '^\s*theme\s*=') { $out.Add("# ${Mark}: $line"); continue }
+        $out.Add($line)
+        if ($tui -and -not $done) { $out.Add("theme = `"karchy`" # $Mark"); $done = $true }
+      }
+      Write-Lines $conf $out $nl $final
+    } else {
+      Add-Block $conf '#' 'end' @('[tui]', 'theme = "karchy"')
+    }
+  }
+  # karchy-themes' line out of [tui], and the person's put back, unless Codex
+  # (its /theme) has set another theme since.
+  function Remove-CodexLine {
+    $conf = J $CodexDir 'config.toml'
+    Remove-Block $conf '#'
+    if (-not (Test-Path -LiteralPath $conf -PathType Leaf) -or -not (Read-Text $conf).Contains($Mark)) { return }
+    $doc = Read-Lines $conf; $nl = $doc.Nl; $final = $doc.Final
+    $karchy = '^\s*theme\s*=\s*"karchy"'
+    $other = $false; $tui = $false
+    foreach ($line in $doc.Lines) {
+      if ($line -match '^\s*\[') { $tui = $line -match '^\s*\[\s*tui\s*\]' }
+      if ($tui -and $line -match '^\s*theme\s*=' -and -not ($line.EndsWith("# $Mark") -and $line -match $karchy)) { $other = $true }
+    }
+    $out = New-Object System.Collections.Generic.List[string]
+    foreach ($line in $doc.Lines) {
+      if ($line.EndsWith("# $Mark")) {
+        if ($line -notmatch $karchy) { $out.Add(($line -replace "\s*# $Mark$", '')) }
+        continue
+      }
+      if ($line.StartsWith("# ${Mark}: ")) {
+        if (-not $other) { $out.Add($line.Substring("# ${Mark}: ".Length)) }
+        continue
+      }
+      $out.Add($line)
+    }
+    Write-Lines $conf $out $nl $final
+  }
+  function Remove-codex {
+    Remove-CodexLine
+    Remove-Item -Force -ErrorAction SilentlyContinue (J $CodexDir 'themes\karchy.tmTheme')
+  }
+
+  # OpenCode 2 keeps its theme in cli.json, as {name, mode}; OpenCode 1 in
+  # tui.json, as a name.
+  function OpenCode-Major {
+    if (Have opencode) {
+      $ErrorActionPreference = 'Continue'
+      $text = (& opencode --version 2>$null | Out-String)
+      if ($text -match '(\d+)') { return [int]$Matches[1] }
+      return 2
+    }
+    if ((Test-Path (J $OpenCodeDir 'tui.json')) -and -not (Test-Path (J $OpenCodeDir 'cli.json'))) { return 1 }
+    return 2
+  }
+  function Found-opencode { (Have opencode) -or (Test-Path $OpenCodeDir -PathType Container) }
+  function Apply-opencode([string]$Id) {
+    Put (J $script:Bundle "$Id\opencode.json") (J $OpenCodeDir 'themes\karchy.json')
+    if ((OpenCode-Major) -lt 2) {
+      if (-not (Json-Set (J $OpenCodeDir 'tui.json') 'theme' '"karchy"' 'opencode-tui')) { Note 'OpenCode: choose karchy in /theme.' }
+    } else {
+      $value = "{`"name`": `"karchy`", `"mode`": `"$($script:ThemeMode[$Id])`"}"
+      if (-not (Json-Set (J $OpenCodeDir 'cli.json') 'theme' $value 'opencode-cli')) { Note 'OpenCode: choose karchy in /themes.' }
+    }
+  }
+  function Remove-opencode {
+    if (-not (Json-Restore (J $OpenCodeDir 'cli.json') 'theme' { param($v) (Is-Object $v) -and $v.PSObject.Properties['name'] -and $v.name -eq 'karchy' } 'opencode-cli')) {
+      Note 'OpenCode: choose your theme again in /themes.'
+    }
+    if (-not (Json-Restore (J $OpenCodeDir 'tui.json') 'theme' { param($v) $v -eq 'karchy' } 'opencode-tui')) {
+      Note 'OpenCode: choose your theme again in /theme.'
+    }
+    Remove-Item -Force -ErrorAction SilentlyContinue (J $OpenCodeDir 'themes\karchy.json')
+  }
+
+  function Found-pi { (Have pi) -or (Test-Path $PiDir -PathType Container) }
+  function Apply-pi([string]$Id) {
+    Put (J $script:Bundle "$Id\pi.json") (J $PiDir 'themes\karchy-system.json')
+    if (-not (Json-Set (J $PiDir 'settings.json') 'theme' '"karchy-system"' 'pi')) {
+      Note 'Pi: choose karchy-system in /settings > Theme.'
+    }
+  }
+  function Remove-pi {
+    if (-not (Json-Restore (J $PiDir 'settings.json') 'theme' { param($v) $v -eq 'karchy-system' } 'pi')) {
+      Note 'Pi: choose your theme again in /settings > Theme.'
+    }
+    Remove-Item -Force -ErrorAction SilentlyContinue (J $PiDir 'themes\karchy-system.json')
   }
 
   # --------------------------------------------------------------- themes
