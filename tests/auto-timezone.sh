@@ -99,7 +99,9 @@ inside='
     mount -t overlay overlay -o "lowerdir=/usr/lib,upperdir=$sandbox/lib.up,workdir=$sandbox/lib.work" /usr/lib &&
     mount -t tmpfs tmpfs /run && mount -t tmpfs tmpfs /var/lib || exit 90
   mkdir -p /run/t
-  rm -rf /etc/karchy
+  # A karchy computer has these, owned by the real root, not this one:
+  # an empty folder over each, as a runner has none.
+  for d in /etc/karchy; do if [[ -d $d ]]; then mount -t tmpfs tmpfs "$d" || exit 90; fi; done
   checkout=$1; shift
   export KARCHY_PATH=$checkout PATH=$checkout/bin:/usr/bin HOOK=$sandbox/hook
   exec "$@"'

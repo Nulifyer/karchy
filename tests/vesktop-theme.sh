@@ -144,10 +144,10 @@ karchy-theme-set-vesktop
 check "while Vesktop runs: the file is written" "$([[ -f $(theme_file) ]] && echo yes)" "yes"
 check "while Vesktop runs: its settings are left alone" "$(enabled)" "[]"
 rm "$HOME/vesktop-is-running"
-ln -s "$(hostname)-$$" "$(data)/SingletonLock"
+ln -s -- "$(uname -n)-$$" "$(data)/SingletonLock"
 karchy-theme-set-vesktop
 check "while Vesktop holds its lock: its settings are left alone" "$(enabled)" "[]"
-ln -sfn "$(hostname)-999999999" "$(data)/SingletonLock"
+ln -sfn -- "$(uname -n)-999999999" "$(data)/SingletonLock"
 karchy-theme-set-vesktop
 check "a lock left by a crash doesn't count; the theme is turned on then" "$(enabled)" '["karchy.theme.css"]'
 

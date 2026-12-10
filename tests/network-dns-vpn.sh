@@ -108,7 +108,9 @@ inside='
     mount -t overlay overlay -o "lowerdir=/usr/bin,upperdir=$sandbox/bin.up,workdir=$sandbox/bin.work" /usr/bin &&
     mount -t tmpfs tmpfs /run && mount -t tmpfs tmpfs /var/lib || exit 90
   mkdir -p /run/t
-  rm -rf /etc/karchy /etc/karchy-vpn
+  # A karchy computer has these, owned by the real root, not this one:
+  # an empty folder over each, as a runner has none.
+  for d in /etc/karchy /etc/karchy-vpn; do if [[ -d $d ]]; then mount -t tmpfs tmpfs "$d" || exit 90; fi; done
   export HOOK=$sandbox/hook PATH=/usr/bin
   exec "$@"'
 if ! unshare -rm bash -c "$inside" _ "$sandbox" true 2>/dev/null; then
