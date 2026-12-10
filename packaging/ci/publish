@@ -20,6 +20,10 @@
 # already holds the commit. The tag repo-<channel> is then moved to the
 # commit published.
 #
+# The release also carries karchy's themes for other computers
+# (karchy-themes.tar.gz, .zip, .sh and .ps1; packaging/share-themes/build),
+# made with each full build, so they follow the channel.
+#
 # Nightly also keeps "history", one line "<UTC time> <commit>" for each
 # commit it published, uploaded with the database: stable takes what nightly
 # held a week before (packaging/ci/promote).
@@ -103,6 +107,9 @@ if [[ $native_only == "true" ]]; then
 else
   [[ -n $version ]] && args+=(--version "$version")
   packaging/build "${args[@]}"
+  # karchy's themes for other computers, and the scripts that install them,
+  # published with the channel's packages (packaging/share-themes).
+  packaging/share-themes/build --out "$repo"
 fi
 
 # What nightly published, and when.
