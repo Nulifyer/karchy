@@ -105,8 +105,8 @@ function tintStep(column, row, totals) {
   else if (column === "disk") f = rateFraction(sum(row.diskRead, row.diskWrite) / 1000000, [0.05, 1, 10, 100])
   else if (column === "network") f = rateFraction(sum(row.netDown, row.netUp) * 8 / 1000000, [0.05, 1, 10, 100])
   if (!(f > 0)) return 0
-  // Memory: a quarter of the computer's is already the top step.
-  if (column === "memory") f = f * 4
+  // Memory: a process holding half of the computer's is the top step.
+  if (column === "memory") f = f * 2
   // Under 1% of the computer reads as nothing, so idle rows stay plain.
   return f < 0.01 ? 0 : f < 0.15 ? 1 : f < 0.4 ? 2 : f < 0.7 ? 3 : 4
 }

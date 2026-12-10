@@ -46,7 +46,7 @@ assert.deepStrictEqual(M.columns({ networkPerApp: true, gpuPerApp: true }), ["cp
 assert.strictEqual(M.tintStep("cpu", { cpu: 0.1 }, totals), 0)
 assert.strictEqual(M.tintStep("cpu", { cpu: 10 }, totals), 1)
 assert.strictEqual(M.tintStep("cpu", { cpu: 90 }, totals), 4)
-assert.strictEqual(M.tintStep("memory", { memory: 4 * 1024 * 1024 * 1024 }, totals), 4)
+assert.strictEqual(M.tintStep("memory", { memory: 8 * 1024 * 1024 * 1024 }, totals), 4)
 assert.strictEqual(M.tintStep("disk", { diskRead: 0, diskWrite: 0 }, totals), 0)
 assert.strictEqual(M.tintStep("disk", { diskRead: 200000000, diskWrite: 0 }, totals), 4)
 assert.strictEqual(M.tintStep("network", { netDown: -1, netUp: -1 }, totals), 0)
