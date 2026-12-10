@@ -1173,6 +1173,7 @@
   "updates.restartNow": "Restart now",
   "updates.switchTo": "Switch to %1",
   "updates.checkStopped": "The update check stopped before it finished.",
+  "updates.listChanged": "The list changed since it was shown. Read it, then press Install.",
   "updates.needsRestart": "Needs restart",
   "updates.title": "Updates",
   "updates.explanation": "karchy checks for updates by itself every 6 hours. This window shows how an update is going, whoever started it.",

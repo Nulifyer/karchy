@@ -17,7 +17,9 @@ import "Model.js" as Model
 // opens and on Check now (F5). Install runs `karchy-update --confirmed
 // <checked>` in the floating terminal (D-194): no second check and question
 // there, only the password, AUR build review, config merges and the restart
-// question. The window stays open and follows the run through
+// question. A list more than a minute old (the window left open) is checked
+// again first: the same list installs, a changed one stands on the page with
+// a line saying so, for Install again. The window stays open and follows the run through
 // $XDG_RUNTIME_DIR/karchy/update.json, whoever started it (the notification,
 // the menu, a terminal): while it runs there is no Install or Check, a line
 // says what it is doing with a way to its terminal, and at the end it says
@@ -66,6 +68,10 @@ Item {
   readonly property bool updating: run.state === "running" || launching
   // Install pressed, the terminal not yet started.
   property bool launching: false
+  // Install pressed on an old list: it installs once the check agrees.
+  property bool installAfterCheck: false
+  // That check found a different list, now on the page.
+  property bool listChanged: false
   // A run that failed at its check says what the window's own check says
   // (offline): one message, the check's, which tells how old the list is.
   readonly property var runNote: {
@@ -144,6 +150,7 @@ Item {
     if (!root.opened) return
     root.opened = false
     root.pendingConfirm = null
+    root.installAfterCheck = false
     if (root.shell && root.manifest) root.shell.hide(root.manifest.id)
   }
 
@@ -157,6 +164,7 @@ Item {
   function check() {
     // During an update the list is what it is installing.
     if (planProc.running || root.updating) return
+    if (!root.installAfterCheck) root.listChanged = false
     root.checking = true
     planProc.running = true
   }
@@ -164,7 +172,14 @@ Item {
   // The plan on the page is the one agreed to: the terminal installs it
   // without asking again, and says so if it changed since (D-194).
   function install() {
-    if (root.total === 0 || root.updating || root.hasError || !root.plan.checked) return
+    if (root.total === 0 || root.updating || root.hasError || !root.plan.checked || root.checking) return
+    root.listChanged = false
+    // The mirrors publish all day: an old list is checked again first.
+    if (Date.now() - Date.parse(root.plan.checked) > 60000) {
+      root.installAfterCheck = true
+      root.check()
+      return
+    }
     root.launching = true
     launchTimeout.restart()
     // Detached: the update can restart the shell, which ends its own children.
@@ -241,6 +256,9 @@ Item {
 
   // A failed check says so and leaves the last good list where it was.
   function takeCheck(next) {
+    var shown = root.plan
+    var installing = root.installAfterCheck
+    root.installAfterCheck = false
     root.checking = false
     root.now = Date.now()
     if (next.error) {
@@ -251,6 +269,12 @@ Item {
       root.plan = next
       // Offline at opening, the channels are read again once the check gets through.
       if (root.channels.length === 0 && !channelsProc.running) channelsProc.running = true
+      // Install on an old list: the same list installs; a changed one is
+      // read first.
+      if (installing && Model.count(next) > 0) {
+        if (Model.samePlan(shown, next)) root.install()
+        else root.listChanged = true
+      }
     }
   }
 
@@ -571,7 +595,7 @@ Item {
           iconText: Icons.glyph("ui.refresh")
           text: Commons.I18n.t("updates.checkNow")
           tooltipText: Commons.I18n.t("updates.checkNowTip")
-          busy: root.checking
+          busy: root.checking && !root.installAfterCheck
           enabled: !root.updating
           onClicked: root.check()
         }
@@ -583,7 +607,7 @@ Item {
           variant: "primary"
           iconText: Icons.glyph("package.install")
           text: Model.installLabel(root.plan)
-          busy: root.updating
+          busy: root.updating || root.installAfterCheck
           enabled: !root.checking
           onClicked: root.install()
         }
@@ -616,6 +640,13 @@ Item {
             actionText: !root.runNote ? "" : root.runNote.action === "show" ? Commons.I18n.t("updates.showTerminal")
               : root.runNote.action === "restart" ? Commons.I18n.t("updates.restartNow") : ""
             onAction: root.runAction(root.runNote.action)
+          }
+
+          // Install found the list changed since it was shown.
+          InlineMessage {
+            Layout.fillWidth: true
+            kind: "info"
+            text: root.listChanged && !root.hasError && !root.updating ? Commons.I18n.t("updates.listChanged") : ""
           }
 
           // Check now, in the header, is the way to try again.

@@ -12,7 +12,7 @@ const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").re
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
 const M = new Function("Words", src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, stepId: stepId, quiet: quiet, count: count, channelOptions: channelOptions, versionColumns: versionColumns }")(Words)
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, stepId: stepId, quiet: quiet, count: count, samePlan: samePlan, channelOptions: channelOptions, versionColumns: versionColumns }")(Words)
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -125,6 +125,13 @@ const heldPlan = { changes: [{ name: "firefox" }], held: { packages: ["hyprland"
 assert.deepStrictEqual(M.held(heldPlan).packages, ["hyprland", "hyprpm"])
 assert.ok(M.held(heldPlan).message.startsWith("Hyprland stays at 0.57.2"))
 assert.strictEqual(M.count(heldPlan), 1)
+// Install re-checks a list older than a minute; the same update in another
+// order is the same, a new version or another removal is not.
+const planOf = (changes, remove) => ({ changes: changes.map(([name, v]) => ({ name: name, new: v })), retired: { remove: remove || [] } })
+assert.ok(M.samePlan(planOf([["mesa", "1"], ["curl", "2"]]), planOf([["curl", "2"], ["mesa", "1"]])))
+assert.ok(!M.samePlan(planOf([["mesa", "1"]]), planOf([["mesa", "2"]])))
+assert.ok(!M.samePlan(planOf([["mesa", "1"]]), planOf([["mesa", "1"], ["curl", "2"]])))
+assert.ok(!M.samePlan(planOf([["mesa", "1"]]), planOf([["mesa", "1"]], ["libqmi"])))
 assert.deepStrictEqual(M.held({ changes: [] }), { packages: [], message: "", long: false })
 assert.deepStrictEqual(M.held(null), { packages: [], message: "", long: false })
 assert.strictEqual(M.held(heldPlan).long, false)

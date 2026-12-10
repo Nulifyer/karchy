@@ -76,6 +76,18 @@ function count(plan) {
   return plan ? plan.changes.length + retired(plan, "remove").length : 0
 }
 
+// Whether two checks found the same update: each package at the same new
+// version, and the same removals. What karchy-update --confirmed compares too.
+function samePlan(a, b) {
+  function lines(plan) {
+    if (!plan) return ""
+    return plan.changes.map(function(c) { return c.name + "\t" + c.new })
+      .concat(retired(plan, "remove").map(function(n) { return n + "\tremoved" }))
+      .sort().join("\n")
+  }
+  return lines(a) === lines(b)
+}
+
 function installLabel(plan) {
   var n = count(plan)
   return Words.fill(Words.tn("updates.installCount", n, "Install %1 update", "Install %1 updates"), [n])

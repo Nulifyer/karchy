@@ -132,7 +132,7 @@ In a terminal, `pacman` and `paru` work as on any Arch system.
 Open the Updates window (menu › Updates, or the bar's update icon) and press **Install**, or run `karchy update` in a terminal.
 
 1. karchy first shows what would change: each package with its old and new version, the download size, whether a restart is needed, and Arch's news since your last update.
-2. Nothing is installed until you agree. Install in the Updates window is that agreement: the terminal asks for your password and goes on, and says so if the list changed since the window checked. Mirrors publish all day, and Arch keeps only the newest version of each package, so a package published after the check comes with the update too; the terminal names it before it installs.
+2. Nothing is installed until you agree. Install in the Updates window is that agreement: on a list more than a minute old it checks again first, and a list that changed stays in the window for you to read before you press Install again. The terminal then asks for your password and goes on. Mirrors publish all day, and Arch keeps only the newest version of each package, so a package published after the check comes with the update too; the terminal names it before it installs.
 3. One pass updates karchy, the system packages and your AUR packages, after taking a restore point you can go back to. The Updates window shows how it is going, and at the end how it went.
 
 When an update needs a restart, it asks at the end whether to restart now. After an NVIDIA driver update it adds a warning above that question: until the restart, apps you open run without the graphics card.
