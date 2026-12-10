@@ -1173,6 +1173,7 @@
   "update.noLongerInUpdate": "No longer part of the update: %1",
   "update.nowIs": "%1: now %2 (the check found %3)",
   "update.listChanged": "Since the Updates window checked, the list changed:",
+  "update.publishedSince": "Published since the check, and part of this update too:",
   "update.nothingChanged": "Nothing was changed.",
   "update.passwordWrong": "The password was wrong three times. Nothing was changed.",
   "update.holdReason": "Installing updates",

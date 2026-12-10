@@ -13,7 +13,7 @@ check() { if [[ $2 == "$3" ]]; then pass=$((pass + 1)); else failures=$((failure
 export KARCHY_PATH=$root XDG_CONFIG_HOME=$tmp/config PATH=$root/bin:$PATH
 
 # The functions, as karchy-update defines them, without running it.
-fns=$(awk '/^(say|step|note|good|warn|fail|friendly|is_karchy|show_summary|show_details|plan_lines|plan_difference)\(\) \{/,/^}/' "$root/bin/karchy-update")
+fns=$(awk '/^(say|step|note|good|warn|fail|friendly|is_karchy|show_summary|show_details|plan_lines|plan_difference|late_lines)\(\) \{/,/^}/' "$root/bin/karchy-update")
 eval "$fns"
 bold="" dim="" reset="" blue="" yellow="" green="" red=""
 is_karchy() { [[ $1 == karchy-* ]]; }
@@ -64,6 +64,16 @@ linux: now 6.18.2-1 (the check found 6.18.1-1)
 No longer part of the update: old"
 confirmed=2026-12-04T11:00:00Z
 check "a list that is gone" "$(plan_difference)" "The list the Updates window showed is gone; here is the list as it is now."
+
+# What pacman installs that the check didn't find, once the lists are read
+# again after the password: new packages and newer versions, nothing else.
+plan=$'linux\t6.18.1-1\t1000\nzsh\t5.9-1\t10\ngone\t1-1\t5'
+now_plan=$'linux\t6.18.2-1\nzsh\t5.9-1\nfresh\t1-1'
+check "published since the check" "$(late_lines)" "New since the check: fresh 1-1
+linux: now 6.18.2-1 (the check found 6.18.1-1)"
+now_plan=$'linux\t6.18.1-1\nzsh\t5.9-1'
+check "nothing published since" "$(late_lines)" ""
+check "its heading" "$(karchy-i18n update.publishedSince)" "Published since the check, and part of this update too:"
 
 # The lines said as a step runs.
 check "warn and note" "$(warn "$(karchy-i18n update.nvidiaStale | sed '2,$s/^/        /')"; note "$(karchy-i18n update.stillNeeded thunar)")" \

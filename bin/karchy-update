@@ -18,7 +18,10 @@
 #      keyrings, so new signing keys are known before the packages signed
 #      with them
 #   4. system packages (pacman -Syu; karchy-settings' hooks pause Hyprland's
-#      auto-reload meanwhile).
+#      auto-reload meanwhile). The package lists are read again here, after
+#      the password: what a mirror published since the check comes too (Arch
+#      keeps no older version to install instead), and is named before it
+#      installs.
 #      While the repositories have a Hyprland series karchy's window
 #      titlebars don't support, Hyprland, hyprpm and what needs their new
 #      versions are held back (--ignore, karchy-update-hold, D-227) and the
@@ -790,6 +793,19 @@ plan_difference() {
     done
 }
 
+# What pacman will install that the check didn't find: name<TAB>version
+# lines of the lists as they are now ($now_plan) against the check's ($plan),
+# one line each for a package new since or at a newer version. Nothing
+# when they agree.
+late_lines() {
+  join -t $'\t' -a2 -e '' -o 0,1.2,2.2 <(printf '%s\n' "$plan" | cut -f1,2 | awk -F'\t' 'NF && $1 != ""' | sort -u) \
+    <(printf '%s\n' "$now_plan" | awk -F'\t' 'NF && $1 != ""' | sort -u) | tr '\t' '|' |
+    while IFS='|' read -r name was is; do
+      [[ $was != "$is" ]] || continue
+      if [[ -z $was ]]; then say update.newSince "$name" "$is"; else say update.nowIs "$name" "$is" "$was"; fi
+    done
+}
+
 # --------------------------------------------------- 2. approve, password once
 ask=true
 [[ $assume_yes == "true" ]] && ask=false
@@ -945,8 +961,23 @@ fi
 step 3 "$(karchy-i18n update.step.packages)"
 step_state packages
 if [[ -n $repo_updates ]]; then
+  # The check read a copy of the package lists from before the password, and
+  # mirrors publish all day. The computer's own lists are read now (the
+  # keyrings' step just did), and pacman installs from them: Arch keeps no
+  # older version, and half an upgrade isn't supported. So what came since
+  # comes too, and is named first. The hold is asked again of these lists.
+  ((${#keyrings[@]} > 0)) || pacman_sync -Sy
+  mapfile -t held < <(karchy-update-hold --dbpath /var/lib/pacman 2>/dev/null || true)
+  hold_args=()
+  ((${#held[@]} == 0)) || hold_args=(--ignore "$(IFS=,; echo "${held[*]}")")
+  now_plan=$(pacman -Sup --logfile /dev/null "${hold_args[@]}" --print-format '%n	%v' 2>/dev/null || true)
+  late=$(late_lines)
+  if [[ -n $late ]]; then
+    warn "$(karchy-i18n update.publishedSince)"
+    sed 's/^/        /' <<<"$late"
+  fi
   log_lines=$(wc -l </var/log/pacman.log 2>/dev/null || echo 0)
-  pacman_sync -Syu --noconfirm "${hold_args[@]}"
+  pacman_sync -Su --noconfirm "${hold_args[@]}"
   good "$(karchy-i18n update.packagesUpdated)"
   [[ -z $held_line ]] || warn "$held_line"
   # What packages printed while installing (manual steps, changed defaults)
