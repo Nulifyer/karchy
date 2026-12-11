@@ -103,5 +103,15 @@ check "VMs and CLI are spelled as people write them" "$out" "## Fixed
 - CLI: a command ends
 - VMs: a VM starts"
 
+change "fix(update): an update finishes" >/dev/null
+change "fix(update-check): a check ends" >/dev/null
+out=$("$tool" --previous v0.2.0 HEAD 2>/dev/null)
+check "karchy update's changes are listed under Updates" "$out" "## Fixed
+
+- CLI: a command ends
+- Update check: a check ends
+- Updates: an update finishes
+- VMs: a VM starts"
+
 echo "release-notes: $pass passed, $failures failed"
 ((failures == 0))

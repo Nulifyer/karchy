@@ -73,6 +73,8 @@ fi
 # "quick-install" -> "Quick install", "vpn" -> "VPN"
 area() {
   local words=() word
+  # `karchy update` and the Updates window are one thing to people.
+  [[ $1 == update ]] && { printf 'Updates'; return; }
   for word in ${1//[-_]/ }; do
     case $word in
       aur | ci | cli | cpu | dns | gpu | gtk | iso | pam | qml | ssh | tpm | ui | usb | vm | vpn) word=${word^^} ;;
