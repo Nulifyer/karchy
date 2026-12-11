@@ -83,3 +83,5 @@ dda710705c09dac3de3fe27096f9390e236dba0b fix(updates): checking for updates is q
 99bd3901a16db771143b63e739246b6dfe497f70 -
 20f7164394fbd27e860d835b69a52af104057101 fix(updates): an offline computer is told it is offline, not to check the network
 19f28c2b006ce7505469866cf10fa056f66c6855 fix(updates): one spinner while the window checks, on Check now
+748160e3f308934dcbccd0744e3091b2f293c641 -
+b20b12ad34a9602bf2501df58eef25be260973c6 fix(update): karchy update typed with no arguments installs updates again
