@@ -165,10 +165,15 @@ Column {
       live: spin.enabled && spin.value > Math.min(spin.from, spin.to)
     }
 
+    // A value too long for the field ("30 seconds before" in a narrow page
+    // at a large text size) ends in "…" as a dropdown's does, and shows in
+    // full, scrolling, while it is typed in. It never draws past the frame.
     contentItem: TextInput {
+      id: entry
       text: spin.displayText
       font: spin.font
-      color: root.foreground
+      clip: true
+      color: activeFocus ? root.foreground : "transparent"
       selectionColor: Style.selectionFillFor(root.foreground, root.accent)
       selectedTextColor: root.foreground
       horizontalAlignment: root.horizontalAlignment
@@ -176,6 +181,18 @@ Column {
       readOnly: !spin.editable
       validator: spin.validator
       inputMethodHints: Qt.ImhFormattedNumbersOnly
+
+      Text {
+        anchors.fill: parent
+        visible: !entry.activeFocus
+        textFormat: Text.PlainText
+        text: entry.text
+        font: entry.font
+        color: root.foreground
+        elide: Text.ElideRight
+        horizontalAlignment: entry.horizontalAlignment
+        verticalAlignment: Qt.AlignVCenter
+      }
     }
   }
 }
