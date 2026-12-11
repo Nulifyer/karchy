@@ -382,29 +382,34 @@ group_has_binary_commands() {
 }
 
 # Whether a command can't run without arguments: every form its args line
-# gives (forms are separated by " | ") needs a word. "[search] | window
-# [search] | info <id>" doesn't: its first form is all optional.
+# gives (forms are separated by " | " outside brackets) needs a word.
+# "[search] | window [search] | info <id>" doesn't: its first form is all
+# optional. Nor does "[-y | --plan]": its one form is all optional.
 command_requires_args() {
   local key="$1"
   local args="${COMMAND_ARGS[$key]}"
-  local required="" form=""
+  local required="" form="" char="" depth=0 i=0
 
   [[ -n $args ]] || return 1
-  while [[ -n $args ]]; do
-    if [[ $args == *" | "* ]]; then
-      form=${args%% | *}
-      args=${args#* | }
-    else
-      form=$args
-      args=""
+  args+=" | "
+  for ((i = 0; i < ${#args}; i++)); do
+    char=${args:i:1}
+    if ((depth == 0)) && [[ ${args:i:3} == " | " ]]; then
+      required=$form
+      while [[ $required =~ ^(.*)\[[^][]*\](.*)$ ]]; do
+        required="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+      done
+      required="${required// /}"
+      [[ -n $required ]] || return 1
+      form=""
+      ((i += 2))
+      continue
     fi
-    required=$form
-    while [[ $required =~ ^(.*)\[[^][]*\](.*)$ ]]; do
-      required="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
-    done
-    required="${required// /}"
-    [[ -n $required ]] || return 1
+    [[ $char == "[" ]] && ((++depth))
+    [[ $char == "]" ]] && ((depth > 0)) && ((--depth))
+    form+=$char
   done
+  return 0
 }
 
 # A command whose documented arguments are all flags can't take a word, so a
