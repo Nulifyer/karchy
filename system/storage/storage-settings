@@ -40,8 +40,8 @@
 #   short SMART query per disk, which changes nothing on it and leaves a
 #   sleeping disk asleep. Listing snapshots reads snapper's small info file
 #   of each.
-#   None of it changes a file's contents, and each choice is undone from the
-#   same page.
+#   The only file it changes is /etc/karchy/bees.conf (bees on or off), and
+#   each choice is undone from the same page.
 # - What it cannot reach: bees' status file itself, which can name the files
 #   being read. Only bees-summary reads it, and it prints fixed names with
 #   a fixed word or a whole number. A file whose name holds line breaks
@@ -138,7 +138,7 @@ case $request in
   bees=on)
     [[ -x /usr/lib/bees/bees ]] || fail "bees is not installed (the karchy-bees package)"
     [[ $(packaged_enabled) == yes ]] ||
-      fail "karchy has switched background deduplication off for now ($BEES_DEFAULTS); an update turns it back on"
+      fail "background deduplication is off in karchy's defaults ($BEES_DEFAULTS), so it can't be switched on here"
     exec 9>/run/karchy-storage-settings.lock
     flock 9
     write_bees_conf ""

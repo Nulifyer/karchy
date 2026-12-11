@@ -47,7 +47,7 @@ unstaged karchy-apps -- one package of dependencies alone for each Quick install
 
 action org.karchy.account-profile auth_self/auth_self/yes -- your own account picture and sign-in layouts (D-290): the helper takes the account from PKEXEC_UID only, as Windows asks no password for your own picture; your own password from SSH or an inactive session
 action org.karchy.locale-generate auth_admin/auth_admin/yes -- compiles one more locale glibc ships, named exactly as SUPPORTED lists it (D-287); a regional format is each person's choice
-action org.karchy.wireguard-status no/no/yes -- reads the tunnels' handshake, server and data counters, never a key; refused outright away from the computer
+action org.karchy.wireguard-status no/no/yes -- reads the tunnels' handshake, server, public keys and data counters, never a private or preshared key; refused outright away from the computer
 action org.karchy.charge-limit auth_admin/auth_admin/auth_admin_keep -- the battery's charge limit, 25 to 100 (D-285); 50-karchy-charge-limit.rules waives the password at the computer
 action org.karchy.power-settings auth_admin/auth_admin/auth_admin_keep -- lid, hibernate delay and critical battery from fixed lists; 50-karchy-power-settings.rules waives the password at the computer
 action org.karchy.storage-settings auth_admin/auth_admin/auth_admin_keep -- bees on or off and three reads; 50-karchy-storage-settings.rules waives the password at the computer
@@ -71,7 +71,7 @@ action org.karchy.browser-theme auth_admin/auth_admin/auth_admin_keep -- the bro
 
 rule 50-karchy-charge-limit.rules org.karchy.charge-limit local+active+wheel -- the helper takes one number from 25 to 100; the worst is a battery that stops charging early
 rule 50-karchy-power-settings.rules org.karchy.power-settings local+active+wheel -- that session can already hold the lid, suspend and power off without a password
-rule 50-karchy-storage-settings.rules org.karchy.storage-settings local+active+wheel -- fixed requests; none changes a file's contents
+rule 50-karchy-storage-settings.rules org.karchy.storage-settings local+active+wheel -- fixed requests; only bees on or off changes a file, /etc/karchy/bees.conf
 rule 50-karchy-vpn.rules org.karchy.vpn.control local+active+wheel -- only the five command lines below; the helper refuses anything else from pkexec too
 rule-grant 50-karchy-vpn.rules command_line=/usr/lib/karchy-vpn/control\smode\soff -- Off
 rule-grant 50-karchy-vpn.rules command_line=/usr/lib/karchy-vpn/control\smode\sauto -- Auto
@@ -160,7 +160,7 @@ udev 70-karchy-vm-folders.rules -- (karchy-vm) a 9p device starts its folder's m
 root /usr/lib/karchy/account-profile helper,pkexec no-errexit -- no password at the computer: changes only the PKEXEC_UID account's picture (a checked PNG) and layouts; --user only for root's own callers (users-settings). Every failure ends in fail
 root /usr/lib/karchy/locale-generate pkexec no-errexit -- no password at the computer: one SUPPORTED UTF-8 name, one line in /etc/locale.gen, locale-gen, then its twin for a second name that must be one of karchy's languages (locales.json), checked by locale-time-names --twin before anything changes. Every failure ends in fail
 root /usr/lib/karchy/locale-time-names helper,migration,pacman-hook env:KARCHY_LOCALE_TEST -- builds a format's twin with a language's month and day names from glibc's own sources into /usr/lib/locale; both names checked against SUPPORTED, the language also against karchy's packaged locales.json, which names the twin (lower-case letters); --twin only answers; --refresh touches only folders with karchy's mark; KARCHY_LOCALE_TEST is read only when not root
-root /usr/lib/karchy/wireguard-status pkexec -- no password at the computer: reads `wg show` without keys; takes one interface name
+root /usr/lib/karchy/wireguard-status pkexec -- no password at the computer: reads `wg show` without private or preshared keys; takes one interface name
 root /usr/lib/karchy/charge-limit pkexec,systemd no-errexit -- no password for wheel at the computer: one number, 25 to 100, to sysfs and /etc/karchy/charge-limit. Every failure is handled (to_hardware's status)
 root /usr/lib/karchy/power-settings pkexec -- no password for wheel at the computer: seven keys from fixed lists into three drop-ins
 root /usr/lib/karchy/storage-settings pkexec -- no password for wheel at the computer: bees on or off, three reads
