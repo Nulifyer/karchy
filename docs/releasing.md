@@ -66,7 +66,7 @@ The release's real path: a machine on `$S` takes `karchy update`. The updater th
 In a VM installed from `$S` (keep one with a snapshot per release: `tools/vm snap stable-<version>`):
 
 1. Make the person's setup not the default first: another theme, an edited keybinding, a Do not disturb priority app, another regional format, a saved Wi-Fi network, a container and a VM if those areas changed. A release must keep what people set.
-2. Switch it to nightly (`karchy channel set nightly`; nightly holds `$C`) and run `karchy update` in a terminal. Keep the output.
+2. Point it at nightly, which holds `$C`, without changing channel: as root, change `repo-stable` to `repo-nightly` on the `Server` line of `/etc/pacman.d/karchy-server`. Then run `karchy update` in a terminal and keep the output. `karchy channel set nightly` would install `$C` itself, and the update after it would be `$C`'s updater, not `$S`'s.
 3. Check, from the output and the guest:
    - The retired packages listed are removed, and nothing else; demoted ones stay, explicit.
    - Each new machine and user migration ran once and logged success; `karchy update` again runs none and installs nothing.
