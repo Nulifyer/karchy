@@ -409,7 +409,7 @@ form_run() {
   form_screen
 
   while true; do
-    KARCHY_USER=$(gum input --header "Username" --placeholder "lowercase letters, digits, - or _") || form_cancel
+    KARCHY_USER=$(gum input --header "Username" --placeholder "lowercase letters, digits, - or _" --value "${KARCHY_USER:-}") || form_cancel
     reason=$(form_user_refusal "$KARCHY_USER")
     [[ -n $reason ]] || break
     form_retry "$reason"
