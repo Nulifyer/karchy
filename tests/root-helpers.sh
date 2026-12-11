@@ -136,6 +136,14 @@ stub mountpoint <<'STUB'
 #!/bin/bash
 awk -v at="${!#}" '{ $1 = ""; sub(/^ /, "") } $0 == at { found = 1 } END { exit !found }' /run/t/mounts 2>/dev/null
 STUB
+# umount: with /run/t/busy, only a lazy one (-l) succeeds, as when a process
+# is kept inside the mount.
+stub umount <<'STUB'
+#!/bin/bash
+printf 'umount %s\n' "$*" >>/run/t/log
+[[ -e /run/t/busy && $1 != -l ]] && exit 32
+exit 0
+STUB
 
 # --------------------------------------------------------- the namespace
 
@@ -454,6 +462,13 @@ printf 'share\trw\t/mnt/data\n' >/run/t/credentials/karchy.vm.folders
 echo /etc >/run/t/swap
 env -i PATH=/usr/bin CREDENTIALS_DIRECTORY=/run/t/credentials $M virtio0 >/run/t/out 2>&1
 is "guest: a mount that lands elsewhere is taken off" "$(acted | grep -c '^umount -- /etc$')" "1"
+is "guest: a host folder brings no setuid program or device file" \
+  "$(acted | grep '^mount -t 9p' | grep -vc -- '-o trans=virtio,version=9p2000.L,nosuid,nodev\(,ro\)\? -- ')" "0"
+rm -f /run/t/mounts /run/t/log
+touch /run/t/busy
+env -i PATH=/usr/bin CREDENTIALS_DIRECTORY=/run/t/credentials $M virtio0 >/run/t/out 2>&1
+is "guest: …and taken off lazily when a process keeps it busy" "$(acted | grep -c '^umount -l -- /etc$')" "1"
+rm -f /run/t/busy
 for device in "virtio0 x" "../virtio0" "virtio" "virtio0/../x" $'virtio0\n' "*"; do
   rm -f /run/t/mounts
   env -i PATH=/usr/bin CREDENTIALS_DIRECTORY=/run/t/credentials $M "$device" >/dev/null 2>&1

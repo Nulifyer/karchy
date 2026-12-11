@@ -72,7 +72,9 @@ if mountpoint -q "$target"; then
   exit 0
 fi
 
-options=trans=virtio,version=9p2000.L
+# A folder from the host carries no setuid programs or device files into the
+# guest, wherever it is mounted.
+options=trans=virtio,version=9p2000.L,nosuid,nodev
 [[ $mode == ro ]] && options+=,ro
 if mkdir -p -- "$target" && [[ $(realpath -e -- "$target") == "$target" ]] &&
   mount -t 9p -o "$options" -- "$tag" "$target"; then
@@ -80,7 +82,9 @@ if mkdir -p -- "$target" && [[ $(realpath -e -- "$target") == "$target" ]] &&
   # it elsewhere.
   landed=$(findmnt -rn -t 9p -S "$tag" -o TARGET | head -n 1)
   if [[ $landed != "$target" ]]; then
-    [[ -z $landed ]] || umount -- "$landed" 2>/dev/null
+    # A process kept inside it makes it busy: it is taken off lazily then, so
+    # it never stays over another folder.
+    [[ -z $landed ]] || umount -- "$landed" 2>/dev/null || umount -l -- "$landed" 2>/dev/null
     echo "'$tag' didn't stay at $target; not mounted."
     exit 0
   fi
