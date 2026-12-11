@@ -29,11 +29,6 @@
 
 set -euo pipefail
 
-# karchy-i18n prints the string without a line end.
-say() {
-  karchy-i18n "$@"
-  echo
-}
 # As root (pkexec, NetworkManager's dispatcher, the VPN's helpers) it runs
 # the system's programs only, and what it writes no one else can change:
 # pkexec keeps its caller's umask (D-337).
@@ -256,12 +251,12 @@ set_trusted() {
     # can be trusted.
     IFS=$'\t' read -r _ device kind _ < <(active_connections | awk -F'\t' -v u="$uuid" '$1 == u' | head -n 1) || true
     if [[ -z ${device:-} ]]; then
-      say trusted.connectNetworkFirstKarchy >&2
+      echo "Connect to this network first: karchy records its router to recognize it." >&2
       exit 3
     fi
     IFS='|' read -r mac ssid security < <(identity "$device" "$kind") || true
     if [[ -z $mac ]]; then
-      say trusted.couldntReadNetworksRouter >&2
+      echo "Couldn't read this network's router address, so it can't be told apart from other networks." >&2
       exit 4
     fi
     # This router joins the ones already trusted for the profile (home and

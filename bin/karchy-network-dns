@@ -55,11 +55,6 @@
 
 set -euo pipefail
 
-# karchy-i18n prints the string without a line end.
-say() {
-  karchy-i18n "$@"
-  echo
-}
 # As root (pkexec, NetworkManager's dispatcher, the VPN's helpers) it runs
 # the system's programs only, and what it writes no one else can change:
 # pkexec keeps its caller's umask (D-337).
@@ -449,7 +444,7 @@ set_config() {
       servers)
         for server in $value; do
           if [[ ! $server =~ ^([0-9A-Fa-f:.]+)(#[A-Za-z0-9]([A-Za-z0-9.-]{0,252}))?$ ]]; then
-            say networkDns.isntDnsServerAddress "$server" >&2
+            echo "$server isn't a DNS server address. Use an IP address, optionally with #name for its certificate, like 9.9.9.9#dns.quad9.net." >&2
             exit 2
           fi
           count=$(( count + 1 ))
@@ -461,7 +456,7 @@ set_config() {
     esac
   done
   if [[ $provider == "custom" && -z $(server_list 4)$(server_list 6) ]]; then
-    say networkDns.enterLeastOneDns >&2
+    echo "Enter at least one DNS server address." >&2
     exit 2
   fi
   install -d -m 755 "${CONFIG%/*}"
