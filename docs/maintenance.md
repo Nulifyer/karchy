@@ -46,6 +46,7 @@ pacman replaces packaged files in `/usr` on its own, so a change there needs not
 - **Name:** `<unix time>-<what it does>.sh`, the time the migration was written (`date +%s`), so the names sort in the order they were written and run in that order: `1795100000-indicators-hidden.sh`.
 - **How it runs:** `karchy-migrate run` runs each pending one with `bash -euo pipefail`, stdin empty, the computer's first. A migration may not install or remove packages (that is the packages' job) and doesn't ask questions.
   - The computer's: `karchy update` (step 6, after the packages) runs them through the password it holds, on every run, even one that finds nothing to install. When nothing was installed and one is pending, it asks for the password for them; a standard user's update leaves them for an administrator's.
+  - `karchy channel set`, which installs the other channel's packages, runs both parts after them the same way.
   - A person's: at each login (`karchy-migrate.service`, a user unit started with the graphical session), and in `karchy update` for the person running it. Everyone else on the computer gets them at their next login.
   - Its output goes to a log nobody sees during the update; a step that takes long (rebuilding the boot images) first writes one plain line to file descriptor 3, `echo "..." 2>/dev/null >&3 || true`, which the update shows as it runs, so it doesn't look stuck.
   - Everything must be idempotent: a migration can meet files that are already new.

@@ -14,7 +14,9 @@
 #
 # Changing channel points [karchy] at the new repository and installs that
 # channel's version of every karchy package, also when it is older (moving
-# from nightly back to stable), then reloads the desktop.
+# from nightly back to stable), makes the new version's changes to the computer
+# and to this person's files (karchy-migrate, as an update does), then
+# reloads the desktop.
 
 set -Eeuo pipefail
 
@@ -117,6 +119,15 @@ case "${1:-status}" in
     sudo -v || exit 130
     # The packaged copy, never a dev checkout: this part runs as root (D-50).
     sudo /usr/bin/karchy-channel apply "$channel"
+    # The new version's changes to this computer and to this person's files,
+    # as `karchy update` makes them after it installs (D-198), while sudo
+    # still holds the password. One that fails runs again at the next update.
+    while read -r result name; do
+      [[ $result == failed ]] || continue
+      log=${XDG_STATE_HOME:-$HOME/.local/state}/karchy/migrations/$name.log
+      [[ $name == machine/* ]] && log=/var/lib/karchy/migrations/${name#machine/}.log
+      say update.migrationFailed "$name" "$log" >&2
+    done < <(karchy-migrate run || true)
     karchy-reload-desktop
     karchy-update-check --quiet >/dev/null 2>&1 || true
     status
