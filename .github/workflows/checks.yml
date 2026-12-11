@@ -260,6 +260,8 @@ jobs:
         run: tests/limine-font-scale.sh
       - name: The installer's disk picker, other-disk plan and names (D-272)
         run: tests/installer-disks.sh
+      - name: The installer's questions carry karchy's help line from the ISO's folder
+        run: tests/installer-gum.sh
 
   fonts:
     runs-on: ubuntu-latest
