@@ -245,6 +245,10 @@ def app_classes(app):
         classes.add(app["wmClass"].lower())
     if app["program"] and app["program"] not in ("sh", "bash", "uwsm-app", "uwsm", "xdg-terminal-exec"):
         classes.add(app["program"].lower())
+    # karchy's own windows (Files, Settings, Task manager) are the shell's,
+    # whose class is karchy-shell whatever the app's id.
+    if (app["program"] or "").startswith("karchy-"):
+        classes.add("karchy-shell")
     return {c for c in classes if c}
 
 

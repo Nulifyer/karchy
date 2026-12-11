@@ -162,6 +162,13 @@ touch "$tmp/notes.txt"
 check "app open: through Hyprland, a relative file made whole" "$(sent)" "eval hl.exec_cmd(\"uwsm-app -- org.example.TextEditor.desktop $tmp/notes.txt\")"
 "$desktop" app open firefox.desktop https://archlinux.org --workspace 2 --monitor DP-2
 check "app open: on a workspace without going there" "$(sent)" 'eval hl.exec_cmd("uwsm-app -- firefox.desktop https://archlinux.org", { workspace = "12 silent" })'
+classes() {
+  python3 -c 'import importlib.machinery, sys
+m = importlib.machinery.SourceFileLoader("desktop", sys.argv[1]).load_module()
+print(" ".join(sorted(m.app_classes({"id": sys.argv[2], "wmClass": "", "program": sys.argv[3]}))))' "$desktop" "$@"
+}
+check "app open: karchy's own window is the shell's, so it goes to the workspace" "$(classes karchy-files karchy-files)" "karchy-files karchy-shell"
+check "app open: another app's window isn't taken for the shell's" "$(classes org.example.TextEditor gnome-text-editor)" "gnome-text-editor org.example.texteditor texteditor"
 
 # Screenshots
 "$root/bin/karchy-capture-screenshot" --screen DP-2 "$tmp/screen.png" >/dev/null
