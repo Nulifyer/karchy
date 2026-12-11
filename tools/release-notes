@@ -75,7 +75,8 @@ area() {
   local words=() word
   for word in ${1//[-_]/ }; do
     case $word in
-      aur | ci | cpu | dns | gpu | gtk | iso | pam | qml | ssh | tpm | ui | usb | vm | vpn) word=${word^^} ;;
+      aur | ci | cli | cpu | dns | gpu | gtk | iso | pam | qml | ssh | tpm | ui | usb | vm | vpn) word=${word^^} ;;
+      vms) word=VMs ;;
       nvidia) word=NVIDIA ;;
       wifi) word=Wi-Fi ;;
     esac

@@ -95,5 +95,13 @@ check "no feat or fix" "$out" "No new features or fixes since v0.2.0; this relea
 "$tool" HEAD >/dev/null 2>&1
 check "a commit needs --previous" "$?" 2
 
+change "fix(vms): a VM starts" >/dev/null
+change "fix(cli): a command ends" >/dev/null
+out=$("$tool" --previous v0.2.0 HEAD 2>/dev/null)
+check "VMs and CLI are spelled as people write them" "$out" "## Fixed
+
+- CLI: a command ends
+- VMs: a VM starts"
+
 echo "release-notes: $pass passed, $failures failed"
 ((failures == 0))
