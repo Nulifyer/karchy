@@ -32,12 +32,38 @@ ColumnLayout {
   Layout.fillWidth: true
   spacing: Style.spacing.xxs
 
-  LabelRow {
-    label: Commons.I18n.t("storage.whoCanUse")
+  // The name at the row's start and the choice at its end, as LabelRow
+  // lays them out; the choice goes under the name, the row's width, where
+  // the two don't fit side by side (a narrow page at a large text size).
+  GridLayout {
+    id: row
+    readonly property real controlWidth: picker.visible ? picker.implicitWidth
+      : Math.min(readOnly.implicitWidth, Style.size(320))
+    readonly property bool inline: width >= name.implicitWidth + columnSpacing + controlWidth
+
+    Layout.fillWidth: true
+    columns: inline ? 2 : 1
+    columnSpacing: Style.spacing.lg
+    rowSpacing: Style.spacing.xs
+
+    Text {
+      id: name
+      Layout.fillWidth: true
+      Layout.alignment: Qt.AlignVCenter
+      textFormat: Text.PlainText
+      text: Commons.I18n.t("storage.whoCanUse")
+      color: root.enabled ? Commons.Color.foreground : Commons.Color.textDisabled
+      font.family: Style.font.family
+      font.pixelSize: Style.font.body
+      wrapMode: Text.Wrap
+    }
 
     Dropdown {
       id: picker
       visible: !!root.choice && root.choice.canChange === true
+      Layout.fillWidth: !row.inline
+      Layout.maximumWidth: implicitWidth
+      Layout.alignment: row.inline ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
       showLabel: false
       label: Commons.I18n.t("storage.whoCanUseNamed").arg(root.subject)
       options: root.choice ? root.choice.options : []
@@ -53,9 +79,11 @@ ColumnLayout {
     }
 
     Text {
+      id: readOnly
       visible: !!root.choice && root.choice.canChange !== true
       Layout.maximumWidth: Style.size(320)
-      horizontalAlignment: Text.AlignRight
+      Layout.alignment: row.inline ? Qt.AlignRight | Qt.AlignVCenter : Qt.AlignLeft
+      horizontalAlignment: row.inline ? Text.AlignRight : Text.AlignLeft
       textFormat: Text.PlainText
       text: root.choice ? Model.accessLabel(root.choice) : ""
       color: Commons.Color.foreground

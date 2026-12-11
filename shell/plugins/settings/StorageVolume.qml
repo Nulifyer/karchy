@@ -65,12 +65,29 @@ ColumnLayout {
 
   PanelSeparator { Layout.fillWidth: true }
 
+  // A volume kept mounted says so in a badge, in the name's row when it
+  // fits there and under it on a narrow page with large text, so the row
+  // never runs past the card.
+  component KeptBadge: BorderSurface {
+    implicitWidth: keptText.implicitWidth + Style.spacing.md * 2
+    implicitHeight: keptText.implicitHeight + Style.spacing.xxs * 2
+    color: "transparent"
+    borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)
+    Quiet { id: keptText; anchors.centerIn: parent; text: root.mounted ? Commons.I18n.t("storage.keptMounted") : Commons.I18n.t("storage.mountsAtStartup") }
+  }
+
   // Name, what it is and where, and the room left.
   RowLayout {
+    id: head
     Layout.fillWidth: true
     spacing: Style.spacing.lg
+    // The name, its (i), the badge and the free space side by side, with
+    // some of the detail between them.
+    readonly property bool roomForBadge: width >= Math.min(nameText.implicitWidth, Style.size(220)) + info.implicitWidth + rowBadge.implicitWidth
+      + freeText.implicitWidth + Style.size(48) + spacing * 4
 
     Text {
+      id: nameText
       textFormat: Text.PlainText
       text: root.name
       // The boot partition is part of the layout, not somewhere files go.
@@ -82,6 +99,7 @@ ColumnLayout {
       elide: Text.ElideRight
     }
     InfoTip {
+      id: info
       visible: text !== ""
       subject: root.name
       text: Model.deviceText(root.volume)
@@ -91,15 +109,12 @@ ColumnLayout {
       text: Model.volumeDetail(root.volume)
       elide: Text.ElideMiddle
     }
-    BorderSurface {
-      visible: !!root.volume.kept
-      implicitWidth: keptText.implicitWidth + Style.spacing.md * 2
-      implicitHeight: keptText.implicitHeight + Style.spacing.xxs * 2
-      color: "transparent"
-      borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)
-      Quiet { id: keptText; anchors.centerIn: parent; text: root.mounted ? Commons.I18n.t("storage.keptMounted") : Commons.I18n.t("storage.mountsAtStartup") }
+    KeptBadge {
+      id: rowBadge
+      visible: !!root.volume.kept && head.roomForBadge
     }
     Text {
+      id: freeText
       textFormat: Text.PlainText
       text: root.live && root.live.free !== null
         ? Commons.I18n.t("storage.free").arg(Model.bytes(root.live.free)) : Model.bytes(root.volume.size)
@@ -109,6 +124,8 @@ ColumnLayout {
       font.features: { "tnum": 1 }
     }
   }
+
+  KeptBadge { visible: !!root.volume.kept && !head.roomForBadge }
 
   // Now: how much of it is taken, from the filesystem itself.
   StorageMeter {
