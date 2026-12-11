@@ -86,10 +86,18 @@ ColumnLayout {
     }
 
     InfoTip {
+      id: infoTip
       visible: root.info !== ""
       Layout.alignment: Qt.AlignVCenter
       subject: root.label
       text: root.info
+    }
+    // A row without an (i) keeps its room, so on a narrow page, where the
+    // labels give way, its switch stays in line with the switches above.
+    Item {
+      visible: root.info === ""
+      implicitWidth: infoTip.implicitWidth
+      implicitHeight: 1
     }
 
     Item { Layout.fillWidth: true; implicitHeight: 1 }
