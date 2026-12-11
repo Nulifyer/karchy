@@ -53,6 +53,8 @@ Section {
   KeyValueGrid {
     Layout.fillWidth: true
     valueColumn: Style.spacing.formControlColumn
+    // Sentences, read whole: a long one takes a second line.
+    wrapValues: true
     rows: root.rows
   }
 }
