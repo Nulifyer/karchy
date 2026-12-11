@@ -24,6 +24,10 @@
 # karchy-themes.tar.gz, as packaging/share-themes/build makes it).
 set -euo pipefail
 
+# The channel whose release this copy came from, whose themes it fetches;
+# packaging/share-themes/build sets it. --nightly fetches nightly's.
+released=stable
+
 CONFIG=${XDG_CONFIG_HOME:-$HOME/.config}
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 STATE=$CONFIG/karchy-themes
@@ -96,13 +100,12 @@ read_themes() {
 
 # ------------------------------------------------------------- saved choices
 
-saved_theme="" saved_name="" saved_apps="" saved_channel=""
+saved_theme="" saved_name="" saved_apps=""
 read_choices() {
   [[ -f $CHOICES ]] || return 1
   saved_theme=$(sed -n 's/^theme=//p' "$CHOICES")
   saved_name=$(sed -n 's/^name=//p' "$CHOICES")
   saved_apps=$(sed -n 's/^apps=//p' "$CHOICES")
-  saved_channel=$(sed -n 's/^channel=//p' "$CHOICES")
   [[ -n $saved_theme ]]
 }
 
@@ -1162,7 +1165,7 @@ list() {
 
 # ---------------------------------------------------------------------- main
 
-channel=stable theme="" apps="" action=""
+channel=$released theme="" apps="" action=""
 while (($# > 0)); do
   case "$1" in
     --theme) theme=${2:-}; shift 2 || die "--theme needs a theme" ;;
@@ -1180,7 +1183,6 @@ if [[ -d /usr/share/karchy && -z ${KARCHY_THEMES_ANYWHERE:-} ]]; then
 fi
 
 read_choices || true
-[[ -n $saved_channel && $channel == stable && -z $theme ]] && channel=$saved_channel
 
 case "$action" in
   list) list; exit 0 ;;

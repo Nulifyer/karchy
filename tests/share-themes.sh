@@ -55,6 +55,19 @@ check "...light themes as light" \
   "$(jq -r '.contributes.themes[] | select(.id == "karchy-catppuccin-latte") | .uiTheme' "$tmp/package.json")" "vs"
 check "the installers are published with the themes" \
   "$(find "$tmp/out" -mindepth 1 -printf "%f\n" | sort | tr "\n" " ")" "karchy-themes.ps1 karchy-themes.sh karchy-themes.tar.gz karchy-themes.zip "
+check "...fetching stable's themes by default" "$(grep -c '^released=stable$' "$tmp/out/karchy-themes.sh") $(grep -c "^  \$Released = 'stable'$" "$tmp/out/karchy-themes.ps1")" "1 1"
+"$root/packaging/share-themes/build" --out "$tmp/out-nightly" --channel nightly >/dev/null || check "the nightly build" failed ok
+check "...and nightly's from nightly's release" "$(grep -c '^released=nightly$' "$tmp/out-nightly/karchy-themes.sh") $(grep -c "^  \$Released = 'nightly'$" "$tmp/out-nightly/karchy-themes.ps1")" "1 1"
+check "...the Linux one runnable" "$(stat -c %a "$tmp/out-nightly/karchy-themes.sh")" 755
+# Which release each copy downloads from, seen by a curl that only says so.
+mkdir -p "$tmp/asks/bin" "$tmp/asks/home"
+printf '#!/bin/bash\necho "$2" >>%q\nexit 22\n' "$tmp/asks/urls" >"$tmp/asks/bin/curl"
+chmod +x "$tmp/asks/bin/curl"
+for copy in "$tmp/out/karchy-themes.sh" "$tmp/out-nightly/karchy-themes.sh"; do
+  env -i HOME="$tmp/asks/home" PATH="$tmp/asks/bin:/usr/bin:/bin" KARCHY_THEMES_ANYWHERE=1 bash "$copy" list >/dev/null 2>&1
+done
+check "...each downloading its own channel's themes" "$(sed 's|.*/download/||' "$tmp/asks/urls" | tr '\n' ' ')" \
+  "repo-stable/karchy-themes.tar.gz repo-nightly/karchy-themes.tar.gz "
 
 # Each theme's colours, as the renderer resolves them, for the installers to
 # draw the theme with.

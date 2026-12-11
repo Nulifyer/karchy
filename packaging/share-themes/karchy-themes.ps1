@@ -30,6 +30,9 @@ param(
 )
 
 & {
+  # The channel whose release this copy came from, whose themes it fetches;
+  # packaging/share-themes/build sets it. -Nightly fetches nightly's.
+  $Released = 'stable'
   $ErrorActionPreference = 'Stop'
   Set-StrictMode -Version 2
 
@@ -868,7 +871,7 @@ param(
   $script:Work = $null
   try {
     $saved = Read-Choices
-    $channel = if ($Nightly) { 'nightly' } elseif ($saved.channel -and -not $Theme) { $saved.channel } else { 'stable' }
+    $channel = if ($Nightly) { 'nightly' } else { $Released }
     $Apps = @($Apps | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 
     switch ($Action) {

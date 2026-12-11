@@ -109,7 +109,7 @@ else
   packaging/build "${args[@]}"
   # karchy's themes for other computers, and the scripts that install them,
   # published with the channel's packages (packaging/share-themes).
-  packaging/share-themes/build --out "$repo"
+  packaging/share-themes/build --out "$repo" --channel "$channel"
 fi
 
 # What nightly published, and when.

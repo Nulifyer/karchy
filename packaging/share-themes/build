@@ -5,7 +5,9 @@
 # uploads what this makes to the channel's release, where karchy-themes.sh
 # (Linux) and karchy-themes.ps1 (Windows) fetch it.
 #
-# Usage: packaging/share-themes/build --out <dir>
+# Usage: packaging/share-themes/build --out <dir> [--channel stable|nightly]
+# The channel (stable by default) is the one the installers are published
+# with: each fetches its own channel's themes unless told otherwise.
 # Makes in <dir>:
 #   karchy-themes.tar.gz, karchy-themes.zip   the same files, for each system:
 #     karchy-themes/themes.tsv                id, name, light or dark
@@ -19,14 +21,16 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
 here=$root/packaging/share-themes
-out=""
+out="" channel=stable
 while (($# > 0)); do
   case "$1" in
     --out) out=$2; shift 2 ;;
-    *) echo "Usage: packaging/share-themes/build --out <dir>" >&2; exit 2 ;;
+    --channel) channel=$2; shift 2 ;;
+    *) echo "Usage: packaging/share-themes/build --out <dir> [--channel stable|nightly]" >&2; exit 2 ;;
   esac
 done
-[[ -n $out ]] || { echo "Usage: packaging/share-themes/build --out <dir>" >&2; exit 2; }
+[[ -n $out ]] || { echo "Usage: packaging/share-themes/build --out <dir> [--channel stable|nightly]" >&2; exit 2; }
+[[ $channel == stable || $channel == nightly ]] || { echo "build: the channel is stable or nightly" >&2; exit 2; }
 mkdir -p "$out"
 out=$(cd "$out" && pwd)
 
@@ -171,6 +175,12 @@ rm -f "$stage"/*/vscode-theme.json
 
 (cd "$work" && bsdtar -czf "$out/karchy-themes.tar.gz" --uid 0 --gid 0 --uname root --gname root karchy-themes)
 (cd "$work" && bsdtar --format zip -cf "$out/karchy-themes.zip" karchy-themes)
-install -m755 "$here/karchy-themes.sh" "$out/karchy-themes.sh"
-install -m644 "$here/karchy-themes.ps1" "$out/karchy-themes.ps1"
+# The installers, each set to fetch the themes of the channel it is
+# published with.
+sed "s/^released=stable\$/released=$channel/" "$here/karchy-themes.sh" >"$out/karchy-themes.sh"
+sed "s/^  \$Released = 'stable'\$/  \$Released = '$channel'/" "$here/karchy-themes.ps1" >"$out/karchy-themes.ps1"
+grep -qx "released=$channel" "$out/karchy-themes.sh" || { echo "build: karchy-themes.sh has no released= line" >&2; exit 1; }
+grep -qx "  \$Released = '$channel'" "$out/karchy-themes.ps1" || { echo "build: karchy-themes.ps1 has no \$Released line" >&2; exit 1; }
+chmod 755 "$out/karchy-themes.sh"
+chmod 644 "$out/karchy-themes.ps1"
 echo "build: $(wc -l <"$stage/themes.tsv") themes in $out"
