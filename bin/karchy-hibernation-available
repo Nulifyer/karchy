@@ -44,10 +44,12 @@ fi
 
 # systemd's own verdict, which counts sleep.conf: karchy-nvidia turns
 # hibernation off there (early KMS breaks resume, NVIDIA issue #1343).
+# "inhibited" is an app holding a sleep block right now: the machine can still
+# hibernate, and does once the block goes.
 if ((!stand_in)) && command -v busctl >/dev/null &&
   can=$(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
     org.freedesktop.login1.Manager CanHibernate 2>/dev/null) &&
-  [[ $can != 's "yes"' && $can != 's "challenge"' ]]; then
+  [[ $can != 's "yes"' && $can != 's "challenge"' && $can != 's "inhibited"' ]]; then
   exit 1
 fi
 
