@@ -43,4 +43,10 @@ out=$(FAKE_ROUTER=1 "$P" status --json 2>"$T/err"); rc=$?
 t "the router answers: its address is read" \
   test "$rc:$(jq -r '.active[0].router_mac' <<<"$out" 2>/dev/null)" = "0:aa:bb:cc:dd:ee:ff"
 
+# Settings runs `set` through pkexec, and the VPN's control refuses all but its
+# mode commands to a pkexec caller (exit 2), so the refresh after a trust
+# change must go without pkexec's mark, or the VPN keeps acting on the old
+# trust until the next network change.
+t "a trust change reaches the VPN without pkexec's mark" \
+  grep -q '^ *\[\[ ! -x /usr/lib/karchy-vpn/control \]\] || env -u PKEXEC_UID /usr/lib/karchy-vpn/control refresh || true$' "$P"
 exit "$fails"

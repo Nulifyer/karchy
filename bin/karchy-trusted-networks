@@ -278,8 +278,10 @@ set_trusted() {
   /usr/bin/karchy-localsend-firewall || true
   [[ ! -x /usr/bin/karchy-network-privacy ]] || /usr/bin/karchy-network-privacy || true
   [[ ! -x /usr/bin/karchy-network-dns ]] || /usr/bin/karchy-network-dns apply || true
-  # The VPN asks this command too; tell it to ask again.
-  [[ ! -x /usr/lib/karchy-vpn/control ]] || /usr/lib/karchy-vpn/control refresh || true
+  # The VPN asks this command too; tell it to ask again. Settings runs this
+  # through pkexec, and the VPN's control refuses all but its mode commands to
+  # a pkexec caller: this is root's own call, so it goes without pkexec's mark.
+  [[ ! -x /usr/lib/karchy-vpn/control ]] || env -u PKEXEC_UID /usr/lib/karchy-vpn/control refresh || true
 }
 
 case "${1:-}" in
