@@ -478,9 +478,15 @@ printf '{"theme":{"name":"tokyonight","mode":"dark"}}\n' >"$W/.config/opencode/c
 cp -a "$W" "$tmp/windows-original"
 : >"$tmp/code.log"
 
+# Nothing of this computer's environment reaches the script, as with run: a
+# variable such as XDG_CONFIG_HOME (GitHub's runners set it) would move an
+# app's folder out of the test's Windows home. PowerShell keeps its own
+# caches in HOME, outside it.
+pwsh_bin=$(command -v "$PWSH")
+mkdir -p "$tmp/pwsh-home"
 ps() {
-  env APPDATA="$A" LOCALAPPDATA="$L" USERPROFILE="$W" KARCHY_THEMES_URL="$tmp/out" PATH="$tmp/bin:$PATH" \
-    "$PWSH" -NoProfile -NonInteractive -File "$root/packaging/share-themes/karchy-themes.ps1" "$@"
+  env -i HOME="$tmp/pwsh-home" APPDATA="$A" LOCALAPPDATA="$L" USERPROFILE="$W" KARCHY_THEMES_URL="$tmp/out" \
+    PATH="$tmp/bin:/usr/bin:/bin" "$pwsh_bin" -NoProfile -NonInteractive -File "$root/packaging/share-themes/karchy-themes.ps1" "$@"
 }
 same_windows() { same_tree "$1" "$W"; }
 
@@ -517,8 +523,8 @@ ps remove >"$tmp/out.txt" 2>&1
 check "PowerShell: remove says where from" "$(grep -c "Karchy's theme is out of: Alacritty, Helix, Neovim, micro, VS Code, Discord (Vesktop, Vencord), Obsidian, T3 Code, Claude Code, Codex, OpenCode, Pi." "$tmp/out.txt")" 1
 check "PowerShell: remove gives the folders back as they were" "$(same_windows "$tmp/windows-original")" same
 
-printf '%s\n2\n' "$nord" | env APPDATA="$A" LOCALAPPDATA="$L" USERPROFILE="$W" KARCHY_THEMES_URL="$tmp/out" PATH="$tmp/bin:$PATH" \
-  "$PWSH" -NoProfile -File "$root/packaging/share-themes/karchy-themes.ps1" >"$tmp/out.txt" 2>&1
+printf '%s\n2\n' "$nord" | env -i HOME="$tmp/pwsh-home" APPDATA="$A" LOCALAPPDATA="$L" USERPROFILE="$W" KARCHY_THEMES_URL="$tmp/out" PATH="$tmp/bin:/usr/bin:/bin" \
+  "$pwsh_bin" -NoProfile -File "$root/packaging/share-themes/karchy-themes.ps1" >"$tmp/out.txt" 2>&1
 check "PowerShell: the prompts take a theme and apps by number" "$(sed -n 's/^apps=//p; s/^theme=//p' "$A/karchy-themes/choices" | tr '\n' ' ')" "nord helix "
 
 # The theme's colours, as karchy-themes.sh draws them. Windows PowerShell
@@ -530,8 +536,8 @@ check "PowerShell: no colours where the output isn't a window" "$(grep -c "$E" "
 check "...light themes named so" "$(grep -c 'Catppuccin Latte (light)' "$tmp/out.txt")" 1
 ps_answers() {
   ps remove >/dev/null 2>&1
-  printf '%b' "$1" | env "${@:2}" APPDATA="$A" LOCALAPPDATA="$L" USERPROFILE="$W" KARCHY_THEMES_URL="$tmp/out" PATH="$tmp/bin:$PATH" \
-    "$PWSH" -NoProfile -File "$root/packaging/share-themes/karchy-themes.ps1" 2>&1 | tr -d '\r' >"$tmp/terminal"
+  printf '%b' "$1" | env -i HOME="$tmp/pwsh-home" "${@:2}" APPDATA="$A" LOCALAPPDATA="$L" USERPROFILE="$W" KARCHY_THEMES_URL="$tmp/out" PATH="$tmp/bin:/usr/bin:/bin" \
+    "$pwsh_bin" -NoProfile -File "$root/packaging/share-themes/karchy-themes.ps1" 2>&1 | tr -d '\r' >"$tmp/terminal"
   sed "s/$E\\[[0-9;]*m//g" "$tmp/terminal" >"$tmp/plain"
 }
 ps_answers "$nord\nx\nn\n$lumon\n\n2\n" KARCHY_THEMES_COLOR=truecolor
