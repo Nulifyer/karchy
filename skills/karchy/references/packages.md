@@ -54,7 +54,7 @@ An update is a large change that already takes its own restore point. If an upda
 
 ## Release channels
 
-`karchy channel` (`karchy-channel`) shows the channel. `karchy channel set <stable|nightly>` changes it.
+`karchy channel` (`karchy-channel`) shows the channel. `karchy channel set <stable|nightly>` changes it: it installs that channel's version of every karchy package, older or newer, runs the migrations as an update does, and reloads the desktop.
 
 - nightly gets every change once its checks pass; stable gets nightly once nightly has gone a week without a change.
 - The channel covers only karchy's own packages. Arch and CachyOS packages are the same on every channel.
@@ -116,8 +116,8 @@ The window installs repo apps through the root helper `/usr/lib/karchy/app-packa
 
 A migration is a script that changes what pacman cannot: files in the home folder, or files in `/etc` that the package no longer owns. There are two kinds.
 
-- The computer's (`/usr/share/karchy/migrations/machine`) run once per computer, as root, in step 6 of every `karchy update`. Their marks are in `/var/lib/karchy/migrations/`. A standard user's update cannot run them; an administrator's does.
-- Each person's (`/usr/share/karchy/migrations/user`) run as that person at each login (`karchy-migrate.service`) and in their own `karchy update`. Their marks are in `~/.local/state/karchy/migrations/`.
+- The computer's (`/usr/share/karchy/migrations/machine`) run once per computer, as root, in step 6 of every `karchy update` and after `karchy channel set`. Their marks are in `/var/lib/karchy/migrations/`. A standard user's update cannot run them; an administrator's does.
+- Each person's (`/usr/share/karchy/migrations/user`) run as that person at each login (`karchy-migrate.service`) and in their own `karchy update` or `karchy channel set`. Their marks are in `~/.local/state/karchy/migrations/`.
 - `karchy-migrate status` lists each migration as done or pending; the computer's are shown as `machine/<name>`.
 - A failed migration does not stop the update. Its output is in `<marks>/<name>.log`; the computer's logs need root to read. The next update runs it again, and a person's also runs at the next login.
 - Do not mark a migration done by hand, and do not run `karchy-migrate baseline` on an installed system. It marks every migration done without running it.
