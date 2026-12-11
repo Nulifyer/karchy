@@ -499,8 +499,15 @@ Item {
 
   // The keyboard on the page list: the open page's row, or the menu button
   // that stands for the list in a narrow window.
+  // A page the list doesn't show (Printers with no printing installed) has
+  // no row to stand for it: the keyboard goes to its first control instead
+  // of onto another page's row, where it would look chosen.
   function focusSection(index) {
     if (root.narrow) { switcher.takeFocus(); return }
+    if (!root.hasSection(root.section) && root.page) {
+      var first = root.page.nextItemInFocusChain(true)
+      if (first && root.isInside(first, root.page)) { first.forceActiveFocus(Qt.TabFocusReason); return }
+    }
     var item = navRepeater.itemAt(index)
     if (!item) return
     // The keyboard first: the row that has it can't leave the Tab order.
