@@ -614,7 +614,9 @@ shot_open_dialog() {
   pointer 1100 800
   sleep 0.5
   vm key ctrl-o
-  wait_window '^karchy-shell Files picker|^karchy-shell Open' >/dev/null
+  # "Files picker <id>" until it is placed, then the app's own title
+  # (GNOME Text Editor asks for "Pick Files").
+  wait_window '^karchy-shell (Files picker|Pick Files|Open)' >/dev/null
   sleep 3
   park_pointer
   capture open-dialog
