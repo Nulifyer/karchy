@@ -131,7 +131,7 @@ fi
 # The compiler's own folder, owned by nobody when root runs this.
 work=$(mktemp -d "$TEMP/karchy-titlebars.XXXXXX") || exit 0
 trap 'rm -rf "$work"' EXIT
-if ! cp -r "$SRC" "$work/src" || ! mkdir "$work/home"; then
+if ! cp -R "$SRC" "$work/src" || ! mkdir "$work/home"; then
   say "couldn't copy the source"
   exit 0
 fi
@@ -175,7 +175,10 @@ fi
 if [[ $ok == true ]]; then
   # The ABI string goes last: until it is there, the session loads nothing.
   rm -f "$DEST/hyprland-abi"
-  install -m 755 "$work/src/build/titlebars.so" "$DEST/.titlebars.so.new" &&
+  # Read as the compiler's user, from the folder it owns: a link it left in
+  # place of the plugin reaches nothing that user can't read itself.
+  in_work cat build/titlebars.so >"$DEST/.titlebars.so.new" &&
+    chmod 755 "$DEST/.titlebars.so.new" &&
     mv -f "$DEST/.titlebars.so.new" "$DEST/titlebars.so" &&
     printf '%s\n' "$abi" >"$DEST/.hyprland-abi.new" &&
     mv -f "$DEST/.hyprland-abi.new" "$DEST/hyprland-abi" &&
