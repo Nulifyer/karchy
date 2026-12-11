@@ -180,7 +180,9 @@ ShellRoot {
     powerPending = ""
     if (action === "" || preview || powerProc.running) return
     powerProc.action = action
-    powerProc.command = ["systemctl", action, "--no-wall"]
+    // Sleep is logind's choice (suspend-then-hibernate where hibernation is
+    // set up), as the desktop's Sleep is: a plain suspend never hibernates.
+    powerProc.command = ["systemctl", action === "suspend" ? "sleep" : action, "--no-wall"]
     powerProc.running = true
   }
 

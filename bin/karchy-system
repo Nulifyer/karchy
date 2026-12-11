@@ -2,7 +2,7 @@
 
 # karchy:summary=Sign out, restart, shut down or sleep, asking first while an update or install runs or someone else is signed in
 # karchy:args=<logout|reboot|firmware-setup|shutdown|suspend|sleep|hibernate>
-# karchy:examples=karchy system logout | karchy system reboot | karchy system firmware-setup | karchy system shutdown | karchy system suspend
+# karchy:examples=karchy system logout | karchy system reboot | karchy system firmware-setup | karchy system shutdown | karchy system sleep
 # karchy:aliases=karchy logout | karchy reboot | karchy shutdown
 
 # The power menu's rows and the power key run this. While an update or an
@@ -49,8 +49,10 @@ case $action in
   firmware-setup) command=(systemctl reboot --firmware-setup --no-wall) ;;
   shutdown) command=(systemctl poweroff --no-wall) ;;
   suspend) command=(systemctl suspend) ;;
-  # The power key's Sleep: logind's own choice of sleep (suspend-then-hibernate
-  # where hibernation is set up). It asks and reads as Suspend does.
+  # Sleep, from the menu and the power key: logind's own choice of sleep
+  # (suspend-then-hibernate where hibernation is set up), so a laptop asleep on
+  # battery hibernates after Settings › Power's delay instead of draining its
+  # battery. Plain suspend never hibernates. It asks and reads as Suspend does.
   sleep) command=(systemctl sleep) ;;
   hibernate) command=(systemctl hibernate) ;;
   *) echo "$usage" >&2; exit 2 ;;

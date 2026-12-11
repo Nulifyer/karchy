@@ -55,7 +55,7 @@
 
   // Power (the id stays "system": Super+Escape and the power key open it)
   "system.lock": {"iconName":"system.lock","label":"Lock","action":"karchy-system-lock"},
-  "system.suspend": {"iconName":"system.suspend","aliases":["suspend"],"label":"Sleep","when":"! karchy-toggle-enabled suspend-off && ! karchy-sleep-disabled","action":"karchy-system suspend"},
+  "system.suspend": {"iconName":"system.suspend","aliases":["suspend"],"label":"Sleep","when":"! karchy-toggle-enabled suspend-off && ! karchy-sleep-disabled","action":"karchy-system sleep"},
   "system.hibernate": {"iconName":"system.hibernate","label":"Hibernate","when":"karchy-hibernation-available && ! karchy-sleep-disabled","action":"karchy-system hibernate"},
   "system.logout": {"iconName":"system.logout","label":"Sign out","aliases":["logout","log out"],"action":"karchy-system logout"},
   "system.reboot": {"iconName":"system.reboot","label":"Restart","aliases":["reboot"],"action":"karchy-system reboot"},
