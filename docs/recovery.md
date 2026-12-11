@@ -255,7 +255,7 @@ For one boot, edit the entry in the boot menu (`e`, see above). To keep the para
 ```sh
 echo 'KERNEL_CMDLINE[default]+=" amdgpu.dcdebugmask=0x10"' | sudo tee -a /etc/default/limine
 sudo limine-update
-grep -c dcdebugmask /boot/limine.conf
+sudo grep -c dcdebugmask /boot/limine.conf
 ```
 
 Reboot only if the last command prints a number above 0. To undo the change, delete the line from `/etc/default/limine` and run `sudo limine-update` again.
