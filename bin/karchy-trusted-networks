@@ -108,7 +108,7 @@ identity() {
 
   if [[ $type == "wifi" ]]; then
     # SSID last, so colons in it can't shift the fields; nmcli escapes them.
-    line=$(nmcli -t -f IN-USE,SECURITY,SSID device wifi list ifname "$device" --rescan no 2>/dev/null | grep -m1 '^\*:' || true)
+    line=$(grep -m1 '^\*:' < <(nmcli -t -f IN-USE,SECURITY,SSID device wifi list ifname "$device" --rescan no 2>/dev/null) || true)
     if [[ -n $line ]]; then
       rest=${line#*:}
       security=${rest%%:*}

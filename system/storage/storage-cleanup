@@ -121,14 +121,14 @@ orphan_lines() {
   mapfile -t roots < <(pacman -Qdtq 2>/dev/null | grep -vxFf <(printf '%s\n' "$keep") | sort -u)
   ((${#roots[@]} > 0)) || return 0
   lines=$(removal "${roots[@]}")
-  if cut -f1 <<<"$lines" | grep -qxFf <(printf '%s\n' "$keep"); then
+  if grep -qxFf <(printf '%s\n' "$keep") < <(cut -f1 <<<"$lines"); then
     for name in "${roots[@]}"; do
-      removal "$name" | cut -f1 | grep -qxFf <(printf '%s\n' "$keep") || safe+=("$name")
+      grep -qxFf <(printf '%s\n' "$keep") < <(removal "$name" | cut -f1) || safe+=("$name")
     done
     ((${#safe[@]} > 0)) || return 0
     lines=$(removal "${safe[@]}")
     # Together they may still reach one; then nothing is offered.
-    ! cut -f1 <<<"$lines" | grep -qxFf <(printf '%s\n' "$keep") || return 0
+    ! grep -qxFf <(printf '%s\n' "$keep") < <(cut -f1 <<<"$lines") || return 0
   fi
   [[ -z $lines ]] || printf '%s\n' "$lines"
 }

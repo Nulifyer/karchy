@@ -227,7 +227,7 @@ signed_in() {
 encrypted() {
   local source
   source=$(findmnt -no SOURCE / 2>/dev/null) && [[ -n $source ]] || return 1
-  lsblk -nsro FSTYPE "${source%%[*}" 2>/dev/null | grep -qxF crypto_LUKS
+  grep -qxF crypto_LUKS < <(lsblk -nsro FSTYPE "${source%%[*}" 2>/dev/null)
 }
 
 # Who greetd logs in by itself: the user of [initial_session], or nothing.

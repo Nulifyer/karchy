@@ -354,7 +354,7 @@ case $(sed -n '1p' "$NV_RUN/guard-mode" 2>/dev/null || true) in
     ;;
   closed)
     if [[ -n $net_gateway ]] &&
-      ! nft list chain inet karchy_vpn_guard output 2>/dev/null | grep -q "ip daddr $net_gateway icmp"; then
+      ! grep -q "ip daddr $net_gateway icmp" < <(nft list chain inet karchy_vpn_guard output 2>/dev/null); then
       "$NV_LIB/guard" closed "upstream=$net_device" "gateway=$net_gateway"
     fi
     ;;

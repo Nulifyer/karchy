@@ -294,7 +294,7 @@ drop_line() {  # drop_line <marker>
 }
 
 is_mounted() {  # something other than the automount point is mounted there
-  findmnt -rn -o FSTYPE --mountpoint "$1" 2>/dev/null | grep -qvx autofs
+  grep -qvx autofs < <(findmnt -rn -o FSTYPE --mountpoint "$1" 2>/dev/null)
 }
 
 # ------------------------------------------------------------------ shares

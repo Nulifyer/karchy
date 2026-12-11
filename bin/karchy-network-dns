@@ -164,7 +164,7 @@ ours_on_link() {
   local device=$1 first
   first=$(provider_servers | awk '{ print $1 }')
   [[ -n $first ]] || return 1
-  nmcli -g IP4.DNS,IP6.DNS device show "$device" 2>/dev/null | tr -d "\\\\" | grep -qF -- "${first%%#*}"
+  grep -qF -- "${first%%#*}" < <(nmcli -g IP4.DNS,IP6.DNS device show "$device" 2>/dev/null | tr -d "\\\\")
 }
 
 # Puts the profile's own DNS settings back on the live connection.
@@ -188,8 +188,8 @@ restore_network() {
 # check switched off NetworkManager can't see portals, so it counts as full.
 connectivity() {
   local device=$1 v4 v6
-  if busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager \
-    org.freedesktop.NetworkManager ConnectivityCheckEnabled 2>/dev/null | grep -q false; then
+  if grep -q false < <(busctl get-property org.freedesktop.NetworkManager /org/freedesktop/NetworkManager \
+    org.freedesktop.NetworkManager ConnectivityCheckEnabled 2>/dev/null); then
     echo 4; return
   fi
   v4=$(nmcli -g GENERAL.IP4-CONNECTIVITY device show "$device" 2>/dev/null | cut -d' ' -f1)
@@ -402,7 +402,7 @@ probe() {
   [[ $(state_get "$device" state) == "applied" ]] || return 0
   sleep 1
   # Another connection's DNS is exclusive (a VPN): nothing goes to these.
-  resolvectl dns "$device" 2>/dev/null | grep -q ':.*[0-9a-fA-F]' || return 0
+  grep -q ':.*[0-9a-fA-F]' < <(resolvectl dns "$device" 2>/dev/null) || return 0
   for _ in 1 2; do
     timeout 6 resolvectl query --cache=no --legend=no -i "$device" archlinux.org >/dev/null 2>&1 && return 0
   done

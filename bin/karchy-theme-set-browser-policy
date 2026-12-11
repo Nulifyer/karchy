@@ -61,7 +61,7 @@ fi
 # etc/sudoers.d/karchy-theme-browser and nothing else. Listing runs nothing
 # and, under -n, prompts for nothing.
 sudo_grants_passwordless() {
-  sudo -n -l -l "$PACKAGED_PATH" "$@" 2>/dev/null | grep -q '!authenticate'
+  grep -q '!authenticate' < <(sudo -n -l -l "$PACKAGED_PATH" "$@" 2>/dev/null)
 }
 
 require_root() {

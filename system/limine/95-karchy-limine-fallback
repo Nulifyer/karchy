@@ -38,7 +38,7 @@ fail() {
 hash=$(b2sum "$config" | cut -d' ' -f1)
 grep -qaF -- "$hash" "$main" || fail "$main does not carry limine.conf's current hash (enrollment failed)"
 if command -v sbctl >/dev/null; then
-  sbctl verify "$main" 2>/dev/null | grep -q 'is signed' || fail "$main is not signed"
+  grep -q 'is signed' < <(sbctl verify "$main" 2>/dev/null) || fail "$main is not signed"
 fi
 
 cmp -s "$main" "$fallback" && exit 0

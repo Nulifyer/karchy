@@ -106,7 +106,7 @@ case $command in
     if [[ $guard == off || -z $guard ]]; then
       "$NV_LIB/guard" closed ${device:+"upstream=$device"} ${gateway:+"gateway=$gateway"}
     elif [[ $guard == closed && -n $gateway ]] &&
-      ! nft list chain inet karchy_vpn_guard output 2>/dev/null | grep -q "ip daddr $gateway icmp"; then
+      ! grep -q "ip daddr $gateway icmp" < <(nft list chain inet karchy_vpn_guard output 2>/dev/null); then
       "$NV_LIB/guard" closed "upstream=$device" "gateway=$gateway"
     fi
     ;;

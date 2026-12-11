@@ -110,7 +110,7 @@ valid_zone() {
 # A VPN is connected: NetworkManager has an active VPN or WireGuard
 # connection (karchy's VPN is one).
 vpn_connected() {
-  nmcli -t -f TYPE connection show --active 2>/dev/null | grep -qxE 'vpn|wireguard'
+  grep -qxE 'vpn|wireguard' < <(nmcli -t -f TYPE connection show --active 2>/dev/null)
 }
 
 # keep_local <zone>: the time zone the Wi-Fi country follows. Succeeds when
