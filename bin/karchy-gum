@@ -16,19 +16,17 @@
 # Any other gum command runs unchanged. KARCHY_GUM_HELP_STYLE sets how the
 # line is drawn (an SGR sequence; muted, colour 8, by default).
 
-# The karchy-i18n beside this command: the installer runs both from its own
-# folder (a checkout, or /usr/share/karchy-installer on the ISO), which isn't
-# on PATH.
-i18n() {
-  "$(dirname "$(realpath "${BASH_SOURCE[0]}")")/karchy-i18n" "$@"
-}
+# The karchy-i18n beside this command first: the installer runs both from
+# its own folder (a checkout, or /usr/share/karchy-installer on the ISO),
+# which isn't on PATH.
+PATH=$(dirname "$(realpath "${BASH_SOURCE[0]}")"):$PATH
 
 help_for() {
   case "$1" in
-    choose) i18n gum.chooseKeys ;;
-    filter) i18n gum.filterKeys ;;
-    input) i18n gum.inputKeys ;;
-    confirm) i18n gum.confirmKeys ;;
+    choose) karchy-i18n gum.chooseKeys ;;
+    filter) karchy-i18n gum.filterKeys ;;
+    input) karchy-i18n gum.inputKeys ;;
+    confirm) karchy-i18n gum.confirmKeys ;;
   esac
 }
 
@@ -63,7 +61,7 @@ if [[ $1 == confirm ]]; then
   if ((prompt > 0)); then
     args[prompt]="${args[prompt]}"$'\n'"$help"
   else
-    args+=("$(i18n gum.areYouSure)"$'\n'"$help")
+    args+=("$(karchy-i18n gum.areYouSure)"$'\n'"$help")
   fi
 elif ((header > 0)); then
   args[header]="${args[header]}"$'\n'"$help"
