@@ -245,6 +245,8 @@ jobs:
         run: tests/cli-messages.sh
       - name: Commands run bare when their arguments are optional
         run: tests/karchy-dispatch.sh
+      - name: karchy settings search finds what the docs say
+        run: tests/settings-search-cli.sh
       - name: Who can use kept shares and data disks (D-203)
         run: tests/kept-storage.sh
       - name: Workspace layout in Settings applies to every workspace (D-159)

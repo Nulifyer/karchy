@@ -95,9 +95,14 @@ hardware() {
 [[ -r $INDEX ]] || { echo "karchy-settings-search: $INDEX is missing." >&2; exit 1; }
 (( $# > 0 )) || usage
 
-# The page names, in the window's order: "id<TAB>Label" from Settings.qml.
+# The page names, in the window's order: "id<TAB>Label" from Settings.qml,
+# whose labels are catalog keys (Commons.I18n.t("settings.network")) read
+# from the English catalog, as the index's own labels are English.
 pages() {
-  sed -nE 's/.*\{ id: "([a-z]+)", label: "([^"]+)".*/\1\t\2/p' "$KARCHY/shell/plugins/settings/Settings.qml"
+  sed -nE 's/.*\{ id: "([a-z]+)", label: (Commons\.I18n\.t\("([^"]+)"\)|"([^"]+)").*/\1\t\3\t\4/p' \
+    "$KARCHY/shell/plugins/settings/Settings.qml" |
+    jq -R -r --slurpfile en "$KARCHY/default/i18n/en/shell.json" '
+      split("\t") | "\(.[0])\t\(if .[2] != "" then .[2] else ($en[0][.[1]] // .[1]) end)"'
 }
 
 # The entries as JSON with each one's id, page name and whether it shows
