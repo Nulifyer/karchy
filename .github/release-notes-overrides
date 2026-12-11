@@ -72,3 +72,14 @@ e33a0b32e55938045bb581f2dcc863e7cce7635d feat(network-panel): the Wi-Fi band is 
 6c886d166d00e56665952ba37785e2e280e8d4c5 fix(system): restarting or shutting down during an install asks the open apps to close, after the password
 35ddcd1b859125889a79cc9bf009ed3cd861002a fix(commands): karchy quick-install, karchy vm and karchy containers run with no arguments
 5aa99b18095f708346bcb2e24628a6a45b4ff939 fix(commands): karchy's help lists the commands people use and suggests no hidden ones
+27cf629b1701d09c443634164ab1300a9fdba528 fix(power): a time or level too long for its box ends in "…" inside it, instead of running past the window's edge
+ec90655143baaa00d48d29d4853e7a222551dc88 -
+444a592af06b5a2ee3a9d05b9121c7f3eea1b332 -
+21468ed6254871136a69e8562bb89d39e2ea8763 fix(security): building the window titlebars can't be used to copy a protected file where everyone can read it
+7a211969592cb0b9f5a48c84893c300951311a44 fix(update): an update doesn't fail every time over a boot menu font that can't be changed
+328e8b740e4d9478a7de8d90bf14794ebc19e7ab fix(settings): Printers or Bluetooth opened on a computer without them puts the keyboard on the page, not on Network
+d8e7fb2de08d8e904a1003718c42953232027a00 fix(updates): changing channel finishes the new version's changes to the computer and your files, as an update does
+dda710705c09dac3de3fe27096f9390e236dba0b fix(updates): checking for updates is quicker: its reads run at the same time
+99bd3901a16db771143b63e739246b6dfe497f70 -
+20f7164394fbd27e860d835b69a52af104057101 fix(updates): an offline computer is told it is offline, not to check the network
+19f28c2b006ce7505469866cf10fa056f66c6855 fix(updates): one spinner while the window checks, on Check now
