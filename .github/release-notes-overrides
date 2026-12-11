@@ -56,3 +56,19 @@ bab40f1091bc60d4b198ad723921ef0de8e3caf0 -
 29ad0de93958a978bc63bd0de05a4021e93cbb30 -
 5a9975d8c99b781ca09715672232024b521ec7e1 -
 4b97a9bf1d80aa0d2ab9d1a0819eb7ca0f2db7b5 -
+997a211ad517f0ac5e9ef75f5ed6673a0e2180fb -
+de5d1dce849c053869c8b7e45785449d5931dc07 -
+41e71046d1c6c2e18eb01c267d2b6e682539b732 -
+c788bff07a9c18574e808632211150e59de15165 -
+224bd2fdb203e0061373e6df0de8314af3045034 -
+709956cf27eaaa056309b90a71af705cc8700f8f -
+04a42e170541711514f2be1e37243b70f83a6c70 -
+fc9cff220a155254e8274e7c3b28b06e49babb0a -
+d53ec7f53b0bbc64f3ebae91be0071fbb842f30d -
+2d23eca06bd4ee2bfc591664ecb7621a005238b2 -
+452d6ab5c6278c363b4dc6bfb429469953080dab -
+469ef116d2540fb0eee7ebded8bf370bfd76b5b6 -
+e33a0b32e55938045bb581f2dcc863e7cce7635d feat(network-panel): the Wi-Fi band is set per network in Settings › Network, not in the panel
+6c886d166d00e56665952ba37785e2e280e8d4c5 fix(system): restarting or shutting down during an install asks the open apps to close, after the password
+35ddcd1b859125889a79cc9bf009ed3cd861002a fix(commands): karchy quick-install, karchy vm and karchy containers run with no arguments
+5aa99b18095f708346bcb2e24628a6a45b4ff939 fix(commands): karchy's help lists the commands people use and suggests no hidden ones
