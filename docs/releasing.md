@@ -7,7 +7,7 @@ How much checking a change gets before it reaches people, by where it goes. Nigh
 | nightly, every push to main | whoever pushes | [Every push](#every-push): the change's own checks, its tests, and a VM run when it changes how a machine updates or boots |
 | stable, the next patch version | the maintainer, with agents doing the steps | [The stable release pass](#the-stable-release-pass), tracked in a release issue that holds the promotion until it is closed: the update from stable, the README and docs tried as written, the release notes |
 | stable at once ("Promote now") | the maintainer | [The urgent path](#the-urgent-path): the update checked in a VM, the rest in the next pass |
-| a minor or major version (`0.2.0`) | the maintainer, tagged by hand | [A new minor or major version](#a-new-minor-or-major-version): the stable pass and the full review, plus the real machines |
+| a minor or major version (`0.2.0`) | the maintainer, or an agent with the maintainer's go-ahead, tagged by hand | [A new minor or major version](#a-new-minor-or-major-version): the stable pass and the full review, in VMs |
 
 The deep checks happen before nightly, change by change: each UI change is reviewed and walked when it is made, each change to root's code is read when it is made, and each change to how a machine updates or starts runs in a VM before its push. Nightly then runs on real computers for at least a week, the maintainer's among them. A stable release adds only what nightly can't show: the update from the stable release people have, the README and docs as a newcomer follows them, and the notes they read.
 
@@ -112,10 +112,10 @@ A fix that can't wait a week (a security fix, a machine that won't start): check
 
 The stable pass with every step, whatever changed, then the full review below, plus:
 
-- `.agents/TESTING.md` › On the real machines, on both machines, after updating them to the candidate.
-- A fresh install from the candidate's ISO on real hardware.
-- Release notes written by a person above the generated list.
-- The tag is the maintainer's (`docs/maintenance.md` › Releases).
+- An introduction above the generated list: what the version brings since the last minor or major version, in a few lines, and what someone on the release before has to do, if anything. An agent may write it.
+- The tag, by hand, on a commit nightly has published: `git tag -a v0.2.0 -m "karchy 0.2.0" <commit>` and `git push origin v0.2.0`, by the maintainer or by an agent with the maintainer's go-ahead (`docs/maintenance.md` › Releases). Once the release page is written, the introduction goes above its list (`gh release edit`).
+
+Real computers are nightly's: the maintainer runs nightly, and a version is made from what nightly has been, so a release has no hardware pass of its own (D-357).
 
 ### The full review
 
