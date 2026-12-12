@@ -227,18 +227,44 @@ function step(choice, key, rows, rects, stripCount, currentStrip) {
   return { zone: "windows", index: best }
 }
 
+// The workspace shown after a step through the strip (Page Up, Page Down, a
+// mouse wheel): the one before or after `shown`, stopping at the ends.
+function browse(stripIds, shown, delta) {
+  var list = Array.isArray(stripIds) ? stripIds : []
+  if (list.length === 0) return shown
+  var index = list.indexOf(shown)
+  if (index < 0) return list[0]
+  return list[Math.max(0, Math.min(list.length - 1, index + delta))]
+}
+
+// The number row's key for each slot, as Hyprland's Super+digit binds name
+// them (`code:10` is 1, `code:19` is 0): the same key whatever the layout
+// types on it. An xkb keycode, or 0.
+function slotOfKeycode(code) {
+  return code >= 10 && code <= 19 ? code - 9 : 0
+}
+
 // What a key does. `key` is the key's name ("escape", "return", "delete",
-// "left", "tab", "backtab", "backspace", or one character typed); `query` is
-// the search typed so far. A digit with no search goes to that workspace
+// "left", "tab", "backtab", "pageup", "pagedown", "digit:<slot>" and
+// "shift-digit:<slot>" for the number row, or one character typed); `query`
+// is the search typed so far. A digit with no search goes to that workspace
 // (0 is the tenth), as Super and the digits do; once a search is typed it is
-// part of the search.
+// part of the search. Shift and a digit move the chosen window there, as
+// Super+Shift and the digits do, and the overview stays open.
 function keyAction(key, query) {
   var typed = String(query || "")
   if (key === "escape") return typed !== "" ? { type: "clear" } : { type: "dismiss" }
   if (key === "return") return { type: "go" }
   if (key === "delete") return { type: "close" }
+  if (key === "pageup") return { type: "browse", delta: -1 }
+  if (key === "pagedown") return { type: "browse", delta: 1 }
   if (["left", "right", "up", "down", "tab", "backtab"].indexOf(key) >= 0) return { type: "move", key: key }
-  if (typed === "" && /^[0-9]$/.test(key)) return { type: "workspace", slot: key === "0" ? SLOTS : parseInt(key, 10) }
+  var digit = /^(shift-)?digit:([0-9]+)$/.exec(String(key))
+  if (digit) {
+    var slot = parseInt(digit[2], 10)
+    if (digit[1]) return { type: "move-window", slot: slot }
+    if (typed === "") return { type: "workspace", slot: slot }
+  }
   return { type: "type" }
 }
 

@@ -35,14 +35,16 @@ This is the complete default set. Anything not listed is unbound. New default bi
 | Super+` | Drop-down terminal | [O] |
 | Ctrl+Alt+Tab | Focus next monitor | [O] |
 
-In the overview the keys are its own, not Hyprland bindings, and the mouse works as in Task View: a click on a window or a workspace goes there, a window dragged onto a workspace moves there, × or a middle click closes a window.
+In the overview the keys are its own, not Hyprland bindings, and the mouse works as in Task View: a click on a window or a workspace goes there, the pointer on a workspace shows its windows, the wheel steps through the workspaces, a window dragged onto a workspace moves there, × or a middle click closes a window.
 
 | Key in the overview | Action |
 |---|---|
 | Arrows, Tab / Shift+Tab | Choose a window, or a workspace in the strip below them |
-| Enter | Go to the chosen window or workspace (a minimized window comes back) |
+| Enter | Go to the chosen window or workspace (a minimized window comes back; a shown workspace with no windows: go there) |
 | Delete | Close the chosen window |
-| 1..0 | Go to workspace N |
+| 1..0 | Go to workspace N (the number row, as Super+1..0) |
+| Shift+1..0 | Move the chosen window to workspace N and stay in the overview (D-357) |
+| Page Up / Page Down | Show the windows of the workspace before / after, without going there (D-357) |
 | typing | Search the windows of every workspace, minimized ones too, by title and app |
 | Escape | Clear the search, then close |
 | Super+Tab | Close |

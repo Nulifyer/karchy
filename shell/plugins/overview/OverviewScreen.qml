@@ -39,9 +39,15 @@ OverlayWindow {
     return Model.stripIds(panel.block, list, panel.monitorName)
   }
   readonly property string query: hasKeyboard && overview ? overview.query : ""
+  // The workspace whose windows are shown: the one on screen, until another
+  // is hovered or chosen in the strip, or stepped to with Page Up, Page Down
+  // or the wheel, as Task View shows a desktop under the pointer. Going there
+  // is still a click or Enter.
+  property int browsedId: 0
+  readonly property int shownId: browsedId > 0 && stripIds.indexOf(browsedId) >= 0 ? browsedId : currentId
   readonly property var shownWindows: {
     var all = overview ? overview.windows : []
-    return panel.query !== "" ? Model.search(all, panel.query) : Model.workspaceWindows(all, panel.currentId)
+    return panel.query !== "" ? Model.search(all, panel.query) : Model.workspaceWindows(all, panel.shownId)
   }
   // Same-named windows told apart ("~ (2)"), as Alt+Tab's switcher does.
   readonly property var titles: Names.distinctTitles(shownWindows.map(function(w) { return { title: w.title, appName: w.appName } }))
@@ -51,12 +57,24 @@ OverlayWindow {
   // it is let go.
   property var dragged: null
   property point dragPoint: Qt.point(-1, -1)
+  // The workspace a window was just dropped on, while the pointer is still on it.
+  property int dropHoldId: 0
 
   // The window or workspace the keyboard is on: { zone, index }.
   property var choice: ({ zone: "windows", index: 0 })
   onShownWindowsChanged: if (choice.zone === "windows") choice = { zone: "windows", index: Math.max(0, Math.min(choice.index, shownWindows.length - 1)) }
   onQueryChanged: choice = { zone: "windows", index: 0 }
-  onShownChanged: if (shown) choice = { zone: "windows", index: 0 }
+  onShownChanged: {
+    if (!shown) return
+    choice = { zone: "windows", index: 0 }
+    browsedId = 0
+    dropHoldId = 0
+  }
+
+
+  function showWorkspace(id) {
+    if (id > 0) panel.browsedId = id
+  }
 
   readonly property real monitorScale: monitor && monitor.scale > 0 ? monitor.scale : 1
   // The monitor's size in the units windows are placed in.
@@ -85,8 +103,17 @@ OverlayWindow {
     case Qt.Key_Down: return "down"
     case Qt.Key_Tab: return (event.modifiers & Qt.ShiftModifier) ? "backtab" : "tab"
     case Qt.Key_Backtab: return "backtab"
+    case Qt.Key_PageUp: return "pageup"
+    case Qt.Key_PageDown: return "pagedown"
     }
     if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier)) return ""
+    // The number row by its key, as Hyprland's Super+digit binds take it, so
+    // Shift and a digit are the same key on every layout; a keypad digit by
+    // what it types.
+    var slot = Model.slotOfKeycode(event.nativeScanCode)
+    if (slot === 0 && !(event.modifiers & Qt.ShiftModifier) && /^[0-9]$/.test(event.text || ""))
+      slot = event.text === "0" ? Model.SLOTS : parseInt(event.text, 10)
+    if (slot > 0) return ((event.modifiers & Qt.ShiftModifier) ? "shift-digit:" : "digit:") + slot
     return event.text && event.text.length === 1 ? event.text : ""
   }
 
@@ -105,6 +132,9 @@ OverlayWindow {
           if (id) panel.overview.goToWorkspace(id)
         } else if (panel.shownWindows.length > 0) {
           panel.overview.goToWindow(panel.shownWindows[Math.min(panel.choice.index, panel.shownWindows.length - 1)])
+        } else if (panel.query === "") {
+          // A workspace with no windows, stepped to: going there is what is left.
+          panel.overview.goToWorkspace(panel.shownId)
         }
       }
 
@@ -131,10 +161,25 @@ OverlayWindow {
           if (panel.choice.zone === "windows" && panel.shownWindows.length > 0) panel.overview.closeWindow(panel.shownWindows[panel.choice.index])
         } else if (action.type === "workspace") {
           panel.overview.goToWorkspace(panel.block * Model.SLOTS + action.slot)
+        } else if (action.type === "move-window") {
+          if (panel.choice.zone === "windows" && panel.shownWindows.length > 0)
+            panel.overview.dropWindow(panel.shownWindows[panel.choice.index], panel.block * Model.SLOTS + action.slot)
+        } else if (action.type === "browse") {
+          view.browse(action.delta)
         } else if (action.type === "move") {
           panel.choice = Model.step(panel.choice, action.key, grid.layout.rows, grid.layout.rects,
-            panel.stripIds.length, Math.max(0, panel.stripIds.indexOf(panel.currentId)))
+            panel.stripIds.length, Math.max(0, panel.stripIds.indexOf(panel.shownId)))
+          if (panel.choice.zone === "strip") panel.showWorkspace(panel.stripIds[panel.choice.index])
         }
+      }
+
+      // One workspace along the strip: its windows are shown, and the
+      // keyboard stays in the zone it was in.
+      function browse(delta) {
+        var id = Model.browse(panel.stripIds, panel.shownId, delta)
+        panel.showWorkspace(id)
+        if (panel.choice.zone === "strip") panel.choice = { zone: "strip", index: panel.stripIds.indexOf(id) }
+        else panel.choice = { zone: "windows", index: 0 }
       }
 
       Rectangle {
@@ -146,6 +191,21 @@ OverlayWindow {
       MouseArea {
         anchors.fill: parent
         onClicked: panel.overview.close()
+      }
+
+      // The wheel steps through the workspaces, a notch at a time; a
+      // touchpad's small steps add up to one.
+      WheelHandler {
+        property real pending: 0
+        acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+        onWheel: function(event) {
+          if (panel.dragged !== null) return
+          pending += event.angleDelta.y !== 0 ? event.angleDelta.y : -event.angleDelta.x
+          while (Math.abs(pending) >= 120) {
+            view.browse(pending > 0 ? -1 : 1)
+            pending -= pending > 0 ? 120 : -120
+          }
+        }
       }
 
       // ------------------------------------------------------- the search
@@ -253,7 +313,13 @@ OverlayWindow {
               var target = view.workspaceAt(at)
               panel.dragged = null
               panel.dragPoint = Qt.point(-1, -1)
-              if (target) panel.overview.dropWindow(modelData, target.workspaceId)
+              if (target) {
+                // The pointer rests on the workspace it dropped on: its
+                // windows aren't shown until the pointer leaves it and comes
+                // back, so the next window can be dragged from where it was.
+                panel.dropHoldId = target.workspaceId
+                panel.overview.dropWindow(modelData, target.workspaceId)
+              }
             }
             onDragCanceled: {
               panel.dragged = null
@@ -285,6 +351,7 @@ OverlayWindow {
             overview: panel.overview
             workspaceId: modelData
             current: modelData === panel.currentId
+            shown: modelData === panel.shownId && panel.query === ""
             chosen: panel.choice.zone === "strip" && panel.choice.index === index && panel.hasKeyboard
             windows: Model.stackOrder(panel.overview ? panel.overview.windows.filter(function(w) {
               return !Model.isMinimized(w) && w.workspaceId === modelData
@@ -295,6 +362,10 @@ OverlayWindow {
             labelHeight: panel.stripLabelHeight
             dropHover: panel.dragged !== null && panel.dragged.workspaceId !== modelData && holds(panel.dragPoint)
             logicalWidth: panel.logicalWidth
+            // Under the pointer, its windows are shown, as in Task View; not
+            // while a window is dragged over it, which only marks the drop.
+            onHovered: if (panel.dragged === null && panel.dropHoldId !== modelData) panel.showWorkspace(modelData)
+            onUnhovered: if (panel.dropHoldId === modelData) panel.dropHoldId = 0
           }
         }
       }

@@ -8,14 +8,18 @@ import "OverviewModel.js" as Model
 
 // One workspace in the overview's strip: a miniature of the monitor with the
 // workspace's windows where they are, and its number under it, as the bar
-// numbers it. The one on screen is marked as the bar marks it. A click goes there; a window
-// dropped on it moves there (OverviewScreen finds the tile under the pointer).
+// numbers it. The one on screen is marked as the bar marks it, and the one
+// whose windows are shown above has a stronger edge. The pointer on it shows
+// its windows; a click goes there; a window dropped on it moves there
+// (OverviewScreen finds the tile under the pointer).
 Item {
   id: tile
 
   property var overview: null
   property int workspaceId: 0
   property bool current: false
+  // Its windows are the ones shown above the strip.
+  property bool shown: false
   property bool chosen: false
   // Its open windows, the one used last on top.
   property var windows: []
@@ -26,6 +30,10 @@ Item {
   property real logicalWidth: 1
   // A window is being dragged over it.
   property bool dropHover: false
+
+  // The pointer came onto it, or left it.
+  signal hovered()
+  signal unhovered()
 
   // Whether a point in the window's coordinates is on the miniature.
   function holds(at) {
@@ -45,8 +53,6 @@ Item {
     radius: Style.radius.control
     clip: true
     color: tile.dropHover ? Style.selectedAccentFill : Style.normalFill
-    border.width: tile.dropHover ? Style.border.surface : Style.border.control
-    border.color: tile.dropHover ? Commons.Color.accent : (area.containsMouse ? Style.hoverBorderColor : Style.normalBorderColor)
 
     Repeater {
       model: ScriptModel {
@@ -94,6 +100,17 @@ Item {
       }
     }
 
+    // The edge, over the miniatures so a window reaching the side doesn't
+    // hide it: the accent on the workspace whose windows are shown, and on
+    // the one a dragged window would land on.
+    Rectangle {
+      anchors.fill: parent
+      radius: parent.radius
+      color: "transparent"
+      border.width: tile.dropHover || tile.shown ? Style.border.surface : Style.border.control
+      border.color: tile.dropHover || tile.shown ? Commons.Color.accent : (area.containsMouse ? Style.hoverBorderColor : Style.normalBorderColor)
+    }
+
     // The keyboard is on it: the focus ring, apart from the mark of the one on screen.
     FocusRing { shown: tile.chosen }
   }
@@ -139,6 +156,7 @@ Item {
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
+    onContainsMouseChanged: containsMouse ? tile.hovered() : tile.unhovered()
     onClicked: tile.overview.goToWorkspace(tile.workspaceId)
   }
 

@@ -8,7 +8,8 @@ const fs = require("fs")
 const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/overview/OverviewModel.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 const names = ["SLOTS", "blockOf", "slotOf", "minimizedFrom", "isShown", "workspaceWindows", "stripIds", "matches", "search",
-  "aspectOf", "layout", "splitRows", "step", "keyAction", "dropAction", "goAction", "miniRect", "stackOrder", "isWindowSwitch"]
+  "aspectOf", "layout", "splitRows", "step", "keyAction", "dropAction", "goAction", "miniRect", "stackOrder", "isWindowSwitch",
+  "browse", "slotOfKeycode"]
 const M = new Function(src + "\nreturn {" + names.map(n => n + ":" + n).join(",") + "}")()
 const eq = (got, want, what) => assert.deepStrictEqual(got, want, what)
 
@@ -98,9 +99,24 @@ eq(M.keyAction("escape", "log"), { type: "clear" })
 eq(M.keyAction("escape", ""), { type: "dismiss" })
 eq(M.keyAction("return", ""), { type: "go" })
 eq(M.keyAction("delete", "x"), { type: "close" })
-eq(M.keyAction("3", ""), { type: "workspace", slot: 3 })
-eq(M.keyAction("0", ""), { type: "workspace", slot: 10 }, "0 is the tenth, as Super+0")
-eq(M.keyAction("3", "w"), { type: "type" }, "a digit in a search is typed")
+eq(M.keyAction("digit:3", ""), { type: "workspace", slot: 3 })
+eq(M.keyAction("digit:10", ""), { type: "workspace", slot: 10 }, "0 is the tenth, as Super+0")
+eq(M.keyAction("digit:3", "w"), { type: "type" }, "a digit in a search is typed")
+eq(M.keyAction("shift-digit:4", ""), { type: "move-window", slot: 4 }, "Shift and a digit move the chosen window, as Super+Shift")
+eq(M.keyAction("shift-digit:4", "w"), { type: "move-window", slot: 4 }, "in a search too")
+eq(M.keyAction("pageup", ""), { type: "browse", delta: -1 })
+eq(M.keyAction("pagedown", "w"), { type: "browse", delta: 1 })
+eq([M.slotOfKeycode(10), M.slotOfKeycode(18), M.slotOfKeycode(19), M.slotOfKeycode(20), M.slotOfKeycode(0)], [1, 9, 10, 0, 0],
+  "the number row by keycode, as Hyprland's code:10..19")
+
+// Page Up, Page Down and the wheel step through the strip and stop at its ends.
+const ids = [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 3]
+eq(M.browse(ids, 11, 1), 12)
+eq(M.browse(ids, 11, -1), 11, "no wrap before the first")
+eq(M.browse(ids, 3, 1), 3, "nor after the last")
+eq(M.browse(ids, 20, 1), 3, "a visiting workspace is in the steps")
+eq(M.browse(ids, 99, 1), 11, "a workspace no longer in the strip: the first")
+eq(M.browse([], 5, 1), 5)
 eq(M.keyAction("a", ""), { type: "type" })
 eq(M.keyAction("tab", ""), { type: "move", key: "tab" })
 
