@@ -12,7 +12,7 @@ first() { karchy-settings-search "$@" 2>&1 | head -1 | cut -f1; }
 
 check "hostname" "$(first hostname)" "About › Rename this computer"
 check "snapshot" "$(first snapshot)" "Storage › Restore points"
-check "brightness" "$(first brightness)" "Displays › Brightness"
+check "timezone" "$(first timezone)" "Date & time › Time zone"
 check "wifi" "$(first wifi)" "Network › Saved networks"
 check "two words" "$(first restore point)" "Storage › Restore points"
 check "nothing found" "$(karchy-settings-search zzzz 2>&1; echo "exit $?")" 'No settings match "zzzz".
