@@ -29,6 +29,9 @@ Item {
   // minimized window, with no place on screen, only fades in.
   property bool enter: false
   property rect enterFrom: Qt.rect(0, 0, 0, 0)
+  // The overview is on screen: the move starts then, not while the overlay
+  // waits for its size, unseen.
+  property bool revealed: true
   // 0 where the window is, 1 in its place.
   property real entered: 1
   readonly property bool enterMoves: enterFrom.width > 0 && enterFrom.height > 0
@@ -49,7 +52,7 @@ Item {
       origin.x: 0
       origin.y: tile.headerHeight
       xScale: tile.enterMoves ? 1 + (tile.enterFrom.width / Math.max(1, tile.width) - 1) * (1 - tile.entered) : 1
-      yScale: xScale
+      yScale: tile.enterMoves ? 1 + (tile.enterFrom.height / Math.max(1, tile.height - tile.headerHeight) - 1) * (1 - tile.entered) : 1
     },
     Translate {
       x: tile.enterMoves ? (tile.enterFrom.x - tile.x) * (1 - tile.entered) : 0
@@ -67,7 +70,19 @@ Item {
     easing.type: Easing.OutCubic
   }
 
-  Component.onCompleted: if (tile.enter && Style.duration(Style.motion.slow) > 0) enterAnimation.start()
+  property bool enterWaiting: false
+  function startEnter() {
+    if (!enterWaiting || !revealed) return
+    enterWaiting = false
+    enterAnimation.start()
+  }
+  Component.onCompleted: {
+    if (!tile.enter || Style.duration(Style.motion.slow) <= 0) return
+    entered = 0
+    enterWaiting = true
+    startEnter()
+  }
+  onRevealedChanged: startEnter()
 
   readonly property bool minimized: window ? Model.isMinimized(window) : false
   readonly property bool hot: mouse.containsMouse || (chosen && InputMode.keyboard)
@@ -251,7 +266,6 @@ Item {
     width: tile.width
     height: tile.height - tile.headerHeight
     z: mouse.drag.active ? 10 : 0
-
 
     // Dragged, the still shrinks around the pointer to the size of a
     // workspace in the strip, so the strip stays in view.

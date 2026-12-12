@@ -70,12 +70,13 @@ OverlayWindow {
     browsedId = 0
     dropHoldId = 0
     entering = true
-    enterTimer.restart()
   }
+  onContentRevealedChanged: if (contentRevealed && entering) enterTimer.restart()
 
   // Just opened: the windows move from where they are into their places
   // (WindowTile), as GNOME's overview opens. Only those of the workspace on
-  // screen, and only while it opens.
+  // screen, and only while it opens: from when it is on screen for as long
+  // as the move takes.
   property bool entering: false
   Timer {
     id: enterTimer
@@ -324,6 +325,7 @@ OverlayWindow {
             // Where the window is on the monitor, in the grid's coordinates:
             // the tile opens from there.
             enter: panel.entering && panel.query === "" && panel.shownId === panel.currentId
+            revealed: panel.contentRevealed
             enterFrom: Model.isMinimized(modelData) || !panel.monitor ? Qt.rect(0, 0, 0, 0)
               : Qt.rect(modelData.at[0] - panel.monitor.x - grid.x, modelData.at[1] - panel.monitor.y - grid.y,
                 modelData.size[0], modelData.size[1])
