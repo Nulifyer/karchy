@@ -113,5 +113,9 @@ check "karchy update's changes are listed under Updates" "$out" "## Fixed
 - Updates: an update finishes
 - VMs: a VM starts"
 
+change "feat(alt-tab): the walk has every window" >/dev/null
+out=$("$tool" --previous v0.2.0 HEAD 2>/dev/null | sed -n '/^## New/,/^$/p;/^- Alt/p' | sort -u)
+check "Alt+Tab is written as its keys" "$(grep '^- Alt' <<<"$out")" "- Alt+Tab: the walk has every window"
+
 echo "release-notes: $pass passed, $failures failed"
 ((failures == 0))
