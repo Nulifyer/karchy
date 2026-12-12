@@ -10,10 +10,12 @@
 -- window the walk left is the one used before the new one, and one more
 -- press goes back to it. Alt+Escape gives the walk up.
 --
--- The windows of a walk are the ones on the workspace, most recently used
--- first, then the ones minimized from it (karchy-hyprland-window-minimize),
--- which is where Windows puts a minimized window. Stopping on a minimized
--- window brings it back.
+-- The windows of a walk are the ones on the workspace each monitor shows,
+-- most recently used first, then the ones minimized from those workspaces
+-- (karchy-hyprland-window-minimize), as Windows' Alt+Tab has every monitor's
+-- windows of the desktop in use and the minimized ones with them. Stopping on
+-- a window on another monitor goes there; stopping on a minimized one brings
+-- it back on the workspace it was minimized from.
 --
 -- The walk lives here and nowhere else. The shell's switcher
 -- (shell/plugins/window-switcher) draws it and decides nothing: every change
@@ -38,8 +40,9 @@ local HOVER = 1
 local HELD = { 64, 108, 133, 134, 37, 105 }
 local RELEASED = 0
 
--- { order = addresses, minimized = address -> true, at = index, from =
---   address the walk started on, watches = event subscriptions }
+-- { order = addresses, minimized = address -> the workspace it was minimized
+--   from, at = index, from = address the walk started on, watches = event
+--   subscriptions }
 local walk = nil
 
 local function tell_shell(message)
@@ -98,8 +101,15 @@ local function finish()
   end
 
   if minimized then
-    -- Back to the workspace in front, with the keyboard and on top, and no
-    -- longer minimized from anywhere: the same as from the bar's indicator.
+    -- Back on the workspace it was minimized from, with the keyboard and on
+    -- top, and no longer minimized from anywhere: the same as from the bar's
+    -- indicator. That workspace is on a monitor, maybe not the one in use, so
+    -- it is put in front first; the restore brings the window to the
+    -- workspace in front.
+    local active = hl.get_active_workspace()
+    if not (active and tonumber(active.id) == minimized) then
+      hl.dispatch(hl.dsp.focus({ workspace = tostring(minimized) }))
+    end
     hl.exec_cmd("karchy-hyprland-window-restore " .. target)
   else
     hl.dispatch(hl.dsp.focus({ window = "address:" .. target }))
@@ -168,14 +178,33 @@ local function watch_walk()
   end))
 end
 
+-- The workspaces a walk takes its windows from: the one in use (the drop-down
+-- terminal's too, while it has the keyboard), then the one each other monitor
+-- shows.
+local function shown_workspaces(active)
+  local found, seen = {}, {}
+  local function add(workspace)
+    local id = workspace and tonumber(workspace.id)
+    if id and not seen[id] then
+      seen[id] = true
+      table.insert(found, workspace)
+    end
+  end
+
+  add((active and active.workspace) or hl.get_active_workspace())
+  for _, monitor in ipairs(hl.get_monitors() or {}) do
+    add(monitor.active_workspace)
+  end
+  return found
+end
+
 local function start_walk()
   local active = hl.get_active_window()
-  local workspace = (active and active.workspace) or hl.get_active_workspace()
   local open, minimized = {}, {}
 
   walk = { order = {}, minimized = {}, at = 0, watches = {} }
 
-  if workspace then
+  for _, workspace in ipairs(shown_workspaces(active)) do
     for _, window in ipairs(hl.get_workspace_windows(workspace)) do
       if window.mapped and not window.hidden then
         table.insert(open, { address = window.address, used = window.focus_history_id or 0 })
@@ -187,7 +216,7 @@ local function start_walk()
       for _, window in ipairs(hl.get_windows({ tag = MINIMIZED_FROM .. id })) do
         if window.mapped and window.workspace and window.workspace.name == MINIMIZED then
           table.insert(minimized, { address = window.address, used = window.focus_history_id or 0 })
-          walk.minimized[window.address] = true
+          walk.minimized[window.address] = id
         end
       end
     end

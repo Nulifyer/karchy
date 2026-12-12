@@ -29,6 +29,7 @@ local rules = {} -- every hl.window_rule call
 local workspace = { id = 1 }
 local executed = {} -- every hl.exec_cmd
 local said = {} -- every custom event: what the shell's switcher is told
+local focused_workspaces = {} -- every workspace focused by a dispatch
 local floated = {} -- every float dispatch: "<address> on" or "<address> off"
 local alt_down = true -- whether the key that ends an Alt+Tab walk is held
 local swap_answer = { ok = true } -- what Hyprland's swap answers
@@ -146,6 +147,9 @@ local actions = {
     local window = args.window and selected(args.window)
     if window then
       focus(window, 4)
+    end
+    if args.workspace then
+      table.insert(focused_workspaces, args.workspace)
     end
   end,
   event = function(text)
@@ -271,6 +275,7 @@ hl = setmetatable({
   is_key_down = function(keycode) return alt_down and keycode == 64 end,
   get_active_window = function() return (find(history[1])) end,
   get_active_workspace = function() return workspace end,
+  get_monitors = function() return monitors end,
   get_config = function(key) return config[key] end,
   -- The monitor in a direction: the second is right of the first.
   get_monitor = function(direction)
@@ -449,6 +454,35 @@ eq(history[1], "b", "which is the restore command's to focus")
 table.remove(stack, select(2, find("min")))
 table.remove(stack, select(2, find("far")))
 executed = {}
+
+-- Alt+Tab walks the workspace each monitor shows, as Windows' Alt+Tab has
+-- every monitor's windows: the other monitor's open windows by when they were
+-- used, the ones minimized from its workspace after the open ones, and none
+-- from a workspace no monitor shows.
+reset()
+local right_workspace = { id = 11 }
+monitors[1].active_workspace, monitors[2].active_workspace = workspace, right_workspace
+local l1 = open("l1")
+local r1 = open("r1", { workspace = right_workspace, monitor = monitors[2] })
+local l2 = open("l2")
+open("hid", { workspace = { id = 2 } })
+open("rmin", { workspace = { id = -98, name = "special:minimized" }, tags = { "karchy-minimized-from-11" } })
+focus(l2, 4)
+next_window()
+eq(said[#said], "karchy-window-switch show 2 l2 r1 l1 rmin*", "the other monitor's window in the order of use; a hidden workspace's not at all")
+let_go()
+eq(history[1], "r1", "letting go on a window of the other monitor focuses it there")
+focus(l1, 4)
+focused_workspaces, executed = {}, {}
+next_window()
+previous_window()
+previous_window()
+eq(said[#said], "karchy-window-switch show 4 l1 r1 l2 rmin*", "Shift+Tab round to the window minimized from the other monitor's workspace")
+let_go()
+eq(focused_workspaces[1], "11", "stopping on it puts the workspace it was minimized from in front first")
+eq(executed[1], "karchy-hyprland-window-restore rmin", "and brings it back there")
+monitors[1].active_workspace, monitors[2].active_workspace = nil, nil
+focused_workspaces, executed = {}, {}
 
 -- A floating window that gets the keyboard is raised, unless the pointer gave it.
 reset()
