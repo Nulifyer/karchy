@@ -45,7 +45,7 @@ In the overview the keys are its own, not Hyprland bindings, and the mouse works
 | 1..0 | Go to workspace N (the number row, as Super+1..0) |
 | Shift+1..0 | Move the chosen window to workspace N and stay in the overview (D-357) |
 | Page Up / Page Down | Show the windows of the workspace before / after, without going there (D-357) |
-| typing | Search the windows of every workspace, minimized ones too, by title and app |
+| typing | Search the windows of every workspace, minimized ones too, by title and app, as the app search matches (D-359) |
 | Escape | Clear the search, then close |
 | Super+Tab | Close |
 

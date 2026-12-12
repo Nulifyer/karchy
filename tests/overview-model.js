@@ -7,10 +7,12 @@ const assert = require("assert")
 const fs = require("fs")
 const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/overview/OverviewModel.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
+// The app search it matches with, as QML's `.import` hands it over.
+const AppSearch = require(require("path").resolve(root, "shell/services/AppSearch.js"))
 const names = ["SLOTS", "blockOf", "slotOf", "minimizedFrom", "isShown", "workspaceWindows", "stripIds", "matches", "search",
   "aspectOf", "layout", "splitRows", "step", "keyAction", "dropAction", "goAction", "miniRect", "stackOrder", "isWindowSwitch",
   "browse", "slotOfKeycode"]
-const M = new Function(src + "\nreturn {" + names.map(n => n + ":" + n).join(",") + "}")()
+const M = new Function("AppSearch", src + "\nreturn {" + names.map(n => n + ":" + n).join(",") + "}")(AppSearch)
 const eq = (got, want, what) => assert.deepStrictEqual(got, want, what)
 
 const win = (address, workspaceId, focus, extra) => Object.assign({
@@ -43,8 +45,10 @@ eq(M.stripIds(1, [{ id: 12, monitor: "DP-1" }, { id: 4, monitor: "DP-1" }, { id:
   [11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 3, 4])
 eq(M.stripIds(0, [], "x").length, 10)
 
-// A search: every word, in any order, in the title, the app's name or its id; on
-// every workspace and minimized, never the drop-down terminal.
+// A search matches as the app search does: every word, in any order, in the
+// title, the app's name or its id, or the initials of their words; on every
+// workspace and minimized, never the drop-down terminal. The best match comes
+// first, then the one used last.
 const named = [
   win("t1", 1, 2, { title: "Build log - foot", app: "foot", appName: "Foot" }),
   win("t2", 3, 0, { title: "Inbox - Mail", app: "org.gnome.Geary", appName: "Geary" }),
@@ -52,12 +56,22 @@ const named = [
   win("t4", -99, 3, { title: "log", workspaceName: "special:qconsole" }),
 ]
 named[2].title = "server log"
-eq(M.search(named, "LOG").map(w => w.address), ["t3", "t1"], "case, minimized ones, last used first")
+eq(M.search(named, "LOG").map(w => w.address), ["t1", "t3"], "case, minimized ones, the match nearer the start first")
 eq(M.search(named, "foot build").map(w => w.address), ["t1"], "words in any order")
 eq(M.search(named, "geary").map(w => w.address), ["t2"], "the app's name")
 eq(M.search(named, "org.gnome").map(w => w.address), ["t2"], "the app id")
 eq(M.search(named, "zzz"), [])
 eq(M.search(named, "  ").length, 3, "nothing typed: every window shown")
+const code = [
+  win("v1", 1, 1, { title: ".agents - Visual Studio Code", app: "com.microsoft.VSCode", appName: "Visual Studio Code" }),
+  win("v2", 2, 0, { title: "notes", app: "org.vim.gvim", appName: "GVim" }),
+]
+eq(M.search(code, "vsc").map(w => w.address), ["v1"], "initials, as the app search finds Visual Studio Code")
+eq(M.search(code, "studio agents").map(w => w.address), ["v1"], "words from the title and the app's name together")
+const tied = [win("x1", 1, 2, { title: "Terminal" }), win("x2", 1, 0, { title: "Terminal" })]
+eq(M.search(tied, "term").map(w => w.address), ["x2", "x1"], "equal matches: the one used last first")
+const ranked = [win("r1", 1, 0, { title: "notes about the terminal" }), win("r2", 1, 5, { title: "Terminal" })]
+eq(M.search(ranked, "terminal").map(w => w.address), ["r2", "r1"], "a title that starts with the search before one that has it later")
 
 // The layout: in order, one height, inside the area, centred, gaps kept.
 function checkLayout(aspects, width, height, gap, header, maxHeight) {

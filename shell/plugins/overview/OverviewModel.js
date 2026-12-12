@@ -4,6 +4,9 @@
 // Nothing here changes a window: Overview.qml sends what these say to
 // Hyprland, and draws what Hyprland then reports.
 //
+// A search matches as the app search does (shell/services/AppSearch.js), so
+// typing finds a window the way it finds an app.
+//
 // A window here is a plain record the view reads from Quickshell's window
 // list: { address, title, app, appName, workspaceId, workspaceName,
 // minimizedFrom, focus, at: [x, y], size: [w, h] }. `focus` is Hyprland's
@@ -11,6 +14,7 @@
 // workspace a minimized window came from (its karchy-minimized-from-<id>
 // tag), else 0.
 .pragma library
+.import "../../services/AppSearch.js" as AppSearch
 
 // Workspaces 1-10 of each monitor, in a block of ten (default/hypr/monitor-workspaces.lua).
 var SLOTS = 10
@@ -80,31 +84,32 @@ function stripIds(block, workspaces, monitorName) {
   return ids.concat(guests)
 }
 
-// The words of a search, lowercased.
-function words(query) {
-  return String(query || "").toLowerCase().split(/\s+/).filter(function(word) { return word !== "" })
+// A window as the app search reads an app: its title is the name, its app's
+// name and id say what it is.
+function searchEntry(w) {
+  return { name: String(w.title || ""), genericName: String(w.appName || ""), id: String(w.app || "") }
 }
 
-// A window matches when every word of the search is in its title, its app's
-// name or its app id, in any order.
+// A window matches as an app does in the app search: every word of the
+// search in its title, its app's name or its app id, in any order, or in
+// the initials of their words ("vsc" finds Visual Studio Code).
 function matches(w, query) {
-  var list = words(query)
-  if (list.length === 0) return true
-  var text = [w.title, w.appName, w.app].map(function(part) { return String(part || "").toLowerCase() }).join("\n")
-  for (var i = 0; i < list.length; i++) {
-    if (text.indexOf(list[i]) < 0) return false
-  }
-  return true
+  if (String(query || "").trim() === "") return true
+  return AppSearch.fuzzyScore(searchEntry(w), query) >= 0
 }
 
-// What a search finds, on every workspace and minimized: last used first.
+// What a search finds, on every workspace and minimized: the best match
+// first, as the app search ranks them, then the one used last.
 function search(windows, query) {
+  var q = String(query || "").trim()
   var found = []
   for (var i = 0; i < windows.length; i++) {
-    if (isShown(windows[i]) && matches(windows[i], query)) found.push(windows[i])
+    if (!isShown(windows[i])) continue
+    var score = q === "" ? 0 : AppSearch.fuzzyScore(searchEntry(windows[i]), q)
+    if (score >= 0) found.push({ w: windows[i], score: score })
   }
-  found.sort(byUse)
-  return found
+  found.sort(function(a, b) { return a.score !== b.score ? b.score - a.score : byUse(a.w, b.w) })
+  return found.map(function(entry) { return entry.w })
 }
 
 // A window's width over its height, kept within reason so one odd window
