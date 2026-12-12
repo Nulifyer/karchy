@@ -185,8 +185,10 @@ OverlayWindow {
       }
 
       // One workspace along the strip: its windows are shown, and the
-      // keyboard stays in the zone it was in.
+      // keyboard stays in the zone it was in. Not in a search, which shows
+      // every workspace's.
       function browse(delta) {
+        if (panel.query !== "") return
         var id = Model.browse(panel.stripIds, panel.shownId, delta)
         panel.showWorkspace(id)
         if (panel.choice.zone === "strip") panel.choice = { zone: "strip", index: panel.stripIds.indexOf(id) }
@@ -205,13 +207,16 @@ OverlayWindow {
       }
 
       // The wheel steps through the workspaces, a notch at a time; a
-      // touchpad's small steps add up to one.
+      // touchpad's small steps add up to one, started again when the
+      // direction turns.
       WheelHandler {
         property real pending: 0
         acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
         onWheel: function(event) {
           if (panel.dragged !== null) return
-          pending += event.angleDelta.y !== 0 ? event.angleDelta.y : -event.angleDelta.x
+          var step = event.angleDelta.y !== 0 ? event.angleDelta.y : -event.angleDelta.x
+          if (step * pending < 0) pending = 0
+          pending += step
           while (Math.abs(pending) >= 120) {
             view.browse(pending > 0 ? -1 : 1)
             pending -= pending > 0 ? 120 : -120
@@ -352,6 +357,13 @@ OverlayWindow {
 
       // ------------------------------------------------ the workspaces
 
+      // Whether the pointer moved, for every workspace of the strip at once:
+      // one made again under it sees where it already was.
+      PointerMoveGate {
+        id: stripPointer
+        referenceItem: strip
+      }
+
       Row {
         id: strip
         spacing: panel.stripGap
@@ -379,9 +391,16 @@ OverlayWindow {
             labelHeight: panel.stripLabelHeight
             dropHover: panel.dragged !== null && panel.dragged.workspaceId !== modelData && holds(panel.dragPoint)
             logicalWidth: panel.logicalWidth
-            // Under the pointer, its windows are shown, as in Task View; not
-            // while a window is dragged over it, which only marks the drop.
-            onHovered: if (panel.dragged === null && panel.dropHoldId !== modelData) panel.showWorkspace(modelData)
+            pointerGate: stripPointer
+            // Under the pointer, its windows are shown, as in Task View, and
+            // a keyboard in the strip moves to it, so Enter goes to the one
+            // shown; not while a window is dragged over it, which only marks
+            // the drop, nor in a search, which shows every workspace's.
+            onHovered: {
+              if (panel.dragged !== null || panel.dropHoldId === modelData || panel.query !== "") return
+              panel.showWorkspace(modelData)
+              if (panel.choice.zone === "strip") panel.choice = { zone: "strip", index: index }
+            }
             onUnhovered: if (panel.dropHoldId === modelData) panel.dropHoldId = 0
           }
         }

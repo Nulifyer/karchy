@@ -30,8 +30,10 @@ Item {
   property real logicalWidth: 1
   // A window is being dragged over it.
   property bool dropHover: false
+  // The strip's PointerMoveGate, which tells a moved pointer from one at rest.
+  property var pointerGate: null
 
-  // The pointer came onto it, or left it.
+  // The pointer moved onto it, or left it.
   signal hovered()
   signal unhovered()
 
@@ -156,7 +158,20 @@ Item {
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
-    onContainsMouseChanged: containsMouse ? tile.hovered() : tile.unhovered()
+    // Only once the pointer moves on it: a pointer resting where the strip
+    // opens, or where a tile is made again as workspaces come and go, is not
+    // pointing at it.
+    property bool pointed: false
+    onContainsMouseChanged: {
+      pointed = false
+      if (!containsMouse) tile.unhovered()
+    }
+    onPositionChanged: function(event) {
+      var moved = !!tile.pointerGate && tile.pointerGate.moved(area, event)
+      if (!moved || pointed) return
+      pointed = true
+      tile.hovered()
+    }
     onClicked: tile.overview.goToWorkspace(tile.workspaceId)
   }
 
