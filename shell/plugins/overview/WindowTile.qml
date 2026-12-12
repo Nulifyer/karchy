@@ -232,8 +232,6 @@ Item {
       color: Commons.Color.background
       border.width: Style.border.control
       border.color: mouse.containsMouse ? Style.hoverBorderColor : Style.normalBorderColor
-
-      FocusRing { shown: tile.chosen }
     }
 
     // No still (one moved while the overview is open can't be taken again
@@ -260,7 +258,10 @@ Item {
       captureSource: tile.window && tile.window.toplevel ? tile.window.toplevel.wayland : null
       live: false
       opacity: tile.minimized ? Style.opacity.mark : 1
-
     }
+
+    // Over the picture, which would otherwise cover the ring where it fills
+    // the frame.
+    FocusRing { shown: tile.chosen }
   }
 }
