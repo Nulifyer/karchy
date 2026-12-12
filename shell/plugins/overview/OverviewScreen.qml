@@ -18,7 +18,15 @@ OverlayWindow {
   property var overview: null
 
   shown: overview && overview.opened
-  readonly property var monitor: forScreen ? Hyprland.monitorFor(forScreen) : null
+  // Found by name among Hyprland's monitors, again whenever they change, so a
+  // monitor that went away and came back (one that slept and woke) is found
+  // again: an answer kept from before can be a monitor that is gone.
+  readonly property var monitor: {
+    if (!forScreen) return null
+    var list = Hyprland.monitors.values
+    for (var i = 0; i < list.length; i++) if (list[i].name === forScreen.name) return list[i]
+    return null
+  }
   readonly property string monitorName: monitor ? monitor.name : ""
   readonly property bool hasKeyboard: monitorName !== "" && overview && monitorName === overview.keyboardMonitor
   shownKeyboardFocus: hasKeyboard ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
