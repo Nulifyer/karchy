@@ -255,7 +255,8 @@ function slotOfKeycode(code) {
 // is the search typed so far. A digit with no search goes to that workspace
 // (0 is the tenth), as Super and the digits do; once a search is typed it is
 // part of the search. Shift and a digit move the chosen window there, as
-// Super+Shift and the digits do, and the overview stays open.
+// Super+Shift and the digits do, and the overview stays open; in a search
+// they type what they type ("c#", "100%").
 function keyAction(key, query) {
   var typed = String(query || "")
   if (key === "escape") return typed !== "" ? { type: "clear" } : { type: "dismiss" }
@@ -267,8 +268,7 @@ function keyAction(key, query) {
   var digit = /^(shift-)?digit:([0-9]+)$/.exec(String(key))
   if (digit) {
     var slot = parseInt(digit[2], 10)
-    if (digit[1]) return { type: "move-window", slot: slot }
-    if (typed === "") return { type: "workspace", slot: slot }
+    if (typed === "") return { type: digit[1] ? "move-window" : "workspace", slot: slot }
   }
   return { type: "type" }
 }

@@ -117,7 +117,7 @@ eq(M.keyAction("digit:3", ""), { type: "workspace", slot: 3 })
 eq(M.keyAction("digit:10", ""), { type: "workspace", slot: 10 }, "0 is the tenth, as Super+0")
 eq(M.keyAction("digit:3", "w"), { type: "type" }, "a digit in a search is typed")
 eq(M.keyAction("shift-digit:4", ""), { type: "move-window", slot: 4 }, "Shift and a digit move the chosen window, as Super+Shift")
-eq(M.keyAction("shift-digit:4", "w"), { type: "move-window", slot: 4 }, "in a search too")
+eq(M.keyAction("shift-digit:3", "c"), { type: "type" }, "in a search Shift and a digit type their symbol, as c#")
 eq(M.keyAction("pageup", ""), { type: "browse", delta: -1 })
 eq(M.keyAction("pagedown", "w"), { type: "browse", delta: 1 })
 eq([M.slotOfKeycode(10), M.slotOfKeycode(18), M.slotOfKeycode(19), M.slotOfKeycode(20), M.slotOfKeycode(0)], [1, 9, 10, 0, 0],
