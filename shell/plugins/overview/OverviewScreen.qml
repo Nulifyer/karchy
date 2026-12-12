@@ -69,6 +69,7 @@ OverlayWindow {
     choice = { zone: "windows", index: 0 }
     browsedId = 0
     dropHoldId = 0
+    enterTimer.stop()
     entering = true
   }
   onContentRevealedChanged: if (contentRevealed && entering) enterTimer.restart()
@@ -181,7 +182,7 @@ OverlayWindow {
         } else if (action.type === "move") {
           panel.choice = Model.step(panel.choice, action.key, grid.layout.rows, grid.layout.rects,
             panel.stripIds.length, Math.max(0, panel.stripIds.indexOf(panel.shownId)))
-          if (panel.choice.zone === "strip") panel.showWorkspace(panel.stripIds[panel.choice.index])
+          if (panel.choice.zone === "strip" && panel.query === "") panel.showWorkspace(panel.stripIds[panel.choice.index])
         }
       }
 
@@ -359,11 +360,13 @@ OverlayWindow {
 
       // ------------------------------------------------ the workspaces
 
-      // Whether the pointer moved, for every workspace of the strip at once:
-      // one made again under it sees where it already was.
+      // Whether the pointer moved, for every workspace of the strip at once,
+      // measured on the overview, which stays put while the strip grows or
+      // shrinks: a tile made again under a resting pointer sees where it
+      // already was.
       PointerMoveGate {
         id: stripPointer
-        referenceItem: strip
+        referenceItem: view
       }
 
       Row {
@@ -401,7 +404,7 @@ OverlayWindow {
             onHovered: {
               if (panel.dragged !== null || panel.dropHoldId === modelData || panel.query !== "") return
               panel.showWorkspace(modelData)
-              if (panel.choice.zone === "strip") panel.choice = { zone: "strip", index: index }
+              if (panel.choice.zone === "strip" && panel.choice.index !== index) panel.choice = { zone: "strip", index: index }
             }
             onUnhovered: if (panel.dropHoldId === modelData) panel.dropHoldId = 0
           }
