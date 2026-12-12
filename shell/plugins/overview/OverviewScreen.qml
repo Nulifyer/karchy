@@ -69,8 +69,19 @@ OverlayWindow {
     choice = { zone: "windows", index: 0 }
     browsedId = 0
     dropHoldId = 0
+    entering = true
+    enterTimer.restart()
   }
 
+  // Just opened: the windows move from where they are into their places
+  // (WindowTile), as GNOME's overview opens. Only those of the workspace on
+  // screen, and only while it opens.
+  property bool entering: false
+  Timer {
+    id: enterTimer
+    interval: Style.motion.slow
+    onTriggered: panel.entering = false
+  }
 
   function showWorkspace(id) {
     if (id > 0) panel.browsedId = id
@@ -305,6 +316,12 @@ OverlayWindow {
             chosen: panel.choice.zone === "windows" && panel.choice.index === index && panel.hasKeyboard
             headerHeight: panel.headerHeight
             dragSize: Qt.size(panel.stripTileWidth, panel.stripTileHeight)
+            // Where the window is on the monitor, in the grid's coordinates:
+            // the tile opens from there.
+            enter: panel.entering && panel.query === "" && panel.shownId === panel.currentId
+            enterFrom: Model.isMinimized(modelData) || !panel.monitor ? Qt.rect(0, 0, 0, 0)
+              : Qt.rect(modelData.at[0] - panel.monitor.x - grid.x, modelData.at[1] - panel.monitor.y - grid.y,
+                modelData.size[0], modelData.size[1])
             onDragMoved: function(at) {
               panel.dragged = modelData
               panel.dragPoint = at

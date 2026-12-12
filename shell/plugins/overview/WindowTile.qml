@@ -23,6 +23,15 @@ Item {
   property int headerHeight: Style.size(28)
   // The size a dragged still shrinks to fit: about a workspace in the strip.
   property size dragSize: Qt.size(Style.size(200), Style.size(120))
+  // Opening: the still starts where the window is on the monitor (in the
+  // parent's coordinates, its width and height the window's) and moves into
+  // its place while the title fades in, as GNOME's overview opens. A
+  // minimized window, with no place on screen, only fades in.
+  property bool enter: false
+  property rect enterFrom: Qt.rect(0, 0, 0, 0)
+  // 0 where the window is, 1 in its place.
+  property real entered: 1
+  readonly property bool enterMoves: enterFrom.width > 0 && enterFrom.height > 0
 
   // Where the pointer is while the still is dragged, and where it was let
   // go, in the window's coordinates: the screen finds the workspace there.
@@ -32,6 +41,33 @@ Item {
   signal dragCanceled()
 
   z: mouse.drag.active ? 1 : 0
+  opacity: enterMoves ? 1 : entered
+
+  // The still's top-left corner stays put under the scale, then moves.
+  transform: [
+    Scale {
+      origin.x: 0
+      origin.y: tile.headerHeight
+      xScale: tile.enterMoves ? 1 + (tile.enterFrom.width / Math.max(1, tile.width) - 1) * (1 - tile.entered) : 1
+      yScale: xScale
+    },
+    Translate {
+      x: tile.enterMoves ? (tile.enterFrom.x - tile.x) * (1 - tile.entered) : 0
+      y: tile.enterMoves ? (tile.enterFrom.y - tile.y - tile.headerHeight) * (1 - tile.entered) : 0
+    }
+  ]
+
+  NumberAnimation {
+    id: enterAnimation
+    target: tile
+    property: "entered"
+    from: 0
+    to: 1
+    duration: Style.duration(Style.motion.slow)
+    easing.type: Easing.OutCubic
+  }
+
+  Component.onCompleted: if (tile.enter && Style.duration(Style.motion.slow) > 0) enterAnimation.start()
 
   readonly property bool minimized: window ? Model.isMinimized(window) : false
   readonly property bool hot: mouse.containsMouse || (chosen && InputMode.keyboard)
@@ -80,6 +116,7 @@ Item {
     id: header
     width: parent.width
     height: tile.headerHeight
+    opacity: tile.entered
 
     Item {
       id: icon
