@@ -691,7 +691,8 @@ param(
   # Each theme's colours from its colors.tsv, in $script:Palette[<id>]; false
   # when the download lacks a colour the list and the sample draw.
   function Read-Colours {
-    $shown = @('background', 'foreground', 'accent', 'lighter_background') + (0..15 | ForEach-Object { "color$_" })
+    $shown = @('background', 'foreground', 'accent', 'lighter_background', 'muted', 'dark_foreground') + (0..15 | ForEach-Object { "color$_" }) +
+      @('code_keyword', 'code_function', 'code_string', 'code_operator', 'code_value')
     foreach ($id in $script:ThemeIds) {
       $file = J $script:Bundle "$id\colors.tsv"
       if (-not (Test-Path -LiteralPath $file -PathType Leaf)) { return $false }
@@ -735,16 +736,16 @@ param(
     Write-Host ('  ' + $out + (' ' * ($SampleWidth - $length)) + "${Csi}0m")
   }
 
-  # A theme as its apps show it: a few lines of code coloured as Helix colours
+  # A theme as its apps show it: a few lines of code coloured as VS Code colours
   # them, an editor's status line, and the 16 colours a terminal gets.
   function Show-Sample([string]$Id) {
     $c = $script:Palette[$Id]
     Write-Host ''
-    Sample-Line $Id 'background' @('color8', '  1 ', 'color8', '# Say hello to someone')
-    Sample-Line $Id 'background' @('color8', '  2 ', 'color5', 'def ', 'color4', 'greet', 'color8', '(', 'foreground', 'name', 'color8', '):')
-    Sample-Line $Id 'background' @('color8', '  3 ', 'color5', '    return ', 'color2', '"Hello, "', 'color6', ' + ', 'foreground', 'name')
-    Sample-Line $Id 'lighter_background' @('foreground', '  4 ', 'color4', 'print', 'color8', '(', 'color4', 'greet', 'color8', '(',
-      'color2', '"karchy"', 'color8', '), ', 'color3', '42', 'color8', ')')
+    Sample-Line $Id 'background' @('muted', '  1 ', 'muted', '# Say hello to someone')
+    Sample-Line $Id 'background' @('muted', '  2 ', 'code_keyword', 'def ', 'code_function', 'greet', 'dark_foreground', '(', 'foreground', 'name', 'dark_foreground', '):')
+    Sample-Line $Id 'background' @('muted', '  3 ', 'code_keyword', '    return ', 'code_string', '"Hello, "', 'code_operator', ' + ', 'foreground', 'name')
+    Sample-Line $Id 'lighter_background' @('foreground', '  4 ', 'code_function', 'print', 'dark_foreground', '(', 'code_function', 'greet', 'dark_foreground', '(',
+      'code_string', '"karchy"', 'dark_foreground', '), ', 'code_value', '42', 'dark_foreground', ')')
     $out = (Paint 48 $c['color4']) + (Paint 38 $c['background']) + "${Csi}1m NORMAL ${Csi}22m" + (Paint 48 $c['foreground']) + ' hello.py'
     Write-Host ('  ' + $out + (' ' * ($SampleWidth - 17)) + "${Csi}0m")
     $out = (Paint 48 $c['background']) + '    '

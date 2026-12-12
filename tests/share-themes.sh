@@ -73,7 +73,8 @@ check "...each downloading its own channel's themes" "$(sed 's|.*/download/||' "
 # draw the theme with.
 nocolours="" badcolours=""
 while IFS=$'\t' read -r id _ _; do
-  for key in background foreground accent lighter_background color{0..15}; do
+  for key in background foreground accent lighter_background muted dark_foreground color{0..15} \
+    code_keyword code_function code_string code_operator code_value; do
     grep -q "^$key"$'\t' "$B/$id/colors.tsv" 2>/dev/null || nocolours+=" $id/$key"
   done
   grep -qvP '^[a-z0-9_]+\t#[0-9a-fA-F]{6}$' "$B/$id/colors.tsv" 2>/dev/null && badcolours+=" $id"
@@ -283,7 +284,7 @@ check "...which say light without the word" "$(grep -c '(light)' "$tmp/plain")" 
 check "...two columns in 80 characters" "$(grep -c "^  1  Aa         $(named 1)  *$half  Aa         $(named "$half")\$" "$tmp/plain")" 2
 check "...no line wider than that" "$(coloured | awk 'length($0) > 80' | wc -l)" 0
 check "colour: the chosen theme is shown in a sample" \
-  "$(grep -cF "${E}[48;2;$(rgb nord background)m${E}[38;2;$(rgb nord color8)m  2 ${E}[38;2;$(rgb nord color5)mdef ${E}[38;2;$(rgb nord color4)mgreet" "$tmp/terminal")" 1
+  "$(grep -cF "${E}[48;2;$(rgb nord background)m${E}[38;2;$(rgb nord muted)m  2 ${E}[38;2;$(rgb nord code_keyword)mdef ${E}[38;2;$(rgb nord code_function)mgreet" "$tmp/terminal")" 1
 check "...its lines all one width" "$(coloured | grep -E '^  ( +[1-4] | NORMAL  hello.py)' | awk '{ print length($0) }' | sort -u)" 42
 check "...with its terminal colours" "$(grep -cF "${E}[48;2;$(rgb nord color1)m  ${E}[48;2;$(rgb nord color2)m  ${E}[48;2;$(rgb nord color3)m  " "$tmp/terminal")" 1
 check "...every line ending the colours" "$(grep -F "${E}[" "$tmp/terminal" | grep -vc "$E\\[0m\( [A-Z][A-Za-z0-9 ]*\)\?$")" 0
@@ -557,7 +558,7 @@ ps_answers "$nord\nx\nn\n$lumon\n\n2\n" KARCHY_THEMES_COLOR=truecolor
 check "PowerShell colour: each theme has its colours before its name" "$(grep -cF "$swatch" "$tmp/terminal")" 2
 check "...two columns in 80 characters" "$(grep -c "^  1  Aa         $(named 1)  *$half  Aa         $(named "$half")\$" "$tmp/plain")" 2
 check "PowerShell colour: the chosen theme is shown in a sample" \
-  "$(grep -cF "${E}[48;2;$(rgb nord background)m${E}[38;2;$(rgb nord color8)m  2 ${E}[38;2;$(rgb nord color5)mdef ${E}[38;2;$(rgb nord color4)mgreet" "$tmp/terminal")" 1
+  "$(grep -cF "${E}[48;2;$(rgb nord background)m${E}[38;2;$(rgb nord muted)m  2 ${E}[38;2;$(rgb nord code_keyword)mdef ${E}[38;2;$(rgb nord code_function)mgreet" "$tmp/terminal")" 1
 check "...its lines all one width" "$(coloured | grep -E '^  ( +[1-4] | NORMAL  hello.py)' | awk '{ print length($0) }' | sort -u)" 42
 check "...with its terminal colours" "$(grep -cF "${E}[48;2;$(rgb nord color1)m  ${E}[48;2;$(rgb nord color2)m  ${E}[48;2;$(rgb nord color3)m  " "$tmp/terminal")" 1
 check "...every line ending the colours" "$(grep -F "${E}[" "$tmp/terminal" | grep -vc "$E\\[0m\( [A-Z][A-Za-z0-9 ]*\)\?$")" 0

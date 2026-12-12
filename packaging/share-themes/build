@@ -89,7 +89,8 @@ while IFS= read -r id; do
   # show the theme in the terminal before it is chosen.
   KARCHY_PATH=$root "$root/bin/karchy-theme-color" --file "$dir/colors.toml" --all |
     awk -F'\t' '$2 ~ /^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/' >"$stage/$id/colors.tsv"
-  for key in background foreground accent lighter_background color{0..15}; do
+  for key in background foreground accent lighter_background muted dark_foreground color{0..15} \
+    code_keyword code_function code_string code_operator code_value; do
     grep -q "^$key"$'\t' "$stage/$id/colors.tsv" || { echo "build: $id has no colour $key" >&2; exit 1; }
   done
 

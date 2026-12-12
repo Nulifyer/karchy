@@ -860,7 +860,8 @@ read_colours() {
     while IFS=$'\t' read -r key value; do
       if [[ $value =~ ^#[0-9a-fA-F]{6}$ ]]; then PALETTE["$id $key"]=$value; fi
     done <"$BUNDLE/$id/colors.tsv"
-    for key in background foreground accent lighter_background color{0..15}; do
+    for key in background foreground accent lighter_background muted dark_foreground color{0..15} \
+      code_keyword code_function code_string code_operator code_value; do
       if [[ -z ${PALETTE["$id $key"]:-} ]]; then
         COLOR=none
         return 0
@@ -929,16 +930,16 @@ sample_line() {
   printf '  %s%*s%s\n' "$out" "$((SAMPLE_WIDTH - len))" "" "${CSI}0m"
 }
 
-# A theme as its apps show it: a few lines of code coloured as Helix colours
+# A theme as its apps show it: a few lines of code coloured as VS Code colours
 # them, an editor's status line, and the 16 colours a terminal gets.
 sample() {
   local id=$1 out n
   echo
-  sample_line "$id" background color8 "  1 " color8 "# Say hello to someone"
-  sample_line "$id" background color8 "  2 " color5 "def " color4 "greet" color8 "(" foreground "name" color8 "):"
-  sample_line "$id" background color8 "  3 " color5 "    return " color2 '"Hello, "' color6 " + " foreground "name"
-  sample_line "$id" lighter_background foreground "  4 " color4 "print" color8 "(" color4 "greet" color8 "(" \
-    color2 '"karchy"' color8 "), " color3 "42" color8 ")"
+  sample_line "$id" background muted "  1 " muted "# Say hello to someone"
+  sample_line "$id" background muted "  2 " code_keyword "def " code_function "greet" dark_foreground "(" foreground "name" dark_foreground "):"
+  sample_line "$id" background muted "  3 " code_keyword "    return " code_string '"Hello, "' code_operator " + " foreground "name"
+  sample_line "$id" lighter_background foreground "  4 " code_function "print" dark_foreground "(" code_function "greet" dark_foreground "(" \
+    code_string '"karchy"' dark_foreground "), " code_value "42" dark_foreground ")"
   paint 48 "${PALETTE["$id color4"]}"
   out=$REPLY
   paint 38 "${PALETTE["$id background"]}"
