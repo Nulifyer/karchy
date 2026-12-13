@@ -342,6 +342,18 @@
     "one": "%1 of %2 running",
     "other": "%1 of %2 running"
   },
+  "containers.failedCount": {
+    "one": "%1 failed",
+    "other": "%1 failed"
+  },
+  "containers.restartingCount": {
+    "one": "%1 restarting",
+    "other": "%1 restarting"
+  },
+  "containers.unhealthyCount": {
+    "one": "%1 unhealthy",
+    "other": "%1 unhealthy"
+  },
   "containers.couldntUp": "Couldn't bring it up.",
   "containers.couldntRestartIt": "Couldn't restart it.",
   "containers.takeDownMore": "Take down…",

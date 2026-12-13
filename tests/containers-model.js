@@ -137,6 +137,19 @@ assert.strictEqual(M.nameInProject(c({ name: "custom", project: "blog" })), "cus
 assert.strictEqual(M.worstRole([c({ state: "running", status: "Up 1 hour" }), c({ state: "running", health: "unhealthy" })]), "warning")
 assert.strictEqual(M.worstRole([c({ state: "running", health: "unhealthy" }), c({ state: "exited", exitCode: 1 })]), "error")
 
+// Projects: live ones before those taken down; how each stands, in words
+// and a color; folders in the home folder with ~.
+assert.deepStrictEqual(M.projectsSorted([{ name: "a", total: 0 }, { name: "c", total: 2 }, { name: "b", total: 1 }]).map((p) => p.name), ["b", "c", "a"])
+const blog = [c({ state: "running", status: "Up 1 hour" }), c({ state: "running", status: "Up 2 seconds", restarts: 3, restartPolicy: "always", started: t - 2 }),
+  c({ state: "exited", status: "Exited (1) 1 hour ago", exitCode: 1 })]
+assert.deepStrictEqual(M.projectStatus({ total: 3, running: 2 }, blog, now), { text: "2 of 3 running, 1 failed, 1 restarting", role: "error" })
+assert.deepStrictEqual(M.projectStatus({ total: 1, running: 1 }, [blog[0]], now), { text: "1 of 1 running", role: "success" })
+assert.deepStrictEqual(M.projectStatus({ total: 2, running: 0 }, [], now), { text: "0 of 2 running", role: "" })
+assert.deepStrictEqual(M.projectStatus({ total: 0, running: 0 }, [], now), { text: "Down", role: "" })
+assert.strictEqual(M.homePath("/home/kyle/src/blog", "/home/kyle"), "~/src/blog")
+assert.strictEqual(M.homePath("/home/kylex/blog", "/home/kyle"), "/home/kylex/blog")
+assert.strictEqual(M.homePath("/srv/blog", "/home/kyle/"), "/srv/blog")
+
 // The busy words of the new actions.
 assert.strictEqual(M.busyLabel(["shell", "web"]), "Opening shell…")
 assert.strictEqual(M.busyLabel(["remove-volume", "spare"]), "Removing…")

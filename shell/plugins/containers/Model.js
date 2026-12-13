@@ -481,3 +481,49 @@ function cleanupAsk(plan) {
   }
   return ask + "\n\n" + Words.t("containers.cleanupKept", "Volumes and tagged images are kept.")
 }
+
+// ----------------------------------------------------------------- projects
+
+// Projects that have containers first, then those taken down (remembered
+// only), each by name.
+function projectsSorted(projects) {
+  return (projects || []).slice().sort(function(a, b) {
+    var da = a.total > 0 ? 0 : 1
+    var db = b.total > 0 ? 0 : 1
+    return da !== db ? da - db : String(a.name).localeCompare(String(b.name))
+  })
+}
+
+// A project's containers, in the list's order.
+function projectContainers(containers, name) {
+  return sorted((containers || []).filter(function(c) { return c.project === name }))
+}
+
+// How a project stands: "Down", or "2 of 3 running" and what is wrong
+// ("2 of 3 running, 1 failed"), with the color it takes: its worst
+// problem's, success while all run, else quiet.
+function projectStatus(project, containers, nowMs) {
+  if (!project || project.total === 0) return { text: Words.t("containers.down", "Down"), role: "" }
+  var parts = [Words.fill(Words.tn("containers.ofRunning", project.total, "%1 of %2 running", "%1 of %2 running"), [Words.count(project.running), Words.count(project.total)])]
+  var failed = 0, restarting = 0, unhealthy = 0
+  ;(containers || []).forEach(function(c) {
+    var p = problem(c, nowMs)
+    if (problemRole(p) === "error") failed++
+    else if (p === "restarting") restarting++
+    else if (p === "unhealthy") unhealthy++
+  })
+  if (failed > 0) parts.push(Words.fill(Words.tn("containers.failedCount", failed, "%1 failed", "%1 failed"), [Words.count(failed)]))
+  if (restarting > 0) parts.push(Words.fill(Words.tn("containers.restartingCount", restarting, "%1 restarting", "%1 restarting"), [Words.count(restarting)]))
+  if (unhealthy > 0) parts.push(Words.fill(Words.tn("containers.unhealthyCount", unhealthy, "%1 unhealthy", "%1 unhealthy"), [Words.count(unhealthy)]))
+  var role = failed > 0 ? "error" : restarting + unhealthy > 0 ? "warning" : project.running === project.total ? "success" : ""
+  return { text: Words.list(parts), role: role }
+}
+
+// A folder in the home folder as people write it: "~/src/blog".
+function homePath(path, home) {
+  var p = String(path || "")
+  var h = String(home || "").replace(/\/+$/, "")
+  if (h === "" || p === "") return p
+  if (p === h) return "~"
+  return p.indexOf(h + "/") === 0 ? "~" + p.slice(h.length) : p
+}

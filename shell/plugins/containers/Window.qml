@@ -96,6 +96,8 @@ Item {
   property string logsId: ""
   property bool logsFollow: true
   property double now: Date.now()
+  // Folders under it are written with ~.
+  readonly property string home: Quickshell.env("HOME") || ""
   // The action the confirmation dialog runs.
   property var pendingConfirm: null
 
@@ -1094,23 +1096,29 @@ Item {
       }
 
       Repeater {
-        model: root.projects
+        model: Model.projectsSorted(root.projects)
         delegate: Card {
           id: projectCard
           required property var modelData
           readonly property string busyAction: root.busy[modelData.name] || ""
+          readonly property var members: Model.projectContainers(root.containers, modelData.name)
+          readonly property var state: Model.projectStatus(modelData, members)
+          readonly property bool allRunning: modelData.total > 0 && modelData.running === modelData.total
+          iconName: "containers.compose"
+          iconColor: state.role === "error" ? Commons.Color.status.error
+            : state.role === "warning" ? Commons.Color.status.warning
+            : state.role === "success" ? Commons.Color.status.success : Commons.Color.textSecondary
           title: modelData.name
-          subtitle: [
-            busyAction !== "" ? busyAction
-              : (modelData.total === 0 ? Commons.I18n.t("containers.down") : Commons.I18n.tn("containers.ofRunning", modelData.total).arg(Commons.I18n.formatNumber(modelData.running)).arg(Commons.I18n.formatNumber(modelData.total))),
-            modelData.workdir
-          ].filter(function(s) { return s }).join(" · ")
+          subtitle: [busyAction !== "" ? busyAction : state.text, Model.homePath(modelData.workdir, root.home)]
+            .filter(function(s) { return s }).join(" · ")
           trailing: [
-            // Always offered: up also recreates services whose containers
-            // were removed, which the list can't see.
+            // Up also recreates a service whose container was removed, so
+            // it stays offered while anything doesn't run.
             Button {
+              visible: !projectCard.allRunning
               focusable: true
-              text: "Up"
+              text: Commons.I18n.t("containers.start")
+              iconText: Icons.glyph("media.play")
               bordered: true
               busy: projectCard.busyAction === Model.busyLabel(["compose", "up"])
               enabled: projectCard.busyAction === "" || busy
@@ -1120,6 +1128,7 @@ Item {
               visible: projectCard.modelData.running > 0
               focusable: true
               text: Commons.I18n.t("containers.restart")
+              iconText: Icons.glyph("ui.refresh")
               bordered: true
               busy: projectCard.busyAction === Model.busyLabel(["compose", "restart"])
               enabled: projectCard.busyAction === "" || busy
@@ -1147,6 +1156,25 @@ Item {
               onClicked: root.act(projectCard.modelData.name, ["forget", projectCard.modelData.name], Commons.I18n.t("containers.couldntForget"))
             }
           ]
+
+          // Its containers, each a way to its page.
+          Repeater {
+            model: projectCard.members
+            delegate: ContainerRow {
+              required property var modelData
+              Layout.fillWidth: true
+              container: modelData
+              displayName: Model.nameInProject(modelData)
+              busyText: root.busy[modelData.id] || ""
+              showOpen: false
+              brief: true
+              hasCursor: pointerOver
+              foreground: Commons.Color.foreground
+              surface: Commons.Color.background
+              onClicked: root.select(modelData)
+              onPowerToggled: root.power(modelData)
+            }
+          }
         }
       }
     }
