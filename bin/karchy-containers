@@ -175,10 +175,10 @@ list() {
   containers=$(containers_json) || return 1
   remembered=$(remembered_projects)
   result=$(jq -n --arg engine "$ENGINE" --arg also "$ALSO" --arg cli "$CLI" --argjson c "$containers" --argjson r "$remembered" '
-    ($c | map(select(.project != "")) | group_by(.project) | map({
-      name: .[0].project,
-      workdir: (map(.workdir) | map(select(. != "")) | first // ($r[.[0].project].workdir // "")),
-      files: (map(.files) | map(select(. != "")) | first // ($r[.[0].project].files // "")),
+    ($c | map(select(.project != "")) | group_by(.project) | map(.[0].project as $p | {
+      name: $p,
+      workdir: (map(.workdir) | map(select(. != "")) | first // ($r[$p].workdir // "")),
+      files: (map(.files) | map(select(. != "")) | first // ($r[$p].files // "")),
       running: map(select(.state == "running")) | length,
       total: length
     })) as $live
