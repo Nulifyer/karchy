@@ -50,7 +50,7 @@ Checked: `tools/checks --commit a75363c1` 23/23; area tests (containers-command 
 
 Not checked: the bar panels and bar dots (layer-shell, can't render offscreen; the containers panel's Try again isn't reachable by its h/l keys), real engine timing of done-on-next-read, a successful VM restart, a real 90-second "Didn't shut down".
 
-Live on kdesk (2026-12-13, the checkout's shell run in place of the installed one): the Containers panel failed to load (two handlers set twice, from the busy pass), fixed in 11fe16a6; then the bar's amber dot, "8 running, 2 with problems" with the restarting and unhealthy containers first, and on a throwaway VM "Shutting down… 0:07" with the switch's spinner, then "Didn't shut down" with the VM icon's dot. The user chose "Running problems only" for the Containers dot (03b8ca6d). `tests/vm-smoke.sh` now fails on a shell plugin that doesn't load. Pushed to main at 2e3966fa.
+Live on kdesk (2026-12-13, the checkout's shell run in place of the installed one): the Containers panel failed to load (two handlers set twice, from the busy pass), fixed in 11fe16a6; then the bar's amber dot, "8 running, 2 with problems" with the restarting and unhealthy containers first, and on a throwaway VM "Shutting down… 0:07" with the switch's spinner, then "Didn't shut down" with the VM icon's dot. The user chose "Running problems only" for the Containers dot (03b8ca6d). `tests/vm-smoke.sh` now fails on a shell plugin that doesn't load. Pushed to main at 2e3966fa; CI's checks (VM job included) and the nightly release passed on 41de82aa. Then the VMs panel's header counts VMs with a problem in the dot's colour and lists them first in their section, as Containers' does (e3bb8d2d; model test and qmllint, not seen live).
 
 ## Next action
 
