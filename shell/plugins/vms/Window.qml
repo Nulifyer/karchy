@@ -54,6 +54,8 @@ Item {
   // name -> { cpu, memory, disk } from `karchy-vm stats`, while it streams.
   property var usage: ({})
   property var snapshots: []
+  // When they were read: a new snapshot's suggested name is dated by it.
+  property var snapshotsReadAt: new Date()
   property string error: ""
   // karchy-vm's exit status behind `error`: 3 is a missing ISO.
   property int errorStatus: 0
@@ -375,6 +377,7 @@ Item {
     stdout: StdioCollector {
       waitForEnd: true
       onStreamFinished: {
+        root.snapshotsReadAt = new Date()
         try { root.snapshots = JSON.parse(text.trim() || "[]") } catch (e) { root.snapshots = [] }
       }
     }
@@ -674,12 +677,27 @@ Item {
 
   // Everything this window asks about deletes, discards or forces something,
   // so the dialog opens on Cancel.
-  function ask(message, confirmText, action) {
+  function ask(message, confirmText, action, checkText) {
     confirm.returnFocus = frame.Window.activeFocusItem
     confirm.message = message
     confirm.confirmText = confirmText
+    confirm.checkText = checkText || ""
+    confirm.checked = true
     confirm.onYes = action
     confirm.opened = true
+  }
+
+  // Restoring offers to keep the current state as a snapshot first, ticked;
+  // then nothing is lost, and the question says so.
+  function restoreSnapshot(vm, snap) {
+    root.ask("", Commons.I18n.t("vms.restore"), function() {
+      var restore = function() { root.run(["snapshot", "restore", vm, snap], "Restoring " + snap) }
+      if (!confirm.checked) { restore(); return }
+      root.run(["snapshot", "create", vm, Model.snapshotName(new Date(), root.snapshots)], "Saving snapshot", restore)
+    }, Commons.I18n.t("vms.snapshotFirst"))
+    confirm.message = Qt.binding(function() {
+      return (confirm.checked ? Commons.I18n.t("vms.restoreAskKept") : Commons.I18n.t("vms.restoreAsk")).arg(vm).arg(snap)
+    })
   }
 
   // ---------- Pages ----------
@@ -1284,11 +1302,19 @@ Item {
         trailing: RowLayout {
           spacing: Style.spacing.lg
           enabled: detail.editable
+          // A dated name is filled in, and kept current as snapshots come
+          // and go, until the person types their own.
           TextField {
             id: snapName
+            property bool edited: false
+            readonly property string suggested: Model.snapshotName(root.snapshotsReadAt, root.snapshots)
             Layout.minimumWidth: Style.spacing.rowButtonWidth
             Layout.preferredWidth: Style.size(200)
+            text: suggested
+            onSuggestedChanged: if (!edited) text = suggested
             placeholderText: Commons.I18n.t("vms.snapshotName")
+            Accessible.name: Commons.I18n.t("vms.snapshotName")
+            onTextEdited: edited = text !== ""
             onAccepted: takeSnap.clicked()
           }
           Button {
@@ -1297,20 +1323,20 @@ Item {
             text: Commons.I18n.t("vms.takeSnapshot")
             iconText: Icons.glyph("snapshot")
             bordered: true
-            // The name is cleared as the snapshot starts.
-            enabled: Model.validName(snapName.text.trim()) || busy
+            readonly property string snap: snapName.text.trim() !== "" ? snapName.text.trim() : snapName.suggested
+            enabled: Model.validName(snap) || busy
             busy: root.busy === "Saving snapshot"
             onClicked: {
-              var snap = snapName.text.trim()
               if (!Model.validName(snap)) return
-              snapName.text = ""
               root.run(["snapshot", "create", detail.vm.name, snap], "Saving snapshot")
+              snapName.edited = false
+              snapName.text = snapName.suggested
             }
           }
         }
 
         Repeater {
-          model: root.snapshots
+          model: Model.newestFirst(root.snapshots)
           // One line; on a narrow page the date goes under the name.
           delegate: GridLayout {
             required property var modelData
@@ -1346,9 +1372,7 @@ Item {
               bordered: true
               busy: root.busy === "Restoring " + modelData.name
               enabled: detail.editable || busy
-              onClicked: root.ask(Commons.I18n.t("vms.restoreAsk").arg(detail.vm.name).arg(modelData.name), Commons.I18n.t("vms.restore"), function() {
-                root.run(["snapshot", "restore", detail.vm.name, modelData.name], "Restoring " + modelData.name)
-              })
+              onClicked: root.restoreSnapshot(detail.vm.name, modelData.name)
             }
             PanelActionButton {
               Layout.row: 0

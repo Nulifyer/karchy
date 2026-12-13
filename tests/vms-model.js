@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -59,6 +59,14 @@ const isos = {
 }
 for (const path in isos) assert.deepStrictEqual(M.isoGuess(path, []), isos[path], path)
 assert.deepStrictEqual(M.isoGuess("/d/Win11_x64.iso", [{ name: "win11" }, { name: "win11-2" }]), { name: "win11-3", os: "windows" })
+
+// A snapshot's suggested name, from the local time; newest first.
+const at = new Date(2026, 11, 13, 8, 5)
+assert.strictEqual(M.snapshotName(at, []), "2026-12-13_08.05")
+assert.strictEqual(M.snapshotName(at, [{ name: "2026-12-13_08.05" }, { name: "2026-12-13_08.05-2" }]), "2026-12-13_08.05-3")
+assert.ok(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(M.snapshotName(at, [])), "a name karchy-vm takes")
+assert.deepStrictEqual(M.newestFirst([{ name: "a", date: 1 }, { name: "c", date: 3 }, { name: "b", date: 2 }]).map(s => s.name), ["c", "b", "a"])
+assert.deepStrictEqual(M.newestFirst(undefined), [])
 
 // Grow's example: twice the disk, in GB.
 assert.strictEqual(M.growSuggestion(68719476736), "128")

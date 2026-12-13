@@ -2518,6 +2518,8 @@
   "vms.snapshotName": "Snapshot name",
   "vms.takeSnapshot": "Take snapshot",
   "vms.restoreAsk": "Restore %1 to “%2”? Changes since then are lost.",
+  "vms.restoreAskKept": "Restore %1 to “%2”?",
+  "vms.snapshotFirst": "Take a snapshot of the current state first",
   "vms.deleteSnapshot": "Delete snapshot",
   "vms.deleteSnapshotAsk": "Delete snapshot “%1”?",
   "vms.cantUndo": "Can't be undone",

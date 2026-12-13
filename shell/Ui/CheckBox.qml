@@ -23,6 +23,8 @@ Item {
   property bool checked: false
   property bool bold: false
   property string accessibleName: text
+  // A host that keeps the keyboard itself (a dialog) shows its cursor here.
+  property bool hasCursor: false
 
   signal toggled()
 
@@ -75,7 +77,7 @@ Item {
         font.pixelSize: Style.font.iconSmall
       }
       FocusRing {
-        shown: root.activeFocus
+        shown: root.activeFocus || root.hasCursor
         control: root
         anchors.margins: -(Style.focusBorderWidth + Math.max(1, Style.space(1)))
         radius: Style.radius.control + Style.focusBorderWidth

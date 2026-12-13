@@ -189,6 +189,27 @@ function isoGuess(path, vms) {
   return { name: unique, os: windows ? "windows" : "linux" }
 }
 
+function pad2(n) {
+  return (n < 10 ? "0" : "") + n
+}
+
+// A snapshot's name from when it is taken, "2026-12-13_08.25" (karchy-vm's
+// names have no spaces or colons), with "-2", "-3"… where one has it.
+function snapshotName(date, snapshots) {
+  var d = date instanceof Date ? date : new Date(date)
+  var base = d.getFullYear() + "-" + pad2(d.getMonth() + 1) + "-" + pad2(d.getDate())
+    + "_" + pad2(d.getHours()) + "." + pad2(d.getMinutes())
+  var taken = function(name) { return (snapshots || []).some(function(s) { return s.name === name }) }
+  var name = base
+  for (var n = 2; taken(name); n++) name = base + "-" + n
+  return name
+}
+
+// Snapshots as the window lists them: the newest first.
+function newestFirst(snapshots) {
+  return (snapshots || []).slice().sort(function(a, b) { return (Number(b.date) || 0) - (Number(a.date) || 0) })
+}
+
 // Names karchy-vm accepts for VMs and snapshots.
 function validName(name) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(String(name || ""))
