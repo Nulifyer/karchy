@@ -1258,6 +1258,7 @@
   "vms.deleted": "Deleted '%1'.",
   "vms.cloned": "Cloned '%1' as '%2'.",
   "vms.couldNotClone": "could not copy '%1'",
+  "vms.busyNow": "'%1' is busy with another change; try again once it is done",
   "vms.savedSnapshot": "Saved snapshot '%1' of '%2'.",
   "vms.restoredSnapshot": "Restored '%1' to snapshot '%2'.",
   "vms.deletedSnapshot": "Deleted snapshot '%1' of '%2'.",

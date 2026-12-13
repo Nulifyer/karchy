@@ -209,8 +209,34 @@ check "clone: name taken" "$(vm clone box copy 2>&1)" "karchy-vm: 'copy' already
 check "clone: a bad name" "$(vm clone box 'my copy' 2>&1)" "karchy-vm: 'my copy' is not a valid name: use letters, digits, '.', '_' and '-' (up to 40)"
 check "clone: not while it runs" "$(FAKE_STATE=active fake clone box other 2>&1)" "karchy-vm: 'box' is running; stop it first (karchy vm stop box)"
 check "clone: nothing made" "$([[ -e $tmp/home/VMs/other ]] && echo made || echo none)" "none"
+check "clone: its refusal kept for the window" "$(vm status box --json | jq -c '[.busy, .failed.action, .failed.message]')" "[null,\"clone\",\"'box' is running; stop it first (karchy vm stop box)\"]"
 rm -rf "$tmp/home/VMs/copy" "$src/tpm" "$src/snapshots" "$src/vars.fd"
 vm share remove box docs >/dev/null
+
+# ---- what is being done to a VM and what failed, one record for every
+# reader (the panel, the window, status)
+printf '#!/bin/bash\n[[ $1 == snapshot ]] && sleep 2\nexit 0\n' >"$tmp/fake/qemu-img"
+chmod +x "$tmp/fake/qemu-img"
+fake snapshot create box slow >/dev/null &
+slow=$!
+for _ in {1..50}; do [[ -f $tmp/run/karchy-vm/box.op ]] && break; sleep 0.1; done
+check "busy: said while it runs" "$(vm status box --json | jq -c '[.busy.action, .busy.since > 0, .failed]')" '["snapshot-create",true,null]'
+check "busy: another change waits" "$(vm set box cpus 2 2>&1)" "karchy-vm: 'box' is busy with another change; try again once it is done"
+check "busy: the wait isn't the first one's failure" "$(vm status box --json | jq -c '[.busy.action, .failed]')" '["snapshot-create",null]'
+wait "$slow"
+check "busy: gone when done" "$(vm status box --json | jq -c '[.busy, .failed]')" "[null,null]"
+rm -f "$tmp/fake/qemu-img"
+vm set box cpus x >/dev/null 2>&1
+check "failed: what and why" "$(vm status box --json | jq -c '[.failed.action, .failed.message, .failed.at > 0]')" '["set:cpus","cpus takes a number",true]'
+vm set box cpus 2 >/dev/null
+check "failed: cleared by the next change" "$(vm status box --json | jq .failed)" "null"
+vm set box cpus x >/dev/null 2>&1
+vm __dismiss box
+check "failed: cleared by __dismiss" "$(vm status box --json | jq .failed)" "null"
+echo "clone 1 999999" >"$tmp/run/karchy-vm/box.op"
+check "busy: not after its command died" "$(vm status box --json | jq .busy)" "null"
+check "busy: a dead one's record is taken over" "$(vm set box cpus 1)" "box: cpus=1"
+check "busy: nothing left" "$(find "$tmp/run/karchy-vm" -maxdepth 1 -name 'box.*' -o -maxdepth 1 -name '.err.*' | wc -l)" "0"
 
 # stats: this test's own shell stands in for QEMU.
 out=$(FAKE_STATE=active FAKE_PID=$$ timeout 5 "$BASH" -c 'PATH="'"$tmp/fake"':$PATH" "$0" stats | head -n 2' "$root/bin/karchy-vm")

@@ -30,6 +30,10 @@
 # each change under ~/VMs and in the sockets folders, made by karchy vm or by
 # hand; the window reads the list again after a burst of them. `stats`
 # streams each running VM's CPU and memory while a panel or page shows them.
+# `status --json` and `list --json` say what is being done to each VM
+# (busy: {action, since}) and what last failed (failed: {action, at,
+# message}), whoever asked, so the panel, the window and a terminal agree;
+# a VM takes one change at a time (begin_op).
 #
 # Exit status: 0 when done, 1 on an error (said on standard error), 3 when
 # the ISO it was given is missing, which the VMs window shows beside its
@@ -57,14 +61,22 @@ CONF_KEYS=(os ram cpus disk_bus nic net uefi secureboot tpm iso display gl audio
 # A shared folder's name is its 9p mount tag: QEMU takes up to 31 bytes.
 SHARE_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,30}$'
 
-die() {
+# An error for standard error, and for the failure record of the action
+# under way (begin_op), which a subshell's error reaches too.
+err() {
   echo "karchy-vm: $*" >&2
+  [[ -n ${OP_ERR:-} ]] && printf '%s\n' "$*" >>"$OP_ERR"
+  return 0
+}
+
+die() {
+  err "$@"
   exit 1
 }
 
 # The ISO named on the command line isn't there (exit 3).
 no_iso() {
-  echo "karchy-vm: $(karchy-i18n vms.noSuchIso "$1")" >&2
+  err "$(karchy-i18n vms.noSuchIso "$1")"
   exit 3
 }
 
@@ -199,6 +211,79 @@ clear_ignored() {
   notify_shell
 }
 
+# What is being done to a VM, so every bar, the window and `status` say
+# the same thing whoever asked: a file beside its sockets folder,
+#   <action> <since, epoch seconds> <pid>
+# (start, stop, restart, kill, clone, set:<key>, share, snapshot-create,
+# snapshot-restore, snapshot-delete, delete), there while the command runs.
+# A command that fails leaves what it said in <name>.failed,
+#   <action> <when>
+#   <the error's lines>
+# until the next action on that VM or `__dismiss`. A stop the guest ignored
+# (exit 4) is no failure: shutdown_ignored says it. One action at a time per
+# VM; kill may cut in on a stop that is waiting.
+op_file() { echo "$RUN_ROOT/$INSTANCE$1.op"; }
+fail_file() { echo "$RUN_ROOT/$INSTANCE$1.failed"; }
+OP_NAME="" OP_ACTION="" OP_ERR="" CLEANUP=""
+
+begin_op() {
+  local name=$1 action=$2 file pid
+  # Inside an action already (restart's stop and start).
+  [[ -n $OP_NAME ]] && return 0
+  mkdir -p "$RUN_ROOT"
+  file=$(op_file "$name")
+  if [[ $action != kill && -f $file ]] && read -r _ _ pid <"$file" && [[ $pid != "$$" ]] && kill -0 "$pid" 2>/dev/null; then
+    die "$(karchy-i18n vms.busyNow "$name")"
+  fi
+  OP_NAME=$name OP_ACTION=$action
+  OP_ERR=$(mktemp "$RUN_ROOT/.err.XXXXXX")
+  rm -f "$(fail_file "$name")"
+  printf '%s %s %s\n' "$action" "$(date +%s)" "$$" >"$file.$$"
+  mv -f "$file.$$" "$file"
+  trap end_op EXIT
+  notify_shell
+}
+
+end_op() {
+  local status=$? file pid
+  [[ -n $CLEANUP ]] && rm -rf "$CLEANUP"
+  file=$(op_file "$OP_NAME")
+  if ((status != 0 && status != 4)) && [[ -d $(vm_dir "$OP_NAME") ]]; then
+    { printf '%s %s\n' "$OP_ACTION" "$(date +%s)"; cat "$OP_ERR" 2>/dev/null; } >"$(fail_file "$OP_NAME")"
+  fi
+  rm -f "$OP_ERR"
+  # Its own record only: a kill may have taken a waiting stop's place.
+  if [[ -f $file ]] && read -r _ _ pid <"$file" && [[ $pid == "$$" ]]; then
+    rm -f "$file"
+  fi
+  notify_shell
+  exit "$status"
+}
+
+# The record as JSON: busy {action, since} while its command runs (null
+# otherwise), failed {action, at, message} after one that failed.
+op_json() {
+  local name=$1 file action since pid at busy=null failed=null
+  file=$(op_file "$name")
+  if [[ -f $file ]] && read -r action since pid <"$file" && kill -0 "$pid" 2>/dev/null; then
+    busy=$(jq -cn --arg a "$action" --argjson s "${since:-0}" '{action: $a, since: $s}')
+  fi
+  file=$(fail_file "$name")
+  if [[ -f $file ]] && read -r action at <"$file"; then
+    failed=$(tail -n +2 "$file" | jq -Rsc --arg a "$action" --argjson t "${at:-0}" '{action: $a, at: $t, message: rtrimstr("\n")}')
+  fi
+  printf '%s\n%s\n' "$busy" "$failed"
+}
+
+cmd_dismiss() {
+  local name=${1:-}
+  [[ -n $name ]] || usage
+  check_name "$name"
+  [[ -f $(fail_file "$name") ]] || return 0
+  rm -f "$(fail_file "$name")"
+  notify_shell
+}
+
 # Sizes like 4G, 512M or plain MiB, as QEMU's -m takes them.
 valid_ram() { [[ $1 =~ ^[1-9][0-9]*[MG]?$ ]]; }
 valid_size() { [[ $1 =~ ^[1-9][0-9]*[KMGT]?$ ]]; }
@@ -221,10 +306,11 @@ disk_used() {
 # One JSON object per VM: its settings, state and, while it runs, the QEMU
 # process's CPU time and resident memory (the panel turns CPU time into a %).
 vm_json() {
-  local name=$1 dir state pid=0 cpu=0 rss=0 stat_line fields
+  local name=$1 dir state pid=0 cpu=0 rss=0 stat_line fields ops=()
   dir=$(vm_dir "$name")
   load_conf "$name"
   state=$(vm_state "$name")
+  mapfile -t ops < <(op_json "$name")
   if [[ $state != stopped ]]; then
     pid=$(systemctl --user show -p MainPID --value "$(unit "$name")" 2>/dev/null || echo 0)
     if ((pid > 0)) && [[ -r /proc/$pid/stat ]]; then
@@ -248,7 +334,8 @@ vm_json() {
     --argjson screens "${CONF[screens]:-1}" --argjson folders "$(shares_json)" \
     --arg path "$dir" --arg run "$(run_dir "$name")" \
     --argjson ignored "$([[ $state != stopped && -e $(run_dir "$name")/shutdown-ignored ]] && echo true || echo false)" \
-    '{name: $name, state: $state, shutdown_ignored: $ignored, pid: $pid, cpu_seconds: $cpu_seconds, mem_used: $mem_used,
+    --argjson busy "${ops[0]:-null}" --argjson failed "${ops[1]:-null}" \
+    '{name: $name, state: $state, shutdown_ignored: $ignored, busy: $busy, failed: $failed, pid: $pid, cpu_seconds: $cpu_seconds, mem_used: $mem_used,
       disk_size: $disk_size, disk_used: $disk_used, os: $os, ram: $ram, cpus: $cpus,
       disk_bus: $disk_bus, nic: $nic, net: $net, uefi: $uefi, secureboot: $secureboot, tpm: $tpm,
       iso: $iso, display: $display, gl: $gl, audio: $audio, screens: $screens,
@@ -381,6 +468,7 @@ cmd_set() {
   local name=${1:-} key=${2:-} value=${3-}
   [[ -n $name && -n $key && $# -ge 3 ]] || usage
   require_vm "$name"
+  begin_op "$name" "set:$key"
   require_stopped "$name"
   load_conf "$name"
   case $key in
@@ -630,6 +718,9 @@ cmd_share() {
       fi
       return
       ;;
+    add | set | remove) begin_op "$name" share ;;
+  esac
+  case $action in
     add)
       path=${1:-}
       [[ -n $path && $path != -* ]] || usage
@@ -724,6 +815,7 @@ cmd_start() {
     shift
   done
   require_vm "$name"
+  begin_op "$name" start
   need qemu-system-x86_64
   [[ -w /dev/kvm ]] || die "$(karchy-i18n vms.devKvmNotUsable)"
   is_running "$name" && die "$(karchy-i18n vms.alreadyRunning "$name")"
@@ -747,9 +839,17 @@ cmd_start() {
   until [[ -S $(run_dir "$name")/qmp.sock ]]; do
     state=$(vm_state "$name")
     if [[ $state == stopped ]] || ((tries++ > 100)); then
-      say vms.karchyVmDidNot "$name" >&2
-      journalctl --user -u "$(unit "$name")" --since "@$since" -o cat --no-pager 2>/dev/null |
-        grep -v -e '^Starting: ' -e '^Started karchy VM' -e '^Stopp' -e 'Consumed .* CPU time' >&2 || true
+      local line
+      # QEMU's own lines from the unit's log, without systemd's about the
+      # unit: the last is the reason the window shows.
+      line=$(karchy-i18n vms.karchyVmDidNot "$name")
+      echo "$line" >&2
+      [[ -n $OP_ERR ]] && printf '%s\n' "${line#karchy-vm: }" >>"$OP_ERR"
+      while IFS= read -r line; do
+        echo "$line" >&2
+        [[ -n $OP_ERR ]] && printf '%s\n' "$line" >>"$OP_ERR"
+      done < <(journalctl --user -u "$(unit "$name")" --since "@$since" -o cat --no-pager 2>/dev/null |
+        grep -v -e '^Starting: ' -e '^Started karchy VM' -e '^Stopp' -e 'Consumed .* CPU time' -e '\.service: ' || true)
       exit 1
     fi
     sleep 0.1
@@ -784,6 +884,7 @@ cmd_stop() {
   done
   [[ $timeout =~ ^[0-9]+$ ]] || die "$(karchy-i18n vms.timeoutTakesSeconds)"
   require_vm "$name"
+  begin_op "$name" stop
   require_running "$name"
   need socat
   # A new request starts afresh: the last one's "didn't shut down" goes.
@@ -813,6 +914,8 @@ cmd_restart() {
   local name=${1:-}
   [[ -n $name ]] || usage
   shift
+  require_vm "$name"
+  begin_op "$name" restart
   # stop exits with its own status when the VM doesn't go off.
   cmd_stop "$name" "$@"
   cmd_start "$name"
@@ -830,16 +933,17 @@ cmd_clone() {
   local src=${1:-} name=${2:-} dir tmp
   [[ -n $src && -n $name ]] || usage
   require_vm "$src"
+  begin_op "$src" clone
   check_name "$name"
   dir=$(vm_dir "$name")
   [[ ! -e $dir ]] || die "$(karchy-i18n vms.alreadyExists "$name" "$dir")"
   require_stopped "$src"
   tmp="$VM_ROOT/.$name.clone"
   rm -rf "$tmp"
-  trap 'rm -rf "$tmp"' EXIT
+  CLEANUP=$tmp
   cp -a --reflink=auto "$(vm_dir "$src")" "$tmp" || die "$(karchy-i18n vms.couldNotClone "$src")"
   mv -T "$tmp" "$dir"
-  trap - EXIT
+  CLEANUP=""
   # The file's first line names the VM it belongs to.
   load_conf "$name"
   save_conf "$name"
@@ -851,6 +955,7 @@ cmd_kill() {
   local name=${1:-}
   [[ -n $name ]] || usage
   require_vm "$name"
+  begin_op "$name" kill
   require_running "$name"
   # SIGTERM to QEMU and swtpm: QEMU stops at once, like pulling the plug, but
   # flushes its disk writes first.
@@ -889,6 +994,7 @@ cmd_delete() {
     read -rp "$(karchy-i18n vms.deleteAsk "$name" "$dir") [y/N] " answer
     [[ $answer == [yY]* ]] || { say vms.nothingDeleted; exit 1; }
   fi
+  begin_op "$name" delete
   rm -rf -- "$dir"
   say vms.deleted "$name"
   notify_shell
@@ -918,6 +1024,7 @@ cmd_snapshot() {
   esac
   [[ -n $snap ]] || usage
   check_name "$snap"
+  begin_op "$name" "snapshot-$action"
   require_stopped "$name"
   case $action in
     create)
@@ -1083,6 +1190,7 @@ case ${1:-} in
   screenshot) shift; cmd_screenshot "$@" ;;
   watch) cmd_watch ;;
   stats) cmd_stats ;;
+  __dismiss) shift; cmd_dismiss "$@" ;;
   choose-iso) shift; cmd_choose_iso "$@" ;;
   # The window, at one VM's page when a name is given.
   manage) karchy-shell shell summon karchy.vms "$(jq -cn --arg vm "${2:-}" 'if $vm == "" then {} else {vm: $vm} end')" >/dev/null ;;

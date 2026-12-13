@@ -69,7 +69,8 @@ karchy vm status <name> [--json]
 - `restart` is `stop` then `start`, and exits as `stop` does when the guest stays up.
 - `clone` copies a stopped VM's whole folder under a new name: settings, disk with its snapshots, UEFI variables, TPM state and shared folders. On btrfs the copy shares the disk's blocks until either VM writes them. The copy is the same installed system, so give a Windows or Linux guest its own computer name inside it when both run on a network.
 - `start` fails with QEMU's own message when a setting is wrong, for example a missing ISO or more memory than the host has.
-- Use `--json` output when you need state. The `state` field is `running`, `starting`, `stopping` or `stopped`.
+- Use `--json` output when you need state. The `state` field is `running`, `starting`, `stopping` or `stopped`. `busy` is `{"action", "since"}` while a `karchy vm` command changes the VM (whoever ran it: the panel, the window, a terminal), else null; `failed` is `{"action", "at", "message"}` after one that failed, until the next change. Actions are `start`, `stop`, `restart`, `kill`, `clone`, `set:<key>`, `share`, `snapshot-create`, `snapshot-restore`, `snapshot-delete` and `delete`.
+- A VM takes one change at a time: another command on it while one runs fails with "is busy with another change". `kill` is the exception, so a shutdown that is still waiting can be forced.
 - `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` opens the desktop's Open dialog (Files, D-207) and prints the path. Both need the desktop session.
 
 ## Change a VM
