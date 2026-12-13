@@ -242,6 +242,8 @@ BorderSurface {
     anchors.left: root.leftAlign ? parent.left : undefined
     anchors.leftMargin: root.leftAlign ? root._reservedContentLeftInset : 0
     anchors.horizontalCenter: root.leftAlign ? undefined : parent.horizontalCenter
+    // Centred in the room the trailing icon leaves, not across it.
+    anchors.horizontalCenterOffset: root.leftAlign ? 0 : -root._trailingRoom / 2
     spacing: Style.spacing.controlGap
 
     Text {
