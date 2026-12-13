@@ -10,9 +10,10 @@ import "Model.js" as Model
 // Containers in the bar (D-63): an icon with a count that shows only while
 // containers run, so one left running in the background is never forgotten.
 // A dot at the icon's corner, as the bell's for unseen notifications, marks
-// a container with a problem (D-361, Model.problem): unhealthy, restarting,
-// or stopped by a failure; the tooltip names them. Its panel answers "what
-// runs, and is it OK?": the containers with a problem first, then up to six
+// a container running with a problem (D-361, Model.liveProblems): unhealthy
+// or restarting; the tooltip names them. Its panel answers "what runs, and
+// is it OK?": those first, then the running ones, then any a failure
+// stopped, up to six
 // in all with their run switch and "Open <port>". Enter (or the pop-out button in the header)
 // opens the window (Window.qml) at the container under the cursor; logs,
 // Compose projects, images, removing and pruning live there. Both read the
@@ -45,9 +46,9 @@ Panel {
   // failure stopped.
   property var stopped: []
   // Those with a problem, worst first, and the color of the worst.
-  readonly property var problemList: Model.problems(running.concat(stopped))
-  readonly property string problemRole: Model.worstRole(problemList)
-  readonly property color problemColor: problemRole === "error" ? Commons.Color.status.error : Commons.Color.status.warning
+  // Live problems only (Model.liveProblems): always the warning colour.
+  readonly property var problemList: Model.liveProblems(running.concat(stopped))
+  readonly property color problemColor: Commons.Color.status.warning
   // The full list, read only while the panel is open.
   property var containers: []
   // Container id -> the action under way on it, as the window keeps them
@@ -344,7 +345,7 @@ Panel {
     }
 
     // A container has a problem: a dot at the icon's top-right corner, as
-    // the bell's (notifications/Panel.qml), in the worst problem's color.
+    // the bell's (notifications/Panel.qml), in the warning color.
     Rectangle {
       visible: root.problemList.length > 0
       width: Style.size(5)

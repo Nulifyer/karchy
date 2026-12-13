@@ -361,8 +361,8 @@ function shortImage(image) {
 }
 
 // The containers with a problem (problem()), worst first: those a failure
-// stopped, then those running with one. The bar marks its icon while
-// there are any, and its panel lists them first.
+// stopped, then those running with one. The bar's dot counts only the
+// live ones (liveProblems).
 function problems(containers, nowMs) {
   return (containers || []).filter(function(c) { return problem(c, nowMs) !== "" }).sort(function(a, b) {
     var ra = problemRole(problem(a, nowMs)) === "error" ? 0 : 1
@@ -371,13 +371,22 @@ function problems(containers, nowMs) {
   })
 }
 
-// The bar icon's tooltip: how many run, the problems first (each with what
-// is wrong), then the rest of the running ones; at most eight names.
+// The problems a container has while it runs or keeps being started
+// again (unhealthy, restarting): what the bar's dot, its tooltip and the
+// panel's header count (user, 2026-12-13: "Running problems only"). A
+// container a failure stopped stays red in the window and the panel, but
+// doesn't light the bar: a one-shot that failed long ago would keep it on.
+function liveProblems(containers, nowMs) {
+  return problems(containers, nowMs).filter(function(c) { return problemRole(problem(c, nowMs)) === "warning" })
+}
+
+// The bar icon's tooltip: how many run, the live problems first (each with
+// what is wrong), then the rest of the running ones; at most eight names.
 function tooltip(running, stopped, nowMs) {
   var n = (running || []).length
   if (n === 0) return ""
   var lines = [Words.fill(Words.tn("containers.tooltipRunning", n, "%1 container running", "%1 containers running"), [n])]
-  var bad = problems((running || []).concat(stopped || []), nowMs)
+  var bad = liveProblems((running || []).concat(stopped || []), nowMs)
   if (bad.length > 0)
     lines.push(Words.fill(Words.tn("containers.tooltipProblems", bad.length, "%1 has a problem", "%1 have problems"), [bad.length]))
   var names = bad.map(function(c) { return Words.fill(Words.t("containers.tooltipProblem", "%1: %2"), [c.name, statusWords(c, true, nowMs)]) })
@@ -388,11 +397,12 @@ function tooltip(running, stopped, nowMs) {
   return lines.concat(names).join("\n")
 }
 
-// The bar panel's rows: the containers with a problem first, stopped ones
-// too, then the rest of those that run.
+// The bar panel's rows: the live problems first, then the rest of those
+// that run, then those a failure stopped.
 function panelRows(containers, nowMs) {
-  var bad = problems(containers, nowMs)
-  return bad.concat(sorted(containers).filter(function(c) { return isRunning(c) && bad.indexOf(c) === -1 }))
+  var live = liveProblems(containers, nowMs)
+  var stopped = problems(containers, nowMs).filter(function(c) { return live.indexOf(c) === -1 })
+  return live.concat(sorted(containers).filter(function(c) { return isRunning(c) && live.indexOf(c) === -1 }), stopped)
 }
 
 // When a container that counts as restarting because it restarted moments

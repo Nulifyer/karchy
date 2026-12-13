@@ -162,18 +162,20 @@ assert.strictEqual(M.mountLine({ type: "bind", source: "/home/k/src/site", desti
 assert.strictEqual(M.mountLine({ type: "volume", name: "webdata", destination: "/data" }, "/home/k"), "webdata at /data")
 
 // The problem mark: what counts, worst first; the bar's tooltip names them
-// before the rest; the panel lists them first, stopped ones too.
+// before the rest; only live ones light the bar; the panel lists them
+// first, then the running ones, then those a failure stopped.
 const up = c({ name: "web", state: "running", status: "Up 1 hour" })
 const sick = c({ name: "api", state: "running", status: "Up 1 hour (unhealthy)", health: "unhealthy" })
 const loop = c({ name: "worker", state: "running", status: "Up 2 seconds", restarts: 14, restartPolicy: "always", started: t - 2 })
 const dead = c({ name: "migrate", state: "exited", status: "Exited (1) 1 hour ago", exitCode: 1, finished: t - 3600 })
 const done = c({ name: "batch", state: "exited", status: "Exited (0) 1 hour ago", finished: t - 3600 })
 assert.deepStrictEqual(M.problems([up, sick, loop, dead, done], now).map((x) => x.name), ["migrate", "api", "worker"])
+assert.deepStrictEqual(M.liveProblems([up, sick, loop, dead, done], now).map((x) => x.name), ["api", "worker"])
 assert.strictEqual(M.tooltip([up, sick, loop], [dead, done], now),
-  "3 containers running\n3 have problems\nmigrate: Failed\napi: Unhealthy\nworker: Restarting\nweb")
+  "3 containers running\n2 have problems\napi: Unhealthy\nworker: Restarting\nweb")
 assert.strictEqual(M.tooltip([up], [done], now), "1 container running\nweb")
 assert.strictEqual(M.tooltip([], [dead], now), "")
-assert.deepStrictEqual(M.panelRows([up, done, sick, dead], now).map((x) => x.name), ["migrate", "api", "web"])
+assert.deepStrictEqual(M.panelRows([up, done, sick, dead], now).map((x) => x.name), ["api", "web", "migrate"])
 // The restart window lapses 120 s after the last restart: read again then.
 assert.strictEqual(M.restartLapse([up, loop], now), 118500)
 assert.strictEqual(M.restartLapse([up, sick], now), -1)
