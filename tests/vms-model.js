@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -43,6 +43,22 @@ assert.strictEqual(M.statusRole(running), "success")
 assert.strictEqual(M.stateText(Object.assign({}, ignored, { state: "stopped" })), "Stopped")
 assert.deepStrictEqual(M.ignoredNames([running, ignored, stopped]), ["arch"])
 assert.deepStrictEqual(M.ignoredNames([running, stopped]), [])
+
+// A new VM's name and system from its ISO, a number added where taken.
+const isos = {
+  "/home/u/Downloads/Win11_24H2_EnglishInternational_x64.iso": { name: "win11", os: "windows" },
+  "/d/Win10_22H2_English_x64v1.iso": { name: "win10", os: "windows" },
+  "/d/windows_server_2022.iso": { name: "windows", os: "windows" },
+  "/d/archlinux-2026.11.01-x86_64.iso": { name: "archlinux", os: "linux" },
+  "/d/ubuntu-24.04.1-desktop-amd64.iso": { name: "ubuntu", os: "linux" },
+  "/d/Fedora-Workstation-Live-x86_64-41-1.4.iso": { name: "fedora", os: "linux" },
+  "/d/EndeavourOS_Mercury-2025.02.08.iso": { name: "endeavouros", os: "linux" },
+  "/d/karchy-0.1.0-x86_64.ISO": { name: "karchy", os: "linux" },
+  "/d/(1).img": { name: "1", os: "linux" },
+  "": { name: "", os: "" }
+}
+for (const path in isos) assert.deepStrictEqual(M.isoGuess(path, []), isos[path], path)
+assert.deepStrictEqual(M.isoGuess("/d/Win11_x64.iso", [{ name: "win11" }, { name: "win11-2" }]), { name: "win11-3", os: "windows" })
 
 // Grow's example: twice the disk, in GB.
 assert.strictEqual(M.growSuggestion(68719476736), "128")

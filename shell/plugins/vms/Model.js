@@ -171,6 +171,24 @@ function baseName(path) {
   return i >= 0 ? s.slice(i + 1) : s
 }
 
+// A new VM's name and system from its installer ISO's file name: Windows
+// ISOs ("Win11_24H2_English_x64.iso") give "win11" and Windows; others
+// their first word ("ubuntu-24.04.1-desktop-amd64.iso": "ubuntu"), with
+// "-2", "-3"… where a VM has that name. { name: "", os: "" } without one.
+function isoGuess(path, vms) {
+  var base = baseName(path).replace(/\.(iso|img)$/i, "")
+  if (base === "") return { name: "", os: "" }
+  var win = /^win(?:dows)?[ _.-]?(\d+)/i.exec(base)
+  var windows = !!win || /(^|[^a-z])windows([^a-z]|$)/i.test(base)
+  var name = win ? "win" + win[1]
+    : windows ? "windows"
+    : (base.toLowerCase().split(/[^a-z0-9]+/).filter(function(w) { return w !== "" })[0] || "vm")
+  name = name.slice(0, 36)
+  var unique = name
+  for (var n = 2; find(vms, unique); n++) unique = name + "-" + n
+  return { name: unique, os: windows ? "windows" : "linux" }
+}
+
 // Names karchy-vm accepts for VMs and snapshots.
 function validName(name) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(String(name || ""))

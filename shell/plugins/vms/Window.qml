@@ -704,6 +704,10 @@ Item {
       spacing: Style.spacing.xxl
 
       property string os: "linux"
+      // The person typed a name or picked a system: the ISO no longer
+      // fills that in.
+      property bool nameEdited: false
+      property bool osChosen: false
       // Typed by the person, or the usual size this computer has room for.
       property string diskTyped: ""
       property bool diskEdited: false
@@ -738,44 +742,46 @@ Item {
         root.createVm(args, name, startNow)
       }
 
-      Component.onCompleted: hostProc.running = true
+      // A chosen ISO names the VM and its system, unless the person already
+      // did ("Win11_24H2_English_x64.iso": win11, Windows).
+      function applyIso() {
+        var guess = Model.isoGuess(root.createIso, root.vms)
+        if (!form.nameEdited) nameField.text = guess.name
+        if (!form.osChosen && guess.os !== "") form.os = guess.os
+      }
+      Connections {
+        target: root
+        function onCreateIsoChanged() { form.applyIso() }
+      }
+
+      Component.onCompleted: {
+        hostProc.running = true
+        if (root.createIso !== "") applyIso()
+      }
 
       PageHeader {
         iconName: "ui.add"
         title: Commons.I18n.t("vms.newVm")
-        explanation: Commons.I18n.t("vms.newVmExplanation")
+        explanation: Commons.I18n.t("vms.newVmFolder")
       }
 
       Messages { visible: form.isoError === "" && (root.error !== "" || root.notice !== "") }
 
       Section {
+        // Each row keeps a line under its field for what it says (an
+        // error, or a fact about the choice), so the rows are evenly
+        // spaced and nothing moves when one speaks.
         GridLayout {
           Layout.fillWidth: true
           columns: root.wide ? 2 : 1
           columnSpacing: Style.spacing.xxl
-          rowSpacing: Style.spacing.md
+          rowSpacing: Style.spacing.xs
 
-          FormLabel { text: Commons.I18n.t("vms.name"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
-          FieldWithError {
-            error: form.errors.name
-            TextField {
-              id: nameField
-              Layout.fillWidth: true
-              placeholderText: Commons.I18n.t("vms.namePlaceholder")
-              onAccepted: form.create()
-            }
-          }
-
-          FormLabel { text: Commons.I18n.t("vms.system") }
-          ButtonGroup {
-            options: [{ value: "linux", label: "Linux", icon: Icons.glyph(Model.osIcon("linux")) }, { value: "windows", label: "Windows", icon: Icons.glyph(Model.osIcon("windows")) }]
-            value: form.os
-            onChanged: function(value) { form.os = value }
-          }
-
-          FormLabel { text: Commons.I18n.t("vms.installerIso"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          // First: the ISO usually names the system, and so the VM.
+          FieldLabel { text: Commons.I18n.t("vms.installerIso") }
           FieldWithError {
             error: form.isoError
+            hint: root.createIso !== "" ? Commons.I18n.t("vms.bootsIso") : Commons.I18n.t("vms.emptyDisk")
             IsoPicker {
               path: root.createIso
               onBrowse: root.chooseIso("create")
@@ -784,7 +790,32 @@ Item {
             }
           }
 
-          FormLabel { text: Commons.I18n.t("vms.disk"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FieldLabel { text: Commons.I18n.t("vms.name") }
+          FieldWithError {
+            error: form.errors.name
+            TextField {
+              id: nameField
+              Layout.preferredWidth: Style.size(280)
+              Layout.maximumWidth: Style.size(280)
+              Layout.fillWidth: true
+              placeholderText: Commons.I18n.t("vms.namePlaceholder")
+              onTextEdited: form.nameEdited = text !== ""
+              onAccepted: form.create()
+            }
+            Item { Layout.fillWidth: true }
+          }
+
+          FieldLabel { text: Commons.I18n.t("vms.system") }
+          FieldWithError {
+            ButtonGroup {
+              options: [{ value: "linux", label: "Linux", icon: Icons.glyph(Model.osIcon("linux")) }, { value: "windows", label: "Windows", icon: Icons.glyph(Model.osIcon("windows")) }]
+              value: form.os
+              onChanged: function(value) { form.os = value; form.osChosen = true }
+            }
+            Item { Layout.fillWidth: true }
+          }
+
+          FieldLabel { text: Commons.I18n.t("vms.disk") }
           FieldWithError {
             error: form.errors.disk
             RowLayout {
@@ -803,9 +834,10 @@ Item {
                 text: Commons.I18n.t("vms.hostFree").arg(Model.formatBytes(root.hostFree))
               }
             }
+            Item { Layout.fillWidth: true }
           }
 
-          FormLabel { text: Commons.I18n.t("vms.memory"); Layout.alignment: Qt.AlignTop; Layout.topMargin: Style.spacing.sm }
+          FieldLabel { text: Commons.I18n.t("vms.memory") }
           FieldWithError {
             error: form.errors.ram
             RowLayout {
@@ -822,21 +854,25 @@ Item {
                 text: Commons.I18n.t("vms.inThisComputer").arg(Model.formatBytes(root.hostMemory))
               }
             }
+            Item { Layout.fillWidth: true }
           }
 
-          FormLabel { text: Commons.I18n.t("vms.cpus") }
-          RowLayout {
-            spacing: Style.spacing.lg
-            NumberField {
-              from: 1
-              to: root.hostCpus > 0 ? root.hostCpus : 64
-              value: Math.min(form.cpus, to)
-              onModified: function(value) { form.cpus = value }
+          FieldLabel { text: Commons.I18n.t("vms.cpus") }
+          FieldWithError {
+            RowLayout {
+              spacing: Style.spacing.lg
+              NumberField {
+                from: 1
+                to: root.hostCpus > 0 ? root.hostCpus : 64
+                value: Math.min(form.cpus, to)
+                onModified: function(value) { form.cpus = value }
+              }
+              Hint {
+                visible: root.hostCpus > 0
+                text: Commons.I18n.t("vms.inThisComputer").arg(Commons.I18n.formatNumber(root.hostCpus))
+              }
             }
-            Hint {
-              visible: root.hostCpus > 0
-              text: Commons.I18n.t("vms.inThisComputer").arg(Commons.I18n.formatNumber(root.hostCpus))
-            }
+            Item { Layout.fillWidth: true }
           }
         }
 
@@ -1401,9 +1437,11 @@ Item {
   }
 
   // A field with the place for its error under it, kept while there is
-  // none, so an error never moves what follows.
+  // none, so an error never moves what follows; `hint` says a fact about
+  // the choice there meanwhile.
   component FieldWithError: ColumnLayout {
     property string error: ""
+    property string hint: ""
     Layout.fillWidth: true
     spacing: Style.spacing.xs
     default property alias field: holder.data
@@ -1411,8 +1449,8 @@ Item {
     Text {
       Layout.fillWidth: true
       Layout.preferredHeight: errorMetrics.height
-      text: parent.error
-      color: Commons.Color.status.error
+      text: parent.error !== "" ? parent.error : parent.hint
+      color: parent.error !== "" ? Commons.Color.status.error : Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
       elide: Text.ElideRight
@@ -1430,6 +1468,12 @@ Item {
     font.family: Style.font.family
     font.pixelSize: Style.font.body
     font.features: { "tnum": 1 }
+  }
+
+  // A label beside a FieldWithError: level with the field, above its line.
+  component FieldLabel: FormLabel {
+    Layout.alignment: Qt.AlignTop
+    Layout.topMargin: Style.spacing.sm
   }
 
   // Dimmed with its controls, as a SettingRow's label is.
