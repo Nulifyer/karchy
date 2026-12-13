@@ -57,14 +57,16 @@ Removing the app leaves the engine, its containers, images and volumes alone. It
 ```bash
 karchy containers list              # every container and Compose project, as JSON, with health, restarts and exit code
 karchy containers summary           # running containers, and the stopped ones apart
-karchy containers images
+karchy containers images            # biggest first: every tag, size in bytes, how many containers use it
 karchy containers volumes           # each volume: size in bytes (null when unknown), the containers using it
+karchy containers disk              # images, containers and volumes: count, size and reclaimable bytes, as `system df` counts them
 karchy containers stats             # CPU and memory of running containers, one JSON line per reading; does not return
 karchy containers logs <container> [lines]
 karchy containers start|stop|restart|unpause|remove <container>
 karchy containers compose up|down|restart <project>
 karchy containers forget <project>
-karchy containers remove-volume <volume>
+karchy containers remove-image <image>...    # by tag or ID; an image with several tags goes with its last
+karchy containers remove-volume <volume>...
 karchy containers shell <container> # bash, else sh, in a terminal; exit 5 when the container has neither
 karchy containers open [container]  # the Containers window
 ```

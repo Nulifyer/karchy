@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=List and control containers with Podman or Docker, whichever is installed (D-63, D-164)
-# karchy:args=[open [container]] | engine | engines | summary | list | images | volumes | stats | watch | start|stop|restart|unpause|remove <container> | logs <container> [lines] | follow <container> | shell <container> | compose up|down|restart <project> | forget <project> | remove-image <image> | remove-volume <volume> | prune
+# karchy:args=[open [container]] | engine | engines | summary | list | images | volumes | stats | watch | start|stop|restart|unpause|remove <container> | logs <container> [lines] | follow <container> | shell <container> | compose up|down|restart <project> | forget <project> | disk | remove-image <image>... | remove-volume <volume>... | prune
 # karchy:examples=karchy containers open | karchy containers list | karchy containers compose down myapp
 
 # The Containers panel and window (shell/plugins/containers) read and act
@@ -20,7 +20,10 @@
 #           exitCode, oom (it ran out of memory), stoppedByUser (Podman says
 #           a person stopped it; false on Docker), started and finished
 #           (Unix times, 0 for never)
-#   images  [{id, name, tags, size, created, containers}]
+#   images  [{id, name ("<none>" untagged), names: [every tag], tags, size
+#           (bytes), created, containers (how many use it)}], biggest first
+#   disk    {images, containers, volumes: {count, size, reclaimable}}, in
+#           bytes as `system df` counts them
 #   volumes [{name, driver, size (bytes, or null when the engine doesn't
 #           say), created, containers: [name]}]
 #   stats   one line per running container and reading, as the engine
@@ -260,26 +263,54 @@ summary() {
        stopped: map(select(.state != "running" and .state != "stopping"))}' <<<"$containers"
 }
 
+# Every image, biggest first: its tags (none for an untagged one), its size
+# in bytes and how many containers, stopped ones too, use it.
 images() {
   if [[ $ENGINE == podman ]]; then
     podman images --format json | jq '[.[] | {
       id: .Id[0:12],
       name: ((.Names // [])[0] // "<none>"),
+      names: (.Names // []),
       tags: ((.Names // []) | length),
-      size: (.Size // 0 | if . >= 1e9 then "\(. / 1e8 | floor / 10) GB" elif . >= 1e6 then "\(. / 1e6 | floor) MB" else "\(. / 1e3 | floor) kB" end),
+      size: (.Size // 0),
       created: (.Created // 0),
       containers: (.Containers // 0)
-    }] | sort_by(.name)'
+    }] | sort_by(-.size, .name)'
   else
-    docker images --no-trunc --format '{{json .}}' | jq -s '[.[] | {
-      id: (.ID | ltrimstr("sha256:"))[0:12],
-      name: (if .Repository == "<none>" then "<none>" else "\(.Repository):\(.Tag)" end),
-      tags: 1,
-      size: .Size,
-      created: ((.CreatedAt[0:19] | strptime("%Y-%m-%d %H:%M:%S") | mktime)? // 0),
-      containers: (.Containers | tonumber? // 0)
-    }] | sort_by(.name)'
+    # Docker lists each tag on a line of its own and doesn't count the
+    # containers (N/A): its containers' inspect names their image.
+    local ids used='[]'
+    ids=$(docker ps -aq) || return 1
+    if [[ -n $ids ]]; then
+      # shellcheck disable=SC2086
+      used=$(docker container inspect $ids | jq '[.[] | .Image | ltrimstr("sha256:") | .[0:12]]') || return 1
+    fi
+    docker images --no-trunc --format '{{json .}}' | jq -s --argjson used "$used" "$JQ_BYTES"'
+      group_by(.ID) | [.[] | (.[0].ID | ltrimstr("sha256:"))[0:12] as $id
+        | [.[] | select(.Repository != "<none>") | "\(.Repository):\(.Tag)"] as $names | {
+        id: $id,
+        name: ($names[0] // "<none>"),
+        names: $names,
+        tags: ($names | length),
+        size: (.[0].Size | bytes),
+        created: ((.[0].CreatedAt[0:19] | strptime("%Y-%m-%d %H:%M:%S") | mktime)? // 0),
+        containers: ([$used[] | select(. == $id)] | length)
+      }] | sort_by(-.size, .name)'
   fi
+}
+
+# How much of the disk the engine's images, containers and volumes take, and
+# how much of it removing the unused ones would give back, in bytes as
+# `system df` counts them: images share layers, so their total is less than
+# their sizes added up.
+disk() {
+  "$ENGINE" system df --format '{{json .}}' | jq -s "$JQ_BYTES"'
+    (if length == 1 and (.[0] | type) == "array" then .[0] else . end)
+    | map({key: (.Type | ascii_downcase | sub("^local "; "") | sub(" .*"; "")),
+        value: {count: (.TotalCount // .Total // 0 | tonumber? // 0),
+          size: (.RawSize // (.Size | bytes)),
+          reclaimable: (.RawReclaimable // (.Reclaimable | bytes))}})
+    | map(select(.key == "images" or .key == "containers" or .key == "volumes")) | from_entries'
 }
 
 # A Unix time from an engine's RFC 3339 time ("2026-12-03T01:00:17.3-05:00"
@@ -475,13 +506,14 @@ case "${1:-}" in
   list) answer list ;;
   images) answer images ;;
   volumes) answer volumes ;;
+  disk) answer disk ;;
   stats) stats ;;
   shell) (($# == 2)) || usage; shell "$2" ;;
   watch) watch_events ;;
   start | stop | restart | unpause) (($# == 2)) || usage; run "$ENGINE" "$1" "$2" ;;
   remove) (($# == 2)) || usage; run "$ENGINE" rm "$2" ;;
-  remove-image) (($# == 2)) || usage; run "$ENGINE" rmi "$2" ;;
-  remove-volume) (($# == 2)) || usage; run "$ENGINE" volume rm "$2" ;;
+  remove-image) (($# >= 2)) || usage; run "$ENGINE" rmi "${@:2}" ;;
+  remove-volume) (($# >= 2)) || usage; run "$ENGINE" volume rm "${@:2}" ;;
   prune) run "$ENGINE" system prune --force ;;
   logs) (($# >= 2)) || usage; "$ENGINE" logs --tail "${3:-300}" "$2" 2>&1 ;;
   follow) (($# == 2)) || usage; follow "$2" ;;

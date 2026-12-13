@@ -370,12 +370,55 @@ function volumeName(name) {
   return /^[0-9a-f]{64}$/.test(n) ? n.slice(0, 12) : n
 }
 
-// Under a volume's name: its size where known, then who uses it.
-function volumeLine(v) {
+// Who uses a volume: "Unused", "Used by web", "Used by web and 2 more".
+function volumeUse(v) {
   if (!v) return ""
   var users = v.containers || []
-  var use = users.length === 0 ? Words.t("containers.unused", "Unused")
+  return users.length === 0 ? Words.t("containers.unused", "Unused")
     : users.length <= 2 ? Words.t("containers.usedBy", "Used by %1").replace("%1", Words.list(users))
     : Words.fill(Words.tn("containers.usedByMore", users.length - 1, "Used by %1 and %2 more", "Used by %1 and %2 more"), [users[0], users.length - 1])
-  return [bytesText(v.size), use].filter(function(s) { return s }).join(" · ")
+}
+
+// ------------------------------------------------------- images, clean up
+
+// An image as people know it: its name, or "Untagged" for one with none.
+function imageName(image) {
+  if (!image) return ""
+  return image.name && image.name !== "<none>" ? shortImage(image.name) : Words.t("containers.untagged", "Untagged")
+}
+
+// What to name to the engine to remove an image: every tag (the image goes
+// with its last one), or its ID when it has none. An ID alone fails for an
+// image with several tags.
+function imageRefs(image) {
+  return image.names && image.names.length > 0 ? image.names.slice() : [image.id]
+}
+
+function imageUsed(image) {
+  return !!image && image.containers > 0
+}
+
+function volumeUsed(volume) {
+  return !!volume && (volume.containers || []).length > 0
+}
+
+// The images or volumes not in use, for "Unused" and Remove unused.
+function unusedImages(images) {
+  return (images || []).filter(function(i) { return !imageUsed(i) })
+}
+function unusedVolumes(volumes) {
+  return (volumes || []).filter(function(v) { return !volumeUsed(v) })
+}
+
+// Volumes biggest first; one of unknown size after those of known size.
+function volumesBySize(volumes) {
+  return (volumes || []).slice().sort(function(a, b) {
+    var sa = a.size === null || a.size === undefined ? -1 : a.size
+    var sb = b.size === null || b.size === undefined ? -1 : b.size
+    return sb !== sa ? sb - sa : String(a.name).localeCompare(String(b.name))
+  })
+}
+
+function sizeSum(items) {
+  return (items || []).reduce(function(sum, i) { return sum + (Number(i.size) || 0) }, 0)
 }

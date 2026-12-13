@@ -59,7 +59,15 @@ J
  {"Id":"0000infra0000000","Names":["infra"],"IsInfra":true,"State":"running","Status":"Up","Labels":{},"Created":1}]
 J
   ;;
-  "system df") cat <<'T'
+  "system df")
+    if [[ $3 == --format ]]; then cat <<'J'
+[{"Type":"Images","TotalCount":340,"RawSize":20875461243,"RawReclaimable":20049997774,"Size":"20.88GB","Reclaimable":"20.05GB (96%)"},
+ {"Type":"Containers","TotalCount":15,"RawSize":238159,"RawReclaimable":69238},
+ {"Type":"Local Volumes","TotalCount":23,"RawSize":50321846413,"RawReclaimable":3929329395}]
+J
+      exit
+    fi
+    cat <<'T'
 Images space usage:
 
 REPOSITORY                 TAG         IMAGE ID      CREATED     SIZE        SHARED SIZE  UNIQUE SIZE  CONTAINERS
@@ -71,6 +79,11 @@ VOLUME NAME  LINKS       SIZE
 webdata      2           1.393kB
 spare        0           0B
 T
+  ;;
+  "images --format") cat <<'J'
+[{"Id":"aaaaaaaaaaaaaaaa","Size":6185000,"Created":1764741617,"Containers":0},
+ {"Id":"bbbbbbbbbbbbbbbb","Names":["docker.io/library/nginx:alpine","localhost/web:1"],"Size":48200000,"Created":1764741617,"Containers":2}]
+J
   ;;
   "stats --format")
     printf '21717fd4f92a\tweb\t0.22%%\t6.185MB / 4.088GB\n'
@@ -98,6 +111,17 @@ check "podman list: times" "$(jq -c '[.containers[] | [.started, .finished]]' <<
 check "podman list: one inspect" "$(grep -c '^podman container inspect 21717fd4f92a ce3162d74abf 79cfb44b7d12$' "$log")" 1
 out=$(podman summary)
 check "podman summary" "$(jq -c '[(.running | map(.name)), (.stopped | map([.name, .exitCode, .oom]))]' <<<"$out")" '[["web","worker"],[["old",137,true]]]'
+
+# Images biggest first, sizes in bytes, every tag; what the disk holds as
+# `system df` counts it; several images or volumes removed at once.
+out=$(podman images)
+check "podman images" "$(jq -c '[.[] | [.id, .name, .names, .size, .containers]]' <<<"$out")" \
+  '[["bbbbbbbbbbbb","docker.io/library/nginx:alpine",["docker.io/library/nginx:alpine","localhost/web:1"],48200000,2],["aaaaaaaaaaaa","<none>",[],6185000,0]]'
+check "podman disk" "$(podman disk | jq -c '[.images.size, .images.reclaimable, .volumes.count, .containers.reclaimable]')" '[20875461243,20049997774,23,69238]'
+: >"$log"
+podman remove-image docker.io/library/nginx:alpine localhost/web:1 >/dev/null
+podman remove-volume spare other >/dev/null
+check "remove several" "$(cat "$log")" $'podman rmi docker.io/library/nginx:alpine localhost/web:1\npodman volume rm spare other'
 
 # A paused container resumes with the engine's own unpause.
 : >"$log"
@@ -160,8 +184,17 @@ done
 case "$1 $2" in
   "volume ls") echo '{"Name":"pgdata","Driver":"local","CreatedAt":"2026-12-01T10:00:00+01:00"}' ;;
   "ps -aq") echo abc ;;
-  "container inspect") echo '[{"Name":"/db","Mounts":[{"Type":"volume","Name":"pgdata"}]}]' ;;
-  "system df") echo '[{"Name":"pgdata","Links":"1","Size":"38.5MB"}]' ;;
+  "container inspect") echo '[{"Id":"abc000000000","Name":"/db","Image":"sha256:1111111111110000","Mounts":[{"Type":"volume","Name":"pgdata"}]}]' ;;
+  "system df")
+    if [[ $3 == -v ]]; then echo '[{"Name":"pgdata","Links":"1","Size":"38.5MB"}]'
+    else
+      echo '{"Type":"Images","TotalCount":"3","Active":"1","Size":"1.2GB","Reclaimable":"400MB (33%)"}'
+      echo '{"Type":"Local Volumes","TotalCount":"1","Active":"1","Size":"38.5MB","Reclaimable":"0B (0%)"}'
+    fi ;;
+  "images --no-trunc")
+    echo '{"ID":"sha256:1111111111110000","Repository":"postgres","Tag":"16","Size":"438MB","CreatedAt":"2026-11-01 10:00:00 +0000 UTC","Containers":"N/A"}'
+    echo '{"ID":"sha256:1111111111110000","Repository":"localhost/db","Tag":"latest","Size":"438MB","CreatedAt":"2026-11-01 10:00:00 +0000 UTC","Containers":"N/A"}'
+    echo '{"ID":"sha256:2222222222220000","Repository":"<none>","Tag":"<none>","Size":"1.5GB","CreatedAt":"2026-11-02 10:00:00 +0000 UTC","Containers":"N/A"}' ;;
   "stats --format") printf '\033[2J\033[Habc123456789\tdb\t2.50%%\t1.5MiB / 7.6GiB\n' ;;
 esac
 FAKE
@@ -171,6 +204,9 @@ docker() { PATH=$work/docker:$work/tools "$cmd" "$@"; }
 check "docker is the engine" "$(docker engine)" docker
 out=$(docker volumes)
 check "docker volumes" "$(jq -c '.[0] | [.name, .size, .containers, .created]' <<<"$out")" "[\"pgdata\",38500000,[\"db\"],$(date -d 2026-12-01T09:00:00Z +%s)]"
+check "docker images: tags together, containers counted" "$(docker images | jq -c '[.[] | [.id, .name, .names, .size, .containers]]')" \
+  '[["222222222222","<none>",[],1500000000,0],["111111111111","postgres:16",["postgres:16","localhost/db:latest"],438000000,1]]'
+check "docker disk" "$(docker disk | jq -c '[.images.count, .images.size, .images.reclaimable, .volumes.size]')" '[3,1200000000,400000000,38500000]'
 check "docker stats: escape dropped, binary units" "$(docker stats)" '{"id":"abc123456789","name":"db","cpu":2.5,"memory":1572864,"limit":8160437862}'
 
 exit $fails

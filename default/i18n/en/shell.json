@@ -360,6 +360,26 @@
   "containers.inUse": "In use",
   "containers.removeImageAsk": "Remove the image %1?",
   "containers.couldntRemoveImage": "Couldn't remove the image.",
+  "containers.imagesTotal": {
+    "one": "%1 image, %2",
+    "other": "%1 images, %2"
+  },
+  "containers.imagesCount": {
+    "one": "%1 image",
+    "other": "%1 images"
+  },
+  "containers.untagged": "Untagged",
+  "containers.showAll": "All",
+  "containers.removeUnusedMore": "Remove unused…",
+  "containers.removeUnusedImagesAsk": {
+    "one": "Remove %1 unused image?",
+    "other": "Remove %1 unused images?"
+  },
+  "containers.freesUpTo": "Frees up to %1.",
+  "containers.couldntRemoveImages": "Couldn't remove the unused images.",
+  "containers.noUnusedImages": "No unused images",
+  "containers.imageInUse": "In use: remove its containers first",
+  "containers.removeImage": "Remove image",
   "containers.prune": "Prune",
   "containers.pruneNote": "Removes every stopped container, unused network and dangling image. Volumes and tagged images are kept.",
   "containers.pruneMore": "Prune…",
@@ -372,6 +392,18 @@
   "containers.volumeInUse": "In use: remove its containers first",
   "containers.removeVolumeAsk": "Remove the volume %1 and the data in it?",
   "containers.couldntRemoveVolume": "Couldn't remove the volume.",
+  "containers.volumesTotal": {
+    "one": "%1 volume, %2",
+    "other": "%1 volumes, %2"
+  },
+  "containers.removeUnusedVolumesAsk": {
+    "one": "Remove %1 unused volume and the data in it?",
+    "other": "Remove %1 unused volumes and the data in them?"
+  },
+  "containers.frees": "Frees %1.",
+  "containers.couldntRemoveVolumes": "Couldn't remove the unused volumes.",
+  "containers.noUnusedVolumes": "No unused volumes",
+  "containers.removeVolume": "Remove volume",
   "containers.mem": "Mem",
   "containers.runningEngine": {
     "one": "%1 running · %2",

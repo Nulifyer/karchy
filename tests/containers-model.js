@@ -11,7 +11,8 @@ const src = fs.readFileSync(root + "/shell/plugins/containers/Model.js", "utf8")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
 const M = new Function("Words", src + "\nreturn { bytesText: bytesText, parseStats: parseStats, cpuText: cpuText,"
-  + " volumeName: volumeName, volumeLine: volumeLine, busyLabel: busyLabel, problem: problem, statusWords: statusWords,"
+  + " volumeName: volumeName, volumeUse: volumeUse, imageName: imageName, imageRefs: imageRefs, unusedImages: unusedImages,"
+  + " unusedVolumes: unusedVolumes, volumesBySize: volumesBySize, sizeSum: sizeSum, busyLabel: busyLabel, problem: problem, statusWords: statusWords,"
   + " statusRole: statusRole, stateIcon: stateIcon, switchAction: switchAction }")(Words)
 
 // States, at a fixed clock: what the engine says (STATE in the command's
@@ -82,14 +83,29 @@ assert.strictEqual(M.cpuText(0.04), "0.0%")
 assert.strictEqual(M.cpuText(12.345), "12.3%")
 assert.strictEqual(M.cpuText(101.5), "101.5%")
 
-// Volumes: an anonymous one by its first 12 digits, as an ID; under the
-// name its size and who uses it.
+// Volumes: an anonymous one by its first 12 digits, as an ID; who uses it.
 assert.strictEqual(M.volumeName("webdata"), "webdata")
 assert.strictEqual(M.volumeName("0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"), "0123456789ab")
-assert.strictEqual(M.volumeLine({ name: "spare", size: 0, containers: [] }), "0 B · Unused")
-assert.strictEqual(M.volumeLine({ name: "webdata", size: 1393, containers: ["web"] }), "1.4 kB · Used by web")
-assert.strictEqual(M.volumeLine({ name: "x", size: null, containers: ["a", "b"] }), "Used by a, b")
-assert.strictEqual(M.volumeLine({ name: "x", size: 5e9, containers: ["a", "b", "c"] }), "5.0 GB · Used by a and 2 more")
+assert.strictEqual(M.volumeUse({ name: "spare", size: 0, containers: [] }), "Unused")
+assert.strictEqual(M.volumeUse({ name: "webdata", size: 1393, containers: ["web"] }), "Used by web")
+assert.strictEqual(M.volumeUse({ name: "x", size: null, containers: ["a", "b"] }), "Used by a, b")
+assert.strictEqual(M.volumeUse({ name: "x", size: 5e9, containers: ["a", "b", "c"] }), "Used by a and 2 more")
+
+// Images and volumes: biggest first, unknown sizes last; the unused ones
+// and their total for Remove unused. An untagged image is named so, and
+// removed by its ID; a tagged one by every tag, as an ID alone fails for an
+// image with several.
+const vols = [{ name: "a", size: 10, containers: ["x"] }, { name: "b", size: null, containers: [] }, { name: "c", size: 30, containers: [] }]
+assert.deepStrictEqual(M.volumesBySize(vols).map((v) => v.name), ["c", "a", "b"])
+assert.deepStrictEqual(M.unusedVolumes(vols).map((v) => v.name), ["b", "c"])
+assert.strictEqual(M.sizeSum(M.unusedVolumes(vols)), 30)
+const imgs = [{ id: "3ea06e4cb95e", name: "<none>", names: [], size: 5, containers: 0 },
+  { id: "aaa", name: "docker.io/library/nginx:alpine", names: ["docker.io/library/nginx:alpine", "localhost/web:1"], size: 9, containers: 2 }]
+assert.strictEqual(M.imageName(imgs[0]), "Untagged")
+assert.strictEqual(M.imageName(imgs[1]), "nginx:alpine")
+assert.deepStrictEqual(M.imageRefs(imgs[0]), ["3ea06e4cb95e"])
+assert.deepStrictEqual(M.imageRefs(imgs[1]), ["docker.io/library/nginx:alpine", "localhost/web:1"])
+assert.deepStrictEqual(M.unusedImages(imgs).map((i) => i.id), ["3ea06e4cb95e"])
 
 // The busy words of the new actions.
 assert.strictEqual(M.busyLabel(["shell", "web"]), "Opening shell…")

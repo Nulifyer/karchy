@@ -71,6 +71,12 @@ Item {
   property var projects: []
   property var images: []
   property var volumes: []
+  // What the images, containers and volumes take on disk (karchy-containers
+  // disk), read with the Images and Volumes pages.
+  property var disk: null
+  // Each of those pages shows "all" or only the "unused".
+  property string imagesShow: "all"
+  property string volumesShow: "all"
   property bool volumesLoaded: false
   // Why the volumes couldn't be read; "" while they can.
   property string volumesError: ""
@@ -159,6 +165,7 @@ Item {
     listProc.request()
     imagesProc.request()
     if (!tick || root.section === "volumes") volumesProc.request()
+    if (root.section === "images" || root.section === "volumes") diskProc.request()
     if (root.current) logsProc.request()
   }
 
@@ -190,6 +197,8 @@ Item {
     root.act(c.id, [action, c.id], (action === "stop" ? Commons.I18n.t("containers.couldntStop")
       : action === "unpause" ? Commons.I18n.t("containers.couldntResume") : Commons.I18n.t("containers.couldntStart")).arg(c.name))
   }
+
+  onSectionChanged: if (root.opened && (section === "images" || section === "volumes")) diskProc.request()
 
   onCurrentChanged: {
     var id = root.current ? root.current.id : ""
@@ -300,6 +309,12 @@ Item {
     id: imagesProc
     command: ["karchy-containers", "images"]
     onResult: function(text) { root.images = Model.parse(text, []) }
+  }
+
+  Query {
+    id: diskProc
+    command: ["karchy-containers", "disk"]
+    onResult: function(text) { root.disk = Model.parse(text, null) }
   }
 
   Query {
@@ -1052,11 +1067,37 @@ Item {
   Component {
     id: imagesPage
     ColumnLayout {
+      id: imagesView
       spacing: Style.spacing.xxl
+      readonly property var unused: Model.unusedImages(root.images)
+      readonly property var shown: root.imagesShow === "unused" ? unused : root.images
+      readonly property string removingUnused: root.busy["unused-images"] || ""
 
       PageHeader {
         iconName: "containers.image"
         title: Commons.I18n.t("containers.images")
+        status: root.images.length === 0 ? ""
+          : root.disk && root.disk.images ? Commons.I18n.tn("containers.imagesTotal", root.images.length).arg(Commons.I18n.formatCount(root.images.length)).arg(Model.bytesText(root.disk.images.size))
+          : Commons.I18n.tn("containers.imagesCount", root.images.length).arg(Commons.I18n.formatCount(root.images.length))
+
+        Button {
+          visible: root.images.length > 0
+          focusable: true
+          bordered: true
+          iconText: Icons.glyph("ui.delete")
+          text: Commons.I18n.t("containers.removeUnusedMore")
+          busy: imagesView.removingUnused !== ""
+          enabled: imagesView.unused.length > 0 || busy
+          onClicked: {
+            var refs = []
+            imagesView.unused.forEach(function(i) { refs = refs.concat(Model.imageRefs(i)) })
+            var n = imagesView.unused.length
+            var ask = Commons.I18n.tn("containers.removeUnusedImagesAsk", n).arg(Commons.I18n.formatCount(n))
+            if (root.disk && root.disk.images && root.disk.images.reclaimable > 0)
+              ask += " " + Commons.I18n.t("containers.freesUpTo").arg(Model.bytesText(root.disk.images.reclaimable))
+            root.confirm(ask, Commons.I18n.t("containers.remove"), "unused-images", ["remove-image"].concat(refs), Commons.I18n.t("containers.couldntRemoveImages"))
+          }
+        }
       }
 
       Messages {}
@@ -1070,26 +1111,45 @@ Item {
         body: Commons.I18n.t("containers.imagesNote")
       }
 
-      Repeater {
-        model: root.images
-        delegate: Card {
-          id: imageCard
-          required property var modelData
-          readonly property string busyAction: root.busy[modelData.id] || ""
-          readonly property bool used: modelData.containers > 0
-          title: Model.shortImage(modelData.name) + (modelData.tags > 1 ? "  " + Commons.I18n.tn("containers.moreTags", modelData.tags - 1).arg(Commons.I18n.formatNumber(modelData.tags - 1)) : "")
-          subtitle: busyAction !== "" ? busyAction : [
-            modelData.size, Model.ago(modelData.created, root.now),
-            used ? Commons.I18n.t("containers.inUse") : Commons.I18n.t("containers.unused")
-          ].filter(function(s) { return s }).join(" · ")
-          trailing: Button {
-            focusable: true
-            variant: "destructive"
-            text: Commons.I18n.t("containers.removeMore")
-            busy: imageCard.busyAction !== ""
-            enabled: !imageCard.used || busy
-            onClicked: root.confirm(Commons.I18n.t("containers.removeImageAsk").arg(Model.shortImage(imageCard.modelData.name)), Commons.I18n.t("containers.remove"),
-              imageCard.modelData.id, ["remove-image", imageCard.modelData.id], Commons.I18n.t("containers.couldntRemoveImage"))
+      UseFilter {
+        visible: root.images.length > 0
+        value: root.imagesShow
+        accessibleName: Commons.I18n.t("containers.images")
+        onChanged: function(v) { root.imagesShow = v }
+      }
+
+      ColumnLayout {
+        visible: root.images.length > 0
+        Layout.fillWidth: true
+        spacing: 0
+
+        Text {
+          visible: imagesView.shown.length === 0
+          text: Commons.I18n.t("containers.noUnusedImages")
+          color: Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+        }
+
+        Repeater {
+          model: imagesView.shown
+          delegate: SizeRow {
+            required property var modelData
+            readonly property string busyAction: root.busy[modelData.id] || (Model.imageUsed(modelData) ? "" : imagesView.removingUnused)
+            iconName: "containers.image"
+            detailWidth: Style.size(100)
+            name: Model.imageName(modelData)
+            extra: modelData.name === "<none>" ? modelData.id
+              : modelData.tags > 1 ? Commons.I18n.tn("containers.moreTags", modelData.tags - 1).arg(Commons.I18n.formatNumber(modelData.tags - 1)) : ""
+            detail: busyAction !== "" ? busyAction
+              : Model.imageUsed(modelData) ? Commons.I18n.t("containers.inUse") : Commons.I18n.t("containers.unused")
+            age: Model.ago(modelData.created, root.now)
+            sizeText: Model.bytesText(modelData.size)
+            removeTip: Model.imageUsed(modelData) ? Commons.I18n.t("containers.imageInUse") : Commons.I18n.t("containers.removeImage")
+            removable: !Model.imageUsed(modelData)
+            removeBusy: !!root.busy[modelData.id]
+            onRemoveRequested: root.confirm(Commons.I18n.t("containers.removeImageAsk").arg(Model.imageName(modelData)), Commons.I18n.t("containers.remove"),
+              modelData.id, ["remove-image"].concat(Model.imageRefs(modelData)), Commons.I18n.t("containers.couldntRemoveImage"))
           }
         }
       }
@@ -1106,17 +1166,45 @@ Item {
             Commons.I18n.t("containers.prune"), "prune", ["prune"], Commons.I18n.t("containers.couldntPrune"))
         }
       }
+
+      Item { Layout.preferredHeight: Style.spacing.lg }
     }
   }
 
   Component {
     id: volumesPage
     ColumnLayout {
+      id: volumesView
       spacing: Style.spacing.xxl
+      readonly property var all: Model.volumesBySize(root.volumes)
+      readonly property var unused: Model.unusedVolumes(all)
+      readonly property var shown: root.volumesShow === "unused" ? unused : all
+      readonly property string removingUnused: root.busy["unused-volumes"] || ""
+      readonly property bool listed: root.volumesError === "" && root.volumes.length > 0
 
       PageHeader {
         iconName: "containers.volume"
         title: Commons.I18n.t("containers.volumes")
+        status: volumesView.listed ? Commons.I18n.tn("containers.volumesTotal", root.volumes.length)
+          .arg(Commons.I18n.formatCount(root.volumes.length)).arg(Model.bytesText(Model.sizeSum(root.volumes))) : ""
+
+        Button {
+          visible: volumesView.listed
+          focusable: true
+          bordered: true
+          iconText: Icons.glyph("ui.delete")
+          text: Commons.I18n.t("containers.removeUnusedMore")
+          busy: volumesView.removingUnused !== ""
+          enabled: volumesView.unused.length > 0 || busy
+          onClicked: {
+            var n = volumesView.unused.length
+            var bytes = Model.sizeSum(volumesView.unused)
+            var ask = Commons.I18n.tn("containers.removeUnusedVolumesAsk", n).arg(Commons.I18n.formatCount(n))
+            if (bytes > 0) ask += " " + Commons.I18n.t("containers.frees").arg(Model.bytesText(bytes))
+            root.confirm(ask, Commons.I18n.t("containers.remove"), "unused-volumes",
+              ["remove-volume"].concat(volumesView.unused.map(function(v) { return v.name })), Commons.I18n.t("containers.couldntRemoveVolumes"))
+          }
+        }
       }
 
       Messages {}
@@ -1142,28 +1230,48 @@ Item {
         onAction: volumesProc.request()
       }
 
-      Repeater {
-        model: root.volumesError === "" ? root.volumes : []
-        delegate: Card {
-          id: volumeCard
-          required property var modelData
-          readonly property string key: "volume:" + modelData.name
-          readonly property string busyAction: root.busy[key] || ""
-          readonly property bool used: (modelData.containers || []).length > 0
-          title: Model.volumeName(modelData.name)
-          subtitle: busyAction !== "" ? busyAction : Model.volumeLine(modelData)
-          trailing: Button {
-            focusable: true
-            variant: "destructive"
-            text: Commons.I18n.t("containers.removeMore")
-            tooltipText: volumeCard.used ? Commons.I18n.t("containers.volumeInUse") : ""
-            busy: volumeCard.busyAction !== ""
-            enabled: !volumeCard.used || busy
-            onClicked: root.confirm(Commons.I18n.t("containers.removeVolumeAsk").arg(Model.volumeName(volumeCard.modelData.name)), Commons.I18n.t("containers.remove"),
-              volumeCard.key, ["remove-volume", volumeCard.modelData.name], Commons.I18n.t("containers.couldntRemoveVolume"))
+      UseFilter {
+        visible: volumesView.listed
+        value: root.volumesShow
+        accessibleName: Commons.I18n.t("containers.volumes")
+        onChanged: function(v) { root.volumesShow = v }
+      }
+
+      ColumnLayout {
+        visible: volumesView.listed
+        Layout.fillWidth: true
+        spacing: 0
+
+        Text {
+          visible: volumesView.shown.length === 0
+          text: Commons.I18n.t("containers.noUnusedVolumes")
+          color: Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.bodySmall
+        }
+
+        Repeater {
+          model: volumesView.shown
+          delegate: SizeRow {
+            required property var modelData
+            readonly property string key: "volume:" + modelData.name
+            readonly property bool used: Model.volumeUsed(modelData)
+            readonly property string busyAction: root.busy[key] || (used ? "" : volumesView.removingUnused)
+            iconName: "containers.volume"
+            name: Model.volumeName(modelData.name)
+            detail: busyAction !== "" ? busyAction : Model.volumeUse(modelData)
+            age: Model.ago(modelData.created, root.now)
+            sizeText: Model.bytesText(modelData.size)
+            removeTip: used ? Commons.I18n.t("containers.volumeInUse") : Commons.I18n.t("containers.removeVolume")
+            removable: !used
+            removeBusy: !!root.busy[key]
+            onRemoveRequested: root.confirm(Commons.I18n.t("containers.removeVolumeAsk").arg(Model.volumeName(modelData.name)), Commons.I18n.t("containers.remove"),
+              key, ["remove-volume", modelData.name], Commons.I18n.t("containers.couldntRemoveVolume"))
           }
         }
       }
+
+      Item { Layout.preferredHeight: Style.spacing.lg }
     }
   }
 
@@ -1220,6 +1328,122 @@ Item {
       enabled: danger.actionEnabled
       busy: danger.actionBusy
       onClicked: danger.triggered()
+    }
+  }
+
+  // All, or only what no container uses: the Images and Volumes pages.
+  component UseFilter: ButtonGroup {
+    Layout.fillWidth: true
+    options: [
+      { value: "all", label: Commons.I18n.t("containers.showAll") },
+      { value: "unused", label: Commons.I18n.t("containers.unused") }
+    ]
+  }
+
+  // One image or volume on a line: its name, whether it is used, its age
+  // (on a wide page), its size in a column of its own, and a quiet Remove;
+  // red stays in the question Remove asks. An item in use keeps its Remove,
+  // disabled, with the reason in its tooltip.
+  component SizeRow: Item {
+    id: sizeRow
+    property string iconName: ""
+    property string name: ""
+    // Beside the name, quieter: an untagged image's ID, an image's other tags.
+    property string extra: ""
+    property string detail: ""
+    // Wide enough for "Used by web and 2 more"; an image's In use needs less.
+    property real detailWidth: Style.size(170)
+    property string age: ""
+    property string sizeText: ""
+    property string removeTip: ""
+    property bool removable: true
+    property bool removeBusy: false
+    signal removeRequested()
+
+    Layout.fillWidth: true
+    implicitHeight: Math.max(sizeName.implicitHeight, removeButton.size) + Style.spacing.xs * 2
+
+    Rectangle {
+      anchors.left: parent.left
+      anchors.right: parent.right
+      anchors.bottom: parent.bottom
+      height: Style.border.control
+      color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
+    }
+
+    RowLayout {
+      anchors.fill: parent
+      spacing: Style.spacing.lg
+
+      Text {
+        text: Icons.glyph(sizeRow.iconName)
+        color: Commons.Color.textSecondary
+        font.family: Icons.family
+        font.pixelSize: Style.font.icon
+      }
+      Text {
+        id: sizeName
+        Layout.fillWidth: sizeRow.extra === ""
+        Layout.maximumWidth: sizeRow.extra === "" ? Number.POSITIVE_INFINITY : Math.ceil(implicitWidth)
+        Layout.minimumWidth: Math.min(implicitWidth, Style.size(120))
+        textFormat: Text.PlainText
+        text: sizeRow.name
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.body
+        elide: Text.ElideMiddle
+      }
+      Text {
+        visible: sizeRow.extra !== ""
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: sizeRow.extra
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        font.features: { "tnum": 1 }
+        elide: Text.ElideRight
+      }
+      Text {
+        Layout.preferredWidth: root.wide ? sizeRow.detailWidth : Style.size(90)
+        textFormat: Text.PlainText
+        text: sizeRow.detail
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        elide: Text.ElideRight
+      }
+      Text {
+        visible: root.wide
+        Layout.preferredWidth: Style.size(120)
+        textFormat: Text.PlainText
+        text: sizeRow.age
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        elide: Text.ElideRight
+      }
+      Text {
+        Layout.preferredWidth: sizeWidth.advanceWidth
+        horizontalAlignment: Text.AlignRight
+        textFormat: Text.PlainText
+        text: sizeRow.sizeText
+        color: Commons.Color.foreground
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        font.features: { "tnum": 1 }
+        TextMetrics { id: sizeWidth; font.family: Style.font.family; font.pixelSize: Style.font.bodySmall; font.features: { "tnum": 1 }; text: "999.9 MB" }
+      }
+      PanelActionButton {
+        id: removeButton
+        focusable: true
+        iconText: Icons.glyph("ui.delete")
+        tooltipText: sizeRow.removeTip
+        hoverColor: Commons.Color.status.error
+        busy: sizeRow.removeBusy
+        enabled: sizeRow.removable || busy
+        onClicked: sizeRow.removeRequested()
+      }
     }
   }
 
