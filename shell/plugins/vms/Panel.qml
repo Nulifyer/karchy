@@ -232,14 +232,8 @@ Panel {
     }
 
     // A VM didn't shut down: a dot in the warning colour at the icon's
-    // top-right corner, the notification bell's dot (D-112). The count sits
-    // left of the icon, so the icon's centre is found from the right.
-    TextMetrics {
-      id: countMetrics
-      font.family: button.fontFamily
-      font.pixelSize: button.fontSize
-      text: button.labelText
-    }
+    // top-right corner, the notification bell's dot (D-112), beside the
+    // count when there is one.
     Rectangle {
       visible: root.ignoredNames.length > 0
       width: Style.size(5)
@@ -248,9 +242,7 @@ Panel {
       antialiasing: true
       color: Commons.Color.status.warning
       readonly property real reach: Style.bar.iconSize * 0.45 + Style.spacing.hairline
-      readonly property real contentWidth: button.canvasSize + (button.labelText !== "" ? countMetrics.advanceWidth + Style.space(4) : 0)
-      readonly property real iconCenterX: (button.width + contentWidth) / 2 - button.canvasSize / 2
-      x: Math.round(iconCenterX + reach - width / 2)
+      x: Math.round(button.iconCenterX + reach - width / 2)
       y: Math.round(button.height / 2 - reach - height / 2)
     }
   }
