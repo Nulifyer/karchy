@@ -42,6 +42,14 @@ Out: a run-image form, an OS download list, pods, networks, Kubernetes.
 - `skills/karchy-containers`, `skills/karchy-vms`, `docs/components.md`, the commands' headers and `default/i18n/en/*.json` updated in the same commits.
 - `tools/checks` passes before any push.
 
+## State (2026-12-13)
+
+On main, not pushed, f1bec9ec..HEAD: every scope item above, then a busy/progress/result pass the user added ("Also consider button state, spinners, and indicators"): each action spins at once, the item says what is under way ("Starting…", "Shutting down… 0:23"), done only once the engine or `karchy vm` list shows it, a failure stays on its item with the reason and Try again, a result for another item is reported where the person is. `karchy vm` records busy and failed actions in `$XDG_RUNTIME_DIR/karchy-vm` (no home files). Shared changes: `shell/Commons/Color.qml` status colours clear 4.5:1 on a selected sidebar row (every theme), `shell/Ui/Button.qml` trailing-icon gap, `shell/Ui/BarIconButton.qml` `iconCenterX/Y`.
+
+Checked: `tools/checks --commit a75363c1` 23/23; area tests (containers-command 41, karchy-vm 138, both model tests, i18n, agent-skills 194, busy-check, style-check); offscreen renders in `out/shell-render/containers-polish/` and `out/shell-render/vms-polish/` (both with `busy/`).
+
+Not checked: the bar panels and bar dots (layer-shell, can't render offscreen; the containers panel's Try again isn't reachable by its h/l keys), real engine timing of done-on-next-read, a successful VM restart, a real 90-second "Didn't shut down".
+
 ## Next action
 
-Coordinator: integrate the workers' commits, run `tools/checks`, check the live windows on kdesk, report to the user.
+Coordinator: get the user's choice of live check (nightly + `karchy update`, or dev mode), check the panels and dots live on kdesk, then push. Open question for the user: should the bar dot count containers that stopped by failure (as built) or only running ones with a problem (Fable's proposal)?
