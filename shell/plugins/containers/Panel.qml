@@ -50,8 +50,15 @@ Panel {
   readonly property color problemColor: problemRole === "error" ? Commons.Color.status.error : Commons.Color.status.warning
   // The full list, read only while the panel is open.
   property var containers: []
-  // Container id or project name -> the action under way.
+  // Container id -> the action under way on it, as the window keeps them
+  // (Model.js, "actions"): {verb, label, args, name, after, read}; done
+  // once `read` (the list while the panel is open, else the summary) has
+  // run past `after`.
   property var busy: ({})
+  // Container id -> its last action's failure ({verb, text, details,
+  // args}), said under the rows until dismissed or tried again.
+  property var failures: ({})
+  property string lastFailure: ""
   property int watchBackoff: 5000
   property bool watchRestartNow: false
   property int cursorIndex: -1
@@ -67,6 +74,19 @@ Panel {
   readonly property var allRows: Model.panelRows(containers)
   readonly property var rows: allRows.slice(0, maxRows)
   readonly property int moreCount: Math.max(0, allRows.length - rows.length)
+  // The cursor stays on its container as the rows re-sort (a container
+  // that stops leaves the running ones), or on the pop-out button; when its
+  // container leaves the panel, on the row that took its place.
+  property string cursorId: ""
+  onCursorIndexChanged: cursorId = cursorIndex >= 0 && cursorIndex < rows.length ? rows[cursorIndex].id
+    : cursorIndex === rows.length ? "::popout" : ""
+  onRowsChanged: {
+    if (cursorId === "") return
+    var at = cursorId === "::popout" ? rows.length : -1
+    for (var i = 0; i < rows.length && at < 0; i++) if (rows[i].id === cursorId) at = i
+    cursorIndex = at >= 0 ? at : Math.min(cursorIndex, rows.length)
+    cursorId = cursorIndex < rows.length ? rows[cursorIndex].id : "::popout"
+  }
 
   visible: shown
   implicitWidth: shown ? button.implicitWidth : 0
@@ -85,10 +105,48 @@ Panel {
     busy = next
   }
 
-  function act(key, args) {
-    setBusy(key, Model.busyLabel(args))
+  function setFailure(key, failure) {
+    var next = Object.assign({}, failures)
+    if (failure) next[key] = failure
+    else delete next[key]
+    failures = next
+    if (failure) lastFailure = key
+    else if (lastFailure === key) lastFailure = Object.keys(next).length > 0 ? Object.keys(next)[0] : ""
+  }
+
+  function act(key, args, name) {
+    setFailure(key, null)
+    setBusy(key, { verb: Model.actionVerb(args), label: Model.busyLabel(args), args: args, name: name, after: 0, read: null })
     var proc = actionComponent.createObject(root, { key: key, command: ["karchy-containers"].concat(args) })
     proc.running = true
+  }
+  function retry(key) {
+    var f = failures[key]
+    if (f) act(key, f.args, f.name)
+  }
+
+  // The command is done: busy until the next read has its result.
+  function awaitRead(key) {
+    var b = busy[key]
+    if (!b) return
+    var read = root.opened ? listProc : summaryProc
+    setBusy(key, Object.assign({}, b, { after: read.runs + 1, read: read }))
+    read.request()
+  }
+  function readEnded(read) {
+    var next = {}, done = false
+    for (var k in busy) {
+      var b = busy[k]
+      if (b.after > 0 && b.read === read && read.runs >= b.after) done = true
+      else next[k] = b
+    }
+    if (done) busy = next
+  }
+  function failed(key, reason) {
+    var b = busy[key]
+    if (!b) return
+    setBusy(key, null)
+    setFailure(key, { verb: b.verb, name: b.name, args: b.args, text: Model.failureText(b.verb, b.name), details: reason })
   }
 
   // Pages open in their own windows, which take the focus.
@@ -99,7 +157,7 @@ Panel {
   }
   function power(c) {
     if (!c || busy[c.id]) return
-    act(c.id, [Model.switchAction(c), c.id])
+    act(c.id, [Model.switchAction(c), c.id], c.name)
   }
   // The window, at the container the cursor is (or last was) on.
   function manage() {
@@ -260,11 +318,14 @@ Panel {
   Component {
     id: actionComponent
     Process {
+      id: action
       property string key: ""
-      onExited: {
-        root.setBusy(key, "")
+      stderr: StdioCollector { id: actionErr; waitForEnd: true }
+      onExited: function(code) {
+        if (code === 0) root.awaitRead(action.key)
+        else root.failed(action.key, actionErr.text.trim())
         root.refresh()
-        destroy()
+        action.destroy()
       }
     }
   }
@@ -371,7 +432,8 @@ Panel {
               required property int index
               width: parent.width
               container: modelData
-              busyText: root.busy[modelData.id] || ""
+              busy: root.busy[modelData.id] || null
+              failedText: root.failures[modelData.id] ? Model.failedWords(root.failures[modelData.id].verb) : ""
               hasCursor: root.cursorIndex === index
               // The pointer on a row hovers the row; only the keyboard cursor
               // marks which of its controls Enter would use.
@@ -398,6 +460,22 @@ Panel {
             fontSize: Style.font.caption
             onClicked: root.manage()
           }
+        }
+
+        // What the last action from here couldn't do, naming the
+        // container, with Try again.
+        InlineMessage {
+          readonly property var failure: root.failures[root.lastFailure] || null
+          width: parent.width
+          kind: "error"
+          text: failure ? failure.text : ""
+          details: failure ? failure.details : ""
+          actionText: failure ? Commons.I18n.t("containers.tryAgain") : ""
+          dismissible: true
+          foreground: root.panelText
+          fontFamily: root.bar.fontFamily
+          onAction: root.retry(root.lastFailure)
+          onDismissed: root.setFailure(root.lastFailure, null)
         }
 
         EmptyState {
@@ -439,16 +517,21 @@ Panel {
 
   // A read that can be asked for again while running; it runs once more
   // after, so the newest state always lands.
+  // `runs` counts its starts, so an action knows which read shows its
+  // result (root.awaitRead).
   component Query: Process {
     id: query
     property bool again: false
     property bool loaded: false
+    property int runs: 0
     signal result(string text)
 
     function request() {
       if (running) again = true
       else running = true
     }
+
+    onRunningChanged: if (running) runs++
 
     stdout: StdioCollector {
       waitForEnd: true
@@ -457,9 +540,12 @@ Panel {
         query.result(text)
       }
     }
-    onExited: if (again) {
-      again = false
-      running = true
+    onExited: {
+      root.readEnded(query)
+      if (again) {
+        again = false
+        running = true
+      }
     }
   }
 }

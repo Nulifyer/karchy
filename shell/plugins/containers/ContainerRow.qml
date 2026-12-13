@@ -9,6 +9,12 @@ import "Model.js" as Model
 // switch (with "Open <port>" beside it while it runs and publishes a port,
 // where `showOpen`).
 //
+// While an action runs on it (`busy`, Model.js "actions"), the status says
+// so in the warning color and one Spinner shows it: in the run switch when
+// the switch's own change runs (its knob where it was put), else in the
+// state icon's place, with the switch disabled. A failed action is said in
+// the error color (`failedText`) until it is dismissed or tried again.
+//
 // The row paints, the host decides: `hasCursor` (keyboard or pointer),
 // `current` (the container the window shows) and `actionCursor` (which
 // trailing control the panel's h/l cursor is on: 0 the first shown, 1 the
@@ -20,8 +26,13 @@ CursorSurface {
   // The name shown: the container's own, or a shorter one where a heading
   // already says its Compose project.
   property string displayName: container ? container.name : ""
-  // The action under way ("Stopping…"), or "".
-  property string busyText: ""
+  // The action under way on it or its project ({verb, label}), or null.
+  property var busy: null
+  // What its last action couldn't do ("Couldn't stop"), or "".
+  property string failedText: ""
+  readonly property string busyVerb: busy ? busy.verb : ""
+  // What the row says of it: a Compose up leaves the running ones be.
+  readonly property string busyText: Model.busyShown(busy, container)
   property bool showOpen: true
   // The status alone, for a list beside the container's page (the window's
   // sidebar), where the page shows its image and ports.
@@ -30,7 +41,7 @@ CursorSurface {
   // status where `brief` (the window's sidebar), or null.
   property var usage: null
   // A problem (Model.problem) says itself in place of the figures.
-  readonly property bool usageShown: brief && busyText === "" && usage !== null && Model.problem(container) === ""
+  readonly property bool usageShown: brief && busyText === "" && failedText === "" && usage !== null && Model.problem(container) === ""
   property int actionCursor: -1
   property color surface: Commons.Color.popups.background
   property string fontFamily: Style.font.family
@@ -45,8 +56,8 @@ CursorSurface {
   readonly property bool openShown: showOpen && isRunning && !!container && container.ports && container.ports.length > 0
   readonly property string role: Model.statusRole(container)
   readonly property string statusText: !container ? ""
-    : brief ? (busyText || Model.statusWords(container, true))
-    : Model.statusLine(container, busyText)
+    : brief ? (busyText || failedText || Model.statusWords(container, true))
+    : Model.statusLine(container, busyText, failedText)
   readonly property color statusColor: role === "success" ? Commons.Color.status.success
     : role === "warning" ? Commons.Color.status.warning
     : role === "error" ? Commons.Color.status.error
@@ -61,7 +72,7 @@ CursorSurface {
 
   Accessible.role: Accessible.ListItem
   Accessible.name: !container ? ""
-    : container.name + ", " + (usageShown ? Commons.I18n.t("containers.usageName").arg(Model.cpuText(usage.cpu)).arg(Model.bytesText(usage.memory)) : statusText)
+    : container.name + ", " + (usageShown && failedText === "" ? Commons.I18n.t("containers.usageName").arg(Model.cpuText(usage.cpu)).arg(Model.bytesText(usage.memory)) : statusText)
 
   // The pointer is over the row (a window highlights hover from this; a panel
   // moves its cursor on pointerEntered instead).
@@ -88,6 +99,7 @@ CursorSurface {
 
     Text {
       id: stateIcon
+      opacity: iconSpinner.visible ? 0 : 1
       textFormat: Text.PlainText
       text: row.container ? Icons.glyph(Model.stateIcon(row.container)) : ""
       color: row.statusColor
@@ -95,6 +107,14 @@ CursorSurface {
       font.pixelSize: Style.font.icon
       anchors.left: parent.left
       anchors.verticalCenter: parent.verticalCenter
+    }
+    // The action's one Spinner, where the switch isn't the one working.
+    Spinner {
+      id: iconSpinner
+      visible: row.busyText !== "" && !power.busy
+      size: Style.font.icon
+      color: Commons.Color.status.warning
+      anchors.centerIn: stateIcon
     }
 
     Column {
@@ -121,6 +141,7 @@ CursorSurface {
         textFormat: Text.PlainText
         text: row.statusText
         color: row.busyText !== "" ? Commons.Color.status.warning
+          : row.failedText !== "" ? Commons.Color.status.error
           : row.problemShown ? row.statusColor
           : Commons.Color.secondaryText(row.foreground, row.surface)
         font.family: row.fontFamily
@@ -172,7 +193,10 @@ CursorSurface {
         id: power
         anchors.verticalCenter: parent.verticalCenter
         checked: row.isRunning
-        busy: row.busyText !== ""
+        // Busy for its own change; any other action on the container (or
+        // its project's) keeps it still.
+        busy: row.busy !== null && Model.switchesPower(row.busyVerb)
+        enabled: row.busy === null || busy
         foreground: row.foreground
         cursorPad: Style.spacing.xs
         // The host's cursor reaches it (h/l in the panel); in the window the

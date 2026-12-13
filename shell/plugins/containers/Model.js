@@ -6,6 +6,22 @@
 // (statusLine), status color (statusRole) and what its run switch does. The
 // data comes from `karchy-containers list|summary|images` (see that command's
 // header).
+//
+// One meaning for each icon and color, wherever a container or a group of
+// them is drawn (the window's list, page header and project headings and
+// cards, the panel's header and rows, the bar's dot):
+//   media.play, success      running, nothing wrong
+//   media.pause, warning     paused
+//   media.stop, secondary    stopped by a person, or exited 0
+//   state.created, secondary created, never started
+//   ui.warning, warning      running with a problem: unhealthy, restarting
+//   ui.error, error          stopped by a failure: failed, killed, out of
+//                            memory, crashed
+//   Spinner, warning words   an action under way ("Stopping…")
+//   error words              an action that failed ("Couldn't stop")
+// A group (a project, the window's and the panel's count, the bar's dot)
+// takes its worst member's problem color (worstRole), else success while
+// all of it runs (groupRole); the bar's dot shows only for a problem.
 
 // The engine in use, as people write it: karchy-containers says "podman".
 function engineName(engine) {
@@ -111,6 +127,15 @@ function worstRole(containers, nowMs) {
     if (role === "error" || (role === "warning" && worst === "")) worst = role
   })
   return worst
+}
+
+// A group's color: its worst problem's, else "success" while every one of
+// them runs, else "" (secondary text).
+function groupRole(containers, nowMs) {
+  var worst = worstRole(containers, nowMs)
+  if (worst) return worst
+  var list = containers || []
+  return list.length > 0 && runningCount(list) === list.length ? "success" : ""
 }
 
 // A published port opens on this machine unless it is bound to one address.
@@ -263,11 +288,11 @@ function statusWords(c, brief, nowMs) {
 
 // One line under a container's name: what it's doing, what it publishes,
 // then its image, which is the first to be cut short. `busy` (an action
-// under way) replaces it.
-function statusLine(c, busy) {
+// under way) replaces it; `failed` (an action that failed) comes first.
+function statusLine(c, busy, failed) {
   if (!c) return ""
   if (busy) return busy
-  return [statusWords(c), portsText(c.ports), shortImage(c.image)]
+  return [failed, statusWords(c), portsText(c.ports), shortImage(c.image)]
     .filter(function(s) { return s }).join(" · ")
 }
 
@@ -390,11 +415,35 @@ function runningCount(containers) {
   return (containers || []).filter(isRunning).length
 }
 
-// What a row says while its action runs, from the karchy-containers args.
-// The control that asked compares against it (busyLabel(["restart"])), so
-// only that one is busy.
+// ------------------------------------------------------------- actions
+//
+// An action is one karchy-containers command run for one item: a
+// container (keyed by its id), a project ("project:<name>"), an image
+// ("image:<id>"), a volume ("volume:<name>"), or a page's own ("prune",
+// "unused-images", "unused-volumes"). While it runs the item is busy:
+//   - the control that was pressed shows the Spinner (the run switch's knob
+//     goes where the person put it), and the other actions on the item are
+//     disabled; other items stay usable
+//   - the item says what is going on (busyLabel) in the warning color, with
+//     the Spinner in place of its state icon where no control of its own
+//     spins (a row whose run switch isn't the one working)
+// It is done when a read that started after the command ended has the
+// result (confirmedBy): the switch's track, the row and the counts change
+// together. It failed when the command did: the controls are as they were,
+// the item says what failed (failedWords, in the error color) and the page
+// it is on says why, with Try again (failureText, the engine's own words
+// behind Details). A failure on an item the person has moved away from is
+// said on the page they are on, with Show.
+
+// The action's name, from its karchy-containers args: "stop", "up",
+// "remove-image".
+function actionVerb(args) {
+  return args[0] === "compose" ? args[1] : args[0]
+}
+
+// What an item says while its action runs.
 function busyLabel(args) {
-  var verb = args[0] === "compose" ? args[1] : args[0]
+  var verb = typeof args === "string" ? args : actionVerb(args)
   var labels = {
     start: Words.t("containers.starting", "Starting…"), stop: Words.t("containers.stopping", "Stopping…"),
     restart: Words.t("containers.restarting", "Restarting…"), unpause: Words.t("containers.resuming", "Resuming…"), remove: Words.t("containers.removing", "Removing…"),
@@ -403,6 +452,118 @@ function busyLabel(args) {
     down: Words.t("containers.takingDown", "Taking down…"), prune: Words.t("containers.cleaningUp", "Cleaning up…"), forget: Words.t("containers.forgetting", "Forgetting…")
   }
   return labels[verb] || verb + "…"
+}
+
+// What a container says while `busy` (its action, or its project's) runs:
+// "" where it isn't changing, as a running one while its project comes up.
+function busyShown(busy, c) {
+  if (!busy || !c) return ""
+  if (busy.verb === "up" && isRunning(c)) return ""
+  return busy.label
+}
+
+// The run switch's own change: its knob goes where it was put and spins.
+function switchesPower(verb) {
+  return verb === "start" || verb === "stop" || verb === "unpause"
+}
+
+// The read that shows an action's result: "images", "volumes" or "list".
+function confirmedBy(verb) {
+  if (verb === "remove-image" || verb === "prune") return "images"
+  if (verb === "remove-volume") return "volumes"
+  return "list"
+}
+
+// What an item says once its action failed, in the error color.
+function failedWords(verb) {
+  var words = {
+    start: Words.t("containers.couldntStartShort", "Couldn't start"), up: Words.t("containers.couldntStartShort", "Couldn't start"),
+    stop: Words.t("containers.couldntStopShort", "Couldn't stop"), unpause: Words.t("containers.couldntResumeShort", "Couldn't resume"),
+    restart: Words.t("containers.couldntRestartShort", "Couldn't restart"), down: Words.t("containers.couldntDownShort", "Couldn't take down"),
+    shell: Words.t("containers.couldntShellShort", "Couldn't open a shell"), forget: Words.t("containers.couldntForgetShort", "Couldn't forget"),
+    prune: Words.t("containers.couldntCleanUpShort", "Couldn't clean up")
+  }
+  return words[verb] || Words.t("containers.couldntRemoveShort", "Couldn't remove")
+}
+
+// The sentence a failure is said in, naming the item.
+function failureText(verb, name) {
+  var sentences = {
+    start: Words.t("containers.couldntStart", "Couldn't start %1."), up: Words.t("containers.couldntStart", "Couldn't start %1."),
+    stop: Words.t("containers.couldntStop", "Couldn't stop %1."), unpause: Words.t("containers.couldntResume", "Couldn't resume %1."),
+    restart: Words.t("containers.couldntRestart", "Couldn't restart %1."), down: Words.t("containers.couldntDown", "Couldn't take down %1."),
+    shell: Words.t("containers.couldntShell", "Couldn't open a shell in %1."), forget: Words.t("containers.couldntForget", "Couldn't forget %1."),
+    prune: Words.t("containers.couldntCleanUp", "Couldn't clean up.")
+  }
+  return Words.fill(sentences[verb] || Words.t("containers.couldntRemove", "Couldn't remove %1."), [name])
+}
+
+// Several images or volumes removed one by one (karchy-containers
+// remove-image|remove-volume, one line each as it goes): `groups` holds
+// each item's names to the engine (an image's tags), `results` the lines so
+// far. done: items with every name answered; failed: [{index, error}] of
+// those that stayed; removed: indexes of those that went.
+function batchProgress(groups, results) {
+  var said = {}
+  ;(results || []).forEach(function(r) { if (r && r.item !== undefined) said[r.item] = r })
+  var done = 0, failed = [], removed = []
+  ;(groups || []).forEach(function(names, i) {
+    var answered = names.filter(function(n) { return said[n] !== undefined })
+    if (answered.length < names.length) return
+    done++
+    var errors = answered.filter(function(n) { return !said[n].removed }).map(function(n) { return said[n].error })
+    if (errors.length > 0) failed.push({ index: i, error: errors.join(" ") })
+    else removed.push(i)
+  })
+  return { done: done, total: (groups || []).length, failed: failed, removed: removed }
+}
+
+// Where one item (its engine names) is in `batch` (a busy entry with
+// groups): "current" (being removed now), "waiting", "removed", "failed",
+// or "" when the batch doesn't hold it.
+function batchItemState(batch, names) {
+  if (!batch || !batch.groups || !names || names.length === 0) return ""
+  var at = -1
+  batch.groups.forEach(function(g, i) { if (g[0] === names[0]) at = i })
+  if (at < 0) return ""
+  var p = batch.progress || batchProgress(batch.groups, [])
+  if (p.removed.indexOf(at) >= 0) return "removed"
+  for (var i = 0; i < p.failed.length; i++) if (p.failed[i].index === at) return "failed"
+  // One at a time, in order: the first not answered is the one going now.
+  var answered = {}
+  p.removed.forEach(function(r) { answered[r] = true })
+  p.failed.forEach(function(f) { answered[f.index] = true })
+  for (var j = 0; j < at; j++) if (!answered[j]) return "waiting"
+  return "current"
+}
+
+// The page's words while a batch runs: "Removing 3 of 7…".
+function batchLabel(progress) {
+  if (!progress || progress.total < 2) return Words.t("containers.removing", "Removing…")
+  return Words.fill(Words.t("containers.removingOf", "Removing %1 of %2…"), [Words.count(Math.min(progress.done + 1, progress.total)), Words.count(progress.total)])
+}
+
+// A batch that removed some and kept others: "Couldn't remove 2 of 7
+// unused images."; `kind` is "images" or "volumes".
+function batchFailureText(kind, failed, total) {
+  var text = kind === "images"
+    ? Words.tn("containers.couldntRemoveImages", total, "Couldn't remove %1 of %2 unused image.", "Couldn't remove %1 of %2 unused images.")
+    : Words.tn("containers.couldntRemoveVolumes", total, "Couldn't remove %1 of %2 unused volume.", "Couldn't remove %1 of %2 unused volumes.")
+  return Words.fill(text, [Words.count(failed), Words.count(total)])
+}
+
+// The container to show once the shown one is gone: the next one in the
+// list as it was that is still there, else the one before, else the first.
+function neighbour(before, after, id) {
+  var there = {}
+  ;(after || []).forEach(function(c) { there[c.id] = true })
+  var i = -1
+  ;(before || []).forEach(function(c, j) { if (c.id === id) i = j })
+  if (i >= 0) {
+    for (var k = i + 1; k < before.length; k++) if (there[before[k].id]) return before[k].id
+    for (k = i - 1; k >= 0; k--) if (there[before[k].id]) return before[k].id
+  }
+  return after && after.length > 0 ? after[0].id : ""
 }
 
 // ------------------------------------------------------ CPU, memory, volumes

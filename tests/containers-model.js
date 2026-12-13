@@ -186,4 +186,56 @@ assert.strictEqual(M.statusLine(c({ state: "running", status: "Up 1 hour", image
 assert.strictEqual(M.busyLabel(["shell", "web"]), "Opening shell…")
 assert.strictEqual(M.busyLabel(["remove-volume", "spare"]), "Removing…")
 
+// Actions: which control spins, which read ends them, what a failure says.
+assert.strictEqual(M.actionVerb(["compose", "down", "shop"]), "down")
+assert.strictEqual(M.busyLabel("remove"), "Removing…")
+assert.deepStrictEqual(["start", "stop", "unpause", "restart", "remove"].map(M.switchesPower), [true, true, true, false, false])
+assert.deepStrictEqual(["remove-image", "prune", "remove-volume", "stop", "up"].map(M.confirmedBy), ["images", "images", "volumes", "list", "list"])
+assert.strictEqual(M.failedWords("stop"), "Couldn't stop")
+assert.strictEqual(M.failedWords("remove-volume"), "Couldn't remove")
+assert.strictEqual(M.failureText("down", "shop"), "Couldn't take down shop.")
+assert.strictEqual(M.failureText("remove-image", "nginx:alpine"), "Couldn't remove nginx:alpine.")
+assert.strictEqual(M.failureText("prune", ""), "Couldn't clean up.")
+// A project coming up leaves its running containers be; the others start.
+const upBusy = { verb: "up", label: "Starting…" }
+assert.strictEqual(M.busyShown(upBusy, up), "")
+assert.strictEqual(M.busyShown(upBusy, dead), "Starting…")
+assert.strictEqual(M.busyShown({ verb: "down", label: "Taking down…" }, up), "Taking down…")
+assert.strictEqual(M.busyShown(null, up), "")
+// A failed action comes first in the panel's line.
+assert.strictEqual(M.statusLine(c({ state: "running", status: "Up 1 hour", image: "nginx" }), "", "Couldn't stop"), "Couldn't stop · Running for 1 hour · nginx")
+
+// Remove unused, one by one: an image with two tags is done with both.
+const groups = [["a:1", "a:2"], ["b"], ["c"]]
+let p = M.batchProgress(groups, [{ item: "a:1", removed: true, error: "" }])
+assert.deepStrictEqual([p.done, p.total, p.removed, p.failed], [0, 3, [], []])
+const batch = { groups, progress: p }
+assert.deepStrictEqual(groups.map((g) => M.batchItemState(batch, g)), ["current", "waiting", "waiting"])
+assert.strictEqual(M.batchLabel(p), "Removing 1 of 3…")
+p = M.batchProgress(groups, [{ item: "a:1", removed: true }, { item: "a:2", removed: true }, { item: "b", removed: false, error: "in use" }])
+assert.deepStrictEqual([p.done, p.removed, p.failed], [2, [0], [{ index: 1, error: "in use" }]])
+batch.progress = p
+assert.deepStrictEqual(groups.map((g) => M.batchItemState(batch, g)), ["removed", "failed", "current"])
+assert.strictEqual(M.batchItemState(batch, ["d"]), "")
+assert.strictEqual(M.batchLabel(p), "Removing 3 of 3…")
+assert.strictEqual(M.batchLabel(M.batchProgress([["x"]], [])), "Removing…")
+assert.strictEqual(M.batchFailureText("images", 1, 3), "Couldn't remove 1 of 3 unused images.")
+assert.strictEqual(M.batchFailureText("volumes", 2, 5), "Couldn't remove 2 of 5 unused volumes.")
+
+// The shown container is removed: the next one still there, else the one
+// before, else the first.
+const ids = (...xs) => xs.map((id) => ({ id }))
+assert.strictEqual(M.neighbour(ids("a", "b", "c"), ids("a", "c"), "b"), "c")
+assert.strictEqual(M.neighbour(ids("a", "b", "c"), ids("a", "b"), "c"), "b")
+assert.strictEqual(M.neighbour(ids("a", "b", "c"), ids("c"), "a"), "c")
+assert.strictEqual(M.neighbour(ids("a"), [], "a"), "")
+assert.strictEqual(M.neighbour(ids("a"), ids("z"), "q"), "z")
+
+// One color for a group: its worst problem, else success while all run.
+assert.strictEqual(M.groupRole([up, sick]), "warning")
+assert.strictEqual(M.groupRole([up, dead, sick], now), "error")
+assert.strictEqual(M.groupRole([up]), "success")
+assert.strictEqual(M.groupRole([up, done]), "")
+assert.strictEqual(M.groupRole([]), "")
+
 console.log("containers-model: ok")

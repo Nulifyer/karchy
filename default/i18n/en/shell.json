@@ -247,6 +247,9 @@
   "containers.restarting": "Restarting…",
   "containers.resuming": "Resuming…",
   "containers.removing": "Removing…",
+  "containers.removingOf": "Removing %1 of %2…",
+  "containers.waiting": "Waiting",
+  "containers.removed": "Removed",
   "containers.openingShell": "Opening shell…",
   "containers.takingDown": "Taking down…",
   "containers.cleaningUp": "Cleaning up…",
@@ -305,7 +308,6 @@
   "containers.theEngineNoAnswer": "The engine did not answer.",
   "containers.volumesUnread": "The volumes couldn't be read.",
   "containers.noFigures": "The engine stopped sending figures.",
-  "containers.didntWork": "That didn't work.",
   "containers.title": "Containers",
   "containers.noMatch": "No container matches “%1”.",
   "containers.composeProjects": "Compose projects",
@@ -324,6 +326,16 @@
   "containers.couldntShell": "Couldn't open a shell in %1.",
   "containers.restart": "Restart",
   "containers.couldntRestart": "Couldn't restart %1.",
+  "containers.couldntStartShort": "Couldn't start",
+  "containers.couldntStopShort": "Couldn't stop",
+  "containers.couldntResumeShort": "Couldn't resume",
+  "containers.couldntRestartShort": "Couldn't restart",
+  "containers.couldntDownShort": "Couldn't take down",
+  "containers.couldntShellShort": "Couldn't open a shell",
+  "containers.couldntForgetShort": "Couldn't forget",
+  "containers.couldntCleanUpShort": "Couldn't clean up",
+  "containers.couldntRemoveShort": "Couldn't remove",
+  "containers.show": "Show",
   "containers.stop": "Stop",
   "containers.overview": "Overview",
   "containers.image": "Image",
@@ -357,6 +369,7 @@
   "containers.followTip": "Keep the newest line in view",
   "containers.copy": "Copy",
   "containers.copied": "Copied",
+  "containers.couldntCopy": "Couldn't copy the logs.",
   "containers.copyTip": "Copy the logs",
   "containers.find": "Find",
   "containers.findPrevious": "Previous match",
@@ -372,7 +385,7 @@
   "containers.removeMore": "Remove…",
   "containers.removeAsk": "Remove the container %1?",
   "containers.remove": "Remove",
-  "containers.couldntRemove": "Couldn't remove it.",
+  "containers.couldntRemove": "Couldn't remove %1.",
   "containers.projectsExplanation": "Projects started with docker compose. One taken down stays listed, so it can be brought up again from here.",
   "containers.noProjects": "No Compose projects yet",
   "containers.runCompose": "Run docker compose up in a project's folder and it shows here.",
@@ -393,15 +406,13 @@
     "one": "%1 unhealthy",
     "other": "%1 unhealthy"
   },
-  "containers.couldntUp": "Couldn't bring it up.",
-  "containers.couldntRestartIt": "Couldn't restart it.",
   "containers.takeDownMore": "Take down…",
   "containers.takeDownAsk": "Take %1 down? Its containers are stopped and removed; volumes are kept.",
   "containers.takeDown": "Take down",
-  "containers.couldntDown": "Couldn't take it down.",
+  "containers.couldntDown": "Couldn't take down %1.",
   "containers.forget": "Forget",
   "containers.forgetTip": "Remove it from this list; its folder is left alone",
-  "containers.couldntForget": "Couldn't forget it.",
+  "containers.couldntForget": "Couldn't forget %1.",
   "containers.noImages": "No images yet",
   "containers.imagesNote": "Images are downloaded when a container first needs them.",
   "containers.moreTags": {
@@ -410,7 +421,6 @@
   },
   "containers.inUse": "In use",
   "containers.removeImageAsk": "Remove the image %1?",
-  "containers.couldntRemoveImage": "Couldn't remove the image.",
   "containers.imagesTotal": {
     "one": "%1 image, %2",
     "other": "%1 images, %2"
@@ -427,7 +437,10 @@
     "other": "Remove %1 unused images?"
   },
   "containers.freesUpTo": "Frees up to %1.",
-  "containers.couldntRemoveImages": "Couldn't remove the unused images.",
+  "containers.couldntRemoveImages": {
+    "one": "Couldn't remove %1 of %2 unused image.",
+    "other": "Couldn't remove %1 of %2 unused images."
+  },
   "containers.noUnusedImages": "No unused images",
   "containers.imageInUse": "In use: remove its containers first",
   "containers.removeImage": "Remove image",
@@ -456,7 +469,6 @@
   "containers.volumesFailed": "Couldn't read the volumes",
   "containers.volumeInUse": "In use: remove its containers first",
   "containers.removeVolumeAsk": "Remove the volume %1 and the data in it?",
-  "containers.couldntRemoveVolume": "Couldn't remove the volume.",
   "containers.volumesTotal": {
     "one": "%1 volume, %2",
     "other": "%1 volumes, %2"
@@ -466,7 +478,10 @@
     "other": "Remove %1 unused volumes and the data in them?"
   },
   "containers.frees": "Frees %1.",
-  "containers.couldntRemoveVolumes": "Couldn't remove the unused volumes.",
+  "containers.couldntRemoveVolumes": {
+    "one": "Couldn't remove %1 of %2 unused volume.",
+    "other": "Couldn't remove %1 of %2 unused volumes."
+  },
   "containers.noUnusedVolumes": "No unused volumes",
   "containers.removeVolume": "Remove volume",
   "containers.mem": "Mem",
