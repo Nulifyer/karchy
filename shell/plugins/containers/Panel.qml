@@ -93,7 +93,7 @@ Panel {
 
   // Pages open in their own windows, which take the focus.
   function openPort(c) {
-    if (!c || !c.ports || c.ports.length === 0) return
+    if (!c || !Model.isRunning(c) || !c.ports || c.ports.length === 0) return
     Quickshell.execDetached(["xdg-open", Model.portUrl(c.ports[0])])
     root.close()
   }
@@ -110,7 +110,8 @@ Panel {
 
   function actionsFor(c) {
     if (!c) return []
-    return (c.ports && c.ports.length > 0 ? ["open"] : []).concat(["power"])
+    // As the row shows them: "Open <port>" only while it runs.
+    return (Model.isRunning(c) && c.ports && c.ports.length > 0 ? ["open"] : []).concat(["power"])
   }
 
   // The pop-out button in the header is the last stop.
@@ -386,14 +387,16 @@ Panel {
             }
           }
 
-          Text {
+          // The rest are in the window: a link to it.
+          Button {
             visible: root.moreCount > 0
-            width: parent.width
-            textFormat: Text.PlainText
+            leftAlign: true
             text: Commons.I18n.tn("containers.moreInWindow", root.moreCount).arg(Commons.I18n.formatNumber(root.moreCount))
-            color: Commons.Color.secondaryText(root.panelText, root.panelSurface)
-            font.family: root.bar.fontFamily
-            font.pixelSize: Style.font.caption
+            iconText: Icons.glyph("ui.open-external")
+            foreground: Commons.Color.secondaryText(root.panelText, root.panelSurface)
+            fontFamily: root.bar.fontFamily
+            fontSize: Style.font.caption
+            onClicked: root.manage()
           }
         }
 

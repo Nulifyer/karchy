@@ -176,6 +176,10 @@ assert.deepStrictEqual(M.panelRows([up, done, sick, dead], now).map((x) => x.nam
 assert.strictEqual(M.restartLapse([up, loop], now), 118500)
 assert.strictEqual(M.restartLapse([up, sick], now), -1)
 
+// The panel's line: status, then ports, then the image, cut first.
+assert.strictEqual(M.statusLine(c({ state: "running", status: "Up 1 hour", image: "docker.io/library/nginx:alpine", ports: [{ host: 8094, container: 80, proto: "tcp" }] })),
+  "Running for 1 hour · 8094:80 · nginx:alpine")
+
 // The busy words of the new actions.
 assert.strictEqual(M.busyLabel(["shell", "web"]), "Opening shell…")
 assert.strictEqual(M.busyLabel(["remove-volume", "spare"]), "Removing…")

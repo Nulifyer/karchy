@@ -261,12 +261,13 @@ function statusWords(c, brief, nowMs) {
   return c.state ? c.state.charAt(0).toUpperCase() + c.state.slice(1) : ""
 }
 
-// One line under a container's name: what it's doing, then where it runs and
-// what it publishes. `busy` (an action under way) replaces it.
+// One line under a container's name: what it's doing, what it publishes,
+// then its image, which is the first to be cut short. `busy` (an action
+// under way) replaces it.
 function statusLine(c, busy) {
   if (!c) return ""
   if (busy) return busy
-  return [statusWords(c), shortImage(c.image), portsText(c.ports)]
+  return [statusWords(c), portsText(c.ports), shortImage(c.image)]
     .filter(function(s) { return s }).join(" · ")
 }
 
