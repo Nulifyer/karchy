@@ -61,7 +61,7 @@ karchy containers images            # biggest first: every tag, size in bytes, h
 karchy containers volumes           # each volume: size in bytes (null when unknown), the containers using it
 karchy containers disk              # images, containers and volumes: count, size and reclaimable bytes, as `system df` counts them
 karchy containers stats             # CPU and memory of running containers, one JSON line per reading; does not return
-karchy containers logs <container> [lines]
+karchy containers logs <container> [lines] [--follow]   # --follow: then each new line, until it stops
 karchy containers start|stop|restart|unpause|remove <container>
 karchy containers compose up|down|restart <project>
 karchy containers forget <project>
@@ -75,7 +75,7 @@ karchy containers open [container]  # the Containers window
 - Compose projects are found from the labels Compose puts on containers. Their folder and files are remembered in `~/.local/state/karchy/containers/projects.json`, so `compose up <project>` works after `down`. `forget` drops a project from that file and does nothing to containers.
 - `compose up` fails with "compose file … is gone" when the remembered file no longer exists. Start the project from its folder instead.
 - A failed action also sends a desktop notification with the last lines of the error.
-- `follow`, `shell` and `open` need the desktop session. `watch` and `stats` stream and do not return; stop them when done. In `stats`, `cpu` is a percentage of one core (above 100 when a container uses more), `memory` and `limit` are bytes.
+- `follow`, `shell` and `open` need the desktop session. `watch`, `stats` and `logs --follow` stream and do not return; stop them when done. In `stats`, `cpu` is a percentage of one core (above 100 when a container uses more), `memory` and `limit` are bytes.
 - `remove-volume` fails while any container, stopped ones too, uses the volume. `volumes` lists who uses each.
 - What the window says of a container comes from `list`: `health` (`unhealthy` while its health check fails), `restarts` with `restartPolicy` (a container its policy started again within the last two minutes reads Restarting), `exitCode`, `oom` (Out of memory) and `stoppedByUser` (Podman only). A container a person stopped reads Stopped whatever its exit code; exit 137 that nobody asked for reads Killed.
 

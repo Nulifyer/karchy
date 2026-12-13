@@ -92,8 +92,10 @@ Item {
   readonly property bool actionRunning: Object.keys(busy).length > 0
   property string errorText: ""
   property string errorDetails: ""
+  // The logs of the container on the page (logsProc), and which container
+  // and run of it they are from.
   property string logsText: ""
-  property string logsId: ""
+  property string logsKey: ""
   property bool logsFollow: true
   property double now: Date.now()
   // Folders under it are written with ~.
@@ -116,9 +118,14 @@ Item {
   readonly property var listGroups: Model.group(Model.filtered(containers, filter))
   readonly property var listRows: Model.flatten(listGroups)
   readonly property var current: section === "container" ? Model.find(containers, selectedId) : null
-  // The logs are read again every few seconds only while the container
-  // runs: a stopped one writes nothing more (D-249).
+  // Follow keeps the view at the newest line while the container runs: a
+  // stopped one writes nothing more (D-249).
   readonly property bool following: logsFollow && Model.isRunning(current)
+  // The engine streams a running container's logs and gives a stopped
+  // one's once; a container started again (a new run) starts them over.
+  readonly property string wantedLogsKey: !root.opened || !current ? ""
+    : current.id + (Model.isRunning(current) ? ":run:" + current.started : ":stopped:" + current.state + ":" + current.finished)
+  onWantedLogsKeyChanged: root.restartLogs()
 
   // The window is too narrow for the sidebar beside the page; the page for
   // a button beside the words about it.
@@ -171,7 +178,6 @@ Item {
     imagesProc.request()
     if (!tick || root.section === "volumes") volumesProc.request()
     if (root.section === "images" || root.section === "volumes") diskProc.request()
-    if (root.current) logsProc.request()
   }
 
   function select(c) {
@@ -205,14 +211,13 @@ Item {
 
   onSectionChanged: if (root.opened && (section === "images" || section === "volumes")) diskProc.request()
 
-  onCurrentChanged: {
-    var id = root.current ? root.current.id : ""
-    if (id === root.logsId) return
-    root.logsId = id
-    root.logsText = ""
-    if (id !== "") {
-      logsProc.command = ["karchy-containers", "logs", id, "300"]
-      logsProc.request()
+  function restartLogs() {
+    if (root.logsKey === root.wantedLogsKey && (logsProc.running || root.wantedLogsKey === "")) return
+    if (logsProc.running) {
+      logsProc.again = true
+      logsProc.running = false
+    } else {
+      logsProc.begin()
     }
   }
 
@@ -275,7 +280,6 @@ Item {
       else root.refresh(true)
     }
   }
-  Timer { interval: 3000; repeat: true; running: root.opened && root.following; onTriggered: logsProc.request() }
 
   Query {
     id: listProc
@@ -376,12 +380,71 @@ Item {
     }
   }
 
-  Query {
+  // The last 300 lines, then each new one while the container runs, as the
+  // engine streams them (`karchy-containers logs <c> 300 --follow`); no
+  // reading again on a timer. Lines are applied in batches, and the oldest
+  // go past maxLines.
+  Process {
     id: logsProc
-    onResult: function(text) {
-      root.logsText = text
+    property bool again: false
+    property bool done: false
+    property var lines: []
+    property var pending: []
+    readonly property int maxLines: 5000
+
+    function begin() {
+      root.logsKey = root.wantedLogsKey
+      lines = []
+      pending = []
+      done = false
+      root.logsText = ""
+      if (root.logsKey === "") return
+      var c = root.current
+      command = ["karchy-containers", "logs", c.id, "300"].concat(Model.isRunning(c) ? ["--follow"] : [])
+      running = true
+    }
+
+    stdout: SplitParser {
+      onRead: function(line) {
+        logsProc.pending.push(line)
+        if (!logsSettle.running) logsSettle.start()
+      }
+    }
+    onExited: {
+      logsSettle.stop()
+      logsSettle.triggered()
+      done = true
+      if (again) {
+        again = false
+        begin()
+      }
+    }
+  }
+  Timer {
+    id: logsSettle
+    interval: 100
+    onTriggered: {
+      if (logsProc.pending.length === 0) return
+      var next = logsProc.lines.concat(logsProc.pending)
+      logsProc.pending = []
+      if (next.length > logsProc.maxLines) next = next.slice(next.length - logsProc.maxLines)
+      logsProc.lines = next
+      root.logsText = next.join("\n")
       root.logsUpdated()
     }
+  }
+
+  // Copy puts the logs on the clipboard through wl-copy's input, which
+  // takes any length.
+  Process {
+    id: copyProc
+    command: ["wl-copy"]
+    stdinEnabled: true
+    onStarted: {
+      write(root.logsText)
+      stdinEnabled = false
+    }
+    onExited: stdinEnabled = true
   }
 
   Component {
@@ -992,6 +1055,38 @@ Item {
         id: logsCard
         title: Commons.I18n.t("containers.logs")
         info: Commons.I18n.t("containers.logsInfo")
+        // Find: each match in turn, selected and scrolled to.
+        property var matches: []
+        property int matchIndex: -1
+        function findAll() {
+          var q = findField.text.toLowerCase()
+          var found = []
+          if (q !== "") {
+            var hay = root.logsText.toLowerCase()
+            for (var at = hay.indexOf(q); at !== -1 && found.length < 10000; at = hay.indexOf(q, at + q.length)) found.push(at)
+          }
+          matches = found
+          if (found.length === 0) { matchIndex = -1; logsBody.deselect(); return }
+          if (matchIndex < 0 || matchIndex >= found.length) matchIndex = found.length - 1
+          showMatch()
+        }
+        function step(dir) {
+          if (matches.length === 0) return
+          matchIndex = (matchIndex + dir + matches.length) % matches.length
+          showMatch()
+        }
+        function showMatch() {
+          var at = matches[matchIndex]
+          logsBody.select(at, at + findField.text.length)
+          var r = logsBody.positionToRectangle(at)
+          if (r.y < logsView.contentY || r.y + r.height > logsView.contentY + logsView.height)
+            logsView.contentY = Math.max(0, Math.min(r.y - logsView.height / 2, logsView.contentHeight - logsView.height))
+        }
+        Connections {
+          target: root
+          function onLogsUpdated() { if (findField.text !== "") logsCard.findAll() }
+        }
+
         trailing: [
           // Only while it runs: a stopped container has nothing more to follow.
           Button {
@@ -1000,8 +1095,26 @@ Item {
             bordered: true
             iconText: Icons.glyph("ui.arrow.down")
             text: Commons.I18n.t("containers.follow")
+            tooltipText: Commons.I18n.t("containers.followTip")
             selected: root.logsFollow
             onClicked: root.logsFollow = !root.logsFollow
+          },
+          Button {
+            id: copyButton
+            property bool copied: false
+            focusable: true
+            bordered: true
+            iconText: Icons.glyph(copied ? "ui.check" : "copy")
+            text: copied ? Commons.I18n.t("containers.copied") : Commons.I18n.t("containers.copy")
+            tooltipText: Commons.I18n.t("containers.copyTip")
+            enabled: root.logsText !== ""
+            onClicked: {
+              if (copyProc.running) return
+              copyProc.running = true
+              copied = true
+              copiedTimer.restart()
+            }
+            Timer { id: copiedTimer; interval: 2000; onTriggered: copyButton.copied = false }
           },
           Button {
             focusable: true
@@ -1012,9 +1125,53 @@ Item {
           }
         ]
 
+        RowLayout {
+          Layout.fillWidth: true
+          spacing: Style.spacing.sm
+          TextField {
+            id: findField
+            Layout.preferredWidth: Style.size(220)
+            placeholderText: Commons.I18n.t("containers.find")
+            onTextChanged: { logsCard.matchIndex = -1; logsCard.findAll() }
+            Keys.onReturnPressed: function(event) { logsCard.step((event.modifiers & Qt.ShiftModifier) ? -1 : 1) }
+            Keys.onEnterPressed: function(event) { logsCard.step((event.modifiers & Qt.ShiftModifier) ? -1 : 1) }
+            Keys.onEscapePressed: function(event) {
+              if (text !== "") text = ""
+              else event.accepted = false
+            }
+          }
+          PanelActionButton {
+            focusable: true
+            iconText: Icons.glyph("ui.chevron.up")
+            tooltipText: Commons.I18n.t("containers.findPrevious")
+            enabled: logsCard.matches.length > 0
+            onClicked: logsCard.step(-1)
+          }
+          PanelActionButton {
+            focusable: true
+            iconText: Icons.glyph("ui.chevron.down")
+            tooltipText: Commons.I18n.t("containers.findNext")
+            enabled: logsCard.matches.length > 0
+            onClicked: logsCard.step(1)
+          }
+          Text {
+            visible: findField.text !== ""
+            textFormat: Text.PlainText
+            text: logsCard.matches.length === 0 ? Commons.I18n.t("containers.noMatchShort")
+              : Commons.I18n.t("containers.matchOf").arg(Commons.I18n.formatCount(logsCard.matchIndex + 1)).arg(Commons.I18n.formatCount(logsCard.matches.length))
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
+            font.features: { "tnum": 1 }
+          }
+          Item { Layout.fillWidth: true }
+        }
+
+        // As tall as the page's view allows, so a long log can be read at
+        // the window's full height once scrolled to.
         BorderSurface {
           Layout.fillWidth: true
-          Layout.preferredHeight: Style.size(260)
+          Layout.preferredHeight: Math.max(Style.size(260), content.height - Style.size(150))
           radius: Style.radius.control
           color: Util.alpha(Commons.Color.foreground, Style.opacity.faint)
           borderSpec: Border.flat(Style.normalBorderColor, Style.border.control)
@@ -1030,11 +1187,12 @@ Item {
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ListScrollBar {}
 
-            // Following, the view stays at the end as lines arrive.
+            // Following, the view stays at the end as lines arrive; a
+            // person reading further up keeps their place.
             Connections {
               target: root
               function onLogsUpdated() {
-                if (root.following || logsView.atYEnd)
+                if ((root.following || logsView.atYEnd) && findField.text === "")
                   Qt.callLater(function() { logsView.contentY = Math.max(0, logsView.contentHeight - logsView.height) })
               }
             }
@@ -1044,12 +1202,13 @@ Item {
               width: logsView.width
               readOnly: true
               selectByMouse: true
-              wrapMode: TextEdit.WrapAnywhere
+              persistentSelection: true
+              wrapMode: TextEdit.Wrap
               textFormat: TextEdit.PlainText
-              text: root.logsText !== "" ? root.logsText : (logsProc.running ? Commons.I18n.t("containers.readingLogs") : Commons.I18n.t("containers.noOutput"))
+              text: root.logsText !== "" ? root.logsText : (logsProc.running && !logsProc.done ? Commons.I18n.t("containers.readingLogs") : Commons.I18n.t("containers.noOutput"))
               color: root.logsText !== "" ? Commons.Color.foreground : Commons.Color.textSecondary
               selectionColor: Style.selectionFill
-              font.family: Style.font.family
+              font.family: Style.font.mono
               font.pixelSize: Style.font.bodySmall
             }
           }

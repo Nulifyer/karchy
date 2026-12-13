@@ -123,6 +123,15 @@ podman remove-image docker.io/library/nginx:alpine localhost/web:1 >/dev/null
 podman remove-volume spare other >/dev/null
 check "remove several" "$(cat "$log")" $'podman rmi docker.io/library/nginx:alpine localhost/web:1\npodman volume rm spare other'
 
+# Logs: the last lines, or those and then each new one (the engine's own
+# follow, which the window reads as a stream).
+: >"$log"
+podman logs web 50 >/dev/null
+podman logs web 300 --follow >/dev/null
+check "logs, then follow" "$(cat "$log")" $'podman logs --tail 50 web\npodman logs --follow --tail 300 web'
+podman logs web 300 --tail >/dev/null 2>&1
+check "logs: an unknown option" "$?" 1
+
 # A paused container resumes with the engine's own unpause.
 : >"$log"
 podman unpause web >/dev/null
