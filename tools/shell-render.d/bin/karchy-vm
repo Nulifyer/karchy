@@ -16,7 +16,7 @@ case "$1 $2" in
     ;;
   "watch ") echo ready; exec sleep infinity ;;
   "stats ") echo '{"arch":{"cpu":23,"memory":2400000000,"disk":9800000000}}'; exec sleep infinity ;;
-  "snapshot list") echo '[{"name":"clean-install","date":1763900000,"size":0},{"name":"before-update","date":1763990000,"size":0},{"name":"2026-12-01_09.40","date":1764578400,"size":0}]' ;;
+  "snapshot list") echo '[{"name":"clean-install","date":1794697500,"size":0},{"name":"before-update","date":1796136000,"size":0},{"name":"2026-12-12_21.15","date":1797128100,"size":0}]' ;;
   "choose-iso"*) echo "${RENDER_VM_ISO:-$HOME/Downloads/Win11_24H2_EnglishInternational_x64.iso}" ;;
   *) exit 0 ;;
 esac

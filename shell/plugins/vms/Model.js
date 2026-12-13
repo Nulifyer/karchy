@@ -189,6 +189,12 @@ function diskSize(text) {
   return m[1] + unit
 }
 
+// A larger size for a disk of `bytes`, in GB, for the Grow field's example:
+// twice its size.
+function growSuggestion(bytes) {
+  return String(Math.max(1, Math.round((Number(bytes) || 0) / 1073741824)) * 2)
+}
+
 // What a size such as "64G" or "1T" takes, in bytes.
 function sizeBytes(size) {
   var m = /^(\d+)([KMGT]?)$/.exec(String(size || ""))

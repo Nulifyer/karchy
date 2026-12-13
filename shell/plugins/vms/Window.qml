@@ -20,7 +20,8 @@ import "Model.js" as Model
 // Layout (docs/architecture.md, "Panels and windows"): a sidebar of VMs drawn
 // with the bar panel's VmRow (same names, icons, status lines and run
 // switch), then the selected VM's page: a PageHeader with its one primary
-// action, Cards for what it is doing, its settings and its snapshots, and the
+// action, Sections for its use while it runs, its settings (Hardware, what
+// most people set, and Advanced), shared folders and snapshots, and the
 // actions that can't be undone apart at the bottom, each confirmed with
 // Cancel focused.
 //
@@ -140,10 +141,12 @@ Item {
     snapProc.running = true
   }
 
+  // Another VM's page starts at its top.
   onSelectedChanged: {
     root.snapshots = []
     root.error = ""
     root.notice = ""
+    content.contentY = 0
     refreshSnapshots()
   }
 
@@ -777,6 +780,7 @@ Item {
               path: root.createIso
               onBrowse: root.chooseIso("create")
               onClear: { root.createIso = ""; if (form.isoError !== "") root.error = "" }
+              Item { Layout.fillWidth: true }
             }
           }
 
@@ -901,15 +905,6 @@ Item {
         Button {
           visible: !detail.running
           focusable: true
-          text: Commons.I18n.t("vms.bootOnce")
-          iconText: Icons.glyph("disc")
-          bordered: true
-          enabled: root.busy === ""
-          onClicked: root.chooseIso("boot")
-        }
-        Button {
-          visible: !detail.running
-          focusable: true
           variant: "primary"
           text: Commons.I18n.t("vms.start")
           iconText: Icons.glyph("media.play")
@@ -917,6 +912,13 @@ Item {
           enabled: root.busy === "" || busy
           onClicked: root.startAndOpen(detail.vm.name)
         }
+      }
+
+      // Once, for every setting, folder and snapshot below.
+      Body {
+        visible: detail.running
+        Layout.topMargin: -Style.spacing.lg
+        text: Commons.I18n.t("vms.shutDownToChangeSettings")
       }
 
       Messages {}
@@ -935,9 +937,9 @@ Item {
       // Live figures from the QEMU process (`karchy-vm stats`), the list's
       // until the first reading.
       Section {
-        visible: detail.vm.state === "running"
-        title: Commons.I18n.t("vms.now")
         id: usageSection
+        visible: detail.vm.state === "running"
+        title: Commons.I18n.t("vms.usage")
         readonly property var usage: root.usage[detail.vm.name] || ({})
         KeyValueGrid {
           Layout.fillWidth: true
@@ -947,12 +949,11 @@ Item {
             { label: "CPU", value: usageSection.usage.cpu !== undefined
               ? Commons.I18n.tn("vms.cpuOf", detail.vm.cpus).arg(usageSection.usage.cpu).arg(Commons.I18n.formatNumber(detail.vm.cpus)) : "…" },
             { label: Commons.I18n.t("vms.memoryInUse"), value: Commons.I18n.t("vms.memOf").arg(Model.formatBytes(usageSection.usage.memory || detail.vm.mem_used)).arg(Model.ramLabel(detail.vm.ram)) },
-            { label: Commons.I18n.t("vms.disk"), value: Commons.I18n.t("vms.diskUsedOf").arg(Model.formatBytes(usageSection.usage.disk || detail.vm.disk_used)).arg(Model.formatBytes(detail.vm.disk_size)) },
-            { label: Commons.I18n.t("vms.process"), value: Commons.I18n.t("vms.qemuPid").arg(detail.vm.pid) }
+            { label: Commons.I18n.t("vms.disk"), value: Commons.I18n.t("vms.diskUsedOf").arg(Model.formatBytes(usageSection.usage.disk || detail.vm.disk_used)).arg(Model.formatBytes(detail.vm.disk_size)) }
           ]
         }
         // The same machine in Task manager, beside the computer's other
-        // apps (D-351).
+        // apps (D-351), where its process is.
         Button {
           focusable: true
           bordered: true
@@ -964,9 +965,10 @@ Item {
         }
       }
 
+      // What most people set: its size, its screens and sound, its network
+      // and the installer.
       Section {
-        title: Commons.I18n.t("vms.settingsTitle")
-        subtitle: detail.running ? Commons.I18n.t("vms.shutDownToChange") : ""
+        title: Commons.I18n.t("vms.hardware")
 
         GridLayout {
           Layout.fillWidth: true
@@ -974,13 +976,6 @@ Item {
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
           enabled: detail.editable
-
-          FormLabel { text: Commons.I18n.t("vms.system") }
-          ButtonGroup {
-            options: [{ value: "linux", label: "Linux" }, { value: "windows", label: "Windows" }]
-            value: detail.vm.os
-            onChanged: function(value) { root.setKey("os", value) }
-          }
 
           FormLabel { text: Commons.I18n.t("vms.cpus") }
           NumberField {
@@ -1001,26 +996,34 @@ Item {
           }
 
           FormLabel { text: Commons.I18n.t("vms.diskSize") }
-          // The field and Grow at the end, as Installer ISO's buttons are.
+          // The size, then the new size in GB and Grow beside it.
           RowLayout {
             Layout.fillWidth: true
             spacing: Style.spacing.lg
-            Value { Layout.fillWidth: true; text: Model.formatBytes(detail.vm.disk_size) }
+            readonly property string newSize: Model.diskSize(growField.text)
+            Value { text: Model.formatBytes(detail.vm.disk_size) }
             TextField {
               id: growField
-              Layout.preferredWidth: Style.size(110)
-              placeholderText: Commons.I18n.t("vms.growExample").arg("128G")
+              Layout.leftMargin: Style.spacing.lg
+              Layout.preferredWidth: Style.size(96)
+              placeholderText: Commons.I18n.t("vms.growExample").arg(Model.growSuggestion(detail.vm.disk_size))
+              Accessible.name: Commons.I18n.t("vms.newDiskSize")
               onAccepted: if (growButton.enabled) growButton.clicked()
             }
+            Hint { text: "GB" }
             Button {
               id: growButton
               focusable: true
               text: Commons.I18n.t("vms.grow")
               bordered: true
-              enabled: Model.validSize(growField.text.trim())
+              enabled: Model.sizeBytes(parent.newSize) > detail.vm.disk_size
               busy: root.busy === "Saving disk_size"
-              onClicked: root.setKey("disk_size", growField.text.trim(), true)
+              onClicked: {
+                root.setKey("disk_size", parent.newSize, true)
+                growField.text = ""
+              }
             }
+            Item { Layout.fillWidth: true }
           }
 
           FormLabel { text: Commons.I18n.t("vms.installerIso") }
@@ -1028,13 +1031,15 @@ Item {
             path: detail.vm.iso
             onBrowse: root.chooseIso("set")
             onClear: root.setKey("iso", "")
-          }
-
-          FormLabel { text: Commons.I18n.t("vms.graphics") }
-          ButtonGroup {
-            options: [{ value: "virtio", label: "Virtio" }, { value: "qxl", label: "QXL" }, { value: "std", label: Commons.I18n.t("vms.standardVga") }]
-            value: detail.vm.display
-            onChanged: function(value) { root.setKey("display", value) }
+            // Start from another ISO, this once: a rescue disc, an update.
+            Button {
+              visible: !detail.running
+              focusable: true
+              text: Commons.I18n.t("vms.bootOnce")
+              bordered: true
+              onClicked: root.chooseIso("boot")
+            }
+            Item { Layout.fillWidth: true }
           }
 
           FormLabel { text: Commons.I18n.t("vms.screens"); visible: detail.vm.display === "virtio" }
@@ -1043,6 +1048,51 @@ Item {
             options: [{ value: "1", label: "1" }, { value: "2", label: "2" }]
             value: String(detail.vm.screens || 1)
             onChanged: function(value) { root.setKey("screens", value) }
+          }
+
+          FormLabel { text: Commons.I18n.t("vms.sound") }
+          ButtonGroup {
+            options: [{ value: "spice", label: Commons.I18n.t("vms.inViewer") }, { value: "pipewire", label: Commons.I18n.t("vms.soundAlways") }, { value: "none", label: Commons.I18n.t("common.off") }]
+            value: detail.vm.audio
+            onChanged: function(value) { root.setKey("audio", value) }
+          }
+        }
+
+        SettingRow {
+          // This page's label column (FormLabel).
+          labelWidth: Style.size(140)
+          enabled: detail.editable
+          label: Commons.I18n.t("vms.network")
+          info: Commons.I18n.t("vms.networkInfo")
+          checked: detail.vm.net === "user"
+          onToggled: root.setKey("net", checked ? "none" : "user")
+        }
+      }
+
+      // What the guest system is and the devices it sees: set once, when
+      // the VM is made, and rarely after.
+      Section {
+        title: Commons.I18n.t("vms.advanced")
+
+        GridLayout {
+          Layout.fillWidth: true
+          columns: root.wide ? 2 : 1
+          columnSpacing: Style.spacing.xxl
+          rowSpacing: Style.spacing.md
+          enabled: detail.editable
+
+          FormLabel { text: Commons.I18n.t("vms.system") }
+          ButtonGroup {
+            options: [{ value: "linux", label: "Linux" }, { value: "windows", label: "Windows" }]
+            value: detail.vm.os
+            onChanged: function(value) { root.setKey("os", value) }
+          }
+
+          FormLabel { text: Commons.I18n.t("vms.graphics") }
+          ButtonGroup {
+            options: [{ value: "virtio", label: "Virtio" }, { value: "qxl", label: "QXL" }, { value: "std", label: Commons.I18n.t("vms.standardVga") }]
+            value: detail.vm.display
+            onChanged: function(value) { root.setKey("display", value) }
           }
 
           FormLabel { text: Commons.I18n.t("vms.diskBus") }
@@ -1058,13 +1108,6 @@ Item {
             value: detail.vm.nic
             onChanged: function(value) { root.setKey("nic", value) }
           }
-
-          FormLabel { text: Commons.I18n.t("vms.sound") }
-          ButtonGroup {
-            options: [{ value: "spice", label: Commons.I18n.t("vms.inViewer") }, { value: "pipewire", label: Commons.I18n.t("vms.soundAlways") }, { value: "none", label: Commons.I18n.t("common.off") }]
-            value: detail.vm.audio
-            onChanged: function(value) { root.setKey("audio", value) }
-          }
         }
 
         ColumnLayout {
@@ -1072,14 +1115,6 @@ Item {
           spacing: Style.spacing.md
           enabled: detail.editable
 
-          SettingRow {
-            // This page's label column (FormLabel).
-            labelWidth: Style.size(140)
-            label: Commons.I18n.t("vms.network")
-            info: Commons.I18n.t("vms.networkInfo")
-            checked: detail.vm.net === "user"
-            onToggled: root.setKey("net", checked ? "none" : "user")
-          }
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
@@ -1112,8 +1147,7 @@ Item {
       Section {
         visible: detail.vm.os === "linux"
         title: Commons.I18n.t("vms.sharedFolders")
-        subtitle: detail.running ? Commons.I18n.t("vms.shutDownToChangeShort")
-          : detail.folders.length === 0 ? Commons.I18n.t("vms.none") : ""
+        subtitle: detail.folders.length === 0 ? Commons.I18n.t("vms.none") : ""
         info: Commons.I18n.t("vms.sharedInfo")
         trailing: Button {
           focusable: true
@@ -1208,8 +1242,7 @@ Item {
 
       Section {
         title: Commons.I18n.t("vms.snapshots")
-        subtitle: detail.running ? Commons.I18n.t("vms.shutDownSnapshot")
-          : root.snapshots.length === 0 ? Commons.I18n.t("vms.noSnapshots") : ""
+        subtitle: root.snapshots.length === 0 ? Commons.I18n.t("vms.noSnapshots") : ""
         info: Commons.I18n.t("vms.snapshotInfo")
         // The list's add action, on its heading line.
         trailing: RowLayout {
@@ -1399,10 +1432,11 @@ Item {
     font.features: { "tnum": 1 }
   }
 
+  // Dimmed with its controls, as a SettingRow's label is.
   component FormLabel: Text {
     Layout.preferredWidth: Style.size(140)
     Layout.alignment: Qt.AlignVCenter
-    color: Commons.Color.foreground
+    color: enabled ? Commons.Color.foreground : Commons.Color.disabledText(Commons.Color.foreground)
     font.family: Style.font.family
     font.pixelSize: Style.font.body
     elide: Text.ElideRight
@@ -1454,6 +1488,8 @@ Item {
     }
   }
 
+  // The ISO's file name with Choose… and Clear right after it; a page adds
+  // what else goes on the line, and a filler to keep them at the left.
   component IsoPicker: RowLayout {
     id: picker
     property string path: ""
@@ -1464,7 +1500,8 @@ Item {
     Layout.fillWidth: true
     spacing: Style.spacing.lg
     Value {
-      Layout.fillWidth: true
+      Layout.maximumWidth: root.wide ? Style.size(300) : Style.size(200)
+      Layout.rightMargin: Style.spacing.lg
       text: picker.path !== "" ? Model.baseName(picker.path) : Commons.I18n.t("vms.none")
       color: picker.path !== "" ? Commons.Color.foreground : Commons.Color.textSecondary
     }
