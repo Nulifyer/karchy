@@ -11,7 +11,7 @@ import "Model.js" as Model
 
 // The Containers window (D-63): every container including stopped ones,
 // Compose projects, images, volumes, logs, a shell in a running container,
-// CPU and memory of each running one, remove and prune. A normal application
+// CPU and memory of each running one, remove and clean up. A normal application
 // window like Settings: a tile on a tiling workspace, floating at its own
 // size on a floating one (D-175).
 // Open it with `karchy containers open [name]` or "Manage containers…" in the
@@ -1080,6 +1080,18 @@ Item {
           : root.disk && root.disk.images ? Commons.I18n.tn("containers.imagesTotal", root.images.length).arg(Commons.I18n.formatCount(root.images.length)).arg(Model.bytesText(root.disk.images.size))
           : Commons.I18n.tn("containers.imagesCount", root.images.length).arg(Commons.I18n.formatCount(root.images.length))
 
+        // The engine's own clean-up (system prune): stopped containers,
+        // untagged images no container uses, unused networks. The question
+        // names what goes and how much space it frees.
+        Button {
+          focusable: true
+          bordered: true
+          iconText: Icons.glyph("containers.prune")
+          text: Commons.I18n.t("containers.cleanUpMore")
+          busy: !!root.busy["prune"]
+          onClicked: root.confirm(Model.cleanupAsk(Model.cleanup(root.containers, root.images, root.disk)),
+            Commons.I18n.t("containers.cleanUp"), "prune", ["prune"], Commons.I18n.t("containers.couldntCleanUp"))
+        }
         Button {
           visible: root.images.length > 0
           focusable: true
@@ -1151,19 +1163,6 @@ Item {
             onRemoveRequested: root.confirm(Commons.I18n.t("containers.removeImageAsk").arg(Model.imageName(modelData)), Commons.I18n.t("containers.remove"),
               modelData.id, ["remove-image"].concat(Model.imageRefs(modelData)), Commons.I18n.t("containers.couldntRemoveImage"))
           }
-        }
-      }
-
-      Section {
-        title: Commons.I18n.t("containers.cantUndo")
-        DangerRow {
-          title: Commons.I18n.t("containers.prune")
-          description: Commons.I18n.t("containers.pruneNote")
-          actionText: Commons.I18n.t("containers.pruneMore")
-          actionBusy: !!root.busy["prune"]
-          onTriggered: root.confirm(
-            Commons.I18n.t("containers.pruneAsk"),
-            Commons.I18n.t("containers.prune"), "prune", ["prune"], Commons.I18n.t("containers.couldntPrune"))
         }
       }
 

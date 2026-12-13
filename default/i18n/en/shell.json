@@ -244,7 +244,7 @@
   "containers.removing": "Removing…",
   "containers.openingShell": "Opening shell…",
   "containers.takingDown": "Taking down…",
-  "containers.pruning": "Pruning…",
+  "containers.cleaningUp": "Cleaning up…",
   "containers.forgetting": "Forgetting…",
   "containers.unused": "Unused",
   "containers.usedBy": "Used by %1",
@@ -380,11 +380,25 @@
   "containers.noUnusedImages": "No unused images",
   "containers.imageInUse": "In use: remove its containers first",
   "containers.removeImage": "Remove image",
-  "containers.prune": "Prune",
-  "containers.pruneNote": "Removes every stopped container, unused network and dangling image. Volumes and tagged images are kept.",
-  "containers.pruneMore": "Prune…",
-  "containers.pruneAsk": "Remove all stopped containers, unused networks and dangling images? Volumes and tagged images are kept.",
-  "containers.couldntPrune": "Couldn't prune.",
+  "containers.cleanUpMore": "Clean up…",
+  "containers.cleanUp": "Clean up",
+  "containers.couldntCleanUp": "Couldn't clean up.",
+  "containers.cleanupContainers": {
+    "one": "%1 stopped container",
+    "other": "%1 stopped containers"
+  },
+  "containers.cleanupImages": {
+    "one": "%1 untagged image",
+    "other": "%1 untagged images"
+  },
+  "containers.cleanupAskBoth": "Remove %1, %2 and unused networks?",
+  "containers.cleanupAskOne": "Remove %1 and unused networks?",
+  "containers.cleanupAskNone": "Remove unused networks?",
+  "containers.namesMore": {
+    "one": "%1 more",
+    "other": "%1 more"
+  },
+  "containers.cleanupKept": "Volumes and tagged images are kept.",
   "containers.noVolumes": "No volumes yet",
   "containers.readingVolumes": "Reading volumes",
   "containers.volumesNote": "Volumes made with -v name:/path show here.",

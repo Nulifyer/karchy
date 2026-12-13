@@ -10,10 +10,9 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/containers/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { bytesText: bytesText, parseStats: parseStats, cpuText: cpuText,"
-  + " volumeName: volumeName, volumeUse: volumeUse, imageName: imageName, imageRefs: imageRefs, unusedImages: unusedImages,"
-  + " unusedVolumes: unusedVolumes, volumesBySize: volumesBySize, sizeSum: sizeSum, busyLabel: busyLabel, problem: problem, statusWords: statusWords,"
-  + " statusRole: statusRole, stateIcon: stateIcon, switchAction: switchAction }")(Words)
+// Every function it declares, by name.
+const names = [...src.matchAll(/^function (\w+)/gm)].map((m) => m[1])
+const M = new Function("Words", src + "\nreturn { " + names.map((n) => n + ": " + n).join(", ") + " }")(Words)
 
 // States, at a fixed clock: what the engine says (STATE in the command's
 // header) decides the words, the color and the icon.
@@ -106,6 +105,22 @@ assert.strictEqual(M.imageName(imgs[1]), "nginx:alpine")
 assert.deepStrictEqual(M.imageRefs(imgs[0]), ["3ea06e4cb95e"])
 assert.deepStrictEqual(M.imageRefs(imgs[1]), ["docker.io/library/nginx:alpine", "localhost/web:1"])
 assert.deepStrictEqual(M.unusedImages(imgs).map((i) => i.id), ["3ea06e4cb95e"])
+
+// Clean up: the stopped containers (not paused ones) by name, the untagged
+// images no container uses, and at most the space those images take.
+const plan = M.cleanup([c({ name: "web", state: "running" }), c({ name: "old", state: "exited" }), c({ name: "new", state: "created" }), c({ name: "nap", state: "paused" })],
+  imgs.concat([{ id: "bbb", name: "<none>", names: [], size: 7, containers: 1 }]))
+assert.deepStrictEqual(plan, { containers: ["old", "new"], images: 1, bytes: 5 })
+// Shared layers: never more than the engine's own count, plus the stopped
+// containers' share.
+assert.strictEqual(M.cleanup([c({ name: "old", state: "exited" })], [{ id: "x", name: "<none>", size: 40, containers: 0 }],
+  { images: { reclaimable: 21 }, containers: { reclaimable: 2 } }).bytes, 23)
+assert.strictEqual(M.cleanupAsk({ containers: ["old", "new"], images: 69, bytes: 12e9 }),
+  "Remove 2 stopped containers, 69 untagged images and unused networks? Frees up to 12 GB.\n\nold, new\n\nVolumes and tagged images are kept.")
+assert.strictEqual(M.cleanupAsk({ containers: [], images: 0, bytes: 0 }), "Remove unused networks?\n\nVolumes and tagged images are kept.")
+assert.strictEqual(M.cleanupAsk({ containers: "abcdefghij".split(""), images: 0, bytes: 0 }),
+  "Remove 10 stopped containers and unused networks?\n\na, b, c, d, e, f, g, h, 2 more\n\nVolumes and tagged images are kept.")
+assert.strictEqual(M.busyLabel(["prune"]), "Cleaning up…")
 
 // The busy words of the new actions.
 assert.strictEqual(M.busyLabel(["shell", "web"]), "Opening shell…")

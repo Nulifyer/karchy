@@ -11,7 +11,7 @@ Containers is karchy's window for containers, images and Compose projects, with 
 
 Follow the change rules in the `karchy` skill. Starting, stopping, restarting and resuming a container and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first:
 
-- Pruning: `karchy containers prune` runs `system prune --force` with no question.
+- Pruning: `karchy containers prune` runs `system prune --force` with no question. It removes every stopped container, untagged images no container uses, and unused networks; the window's Clean up… on the Images page asks first.
 - Removing containers, images or volumes the user did not ask about. A removed volume's data is gone.
 - Installing or removing an engine, or the app. Which engine to use is the user's choice.
 
@@ -81,6 +81,6 @@ karchy containers open [container]  # the Containers window
 
 ## Panel and window
 
-The bar shows a Containers icon with a count only while containers run. Its panel lists up to six running containers with a run switch and an "Open <port>" action. The window (`karchy containers open`, or Containers in the app launcher) has stopped containers, Compose projects, images, volumes, logs, remove and prune. Each running container shows its CPU and memory; the window runs `karchy containers stats` for that only while it is open and a container runs. A running container's page has Open shell. Both follow container and volume events, so no refresh is needed after a command.
+The bar shows a Containers icon with a count only while containers run. Its panel lists up to six running containers with a run switch and an "Open <port>" action. The window (`karchy containers open`, or Containers in the app launcher) has stopped containers, Compose projects, images, volumes, logs, remove, Remove unused and Clean up. Each running container shows its CPU and memory; the window runs `karchy containers stats` for that only while it is open and a container runs. A running container's page has Open shell. Both follow container and volume events, so no refresh is needed after a command.
 
 If the icon does not appear after an engine was installed outside Quick install, run `karchy-shell -q karchy.containers refresh`.

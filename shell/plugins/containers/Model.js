@@ -333,7 +333,7 @@ function busyLabel(args) {
     restart: Words.t("containers.restarting", "Restarting…"), unpause: Words.t("containers.resuming", "Resuming…"), remove: Words.t("containers.removing", "Removing…"),
     "remove-image": Words.t("containers.removing", "Removing…"), "remove-volume": Words.t("containers.removing", "Removing…"),
     shell: Words.t("containers.openingShell", "Opening shell…"), up: Words.t("containers.starting", "Starting…"),
-    down: Words.t("containers.takingDown", "Taking down…"), prune: Words.t("containers.pruning", "Pruning…"), forget: Words.t("containers.forgetting", "Forgetting…")
+    down: Words.t("containers.takingDown", "Taking down…"), prune: Words.t("containers.cleaningUp", "Cleaning up…"), forget: Words.t("containers.forgetting", "Forgetting…")
   }
   return labels[verb] || verb + "…"
 }
@@ -421,4 +421,38 @@ function volumesBySize(volumes) {
 
 function sizeSum(items) {
   return (items || []).reduce(function(sum, i) { return sum + (Number(i.size) || 0) }, 0)
+}
+
+// What Clean up (`system prune`) removes: every container that isn't
+// running or paused, and every untagged image no container uses (with
+// unused networks, which aren't listed). `bytes` is at most what it frees:
+// the images' sizes count layers they may share, so they are capped at
+// what `system df` (`disk`, when read) says unused images free, and the
+// stopped containers' own share is added from it.
+function cleanup(containers, images, disk) {
+  var stopped = (containers || []).filter(function(c) { return !isRunning(c) && c.state !== "paused" })
+  var untagged = (images || []).filter(function(i) { return (!i.name || i.name === "<none>") && !imageUsed(i) })
+  var bytes = sizeSum(untagged)
+  if (disk && disk.images && disk.images.reclaimable >= 0) bytes = Math.min(bytes, disk.images.reclaimable)
+  if (disk && disk.containers && disk.containers.reclaimable > 0 && stopped.length > 0) bytes += disk.containers.reclaimable
+  return { containers: stopped.map(function(c) { return c.name }), images: untagged.length, bytes: bytes }
+}
+
+// The question Clean up asks: what goes, and how much space it frees, then
+// the stopped containers by name (at most eight).
+function cleanupAsk(plan) {
+  var n = plan.containers.length
+  var parts = []
+  if (n > 0) parts.push(Words.fill(Words.tn("containers.cleanupContainers", n, "%1 stopped container", "%1 stopped containers"), [Words.count(n)]))
+  if (plan.images > 0) parts.push(Words.fill(Words.tn("containers.cleanupImages", plan.images, "%1 untagged image", "%1 untagged images"), [Words.count(plan.images)]))
+  var ask = parts.length === 2 ? Words.fill(Words.t("containers.cleanupAskBoth", "Remove %1, %2 and unused networks?"), parts)
+    : parts.length === 1 ? Words.t("containers.cleanupAskOne", "Remove %1 and unused networks?").replace("%1", parts[0])
+    : Words.t("containers.cleanupAskNone", "Remove unused networks?")
+  if (plan.bytes > 0) ask += " " + Words.t("containers.freesUpTo", "Frees up to %1.").replace("%1", bytesText(plan.bytes))
+  if (n > 0) {
+    var names = plan.containers.slice(0, 8)
+    if (n > 8) names.push(Words.fill(Words.tn("containers.namesMore", n - 8, "%1 more", "%1 more"), [n - 8]))
+    ask += "\n\n" + Words.list(names)
+  }
+  return ask + "\n\n" + Words.t("containers.cleanupKept", "Volumes and tagged images are kept.")
 }
