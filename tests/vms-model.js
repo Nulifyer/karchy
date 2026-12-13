@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -26,23 +26,81 @@ assert.strictEqual(M.parseStats(""), null)
 
 // The row's line: the stream's figures when it has them, the list's memory
 // until then; a stopped VM's size.
-assert.strictEqual(M.statusLine(running, undefined, ""), "Running · 1 GB of 4 GB")
-assert.strictEqual(M.statusLine(running, { cpu: undefined, memory: 2147483648 }, ""), "Running · 2 GB of 4 GB")
-assert.strictEqual(M.statusLine(running, { cpu: 7, memory: 2147483648 }, ""), "Running · 7% CPU · 2 GB of 4 GB")
-assert.strictEqual(M.statusLine(running, { cpu: 7, memory: 0 }, "Shutting down…"), "Shutting down…")
-assert.strictEqual(M.statusLine(stopped, undefined, ""), "Stopped · 4 CPUs · 8 GB")
+assert.strictEqual(M.statusLine(running, undefined, null), "Running · 1 GB of 4 GB")
+assert.strictEqual(M.statusLine(running, { cpu: undefined, memory: 2147483648 }, null), "Running · 2 GB of 4 GB")
+assert.strictEqual(M.statusLine(running, { cpu: 7, memory: 2147483648 }, null), "Running · 7% CPU · 2 GB of 4 GB")
+assert.strictEqual(M.statusLine(running, { cpu: 7, memory: 0 }, { action: "stop", since: 0 }), "Shutting down…")
+assert.strictEqual(M.statusLine(stopped, undefined, null), "Stopped · 4 CPUs · 8 GB")
 
 // A guest that ignored the shutdown: said in the warning colour, in the row,
 // the page's header and the window's list, while it runs; the bar's mark.
 const ignored = Object.assign({}, running, { shutdown_ignored: true })
-assert.strictEqual(M.statusLine(ignored, { cpu: 7, memory: 1 }, ""), "Didn't shut down")
-assert.strictEqual(M.statusLine(ignored, undefined, "Forcing off…"), "Forcing off…")
+assert.strictEqual(M.statusLine(ignored, { cpu: 7, memory: 1 }, null), "Didn't shut down")
+assert.strictEqual(M.statusLine(ignored, undefined, { action: "kill", since: 0 }), "Forcing off…")
 assert.strictEqual(M.stateText(ignored), "Didn't shut down")
 assert.strictEqual(M.statusRole(ignored), "warning")
 assert.strictEqual(M.statusRole(running), "success")
 assert.strictEqual(M.stateText(Object.assign({}, ignored, { state: "stopped" })), "Stopped")
 assert.deepStrictEqual(M.ignoredNames([running, ignored, stopped]), ["arch"])
 assert.deepStrictEqual(M.ignoredNames([running, stopped]), [])
+
+// What is under way: the window's or panel's own request from its click,
+// else karchy-vm's record (whoever asked), else the unit starting or
+// stopping.
+const t0 = 1797150000
+assert.deepStrictEqual(M.activity(stopped, { action: "start", since: t0 }), { action: "start", since: t0 })
+assert.deepStrictEqual(M.activity(Object.assign({}, stopped, { busy: { action: "clone", since: t0 } }), null), { action: "clone", since: t0 })
+assert.deepStrictEqual(M.activity(Object.assign({}, running, { state: "stopping" }), null), { action: "stop", since: 0 })
+assert.deepStrictEqual(M.activity(Object.assign({}, running, { state: "starting" }), null), { action: "start", since: 0 })
+assert.strictEqual(M.activity(running, null), null)
+assert.strictEqual(M.activity(null, null), null)
+// In words, with how long once it is worth saying; none without a clock.
+assert.strictEqual(M.activityText({ action: "stop", since: t0 }, (t0 + 2) * 1000), "Shutting down…")
+assert.strictEqual(M.activityText({ action: "stop", since: t0 }, (t0 + 23) * 1000), "Shutting down… 0:23")
+assert.strictEqual(M.activityText({ action: "clone", since: t0 }, (t0 + 754) * 1000), "Cloning… 12:34")
+assert.strictEqual(M.activityText({ action: "clone", since: t0 }, 0), "Cloning…")
+assert.strictEqual(M.activityText({ action: "stop", since: 0 }, (t0 + 23) * 1000), "Shutting down…")
+const words = { start: "Starting…", restart: "Restarting…", kill: "Forcing off…", create: "Creating…", delete: "Deleting…",
+  "snapshot-create": "Taking snapshot…", "snapshot-restore": "Restoring…", "snapshot-delete": "Deleting snapshot…",
+  "set:disk_size": "Growing disk…", "set:ram": "Saving…" }
+for (const a in words) assert.strictEqual(M.activityText({ action: a, since: 0 }, 0), words[a], a)
+assert.strictEqual(M.clock(65), "1:05")
+// The header and row: what runs, in the warning colour; a setting being
+// saved is said by its section, so the VM keeps its state there.
+const cloning = { action: "clone", since: t0 }
+assert.strictEqual(M.stateText(stopped, cloning, (t0 + 5) * 1000), "Cloning… 0:05")
+assert.strictEqual(M.statusRole(stopped, cloning), "warning")
+assert.strictEqual(M.stateText(stopped, { action: "set:ram", since: t0 }, 0), "Stopped")
+assert.strictEqual(M.statusRole(stopped, { action: "set:ram", since: t0 }), "")
+assert.strictEqual(M.stateText(stopped, { action: "set:disk_size", since: t0 }, 0), "Growing disk…")
+assert.ok(M.quiet({ action: "share" }) && M.quiet({ action: "set:tpm" }) && !M.quiet({ action: "set:disk_size" }) && !M.quiet(null))
+// The switch spins for its own changes; anything else spins on the line.
+assert.ok(M.switchBusy({ action: "start" }) && M.switchBusy({ action: "stop" }))
+assert.ok(!M.switchBusy({ action: "restart" }) && !M.switchBusy({ action: "clone" }) && !M.switchBusy(null))
+
+// A failure, kept by karchy-vm: in the error colour until the next action;
+// the bar's dot is the error colour then, the warning colour for a guest
+// that didn't shut down.
+const failed = Object.assign({}, stopped, { failed: { action: "start", at: t0, message: "'win11' did not start\nQEMU: no" } })
+assert.strictEqual(M.stateText(failed, null, 0), "Couldn't start")
+assert.strictEqual(M.statusLine(failed, undefined, null, 0), "Couldn't start")
+assert.strictEqual(M.statusRole(failed, null), "error")
+assert.strictEqual(M.stateText(failed, { action: "start", since: t0 }, 0), "Starting…")
+assert.strictEqual(M.failure(failed, { action: "start", since: t0 }), null)
+assert.deepStrictEqual(M.retryArgs(failed), ["start", "win11"])
+assert.strictEqual(M.retryArgs(Object.assign({}, stopped, { failed: { action: "clone", at: t0, message: "x" } })), null)
+assert.strictEqual(M.failureLabel("snapshot-restore"), "Couldn't restore")
+assert.strictEqual(M.failureLabel("set:cpus"), "Couldn't save setting")
+assert.deepStrictEqual(M.failedNames([running, failed]), ["win11"])
+assert.strictEqual(M.attention([running, failed, ignored]), "error")
+assert.strictEqual(M.attention([running, ignored]), "warning")
+assert.strictEqual(M.attention([running, stopped]), "")
+
+// Done means shown: a list read begun after the command ended is in.
+assert.strictEqual(M.settled({ ended: false, endGen: 0 }, 5), false)
+assert.strictEqual(M.settled({ ended: true, endGen: 4 }, 4), false)
+assert.strictEqual(M.settled({ ended: true, endGen: 4 }, 5), true)
+assert.strictEqual(M.settled(null, 5), false)
 
 // A new VM's name and system from its ISO, a number added where taken.
 const isos = {

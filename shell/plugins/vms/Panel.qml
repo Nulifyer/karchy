@@ -12,9 +12,11 @@ import "Model.js" as Model
 // switch and "Show its screen". A row, like the pop-out button in the
 // header, opens the window (Window.qml) at that VM; creating, settings,
 // snapshots, forcing off and deleting live there. Both read the same
-// Model.js and draw the same VmRow. A VM whose guest ignored a shutdown
-// says "Didn't shut down" on its row and puts a dot on the bar icon, read
-// from the list, so every bar and the window agree.
+// Model.js and draw the same VmRow. What is under way on a VM ("Shutting
+// down… 0:12"), what failed ("Couldn't start") and a guest that ignored a
+// shutdown ("Didn't shut down") come from the list, karchy-vm's own record,
+// so every bar and the window agree whoever asked; the last two put a dot
+// on the bar icon (Model.attention).
 //
 // Nothing polls: karchy-vm tells the shell over `karchy-shell karchy.vms
 // refresh` whenever a VM starts, stops or changes, and the widget reads
@@ -31,8 +33,6 @@ Panel {
   property var vms: []
   // name -> { cpu, memory, disk } from `karchy-vm stats`, while it streams.
   property var usage: ({})
-  // name -> what the panel asked for ("Starting…"), until the state moves.
-  property var pending: ({})
   property bool refreshQueued: false
   property int cursorIndex: -1
   // -1: the row itself (Enter opens its page); 0, 1: its buttons.
@@ -46,6 +46,8 @@ Panel {
   readonly property var running: Model.runningNames(vms)
   readonly property bool anyRunning: running.length > 0
   readonly property var ignoredNames: Model.ignoredNames(vms)
+  readonly property var failedNames: Model.failedNames(vms)
+  readonly property string attention: Model.attention(vms)
   // Stays while open, so shutting the last VM down doesn't pull the panel
   // away mid-look.
   readonly property bool shown: anyRunning || opened
@@ -58,6 +60,7 @@ Panel {
 
   function refresh() {
     if (listProc.running) { refreshQueued = true; return }
+    listProc.gen = actions.beginRead()
     listProc.running = true
   }
 
@@ -68,25 +71,20 @@ Panel {
       if (items[i] && typeof items[i].refresh === "function") items[i].refresh()
   }
 
-  function update(text) {
+  function update(text, gen) {
     var list = Model.parse(text)
-    if (list === null) return
-    // Keep a pending label until the VM leaves the state it was in.
-    var nextPending = {}
-    for (var name in pending) {
-      var vm = Model.find(list, name)
-      if (vm && vm.state === pending[name].from && Date.now() - pending[name].at < 120000) nextPending[name] = pending[name]
-    }
-    pending = nextPending
-    vms = list
+    if (list !== null) vms = list
+    actions.endRead(gen)
   }
 
-  function setPending(name, label, from) {
-    var next = Object.assign({}, pending)
-    next[name] = { label: label, from: from, at: Date.now() }
-    pending = next
+  // A row's action on what is under way on it, from the click until the
+  // list shows the result (Actions.qml).
+  function activityOf(vm) {
+    return vm ? Model.activity(vm, actions.local(vm.name)) : null
   }
 
+  // Start, or ask to shut down: the run switch. Not while another action
+  // runs on that VM (its switch waits then).
   function act(vm, action) {
     if (!vm) return
     if (action === "open") {
@@ -95,15 +93,14 @@ Panel {
       return
     }
     if (action === "power") action = Model.switchAction(vm)
-    if (pending[vm.name]) return
-    setPending(vm.name, Model.pendingLabel(action), vm.state)
-    if (action === "stop") {
-      // Waits for the guest; a guest that ignores it ends with an error.
-      stopComponent.createObject(root, { vmName: vm.name }).running = true
-      return
-    }
-    // Detached: the refresh comes back over IPC.
-    Quickshell.execDetached(["karchy-vm", action, vm.name])
+    if (root.activityOf(vm)) return
+    actions.run(vm.name, action, [action, vm.name])
+  }
+
+  Actions {
+    id: actions
+    clockWanted: root.opened && root.vms.some(function(vm) { return !!root.activityOf(vm) })
+    onEnded: root.refreshAll()
   }
 
   // The window, at `vm`, or at the VM the cursor is (or last was) on.
@@ -155,30 +152,11 @@ Panel {
     }
   }
 
-  Component {
-    id: stopComponent
-    Process {
-      id: stopProc
-      property string vmName: ""
-      command: ["karchy-vm", "stop", vmName]
-      // Not off: the switch shows it on again, and a guest that ignored the
-      // request reads "Didn't shut down" from the list.
-      onExited: function(code) {
-        if (code !== 0) {
-          var next = Object.assign({}, root.pending)
-          delete next[stopProc.vmName]
-          root.pending = next
-          root.refresh()
-        }
-        stopProc.destroy()
-      }
-    }
-  }
-
   Process {
     id: listProc
+    property int gen: 0
     command: ["karchy-vm", "list", "--json"]
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.update(text) }
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.update(text, listProc.gen) }
     onExited: {
       if (root.refreshQueued) {
         root.refreshQueued = false
@@ -222,7 +200,10 @@ Panel {
     text: Icons.glyph("vms")
     labelText: root.running.length > 0 && !vertical ? Commons.I18n.formatNumber(root.running.length) : ""
     slotSize: Style.bar.iconSlot * (labelText !== "" ? 1.6 : 1)
-    tooltipText: (root.ignoredNames.length > 0 ? Commons.I18n.t("vms.didntShutDownNamed").arg(root.ignoredNames.join(", ")) + "\n" : "")
+    tooltipText: root.failedNames.map(function(name) {
+        return Commons.I18n.t("vms.resultFor").arg(name).arg(Model.stateText(Model.find(root.vms, name), null, 0)) + "\n"
+      }).join("")
+      + (root.ignoredNames.length > 0 ? Commons.I18n.t("vms.didntShutDownNamed").arg(root.ignoredNames.join(", ")) + "\n" : "")
       + (root.running.length === 1
         ? Commons.I18n.t("vms.oneRunning").arg(root.running[0])
         : Commons.I18n.t("vms.manyRunning").arg(root.running.join(", ")))
@@ -231,16 +212,16 @@ Panel {
       else root.toggle()
     }
 
-    // A VM didn't shut down: a dot in the warning colour at the icon's
-    // top-right corner, the notification bell's dot (D-112), beside the
-    // count when there is one.
+    // An action failed (error colour) or a VM didn't shut down (warning):
+    // a dot at the icon's top-right corner, the notification bell's dot
+    // (D-112), beside the count when there is one; the tooltip says which.
     Rectangle {
-      visible: root.ignoredNames.length > 0
+      visible: root.attention !== ""
       width: Style.size(5)
       height: width
       radius: width / 2
       antialiasing: true
-      color: Commons.Color.status.warning
+      color: root.attention === "error" ? Commons.Color.status.error : Commons.Color.status.warning
       readonly property real reach: Style.bar.iconSize * 0.45 + Style.spacing.hairline
       x: Math.round(button.iconCenterX + reach - width / 2)
       y: Math.round(button.height / 2 - reach - height / 2)
@@ -329,7 +310,8 @@ Panel {
                 width: parent.width
                 vm: entry.modelData
                 usage: root.usage[entry.modelData.name]
-                pending: root.pending[entry.modelData.name] ? root.pending[entry.modelData.name].label : ""
+                activity: root.activityOf(entry.modelData)
+                now: actions.now
                 hasCursor: root.cursorIndex === entry.index
                 // The pointer on a row hovers the row; only the keyboard
                 // cursor marks which of its controls Enter would use.

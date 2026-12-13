@@ -3,20 +3,75 @@
 #   RENDER_VM_IGNORED=1   arch's guest ignored the last shutdown
 #   RENDER_VM_ISO=<path>  what the ISO chooser answers (default: a Windows
 #                         11 ISO in ~/Downloads)
+#   RENDER_VM_SLOW=<s>    each action (start, stop, clone, snapshot …) takes
+#                         this long, and the list says it is under way
+#                         meanwhile, as karchy-vm's record does
+#   RENDER_VM_FAIL=<action>  that action (start, clone, snapshot-restore …,
+#                         or "all") fails, with QEMU's kind of message, and
+#                         the list keeps the failure as karchy-vm does
+#   RENDER_VM_FAILED=<name>:<action>  the list has that failure from the
+#                         start
+# The made-up record lives for the run, beside the window's process.
+state="${XDG_RUNTIME_DIR:-/tmp}/karchy-render-vm-$PPID"
+mkdir -p "$state"
+
 list() {
   cat <<'J'
-[{"name":"arch","state":"running","shutdown_ignored":false,"pid":4242,"cpu_seconds":120.5,"mem_used":2400000000,"disk_size":68719476736,"disk_used":9800000000,"os":"linux","ram":"4G","cpus":2,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"/home/u/Downloads/archlinux-2026.11.01-x86_64.iso","display":"virtio","gl":"on","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/arch","run":"/run/user/1000/karchy-vm/arch"},
-{"name":"win11","state":"stopped","shutdown_ignored":false,"pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":137438953472,"disk_used":41000000000,"os":"windows","ram":"8G","cpus":4,"disk_bus":"sata","nic":"e1000e","net":"user","uefi":"yes","secureboot":"yes","tpm":"yes","iso":"","display":"qxl","gl":"off","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/win11","run":"/run/user/1000/karchy-vm/win11"},
-{"name":"debian-testing-server","state":"stopped","shutdown_ignored":false,"pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":34359738368,"disk_used":3100000000,"os":"linux","ram":"2G","cpus":1,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"","display":"virtio","gl":"on","audio":"none","screens":2,"folders":[{"name":"website","path":"/home/u/Projects/website","read_only":false,"at":"/home/me/website","mount_point":"/home/me/website","mount_command":"sudo mkdir -p /home/me/website && sudo mount -t 9p -o trans=virtio,version=9p2000.L website /home/me/website"},{"name":"Music","path":"/home/u/Music","read_only":true,"at":"","mount_point":"/mnt/Music","mount_command":"sudo mkdir -p /mnt/Music && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro Music /mnt/Music"}],"path":"/home/u/VMs/debian-testing-server","run":"/run/user/1000/karchy-vm/debian-testing-server"}]
+[{"name":"arch","state":"running","shutdown_ignored":false,"busy":null,"failed":null,"pid":4242,"cpu_seconds":120.5,"mem_used":2400000000,"disk_size":68719476736,"disk_used":9800000000,"os":"linux","ram":"4G","cpus":2,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"/home/u/Downloads/archlinux-2026.11.01-x86_64.iso","display":"virtio","gl":"on","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/arch","run":"/run/user/1000/karchy-vm/arch"},
+{"name":"win11","state":"stopped","shutdown_ignored":false,"busy":null,"failed":null,"pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":137438953472,"disk_used":41000000000,"os":"windows","ram":"8G","cpus":4,"disk_bus":"sata","nic":"e1000e","net":"user","uefi":"yes","secureboot":"yes","tpm":"yes","iso":"","display":"qxl","gl":"off","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/win11","run":"/run/user/1000/karchy-vm/win11"},
+{"name":"debian-testing-server","state":"stopped","shutdown_ignored":false,"busy":null,"failed":null,"pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":34359738368,"disk_used":3100000000,"os":"linux","ram":"2G","cpus":1,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"","display":"virtio","gl":"on","audio":"none","screens":2,"folders":[{"name":"website","path":"/home/u/Projects/website","read_only":false,"at":"/home/me/website","mount_point":"/home/me/website","mount_command":"sudo mkdir -p /home/me/website && sudo mount -t 9p -o trans=virtio,version=9p2000.L website /home/me/website"},{"name":"Music","path":"/home/u/Music","read_only":true,"at":"","mount_point":"/mnt/Music","mount_command":"sudo mkdir -p /mnt/Music && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro Music /mnt/Music"}],"path":"/home/u/VMs/debian-testing-server","run":"/run/user/1000/karchy-vm/debian-testing-server"}]
 J
 }
+
+# The list with the made-up record: what runs, what failed.
+records() {
+  local json f name action since message
+  json=$(list)
+  [[ ${RENDER_VM_IGNORED:-} == 1 ]] && json=$(jq -c '.[0].shutdown_ignored = true' <<<"$json")
+  if [[ -n ${RENDER_VM_FAILED:-} ]]; then
+    printf '%s %s\nQEMU: could not open disk image /home/u/VMs/%s/disk.qcow2: Permission denied\n' \
+      "${RENDER_VM_FAILED#*:}" "$(date +%s)" "${RENDER_VM_FAILED%%:*}" >"$state/${RENDER_VM_FAILED%%:*}.failed"
+  fi
+  for f in "$state"/*.op "$state"/*.failed; do
+    [[ -f $f ]] || continue
+    name=${f##*/} name=${name%.*}
+    read -r action since <"$f"
+    if [[ $f == *.op ]]; then
+      json=$(jq -c --arg n "$name" --arg a "$action" --argjson s "$since" 'map(if .name == $n then .busy = {action: $a, since: $s} else . end)' <<<"$json")
+    else
+      message=$(tail -n +2 "$f")
+      json=$(jq -c --arg n "$name" --arg a "$action" --argjson s "$since" --arg m "$message" 'map(if .name == $n then .failed = {action: $a, at: $s, message: $m} else . end)' <<<"$json")
+    fi
+  done
+  echo "$json"
+}
+
+# An action on VM $1: under way for RENDER_VM_SLOW seconds, then done or
+# failed as RENDER_VM_FAIL says.
+action() {
+  local name=$1 action=$2
+  rm -f "$state/$name.failed"
+  printf '%s %s\n' "$action" "$(date +%s)" >"$state/$name.op"
+  sleep "${RENDER_VM_SLOW:-0}"
+  rm -f "$state/$name.op"
+  if [[ ${RENDER_VM_FAIL:-} == all || ${RENDER_VM_FAIL:-} == "$action" ]]; then
+    printf '%s %s\nQEMU: could not open disk image /home/u/VMs/%s/disk.qcow2: Permission denied\n' "$action" "$(date +%s)" "$name" >"$state/$name.failed"
+    echo "karchy-vm: '$name' did not start" >&2
+    echo "QEMU: could not open disk image /home/u/VMs/$name/disk.qcow2: Permission denied" >&2
+    exit 1
+  fi
+  echo "Done."
+}
+
 case "$1 $2" in
-  "list --json")
-    if [[ ${RENDER_VM_IGNORED:-} == 1 ]]; then list | jq -c '.[0].shutdown_ignored = true'; else list; fi
-    ;;
+  "list --json") records ;;
   "watch ") echo ready; exec sleep infinity ;;
   "stats ") echo '{"arch":{"cpu":23,"memory":2400000000,"disk":9800000000}}'; exec sleep infinity ;;
   "snapshot list") echo '[{"name":"clean-install","date":1794697500,"size":0},{"name":"before-update","date":1796136000,"size":0},{"name":"2026-12-12_21.15","date":1797128100,"size":0}]' ;;
   "choose-iso"*) echo "${RENDER_VM_ISO:-$HOME/Downloads/Win11_24H2_EnglishInternational_x64.iso}" ;;
+  "snapshot "*) action "$3" "snapshot-$2" ;;
+  "set "*) action "$2" "set:$3" ;;
+  "share "*) action "$3" share ;;
+  "start "* | "stop "* | "restart "* | "kill "* | "clone "* | "delete "* | "create "*) action "$2" "$1" ;;
   *) exit 0 ;;
 esac

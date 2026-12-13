@@ -5,7 +5,8 @@
 // say the same thing: a VM's name, icon (osIcon), status line (statusLine) and
 // status color (statusRole), and what its run switch does. Input is the output of
 // `karchy-vm list --json`: one object per VM with its settings, its state
-// (running | starting | stopping | stopped) and, while it runs, the QEMU
+// (running | starting | stopping | stopped), what is being done to it
+// (busy) and what last failed (failed), and, while it runs, the QEMU
 // process's resident memory. Live CPU and memory come from `karchy-vm
 // stats` (parseStats) while something shows them.
 
@@ -95,19 +96,127 @@ function shutdownIgnored(vm) {
   return !!vm && vm.state !== "stopped" && vm.shutdown_ignored === true
 }
 
+// What is under way on a VM, { action, since } (since in epoch seconds, 0
+// when unknown), or null: the panel's or window's own request (`local`,
+// from the click until the list shows its result), else karchy-vm's record
+// of a command that runs (vm.busy, whoever started it), else the unit
+// itself starting or stopping. Actions are karchy-vm's: start, stop,
+// restart, kill, clone, set:<key>, share, snapshot-create,
+// snapshot-restore, snapshot-delete, delete, and the window's create.
+function activity(vm, local) {
+  if (local && local.action) return local
+  if (!vm) return null
+  if (vm.busy && vm.busy.action) return { action: String(vm.busy.action), since: Number(vm.busy.since) || 0 }
+  if (vm.state === "starting") return { action: "start", since: 0 }
+  if (vm.state === "stopping") return { action: "stop", since: 0 }
+  return null
+}
+
+// An action under way in words, as a verb with "…".
+function activityLabel(action) {
+  var a = String(action || "")
+  if (a === "start") return Words.t("vms.startingDots", "Starting…")
+  if (a === "stop") return Words.t("vms.shuttingDownDots", "Shutting down…")
+  if (a === "restart") return Words.t("vms.restartingDots", "Restarting…")
+  if (a === "kill") return Words.t("vms.forcingOff", "Forcing off…")
+  if (a === "clone") return Words.t("vms.cloningDots", "Cloning…")
+  if (a === "create") return Words.t("vms.creatingDots", "Creating…")
+  if (a === "delete") return Words.t("vms.deletingDots", "Deleting…")
+  if (a === "snapshot-create") return Words.t("vms.takingSnapshotDots", "Taking snapshot…")
+  if (a === "snapshot-restore") return Words.t("vms.restoringDots", "Restoring…")
+  if (a === "snapshot-delete") return Words.t("vms.deletingSnapshotDots", "Deleting snapshot…")
+  if (a === "set:disk_size") return Words.t("vms.growingDiskDots", "Growing disk…")
+  return Words.t("vms.savingDots", "Saving…")
+}
+
+// Seconds as a clock, "0:07", "1:30", "12:05".
+function clock(seconds) {
+  var s = Math.max(0, Math.floor(Number(seconds) || 0))
+  return Math.floor(s / 60) + ":" + pad2(s % 60)
+}
+
+// The words for an activity at `now` (ms): how long it has taken once that
+// is worth saying (3 s), so a guest that takes its time to shut down, or a
+// large disk being copied, is seen to be still at it. No `now` (0), no
+// time: a narrow list leaves it to the page.
+function activityText(act, now) {
+  if (!act) return ""
+  var label = activityLabel(act.action)
+  var seconds = act.since > 0 && now > 0 ? Math.floor(Number(now) / 1000) - act.since : 0
+  return seconds >= 3 ? label + " " + clock(seconds) : label
+}
+
+// The run switch's own changes, which it shows on its knob; any other
+// action shows its spinner on the status line.
+function switchBusy(act) {
+  return !!act && (act.action === "start" || act.action === "stop")
+}
+
+// A setting or a shared folder being saved: its own control and section
+// say so, and the VM's state stays what the row and header say (the VM is
+// still busy for what would conflict). Growing a disk takes long enough to
+// be said.
+function quiet(act) {
+  if (!act) return false
+  var a = String(act.action)
+  return a === "share" || (a.indexOf("set:") === 0 && a !== "set:disk_size")
+}
+
+// The activity as the row and the header say it: none for a quiet one.
+function shown(act) {
+  return act && !quiet(act) ? act : null
+}
+
+// The last action on a VM that failed, { action, at, message }, while no
+// new one runs; karchy-vm keeps it until the next action or __dismiss.
+function failure(vm, act) {
+  if (!vm || act || !vm.failed || !vm.failed.action) return null
+  return vm.failed
+}
+
+// A failed action in words.
+function failureLabel(action) {
+  var a = String(action || "")
+  if (a === "start") return Words.t("vms.couldntStart", "Couldn't start")
+  if (a === "stop") return Words.t("vms.couldntShutDown", "Couldn't shut down")
+  if (a === "restart") return Words.t("vms.couldntRestart", "Couldn't restart")
+  if (a === "kill") return Words.t("vms.couldntForceOff", "Couldn't force off")
+  if (a === "clone") return Words.t("vms.couldntClone", "Couldn't clone")
+  if (a === "delete") return Words.t("vms.couldntDelete", "Couldn't delete")
+  if (a === "snapshot-create") return Words.t("vms.couldntTakeSnapshot", "Couldn't take snapshot")
+  if (a === "snapshot-restore") return Words.t("vms.couldntRestore", "Couldn't restore")
+  if (a === "snapshot-delete") return Words.t("vms.couldntDeleteSnapshot", "Couldn't delete snapshot")
+  if (a === "set:disk_size") return Words.t("vms.couldntGrow", "Couldn't grow disk")
+  if (a === "share") return Words.t("vms.couldntShare", "Couldn't change shared folder")
+  return Words.t("vms.couldntSave", "Couldn't save setting")
+}
+
+// What "Try again" does for a failure the window didn't ask for itself
+// (the panel's switch, a terminal): the actions that take no more input.
+function retryArgs(vm) {
+  var f = failure(vm, null)
+  if (!f) return null
+  if (f.action === "start" || f.action === "stop" || f.action === "restart" || f.action === "kill") return [f.action, vm.name]
+  return null
+}
+
 // A VM's state in a word or two, as a page's header and the window's list
-// give it.
-function stateText(vm) {
+// give it: what is under way, else what failed, else a shutdown it
+// ignored, else its state.
+function stateText(vm, act, now) {
   if (!vm) return ""
+  if (shown(act)) return activityText(act, now)
+  var f = failure(vm, act)
+  if (f) return failureLabel(f.action)
   return shutdownIgnored(vm) ? Words.t("vms.didntShutDown", "Didn't shut down") : stateLabel(vm.state)
 }
 
-// One line under a VM's name: live use while it runs (`usage`, its entry of
-// `karchy-vm stats`, while that streams), its size otherwise.
-function statusLine(vm, usage, pending) {
+// One line under a VM's name: what is under way or failed (stateText),
+// else live use while it runs (`usage`, its entry of `karchy-vm stats`,
+// while that streams), its size otherwise.
+function statusLine(vm, usage, act, now) {
   if (!vm) return ""
-  if (pending) return pending
-  if (shutdownIgnored(vm)) return stateText(vm)
+  if (shown(act) || failure(vm, act) || shutdownIgnored(vm)) return stateText(vm, act, now)
   if (vm.state === "running") {
     var parts = [Words.t("vms.running", "Running")]
     var memory = usage && usage.memory > 0 ? usage.memory : vm.mem_used
@@ -119,16 +228,44 @@ function statusLine(vm, usage, pending) {
   return Words.fill(Words.tn("vms.stoppedLine", vm.cpus, "Stopped · %1 CPU · %2", "Stopped · %1 CPUs · %2"), [vm.cpus, ramLabel(vm.ram)])
 }
 
-// Which status color a VM's state takes: "success" running, "warning" on its
-// way up or down or when it didn't shut down, "" (secondary text) stopped.
-function statusRole(vm) {
-  if (!vm || vm.state === "stopped") return ""
-  return vm.state === "running" && !shutdownIgnored(vm) ? "success" : "warning"
+// Which status color a VM takes, the same in the panel's rows, the
+// window's list, its page's header and the bar's dot:
+//   "error"    the last action failed ("Couldn't start"), until the next
+//   "warning"  something is under way ("Starting…", with a spinner on the
+//              switch or before the words), or the guest didn't shut down
+//   "success"  running
+//   ""         stopped (secondary text)
+// The words always say which; the color is never the only sign.
+function statusRole(vm, act) {
+  if (!vm) return ""
+  if (shown(act)) return "warning"
+  if (failure(vm, act)) return "error"
+  if (shutdownIgnored(vm)) return "warning"
+  if (vm.state === "running") return "success"
+  return vm.state === "stopped" ? "" : "warning"
 }
 
 // The VMs that didn't shut down, by name: the bar icon's mark.
 function ignoredNames(vms) {
   return (vms || []).filter(shutdownIgnored).map(function(vm) { return vm.name })
+}
+
+// The VMs whose last action failed, by name: the bar icon's mark too.
+function failedNames(vms) {
+  return (vms || []).filter(function(vm) { return !!failure(vm, activity(vm, null)) }).map(function(vm) { return vm.name })
+}
+
+// The bar's dot: "error" when an action failed, "warning" when a guest
+// didn't shut down, "" for none.
+function attention(vms) {
+  if (failedNames(vms).length > 0) return "error"
+  return ignoredNames(vms).length > 0 ? "warning" : ""
+}
+
+// A request is done once a list read that began after its command ended
+// is in: what it did shows then, not when the command returns.
+function settled(op, readDone) {
+  return !!op && op.ended === true && readDone > op.endGen
 }
 
 // The run switch: on while the VM runs or is starting. Turning it off asks the
@@ -139,14 +276,6 @@ function switchOn(vm) {
 
 function switchAction(vm) {
   return switchOn(vm) ? "stop" : "start"
-}
-
-// What the panel shows while an action it asked for is under way.
-function pendingLabel(action) {
-  if (action === "start") return Words.t("vms.startingDots", "Starting…")
-  if (action === "stop") return Words.t("vms.shuttingDownDots", "Shutting down…")
-  if (action === "kill") return Words.t("vms.forcingOff", "Forcing off…")
-  return ""
 }
 
 // Case-insensitive name filter for the window's sidebar.

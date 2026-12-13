@@ -17,6 +17,14 @@ import "Model.js" as Model
 // list is read again after a burst of them; while a running VM's page shows,
 // `karchy-vm stats` streams its CPU and memory. Nothing polls.
 //
+// Every command runs through Actions.qml, one at a time on a VM and any
+// number on different VMs: the control that asked is busy from the click,
+// the VM's row and page header say what is under way ("Cloning… 0:12"),
+// what conflicts with it on that VM waits, and it is done once the list
+// shows the result. A failure stays on the VM's page with Try again (and
+// marks its row) until the next action; a result that comes in while
+// another VM's page shows is said there too, naming the VM, with Show.
+//
 // Layout (docs/architecture.md, "Panels and windows"): a sidebar of VMs drawn
 // with the bar panel's VmRow (same names, icons, status lines and run
 // switch), then the selected VM's page: a PageHeader with its one primary
@@ -60,13 +68,18 @@ Item {
   // karchy-vm's exit status behind `error`: 3 is a missing ISO.
   property int errorStatus: 0
   property string notice: ""
-  property string busy: ""
+  // A result for a VM other than the one shown: { name, kind, text }.
+  property var elsewhere: null
+  // A setting saved on the page: { name, key, state: "saving" | "saved" }.
+  property var saveState: ({})
+  // The new VM being made, by name, while its create runs.
+  property string creating: ""
   // The shell keeps the plugin loaded while an action or the ISO chooser
   // runs (`isoTarget` is set until the chooser answers; D-192): closing the
   // window doesn't cut a create or a restore off, a follow-up (starting the
   // VM just created) still runs, and an ISO chosen for a VM's settings or to
   // boot once is still used.
-  readonly property bool actionRunning: busy !== "" || isoTarget !== ""
+  readonly property bool actionRunning: Object.keys(actions.ops).length > 0 || isoTarget !== ""
   // The sidebar's name filter (Ctrl+F).
   property string filter: ""
   // What to do with the next path the file chooser returns: "create", "set" or
@@ -136,8 +149,19 @@ Item {
   property bool refreshQueued: false
   function refresh() {
     if (listProc.running) { root.refreshQueued = true; return }
+    listProc.gen = actions.beginRead()
     listProc.running = true
   }
+
+  // What is under way on a VM (Model.activity), the window's own request
+  // first.
+  function activityOf(vm) {
+    if (!vm) return null
+    if (killProc.running && killProc.vmName === vm.name) return { action: "kill", since: killProc.since }
+    return Model.activity(vm, actions.local(vm.name))
+  }
+  // The control that is busy on VM `name` ("restart", "restore:<snapshot>").
+  function tagOf(name) { return actions.tag(name) }
 
   function refreshSnapshots() {
     if (!root.current) { root.snapshots = []; return }
@@ -151,6 +175,8 @@ Item {
     root.error = ""
     root.notice = ""
     root.cloneFor = ""
+    root.saveState = ({})
+    if (root.elsewhere && root.elsewhere.name === root.selected) root.elsewhere = null
     content.contentY = 0
     refreshSnapshots()
   }
@@ -168,118 +194,181 @@ Item {
   // Start a stopped VM (and show it), ask a running one to shut down: the
   // run switch, here as in the bar panel.
   function power(vm) {
-    if (!vm) return
+    if (!vm || root.activityOf(vm)) return
     if (Model.switchAction(vm) === "start") root.startAndOpen(vm.name)
     else root.stopVm(vm.name)
   }
 
-  function update(text) {
+  function update(text, gen) {
     var list = Model.parse(text)
-    if (list === null) return
-    var hadCurrent = !!root.current
-    root.vms = list
-    // First load, or the selected VM was deleted: show the first VM.
-    if ((!root.loaded || hadCurrent) && !root.current)
-      root.selected = list.length > 0 ? Model.sorted(list)[0].name : ""
-    if (!root.loaded) refreshSnapshots()
-    root.loaded = true
+    if (list !== null) {
+      var hadCurrent = !!root.current
+      root.vms = list
+      // First load, or the selected VM was deleted: show the first VM, with
+      // the keyboard on the list if it was on the page that went.
+      if ((!root.loaded || hadCurrent) && !root.current) {
+        root.selected = list.length > 0 ? Model.sorted(list)[0].name : ""
+        if (root.loaded) Qt.callLater(root.keepFocus)
+      }
+      if (!root.loaded) refreshSnapshots()
+      root.loaded = true
+    }
+    actions.endRead(gen)
   }
 
-  // Run one karchy-vm command; its message or error shows at the top of the
-  // page. `label` names the run in `busy`, so the control that asked for it
-  // is the one that is busy ("Restoring <snapshot>", "Saving disk_size").
-  // `quiet` keeps a success's message off the page: a setting's own control
-  // shows the new value, and a message there would push every row down under
-  // the pointer.
-  function run(args, label, after, quiet) {
-    if (actionProc.running) return
-    root.error = ""
-    root.notice = ""
-    root.busy = label || ""
-    actionProc.after = after || null
-    actionProc.quiet = quiet === true
-    actionProc.pendingParts = 3
-    actionProc.command = ["karchy-vm"].concat(args)
-    actionProc.running = true
+  // Run one karchy-vm command on VM `name` (Actions.qml). `tag` names the
+  // control that is busy ("restore:<snapshot>"); `after` runs once it is
+  // done and worked. `say` puts the command's message on the page when it
+  // is done (a restored snapshot, a grown disk with more to do in the
+  // guest); otherwise the controls, the row and the header show the result.
+  function act(name, action, args, tag, after, say) {
+    if (root.selected === name) {
+      root.error = ""
+      root.notice = ""
+    }
+    var ok = actions.run(name, action, args, tag, after)
+    if (ok && say === true) root.sayFor[name] = true
+    return ok
   }
+  property var sayFor: ({})
 
-  // `say` shows the command's message, for a change with more to do (a
-  // grown disk's partition is grown in the guest).
+  // A setting is saved by its own command; its section says Saving… and
+  // then Saved once the list has the new value. The settings stay usable
+  // while one saves: a change made meanwhile waits its turn (setQueue).
+  property var setQueue: []
   function setKey(key, value, say) {
     if (!root.current) return
-    root.run(["set", root.selected, key, String(value)], "Saving " + key, null, say !== true)
+    var name = root.selected
+    var o = actions.op(name)
+    if (o && o.action.indexOf("set:") === 0) {
+      root.setQueue = root.setQueue.filter(function(q) { return !(q.name === name && q.key === key) })
+        .concat([{ name: name, key: key, value: value, say: say }])
+      return
+    }
+    if (root.act(name, "set:" + key, ["set", name, key, String(value)], "set:" + key, null, say === true))
+      root.saveState = { name: name, key: key, state: "saving" }
+  }
+  function nextSet(name) {
+    for (var i = 0; i < root.setQueue.length; i++) {
+      var q = root.setQueue[i]
+      if (q.name !== name) continue
+      root.setQueue = root.setQueue.slice(0, i).concat(root.setQueue.slice(i + 1))
+      if (root.act(name, "set:" + q.key, ["set", name, q.key, String(q.value)], "set:" + q.key, null, q.say === true))
+        root.saveState = { name: name, key: q.key, state: "saving" }
+      return
+    }
   }
 
-  // Stop waits for the guest (up to 90 s), beside the page's own commands;
-  // the list catches up. A guest that ignores it (exit status 4) reads
-  // "Didn't shut down" from the list, and its page offers Force off.
+  // Force off cuts in on a shutdown that is waiting for the guest.
   function forceOff(name) {
     root.ask(Commons.I18n.t("vms.forceOffAsk").arg(name), Commons.I18n.t("vms.forceOff"), function() {
-      root.run(["kill", name], "Forcing off")
+      if (killProc.running || (actions.op(name) && actions.op(name).action !== "stop")) return
+      // Its own run beside the waiting stop's.
+      killProc.command = ["karchy-vm", "kill", name]
+      killProc.vmName = name
+      killProc.since = Math.floor(Date.now() / 1000)
+      killProc.running = true
     })
   }
-
-  function stopVm(name) {
-    root.error = ""
-    root.notice = Commons.I18n.t("vms.askedShutdown").arg(name)
-    stopComponent.createObject(root, { vmName: name }).running = true
+  Process {
+    id: killProc
+    property string vmName: ""
+    property int since: 0
+    onExited: root.refresh()
   }
 
-  Component {
-    id: stopComponent
-    Process {
-      id: stopProc
-      property string vmName: ""
-      property int parts: 2
-      property int code: 0
-      command: ["karchy-vm", "stop", vmName]
-      stderr: StdioCollector { id: stopErr; waitForEnd: true; onStreamFinished: stopProc.part() }
-      onExited: function(code) { stopProc.code = code; stopProc.part() }
-      function part() {
-        if (--parts > 0) return
-        // Stopped, the row says so.
-        root.notice = ""
-        if (code !== 0 && code !== 4) {
-          var said = String(stopErr.text || "").trim().replace(/^karchy-vm: /gm, "")
-          root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : Commons.I18n.t("vms.didntWork")
-          root.errorStatus = code
-        }
-        root.refresh()
-        stopProc.destroy()
-      }
-    }
+  // Waits for the guest (up to 90 s): "Shutting down… 0:23" meanwhile. A
+  // guest that ignores it (exit status 4) reads "Didn't shut down" from the
+  // list, and its page offers Force off.
+  function stopVm(name) {
+    root.act(name, "stop", ["stop", name], "stop")
   }
 
   function openVm(name) { Quickshell.execDetached(["karchy-vm", "open", name]) }
 
   // Follow-ups live here, not in a page: a page can be gone (create swaps
-  // to the new VM's page) by the time its command finishes.
-  function startAndOpen(name) {
-    // Quiet: the screen opens and the row says Running.
-    root.run(["start", name], "Starting " + name, function() { root.openVm(name) }, true)
+  // to the new VM's page) by the time its command finishes. The screen
+  // opens once the VM runs, if its page is still the one shown.
+  function startAndOpen(name, args, tag) {
+    root.act(name, "start", args || ["start", name], tag || "start", function() {
+      if (root.selected === name) root.openVm(name)
+    })
   }
 
-  // Shut down and start again, up to 90 s for the guest; quiet: Restart is
-  // busy meanwhile and the row says Running again.
+  // Shut down and start again, up to 90 s for the guest.
   function restartVm(name) {
-    root.run(["restart", name], "Restarting " + name, null, true)
+    root.act(name, "restart", ["restart", name], "restart")
   }
 
-  // A stopped VM's copy, whose page then shows.
+  // A stopped VM's copy; its page shows when done, if the original's still
+  // does, else the result is said where the person is.
   function cloneVm(name, copy) {
-    root.run(["clone", name, copy], "Cloning " + name, function() {
-      root.cloneFor = ""
-      root.selected = copy
-    }, true)
+    root.act(name, "clone", ["clone", name, copy], "clone", function() {
+      if (root.cloneFor === name) root.cloneFor = ""
+      if (root.selected === name) {
+        root.selected = copy
+        Qt.callLater(root.focusList)
+      }
+    })
   }
 
-  // Quiet: the new VM's row is selected, with its own Start.
+  // The new VM's page shows when it is made, if the New VM page still does.
   function createVm(args, name, start) {
-    root.run(args, "Creating " + name, function() {
+    root.creating = name
+    root.act(name, "create", args, "create", function() {
       root.createIso = ""
-      root.selected = name
+      if (root.selected === "") {
+        root.selected = name
+        Qt.callLater(root.focusList)
+      }
       if (start) root.startAndOpen(name)
-    }, true)
+    })
+  }
+
+  // A run is over and shows: say what it did where it applies.
+  function settled(name, op) {
+    var failed = op.code !== 0 && op.code !== 4
+    var said = String(failed ? op.err : op.out).trim().replace(/^karchy-vm: /gm, "")
+    var lines = said.split("\n")
+    var last = lines[lines.length - 1] || ""
+    if (op.action === "create") root.creating = ""
+    if (root.saveState.name === name && op.tag === "set:" + root.saveState.key)
+      root.saveState = failed ? ({}) : { name: name, key: root.saveState.key, state: "saved" }
+    var wantedSay = root.sayFor[name] === true
+    if (wantedSay) { var s = Object.assign({}, root.sayFor); delete s[name]; root.sayFor = s }
+    var here = root.selected === name || (op.action === "create" && root.selected === "")
+    if (here) {
+      if (failed) {
+        // karchy-vm kept it on the VM (shown with Try again), unless it
+        // failed before it knew the VM: then it is said here.
+        var vm = Model.find(root.vms, name)
+        if (!vm || !vm.failed) {
+          root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : Commons.I18n.t("vms.didntWork")
+          root.errorStatus = op.code
+        }
+      } else if (wantedSay) root.notice = last
+    } else if (failed) {
+      root.elsewhere = { name: name, kind: "error", text: Commons.I18n.t("vms.resultFor").arg(name).arg(Model.failureLabel(op.action)),
+        details: said, gone: op.action === "create" }
+    } else if (["clone", "create", "snapshot-restore", "set:disk_size", "delete"].indexOf(op.action) !== -1) {
+      root.elsewhere = { name: name, kind: "info", text: last, gone: op.action === "delete" }
+    }
+    if (op.action.indexOf("set:") === 0) root.nextSet(name)
+    root.refreshSnapshots()
+    Qt.callLater(root.keepFocus)
+  }
+
+  // The keyboard was on a control that went with the change (Start once the
+  // VM runs, a snapshot's row, a deleted VM's page): it goes to the page's
+  // main action, else the list, instead of nowhere.
+  function keepFocus() {
+    var f = frame.Window.activeFocusItem
+    if (f && f.visible && f !== frame && f !== window.contentItem) {
+      for (var p = f; p; p = p.parent) if (!p.visible) { f = null; break }
+      if (f) return
+    }
+    if (pageLoader.item && typeof pageLoader.item.focusMain === "function" && pageLoader.item.focusMain()) return
+    root.focusList()
   }
 
   // The portal's file chooser, through karchy-vm (out of the shell's process).
@@ -300,10 +389,10 @@ Item {
   }
 
   function isoChosen(path) {
-    if (root.isoTarget === "share" && root.current) root.run(["share", "add", root.selected, path], "Adding folder", null, true)
+    if (root.isoTarget === "share" && root.current) root.act(root.selected, "share", ["share", "add", root.selected, path], "share-add")
     else if (root.isoTarget === "create") root.createIso = path
     else if (root.isoTarget === "set") root.setKey("iso", path)
-    else if (root.isoTarget === "boot" && root.current) root.run(["start", root.selected, "--iso", path], "Starting " + root.selected, null, true)
+    else if (root.isoTarget === "boot" && root.current) root.startAndOpen(root.selected, ["start", root.selected, "--iso", path], "boot")
     root.isoTarget = ""
   }
 
@@ -326,10 +415,18 @@ Item {
     }
   }
 
+  Actions {
+    id: actions
+    clockWanted: root.opened && root.vms.some(function(vm) { return !!root.activityOf(vm) })
+    onEnded: root.refresh()
+    onSettled: function(name, op) { root.settled(name, op) }
+  }
+
   Process {
     id: listProc
+    property int gen: 0
     command: ["karchy-vm", "list", "--json"]
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.update(text) }
+    stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.update(text, listProc.gen) }
     onExited: {
       if (!root.refreshQueued) return
       root.refreshQueued = false
@@ -393,48 +490,14 @@ Item {
     id: snapProc
     stdout: StdioCollector {
       waitForEnd: true
+      // The same list again changes nothing, so a snapshot's buttons keep
+      // the keyboard.
       onStreamFinished: {
         root.snapshotsReadAt = new Date()
-        try { root.snapshots = JSON.parse(text.trim() || "[]") } catch (e) { root.snapshots = [] }
+        var list = []
+        try { list = JSON.parse(text.trim() || "[]") } catch (e) {}
+        if (JSON.stringify(list) !== JSON.stringify(root.snapshots)) root.snapshots = list
       }
-    }
-  }
-
-  // Exit and the end of each stream come in no fixed order; finish once all
-  // three are in.
-  Process {
-    id: actionProc
-    property var after: null
-    property bool quiet: false
-    property int pendingParts: 0
-    property int exitCode: 0
-    property string outText: ""
-    property string errText: ""
-    stdout: StdioCollector { waitForEnd: true; onStreamFinished: { actionProc.outText = text; actionProc.part() } }
-    stderr: StdioCollector { waitForEnd: true; onStreamFinished: { actionProc.errText = text; actionProc.part() } }
-    onExited: function(code) { exitCode = code; part() }
-
-    function part() {
-      if (--pendingParts > 0) return
-      var after = actionProc.after
-      actionProc.after = null
-      root.busy = ""
-      // 4: a restart's guest ignored the shutdown; the page says so from
-      // the list, with Force off.
-      if (exitCode === 4) {
-        root.errorStatus = exitCode
-      } else if (exitCode !== 0) {
-        var said = String(errText || "").trim().replace(/^karchy-vm: /gm, "")
-        // karchy-vm writes its errors as a command line's, in lower case.
-        root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : Commons.I18n.t("vms.didntWork")
-        root.errorStatus = exitCode
-      } else {
-        var out = String(outText || "").trim().split("\n")
-        if (!actionProc.quiet) root.notice = out[out.length - 1] || ""
-        if (typeof after === "function") Qt.callLater(after)
-      }
-      root.refresh()
-      root.refreshSnapshots()
     }
   }
 
@@ -598,10 +661,13 @@ Item {
                     vm: modelData
                     showOpen: false
                     brief: true
+                    activity: root.activityOf(modelData)
+                    now: actions.now
                     current: root.selected === modelData.name
                     hasCursor: pointerOver || (vmList.activeFocus && current)
                     foreground: Commons.Color.foreground
-                    surface: Commons.Color.background
+                    // The sidebar's own tint under the rows.
+                    surface: Qt.tint(Commons.Color.background, sidebar.color)
                     onCurrentChanged: if (current) listFlick.contentY = Math.max(0, Math.min(y, listFlick.contentHeight - listFlick.height))
                     onClicked: {
                       root.selected = modelData.name
@@ -637,7 +703,7 @@ Item {
         value: root.selected
         options: (root.installed ? [{ value: "", label: Commons.I18n.t("vms.newVm"), icon: Icons.glyph("ui.add") }] : [])
           .concat(root.rows.map(function(vm, i) {
-            return { value: vm.name, label: vm.name, icon: Icons.glyph(Model.osIcon(vm.os)), detail: Model.stateText(vm),
+            return { value: vm.name, label: vm.name, icon: Icons.glyph(Model.osIcon(vm.os)), detail: Model.stateText(vm, root.activityOf(vm), actions.now),
               separator: i === 0 && root.installed }
           }))
         onChanged: function(value) { root.selected = value }
@@ -666,6 +732,7 @@ Item {
           spacing: Style.spacing.xxl
 
           Loader {
+            id: pageLoader
             Layout.fillWidth: true
             active: root.opened
             sourceComponent: !root.installed ? notInstalledPage : (root.current ? detailPage : createPage)
@@ -709,12 +776,15 @@ Item {
   }
 
   // Restoring offers to keep the current state as a snapshot first, ticked;
-  // then nothing is lost, and the question says so.
+  // then nothing is lost, and the question says so. Restore… is busy
+  // through both: "Taking snapshot…", then "Restoring…".
   function restoreSnapshot(vm, snap) {
     root.ask("", Commons.I18n.t("vms.restore"), function() {
-      var restore = function() { root.run(["snapshot", "restore", vm, snap], "Restoring " + snap) }
+      var tag = "restore:" + snap
+      var restore = function() { root.act(vm, "snapshot-restore", ["snapshot", "restore", vm, snap], tag, null, true) }
       if (!confirm.checked) { restore(); return }
-      root.run(["snapshot", "create", vm, Model.snapshotName(new Date(), root.snapshots)], "Saving snapshot", restore)
+      root.act(vm, "snapshot-create", ["snapshot", "create", vm, Model.snapshotName(new Date(), root.snapshots)], tag,
+        function() { Qt.callLater(restore) })
     }, Commons.I18n.t("vms.snapshotFirst"))
     confirm.message = Qt.binding(function() {
       return (confirm.checked ? Commons.I18n.t("vms.restoreAskKept") : Commons.I18n.t("vms.restoreAsk")).arg(vm).arg(snap)
@@ -762,13 +832,13 @@ Item {
       readonly property var errors: Model.createErrors({ name: name, diskText: diskText, ram: ram },
         { free: root.hostFree, memory: root.hostMemory }, root.vms, tried)
       readonly property bool valid: errors.name === "" && errors.disk === "" && errors.ram === "" && name !== ""
-      readonly property bool creating: root.busy.indexOf("Creating") === 0
+      readonly property bool creating: root.creating !== ""
       // karchy-vm create's refusal of the ISO (exit status 3: moved or deleted since it was
       // chosen) goes beside the ISO, not above the page.
       readonly property string isoError: root.error !== "" && root.errorStatus === 3 ? Commons.I18n.t("vms.isoGone") : ""
 
       function create() {
-        if (root.busy !== "") return
+        if (form.creating) return
         form.tried = true
         if (!valid) {
           // The keyboard goes to the first field that needs a change.
@@ -804,6 +874,7 @@ Item {
         explanation: Commons.I18n.t("vms.newVmFolder")
       }
 
+      Elsewhere {}
       Messages { visible: form.isoError === "" && (root.error !== "" || root.notice !== "") }
 
       Section {
@@ -929,7 +1000,6 @@ Item {
         variant: "primary"
         text: Commons.I18n.t("vms.createVm")
         iconText: Icons.glyph("ui.add")
-        enabled: root.busy === "" || form.creating
         busy: form.creating
         onClicked: form.create()
       }
@@ -944,8 +1014,33 @@ Item {
       // The page outlives a deleted VM by a moment.
       readonly property var vm: root.current || ({ name: "", state: "stopped", cpus: 1 })
       readonly property bool running: root.currentRunning
-      readonly property bool editable: !running && root.busy === ""
-      readonly property string role: Model.statusRole(vm)
+      // What is under way on it, from here or elsewhere; what conflicts
+      // with it waits.
+      readonly property var activity: root.activityOf(root.current)
+      readonly property bool busy: !!activity
+      readonly property string tag: root.tagOf(vm.name)
+      // The header keeps its buttons through a start or a restart, so the
+      // busy one stays where it was pressed.
+      readonly property bool starting: tag === "start" || tag === "boot"
+      readonly property bool restarting: tag === "restart"
+      readonly property bool editable: !running && !busy
+      // The settings stay usable while one of them saves.
+      readonly property bool settable: !running && (!busy || tag.indexOf("set:") === 0)
+      readonly property string role: Model.statusRole(vm, activity)
+      readonly property var failure: Model.failure(vm, activity)
+      // The keyboard on the page's main action, if it has one to take it.
+      function focusMain() {
+        var b = startButton.visible ? startButton : showButton.visible ? showButton : null
+        if (!b) return false
+        b.forceActiveFocus()
+        return true
+      }
+      // Which section a saved setting is in, for its Saving… and Saved.
+      function saveNote(keys) {
+        var s = root.saveState
+        if (s.name !== vm.name || keys.indexOf(s.key) === -1) return ""
+        return s.state === "saving" ? Commons.I18n.t("vms.savingDots") : Commons.I18n.t("vms.saved")
+      }
       // The list is read again after each change; the rows are rebuilt only
       // when the folders change, so a mount point being typed stays put.
       readonly property string foldersJson: JSON.stringify(vm.folders || [])
@@ -956,44 +1051,51 @@ Item {
         iconName: Model.osIcon(detail.vm.os)
         iconColor: detail.running ? Commons.Color.foreground : Commons.Color.textSecondary
         title: detail.vm.name
-        status: Model.stateText(detail.vm)
+        status: Model.stateText(detail.vm, detail.activity, actions.now)
         statusColor: detail.role === "success" ? Commons.Color.status.success
           : detail.role === "warning" ? Commons.Color.status.warning
+          : detail.role === "error" ? Commons.Color.status.error
           : Commons.Color.textSecondary
 
+        // Each stays while its own run goes on, even once the state it was
+        // for has gone (a restart's VM is off for a moment).
         Button {
-          visible: detail.vm.state === "running"
+          visible: (detail.vm.state === "running" && !detail.starting) || busy
           focusable: true
           text: Commons.I18n.t("vms.restart")
           iconText: Icons.glyph("system.reboot")
           bordered: true
-          busy: root.busy === "Restarting " + detail.vm.name
-          enabled: root.busy === "" || busy
+          busy: detail.tag === "restart"
+          enabled: !detail.busy || busy
           onClicked: root.restartVm(detail.vm.name)
         }
         Button {
-          visible: detail.vm.state === "running"
+          visible: (detail.vm.state === "running" && !detail.starting && !detail.restarting) || busy
           focusable: true
           text: Commons.I18n.t("vms.shutDown")
           iconText: Icons.glyph("system.power")
           bordered: true
+          busy: detail.tag === "stop"
+          enabled: !detail.busy || busy
           onClicked: root.stopVm(detail.vm.name)
         }
         Button {
-          visible: !detail.running
+          visible: (!detail.running && !detail.starting && !detail.restarting) || busy
           focusable: true
           text: Commons.I18n.t("vms.cloneMore")
           iconText: Icons.glyph("files.copy")
           bordered: true
-          busy: root.busy === "Cloning " + detail.vm.name
-          enabled: root.busy === "" || busy
+          // The form's Clone holds the spinner while the form shows.
+          busy: detail.tag === "clone" && !cloneRow.visible
+          enabled: !detail.busy || busy
           onClicked: {
             root.cloneFor = detail.vm.name
             Qt.callLater(function() { cloneName.text = Model.cloneName(detail.vm.name, root.vms); cloneName.forceActiveFocus(); cloneName.selectAll() })
           }
         }
         Button {
-          visible: detail.vm.state === "running"
+          id: showButton
+          visible: detail.vm.state === "running" && !detail.starting
           focusable: true
           variant: "primary"
           text: Commons.I18n.t("vms.showScreen")
@@ -1001,13 +1103,14 @@ Item {
           onClicked: root.openVm(detail.vm.name)
         }
         Button {
-          visible: !detail.running
+          id: startButton
+          visible: (!detail.running && !detail.restarting) || busy
           focusable: true
           variant: "primary"
           text: Commons.I18n.t("vms.start")
           iconText: Icons.glyph("media.play")
-          busy: root.busy.indexOf("Starting") === 0
-          enabled: root.busy === "" || busy
+          busy: detail.tag === "start"
+          enabled: !detail.busy || busy
           onClicked: root.startAndOpen(detail.vm.name)
         }
       }
@@ -1031,7 +1134,7 @@ Item {
         readonly property string problem: Model.find(root.vms, copy) ? Commons.I18n.t("vms.nameTaken").arg(copy)
           : copy !== "" && !Model.validName(copy) ? Commons.I18n.t("vms.nameChars") : ""
         function go() {
-          if (copy === "" || problem !== "" || root.busy !== "") return
+          if (copy === "" || problem !== "" || detail.busy) return
           root.cloneVm(detail.vm.name, copy)
         }
 
@@ -1044,6 +1147,7 @@ Item {
             Layout.maximumWidth: Style.size(280)
             Layout.fillWidth: true
             Accessible.name: Commons.I18n.t("vms.copyName")
+            readOnly: detail.tag === "clone"
             onAccepted: cloneRow.go()
             Keys.onEscapePressed: root.cloneFor = ""
           }
@@ -1051,22 +1155,52 @@ Item {
             focusable: true
             variant: "primary"
             text: Commons.I18n.t("vms.clone")
-            busy: root.busy === "Cloning " + detail.vm.name
-            enabled: (cloneRow.copy !== "" && cloneRow.problem === "" && root.busy === "") || busy
+            busy: detail.tag === "clone"
+            enabled: (cloneRow.copy !== "" && cloneRow.problem === "" && !detail.busy) || busy
             onClicked: cloneRow.go()
           }
           Button {
             focusable: true
             bordered: true
             text: Commons.I18n.t("common.cancel")
-            enabled: root.busy === ""
+            enabled: detail.tag !== "clone"
             onClicked: root.cloneFor = ""
           }
           Item { Layout.fillWidth: true }
         }
       }
 
+      Elsewhere {}
       Messages {}
+
+      // Its last action failed, whoever asked (karchy-vm keeps it): what,
+      // why behind Details, Try again, until the next action or Dismiss.
+      InlineMessage {
+        Layout.fillWidth: true
+        visible: !!detail.failure
+        kind: "error"
+        // The reason, karchy-vm's last line ("QEMU: could not open disk
+        // image …"); all it said behind Details. The header says what failed.
+        readonly property var lines: visible ? String(detail.failure.message || "").trim().split("\n") : []
+        readonly property string reason: lines.length > 0 ? lines[lines.length - 1] : ""
+        // karchy-vm's own words begin a sentence; a program's ("qemu-system-
+        // x86_64: …") keep its name as written.
+        text: !visible ? "" : reason === "" ? Model.failureLabel(detail.failure.action) + "."
+          : /^\S+:\s/.test(reason) ? reason : reason.charAt(0).toUpperCase() + reason.slice(1)
+        details: lines.length > 1 ? lines.join("\n") : ""
+        readonly property bool canRetry: visible && (!!actions.failedRuns[detail.vm.name] || !!Model.retryArgs(detail.vm))
+        actionText: canRetry ? Commons.I18n.t("vms.tryAgain") : ""
+        onAction: {
+          if (actions.retry(detail.vm.name)) return
+          var args = Model.retryArgs(detail.vm)
+          if (args) root.act(detail.vm.name, args[0], args, args[0])
+        }
+        dismissible: true
+        onDismissed: {
+          actions.forget(detail.vm.name)
+          Quickshell.execDetached(["karchy-vm", "__dismiss", detail.vm.name])
+        }
+      }
 
       // The guest ignored the last shutdown: until it stops, is asked again
       // or its screen is shown (where it can be shut down from inside).
@@ -1114,13 +1248,14 @@ Item {
       // and the installer.
       Section {
         title: Commons.I18n.t("vms.hardware")
+        trailing: SaveNote { text: detail.saveNote(["cpus", "ram", "disk_size", "iso", "screens", "audio", "net"]) }
 
         GridLayout {
           Layout.fillWidth: true
           columns: root.wide ? 2 : 1
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
-          enabled: detail.editable
+          enabled: detail.settable
 
           FormLabel { text: Commons.I18n.t("vms.cpus") }
           NumberField {
@@ -1137,6 +1272,7 @@ Item {
             showLabel: false
             value: detail.vm.ram
             options: ramOptions(detail.vm.ram)
+            busy: detail.tag === "set:ram"
             onChanged: function(value) { root.setKey("ram", value) }
           }
 
@@ -1162,7 +1298,7 @@ Item {
               text: Commons.I18n.t("vms.grow")
               bordered: true
               enabled: Model.sizeBytes(parent.newSize) > detail.vm.disk_size
-              busy: root.busy === "Saving disk_size"
+              busy: detail.tag === "set:disk_size"
               onClicked: {
                 root.setKey("disk_size", parent.newSize, true)
                 growField.text = ""
@@ -1174,14 +1310,16 @@ Item {
           FormLabel { text: Commons.I18n.t("vms.installerIso") }
           IsoPicker {
             path: detail.vm.iso
+            choosing: root.isoTarget === "set" || detail.tag === "set:iso"
             onBrowse: root.chooseIso("set")
             onClear: root.setKey("iso", "")
             // Start from another ISO, this once: a rescue disc, an update.
             Button {
-              visible: !detail.running
+              visible: !detail.running || busy
               focusable: true
               text: Commons.I18n.t("vms.bootOnce")
               bordered: true
+              busy: root.isoTarget === "boot" || detail.tag === "boot"
               onClicked: root.chooseIso("boot")
             }
             Item { Layout.fillWidth: true }
@@ -1206,7 +1344,8 @@ Item {
         SettingRow {
           // This page's label column (FormLabel).
           labelWidth: Style.size(140)
-          enabled: detail.editable
+          enabled: detail.settable || busy
+          busy: detail.tag === "set:net"
           label: Commons.I18n.t("vms.network")
           info: Commons.I18n.t("vms.networkInfo")
           checked: detail.vm.net === "user"
@@ -1218,13 +1357,14 @@ Item {
       // the VM is made, and rarely after.
       Section {
         title: Commons.I18n.t("vms.advanced")
+        trailing: SaveNote { text: detail.saveNote(["os", "display", "disk_bus", "nic", "uefi", "secureboot", "tpm"]) }
 
         GridLayout {
           Layout.fillWidth: true
           columns: root.wide ? 2 : 1
           columnSpacing: Style.spacing.xxl
           rowSpacing: Style.spacing.md
-          enabled: detail.editable
+          enabled: detail.settable
 
           FormLabel { text: Commons.I18n.t("vms.system") }
           ButtonGroup {
@@ -1258,11 +1398,12 @@ Item {
         ColumnLayout {
           Layout.fillWidth: true
           spacing: Style.spacing.md
-          enabled: detail.editable
 
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
+            enabled: detail.settable || busy
+            busy: detail.tag === "set:uefi"
             label: Commons.I18n.t("vms.uefi")
             info: Commons.I18n.t("vms.uefiInfo")
             checked: detail.vm.uefi === "yes"
@@ -1271,6 +1412,8 @@ Item {
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
+            enabled: detail.settable || busy
+            busy: detail.tag === "set:secureboot"
             label: Commons.I18n.t("vms.secureBoot")
             info: Commons.I18n.t("vms.secureBootInfo")
             checked: detail.vm.secureboot === "yes"
@@ -1279,6 +1422,8 @@ Item {
           SettingRow {
             // This page's label column (FormLabel).
             labelWidth: Style.size(140)
+            enabled: detail.settable || busy
+            busy: detail.tag === "set:tpm"
             label: Commons.I18n.t("vms.tpm")
             info: Commons.I18n.t("vms.tpmInfo")
             checked: detail.vm.tpm === "yes"
@@ -1292,14 +1437,14 @@ Item {
       Section {
         visible: detail.vm.os === "linux"
         title: Commons.I18n.t("vms.sharedFolders")
-        subtitle: detail.folders.length === 0 ? Commons.I18n.t("vms.none") : ""
+        subtitle: detail.folders.length === 0 && !detail.tag.startsWith("share") ? Commons.I18n.t("vms.none") : ""
         info: Commons.I18n.t("vms.sharedInfo")
         trailing: Button {
           focusable: true
           text: Commons.I18n.t("vms.addFolder")
           iconText: Icons.glyph("ui.add")
           bordered: true
-          busy: root.busy === "Adding folder" || root.isoTarget === "share"
+          busy: detail.tag === "share-add" || root.isoTarget === "share"
           enabled: detail.editable || busy
           onClicked: root.chooseShare()
         }
@@ -1344,8 +1489,8 @@ Item {
                 onEditingFinished: {
                   var at = text.trim()
                   if (at === folderRow.modelData.at) return
-                  root.run(["share", "set", detail.vm.name, folderRow.modelData.name, "--at", at === "" ? "none" : at],
-                    "Saving folder " + folderRow.modelData.name, null, true)
+                  root.act(detail.vm.name, "share", ["share", "set", detail.vm.name, folderRow.modelData.name, "--at", at === "" ? "none" : at],
+                    "share-at:" + folderRow.modelData.name)
                 }
               }
               Dropdown {
@@ -1355,10 +1500,10 @@ Item {
                 accessibleName: Commons.I18n.t("vms.accessTo").arg(folderRow.modelData.name)
                 value: folderRow.modelData.read_only ? "ro" : "rw"
                 options: [{ value: "rw", label: Commons.I18n.t("vms.readWrite") }, { value: "ro", label: Commons.I18n.t("vms.readOnly") }]
-                busy: root.busy === "Saving access " + folderRow.modelData.name
+                busy: detail.tag === "share-access:" + folderRow.modelData.name
                 onChanged: function(value) {
-                  root.run(["share", "set", detail.vm.name, folderRow.modelData.name, value === "ro" ? "--read-only" : "--read-write"],
-                    "Saving access " + folderRow.modelData.name, null, true)
+                  root.act(detail.vm.name, "share", ["share", "set", detail.vm.name, folderRow.modelData.name, value === "ro" ? "--read-only" : "--read-write"],
+                    "share-access:" + folderRow.modelData.name)
                 }
               }
             }
@@ -1377,9 +1522,9 @@ Item {
               iconText: Icons.glyph("ui.delete")
               tooltipText: Commons.I18n.t("vms.stopSharing")
               hoverColor: Commons.Color.status.error
-              busy: root.busy === "Removing folder " + folderRow.modelData.name
+              busy: detail.tag === "share-remove:" + folderRow.modelData.name
               enabled: detail.editable || busy
-              onClicked: root.run(["share", "remove", detail.vm.name, folderRow.modelData.name], "Removing folder " + folderRow.modelData.name, null, true)
+              onClicked: root.act(detail.vm.name, "share", ["share", "remove", detail.vm.name, folderRow.modelData.name], "share-remove:" + folderRow.modelData.name)
             }
           }
         }
@@ -1392,7 +1537,6 @@ Item {
         // The list's add action, on its heading line.
         trailing: RowLayout {
           spacing: Style.spacing.lg
-          enabled: detail.editable
           // A dated name is filled in, and kept current as snapshots come
           // and go, until the person types their own.
           TextField {
@@ -1401,6 +1545,7 @@ Item {
             readonly property string suggested: Model.snapshotName(root.snapshotsReadAt, root.snapshots)
             Layout.minimumWidth: Style.spacing.rowButtonWidth
             Layout.preferredWidth: Style.size(200)
+            enabled: detail.editable
             text: suggested
             onSuggestedChanged: if (!edited) text = suggested
             placeholderText: Commons.I18n.t("vms.snapshotName")
@@ -1415,11 +1560,11 @@ Item {
             iconText: Icons.glyph("snapshot")
             bordered: true
             readonly property string snap: snapName.text.trim() !== "" ? snapName.text.trim() : snapName.suggested
-            enabled: Model.validName(snap) || busy
-            busy: root.busy === "Saving snapshot"
+            enabled: (detail.editable && Model.validName(snap)) || busy
+            busy: detail.tag === "snapshot"
             onClicked: {
               if (!Model.validName(snap)) return
-              root.run(["snapshot", "create", detail.vm.name, snap], "Saving snapshot")
+              root.act(detail.vm.name, "snapshot-create", ["snapshot", "create", detail.vm.name, snap], "snapshot")
               snapName.edited = false
               snapName.text = snapName.suggested
             }
@@ -1461,7 +1606,7 @@ Item {
               focusable: true
               text: Commons.I18n.t("vms.restoreMore")
               bordered: true
-              busy: root.busy === "Restoring " + modelData.name
+              busy: detail.tag === "restore:" + modelData.name
               enabled: detail.editable || busy
               onClicked: root.restoreSnapshot(detail.vm.name, modelData.name)
             }
@@ -1472,10 +1617,10 @@ Item {
               iconText: Icons.glyph("ui.delete")
               tooltipText: Commons.I18n.t("vms.deleteSnapshot")
               hoverColor: Commons.Color.status.error
-              busy: root.busy === "Deleting snapshot " + modelData.name
+              busy: detail.tag === "snapdel:" + modelData.name
               enabled: detail.editable || busy
               onClicked: root.ask(Commons.I18n.t("vms.deleteSnapshotAsk").arg(modelData.name), Commons.I18n.t("common.delete"), function() {
-                root.run(["snapshot", "delete", detail.vm.name, modelData.name], "Deleting snapshot " + modelData.name)
+                root.act(detail.vm.name, "snapshot-delete", ["snapshot", "delete", detail.vm.name, modelData.name], "snapdel:" + modelData.name)
               })
             }
           }
@@ -1490,17 +1635,19 @@ Item {
           title: Commons.I18n.t("vms.forceOff")
           description: Commons.I18n.t("vms.forceOffNote")
           actionText: Commons.I18n.t("vms.forceOffMore")
-          actionBusy: root.busy === "Forcing off"
+          // The way out of a shutdown the guest takes its time over.
+          actionBusy: killProc.running && killProc.vmName === detail.vm.name
+          actionEnabled: !detail.busy || detail.activity.action === "stop" || actionBusy
           onTriggered: root.forceOff(detail.vm.name)
         }
         DangerRow {
           title: Commons.I18n.t("vms.deleteThis")
           description: (detail.running ? Commons.I18n.t("vms.deletesRunning") : Commons.I18n.t("vms.deletes")).arg(detail.vm.path)
           actionText: Commons.I18n.t("vms.deleteVm")
-          actionBusy: root.busy === "Deleting"
+          actionBusy: detail.tag === "delete"
           actionEnabled: detail.editable || actionBusy
           onTriggered: root.ask(Commons.I18n.t("vms.deleteAsk").arg(detail.vm.name), Commons.I18n.t("common.delete"), function() {
-            root.run(["delete", detail.vm.name, "--yes"], "Deleting")
+            root.act(detail.vm.name, "delete", ["delete", detail.vm.name, "--yes"], "delete")
           })
         }
       }
@@ -1524,6 +1671,19 @@ Item {
 
   // ---------- Small parts ----------
 
+  // A result for another VM than the one shown ("arch: Couldn't start"),
+  // with Show to go to it, until dismissed or that VM is shown.
+  component Elsewhere: InlineMessage {
+    Layout.fillWidth: true
+    kind: root.elsewhere ? root.elsewhere.kind : "info"
+    text: root.elsewhere ? root.elsewhere.text : ""
+    details: root.elsewhere && root.elsewhere.details ? root.elsewhere.details : ""
+    actionText: root.elsewhere && !root.elsewhere.gone ? Commons.I18n.t("vms.show") : ""
+    onAction: { var name = root.elsewhere.name; root.elsewhere = null; root.selected = name }
+    dismissible: true
+    onDismissed: root.elsewhere = null
+  }
+
   // The last command's error, or its message once it worked.
   component Messages: ColumnLayout {
     Layout.fillWidth: true
@@ -1541,6 +1701,14 @@ Item {
       dismissible: true
       onDismissed: root.notice = ""
     }
+  }
+
+  // "Saving…", then "Saved", on a settings section's heading line, where
+  // it moves nothing.
+  component SaveNote: Text {
+    color: Commons.Color.textSecondary
+    font.family: Style.font.family
+    font.pixelSize: Style.font.bodySmall
   }
 
   component Body: Text {
@@ -1652,6 +1820,8 @@ Item {
   component IsoPicker: RowLayout {
     id: picker
     property string path: ""
+    // The chooser is open, or what was chosen is being saved.
+    property bool choosing: false
     property string clearText: Commons.I18n.t("vms.clear")
     property string clearTip: Commons.I18n.t("vms.clearTip")
     signal browse()
@@ -1668,6 +1838,7 @@ Item {
       focusable: true
       text: Commons.I18n.t("vms.chooseMore")
       bordered: true
+      busy: picker.choosing
       onClicked: picker.browse()
     }
     Button {
