@@ -25,7 +25,9 @@
 # the install exits 0; the boot asks for the disk password and takes it;
 # `systemctl is-system-running` is running, with no failed unit, also among
 # the person's own; Hyprland and the shell run, the shell answers its IPC
-# ping, Hyprland reports no config errors, and the shell logs no ERROR. The
+# ping, Hyprland reports no config errors, and the shell logs no ERROR and
+# no plugin that failed to load (a warning in its log, but a bar without
+# that icon or panel). The
 # screen is kept as a picture at each start. The checks after nightly's own
 # start, before an update, are written down but don't fail the run: a fix
 # for a broken nightly must still be able to reach it.
@@ -213,7 +215,7 @@ check() {
   fi
   session 'journalctl --user -b -o short-monotonic --no-pager' >"$out/journal-user-$tag.txt" 2>&1
   guest 'journalctl -b -p warning -o short-monotonic --no-pager' >"$out/journal-warnings-$tag.txt" 2>&1
-  shell_errors=$(grep -E '(karchy-shell|quickshell)\[[0-9]+\]: +ERROR' "$out/journal-user-$tag.txt")
+  shell_errors=$(grep -E '(karchy-shell|quickshell)\[[0-9]+\]: +(ERROR|.*(Plugin widget .* failed:|panel plugin .* failed to load|service plugin load failed))' "$out/journal-user-$tag.txt")
   if [[ -z $shell_errors ]]; then
     ok "$at: the shell logged no ERROR"
   else
