@@ -59,13 +59,14 @@ function parse(text, fallback) {
   }
 }
 
-// Containers grouped by Compose project, projects by name, then the
-// containers that belong to none. `onlyRunning` keeps the panel's view.
+// Containers grouped by Compose project: first those in none (project ""),
+// then each project by name; in each group running ones first, then by
+// name. `onlyRunning` keeps the panel's view.
 function group(containers, onlyRunning) {
   var groups = {}
   var order = []
   ;(containers || []).forEach(function(c) {
-    if (onlyRunning && c.state !== "running") return
+    if (onlyRunning && !isRunning(c)) return
     var key = c.project || ""
     if (!groups[key]) {
       groups[key] = []
@@ -74,18 +75,42 @@ function group(containers, onlyRunning) {
     groups[key].push(c)
   })
   order.sort(function(a, b) {
-    if (a === "") return 1
-    if (b === "") return -1
+    if (a === "") return -1
+    if (b === "") return 1
     return a.localeCompare(b)
   })
   return order.map(function(key) {
-    var list = groups[key].slice().sort(function(a, b) {
-      var ra = a.state === "running" ? 0 : 1
-      var rb = b.state === "running" ? 0 : 1
-      return ra !== rb ? ra - rb : a.name.localeCompare(b.name)
-    })
-    return { project: key, containers: list }
+    return { project: key, containers: sorted(groups[key]) }
   })
+}
+
+// The groups' containers in the order they are shown, for stepping
+// through them with the keyboard.
+function flatten(groups) {
+  var list = []
+  ;(groups || []).forEach(function(g) { list = list.concat(g.containers) })
+  return list
+}
+
+// A container's name under its project's heading: the project's prefix
+// left out ("review-blog-worker-1" under review-blog is "worker-1").
+function nameInProject(c) {
+  var name = String(c && c.name || "")
+  var project = String(c && c.project || "")
+  if (project !== "" && name.length > project.length + 1 && name.indexOf(project) === 0 && (name.charAt(project.length) === "-" || name.charAt(project.length) === "_"))
+    return name.slice(project.length + 1)
+  return name
+}
+
+// The worst of a group's states: "error" over "warning" over the rest
+// (statusRole), "" when none has a problem.
+function worstRole(containers, nowMs) {
+  var worst = ""
+  ;(containers || []).forEach(function(c) {
+    var role = problemRole(problem(c, nowMs))
+    if (role === "error" || (role === "warning" && worst === "")) worst = role
+  })
+  return worst
 }
 
 // A published port opens on this machine unless it is bound to one address.

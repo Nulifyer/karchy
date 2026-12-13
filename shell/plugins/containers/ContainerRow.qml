@@ -17,6 +17,9 @@ CursorSurface {
   id: row
 
   property var container: null
+  // The name shown: the container's own, or a shorter one where a heading
+  // already says its Compose project.
+  property string displayName: container ? container.name : ""
   // The action under way ("Stopping…"), or "".
   property string busyText: ""
   property bool showOpen: true
@@ -50,7 +53,7 @@ CursorSurface {
     : Commons.Color.secondaryText(foreground, surface)
   // The status line takes the problem's color; a container that is fine
   // keeps it quiet, its icon saying it runs.
-  readonly property bool problemShown: role === "warning" || role === "error"
+  readonly property bool problemShown: Model.problem(container) !== ""
 
   foreground: Commons.Color.popups.text
   implicitHeight: content.implicitHeight + Style.spacing.rowPaddingX
@@ -105,7 +108,7 @@ CursorSurface {
 
       Text {
         textFormat: Text.PlainText
-        text: row.container ? row.container.name : ""
+        text: row.displayName
         color: row.foreground
         font.family: row.fontFamily
         font.pixelSize: Style.font.body

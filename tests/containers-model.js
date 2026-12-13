@@ -122,6 +122,21 @@ assert.strictEqual(M.cleanupAsk({ containers: "abcdefghij".split(""), images: 0,
   "Remove 10 stopped containers and unused networks?\n\na, b, c, d, e, f, g, h, 2 more\n\nVolumes and tagged images are kept.")
 assert.strictEqual(M.busyLabel(["prune"]), "Cleaning up…")
 
+// The list: containers in no project first, then each project by name;
+// running first in each. Under its project's heading a container's name
+// leaves the project out.
+const list = [c({ name: "z-single", state: "exited", project: "" }), c({ name: "blog-web-1", state: "exited", project: "blog" }),
+  c({ name: "blog-api-1", state: "running", project: "blog" }), c({ name: "a-single", state: "running", project: "" }), c({ name: "app_db_1", state: "running", project: "app" })]
+assert.deepStrictEqual(M.group(list).map((g) => [g.project, g.containers.map((x) => x.name)]),
+  [["", ["a-single", "z-single"]], ["app", ["app_db_1"]], ["blog", ["blog-api-1", "blog-web-1"]]])
+assert.deepStrictEqual(M.flatten(M.group(list)).map((x) => x.name), ["a-single", "z-single", "app_db_1", "blog-api-1", "blog-web-1"])
+assert.deepStrictEqual(M.group(list, true).map((g) => g.containers.length), [1, 1, 1])
+assert.strictEqual(M.nameInProject(list[1]), "web-1")
+assert.strictEqual(M.nameInProject(list[4]), "db_1")
+assert.strictEqual(M.nameInProject(c({ name: "custom", project: "blog" })), "custom")
+assert.strictEqual(M.worstRole([c({ state: "running", status: "Up 1 hour" }), c({ state: "running", health: "unhealthy" })]), "warning")
+assert.strictEqual(M.worstRole([c({ state: "running", health: "unhealthy" }), c({ state: "exited", exitCode: 1 })]), "error")
+
 // The busy words of the new actions.
 assert.strictEqual(M.busyLabel(["shell", "web"]), "Opening shell…")
 assert.strictEqual(M.busyLabel(["remove-volume", "spare"]), "Removing…")

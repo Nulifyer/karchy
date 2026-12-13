@@ -108,8 +108,11 @@ Item {
   readonly property string engineLine: root.engine === "" ? ""
     : root.engineError !== "" ? Model.engineName(root.engine)
     : Commons.I18n.tn("containers.runningEngine", root.runningCount).arg(Commons.I18n.formatNumber(root.runningCount)).arg(Model.engineName(root.engine))
-  readonly property var rows: Model.sorted(containers)
-  readonly property var listRows: Model.filtered(rows, filter)
+  // The list: containers in no Compose project first, then each project's
+  // under its name (Model.group); listRows is the same in that order.
+  readonly property var rows: Model.flatten(Model.group(containers))
+  readonly property var listGroups: Model.group(Model.filtered(containers, filter))
+  readonly property var listRows: Model.flatten(listGroups)
   readonly property var current: section === "container" ? Model.find(containers, selectedId) : null
   // The logs are read again every few seconds only while the container
   // runs: a stopped one writes nothing more (D-249).
@@ -572,6 +575,31 @@ Item {
               clip: true
               contentHeight: listColumn.implicitHeight
               boundsBehavior: Flickable.StopAtBounds
+              // More than fits: a scrollbar, in the sidebar's margin beside
+              // the list, so the rows keep their width.
+              ScrollBar.vertical: ListScrollBar {
+                parent: containerList
+                x: containerList.width + (Style.spacing.panelPadding - width) / 2
+                y: listFlick.y
+                height: listFlick.height
+              }
+
+              // The selected container in view, once the list is laid out:
+              // the keyboard moved it, or `open` asked for one.
+              function revealCurrent() {
+                for (var i = 0; i < listColumn.children.length; i++) {
+                  var group = listColumn.children[i]
+                  for (var j = 0; group.children && j < group.children.length; j++) {
+                    var row = group.children[j]
+                    if (row.current === true && typeof row.reveal === "function") { row.reveal(); return }
+                  }
+                }
+              }
+              Timer { id: revealSettle; interval: 50; onTriggered: listFlick.revealCurrent() }
+              Connections {
+                target: root
+                function onSelectedIdChanged() { revealSettle.restart() }
+              }
 
               Column {
                 id: listColumn
@@ -579,25 +607,85 @@ Item {
                 spacing: Style.spacing.sm
 
                 Repeater {
-                  model: root.listRows
-                  delegate: ContainerRow {
+                  model: root.listGroups
+                  delegate: Column {
+                    id: groupColumn
                     required property var modelData
+                    required property int index
                     width: listColumn.width
-                    container: modelData
-                    busyText: root.busy[modelData.id] || ""
-                    showOpen: false
-                    brief: true
-                    usage: Model.isRunning(modelData) ? (root.stats[modelData.id] || null) : null
-                    current: root.section === "container" && root.selectedId === modelData.id
-                    hasCursor: pointerOver || (containerList.activeFocus && current)
-                    foreground: Commons.Color.foreground
-                    surface: Commons.Color.background
-                    onCurrentChanged: if (current) listFlick.contentY = Math.max(0, Math.min(y, listFlick.contentHeight - listFlick.height))
-                    onClicked: {
-                      root.select(modelData)
-                      containerList.forceActiveFocus(Qt.MouseFocusReason)
+                    spacing: Style.spacing.sm
+                    topPadding: modelData.project !== "" && index > 0 ? Style.spacing.md : 0
+
+                    // A Compose project's name, how many of its containers
+                    // run, and its worst state's colour.
+                    RowLayout {
+                      visible: groupColumn.modelData.project !== ""
+                      width: parent.width
+                      spacing: Style.spacing.md
+                      readonly property string role: Model.worstRole(groupColumn.modelData.containers)
+                      readonly property color tone: role === "error" ? Commons.Color.status.error
+                        : role === "warning" ? Commons.Color.status.warning : Commons.Color.textSecondary
+                      Text {
+                        Layout.leftMargin: Style.spacing.xl
+                        text: Icons.glyph("containers.compose")
+                        color: parent.tone
+                        font.family: Icons.family
+                        font.pixelSize: Style.font.bodySmall
+                      }
+                      Text {
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                        text: groupColumn.modelData.project
+                        color: Commons.Color.textSecondary
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.bodySmall
+                        font.bold: true
+                        elide: Text.ElideRight
+                      }
+                      Text {
+                        Layout.rightMargin: Style.spacing.md
+                        textFormat: Text.PlainText
+                        text: Commons.I18n.tn("containers.ofRunning", groupColumn.modelData.containers.length)
+                          .arg(Commons.I18n.formatNumber(Model.runningCount(groupColumn.modelData.containers)))
+                          .arg(Commons.I18n.formatNumber(groupColumn.modelData.containers.length))
+                        color: parent.tone
+                        font.family: Style.font.family
+                        font.pixelSize: Style.font.caption
+                      }
                     }
-                    onPowerToggled: root.power(modelData)
+
+                    Repeater {
+                      model: groupColumn.modelData.containers
+                      delegate: ContainerRow {
+                        required property var modelData
+                        required property int index
+                        width: groupColumn.width
+                        container: modelData
+                        displayName: Model.nameInProject(modelData)
+                        busyText: root.busy[modelData.id] || ""
+                        showOpen: false
+                        brief: true
+                        usage: Model.isRunning(modelData) ? (root.stats[modelData.id] || null) : null
+                        current: root.section === "container" && root.selectedId === modelData.id
+                        hasCursor: pointerOver || (containerList.activeFocus && current)
+                        foreground: Commons.Color.foreground
+                        surface: Commons.Color.background
+                        // Brought into view (listFlick.revealCurrent); the
+                        // first of a project brings its heading along.
+                        function reveal() {
+                          var top = index === 0 ? groupColumn.y : mapToItem(listColumn, 0, 0).y
+                          var bottom = mapToItem(listColumn, 0, height).y
+                          if (top < listFlick.contentY) listFlick.contentY = Math.max(0, top)
+                          else if (bottom > listFlick.contentY + listFlick.height)
+                            listFlick.contentY = Math.min(bottom - listFlick.height, Math.max(0, listFlick.contentHeight - listFlick.height))
+                        }
+                        onClicked: {
+                          root.select(modelData)
+                          containerList.forceActiveFocus(Qt.MouseFocusReason)
+                        }
+                        onPowerToggled: root.power(modelData)
+                      }
+                    }
                   }
                 }
 
