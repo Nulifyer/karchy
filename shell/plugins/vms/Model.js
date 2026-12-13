@@ -255,6 +255,28 @@ function failedNames(vms) {
   return (vms || []).filter(function(vm) { return !!failure(vm, activity(vm, null)) }).map(function(vm) { return vm.name })
 }
 
+// The VMs that need a look, by name: an action failed or the guest didn't
+// shut down. The panel's header counts them and lists them first.
+function problemNames(vms) {
+  var failed = failedNames(vms)
+  return failed.concat(ignoredNames(vms).filter(function(name) { return failed.indexOf(name) === -1 }))
+}
+
+// The panel's order: running, then stopped (its two sections); in each, the
+// VMs with a problem first, so one past the panel's last row still shows.
+function panelRows(vms) {
+  var problems = problemNames(vms)
+  return sorted(vms).sort(function(a, b) {
+    var ra = isRunning(a) ? 0 : 1
+    var rb = isRunning(b) ? 0 : 1
+    if (ra !== rb) return ra - rb
+    var pa = problems.indexOf(a.name) >= 0 ? 0 : 1
+    var pb = problems.indexOf(b.name) >= 0 ? 0 : 1
+    if (pa !== pb) return pa - pb
+    return String(a.name).localeCompare(String(b.name))
+  })
+}
+
 // The bar's dot: "error" when an action failed, "warning" when a guest
 // didn't shut down, "" for none.
 function attention(vms) {

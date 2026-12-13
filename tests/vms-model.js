@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled, problemNames: problemNames, panelRows: panelRows }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -95,6 +95,14 @@ assert.deepStrictEqual(M.failedNames([running, failed]), ["win11"])
 assert.strictEqual(M.attention([running, failed, ignored]), "error")
 assert.strictEqual(M.attention([running, ignored]), "warning")
 assert.strictEqual(M.attention([running, stopped]), "")
+
+// The panel's header counts each VM with a problem once; its rows list
+// them first in their section (running, then stopped).
+const alpine = { name: "alpine", state: "stopped", cpus: 1, ram: "1G", mem_used: 0 }
+assert.deepStrictEqual(M.problemNames([running, failed, ignored, stopped]), ["win11", "arch"])
+assert.deepStrictEqual(M.problemNames([running, stopped]), [])
+assert.deepStrictEqual(M.panelRows([alpine, running, failed]).map(function(vm) { return vm.name }), ["arch", "win11", "alpine"])
+assert.deepStrictEqual(M.panelRows([alpine, running, stopped]).map(function(vm) { return vm.name }), ["arch", "alpine", "win11"])
 
 // Done means shown: a list read begun after the command ended is in.
 assert.strictEqual(M.settled({ ended: false, endGen: 0 }, 5), false)

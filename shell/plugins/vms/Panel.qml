@@ -40,7 +40,7 @@ Panel {
 
   // The panel lists at most this many; the window has the rest.
   readonly property int maxRows: 6
-  readonly property var allRows: Model.sorted(vms)
+  readonly property var allRows: Model.panelRows(vms)
   readonly property var rows: allRows.slice(0, maxRows)
   readonly property int moreCount: Math.max(0, allRows.length - rows.length)
   readonly property var running: Model.runningNames(vms)
@@ -48,6 +48,7 @@ Panel {
   readonly property var ignoredNames: Model.ignoredNames(vms)
   readonly property var failedNames: Model.failedNames(vms)
   readonly property string attention: Model.attention(vms)
+  readonly property var problemNames: Model.problemNames(vms)
   // Stays while open, so shutting the last VM down doesn't pull the panel
   // away mid-look.
   readonly property bool shown: anyRunning || opened
@@ -260,9 +261,17 @@ Panel {
         PanelHero {
           iconText: Icons.glyph("vms")
           title: Commons.I18n.t("vms.title")
-          meta: root.running.length > 0 ? Commons.I18n.tn("vms.runningCount", root.running.length).arg(Commons.I18n.formatNumber(root.running.length))
-      : (root.vms.length > 0 ? Commons.I18n.t("vms.noneRunning") : Commons.I18n.t("vms.none"))
-          metaColor: root.running.length > 0 ? Commons.Color.status.success : dim
+          // A problem colours the header as the bar's dot does: the words
+          // say how many, the rows say which and why.
+          meta: root.problemNames.length > 0
+              ? (root.running.length > 0
+                ? Commons.I18n.tn("vms.runningProblems", root.problemNames.length).arg(Commons.I18n.formatNumber(root.running.length)).arg(Commons.I18n.formatNumber(root.problemNames.length))
+                : Commons.I18n.tn("vms.noneRunningProblems", root.problemNames.length).arg(Commons.I18n.formatNumber(root.problemNames.length)))
+            : root.running.length > 0 ? Commons.I18n.tn("vms.runningCount", root.running.length).arg(Commons.I18n.formatNumber(root.running.length))
+            : root.vms.length > 0 ? Commons.I18n.t("vms.noneRunning") : Commons.I18n.t("vms.none")
+          metaColor: root.attention === "error" ? Commons.Color.status.error
+            : root.attention === "warning" ? Commons.Color.status.warning
+            : root.running.length > 0 ? Commons.Color.status.success : dim
           fontFamily: root.bar.fontFamily
           // Pop out: the same things, and everything else, as a window.
           trailingControl: Component {

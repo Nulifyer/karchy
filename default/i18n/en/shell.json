@@ -2592,6 +2592,14 @@
     "one": "%1 running",
     "other": "%1 running"
   },
+  "vms.runningProblems": {
+    "one": "%1 running, %2 with a problem",
+    "other": "%1 running, %2 with problems"
+  },
+  "vms.noneRunningProblems": {
+    "one": "None running, %1 with a problem",
+    "other": "None running, %1 with problems"
+  },
   "vms.growExample": "e.g. %1",
   "quickInstall.displayLanguages": "Display languages",
   "quickInstall.popular": "Popular",
