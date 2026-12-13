@@ -235,7 +235,7 @@ function statusWords(c, brief, nowMs) {
     if (brief || !time) return Words.t("containers.unhealthy", "Unhealthy")
     return Words.t("containers.unhealthyFor", "Unhealthy, running for %1").replace("%1", time)
   }
-  if (up) return Words.t("containers.runningFor", "Running for %1").replace("%1", time)
+  if (up) return brief ? Words.t("containers.runningState", "Running") : Words.t("containers.runningFor", "Running for %1").replace("%1", time)
   var code = exitCode(c)
   if (code !== null) {
     var exited = /^Exited \((-?\d+)\)\s*(.*)$/.exec(status)

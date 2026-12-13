@@ -23,7 +23,7 @@ const base = { id: "a", name: "a", image: "x", ports: [], health: "", restarts: 
 const c = (o) => Object.assign({}, base, o)
 const say = (x) => [M.problem(x, now), M.statusWords(x, false, now), M.statusWords(x, true, now), M.statusRole(x, now), M.stateIcon(x, now)]
 assert.deepStrictEqual(say(c({ state: "running", status: "Up 3 hours (healthy)", health: "healthy" })),
-  ["", "Running for 3 hours", "Running for 3 hours", "success", "media.play"])
+  ["", "Running for 3 hours", "Running", "success", "media.play"])
 assert.deepStrictEqual(say(c({ state: "running", status: "Up 48 minutes (unhealthy)", health: "unhealthy" })),
   ["unhealthy", "Unhealthy, running for 48 minutes", "Unhealthy", "warning", "ui.warning"])
 // A restart loop: the policy started it again moments ago, whether it is

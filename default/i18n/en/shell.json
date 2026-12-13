@@ -219,6 +219,7 @@
   "containers.notListed": "Its containers aren't listed here. %1",
   "containers.usesWhy": "Containers uses %1 when it has both, because %1 needs no service running.",
   "containers.runningFor": "Running for %1",
+  "containers.runningState": "Running",
   "containers.stopped": "Stopped",
   "containers.stoppedWhen": "Stopped %1",
   "containers.crashed": "Crashed",
