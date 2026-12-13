@@ -73,6 +73,8 @@ Item {
   // "boot" for an ISO, "share" for a folder to share.
   property string isoTarget: ""
   property string createIso: ""
+  // The stopped VM whose Clone… form is open.
+  property string cloneFor: ""
 
   readonly property var rows: Model.sorted(vms)
   readonly property var listRows: Model.filtered(rows, filter)
@@ -148,6 +150,7 @@ Item {
     root.snapshots = []
     root.error = ""
     root.notice = ""
+    root.cloneFor = ""
     content.contentY = 0
     refreshSnapshots()
   }
@@ -254,6 +257,20 @@ Item {
   function startAndOpen(name) {
     // Quiet: the screen opens and the row says Running.
     root.run(["start", name], "Starting " + name, function() { root.openVm(name) }, true)
+  }
+
+  // Shut down and start again, up to 90 s for the guest; quiet: Restart is
+  // busy meanwhile and the row says Running again.
+  function restartVm(name) {
+    root.run(["restart", name], "Restarting " + name, null, true)
+  }
+
+  // A stopped VM's copy, whose page then shows.
+  function cloneVm(name, copy) {
+    root.run(["clone", name, copy], "Cloning " + name, function() {
+      root.cloneFor = ""
+      root.selected = copy
+    }, true)
   }
 
   // Quiet: the new VM's row is selected, with its own Start.
@@ -402,7 +419,11 @@ Item {
       var after = actionProc.after
       actionProc.after = null
       root.busy = ""
-      if (exitCode !== 0) {
+      // 4: a restart's guest ignored the shutdown; the page says so from
+      // the list, with Force off.
+      if (exitCode === 4) {
+        root.errorStatus = exitCode
+      } else if (exitCode !== 0) {
         var said = String(errText || "").trim().replace(/^karchy-vm: /gm, "")
         // karchy-vm writes its errors as a command line's, in lower case.
         root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : Commons.I18n.t("vms.didntWork")
@@ -943,10 +964,33 @@ Item {
         Button {
           visible: detail.vm.state === "running"
           focusable: true
+          text: Commons.I18n.t("vms.restart")
+          iconText: Icons.glyph("system.reboot")
+          bordered: true
+          busy: root.busy === "Restarting " + detail.vm.name
+          enabled: root.busy === "" || busy
+          onClicked: root.restartVm(detail.vm.name)
+        }
+        Button {
+          visible: detail.vm.state === "running"
+          focusable: true
           text: Commons.I18n.t("vms.shutDown")
           iconText: Icons.glyph("system.power")
           bordered: true
           onClicked: root.stopVm(detail.vm.name)
+        }
+        Button {
+          visible: !detail.running
+          focusable: true
+          text: Commons.I18n.t("vms.cloneMore")
+          iconText: Icons.glyph("files.copy")
+          bordered: true
+          busy: root.busy === "Cloning " + detail.vm.name
+          enabled: root.busy === "" || busy
+          onClicked: {
+            root.cloneFor = detail.vm.name
+            Qt.callLater(function() { cloneName.text = Model.cloneName(detail.vm.name, root.vms); cloneName.forceActiveFocus(); cloneName.selectAll() })
+          }
         }
         Button {
           visible: detail.vm.state === "running"
@@ -973,6 +1017,53 @@ Item {
         visible: detail.running
         Layout.topMargin: -Style.spacing.lg
         text: Commons.I18n.t("vms.shutDownToChangeSettings")
+      }
+
+      // Clone…: the copy's name, asked here, a free one filled in.
+      GridLayout {
+        id: cloneRow
+        visible: root.cloneFor === detail.vm.name && !detail.running
+        Layout.fillWidth: true
+        columns: root.wide ? 2 : 1
+        columnSpacing: Style.spacing.xxl
+        rowSpacing: Style.spacing.xs
+        readonly property string copy: cloneName.text.trim()
+        readonly property string problem: Model.find(root.vms, copy) ? Commons.I18n.t("vms.nameTaken").arg(copy)
+          : copy !== "" && !Model.validName(copy) ? Commons.I18n.t("vms.nameChars") : ""
+        function go() {
+          if (copy === "" || problem !== "" || root.busy !== "") return
+          root.cloneVm(detail.vm.name, copy)
+        }
+
+        FieldLabel { text: Commons.I18n.t("vms.copyName") }
+        FieldWithError {
+          error: cloneRow.problem
+          TextField {
+            id: cloneName
+            Layout.preferredWidth: Style.size(280)
+            Layout.maximumWidth: Style.size(280)
+            Layout.fillWidth: true
+            Accessible.name: Commons.I18n.t("vms.copyName")
+            onAccepted: cloneRow.go()
+            Keys.onEscapePressed: root.cloneFor = ""
+          }
+          Button {
+            focusable: true
+            variant: "primary"
+            text: Commons.I18n.t("vms.clone")
+            busy: root.busy === "Cloning " + detail.vm.name
+            enabled: (cloneRow.copy !== "" && cloneRow.problem === "" && root.busy === "") || busy
+            onClicked: cloneRow.go()
+          }
+          Button {
+            focusable: true
+            bordered: true
+            text: Commons.I18n.t("common.cancel")
+            enabled: root.busy === ""
+            onClicked: root.cloneFor = ""
+          }
+          Item { Layout.fillWidth: true }
+        }
       }
 
       Messages {}

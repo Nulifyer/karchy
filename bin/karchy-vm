@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Create and run QEMU/KVM virtual machines (D-63)
-# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | share add <name> <folder> [--name NAME] [--read-only] [--at GUEST-PATH] | share set <name> <share> [--read-only|--read-write] [--at GUEST-PATH|none] | share remove <name> <share> | share list <name> [--json] | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> [--screen 1|2] | watch | stats | choose-iso [title] [folder] | manage [name]
+# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | restart <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | share add <name> <folder> [--name NAME] [--read-only] [--at GUEST-PATH] | share set <name> <share> [--read-only|--read-write] [--at GUEST-PATH|none] | share remove <name> <share> | share list <name> [--json] | clone <name> <new-name> | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> [--screen 1|2] | watch | stats | choose-iso [title] [folder] | manage [name]
 # karchy:examples=karchy vm create alpine --iso ~/Downloads/alpine.iso | karchy vm start alpine | karchy vm open alpine | karchy vm stop alpine
 
 # A VM is a folder in ~/VMs/<name>/: vm.conf (key=value), disk.qcow2, the UEFI
@@ -807,6 +807,46 @@ cmd_stop() {
   say vms.off "$name"
 }
 
+# Shut down as `stop` does (its --timeout too), then start again. A guest
+# that ignores the shutdown keeps running, and restart fails as stop does.
+cmd_restart() {
+  local name=${1:-}
+  [[ -n $name ]] || usage
+  shift
+  # stop exits with its own status when the VM doesn't go off.
+  cmd_stop "$name" "$@"
+  cmd_start "$name"
+}
+
+# A copy of a stopped VM under a new name: its disk with the snapshots in
+# it, the firmware variables and TPM state with their snapshot copies, and
+# its settings and shared folders. Only vm.conf's first line names the VM, and
+# karchy gives QEMU no machine ID or MAC address, so the copy needs none of
+# its own; its TPM is a copy of the original's, so a Windows guest boots
+# with BitLocker and its sign-in PIN as before. Copied with reflinks where
+# the filesystem has them (btrfs, XFS): it takes no room until the two
+# differ. It is made under a hidden name and moved into place once whole.
+cmd_clone() {
+  local src=${1:-} name=${2:-} dir tmp
+  [[ -n $src && -n $name ]] || usage
+  require_vm "$src"
+  check_name "$name"
+  dir=$(vm_dir "$name")
+  [[ ! -e $dir ]] || die "$(karchy-i18n vms.alreadyExists "$name" "$dir")"
+  require_stopped "$src"
+  tmp="$VM_ROOT/.$name.clone"
+  rm -rf "$tmp"
+  trap 'rm -rf "$tmp"' EXIT
+  cp -a --reflink=auto "$(vm_dir "$src")" "$tmp" || die "$(karchy-i18n vms.couldNotClone "$src")"
+  mv -T "$tmp" "$dir"
+  trap - EXIT
+  # The file's first line names the VM it belongs to.
+  load_conf "$name"
+  save_conf "$name"
+  say vms.cloned "$src" "$name"
+  notify_shell
+}
+
 cmd_kill() {
   local name=${1:-}
   [[ -n $name ]] || usage
@@ -1030,7 +1070,9 @@ case ${1:-} in
   create) shift; cmd_create "$@" ;;
   start) shift; cmd_start "$@" ;;
   stop) shift; cmd_stop "$@" ;;
+  restart) shift; cmd_restart "$@" ;;
   kill) shift; cmd_kill "$@" ;;
+  clone) shift; cmd_clone "$@" ;;
   open) shift; cmd_open "$@" ;;
   status) shift; cmd_status "$@" ;;
   set) shift; cmd_set "$@" ;;

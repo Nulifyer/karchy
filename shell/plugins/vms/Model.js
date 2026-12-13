@@ -205,6 +205,14 @@ function snapshotName(date, snapshots) {
   return name
 }
 
+// A copy's name: "<name>-copy", then "-copy-2"… where a VM has it.
+function cloneName(name, vms) {
+  var base = String(name || "").slice(0, 32) + "-copy"
+  var copy = base
+  for (var n = 2; find(vms, copy); n++) copy = base + "-" + n
+  return copy
+}
+
 // Snapshots as the window lists them: the newest first.
 function newestFirst(snapshots) {
   return (snapshots || []).slice().sort(function(a, b) { return (Number(b.date) || 0) - (Number(a.date) || 0) })

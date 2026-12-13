@@ -57,6 +57,8 @@ karchy vm create <name> --iso <file> [--os linux|windows] [--disk 64G] [--ram 4G
 karchy vm start <name> [--iso <file>]
 karchy vm open <name>            # the screen, in spicy
 karchy vm stop <name> [--timeout SEC]
+karchy vm restart <name> [--timeout SEC]
+karchy vm clone <name> <new-name>
 karchy vm list [--json]
 karchy vm status <name> [--json]
 ```
@@ -64,6 +66,8 @@ karchy vm status <name> [--json]
 - The disk boots first. While the disk is empty, the firmware falls through to the ISO saved in `vm.conf`. `start --iso <file>` boots that ISO first, for one boot only.
 - A VM runs headless and keeps running when its window closes, when the shell restarts and after `open` exits. Closing `spicy` does not stop it.
 - `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command exits 4; `status --json` then has `"shutdown_ignored": true`, which the panel and window show as "Didn't shut down", until the VM stops, a shutdown is asked for again or `open` shows its screen. A karchy guest shuts down from its login screen; signed in, the power button opens its power menu, so it stays up. Only then consider `kill`, with the user's agreement.
+- `restart` is `stop` then `start`, and exits as `stop` does when the guest stays up.
+- `clone` copies a stopped VM's whole folder under a new name: settings, disk with its snapshots, UEFI variables, TPM state and shared folders. On btrfs the copy shares the disk's blocks until either VM writes them. The copy is the same installed system, so give a Windows or Linux guest its own computer name inside it when both run on a network.
 - `start` fails with QEMU's own message when a setting is wrong, for example a missing ISO or more memory than the host has.
 - Use `--json` output when you need state. The `state` field is `running`, `starting`, `stopping` or `stopped`.
 - `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` opens the desktop's Open dialog (Files, D-207) and prints the path. Both need the desktop session.
@@ -136,7 +140,7 @@ karchy vm create win11 --os windows --iso ~/Downloads/Win11.iso
 ```
 
 - The Secure Boot firmware starts in Setup Mode, with no keys enrolled. karchy enrolls none.
-- The TPM is `swtpm`, started with the VM. Its state in `tpm/` belongs to that Windows install. Do not delete it or copy it between VMs.
+- The TPM is `swtpm`, started with the VM. Its state in `tpm/` belongs to that Windows install. Do not delete it or copy it into another VM by hand; `clone` copies it with the disk it belongs to.
 - Windows guests get what this list says. Do not offer shared folders or automatic guest drivers: Windows has no 9p driver, and karchy adds no guest drivers.
 
 ## When a VM misbehaves
@@ -159,7 +163,7 @@ karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, 
 
 ## Panel and window
 
-The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen; a row opens the window at that VM, and a VM that didn't shut down puts a dot on the icon. The window (`karchy vm manage`) has creation (New VM takes the ISO first and fills the name and system from its file name until they are changed), its use while it runs, settings in Hardware and Advanced (with the number of screens; Boot once from ISO… on the Installer ISO row), shared folders for Linux guests (Add folder…, each with its mount point, Read/write or Read-only, its mount command to copy, and Stop sharing), snapshots (newest first; Take snapshot has a dated name filled in, and Restore… offers to take one of the current state first), force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command. The window also follows `karchy vm watch`, a line for each change under `~/VMs` and in the sockets folders, so a change made by hand shows too. `karchy vm stats` streams each running VM's CPU (a share of its own CPUs), memory and disk use as a JSON line every two seconds until stopped; the panel and window run it only while they show those figures.
+The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen; a row opens the window at that VM, and a VM that didn't shut down puts a dot on the icon. The window (`karchy vm manage`) has creation (New VM takes the ISO first and fills the name and system from its file name until they are changed), its use while it runs, Restart while it runs and Clone… while stopped, settings in Hardware and Advanced (with the number of screens; Boot once from ISO… on the Installer ISO row), shared folders for Linux guests (Add folder…, each with its mount point, Read/write or Read-only, its mount command to copy, and Stop sharing), snapshots (newest first; Take snapshot has a dated name filled in, and Restore… offers to take one of the current state first), force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command. The window also follows `karchy vm watch`, a line for each change under `~/VMs` and in the sockets folders, so a change made by hand shows too. `karchy vm stats` streams each running VM's CPU (a share of its own CPUs), memory and disk use as a JSON line every two seconds until stopped; the panel and window run it only while they show those figures.
 
 ## karchy as a guest
 

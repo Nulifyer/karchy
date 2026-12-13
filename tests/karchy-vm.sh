@@ -185,7 +185,32 @@ FAKE_STATE=active fake open box
 check "showing its screen clears it" "$(FAKE_STATE=active fake status box --json | jq .shutdown_ignored)" "false"
 FAKE_STATE=active fake stop box --timeout 0 >/dev/null 2>&1
 check "status: off, nothing to say" "$(FAKE_STATE=inactive fake status box --json | jq .shutdown_ignored)" "false"
+out=$(FAKE_STATE=active fake restart box --timeout 0 2>&1)
+check "restart: fails as stop does" "$?" "4"
+hasnt "restart: no start after it" "Started" "$out"
 rm -rf "$tmp/run/karchy-vm/box"
+
+# ---- clone: the whole folder under the new name, the original untouched
+src=$tmp/home/VMs/box
+mkdir -p "$src/tpm" "$src/snapshots"
+echo tpm-state >"$src/tpm/tpm2-00.permall"
+echo vars >"$src/vars.fd"
+echo snap-vars >"$src/snapshots/one.vars.fd"
+vm share add box "$tmp/Docs" --name docs >/dev/null
+check "clone" "$(vm clone box copy)" "Cloned 'box' as 'copy'."
+for f in disk.qcow2 vars.fd tpm/tpm2-00.permall snapshots/one.vars.fd; do
+  check "clone: $f" "$(cmp -s "$src/$f" "$tmp/home/VMs/copy/$f" && echo same)" "same"
+done
+check "clone: its own name in vm.conf" "$(head -n 1 "$tmp/home/VMs/copy/vm.conf")" "# karchy VM settings; edit with: karchy vm set copy <key> <value>"
+check "clone: the same settings" "$(vm status copy --json | jq -c '[.os, .ram, .cpus, (.folders | map(.name))]')" "$(vm status box --json | jq -c '[.os, .ram, .cpus, (.folders | map(.name))]')"
+check "clone: listed" "$(vm list --json | jq -r '[.[].name] | join(" ")')" "box copy"
+check "clone: nothing hidden left" "$(find "$tmp/home/VMs" -maxdepth 1 -name '.*' | wc -l)" "0"
+check "clone: name taken" "$(vm clone box copy 2>&1)" "karchy-vm: 'copy' already exists ($tmp/home/VMs/copy)"
+check "clone: a bad name" "$(vm clone box 'my copy' 2>&1)" "karchy-vm: 'my copy' is not a valid name: use letters, digits, '.', '_' and '-' (up to 40)"
+check "clone: not while it runs" "$(FAKE_STATE=active fake clone box other 2>&1)" "karchy-vm: 'box' is running; stop it first (karchy vm stop box)"
+check "clone: nothing made" "$([[ -e $tmp/home/VMs/other ]] && echo made || echo none)" "none"
+rm -rf "$tmp/home/VMs/copy" "$src/tpm" "$src/snapshots" "$src/vars.fd"
+vm share remove box docs >/dev/null
 
 # stats: this test's own shell stands in for QEMU.
 out=$(FAKE_STATE=active FAKE_PID=$$ timeout 5 "$BASH" -c 'PATH="'"$tmp/fake"':$PATH" "$0" stats | head -n 2' "$root/bin/karchy-vm")

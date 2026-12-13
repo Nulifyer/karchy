@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -71,5 +71,10 @@ assert.deepStrictEqual(M.newestFirst(undefined), [])
 // Grow's example: twice the disk, in GB.
 assert.strictEqual(M.growSuggestion(68719476736), "128")
 assert.strictEqual(M.growSuggestion(0), "2")
+
+// Clone's name: a free "-copy", short enough for karchy-vm.
+assert.strictEqual(M.cloneName("arch", [{ name: "arch" }]), "arch-copy")
+assert.strictEqual(M.cloneName("arch", [{ name: "arch" }, { name: "arch-copy" }, { name: "arch-copy-2" }]), "arch-copy-3")
+assert.ok(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(M.cloneName("a".repeat(40), [{ name: "a".repeat(40) + "-copy" }])), "a name karchy-vm takes")
 
 console.log("vms-model: ok")
