@@ -1,4 +1,4 @@
-// The Containers window's figures and volumes (D-63, D-261):
+// The Containers window's states, figures and volumes (D-63, D-261, D-361):
 // shell/plugins/containers/Model.js against what `karchy-containers stats`
 // and `karchy-containers volumes` print.
 //
@@ -11,7 +11,47 @@ const src = fs.readFileSync(root + "/shell/plugins/containers/Model.js", "utf8")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
 const M = new Function("Words", src + "\nreturn { bytesText: bytesText, parseStats: parseStats, cpuText: cpuText,"
-  + " volumeName: volumeName, volumeLine: volumeLine, busyLabel: busyLabel }")(Words)
+  + " volumeName: volumeName, volumeLine: volumeLine, busyLabel: busyLabel, problem: problem, statusWords: statusWords,"
+  + " statusRole: statusRole, stateIcon: stateIcon }")(Words)
+
+// States, at a fixed clock: what the engine says (STATE in the command's
+// header) decides the words, the color and the icon.
+const now = Date.UTC(2026, 11, 13, 12, 0, 0)
+const t = now / 1000
+const base = { id: "a", name: "a", image: "x", ports: [], health: "", restarts: 0, restarting: false, restartPolicy: "no",
+  exitCode: 0, oom: false, stoppedByUser: false, started: t - 3600, finished: 0 }
+const c = (o) => Object.assign({}, base, o)
+const say = (x) => [M.problem(x, now), M.statusWords(x, false, now), M.statusWords(x, true, now), M.statusRole(x, now), M.stateIcon(x, now)]
+assert.deepStrictEqual(say(c({ state: "running", status: "Up 3 hours (healthy)", health: "healthy" })),
+  ["", "Running for 3 hours", "Running for 3 hours", "success", "media.play"])
+assert.deepStrictEqual(say(c({ state: "running", status: "Up 48 minutes (unhealthy)", health: "unhealthy" })),
+  ["unhealthy", "Unhealthy, running for 48 minutes", "Unhealthy", "warning", "ui.warning"])
+// A restart loop: the policy started it again moments ago, whether it is
+// caught running or in the pause between two runs.
+assert.deepStrictEqual(say(c({ state: "running", status: "Up 2 seconds", restarts: 14, restartPolicy: "always", started: t - 2 })),
+  ["restarting", "Restarting, 14 times so far", "Restarting", "warning", "ui.warning"])
+assert.strictEqual(M.problem(c({ state: "exited", status: "Exited (2) 1 second ago", exitCode: 2, restarts: 14, restartPolicy: "always", finished: t - 1 }), now), "restarting")
+assert.strictEqual(M.statusWords(c({ state: "restarting", status: "Restarting (1) 3 seconds ago", restarting: true }), false, now), "Restarting")
+// One restart long ago, up since: running.
+assert.strictEqual(M.problem(c({ state: "running", status: "Up 2 hours", restarts: 1, restartPolicy: "always", started: t - 7200 }), now), "")
+// Stopped by a person: stopped, even when the stop ended in 137.
+assert.deepStrictEqual(say(c({ state: "exited", status: "Exited (137) 2 hours ago", exitCode: 137, stoppedByUser: true, finished: t - 7200 })),
+  ["", "Stopped 2 hours ago", "Stopped", "", "media.stop"])
+assert.deepStrictEqual(say(c({ state: "exited", status: "Exited (0) 2 minutes ago", finished: t - 120 })),
+  ["", "Stopped 2 minutes ago", "Stopped", "", "media.stop"])
+// 137 nobody asked for: killed, with its code; out of memory says so.
+assert.deepStrictEqual(say(c({ state: "exited", status: "Exited (137) 2 minutes ago", exitCode: 137, finished: t - 120 })),
+  ["killed", "Killed 2 minutes ago (exit code 137)", "Killed", "error", "ui.error"])
+assert.deepStrictEqual(say(c({ state: "exited", status: "Exited (137) 2 minutes ago", exitCode: 137, oom: true, finished: t - 120 })),
+  ["oom", "Ran out of memory 2 minutes ago", "Out of memory", "error", "ui.error"])
+assert.deepStrictEqual(say(c({ state: "exited", status: "Exited (1) 5 minutes ago", exitCode: 1, finished: t - 300 })),
+  ["failed", "Failed 5 minutes ago (exit code 1)", "Failed", "error", "ui.error"])
+// With no finish time, when it stopped comes from the status.
+assert.strictEqual(M.statusWords(c({ state: "exited", status: "Exited (1) 5 weeks ago", exitCode: undefined, finished: 0 }), false, now), "Failed 5 weeks ago (exit code 1)")
+assert.deepStrictEqual(say(c({ state: "paused", status: "Paused" })), ["", "Paused", "Paused", "warning", "media.pause"])
+assert.deepStrictEqual(say(c({ state: "created", status: "Created", started: 0 })), ["", "Created, never started", "Created, never started", "", "state.created"])
+// A state alone gives its icon.
+assert.strictEqual(M.stateIcon("running"), "media.play")
 
 // Sizes in powers of 1000, as the images' are; one decimal below 10.
 assert.strictEqual(M.bytesText(0), "0 B")

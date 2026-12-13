@@ -646,7 +646,7 @@ Item {
         // Both engines: which one this is, and why.
         note: Model.bothNote(root.engine, root.also)
         options: root.rows.map(function(c) {
-          return { value: "container:" + c.id, label: c.name, icon: Icons.glyph(Model.stateIcon(c.state)), detail: root.busy[c.id] || Model.statusWords(c, true) }
+          return { value: "container:" + c.id, label: c.name, icon: Icons.glyph(Model.stateIcon(c)), detail: root.busy[c.id] || Model.statusWords(c, true) }
         }).concat([
           { value: "projects", label: Commons.I18n.t("containers.composeProjects"), icon: Icons.glyph("containers.compose"), detail: root.projects.length > 0 ? String(root.projects.length) : "", separator: true },
           { value: "images", label: Commons.I18n.t("containers.images"), icon: Icons.glyph("containers.image"), detail: root.images.length > 0 ? String(root.images.length) : "" },
@@ -769,19 +769,19 @@ Item {
       readonly property bool running: Model.isRunning(c)
       readonly property string busyText: root.busy[c.id] || ""
       readonly property string role: Model.statusRole(c)
+      readonly property color roleColor: role === "success" ? Commons.Color.status.success
+        : role === "warning" ? Commons.Color.status.warning
+        : role === "error" ? Commons.Color.status.error : Commons.Color.textSecondary
       // The newest CPU and memory reading, and what to say before one.
       readonly property var usage: root.stats[c.id] || null
       readonly property string usageState: root.statsError !== "" ? Commons.I18n.t("containers.notAvailable") : Commons.I18n.t("containers.readingShort")
 
       PageHeader {
-        iconName: Model.stateIcon(page.c.state)
-        iconColor: page.role === "success" ? Commons.Color.status.success
-          : page.role === "warning" ? Commons.Color.status.warning : Commons.Color.textSecondary
+        iconName: Model.stateIcon(page.c)
+        iconColor: page.roleColor
         title: page.c.name
         status: page.busyText !== "" ? page.busyText : Model.statusWords(page.c)
-        statusColor: page.busyText !== "" ? Commons.Color.status.warning
-          : page.role === "success" ? Commons.Color.status.success
-          : page.role === "warning" ? Commons.Color.status.warning : Commons.Color.textSecondary
+        statusColor: page.busyText !== "" ? Commons.Color.status.warning : page.roleColor
 
         Button {
           visible: page.running

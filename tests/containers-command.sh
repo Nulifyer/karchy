@@ -1,7 +1,8 @@
 #!/bin/bash
-# karchy-containers' volumes, CPU and memory, shell and remove-volume (D-63,
-# D-261) against a fake engine on PATH: Podman's and Docker's own output
-# shapes in, the one JSON shape the Containers window reads out.
+# karchy-containers' container states, volumes, CPU and memory, shell and
+# remove-volume (D-63, D-261, D-361) against a fake engine on PATH: Podman's
+# and Docker's own output shapes in, the one JSON shape the Containers window
+# reads out.
 # Usage: tests/containers-command.sh [checkout]
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 cmd=$root/bin/karchy-containers
@@ -41,11 +42,23 @@ J
     if [[ $3 == --format ]]; then
       case $5 in web | worker | pause) echo true ;; old) echo false ;; *) echo "Error: no such container $5" >&2; exit 125 ;; esac
     else cat <<'J'
-[{"Name":"web","Mounts":[{"Type":"volume","Name":"webdata","Destination":"/data"},{"Type":"bind","Source":"/etc/x","Destination":"/x"}]},
- {"Name":"worker","Mounts":[]},
- {"Name":"old","Mounts":[{"Type":"volume","Name":"webdata","Destination":"/data"}]}]
+[{"Id":"21717fd4f92aaaaa","Name":"web","RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":""}},
+  "State":{"Status":"running","Running":true,"ExitCode":0,"OOMKilled":false,"StartedAt":"2026-12-03T01:00:17.3-05:00","FinishedAt":"0001-01-01T00:00:00Z","Health":{"Status":"unhealthy"}},
+  "Mounts":[{"Type":"volume","Name":"webdata","Destination":"/data"},{"Type":"bind","Source":"/etc/x","Destination":"/x"}]},
+ {"Id":"ce3162d74abfbbbb","Name":"worker","RestartCount":14,"HostConfig":{"RestartPolicy":{"Name":"always"}},
+  "State":{"Status":"running","ExitCode":0,"StartedAt":"2026-12-03T06:00:00Z","FinishedAt":"2026-12-03T05:59:57Z"},"Mounts":[]},
+ {"Id":"79cfb44b7d12cccc","Name":"old","RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":"no"}},
+  "State":{"Status":"exited","ExitCode":137,"OOMKilled":true,"StoppedByUser":false,"StartedAt":"2026-12-03T06:00:00Z","FinishedAt":"2026-12-03T06:05:00Z"},
+  "Mounts":[{"Type":"volume","Name":"webdata","Destination":"/data"}]}]
 J
     fi ;;
+  "ps -a") cat <<'J'
+[{"Id":"21717fd4f92aaaaa","Names":["web"],"Image":"docker.io/library/nginx:alpine","State":"running","Status":"Up 3 hours (unhealthy)","Ports":[],"Labels":{},"Created":1764741617},
+ {"Id":"ce3162d74abfbbbb","Names":["worker"],"Image":"busybox","State":"running","Status":"Up 3 seconds","Labels":{"com.docker.compose.project":"shop","com.docker.compose.service":"worker"},"Created":1764741617},
+ {"Id":"79cfb44b7d12cccc","Names":["old"],"Image":"busybox","State":"exited","Status":"Exited (137) 2 hours ago","Labels":{},"Created":1764741617},
+ {"Id":"0000infra0000000","Names":["infra"],"IsInfra":true,"State":"running","Status":"Up","Labels":{},"Created":1}]
+J
+  ;;
   "system df") cat <<'T'
 Images space usage:
 
@@ -73,6 +86,18 @@ chmod +x "$work/podman/podman"
 export CALLS=$log
 
 podman() { PATH=$work/podman:$root/bin:/usr/bin:/bin "$cmd" "$@"; }
+
+# Each container's state from one inspect: health, restarts and policy, exit
+# code, out of memory, start and finish; Podman's pod infra containers left
+# out. The bar's summary splits running from stopped.
+out=$(podman list)
+check "podman list: states" "$(jq -c '[.containers[] | [.name, .health, .restarts, .restartPolicy, .exitCode, .oom, .stoppedByUser]]' <<<"$out")" \
+  '[["old","",0,"no",137,true,false],["web","unhealthy",0,"no",0,false,false],["worker","",14,"always",0,false,false]]'
+check "podman list: times" "$(jq -c '[.containers[] | [.started, .finished]]' <<<"$out")" \
+  "[[$(date -d 2026-12-03T06:00:00Z +%s),$(date -d 2026-12-03T06:05:00Z +%s)],[$(date -d 2026-12-03T06:00:17Z +%s),0],[$(date -d 2026-12-03T06:00:00Z +%s),$(date -d 2026-12-03T05:59:57Z +%s)]]"
+check "podman list: one inspect" "$(grep -c '^podman container inspect 21717fd4f92a ce3162d74abf 79cfb44b7d12$' "$log")" 1
+out=$(podman summary)
+check "podman summary" "$(jq -c '[(.running | map(.name)), (.stopped | map([.name, .exitCode, .oom]))]' <<<"$out")" '[["web","worker"],[["old",137,true]]]'
 
 # Volumes: who uses each (stopped containers too), its size, its age.
 out=$(podman volumes)

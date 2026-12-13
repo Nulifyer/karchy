@@ -26,7 +26,8 @@ CursorSurface {
   // The newest CPU and memory reading ({cpu, memory}), shown in place of the
   // status where `brief` (the window's sidebar), or null.
   property var usage: null
-  readonly property bool usageShown: brief && busyText === "" && usage !== null
+  // A problem (Model.problem) says itself in place of the figures.
+  readonly property bool usageShown: brief && busyText === "" && usage !== null && Model.problem(container) === ""
   property int actionCursor: -1
   property color surface: Commons.Color.popups.background
   property string fontFamily: Style.font.family
@@ -45,7 +46,11 @@ CursorSurface {
     : Model.statusLine(container, busyText)
   readonly property color statusColor: role === "success" ? Commons.Color.status.success
     : role === "warning" ? Commons.Color.status.warning
+    : role === "error" ? Commons.Color.status.error
     : Commons.Color.secondaryText(foreground, surface)
+  // The status line takes the problem's color; a container that is fine
+  // keeps it quiet, its icon saying it runs.
+  readonly property bool problemShown: role === "warning" || role === "error"
 
   foreground: Commons.Color.popups.text
   implicitHeight: content.implicitHeight + Style.spacing.rowPaddingX
@@ -81,7 +86,7 @@ CursorSurface {
     Text {
       id: stateIcon
       textFormat: Text.PlainText
-      text: row.container ? Icons.glyph(Model.stateIcon(row.container.state)) : ""
+      text: row.container ? Icons.glyph(Model.stateIcon(row.container)) : ""
       color: row.statusColor
       font.family: Icons.family
       font.pixelSize: Style.font.icon
@@ -112,7 +117,9 @@ CursorSurface {
         visible: !row.usageShown
         textFormat: Text.PlainText
         text: row.statusText
-        color: row.busyText !== "" ? Commons.Color.status.warning : Commons.Color.secondaryText(row.foreground, row.surface)
+        color: row.busyText !== "" ? Commons.Color.status.warning
+          : row.problemShown ? row.statusColor
+          : Commons.Color.secondaryText(row.foreground, row.surface)
         font.family: row.fontFamily
         font.pixelSize: Style.font.caption
         elide: Text.ElideRight

@@ -55,8 +55,8 @@ Removing the app leaves the engine, its containers, images and volumes alone. It
 `karchy containers` (the same program as `karchy-containers`) is what the panel and window call. It answers in one JSON shape for Podman and for Docker. Its header in `/usr/share/karchy/bin/karchy-containers` documents the shapes.
 
 ```bash
-karchy containers list              # every container and Compose project, as JSON
-karchy containers summary           # running containers only
+karchy containers list              # every container and Compose project, as JSON, with health, restarts and exit code
+karchy containers summary           # running containers, and the stopped ones apart
 karchy containers images
 karchy containers volumes           # each volume: size in bytes (null when unknown), the containers using it
 karchy containers stats             # CPU and memory of running containers, one JSON line per reading; does not return
@@ -75,6 +75,7 @@ karchy containers open [container]  # the Containers window
 - A failed action also sends a desktop notification with the last lines of the error.
 - `follow`, `shell` and `open` need the desktop session. `watch` and `stats` stream and do not return; stop them when done. In `stats`, `cpu` is a percentage of one core (above 100 when a container uses more), `memory` and `limit` are bytes.
 - `remove-volume` fails while any container, stopped ones too, uses the volume. `volumes` lists who uses each.
+- What the window says of a container comes from `list`: `health` (`unhealthy` while its health check fails), `restarts` with `restartPolicy` (a container its policy started again within the last two minutes reads Restarting), `exitCode`, `oom` (Out of memory) and `stoppedByUser` (Podman only). A container a person stopped reads Stopped whatever its exit code; exit 137 that nobody asked for reads Killed.
 
 ## Panel and window
 

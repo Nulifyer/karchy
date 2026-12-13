@@ -8,9 +8,18 @@
 # through this command, so both engines answer in one JSON shape:
 #   list    {engine, also, cli, containers: [{id, name, image, state, status,
 #           ports: [{ip, host, container, proto}], project, service, workdir,
-#           files, created}], projects: [{name, workdir, files, running,
-#           total}]}
-#   summary {engine, also, cli, running: [{name, image, project}]}
+#           files, created, STATE}], projects: [{name, workdir, files,
+#           running, total}]}
+#   summary {engine, also, cli, running: [{id, name, image, project, state,
+#           status, ports, STATE}], stopped: [the same]}
+#   STATE   what the engine knows of how it runs, from one inspect of every
+#           container: health ("healthy", "unhealthy", "starting" or ""),
+#           restarts (times its restart policy started it again),
+#           restarting (the engine says it is between two of those),
+#           restartPolicy ("no", "always", "on-failure", "unless-stopped"),
+#           exitCode, oom (it ran out of memory), stoppedByUser (Podman says
+#           a person stopped it; false on Docker), started and finished
+#           (Unix times, 0 for never)
 #   images  [{id, name, tags, size, created, containers}]
 #   volumes [{name, driver, size (bytes, or null when the engine doesn't
 #           say), created, containers: [name]}]
@@ -161,6 +170,33 @@ containers_json() {
   fi
 }
 
+# Each container's STATE (see the header) by its short id, from one inspect
+# of them all; {} when there are none. Podman and Docker share these fields,
+# but Podman before 4 named the health "Healthcheck" and only Podman has
+# StoppedByUser.
+states_json() {
+  local ids
+  ids=$("$ENGINE" ps -aq) || return 1
+  if [[ -z $ids ]]; then
+    echo '{}'
+    return
+  fi
+  # shellcheck disable=SC2086 # one id per word
+  "$ENGINE" container inspect $ids | jq "$JQ_EPOCH"'
+    def time: epoch | if . < 0 then 0 else . end;
+    [.[] | (.State // {}) as $s | {key: (.Id // .ID // "")[0:12], value: {
+      health: (($s.Health // $s.Healthcheck // {}).Status // ""),
+      restarts: (.RestartCount // 0),
+      restarting: ($s.Restarting == true or $s.Status == "restarting"),
+      restartPolicy: ((.HostConfig.RestartPolicy.Name // "") | if . == "" then "no" else . end),
+      exitCode: ($s.ExitCode // 0),
+      oom: ($s.OOMKilled == true),
+      stoppedByUser: ($s.StoppedByUser == true),
+      started: ($s.StartedAt // "" | time),
+      finished: ($s.FinishedAt // "" | time)
+    }}] | from_entries'
+}
+
 remembered_projects() {
   if [[ -s $PROJECTS_FILE ]] && jq -e 'type == "object"' "$PROJECTS_FILE" >/dev/null 2>&1; then
     cat "$PROJECTS_FILE"
@@ -172,7 +208,7 @@ remembered_projects() {
 list() {
   local containers remembered result
   # Said outright: inside answer's $( ) a failed step doesn't stop the script.
-  containers=$(containers_json) || return 1
+  containers=$(with_states) || return 1
   remembered=$(remembered_projects)
   result=$(jq -n --arg engine "$ENGINE" --arg also "$ALSO" --arg cli "$CLI" --argjson c "$containers" --argjson r "$remembered" '
     ($c | map(select(.project != "")) | group_by(.project) | map(.[0].project as $p | {
@@ -204,15 +240,24 @@ remember() {
   printf '%s\n' "$next" >"$PROJECTS_FILE.tmp" && mv "$PROJECTS_FILE.tmp" "$PROJECTS_FILE"
 }
 
+# Every container with its STATE.
+with_states() {
+  local containers states
+  containers=$(containers_json) || return 1
+  states=$(states_json) || return 1
+  jq --argjson s "$states" 'map(. + ($s[.id] // {}))' <<<"$containers"
+}
+
+# The bar's read: running containers, for its count, and the stopped ones,
+# for what went wrong with them.
 summary() {
-  if [[ $ENGINE == podman ]]; then
-    podman ps --format json | jq -c --arg also "$ALSO" --arg cli "$CLI" '{engine: "podman", also: $also, cli: $cli, running: [.[] | select(.IsInfra != true) | {
-      name: ((.Names // [])[0] // .Id[0:12]), image: .Image,
-      project: ((.Labels // {})["com.docker.compose.project"] // (.Labels // {})["io.podman.compose.project"] // "")}]}'
-  else
-    docker ps --format '{"name":{{json .Names}},"image":{{json .Image}},"project":{{json (.Label "com.docker.compose.project")}}}' \
-      | jq -sc '{engine: "docker", also: "", cli: "docker", running: .}'
-  fi
+  local containers
+  containers=$(with_states) || return 1
+  jq -c --arg engine "$ENGINE" --arg also "$ALSO" --arg cli "$CLI" '
+    map(del(.service, .workdir, .files, .created))
+    | {engine: $engine, also: $also, cli: $cli,
+       running: map(select(.state == "running" or .state == "stopping")),
+       stopped: map(select(.state != "running" and .state != "stopping"))}' <<<"$containers"
 }
 
 images() {
@@ -338,24 +383,28 @@ shell() {
 
 # One line per container or volume event that changes what the window
 # shows; the shell reads the lists again after a burst of them instead of
-# polling.
+# polling. A health check's result is an event too, but Podman sends one for
+# every check (every few seconds): only a change of a container's health
+# gets through.
 watch_events() {
-  local filters=(--filter type=container --filter type=volume) events event
+  local filters=(--filter type=container --filter type=volume) events event format
   # The engines name the same events differently.
   if [[ $ENGINE == podman ]]; then
-    events=(create start died remove pause unpause rename)
+    events=(create start died remove pause unpause rename health_status)
+    format='{{.Status}} {{.HealthStatus}} {{.Name}}'
   else
-    events=(create start die destroy pause unpause rename)
+    events=(create start die destroy pause unpause rename health_status)
+    format='{{.Action}} {{.Actor.Attributes.name}}'
   fi
   for event in "${events[@]}"; do
     filters+=(--filter "event=$event")
   done
   echo ready
-  if [[ $ENGINE == podman ]]; then
-    exec podman events "${filters[@]}" --format '{{.Status}} {{.Name}}'
-  else
-    exec docker events "${filters[@]}" --format '{{.Action}} {{.Actor.Attributes.name}}'
-  fi
+  # The engine is this process (exec), so stopping it stops the stream; the
+  # filter ends with it.
+  exec "$ENGINE" events "${filters[@]}" --format "$format" > >(awk '
+    /^health_status/ { if (health[$NF] == $0) next; health[$NF] = $0 }
+    { print; fflush() }')
 }
 
 # Run an engine command; on failure say why in a notification too, since the

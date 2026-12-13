@@ -111,45 +111,122 @@ function isRunning(c) {
   return !!c && (c.state === "running" || c.state === "stopping")
 }
 
-// The icon name (default/karchy/icons.json) for a container state.
-function stateIcon(state) {
+// How long after a restart a container still counts as restarting: its
+// restart policy started it again, and its newest run (or the pause after
+// it) is younger than this. A loop keeps it there; a container that came
+// back and stays up leaves it.
+var RESTART_WINDOW = 120
+
+// The exit code of a stopped container: the engine's inspect, else its
+// status ("Exited (137) 5 weeks ago"); null when it hasn't stopped.
+function exitCode(c) {
+  var exited = /^Exited \((-?\d+)\)/.exec(String(c.status || ""))
+  if (exited) return Number(exited[1])
+  if (c.exitCode !== undefined && c.exitCode !== null && (c.state === "exited" || c.state === "stopped")) return Number(c.exitCode)
+  return null
+}
+
+// What is wrong with a container, from what the engine says of it
+// (karchy-containers list, STATE), or "" when nothing is:
+//   restarting  its restart policy keeps starting it again
+//   unhealthy   it runs, and its health check fails
+//   oom         it stopped because it ran out of memory
+//   killed      exit 137 (SIGKILL) that no person asked for
+//   crashed     exit 139 (SIGSEGV)
+//   failed      any other exit code but a normal stop (0, or 130 and 143,
+//               the signals a stop sends)
+// A container a person stopped (Podman says so) is stopped, whatever its
+// exit code: a stop that times out ends in 137 too.
+function problem(c, nowMs) {
+  if (!c) return ""
+  var running = isRunning(c)
+  if (c.restarting || c.state === "restarting") return "restarting"
+  if ((c.restarts || 0) > 0 && c.restartPolicy && c.restartPolicy !== "no" && !c.stoppedByUser) {
+    var since = running ? c.started : c.finished
+    if (since > 0 && ((nowMs || Date.now()) / 1000 - since) < RESTART_WINDOW) return "restarting"
+  }
+  if (running) return c.health === "unhealthy" ? "unhealthy" : ""
+  if (c.state !== "exited" && c.state !== "stopped") return ""
+  if (c.stoppedByUser) return ""
+  if (c.oom) return "oom"
+  var code = exitCode(c)
+  if (code === null || code === 0 || code === 130 || code === 143) return ""
+  if (code === 137) return "killed"
+  if (code === 139) return "crashed"
+  return "failed"
+}
+
+// A problem that stops a container ("error") or one it runs with
+// ("warning").
+function problemRole(p) {
+  if (p === "restarting" || p === "unhealthy") return "warning"
+  return p ? "error" : ""
+}
+
+// The icon name (default/karchy/icons.json) for a container: a warning
+// while it runs with a problem, an error once one stopped it, else its
+// state. A state alone ("running") gives the state's icon.
+function stateIcon(c, nowMs) {
+  var state = typeof c === "string" ? c : (c ? c.state : "")
+  var role = typeof c === "string" ? "" : problemRole(problem(c, nowMs))
+  if (role === "warning") return "ui.warning"
+  if (role === "error") return "ui.error"
   if (state === "running") return "media.play"
   if (state === "paused") return "media.pause"
   if (state === "created") return "state.created"
   return "media.stop"
 }
 
-// Which status color a container's state takes: "success" running, "warning"
-// paused or restarting, "" (secondary text) otherwise.
-function statusRole(c) {
+// Which status color a container takes: "error" when a failure stopped
+// it, "warning" when it runs with a problem, is paused or is stopping,
+// "success" running, "" (secondary text) otherwise.
+function statusRole(c, nowMs) {
   if (!c) return ""
+  var role = problemRole(problem(c, nowMs))
+  if (role) return role
   if (c.state === "running") return "success"
-  if (c.state === "paused" || c.state === "restarting" || c.state === "stopping") return "warning"
+  if (c.state === "paused" || c.state === "stopping") return "warning"
   return ""
 }
 
-// The engine's status ("Up 3 hours", "Exited (137) 5 weeks ago") in words:
-// how long it has run, or how it stopped and when. Exit codes above 128 are
-// a signal: 143 (SIGTERM) a normal stop, 137 (SIGKILL) a forced one, which is
-// also what running out of memory gives, 139 (SIGSEGV) a crash. `brief`
-// (the window's list, beside the page that says it all) leaves out when.
-function statusWords(c, brief) {
+// The engine's status ("Up 3 hours", "Exited (137) 5 weeks ago") and what
+// it says of the container (problem) in words: how long it has run, or how
+// it stopped and when. `brief` (the window's list, beside the page that
+// says it all) leaves out how long and when.
+function statusWords(c, brief, nowMs) {
   if (!c) return ""
+  if (c.state === "paused") return Words.t("containers.paused", "Paused")
   var status = String(c.status || "")
-  var up = /^Up (.*)$/.exec(status)
-  if (up) {
-    var time = up[1].charAt(0).toLowerCase() + up[1].slice(1)
-    return Words.t("containers.runningFor", "Running for %1").replace("%1", time)
+  var p = problem(c, nowMs)
+  if (p === "restarting") {
+    var times = c.restarts || 0
+    if (brief || times === 0) return Words.t("containers.restartingState", "Restarting")
+    return Words.fill(Words.tn("containers.restartingTimes", times, "Restarting, %1 time so far", "Restarting, %1 times so far"), [Words.count(times)])
   }
-  var exited = /^Exited \((-?\d+)\)\s*(.*)$/.exec(status)
-  if (exited) {
-    var code = Number(exited[1])
-    var when = exited[2] && !brief ? exited[2].charAt(0).toLowerCase() + exited[2].slice(1) : ""
-    var said = code === 0 || code === 143 || code === 130 ? [Words.t("containers.stopped", "Stopped"), Words.t("containers.stoppedWhen", "Stopped %1")]
-      : code === 137 ? [Words.t("containers.forced", "Forced to stop"), Words.t("containers.forcedWhen", "Forced to stop %1")]
-      : code === 139 ? [Words.t("containers.crashed", "Crashed"), Words.t("containers.crashedWhen", "Crashed %1")]
+  // Up 3 hours (healthy): the health is said apart, in words of its own.
+  var up = /^Up (.*?)(\s*\((healthy|unhealthy|starting|health: starting)\))?$/.exec(status)
+  var time = up ? up[1].charAt(0).toLowerCase() + up[1].slice(1) : ""
+  if (p === "unhealthy") {
+    if (brief || !time) return Words.t("containers.unhealthy", "Unhealthy")
+    return Words.t("containers.unhealthyFor", "Unhealthy, running for %1").replace("%1", time)
+  }
+  if (up) return Words.t("containers.runningFor", "Running for %1").replace("%1", time)
+  var code = exitCode(c)
+  if (code !== null) {
+    var exited = /^Exited \((-?\d+)\)\s*(.*)$/.exec(status)
+    var when = brief ? ""
+      : c.finished > 0 ? ago(c.finished, nowMs)
+      : exited && exited[2] ? exited[2].charAt(0).toLowerCase() + exited[2].slice(1) : ""
+    var said = p === "" ? [Words.t("containers.stopped", "Stopped"), Words.t("containers.stoppedWhen", "Stopped %1")]
+      : p === "oom" ? [Words.t("containers.outOfMemory", "Out of memory"), Words.t("containers.outOfMemoryWhen", "Ran out of memory %1")]
+      : p === "crashed" ? [Words.t("containers.crashed", "Crashed"), Words.t("containers.crashedWhen", "Crashed %1")]
       : null
     if (said) return when ? said[1].replace("%1", when) : said[0]
+    if (p === "killed") {
+      if (brief) return Words.t("containers.killed", "Killed")
+      if (!when) return Words.t("containers.killedCode", "Killed (exit code %1)").replace("%1", code)
+      return Words.fill(Words.t("containers.killedWhenCode", "Killed %1 (exit code %2)"), [when, code])
+    }
     if (brief) return Words.t("containers.failed", "Failed")
     if (!when) return Words.t("containers.failedCode", "Failed (exit code %1)").replace("%1", code)
     return Words.fill(Words.t("containers.failedWhenCode", "Failed %1 (exit code %2)"), [when, code])
