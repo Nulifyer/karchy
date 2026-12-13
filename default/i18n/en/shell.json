@@ -335,6 +335,7 @@
   "containers.folder": "Folder",
   "containers.user": "User",
   "containers.mounts": "Mounts",
+  "containers.mountAt": "%1 at %2",
   "containers.readOnly": "Read-only",
   "containers.inMemory": "In memory",
   "containers.environment": "Environment",

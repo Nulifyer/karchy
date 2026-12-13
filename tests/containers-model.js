@@ -158,6 +158,8 @@ assert.strictEqual(M.restartPolicyText("on-failure", 0), "On failure")
 assert.strictEqual(M.mountSource({ type: "volume", name: "webdata", source: "/var/x/_data" }, "/home/k"), "webdata")
 assert.strictEqual(M.mountSource({ type: "bind", source: "/home/k/src/site" }, "/home/k"), "~/src/site")
 assert.strictEqual(M.mountSource({ type: "tmpfs", source: "" }, "/home/k"), "In memory")
+assert.strictEqual(M.mountLine({ type: "bind", source: "/home/k/src/site", destination: "/srv", readOnly: true }, "/home/k"), "~/src/site at /srv  Read-only")
+assert.strictEqual(M.mountLine({ type: "volume", name: "webdata", destination: "/data" }, "/home/k"), "webdata at /data")
 
 // The problem mark: what counts, worst first; the bar's tooltip names them
 // before the rest; the panel lists them first, stopped ones too.

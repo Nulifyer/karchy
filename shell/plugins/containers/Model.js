@@ -590,3 +590,9 @@ function mountSource(m, home) {
   if (m.type === "tmpfs") return Words.t("containers.inMemory", "In memory")
   return homePath(m.source, home)
 }
+
+// A mount as one line: where it comes from, where the container sees it.
+function mountLine(m, home) {
+  var line = Words.fill(Words.t("containers.mountAt", "%1 at %2"), [mountSource(m, home), m.destination])
+  return m.readOnly ? line + "  " + Words.t("containers.readOnly", "Read-only") : line
+}

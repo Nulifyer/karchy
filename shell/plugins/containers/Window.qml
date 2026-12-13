@@ -1103,7 +1103,7 @@ Item {
               .concat(page.c.ports && page.c.ports.length > 0 ? [{ label: Commons.I18n.t("containers.ports"), value: Model.portsText(page.c.ports) }] : [])
               .concat((page.d.mounts || []).map(function(m, i) {
                 return { label: i === 0 ? Commons.I18n.t("containers.mounts") : "",
-                  value: Model.mountSource(m, root.home) + " → " + m.destination + (m.readOnly ? "  " + Commons.I18n.t("containers.readOnly") : "") }
+                  value: Model.mountLine(m, root.home) }
               }))
         }
 
