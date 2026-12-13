@@ -19,6 +19,10 @@ WidgetButton {
       - (label.visible ? (label.implicitWidth + Style.space(4)) / 2 : 0)
   readonly property real opticalCenterErrorY:
     content.y + (glyph.visible ? glyph.paintedCenterY : customIcon.height / 2 + customIcon.centerErrorY) - root.height / 2
+  // Where the icon's middle is in the button, beside a label too: for a
+  // mark drawn at its corner (Containers' problem dot).
+  readonly property real iconCenterX: content.x + opticalCanvas.x + opticalCanvas.width / 2
+  readonly property real iconCenterY: content.y + opticalCanvas.height / 2
   readonly property real glyphPaintedWidth: glyph.visible ? glyph.paintedWidth : 0
   readonly property real glyphPaintedHeight: glyph.visible ? glyph.paintedHeight : 0
   readonly property real glyphBaselineY: glyph.visible ? glyph.baselineY : 0

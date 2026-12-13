@@ -120,6 +120,12 @@ Item {
   // The list: containers in no Compose project first, then each project's
   // under its name (Model.group); listRows is the same in that order.
   readonly property var rows: Model.flatten(Model.group(containers))
+  // Green while containers run, in a problem's color while one has one,
+  // as the bar panel's header.
+  readonly property string problemRole: Model.worstRole(containers)
+  readonly property color engineLineColor: problemRole === "error" ? Commons.Color.status.error
+    : problemRole === "warning" ? Commons.Color.status.warning
+    : runningCount > 0 ? Commons.Color.status.success : Commons.Color.textSecondary
   readonly property var listGroups: Model.group(Model.filtered(containers, filter))
   readonly property var listRows: Model.flatten(listGroups)
   readonly property var current: section === "container" ? Model.find(containers, selectedId) : null
@@ -593,7 +599,7 @@ Item {
               visible: root.engine !== ""
               Layout.fillWidth: true
               text: root.engineLine
-              color: root.runningCount > 0 ? Commons.Color.status.success : Commons.Color.textSecondary
+              color: root.engineLineColor
               font.family: Style.font.family
               font.pixelSize: Style.font.bodySmall
               elide: Text.ElideRight
@@ -834,7 +840,7 @@ Item {
         Layout.fillWidth: true
         title: Commons.I18n.t("containers.title")
         status: root.engineLine
-        statusColor: root.runningCount > 0 ? Commons.Color.status.success : Commons.Color.textSecondary
+        statusColor: root.engineLineColor
         value: root.section === "container" ? "container:" + root.selectedId : root.section
         // Both engines: which one this is, and why.
         note: Model.bothNote(root.engine, root.also)

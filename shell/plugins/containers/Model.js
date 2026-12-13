@@ -334,14 +334,55 @@ function shortImage(image) {
   return name.replace(/^docker\.io\/library\//, "").replace(/^docker\.io\//, "")
 }
 
-// The bar icon's tooltip: how many run, then which (at most eight).
-function tooltip(running) {
+// The containers with a problem (problem()), worst first: those a failure
+// stopped, then those running with one. The bar marks its icon while
+// there are any, and its panel lists them first.
+function problems(containers, nowMs) {
+  return (containers || []).filter(function(c) { return problem(c, nowMs) !== "" }).sort(function(a, b) {
+    var ra = problemRole(problem(a, nowMs)) === "error" ? 0 : 1
+    var rb = problemRole(problem(b, nowMs)) === "error" ? 0 : 1
+    return ra !== rb ? ra - rb : String(a.name).localeCompare(String(b.name))
+  })
+}
+
+// The bar icon's tooltip: how many run, the problems first (each with what
+// is wrong), then the rest of the running ones; at most eight names.
+function tooltip(running, stopped, nowMs) {
   var n = (running || []).length
   if (n === 0) return ""
-  var head = Words.fill(Words.tn("containers.tooltipRunning", n, "%1 container running", "%1 containers running"), [n])
-  var names = running.slice(0, 8).map(function(c) { return c.name })
-  if (n > 8) names.push(Words.fill(Words.tn("containers.andMore", n - 8, "and %1 more", "and %1 more"), [n - 8]))
-  return head + "\n" + names.join("\n")
+  var lines = [Words.fill(Words.tn("containers.tooltipRunning", n, "%1 container running", "%1 containers running"), [n])]
+  var bad = problems((running || []).concat(stopped || []), nowMs)
+  if (bad.length > 0)
+    lines.push(Words.fill(Words.tn("containers.tooltipProblems", bad.length, "%1 has a problem", "%1 have problems"), [bad.length]))
+  var names = bad.map(function(c) { return Words.fill(Words.t("containers.tooltipProblem", "%1: %2"), [c.name, statusWords(c, true, nowMs)]) })
+  ;(running || []).forEach(function(c) { if (bad.indexOf(c) === -1) names.push(c.name) })
+  var total = names.length
+  names = names.slice(0, 8)
+  if (total > 8) names.push(Words.fill(Words.tn("containers.andMore", total - 8, "and %1 more", "and %1 more"), [total - 8]))
+  return lines.concat(names).join("\n")
+}
+
+// The bar panel's rows: the containers with a problem first, stopped ones
+// too, then the rest of those that run.
+function panelRows(containers, nowMs) {
+  var bad = problems(containers, nowMs)
+  return bad.concat(sorted(containers).filter(function(c) { return isRunning(c) && bad.indexOf(c) === -1 }))
+}
+
+// When a container that counts as restarting because it restarted moments
+// ago (RESTART_WINDOW) stops counting so, if nothing else happens: the
+// milliseconds until the first of them does, or -1. The bar reads again
+// then, rather than on a timer of its own.
+function restartLapse(containers, nowMs) {
+  var now = (nowMs || Date.now()) / 1000
+  var next = -1
+  ;(containers || []).forEach(function(c) {
+    if (c.restarting || c.state === "restarting" || !(c.restarts > 0) || !c.restartPolicy || c.restartPolicy === "no" || c.stoppedByUser) return
+    var since = isRunning(c) ? c.started : c.finished
+    var left = since + RESTART_WINDOW - now
+    if (since > 0 && left > 0 && (next < 0 || left < next)) next = left
+  })
+  return next < 0 ? -1 : Math.ceil(next * 1000) + 500
 }
 
 function runningCount(containers) {

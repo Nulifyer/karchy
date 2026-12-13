@@ -209,6 +209,10 @@
     "one": "%1 running",
     "other": "%1 running"
   },
+  "containers.runningProblems": {
+    "one": "%1 running, %2 with a problem",
+    "other": "%1 running, %2 with problems"
+  },
   "containers.startHint": "%1 run or %1 compose up",
   "containers.bothNote": "%1 is installed too, and its containers aren't listed here. %2",
   "containers.alsoInstalled": "%1 is installed too",
@@ -280,6 +284,11 @@
     "one": "%1 container running",
     "other": "%1 containers running"
   },
+  "containers.tooltipProblems": {
+    "one": "%1 has a problem",
+    "other": "%1 have problems"
+  },
+  "containers.tooltipProblem": "%1: %2",
   "containers.andMore": {
     "one": "and %1 more",
     "other": "and %1 more"

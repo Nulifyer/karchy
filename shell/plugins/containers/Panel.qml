@@ -9,8 +9,11 @@ import "Model.js" as Model
 
 // Containers in the bar (D-63): an icon with a count that shows only while
 // containers run, so one left running in the background is never forgotten.
-// Its panel answers "what runs, and is it OK?": up to six running containers
-// with their run switch and "Open <port>". Enter (or the pop-out button in the header)
+// A dot at the icon's corner, as the bell's for unseen notifications, marks
+// a container with a problem (D-361, Model.problem): unhealthy, restarting,
+// or stopped by a failure; the tooltip names them. Its panel answers "what
+// runs, and is it OK?": the containers with a problem first, then up to six
+// in all with their run switch and "Open <port>". Enter (or the pop-out button in the header)
 // opens the window (Window.qml) at the container under the cursor; logs,
 // Compose projects, images, removing and pruning live there. Both read the
 // same Model.js and draw the same ContainerRow. Everything goes through
@@ -38,6 +41,13 @@ Panel {
   property string also: ""
   property string cli: ""
   property var running: []
+  // The stopped containers (karchy-containers summary), for the ones a
+  // failure stopped.
+  property var stopped: []
+  // Those with a problem, worst first, and the color of the worst.
+  readonly property var problemList: Model.problems(running.concat(stopped))
+  readonly property string problemRole: Model.worstRole(problemList)
+  readonly property color problemColor: problemRole === "error" ? Commons.Color.status.error : Commons.Color.status.warning
   // The full list, read only while the panel is open.
   property var containers: []
   // Container id or project name -> the action under way.
@@ -54,7 +64,7 @@ Panel {
   readonly property bool shown: runningCount > 0 || opened
   // The panel lists at most this many; the window has the rest.
   readonly property int maxRows: 6
-  readonly property var allRows: Model.sorted(containers).filter(Model.isRunning)
+  readonly property var allRows: Model.panelRows(containers)
   readonly property var rows: allRows.slice(0, maxRows)
   readonly property int moreCount: Math.max(0, allRows.length - rows.length)
 
@@ -223,8 +233,19 @@ Panel {
       root.also = data ? data.also || "" : ""
       root.cli = data ? data.cli || "" : ""
       root.running = data ? data.running || [] : []
+      root.stopped = data ? data.stopped || [] : []
+      // A container counted as restarting stops counting so a while after
+      // its last restart: read again then.
+      var lapse = Model.restartLapse(root.running.concat(root.stopped))
+      if (lapse > 0) {
+        restartLapse.interval = lapse
+        restartLapse.restart()
+      } else {
+        restartLapse.stop()
+      }
     }
   }
+  Timer { id: restartLapse; onTriggered: root.refresh() }
 
   Query {
     id: listProc
@@ -254,10 +275,24 @@ Panel {
     text: Icons.glyph("containers")
     labelText: root.runningCount > 0 && !vertical ? Commons.I18n.formatNumber(root.runningCount) : ""
     slotSize: Style.bar.iconSlot * (labelText !== "" ? 1.6 : 1)
-    tooltipText: root.opened ? "" : Model.tooltip(root.running)
+    tooltipText: root.opened ? "" : Model.tooltip(root.running, root.stopped)
     onPressed: function(b) {
       if (b === Qt.RightButton) root.manage()
       else root.toggle()
+    }
+
+    // A container has a problem: a dot at the icon's top-right corner, as
+    // the bell's (notifications/Panel.qml), in the worst problem's color.
+    Rectangle {
+      visible: root.problemList.length > 0
+      width: Style.size(5)
+      height: width
+      radius: width / 2
+      antialiasing: true
+      color: root.problemColor
+      readonly property real reach: Style.bar.iconSize * 0.45 + Style.spacing.hairline
+      x: Math.round(button.iconCenterX + reach - width / 2)
+      y: Math.round(button.iconCenterY - reach - height / 2)
     }
   }
 
@@ -296,9 +331,12 @@ Panel {
         PanelHero {
           iconText: Icons.glyph("containers")
           title: Commons.I18n.t("containers.title")
-          meta: root.runningCount === 0 ? Commons.I18n.t("containers.noneRunning")
+          meta: root.problemList.length > 0
+              ? Commons.I18n.tn("containers.runningProblems", root.problemList.length).arg(Commons.I18n.formatNumber(root.runningCount)).arg(Commons.I18n.formatNumber(root.problemList.length))
+            : root.runningCount === 0 ? Commons.I18n.t("containers.noneRunning")
             : Commons.I18n.tn("containers.running", root.runningCount).arg(Commons.I18n.formatNumber(root.runningCount))
-          metaColor: root.runningCount > 0 ? Commons.Color.status.success : dim
+          metaColor: root.problemList.length > 0 ? root.problemColor
+            : root.runningCount > 0 ? Commons.Color.status.success : dim
           fontFamily: root.bar.fontFamily
           // Pop out: the same things, and everything else, as a window.
           trailingControl: Component {
