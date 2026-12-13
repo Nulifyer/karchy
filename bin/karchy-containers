@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=List and control containers with Podman or Docker, whichever is installed (D-63, D-164)
-# karchy:args=[open [container]] | engine | engines | summary | list | images | volumes | stats | watch | start|stop|restart|unpause|remove <container> | logs <container> [lines] [--follow] | follow <container> | shell <container> | compose up|down|restart <project> | forget <project> | disk | remove-image <image>... | remove-volume <volume>... | prune
+# karchy:args=[open [container]] | engine | engines | summary | list | images | volumes | stats | watch | start|stop|restart|unpause|remove <container> | details <container> | logs <container> [lines] [--follow] | follow <container> | shell <container> | compose up|down|restart <project> | forget <project> | disk | remove-image <image>... | remove-volume <volume>... | prune
 # karchy:examples=karchy containers open | karchy containers list | karchy containers compose down myapp
 
 # The Containers panel and window (shell/plugins/containers) read and act
@@ -24,6 +24,9 @@
 #           (bytes), created, containers (how many use it)}], biggest first
 #   disk    {images, containers, volumes: {count, size, reclaimable}}, in
 #           bytes as `system df` counts them
+#   details {command (as a shell would take it), workdir, user,
+#           restartPolicy, maxRetries, mounts: [{type, name, source,
+#           destination, readOnly}], env: [{name, value}]} of one container
 #   volumes [{name, driver, size (bytes, or null when the engine doesn't
 #           say), created, containers: [name]}]
 #   stats   one line per running container and reading, as the engine
@@ -368,6 +371,26 @@ volume_sizes() {
   fi
 }
 
+# What one container runs and with what: its command, folder and user, its
+# restart policy, what it mounts and its environment.
+details() {
+  local found
+  found=$("$ENGINE" container inspect "$1" 2>&1) || {
+    printf '%s\n' "$found" >&2
+    exit 1
+  }
+  jq '.[0] | {
+    command: ([.Path // empty] + (.Args // []) | map(if test("^[A-Za-z0-9_@%+=:,./-]+$") then . else @sh end) | join(" ")),
+    workdir: (.Config.WorkingDir // ""),
+    user: (.Config.User // ""),
+    restartPolicy: ((.HostConfig.RestartPolicy.Name // "") | if . == "" then "no" else . end),
+    maxRetries: (.HostConfig.RestartPolicy.MaximumRetryCount // 0),
+    mounts: [(.Mounts // [])[] | {type: (.Type // ""), name: (.Name // ""), source: (.Source // ""),
+      destination: (.Destination // ""), readOnly: (.RW == false)}],
+    env: [(.Config.Env // [])[] | capture("^(?<name>[^=]*)=?(?<value>.*)$")]
+  }' <<<"$found"
+}
+
 # CPU and memory of each running container, streamed by the engine itself
 # (no --no-stream) until the reader stops it: the window starts this while
 # it shows a running container and stops it when it closes.
@@ -507,6 +530,7 @@ case "${1:-}" in
   images) answer images ;;
   volumes) answer volumes ;;
   disk) answer disk ;;
+  details) (($# == 2)) || usage; details "$2" ;;
   stats) stats ;;
   shell) (($# == 2)) || usage; shell "$2" ;;
   watch) watch_events ;;

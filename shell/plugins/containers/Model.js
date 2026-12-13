@@ -527,3 +527,24 @@ function homePath(path, home) {
   if (p === h) return "~"
   return p.indexOf(h + "/") === 0 ? "~" + p.slice(h.length) : p
 }
+
+// ------------------------------------------------------------------ details
+
+// A restart policy in words: "No", "Always", "Unless stopped", "On failure"
+// ("On failure, up to 5 times" with a limit).
+function restartPolicyText(policy, maxRetries) {
+  if (policy === "always") return Words.t("containers.policyAlways", "Always")
+  if (policy === "unless-stopped") return Words.t("containers.policyUnlessStopped", "Unless stopped")
+  if (policy === "on-failure") {
+    if (maxRetries > 0) return Words.fill(Words.tn("containers.policyOnFailureMax", maxRetries, "On failure, up to %1 time", "On failure, up to %1 times"), [Words.count(maxRetries)])
+    return Words.t("containers.policyOnFailure", "On failure")
+  }
+  return Words.t("containers.policyNo", "No")
+}
+
+// Where a mount comes from: a volume by its name, a folder by its path.
+function mountSource(m, home) {
+  if (m.type === "volume") return volumeName(m.name || m.source)
+  if (m.type === "tmpfs") return Words.t("containers.inMemory", "In memory")
+  return homePath(m.source, home)
+}

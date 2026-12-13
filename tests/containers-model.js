@@ -150,6 +150,15 @@ assert.strictEqual(M.homePath("/home/kyle/src/blog", "/home/kyle"), "~/src/blog"
 assert.strictEqual(M.homePath("/home/kylex/blog", "/home/kyle"), "/home/kylex/blog")
 assert.strictEqual(M.homePath("/srv/blog", "/home/kyle/"), "/srv/blog")
 
+// Details: a restart policy in words; where a mount comes from.
+assert.strictEqual(M.restartPolicyText("no", 0), "No")
+assert.strictEqual(M.restartPolicyText("unless-stopped", 0), "Unless stopped")
+assert.strictEqual(M.restartPolicyText("on-failure", 5), "On failure, up to 5 times")
+assert.strictEqual(M.restartPolicyText("on-failure", 0), "On failure")
+assert.strictEqual(M.mountSource({ type: "volume", name: "webdata", source: "/var/x/_data" }, "/home/k"), "webdata")
+assert.strictEqual(M.mountSource({ type: "bind", source: "/home/k/src/site" }, "/home/k"), "~/src/site")
+assert.strictEqual(M.mountSource({ type: "tmpfs", source: "" }, "/home/k"), "In memory")
+
 // The busy words of the new actions.
 assert.strictEqual(M.busyLabel(["shell", "web"]), "Opening shell…")
 assert.strictEqual(M.busyLabel(["remove-volume", "spare"]), "Removing…")

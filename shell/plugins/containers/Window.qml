@@ -92,6 +92,11 @@ Item {
   readonly property bool actionRunning: Object.keys(busy).length > 0
   property string errorText: ""
   property string errorDetails: ""
+  // What the container on the page runs and with what (karchy-containers
+  // details), read as its page opens and for each new run.
+  property var details: null
+  property bool envShown: false
+
   // The logs of the container on the page (logsProc), and which container
   // and run of it they are from.
   property string logsText: ""
@@ -125,7 +130,17 @@ Item {
   // one's once; a container started again (a new run) starts them over.
   readonly property string wantedLogsKey: !root.opened || !current ? ""
     : current.id + (Model.isRunning(current) ? ":run:" + current.started : ":stopped:" + current.state + ":" + current.finished)
-  onWantedLogsKeyChanged: root.restartLogs()
+  onWantedLogsKeyChanged: {
+    root.restartLogs()
+    root.readDetails()
+  }
+  function readDetails() {
+    var c = root.current
+    if (!c || !root.opened) return
+    if (!root.details || root.details.id !== c.id) { root.details = null; root.envShown = false }
+    detailsProc.command = ["karchy-containers", "details", c.id]
+    detailsProc.request()
+  }
 
   // The window is too narrow for the sidebar beside the page; the page for
   // a button beside the words about it.
@@ -318,6 +333,15 @@ Item {
     id: imagesProc
     command: ["karchy-containers", "images"]
     onResult: function(text) { root.images = Model.parse(text, []) }
+  }
+
+  Query {
+    id: detailsProc
+    onResult: function(text) {
+      var d = Model.parse(text, null)
+      var id = detailsProc.command.length > 2 ? detailsProc.command[2] : ""
+      if (d && root.current && root.current.id === id) { d.id = id; root.details = d }
+    }
   }
 
   Query {
@@ -945,6 +969,8 @@ Item {
       // The newest CPU and memory reading, and what to say before one.
       readonly property var usage: root.stats[c.id] || null
       readonly property string usageState: root.statsError !== "" ? Commons.I18n.t("containers.notAvailable") : Commons.I18n.t("containers.readingShort")
+      readonly property real labelColumn: Style.size(150)
+      readonly property var d: root.details && root.details.id === c.id ? root.details : null
 
       PageHeader {
         iconName: Model.stateIcon(page.c)
@@ -1003,6 +1029,9 @@ Item {
         title: Commons.I18n.t("containers.overview")
         KeyValueGrid {
           Layout.fillWidth: true
+          // One label column for Overview and Details, whatever this
+          // container's labels are, so values don't jump between pages.
+          valueColumn: page.labelColumn
           rows: [{ label: Commons.I18n.t("containers.image"), value: Model.shortImage(page.c.image) }]
             .concat(page.c.project ? [{ label: Commons.I18n.t("containers.composeProject"), value: page.c.project + (page.c.service ? " · " + page.c.service : "") }] : [])
             .concat(page.running ? [
@@ -1046,6 +1075,76 @@ Item {
               tooltipText: Model.portLabel(modelData)
               enabled: page.running
               onClicked: Quickshell.execDetached(["xdg-open", Model.portUrl(modelData)])
+            }
+          }
+        }
+      }
+
+      // What it runs and with what. The environment's values can hold
+      // passwords, so they show only when asked for.
+      Section {
+        title: Commons.I18n.t("containers.details")
+        KeyValueGrid {
+          id: detailsGrid
+          Layout.fillWidth: true
+          valueColumn: page.labelColumn
+          wrapValues: true
+          rows: !page.d ? [{ label: Commons.I18n.t("containers.command"), value: Commons.I18n.t("containers.readingShort") }]
+            : [{ label: Commons.I18n.t("containers.command"), value: page.d.command, mono: true },
+               { label: Commons.I18n.t("containers.restartPolicy"), value: Model.restartPolicyText(page.d.restartPolicy, page.d.maxRetries) }]
+              .concat(page.d.workdir && page.d.workdir !== "/" ? [{ label: Commons.I18n.t("containers.folder"), value: page.d.workdir, mono: true }] : [])
+              .concat(page.d.user ? [{ label: Commons.I18n.t("containers.user"), value: page.d.user }] : [])
+              .concat(page.c.ports && page.c.ports.length > 0 ? [{ label: Commons.I18n.t("containers.ports"), value: Model.portsText(page.c.ports) }] : [])
+              .concat((page.d.mounts || []).map(function(m, i) {
+                return { label: i === 0 ? Commons.I18n.t("containers.mounts") : "",
+                  value: Model.mountSource(m, root.home) + " → " + m.destination + (m.readOnly ? "  " + Commons.I18n.t("containers.readOnly") : "") }
+              }))
+        }
+
+        // The environment: names, and values behind Show values.
+        RowLayout {
+          visible: !!page.d && (page.d.env || []).length > 0
+          Layout.fillWidth: true
+          // The grid's label column and the gap after it (KeyValueGrid), so
+          // the button stands where the values above start.
+          spacing: Style.spacing.lg
+          Text {
+            Layout.preferredWidth: detailsGrid.labelWidth
+            textFormat: Text.PlainText
+            text: Commons.I18n.t("containers.environment")
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.body
+          }
+          Button {
+            focusable: true
+            bordered: true
+            iconText: Icons.glyph(root.envShown ? "ui.hide" : "ui.show")
+            text: root.envShown ? Commons.I18n.t("containers.hideValues") : Commons.I18n.t("containers.showValues")
+            onClicked: root.envShown = !root.envShown
+          }
+          Item { Layout.fillWidth: true }
+        }
+        GridLayout {
+          visible: !!page.d && (page.d.env || []).length > 0
+          Layout.fillWidth: true
+          Layout.leftMargin: detailsGrid.labelWidth + Style.spacing.lg
+          columns: 2
+          columnSpacing: Style.spacing.lg
+          rowSpacing: Style.spacing.xxs
+          Repeater {
+            model: page.d ? (page.d.env || []).length * 2 : 0
+            delegate: Text {
+              required property int index
+              readonly property var item: page.d.env[Math.floor(index / 2)]
+              readonly property bool isName: index % 2 === 0
+              Layout.fillWidth: !isName
+              textFormat: Text.PlainText
+              text: isName ? item.name : (root.envShown ? item.value : "••••••")
+              color: isName ? Commons.Color.textSecondary : Commons.Color.foreground
+              font.family: Style.font.mono
+              font.pixelSize: Style.font.bodySmall
+              wrapMode: isName ? Text.NoWrap : Text.WrapAnywhere
             }
           }
         }

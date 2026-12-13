@@ -61,6 +61,7 @@ karchy containers images            # biggest first: every tag, size in bytes, h
 karchy containers volumes           # each volume: size in bytes (null when unknown), the containers using it
 karchy containers disk              # images, containers and volumes: count, size and reclaimable bytes, as `system df` counts them
 karchy containers stats             # CPU and memory of running containers, one JSON line per reading; does not return
+karchy containers details <container>  # command, restart policy, mounts, environment (values included)
 karchy containers logs <container> [lines] [--follow]   # --follow: then each new line, until it stops
 karchy containers start|stop|restart|unpause|remove <container>
 karchy containers compose up|down|restart <project>

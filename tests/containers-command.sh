@@ -41,10 +41,14 @@ J
   "container inspect")
     if [[ $3 == --format ]]; then
       case $5 in web | worker | pause) echo true ;; old) echo false ;; *) echo "Error: no such container $5" >&2; exit 125 ;; esac
+    elif [[ $3 == gone ]]; then
+      echo "Error: no such container gone" >&2
+      exit 125
     else cat <<'J'
 [{"Id":"21717fd4f92aaaaa","Name":"web","RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":""}},
+  "Path":"/docker-entrypoint.sh","Args":["nginx","-g","daemon off;"],"Config":{"Env":["PATH=/usr/bin","EMPTY=","A=b=c"]},
   "State":{"Status":"running","Running":true,"ExitCode":0,"OOMKilled":false,"StartedAt":"2026-12-03T01:00:17.3-05:00","FinishedAt":"0001-01-01T00:00:00Z","Health":{"Status":"unhealthy"}},
-  "Mounts":[{"Type":"volume","Name":"webdata","Destination":"/data"},{"Type":"bind","Source":"/etc/x","Destination":"/x"}]},
+  "Mounts":[{"Type":"volume","Name":"webdata","Destination":"/data","RW":true},{"Type":"bind","Source":"/etc/x","Destination":"/x","RW":false}]},
  {"Id":"ce3162d74abfbbbb","Name":"worker","RestartCount":14,"HostConfig":{"RestartPolicy":{"Name":"always"}},
   "State":{"Status":"running","ExitCode":0,"StartedAt":"2026-12-03T06:00:00Z","FinishedAt":"2026-12-03T05:59:57Z"},"Mounts":[]},
  {"Id":"79cfb44b7d12cccc","Name":"old","RestartCount":0,"HostConfig":{"RestartPolicy":{"Name":"no"}},
@@ -122,6 +126,14 @@ check "podman disk" "$(podman disk | jq -c '[.images.size, .images.reclaimable, 
 podman remove-image docker.io/library/nginx:alpine localhost/web:1 >/dev/null
 podman remove-volume spare other >/dev/null
 check "remove several" "$(cat "$log")" $'podman rmi docker.io/library/nginx:alpine localhost/web:1\npodman volume rm spare other'
+
+# Details of one container: its command as a shell takes it, restart
+# policy, mounts, environment; an unknown one fails with the engine's words.
+out=$(podman details web)
+check "details" "$(jq -c '[.command, .restartPolicy, .mounts[0], .mounts[1].readOnly, .env]' <<<"$out")" \
+  '["/docker-entrypoint.sh nginx -g '"'daemon off;'"'","no",{"type":"volume","name":"webdata","source":"","destination":"/data","readOnly":false},true,[{"name":"PATH","value":"/usr/bin"},{"name":"EMPTY","value":""},{"name":"A","value":"b=c"}]]'
+err=$(podman details gone 2>&1 >/dev/null); code=$?
+check "details: unknown" "$code:$err" "1:Error: no such container gone"
 
 # Logs: the last lines, or those and then each new one (the engine's own
 # follow, which the window reads as a stream).
