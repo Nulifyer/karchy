@@ -9,7 +9,7 @@ Containers is karchy's window for containers, images and Compose projects, with 
 
 ## Change rules
 
-Follow the change rules in the `karchy` skill. Starting, stopping and restarting a container and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first:
+Follow the change rules in the `karchy` skill. Starting, stopping, restarting and resuming a container and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first:
 
 - Pruning: `karchy containers prune` runs `system prune --force` with no question.
 - Removing containers, images or volumes the user did not ask about. A removed volume's data is gone.
@@ -61,7 +61,7 @@ karchy containers images
 karchy containers volumes           # each volume: size in bytes (null when unknown), the containers using it
 karchy containers stats             # CPU and memory of running containers, one JSON line per reading; does not return
 karchy containers logs <container> [lines]
-karchy containers start|stop|restart|remove <container>
+karchy containers start|stop|restart|unpause|remove <container>
 karchy containers compose up|down|restart <project>
 karchy containers forget <project>
 karchy containers remove-volume <volume>

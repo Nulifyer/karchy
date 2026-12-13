@@ -182,7 +182,8 @@ CursorSurface {
 
         PanelToolTip {
           visible: power.containsMouse
-          text: row.isRunning ? Commons.I18n.t("containers.stop") : Commons.I18n.t("containers.start")
+          text: row.isRunning ? Commons.I18n.t("containers.stop")
+            : Model.switchAction(row.container) === "unpause" ? Commons.I18n.t("containers.resume") : Commons.I18n.t("containers.start")
           fontFamily: row.fontFamily
         }
       }

@@ -183,11 +183,12 @@ Item {
     if (c) { root.select(c); root.wanted = "" }
   }
 
-  // The run switch and the page's primary action: start or stop.
+  // The run switch and the page's primary action: start, stop or resume.
   function power(c) {
     if (!c || root.busy[c.id]) return
     var action = Model.switchAction(c)
-    root.act(c.id, [action, c.id], (action === "stop" ? Commons.I18n.t("containers.couldntStop") : Commons.I18n.t("containers.couldntStart")).arg(c.name))
+    root.act(c.id, [action, c.id], (action === "stop" ? Commons.I18n.t("containers.couldntStop")
+      : action === "unpause" ? Commons.I18n.t("containers.couldntResume") : Commons.I18n.t("containers.couldntStart")).arg(c.name))
   }
 
   onCurrentChanged: {
@@ -767,6 +768,7 @@ Item {
       // The page outlives a removed container by a moment.
       readonly property var c: root.current || ({ id: "", name: "", state: "", ports: [] })
       readonly property bool running: Model.isRunning(c)
+      readonly property bool paused: c.state === "paused"
       readonly property string busyText: root.busy[c.id] || ""
       readonly property string role: Model.statusRole(c)
       readonly property color roleColor: role === "success" ? Commons.Color.status.success
@@ -804,12 +806,24 @@ Item {
           enabled: page.busyText === "" || busy
           onClicked: root.act(page.c.id, ["restart", page.c.id], Commons.I18n.t("containers.couldntRestart").arg(page.c.name))
         }
+        // A paused container resumes, or stops from where it is.
+        Button {
+          visible: page.paused
+          focusable: true
+          text: Commons.I18n.t("containers.stop")
+          iconText: Icons.glyph("media.stop")
+          bordered: true
+          busy: page.busyText === Model.busyLabel(["stop"])
+          enabled: page.busyText === "" || busy
+          onClicked: root.act(page.c.id, ["stop", page.c.id], Commons.I18n.t("containers.couldntStop").arg(page.c.name))
+        }
         Button {
           focusable: true
           variant: "primary"
-          text: page.running ? Commons.I18n.t("containers.stop") : Commons.I18n.t("containers.start")
+          text: page.running ? Commons.I18n.t("containers.stop")
+            : page.paused ? Commons.I18n.t("containers.resume") : Commons.I18n.t("containers.start")
           iconText: Icons.glyph(page.running ? "media.stop" : "media.play")
-          busy: page.busyText === Model.busyLabel(["start"]) || page.busyText === Model.busyLabel(["stop"])
+          busy: page.busyText === Model.busyLabel([Model.switchAction(page.c)])
           enabled: page.busyText === "" || busy
           onClicked: root.power(page.c)
         }
@@ -942,10 +956,10 @@ Item {
         title: Commons.I18n.t("containers.cantUndo")
         DangerRow {
           title: Commons.I18n.t("containers.removeThis")
-          description: page.running ? Commons.I18n.t("containers.removeNoteRunning") : Commons.I18n.t("containers.removeNote")
+          description: page.running || page.paused ? Commons.I18n.t("containers.removeNoteRunning") : Commons.I18n.t("containers.removeNote")
           actionText: Commons.I18n.t("containers.removeMore")
           actionBusy: page.busyText === Model.busyLabel(["remove"])
-          actionEnabled: (!page.running && page.busyText === "") || actionBusy
+          actionEnabled: (!page.running && !page.paused && page.busyText === "") || actionBusy
           onTriggered: root.confirm(Commons.I18n.t("containers.removeAsk").arg(page.c.name), Commons.I18n.t("containers.remove"), page.c.id, ["remove", page.c.id], Commons.I18n.t("containers.couldntRemove"))
         }
       }

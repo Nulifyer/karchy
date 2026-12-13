@@ -99,6 +99,11 @@ check "podman list: one inspect" "$(grep -c '^podman container inspect 21717fd4f
 out=$(podman summary)
 check "podman summary" "$(jq -c '[(.running | map(.name)), (.stopped | map([.name, .exitCode, .oom]))]' <<<"$out")" '[["web","worker"],[["old",137,true]]]'
 
+# A paused container resumes with the engine's own unpause.
+: >"$log"
+podman unpause web >/dev/null
+check "unpause" "$(grep -c '^podman unpause web$' "$log")" 1
+
 # Volumes: who uses each (stopped containers too), its size, its age.
 out=$(podman volumes)
 check "podman volumes: names" "$(jq -c 'map(.name)' <<<"$out")" '["0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","spare","webdata"]'

@@ -12,7 +12,7 @@ const src = fs.readFileSync(root + "/shell/plugins/containers/Model.js", "utf8")
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
 const M = new Function("Words", src + "\nreturn { bytesText: bytesText, parseStats: parseStats, cpuText: cpuText,"
   + " volumeName: volumeName, volumeLine: volumeLine, busyLabel: busyLabel, problem: problem, statusWords: statusWords,"
-  + " statusRole: statusRole, stateIcon: stateIcon }")(Words)
+  + " statusRole: statusRole, stateIcon: stateIcon, switchAction: switchAction }")(Words)
 
 // States, at a fixed clock: what the engine says (STATE in the command's
 // header) decides the words, the color and the icon.
@@ -50,6 +50,11 @@ assert.deepStrictEqual(say(c({ state: "exited", status: "Exited (1) 5 minutes ag
 assert.strictEqual(M.statusWords(c({ state: "exited", status: "Exited (1) 5 weeks ago", exitCode: undefined, finished: 0 }), false, now), "Failed 5 weeks ago (exit code 1)")
 assert.deepStrictEqual(say(c({ state: "paused", status: "Paused" })), ["", "Paused", "Paused", "warning", "media.pause"])
 assert.deepStrictEqual(say(c({ state: "created", status: "Created", started: 0 })), ["", "Created, never started", "Created, never started", "", "state.created"])
+// The run switch: a paused container resumes; the engine won't start it.
+assert.strictEqual(M.switchAction(c({ state: "paused" })), "unpause")
+assert.strictEqual(M.switchAction(c({ state: "running" })), "stop")
+assert.strictEqual(M.switchAction(c({ state: "exited" })), "start")
+assert.strictEqual(M.busyLabel(["unpause", "a"]), "Resuming…")
 // A state alone gives its icon.
 assert.strictEqual(M.stateIcon("running"), "media.play")
 

@@ -245,9 +245,11 @@ function statusLine(c, busy) {
     .filter(function(s) { return s }).join(" · ")
 }
 
-// The run switch: on while it runs; off stops it, on starts it.
+// The run switch: on while it runs; off stops it, on starts it, or
+// resumes it where it is paused (the engine won't start a paused one).
 function switchAction(c) {
-  return isRunning(c) ? "stop" : "start"
+  if (isRunning(c)) return "stop"
+  return c && c.state === "paused" ? "unpause" : "start"
 }
 
 // Running first, then by Compose project and name.
@@ -328,7 +330,7 @@ function busyLabel(args) {
   var verb = args[0] === "compose" ? args[1] : args[0]
   var labels = {
     start: Words.t("containers.starting", "Starting…"), stop: Words.t("containers.stopping", "Stopping…"),
-    restart: Words.t("containers.restarting", "Restarting…"), remove: Words.t("containers.removing", "Removing…"),
+    restart: Words.t("containers.restarting", "Restarting…"), unpause: Words.t("containers.resuming", "Resuming…"), remove: Words.t("containers.removing", "Removing…"),
     "remove-image": Words.t("containers.removing", "Removing…"), "remove-volume": Words.t("containers.removing", "Removing…"),
     shell: Words.t("containers.openingShell", "Opening shell…"), up: Words.t("containers.starting", "Starting…"),
     down: Words.t("containers.takingDown", "Taking down…"), prune: Words.t("containers.pruning", "Pruning…"), forget: Words.t("containers.forgetting", "Forgetting…")

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=List and control containers with Podman or Docker, whichever is installed (D-63, D-164)
-# karchy:args=[open [container]] | engine | engines | summary | list | images | volumes | stats | watch | start|stop|restart|remove <container> | logs <container> [lines] | follow <container> | shell <container> | compose up|down|restart <project> | forget <project> | remove-image <image> | remove-volume <volume> | prune
+# karchy:args=[open [container]] | engine | engines | summary | list | images | volumes | stats | watch | start|stop|restart|unpause|remove <container> | logs <container> [lines] | follow <container> | shell <container> | compose up|down|restart <project> | forget <project> | remove-image <image> | remove-volume <volume> | prune
 # karchy:examples=karchy containers open | karchy containers list | karchy containers compose down myapp
 
 # The Containers panel and window (shell/plugins/containers) read and act
@@ -478,7 +478,7 @@ case "${1:-}" in
   stats) stats ;;
   shell) (($# == 2)) || usage; shell "$2" ;;
   watch) watch_events ;;
-  start | stop | restart) (($# == 2)) || usage; run "$ENGINE" "$1" "$2" ;;
+  start | stop | restart | unpause) (($# == 2)) || usage; run "$ENGINE" "$1" "$2" ;;
   remove) (($# == 2)) || usage; run "$ENGINE" rm "$2" ;;
   remove-image) (($# == 2)) || usage; run "$ENGINE" rmi "$2" ;;
   remove-volume) (($# == 2)) || usage; run "$ENGINE" volume rm "$2" ;;
