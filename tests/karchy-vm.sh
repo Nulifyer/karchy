@@ -3,8 +3,9 @@
 # stand-in QEMU that prints its arguments: shared folders (one 9p tag each,
 # read-only or not, their names and mount points, the credential that tells a
 # karchy guest where to mount them, the single share of before and its
-# migration), one or two screens, 3D through egl-headless, and the units and
-# sockets of VMs in another folder (KARCHY_VM_ROOT).
+# migration), one or two screens, 3D through egl-headless, a VM's state as
+# its unit stops, the live figures of `stats`, the changes `watch` names, and
+# the units and sockets of VMs in another folder (KARCHY_VM_ROOT).
 # Usage: tests/karchy-vm.sh [repo root]
 # shellcheck disable=SC2001 # the indent of a printed block
 set -uo pipefail
@@ -145,6 +146,54 @@ if compgen -G '/dev/dri/renderD*' >/dev/null; then
   hasnt "no GL in SPICE" "gl=on" "$out"
 else
   echo "skip: no render node here for the 3D lines"
+fi
+
+# ---- state and live figures, against a stand-in systemd: FAKE_STATE is
+# every unit's ActiveState, FAKE_PID its main process
+mkdir -p "$tmp/fake"
+cat >"$tmp/fake/systemctl" <<'EOF'
+#!/bin/bash
+case " $* " in
+  *" -p ActiveState "*) echo "${FAKE_STATE:-inactive}" ;;
+  *" -p MainPID "*) for u in "$@"; do [[ $u == *.service ]] && printf '%s\n\n' "${FAKE_PID:-0}"; done ;;
+esac
+exit 0
+EOF
+chmod +x "$tmp/fake/systemctl"
+fake() { PATH="$tmp/fake:$PATH" "$root/bin/karchy-vm" "$@"; }
+mkdir -p "$tmp/run/karchy-vm/box"
+check "stopping while its sockets are there" "$(FAKE_STATE=deactivating fake status box --json | jq -r .state)" "stopping"
+rm -rf "$tmp/run/karchy-vm/box"
+check "off once ExecStopPost took its sockets" "$(FAKE_STATE=deactivating fake status box --json | jq -r .state)" "stopped"
+check "running" "$(FAKE_STATE=active fake status box --json | jq -r .state)" "running"
+
+# stats: this test's own shell stands in for QEMU.
+out=$(FAKE_STATE=active FAKE_PID=$$ timeout 5 "$BASH" -c 'PATH="'"$tmp/fake"':$PATH" "$0" stats | head -n 2' "$root/bin/karchy-vm")
+check "stats: no CPU in the first line" "$(sed -n 1p <<<"$out" | jq -c '.box.cpu')" "null"
+check "stats: memory" "$(sed -n 1p <<<"$out" | jq '.box.memory > 0')" "true"
+check "stats: CPU in the next, a share" "$(sed -n 2p <<<"$out" | jq '.box.cpu | type == "number" and . >= 0 and . <= 100')" "true"
+check "stats: nothing running" "$(FAKE_PID=0 timeout 5 "$BASH" -c 'PATH="'"$tmp/fake"':$PATH" "$0" stats | head -n 1' "$root/bin/karchy-vm")" "{}"
+
+# watch: a line for a change by hand, none for a running VM's TPM.
+if command -v inotifywait >/dev/null; then
+  vm watch >"$tmp/watch.out" 2>&1 &
+  watcher=$!
+  for _ in {1..50}; do grep -q ready "$tmp/watch.out" 2>/dev/null && break; sleep 0.1; done
+  sleep 0.3
+  mkdir -p "$tmp/home/VMs/box/tpm"
+  echo state >"$tmp/home/VMs/box/tpm/tpm2-00.permall"
+  echo cpus=2 >>"$tmp/home/VMs/box/vm.conf"
+  mkdir -p "$tmp/run/karchy-vm/other"
+  sleep 0.5
+  kill "$watcher" 2>/dev/null
+  wait "$watcher" 2>/dev/null
+  has "watch: ready first" "ready" "$(head -n 1 "$tmp/watch.out")"
+  has "watch: vm.conf changed" "CLOSE_WRITE,CLOSE $tmp/home/VMs/box/vm.conf" "$(cat "$tmp/watch.out")"
+  has "watch: a VM started" "CREATE,ISDIR $tmp/run/karchy-vm/other" "$(cat "$tmp/watch.out")"
+  hasnt "watch: not the TPM" "tpm2-00" "$(cat "$tmp/watch.out")"
+  rm -rf "$tmp/home/VMs/box/tpm" "$tmp/run/karchy-vm/other"
+else
+  echo "skip: no inotifywait here for watch"
 fi
 
 # ---- in another folder: its own units and sockets, out of ~/VMs' list

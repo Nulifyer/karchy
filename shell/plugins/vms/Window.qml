@@ -12,8 +12,10 @@ import "Model.js" as Model
 // while it is off, snapshots, forcing off and deleting it. A normal
 // application window, like Settings: a tile on a tiling workspace, floating
 // at its own size on a floating one (D-175). Everything goes through karchy-vm; this
-// window only reads `karchy-vm list --json` (every two seconds while it is
-// open) and runs karchy-vm commands.
+// window only reads `karchy-vm list --json` and runs karchy-vm commands.
+// While it is open, `karchy-vm watch` names each change to a VM, and the
+// list is read again after a burst of them; while a running VM's page shows,
+// `karchy-vm stats` streams its CPU and memory. Nothing polls.
 //
 // Layout (docs/architecture.md, "Panels and windows"): a sidebar of VMs drawn
 // with the bar panel's VmRow (same names, icons, status lines and run
@@ -48,8 +50,8 @@ Item {
   property bool installed: true
   // A VM's name, or "" for the new-VM page.
   property string selected: ""
-  property var cpuPercent: ({})
-  property var cpuPrev: ({})
+  // name -> { cpu, memory, disk } from `karchy-vm stats`, while it streams.
+  property var usage: ({})
   property var snapshots: []
   property string error: ""
   // karchy-vm's exit status behind `error`: 3 is a missing ISO.
@@ -125,10 +127,11 @@ Item {
     else root.open("{}")
   }
 
-  // Until QEMU is there, look for it too: it may be added while this is open.
+  // A read asked for while one runs is done once that one ends.
+  property bool refreshQueued: false
   function refresh() {
-    if (!listProc.running) listProc.running = true
-    if (!root.installed && !installedProc.running) installedProc.running = true
+    if (listProc.running) { root.refreshQueued = true; return }
+    listProc.running = true
   }
 
   function refreshSnapshots() {
@@ -165,9 +168,6 @@ Item {
   function update(text) {
     var list = Model.parse(text)
     if (list === null) return
-    var sample = Model.sampleCpu(list, root.cpuPrev, Date.now())
-    root.cpuPercent = sample.percent
-    root.cpuPrev = sample.prev
     var hadCurrent = !!root.current
     root.vms = list
     // First load, or the selected VM was deleted: show the first VM.
@@ -305,6 +305,45 @@ Item {
     id: listProc
     command: ["karchy-vm", "list", "--json"]
     stdout: StdioCollector { waitForEnd: true; onStreamFinished: root.update(text) }
+    onExited: {
+      if (!root.refreshQueued) return
+      root.refreshQueued = false
+      Qt.callLater(root.refresh)
+    }
+  }
+
+  // Each change to a VM, while the window is open: read the list (and the
+  // page's snapshots) again once a burst of them is over.
+  Process {
+    id: watchProc
+    running: root.opened && root.installed
+    command: ["karchy-vm", "watch"]
+    stdout: SplitParser { onRead: function(line) { if (line !== "ready") eventSettle.restart() } }
+  }
+  Timer {
+    id: eventSettle
+    interval: 300
+    onTriggered: {
+      root.refresh()
+      root.refreshSnapshots()
+    }
+  }
+
+  // The running VM's figures, while its page shows them.
+  Process {
+    id: statsProc
+    readonly property bool wanted: root.opened && root.currentRunning
+    command: ["karchy-vm", "stats"]
+    onWantedChanged: {
+      running = wanted
+      if (!wanted) root.usage = ({})
+    }
+    stdout: SplitParser {
+      onRead: function(line) {
+        var s = Model.parseStats(line)
+        if (s) root.usage = s
+      }
+    }
   }
 
   Process {
@@ -369,8 +408,6 @@ Item {
     }
   }
 
-  Timer { interval: 2000; running: root.opened; repeat: true; onTriggered: root.refresh() }
-
   // Keep the focused control on screen as Tab walks down a long page.
   function revealFocused(item) {
     var p = item
@@ -430,6 +467,10 @@ Item {
       rowSpacing: 0
       readonly property Item focusedItem: frame.Window.activeFocusItem
       onFocusedItemChanged: root.revealFocused(focusedItem)
+      // Back from Quick install, where Virtual machines may have just been
+      // added: look for QEMU again.
+      readonly property bool windowActive: frame.Window.active
+      onWindowActiveChanged: if (windowActive && root.opened && !root.installed && !installedProc.running) installedProc.running = true
       // Keys the focused control leaves unhandled end up here. An open
       // dropdown's list sits in its own popup and takes Escape first.
       Keys.onEscapePressed: root.close()
@@ -525,7 +566,6 @@ Item {
                     required property var modelData
                     width: vmColumn.width
                     vm: modelData
-                    cpuPercent: root.cpuPercent[modelData.name]
                     showOpen: false
                     brief: true
                     current: root.selected === modelData.name
@@ -824,8 +864,8 @@ Item {
       readonly property bool running: root.currentRunning
       readonly property bool editable: !running && root.busy === ""
       readonly property string role: Model.statusRole(vm)
-      // The list is read every two seconds; the rows are rebuilt only when
-      // the folders change, so a mount point being typed stays put.
+      // The list is read again after each change; the rows are rebuilt only
+      // when the folders change, so a mount point being typed stays put.
       readonly property string foldersJson: JSON.stringify(vm.folders || [])
       readonly property var folders: JSON.parse(foldersJson)
 
@@ -878,19 +918,22 @@ Item {
 
       Messages {}
 
-      // Live figures from the QEMU process.
+      // Live figures from the QEMU process (`karchy-vm stats`), the list's
+      // until the first reading.
       Section {
         visible: detail.vm.state === "running"
         title: Commons.I18n.t("vms.now")
+        id: usageSection
+        readonly property var usage: root.usage[detail.vm.name] || ({})
         KeyValueGrid {
           Layout.fillWidth: true
           // The values start where the settings' controls do (FormLabel).
           valueColumn: Style.size(140) + Style.spacing.xxl
           rows: [
-            { label: "CPU", value: root.cpuPercent[detail.vm.name] !== undefined
-              ? Commons.I18n.tn("vms.cpuOf", detail.vm.cpus).arg(root.cpuPercent[detail.vm.name]).arg(Commons.I18n.formatNumber(detail.vm.cpus)) : "…" },
-            { label: Commons.I18n.t("vms.memoryInUse"), value: Commons.I18n.t("vms.memOf").arg(Model.formatBytes(detail.vm.mem_used)).arg(Model.ramLabel(detail.vm.ram)) },
-            { label: Commons.I18n.t("vms.disk"), value: Commons.I18n.t("vms.diskUsedOf").arg(Model.formatBytes(detail.vm.disk_used)).arg(Model.formatBytes(detail.vm.disk_size)) },
+            { label: "CPU", value: usageSection.usage.cpu !== undefined
+              ? Commons.I18n.tn("vms.cpuOf", detail.vm.cpus).arg(usageSection.usage.cpu).arg(Commons.I18n.formatNumber(detail.vm.cpus)) : "…" },
+            { label: Commons.I18n.t("vms.memoryInUse"), value: Commons.I18n.t("vms.memOf").arg(Model.formatBytes(usageSection.usage.memory || detail.vm.mem_used)).arg(Model.ramLabel(detail.vm.ram)) },
+            { label: Commons.I18n.t("vms.disk"), value: Commons.I18n.t("vms.diskUsedOf").arg(Model.formatBytes(usageSection.usage.disk || detail.vm.disk_used)).arg(Model.formatBytes(detail.vm.disk_size)) },
             { label: Commons.I18n.t("vms.process"), value: Commons.I18n.t("vms.qemuPid").arg(detail.vm.pid) }
           ]
         }

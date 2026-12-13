@@ -16,7 +16,8 @@ CursorSurface {
   id: row
 
   property var vm: null
-  property var cpuPercent: undefined
+  // Its entry of `karchy-vm stats` while the host streams it.
+  property var usage: undefined
   // What the host asked for and is waiting on ("Starting…"), or "".
   property string pending: ""
   // Something the last action left to say, in the warning color ("Still
@@ -42,7 +43,7 @@ CursorSurface {
   readonly property string statusText: !vm ? ""
     : note !== "" && pending === "" ? note
     : brief ? (pending || Model.stateLabel(vm.state))
-    : Model.statusLine(vm, cpuPercent, pending)
+    : Model.statusLine(vm, usage, pending)
   readonly property color statusColor: role === "success" ? Commons.Color.status.success
     : role === "warning" ? Commons.Color.status.warning
     : Commons.Color.secondaryText(foreground, surface)

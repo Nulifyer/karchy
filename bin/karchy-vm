@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Create and run QEMU/KVM virtual machines (D-63)
-# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | share add <name> <folder> [--name NAME] [--read-only] [--at GUEST-PATH] | share set <name> <share> [--read-only|--read-write] [--at GUEST-PATH|none] | share remove <name> <share> | share list <name> [--json] | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> [--screen 1|2] | choose-iso [title] [folder] | manage [name]
+# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | share add <name> <folder> [--name NAME] [--read-only] [--at GUEST-PATH] | share set <name> <share> [--read-only|--read-write] [--at GUEST-PATH|none] | share remove <name> <share> | share list <name> [--json] | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | log <name> | screenshot <name> <file.png> [--screen 1|2] | watch | stats | choose-iso [title] [folder] | manage [name]
 # karchy:examples=karchy vm create alpine --iso ~/Downloads/alpine.iso | karchy vm start alpine | karchy vm open alpine | karchy vm stop alpine
 
 # A VM is a folder in ~/VMs/<name>/: vm.conf (key=value), disk.qcow2, the UEFI
@@ -23,6 +23,13 @@
 # the folder's own prefix, so a VM there never mixes with one of the same
 # name in ~/VMs, and the VMs panel and window, which read ~/VMs, don't list
 # them.
+#
+# The VMs panel and window follow events, never a timer: every command that
+# changes a VM tells the shell (`karchy-shell karchy.vms refresh`), and so
+# does the unit's ExecStopPost whenever a VM stops. `watch` prints a line for
+# each change under ~/VMs and in the sockets folders, made by karchy vm or by
+# hand; the window reads the list again after a burst of them. `stats`
+# streams each running VM's CPU and memory while a panel or page shows them.
 #
 # Exit status: 0 when done, 1 on an error (said on standard error), 3 when
 # the ISO it was given is missing, which the VMs window shows beside its
@@ -140,14 +147,25 @@ save_conf() {
   mv "$file.new" "$file"
 }
 
-# running | starting | stopping | stopped
+# running | starting | stopping | stopped. The unit's ExecStopPost removes
+# the sockets folder before it tells the shell, so by then the VM is off,
+# though systemd still counts the unit as stopping.
 vm_state() {
   case $(systemctl --user show -p ActiveState --value "$(unit "$1")" 2>/dev/null) in
     active) echo running ;;
     activating) echo starting ;;
-    deactivating) echo stopping ;;
+    deactivating) if [[ -d $(run_dir "$1") ]]; then echo stopping; else echo stopped; fi ;;
     *) echo stopped ;;
   esac
+}
+
+# Wait the moment the unit of a VM that has just gone off takes to finish
+# its ExecStopPost, so its name is free to start again.
+unit_settle() {
+  local tries=0
+  while [[ $(systemctl --user show -p ActiveState --value "$(unit "$1")" 2>/dev/null) == deactivating ]] && ((tries++ < 100)); do
+    sleep 0.1
+  done
 }
 
 is_running() {
@@ -173,7 +191,7 @@ valid_size() { [[ $1 =~ ^[1-9][0-9]*[KMGT]?$ ]]; }
 valid_bool() { [[ $1 == yes || $1 == no ]]; }
 
 # Virtual size from the qcow2 header (bytes 24-31, big-endian): no qemu-img
-# call, so listing stays cheap while the panel polls.
+# call, so listing stays cheap.
 disk_virtual_size() {
   local hex
   [[ -r $1 ]] || { echo 0; return; }
@@ -699,6 +717,7 @@ cmd_start() {
     iso=$(readlink -f "$iso")
   fi
   # A failed run leaves its unit behind; clear it so the name is free again.
+  unit_settle "$name"
   systemctl --user reset-failed "$(unit "$name")" 2>/dev/null || true
   since=$(date +%s)
   systemd-run --user --quiet --collect --unit="$(unit "$name")" \
@@ -914,6 +933,69 @@ cmd_screenshot() {
   echo "$file"
 }
 
+# One line for each change under the VMs folder and in the sockets folders
+# of running VMs ("ready" first): a VM made, changed, snapshotted, deleted,
+# started or stopped, by karchy vm or by hand. A running VM keeps its disk
+# and firmware variables open, so its writes make no line; its TPM state,
+# which swtpm rewrites as the guest runs, is left out.
+cmd_watch() {
+  need inotifywait
+  mkdir -p "$RUN_ROOT"
+  echo ready
+  # No VMs folder until the first VM is made.
+  while [[ ! -d $VM_ROOT ]]; do
+    inotifywait -qq -e create -e moved_to "${VM_ROOT%/*}" || exit 1
+    [[ -d $VM_ROOT ]] && echo "CREATE $VM_ROOT"
+  done
+  exec inotifywait -m -r -q -e close_write -e create -e delete -e moved_to -e moved_from \
+    --exclude '/tpm(/|$)' --format '%e %w%f' "$VM_ROOT" "$RUN_ROOT"
+}
+
+# One JSON line every two seconds until the reader stops it: each running
+# VM's CPU use (a share of its own CPUs, null in the first line, which has
+# nothing to compare with), its memory, and what its disk takes, in bytes:
+#   {"arch":{"cpu":12,"memory":2400000000,"disk":9800000000}}
+cmd_stats() {
+  local tck page names=() pids=() i name pid now stat_line fields ticks cpus cpu den rss json
+  local -A last_ticks=() last_at=() last_pid=()
+  tck=$(getconf CLK_TCK)
+  page=$(getconf PAGESIZE)
+  while :; do
+    mapfile -t names < <(all_names)
+    pids=()
+    if ((${#names[@]})); then
+      mapfile -t pids < <(for name in "${names[@]}"; do unit "$name"; done |
+        xargs systemctl --user show -p MainPID --value -- 2>/dev/null | sed '/^$/d')
+    fi
+    now=${EPOCHREALTIME/./}
+    json=""
+    for i in "${!names[@]}"; do
+      name=${names[i]} pid=${pids[i]:-0}
+      ((pid > 0)) && [[ -r /proc/$pid/stat ]] || continue
+      stat_line=$(</proc/"$pid"/stat) || continue
+      # Fields after "(comm) ": utime and stime are the 12th and 13th.
+      read -r -a fields <<<"${stat_line##*) }"
+      ticks=$((${fields[11]:-0} + ${fields[12]:-0}))
+      cpu=null
+      if [[ ${last_pid[$name]:-} == "$pid" ]] && ((now > last_at[$name])); then
+        cpus=$(sed -n 's/^cpus=\([0-9][0-9]*\)$/\1/p' "$(vm_dir "$name")/vm.conf")
+        ((${cpus:-0} > 0)) || cpus=1
+        # CPU seconds over wall seconds (in microseconds), per CPU, in %,
+        # rounded.
+        den=$((tck * (now - last_at[$name]) * cpus))
+        cpu=$((((ticks - last_ticks[$name]) * 100000000 + den / 2) / den))
+        ((cpu > 100)) && cpu=100
+        ((cpu < 0)) && cpu=0
+      fi
+      last_ticks[$name]=$ticks last_at[$name]=$now last_pid[$name]=$pid
+      read -r _ rss _ </proc/"$pid"/statm || rss=0
+      json+="${json:+,}\"$name\":{\"cpu\":$cpu,\"memory\":$((rss * page)),\"disk\":$(disk_used "$(vm_dir "$name")/disk.qcow2")}"
+    done
+    printf '{%s}\n' "$json"
+    sleep 2
+  done
+}
+
 # Ask the desktop portal's file chooser for an ISO and print its path (exit 1
 # when cancelled), through karchy-file-choose (out of the shell's process).
 cmd_choose_iso() {
@@ -936,6 +1018,8 @@ case ${1:-} in
   share) shift; cmd_share "$@" ;;
   log) shift; cmd_log "$@" ;;
   screenshot) shift; cmd_screenshot "$@" ;;
+  watch) cmd_watch ;;
+  stats) cmd_stats ;;
   choose-iso) shift; cmd_choose_iso "$@" ;;
   # The window, at one VM's page when a name is given.
   manage) karchy-shell shell summon karchy.vms "$(jq -cn --arg vm "${2:-}" 'if $vm == "" then {} else {vm: $vm} end')" >/dev/null ;;

@@ -14,10 +14,11 @@ import "Model.js" as Model
 // forcing off and deleting live there. Both read the same Model.js and draw
 // the same VmRow.
 //
-// Nothing polls while the panel is closed: karchy-vm tells the shell over
-// `karchy-shell karchy.vms refresh` whenever a VM starts, stops or changes,
-// and the widget reads `karchy-vm list --json` once at load, which catches
-// VMs that kept running across a shell restart.
+// Nothing polls: karchy-vm tells the shell over `karchy-shell karchy.vms
+// refresh` whenever a VM starts, stops or changes, and the widget reads
+// `karchy-vm list --json` once at load, which catches VMs that kept running
+// across a shell restart. While the panel is open and a VM runs, `karchy-vm
+// stats` streams the rows' CPU and memory.
 Panel {
   id: root
   moduleName: "karchy.vms"
@@ -26,8 +27,8 @@ Panel {
   manageIpc: false
 
   property var vms: []
-  property var cpuPercent: ({})
-  property var cpuPrev: ({})
+  // name -> { cpu, memory, disk } from `karchy-vm stats`, while it streams.
+  property var usage: ({})
   // name -> what the panel asked for ("Starting…"), until the state moves.
   property var pending: ({})
   // name -> true: a shutdown the guest ignored (karchy-vm stop gave up), said
@@ -60,26 +61,16 @@ Panel {
     listProc.running = true
   }
 
-  // A stop's ExecStopPost calls refresh while systemd still reports the unit
-  // as stopping, so look once more when that has settled.
+  // Every bar's widget (one per screen).
   function refreshAll() {
     var items = bar && typeof bar.moduleWidgets === "function" ? bar.moduleWidgets(moduleName) : [root]
-    for (var i = 0; i < items.length; i++) {
-      if (items[i] && typeof items[i].refresh === "function") {
-        items[i].refresh()
-        items[i].settleRefresh()
-      }
-    }
+    for (var i = 0; i < items.length; i++)
+      if (items[i] && typeof items[i].refresh === "function") items[i].refresh()
   }
-
-  function settleRefresh() { settleTimer.restart() }
 
   function update(text) {
     var list = Model.parse(text)
     if (list === null) return
-    var sample = Model.sampleCpu(list, cpuPrev, Date.now())
-    cpuPercent = sample.percent
-    cpuPrev = sample.prev
     // Keep a pending label until the VM leaves the state it was in.
     var nextPending = {}
     for (var name in pending) {
@@ -198,8 +189,21 @@ Panel {
   }
 
   // Live figures only while someone is looking.
-  Timer { interval: 2000; running: root.opened; repeat: true; onTriggered: root.refresh() }
-  Timer { id: settleTimer; interval: 1500; onTriggered: root.refresh() }
+  Process {
+    id: statsProc
+    readonly property bool wanted: root.opened && root.anyRunning
+    command: ["karchy-vm", "stats"]
+    onWantedChanged: {
+      running = wanted
+      if (!wanted) root.usage = ({})
+    }
+    stdout: SplitParser {
+      onRead: function(line) {
+        var s = Model.parseStats(line)
+        if (s) root.usage = s
+      }
+    }
+  }
 
   ShellIpc {
     target: "karchy.vms"
@@ -309,7 +313,7 @@ Panel {
               VmRow {
                 width: parent.width
                 vm: entry.modelData
-                cpuPercent: root.cpuPercent[entry.modelData.name]
+                usage: root.usage[entry.modelData.name]
                 pending: root.pending[entry.modelData.name] ? root.pending[entry.modelData.name].label : ""
                 note: root.ignored[entry.modelData.name] ? Commons.I18n.t("vms.ignoredShutdown") : ""
                 hasCursor: root.cursorIndex === entry.index

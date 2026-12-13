@@ -6,7 +6,8 @@
 // status color (statusRole), and what its run switch does. Input is the output of
 // `karchy-vm list --json`: one object per VM with its settings, its state
 // (running | starting | stopping | stopped) and, while it runs, the QEMU
-// process's CPU time and resident memory.
+// process's resident memory. Live CPU and memory come from `karchy-vm
+// stats` (parseStats) while something shows them.
 
 function parse(text) {
   try {
@@ -62,22 +63,23 @@ function ramLabel(ram) {
   return Words.memory(ramBytes(ram))
 }
 
-// CPU use between two polls, as a share of the VM's own CPUs. `prev` maps a
-// name to its last { cpu, at }; returns { percent: {name: %}, prev: next map }.
-function sampleCpu(vms, prev, nowMs) {
-  var percent = {}
-  var next = {}
-  ;(vms || []).forEach(function(vm) {
-    if (!isRunning(vm) || !(vm.pid > 0)) return
-    var cpu = Number(vm.cpu_seconds) || 0
-    var last = prev ? prev[vm.name] : null
-    if (last && last.pid === vm.pid && nowMs > last.at) {
-      var used = (cpu - last.cpu) / ((nowMs - last.at) / 1000)
-      percent[vm.name] = Math.max(0, Math.min(100, Math.round(used * 100 / Math.max(1, vm.cpus))))
+// One line of `karchy-vm stats`: name -> { cpu (a % of the VM's own CPUs,
+// undefined until there are two readings to compare), memory, disk }, or
+// null when the line isn't one.
+function parseStats(line) {
+  var data
+  try { data = JSON.parse(String(line || "")) } catch (e) { return null }
+  if (!data || typeof data !== "object" || Array.isArray(data)) return null
+  var out = {}
+  for (var name in data) {
+    var s = data[name] || {}
+    out[name] = {
+      cpu: typeof s.cpu === "number" ? s.cpu : undefined,
+      memory: Number(s.memory) || 0,
+      disk: Number(s.disk) || 0
     }
-    next[vm.name] = { cpu: cpu, at: nowMs, pid: vm.pid }
-  })
-  return { percent: percent, prev: next }
+  }
+  return out
 }
 
 function stateLabel(state) {
@@ -87,14 +89,16 @@ function stateLabel(state) {
   return Words.t("vms.stopped", "Stopped")
 }
 
-// One line under a VM's name: live use while it runs, its size otherwise.
-function statusLine(vm, cpuPercent, pending) {
+// One line under a VM's name: live use while it runs (`usage`, its entry of
+// `karchy-vm stats`, while that streams), its size otherwise.
+function statusLine(vm, usage, pending) {
   if (!vm) return ""
   if (pending) return pending
   if (vm.state === "running") {
     var parts = [Words.t("vms.running", "Running")]
-    if (cpuPercent !== undefined) parts.push(Words.t("vms.cpuPercent", "%1% CPU").replace("%1", cpuPercent))
-    if (vm.mem_used > 0) parts.push(Words.fill(Words.t("vms.memOf", "%1 of %2"), [formatBytes(vm.mem_used), ramLabel(vm.ram)]))
+    var memory = usage && usage.memory > 0 ? usage.memory : vm.mem_used
+    if (usage && usage.cpu !== undefined) parts.push(Words.t("vms.cpuPercent", "%1% CPU").replace("%1", usage.cpu))
+    if (memory > 0) parts.push(Words.fill(Words.t("vms.memOf", "%1 of %2"), [formatBytes(memory), ramLabel(vm.ram)]))
     return parts.join(" · ")
   }
   if (vm.state !== "stopped") return stateLabel(vm.state)

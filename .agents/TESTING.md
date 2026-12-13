@@ -52,6 +52,7 @@ tests/settings-ssh.sh              # karchy-settings-ssh key delete in a tempora
 tests/settings-security.sh         # Settings › Security's fingerprints against stand-in fprintd and sudo: the status's fingers (none without a reader, from an fprintd that finds none or hangs), setup --finger enrolls and verifies that finger, remove --finger deletes it alone and everything with the last one; in CI
 tests/containers-command.sh        # karchy-containers volumes, stats, shell and remove-volume against a fake Podman and a fake Docker
 bun tests/containers-model.js "$PWD"   # the Containers window's figures and volume lines
+bun tests/vms-model.js "$PWD"      # the Virtual machines panel and window: the stats stream's figures and each row's line
 bun tests/task-manager-model.js "$PWD"   # Task manager (D-351): how figures are written, the cell tint, the verdict line (memory and disk pressure only, with its hysteresis), the End task timeline with a given clock, device facts, and that Model.js's English matches the catalog
 tests/hw-nvidia-stale.sh           # karchy-hw-nvidia-stale from stand-in files: the loaded NVIDIA module against the libraries on disk; in CI
 tests/reminder.sh                  # karchy-reminder against stand-in systemd-run, systemctl and busctl: a reminder, its Snooze 5 min, a quiet snooze, one Snooze pressed twice, list and cancel; in CI
