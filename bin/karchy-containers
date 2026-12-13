@@ -33,6 +33,9 @@
 #           streams them until stopped: {id, name, cpu (percent of one
 #           core), memory (bytes), limit (bytes)}
 #   engines {engine, also, cli}, also when no engine is installed (engine "")
+#   remove-image, remove-volume
+#           one line per image or volume as it is done: {item, removed,
+#           error (the engine's reason, "" when removed)}
 # Compose projects are found from the labels Compose puts on its containers.
 # A project's folder and files are remembered in ~/.local/state/karchy, so a
 # project taken down can be brought up again from the window.
@@ -475,6 +478,31 @@ run() {
   [[ -z $output ]] || printf '%s\n' "$output"
 }
 
+# Images or volumes, each removed on its own so one that is in use doesn't
+# keep the rest, with one line for each as it goes: {item, removed, error}
+# (the engine's reason, on one line). Exit 1 when any stayed, with the
+# engine's reasons on stderr and one notification.
+remove_each() {
+  local what=$1 item output failed=""
+  shift
+  for item in "$@"; do
+    # shellcheck disable=SC2086 # "volume rm" is two words
+    if output=$("$ENGINE" $what "$item" 2>&1); then
+      output=""
+    else
+      output=${output:-$(karchy-i18n containers.failed "$what $item")}
+      failed+="$output"$'\n'
+    fi
+    jq -cn --arg item "$item" --arg error "$(tr '\n' ' ' <<<"$output" | sed 's/ *$//')" \
+      '{item: $item, removed: ($error == ""), error: $error}'
+  done
+  if [[ -n $failed ]]; then
+    printf '%s' "$failed" >&2
+    karchy-notification-send -u critical -g "$ICON" "$(karchy-i18n containers.failed "$what")" "$(tail -n 3 <<<"$failed")" >/dev/null 2>&1 || true
+    exit 1
+  fi
+}
+
 compose() {
   local action=$1 project=$2 workdir files
   [[ $action =~ ^(up|down|restart)$ ]] || usage
@@ -536,8 +564,8 @@ case "${1:-}" in
   watch) watch_events ;;
   start | stop | restart | unpause) (($# == 2)) || usage; run "$ENGINE" "$1" "$2" ;;
   remove) (($# == 2)) || usage; run "$ENGINE" rm "$2" ;;
-  remove-image) (($# >= 2)) || usage; run "$ENGINE" rmi "${@:2}" ;;
-  remove-volume) (($# >= 2)) || usage; run "$ENGINE" volume rm "${@:2}" ;;
+  remove-image) (($# >= 2)) || usage; remove_each rmi "${@:2}" ;;
+  remove-volume) (($# >= 2)) || usage; remove_each "volume rm" "${@:2}" ;;
   prune) run "$ENGINE" system prune --force ;;
   # --follow: then each new line as the container writes it, until it
   # stops or the reader stops this (the engine is this process).

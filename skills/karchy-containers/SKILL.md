@@ -67,7 +67,7 @@ karchy containers start|stop|restart|unpause|remove <container>
 karchy containers compose up|down|restart <project>
 karchy containers forget <project>
 karchy containers remove-image <image>...    # by tag or ID; an image with several tags goes with its last
-karchy containers remove-volume <volume>...
+karchy containers remove-volume <volume>...  # both: one at a time, a JSON line for each: {item, removed, error}
 karchy containers shell <container> # bash, else sh, in a terminal; exit 5 when the container has neither
 karchy containers open [container]  # the Containers window
 ```
@@ -78,6 +78,7 @@ karchy containers open [container]  # the Containers window
 - A failed action also sends a desktop notification with the last lines of the error.
 - `follow`, `shell` and `open` need the desktop session. `watch`, `stats` and `logs --follow` stream and do not return; stop them when done. In `stats`, `cpu` is a percentage of one core (above 100 when a container uses more), `memory` and `limit` are bytes.
 - `remove-volume` fails while any container, stopped ones too, uses the volume. `volumes` lists who uses each.
+- `remove-image` and `remove-volume` go on past one that can't be removed, then exit 1 with the engine's reasons on stderr; the JSON lines say which stayed.
 - What the window says of a container comes from `list`: `health` (`unhealthy` while its health check fails), `restarts` with `restartPolicy` (a container its policy started again within the last two minutes reads Restarting), `exitCode`, `oom` (Out of memory) and `stoppedByUser` (Podman only). A container a person stopped reads Stopped whatever its exit code; exit 137 that nobody asked for reads Killed.
 
 ## Panel and window

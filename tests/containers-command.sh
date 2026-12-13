@@ -117,15 +117,17 @@ out=$(podman summary)
 check "podman summary" "$(jq -c '[(.running | map(.name)), (.stopped | map([.name, .exitCode, .oom]))]' <<<"$out")" '[["web","worker"],[["old",137,true]]]'
 
 # Images biggest first, sizes in bytes, every tag; what the disk holds as
-# `system df` counts it; several images or volumes removed at once.
+# `system df` counts it; several images or volumes removed one by one, each
+# said as it goes.
 out=$(podman images)
 check "podman images" "$(jq -c '[.[] | [.id, .name, .names, .size, .containers]]' <<<"$out")" \
   '[["bbbbbbbbbbbb","docker.io/library/nginx:alpine",["docker.io/library/nginx:alpine","localhost/web:1"],48200000,2],["aaaaaaaaaaaa","<none>",[],6185000,0]]'
 check "podman disk" "$(podman disk | jq -c '[.images.size, .images.reclaimable, .volumes.count, .containers.reclaimable]')" '[20875461243,20049997774,23,69238]'
 : >"$log"
-podman remove-image docker.io/library/nginx:alpine localhost/web:1 >/dev/null
+out=$(podman remove-image docker.io/library/nginx:alpine localhost/web:1)
 podman remove-volume spare other >/dev/null
-check "remove several" "$(cat "$log")" $'podman rmi docker.io/library/nginx:alpine localhost/web:1\npodman volume rm spare other'
+check "remove several" "$(cat "$log")" $'podman rmi docker.io/library/nginx:alpine\npodman rmi localhost/web:1\npodman volume rm spare\npodman volume rm other'
+check "remove several: each said" "$(jq -c '[.item, .removed]' <<<"$out" | paste -sd' ')" '["docker.io/library/nginx:alpine",true] ["localhost/web:1",true]'
 
 # Details of one container: its command as a shell takes it, restart
 # policy, mounts, environment; an unknown one fails with the engine's words.
@@ -159,10 +161,17 @@ check "podman volumes: created" "$(jq '.[] | select(.name == "webdata") | .creat
 check "podman volumes: created in UTC" "$(jq '.[] | select(.name == "spare") | .created' <<<"$out")" "$(date -d 2026-12-03T06:00:00Z +%s)"
 
 # Remove a volume: done, or the engine's reason and exit 1.
-check "remove-volume" "$(podman remove-volume spare)" "spare"
+check "remove-volume" "$(podman remove-volume spare)" '{"item":"spare","removed":true,"error":""}'
 err=$(podman remove-volume webdata 2>&1 >/dev/null); code=$?
 check "remove-volume in use fails" "$code" 1
 check "remove-volume says why" "$err" "Error: volume webdata is being used by the following container(s): 21717fd4f92a"
+# One in use doesn't keep the rest: each is said, the one that stayed with
+# the engine's reason, and one notification.
+: >"$log"
+out=$(podman remove-volume webdata spare 2>/dev/null); code=$?
+check "remove-volume: one in use" "$code:$(jq -c '[.item, .removed, .error]' <<<"$out" | paste -sd' ')" \
+  '1:["webdata",false,"Error: volume webdata is being used by the following container(s): 21717fd4f92a"] ["spare",true,""]'
+check "remove-volume: one notification" "$(grep -c 'karchy-notification-send' "$log")" 1
 check "remove-volume failure notifies" "$(grep -c 'karchy-notification-send.*Containers: volume rm failed' "$log")" 1
 
 # CPU and memory: one JSON line per reading, CPU as a share of one core,
