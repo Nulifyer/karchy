@@ -79,10 +79,16 @@ Panel {
   // that stops leaves the running ones), or on the pop-out button; when its
   // container leaves the panel, on the row that took its place.
   property string cursorId: ""
-  onCursorIndexChanged: cursorId = cursorIndex >= 0 && cursorIndex < rows.length ? rows[cursorIndex].id
-    : cursorIndex === rows.length ? "::popout" : ""
+  onCursorIndexChanged: {
+    if (cursorIndex >= 0 && cursorIndex < rows.length) lastRow = cursorIndex
+    cursorId = cursorIndex >= 0 && cursorIndex < rows.length ? rows[cursorIndex].id
+      : cursorIndex === rows.length ? "::popout" : ""
+  }
   onRowsChanged: {
-    if (cursorId === "") return
+    if (cursorId === "") {
+      if (cursorIndex > rows.length) cursorIndex = rows.length
+      return
+    }
     var at = cursorId === "::popout" ? rows.length : -1
     for (var i = 0; i < rows.length && at < 0; i++) if (rows[i].id === cursorId) at = i
     cursorIndex = at >= 0 ? at : Math.min(cursorIndex, rows.length)
@@ -197,14 +203,12 @@ Panel {
     else manage()
   }
 
-  onCursorIndexChanged: if (cursorIndex >= 0 && cursorIndex < rows.length) lastRow = cursorIndex
   onOpenedChanged: {
     cursorIndex = -1
     actionIndex = -1
     lastRow = -1
     if (opened) refresh()
   }
-  onRowsChanged: if (cursorIndex > rows.length) cursorIndex = rows.length
 
   ShellIpc {
     target: "karchy.containers"
