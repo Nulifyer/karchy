@@ -9,10 +9,12 @@ import "Model.js" as Model
 // VMs in the bar (D-63): an icon that is there only while a VM runs, so one
 // running in the background is never forgotten, and a panel that answers
 // "what runs, and is it OK?": up to six VMs (running first) with their run
-// switch and "Show its screen". The pop-out button in the header opens the window
-// (Window.qml) at the VM under the cursor; creating, settings, snapshots,
-// forcing off and deleting live there. Both read the same Model.js and draw
-// the same VmRow.
+// switch and "Show its screen". A row, like the pop-out button in the
+// header, opens the window (Window.qml) at that VM; creating, settings,
+// snapshots, forcing off and deleting live there. Both read the same
+// Model.js and draw the same VmRow. A VM whose guest ignored a shutdown
+// says "Didn't shut down" on its row and puts a dot on the bar icon, read
+// from the list, so every bar and the window agree.
 //
 // Nothing polls: karchy-vm tells the shell over `karchy-shell karchy.vms
 // refresh` whenever a VM starts, stops or changes, and the widget reads
@@ -31,13 +33,10 @@ Panel {
   property var usage: ({})
   // name -> what the panel asked for ("Starting…"), until the state moves.
   property var pending: ({})
-  // name -> true: a shutdown the guest ignored (karchy-vm stop gave up), said
-  // on the row until the VM stops; the notification opens the window, which
-  // can force it off.
-  property var ignored: ({})
   property bool refreshQueued: false
   property int cursorIndex: -1
-  property int actionIndex: 0
+  // -1: the row itself (Enter opens its page); 0, 1: its buttons.
+  property int actionIndex: -1
 
   // The panel lists at most this many; the window has the rest.
   readonly property int maxRows: 6
@@ -46,6 +45,7 @@ Panel {
   readonly property int moreCount: Math.max(0, allRows.length - rows.length)
   readonly property var running: Model.runningNames(vms)
   readonly property bool anyRunning: running.length > 0
+  readonly property var ignoredNames: Model.ignoredNames(vms)
   // Stays while open, so shutting the last VM down doesn't pull the panel
   // away mid-look.
   readonly property bool shown: anyRunning || opened
@@ -78,9 +78,6 @@ Panel {
       if (vm && vm.state === pending[name].from && Date.now() - pending[name].at < 120000) nextPending[name] = pending[name]
     }
     pending = nextPending
-    var nextIgnored = {}
-    for (var n in ignored) if (Model.isRunning(Model.find(list, n))) nextIgnored[n] = true
-    ignored = nextIgnored
     vms = list
   }
 
@@ -109,17 +106,18 @@ Panel {
     Quickshell.execDetached(["karchy-vm", action, vm.name])
   }
 
-  // The window, at the VM the cursor is (or last was) on.
+  // The window, at `vm`, or at the VM the cursor is (or last was) on.
   property int lastRow: -1
   onCursorIndexChanged: if (cursorIndex >= 0 && cursorIndex < rows.length) lastRow = cursorIndex
-  function manage() {
-    var vm = lastRow >= 0 && lastRow < rows.length ? rows[lastRow] : null
+  function manage(vm) {
+    if (!vm) vm = lastRow >= 0 && lastRow < rows.length ? rows[lastRow] : null
     close()
     Quickshell.execDetached(["karchy-vm", "manage"].concat(vm ? [vm.name] : []))
   }
 
-  // Enter does the first: show a running VM's screen, start a stopped one.
-  // Shutting down takes l (or the pointer) first, so Enter never stops a VM.
+  // A row's buttons as l reaches them: "Show its screen" while it runs, then
+  // its switch. Enter on the row opens its page, as a click does, so Enter
+  // never stops a VM.
   function actionsFor(vm) {
     if (!vm) return []
     if (vm.state === "running") return ["open", "power"]
@@ -129,20 +127,21 @@ Panel {
   function moveCursor(dy) {
     var count = rows.length + 1  // the pop-out button in the header is the last stop
     cursorIndex = cursorIndex < 0 ? 0 : (cursorIndex + dy + count) % count
-    actionIndex = 0
+    actionIndex = -1
   }
 
   function moveAction(dx) {
     if (cursorIndex < 0 || cursorIndex >= rows.length) return
     var n = actionsFor(rows[cursorIndex]).length
-    actionIndex = Math.max(0, Math.min(n - 1, actionIndex + dx))
+    actionIndex = Math.max(-1, Math.min(n - 1, actionIndex + dx))
   }
 
   function activateCursor() {
     if (cursorIndex === rows.length) { manage(); return }
     var vm = rows[cursorIndex]
     var actions = actionsFor(vm)
-    if (actions.length > 0) act(vm, actions[Math.min(actionIndex, actions.length - 1)])
+    if (actionIndex >= 0 && actionIndex < actions.length) act(vm, actions[actionIndex])
+    else manage(vm)
   }
 
   Component.onCompleted: refresh()
@@ -150,6 +149,7 @@ Panel {
   onOpenedChanged: {
     if (opened) {
       cursorIndex = -1
+      actionIndex = -1
       lastRow = -1
       refresh()
     }
@@ -161,14 +161,13 @@ Panel {
       id: stopProc
       property string vmName: ""
       command: ["karchy-vm", "stop", vmName]
+      // Not off: the switch shows it on again, and a guest that ignored the
+      // request reads "Didn't shut down" from the list.
       onExited: function(code) {
         if (code !== 0) {
           var next = Object.assign({}, root.pending)
           delete next[stopProc.vmName]
           root.pending = next
-          var gone = Object.assign({}, root.ignored)
-          gone[stopProc.vmName] = true
-          root.ignored = gone
           root.refresh()
         }
         stopProc.destroy()
@@ -223,12 +222,36 @@ Panel {
     text: Icons.glyph("vms")
     labelText: root.running.length > 0 && !vertical ? Commons.I18n.formatNumber(root.running.length) : ""
     slotSize: Style.bar.iconSlot * (labelText !== "" ? 1.6 : 1)
-    tooltipText: root.running.length === 1
-      ? Commons.I18n.t("vms.oneRunning").arg(root.running[0])
-      : Commons.I18n.t("vms.manyRunning").arg(root.running.join(", "))
+    tooltipText: (root.ignoredNames.length > 0 ? Commons.I18n.t("vms.didntShutDownNamed").arg(root.ignoredNames.join(", ")) + "\n" : "")
+      + (root.running.length === 1
+        ? Commons.I18n.t("vms.oneRunning").arg(root.running[0])
+        : Commons.I18n.t("vms.manyRunning").arg(root.running.join(", ")))
     onPressed: function(b) {
       if (b === Qt.RightButton) root.manage()
       else root.toggle()
+    }
+
+    // A VM didn't shut down: a dot in the warning colour at the icon's
+    // top-right corner, the notification bell's dot (D-112). The count sits
+    // left of the icon, so the icon's centre is found from the right.
+    TextMetrics {
+      id: countMetrics
+      font.family: button.fontFamily
+      font.pixelSize: button.fontSize
+      text: button.labelText
+    }
+    Rectangle {
+      visible: root.ignoredNames.length > 0
+      width: Style.size(5)
+      height: width
+      radius: width / 2
+      antialiasing: true
+      color: Commons.Color.status.warning
+      readonly property real reach: Style.bar.iconSize * 0.45 + Style.spacing.hairline
+      readonly property real contentWidth: button.canvasSize + (button.labelText !== "" ? countMetrics.advanceWidth + Style.space(4) : 0)
+      readonly property real iconCenterX: (button.width + contentWidth) / 2 - button.canvasSize / 2
+      x: Math.round(iconCenterX + reach - width / 2)
+      y: Math.round(button.height / 2 - reach - height / 2)
     }
   }
 
@@ -315,7 +338,6 @@ Panel {
                 vm: entry.modelData
                 usage: root.usage[entry.modelData.name]
                 pending: root.pending[entry.modelData.name] ? root.pending[entry.modelData.name].label : ""
-                note: root.ignored[entry.modelData.name] ? Commons.I18n.t("vms.ignoredShutdown") : ""
                 hasCursor: root.cursorIndex === entry.index
                 // The pointer on a row hovers the row; only the keyboard
                 // cursor marks which of its controls Enter would use.
@@ -323,9 +345,9 @@ Panel {
                 foreground: root.panelText
                 surface: root.panelSurface
                 fontFamily: root.bar.fontFamily
-                onPointerEntered: { root.cursorIndex = entry.index; root.actionIndex = 0 }
+                onPointerEntered: { root.cursorIndex = entry.index; root.actionIndex = -1 }
                 onActionHovered: function(i) { root.cursorIndex = entry.index; root.actionIndex = i }
-                onClicked: if (entry.modelData.state === "running") root.act(entry.modelData, "open")
+                onClicked: root.manage(entry.modelData)
                 onOpenRequested: root.act(entry.modelData, "open")
                 onPowerToggled: root.act(entry.modelData, "power")
               }

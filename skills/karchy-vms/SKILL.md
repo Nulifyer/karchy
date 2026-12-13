@@ -63,7 +63,7 @@ karchy vm status <name> [--json]
 
 - The disk boots first. While the disk is empty, the firmware falls through to the ISO saved in `vm.conf`. `start --iso <file>` boots that ISO first, for one boot only.
 - A VM runs headless and keeps running when its window closes, when the shell restarts and after `open` exits. Closing `spicy` does not stop it.
-- `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command fails. A karchy guest shuts down from its login screen; signed in, the power button opens its power menu, so it stays up. Only then consider `kill`, with the user's agreement.
+- `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command exits 4; `status --json` then has `"shutdown_ignored": true`, which the panel and window show as "Didn't shut down", until the VM stops, a shutdown is asked for again or `open` shows its screen. A karchy guest shuts down from its login screen; signed in, the power button opens its power menu, so it stays up. Only then consider `kill`, with the user's agreement.
 - `start` fails with QEMU's own message when a setting is wrong, for example a missing ISO or more memory than the host has.
 - Use `--json` output when you need state. The `state` field is `running`, `starting`, `stopping` or `stopped`.
 - `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` opens the desktop's Open dialog (Files, D-207) and prints the path. Both need the desktop session.
@@ -151,7 +151,7 @@ karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, 
 - "`<command>` is missing" from `karchy vm` means the feature is not installed.
 - "the VM has a TPM but swtpm is missing" means the same, or `swtpm` was removed.
 - `open` reports "no display socket" when the VM is not fully up. Check `status` and the log.
-- `karchy vm` exits 1 on an error and 3 when the ISO given to `create`, `start --iso` or `set <name> iso` is missing. Its messages are in the person's language; the exit status is the same in every language.
+- `karchy vm` exits 1 on an error, 3 when the ISO given to `create`, `start --iso` or `set <name> iso` is missing, and 4 when `stop` gave up on a guest that ignored the shutdown. Its messages are in the person's language; the exit status is the same in every language.
 - `screenshot` of a VM with 3D on reads the first screen through the viewer's socket (`spicy-screenshot`); `--screen 2` is refused there.
 - A unit left in the failed state is cleared by the next `start`.
 - Do not run `karchy-vm __run` or `__stopped` by hand. The unit calls them.
@@ -159,7 +159,7 @@ karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, 
 
 ## Panel and window
 
-The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen. The window (`karchy vm manage`) has creation, settings (with the number of screens), shared folders for Linux guests (Add folder…, each with its mount point, Read/write or Read-only, its mount command to copy, and Stop sharing), snapshots, force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command. The window also follows `karchy vm watch`, a line for each change under `~/VMs` and in the sockets folders, so a change made by hand shows too. `karchy vm stats` streams each running VM's CPU (a share of its own CPUs), memory and disk use as a JSON line every two seconds until stopped; the panel and window run it only while they show those figures.
+The bar shows a VMs icon only while a VM runs. Its panel lists up to six VMs with a run switch and a button for the screen; a row opens the window at that VM, and a VM that didn't shut down puts a dot on the icon. The window (`karchy vm manage`) has creation, settings (with the number of screens), shared folders for Linux guests (Add folder…, each with its mount point, Read/write or Read-only, its mount command to copy, and Stop sharing), snapshots, force off and delete. Both update from `karchy vm` itself, so no refresh is needed after a command. The window also follows `karchy vm watch`, a line for each change under `~/VMs` and in the sockets folders, so a change made by hand shows too. `karchy vm stats` streams each running VM's CPU (a share of its own CPUs), memory and disk use as a JSON line every two seconds until stopped; the panel and window run it only while they show those figures.
 
 ## karchy as a guest
 

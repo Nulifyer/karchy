@@ -167,6 +167,26 @@ rm -rf "$tmp/run/karchy-vm/box"
 check "off once ExecStopPost took its sockets" "$(FAKE_STATE=deactivating fake status box --json | jq -r .state)" "stopped"
 check "running" "$(FAKE_STATE=active fake status box --json | jq -r .state)" "running"
 
+# A guest that ignores the shutdown: exit 4, said by status until a new
+# request or its screen. QMP answers through a stand-in socat; the
+# notification and the viewer are stand-ins too.
+printf '#!/bin/bash\ncat >/dev/null; printf "%%s\\n" "{\\"return\\": {}}" "{\\"return\\": {}}"\n' >"$tmp/fake/socat"
+printf '#!/bin/bash\nexit 0\n' | tee "$tmp/fake/karchy-notification-send" "$tmp/fake/spicy" "$tmp/fake/uwsm-app" >/dev/null
+chmod +x "$tmp/fake/"*
+mkdir -p "$tmp/run/karchy-vm/box"
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$tmp/run/karchy-vm/box/qmp.sock"
+python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$tmp/run/karchy-vm/box/spice.sock"
+check "status: shut down as asked" "$(FAKE_STATE=active fake status box --json | jq .shutdown_ignored)" "false"
+FAKE_STATE=active fake stop box --timeout 0 >/dev/null 2>&1
+check "stop: the guest ignored it" "$?" "4"
+check "status: didn't shut down" "$(FAKE_STATE=active fake status box --json | jq .shutdown_ignored)" "true"
+check "list: the same" "$(FAKE_STATE=active fake list --json | jq '.[0].shutdown_ignored')" "true"
+FAKE_STATE=active fake open box
+check "showing its screen clears it" "$(FAKE_STATE=active fake status box --json | jq .shutdown_ignored)" "false"
+FAKE_STATE=active fake stop box --timeout 0 >/dev/null 2>&1
+check "status: off, nothing to say" "$(FAKE_STATE=inactive fake status box --json | jq .shutdown_ignored)" "false"
+rm -rf "$tmp/run/karchy-vm/box"
+
 # stats: this test's own shell stands in for QEMU.
 out=$(FAKE_STATE=active FAKE_PID=$$ timeout 5 "$BASH" -c 'PATH="'"$tmp/fake"':$PATH" "$0" stats | head -n 2' "$root/bin/karchy-vm")
 check "stats: no CPU in the first line" "$(sed -n 1p <<<"$out" | jq -c '.box.cpu')" "null"

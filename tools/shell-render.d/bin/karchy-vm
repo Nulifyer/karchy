@@ -1,14 +1,22 @@
 #!/bin/bash
 # Three made-up VMs and their snapshots for tools/shell-render.
-case "$1 $2" in
-  "list --json") cat <<'J'
-[{"name":"arch","state":"running","pid":4242,"cpu_seconds":120.5,"mem_used":2400000000,"disk_size":68719476736,"disk_used":9800000000,"os":"linux","ram":"4G","cpus":2,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"/home/u/Downloads/archlinux-2026.11.01-x86_64.iso","display":"virtio","gl":"on","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/arch","run":"/run/user/1000/karchy-vm/arch"},
-{"name":"win11","state":"stopped","pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":137438953472,"disk_used":41000000000,"os":"windows","ram":"8G","cpus":4,"disk_bus":"sata","nic":"e1000e","net":"user","uefi":"yes","secureboot":"yes","tpm":"yes","iso":"","display":"qxl","gl":"off","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/win11","run":"/run/user/1000/karchy-vm/win11"},
-{"name":"debian-testing-server","state":"stopped","pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":34359738368,"disk_used":3100000000,"os":"linux","ram":"2G","cpus":1,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"","display":"virtio","gl":"on","audio":"none","screens":2,"folders":[{"name":"website","path":"/home/u/Projects/website","read_only":false,"at":"/home/me/website","mount_point":"/home/me/website","mount_command":"sudo mkdir -p /home/me/website && sudo mount -t 9p -o trans=virtio,version=9p2000.L website /home/me/website"},{"name":"Music","path":"/home/u/Music","read_only":true,"at":"","mount_point":"/mnt/Music","mount_command":"sudo mkdir -p /mnt/Music && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro Music /mnt/Music"}],"path":"/home/u/VMs/debian-testing-server","run":"/run/user/1000/karchy-vm/debian-testing-server"}]
+#   RENDER_VM_IGNORED=1   arch's guest ignored the last shutdown
+#   RENDER_VM_ISO=<path>  what the ISO chooser answers (default: a Windows
+#                         11 ISO in ~/Downloads)
+list() {
+  cat <<'J'
+[{"name":"arch","state":"running","shutdown_ignored":false,"pid":4242,"cpu_seconds":120.5,"mem_used":2400000000,"disk_size":68719476736,"disk_used":9800000000,"os":"linux","ram":"4G","cpus":2,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"/home/u/Downloads/archlinux-2026.11.01-x86_64.iso","display":"virtio","gl":"on","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/arch","run":"/run/user/1000/karchy-vm/arch"},
+{"name":"win11","state":"stopped","shutdown_ignored":false,"pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":137438953472,"disk_used":41000000000,"os":"windows","ram":"8G","cpus":4,"disk_bus":"sata","nic":"e1000e","net":"user","uefi":"yes","secureboot":"yes","tpm":"yes","iso":"","display":"qxl","gl":"off","audio":"spice","screens":1,"folders":[],"path":"/home/u/VMs/win11","run":"/run/user/1000/karchy-vm/win11"},
+{"name":"debian-testing-server","state":"stopped","shutdown_ignored":false,"pid":0,"cpu_seconds":0,"mem_used":0,"disk_size":34359738368,"disk_used":3100000000,"os":"linux","ram":"2G","cpus":1,"disk_bus":"virtio","nic":"virtio","net":"user","uefi":"yes","secureboot":"no","tpm":"no","iso":"","display":"virtio","gl":"on","audio":"none","screens":2,"folders":[{"name":"website","path":"/home/u/Projects/website","read_only":false,"at":"/home/me/website","mount_point":"/home/me/website","mount_command":"sudo mkdir -p /home/me/website && sudo mount -t 9p -o trans=virtio,version=9p2000.L website /home/me/website"},{"name":"Music","path":"/home/u/Music","read_only":true,"at":"","mount_point":"/mnt/Music","mount_command":"sudo mkdir -p /mnt/Music && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro Music /mnt/Music"}],"path":"/home/u/VMs/debian-testing-server","run":"/run/user/1000/karchy-vm/debian-testing-server"}]
 J
-  ;;
+}
+case "$1 $2" in
+  "list --json")
+    if [[ ${RENDER_VM_IGNORED:-} == 1 ]]; then list | jq -c '.[0].shutdown_ignored = true'; else list; fi
+    ;;
   "watch ") echo ready; exec sleep infinity ;;
   "stats ") echo '{"arch":{"cpu":23,"memory":2400000000,"disk":9800000000}}'; exec sleep infinity ;;
-  "snapshot list") echo '[{"name":"clean-install","date":1763900000,"size":0},{"name":"before-update","date":1763990000,"size":0}]' ;;
+  "snapshot list") echo '[{"name":"clean-install","date":1763900000,"size":0},{"name":"before-update","date":1763990000,"size":0},{"name":"2026-12-01_09.40","date":1764578400,"size":0}]' ;;
+  "choose-iso"*) echo "${RENDER_VM_ISO:-$HOME/Downloads/Win11_24H2_EnglishInternational_x64.iso}" ;;
   *) exit 0 ;;
 esac

@@ -203,13 +203,10 @@ Item {
   }
 
   // Stop waits for the guest (up to 90 s), beside the page's own commands;
-  // the list catches up. A guest that ignores it is said on the page, which
-  // has Force off.
-  // The VM whose shutdown the guest ignored: its error offers Force off.
-  property string stuckVm: ""
+  // the list catches up. A guest that ignores it (exit status 4) reads
+  // "Didn't shut down" from the list, and its page offers Force off.
   function forceOff(name) {
     root.ask(Commons.I18n.t("vms.forceOffAsk").arg(name), Commons.I18n.t("vms.forceOff"), function() {
-      root.stuckVm = ""
       root.run(["kill", name], "Forcing off")
     })
   }
@@ -225,13 +222,19 @@ Item {
     Process {
       id: stopProc
       property string vmName: ""
+      property int parts: 2
+      property int code: 0
       command: ["karchy-vm", "stop", vmName]
-      onExited: function(code) {
+      stderr: StdioCollector { id: stopErr; waitForEnd: true; onStreamFinished: stopProc.part() }
+      onExited: function(code) { stopProc.code = code; stopProc.part() }
+      function part() {
+        if (--parts > 0) return
         // Stopped, the row says so.
         root.notice = ""
-        if (code !== 0) {
-          root.stuckVm = stopProc.vmName
-          root.error = Commons.I18n.t("vms.stillRunning").arg(stopProc.vmName)
+        if (code !== 0 && code !== 4) {
+          var said = String(stopErr.text || "").trim().replace(/^karchy-vm: /gm, "")
+          root.error = said !== "" ? said.charAt(0).toUpperCase() + said.slice(1) : Commons.I18n.t("vms.didntWork")
+          root.errorStatus = code
         }
         root.refresh()
         stopProc.destroy()
@@ -607,7 +610,7 @@ Item {
         value: root.selected
         options: (root.installed ? [{ value: "", label: Commons.I18n.t("vms.newVm"), icon: Icons.glyph("ui.add") }] : [])
           .concat(root.rows.map(function(vm, i) {
-            return { value: vm.name, label: vm.name, icon: Icons.glyph(Model.osIcon(vm.os)), detail: Model.stateLabel(vm.state),
+            return { value: vm.name, label: vm.name, icon: Icons.glyph(Model.osIcon(vm.os)), detail: Model.stateText(vm),
               separator: i === 0 && root.installed }
           }))
         onChanged: function(value) { root.selected = value }
@@ -874,7 +877,7 @@ Item {
         iconName: Model.osIcon(detail.vm.os)
         iconColor: detail.running ? Commons.Color.foreground : Commons.Color.textSecondary
         title: detail.vm.name
-        status: Model.stateLabel(detail.vm.state)
+        status: Model.stateText(detail.vm)
         statusColor: detail.role === "success" ? Commons.Color.status.success
           : detail.role === "warning" ? Commons.Color.status.warning
           : Commons.Color.textSecondary
@@ -917,6 +920,17 @@ Item {
       }
 
       Messages {}
+
+      // The guest ignored the last shutdown: until it stops, is asked again
+      // or its screen is shown (where it can be shut down from inside).
+      InlineMessage {
+        Layout.fillWidth: true
+        visible: Model.shutdownIgnored(detail.vm)
+        kind: "warning"
+        text: visible ? Commons.I18n.t("vms.ignoredRequest") : ""
+        actionText: Commons.I18n.t("vms.forceOffMore")
+        onAction: root.forceOff(detail.vm.name)
+      }
 
       // Live figures from the QEMU process (`karchy-vm stats`), the list's
       // until the first reading.
@@ -1332,12 +1346,8 @@ Item {
     spacing: Style.spacing.md
     visible: root.error !== "" || root.notice !== ""
     InlineMessage {
-      readonly property bool stuck: root.stuckVm !== "" && root.error === Commons.I18n.t("vms.stillRunning").arg(root.stuckVm)
-        && Model.isRunning(Model.find(root.vms, root.stuckVm))
       kind: "error"
       details: root.error
-      actionText: stuck ? Commons.I18n.t("vms.forceOffMore") : ""
-      onAction: root.forceOff(root.stuckVm)
       dismissible: true
       onDismissed: root.error = ""
     }

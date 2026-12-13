@@ -20,9 +20,6 @@ CursorSurface {
   property var usage: undefined
   // What the host asked for and is waiting on ("Starting…"), or "".
   property string pending: ""
-  // Something the last action left to say, in the warning color ("Still
-  // running: it ignored the shutdown"), or "".
-  property string note: ""
   property bool showOpen: true
   // The state alone, for a list beside the VM's page (the window's
   // sidebar), where the page shows its use and size.
@@ -41,8 +38,7 @@ CursorSurface {
   readonly property bool openShown: showOpen && !!vm && vm.state === "running"
   readonly property string role: Model.statusRole(vm)
   readonly property string statusText: !vm ? ""
-    : note !== "" && pending === "" ? note
-    : brief ? (pending || Model.stateLabel(vm.state))
+    : brief ? (pending || Model.stateText(vm))
     : Model.statusLine(vm, usage, pending)
   readonly property color statusColor: role === "success" ? Commons.Color.status.success
     : role === "warning" ? Commons.Color.status.warning
@@ -110,7 +106,7 @@ CursorSurface {
       Text {
         textFormat: Text.PlainText
         text: row.statusText
-        color: row.pending !== "" || row.note !== "" ? Commons.Color.status.warning : row.statusColor
+        color: row.pending !== "" ? Commons.Color.status.warning : row.statusColor
         font.family: row.fontFamily
         font.pixelSize: Style.font.caption
         font.features: { "tnum": 1 }

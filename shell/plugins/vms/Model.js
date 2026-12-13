@@ -89,11 +89,25 @@ function stateLabel(state) {
   return Words.t("vms.stopped", "Stopped")
 }
 
+// The guest ignored the last shutdown request (`karchy-vm stop` gave up
+// waiting): said until it stops, is asked again or its screen is shown.
+function shutdownIgnored(vm) {
+  return !!vm && vm.state !== "stopped" && vm.shutdown_ignored === true
+}
+
+// A VM's state in a word or two, as a page's header and the window's list
+// give it.
+function stateText(vm) {
+  if (!vm) return ""
+  return shutdownIgnored(vm) ? Words.t("vms.didntShutDown", "Didn't shut down") : stateLabel(vm.state)
+}
+
 // One line under a VM's name: live use while it runs (`usage`, its entry of
 // `karchy-vm stats`, while that streams), its size otherwise.
 function statusLine(vm, usage, pending) {
   if (!vm) return ""
   if (pending) return pending
+  if (shutdownIgnored(vm)) return stateText(vm)
   if (vm.state === "running") {
     var parts = [Words.t("vms.running", "Running")]
     var memory = usage && usage.memory > 0 ? usage.memory : vm.mem_used
@@ -106,10 +120,15 @@ function statusLine(vm, usage, pending) {
 }
 
 // Which status color a VM's state takes: "success" running, "warning" on its
-// way up or down, "" (secondary text) stopped.
+// way up or down or when it didn't shut down, "" (secondary text) stopped.
 function statusRole(vm) {
   if (!vm || vm.state === "stopped") return ""
-  return vm.state === "running" ? "success" : "warning"
+  return vm.state === "running" && !shutdownIgnored(vm) ? "success" : "warning"
+}
+
+// The VMs that didn't shut down, by name: the bar icon's mark.
+function ignoredNames(vms) {
+  return (vms || []).filter(shutdownIgnored).map(function(vm) { return vm.name })
 }
 
 // The run switch: on while the VM runs or is starting. Turning it off asks the
