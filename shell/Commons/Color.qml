@@ -53,6 +53,9 @@ QtObject {
   function stateFill(text, surface) {
     return Util.mix(text, surface, root.stateFillAlpha)
   }
+  // A pane's tint over the background (Style.opacity.faint): a window's
+  // sidebar, where a selected row's state fill lies over it.
+  readonly property real paneTintAlpha: 0.04
 
   // ---------------------------------------------------------- text roles
   //
@@ -208,7 +211,8 @@ QtObject {
   // one in shell.toml `[status]`. Each is then kept at 4.5:1 on the
   // background, so it works as text, as an icon and as a border; text drawn
   // on a solid status fill uses the paired `*Text` color. The floor counts
-  // the state fills too: a VM's state in a selected sidebar row.
+  // the state fills too, on the background and on a pane's tint: a VM's or
+  // a container's state in a selected sidebar row.
   readonly property var statusHues: ({
     error: { ranges: [[340, 360], [0, 25]], keys: ["red", "bright_red", "color1", "color9"], fallback: "#ea6962" },
     warning: { ranges: [[25, 62]], keys: ["yellow", "bright_yellow", "orange", "color3", "color11"], fallback: "#d8a657" },
@@ -236,7 +240,8 @@ QtObject {
       if (hex && hueFits(Qt.color(hex), spec.ranges)) base = Qt.color(hex)
     }
     if (!base) base = Qt.color(spec.fallback)
-    return ensureContrastLightness(base, [background, stateFill(foreground, background)], textContrast)
+    return ensureContrastLightness(base, [background, stateFill(foreground, background),
+      stateFill(foreground, Util.mix(foreground, background, paneTintAlpha))], textContrast)
   }
 
   readonly property QtObject status: QtObject {

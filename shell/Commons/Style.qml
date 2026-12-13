@@ -220,7 +220,7 @@ QtObject {
   // never a number (tools/style-check). A control's own states are the
   // fill and border alphas above, which a theme can change.
   readonly property QtObject opacity: QtObject {
-    readonly property real faint: 0.04   // a pane's tint: a sidebar, a log, a row at rest
+    readonly property real faint: Commons.Color.paneTintAlpha   // a pane's tint: a sidebar, a log, a row at rest
     readonly property real quiet: 0.08   // a rule or a fill inside a surface
     readonly property real line: 0.12    // a divider, a track's empty part, the disc behind a picture
     readonly property real soft: 0.18    // the box behind an icon, a level's track, a drag's rectangle
