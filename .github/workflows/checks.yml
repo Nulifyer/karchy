@@ -191,6 +191,8 @@ jobs:
         run: lua tests/window-stacking.lua
       - name: karchy desktop, window and app answer in karchy's workspace numbers, pick windows and apps, and take screenshots without an overlay (D-352)
         run: tests/desktop.sh
+      - name: karchy ports names each port's program, project and chat, container or service, and finds a free one (D-366)
+        run: tests/ports.sh
       - name: Settings › Accessibility saves and applies, the magnifier steps and the pointer size is handed over once (D-341)
         run: tests/settings-accessibility.sh
       - name: The plugin ABI string is Hyprland's own, in any format (D-217)

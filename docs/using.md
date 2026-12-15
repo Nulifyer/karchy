@@ -242,3 +242,5 @@ karchy window list                          # every window, with its id
 karchy app open firefox --workspace 3       # opens on workspace 3 without going there
 karchy capture screenshot --window firefox  # a picture of one window, its path printed
 ```
+
+`karchy ports` lists the network ports programs listen on, with the project each program runs in and what started it: a T3 Code chat by its title, a container or a system service. `karchy ports 3000` says what uses port 3000, and `karchy ports free` prints one nothing uses.

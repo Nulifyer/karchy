@@ -61,7 +61,7 @@ Also ask before you create or clone a VM, before you use a real server, and when
 
 - **Leave what you did not start.** Stop, close or remove only what you started in this chat and can name. Any other container, VM, window, user service or program on a port belongs to the user or to another agent. Work around it.
 - **Name it.** Containers, volumes, networks, VM clones and user units get a name that starts with `agent-` and says the task, such as `agent-pgtest`. Temporary files go in one folder from `mktemp -d`.
-- **Ports.** Check that a port is free before a server takes it: `ss -ltn`. When it is taken, use another one. Publish a container's port to this computer only, as in `-p 127.0.0.1:8080:80`, and leave the firewall alone.
+- **Ports.** `karchy ports free` prints a port nothing uses; start the server soon after, as it is not reserved. `karchy ports <port>` says what uses a port, and whether this chat or another one started it. When the port you want is taken, use another one. Publish a container's port to this computer only, as in `-p 127.0.0.1:8080:80`, and leave the firewall alone.
 - **Clean up before you report.** Remove the containers (`--rm` does it when they stop), volumes, networks, user units and temporary folders you made for the test. You need not ask for these. Ask first when the user or the project has started to use one, for example a volume the project's Compose file names, or an image the user runs. A VM clone can be large and slow to make again: report its name and size and ask.
 - **Saved files.** Pictures, recordings and logs go in your temporary folder. A screenshot can hold private things, so keep it on this computer. Put a file in the project or the home folder only when the user asked for it.
 
