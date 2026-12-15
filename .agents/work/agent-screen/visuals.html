@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Agent screens: panel and live view</title><style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font-sans, system-ui, sans-serif); color: var(--foreground, #1c1d22); }
+  .doc { display: flex; flex-direction: column; gap: 36px; max-width: 728px; }
+  .prop { display: flex; flex-direction: column; gap: 14px; }
+  .prop > header { border-top: 1px solid var(--border, #8884); padding-top: 14px; }
+  .prop h2 { margin: 0; font-size: 15px; font-weight: 600; line-height: 1.4; }
+  .prop h2 b { display: inline-block; min-width: 20px; }
+  .prop p { margin: 2px 0 0; font-size: 13px; line-height: 1.5; color: var(--muted-foreground, #6b6f7b); }
+  .block { display: flex; flex-direction: column; gap: 6px; }
+  .cap { display: flex; gap: 10px; align-items: baseline; font-size: 12px; line-height: 1.5; color: var(--muted-foreground, #6b6f7b); width: min(380px, 100%); }
+  .cap .note { margin-left: auto; text-align: right; }
+  .cap button { font: inherit; color: var(--foreground, #1c1d22); background: none; border: 1px solid var(--border, #8886); padding: 0 8px; cursor: pointer; }
+
+  /* karchy, tokyo-night: the mockups carry their own colours */
+  .k {
+    --bg: #1a1b26; --deep: #13141c; --fg: #a9b1d6; --dim: #8187a5; --accent: #7aa2f7;
+    --ok: #9ece6a; --warn: #e0af68; --err: #f7768e;
+    --sep: rgba(169,177,214,.12); --hover: rgba(169,177,214,.12);
+    font-family: "Noto Sans", "Inter", "Segoe UI", system-ui, sans-serif;
+    font-size: 12px; line-height: 16px; color: var(--fg);
+  }
+  .k svg { display: block; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: square; }
+
+  .bar { width: min(380px, 100%); height: 27px; background: var(--bg); display: flex; justify-content: flex-end; align-items: stretch; padding: 0 6px; }
+  .bar .slot { min-width: 27px; padding: 0 7px; display: flex; align-items: center; justify-content: center; gap: 5px; position: relative; font-variant-numeric: tabular-nums; }
+  .bar .slot svg { width: 13px; height: 13px; }
+  .bar .slot.open::after { content: ""; position: absolute; left: 4px; right: 4px; bottom: 0; height: 2px; background: var(--accent); }
+  .bar .clock { padding: 0 8px; display: flex; align-items: center; }
+
+  .panel { width: min(380px, 100%); background: var(--bg); border: 2px solid var(--accent); padding: 18px; display: flex; flex-direction: column; gap: 14px; outline: none; }
+  .hero { display: flex; align-items: center; gap: 14px; }
+  .hero svg { width: 22px; height: 22px; }
+  .hero .t { font-size: 14px; font-weight: 700; line-height: 19px; }
+  .hero .m { font-size: 11px; line-height: 15px; color: var(--ok); margin-top: 2px; }
+  .hero .m.none { color: var(--dim); }
+  .sep { height: 1px; background: var(--sep); }
+  .rows { display: flex; flex-direction: column; gap: 6px; }
+  .empty { text-align: center; color: var(--dim); padding: 10px 0; }
+
+  .row { position: relative; height: 35px; display: flex; align-items: center; padding: 0 6px 0 10px; border: 1px solid transparent; cursor: pointer; min-width: 0; }
+  .row.cur { background: var(--hover); border-color: var(--accent); }
+  .row .ico { flex: none; margin-right: 10px; }
+  .row .ico svg { width: 13px; height: 13px; }
+  .row .txt { flex: 1 1 0; min-width: 0; display: flex; align-items: baseline; gap: 8px; white-space: nowrap; margin-right: 8px; }
+  .row .app { flex: 0 1 auto; min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+  .row .agent { flex: none; color: var(--dim); }
+  .row .proj { flex: 0 9999 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+  .row .time { flex: none; min-width: 44px; text-align: right; color: var(--dim); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .row .time.low { color: var(--warn); }
+  .act { flex: none; width: 23px; height: 23px; margin-left: 4px; padding: 0; border: 1px solid transparent; background: none; color: var(--fg); display: flex; align-items: center; justify-content: center; cursor: pointer; font: inherit; }
+  .act svg { width: 11px; height: 11px; }
+  .row.oncl .act { background: rgba(247,118,142,.14); border-color: var(--err); color: var(--err); }
+
+  .states { width: min(380px, 100%); background: var(--bg); border: 2px solid var(--accent); padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .states .row { cursor: default; }
+  .tip { align-self: flex-start; background: var(--deep); border: 1px solid rgba(169,177,214,.35); color: var(--fg); font-size: 11px; line-height: 15px; padding: 6px 10px; margin-bottom: 6px; white-space: pre-line; max-width: 100%; }
+  .ptr { position: absolute; width: 14px; height: 14px; z-index: 2; }
+  .ptr svg, .apoint svg { fill: #fff; stroke: #000; stroke-width: 1; stroke-linejoin: round; }
+
+  /* the live window */
+  .wins { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px 14px; }
+  .win { background: var(--bg); border: 2px solid var(--accent); display: flex; flex-direction: column; min-width: 0; }
+  .win.gone { border-color: rgba(169,177,214,.3); }
+  .winbar { height: 26px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 10px; border-bottom: 1px solid var(--sep); white-space: nowrap; min-width: 0; }
+  .winbar .ico svg { width: 13px; height: 13px; }
+  .winbar .name { overflow: hidden; text-overflow: ellipsis; min-width: 3ch; }
+  .winbar .rest { color: var(--dim); overflow: hidden; text-overflow: ellipsis; flex: 0 9999 auto; min-width: 0; }
+  .winbar .end { margin-left: auto; color: var(--dim); font-variant-numeric: tabular-nums; flex: none; padding-left: 6px; }
+  .winbar .wx { flex: none; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+  .winbar .wx svg { width: 10px; height: 10px; }
+  .view { background: var(--deep); padding: 12px 0; display: flex; justify-content: center; position: relative; }
+  .pic { width: 100%; aspect-ratio: 16 / 10; position: relative; background: #e8eaf1; overflow: hidden; }
+  .pic .chrome { position: absolute; inset: 0 0 auto 0; height: 13%; background: #2b2e3d; }
+  .pic .tab { position: absolute; left: 2%; top: 2.5%; width: 22%; height: 5%; background: #454a60; }
+  .pic .url { position: absolute; left: 12%; right: 12%; top: 8%; height: 3.6%; background: #1b1d28; }
+  .pic .h { position: absolute; left: 14%; top: 22%; width: 38%; height: 5%; background: #343849; }
+  .pic .l { position: absolute; left: 14%; height: 2.2%; background: #b3b8c9; }
+  .pic .card { position: absolute; top: 58%; width: 22%; height: 26%; background: #fff; border: 1px solid #cdd1de; }
+  .pic .btn { position: absolute; left: 14%; top: 46%; width: 13%; height: 5.5%; background: #4b6fd8; }
+  .apoint { position: absolute; left: 24%; top: 49%; width: 4.2%; min-width: 11px; }
+  .gone .pic { filter: grayscale(1); opacity: .22; }
+  .gone .apoint { display: none; }
+  .why { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 16px; font-size: 13px; line-height: 18px; color: var(--fg); }
+  .reasons { margin: 0; font-size: 12px; line-height: 1.6; color: var(--muted-foreground, #6b6f7b); }
+
+  .plan { max-width: 728px; font-size: 14px; line-height: 1.6; }
+  .plan h2 { font-size: 18px; line-height: 1.35; margin: 34px 0 8px; font-weight: 650; }
+  .plan h3 { font-size: 14px; margin: 20px 0 4px; font-weight: 650; }
+  .plan p { margin: 8px 0; } .plan ul, .plan ol { margin: 8px 0; padding-left: 22px; } .plan li { margin: 4px 0; }
+  .plan code { font-family: var(--font-mono, ui-monospace, monospace); font-size: 12.5px; background: var(--code-background, #8882); padding: 1px 4px; border-radius: 3px; }
+  .tw { overflow-x: auto; margin: 10px 0; } .plan table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  .plan th, .plan td { text-align: left; vertical-align: top; padding: 7px 14px 7px 0; border-bottom: 1px solid var(--border, #8884); } .plan th { font-weight: 600; }
+  .plan code { white-space: nowrap; }
+  .plan .panel, .plan .states, .plan .bar, .plan .cap { width: min(460px, 100%); }
+  .plan .wins2 .cap { width: 100%; }
+  .vis { display: flex; flex-direction: column; gap: 18px; margin: 16px 0; }
+  .two { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 18px 14px; align-items: start; }
+  .row .app { max-width: 46%; flex: 0 0 auto; } .row .more { flex: none; color: var(--dim); margin-left: -4px; }
+  .row .proj { flex: 0 1 auto; max-width: 34%; color: var(--fg); opacity: .85; } .row .chat { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim); }
+.plan pre{font-family:var(--font-mono,ui-monospace,monospace);font-size:12.5px;line-height:1.5;background:var(--code-background,#8882);padding:16px;border-radius:var(--radius,6px);overflow-x:auto;margin:10px 0} .plan td code{white-space:normal}</style></head><body><div class="plan"><div class="vis">
+<div class="block"><div class="cap"><span>The bar icon appears while an agent screen runs</span></div><div class="k bar" id="bar"></div></div>
+<div class="vis" style="margin:0">
+<div class="block" id="p1"><div class="cap"><span>Three screens, one close to its limit</span><span class="note" aria-live="polite"></span><button class="reset" hidden>Reset</button></div><div class="k panel" tabindex="0" aria-label="Agent screens"></div></div>
+<div class="block"><div class="cap"><span>Pointer on a row, and keyboard on Close</span></div><div class="k states" id="st" inert></div></div>
+<div class="block" id="p2"><div class="cap"><span>Long names, and a chat with no title</span><span class="note" aria-live="polite"></span><button class="reset" hidden>Reset</button></div><div class="k panel" tabindex="0" aria-label="Agent screens, long names"></div></div>
+</div></div>
+<div class="vis two wins2">
+<div class="block"><div class="cap"><span>Live view, with the agent's pointer</span></div><div id="w1"></div></div>
+<div class="block"><div class="cap"><span>After the screen closes</span></div><div id="w2"></div></div>
+</div>
+</div><script>
+(function () {
+  var I = {
+    screen: '<svg viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5"/><path d="M5.5 13.75h5"/><path d="M6.6 5.1v4l1.1-.9.8 1.6" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+    globe: '<svg viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.25"/><path d="M1.75 8h12.5M8 1.75c-3 3.4-3 9.1 0 12.5M8 1.75c3 3.4 3 9.1 0 12.5"/></svg>',
+    folder: '<svg viewBox="0 0 16 16"><path d="M1.75 3.75h4.5l1.5 1.75h6.5v7.75H1.75z"/></svg>',
+    grid: '<svg viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5"/><path d="M1.75 6.25h12.5M1.75 9.75h12.5M6 2.75v10.5"/></svg>',
+    image: '<svg viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5"/><path d="M2 11.5l3.5-3.5 2.5 2.5 2-2 4 4"/><circle cx="10.5" cy="5.75" r="1"/></svg>',
+    code: '<svg viewBox="0 0 16 16"><path d="M5 4.5L1.75 8 5 11.5M11 4.5L14.25 8 11 11.5M9.25 3l-2.5 10"/></svg>',
+    app: '<svg viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="10.5"/><path d="M1.75 5.75h12.5"/></svg>',
+    x: '<svg class="cross" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>',
+    box: '<svg viewBox="0 0 16 16"><path d="M8 1.75l5.75 3v6.5L8 14.25l-5.75-3v-6.5zM2.25 4.75L8 7.75l5.75-3M8 7.75v6.5"/></svg>',
+    vm: '<svg viewBox="0 0 16 16"><rect x="1.75" y="2.75" width="12.5" height="8.5"/><path d="M5.5 13.75h5M8 11.25v2.5"/></svg>',
+    wifi: '<svg viewBox="0 0 16 16"><path d="M1.5 6.5c3.8-3.6 9.2-3.6 13 0M4 9c2.4-2.2 5.6-2.2 8 0"/><circle cx="8" cy="12" r=".9" fill="currentColor"/></svg>',
+    arrow: '<svg viewBox="0 0 14 14"><path d="M2 1.5v10.5l2.9-2.6 1.9 4 1.8-.8-1.9-3.9h3.9z"/></svg>'
+  };
+  var S = {
+    code:  { app: 'VS Code', icon: 'code', proj: 'karchy', chat: 'Isolated Agent Screens for Desktop Use', path: '~/Projects/karchy', min: 28, apps: ['VS Code'] },
+    files: { app: 'Files', icon: 'folder', proj: 'karchy', chat: 'Review: karchy server', path: '~/Projects/karchy', min: 4, apps: ['Files'] },
+    my:    { app: 'myapp', icon: 'app', proj: 'webapp', chat: 'Fix the login page', path: '~/Projects/webapp', min: 17, apps: ['myapp', 'Files'] },
+    gimp:  { app: 'GNU Image Manipulation Program', icon: 'image', proj: 'customer-invoices-2026', chat: 'Resize the product photos for the shop', path: '~/Work/customer-invoices-2026', min: 22, apps: ['GNU Image Manipulation Program'] },
+    none:  { app: 'Files', icon: 'folder', proj: 'dotfiles', chat: '', path: '~/Projects/dotfiles', min: 30, apps: ['Files'] }
+  };
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function hint(s) { return (s.chat ? s.chat + '\n' : '') + s.path + (s.apps.length > 1 ? '\nOpen: ' + s.apps.join(', ') : ''); }
+  function row(s, cls) {
+    return '<div class="row ' + (cls || '') + '" role="listitem" title="' + esc(hint(s)) + '"><span class="ico">' + I[s.icon] + '</span><span class="txt"><span class="app">' + esc(s.app) + '</span>'
+      + (s.apps.length > 1 ? '<span class="more">+' + (s.apps.length - 1) + '</span>' : '') + '<span class="proj">' + esc(s.proj) + '</span><span class="chat">' + esc(s.chat) + '</span></span>'
+      + '<span class="time' + (s.min <= 5 ? ' low' : '') + '">' + s.min + ' min</span><button class="act" tabindex="-1" aria-label="Close" title="Close">' + I.x + '</button></div>';
+  }
+  function inner(p) { var n = p.rows.length;
+    return '<div class="hero">' + I.screen + '<div><div class="t">Agent screens</div><div class="m' + (n ? '' : ' none') + '">' + (n ? n + ' running' : 'None running') + '</div></div></div><div class="sep"></div>'
+      + (n ? '<div class="rows" role="list">' + p.rows.map(function (s) { return row(s); }).join('') + '</div>' : '<div class="empty">No agent screens</div>'); }
+  function $(id) { return document.getElementById(id); }
+  $('bar').innerHTML = '<span class="slot">' + I.box + '2</span><span class="slot">' + I.vm + '1</span><span class="slot open">' + I.screen + '3</span><span class="slot">' + I.wifi + '</span><span class="clock">14:32</span>';
+  function paint(p) { [].forEach.call(p.el.querySelectorAll('.row'), function (r, i) { r.classList.toggle('cur', i === p.cur); r.classList.toggle('oncl', i === p.cur && p.act); }); }
+  function move(p, c, a) { p.cur = c; p.act = a; paint(p); }
+  function shut(p, i) { var s = p.rows.splice(i, 1)[0]; p.act = false; p.cur = Math.min(p.cur, p.rows.length - 1); p.el.innerHTML = inner(p); paint(p); p.note.textContent = 'Closed ' + s.app; p.reset.hidden = false; }
+  function view(p, i) { p.note.textContent = 'Opens the live view of ' + p.rows[i].app; }
+  [['p1', ['code', 'files', 'my']], ['p2', ['gimp', 'none']]].forEach(function (d) {
+    var b = $(d[0]), p = { el: b.querySelector('.panel'), note: b.querySelector('.note'), reset: b.querySelector('.reset'), all: d[1].map(function (k) { return S[k]; }), cur: -1, act: false };
+    p.rows = p.all.slice(); p.el.innerHTML = inner(p);
+    function at(e) { var r = e.target.closest('.row'); return r && { i: [].indexOf.call(r.parentNode.children, r), act: !!e.target.closest('.act') }; }
+    p.el.addEventListener('mouseover', function (e) { var t = at(e); if (t && (t.i !== p.cur || t.act !== p.act)) move(p, t.i, t.act); });
+    p.el.addEventListener('mouseleave', function () { move(p, -1, false); });
+    p.el.addEventListener('click', function (e) { var t = at(e); if (t) { if (t.act) shut(p, t.i); else view(p, t.i); } });
+    p.el.addEventListener('blur', function () { move(p, -1, false); });
+    p.el.addEventListener('keydown', function (e) { var n = p.rows.length, k = e.key; if (!n) return;
+      if (k === 'ArrowDown') move(p, (p.cur + 1) % n, false); else if (k === 'ArrowUp') move(p, p.cur < 0 ? n - 1 : (p.cur - 1 + n) % n, false);
+      else if (k === 'ArrowRight' && p.cur >= 0) move(p, p.cur, true); else if (k === 'ArrowLeft' && p.cur >= 0) move(p, p.cur, false);
+      else if (k === 'Enter' && p.cur >= 0) { if (p.act) shut(p, p.cur); else view(p, p.cur); } else return; e.preventDefault(); });
+    p.reset.addEventListener('click', function () { p.rows = p.all.slice(); p.cur = -1; p.act = false; p.el.innerHTML = inner(p); p.note.textContent = ''; p.reset.hidden = true; });
+  });
+  function ptr(l, t) { return '<span class="ptr" style="left:' + l + ';top:' + t + '">' + I.arrow + '</span>'; }
+  $('st').innerHTML = row(S.my, 'cur').replace(/<\/div>$/, ptr('46%', '17px') + '</div>') + '<div class="tip" style="margin-left:30%">' + esc(hint(S.my)) + '</div>' + row(S.files, 'cur oncl') + '<div class="tip" style="align-self:flex-end">Close</div>';
+  function win(s, gone) {
+    return '<div class="k win' + (gone ? ' gone' : '') + '"><div class="winbar"><span class="ico">' + I[s.icon] + '</span><span class="name">' + esc(s.app) + '</span><span class="rest">' + esc(s.proj + ' · ' + s.chat) + '</span><span class="end">' + (gone ? 'Closed' : s.min + ' min') + '</span><span class="wx">' + I.x + '</span></div>'
+      + '<div class="view"><div class="pic"><div class="chrome"></div><div class="tab"></div><div class="url"></div><div class="h"></div><div class="l" style="top:31%;width:52%"></div><div class="l" style="top:35.5%;width:47%"></div><div class="l" style="top:40%;width:31%"></div><div class="btn"></div><div class="card" style="left:14%"></div><div class="card" style="left:39%"></div><div class="card" style="left:64%"></div><span class="apoint">' + I.arrow + '</span></div>'
+      + (gone ? '<div class="why">Closed after 30 minutes idle</div>' : '') + '</div></div>'; }
+  $('w1').innerHTML = win(S.my, false); $('w2').innerHTML = win(S.files, true);
+})();
+</script></body></html>

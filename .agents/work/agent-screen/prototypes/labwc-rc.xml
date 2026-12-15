@@ -1,0 +1,3 @@
+<labwc_config><core><decoration>server</decoration></core><placement><policy>center</policy></placement><theme><maximizedDecoration>none</maximizedDecoration></theme>
+<keyboard><keybind key="XF86Launch9"><action name="None"/></keybind></keyboard>
+<windowRules><windowRule identifier="*" serverDecoration="no"/></windowRules></labwc_config>
