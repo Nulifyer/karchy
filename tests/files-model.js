@@ -236,4 +236,44 @@ eq(M.unlockWords({ name: "", retry: true, canRemember: false }).error, "The pass
 eq(M.unlockWords({ name: "", retry: true, canRemember: false }).title, "Encrypted drive")
 eq(M.unlockWords({ name: "", retry: true, canRemember: false }).remember, "")
 
+// Which dragged files a place takes: not into itself, inside itself or where
+// they already are.
+const up = l => l.slice(0, l.lastIndexOf("/")) || "/"
+const took = (files, target) => M.droppable(files, target, up)
+eq(took(["/h/a.txt", "/h/b.txt"], "/h/Docs"), ["/h/a.txt", "/h/b.txt"])
+eq(took(["/h/a.txt"], "/h"), [])
+eq(took(["/h/Docs"], "/h/Docs"), [])
+eq(took(["/h/Docs"], "/h/Docs/Old/New"), [])
+eq(took(["/h/Docs"], "/h/Docs2"), ["/h/Docs"])
+// A dragged selection dropped on a folder in it: the others go.
+eq(took(["/h/Docs", "/h/a.txt"], "/h/Docs"), ["/h/a.txt"])
+eq(took(["/h/a.txt", "/x/b.txt"], "/h"), ["/x/b.txt"])
+eq(took(["smb://nas/media/"], "smb://nas/media/Films"), [])
+eq(took(["/h/a.txt"], ""), [])
+eq(took(["/h/a.txt"], "drives"), [])
+
+// A drag held at an edge scrolls: nothing in the middle, faster further out,
+// never without limit, and not in a view too low to have a middle.
+eq(M.edgeSpeed(200, 400, 26), 0)
+eq(M.edgeSpeed(26, 400, 26), 0)
+eq(M.edgeSpeed(0, 400, 26), -500)
+eq(M.edgeSpeed(400, 400, 26), 500)
+assert.ok(M.edgeSpeed(390, 400, 26) < M.edgeSpeed(410, 400, 26))
+eq(M.edgeSpeed(-900, 400, 26), -1500)
+eq(M.edgeSpeed(9000, 400, 26), 1500)
+eq(M.edgeSpeed(10, 50, 26), 0)
+
+// The selection box: rows in Details, cells in Icons, whichever corner it
+// started from.
+const at = (x, y) => ({ x: x, y: y })
+const rows = (r0, r1, c0, c1) => ({ firstRow: r0, lastRow: r1, firstColumn: c0, lastColumn: c1 })
+eq(M.bandCells(at(300, 10), at(350, 60), 800, 26, 0), rows(0, 2, 0, 0))
+eq(M.bandCells(at(350, 60), at(300, 10), 800, 26, 0), rows(0, 2, 0, 0))
+eq(M.bandCells(at(150, 150), at(250, 90), 100, 100, 8), rows(0, 1, 1, 2))
+// In the gap between two icons it covers neither.
+eq(M.bandCells(at(96, 20), at(104, 80), 100, 100, 8), null)
+// Past the top it starts above the first row; wholly above, it covers none.
+eq(M.bandCells(at(10, 30), at(20, -40), 800, 26, 0), rows(-2, 1, 0, 0))
+eq(M.bandCells(at(10, -30), at(20, -40), 800, 26, 0), null)
+
 console.log("files-model: ok")

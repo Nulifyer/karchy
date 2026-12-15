@@ -682,18 +682,22 @@ Item {
     root.toast(list.length === 1 ? Commons.I18n.t("files.pathCopied") : Commons.I18n.tn("files.pathsCopied", list.length).arg(Model.number(list.length)), false)
   }
 
-  // A drop: onto the Trash it trashes; on the same drive it moves, onto
+  // What a drop would do, "move" or "copy", and "" when the place can't take
+  // the files: onto the Trash it trashes; on the same drive it moves, onto
   // another it copies, as Explorer does; Ctrl copies, Shift moves.
+  function dropAction(locations, target, modifiers) {
+    if (target === root.location && target !== Model.trash && !root.canWrite) return ""
+    const ok = Model.droppable(locations, target, FileOps.parentOf)
+    if (ok.length === 0) return ""
+    return target === Model.trash ? "move" : Model.dropAction(FileOps.sameDevice(ok[0], target), modifiers)
+  }
+
   function dropFiles(locations, target, modifiers) {
-    if (!target || target === Model.drives) return
-    // Nothing into itself or where it already is.
-    const ok = locations.filter(function(l) {
-      return l !== target && target.indexOf(l + "/") !== 0 && FileOps.parentOf(l) !== target
-    })
-    if (ok.length === 0) return
-    if (target === Model.trash) { root.track(FileOps.trash(ok), "Moved to the Trash", ok.length, ""); return }
-    const action = Model.dropAction(FileOps.sameDevice(ok[0], target), modifiers)
-    if (action === "move") root.track(FileOps.move(ok, target), "Moved", ok.length, target)
+    const action = root.dropAction(locations, target, modifiers)
+    if (action === "") return
+    const ok = Model.droppable(locations, target, FileOps.parentOf)
+    if (target === Model.trash) root.track(FileOps.trash(ok), "Moved to the Trash", ok.length, "")
+    else if (action === "move") root.track(FileOps.move(ok, target), "Moved", ok.length, target)
     else root.track(FileOps.copy(ok, target), "Copied", ok.length, target)
   }
 
@@ -1115,6 +1119,7 @@ Item {
           activeFocusOnTab: true
           onChosen: function(row) { root.chooseSide(row) }
           onMenuRequested: function(row, item, x, y) { root.sideMenu(row, item, x, y) }
+          dropTest: root.dropAction
           onDropRequested: function(locations, target, mods) { root.dropFiles(locations, target, mods) }
         }
       }
@@ -1283,6 +1288,7 @@ Item {
             activeFocusOnTab: visible
             onActivated: function(row) { root.openRow(row) }
             onMenuRequested: function(row, item, x, y) { root.itemMenu(row, item, x, y) }
+            dropTest: root.dropAction
             onDropRequested: function(locations, target, mods) { root.dropFiles(locations, target, mods) }
             onRenameCommitted: function(row, name) { root.commitRename(row, name) }
             onRenameCanceled: view.endRename()
@@ -1297,11 +1303,15 @@ Item {
               enabled: folder.status === FolderModel.Ready
               onTapped: function(p) { root.itemMenu(-1, parent, p.position.x, p.position.y) }
             }
-            DropArea {
+            DropTarget {
+              id: emptyDrop
               anchors.fill: parent
               enabled: folder.status === FolderModel.Ready && root.canWrite
-              onDropped: function(d) { d.accept(Qt.CopyAction); root.dropFiles(FileOps.fromUris(d.urls), root.location, FileOps.modifiers()) }
+              location: root.location
+              test: root.dropAction
+              onFilesDropped: function(locations, modifiers) { root.dropFiles(locations, root.location, modifiers) }
             }
+            DropMark { anchors.fill: parent; whole: true; visible: emptyDrop.marked }
 
             EmptyState {
               anchors.centerIn: parent
@@ -1554,6 +1564,13 @@ Item {
           onClicked: { FileOps.undo(); root.toastText = "" }
         }
       }
+    }
+
+    // While a selection box is drawn, nothing the pointer passes over lights up.
+    Item {
+      anchors.fill: parent
+      visible: view.banding
+      HoverHandler { blocking: true }
     }
 
     ContextMenu { id: menu; parent: window.contentItem }

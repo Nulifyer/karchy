@@ -20,6 +20,8 @@ FocusScope {
 
   signal chosen(var row)
   signal menuRequested(var row, Item item, real x, real y)
+  // What dropping files on a place would do ("" when it can't take them).
+  property var dropTest: function(locations, target, modifiers) { return "" }
   signal dropRequested(var locations, string target, int action)
 
   readonly property var usable: rows.map(function(r, i) { return r.kind === "heading" ? -1 : i }).filter(function(i) { return i >= 0 })
@@ -101,10 +103,10 @@ FocusScope {
             visible: !row.heading
             anchors.fill: parent
             radius: Style.radius.control
-            color: drop.containsDrag ? Style.hoverFill
-              : row.here ? Style.selectedFill
+            color: row.here ? Style.selectedFill
               : hover.hovered ? Style.hoverFill : "transparent"
             FocusRing { shown: row.hasCursor; control: root; keyboardOnly: true }
+            DropMark { anchors.fill: parent; visible: drop.marked }
           }
           Row {
             visible: !row.heading
@@ -152,16 +154,13 @@ FocusScope {
             acceptedButtons: Qt.RightButton
             onTapped: function(p) { root.cursor = row.index; root.menuRequested(row.modelData, row, p.position.x, p.position.y) }
           }
-          DropArea {
+          DropTarget {
             id: drop
             anchors.fill: parent
             enabled: !row.heading && !!row.modelData.location && row.modelData.location !== "drives"
-            onDropped: function(d) {
-              const locations = FileOps.fromUris(d.urls)
-              if (!locations.length) return
-              d.accept(Qt.CopyAction)
-              root.dropRequested(locations, row.modelData.location, FileOps.modifiers())
-            }
+            location: row.modelData.location || ""
+            test: root.dropTest
+            onFilesDropped: function(locations, modifiers) { root.dropRequested(locations, row.modelData.location, modifiers) }
           }
           Accessible.role: row.heading ? Accessible.StaticText : Accessible.ListItem
           Accessible.name: row.modelData.label || ""

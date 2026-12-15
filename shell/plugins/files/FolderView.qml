@@ -14,8 +14,13 @@ import "Model.js" as Model
 //   Enter, double-click              open
 //   letters                          go to the next name that starts so
 //   click, Ctrl+click, Shift+click   select one, toggle one, select a range
-//   drag a file                      to a folder here, the sidebar or another app
-//   drag on empty space              select what the box covers
+//   drag a file                      to a folder here, the sidebar or another app:
+//                                    by its icon or name, or anywhere on it once
+//                                    it is selected
+//   drag from anywhere else          select what the box covers; Shift adds to
+//                                    the selection, Ctrl turns each one over,
+//                                    Escape puts it back
+// A drag held at the top or bottom edge scrolls.
 // Selection lives in the model, by name, so it survives sorting and files
 // coming and going.
 FocusScope {
@@ -65,10 +70,18 @@ FocusScope {
 
   signal activated(int row)
   signal menuRequested(int row, Item item, real x, real y)
+  // What dropping files on a folder would do, "move" or "copy", or "" when
+  // it can't take them: the window's to say.
+  property var dropTest: function(locations, target, modifiers) { return "" }
   // Files dropped on `target` (a folder's location): what to do with them.
   signal dropRequested(var locations, string target, int action)
   signal renameCommitted(int row, string name)
   signal renameCanceled()
+
+  // The keyboard's ring stays out of a drag, where it would look like the
+  // folder the files would land in.
+  readonly property bool ringed: root.activeFocus && root.renaming < 0
+    && !root.banding && !fileDrag.dragging && !dropArea.containsDrag
 
   property int anchorRow: -1
   property string typed: ""
@@ -115,6 +128,9 @@ FocusScope {
 
   Keys.onPressed: function(event) {
     if (root.renaming >= 0) return
+    if (event.key === Qt.Key_Escape && root.banding) { root.cancelBand(); event.accepted = true; return }
+    // The Escape that ends a drag comes here too; the selection stays.
+    if (event.key === Qt.Key_Escape && fileDrag.dragging) { event.accepted = true; return }
     InputMode.keyPressed()
     const shift = event.modifiers & Qt.ShiftModifier, ctrl = event.modifiers & Qt.ControlModifier
     const how = shift ? "extend" : ctrl ? "" : "move"
@@ -288,9 +304,9 @@ FocusScope {
         anchors.rightMargin: Style.spacing.xs
         radius: Style.radius.control
         color: row.selected ? Style.selectedAccentFill
-          : dropHere.containsDrag ? Style.hoverFill
           : rowHover.hovered ? Style.hoverFill : "transparent"
-        FocusRing { shown: row.isCurrent && root.activeFocus && root.renaming < 0; control: root; keyboardOnly: true }
+        FocusRing { shown: row.isCurrent && root.ringed; control: root; keyboardOnly: true }
+        DropMark { anchors.fill: parent; visible: root.dropRow === row.index }
       }
 
       FileIcon {
@@ -379,12 +395,18 @@ FocusScope {
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: function(eventPoint) { root.menuAt(row.index, row, eventPoint.position.x, eventPoint.position.y) }
       }
-      FileDrag { anchors.fill: parent; folder: root.model; row: row.index; enabled: root.renaming !== row.index }
-      DropArea {
-        id: dropHere
-        anchors.fill: parent
-        enabled: row.isDir
-        onDropped: function(drop) { root.dropOn(drop, row.location) }
+      // What a drag takes the file by; the rest of an unselected row is
+      // empty space, where a selection box starts, as in Explorer.
+      readonly property Item grip: Item {
+        parent: row
+        width: row.selected ? parent.width : nameText.x + nameText.contentWidth + Style.spacing.lg
+        height: parent.height
+        DragHandler {
+          target: null
+          acceptedButtons: Qt.LeftButton
+          enabled: root.renaming !== row.index && !fileDrag.dragging
+          onActiveChanged: if (active) root.dragFrom(row.index); else fileDrag.letGo()
+        }
       }
     }
   }
@@ -436,9 +458,9 @@ FocusScope {
         anchors.margins: Style.spacing.xs
         radius: Style.radius.control
         color: cell.selected ? Style.selectedAccentFill
-          : cellDrop.containsDrag ? Style.hoverFill
           : cellHover.hovered ? Style.hoverFill : "transparent"
-        FocusRing { shown: cell.isCurrent && root.activeFocus && root.renaming < 0; control: root; keyboardOnly: true }
+        FocusRing { shown: cell.isCurrent && root.ringed; control: root; keyboardOnly: true }
+        DropMark { anchors.fill: parent; visible: root.dropRow === cell.index }
       }
       FileIcon {
         anchors.horizontalCenter: parent.horizontalCenter
@@ -451,6 +473,7 @@ FocusScope {
         opacity: cell.cut ? 0.5 : 1
       }
       Text {
+        id: cellName
         visible: root.renaming !== cell.index
         anchors.horizontalCenter: parent.horizontalCenter
         y: Style.spacing.lg + Style.size(52) + Style.spacing.md
@@ -477,12 +500,20 @@ FocusScope {
         gesturePolicy: TapHandler.ReleaseWithinBounds
         onTapped: function(eventPoint) { root.menuAt(cell.index, cell, eventPoint.position.x, eventPoint.position.y) }
       }
-      FileDrag { anchors.fill: parent; folder: root.model; row: cell.index; enabled: root.renaming !== cell.index }
-      DropArea {
-        id: cellDrop
-        anchors.fill: parent
-        enabled: cell.isDir
-        onDropped: function(drop) { root.dropOn(drop, cell.location) }
+      // What a drag takes the file by, as in Details.
+      readonly property Item grip: Item {
+        parent: cell
+        readonly property real span: cell.selected ? parent.width : Math.max(Style.size(52), cellName.contentWidth) + Style.spacing.md * 2
+        x: (parent.width - width) / 2
+        y: cell.selected ? 0 : Style.spacing.lg
+        width: Math.min(parent.width, span)
+        height: cell.selected ? parent.height : cellName.y + cellName.contentHeight - y
+        DragHandler {
+          target: null
+          acceptedButtons: Qt.LeftButton
+          enabled: root.renaming !== cell.index && !fileDrag.dragging
+          onActiveChanged: if (active) root.dragFrom(cell.index); else fileDrag.letGo()
+        }
       }
     }
   }
@@ -514,26 +545,126 @@ FocusScope {
     }
     DragHandler {
       id: band
-      property bool onFile: false
       target: null
       acceptedButtons: Qt.LeftButton
-      onActiveChanged: if (active) {
-        band.onFile = root.fileAt(centroid.pressPosition) >= 0
-        if (!band.onFile) root.model.clearSelection()
-      }
-      onCentroidChanged: if (active && !band.onFile) root.bandSelect(centroid.pressPosition, centroid.position)
+      enabled: !fileDrag.dragging
+      onActiveChanged: if (active) root.beginBand(centroid.pressPosition, centroid.position, centroid.modifiers); else root.endBand()
+      onCentroidChanged: if (active) root.moveBand(centroid.position)
     }
   }
-  Rectangle {
-    visible: band.active && !band.onFile
-    x: Math.min(band.centroid.pressPosition.x, band.centroid.position.x) + root.view.x
-    y: Math.min(band.centroid.pressPosition.y, band.centroid.position.y) + root.view.y
-    width: Math.abs(band.centroid.position.x - band.centroid.pressPosition.x)
-    height: Math.abs(band.centroid.position.y - band.centroid.pressPosition.y)
-    color: Util.alpha(Commons.Color.accent, Style.opacity.soft)
-    border.color: Util.alpha(Commons.Color.accent, Style.opacity.edge)
-    border.width: Style.spacing.hairline
+
+  FileDrag { id: fileDrag; folder: root.model }
+
+  function dragFrom(i) {
+    list.currentIndex = i
+    grid.currentIndex = i
+    root.forceActiveFocus(Qt.MouseFocusReason)
+    fileDrag.start(i)
+    root.anchorRow = i
+  }
+
+  // ------------------------------------------------------------ The box
+
+  // Its two corners are places in the content, so what it covers stays
+  // covered as the list scrolls under it.
+  property bool banding: false
+  property point bandFrom: Qt.point(0, 0)
+  property point bandTo: Qt.point(0, 0)
+  property int bandRow: -1
+
+  function inContent(p) { return Qt.point(p.x, p.y + root.view.contentY - root.view.originY) }
+
+  function beginBand(from, to, modifiers) {
+    if (root.renaming >= 0 || root.gripAt(from)) return
+    root.forceActiveFocus(Qt.MouseFocusReason)
+    root.model.bandBegin(modifiers & Qt.ControlModifier ? FolderModel.BandToggle
+      : modifiers & Qt.ShiftModifier ? FolderModel.BandAdd : FolderModel.BandReplace)
+    root.bandFrom = root.inContent(from)
+    root.bandRow = -1
+    root.edgeArmed = false
+    root.banding = true
+    root.moveBand(to)
+  }
+
+  function moveBand(p) {
+    if (!root.banding) return
+    root.pointAt(p)
+    root.coverBand()
+  }
+
+  function coverBand() {
+    // The pointer may be anywhere; the box ends where the files do.
+    const at = root.inContent(root.pointer)
+    root.bandTo = at
+    const details = root.layout === "details"
+    const columns = details ? 1 : grid.columns
+    const cells = Model.bandCells(root.bandFrom, at, details ? root.view.width : grid.cellWidth,
+      details ? root.rowHeight : grid.cellHeight, details ? 0 : Style.spacing.md)
+    if (!cells) { root.model.bandSelect(0, -1, 0, -1, columns); return }
+    root.model.bandSelect(cells.firstRow, cells.lastRow, cells.firstColumn, cells.lastColumn, columns)
+    const r = at.y < root.bandFrom.y ? Math.max(0, cells.firstRow) : cells.lastRow
+    const c = details ? 0 : Math.max(0, Math.min(columns - 1, at.x < root.bandFrom.x ? cells.firstColumn : cells.lastColumn))
+    root.bandRow = Math.min(root.model.count - 1, r * columns + c)
+  }
+
+  // The keyboard goes on from the last file covered.
+  function endBand() {
+    if (!root.banding) return
+    root.banding = false
+    if (root.model.selectedCount === 0 || root.bandRow < 0) return
+    list.currentIndex = root.bandRow
+    grid.currentIndex = root.bandRow
+    root.anchorRow = root.bandRow
+  }
+
+  function cancelBand() {
+    root.banding = false
+    root.model.bandCancel()
+  }
+
+  Item {
+    anchors.fill: root.view
+    clip: true
+    visible: root.banding
     z: 3
+    Rectangle {
+      readonly property real scrolled: root.view.contentY - root.view.originY
+      x: Math.min(root.bandFrom.x, root.bandTo.x)
+      y: Math.min(root.bandFrom.y, root.bandTo.y) - scrolled
+      width: Math.abs(root.bandTo.x - root.bandFrom.x)
+      height: Math.abs(root.bandTo.y - root.bandFrom.y)
+      color: Util.alpha(Commons.Color.accent, Style.opacity.soft)
+      border.color: Util.alpha(Commons.Color.accent, Style.opacity.edge)
+      border.width: Style.spacing.hairline
+    }
+  }
+
+  // ------------------------------------------------------------ The edges
+
+  // Where the pointer is in the view during a box or a drop. The view scrolls
+  // while it is held at the top or bottom, once it has been away from there:
+  // a drag that starts on the top row doesn't set off at once.
+  property point pointer: Qt.point(0, 0)
+  property bool edgeArmed: false
+  readonly property real edgeSpeed: (root.banding || dropArea.containsDrag) && root.edgeArmed
+    ? Model.edgeSpeed(root.pointer.y, root.view.height, root.rowHeight) : 0
+
+  function pointAt(p) {
+    root.pointer = Qt.point(p.x, p.y)
+    if (Model.edgeSpeed(p.y, root.view.height, root.rowHeight) === 0 || p.y < 0 || p.y > root.view.height) root.edgeArmed = true
+  }
+
+  FrameAnimation {
+    running: root.edgeSpeed !== 0
+    onTriggered: wheel.moveBy(-root.edgeSpeed * Math.min(frameTime, 0.05))
+  }
+
+  Connections {
+    target: root.view
+    function onContentYChanged() {
+      if (root.banding) root.coverBand()
+      else if (dropArea.containsDrag) dropArea.find()
+    }
   }
 
   // The file under a point of the view, or -1.
@@ -542,46 +673,85 @@ FocusScope {
     return v.indexAt(p.x + v.contentX, p.y + v.contentY)
   }
 
-  function bandSelect(a, b) {
-    const v = root.view
-    const top = Math.min(a.y, b.y) + v.contentY, bottom = Math.max(a.y, b.y) + v.contentY
-    if (root.layout === "details") {
-      const first = Math.max(0, Math.floor(top / root.rowHeight)), last = Math.min(root.model.count - 1, Math.floor(bottom / root.rowHeight))
-      if (last >= first) root.model.selectRange(first, last, false)
-      else root.model.clearSelection()
-      return
-    }
-    const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x)
-    const c0 = Math.max(0, Math.floor(left / grid.cellWidth)), c1 = Math.min(grid.columns - 1, Math.floor(right / grid.cellWidth))
-    const r0 = Math.max(0, Math.floor(top / grid.cellHeight)), r1 = Math.floor(bottom / grid.cellHeight)
-    const names = []
-    for (let r = r0; r <= r1; r++)
-      for (let c = c0; c <= c1; c++) {
-        const i = r * grid.columns + c
-        if (i < root.model.count) names.push(root.model.get(i).key)
-      }
-    root.model.selectNames(names)
+  // Whether a point is on what a drag takes a file by.
+  function gripAt(p) {
+    const i = root.fileAt(p)
+    const item = i < 0 ? null : root.view.itemAtIndex(i)
+    return item !== null && item.grip.contains(item.grip.mapFromItem(root.view, p.x, p.y))
   }
 
   // The views don't flick (a drag selects), so the wheel and the touchpad are
   // answered here, for whichever is showing.
   WheelScroll {
+    id: wheel
     view: root.view
     line: root.rowHeight
   }
 
-  // A drop on the folder itself (its empty space, or a file in it).
+  // ------------------------------------------------------------ Dropping
+
+  // The folder under the pointer, else the one that is open. One area for the
+  // whole view, which looks for the folder itself: an area in each row would
+  // go on marking a row that scrolled away or was reused.
+  readonly property int dropRow: dropArea.action !== "" ? dropArea.row : -1
   DropArea {
+    id: dropArea
+    property var locations: []
+    property int row: -1
+    property string target: ""
+    property string action: ""
     anchors.fill: root.view
     z: -2
-    onDropped: function(drop) { root.dropOn(drop, root.model.location) }
-  }
 
-  function dropOn(drop, target) {
-    const locations = FileOps.fromUris(drop.urls)
-    if (locations.length === 0) return
-    drop.accept(Qt.CopyAction)
-    root.dropRequested(locations, target, FileOps.modifiers())
+    function test(location) { return root.dropTest(dropArea.locations, location, FileOps.modifiers()) }
+
+    function find() {
+      const i = root.trash ? -1 : root.fileAt(root.pointer)
+      const entry = i < 0 ? null : root.model.get(i)
+      const into = entry && entry.isDir ? dropArea.test(entry.location) : ""
+      dropArea.row = into !== "" ? i : -1
+      dropArea.target = into !== "" ? entry.location : root.model.location
+      dropArea.action = into !== "" ? into : dropArea.test(root.model.location)
+    }
+
+    function follow(drag) {
+      root.pointAt(drag)
+      dropArea.find()
+      if (dropArea.action === "") drag.accepted = false
+      else drag.accept(dropArea.action === "copy" ? Qt.CopyAction : Qt.MoveAction)
+    }
+
+    function clear() {
+      dropArea.locations = []
+      dropArea.row = -1
+      dropArea.action = ""
+    }
+
+    onEntered: function(drag) {
+      dropArea.locations = FileOps.fromUris(drag.urls)
+      root.edgeArmed = false
+      root.pointAt(drag)
+      dropArea.find()
+      // Taken in either way, or a drag that starts where it can't be dropped
+      // is never heard of again; each move then says whether it can.
+      drag.accept(dropArea.action === "copy" ? Qt.CopyAction : Qt.MoveAction)
+    }
+    onPositionChanged: function(drag) { dropArea.follow(drag) }
+    onExited: dropArea.clear()
+    onDropped: function(drop) {
+      dropArea.follow(drop)
+      const locations = dropArea.locations, target = dropArea.target, action = dropArea.action
+      dropArea.clear()
+      if (action === "") return
+      drop.accept(Qt.CopyAction)
+      root.dropRequested(locations, target, FileOps.modifiers())
+    }
+  }
+  DropMark {
+    anchors.fill: root.view
+    z: 3
+    whole: true
+    visible: dropArea.action !== "" && dropArea.row < 0
   }
 
   // ------------------------------------------------------------ Renaming

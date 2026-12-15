@@ -23,6 +23,8 @@ echo y > "$t/Y/notes.txt"
 echo deep > "$t/Real/sub/deep.txt"
 echo "# Note" > "$t/Templates/Note.md"
 ln -s Real "$t/Link"
+mkdir "$t/Select"
+touch "$t/Select"/{1..9}.txt
 mkdir "$t/ReadOnly"
 chmod 555 "$t/ReadOnly"
 mkdir "$t/Closed"

@@ -594,17 +594,35 @@ void FolderModel::select(int row, bool on) {
 
 void FolderModel::toggle(int row) { select(row, !isSelected(row)); }
 
-void FolderModel::selectOnly(int row) {
+// The selection as a whole: the view is told of the rows that changed, after
+// they have. A row told of before reads its old state and stays painted.
+void FolderModel::setSelection(const QSet<QString> &next) {
+  if (next == m_selected) return;
   const QSet<QString> before = m_selected;
-  m_selected.clear();
-  if (row >= 0 && row < m_rows.size()) m_selected.insert(keyOf(m_rows[row]));
-  if (before == m_selected) return;
-  for (const auto &n : before) {
-    const int i = m_rowOf.value(n, -1);
-    if (i >= 0 && i != row) emitRow(i, {SelectedRole});
+  m_selected = next;
+  QVector<int> rows;
+  const auto changed = [&](const QSet<QString> &in, const QSet<QString> &other) {
+    for (const auto &n : in) {
+      const int i = other.contains(n) ? -1 : m_rowOf.value(n, -1);
+      if (i >= 0) rows.append(i);
+    }
+  };
+  changed(before, next);
+  changed(next, before);
+  // Rows next to each other in one notice: a folder may hold 50,000.
+  std::sort(rows.begin(), rows.end());
+  for (int i = 0, from = 0; i < rows.size(); ++i) {
+    if (i + 1 < rows.size() && rows[i + 1] == rows[i] + 1) continue;
+    Q_EMIT dataChanged(index(rows[from]), index(rows[i]), {SelectedRole});
+    from = i + 1;
   }
-  if (row >= 0 && row < m_rows.size()) emitRow(row, {SelectedRole});
   Q_EMIT selectionChanged();
+}
+
+void FolderModel::selectOnly(int row) {
+  QSet<QString> next;
+  if (row >= 0 && row < m_rows.size()) next.insert(keyOf(m_rows[row]));
+  setSelection(next);
 }
 
 void FolderModel::selectRange(int from, int to, bool keep) {
@@ -612,47 +630,55 @@ void FolderModel::selectRange(int from, int to, bool keep) {
   if (from > to) std::swap(from, to);
   from = qBound(0, from, int(m_rows.size()) - 1);
   to = qBound(0, to, int(m_rows.size()) - 1);
-  if (!keep) {
-    for (const auto &n : std::as_const(m_selected)) {
-      const int i = m_rowOf.value(n, -1);
-      if (i >= 0 && (i < from || i > to)) emitRow(i, {SelectedRole});
-    }
-    m_selected.clear();
-  }
-  for (int i = from; i <= to; ++i) m_selected.insert(keyOf(m_rows[i]));
-  Q_EMIT dataChanged(index(from), index(to), {SelectedRole});
-  Q_EMIT selectionChanged();
+  QSet<QString> next = keep ? m_selected : QSet<QString>();
+  for (int i = from; i <= to; ++i) next.insert(keyOf(m_rows[i]));
+  setSelection(next);
 }
 
 void FolderModel::selectAll() {
   if (m_rows.isEmpty()) return;
-  for (const auto &e : m_rows) m_selected.insert(keyOf(e));
-  Q_EMIT dataChanged(index(0), index(m_rows.size() - 1), {SelectedRole});
-  Q_EMIT selectionChanged();
+  selectRange(0, int(m_rows.size()) - 1, true);
 }
 
-void FolderModel::clearSelection() {
-  if (m_selected.isEmpty()) return;
-  const QSet<QString> before = m_selected;
-  m_selected.clear();
-  for (const auto &n : before) {
-    const int i = m_rowOf.value(n, -1);
-    if (i >= 0) emitRow(i, {SelectedRole});
-  }
-  Q_EMIT selectionChanged();
-}
+void FolderModel::clearSelection() { setSelection({}); }
 
 void FolderModel::selectNames(const QStringList &names) {
-  clearSelection();
-  bool any = false;
-  for (const auto &n : names) {
-    const int i = m_rowOf.value(n, -1);
-    if (i < 0) continue;
-    m_selected.insert(n);
-    emitRow(i, {SelectedRole});
-    any = true;
+  QSet<QString> next;
+  for (const auto &n : names)
+    if (m_rowOf.contains(n)) next.insert(n);
+  setSelection(next);
+}
+
+void FolderModel::bandBegin(int mode) {
+  m_bandMode = mode;
+  m_bandBefore = m_selected;
+  if (mode == BandReplace) clearSelection();
+}
+
+void FolderModel::bandSelect(int firstRow, int lastRow, int firstColumn, int lastColumn, int columns) {
+  QSet<QString> next = m_bandMode == BandReplace ? QSet<QString>() : m_bandBefore;
+  columns = qMax(1, columns);
+  firstRow = qMax(0, firstRow);
+  lastRow = qMin(lastRow, (int(m_rows.size()) - 1) / columns);
+  firstColumn = qMax(0, firstColumn);
+  lastColumn = qMin(lastColumn, columns - 1);
+  for (int r = firstRow; r <= lastRow; ++r) {
+    for (int c = firstColumn; c <= lastColumn; ++c) {
+      const int i = r * columns + c;
+      if (i >= m_rows.size()) break;
+      const QString &n = keyOf(m_rows[i]);
+      if (m_bandMode == BandToggle && m_bandBefore.contains(n)) next.remove(n);
+      else next.insert(n);
+    }
   }
-  if (any) Q_EMIT selectionChanged();
+  setSelection(next);
+}
+
+void FolderModel::bandCancel() {
+  QSet<QString> next;
+  for (const auto &n : std::as_const(m_bandBefore))
+    if (m_rowOf.contains(n)) next.insert(n);
+  setSelection(next);
 }
 
 QStringList FolderModel::selectedLocations() const {

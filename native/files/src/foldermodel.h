@@ -128,6 +128,15 @@ public:
   Q_INVOKABLE void selectAll();
   Q_INVOKABLE void clearSelection();
   Q_INVOKABLE void selectNames(const QStringList &names);
+  // A selection box being drawn: what it does to the selection there was as
+  // it began, then each time it changes the files it covers (rows and columns
+  // of the view; a list has one column), and Escape, which puts that
+  // selection back.
+  enum BandMode { BandReplace, BandAdd, BandToggle };
+  Q_ENUM(BandMode)
+  Q_INVOKABLE void bandBegin(int mode);
+  Q_INVOKABLE void bandSelect(int firstRow, int lastRow, int firstColumn, int lastColumn, int columns);
+  Q_INVOKABLE void bandCancel();
   // Each selected file's location: its local path where it has one, else
   // its URI. In the order the view shows them.
   Q_INVOKABLE QStringList selectedLocations() const;
@@ -157,6 +166,7 @@ private:
   void setStatus(Status s, const QString &error = {});
   void watch();
   void emitRow(int row, const QVector<int> &roles);
+  void setSelection(const QSet<QString> &next);
   QString typeName(const QString &mime) const;
 
   QString m_location;
@@ -179,6 +189,8 @@ private:
   QVector<Entry> m_rows;
   QHash<QString, int> m_rowOf;
   QSet<QString> m_selected;
+  int m_bandMode = BandReplace;
+  QSet<QString> m_bandBefore;
   mutable QHash<QString, QString> m_typeNames;
 
   quint64 m_generation = 0;

@@ -6,8 +6,8 @@ import Karchy.Files
 // back after a merged copy, copies into themselves, a move that skipped
 // everything, where a kept-both copy landed, a folder that can't be
 // written and a copy into it, counting a folder that can't be opened,
-// same-named files in the Trash, Empty Trash, and a search while the list
-// is sorted. Prints a PASS or FAIL line for each check, and ALL PASS at the
+// same-named files in the Trash, Empty Trash, a search while the list is
+// sorted, and the selection with what its rows paint. Prints a PASS or FAIL line for each check, and ALL PASS at the
 // end.
 Item {
   id: root
@@ -192,6 +192,7 @@ Item {
           next()
         }
       },
+      function() { picked.location = t + "/Select" },
       // 3. Two files of one name in the Trash.
       function() { job(FileOps.trash([t + "/X/notes.txt", t + "/Y/notes.txt"]), function() { trash.location = "trash:///" }) },
     ]
@@ -233,6 +234,47 @@ Item {
         root.next()
       }
     }
+  }
+
+  // A list's rows as they are painted: each keeps the state it was last told.
+  FolderModel {
+    id: picked
+    onLoaded: root.checkSelection()
+  }
+  Instantiator {
+    id: painted
+    model: picked
+    delegate: QtObject {
+      required property int index
+      required property bool selected
+    }
+  }
+  function shown(want, what) {
+    const rows = []
+    for (let i = 0; i < painted.count; i++) if (painted.objectAt(i).selected) rows.push(i)
+    const named = []
+    for (let k = 0; k < picked.count; k++) if (picked.isSelected(k)) named.push(k)
+    check(what, rows.join() === want && named.join() === want)
+  }
+  function checkSelection() {
+    picked.selectAll(); shown("0,1,2,3,4,5,6,7,8", "every row is painted selected")
+    picked.selectRange(4, 8, false); shown("4,5,6,7,8", "rows a smaller range leaves out are painted unselected")
+    picked.selectOnly(2); shown("2", "as are the rows one click leaves")
+    picked.bandBegin(FolderModel.BandReplace); shown("", "a selection box starts with nothing selected")
+    picked.bandSelect(0, 5, 0, 0, 1); shown("0,1,2,3,4,5", "it selects what it covers")
+    picked.bandSelect(3, 5, 0, 0, 1); shown("3,4,5", "and lets go of what it leaves")
+    picked.bandSelect(20, 30, 0, 0, 1); shown("", "past the last file it covers nothing")
+    picked.bandCancel(); shown("2", "Escape puts back what was selected before it")
+    picked.bandBegin(FolderModel.BandAdd)
+    picked.bandSelect(4, 5, 0, 0, 1); shown("2,4,5", "with Shift it adds")
+    picked.bandSelect(5, 5, 0, 0, 1); shown("2,5", "to what there was, not to what it covered on the way")
+    picked.bandCancel()
+    picked.bandBegin(FolderModel.BandToggle)
+    picked.bandSelect(1, 3, 0, 0, 1); shown("1,3", "with Ctrl it turns each one over")
+    picked.bandBegin(FolderModel.BandReplace)
+    picked.bandSelect(0, 1, 1, 2, 4); shown("1,2,5,6", "in a grid it covers columns too")
+    picked.bandSelect(1, 2, 0, 3, 4); shown("4,5,6,7,8", "and a last row that isn't full")
+    root.next()
   }
 
   FolderModel {

@@ -203,6 +203,37 @@ function fileFacts(info, shortDate, nowMs, other) {
 var controlModifier = 0x04000000
 var shiftModifier = 0x02000000
 
+// Of dragged files, those a folder can take: none into itself or a folder
+// inside it, nor where it already is. `parentOf` is FileOps'.
+function droppable(locations, target, parentOf) {
+  if (!target || target === drives) return []
+  return locations.filter(function(l) {
+    var inside = l.charAt(l.length - 1) === "/" ? l : l + "/"
+    return l !== target && target.indexOf(inside) !== 0 && parentOf(l) !== target
+  })
+}
+
+// How fast a view scrolls under a drag held at its edge, in pixels a second:
+// nothing until the pointer is within `zone` of the top or bottom, then
+// faster the further it goes, past the edge too. Negative is up.
+function edgeSpeed(y, height, zone) {
+  if (height <= zone * 2) return 0
+  var past = y < zone ? y - zone : y > height - zone ? y - (height - zone) : 0
+  return Math.max(-3, Math.min(3, past / zone)) * 500
+}
+
+// The files a selection box covers, as the view's rows and columns: the box's
+// corners in the content's coordinates, and `inset`, the room around a file
+// in its cell that covering doesn't count. null for none.
+function bandCells(a, b, cellWidth, cellHeight, inset) {
+  var left = Math.min(a.x, b.x), right = Math.max(a.x, b.x), top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y)
+  var cells = {
+    firstRow: Math.floor((top + inset) / cellHeight), lastRow: Math.floor((bottom - inset) / cellHeight),
+    firstColumn: Math.floor((left + inset) / cellWidth), lastColumn: Math.floor((right - inset) / cellWidth)
+  }
+  return cells.lastRow < cells.firstRow || cells.lastColumn < cells.firstColumn || cells.lastRow < 0 || cells.lastColumn < 0 ? null : cells
+}
+
 function dropAction(sameDevice, modifiers) {
   if (modifiers & controlModifier) return "copy"
   if (modifiers & shiftModifier) return "move"
@@ -504,7 +535,7 @@ if (typeof module !== "undefined") {
     selectionText: selectionText, sizeText: sizeText, dateText: dateText, isRemote: isRemote, serverOf: serverOf,
     crumbs: crumbs, pathText: pathText, placeName: placeName, parseBookmarks: parseBookmarks,
     bookmarksText: bookmarksText, uriFor: uriFor, pinIndex: pinIndex, jobDetail: jobDetail, fileFacts: fileFacts,
-    dropAction: dropAction, emptyState: emptyState, searchText: searchText, windowTitle: windowTitle, resultFolder: resultFolder,
+    dropAction: dropAction, droppable: droppable, edgeSpeed: edgeSpeed, bandCells: bandCells, emptyState: emptyState, searchText: searchText, windowTitle: windowTitle, resultFolder: resultFolder,
     driveOf: driveOf, driveGone: driveGone,
     pickerWords: pickerWords, defaultSort: defaultSort, pickerStart: pickerStart, pickerNameText: pickerNameText, pickerNames: pickerNames,
     pickerTarget: pickerTarget, pickerFilterOptions: pickerFilterOptions,
