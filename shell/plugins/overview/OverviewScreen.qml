@@ -291,8 +291,11 @@ OverlayWindow {
         y: searchBox.y + searchBox.height + panel.gap
         width: parent.width - 2 * panel.margin
         height: strip.y - panel.gap - y
-        readonly property var layout: Model.layout(panel.shownWindows.map(Model.aspectOf), width, height, panel.gap,
-          panel.headerHeight, Math.round(height * 0.7))
+        // A workspace's windows where they are on screen; a search's in the
+        // order it found them.
+        readonly property var layout: panel.query !== ""
+          ? Model.layout(panel.shownWindows.map(Model.aspectOf), width, height, panel.gap, panel.headerHeight, Math.round(height * 0.7))
+          : Model.spread(panel.shownWindows, width, height, panel.gap, panel.headerHeight, Math.round(height * 0.7))
 
         Text {
           anchors.centerIn: parent

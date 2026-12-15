@@ -10,7 +10,7 @@ const src = fs.readFileSync(root + "/shell/plugins/overview/OverviewModel.js", "
 // The app search it matches with, as QML's `.import` hands it over.
 const AppSearch = require(require("path").resolve(root, "shell/services/AppSearch.js"))
 const names = ["SLOTS", "blockOf", "slotOf", "minimizedFrom", "isShown", "workspaceWindows", "stripIds", "matches", "search",
-  "aspectOf", "layout", "splitRows", "step", "keyAction", "dropAction", "goAction", "miniRect", "stackOrder", "isWindowSwitch",
+  "aspectOf", "layout", "spread", "splitRows", "step", "keyAction", "dropAction", "goAction", "miniRect", "stackOrder", "isWindowSwitch",
   "browse", "slotOfKeycode"]
 const M = new Function("AppSearch", src + "\nreturn {" + names.map(n => n + ":" + n).join(",") + "}")(AppSearch)
 const eq = (got, want, what) => assert.deepStrictEqual(got, want, what)
@@ -106,6 +106,63 @@ eq(M.aspectOf({ size: [5000, 100] }), 3, "a very wide window counts as 3:1")
 eq(M.aspectOf({}), 16 / 9)
 eq(M.splitRows([1, 1, 1, 1], 2), [[0, 1], [2, 3]])
 eq(M.splitRows([1, 1, 1], 3), [[0], [1], [2]])
+
+// A workspace's windows go where they are on screen, whichever was used last:
+// tiles as they are tiled. The list is in Alt+Tab's order, the choice's.
+const placed = (address, focus, x, y, w, h) => win(address, 1, focus, { at: [x, y], size: [w, h] })
+const spread = list => M.spread(list, 1150, 430, 16, 28, 300)
+const overlaps = (a, b) => Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) && Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y - 28, b.y - 28)
+function checkSpread(list, what) {
+  const out = spread(list)
+  eq(out.rows.flat().sort((a, b) => a - b), list.map((_, i) => i), what + ": every window once")
+  out.rects.forEach((r, i) => {
+    assert.ok(r.x >= 0 && r.x + r.w <= 1150 && r.y - 28 >= 0 && r.y + r.h <= 430, what + ": inside the area: " + JSON.stringify(r))
+    for (let j = 0; j < i; j++) assert.ok(!overlaps(r, out.rects[j]), what + ": no picture over another, or over its title")
+  })
+  return out
+}
+const right = placed("right", 0, 647, 43, 621, 745), left = placed("left", 1, 12, 43, 621, 745)
+let two = checkSpread([right, left], "two side by side")
+assert.ok(two.rects[1].x + two.rects[1].w < two.rects[0].x, "the window on the left is on the left, though the one on the right was used last")
+eq(two.rows, [[1, 0]])
+// One on the left, two stacked on the right, in every order of use.
+const tall = placed("tall", 2, 12, 43, 621, 745), upper = placed("upper", 0, 647, 43, 621, 366), lower = placed("lower", 1, 647, 423, 621, 365)
+for (const list of [[tall, upper, lower], [upper, lower, tall], [lower, tall, upper]]) {
+  const out = checkSpread(list, "one beside two")
+  const r = name => out.rects[list.findIndex(w => w.address === name)]
+  assert.ok(r("tall").x + r("tall").w < r("upper").x && r("tall").x + r("tall").w < r("lower").x, "the tall one left of both")
+  assert.ok(r("upper").y + r("upper").h < r("lower").y, "the upper above the lower")
+  assert.ok(r("tall").h > 2 * r("upper").h, "each at its share of the screen")
+  // The arrows go where they point.
+  const i = name => list.findIndex(w => w.address === name)
+  const go = (from, key) => M.step({ zone: "windows", index: i(from) }, key, out.rows, out.rects, 10, 2)
+  eq(go("upper", "left"), { zone: "windows", index: i("tall") })
+  eq(go("lower", "left"), { zone: "windows", index: i("tall") })
+  eq(go("upper", "down"), { zone: "windows", index: i("lower") })
+  eq(go("lower", "up"), { zone: "windows", index: i("upper") })
+  eq(go("tall", "down"), { zone: "strip", index: 2 }, "nothing below it: the strip")
+  assert.notStrictEqual(go("tall", "right").index, i("tall"))
+  eq(M.step({ zone: "strip", index: 9 }, "tab", out.rows, out.rects, 10, 2), { zone: "windows", index: i("tall") }, "Tab starts at the top left")
+}
+// Minimized ones have no place: a row of their own under the tiles.
+const withMinimized = [right, left, minimized("m", 1, 3)]
+const under = checkSpread(withMinimized, "tiles and a minimized window")
+assert.ok(under.rects[1].x < under.rects[0].x && under.rects[2].y - 28 >= under.rects[0].y + under.rects[0].h, "minimized under the tiles")
+// Floating windows over each other: rows, still by place.
+const overlapping = [placed("c", 0, 700, 100, 500, 400), placed("a", 1, 40, 120, 500, 400), placed("b", 2, 400, 90, 500, 400)]
+const rowsOf = checkSpread(overlapping, "floating")
+eq(rowsOf.rows.map(row => row.map(i => overlapping[i].address)), [["a", "b", "c"]], "left to right")
+const corners = [placed("br", 0, 700, 420, 560, 360), placed("tl", 1, 12, 43, 600, 380), placed("bl", 2, 12, 400, 600, 380), placed("tr", 3, 600, 43, 660, 420)]
+eq(checkSpread(corners, "four floating").rows.map(row => row.map(i => corners[i].address)), [["tl", "tr"], ["bl", "br"]])
+// Windows in one place (maximized, one over the other): the one used last first.
+eq(checkSpread([placed("x", 0, 0, 0, 1280, 800), placed("y", 1, 0, 0, 1280, 800)], "stacked").rows, [[0, 1]])
+// A long scrolling workspace would be a thin line: rows, left to right.
+const columns = Array.from({ length: 14 }, (_, i) => placed("s" + i, (i * 5) % 14, i * 640, 43, 630, 745)).sort((a, b) => a.focus - b.focus)
+const scrolled = checkSpread(columns, "fourteen columns")
+assert.ok(scrolled.rows.length > 1)
+eq(scrolled.rows.flat().map(i => columns[i].address), Array.from({ length: 14 }, (_, i) => "s" + i), "in the columns' order")
+for (const row of scrolled.rows) assert.ok(row.every((i, n) => n === 0 || columns[i].at[0] > columns[row[n - 1]].at[0]), "each row left to right")
+eq(M.spread([], 100, 100, 4, 10, 0), { rows: [], rects: [] })
 
 // Keys: arrows choose, Enter goes, Delete closes, digits go to a workspace
 // until a search is typed, Escape clears the search, then closes.

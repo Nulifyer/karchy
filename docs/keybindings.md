@@ -39,7 +39,8 @@ In the overview the keys are its own, not Hyprland bindings, and the mouse works
 
 | Key in the overview | Action |
 |---|---|
-| Arrows, Tab / Shift+Tab | Choose a window, or a workspace in the strip below them |
+| Arrows | Choose the window that way, or a workspace in the strip below them |
+| Tab / Shift+Tab | Choose the next / previous window, left to right and top to bottom |
 | Enter | Go to the chosen window or workspace (a minimized window comes back; a shown workspace with no windows: go there) |
 | Delete | Close the chosen window |
 | 1..0 | Go to workspace N (the number row, as Super+1..0) |
