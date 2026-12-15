@@ -1,6 +1,6 @@
 ---
 name: karchy-troubleshoot
-description: Use on a karchy system when something is broken: a crash, hang, failed update, boot failure, lost network or hardware fault, or when reporting a karchy bug. Use karchy to change a working system.
+description: Use on a karchy system when something is broken, such as a crash, hang, failed update, boot failure, lost network or hardware fault, or when reporting a karchy bug. Use karchy to change a working system.
 ---
 
 # karchy-troubleshoot

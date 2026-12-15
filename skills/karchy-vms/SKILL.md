@@ -1,9 +1,11 @@
 ---
 name: karchy-vms
-description: Use on a karchy system for virtual machines run by `karchy vm`: creating, running, changing, snapshotting or debugging them, or anything under ~/VMs. Not for libvirt, virsh or virt-manager.
+description: Use on a karchy system for virtual machines run by `karchy vm`, to create, run, change, snapshot or debug them, and for anything under ~/VMs. Not for libvirt, virsh or virt-manager. Use karchy-where-to-run to decide whether a VM is the right place to test something.
 ---
 
 # karchy virtual machines
+
+To test or isolate something, check first that a VM is the right place: the `karchy-where-to-run` skill decides.
 
 karchy runs QEMU/KVM directly, as the user, with no libvirt. Do not reach for `virsh`, `virt-install` or libvirt XML. Every operation goes through `karchy vm` (the same program as `karchy-vm`). The VMs panel and window call the same command, so a change made here shows there.
 
@@ -11,7 +13,7 @@ Run `karchy vm` with a wrong argument to print the full usage. The header of `/u
 
 ## Change rules
 
-Follow the change rules in the `karchy` skill. Creating, starting, stopping and `set` on a VM are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first:
+Follow the change rules in the `karchy` skill. Creating, starting, stopping and `set` on a VM the user asked for are small changes: do them, then say what changed. Ask before you create or clone one for a test of your own: it takes disk space and time. These count as large, so describe them and get the user's agreement first:
 
 - `karchy vm delete` and `karchy vm snapshot restore|delete`. Delete removes the folder and the disk and cannot be undone.
 - `karchy vm kill`, which forces the VM off.

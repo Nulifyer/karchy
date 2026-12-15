@@ -77,7 +77,7 @@ package() {
   # Agent skills for AI coding agents, linked for each user by
   # karchy-agent-skills. Feature packages add theirs to the same folder.
   install -d "$share/agents/skills"
-  cp -a skills/karchy skills/karchy-troubleshoot skills/karchy-vms "$share/agents/skills/"
+  cp -a skills/karchy skills/karchy-troubleshoot skills/karchy-vms skills/karchy-where-to-run "$share/agents/skills/"
   # The recovery guide those skills send an agent to, readable on the machine
   # without the repository.
   install -Dm644 docs/recovery.md "$pkgdir/usr/share/doc/karchy/recovery.md"

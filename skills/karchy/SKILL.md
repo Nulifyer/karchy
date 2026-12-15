@@ -1,11 +1,13 @@
 ---
 name: karchy
-description: Use on a karchy system (Arch Linux with Hyprland and a Quickshell shell) before changing its settings, desktop, keybindings, themes, packages, updates, network, storage, power or snapshots, or any file under ~/.config/karchy, ~/.config/hypr or /usr/share/karchy, and to see or work its screens: list workspaces and windows, open an app, take a screenshot. Use karchy-troubleshoot when something is broken.
+description: Use on a karchy system (Arch Linux with Hyprland and a Quickshell shell) before changing its settings, desktop, keybindings, themes, packages, updates, network, storage, power or snapshots, or any file under ~/.config/karchy, ~/.config/hypr or /usr/share/karchy, and to look at or arrange the user's desktop (workspaces, windows, apps, screenshots). Use karchy-where-to-run to choose where to run or test software, and karchy-troubleshoot when something is broken.
 ---
 
 # karchy
 
 karchy is an Arch-based desktop: Hyprland, a Quickshell shell, and a few hundred `karchy-*` commands. It ships as pacman packages. Everything karchy owns is in `/usr/share/karchy` (`$KARCHY_PATH`). Everything the user owns is in the home folder.
+
+To run or test software without changing the computer, read the `karchy-where-to-run` skill first. It decides between this computer, a container and a VM.
 
 ## Find the owning command first
 

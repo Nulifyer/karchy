@@ -70,7 +70,9 @@ The person is often using the computer while you work. Act so they hardly notice
 - Never type or click into the person's windows (`wtype`, `ydotool` or a dispatcher that sends keys). These commands see and arrange windows. They don't operate the apps inside them.
 - A screenshot can hold private things: messages, passwords, documents. Take one only for the task, keep it in your temporary folder, tell the user you took it, and send it off the computer only with their OK. Delete it when the task no longer needs it.
 
-## Test a GUI app you are building
+## Look at a GUI app you are building
+
+The `karchy-where-to-run` skill says when the user's desktop is the place for this. These commands open the window and take its picture; they don't operate it.
 
 ```bash
 id=$(karchy app open <app> --workspace 9 --wait)      # an installed app or desktop entry

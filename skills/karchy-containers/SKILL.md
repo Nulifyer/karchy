@@ -12,7 +12,7 @@ Containers is karchy's window for containers, images and Compose projects, with 
 Follow the change rules in the `karchy` skill. Starting, stopping, restarting and resuming a container and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first:
 
 - Pruning: `karchy containers prune` runs `system prune --force` with no question. It removes every stopped container, untagged images no container uses, and unused networks; the window's Clean up… on the Images page asks first.
-- Removing containers, images or volumes the user did not ask about. A removed volume's data is gone.
+- Removing containers, images or volumes the user did not ask about, except those you created for a test in this chat (the `karchy-where-to-run` skill). A removed volume's data is gone.
 - Installing or removing an engine, or the app. Which engine to use is the user's choice.
 
 ## Find the engine first

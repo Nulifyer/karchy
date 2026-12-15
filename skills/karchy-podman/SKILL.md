@@ -1,9 +1,11 @@
 ---
 name: karchy-podman
-description: Use on a karchy system with karchy's Podman setup when running, building or debugging containers with podman, docker or compose, or adding or removing that setup. Use karchy-containers for the Containers window.
+description: Use on a karchy system with karchy's Podman setup when running, building or debugging containers with podman, docker or compose, or adding or removing that setup. Use karchy-containers for the Containers window, and karchy-where-to-run to decide whether a container is the right place to test something.
 ---
 
 # karchy's Podman setup
+
+To test or isolate something, check first that a container is the right place: the `karchy-where-to-run` skill decides.
 
 karchy's Podman setup is rootless Podman. The `docker` command is Podman (`podman-docker`), and Compose is `docker-compose` talking to the user's Podman socket. There is no Docker daemon, no `docker` group and no `sudo` in everyday use. Write commands as the user would for Docker, and expect Podman's behavior where the two differ.
 
@@ -11,7 +13,7 @@ This skill is installed with the setup (package `karchy-podman`). The Containers
 
 ## Change rules
 
-Follow the change rules in the `karchy` skill. Running, starting, stopping and restarting a container, pulling an image and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first:
+Follow the change rules in the `karchy` skill. Running, starting, stopping and restarting a container, pulling an image and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first. What you created for a test in this chat is the exception; `karchy-where-to-run` says when you may remove it without asking.
 
 - Removing volumes, for example `podman volume rm`, `compose down -v` or `podman system reset`.
 - Pruning, for example `podman system prune`.

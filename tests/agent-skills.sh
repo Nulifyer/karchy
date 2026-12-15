@@ -554,5 +554,65 @@ for dir in "$root"/skills/*/; do
     "$(grep -lE "skills/$name( |\"|$)" "$root"/packaging/pkgbuilds/*/PKGBUILD 2>/dev/null | wc -l)" "1"
 done
 
+# ---- what the skills say: the front matter parses as YAML everywhere, and
+# every file, skill and karchy command a skill names is there
+check "skills: what they name exists" "$(python3 - "$root" <<'PY'
+import os, re, sys
+
+root = sys.argv[1]
+skills_dir = os.path.join(root, "skills")
+skills = {d for d in os.listdir(skills_dir) if os.path.isdir(os.path.join(skills_dir, d))}
+commands = set(os.listdir(os.path.join(root, "bin")))
+ROUTER = {"commands"}  # bin/karchy answers these itself
+
+
+def command_exists(words):
+    """karchy a b c runs bin/karchy-a-b-c or a shorter name with arguments; a
+    group (karchy theme, karchy font app) lists its commands."""
+    if words[0] in ROUTER or any("karchy-" + "-".join(words[:n]) in commands for n in range(1, len(words) + 1)):
+        return True
+    return any(c.startswith("karchy-" + "-".join(words) + "-") for c in commands)
+
+
+for skill in sorted(skills):
+    folder = os.path.join(skills_dir, skill)
+    main = open(os.path.join(folder, "SKILL.md")).read()
+    front = main.split("---\n")[1].splitlines()
+    if [line.split(":")[0] for line in front] != ["name", "description"]:
+        print(f"{skill}: the front matter is not one name line and one description line")
+    description = front[-1].split(": ", 1)[1]
+    if ": " in description or " #" in description or description[0] in "\"'[{&*!|>%@`":
+        print(f"{skill}: the description needs quoting in YAML; word it without ': ' and ' #'")
+    if len(description) > 1024:
+        print(f"{skill}: the description is {len(description)} characters, over the format's 1024")
+
+    refs = os.path.join(folder, "references")
+    here = set(os.listdir(refs)) if os.path.isdir(refs) else set()
+    linked = set(re.findall(r"\]\(references/([\w.-]+)\)", main))
+    for name in sorted(linked - here):
+        print(f"{skill}: links references/{name}, which is not there")
+    for name in sorted(here - linked):
+        print(f"{skill}: references/{name} is not linked from SKILL.md")
+
+    for name in ["SKILL.md", *(f"references/{r}" for r in sorted(here))]:
+        text = open(os.path.join(folder, name)).read()
+        for other in re.findall(r"`(karchy[\w-]*)` skill|[Uu]se (karchy-[a-z-]+[a-z]) ", text):
+            other = other[0] or other[1]
+            if other not in skills and other not in commands:
+                print(f"{skill}/{name}: names the skill {other}, which is not there")
+        code = re.findall(r"`([^`\n]+)`", text)
+        code += [line for block in re.findall(r"```bash\n(.*?)```", text, re.S) for line in block.splitlines()]
+        for piece in code:
+            for match in re.finditer(r"(?:^|[|;(]\s*|&& |sudo )karchy((?: [a-z][a-z-]*(?![\w./=*<…]))+)", piece):
+                if not command_exists(match[1].split()):
+                    print(f"{skill}/{name}: no command for: karchy{match[1]}")
+            # With an argument it is a command; alone it may be a package, a
+            # unit, a class or a module.
+            for word in re.findall(r"(?:^|[|;(]\s*|&& |sudo )(karchy-[a-z0-9-]*[a-z0-9]) ", piece):
+                if word not in commands:
+                    print(f"{skill}/{name}: no command {word}")
+PY
+)" ""
+
 echo "agent-skills: $pass passed, $failures failed"
 ((failures == 0))

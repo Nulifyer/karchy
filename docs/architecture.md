@@ -344,6 +344,7 @@ karchy ships [Agent Skills](https://agentskills.io) so an AI coding agent on the
 | --- | --- | --- |
 | `karchy` | `karchy` | Customizing and running the system; holds the change rules the other skills refer to |
 | `karchy-troubleshoot` | `karchy` | Logs, core dumps, boot problems and rollback, hardware and network checks, bug reports |
+| `karchy-where-to-run` | `karchy` | Where an agent runs or tests something (this computer, a container, a VM) and how it looks at it, and the rules for what it starts: names, ports, cleanup. The other skills point to it and repeat none of it |
 | `karchy-vms` | `karchy`, linked only while QEMU is installed | `karchy vm` and `~/VMs` |
 | `karchy-containers` | `karchy-containers-app` | The Containers window, the bar panel, `karchy containers`, and which engine is in use |
 | `karchy-podman` | `karchy-podman` | Rootless Podman, the `docker` command, Compose, `DOCKER_HOST`, subordinate IDs, GPU containers |
