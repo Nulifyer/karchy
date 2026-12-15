@@ -413,3 +413,5 @@ jobs:
           ls -lL /usr/share/edk2/x64
       - name: A VM's shared folder mounts only where a guest's files go (D-335)
         run: tests/karchy-vm.sh
+      - name: karchy vm types, clicks and runs commands in a guest, and refuses what it can't (D-365)
+        run: tests/vm-drive.py

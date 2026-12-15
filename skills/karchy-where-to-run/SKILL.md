@@ -46,7 +46,7 @@ Use a heavier place only for something the lighter one lacks, and be able to nam
 | This computer | Anything: the program has the user's files, keys and network | Use root unless the user types a password |
 | Its own profile or `HOME` | Programs that ignore `HOME` (Java reads the home folder from the account), dconf settings, the keyring, user services | |
 | A container | Folders you mount into it, the internet and the local network, and servers on this computer that listen on every address. One that listens only on `127.0.0.1` is out of its reach unless you use the host's network | Load kernel modules, boot, or publish a port below 1024 |
-| A VM | Folders you share into it. With `net=user` it reaches the network, so turn that off for code you do not trust: `karchy vm set <name> net none` | Use real hardware or the real GPU, be reached from this computer or from another VM. You can see its screen with `karchy vm screenshot` |
+| A VM | Folders you share into it. With `net=user` it reaches the network, so turn that off for code you do not trust: `karchy vm set <name> net none` | Use real hardware or the real GPU, be reached from this computer or from another VM. You can see its screen, click, type and run commands in it (`karchy-vms`), only in a VM you created or cloned or one the user named |
 
 ## When the place is missing
 

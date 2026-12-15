@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+# karchy:summary=Keys, pointer and commands for a running VM (run by karchy vm)
+# karchy:hidden=true
+"""What `karchy vm type|key|click|drag|scroll|exec` do, through the sockets
+karchy vm gives each running VM: keys and pointer through QEMU's monitor
+(QMP), commands through the QEMU guest agent.
+
+  type <vm> [--enter] [--] <text>
+  key <vm> <combo>...
+  click <vm> <x> <y> [--right|--middle] [--double] [--times N] [--screen 1|2]
+  drag <vm> <x1> <y1> <x2> <y2> [--screen 1|2]
+  scroll <vm> <x> <y> up|down [steps] [--screen 1|2]
+  exec <vm> [--user] [--timeout SEC] [--] <command>
+
+type writes as a US keyboard does, so the guest needs the US layout; a line
+end is Enter. A combo is key names joined by + (ctrl+shift+t, alt+f4, super,
+enter), or QEMU's own names joined by - (meta_l-ret). A pointer position is a
+pixel of `karchy vm screenshot`'s picture. exec runs a shell command in a
+Linux guest as root; --user runs it as who is signed in to a karchy guest's
+desktop, in their session. A command of `-` is read from standard input.
+
+Exits 0 when done, 1 on an error, 2 on a wrong argument. exec exits with the
+command's own status, 124 when --timeout stopped it, and 125 when the command
+could not be run.
+
+`karchy-vm-drive --print <width>x<height> type|key|click|drag|scroll ...`,
+without the <vm>, prints the QMP commands instead, one JSON object on a line,
+{"pause": seconds} between them: tools/vm sends them to a Proxmox host's VM.
+"""
+
+import base64
+import json
+import os
+import random
+import re
+import shlex
+import socket
+import struct
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+BIN = Path(__file__).resolve().parent
+KEY_NAMES = {"enter": "ret", "return": "ret", "escape": "esc", "space": "spc", "del": "delete", "ins": "insert",
+             "super": "meta_l", "win": "meta_l", "meta": "meta_l", "control": "ctrl", "pageup": "pgup",
+             "page_up": "pgup", "pagedown": "pgdn", "page_down": "pgdn", "printscreen": "print"}
+PLAIN = {" ": "spc", "\n": "ret", "\t": "tab", "-": "minus", "=": "equal", "/": "slash", ".": "dot", ",": "comma",
+         ";": "semicolon", "'": "apostrophe", "\\": "backslash", "[": "bracket_left", "]": "bracket_right",
+         "`": "grave_accent"}
+SHIFTED = {"_": "-", "+": "=", "?": "/", ">": ".", "<": ",", ":": ";", '"': "'", "|": "\\", "{": "[", "}": "]",
+           "~": "`", "!": "1", "@": "2", "#": "3", "$": "4", "%": "5", "^": "6", "&": "7", "*": "8", "(": "9", ")": "0"}
+TABLET = 32767  # the USB tablet's range on each axis
+MAX_CLICKS = 1000
+# The environment of the desktop's shell (Hyprland started it), so a program
+# sees what it would when opened from the desktop.
+AS_USER = """pid=$(pgrep -o -x quickshell || pgrep -o -x Hyprland) || { echo %s >&2; exit 125; }
+mapfile -d '' vars < /proc/$pid/environ
+exec runuser -u "$(ps -o user= -p "$pid")" -- env -i "${vars[@]}" bash -c %s"""
+
+
+def t(key, *args):
+    """The words people read, from en/cli.json through karchy-i18n."""
+    try:
+        return subprocess.run([str(BIN / "karchy-i18n"), key, *map(str, args)],
+                              capture_output=True, text=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        return key
+
+
+class Failure(Exception):
+    def __init__(self, message, status=1):
+        super().__init__(message)
+        self.status = status
+
+
+def usage():
+    lines = __doc__.split("\n\n")[1].split("\n")
+    return Failure("Usage:\n" + "\n".join("  karchy vm " + line.strip() for line in lines), 2)
+
+
+# ---- The VM
+
+class Vm:
+    def __init__(self, name):
+        self.name = name
+        shown = self.karchy_vm("status", name, "--json")
+        self.info = json.loads(shown.stdout)
+        if self.info["state"] != "running":
+            raise Failure(t("vms.notRunningKarchyVm", name, name))
+        self.run = Path(self.info["run"])
+
+    def karchy_vm(self, *args):
+        done = subprocess.run([str(BIN / "karchy-vm"), *args], capture_output=True, text=True)
+        if done.returncode:
+            raise Failure(done.stderr.strip().removeprefix("karchy-vm: "))
+        return done
+
+    def area(self, screen):
+        """(width and height of one screen, screens turned on)."""
+        with tempfile.NamedTemporaryFile(suffix=".png") as picture:
+            self.karchy_vm("screenshot", self.name, picture.name)
+            size = struct.unpack(">II", Path(picture.name).read_bytes()[16:24])
+        on = 1
+        # The tablet spans every screen that is on, the second to the right
+        # of the first; only the guest knows whether it is.
+        if self.info.get("screens") == 2:
+            try:
+                status, out, _ = agent_exec(self.run, "cat /sys/class/drm/card*-Virtual-2/status", 3)
+                on = 2 if status == 0 and out.strip() == b"connected" else 1
+            except Failure:
+                pass
+        if screen > on:
+            raise Failure(t("vms.screenOff", self.name))
+        return size, on
+
+    def send(self, commands):
+        try:
+            sock = socket.socket(socket.AF_UNIX)
+            sock.connect(str(self.run / "qmp.sock"))
+        except OSError:
+            raise Failure(t("vms.noQmpSocket", self.name))
+        with sock, sock.makefile("rw") as stream:
+            def ask(command):
+                stream.write(json.dumps(command) + "\n")
+                stream.flush()
+                for line in stream:
+                    reply = json.loads(line)
+                    if "error" in reply:
+                        said = reply["error"]["desc"]
+                        bad = re.search(r"'data' does not accept value '(.*)'", said)
+                        raise Failure(t("vms.notAKey", bad[1])) if bad else Failure("QEMU: " + said)
+                    if "return" in reply:
+                        return
+                raise Failure(t("vms.qemuDidNotAnswer"))
+            stream.readline()  # the greeting; QEMU serves one client at a time
+            ask({"execute": "qmp_capabilities"})
+            for command in commands:
+                if "pause" in command:
+                    time.sleep(command["pause"])
+                else:
+                    ask(command)
+
+
+class Printer:
+    """Stands in for a VM: prints its commands."""
+
+    def __init__(self, size):
+        try:
+            self.size = tuple(int(n) for n in size.split("x"))
+        except ValueError:
+            raise usage()
+
+    def area(self, screen):
+        if screen > 1:
+            raise Failure(t("vms.screen"))
+        return self.size, 1
+
+    def send(self, commands):
+        for command in commands:
+            print(json.dumps(command))
+
+
+# ---- Keys
+
+def press(keys, hold, pause):
+    return [{"execute": "send-key", "arguments": {"keys": [{"type": "qcode", "data": k} for k in keys], "hold-time": hold}},
+            {"pause": pause}]
+
+
+def keys_of(char):
+    if char in SHIFTED:
+        return ["shift", *keys_of(SHIFTED[char])]
+    if char in PLAIN:
+        return [PLAIN[char]]
+    if char.isascii() and char.isalnum():
+        return ["shift", char.lower()] if char.isupper() else [char]
+    raise Failure(t("vms.cantType", char))
+
+
+def keys_of_combo(combo):
+    if len(combo) == 1:
+        parts = [combo]
+    elif combo.endswith("++"):
+        parts = [*combo[:-2].split("+"), "+"]
+    else:
+        parts = combo.split("+" if "+" in combo else "-")
+    keys = []
+    for part in parts:
+        part = part.lower()
+        if not part:
+            raise Failure(t("vms.notAKey", combo), 2)
+        for key in keys_of(part) if len(part) == 1 else [KEY_NAMES.get(part, part)]:
+            if not key.replace("_", "").isalnum() or not key.isascii():
+                raise Failure(t("vms.notAKey", combo), 2)
+            if key not in keys:
+                keys.append(key)
+    return keys
+
+
+def do_type(vm, args):
+    enter = False
+    while args and args[0].startswith("--"):
+        option = args.pop(0)
+        if option == "--":
+            break
+        if option != "--enter":
+            raise Failure(t("vms.unknownOption", option), 2)
+        enter = True
+    if not args and not enter:
+        raise usage()
+    text = " ".join(args) + ("\n" if enter else "")
+    # A character at a time: the emulated keyboard's buffer is small.
+    vm.send([command for keys in [keys_of(c) for c in text] for command in press(keys, 10, 0.04)])
+
+
+def do_key(vm, args):
+    if not args:
+        raise usage()
+    vm.send([command for keys in [keys_of_combo(c) for c in args] for command in press(keys, 100, 0.2)])
+
+
+# ---- Pointer
+
+def pointer_options(args, flags=(), values=()):
+    """Take the options out of args: ({option: value}, what is left)."""
+    found, rest = {"--screen": 1}, []
+    args = list(args)
+    while args:
+        arg = args.pop(0)
+        if arg in flags:
+            found[arg] = True
+        elif arg in ("--screen", *values):
+            if not args or not args[0].isdecimal() or not int(args[0]):
+                raise Failure(t("vms.takesNumber", arg), 2)
+            found[arg] = int(args.pop(0))
+        elif arg.startswith("--"):
+            raise Failure(t("vms.unknownOption", arg), 2)
+        else:
+            rest.append(arg)
+    if found["--screen"] > 2:
+        raise Failure(t("vms.screen"), 2)
+    return found, rest
+
+
+def numbers(words, count):
+    if len(words) != count or not all(w.isascii() and w.isdecimal() for w in words):
+        raise usage()
+    return [int(w) for w in words]
+
+
+class Pointer:
+    def __init__(self, vm, screen, *points):
+        (self.width, self.height), self.on = vm.area(screen)
+        for x, y in points:
+            if x >= self.width or y >= self.height:
+                raise Failure(t("vms.outsideScreen", x, y, self.width, self.height))
+        self.left = (screen - 1) * self.width
+
+    def move(self, x, y):
+        wide = self.width * self.on
+        x, y = max(x, 0) + self.left, max(y, 0)
+        return self.events(
+            {"type": "abs", "data": {"axis": "x", "value": (2 * x + 1) * TABLET // (2 * wide)}},
+            {"type": "abs", "data": {"axis": "y", "value": (2 * y + 1) * TABLET // (2 * self.height)}})
+
+    def arrive(self, x, y):
+        """A short move first, as a real pointer makes: karchy's shell ignores
+        clicks on items the pointer has not moved over."""
+        return [self.move(x - 6, y - 6), {"pause": 0.08}, self.move(x, y), {"pause": 0.08}]
+
+    @staticmethod
+    def events(*events):
+        return {"execute": "input-send-event", "arguments": {"events": list(events)}}
+
+    def button(self, name, down):
+        return self.events({"type": "btn", "data": {"down": down, "button": name}})
+
+    def press(self, name):
+        return [self.button(name, True), {"pause": 0.05}, self.button(name, False), {"pause": 0.05}]
+
+
+def do_click(vm, args):
+    options, rest = pointer_options(args, ("--right", "--middle", "--double"), ("--times",))
+    x, y = numbers(rest, 2)
+    times = options.get("--times", 1)
+    if times > MAX_CLICKS:
+        raise Failure(t("vms.timesUpTo", MAX_CLICKS), 2)
+    pointer = Pointer(vm, options["--screen"], (x, y))
+    name = "right" if "--right" in options else "middle" if "--middle" in options else "left"
+    commands = pointer.arrive(x, y)
+    for _ in range(times):
+        commands += pointer.press(name) * (2 if "--double" in options else 1)
+    vm.send(commands)
+
+
+def do_drag(vm, args):
+    options, rest = pointer_options(args)
+    x1, y1, x2, y2 = numbers(rest, 4)
+    pointer = Pointer(vm, options["--screen"], (x1, y1), (x2, y2))
+    commands = [*pointer.arrive(x1, y1), pointer.button("left", True)]
+    for i in range(1, 11):
+        commands += [pointer.move(x1 + (x2 - x1) * i // 10, y1 + (y2 - y1) * i // 10), {"pause": 0.04}]
+    vm.send([*commands, pointer.button("left", False)])
+
+
+def do_scroll(vm, args):
+    options, rest = pointer_options(args)
+    if len(rest) not in (3, 4) or rest[2] not in ("up", "down"):
+        raise usage()
+    x, y, steps = numbers([rest[0], rest[1], *(rest[3:] or ["3"])], 3)
+    pointer = Pointer(vm, options["--screen"], (x, y))
+    vm.send([*pointer.arrive(x, y), *pointer.press("wheel-" + rest[2]) * min(steps, 100)])
+
+
+# ---- Commands in the guest
+
+class Agent:
+    """One connection to the guest agent, which serves one at a time."""
+
+    def __init__(self, run, wait):
+        self.sock = socket.socket(socket.AF_UNIX)
+        self.sock.settimeout(wait)
+        self.buffer = b""
+        try:
+            self.sock.connect(str(run / "qga.sock"))
+            # A fresh number skips whatever an earlier client left unread.
+            token = random.randrange(1, 2 ** 31)
+            while self.call("guest-sync", {"id": token}) != token:
+                pass
+        except OSError:
+            self.sock.close()
+            raise
+
+    def line(self):
+        while b"\n" not in self.buffer:
+            chunk = self.sock.recv(65536)
+            if not chunk:
+                raise ConnectionError
+            self.buffer += chunk
+        first, self.buffer = self.buffer.split(b"\n", 1)
+        return first
+
+    def call(self, command, arguments):
+        self.sock.sendall(json.dumps({"execute": command, "arguments": arguments}).encode() + b"\n")
+        while True:
+            try:
+                reply = json.loads(self.line().strip(b"\xff \r\t"))
+            except ValueError:
+                continue
+            if "error" in reply:
+                raise Failure(t("vms.agentSaid", reply["error"].get("desc", reply["error"])), 125)
+            # A late guest-sync answer (a number) answers nothing else.
+            if "return" in reply and (command == "guest-sync" or not isinstance(reply["return"], int)):
+                return reply["return"]
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.sock.close()
+
+
+def agent_exec(run, command, wait=10, limit=None):
+    """Run a bash command in the guest as root: (status, output, errors)."""
+    argv = ["/bin/bash", "-c", command]
+    if limit:
+        argv = ["/usr/bin/timeout", "-k", "5", str(limit), *argv]
+    try:
+        with Agent(run, wait) as agent:
+            pid = agent.call("guest-exec", {"path": argv[0], "arg": argv[1:], "capture-output": True})["pid"]
+    except OSError:
+        raise Failure(t("vms.agentNoAnswer"), 125)
+    # Let go of the agent between looks, so another command or a shutdown is
+    # served meanwhile. An agent that stops answering ends the wait.
+    while True:
+        time.sleep(0.2)
+        try:
+            with Agent(run, wait) as agent:
+                status = agent.call("guest-exec-status", {"pid": pid})
+        except OSError:
+            raise Failure(t("vms.agentStopped"), 125)
+        if status.get("exited"):
+            return (status["exitcode"] if "exitcode" in status else 128 + status.get("signal", 1),
+                    base64.b64decode(status.get("out-data", "")), base64.b64decode(status.get("err-data", "")))
+
+
+def do_exec(vm, args):
+    user, limit = False, None
+    while args and args[0].startswith("--"):
+        option = args.pop(0)
+        if option == "--":
+            break
+        if option == "--user":
+            user = True
+        elif option == "--timeout":
+            if not args or not args[0].isdecimal() or not int(args[0]):
+                raise Failure(t("vms.timeoutTakesSeconds"), 2)
+            limit = int(args.pop(0))
+        else:
+            raise Failure(t("vms.unknownOption", option), 2)
+    if not args:
+        raise usage()
+    if vm.info.get("os") == "windows":
+        raise Failure(t("vms.execLinuxOnly"), 125)
+    command = sys.stdin.read() if args == ["-"] else " ".join(args)
+    if user:
+        command = AS_USER % (shlex.quote("karchy-vm: " + t("vms.noOneSignedIn", vm.name)), shlex.quote(command))
+    status, out, err = agent_exec(vm.run, command, limit=limit)
+    sys.stdout.buffer.write(out)
+    sys.stdout.flush()
+    sys.stderr.buffer.write(err)
+    return status
+
+
+VERBS = {"type": do_type, "key": do_key, "click": do_click, "drag": do_drag, "scroll": do_scroll, "exec": do_exec}
+
+
+def main(argv):
+    if argv and argv[0] in ("-h", "--help"):
+        print(__doc__)
+        return 0
+    try:
+        if argv[:1] == ["--print"] and len(argv) > 2 and argv[2] in VERBS and argv[2] != "exec":
+            return VERBS[argv[2]](Printer(argv[1]), argv[3:]) or 0
+        if len(argv) < 2 or argv[0] not in VERBS:
+            raise usage()
+        try:
+            return VERBS[argv[0]](Vm(argv[1]), argv[2:]) or 0
+        except Failure as failure:
+            if argv[0] == "exec" and failure.status == 1:
+                failure.status = 125
+            raise
+    except Failure as failure:
+        text = str(failure)
+        print(text if failure.status == 2 and "\n" in text else f"karchy-vm: {text}", file=sys.stderr)
+        return failure.status
+    except BrokenPipeError:
+        os.dup2(os.open(os.devnull, os.O_WRONLY), 1)
+        return 1
+    except KeyboardInterrupt:
+        return 130
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

@@ -466,7 +466,7 @@ Test VMs are `karchy vm`'s own (D-327): `tools/vm` runs the checkout's `bin/karc
 - `tools/vm fetch` downloads the current Arch ISO and checks its signature.
 - `tools/vm new` is `karchy vm create` (40 GiB, 4 CPUs, 4 GiB, `--secureboot`, `--tpm`), with the checkout as the VM's read-only shared folder.
 - `tools/vm run` sets the run's settings (the checkout shared, 3D on where this machine has a render node, one or two screens) and is `karchy vm start` (`--iso` boots the ISO for that one boot), then `karchy vm open` unless `--headless`. QEMU's user network; the checkout is 9p tag `share` in the guest, so the installer runs from the local branch without a push.
-- `screenshot` is `karchy vm screenshot`; `type`, `key`, `click` and `drag` go to the VM's QMP socket and `exec` to its guest agent socket, both in the folder `karchy vm status --json` names as `run`.
+- `screenshot` is `karchy vm screenshot`; `type`, `key`, `click`, `drag` and `exec` are `karchy vm`'s too (`bin/karchy-vm-drive`), through the VM's QMP and guest agent sockets in the folder `karchy vm status --json` names as `run`. On Proxmox the same program prints the QMP commands, which `tools/vm` sends to the host's VM.
 - `tools/vm repo` serves a local `packaging/build` to guests at `http://10.0.2.2:8090`; `tests/vm-install.conf` installs from it.
 - `tools/vm snap` and `restore` are `karchy vm snapshot create` and `restore`.
 

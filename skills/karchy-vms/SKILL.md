@@ -75,6 +75,27 @@ karchy vm status <name> [--json]
 - A VM takes one change at a time: another command on it while one runs fails with "is busy with another change". `kill` is the exception, so a shutdown that is still waiting can be forced.
 - `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` opens the desktop's Open dialog (Files, D-207) and prints the path. Both need the desktop session.
 
+## Work inside a running VM
+
+Do this only in a VM you created or cloned for the task, or one the user named. In any other VM, a key or a command lands in the user's own work: ask first.
+
+```bash
+karchy vm screenshot <name> "$tmp/screen.png"          # see it; positions below are pixels of this picture
+karchy vm click <name> <x> <y> [--right|--middle] [--double] [--times N]
+karchy vm drag <name> <x1> <y1> <x2> <y2>
+karchy vm scroll <name> <x> <y> up|down [steps]
+karchy vm type <name> [--enter] [--] <text>
+karchy vm key <name> <combo>...                        # ctrl+s, alt+f4, super, enter, pageup
+karchy vm exec <name> [--user] [--timeout SEC] [--] <command>
+```
+
+- `exec` is the surest way to set something up or read a result. Use the pointer and keys for what only a person at the screen does: a dialog, a sign-in screen, the boot menu, an installer.
+- `exec` runs a shell command as root in a Linux guest and needs `qemu-guest-agent` running there (a karchy guest has it). It prints the command's output when it ends and exits with its status: 124 when `--timeout` stopped it, 125 when it could not be run. `exec <name> -` reads a script from standard input. `--user` runs it as who is signed in to a karchy guest's desktop, in their session, for `karchy`, `hyprctl` or opening an app.
+- To leave a program running in the guest, use `setsid -f <program> >/dev/null 2>&1 </dev/null`. A command that keeps its output open keeps `exec` waiting.
+- Keys and pointer work without anything in the guest, also at the firmware, the disk password and an installer. `type` types as a US keyboard does, so the guest needs the US layout for symbols. It presses Enter only with `--enter`.
+- Take a screenshot before and after a click. The command says it sent the click, not what it hit.
+- With two screens, `--screen 2` on `screenshot`, `click`, `drag` and `scroll` means the second one, which has to be turned on in the guest.
+
 ## Change a VM
 
 Stop the VM first. `set` refuses while it runs.

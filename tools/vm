@@ -174,7 +174,8 @@ domain() {
 # but no tools for this): it sends each JSON command read on stdin to the
 # QMP socket $1, waits for its reply, and pauses $2 seconds; an error reply
 # fails it. With a third argument it prints each reply's return value as a
-# JSON line. QEMU serves one client at a time, so others wait their turn.
+# JSON line. {"pause": seconds} waits instead. QEMU serves one client at a
+# time, so others wait their turn.
 # shellcheck disable=SC2016 # Python, not shell
 QMP_CLIENT_PY='
 import json, socket, sys, time
@@ -196,7 +197,9 @@ def send(command):
 stream.readline()
 send("{\"execute\": \"qmp_capabilities\"}")
 for command in sys.stdin:
-    if command.strip():
+    if command.strip().startswith("{\"pause\""):
+        time.sleep(json.loads(command)["pause"])
+    elif command.strip():
         result = send(command)
         if len(sys.argv) > 3:
             print(json.dumps(result), flush=True)
@@ -204,12 +207,11 @@ for command in sys.stdin:
 '
 
 # The guest agent's client: `ping` (exit 0 when the agent answers within $2
-# seconds), `exec` (the bash command on stdin, as root; its output and exit
-# status), `shutdown`. A guest-sync with a fresh number first skips whatever
-# an earlier client left unread on the channel.
+# seconds) and `shutdown`; commands go through `karchy vm exec`. A guest-sync
+# with a fresh number first skips whatever an earlier client left unread.
 # shellcheck disable=SC2016 # Python, not shell
 QGA_CLIENT_PY='
-import base64, json, random, socket, sys, time
+import json, random, socket, sys, time
 path, mode, wait = sys.argv[1], sys.argv[2], float(sys.argv[3])
 sock = socket.socket(socket.AF_UNIX)
 sock.connect(path)
@@ -252,34 +254,7 @@ except (socket.timeout, OSError):
         sys.exit(1)
     sys.exit("vm: the guest agent did not answer (is qemu-guest-agent running?)")
 sock.settimeout(None)
-if mode == "exec":
-    command = sys.stdin.read()
-    pid = call("guest-exec", {"path": "/bin/bash", "arg": ["-c", command], "capture-output": True})["pid"]
-    # The agent serves one connection at a time: let go of it between looks,
-    # so another exec, a status or a shutdown can be served meanwhile. Each
-    # look waits as long as the first: an agent that stops answering (the
-    # command restarted or stopped the guest) ends the wait, so this client
-    # never keeps the one connection the agent serves.
-    while True:
-        sock.close()
-        time.sleep(0.3)
-        sock = socket.socket(socket.AF_UNIX)
-        sock.settimeout(wait)
-        buf = b""
-        token = random.randrange(1, 2 ** 31)
-        try:
-            sock.connect(path)
-            while call("guest-sync", {"id": token}) != token:
-                pass
-            status = call("guest-exec-status", {"pid": pid})
-        except (socket.timeout, OSError):
-            sys.exit("vm: the guest agent stopped answering while the command ran (did it restart or stop the guest?)")
-        if status.get("exited"):
-            break
-    sys.stdout.buffer.write(base64.b64decode(status.get("out-data", "")))
-    sys.stderr.buffer.write(base64.b64decode(status.get("err-data", "")))
-    sys.exit(status["exitcode"] if "exitcode" in status else 128 + status.get("signal", 1))
-elif mode == "shutdown":
+if mode == "shutdown":
     # No reply comes when it works: the guest powers off.
     sock.sendall(b"{\"execute\": \"guest-shutdown\", \"arguments\": {\"mode\": \"powerdown\"}}\n")
     time.sleep(0.5)
@@ -387,7 +362,7 @@ qmp() {
   printf '%s\n' "$1" | qmp_pipe 0 ${2:+print}
 }
 
-# The guest agent through its socket: qga ping|exec|shutdown [seconds to wait
+# The guest agent through its socket: qga ping|shutdown [seconds to wait
 # for an answer].
 qga() {
   python3 -c "$QGA_CLIENT_PY" "$(run_dir)/qga.sock" "$1" "${2:-10}"
@@ -606,21 +581,6 @@ screen_size() {
   echo "$size"
 }
 
-# The USB tablet's 0 to 32767 spans every screen the guest has turned on, side
-# by side as a run gives them (the guest lays the second to the right of the
-# first): "<width> <height> <screens on>", the width and height of one screen.
-# Clicking the second screen (--output 1) needs it on.
-pointer_area() {
-  local head=$1 size on=1
-  size=$(screen_size)
-  if [[ -z $PVE_HOST && $(vm_field screens) == 2 ]] &&
-    [[ $(guest_exec 'cat /sys/class/drm/card*-Virtual-2/status 2>/dev/null' 2>/dev/null) == connected ]]; then
-    on=2
-  fi
-  ((head < on)) || die "the guest has no screen $((head + 1)) turned on"
-  echo "$size $on"
-}
-
 # Parse [--output N] before a pointer command's numbers into POINTER_HEAD and
 # POINTER_ARGS.
 pointer_args() {
@@ -639,91 +599,33 @@ pointer_args() {
   [[ $POINTER_HEAD =~ ^[01]$ ]] || die "--output is 0 or 1"
 }
 
-# Press QEMU key combos in turn, each held HOLD ms, PAUSE seconds apart, over
-# one monitor connection. QEMU acknowledges a key at once, but the emulated
-# keyboard's buffer is small, so even typing is paced.
-send_keys() {
-  local hold="$1" pause="$2" combo part keys
-  shift 2
-  local -a lines=() parts
-  for combo in "$@"; do
-    IFS=- read -ra parts <<<"$combo"
-    keys=""
-    for part in "${parts[@]}"; do
-      keys+="${keys:+,}{\"type\":\"qcode\",\"data\":\"$part\"}"
-    done
-    lines+=("{\"execute\":\"send-key\",\"arguments\":{\"keys\":[$keys],\"hold-time\":$hold}}")
-  done
-  [[ $pause == "0" ]] && pause=0.04
-  printf '%s\n' "${lines[@]}" | qmp_pipe "$pause"
-}
-
-key_for_char() {
-  # Print the QEMU key name for one character.
-  local c="$1"
-  case "$c" in
-    [a-z0-9]) echo "$c" ;;
-    [A-Z]) echo "shift-${c,,}" ;;
-    " ") echo "spc" ;;
-    "-") echo "minus" ;;
-    "_") echo "shift-minus" ;;
-    "=") echo "equal" ;;
-    "+") echo "shift-equal" ;;
-    "/") echo "slash" ;;
-    "?") echo "shift-slash" ;;
-    ".") echo "dot" ;;
-    ">") echo "shift-dot" ;;
-    ",") echo "comma" ;;
-    "<") echo "shift-comma" ;;
-    ";") echo "semicolon" ;;
-    ":") echo "shift-semicolon" ;;
-    "'") echo "apostrophe" ;;
-    '"') echo "shift-apostrophe" ;;
-    "\\") echo "backslash" ;;
-    "|") echo "shift-backslash" ;;
-    "[") echo "bracket_left" ;;
-    "{") echo "shift-bracket_left" ;;
-    "]") echo "bracket_right" ;;
-    "}") echo "shift-bracket_right" ;;
-    "\`") echo "grave_accent" ;;
-    "~") echo "shift-grave_accent" ;;
-    "!") echo "shift-1" ;;
-    "@") echo "shift-2" ;;
-    "#") echo "shift-3" ;;
-    "$") echo "shift-4" ;;
-    "%") echo "shift-5" ;;
-    "^") echo "shift-6" ;;
-    "&") echo "shift-7" ;;
-    "*") echo "shift-8" ;;
-    "(") echo "shift-9" ;;
-    ")") echo "shift-0" ;;
-    *) return 1 ;;
-  esac
+# Keys and the pointer: karchy vm's own commands here; on Proxmox the same
+# program prints the monitor commands, sent to the VM there.
+drive() {
+  local verb=$1
+  shift
+  if [[ -n $PVE_HOST ]]; then
+    local size=1x1
+    [[ $verb == type || $verb == key ]] || size=$(screen_size)
+    "$REPO_ROOT/bin/karchy-vm-drive" --print "${size/ /x}" "$verb" "$@" | qmp_pipe 0
+  else
+    kvm "$verb" "$VM_NAME" "$@"
+  fi
 }
 
 cmd_type() {
   # Type text into the VM (US layout), then Enter unless --no-enter.
-  local enter=true text=""
+  local enter=(--enter) text=""
   while (($#)); do
     case "$1" in
-      --no-enter) enter=false ;;
+      --no-enter) enter=() ;;
       *) text+="${text:+ }$1" ;;
     esac
     shift
   done
   require_driven
-
-  local -a keys=()
-  local i key
-  for ((i = 0; i < ${#text}; i++)); do
-    key=$(key_for_char "${text:i:1}") || die "type: unsupported character '${text:i:1}'"
-    keys+=("$key")
-  done
-  if [[ $enter == "true" ]]; then
-    keys+=("ret")
-  fi
-  ((${#keys[@]})) || return 0
-  send_keys 10 0 "${keys[@]}"
+  [[ -n $text || ${#enter[@]} -gt 0 ]] || return 0
+  drive type "${enter[@]}" -- "$text"
 }
 
 # Bytes the guest has read from its disk since QEMU started.
@@ -761,7 +663,7 @@ cmd_unlock() {
       info "the boot didn't go on; typing the password again"
       local -a erase=()
       for ((quiet = 0; quiet < 40; quiet++)); do erase+=(backspace); done
-      send_keys 10 0 "${erase[@]}"
+      drive key "${erase[@]}"
     fi
     bytes=$(disk_read_bytes)
     cmd_type "$password"
@@ -781,64 +683,22 @@ cmd_unlock() {
 cmd_key() {
   (($#)) || die "key: name at least one combo, such as meta_l-ret"
   require_driven
-  local combo
-  for combo in "$@"; do
-    [[ $combo =~ ^[a-z0-9_-]+$ ]] || die "key: not a QEMU key combo: $combo"
-  done
-  send_keys 100 0.2 "$@"
+  drive key "$@"
 }
 
-# The USB tablet takes absolute positions from 0 to 32767 on each axis, so a
-# pixel from a screenshot is scaled by the size of every screen on.
 cmd_click() {
   pointer_args "$@"
   set -- "${POINTER_ARGS[@]}"
-  local x="${1:-}" y="${2:-}" button=left width height on ax ay
-  [[ $x =~ ^[0-9]+$ && $y =~ ^[0-9]+$ ]] || die "click: give x and y in pixels"
-  [[ ${3:-} == "right" ]] && button=right
+  local button=()
+  [[ ${3:-} == "right" ]] && button=(--right)
   require_driven
-  read -r width height on <<<"$(pointer_area "$POINTER_HEAD")"
-  x=$((x + POINTER_HEAD * width))
-  width=$((width * on))
-  # Arrive with a short move, as a real pointer does: the shell ignores clicks
-  # on items the pointer has not moved over (Ui/PointerMoveGate.qml).
-  local step
-  for step in 6 0; do
-    ax=$(((2 * (x - step) + 1) * 32767 / (2 * width)))
-    ay=$(((2 * (y - step) + 1) * 32767 / (2 * height)))
-    qmp_input "[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$ax}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$ay}}]"
-    sleep 0.08
-  done
-  qmp_input "[{\"type\":\"btn\",\"data\":{\"down\":true,\"button\":\"$button\"}}]"
-  sleep 0.05
-  qmp_input "[{\"type\":\"btn\",\"data\":{\"down\":false,\"button\":\"$button\"}}]"
+  drive click "${1:-}" "${2:-}" "${button[@]}" --screen $((POINTER_HEAD + 1))
 }
 
-# Press at one screenshot pixel, move in steps, release at another: region
-# selectors (slurp) and anything else that needs a real drag.
 cmd_drag() {
   pointer_args "$@"
-  set -- "${POINTER_ARGS[@]}"
-  local x1="${1:-}" y1="${2:-}" x2="${3:-}" y2="${4:-}" width height on i x y
-  [[ $x1 =~ ^[0-9]+$ && $y1 =~ ^[0-9]+$ && $x2 =~ ^[0-9]+$ && $y2 =~ ^[0-9]+$ ]] || die "drag: give x1 y1 x2 y2 in pixels"
   require_driven
-  read -r width height on <<<"$(pointer_area "$POINTER_HEAD")"
-  x1=$((x1 + POINTER_HEAD * width))
-  x2=$((x2 + POINTER_HEAD * width))
-  width=$((width * on))
-  move() {
-    qmp_input "[{\"type\":\"abs\",\"data\":{\"axis\":\"x\",\"value\":$(((2 * $1 + 1) * 32767 / (2 * width)))}},{\"type\":\"abs\",\"data\":{\"axis\":\"y\",\"value\":$(((2 * $2 + 1) * 32767 / (2 * height)))}}]"
-  }
-  move $((x1 - 6)) $((y1 - 6)); sleep 0.08
-  move "$x1" "$y1"; sleep 0.08
-  qmp_input '[{"type":"btn","data":{"down":true,"button":"left"}}]'
-  for i in 1 2 3 4 5 6 7 8 9 10; do
-    x=$((x1 + (x2 - x1) * i / 10))
-    y=$((y1 + (y2 - y1) * i / 10))
-    move "$x" "$y"
-    sleep 0.04
-  done
-  qmp_input '[{"type":"btn","data":{"down":false,"button":"left"}}]'
+  drive drag "${POINTER_ARGS[@]}" --screen $((POINTER_HEAD + 1))
 }
 
 cmd_qmp() {
@@ -847,20 +707,21 @@ cmd_qmp() {
   printf '%s\n' "$@" | qmp_pipe 0 print
 }
 
-qmp_input() {
-  qmp "{\"execute\":\"input-send-event\",\"arguments\":{\"events\":$1}}"
-}
-
 cmd_exec() {
   local as_user=false
   [[ ${1:-} == "--user" ]] && { as_user=true; shift; }
   (($#)) || die "exec: give a command"
   require_driven
   local command="$*"
+  if [[ -z $PVE_HOST ]]; then
+    local user=()
+    [[ $as_user == "false" ]] || user=(--user)
+    kvm exec "$VM_NAME" "${user[@]}" -- "$command"
+    return
+  fi
   if [[ $as_user == "true" ]]; then
-    # Run with the session's own environment, copied from the running shell
-    # (Hyprland started it), so apps see what they would when launched from
-    # the desktop: WAYLAND_DISPLAY, DISPLAY, ELECTRON_OZONE_PLATFORM_HINT…
+    # As `karchy vm exec --user` does: with the session's own environment,
+    # copied from the running shell, which Hyprland started.
     command="pid=\$(pgrep -o -x quickshell || pgrep -o -x Hyprland)
 user=\$(ps -o user= -p \$pid)
 mapfile -d '' vars < /proc/\$pid/environ
@@ -869,30 +730,27 @@ runuser -u \"\$user\" -- env -i \"\${vars[@]}\" bash -c $(printf '%q' "$command"
   guest_exec "$command"
 }
 
-# Run a bash command in the guest as root through the QEMU guest agent; print
-# its output and return its exit status.
+# Run a bash command as root in a Proxmox host's guest, through its guest
+# agent; print its output and return its exit status.
 guest_exec() {
   local reply
-  if [[ -n $PVE_HOST ]]; then
-    # The command goes in on stdin, so it needs no quoting for the host's shell;
-    # it then runs with stdin closed.
-    # shellcheck disable=SC2016 # expanded in the guest
-    local wrapper='command=$(cat); exec /bin/bash -c "$command" </dev/null'
-    reply=$(printf '%s' "$1" | pve_ssh_in "qm guest exec $PVE_VMID --pass-stdin 1 -- /bin/bash -c $(printf '%q' "$wrapper")" 2> >(grep -v '^timeout reached' >&2)) ||
-      die "exec: the guest agent did not answer (is qemu-guest-agent running?)"
-    # qm waits 30 s; a longer command leaves only its pid.
-    local pid
-    pid=$(jq -r 'if .exited == 1 then empty else .pid end' <<<"$reply")
-    while [[ -n $pid ]]; do
-      sleep 0.5
-      reply=$(pve_ssh qm guest exec-status "$PVE_VMID" "$pid")
-      [[ $(jq -r '.exited' <<<"$reply") == "1" ]] && break
-    done
-    jq -j '."out-data" // empty' <<<"$reply"
-    jq -j '."err-data" // empty' <<<"$reply" >&2
-    return "$(jq -r '.exitcode // 1' <<<"$reply")"
-  fi
-  printf '%s' "$1" | qga exec
+  # The command goes in on stdin, so it needs no quoting for the host's shell;
+  # it then runs with stdin closed.
+  # shellcheck disable=SC2016 # expanded in the guest
+  local wrapper='command=$(cat); exec /bin/bash -c "$command" </dev/null'
+  reply=$(printf '%s' "$1" | pve_ssh_in "qm guest exec $PVE_VMID --pass-stdin 1 -- /bin/bash -c $(printf '%q' "$wrapper")" 2> >(grep -v '^timeout reached' >&2)) ||
+    die "exec: the guest agent did not answer (is qemu-guest-agent running?)"
+  # qm waits 30 s; a longer command leaves only its pid.
+  local pid
+  pid=$(jq -r 'if .exited == 1 then empty else .pid end' <<<"$reply")
+  while [[ -n $pid ]]; do
+    sleep 0.5
+    reply=$(pve_ssh qm guest exec-status "$PVE_VMID" "$pid")
+    [[ $(jq -r '.exited' <<<"$reply") == "1" ]] && break
+  done
+  jq -j '."out-data" // empty' <<<"$reply"
+  jq -j '."err-data" // empty' <<<"$reply" >&2
+  return "$(jq -r '.exitcode // 1' <<<"$reply")"
 }
 
 # A clean shutdown, so the guest's recent writes reach its disk (btrfs commits
