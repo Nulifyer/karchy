@@ -34,6 +34,7 @@ local floated = {} -- every float dispatch: "<address> on" or "<address> off"
 local alt_down = true -- whether the key that ends an Alt+Tab walk is held
 local swap_answer = { ok = true } -- what Hyprland's swap answers
 local swaps = 0 -- how many times it was asked
+local pointer = { x = 0, y = 0 }
 -- Two monitors side by side, the bar's 31 pixels reserved on each.
 local monitors = {
   { name = "LEFT", x = 0, y = 0, width = 1280, height = 800, scale = 1, transform = 0, reserved = { top = 31 } },
@@ -147,11 +148,14 @@ local actions = {
     local window = args.window and selected(args.window)
     if window then
       focus(window, 4)
+      -- Hyprland puts the pointer in the middle of a window it is told to focus.
+      if window.middle then pointer = window.middle end
     end
     if args.workspace then
       table.insert(focused_workspaces, args.workspace)
     end
   end,
+  pointer = function(args) pointer = args end,
   event = function(text)
     table.insert(said, text)
   end,
@@ -216,6 +220,7 @@ hl = setmetatable({
   dsp = setmetatable({
     focus = action("focus"),
     event = action("event"),
+    cursor = { move = action("pointer") },
     window = setmetatable({
       alter_zorder = action("zorder"),
       float = action("float"),
@@ -273,6 +278,7 @@ hl = setmetatable({
   end,
   -- Alt, by its keycode.
   is_key_down = function(keycode) return alt_down and keycode == 64 end,
+  get_cursor_pos = function() return { x = pointer.x, y = pointer.y } end,
   get_active_window = function() return (find(history[1])) end,
   get_active_workspace = function() return workspace end,
   get_monitors = function() return monitors end,
@@ -930,6 +936,29 @@ eq(history[1], "other", "while the screensaver holds the keyboard, a window that
 layers = {}
 fire("window.urgent", left)
 eq(history[1], "left", "with no screensaver it gets it again")
+
+-- An X11 app's modal dialog asks for the keyboard each time the pointer is
+-- moved onto its parent: it gets it, and the pointer stays on the parent
+-- instead of being put back in the middle of the dialog.
+local ruled
+for _, rule in ipairs(rules) do
+  if rule.match and rule.match.modal and rule.match.xwayland then ruled = rule end
+end
+eq(ruled and ruled.focus_on_activate, false, "Hyprland leaves an X11 modal dialog's request to karchy")
+workspace = { id = 1, visible = true }
+local parent = open("parent", { pid = 7, xwayland = true, middle = { x = 600, y = 400 } })
+local dialog = open("dialog", { pid = 7, xwayland = true, middle = { x = 640, y = 410 }, tags = { "x11-modal*" } })
+pointer = { x = 100, y = 600 }
+focus(parent, 1)
+fire("window.urgent", dialog)
+eq(history[1], "dialog", "a modal dialog takes the keyboard back from its parent")
+eq(pointer.x .. " " .. pointer.y, "100 600", "and the pointer stays where the person moved it")
+focus(other, 1)
+fire("window.urgent", dialog)
+eq(pointer.x .. " " .. pointer.y, "640 410", "asked for from another app's window, the pointer goes with the keyboard")
+pointer = { x = 100, y = 600 }
+fire("window.urgent", parent)
+eq(pointer.x .. " " .. pointer.y, "600 400", "as it does for a window that is no dialog")
 
 -- The shell's summon of a window that is already open.
 hl.dispatch(o.focus_window("address:other"))

@@ -14,6 +14,21 @@
 -- attention-only keep the urgent mark without taking focus; the rule at the
 -- end of this file tags Telegram's. A request that is not followed keeps the
 -- mark too, and the bar shows it on the window's workspace.
+--
+-- An X11 app's modal dialog (Beyond Compare's Options, any Qt or Java app
+-- under XWayland) asks for focus each time its parent gets it, and the parent
+-- gets it whenever the pointer is moved onto it. Hyprland answers by putting
+-- the pointer in the middle of the dialog, so the pointer could not leave it.
+-- (A Wayland parent is passed over by the pointer while its dialog is open,
+-- general.modal_parent_blocking; Hyprland leaves X11 out of that.) Those
+-- dialogs are focused here instead, and the pointer stays where it is.
+local MODAL_TAG = "x11-modal"
+o.window({ modal = true, xwayland = true }, { focus_on_activate = false, tag = "+" .. MODAL_TAG })
+
+-- Whether `window` takes the keyboard back from a window of its own app.
+local function takes_back(window, active)
+  return active ~= nil and active.pid == window.pid and o.window_tagged(window, MODAL_TAG)
+end
 
 hl.on("window.urgent", function(window)
   if not (window and window.mapped) or o.window_tagged(window, "attention-only") then return end
@@ -38,10 +53,15 @@ hl.on("window.urgent", function(window)
 
     -- So does a fullscreen game: losing the keyboard in the middle of a match
     -- costs more than an answer that waits. The window stays urgent.
-    if o.fullscreen_game(hl.get_active_window()) then return end
+    local active = hl.get_active_window()
+    if o.fullscreen_game(active) then return end
 
+    local pointer = takes_back(current, active) and workspace and workspace.visible and hl.get_cursor_pos()
     local before = hl.get_active_workspace()
     hl.dispatch(hl.dsp.focus({ window = target }))
+    if pointer then
+      hl.dispatch(hl.dsp.cursor.move({ x = pointer.x, y = pointer.y }))
+    end
 
     -- Hyprland switches the workspace and then refuses the focus while the
     -- session is locked, and Lua cannot ask whether it is. Go back, so nothing
