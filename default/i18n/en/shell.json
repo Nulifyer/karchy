@@ -2572,7 +2572,7 @@
   "vms.networkCard": "Network card",
   "vms.sound": "Sound",
   "vms.inViewer": "In the viewer",
-  "vms.networkInfo": "Internet through the host (QEMU user networking).",
+  "vms.networkInfo": "Shares this computer's connection, VPN included. The VM can reach the local network and this computer's own services.",
   "vms.uefi": "UEFI firmware",
   "vms.uefiInfo": "Off boots with a legacy BIOS.",
   "vms.secureBoot": "Secure Boot",

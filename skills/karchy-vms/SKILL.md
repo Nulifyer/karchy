@@ -122,7 +122,8 @@ karchy vm set <name> <key> <value>
 - Prefer `set` to editing `vm.conf`. `set` checks the value, and the file is rewritten whole on every `set`, so comments and unknown keys in it are lost.
 - `disk_size` only grows the image. Grow the partition inside the guest afterwards.
 - `secureboot=yes` needs `uefi=yes`. Setting `uefi=no` turns Secure Boot off.
-- `net=user` is QEMU's user-mode network: the guest reaches out, and nothing on the host or the local network reaches the guest. `karchy vm` has no port forwarding or bridge setting. Say so instead of inventing one.
+- `net=user`, the default, is QEMU's user-mode network. It shares this computer's connection, through its VPN when one is on. Out of the guest it reaches everything this computer reaches: the internet, the local network and its router, and this computer's own servers, including ones that listen only on `127.0.0.1` (the guest finds them at `10.0.2.2`). Nothing on this computer or the local network reaches into the guest. `net=none` gives the guest no network at all.
+- For code you do not trust, set `net=none`. When that code needs the network, tell the user what `net=user` lets it reach and ask first. `karchy vm` has no port forwarding, bridge or internet-only setting. Say so instead of inventing one.
 - `gl=yes` applies to `display=virtio` only. The guest's 3D runs on the host's GPU (virgl), and QEMU reads each frame back for the viewer and for `screenshot`. It needs a render node in `/dev/dri`.
 - `screens=2` gives the guest a second display output; `open` shows each in its own spicy window.
 - Changing `disk_bus` or `uefi` on an installed guest can stop it from booting. Take a snapshot first.
