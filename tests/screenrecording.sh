@@ -4,7 +4,7 @@
 # picture larger than 4K is capped, so the recorder stays on H.264: a region by
 # its real pixels on the monitors it lies on, a monitor by its own size as it
 # is turned, the picked monitor and not the focused one. A region within 4K
-# is recorded at its own pixels.
+# is recorded at its own pixels. And the webcam list its overlay picks from.
 # Usage: tests/screenrecording.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -80,6 +80,35 @@ check "--resolution wins over the cap" "$(recorded chosen "2000,100 2560x1408" -
 check "a picked 6K monitor that hasn't the focus: 4K" "$(recorded picked "monitor:DP-2")" "3840x2160"
 check "a picked 5K monitor turned upright: 4K upright" "$(recorded turned "monitor:DP-3")" "2160x3840"
 check "the focused 1080p monitor: its own size" "$(recorded focused "" --fullscreen)" "0x0"
+
+# The webcam list (karchy-capture-webcam-list), whose first line is the camera
+# the overlay opens: one node for each camera, the one that captures; not an
+# output-only node, and not the raw stages of a camera pipeline (a
+# Snapdragon's, with the I/O MC capability), which show nothing.
+cat >"$tmp/bin/v4l2-ctl" <<'FAKE'
+#!/bin/bash
+case $1 in
+--list-devices)
+  printf '%s\n\t%s\n\t%s\n\n' "Qualcomm Camera Subsystem (platform:acb7000.isp):" /dev/video20 /dev/video21
+  printf '%s\n\t%s\n\t%s\n\n' "Dual Node Camera: ISP Wrapper" /dev/video7 /dev/video8
+  printf '%s\n\t%s\n\t%s\n' "Built-in Webcam: Integrated Camera" /dev/video42 /dev/video43
+  ;;
+--device)
+  caps="Video Capture"
+  [[ $2 == /dev/video7 ]] && caps="Video Output"
+  [[ $2 == /dev/video2? ]] && caps="Video Capture Multiplanar"
+  printf '%s\n' "Driver Info:" $'\tCapabilities     : 0x84a00001' $'\t\tVideo Capture' \
+    $'\tDevice Caps      : 0x04200001' $'\t\t'"$caps"
+  [[ $2 == /dev/video2? ]] && printf '%s\n' $'\t\tI/O MC'
+  ;;
+esac
+exit 0
+FAKE
+chmod +x "$tmp/bin/v4l2-ctl"
+check "the webcam list: cameras an app can open, one node each" \
+  "$(PATH="$tmp/bin:$PATH" "$root/bin/karchy-capture-webcam-list")" \
+  "/dev/video8  Dual Node Camera: ISP Wrapper
+/dev/video42  Built-in Webcam: Integrated Camera"
 
 echo "screenrecording: $pass passed, $failures failed"
 ((failures == 0))
