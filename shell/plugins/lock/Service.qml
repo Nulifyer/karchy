@@ -1102,6 +1102,22 @@ Item {
     }
   }
 
+  // Hyprland turns the screen on for any key, and a key bound there (volume,
+  // brightness) never reaches the lock screen: nothing counted down again,
+  // and a screen the lock had turned off stayed on until the unlock or the
+  // next sleep. So the lock follows the compositor's own idle time: once
+  // input has been quiet for the usual few seconds, with the screen meant to
+  // be off and no countdown pending, it turns the screen off again.
+  IdleMonitor {
+    id: lockIdleMonitor
+    enabled: root.lockRequested
+    timeout: idleBlankTimer.idleMs / 1000
+    respectInhibitors: false
+    onIsIdleChanged: {
+      if (isIdle && root.lockRequested && root.screenDark && !root.authenticatingPassword && !idleBlankTimer.running) root.runBlank()
+    }
+  }
+
   Timer {
     id: sessionLockStabilizeTimer
     interval: 500

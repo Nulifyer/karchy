@@ -101,4 +101,35 @@ lock = lockScreen()
 lock.noteResumed()
 eq([lock.wakeProcess.running, resumeTime(lock.idleBlankTimer)], [false, true], "a resume with the screen on runs nothing, and gives the same time")
 
+// ---- A key the lock screen never sees. Hyprland turns the screen on for a
+// volume key, and the key is Hyprland's own binding: the lock follows the
+// compositor's idle time (lockIdleMonitor) to turn the screen off again.
+function withIdleMonitor(state) {
+  state.lockIdleMonitor = { isIdle: false }
+  const changed = qml.handler(state, "lockIdleMonitor", "onIsIdleChanged")
+  state.input = quiet => { state.lockIdleMonitor.isIdle = quiet; changed() }
+  return state
+}
+
+lock = withIdleMonitor(lockScreen())
+eq(qml.binding(lock, "lockIdleMonitor", "enabled"), true, "the lock follows the compositor's idle time while locked")
+lock.runBlank()
+lock.blankProcess.running = false
+lock.input(false)
+lock.input(true)
+eq(lock.blankProcess.running, true, "a screen lit behind the lock's back goes off again once input is quiet")
+
+// Not while the lock screen is lit and counting down, checking a password, or showing the screensaver.
+lock = withIdleMonitor(lockScreen())
+lock.armBlankTimer()
+lock.input(true)
+eq(lock.blankProcess.running, false, "quiet input leaves a lit lock screen to its own countdown")
+lock = withIdleMonitor(lockScreen({ screenDark: true, authenticatingPassword: true }))
+lock.input(true)
+eq(lock.blankProcess.running, false, "…and a password check to finish")
+lock = withIdleMonitor(lockScreen({ lockRequested: false, screenDark: true }))
+lock.input(true)
+eq(lock.blankProcess.running, false, "…and does nothing once unlocked")
+eq(qml.binding(lock, "lockIdleMonitor", "enabled"), false, "the lock stops following idle time once unlocked")
+
 console.log("lock-service: ALL PASS")
