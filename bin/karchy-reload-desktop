@@ -8,7 +8,11 @@
 # the shell itself opened (Settings, the updates indicator, a notification),
 # and stopping the shell would hang up that terminal and with it a restart
 # still in progress, leaving no shell at all.
+#
+# A Hyprland whose binary the update replaced keeps the configuration it has
+# until the session starts again (karchy-restart-hyprctl); the shell restarts
+# all the same.
 
 [[ -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]] || exit 0
-hyprctl reload >/dev/null
+KARCHY_RELOAD_SKIP_REPLACED=1 karchy-restart-hyprctl
 hyprctl dispatch 'hl.dsp.exec_cmd("karchy-restart-shell")' >/dev/null

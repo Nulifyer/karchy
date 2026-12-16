@@ -49,7 +49,7 @@ Use one of these when the log shows a hung component, not as a substitute for re
 | --- | --- |
 | `karchy-restart-shell` | Restarts the Quickshell shell (bar, panels, menu, notifications). A shell that is hung is ended and started again. |
 | `karchy-restart-hyprctl` | Reloads Hyprland's configuration. |
-| `karchy-reload-desktop` | Reloads Hyprland, then restarts the shell. `karchy update` ends with it. |
+| `karchy-reload-desktop` | Reloads Hyprland, then restarts the shell. `karchy update` ends with it. A Hyprland that the update itself upgraded keeps its configuration until the user signs out. |
 | `karchy-restart-audio` | Restarts the audio services and recovers stuck USB audio devices. |
 | `karchy-restart-bluetooth` | Unblocks and restarts Bluetooth. |
 | `karchy-restart-wifi` | Unblocks and restarts Wi-Fi. |

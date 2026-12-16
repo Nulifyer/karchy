@@ -6,6 +6,8 @@ THEME_NAME_PATH="$HOME/.local/state/karchy/current/theme.name"
 
 # Installers and migrations refresh the theme and then read the app configs it
 # writes, so this waits for every retint rather than leaving some running.
+# A Hyprland whose binary an update replaced is not reloaded
+# (karchy-restart-hyprctl).
 if [[ -f $THEME_NAME_PATH ]]; then
-  KARCHY_THEME_WAIT=1 KARCHY_THEME_SKIP_BACKGROUND=1 karchy-theme-set "$(<"$THEME_NAME_PATH")"
+  KARCHY_THEME_WAIT=1 KARCHY_THEME_SKIP_BACKGROUND=1 KARCHY_RELOAD_SKIP_REPLACED=1 karchy-theme-set "$(<"$THEME_NAME_PATH")"
 fi
