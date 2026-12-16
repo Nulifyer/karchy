@@ -66,8 +66,8 @@ Include = /etc/pacman.d/%s
 }
 
 # Trust the [omarchy] and [cachyos] signing keys in the live environment and
-# add the repositories: [cachyos] before Arch's (D-45), [omarchy] and [karchy]
-# after (D-03, D-51).
+# add the repositories: [cachyos] before Arch's (D-45), [karchy] and then
+# [omarchy] after (D-51, D-03).
 # pacstrap copies this keyring into the target.
 base_repos_live() {
   # Both public keys ship with the installer (packaging/keyring), so a key
@@ -190,7 +190,7 @@ base_repos_target() {
   base_add_repos "$KARCHY_MNT/etc/pacman.conf"
 }
 
-# Insert [cachyos] just before Arch's [core]; append [omarchy] and [karchy].
+# Insert [cachyos] just before Arch's [core]; append [karchy], then [omarchy].
 # Also tune pacman's options: 10 parallel downloads (Arch ships 5), color,
 # the detailed package table and the candy progress bar.
 base_add_repos() {
@@ -215,9 +215,6 @@ base_add_repos() {
       sed -i -E "s/^#?Architecture *=.*/Architecture = $arches/" "$conf"
     fi
   fi
-  if ! grep -q '^\[omarchy\]' "$conf"; then
-    cat "$KARCHY_SRC/system/pacman/repo-omarchy.conf" >>"$conf"
-  fi
   # The channel's server lives in its own file, which karchy-channel rewrites.
   local server_file
   server_file="$(dirname "$conf")/pacman.d/karchy-server"
@@ -227,7 +224,14 @@ base_add_repos() {
     printf '\n# karchy (D-51): karchy'"'"'s own packages, built from Nulifyer/karchy.\n[karchy]\nSigLevel = %s\nInclude = /etc/pacman.d/karchy-server\n' \
       "$KARCHY_REPO_SIGLEVEL" >>"$conf"
   fi
-  grep -q '^\[cachyos\]' "$conf" && grep -q '^\[omarchy\]' "$conf" && grep -q '^\[karchy\]' "$conf"
+  if ! grep -q '^\[omarchy\]' "$conf"; then
+    cat "$KARCHY_SRC/system/pacman/repo-omarchy.conf" >>"$conf"
+  fi
+  # pacman takes a package from the first repository that has its name, so
+  # [karchy] before [omarchy] keeps a package there from taking the place of
+  # one of karchy's (tools/repo-collisions-check watches the others).
+  grep -q '^\[cachyos\]' "$conf" &&
+    awk '/^\[karchy\]/ { k = NR } /^\[omarchy\]/ { o = NR } END { exit !(k && o && k < o) }' "$conf"
 }
 
 base_locale() {

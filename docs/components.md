@@ -6,7 +6,7 @@ What a karchy install contains. Tags: [O] Omarchy does it, [C] CachyOS does it, 
 
 | Area | Choice | Source |
 |---|---|---|
-| Repos | `[cachyos]` (generic), then Arch live mirrors, then `[omarchy]` (D-45) | [C] + [O] |
+| Repos | `[cachyos]` (generic), then Arch live mirrors, then `[karchy]`, then `[omarchy]` (D-45) | [C] + [O] |
 | Kernel | `linux-cachyos`, with `linux-cachyos-lts` as the fallback; NVIDIA machines add both `-nvidia-open` modules and CachyOS's `nvidia-utils` (D-45), or both `-nvidia-580xx` modules and `nvidia-580xx-utils` on Maxwell, Pascal and Volta cards | [C] |
 | Disk | LUKS2 (the installer's default; one question offers a plain disk instead, with its warning and with karchy's sign-in screen asking for the password at every boot, D-130), btrfs `zstd:1,noatime`, subvolumes `@ @home @root @srv @cache @log @tmp @swap`, 4 GiB ESP at `/boot` | [O+C] |
 | Initramfs | systemd + `sd-encrypt` (which has nothing to do on an install without encryption) | [C] |

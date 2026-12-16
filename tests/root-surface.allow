@@ -238,3 +238,4 @@ migration 1796335120-limine-font-by-panel.sh -- Limine's font by the built-in pa
 migration 1796352832-cjk-fonts-kept.sh -- keeps CJK fonts installed for machines that had them (D-325)
 migration 1796353787-locale-english-names.sh -- builds the English twins of the formats already on once (D-287, D-339)
 migration 1796674064-mission-center-own-app.sh -- keeps Mission Center as the person's own app (marked explicitly installed) and removes the empty karchy-app-mission-center package (D-351)
+migration 1797429914-karchy-repo-before-omarchy.sh -- moves [karchy] above [omarchy] in /etc/pacman.conf, so no [omarchy] package takes a karchy package's name; checked with pacman-conf, replaced in one rename
