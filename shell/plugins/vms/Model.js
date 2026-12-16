@@ -300,6 +300,29 @@ function switchAction(vm) {
   return switchOn(vm) ? "stop" : "start"
 }
 
+// The right-click menu on a VM: groups of { id, enabled }, which the window
+// gives their words (Util.menuEntries). What the VM's page offers: left out
+// where its state gives it no meaning, unavailable while `act` (activity)
+// is in the way.
+function vmMenu(vm, act) {
+  if (!vm) return []
+  var free = !act, doing = act ? act.action : ""
+  // A restart's VM is off for a moment.
+  if (!isRunning(vm) && doing !== "start" && doing !== "restart") return [
+    [{ id: "start", enabled: free }],
+    [{ id: "clone", enabled: free }, { id: "snapshot", enabled: free }],
+    [{ id: "files", enabled: true }],
+    [{ id: "delete", enabled: free }]
+  ]
+  var up = vm.state === "running"
+  return [
+    [{ id: "screen", enabled: up && doing !== "start" }, { id: "restart", enabled: free }, { id: "stop", enabled: free }],
+    [{ id: "taskManager", enabled: up }, { id: "files", enabled: true }],
+    // Force off is the way out of a shutdown the guest takes its time over.
+    [{ id: "forceOff", enabled: free || doing === "stop" }, { id: "delete", enabled: false }]
+  ]
+}
+
 // Case-insensitive name filter for the window's sidebar.
 function filtered(vms, text) {
   var q = String(text || "").trim().toLowerCase()

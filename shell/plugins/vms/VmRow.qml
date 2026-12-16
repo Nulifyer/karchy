@@ -38,6 +38,8 @@ CursorSurface {
   signal openRequested()
   signal pointerEntered()
   signal actionHovered(int index)
+  // The right button, for a host with a menu.
+  signal menuRequested(real x, real y)
 
   readonly property bool isRunning: Model.isRunning(vm)
   readonly property bool openShown: showOpen && !!vm && vm.state === "running"
@@ -76,7 +78,11 @@ CursorSurface {
     cursorShape: Qt.PointingHandCursor
     onEntered: row.pointerEntered()
     onPositionChanged: InputMode.pointerMoved()
-    onClicked: row.clicked()
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: function(mouse) {
+      if (mouse.button === Qt.RightButton) row.menuRequested(mouse.x, mouse.y)
+      else row.clicked()
+    }
   }
 
   Item {

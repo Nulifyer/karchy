@@ -37,6 +37,9 @@ import "Model.js" as Model
 // the VM list, then the page; j/k or Up/Down move through the list; Ctrl+F
 // filters; Escape closes.
 //
+// The right button on a VM in the list opens a menu of what its page offers
+// (Model.js, vmMenu), as do the menu key and Shift+F10.
+//
 // Narrow (a tile beside other windows, under Style.spacing.windowNarrow): the
 // list goes behind the menu button of a SidebarSwitcher, with the window's
 // name beside it (the page's heading names the VM and its state); the
@@ -310,6 +313,45 @@ Item {
         Qt.callLater(root.focusList)
       }
     })
+  }
+
+  function takeSnapshot(name, snap) {
+    root.act(name, "snapshot-create", ["snapshot", "create", name, snap], "snapshot")
+  }
+
+  function askDelete(name) {
+    root.ask(Commons.I18n.t("vms.deleteAsk").arg(name), Commons.I18n.t("common.delete"), function() {
+      root.act(name, "delete", ["delete", name, "--yes"], "delete")
+    })
+  }
+
+  function showInTaskManager(name) { Quickshell.execDetached(["karchy-task-manager", "processes", "vm:" + name]) }
+
+  // The menu of the VM selected, at a point of `item`. What it runs is
+  // checked again when it is chosen: an action may have started meanwhile.
+  function openVmMenu(vm, item, x, y) {
+    var name = vm.name
+    function free(run) {
+      return function() {
+        var now = Model.find(root.vms, name)
+        if (now && !root.activityOf(now)) run()
+      }
+    }
+    menu.openAt(item, x, y, Util.menuEntries(Model.vmMenu(vm, root.activityOf(vm)), function(entry) {
+      switch (entry.id) {
+        case "screen": return { label: Commons.I18n.t("vms.showScreen"), icon: "display", run: function() { root.openVm(name) } }
+        case "start": return { label: Commons.I18n.t("vms.start"), icon: "media.play", run: free(function() { root.startAndOpen(name) }) }
+        case "restart": return { label: Commons.I18n.t("vms.restart"), icon: "system.reboot", run: free(function() { root.restartVm(name) }) }
+        case "stop": return { label: Commons.I18n.t("vms.shutDown"), icon: "system.power", run: free(function() { root.stopVm(name) }) }
+        case "clone": return { label: Commons.I18n.t("vms.cloneMore"), icon: "files.copy", run: free(function() { root.selected = name; pageLoader.item.startClone() }) }
+        case "snapshot": return { label: Commons.I18n.t("vms.takeSnapshot"), icon: "snapshot",
+          run: free(function() { root.takeSnapshot(name, Model.snapshotName(new Date(), root.snapshots)) }) }
+        case "taskManager": return { label: Commons.I18n.t("common.openInTaskManager"), icon: "task.manager", run: function() { root.showInTaskManager(name) } }
+        case "files": return { label: Commons.I18n.t("vms.showInFiles"), icon: "files", run: function() { Quickshell.execDetached(["xdg-open", vm.path]) } }
+        case "forceOff": return { label: Commons.I18n.t("vms.forceOffMore"), icon: "ui.close", destructive: true, run: function() { root.forceOff(name) } }
+        case "delete": return { label: Commons.I18n.t("vms.deleteVm"), icon: "ui.delete", destructive: true, run: free(function() { root.askDelete(name) }) }
+      }
+    }))
   }
 
   // The new VM's page shows when it is made, if the New VM page still does.
@@ -638,6 +680,15 @@ Item {
               else if (event.key === Qt.Key_Up || event.text === "k") { root.step(-1); event.accepted = true }
               else if (event.key === Qt.Key_Home) { root.step(-1000); event.accepted = true }
               else if (event.key === Qt.Key_End) { root.step(1000); event.accepted = true }
+              else if (Util.opensMenu(event)) {
+                for (var i = 0; i < vmRows.count; i++) {
+                  var row = vmRows.itemAt(i)
+                  if (!row || !row.current) continue
+                  row.reveal()
+                  root.openVmMenu(row.vm, row, Style.size(40), row.height)
+                }
+                event.accepted = true
+              }
             }
 
             Flickable {
@@ -654,8 +705,10 @@ Item {
                 spacing: Style.spacing.sm
 
                 Repeater {
+                  id: vmRows
                   model: root.listRows
                   delegate: VmRow {
+                    id: listRow
                     required property var modelData
                     width: vmColumn.width
                     vm: modelData
@@ -668,12 +721,18 @@ Item {
                     foreground: Commons.Color.foreground
                     // The sidebar's own tint under the rows.
                     surface: Qt.tint(Commons.Color.background, sidebar.color)
-                    onCurrentChanged: if (current) listFlick.contentY = Math.max(0, Math.min(y, listFlick.contentHeight - listFlick.height))
+                    function reveal() { listFlick.contentY = Math.max(0, Math.min(y, listFlick.contentHeight - listFlick.height)) }
+                    onCurrentChanged: if (current) reveal()
                     onClicked: {
                       root.selected = modelData.name
                       vmList.forceActiveFocus(Qt.MouseFocusReason)
                     }
                     onPowerToggled: root.power(modelData)
+                    onMenuRequested: function(x, y) {
+                      root.selected = modelData.name
+                      vmList.forceActiveFocus(Qt.MouseFocusReason)
+                      root.openVmMenu(modelData, listRow, x, y)
+                    }
                   }
                 }
 
@@ -740,6 +799,8 @@ Item {
         }
       }
     }
+
+    ContextMenu { id: menu; parent: window.contentItem }
 
     ConfirmDialog {
       id: confirm
@@ -1035,6 +1096,11 @@ Item {
         b.forceActiveFocus()
         return true
       }
+      // Clone…: the form for the copy's name, with the keyboard in it.
+      function startClone() {
+        root.cloneFor = detail.vm.name
+        Qt.callLater(function() { cloneName.text = Model.cloneName(detail.vm.name, root.vms); cloneName.forceActiveFocus(); cloneName.selectAll() })
+      }
       // Which section a saved setting is in, for its Saving… and Saved.
       function saveNote(keys) {
         var s = root.saveState
@@ -1088,10 +1154,7 @@ Item {
           // The form's Clone holds the spinner while the form shows.
           busy: detail.tag === "clone" && !cloneRow.visible
           enabled: !detail.busy || busy
-          onClicked: {
-            root.cloneFor = detail.vm.name
-            Qt.callLater(function() { cloneName.text = Model.cloneName(detail.vm.name, root.vms); cloneName.forceActiveFocus(); cloneName.selectAll() })
-          }
+          onClicked: detail.startClone()
         }
         Button {
           id: showButton
@@ -1240,7 +1303,7 @@ Item {
           trailingIconText: Icons.glyph("ui.open-external")
           text: Commons.I18n.t("vms.taskManager")
           tooltipText: Commons.I18n.t("vms.taskManagerTip")
-          onClicked: Quickshell.execDetached(["karchy-task-manager", "processes", "vm:" + detail.vm.name])
+          onClicked: root.showInTaskManager(detail.vm.name)
         }
       }
 
@@ -1564,7 +1627,7 @@ Item {
             busy: detail.tag === "snapshot"
             onClicked: {
               if (!Model.validName(snap)) return
-              root.act(detail.vm.name, "snapshot-create", ["snapshot", "create", detail.vm.name, snap], "snapshot")
+              root.takeSnapshot(detail.vm.name, snap)
               snapName.edited = false
               snapName.text = snapName.suggested
             }
@@ -1646,9 +1709,7 @@ Item {
           actionText: Commons.I18n.t("vms.deleteVm")
           actionBusy: detail.tag === "delete"
           actionEnabled: detail.editable || actionBusy
-          onTriggered: root.ask(Commons.I18n.t("vms.deleteAsk").arg(detail.vm.name), Commons.I18n.t("common.delete"), function() {
-            root.act(detail.vm.name, "delete", ["delete", detail.vm.name, "--yes"], "delete")
-          })
+          onTriggered: root.askDelete(detail.vm.name)
         }
       }
 

@@ -2549,6 +2549,7 @@
   "vms.startWhenCreated": "Start when created",
   "vms.createVm": "Create VM",
   "vms.showScreen": "Show screen",
+  "vms.showInFiles": "Show in Files",
   "vms.bootOnce": "Boot once from ISO…",
   "vms.usage": "Usage",
   "vms.cpuOf": {

@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled, problemNames: problemNames, panelRows: panelRows }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled, problemNames: problemNames, panelRows: panelRows, vmMenu: vmMenu }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -142,5 +142,20 @@ assert.strictEqual(M.growSuggestion(0), "2")
 assert.strictEqual(M.cloneName("arch", [{ name: "arch" }]), "arch-copy")
 assert.strictEqual(M.cloneName("arch", [{ name: "arch" }, { name: "arch-copy" }, { name: "arch-copy-2" }]), "arch-copy-3")
 assert.ok(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(M.cloneName("a".repeat(40), [{ name: "a".repeat(40) + "-copy" }])), "a name karchy-vm takes")
+
+// The right-click menu: "name" where it can be chosen, "(name)" where it
+// can't, "|" between groups.
+const menu = (vm, act) => M.vmMenu(vm, act).map(g => g.map(e => e.enabled ? e.id : "(" + e.id + ")").join(" ")).join(" | ")
+assert.strictEqual(menu(running, null), "screen restart stop | taskManager files | forceOff (delete)")
+assert.strictEqual(menu(stopped, null), "start | clone snapshot | files | delete")
+assert.strictEqual(menu(ignored, null), menu(running, null))
+// A shutdown under way can still be forced; any other action holds it all.
+assert.strictEqual(menu(running, { action: "stop" }), "screen (restart) (stop) | taskManager files | forceOff (delete)")
+assert.strictEqual(menu(running, { action: "set:cpus" }), "screen (restart) (stop) | taskManager files | (forceOff) (delete)")
+assert.strictEqual(menu(Object.assign({}, running, { state: "starting" }), { action: "start" }), "(screen) (restart) (stop) | (taskManager) files | (forceOff) (delete)")
+// A start or a restart of a VM the list still has as off.
+assert.strictEqual(menu(stopped, { action: "start" }), "(screen) (restart) (stop) | (taskManager) files | (forceOff) (delete)")
+assert.strictEqual(menu(stopped, { action: "clone" }), "(start) | (clone) (snapshot) | files | (delete)")
+assert.deepStrictEqual(M.vmMenu(null, null), [])
 
 console.log("vms-model: ok")
