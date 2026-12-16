@@ -201,7 +201,7 @@ FocusScope {
           event.accepted = true
         }
         else if (sel !== "" && event.key === Qt.Key_Delete) { root.window.endSelected(); event.accepted = true }
-        else if (sel !== "" && (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier)))) {
+        else if (sel !== "" && Util.opensMenu(event)) {
           if (view.currentItem) root.menuRequested(sel, view.currentItem, Style.spacing.xxl, view.currentItem.height)
           event.accepted = true
         }
@@ -251,9 +251,14 @@ FocusScope {
             root.window.selectedKey = rowItem.rowKey
             view.currentIndex = rowItem.index
             view.forceActiveFocus(Qt.MouseFocusReason)
+          }
+          onClicked: function(mouse) {
             if (mouse.button === Qt.RightButton) root.menuRequested(rowItem.rowKey, rowItem, mouse.x, mouse.y)
           }
-          onDoubleClicked: if (rowItem.rowType === "unit" && rowItem.model.count > 1) Sampler.units.toggle(rowItem.rowKey)
+          onDoubleClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) root.menuRequested(rowItem.rowKey, rowItem, mouse.x, mouse.y)
+            else if (rowItem.rowType === "unit" && rowItem.model.count > 1) Sampler.units.toggle(rowItem.rowKey)
+          }
         }
 
         // ---------- Wide ----------

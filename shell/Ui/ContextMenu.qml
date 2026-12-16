@@ -7,8 +7,8 @@ import qs.Ui
 // The right-click menu, and the menus of the command bar's New, Sort and
 // View. Each entry is { label, icon, keys, run, destructive, checked,
 // enabled, separator }; a separator entry is only a rule. Opens where it is
-// asked to and stays inside the window. Up and Down (or j and k) move, Enter
-// chooses, Escape closes.
+// asked to and stays inside the window. Up and Down (or j and k), Home and
+// End move, Enter chooses, Escape closes.
 Controls.Popup {
   id: root
 
@@ -28,6 +28,19 @@ Controls.Popup {
     root.at = item.mapToItem(root.parent, x, y)
     root.cursor = root.next(-1, 1)
     root.open()
+  }
+
+  // A key while it is open. The menu's own handler, and that of a menu that
+  // leaves the keyboard where it is (`focus: false`, Ui/TextMenu).
+  function handleKey(event) {
+    InputMode.keyPressed()
+    if (event.key === Qt.Key_Down || event.text === "j") root.cursor = root.next(root.cursor, 1)
+    else if (event.key === Qt.Key_Up || event.text === "k") root.cursor = root.next(root.cursor, -1)
+    else if (event.key === Qt.Key_Home) root.cursor = root.next(-1, 1)
+    else if (event.key === Qt.Key_End) root.cursor = root.next(rows.length, -1)
+    else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) root.choose(root.cursor)
+    else return
+    event.accepted = true
   }
 
   function next(from, step) {
@@ -55,9 +68,20 @@ Controls.Popup {
   focus: true
   padding: Style.spacing.xs
   closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
-  implicitWidth: Math.max(Style.size(200), column.implicitWidth + padding * 2)
-  // Never taller than the window: at a large text size the right-click menu
-  // is, and then it scrolls.
+  implicitWidth: Math.max(Style.size(200), root.widest + padding * 2)
+  // The widest entry, uncut.
+  property real widest: 0
+  function measure() {
+    let w = 0
+    for (let i = 0; i < repeater.count; i++) {
+      const row = repeater.itemAt(i)
+      if (row) w = Math.max(w, row.implicitWidth)
+    }
+    root.widest = Math.ceil(w)
+  }
+  // Never wider than the window (a long entry is cut short), and never
+  // taller: at a large text size the right-click menu is, and then it scrolls.
+  width: root.parent ? Math.min(implicitWidth, root.parent.width - Style.spacing.sm * 2) : implicitWidth
   height: root.parent ? Math.min(implicitHeight, root.parent.height - Style.spacing.sm * 2) : implicitHeight
 
   background: BorderSurface {
@@ -76,7 +100,7 @@ Controls.Popup {
 
   contentItem: Flickable {
     id: flick
-    implicitWidth: column.implicitWidth
+    implicitWidth: root.widest
     implicitHeight: column.implicitHeight
     contentWidth: width
     contentHeight: column.implicitHeight
@@ -90,25 +114,22 @@ Controls.Popup {
       id: column
       width: flick.width
       focus: true
-      Keys.onPressed: function(event) {
-        InputMode.keyPressed()
-        if (event.key === Qt.Key_Down || event.text === "j") { root.cursor = root.next(root.cursor, 1); event.accepted = true }
-        else if (event.key === Qt.Key_Up || event.text === "k") { root.cursor = root.next(root.cursor, -1); event.accepted = true }
-        else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.choose(root.cursor); event.accepted = true }
-      }
+      Keys.onPressed: function(event) { root.handleKey(event) }
 
       Repeater {
         id: repeater
         model: root.rows
+        onItemAdded: root.measure()
         delegate: Item {
           id: row
           required property var modelData
           required property int index
           readonly property bool usable: !modelData.separator && modelData.enabled !== false
           readonly property bool current: root.cursor === index
-          width: Math.max(implicitWidth, column.width)
-          implicitWidth: rowContent.implicitWidth + Style.spacing.controlPaddingX * 2
+          width: column.width
+          implicitWidth: iconText.width + rowContent.spacing + labelText.implicitWidth + Style.spacing.controlPaddingX * 2
             + (row.modelData.keys || row.modelData.more ? keysText.implicitWidth + Style.spacing.huge * 2 : 0)
+          onImplicitWidthChanged: root.measure()
           implicitHeight: modelData.separator ? Style.spacing.md : Style.spacing.popupRowHeight
 
           Rectangle {
@@ -137,6 +158,7 @@ Controls.Popup {
             x: Style.spacing.controlPaddingX
             spacing: Style.spacing.lg
             Text {
+              id: iconText
               width: Style.font.icon * 1.4
               anchors.verticalCenter: parent.verticalCenter
               horizontalAlignment: Text.AlignHCenter
@@ -148,7 +170,11 @@ Controls.Popup {
               font.pixelSize: Style.font.icon
             }
             Text {
+              id: labelText
               anchors.verticalCenter: parent.verticalCenter
+              width: Math.min(implicitWidth, row.width - rowContent.x - x - Style.spacing.controlPaddingX
+                - (keysText.visible ? keysText.implicitWidth + Style.spacing.lg : 0))
+              elide: Text.ElideMiddle
               textFormat: Text.PlainText
               text: row.modelData.label || ""
               color: !row.usable ? Commons.Color.disabledText(Commons.Color.popups.text)

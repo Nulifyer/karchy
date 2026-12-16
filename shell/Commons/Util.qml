@@ -158,6 +158,12 @@ QtObject {
     return key
   }
 
+  // The key that opens the context menu of what the keyboard is on: the menu
+  // key, or Shift+F10 on a keyboard without one.
+  function opensMenu(event) {
+    return event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier) !== 0)
+  }
+
   function editsFilter(event, text) {
     if (!text) return false
     // Alt/Meta-modified sequences belong to other shortcuts — never edit here.

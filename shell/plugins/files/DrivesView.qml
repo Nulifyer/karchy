@@ -28,6 +28,11 @@ FocusScope {
 
   function activate(i) { if (i >= 0 && i < root.all.length) root.drives.open(root.all[i]) }
 
+  function tileAt(i) {
+    const n = root.drives.devices.length
+    return i < n ? deviceGroup.tileAt(i) : networkGroup.tileAt(i - n)
+  }
+
   Keys.onPressed: function(event) {
     InputMode.keyPressed()
     const perRow = Math.max(1, Math.floor((flick.width - Style.spacing.panelPadding * 2 + Style.spacing.lg) / (root.tileWidth + Style.spacing.lg)))
@@ -39,7 +44,12 @@ FocusScope {
     else if (event.key === Qt.Key_Home) next = 0
     else if (event.key === Qt.Key_End) next = root.all.length - 1
     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) { root.activate(root.cursor); event.accepted = true; return }
-    else if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) { root.menuRequested(root.all[root.cursor], root, Style.size(40), Style.size(40)); event.accepted = true; return }
+    else if (Util.opensMenu(event)) {
+      const tile = root.tileAt(root.cursor)
+      if (tile) root.menuRequested(root.all[root.cursor], tile, Style.size(40), tile.height / 2)
+      event.accepted = true
+      return
+    }
     if (next < 0 && event.key !== Qt.Key_Left && event.key !== Qt.Key_Up) return
     root.cursor = Math.max(0, Math.min(root.all.length - 1, next))
     event.accepted = true
@@ -72,6 +82,7 @@ FocusScope {
       }
 
       Group {
+        id: deviceGroup
         title: Commons.I18n.t("files.devicesDrives")
         places: root.drives.devices
         offset: 0
@@ -79,6 +90,7 @@ FocusScope {
       }
 
       Group {
+        id: networkGroup
         title: Commons.I18n.t("files.networkLocations")
         places: root.drives.network
         offset: root.drives.devices.length
@@ -109,6 +121,7 @@ FocusScope {
     property int offset: 0
     property string empty: ""
     property alias trailing: actions.data
+    function tileAt(i) { return tiles.itemAt(i) }
     Layout.fillWidth: true
     spacing: Style.spacing.lg
 
@@ -160,6 +173,7 @@ FocusScope {
       Layout.fillWidth: true
       spacing: Style.spacing.lg
       Repeater {
+        id: tiles
         model: group.places
         delegate: Tile {
           required property var modelData

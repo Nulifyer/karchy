@@ -163,7 +163,7 @@ FocusScope {
       event.accepted = true
       return
     }
-    if (event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) {
+    if (Util.opensMenu(event)) {
       const item = root.view.itemAtIndex(Math.max(0, root.current))
       root.menuAt(root.current, item || root, Style.size(40), root.rowHeight)
       event.accepted = true

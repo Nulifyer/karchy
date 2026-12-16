@@ -20,7 +20,7 @@
 #              window gives itself. The steps are played first, in order,
 #              separated by spaces:
 #                Tab Shift+Tab Up Down Left Right Return Escape Space Home End
-#                PageUp PageDown Backspace Delete F5      a key
+#                PageUp PageDown Backspace Delete F5 Menu Shift+F10   a key
 #                Ctrl+f  Alt+Return                        a chord
 #                j                                         one character
 #                text=firefox                              typed text (no spaces)

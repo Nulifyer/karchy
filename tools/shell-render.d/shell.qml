@@ -107,7 +107,7 @@ ShellRoot {
     Tab: Qt.Key_Tab, Down: Qt.Key_Down, Up: Qt.Key_Up, Left: Qt.Key_Left, Right: Qt.Key_Right,
     Return: Qt.Key_Return, Enter: Qt.Key_Return, Escape: Qt.Key_Escape, Space: Qt.Key_Space, End: Qt.Key_End,
     Home: Qt.Key_Home, PageDown: Qt.Key_PageDown, PageUp: Qt.Key_PageUp, Backspace: Qt.Key_Backspace,
-    Delete: Qt.Key_Delete, F5: Qt.Key_F5
+    Delete: Qt.Key_Delete, F5: Qt.Key_F5, Menu: Qt.Key_Menu
   })
 
   // One step: a key, a chord, text, a click, a wheel or a pause. False for a step
@@ -138,6 +138,8 @@ ShellRoot {
       return Number(step.slice(5))
     } else if (step === "Backtab" || step === "Shift+Tab") {
       events.keyClick(Qt.Key_Backtab, Qt.ShiftModifier, 0)
+    } else if (step === "Shift+F10") {
+      events.keyClick(Qt.Key_F10, Qt.ShiftModifier, 0)
     } else if (step.indexOf("Ctrl+") === 0 || step.indexOf("Alt+") === 0) {
       var plus = step.indexOf("+")
       var name = step.slice(plus + 1)

@@ -46,8 +46,11 @@ FocusScope {
     else if (event.key === Qt.Key_End) { root.cursor = root.usable[root.usable.length - 1]; event.accepted = true }
     else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) && root.cursor >= 0) {
       root.chosen(root.rows[root.cursor]); event.accepted = true
-    } else if ((event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier))) && root.cursor >= 0) {
-      root.menuRequested(root.rows[root.cursor], root, Style.size(40), Style.size(40)); event.accepted = true
+    } else if (Util.opensMenu(event) && root.cursor >= 0) {
+      flick.reveal(root.cursor)
+      const item = repeater.itemAt(root.cursor)
+      if (item) root.menuRequested(root.rows[root.cursor], item, Style.size(40), item.height)
+      event.accepted = true
     }
   }
 
