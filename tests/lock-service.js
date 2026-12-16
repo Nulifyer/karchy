@@ -105,19 +105,61 @@ eq([lock.wakeProcess.running, resumeTime(lock.idleBlankTimer)], [false, true], "
 // volume key, and the key is Hyprland's own binding: the lock follows the
 // compositor's idle time (lockIdleMonitor) to turn the screen off again.
 function withIdleMonitor(state) {
-  state.lockIdleMonitor = { isIdle: false }
+  state.lockIdleMonitor = { isIdle: false, get enabled() { return qml.binding(state, "lockIdleMonitor", "enabled") } }
   const changed = qml.handler(state, "lockIdleMonitor", "onIsIdleChanged")
   state.input = quiet => { state.lockIdleMonitor.isIdle = quiet; changed() }
+  const countdownEnded = qml.handler(state, "idleBlankTimer", "onTriggered")
+  state.endCountdown = () => { state.idleBlankTimer.running = false; countdownEnded() }
   return state
 }
 
 lock = withIdleMonitor(lockScreen())
-eq(qml.binding(lock, "lockIdleMonitor", "enabled"), true, "the lock follows the compositor's idle time while locked")
-lock.runBlank()
-lock.blankProcess.running = false
+eq(lock.lockIdleMonitor.enabled, true, "the lock follows the compositor's idle time while locked")
+lock.armBlankTimer()
+lock.input(true)
+lock.endCountdown()
+eq([lock.screenDark, lock.fingerprintPaused, lock.blankProcess.running], [true, true, true], "left alone, the lock turns the screen off and rests the reader")
+
+// The key wakes the lock as a key on it does: the reader is back at once,
+// and the usual countdown runs.
 lock.input(false)
+eq([lock.screenDark, lock.wakeProcess.running], [false, true], "a key the lock never sees wakes it")
+eq([lock.fingerprintPaused, lock.fingerprintRetryTimer.running, lock.fingerprintRetryTimer.interval], [false, true, FingerprintModel.MATCH_RETRY_MS], "…with the fingerprint reader back at once")
+eq([lock.idleBlankTimer.running, lock.idleBlankTimer.interval], [true, 5000], "…and the usual countdown")
+
+// More such keys while it is lit start nothing new.
+const retries = lock.fingerprintRetryTimer.restarts
+lock.wakeProcess.running = false
+lock.input(true)
+lock.input(false)
+eq([lock.fingerprintRetryTimer.restarts, lock.wakeProcess.running], [retries, false], "keys while the lock is lit start no new attempt and no command")
+
+// The countdown ending under such keys waits for them to stop, so the next
+// one is a change the compositor reports.
+lock.blankProcess.running = false
+lock.endCountdown()
+eq([lock.screenDark, lock.blankProcess.running, lock.idleBlankTimer.running], [false, false, false], "the countdown ending while keys still come rests nothing")
+lock.input(true)
+eq([lock.screenDark, lock.fingerprintPaused, lock.blankProcess.running], [true, true, true], "…and the lock rests once they have been quiet")
+
+// A screen lit behind the lock's back while the compositor already counted
+// input (a key right after the idle service turned the screen off) reports
+// no change: the quiet that follows turns it off again.
+lock.blankProcess.running = false
 lock.input(true)
 eq(lock.blankProcess.running, true, "a screen lit behind the lock's back goes off again once input is quiet")
+
+// Where the power source has a screensaver, the lock screen left alone shows it.
+lock = withIdleMonitor(lockScreen({ saverWanted: true }))
+lock.armBlankTimer()
+lock.endCountdown()
+eq([lock.saverCheck.running, lock.blankProcess.running], [false, false], "with a screensaver, too, the countdown waits for input to be quiet")
+lock.input(true)
+eq([lock.saverCheck.running, lock.blankProcess.running], [true, false], "…then asks for the screensaver")
+lock = withIdleMonitor(lockScreen({ saverShown: true }))
+lock.input(false)
+lock.input(true)
+eq([lock.saverCheck.running, lock.blankProcess.running, lock.wakeProcess.running], [false, false, false], "a screensaver on the lock screen goes on through keys the lock never sees")
 
 // Not while the lock screen is lit and counting down, checking a password, or showing the screensaver.
 lock = withIdleMonitor(lockScreen())
@@ -130,6 +172,8 @@ eq(lock.blankProcess.running, false, "…and a password check to finish")
 lock = withIdleMonitor(lockScreen({ lockRequested: false, screenDark: true }))
 lock.input(true)
 eq(lock.blankProcess.running, false, "…and does nothing once unlocked")
-eq(qml.binding(lock, "lockIdleMonitor", "enabled"), false, "the lock stops following idle time once unlocked")
+lock.input(false)
+eq(lock.wakeProcess.running, false, "…also for input")
+eq(lock.lockIdleMonitor.enabled, false, "the lock stops following idle time once unlocked")
 
 console.log("lock-service: ALL PASS")

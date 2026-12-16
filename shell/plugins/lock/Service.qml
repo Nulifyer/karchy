@@ -1083,6 +1083,10 @@ Item {
         root.armBlankTimer()
         return
       }
+      // The lock rests only once input is quiet, so the next input, even a
+      // key bound in Hyprland that never reaches the lock screen, is one
+      // lockIdleMonitor reports. It rests the lock when the quiet time ends.
+      if (lockIdleMonitor.enabled && !lockIdleMonitor.isIdle) return
       // Only a password check in flight should hold the display up. The
       // fingerprint PAM stays armed for the whole lock, so gating on
       // `authenticating` here would keep the panel lit until unlock.
@@ -1103,18 +1107,26 @@ Item {
   }
 
   // Hyprland turns the screen on for any key, and a key bound there (volume,
-  // brightness) never reaches the lock screen: nothing counted down again,
-  // and a screen the lock had turned off stayed on until the unlock or the
-  // next sleep. So the lock follows the compositor's own idle time: once
-  // input has been quiet for the usual few seconds, with the screen meant to
-  // be off and no countdown pending, it turns the screen off again.
+  // brightness, the power key) never reaches the lock screen: nothing counted
+  // down again or brought the rested fingerprint reader back. So the lock
+  // follows the compositor's own idle time. Input with the screen off wakes
+  // the lock as a key on it does. Once input has been quiet for the usual few
+  // seconds with no countdown pending, a screen meant to be off goes off
+  // again, and a lock screen whose countdown ended under that input rests.
   IdleMonitor {
     id: lockIdleMonitor
     enabled: root.lockRequested
     timeout: idleBlankTimer.idleMs / 1000
     respectInhibitors: false
     onIsIdleChanged: {
-      if (isIdle && root.lockRequested && root.screenDark && !root.authenticatingPassword && !idleBlankTimer.running) root.runBlank()
+      if (!root.lockRequested) return
+      if (isIdle) {
+        if (root.authenticatingPassword || idleBlankTimer.running) return
+        if (root.screenDark) root.runBlank()
+        else if (!root.saverShown) root.rest()
+      } else if (root.screenDark) {
+        root.runWake()
+      }
     }
   }
 
