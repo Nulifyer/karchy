@@ -8,4 +8,12 @@
 # notification before anything listens for it. Waits for the bus name to
 # appear, up to the given seconds (default 30); fails if it never does.
 
+# Called from outside the session, the environment may name no bus; the
+# person's bus is found from the runtime folder (as karchy-notification-send
+# does).
+if [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} && -S ${XDG_RUNTIME_DIR:-/run/user/$UID}/bus ]]; then
+  unset DBUS_SESSION_BUS_ADDRESS
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
+fi
+
 exec gdbus wait --session --timeout "${1:-30}" org.freedesktop.Notifications

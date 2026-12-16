@@ -275,6 +275,16 @@ fi
 
 hint_count=$((${#hints[@]} / 3))
 
+# Called from outside the session (over SSH, by a service acting for the
+# person, through sudo -u) the environment may name no bus. busctl finds the
+# person's bus from the runtime folder, so that is named where the bus is
+# there. An address that is set but empty is taken away: busctl would take it
+# as the address, and look nowhere else.
+if [[ -z ${DBUS_SESSION_BUS_ADDRESS:-} && -S ${XDG_RUNTIME_DIR:-/run/user/$UID}/bus ]]; then
+  unset DBUS_SESSION_BUS_ADDRESS
+  export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$UID}"
+fi
+
 # Call org.freedesktop.Notifications.Notify directly — never notify-send. Its
 # argv parsing is the surface that reinterprets a relayed headline like
 # `--hint=…` or `-rf` as options or hints; busctl takes each value as one typed

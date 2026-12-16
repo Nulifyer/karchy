@@ -377,6 +377,8 @@ jobs:
         run: tests/linked-configs.sh
       - name: A reminder and its Snooze (D-261)
         run: tests/reminder.sh
+      - name: A notification sent from outside the session finds the person's bus
+        run: tests/notification-send.sh
       - name: An NVIDIA driver updated under the loaded module (D-270)
         run: tests/hw-nvidia-stale.sh
 
