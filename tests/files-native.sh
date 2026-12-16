@@ -38,6 +38,53 @@ out=$(XDG_DATA_HOME="$t/data" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscree
 echo "$out"
 [[ $out == *"ALL PASS"* ]]
 
+# The Trash on drives (tests/files-native/trash-drive.qml). The drives are
+# folders here bind-mounted on themselves in a mount namespace of this
+# person's own, so they are volumes in the mount table without root or a
+# loop device: "good" with a .Trash-$uid whose records name a comma, a ;, a
+# backslash, an escaped name, an absolute path, a ".." and a link off the
+# drive, and a sticky .Trash; "bad" with .Trash-$uid a link to a folder
+# outside and a .Trash without the sticky bit. Nothing outside "good" may
+# change.
+d="$t/drives"
+uid=$(id -u)
+mkdir -p "$d/good/docs" "$d/good/.Trash-$uid"/{files,info} "$d/good/.Trash/$uid"/{files,info} \
+  "$d/bad/.Trash/$uid"/{files,info} "$d/outside/trash"/{files,info} "$d/home"
+chmod 1777 "$d/good/.Trash"
+chmod 777 "$d/bad/.Trash"
+ln -s ../outside/trash "$d/bad/.Trash-$uid"
+ln -s ../outside "$d/good/link"
+trashed() {  # trash folder, name in it, its Path=
+  echo "$2" >"$1/files/$2"
+  printf '[Trash Info]\nPath=%s\nDeletionDate=2026-01-01T00:00:00\n' "$3" >"$1/info/$2.trashinfo"
+}
+g="$d/good/.Trash-$uid"
+trashed "$g" 'a,b.txt' 'docs/a,b.txt'
+trashed "$g" 'x;y.txt' 'docs/x;y.txt'
+trashed "$g" 'back\slash.txt' 'docs/back\slash.txt'
+trashed "$g" escaped.txt 'docs/caf%C3%A9%20menu%25.txt'
+trashed "$g" abs.txt "$d/outside/abs.txt"
+trashed "$g" up.txt '../outside/up.txt'
+trashed "$g" via.txt 'link/via.txt'
+trashed "$d/good/.Trash/$uid" shared.txt shared.txt
+trashed "$d/outside/trash" victim.txt victim.txt
+trashed "$d/bad/.Trash/$uid" unsticky.txt unsticky.txt
+untouched() { (cd "$d" && find outside bad -printf '%p %y %s\n' | sort); }
+before=$(untouched)
+if unshare -rm true 2>/dev/null; then
+  # shellcheck disable=SC2016 # $1 to $4 are the inner shell's
+  drive=$(XDG_DATA_HOME="$d/home" QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$build/qml" \
+    timeout 60 unshare -rm bash -c 'mount --bind "$1/good" "$1/good" && mount --bind "$1/bad" "$1/bad" &&
+      exec unshare --user --map-user="$2" --map-group="$3" qml6 "$4" -- "$1"' \
+    _ "$d" "$uid" "$(id -g)" "$repo/tests/files-native/trash-drive.qml" 2>&1 | grep -E "PASS|FAIL|TIMEOUT" | sed 's/^qml: //')
+  if [[ $(untouched) == "$before" ]]; then drive+=$'\nPASS nothing outside the good drive was made or deleted'
+  else drive+=$'\nFAIL nothing outside the good drive was made or deleted'; fi
+  echo "$drive"
+  [[ $drive == *"ALL PASS"* && $drive != *"FAIL"* ]]
+else
+  echo "skip the Trash on drives: this kernel gives no user namespaces"
+fi
+
 # Archives (D-208): tests/files-native/archives.qml on archives made here.
 a="$t/archives"
 mkdir -p "$a/Z/sub" "$a/out" "$a/into/Z/sub" "$a/src"

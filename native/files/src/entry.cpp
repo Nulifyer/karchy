@@ -6,13 +6,13 @@
 #include <QFile>
 #include <QMimeDatabase>
 #include <QSet>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QStorageInfo>
 #include <QUrl>
 
 #include <gio/gio.h>
 
+#include <cerrno>
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -207,14 +207,6 @@ void readTrashDir(const QString &root, const QString &topdir, Listing::Result &r
   const auto infos = info.entryList({"*.trashinfo"}, QDir::Files | QDir::Hidden);
   for (const auto &file : infos) {
     if (cancel.load(std::memory_order_relaxed)) return;
-    // Plain key=value lines; not QSettings, which reads a comma as a list.
-    QString rawPath, rawDate;
-    QFile infoFile(info.filePath(file));
-    if (!infoFile.open(QIODevice::ReadOnly)) continue;
-    for (const auto &line : QString::fromUtf8(infoFile.readAll()).split('\n')) {
-      if (line.startsWith("Path=")) rawPath = line.mid(5).trimmed();
-      else if (line.startsWith("DeletionDate=")) rawDate = line.mid(13).trimmed();
-    }
     const QString name = file.chopped(10);
     const QString filePath = root + "/files/" + name;
     struct stat st;
@@ -224,12 +216,12 @@ void readTrashDir(const QString &root, const QString &topdir, Listing::Result &r
     e.path = filePath;
     e.id = filePath;
     e.uri = QUrl::fromLocalFile(filePath).toString(QUrl::FullyEncoded);
-    QString orig = QUrl::fromPercentEncoding(rawPath.toUtf8());
-    if (!orig.startsWith('/')) orig = topdir + '/' + orig;
-    e.origPath = orig;
-    e.name = QFileInfo(orig).fileName();
-    const auto when = QDateTime::fromString(rawDate, Qt::ISODate);
-    e.deleted = when.isValid() ? when.toMSecsSinceEpoch() : 0;
+    // An entry whose Path isn't allowed is listed by its name in the Trash,
+    // with no place to go back to: Restore refuses it, Delete takes it.
+    const Listing::TrashInfo ti = Listing::readTrashInfo(info.filePath(file), root, topdir);
+    e.origPath = ti.origPath;
+    if (!ti.origPath.isEmpty()) e.name = QFileInfo(ti.origPath).fileName();
+    e.deleted = ti.deleted;
     e.isDir = S_ISDIR(st.st_mode);
     e.isLink = S_ISLNK(st.st_mode);
     e.size = e.isDir ? 0 : st.st_size;
@@ -322,9 +314,100 @@ QList<QPair<QString, QString>> Listing::trashRoots() {
     const QString &root = m.first;
     if (root == "/" || root == homeMount || seen.contains(root)) continue;
     seen.insert(root);
-    out.push_back({root + "/.Trash-" + uid, root});
-    out.push_back({root + "/.Trash/" + uid, root});
+    for (const QString &dir : {root + "/.Trash-" + uid, root + "/.Trash/" + uid})
+      if (trashRootUsable(dir, root)) out.push_back({dir, root});
   }
+  return out;
+}
+
+namespace {
+
+// A real folder (lstat: not a link to one). `absentOk`: or nothing there.
+bool realDir(const QString &path, bool absentOk, struct stat *out = nullptr) {
+  struct stat st;
+  if (lstat(QFile::encodeName(path).constData(), &st) != 0) return absentOk && errno == ENOENT;
+  if (out) *out = st;
+  return S_ISDIR(st.st_mode);
+}
+
+// The parent of `path` as it resolves on disk (links followed), from the
+// nearest folder of it that exists.
+QString resolvedParent(const QString &path) {
+  QString dir = QFileInfo(path).absolutePath();
+  for (;;) {
+    const QString real = QFileInfo(dir).canonicalFilePath();
+    if (!real.isEmpty()) return real;
+    const QString up = QFileInfo(dir).absolutePath();
+    if (up == dir) return {};
+    dir = up;
+  }
+}
+
+bool within(const QString &path, const QString &dir) {
+  return path == dir || path.startsWith(dir == "/" ? dir : dir + '/');
+}
+
+}
+
+bool Listing::trashRootUsable(const QString &root, const QString &topdir) {
+  if (topdir.isEmpty()) return true;
+  const QString uid = QString::number(getuid());
+  struct stat st;
+  if (root == topdir + "/.Trash/" + uid) {
+    // Shared by everyone on the volume: only the sticky bit keeps others
+    // from replacing this person's folder in it.
+    if (!realDir(topdir + "/.Trash", false, &st) || !(st.st_mode & S_ISVTX)) return false;
+  } else if (root != topdir + "/.Trash-" + uid) {
+    return false;
+  }
+  // A volume without owners (FAT, exFAT, NTFS) gives every file to the
+  // person it is mounted for, so this holds there too.
+  if (!realDir(root, false, &st) || st.st_uid != getuid()) return false;
+  return realDir(root + "/files", true) && realDir(root + "/info", true);
+}
+
+Listing::TrashInfo Listing::readTrashInfo(const QString &infoFile, const QString &root, const QString &topdir) {
+  TrashInfo out;
+  QFile f(infoFile);
+  if (!f.open(QIODevice::ReadOnly)) return out;
+  // Plain key=value lines in the [Trash Info] group: not QSettings, which
+  // reads a comma as a list and a ; or \ as more than a character.
+  // A key there twice counts the first time, as the specification says.
+  QByteArray rawPath, rawDate;
+  bool inGroup = false, hasPath = false, hasDate = false;
+  for (const QByteArray &whole : f.read(64 * 1024).split('\n')) {
+    const QByteArray line = whole.trimmed();
+    if (line.startsWith('[')) inGroup = line == "[Trash Info]";
+    else if (!inGroup) continue;
+    else if (!hasPath && line.startsWith("Path=")) { rawPath = line.mid(5); hasPath = true; }
+    else if (!hasDate && line.startsWith("DeletionDate=")) { rawDate = line.mid(13); hasDate = true; }
+  }
+  const auto when = QDateTime::fromString(QString::fromLatin1(rawDate), Qt::ISODate);
+  out.deleted = when.isValid() ? when.toMSecsSinceEpoch() : 0;
+
+  const QByteArray bytes = QByteArray::fromPercentEncoding(rawPath);
+  if (bytes.isEmpty() || bytes.contains('\0')) return out;
+  const QString p = QFile::decodeName(bytes);
+  for (const auto &part : p.split('/'))
+    if (part == "..") return out;
+  if (p.startsWith('/')) {
+    // Only the home trash may name a place anywhere.
+    if (topdir.isEmpty()) out.origPath = QDir::cleanPath(p);
+    return out;
+  }
+  // A relative path is from the folder the trash folder is in: the volume,
+  // or for the home trash $XDG_DATA_HOME.
+  const QString base = topdir.isEmpty() ? QFileInfo(root).absolutePath() : topdir;
+  const QString orig = QDir::cleanPath(base + '/' + p);
+  if (!within(orig, base) || orig == base) return out;
+  if (!topdir.isEmpty()) {
+    // And stays on the volume as its folders resolve: a link on the drive
+    // can't lead Restore elsewhere.
+    const QString top = QFileInfo(topdir).canonicalFilePath();
+    const QString parent = resolvedParent(orig);
+    if (top.isEmpty() || parent.isEmpty() || !within(parent, top)) return out;
+  }
+  out.origPath = orig;
   return out;
 }
 

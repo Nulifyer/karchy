@@ -14,7 +14,6 @@
 #include <QMimeData>
 #include <QPointer>
 #include <QRegularExpression>
-#include <QSettings>
 #include <QStandardPaths>
 #include <QThread>
 #include <QUrl>
@@ -494,39 +493,38 @@ QString infoFor(const QString &trashed) {
   return fi.dir().absolutePath().chopped(5) + "info/" + fi.fileName() + ".trashinfo";
 }
 
-QString origOf(const QString &trashed) {
-  QSettings s(infoFor(trashed), QSettings::IniFormat);
-  QString p = QUrl::fromPercentEncoding(s.value("Trash Info/Path").toByteArray());
-  if (!p.startsWith('/')) {
-    // A volume's trash: relative to the volume, two levels up from files/.
-    QDir top = QFileInfo(trashed).dir();
-    top.cdUp();
-    top.cdUp();
-    if (top.dirName().startsWith(".Trash")) top.cdUp();
-    p = top.absolutePath() + '/' + p;
-  }
-  return p;
+// Where a trashed file (in one of `roots`' files/ folder) goes back to, read
+// as the list reads it; empty when it isn't in one of them or its record
+// names no place it may go.
+QString origOf(const QString &trashed, const QList<QPair<QString, QString>> &roots) {
+  const QFileInfo fi(trashed);
+  if (fi.dir().dirName() != QLatin1String("files")) return {};
+  const QString root = QFileInfo(fi.absolutePath()).absolutePath();
+  for (const auto &t : roots)
+    if (QDir::cleanPath(t.first) == root) return Listing::readTrashInfo(infoFor(trashed), t.first, t.second).origPath;
+  return {};
 }
 
 // Where g_file_trash put `orig`: the newest entry in the trash folders whose
 // info names it.
 QString findTrashed(const QString &orig) {
-  QStringList roots{Listing::trashDir()};
+  QList<QPair<QString, QString>> roots{{Listing::trashDir(), QString()}};
   const auto table = mountTable();
-  if (const MountPoint *m = mountOf(table, orig); m && m->dir != "/")
-    roots << m->dir + "/.Trash-" + QString::number(getuid()) << m->dir + "/.Trash/" + QString::number(getuid());
+  if (const MountPoint *m = mountOf(table, orig); m && m->dir != "/") {
+    const QString uid = QString::number(getuid());
+    for (const QString &dir : {m->dir + "/.Trash-" + uid, m->dir + "/.Trash/" + uid})
+      if (Listing::trashRootUsable(dir, m->dir)) roots.push_back({dir, m->dir});
+  }
   QString best;
-  QDateTime bestTime;
+  qint64 bestTime = 0;
   const QString name = QFileInfo(orig).fileName();
   for (const auto &root : roots) {
-    QDir info(root + "/info");
+    QDir info(root.first + "/info");
     const auto files = info.entryList({name + "*.trashinfo"}, QDir::Files | QDir::Hidden);
     for (const auto &f : files) {
-      const QString trashed = root + "/files/" + f.chopped(10);
-      if (origOf(trashed) != orig) continue;
-      QSettings s(info.filePath(f), QSettings::IniFormat);
-      const auto when = QDateTime::fromString(s.value("Trash Info/DeletionDate").toString(), Qt::ISODate);
-      if (best.isEmpty() || when > bestTime) { best = trashed; bestTime = when; }
+      const auto ti = Listing::readTrashInfo(info.filePath(f), root.first, root.second);
+      if (ti.origPath != orig) continue;
+      if (best.isEmpty() || ti.deleted > bestTime) { best = root.first + "/files/" + f.chopped(10); bestTime = ti.deleted; }
     }
   }
   return best;
@@ -884,16 +882,26 @@ int FileOps::restore(const QStringList &trashedPaths) {
   auto job = std::make_shared<Job>();
   job->kind = QStringLiteral("restore");
   job->sources = trashedPaths;
+  const auto roots = Listing::trashRoots();
+  QStringList origs;
+  for (const auto &s : trashedPaths) origs << origOf(s, roots);
   job->title = QStringLiteral("Restoring %1").arg(trashedPaths.size() == 1
-    ? QStringLiteral("“%1”").arg(QFileInfo(origOf(trashedPaths.first())).fileName()) : describe(trashedPaths));
+    ? QStringLiteral("“%1”").arg(QFileInfo(origs.first().isEmpty() ? trashedPaths.first() : origs.first()).fileName())
+    : describe(trashedPaths));
   job->touched << Listing::trashLocation();
-  for (const auto &s : trashedPaths) job->touched << QFileInfo(origOf(s)).absolutePath();
+  for (const auto &o : origs) if (!o.isEmpty()) job->touched << QFileInfo(o).absolutePath();
   const int id = start(job);
   runThread(job, [](Job *j) {
     { QMutexLocker l(&j->mutex); j->totalItems = j->sources.size(); }
+    // Looked at again here, when the files move: what the drive says now.
+    const auto roots = Listing::trashRoots();
     for (const auto &s : j->sources) {
       if (j->canceled()) break;
-      const QString orig = origOf(s);
+      const QString orig = origOf(s, roots);
+      if (orig.isEmpty()) {
+        j->failures << QStringLiteral("%1 can't be restored: where it came from isn't known.").arg(QFileInfo(s).fileName());
+        continue;
+      }
       QDir().mkpath(QFileInfo(orig).absolutePath());
       GFile *src = gfile(s), *dst = gfile(orig);
       GFileCopyFlags flags = G_FILE_COPY_NOFOLLOW_SYMLINKS;

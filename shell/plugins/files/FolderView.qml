@@ -337,7 +337,8 @@ FocusScope {
         width: root.originWidth - root.gutter * 2
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: root.trash ? Model.pathText(row.origPath.slice(0, row.origPath.lastIndexOf("/")) || "/", FileOps.home)
+        // In the Trash, an entry whose record names no valid place has none.
+        text: root.trash ? (row.origPath ? Model.pathText(row.origPath.slice(0, row.origPath.lastIndexOf("/")) || "/", FileOps.home) : "")
           : Model.pathText(Model.resultFolder(root.model.location, row.folder), FileOps.home)
         color: Commons.Color.textSecondary
         font.family: Style.font.family

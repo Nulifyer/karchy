@@ -70,8 +70,27 @@ Result read(const QString &location, const std::atomic<bool> &cancel);
 Result readTrash(const std::atomic<bool> &cancel);
 
 // Each trash folder this person has: { folder, the volume it belongs to }.
+// A volume's folder is named only when it passes trashRootUsable().
 // Looks at the volumes: call it off the GUI thread.
 QList<QPair<QString, QString>> trashRoots();
+
+// Whether a volume's trash folder may be used, by the Trash specification:
+// $topdir/.Trash a real folder (not a link) with the sticky bit and
+// .Trash/$uid in it, or $topdir/.Trash-$uid, a real folder this person
+// owns; its files/ and info/ real folders where they exist. The home trash
+// (`topdir` empty) is this person's own and always is.
+bool trashRootUsable(const QString &root, const QString &topdir);
+
+// A .trashinfo, read as the Trash specification has it: the [Trash Info]
+// group's Path (bytes, escaped as in URLs) and DeletionDate. `origPath` is
+// empty when the file can't be read or its Path names a place the spec
+// doesn't allow for this trash folder: in a volume's trash only a path
+// relative to the volume, with no "..", that stays on it.
+struct TrashInfo {
+  QString origPath;
+  qint64 deleted = 0;  // ms since the epoch, 0 when not known
+};
+TrashInfo readTrashInfo(const QString &infoFile, const QString &root, const QString &topdir);
 
 // Files the name alone didn't identify (no extension): look at their first
 // bytes. Returns name -> mime for those that turned out to be something.
