@@ -1,6 +1,6 @@
 # Security pass, 2026-12-15
 
-Status: active
+Status: complete (the fixes are on main and in nightly; what is left is the user's, under Risks and unknowns)
 Owner: Fable session of 2026-12-15 (coordinator); the user owns every decision on what to fix
 Repository: /home/kyle/Projects/karchy
 Base: discovery read `0e300623`; `ab02048d` landed during the pass (its `karchy-vm-drive` was read, the rest was not)
@@ -29,9 +29,9 @@ Out: any change to the repository or the host; Omarchy's own packages (omasnap, 
 
 ## Current state
 
-Phase: fixes made and committed on the local branch `security-fixes` (worktree `/home/kyle/Projects/karchy-security`), 19 commits on top of origin/main; see Changes.
+Phase: the fixes are on main (`de008d16..230d8c34`, 22 commits, pushed 2026-12-16) and nightly has published them; see Changes.
 Dependencies: none.
-Integration: `tools/checks --commit HEAD` passes; `tests/vm-smoke.sh --update` (nightly as published, then `karchy update` to this build) passed 22 of 22 on 2026-12-16.
+Integration: `tools/checks --commit HEAD` passes; `tests/vm-smoke.sh --update` (nightly as published, then `karchy update` to this build) passed 22 of 22 on 2026-12-16. On GitHub: checks run 49858950468 passed on `230d8c34`, and release run 49861222925 published nightly through the three steps (5 packages); `karchy.db` and three of the new packages downloaded from `repo-nightly` verify against `packaging/keyring/karchy.gpg`. The daily rebuild of both channels (run 49856839153) also passed through them.
 Next action: the user's own steps (the `gh` token on kdesk, the `release` environment for the signing key) and the open decisions under Risks and unknowns.
 
 How the pass ran: nine Sonnet readers (root helpers; root services, network and sign-in; update, CI and installer; shell QML; `bin/` in two halves; native C++; the live host; the GTK 3 modules and prompt clients), then the coordinator re-read the cited code, then three Opus reviewers (privilege and trust; supply chain and recovery; component quality and tests). Nothing was exploited on the host and no VM test ran. The agents' raw reports were in a session scratch folder and are not kept; this file holds what was verified.
@@ -127,7 +127,7 @@ No passwordless path to root code was found. All 20 pkexec helpers were read: fi
 
 ## Changes
 
-On `security-fixes`, one commit each, oldest first. "Fails without" means the named test was run against the code before the change.
+On main, one commit each, oldest first. "Fails without" means the named test was run against the code before the change.
 
 | Finding | Commit subject | Verification |
 | --- | --- | --- |
@@ -147,9 +147,11 @@ On `security-fixes`, one commit each, oldest first. "Fails without" means the na
 | S6 | fix(installer): an install's answers come over plain http only from a VM's own host | The rule's pattern tried on 8 addresses |
 | S5 | fix(packages): [karchy] comes before [omarchy] in pacman.conf, on installed computers too | `tests/repo-order-migration.sh` 16 pass; run twice on a copy of kdesk's pacman.conf. In the VM after the update: `pacman-conf --repo-list` ends `karchy omarchy`, the file is `root:root 644`, no temporary file is left, and a second update runs no migration |
 | S5 | feat(upkeep): a package in another repository that could take the place of one of karchy's is reported the same day | `tests/repo-collisions.sh` 7 pass; the live check finds none |
-| S1, S2 | build(release): the build runs without the signing key or GitHub's token, and a tag passes main's gate | `tests/publish.sh` 38 pass (stand-in gh and build, a throwaway key); `tests/promote.sh` 52 pass; the real build container started with the key and tokens set shows none of them and a read-only checkout. The workflow itself has not run on GitHub |
+| S1, S2 | build(release): the build runs without the signing key or GitHub's token, and a tag passes main's gate | `tests/publish.sh` 38 pass (stand-in gh and build, a throwaway key); `tests/promote.sh` 52 pass; the real build container started with the key and tokens set shows none of them and a read-only checkout. The workflow has run on GitHub since: see Current state |
 | (user's request) | ci(issues): an issue the automation opens says what happened, what it means, what to do and when it closes | `tests/promote.sh`, `tests/titlebars-ci.sh` 25, `tests/popularity-ci.sh` 42; `packaging/ci/issue failed` and `error` tried on run 48897431923 |
 | | docs(agents): the testing notes list the security pass's tests | |
+| | fix(checks): the pre-push check runs from a linked worktree | `tests/checks-local.sh` 19 pass, 3 fail without. Found when the push from a worktree ran every job in an empty tree |
+| | test(shell): the restart test's stand-in shell is a script, so it starts on Ubuntu too | The first checks run on GitHub (49837871414) hung in `tests/restart-shell.sh` and was cancelled; the test passes in an Ubuntu 26.04 container |
 
 `tools/checks --commit HEAD`: all 26 jobs passed, 2026-12-16. actionlint 1.7.12 run in an Arch container on the workflows: clean. pwsh is not installed here; GitHub runs that check.
 
