@@ -1,5 +1,6 @@
 // The Wi-Fi share card (shell/plugins/panels/wifiqr): which interface names
-// reach its commands.
+// reach its commands, and that a password lookup stopped by closing the card
+// can't answer into the card opened next.
 // Usage: bun tests/wifiqr.js "$PWD"
 const assert = require("assert")
 const fs = require("fs")
@@ -38,8 +39,36 @@ const panel = () => {
     + "\nstate.close = close; state.generate = generate; state.togglePassword = togglePassword }")(state)
   return state
 }
-// An interface name that would be read as an option never reaches a command.
+// What pwProc's two handlers do with an answer (Panel.qml, the Process pwProc).
+const answer = (p, text, exitCode) => {
+  if (p.opened && !p.pwExpectedStop) p.password = text
+  if (p.pwExpectedStop || !p.opened) return
+  if (exitCode === 0 && p.password !== "") p.passwordVisible = true
+  else p.passwordError = "wifiqr.passwordFailed"
+}
+assert.ok(/onStreamFinished: if \(root\.opened && !root\.pwExpectedStop\) root\.password = /.test(qml)
+  && /onExited: function\(exitCode\) \{\s*if \(root\.pwExpectedStop\) return\s*if \(!root\.opened\) return/.test(qml),
+  "pwProc's handlers still drop an answer that was stopped or has no card")
+
+// The password is being looked up when the card is closed and opened again
+// before the stopped lookup's answer lands.
 let p = panel()
+p.togglePassword()
+eq(p.pwProc.command, ["karchy-network-password", "wlan0"])
+p.close()
+eq(p.pwProc.running, false)
+p.generate("")
+p.opened = true
+answer(p, "the-old-password", 0)
+eq([p.password, p.passwordVisible, p.passwordError], ["", false, ""], "the stopped lookup's answer stays off the new card")
+// A lookup asked for on the new card is shown.
+p.iface = "wlan0"
+p.togglePassword()
+answer(p, "the-password", 0)
+eq([p.password, p.passwordVisible], ["the-password", true])
+
+// An interface name that would be read as an option never reaches a command.
+p = panel()
 p.generate("--bad-flag")
 eq([p.qrProc.running, p.error, p.loading], [false, "wifiqr.generateFailed", false])
 p.generate("wlan0")

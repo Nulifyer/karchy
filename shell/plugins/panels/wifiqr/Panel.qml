@@ -73,7 +73,12 @@ Item {
       root.expectedStop = true
       qrProc.running = false
     }
-    if (pwProc.running) pwProc.running = false
+    // A lookup still running is stopped, and marked so: its answer can land
+    // after the card was opened again, and would show under the new card.
+    if (pwProc.running) {
+      root.pwExpectedStop = true
+      pwProc.running = false
+    }
     root.qrSize = 0
     root.qrRows = []
     root.error = ""
