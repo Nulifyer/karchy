@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Layouts
 import qs.Commons
 import qs.Commons as Commons
-import qs.Ui
 
 // A setting shown as its value, with the buttons that change it at the end of
 // the row, where the dropdowns above and below end (as Windows' settings rows

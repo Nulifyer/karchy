@@ -20,6 +20,7 @@ CursorSurface 1.0 CursorSurface.qml
 Dropdown 1.0 Dropdown.qml
 EmptyState 1.0 EmptyState.qml
 ExpanderRow 1.0 ExpanderRow.qml
+FieldNote 1.0 FieldNote.qml
 FilterInput 1.0 FilterInput.qml
 FolderWatch 1.0 FolderWatch.qml
 FocusRing 1.0 FocusRing.qml
@@ -60,6 +61,8 @@ SearchableDropdown 1.0 SearchableDropdown.qml
 Section 1.0 Section.qml
 SelectionMark 1.0 SelectionMark.qml
 SettingRow 1.0 SettingRow.qml
+SettingsLabel 1.0 SettingsLabel.qml
+SettingValue 1.0 SettingValue.qml
 SidebarSwitcher 1.0 SidebarSwitcher.qml
 SizedImage 1.0 SizedImage.qml
 SpeedTestOverlay 1.0 SpeedTestOverlay.qml
