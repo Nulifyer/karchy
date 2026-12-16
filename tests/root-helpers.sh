@@ -296,6 +296,13 @@ L=/usr/lib/karchy/locale-generate
 en=en_US.UTF-8
 pk 1000 $L en_XX.UTF-8 $en
 is "locale-generate: a locale glibc lists" "$(grep -c '^en_XX.UTF-8 UTF-8$' /etc/locale.gen) $(acted | grep -c '^locale-gen')" "1 1"
+# A caller's file-size limit that root here can't lift (no capability in
+# this namespace): the file is left whole and nothing is compiled.
+rm -f /run/t/log
+cp /etc/locale.gen /run/t/locale.gen.whole
+(trap '' XFSZ; ulimit -f 0; pk 1000 $L fr_FR.UTF-8 $en) >/dev/null 2>&1
+is "locale-generate: a write cut short leaves locale.gen whole, and nothing is compiled" \
+  "$? $(cmp -s /etc/locale.gen /run/t/locale.gen.whole && echo whole) $(acted | grep -c '^locale-gen')" "1 whole 0"
 rm -f /run/t/log
 bad_locales=(xx_YY.UTF-8 de_DE.ISO-8859-1 de_DE.utf8 "de_DE.UTF-8 UTF-8" "de_DE.UTF-8;id" $'de_DE.UTF-8\n' \
   de_DE@euro "sr_RS.UTF-8@latin" "C.UTF-8/../../x" "de_DE.UTF-8 x")
