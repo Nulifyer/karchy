@@ -17,6 +17,7 @@ module restarts Files alone; `karchy-shell` sends `karchy.files` and
 
 | Plugin | id | kinds | entry points |
 |---|---|---|---|
+| Agent screens | `karchy.agent-screens` | `bar-widget` | `agent-screens/Panel.qml` |
 | Background | `karchy.background` | `service` | `background/Background.qml` |
 | Bar | `karchy.bar` | `bar` | `bar/Bar.qml` |
 | Clipboard (history; bar: panel) | `karchy.clipboard` | `service`, `overlay`, `bar-widget` | `clipboard/Service.qml`, `clipboard/Clipboard.qml`, `clipboard/Panel.qml` |

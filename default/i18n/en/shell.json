@@ -37,6 +37,21 @@
   "accessibility.dark": "Dark",
   "accessibility.light": "Light",
   "accessibility.none": "None",
+  "agentScreens.title": "Agent screens",
+  "agentScreens.running": "%1 running",
+  "agentScreens.noneRunning": "None running",
+  "agentScreens.none": "No agent screens",
+  "agentScreens.noApp": "No app open",
+  "agentScreens.open": "Open: %1",
+  "agentScreens.couldntClose": "Couldn't close",
+  "agentScreens.minutes": {
+    "one": "%1 min",
+    "other": "%1 min"
+  },
+  "agentScreens.openCount": {
+    "one": "%1 agent screen",
+    "other": "%1 agent screens"
+  },
   "appLibrary.launching": "Launching %1…",
   "appLibrary.launchingApp": "Launching application…",
   "audio.deviceLevel": "%1: %2",

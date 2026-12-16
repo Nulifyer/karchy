@@ -125,6 +125,10 @@ def screens():
     check("words of both windows are refused", run("focus", name, "probe").returncode, 1)
     check("one by its title", data("focus", name, "main")["window"]["id"], window["id"])
     check("close", [w["id"] for w in data("close", name, "two")["closed"]], [second["id"]])
+    def told():
+        return json.loads((RUN / name / "state.json").read_text())
+    check("the panel reads the windows that are left", until(lambda: [w["title"] for w in told()["windows"]] == ["Probe main"]))
+    check("and when the screen closes", 1780 < told()["closes"] - time.time() <= 1801)
     check("wait gives up", run("wait", name, "nothing", "--timeout", 1).returncode, 1)
 
     data("open", name, "--", "python3", HERE / "picker.py")

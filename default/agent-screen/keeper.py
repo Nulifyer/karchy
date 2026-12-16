@@ -7,6 +7,7 @@ Run by karchy-agent-screen as the user unit karchy-agent-<screen>.service, in
 the folder $XDG_RUNTIME_DIR/karchy-agent-screen/<screen>:
 
   info.json   who started it, when, and the idle limit
+  state.json  its windows and when it closes by itself, for the bar's panel
   env.json    the environment the screen was started from
   control     the socket the commands come through
   rt/         the XDG_RUNTIME_DIR of the screen's programs (Wayland, bus)
@@ -126,6 +127,7 @@ class Screen:
         self.used = time.monotonic()
         self.busy = 0
         self.working = threading.Lock()
+        self.telling, self.told = threading.Lock(), None
         self.changed = threading.Condition()
         self.last_windows = {}
         self.count = 0
@@ -286,6 +288,7 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
             self.arrange_new(node)
         elif change == "close":
             self.show_something()
+        self.write_state()
         with self.changed:
             self.changed.notify_all()
 
@@ -756,6 +759,7 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         server = socket.socket(socket.AF_UNIX)
         server.bind(str(self.folder / "control"))
         server.listen(16)
+        self.write_state()
         notify(b"READY=1")
         threading.Thread(target=self.watch, daemon=True).start()
         while True:
@@ -807,6 +811,26 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         finally:
             self.busy -= 1
             self.used = time.monotonic()
+            self.write_state()
+
+    def write_state(self):
+        """What the bar's panel shows of this screen. Written in place: a file
+        put in its stead would lose the panel's watch on it."""
+        with self.telling:
+            try:
+                sway = Sway(self.env["SWAYSOCK"])
+                windows = [{"app": w["app"], "title": w["title"]} for w in sway.windows()]
+                sway.close()
+            except (OSError, SwayError):
+                return  # the screen is closing
+            closes = min(self.info["ends"], time.time() + self.info["idle"] * 60 - (time.monotonic() - self.used))
+            text = json.dumps({"closes": round(closes), "windows": windows}).encode()
+            if text != self.told:
+                file = os.open(self.folder / "state.json", os.O_WRONLY | os.O_CREAT, 0o600)
+                os.pwrite(file, text, 0)
+                os.ftruncate(file, len(text))
+                os.close(file)
+                self.told = text
 
     def watch(self):
         """End the screen when it has been idle too long or lost a part."""

@@ -73,6 +73,9 @@
       ],
       "right": [
         {
+          "id": "karchy.agent-screens"
+        },
+        {
           "id": "karchy.vms"
         },
         {

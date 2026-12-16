@@ -454,7 +454,7 @@ def clean(args):
 
 def tell_shell():
     """The panel reads its list again."""
-    subprocess.run([str(BIN / "karchy-shell"), "karchy.agent-screens", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    subprocess.run([str(BIN / "karchy-shell"), "-q", "karchy.agent-screens", "refresh"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
 # ---- Arguments

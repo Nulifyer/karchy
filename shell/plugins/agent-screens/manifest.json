@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "karchy.agent-screens",
+  "name": "Agent screens",
+  "version": "1.0.0",
+  "author": "Karchy",
+  "description": "Shows in the bar which agents have a screen of their own open, with a panel to close them",
+  "kinds": [
+    "bar-widget"
+  ],
+  "entryPoints": {
+    "barWidget": "Panel.qml"
+  },
+  "barWidget": {
+    "displayName": "Agent screens",
+    "description": "Shows while an agent has a screen open; close screens",
+    "category": "System",
+    "allowMultiple": false
+  }
+}
