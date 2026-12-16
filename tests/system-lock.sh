@@ -232,5 +232,66 @@ check "sleep lock, no lock screen: exit 1" 1 "$status"
 check "sleep lock, no lock screen: no restart" 0 "$(calls restart)"
 check "sleep lock, no lock screen: the person is told" 1 "$(calls karchy-notification-send)"
 
+# The wall clock stepped while the sleep lock waits (time sync, right after a
+# boot or a resume): the wait is the budget all the same. The step is a
+# stand-in for gettimeofday, which bash's EPOCHREALTIME reads: once
+# $CLOCK_STEP_FLAG exists the wall clock reads $CLOCK_STEP_SECONDS off. The
+# shell's stand-in makes the flag at the first lock request, and notes whether
+# its own clock moved.
+cat >"$work/clock-step.c" <<'C'
+#define _GNU_SOURCE
+#include <dlfcn.h>
+#include <stdlib.h>
+#include <sys/time.h>
+#include <unistd.h>
+
+int gettimeofday(struct timeval *tv, void *tz) {
+  static int (*real)(struct timeval *, void *) = NULL;
+  const char *flag = getenv("CLOCK_STEP_FLAG");
+  const char *step = getenv("CLOCK_STEP_SECONDS");
+  if (!real) real = dlsym(RTLD_NEXT, "gettimeofday");
+  int r = real(tv, tz);
+  if (r == 0 && tv && flag && step && access(flag, F_OK) == 0) tv->tv_sec += atol(step);
+  return r;
+}
+C
+uptime_ms() { local up; read -r up _ </proc/uptime; echo $((10#${up/./} * 10)); }
+stub karchy-shell <<'STUB'
+#!/bin/bash
+echo "shell $*" >>"$STATE/log"
+case $2 in
+  lock)
+    if [[ ! -e $CLOCK_STEP_FLAG ]]; then
+      before=$EPOCHSECONDS
+      : >"$CLOCK_STEP_FLAG"
+      (( EPOCHSECONDS - before >= 5 || before - EPOCHSECONDS >= 5 )) && echo stepped >"$CLOCK_STEP_FLAG"
+    fi
+    echo ok ;;
+  status) echo '{"secure":false,"requested":true}' ;;
+esac
+STUB
+if cc -shared -fPIC -O2 "$work/clock-step.c" -o "$work/clock-step.so" -ldl 2>/dev/null &&
+  [[ -z $(LD_PRELOAD="$work/clock-step.so" /usr/bin/true 2>&1) ]]; then
+  stepped_wait() { # <seconds the wall clock steps by>: how long the sleep lock waited, in ms
+    local start
+    scenario up up
+    rm -f "$STATE/step"
+    start=$(uptime_ms)
+    CLOCK_STEP_FLAG=$STATE/step CLOCK_STEP_SECONDS=$1 LD_PRELOAD=$work/clock-step.so \
+      karchy-system-sleep-lock 1500 >/dev/null 2>&1
+    status=$?
+    waited=$(( $(uptime_ms) - start ))
+  }
+  stepped_wait 10
+  check "sleep lock, the clock set forward: the stand-in moved the clock" stepped "$(cat "$STATE/step")"
+  check "sleep lock, the clock set forward: exit 1" 1 "$status"
+  check "sleep lock, the clock set forward: waits out its budget (${waited} ms of 1500)" 1 "$(( waited >= 1200 ))"
+  stepped_wait -10
+  check "sleep lock, the clock set back: the stand-in moved the clock" stepped "$(cat "$STATE/step")"
+  check "sleep lock, the clock set back: ends within its budget (${waited} ms of 1500)" 1 "$(( waited <= 4000 ))"
+else
+  echo "skip the sleep lock with the clock stepped (no C compiler here, or its library does not load)"
+fi
+
 (( fails == 0 )) && echo "system-lock: all as expected"
 exit "$fails"

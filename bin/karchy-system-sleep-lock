@@ -40,13 +40,22 @@ if [[ ! $budget_ms =~ ^[0-9]+$ ]] || (( budget_ms < 1 || budget_ms > budget_cap_
   budget_ms=$(derive_budget_ms)
 fi
 
-# EPOCHREALTIME renders with the locale's decimal separator, so drop every
-# non-digit rather than assuming a period. A comma would otherwise read as
-# bash's comma operator and silently void the deadline.
-deadline_ms=$((10#${EPOCHREALTIME//[!0-9]/} / 1000 + budget_ms))
+# The deadline is counted on /proc/uptime: time since boot in hundredths of a
+# second, with a period in every locale. The wall clock can be stepped while
+# this waits (time sync, right after a boot or a resume), which would end the
+# wait early or hold it past logind's window.
+uptime_ms() {
+  local up
+  read -r up _ </proc/uptime
+  REPLY=$((10#${up/./} * 10))
+}
+
+uptime_ms
+deadline_ms=$((REPLY + budget_ms))
 
 remaining_ms() {
-  echo $((deadline_ms - 10#${EPOCHREALTIME//[!0-9]/} / 1000))
+  uptime_ms
+  echo $((deadline_ms - REPLY))
 }
 
 # Clamping to what is left as well as to the call's own limit is what lets the
