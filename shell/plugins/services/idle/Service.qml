@@ -612,7 +612,13 @@ Item {
   Timer {
     id: lockTimer
     repeat: false
-    onTriggered: if (root.idleEnabled && root.idledThisCycle && root.lockEnabled) root.lockSystem("lock-timeout")
+    onTriggered: {
+      if (!root.idleEnabled || !root.idledThisCycle || !root.lockEnabled) return
+      // A lock time inside the screensaver's launch grace, where activity is
+      // held back: somebody already back is not locked out.
+      if (root.screensaverStartedThisCycle && screensaverLaunchGraceTimer.running && !idleMonitor.isIdle) root.userReturned()
+      else root.lockSystem("lock-timeout")
+    }
   }
 
   Timer {

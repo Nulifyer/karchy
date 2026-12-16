@@ -34,6 +34,8 @@ function idleStretch(properties) {
   state.active = () => { state.idleMonitor.isIdle = false; state.handleActiveSignal() }
   const graceEnded = qml.handler(state, "screensaverLaunchGraceTimer", "onTriggered")
   state.endGrace = () => { state.screensaverLaunchGraceTimer.running = false; graceEnded() }
+  const lockDue = qml.handler(state, "lockTimer", "onTriggered")
+  state.reachLockTime = () => { state.lockTimer.running = false; lockDue() }
   return state
 }
 const ran = process => process.running && process.command[2]
@@ -67,5 +69,19 @@ idle = idleStretch()
 idle.screensaverLaunchGraceTimer.running = false
 idle.active()
 eq([idle.idledThisCycle, idle.screensaver.ended], [false, ["activity"]], "activity after the grace ends the screensaver and the stretch")
+
+// ---- The lock's time falling inside the grace (a lock set within 3 seconds
+// of the screensaver): somebody already back is not locked out.
+idle = idleStretch()
+idle.active()
+idle.reachLockTime()
+eq([idle.lockProcess.running, idle.screensaver.ended, idle.idledThisCycle], [false, ["activity"], false], "the lock's time inside the grace, with somebody back: no lock, and the screensaver ends")
+idle = idleStretch()
+idle.reachLockTime()
+eq([ran(idle.lockProcess), idle.screensaver.ended], ["karchy-system-lock", []], "the lock's time inside the grace, with nobody back: the session locks under the screensaver")
+idle = idleStretch()
+idle.endGrace()
+idle.reachLockTime()
+eq(ran(idle.lockProcess), "karchy-system-lock", "the lock's time after the grace: the session locks")
 
 console.log("idle-service: ALL PASS")
