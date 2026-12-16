@@ -5,7 +5,9 @@
 # karchy guest where to mount them, the single share of before and its
 # migration), one or two screens, 3D through egl-headless, a VM's state as
 # its unit stops, the live figures of `stats`, the changes `watch` names, and
-# the units and sockets of VMs in another folder (KARCHY_VM_ROOT).
+# the units and sockets of VMs in another folder (KARCHY_VM_ROOT), and a VM
+# made from a disk image (`create --from`): the settings its partitions
+# pick, the images refused, and that a failed copy leaves nothing.
 # Usage: tests/karchy-vm.sh [repo root]
 # shellcheck disable=SC2001 # the indent of a printed block
 set -uo pipefail
@@ -19,13 +21,52 @@ hasnt() { if ! grep -qF -- "$2" <<<"$3"; then pass=$((pass + 1)); else failures=
 
 mkdir -p "$tmp/bin" "$tmp/home" "$tmp/run" "$tmp/shared,folder" "$tmp/Docs" "$tmp/b/Docs" "$tmp/.hidden" "$tmp/My Stuff"
 # Stand-ins: QEMU prints one argument per line; qemu-img makes the file.
+# For `create --from`, a made-up image is its disk's first sectors: its
+# format is its extension's, a file named <image>.backing or <image>.extent
+# beside it names another file it reads, convert copies it (or fails as a
+# full disk does, QEMU_IMG_FULL=1) and what convert and resize were asked
+# is written down.
 cat >"$tmp/bin/qemu-system-x86_64" <<'EOF'
 #!/bin/bash
 printf '%s\n' "$@"
 EOF
 cat >"$tmp/bin/qemu-img" <<'EOF'
 #!/bin/bash
-[[ $1 == create ]] && truncate -s 64 "${@: -2:1}"
+log=$(dirname "$0")/../qemu-img.log
+case $1 in
+  create) truncate -s 64 "${@: -2:1}" ;;
+  info)
+    file=${*: -1}
+    [[ -f $file ]] || exit 1
+    case ${file##*.} in
+      img) format=raw ;;
+      luks) format=luks ;;
+      *) format=${file##*.} ;;
+    esac
+    jq -cn --arg format "$format" --argjson size "$(stat -c %s "$file")" \
+      --arg backing "$(cat "$file.backing" 2>/dev/null)" --arg extent "$(cat "$file.extent" 2>/dev/null)" \
+      '{format: $format, "virtual-size": $size, "actual-size": $size}
+        + (if $backing != "" then {"backing-filename": $backing} else {} end)
+        + (if $extent != "" then {"format-specific": {data: {extents: [{filename: $extent}]}}} else {} end)'
+    ;;
+  dd)
+    for arg in "$@"; do
+      [[ $arg == if=* ]] && in=${arg#if=}
+      [[ $arg == of=* ]] && out=${arg#of=}
+    done
+    head -c 17408 "$in" >"$out"
+    ;;
+  convert)
+    echo "$*" >>"$log"
+    if [[ -n ${QEMU_IMG_FULL:-} ]]; then
+      : >"${*: -1}"
+      echo "qemu-img: error while writing at byte 0: No space left on device" >&2
+      exit 1
+    fi
+    cp "${@: -2:1}" "${*: -1}"
+    ;;
+  resize) echo "$*" >>"$log" ;;
+esac
 exit 0
 EOF
 chmod +x "$tmp/bin/"*
@@ -276,6 +317,120 @@ has "its QMP socket" "unix:$tmp/run/karchy-vm/$prefix-box/qmp.sock,server=on,wai
 check "listed in its own folder" "$(vm list --json | jq -r '.[].path')" "$tmp/tests/box"
 unset KARCHY_VM_ROOT
 check "not in ~/VMs' list" "$(vm list --json | jq -r '.[].path')" "$tmp/home/VMs/box"
+
+# ---- a VM from a disk image
+# A disk's first sectors: an MBR with one partition of a type, or a GPT with
+# partitions of these type GUIDs (as the disk holds them).
+mbr() {
+  truncate -s 17408 "$1"
+  printf '%b' "\\x$2" | dd of="$1" bs=1 seek=450 conv=notrunc status=none
+  printf '\x55\xaa' | dd of="$1" bs=1 seek=510 conv=notrunc status=none
+}
+gpt() {
+  local file=$1 n=0 guid
+  shift
+  mbr "$file" ee
+  printf 'EFI PART' | dd of="$file" bs=1 seek=512 conv=notrunc status=none
+  for guid in "$@"; do
+    printf '%b' "$(sed 's/../\\x&/g' <<<"$guid")" | dd of="$file" bs=1 seek=$((1024 + 128 * n)) conv=notrunc status=none
+    n=$((n + 1))
+  done
+}
+esp=28732ac11ff8d211ba4b00a0c93ec93b msr=16e3c9e35c0bb84d817df92df00215ae
+biosboot=4861682149646f6e744e656564454649 data=af3dc60f838472478e793d69d8477de4
+images=$tmp/images
+mkdir -p "$images/other"
+# How many entries of ~/VMs match a pattern, hidden ones too.
+left() { find "$tmp/home/VMs" -mindepth 1 -maxdepth 1 -name "$1" | wc -l; }
+conf_of() { grep -E "^($2)=" "$tmp/home/VMs/$1/vm.conf" | tr '\n' ' '; }
+# Refused with exit 5, and nothing of the VM is left.
+refused() {
+  local label=$1 want=$2 out code=0
+  shift 2
+  out=$(vm create imported "$@" 2>&1) || code=$?
+  check "$label: exit" "$code" 5
+  check "$label: said" "$out" "karchy-vm: $want"
+  check "$label: nothing left" "$(left '*imported*')" 0
+}
+
+gpt "$images/debian.qcow2" "$esp" "$data"
+out=$(vm create deb --from "$images/debian.qcow2")
+has "import: how it boots" "Copied debian.qcow2 as the disk of 'deb', which starts with UEFI firmware and a VirtIO disk. If it doesn't boot, try the other: karchy vm set deb uefi no, karchy vm set deb disk_bus sata" "$out"
+check "import: its last line is the VM" "$(tail -n 1 <<<"$out")" "Created 'deb' in $tmp/home/VMs/deb (linux, 2 CPUs, 4G RAM, 0 B disk)."
+check "import: QEMU's own format keeps VirtIO" "$(conf_of deb 'os|disk_bus|uefi')" "os=linux disk_bus=virtio uefi=yes "
+check "import: the disk is a copy" "$(cmp "$images/debian.qcow2" "$tmp/home/VMs/deb/disk.qcow2" && echo same)" same
+check "import: converted from its format" "$(tail -n 1 "$tmp/qemu-img.log")" "convert -f qcow2 -O qcow2 $images/debian.qcow2 $tmp/home/VMs/.deb.new/disk.qcow2"
+check "import: UEFI variables" "$([[ -f $tmp/home/VMs/deb/vars.fd ]] && echo yes)" yes
+check "import: no half-made folder" "$(left '.*')" 0
+check "import: no record left" "$(vm status deb --json | jq -c '[.busy, .failed]')" "[null,null]"
+
+gpt "$images/ubuntu.vmdk" "$esp" "$data"
+vm create ubuntu --from "$images/ubuntu.vmdk" --disk 1G >/dev/null
+check "import: another program's Linux gets SATA" "$(conf_of ubuntu 'os|disk_bus|uefi')" "os=linux disk_bus=sata uefi=yes "
+check "import: --disk grows the copy" "$(tail -n 1 "$tmp/qemu-img.log")" "resize -q $tmp/home/VMs/.ubuntu.new/disk.qcow2 1G"
+out=$(vm create small --from "$images/ubuntu.vmdk" --disk 1K 2>&1)
+check "import: --disk is no smaller than the image" "$?: $out" "1: karchy-vm: --disk can't be smaller than the disk in 'ubuntu.vmdk' (17 KB)"
+
+mbr "$images/old.vdi" 83
+has "import: the other choices by name" "Copied old.vdi as the disk of 'old', which starts with BIOS firmware and a SATA disk. If it doesn't boot, try the other: karchy vm set old uefi yes, karchy vm set old disk_bus virtio" \
+  "$(vm create old --from "$images/old.vdi" --iso "$images/debian.qcow2")"
+check "import: an MBR disk boots by BIOS" "$(conf_of old 'os|disk_bus|uefi|secureboot')" "os=linux disk_bus=sata uefi=no secureboot=no "
+check "import: an ISO goes in the drive beside it" "$(conf_of old iso)" "iso=$images/debian.qcow2 "
+check "import: no UEFI variables then" "$([[ -e $tmp/home/VMs/old/vars.fd ]] || echo none)" none
+check "import: Secure Boot needs UEFI" "$(vm create sb --from "$images/old.vdi" --secureboot 2>&1)" "karchy-vm: Secure Boot needs uefi=yes"
+mbr "$images/efi.qcow2" ef
+vm create efimbr --from "$images/efi.qcow2" >/dev/null
+check "import: an MBR disk with an EFI partition boots by UEFI" "$(conf_of efimbr uefi)" "uefi=yes "
+gpt "$images/grub.qcow2" "$biosboot" "$data"
+vm create grub --from "$images/grub.qcow2" >/dev/null
+check "import: a GPT disk with only a BIOS boot partition boots by BIOS" "$(conf_of grub uefi)" "uefi=no "
+gpt "$images/both.qcow2" "$biosboot" "$esp" "$data"
+vm create both --from "$images/both.qcow2" >/dev/null
+check "import: with both, UEFI" "$(conf_of both uefi)" "uefi=yes "
+
+gpt "$images/pc.vhdx" "$esp" "$msr" "$data"
+vm create pc --from "$images/pc.vhdx" >/dev/null
+check "import: Windows' partitions pick Windows" "$(conf_of pc 'os|disk_bus|nic|uefi|secureboot|tpm')" "os=windows disk_bus=sata nic=e1000e uefi=yes secureboot=yes tpm=yes "
+vm create pc2 --from "$images/pc.vhdx" --os linux >/dev/null
+check "import: --os decides" "$(conf_of pc2 'os|nic')" "os=linux nic=virtio "
+mbr "$images/xp.vpc" 07
+vm create xp --from "$images/xp.vpc" >/dev/null
+check "import: an NTFS partition too" "$(conf_of xp 'os|uefi|secureboot|tpm')" "os=windows uefi=no secureboot=no tpm=yes "
+check "import: what the window reads" "$(vm __image "$images/pc.vhdx" | jq -c .)" \
+  "{\"path\":\"$images/pc.vhdx\",\"format\":\"vhdx\",\"size\":17408,\"used\":17408,\"firmware\":\"uefi\",\"os\":\"windows\"}"
+
+refused "no image" "no such disk image: $images/none.qcow2" --from "$images/none.qcow2"
+cp "$images/debian.qcow2" "$images/overlay.qcow2"
+echo base.qcow2 >"$images/overlay.qcow2.backing"
+refused "an image on another" "'overlay.qcow2' reads another file (base.qcow2), so it isn't copied. Make it one whole image with the tool that made it first" --from "$images/overlay.qcow2"
+# A VMDK's parts are .vmdk files beside it; one elsewhere, or one that only
+# points elsewhere, would put that file on the guest's disk.
+cp "$images/ubuntu.vmdk" "$images/parts.vmdk"
+cp "$images/ubuntu.vmdk" "$images/parts-s001.vmdk"
+echo parts-s001.vmdk >"$images/parts.vmdk.extent"
+vm create parts --from "$images/parts.vmdk" >/dev/null
+check "import: a VMDK in parts" "$(conf_of parts disk_bus)" "disk_bus=sata "
+echo "$images/other/secret.vmdk" >"$images/parts.vmdk.extent"
+refused "a part elsewhere" "'parts.vmdk' reads another file ($images/other/secret.vmdk), so it isn't copied. Make it one whole image with the tool that made it first" --from "$images/parts.vmdk"
+echo secret >"$images/other/id_key"
+ln -s "$images/other/id_key" "$images/parts-flat.vmdk"
+echo parts-flat.vmdk >"$images/parts.vmdk.extent"
+refused "a part that is a link out" "'parts.vmdk' reads another file ($images/other/id_key), so it isn't copied. Make it one whole image with the tool that made it first" --from "$images/parts.vmdk"
+truncate -s 40000 "$images/installer.img"
+printf 'CD001' | dd of="$images/installer.img" bs=1 seek=32769 conv=notrunc status=none
+refused "an ISO" "'installer.img' is an installer ISO; give it with --iso" --from "$images/installer.img"
+echo notes >"$images/notes.img"
+refused "any other file" "'notes.img' isn't a disk image a VM can start from (qcow2, raw, VMDK, VDI, VHDX or VHD)" --from "$images/notes.img"
+cp "$images/debian.qcow2" "$images/locked.luks"
+refused "a format QEMU has but a VM doesn't start from" "'locked.luks' isn't a disk image a VM can start from (qcow2, raw, VMDK, VDI, VHDX or VHD)" --from "$images/locked.luks"
+
+out=$(QEMU_IMG_FULL=1 vm create full --from "$images/debian.qcow2" 2>&1)
+check "import: a copy that fails" "$?: $out" "1: karchy-vm: could not copy 'debian.qcow2': error while writing at byte 0: No space left on device"
+check "import: it leaves nothing" "$(left '*full*')" 0
+check "import: the image is as it was" "$(od -An -c -j512 -N8 "$images/debian.qcow2" | tr -d ' ')" "EFIPART"
+vm create empty >/dev/null
+check "create: no half-made folder either" "$(left '.*')" 0
+check "create: an empty disk still" "$(stat -c %s "$tmp/home/VMs/empty/disk.qcow2") $(conf_of empty 'disk_bus|uefi')" "64 disk_bus=virtio uefi=yes "
 
 echo "karchy-vm: $pass passed, $failures failed"
 ((failures == 0))

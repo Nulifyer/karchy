@@ -3,6 +3,10 @@
 #   RENDER_VM_IGNORED=1   arch's guest ignored the last shutdown
 #   RENDER_VM_ISO=<path>  what the ISO chooser answers (default: a Windows
 #                         11 ISO in ~/Downloads)
+#   RENDER_VM_DISK=<path>  what the disk image chooser answers (default: a
+#                         Debian qcow2 in ~/Downloads); a name with "win"
+#                         holds Windows, and RENDER_VM_DISK_BAD=1 makes it a
+#                         file that is no disk image
 #   RENDER_VM_SLOW=<s>    each action (start, stop, clone, snapshot …) takes
 #                         this long, and the list says it is under way
 #                         meanwhile, as karchy-vm's record does
@@ -11,7 +15,9 @@
 #                         the list keeps the failure as karchy-vm does
 #   RENDER_VM_FAILED=<name>:<action>  the list has that failure from the
 #                         start
+#   RENDER_VM_LOG=<file>  each command the window ran, one line each
 # The made-up record lives for the run, beside the window's process.
+[[ -n ${RENDER_VM_LOG:-} ]] && printf '%s\n' "$*" >>"$RENDER_VM_LOG"
 state="${XDG_RUNTIME_DIR:-/tmp}/karchy-render-vm-$PPID"
 mkdir -p "$state"
 
@@ -69,6 +75,16 @@ case "$1 $2" in
   "stats ") echo '{"arch":{"cpu":23,"memory":2400000000,"disk":9800000000}}'; exec sleep infinity ;;
   "snapshot list") echo '[{"name":"clean-install","date":1794697500,"size":0},{"name":"before-update","date":1796136000,"size":0},{"name":"2026-12-12_21.15","date":1797128100,"size":0}]' ;;
   "choose-iso"*) echo "${RENDER_VM_ISO:-$HOME/Downloads/Win11_24H2_EnglishInternational_x64.iso}" ;;
+  "choose-disk"*) echo "${RENDER_VM_DISK:-$HOME/Downloads/debian-13-genericcloud-amd64.qcow2}" ;;
+  "__image "*)
+    if [[ ${RENDER_VM_DISK_BAD:-} == 1 ]]; then
+      echo "karchy-vm: '${2##*/}' isn't a disk image a VM can start from (qcow2, raw, VMDK, VDI, VHDX or VHD)" >&2
+      exit 5
+    fi
+    os=""
+    [[ ${2,,} == *win* ]] && os=windows
+    jq -cn --arg path "$2" --arg os "$os" '{path: $path, format: "qcow2", size: 3221225472, used: 420000000, firmware: "uefi", os: $os}'
+    ;;
   "snapshot "*) action "$3" "snapshot-$2" ;;
   "set "*) action "$2" "set:$3" ;;
   "share "*) action "$3" share ;;

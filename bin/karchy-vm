@@ -1,8 +1,8 @@
 #!/bin/bash
 
 # karchy:summary=Create and run QEMU/KVM virtual machines (D-63)
-# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | restart <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | share add <name> <folder> [--name NAME] [--read-only] [--at GUEST-PATH] | share set <name> <share> [--read-only|--read-write] [--at GUEST-PATH|none] | share remove <name> <share> | share list <name> [--json] | clone <name> <new-name> | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | logs <name> | screenshot <name> <file.png> [--screen 1|2] | exec <name> [--user] [--timeout SEC] <command> | type <name> [--enter] <text> | key <name> <combo>... | click <name> <x> <y> [--right|--middle] [--double] [--times N] [--screen 1|2] | drag <name> <x1> <y1> <x2> <y2> [--screen 1|2] | scroll <name> <x> <y> up|down [steps] [--screen 1|2] | watch | stats | choose-iso [title] [folder] | manage [name]
-# karchy:examples=karchy vm create alpine --iso ~/Downloads/alpine.iso | karchy vm start alpine | karchy vm open alpine | karchy vm stop alpine
+# karchy:args=[list [--json]] | create <name> [--os linux|windows] [--iso FILE] [--from IMAGE] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot] | start <name> [--iso FILE] | stop <name> [--timeout SEC] | restart <name> [--timeout SEC] | kill <name> | open <name> | status <name> [--json] | set <name> <key> <value> | share add <name> <folder> [--name NAME] [--read-only] [--at GUEST-PATH] | share set <name> <share> [--read-only|--read-write] [--at GUEST-PATH|none] | share remove <name> <share> | share list <name> [--json] | clone <name> <new-name> | delete <name> [--yes] | snapshot create|list|restore|delete <name> [snapshot] [--json] | logs <name> | screenshot <name> <file.png> [--screen 1|2] | exec <name> [--user] [--timeout SEC] <command> | type <name> [--enter] <text> | key <name> <combo>... | click <name> <x> <y> [--right|--middle] [--double] [--times N] [--screen 1|2] | drag <name> <x1> <y1> <x2> <y2> [--screen 1|2] | scroll <name> <x> <y> up|down [steps] [--screen 1|2] | watch | stats | choose-iso [title] [folder] | choose-disk [title] [folder] | manage [name]
+# karchy:examples=karchy vm create alpine --iso ~/Downloads/alpine.iso | karchy vm create debian --from ~/Downloads/debian.qcow2 --disk 20G | karchy vm start alpine | karchy vm open alpine | karchy vm stop alpine
 
 # A VM is a folder in ~/VMs/<name>/: vm.conf (key=value), disk.qcow2, the UEFI
 # variables (vars.fd) and the TPM state (tpm/). It runs QEMU/KVM as the user,
@@ -43,7 +43,10 @@
 # the ISO it was given is missing, which the VMs window shows beside its
 # ISO field, 4 when `stop` gave up waiting for a guest that ignored the
 # shutdown: `status --json` then says shutdown_ignored until the VM stops,
-# a shutdown is asked for again or its screen is shown (`open`).
+# a shutdown is asked for again or its screen is shown (`open`), 5 when the
+# disk image `create --from` was given can't be a VM's disk (missing, not a
+# disk image, or one that reads other files), which the window shows beside
+# its Existing disk field.
 
 set -euo pipefail
 
@@ -82,6 +85,12 @@ die() {
 no_iso() {
   err "$(karchy-i18n vms.noSuchIso "$1")"
   exit 3
+}
+
+# The disk image named on the command line can't be a VM's disk (exit 5).
+bad_image() {
+  err "$1"
+  exit 5
 }
 
 usage() {
@@ -293,6 +302,18 @@ valid_ram() { [[ $1 =~ ^[1-9][0-9]*[MG]?$ ]]; }
 valid_size() { [[ $1 =~ ^[1-9][0-9]*[KMGT]?$ ]]; }
 valid_bool() { [[ $1 == yes || $1 == no ]]; }
 
+# A size such as 64G in bytes, as qemu-img reads it (a bare number is bytes).
+size_bytes() {
+  local n=${1%[KMGT]}
+  case $1 in
+    *K) n=$((n * 1024)) ;;
+    *M) n=$((n * 1048576)) ;;
+    *G) n=$((n * 1073741824)) ;;
+    *T) n=$((n * 1099511627776)) ;;
+  esac
+  echo "$n"
+}
+
 # Virtual size from the qcow2 header (bytes 24-31, big-endian): no qemu-img
 # call, so listing stays cheap.
 disk_virtual_size() {
@@ -391,15 +412,106 @@ cmd_status() {
   fi
 }
 
+# What a disk image to import holds, into IMAGE_PATH, IMAGE_FORMAT, IMAGE_SIZE
+# (the disk's size in bytes), IMAGE_USED (the room its data takes),
+# IMAGE_FIRMWARE (uefi, bios or "" when the disk doesn't say) and IMAGE_OS
+# (windows or ""). The image comes from anywhere, a download included, so it
+# is refused (exit 5) when it would read a file that isn't its own: a
+# backing file or a data file, or a VMDK part that isn't a .vmdk beside it.
+# Such an image would otherwise put any file the person can read on the
+# guest's disk.
+IMAGE_PATH="" IMAGE_FORMAT="" IMAGE_SIZE=0 IMAGE_USED=0 IMAGE_FIRMWARE="" IMAGE_OS=""
+inspect_image() {
+  local image=$1 base info folder part other head hex i type esp=no biosboot=no
+  [[ -n $image && -f $image ]] || bad_image "$(karchy-i18n vms.noSuchImage "$image")"
+  need qemu-img
+  image=$(readlink -f "$image")
+  base=${image##*/}
+  folder=$(dirname "$image")
+  info=$(qemu-img info -U --output=json "$image" 2>/dev/null) || bad_image "$(karchy-i18n vms.notDiskImage "$base")"
+  IMAGE_PATH=$image
+  IMAGE_FORMAT=$(jq -r '.format // ""' <<<"$info")
+  IMAGE_SIZE=$(jq -r '."virtual-size" // 0' <<<"$info")
+  IMAGE_USED=$(jq -r '."actual-size" // 0' <<<"$info")
+  IMAGE_FIRMWARE="" IMAGE_OS=""
+  case $IMAGE_FORMAT in
+    qcow2 | qcow | raw | vmdk | vdi | vhdx | vpc) ;;
+    *) bad_image "$(karchy-i18n vms.notDiskImage "$base")" ;;
+  esac
+  [[ $(jq -r '.encrypted // false' <<<"$info") != true ]] || bad_image "$(karchy-i18n vms.imageEncrypted "$base")"
+  other=$(jq -r '."backing-filename" // ."format-specific".data."data-file" // ""' <<<"$info")
+  [[ -z $other ]] || bad_image "$(karchy-i18n vms.imageNeedsOther "$base" "$other")"
+  while IFS= read -r part; do
+    [[ -n $part ]] || continue
+    [[ $part == /* ]] || part=$folder/$part
+    other=$(readlink -f "$part")
+    [[ $(dirname "$other") == "$folder" && ${other,,} == *.vmdk ]] || bad_image "$(karchy-i18n vms.imageNeedsOther "$base" "$other")"
+  done < <(jq -r '."format-specific".data.extents[]?.filename // empty' <<<"$info")
+
+  # An installer ISO is a disk image too (a raw one): it belongs to --iso.
+  if [[ $IMAGE_FORMAT == raw && $(od -An -tx1 -j32769 -N5 "$image" 2>/dev/null | tr -d ' \n') == 4344303031 ]]; then
+    bad_image "$(karchy-i18n vms.imageIsIso "$base")"
+  fi
+
+  # The partition table says how the disk boots and, for Windows, whose it
+  # is: the first 34 sectors hold the MBR and a GPT's header and entries.
+  head=$(mktemp)
+  qemu-img dd -U -f "$IMAGE_FORMAT" -O raw bs=512 count=34 if="$image" of="$head" 2>/dev/null || true
+  hex=$(od -An -tx1 -v "$head" | tr -d ' \n')
+  rm -f "$head"
+  if [[ ${hex:1024:16} == 4546492050415254 ]]; then
+    for ((i = 0; i < 128; i++)); do
+      type=${hex:$((2048 + i * 256)):32}
+      case $type in
+        28732ac11ff8d211ba4b00a0c93ec93b) esp=yes ;;
+        4861682149646f6e744e656564454649) biosboot=yes ;;
+        16e3c9e35c0bb84d817df92df00215ae) IMAGE_OS=windows ;;
+      esac
+    done
+    IMAGE_FIRMWARE=uefi
+    [[ $esp == no && $biosboot == yes ]] && IMAGE_FIRMWARE=bios
+  elif [[ ${hex:1020:4} == 55aa ]]; then
+    IMAGE_FIRMWARE=bios
+    for ((i = 0; i < 4; i++)); do
+      type=${hex:$((900 + i * 32)):2}
+      [[ $type == ef ]] && IMAGE_FIRMWARE=uefi
+      [[ $type == 07 ]] && IMAGE_OS=windows
+    done
+  elif [[ $IMAGE_FORMAT == raw ]]; then
+    # Anything at all reads as a raw image; one without a partition table
+    # is some other file.
+    bad_image "$(karchy-i18n vms.notDiskImage "$base")"
+  fi
+  return 0
+}
+
+# What the VMs window shows of a disk image before it makes a VM from it.
+cmd_image() {
+  inspect_image "${1:-}"
+  jq -cn --arg path "$IMAGE_PATH" --arg format "$IMAGE_FORMAT" --argjson size "$IMAGE_SIZE" \
+    --argjson used "$IMAGE_USED" --arg firmware "$IMAGE_FIRMWARE" --arg os "$IMAGE_OS" \
+    '{path: $path, format: $format, size: $size, used: $used, firmware: $firmware, os: $os}'
+}
+
+# A new VM starts with an empty disk, or with a copy of a disk image
+# (--from): qcow2, raw, VMDK, VDI, VHDX or VHD, converted to qcow2. The image
+# itself is left as it is. The copy keeps the image's size, or grows to
+# --disk. What the image holds picks the settings it most likely boots with:
+# the Windows profile when its partitions are Windows' (unless --os says),
+# BIOS instead of UEFI when the disk has no EFI system partition, and a SATA
+# disk for a Linux image from VMware, VirtualBox or Hyper-V, whose system may
+# have no VirtIO driver at boot. The VM is made under a hidden name and moved
+# into place once whole, so a copy that fails or is cut off leaves nothing.
 cmd_create() {
-  local name=${1:-} os=linux iso="" disk=64G ram="" cpus="" tpm="" secureboot="" dir fs
+  local name=${1:-} os="" iso="" from="" disk="" ram="" cpus="" tpm="" secureboot="" dir tmp fs progress=() reason firmware bus other_uefi other_bus
   [[ -n $name && $name != -* ]] || usage
   shift
   while (($#)); do
     case $1 in
       --os) os=${2:-}; shift ;;
       --iso) iso=${2:-}; shift ;;
-      --disk) disk=${2:-}; shift ;;
+      --from) from=${2:-}; [[ -n $from ]] || usage; shift ;;
+      --disk) disk=${2:-}; [[ -n $disk ]] || usage; shift ;;
       --ram) ram=${2:-}; shift ;;
       --cpus) cpus=${2:-}; shift ;;
       --tpm) tpm=yes ;;
@@ -412,23 +524,42 @@ cmd_create() {
   check_name "$name"
   dir=$(vm_dir "$name")
   [[ ! -e $dir ]] || die "$(karchy-i18n vms.alreadyExists "$name" "$dir")"
-  [[ $os == linux || $os == windows ]] || die "$(karchy-i18n vms.osLinuxWindows)"
-  valid_size "$disk" || die "$(karchy-i18n vms.diskTakesSizeSuch)"
+  [[ -z $os || $os == linux || $os == windows ]] || die "$(karchy-i18n vms.osLinuxWindows)"
+  [[ -z $disk ]] || valid_size "$disk" || die "$(karchy-i18n vms.diskTakesSizeSuch)"
   if [[ -n $iso ]]; then
     [[ -f $iso ]] || no_iso "$iso"
     iso=$(readlink -f "$iso")
   fi
+  if [[ -n $from ]]; then
+    inspect_image "$from"
+    [[ -n $os ]] || os=$IMAGE_OS
+    if [[ -n $disk ]] && (($(size_bytes "$disk") < IMAGE_SIZE)); then
+      die "$(karchy-i18n vms.diskSmallerThanImage "${IMAGE_PATH##*/}" "$(human "$IMAGE_SIZE")")"
+    fi
+  fi
+  [[ -n $os ]] || os=linux
+  [[ -n $disk || -n $from ]] || disk=64G
 
   load_conf_defaults "$os"
+  if [[ -n $from ]]; then
+    [[ $IMAGE_FIRMWARE == bios ]] && CONF[uefi]=no CONF[secureboot]=no
+    [[ $IMAGE_FORMAT == qcow2 || $IMAGE_FORMAT == qcow || $IMAGE_FORMAT == raw ]] || CONF[disk_bus]=sata
+  fi
   [[ -n $ram ]] && CONF[ram]=$ram
   [[ -n $cpus ]] && CONF[cpus]=$cpus
   [[ -n $tpm ]] && CONF[tpm]=yes
-  [[ -n $secureboot ]] && CONF[secureboot]=yes
+  if [[ -n $secureboot ]]; then
+    [[ ${CONF[uefi]} == yes ]] || die "$(karchy-i18n vms.secureBootNeedsUefi)"
+    CONF[secureboot]=yes
+  fi
   CONF[iso]=$iso
   valid_ram "${CONF[ram]}" || die "$(karchy-i18n vms.ramTakesSizeSuch)"
   [[ ${CONF[cpus]} =~ ^[1-9][0-9]*$ ]] || die "$(karchy-i18n vms.cpusTakesNumber)"
   if [[ ${CONF[secureboot]} == yes ]]; then
     [[ -r $OVMF_DIR/OVMF_CODE.secboot.4m.fd ]] || die "$(karchy-i18n vms.secureBootFirmwareMissing)"
+  fi
+  if [[ ${CONF[uefi]} == yes ]]; then
+    [[ -r $OVMF_DIR/OVMF_VARS.4m.fd ]] || die "$(karchy-i18n vms.uefiFirmwareMissingEdk)"
   fi
 
   # Disk images rewrite in place; copy-on-write on btrfs fragments them, so the
@@ -438,16 +569,43 @@ cmd_create() {
     fs=$(stat -f -c %T "$VM_ROOT")
     [[ $fs == btrfs ]] && chattr +C "$VM_ROOT" 2>/dev/null || true
   fi
-  mkdir -p "$dir"
-  qemu-img create -q -f qcow2 "$dir/disk.qcow2" "$disk"
-  if [[ ${CONF[uefi]} == yes ]]; then
-    [[ -r $OVMF_DIR/OVMF_VARS.4m.fd ]] || { rm -rf "$dir"; die "$(karchy-i18n vms.uefiFirmwareMissingEdk)"; }
-    cp "$OVMF_DIR/OVMF_VARS.4m.fd" "$dir/vars.fd"
+  # One create of a name at a time; what it leaves when it fails is removed.
+  begin_op "$name" create
+  tmp="$VM_ROOT/.$name.new"
+  rm -rf "$tmp"
+  CLEANUP=$tmp
+  mkdir -p "$tmp"
+  if [[ -n $from ]]; then
+    # A terminal sees how far the copy is.
+    [[ -t 1 ]] && progress=(-p)
+    if ! qemu-img convert "${progress[@]}" -f "$IMAGE_FORMAT" -O qcow2 "$IMAGE_PATH" "$tmp/disk.qcow2" 2>"$tmp/error"; then
+      reason=$(tail -n 1 "$tmp/error" | sed 's/^qemu-img: //')
+      die "$(karchy-i18n vms.couldNotImport "${IMAGE_PATH##*/}" "$reason")"
+    fi
+    rm -f "$tmp/error"
+    if [[ -n $disk ]] && (($(size_bytes "$disk") > IMAGE_SIZE)); then
+      qemu-img resize -q "$tmp/disk.qcow2" "$disk" || die "$(karchy-i18n vms.couldNotResizeImages)"
+    fi
+    disk=$(human "$(disk_virtual_size "$tmp/disk.qcow2")")
+  else
+    qemu-img create -q -f qcow2 "$tmp/disk.qcow2" "$disk"
   fi
-  [[ ${CONF[tpm]} == yes ]] && mkdir -p "$dir/tpm"
+  [[ ${CONF[uefi]} == yes ]] && cp "$OVMF_DIR/OVMF_VARS.4m.fd" "$tmp/vars.fd"
+  [[ ${CONF[tpm]} == yes ]] && mkdir -p "$tmp/tpm"
+  mv -T "$tmp" "$dir"
+  CLEANUP=""
   save_conf "$name"
-  say vms.createdCpusRamDisk "$name" "$dir" "$os" "${CONF[cpus]}" "${CONF[ram]}" "$disk"
-  [[ -n $iso ]] && say vms.bootsFromUntilDisk "${iso##*/}" "$name"
+  if [[ -n $from ]]; then
+    # What it was given to boot with, and the other choice of each by name.
+    if [[ ${CONF[uefi]} == yes ]]; then firmware=UEFI other_uefi=no; else firmware=BIOS other_uefi=yes; fi
+    if [[ ${CONF[disk_bus]} == sata ]]; then bus=SATA other_bus=virtio; else bus=VirtIO other_bus=sata; fi
+    say vms.copiedAsDisk "${IMAGE_PATH##*/}" "$name" "$firmware" "$bus" "$other_uefi" "$other_bus"
+    [[ -n $iso ]] && say vms.isoInDrive "${iso##*/}"
+    say vms.createdCpusRamDisk "$name" "$dir" "$os" "${CONF[cpus]}" "${CONF[ram]}" "$disk"
+  else
+    say vms.createdCpusRamDisk "$name" "$dir" "$os" "${CONF[cpus]}" "${CONF[ram]}" "$disk"
+    [[ -n $iso ]] && say vms.bootsFromUntilDisk "${iso##*/}" "$name"
+  fi
   notify_shell
 }
 
@@ -1176,6 +1334,14 @@ cmd_choose_iso() {
   karchy-file-choose --title "$title" --folder "$folder" --filter "$(karchy-i18n vms.diskImages)|*.iso *.ISO *.img"
 }
 
+# The same for a disk image to make a VM from (`create --from`).
+cmd_choose_disk() {
+  local title=${1:-Choose a disk image} folder=${2:-$HOME/Downloads}
+  [[ -d $folder ]] || folder=$HOME
+  karchy-file-choose --title "$title" --folder "$folder" \
+    --filter "$(karchy-i18n vms.diskImages)|*.qcow2 *.img *.raw *.vmdk *.vdi *.vhdx *.vhd *.QCOW2 *.IMG *.VMDK *.VDI *.VHDX *.VHD"
+}
+
 case ${1:-} in
   list) shift; cmd_list "$@" ;;
   create) shift; cmd_create "$@" ;;
@@ -1197,6 +1363,8 @@ case ${1:-} in
   stats) cmd_stats ;;
   __dismiss) shift; cmd_dismiss "$@" ;;
   choose-iso) shift; cmd_choose_iso "$@" ;;
+  choose-disk) shift; cmd_choose_disk "$@" ;;
+  __image) shift; cmd_image "$@" ;;
   # The window, at one VM's page when a name is given.
   manage) karchy-shell shell summon karchy.vms "$(jq -cn --arg vm "${2:-}" 'if $vm == "" then {} else {vm: $vm} end')" >/dev/null ;;
   __run) shift; cmd_run "$@" ;;

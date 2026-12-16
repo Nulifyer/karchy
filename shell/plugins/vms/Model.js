@@ -121,12 +121,18 @@ function activityLabel(action) {
   if (a === "kill") return Words.t("vms.forcingOff", "Forcing off…")
   if (a === "clone") return Words.t("vms.cloningDots", "Cloning…")
   if (a === "create") return Words.t("vms.creatingDots", "Creating…")
+  if (a === "copy") return Words.t("vms.copyingDiskDots", "Copying the disk…")
   if (a === "delete") return Words.t("vms.deletingDots", "Deleting…")
   if (a === "snapshot-create") return Words.t("vms.takingSnapshotDots", "Taking snapshot…")
   if (a === "snapshot-restore") return Words.t("vms.restoringDots", "Restoring…")
   if (a === "snapshot-delete") return Words.t("vms.deletingSnapshotDots", "Deleting snapshot…")
   if (a === "set:disk_size") return Words.t("vms.growingDiskDots", "Growing disk…")
   return Words.t("vms.savingDots", "Saving…")
+}
+
+// A create that copies a disk image, as the New VM page says it.
+function copying(act) {
+  return act ? { action: "copy", since: act.since } : null
 }
 
 // Seconds as a clock, "0:07", "1:30", "12:05".
@@ -350,7 +356,7 @@ function baseName(path) {
 // their first word ("ubuntu-24.04.1-desktop-amd64.iso": "ubuntu"), with
 // "-2", "-3"… where a VM has that name. { name: "", os: "" } without one.
 function isoGuess(path, vms) {
-  var base = baseName(path).replace(/\.(iso|img)$/i, "")
+  var base = baseName(path).replace(/\.(iso|img|raw|qcow2?|vmdk|vdi|vhdx?)$/i, "")
   if (base === "") return { name: "", os: "" }
   var win = /^win(?:dows)?[ _.-]?(\d+)/i.exec(base)
   var windows = !!win || /(^|[^a-z])windows([^a-z]|$)/i.test(base)
@@ -424,17 +430,38 @@ function sizeBytes(size) {
   return Number(m[1]) * ({ "": 1048576, K: 1024, M: 1048576, G: 1073741824, T: 1099511627776 })[m[2]]
 }
 
+// What `karchy-vm __image` says a disk image holds ({ path, format, size,
+// used, firmware, os }), or null when it said nothing of the kind.
+function parseImage(text) {
+  try {
+    var o = JSON.parse(String(text || ""))
+    if (!o || typeof o.path !== "string" || o.path === "") return null
+    return { path: o.path, format: String(o.format || ""), size: Number(o.size) || 0, used: Number(o.used) || 0,
+      firmware: String(o.firmware || ""), os: String(o.os || "") }
+  } catch (err) {
+    return null
+  }
+}
+
 // The New VM form's problems, field by field ("" where it is fine), against
 // this computer (`host`: { free, memory } in bytes, 0 where unknown).
-// `tried`: Create was pressed, so a missing name counts too.
+// `tried`: Create was pressed, so a missing name counts too. A disk image
+// (`form.image`, from parseImage) keeps its own size until one is typed
+// (`form.diskEdited`), which can only be larger; its copy needs the room
+// its data takes.
 function createErrors(form, host, vms, tried) {
-  var e = { name: "", disk: "", ram: "" }
+  var e = { name: "", disk: "", ram: "", image: "" }
+  var image = form.image || null
   var name = String(form.name || "")
   if (name === "") e.name = tried ? Words.t("vms.nameIt", "Name the VM.") : ""
   else if (find(vms, name)) e.name = Words.t("vms.nameTaken", "There is already a VM called %1.").replace("%1", name)
   else if (!validName(name)) e.name = Words.t("vms.nameChars", "Use letters, digits, '.', '_' and '-'.")
   var disk = diskSize(form.diskText)
-  if (disk === "") e.disk = String(form.diskText || "").trim() === "" && !tried ? "" : Words.t("vms.diskType", "Type a size in GB, such as 64.")
+  if (image && host.free > 0 && image.used > host.free)
+    e.image = Words.t("vms.imageTooBig", "Its copy takes %1; this computer has %2 free.").replace("%1", formatBytes(image.used)).replace("%2", formatBytes(host.free))
+  if (image && !form.diskEdited) e.disk = ""
+  else if (disk === "") e.disk = String(form.diskText || "").trim() === "" && !tried ? "" : Words.t("vms.diskType", "Type a size in GB, such as 64.")
+  else if (image && sizeBytes(disk) < image.size) e.disk = Words.t("vms.diskUnderImage", "The image's disk is %1; type that or more.").replace("%1", formatBytes(image.size))
   else if (host.free > 0 && sizeBytes(disk) > host.free) e.disk = Words.t("vms.diskTooBig", "More than the %1 free on this computer.").replace("%1", formatBytes(host.free))
   if (host.memory > 0 && ramBytes(form.ram) >= host.memory) e.ram = Words.t("vms.ramTooBig", "This computer has %1; leave some for it.").replace("%1", formatBytes(host.memory))
   return e

@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, diskGb: diskGb, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled, problemNames: problemNames, panelRows: panelRows, vmMenu: vmMenu }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, diskGb: diskGb, isoGuess: isoGuess, parseImage: parseImage, createErrors: createErrors, copying: copying, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled, problemNames: problemNames, panelRows: panelRows, vmMenu: vmMenu }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -125,6 +125,43 @@ const isos = {
 }
 for (const path in isos) assert.deepStrictEqual(M.isoGuess(path, []), isos[path], path)
 assert.deepStrictEqual(M.isoGuess("/d/Win11_x64.iso", [{ name: "win11" }, { name: "win11-2" }]), { name: "win11-3", os: "windows" })
+
+// The same from a disk image's name, whatever its format.
+const disks = {
+  "/d/debian-13-genericcloud-amd64.qcow2": { name: "debian", os: "linux" },
+  "/d/Win10-VirtualBox.vmdk": { name: "win10", os: "windows" },
+  "/d/Windows 7.vdi": { name: "win7", os: "windows" },
+  "/d/server.vhdx": { name: "server", os: "linux" },
+  "/d/old.vhd": { name: "old", os: "linux" },
+  "/d/disk.raw": { name: "disk", os: "linux" },
+  "/d/fedora.qcow": { name: "fedora", os: "linux" }
+}
+for (const path in disks) assert.deepStrictEqual(M.isoGuess(path, []), disks[path], path)
+
+// What karchy-vm says a disk image holds; anything else is no image.
+assert.deepStrictEqual(M.parseImage('{"path":"/d/a.qcow2","format":"qcow2","size":3221225472,"used":420000000,"firmware":"uefi","os":""}\n'),
+  { path: "/d/a.qcow2", format: "qcow2", size: 3221225472, used: 420000000, firmware: "uefi", os: "" })
+assert.strictEqual(M.parseImage(""), null)
+assert.strictEqual(M.parseImage("karchy-vm: no such disk image"), null)
+assert.strictEqual(M.parseImage('{"format":"qcow2"}'), null)
+
+// The New VM form's problems. A disk image keeps its size until one is
+// typed, which is that or more; its copy needs the room its data takes.
+const host = { free: 100 * 1073741824, memory: 16 * 1073741824 }
+const image = { path: "/d/a.qcow2", size: 3.5 * 1073741824, used: 1073741824 }
+const fine = { name: "", disk: "", ram: "", image: "" }
+assert.deepStrictEqual(M.createErrors({ name: "a", diskText: "64", ram: "4G" }, host, [], true), fine)
+assert.strictEqual(M.createErrors({ name: "a", diskText: "", ram: "4G" }, host, [], true).disk, "Type a size in GB, such as 64.")
+assert.strictEqual(M.createErrors({ name: "a", diskText: "200", ram: "4G" }, host, [], true).disk, "More than the 100 GB free on this computer.")
+assert.deepStrictEqual(M.createErrors({ name: "a", diskText: "3.5", diskEdited: false, ram: "4G", image: image }, host, [], true), fine)
+assert.strictEqual(M.createErrors({ name: "a", diskText: "3", diskEdited: true, ram: "4G", image: image }, host, [], true).disk, "The image's disk is 3.5 GB; type that or more.")
+assert.deepStrictEqual(M.createErrors({ name: "a", diskText: "4", diskEdited: true, ram: "4G", image: image }, host, [], true), fine)
+assert.strictEqual(M.createErrors({ name: "a", diskText: "200", diskEdited: true, ram: "4G", image: image }, host, [], true).disk, "More than the 100 GB free on this computer.")
+assert.strictEqual(M.createErrors({ name: "a", diskText: "x", diskEdited: true, ram: "4G", image: image }, host, [], true).disk, "Type a size in GB, such as 64.")
+assert.strictEqual(M.createErrors({ name: "a", diskText: "3.5", ram: "4G", image: { path: "/d/b.vmdk", size: 500 * 1073741824, used: 120 * 1073741824 } }, host, [], true).image,
+  "Its copy takes 120 GB; this computer has 100 GB free.")
+assert.strictEqual(M.activityText(M.copying({ action: "create", since: 100 }), 110000), "Copying the disk… 0:10")
+assert.strictEqual(M.copying(null), null)
 
 // A snapshot's suggested name, from the local time; newest first.
 const at = new Date(2026, 11, 13, 8, 5)

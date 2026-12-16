@@ -86,9 +86,16 @@ Item {
   // The sidebar's name filter (Ctrl+F).
   property string filter: ""
   // What to do with the next path the file chooser returns: "create", "set" or
-  // "boot" for an ISO, "share" for a folder to share.
+  // "boot" for an ISO, "disk" for a disk image to make a VM from (until
+  // karchy-vm has looked at it), "share" for a folder to share.
   property string isoTarget: ""
   property string createIso: ""
+  // The disk image the New VM page makes the VM from: the file chosen, what
+  // karchy-vm says it holds ({ path, format, size, used, firmware, os }), or
+  // why it can't be a VM's disk.
+  property string createDiskPath: ""
+  property var createDisk: null
+  property string createDiskError: ""
   // The stopped VM whose Clone… form is open.
   property string cloneFor: ""
 
@@ -359,6 +366,7 @@ Item {
     root.creating = name
     root.act(name, "create", args, "create", function() {
       root.createIso = ""
+      root.clearDisk()
       if (root.selected === "") {
         root.selected = name
         Qt.callLater(root.focusList)
@@ -422,6 +430,20 @@ Item {
     chooserProc.running = true
   }
 
+  // A disk image to make a VM from, by the same chooser.
+  function chooseDisk() {
+    if (chooserProc.running || imageProc.running) return
+    root.isoTarget = "disk"
+    chooserProc.command = ["karchy-vm", "choose-disk", Commons.I18n.t("vms.chooseDiskTitle"), root.home + "/Downloads"]
+    chooserProc.running = true
+  }
+
+  function clearDisk() {
+    root.createDiskPath = ""
+    root.createDisk = null
+    root.createDiskError = ""
+  }
+
   // A folder to share with a Linux guest, by the same chooser.
   function chooseShare() {
     if (chooserProc.running) return
@@ -433,6 +455,14 @@ Item {
   function isoChosen(path) {
     if (root.isoTarget === "share" && root.current) root.act(root.selected, "share", ["share", "add", root.selected, path], "share-add")
     else if (root.isoTarget === "create") root.createIso = path
+    else if (root.isoTarget === "disk") {
+      // The picker stays busy while karchy-vm looks at the file.
+      root.clearDisk()
+      root.createDiskPath = path
+      imageProc.command = ["karchy-vm", "__image", path]
+      imageProc.running = true
+      return
+    }
     else if (root.isoTarget === "set") root.setKey("iso", path)
     else if (root.isoTarget === "boot" && root.current) root.startAndOpen(root.selected, ["start", root.selected, "--iso", path], "boot")
     root.isoTarget = ""
@@ -459,7 +489,7 @@ Item {
 
   Actions {
     id: actions
-    clockWanted: root.opened && root.vms.some(function(vm) { return !!root.activityOf(vm) })
+    clockWanted: root.opened && (root.creating !== "" || root.vms.some(function(vm) { return !!root.activityOf(vm) }))
     onEnded: root.refresh()
     onSettled: function(name, op) { root.settled(name, op) }
   }
@@ -508,6 +538,26 @@ Item {
         if (s) root.usage = s
       }
     }
+  }
+
+  // What the chosen disk image holds, or why it can't be a VM's disk.
+  Process {
+    id: imageProc
+    stdout: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var image = Model.parseImage(text)
+        if (image && image.path === root.createDiskPath) root.createDisk = image
+      }
+    }
+    stderr: StdioCollector {
+      waitForEnd: true
+      onStreamFinished: {
+        var said = String(text || "").trim().replace(/^karchy-vm: /gm, "")
+        if (said !== "") root.createDiskError = said.charAt(0).toUpperCase() + said.slice(1)
+      }
+    }
+    onExited: if (root.isoTarget === "disk") root.isoTarget = ""
   }
 
   Process {
@@ -881,7 +931,10 @@ Item {
       // Typed by the person, or the usual size this computer has room for.
       property string diskTyped: ""
       property bool diskEdited: false
-      readonly property string diskText: diskEdited ? diskTyped : Model.defaultDisk(root.hostFree)
+      // A disk image keeps its own size unless a larger one is typed.
+      readonly property var image: root.createDisk
+      readonly property string diskText: diskEdited ? diskTyped
+        : image ? Model.diskGb(image.size) : Model.defaultDisk(root.hostFree)
       // Chosen by the person, or the system's usual size for this computer.
       property string ramChosen: ""
       readonly property string ram: ramChosen !== "" ? ramChosen : Model.defaultRam(os, root.hostMemory)
@@ -890,13 +943,18 @@ Item {
       // Create was pressed: a missing name counts as a problem from then on.
       property bool tried: false
       readonly property string name: nameField.text.trim()
-      readonly property var errors: Model.createErrors({ name: name, diskText: diskText, ram: ram },
+      readonly property var errors: Model.createErrors({ name: name, diskText: diskText, diskEdited: diskEdited, ram: ram, image: image },
         { free: root.hostFree, memory: root.hostMemory }, root.vms, tried)
       readonly property bool valid: errors.name === "" && errors.disk === "" && errors.ram === "" && name !== ""
+        && errors.image === "" && root.createDiskError === "" && (root.createDiskPath === "" || image !== null)
       readonly property bool creating: root.creating !== ""
       // karchy-vm create's refusal of the ISO (exit status 3: moved or deleted since it was
       // chosen) goes beside the ISO, not above the page.
       readonly property string isoError: root.error !== "" && root.errorStatus === 3 ? Commons.I18n.t("vms.isoGone") : ""
+      // The same for the disk image (exit status 5), in karchy-vm's words,
+      // and what it said when the file was chosen.
+      readonly property string imageError: root.createDiskError !== "" ? root.createDiskError
+        : root.error !== "" && root.errorStatus === 5 ? root.error : errors.image
 
       function create() {
         if (form.creating) return
@@ -907,26 +965,32 @@ Item {
           else if (errors.disk !== "") diskField.forceActiveFocus()
           return
         }
-        var args = ["create", name, "--os", os, "--disk", Model.diskSize(diskText), "--ram", ram, "--cpus", String(cpus)]
+        var args = ["create", name, "--os", os, "--ram", ram, "--cpus", String(cpus)]
+        if (!image || diskEdited) args.push("--disk", Model.diskSize(diskText))
+        if (image) args.push("--from", image.path)
         if (root.createIso !== "") args.push("--iso", root.createIso)
         root.createVm(args, name, startNow)
       }
 
       // A chosen ISO names the VM and its system, unless the person already
-      // did ("Win11_24H2_English_x64.iso": win11, Windows).
+      // did ("Win11_24H2_English_x64.iso": win11, Windows). A disk image
+      // does so before the ISO: it is the system the VM starts, and its
+      // partitions say when that is Windows.
       function applyIso() {
-        var guess = Model.isoGuess(root.createIso, root.vms)
+        var guess = Model.isoGuess(form.image ? form.image.path : root.createIso, root.vms)
+        if (form.image && form.image.os !== "") guess.os = form.image.os
         if (!form.nameEdited) nameField.text = guess.name
         if (!form.osChosen && guess.os !== "") form.os = guess.os
       }
       Connections {
         target: root
         function onCreateIsoChanged() { form.applyIso() }
+        function onCreateDiskChanged() { form.applyIso() }
       }
 
       Component.onCompleted: {
         hostProc.running = true
-        if (root.createIso !== "") applyIso()
+        if (root.createIso !== "" || form.image) applyIso()
       }
 
       PageHeader {
@@ -936,7 +1000,7 @@ Item {
       }
 
       Elsewhere {}
-      Messages { visible: form.isoError === "" && (root.error !== "" || root.notice !== "") }
+      Messages { visible: form.isoError === "" && !(root.error !== "" && root.errorStatus === 5) && (root.error !== "" || root.notice !== "") }
 
       Section {
         // The page's two columns (docs/architecture.md, Alignment): labels at
@@ -956,11 +1020,28 @@ Item {
           FieldLabel { text: Commons.I18n.t("vms.installerIso") }
           FieldWithNote {
             error: form.isoError
-            hint: root.createIso !== "" ? Commons.I18n.t("vms.bootsIso") : Commons.I18n.t("vms.emptyDisk")
+            hint: root.createIso === "" ? (root.createDiskPath === "" ? Commons.I18n.t("vms.emptyDisk") : "")
+              : root.createDiskPath === "" ? Commons.I18n.t("vms.bootsIso") : Commons.I18n.t("vms.isoInDrive")
             IsoPicker {
               path: root.createIso
+              choosing: root.isoTarget === "create"
               onBrowse: root.chooseIso("create")
               onClear: { root.createIso = ""; if (form.isoError !== "") root.error = "" }
+            }
+          }
+
+          // Or a disk that already holds a system, from this or another
+          // VM program.
+          FieldLabel { text: Commons.I18n.t("vms.existingDisk") }
+          FieldWithNote {
+            error: form.imageError
+            hint: form.image ? Commons.I18n.t("vms.diskCopied") : ""
+            IsoPicker {
+              path: root.createDiskPath
+              choosing: root.isoTarget === "disk"
+              clearTip: Commons.I18n.t("vms.clearDiskTip")
+              onBrowse: root.chooseDisk()
+              onClear: { root.clearDisk(); if (root.errorStatus === 5) root.error = "" }
             }
           }
 
@@ -989,7 +1070,8 @@ Item {
           FieldLabel { text: Commons.I18n.t("vms.disk") }
           FieldWithNote {
             error: form.errors.disk
-            hint: root.hostFree > 0 ? Commons.I18n.t("vms.hostFree").arg(Model.formatBytes(root.hostFree)) : ""
+            hint: form.image ? Commons.I18n.t("vms.imageSize")
+              : root.hostFree > 0 ? Commons.I18n.t("vms.hostFree").arg(Model.formatBytes(root.hostFree)) : ""
             TextField {
               id: diskField
               Layout.fillWidth: true
@@ -1032,13 +1114,28 @@ Item {
         }
       }
 
-      Button {
-        focusable: true
-        variant: "primary"
-        text: Commons.I18n.t("vms.createVm")
-        iconText: Icons.glyph("ui.add")
-        busy: form.creating
-        onClicked: form.create()
+      RowLayout {
+        Layout.fillWidth: true
+        spacing: Style.spacing.xxl
+
+        Button {
+          focusable: true
+          variant: "primary"
+          text: Commons.I18n.t("vms.createVm")
+          iconText: Icons.glyph("ui.add")
+          busy: form.creating
+          onClicked: form.create()
+        }
+        // A disk image takes a while to copy: how long it has been at it.
+        Text {
+          Layout.fillWidth: true
+          visible: form.creating && form.image !== null
+          text: Model.activityText(Model.copying(actions.local(root.creating)), actions.now)
+          elide: Text.ElideRight
+          color: Commons.Color.textSecondary
+          font.family: Style.font.family
+          font.pixelSize: Style.font.body
+        }
       }
     }
   }
