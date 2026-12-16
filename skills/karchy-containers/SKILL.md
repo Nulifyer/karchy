@@ -73,7 +73,7 @@ karchy containers open [container]  # the Containers window
 ```
 
 - For ordinary work use the engine's own command (`cli` above) directly. Use `karchy containers` to read state as JSON or to act on a Compose project by name from any folder.
-- Compose projects are found from the labels Compose puts on containers. Their folder and files are remembered in `~/.local/state/karchy/containers/projects.json`, so `compose up <project>` works after `down`. `forget` drops a project from that file and does nothing to containers.
+- Compose projects are found from the labels Compose puts on containers. Their folder and files are remembered in `~/.local/state/karchy/containers/projects.json`, so `compose up <project>` works after `down`. A project already remembered keeps its folder and files; a running container's labels add a new project only when its folder is an existing absolute path and each file an existing absolute file. To point a project elsewhere, `forget` it and start it from its folder. `forget` drops a project from that file and does nothing to containers.
 - `compose up` fails with "compose file … is gone" when the remembered file no longer exists. Start the project from its folder instead.
 - A failed action also sends a desktop notification with the last lines of the error.
 - `follow`, `shell` and `open` need the desktop session. `watch`, `stats` and `logs --follow` stream and do not return; stop them when done. In `stats`, `cpu` is a percentage of one core (above 100 when a container uses more), `memory` and `limit` are bytes.

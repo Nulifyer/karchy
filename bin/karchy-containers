@@ -214,16 +214,37 @@ remembered_projects() {
   fi
 }
 
+# The folder and files a running container's labels name, kept only where
+# they are real: the label is the image's word, not the person's. Prints a
+# JSON array of "d:<folder>" and "f:<file>" for the ones that pass, which
+# list trusts.
+usable_label_paths() {
+  local kind path ok='[]'
+  while IFS=$'\t' read -r kind path; do
+    [[ $path == /* ]] || continue
+    if [[ $kind == d && -d $path ]] || [[ $kind == f && -f $path ]]; then
+      ok=$(jq -c --arg p "$kind:$path" '. + [$p]' <<<"$ok")
+    fi
+  done < <(jq -r '.[] | (select(.workdir != "") | ["d", .workdir]), ((.files | split(",") | map(select(. != "")))[] | ["f", .]) | @tsv' <<<"$1")
+  echo "$ok"
+}
+
 list() {
-  local containers remembered result
+  local containers remembered usable result
   # Said outright: inside answer's $( ) a failed step doesn't stop the script.
   containers=$(with_states) || return 1
   remembered=$(remembered_projects)
-  result=$(jq -n --arg engine "$ENGINE" --arg also "$ALSO" --arg cli "$CLI" --argjson c "$containers" --argjson r "$remembered" '
+  usable=$(usable_label_paths "$containers")
+  result=$(jq -n --arg engine "$ENGINE" --arg also "$ALSO" --arg cli "$CLI" --argjson c "$containers" --argjson r "$remembered" --argjson ok "$usable" '
+    # A remembered project keeps its folder and files; a running
+    # container'"'"'s labels only fill in one that isn'"'"'t remembered, and only
+    # with paths that exist.
+    def usable: select(.workdir != "" and (.workdir as $d | $ok | index("d:" + $d))
+      and (.files == "" or (.files | split(",") | all(. != "" and (. as $f | $ok | index("f:" + $f))))));
     ($c | map(select(.project != "")) | group_by(.project) | map(.[0].project as $p | {
       name: $p,
-      workdir: (map(.workdir) | map(select(. != "")) | first // ($r[$p].workdir // "")),
-      files: (map(.files) | map(select(. != "")) | first // ($r[$p].files // "")),
+      workdir: ($r[$p].workdir // (map(usable.workdir) | first // "")),
+      files: ($r[$p].files // (map(usable.files) | first // "")),
       running: map(select(.state == "running")) | length,
       total: length
     })) as $live
@@ -239,11 +260,12 @@ list() {
 }
 
 # Keep each Compose project's folder and files, so `compose up` still knows
-# them once `down` has removed every container.
+# them once `down` has removed every container. A project already kept
+# stays as it is; only a new one is added.
 remember() {
   local next
   next=$(jq -c --argjson r "$(remembered_projects)" \
-    '$r + ([.projects[] | select(.workdir != "") | {key: .name, value: {workdir, files}}] | from_entries)' <<<"$1")
+    '([.projects[] | select(.workdir != "") | {key: .name, value: {workdir, files}}] | from_entries) + $r' <<<"$1")
   [[ $next == "$(remembered_projects | jq -c .)" ]] && return
   mkdir -p "$STATE_DIR"
   printf '%s\n' "$next" >"$PROJECTS_FILE.tmp" && mv "$PROJECTS_FILE.tmp" "$PROJECTS_FILE"

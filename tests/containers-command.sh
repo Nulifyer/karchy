@@ -116,6 +116,42 @@ check "podman list: one inspect" "$(grep -c '^podman container inspect 21717fd4f
 out=$(podman summary)
 check "podman summary" "$(jq -c '[(.running | map(.name)), (.stopped | map([.name, .exitCode, .oom]))]' <<<"$out")" '[["web","worker"],[["old",137,true]]]'
 
+# A running container's labels are an image's word. They add a Compose
+# project that isn't remembered yet, and only with an absolute folder that
+# exists and absolute files that exist; they never change a project that is
+# remembered.
+mkdir -p "$work/hostile" "$work/real/shop" "$work/real/evil"
+: >"$work/real/shop/compose.yaml"
+: >"$work/real/evil/compose.yaml"
+cat >"$work/hostile/podman" <<EOF
+#!/bin/bash
+if [[ "\$1 \$2" == "ps -a" ]]; then cat "$work/ps.json"; else exec "$work/podman/podman" "\$@"; fi
+EOF
+chmod +x "$work/hostile/podman"
+cp "$work/podman/setsid" "$work/podman/karchy-notification-send" "$work/hostile/"
+hostile() { PATH=$work/hostile:$root/bin:/usr/bin:/bin "$cmd" "$@"; }
+labels() { # <project> <workdir> <files>
+  jq -cn --arg p "$1" --arg w "$2" --arg f "$3" '[{Id: "ce3162d74abfbbbb", Names: ["worker"], Image: "busybox", State: "running", Status: "Up",
+    Labels: {"com.docker.compose.project": $p, "com.docker.compose.project.working_dir": $w, "com.docker.compose.project.config_files": $f}, Created: 1}]' >"$work/ps.json"
+}
+projects=$work/state/karchy/containers/projects.json
+rm -f "$projects"
+labels shop "$work/real/shop" "$work/real/shop/compose.yaml"
+hostile list >/dev/null
+check "labels add a new project" "$(jq -c '.shop' "$projects")" "{\"workdir\":\"$work/real/shop\",\"files\":\"$work/real/shop/compose.yaml\"}"
+labels shop "$work/real/evil" "$work/real/evil/compose.yaml"
+out=$(hostile list)
+hostile list >/dev/null
+check "labels leave a remembered project alone" "$(jq -c '.shop.files' "$projects")" "\"$work/real/shop/compose.yaml\""
+check "labels leave a remembered project alone in the list" "$(jq -c '.projects[0] | [.workdir, .files]' <<<"$out")" "[\"$work/real/shop\",\"$work/real/shop/compose.yaml\"]"
+rm -f "$projects"
+for case in "relative|rel/dir|rel/c.yaml" "missing|$work/none|$work/none/c.yaml" "file as folder|$work/real/shop/compose.yaml|$work/real/shop/compose.yaml" "folder as file|$work/real/shop|$work/real/shop"; do
+  IFS='|' read -r name dir file <<<"$case"
+  labels p "$dir" "$file"
+  out=$(hostile list)
+  check "labels: $name is not used" "$(jq -c '.projects[0] | [.workdir, .files]' <<<"$out"):$(test -e "$projects" && jq -c 'keys' "$projects")" '["",""]:'
+done
+
 # Images biggest first, sizes in bytes, every tag; what the disk holds as
 # `system df` counts it; several images or volumes removed one by one, each
 # said as it goes.

@@ -104,6 +104,29 @@ for bad in 0 65536 http -1 "free --json" "1 2"; do
   # shellcheck disable=SC2086
   check "usage: $bad" "$(ports $bad >/dev/null 2>&1; echo $?)" "2"
 done
+# Text from outside karchy (a container's label and name, a program's
+# command line, a folder) can't forge output: each control character, DEL,
+# C1 control and bidirectional override shows as "?", on one row, while
+# accents and CJK stay. JSON keeps the values and says each one as an escape.
+evil=$'x\033[2J\r\nFAKE  row\xe2\x80\xaey\xc2\x9b'
+mkdir -p "$tmp/home/plain/dir$evil"
+process 600 "$tmp/home/plain/dir$evil" "" node "$evil" caf$'\xc3\xa9' $'\xe6\x97\xa5\xe6\x9c\xac'
+echo "LISTEN 0 5 127.0.0.1:9000 0.0.0.0:* users:((\"node\",pid=600,fd=3)) $own" >>"$tmp/ss.txt"
+echo "LISTEN 0 5 127.0.0.1:9001 0.0.0.0:* users:((\"pasta.avx2\",pid=500,fd=3)) $own" >>"$tmp/ss.txt"
+cat >"$tmp/bin/karchy-containers" <<EOS
+#!/bin/bash
+jq -n '"x\\u001b[2J\\r\\nFAKE  row\\u202ey\\u009b" as \$e | {containers: [{name: (\$e + "name"), state: "running", project: (\$e + "proj"), ports: [{host: 9001, proto: "tcp"}]}]}'
+EOS
+table=$(ports | cat -v)
+check "hostile: the table keeps its rows" "$(ports | wc -l)" "$(printf '%s\n' "$table" | wc -l)"
+check "hostile: no control byte reaches the terminal" "$(ports | LC_ALL=C grep -c $'[\001-\011\013-\037\177\xc2\xe2]')" 0
+check "hostile: each is a ?" "$(ports 9000 | sed -n 's/^Folder *//p' | sed "s|$tmp/home/plain/||")" "dirx?[2J??FAKE  row?y?"
+check "hostile: the command is one line, accents stay" "$(ports 9000 | sed -n '/^Command/,$p')" "Command  node x?[2J??FAKE  row?y? caf$(printf '\xc3\xa9') $(printf '\xe6\x97\xa5\xe6\x9c\xac')"
+check "hostile: a container's project and name" "$(ports 9001 | sed -n '/^Program\|^Project/p')" "Program  container x?[2J?FAKE  row?y?name (pid 500)
+Project  x?[2J??FAKE  row?y?proj"
+check "hostile: json is valid and keeps the value" "$(ports 9001 --json | jq -r '.[0].container.project == ("x\u001b[2J\r\nFAKE  row\u202ey\u009bproj")')" true
+check "hostile: json has no raw control or override" "$(ports 9001 --json | LC_ALL=C grep -c $'[\001-\011\013-\037\177\xc2\xe2]')" 0
+
 printf '#!/bin/bash\necho broken >&2\nexit 1\n' >"$tmp/stand-in/ss"
 check "ss fails: says so" "$(ports 2>&1; echo $?)" "The ports in use couldn't be read: broken
 

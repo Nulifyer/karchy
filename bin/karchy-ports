@@ -211,10 +211,22 @@ def shorten(text, length=48):
     return text if len(text) <= length else text[: length - 1] + "…"
 
 
+# Names, folders and command lines come from images, programs and other
+# accounts. Anything a terminal would act on, or that could pass for a line
+# end or reorder the text around it, shows as "?".
+BEYOND_C0 = "\x7f-\x9f\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069"
+UNSAFE = re.compile(f"[\x00-\x1f{BEYOND_C0}]")
+
+
+def plain(text):
+    return UNSAFE.sub("?", text)
+
+
 def print_table(entries):
     rows = [(t("ports.columnPort"), t("ports.columnProgram"), t("ports.columnProject"), t("ports.columnStartedBy"),
              t("ports.columnAddress"))]
-    rows += [(str(e["port"]), shorten(program(e), 40), shorten(project(e), 24), shorten(started_by(e)), address(e)) for e in entries]
+    rows += [tuple(map(plain, (str(e["port"]), shorten(program(e), 40), shorten(project(e), 24), shorten(started_by(e)),
+                               address(e)))) for e in entries]
     widths = [max(len(r[i]) for r in rows) for i in range(5)]
     for r in rows:
         print("  ".join(f"{cell:<{width}}" for cell, width in zip(r, widths)).rstrip())
@@ -229,7 +241,7 @@ def print_details(entries):
                  (t("ports.labelProject"), project(e)), (t("ports.labelStartedBy"), started_by(e)),
                  (t("ports.labelAddress"), address(e)), (t("ports.labelFolder"), e["folder"] or ""),
                  (t("ports.labelCommand"), e["command"] or "")]
-        lines = [(label, value) for label, value in lines if value]
+        lines = [(plain(label), plain(value)) for label, value in lines if value]
         width = max(len(label) for label, _ in lines)
         for label, value in lines:
             print(f"{label:<{width}}  {value}")
@@ -269,8 +281,10 @@ def main(argv):
         port = int(rest[0]) if rest else None
         entries = ports(port)
         if as_json:
-            json.dump(entries, sys.stdout, indent=2, ensure_ascii=False)
-            print()
+            # The encoder escapes C0 itself; the rest sit in strings only, and as
+            # escapes they are the same values.
+            print(re.sub(f"[{BEYOND_C0}]", lambda m: f"\\u{ord(m.group()):04x}",
+                         json.dumps(entries, indent=2, ensure_ascii=False)))
         elif port is None:
             print_table(entries) if entries else print(t("ports.noneUsed"))
         else:
