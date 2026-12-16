@@ -29,8 +29,18 @@ function parseQrMatrix(lines) {
   return { rows: lines, size: size }
 }
 
+// A network interface's name as the commands may be given it, else "". The
+// name comes from a summon's payload and goes to karchy-network-qr and
+// karchy-network-password as an argument, where one that starts with "-"
+// would be read as an option.
+function safeIface(value) {
+  var name = String(value || "").trim()
+  return /^[A-Za-z0-9][A-Za-z0-9_.:-]*$/.test(name) ? name : ""
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
+    safeIface: safeIface,
     parseQrOutput: parseQrOutput,
     parseQrMatrix: parseQrMatrix
   }

@@ -124,8 +124,15 @@ Item {
       pwExpectedStop = true
       pwProc.running = false
     }
-    qrProc.command = requestedIface
-      ? ["karchy-network-qr", "--meta", requestedIface]
+    var rawIface = String(requestedIface || "").trim()
+    var validIface = Model.safeIface(rawIface)
+    if (rawIface !== "" && validIface === "") {
+      loading = false
+      error = I18n.t("wifiqr.generateFailed")
+      return
+    }
+    qrProc.command = validIface
+      ? ["karchy-network-qr", "--meta", validIface]
       : ["karchy-network-qr", "--meta"]
     qrProc.running = true
   }
@@ -135,7 +142,7 @@ Item {
     qrRows = parsed.matrix.rows
     qrSize = parsed.matrix.size
     if (parsed.meta.ssid !== "") ssid = parsed.meta.ssid
-    if (parsed.meta.iface !== "") iface = parsed.meta.iface
+    if (parsed.meta.iface !== "") iface = Model.safeIface(parsed.meta.iface)
     secured = parsed.meta.security !== "" && parsed.meta.security !== "nopass"
     // Good output settles the run: a canceled predecessor's stderr may have
     // landed after this generation started, and must not shadow its result.
@@ -145,12 +152,13 @@ Item {
   function togglePassword() {
     if (passwordVisible) { passwordVisible = false; return }
     if (password !== "") { passwordVisible = true; return }
-    if (pwProc.running || !iface) return
+    var validIface = Model.safeIface(iface)
+    if (pwProc.running || !validIface) return
     passwordError = ""
     // Only a deliberate new lookup lowers the canceled-fetch guard, right as
     // it launches -- see the pwProc comment.
     pwExpectedStop = false
-    pwProc.command = ["karchy-network-password", iface]
+    pwProc.command = ["karchy-network-password", validIface]
     pwProc.running = true
   }
 
@@ -300,7 +308,7 @@ Item {
 
                   width: qrCanvas.moduleSize
                   height: qrCanvas.moduleSize
-                  color: root.qrRows[matrixRow].charAt(matrixColumn) === "1" ? Color.deepScrim.codeInk : "transparent"
+                  color: (root.qrRows[matrixRow] || "").charAt(matrixColumn) === "1" ? Color.deepScrim.codeInk : "transparent"
                 }
               }
             }
