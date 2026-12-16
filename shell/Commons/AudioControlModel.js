@@ -146,6 +146,20 @@ function isHeadphones(node) {
     || blob.indexOf("airpod") !== -1
 }
 
+// The output's icon in the bar, the panel and the OSD, from
+// default/karchy/icons.json. `present`: there is an output; `level`: 0 to 1
+// and above. Headphones at zero show the silent icon, as speakers do and as
+// the volume keys' OSD does.
+function outputIconName(present, headphones, muted, level) {
+  if (!present) return "audio.volume.muted"
+  if (headphones && level > 0) return "audio.headphones"
+  if (muted) return "audio.volume.muted"
+  if (level >= 0.67) return "audio.volume.high"
+  if (level >= 0.34) return "audio.volume.medium"
+  if (level > 0) return "audio.volume.low"
+  return "audio.volume.muted"
+}
+
 // Icon names from default/karchy/icons.json; the QML draws them with Icons.glyph.
 function sinkGlyph(node) {
   if (!node) return "audio.speaker"
@@ -473,6 +487,7 @@ if (typeof module !== "undefined") {
     nodeLabel: nodeLabel,
     distinctLabel: distinctLabel,
     isHeadphones: isHeadphones,
+    outputIconName: outputIconName,
     sinkGlyph: sinkGlyph,
     sourceGlyph: sourceGlyph,
     friendlyStreamLabel: friendlyStreamLabel,

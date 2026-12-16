@@ -474,14 +474,8 @@ Singleton {
 
   // The output icon's name in default/karchy/icons.json.
   function outputIconName(volume) {
-    if (!sink || !sink.audio) return "audio.volume.muted"
-    if (Model.isHeadphones(sink)) return "audio.headphones"
-    if (outputMuted) return "audio.volume.muted"
-    var v = volume === undefined ? outputVolume : volume
-    if (v >= 0.67) return "audio.volume.high"
-    if (v >= 0.34) return "audio.volume.medium"
-    if (v > 0) return "audio.volume.low"
-    return "audio.volume.muted"
+    return Model.outputIconName(!!sink && !!sink.audio, Model.isHeadphones(sink), outputMuted,
+      volume === undefined ? outputVolume : volume)
   }
 
   function nodeLabel(node) {

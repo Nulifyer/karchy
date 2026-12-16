@@ -71,4 +71,14 @@ eq(M.availableDevices([builtIn, jack, usb], plugged, jack), [jack, builtIn, usb]
 eq(M.availableDevices([builtIn, jack], {}, null), [builtIn, jack])
 eq(M.availableDevices([jack], plugged, null), [])
 
+// The output's icon: headphones at zero show the silent icon, as speakers do.
+eq(M.outputIconName(true, true, false, 0.5), "audio.headphones")
+eq(M.outputIconName(true, true, false, 0), "audio.volume.muted")
+eq(M.outputIconName(true, false, false, 0), "audio.volume.muted")
+eq(M.outputIconName(true, false, false, 0.2), "audio.volume.low")
+eq(M.outputIconName(true, false, false, 0.5), "audio.volume.medium")
+eq(M.outputIconName(true, false, false, 1.2), "audio.volume.high")
+eq(M.outputIconName(true, false, true, 0.5), "audio.volume.muted")
+eq(M.outputIconName(false, false, false, 0.5), "audio.volume.muted")
+
 console.log("audio streams ok")
