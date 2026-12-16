@@ -1,6 +1,13 @@
 # Right-click menus in karchy's windows
 
-A proposal for the user to approve. Nothing here is implemented.
+The proposal the user approved on 2026-12-16 (D-368), with Copy name, Show in Files, Take snapshot and the Quick install menu. Built as described, except:
+
+- **Quick install**: a right-click marks the row and leaves the highlight where it was. Highlighting a row opens it in place, which moved the list under the menu. The keys shown are the highlighted row's. In the search field the menu key is for the app once Up/Down have moved the highlight.
+- **Text menu**: `FilterInput` (launcher, overview) and `PasswordInput` (lock screen, greeter) don't have it. They are outside the windows this covers.
+- **Show in Files** opens the folder with `xdg-open`, as Settings › Storage does, so it goes to the person's folder app.
+- **Services**: Start or Stop and Restart are both unavailable while either runs.
+
+The states each menu has are in the plugins' `Model.js` and their tests. The line numbers below are those of 1d0f712f.
 
 Owner: design pass of 2026-12-16, on main at 1d0f712f.
 Scope: the windows under `shell/plugins`. Bar modules, bar panels, the launcher menu, notifications and the lock screen are out.
@@ -260,38 +267,3 @@ Noted, no change proposed:
 - Drives has no menu on empty space. Explorer's This PC offers "Add a network location" there. karchy's is a tile in view (`Explorer.qml:1278`), which is enough.
 - Rendered, the first row has a focus ring after a right-click with the pointer. `ContextMenu.qml:131` asks for it by keyboard only, so this may be the render tool's input mode. Check on a real session.
 - Outside this pass: `welcome/Window.qml:195` draws the word "or" in English, not through I18n.
-
-## Questions for the user
-
-1. **Copy name on containers, images and volumes?** I recommend yes. Without it, images and volumes get no menu.
-2. **Show in Files on a VM?** I recommend yes. It is the one item here that gives a way to something the window otherwise only names.
-3. **"Open in Task manager" as a new string, or reuse "Task manager"?** I recommend the new string.
-4. **A menu in Quick install?** I recommend yes, narrowly. It can be dropped with no loss of function.
-5. **Take snapshot in the VM menu?** I recommend yes. It is one click with the dated name, as Hyper-V's Checkpoint. Drop it if a snapshot without choosing a name feels too easy to do by accident. It is harmless and can be deleted.
-6. **Trim Files' folder menu?** No recommendation to change it. If you want it shorter, the candidates are the three app rows.
-
-Settled without asking: order, hidden against disabled, right-click selects, no menus in Settings, Updates, Agent screens and Welcome, no menu on snapshot and shared folder rows, no menu in the narrow pane, panels unchanged.
-
-## Suggested commits
-
-Each passes `tools/checks` before a push. Each front-end commit starts from the `frontend-design` skill and gets `tools/shell-render` pictures at 0x0 and 480 wide.
-
-| # | Commit | Tests | Docs and skills |
-|---|---|---|---|
-| 1 | `fix(files): the Menu key opens the menu at the row in the navigation pane and Drives` with the shared key test in `Util` | `tests/files-model.js` unaffected. A VM check, since `shell-render` can't press the key | none |
-| 2 | `fix(menus): an item that asks first ends in an ellipsis, and Force off asks in one wording` (bug 2, 3, 5 and 4) | `tools/i18n-check`, `tests/i18n-coverage.sh`, `bun tests/task-manager-model.js` | `.agents/work/task-manager-spec.md:31` table |
-| 3 | `feat(ui): text fields and selectable text have karchy's Cut, Copy, Paste menu` (the helper, Qt's menu off, the width cap) | `tools/style-check`, `tools/busy-check`, a `shell-render` shot of a field with the menu open, password field included | `docs/architecture.md:187` and a row for the helper |
-| 4 | `feat(containers): a container, a Compose project, an image and a volume have a right-click menu` | `bun tests/containers-model.js` for every state in the tables, `tools/i18n-check` | `docs/components.md:286`, `skills/karchy-containers`, `tests/agent-skills.sh` |
-| 5 | `feat(vms): a VM has a right-click menu` | `bun tests/vms-model.js` for running, stopped, starting, shutting down, "didn't shut down" and busy | `docs/components.md` (Virtual machines), `skills/karchy-vms` |
-| 6 | `feat(task-manager): a service has a right-click menu` | `bun tests/task-manager-model.js` | `.agents/work/task-manager-spec.md`, `docs/components.md` |
-| 7 | `feat(quick-install): an app has a right-click menu` (if approved) | `bun tests/quick-install-model.js` | `docs/components.md` |
-
-Commits 4 and 5 carry the new capabilities and wait for the answers to questions 1 to 3 and 5. Commits 1 to 3 and 6 need no approval beyond this proposal. None alters a file in a home folder or `/etc`, so none needs a migration. Before 4 and 5 count as done, check each menu once on a real session or a VM. `shell-render` shows the menu and its place. It does not show a real right-click, the Menu key, or the result of an action.
-
-## Not verified
-
-- The look of Qt's own text menu on a real session (inferred from Qt's file and a render).
-- The Menu key and Shift+F10 anywhere (the render tool has no such step).
-- Any menu at a text size above the default.
-- A real right-click in Hyprland, on a tile narrower than 320.
-- That a row's switch and buttons let the right button through to the row. Read as likely, since they take the left button only. Not rendered, because the rows have no right-click handling yet.
