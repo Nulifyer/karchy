@@ -288,6 +288,8 @@ jobs:
         run: tests/disk-speedtest.sh
       - name: The shell's watchers end with a shell that crashed or was killed
         run: tests/shell-watchers.sh
+      - name: A terminal outlives a process in it that runs out of memory
+        run: tests/terminal-oom.sh
 
   installer:
     runs-on: ubuntu-latest

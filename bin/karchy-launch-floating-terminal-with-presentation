@@ -87,4 +87,7 @@ printf -v presentation_script '%s' \
   "export KARCHY_TERMINAL_KEY=$key; karchy-show-logo; { $cmd" $'\n'"} 9>&-; code=\$?; exec 9>&-; " \
   "if (( code != 130 )); then karchy-show-done \$code; fi"
 
-exec setsid uwsm-app -- xdg-terminal-exec --app-id=org.karchy.terminal --title="Karchy [$key]" -e bash -c "$presentation_script"
+# OOMPolicy=continue: a process the kernel's out-of-memory killer takes ends
+# alone, and the command reports its failure in the window, which stays open
+# (karchy-launch-terminal).
+exec setsid uwsm-app -p OOMPolicy=continue -- xdg-terminal-exec --app-id=org.karchy.terminal --title="Karchy [$key]" -e bash -c "$presentation_script"

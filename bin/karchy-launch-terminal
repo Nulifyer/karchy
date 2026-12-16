@@ -9,4 +9,9 @@ if [[ ${1:-} == --pid=* ]]; then
   shift
 fi
 
-exec setsid uwsm-app -- xdg-terminal-exec --dir="$(karchy-cmd-terminal-cwd "$pid")" "$@"
+# OOMPolicy=continue: when the kernel's out-of-memory killer takes one process
+# in the terminal, only that process ends. systemd's default for the unit
+# (stop) would end the terminal, its shell and everything else running in it.
+# foot's windows live in its server, which has the same in
+# foot-server.service.d/10-karchy-oom.conf.
+exec setsid uwsm-app -p OOMPolicy=continue -- xdg-terminal-exec --dir="$(karchy-cmd-terminal-cwd "$pid")" "$@"

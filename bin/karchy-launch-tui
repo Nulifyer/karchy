@@ -10,4 +10,6 @@ else
   APP_ID="org.karchy.$(basename -- "$1")"
 fi
 
-exec setsid uwsm-app -- xdg-terminal-exec --app-id="$APP_ID" -e "$1" "${@:2}"
+# OOMPolicy=continue: a process the kernel's out-of-memory killer takes ends
+# alone, the program that started it stays open (karchy-launch-terminal).
+exec setsid uwsm-app -p OOMPolicy=continue -- xdg-terminal-exec --app-id="$APP_ID" -e "$1" "${@:2}"
