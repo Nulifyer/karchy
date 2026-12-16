@@ -15,6 +15,25 @@ cmake --build "$build" -j"$(nproc)" >/dev/null
 
 t=$(mktemp -d)
 trap 'chmod -R u+rwX "$t"; rm -rf "$t"' EXIT
+
+# KeyedRows handed lists that repeat a key (tests/task-manager-native/
+# keyedrows.cpp), under AddressSanitizer and UndefinedBehaviorSanitizer
+# where the compiler has them.
+read -ra qt <<<"$(pkg-config --cflags --libs Qt6Core Qt6Test)"
+san=()
+asan=$(c++ -print-file-name=libasan.so)
+if [[ $asan == /* && -e $asan ]]; then
+  san=("-fsanitize=address,undefined" -fno-sanitize-recover=undefined -fno-omit-frame-pointer)
+else
+  asan=""
+  echo "skip ASan and UBSan for KeyedRows: the compiler has no libasan"
+fi
+c++ -std=c++20 -fPIC -g -O1 -Wall "${san[@]}" -I"$repo/native/task-manager/src" \
+  "$repo/tests/task-manager-native/keyedrows.cpp" "${qt[@]}" -o "$t/keyedrows"
+# ASan stops unless its runtime is the first library loaded: preloaded.
+rows=$(LD_PRELOAD=$asan QT_FORCE_STDERR_LOGGING=1 "$t/keyedrows" 2>&1 | grep -E "PASS|FAIL|ERROR|runtime error" || true)
+echo "$rows"
+[[ $rows == *"ALL PASS"* && $rows != *"FAIL"* && $rows != *"ERROR"* && $rows != *"runtime error"* ]]
 python3 "$repo/tests/task-manager-native/roots.py" "$t" "$(id -u)"
 # A process this person can't read: its files taken away (git keeps no
 # such modes, so it is done here).

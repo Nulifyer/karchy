@@ -17,6 +17,20 @@ public:
 
 protected:
   void apply(QVector<Row> next) {
+    // A key names one row: of rows that repeat one, the first is kept. (The
+    // passes below index m_rows by `next`'s positions, which holds only
+    // while each key is there once.)
+    QSet<QString> seen;
+    seen.reserve(next.size());
+    int kept = 0;
+    for (int i = 0; i < next.size(); i++) {
+      if (seen.contains(next[i].key)) continue;
+      seen.insert(next[i].key);
+      if (kept != i) next[kept] = std::move(next[i]);
+      kept++;
+    }
+    next.resize(kept);
+
     QHash<QString, int> at;
     at.reserve(next.size());
     for (int i = 0; i < next.size(); i++) at.insert(next[i].key, i);
