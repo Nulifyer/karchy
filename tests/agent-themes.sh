@@ -25,10 +25,9 @@ unset XDG_CONFIG_HOME CODEX_HOME
 # installs them.
 mkdir -p "$tmp/bin" "$tmp/apps"
 printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/karchy-theme-set-glass"
-# shellcheck disable=SC2016  # $HOME is for the stand-ins to expand
-printf '#!/bin/bash\n[[ -f $HOME/opencode-is-running ]]\n' >"$tmp/bin/pgrep"
-# shellcheck disable=SC2016
-printf '#!/bin/bash\necho "$*" >>"$HOME/signals"\n' >"$tmp/bin/killall"
+# pkill as it answers: 1 with no such process.
+# shellcheck disable=SC2016  # $HOME is for the stand-in to expand
+printf '#!/bin/bash\n[[ -f $HOME/opencode-is-running ]] || exit 1\necho "$*" >>"$HOME/signals"\n' >"$tmp/bin/pkill"
 printf '#!/bin/bash\nexit 0\n' >"$tmp/apps/opencode"
 printf '#!/bin/bash\nexit 0\n' >"$tmp/apps/codex"
 chmod +x "$tmp/bin"/* "$tmp/apps"/*
@@ -96,11 +95,16 @@ PATH=$tmp/apps:$bare_path karchy-theme-set-opencode
 check "OpenCode: installed, the theme is in place" "$(cmp -s "$(opencode_theme)" "$(current opencode.json)" && echo same)" "same"
 check "OpenCode: nothing else is written" "$(cd "$HOME/.config/opencode" && find . -type f | paste -sd' ')" "./themes/karchy.json"
 check "OpenCode: closed, no signal" "$(cat "$HOME/signals" 2>/dev/null)" ""
+# One that closes between a look and the signal is no failure either: there
+# is no look, and pkill's "no such process" counts as nothing to reload. The
+# terminals' reloader answers the same way.
+check "OpenCode: closed, the reload is not a failure" "$(karchy-restart-opencode; echo $?)" "0"
+check "terminals: none running, the reload is not a failure" "$(karchy-restart-terminal; echo $?)" "0"
 touch "$HOME/opencode-is-running"
 before=$(snapshot)
 PATH=$tmp/apps:$bare_path karchy-theme-set-opencode
 check "OpenCode: a second run changes nothing" "$(snapshot | grep -v "^$HOME \\|/signals \\|/opencode-is-running ")" "$(grep -v "^$HOME \\|/signals \\|/opencode-is-running " <<<"$before")"
-check "OpenCode: an open one reloads its themes" "$(cat "$HOME/signals")" "-SIGUSR2 opencode"
+check "OpenCode: an open one reloads its themes, by its exact name" "$(cat "$HOME/signals")" "-SIGUSR2 -x opencode"
 apply_theme catppuccin-latte
 karchy-theme-set-opencode
 check "OpenCode: a theme change rewrites it" "$(jq -r .theme.text "$(opencode_theme)")" "$(jq -r .theme.text "$(current opencode.json)")"

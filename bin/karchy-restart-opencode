@@ -2,6 +2,6 @@
 
 # karchy:summary=Reload opencode configuration (used by the Karchy theme switching).
 
-if pgrep -x opencode >/dev/null; then
-  killall -SIGUSR2 opencode
-fi
+# pkill exits 1 when no opencode is running: nothing to reload, not a failure.
+pkill -SIGUSR2 -x opencode
+(( $? <= 1 ))
