@@ -12,7 +12,7 @@ const src = fs.readFileSync(root + "/shell/plugins/containers/Model.js", "utf8")
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
 // Every function it declares, by name.
 const names = [...src.matchAll(/^function (\w+)/gm)].map((m) => m[1])
-const M = new Function("Words", src + "\nreturn { " + names.map((n) => n + ": " + n).join(", ") + " }")(Words)
+const M = new Function("Words", src + "\nreturn { containerMenu: containerMenu, projectMenu: projectMenu, storedMenu: storedMenu, " + names.map((n) => n + ": " + n).join(", ") + " }")(Words)
 
 // States, at a fixed clock: what the engine says (STATE in the command's
 // header) decides the words, the color and the icon.
@@ -239,5 +239,27 @@ assert.strictEqual(M.groupRole([up, dead, sick], now), "error")
 assert.strictEqual(M.groupRole([up]), "success")
 assert.strictEqual(M.groupRole([up, done]), "")
 assert.strictEqual(M.groupRole([]), "")
+
+// The right-click menus, one string a group; an item in brackets is
+// unavailable.
+const menu = (groups) => groups.map((g) => g.map((i) => i.enabled ? i.id : "(" + i.id + ")").join(" "))
+const web = { id: "w", name: "web", state: "running", ports: [{ host: 8080, container: 80 }, { host: 8443, container: 443 }] }
+assert.deepStrictEqual(menu(M.containerMenu(web, null)), ["stop restart", "shell port port taskManager", "copyName", "(remove)"])
+assert.deepStrictEqual(M.containerMenu(web, null)[1][2].port, web.ports[1])
+assert.deepStrictEqual(menu(M.containerMenu({ ...web, state: "stopping", ports: [] }, null)), ["stop restart", "shell taskManager", "copyName", "(remove)"])
+assert.deepStrictEqual(menu(M.containerMenu({ ...web, state: "paused" }, null)), ["unpause pausedStop", "", "copyName", "(remove)"])
+assert.deepStrictEqual(menu(M.containerMenu({ ...web, state: "exited" }, null)), ["start", "", "copyName", "remove"])
+// Its own action or its project's under way: only what changes nothing.
+assert.deepStrictEqual(menu(M.containerMenu(web, { verb: "stop" })), ["(stop) (restart)", "(shell) port port taskManager", "copyName", "(remove)"])
+assert.deepStrictEqual(menu(M.containerMenu({ ...web, state: "exited" }, { verb: "remove" })), ["(start)", "", "copyName", "(remove)"])
+assert.deepStrictEqual(M.containerMenu(null, null), [])
+assert.deepStrictEqual(menu(M.projectMenu({ running: 2, total: 2 }, "")), ["restart", "down"])
+assert.deepStrictEqual(menu(M.projectMenu({ running: 1, total: 2 }, "")), ["up restart", "down"])
+assert.deepStrictEqual(menu(M.projectMenu({ running: 0, total: 2 }, "")), ["up", "down"])
+assert.deepStrictEqual(menu(M.projectMenu({ running: 0, total: 0 }, "")), ["up", "forget"])
+assert.deepStrictEqual(menu(M.projectMenu({ running: 1, total: 2 }, "up")), ["(up) (restart)", "(down)"])
+assert.deepStrictEqual(M.projectMenu(null, ""), [])
+assert.deepStrictEqual(menu(M.storedMenu(true)), ["copyName", "remove"])
+assert.deepStrictEqual(menu(M.storedMenu(false)), ["copyName", "(remove)"])
 
 console.log("containers-model: ok")

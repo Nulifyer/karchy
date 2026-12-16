@@ -303,6 +303,39 @@ function switchAction(c) {
   return c && c.state === "paused" ? "unpause" : "start"
 }
 
+// The right-click menus: groups of { id, enabled }, which the window gives
+// their words (Util.menuEntries). Each holds what the thing's own page or
+// row offers, left out where its state gives it no meaning and unavailable
+// where something else is in the way.
+//
+// A container's. `busy` is the action under way on it or its project.
+function containerMenu(c, busy) {
+  if (!c) return []
+  var free = !busy, running = isRunning(c), paused = c.state === "paused"
+  var state = [{ id: switchAction(c), enabled: free }]
+  if (paused) state.push({ id: "pausedStop", enabled: free })
+  if (running) state.push({ id: "restart", enabled: free })
+  var open = !running ? [] : [{ id: "shell", enabled: free }]
+    .concat((c.ports || []).map(function(p) { return { id: "port", port: p, enabled: true } }))
+    .concat([{ id: "taskManager", enabled: true }])
+  return [state, open, [{ id: "copyName", enabled: true }], [{ id: "remove", enabled: free && !running && !paused }]]
+}
+
+// A Compose project's ({ running, total }). Start stays while anything
+// doesn't run: it also makes a container that was removed.
+function projectMenu(project, busyVerb) {
+  if (!project) return []
+  var free = !busyVerb, state = []
+  if (project.total === 0 || project.running < project.total) state.push({ id: "up", enabled: free })
+  if (project.running > 0) state.push({ id: "restart", enabled: free })
+  return [state, [{ id: project.total > 0 ? "down" : "forget", enabled: free }]]
+}
+
+// An image's or a volume's.
+function storedMenu(removable) {
+  return [[{ id: "copyName", enabled: true }], [{ id: "remove", enabled: !!removable }]]
+}
+
 // Running first, then by Compose project and name.
 function sorted(containers) {
   return (containers || []).slice().sort(function(a, b) {

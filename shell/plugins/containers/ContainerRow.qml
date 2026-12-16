@@ -48,6 +48,8 @@ CursorSurface {
 
   signal clicked()
   signal powerToggled()
+  // The right button, for a host with a menu.
+  signal menuRequested(real x, real y)
   signal openRequested()
   signal pointerEntered()
   signal actionHovered(int index)
@@ -85,7 +87,11 @@ CursorSurface {
     cursorShape: Qt.PointingHandCursor
     onEntered: row.pointerEntered()
     onPositionChanged: InputMode.pointerMoved()
-    onClicked: row.clicked()
+    acceptedButtons: Qt.LeftButton | Qt.RightButton
+    onClicked: function(mouse) {
+      if (mouse.button === Qt.RightButton) row.menuRequested(mouse.x, mouse.y)
+      else row.clicked()
+    }
   }
 
   Item {

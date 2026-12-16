@@ -213,6 +213,7 @@
   "common.uninstallConfirm": "Do you want to uninstall %1?",
   "common.close": "Close",
   "common.open": "Open",
+  "common.openInTaskManager": "Open in Task manager",
   "common.seconds": {
     "one": "%1 second",
     "other": "%1 seconds"
@@ -409,6 +410,7 @@
   "containers.openTerminal": "Open in terminal",
   "containers.readingLogs": "Reading logs…",
   "containers.noOutput": "No output",
+  "containers.copyName": "Copy name",
   "containers.removeThis": "Remove this container",
   "containers.removeNote": "Its image and named volumes are kept.",
   "containers.removeNoteRunning": "Its image and named volumes are kept. Stop it first.",

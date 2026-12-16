@@ -24,6 +24,7 @@ Controls.Popup {
     ? Math.max(Style.spacing.sm, root.at.y - root.height) : root.at.y
 
   function openAt(item, x, y, list) {
+    if (!list.some(function(i) { return !!i })) return
     root.items = list
     root.at = item.mapToItem(root.parent, x, y)
     root.cursor = root.next(-1, 1)

@@ -37,6 +37,10 @@ import "Model.js" as Model
 // and Images buttons, then the page; j/k or Up/Down move through the list;
 // Ctrl+F filters; Escape closes.
 //
+// The right button on a container, a Compose project, an image or a volume
+// opens a menu of what its page or row offers (Model.js, containerMenu and
+// the two after it), as do the menu key and Shift+F10.
+//
 // Narrow (a tile beside other windows, under Style.spacing.windowNarrow): the
 // sidebar goes behind the menu button of a SidebarSwitcher, with the
 // window's name beside it; the button opens the list as a pane over the page,
@@ -421,6 +425,83 @@ Item {
     root.pendingConfirm = { message: message, confirmText: confirmText, key: key, args: args, item: item }
   }
 
+
+  // What asks first, from a page's button or a menu.
+  function askRemove(c) {
+    root.confirm(Commons.I18n.t("containers.removeAsk").arg(c.name), Commons.I18n.t("containers.remove"), c.id, ["remove", c.id],
+      { name: c.name, place: "container:" + c.id })
+  }
+  function askTakeDown(name) {
+    root.confirm(Commons.I18n.t("containers.takeDownAsk").arg(name), Commons.I18n.t("containers.takeDown"),
+      "project:" + name, ["compose", "down", name], { name: name, place: "projects" })
+  }
+  function askRemoveImage(image) {
+    var name = Model.imageName(image), refs = Model.imageRefs(image)
+    root.confirm(Commons.I18n.t("containers.removeImageAsk").arg(name), Commons.I18n.t("containers.remove"),
+      "image:" + image.id, ["remove-image"].concat(refs), { name: name, place: "images", groups: [refs] })
+  }
+  function askRemoveVolume(volume) {
+    var name = Model.volumeName(volume.name)
+    root.confirm(Commons.I18n.t("containers.removeVolumeAsk").arg(name), Commons.I18n.t("containers.remove"),
+      "volume:" + volume.name, ["remove-volume", volume.name], { name: name, place: "volumes", groups: [[volume.name]] })
+  }
+
+  // --------------------------------------------------------------- menus
+
+  // Each opens at a point of `item`. What a menu runs is checked again when
+  // it is chosen: an action may have started while the menu was open.
+  function openContainerMenu(c, item, x, y) {
+    function act(args, control) {
+      return function() { if (!root.containerBusy(c)) root.actOn(c, args, control) }
+    }
+    menu.openAt(item, x, y, Util.menuEntries(Model.containerMenu(c, root.containerBusy(c)), function(entry) {
+      switch (entry.id) {
+        case "start": return { label: Commons.I18n.t("containers.start"), icon: "media.play", run: act(["start", c.id], "power") }
+        case "unpause": return { label: Commons.I18n.t("containers.resume"), icon: "media.play", run: act(["unpause", c.id], "power") }
+        case "stop": return { label: Commons.I18n.t("containers.stop"), icon: "media.stop", run: act(["stop", c.id], "power") }
+        case "pausedStop": return { label: Commons.I18n.t("containers.stop"), icon: "media.stop", run: act(["stop", c.id], "pausedStop") }
+        case "restart": return { label: Commons.I18n.t("containers.restart"), icon: "ui.refresh", run: act(["restart", c.id]) }
+        case "shell": return { label: Commons.I18n.t("containers.openShell"), icon: "app.terminal", run: act(["shell", c.name]) }
+        case "port": return { label: root.portText(entry.port), icon: "app.browser", run: function() { root.openPort(entry.port) } }
+        case "taskManager": return { label: Commons.I18n.t("common.openInTaskManager"), icon: "task.manager", run: function() { root.showInTaskManager(c) } }
+        case "copyName": return root.copyEntry(c.name)
+        case "remove": return { label: Commons.I18n.t("containers.removeMore"), icon: "ui.delete", destructive: true, run: function() { if (!root.containerBusy(c)) root.askRemove(c) } }
+      }
+    }))
+  }
+
+  function openProjectMenu(name, item, x, y) {
+    var key = "project:" + name
+    function act(args) {
+      return function() { if (root.busyVerb(key) === "") root.act(key, args, { name: name, place: "projects" }) }
+    }
+    menu.openAt(item, x, y, Util.menuEntries(Model.projectMenu(Model.find(root.projects, name), root.busyVerb(key)), function(entry) {
+      switch (entry.id) {
+        case "up": return { label: Commons.I18n.t("containers.start"), icon: "media.play", run: act(["compose", "up", name]) }
+        case "restart": return { label: Commons.I18n.t("containers.restart"), icon: "ui.refresh", run: act(["compose", "restart", name]) }
+        case "down": return { label: Commons.I18n.t("containers.takeDownMore"), icon: "ui.delete", destructive: true, run: function() { if (root.busyVerb(key) === "") root.askTakeDown(name) } }
+        case "forget": return { label: Commons.I18n.t("containers.forget"), icon: "ui.close", run: act(["forget", name]) }
+      }
+    }))
+  }
+
+  // An image's or a volume's: `name` is the whole name, as commands take it.
+  function openStoredMenu(name, removable, askRemove, item, x, y) {
+    menu.openAt(item, x, y, Util.menuEntries(Model.storedMenu(removable), function(entry) {
+      return entry.id === "copyName" ? root.copyEntry(name)
+        : { label: Commons.I18n.t("containers.removeMore"), icon: "ui.delete", destructive: true, run: askRemove }
+    }))
+  }
+
+  function copyEntry(name) {
+    return { label: Commons.I18n.t("containers.copyName"), icon: "copy",
+      run: function() { Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "copy", name]) } }
+  }
+  function portText(port) { return Commons.I18n.t("containers.openUrl").arg(Model.portUrl(port).replace(/^https?:\/\//, "")) }
+  function openPort(port) { Quickshell.execDetached(["xdg-open", Model.portUrl(port)]) }
+  function showInTaskManager(c) {
+    Quickshell.execDetached(["karchy-task-manager", "processes", "container:" + String(c.id || "").slice(0, 12)])
+  }
 
   // ---------------------------------------------------------------- data
 
@@ -841,6 +922,11 @@ Item {
               else if (event.key === Qt.Key_Up || event.text === "k") { root.step(-1); event.accepted = true }
               else if (event.key === Qt.Key_Home) { root.step(-100000); event.accepted = true }
               else if (event.key === Qt.Key_End) { root.step(100000); event.accepted = true }
+              else if (Util.opensMenu(event)) {
+                var row = listFlick.currentRow()
+                if (row) { row.reveal(); root.openContainerMenu(row.container, row, Style.size(40), row.height) }
+                event.accepted = true
+              }
             }
 
             Flickable {
@@ -862,13 +948,18 @@ Item {
               // The selected container in view, once the list is laid out:
               // the keyboard moved it, or `open` asked for one.
               function revealCurrent() {
+                var row = currentRow()
+                if (row) row.reveal()
+              }
+              function currentRow() {
                 for (var i = 0; i < listColumn.children.length; i++) {
                   var group = listColumn.children[i]
                   for (var j = 0; group.children && j < group.children.length; j++) {
                     var row = group.children[j]
-                    if (row.current === true && typeof row.reveal === "function") { row.reveal(); return }
+                    if (row.current === true && typeof row.reveal === "function") return row
                   }
                 }
+                return null
               }
               Timer { id: revealSettle; interval: 50; onTriggered: listFlick.revealCurrent() }
               Connections {
@@ -894,8 +985,14 @@ Item {
                     // A Compose project's name, how many of its containers
                     // run, and its worst state's colour.
                     RowLayout {
+                      id: groupHeading
                       visible: groupColumn.modelData.project !== ""
                       width: parent.width
+                      TapHandler {
+                        acceptedButtons: Qt.RightButton
+                        gesturePolicy: TapHandler.ReleaseWithinBounds
+                        onTapped: function(p) { root.openProjectMenu(groupColumn.modelData.project, groupHeading, p.position.x, p.position.y) }
+                      }
                       spacing: Style.spacing.md
                       // The project's action under way, said in place of
                       // the count.
@@ -937,6 +1034,7 @@ Item {
                     Repeater {
                       model: groupColumn.modelData.containers
                       delegate: ContainerRow {
+                        id: listRow
                         required property var modelData
                         required property int index
                         width: groupColumn.width
@@ -965,6 +1063,11 @@ Item {
                           containerList.forceActiveFocus(Qt.MouseFocusReason)
                         }
                         onPowerToggled: root.power(modelData)
+                        onMenuRequested: function(x, y) {
+                          root.select(modelData)
+                          containerList.forceActiveFocus(Qt.MouseFocusReason)
+                          root.openContainerMenu(modelData, listRow, x, y)
+                        }
                       }
                     }
                   }
@@ -1081,6 +1184,8 @@ Item {
         }
       }
     }
+
+    ContextMenu { id: menu; parent: window.contentItem }
 
     ConfirmDialog {
       id: confirmDialog
@@ -1252,7 +1357,7 @@ Item {
           trailingIconText: Icons.glyph("ui.open-external")
           text: Commons.I18n.t("containers.taskManager")
           tooltipText: Commons.I18n.t("containers.taskManagerTip")
-          onClicked: Quickshell.execDetached(["karchy-task-manager", "processes", "container:" + String(page.c.id || "").slice(0, 12)])
+          onClicked: root.showInTaskManager(page.c)
         }
       }
 
@@ -1270,10 +1375,10 @@ Item {
               focusable: true
               bordered: true
               iconText: Icons.glyph("app.browser")
-              text: Commons.I18n.t("containers.openUrl").arg(Model.portUrl(modelData).replace(/^https?:\/\//, ""))
+              text: root.portText(modelData)
               tooltipText: Model.portLabel(modelData)
               enabled: page.running
-              onClicked: Quickshell.execDetached(["xdg-open", Model.portUrl(modelData)])
+              onClicked: root.openPort(modelData)
             }
           }
         }
@@ -1532,8 +1637,7 @@ Item {
           actionText: Commons.I18n.t("containers.removeMore")
           actionBusy: page.ownBusy && page.busyVerb === "remove"
           actionEnabled: (!page.running && !page.paused && page.busyVerb === "") || actionBusy
-          onTriggered: root.confirm(Commons.I18n.t("containers.removeAsk").arg(page.c.name), Commons.I18n.t("containers.remove"), page.c.id, ["remove", page.c.id],
-            { name: page.c.name, place: "container:" + page.c.id })
+          onTriggered: root.askRemove(page.c)
         }
       }
 
@@ -1637,9 +1741,7 @@ Item {
               busy: projectCard.busyVerb === "down"
               enabled: projectCard.busyVerb === "" || busy
               onActiveFocusChanged: projectKeys.track(activeFocus, projectCard.key, "down", projectCard.index)
-              onClicked: root.confirm(
-                Commons.I18n.t("containers.takeDownAsk").arg(projectCard.modelData.name),
-                Commons.I18n.t("containers.takeDown"), projectCard.key, ["compose", "down", projectCard.modelData.name], projectCard.item)
+              onClicked: root.askTakeDown(projectCard.modelData.name)
             },
             Button {
               id: forgetButton
@@ -1655,6 +1757,18 @@ Item {
             }
           ]
 
+          TapHandler {
+            id: cardRight
+            acceptedButtons: Qt.RightButton
+            gesturePolicy: TapHandler.ReleaseWithinBounds
+            onTapped: function(p) { root.openProjectMenu(projectCard.modelData.name, cardRight.parent, p.position.x, p.position.y) }
+          }
+          Keys.onPressed: function(event) {
+            if (!Util.opensMenu(event)) return
+            root.openProjectMenu(projectCard.modelData.name, projectCard, Style.size(40), Style.size(40))
+            event.accepted = true
+          }
+
           // What its last action couldn't do, with Try again.
           FailureMessage { failureKey: projectCard.key }
 
@@ -1662,6 +1776,7 @@ Item {
           Repeater {
             model: projectCard.members
             delegate: ContainerRow {
+              id: memberRow
               required property var modelData
               Layout.fillWidth: true
               container: modelData
@@ -1675,6 +1790,7 @@ Item {
               surface: Commons.Color.background
               onClicked: root.select(modelData)
               onPowerToggled: root.power(modelData)
+              onMenuRequested: function(x, y) { root.openContainerMenu(modelData, memberRow, x, y) }
             }
           }
         }
@@ -1798,8 +1914,11 @@ Item {
             removeTip: Model.imageUsed(modelData) ? Commons.I18n.t("containers.imageInUse") : Commons.I18n.t("containers.removeImage")
             removable: !Model.imageUsed(modelData) && !imagesView.working
             removeBusy: ownVerb !== ""
-            onRemoveRequested: root.confirm(Commons.I18n.t("containers.removeImageAsk").arg(Model.imageName(modelData)), Commons.I18n.t("containers.remove"),
-              "image:" + modelData.id, ["remove-image"].concat(refs), { name: Model.imageName(modelData), place: "images", groups: [refs] })
+            onRemoveRequested: root.askRemoveImage(modelData)
+            onMenuRequested: function(item, x, y) {
+              var image = modelData
+              root.openStoredMenu(refs[0], removable && !removeBusy, function() { root.askRemoveImage(image) }, item, x, y)
+            }
           }
         }
       }
@@ -1916,8 +2035,11 @@ Item {
             removeTip: used ? Commons.I18n.t("containers.volumeInUse") : Commons.I18n.t("containers.removeVolume")
             removable: !used && volumesView.batch === null
             removeBusy: ownVerb !== ""
-            onRemoveRequested: root.confirm(Commons.I18n.t("containers.removeVolumeAsk").arg(Model.volumeName(modelData.name)), Commons.I18n.t("containers.remove"),
-              key, ["remove-volume", modelData.name], { name: Model.volumeName(modelData.name), place: "volumes", groups: [[modelData.name]] })
+            onRemoveRequested: root.askRemoveVolume(modelData)
+            onMenuRequested: function(item, x, y) {
+              var volume = modelData
+              root.openStoredMenu(volume.name, removable && !removeBusy, function() { root.askRemoveVolume(volume) }, item, x, y)
+            }
           }
         }
       }
@@ -2055,6 +2177,19 @@ Item {
     property bool removable: true
     property bool removeBusy: false
     signal removeRequested()
+    signal menuRequested(Item item, real x, real y)
+
+    TapHandler {
+      acceptedButtons: Qt.RightButton
+      gesturePolicy: TapHandler.ReleaseWithinBounds
+      onTapped: function(p) { sizeRow.menuRequested(sizeRow, p.position.x, p.position.y) }
+    }
+    // The keyboard on its Remove.
+    Keys.onPressed: function(event) {
+      if (!Util.opensMenu(event)) return
+      sizeRow.menuRequested(removeButton, 0, removeButton.height)
+      event.accepted = true
+    }
 
     readonly property bool erred: work === "failed" || (failed && work === "")
     readonly property string detail: work === "current" ? Model.busyLabel("remove")

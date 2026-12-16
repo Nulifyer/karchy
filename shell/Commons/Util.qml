@@ -164,6 +164,18 @@ QtObject {
     return event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier) !== 0)
   }
 
+  // A right-click menu's entries (Ui/ContextMenu) from what a plugin's
+  // Model.js says it has: groups of { id, enabled, ... }, a rule between two
+  // groups. `entry(item)` gives an item its label, icon and what it runs.
+  function menuEntries(groups, entry) {
+    var out = []
+    groups.forEach(function(group) {
+      if (group.length > 0 && out.length > 0) out.push({ separator: true })
+      group.forEach(function(item) { out.push(Object.assign({ enabled: item.enabled !== false }, entry(item))) })
+    })
+    return out
+  }
+
   function editsFilter(event, text) {
     if (!text) return false
     // Alt/Meta-modified sequences belong to other shortcuts — never edit here.
