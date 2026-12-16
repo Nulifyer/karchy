@@ -365,6 +365,21 @@ jobs:
             echo "keyring-check: the push changes none of the keyring's code; upkeep runs it against the repositories daily"
           fi
 
+  agent-screen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        # Whether the push changed the screens' code (tools/push-range).
+        with: { fetch-depth: 0 }
+      - name: An agent's screen opens apps, clicks and types in them, and leaves the desktop's X11 and the user's files alone (D-367)
+        run: |
+          if tools/push-range --touches bin/karchy-agent-screen default/agent-screen tests/agent-screen \
+            tests/agent-screen-container.sh packaging/container/Containerfile; then
+            tests/agent-screen-container.sh
+          else
+            echo "agent-screen: the push changes none of the screens' code; upkeep runs it against the repositories daily"
+          fi
+
   users:
     runs-on: ubuntu-latest
     steps:

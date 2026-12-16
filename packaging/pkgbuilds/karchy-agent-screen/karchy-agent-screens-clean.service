@@ -1,0 +1,10 @@
+# karchy (D-367): what an agent screen left after a power cut, and pictures
+# older than 7 days. Starting a screen does the same; this is for a person
+# whose agents start none for a while.
+[Unit]
+Description=Delete old pictures and leftovers of agent screens
+ConditionPathExists=%C/karchy-agent-screens
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/karchy-agent-screen __tidy

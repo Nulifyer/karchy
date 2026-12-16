@@ -2,6 +2,8 @@
 
 Use these commands to see what is on the screens, open an app, act on a window or take a screenshot. Each prints a table for people and takes `--json` for scripts.
 
+They act on the user's own desktop. To open an app and click in it without disturbing the user, use an agent screen (the `karchy-agent-screen` skill, if it is installed).
+
 Don't read raw `hyprctl clients` or `hyprctl workspaces` to answer the user. Hyprland's view differs from what the person sees:
 
 - Every monitor has its own workspaces 1-10, as the bar shows them. Hyprland numbers them globally in blocks of ten: its workspace 11 is the second monitor's workspace 1. A workspace from an unplugged monitor's block that sits on another monitor is a guest there, listed after the monitor's own.

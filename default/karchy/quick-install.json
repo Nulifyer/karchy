@@ -413,6 +413,31 @@
   ],
   "apps": [
     {
+      "id": "agent-screens",
+      "name": "Agent screens",
+      "category": "karchy",
+      "icon": "karchy-agent-screens",
+      "description": "Lets AI coding agents open apps, click and type on invisible screens of their own, while you use yours.",
+      "kind": "system",
+      "packages": [
+        "karchy-agent-screen"
+      ],
+      "source": "karchy",
+      "keywords": [
+        "ai",
+        "claude code",
+        "codex",
+        "computer use",
+        "test apps",
+        "virtual display",
+        "screenshot"
+      ],
+      "setup": {
+        "note": "Your agents learn how to use them from a skill. Start a new agent session to load it."
+      },
+      "popularity": 0
+    },
+    {
       "id": "containers",
       "name": "Containers",
       "category": "karchy",

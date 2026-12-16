@@ -120,7 +120,7 @@ The history is kept in memory and is empty again after a restart or after you si
 - Docker's and Virtual Machine Manager's groups give full control of the computer. A standard user who installs one of these apps is told so before the install starts, and the password prompt says it again to the administrator who approves: that one approval installs the app and adds the person to its group. Cancel installs nothing. Set up for me says the same for a standard user who didn't install the app.
 - Apps from the AUR are built on your computer from a community script. They install in a terminal, where you can read the build files first.
 - Optional features, under **System**: Printers & scanners (then Settings › Printers lists and adds printers), and a container engine, Podman or Docker (one of the two; karchy sets Podman up without root, with the `docker` command).
-- karchy's own apps, under **karchy**: Containers (a window for your containers, with whichever engine you installed), Virtual machines and the project picker.
+- karchy's own apps, under **karchy**: Containers (a window for your containers, with whichever engine you installed), Virtual machines, Agent screens and the project picker.
   - In Containers, each running container shows its CPU and memory use in the list. **Open shell** on a running container's page opens bash, or sh where the image has no bash, in a terminal. **Volumes** lists each volume with its size and the containers that use it; an unused one can be removed.
 
 For anything not in the list, use menu › Packages › **Install package**, which searches every package in the repositories and the AUR. **Remove package** lists what you installed.
@@ -223,6 +223,12 @@ karchy takes a restore point, a snapshot of the system, before every update and 
 ## Help from an AI agent
 
 karchy installs [Agent Skills](https://agentskills.io) that tell an AI coding agent how this system works, in `~/.agents/skills`. Claude Code, Codex, Gemini CLI and other agents read them from there. Keep your own skills there too, and every agent gets them: for an agent that looks only in its own folder, such as Claude Code's `~/.claude/skills`, karchy makes that folder a link to `~/.agents/skills`, and links each skill into Hermes' folder. A skill you add or remove, and an agent you install, are set up at once. `karchy update` moves what such a folder already held into `~/.agents/skills` and says what it moved. An agent then makes a small change directly and tells you how to undo it, and plans with you and takes a snapshot before a large one.
+
+**Agent screens** (Quick install › karchy) give an agent an invisible screen of its own. It opens an app there, looks at it, clicks its buttons by name and types, and your windows, pointer and keyboard stay yours. Several agents can each have one. A screen closes when the agent is done, or after 30 minutes without use.
+
+- An agent's programs run as you, with your files. A screen keeps agents out of your way; it doesn't protect your files from them.
+- A browser opened there is a new one, without your logins.
+- `karchy agent screen list --all` shows the screens that are open, with the chat that started each. `karchy agent screen stop <screen>` closes one.
 
 ## Commands
 

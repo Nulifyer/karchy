@@ -1,0 +1,170 @@
+"""How a program is started on an agent's screen: with an environment that
+knows this screen only, and, where a program hands its window to a copy that
+is already open, with a profile of its own."""
+
+import os
+import re
+import shlex
+import shutil
+from pathlib import Path
+
+# From the person's desktop or the agent's terminal; none of it is about this
+# screen. GTK3_MODULES would show a program's dialogs in karchy's shell.
+DROP = re.compile(r"^(WAYLAND_.*|DISPLAY|XAUTHORITY|HYPRLAND_.*|SWAYSOCK|I3SOCK|DBUS_.*|XDG_RUNTIME_DIR|XDG_SESSION_.*|"
+                  r"XDG_VTNR|XDG_SEAT|XDG_CURRENT_DESKTOP|XDG_ACTIVATION_TOKEN|DESKTOP_STARTUP_ID|NO_AT_BRIDGE|AT_SPI_.*|GTK_A11Y|"
+                  r"GTK3_MODULES|GTK_MODULES|GTK_USE_PORTAL|GDK_SCALE|GDK_DPI_SCALE|GDK_BACKEND|QT_SCALE_.*|QT_AUTO_SCREEN_.*|"
+                  r"QT_SCREEN_SCALE_.*|QT_FONT_DPI|QT_QPA_PLATFORM|QT_ACCESSIBILITY|ELM_SCALE|GSK_RENDERER|LIBGL_.*|WLR_.*|"
+                  r"TMPDIR|TMP|TEMP|DCONF_PROFILE|GNOME_KEYRING_.*|SSH_AUTH_SOCK|GPG_AGENT_INFO|INVOCATION_ID|JOURNAL_STREAM|NOTIFY_SOCKET|"
+                  r"SYSTEMD_EXEC_PID|MANAGERPID.*|LISTEN_.*|PULSE_SERVER|PIPEWIRE_.*|KITTY_.*|TERM_PROGRAM.*|COLORTERM|VSCODE_.*|"
+                  r"ELECTRON_.*|OZONE_PLATFORM|MOZ_.*|MESA_.*|DRI_PRIME|__.*)$")
+
+OURS = re.compile(r"/karchy-agent-screen/screen-[a-z0-9]{6}/bin/?$")
+
+CHROMIUM = {"chromium", "google-chrome", "google-chrome-stable", "google-chrome-beta", "google-chrome-unstable", "brave",
+            "brave-browser", "brave-browser-stable", "brave-origin", "vivaldi", "vivaldi-stable", "microsoft-edge",
+            "microsoft-edge-stable", "opera", "thorium-browser", "ungoogled-chromium", "helium-browser", "helium"}
+FIREFOX = {"firefox", "firefox-developer-edition", "firefox-esr", "librewolf", "waterfox", "zen-browser", "zen", "floorp",
+           "thunderbird", "icecat", "mullvad-browser"}
+OFFICE = {"libreoffice", "soffice", "localc", "lowriter", "limpress", "lodraw", "lobase", "lomath", "loffice"}
+EDITORS = {"code", "codium", "vscodium", "code-oss", "code-insiders", "cursor", "windsurf", "positron"}
+
+
+def environment(base, own):
+    """base without what is about another screen, and with what is about this
+    one. Its folder of browser commands (commands(), below) comes first."""
+    env = {k: v for k, v in base.items() if not DROP.match(k)}
+    env.update(own)
+    paths = [p for p in (env.get("PATH") or "/usr/local/bin:/usr/bin").split(":") if p and not OURS.search(p)]
+    env["PATH"] = ":".join([env["KARCHY_AGENT_BIN"], *paths] if env.get("KARCHY_AGENT_BIN") else paths)
+    return env
+
+
+def find(program, env):
+    """The program itself, never the stand-in commands() made for it."""
+    paths = [p for p in (env.get("PATH") or "").split(":") if not OURS.search(p)]
+    return shutil.which(program, path=":".join(paths))
+
+
+def program_of(argv):
+    """The index of the program in a command line that may start with env."""
+    index = 0
+    if argv and os.path.basename(argv[0]) == "env":
+        index = 1
+        while index < len(argv) - 1 and (argv[index].startswith("-") or "=" in argv[index]):
+            index += 2 if argv[index] in ("-u", "--unset", "-C", "--chdir") else 1
+    return index
+
+
+def kind_of(path):
+    """chromium, firefox, office or None."""
+    names = {os.path.basename(path), os.path.basename(os.path.realpath(path))}
+    names |= {re.sub(r"(\.sh|-bin|\.bin)$", "", n) for n in names}
+    for kind, known in (("chromium", CHROMIUM | EDITORS), ("firefox", FIREFOX), ("office", OFFICE)):
+        if names & known:
+            return kind
+    real = Path(os.path.realpath(path))
+    # An Electron app: its own copy of Chromium beside it, or a script that
+    # starts the system's Electron.
+    if any((real.parent / n).exists() for n in ("chrome_100_percent.pak", "resources/app.asar", "chrome-sandbox")):
+        return "chromium"
+    try:
+        with open(real, "rb") as handle:
+            head = handle.read(8192)
+    except OSError:
+        return None
+    if head.startswith(b"#!"):
+        if re.search(rb"\belectron[0-9]*\b|/opt/[^\s\"']*/(chrome|brave)", head):
+            return "chromium"
+    return None
+
+
+def prepare(argv, env, profiles):
+    """argv with a profile of its own where the program needs one, and the
+    kind it was. A profile the caller chose is left alone."""
+    index = program_of(argv)
+    path = argv[index] if "/" in argv[index] else find(argv[index], env) or argv[index]
+    kind = kind_of(path)
+    if not kind:
+        return argv, None
+    name = re.sub(r"[^A-Za-z0-9._-]", "-", os.path.basename(path)) or "app"
+    folder = Path(profiles) / name
+    head, rest = [*argv[:index], path], argv[index + 1:]
+    if kind == "chromium":
+        extra = ["--force-renderer-accessibility"]
+        if not any(a.startswith("--user-data-dir") for a in rest):
+            folder.mkdir(parents=True, exist_ok=True)
+            extra += [f"--user-data-dir={folder}", "--password-store=basic"]
+            if os.path.basename(path) not in EDITORS:
+                extra += ["--no-first-run", "--no-default-browser-check"]
+        if not any(a.startswith("--ozone-platform") for a in rest):
+            extra.append("--ozone-platform=wayland")
+        return [*head, *extra, *rest], kind
+    if kind == "firefox":
+        if not {"-P", "--profile", "-profile", "--ProfileManager"} & set(rest):
+            folder.mkdir(parents=True, exist_ok=True)
+            prefs = {"browser.shell.checkDefaultBrowser": "false", "browser.aboutwelcome.enabled": "false",
+                     "datareporting.policy.dataSubmissionEnabled": "false", "browser.startup.homepage_override.mstone": '"ignore"',
+                     "accessibility.force_disabled": "-1", "termsofuse.bypassNotification": "true"}
+            (folder / "user.js").write_text("".join(f'user_pref("{k}", {v});\n' for k, v in prefs.items()))
+            return [*head, "--no-remote", "--profile", str(folder), *rest], kind
+        return [*head, *rest], kind
+    if not any(a.startswith("-env:UserInstallation") for a in rest):
+        return [*head, f"-env:UserInstallation=file://{folder}", *rest], kind
+    return [*head, *rest], kind
+
+
+FIELDS = re.compile(r"%[fFuUdDnNickvm]")
+
+
+def entry_command(exec_line, files, name=""):
+    """A desktop entry's Exec as argv, with files or addresses put in."""
+    argv = []
+    for word in shlex.split(exec_line):
+        if word in ("%f", "%u"):
+            argv += files[:1]
+        elif word in ("%F", "%U"):
+            argv += files
+        elif word == "%c":
+            argv.append(name)
+        elif word in ("%i", "%k"):
+            continue
+        else:
+            argv.append(FIELDS.sub("", word.replace("%%", "\0")).replace("\0", "%"))
+    if files and not re.search(r"(?<!%)%[fFuU]", exec_line):
+        argv += files
+    return argv
+
+
+def commands(folder, runner, path):
+    """A command for each of the programs above that is installed, so one
+    started by name (`code .` in a terminal, a test that opens the browser)
+    gets this screen's profile too."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for name in sorted(CHROMIUM | EDITORS | FIREFOX | OFFICE):
+        program = shutil.which(name, path=path)
+        if program:
+            command = folder / name
+            command.write_text(f'#!/bin/sh\nexec {runner} {shlex.quote(program)} "$@"\n')
+            command.chmod(0o700)
+
+
+def overrides(folder, runner):
+    """Desktop entries for the programs above that start through `runner`, so a
+    link clicked in an app opens on this screen, not in the open browser."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for base in ("/usr/local/share/applications", "/usr/share/applications"):
+        for entry in sorted(Path(base).glob("*.desktop")):
+            target = folder / entry.name
+            if target.exists():
+                continue
+            try:
+                text = entry.read_text(errors="replace")
+                first = re.search(r"^Exec=(.*)$", text, re.M)
+                argv = shlex.split(first[1]) if first else []
+            except (OSError, ValueError):
+                continue
+            if argv and kind_of(shutil.which(argv[program_of(argv)]) or argv[program_of(argv)]):
+                target.write_text(re.sub(r"^Exec=", f"Exec={runner} ", text, flags=re.M)
+                                  .replace("\nDBusActivatable=true", "\nDBusActivatable=false"))

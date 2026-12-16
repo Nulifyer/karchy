@@ -1,6 +1,6 @@
 ---
 name: karchy-where-to-run
-description: Use on a karchy system to decide where to run, try or test software before you start it, whether on this computer, in your browser, on the user's desktop, in a container or in a VM. Load it when the work has a window or a web page, needs root, another distro or toolchain, a database or other throwaway service, a system service or a driver, or when the code is untrusted or destructive. It also holds the rules for what you start, which are names, ports, cleanup and saved files. Not for changing this computer's own settings or packages (use karchy), and not needed for a project's ordinary build or unit tests.
+description: Use on a karchy system to decide where to run, try or test software before you start it, whether on this computer, in your browser, on an agent screen, on the user's desktop, in a container or in a VM. Load it when the work has a window or a web page, needs root, another distro or toolchain, a database or other throwaway service, a system service or a driver, or when the code is untrusted or destructive. It also holds the rules for what you start, which are names, ports, cleanup and saved files. Not for changing this computer's own settings or packages (use karchy), and not needed for a project's ordinary build or unit tests.
 ---
 
 # Where to run and test software
@@ -20,9 +20,10 @@ Answer two questions: where it runs, and how you look at it. Answer them for eac
 **How you look at it.** Take the first that fits.
 
 4. **Your own browser tool** for a web page.
-5. **The user's desktop, after asking**, when the real desktop is what you are checking: the tray, notification popups, global shortcuts, screen sharing, sound from the speakers, the real monitor, or Hyprland itself.
-6. **An unused workspace on the user's desktop** for any other window, to look only. Tell the user first, and read `references/desktop.md` in the `karchy` skill. When the test needs clicks or typing, say so and ask how to go on.
-7. **Your terminal** for everything else.
+5. **An agent screen** (`karchy-agent-screen`) for any other window. It is an invisible screen of your own where you can look, click and type while the user works.
+6. **The user's desktop, after asking**, when the real desktop is what you are checking: the tray, notification popups, global shortcuts, screen sharing, sound from the speakers, the real monitor, or Hyprland itself.
+7. **An unused workspace on the user's desktop**, to look only, where agent screens are not installed and the user does not want them. Tell the user first, and read `references/desktop.md` in the `karchy` skill. When the test needs clicks or typing, say so and ask how to go on.
+8. **Your terminal** for everything else.
 
 The project's own code and the dependencies it declares count as trusted: the user runs them too. A script or program from somewhere the user did not name does not.
 
@@ -32,6 +33,7 @@ Examples:
 | --- | --- |
 | Unit tests, a command-line tool | This computer, terminal |
 | A web app that needs Postgres | The app here, Postgres in a container, your browser |
+| A change in a GTK, Qt or Electron app | The app here, an agent screen |
 | "Does it build on Ubuntu 22.04?" | A container |
 | An install script the user found online | A VM, without its network unless the script needs it |
 | A package's systemd unit that starts at boot | A VM |
@@ -45,6 +47,7 @@ Use a heavier place only for something the lighter one lacks, and be able to nam
 | --- | --- | --- |
 | This computer | Anything: the program has the user's files, keys and network | Use root unless the user types a password |
 | Its own profile or `HOME` | Programs that ignore `HOME` (Java reads the home folder from the account), dconf settings, the keyring, user services | |
+| An agent screen | Anything: it is this computer. The program has the user's files, keys and network | Ask for a password, show a notification or tray icon, or show how karchy's own desktop behaves |
 | A container | Folders you mount into it, the internet and the local network, and servers on this computer that listen on every address. One that listens only on `127.0.0.1` is out of its reach unless you use the host's network | Load kernel modules, boot, or publish a port below 1024 |
 | A VM | Folders you share into it. With `net=user` it reaches the network, so turn that off for code you do not trust: `karchy vm set <name> net none` | Use real hardware or the real GPU, be reached from this computer or from another VM. You can see its screen, click, type and run commands in it (`karchy-vms`), only in a VM you created or cloned or one the user named |
 
@@ -53,16 +56,17 @@ Use a heavier place only for something the lighter one lacks, and be able to nam
 Ask the user. Never step down to a lighter place because the right one is not there: a missing VM is no reason to run untrusted code in a container, and a missing container engine is no reason to install a database on the computer.
 
 - Containers: `karchy containers engine` fails when there is no engine. Which one to install is the user's choice.
+- Agent screens: `karchy agent screen start` says when they are not installed. The user adds them from Quick install › karchy › Agent screens (`karchy quick-install window @karchy`).
 - VMs: `karchy-feature-vms status` prints `available` when the feature is not installed. `karchy vm list` shows the VMs there are. A new VM needs an ISO and an installation.
 
 Also ask before you create or clone a VM, before you use a real server, and when nothing above fits (a driver for this computer's own hardware, a public address, a network between VMs).
 
 ## Rules for what you start
 
-- **Leave what you did not start.** Stop, close or remove only what you started in this chat and can name. Any other container, VM, window, user service or program on a port belongs to the user or to another agent. Work around it.
+- **Leave what you did not start.** Stop, close or remove only what you started in this chat and can name. Any other container, VM, agent screen, window, user service or program on a port belongs to the user or to another agent. Work around it.
 - **Name it.** Containers, volumes, networks, VM clones and user units get a name that starts with `agent-` and says the task, such as `agent-pgtest`. Temporary files go in one folder from `mktemp -d`.
 - **Ports.** `karchy ports free` prints a port nothing uses; start the server soon after, as it is not reserved. `karchy ports <port>` says what uses a port, and whether this chat or another one started it. When the port you want is taken, use another one. Publish a container's port to this computer only, as in `-p 127.0.0.1:8080:80`, and leave the firewall alone.
-- **Clean up before you report.** Remove the containers (`--rm` does it when they stop), volumes, networks, user units and temporary folders you made for the test. You need not ask for these. Ask first when the user or the project has started to use one, for example a volume the project's Compose file names, or an image the user runs. A VM clone can be large and slow to make again: report its name and size and ask.
+- **Clean up before you report.** Stop your agent screens. Remove the containers (`--rm` does it when they stop), volumes, networks, user units and temporary folders you made for the test. You need not ask for these. Ask first when the user or the project has started to use one, for example a volume the project's Compose file names, or an image the user runs. A VM clone can be large and slow to make again: report its name and size and ask.
 - **Saved files.** Pictures, recordings and logs go in your temporary folder. A screenshot can hold private things, so keep it on this computer. Put a file in the project or the home folder only when the user asked for it.
 
 Say in your report what is still running, and why.

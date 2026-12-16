@@ -45,6 +45,7 @@ The PKGBUILDs live in `packaging/pkgbuilds/`, next to the code they package, so 
 | `karchy-nvidia-580xx` | meta: the same for Maxwell, Pascal and Volta, with NVIDIA's 580xx driver; provides and conflicts with `karchy-nvidia` | — |
 | `karchy-podman` | optional (Quick install › System › Podman): rootless Podman with `podman-docker` and `docker-compose`, Podman's user socket enabled for all, DOCKER_HOST, compose and docker-notice settings; replaces `karchy-containers` (D-164) | `packaging/pkgbuilds/karchy-podman` |
 | `karchy-containers-app` | karchy's own app (Quick install › karchy › Containers): the Containers window's launcher entry and its skill; no container engine; replaces `karchy-containers` (D-164) | `packaging/pkgbuilds/karchy-containers-app` |
+| `karchy-agent-screen` | karchy's own app (Quick install › karchy › Agent screens): sway and the accessibility service for `karchy agent screen`, its skill, a daily cleanup timer (D-367) | `packaging/pkgbuilds/karchy-agent-screen` |
 | `karchy-printing` | optional (Quick install): cups-browsed user and sandbox drop-in, ipp-usb | `packaging/pkgbuilds/karchy-printing` |
 | `karchy-input-cjk` | optional (Quick install › Fonts): fcitx5 with Pinyin, Mozc, Hangul and Chewing and Noto CJK; fcitx5's defaults, the session's input-method variables and an autostart drop-in (D-344) | `packaging/pkgbuilds/karchy-input-cjk` |
 | `karchy-lang-<code>` | optional: one display language's catalogs; `karchy` itself carries English only (D-343) | `default/i18n/<code>/`, `packaging/pkgbuilds/karchy-lang` |
@@ -344,7 +345,8 @@ karchy ships [Agent Skills](https://agentskills.io) so an AI coding agent on the
 | --- | --- | --- |
 | `karchy` | `karchy` | Customizing and running the system; holds the change rules the other skills refer to |
 | `karchy-troubleshoot` | `karchy` | Logs, core dumps, boot problems and rollback, hardware and network checks, bug reports |
-| `karchy-where-to-run` | `karchy` | Where an agent runs or tests something (this computer, a container, a VM) and how it looks at it, and the rules for what it starts: names, ports, cleanup. The other skills point to it and repeat none of it |
+| `karchy-where-to-run` | `karchy` | Where an agent runs or tests something (this computer, a container, a VM) and how it looks at it (its browser, an agent screen, the terminal), and the rules for what it starts: names, ports, cleanup. The other skills point to it and repeat none of it |
+| `karchy-agent-screen` | `karchy-agent-screen` | `karchy agent screen`: what a screen is, opening apps, looking, clicking and typing |
 | `karchy-vms` | `karchy`, linked only while QEMU is installed | `karchy vm` and `~/VMs` |
 | `karchy-containers` | `karchy-containers-app` | The Containers window, the bar panel, `karchy containers`, and which engine is in use |
 | `karchy-podman` | `karchy-podman` | Rootless Podman, the `docker` command, Compose, `DOCKER_HOST`, subordinate IDs, GPU containers |
@@ -398,6 +400,33 @@ Where each agent looks, from its documentation or source on 2026-12-01 ("src" is
 | Hermes | `~/.hermes/skills`, `~/.hermes/profiles/<name>/skills` ([docs](https://hermes-agent.nousresearch.com/docs/user-guide/features/skills)); it copies its bundled skills and a manifest there (src `tools/skills_sync.py`) | only through `skills.external_dirs` in its config | same folder by real path (src) | one link per skill in `~/.agents/skills` when the folder's parent exists |
 
 Of the coding agents in the Quick install catalog (Claude Code, Codex, Crush, Cursor, Gemini CLI, GitHub Copilot CLI, OpenCode), only Claude Code gets the folder link; the others read `~/.agents/skills` themselves. To add an agent that doesn't, put it in `FOLDER_AGENTS` (its skills folder can be shared) or `EACH_AGENTS` (it manages its folder itself) in `bin/karchy-agent-skills`, add a `karchy-agent-skills-agent@<config folder>.path` link to `default/systemd/user/paths.target.wants` (`tests/agent-skills.sh` checks it), and add a row here. `tests/agent-skills.sh` runs the command in a made-up home; never run it against a real home to test it.
+
+## Agent screens (D-367)
+
+`karchy agent screen` (`bin/karchy-agent-screen`) gives an agent a desktop of 1280 by 720 that nobody sees. The command is short-lived; each screen is a user unit, `karchy-agent-<screen>.service`, whose program is `default/agent-screen/keeper.py`. The keeper starts sway with no monitor (`WLR_BACKENDS=headless`), a session bus of its own and what it draws with, then answers the command on a socket.
+
+| File in `default/agent-screen/` | What it does |
+| --- | --- |
+| `keeper.py` | The screen's life: start, windows, commands, idle limit |
+| `apps.py`, `run.py` | A program's environment, and the profile of its own a browser, an Electron app, an editor or LibreOffice gets |
+| `sway.py` | sway's IPC: each window's exact place, its process, and the events when one opens or closes |
+| `wayland.py`, `keys.py` | The Wayland protocol, spoken directly: pointer, keyboard and screen copies |
+| `picture.py` | Screenshots and sheets of several |
+| `reader.py` | What programs say is in their windows, over AT-SPI. A process of its own, because a program that hangs stops whoever asks it |
+| `items.py` | The numbered list: what each item is, where it really is, and whether something covers it |
+
+- **Ends by itself.** `RuntimeMaxSec` is the 8 hours, so systemd ends a screen whose keeper hangs. The keeper ends it after the idle limit. Every program on the screen is in the unit's cgroup and stops with it. `ExecStopPost` then deletes the screen's folders, after a crash too.
+- **Folders.** `$XDG_RUNTIME_DIR/karchy-agent-screen/<screen>/` holds the sockets and is the `XDG_RUNTIME_DIR` of its programs (`rt/`). `~/.cache/karchy-agent-screens/<screen>/` holds pictures, logs and profiles. Only pictures outlive the screen: 7 days, and 500 MB over all screens. Deleting never follows a link and stops at a folder with something mounted inside.
+- **The desktop's X11.** sway takes the first X11 display without a valid lock file and deletes the socket it finds there. So `check_x11` refuses to start while a display answers and its lock is missing. For the same reason no test starts sway on a desktop: `tests/agent-screen-container.sh` runs in a container.
+- **The bus.** Two session buses that write one dconf file lose each other's changes, so a screen's dconf writes go to a layer in its runtime folder, over the user's settings. Services that would act for the desktop (the keyring, notifications, karchy's and Hyprland's portals) are masked on it.
+- **Where an item is.** Most programs say it exactly. These don't, and `items.py` allows for each:
+  - GTK 4 leaves out the padding around a thing, so its places are up to 24 pixels off. The item's name is looked for in the picture (tesseract), and things that share a parent share the difference.
+  - Menus and some dialogs are drawn on surfaces of their own. Their items are measured in the picture too.
+  - Qt says nothing about an open menu and doesn't say which rows of a Qt Quick list are scrolled away. Text in the picture stands in for the first; an item with nothing drawn on it is taken as scrolled away.
+  - A program drawn larger (`QT_SCALE_FACTOR`, `--force-device-scale-factor`) counts in its own larger pixels.
+  - Chromium guesses what is at a point and knows 4 ms later, so it is asked twice. Firefox leaves its own menus out of that answer.
+- **A click by number.** The keeper finds the item again by its identity in the program, then refuses if it is gone, disabled, out of view or covered. When its place isn't certain, the item is pressed through the program, or refused. The pointer arrives next to the item instead of crossing the window, since a menu closes when the pointer passes its neighbour.
+- **Keys.** The keyboard is a US layout. Any other character goes on one of the spare key codes that GTK, Qt, Xwayland and Chromium all pass on, in a keymap uploaded before the text.
 
 ## karchy's Hyprland composition
 

@@ -1,0 +1,81 @@
+---
+name: karchy-agent-screen
+description: Use on a karchy system to open, see, click and type in an app's window on an agent screen, an invisible screen of your own, with `karchy agent screen`. Not for web pages (use your own browser tool), not for the user's own desktop (use karchy), and not a sandbox. Use karchy-where-to-run to decide whether a screen is the right place to test something.
+---
+
+# Agent screens
+
+An agent screen is an invisible desktop of 1280 by 720 pixels, with its own pointer, keyboard and clipboard. You use apps there while the user uses theirs. Other agents have screens of their own.
+
+To test something, check first that a screen is the right place: the `karchy-where-to-run` skill decides. It also holds the rules for cleaning up.
+
+**A screen is not a sandbox.** Its programs run as the user, with the user's files, network and local servers. Deleting a file there deletes the user's file.
+
+## Start, work, stop
+
+```bash
+karchy agent screen start                          # prints the screen's name, such as screen-k7m2xq
+karchy agent screen open screen-k7m2xq -- ./build/myapp --debug
+karchy agent screen screenshot screen-k7m2xq       # a picture, and a numbered list of what can be clicked
+karchy agent screen click screen-k7m2xq 4          # item 4 of that list
+karchy agent screen click screen-k7m2xq 412 230    # or a pixel of the picture
+karchy agent screen type screen-k7m2xq "Hello"
+karchy agent screen stop screen-k7m2xq
+```
+
+The screen's name comes right after the verb. Use the name `start` printed, and never a name from `list --all` that is not yours. A screen belongs to the chat that started it; your subagents in the same chat can use it.
+
+A screen closes after 30 minutes without a command (`start --idle 60` makes it 60) and after 8 hours in any case. `karchy agent screen list` shows how long each has left. Closing it ends every program on it. Stop it yourself when you are done. If the user closed it from the panel, ask before you start another.
+
+`karchy agent screen` with no arguments prints every command and option. Each takes `--json`. A command exits 0 when it is done, 1 when it could not be done and 2 on a wrong argument, and the message says what to do.
+
+## Open apps
+
+- `open <screen> <app>` takes an installed app by the names of `karchy app list`, then files or addresses. `open <screen> -- <command>` runs any command, in your working folder and environment.
+- `open` returns when the window is there and prints its id. If none opens it fails and prints what the program wrote. `logs <screen> [app]` shows that output later. A server or another program without a window takes `--no-wait`.
+- `wait <screen> <words>` returns when a window whose app or title has those words is open, also a dialog or a changed title.
+- `windows`, `focus` and `close` work as in `karchy window`. A window is its id or words from its app and title. A main window fills the screen; a dialog keeps its size. `arrange <screen> side-by-side` puts two windows next to each other, to drag between them.
+
+What a program gets there:
+
+| Program | What differs |
+| --- | --- |
+| Most | Nothing: they read and write the settings and data in the user's home |
+| GNOME apps | They start with the user's dconf settings. Changes stay on the screen and go when it closes |
+| Browsers, Electron apps, VS Code, LibreOffice | A new profile for this screen, without the user's logins, history or extensions. It is deleted when the screen closes |
+
+- `start --temp-home` gives a throwaway home folder, for a program whose settings you must not change or a first run. Java programs ignore it.
+- `start --gpu` draws with the graphics card, for a program that needs OpenGL or Vulkan. `start --sound` lets the user hear it.
+- Password windows for administrator rights and the user's saved passwords do not work on a screen. A test that needs them belongs in a VM.
+
+## Look
+
+`screenshot <screen> [file]` prints the picture's path, the windows, and the items on the screen. Pictures are lossless, and a pixel in the picture is a pixel to click.
+
+- `--window <window>`, `--around X,Y` or `--around <item>` shows a part, which is cheaper to look at. The command says what to add to its positions.
+- `--small` is half the size. Use it to see whether something changed, not to read or to aim.
+- `--all` puts every window in one labelled picture, also those behind others. `--last 4` does so with the last four full screenshots, to compare before and after.
+
+Without a file name, pictures are deleted 7 days later. `karchy agent screen clean` deletes those of this chat's closed screens now.
+
+## Items
+
+`items <screen> [words]` lists what can be clicked, without a picture: the number, role, name, state, value and place of each. `--window <window>` lists one window and brings it to the front. `--text` adds the window's other text, to check a result without looking at a picture.
+
+Click by number when you can. `click <screen> <number>` finds the item again first, so it works when the window moved or changed a little, and it refuses when a click could land on something else. It then prints why: the item is gone, disabled, scrolled out of view, or under a dialog or menu. Do what it says, and list the items again.
+
+- Numbers belong to the last list. After a menu or dialog opens, list the items again.
+- `?` as the place means that it is not certain where the item is. `click` presses it through the app itself. If the app has no such way, it says so: take a screenshot and click the position.
+- Items with the role `text` were read from the picture, because the app did not report them: the entries of a Qt menu, everything in a Java window. They may be misspelled, and small text may be missing.
+- Several items may have the same name, such as a `Delete` per row. Tell them apart by their place.
+- A game or a canvas shows only its text. Use the picture and positions there.
+
+## Click and type
+
+- `click <screen> <number>` or `click <screen> X Y`, with `--double`, `--right`, `--middle`, `--with ctrl+shift`, or `--times 50` (up to 1,000). A repeat stops when a window opens or closes or the item moves, goes away or is disabled, and the command says how many clicks it sent.
+- `drag <screen> X1 Y1 X2 Y2` also does drag and drop. For a path of your own use `mouse down X Y`, `mouse move X Y` and `mouse up`.
+- `scroll <screen> X Y down 5`. An X11 app built with GTK 3 ignores the first step after the pointer enters it.
+- `type <screen> [--enter] -- <text>` types any text, accents and other scripts included, into what has the keyboard. Click the field first.
+- `key <screen> ctrl+s` presses a combination; several in a row are pressed one after another. `key <screen> shift --hold` keeps it down until `--release`.
+
+Each prints the windows it opened or closed. That a command succeeded means the input was sent, not that the app did what you wanted: look before you say it worked.

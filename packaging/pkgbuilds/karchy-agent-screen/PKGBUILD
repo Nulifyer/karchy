@@ -1,0 +1,26 @@
+# karchy-agent-screen: invisible screens for AI agents (D-367), one of
+# karchy's own apps. Nothing installs it but the user: Quick install › karchy ›
+# Agent screens. It adds what the screens run on (sway, with no monitor, and
+# the accessibility service apps describe their windows through), the agent
+# skill for `karchy agent screen`, and a daily look for what a power cut left.
+# The command itself is part of karchy and says so while this is missing.
+
+pkgname=karchy-agent-screen
+pkgver=0
+pkgrel=1
+pkgdesc="Invisible screens where AI coding agents open apps, click and type"
+arch=('any')
+url="https://github.com/Nulifyer/karchy"
+license=('MIT')
+depends=('karchy' 'sway' 'xorg-xwayland' 'at-spi2-core' 'python-gobject' 'grim' 'imagemagick' 'libxkbcommon' 'dbus' 'tesseract' 'tesseract-data-eng')
+source=('karchy-agent-screens-clean.service' 'karchy-agent-screens-clean.timer' 'karchy-src.tar.gz')
+sha256sums=('SKIP' 'SKIP' 'SKIP')
+
+package() {
+  # Its agent skill, linked for each user by karchy-agent-skills.
+  install -d "$pkgdir/usr/share/karchy/agents/skills"
+  cp -a "$srcdir/karchy/skills/karchy-agent-screen" "$pkgdir/usr/share/karchy/agents/skills/"
+  install -Dm644 -t "$pkgdir/usr/lib/systemd/user" karchy-agent-screens-clean.service karchy-agent-screens-clean.timer
+  install -d "$pkgdir/usr/lib/systemd/user/timers.target.wants"
+  ln -s ../karchy-agent-screens-clean.timer "$pkgdir/usr/lib/systemd/user/timers.target.wants/karchy-agent-screens-clean.timer"
+}

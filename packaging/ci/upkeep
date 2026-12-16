@@ -8,6 +8,8 @@
 #   tools/catalog-check   the Quick install list still matches them
 #   tools/keyring-check   the login keyring still changes its lock with
 #                         their oo7 (D-142)
+#   tests/agent-screen-container.sh  an agent's screen still works with their
+#                         sway and toolkits (D-367)
 #
 # Usage: packaging/ci/upkeep [--now]
 #
@@ -56,6 +58,7 @@ check() {
 check tools/repos-check
 check tools/catalog-check
 check tools/keyring-check
+check tests/agent-screen-container.sh
 
 # By author too: anyone can open an issue with this title in a public repository.
 issue=$(gh issue list --state open --author "${KARCHY_ISSUE_AUTHOR:-github-actions[bot]}" --limit 200 --json number,title |
