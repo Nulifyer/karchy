@@ -176,5 +176,40 @@ git tag -f repo-stable "$c3" >/dev/null
 out=$(promote 37 daily --dry-run)
 has "a later run takes the next patch" "$out" "would tag v0.1.2 on ${c4:0:7}"
 
+# --- The gate release.yml asks before a tag publishes ----------------------------
+gate() { packaging/ci/promote gate "$1" 2>&1; }
+echo '[]' >"$FAKE/issues.json"
+out=$(gate v0.1.1); status=$?
+check "the bot's tag on a checked commit of main may publish" "$status" 0
+has "and says so" "$out" "v0.1.1 may publish: ${c3:0:7} is on main and its checks passed"
+tag v0.3.0 "$c4" 31
+out=$(gate v0.3.0); status=$?
+check "so may a tag made by hand on one" "$status" 0
+echo '[{"number":7,"title":"Stable release 0.3.0","author":{"login":"someone"},"labels":[{"name":"release-hold"}]}]' >"$FAKE/issues.json"
+out=$(gate v0.3.0); status=$?
+check "an open release-hold issue stops a tag made by hand" "$status" 1
+check "in one line that names the issue" "$out" "v0.3.0 is held by #7 Stable release 0.3.0"
+out=$(gate v0.1.1); status=$?
+check "and the bot's daily tag" "$status" 1
+GIT_COMMITTER_DATE="$(at 31)" git tag -a v0.3.1 "$c4" -m "karchy 0.3.1" -m "Promotion: now"
+out=$(gate v0.3.1); status=$?
+check "a Promote now tag passes the hold" "$status" 0
+echo '[]' >"$FAKE/issues.json"
+echo failure >"$FAKE/checks/$c4"
+out=$(gate v0.3.0); status=$?
+check "a tag on a commit whose checks failed is refused" "$status" 1
+check "with the reason" "$out" "the checks workflow has not passed on ${c4:0:7}, which v0.3.0 is on"
+echo success >"$FAKE/checks/$c4"
+git checkout -q -b off-main "$c1" && c5=$(commit elsewhere 32) && git checkout -q main
+echo success >"$FAKE/checks/$c5"
+tag v0.4.0 "$c5" 32
+out=$(gate v0.4.0); status=$?
+check "a tag on a commit that isn't on main is refused" "$status" 1
+check "with the reason" "$out" "v0.4.0 is on ${c5:0:7}, which is not on main"
+out=$(gate v9); status=$?
+check "a tag that isn't a version is refused" "$status $out" "1 the tag v9 is not vX.Y.Z"
+out=$(gate v9.9.9); status=$?
+check "and one that doesn't exist" "$status $out" "1 there is no tag v9.9.9"
+
 echo "promote: $pass passed, $failures failed"
 ((failures == 0))

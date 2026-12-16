@@ -20,8 +20,20 @@
 # one writer at a time. (GitHub keeps one pending run per group; a re-run of a
 # release whose pending run was displaced republishes it.)
 #
-# Each job runs packaging/ci/publish in a fresh container of karchy's build
-# environment (packaging/container/run), the image local builds use.
+# Each job runs packaging/ci/publish in fresh containers of karchy's build
+# environment (packaging/container/run), the image local builds use, in
+# three steps. The build runs other people's code (Arch's packages of the
+# day, makepkg, the sources a PKGBUILD downloads), so it is the step that
+# gets neither the signing key nor GitHub's token:
+#
+#   fetch    the token: downloads the channel's repository
+#   build    nothing, and the checkout read-only: packaging/build, unsigned
+#   release  the token and the key: signs what was built and uploads it
+#
+# A tag publishes stable only when packaging/ci/promote gate lets it, asked
+# with main's copy of that script: the tag's commit is on main, its checks
+# passed, and no issue is labelled release-hold (a "Promote now" tag passes
+# the hold). A tag made by hand meets the same conditions as the bot's.
 #
 # A failure opens one issue, "Release failed: <nightly | the daily rebuild |
 # tag>", assigned to the maintainer (packaging/ci/issue): a run started by the
@@ -32,6 +44,9 @@
 #
 # Secrets and variables: KARCHY_SIGNING_KEY (secret, armored private key),
 # KARCHY_SIGNING_KEY_ID (variable, fingerprint). See packaging/keyring/README.md.
+# The publishing jobs name the environment "release", so the secret can live
+# there, limited to main and the v* tags (Settings › Environments), where a
+# workflow on another branch can't read it.
 
 name: release
 
@@ -55,15 +70,18 @@ on:
 permissions:
   contents: read
 
+# The token here is each job's own, with that job's permissions. A container
+# gets only what its step passes with --env. The signing key is in no
+# environment but the release step's.
 env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
-  KARCHY_SIGNING_KEY: ${{ secrets.KARCHY_SIGNING_KEY }}
-  KARCHY_SIGNING_KEY_ID: ${{ vars.KARCHY_SIGNING_KEY_ID }}
   DAILY: ${{ github.event_name == 'schedule' }}
-  publish: >-
-    packaging/container/run --writable --env GH_TOKEN --env GH_REPO
-    --env KARCHY_SIGNING_KEY --env KARCHY_SIGNING_KEY_ID -- packaging/ci/publish
+  fetch: packaging/container/run --writable --env GH_TOKEN --env GH_REPO -- packaging/ci/publish fetch
+  build: packaging/container/run -- packaging/ci/publish build
+  release: >-
+    packaging/container/run --env GH_TOKEN --env GH_REPO
+    --env KARCHY_SIGNING_KEY --env KARCHY_SIGNING_KEY_ID -- packaging/ci/publish release
 
 jobs:
   nightly:
@@ -74,36 +92,80 @@ jobs:
          (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch') &&
          github.event.workflow_run.head_branch == 'main'))
     runs-on: ubuntu-latest
+    environment: release
     permissions: { contents: write }
     concurrency: { group: repo-nightly, cancel-in-progress: false }
+    env:
+      WHAT: nightly ${{ github.event_name == 'schedule' && '--native-only' || '' }}
     steps:
       - uses: actions/checkout@v4
         # The commit whose checks passed, not main's tip when this starts.
         with: { fetch-depth: 0, ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
-      - name: Publish nightly
+      - name: Fetch nightly's repository
         run: |
-          if [[ $DAILY == true ]]; then
-            $publish nightly --native-only
-          else
-            $publish nightly
-          fi
+          # shellcheck disable=SC2086 # $WHAT is the channel and its option
+          $fetch $WHAT
+      - name: Build, without the signing key or the token
+        run: |
+          # shellcheck disable=SC2086 # $WHAT is the channel and its option
+          $build $WHAT
+      - name: Sign and publish nightly
+        env:
+          KARCHY_SIGNING_KEY: ${{ secrets.KARCHY_SIGNING_KEY }}
+          KARCHY_SIGNING_KEY_ID: ${{ vars.KARCHY_SIGNING_KEY_ID }}
+        run: |
+          # shellcheck disable=SC2086 # $WHAT is the channel and its option
+          $release $WHAT
 
   stable:
     if: github.event_name == 'schedule' || startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
-    permissions: { contents: write }
+    environment: release
+    # The gate reads the checks runs and the issues labelled release-hold.
+    permissions: { contents: write, actions: read, issues: read }
     concurrency: { group: repo-stable, cancel-in-progress: false }
+    outputs:
+      reason: ${{ steps.gate.outputs.reason }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - name: Publish stable
+      # main's gate, not the tagged commit's own copy of it. What it refuses
+      # is said in the "Release failed" issue.
+      - name: The tag may publish
+        id: gate
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          git fetch --quiet --force --tags origin
+          git worktree add --quiet --detach "$RUNNER_TEMP/main" origin/main
+          if why=$("$RUNNER_TEMP/main/packaging/ci/promote" gate "$GITHUB_REF_NAME"); then
+            echo "$why"
+          else
+            echo "$why"
+            echo "reason=$(tail -n 1 <<<"$why")" >>"$GITHUB_OUTPUT"
+            exit 1
+          fi
+      - name: What to publish
         run: |
           if [[ $DAILY == true ]]; then
-            $publish stable --native-only
-            exit 0
+            echo "WHAT=stable --native-only" >>"$GITHUB_ENV"
+          else
+            echo "WHAT=stable --version ${GITHUB_REF_NAME#v}" >>"$GITHUB_ENV"
           fi
-          [[ $GITHUB_REF_NAME =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag $GITHUB_REF_NAME is not vX.Y.Z"; exit 1; }
-          $publish stable --version "${GITHUB_REF_NAME#v}"
+      - name: Fetch stable's repository
+        run: |
+          # shellcheck disable=SC2086 # $WHAT is the channel and its option
+          $fetch $WHAT
+      - name: Build, without the signing key or the token
+        run: |
+          # shellcheck disable=SC2086 # $WHAT is the channel and its option
+          $build $WHAT
+      - name: Sign and publish stable
+        env:
+          KARCHY_SIGNING_KEY: ${{ secrets.KARCHY_SIGNING_KEY }}
+          KARCHY_SIGNING_KEY_ID: ${{ vars.KARCHY_SIGNING_KEY_ID }}
+        run: |
+          # shellcheck disable=SC2086 # $WHAT is the channel and its option
+          $release $WHAT
 
   notes:
     if: startsWith(github.ref, 'refs/tags/v')

@@ -15,6 +15,13 @@
 #   packaging/ci/promote now [--commit REF] [--dry-run]
 #       Promote at once, past the week and the hold (promote.yml's Run
 #       workflow): the chosen commit, or what nightly holds now.
+#   packaging/ci/promote gate TAG
+#       Whether a pushed tag may publish stable, asked by release.yml before
+#       it builds, with main's copy of this file: the tag's commit is on
+#       main, its checks workflow passed, and no issue is labelled
+#       release-hold (a "Promote now" tag passes the hold, as that run
+#       does). A tag made by hand meets the same conditions as the bot's.
+#       Refused: one line saying why, and exit 1.
 #
 # Never the first stable release: while none exists, a person tags it
 # (docs/maintenance.md › Releases), and the daily run says so.
@@ -95,12 +102,40 @@ checks_passed() {
     jq -e 'any(.[]; .conclusion == "success")' >/dev/null
 }
 
-# Open issues labelled release-hold (only people with triage rights label).
+# Open issues labelled release-hold (only people with triage rights label),
+# one "#N title" a line.
+holding() {
+  gh issue list --state open --label release-hold --limit 50 --json number,title --jq '.[] | "#\(.number) \(.title)"'
+}
 held() {
   local holds
-  holds=$(gh issue list --state open --label release-hold --limit 50 --json number,title --jq '.[] | "#\(.number) \(.title)"')
+  holds=$(holding)
   [[ -n $holds ]] || return 1
   while read -r line; do say "held by $line"; done <<<"$holds"
+}
+
+# gate TAG: see the top of this file.
+gate() {
+  local tag=$1 commit holds
+  [[ $tag =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "the tag $tag is not vX.Y.Z"; return 1; }
+  commit=$(git rev-parse --verify --quiet "refs/tags/$tag^{commit}") || { echo "there is no tag $tag"; return 1; }
+  if ! git merge-base --is-ancestor "$commit" origin/main; then
+    echo "$tag is on $(short "$commit"), which is not on main"
+    return 1
+  fi
+  if ! checks_passed "$commit"; then
+    echo "the checks workflow has not passed on $(short "$commit"), which $tag is on"
+    return 1
+  fi
+  # "Promote now" is the maintainer's own run, past the hold.
+  if [[ $(git tag --list --format='%(contents)' "$tag") != *"Promotion: now"* ]]; then
+    holds=$(holding)
+    if [[ -n $holds ]]; then
+      echo "$tag is held by $(paste -sd, <<<"$holds" | sed 's/,/, /g')"
+      return 1
+    fi
+  fi
+  say "$tag may publish: $(short "$commit") is on main and its checks passed"
 }
 
 # Promote COMMIT (what it is: DETAIL) as the next stable version.
@@ -145,6 +180,11 @@ promote() {
 mode=${1:-}
 shift || true
 commit=""
+# gate's one word is its tag.
+if [[ $mode == gate && $# == 1 && $1 != -* ]]; then
+  commit=$1
+  shift
+fi
 while (($#)); do
   case $1 in
     --commit) commit=${2:?--commit needs a commit}; shift ;;
@@ -188,5 +228,9 @@ case $mode in
       promote "$candidate" "what nightly holds now" now || exit 1
     fi
     ;;
-  *) die "usage: packaging/ci/promote daily|now [--commit REF] [--dry-run] (see the top of this file)" ;;
+  gate)
+    [[ -n $commit ]] || die "usage: packaging/ci/promote gate TAG"
+    gate "$commit" || exit 1
+    ;;
+  *) die "usage: packaging/ci/promote daily|now [--commit REF] [--dry-run], or gate TAG (see the top of this file)" ;;
 esac

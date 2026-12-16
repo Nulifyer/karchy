@@ -137,8 +137,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Release notes from commit subjects
         run: tests/release-notes.sh
-      - name: stable takes nightly after 7 unchanged days, its gate and the veto (D-228)
+      - name: stable takes nightly after 7 unchanged days, its gate and the veto, and a tag's gate (D-228)
         run: tests/promote.sh
+      - name: The build is given neither the signing key nor the token, and only what it changed is signed and uploaded
+        run: tests/publish.sh
 
   icons:
     runs-on: ubuntu-latest

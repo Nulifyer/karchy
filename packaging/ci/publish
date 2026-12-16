@@ -1,15 +1,35 @@
 #!/bin/bash
 # Build, sign and publish one channel's [karchy] repository (D-61). Run by
 # .github/workflows/release.yml in karchy's build container
-# (packaging/container/run --writable), from the repository root.
+# (packaging/container/run), from the repository root, in three stages:
 #
-# Usage: packaging/ci/publish <stable|nightly> [--version V | --native-only]
+#   packaging/ci/publish fetch   <stable|nightly> [--version V | --native-only]
+#   packaging/ci/publish build   <stable|nightly> [--version V | --native-only]
+#   packaging/ci/publish release <stable|nightly> [--version V | --native-only]
 #
 #   --version V    the release version (CI passes it from the pushed tag, so
 #                  it never depends on which tag `git describe` prefers)
 #   --native-only  rebuild just the native packages (Files' module, for
 #                  one), from the commit of the channel's current release,
 #                  for the daily run
+#
+# Who holds what. The build runs other people's code: Arch's packages as
+# they are that day, makepkg, each PKGBUILD's build() and the sources it
+# downloads. So it gets neither the signing key nor GitHub's token, and
+# can write only under out/:
+#
+#   fetch    GH_TOKEN. Downloads the channel's repository, decides whether
+#            there is anything to do, and for --native-only checks the
+#            released commit out beside the checkout. Runs with the checkout
+#            writable (packaging/container/run --writable).
+#   build    nothing. packaging/build, unsigned, with the checkout read-only.
+#   release  GH_TOKEN and KARCHY_SIGNING_KEY. Signs what the build made and
+#            uploads it. It runs only this script, gpg, gh and git, and
+#            nothing from out/: the files there are data to it.
+#
+# What one stage tells the next (what was there before the build, the commit
+# to publish, whether to stop) is kept in the checkout's .git, which the
+# build can read and not write.
 #
 # The channel's repository lives in the GitHub release "repo-<channel>": its
 # assets are downloaded, packaging/build adds the changed packages, and only
@@ -28,15 +48,16 @@
 # commit it published, uploaded with the database: stable takes what nightly
 # held a week before (packaging/ci/promote).
 #
-# Needs: GH_TOKEN, GH_REPO, KARCHY_SIGNING_KEY (armored private key),
-# KARCHY_SIGNING_KEY_ID.
+# Needs: fetch and release GH_TOKEN and GH_REPO; release KARCHY_SIGNING_KEY
+# (armored private key) and KARCHY_SIGNING_KEY_ID.
 
 set -euo pipefail
 # A failure names the command that failed, so a refused GitHub call can be told apart.
 trap 'echo "publish: failed (line $LINENO): $BASH_COMMAND" >&2' ERR
 
-channel=${1:?channel}
-shift
+stage=${1:?stage: fetch, build or release}
+channel=${2:?channel}
+shift 2
 version=""
 native_only=false
 while (($#)); do
@@ -47,119 +68,192 @@ while (($#)); do
   esac
   shift
 done
+[[ $channel == stable || $channel == nightly ]] || { echo "publish: unknown channel $channel" >&2; exit 1; }
 release="repo-$channel"
 repo="$PWD/out/repo-$channel"
-
-: "${KARCHY_SIGNING_KEY:?the KARCHY_SIGNING_KEY secret is not set}"
-: "${KARCHY_SIGNING_KEY_ID:?the KARCHY_SIGNING_KEY_ID variable is not set}"
+# The released commit's tree, for --native-only (a git worktree).
+src="$PWD/out/src-$channel"
+state="$(git rev-parse --absolute-git-dir)/karchy-publish-$channel"
 
 [[ -n ${KARCHY_BUILD_ENV:-} ]] || { echo "publish: run this in the build container (packaging/container/run)" >&2; exit 1; }
-gpg --batch --import <<<"$KARCHY_SIGNING_KEY"
 
-# The channel's current repository (none on the very first run, or after a
-# first run that failed before uploading). A pre-release, so GitHub never
-# shows it as the latest release (--latest=false alone doesn't stop that
-# while it is the only full release); its download URLs are the same.
-mkdir -p "$repo"
-if ! gh release view "$release" >/dev/null 2>&1; then
-  gh release create "$release" --title "[karchy] $channel repository" --prerelease \
-    --notes "pacman repository for the $channel channel. Use it through karchy, not directly." --latest=false
-fi
-if [[ $(gh release view "$release" --json assets --jq '.assets | length') -gt 0 ]]; then
-  gh release download "$release" --dir "$repo" --clobber
-fi
-# Uploaded copies of the database replace repo-add's symlinks; put them back.
-for db in karchy.db karchy.files; do
-  [[ -f $repo/$db.tar.gz && -f $repo/$db && ! -L $repo/$db ]] && ln -sf "$db.tar.gz" "$repo/$db"
-  [[ -f $repo/$db.tar.gz.sig && -f $repo/$db.sig && ! -L $repo/$db.sig ]] && ln -sf "$db.tar.gz.sig" "$repo/$db.sig"
-done
-current=$(sed -n 's/^VERSION=//p' "$repo/release" 2>/dev/null || true)
-
-if [[ -n $version && -n $current ]] && (($(vercmp "$current" "$version") > 0)); then
-  echo "publish: $channel is already at $current, ahead of $version; leaving it as it is"
+# Nothing to do, as an earlier stage found: say why again and stop.
+stop_if_done() {
+  [[ -e $state/done ]] || return 0
+  echo "publish: $(<"$state/done")"
   exit 0
-fi
-# Nightly has no version to compare: a commit the channel already holds (an
-# older push whose checks finished after a newer one's) is left out.
-published=$(sed -n 's/^COMMIT=//p' "$repo/release" 2>/dev/null || true)
-if [[ -z $version && $native_only == "false" && -n $published ]] &&
-  git merge-base --is-ancestor HEAD "$published" 2>/dev/null &&
-  [[ $(git rev-parse HEAD) != $(git rev-parse "$published" 2>/dev/null) ]]; then
-  echo "publish: $channel already has $published, which contains $(git rev-parse --short HEAD); leaving it as it is"
-  exit 0
-fi
+}
 
-# What is there now, to upload only what the build changes.
-declare -A before=()
-for file in "$repo"/*; do
-  [[ -f $file && ! -L $file ]] && before[${file##*/}]=$(sha256sum "$file" | cut -d' ' -f1)
-done
+fetch() {
+  : "${GH_TOKEN:?the workflow token is not set}"
+  rm -rf "$state" "$repo"
+  git worktree remove --force "$src" 2>/dev/null || rm -rf "$src"
+  mkdir -p "$state" "$repo"
+  nothing_to_do() {
+    echo "$1" >"$state/done"
+    echo "publish: $1"
+    exit 0
+  }
 
-args=(--channel "$channel" --repo "$repo" --native --sign "$KARCHY_SIGNING_KEY_ID")
-if [[ $native_only == "true" ]]; then
-  [[ -n $current ]] || { echo "publish: $channel has no release yet; nothing to rebuild"; exit 0; }
-  commit=$(sed -n 's/^COMMIT=//p' "$repo/release")
-  # The channel's released PKGBUILDs, not main's, and the native packages
-  # that release had: main may have gained one since.
-  git checkout --quiet --detach "$commit"
-  mapfile -t natives < <(grep -L "^arch=('any')" packaging/pkgbuilds/*/PKGBUILD | xargs -n1 dirname | xargs -n1 basename)
-  packaging/build "${args[@]}" --version "$current" "${natives[@]}"
-else
-  [[ -n $version ]] && args+=(--version "$version")
-  packaging/build "${args[@]}"
-  # karchy's themes for other computers, and the scripts that install them,
-  # published with the channel's packages (packaging/share-themes).
-  packaging/share-themes/build --out "$repo" --channel "$channel"
-fi
-
-# What nightly published, and when.
-if [[ $channel == nightly && $native_only == "false" ]]; then
-  printf '%s %s\n' "$(date -u +%FT%TZ)" "$(git rev-parse HEAD)" >>"$repo/history"
-fi
-
-# Upload new and changed files: packages first, the database, the release file
-# and nightly's history last.
-upload=$(mktemp -d)
-late=()
-for file in "$repo"/*; do
-  name=${file##*/}
-  [[ -L $file ]] && continue
-  sum=$(sha256sum "$file" | cut -d' ' -f1)
-  [[ ${before[$name]:-} == "$sum" ]] && continue
-  case "$name" in
-    karchy.db* | karchy.files* | release | history) late+=("$name") ;;
-    *) cp "$file" "$upload/$name" ;;
-  esac
-done
-if compgen -G "$upload/*" >/dev/null; then
-  gh release upload "$release" "$upload"/* --clobber
-fi
-if ((${#late[@]} > 0)); then
-  rm -rf "$upload" && mkdir "$upload"
-  for name in "${late[@]}"; do cp "$repo/$name" "$upload/$name"; done
-  # pacman reads karchy.db and karchy.db.sig: publish copies under those names.
+  # The channel's current repository (none on the very first run, or after a
+  # first run that failed before uploading). A pre-release, so GitHub never
+  # shows it as the latest release (--latest=false alone doesn't stop that
+  # while it is the only full release); its download URLs are the same.
+  if ! gh release view "$release" >/dev/null 2>&1; then
+    gh release create "$release" --title "[karchy] $channel repository" --prerelease \
+      --notes "pacman repository for the $channel channel. Use it through karchy, not directly." --latest=false
+  fi
+  if [[ $(gh release view "$release" --json assets --jq '.assets | length') -gt 0 ]]; then
+    gh release download "$release" --dir "$repo" --clobber
+  fi
+  # Uploaded copies of the database replace repo-add's symlinks; put them back.
+  local db
   for db in karchy.db karchy.files; do
-    [[ -f $repo/$db.tar.gz ]] && cp "$repo/$db.tar.gz" "$upload/$db"
-    [[ -f $repo/$db.tar.gz.sig ]] && cp "$repo/$db.tar.gz.sig" "$upload/$db.sig"
+    [[ -f $repo/$db.tar.gz && -f $repo/$db && ! -L $repo/$db ]] && ln -sf "$db.tar.gz" "$repo/$db"
+    [[ -f $repo/$db.tar.gz.sig && -f $repo/$db.sig && ! -L $repo/$db.sig ]] && ln -sf "$db.tar.gz.sig" "$repo/$db.sig"
   done
-  gh release upload "$release" "$upload"/* --clobber
-fi
+  local current published
+  current=$(sed -n 's/^VERSION=//p' "$repo/release" 2>/dev/null || true)
+  published=$(sed -n 's/^COMMIT=//p' "$repo/release" 2>/dev/null || true)
 
-# Packages the database dropped.
-while read -r asset; do
-  [[ -e $repo/$asset ]] || gh release delete-asset "$release" "$asset" --yes
-done < <(gh release view "$release" --json assets --jq '.assets[].name')
+  if [[ -n $version && -n $current ]] && (($(vercmp "$current" "$version") > 0)); then
+    nothing_to_do "$channel is already at $current, ahead of $version; leaving it as it is"
+  fi
+  # Nightly has no version to compare: a commit the channel already holds (an
+  # older push whose checks finished after a newer one's) is left out.
+  if [[ -z $version && $native_only == "false" && -n $published ]] &&
+    git merge-base --is-ancestor HEAD "$published" 2>/dev/null &&
+    [[ $(git rev-parse HEAD) != $(git rev-parse "$published" 2>/dev/null) ]]; then
+    nothing_to_do "$channel already has $published, which contains $(git rev-parse --short HEAD); leaving it as it is"
+  fi
 
-# The channel's tag follows what it holds: repo-<channel> points at the commit
-# just published (the release keeps its name and its download address).
-# GitHub refuses that move to the workflow's own token when the commit's
-# workflow files differ from main's (main moved on with a workflow change, or
-# stable publishes an older commit). The packages are published by then,
-# and the release file's COMMIT line says what the channel holds
-# (packaging/ci/promote reads it first), so the tag then stays where it was.
-if gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$release" \
-  -f sha="$(git rev-parse HEAD)" -F force=true >/dev/null; then
-  echo "publish: $release now at $(git rev-parse --short HEAD)"
-else
-  echo "publish: $release published $(git rev-parse --short HEAD); its tag stays at the earlier commit (GitHub refused to move it)"
-fi
+  # What is there now, so that only what the build changes is uploaded.
+  local file
+  for file in "$repo"/*; do
+    [[ -f $file && ! -L $file ]] && printf '%s  %s\n' "$(sha256sum "$file" | cut -d' ' -f1)" "${file##*/}"
+  done >"$state/before"
+
+  if [[ $native_only == "true" ]]; then
+    [[ -n $current ]] || nothing_to_do "$channel has no release yet; nothing to rebuild"
+    # The channel's released PKGBUILDs, not main's, and the native packages
+    # that release had: main may have gained one since.
+    git worktree add --quiet --detach "$src" "$published"
+    git -C "$src" rev-parse HEAD >"$state/commit"
+    echo "$current" >"$state/version"
+  else
+    git rev-parse HEAD >"$state/commit"
+  fi
+}
+
+build() {
+  # Not a check the build's code couldn't get around once it had them: a
+  # workflow change that hands them over stops here, on its first run.
+  [[ -z ${KARCHY_SIGNING_KEY:-} && -z ${GH_TOKEN:-} && -z ${GITHUB_TOKEN:-} ]] ||
+    { echo "publish: the build stage runs without the signing key and GitHub's token" >&2; exit 1; }
+  stop_if_done
+  if [[ $native_only == "true" ]]; then
+    local natives
+    cd "$src"
+    mapfile -t natives < <(grep -L "^arch=('any')" packaging/pkgbuilds/*/PKGBUILD | xargs -n1 dirname | xargs -n1 basename)
+    packaging/build --channel "$channel" --repo "$repo" --native --version "$(<"$state/version")" "${natives[@]}"
+  else
+    local args=(--channel "$channel" --repo "$repo" --native)
+    [[ -n $version ]] && args+=(--version "$version")
+    packaging/build "${args[@]}"
+    # karchy's themes for other computers, and the scripts that install them,
+    # published with the channel's packages (packaging/share-themes).
+    packaging/share-themes/build --out "$repo" --channel "$channel"
+  fi
+}
+
+# A signature beside FILE that is this key's and fits it is kept, so a file
+# the build left alone is not uploaded again; otherwise FILE is signed.
+sign() {
+  local file=$1
+  gpg --batch --quiet --verify "$file.sig" "$file" 2>/dev/null && return 0
+  rm -f "$file.sig"
+  gpg --batch --yes --detach-sign --no-armor --local-user "$KARCHY_SIGNING_KEY_ID" --output "$file.sig" "$file"
+}
+
+publish() {
+  : "${GH_TOKEN:?the workflow token is not set}"
+  : "${KARCHY_SIGNING_KEY:?the KARCHY_SIGNING_KEY secret is not set}"
+  : "${KARCHY_SIGNING_KEY_ID:?the KARCHY_SIGNING_KEY_ID variable is not set}"
+  stop_if_done
+  local commit file name sum db
+  commit=$(<"$state/commit")
+
+  gpg --batch --import <<<"$KARCHY_SIGNING_KEY"
+  unset KARCHY_SIGNING_KEY
+  # Every package and both databases: the build made them unsigned.
+  for file in "$repo"/*.pkg.tar.* "$repo"/karchy.db.tar.gz "$repo"/karchy.files.tar.gz; do
+    [[ $file == *.sig ]] && continue
+    [[ -f $file && ! -L $file ]] || continue
+    sign "$file"
+  done
+
+  # What nightly published, and when.
+  if [[ $channel == nightly && $native_only == "false" ]]; then
+    printf '%s %s\n' "$(date -u +%FT%TZ)" "$commit" >>"$repo/history"
+  fi
+
+  # Upload new and changed files: packages first, the database, the release file
+  # and nightly's history last. Plain files only: a link among them could
+  # point anywhere.
+  local -A before=()
+  while read -r sum name; do
+    before[$name]=$sum
+  done <"$state/before"
+  local upload late=()
+  upload=$(mktemp -d)
+  for file in "$repo"/*; do
+    name=${file##*/}
+    [[ -f $file && ! -L $file ]] || continue
+    sum=$(sha256sum "$file" | cut -d' ' -f1)
+    [[ ${before[$name]:-} == "$sum" ]] && continue
+    case "$name" in
+      karchy.db* | karchy.files* | release | history) late+=("$name") ;;
+      *) cp "$file" "$upload/$name" ;;
+    esac
+  done
+  if compgen -G "$upload/*" >/dev/null; then
+    gh release upload "$release" "$upload"/* --clobber
+  fi
+  if ((${#late[@]} > 0)); then
+    rm -rf "$upload" && mkdir "$upload"
+    for name in "${late[@]}"; do cp "$repo/$name" "$upload/$name"; done
+    # pacman reads karchy.db and karchy.db.sig: publish copies under those names.
+    for db in karchy.db karchy.files; do
+      [[ -f $repo/$db.tar.gz ]] && cp "$repo/$db.tar.gz" "$upload/$db"
+      [[ -f $repo/$db.tar.gz.sig ]] && cp "$repo/$db.tar.gz.sig" "$upload/$db.sig"
+    done
+    gh release upload "$release" "$upload"/* --clobber
+  fi
+
+  # Packages the database dropped.
+  local asset
+  while read -r asset; do
+    [[ -e $repo/$asset ]] || gh release delete-asset "$release" "$asset" --yes
+  done < <(gh release view "$release" --json assets --jq '.assets[].name')
+
+  # The channel's tag follows what it holds: repo-<channel> points at the commit
+  # just published (the release keeps its name and its download address).
+  # GitHub refuses that move to the workflow's own token when the commit's
+  # workflow files differ from main's (main moved on with a workflow change, or
+  # stable publishes an older commit). The packages are published by then,
+  # and the release file's COMMIT line says what the channel holds
+  # (packaging/ci/promote reads it first), so the tag then stays where it was.
+  if gh api --method PATCH "repos/$GH_REPO/git/refs/tags/$release" \
+    -f sha="$commit" -F force=true >/dev/null; then
+    echo "publish: $release now at ${commit:0:7}"
+  else
+    echo "publish: $release published ${commit:0:7}; its tag stays at the earlier commit (GitHub refused to move it)"
+  fi
+}
+
+case $stage in
+  fetch) fetch ;;
+  build) build ;;
+  release) publish ;;
+  *) echo "publish: unknown stage $stage (fetch, build or release)" >&2; exit 1 ;;
+esac

@@ -113,7 +113,7 @@ A fix that can't wait a week (a security fix, a machine that won't start): check
 The stable pass with every step, whatever changed, then the full review below, plus:
 
 - An introduction above the generated list: what the version brings since the last minor or major version, in a few lines, and what someone on the release before has to do, if anything. An agent may write it.
-- The tag, by hand, on a commit nightly has published: `git tag -a v0.2.0 -m "karchy 0.2.0" <commit>` and `git push origin v0.2.0`, by the maintainer or by an agent with the maintainer's go-ahead (`docs/maintenance.md` › Releases). Once the release page is written, the introduction goes above its list (`gh release edit`).
+- The tag, by hand, once the maintainer has closed the release issue, on a commit nightly has published: `git tag -a v0.2.0 -m "karchy 0.2.0" <commit>` and `git push origin v0.2.0`, by the maintainer or by an agent with the maintainer's go-ahead (`docs/maintenance.md` › Releases). A tag publishes only when its commit is on main, its checks passed and no issue is labelled `release-hold`, so a tag pushed while the release issue is open waits: its run fails, says which issue holds it, and is run again once the issue is closed. Once the release page is written, the introduction goes above its list (`gh release edit`).
 
 Real computers are nightly's: the maintainer runs nightly, and a version is made from what nightly has been, so a release has no hardware pass of its own (D-357).
 
