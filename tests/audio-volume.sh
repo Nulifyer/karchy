@@ -37,11 +37,14 @@ case "$1" in
   get-sink-mute) echo "Mute: $(cat "$state.mute" 2>/dev/null || echo no)" ;;
   set-sink-mute) [[ $3 == 0 ]] && echo no >"$state.mute" ;;
   set-sink-volume)
+    [[ -z ${REFUSE_VOLUME:-} ]] || exit 1
     shift 2
     mapfile -t names < <(cut -d' ' -f1 "$state")
-    (($# == ${#names[@]})) || { echo "wrong channel count" >&2; exit 1; }
+    # As pactl: one value for every channel, or one per channel, 31 at most.
+    (($# <= 31)) || { echo "Invalid number of volume specifications." >&2; exit 1; }
+    (($# == 1 || $# == ${#names[@]})) || { echo "wrong channel count" >&2; exit 1; }
     : >"$state.new"
-    for name in "${names[@]}"; do echo "$name $1" >>"$state.new"; shift; done
+    for name in "${names[@]}"; do echo "$name $1" >>"$state.new"; (($# > 1)) && shift; done
     mv "$state.new" "$state"
     ;;
 esac
@@ -93,6 +96,20 @@ printf 'front-left 0\nfront-right 0\n' >"$state"
 check "raise from 0" volume raise
 check "both at 5%" test "$(channels)" = "5 5 "
 check "the OSD's bar ends at 100" grep -q -- '-x 100' "$osd"
+
+# A sink with more channels than pactl takes values for: one level on all.
+for ((i = 0; i < 32; i++)); do echo "aux$i $(pct 40)"; done >"$state"
+check "raise a 32-channel sink" volume raise
+check "every channel at 45%" test "$(channels | tr ' ' '\n' | sort -u | tr -d '\n')" = "45"
+check "the OSD says 45" grep -q -- '-p 45' "$osd"
+
+# A level the sink refuses leaves a muted sink muted.
+printf 'front-left %s\nfront-right %s\n' "$(pct 50)" "$(pct 50)" >"$state"
+echo yes >"$state.mute"
+check "a refused level fails" bash -c '! REFUSE_VOLUME=1 "$0" raise' "$root/bin/karchy-audio-output-volume"
+check "and the sink stays muted" test "$(cat "$state.mute")" = "yes"
+check "a level that is taken unmutes" volume raise
+check "the sink is unmuted" test "$(cat "$state.mute")" = "no"
 
 # Allow volume above 100% (D-284): the keys go to 150 and the OSD's bar with them.
 mkdir -p "$HOME/.config/karchy"

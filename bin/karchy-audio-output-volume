@@ -56,6 +56,12 @@ set_level() {
   local -a raw out=()
   mapfile -t raw < <(channel_volumes)
   ((${#raw[@]})) || return 1
+  # pactl takes at most 31 separate values, so a sink with more channels gets
+  # the one level on all of them.
+  if ((${#raw[@]} > 31)); then
+    pactl set-sink-volume "$sink" "$target"
+    return
+  fi
   for v in "${raw[@]}"; do ((v > max)) && max=$v; done
   for v in "${raw[@]}"; do
     if ((max > 0)); then out+=($(((v * target + max / 2) / max))); else out+=("$target"); fi
@@ -112,8 +118,9 @@ elif [[ $action =~ ^([+-])([0-9]+)$ ]]; then
   ((next <= top)) || next=$top
   ((next >= 0)) || next=0
 
+  # The level first: a write the sink refuses then leaves a muted sink muted.
+  set_level "$next" || exit 1
   pactl set-sink-mute "$sink" 0
-  set_level "$next"
 else
   echo "Unknown volume action: $action"
   exit 1
