@@ -1517,18 +1517,23 @@ Item {
     }
   }
 
-  // Hyprland's window and monitor lists don't follow fullscreen, maximize,
-  // moves or an opened special workspace on their own. Each BarPanel reads
-  // them to drop its input under a fullscreen window and to dock while a
-  // window is maximized (Hyprland sends "fullscreen" for both). A burst of
-  // events refreshes each list once.
+  // Hyprland's window, workspace and monitor lists don't follow fullscreen,
+  // maximize, moves or an opened special workspace on their own. Each
+  // BarPanel reads them to drop its input under a fullscreen window and to
+  // dock while a window is maximized (Hyprland sends "fullscreen" for both).
+  // Which window is fullscreen in view also changes with the focus alone, as
+  // the scrolling layout moves to another column. A burst of events
+  // refreshes each list once.
   property bool toplevelsStale: false
+  property bool workspacesStale: false
   property bool monitorsStale: false
 
   function refreshHyprland() {
     if (toplevelsStale) Hyprland.refreshToplevels()
+    if (workspacesStale) Hyprland.refreshWorkspaces()
     if (monitorsStale) Hyprland.refreshMonitors()
     toplevelsStale = false
+    workspacesStale = false
     monitorsStale = false
   }
 
@@ -1536,9 +1541,16 @@ Item {
     target: Hyprland
     function onRawEvent(event) {
       var name = event ? String(event.name) : ""
-      if (name === "fullscreen" || name === "openwindow" || name === "movewindowv2") {
+      if (name === "fullscreen" || name === "activewindowv2") {
         root.toplevelsStale = true
-      } else if (name === "activespecialv2" || name === "moveworkspacev2" ||
+        root.workspacesStale = true
+      } else if (name === "openwindow" || name === "movewindowv2") {
+        root.toplevelsStale = true
+      } else if (name === "moveworkspacev2") {
+        root.toplevelsStale = true
+        root.workspacesStale = true
+        root.monitorsStale = true
+      } else if (name === "activespecialv2" ||
                  name === "monitoraddedv2" || name === "monitorremovedv2") {
         root.monitorsStale = true
       } else {
@@ -1702,12 +1714,27 @@ Item {
     // closes it.
     WlrLayershell.keyboardFocus: root.popupCardOpen ? WlrKeyboardFocus.OnDemand : WlrKeyboardFocus.None
 
-    // Whether the active workspace on this screen holds a real fullscreen
-    // window, which fades the bar out.
+    // Whether a real fullscreen window covers this screen, which fades the
+    // bar out. An open special workspace shows the bar over the workspace
+    // under it, so its own windows decide (BarModel.fullscreenOn).
     readonly property bool underFullscreen: {
       var monitor = Hyprland.monitorFor(screen)
       var workspace = monitor ? monitor.activeWorkspace : null
-      return !!workspace && BarModel.fullscreenOn(Hyprland.toplevels.values, workspace.id)
+      var ipc = monitor ? monitor.lastIpcObject : null
+      var special = ipc ? ipc.specialWorkspace : null
+      return !!workspace && !!ipc && BarModel.fullscreenOn(Hyprland.toplevels.values,
+        workspace.id, workspace.hasFullscreen, special && special.name ? special.name : "",
+        { x: ipc.x, y: ipc.y, width: screen.width, height: screen.height })
+    }
+
+    // The screen's place and size are part of that answer.
+    Connections {
+      target: barWindow.screen
+      function onGeometryChanged() {
+        root.toplevelsStale = true
+        root.monitorsStale = true
+        Qt.callLater(root.refreshHyprland)
+      }
     }
 
     // Idle, only the strip takes input, and floating the gap between it and

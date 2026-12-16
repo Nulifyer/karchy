@@ -246,10 +246,10 @@ A bar panel answers "what's running, and is it OK?" and allows one-step actions.
 - **Docked.** The strip fills its edge at its thickness, radius 0. A top bar thickened to cover a display notch is always docked.
 - **Reserved space follows the bar** (the user's choice over a constant reservation): floating reserves margin + thickness, docked the thickness. The exclusive zone takes the new state at once, not the animation, so a maximized window resizes in the same step as the maximize. On a workspace switch the windows of the arriving workspace slide by the margin together with the bar.
 - **Transition.** 200 ms, `Style.duration` and `Style.easeOut`; instant when Hyprland animations are off.
-- **Under a real fullscreen window** nothing changes: the bar stays under it and takes no input.
+- **Under a real fullscreen window** that covers the screen nothing changes: the bar stays under it and takes no input (`BarModel.fullscreenOn`). A fullscreen column the scrolling layout has scrolled out of view doesn't count, and an open special workspace decides by its own windows, since the bar shows over the workspace under it.
 - **What others read.** `bar.barSizeFor(screen)` and `screenBarSizes` publish the footprint, thickness plus the drawn margin. Panels, popups, toasts and plugins clear the bar by it, so they move with the strip.
 - **Input.** Floating, the band between the strip and the screen edge takes input too, so a pointer pushed against the edge stays on the bar.
-- **Events.** The bar refreshes Hyprland's window list on `fullscreen` (sent for maximize too), `openwindow` and `movewindowv2`, and its monitor list on `activespecialv2`, `moveworkspacev2` and monitor hotplug. A burst refreshes each once. `BarModel.dockedOn` decides the state; `tools/bar-model-check` tests it.
+- **Events.** The bar refreshes Hyprland's window list on `fullscreen` (sent for maximize too), `activewindowv2`, `openwindow`, `movewindowv2` and `moveworkspacev2`, its workspace list on `fullscreen`, `activewindowv2` and `moveworkspacev2`, and its monitor list on `activespecialv2`, `moveworkspacev2` and monitor hotplug; a screen whose place or size changes refreshes windows and monitors. A burst refreshes each once. `BarModel.dockedOn` decides the state and `BarModel.fullscreenOn` the input; `tools/bar-model-check` tests both.
 
 ### Fonts (D-120)
 

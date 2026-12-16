@@ -75,6 +75,46 @@ check("a notched bar always docks", () => {
   assert.equal(BarModel.dockedOn([], [ws1], { style: "floating", notched: true }), true)
 })
 
+// The bar drops its input under a real fullscreen window that covers its
+// screen, so the window gets the clicks along the edge.
+const output = { x: 0, y: 0, width: 1280, height: 800 }
+function placed(workspace, fullscreen, x) {
+  return window(workspace, fullscreen, { at: [x || 0, 0], size: [1280, 800] })
+}
+function fullscreenOn(windows, hasFullscreen, special) {
+  return BarModel.fullscreenOn(windows, 1, hasFullscreen !== false, special || "", output)
+}
+
+check("fullscreen: a real fullscreen window takes the bar's edge", () => {
+  assert.equal(fullscreenOn([placed(ws1, 0), placed(ws1, 2)]), true)
+})
+
+check("fullscreen: a maximized window, or one on another workspace, leaves the bar clickable", () => {
+  assert.equal(fullscreenOn([placed(ws1, 1)]), false)
+  assert.equal(fullscreenOn([placed(ws2, 2)]), false)
+  assert.equal(fullscreenOn([{ workspace: null, lastIpcObject: null }]), false)
+})
+
+check("fullscreen: a fullscreen column scrolled out of view leaves the bar clickable", () => {
+  assert.equal(fullscreenOn([placed(ws1, 2)], false), false)
+  assert.equal(fullscreenOn([placed(ws1, 2, -1887), placed(ws1, 1)]), false)
+})
+
+check("fullscreen: an open special workspace decides by its own windows", () => {
+  const term = { id: -97, name: "special:qconsole" }
+  assert.equal(fullscreenOn([placed(ws1, 2), placed(term, 0)], true, "special:qconsole"), false)
+  assert.equal(fullscreenOn([placed(ws1, 2), placed(term, 2)], false, "special:qconsole"), true)
+  assert.equal(fullscreenOn([placed({ id: -97, name: "special:other" }, 2)], true, "special:qconsole"), false)
+  // Closed again, the fullscreen window under it takes the edge back.
+  assert.equal(fullscreenOn([placed(ws1, 2), placed(term, 0)]), true)
+})
+
+check("fullscreen: a monitor left of the origin, and a size a pixel short from rounding", () => {
+  const left = { x: -1280, y: 0, width: 1280, height: 800 }
+  assert.equal(BarModel.fullscreenOn([placed(ws1, 2, -1280)], 1, true, "", left), true)
+  assert.equal(fullscreenOn([window(ws1, 2, { at: [0, 0], size: [1279, 799] })]), true)
+})
+
 check("tray: a Wine app's item takes a double-click as two activates", () => {
   assert.equal(TrayModel.activatesOnDoubleClick({ id: "wine-0x200d4-0" }), true)
 })

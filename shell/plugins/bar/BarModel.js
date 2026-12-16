@@ -671,17 +671,32 @@ function nextPeekEdge(edge, measured, held) {
   return held ? edge : measured
 }
 
-// Whether a workspace holds a real fullscreen window, which fades the bar out
+// Whether a real fullscreen window covers a screen, which fades the bar out
 // and has to take the clicks along its edge. Hyprland reports a maximized
 // window as fullscreen 1 and a real one with bit 2 set; only the latter hides
-// the bar. `toplevels` are Quickshell's Hyprland toplevels.
-function fullscreenOn(toplevels, workspaceId) {
+// the bar, and only while it fills the screen: the scrolling layout keeps the
+// flag on a column that has scrolled out of view, where the workspace itself
+// (`hasFullscreen`) no longer has one. An open special workspace lies over the
+// workspace under it with the bar shown, so its own windows (matched by name,
+// Hyprland reports no id for them) decide, not a fullscreen window underneath.
+// `toplevels` are Quickshell's Hyprland toplevels; `screen` is the monitor's
+// place and size in the layout, { x, y, width, height }.
+function fullscreenOn(toplevels, workspaceId, hasFullscreen, specialWorkspaceName, screen) {
+  if (!specialWorkspaceName && !hasFullscreen) return false
+  if (!screen) return false
   var list = toplevels || []
   for (var i = 0; i < list.length; i++) {
     var toplevel = list[i]
-    if (!toplevel || !toplevel.workspace || toplevel.workspace.id !== workspaceId) continue
+    if (!toplevel || !toplevel.workspace) continue
+    if (specialWorkspaceName) {
+      if (toplevel.workspace.name !== specialWorkspaceName) continue
+    } else if (toplevel.workspace.id !== workspaceId) continue
     var ipc = toplevel.lastIpcObject
-    if (ipc && (Number(ipc.fullscreen) & 2) !== 0) return true
+    if (!ipc || (Number(ipc.fullscreen) & 2) === 0 || !ipc.at || !ipc.size) continue
+    // A pixel of slack: Hyprland rounds a window's place at fractional scales.
+    if (ipc.at[0] <= screen.x + 1 && ipc.at[1] <= screen.y + 1
+        && ipc.at[0] + ipc.size[0] >= screen.x + screen.width - 1
+        && ipc.at[1] + ipc.size[1] >= screen.y + screen.height - 1) return true
   }
   return false
 }
