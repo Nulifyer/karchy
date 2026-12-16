@@ -1,0 +1,11 @@
+[Unit]
+Description=Catch the bar clock up after the system clock jumped
+# The call finds the running shell through KARCHY_PATH and WAYLAND_DISPLAY, as
+# karchy-sleep-lock.service does. -q makes a shell that isn't running, or is
+# still starting, a success instead of a failed unit.
+ConditionEnvironment=KARCHY_PATH
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/karchy-shell -q karchy.clock resync

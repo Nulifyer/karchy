@@ -136,6 +136,13 @@ Panel {
     root.goToToday()
   }
 
+  // The calendar's own clock catches up, so "today" is right after a sleep
+  // that crossed midnight. Its onDateChanged keeps a browsed month, where
+  // refresh() goes back to today.
+  function resync() {
+    clock.resync()
+  }
+
   function goToToday() {
     root.viewYear = today.getFullYear()
     root.viewMonth = today.getMonth()

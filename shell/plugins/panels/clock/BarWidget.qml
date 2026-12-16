@@ -40,6 +40,13 @@ BarWidget {
     if (panelLoader.item && panelLoader.item.refresh) panelLoader.item.refresh()
   }
 
+  // After a wake or a set system clock (karchy-clock-resync.timer). Unlike
+  // refresh(), the calendar keeps a month the person is browsing.
+  function resync() {
+    clock.resync()
+    if (panelLoader.item && panelLoader.item.resync) panelLoader.item.resync()
+  }
+
   function cycleFormat() {
     var current = String(configuredFormat)
     var next = Model.nextClockFormat(formatRing, current)
@@ -138,6 +145,7 @@ BarWidget {
     target: "karchy.clock"
 
     function refresh(): void { root.broadcast("refresh") }
+    function resync(): void { root.broadcast("resync") }
     function cycleFormat(): void { root.cycleFormat() }
     function open(): void { root.open() }
     function close(): void { root.close() }

@@ -1,0 +1,14 @@
+# karchy: the bar clock and the calendar catch up at once after the computer
+# wakes or the system clock is set. Nothing counts down here: OnClockChange=
+# waits on a timerfd the user manager already holds, which the kernel cancels
+# when CLOCK_REALTIME jumps against CLOCK_MONOTONIC. A resume from sleep does
+# that, as does an NTP step or `timedatectl set-time`.
+[Unit]
+Description=Watch for the system clock jumping
+PartOf=graphical-session.target
+
+[Timer]
+OnClockChange=yes
+# Settings › Date & time refreshes the clock itself when it changes the zone;
+# this covers a zone set any other way.
+OnTimezoneChange=yes

@@ -18,6 +18,14 @@ Timer {
     restart()
   }
 
+  // The timer doesn't count while the computer sleeps, so after a wake it still
+  // waits out what was left of the old minute. Read the time again and count to
+  // the next tick from here; the same after the system clock is set.
+  function resync() {
+    date = new Date()
+    arm()
+  }
+
   onStepChanged: arm()
   onTriggered: {
     date = new Date()
