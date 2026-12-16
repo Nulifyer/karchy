@@ -313,6 +313,45 @@ assert.deepStrictEqual(Ic.candidates(sent({ app: "karchy-action", glyph: "x", su
 assert.deepStrictEqual(Ic.candidates(sent({ app: "notify-send", summary: "Hi" })), { themed: [], entries: [] })
 assert.deepStrictEqual(Ic.candidates(sent({ app: "notify-send", appIcon: "dialog-information", summary: "Hi" })), { themed: ["dialog-information"], entries: ["dialog-information"] })
 
+// The icon of an app installed after the shell started: Qt keeps a lookup
+// that missed, so the badge also asks the app library, whose list of icon
+// files is read again when the apps change. The library's own resolver runs
+// here (AppLibrary.iconSource), on a stand-in for its index.
+{
+  const badgeSrc = fs.readFileSync(root + "/shell/plugins/notifications/AppBadge.qml", "utf8")
+  const librarySrc = fs.readFileSync(root + "/shell/services/AppLibrary.qml", "utf8")
+  const take = (name, code) => {
+    const found = code.match(new RegExp("^( *)function " + name + "\\(.*$", "m"))
+    return code.slice(found.index, code.indexOf("\n" + found[1] + "}", found.index) + found[1].length + 2)
+  }
+  const library = { iconIndex: {} }
+  const scope = { library, root: library,
+    Quickshell: { iconPath: (name) => ["existing", "application-x-executable"].includes(name) ? "image://icon/" + name : "" },
+    Util: { fileUrl: (name) => "file://" + name } }
+  require("vm").createContext(scope)
+  require("vm").runInContext(take("entryIcon", badgeSrc) + "\n" + take("iconSource", librarySrc), scope)
+  library.iconSource = scope.iconSource
+  assert.strictEqual(scope.entryIcon("late"), "")
+  library.iconIndex = { late: "/icons/late.png", existing: "/icons/other.png" }
+  assert.strictEqual(scope.entryIcon("late"), "file:///icons/late.png", "an app installed since has its icon")
+  assert.strictEqual(scope.entryIcon("existing"), "image://icon/existing", "the icon theme still comes first")
+  assert.strictEqual(scope.entryIcon("missing"), "", "no icon: the badge keeps its glyph or letter, not a generic icon")
+  for (const name of ["constructor", "toString", "__proto__"]) assert.strictEqual(scope.entryIcon(name), "", name)
+  assert.strictEqual(scope.entryIcon("/icons/absolute.png"), "file:///icons/absolute.png")
+  assert.strictEqual(scope.entryIcon(""), "")
+  scope.library = {}
+  assert.strictEqual(scope.entryIcon("late"), "", "a shell object with no index")
+  scope.library = null
+  assert.strictEqual(scope.entryIcon("late"), "", "no app library (the render tool)")
+  // An icon-theme name goes the same way as a desktop entry's icon, and each
+  // place a badge is drawn hands it the library.
+  assert.ok(/firstOf\(want\.themed, function\(name\) \{ return badge\.entryIcon\(name\) \}\)/.test(badgeSrc))
+  const read = (f) => fs.readFileSync(root + "/shell/plugins/notifications/" + f, "utf8")
+  assert.ok(/library: card\.scene && card\.scene\.shell \? card\.scene\.shell\.appLibrary \|\| null : null/.test(read("Toast.qml")))
+  assert.ok(/library: row\.library/.test(read("NotificationRow.qml")) && /library: head\.library/.test(read("GroupHead.qml")))
+  assert.strictEqual(read("PanelView.qml").split("library: root.appLibrary").length - 1, 2, "the panel's rows and group heads")
+}
+
 // ---- the popups' own rules, which are functions of Service.qml: each is
 // taken out of the file by name and run on stand-ins for what it reads.
 const vm = require("vm")

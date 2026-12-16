@@ -307,6 +307,7 @@ Item {
           label: card.named ? card.from.label : ""
           critical: card.critical
           foreground: Commons.Color.notifications.text
+          library: card.scene && card.scene.shell ? card.scene.shell.appLibrary || null : null
         }
 
         Text {

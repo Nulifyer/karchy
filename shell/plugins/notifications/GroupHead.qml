@@ -10,6 +10,7 @@ CursorSurface {
   id: head
 
   property var entry: null          // the group's newest, for the badge
+  property var library: null        // the shell's app library, for the badge
   property string label: ""
   property bool system: false
   property int count: 0
@@ -48,6 +49,7 @@ CursorSurface {
     row: head.entry || ({})
     label: head.system ? "" : head.label
     foreground: head.foreground
+    library: head.library
   }
 
   Text {

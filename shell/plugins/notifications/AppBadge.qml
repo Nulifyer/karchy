@@ -22,6 +22,9 @@ Item {
   property bool critical: false
   property color foreground: Commons.Color.popups.text
   property real size: Style.size(24)
+  // The shell's app library (shell.appLibrary), which knows the icons of
+  // apps installed since the shell started; null where there is none.
+  property var library: null
 
   readonly property bool iconed: image.status === Image.Ready && best !== ""
   readonly property string glyph: String((row && row.glyph) || "")
@@ -32,7 +35,17 @@ Item {
 
   function entryIcon(icon) {
     var value = String(icon || "")
-    return value.charAt(0) === "/" ? Util.fileUrl(value) : value ? Quickshell.iconPath(value, true) : ""
+    if (value.charAt(0) === "/") return Util.fileUrl(value)
+    if (!value) return ""
+    var themed = Quickshell.iconPath(value, true)
+    if (themed) return themed
+    // Qt keeps a miss for as long as the shell runs, so the icon of an app
+    // installed since is not found there. The app library lists the icon
+    // files again whenever the apps change. Only a name it has: asked for
+    // any other, it answers with a generic icon, where the badge has the
+    // glyph or the letter.
+    if (!library || !library.iconIndex || !Object.prototype.hasOwnProperty.call(library.iconIndex, value)) return ""
+    return library.iconSource(value)
   }
 
   function firstOf(names, look) {
@@ -44,7 +57,8 @@ Item {
   }
 
   // Best first: the icon theme, then a desktop entry's icon
-  // (AppIcons.candidates has the names). Only what is
+  // (AppIcons.candidates has the names), each also among the icons of apps
+  // installed since the shell started (entryIcon). Only what is
   // installed: Quickshell.iconPath answers "" for a missing icon when asked
   // to check, where a bare image://icon/ URL would draw a checkerboard. A
   // file that will not load gives way to the next.
@@ -52,7 +66,7 @@ Item {
     var appsRevision = DesktopEntries.applications.values.length
     var want = AppIcons.candidates(row)
     var found = [
-      firstOf(want.themed, function(name) { return Quickshell.iconPath(name, true) }),
+      firstOf(want.themed, function(name) { return badge.entryIcon(name) }),
       firstOf(want.entries, function(name) {
         var entry = DesktopEntries.heuristicLookup(name)
         return entry ? badge.entryIcon(entry.icon) : ""

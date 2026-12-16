@@ -26,6 +26,8 @@ Item {
   id: row
 
   property var entry: null
+  // The shell's app library, for the badge.
+  property var library: null
   property string label: ""
   property bool system: false
   property var deeds: []
@@ -138,6 +140,7 @@ Item {
         critical: row.critical
         foreground: row.foreground
         size: row.badgeSize
+        library: row.library
       }
 
       // New since the panel was last opened: the bell's dot, on the badge.

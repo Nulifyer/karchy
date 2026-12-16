@@ -50,6 +50,8 @@ PanelKeyCatcher {
   readonly property int unseenCount: service ? service.unseenCount : 0
   readonly property bool doNotDisturb: service ? service.doNotDisturb === true : false
   readonly property int senderRevision: service ? service.refsRevision : 0
+  // For the badges: the icons of apps installed since the shell started.
+  readonly property var appLibrary: service && service.shell ? service.shell.appLibrary || null : null
 
   // "list" (what waits) or "history" (what was dismissed or answered).
   property string view: "list"
@@ -462,6 +464,7 @@ PanelKeyCatcher {
               id: foldRow
               GroupHead {
                 entry: slot.modelData.entry
+                library: root.appLibrary
                 label: slot.modelData.label
                 system: slot.modelData.system
                 count: slot.modelData.count
@@ -479,6 +482,7 @@ PanelKeyCatcher {
               NotificationRow {
                 readonly property string entryId: slot.modelData.id
                 entry: slot.modelData.entry
+                library: root.appLibrary
                 label: slot.modelData.label
                 system: slot.modelData.system
                 stack: slot.modelData.stack
