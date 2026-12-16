@@ -270,6 +270,8 @@ jobs:
         run: tests/brightness-ddc.sh
       - name: A lock that did not happen is retried and reported, in every lock script
         run: tests/system-lock.sh
+      - name: A restart ends a shell that is hung or stopped, and asks one that answers to leave
+        run: tests/restart-shell.sh
 
   installer:
     runs-on: ubuntu-latest

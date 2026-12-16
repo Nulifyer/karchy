@@ -97,17 +97,42 @@ active_window=$(hyprctl activewindow -j 2>/dev/null | jq -r '.address // empty' 
 # so the client gets time to see that through, and the wait below covers a
 # client that timed out anyway: the fresh shell refuses to start next to a
 # still-dying instance (-n), which is how a restart used to end with no bar.
-while timeout 30 quickshell kill -p "$CONFIG_DIR" --any-display >/dev/null 2>&1; do :; done
+#
+# A shell that is hung or stopped does none of that: it can't take the kill,
+# doesn't leave, and the fresh shell won't start beside it. It is ended by
+# signal, at once when it doesn't answer a ping, so a lock waiting on this
+# restart (karchy-system-lock) isn't a minute away.
+shell_pids() {
+  quickshell list -a -j 2>/dev/null |
+    jq -r --arg dir "$CONFIG_DIR/" '.[] | select((.config_path | startswith($dir)) and (.config_path | endswith("/files.qml") | not) and (.config_path | endswith("/task-manager.qml") | not)) | .pid' 2>/dev/null
+}
 
 shell_instance_running() {
-  quickshell list -a -j 2>/dev/null |
-    jq -e --arg dir "$CONFIG_DIR/" 'any(.[]; (.config_path | startswith($dir)) and (.config_path | endswith("/files.qml") | not) and (.config_path | endswith("/task-manager.qml") | not))' >/dev/null 2>&1
+  [[ -n $(shell_pids) ]]
 }
+
+end_shell_by_signal() {
+  local pid deadline=$((SECONDS + 5))
+  for pid in $(shell_pids); do
+    [[ $(cat "/proc/$pid/comm" 2>/dev/null) == quickshell ]] && kill -KILL "$pid" 2>/dev/null
+  done
+  while (( SECONDS < deadline )) && shell_instance_running; do
+    sleep 0.1
+  done
+}
+
+if shell_instance_running &&
+  ! KARCHY_PATH="$session_karchy_path" KARCHY_SHELL_IPC_TIMEOUT=2s karchy-shell shell ping >/dev/null 2>&1; then
+  end_shell_by_signal
+fi
+
+while timeout 30 quickshell kill -p "$CONFIG_DIR" --any-display >/dev/null 2>&1; do :; done
 
 deadline=$((SECONDS + 30))
 while (( SECONDS < deadline )) && shell_instance_running; do
   sleep 0.1
 done
+shell_instance_running && end_shell_by_signal
 
 # Spawn from Hyprland so the shell inherits the canonical session environment,
 # not transient variables from a terminal, SSH connection, or development tool.
