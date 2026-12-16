@@ -263,6 +263,32 @@ check("the focus stays: " .. focused.name, focused.name == "DP-3")
 check("the minimized mark came off", table.concat(dispatched, " "):find("tag") ~= nil)
 check("its expression replays it", o.bind_expressions[M.move_window_to("0xabc", 4, "DP-1")] == 'o.workspaces.move_window_to("0xabc", 4, "DP-1")')
 hl.get_window, hl.dispatch = saved_get_window, saved_dispatch
+
+-- ---- a workspace left without a monitor (its display was turned off): going
+-- to it, or moving a window to it, brings it to the monitor whose block it is in
+
+write("monitor-workspaces", BLOCKS)
+setup({ { 1, "DP-1", 1, true }, { 2, "DP-1", 1 }, { 3, "DP-1", 1 }, { 11, "DP-3", 1, true } })
+focused = monitor_of("DP-1")
+monitor_of("DP-1").focused = true
+workspace_of(2).monitor = nil
+workspace_of(3).monitor = nil
+M = load(nil, "config.reloaded")
+M.focus(2)()
+check("going to a workspace without a monitor brings it home: " .. held("DP-1"), held("DP-1") == "1:1 2:1")
+local active = { address = "0xdef" }
+hl.get_active_window = function() return active end
+hl.dispatch = function(action)
+  if action[1] ~= "window_move" then
+    saved_dispatch(action)
+  end
+end
+M.move_window(3)()
+check("moving a window to one brings it home too: " .. held("DP-1"), held("DP-1") == "1:1 2:1 3:1")
+hl.get_active_window = function() return nil end
+hl.dispatch = saved_dispatch
+monitor_of("DP-1").focused = nil
+
 -- ---- two monitors that describe themselves alike (QEMU's two heads, no
 -- serial): Settings keys the main one by its port (karchy-settings-displays)
 
