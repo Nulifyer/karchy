@@ -8,8 +8,9 @@ import "Model.js" as Model
 
 // Agent screens in the bar (D-367): an icon with a count that is there only
 // while an agent has a screen open, and a panel that says what each one has
-// open, for which project and chat, and when it closes by itself. Close ends
-// the screen and every program on it.
+// open, for which project and chat, and when it closes by itself. A click on
+// one opens the live view (Window.qml); Close ends the screen and every
+// program on it.
 //
 // Nothing polls: `karchy-agent-screen` tells the shell over `karchy-shell
 // karchy.agent-screens refresh` when a screen starts or ends, and the widget
@@ -93,6 +94,13 @@ Panel {
     }
   }
 
+  // The live view, which shows one screen at a time.
+  function watchScreen(screen) {
+    if (!screen) return
+    close()
+    Quickshell.execDetached(["karchy-shell", "shell", "summon", "karchy.agent-screens", JSON.stringify({ screen: screen })])
+  }
+
   function moveCursor(dy) {
     if (count === 0) return
     cursorIndex = cursorIndex < 0 ? (dy > 0 ? 0 : count - 1) : (cursorIndex + dy + count) % count
@@ -161,7 +169,11 @@ Panel {
         if (dy !== 0) root.moveCursor(dy)
         else if (dx !== 0 && root.cursorIndex >= 0) root.onClose = dx > 0
       }
-      onActivateRequested: if (root.onClose) root.closeScreen(root.screens[root.cursorIndex])
+      onActivateRequested: {
+        var screen = root.screens[root.cursorIndex]
+        if (root.onClose) root.closeScreen(screen)
+        else root.watchScreen(screen)
+      }
       onCloseRequested: root.close()
       onTabRequested: function(direction) { root.switchPanel(direction) }
 
@@ -223,6 +235,7 @@ Panel {
               onClosesChanged: root.now = Date.now()
               onPointerEntered: { root.cursorIndex = index; root.onClose = false }
               onCloseHovered: { root.cursorIndex = index; root.onClose = true }
+              onOpenRequested: root.watchScreen(modelData)
               onCloseRequested: root.closeScreen(modelData)
             }
           }

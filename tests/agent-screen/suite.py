@@ -19,6 +19,8 @@
             and on a busy computer; none reported where there are none; a text
             cursor is no change; when it stops; runs compared; parts; videos
   pictures  whole, one window, a part, half size, every window, the last few
+  watching  the live view: a picture on a change only, the pointer in it, the
+            newest one first, the screen's time untouched, nothing left behind
 
 Usage: suite.py [part...]
 """
@@ -31,6 +33,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -544,7 +547,89 @@ def hard():
         ok("stop", form.name)
 
 
-PARTS = {"screens": screens, "ends": ends, "x11": x11, "input": pointer, "pictures": pictures, "items": items, "hard": hard, "recording": recording}
+class Watcher:
+    """The bar's live view: takes each picture and asks for the next."""
+
+    def __init__(self, name):
+        self.process = subprocess.Popen(["karchy-agent-screen", "__watch", name], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.pictures, self.answering = [], True
+        threading.Thread(target=self.read, daemon=True).start()
+
+    def read(self):
+        for line in self.process.stdout:
+            with open(line.decode().strip(), "rb") as file:
+                self.pictures.append(file.read())
+            if self.answering:
+                self.answer()
+
+    def answer(self):
+        try:
+            self.process.stdin.write(b"\n")
+            self.process.stdin.flush()
+        except OSError:
+            pass
+
+    def settled(self):
+        """How many pictures there are once no more come."""
+        seen = -1
+        while seen != len(self.pictures):
+            seen = len(self.pictures)
+            time.sleep(1)
+        return seen
+
+
+def cut(bmp, x, y, width, height):
+    """A part of a 32-bit picture whose rows go down."""
+    start, across = int.from_bytes(bmp[10:14], "little"), int.from_bytes(bmp[18:22], "little")
+    return b"".join(bmp[start + (row * across + x) * 4:][:width * 4] for row in range(y, y + height))
+
+
+def watching():
+    name = start()
+    ok("open", name, "--", *PROBE)
+    view = Watcher(name)
+    before = view.settled()
+    check("a watched screen is seen at once", before > 0 and len(view.pictures[-1]), 54 + 1280 * 720 * 4)
+    left = data("list")[0]["secondsLeft"]
+    time.sleep(3)
+    check("a still screen sends nothing", len(view.pictures), before)
+    check("watching doesn't put off the end", data("list")[0]["secondsLeft"] <= left - 2)
+    ok("mouse", name, "move", 900, 600)
+    check("the agent's pointer is in it", view.settled() > before and cut(view.pictures[-1], 895, 595, 30, 35) != cut(view.pictures[before - 1], 895, 595, 30, 35))
+    view.answering = False
+    seen = len(view.pictures)
+    for x in range(100, 900, 100):
+        ok("mouse", name, "move", x, 300)
+    time.sleep(0.5)
+    check("pictures wait for the window", len(view.pictures) - seen <= 1)
+    view.answering = True
+    view.answer()
+    view.settled()
+    check("then the newest comes, not a queue", len(view.pictures) - seen <= 4)
+    view.process.kill()
+    view.process.wait()
+    check("a killed view leaves nothing", sorted(p.name for p in RUN.iterdir()), [name])
+    check("and the screen goes on", run("windows", name).returncode, 0)
+
+    view = Watcher(name)
+    view.settled()
+    view.process.stdin.close()
+    check("a view whose window is gone ends", until(lambda: view.process.poll() is not None, 3))
+    view = Watcher(name)
+    view.settled()
+    view.answering = False
+    ok("mouse", name, "move", 500, 500)
+    time.sleep(0.3)
+    ok("stop", "--from-panel", name)
+    check("a picture outlasts its screen until the window has it", view.process.poll(), None)
+    view.answer()
+    check("a view ends with its screen", until(lambda: view.process.poll() == 0, 5))
+    check("and can say why", json.loads(ok("__why", name))["reason"], "panel")
+    check("no view of a closed screen", run("__watch", name).returncode, 1)
+    check("no view outside the screens", run("__watch", "../../etc").returncode, 1)
+
+
+PARTS = {"screens": screens, "ends": ends, "x11": x11, "input": pointer, "pictures": pictures, "items": items, "hard": hard, "recording": recording, "watching": watching}
 for part in sys.argv[1:] or PARTS:
     began = time.monotonic()
     PARTS[part]()

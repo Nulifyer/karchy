@@ -44,6 +44,17 @@
   "agentScreens.noApp": "No app open",
   "agentScreens.open": "Open: %1",
   "agentScreens.couldntClose": "Couldn't close",
+  "agentScreens.cantShow": "Couldn't show this screen",
+  "agentScreens.tryAgain": "Try again",
+  "agentScreens.closed": "Closed",
+  "agentScreens.closedIdle": {
+    "one": "Closed after %1 minute idle",
+    "other": "Closed after %1 minutes idle"
+  },
+  "agentScreens.closedLimit": "Closed at its time limit",
+  "agentScreens.closedByYou": "You closed this screen",
+  "agentScreens.closedByAgent": "The agent closed this screen",
+  "agentScreens.closedCrashed": "This screen stopped working",
   "agentScreens.minutes": {
     "one": "%1 min",
     "other": "%1 min"

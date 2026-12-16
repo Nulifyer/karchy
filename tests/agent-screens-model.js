@@ -7,7 +7,7 @@ const assert = require("assert")
 const fs = require("fs")
 const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/agent-screens/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
-const M = new Function(src + "\nreturn { parse: parse, parseState: parseState, apps: apps, plainName: plainName, minutesLeft: minutesLeft, nextChange: nextChange, closesSoon: closesSoon, shortPath: shortPath }")()
+const M = new Function(src + "\nreturn { parse: parse, parseState: parseState, apps: apps, plainName: plainName, minutesLeft: minutesLeft, nextChange: nextChange, closesSoon: closesSoon, parseNote: parseNote, shortPath: shortPath }")()
 
 // The list: oldest first; what isn't a list leaves the panel as it was.
 assert.deepStrictEqual(M.parse('[{"name":"b","started":2},{"name":"a","started":1}]').map(s => s.name), ["a", "b"])
@@ -49,4 +49,9 @@ assert.ok(M.nextChange([60], 0) >= 50 && M.nextChange([60], 60000) >= 250)
 assert.strictEqual(M.shortPath("/home/a/code", "/home/a"), "~/code")
 assert.strictEqual(M.shortPath("/home/ab", "/home/a"), "/home/ab")
 assert.strictEqual(M.shortPath("", "/home/a"), "")
+
+// Why a screen closed, from the note it leaves.
+assert.deepStrictEqual(M.parseNote('{"name":"screen-a","reason":"idle","idle":5}'), { reason: "idle", idle: 5 })
+assert.strictEqual(M.parseNote(""), null)
+assert.strictEqual(M.parseNote("{}"), null)
 console.log("agent-screens-model: ok")

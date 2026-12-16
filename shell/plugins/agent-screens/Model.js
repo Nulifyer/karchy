@@ -21,6 +21,13 @@ function parseState(text) {
   return state && Array.isArray(state.windows) ? state : null
 }
 
+// Why a screen closed ({ reason, idle }), or null for text that doesn't say.
+function parseNote(text) {
+  var note
+  try { note = JSON.parse(text) } catch (e) { return null }
+  return note && note.reason ? { reason: String(note.reason), idle: Number(note.idle) || 30 } : null
+}
+
 // The apps open on a screen, each once, the one used last first: their ids,
 // or the window's title where an app gives none. LibreOffice's welcome and
 // dialogs call themselves "soffice" beside the app they belong to.

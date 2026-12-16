@@ -84,7 +84,8 @@ var OWN_ICONS = {
   "Updates": "update",
   "Virtual machines": "vms",
   "Containers": "containers",
-  "Task manager": "task.manager"
+  "Task manager": "task.manager",
+  "Agent screens": "agent-screens"
 }
 
 // Files' windows (shell/files.qml, its own process with the same app id) are

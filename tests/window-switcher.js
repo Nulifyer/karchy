@@ -52,7 +52,7 @@ eq(M.ownIcon("Files"), "files")
 eq(M.ownIcon("Documents – Files"), "files", "a Files window is named for its folder")
 eq(M.ownIcon("Big Files"), "", "a title that only ends in the word")
 const icons = JSON.parse(fs.readFileSync(root + "/default/karchy/icons.json", "utf8"))
-const pluginOf = { "Settings": "settings", "Quick install": "quick-install", "Updates": "updates", "Virtual machines": "vms", "Containers": "containers", "Task manager": "task-manager" }
+const pluginOf = { "Settings": "settings", "Quick install": "quick-install", "Updates": "updates", "Virtual machines": "vms", "Containers": "containers", "Task manager": "task-manager", "Agent screens": "agent-screens" }
 eq(Object.keys(M.OWN_ICONS).sort(), Object.keys(pluginOf).sort(), "the windows of karchy's own")
 for (const [title, icon] of Object.entries(M.OWN_ICONS)) {
   assert.ok(icons[icon], title + ": the icon map has " + icon)

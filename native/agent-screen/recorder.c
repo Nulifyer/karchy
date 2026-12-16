@@ -13,6 +13,11 @@
 //     Prints "<frame> <ms>" for each.
 //   recorder raw FOLDER FROM TO STEP
 //     Pictures every STEP ms on stdout, 4 bytes a pixel, for ffmpeg.
+//   recorder watch
+//     The screen as it is now, with the pointer, for the live view: a picture
+//     each time the screen changes, as a file in this program's own memory
+//     whose path goes to stdout, so nothing is left however it ends. The next
+//     one waits for a line on stdin. Ends with the screen or with stdin.
 //
 // Capture, comparing and compressing run at the same time: a picture missed
 // is a flash missed. A change is stored as its rectangle, as the difference
@@ -49,6 +54,7 @@ enum {
 #define FLASH_MS 150.0      // longer than this is no flash
 #define CALM_MS 120.0       // around a flash, in which the place hardly changes otherwise
 #define FLASH_PIXELS 40
+#define WATCH_MS 33.0       // no more than 30 pictures a second are watched
 #define FLASH_CHANGES 3     // what comes back does so within this many changes
 #define NEW_PIXELS 300      // of a colour that wasn't there: a flash among things that move
 #define VISIBLE 6           // of 255, in one colour: less isn't seen
@@ -445,6 +451,7 @@ static const struct wl_registry_listener registry_events = { global, global_gone
 static struct { struct wl_buffer *buffer; uint32_t *px; } buffers[BUFFERS];
 static uint32_t format, stride_bytes;
 static int in_use;          // the buffer the pending copy goes to
+static int with_pointer;
 static bool ready, failed, first = true;
 static double ready_at;
 
@@ -501,7 +508,7 @@ static const struct zwlr_screencopy_frame_v1_listener frame_events = {
 };
 
 static struct zwlr_screencopy_frame_v1 *ask_frame(void) {
-  struct zwlr_screencopy_frame_v1 *frame = zwlr_screencopy_manager_v1_capture_output(manager, 0, output);
+  struct zwlr_screencopy_frame_v1 *frame = zwlr_screencopy_manager_v1_capture_output(manager, with_pointer, output);
   zwlr_screencopy_frame_v1_add_listener(frame, &frame_events, NULL);
   return frame;
 }
@@ -599,12 +606,17 @@ static void take(const uint32_t *px, double at) {
   drop(before);
 }
 
-static void record(const char *folder, double seconds) {
+static struct wl_display *connect_screen(void) {
   struct wl_display *display = wl_display_connect(NULL);
   if (!display) die("no screen to record");
   wl_registry_add_listener(wl_display_get_registry(display), &registry_events, NULL);
   wl_display_roundtrip(display);
   if (!output || !shm || !manager) die("this screen can't be recorded");
+  return display;
+}
+
+static void record(const char *folder, double seconds) {
+  struct wl_display *display = connect_screen();
 
   char path[4096];
   snprintf(path, sizeof path, "%s/pictures", folder);
@@ -727,6 +739,85 @@ static void record(const char *folder, double seconds) {
     printf("%s[%.3f,%.3f,%d,%d,%d,%d,%d]", n ? "," : "", flashes[n].from, flashes[n].to, flashes[n].box.x, flashes[n].box.y, flashes[n].box.w,
            flashes[n].box.h, flashes[n].pixels);
   puts("]}");
+}
+
+// ---- Watching
+
+// A picture as a BMP, whose pixels are the screen's own: nothing to convert
+// here, and next to nothing in the window that shows it.
+static char *picture_file(char path[64]) {
+  uint32_t size = (uint32_t)W * H * 4;
+  struct __attribute__((packed)) {
+    char mark[2];
+    uint32_t file, unused, start, header;
+    int32_t width, height;
+    uint16_t planes, bits;
+    uint32_t packing, size;
+    int32_t across, down;
+    uint32_t used, important;
+  } head = { { 'B', 'M' }, sizeof head + size, 0, sizeof head, 40, W, -H, 1, 32, 0, size, 2835, 2835, 0, 0 };
+  int file = memfd_create("karchy-agent-screen-view", MFD_CLOEXEC);
+  if (file < 0 || ftruncate(file, sizeof head + size)) die("no memory for the pictures");
+  char *all = mmap(NULL, sizeof head + size, PROT_READ | PROT_WRITE, MAP_SHARED, file, 0);
+  if (all == MAP_FAILED) die("no memory for the pictures");
+  memcpy(all, &head, sizeof head);
+  snprintf(path, 64, "/proc/%d/fd/%d", getpid(), file);
+  return all + sizeof head;
+}
+
+// The screen has ended. Its last picture goes with this program, so the window
+// gets a moment to have read it.
+static int watched(bool seen, int status) {
+  struct pollfd answer = { STDIN_FILENO, POLLIN, 0 };
+  if (!seen) poll(&answer, 1, 5000);
+  return status;
+}
+
+static int watch(void) {
+  with_pointer = 1;
+  struct wl_display *display = connect_screen();
+  struct zwlr_screencopy_frame_v1 *frame = ask_frame();
+  // Two files in turn: the window may still be reading the one before.
+  char path[2][64], *file[2] = { NULL, NULL };
+  int turn = 0;
+  bool seen = true;       // the window has answered for the last picture
+  double asked_at = now_ms();
+  for (;;) {
+    while (wl_display_prepare_read(display)) wl_display_dispatch_pending(display);
+    wl_display_flush(display);
+    if (failed || wl_display_get_error(display)) return watched(seen, failed && !wl_display_get_error(display));
+    // While the window has the last picture unseen, or has just been given
+    // one, no copy is asked for; the screen's changes add up until then.
+    double left = asked_at + WATCH_MS - now_ms();
+    int wait = ready ? 0 : frame || !seen ? -1 : left > 0 ? (int)left + 1 : 0;
+    struct pollfd files[2] = { { wl_display_get_fd(display), POLLIN, 0 }, { STDIN_FILENO, POLLIN, 0 } };
+    int got = poll(files, 2, wait);
+    if (got > 0 && files[0].revents) {
+      if (wl_display_read_events(display) < 0) return watched(seen, 0);
+      wl_display_dispatch_pending(display);
+    } else {
+      wl_display_cancel_read(display);
+    }
+    if (got > 0 && files[1].revents) {
+      char answer[64];
+      if (read(STDIN_FILENO, answer, sizeof answer) <= 0) return 0;
+      seen = true;
+    }
+    if (ready) {
+      ready = false;
+      zwlr_screencopy_frame_v1_destroy(frame);
+      frame = NULL;
+      if (!file[turn]) file[turn] = picture_file(path[turn]);
+      for (int y = 0; y < H; y++)
+        memcpy(file[turn] + (size_t)y * W * 4, (char *)buffers[0].px + (size_t)y * stride_bytes, (size_t)W * 4);
+      seen = false;
+      if (puts(path[turn]) < 0 || fflush(stdout)) return 0;
+      turn = !turn;
+    } else if (!frame && seen && now_ms() >= asked_at + WATCH_MS) {
+      frame = ask_frame();
+      asked_at = now_ms();
+    }
+  }
 }
 
 // ---- Reading back
@@ -894,8 +985,10 @@ int main(int argc, char **argv) {
     pick(argc, argv);
   } else if (argc == 6 && !strcmp(argv[1], "raw")) {
     raw(argv);
+  } else if (argc == 2 && !strcmp(argv[1], "watch")) {
+    return watch();
   } else {
-    fputs("usage: recorder record|pick|raw FOLDER ... (see recorder.c)\n", stderr);
+    fputs("usage: recorder record|pick|raw FOLDER ... or recorder watch (see recorder.c)\n", stderr);
     return 2;
   }
   return fflush(stdout) ? 1 : 0;
