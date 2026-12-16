@@ -77,4 +77,22 @@ eq(M.runText([{ name: "Docker", state: "cancelled" }], "setup"), "Nothing was ch
 eq(M.progressText({ state: "failed", reason: "offline" }, "install"), "Not installed: this computer is offline")
 eq(M.runText([{ name: "A", state: "failed", reason: "offline" }, { name: "B", state: "failed", reason: "offline" }], "install"),
   "Couldn't reach the package repositories: this computer is offline. Connect to a network and try again.")
+
+// An app's right-click menu: "(name)" where it can't be chosen, "*" where it
+// is ticked, "|" between groups.
+const menu = (app, row) => M.appMenu(app, Object.assign({ loaded: true }, row))
+  .map(g => g.map(e => (e.enabled ? e.id : "(" + e.id + ")") + (e.checked ? "*" : "")).join(" ")).join(" | ")
+eq(menu({}, {}), "install pick | ")
+eq(menu({}, { picked: true }), "install pick* | ")
+eq(menu({}, { installed: true, hasWindow: true }), "open pick | remove")
+eq(menu({}, { installed: true }), "pick | remove")
+eq(menu({}, { installed: true, hasWindow: true, needsSetup: true }), "setup pick | remove")
+eq(menu({ required: "Settings" }, { installed: true, hasWindow: true }), "open | ")
+// A run is on: an app that isn't in it still opens.
+eq(menu({}, { applying: true }), "(install) (pick) | ")
+eq(menu({}, { installed: true, hasWindow: true, applying: true }), "open (pick) | (remove)")
+eq(menu({}, { installed: true, hasWindow: true, applying: true, busy: true }), "(open) (pick) | (remove)")
+// Not a link row, and not before it is known what is installed.
+eq(menu({ link: "category" }, {}), "")
+eq(M.appMenu({}, { loaded: false }), [])
 console.log("quick-install-model: ok")

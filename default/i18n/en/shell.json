@@ -2812,6 +2812,7 @@
   "quickInstall.show": "Show",
   "quickInstall.setUpForMe": "Set up for me",
   "quickInstall.install": "Install",
+  "quickInstall.select": "Select",
   "quickInstall.packages": "Packages",
   "quickInstall.setup": "Setup",
   "quickInstall.forYou": "For you",

@@ -55,6 +55,10 @@ import "Search.js" as Search
 // choose), the focused row's buttons and the bar under the list (Install N
 // apps for what was picked); Escape clears the search, then closes.
 //
+// The right button on an app opens a menu of what its row offers (Model.js,
+// appMenu), as do the menu key and Shift+F10: on the row's button, and in the
+// search once Up/Down have moved the highlight.
+//
 // Narrow (a tile beside other windows, under Style.spacing.windowNarrow): the
 // categories go behind the menu button of a SidebarSwitcher, with the
 // window's name beside it (the list's heading names the category and its
@@ -510,6 +514,43 @@ Item {
     root.pendingRemove = { ids: apps.map(function(a) { return a.id }), names: apps.map(function(a) { return a.name }) }
   }
 
+  // What an app row's button does.
+  function act(app) {
+    if (app.link) root.follow(app)
+    else if (root.needsSetup(app)) root.setUp(app)
+    else if (root.isInstalled(app)) root.openApp(app)
+    else root.run(app, "install")
+  }
+
+  // An app's menu, at a point of `item`. The row is marked while it is open
+  // (`menuApp`), not highlighted: that opens it in place, and the list would
+  // move under the menu.
+  property string menuApp: ""
+  function openAppMenu(app, item, x, y) {
+    if (app.link) return
+    root.menuApp = app.id
+    var row = { installed: root.isInstalled(app), hasWindow: root.installed[app.id] !== undefined && root.installed[app.id] !== "",
+      needsSetup: root.needsSetup(app), picked: root.isSelected(app.id), busy: root.isBusy(app.id), applying: root.applying, loaded: root.statusLoaded }
+    // The keys are the highlighted row's, and Enter installs the picked apps
+    // when there are some (`activate`).
+    var here = root.currentId === app.id
+    var enter = here && root.selectedToInstall.length === 0 ? "Enter" : ""
+    menu.openAt(item, x, y, Util.menuEntries(Model.appMenu(app, row), function(entry) {
+      switch (entry.id) {
+        case "install": return { label: Commons.I18n.t("quickInstall.install"), icon: "ui.download", keys: enter, run: function() { if (!root.applying) root.act(app) } }
+        case "open": return { label: Commons.I18n.t("common.open"), icon: "ui.open-external", keys: enter, run: function() { root.openApp(app) } }
+        case "setup": return { label: Commons.I18n.t("quickInstall.setUpForMe"), icon: "settings", keys: enter, run: function() { root.setUp(app) } }
+        case "pick": return { label: Commons.I18n.t("quickInstall.select"), checked: entry.checked, keys: here ? "Space" : "", run: function() { root.toggleSelected(app) } }
+        case "remove": return { label: Commons.I18n.t("quickInstall.uninstallMore"), icon: "ui.delete", destructive: true, run: function() { root.askRemove(app) } }
+      }
+    }))
+  }
+  // The highlighted app's, for the keyboard.
+  function openCurrentMenu() {
+    var row = appList.itemAtIndex(root.currentIndex)
+    if (row) root.openAppMenu(row.app, row, Style.size(40), Math.min(row.height, Style.size(56)))
+  }
+
   onResultsChanged: root.pickFirst()
   onCurrentIdChanged: infoTimer.restart()
 
@@ -675,6 +716,13 @@ Item {
       sequence: "Space"
       enabled: root.opened && !confirmDialog.opened && !root.searchFocused && root.spacePicks && !switcher.popupOpen
       onActivated: root.toggleSelected(root.current)
+    }
+    // The search field's own menu key is its text menu (Ui/TextMenu), until
+    // Up/Down have moved the highlight: then the key is for the app.
+    Shortcut {
+      sequences: ["Menu", "Shift+F10"]
+      enabled: root.opened && !confirmDialog.opened && root.searchFocused && root.browsing && !switcher.popupOpen
+      onActivated: root.openCurrentMenu()
     }
     Shortcut {
       sequence: "F5"
@@ -988,6 +1036,11 @@ Item {
           // on the focused row's first button, where Space is the window's
           // shortcut above and picks the row (`standsForRow`).
           Keys.onPressed: function(event) {
+            if (Util.opensMenu(event)) {
+              root.openCurrentMenu()
+              event.accepted = true
+              return
+            }
             var dy = event.key === Qt.Key_Down || event.text === "j" ? 1
               : event.key === Qt.Key_Up || event.text === "k" ? -1
               : event.key === Qt.Key_PageDown ? 8 : event.key === Qt.Key_PageUp ? -8 : 0
@@ -1191,6 +1244,8 @@ Item {
       }
     }
 
+    ContextMenu { id: menu; parent: window.contentItem }
+
     ConfirmDialog {
       id: confirmDialog
       anchors.fill: parent
@@ -1314,11 +1369,16 @@ Item {
     width: ListView.view ? ListView.view.width - Style.spacing.md : 0
     implicitHeight: body.implicitHeight + Style.spacing.lg * 2
     radius: Style.radius.surface
-    color: current ? Style.selectedFill : hover.hovered ? Style.hoverFill : "transparent"
+    color: current ? Style.selectedFill : hover.hovered || (menu.opened && root.menuApp === app.id) ? Style.hoverFill : "transparent"
     borderSpec: Border.flat(current ? Commons.Color.focus : Style.normalBorderColor, Style.border.control)
 
     HoverHandler { id: hover }
     TapHandler { onTapped: root.select(row.app.id) }
+    TapHandler {
+      acceptedButtons: Qt.RightButton
+      gesturePolicy: TapHandler.ReleaseWithinBounds
+      onTapped: function(p) { root.openAppMenu(row.app, row, p.position.x, p.position.y) }
+    }
     onHeightChanged: if (current && ListView.view) ListView.view.follow(row)
 
     ColumnLayout {
@@ -1474,10 +1534,7 @@ Item {
           Keys.onBacktabPressed: function(event) { row.tabFrom(actionButton, event) }
           onClicked: {
             root.select(row.app.id)
-            if (row.isLink) root.follow(row.app)
-            else if (row.needsSetup) root.setUp(row.app)
-            else if (row.installedHere) root.openApp(row.app)
-            else root.run(row.app, "install")
+            root.act(row.app)
           }
         }
       }

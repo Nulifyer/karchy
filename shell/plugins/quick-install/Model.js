@@ -457,6 +457,7 @@ function tileKeys(name) {
 
 if (typeof module !== "undefined") {
   module.exports = {
+    appMenu: appMenu,
     withLanguages: withLanguages,
     categories: categories,
     groups: groups,
@@ -563,6 +564,21 @@ function runText(entries, verb) {
 // What runText says when nothing changed, which needs no notification.
 function nothingChanged() {
   return Words.t("quickInstall.nothingChanged", "Nothing was changed.")
+}
+
+// An app row's right-click menu: groups of { id, enabled }, which the window
+// gives their words (Util.menuEntries). What the row's button does, picking
+// it, and removing it. `row` is { installed, hasWindow, needsSetup, picked,
+// busy, applying, loaded }: `applying` while a run is on, `busy` when this app
+// is in it, `loaded` once it is known what is installed.
+function appMenu(app, row) {
+  if (!app || app.link || !row.loaded) return []
+  var free = !row.applying && !row.busy
+  var first = row.needsSetup ? [{ id: "setup", enabled: free }]
+    : !row.installed ? [{ id: "install", enabled: free }]
+    : row.hasWindow ? [{ id: "open", enabled: !row.busy }] : []
+  if (!app.required) first.push({ id: "pick", checked: !!row.picked, enabled: !row.applying })
+  return [first, row.installed && !app.required ? [{ id: "remove", enabled: free }] : []]
 }
 
 // The selection bar's words. While a run is on: what it does to which apps
