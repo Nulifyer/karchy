@@ -96,5 +96,49 @@ check "workflow, job and step env, GitHub's expressions taken out" "$(cat "$tmp/
 check "none of the desktop session, and a home of its own" "$(cat "$tmp/tree-session" 2>/dev/null)" "none none tree.home"
 check "...which is the job's, not yours" "$(cat "$out/tree.home/written" 2>/dev/null)" "hi"
 
+# ---- a repository of its own: the commit's checks, and one run at a time
+# The checks asked of a commit are that commit's checks.yml, not the working
+# tree's: another session's check, added and not yet committed, isn't asked
+# of the commit being pushed.
+repo=$tmp/repo
+mkdir -p "$repo/tools" "$repo/.github/workflows"
+cp "$tool" "$repo/tools/checks"
+echo /out/ >"$repo/.gitignore"
+as=(-c user.name=t -c user.email=t@example.invalid)
+workflow() {
+  printf 'name: checks\non: push\njobs:\n  only:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Says which\n        run: |\n          %s\n' "$1" >"$repo/.github/workflows/checks.yml"
+}
+workflow "echo committed >>$tmp/which"
+git -C "$repo" init -q -b main
+git -C "$repo" add -A
+git -C "$repo" "${as[@]}" commit -q -m first
+workflow "echo working >>$tmp/which; exit 1"
+result=$("$repo/tools/checks" --commit HEAD 2>&1)
+check "--commit runs the commit's own checks.yml" "$? $(cat "$tmp/which" 2>/dev/null)" "0 committed"
+: >"$tmp/which"
+result=$("$repo/tools/checks" 2>&1)
+check "...and the working tree's without it" "$? $(cat "$tmp/which" 2>/dev/null)" "1 working"
+check "a commit without checks.yml is said" "$("$repo/tools/checks" --commit "$(git -C "$repo" "${as[@]}" commit-tree -m none "$(git -C "$repo" mktree </dev/null)")" 2>&1 | sed 's/^checks: [0-9a-f]* //')" "has no .github/workflows/checks.yml"
+
+# Two runs in one checkout (two sessions pushing): the second waits instead
+# of emptying the folder the first is working in.
+mkfifo "$tmp/go"
+# Lets one waiting job go on; bounded, in case no job is there to read it.
+release() { timeout 30 bash -c 'echo >"$1"' _ "$tmp/go"; }
+workflow "touch $tmp/started; read -r -t 60 _ <>$tmp/go"
+"$repo/tools/checks" >"$tmp/first.out" 2>&1 &
+first=$!
+for _ in $(seq 100); do [[ -e $tmp/started ]] && break; sleep 0.1; done
+"$repo/tools/checks" >"$tmp/second.out" 2>&1 &
+second=$!
+for _ in $(seq 100); do grep -q waiting "$tmp/second.out" && break; sleep 0.1; done
+check "a second run says it waits" "$(head -n 1 "$tmp/second.out")" "checks: another run is using out/checks; waiting for it to end"
+release
+wait "$first"
+check "the first run ends as it would alone" "$? $(tail -n 1 "$tmp/first.out")" "0 checks: all 1 jobs passed"
+release
+wait "$second"
+check "...and then the second runs" "$? $(tail -n 1 "$tmp/second.out")" "0 checks: all 1 jobs passed"
+
 echo "checks-local: $pass passed, $failures failed"
 ((failures == 0))

@@ -19,6 +19,8 @@ so a check added there is run here without a second list to keep:
     where this repository has it: at the commit REV with --commit (the
     pre-push hook passes the commit being pushed), otherwise at HEAD with
     the working tree's changes and untracked (not ignored) files staged
+  - with --commit the jobs are that commit's checks.yml too, so a check
+    added in the working tree and not yet committed isn't asked of it
   - what a push brings (tools/push-range) is origin/main to the commit,
     and without --commit the changes not yet committed too
   - left to CI: `uses:` steps (checkout, caches, artifacts), the steps that
@@ -42,10 +44,13 @@ A failed step prints its last 60 lines and where the whole log is
 (out/checks/<job>.log). Missing programs fail the step that needs them,
 with the name of the program in its output: install it with pacman.
 
+One run at a time uses out/checks: a second one started meanwhile (another
+session pushing from the same checkout) waits for the first to end.
+
 Run by .githooks/pre-push (`git config core.hooksPath .githooks` once per
 clone); `git push --no-verify` skips it.
 """
-import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, time
+import argparse, concurrent.futures, fcntl, json, os, re, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 # A hook is handed its repository in the environment (GIT_DIR, the index),
@@ -65,6 +70,8 @@ SHELLCHECK = re.compile(r"(https://\S*shellcheck-v([0-9.]+)\.linux\.x86_64\.tar\
 # A test's own word for what it didn't check here.
 SKIPPED = re.compile(r"^([\w-]+: )?skip(ped)? ", re.I)
 SHA256 = re.compile(r"\b([0-9a-f]{64})\b")
+# The lock on the output folder, kept open for the whole run.
+HELD = []
 
 
 def load_workflow(path):
@@ -176,6 +183,33 @@ def git(*args, **kw):
     return subprocess.run(["git", "-C", ROOT, *args], check=True, capture_output=True, **kw).stdout
 
 
+def workflow_of(commit):
+    """checks.yml as the commit has it: the checks asked of a commit are its
+    own, whatever the working tree's file says by now."""
+    name = os.path.relpath(WORKFLOW, ROOT)
+    shown = subprocess.run(["git", "-C", ROOT, "show", f"{commit}:{name}"], capture_output=True)
+    if shown.returncode != 0:
+        sys.exit(f"checks: {commit[:8]} has no {name}")
+    with tempfile.NamedTemporaryFile(suffix=".yml") as f:
+        f.write(shown.stdout)
+        f.flush()
+        return load_workflow(f.name)
+
+
+def one_run(out):
+    """Hold the folder for this run. A run starts by emptying it, which
+    took the trees and logs from under a run still going there (two sessions
+    pushing from one checkout): the second waits for the first."""
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    lock = open(out + ".lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print(f"checks: another run is using {os.path.relpath(out, ROOT)}; waiting for it to end", flush=True)
+        fcntl.flock(lock, fcntl.LOCK_EX)
+    HELD.append(lock)  # until this run ends
+
+
 def export_tree(commit, dest):
     """The tree to check, once: a clone sharing this repository's objects,
     at the commit, or at HEAD with the working tree's changes staged."""
@@ -250,7 +284,7 @@ def main():
     ap.add_argument("--commit")
     ap.add_argument("--jobs", type=int, default=min(os.cpu_count() or 4, 8))
     ap.add_argument("--list", action="store_true")
-    ap.add_argument("--workflow", default=WORKFLOW)
+    ap.add_argument("--workflow")
     ap.add_argument("--out", default=OUT)
     ap.add_argument("-h", "--help", action="store_true")
     ap.add_argument("names", nargs="*")
@@ -258,7 +292,13 @@ def main():
     if args.help:
         print(__doc__.strip())
         return 0
-    workflow = load_workflow(args.workflow)
+    commit = None
+    if args.commit:
+        commit = git("rev-parse", "--verify", args.commit + "^{commit}", text=True).strip()
+    if args.workflow or not commit:
+        workflow = load_workflow(args.workflow or WORKFLOW)
+    else:
+        workflow = workflow_of(commit)
     out = os.path.abspath(args.out)
     jobs, left = plan(workflow)
     known = {j["name"] for j in jobs}
@@ -277,9 +317,7 @@ def main():
             print(f"  {line}")
         return 0
 
-    commit = None
-    if args.commit:
-        commit = git("rev-parse", "--verify", args.commit + "^{commit}", text=True).strip()
+    one_run(out)
     remove(out)
     os.makedirs(out)
     bin_dir = runner_tools(workflow)
