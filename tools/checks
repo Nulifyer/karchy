@@ -31,10 +31,12 @@ so a check added there is run here without a second list to keep:
 Each job runs as on a fresh runner: a clean environment (none of the
 desktop session's variables, so no test reaches the running desktop, its
 D-Bus or Hyprland) and a home folder of its own (out/checks/<job>.home), so
-no test reads or writes yours. Two programs are made to match the runner:
+no test reads or writes yours. The programs are made to match the runner:
 shellcheck is the version checks.yml pins, downloaded once from the address
-and checksum there (out/checks-tools), and where `node` is missing, bun
-runs the scripts written for it.
+and checksum there (out/checks-tools), where `node` is missing, bun runs
+the scripts written for it, and an installed karchy's commands are left out
+of PATH, since a runner has none: a test gets karchy's commands from the
+tree, or fails here as it would there.
 
 What a check skipped here and runs on GitHub (a validator that isn't
 installed, a sandbox the kernel refuses) is listed after the results: such
@@ -165,6 +167,28 @@ def runner_tools(workflow):
     return bin_dir
 
 
+def runner_path(base):
+    """This computer's programs without karchy's own: a runner has no karchy
+    installed, so a test that finds a karchy command only there passes here
+    and fails on GitHub. Each PATH folder becomes a folder of links to its
+    programs, karchy's left out; a checkout's commands come from the tree."""
+    seen, dirs = set(), []
+    for d in os.environ.get("PATH", "/usr/bin").split(os.pathsep):
+        real = os.path.realpath(d)
+        if not d or real in seen or not os.path.isdir(real) or real == os.path.realpath(os.path.join(TOOLS, "bin")):
+            continue
+        seen.add(real)
+        if real.startswith("/usr/share/karchy/") or real == os.path.join(ROOT, "bin"):
+            continue
+        dest = os.path.join(base, str(len(dirs)))
+        os.makedirs(dest)
+        for name in os.listdir(real):
+            if not name.startswith("karchy"):
+                os.symlink(os.path.join(real, name), os.path.join(dest, name))
+        dirs.append(dest)
+    return os.pathsep.join(dirs)
+
+
 def remove(path):
     """A job's leftovers, also what it can't delete as itself: folders left
     without write permission, and podman's storage, whose files belong to
@@ -241,7 +265,7 @@ def export_tree(commit, dest):
     subprocess.run(["git", "-C", dest, "add", "-A"], check=True)
 
 
-def run_job(job, tree, commit, log_dir, bin_dir):
+def run_job(job, tree, commit, log_dir, path):
     """Runs one job's steps in order; returns (name, ok, failed step, seconds)."""
     start = time.monotonic()
     cwd = os.path.join(log_dir, job["name"])
@@ -252,7 +276,7 @@ def run_job(job, tree, commit, log_dir, bin_dir):
     # their sandboxes.
     temp = tempfile.mkdtemp(prefix=f"karchy-checks-{job['name']}-")
     env = {k: os.environ[k] for k in KEEP if k in os.environ}
-    env.update({"PATH": bin_dir + os.pathsep + env.get("PATH", "/usr/bin"), "HOME": home, "SHELL": "/bin/bash",
+    env.update({"PATH": path, "HOME": home, "SHELL": "/bin/bash",
                 "LANG": "C.UTF-8", "TMPDIR": temp, "RUNNER_TEMP": temp,
                 # A container image a test made, kept for the next run.
                 "CHECKS_IMAGES": os.path.join(TOOLS, "images"),
@@ -320,14 +344,18 @@ def main():
     one_run(out)
     remove(out)
     os.makedirs(out)
-    bin_dir = runner_tools(workflow)
+    # In /dev/shm: the tests' sandboxes empty /home, /tmp and /run, and the
+    # programs must still be found inside them.
+    shm = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
+    links = tempfile.mkdtemp(prefix="karchy-checks-path-", dir=shm)
+    path = runner_tools(workflow) + os.pathsep + runner_path(links)
     tree = os.path.join(out, ".tree")
     export_tree(commit, tree)
     what = f"commit {commit[:8]}" if commit else "the working tree"
     print(f"checks: {len(jobs)} jobs of checks.yml on {what}, {args.jobs} at a time")
     failed = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=args.jobs) as pool:
-        futures = [pool.submit(run_job, job, tree, commit, out, bin_dir) for job in jobs]
+        futures = [pool.submit(run_job, job, tree, commit, out, path) for job in jobs]
         for future in concurrent.futures.as_completed(futures):
             name, ok, step, seconds = future.result()
             if ok:
@@ -336,6 +364,7 @@ def main():
                 print(f"FAIL {name} ({seconds:.0f}s): {step}")
                 failed.append(name)
     remove(tree)
+    remove(links)
     skipped = []
     for job in jobs:
         with open(os.path.join(out, job["name"] + ".log"), errors="replace") as f:

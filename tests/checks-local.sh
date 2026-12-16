@@ -120,6 +120,16 @@ result=$("$repo/tools/checks" 2>&1)
 check "...and the working tree's without it" "$? $(cat "$tmp/which" 2>/dev/null)" "1 working"
 check "a commit without checks.yml is said" "$("$repo/tools/checks" --commit "$(git -C "$repo" "${as[@]}" commit-tree -m none "$(git -C "$repo" mktree </dev/null)")" 2>&1 | sed 's/^checks: [0-9a-f]* //')" "has no .github/workflows/checks.yml"
 
+# A runner has no karchy installed: an installed karchy command isn't found
+# in a job (a test gets karchy's commands from the tree), other programs are.
+mkdir "$tmp/installed"
+printf '#!/bin/bash\n' >"$tmp/installed/karchy-made-up"
+printf '#!/bin/bash\n' >"$tmp/installed/other-made-up"
+chmod +x "$tmp/installed/"*
+workflow "{ command -v karchy-made-up; command -v other-made-up; } >$tmp/found || true"
+PATH="$tmp/installed:$PATH" "$repo/tools/checks" >/dev/null 2>&1
+check "an installed karchy command is left out of a job's PATH" "$(sed 's|.*/||' "$tmp/found" 2>/dev/null)" "other-made-up"
+
 # Two runs in one checkout (two sessions pushing): the second waits instead
 # of emptying the folder the first is working in.
 mkfifo "$tmp/go"
