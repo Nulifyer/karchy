@@ -227,7 +227,7 @@ def screens():
     def told():
         return json.loads((RUN / name / "state.json").read_text())
     check("the panel reads the windows that are left", until(lambda: [w["title"] for w in told()["windows"]] == ["Probe main"]))
-    check("and when the screen closes", 1780 < told()["closes"] - time.time() <= 1801)
+    check("and when the screen closes", 1780 < told()["closes"] - time.time() <= 1800)
     check("wait gives up", run("wait", name, "nothing", "--timeout", 1).returncode, 1)
 
     data("open", name, "--", "python3", HERE / "picker.py")

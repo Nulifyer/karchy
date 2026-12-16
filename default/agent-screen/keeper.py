@@ -950,7 +950,8 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
             except (OSError, SwayError):
                 return  # the screen is closing
             closes = min(self.info["ends"], time.time() + self.info["idle"] * 60 - (time.monotonic() - self.used))
-            text = json.dumps({"closes": round(closes), "windows": windows}).encode()
+            # Rounded down: a fraction over 30 minutes would show as 31.
+            text = json.dumps({"closes": int(closes), "windows": windows}).encode()
             if text != self.told:
                 file = os.open(self.folder / "state.json", os.O_WRONLY | os.O_CREAT, 0o600)
                 os.pwrite(file, text, 0)
