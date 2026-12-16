@@ -1,6 +1,6 @@
-# Power, idle, sleep and notifications
+# Power, idle and sleep
 
-Read this before you change idle times, the screensaver's time, screen dimming, the lid or power button, hibernation, the power profile, screen or keyboard brightness on battery or plugged in, battery warnings, the battery's charge limit, or notification settings.
+Read this before you change idle times, the screensaver's time, screen dimming, the lid or power button, hibernation, the power profile, screen or keyboard brightness on battery or plugged in, battery warnings or the battery's charge limit. Locking, signing out, restarting and shutting down are in [session.md](session.md).
 
 ## Power settings
 
@@ -61,16 +61,6 @@ Use `set` so that each value lands where the system reads it. The files matter w
 - The session locks before every sleep (`karchy-sleep-lock.service`). Do not disable it.
 - If the computer does not sleep or the screen does not lock, run `karchy system idle-inhibit` first. It lists what holds the screen or sleep.
 
-## Session commands
-
-- `karchy system lock` locks and turns off the display. `karchy system wake` wakes the displays.
-- `karchy-brightness-display dim <percent>` and `karchy-brightness-display undim` are the idle service's. Do not call `dim` yourself. If the built-in screen stays dark after an idle stretch, `karchy-brightness-display undim` puts back the level noted in `/var/lib/karchy/brightness-dim/<uid>`. That note survives a reboot. Root's `karchy-backlight-dim@.service` (`/usr/lib/karchy/backlight-dim`) puts the level back before systemd saves the backlight at shutdown, and undoes a dimming an earlier boot left. The session undims when it starts and ends (`karchy-brightness-restore.service`). A level set since the dimming is never changed. Do not edit or remove the note by hand. `karchy-shell idle status` shows `dimAfter` (seconds idle before dimming, 0 for never) and `dimmed`, and for the screensaver `screensaver` (the time in effect on the power source in use) and `screensaverAfter` (when it starts, 0 when it never does).
-- An external monitor's brightness (`karchy-brightness-display --monitor DP-1 50%`, the display panel's slider, Settings › Displays › Brightness & color) goes to the monitor over DDC/CI, and karchy keeps no level of its own. 3 seconds after the last change karchy tells the monitor to save its settings (`ddcutil scs`), so the level survives the monitor being switched off; a monitor that still comes back at another level after a power cycle doesn't keep levels set over DDC.
-- `karchy system logout`, `karchy system reboot` and `karchy system shutdown` close applications first. An app that keeps a window open (one asking to save its work, as soon as it asks; one only slow to close, after 5 seconds) stops them: the menu names the apps, with "… anyway" (work not saved is lost) or Cancel (the apps stay open). `karchy system firmware-setup` is a restart that opens the firmware's settings screen (UEFI setup) and asks the same questions; where the firmware cannot do that it says so and exits 1 before anything closes. `karchy system suspend`, `karchy system sleep` (logind's choice: suspend-then-hibernate where hibernation is set up) and `karchy system hibernate` sleep. Plain `suspend` never hibernates, so a laptop left in it drains its battery; the menu's Sleep and the login screen's Sleep run `sleep`. The power key's Sleep, Hibernate and Shut down (`powerKey`) run these, so they ask too. Never run reboot, firmware-setup, shutdown or logout without the user's request in the same turn. They end the session that runs the agent.
-- While an update or install runs (`karchy-system-installing` lists it), these ask in the menu first: when it is done (the default, a user unit `karchy-power-pending.service` with a notification to cancel), now anyway (asks for the password first, then closes the apps as above, with the same question about one still open), or cancel. Without a session they do nothing extra, and logind refuses the restart, shut down or sleep. Do not pass `--check-inhibitors=no` to get past it yourself.
-- While someone else is signed in (another account's desktop, text console or SSH session; `karchy system signed-in` names them), restart, shut down, sleep and hibernate ask in the menu first, naming them: "… anyway" or Cancel. With an install running too it is one question, the install's. Going ahead needs no password. The login screen's power buttons ask the same way. Signing out doesn't ask. Before you restart or shut down for the user, run `karchy system signed-in` and tell them who would be signed out.
-- Closing the lid sleeps even during an install (logind's `LidSwitchIgnoreInhibited=yes`); the install goes on after the wake.
-
 ## Power profiles
 
 Power profiles exist where `power-profiles-daemon` is installed, which karchy does on laptops.
@@ -93,16 +83,3 @@ Power profiles exist where `power-profiles-daemon` is installed, which karchy do
 ## Feature toggles
 
 `karchy-toggle <flag> [toggle|on|off]` creates or removes a flag file in `~/.local/state/karchy/toggles/`. It is a small, reversible change. Flags that karchy reads include `suspend-off` and `screensaver-off`. `screensaver-off` stops the screensaver on both power sources whatever Settings › Power says, and the page does not show it: to turn the screensaver off, prefer `karchy-settings-power set screensaver.ac never` and `screensaver.battery never`. A flag that nothing reads does nothing, so check that the flag name appears in `/usr/share/karchy` before you set it.
-
-## Notifications
-
-`karchy-settings-notifications` is the Settings › Notifications page's command.
-
-- `karchy-settings-notifications status` prints Do not disturb, its automatic rules, the popups' corner and every app that has sent a notification, with its mode.
-- `karchy-settings-notifications set <app> <priority|allow|silent|off> [name]` sets one app. `priority` is `allow` that also pops up during Do not disturb (Windows' priority notifications). `silent` keeps the notification in the panel without a popup. `off` drops it. The low-disk warning (`app:karchy-storage`, "Storage") starts on `priority`; every other app starts on `allow`. Take the app key from `status`: `app:<name>`, or `web:<host>` for a site notifying through a browser, which has its own choice (Discord as a web app is `web:discord.com`, apart from `app:brave-origin`).
-- `karchy-settings-notifications dnd <on|off>` switches Do not disturb.
-- `karchy-settings-notifications automatic <game|fullscreen> <on|off>` sets Windows' "Turn on do not disturb automatically": while a game (a window with the `game` tag) has the keyboard, or while an app is in full screen where the person works or where the popups show. Both are on by default. What it holds back waits in the panel; turning Do not disturb off by hand keeps it off until that game or full screen ends; the other one (a full-screen app after a game) turns it on again.
-- `karchy-settings-notifications position <top-right|top-left|bottom-right|bottom-left>` sets the corner of the main display the popups show in (top-right by default).
-- The settings are in `~/.config/karchy/notifications.json`, which the notification service watches. Only an app's choice that differs from its default (so `allow` only for Storage), a rule turned off and a corner other than top-right are written.
-- To send a notification from a script, use `karchy-notification-send`. Read its header for the options.
-- Reminders are `karchy-reminder <minutes> [message]` (Super+Ctrl+R opens its card). Each is a transient systemd user timer `karchy-reminder-<minutes>m-<time>-<pid>.timer`, its message in `$XDG_RUNTIME_DIR/karchy-reminders/`. `karchy-reminder show --json` lists the waiting ones, and `karchy-reminder cancel <unit>` cancels one. The notification of a due reminder has "Snooze 5 min", which runs `karchy-reminder snooze <message>`: the same words as a new 5-minute reminder, set without a confirmation, listed and cancelled like the others. The card's click only closes it (`karchy-notification-send --click-closes`).

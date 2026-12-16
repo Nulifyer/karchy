@@ -48,6 +48,12 @@ The helpers accept fixed lists of choices and Quick install catalog ids only. If
 
 The polkit actions are in `/usr/share/polkit-1/actions/org.karchy*.policy`. Each helper's header comment explains what it accepts and why. Read it before you rely on a helper for something new.
 
+## Settings and passwords
+
+- Displays, input, night light, notifications, default apps, startup apps, accessibility and the user's own SSH keys need none.
+- The timezone, `auto-timezone`, automatic time and `sync` ask for the password in the shell's dialog (`karchy-settings-datetime`); a dismissed dialog exits 1 with `Canceled.`. The clock's format needs none.
+- The SSH server is set up and removed in a terminal, with the password: `karchy-setup-security-sshd` and `karchy-remove-security-sshd`. Run them only when the user asked for the server to change. Opening the machine to SSH is a system-level change.
+
 ## Commands that use sudo
 
 These run `sudo` themselves and expect a terminal:

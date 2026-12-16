@@ -60,12 +60,13 @@ Do not copy a whole default file into `~/.config` to change one value. Write onl
 
 Read [references/privilege.md](references/privilege.md) before any change that needs root.
 
-## Agent skills live in ~/.agents/skills
+## Never end the session unasked
 
-- Put a new skill, or a change to one, in `~/.agents/skills/<name>/`. Every agent sees that folder. Most read it themselves (Codex, Gemini CLI, OpenCode, Copilot, Cursor and others), and their own skills folders are left alone. Claude Code's `~/.claude/skills`, Antigravity's `~/.gemini/config/skills` and Kiro's `~/.kiro/skills` are links to it, so a skill written there lands in `~/.agents/skills` too. Hermes' `~/.hermes/skills` (and each profile's) stays its own folder, with one link per skill in `~/.agents/skills`, made when the skill appears and removed when it goes; don't put a skill for every agent in Hermes' folder.
-- A user path unit runs `karchy-agent-skills` when `~/.agents/skills` gains or loses an entry, when a Hermes profile is made, and when Antigravity's, Kiro's or Hermes' config folder first appears, so nothing needs running by hand after adding a skill or installing an agent.
-- `karchy agent skills status` shows the links. `karchy-agent-skills` manages them: read its header before you change one. Do not replace a link with a real folder; the next `karchy update` moves that folder's contents back into `~/.agents/skills`. Run from a script without a terminal, `karchy-agent-skills` moves nothing unless given `--move`; pass `--no-move` to only link karchy's skills. If the user wants an agent's folder to stay a real folder of its own, `karchy agent skills keep <folder>` makes it so (karchy's skills are then linked into it one by one); `share <folder>` undoes that.
-- The `karchy*` entries there are links into `/usr/share/karchy/agents/skills`. Do not edit them: they are files under `/usr/share/karchy`. `synced/` and `.trash/` belong to Claude Code's skill sync, and a `.system/` there holds Codex's built-in skills; leave them to those agents.
+Do not run `karchy system reboot`, `shutdown`, `logout` or `firmware-setup` unless the user asked for it in the same turn. They end the session that runs you.
+
+## Agent skills
+
+Put a new skill, or a change to one, in `~/.agents/skills/<name>/`. Do not edit the `karchy*` entries there: they are links into `/usr/share/karchy`.
 
 ## Read the reference for the task
 
@@ -73,16 +74,20 @@ Read [references/privilege.md](references/privilege.md) before any change that n
 | --- | --- |
 | [references/desktop.md](references/desktop.md) | looks at the screens or acts on them: lists workspaces, windows or installed apps, opens an app, focuses, moves or closes a window, waits for one, or takes a screenshot of a window or a screen. Read it before using `hyprctl` to answer about windows |
 | [references/layout.md](references/layout.md) | needs to know where a file lives, who owns it, or whether an edit survives an update. Also for hooks, the menu extension and dev mode |
-| [references/settings.md](references/settings.md) | changes something the Settings window shows: displays, input, power, notifications, default apps, security (passwords, fingerprint, FIDO2), SSH and git, date and time, appearance, fonts |
+| [references/settings.md](references/settings.md) | changes something the Settings window shows: displays, input, printers, language and region, default apps, security (passwords, fingerprint, FIDO2), SSH and git, date and time, appearance, fonts |
 | [references/keybindings.md](references/keybindings.md) | adds, changes, removes or looks up a keyboard shortcut. karchy has its own keybinding system with layers; use `karchy-settings-keybindings` |
 | [references/hyprland.md](references/hyprland.md) | touches `~/.config/hypr`, window rules, monitors, autostart, the bar, shell plugins, or needs a reload |
 | [references/themes.md](references/themes.md) | sets, installs, makes or adjusts a theme, a background, the font or the text size |
 | [references/privilege.md](references/privilege.md) | needs root, or meets a password prompt it did not expect |
-| [references/packages.md](references/packages.md) | installs or removes software, runs an update, changes the release channel, or uses Quick install or the AUR |
+| [references/packages.md](references/packages.md) | installs or removes software by package, uses the AUR, runs an update, or changes the release channel |
+| [references/quick-install.md](references/quick-install.md) | installs, removes or suggests an app or a karchy feature from the Quick install catalog |
 | [references/network.md](references/network.md) | changes Wi-Fi, trusted networks, DNS, sharing or the firewall |
 | [references/storage.md](references/storage.md) | touches disks, mounts, network shares, deduplication (bees), disk health or the low-disk warning |
-| [references/power.md](references/power.md) | changes idle times, lid or power-button actions, sleep, hibernation, power profiles or notifications behaviour |
+| [references/power.md](references/power.md) | changes idle times, lid or power-button actions, hibernation, power profiles, battery warnings or the charge limit |
+| [references/session.md](references/session.md) | locks, signs out, restarts, shuts down or sleeps, or finds one of these held up |
+| [references/notifications.md](references/notifications.md) | changes Do not disturb, an app's notifications or their corner, sends one, or sets a reminder |
 | [references/snapshots.md](references/snapshots.md) | takes, lists, boots or restores a restore point (snapshot) |
+| [references/agent-skills.md](references/agent-skills.md) | touches an agent's own skills folder, or a link between it and `~/.agents/skills` |
 
 ## After a change
 
