@@ -2,7 +2,8 @@
 
 # The clipboard history's capture (shell/plugins/clipboard/capture.sh, D-167)
 # against a stand-in wl-paste: which copies become entries, as what, and which
-# are left out. Usage: tests/clipboard-capture.sh
+# are left out. And what karchy-clipboard-paste-text asks wtype to type.
+# Usage: tests/clipboard-capture.sh
 #
 # Needs jq and perl, as the script does. No compositor: the stand-in answers
 # from files.
@@ -142,6 +143,15 @@ is "switched on: the next copy is recorded" "$(run env | jq -r .preview)" "copie
 
 offer 'text/plain' 'no session'
 is "without a session folder nothing is recorded" "$(env PATH="$t/bin:$PATH" CLIP="$t/clip" XDG_RUNTIME_DIR= "$capture" </dev/null)" ""
+
+# karchy-clipboard-paste-text types a text key by key: one that starts with a
+# dash is still the text, not an option of wtype's.
+printf '#!/bin/bash\ncat >/dev/null\n' >"$t/bin/wl-copy"
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" >"$TYPED"\n' >"$t/bin/wtype"
+chmod +x "$t/bin/wl-copy" "$t/bin/wtype"
+env PATH="$t/bin:$PATH" TYPED="$t/typed" "$root/bin/karchy-clipboard-paste-text" "-v is a flag"
+is "a text that starts with a dash is typed as text" "$(cat "$t/typed" 2>/dev/null)" "--
+-v is a flag"
 
 if ((failures > 0)); then
   echo "clipboard-capture: $failures failed"

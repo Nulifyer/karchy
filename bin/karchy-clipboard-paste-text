@@ -42,5 +42,5 @@ if [[ $paste == "true" ]]; then
   karchy-clipboard-paste-keys
 else
   sleep 0.15
-  wtype "$text" 2>/dev/null || true
+  wtype -- "$text" 2>/dev/null || true
 fi
