@@ -3048,8 +3048,10 @@ Item {
       enabled: slot.visible && slot.widgetWidth > 0 && slot.widgetHeight > 0
       propagateComposedEvents: true
       // Only the hovered slot needs the hit test; without the guard every
-      // slot on every monitor re-ran it on each click target change.
-      cursorShape: moduleHover.hovered && root.moduleClickTargetAt(slot, mouseX, mouseY) ? Qt.PointingHandCursor : Qt.ArrowCursor
+      // slot on every monitor re-ran it on each click target change. The
+      // pointer's place comes from the hover handler: this area doesn't track
+      // hover, so its own mouseX and mouseY stay where the last press was.
+      cursorShape: moduleHover.hovered && root.moduleClickTargetAt(slot, moduleHover.point.position.x, moduleHover.point.position.y) ? Qt.PointingHandCursor : Qt.ArrowCursor
       // Do not assign drag.target here: the section's layout places
       // ModuleSlot, and moving slot.x/slot.y by hand fights it. The ghost
       // follows the pointer instead.
