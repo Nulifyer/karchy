@@ -269,6 +269,16 @@ jobs:
       - name: The installer's questions carry karchy's help line from the ISO's folder
         run: tests/installer-gum.sh
 
+  gtk3-modules:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - name: The compiler, GTK 3, json-glib, PyGObject and a session bus, from Arch
+        run: pacman -Syu --noconfirm --needed gcc pkgconf gtk3 json-glib python-gobject dbus
+      - uses: actions/checkout@v4
+      - name: The GTK 3 modules under ASan and UBSan, fed answers the shell never sends (D-209, D-245)
+        run: tests/files-native-sanitizers.sh
+
   fonts:
     runs-on: ubuntu-latest
     steps:
