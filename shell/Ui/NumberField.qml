@@ -181,6 +181,8 @@ Column {
       readOnly: !spin.editable
       validator: spin.validator
       inputMethodHints: Qt.ImhFormattedNumbersOnly
+      Keys.forwardTo: [textMenu]
+      TextMenu { id: textMenu }
 
       Text {
         anchors.fill: parent

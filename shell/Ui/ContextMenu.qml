@@ -66,6 +66,7 @@ Controls.Popup {
 
   modal: false
   focus: true
+  onClosed: PopupGuard.closed()
   padding: Style.spacing.xs
   closePolicy: Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside
   implicitWidth: Math.max(Style.size(200), root.widest + padding * 2)

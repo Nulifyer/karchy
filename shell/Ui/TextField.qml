@@ -77,6 +77,11 @@ TextField {
   placeholderTextColor: enabled ? Commons.Color.secondaryText(foreground)
                                  : Commons.Color.disabledText(Commons.Color.disabledText(foreground))
 
+  // karchy's own menu for the right button, not the one Qt gives its fields.
+  ContextMenu.menu: null
+  Keys.forwardTo: [textMenu]
+  TextMenu { id: textMenu }
+
   onActiveFocusChanged: if (password && activeFocus) Commons.CapsLock.refresh()
   Keys.onPressed: function(event) { if (root.password) Commons.CapsLock.observe(event) }
   Keys.onReleased: function(event) { if (root.password && event.key === Qt.Key_CapsLock) Commons.CapsLock.refresh() }

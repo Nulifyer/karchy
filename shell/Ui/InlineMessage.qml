@@ -138,6 +138,8 @@ BorderSurface {
       text: root.details.trim()
       color: Commons.Color.secondaryText(root.foreground)
       selectionColor: Style.selectionFill
+      Keys.forwardTo: [detailsMenu]
+      TextMenu { id: detailsMenu }
       font.family: Style.font.family
       font.pixelSize: Style.font.bodySmall
     }

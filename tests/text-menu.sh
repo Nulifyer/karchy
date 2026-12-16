@@ -1,0 +1,40 @@
+#!/bin/bash
+# The right-click menu of text fields (shell/Ui/TextMenu.qml): the right
+# button, the menu key and Shift+F10 open it, its entries edit the field, an
+# Escape closes it and not what is behind it, and the keyboard stays in the
+# field all along (Files' rename and the address bar save or close when it
+# leaves them). tools/shell-render.d/TextMenuGallery.qml has the fields.
+# Needs quickshell; about 10 s.
+# Usage: tests/text-menu.sh
+set -u
+root=$(cd "$(dirname "$0")/.." && pwd)
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
+
+# Cut by the menu key; pasted twice by the right button and Shift+F10; Escape
+# closes the menu, then reaches the field; a password is never cut or copied,
+# so its first entry is Paste.
+got=$("$root/tools/shell-render" --out "$out" --wait 1500 ../tools/shell-render.d/TextMenuGallery.qml \
+  "cut:0x0:click=60,35 text=ab Ctrl+a Menu Return" \
+  "paste:0x0:right=60,35 Return Shift+F10 Return" \
+  "escape:0x0:Menu Escape Escape" \
+  "password:0x0:click=60,85 text=pw Ctrl+a Menu Return" \
+  "read:0x0:right=60,178 Return" 2>&1 | sed -n 's/^ *\(text\|left\|escape\|selected\) /\1 /p' | sed 's/ *$//')
+expected="text name a
+text name ab
+text name
+text name ab
+text name abab
+escape name
+left name
+text password p
+text password pw
+text password ab
+selected Text that can only be selected"
+if [[ $got == "$expected" ]]; then
+  echo "text-menu ok"
+else
+  echo "FAIL the text menu:"
+  diff <(echo "$expected") <(echo "$got")
+  exit 1
+fi

@@ -65,6 +65,7 @@ SizedImage 1.0 SizedImage.qml
 SpeedTestOverlay 1.0 SpeedTestOverlay.qml
 Spinner 1.0 Spinner.qml
 TextField 1.0 TextField.qml
+TextMenu 1.0 TextMenu.qml
 Toggle 1.0 Toggle.qml
 ToggleSwitch 1.0 ToggleSwitch.qml
 singleton WheelGate 1.0 WheelGate.qml

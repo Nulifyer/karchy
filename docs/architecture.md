@@ -184,7 +184,8 @@ Every component owns its look; a caller places it and never overrides its height
 | `PanelHero` | The top of every bar panel: icon (no empty slot without one), title, status line, trailing control. |
 | `PanelSettingsLink` | The foot of every bar panel with a page in Settings (D-247): a rule and a quiet "Sound settings…" link that closes the panel and opens the page (`Panel.settingsSection`, `Panel.showSettings(target)`), with the panel's own quiet links (History) at the trailing edge. A keyboard stop in the panel's cursor model. |
 | `ConfirmDialog` | See above. |
-| `ContextMenu` | A right-click menu, and the menu of a ⋯ or command-bar button: entries of `{ label, icon, keys, run, destructive, checked, enabled, separator }`, opened at a point with `openAt(item, x, y, items)`, kept inside the window. Up and Down (or j and k) move, Enter chooses, Escape closes. Files' menus and Task manager's row menu. |
+| `ContextMenu` | A right-click menu, and the menu of a ⋯ or command-bar button: entries of `{ label, icon, keys, run, destructive, checked, enabled, separator }`, opened at a point with `openAt(item, x, y, items)`, kept inside the window. Up and Down (or j and k), Home and End move, Enter chooses, Escape closes. The menu key and Shift+F10 (`Util.opensMenu(event)`) open it at the row the keyboard is on. An item that asks before it acts ends in "…", and what can't be undone comes last, in red. Files' menus and Task manager's row menu. |
+| `TextMenu` | The right-click menu of text: Cut, Copy, Paste and Select all in a field, Copy and Select all in text that can only be selected. `TextField` and `NumberField` have it; a `TextEdit` takes it as a child, with `Keys.forwardTo` naming it. The keyboard stays in the field while it is open. |
 
 ### Busy
 

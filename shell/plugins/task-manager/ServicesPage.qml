@@ -525,6 +525,8 @@ FocusScope {
               text: log.lines.join("\n")
               color: Commons.Color.foreground
               selectionColor: Style.selectionFill
+              Keys.forwardTo: [logMenu]
+              TextMenu { id: logMenu }
               font.family: Style.monoFontFamily
               font.pixelSize: Style.font.bodySmall
             }

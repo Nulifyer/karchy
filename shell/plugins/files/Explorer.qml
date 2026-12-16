@@ -921,8 +921,8 @@ Item {
         folder.search !== "" && !many ? { label: e.isDir ? Commons.I18n.t("files.openFolderLocation") : Commons.I18n.t("files.openFileLocation"), icon: "files.folder", run: function() { root.openLocation(e) } } : null,
       ].concat(apps).concat(root.archiveRows(e, paths, many)).concat([
         { separator: true },
-        { label: Commons.I18n.t("files.cut"), icon: "files.cut", keys: "Ctrl+X", enabled: root.canWrite, run: root.cut },
-        { label: Commons.I18n.t("files.copy"), icon: "files.copy", keys: "Ctrl+C", run: root.copy },
+        { label: Commons.I18n.t("common.cut"), icon: "files.cut", keys: "Ctrl+X", enabled: root.canWrite, run: root.cut },
+        { label: Commons.I18n.t("common.copy"), icon: "files.copy", keys: "Ctrl+C", run: root.copy },
         e.isDir && !many ? { label: Commons.I18n.t("files.pasteInto"), icon: "files.paste", enabled: FileOps.clipboardHasFiles, run: function() { root.paste(e.location) } } : null,
         { separator: true },
         { label: Commons.I18n.t("files.rename"), icon: "files.rename", keys: "F2", enabled: !many && root.canWrite, run: root.rename },
@@ -942,7 +942,7 @@ Item {
         { label: Commons.I18n.t("files.sortBy"), icon: "files.sort", more: root.sortItems },
         { label: Commons.I18n.t("files.view"), icon: root.layout === "icons" ? "files.view.grid" : "files.view.list", more: root.viewItems },
         { separator: true },
-        { label: Commons.I18n.t("files.paste"), icon: "files.paste", keys: "Ctrl+V", enabled: FileOps.clipboardHasFiles && root.canWrite, run: function() { root.paste() } },
+        { label: Commons.I18n.t("common.paste"), icon: "files.paste", keys: "Ctrl+V", enabled: FileOps.clipboardHasFiles && root.canWrite, run: function() { root.paste() } },
         root.picking ? null : { label: Commons.I18n.t("files.openTerminal"), icon: "files.terminal", enabled: folder.isLocal, run: function() { root.openTerminal(root.location) } },
         { separator: true },
         root.pinned ? { label: Commons.I18n.t("files.unpin"), icon: "files.pin.off", run: function() { root.unpin(root.location) } }

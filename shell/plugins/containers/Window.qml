@@ -1514,6 +1514,8 @@ Item {
               text: root.logsText !== "" ? root.logsText : (logsProc.running && !logsProc.done ? Commons.I18n.t("containers.readingLogs") : Commons.I18n.t("containers.noOutput"))
               color: root.logsText !== "" ? Commons.Color.foreground : Commons.Color.textSecondary
               selectionColor: Style.selectionFill
+              Keys.forwardTo: [logsMenu]
+              TextMenu { id: logsMenu }
               font.family: Style.font.mono
               font.pixelSize: Style.font.bodySmall
             }
