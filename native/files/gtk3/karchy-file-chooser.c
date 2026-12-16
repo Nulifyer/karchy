@@ -24,9 +24,11 @@
  *   so do the check buttons and combo boxes of an app's extra widget, and
  *   what was chosen is set back on them. Anything else in an extra widget
  *   (a preview, a list) keeps its state.
- * - When Files can't answer (the shell isn't running, the call fails, or
- *   the dialog has no accept button to answer with), GTK's own dialog
- *   shows as before. KARCHY_FILE_CHOOSER=gtk turns the module off.
+ * - When Files can't answer (the shell isn't running, the call fails, the
+ *   name's owner doesn't take the pick within ACK_SECONDS, or the dialog
+ *   has no accept button to answer with), GTK's own dialog shows as
+ *   before. An answer that isn't one (not JSON, no files) is a cancel.
+ *   KARCHY_FILE_CHOOSER=gtk turns the module off.
  *
  * Two of GTK 3.24's private interface layouts are used (GTK 3 is frozen;
  * their sizes are checked at load, and a mismatch turns the module off):
@@ -44,6 +46,8 @@
 #define PICKER_NAME "org.karchy.FilePicker"
 #define PICKER_PATH "/org/karchy/FilePicker"
 #define PICKER_IFACE "org.karchy.FilePicker"
+/* How long Files has to take a pick (see start_pick). */
+#define ACK_SECONDS 5
 
 /* gtk/gtkfilechooserprivate.h, GTK 3.24 */
 typedef struct {
@@ -134,6 +138,9 @@ typedef struct {
   GFile *folder;
   GFile *selected;
   gulong destroy_handler;
+  /* Waiting for Files to take the pick (its Accepted signal). */
+  guint ack_timeout;
+  guint ack_signal;
 } State;
 
 static void
@@ -164,11 +171,29 @@ release_grab (State *s)
     }
 }
 
+static GDBusConnection *session_bus (void);
+
+static void
+stop_waiting_ack (State *s)
+{
+  if (s->ack_timeout)
+    {
+      g_source_remove (s->ack_timeout);
+      s->ack_timeout = 0;
+    }
+  if (s->ack_signal)
+    {
+      g_dbus_connection_signal_unsubscribe (session_bus (), s->ack_signal);
+      s->ack_signal = 0;
+    }
+}
+
 static void
 state_free (State *s)
 {
   if (s->idle)
     g_source_remove (s->idle);
+  stop_waiting_ack (s);
   release_grab (s);
   g_free (s->request);
   g_slist_free_full (s->files, g_object_unref);
@@ -227,6 +252,7 @@ state_of (gpointer dialog, gboolean create)
 static void
 cancel_pick (State *s)
 {
+  stop_waiting_ack (s);
   if (!s->request)
     return;
   GDBusConnection *bus = session_bus ();
@@ -533,11 +559,14 @@ add_filter_json (JsonBuilder *b, GtkFileFilter *filter)
   g_variant_unref (v);
 }
 
+/* A D-Bus string is UTF-8: a folder or name that isn't (a file name is
+ * bytes) is sent empty, and Files opens at its usual place. What Files
+ * answers comes back as URIs, which carry any bytes. */
 static void
 add_member_string (JsonBuilder *b, const char *name, const char *value)
 {
   json_builder_set_member_name (b, name);
-  json_builder_add_string_value (b, value ? value : "");
+  json_builder_add_string_value (b, value && g_utf8_validate (value, -1, NULL) ? value : "");
 }
 
 static void
@@ -661,34 +690,66 @@ build_request (State *s, gint accept)
 
 static void respond (State *s, gint response);
 
-static void
+/* A member or element when it is a string; NULL otherwise. */
+static const char *
+string_of (JsonNode *node)
+{
+  return node && JSON_NODE_HOLDS_VALUE (node) && json_node_get_value_type (node) == G_TYPE_STRING
+    ? json_node_get_string (node) : NULL;
+}
+
+static JsonArray *
+array_of (JsonNode *node)
+{
+  return node && JSON_NODE_HOLDS_ARRAY (node) ? json_node_get_array (node) : NULL;
+}
+
+/* Files' answer into the dialog. FALSE when it isn't one: not an object,
+ * or no files, or a file that isn't a URI. The pick is then canceled, never
+ * accepted with nothing in it. */
+static gboolean
 apply_answer (State *s, const char *text)
 {
   JsonParser *parser = json_parser_new ();
-  if (!json_parser_load_from_data (parser, text ? text : "{}", -1, NULL)
+  if (!text || !json_parser_load_from_data (parser, text, -1, NULL)
       || !JSON_NODE_HOLDS_OBJECT (json_parser_get_root (parser)))
     {
       g_object_unref (parser);
-      return;
+      return FALSE;
     }
   JsonObject *o = json_node_get_object (json_parser_get_root (parser));
   GtkFileChooser *chooser = GTK_FILE_CHOOSER (s->dialog);
 
+  JsonArray *uris = array_of (json_object_get_member (o, "uris"));
+  guint count = uris ? json_array_get_length (uris) : 0;
+  for (guint i = 0; i < count; i++)
+    {
+      const char *uri = string_of (json_array_get_element (uris, i));
+      char *scheme = uri ? g_uri_parse_scheme (uri) : NULL;
+      gboolean is_uri = scheme != NULL;
+      g_free (scheme);
+      if (!is_uri)
+        count = 0;
+    }
+  if (count == 0)
+    {
+      g_object_unref (parser);
+      return FALSE;
+    }
   g_slist_free_full (s->files, g_object_unref);
   s->files = NULL;
-  JsonArray *uris = json_object_has_member (o, "uris") ? json_object_get_array_member (o, "uris") : NULL;
-  for (guint i = 0; uris && i < json_array_get_length (uris); i++)
-    s->files = g_slist_append (s->files, g_file_new_for_uri (json_array_get_string_element (uris, i)));
+  for (guint i = 0; i < count; i++)
+    s->files = g_slist_append (s->files, g_file_new_for_uri (string_of (json_array_get_element (uris, i))));
   s->answered = TRUE;
 
-  JsonArray *choices = json_object_has_member (o, "choices") ? json_object_get_array_member (o, "choices") : NULL;
+  JsonArray *choices = array_of (json_object_get_member (o, "choices"));
   for (guint i = 0; choices && i < json_array_get_length (choices); i++)
     {
-      JsonArray *pair = json_array_get_array_element (choices, i);
+      JsonArray *pair = array_of (json_array_get_element (choices, i));
       if (!pair || json_array_get_length (pair) != 2)
         continue;
-      const char *id = json_array_get_string_element (pair, 0);
-      const char *value = json_array_get_string_element (pair, 1);
+      const char *id = string_of (json_array_get_element (pair, 0));
+      const char *value = string_of (json_array_get_element (pair, 1));
       if (!id || !value)
         continue;
       gboolean extra = FALSE;
@@ -707,13 +768,15 @@ apply_answer (State *s, const char *text)
         gtk_file_chooser_set_choice (chooser, id, value);
     }
 
-  if (json_object_has_member (o, "currentFilter"))
+  JsonNode *filter = json_object_get_member (o, "currentFilter");
+  if (filter && JSON_NODE_HOLDS_VALUE (filter) && json_node_get_value_type (filter) == G_TYPE_INT64)
     {
-      gint64 index = json_object_get_int_member (o, "currentFilter");
+      gint64 index = json_node_get_int (filter);
       if (index >= 0 && index < s->filters->len)
         gtk_file_chooser_set_filter (chooser, g_ptr_array_index (s->filters, index));
     }
   g_object_unref (parser);
+  return TRUE;
 }
 
 typedef struct {
@@ -743,6 +806,7 @@ picked (GObject *source, GAsyncResult *res, gpointer data)
   if (s && s->request && s->generation == call->generation)
     {
       g_clear_pointer (&s->request, g_free);
+      stop_waiting_ack (s);
       release_grab (s);
       if (!reply)
         {
@@ -755,11 +819,8 @@ picked (GObject *source, GAsyncResult *res, gpointer data)
           guint32 response = 2;
           const char *text = NULL;
           g_variant_get (reply, "(u&s)", &response, &text);
-          if (response == 0)
-            {
-              apply_answer (s, text);
-              respond (s, accept_response (GTK_DIALOG (dialog)));
-            }
+          if (response == 0 && apply_answer (s, text))
+            respond (s, accept_response (GTK_DIALOG (dialog)));
           else
             respond (s, cancel_response (GTK_DIALOG (dialog)));
         }
@@ -782,6 +843,30 @@ respond (State *s, gint response)
   gtk_dialog_response (GTK_DIALOG (dialog), response);
   answering = NULL;
   g_object_unref (dialog);
+}
+
+static void
+accepted (GDBusConnection *bus, const char *sender, const char *path, const char *iface, const char *signal,
+          GVariant *params, gpointer data)
+{
+  State *s = data;
+  const char *id = NULL;
+  if (s->request && g_variant_is_of_type (params, G_VARIANT_TYPE ("(s)")))
+    {
+      g_variant_get (params, "(&s)", &id);
+      if (g_strcmp0 (id, s->request) == 0)
+        stop_waiting_ack (s);
+    }
+}
+
+static gboolean
+not_accepted (gpointer data)
+{
+  State *s = data;
+  s->ack_timeout = 0;
+  cancel_pick (s);
+  fall_back (s);
+  return G_SOURCE_REMOVE;
 }
 
 static gboolean
@@ -812,6 +897,14 @@ start_pick (gpointer data)
       s->grab = gtk_invisible_new_for_screen (gtk_widget_get_screen (dialog));
       gtk_grab_add (s->grab);
     }
+
+  /* Files says Accepted when it has the pick; then the person has all the
+   * time they want. A shell that holds the name but doesn't take the pick
+   * within ACK_SECONDS gets it taken back, and GTK's dialog shows. */
+  stop_waiting_ack (s);
+  s->ack_signal = g_dbus_connection_signal_subscribe (bus, PICKER_NAME, PICKER_IFACE, "Accepted", PICKER_PATH,
+                                                      s->request, G_DBUS_SIGNAL_FLAGS_NONE, accepted, s, NULL);
+  s->ack_timeout = g_timeout_add_seconds (ACK_SECONDS, not_accepted, s);
 
   Call *call = g_new0 (Call, 1);
   g_weak_ref_init (&call->dialog, dialog);

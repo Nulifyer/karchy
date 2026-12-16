@@ -18,7 +18,8 @@
  * - The answer comes back on the same connection: the check buttons are set
  *   as they were left, then the dialog's response is the chosen button's id,
  *   or GTK_RESPONSE_DELETE_EVENT for Escape or the window's close, as GTK's
- *   own dialog gives for those. gtk_dialog_run returns it, and "response"
+ *   own dialog gives for those, and for an answer that names no button of
+ *   the dialog. gtk_dialog_run returns it, and "response"
  *   handlers get it.
  * - A dialog with anything else in it (an entry, a list, an expander, a
  *   button without words) is GTK's, as before. So is every dialog when the
@@ -464,6 +465,29 @@ current (Call *call, GtkWidget **dialog)
   return NULL;
 }
 
+/* A member of the answer when it is of `type`; NULL otherwise. */
+static JsonNode *
+value_member (JsonObject *o, const char *name, GType type)
+{
+  JsonNode *node = o ? json_object_get_member (o, name) : NULL;
+  return node && JSON_NODE_HOLDS_VALUE (node) && json_node_get_value_type (node) == type ? node : NULL;
+}
+
+/* The button an answer names: digits only, one of the dialog's buttons.
+ * -1 for anything else, which is taken as the dialog dismissed: a reply
+ * that doesn't parse never picks a button. */
+static gint
+button_index (const char *button, guint count)
+{
+  if (!button || !*button || strlen (button) > 9)
+    return -1;
+  for (const char *c = button; *c; c++)
+    if (!g_ascii_isdigit (*c))
+      return -1;
+  guint64 index = g_ascii_strtoull (button, NULL, 10);
+  return index < count ? (gint) index : -1;
+}
+
 static void
 answer (State *s, const char *line)
 {
@@ -473,24 +497,20 @@ answer (State *s, const char *line)
       && JSON_NODE_HOLDS_OBJECT (json_parser_get_root (parser)))
     {
       JsonObject *o = json_node_get_object (json_parser_get_root (parser));
-      if (json_object_has_member (o, "checks"))
+      JsonNode *checks_node = json_object_get_member (o, "checks");
+      JsonObject *checks = checks_node && JSON_NODE_HOLDS_OBJECT (checks_node) ? json_node_get_object (checks_node) : NULL;
+      for (guint i = 0; checks && i < s->checks->len; i++)
         {
-          JsonObject *checks = json_object_get_object_member (o, "checks");
-          for (guint i = 0; checks && i < s->checks->len; i++)
-            {
-              char *id = g_strdup_printf ("%u", i);
-              if (json_object_has_member (checks, id))
-                gtk_toggle_button_set_active (g_ptr_array_index (s->checks, i), json_object_get_boolean_member (checks, id));
-              g_free (id);
-            }
+          char *id = g_strdup_printf ("%u", i);
+          JsonNode *checked = value_member (checks, id, G_TYPE_BOOLEAN);
+          if (checked)
+            gtk_toggle_button_set_active (g_ptr_array_index (s->checks, i), json_node_get_boolean (checked));
+          g_free (id);
         }
-      const char *button = json_object_has_member (o, "button") ? json_object_get_string_member (o, "button") : NULL;
-      if (button && *button)
-        {
-          guint64 index = g_ascii_strtoull (button, NULL, 10);
-          if (index < s->buttons->len)
-            response = gtk_dialog_get_response_for_widget (GTK_DIALOG (s->dialog), g_ptr_array_index (s->buttons, index));
-        }
+      JsonNode *button = value_member (o, "button", G_TYPE_STRING);
+      gint index = button_index (button ? json_node_get_string (button) : NULL, s->buttons->len);
+      if (index >= 0)
+        response = gtk_dialog_get_response_for_widget (GTK_DIALOG (s->dialog), g_ptr_array_index (s->buttons, index));
     }
   g_object_unref (parser);
 

@@ -60,6 +60,11 @@ def answered(source, res):
     loop.quit()
 
 
+# The pick is taken at once (Accepted, to this caller), though nobody has
+# chosen yet: the GTK 3 module waits only so long for that.
+accepted = []
+bus.signal_subscribe("org.karchy.FilePicker", "org.karchy.FilePicker", "Accepted", "/org/karchy/FilePicker", None,
+                     Gio.DBusSignalFlags.NONE, lambda *a: accepted.append(a[5].unpack()[0]))
 bus.call("org.karchy.FilePicker", "/org/karchy/FilePicker", "org.karchy.FilePicker", "Pick",
          GLib.Variant("(s)", (json.dumps({"id": "/r/3", "kind": "open", "title": "wait"}),)), GLib.VariantType("(us)"),
          Gio.DBusCallFlags.NONE, 10000, None, answered)
@@ -69,6 +74,7 @@ GLib.timeout_add(300, lambda: bus.call("org.karchy.FilePicker", "/org/karchy/Fil
 GLib.timeout_add_seconds(8, loop.quit)
 loop.run()
 check("Close answers a waiting pick with 1", got.get("reply") == (1, ""))
+check("a pick is Accepted before it is answered", accepted == ["/r/3"])
 
 # A caller that leaves the bus during its pick (an app that quit, D-209)
 # takes the pick with it: the same id is free again afterwards.

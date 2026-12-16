@@ -17,6 +17,8 @@ class QDBusServiceWatcher;
 //   Pick(s request) -> (u response, s result)   answered when the person is
 //                                               done (0 chosen, 1 canceled)
 //   Close(s id)                                 the app gave up waiting
+//   signal Accepted(s id)                       sent to the caller alone
+//                                               when Pick takes the request
 //
 // A caller that leaves the bus (an app that quit or crashed during the
 // pick; the GTK 3 module calls from inside the app, D-209) takes its

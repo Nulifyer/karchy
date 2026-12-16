@@ -73,6 +73,11 @@ void FilePicker::pick(const QString &json, const QDBusMessage &message) {
   }
   m_pending.insert(id, message);
   m_callers->addWatchedService(message.service());
+  // The pick is taken: a caller that waits only so long for this (the GTK 3
+  // module) then waits for the person, however long they take.
+  QDBusMessage accepted = QDBusMessage::createTargetedSignal(message.service(), Path, Service, QStringLiteral("Accepted"));
+  accepted << id;
+  QDBusConnection::sessionBus().send(accepted);
   Q_EMIT requested(id, request);
 }
 

@@ -35,7 +35,9 @@ def check(name, ok, detail=""):
 class Service:
     """The shell's prompt service, as far as the module sees it: one JSON
     line in, one JSON line out. `answer` is what the next question gets: a
-    dict to send, "hang" to answer nothing, "drop" to close at once."""
+    dict to send, bytes to send as they are and close, ("late", seconds,
+    dict) to send after a wait, "hang" to answer nothing, "drop" to close at
+    once."""
 
     def __init__(self):
         self.requests = []
@@ -65,7 +67,20 @@ class Service:
         if answer == "drop":
             conn.close()
             return
-        if answer != "hang":
+        if isinstance(answer, bytes):
+            try:
+                conn.sendall(answer)
+            except OSError:
+                pass
+            conn.close()
+            return
+        if isinstance(answer, tuple):
+            time.sleep(answer[1])
+            try:
+                conn.sendall((json.dumps(answer[2]) + "\n").encode())
+            except OSError:
+                pass
+        elif answer != "hang":
             time.sleep(0.15)
             conn.sendall((json.dumps(answer) + "\n").encode())
         # Waits for the module to close its end.
@@ -190,6 +205,68 @@ pump(0.5)
 d.destroy()
 pump(0.5)
 check("destroy: the shell's question ends", service.closed[closed:] == [True], service.closed[closed:])
+
+# Answers the real shell never sends: none of them picks a button; each is
+# the dialog dismissed, as Escape is.
+def dismissed(name, answer, seconds=1.0):
+    d = message("Discard the changes?")
+    d.add_button("_Discard", Gtk.ResponseType.REJECT)
+    d.add_button("_Cancel", Gtk.ResponseType.CANCEL)
+    got = []
+    d.connect("response", lambda w, r: got.append(r))
+    service.answer = answer
+    d.show()
+    pump(seconds)
+    check("bad answer: " + name, got == [Gtk.ResponseType.DELETE_EVENT] and not d.mapped, (got, d.mapped))
+    d.destroy()
+
+
+dismissed("a word for the button", {"button": "abc"})
+dismissed("digits and more", {"button": "0x"})
+dismissed("a sign", {"button": "-1"})
+dismissed("a space", {"button": " 0"})
+dismissed("a button past the last", {"button": "2"})
+dismissed("a huge number", {"button": "4294967296"})
+dismissed("a number, not a string", {"button": 0})
+dismissed("checks that aren't an object", {"checks": "yes", "button": "x"})
+dismissed("truncated JSON", b'{"button": "0"')
+dismissed("truncated JSON on a line", b'{"button": "0", "che\n')
+dismissed("not an object", b'["0"]\n')
+dismissed("a 1 MB line of junk", b"x" * (1 << 20) + b"\n", 2.0)
+
+# A 1 MB answer that is well formed is still its answer.
+d = message("Keep it?")
+d.add_button("_Keep", Gtk.ResponseType.OK)
+got = []
+d.connect("response", lambda w, r: got.append(r))
+service.answer = {"button": "0", "checks": {"0": "true"}, "padding": "x" * (1 << 20)}
+d.show()
+pump(2.0)
+check("1 MB answer: its button", got == [Gtk.ResponseType.OK], got)
+d.destroy()
+
+# A shell slow to answer is waited for: the person may still be reading.
+d = message("Slow?")
+d.add_button("_OK", Gtk.ResponseType.OK)
+got = []
+d.connect("response", lambda w, r: got.append(r))
+service.answer = ("late", 1.5, {"button": "0"})
+d.show()
+pump(2.5)
+check("late: the answer when it comes", got == [Gtk.ResponseType.OK] and not d.mapped, (got, d.mapped))
+d.destroy()
+
+# An answer after the app took the question back goes nowhere.
+d = message("Gone?")
+d.add_button("_OK", Gtk.ResponseType.OK)
+got = []
+d.connect("response", lambda w, r: got.append(r))
+service.answer = ("late", 0.5, {"button": "0"})
+d.show()
+pump(0.2)
+d.destroy()
+pump(1.0)
+check("late after destroy: no response", got == [], got)
 
 # Something the shell doesn't draw (an entry): GTK's own dialog, no question.
 d = message("Rename to:")

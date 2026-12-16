@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """A stand-in for the shell's org.karchy.FilePicker, for gtk3-dialogs.py:
-each Pick is answered by the scenario its title names, after a moment (a
-person choosing), and every request and Close is written to the log, one
-JSON line each.
+each Pick is taken (the Accepted signal, to the caller alone) and answered
+by the scenario its title names, after a moment (a person choosing), and
+every request and Close is written to the log, one JSON line each. A
+scenario's result may be text, sent as it is: answers the real shell never
+gives.
 
     gtk3-picker-stub.py <log>
 """
@@ -42,8 +44,18 @@ def answer(request):
     if title == "leave":
         # Files goes away during the pick.
         os._exit(0)
-    if title == "never":
+    if title in ("never", "silent"):
         return None
+    raw = {
+        "truncated": '{"uris": ["file:///tmp/karchy-gtk3/a.txt"',
+        "not-object": '["file:///tmp/karchy-gtk3/a.txt"]',
+        "no-uris": "{}",
+        "uri-number": '{"uris": [1]}',
+        "not-uri": '{"uris": ["/tmp/karchy-gtk3/a.txt"]}',
+        "junk-1mb": "x" * (1 << 20),
+    }
+    if title in raw:
+        return 0, raw[title]
     files = {
         "open": ["file:///tmp/karchy-gtk3/a.txt"],
         "async": ["file:///tmp/karchy-gtk3/a.txt"],
@@ -56,6 +68,7 @@ def answer(request):
         "extra": ["file:///tmp/karchy-gtk3/a.txt"],
         "again": ["file:///tmp/karchy-gtk3/b.txt"],
         "button": ["file:///tmp/karchy-gtk3/sub"],
+        "bytes": ["file:///tmp/karchy-gtk3/caf%E9.txt"],
     }.get(title, ["file:///tmp/karchy-gtk3/a.txt"])
     result = {"uris": files}
     if title == "choices":
@@ -65,6 +78,11 @@ def answer(request):
         result["choices"] = [["karchy-extra-0", "1"]]
     if title == "extra":
         result["choices"] = [["karchy-extra-0", "true"], ["karchy-extra-1", "2"]]
+    if title == "bad-types":
+        result["choices"] = "utf16"
+        result["currentFilter"] = "1"
+    if title == "answer-1mb":
+        result["padding"] = "x" * (1 << 20)
     return 0, result
 
 
@@ -80,16 +98,26 @@ def on_call(conn, sender, path, iface, method, params, invocation):
     (text,) = params.unpack()
     request = json.loads(text)
     log({"request": request})
+    title = request["title"]
+    # "silent": a Files that holds the name but never takes the pick; its
+    # answer comes long after. "slow": taken, then a person slower than
+    # the module waits for Files to take a pick.
+    if title != "silent":
+        conn.emit_signal(sender, "/org/karchy/FilePicker", "org.karchy.FilePicker", "Accepted",
+                         GLib.Variant("(s)", (request["id"],)))
     reply = answer(request)
-    if reply is None:
+    if title == "silent":
+        reply = (0, {"uris": ["file:///tmp/karchy-gtk3/a.txt"]})
+    elif reply is None:
         waiting[request["id"]] = invocation
         return
 
     def later():
-        invocation.return_value(GLib.Variant("(us)", (reply[0], json.dumps(reply[1]))))
+        text = reply[1] if isinstance(reply[1], str) else json.dumps(reply[1])
+        invocation.return_value(GLib.Variant("(us)", (reply[0], text)))
         return False
 
-    GLib.timeout_add(150, later)
+    GLib.timeout_add(7000 if title in ("silent", "slow") else 150, later)
 
 
 bus = Gio.bus_get_sync(Gio.BusType.SESSION)

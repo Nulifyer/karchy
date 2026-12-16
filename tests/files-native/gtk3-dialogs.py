@@ -313,6 +313,69 @@ d.destroy()
 pump(0.5)
 check("destroyed: Files closes the pick", any(e.get("close") == pending for e in entries()), entries()[-2:])
 
+# Answers the real Files never gives: none is taken as a choice.
+for title in ("truncated", "not-object", "no-uris", "uri-number", "not-uri", "junk-1mb"):
+    d = dialog(title)
+    r = d.run()
+    check("bad answer is a cancel: " + title, r == Gtk.ResponseType.CANCEL and not d.mapped, (r, d.mapped))
+    d.destroy()
+
+# Members of the wrong type are passed over; the files still count.
+d = dialog("bad-types")
+named = Gtk.FileFilter()
+named.set_name("Text")
+d.add_filter(named)
+r = d.run()
+check("bad types: still the files", r == Gtk.ResponseType.ACCEPT and d.get_filename() == DIR + "/a.txt", (r, d.get_filename()))
+d.destroy()
+
+# A well-formed answer of 1 MB is still the answer.
+d = dialog("answer-1mb")
+r = d.run()
+check("1 MB answer: the file", r == Gtk.ResponseType.ACCEPT and d.get_filename() == DIR + "/a.txt", (r, d.get_filename()))
+d.destroy()
+
+# A name that isn't UTF-8 comes back as the bytes it is.
+d = dialog("bytes")
+r = d.run()
+check("a name that isn't UTF-8", r == Gtk.ResponseType.ACCEPT
+      and d.get_filename() == os.fsdecode(b"/tmp/karchy-gtk3/caf\xe9.txt"), (r, d.get_filename()))
+d.destroy()
+
+# A folder that isn't UTF-8 can't be named to Files: it opens at its usual
+# place, and the pick is still Files'.
+odd = os.fsdecode(b"/tmp/karchy-gtk3/caf\xe9")
+os.makedirs(odd, exist_ok=True)
+d = dialog("open")
+d.set_current_folder(odd)
+r = d.run()
+check("a folder that isn't UTF-8: still Files", r == Gtk.ResponseType.ACCEPT and not d.mapped
+      and last_request().get("currentFolder") == "", (r, d.mapped, last_request().get("currentFolder")))
+d.destroy()
+
+# A person slower than the wait for Files to take the pick is waited for.
+d = dialog("slow")
+r = d.run()
+check("slow: the answer when the person is done", r == Gtk.ResponseType.ACCEPT and not d.mapped, (r, d.mapped))
+d.destroy()
+
+# Files holds the name but never takes the pick: after a few seconds the pick
+# is taken back and GTK's dialog shows; Files' late answer changes nothing.
+d = dialog("silent")
+d.connect("map", lambda w: GLib.timeout_add(100, lambda: w.response(Gtk.ResponseType.CANCEL) and False))
+started = time.time()
+r = d.run()
+waited = time.time() - started
+pending = last_request().get("id")
+check("silent: GTK's dialog after the wait", d.mapped and r == Gtk.ResponseType.CANCEL and 4 < waited < 7, (d.mapped, r, waited))
+check("silent: no grab left", Gtk.grab_get_current() is None)
+check("silent: Files is told to close the pick", any(e.get("close") == pending for e in entries()), entries()[-2:])
+got = []
+d.connect("response", lambda w, r: got.append(r))
+pump(3.0)
+check("silent: the late answer goes nowhere", got == [], got)
+d.destroy()
+
 # Files goes away during the pick: GTK's own dialog, so the app gets an answer.
 d = dialog("leave")
 d.connect("map", lambda w: GLib.timeout_add(100, lambda: w.response(Gtk.ResponseType.CANCEL) and False))
