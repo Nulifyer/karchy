@@ -74,10 +74,20 @@ osd() {
   karchy-osd -i net.airplane -m "$message" >/dev/null 2>&1 || true
 }
 
-# The types of the radios that are on now ("wlan bluetooth").
+# The types of the radios that are on now ("wlan bluetooth"). Bluetooth is its
+# controllers' switches (hci*) where there are any: karchy-bluetooth-power
+# turns it off by blocking those and leaves a laptop's platform switch alone,
+# which would otherwise read as Bluetooth on.
 radios_on() {
   rfkill -J 2>/dev/null |
-    jq -r '[(.rfkilldevices // [])[] | select(.soft == "unblocked") | .type] | unique | join(" ")' 2>/dev/null || true
+    jq -r '
+      (.rfkilldevices // []) as $d
+      | ($d | any(.type == "bluetooth" and ((.device // "") | startswith("hci")))) as $controllers
+      | [ $d[]
+          | select(.soft == "unblocked")
+          | select(.type != "bluetooth" or ($controllers | not) or ((.device // "") | startswith("hci")))
+          | .type ]
+      | unique | join(" ")' 2>/dev/null || true
 }
 
 set_mode() {

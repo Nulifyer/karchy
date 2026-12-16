@@ -11,17 +11,17 @@ fails=0
 t() { local name=$1; shift; if "$@"; then echo "ok   $name"; else echo "FAIL $name"; fails=1; fi; }
 
 mkdir "$T/bin"
-# The radios are lines "<type> <soft>" in $RADIO_FILE.
+# The radios are lines "<type> <soft> [device]" in $RADIO_FILE.
 cat >"$T/bin/rfkill" <<'S'
 #!/bin/bash
 case $1 in
   -J)
-    jq -Rn '{rfkilldevices: [inputs | split(" ") | {type: .[0], soft: .[1], hard: "unblocked"}]}' "$RADIO_FILE" ;;
+    jq -Rn '{rfkilldevices: [inputs | split(" ") | {type: .[0], soft: .[1], hard: "unblocked", device: (.[2] // "")}]}' "$RADIO_FILE" ;;
   block|unblock)
     state=blocked; [[ $1 == "unblock" ]] && state=unblocked
-    while read -r type soft; do
+    while read -r type soft device; do
       [[ $2 == "all" || $2 == "$type" ]] && soft=$state
-      echo "$type $soft"
+      echo "$type $soft${device:+ $device}"
     done <"$RADIO_FILE" >"$RADIO_FILE.new"
     mv "$RADIO_FILE.new" "$RADIO_FILE" ;;
 esac
@@ -40,6 +40,19 @@ t "on: status says on" test "$("$P" status)" = on
 "$P" off
 t "off: Wi-Fi back on, Bluetooth that was off stays off" test "$(radios)" = "wlan unblocked,bluetooth blocked,"
 t "off: status says off" test "$("$P" status)" = off
+
+# A laptop with a platform Bluetooth switch beside the controller's: Bluetooth
+# turned off blocks the controller's only (karchy-bluetooth-power).
+printf 'wlan unblocked phy0\nbluetooth unblocked tpacpi_bluetooth_sw\nbluetooth blocked hci0\n' >"$RADIO_FILE"
+"$P" on
+"$P" off
+t "off: Bluetooth turned off at its controller stays off beside a platform switch" \
+  test "$(radios)" = "wlan unblocked phy0,bluetooth blocked tpacpi_bluetooth_sw,bluetooth blocked hci0,"
+printf 'wlan blocked phy0\nbluetooth unblocked tpacpi_bluetooth_sw\nbluetooth unblocked hci0\n' >"$RADIO_FILE"
+"$P" on
+"$P" off
+t "off: Bluetooth that was on comes back, Wi-Fi that was off stays off" \
+  test "$(radios)" = "wlan blocked phy0,bluetooth unblocked tpacpi_bluetooth_sw,bluetooth unblocked hci0,"
 
 printf 'wlan blocked\nbluetooth blocked\n' >"$RADIO_FILE"
 "$P" on
