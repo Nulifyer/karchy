@@ -1,0 +1,71 @@
+// The idle service (shell/plugins/services/idle/Service.qml): who counts as
+// back while the screensaver starts, and what ends a screensaver it started.
+// Its own functions and handlers run here against stand-ins for the idle
+// monitor, the timers, the screensaver and the commands
+// (tests/lib/qml-handlers.js). The times themselves are tests/idle-times.js.
+// Usage: bun tests/idle-service.js "$PWD"
+const assert = require("assert")
+const root = process.argv[2] || "."
+const { read, timer, process: command } = require("./lib/qml-handlers.js")
+const qml = read(root + "/shell/plugins/services/idle/Service.qml")
+const eq = (a, b, msg) => assert.deepStrictEqual(a, b, msg)
+
+// An idle stretch whose screensaver started a moment ago: the launch grace
+// runs, the lock is still to come.
+function idleStretch(properties) {
+  const state = Object.assign({
+    Date, Math,
+    idleEnabled: true, idledThisCycle: true, lockEnabled: true,
+    screensaverStartedThisCycle: true, screensaverShown: true,
+    screenOffThisCycle: false, suspendWaiting: false, idleSince: Date.now() - 150000,
+    idleInhibited: false,
+    idleMonitor: { isIdle: true },
+    screensaverLaunchGraceTimer: timer({ running: true }),
+    screensaverTimer: timer(), lockTimer: timer({ running: true }), suspendTimer: timer(),
+    screenOffTimer: timer(), dimTimer: timer(),
+    lockProcess: command(), wakeProcess: command(),
+    screensaver: { ended: [], end: reason => { state.screensaver.ended.push(reason) } },
+    events: [],
+    logEvent: (event, details) => { state.events.push(details ? event + ": " + details : event) },
+    undimScreen: () => {},
+    sessionLocked: () => false
+  }, properties)
+  qml.define(state, ["runProcess", "endScreensaver", "endIdleStretch", "cancelIdleCycle", "lockSystem", "userReturned", "handleActiveSignal"])
+  state.active = () => { state.idleMonitor.isIdle = false; state.handleActiveSignal() }
+  const graceEnded = qml.handler(state, "screensaverLaunchGraceTimer", "onTriggered")
+  state.endGrace = () => { state.screensaverLaunchGraceTimer.running = false; graceEnded() }
+  return state
+}
+const ran = process => process.running && process.command[2]
+
+// ---- A key the screensaver never sees (volume: Hyprland's own binding),
+// pressed in the 3 seconds after it started. The monitor reports it once, and
+// the grace holds it back; when the grace ends, somebody is back.
+let idle = idleStretch()
+idle.active()
+eq([idle.idledThisCycle, idle.screensaver.ended], [true, []], "activity inside the launch grace is held back")
+idle.endGrace()
+eq(idle.screensaver.ended, ["activity"], "the grace ending with somebody back ends the screensaver")
+eq([idle.idledThisCycle, idle.lockTimer.running, ran(idle.wakeProcess)], [false, false, "karchy-system-wake"], "…and the idle stretch, with its lock")
+
+// Nobody came: the screensaver goes on and the lock is still to come.
+idle = idleStretch()
+idle.endGrace()
+eq([idle.idledThisCycle, idle.lockTimer.running, idle.screensaver.ended], [true, true, []], "the grace ending with nobody back changes nothing")
+
+// The launcher did not start it (turned off, a low battery).
+idle = idleStretch({ screensaverShown: false })
+idle.active()
+idle.endGrace()
+eq([idle.idledThisCycle, idle.screensaver.ended, idle.events.includes("idle-cycle-cancel: screensaver-not-running")], [false, [], true], "no screensaver on screen and somebody back: the stretch ends")
+idle = idleStretch({ screensaverShown: false })
+idle.endGrace()
+eq([idle.idledThisCycle, idle.lockTimer.running], [true, true], "no screensaver on screen and nobody back: the lock is still to come")
+
+// After the grace, activity ends both at once.
+idle = idleStretch()
+idle.screensaverLaunchGraceTimer.running = false
+idle.active()
+eq([idle.idledThisCycle, idle.screensaver.ended], [false, ["activity"]], "activity after the grace ends the screensaver and the stretch")
+
+console.log("idle-service: ALL PASS")

@@ -442,14 +442,19 @@ Item {
     }
 
     // Putting the screensaver up can make the compositor report activity, so
-    // the cycle stays armed for its short launch grace.
+    // the cycle stays armed for its short launch grace. The end of the grace
+    // looks again.
     if (root.screensaverStartedThisCycle && screensaverLaunchGraceTimer.running) {
       logEvent("idle-monitor-active", "screensaver cycle remains armed")
       return
     }
 
-    // Input the screensaver never sees (a bound key, a touchscreen) still
-    // means somebody is back.
+    userReturned()
+  }
+
+  // Somebody is back. Input the screensaver never sees (a bound key, a
+  // touchscreen) counts as much as input on it.
+  function userReturned() {
     endScreensaver("activity")
     cancelIdleCycle("activity")
   }
@@ -630,10 +635,13 @@ Item {
     id: screensaverLaunchGraceTimer
     interval: 3000
     repeat: false
+    // Activity inside the grace was held back, and the monitor reports it
+    // only once: still active now, somebody is back. Without the screensaver
+    // on screen (the launcher did not start it) there is nothing to end.
     onTriggered: {
-      if (root.idleEnabled && root.idledThisCycle && root.screensaverStartedThisCycle && !root.screensaverShown && !idleMonitor.isIdle) {
-        root.cancelIdleCycle("screensaver-not-running")
-      }
+      if (!root.idleEnabled || !root.idledThisCycle || !root.screensaverStartedThisCycle || idleMonitor.isIdle) return
+      if (root.screensaverShown) root.userReturned()
+      else root.cancelIdleCycle("screensaver-not-running")
     }
   }
 
