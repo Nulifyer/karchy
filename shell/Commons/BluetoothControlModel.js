@@ -99,18 +99,41 @@ function deviceRow(d) {
   }
 }
 
+// A device's identity in the lists: its address, whatever its case.
+function rowKey(row) {
+  return row ? String(row.address || "").toLowerCase() : ""
+}
+
+// One row for each address. A computer with two controllers has a record of
+// the same device for each: the one that is connected stands for it, else the
+// one that is paired, so a paired device isn't also listed as a new one.
 function deviceLists(devices) {
   var values = toArray(devices)
   var connected = []
   var known = []
   var discovered = []
+  var entries = []
+  var byKey = {}
 
   for (var i = 0; i < values.length; i++) {
     var d = values[i]
     if (!d || !hasHumanName(d)) continue
-    if (d.connected) connected.push(d)
-    else if (d.paired || d.bonded || d.trusted) known.push(d)
-    else discovered.push(d)
+    var rank = d.connected ? 2 : (d.paired || d.bonded || d.trusted) ? 1 : 0
+    var key = rowKey(d)
+    var seen = key !== "" ? byKey[key] : null
+    if (seen) {
+      if (rank > seen.rank) { seen.device = d; seen.rank = rank }
+      continue
+    }
+    var entry = { device: d, rank: rank }
+    if (key !== "") byKey[key] = entry
+    entries.push(entry)
+  }
+
+  for (var e = 0; e < entries.length; e++) {
+    if (entries[e].rank === 2) connected.push(entries[e].device)
+    else if (entries[e].rank === 1) known.push(entries[e].device)
+    else discovered.push(entries[e].device)
   }
 
   return {
@@ -223,6 +246,7 @@ if (typeof module !== "undefined") {
     bluetoothSinkMatchesDevice: bluetoothSinkMatchesDevice,
     sortedByLabel: sortedByLabel,
     deviceRow: deviceRow,
+    rowKey: rowKey,
     deviceLists: deviceLists,
     cloneMap: cloneMap,
     pendingAction: pendingAction,

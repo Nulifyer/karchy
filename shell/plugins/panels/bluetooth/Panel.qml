@@ -176,14 +176,16 @@ Panel {
 
   // Live BlueZ device behind a row. Rows carry primitives only, so actions
   // resolve the backend object here rather than holding a wrapper that can
-  // dangle mid-incubation. `devices` is already the raw device array (see the
-  // property declaration), so it is iterated directly.
+  // dangle mid-incubation. It is looked up in the lists, which hold one record
+  // for each address (Model.deviceLists), so a row acts on the record it shows.
   function deviceFor(row) {
-    if (!row || !row.dev) return null
-    var addr = row.dev.address || ""
-    var devs = devices || []
-    for (var i = 0; i < devs.length; i++) {
-      if ((devs[i].address || "") === addr) return devs[i]
+    var key = row && row.dev ? Model.rowKey(row.dev) : ""
+    if (key === "") return null
+    var lists = [connectedDevices, knownDevices, discoveredDevices]
+    for (var s = 0; s < lists.length; s++) {
+      for (var i = 0; i < lists[s].length; i++) {
+        if (Model.rowKey(lists[s][i]) === key) return lists[s][i]
+      }
     }
     return null
   }
