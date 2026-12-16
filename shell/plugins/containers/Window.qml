@@ -495,8 +495,9 @@ Item {
 
   function copyEntry(name) {
     return { label: Commons.I18n.t("containers.copyName"), icon: "copy",
-      run: function() { Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "copy", name]) } }
+      run: function() { root.copyText(name) } }
   }
+  function copyText(text) { Quickshell.execDetached(["bash", "-c", "printf %s \"$1\" | wl-copy", "copy", text]) }
   function portText(port) { return Commons.I18n.t("containers.openUrl").arg(Model.portUrl(port).replace(/^https?:\/\//, "")) }
   function openPort(port) { Quickshell.execDetached(["xdg-open", Model.portUrl(port)]) }
   function showInTaskManager(c) {
@@ -1344,8 +1345,9 @@ Item {
             ] : [])
             .concat([
               { label: Commons.I18n.t("containers.created"), value: Model.ago(page.c.created, root.now) },
-              { label: "ID", value: String(page.c.id || "").slice(0, 12) }
+              { label: "ID", value: String(page.c.id || "").slice(0, 12), copyable: true, mono: true, tooltip: Commons.I18n.t("containers.copyId") }
             ])
+          onCopyRequested: function(value) { root.copyText(value) }
         }
         // The same container in Task manager, beside the computer's other
         // apps (D-351).

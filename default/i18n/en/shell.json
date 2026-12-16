@@ -411,6 +411,7 @@
   "containers.readingLogs": "Reading logs…",
   "containers.noOutput": "No output",
   "containers.copyName": "Copy name",
+  "containers.copyId": "Copy ID",
   "containers.removeThis": "Remove this container",
   "containers.removeNote": "Its image and named volumes are kept.",
   "containers.removeNoteRunning": "Its image and named volumes are kept. Stop it first.",
