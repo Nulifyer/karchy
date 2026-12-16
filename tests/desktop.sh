@@ -173,6 +173,8 @@ check "app open: another app's window isn't taken for the shell's" "$(classes or
 # Screenshots
 "$root/bin/karchy-capture-screenshot" --screen DP-2 "$tmp/screen.png" >/dev/null
 check "screenshot: a screen" "$(sent)" "grim -o DP-2 $tmp/screen.png"
+"$root/bin/karchy-capture-screenshot" --monitor DP-2 "$tmp/monitor.png" >/dev/null
+check "screenshot: a monitor, as the other commands say it" "$(sent)" "grim -o DP-2 $tmp/monitor.png"
 shot=$("$root/bin/karchy-capture-screenshot" --window settings)
 check "screenshot: a window, into the screenshots folder" "$(sent)" "grim -T 10000002 $shot"
 check "screenshot: the file named after the app" "$([[ $shot == "$tmp/shots/screenshot-"*"-karchy-shell.png" && -f $shot ]] && echo yes)" "yes"

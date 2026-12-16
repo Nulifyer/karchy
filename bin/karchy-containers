@@ -138,7 +138,7 @@ answer() {
 
 usage() {
   sed -n 's/^# karchy:args=/Usage: karchy-containers /p' "$0" >&2
-  exit 1
+  exit 2
 }
 
 # Containers in the common shape, stopped ones included; Podman's pod infra

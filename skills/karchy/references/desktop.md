@@ -50,7 +50,7 @@ karchy window wait <words> [--timeout 30]       # returns once a matching window
 
 ```bash
 karchy capture screenshot --window <window> [file.png]       # one window, even one on a hidden workspace or minimized
-karchy capture screenshot --screen [<monitor>|all] [file.png] # the focused monitor without a name
+karchy capture screenshot --monitor [<monitor>|all] [file.png] # the focused monitor without a name
 karchy window screenshot <window> [file.png]                 # the same as --window
 ```
 

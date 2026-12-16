@@ -3,7 +3,7 @@
 # karchy:args=[--json]
 # karchy:examples=karchy desktop | karchy desktop --json
 """What is on the desktop, as karchy numbers and names it, and the commands
-that act on it (D-352). `karchy window`, `karchy app` and the --screen and
+that act on it (D-352). `karchy window`, `karchy app` and the --monitor and
 --window forms of `karchy capture screenshot` run this program.
 
   karchy-desktop [--json]
@@ -18,7 +18,7 @@ that act on it (D-352). `karchy window`, `karchy app` and the --screen and
   karchy-desktop window screenshot <window> [file]
   karchy-desktop app list [words] [--all] [--json]
   karchy-desktop app open <app> [args...] [--workspace <n>] [--monitor <name>] [--wait] [--timeout <seconds>]
-  karchy-desktop shot --screen [<monitor>|all] [file] | --window <window> [file]
+  karchy-desktop shot --monitor [<monitor>|all] [file] | --window <window> [file]
 
 Hyprland's own view differs from what the person sees in three ways, and
 this program answers in karchy's terms:
@@ -807,7 +807,7 @@ def capture_window(w, file):
     return grim(["-T", w["stableId"]], screenshot_path(file, safe_label(w["app"].rsplit(".", 1)[-1])))
 
 
-SHOT_USAGE = "karchy capture screenshot --screen [<monitor>|all] [file] | --window <window> [file]"
+SHOT_USAGE = "karchy capture screenshot --monitor [<monitor>|all] [file] | --window <window> [file]"
 
 
 def shot_command(args):
@@ -820,7 +820,7 @@ def shot_command(args):
         desktop = Desktop()
         print(capture_window(desktop.one_window(args[1]), args[2] if len(args) > 2 else None))
         return 0
-    if args[0] == "--screen":
+    if args[0] in ("--monitor", "--screen"):
         rest = args[1:]
         desktop = Desktop(with_apps=False)
         names = {m["name"].lower() for m in desktop.monitors} | {"all"}

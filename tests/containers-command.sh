@@ -144,7 +144,7 @@ podman logs web 50 >/dev/null
 podman logs web 300 --follow >/dev/null
 check "logs, then follow" "$(cat "$log")" $'podman logs --tail 50 web\npodman logs --follow --tail 300 web'
 podman logs web 300 --tail >/dev/null 2>&1
-check "logs: an unknown option" "$?" 1
+check "logs: an unknown option" "$?" 2
 
 # A paused container resumes with the engine's own unpause.
 : >"$log"

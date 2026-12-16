@@ -170,7 +170,7 @@ karchy vm create win11 --os windows --iso ~/Downloads/Win11.iso
 ## When a VM misbehaves
 
 ```bash
-karchy vm log <name>                                   # last 100 journal lines of the unit
+karchy vm logs <name>                                  # last 100 journal lines of the unit
 journalctl --user -u karchy-vm-<name>.service -b       # the full log; the first line is the QEMU command
 systemctl --user status karchy-vm-<name>.service
 karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, without opening a window
@@ -179,7 +179,7 @@ karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, 
 - "`<command>` is missing" from `karchy vm` means the feature is not installed.
 - "the VM has a TPM but swtpm is missing" means the same, or `swtpm` was removed.
 - `open` reports "no display socket" when the VM is not fully up. Check `status` and the log.
-- `karchy vm` exits 1 on an error, 3 when the ISO given to `create`, `start --iso` or `set <name> iso` is missing, and 4 when `stop` gave up on a guest that ignored the shutdown. Its messages are in the person's language; the exit status is the same in every language.
+- `karchy vm` exits 1 on an error, 2 when it was called wrongly, 3 when the ISO given to `create`, `start --iso` or `set <name> iso` is missing, and 4 when `stop` gave up on a guest that ignored the shutdown. Its messages are in the person's language; the exit status is the same in every language.
 - `screenshot` of a VM with 3D on reads the first screen through the viewer's socket (`spicy-screenshot`); `--screen 2` is refused there.
 - A unit left in the failed state is cleared by the next `start`.
 - Do not run `karchy-vm __run` or `__stopped` by hand. The unit calls them.

@@ -2,15 +2,15 @@
 
 # karchy:summary=Take a screenshot
 # karchy:group=capture
-# karchy:args=[smart|region|windows|fullscreen|scroll] [copy|save] | --screen [<monitor>|all] [file] | --window <window> [file]
-# karchy:examples=karchy screenshot | karchy capture screenshot region | karchy capture screenshot --screen DP-1 /tmp/screen.png | karchy capture screenshot --window firefox
+# karchy:args=[smart|region|windows|fullscreen|scroll] [copy|save] | --monitor [<monitor>|all] [file] | --window <window> [file]
+# karchy:examples=karchy screenshot | karchy capture screenshot region | karchy capture screenshot --monitor DP-1 /tmp/screen.png | karchy capture screenshot --window firefox
 # karchy:aliases=karchy screenshot
 
-# --screen and --window take the picture at once, with nothing to pick or
+# --monitor (also --screen) and --window take the picture at once, with nothing to pick or
 # draw on, no clipboard and no notification, and print the file's path: for
 # scripts and agents (karchy-desktop, D-352). A window on a workspace that
 # isn't showing, or minimized, is captured as it is.
-if [[ ${1:-} == --screen || ${1:-} == --window ]]; then
+if [[ ${1:-} == --monitor || ${1:-} == --screen || ${1:-} == --window ]]; then
   exec "$(dirname "${BASH_SOURCE[0]}")/karchy-desktop" shot "$@"
 fi
 
