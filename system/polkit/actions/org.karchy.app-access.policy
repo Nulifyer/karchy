@@ -8,11 +8,16 @@
   Each always asks for an administrator's password; no rule waives it, and
   it isn't kept: the next person to ask is asked again.
 
-  The second action is for a standard account and a group that amounts to
-  root (docker, libvirt; D-200 (11)). Its message is the warning: the
-  administrator who types the password reads it in the prompt. It also
-  approves such an account's own install of the app (the program's
-  `install`), so that one password gives the software and its group.
+  The second action is the only way to a group that amounts to root
+  without a password (docker, libvirt; D-200 (11)), for any account,
+  administrators included: Quick install's own action (app-packages) is
+  kept for a few minutes and never gives such a group. Its message is the
+  warning: the administrator who types the password reads it in the
+  prompt. polkit can't put the account's name in it (pkexec's message
+  knows only the program and the account it runs as); the window names the
+  account before the prompt. It also approves the install of the app from
+  the window (the program's `install`), so that one password gives the
+  software and its group.
 -->
 <policyconfig>
   <vendor>karchy</vendor>
@@ -32,7 +37,7 @@
 
   <action id="org.karchy.app-access-full-control">
     <description>Give the person who is signed in full control of this computer through an app</description>
-    <message>This gives the person who is signed in full control of this computer. Docker and virtual machine apps can change anything on it.</message>
+    <message>Let the person who is signed in use Docker or virtual machines (the docker or libvirt group) without a password. They will be able to change anything on this computer.</message>
     <icon_name>dialog-warning</icon_name>
     <defaults>
       <allow_any>auth_admin</allow_any>

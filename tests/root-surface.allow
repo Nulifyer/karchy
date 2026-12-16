@@ -54,9 +54,9 @@ action org.karchy.power-settings auth_admin/auth_admin/auth_admin_keep -- lid, h
 action org.karchy.storage-settings auth_admin/auth_admin/auth_admin_keep -- bees on or off and three reads; 50-karchy-storage-settings.rules waives the password at the computer
 action org.karchy.vpn.control auth_admin/auth_admin/auth_admin_keep -- the VPN's mode, sign-in pause and reconnect; 50-karchy-vpn.rules waives the password for those exact commands only
 action org.karchy.vpn.configure auth_admin/auth_admin/auth_admin -- writes the VPN's configuration; an administrator every time
-action org.karchy.app-packages auth_admin/auth_admin/auth_admin_keep -- installs and removes Quick install apps by catalog id (D-109)
+action org.karchy.app-packages auth_admin/auth_admin/auth_admin_keep -- installs and removes Quick install apps by catalog id, never a group that amounts to root (D-109)
 action org.karchy.app-access auth_admin/auth_admin/auth_admin -- an installed app's groups for the person who asks (D-204)
-action org.karchy.app-access-full-control auth_admin/auth_admin/auth_admin -- a group that amounts to root for a standard account; the prompt says so (D-200)
+action org.karchy.app-access-full-control auth_admin/auth_admin/auth_admin -- a group that amounts to root, for any account; the prompt says so, every time (D-200)
 action org.karchy.auto-timezone auth_admin/auth_admin/auth_admin_keep -- "Set time zone automatically" (D-219), as the time zone asks
 action org.karchy.computer-name auth_admin/auth_admin/auth_admin -- the computer's network name (D-196)
 action org.karchy.kept-storage auth_admin/auth_admin/auth_admin -- /etc/fstab lines for kept shares and data disks (D-203)

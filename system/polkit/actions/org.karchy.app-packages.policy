@@ -6,6 +6,9 @@
   /usr/lib/karchy/app-packages through pkexec, which picks this action by the
   exec.path below. Installing software is a system change, so it always asks
   for an administrator's password (kept for a few minutes); no rule waives it.
+  Because it is kept, it never adds anyone to a group that amounts to root
+  (docker, libvirt): that is org.karchy.app-access-full-control's, asked
+  every time.
 -->
 <policyconfig>
   <vendor>karchy</vendor>

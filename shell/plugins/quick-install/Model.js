@@ -379,8 +379,8 @@ function accessText(app, need) {
   return need.signIn ? Words.t("quickInstall.signOutToFinish", "Sign out and back in to finish: your new group applies from your next sign-in.") : ""
 }
 
-// Asked before the password prompt when a standard user wants a group that
-// amounts to root (D-200 (11)). `you` is status's { name, fullName }.
+// Asked before the password prompt when anyone, administrator or not, wants
+// a group that amounts to root (D-200 (11)): the prompt can't name them. `you` is status's { name, fullName }.
 function fullControlText(you, need) {
   var who = you ? String(you.fullName || you.name || "") : ""
   var groups = (need && need.groups) || []
@@ -389,7 +389,7 @@ function fullControlText(you, need) {
 }
 
 // The groups that amount to root which installing these apps in the window
-// would give a standard user (`held`: those they aren't in yet). Not empty:
+// would give the person (`held`: those they aren't in yet). Not empty:
 // the install asks first, with fullControlText, and is approved in the prompt
 // that says so. An app the terminal installs isn't counted: there sudo asks.
 function fullControlGroups(apps, ids, held) {

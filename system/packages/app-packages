@@ -4,7 +4,7 @@
 # /usr/lib/karchy/app-packages and run only through
 #   pkexec /usr/lib/karchy/app-packages install|remove <app id>...
 # by karchy-quick-install apply (polkit action org.karchy.app-packages), or,
-# for a standard account's install of an app whose group amounts to root,
+# for an install of an app whose group amounts to root, by any account,
 #   pkexec /usr/lib/karchy/app-access-full-control install <app id>...
 # which runs this after its own prompt (org.karchy.app-access-full-control),
 # the one that says it gives full control of the computer (D-204).
@@ -60,13 +60,16 @@
 # - Files written: /etc/pacman.conf, only to uncomment the [multilib] section
 #   Arch ships commented out, for an app that declares it. Groups are added
 #   for the user pkexec names (PKEXEC_UID), never another, and a group that
-#   amounts to root (docker, libvirt) only for an administrator, or for a
-#   standard account when the administrator approved the full-control
-#   prompt, which says so: /usr/lib/karchy/app-access-full-control then sets
+#   amounts to root (docker, libvirt) only when the administrator approved
+#   the full-control prompt, which says so and is asked every time, for an
+#   administrator's own account too (this action's approval is kept for a
+#   few minutes, so any program of the session could reuse it):
+#   /usr/lib/karchy/app-access-full-control then sets
 #   KARCHY_APP_ACCESS_FULL, which is handed on to app-access and judged
 #   there. A caller of this action can't set it: pkexec starts programs with
-#   an environment of its own making. Approved through this action, a
-#   standard account's install leaves such a group alone. Kernel modules
+#   an environment of its own making. Approved through this action, an
+#   install leaves such a group alone: the app is installed, and the window
+#   offers "Set up for me" for the group. Kernel modules
 #   are loaded by the names the list gives (letters, digits, "_", "-"),
 #   which modprobe finds only under the root-owned /usr/lib/modules.
 # - pacman runs with --noconfirm, so a conflict or anything pacman would ask
@@ -282,10 +285,10 @@ install_app() {
     systemctl enable --now "$unit" >&2 || failed+=("turning on $unit")
   done < <(field "$app" '.setup.services[]? // empty')
   # The app's groups for the person who asked, by the helper that owns that
-  # (D-204). For a standard account it leaves a group that amounts to root
-  # alone ("approval") unless this install was approved in the full-control
-  # prompt; Quick install sends such an install through that prompt, so the
-  # person who was let install the app can use it.
+  # (D-204). It leaves a group that amounts to root alone ("approval") unless
+  # this install was approved in the full-control prompt; Quick install sends
+  # such an install through that prompt, so the person who was let install
+  # the app can use it. Left alone, the install is still done.
   if [[ -n $user && -n $(field "$app" '.setup.groups[]? // empty') ]]; then
     while read -r state _ rest; do
       [[ $state == failed ]] && failed+=("${rest:-adding you to its group}")

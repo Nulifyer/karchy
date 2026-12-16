@@ -22,7 +22,8 @@
 #                          {"docker": {"groups": ["docker"], "fullControl":
 #                           true, "ranges": false, "signIn": false}}
 #                          fullControl: giving it needs the full-control
-#                          prompt (see below). signIn: nothing is lacking,
+#                          prompt (see below), for any account. signIn:
+#                          nothing is lacking,
 #                          but a group was given after this session began.
 #   grant <app id>...      Give the person who asks (PKEXEC_UID) what they
 #                          lack for these apps. Root, through
@@ -34,6 +35,7 @@
 #                            ranges <id>
 #                            approval <id> <group>   left alone: it needs
 #                                                    the full-control prompt
+#                                                    (administrators too)
 #                            failed <id> <what didn't work>
 #   ranges <name>          Give this person Podman's ranges when karchy's
 #                          Podman setup is installed and they have none.
@@ -41,17 +43,20 @@
 #                          a new account.
 #
 # Full control. Whoever is in the docker or libvirt group can become root
-# (start a container with the whole disk in it; attach any disk to a VM). An
-# administrator has that power already, so for them it is one more group.
-# For a standard account it is a different thing (D-200 (11)): `grant` leaves
-# such a group alone, and it is given only through
+# (start a container with the whole disk in it; attach any disk to a VM)
+# without a password, at any time and from any program they run (D-200
+# (11)). An administrator can become root too, but only by typing their
+# password, so for them the group is a change as well. `grant` leaves such a
+# group alone for every account, and it is given only through
 #   pkexec /usr/lib/karchy/app-access-full-control grant|install <id>...
-# which is a second polkit action (org.karchy.app-access-full-control) whose
-# prompt says in plain words that this gives full control of the computer,
-# so the administrator who types the password has read it. That program sets
-# KARCHY_APP_ACCESS_FULL and runs this one (grant: "Set up for me"), or
-# app-packages, which installs the apps and hands the variable on to this
-# one (install: a standard account's own install of such an app, one
+# which is a second polkit action (org.karchy.app-access-full-control,
+# asked every time) whose prompt says in plain words that this gives full
+# control of the computer without a password, so the administrator who types
+# the password has read it. Quick install's own approval (app-packages,
+# whose approval is kept for a few minutes) never gives such a group. That
+# program sets KARCHY_APP_ACCESS_FULL and runs this one (grant: "Set up for
+# me"), or app-packages, which installs the apps and hands the variable on
+# to this one (install: an install of such an app from the window, one
 # approval for both).
 #
 # Exit status: 0 done; 64 not a request this takes; 65 an id that isn't in
@@ -65,8 +70,8 @@
 #   declares for the named apps and that exist on this computer, plus kvm
 #   and one range each in /etc/subuid and /etc/subgid. No group name, user
 #   name or number comes from the caller: `grant` takes catalog ids only.
-# - A full-control group for a standard account is never given through the
-#   ordinary action. KARCHY_APP_ACCESS_FULL can't be set by the caller:
+# - A full-control group is never given through the ordinary action or
+#   through app-packages' own, for any account. KARCHY_APP_ACCESS_FULL can't be set by the caller:
 #   pkexec starts programs with an environment of its own making, and the
 #   only program that sets it is the one behind the full-control action
 #   (app-packages hands on what that program set, and nothing of its own).
@@ -90,7 +95,6 @@ CATALOG=/usr/share/karchy/default/karchy/quick-install.json
 # Groups that amount to root. tools/catalog-check refuses a group in the
 # catalog that is neither here nor in its own list of ordinary ones.
 FULL_CONTROL=(docker libvirt)
-ADMIN_GROUP=wheel
 UID_FIRST=1000
 UID_LAST=59999
 
@@ -219,8 +223,6 @@ if [[ $verb == needs ]]; then
   if ((EUID == 0)) && [[ ${PKEXEC_UID:-} =~ ^[0-9]+$ ]]; then
     user=$(getent passwd "$PKEXEC_UID" | cut -d: -f1)
   fi
-  admin=false
-  in_group "$user" "$ADMIN_GROUP" && admin=true
   # The groups of this session, which are those of its sign-in.
   session=" $(id -nG) "
   rows=""
@@ -233,7 +235,7 @@ if [[ $verb == needs ]]; then
         group)
           if ! in_group "$user" "$name"; then
             lacking+=("$name")
-            [[ $admin == true ]] || ! full_control "$name" || full=true
+            ! full_control "$name" || full=true
           elif ((EUID != 0)) && [[ $session != *" $name "* ]]; then
             sign_in=true
           fi
@@ -261,8 +263,6 @@ if [[ -z $user ]] || ! is_person "$user"; then
   exit 65
 fi
 
-admin=false
-in_group "$user" "$ADMIN_GROUP" && admin=true
 full=false
 [[ ${KARCHY_APP_ACCESS_FULL:-} == 1 ]] && full=true
 
@@ -277,7 +277,7 @@ while IFS='|' read -r id feature package groups; do
         ;;
       group)
         in_group "$user" "$name" && continue
-        if full_control "$name" && [[ $admin == false && $full == false ]]; then
+        if full_control "$name" && [[ $full == false ]]; then
           echo "approval $id $name"
         elif usermod -aG "$name" -- "$user" >&2; then
           echo "added $id $name"

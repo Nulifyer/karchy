@@ -282,7 +282,7 @@ Item {
     root.languages = data ? (data.languages || []) : []
     root.needs = data ? (data.setup || {}) : {}
     root.you = data ? (data.you || {}) : {}
-    root.heldGroups = data && data.you && data.you.admin === false
+    root.heldGroups = data && data.you
       ? (data.fullControl || []).filter(function(g) { return (data.you.groups || []).indexOf(g) < 0 }) : []
     // Sizes say what installing would add, or what is installed: read again
     // once something was installed or removed.
@@ -378,8 +378,8 @@ Item {
     root.install(root.selectedToInstall.map(function(a) { return a.id }), true)
   }
 
-  // Installs these apps. When that gives a standard user a group that
-  // amounts to root (Docker, a virtual-machine app), it is said plainly
+  // Installs these apps. When that gives anyone, administrator or not, a
+  // group that amounts to root (Docker, a virtual-machine app), it is said plainly
   // first, as for "Set up for me"; the administrator's one approval then
   // covers the app and the group, in the prompt that says it again (D-204).
   function install(ids, picked) {
@@ -485,8 +485,7 @@ Item {
     return root.isInstalled(app) && Model.needsSetup(root.needs[app.id])
   }
 
-  // "Set up for me". A group that amounts to root, for a standard user, is
-  // said plainly first; the password prompt says it again to whoever approves.
+  // "Set up for me". A group that amounts to root is said plainly first; the password prompt says it again to whoever approves.
   function setUp(app) {
     if (!app || root.applying) return
     var need = root.needs[app.id]

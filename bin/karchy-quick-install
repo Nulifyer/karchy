@@ -34,12 +34,13 @@
 #                 an app is installed for everyone, but its groups, Podman's
 #                 ID ranges and its user services are each person's.
 #                 The top-level fullControl lists the groups that amount to
-#                 root (the root helper's list). A standard user who installs
-#                 an app with one they aren't in yet (you.groups) is warned
-#                 first, and the administrator approves the install and the
-#                 group in the one prompt that says it gives full control.
-#                 In setup, fullControl: such a group is missing and you are
-#                 a standard user, so the prompt says what it gives. signIn:
+#                 root (the root helper's list). Anyone, administrator or
+#                 standard user, who installs an app with one they aren't in
+#                 yet (you.groups) is warned first, and the administrator
+#                 approves the install and the group in the one prompt that
+#                 says it gives full control, asked every time.
+#                 In setup, fullControl: such a group is missing, so the
+#                 prompt says what it gives. signIn:
 #                 nothing is missing, but a group applies from your next
 #                 sign-in
 #   info <id>     {"download": "412 MB", "installed": "1.9 GB", "count": 37,
@@ -59,9 +60,9 @@
 #                 <id> <reason>" when the password prompt was closed), and
 #                 "finished"; offline, "failed <id> offline" for every app
 #                 before any password. The terminal tells the window when it is
-#                 through (`finished terminal`). An install by a standard
-#                 user of an app whose group amounts to root (docker,
-#                 libvirt) asks through
+#                 through (`finished terminal`). An install of an app whose
+#                 group amounts to root (docker, libvirt), by any account,
+#                 asks through
 #                 /usr/lib/karchy/app-access-full-control instead, whose
 #                 prompt says it gives full control of the computer: one approval
 #                 for the software and the group (D-204)
@@ -364,12 +365,11 @@ setup_needs() {
 }
 
 # An install of these apps gives the person running it a group that amounts
-# to root, and they are a standard user (D-204): it is approved through the
-# prompt that says so. The root side judges again; this only picks the prompt.
+# to root (D-204), administrator or not: it is approved through the prompt
+# that says so. The root side judges again; this only picks the prompt.
 needs_full_control() {
   local mine held
   mine=$(id -nG "$(id -un)" | tr ' ' '\n')
-  grep -qxF wheel <<<"$mine" && return 1
   held=$(sed -n 's/^FULL_CONTROL=(\(.*\))$/\1/p' "$ACCESS" 2>/dev/null | tr ' ' '\n' | grep .) || return 1
   jq -r '$ARGS.positional as $ids | .apps[] | select(.id as $id | $ids | index($id)) | .setup.groups[]? // empty' \
     "$CATALOG" --args "$@" | grep -xFf <(printf '%s\n' "$held") | grep -qvxFf <(printf '%s\n' "$mine")
@@ -794,8 +794,7 @@ setup_for_me() {
   app=$(entry "$id" 2>/dev/null) || { echo "failed $id $(karchy-i18n quickInstall.notInList)"; return; }
   need=$(setup_needs | jq -c --arg id "$id" '.[$id] // {}')
   if [[ $(jq -r '((.groups // []) | length > 0) or (.ranges // false)' <<<"$need") == true ]]; then
-    # A group that amounts to root, for a standard user: the prompt that
-    # says so.
+    # A group that amounts to root: the prompt that says so.
     [[ $(jq -r '.fullControl // false' <<<"$need") == true ]] && helper=$ACCESS-full-control
     out=$(pkexec "$helper" grant "$id" 2>>"$log") || code=$?
     printf '%s\n' "$out" >>"$log"
@@ -886,8 +885,8 @@ apply() {
 
   if ((${#repo[@]})); then
     local helper=(/usr/lib/karchy/app-packages)
-    # A standard user's install of Docker or a virtual-machine app: the
-    # prompt that says it gives full control, for the app and its group.
+    # An install of Docker or a virtual-machine app: the prompt that says it
+    # gives full control, for the app and its group.
     [[ $verb == install ]] && needs_full_control "${repo[@]}" && helper=("$ACCESS-full-control")
     declare -A final=()
     while read -r state id rest; do
