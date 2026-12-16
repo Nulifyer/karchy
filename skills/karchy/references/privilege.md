@@ -44,6 +44,8 @@ Each helper is run through `pkexec` by the command in the second column. Call th
 
 The password prompt for these appears in the shell's own dialog on the desktop, not in your terminal. A command that waits with no output may be waiting for the user to answer that dialog. Tell the user to look for it. The dialog names the action it is for. When several commands ask at once, it asks for one at a time, the newest first, and says how many are waiting; cancelling one leaves the others. An administrator types their own password. A standard user picks which administrator approves from the list in the dialog, and that administrator types theirs.
 
+Passwords other programs ask for (the keyring, an SSH key's passphrase, GPG) appear in a different card headed "An app is asking for a password", with the program's own words under it. That card is never for administrator approval. It asks one at a time, the oldest first.
+
 The helpers accept fixed lists of choices and Quick install catalog ids only. If the change you need is not in the list, the helper is the wrong tool. Use sudo in a terminal and treat the change as system-level.
 
 The polkit actions are in `/usr/share/polkit-1/actions/org.karchy*.policy`. Each helper's header comment explains what it accepts and why. Read it before you rely on a helper for something new.

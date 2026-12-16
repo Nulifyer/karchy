@@ -54,6 +54,18 @@ function password(r) {
   }
 }
 
+// The password card asked now: the oldest request (`requests` is oldest
+// first). A newer one waits its turn, so a card the person is typing into
+// is never swapped for another under their keys.
+function currentPassword(requests) {
+  return requests && requests.length ? requests[0] : null
+}
+
+// How long a new password card ignores typing after it appears, so the end
+// of a password typed for something else is not taken as this one's. The
+// administrator card waits as long (plugins/polkit/PolkitAgent.qml).
+var settleMs = 800
+
 // The password and the choice as left.
 function passwordAnswer(text, choice) {
   return JSON.stringify({ password: str(text), choice: !!choice }) + "\n"
@@ -176,6 +188,7 @@ if (typeof module !== "undefined") {
   module.exports = {
     request: request, heading: heading, windowTitle: windowTitle, initialIndex: initialIndex,
     step: step, mnemonicIndex: mnemonicIndex, answer: answer, cancelAnswer: cancelAnswer,
-    passwordAnswer: passwordAnswer, passwordProblem: passwordProblem
+    passwordAnswer: passwordAnswer, passwordProblem: passwordProblem, currentPassword: currentPassword,
+    settleMs: settleMs
   }
 }

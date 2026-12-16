@@ -88,6 +88,19 @@ eq(M.passwordProblem(pw, "Wrong password. Try again."), "Wrong password. Try aga
 eq(M.passwordProblem(M.request(JSON.stringify({ kind: "password", warning: "Caps Lock is on" })), "x"), "Caps Lock is on")
 eq(M.passwordProblem(M.request(JSON.stringify({ kind: "password" })), "x"), "")
 eq(JSON.parse(M.passwordAnswer("hunter2", true)), { password: "hunter2", choice: true })
+// A request sets only the program's own words: nothing the card says in
+// the shell's voice (who asked, that it is the administrator card) comes
+// from it.
+eq(Object.keys(M.request(JSON.stringify({ kind: "password", requester: "System", pid: 1, exe: "/usr/bin/sudo",
+  polkit: true, admin: true, heading: "Do you want to allow this change?" }))).sort(),
+  ["accept", "app", "cancel", "choice", "confirm", "detail", "keep", "kind", "prompt", "text", "title", "warning", "wrong"])
+// The oldest password is asked; one asked later waits and never takes the
+// card from under the person typing (D-193).
+const first = { id: "1" }, second = { id: "2" }
+eq(M.currentPassword([first]), first)
+eq(M.currentPassword([first, second]), first)
+eq(M.currentPassword([]), null)
+eq(M.settleMs, 800)
 // A message keeps its connection only when asked to.
 eq(r.keep, false)
 eq(M.request(JSON.stringify({ kind: "message", keep: true, buttons: [{ id: "ok", label: "OK" }] })).keep, true)

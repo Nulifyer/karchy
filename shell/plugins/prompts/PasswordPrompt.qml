@@ -5,8 +5,9 @@ import qs.Commons
 import qs.Commons as Commons
 
 // A password another program asks for (D-246), over the dimmed screen and
-// holding the keyboard, as the password dialog for administrator actions
-// (plugins/polkit/PolkitAgent.qml). PasswordCard is what it shows.
+// holding the keyboard. PasswordCard is what it shows: never drawn as the
+// administrator card (plugins/polkit/PolkitAgent.qml), whose scrim and
+// palette are polkit's.
 Item {
   id: root
 
@@ -29,7 +30,7 @@ Item {
 
     Rectangle {
       anchors.fill: parent
-      color: Commons.Color.polkit.scrim
+      color: Commons.Color.menu.scrim
     }
 
     MouseArea {
