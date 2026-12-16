@@ -16,8 +16,10 @@ import qs.Commons as Commons
 //
 // `info` puts an (i) right after the value for what people read once.
 // `elide` is how a value too long for the row is cut (a file name: in the
-// middle); on a narrow page it takes a second line first.
-RowLayout {
+// middle); on a narrow page it takes a second line first. Where the row
+// has no room for the value beside its buttons (a narrow page, three
+// buttons), the buttons go on a line of their own under the value.
+GridLayout {
   id: row
 
   property string value: ""
@@ -30,15 +32,23 @@ RowLayout {
   // above and below line up at both edges ("Change…", "Reset…", "Set up…").
   property real actionWidth: Style.spacing.rowButtonWidth
 
+  // The buttons leave the value less than a short word's room.
+  readonly property bool stacked: width > 0 && actionRow.implicitWidth > 0
+    && actionRow.implicitWidth + columnSpacing + Math.min(Math.ceil(valueText.implicitWidth), Style.space(96)) > width
+
   Layout.fillWidth: true
   Layout.minimumHeight: Style.spacing.controlHeight
-  spacing: Style.spacing.xxl
+  columns: stacked ? 1 : 2
+  columnSpacing: Style.spacing.xxl
+  rowSpacing: Style.spacing.md
 
   RowLayout {
     Layout.fillWidth: true
+    Layout.minimumHeight: Style.spacing.controlHeight
     spacing: Style.spacing.sm
 
     Text {
+      id: valueText
       Layout.fillWidth: true
       Layout.maximumWidth: Math.ceil(implicitWidth)
       textFormat: Text.PlainText

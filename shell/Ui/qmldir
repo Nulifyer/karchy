@@ -74,3 +74,4 @@ ToggleSwitch 1.0 ToggleSwitch.qml
 singleton WheelGate 1.0 WheelGate.qml
 WheelScroll 1.0 WheelScroll.qml
 WidgetButton 1.0 WidgetButton.qml
+WrapRow 1.0 WrapRow.qml

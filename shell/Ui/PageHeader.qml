@@ -18,7 +18,8 @@ import qs.Commons as Commons
 //   }
 //
 // Where the page is too narrow for the title and the trailing controls side
-// by side, the controls move to a line of their own under the title.
+// by side, the controls move to a line of their own under the title, and
+// onto a second line where one doesn't hold them (WrapRow).
 //
 // `explanation` is for what people read once: it sits behind an (i) button
 // beside the title (click, Enter or Space), never shown by default. Errors,
@@ -41,7 +42,7 @@ Item {
   implicitHeight: column.implicitHeight
 
   readonly property bool _hasIcon: iconName !== ""
-  readonly property bool stacked: trailingRow.implicitWidth > 0 && width < trailingRow.implicitWidth + Style.space(280)
+  readonly property bool stacked: trailingRow.rowWidth > 0 && width < trailingRow.rowWidth + Style.space(280)
 
   ColumnLayout {
     id: column
@@ -131,9 +132,9 @@ Item {
         }
       }
 
-      RowLayout {
+      WrapRow {
         id: trailingRow
-        spacing: Style.spacing.controlGap
+        available: root.stacked ? root.width : 0
         Layout.alignment: Qt.AlignVCenter
         Layout.columnSpan: root.stacked ? row.columns : 1
       }

@@ -26,7 +26,8 @@ import qs.Commons as Commons
 //
 // Where the page is too narrow for the title and the trailing controls on
 // one line, the controls go on a line of their own under the title, as a
-// PageHeader's do.
+// PageHeader's do, and onto a second line where one doesn't hold them
+// (WrapRow).
 ColumnLayout {
   id: root
 
@@ -55,11 +56,11 @@ ColumnLayout {
   readonly property real titleWidth: header.implicitWidth
     + (root.titleTo !== "" ? headerArrow.implicitWidth + headerTo.implicitWidth + 2 * Style.spacing.md : 0)
     + (root.info !== "" ? infoTip.implicitWidth + Style.spacing.md : 0)
-  readonly property bool stacked: trailingRow.implicitWidth > 0 && width > 0
-    && titleWidth + trailingRow.implicitWidth + Style.space(40) > width
+  readonly property bool stacked: trailingRow.rowWidth > 0 && width > 0
+    && titleWidth + trailingRow.rowWidth + Style.space(40) > width
 
   GridLayout {
-    visible: root.title !== "" || trailingRow.implicitWidth > 0
+    visible: root.title !== "" || trailingRow.rowWidth > 0
     Layout.fillWidth: true
     columns: root.stacked ? 1 : 2
     columnSpacing: Style.spacing.md
@@ -109,10 +110,17 @@ ColumnLayout {
       }
       Item { Layout.fillWidth: true; implicitHeight: 1 }
     }
-    RowLayout {
+    WrapRow {
       id: trailingRow
-      spacing: Style.spacing.controlGap
+      available: root.stacked ? root.width : 0
       Layout.alignment: Qt.AlignVCenter
+      // On a line of their own, the controls get the section's width and no
+      // more: one that can give way (a field) does, and the rest wrap,
+      // instead of the row reaching past the page's edge. They ask for no
+      // width of their own there, or the section would be as wide as the
+      // row and the row would never have to wrap.
+      Layout.fillWidth: root.stacked
+      Layout.minimumWidth: 0
     }
   }
 
