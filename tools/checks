@@ -215,6 +215,8 @@ def run_job(job, tree, commit, log_dir, bin_dir):
     env = {k: os.environ[k] for k in KEEP if k in os.environ}
     env.update({"PATH": bin_dir + os.pathsep + env.get("PATH", "/usr/bin"), "HOME": home, "SHELL": "/bin/bash",
                 "LANG": "C.UTF-8", "TMPDIR": temp, "RUNNER_TEMP": temp,
+                # A container image a test made, kept for the next run.
+                "CHECKS_IMAGES": os.path.join(TOOLS, "images"),
                 "GITHUB_WORKSPACE": cwd, "GITHUB_EVENT_NAME": "push"})
     env.update(job["env"])
     log_path = os.path.join(log_dir, job["name"] + ".log")
