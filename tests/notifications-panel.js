@@ -306,7 +306,8 @@ assert.strictEqual(M.age(0, now, midnight).kind, "")
 const vm = require("vm")
 const serviceSrc = fs.readFileSync(root + "/shell/plugins/notifications/Service.qml", "utf8")
 // A function's text: its line when the braces balance there, else up to the
-// closing brace at its indent. QML's return type is dropped.
+// closing brace at its indent. QML's types (n: int, and what it returns) are
+// dropped.
 function qmlFunction(name, code) {
   const found = code.match(new RegExp("^( *)function " + name + "\\(.*$", "m"))
   assert.ok(found, "a function " + name)
@@ -317,7 +318,7 @@ function qmlFunction(name, code) {
     assert.ok(end >= 0, name + " closes")
     text = code.slice(found.index, end + found[1].length + 2)
   }
-  return text.replace(/^( *function \w+\([^)]*\))\s*:\s*\w+/, "$1")
+  return text.replace(/^( *function \w+)\(([^)]*)\)(\s*:\s*\w+)?/, (all, head, args) => head + "(" + args.replace(/\s*:\s*\w+/g, "") + ")")
 }
 function serviceWith(scope, ...names) {
   vm.createContext(scope)
@@ -344,6 +345,26 @@ function serviceWith(scope, ...names) {
   const card = fs.readFileSync(root + "/shell/plugins/notifications/Toast.qml", "utf8")
   assert.ok(/readonly property bool shown: card\.allDeeds\.length > 0 && card\.showActions\n/.test(card), "the card draws them when the deck says")
   assert.ok(/showActions: service\.showActions\(place\.front, expanded, hovered\)/.test(serviceSrc), "and the deck says")
+}
+
+{ // `notifications invokeAction <n>` presses a button on the newest card still
+  // on screen: one on its way out (just dismissed) keeps its place in the
+  // list until it is out of sight, and is passed over.
+  const rows = [{ key: "gone" }, { key: "newest" }, { key: "older" }]
+  const pressed = []
+  const s = serviceWith({
+    toasts: { get count() { return rows.length }, get: (i) => rows[i] },
+    leaving: { gone: "dismissed" },
+    runDeed: (key, index) => { pressed.push(key + ":" + index); return index === 0 },
+  }, "newestLive")
+  vm.runInContext(qmlFunction("invokeAction", serviceSrc.slice(serviceSrc.indexOf('target: "notifications"')))
+    .replace("function invokeAction", "function ipcInvokeAction"), s)
+  assert.strictEqual(s.ipcInvokeAction(1), "ok")
+  assert.strictEqual(s.ipcInvokeAction(2), "none", "a button the card doesn't have")
+  assert.deepStrictEqual(pressed, ["newest:0", "newest:1"])
+  s.leaving = { gone: "dismissed", newest: "expired", older: "expired" }
+  assert.strictEqual(s.ipcInvokeAction(1), "none", "every card is on its way out")
+  assert.strictEqual(pressed.length, 2)
 }
 
 console.log("notifications panel model ok")
