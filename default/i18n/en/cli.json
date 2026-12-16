@@ -920,6 +920,7 @@
   "restartTrackpad.reloadingIntelQuickiC": "Reloading intel_quicki2c...",
   "restartWifi.startingNetworkmanager": "Starting NetworkManager...",
   "restartWifi.unblockingWifi": "Unblocking wifi...",
+  "restartWifi.stillHardwareBlocked": "Wi-Fi is still turned off by the computer's wireless switch or key. Turn it on there.",
   "screenrecording.invalidWebcamSizeExpected": "Invalid webcam size: %1 (expected small, medium, or large)",
   "secureboot.enroll": "Enroll keys",
   "secureboot.keysCleared": "Secure Boot keys were cleared",

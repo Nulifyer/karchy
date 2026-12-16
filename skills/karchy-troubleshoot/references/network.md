@@ -18,7 +18,7 @@ rfkill list
 
 ## Work down the layers
 
-1. Radio. `rfkill list` shows a block. Airplane mode is `karchy-airplane on|off|toggle`. `karchy-restart-wifi` unblocks and restarts Wi-Fi.
+1. Radio. `rfkill list` shows a block. Airplane mode is `karchy-airplane on|off|toggle`. `karchy-restart-wifi` unblocks and restarts Wi-Fi; it exits 1 when a hardware switch or key still blocks the radio, which only the user can turn on.
 2. Link. `nmcli device status` shows `connected`. For Wi-Fi faults read `journalctl -b -u NetworkManager` and `journalctl -k -b | grep -i -E 'iwl|ath|mt7|rtw|brcm|wlan'`.
 3. Address and gateway. `karchy-network-status --verbose` lists them. Ping the gateway.
 4. Internet without names: `ping -c 3 1.1.1.1`.

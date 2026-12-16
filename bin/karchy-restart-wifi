@@ -14,4 +14,13 @@ rfkill unblock wifi
 nmcli networking on
 nmcli radio wifi on
 nmcli device wifi rescan 2>/dev/null || true
-rfkill list wifi
+rfkill list wifi || exit $?
+
+# The list above succeeds while a radio is still blocked by a hardware switch,
+# which no unblock here can clear. Say so and fail, so the menu's window ends
+# in Failed and not Done. rfkill translates the column; read it in the C locale.
+hard_blocks=$(LC_ALL=C rfkill --raw --noheadings --output HARD list wifi) || exit $?
+if grep -qx "blocked" <<<"$hard_blocks"; then
+  printf '\n%s\n' "$(karchy-i18n restartWifi.stillHardwareBlocked)" >&2
+  exit 1
+fi
