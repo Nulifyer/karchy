@@ -73,9 +73,11 @@ set_base_size() {
   fi
 
   # Written beside the file and moved over it only when complete: a full
-  # disk leaves the old file, never an empty one.
-  local tmp
-  tmp="$(mktemp "$shell_config.XXXXXX")" || return 1
+  # disk leaves the old file, never an empty one. Beside the file itself
+  # when shell.toml is a link to it (a dotfiles folder), so the link stays.
+  local target tmp
+  target="$(readlink -f -- "$shell_config")" || return 1
+  tmp="$(mktemp "$target.XXXXXX")" || return 1
   awk -v val="$size" '
     function emit_base() { print "base-size = " val; done = 1 }
     /^[[:space:]]*\[/ {
@@ -97,21 +99,22 @@ set_base_size() {
         emit_base()
       }
     }
-  ' "$shell_config" >"$tmp" || { rm -f "$tmp"; return 1; }
-  mv "$tmp" "$shell_config"
+  ' "$target" >"$tmp" || { rm -f "$tmp"; return 1; }
+  mv "$tmp" "$target"
 }
 
 # Drop the base-size line, returning the shell to the theme/default size.
 reset_base_size() {
   [[ -f $shell_config ]] || return 0
-  local tmp
-  tmp="$(mktemp "$shell_config.XXXXXX")" || return 1
+  local target tmp
+  target="$(readlink -f -- "$shell_config")" || return 1
+  tmp="$(mktemp "$target.XXXXXX")" || return 1
   awk '
     /^[[:space:]]*\[/ { in_font = ($0 ~ /^[[:space:]]*\[font\]([[:space:]]|$)/) }
     in_font && /^[[:space:]]*base-size[[:space:]]*=/ { next }
     { print }
-  ' "$shell_config" >"$tmp" || { rm -f "$tmp"; return 1; }
-  mv "$tmp" "$shell_config"
+  ' "$target" >"$tmp" || { rm -f "$tmp"; return 1; }
+  mv "$tmp" "$target"
 }
 
 # ---- GTK text-scaling-factor ----
