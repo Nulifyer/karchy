@@ -163,10 +163,10 @@ Omarchy since v4.5.0 was reviewed read-only by a Sonnet reader on 2026-12-16 (ba
 
 Open decisions, the user's:
 
-- A VM network that keeps the internet and blocks this computer's own services needs `passt` added to the VMs app. It can't block the LAN.
-- Naming the account in the full-control prompt ("Let kyle use Docker") needs a change in the shell's polkit agent; the prompt says "the person who is signed in".
+- Decided 2026-12-16 (D-371): a VM's network has `net=passt`, which keeps the internet and the local network and leaves out this computer's own services.
+- Dropped by the user, 2026-12-16: naming the account in the full-control prompt. On a one-person computer it is always that person.
 - Which of Omarchy's changes since v4.5.0 to take (list under Changes).
-- The password card drops keys in its first 800 ms on every new card; a fast typist's first keys go nowhere.
+- Decided 2026-12-16: the password card takes typing 250 ms after it shows (was 800 ms; the user: too long for their typing).
 
 Tests that would settle what rests on inference, in the council's order:
 
