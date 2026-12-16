@@ -156,7 +156,7 @@ o.bind("ALT + PRINT", "Screen recording", "karchy-capture-screenrecording --stop
 
 o.bind_group("Laptop lid")
 o.bind("switch:on:Lid Switch", nil, "karchy-system-lid-close", { locked = true })
-o.bind("switch:off:Lid Switch", nil, "karchy-hyprland-monitor-clamshell", { locked = true })
+o.bind("switch:off:Lid Switch", nil, "karchy-system-lid-open", { locked = true })
 
 -- Touchpad: three-finger swipe switches workspace
 hl.gesture({ fingers = 3, direction = "horizontal", action = "workspace" })

@@ -74,11 +74,13 @@ function lockScreen(properties) {
     fingerprintPam: { active: false },
     fingerprintRetryTimer: timer(),
     idleBlankTimer: timer({ idleMs: 5000, resumeMs: 15000, armedAt: 0 }),
+    sleepWatchTimer: timer({ interval: 1000, lastTickMs: Date.now() }),
     wakeProcess: command(), blankProcess: command(), saverCheck: command(),
     events: [],
-    logEvent: event => { state.events.push(event) }
+    logEvent: event => { state.events.push(event) },
+    currentlyLocked: () => state.lockRequested
   }, properties)
-  qml.define(state, ["resumeBlankMs", "armBlankTimer", "noteResumed", "runWake", "runBlank", "rest", "hideSaver",
+  qml.define(state, ["resumeBlankMs", "armBlankTimer", "markResumed", "noteResumed", "wake", "runWake", "runBlank", "rest", "hideSaver",
     "pauseFingerprint", "resumeFingerprint", "nudgeFingerprint", "armFingerprintRetry", "noteFingerprintResumed"])
   return state
 }
@@ -175,5 +177,32 @@ eq(lock.blankProcess.running, false, "…and does nothing once unlocked")
 lock.input(false)
 eq(lock.wakeProcess.running, false, "…also for input")
 eq(lock.lockIdleMonitor.enabled, false, "the lock stops following idle time once unlocked")
+
+// ---- The lid opening (karchy-system-lid-open asks `lock wake`): no key
+// press, so the lock is told.
+lock = lockScreen()
+lock.runBlank()
+eq(lock.wake(), "ok", "lock wake answers ok while locked")
+eq([lock.screenDark, lock.wakeProcess.running, lock.fingerprintPaused], [false, true, false], "…and turns the screen on, with the reader back")
+eq([lock.idleBlankTimer.running, lock.idleBlankTimer.interval, lock.resumedAtMs], [true, 5000, 0], "…for the usual countdown")
+lock = lockScreen({ lockRequested: false })
+eq([lock.wake(), lock.wakeProcess.running], ["unlocked", false], "unlocked, lock wake says so and leaves the screen to its caller")
+
+// The lid opens as the computer wakes, before the sleep watch's next tick
+// has seen the resume: it is the resume all the same.
+lock = lockScreen()
+lock.runBlank()
+lock.sleepWatchTimer.running = true
+lock.sleepWatchTimer.lastTickMs = Date.now() - 60000
+lock.wake()
+eq([lock.sleepWatchTimer.running, lock.resumedAtMs > 0], [false, true], "a wake that finds the computer slept is the resume")
+eq(resumeTime(lock.idleBlankTimer), true, "…with the time a resume gets before the screen turns off")
+eq([lock.fingerprintPaused, lock.fingerprintResumedAtMs > 0, lock.fingerprintRetryTimer.interval], [false, true, FingerprintModel.MATCH_RETRY_MS], "…and the reader's fresh start after a sleep")
+// The watch running without a sleep (a lock request the idle service made).
+lock = lockScreen()
+lock.runBlank()
+lock.sleepWatchTimer.running = true
+lock.wake()
+eq([lock.sleepWatchTimer.running, lock.resumedAtMs, lock.idleBlankTimer.interval], [true, 0, 5000], "a wake with no sleep behind it is no resume")
 
 console.log("lock-service: ALL PASS")

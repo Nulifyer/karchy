@@ -1,0 +1,32 @@
+#!/bin/bash
+
+# karchy:summary=Reconcile displays and wake the screen when the laptop lid opens
+# karchy:group=system
+# karchy:hidden=true
+
+# A lid that closes without the computer sleeping (Settings › Power, "Closing
+# the lid": do nothing) locks, and the lock screen turns the screen off.
+# Opening the lid is no key press that would turn it on again, so this does.
+#
+# Hyprland can report the switch again while the lid is still closed, and a
+# closed lid must not light the panel. karchy-hw-laptop-closed asks logind
+# where the lid is no ACPI one, and logind can be a moment behind Hyprland, so
+# a closed answer is asked for once more.
+lid_closed() {
+  karchy-hw-laptop-closed && sleep 0.1 && karchy-hw-laptop-closed
+}
+
+# Locked, the lock screen wakes itself: the screen on, the fingerprint reader
+# back, and its countdown started again. Unlocked, or with no answer from the
+# shell within its time, the screen is turned on here. Both reconcile the
+# displays.
+wake_lock_screen() {
+  local bound=${KARCHY_SHELL_IPC_TIMEOUT:-2s}
+  [[ $(KARCHY_SHELL_IPC_TIMEOUT=$bound timeout --kill-after=1s "$bound" karchy-shell lock wake 2>/dev/null) == ok ]]
+}
+
+if lid_closed; then
+  karchy-hyprland-monitor-clamshell
+elif ! wake_lock_screen; then
+  karchy-system-wake >/dev/null 2>&1 || true
+fi

@@ -409,11 +409,16 @@ Item {
     idleBlankTimer.restart()
   }
 
-  // The sleep watch saw a suspend or hibernation end while locked.
-  function noteResumed() {
+  // A suspend or hibernation ended while locked.
+  function markResumed() {
     resumedAtMs = Date.now()
     logEvent("resumed: screen off in " + Math.round(resumeBlankMs() / 1000) + "s unless used")
     if (fingerprintPaused) fingerprintSleptWhilePaused = true
+  }
+
+  // The sleep watch saw it.
+  function noteResumed() {
+    markResumed()
     // A screen the lock had turned off stays off through the resume, and
     // opening the lid is no input that turns it on.
     if (screenDark) {
@@ -440,6 +445,14 @@ Item {
   }
 
   function runWake() {
+    // A wake can come before the sleep watch's next tick has seen the resume
+    // (the lid opening does): it is the resume all the same, with its longer
+    // time before the screen turns off and the reader's fresh start.
+    if (lockRequested && sleepWatchTimer.running
+        && FingerprintModel.spannedSleep(Date.now() - sleepWatchTimer.lastTickMs, sleepWatchTimer.interval)) {
+      sleepWatchTimer.stop()
+      markResumed()
+    }
     hideSaver()
     screenDark = false
     if (!wakeProcess.running) wakeProcess.running = true
@@ -1248,6 +1261,14 @@ Item {
     // karchy-session-lock-watch: this session is the active one again.
     function returned(): string {
       root.returnToSession()
+      return "ok"
+    }
+
+    // karchy-system-lid-open: the lid opened. Unlocked, the caller turns the
+    // screen on itself.
+    function wake(): string {
+      if (!root.currentlyLocked()) return "unlocked"
+      root.runWake()
       return "ok"
     }
 

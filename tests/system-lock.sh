@@ -202,6 +202,73 @@ karchy-system-lid-close >/dev/null 2>&1
 check "lid close with a monitor docked: no lock" 0 "$(calls shell)"
 printf '#!/bin/bash\nexit 1\n' >"$work/bin/karchy-hw-external-monitors"
 
+# --- karchy-system-lid-open ---
+# The lock screen answers `lock wake` with ok while locked, else "unlocked".
+stub karchy-shell <<'STUB'
+#!/bin/bash
+echo "shell $*" >>"$STATE/log"
+case $(cat "$STATE/mode") in
+  locked) echo ok ;;
+  unlocked) echo unlocked ;;
+  down) echo "karchy-shell is not running" >&2; exit 1 ;;
+  hung) exec sleep 30 ;;
+esac
+STUB
+stub karchy-system-wake <<'STUB'
+#!/bin/bash
+echo "karchy-system-wake $*" >>"$STATE/log"
+STUB
+printf '#!/bin/bash\nexit 1\n' >"$work/bin/karchy-hw-laptop-closed"
+
+scenario locked locked
+karchy-system-lid-open >/dev/null 2>&1; status=$?
+check "lid open, locked: the lock screen is woken" 1 "$(calls "shell lock wake")"
+check "lid open, locked: the lock screen turns the screen on itself" 0 "$(calls karchy-system-wake)"
+check "lid open, locked: exit 0" 0 "$status"
+
+scenario unlocked unlocked
+karchy-system-lid-open >/dev/null 2>&1
+check "lid open, unlocked: the screen is turned on" 1 "$(calls karchy-system-wake)"
+
+scenario down down
+karchy-system-lid-open >/dev/null 2>&1
+check "lid open, no shell: the screen is turned on" 1 "$(calls karchy-system-wake)"
+
+scenario hung hung
+start=$SECONDS
+karchy-system-lid-open >/dev/null 2>&1; status=$?
+check "lid open, hung shell: the screen is turned on" 1 "$(calls karchy-system-wake)"
+check "lid open, hung shell: within seconds" 1 "$(( SECONDS - start <= 4 ))"
+check "lid open, hung shell: exit 0" 0 "$status"
+
+# Hyprland can report the switch while the lid is still closed.
+printf '#!/bin/bash\nexit 0\n' >"$work/bin/karchy-hw-laptop-closed"
+scenario locked locked
+karchy-system-lid-open >/dev/null 2>&1
+check "lid open reported with the lid closed: the lock screen stays as it is" 0 "$(calls shell)"
+check "lid open reported with the lid closed: the screen stays off" 0 "$(calls karchy-system-wake)"
+check "lid open reported with the lid closed: displays reconciled" 1 "$(calls karchy-hyprland-monitor-clamshell)"
+
+# The lid switch is bound to both commands.
+check "the lid closing runs karchy-system-lid-close" 1 "$(grep -c '^o.bind("switch:on:Lid Switch", nil, "karchy-system-lid-close", { locked = true })$' "$root/karchy/hypr/bindings.lua")"
+check "the lid opening runs karchy-system-lid-open" 1 "$(grep -c '^o.bind("switch:off:Lid Switch", nil, "karchy-system-lid-open", { locked = true })$' "$root/karchy/hypr/bindings.lua")"
+
+# The shell's stand-in as it was, for the sleep lock.
+stub karchy-shell <<'STUB'
+#!/bin/bash
+echo "shell $*" >>"$STATE/log"
+case $(cat "$STATE/mode") in
+  up)
+    case $2 in
+      lock) echo ok ;;
+      status) echo '{"secure":true,"requested":true}' ;;
+    esac ;;
+  missing-pam) echo missing-pam ;;
+  down) echo "karchy-shell is not running" >&2; exit 1 ;;
+  hung) exec sleep 30 ;;
+esac
+STUB
+
 # --- karchy-system-sleep-lock (a 6 s budget) ---
 scenario up up
 karchy-system-sleep-lock 6000 >/dev/null 2>&1; status=$?
