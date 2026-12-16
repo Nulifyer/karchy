@@ -1274,7 +1274,8 @@ Item {
       // The newest CPU and memory reading, and what to say before one.
       readonly property var usage: root.stats[c.id] || null
       readonly property string usageState: root.statsError !== "" ? Commons.I18n.t("containers.notAvailable") : Commons.I18n.t("containers.readingShort")
-      readonly property real labelColumn: Style.size(150)
+      // Where every window page's values and controls start.
+      readonly property real labelColumn: Style.spacing.formControlColumn
       readonly property var d: root.details && root.details.id === c.id ? root.details : null
 
       PageHeader {
@@ -1543,7 +1544,11 @@ Item {
           spacing: Style.spacing.sm
           TextField {
             id: findField
+            // Its own width where there is room; in a narrow page it gives
+            // way to the buttons after it.
+            Layout.fillWidth: true
             Layout.preferredWidth: Style.size(220)
+            Layout.maximumWidth: Style.size(220)
             placeholderText: Commons.I18n.t("containers.find")
             onTextChanged: { logsCard.matchIndex = -1; logsCard.findAll() }
             Keys.onReturnPressed: function(event) { logsCard.step((event.modifiers & Qt.ShiftModifier) ? -1 : 1) }
@@ -2243,9 +2248,12 @@ Item {
       }
       Text {
         id: sizeName
-        Layout.fillWidth: sizeRow.extra === ""
+        // Its own width with `extra` after it, the row's room without; it
+        // gives way first where a narrow page has less (a layout only
+        // shrinks what may fill).
+        Layout.fillWidth: true
         Layout.maximumWidth: sizeRow.extra === "" ? Number.POSITIVE_INFINITY : Math.ceil(implicitWidth)
-        Layout.minimumWidth: Math.min(implicitWidth, Style.size(120))
+        Layout.minimumWidth: Math.min(implicitWidth, root.wide ? Style.size(120) : Style.size(80))
         textFormat: Text.PlainText
         text: sizeRow.name
         color: Commons.Color.foreground
@@ -2265,7 +2273,7 @@ Item {
         elide: Text.ElideRight
       }
       Text {
-        Layout.preferredWidth: root.wide ? sizeRow.detailWidth : Style.size(90)
+        Layout.preferredWidth: root.wide ? sizeRow.detailWidth : Style.size(56)
         textFormat: Text.PlainText
         text: sizeRow.detail
         color: sizeRow.work === "current" ? Commons.Color.status.warning
