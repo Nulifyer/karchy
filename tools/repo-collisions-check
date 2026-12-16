@@ -1,0 +1,155 @@
+#!/bin/bash
+
+# Check that no other repository a karchy computer uses has a package that
+# could take the place of one of karchy's. Run daily by
+# .github/workflows/upkeep.yml (packaging/ci/upkeep, docs/maintenance.md).
+#
+# Usage: tools/repo-collisions-check            the live repositories
+#        tools/repo-collisions-check --sync DIR the databases in DIR, such as
+#                                               /var/lib/pacman/sync
+#
+# A collision is a package in a repository other than [karchy] whose name,
+# provides or replaces is the name of a package [karchy] publishes. pacman
+# takes a package from the first repository that has its name, and an update
+# takes a package that replaces an installed one from any repository, so
+# such a package could be installed in place of karchy's. A pair that is
+# meant to be is listed in tools/repo-collisions.allow, with the reason.
+#
+# The live repositories are checked as tools/repos-check reads them: in a
+# throwaway container of stock Arch, set up by the installer's own first step
+# (install/base.sh, base_repos_live), once with CachyOS's generic repository
+# and once with each set of its CPU-tuned ones, for each channel with a
+# release. Nothing is downloaded but the databases.
+#
+# Exits 0 when there is none, 1 when there is one (its report, written to be
+# read in the upkeep issue, is all it prints), 2 when it couldn't check.
+# Needs bsdtar; for the live repositories, podman (rootless) and the network.
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+ALLOW=$ROOT/tools/repo-collisions.allow
+
+# name<TAB>how<TAB>value for each package in the database $1: its name, and
+# each name it provides or replaces, without a version.
+db_names() {
+  bsdtar -xOf "$1" --include='*/desc' | awk '
+    /^%[A-Z0-9]+%$/ { field = $0; next }
+    NF == 0 { field = ""; next }
+    field == "%NAME%" { name = $0; print name "\tname\t" name }
+    field == "%PROVIDES%" || field == "%REPLACES%" {
+      value = $0
+      sub(/[<>=].*/, "", value)
+      print name "\t" (field == "%PROVIDES%" ? "provides" : "replaces") "\t" value
+    }'
+}
+
+# repo<TAB>package<TAB>how<TAB>karchy package, for the databases in $1.
+collisions() {
+  local dir=$1 db repo karchy
+  [[ -f $dir/karchy.db ]] || { echo "no karchy.db in $dir" >&2; return 2; }
+  karchy=$(db_names "$dir/karchy.db" | awk -F'\t' '$2 == "name" { print $1 }') || return 2
+  [[ -n $karchy ]] || { echo "$dir/karchy.db lists no package" >&2; return 2; }
+  for db in "$dir"/*.db; do
+    repo=$(basename "$db" .db)
+    [[ $repo == karchy ]] && continue
+    db_names "$db" | awk -F'\t' -v repo="$repo" '
+      NR == FNR { ours[$0] = 1; next }
+      $3 in ours { print repo "\t" $1 "\t" $2 "\t" $3 }
+    ' <(printf '%s\n' "$karchy") - || return 2
+  done
+}
+
+# The report, from collisions' lines on stdin: the ones the allow list
+# doesn't name, once each. Returns 1 when there is one.
+report() {
+  local found
+  found=$(awk -F'\t' '
+    FILENAME != "-" {
+      sub(/[[:space:]]*--.*/, ""); sub(/^[[:space:]]+/, "")
+      if ($0 !~ /^(#|$)/) { split($0, pair, /[[:space:]]+/); ok[pair[1] " " pair[2]] = 1 }
+      next
+    }
+    NF >= 4 && !(($1 "/" $2 " " $4) in ok) && !seen[$0]++
+  ' "$ALLOW" -)
+  [[ -n $found ]] || return 0
+  while IFS=$'\t' read -r repo package how ours; do
+    case $how in
+      name) echo "- [$repo] has a package named $package, the same name as karchy's package." ;;
+      provides) echo "- [$repo] has $package, which provides karchy's package $ours." ;;
+      replaces) echo "- [$repo] has $package, which replaces karchy's package $ours." ;;
+    esac
+  done < <(LC_ALL=C sort <<<"$found")
+  echo
+  echo "What it means: a computer's next update can install that package instead of karchy's."
+  echo "What to do: rename karchy's package, or add an intended pair to tools/repo-collisions.allow with the reason."
+  return 1
+}
+
+command -v bsdtar >/dev/null || { echo "repo-collisions-check: missing bsdtar (pacman -S libarchive)" >&2; exit 2; }
+
+case ${1:-} in
+  --sync)
+    [[ -n ${2:-} ]] || { echo "Usage: tools/repo-collisions-check [--sync DIR]" >&2; exit 2; }
+    lines=$(collisions "$2") || exit 2
+    report <<<"$lines" || exit 1
+    echo "repo-collisions-check: no other repository has a package in place of karchy's"
+    exit 0
+    ;;
+  --inside) ;;
+  "")
+    command -v podman >/dev/null || { echo "repo-collisions-check: missing podman (pacman -S podman)" >&2; exit 2; }
+    image=$(sed -n 's/^FROM //p' "$ROOT/packaging/container/Containerfile")
+    all=""
+    for level in generic v3 v4 znver4; do
+      if ! lines=$(podman run --quiet --rm --volume "$ROOT:$ROOT:ro" --workdir "$ROOT" --env KARCHY_CACHYOS_LEVEL="$level" \
+        "$image" "$ROOT/tools/repo-collisions-check" --inside); then
+        printf '%s\n' "$lines"
+        echo "repo-collisions-check: couldn't read the repositories with CachyOS $level"
+        exit 2
+      fi
+      all+=$lines$'\n'
+    done
+    report <<<"$all" || exit 1
+    echo "repo-collisions-check: no other repository has a package in place of karchy's"
+    exit 0
+    ;;
+  *)
+    echo "Usage: tools/repo-collisions-check [--sync DIR]" >&2
+    exit 2
+    ;;
+esac
+
+# ------------------------------------------------ inside the container
+export KARCHY_SRC=$ROOT KARCHY_INSTALL_LOG=/tmp/karchy-install.log
+# shellcheck source=install/lib.sh
+source "$ROOT/install/lib.sh"
+# shellcheck source=install/base.sh
+source "$ROOT/install/base.sh"
+
+channels=()
+for channel in stable nightly; do
+  if curl -fsL --max-time 20 -o /dev/null "$KARCHY_REPO_SERVER/repo-$channel/release"; then
+    channels+=("$channel")
+  fi
+done
+((${#channels[@]} > 0)) || { echo "no [karchy] channel has a release at $KARCHY_REPO_SERVER"; exit 2; }
+KARCHY_CHANNEL=${channels[0]}
+
+if ! (set -e; pacman-key --init; pacman-key --populate archlinux; base_repos_live) >/tmp/repos-live.log 2>&1; then
+  tail -n 30 /tmp/repos-live.log
+  echo "the installer's repository setup failed (install/base.sh, base_repos_live)"
+  exit 2
+fi
+for channel in "${channels[@]}"; do
+  # The other channel's database goes first: pacman would keep it when it is
+  # the newer file.
+  sed -i "s|^Server = .*|Server = $KARCHY_REPO_SERVER/repo-$channel|" /etc/pacman.d/karchy-server
+  rm -f /var/lib/pacman/sync/karchy.db /var/lib/pacman/sync/karchy.db.sig
+  if ! pacman -Sy >/tmp/sync.log 2>&1; then
+    tail -n 15 /tmp/sync.log
+    echo "$channel: the repositories don't sync"
+    exit 2
+  fi
+  collisions /var/lib/pacman/sync || exit 2
+done

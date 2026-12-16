@@ -1,0 +1,5 @@
+# Packages in other repositories that may share a name with a package of
+# karchy's, or provide or replace one, for tools/repo-collisions-check: one
+# pair a line, the other repository's package and karchy's, then the reason.
+#
+#   <repository>/<package> <karchy package> -- <why the pair is meant to be>

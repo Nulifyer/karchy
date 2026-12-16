@@ -217,6 +217,17 @@ jobs:
       - name: Mirrors that fail a download go last, and nothing else is touched (D-124)
         run: tests/mirrors-demote.sh
 
+  # Arch's pacman-conf and bsdtar, which the runner doesn't have.
+  repositories:
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: An update moves [karchy] above [omarchy] in pacman.conf, and leaves a file it doesn't know as it is
+        run: tests/repo-order-migration.sh
+      - name: A package elsewhere named as karchy's, or providing or replacing one, is reported
+        run: tests/repo-collisions.sh
+
   polkit-pam:
     runs-on: ubuntu-latest
     steps:

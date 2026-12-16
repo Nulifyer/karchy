@@ -5,6 +5,9 @@
 # for a failure that lasts.
 #
 #   tools/repos-check     karchy still installs from the live repositories
+#   tools/repo-collisions-check  no other repository has a package that
+#                         could be installed in place of karchy's (reported
+#                         at once, in its own words)
 #   tools/catalog-check   the Quick install list still matches them
 #   tools/keyring-check   the login keyring still changes its lock with
 #                         their oo7 (D-142)
@@ -40,22 +43,33 @@ date -u +%FT%TZ >"$state/last-run"
 run_url="${GITHUB_SERVER_URL:-https://github.com}/$GH_REPO/actions/runs/${GITHUB_RUN_ID:-}"
 
 details=$(mktemp)
+reports=$(mktemp)
 failed=()
+at_once=false
+# check NAME [report]: with report, an exit status of 1 means the check's
+# output is its report, written to be read in the issue, and is reported at
+# once: unlike a repository a day behind, it doesn't pass by itself.
 check() {
-  local name=$1 output
+  local name=$1 kind=${2:-} output status=0
   echo "::group::$name"
-  if output=$("$name" 2>&1); then
-    printf '%s\n' "$output"
-  else
-    printf '%s\n' "$output"
+  output=$("$name" 2>&1) || status=$?
+  printf '%s\n' "$output"
+  if ((status != 0)); then
     failed+=("$name")
-    # The last lines hold the failures; an issue's text has a size limit.
     # shellcheck disable=SC2016  # backticks are Markdown here
-    printf '### `%s`\n\n```\n%s\n```\n\n' "$name" "$(tail -n 150 <<<"$output" | cut -c1-300)" >>"$details"
+    if [[ $kind == report ]] && ((status == 1)); then
+      at_once=true
+      printf '\n**`%s`**\n\n%s\n' "$name" "$(tail -n 40 <<<"$output" | cut -c1-300)" >>"$reports"
+    else
+      # Folded: the four lines above it are what is read first. The last
+      # lines hold the failures; an issue's text has a size limit.
+      printf '\n<details><summary><code>%s</code></summary>\n\n```\n%s\n```\n\n</details>\n' "$name" "$(tail -n 150 <<<"$output" | cut -c1-300)" >>"$details"
+    fi
   fi
   echo "::endgroup::"
 }
 check tools/repos-check
+check tools/repo-collisions-check report
 check tools/catalog-check
 check tools/keyring-check
 check tests/agent-screen-container.sh
@@ -82,17 +96,20 @@ echo "upkeep: failing since $since ($days day(s)): ${failed[*]}"
 
 body=$(mktemp)
 {
-  printf 'The daily upkeep check has failed since %s. Latest run: %s\n\n' "$since" "$run_url"
-  printf 'What each failure means and what to do is in [docs/maintenance.md](../blob/main/docs/maintenance.md). '
-  printf 'This issue follows the latest run and closes by itself when the checks pass.\n\n'
-  cat "$details"
+  # shellcheck disable=SC2016  # backticks are Markdown here
+  printf -- '- **What happened:** the daily upkeep check has failed since %s in %s. Latest run: %s\n' \
+    "$since" "$(printf '`%s`, ' "${failed[@]}" | sed 's/, $//')" "$run_url"
+  printf -- '- **What it means:** something karchy installs from Arch, CachyOS or Omarchy no longer fits. A new install or an update can fail until it does.\n'
+  printf -- '- **Next:** when the errors name an Arch or CachyOS package pair (one repository a day behind the other), wait: it passes by itself. Otherwise the check'"'"'s row in [docs/maintenance.md](../blob/main/docs/maintenance.md) › What is watched says which register item to fix.\n'
+  printf -- '- **Closes:** by itself when the checks pass.\n'
+  cat "$reports" "$details"
 } >"$body"
 [[ -z ${GITHUB_STEP_SUMMARY:-} ]] || cat "$body" >>"$GITHUB_STEP_SUMMARY"
 
 if [[ -n $issue ]]; then
   gh issue edit "$issue" --body-file "$body" >/dev/null
   echo "upkeep: updated issue #$issue"
-elif [[ $now == "true" ]] || ((days >= REPORT_AFTER_DAYS)); then
+elif [[ $now == "true" || $at_once == "true" ]] || ((days >= REPORT_AFTER_DAYS)); then
   gh issue create --title "$TITLE" --body-file "$body"
 else
   echo "upkeep: not reported yet; an issue is opened if this lasts $REPORT_AFTER_DAYS days"

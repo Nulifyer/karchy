@@ -4,7 +4,9 @@
 # packaging/ci/upkeep runs tools/repos-check and tools/catalog-check. A
 # failure that lasts into its third day becomes one issue, which closes by
 # itself when the checks pass again; the run itself stays green, so a red run
-# means the check is broken, not the repositories.
+# means the check is broken, not the repositories. A package elsewhere that
+# could be installed in place of karchy's (tools/repo-collisions-check) is
+# reported in that issue at once.
 #
 # To try the reporting: Actions › upkeep › Run workflow, with "report now".
 #
