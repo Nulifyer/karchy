@@ -369,6 +369,8 @@ jobs:
         run: tests/agent-themes.sh
       - name: What a copy becomes in the clipboard history (D-167)
         run: tests/clipboard-capture.sh
+      - name: A recording larger than 4K is capped, a region and a turned or picked monitor alike
+        run: tests/screenrecording.sh
       - name: A reminder and its Snooze (D-261)
         run: tests/reminder.sh
       - name: An NVIDIA driver updated under the loaded module (D-270)
