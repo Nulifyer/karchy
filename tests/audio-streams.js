@@ -62,4 +62,13 @@ near(M.withLevel(stereo, [0, 0], 0.4, -0.5), [0.4, 0.2])
 near(M.withLevel(stereo, [0, 0], 0.4), [0.4, 0.4])
 assert.ok(Math.abs(M.balanceOf(stereo, M.withLevel(stereo, [0.9, 0.3], 0.1)) - M.balanceOf(stereo, [0.9, 0.3])) < 1e-9)
 
+// A device with nothing plugged in is left out of the outputs and the inputs
+// alike; the one in use stays, first; nothing is hidden before the first answer.
+const builtIn = { name: "alsa_input.internal" }, jack = { name: "alsa_input.headset" }, usb = { name: "alsa_input.usb" }
+const plugged = M.parseSinkAvailability("alsa_input.internal\t1\nalsa_input.headset\t0\n")
+eq(M.availableDevices([builtIn, jack, usb], plugged, builtIn), [builtIn, usb])
+eq(M.availableDevices([builtIn, jack, usb], plugged, jack), [jack, builtIn, usb])
+eq(M.availableDevices([builtIn, jack], {}, null), [builtIn, jack])
+eq(M.availableDevices([jack], plugged, null), [])
+
 console.log("audio streams ok")

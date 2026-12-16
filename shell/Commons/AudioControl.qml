@@ -105,32 +105,17 @@ Singleton {
     return list
   }
 
+  // Which outputs and inputs have something plugged in
+  // (karchy-audio-sink-availability); empty until the first answer, and a
+  // device it doesn't name counts as there.
   property var sinkAvailability: ({})
-  property bool sinkAvailabilityLoaded: false
   property var sourceAvailability: ({})
-
-  function sinkAvailable(node) {
-    if (!node || !node.name || !sinkAvailabilityLoaded) return true
-    var name = String(node.name)
-    return sinkAvailability[name] !== false
-  }
 
   property var cachedSinks: []
   property var cachedSources: []
 
-  readonly property var rawSinks: {
-    var list = []
-    for (var i = 0; i < candidateSinks.length; i++)
-      if (sinkAvailable(candidateSinks[i])) list.push(candidateSinks[i])
-    if (sink && list.indexOf(sink) < 0) list.unshift(sink)
-    return list
-  }
-
-  readonly property var rawSources: {
-    var list = candidateSources.slice()
-    if (source && list.indexOf(source) < 0) list.unshift(source)
-    return list
-  }
+  readonly property var rawSinks: Model.availableDevices(candidateSinks, sinkAvailability, sink)
+  readonly property var rawSources: Model.availableDevices(candidateSources, sourceAvailability, source)
 
   onRawSinksChanged: if (rawSinks.length > 0) cachedSinks = rawSinks
   onRawSourcesChanged: if (rawSources.length > 0) cachedSources = rawSources
@@ -518,10 +503,7 @@ Singleton {
     command: ["karchy-audio-sink-availability"]
     stdout: StdioCollector {
       waitForEnd: true
-      onStreamFinished: {
-        root.sinkAvailability = Model.parseSinkAvailability(text)
-        root.sinkAvailabilityLoaded = true
-      }
+      onStreamFinished: root.sinkAvailability = Model.parseSinkAvailability(text)
     }
   }
 

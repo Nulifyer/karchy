@@ -373,6 +373,19 @@ function isUntypedSource(node, sourceAvailability) {
   return name !== "" && !!sourceAvailability && Object.prototype.hasOwnProperty.call(sourceAvailability, name)
 }
 
+// The devices to offer. One whose ports are all unplugged (a headset
+// microphone or headphones with nothing in the jack: `availability` says
+// false for its name) is left out; the one in use always stays, first.
+function availableDevices(candidates, availability, current) {
+  var list = []
+  for (var i = 0; i < candidates.length; i++) {
+    var name = candidates[i] && candidates[i].name
+    if (!name || availability[String(name)] !== false) list.push(candidates[i])
+  }
+  if (current && list.indexOf(current) < 0) list.unshift(current)
+  return list
+}
+
 // ------------------------------------------------------- level and balance
 //
 // A device's level is its loudest channel, as PulseAudio, pactl and the
@@ -475,6 +488,7 @@ if (typeof module !== "undefined") {
     streamLabel: streamLabel,
     streamRepresentsPlayer: streamRepresentsPlayer,
     isUntypedSource: isUntypedSource,
+    availableDevices: availableDevices,
     channelSide: channelSide,
     hasBalance: hasBalance,
     levelOf: levelOf,
