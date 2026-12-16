@@ -23,11 +23,21 @@ QtObject {
   // before anyone has a theme of their own and wears the default one.
   readonly property string currentThemePath: Quickshell.env("KARCHY_THEME_DIR") || (stateHome + "/karchy/current/theme")
 
-  property color foreground: "#cacccc"
-  property color background: "#101315"
-  property color accent: "#cacccc"
-  property color urgent: "#a55555"
-  property color muted: "#707880"
+  // What a role is when colors.toml doesn't give it: before any theme is
+  // read, and for each role a theme leaves out.
+  readonly property var _paletteDefaults: ({
+    foreground: "#cacccc",
+    background: "#101315",
+    accent: "#cacccc",
+    urgent: "#a55555",
+    muted: "#707880"
+  })
+
+  property color foreground: _paletteDefaults.foreground
+  property color background: _paletteDefaults.background
+  property color accent: _paletteDefaults.accent
+  property color urgent: _paletteDefaults.urgent
+  property color muted: _paletteDefaults.muted
   // Every `name = "#rrggbb"` in colors.toml, for roles that look past the
   // fixed keys above (the status colors search red, yellow, green and their
   // bright and ANSI variants).
@@ -480,38 +490,27 @@ QtObject {
     property color unselectedBorder: root.composed("image-picker.unselected-border", "image-picker.unselected-border-alpha", root.foreground, 0.28)
   }
 
+  // Every role is worked out from this file alone, so a role a theme leaves
+  // out goes back to its default and never keeps the theme before's. The
+  // explicit foreground, background and accent come before their Base16
+  // names (color7, color0, color4), wherever they stand in the file.
   function loadColors(raw) {
     var lines = String(raw || "").split("\n")
-    var foundAccent = false
-    var foundMuted = false
-    var loadedForeground = false
-    var loadedBackground = false
-    var color0Value = ""
-    var color4Value = ""
-    var color7Value = ""
-    var color8Value = ""
+    var named = {}
     var nextPalette = {}
+    var nextUrgent = _paletteDefaults.urgent
     for (var i = 0; i < lines.length; i++) {
       var match = lines[i].match(/^\s*([A-Za-z0-9_-]+)\s*=\s*["']?(#[0-9A-Fa-f]{6})/)
       if (!match) continue
       if (nextPalette[match[1]] === undefined) nextPalette[match[1]] = match[2]
-      if (match[1] === "foreground") { foreground = match[2]; loadedForeground = true }
-      else if (match[1] === "background") { background = match[2]; loadedBackground = true }
-      // Prefer the explicit `accent` key; only fall back to color4 when the
-      // theme doesn't define a separate accent. color4 appears later in the
-      // file so the old single-property approach clobbered accent with it.
-      else if (match[1] === "accent") { accent = match[2]; foundAccent = true }
-      else if (match[1] === "muted") { muted = match[2]; foundMuted = true }
-      else if (match[1] === "color0") color0Value = match[2]
-      else if (match[1] === "color4") color4Value = match[2]
-      else if (match[1] === "color7") color7Value = match[2]
-      else if (match[1] === "color8") color8Value = match[2]
-      else if (match[1] === "red" || match[1] === "color1") urgent = match[2]
+      named[match[1]] = match[2]
+      if (match[1] === "red" || match[1] === "color1") nextUrgent = match[2]
     }
-    if (!loadedBackground && color0Value.length > 0) background = color0Value
-    if (!loadedForeground && color7Value.length > 0) foreground = color7Value
-    if (!foundAccent && color4Value.length > 0) accent = color4Value
-    if (!foundMuted) muted = color8Value.length > 0 ? color8Value : foreground
+    foreground = named.foreground || named.color7 || _paletteDefaults.foreground
+    background = named.background || named.color0 || _paletteDefaults.background
+    accent = named.accent || named.color4 || _paletteDefaults.accent
+    urgent = nextUrgent
+    muted = named.muted || named.color8 || foreground
     paletteValues = nextPalette
   }
 
