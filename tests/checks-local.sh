@@ -73,8 +73,13 @@ check "the job's own steps are listed" "$(grep -c '^  A copy of the tree, with i
 sed -i "s|\$OUT_DIR|$tmp|g; s|\"\$REPO\"|$root|g" "$tmp/checks.yml"
 # An untracked file, left as it was.
 touch "$root/untracked-for-checks"
-result=$(cd "$root" && XDG_CONFIG_HOME=/leak WAYLAND_DISPLAY=wayland-9 "$tool" --workflow "$tmp/checks.yml" --out "$out")
+# As the pre-push hook runs it in a linked worktree: git's own repository
+# named in the environment.
+head_before=$(git -C "$root" symbolic-ref -q HEAD || git -C "$root" rev-parse HEAD)
+result=$(cd "$root" && XDG_CONFIG_HOME=/leak WAYLAND_DISPLAY=wayland-9 GIT_DIR="$(git -C "$root" rev-parse --absolute-git-dir)" \
+  "$tool" --workflow "$tmp/checks.yml" --out "$out")
 status=$?
+head_after=$(git -C "$root" symbolic-ref -q HEAD || git -C "$root" rev-parse HEAD)
 rm -f "$root/untracked-for-checks"
 check "a failed job fails the run" "$status" 1
 check "...and is named with its step" "$(grep -c '^FAIL stops (.*): Fails$' <<<"$result")" 1
@@ -85,6 +90,7 @@ check "the other jobs pass" "$(grep -c '^ok   ' <<<"$result")" 2
 check "the tree is at HEAD" "$(cat "$tmp/history-head" 2>/dev/null)" "$(git -C "$root" rev-parse HEAD)"
 check "...with origin/main where the repository has it" "$(cat "$tmp/history-upstream" 2>/dev/null)" "$(git -C "$root" rev-parse origin/main 2>/dev/null)"
 check "...and an untracked file staged" "$(cat "$tmp/history-untracked" 2>/dev/null)" "untracked-for-checks"
+check "this checkout stays on its branch, run from a hook too" "$head_after" "$head_before"
 check "a copy of the tree, a repository of its own" "$(cat "$tmp/tree-files" 2>/dev/null)" "tools/checks"
 check "workflow, job and step env, GitHub's expressions taken out" "$(cat "$tmp/tree-env" 2>/dev/null)" "workflow job step xy"
 check "none of the desktop session, and a home of its own" "$(cat "$tmp/tree-session" 2>/dev/null)" "none none tree.home"

@@ -48,6 +48,11 @@ clone); `git push --no-verify` skips it.
 import argparse, concurrent.futures, json, os, re, shutil, subprocess, sys, tempfile, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
+# A hook is handed its repository in the environment (GIT_DIR, the index),
+# and git would then act on that one whatever -C says: in a linked worktree
+# the checkout of the tree to check moved the worktree's own HEAD instead.
+for name in subprocess.run(["git", "rev-parse", "--local-env-vars"], capture_output=True, text=True).stdout.split():
+    os.environ.pop(name, None)
 WORKFLOW = os.path.join(ROOT, ".github/workflows/checks.yml")
 OUT = os.path.join(ROOT, "out/checks")
 SETUP = re.compile(r"(^|[\s;&|(])(sudo|apt-get|curl)\s|pacman\s+-S")
