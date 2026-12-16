@@ -96,9 +96,16 @@ BorderSurface {
   signal hovered(bool isHovered)
 
   activeFocusOnTab: focusable && enabled
-  Keys.onReturnPressed: if (focusable && root._live) root.clicked()
-  Keys.onEnterPressed: if (focusable && root._live) root.clicked()
-  Keys.onSpacePressed: if (focusable && root._live) root.clicked()
+  Keys.onReturnPressed: root.keyClicked()
+  Keys.onEnterPressed: root.keyClicked()
+  Keys.onSpacePressed: root.keyClicked()
+  // A menu or list the button opens marks its first entry for the keyboard
+  // alone (InputMode).
+  function keyClicked() {
+    if (!root.focusable || !root._live) return
+    InputMode.keyPressed()
+    root.clicked()
+  }
 
   Accessible.role: Accessible.Button
   Accessible.name: root.accessibleName
@@ -320,6 +327,7 @@ BorderSurface {
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: function(mouse) {
       if (!root._live) return
+      InputMode.pointerMoved()
       if (root.focusable) root.forceActiveFocus(Qt.MouseFocusReason)
       if (mouse.button === Qt.RightButton) root.rightClicked()
       else root.clicked()

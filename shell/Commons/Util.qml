@@ -159,9 +159,12 @@ QtObject {
   }
 
   // The key that opens the context menu of what the keyboard is on: the menu
-  // key, or Shift+F10 on a keyboard without one.
+  // key, or Shift+F10 on a keyboard without one. The menu then starts on its
+  // first entry (InputMode).
   function opensMenu(event) {
-    return event.key === Qt.Key_Menu || (event.key === Qt.Key_F10 && (event.modifiers & Qt.ShiftModifier) !== 0)
+    if (event.key !== Qt.Key_Menu && (event.key !== Qt.Key_F10 || !(event.modifiers & Qt.ShiftModifier))) return false
+    InputMode.keyPressed()
+    return true
   }
 
   // A right-click menu's entries (Ui/ContextMenu) from what a plugin's

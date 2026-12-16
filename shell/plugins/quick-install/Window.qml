@@ -547,6 +547,7 @@ Item {
   }
   // The highlighted app's, for the keyboard.
   function openCurrentMenu() {
+    InputMode.keyPressed()
     var row = appList.itemAtIndex(root.currentIndex)
     if (row) root.openAppMenu(row.app, row, Style.size(40), Math.min(row.height, Style.size(56)))
   }
@@ -1372,7 +1373,7 @@ Item {
     color: current ? Style.selectedFill : hover.hovered || (menu.opened && root.menuApp === app.id) ? Style.hoverFill : "transparent"
     borderSpec: Border.flat(current ? Commons.Color.focus : Style.normalBorderColor, Style.border.control)
 
-    HoverHandler { id: hover }
+    HoverHandler { id: hover; onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
     TapHandler { onTapped: root.select(row.app.id) }
     TapHandler {
       acceptedButtons: Qt.RightButton

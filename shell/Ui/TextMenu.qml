@@ -72,6 +72,7 @@ Item {
     anchors.fill: parent
     acceptedButtons: Qt.RightButton
     onClicked: function(mouse) {
+      InputMode.pointerMoved()
       const field = root.field
       if (!field.activeFocus) field.forceActiveFocus(Qt.MouseFocusReason)
       const at = field.positionAt(mouse.x, mouse.y)

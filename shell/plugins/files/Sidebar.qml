@@ -147,7 +147,7 @@ FocusScope {
             }
           }
 
-          HoverHandler { id: hover; enabled: !row.heading; onPointChanged: InputMode.pointerMoved() }
+          HoverHandler { id: hover; enabled: !row.heading; onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
           TapHandler {
             enabled: !row.heading
             onTapped: { root.cursor = row.index; root.forceActiveFocus(Qt.MouseFocusReason); root.chosen(row.modelData) }

@@ -16,10 +16,10 @@ trap 'rm -rf "$out"' EXIT
 # so its first entry is Paste.
 got=$("$root/tools/shell-render" --out "$out" --wait 1500 ../tools/shell-render.d/TextMenuGallery.qml \
   "cut:0x0:click=60,35 text=ab Ctrl+a Menu Return" \
-  "paste:0x0:right=60,35 Return Shift+F10 Return" \
+  "paste:0x0:right=60,35 Down Return Shift+F10 Return" \
   "escape:0x0:Menu Escape Escape" \
   "password:0x0:click=60,85 text=pw Ctrl+a Menu Return" \
-  "read:0x0:right=60,178 Return" 2>&1 | sed -n 's/^ *\(text\|left\|escape\|selected\) /\1 /p' | sed 's/ *$//')
+  "read:0x0:right=60,178 Down Return" 2>&1 | sed -n 's/^ *\(text\|left\|escape\|selected\) /\1 /p' | sed 's/ *$//')
 expected="text name a
 text name ab
 text name

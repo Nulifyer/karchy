@@ -309,6 +309,7 @@ FocusScope {
           anchors.fill: parent
           hoverEnabled: true
           acceptedButtons: Qt.LeftButton | Qt.RightButton
+          onPositionChanged: function(mouse) { InputMode.pointerAt(svcMouse.mapToItem(null, mouse.x, mouse.y)) }
           onPressed: {
             page.selectedUnit = svc.unit
             list.currentIndex = svc.index

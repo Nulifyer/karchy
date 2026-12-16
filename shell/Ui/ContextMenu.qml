@@ -27,7 +27,7 @@ Controls.Popup {
     if (!list.some(function(i) { return !!i })) return
     root.items = list
     root.at = item.mapToItem(root.parent, x, y)
-    root.cursor = root.next(-1, 1)
+    root.cursor = root.start()
     root.open()
   }
 
@@ -36,13 +36,17 @@ Controls.Popup {
   function handleKey(event) {
     InputMode.keyPressed()
     if (event.key === Qt.Key_Down || event.text === "j") root.cursor = root.next(root.cursor, 1)
-    else if (event.key === Qt.Key_Up || event.text === "k") root.cursor = root.next(root.cursor, -1)
+    else if (event.key === Qt.Key_Up || event.text === "k") root.cursor = root.next(root.cursor < 0 ? rows.length : root.cursor, -1)
     else if (event.key === Qt.Key_Home) root.cursor = root.next(-1, 1)
     else if (event.key === Qt.Key_End) root.cursor = root.next(rows.length, -1)
     else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) root.choose(root.cursor)
     else return
     event.accepted = true
   }
+
+  // Opened with the keyboard it is on the first entry; with the pointer on
+  // none, and Down goes to the first.
+  function start() { return InputMode.keyboard ? root.next(-1, 1) : -1 }
 
   function next(from, step) {
     for (let k = 1; k <= rows.length; k++) {
@@ -58,7 +62,7 @@ Controls.Popup {
     // An entry with more under it ("New ›") shows those in its place.
     if (row.more) {
       root.items = row.more()
-      root.cursor = root.next(-1, 1)
+      root.cursor = root.start()
       return
     }
     root.close()
@@ -151,7 +155,9 @@ Controls.Popup {
             radius: Style.radius.control
             color: !row.usable ? "transparent" : row.current && (hover.hovered || InputMode.keyboard) ? Style.hoverFill : "transparent"
           }
-          FocusRing { shown: row.current && root.opened && !hover.hovered; keyboardOnly: true; control: column }
+          // By the menu's own cursor, not Qt's focus, which the column has
+          // however the menu was opened.
+          FocusRing { shown: row.current && root.opened && !hover.hovered; control: null }
 
           Row {
             id: rowContent
@@ -201,7 +207,8 @@ Controls.Popup {
           HoverHandler {
             id: hover
             enabled: row.usable
-            onHoveredChanged: if (hovered) { InputMode.pointerMoved(); root.cursor = row.index }
+            // Not for a still pointer the menu opened under.
+            onPointChanged: if (hovered && InputMode.pointerAt(point.scenePosition)) root.cursor = row.index
           }
           // Its own grab: the press must not also reach the file under the menu.
           TapHandler { enabled: row.usable; gesturePolicy: TapHandler.ReleaseWithinBounds; onTapped: root.choose(row.index) }

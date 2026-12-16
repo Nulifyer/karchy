@@ -200,7 +200,7 @@ FocusScope {
     width: root.tileWidth
     Accessible.name: tile.place.name + ", " + tile.place.line
 
-    HoverHandler { onPointChanged: InputMode.pointerMoved() }
+    HoverHandler { onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
     onTapped: { root.cursor = tile.flatIndex; root.forceActiveFocus(Qt.MouseFocusReason); root.drives.open(tile.place) }
     TapHandler {
       acceptedButtons: Qt.RightButton

@@ -383,7 +383,7 @@ FocusScope {
         font.features: { "tnum": 1 }
       }
 
-      HoverHandler { id: rowHover; onPointChanged: InputMode.pointerMoved() }
+      HoverHandler { id: rowHover; onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
       TapHandler {
         acceptedButtons: Qt.LeftButton
         gesturePolicy: TapHandler.ReleaseWithinBounds
@@ -488,7 +488,7 @@ FocusScope {
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall
       }
-      HoverHandler { id: cellHover; onPointChanged: InputMode.pointerMoved() }
+      HoverHandler { id: cellHover; onPointChanged: if (hovered) InputMode.pointerAt(point.scenePosition) }
       TapHandler {
         acceptedButtons: Qt.LeftButton
         gesturePolicy: TapHandler.ReleaseWithinBounds

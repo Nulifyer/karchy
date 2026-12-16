@@ -247,6 +247,7 @@ FocusScope {
           enabled: !rowItem.isGroup
           hoverEnabled: true
           acceptedButtons: Qt.LeftButton | Qt.RightButton
+          onPositionChanged: function(mouse) { InputMode.pointerAt(rowMouse.mapToItem(null, mouse.x, mouse.y)) }
           onPressed: function(mouse) {
             root.window.selectedKey = rowItem.rowKey
             view.currentIndex = rowItem.index

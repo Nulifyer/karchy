@@ -86,7 +86,7 @@ CursorSurface {
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
     onEntered: row.pointerEntered()
-    onPositionChanged: InputMode.pointerMoved()
+    onPositionChanged: function(mouse) { InputMode.pointerAt(rowMouse.mapToItem(null, mouse.x, mouse.y)) }
     acceptedButtons: Qt.LeftButton | Qt.RightButton
     onClicked: function(mouse) {
       if (mouse.button === Qt.RightButton) row.menuRequested(mouse.x, mouse.y)

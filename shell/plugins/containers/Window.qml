@@ -992,7 +992,7 @@ Item {
                       TapHandler {
                         acceptedButtons: Qt.RightButton
                         gesturePolicy: TapHandler.ReleaseWithinBounds
-                        onTapped: function(p) { root.openProjectMenu(groupColumn.modelData.project, groupHeading, p.position.x, p.position.y) }
+                        onTapped: function(p) { InputMode.pointerMoved(); root.openProjectMenu(groupColumn.modelData.project, groupHeading, p.position.x, p.position.y) }
                       }
                       spacing: Style.spacing.md
                       // The project's action under way, said in place of
@@ -1763,7 +1763,7 @@ Item {
             id: cardRight
             acceptedButtons: Qt.RightButton
             gesturePolicy: TapHandler.ReleaseWithinBounds
-            onTapped: function(p) { root.openProjectMenu(projectCard.modelData.name, cardRight.parent, p.position.x, p.position.y) }
+            onTapped: function(p) { InputMode.pointerMoved(); root.openProjectMenu(projectCard.modelData.name, cardRight.parent, p.position.x, p.position.y) }
           }
           Keys.onPressed: function(event) {
             if (!Util.opensMenu(event)) return
@@ -2184,7 +2184,7 @@ Item {
     TapHandler {
       acceptedButtons: Qt.RightButton
       gesturePolicy: TapHandler.ReleaseWithinBounds
-      onTapped: function(p) { sizeRow.menuRequested(sizeRow, p.position.x, p.position.y) }
+      onTapped: function(p) { InputMode.pointerMoved(); sizeRow.menuRequested(sizeRow, p.position.x, p.position.y) }
     }
     // The keyboard on its Remove.
     Keys.onPressed: function(event) {
