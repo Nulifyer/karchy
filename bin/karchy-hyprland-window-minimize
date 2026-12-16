@@ -60,7 +60,23 @@ case "${1:-}" in
 esac
 
 # Focus would otherwise stay with a minimized window, and the next window
-# opened would join it on the hidden workspace.
+# opened would join it on the hidden workspace. The pointer stays where it
+# is: Hyprland would move it to the window that takes the focus, so warping
+# is off for this one dispatch and put back in the same call. A pointer set
+# never to warp is left as it is set.
 active=$(hyprctl activeworkspace -j | jq -r '.id // empty')
-[[ $active =~ ^[0-9]+$ ]] && hyprctl dispatch "hl.dsp.focus({ workspace = \"$active\" })" >/dev/null
+[[ $active =~ ^[0-9]+$ ]] && hyprctl eval "
+  local focus = hl.dsp.focus({ workspace = \"$active\" })
+  if hl.get_config('cursor.no_warps') then
+    return hl.dispatch(focus)
+  end
+
+  hl.config({ cursor = { no_warps = true } })
+  local ok, result = pcall(hl.dispatch, focus)
+  hl.config({ cursor = { no_warps = false } })
+  if not ok then
+    error(result)
+  end
+  return result
+" >/dev/null
 exit 0

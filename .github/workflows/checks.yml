@@ -197,6 +197,8 @@ jobs:
         run: tests/icon-index.sh
       - name: LocalSend shows its own logo through karchy's icon theme (D-370)
         run: tests/theme-own-icons.sh
+      - name: Minimizing a window leaves the pointer where it is
+        run: tests/window-minimize.sh
       - name: karchy ports names each port's program, project and chat, container or service, and finds a free one (D-366)
         run: tests/ports.sh
       - name: Settings › Accessibility saves and applies, the magnifier steps and the pointer size is handed over once (D-341)
