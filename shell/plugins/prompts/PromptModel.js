@@ -61,10 +61,11 @@ function currentPassword(requests) {
   return requests && requests.length ? requests[0] : null
 }
 
-// How long a new password card ignores typing after it appears, so the end
-// of a password typed for something else is not taken as this one's. The
-// administrator card waits as long (plugins/polkit/PolkitAgent.qml).
-var settleMs = 800
+// How long a new password card ignores typing after it appears, so a key
+// already on its way to something else is not taken as this one's. Shorter
+// than anyone answers a card they have just seen, so nothing meant for it
+// is lost.
+var settleMs = 250
 
 // The password and the choice as left.
 function passwordAnswer(text, choice) {

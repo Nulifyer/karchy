@@ -100,7 +100,7 @@ const first = { id: "1" }, second = { id: "2" }
 eq(M.currentPassword([first]), first)
 eq(M.currentPassword([first, second]), first)
 eq(M.currentPassword([]), null)
-eq(M.settleMs, 800)
+eq(M.settleMs, 250)
 // A message keeps its connection only when asked to.
 eq(r.keep, false)
 eq(M.request(JSON.stringify({ kind: "message", keep: true, buttons: [{ id: "ok", label: "OK" }] })).keep, true)

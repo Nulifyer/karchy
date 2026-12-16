@@ -14,9 +14,8 @@ import "PromptModel.js" as Model
 // field (twice for a new password), the program's choice, what went wrong,
 // Cancel and OK. The oldest request is asked and the others wait their
 // turn, so the card being typed into is never swapped for another. A new
-// card ignores typing for its first moment (Model.settleMs), as the
-// administrator card does, so the end of a password typed for something
-// else is not taken. After OK the card waits, busy, until the program asks
+// card ignores typing for its first moment (Model.settleMs), so a key on
+// its way to something else is not taken. After OK the card waits, busy, until the program asks
 // again (the password was wrong: the card shakes and says so) or is done
 // with it. PasswordPrompt puts it over the dimmed screen.
 BorderSurface {

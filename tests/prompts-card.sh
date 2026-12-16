@@ -2,8 +2,8 @@
 # The password card of the prompt service (shell/plugins/prompts/
 # PasswordCard.qml, D-246) drawn offscreen by tools/shell-render through
 # tests/prompts/CardHarness.qml, with keys pressed in its window. Checks
-# that a new card drops what is typed in its first 800 ms (the end of a
-# password typed for something else), that a request arriving while the
+# that a new card drops what is typed in its first 250 ms (a key on its
+# way to something else), that a request arriving while the
 # person types waits instead of taking the card, and that the card says in
 # the shell's words that an app is asking, never the administrator card's.
 # Needs quickshell; about 15 s.
@@ -31,10 +31,14 @@ render() {
     ../tests/prompts/CardHarness.qml "$@" 2>&1 | sed -n 's/.*RENDER answer //p'
 }
 
-# Keys in the first moment are dropped; typed after it, they are the answer.
-got=$(render settle '{"first":{"kind":"password","text":"Unlock the Login keyring"}}' \
-  "early:0x0:text=abc Return" "late:0x0:wait=900 text=xyz Return")
-check "settle: keys in the first 800 ms are dropped" "$got" '1 {"password":"xyz","choice":false}'
+# Keys in a card's first moment are dropped; typed after it, they are the
+# answer. The second card is the one timed: it shows the instant the first
+# is answered, so "bc" reaches it at once and "xyz" 400 ms later, in one
+# step (a picture between them would add its own time).
+got=$(render settle '{"first":{"kind":"password","text":"Unlock the Login keyring"},"later":{"kind":"password","text":"Unlock the SSH key"},"laterMs":0}' \
+  "both:0x0:wait=600 text=a Return text=bc wait=400 text=xyz Return")
+check "settle: keys in a card's first 250 ms are dropped, and ones typed after it are taken" "$got" \
+  "$(printf '%s\n' '1 {"password":"a","choice":false}' '2 {"password":"xyz","choice":false}')"
 
 # The card the person is typing into stays; the newer one waits, then has
 # its own first moment.
