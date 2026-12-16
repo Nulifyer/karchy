@@ -52,8 +52,8 @@ eq(M.ownIcon("Files"), "files")
 eq(M.ownIcon("Documents – Files"), "files", "a Files window is named for its folder")
 eq(M.ownIcon("Big Files"), "", "a title that only ends in the word")
 const icons = JSON.parse(fs.readFileSync(root + "/default/karchy/icons.json", "utf8"))
-const pluginOf = { "Settings": "settings", "Quick install": "quick-install", "Updates": "updates", "Virtual machines": "vms", "Containers": "containers" }
-eq(Object.keys(M.OWN_ICONS).sort(), Object.keys(pluginOf).sort(), "the five windows of karchy's own")
+const pluginOf = { "Settings": "settings", "Quick install": "quick-install", "Updates": "updates", "Virtual machines": "vms", "Containers": "containers", "Task manager": "task-manager" }
+eq(Object.keys(M.OWN_ICONS).sort(), Object.keys(pluginOf).sort(), "the windows of karchy's own")
 for (const [title, icon] of Object.entries(M.OWN_ICONS)) {
   assert.ok(icons[icon], title + ": the icon map has " + icon)
   const dir = root + "/shell/plugins/" + pluginOf[title] + "/"
@@ -78,7 +78,7 @@ for (const file of ["system.lua", "vms.lua"]) {
     assert.ok(M.ownIcon(title) !== "", title + " has a rule and an icon")
   }
 }
-eq(ruled, Object.keys(M.OWN_ICONS).length, "a rule for each of the five")
+eq(ruled, Object.keys(M.OWN_ICONS).length, "a rule for each of them")
 const { execFileSync } = require("child_process")
 const entries = execFileSync("git", ["-C", root, "ls-files", "*.desktop"], { encoding: "utf8" }).split("\n").filter(Boolean)
 assert.ok(entries.length > 0 && !entries.some(e => e.toLowerCase().endsWith("/" + appId.toLowerCase() + ".desktop")), "no desktop entry is named after the shell's app id")

@@ -83,7 +83,8 @@ var OWN_ICONS = {
   "Quick install": "quick-install",
   "Updates": "update",
   "Virtual machines": "vms",
-  "Containers": "containers"
+  "Containers": "containers",
+  "Task manager": "task.manager"
 }
 
 // Files' windows (shell/files.qml, its own process with the same app id) are
