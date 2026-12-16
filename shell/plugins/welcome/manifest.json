@@ -4,7 +4,7 @@
   "name": "Welcome",
   "version": "1.0.0",
   "author": "Karchy",
-  "description": "The welcome at a person's first sign-in: the keys and places to start with, each to try at once",
+  "description": "The welcome at a person's first sign-in: the workspace layout and the theme to choose, then the keys and places to start with",
   "kinds": [
     "service",
     "panel"

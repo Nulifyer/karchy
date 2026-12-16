@@ -53,6 +53,32 @@ else
   bad "manifest, title and float rule agree"
 fi
 
+# What it offers is there: the themes by name with the preview each shows
+# (the crop is made for 2304 by 1296), a new account's theme first, and the
+# commands its choices run.
+window=$root/shell/plugins/welcome/Window.qml
+mapfile -t themes < <(sed -n 's/.*property var themes: \[\(.*\)\]/\1/p' "$window" | tr -d '" ' | tr ',' '\n')
+missing=()
+for theme in "${themes[@]}"; do
+  size=$(od -An -tu1 -j16 -N8 "$root/themes/$theme/preview.png" 2>/dev/null | tr -s ' \n' ' ')
+  [[ $size == " 0 0 9 0 0 0 5 16 " || $size == " 0 0 9 0 0 0 5 16" ]] || missing+=("$theme")
+done
+if (( ${#themes[@]} == 6 && ${#missing[@]} == 0 )); then
+  ok "the six themes have their previews"
+else
+  bad "the six themes have their previews: ${#themes[@]} themes, wrong or missing: ${missing[*]}"
+fi
+if grep -qF "theme=\${1:-${themes[0]:-none}}" "$root/system/users/user-setup"; then
+  ok "a new account's theme comes first"
+else
+  bad "a new account's theme comes first: ${themes[0]:-none}"
+fi
+commands=1
+for cmd in karchy-hyprland-workspace-layout-default karchy-theme-set; do
+  grep -q "\"$cmd\"" "$window" && [[ -x $root/bin/$cmd ]] || commands=0
+done
+if (( commands )); then ok "its choices run karchy's commands"; else bad "its choices run karchy's commands"; fi
+
 # The Welcome app runs the command and is packaged with its icon.
 desktop=$root/default/applications/karchy-welcome.desktop
 if grep -qx 'Exec=karchy-welcome' "$desktop" && grep -qx 'Icon=karchy-welcome' "$desktop" &&

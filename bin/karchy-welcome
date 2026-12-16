@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Open the welcome: the keys and places to start with on karchy
+# karchy:summary=Open the welcome: workspace layout, theme, and the keys and places to start with
 # karchy:examples=karchy welcome
 
 # The welcome (shell plugin karchy.welcome, D-253) shows by itself once, at a
