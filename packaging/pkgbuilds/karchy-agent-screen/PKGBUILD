@@ -4,19 +4,36 @@
 # the accessibility service apps describe their windows through), the agent
 # skill for `karchy agent screen`, and a daily look for what a power cut left.
 # The command itself is part of karchy and says so while this is missing.
+#
+# Native for the recorder (native/agent-screen), which captures a screen's
+# pictures: packaging/build builds it only with --native. Its version is the
+# time one of its three folders last changed: its last commit, or, while one
+# has changes not committed yet (a dev build), its newest file's, in UTC.
+
+# karchy:version-cmd=set -- native/agent-screen skills/karchy-agent-screen packaging/pkgbuilds/karchy-agent-screen; if [ -n "$(git status --porcelain -- "$@")" ]; then date -u -d "@$(find "$@" -path native/agent-screen/build -prune -o -type f -printf '%T@\n' | sort -n | tail -1 | cut -d. -f1)" +%Y%m%d.%H%M%S; else TZ=UTC git log -1 --format=%cd --date=format-local:%Y%m%d.%H%M%S -- "$@"; fi
 
 pkgname=karchy-agent-screen
 pkgver=0
 pkgrel=1
 pkgdesc="Invisible screens where AI coding agents open apps, click and type"
-arch=('any')
+arch=('x86_64')
 url="https://github.com/Nulifyer/karchy"
 license=('MIT')
-depends=('karchy' 'sway' 'xorg-xwayland' 'at-spi2-core' 'python-gobject' 'grim' 'imagemagick' 'libxkbcommon' 'dbus' 'tesseract' 'tesseract-data-eng')
+depends=('wayland' 'zstd')
+makedepends=('wlr-protocols')
 source=('karchy-agent-screens-clean.service' 'karchy-agent-screens-clean.timer' 'karchy-src.tar.gz')
 sha256sums=('SKIP' 'SKIP' 'SKIP')
 
+build() {
+  make -C "$srcdir/karchy/native/agent-screen" BUILD="$srcdir/build"
+}
+
 package() {
+  # What the screens run on: named here, so that building needs none of it
+  # (and karchy itself can't be installed in the build container).
+  depends+=('karchy' 'sway' 'xorg-xwayland' 'at-spi2-core' 'python-gobject' 'grim' 'imagemagick' 'libxkbcommon' 'dbus' 'tesseract'
+    'tesseract-data-eng' 'ffmpeg')
+  install -Dm755 "$srcdir/build/recorder" "$pkgdir/usr/lib/karchy-agent-screen/recorder"
   # Its agent skill, linked for each user by karchy-agent-skills.
   install -d "$pkgdir/usr/share/karchy/agents/skills"
   cp -a "$srcdir/karchy/skills/karchy-agent-screen" "$pkgdir/usr/share/karchy/agents/skills/"

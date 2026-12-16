@@ -70,10 +70,30 @@ Click by number when you can. `click <screen> <number>` finds the item again fir
 - Several items may have the same name, such as a `Delete` per row. Tell them apart by their place.
 - A game or a canvas shows only its text. Use the picture and positions there.
 
+## Record what happens over time
+
+A screenshot shows one moment. Record to see whether something flickers, jumps or loads in the wrong order, and how long it takes. You get one sheet of up to nine pictures with their times, and a few facts: when the first and last change came, where, the longest pause, and possible flicker.
+
+```bash
+karchy agent screen click screen-k7m2xq 3 --record          # from just before the click until the screen is still for 1 second
+karchy agent screen open screen-k7m2xq --record -- ./build/myapp   # an app as it loads, until it is still for 3 seconds
+karchy agent screen record screen-k7m2xq show 440-520       # nine pictures of a part of the last recording, in ms
+```
+
+- `--record` works with `open`, `click`, `drag`, `scroll`, `type` and `key`. Time 0 is the click or key. It stops after 10 seconds at most, `open` after 30.
+- `--for 10` records exactly 10 seconds. `record <screen> --for 10` does so without an action.
+- `--repeat 5` does the same five times and compares the runs, for a fault that comes and goes. It closes the windows a run opened before the next one. A click that toggles something toggles it each time.
+- `record <screen> start` and `record <screen> stop` record across several commands, up to 60 seconds, and say when each was sent.
+- `--save demo.mp4` or `.gif` keeps a video for the user, and `--slow 5` slows it down. Both work with `record <screen> show` too.
+
+Look at the sheet before you report a flicker: "possible flicker" means that something changed and changed back within 150 ms, which a highlight does on purpose. A blinking text cursor does not count as a change. A jump inside something that is scrolling is not found. The times say what the screen showed, not how smooth it looks on the user's monitor.
+
+The next recording replaces this one, and it goes when the screen closes. The sheets stay like other pictures.
+
 ## Click and type
 
 - `click <screen> <number>` or `click <screen> X Y`, with `--double`, `--right`, `--middle`, `--with ctrl+shift`, or `--times 50` (up to 1,000). A repeat stops when a window opens or closes or the item moves, goes away or is disabled, and the command says how many clicks it sent.
-- `drag <screen> X1 Y1 X2 Y2` also does drag and drop. For a path of your own use `mouse down X Y`, `mouse move X Y` and `mouse up`.
+- `drag <screen> X1 Y1 X2 Y2` also does drag and drop. For a path of your own use `mouse <screen> down X Y`, `mouse <screen> move X Y` and `mouse <screen> up`.
 - `scroll <screen> X Y down 5`. An X11 app built with GTK 3 ignores the first step after the pointer enters it.
 - `type <screen> [--enter] -- <text>` types any text, accents and other scripts included, into what has the keyboard. Click the field first.
 - `key <screen> ctrl+s` presses a combination; several in a row are pressed one after another. `key <screen> shift --hold` keeps it down until `--release`.

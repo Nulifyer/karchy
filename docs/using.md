@@ -228,6 +228,7 @@ karchy installs [Agent Skills](https://agentskills.io) that tell an AI coding ag
 
 - An agent's programs run as you, with your files. A screen keeps agents out of your way; it doesn't protect your files from them.
 - A browser opened there is a new one, without your logins.
+- An agent can record what an app does, to find flicker or slow loading, and save it as a video for you.
 - While a screen is open, the bar has an icon with their number. Click it to see what each has open, for which project and chat, and the time until it closes. The X closes the screen and everything on it. `karchy agent screen list --all` shows the same in a terminal.
 
 ## Commands

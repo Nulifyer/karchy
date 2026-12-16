@@ -373,7 +373,7 @@ jobs:
         with: { fetch-depth: 0 }
       - name: An agent's screen opens apps, clicks and types in them, and leaves the desktop's X11 and the user's files alone (D-367)
         run: |
-          if tools/push-range --touches bin/karchy-agent-screen default/agent-screen tests/agent-screen \
+          if tools/push-range --touches bin/karchy-agent-screen default/agent-screen native/agent-screen tests/agent-screen \
             tests/agent-screen-container.sh packaging/container/Containerfile; then
             tests/agent-screen-container.sh
           else

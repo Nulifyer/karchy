@@ -41,6 +41,7 @@ unstaged sqlgo -- a command-line SQL client, built from its release; installs on
 unstaged karchy-bees -- built natively from karchy's bees fork (make install): /usr/bin/bees and upstream's beesd and beesd@.service, none of them started by karchy (karchy-bees.service, in karchy-settings, runs bees-run)
 unstaged karchy-files -- built natively (cmake): the Files app, its module and its desktop file; nothing it installs runs as root
 unstaged karchy-task-manager -- built natively (cmake): Task manager's QML module and its desktop file; nothing it installs runs as root (the window runs as the person, karchy-task-manager.service in karchy-settings)
+unstaged karchy-agent-screen -- built natively (make): the recorder the person's own screens run, an agent skill and a user service and timer that clean up in the person's folders; nothing it installs runs as root
 unstaged karchy-apps -- one package of dependencies alone for each Quick install app of several packages (D-150); no files
 
 # ---------------------------------------------------------- polkit actions

@@ -21,7 +21,7 @@ base=$(sed -n 's/^FROM //p' "$root/packaging/container/Containerfile")
 recipe="FROM $base
 RUN pacman -Syu --noconfirm --needed sway xorg-xwayland at-spi2-core python-gobject grim imagemagick libxkbcommon dbus fuse3 \
   gtk3 gtk4 libadwaita qt6-declarative qt6-wayland xdg-desktop-portal-gtk foot noto-fonts adwaita-icon-theme tesseract \
-  tesseract-data-eng ffmpeg jq git procps-ng gsettings-desktop-schemas && pacman -Scc --noconfirm
+  tesseract-data-eng ffmpeg jq git procps-ng gsettings-desktop-schemas gcc make pkgconf wlr-protocols && pacman -Scc --noconfirm
 RUN useradd -m u && mkdir -p /var/lib/systemd/linger && touch /var/lib/systemd/linger/u && \
   systemctl mask systemd-firstboot systemd-homed getty@ console-getty systemd-networkd systemd-resolved
 CMD [\"/sbin/init\"]"
@@ -42,6 +42,8 @@ for _ in {1..100}; do
   podman exec "$name" test -S /run/user/1000/bus 2>/dev/null && break
   sleep 0.2
 done
+# The recorder as its package installs it (packaging/pkgbuilds/karchy-agent-screen).
+podman exec "$name" sh -c 'make -s -C /repo/native/agent-screen BUILD=/tmp/recorder && install -Dm755 /tmp/recorder/recorder /usr/lib/karchy-agent-screen/recorder'
 podman exec --user u --workdir /home/u --env HOME=/home/u --env XDG_RUNTIME_DIR=/run/user/1000 \
   --env DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus --env KARCHY_PATH=/repo --env LANG=C.UTF-8 \
   --env PATH=/repo/bin:/usr/bin --env T3CODE_THREAD_ID=chat-one "$name" python3 /repo/tests/agent-screen/suite.py "$@"

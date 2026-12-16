@@ -235,6 +235,7 @@ class Input:
         self.held = {}        # evdev code → modifiers it adds
         self.buttons = set()
         self.at = (width // 2, height // 2)
+        self.acted = None     # when the first button, notch or key since this was cleared went down
         self.upload()
         self.move(*self.at)
 
@@ -267,7 +268,11 @@ class Input:
             self.move(x - away if x >= away else x + away, y)
             time.sleep(pause)
 
+    def act(self):
+        self.acted = self.acted or time.monotonic()
+
     def button(self, button, down):
+        self.act()
         (self.buttons.add if down else self.buttons.discard)(button)
         self.c.send(self.pointer, 2, "uuu", now(), button, int(down))
         self.c.send(self.pointer, 4)
@@ -276,6 +281,7 @@ class Input:
     def scroll(self, steps, sideways=False):
         """One wheel notch at a time; down and right are positive."""
         for _ in range(abs(steps)):
+            self.act()
             way = 1 if steps > 0 else -1
             self.c.send(self.pointer, 5, "u", 0)
             self.c.send(self.pointer, 7, "uufi", now(), int(sideways), 15.0 * way, way)
@@ -292,6 +298,7 @@ class Input:
         self.c.send(self.keyboard, 2, "uuuu", value, 0, 0, 0)
 
     def key(self, code, down):
+        self.act()
         self.c.send(self.keyboard, 1, "uuu", now(), code, int(down))
 
     def tap(self, codes, modifiers=0, hold=0.03):

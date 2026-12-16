@@ -106,14 +106,14 @@ def every(screen, path):
     return {"file": str(path), "windows": [screen.shown(w) for w in windows]}
 
 
-def sheet(files, labels, path, columns=None):
-    """Pictures side by side, each under its label."""
+def sheet(files, labels, path, columns=None, cell=(1280, 720)):
+    """Pictures side by side, each under its label, none larger than `cell`."""
     columns = columns or (1 if len(files) == 1 else 2 if len(files) <= 4 else 3)
     parts = []
     for file, label in zip(files, labels):
         parts += ["-label", label.replace("\\", "\\\\").replace("%", "%%").replace("@", "\\@", 1 if label.startswith("@") else 0), str(file)]
     magick("montage", "-background", "#202020", "-fill", "white", "-font", font(), "-pointsize", "15", *parts, "-tile", f"{columns}x",
-           "-geometry", f"{1920 // columns}x{1080 // columns}>+6+6", *(LOSSLESS if str(path).endswith(".webp") else []), path)
+           "-geometry", f"{min(1920 // columns, cell[0])}x{min(1080 // columns, cell[1])}>+6+6", *(LOSSLESS if str(path).endswith(".webp") else []), path)
     return path
 
 

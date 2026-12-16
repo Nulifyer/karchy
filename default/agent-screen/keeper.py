@@ -19,6 +19,7 @@ Pictures, logs and profiles are in ~/.cache/karchy-agent-screens/<screen>.
 import json
 import os
 import re
+import shutil
 import signal
 import socket
 import subprocess
@@ -33,6 +34,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import apps
 import items
 import keys
+import picture
+import recording
 from sway import Sway, SwayError, events
 from wayland import Capture, Connection, Input, LEFT, MIDDLE, RIGHT, WaylandError
 
@@ -130,6 +133,8 @@ class Screen:
         self.telling, self.told = threading.Lock(), None
         self.changed = threading.Condition()
         self.last_windows = {}
+        self.recording = None   # the one `record start` began
+        self.recorded = None    # the last one: its facts, and where time 0 is
         self.count = 0
         self.listed = []        # what the last list of items held, by number
         self.reason = None
@@ -447,6 +452,7 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
                 env.pop(name, None)
         argv, kind = apps.prepare(argv, env, self.files / "profiles")
         self.count += 1
+        self.input.act()
         log = self.files / "logs" / f"{self.count:02d}-{re.sub(r'[^A-Za-z0-9._-]', '-', label)[:40]}.log"
         windows = self.sway.windows()
         before = {w["id"] for w in windows}
@@ -527,7 +533,6 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
     # ---- looking
 
     def do_screenshot(self, request):
-        import picture
         if isinstance(request.get("around"), int):
             item = self.item(request["around"])
             if not item["sure"]:
@@ -620,6 +625,7 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         plain = request.get("button", "left") == "left" and not request.get("double") and request.get("times", 1) == 1 and not request.get("with")
         if not now["sure"]:
             def act():
+                self.input.act()
                 if not self.reader.ask({"press": now["key"]})["pressed"]:
                     raise Refused("agentScreen.itemUnsure", what)
                 return {"pressed": True, "clicks": 1, "stopped": None, "x": None, "y": None}
@@ -753,6 +759,122 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
                         self.input.hold(code, mask, request["mode"] == "hold")
         return self.after(act)
 
+    # ---- recording
+
+    def new_recording(self, seconds):
+        if self.recording:
+            raise Refused("agentScreen.alreadyRecording", self.name)
+        if not recording.recorder():
+            raise Refused("agentScreen.noRecorder")
+        return recording.Recording(self.files / "recording-new", self.env, seconds)
+
+    def keep_recording(self, seen, zero, pressed=None, marks=()):
+        """Take the place of the last recording; its facts."""
+        facts = recording.summary(seen, zero, pressed)
+        folder = self.files / "recording"
+        shutil.rmtree(folder, ignore_errors=True)
+        (self.files / "recording-new").rename(folder)
+        facts["commands"] = [{"at": round(at * 1000 - zero), "command": what} for at, what in marks]
+        self.recorded = {"seen": seen, "facts": facts, "zero": zero}
+        return facts
+
+    def show_recording(self, request, start=None, end=None):
+        """The sheet of the last recording, or of a part; a video if asked."""
+        last, folder = self.recorded, self.files / "recording"
+        result = recording.sheet(folder, last["seen"], last["facts"], last["zero"], picture.next_path(self), start, end)
+        if request.get("save"):
+            facts = last["facts"]
+            result["saved"] = recording.video(folder, last["seen"], last["zero"], facts["start"] if start is None else start, facts["end"] if end is None else end,
+                                              request["save"], request.get("slow", 1))
+        return result
+
+    def record_action(self, handler, request):
+        """Run a command while recording: until the screen is still, or for an
+        exact time. Repeated, each run is told on its own, and the last one
+        that flashed is the recording that is kept."""
+        how = request["record"]
+        runs, result, opened = [], {}, {}
+        for turn in range(how.get("repeat", 1)):
+            before = {w["id"]: w for w in self.sway.windows()}
+            making = self.new_recording(how["most"] + how.get("for", 0))
+            try:
+                self.input.acted = None
+                began = time.monotonic()
+                result = handler(request)
+                zero = self.input.acted or began
+                if "for" in how:
+                    time.sleep(max(0, zero + how["for"] - time.monotonic()))
+                    making.tell("stop")
+                else:
+                    making.tell(f"still {how['still']}")
+                seen = making.finish()
+            except BaseException:
+                making.cancel()
+                self.recorded = None
+                raise
+            now = {w["id"]: w for w in self.sway.windows()}
+            opened = {i: w for i, w in now.items() if i not in before}
+            result["opened"] = [self.shown(w) for w in opened.values()]
+            result["closed"] = [self.shown(w) for i, w in before.items() if i not in now]
+            pressed = (result["x"], result["y"]) if result.get("clicks") and result.get("x") is not None else None
+            facts = self.keep_recording(seen, zero * 1000, pressed)
+            facts.update(self.show_recording({}))
+            if self.flashed(facts) or not any(self.flashed(r) for r in runs):
+                kept = self.recorded
+                shutil.rmtree(self.files / "recording-kept", ignore_errors=True)
+                (self.files / "recording").rename(self.files / "recording-kept")
+            runs.append(facts)
+            if turn + 1 < how.get("repeat", 1) and not self.close_all(opened):
+                break
+        shutil.rmtree(self.files / "recording", ignore_errors=True)
+        (self.files / "recording-kept").rename(self.files / "recording")
+        self.recorded = kept
+        result["recording"] = dict(kept["facts"])
+        if how.get("save"):
+            result["recording"]["saved"] = recording.video(self.files / "recording", kept["seen"], kept["zero"], kept["facts"]["start"],
+                                                           kept["facts"]["end"], how["save"], how.get("slow", 1))
+        if len(runs) > 1 or how.get("repeat", 1) > 1:
+            result["runs"] = runs
+            result["kept"] = runs.index(kept["facts"]) + 1
+        return result
+
+    @staticmethod
+    def flashed(facts):
+        return any(not f["pressed"] for f in facts["flashes"])
+
+    def close_all(self, windows):
+        """Close what a run opened, so that the next starts the same."""
+        for i in windows:
+            self.sway.command(f"[con_id={i}] kill")
+        closed = not windows or self.wait_until(lambda: not {w["id"] for w in self.sway.windows()} & set(windows), 5)
+        time.sleep(0.4)
+        return bool(closed)
+
+    def do_record(self, request):
+        action = request["action"]
+        if action == "start":
+            self.recording = self.new_recording(recording.LONGEST)
+            self.recording.began = time.monotonic()
+            return {"seconds": recording.LONGEST}
+        if action == "stop":
+            making, self.recording = self.recording, None
+            if not making:
+                raise Refused("agentScreen.notRecording", self.name)
+            making.tell("stop")
+            seen = making.finish()
+            facts = self.keep_recording(seen, making.began * 1000, marks=making.marks)
+            return {"recording": {**facts, **self.show_recording(request)}}
+        if action == "now":
+            return {}   # only to record, which work() does
+        if not self.recorded:
+            raise Refused("agentScreen.noRecording", self.name)
+        facts = self.recorded["facts"]
+        start, end = request.get("from"), request.get("to")
+        if start is not None and (start > facts["end"] or end < facts["start"]):
+            raise Refused("agentScreen.outsideRecording", facts["start"], facts["end"])
+        shown = self.show_recording(request, start, end)
+        return {"recording": {**facts, **shown, "flashes": facts["flashes"] if start is None else recording.part(facts, start, end)}}
+
     # ---- serving
 
     def serve(self):
@@ -807,6 +929,10 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         self.busy += 1
         try:
             with self.working:
+                if self.recording and not request.get("record") and request["command"] not in ("record", "windows", "logs", "screenshot", "items"):
+                    self.recording.marks.append((time.monotonic(), request.get("said") or request["command"]))
+                if request.get("record"):
+                    return self.record_action(handler, request)
                 return handler(request)
         finally:
             self.busy -= 1

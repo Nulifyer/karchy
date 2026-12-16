@@ -15,6 +15,9 @@
   hard      names that repeat or are in other scripts, rows scrolled away,
             things under a dialog or in a window behind, things that leave
             while they are clicked, larger windows
+  recording flashes of another colour of one brightness, in things that move
+            and on a busy computer; none reported where there are none; a text
+            cursor is no change; when it stops; runs compared; parts; videos
   pictures  whole, one window, a part, half size, every window, the last few
 
 Usage: suite.py [part...]
@@ -89,6 +92,99 @@ def shell(screen, words):
     reply = data("open", screen, "--no-wait", "--", "sh", "-c", f"{words}; echo done.")
     until(lambda: "done." in Path(reply["log"]).read_text())
     return Path(reply["log"]).read_text().replace("done.\n", "").strip()
+
+
+MOTION = ["env", "QT_FORCE_STDERR_LOGGING=1", "/usr/lib/qt6/bin/qml", HERE / "motion.qml", "--"]
+
+
+def flickers(facts):
+    return [f["area"] for f in facts["flashes"] if not f["pressed"]]
+
+
+def recording():
+    panel, label = [0, 90, 366, 300], [23, 120, 134, 33]
+    name = start()
+    ok("open", name, "--", *MOTION, "flash")
+    facts = data("click", name, 50, 38, "--record")["recording"]
+    near = lambda a, b: all(abs(x - y) <= 2 for x, y in zip(a, b))
+    check("a flash and a jump are found", [near(a, b) for a, b in zip(flickers(facts), [panel, label])], [True, True])
+    check("with how long they lasted", [f["to"] - f["from"] < 60 for f in facts["flashes"]], [True] * len(facts["flashes"]))
+    check("the button's pressed look is told apart", [f["pressed"] for f in facts["flashes"]], [True, False, False])
+    check("it stops a second after the last change", facts["stopped"] == "still" and 950 <= facts["end"] - facts["lastChange"] < 1500)
+    check("the click is time 0", 0 <= facts["firstChange"] < 150 and facts["start"] < 0)
+    check("nine pictures, the flashes among them", len(facts["times"]) == 9 and {f["from"] for f in facts["flashes"][1:]} <= set(facts["times"]))
+    check("of the part that changed", facts["shows"][2] < 600 and Path(facts["file"]).stat().st_size > 5000)
+
+    cut = data("record", name, "show", f"{facts['flashes'][1]['from'] - 40}-{facts['flashes'][1]['to'] + 40}")["recording"]
+    check("a part of it", (len(flickers(cut)), 2 <= len(cut["times"]) <= 9), (1, True))
+    done = run("record", name, "show", "90000-91000")
+    check("a part outside it is refused", (done.returncode, "goes from" in done.said), (1, True))
+    for file, slow, seconds in (("a.mp4", 1, 2), ("b.gif", 5, 8)):
+        data("record", name, "show", "--save", Path.home() / file, "--slow", slow)
+        shown = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", Path.home() / file],
+                                     capture_output=True, text=True).stdout or 0)
+        long = (facts["end"] - facts["start"]) / 1000 * slow
+        check(f"{file} plays {slow} times as long", abs(shown - long) < 0.4 and shown > seconds * 0.7)
+    check("a video needs a video's name", run("record", name, "show", "--save", "/tmp/x.avi").returncode, 2)
+
+    check("a screen where nothing happens", data("record", name, "--for", 2)["recording"]["changes"], 0)
+    ok("record", name, "start")
+    check("one recording at a time", run("click", name, 5, 5, "--record").returncode, 1)
+    ok("click", name, 50, 38)
+    ok("type", name, "secret")
+    told = data("record", name, "stop")["recording"]
+    check("a recording over several commands names them", [c["command"] for c in told["commands"]], ["click 50 38", "type"])
+    check("and finds what they showed", [any(near(f, area) for f in flickers(told)) for area in (panel, label)], [True, True])
+    check("no recording to stop", run("record", name, "stop").returncode, 1)
+    check("only one is kept", sorted(p.name for p in (FILES / name).glob("recording*")), ["recording"])
+    ok("stop", name)
+    check("and it goes with the screen", (FILES / name / "recording").exists(), False)
+
+    def seen(mode, seconds, shot=False):
+        name = start()
+        facts = data("open", name, "--record", "--for", seconds, "--", *MOTION, f"now-{mode}")["recording"]
+        ok("stop", name)
+        return facts
+    for mode, seconds in (("clean", 3), ("fade", 3), ("ball", 3), ("spinner", 5), ("smooth", 9)):
+        check(f"no flicker is made up: {mode}", flickers(seen(mode, seconds)), [])
+    facts = seen("scroll", 9)
+    check("a flash in 8 seconds of the whole screen moving", [a[2:] for a in flickers(facts)], [[1280, 26]])
+    check("a light that goes on and off is one flicker", [f["times"] for f in seen("strobe", 3)["flashes"]], [5])
+    burn = [subprocess.Popen(["sh", "-c", "while :; do :; done"]) for _ in range(2 * (os.cpu_count() or 4))]
+    try:
+        facts = seen("flash", 8)
+    finally:
+        for one in burn:
+            one.kill()
+    check("the faults are found while every processor is busy", [near(a, b) for a, b in zip(flickers(facts), [panel, label])], [True, True])
+
+    name = start()
+    ok("open", name, "--", *MOTION, "caret")
+    time.sleep(1)
+    check("a blinking text cursor is no change", data("record", name, "--for", 3)["recording"]["changes"], 0)
+    ok("stop", name)
+
+    name = start()
+    reply = data("open", name, "--record", "--repeat", 2, "--", *MOTION, "load")
+    facts = reply["recording"]
+    check("an app that loads: two changes and the pause between", (facts["changes"], 550 < facts["longestPause"][1] - facts["longestPause"][0] < 1000), (2, True))
+    check("it waits 3 seconds for more", facts["stopped"] == "still" and facts["end"] - facts["lastChange"] >= 2950)
+    check("each run is told", [r["changes"] for r in reply["runs"]], [2, 2])
+    check("only the last one's window stays", len(data("windows", name)), 1)
+    ok("stop", name)
+    name = start()
+    ok("open", name, "--", *MOTION, "second")
+    reply = data("click", name, 50, 38, "--repeat", 3)
+    check("a fault that comes and goes", [len(flickers(r)) for r in reply["runs"]], [0, 2, 0])
+    check("its run is the one kept", (reply["kept"], len(flickers(data("record", name, "show")["recording"]))), (2, 2))
+    ok("stop", name)
+
+    name = start()
+    ok("open", name, "--", *MOTION, "now-scroll")
+    said = shell(name, "mkdir /tmp/small; mkfifo /tmp/end; sleep 20 >/tmp/end & /usr/lib/karchy-agent-screen/recorder record /tmp/small 20 300000 </tmp/end | tail -1; du -b /tmp/small/pictures")
+    told = json.loads(said.splitlines()[0])
+    check("it stops at its size", (told["stopped"], int(said.splitlines()[1].split()[0]) <= 300000), ("full", True))
+    ok("stop", name)
 
 
 def ours():
@@ -448,7 +544,7 @@ def hard():
         ok("stop", form.name)
 
 
-PARTS = {"screens": screens, "ends": ends, "x11": x11, "input": pointer, "pictures": pictures, "items": items, "hard": hard}
+PARTS = {"screens": screens, "ends": ends, "x11": x11, "input": pointer, "pictures": pictures, "items": items, "hard": hard, "recording": recording}
 for part in sys.argv[1:] or PARTS:
     began = time.monotonic()
     PARTS[part]()

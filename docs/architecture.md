@@ -412,6 +412,7 @@ Of the coding agents in the Quick install catalog (Claude Code, Codex, Crush, Cu
 | `sway.py` | sway's IPC: each window's exact place, its process, and the events when one opens or closes |
 | `wayland.py`, `keys.py` | The Wayland protocol, spoken directly: pointer, keyboard and screen copies |
 | `picture.py` | Screenshots and sheets of several |
+| `recording.py` | A recording's facts, its sheet of pictures and its videos, from what `recorder` captured |
 | `reader.py` | What programs say is in their windows, over AT-SPI. A process of its own, because a program that hangs stops whoever asks it |
 | `items.py` | The numbered list: what each item is, where it really is, and whether something covers it |
 
@@ -427,6 +428,8 @@ Of the coding agents in the Quick install catalog (Claude Code, Codex, Crush, Cu
   - A program drawn larger (`QT_SCALE_FACTOR`, `--force-device-scale-factor`) counts in its own larger pixels.
   - Chromium guesses what is at a point and knows 4 ms later, so it is asked twice. Firefox leaves its own menus out of that answer.
 - **A click by number.** The keeper finds the item again by its identity in the program, then refuses if it is gone, disabled, out of view or covered. When its place isn't certain, the item is pressed through the program, or refused. The pointer arrives next to the item instead of crossing the window, since a menu closes when the pointer passes its neighbour.
+- **Recordings.** `recorder` (`native/agent-screen`, C, installed by `karchy-agent-screen` as `/usr/lib/karchy-agent-screen/recorder`) copies each picture sway draws, through the screencopy protocol, and keeps those that differ. It is a program of its own since a picture missed is a flash missed. While it captures, it compares, looks for flashes and compresses in other threads. A change is stored as its rectangle's difference from the picture before, with zstd, and every 120th picture whole. 8 seconds of the whole screen scrolling take 56 MB; a recording stops at 500 MB. The raw pictures go when the next recording is done or the screen closes.
+- **What counts as a flash.** Something that is gone again within 150 ms, found in two ways. By place: the pixels that changed have their old value back, in a place that is calm for 120 ms before and after, since a list that scrolls can look as it did by chance. By colour, for a flash among things that move: one that was hardly there before, and is gone again while the colours it took the place of are back, which they aren't in a fade. A line at most 3 pixels wide, or a small block that changes slowly between two looks, is a text cursor and no change.
 - **Keys.** The keyboard is a US layout. Any other character goes on one of the spare key codes that GTK, Qt, Xwayland and Chromium all pass on, in a keymap uploaded before the text.
 
 ## karchy's Hyprland composition
