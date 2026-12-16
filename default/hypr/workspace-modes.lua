@@ -286,6 +286,17 @@ local function float_for_mode(windows)
     set_floating(window, true)
     place(window)
   end
+
+  -- Each one floated comes to the front, over the window being used: the
+  -- Settings or Welcome window the layout was just chosen in would go behind
+  -- the others. It has the keyboard, so it is in front (stacking.lua).
+  if #claiming > 0 and M.bring_to_front then
+    for _, window in ipairs(windows) do
+      if window.active then
+        M.bring_to_front(window)
+      end
+    end
+  end
 end
 
 -- A pinned window is one the user asked to keep above everything, and tiling it

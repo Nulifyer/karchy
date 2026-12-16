@@ -165,7 +165,12 @@ local actions = {
   end,
   -- Recorded, not applied: the windows here say themselves whether they float.
   float = function(args)
-    table.insert(floated, selected(args.window).address .. " " .. args.action)
+    local window, index = find(selected(args.window).address)
+    table.insert(floated, window.address .. " " .. args.action)
+    -- Hyprland puts a window it floats in front.
+    if args.action == "on" then
+      table.insert(stack, table.remove(stack, index))
+    end
   end,
   fullscreen = function(args)
     local window = args.window and selected(args.window) or (find(history[1]))
@@ -990,6 +995,17 @@ o.workspace_mode({ default = "dwindle" })
 workspace_modes.apply()
 table.sort(floated)
 eq(table.concat(floated, ", "), "first off, hidden off, second off", "back to tiling, they all tile")
+-- The window the layout is chosen in (Settings, the welcome) stays in front
+-- of the ones the mode floats over it.
+local chooser = open("chooser", { workspace = { id = 1 }, floating = true })
+workspace_modes.apply()
+o.workspace_mode({ default = "floating" })
+workspace_modes.apply()
+eq(order():match("%S+$"), "chooser", "the window in use stays in front of those that float")
+o.workspace_mode({ default = "dwindle" })
+workspace_modes.apply()
+table.remove(stack, select(2, find("chooser")))
+table.remove(history, 1)
 eq(tagged(first, workspace_modes.FLOATED_TAG) or tagged(second, "karchy-floating-workspace"), false, "and nothing of the floating mode stays on them")
 
 

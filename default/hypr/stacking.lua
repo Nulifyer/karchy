@@ -102,6 +102,9 @@ local function restack(window)
   end
 end
 
+-- For the mode, which floats windows over the one being used.
+workspace_modes.bring_to_front = restack
+
 hl.on("window.active", function(window, reason)
   if not (window and window.mapped and window.floating) or window.pinned then
     return
