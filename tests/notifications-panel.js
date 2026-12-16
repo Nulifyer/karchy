@@ -423,4 +423,16 @@ for (const file of ["live", "history", "quiet", "senders"]) {
   assert.ok(serviceSrc.includes('flushFile("' + file + '", ' + file + 'File, '), file + ": written through flushFile")
 }
 
+{ // The pointer over the popups: the hover region lies over the cards, so it
+  // is the one that shows the pointing hand, over a card and nowhere else.
+  const region = serviceSrc.match(/^ *id: hoverArea\n[^]*?^ *cursorShape: (.*)$/m)
+  assert.ok(region, "the hover region sets the cursor")
+  const cursor = (containsMouse, keyboardMode, hoverKey) =>
+    vm.runInNewContext(region[1], { containsMouse, service: { keyboardMode, hoverKey }, Qt: { PointingHandCursor: "hand", ArrowCursor: "arrow" } })
+  assert.strictEqual(cursor(true, false, "n1"), "hand")
+  assert.strictEqual(cursor(true, false, ""), "arrow", "between two cards")
+  assert.strictEqual(cursor(true, true, "n1"), "arrow", "the keyboard has the cards")
+  assert.strictEqual(cursor(false, false, "n1"), "arrow")
+}
+
 console.log("notifications panel model ok")

@@ -2035,6 +2035,11 @@ Item {
             hoverEnabled: true
             acceptedButtons: Qt.NoButton
             propagateComposedEvents: true
+            // This region lies over the cards, and a MouseArea always has a
+            // cursor of its own (the arrow), so the pointing hand the cards
+            // and their buttons ask for never showed. It is set here: the
+            // hand over a card, since a click there does something.
+            cursorShape: containsMouse && !service.keyboardMode && service.hoverKey !== "" ? Qt.PointingHandCursor : Qt.ArrowCursor
 
             // The cards cannot see hover under this region, so they are told.
             function hoverAt(x, y) {
