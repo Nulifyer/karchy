@@ -820,6 +820,45 @@ rm $bat/charge_control_end_threshold
 is "battery status: UPower's levels while its own limit is on" "$(karchy-battery-status --shell | sed -n 's/^threshold\t//p')" "75-80%"
 rm $t/upower-limit-on
 
+# The charger is in when a supply that feeds the computer is online: a barrel
+# charger is Mains; some firmware reports a USB-C charger as a USB supply and
+# leaves Mains offline. Held at the limit is said only with the charger in.
+supplies=/sys/class/power_supply
+battery_state() { karchy-battery-status --shell | sed -n 's/^state\t//p'; }
+echo 80 >$bat/charge_control_end_threshold
+echo pending-charge >$t/battery-state
+echo 0 >$supplies/AC/online
+is "battery status: without a charger nothing is held at the limit" "$(battery_state)" pending-charge
+echo 1 >$supplies/AC/online
+is "battery status: on a barrel charger, held at the limit" "$(battery_state)" holding
+echo 0 >$supplies/AC/online
+mkdir $supplies/usb
+echo USB >$supplies/usb/type
+echo 1 >$supplies/usb/online
+is "battery status: a USB-C charger is a charger, with Mains offline" "$(battery_state)" holding
+echo USB_PD >$supplies/usb/type
+echo 2 >$supplies/usb/online
+is "battery status: so is one on a programmable supply (online 2)" "$(battery_state)" holding
+echo Wireless >$supplies/usb/type
+is "battery status: a wireless charger is online at 1 only" "$(battery_state)" pending-charge
+echo 1 >$supplies/usb/online
+is "battery status: a wireless charger is a charger" "$(battery_state)" holding
+echo USB >$supplies/usb/type
+echo Device >$supplies/usb/scope
+is "battery status: a connected device's own supply is not the charger" "$(battery_state)" pending-charge
+rm $supplies/usb/scope
+# A USB supply online while the battery runs down is not what powers the
+# computer: a battery at 100% is not called fully charged for it.
+echo discharging >$t/battery-state
+percent_before=$(cat $t/percent)
+echo 100 >$t/percent
+is "battery status: a USB supply doesn't make a battery running down fully charged" "$(karchy-battery-status | grep -c 'Fully charged')" 0
+echo fully-charged >$t/battery-state
+is "battery status: a full battery is fully charged" "$(karchy-battery-status | grep -c 'Fully charged')" 1
+rm -r $supplies/usb $supplies/AC/online $bat/charge_control_end_threshold
+echo "$percent_before" >$t/percent
+echo charging >$t/battery-state
+
 # Framework: the limit is in the embedded controller, through framework_tool.
 echo Framework >/sys/class/dmi/id/sys_vendor
 is "Framework: the battery takes a limit through its controller" "$(field .chargeLimit) $(value chargeLimit)" "true 100"

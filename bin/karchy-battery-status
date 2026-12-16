@@ -135,16 +135,37 @@ minutes_remaining=$(awk \
 }')
 time_remaining=$(format_duration "$minutes_remaining")
 
+# The charger is in when a supply that feeds the computer is online. A barrel
+# charger is Mains. Some firmware (Qualcomm's battery manager) reports a USB-C
+# charger as a USB supply and leaves Mains offline; a USB-PD charger on a
+# programmable supply reads online as 2. A USB or wireless supply counts only
+# while the battery isn't running down, and never one that belongs to a
+# connected device (scope Device).
+feeds_computer() {
+  [[ $state != "discharging" ]] || return 1
+  [[ ! -r $1/scope || $(<"$1/scope") != "Device" ]]
+}
+
 ac_online=false
 for supply in "$power_supply_path"/*; do
-  [[ -r $supply/type ]] || continue
-  [[ $(<"$supply/type") == "Mains" ]] || continue
-  [[ -r $supply/online ]] || continue
-
-  if [[ $(<"$supply/online") == "1" ]]; then
-    ac_online=true
-    break
-  fi
+  [[ -r $supply/type && -r $supply/online ]] || continue
+  supply_online=$(<"$supply/online")
+  case "$(<"$supply/type")" in
+    Mains)
+      [[ $supply_online == "1" ]] || continue
+      ;;
+    USB | USB_*)
+      { [[ $supply_online == "1" || $supply_online == "2" ]] && feeds_computer "$supply"; } || continue
+      ;;
+    Wireless)
+      { [[ $supply_online == "1" ]] && feeds_computer "$supply"; } || continue
+      ;;
+    *)
+      continue
+      ;;
+  esac
+  ac_online=true
+  break
 done
 
 charge_idle=false
