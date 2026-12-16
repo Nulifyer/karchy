@@ -939,45 +939,45 @@ Item {
       Messages { visible: form.isoError === "" && (root.error !== "" || root.notice !== "") }
 
       Section {
-        // Each row keeps a line under its field for what it says (an
-        // error, or a fact about the choice), so the rows are evenly
-        // spaced and nothing moves when one speaks.
+        // The page's two columns (docs/architecture.md, Alignment): labels at
+        // the left edge, controls from the control column to the right
+        // edge. Each row keeps a line under its field for what it says (a
+        // fact about the choice, or what is wrong with it), so the rows are
+        // evenly spaced and nothing moves when one speaks; the rows stand
+        // further apart than a note from its field, so a note reads as the
+        // field's above it.
         GridLayout {
           Layout.fillWidth: true
           columns: root.wide ? 2 : 1
           columnSpacing: Style.spacing.xxl
-          rowSpacing: Style.spacing.xs
+          rowSpacing: root.wide ? Style.spacing.xxl : Style.spacing.md
 
           // First: the ISO usually names the system, and so the VM.
           FieldLabel { text: Commons.I18n.t("vms.installerIso") }
-          FieldWithError {
+          FieldWithNote {
             error: form.isoError
             hint: root.createIso !== "" ? Commons.I18n.t("vms.bootsIso") : Commons.I18n.t("vms.emptyDisk")
             IsoPicker {
               path: root.createIso
               onBrowse: root.chooseIso("create")
               onClear: { root.createIso = ""; if (form.isoError !== "") root.error = "" }
-              Item { Layout.fillWidth: true }
             }
           }
 
           FieldLabel { text: Commons.I18n.t("vms.name") }
-          FieldWithError {
+          FieldWithNote {
             error: form.errors.name
             TextField {
               id: nameField
-              Layout.preferredWidth: Style.size(280)
-              Layout.maximumWidth: Style.size(280)
               Layout.fillWidth: true
               placeholderText: Commons.I18n.t("vms.namePlaceholder")
               onTextEdited: form.nameEdited = text !== ""
               onAccepted: form.create()
             }
-            Item { Layout.fillWidth: true }
           }
 
           FieldLabel { text: Commons.I18n.t("vms.system") }
-          FieldWithError {
+          FieldWithNote {
             ButtonGroup {
               options: [{ value: "linux", label: "Linux", icon: Icons.glyph(Model.osIcon("linux")) }, { value: "windows", label: "Windows", icon: Icons.glyph(Model.osIcon("windows")) }]
               value: form.os
@@ -987,69 +987,45 @@ Item {
           }
 
           FieldLabel { text: Commons.I18n.t("vms.disk") }
-          FieldWithError {
+          FieldWithNote {
             error: form.errors.disk
-            RowLayout {
-              spacing: Style.spacing.md
-              TextField {
-                id: diskField
-                Layout.preferredWidth: Style.size(96)
-                text: form.diskText
-                onTextEdited: { form.diskTyped = text; form.diskEdited = true }
-                onAccepted: form.create()
-              }
-              Hint { text: "GB" }
-              Hint {
-                Layout.leftMargin: Style.spacing.lg
-                visible: root.hostFree > 0
-                text: Commons.I18n.t("vms.hostFree").arg(Model.formatBytes(root.hostFree))
-              }
+            hint: root.hostFree > 0 ? Commons.I18n.t("vms.hostFree").arg(Model.formatBytes(root.hostFree)) : ""
+            TextField {
+              id: diskField
+              Layout.fillWidth: true
+              text: form.diskText
+              onTextEdited: { form.diskTyped = text; form.diskEdited = true }
+              onAccepted: form.create()
             }
-            Item { Layout.fillWidth: true }
+            Unit { text: "GB" }
           }
 
           FieldLabel { text: Commons.I18n.t("vms.memory") }
-          FieldWithError {
+          FieldWithNote {
             error: form.errors.ram
-            RowLayout {
-              spacing: Style.spacing.lg
-              Dropdown {
-                Layout.preferredWidth: Style.size(160)
-                showLabel: false
-                value: form.ram
-                options: Model.ramChoices(form.ram, root.hostMemory).map(function(s) { return { value: s, label: Model.ramLabel(s) } })
-                onChanged: function(value) { form.ramChosen = value }
-              }
-              Hint {
-                visible: root.hostMemory > 0
-                text: Commons.I18n.t("vms.inThisComputer").arg(Model.formatBytes(root.hostMemory))
-              }
+            hint: root.hostMemory > 0 ? Commons.I18n.t("vms.inThisComputer").arg(Model.formatBytes(root.hostMemory)) : ""
+            Dropdown {
+              Layout.fillWidth: true
+              showLabel: false
+              value: form.ram
+              options: Model.ramChoices(form.ram, root.hostMemory).map(function(s) { return { value: s, label: Model.ramLabel(s) } })
+              onChanged: function(value) { form.ramChosen = value }
             }
-            Item { Layout.fillWidth: true }
           }
 
           FieldLabel { text: Commons.I18n.t("vms.cpus") }
-          FieldWithError {
-            RowLayout {
-              spacing: Style.spacing.lg
-              NumberField {
-                from: 1
-                to: root.hostCpus > 0 ? root.hostCpus : 64
-                value: Math.min(form.cpus, to)
-                onModified: function(value) { form.cpus = value }
-              }
-              Hint {
-                visible: root.hostCpus > 0
-                text: Commons.I18n.t("vms.inThisComputer").arg(Commons.I18n.formatNumber(root.hostCpus))
-              }
+          FieldWithNote {
+            hint: root.hostCpus > 0 ? Commons.I18n.t("vms.inThisComputer").arg(Commons.I18n.formatNumber(root.hostCpus)) : ""
+            WideNumberField {
+              from: 1
+              to: root.hostCpus > 0 ? root.hostCpus : 64
+              value: Math.min(form.cpus, to)
+              onModified: function(value) { form.cpus = value }
             }
-            Item { Layout.fillWidth: true }
           }
         }
 
         SettingRow {
-          // This page's label column (FormLabel).
-          labelWidth: Style.size(140)
           label: Commons.I18n.t("vms.startWhenCreated")
           checked: form.startNow
           onToggled: form.startNow = !form.startNow
@@ -1202,12 +1178,10 @@ Item {
         }
 
         FieldLabel { text: Commons.I18n.t("vms.copyName") }
-        FieldWithError {
+        FieldWithNote {
           error: cloneRow.problem
           TextField {
             id: cloneName
-            Layout.preferredWidth: Style.size(280)
-            Layout.maximumWidth: Style.size(280)
             Layout.fillWidth: true
             Accessible.name: Commons.I18n.t("vms.copyName")
             readOnly: detail.tag === "clone"
@@ -1220,6 +1194,7 @@ Item {
             text: Commons.I18n.t("vms.clone")
             busy: detail.tag === "clone"
             enabled: (cloneRow.copy !== "" && cloneRow.problem === "" && !detail.busy) || busy
+            Layout.minimumWidth: Style.spacing.rowButtonWidth
             onClicked: cloneRow.go()
           }
           Button {
@@ -1227,9 +1202,9 @@ Item {
             bordered: true
             text: Commons.I18n.t("common.cancel")
             enabled: detail.tag !== "clone"
+            Layout.minimumWidth: Style.spacing.rowButtonWidth
             onClicked: root.cloneFor = ""
           }
-          Item { Layout.fillWidth: true }
         }
       }
 
@@ -1285,8 +1260,8 @@ Item {
         readonly property var usage: root.usage[detail.vm.name] || ({})
         KeyValueGrid {
           Layout.fillWidth: true
-          // The values start where the settings' controls do (FormLabel).
-          valueColumn: Style.size(140) + Style.spacing.xxl
+          // The values start where the settings' controls do.
+          valueColumn: Style.spacing.formControlColumn
           rows: [
             { label: "CPU", value: usageSection.usage.cpu !== undefined
               ? Commons.I18n.tn("vms.cpuOf", detail.vm.cpus).arg(usageSection.usage.cpu).arg(Commons.I18n.formatNumber(detail.vm.cpus)) : "…" },
@@ -1321,7 +1296,7 @@ Item {
           enabled: detail.settable
 
           FormLabel { text: Commons.I18n.t("vms.cpus") }
-          NumberField {
+          WideNumberField {
             from: 1
             to: 64
             value: detail.vm.cpus
@@ -1331,7 +1306,7 @@ Item {
 
           FormLabel { text: Commons.I18n.t("vms.memory") }
           Dropdown {
-            Layout.preferredWidth: Style.size(160)
+            Layout.fillWidth: true
             showLabel: false
             value: detail.vm.ram
             options: ramOptions(detail.vm.ram)
@@ -1340,34 +1315,45 @@ Item {
           }
 
           FormLabel { text: Commons.I18n.t("vms.diskSize") }
-          // The size, then the new size in GB and Grow beside it.
+          // The size in its field, as every setting here shows its value;
+          // a larger one typed there is what Grow makes it. What was typed
+          // stays until the disk has that size, so a Grow that failed can
+          // be pressed again.
           RowLayout {
             Layout.fillWidth: true
-            spacing: Style.spacing.lg
+            spacing: Style.spacing.controlGap
             readonly property string newSize: Model.diskSize(growField.text)
-            Value { text: Model.formatBytes(detail.vm.disk_size) }
             TextField {
               id: growField
-              Layout.leftMargin: Style.spacing.lg
-              Layout.preferredWidth: Style.size(96)
-              placeholderText: Commons.I18n.t("vms.growExample").arg(Model.growSuggestion(detail.vm.disk_size))
-              Accessible.name: Commons.I18n.t("vms.newDiskSize")
+              property bool edited: false
+              readonly property string current: Model.diskGb(detail.vm.disk_size)
+              Layout.fillWidth: true
+              text: current
+              onCurrentChanged: { edited = false; text = current }
+              // Another VM's page starts from its own size.
+              readonly property string vmName: detail.vm.name
+              onVmNameChanged: { edited = false; text = current }
+              onTextEdited: edited = text !== current
+              Accessible.name: Commons.I18n.t("vms.diskSize")
               onAccepted: if (growButton.enabled) growButton.clicked()
+              Keys.onEscapePressed: function(event) {
+                if (!edited) { event.accepted = false; return }
+                edited = false
+                text = current
+              }
             }
-            Hint { text: "GB" }
+            Unit { text: "GB" }
             Button {
               id: growButton
+              Layout.leftMargin: Style.spacing.xxl - Style.spacing.controlGap
+              Layout.minimumWidth: Style.spacing.rowButtonWidth
               focusable: true
               text: Commons.I18n.t("vms.grow")
               bordered: true
               enabled: Model.sizeBytes(parent.newSize) > detail.vm.disk_size
               busy: detail.tag === "set:disk_size"
-              onClicked: {
-                root.setKey("disk_size", parent.newSize, true)
-                growField.text = ""
-              }
+              onClicked: root.setKey("disk_size", parent.newSize, true)
             }
-            Item { Layout.fillWidth: true }
           }
 
           FormLabel { text: Commons.I18n.t("vms.installerIso") }
@@ -1385,7 +1371,6 @@ Item {
               busy: root.isoTarget === "boot" || detail.tag === "boot"
               onClicked: root.chooseIso("boot")
             }
-            Item { Layout.fillWidth: true }
           }
 
           FormLabel { text: Commons.I18n.t("vms.screens"); visible: detail.vm.display === "virtio" }
@@ -1405,8 +1390,6 @@ Item {
         }
 
         SettingRow {
-          // This page's label column (FormLabel).
-          labelWidth: Style.size(140)
           enabled: detail.settable || busy
           busy: detail.tag === "set:net"
           label: Commons.I18n.t("vms.network")
@@ -1463,8 +1446,6 @@ Item {
           spacing: Style.spacing.md
 
           SettingRow {
-            // This page's label column (FormLabel).
-            labelWidth: Style.size(140)
             enabled: detail.settable || busy
             busy: detail.tag === "set:uefi"
             label: Commons.I18n.t("vms.uefi")
@@ -1473,8 +1454,6 @@ Item {
             onToggled: root.setKey("uefi", checked ? "no" : "yes")
           }
           SettingRow {
-            // This page's label column (FormLabel).
-            labelWidth: Style.size(140)
             enabled: detail.settable || busy
             busy: detail.tag === "set:secureboot"
             label: Commons.I18n.t("vms.secureBoot")
@@ -1483,8 +1462,6 @@ Item {
             onToggled: root.setKey("secureboot", checked ? "no" : "yes")
           }
           SettingRow {
-            // This page's label column (FormLabel).
-            labelWidth: Style.size(140)
             enabled: detail.settable || busy
             busy: detail.tag === "set:tpm"
             label: Commons.I18n.t("vms.tpm")
@@ -1599,15 +1576,21 @@ Item {
         info: Commons.I18n.t("vms.snapshotInfo")
         // The list's add action, on its heading line.
         trailing: RowLayout {
-          spacing: Style.spacing.lg
+          // Under the heading on a narrow page, the field gives way.
+          Layout.fillWidth: true
+          spacing: Style.spacing.controlGap
           // A dated name is filled in, and kept current as snapshots come
           // and go, until the person types their own.
           TextField {
             id: snapName
             property bool edited: false
             readonly property string suggested: Model.snapshotName(root.snapshotsReadAt, root.snapshots)
+            // Its own width where there is room; in a narrow page it gives
+            // way (a layout only shrinks what may fill).
+            Layout.fillWidth: true
             Layout.minimumWidth: Style.spacing.rowButtonWidth
             Layout.preferredWidth: Style.size(200)
+            Layout.maximumWidth: Style.size(200)
             enabled: detail.editable
             text: suggested
             onSuggestedChanged: if (!edited) text = suggested
@@ -1780,54 +1763,43 @@ Item {
     font.pixelSize: Style.font.bodySmall
   }
 
-  // A field with the place for its error under it, kept while there is
-  // none, so an error never moves what follows; `hint` says a fact about
-  // the choice there meanwhile.
-  component FieldWithError: ColumnLayout {
+  // A field with the line for its note under it (FieldNote): a fact about
+  // the choice ("595 GB free"), or what is wrong with what was typed. The
+  // line is kept while there is nothing to say, so the rows keep one pitch
+  // and an error never moves what follows.
+  component FieldWithNote: ColumnLayout {
     property string error: ""
     property string hint: ""
     Layout.fillWidth: true
     spacing: Style.spacing.xs
     default property alias field: holder.data
-    RowLayout { id: holder; Layout.fillWidth: true }
-    Text {
-      Layout.fillWidth: true
-      Layout.preferredHeight: errorMetrics.height
-      text: parent.error !== "" ? parent.error : parent.hint
-      color: parent.error !== "" ? Commons.Color.status.error : Commons.Color.textSecondary
-      font.family: Style.font.family
-      font.pixelSize: Style.font.bodySmall
-      elide: Text.ElideRight
-    }
-  }
-  FontMetrics {
-    id: errorMetrics
-    font.family: Style.font.family
-    font.pixelSize: Style.font.bodySmall
+    RowLayout { id: holder; Layout.fillWidth: true; spacing: Style.spacing.controlGap }
+    FieldNote { hint: parent.hint; error: parent.error }
   }
 
-  // A fact beside a field ("29 GB free"), quieter than the field.
-  component Hint: Text {
+  // A number field as wide as the control column, its number at the start,
+  // as Settings › Power has them.
+  component WideNumberField: NumberField {
+    Layout.fillWidth: true
+    Layout.preferredWidth: Style.spacing.dropdownWidth
+    fieldWidth: width
+    horizontalAlignment: Qt.AlignLeft
+  }
+
+  // The unit after a field ("GB"), quieter than the field.
+  component Unit: Text {
     color: Commons.Color.textSecondary
     font.family: Style.font.family
     font.pixelSize: Style.font.body
-    font.features: { "tnum": 1 }
   }
 
-  // A label beside a FieldWithError: level with the field, above its line.
-  component FieldLabel: FormLabel {
-    Layout.alignment: Qt.AlignTop
-    Layout.topMargin: Style.spacing.sm
-  }
+  // A label beside a FieldWithNote: level with the field, above its note.
+  component FieldLabel: FormLabel { Layout.alignment: Qt.AlignTop }
 
-  // Dimmed with its controls, as a SettingRow's label is.
-  component FormLabel: Text {
-    Layout.preferredWidth: Style.size(140)
-    Layout.alignment: Qt.AlignVCenter
+  // The page's label column, Settings' own (SettingsLabel); dimmed with its
+  // controls, as a SettingRow's label is.
+  component FormLabel: SettingsLabel {
     color: enabled ? Commons.Color.foreground : Commons.Color.disabledText(Commons.Color.foreground)
-    font.family: Style.font.family
-    font.pixelSize: Style.font.body
-    elide: Text.ElideRight
   }
 
   component Value: Text {
@@ -1876,9 +1848,9 @@ Item {
     }
   }
 
-  // The ISO's file name with Choose… and Clear right after it; a page adds
-  // what else goes on the line, and a filler to keep them at the left.
-  component IsoPicker: RowLayout {
+  // The ISO's file name where the controls start, with Choose… and Clear at
+  // the end of the row (SettingValue); a page adds what else goes there.
+  component IsoPicker: SettingValue {
     id: picker
     property string path: ""
     // The chooser is open, or what was chosen is being saved.
@@ -1887,14 +1859,9 @@ Item {
     property string clearTip: Commons.I18n.t("vms.clearTip")
     signal browse()
     signal clear()
-    Layout.fillWidth: true
-    spacing: Style.spacing.lg
-    Value {
-      Layout.maximumWidth: root.wide ? Style.size(300) : Style.size(200)
-      Layout.rightMargin: Style.spacing.lg
-      text: picker.path !== "" ? Model.baseName(picker.path) : Commons.I18n.t("vms.none")
-      color: picker.path !== "" ? Commons.Color.foreground : Commons.Color.textSecondary
-    }
+    value: picker.path !== "" ? Model.baseName(picker.path) : Commons.I18n.t("vms.none")
+    valueColor: picker.path !== "" ? Commons.Color.foreground : Commons.Color.textSecondary
+    elide: Text.ElideMiddle
     Button {
       focusable: true
       text: Commons.I18n.t("vms.chooseMore")

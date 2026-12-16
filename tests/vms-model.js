@@ -10,7 +10,7 @@ const root = process.argv[2] || "."
 const src = fs.readFileSync(root + "/shell/plugins/vms/Model.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
 // Its words come through Words.js, which answers English here.
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
-const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, growSuggestion: growSuggestion, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled, problemNames: problemNames, panelRows: panelRows, vmMenu: vmMenu }")(Words)
+const M = new Function("Words", src + "\nreturn { parseStats: parseStats, statusLine: statusLine, stateText: stateText, statusRole: statusRole, ignoredNames: ignoredNames, diskGb: diskGb, isoGuess: isoGuess, snapshotName: snapshotName, newestFirst: newestFirst, cloneName: cloneName, activity: activity, activityText: activityText, clock: clock, switchBusy: switchBusy, quiet: quiet, failure: failure, failureLabel: failureLabel, retryArgs: retryArgs, failedNames: failedNames, attention: attention, settled: settled, problemNames: problemNames, panelRows: panelRows, vmMenu: vmMenu }")(Words)
 
 const running = { name: "arch", state: "running", cpus: 2, ram: "4G", mem_used: 1073741824 }
 const stopped = { name: "win11", state: "stopped", cpus: 4, ram: "8G", mem_used: 0 }
@@ -134,9 +134,10 @@ assert.ok(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/.test(M.snapshotName(at, [])), "a n
 assert.deepStrictEqual(M.newestFirst([{ name: "a", date: 1 }, { name: "c", date: 3 }, { name: "b", date: 2 }]).map(s => s.name), ["c", "b", "a"])
 assert.deepStrictEqual(M.newestFirst(undefined), [])
 
-// Grow's example: twice the disk, in GB.
-assert.strictEqual(M.growSuggestion(68719476736), "128")
-assert.strictEqual(M.growSuggestion(0), "2")
+// The Disk size field: the disk in GB, a decimal where it isn't whole.
+assert.strictEqual(M.diskGb(68719476736), "64")
+assert.strictEqual(M.diskGb(27380416512), "25.5")
+assert.strictEqual(M.diskGb(0), "0")
 
 // Clone's name: a free "-copy", short enough for karchy-vm.
 assert.strictEqual(M.cloneName("arch", [{ name: "arch" }]), "arch-copy")
