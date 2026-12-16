@@ -510,6 +510,8 @@
   "networkBand.errorNoActiveWi": "Error: no active Wi-Fi connection profile.",
   "networkBand.errorGhzNotAvailable": "Error: %1GHz is not available on this network.",
   "networkBand.errorCouldNotConnect": "Error: could not connect on %1; reverted to previous band.",
+  "networkBand.errorIwdChoosesBand": "Error: a band can't be pinned on this connection; iwd runs it and chooses the band itself.",
+  "networkBand.errorBackendNotRead": "Error: could not read which program runs this Wi-Fi connection; the band is unchanged.",
   "networkPassword.enterpriseWiFiHas": "Enterprise Wi-Fi has no shareable password",
   "networkProfile.joinedButGaveComputer": "Joined %1, but it gave this computer no address. Check the router, or set an address in the network's settings.",
   "networkProfile.enterComputersAddressLike": "Enter this computer's address, like 192.168.1.20/24.",

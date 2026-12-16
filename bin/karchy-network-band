@@ -69,6 +69,42 @@ wifi_profile() {
   nm_get GENERAL.CONNECTION device show "$1"
 }
 
+# Whether iwd holds this device's connection: NetworkManager can run Wi-Fi
+# through iwd (wifi.backend=iwd) in place of wpa_supplicant. iwd picks the band
+# itself and is never told the saved one, but NetworkManager still matches the
+# one access point it lists for an iwd network against that band, so a pin
+# changes nothing while connected and can keep the network from connecting by
+# itself afterwards. The live connection is asked, not NetworkManager's
+# settings: iwd can run, and list an idle device, while wpa_supplicant holds
+# the connection. Returns 2 when the answer can't be read, so the caller
+# leaves the connection as it is.
+wifi_backend_is_iwd() {
+  local device=$1 owner connected
+  local -a bus=(busctl --system --auto-start=no --timeout=2)
+
+  owner=$("${bus[@]}" call org.freedesktop.DBus /org/freedesktop/DBus \
+    org.freedesktop.DBus NameHasOwner s net.connman.iwd 2>/dev/null) || return 2
+  case "$owner" in
+    "b false") return 1 ;;
+    "b true") ;;
+    *) return 2 ;;
+  esac
+
+  connected=$("${bus[@]}" --json=short call net.connman.iwd / \
+    org.freedesktop.DBus.ObjectManager GetManagedObjects 2>/dev/null |
+    jq -r --arg device "$device" '
+      select(.type == "a{oa{sa{sv}}}" and (.data[0] | type) == "object")
+      | any(.data[0][];
+          .["net.connman.iwd.Device"].Name.data == $device
+          and (.["net.connman.iwd.Station"].ConnectedNetwork.data // "/") != "/")
+    ' 2>/dev/null) || return 2
+  case "$connected" in
+    true) return 0 ;;
+    false) return 1 ;;
+    *) return 2 ;;
+  esac
+}
+
 selected_band() {
   band_from_nm "$(nm_get 802-11-wireless.band connection show "$1")"
 }
@@ -149,6 +185,14 @@ set_band() {
   if [[ $target == "auto" ]]; then
     desired=""
   else
+    # Automatic stays possible on iwd, so a pin saved earlier can be taken off.
+    if wifi_backend_is_iwd "$device"; then
+      say networkBand.errorIwdChoosesBand >&2
+      exit 1
+    elif (($? != 1)); then
+      say networkBand.errorBackendNotRead >&2
+      exit 1
+    fi
     read_link "$device"
     if [[ " $(available_bands "$device" "$ssid" "$(band_for_freq "$freq" || true)") " != *" $target "* ]]; then
       say networkBand.errorGhzNotAvailable "${target}" >&2
