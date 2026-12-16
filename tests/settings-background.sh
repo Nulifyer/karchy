@@ -132,6 +132,28 @@ is "…and nothing from a theme with videos only" "$(choose)" ""
 grep -q 'clear-displays --picture' "$root/bin/karchy-theme-set"
 is "…which keeps the slideshow" "$?" 1
 
+# The pictures of the transition are removed 3 seconds later, behind the
+# switch: a caller that reads the switch's output (a script, a migration)
+# gets it at once, not when that cleanup ends.
+: >"$theme/backgrounds/3-dune.jpg"
+switch() {
+  ( CHOSEN_THEME_BACKGROUND=$theme/backgrounds/3-dune.jpg OLD_BACKGROUND_SNAPSHOT=$work/old.png
+    PREPARED_BACKGROUND_SNAPSHOT="" PREPARED_BACKGROUND="" CURRENT_BACKGROUND_LINK=$work/link
+    colors_payload="" shell_payload=""
+    : >"$OLD_BACKGROUND_SNAPSHOT"
+    shell_ipc() { :; }
+    snapshot_background_path() { : >"$work/next.png"; echo "$work/next.png"; }
+    karchy-settings-background() { :; }
+    eval "$(sed -n '/^set_theme_background() {/,/^}/p' "$root/bin/karchy-theme-set")"
+    set_theme_background
+    echo switched )
+}
+started=$(date +%s%N)
+answer=$(switch)
+took=$(( ($(date +%s%N) - started) / 1000000 ))
+is "a theme switch answers before its transition pictures are removed" "$answer $((took < 2000 ? 1 : 0))" "switched 1"
+is "…and has set the background" "$(readlink "$work/link")" "$theme/backgrounds/3-dune.jpg"
+
 # The person's migration: a video background becomes the theme's first
 # picture, a video a theme remembered is forgotten, and a picture background
 # is left as it is.
