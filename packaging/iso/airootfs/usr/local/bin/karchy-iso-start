@@ -5,8 +5,9 @@
 # Ctrl-C at a question, by finishing or by an error, leaves the root shell;
 # `karchy-install` starts it again.
 #
-# Boot parameter karchy.config=<file or http(s) URL>: an unattended install
-# with that answer file, as `karchy-install --config FILE`.
+# Boot parameter karchy.config=<file or https URL>: an unattended install
+# with that answer file, as `karchy-install --config FILE`. Plain http only
+# from a virtual machine's host.
 
 set -uo pipefail
 
@@ -52,6 +53,13 @@ net_wait || { ui_line "Run karchy-install when the network is up."; exit 0; }
 args=()
 if config=$(boot_param karchy.config); then
   file=$config
+  # The file is run as root and holds the passwords, so it comes over https.
+  # Plain http is taken from a virtual machine's host alone (10.0.2.2, QEMU's
+  # user network), where no network lies between.
+  if [[ $config =~ ^http:// && ! $config =~ ^http://(10\.0\.2\.2|127\.0\.0\.1|localhost)(:[0-9]+)?(/|$) ]]; then
+    ui_line "karchy.config takes an https:// address or a file, not $config" "$UI_RED"
+    exit 0
+  fi
   if [[ $config =~ ^https?:// ]]; then
     file=/run/karchy-install.conf
     (umask 077 && curl -fsSL --retry 5 -o "$file" "$config") ||

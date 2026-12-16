@@ -190,7 +190,7 @@ The same installer runs from the stock Arch ISO.
 
 `karchy-install --config FILE` reads the answers from a file and asks nothing. The disks named in the file are erased without a confirmation. An encrypted partition on a kept disk opens at boot when the install password opens it.
 
-On the karchy ISO, press Esc at the first question to get a shell, then run the command. Or add `karchy.config=<file or http(s) URL>` to the boot entry (press `e` in the boot menu): the ISO fetches the file once the network is up and installs from it.
+On the karchy ISO, press Esc at the first question to get a shell, then run the command. Or add `karchy.config=<file or https URL>` to the boot entry (press `e` in the boot menu): the ISO fetches the file once the network is up and installs from it. The file is run as root and holds the passwords, so a plain `http://` address is taken only from a virtual machine's host (`10.0.2.2`).
 
 The file sets shell variables, one per line:
 
