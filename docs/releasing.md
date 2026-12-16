@@ -28,7 +28,7 @@ What AGENTS.md asks of every change, which `checks.yml` enforces where it can:
 
 ### Open the release issue
 
-Right after a promotion, or as soon as main has something stable doesn't, open an issue from the **Stable release** template (Issues › New issue). It carries the `release-hold` label, so the daily promotion waits while it is open. Its checklist is this section; tick an item only when it was done on the candidate, with its evidence in a comment (AGENTS.md's evidence rule: a skipped item stays unticked, with the reason).
+Right after a promotion, or as soon as main has something stable doesn't, open an issue from the **Stable release** template (Issues › New issue). It carries the `release-hold` label, so the daily promotion waits while it is open. Its checklist is this section; tick an item only when it was done on the candidate, with its evidence in one comment per step (AGENTS.md's evidence rule: a skipped item stays unticked, with the reason). Keep the issue's **Result** line current, because it is what the maintainer reads first: "Ready to release: every step done, nothing open." or "Not ready:" and what is open.
 
 Set the two ends:
 

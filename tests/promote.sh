@@ -120,7 +120,10 @@ out=$(promote 16 daily --dry-run); status=$?
 check "failed checks don't fail the daily run" "$status" 0
 has "they stop the promotion" "$out" "stopped: the checks workflow hasn't passed on ${c3:0:7}"
 has "and open the waiting issue" "$out" "== issue (open, for maint): Promotion to stable is waiting"
-has "which names the candidate and the version" "$out" "The promotion of ${c3:0:7} (nightly's newest, unchanged for 7 days) to stable as v0.1.1 is waiting"
+has "which names the candidate and the version" "$out" "stable was due to take ${c3:0:7} (nightly's newest, unchanged for 7 days) as v0.1.1, and its checks workflow has not passed"
+has "what it means" "$out" "- **What it means:** stable stays at v0.1.0."
+has "and what to do next" "$out" "- **Next:** nothing, if main has a newer commit whose checks pass"
+check "in four lines" "$(grep -c '^- \*\*' <<<"$out")" 4
 hasnt "nothing is tagged" "$out" "would tag"
 echo success >"$FAKE/checks/$c3"
 

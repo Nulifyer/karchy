@@ -74,8 +74,13 @@ jobs:
         run: |
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           if [[ $STATUS == failure ]]; then
-            printf 'The daily promotion run failed: %s\n\nRead the run. This issue closes when a daily run succeeds.\n' "$run" |
-              packaging/ci/issue open "Promotion run failed"
+            {
+              printf -- '- **What happened:** the daily promotion run failed. Run: %s\n' "$run"
+              printf -- '- **What it means:** stable was not looked at today, so nothing was promoted. Stable and nightly are as they were.\n'
+              printf -- '- **Next:** nothing when the cause is outside karchy (GitHub): tomorrow'"'"'s run tries again. When the error below is in packaging/ci/promote, fix it on main.\n'
+              printf -- '- **Closes:** by itself when a daily run succeeds.\n'
+              packaging/ci/issue error "$GITHUB_RUN_ID"
+            } | packaging/ci/issue open "Promotion run failed"
           elif [[ $STATUS == success ]]; then
             packaging/ci/issue close "Promotion run failed" "The daily promotion run succeeded: $run"
           fi

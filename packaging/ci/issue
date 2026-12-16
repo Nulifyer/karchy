@@ -11,6 +11,17 @@
 #   packaging/ci/issue close TITLE [COMMENT]    close the open one, if any
 #   packaging/ci/issue comment TITLE COMMENT    comment on the open one, if any
 #   packaging/ci/issue number TITLE             the open one's number, or nothing
+#   packaging/ci/issue failed RUN-ID            for an issue's text: the run's
+#                                               failed steps, "job › step"
+#                                               each, on one line
+#   packaging/ci/issue error RUN-ID             for the end of an issue's
+#                                               text: the first failed step's
+#                                               error and the lines before
+#                                               it, folded
+#
+# An issue's text is written to be judged in seconds, in four lines: "What
+# happened" (with the run), "What it means", "Next" and "Closes". A log comes
+# after them, folded.
 #
 # The issue is found by its title and its author, github-actions[bot] (the
 # workflows' token files it), so an issue someone else opens with the same
@@ -30,7 +41,7 @@ die() {
 
 action=${1:-}
 title=${2:-}
-[[ -n $action && -n $title ]] || die "usage: packaging/ci/issue open|close|comment|number TITLE [...]"
+[[ -n $action && -n $title ]] || die "usage: packaging/ci/issue open|close|comment|number TITLE [...], or failed|error RUN-ID"
 shift 2
 
 maintainer=${KARCHY_MAINTAINER:-${GITHUB_REPOSITORY_OWNER:-${GH_REPO%%/*}}}
@@ -46,9 +57,36 @@ number() {
     jq -r --arg title "$title" 'map(select(.title == $title)) | first | .number // empty'
 }
 
+# The failed jobs of a run, each with its first failed step: [{id, name, step}].
+failed_jobs() {
+  gh api "repos/$GH_REPO/actions/runs/$1/jobs?per_page=100" --jq \
+    '[.jobs[] | select(.conclusion == "failure") | {id, name, step: ([.steps[]? | select(.conclusion == "failure") | .name] | first // "")}]'
+}
+
 case $action in
   number)
     number
+    ;;
+  failed)
+    [[ -n ${GH_TOKEN:-} ]] || exit 0
+    failed_jobs "$title" 2>/dev/null |
+      jq -r '[.[:6][] | .name + (if .step != "" then " › " + .step else "" end)] | join("; ")' 2>/dev/null || true
+    ;;
+  error)
+    [[ -n ${GH_TOKEN:-} ]] || exit 0
+    job=$(failed_jobs "$title" 2>/dev/null | jq -r 'first | .id // empty' 2>/dev/null) || exit 0
+    [[ -n $job ]] || exit 0
+    # A log line is "<time> <text>"; the error is where the step stopped. A
+    # job still being closed has no log, and then nothing is printed. (curl:
+    # gh refuses to print a log's color codes.)
+    fence='```'
+    lines=$(curl -fsSL --max-time 60 -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+      "${GITHUB_API_URL:-https://api.github.com}/repos/$GH_REPO/actions/jobs/$job/logs" 2>/dev/null |
+      sed -E -e 's/^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9:.]+Z //' -e 's/\x1b\[[0-9;]*[A-Za-z]//g' -e '/^##\[(group|endgroup)\]/d' |
+      awk '/^##\[error\]/ { for (i = (n > 12 ? n - 12 : 0); i < n; i++) print line[i]; print; exit } { line[n++] = $0 }' |
+      cut -c1-240 | sed "s/$fence/'''/g") || exit 0
+    [[ -n $lines ]] || exit 0
+    printf '\n<details><summary>The error</summary>\n\n%s\n%s\n%s\n\n</details>\n' "$fence" "$lines" "$fence"
     ;;
   open)
     body=$(if [[ -n ${1:-} ]]; then cat "$1"; else cat; fi)

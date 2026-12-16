@@ -155,8 +155,13 @@ promote() {
   tag=$(next_version "$latest")
   if ! checks_passed "$commit"; then
     say "stopped: the checks workflow hasn't passed on $(short "$commit")"
-    printf 'The promotion of %s (%s) to stable as %s is waiting: its checks workflow has not passed.\n\nRun: %s\n\nThis issue follows the daily promotion run and closes when a promotion is made. To promote another commit now: Actions › promote › Run workflow with "Promote now" and the commit (docs/maintenance.md › Releases).\n' \
-      "$(short "$commit")" "$detail" "$tag" "$run_url" | "$ISSUE" open "$WAITING"
+    {
+      printf -- '- **What happened:** stable was due to take %s (%s) as %s, and its checks workflow has not passed. Run: %s\n' \
+        "$(short "$commit")" "$detail" "$tag" "$run_url"
+      printf -- '- **What it means:** stable stays at %s.\n' "$latest"
+      printf -- '- **Next:** nothing, if main has a newer commit whose checks pass: stable takes that one 7 days after nightly last changed. To release a commit today: Actions › promote › Run workflow, "Promote now", with the commit.\n'
+      printf -- '- **Closes:** by itself at the next promotion.\n'
+    } | "$ISSUE" open "$WAITING"
     return 1
   fi
   if $dry; then

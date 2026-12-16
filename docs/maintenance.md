@@ -73,7 +73,7 @@ To add a root surface (a polkit action or rule, a helper, a unit, a hook, a sudo
 
 ## What is watched
 
-`.github/workflows/upkeep.yml` runs every day and reports through one GitHub issue, "Upkeep: karchy no longer installs cleanly from the repositories". The repositories are often out of step for a day or two (a CachyOS rebuild behind Arch's update), and that passes by itself, so the issue is opened when a failure lasts into its third day and closes by itself when the checks pass again. No issue means nothing needs doing.
+`.github/workflows/upkeep.yml` runs every day and reports through one GitHub issue, "Upkeep: karchy no longer installs cleanly from the repositories". The repositories are often out of step for a day or two (a CachyOS rebuild behind Arch's update), and that passes by itself, so the issue is opened when a failure lasts into its third day and closes by itself when the checks pass again; a package elsewhere that could take the place of karchy's is reported at once. No issue means nothing needs doing.
 
 | Check | What it proves | Covers |
 | --- | --- | --- |
@@ -159,7 +159,22 @@ Omarchy's later changes to the code karchy took (D-46). karchy owns that code, a
 - **A machine says "karchy's updates have stopped arriving":** its channel's `release` file says the last publish (a push's build or the daily rebuild) was 14 or more days ago (D-232). Look at Actions: disabled schedules are item 12, a failing daily rebuild item 2, 22 or 7, a stuck promotion item 25.
 - **A machine says "Hyprland's update is held back":** a newer Hyprland series has waited 3 days for the titlebars (item 2); its issue says why.
 - **A machine breaks after an update:** boot the pre-update snapshot, fix karchy, release (item 1).
-- **A "Promotion to stable is waiting" issue:** it names the candidate and what stopped it (item 25).
-- **A "Checks failed on main" issue:** nightly holds still until a commit on main passes its checks; read the run it links (item 25).
-- **A "Release failed" issue:** read its run. For a tag, fix the cause and re-run the failed jobs, or Actions › release › Run workflow on the tag.
+
+The issues the automation opens, each with the same four lines (what happened, what it means, next, closes):
+
+| Issue | What it means | What to do | It closes |
+| --- | --- | --- | --- |
+| Checks failed on main | Nightly stays at the commit it holds | Fix what failed and push; re-run the failed jobs when the cause is outside karchy | By itself, when checks pass on main |
+| Release failed: nightly | Nightly stays at the commit it holds | Fix the cause on main; re-run the failed jobs when the cause is outside karchy | By itself, when a nightly run succeeds |
+| Release failed: the daily rebuild | The native packages keep yesterday's builds | Nothing, unless an Arch update broke the build | By itself, at the next daily run that succeeds |
+| Release failed: vX.Y.Z | The tag is not published; stable stays where it is | Held: close the holding issue and re-run the failed jobs. Otherwise fix the cause and re-run | By itself, when the tag's run succeeds |
+| Promotion to stable is waiting | Stable stays at its version: the candidate's checks have not passed | Nothing when main has a newer commit that passes; "Promote now" to release a commit today | By itself, at the next promotion |
+| Promotion run failed | Stable was not looked at today | Nothing when the cause is GitHub's; fix `packaging/ci/promote` when the error is its own | By itself, when a daily run succeeds |
+| Upkeep: karchy no longer installs cleanly from the repositories | A new install or an update can fail | Wait when the errors name an Arch or CachyOS pair; otherwise the failed check's register item. A package in place of karchy's: rename karchy's or allow the pair | By itself, when the checks pass |
+| karchy's window titlebars don't build against Arch's Hyprland | Computers on that Hyprland have no titlebars | Fix `karchy.patch` and push | By itself, when the daily run builds them |
+| Hyprland X.Y needs a change for karchy's titlebars | Computers keep their Hyprland; nothing is broken | Fix `karchy.patch`, move the range, push | When the maintainer closes it |
+| Hyprland X.Y is ready for karchy's titlebars | Computers keep their Hyprland until the change is released | Make the change in the issue and push | When the maintainer closes it |
+| Quick install popularity didn't refresh | Nothing is broken | Nothing; the next refresh tries again | By itself, when a refresh lands |
+| Stable release after vX.Y.Z (opened by a person or an agent, labelled `release-hold`) | Stable does not change while it is open | Read its Result line; close it to release | When the maintainer closes it |
+
 - **Before a promotion:** the week on nightly is the only soak, so keep a machine or VM on nightly and use it. Something wrong that must not reach stable: open an issue for it with the label `release-hold`.

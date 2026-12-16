@@ -41,6 +41,8 @@
 # makes) emails nobody when it fails. The next run of the same kind that
 # succeeds closes it. A failed checks run on main stops nightly without a
 # word, so it opens "Checks failed on main", closed by the next green one.
+# Each issue says what happened, what it means, what to do next and when it
+# closes, then the failed step's error, folded.
 #
 # Secrets and variables: KARCHY_SIGNING_KEY (secret, armored private key),
 # KARCHY_SIGNING_KEY_ID (variable, fingerprint). See packaging/keyring/README.md.
@@ -210,7 +212,8 @@ jobs:
     if: always()
     needs: [nightly, stable, notes, iso]
     runs-on: ubuntu-latest
-    permissions: { contents: read, issues: write }
+    # actions: the failed step's name and its error, for the issue.
+    permissions: { contents: read, issues: write, actions: read }
     env:
       NEEDS: ${{ toJSON(needs) }}
       KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
@@ -219,22 +222,37 @@ jobs:
         with: { sparse-checkout: packaging/ci }
       - name: Open or close the failure issue
         run: |
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          rerun="re-run the failed jobs (the run's page › Re-run failed jobs)"
+          why=$(jq -r '[.[] | .outputs.reason? // empty | select(. != "")] | first // empty' <<<"$NEEDS")
           if [[ $DAILY == true ]]; then
             what="the daily rebuild"
+            means="The native packages (Files' module, the titlebars) were not rebuilt against today's Arch. Both channels keep the builds they had."
+            next="Nothing today when the cause is outside karchy (a mirror, GitHub): tomorrow's run tries again. When an Arch update broke the build, fix it on main."
           elif [[ $GITHUB_REF == refs/tags/* ]]; then
             what=$GITHUB_REF_NAME
+            means="$what is tagged and not published. Stable stays at the version it has."
+            case $why in
+              *"is held by"*) next="Close the issue that holds it, or take its release-hold label off, then $rerun." ;;
+              *"not on main"* | *"has not passed"*) next="Delete the tag (git push origin :refs/tags/$what) and tag a commit of main whose checks passed." ;;
+              *) next="Fix the cause, then $rerun, or Actions › release › Run workflow on the tag." ;;
+            esac
           else
             what=nightly
+            means="Nightly stays at the commit it holds. Computers on nightly get nothing new until a run succeeds."
+            next="Fix the cause on main: the next push's run publishes. When the cause is outside karchy (a mirror, GitHub), $rerun."
           fi
           title="Release failed: $what"
-          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           failed=$(jq -r 'to_entries | map(select(.value.result == "failure") | .key) | join(", ")' <<<"$NEEDS")
           if [[ -n $failed ]]; then
+            steps=$(packaging/ci/issue failed "$GITHUB_RUN_ID")
             {
-              printf 'The release run for %s failed in: %s. Run: %s\n\n' "$what" "$failed" "$run"
-              printf 'Read the run, fix what failed, then re-run its failed jobs (a tag'"'"'s run can be started again with Actions › release › Run workflow on the tag). '
-              printf 'What a failure usually means is in [docs/maintenance.md](../blob/main/docs/maintenance.md) › When something reports. '
-              printf 'This issue closes when a run for %s succeeds.\n' "$what"
+              printf -- '- **What happened:** the release run for %s failed in %s. Run: %s\n' "$what" "${steps:-$failed}" "$run"
+              [[ -z $why ]] || printf -- '- **Why:** %s.\n' "$why"
+              printf -- '- **What it means:** %s\n' "$means"
+              printf -- '- **Next:** %s\n' "$next"
+              printf -- '- **Closes:** by itself when a run for %s succeeds.\n' "$what"
+              packaging/ci/issue error "$GITHUB_RUN_ID"
             } >body.md
             packaging/ci/issue open "$title" body.md
           elif jq -e 'any(.[]; .result == "success")' <<<"$NEEDS" >/dev/null; then
@@ -248,11 +266,12 @@ jobs:
       github.event_name == 'workflow_run' && github.event.workflow_run.head_branch == 'main' &&
       (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
-    permissions: { contents: read, issues: write }
+    permissions: { contents: read, issues: write, actions: read }
     env:
       KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
       CONCLUSION: ${{ github.event.workflow_run.conclusion }}
       CHECKS_RUN: ${{ github.event.workflow_run.html_url }}
+      CHECKS_RUN_ID: ${{ github.event.workflow_run.id }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
       - uses: actions/checkout@v4
@@ -264,7 +283,13 @@ jobs:
               packaging/ci/issue close "Checks failed on main" "Checks pass on main again at ${SHA:0:7}: $CHECKS_RUN"
               ;;
             failure | timed_out)
-              printf 'The checks workflow failed on main at %s: %s\n\nNightly publishes a commit only after its checks pass, so nightly stays where it is until a commit on main passes them. Read the run and fix what failed. This issue closes when checks pass on main.\n' \
-                "${SHA:0:7}" "$CHECKS_RUN" | packaging/ci/issue open "Checks failed on main"
+              steps=$(packaging/ci/issue failed "$CHECKS_RUN_ID")
+              {
+                printf -- '- **What happened:** the checks failed on main at %s%s. Run: %s\n' "${SHA:0:7}" "${steps:+ in $steps}" "$CHECKS_RUN"
+                printf -- '- **What it means:** nightly stays at the commit it holds until a commit on main passes its checks.\n'
+                printf -- '- **Next:** fix what failed and push. When the cause is outside karchy (a mirror, GitHub), re-run the failed jobs (the run'"'"'s page › Re-run failed jobs).\n'
+                printf -- '- **Closes:** by itself when the checks pass on main.\n'
+                packaging/ci/issue error "$CHECKS_RUN_ID"
+              } | packaging/ci/issue open "Checks failed on main"
               ;;
           esac

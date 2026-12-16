@@ -76,7 +76,7 @@ issue_exists() {
 # The end of a build log, for an issue (its text has a size limit).
 log_tail() {
   # shellcheck disable=SC2016  # backticks are Markdown here
-  printf '```\n%s\n```\n' "$(tail -n 120 "$1" | cut -c1-300)"
+  printf '\n<details><summary>The build log</summary>\n\n```\n%s\n```\n\n</details>\n' "$(tail -n 120 "$1" | cut -c1-300)"
 }
 
 # a < b, by version order (no pacman on a CI runner).
@@ -215,8 +215,11 @@ cmd_daily() {
       return 0
     fi
     {
+      printf -- '- **What happened:** karchy'"'"'s window titlebars no longer build against Arch'"'"'s Hyprland %s, which the package supports (%s to before %s). Run: %s\n' "$version" "$min" "$below" "$run_url"
+      printf -- '- **What it means:** a computer that installs or updates to this Hyprland has windows without titlebars.\n'
       # shellcheck disable=SC2016  # backticks are Markdown here
-      printf 'The titlebars plugin, built by its package'"'"'s pacman hook as on a machine, fails against Arch'"'"'s Hyprland %s, which the package supports (%s to before %s), so machines that install it have no titlebars (run: %s). Fix `karchy.patch` and release it.\n\n' "$version" "$min" "$below" "$run_url"
+      printf -- '- **Next:** fix `karchy.patch` so the plugin builds (the log is below), and push.\n'
+      printf -- '- **Closes:** by itself when the daily run builds them.\n'
       log_tail "$ROOT/out/titlebars-try.log"
     } | issue open "$title"
     return 1
@@ -238,8 +241,11 @@ cmd_daily() {
   change=$(diff -u --label "a/$PKGBUILD" --label "b/$PKGBUILD" "$PKGBUILD" "$work/src/$PKGBUILD" || true)
   if ! cmd_try "$work/src"; then
     {
+      printf -- '- **What happened:** Arch has Hyprland %s, past the series karchy'"'"'s window titlebars support (%s to before %s), and the titlebars don'"'"'t build against it. Run: %s\n' "$version" "$min" "$below" "$run_url"
+      printf -- '- **What it means:** computers keep the Hyprland they have (karchy-update-hold) and say so after 3 days. Nothing is broken.\n'
       # shellcheck disable=SC2016  # backticks are Markdown here
-      printf 'Arch has Hyprland %s, past the series karchy'"'"'s window titlebars support (%s to before %s). With the range moved past it, the plugin doesn'"'"'t build (run: %s), so machines keep Hyprland where it is (karchy-update-hold) until `karchy.patch` builds against it and the range moves.\n\n' "$version" "$min" "$below" "$run_url"
+      printf -- '- **Next:** fix `karchy.patch` so the plugin builds against %s (the log is below), move the range in the PKGBUILD past it, and push.\n' "$series"
+      printf -- '- **Closes:** when you close it; one issue is opened per Hyprland series.\n'
       log_tail "$work/src/out/titlebars-try.log"
     } | issue open "Hyprland $series needs a change for karchy's titlebars"
     echo "titlebars: Hyprland $version: needs a change"
@@ -252,15 +258,17 @@ cmd_daily() {
   fi
   [[ -z $commit ]] || echo "titlebars: the range didn't move: $why"
   {
-    printf 'Arch has Hyprland %s, past the series karchy'"'"'s window titlebars support (%s to before %s). With the range moved past it, the package'"'"'s hook builds the plugin (run: %s). Machines keep Hyprland where it is (karchy-update-hold) until this change is released.\n\n' "$version" "$min" "$below" "$run_url"
+    printf -- '- **What happened:** Arch has Hyprland %s, past the series karchy'"'"'s window titlebars support (%s to before %s), and the titlebars build against it once the range is moved. Run: %s\n' "$version" "$min" "$below" "$run_url"
+    printf -- '- **What it means:** computers keep the Hyprland they have (karchy-update-hold) until the change below is released. Nothing is broken.\n'
     if [[ -n $commit ]]; then
-      printf 'The range didn'"'"'t move by itself: %s. To take it, make this change and push.\n\n' "$why"
+      printf -- '- **Next:** make the change below and push. The run couldn'"'"'t make it itself: %s.\n' "$why"
     else
       # shellcheck disable=SC2016  # backticks are Markdown here
-      printf 'To take it, make this change and push (or run `packaging/ci/titlebars daily --commit`).\n\n'
+      printf -- '- **Next:** make the change below and push, or run `packaging/ci/titlebars daily --commit`.\n'
     fi
+    printf -- '- **Closes:** when you close it; one issue is opened per Hyprland series.\n'
     # shellcheck disable=SC2016
-    printf '```diff\n%s\n```\n' "$change"
+    printf '\n```diff\n%s\n```\n' "$change"
   } | issue open "Hyprland $series is ready for karchy's titlebars"
   echo "titlebars: Hyprland $version: ready"
 }
