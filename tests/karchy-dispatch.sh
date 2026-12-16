@@ -40,5 +40,15 @@ fake update "$(sed -n 's/^# karchy:args=//p' "$root/bin/karchy-update")"
 got=$("$tmp/karchy" update 2>/dev/null | head -1)
 if [[ $got == "ran " ]]; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: karchy update printed [$got], not the update"; fi
 
+# What a command's args line says doesn't depend on the files of the folder
+# karchy is run in: "[-y]" is a flag, also beside a file named y. A command
+# of flags only takes no word, so `karchy gate sub` lists the sub commands.
+fake gate '[-y]'
+fake gate-sub-one ''
+mkdir -p "$tmp/folder"
+touch "$tmp/folder/y" "$tmp/folder/-"
+got=$(cd "$tmp/folder" && "$tmp/karchy" gate sub 2>/dev/null | grep -c 'karchy gate sub one')
+if [[ $got == 1 ]]; then pass=$((pass + 1)); else failures=$((failures + 1)); echo "FAIL: karchy gate sub beside a file named y ran the command instead of listing its sub commands"; fi
+
 echo "karchy-dispatch: $pass passed, $failures failed"
 ((failures == 0))

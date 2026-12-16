@@ -288,17 +288,18 @@ register_command() {
   register_route "$route" "$key"
   register_route "$fallback_route" "$key"
 
-  local old_ifs="$IFS"
+  # Read into an array: a word split by an unquoted $aliases would also be
+  # matched against the files of the folder karchy is run in.
   local alias_route=""
-  IFS='|'
-  for alias_route in $aliases; do
+  local alias_routes=()
+  IFS='|' read -ra alias_routes <<<"$aliases"
+  for alias_route in "${alias_routes[@]}"; do
     alias_route="${alias_route# }"
     alias_route="${alias_route% }"
     [[ -z $alias_route || $alias_route == "$route" ]] && continue
     register_route "$alias_route" "$key" true
     COMMAND_ALIASES["$key"]=$(append_pipe_value "${COMMAND_ALIASES[$key]}" "$alias_route")
   done
-  IFS="$old_ifs"
 }
 
 reset_commands() {
@@ -420,9 +421,12 @@ command_takes_only_flags() {
   local key="$1"
   local args="${COMMAND_ARGS[$key]}"
   local token=""
+  local tokens=()
 
   [[ -n $args ]] || return 1
-  for token in $args; do
+  # "[-y]" is a flag here, not a pattern for a file named y.
+  read -ra tokens <<<"$args"
+  for token in "${tokens[@]}"; do
     [[ $token == -* || $token == "[-"* ]] || return 1
   done
 }
@@ -532,34 +536,21 @@ sorted_group_keys() {
   done | sort -u | cut -f2-
 }
 
-examples_as_lines() {
-  local examples="$1"
-  local old_ifs="$IFS"
-  local example=""
-  IFS='|'
-
-  for example in $examples; do
-    example="${example# }"
-    example="${example% }"
-    [[ -n $example ]] && printf '%s\n' "$example"
-  done
-
-  IFS="$old_ifs"
-}
-
 pipe_values_as_lines() {
   local values="$1"
-  local old_ifs="$IFS"
   local value=""
-  IFS='|'
+  local items=()
 
-  for value in $values; do
+  IFS='|' read -ra items <<<"$values"
+  for value in "${items[@]}"; do
     value="${value# }"
     value="${value% }"
     [[ -n $value ]] && printf '%s\n' "$value"
   done
+}
 
-  IFS="$old_ifs"
+examples_as_lines() {
+  pipe_values_as_lines "$1"
 }
 
 show_group_list() {
@@ -889,7 +880,7 @@ show_prefix_help() {
 
   while IFS= read -r key; do
     [[ -n $key ]] || continue
-    if [[ ${COMMAND_USAGE[$key]} == $prefix_with_space* ]]; then
+    if [[ ${COMMAND_USAGE[$key]} == "$prefix_with_space"* ]]; then
       rows+="${COMMAND_USAGE[$key]}"$'\t'$'\t'"${COMMAND_SUMMARY[$key]}"$'\n'
     fi
   done < <(sorted_keys false)
