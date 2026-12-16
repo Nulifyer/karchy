@@ -184,6 +184,12 @@ Item {
         wheel.accepted = false
         return
       }
+      // A sideways wheel or swipe (y === 0) isn't a step down: it is left
+      // for whatever around the slider scrolls that way.
+      if (wheel.angleDelta.y === 0) {
+        wheel.accepted = false
+        return
+      }
       var delta = wheel.angleDelta.y > 0 ? root.step : -root.step
       var next = Math.max(root.minimum, Math.min(root.maximum, root.liveValue + delta))
       if (root.integer) next = Math.round(next)

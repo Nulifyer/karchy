@@ -4,10 +4,11 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// The dropdowns (shell/Ui/Dropdown.qml, SearchableDropdown.qml), for what the
-// pointer and the keyboard do in them. Each list is longer than its popup
-// shows, so it scrolls. Prints "RENDER chose <which> <value>" for each choice
-// made.
+// The dropdowns (shell/Ui/Dropdown.qml, SearchableDropdown.qml) and a slider
+// (PanelSlider.qml), for what the pointer and the keyboard do in them. Each
+// list is longer than its popup shows, so it scrolls. Prints "RENDER chose
+// <which> <value>" for each choice made and "RENDER slider <value>" for each
+// move of the slider.
 //
 //   tools/shell-render ../tools/shell-render.d/DropdownGallery.qml \
 //     "open:0x0:click=120,36"
@@ -50,6 +51,16 @@ Item {
       options: root.numbered(20)
       value: "n1"
       onChanged: function(value) { console.log("RENDER chose searchable", value) }
+    }
+
+    PanelSlider {
+      x: 20; y: 440; width: 220
+      minimum: 0
+      maximum: 100
+      step: 10
+      integer: true
+      value: 50
+      onMoved: function(value) { console.log("RENDER slider", value) }
     }
   }
 }
