@@ -413,18 +413,29 @@ Panel {
     return textSizePreviewIndex >= 0 ? textSizeStops[textSizePreviewIndex] : Style.font.baseSize
   }
 
+  // A size chosen while the command still runs waits here, the newest only,
+  // and runs when it ends. -1 = none.
+  property int pendingTextSize: -1
+
   function setTextSize(px) {
+    if (textScaleProc.running) {
+      pendingTextSize = px
+      return
+    }
+    pendingTextSize = -1
     textScaleProc.command = ["karchy-display-text-size", String(px)]
-    if (!textScaleProc.running) textScaleProc.running = true
+    textScaleProc.running = true
   }
 
-  function adjustTextSize(deltaSteps) {
-    var idx = currentTextIndex() + deltaSteps
-    if (idx < 0) idx = 0
-    if (idx > textSizeStops.length - 1) idx = textSizeStops.length - 1
+  function applyTextSizeStop(idx) {
+    idx = Math.max(0, Math.min(textSizeStops.length - 1, Math.round(idx)))
     markReflowing()
     textSizePreviewIndex = idx
     setTextSize(textSizeStops[idx])
+  }
+
+  function adjustTextSize(deltaSteps) {
+    applyTextSizeStop(currentTextIndex() + deltaSteps)
   }
 
   implicitWidth: button.implicitWidth
@@ -458,6 +469,8 @@ Panel {
         selectedIndex = 0
       }
       cursorActive = false
+    } else if (!textScaleProc.running) {
+      textSizePreviewIndex = -1
     }
   }
 
@@ -521,6 +534,18 @@ Panel {
   Process {
     id: textScaleProc
     stdout: StdioCollector { waitForEnd: true }
+    // A size that wasn't applied leaves the slider at the size in effect.
+    onExited: function(exitCode) {
+      if (exitCode !== 0 && root.pendingTextSize < 0) root.textSizePreviewIndex = -1
+    }
+    onRunningChanged: {
+      if (running) return
+      var next = Model.textSizeAfterRun(root.pendingTextSize, root.textSizePreviewIndex,
+                                        root.nearestTextStop(Style.font.baseSize))
+      root.pendingTextSize = -1
+      root.textSizePreviewIndex = next.preview
+      if (next.run >= 0) root.setTextSize(next.run)
+    }
   }
 
   // Clears the hover-suppression flag once the reflow triggered by a text-size
@@ -887,7 +912,7 @@ Panel {
                 tickCount: root.textSizeStops.length
                 value: root.currentTextIndex()
                 accessibleName: Commons.I18n.t("monitor.textSize") + ", " + textSizePx.text
-                onReleased: function(v) { root.setTextSize(root.textSizeStops[Math.round(v)]) }
+                onReleased: function(v) { root.applyTextSizeStop(v) }
               }
 
               HoverHandler {

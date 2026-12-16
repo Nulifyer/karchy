@@ -142,6 +142,16 @@ function nightLightLabel(on, until, tr) {
     : t("monitor.nightLightOffUntil", "Off until %1").replace("%1", until)
 }
 
+// The text size command runs once at a time. A size chosen while it runs
+// waits, the newest only, and this says what its end leaves to do: `pending`
+// is the waiting size in px (-1 for none), `preview` the stop the slider
+// shows meanwhile (-1 for none) and `live` the stop the shell's text is at.
+// Gives the size to run next (-1 for none) and the stop to keep showing.
+function textSizeAfterRun(pending, preview, live) {
+  if (pending >= 0) return { run: pending, preview: preview }
+  return { run: -1, preview: preview === live ? -1 : preview }
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     clampBrightness: clampBrightness,
@@ -151,6 +161,7 @@ if (typeof module !== "undefined") {
     availableScales: availableScales,
     parseDisplays: parseDisplays,
     parseNightLight: parseNightLight,
-    nightLightLabel: nightLightLabel
+    nightLightLabel: nightLightLabel,
+    textSizeAfterRun: textSizeAfterRun
   }
 }
