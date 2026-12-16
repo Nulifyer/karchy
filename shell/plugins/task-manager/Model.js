@@ -366,6 +366,19 @@ function serviceStarts(starts) {
   return Words.t("taskManager.startsOff", "Off")
 }
 
+// The right-click menu on a service: groups of { id, enabled }, which the
+// page gives their words (Util.menuEntries). `verb` is "start" or "stop",
+// `pending` what is under way on it.
+function serviceMenu(s, verb, pending) {
+  if (!s) return []
+  var free = !pending || pending === "automatic"
+  return [
+    [{ id: "details", enabled: true }],
+    [{ id: verb, enabled: free }, { id: "restart", enabled: free }],
+    s.mainPid > 0 ? [{ id: "processes", enabled: true }] : []
+  ]
+}
+
 // ------------------------------------------------------------ payload
 
 // What `open` was given: { page, select } as JSON, or {} for anything else.
@@ -383,4 +396,4 @@ if (typeof module !== "undefined")
     netRate: netRate, sum: sum, cell: cell, total: total, split: split, tintStep: tintStep, verdictResource: verdictResource,
     verdictText: verdictText, verdictColumn: verdictColumn, graceMs: graceMs, endingState: endingState, stateWord: stateWord,
     groupName: groupName, columnName: columnName, columns: columns, uptime: uptime, fact: fact, deviceLine: deviceLine,
-    serviceStatus: serviceStatus, serviceStarts: serviceStarts, parse: parse }
+    serviceStatus: serviceStatus, serviceStarts: serviceStarts, serviceMenu: serviceMenu, parse: parse }

@@ -72,6 +72,7 @@ The person presses Ctrl+Shift+Esc because the computer is slow, hot, loud or stu
 - Header: `ButtonGroup` **System** / **Yours**, filter, then for the selected row **Start** or **Stop** (one button, by state), **Restart**, **Details**.
 - Table: Name, Description, Status (Running, Stopped, Failed), Starts (At startup, At sign-in, When needed, Off). `.service` units only. Order: failed, running, stopped; then by name.
 - **Details** (also Enter or double-click) opens the service in place, with "‹ Services": name and status, Start/Stop and Restart, a **Start automatically** switch (enable and disable), facts (Description, Unit, Since or Failed with its exit code, Memory, Main process as a link to its row in Processes), and **Log**: the last 200 lines, following new ones, with Copy.
+- **A row's right-click menu** (D-368, also the menu key): Details, Start or Stop, Restart, and Show in Processes while it has a main process. In a narrow window, where the header has no room for the buttons, it is the way to act without opening Details.
 - System services ask for the password through karchy's polkit prompt. A closed prompt changes nothing and shows no error.
 
 **States**

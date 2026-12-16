@@ -13,7 +13,8 @@ import "Model.js" as Model
 // Windows' Services tab: name, description, status and how each starts. The
 // chosen one opens in place (Details, Enter or a double click) with Start or
 // Stop, Restart, Start automatically and its log, which follows new lines
-// while it shows. A system service asks for the password through karchy's
+// while it shows. A right-click on a row, or the menu key, has the same
+// actions. A system service asks for the password through karchy's
 // polkit prompt; a closed prompt changes nothing and says nothing.
 //
 // The list follows systemd's own signals (Karchy.TaskManager's ServiceList),
@@ -59,6 +60,26 @@ FocusScope {
     page.details = false
     Qt.callLater(page.takeFocus)
   }
+  function showInProcesses(unit) {
+    page.window.wanted = unit
+    page.window.page = "processes"
+  }
+  // A service's menu, at a point of `item`.
+  function openMenu(s, item, x, y) {
+    var unit = s.unit
+    function act(what) {
+      return function() { if (!page.pending[unit] || page.pending[unit] === "automatic") page.act(what, unit) }
+    }
+    menu.openAt(item, x, y, Util.menuEntries(Model.serviceMenu(s, page.verbFor(s), page.pending[unit]), function(entry) {
+      switch (entry.id) {
+        case "details": return { label: Commons.I18n.t("common.details"), icon: "files.properties", keys: "Enter", run: function() { page.openDetails(unit) } }
+        case "start": return { label: Commons.I18n.t("taskManager.svcStart"), icon: "media.play", run: act("start") }
+        case "stop": return { label: Commons.I18n.t("taskManager.svcStop"), icon: "media.stop", run: act("stop") }
+        case "restart": return { label: Commons.I18n.t("taskManager.svcRestart"), icon: "ui.refresh", run: act("restart") }
+        case "processes": return { label: Commons.I18n.t("taskManager.showInProcesses"), icon: "task.processes", run: function() { page.showInProcesses(unit) } }
+      }
+    }))
+  }
   function act(what, unit, value) {
     var p = Object.assign({}, page.pending)
     p[unit] = what
@@ -95,6 +116,8 @@ FocusScope {
       page.errorDetails = message
     }
   }
+
+  ContextMenu { id: menu; parent: page.Window.window ? page.Window.window.contentItem : page }
 
   ColumnLayout {
     anchors.fill: parent
@@ -241,6 +264,14 @@ FocusScope {
         else if (event.key === Qt.Key_Home) { list.currentIndex = 0; list.moveBy(0); event.accepted = true }
         else if (event.key === Qt.Key_End) { list.currentIndex = list.count - 1; list.moveBy(0); event.accepted = true }
         else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && page.selectedUnit !== "") { page.openDetails(page.selectedUnit); event.accepted = true }
+        else if (Util.opensMenu(event)) {
+          var row = list.currentItem
+          if (row && row.selected) {
+            list.positionViewAtIndex(list.currentIndex, ListView.Contain)
+            page.openMenu(row.roles, row, Style.spacing.xxl, row.height)
+          }
+          event.accepted = true
+        }
       }
 
       delegate: Item {
@@ -277,13 +308,17 @@ FocusScope {
           id: svcMouse
           anchors.fill: parent
           hoverEnabled: true
+          acceptedButtons: Qt.LeftButton | Qt.RightButton
           onPressed: {
             page.selectedUnit = svc.unit
             list.currentIndex = svc.index
             list.forceActiveFocus(Qt.MouseFocusReason)
           }
-          onClicked: if (page.narrow) page.openDetails(svc.unit)
-          onDoubleClicked: page.openDetails(svc.unit)
+          onClicked: function(mouse) {
+            if (mouse.button === Qt.RightButton) page.openMenu(svc.roles, svc, mouse.x, mouse.y)
+            else if (page.narrow) page.openDetails(svc.unit)
+          }
+          onDoubleClicked: function(mouse) { if (mouse.button === Qt.LeftButton) page.openDetails(svc.unit) }
         }
 
         readonly property color statusColor: model.status === "failed" ? Commons.Color.status.error
@@ -481,10 +516,7 @@ FocusScope {
         bordered: true
         iconText: Icons.glyph("task.processes")
         text: Commons.I18n.t("taskManager.showInProcesses")
-        onClicked: {
-          page.window.wanted = detailsView.s.unit
-          page.window.page = "processes"
-        }
+        onClicked: page.showInProcesses(detailsView.s.unit)
       }
 
       // ---------- Log ----------

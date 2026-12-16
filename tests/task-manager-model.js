@@ -108,6 +108,15 @@ assert.strictEqual(M.serviceStarts("off"), "Off")
 
 // What `open` takes.
 assert.deepStrictEqual(M.parse('{"page":"services"}'), { page: "services" })
+
+// A service's right-click menu: "(name)" where it can't be chosen, "|"
+// between groups.
+const svcMenu = (s, verb, pending) => M.serviceMenu(s, verb, pending).map(g => g.map(e => e.enabled ? e.id : "(" + e.id + ")").join(" ")).join(" | ")
+assert.strictEqual(svcMenu({ mainPid: 42 }, "stop", undefined), "details | stop restart | processes")
+assert.strictEqual(svcMenu({ mainPid: 0 }, "start", undefined), "details | start restart | ")
+assert.strictEqual(svcMenu({ mainPid: 42 }, "stop", "stop"), "details | (stop) (restart) | processes")
+assert.strictEqual(svcMenu({ mainPid: 42 }, "stop", "automatic"), "details | stop restart | processes")
+assert.deepStrictEqual(M.serviceMenu(null, "start", undefined), [])
 assert.deepStrictEqual(M.parse("not json"), {})
 assert.deepStrictEqual(M.parse(""), {})
 
