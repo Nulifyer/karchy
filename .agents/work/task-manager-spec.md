@@ -33,7 +33,7 @@ The person presses Ctrl+Shift+Esc because the computer is slow, hot, loud or stu
 | Selection | Header | More (⋯) |
 |---|---|---|
 | App, background unit, or one process | **End task** | **Suspend** / **Resume**, **Force stop** |
-| Virtual machine | **Open in Virtual machines**, **Shut down** | **Force off** (the VM window's name and confirm) |
+| Virtual machine | **Open in Virtual machines**, **Shut down** | **Force off…** (the VM window's name and confirm) |
 | Container | **Open in Containers**, **Stop** | none |
 | System service | "Run by the system", **Open in Services** | none |
 | Other system process, Linux kernel | "Run by the system" | none |

@@ -904,7 +904,7 @@ Item {
         { separator: true },
         { label: Commons.I18n.t("files.deletePermanently"), icon: "ui.delete", destructive: true, keys: "Shift+Del", run: root.askDelete }
       ] : [
-        { label: Commons.I18n.t("files.emptyTrash"), icon: "ui.delete", destructive: true, enabled: folder.count > 0, run: root.emptyTrash }
+        { label: Commons.I18n.t("files.emptyTrashMore"), icon: "ui.delete", destructive: true, enabled: folder.count > 0, run: root.emptyTrash }
       ]
     } else if (e) {
       const paths = folder.selectedEntries().map(function(x) { return x.path })
@@ -966,6 +966,12 @@ Item {
 
   function sideMenu(row, item, x, y) {
     if (!row) return
+    if (row.location === Model.trash) trashPeek.location = Model.trash
+    const list = root.sideItems(row)
+    if (list.length) menu.openAt(item, x, y, list)
+  }
+
+  function sideItems(row) {
     let list = []
     if (row.location) list.push({ label: Commons.I18n.t("common.open"), icon: "files.open", run: function() { root.go(row.location) } })
     if (row.pin) list = list.concat([
@@ -975,8 +981,15 @@ Item {
       { label: Commons.I18n.t("files.unpin"), icon: "files.pin.off", run: function() { root.unpin(row.location) } }
     ])
     if (row.place) list = list.concat(root.placeItems(row.place))
-    if (row.location === Model.trash) list.push({ label: Commons.I18n.t("files.emptyTrash"), icon: "ui.delete", destructive: true, run: root.emptyTrash })
-    if (list.length) menu.openAt(item, x, y, list)
+    if (row.location === Model.trash) list.push({ label: Commons.I18n.t("files.emptyTrashMore"), icon: "ui.delete", destructive: true, enabled: trashPeek.totalCount > 0, run: root.emptyTrash })
+    return list
+  }
+
+  // Whether the Trash has anything in it, for its menu in the navigation
+  // pane: read as the menu opens, and left alone once it closes.
+  FolderModel {
+    id: trashPeek
+    onLoaded: if (menu.opened && location !== "") menu.items = root.sideItems({ location: Model.trash })
   }
 
   function placeItems(place) {
@@ -1237,7 +1250,7 @@ Item {
           Button { visible: root.atTrash; text: root.tight ? "" : Commons.I18n.t("common.delete"); tooltipText: root.tight ? Commons.I18n.t("files.deleteTip") : ""; iconText: Icons.glyph("ui.delete"); enabled: root.selected > 0; onClicked: root.askDelete() }
           Button {
             visible: root.atTrash
-            text: Commons.I18n.t("files.emptyTrash")
+            text: Commons.I18n.t("files.emptyTrashMore")
             iconText: Icons.glyph("ui.delete")
             variant: "destructive"
             enabled: folder.count > 0
@@ -1573,7 +1586,7 @@ Item {
       HoverHandler { blocking: true }
     }
 
-    ContextMenu { id: menu; parent: window.contentItem }
+    ContextMenu { id: menu; parent: window.contentItem; onClosed: trashPeek.location = "" }
 
     ConfirmDialog {
       id: confirmDialog

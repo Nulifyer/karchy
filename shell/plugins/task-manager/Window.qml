@@ -282,8 +282,8 @@ Item {
     if (!r) return
     if (force && !(root.pendingConfirm && root.pendingConfirm.confirmed)) {
       root.pendingConfirm = { key: key, kind: "vmForce",
-        message: Commons.I18n.fill(Commons.I18n.t("taskManager.forceOffAsk"), [r.name]),
-        confirmText: Commons.I18n.t("taskManager.forceOff") }
+        message: Commons.I18n.fill(Commons.I18n.t("vms.forceOffAsk"), [r.name]),
+        confirmText: Commons.I18n.t("vms.forceOff") }
       return
     }
     root.runAction(key, ["karchy-vm", force ? "kill" : "stop", r.vmName], r.name)

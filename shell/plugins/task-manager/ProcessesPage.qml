@@ -81,7 +81,7 @@ FocusScope {
       { label: Commons.I18n.t("taskManager.shutDown"), icon: "task.end",
         run: function() { page.window.stopVm(key, false) } },
       { separator: true },
-      { label: Commons.I18n.t("taskManager.forceOff"), icon: "ui.close", destructive: true,
+      { label: Commons.I18n.t("vms.forceOffMore"), icon: "ui.close", destructive: true,
         run: function() { page.window.stopVm(key, true) } }
     ]
     if (a === "container") return [
