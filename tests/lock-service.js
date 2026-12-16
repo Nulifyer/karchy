@@ -59,4 +59,46 @@ eq([attempt.failedAttempts, attempt.pendingPassword, attempt.authenticatingPassw
 attempt = passwordAttempt([["completed", PamResult.Success]], { lockRequested: false })
 eq([attempt.unlocked, attempt.pendingPassword, attempt.authenticatingPassword], [0, "", false], "an answer after the lock is gone unlocks nothing")
 
+// ---- The lock screen as a whole: its timers, the fingerprint reader's
+// pause, and the commands that turn the screen off and on.
+function lockScreen(properties) {
+  const state = Object.assign({
+    Date, Math, FingerprintModel,
+    lockRequested: true, authenticatingPassword: false,
+    screenDark: false, saverShown: false, saverWanted: false, blankWhenLocked: true,
+    screensaver: null, idleService: null,
+    resumedAtMs: 0,
+    fingerprintConfigured: true, fingerprintAuthenticating: false, fingerprintPaused: false,
+    fingerprintSleptWhilePaused: false, fingerprintRetryDueMs: Date.now() - 1000, fingerprintRetryBackoffMs: 250,
+    fingerprintLastNudgeMs: 0, fingerprintLastSettleMs: 0, fingerprintResumedAtMs: 0, fingerprintUnreachedStreak: 0,
+    fingerprintPam: { active: false },
+    fingerprintRetryTimer: timer(),
+    idleBlankTimer: timer({ idleMs: 5000, resumeMs: 15000, armedAt: 0 }),
+    wakeProcess: command(), blankProcess: command(), saverCheck: command(),
+    events: [],
+    logEvent: event => { state.events.push(event) }
+  }, properties)
+  qml.define(state, ["resumeBlankMs", "armBlankTimer", "noteResumed", "runWake", "runBlank", "rest", "hideSaver",
+    "pauseFingerprint", "resumeFingerprint", "nudgeFingerprint", "armFingerprintRetry", "noteFingerprintResumed"])
+  return state
+}
+
+// ---- A resume. The screen the lock had turned off comes back on: opening
+// the lid is no key press, so nothing else would turn it on.
+let lock = lockScreen()
+lock.runBlank()
+eq([lock.screenDark, lock.fingerprintPaused, lock.blankProcess.running], [true, true, true], "left alone, the lock turns the screen off and rests the reader")
+lock.noteResumed()
+eq(lock.wakeProcess.running, true, "a resume turns a screen the lock had turned off back on")
+eq(lock.screenDark, false, "…and the lock knows it is on")
+eq([lock.fingerprintPaused, lock.fingerprintRetryTimer.running, lock.fingerprintRetryTimer.interval], [false, true, FingerprintModel.MATCH_RETRY_MS], "…with the reader back at once")
+// The time a resume gets, less the moment this test took to ask.
+const resumeTime = t => t.running && t.interval > 14000 && t.interval <= 15000
+eq(resumeTime(lock.idleBlankTimer), true, "…and stays on for the time a resume gets")
+
+// A lock screen that was lit keeps its screen as it is: no command runs.
+lock = lockScreen()
+lock.noteResumed()
+eq([lock.wakeProcess.running, resumeTime(lock.idleBlankTimer)], [false, true], "a resume with the screen on runs nothing, and gives the same time")
+
 console.log("lock-service: ALL PASS")

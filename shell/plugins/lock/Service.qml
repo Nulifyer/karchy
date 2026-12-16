@@ -413,10 +413,14 @@ Item {
   function noteResumed() {
     resumedAtMs = Date.now()
     logEvent("resumed: screen off in " + Math.round(resumeBlankMs() / 1000) + "s unless used")
-    if (fingerprintPaused) {
-      fingerprintSleptWhilePaused = true
-      resumeFingerprint()
+    if (fingerprintPaused) fingerprintSleptWhilePaused = true
+    // A screen the lock had turned off stays off through the resume, and
+    // opening the lid is no input that turns it on.
+    if (screenDark) {
+      runWake()
+      return
     }
+    resumeFingerprint()
     armBlankTimer()
   }
 
