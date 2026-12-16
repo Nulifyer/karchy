@@ -28,15 +28,27 @@ unset WAYLAND_DISPLAY
 stub() { cat >"$work/bin/$1" && chmod 755 "$work/bin/$1"; }
 
 # The shell's place: a process whose name is quickshell, as the script checks
-# before it signals a pid.
-cp /usr/bin/sleep "$work/proc/quickshell"
+# before it signals a pid. A script of that name, waiting on a pipe nobody
+# writes to: no program to copy (Ubuntu's sleep runs under its own name
+# only) and no child left behind when it is ended.
+mkfifo "$work/proc/never"
+cat >"$work/proc/quickshell" <<'STUB'
+#!/bin/bash
+exec 9<>"${0%/*}/never"
+while :; do read -r _ <&9; done
+STUB
+chmod 755 "$work/proc/quickshell"
 old_shell() {  # stopped or running
   # Not this script's own child: bash would report its end among the results.
-  ("$work/proc/quickshell" 600 >/dev/null 2>&1 & echo $! >"$STATE/pid")
+  ("$work/proc/quickshell" >/dev/null 2>&1 & echo $! >"$STATE/pid")
   shell_pid=$(cat "$STATE/pid")
   # Stopped only once it is that program: a stop before then would freeze
   # this script's own fork.
-  until [[ $(cat "/proc/$shell_pid/comm" 2>/dev/null) == quickshell ]]; do sleep 0.05; done
+  local tries=0
+  until [[ $(cat "/proc/$shell_pid/comm" 2>/dev/null) == quickshell ]]; do
+    ((++tries < 100)) || { echo "FAIL the stand-in shell didn't start"; exit 1; }
+    sleep 0.05
+  done
   [[ $1 == running ]] || kill -STOP "$shell_pid"
   rm -f "$STATE/fresh"
   : >"$STATE/log"
