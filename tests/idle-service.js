@@ -34,6 +34,8 @@ function idleStretch(properties) {
   state.active = () => { state.idleMonitor.isIdle = false; state.handleActiveSignal() }
   const graceEnded = qml.handler(state, "screensaverLaunchGraceTimer", "onTriggered")
   state.endGrace = () => { state.screensaverLaunchGraceTimer.running = false; graceEnded() }
+  const inhibitedChanged = qml.handler(state, "root", "onIdleInhibitedChanged")
+  state.hold = held => { state.idleInhibited = held; inhibitedChanged() }
   const lockDue = qml.handler(state, "lockTimer", "onTriggered")
   state.reachLockTime = () => { state.lockTimer.running = false; lockDue() }
   return state
@@ -83,5 +85,23 @@ idle = idleStretch()
 idle.endGrace()
 idle.reachLockTime()
 eq(ran(idle.lockProcess), "karchy-system-lock", "the lock's time after the grace: the session locks")
+
+// ---- An app starts holding the screen awake (a video that starts playing:
+// org.freedesktop.ScreenSaver, karchy-system-idle-inhibit) while the
+// screensaver is up, with nobody there to dismiss it.
+idle = idleStretch()
+idle.endGrace()
+idle.hold(true)
+eq(idle.screensaver.ended, ["idle is held"], "an app that starts holding the screen awake ends the screensaver")
+eq([idle.idledThisCycle, idle.lockTimer.running, ran(idle.wakeProcess)], [false, false, "karchy-system-wake"], "…and the idle stretch, with its lock")
+idle.hold(false)
+eq(idle.screensaver.ended.length, 1, "letting go changes nothing by itself: idle time counts afresh")
+// Before the screensaver, and after the lock took it over, there is none of this service's to end.
+idle = idleStretch({ screensaverStartedThisCycle: false, screensaverShown: false })
+idle.hold(true)
+eq([idle.screensaver.ended, idle.idledThisCycle], [[], false], "held before the screensaver: the stretch ends, nothing else")
+idle = idleStretch({ idledThisCycle: false, screensaverStartedThisCycle: false })
+idle.hold(true)
+eq([idle.screensaver.ended, idle.wakeProcess.running], [[], false], "held with no idle stretch running: nothing happens")
 
 console.log("idle-service: ALL PASS")

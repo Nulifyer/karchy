@@ -111,6 +111,9 @@ Item {
   onIdleInhibitedChanged: {
     if (!idleInhibited) return
     // The monitor stops while idle is held; end what an idle stretch started.
+    // Its screensaver too: what holds idle (a video that starts playing) is
+    // there to be seen, and nobody is at the keyboard to dismiss it.
+    endScreensaver("idle is held")
     if (root.idledThisCycle || suspendTimer.running || root.suspendWaiting) cancelIdleCycle("inhibited")
   }
 
