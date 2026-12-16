@@ -49,8 +49,8 @@ function openExternalUrl(raw) {
 
 // The karchy-exec-argv hint (karchy-notification-send --exec). Structural
 // only: fails closed on a malformed or oversized argv or a leading-dash
-// program, but does not judge intent. Any session-bus sender may set it (see
-// docs/notifications.md); Util.execArgv never re-parses it as a shell string.
+// program, but does not judge intent. Any session-bus sender may set it;
+// Util.execArgv never re-parses it as a shell string.
 function parseExecArgv(value) {
   if (Array.isArray(value)) {
     try { value = JSON.stringify(value) } catch (e) { return null }

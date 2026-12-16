@@ -1,5 +1,5 @@
 // The notification daemon: Quickshell's NotificationServer owns
-// org.freedesktop.Notifications. docs/notifications.md describes the system.
+// org.freedesktop.Notifications.
 //
 // The engine began as Omapager, Copyright (c) 2026 Neil Jagdish Patel, under
 // the MIT License (https://github.com/omacom/omapager).
