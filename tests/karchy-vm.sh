@@ -90,6 +90,39 @@ out=$(vm __run box)
 has "one screen" "virtio-vga,id=video0,max_outputs=1" "$out"
 has "no window" "none" "$out"
 hasnt "no share without one" "-virtfs" "$out"
+
+# The network: QEMU's own by default, where 10.0.2.2 is this computer's
+# localhost; passt, with no address that stands for this computer and the
+# guest's DNS handed to this computer's resolver when that one is on
+# loopback; or none. passt is a program of its own: without it the setting
+# says what to install (every other program here, and no passt).
+has "net=user by default" "user,id=net0" "$out"
+check "net: the three values" "$(vm set box net bridge 2>&1)" "karchy-vm: net is user, passt or none"
+mkdir "$tmp/nopasst"
+ln -s /usr/bin/* "$tmp/nopasst/" 2>/dev/null
+rm -f "$tmp/nopasst"/passt*
+check "net=passt without passt says what to install" "$(PATH="$tmp/bin:$root/bin:$tmp/nopasst" vm set box net passt 2>&1)" \
+  "karchy-vm: net=passt needs passt, which is not installed: sudo pacman -S passt"
+check "…and the setting stays" "$(vm status box --json | jq -r .net)" "user"
+printf '#!/bin/bash\n' >"$tmp/bin/passt"
+chmod +x "$tmp/bin/passt"
+export KARCHY_VM_RESOLV_CONF=$tmp/resolv.conf
+printf '# made by a test\nnameserver 127.0.0.53\nnameserver 192.168.1.1\n' >"$KARCHY_VM_RESOLV_CONF"
+vm set box net passt >/dev/null
+out=$(vm __run box)
+has "net=passt: nothing stands for this computer, and names go to its resolver" \
+  "passt,id=net0,map-host-loopback=none,dns=169.254.1.1,dns-forward=169.254.1.1,dns-host=127.0.0.53" "$out"
+has "net=passt: the same network card" "virtio-net-pci,netdev=net0" "$out"
+hasnt "net=passt: not QEMU's own network" "user,id=net0" "$out"
+printf 'nameserver 192.168.1.1\n' >"$KARCHY_VM_RESOLV_CONF"
+has "net=passt: a resolver on the network is the guest's as it is" "passt,id=net0,map-host-loopback=none" "$(vm __run box)"
+vm set box net none >/dev/null
+out=$(vm __run box)
+hasnt "net=none: no network" "netdev" "$out"
+# A value written by hand that karchy vm doesn't know gives no network.
+sed -i 's/^net=.*/net=bridge/' "$tmp/home/VMs/box/vm.conf"
+hasnt "an unknown net value: no network" "netdev" "$(vm __run box)"
+vm set box net user >/dev/null
 hasnt "no credential without one" "-fw_cfg" "$out"
 
 # ---- shared folders

@@ -46,6 +46,9 @@ install_feature() {
   # The ISO chooser asks the desktop portal through Python's GLib bindings.
   # A dependency, so removing VMs leaves it to whatever else uses it.
   pacman -Q python-gobject >/dev/null 2>&1 || sudo pacman --color auto -S --needed --noconfirm --asdeps python-gobject || install_failed
+  # A VM's network that leaves out this computer's own services (net=passt)
+  # runs through passt. A dependency too: Podman needs it as well.
+  pacman -Q passt >/dev/null 2>&1 || sudo pacman --color auto -S --needed --noconfirm --asdeps passt || install_failed
 
   if [[ ! -e /dev/kvm ]]; then
     say featureVms.noteDevKvmMissing

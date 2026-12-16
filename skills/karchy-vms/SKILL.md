@@ -48,7 +48,7 @@ karchy-feature-vms status     # installed | available
 ls -l /dev/kvm
 ```
 
-If the status is `available`, the user adds it from Quick install › karchy › Virtual machines (`karchy quick-install window @karchy`), or with `karchy quick-install install vms` in a terminal. It installs `qemu-desktop`, `edk2-ovmf`, `swtpm` and `spice-gtk` with `sudo`. Removing it (`karchy quick-install remove vms`) refuses while a VM runs and keeps `~/VMs`.
+If the status is `available`, the user adds it from Quick install › karchy › Virtual machines (`karchy quick-install window @karchy`), or with `karchy quick-install install vms` in a terminal. It installs `qemu-desktop`, `edk2-ovmf`, `swtpm` and `spice-gtk` with `sudo`, and `passt` where it is missing. Removing it (`karchy quick-install remove vms`) refuses while a VM runs and keeps `~/VMs`.
 
 `karchy vm start` needs a writable `/dev/kvm`. If the device is missing, virtualization (Intel VT-x or AMD-V) is off in the firmware settings, and only the user can turn it on. If the device exists but is not writable, the feature's install step adds the user to the `kvm` group, which takes effect at the next sign-in. Another person on the same computer gets the group from "Set up for me" on Virtual machines in Quick install (`karchy quick-install apply setup vms` in their desktop session, with an administrator's password).
 
@@ -116,7 +116,7 @@ karchy vm set <name> <key> <value>
 | `cpus` | a number |
 | `disk_bus` | `virtio`, `sata` |
 | `nic` | `virtio`, `e1000e` |
-| `net` | `user`, `none` |
+| `net` | `user`, `passt`, `none` |
 | `uefi`, `secureboot`, `tpm`, `gl` | `yes`, `no` |
 | `iso` | a file path, or `none` to detach |
 | `display` | `virtio`, `qxl`, `std` |
@@ -127,8 +127,10 @@ karchy vm set <name> <key> <value>
 - Prefer `set` to editing `vm.conf`. `set` checks the value, and the file is rewritten whole on every `set`, so comments and unknown keys in it are lost.
 - `disk_size` only grows the image. Grow the partition inside the guest afterwards.
 - `secureboot=yes` needs `uefi=yes`. Setting `uefi=no` turns Secure Boot off.
-- `net=user`, the default, is QEMU's user-mode network. It shares this computer's connection, through its VPN when one is on. Out of the guest it reaches everything this computer reaches: the internet, the local network and its router, and this computer's own servers, including ones that listen only on `127.0.0.1` (the guest finds them at `10.0.2.2`). Nothing on this computer or the local network reaches into the guest. `net=none` gives the guest no network at all.
-- For code you do not trust, set `net=none`. When that code needs the network, tell the user what `net=user` lets it reach and ask first. `karchy vm` has no port forwarding, bridge or internet-only setting. Say so instead of inventing one.
+- `net=user`, the default, is QEMU's user-mode network. It shares this computer's connection, through its VPN when one is on. Out of the guest it reaches everything this computer reaches: the internet, the local network and its router, and this computer's own servers, including ones that listen only on `127.0.0.1` (the guest finds them at `10.0.2.2`). Nothing on this computer or the local network reaches into the guest.
+- `net=passt` ("Outside only" in the window) runs the guest's network through `passt`, which QEMU starts and stops with the VM. It shares this computer's connection and routing in the same way, VPN included, and reaches the internet, the local network and its router. It leaves this computer out: no address in the guest stands for it, so servers that listen only on `127.0.0.1` are out of reach, `10.0.2.2` included, and the guest carries this computer's own network address, so nothing of this computer answers there either. A server here that listens on every address can still be reached at another address this computer has, such as a VPN's or a container network's. Names resolve through this computer's resolver. Nothing reaches into the guest.
+- `net=none` gives the guest no network at all.
+- For code you do not trust, set `net=none`. When that code needs the network, ask the user first, then use `net=passt` and say that it still reaches the internet and the local network. `karchy vm` has no port forwarding and no bridge. Say so instead of inventing one.
 - `gl=yes` applies to `display=virtio` only. The guest's 3D runs on the host's GPU (virgl), and QEMU reads each frame back for the viewer and for `screenshot`. It needs a render node in `/dev/dri`.
 - `screens=2` gives the guest a second display output; `open` shows each in its own spicy window.
 - Changing `disk_bus` or `uefi` on an installed guest can stop it from booting. Take a snapshot first.
@@ -184,6 +186,7 @@ karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, 
 
 - "`<command>` is missing" from `karchy vm` means the feature is not installed.
 - "the VM has a TPM but swtpm is missing" means the same, or `swtpm` was removed.
+- "net=passt needs passt, which is not installed" means `passt` was removed, or Virtual machines was added before karchy used it. `sudo pacman -S passt` adds it.
 - `open` reports "no display socket" when the VM is not fully up. Check `status` and the log.
 - `karchy vm` exits 1 on an error, 2 when it was called wrongly, 3 when the ISO given to `create`, `start --iso` or `set <name> iso` is missing, 4 when `stop` gave up on a guest that ignored the shutdown, and 5 when the disk image given to `create --from` can't be a VM's disk. Its messages are in the person's language; the exit status is the same in every language.
 - `screenshot` of a VM with 3D on reads the first screen through the viewer's socket (`spicy-screenshot`); `--screen 2` is refused there.

@@ -35,7 +35,7 @@ Examples:
 | A web app that needs Postgres | The app here, Postgres in a container, your browser |
 | A change in a GTK, Qt or Electron app | The app here, an agent screen |
 | "Does it build on Ubuntu 22.04?" | A container |
-| An install script the user found online | A VM with `net none`. If the script needs the network, ask first |
+| An install script the user found online | A VM with `net none`. If the script needs the network, ask first, then use `net passt`, which keeps this computer's own servers out of its reach |
 | A package's systemd unit that starts at boot | A VM |
 | CUDA or other GPU compute | This computer, or a container with the GPU. A VM has no real GPU |
 
@@ -49,7 +49,7 @@ Use a heavier place only for something the lighter one lacks, and be able to nam
 | Its own profile or `HOME` | Programs that ignore `HOME` (Java reads the home folder from the account), dconf settings, the keyring, user services | |
 | An agent screen | Anything: it is this computer. The program has the user's files, keys and network | Ask for a password, show a notification or tray icon, or show how karchy's own desktop behaves |
 | A container | Folders you mount into it, the internet and the local network, and servers on this computer that listen on every address. One that listens only on `127.0.0.1` is out of its reach unless you use the host's network | Load kernel modules, boot, or publish a port below 1024 |
-| A VM | Folders you share into it. With `net=user`, the default, everything this computer's connection reaches: the internet, the VPN, the local network, and servers on this computer, even ones on `127.0.0.1`. For code you do not trust, turn it off: `karchy vm set <name> net none`. Ask the user before you give that code the network | Use real hardware or the real GPU, be reached from this computer or from another VM. You can see its screen, click, type and run commands in it (`karchy-vms`), only in a VM you created or cloned or one the user named |
+| A VM | Folders you share into it. With `net=user`, the default, everything this computer's connection reaches: the internet, the VPN, the local network, and servers on this computer, even ones on `127.0.0.1`. With `net=passt`, the same without the servers that listen only on this computer. For code you do not trust, turn it off: `karchy vm set <name> net none`. Ask the user before you give that code the network | Use real hardware or the real GPU, be reached from this computer or from another VM. You can see its screen, click, type and run commands in it (`karchy-vms`), only in a VM you created or cloned or one the user named |
 
 ## When the place is missing
 

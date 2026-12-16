@@ -1484,15 +1484,20 @@ Item {
             value: detail.vm.audio
             onChanged: function(value) { root.setKey("audio", value) }
           }
-        }
 
-        SettingRow {
-          enabled: detail.settable || busy
-          busy: detail.tag === "set:net"
-          label: Commons.I18n.t("vms.network")
-          info: Commons.I18n.t("vms.networkInfo")
-          checked: detail.vm.net === "user"
-          onToggled: root.setKey("net", checked ? "none" : "user")
+          // What the VM can reach, said under the choice: it decides what
+          // code in the VM gets at, so it isn't left behind an (i).
+          FieldLabel { text: Commons.I18n.t("vms.network") }
+          FieldWithNote {
+            hint: detail.vm.net === "user" ? Commons.I18n.t("vms.networkInfo")
+              : detail.vm.net === "passt" ? Commons.I18n.t("vms.networkOutsideInfo") : ""
+            ButtonGroup {
+              accessibleName: Commons.I18n.t("vms.network")
+              options: [{ value: "user", label: Commons.I18n.t("vms.networkShared") }, { value: "passt", label: Commons.I18n.t("vms.networkOutside") }, { value: "none", label: Commons.I18n.t("common.off") }]
+              value: detail.vm.net
+              onChanged: function(value) { root.setKey("net", value) }
+            }
+          }
         }
       }
 

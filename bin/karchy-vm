@@ -62,6 +62,10 @@ RUN_ROOT=${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy-vm
 INSTANCE=""
 [[ $VM_ROOT == "$HOME/VMs" ]] || INSTANCE="$(printf '%s' "$VM_ROOT" | sha256sum | cut -c1-8)-"
 OVMF_DIR=/usr/share/edk2/x64
+# net=passt: the link-local address a guest sends its DNS questions to, and
+# the file that names this computer's resolver (another one in a test).
+PASST_DNS=169.254.1.1
+RESOLV_CONF=${KARCHY_VM_RESOLV_CONF:-/etc/resolv.conf}
 SELF=$(readlink -f "${BASH_SOURCE[0]}")
 NAME_RE='^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$'
 CONF_KEYS=(os ram cpus disk_bus nic net uefi secureboot tpm iso display gl audio screens)
@@ -103,6 +107,12 @@ need() {
   for cmd in "$@"; do
     command -v "$cmd" >/dev/null || die "$(karchy-i18n vms.missingInstallVirtualMachines "$cmd")"
   done
+}
+
+# net=passt needs the program; the VMs feature installs it, and a computer
+# set up before it did is told how.
+need_passt() {
+  command -v passt >/dev/null || die "$(karchy-i18n vms.netPasstMissing)"
 }
 
 vm_dir() { echo "$VM_ROOT/$1"; }
@@ -639,7 +649,10 @@ cmd_set() {
     os) [[ $value == linux || $value == windows ]] || die "$(karchy-i18n vms.osLinuxWindows2)" ;;
     disk_bus) [[ $value == virtio || $value == sata ]] || die "$(karchy-i18n vms.diskBusVirtioSata)" ;;
     nic) [[ $value == virtio || $value == e1000e ]] || die "$(karchy-i18n vms.nicVirtioEE)" ;;
-    net) [[ $value == user || $value == none ]] || die "$(karchy-i18n vms.netUserNone)" ;;
+    net)
+      [[ $value == user || $value == passt || $value == none ]] || die "$(karchy-i18n vms.netUserPasstNone)"
+      [[ $value != passt ]] || need_passt
+      ;;
     display) [[ $value == virtio || $value == qxl || $value == std ]] || die "$(karchy-i18n vms.displayVirtioQxlStd)" ;;
     audio) [[ $value == spice || $value == pipewire || $value == none ]] || die "$(karchy-i18n vms.audioSpicePipewireNone)" ;;
     uefi | tpm | gl) valid_bool "$value" || die "$(karchy-i18n vms.yesNo "$key")" ;;
@@ -684,7 +697,7 @@ cmd_set() {
 # comma-separated within one word, which SC2054 mistakes for array syntax.
 # shellcheck disable=SC2054
 cmd_run() {
-  local name=$1 iso_once=${2:-} dir run code q=() iso boot_iso display=none node share
+  local name=$1 iso_once=${2:-} dir run code q=() iso boot_iso display=none node share netdev resolver
   require_vm "$name"
   load_conf "$name"
   dir=$(vm_dir "$name")
@@ -735,8 +748,23 @@ cmd_run() {
       -device "ide-cd,drive=cd0,bus=ide.2,bootindex=$boot_iso")
   fi
 
-  if [[ ${CONF[net]} == user ]]; then
-    q+=(-netdev user,id=net0)
+  # net=user is QEMU's own user network: the guest reaches all this computer
+  # reaches, this computer's localhost too, at 10.0.2.2. net=passt goes
+  # through passt, which QEMU starts and ends with itself, with no address
+  # that stands for this computer, so what listens on localhost here stays
+  # out of the guest's reach. Names resolve as they do here: where this
+  # computer's resolver is itself on loopback (systemd-resolved), the guest
+  # is given an address whose DNS traffic alone passt hands to it.
+  if [[ ${CONF[net]} == user || ${CONF[net]} == passt ]]; then
+    if [[ ${CONF[net]} == passt ]]; then
+      need_passt
+      netdev="passt,id=net0,map-host-loopback=none"
+      resolver=$(awk '$1 == "nameserver" && $2 ~ /^[0-9.]+$/ { print $2; exit }' "$RESOLV_CONF" 2>/dev/null) || resolver=""
+      [[ $resolver != 127.* ]] || netdev+=",dns=$PASST_DNS,dns-forward=$PASST_DNS,dns-host=$resolver"
+      q+=(-netdev "$netdev")
+    else
+      q+=(-netdev user,id=net0)
+    fi
     if [[ ${CONF[nic]} == e1000e ]]; then
       q+=(-device e1000e,netdev=net0)
     else
@@ -979,6 +1007,8 @@ cmd_start() {
   require_vm "$name"
   begin_op "$name" start
   need qemu-system-x86_64
+  load_conf "$name"
+  [[ ${CONF[net]} != passt ]] || need_passt
   [[ -w /dev/kvm ]] || die "$(karchy-i18n vms.devKvmNotUsable)"
   is_running "$name" && die "$(karchy-i18n vms.alreadyRunning "$name")"
   if [[ -n $iso ]]; then

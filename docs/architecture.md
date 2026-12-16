@@ -508,4 +508,4 @@ Test VMs are `karchy vm`'s own (D-327): `tools/vm` runs the checkout's `bin/karc
 - `tools/vm repo` serves a local `packaging/build` to guests at `http://10.0.2.2:8090`; `tests/vm-install.conf` installs from it.
 - `tools/vm snap` and `restore` are `karchy vm snapshot create` and `restore`.
 
-Host: `qemu-desktop`, `edk2-ovmf` (with `OVMF_CODE.secboot.4m.fd`), `swtpm`, `spice-gtk` (spicy and spicy-screenshot), `socat`, `jq`, `python3` and a writable `/dev/kvm`; no libvirt.
+Host: `qemu-desktop`, `edk2-ovmf` (with `OVMF_CODE.secboot.4m.fd`), `swtpm`, `spice-gtk` (spicy and spicy-screenshot), `passt` (the network of a VM set to `net=passt`), `socat`, `jq`, `python3` and a writable `/dev/kvm`; no libvirt.
