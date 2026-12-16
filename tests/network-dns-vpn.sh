@@ -97,6 +97,30 @@ stub logger <<'STUB'
 shift 3
 echo "$*" >>/run/t/syslog
 STUB
+stub resolvectl <<'STUB'
+#!/bin/bash
+# `dns` lists the link's servers; `query` fails when /run/t/dot-blocked is there.
+[[ $1 == dns ]] && { echo "Link 2 ($2): 9.9.9.9#dns.quad9.net"; exit 0; }
+[[ ! -e /run/t/dot-blocked ]]
+STUB
+stub id <<'STUB'
+#!/bin/bash
+echo tester
+STUB
+stub runuser <<'STUB'
+#!/bin/bash
+while (($#)) && [[ $1 != -- ]]; do shift; done
+shift
+exec "$@"
+STUB
+stub karchy-i18n <<'STUB'
+#!/bin/bash
+echo "$*"
+STUB
+stub karchy-notification-send <<'STUB'
+#!/bin/bash
+echo "notify $*" >>/run/t/notified
+STUB
 stub busctl <<'STUB'
 #!/bin/bash
 echo "b true"
@@ -258,6 +282,32 @@ $dns apply
 is "two links: trust asked once, for the one the VPN doesn't use" "$(asked)" "1"
 is "two links: the VPN's link" "$(state wlan0)" "vpn"
 is "two links: the other one, trusted" "$(state eth0)" "network"
+
+# Encrypted DNS that the network blocks: the link falls back to the
+# network's DNS, the person is told once, and it shows in the status until
+# the link reconnects.
+rm -rf /etc/karchy-vpn /var/lib/karchy-vpn /run/karchy-vpn /etc/karchy/dns /run/karchy/dns
+mkdir -p /run/user/1000
+python3 -c "import socket; socket.socket(socket.AF_UNIX).bind('/run/user/1000/bus')"
+echo "Cafe" >$t/dev/wlan0/uuid
+link wlan0 /c/10 "4 (full)"
+trust wlan0 false
+rm -f $t/notified
+$dns apply
+touch $t/dot-blocked
+$dns probe wlan0
+is "fallback: state" "$(state wlan0)" "fallback"
+is "fallback: one notification, with the network's name" "$(cat $t/notified)" "notify -u normal -t 10000 --app-name karchy-network-dns dns.fallbackNamed Cafe dns.fallbackBody"
+$dns probe wlan0
+$dns apply wlan0
+is "fallback: a second probe and apply post nothing more" "$(grep -c '^notify' $t/notified)" "1"
+is "status: the network's DNS, encrypted DNS unreachable" "$($dns status | jq -c '.links[] | select(.device == "wlan0") | [.state, .dns, .reason]')" '["fallback","network","encrypted-dns-unreachable"]'
+link wlan0 /c/11 "4 (full)"
+rm -f $t/dot-blocked
+$dns apply
+is "reconnect: encrypted DNS applied again" "$(state wlan0)" "applied"
+is "reconnect: the reason is gone" "$($dns status | jq -r '.links[] | select(.device == "wlan0") | has("reason")')" "false"
+is "reconnect: no second notification" "$(grep -c '^notify' $t/notified)" "1"
 
 # The dispatcher's hook.
 hook() { clear_log; rm -f $t/nmcli; sh "$HOOK" "$@"; }

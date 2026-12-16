@@ -44,7 +44,10 @@
 # "network" (trusted, or provider=network), "waiting" (no connectivity
 # verdict yet, or the VPN hasn't decided), "portal" or "fallback" (both on
 # the network's DNS), "blocked" (encrypted only, and the servers don't answer
-# on this network), "vpn" (the VPN's DNS answers every name).
+# on this network), "vpn" (the VPN's DNS answers every name). A "fallback" or
+# "blocked" link also says why ("reason": "encrypted-dns-unreachable") and,
+# for fallback, whose DNS it uses ("dns": "network"). Falling back posts one
+# notification to each signed-in person; reconnecting clears the state.
 #
 # /etc/karchy/dns (optional; the defaults are below), key=value lines:
 #   provider=quad9      quad9 | cloudflare | custom | network (the network's DNS everywhere)
@@ -393,10 +396,30 @@ apply_all() {
   done < <(nmcli -t -e no -f UUID,TYPE,DEVICE,NAME connection show --active 2>/dev/null)
 }
 
+# Tells everyone signed in that this connection lost encrypted DNS: the
+# helper runs as root, outside any session, so each person's own notification
+# helper is run as them on their session bus.
+notify_fallback() {
+  local name=$1 bus uid user
+  for bus in /run/user/*/bus; do
+    [[ -S $bus ]] || continue
+    uid=${bus#/run/user/} uid=${uid%/bus}
+    [[ $uid =~ ^[0-9]+$ ]] || continue
+    (( uid >= 1000 )) || continue
+    user=$(id -nu "$uid" 2>/dev/null) || continue
+    # In their own language, from their own catalogs.
+    timeout 5 runuser -u "$user" -- env "XDG_RUNTIME_DIR=/run/user/$uid" "DBUS_SESSION_BUS_ADDRESS=unix:path=$bus" \
+      /usr/bin/bash -c '
+        if [[ -n $1 ]]; then headline=$(/usr/bin/karchy-i18n dns.fallbackNamed "$1"); else headline=$(/usr/bin/karchy-i18n dns.fallback); fi
+        exec /usr/bin/karchy-notification-send -u normal -t 10000 --app-name karchy-network-dns \
+          "$headline" "$(/usr/bin/karchy-i18n dns.fallbackBody)"' _ "$name" >/dev/null 2>&1 || true
+  done
+}
+
 # Does the link answer through the servers it was given? If not (the network
 # blocks DNS over TLS), the network's DNS comes back until it next connects.
 probe() {
-  local device=$1 uuid
+  local device=$1 uuid name
   [[ $device =~ $DEVICE_RE ]] || exit 1
   read_config
   [[ $(state_get "$device" state) == "applied" ]] || return 0
@@ -412,12 +435,13 @@ probe() {
     log "$device: the encrypted DNS servers don't answer on this network; encrypted only, so names won't resolve here"
     return 0
   fi
-  uuid=$(nmcli -g GENERAL.CONNECTION device show "$device" 2>/dev/null || true)
-  uuid=$(nmcli -g connection.uuid connection show "$uuid" 2>/dev/null || true)
+  name=$(nmcli -g GENERAL.CONNECTION device show "$device" 2>/dev/null || true)
+  uuid=$(nmcli -g connection.uuid connection show "$name" 2>/dev/null || true)
   [[ -n $uuid ]] || return 0
   restore_network "$device" "$uuid"
   state_set "$device" "$(nmcli -g GENERAL.CON-PATH device show "$device" 2>/dev/null)" fallback
   log "$device: the DNS servers didn't answer on this network; using the network's DNS until it reconnects"
+  notify_fallback "$name"
 }
 
 # Settings › Network › DNS. Every value is checked here, as root, before
@@ -492,7 +516,10 @@ status() {
       encrypted: ($encrypted == "yes"),
       trusted_too: ($trusted == "yes"),
       fallback_allowed: ($fallback == "yes"),
-      links: ($links | split("\n") | map(select(length > 0) | split("\t") | {device: .[0], state: .[1]}))
+      links: ($links | split("\n") | map(select(length > 0) | split("\t") | {device: .[0], state: .[1]}
+        | if .state == "fallback" then . + {dns: "network", reason: "encrypted-dns-unreachable"}
+          elif .state == "blocked" then . + {dns: "none", reason: "encrypted-dns-unreachable"}
+          else . end))
     }'
 }
 

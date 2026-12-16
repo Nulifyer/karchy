@@ -49,7 +49,7 @@ With karchy's VPN connected, every name goes to the VPN's DNS server, whatever t
 - Keys: `provider=quad9|cloudflare|custom|network`, `servers=` (custom only), `encrypted=yes|no`, `trusted=yes|no`, `fallback=yes|no`.
 - `fallback=no` means "encrypted only". On a network that blocks DNS over TLS, or behind a sign-in page, name lookups then fail. Warn the user before you set it.
 - Do not set DNS on a saved profile with `nmcli connection modify`, with `resolvectl`, or globally. karchy changes only the applied connection. A global setting overrides a VPN's DNS.
-- Device states in `status`: `applied`, `network`, `waiting`, `portal`, `fallback`, `blocked`, `vpn`. `fallback` means the encrypted servers did not answer and the network's DNS is in use until the next connect. `vpn` means the VPN's DNS answers every name on that link.
+- Device states in `status`: `applied`, `network`, `waiting`, `portal`, `fallback`, `blocked`, `vpn`. `fallback` means the encrypted servers did not answer and the network's DNS is in use until the next connect; karchy posts one notification ("Encrypted DNS is off on <network>") when a link falls back, and `status` lists that link with `"dns": "network"` and `"reason": "encrypted-dns-unreachable"` (`blocked` has the same reason). `vpn` means the VPN's DNS answers every name on that link.
 - Log: `journalctl -t karchy-network-dns`.
 
 ## Sharing and the firewall
