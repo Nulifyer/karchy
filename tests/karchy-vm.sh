@@ -70,8 +70,11 @@ esac
 exit 0
 EOF
 chmod +x "$tmp/bin/"*
-# The messages come from this tree's catalogs, in English (HOME is empty).
+# The messages come from this tree's catalogs, in English (HOME is empty),
+# and sizes are written by this tree's command: a runner has no karchy
+# installed to find them in.
 ln -s "$root/bin/karchy-i18n" "$tmp/bin/karchy-i18n"
+ln -s "$root/bin/karchy-format-size" "$tmp/bin/karchy-format-size"
 # The running shell is left alone.
 printf '#!/bin/bash\nexit 0\n' >"$tmp/bin/karchy-shell"
 chmod +x "$tmp/bin/karchy-shell"
