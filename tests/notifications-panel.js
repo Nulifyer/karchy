@@ -367,4 +367,60 @@ function serviceWith(scope, ...names) {
   assert.strictEqual(pressed.length, 2)
 }
 
+// A state file whose write failed is written again with the next save.
+// Quickshell's FileView keeps the text it was last given, written or not,
+// and does nothing when handed the same text again (the stand-in below does
+// the same), so the file is read back first. The retry is finished by that
+// read, or by a newer write that went through meanwhile.
+for (const completion of ["onLoaded", "onSaved"]) {
+  const storeAll = { Security: Sec, Markup: Mk }
+  vm.createContext(storeAll)
+  vm.runInContext(storeSrc, storeAll)
+  const historyEntries = [{ key: "pending" }]
+  const written = [], warnings = []
+  let held = "[]\n", diskTakes = false, reloads = 0
+  const view = serviceSrc.match(/^    id: historyFile\n[^]*?^  }/m)[0]
+  const handler = (name) => { const found = view.match(new RegExp("^    " + name + ": (.*)$", "m")); assert.ok(found, "historyFile has " + name); return found[1] }
+  const s = serviceWith({
+    Store: storeAll, historyEntries, historyLoaded: true, unsaved: { history: true }, storeReloads: {},
+    console: { warn: (message) => warnings.push(message) },
+    text: () => held,
+    saveTimer: { running: false, start() { this.running = true } },
+    historyFile: {
+      setText(text) {
+        if (held === text) return
+        held = text
+        if (diskTakes) written.push(JSON.parse(text))
+      },
+      reload() { reloads++ },
+    },
+  }, "flushStore", "flushFile", "storeSaveFailed", "storeRead", "storeResumed", "saveSoon", "loadHistory")
+  s.flushStore()
+  vm.runInContext("(" + handler("onSaveFailed") + ")(1)", s)
+  assert.deepStrictEqual([written.length, warnings.length, s.unsaved.history], [0, 1, true], "the failed write stays unsaved, and is logged")
+  s.flushStore(true)
+  assert.strictEqual(reloads, 0, "nothing is started as the shell closes")
+  diskTakes = true
+  s.flushStore()
+  assert.deepStrictEqual([reloads, written.length], [1, 0], "the file is read back before it is written again")
+  s.flushStore()
+  assert.strictEqual(reloads, 1, "and only once")
+  held = "[]\n"
+  vm.runInContext(handler(completion), s)
+  assert.strictEqual(s.saveTimer.running, true, completion + " schedules the write")
+  assert.deepStrictEqual(s.historyEntries, historyEntries, "reading the file back loads nothing over what is newer")
+  s.flushStore()
+  s.flushStore()
+  assert.deepStrictEqual(written, [historyEntries], "the lost write is made, once")
+  assert.strictEqual(warnings.length, 1)
+}
+// Each of the four state files is watched the same way.
+for (const file of ["live", "history", "quiet", "senders"]) {
+  const view = serviceSrc.match(new RegExp("^    id: " + file + "File\\n[^]*?^  }", "m"))[0]
+  assert.ok(view.includes('onSaveFailed: function(error) { service.storeSaveFailed("' + file + '", error) }'), file + ": a failed write is noted")
+  assert.ok(view.includes('service.storeResumed("' + file + '")'), file + ": a write that went through ends the retry")
+  assert.ok(new RegExp('onLoaded: service\\.storeRead\\("' + file + '", ').test(view), file + ": a read back is told from the first load")
+  assert.ok(serviceSrc.includes('flushFile("' + file + '", ' + file + 'File, '), file + ": written through flushFile")
+}
+
 console.log("notifications panel model ok")
