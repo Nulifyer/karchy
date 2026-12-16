@@ -456,114 +456,149 @@ BarWidget {
     bar: root.bar
     open: root.managePopupOpen
     contentWidth: managePopup.fittedContentWidth(Style.size(300))
-    contentHeight: managePopup.fittedContentHeight(manageColumn.implicitHeight)
+    // The heading stays and the list under it scrolls once the card is as
+    // tall as the tray's menus get, so every item stays in reach.
+    contentHeight: managePopup.fittedContentHeight(
+      manageHeader.implicitHeight + (root.allItems.length > 0 ? manageColumn.spacing + manageList.implicitHeight : 0),
+      Style.size(420))
+    // Opens at the top of the list each time.
+    onVisibleChanged: if (!visible) manageFlick.contentY = 0
 
     Column {
       id: manageColumn
       anchors.fill: parent
       spacing: Style.spacing.lg
 
-      Text {
-        text: Commons.I18n.t("tray.title")
-        textFormat: Text.PlainText
-        color: root.foreground
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.body
-        font.bold: true
-      }
-
-      Text {
-        text: Commons.I18n.t("tray.help")
-        textFormat: Text.PlainText
-        color: Commons.Color.secondaryText(root.foreground, Commons.Color.popups.background)
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.caption
-        wrapMode: Text.WordWrap
+      Column {
+        id: manageHeader
         width: parent.width
+        spacing: Style.spacing.lg
+
+        Text {
+          text: Commons.I18n.t("tray.title")
+          textFormat: Text.PlainText
+          color: root.foreground
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.body
+          font.bold: true
+        }
+
+        Text {
+          text: Commons.I18n.t("tray.help")
+          textFormat: Text.PlainText
+          color: Commons.Color.secondaryText(root.foreground, Commons.Color.popups.background)
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.caption
+          wrapMode: Text.WordWrap
+          width: parent.width
+        }
+
+        Text {
+          visible: root.allItems.length === 0
+          text: Commons.I18n.t("tray.empty")
+          textFormat: Text.PlainText
+          color: Commons.Color.secondaryText(root.foreground, Commons.Color.popups.background)
+          font.family: root.fontFamily
+          font.pixelSize: Style.font.bodySmall
+          font.italic: true
+        }
       }
 
-      Text {
-        visible: root.allItems.length === 0
-        text: Commons.I18n.t("tray.empty")
-        textFormat: Text.PlainText
-        color: Commons.Color.secondaryText(root.foreground, Commons.Color.popups.background)
-        font.family: root.fontFamily
-        font.pixelSize: Style.font.bodySmall
-        font.italic: true
-      }
+      Flickable {
+        id: manageFlick
+        WheelScroll {}
+        visible: root.allItems.length > 0
+        width: manageColumn.width
+        height: Math.max(0, manageColumn.height - manageHeader.height - manageColumn.spacing)
+        contentWidth: width
+        contentHeight: manageList.implicitHeight
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        interactive: contentHeight > height
 
-      Repeater {
-        model: root.allItems
-        delegate: Item {
-          id: rowRoot
-          required property var modelData
-          required property int index
-          width: manageColumn.width
-          implicitHeight: 28
+        ScrollBar.vertical: ListScrollBar { id: manageScrollBar }
 
-          readonly property string itemId: String(modelData.id || "")
-          readonly property string displayName: {
-            var t = String(modelData.title || "").trim()
-            if (t) return t
-            var tt = String(modelData.tooltipTitle || "").trim()
-            if (tt) return tt
-            var id = String(modelData.id || "")
-            var slash = id.lastIndexOf("/")
-            return slash !== -1 ? id.substring(slash + 1) : (id || Commons.I18n.t("tray.unknown"))
-          }
-          readonly property bool isPinned: root.pinnedIds.indexOf(itemId) !== -1
-          readonly property bool isHidden: root.hiddenIds.indexOf(itemId) !== -1
+        Column {
+          id: manageList
+          // Clear of the scroll bar while there is one.
+          width: manageFlick.width - (manageFlick.interactive ? manageScrollBar.width + Style.spacing.sm : 0)
+          spacing: Style.spacing.lg
 
-          TrayIcon {
-            id: rowIcon
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: parent.left
-            width: 16
-            height: 16
-            icon: rowRoot.modelData.icon
-          }
+          Repeater {
+            model: root.allItems
+            delegate: Item {
+              id: rowRoot
+              required property var modelData
+              required property int index
+              width: manageList.width
+              implicitHeight: 28
 
-          Text {
-            textFormat: Text.PlainText
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.left: rowIcon.right
-            anchors.leftMargin: Style.spacing.xl
-            anchors.right: rowHideBtn.left
-            anchors.rightMargin: Style.spacing.lg
-            text: rowRoot.displayName
-            color: root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.bodySmall
-            elide: Text.ElideRight
-          }
+              readonly property string itemId: String(modelData.id || "")
+              readonly property string displayName: {
+                var t = String(modelData.title || "").trim()
+                if (t) return t
+                var tt = String(modelData.tooltipTitle || "").trim()
+                if (tt) return tt
+                var id = String(modelData.id || "")
+                var slash = id.lastIndexOf("/")
+                return slash !== -1 ? id.substring(slash + 1) : (id || Commons.I18n.t("tray.unknown"))
+              }
+              readonly property bool isPinned: root.pinnedIds.indexOf(itemId) !== -1
+              readonly property bool isHidden: root.hiddenIds.indexOf(itemId) !== -1
 
-          Button {
-            id: rowPinBtn
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: parent.right
-            iconText: Icons.glyph("ui.pin")
-            text: rowRoot.isPinned ? Commons.I18n.t("tray.unpin") : Commons.I18n.t("tray.pin")
-            foreground: root.foreground
-            horizontalPadding: Style.spacing.lg
-            verticalPadding: Style.spacing.xs
-            iconSize: Style.font.iconSmall
-            fontSize: Style.font.bodySmall
-            onClicked: root.togglePin(rowRoot.itemId)
-          }
+              TrayIcon {
+                id: rowIcon
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: parent.left
+                width: 16
+                height: 16
+                icon: rowRoot.modelData.icon
+              }
 
-          Button {
-            id: rowHideBtn
-            anchors.verticalCenter: parent.verticalCenter
-            anchors.right: rowPinBtn.left
-            anchors.rightMargin: Style.spacing.md
-            iconText: Icons.glyph(rowRoot.isHidden ? "ui.show" : "ui.hide")
-            text: rowRoot.isHidden ? Commons.I18n.t("tray.show") : Commons.I18n.t("tray.hide")
-            foreground: root.foreground
-            horizontalPadding: Style.spacing.lg
-            verticalPadding: Style.spacing.xs
-            iconSize: Style.font.iconSmall
-            fontSize: Style.font.bodySmall
-            onClicked: root.toggleHide(rowRoot.itemId)
+              Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.left: rowIcon.right
+                anchors.leftMargin: Style.spacing.xl
+                anchors.right: rowHideBtn.left
+                anchors.rightMargin: Style.spacing.lg
+                text: rowRoot.displayName
+                color: root.foreground
+                font.family: root.fontFamily
+                font.pixelSize: Style.font.bodySmall
+                elide: Text.ElideRight
+              }
+
+              Button {
+                id: rowPinBtn
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: parent.right
+                iconText: Icons.glyph("ui.pin")
+                text: rowRoot.isPinned ? Commons.I18n.t("tray.unpin") : Commons.I18n.t("tray.pin")
+                foreground: root.foreground
+                horizontalPadding: Style.spacing.lg
+                verticalPadding: Style.spacing.xs
+                iconSize: Style.font.iconSmall
+                fontSize: Style.font.bodySmall
+                onClicked: root.togglePin(rowRoot.itemId)
+              }
+
+              Button {
+                id: rowHideBtn
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.right: rowPinBtn.left
+                anchors.rightMargin: Style.spacing.md
+                iconText: Icons.glyph(rowRoot.isHidden ? "ui.show" : "ui.hide")
+                text: rowRoot.isHidden ? Commons.I18n.t("tray.show") : Commons.I18n.t("tray.hide")
+                foreground: root.foreground
+                horizontalPadding: Style.spacing.lg
+                verticalPadding: Style.spacing.xs
+                iconSize: Style.font.iconSmall
+                fontSize: Style.font.bodySmall
+                onClicked: root.toggleHide(rowRoot.itemId)
+              }
+            }
           }
         }
       }
