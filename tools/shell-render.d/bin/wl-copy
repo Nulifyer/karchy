@@ -1,0 +1,4 @@
+#!/bin/bash
+# A copy made in tools/shell-render's window stays out of this desktop's
+# clipboard.
+if (( $# == 0 )); then cat >/dev/null; fi

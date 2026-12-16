@@ -112,6 +112,8 @@
 #                        of the system bus (NetworkManager, BlueZ, logind)
 #                        is then not there
 #   hyprctl              answers nothing: there is no compositor
+#   wl-copy              takes what is copied and leaves this desktop's clipboard
+#                        alone
 # Everything else a page reads is this host's own: Settings › Network, Users,
 # Storage and Sound show the real network, accounts and disks. Keep those
 # pictures out of anything shared.
