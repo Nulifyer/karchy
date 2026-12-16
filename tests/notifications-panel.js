@@ -300,4 +300,50 @@ assert.strictEqual(age(2 * 3600), "time")
 assert.strictEqual(age(11 * 3600), "yesterday")
 assert.strictEqual(age(40 * 3600), "day")
 assert.strictEqual(M.age(0, now, midnight).kind, "")
+
+// ---- the popups' own rules, which are functions of Service.qml: each is
+// taken out of the file by name and run on stand-ins for what it reads.
+const vm = require("vm")
+const serviceSrc = fs.readFileSync(root + "/shell/plugins/notifications/Service.qml", "utf8")
+// A function's text: its line when the braces balance there, else up to the
+// closing brace at its indent. QML's return type is dropped.
+function qmlFunction(name, code) {
+  const found = code.match(new RegExp("^( *)function " + name + "\\(.*$", "m"))
+  assert.ok(found, "a function " + name)
+  let text = found[0]
+  const opens = text.split("{").length - 1
+  if (!opens || opens > text.split("}").length - 1) {
+    const end = code.indexOf("\n" + found[1] + "}", found.index)
+    assert.ok(end >= 0, name + " closes")
+    text = code.slice(found.index, end + found[1].length + 2)
+  }
+  return text.replace(/^( *function \w+\([^)]*\))\s*:\s*\w+/, "$1")
+}
+function serviceWith(scope, ...names) {
+  vm.createContext(scope)
+  vm.runInContext(names.map((name) => qmlFunction(name, serviceSrc)).join("\n"), scope)
+  scope.service = scope
+  return scope
+}
+
+{ // Which card has its buttons out. The deck stays open a moment after the
+  // pointer leaves it: the front card has them for that moment too, so its
+  // bottom edge doesn't go up and come down again.
+  const s = serviceWith({ pointerIn: true, keyboardMode: false }, "showActions")
+  // (front, deck open, under the pointer or the keyboard)
+  assert.strictEqual(s.showActions(true, false, false), true, "closed: the front card")
+  assert.strictEqual(s.showActions(false, false, true), false)
+  assert.strictEqual(s.showActions(true, true, false), false, "open: the card under the pointer")
+  assert.strictEqual(s.showActions(false, true, true), true)
+  s.pointerIn = false
+  assert.strictEqual(s.showActions(true, true, false), true, "the pointer just left: the front card already")
+  assert.strictEqual(s.showActions(false, true, false), false)
+  s.keyboardMode = true
+  assert.strictEqual(s.showActions(true, true, false), false, "the keyboard's card, wherever the pointer is")
+  assert.strictEqual(s.showActions(false, true, true), true)
+  const card = fs.readFileSync(root + "/shell/plugins/notifications/Toast.qml", "utf8")
+  assert.ok(/readonly property bool shown: card\.allDeeds\.length > 0 && card\.showActions\n/.test(card), "the card draws them when the deck says")
+  assert.ok(/showActions: service\.showActions\(place\.front, expanded, hovered\)/.test(serviceSrc), "and the deck says")
+}
+
 console.log("notifications panel model ok")

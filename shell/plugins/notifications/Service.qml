@@ -330,6 +330,17 @@ Item {
   }
   function pointerLeft() { collapseGrace.restart() }
 
+  // Which card has its buttons out: in an open deck the one under the pointer
+  // or the keyboard, otherwise the front one. The deck stays open a moment
+  // after the pointer leaves it (collapseGrace); for that moment the front
+  // card has them already, as it will once the deck has closed. Going by the
+  // pointer until then took them away and brought them back, and the card's
+  // bottom edge went up and came down again under a pointer that had only
+  // just crossed it.
+  function showActions(front, deckOpen, hovered) {
+    return deckOpen && (pointerIn || keyboardMode) ? hovered : front
+  }
+
   // ------------------------------------------------------------- keyboard
   //
   // Notifications never take the keyboard on their own: a card grabbing focus
@@ -2057,6 +2068,7 @@ Item {
               place: service.placements[model.key]
                      || ({ y: 0, scale: 1, opacity: 0, z: 1, front: false, hidden: true })
               hovered: service.keyboardMode ? service.keyboardKey === model.key : service.hoverKey === model.key
+              showActions: service.showActions(place.front, expanded, hovered)
               selected: service.keyboardMode && service.keyboardKey === model.key
               actions: service.actionsOf(model.key, service.refsRevision)
               hoverX: service.hoverX
