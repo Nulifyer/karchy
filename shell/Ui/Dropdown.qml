@@ -303,6 +303,7 @@ Item {
           }
 
           delegate: Rectangle {
+            id: optionRow
             required property var modelData
             required property int index
             readonly property bool chosen: root.optionValue(modelData) === root.value
@@ -338,8 +339,13 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onPositionChanged: optionList.currentIndex = parent.index
-              onClicked: optionList.selectCurrent()
+              onPositionChanged: optionList.currentIndex = optionRow.index
+              // The row clicked, also where the keyboard moved the cursor
+              // off it while the pointer stayed.
+              onClicked: {
+                optionList.currentIndex = optionRow.index
+                optionList.selectCurrent()
+              }
             }
           }
         }

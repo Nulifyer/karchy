@@ -587,7 +587,12 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onPositionChanged: resultList.currentIndex = optionItem.index
-                    onClicked: resultList.selectCurrent()
+                    // The row clicked, also where the keyboard moved the
+                    // cursor off it while the pointer stayed.
+                    onClicked: {
+                      resultList.currentIndex = optionItem.index
+                      resultList.selectCurrent()
+                    }
                   }
                 }
               }
