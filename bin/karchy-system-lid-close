@@ -15,7 +15,10 @@
 # so it must not lock either: that is clamshell mode, still in use on the
 # external display.
 if karchy-hw-laptop-closed && ! karchy-hw-external-monitors; then
-  karchy-system-lock >/dev/null 2>&1 || true
+  # The lock has already restarted a shell that did not answer, and said so in
+  # the journal. The sleep lock asks again before the machine suspends.
+  karchy-system-lock >/dev/null 2>&1 ||
+    logger -t karchy-system-lid-close -- "the lock failed; the sleep lock tries again before suspend" || true
 fi
 
 karchy-hyprland-monitor-clamshell

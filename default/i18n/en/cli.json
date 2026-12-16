@@ -461,6 +461,7 @@
   "layout.workspaceTiling": "Workspace layout set to tiling",
   "layout.workspaceTilingUnsaved": "Workspace layout set to tiling but could not be saved",
   "lock.didNotLock": "Screen did not lock before sleep",
+  "lock.didNotLockNow": "The screen did not lock.",
   "lock.unlockedNoLockScreen": "No lock screen is set up.",
   "lock.unlockedTimeout": "The lock screen didn't start in time.",
   "monitor.extendedRestored": "Extended mode restored",

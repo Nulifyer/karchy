@@ -5,7 +5,52 @@
 # karchy:name=lock
 # karchy:examples=karchy system lock
 
-karchy-shell lock lock >/dev/null
+# The shell's "ok" is the lock taking effect: it has the lock requested and is
+# putting the lock surface up. Anything else (no answer, a refusal, no shell)
+# means the screen is not locked. A hung or dead shell is restarted once, the
+# way karchy's own restart does it, and asked again; a shell with no lock
+# screen configured is not helped by a restart.
+reply=
+ask_lock() {
+  local bound=${KARCHY_SHELL_IPC_TIMEOUT:-2s}
+  reply=$(KARCHY_SHELL_IPC_TIMEOUT=$bound timeout --kill-after=1s "$bound" karchy-shell lock lock 2>/dev/null)
+  [[ $reply == ok ]]
+}
+
+# One restart at a time: the sleep lock and the lid close can both find the
+# shell down. Whoever waited asks first, as the other's restart may have fixed it.
+restart_and_ask() {
+  exec 9>"${XDG_RUNTIME_DIR:-/tmp}/karchy-lock-restart.lock"
+  if ! flock -n 9; then
+    flock -w 120 9 || return 1
+    ask_lock && return 0
+  fi
+
+  timeout --kill-after=2s 100s karchy-restart-shell >/dev/null 2>&1 || true
+
+  # A fresh shell answers ping before its lock plugin has loaded and read its
+  # PAM config, and there is no signal for that: ask until it takes the request.
+  local attempt
+  for (( attempt = 0; attempt < ${KARCHY_LOCK_RETRY_SECONDS:-10} * 5; attempt++ )); do
+    ask_lock && return 0
+    sleep 0.2
+  done
+  ask_lock
+}
+
+lock_failed=0
+if ! ask_lock; then
+  if [[ $reply == missing-pam ]]; then
+    lock_failed=1
+    message=$(karchy-i18n lock.unlockedNoLockScreen)
+  elif ! restart_and_ask; then
+    lock_failed=1
+    message=$(karchy-i18n lock.didNotLockNow)
+  fi
+  if (( lock_failed )); then
+    logger -s -p user.err -t karchy-system-lock -- "$message" || echo "$message" >&2
+  fi
+fi
 
 # Set keyboard layout to default (first layout)
 hyprctl switchxkblayout all 0 > /dev/null 2>&1
@@ -21,3 +66,5 @@ fi
 
 # A screensaver showing goes on, on the lock screen: the shell draws both
 # (D-184).
+
+exit "$lock_failed"

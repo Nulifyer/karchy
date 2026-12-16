@@ -75,12 +75,30 @@ request_lock() {
 }
 
 # secure: done. locking: the shell has the request and is working on it, so
-# leave it alone. Anything else, unreadable replies included, means ask again.
+# leave it alone. unreachable: the shell gave no answer at all (hung, gone).
+# Anything else means ask again.
 lock_state() {
-  jq -r 'if .secure == true then "secure"
-         elif .requested == true then "locking"
-         else "idle" end' \
-    <<<"$(lock_ipc "$status_timeout_ms" lock status 2>/dev/null)" 2>/dev/null
+  local state
+  state=$(jq -r 'if .secure == true then "secure"
+                 elif .requested == true then "locking"
+                 else "idle" end' \
+    <<<"$(lock_ipc "$status_timeout_ms" lock status 2>/dev/null)" 2>/dev/null)
+  echo "${state:-unreachable}"
+}
+
+# A shell that does not answer is restarted once, within what is left of the
+# budget, as karchy-system-lock does; the one restart at a time is the same
+# lock file. A restart that does not finish in time is cut off: the machine
+# sleeps either way, and the report below says the session was not secured.
+restarted=0
+restart_shell() {
+  local seconds=$(( $(remaining_ms) / 1000 ))
+
+  restarted=1
+  (( seconds >= 2 )) || return 0
+  flock -w "$seconds" "${XDG_RUNTIME_DIR:-/tmp}/karchy-lock-restart.lock" \
+    timeout --kill-after=0.5s "${seconds}s" karchy-restart-shell >/dev/null 2>&1 || true
+  request_lock
 }
 
 sync_clamshell() {
@@ -95,8 +113,8 @@ sync_clamshell() {
 # anyone finds out, and it lands on the screen they unlock into. The journal
 # gets the reason in English ($1), the notification the user's language ($2).
 report_unsecured() {
-  printf 'karchy-system-sleep-lock: suspending without a secure lock (%s)\n' \
-    "$1" >&2
+  logger -s -p user.crit -t karchy-system-sleep-lock -- \
+    "suspending without a secure lock ($1)" || true
 
   karchy-notification-send -u critical -g system.lock \
     "$(karchy-i18n lock.didNotLock)" \
@@ -121,6 +139,7 @@ while (( $(remaining_ms) > 0 )); do
   case $(lock_state) in
     secure) exit 0 ;;
     locking) ;;
+    unreachable) if (( restarted )); then request_lock; else restart_shell; fi ;;
     *) request_lock ;;
   esac
 
