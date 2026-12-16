@@ -41,6 +41,8 @@ exit 1"
 check "settings: a section it doesn't have" "$(said karchy-settings nowhere | head -n 1)" 'karchy settings: there is no "nowhere" section.'
 check "font: one that isn't installed" "$(said karchy-font-set "No Such Font Mono")" "'No Such Font Mono' is not an installed monospace font. karchy font list shows the ones that are.
 exit 1"
+check "theme color: --file without a file" "$(said timeout 5 karchy-theme-color --file)" "Usage: karchy-theme-color [--file <colors.toml>] (--all | --raw | <key> [fallback])
+exit 1"
 check "git address: a transport helper" "$(said karchy-git-url-check "ext::sh")" "karchy-git-url-check: 'ext::sh' names a git option or transport helper, not a repository.
 exit 1"
 check "gum: the keys under a choice" "$(karchy-i18n gum.chooseKeys)" "↑↓ move · enter select · esc cancel"
