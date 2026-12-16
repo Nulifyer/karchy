@@ -469,13 +469,49 @@ Panel {
   readonly property string connectivity: Model.internetState(Model.connectivityState(kind, Networking.connectivity, {
     Portal: NetworkConnectivity.Portal, Limited: NetworkConnectivity.Limited,
     Full: NetworkConnectivity.Full, None: NetworkConnectivity.None
-  }, connectivityChecksEnabled, limitedSettled), vpn, info.vpn_full === "yes")
+  }, connectivityChecksEnabled, limitedSettled, portalIface), vpn, info.vpn_full === "yes")
   // A network switch passes through Limited for a fraction of a second while
   // NetworkManager's first probe is in flight. Wait that out rather than flash
   // the outage warning on every connect.
   readonly property bool nativeLimited: Networking.connectivity === NetworkConnectivity.Limited
+  readonly property bool nativeFull: Networking.connectivity === NetworkConnectivity.Full
   property bool limitedSettled: false
+  // The link karchy-network-status found at a sign-in page while
+  // NetworkManager's overall verdict says otherwise (Model.connectivityState).
+  // It is one read old, so anything that can make it wrong clears it: the
+  // internet working, a link connecting or dropping, checks turned off. The
+  // generation keeps a read that was already under way from putting it back.
+  property string portalIface: ""
+  property int detailsGeneration: 0
+  property int detailsRequest: -1
+  readonly property string connectedLinksKey: {
+    var devices = networkDevices || []
+    var names = []
+    for (var i = 0; i < devices.length; i++) {
+      var device = devices[i]
+      if (device && device.connected && device.name) names.push(device.name)
+    }
+    return names.sort().join(",")
+  }
   onNativeLimitedChanged: if (!nativeLimited) limitedSettled = false
+  onNativeFullChanged: if (nativeFull) resetPortalIface()
+  onConnectedLinksKeyChanged: resetPortalIface()
+
+  // Cleared a turn later: `connectivity` reads portalIface, and the handlers
+  // above run while it is being worked out.
+  function resetPortalIface() {
+    detailsGeneration++
+    var generation = detailsGeneration
+    Qt.callLater(function() {
+      if (detailsGeneration === generation && portalIface !== "") portalIface = ""
+    })
+  }
+
+  function startDetailsRead() {
+    if (detailsProc.running) return
+    detailsRequest = detailsGeneration
+    detailsProc.running = true
+  }
   Timer {
     id: limitedSettle
     interval: 3000
@@ -794,8 +830,14 @@ Panel {
     ? kind + ":" + wifiDevice.name
     : (kind === "ethernet" && wiredDevice ? kind + ":" + wiredDevice.name : "")
 
-  onConnectionKeyChanged: Qt.callLater(checkConnectivity)
-  onConnectivityChecksEnabledChanged: Qt.callLater(checkConnectivity)
+  onConnectionKeyChanged: {
+    resetPortalIface()
+    Qt.callLater(checkConnectivity)
+  }
+  onConnectivityChecksEnabledChanged: {
+    if (!connectivityChecksEnabled) resetPortalIface()
+    Qt.callLater(checkConnectivity)
+  }
 
   function checkConnectivity() {
     if (connectivityChecksEnabled && kind !== "disconnected") Networking.checkConnectivity()
@@ -841,7 +883,7 @@ Panel {
     checkConnectivity()
     if (!networkingProc.running) networkingProc.running = true
     if (scanWifi === undefined) scanWifi = false
-    if (!detailsProc.running) detailsProc.running = true
+    startDetailsRead()
     // A closed panel has no nearby-network list to fill, and bare refresh()
     // reaches here from action completion, timeouts and construction.
     if (opened && wifiDevice) {
@@ -870,6 +912,11 @@ Panel {
 
   function updateDetails(raw) {
     var next = Model.parseKeyValue(raw)
+    if (detailsRequest === detailsGeneration) {
+      portalIface = connectivityChecksEnabled && kind !== "disconnected" && !nativeFull
+        ? (next.portal_iface || "")
+        : ""
+    }
     info = next
     updatePingLatency(next)
   }
@@ -1250,7 +1297,7 @@ Panel {
     interval: 1500
     repeat: true
     running: root.opened
-    onTriggered: if (!detailsProc.running) detailsProc.running = true
+    onTriggered: root.startDetailsRead()
   }
 
   Timer {

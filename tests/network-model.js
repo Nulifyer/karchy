@@ -22,6 +22,23 @@ eq(M.internetState("limited", none, true), "limited")
 eq(M.internetState("full", none, false), "full")
 eq(M.internetState("unknown", none, false), "unknown")
 
+// NetworkManager's overall verdict ranks Limited above Portal, so a second
+// connection without internet hides a sign-in page on the link in use; the
+// link karchy-network-status names at one decides, except against Full.
+const nm = { Unknown: 0, None: 1, Portal: 2, Limited: 3, Full: 4 }
+for (const kind of ["wifi", "ethernet"]) {
+  eq(M.connectivityState(kind, nm.Limited, nm, true, false), "unknown", "Limited is no outage until it has held")
+  eq(M.connectivityState(kind, nm.Limited, nm, true, true), "limited")
+  eq(M.connectivityState(kind, nm.Portal, nm, true, false), "portal")
+  eq(M.connectivityState(kind, nm.Limited, nm, true, false, "wlan0"), "portal", "a link at a sign-in page shows at once")
+  eq(M.connectivityState(kind, nm.Limited, nm, true, true, "wlan0"), "portal")
+  eq(M.connectivityState(kind, nm.Unknown, nm, true, false, "wlan0"), "portal")
+  eq(M.connectivityState(kind, nm.None, nm, true, false, "wlan0"), "portal")
+  eq(M.connectivityState(kind, nm.Full, nm, true, false, "wlan0"), "full", "a working internet is never a sign-in page")
+  eq(M.connectivityState(kind, nm.Limited, nm, false, true, "wlan0"), "unknown", "nothing is said with checks turned off")
+}
+eq(M.connectivityState("disconnected", nm.Limited, nm, true, true, "wlan0"), "none")
+
 // The hero and the Wi-Fi icon tell the two apart.
 const hero = (connectivity, v) => M.heroState({ nm: true, networking: true, adapter: true, kind: "wifi",
   name: "Home", connectivity, vpn: v }).status

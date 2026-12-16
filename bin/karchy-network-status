@@ -48,17 +48,24 @@ is_tunnel() {
   grep -qxF -- "$1" <<<"$TUNNELS"
 }
 
+# One address family's default route outside a tunnel, as
+# "dev<TAB>gateway<TAB>prefsrc"; lowest metric wins.
+family_route() {
+  local json
+  json=$(ip -j "$1" route show default table main 2>/dev/null) || return
+  jq -r --arg tunnels "$TUNNELS" '
+    ($tunnels | split("\n")) as $t
+    | [.[] | select(.dev and (.dev as $d | $t | any(. == $d) | not))]
+    | sort_by(.metric // 0) | first // empty
+    | [.dev, (.gateway // ""), (.prefsrc // "")] | @tsv' <<<"$json" 2>/dev/null | grep .
+}
+
 # The underlying link's default route as "dev<TAB>gateway<TAB>prefsrc":
-# IPv4 first, IPv6 when there is no IPv4 default, lowest metric wins.
+# IPv4 first, IPv6 when there is no IPv4 default.
 underlying_route() {
   local family json
   for family in -4 -6; do
-    json=$(ip -j "$family" route show default table main 2>/dev/null) || continue
-    jq -r --arg tunnels "$TUNNELS" '
-      ($tunnels | split("\n")) as $t
-      | [.[] | select(.dev and (.dev as $d | $t | any(. == $d) | not))]
-      | sort_by(.metric // 0) | first // empty
-      | [.dev, (.gateway // ""), (.prefsrc // "")] | @tsv' <<<"$json" 2>/dev/null | grep . && return
+    family_route "$family" && return
   done
   # No default route outside a tunnel: fall back to whatever reaches the
   # internet, unless that is itself a tunnel.
@@ -154,9 +161,41 @@ print_ping_samples() {
   rm -rf "$tmpdir"
 }
 
+# The link whose own check found a sign-in page, as "portal_iface<TAB>dev".
+# NetworkManager's overall verdict ranks "limited" above "portal", so a second
+# connection without internet (a cable to a device with no uplink) hides the
+# sign-in page of the Wi-Fi in use. Only the Wi-Fi or Ethernet link that
+# carries a default route counts, and for the address family of that route:
+# the sign-in window has to open over a route that reaches the page. IPv4
+# comes first when both families report one.
+print_portal_iface() {
+  local v4_iface="" v6_iface="" dev type state ip4 ip6 v6_portal=""
+
+  IFS=$'\t' read -r v4_iface _ < <(family_route -4)
+  IFS=$'\t' read -r v6_iface _ < <(family_route -6)
+  [[ -n $v4_iface || -n $v6_iface ]] || return 0
+
+  # nmcli translates the state and the verdicts; read them in the C locale.
+  while IFS=: read -r dev type state ip4 ip6; do
+    [[ $state == "connected" && ( $type == "wifi" || $type == "ethernet" ) ]] || continue
+    if [[ $dev == "$v4_iface" && $ip4 == "portal" ]]; then
+      printf 'portal_iface\t%s\n' "$dev"
+      return 0
+    fi
+    if [[ $dev == "$v6_iface" && $ip6 == "portal" ]]; then
+      v6_portal=$dev
+    fi
+  done < <(LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE,IP4-CONNECTIVITY,IP6-CONNECTIVITY device status 2>/dev/null)
+
+  if [[ -n $v6_portal ]]; then
+    printf 'portal_iface\t%s\n' "$v6_portal"
+  fi
+}
+
 print_verbose() {
   local iface gw src prefix link addr_json vpn_name vpn_iface vpn_ip vpn_full
 
+  print_portal_iface
   IFS=$'\t' read -r iface gw src < <(underlying_route)
   [[ -z $iface ]] && return
 

@@ -61,11 +61,16 @@ function parseActiveApSignal(raw) {
 // automatically open an untrusted Location header.
 var captivePortalUrl = "http://neverssl.com"
 
-function connectivityState(kind, connectivity, states, checksEnabled, limitedSettled) {
+function connectivityState(kind, connectivity, states, checksEnabled, limitedSettled, portalIface) {
   if (kind === "disconnected") return "none"
   // Ignore stale cached results when the operator has disabled probing.
   if (!checksEnabled) return "unknown"
   if (connectivity === states.Portal) return "portal"
+  // NetworkManager's overall verdict ranks Limited above Portal, so with a
+  // second connection that has no internet it stays Limited while the link in
+  // use waits at a sign-in page. `portalIface` names that link
+  // (karchy-network-status); it counts for every verdict but Full.
+  if (connectivity !== states.Full && portalIface) return "portal"
   // NetworkManager reports Limited for every fresh link until its first probe
   // answers, so it is only an outage once it has held.
   if (connectivity === states.Limited) return limitedSettled ? "limited" : "unknown"
