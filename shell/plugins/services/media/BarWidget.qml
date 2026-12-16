@@ -19,6 +19,8 @@ BarWidget {
   readonly property string artist: activePlayer ? (activePlayer.trackArtist || "") : ""
 
   property bool popupOpen: false
+  // The bar opens a tooltip only over a target that says the pointer is on it.
+  readonly property bool tooltipHovered: visible && opacity > 0 && mouseArea.containsMouse && !popupOpen
 
   function close() { popupOpen = false }
   property real maxLabelWidth: 180
@@ -83,6 +85,7 @@ BarWidget {
   }
 
   MouseArea {
+    id: mouseArea
     anchors.fill: parent
     hoverEnabled: true
     cursorShape: root.activePlayer ? Qt.PointingHandCursor : Qt.ArrowCursor
