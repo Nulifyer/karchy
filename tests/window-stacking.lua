@@ -683,6 +683,15 @@ eq(win.fullscreen .. " " .. box(win), "0 647,73 621x715", "maximized from the le
 snap_left()
 eq(box(win), "200,100 800x500", "and it comes back to its own size from there")
 
+-- A fractional scale reaches Lua as a 32-bit float (1.6 as 1.6000000238...),
+-- so 2560 / 1.6 comes out just under 1600. The area is Hyprland's own
+-- rounded size, or every half and every fit would stop a pixel short of the
+-- right and bottom edges.
+local scaled = workspace_modes.work_area({ x = 0, y = 0, width = 2560, height = 1600, scale = 1.6000000238418579, transform = 0, reserved = { top = 31 } })
+eq(scaled.w .. "x" .. scaled.h, "1600x969", "at 1.6x a 2560x1600 monitor is 1600x1000, less the bar")
+scaled = workspace_modes.work_area({ x = 0, y = 0, width = 1920, height = 1080, scale = 1.3333333730697632, transform = 1, reserved = {} })
+eq(scaled.w .. "x" .. scaled.h, "810x1440", "and a turned 1920x1080 one at 1.33x is 810x1440")
+
 -- Dragged off its half the window keeps the half's size, and Super+Down gives
 -- the earlier size back where the window now is.
 snap_left()

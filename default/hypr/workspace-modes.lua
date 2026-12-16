@@ -103,14 +103,16 @@ local function anything_floats()
 end
 
 -- The part of a monitor windows may use, in layout coordinates: the monitor
--- without what the bar and other panels reserve.
+-- without what the bar and other panels reserve. Rounded as Hyprland rounds
+-- it: a fractional scale is a 32-bit float, and 2560 / 1.6 comes out just
+-- under 1600.
 local function work_area(monitor)
   if not monitor or not monitor.width then
     return nil
   end
 
-  local width = math.floor(monitor.width / monitor.scale)
-  local height = math.floor(monitor.height / monitor.scale)
+  local width = math.floor(monitor.width / monitor.scale + 0.5)
+  local height = math.floor(monitor.height / monitor.scale + 0.5)
 
   if (monitor.transform or 0) % 2 == 1 then
     width, height = height, width
