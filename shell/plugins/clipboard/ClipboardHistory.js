@@ -362,6 +362,33 @@ function displayRows(history, query, limit, tr, trn, fmt) {
   return rows
 }
 
+// Makes a list model (count, get, insert, move, remove, set) hold `items`,
+// each with an entryId, changing only what differs: a row that is gone is
+// removed, one that is there stays or moves to its place, a new one is put
+// in. The picker changes its list this way while it is open, so the view
+// stays where it was scrolled; a list emptied and filled again starts from
+// its top.
+function syncModel(model, items) {
+  var wanted = {}
+  var i
+  for (i = 0; i < items.length; i++) wanted[items[i].entryId] = true
+  for (i = model.count - 1; i >= 0; i--) {
+    if (wanted[model.get(i).entryId] !== true) model.remove(i, 1)
+  }
+
+  for (i = 0; i < items.length; i++) {
+    var at = i
+    while (at < model.count && model.get(at).entryId !== items[i].entryId) at++
+    if (at >= model.count) {
+      model.insert(i, items[i])
+      continue
+    }
+    if (at !== i) model.move(at, i, 1)
+    model.set(i, items[i])
+  }
+  if (model.count > items.length) model.remove(items.length, model.count - items.length)
+}
+
 // The bar panel's rows: the pinned entries, then the newest of the rest, a
 // few of each. more counts what only the picker shows.
 function panelRows(history, limit, tr, trn, fmt) {
@@ -405,6 +432,7 @@ if (typeof module !== "undefined") {
     fullText: fullText,
     searchableText: searchableText,
     displayRows: displayRows,
+    syncModel: syncModel,
     panelRows: panelRows
   }
 }

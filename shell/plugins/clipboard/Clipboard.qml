@@ -28,6 +28,9 @@ Item {
   property int selectedIndex: 0
   property bool cursorActive: false
   property bool clearConfirmOpen: false
+  // Counts the list's changes: a row can change under the cursor while the
+  // number of rows and the cursor's place stay as they were.
+  property int displayRevision: 0
 
   // Shares the [menu] surface tokens — themes that style the menu also
   // style the clipboard. Selected-row colors composed in the
@@ -94,13 +97,18 @@ Item {
 
   // keepId is the entry the cursor stays on when the list changes under it
   // (a copy arriving, a pin); without one the cursor keeps its place.
-  function rebuildDisplay(keepId) {
+  // inPlace is for a list that changed while it is being looked at (an entry
+  // deleted or pinned, a copy arriving): the rows are changed where they
+  // are, so the list stays where it was scrolled. Filled again from empty it
+  // went back to its top, and the row under the cursor jumped to the bottom
+  // edge.
+  function rebuildDisplay(keepId, inPlace) {
     var rows = ClipboardHistory.displayRows(root.history, root.filterText, 50, Commons.I18n.t, Commons.I18n.tn, Commons.I18n.formatNumber)
 
-    displayModel.clear()
+    var items = []
     for (var i = 0; i < rows.length; i++) {
       var row = rows[i]
-      displayModel.append({
+      items.push({
         entryId: row.id,
         entryType: row.entryType,
         pinned: row.pinned,
@@ -110,6 +118,9 @@ Item {
       })
       if (keepId && row.id === keepId) selectedIndex = i
     }
+    if (!inPlace) displayModel.clear()
+    ClipboardHistory.syncModel(displayModel, items)
+    displayRevision += 1
 
     if (displayModel.count === 0) selectedIndex = 0
     else if (selectedIndex >= displayModel.count) selectedIndex = displayModel.count - 1
@@ -123,7 +134,7 @@ Item {
   onHistoryChanged: {
     if (!root.opened) return
     var current = root.rowAt(root.selectedIndex)
-    root.rebuildDisplay(current ? current.entryId : "")
+    root.rebuildDisplay(current ? current.entryId : "", true)
   }
 
   // Preview text is composed imperatively, so rebuild it when the
@@ -477,7 +488,10 @@ Item {
               height: parent.height
               clip: true
 
-              property var activeRow: displayModel.count > 0 && root.selectedIndex >= 0 && root.selectedIndex < displayModel.count ? displayModel.get(root.selectedIndex) : null
+              property var activeRow: {
+                var revision = root.displayRevision
+                return displayModel.count > 0 && root.selectedIndex >= 0 && root.selectedIndex < displayModel.count ? displayModel.get(root.selectedIndex) : null
+              }
 
               Rectangle {
                 visible: displayModel.count > 0

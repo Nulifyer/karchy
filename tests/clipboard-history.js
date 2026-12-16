@@ -170,4 +170,59 @@ panel = H.panelRows(history, 5)
 assert.strictEqual(panel.more, 0)
 assert.deepStrictEqual(H.panelRows([], 5), { pinned: [], recent: [], more: 0 })
 
+// ---- the picker's list while it is open (syncModel): rows are changed
+// where they are, so the list stays where it was scrolled. The stand-in is
+// QML's ListModel as far as syncModel uses it, and notes what was asked of it.
+const listModel = (entryIds) => {
+  const rows = entryIds.map(entryId => ({ entryId, pinned: false }))
+  const asked = []
+  return {
+    rows, asked,
+    get count() { return rows.length },
+    get: i => rows[i],
+    insert(i, item) { asked.push("insert " + item.entryId + " at " + i); rows.splice(i, 0, Object.assign({}, item)) },
+    move(from, to, n) { asked.push("move " + rows[from].entryId + " to " + to); rows.splice(to, 0, ...rows.splice(from, n)) },
+    remove(i, n) { asked.push("remove " + rows.slice(i, i + (n || 1)).map(r => r.entryId).join(",")); rows.splice(i, n || 1) },
+    set(i, item) { Object.assign(rows[i], item) },
+    clear() { asked.push("clear"); rows.length = 0 }
+  }
+}
+const items = (entryIds, extra) => entryIds.map(entryId => Object.assign({ entryId, pinned: false }, extra && extra[entryId]))
+const shown = model => model.rows.map(r => r.entryId + (r.pinned ? "*" : "")).join(" ")
+let list = listModel(["a", "b", "c", "d", "e"])
+H.syncModel(list, items(["a", "b", "d", "e"]))
+assert.strictEqual(shown(list), "a b d e")
+assert.deepStrictEqual(list.asked, ["remove c"], "a deleted entry is one row taken out")
+list = listModel(["a", "b", "c"])
+H.syncModel(list, items(["a", "b", "c"], { b: { pinned: true } }))
+assert.strictEqual(shown(list), "a b* c")
+assert.deepStrictEqual(list.asked, [], "a pin changes its row and moves nothing")
+list = listModel(["a", "b", "c"])
+H.syncModel(list, items(["new", "a", "b", "c"]))
+assert.deepStrictEqual([shown(list), list.asked], ["new a b c", ["insert new at 0"]], "a copy arriving is one row put in")
+list = listModel(["a", "b", "c", "d"])
+H.syncModel(list, items(["c", "a", "b", "d"]))
+assert.deepStrictEqual([shown(list), list.asked], ["c a b d", ["move c to 0"]], "an entry copied again moves to the top")
+// At the picker's limit a new copy pushes the oldest row out.
+list = listModel(["a", "b", "c"])
+H.syncModel(list, items(["new", "a", "b"]))
+assert.deepStrictEqual([shown(list), list.asked], ["new a b", ["remove c", "insert new at 0"]])
+// From empty (the picker opening, a search) and to empty (Clear all).
+list = listModel([])
+H.syncModel(list, items(["a", "b"]))
+assert.deepStrictEqual([shown(list), list.asked], ["a b", ["insert a at 0", "insert b at 1"]])
+H.syncModel(list, [])
+assert.strictEqual(list.count, 0)
+// Any order, any change: the model ends as the rows are.
+list = listModel(["a", "b", "c", "d", "e", "f"])
+H.syncModel(list, items(["f", "x", "b", "a", "y", "e"]))
+assert.strictEqual(shown(list), "f x b a y e")
+assert.ok(!list.asked.includes("clear"))
+// The picker changes its list in place when the history changes under it,
+// and starts from the top when it opens or the search changes.
+const pickerQml = require("fs").readFileSync(root + "/shell/plugins/clipboard/Clipboard.qml", "utf8")
+const rebuilds = pickerQml.match(/root\.rebuildDisplay\([^)]*\)/g)
+assert.deepStrictEqual(rebuilds, ['root.rebuildDisplay("")', 'root.rebuildDisplay(current ? current.entryId : "", true)', 'root.rebuildDisplay("")', 'root.rebuildDisplay("")'])
+assert.ok(/if \(!inPlace\) displayModel\.clear\(\)\n\s+ClipboardHistory\.syncModel\(displayModel, items\)/.test(pickerQml))
+
 console.log("clipboard-history: ok")
