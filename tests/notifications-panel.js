@@ -301,6 +301,18 @@ assert.strictEqual(age(11 * 3600), "yesterday")
 assert.strictEqual(age(40 * 3600), "day")
 assert.strictEqual(M.age(0, now, midnight).kind, "")
 
+// ---- the names a badge's icon is looked up by (Icons.candidates)
+const iconsSrc = fs.readFileSync(root + "/shell/plugins/notifications/Icons.js", "utf8").replace(/^\.(pragma|import).*$/gm, "")
+const Ic = new Function("Security", iconsSrc + "\nreturn { candidates: candidates }")(Sec)
+const sent = (row) => Object.assign({}, row, { source: Mk.identify(row).source, groupKey: Mk.regroup(Object.assign({ key: "n1" }, row, Mk.identify(row))) })
+assert.deepStrictEqual(Ic.candidates(sent({ app: "Signal", appIcon: "signal-desktop" })), { themed: ["signal-desktop", "Signal", "signal"], entries: ["signal-desktop", "Signal"] })
+// One with no app to name is no app to look up: its own name would find an
+// icon called "karchy" (a theme falls back from "karchy-action"), over the
+// glyph it asked for. The icon it asked for is still looked up.
+assert.deepStrictEqual(Ic.candidates(sent({ app: "karchy-action", glyph: "x", summary: "Reminder" })), { themed: [], entries: [] })
+assert.deepStrictEqual(Ic.candidates(sent({ app: "notify-send", summary: "Hi" })), { themed: [], entries: [] })
+assert.deepStrictEqual(Ic.candidates(sent({ app: "notify-send", appIcon: "dialog-information", summary: "Hi" })), { themed: ["dialog-information"], entries: ["dialog-information"] })
+
 // ---- the popups' own rules, which are functions of Service.qml: each is
 // taken out of the file by name and run on stand-ins for what it reads.
 const vm = require("vm")
