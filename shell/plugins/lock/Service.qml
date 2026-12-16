@@ -578,12 +578,17 @@ Item {
     passwordPam.respond(pendingPassword)
   }
 
+  // PAM can end one attempt through both onError and onCompleted: an attempt
+  // is settled once, and the password it held is dropped even when the lock
+  // is already gone.
   function handlePasswordFailure() {
-    if (!lockRequested) return
+    if (!authenticatingPassword) return
 
     authenticatingPassword = false
-    enteredPassword = ""
     pendingPassword = ""
+    if (!lockRequested) return
+
+    enteredPassword = ""
     failedAttempts += 1
     failureMessage = lockoutMinutes > 0
       ? I18n.tn("password.lockedOut", lockoutMinutes).arg(I18n.formatNumber(lockoutMinutes))
@@ -845,12 +850,15 @@ Item {
     }
 
     onCompleted: function(result) {
+      if (!root.authenticatingPassword) return
+      if (result !== PamResult.Success) {
+        root.handlePasswordFailure()
+        return
+      }
+
       root.authenticatingPassword = false
       root.pendingPassword = ""
-
-      if (!root.lockRequested) return
-      if (result === PamResult.Success) root.finishUnlock()
-      else root.handlePasswordFailure()
+      if (root.lockRequested) root.finishUnlock()
     }
 
     onError: function(error) {
