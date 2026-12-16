@@ -174,6 +174,16 @@ Panel {
     return rows
   }
 
+  // The same rows by device, for the list view: its model holds one entry
+  // per device (Model.syncKeyModel), so a row that stays is not drawn again
+  // each time the scan reports, and the list keeps its place.
+  readonly property var scrollRowKeys: scrollRows.map(function(entry) { return Model.rowKey(entry.dev) })
+  readonly property var scrollRowsByKey: {
+    var rows = ({})
+    for (var i = 0; i < scrollRows.length; i++) rows[Model.rowKey(scrollRows[i].dev)] = scrollRows[i]
+    return rows
+  }
+
   // Live BlueZ device behind a row. Rows carry primitives only, so actions
   // resolve the backend object here rather than holding a wrapper that can
   // dangle mid-incubation. It is looked up in the lists, which hold one record
@@ -264,6 +274,19 @@ Panel {
     actionFocused = false
   }
 
+  // The pointer puts the cursor on a row only when it moves. A row that
+  // slides under a pointer at rest, as the scan adds and drops devices, gets
+  // hover events too, and would take the cursor from the row the keys chose.
+  property point lastPointerPosition: Qt.point(-1, -1)
+  function hoverRow(row, position, action) {
+    if (position.x === lastPointerPosition.x && position.y === lastPointerPosition.y) return
+    lastPointerPosition = position
+    cursorActive = true
+    focusSection = row.sectionName
+    selectedIndex = row.rowIndex
+    actionFocused = action
+  }
+
   function moveCursorH(delta) {
     if (!cursorActive) { cursorActive = true; return }
     if (focusSection !== "known" && focusSection !== "connected") return
@@ -274,6 +297,7 @@ Panel {
   }
 
   function activateCursor() {
+    if (!reselectFocusedDevice()) return
     if (focusSection === "header") {
       toggleBluetooth()
       return
@@ -304,6 +328,7 @@ Panel {
   // 'x' forgets remembered devices. For connected devices this first
   // disconnects, then removes the BlueZ pairing record via karchy-bluetooth-device.
   function deleteSelected() {
+    if (!reselectFocusedDevice()) return
     if (focusSection !== "known" && focusSection !== "connected") return
     var dev = deviceAt(focusSection, selectedIndex)
     if (!dev) return
@@ -318,6 +343,7 @@ Panel {
     }
     BluetoothControl.scan(viewKey)
     BluetoothControl.attend(viewKey)
+    lastPointerPosition = Qt.point(-1, -1)
     if (connectedDevices.length > 0) { focusSection = "connected"; selectedIndex = 0 }
     else if (knownDevices.length > 0) { focusSection = "known"; selectedIndex = 0 }
     else if (discoveredDevices.length > 0) { focusSection = "discovered"; selectedIndex = 0 }
@@ -331,10 +357,12 @@ Panel {
     focusedDeviceAddress = d ? (d.address || "") : ""
   }
 
+  // Puts the cursor back on the device it was on, wherever the lists have
+  // it now; false when that device is gone.
   function reselectFocusedDevice() {
     if (focusedDeviceAddress === "") {
       clampCursor()
-      return
+      return true
     }
 
     var sections = ["connected", "known", "discovered"]
@@ -347,12 +375,19 @@ Panel {
           focusSection = section
           selectedIndex = i
           clampCursor()
-          return
+          return true
         }
       }
     }
 
+    // The device left the lists (the scan dropped it). The cursor falls back
+    // to a row nearby for the arrow keys, and goes quiet: an Enter or Delete
+    // meant for the device must not reach the row that took its place.
+    cursorActive = false
+    actionFocused = false
     clampCursor()
+    updateFocusedAddress()
+    return false
   }
 
   onSelectedIndexChanged: updateFocusedAddress()
@@ -360,7 +395,9 @@ Panel {
   onConnectedDevicesChanged: reselectFocusedDevice()
   onKnownDevicesChanged: reselectFocusedDevice()
   onDiscoveredDevicesChanged: reselectFocusedDevice()
-  onVisibleSectionsChanged: clampCursor()
+  // Not only a clamp: when the scan stops, its section goes with the lists
+  // unchanged, and a cursor that stood there must go quiet as well.
+  onVisibleSectionsChanged: reselectFocusedDevice()
 
   function clampCursor() {
     var sections = visibleSections
@@ -431,9 +468,19 @@ Panel {
       property alias heroStatus: hero
       implicitHeight: column.implicitHeight
       anchors.fill: parent
+      // The list follows the cursor when the keys move it, and at no other
+      // time: not when the scan reorders the rows, nor under the pointer.
+      function revealDeviceCursor() { Qt.callLater(deviceListView.revealCursor) }
       onMoveRequested: function(dx, dy) {
-        if (!root.cursorActive) { root.cursorActive = true; return }
-        if (dy !== 0) root.moveCursor(dy)
+        if (!root.cursorActive) {
+          root.cursorActive = true
+          revealDeviceCursor()
+          return
+        }
+        if (dy !== 0) {
+          root.moveCursor(dy)
+          revealDeviceCursor()
+        }
         else if (dx !== 0) root.moveCursorH(dx)
       }
       // A typed answer (a PIN) takes the keys. Otherwise an open question
@@ -635,10 +682,10 @@ Panel {
           foreground: root.panelText
         }
 
-        // ListView, not a Flickable: it owns the scroll position, so it keeps
-        // the current row visible on j/k, re-clamps itself when discovery
-        // shortens the list, and — because Contain only moves when a row is
-        // actually clipped — never lurches under a hovering mouse.
+        // ListView, not a Flickable: it owns the scroll position and
+        // re-clamps itself when discovery shortens the list. Its model holds
+        // one entry per device, kept in step with scrollRows, so the rows
+        // already drawn and the scroll position stay as the scan reports.
         ListView {
           id: deviceListView
           WheelScroll {}
@@ -653,21 +700,26 @@ Panel {
 
           ScrollBar.vertical: ListScrollBar {}
 
-          model: root.scrollRows
-          currentIndex: root.scrollRowIndex
-          // Deferred by a turn. Called straight out of the signal the position
-          // does not take — verified with the cursor six rows down and
-          // contentY still 0 — because scrollRows is rebuilt every time
-          // discovery reports, and swapping the model resets the view out from
-          // under the call. Network's list is stable enough not to need this.
-          onCurrentIndexChanged: if (currentIndex >= 0) Qt.callLater(keepCurrentVisible)
-          function keepCurrentVisible() {
-            if (currentIndex >= 0) positionViewAtIndex(currentIndex, ListView.Contain)
+          model: ListModel { id: scrollModel }
+          currentIndex: -1
+          function revealCursor() {
+            var index = root.scrollRowIndex
+            if (index >= 0) positionViewAtIndex(index, ListView.Contain)
+          }
+
+          function refreshRows() { Model.syncKeyModel(scrollModel, root.scrollRowKeys) }
+          Component.onCompleted: refreshRows()
+          Connections {
+            target: root
+            function onScrollRowKeysChanged() { deviceListView.refreshRows() }
           }
 
           delegate: Item {
-            required property var modelData
+            required property string deviceKey
             required property int index
+            // Undefined for a moment when its device leaves the rows, until
+            // refreshRows takes this entry out.
+            readonly property var rowData: root.scrollRowsByKey[deviceKey]
             readonly property string sectionTitle: root.scrollSectionTitle(index)
 
             width: ListView.view.width
@@ -701,10 +753,10 @@ Panel {
 
               DeviceRow {
                 width: parent.width
-                dev: modelData.dev
-                rowIndex: modelData.indexInSection
-                sectionName: modelData.section
-                isDiscovered: modelData.section === "discovered"
+                dev: rowData ? rowData.dev : null
+                rowIndex: rowData ? rowData.indexInSection : -1
+                sectionName: rowData ? rowData.section : ""
+                isDiscovered: sectionName === "discovered"
               }
             }
           }
@@ -753,7 +805,7 @@ Panel {
     required property string sectionName
     required property bool isDiscovered
 
-    readonly property bool isConnected: dev && dev.connected
+    readonly property bool isConnected: !!(dev && dev.connected)
     readonly property int devState: dev && dev.state !== undefined ? dev.state : -1
     readonly property string action: root.pendingAction(dev ? dev.address : "")
     readonly property string actionTooltip: {
@@ -799,7 +851,7 @@ Panel {
       if (isConnected) return root.panelText
       if (isPairing) return root.panelText
       if (pairFailed) return Commons.Color.status.error
-      if (action !== "" || devState === 3 || dev.pairing === true) return root.panelText
+      if (action !== "" || devState === 3 || (dev && dev.pairing === true)) return root.panelText
       return Commons.Color.secondaryText(root.panelText, Commons.Color.popups.background)
     }
 
@@ -812,16 +864,17 @@ Panel {
       acceptedButtons: Qt.LeftButton | Qt.RightButton
       cursorShape: row.dev ? Qt.PointingHandCursor : Qt.ArrowCursor
 
-      onContainsMouseChanged: if (containsMouse) {
-        root.cursorActive = true
-        root.focusSection = row.sectionName
-        root.selectedIndex = row.rowIndex
-        root.actionFocused = false
+      onPositionChanged: function(mouse) {
+        root.hoverRow(row, mapToGlobal(mouse.x, mouse.y), false)
       }
 
       onClicked: function(mouse) {
         var dev = root.deviceFor(row)
         if (!dev) return
+        root.cursorActive = true
+        root.focusSection = row.sectionName
+        root.selectedIndex = row.rowIndex
+        root.actionFocused = false
         if (mouse.button === Qt.RightButton) {
           if (row.isConnected) root.disconnectDevice(dev)
           else if (!row.isDiscovered) root.forgetDevice(dev)
@@ -899,19 +952,16 @@ Panel {
         hoverColor: Commons.Color.status.error
         fontFamily: root.bar.fontFamily
         hasCursor: row.rowSelected && root.actionFocused
-        onHovered: function(isHovered) {
-          if (!isHovered) {
-            if (rowMouse.containsMouse) root.actionFocused = false
-            return
-          }
-          root.cursorActive = true
-          root.focusSection = row.sectionName
-          root.selectedIndex = row.rowIndex
-          root.actionFocused = true
+        HoverHandler {
+          onPointChanged: if (hovered) root.hoverRow(row, forgetBtn.mapToGlobal(point.position.x, point.position.y), true)
         }
         onClicked: {
           var dev = root.deviceFor(row)
           if (!dev) return
+          root.cursorActive = true
+          root.focusSection = row.sectionName
+          root.selectedIndex = row.rowIndex
+          root.actionFocused = true
           root.forgetDevice(dev)
         }
       }

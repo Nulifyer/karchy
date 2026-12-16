@@ -143,6 +143,26 @@ function deviceLists(devices) {
   }
 }
 
+// Brings a ListModel of { deviceKey } rows to `keys`, in their order, by
+// removing, adding and moving only the rows that differ. A list view over it
+// keeps the rows it already drew, and with them its scroll position, where a
+// new array as its model would draw every row again from the top.
+function syncKeyModel(model, keys) {
+  var wanted = {}
+  var i
+  for (i = 0; i < keys.length; i++) wanted[keys[i]] = true
+  for (i = model.count - 1; i >= 0; i--) {
+    if (!wanted[model.get(i).deviceKey]) model.remove(i)
+  }
+  for (i = 0; i < keys.length; i++) {
+    var at = i
+    while (at < model.count && model.get(at).deviceKey !== keys[i]) at++
+    if (at === model.count) model.insert(i, { deviceKey: keys[i] })
+    else if (at !== i) model.move(at, i, 1)
+  }
+  while (model.count > keys.length) model.remove(model.count - 1)
+}
+
 function cloneMap(map) {
   var next = ({})
   for (var key in map || {}) next[key] = map[key]
@@ -248,6 +268,7 @@ if (typeof module !== "undefined") {
     deviceRow: deviceRow,
     rowKey: rowKey,
     deviceLists: deviceLists,
+    syncKeyModel: syncKeyModel,
     cloneMap: cloneMap,
     pendingAction: pendingAction,
     withPendingAction: withPendingAction,
