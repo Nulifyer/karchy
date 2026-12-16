@@ -959,6 +959,11 @@ BarWidget {
           trayItemRoot.modelData.activate()
         }
       }
+      // A double-click's second click comes here, not to onClicked.
+      onDoubleClicked: function(mouse) {
+        if (mouse.button === Qt.LeftButton && TrayModel.activatesOnDoubleClick(trayItemRoot.modelData))
+          trayItemRoot.modelData.activate()
+      }
       onWheel: function(wheel) {
         trayItemRoot.modelData.scroll(wheel.angleDelta.y, false)
       }

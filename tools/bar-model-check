@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 
 // Checks the bar model's pure functions that decide what the bar does from
-// Hyprland's state. Run it from anywhere: tools/bar-model-check
+// Hyprland's state, and the tray's. Run it from anywhere: tools/bar-model-check
 
 "use strict"
 
 const assert = require("node:assert/strict")
 const path = require("node:path")
 const BarModel = require(path.join(__dirname, "..", "shell", "plugins", "bar", "BarModel.js"))
+const TrayModel = require(path.join(__dirname, "..", "shell", "plugins", "bar", "widgets", "TrayModel.js"))
 
 const checks = []
 function check(name, fn) {
@@ -72,6 +73,16 @@ check("floating and docked styles skip the rules", () => {
 
 check("a notched bar always docks", () => {
   assert.equal(BarModel.dockedOn([], [ws1], { style: "floating", notched: true }), true)
+})
+
+check("tray: a Wine app's item takes a double-click as two activates", () => {
+  assert.equal(TrayModel.activatesOnDoubleClick({ id: "wine-0x200d4-0" }), true)
+})
+
+check("tray: a native item is activated once, and a menu-only one never twice", () => {
+  assert.equal(TrayModel.activatesOnDoubleClick({ id: "qBittorrent" }), false)
+  assert.equal(TrayModel.activatesOnDoubleClick({ id: "wine-0x200d4-0", onlyMenu: true }), false)
+  assert.equal(TrayModel.activatesOnDoubleClick(null), false)
 })
 
 let failed = 0
