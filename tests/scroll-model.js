@@ -132,7 +132,9 @@ for (const file of files) {
     .map(c => c.trim().replace(/\s*\{$/, "")).filter(c => c.includes(".") || (!own.has(c) && /import QtQuick\.Controls\s*$/m.test(text)))
   assert.deepStrictEqual(qtControls, [], name + " uses a Qt control that takes the wheel: use PageSlider, NumberField or Dropdown")
   if (/(Searchable)?Dropdown\.qml$/.test(name)) assert.ok(!/onWheel|WheelHandler/.test(text.replace(/WheelScroll\s*\{[^}]*\}/g, "")), name + " takes the wheel while closed")
-  const opened = (text.match(/^\s*(Flickable|ListView|GridView|ScrollView)\s*\{/gm) || []).length
+  // Also a view that is a property's value (`contentItem: ListView {`): a
+  // dropdown's list, a context menu's.
+  const opened = (text.match(/^\s*(?:\w+:\s*)?(Flickable|ListView|GridView|ScrollView)\s*\{/gm) || []).length
   if (!opened) continue
   const want = fixed[name] ? 0 : shared[name] ? 1 : opened
   const have = (text.match(/^\s*WheelScroll\s*\{/gm) || []).length

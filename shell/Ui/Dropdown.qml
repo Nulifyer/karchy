@@ -101,6 +101,15 @@ Item {
   implicitWidth: Style.spacing.dropdownWidth
   implicitHeight: showLabel && label !== "" ? rowHeight + Style.spacing.huge : rowHeight
 
+  // The cursor follows the pointer when the pointer itself moves, and when
+  // its own wheel moves the list under it. A list that opens under a still
+  // pointer, or that the keys scroll, leaves the cursor where the keyboard
+  // put it.
+  PointerMoveGate {
+    id: pointerGate
+    referenceItem: optionList
+  }
+
   Column {
     anchors.fill: parent
     spacing: Style.spacing.labelGap
@@ -252,16 +261,20 @@ Item {
         }
 
         onOpened: {
+          pointerGate.reset()
           optionList.currentIndex = Math.max(0, optionList.indexOfValue(root.value))
           optionList.forceActiveFocus()
         }
 
         contentItem: ListView {
           id: optionList
+          WheelScroll { id: listWheel; line: root.popupRowHeight }
+          onContentYChanged: if (listWheel.active || listWheel.step.running || listWheel.fling.running) pointerGate.allowInitialSample()
           spacing: Style.spacing.labelGap
 
           Keys.priority: Keys.BeforeItem
           Keys.onPressed: function(event) {
+            pointerGate.reset()
             if (event.key === Qt.Key_Escape) { popup.close(); event.accepted = true }
             else if (event.key === Qt.Key_Down || event.text === "j") {
               optionList.currentIndex = Math.min(root.options.length - 1, optionList.currentIndex + 1)
@@ -339,7 +352,9 @@ Item {
               anchors.fill: parent
               hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onPositionChanged: optionList.currentIndex = optionRow.index
+              onPositionChanged: function(mouse) {
+                if (pointerGate.moved(optionRow, mouse)) optionList.currentIndex = optionRow.index
+              }
               // The row clicked, also where the keyboard moved the cursor
               // off it while the pointer stayed.
               onClicked: {

@@ -149,6 +149,15 @@ Item {
   implicitWidth: Style.spacing.searchableDropdownWidth
   implicitHeight: showLabel && label !== "" ? rowHeight + Style.spacing.huge : rowHeight
 
+  // The cursor follows the pointer when the pointer itself moves, and when
+  // its own wheel moves the list under it. A list that opens or is filtered
+  // under a still pointer, or that the keys scroll, leaves the cursor where
+  // the keyboard put it.
+  PointerMoveGate {
+    id: pointerGate
+    referenceItem: resultList
+  }
+
   Column {
     anchors.fill: parent
     spacing: Style.spacing.labelGap
@@ -314,6 +323,7 @@ Item {
         }
 
         onOpened: {
+          pointerGate.reset()
           searchField.text = ""
           root.recomputeFiltered()
           resultList.showChosen()
@@ -341,11 +351,13 @@ Item {
               font.pixelSize: Style.font.body
 
               onTextChanged: {
+                pointerGate.reset()
                 root.recomputeFiltered()
                 if (resultList.count > 0) resultList.currentIndex = 0
               }
 
               Keys.onPressed: function(event) {
+                pointerGate.reset()
                 if (event.key === Qt.Key_Escape) {
                   popup.close(); event.accepted = true
                 } else if (event.key === (popup.above ? Qt.Key_Up : Qt.Key_Down)) {
@@ -395,7 +407,8 @@ Item {
 
             ListView {
               id: resultList
-              WheelScroll {}
+              WheelScroll { id: listWheel }
+              onContentYChanged: if (listWheel.active || listWheel.step.running || listWheel.fling.running) pointerGate.allowInitialSample()
               anchors.fill: parent
               spacing: Style.spacing.labelGap
               clip: true
@@ -429,6 +442,7 @@ Item {
 
               Keys.priority: Keys.BeforeItem
               Keys.onPressed: function(event) {
+                pointerGate.reset()
                 // Away from the search is the next match, toward it the
                 // previous one: Down and Up, or the reverse in a popup that
                 // opened upward.
@@ -586,7 +600,9 @@ Item {
                     anchors.fill: parent
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
-                    onPositionChanged: resultList.currentIndex = optionItem.index
+                    onPositionChanged: function(mouse) {
+                      if (pointerGate.moved(rowMouse, mouse)) resultList.currentIndex = optionItem.index
+                    }
                     // The row clicked, also where the keyboard moved the
                     // cursor off it while the pointer stayed.
                     onClicked: {
