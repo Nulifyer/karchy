@@ -121,9 +121,9 @@ Two ways to drive it:
   uses. Colors come from the central shell theme singleton; there is no
   per-call override surface.
 
-The selection round-trip remains file-based: callers create a
-`selection_file` and `done_file` (both `mktemp`), pass the paths, and
-poll `done_file` for existence. The plugin writes the chosen path into
+The selection round-trip remains file-based: callers make a private folder
+(`mktemp -d`), pass the paths of a `selection_file` and a `done_file` in it,
+and poll `done_file` for existence. The plugin writes the chosen path into
 `selection_file` and touches `done_file` when it's done. `cancel` IPC
 clears it without writing a selection.
 
