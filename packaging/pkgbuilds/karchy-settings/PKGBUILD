@@ -387,6 +387,10 @@ package() {
   install -Dm755 disk-health/disk-health "$pkgdir/usr/lib/karchy/disk-health"
   install -Dm644 disk-health/btrfs-scrub.conf \
     "$pkgdir/usr/lib/systemd/system/btrfs-scrub@.service.d/10-karchy-disk-health.conf"
+  # The MacBookPro12,1's Broadcom Wi-Fi driver out of the way of hibernation:
+  # the installer and a computer migration run `wifi-hibernate setup`, which
+  # writes sleep-unit drop-ins on that Mac only.
+  install -Dm755 hardware/wifi-hibernate "$pkgdir/usr/lib/karchy/wifi-hibernate"
 
   cd "$srcdir/karchy"
   # User units and drop-ins; the installer enables the units per machine.

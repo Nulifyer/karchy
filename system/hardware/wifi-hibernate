@@ -1,0 +1,128 @@
+#!/bin/bash
+
+# The MacBookPro12,1's Broadcom Wi-Fi (BCM43602, driver brcmfmac) out of the
+# way of hibernation. Waking from an image that was saved with the driver
+# loaded can hang that Mac after the disk password, so the driver is unloaded
+# before every sleep that writes an image and loaded again after the wake.
+# Installed as /usr/lib/karchy/wifi-hibernate; on any other computer it does
+# nothing.
+#
+#   setup  root: on that Mac, with that Wi-Fi, a drop-in for the three sleep
+#          units that write an image (systemd-hibernate, systemd-hybrid-sleep,
+#          systemd-suspend-then-hibernate) that runs `pre` before the unit
+#          starts and `post` after it stops. The installer runs it, and a
+#          computer migration on machines installed before it existed. Run
+#          again it writes the same files.
+#   pre    root, from the drop-in: unloads the driver and notes that it did.
+#          A driver that won't unload fails the unit, which is what cancels
+#          the sleep (systemd ignores a failing system-sleep hook), and
+#          everyone signed in at the computer is told why.
+#   post   root, from the drop-in: loads the driver again, only when `pre`
+#          unloaded it, so Wi-Fi someone unloaded on purpose stays out.
+#
+# Nothing is read from a caller: one fixed word of argv, the kernel's own
+# files, and logind's list of who is at the computer.
+
+set -euo pipefail
+PATH=/usr/bin
+export LC_ALL=C
+umask 022
+IFS=$' \t\n'
+
+DMI=/sys/class/dmi/id
+PCI=/sys/bus/pci/devices
+MODULE=/sys/module/brcmfmac
+UNITS=/etc/systemd/system
+NOTE=/run/karchy-wifi-hibernate
+# A test's stand-ins for the computer and its commands; root reads none of them.
+((EUID == 0)) || PATH=${KARCHY_WIFI_HIBERNATE_PATH:-$PATH}
+((EUID == 0)) || DMI=${KARCHY_WIFI_HIBERNATE_DMI:-$DMI}
+((EUID == 0)) || PCI=${KARCHY_WIFI_HIBERNATE_PCI:-$PCI}
+((EUID == 0)) || MODULE=${KARCHY_WIFI_HIBERNATE_MODULE:-$MODULE}
+((EUID == 0)) || UNITS=${KARCHY_WIFI_HIBERNATE_UNITS:-$UNITS}
+((EUID == 0)) || NOTE=${KARCHY_WIFI_HIBERNATE_NOTE:-$NOTE}
+
+# What each person at the computer runs to hear of a cancelled sleep.
+NOTICE='karchy-notification-send -u critical -g system.hibernate "$(karchy-i18n wifiHibernate.cancelledTitle)" "$(karchy-i18n wifiHibernate.cancelledBody)"'
+SLEEP_UNITS=(systemd-hibernate systemd-hybrid-sleep systemd-suspend-then-hibernate)
+DROP_IN=10-karchy-wifi.conf
+
+# A MacBookPro12,1 whose Wi-Fi is the BCM43602 (PCI 14e4:43ba).
+this_mac() {
+  local model="" dev vendor device
+  { read -r model <"$DMI/product_name"; } 2>/dev/null || return 1
+  [[ $model == "MacBookPro12,1" ]] || return 1
+  for dev in "$PCI"/*; do
+    vendor="" device=""
+    { read -r vendor <"$dev/vendor" && read -r device <"$dev/device"; } 2>/dev/null || continue
+    [[ $vendor == 0x14e4 && $device == 0x43ba ]] && return 0
+  done
+  return 1
+}
+
+setup() {
+  local unit
+  this_mac || return 0
+  for unit in "${SLEEP_UNITS[@]}"; do
+    mkdir -p "$UNITS/$unit.service.d"
+    # Loading the driver again can take longer than the time a unit is given
+    # to stop.
+    cat >"$UNITS/$unit.service.d/$DROP_IN.new" <<'EOF'
+# karchy (/usr/lib/karchy/wifi-hibernate setup): this MacBookPro12,1 can hang
+# on waking from an image saved with its Broadcom Wi-Fi driver loaded, so the
+# driver is unloaded before the image is written and loaded again afterwards.
+[Service]
+ExecStartPre=/usr/lib/karchy/wifi-hibernate pre
+ExecStopPost=/usr/lib/karchy/wifi-hibernate post
+TimeoutStopSec=30s
+EOF
+    mv -f "$UNITS/$unit.service.d/$DROP_IN.new" "$UNITS/$unit.service.d/$DROP_IN"
+  done
+  # Not while the installer prepares a disk: no systemd runs there.
+  if [[ -d /run/systemd/system ]] && ((EUID == 0)); then
+    systemctl daemon-reload
+  fi
+}
+
+# Everyone signed in at the computer hears why it didn't hibernate, in their
+# own language: the menu's Hibernate shows nothing when the sleep fails.
+tell_people() {
+  local uid name home gid
+  while read -r uid name; do
+    [[ $uid =~ ^[0-9]+$ ]] || continue
+    home=$(getent passwd "$uid" | cut -d: -f6) || continue
+    gid=$(id -g -- "$name") || continue
+    setpriv --reuid "$uid" --regid "$gid" --init-groups -- \
+      env -i HOME="$home" USER="$name" LOGNAME="$name" PATH=/usr/bin \
+      XDG_RUNTIME_DIR="/run/user/$uid" KARCHY_PATH=/usr/share/karchy \
+      /usr/bin/bash -c "$NOTICE" >/dev/null 2>&1 || true
+  done < <(loginctl list-sessions --no-legend 2>/dev/null | awk '$4 ~ /^seat/ { print $2, $3 }' | sort -u)
+}
+
+pre() {
+  rm -f "$NOTE"
+  [[ -d $MODULE ]] || return 0
+  if modprobe -r brcmfmac_wcc brcmfmac; then
+    : >"$NOTE"
+  else
+    echo "wifi-hibernate: not hibernating: the Broadcom Wi-Fi driver could not be unloaded, and waking with it loaded can hang this Mac" >&2
+    tell_people
+    return 1
+  fi
+}
+
+post() {
+  [[ -e $NOTE ]] || return 0
+  modprobe brcmfmac || echo "wifi-hibernate: the Broadcom Wi-Fi driver did not load again after the wake" >&2
+  rm -f "$NOTE"
+}
+
+case ${1:-} in
+  setup) setup ;;
+  pre) pre ;;
+  post) post ;;
+  *)
+    echo "usage: wifi-hibernate setup | pre | post" >&2
+    exit 64
+    ;;
+esac

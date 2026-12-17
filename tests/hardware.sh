@@ -8,6 +8,8 @@
 #     share is in tests/about.sh)
 #   a Razer laptop's keyboard takes the theme's color (karchy-hw-razer,
 #     karchy-theme-set-keyboard-razer)
+#   a MacBookPro12,1 unloads its Broadcom Wi-Fi driver around hibernation
+#     (/usr/lib/karchy/wifi-hibernate)
 # Not covered: the hardware itself. No reader, battery, keyboard or Mac was
 # there; what the kernel and the devices then do is theirs.
 # Usage: tests/hardware.sh [checkout]   (default: this checkout)
@@ -128,5 +130,99 @@ rm "$vendor"
 check "a computer that names no maker is no Razer laptop" no "$(karchy-hw-razer && echo yes || echo no)"
 check "the theme's keyboard step runs the Razer one" 1 \
   "$(grep -cx 'karchy-theme-set-keyboard-razer' "$root/bin/karchy-theme-set-keyboard")"
+
+# ------------------------------- a MacBookPro12,1's Wi-Fi around hibernation
+
+helper=$root/system/hardware/wifi-hibernate
+if ((EUID == 0)); then
+  ok "(run as root: wifi-hibernate reads no stand-ins then, so its checks are left out)"
+  exit $fails
+fi
+mac=$work/mac
+mkdir -p "$mac"/{dmi,pci/0000:00:1c.0,pci/0000:03:00.0,units,cmd}
+export KARCHY_WIFI_HIBERNATE_DMI=$mac/dmi KARCHY_WIFI_HIBERNATE_PCI=$mac/pci KARCHY_WIFI_HIBERNATE_MODULE=$mac/module \
+  KARCHY_WIFI_HIBERNATE_UNITS=$mac/units KARCHY_WIFI_HIBERNATE_NOTE=$mac/note \
+  KARCHY_WIFI_HIBERNATE_PATH=$mac/cmd:/usr/bin:/bin LOG=$mac/log
+echo 0x8086 >"$mac/pci/0000:00:1c.0/vendor"; echo 0x9c90 >"$mac/pci/0000:00:1c.0/device"
+wifi() { echo "$1" >"$mac/pci/0000:03:00.0/vendor"; echo "$2" >"$mac/pci/0000:03:00.0/device"; }
+# modprobe: -r fails with UNLOAD=no; loginctl: one person at a seat, this one;
+# setpriv: who the notice goes out as, and what runs.
+cat >"$mac/cmd/modprobe" <<'STUB'
+#!/bin/bash
+echo "modprobe $*" >>"$LOG"
+[[ $1 != -r || ${UNLOAD:-yes} == yes ]]
+STUB
+cat >"$mac/cmd/loginctl" <<STUB
+#!/bin/bash
+echo "  3 $(id -u) $(id -un) seat0 4242 user tty1 no -"
+echo "  7 $(id -u) $(id -un) -     4243 user -    no -"
+STUB
+cat >"$mac/cmd/setpriv" <<'STUB'
+#!/bin/bash
+echo "setpriv $*" >>"$LOG"
+STUB
+cat >"$mac/cmd/systemctl" <<'STUB'
+#!/bin/bash
+echo "systemctl $*" >>"$LOG"
+STUB
+chmod 755 "$mac/cmd/"*
+dropins() { (cd "$mac/units" && find . -type f | sort | tr '\n' ' '); }
+run() { : >"$LOG"; "$helper" "$@" 2>/dev/null; echo "$? $(tr '\n' ';' <"$LOG")"; }
+want_dropins="./systemd-hibernate.service.d/10-karchy-wifi.conf ./systemd-hybrid-sleep.service.d/10-karchy-wifi.conf ./systemd-suspend-then-hibernate.service.d/10-karchy-wifi.conf "
+
+echo "MacBookPro11,1" >"$mac/dmi/product_name"; wifi 0x14e4 0x43ba
+check "another MacBook Pro with the same Wi-Fi: no drop-in" "0 /" "$(run setup | cut -d' ' -f1) $(dropins)/"
+echo "MacBookPro12,1" >"$mac/dmi/product_name"; wifi 0x14e4 0x43a0
+check "a MacBookPro12,1 with another Wi-Fi: no drop-in" "0 /" "$(run setup | cut -d' ' -f1) $(dropins)/"
+rm "$mac/dmi/product_name"
+check "a computer that names no model: no drop-in" "0 /" "$(run setup | cut -d' ' -f1) $(dropins)/"
+echo "MacBookPro12,1" >"$mac/dmi/product_name"; wifi 0x14e4 0x43ba
+check "a MacBookPro12,1 with the BCM43602: a drop-in for each sleep that writes an image" \
+  "0 $want_dropins" "$(run setup | cut -d' ' -f1) $(dropins)"
+dropin=$mac/units/systemd-hibernate.service.d/10-karchy-wifi.conf
+check "the drop-in unloads before the unit starts and loads after it stops" \
+  "ExecStartPre=/usr/lib/karchy/wifi-hibernate pre ExecStopPost=/usr/lib/karchy/wifi-hibernate post TimeoutStopSec=30s " \
+  "$(sed -n '/^\[Service\]/,$p' "$dropin" | grep -v '^\[' | tr '\n' ' ')"
+before=$(cat "$mac"/units/*/*.conf | sha256sum)
+check "run again it writes the same files" "0 $want_dropins $before" "$(run setup | cut -d' ' -f1) $(dropins) $(cat "$mac"/units/*/*.conf | sha256sum)"
+check "the package installs the helper where the drop-in runs it" 1 \
+  "$(grep -c 'hardware/wifi-hibernate "\$pkgdir/usr/lib/karchy/wifi-hibernate"' "$root/packaging/pkgbuilds/karchy-settings/PKGBUILD")"
+if command -v systemd-analyze >/dev/null; then
+  units=$work/verify
+  mkdir -p "$units/systemd-hibernate.service.d"
+  printf '[Service]\nType=oneshot\nExecStart=/usr/bin/true\n' >"$units/systemd-hibernate.service"
+  # The helper is not installed here; the lines are read with a program that is.
+  sed 's|/usr/lib/karchy/wifi-hibernate|/usr/bin/true|' "$dropin" >"$units/systemd-hibernate.service.d/10-karchy-wifi.conf"
+  check "systemd reads the drop-in without a complaint" "" \
+    "$(SYSTEMD_UNIT_PATH=$units systemd-analyze verify --man=no "$units/systemd-hibernate.service" 2>&1 | grep -v 'true is not' | grep -i 'karchy-wifi\|ExecStartPre\|ExecStopPost\|TimeoutStop')"
+fi
+
+check "Wi-Fi off (no driver loaded): nothing to unload, the sleep goes on" "0 " "$(run pre)"
+check "…and nothing to load after it" "0 " "$(run post)"
+mkdir "$mac/module"
+check "the driver loaded: both modules are unloaded before the image is written" "0 modprobe -r brcmfmac_wcc brcmfmac;" "$(run pre)"
+check "…and the driver is loaded again after the wake" "0 modprobe brcmfmac;" "$(run post)"
+check "…once" "0 " "$(run post)"
+out=$(UNLOAD=no run pre)
+check "a driver that won't unload fails the unit, which cancels the sleep" 1 "${out%% *}"
+check "…and the person at a seat is told once, as themselves" 1 "$(grep -c "^setpriv --reuid $(id -u) --regid $(id -g) --init-groups -- env -i " "$LOG")"
+check "…with the packaged karchy and nothing of root's environment" 1 \
+  "$(grep -c -- "-- env -i HOME=$(getent passwd "$(id -u)" | cut -d: -f6) USER=$(id -un) LOGNAME=$(id -un) PATH=/usr/bin XDG_RUNTIME_DIR=/run/user/$(id -u) KARCHY_PATH=/usr/share/karchy /usr/bin/bash -c karchy-notification-send " "$LOG")"
+# What that person runs, with the checkout's catalog and a stand-in for the
+# notification itself.
+stub karchy-notification-send <<STUB
+#!/bin/bash
+printf '%s|' "\$@" >"$work/notice"
+STUB
+notice=$(sed -n "s/^NOTICE='\(.*\)'$/\1/p" "$helper")
+bash -c "$notice"
+check "…in karchy's words, as a notification that stays" \
+  "-u|critical|-g|system.hibernate|The computer didn't hibernate|The Wi-Fi driver couldn't be unloaded, and this Mac can hang on waking with it loaded. Try again in a moment.|" \
+  "$(cat "$work/notice" 2>/dev/null)"
+check "…and nothing is loaded after a sleep that never started" "0 " "$(run post)"
+check "anything else is refused" 64 "$("$helper" unload 2>/dev/null; echo $?)"
+check "the installer runs the setup in the new system" 1 "$(grep -c 'in_target /usr/lib/karchy/wifi-hibernate setup' "$root/install/setup.sh")"
+check "a computer installed before gets it from a migration" 1 \
+  "$(grep -cx '/usr/lib/karchy/wifi-hibernate setup' "$root"/migrations/machine/*-macbook-wifi-hibernate.sh)"
 
 exit $fails

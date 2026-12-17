@@ -164,6 +164,12 @@ setup_services() {
   if in_target pacman -Q nvidia-580xx-utils >/dev/null 2>&1; then
     in_target systemctl enable nvidia-suspend.service nvidia-resume.service
   fi
+  # A MacBookPro12,1 can hang on waking from hibernation with its Broadcom
+  # Wi-Fi driver loaded: on that Mac the sleep units that write an image
+  # unload it first. Nothing on any other computer. Skipped when the
+  # channel's karchy-settings is older than this installer and has no such
+  # helper: the first update's migration does it then.
+  [[ ! -x $KARCHY_MNT/usr/lib/karchy/wifi-hibernate ]] || in_target /usr/lib/karchy/wifi-hibernate setup
 }
 
 # The user's starting configs came from /etc/skel (karchy-settings) when the
