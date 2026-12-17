@@ -158,7 +158,7 @@ write_files() {
         continue
       fi
       line="hl.monitor({ output = $(lua_quote "${output:-desc:$key}")"
-      if [[ $(jq -r --arg k "$key" '.monitors[$k].enabled // true' <<<"$config") == "false" ]]; then
+      if [[ $(jq -r --arg k "$key" '.monitors[$k].enabled' <<<"$config") == "false" ]]; then
         line+=", disabled = true"
       else
         line+=", mode = $(lua_quote "$(jq -r --arg k "$key" '.monitors[$k].mode // "preferred"' <<<"$config")")"

@@ -68,6 +68,13 @@ check "arrange refuses a monitor it doesn't know" bash -c "! '$displays' arrange
 check "arrange refuses nothing to arrange" bash -c "! '$displays' arrange"
 check "a refused arrange changes nothing" jq -e --arg s "$small" '.monitors[$s].position == "200x0"' "$json"
 
+# Off is written as off, and on again as on.
+"$displays" set DP-1 enabled false >/dev/null
+check "off is written as off" bash -c "grep -F 'desc:$small' '$lua_file' | grep -qF 'disabled = true'"
+check "turning the last display off is refused" bash -c "! '$displays' set DP-3 enabled false"
+"$displays" set DP-1 enabled true >/dev/null
+check "on is written as on" bash -c "! grep -q 'disabled' '$lua_file'"
+
 # Variable refresh: karchy's default is off (default/hypr/looknfeel.lua's
 # misc.vrr), and a display has it only by its own choice here, which is
 # written on that display's rule, where Hyprland reads it before the default.
