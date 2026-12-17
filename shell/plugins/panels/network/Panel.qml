@@ -2133,6 +2133,9 @@ Panel {
       spacing: Style.spacing.sm
       bottomPadding: Style.spacing.rowGap / 2
 
+      // The room Connect and Cancel take beside the password field.
+      readonly property real actionsWidth: 2 * Style.spacing.actionButtonSize + Style.spacing.md
+
       RowLayout {
         visible: row.isEnterprise && !row.isBusy
         width: parent.width
@@ -2147,8 +2150,8 @@ Panel {
           onTextChanged: if (row.isPasswordOpen && text !== root.identityText) { root.setIdentity(text); root.clearPromptFailure() }
         }
         // Keeps the fields' right edges in line with the password field's,
-        // which has the connect button beside it.
-        Item { Layout.preferredWidth: Style.spacing.actionButtonSize; implicitHeight: 1 }
+        // which has the Connect and Cancel buttons beside it.
+        Item { Layout.preferredWidth: passwordPanel.actionsWidth; implicitHeight: 1 }
       }
 
       RowLayout {
@@ -2168,7 +2171,7 @@ Panel {
             root.clearPromptFailure()
           }
         }
-        Item { Layout.preferredWidth: Style.spacing.actionButtonSize; implicitHeight: 1 }
+        Item { Layout.preferredWidth: passwordPanel.actionsWidth; implicitHeight: 1 }
       }
 
       // The explicit choice to skip the server check, with what it risks
@@ -2199,8 +2202,9 @@ Panel {
           onTextChanged: if (row.isPasswordOpen && text !== root.passwordText) { root.passwordText = text; root.clearPromptFailure() }
         }
 
-        // 22×22, lined up with lockIndicator above. Esc closes the prompt, so
-        // there's no separate cancel button.
+        // 22×22, Cancel lined up with lockIndicator above. Neither takes the
+        // keyboard, so typing carries on in the field after a click; Esc
+        // cancels too.
         PanelActionButton {
           id: connectPwBtn
           Layout.alignment: Qt.AlignVCenter
@@ -2211,6 +2215,16 @@ Panel {
           foreground: root.panelText
           fontFamily: root.bar.fontFamily
           onClicked: row.submitCredentials()
+        }
+
+        PanelActionButton {
+          id: cancelPwBtn
+          Layout.alignment: Qt.AlignVCenter
+          iconText: Icons.glyph("ui.close")
+          tooltipText: Commons.I18n.t("common.cancel")
+          foreground: root.panelText
+          fontFamily: root.bar.fontFamily
+          onClicked: root.cancelPasswordPrompt()
         }
       }
 
