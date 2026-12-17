@@ -43,8 +43,9 @@ gsettings set org.gnome.desktop.interface gtk-theme "$next"
 
 # Icons: Papirus for the mode, with its folders in the theme's accent. Papirus
 # draws every folder from two blues and a dark emblem color; a small theme in
-# ~/.local/share/icons holds recolored copies of just those folder icons and
-# inherits the rest from Papirus-Dark or Papirus-Light. Like the GTK theme, its
+# ~/.local/share/icons holds recolored copies of just those folder icons, and
+# the few apps shown with their own icon (own_icons, below), and inherits the
+# rest from Papirus-Dark or Papirus-Light. Like the GTK theme, its
 # name alternates so open apps reload it. A theme's icons.theme can still name
 # an installed icon theme to use instead.
 icons_dir="${XDG_DATA_HOME:-$HOME/.local/share}/icons"
@@ -157,6 +158,28 @@ if [[ -d $theme/22x22/places && -d $small ]]; then
     directories+=("16x16/places" "16x16@2x/places")
     sections+=$'\n[16x16/places]\nContext=Places\nSize=16\nType=Fixed\n\n[16x16@2x/places]\nContext=Places\nSize=16\nScale=2\nType=Fixed\n'
   fi
+fi
+
+# An app's own icon in place of Papirus' drawing of it: "<the icon the app
+# installs, under hicolor> <every name Papirus has for the app>". LocalSend's
+# logo has no background, and Papirus draws it on a light tile, in dark themes
+# too. The links are made whether or not the app is installed, so its icon is
+# there the moment it is: an icon theme passes over a link to nothing, and
+# Papirus' drawing shows until then.
+own_icons=(
+  "256x256/apps/localsend.png localsend localsend_app org.localsend.localsend_app"
+)
+for entry in "${own_icons[@]}"; do
+  read -r -a words <<<"$entry"
+  own=${words[0]}
+  mkdir -p "$theme/scalable/apps"
+  for name in "${words[@]:1}"; do
+    ln -s "$system_icons/hicolor/$own" "$theme/scalable/apps/$name.${own##*.}"
+  done
+done
+if [[ -d $theme/scalable/apps ]]; then
+  directories+=("scalable/apps")
+  sections+=$'\n[scalable/apps]\nContext=Applications\nSize=256\nMinSize=8\nMaxSize=512\nType=Scalable\n'
 fi
 
 IFS=,

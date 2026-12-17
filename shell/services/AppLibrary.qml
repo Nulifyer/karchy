@@ -16,10 +16,12 @@ Item {
   property var configuredHiddenEntryIds: ({})
   property var desktopHiddenEntryIds: ({})
 
-  // Maps an icon name to a file on disk (e.g. "omacut" -> ".../apps/omacut.svg").
-  // Used as a fallback for icons that Qt's themed lookup misses because they were
-  // installed after this process started (its icon cache never re-scans). Refreshed
-  // whenever the app list changes, so newly installed apps get their icon live.
+  // Maps an icon name to a file on disk (e.g. "omacut" -> ".../apps/omacut.svg"):
+  // the file the icon theme gives for it, as icon-index.sh says, so the menu
+  // shows the icon the overview and the window switcher show. Qt's own lookup
+  // misses an icon installed after this process started (its icon cache never
+  // re-scans); this is refreshed whenever the app list changes and the menu
+  // opens, so newly installed apps get their icon live.
   property var iconIndex: ({})
   property var pendingIconIndex: ({})
 
@@ -170,24 +172,13 @@ Item {
     root.appsChanged()
   }
 
+  // The menu draws an app's icon at Style.font.iconLarge; the list holds the
+  // drawing the theme makes for that size on the sharpest screen.
   function iconIndexScanCommand() {
-    // List app/device icons across the XDG icon dirs and /usr/share/pixmaps as
-    // "<path>" lines. Some desktop entries, such as Print Settings, use device
-    // icons like "printer" instead of app icons. SVGs are emitted before PNGs
-    // so the parser, which keeps the first hit per name, prefers scalable icons.
-    // Within each icon dir, PNGs go largest size first, so a 256x256 beats a 32x32.
-    return [
-      'dirs="$HOME/.icons $HOME/.local/share/icons";',
-      'IFS=":"; for d in ${XDG_DATA_DIRS:-/usr/local/share:/usr/share}; do dirs="$dirs $d/icons"; done; unset IFS;',
-      '{',
-      '  for base in $dirs; do',
-      '    [[ -d $base ]] && find "$base" \\( -path "*/apps/*" -o -path "*/devices/*" \\) \\( -name "*.svg" -o -name "*.png" \\) 2>/dev/null;',
-      '    echo;',
-      '  done;',
-      '  find /usr/share/pixmaps -maxdepth 1 \\( -name "*.svg" -o -name "*.png" \\) 2>/dev/null;',
-      '} | awk -v OFS="\\t" \'!length { dir++; next } /\\.svg$/ { print 0, 0, 0, $0; next } { print 1, dir, (match($0, /\\/[0-9]+x[0-9]+[@\\/]/) ? substr($0, RSTART + 1) + 0 : 0), $0 }\'',
-      '  | sort -s -t $\'\\t\' -k1,1n -k2,2n -k3,3nr | cut -f 4-'
-    ].join(' ')
+    var scale = 1
+    var screens = Quickshell.screens
+    for (var i = 0; i < screens.length; i++) scale = Math.max(scale, Math.ceil(screens[i].devicePixelRatio || 1))
+    return Util.shellQuote(root.karchyPath + "/shell/services/icon-index.sh") + " " + Math.round(Style.font.iconLarge) + " " + scale
   }
 
   function indexIconLine(path) {

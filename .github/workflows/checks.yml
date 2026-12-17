@@ -193,6 +193,10 @@ jobs:
         run: lua tests/window-stacking.lua
       - name: karchy desktop, window and app answer in karchy's workspace numbers, pick windows and apps, and take screenshots without an overlay (D-352)
         run: tests/desktop.sh
+      - name: The menu's app icons are the icon theme's, in the drawing for their size
+        run: tests/icon-index.sh
+      - name: LocalSend shows its own logo through karchy's icon theme (D-370)
+        run: tests/theme-own-icons.sh
       - name: karchy ports names each port's program, project and chat, container or service, and finds a free one (D-366)
         run: tests/ports.sh
       - name: Settings › Accessibility saves and applies, the magnifier steps and the pointer size is handed over once (D-341)
