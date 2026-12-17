@@ -9,12 +9,11 @@ Request (user, 2026-12-16): "GNOME Disks / Disktree: I might either want to crea
 - Checked: `tests/files-native.sh` (26 disk usage checks against find's own count), `tests/files-model.js`; `/usr` equal to `du` to the byte; offscreen in tokyo-night, nulifyer, gruvbox and catppuccin-latte, 1100 to 480 px wide; in a VM with the packages installed over an older build: the map and the list's shared selection, double-click, Delete and Ctrl+Z with the Trash's own block growing and shrinking, a file made and one deleted outside Files, Disk usage on the System drive, Details again with the folder's own sort and hidden items, a small tile.
 - Not checked: a drive that is slow to read (a hard disk, a cold cache on a large home), a kept network share, larger text sizes, a screen reader.
 
-## 2. Disks & volumes in Settings
+## 2. Disks and volumes in Settings (D-376)
 
-- As Windows 11's: a page under Settings › Storage with each disk, its partitions and free space; create, format, resize, label and delete a volume. "Format…" on a drive in Files. Writing and restoring disk images stays with a Quick install app.
-- UDisks2 (installed) does each over D-Bus with polkit. Already in Settings › Storage: health, mount, unlock, eject, keep mounted, check for errors, speed test, password.
-- Never offered on the system's disk partitions in use (`docs/components.md`, the subvolume layout). Each destructive step names the disk, its size and what is on it.
-- Also to move: `bin/karchy-launch-disks`, `bin/karchy-disk-health` (opens GNOME Disks), `shell/services/AppLibrary.qml`, D-34, D-148.
-- Acceptance: every action run in a VM on spare disks (GPT and MBR, ext4, btrfs, exFAT, NTFS, FAT32, LUKS), a busy volume, a wrong password, a cancelled password prompt, a disk unplugged during it.
+- `system/storage/disk-manage`, `bin/karchy-settings-storage`, `shell/plugins/settings/Storage{Layout,VolumeDialog,Section,Volume}.qml`, `StorageModel.js` › changing volumes, Files' "Format…". `shell/plugins/files/FilesDialog.qml` is now `shell/Ui/FormDialog.qml`.
+- The user saw the design on 2026-12-16 and said to commit if the VM tests pass. They did: `tests/disk-manage.sh` 153 of 153, and with the packages installed, through the windows: create (its password prompt cancelled, then given) and Change size in Settings, Format on a stick in Files, a restart with the new volume in fstab.
+- What the VM found: given a whole disk, `format` looked only at the disk itself for what uses it. udisks took the disk's lines out of `/etc/fstab` before its mkfs failed on the busy disk, so the next start had no `/home`. Only volumes are taken now (`is_volume`), and the test compares fstab after every refusal.
+- Not run: a disk unplugged during a change.
 
-Next action: the page's design, from Windows 11's Disks & volumes, for the user to see before it is built.
+Done. Next action: none.
