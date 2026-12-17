@@ -41,7 +41,6 @@ Item {
   property var shown: null
   readonly property int waiting: Math.max(0, requests.length - 1)
 
-  property bool closing: false
   property bool submitted: false
   property string currentMessage: ""
   property string currentPrompt: ""
@@ -81,7 +80,10 @@ Item {
   property bool laptopClosed: false
   property int shakeOffset: 0
 
-  readonly property bool dialogVisible: shown !== null || closing
+  // The card is there while a request is asked and gone the moment the last
+  // one is answered, cancelled or withdrawn: the keyboard and the pointer go
+  // straight back to what was being done.
+  readonly property bool dialogVisible: shown !== null
   // We show one method at a time. Fingerprint owns the dialog while PAM is
   // waiting on the reader (lid open, sensor enrolled); the moment PAM asks for
   // a password — including immediately when the lid is shut and the clamshell
@@ -181,8 +183,7 @@ Item {
       show(next)
     } else {
       shown = null
-      closing = true
-      closeTimer.restart()
+      resetSnapshot()
     }
   }
 
@@ -203,14 +204,11 @@ Item {
       show(next)
     } else {
       shown = null
-      closing = true
-      closeTimer.restart()
+      resetSnapshot()
     }
   }
 
   function show(flow) {
-    closeTimer.stop()
-    closing = false
     shown = flow
     failed = false
     submitted = false
@@ -262,16 +260,6 @@ Item {
     passwordInput.text = ""
     shakeAnimation.restart()
     Qt.callLater(refocus)
-  }
-
-  Timer {
-    id: closeTimer
-    interval: 300
-    repeat: false
-    onTriggered: {
-      closing = false
-      resetSnapshot()
-    }
   }
 
   Timer {

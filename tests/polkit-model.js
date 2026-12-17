@@ -1,4 +1,4 @@
-// The password prompt's words and its order of requests. Usage: node tests/polkit-model.js "$PWD"
+// The password prompt's words, its order of requests, and when its card is there. Usage: node tests/polkit-model.js "$PWD"
 const assert = require("assert")
 const M = require(process.argv[2] + "/shell/plugins/polkit/PolkitModel.js")
 const eq = (a, b) => assert.deepStrictEqual(a, b)
@@ -66,5 +66,73 @@ eq(M.breakable("Set the time zone."), "Set the time zone.")
 // The publisher, from pkaction --verbose.
 eq(M.vendorFromPkaction("org.freedesktop.timedate1.set-timezone:\n  description:       Set system timezone\n  vendor:            The systemd Project\n  vendor_url:        https://systemd.io\n"), "The systemd Project")
 eq(M.vendorFromPkaction(""), "")
+
+// The card (PolkitAgent.qml) is there while a request is asked and gone the
+// moment the last one is answered, cancelled or withdrawn: nothing holds the
+// overlay, and with it the keyboard, for a while longer. Its own functions
+// run here against stand-ins for the field, the timers and polkit's flows.
+const vm = require("vm")
+const agentQml = require("fs").readFileSync(process.argv[2] + "/shell/plugins/polkit/PolkitAgent.qml", "utf8")
+const agentFunction = name => agentQml.match(new RegExp("^  function " + name + "\\([^)]*\\) \\{[\\s\\S]*?\\n  \\}", "m"))[0]
+const handler = name => agentQml.match(new RegExp("^    function " + name + "\\(\\) \\{[\\s\\S]*?\\}$", "m"))[0]
+const visibleWhen = agentQml.match(/readonly property bool dialogVisible: (.+)/)[1]
+function agent() {
+  const timer = () => ({ running: false, restart() { this.running = true }, stop() { this.running = false } })
+  const scope = {
+    PolkitModel: M, requests: [], shown: null, closing: false, submitted: false, failed: false, settling: false,
+    switchingIdentity: false, userName: "tester", currentMessage: "", currentPrompt: "", currentIdentity: "",
+    currentVendor: "", choices: [], chosen: -1, responseRequired: false, responseVisible: false, noted: 0,
+    passwordInput: { text: "" }, closeTimer: timer(), settleTimer: timer(), vendorProc: { running: false, command: [] },
+    Qt: { callLater() {} }, refreshLidState() {}, refocus() {}, noteWithdrawn() { scope.noted += 1 },
+  }
+  scope.root = scope
+  vm.createContext(scope)
+  vm.runInContext(["resetSnapshot", "syncFromFlow", "setIdentity", "addRequest", "removeRequest", "pruneWithdrawn", "show", "cancelRequest"]
+    .map(agentFunction).concat([handler("onAuthenticationSucceeded"), handler("onAuthenticationRequestCancelled")]).join("\n"), scope)
+  scope.visible = () => vm.runInContext("(" + visibleWhen + ")", scope)
+  return scope
+}
+const flow = message => ({ message, actionId: "", identities: [tester], selectedIdentity: tester, isResponseRequired: true,
+  cancelled: 0, cancelAuthenticationRequest() { this.cancelled += 1 } })
+{
+  // Answered: polkit says the password was right.
+  const s = agent(), f = flow("Set the time zone")
+  s.addRequest(f)
+  eq([s.visible(), s.currentMessage], [true, "Set the time zone"])
+  s.passwordInput.text = "typed"; s.submitted = true
+  s.onAuthenticationSucceeded()
+  eq([s.visible(), s.requests.length, s.currentMessage, s.passwordInput.text, s.submitted], [false, 0, "", "", false])
+  // The next request is a card of its own.
+  s.addRequest(flow("Install an app"))
+  eq([s.visible(), s.currentMessage, s.settling], [true, "Install an app", false])
+}
+{
+  // Cancelled by the person (Escape, the Cancel button): gone at once, and polkit is told.
+  const s = agent(), f = flow("Set the time zone")
+  s.addRequest(f)
+  s.cancelRequest()
+  eq([s.visible(), f.cancelled, s.noted], [false, 1, 0])
+}
+{
+  // Cancelled by polkit, or the program went away.
+  const s = agent()
+  s.addRequest(flow("Set the time zone"))
+  s.onAuthenticationRequestCancelled()
+  eq([s.visible(), s.noted], [false, 1])
+  const w = agent()
+  w.addRequest(flow("Set the time zone"))
+  w.requests = [null]
+  w.pruneWithdrawn()
+  eq([w.visible(), w.requests.length, w.noted], [false, 0, 1])
+}
+{
+  // With another request waiting, the card stays for it.
+  const s = agent(), first = flow("Set the time zone"), second = flow("Install an app")
+  s.addRequest(first); s.addRequest(second)
+  s.onAuthenticationSucceeded()
+  eq([s.visible(), s.shown === first, s.currentMessage], [true, true, "Set the time zone"])
+  s.cancelRequest()
+  eq(s.visible(), false)
+}
 
 console.log("polkit-model: ok")
