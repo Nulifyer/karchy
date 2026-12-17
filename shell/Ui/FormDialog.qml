@@ -4,9 +4,9 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 
-// A question the window asks over itself, drawn as Ui/ConfirmDialog is (the
+// A question a window asks over itself, drawn as ConfirmDialog is (the
 // scrim, the popup card) for questions with fields or more than two answers:
-// a name already taken, a share's password, a network location to add.
+// a name already taken, a share's password, a volume to format.
 // Tab walks the fields and buttons (the window disables what is behind, so
 // Tab never reaches it); Escape answers `escaped`.
 FocusScope {
@@ -98,6 +98,13 @@ FocusScope {
         id: buttonRow
         Layout.alignment: Qt.AlignRight
         Layout.maximumWidth: parent.width
+        // All in one row where they fit, also after a label got longer: a
+        // Flow by itself keeps the width it had.
+        Layout.preferredWidth: {
+          let sum = 0, shown = 0
+          for (let i = 0; i < children.length; i++) if (children[i].visible) { sum += children[i].width; shown++ }
+          return Math.ceil(sum + Math.max(0, shown - 1) * spacing)
+        }
         Layout.topMargin: Style.spacing.md
         spacing: Style.spacing.controlGap
       }

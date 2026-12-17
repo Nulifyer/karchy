@@ -6,7 +6,7 @@ import qs.Commons
 import qs.Commons as Commons
 // Files' own folder, imported so Quickshell makes its types known: loaded
 // only through the Loaders below, Window.qml found no Explorer, Explorer no
-// FilesDialog.
+// FormDialog.
 import "plugins/files"
 
 // Files in a process of its own (D-211): Files' windows, other apps' Open

@@ -12,7 +12,7 @@ import "Model.js" as Model
 // shows, off the GUI thread; several items show their total. Windows'
 // General tab, with Linux's owner, group and others in place of its
 // Security tab, worded as GNOME Files words them.
-FilesDialog {
+FormDialog {
   id: root
 
   property var locations: []

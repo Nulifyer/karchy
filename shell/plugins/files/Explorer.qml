@@ -1702,7 +1702,7 @@ Item {
     }
 
     // The destination already has the name: replace it, keep both, or skip.
-    FilesDialog {
+    FormDialog {
       id: conflictDialog
       anchors.fill: parent
       readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" && j.question.kind !== "password" })[0] || null
@@ -1733,7 +1733,7 @@ Item {
     }
 
     // A protected archive's password, asked by its extraction (D-208).
-    FilesDialog {
+    FormDialog {
       id: archivePasswordDialog
       anchors.fill: parent
       readonly property var job: FileOps.jobs.filter(function(j) { return j.state === "asking" && j.question.kind === "password" })[0] || null
@@ -1766,7 +1766,7 @@ Item {
     }
 
     // Extract All (D-208): where the files go, asked as Explorer asks it.
-    FilesDialog {
+    FormDialog {
       id: extractDialog
       anchors.fill: parent
       property string archive: ""
@@ -1819,7 +1819,7 @@ Item {
     }
 
     // A share's sign-in, asked by GIO while connecting.
-    FilesDialog {
+    FormDialog {
       id: passwordDialog
       anchors.fill: parent
       property var q: ({})
@@ -1896,7 +1896,7 @@ Item {
 
     // A question GIO asks while connecting, with its own choices: GIO's
     // message is a first line and the explanation under it.
-    FilesDialog {
+    FormDialog {
       id: questionDialog
       anchors.fill: parent
       property var q: ({ choices: [] })
@@ -1931,7 +1931,7 @@ Item {
 
     // Drives › Add a network location: an address to open, pinned so it is
     // in the sidebar next time.
-    FilesDialog {
+    FormDialog {
       id: locationDialog
       anchors.fill: parent
       property string error: ""

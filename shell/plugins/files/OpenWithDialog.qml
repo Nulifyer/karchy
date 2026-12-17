@@ -13,7 +13,7 @@ import Karchy.Files
 // own "Select an app to open this file" does. From Properties' Change… it
 // only chooses the default, with OK. The default is written to
 // ~/.config/mimeapps.list, where Settings › Default apps reads it.
-FilesDialog {
+FormDialog {
   id: root
 
   // The file: { name, path, location, mime, typeName }.

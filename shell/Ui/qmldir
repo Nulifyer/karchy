@@ -24,6 +24,7 @@ FieldNote 1.0 FieldNote.qml
 FilterInput 1.0 FilterInput.qml
 FolderWatch 1.0 FolderWatch.qml
 FocusRing 1.0 FocusRing.qml
+FormDialog 1.0 FormDialog.qml
 IconContentBounds 1.0 IconContentBounds.qml
 InfoTip 1.0 InfoTip.qml
 InlineMessage 1.0 InlineMessage.qml
