@@ -164,7 +164,9 @@ if command -v systemd-analyze >/dev/null; then
   # Only karchy's memory drop-in of the user manager's: the others name units that aren't here.
   find "$units/user@.service.d" -type f ! -name 10-karchy-memory.conf -delete
   printf '[Unit]\nDescription=stand-in\n' | tee "$units/user.slice" "$units/user-1000.slice" "$units/app.slice" "$units/session.slice" >/dev/null
-  printf '[Service]\nExecStart=/usr/bin/true\n' >"$units/user@.service"
+  # No default dependencies: an older systemd (255, on a CI runner) looks for
+  # sysinit.target among these stand-ins and complains that it isn't there.
+  printf '[Unit]\nDefaultDependencies=no\n[Service]\nExecStart=/usr/bin/true\n' >"$units/user@.service"
   mkdir -p "$work/run"
   complaints() {
     SYSTEMD_UNIT_PATH=$units XDG_RUNTIME_DIR=$work/run systemd-analyze "$@" --man=no 2>&1 |
