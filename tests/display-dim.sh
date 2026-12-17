@@ -84,8 +84,10 @@ stub karchy-osd <<'STUB'
 #!/bin/bash
 exit 0
 STUB
+# What the shell is told, in a file of its own: it is told in the background.
 stub karchy-shell <<'STUB'
 #!/bin/bash
+echo "$*" >>"$KARCHY_TEST_LOG.shell"
 exit 0
 STUB
 stub karchy-powerprofiles-set <<'STUB'
@@ -217,6 +219,27 @@ display dim 10
 display on
 is "wake while dimmed: the level back before the screen is lit" "$(state) $(log | sed 's/hyprctl monitors -j;//')" \
   '600 none set 100;set 600;hyprctl dispatch hl.dsp.dpms({ action = "enable" });'
+
+# The battery service counts the screen-on time (the power panel's history),
+# so each one tells it, also a wake that finds the screen already lit.
+told() {
+  local i
+  for (( i = 0; i < 50; i++ )); do [[ -s $work/log.shell ]] && break; sleep 0.1; done
+  cat "$work/log.shell" 2>/dev/null
+  rm -f "$work/log.shell"
+}
+rm -f "$work/log.shell"
+display off
+is "screen off: the battery service is told" "$(told)" "-q battery screen off"
+display on
+is "screen on: the battery service is told" "$(told)" "-q battery screen on"
+sed -i 's/"dpmsStatus": false/"dpmsStatus": true/' "$work/bin/hyprctl"
+display on
+is "a wake with the screen already lit tells it too" "$(told)" "-q battery screen on"
+sed -i 's/"dpmsStatus": true/"dpmsStatus": false/' "$work/bin/hyprctl"
+display 50%
+sleep 0.3
+is "a brightness change says nothing about the screen" "$(cat "$work/log.shell" 2>/dev/null)" ""
 
 # ----------------------------------------------------- a write that fails
 screen 600

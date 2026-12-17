@@ -50,6 +50,75 @@ Item {
     property string warned: ""
   }
 
+  // The battery's last 24 hours, for the power panel and Settings › Power:
+  // a tally per hour of the screen-on time, the time on external power, the
+  // battery used and the level (BatteryModel.recordUsage). Nothing ticks: a
+  // record is made when UPower reports the level or the charger changing,
+  // when karchy-brightness-display turns the screen off or on, when logind
+  // says the computer is about to sleep, has woken or is shutting down, and
+  // when the panel or the page asks for the tallies. They are kept in
+  // ~/.local/state/karchy/battery-usage.json (BatteryModel.shouldSaveUsage
+  // says when), so they outlast the shell.
+  property var usage: ({})
+  property var usageHeld: null
+  property real usageSavedAt: 0
+  property real usageSavedLevel: -1
+  property bool screenOn: true
+  property bool asleep: false
+  readonly property bool hasBattery: !!(UPower.displayDevice && UPower.displayDevice.isPresent)
+  readonly property string stateHome: Quickshell.env("XDG_STATE_HOME") || (Quickshell.env("HOME") + "/.local/state")
+
+  FileView {
+    id: usageFile
+    path: root.stateHome + "/karchy/battery-usage.json"
+    blockLoading: true
+    atomicWrites: true
+    printErrors: false
+  }
+
+  function recordUsage(save) {
+    if (!hasBattery) return
+    if (!usageHeld) usage = BatteryModel.parseUsage(usageFile.text())
+
+    var now = {
+      at: Math.floor(Date.now() / 1000),
+      plugged: !UPower.onBattery,
+      screenOn: screenOn,
+      asleep: asleep,
+      level: Math.round(UPower.displayDevice.percentage * 1000) / 10
+    }
+    var write = BatteryModel.shouldSaveUsage(usageSavedAt, usageSavedLevel, now, save)
+    usage = BatteryModel.recordUsage(usage, usageHeld, now)
+    usageHeld = now
+    if (!write) return
+    usageSavedAt = now.at
+    usageSavedLevel = now.level
+    usageFile.setText(JSON.stringify(usage) + "\n")
+  }
+
+  // The tallies up to this moment, for whoever is about to draw them.
+  function currentUsage() {
+    recordUsage(false)
+    return usage
+  }
+
+  // A record shares out the stretch behind it as things were until now, and
+  // starts the next one as they are from now.
+  function setScreenOn(on) {
+    if (screenOn === on) return
+    screenOn = on
+    recordUsage(true)
+  }
+
+  // The stretch up to a sleep is recorded awake and the sleep itself asleep;
+  // a shutdown saves what the hour has so far.
+  function noteSleepSignal(line) {
+    var signal = BatteryModel.sleepSignal(line)
+    if (signal === "") return
+    if (signal !== "shutdown") asleep = signal === "sleep"
+    recordUsage(true)
+  }
+
   function batteryPercentage() {
     return BatteryModel.batteryPercentage(UPower.displayDevice)
   }
@@ -159,6 +228,23 @@ Item {
     command: ["bash", "-c", "for title in battery.lowTitle battery.criticalTitle; do karchy-shell -q notifications dismiss \"$(karchy-i18n \"$title\")\"; done"]
   }
 
+  // logind's signals for sleep, wake and shutdown, on a computer with a
+  // battery; started again if it ends (the system bus restarting).
+  Process {
+    id: sleepWatch
+    running: root.hasBattery
+    command: ["setpriv", "--pdeathsig", "TERM", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
+    stdout: SplitParser {
+      onRead: function(line) { root.noteSleepSignal(line) }
+    }
+    onExited: if (root.hasBattery) sleepWatchRetry.restart()
+  }
+  Timer {
+    id: sleepWatchRetry
+    interval: 30000
+    onTriggered: if (root.hasBattery && !sleepWatch.running) sleepWatch.running = true
+  }
+
   Process {
     id: powerProfileProcess
     onExited: {
@@ -198,6 +284,10 @@ Item {
     target: "battery"
 
     function refreshPowerProfile(): void { root.refreshPowerProfile() }
+    // karchy-brightness-display, when it turns the screen off ("off") or on.
+    function screen(state: string): void { root.setScreenOn(state !== "off") }
+    // The hourly tallies of the last 24 hours, as they are kept.
+    function usage(): string { return JSON.stringify(root.currentUsage()) }
 
     function status(): string {
       var sample = root.batterySample()
@@ -216,15 +306,25 @@ Item {
   // warnings follow those signals; nothing polls.
   Connections {
     target: UPower.displayDevice
-    function onPercentageChanged() { root.checkBattery() }
+    function onPercentageChanged() {
+      root.checkBattery()
+      root.recordUsage(false)
+    }
     function onStateChanged() { root.checkBattery() }
-    function onIsPresentChanged() { root.checkBattery() }
-    function onReadyChanged() { root.checkBattery() }
+    function onIsPresentChanged() {
+      root.checkBattery()
+      root.recordUsage(false)
+    }
+    function onReadyChanged() {
+      root.checkBattery()
+      root.recordUsage(false)
+    }
   }
 
   Connections {
     target: UPower
     function onOnBatteryChanged() {
+      root.recordUsage(true)
       root.applyPowerSource()
       root.checkBattery()
       root.refreshPowerProfile()
@@ -236,5 +336,8 @@ Item {
     root.runPendingPowerCommand()
     root.checkBattery()
     root.refreshPowerProfile()
+    root.recordUsage(false)
   }
+
+  Component.onDestruction: root.recordUsage(true)
 }

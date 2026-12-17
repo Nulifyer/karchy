@@ -227,12 +227,21 @@ fi
 
 step="$1"
 
+# The shell's battery service counts the screen-on time of the last 24 hours
+# (the power panel's history): it is told when the screen goes off and on,
+# without waiting for it.
+tell_battery_service() {
+  karchy-shell -q battery screen "$1" >/dev/null 2>&1 &
+}
+
 if [[ $step == "off" ]]; then
   hyprctl dispatch 'hl.dsp.dpms({ action = "disable" })' >/dev/null 2>&1
+  tell_battery_service off
   # Back to its level while it is dark, so it does not light up dim.
   dim_locked undim_now
   exit 0
 elif [[ $step == "on" ]]; then
+  tell_battery_service on
   dim_locked undim_now
   # Skip the dispatch when every active display is already lit: a redundant
   # DPMS enable right after system resume forces another modeset, which blanks
