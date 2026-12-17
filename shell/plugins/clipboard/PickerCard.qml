@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls as Controls
 import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
@@ -9,7 +10,10 @@ import "ClipboardHistory.js" as ClipboardHistory
 // the cursor is. Shift+Enter only copies it, Alt+Enter opens it in its app,
 // Ctrl+P pins or unpins it (a pinned entry stays through Clear and a
 // restart), Delete removes it and Shift+Delete clears everything that is not
-// pinned. The entries and every change to them belong to Service.qml.
+// pinned. The pointer has the same: Pin and Delete on the row under it, Copy
+// and Open under the preview, which scrolls when the entry is longer than
+// it, and Clear all beside the search. The entries and every change to them
+// belong to Service.qml.
 //
 // This is the picker's card; Clipboard.qml puts it over the dimmed screen,
 // and tools/shell-render.d/ClipboardGallery.qml in a window.
@@ -321,7 +325,8 @@ BorderSurface {
       Text {
         textFormat: Text.PlainText
         anchors.left: parent.left
-        anchors.right: parent.right
+        anchors.right: clearButton.visible ? clearButton.left : parent.right
+        anchors.rightMargin: clearButton.visible ? root.contentSpacing : 0
         anchors.verticalCenter: parent.verticalCenter
         text: root.filterText || Commons.I18n.t("clipboard.search")
         color: root.foreground
@@ -329,6 +334,22 @@ BorderSurface {
         font.family: root.fontFamily
         font.pixelSize: Style.font.heading
         elide: Text.ElideRight
+      }
+
+      // Shift+Delete for the pointer, as Windows has it at the top of its
+      // clipboard history. Not there when only pinned entries are left:
+      // they stay through a clear.
+      Button {
+        id: clearButton
+        visible: !!root.store && root.store.unpinnedCount > 0
+        anchors.right: parent.right
+        anchors.verticalCenter: parent.verticalCenter
+        text: Commons.I18n.t("clipboard.clearAll")
+        foreground: root.foreground
+        accent: root.selectedText
+        fontFamily: root.fontFamily
+        bordered: true
+        onClicked: root.requestClearHistory()
       }
     }
 
@@ -458,6 +479,7 @@ BorderSurface {
         }
 
         Item {
+          id: previewPane
           width: parent.width / 2
           height: parent.height
           clip: true
@@ -466,6 +488,12 @@ BorderSurface {
             var revision = root.displayRevision
             return displayModel.count > 0 && root.selectedIndex >= 0 && root.selectedIndex < displayModel.count ? displayModel.get(root.selectedIndex) : null
           }
+          readonly property bool hasEntry: activeRow !== null
+          readonly property bool hasPicture: hasEntry && activeRow.previewImage.length > 0
+          // Another entry starts from its top; the same one pinned or moved
+          // stays where it was read to.
+          readonly property string entryId: hasEntry ? activeRow.entryId : ""
+          onEntryIdChanged: previewFlick.contentY = 0
 
           Rectangle {
             visible: displayModel.count > 0
@@ -476,34 +504,73 @@ BorderSurface {
             color: Util.alpha(root.borderColor, Style.opacity.ring)
           }
 
-          Text {
-            textFormat: Text.PlainText
-            visible: parent.activeRow && !parent.activeRow.previewImage
-            anchors.fill: parent
+          // The whole entry, as much of it as the history keeps: longer
+          // than the pane, it scrolls, and the bar at its edge says so.
+          Flickable {
+            id: previewFlick
+            WheelScroll { line: previewText.font.pixelSize * 1.5 }
+            visible: previewPane.hasEntry && !previewPane.hasPicture
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.bottom: previewActions.top
             anchors.leftMargin: root.contentMargin
-            anchors.rightMargin: 0
-            anchors.topMargin: 0
-            anchors.bottomMargin: 0
-            text: parent.activeRow ? parent.activeRow.fullText : ""
-            color: root.foreground
-            font.family: root.fontFamily
-            font.pixelSize: Style.font.title
-            wrapMode: Text.WrapAnywhere
-            elide: Text.ElideRight
-            verticalAlignment: Text.AlignTop
+            anchors.bottomMargin: root.contentSpacing
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: width
+            contentHeight: previewText.implicitHeight
+            Controls.ScrollBar.vertical: ListScrollBar {}
+
+            Text {
+              id: previewText
+              textFormat: Text.PlainText
+              // Room for the scroll bar, there or not, so the lines break
+              // at the same place either way.
+              width: previewFlick.width - Style.spacing.lg
+              text: previewPane.hasEntry ? previewPane.activeRow.fullText : ""
+              color: root.foreground
+              font.family: root.fontFamily
+              font.pixelSize: Style.font.title
+              wrapMode: Text.WrapAnywhere
+            }
           }
 
           SizedImage {
-            visible: parent.activeRow && parent.activeRow.previewImage
-            anchors.fill: parent
-            anchors.leftMargin: root.contentMargin
-            anchors.rightMargin: 0
-            anchors.topMargin: 0
-            anchors.bottomMargin: 0
-            url: parent.activeRow ? parent.activeRow.previewImage : ""
+            visible: previewPane.hasPicture
+            anchors.fill: previewFlick
+            url: previewPane.hasEntry ? previewPane.activeRow.previewImage : ""
             verticalAlignment: Image.AlignTop
             asynchronous: true
             smooth: true
+          }
+
+          // Shift+Enter and Alt+Enter for the pointer; a click on the row
+          // pastes.
+          Row {
+            id: previewActions
+            visible: previewPane.hasEntry
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            spacing: Style.spacing.controlGap
+
+            Button {
+              text: Commons.I18n.t("common.copy")
+              foreground: root.foreground
+              accent: root.selectedText
+              fontFamily: root.fontFamily
+              bordered: true
+              onClicked: root.copyIndex(root.selectedIndex)
+            }
+
+            Button {
+              text: Commons.I18n.t("common.open")
+              foreground: root.foreground
+              accent: root.selectedText
+              fontFamily: root.fontFamily
+              bordered: true
+              onClicked: root.openIndex(root.selectedIndex)
+            }
           }
         }
       }

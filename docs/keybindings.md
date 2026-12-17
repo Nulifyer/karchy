@@ -73,6 +73,8 @@ Super+V (as Win+V) and Super+Ctrl+V open the history of what was copied: text, i
 | Shift+Delete | Clear all that is not pinned (asks first) |
 | Escape | Clear the search, then close |
 
+The pointer has the same: Pin and Delete on the row under it, Copy and Open under the preview, and Clear all beside the search. A preview longer than its pane scrolls.
+
 ## Shell and system
 
 | Key | Action | Tag |
