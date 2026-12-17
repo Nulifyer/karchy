@@ -286,6 +286,8 @@ jobs:
         run: tests/setup-sshd.sh
       - name: A disk speed test leaves no scratch files, however it ends
         run: tests/disk-speedtest.sh
+      - name: The shell's watchers end with a shell that crashed or was killed
+        run: tests/shell-watchers.sh
 
   installer:
     runs-on: ubuntu-latest

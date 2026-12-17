@@ -465,11 +465,12 @@ QtObject {
   }
 
   // Quickshell does not take its Process children with it when it stops, so
-  // every shell restart leaves this watcher running, reparented to init
-  // (63 of them on one long-lived machine). Before starting our own, stop
-  // any plugin watcher whose parent is no longer a shell; a live shell's
-  // watcher — parented to it — is left alone. The [i] keeps this script's
-  // own command line from matching its search.
+  // every shell restart left this watcher running, reparented to init
+  // (63 of them on one long-lived machine). The watcher now starts through
+  // setpriv, so the kernel ends it with its shell; this stops the ones an
+  // earlier shell left: any plugin watcher whose parent is no longer a shell.
+  // A live shell's watcher — parented to it — is left alone. The [i] keeps
+  // this script's own command line from matching its search.
   property Process watcherReaper: Process {
     onExited: {
       addonWatcher.running = true
@@ -500,6 +501,7 @@ QtObject {
   // and the shell reloads its plugins to match.
   property Process addonWatcher: Process {
     command: [
+      "setpriv", "--pdeathsig", "TERM",
       "inotifywait",
       "-m",
       "-r",
