@@ -33,8 +33,18 @@ fi
 # Only a private launch needs the browser's flag, and probing a Firefox-family
 # browser's --help starts the whole binary, so ordinary launches skip it and
 # leave their arguments as they are.
+# --private counts only as an argument of its own: a web address or a search
+# with the word in it is passed on as it is.
+has_private=false
+for argument in "$@"; do
+  if [[ $argument == "--private" ]]; then
+    has_private=true
+    break
+  fi
+done
+
 private_flag="--private"
-if [[ " $* " == *" --private "* ]]; then
+if [[ $has_private == true ]]; then
   if $browser_exec --help 2>/dev/null | grep -q MOZ_LOG; then
     private_flag="--private-window"
   elif [[ $browser_exec =~ edge ]]; then
@@ -44,10 +54,19 @@ if [[ " $* " == *" --private "* ]]; then
   fi
 fi
 
-if ! karchy-cmd-browser-handoff "$browser_exec" "${@/--private/$private_flag}"; then
+launch_args=()
+for argument in "$@"; do
+  if [[ $argument == "--private" ]]; then
+    launch_args+=("$private_flag")
+  else
+    launch_args+=("$argument")
+  fi
+done
+
+if ! karchy-cmd-browser-handoff "$browser_exec" "${launch_args[@]}"; then
   systemd-run --user --quiet --collect --unit="karchy-browser-$(date +%s%N)" \
     --property=StandardOutput=null --property=StandardError=null \
-    uwsm-app -- "$browser_exec" "${@/--private/$private_flag}"
+    uwsm-app -- "$browser_exec" "${launch_args[@]}"
 fi
 
 url=""

@@ -2,8 +2,9 @@
 # The launch commands hand a command's words to the program as they are: a web
 # address or a file name is full of characters a shell acts on (&, ;, $), and
 # none of them runs. One string, a keybinding's own command line, is still
-# read by the shell. The scripts run for real against stand-ins for Hyprland,
-# setsid and the browser.
+# read by the shell. A private window's flag replaces the --private argument
+# only, never the same text inside an address. The scripts run for real
+# against stand-ins for Hyprland, setsid and the browser.
 # Usage: tests/launch-words.sh [checkout]   (default: this checkout)
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 fails=0
@@ -125,6 +126,15 @@ check "a TUI with no command is refused" 1 "$status"
 fresh
 karchy-launch-tui -n one >/dev/null 2>&1
 check "a command that looks like an option still names its window" "uwsm-app|--|xdg-terminal-exec|--app-id=org.karchy.-n|-e|-n|one" "$(started)"
+
+# --- karchy-launch-browser ---
+fresh
+karchy-launch-browser --private "https://example.com/--private-notes" >/dev/null 2>&1
+check "the private flag replaces the --private argument only" "test-browser|--incognito|https://example.com/--private-notes" "$(started)"
+
+fresh
+karchy-launch-browser "https://example.com/?q=a --private b" >/dev/null 2>&1
+check "--private inside an address opens no private window" "test-browser|https://example.com/?q=a --private b" "$(started)"
 
 (( fails == 0 )) && echo "launch-words: all as expected"
 exit "$fails"
