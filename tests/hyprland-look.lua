@@ -3,9 +3,9 @@
 -- curve and animation it is given.
 --
 --   - every animation runs a fifth quicker than Omarchy 4.5's
---   - variable refresh and direct scanout are left as Hyprland has them, off:
---     a display follows its own choice in Settings › Displays, and no
---     fullscreen window is handed to the screen directly
+--   - variable refresh is off, so a display has it only by its own choice in
+--     Settings › Displays, and direct scanout is left as Hyprland has it,
+--     off: no fullscreen window is handed to the screen directly
 --   - Glassy blurs what is behind a see-through surface, and leaves the
 --     workspace under an open special workspace sharp
 --
@@ -85,7 +85,7 @@ check("a window opening keeps its pop", animations.windowsIn and animations.wind
 check("workspaces change without an animation", animations.workspaces and animations.workspaces.enabled, false)
 check("animations are on", options["animations.enabled"], true)
 
-check("variable refresh is left to each display's own choice", options["misc.vrr"], nil)
+check("variable refresh is off until a display is given it", options["misc.vrr"], 0)
 check("no fullscreen window is scanned out directly", options["render.direct_scanout"], nil)
 check("no tearing", options["general.allow_tearing"], false)
 check("an HDR display follows fullscreen HDR content", options["render.cm_auto_hdr"], 1)

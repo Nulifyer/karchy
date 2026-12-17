@@ -68,6 +68,22 @@ check "arrange refuses a monitor it doesn't know" bash -c "! '$displays' arrange
 check "arrange refuses nothing to arrange" bash -c "! '$displays' arrange"
 check "a refused arrange changes nothing" jq -e --arg s "$small" '.monitors[$s].position == "200x0"' "$json"
 
+# Variable refresh: karchy's default is off (default/hypr/looknfeel.lua's
+# misc.vrr), and a display has it only by its own choice here, which is
+# written on that display's rule, where Hyprland reads it before the default.
+check "a display without a choice has no variable refresh on its rule" bash -c "grep -q 'hl.monitor' '$lua_file' && ! grep -q 'vrr' '$lua_file'"
+"$displays" set DP-3 vrr 2 >/dev/null
+check "a display's variable refresh is saved for it alone" jq -e --arg s "$small" --arg l "$large" '.monitors[$l].vrr == 2 and (.monitors[$s] | has("vrr") | not)' "$json"
+check "and written on its own rule" test "$(grep -c 'vrr = 2' "$lua_file")" = 1
+check "on the rule of that display" bash -c "grep -F 'vrr = 2' '$lua_file' | grep -qF 'desc:$large'"
+"$displays" set DP-3 vrr 0 >/dev/null
+check "off, once chosen, is written too" bash -c "grep -F 'vrr = 0' '$lua_file' | grep -qF 'desc:$large'"
+check "variable refresh takes 0, 1 or 2" bash -c "! '$displays' set DP-3 vrr 3"
+check "the Settings window's files load after karchy's look, so the choice is read last" bash -c "
+  look=\$(grep -n 'require(\"default.hypr.looknfeel\")' '$root/karchy/hypr/init.lua' | cut -d: -f1)
+  files=\$(grep -n '\"displays\", \"input\", \"power\", \"accessibility\"' '$root/karchy/hypr/init.lua' | cut -d: -f1)
+  [[ -n \$look && -n \$files ]] && ((look < files))"
+
 # Color modes, Hyprland's presets.
 for mode in auto srgb edid dcip3 dp3 adobe wide hdr hdredid; do
   check "color mode $mode" "$displays" set DP-3 cm "$mode"

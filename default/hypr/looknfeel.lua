@@ -129,6 +129,14 @@ hl.config({
     anr_missed_pings = 3,
     on_focus_under_fullscreen = 1,
     initial_workspace_tracking = 0,
+    -- Variable refresh is off until a display is given it in Settings ›
+    -- Displays, whose line for that display (its monitor rule's vrr) wins
+    -- over this. In fullscreen apps only, it blanks some Intel and AMD
+    -- displays at every change to and from fullscreen and can throw
+    -- fullscreen video back out. For the same reason no fullscreen window is
+    -- handed to the screen directly (render.direct_scanout stays off): each
+    -- hand-over is a mode change, a black flash.
+    vrr = 0,
     -- Let a fresh shell re-acquire the session lock after the lock client
     -- died, so karchy-restart-shell can recover the LOCK failsafe.
     allow_session_lock_restore = true,

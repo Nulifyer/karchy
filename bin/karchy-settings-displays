@@ -165,7 +165,8 @@ write_files() {
         line+=", position = $(lua_quote "$(jq -r --arg k "$key" '.monitors[$k].position // "auto"' <<<"$config")")"
         line+=", scale = $(jq -r --arg k "$key" '.monitors[$k].scale // "auto" | if type == "number" then tostring else "\"auto\"" end' <<<"$config")"
         line+=", transform = $(jq -r --arg k "$key" '.monitors[$k].transform // 0' <<<"$config")"
-        # Variable refresh only when chosen: Hyprland's default (off) otherwise.
+        # Variable refresh only when chosen: karchy's default (off,
+        # default/hypr/looknfeel.lua) otherwise.
         vrr=$(jq -r --arg k "$key" '.monitors[$k].vrr // empty' <<<"$config")
         [[ -z $vrr ]] || line+=", vrr = $vrr"
         # Advanced (Settings › Displays › Advanced): only what was chosen.
