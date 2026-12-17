@@ -306,6 +306,8 @@ jobs:
         run: tests/restart-hyprctl.sh
       - name: What karchy does for one kind of hardware happens there and nowhere else
         run: tests/hardware.sh
+      - name: Out of memory, the app that was closed is named
+        run: tests/out-of-memory.sh
 
   installer:
     runs-on: ubuntu-latest

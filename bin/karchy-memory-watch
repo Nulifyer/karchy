@@ -1,0 +1,169 @@
+#!/bin/bash
+
+# karchy:summary=Say which app was closed when the computer ran out of memory
+# karchy:hidden=true
+
+# What karchy-memory-watch.service runs in every session. When memory runs
+# out, systemd-oomd closes an app (app.slice.d/10-oomd.conf), or the kernel's
+# out-of-memory killer ends a process, and the app is simply gone. The user
+# manager records both in the journal, under a message id of its own and with
+# the unit's name; this follows those records (journalctl waits on the
+# journal's files, so nothing polls) and shows a notification that names the
+# app: "Firefox was closed to free memory."
+#
+# The kernel's record is the same when a unit ran into a limit of its own
+# (MemoryMax) as when the whole computer ran out, so the headline is "Out of
+# memory" and doesn't say whose.
+#
+# A unit that keeps running when one of its processes is ended
+# (OOMPolicy=continue: a terminal, foot's server) reads "A process in
+# Terminal was ended to free memory."
+
+set -uo pipefail
+
+# systemd's message ids (sd-messages.h): systemd-oomd killed a unit's
+# processes; the kernel's out-of-memory killer took one of a unit's.
+readonly OOMD_KILL=d989611b15e44c9dbf31e3c81256e4ed
+readonly KERNEL_KILL=fe6faa94e7774663a0da52717891d8ef
+
+# One kill can be recorded more than once, and an app that fills memory again
+# as soon as it is reopened is closed again: one notification a minute for
+# the same app.
+readonly REPEAT_SECONDS=60
+
+declare -A last_shown
+
+# A desktop entry's Name, by the entry's id: <id>.desktop, the id in lower
+# case, or an entry whose reverse-DNS name ends in it (org.mozilla.firefox).
+entry_name() {
+  local id=$1 dir file name
+  local -a dirs=()
+  [[ -n $id && $id != */* ]] || return 1
+  IFS=':' read -ra dirs <<<"${XDG_DATA_HOME:-$HOME/.local/share}:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+  for dir in "${dirs[@]}"; do
+    [[ -d $dir/applications ]] || continue
+    for file in "$dir/applications/$id.desktop" "$dir/applications/${id,,}.desktop" "$dir/applications/"*".$id.desktop"; do
+      [[ -f $file ]] || continue
+      name=$(awk '{ sub(/\r$/, "") }
+        /^\[/ { main = ($0 == "[Desktop Entry]") }
+        main && /^Name=/ { sub(/^Name=/, ""); print; exit }' "$file")
+      if [[ -n $name ]]; then
+        printf '%s' "$name"
+        return 0
+      fi
+    done
+  done
+  return 1
+}
+
+# The app a unit is, as the person knows it: the name of its desktop entry,
+# else the app's id, else the unit's own name. Nothing for a unit systemd
+# named itself (run-u12.service), which says nothing to anyone.
+#   app-<launcher>-<app id>-<random>.scope   uwsm
+#   app-<app id>-<pid>.scope                 GLib, Qt
+#   app-<app id>@autostart.service           systemd's XDG autostart
+# A "-" inside an app id is written \x2d, so the parts are split first and
+# unescaped after.
+app_name() {
+  local unit=$1 base part id n
+  local -a parts=() ids=()
+  base=${unit%.scope}
+  base=${base%.service}
+  [[ $base != "$unit" && -n $base ]] || return 0
+
+  if [[ $base == app-* ]]; then
+    local main=${base#app-}
+    local at=0
+    [[ $main == *@* ]] && at=1
+    main=${main%%@*}
+    IFS='-' read -ra parts <<<"$main"
+    for n in "${!parts[@]}"; do
+      printf -v part '%b' "${parts[n]}"
+      parts[n]=$part
+    done
+    n=${#parts[@]}
+    join() { local IFS='-'; printf '%s' "${parts[*]:$1:$(($2 - $1))}"; }
+    if ((at)); then
+      ((n >= 2)) && ids+=("$(join 1 "$n")")
+      ids+=("$(join 0 "$n")")
+    else
+      ((n >= 3)) && ids+=("$(join 1 $((n - 1)))")
+      ((n >= 2)) && ids+=("$(join 0 $((n - 1)))")
+      ids+=("$(join 0 "$n")")
+    fi
+  else
+    printf -v base '%b' "$base"
+    ids=("$base")
+  fi
+
+  for id in "${ids[@]}"; do
+    entry_name "$id" && return 0
+  done
+  id=${ids[0]}
+  [[ $base == app-* || $id != run-* ]] || return 0
+  # org.example.Editor reads Editor.
+  [[ $id =~ ^[A-Za-z0-9_-]+([.][A-Za-z0-9_-]+){2,}$ ]] && id=${id##*.}
+  printf '%s' "$id"
+}
+
+# The unit goes on without the process the kernel took.
+unit_kept_running() {
+  local line policy="" state=""
+  while IFS= read -r line; do
+    case $line in
+      OOMPolicy=*) policy=${line#OOMPolicy=} ;;
+      ActiveState=*) state=${line#ActiveState=} ;;
+    esac
+  done < <(systemctl --user show --property=OOMPolicy --property=ActiveState -- "$1" 2>/dev/null)
+  [[ $policy == "continue" && $state == "active" ]]
+}
+
+announce() {
+  local name=$1 kept=$2 body
+  if ((kept)); then
+    if [[ -n $name ]]; then
+      body=$(karchy-i18n memory.processEnded "$name")
+    else
+      body=$(karchy-i18n memory.processEndedUnnamed)
+    fi
+  elif [[ -n $name ]]; then
+    body=$(karchy-i18n memory.appClosed "$name")
+  else
+    body=$(karchy-i18n memory.appClosedUnnamed)
+  fi
+  # The shell is the notification server; after a restart it may not be there
+  # for a moment.
+  karchy-notifications-wait || return 1
+  # Stays until dismissed: the app closed while nobody may have been looking.
+  karchy-notification-send -u critical -t 0 -g hardware.memory "$(karchy-i18n memory.title)" "$body"
+}
+
+# --lines=0: a restart doesn't announce old kills again. Two values for one
+# field mean either; with _UID, only this person's units.
+journalctl --follow --lines=0 --output=json \
+  "_UID=$UID" "MESSAGE_ID=$OOMD_KILL" "MESSAGE_ID=$KERNEL_KILL" 2>/dev/null |
+  while IFS= read -r entry; do
+    # One unit separator between the two: a tab is white space to read, and an
+    # empty first field would hand its place to the second.
+    IFS=$'\x1f' read -r message unit < <(
+      jq -r '[.MESSAGE_ID, .USER_UNIT] | map(if type == "string" then gsub("[\u001f\r\n]"; "") else "" end) | join("\u001f")' \
+        <<<"$entry" 2>/dev/null
+    ) || continue
+    [[ $message == "$OOMD_KILL" || $message == "$KERNEL_KILL" ]] || continue
+    # The kernel's kill is also recorded for every slice above the unit.
+    [[ -n $unit && $unit != *.slice ]] || continue
+    # A container that used up its own allowance is the Containers window's
+    # to report: it reads Out of memory there, under the container's name.
+    [[ $unit != libpod-*.scope ]] || continue
+
+    kept=0
+    if [[ $message == "$KERNEL_KILL" ]] && unit_kept_running "$unit"; then
+      kept=1
+    fi
+    name=$(app_name "$unit")
+    key="${name:-?}:$kept"
+    now=$EPOCHSECONDS
+    ((now - ${last_shown[$key]:-0} < REPEAT_SECONDS)) && continue
+    # Only a notification that was shown counts as shown.
+    announce "$name" "$kept" && last_shown[$key]=$now
+  done

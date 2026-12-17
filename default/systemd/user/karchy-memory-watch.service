@@ -1,0 +1,18 @@
+# karchy: when the computer runs out of memory and an app is closed for it
+# (systemd-oomd, or the kernel's out-of-memory killer), a notification names
+# the app (karchy-memory-watch). It follows the journal's records of those
+# kills, so it waits and never polls. Started with every session
+# (graphical-session.target.wants), in the desktop's slice, which is kept in
+# memory and out of the kills.
+[Unit]
+Description=Say which app was closed when memory ran out
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionEnvironment=WAYLAND_DISPLAY
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/karchy-memory-watch
+Slice=session.slice
+Restart=always
+RestartSec=5
