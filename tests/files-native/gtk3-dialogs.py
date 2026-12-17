@@ -76,6 +76,20 @@ def pump(seconds):
         time.sleep(0.01)
 
 
+def pump_until(done, limit=60):
+    """Runs the main loop until done() holds. What is waited for arrives when
+    the module, the bus and the stub have each had their turn, and on a busy
+    machine (a CI runner, under ASan) that takes longer than any fixed wait."""
+    end = time.time() + limit
+    while time.time() < end:
+        while Gtk.events_pending():
+            Gtk.main_iteration_do(False)
+        if done():
+            return True
+        time.sleep(0.01)
+    return done()
+
+
 def dialog(title, action=Gtk.FileChooserAction.OPEN, accept=("_Open", Gtk.ResponseType.ACCEPT)):
     d = Gtk.FileChooserDialog(title=title, action=action)
     d.add_button("_Cancel", Gtk.ResponseType.CANCEL)
@@ -123,7 +137,7 @@ d = dialog("async")
 got = []
 d.connect("response", lambda w, r: got.append((r, w.get_filename())))
 d.show()
-pump(1.0)
+pump_until(lambda: got)
 check("async: the response handler", got == [(Gtk.ResponseType.ACCEPT, DIR + "/a.txt")], got)
 check("async: never appeared", not d.mapped)
 d.destroy()
@@ -281,7 +295,7 @@ holder.show_all()
 chosen = []
 button.connect("file-set", lambda b: chosen.append(b.get_filename()))
 GLib.idle_add(lambda: button.get_children()[0].clicked() and False)
-pump(1.5)
+pump_until(lambda: chosen)
 check("button: the folder Files chose", chosen == [DIR + "/sub"], chosen)
 holder.destroy()
 
@@ -291,7 +305,7 @@ native = Gtk.FileChooserNative(title="native", action=Gtk.FileChooserAction.OPEN
 answers = []
 native.connect("response", lambda n, r: answers.append((r, n.get_filename())))
 native.show()
-pump(1.0)
+pump_until(lambda: answers)
 check("native without the portal: Files answers", answers == [(Gtk.ResponseType.ACCEPT, DIR + "/a.txt")], answers)
 native.destroy()
 
@@ -307,10 +321,13 @@ d.destroy()
 # Destroyed during the pick: Files is told to close it.
 d = dialog("never")
 d.show()
-pump(0.5)
+# The pick starts when the main loop is idle, so the wait is for the request
+# itself: a dialog destroyed before that never asked, and has nothing to close.
+pump_until(lambda: last_request().get("title") == "never")
 pending = last_request().get("id")
 d.destroy()
-pump(0.5)
+pump_until(lambda: any(e.get("close") == pending for e in entries()))
+check("destroyed: the pick had started", last_request().get("title") == "never", last_request().get("title"))
 check("destroyed: Files closes the pick", any(e.get("close") == pending for e in entries()), entries()[-2:])
 
 # Answers the real Files never gives: none is taken as a choice.
