@@ -59,7 +59,7 @@ A workspace tiles or floats (Settings › Appearance › Workspace layout sets i
 **Tiling**
 
 - App windows share the workspace and never overlap.
-- A floating window is drawn in front of every tiled one, and nothing can put a tiled window in front of it. So only a window you deal with and close floats here: a dialog, a file chooser, karchy's floating terminal, About, the calculator. A window you keep open and switch to tiles, the image viewer, the video player and the document viewer among them (D-165), and karchy's own windows: Settings, Quick install, Updates, Virtual machines and Containers (D-175, which replaces D-114's "every shell window floats" here). Each of the five lays itself out for the width its tile has: under 720 wide its sidebar is one dropdown across the top, under 560 a page's labels go above their controls, and it stays whole down to a fourth window on a 1280×800 screen (`architecture.md`, "Narrow windows").
+- A floating window is drawn in front of every tiled one, and nothing can put a tiled window in front of it. So only a window you deal with and close floats here: a dialog, a file chooser, karchy's floating terminal, About, the calculator. A window you keep open and switch to tiles, the image viewer, the video player and the document viewer among them (D-165), Steam's main window (D-380; it opens at 1100×700 on a floating workspace, and Steam's other windows float), and karchy's own windows: Settings, Quick install, Updates, Virtual machines and Containers (D-175, which replaces D-114's "every shell window floats" here). Each of the five lays itself out for the width its tile has: under 720 wide its sidebar is one dropdown across the top, under 560 a page's labels go above their controls, and it stays whole down to a fourth window on a 1280×800 screen (`architecture.md`, "Narrow windows").
 - Among the floating windows, the one with the keyboard is in front, whether a click, Alt+Tab or a command gave it the keyboard. It stays in front when a workspace starts to float and the tiled windows float with it. Focus follows the pointer here when it enters another window, not while it moves inside one, so a window opened by a click keeps the keyboard (D-196); focus that only followed the pointer raises nothing.
 - A tile dragged onto another (Super+drag) lands on the side of that window the pointer is on: left, right, above or below it (D-273). Where a new window opens doesn't change.
 - Super+Left and Super+Right move the focus to the window that way; on a floating workspace the same keys snap instead. Super+Up maximizes a tile and Super+Down brings it back, then minimizes it, as on a floating workspace (D-310). Super+Shift and the arrows swap the window with the one that way, and where there is none, move it on to the monitor that way (D-278); on a floating workspace they move the window to the monitor that way.
@@ -90,19 +90,19 @@ A workspace tiles or floats (Settings › Appearance › Workspace layout sets i
 
 - Alt+Tab goes to the window used before this one, and further back while Alt is held ([keybindings.md](keybindings.md)); the next part says how.
 - Asking for one of karchy's windows while it is open (Super+K, the menu, `karchy settings`, the "Open as a window" button of a bar panel) goes to it and gives it the keyboard, from another workspace too: a floating one comes to the front, a tile is already in view. What was asked for is shown: the Settings page, the Quick install category or search, the VM, the container.
-- Picture-in-picture and the webcam overlay are pinned: in front of everything, on every workspace.
+- Picture-in-picture, Google Meet's pop-out among it, and the webcam overlay are pinned: in front of everything, on every workspace.
 
 Which kind a window is:
 
 | Window | Kind | Tiling | Floating |
 |---|---|---|---|
-| An app's own window, a terminal, a browser, imv, mpv, Evince | app window | tiles | floats, stacks by use |
+| An app's own window, a terminal, a browser, Steam, imv, mpv, Evince | app window | tiles | floats, stacks by use |
 | A dialog (it has a parent window, or cannot be resized): confirmations, Preferences, a toolkit's own file chooser | dialog | floats | own size, in front of its app |
 | The Open and Save dialog of other apps (Files as a picker, a `karchy-shell` window first titled `Files picker <request>`; from the portal, D-207, and from GTK 3 apps' own dialogs, D-209), and the GTK portal's dialogs and permission prompts (`xdg-desktop-portal-gtk`) | dialog of another app | floats | in front of every window, tag `stay-in-front` |
 | An app's question in the shell's card (a `karchy-shell` window first titled `karchy prompt <n>`, then the app's title for it; GTK 3 apps' message dialogs, D-245) | dialog of another app | floats, centred, at the size it gives itself | in front of every window, tag `stay-in-front` |
 | karchy's floating terminal (`org.karchy.terminal`), About, `TUI.float`, btop, the calculator, the captive portal sign-in, LocalSend | short-lived | floats | floats, stacks by use |
 | Settings, Quick install, Updates, Virtual machines, Containers | karchy's own: app windows with a size of their own (D-175) | tile, in their narrow layout where the tile is narrow | float at their own size, stack by use |
-| Steam | app window that Omarchy floats | floats | floats at its own size, stacks by use |
+| Steam's other windows: Friends List, Settings, Special Offers, a chat | short-lived | float | float, stack by use |
 | Picture-in-picture, the webcam overlay | overlay | pinned | pinned |
 | The password prompt (polkit), the menu, notifications, the lock screen | not windows: shell layers above all windows | | |
 

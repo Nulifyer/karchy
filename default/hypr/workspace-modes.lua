@@ -381,8 +381,8 @@ local function not_floating_on_their_own(match)
     end
   end
   -- Windows with a size of their own have a rule of their own below. They
-  -- are left out by their class, the shell's, which only karchy's windows
-  -- have: a rule can't say "not this class with this title", and a title
+  -- are left out by their class, which only karchy's windows have (and
+  -- Steam's, whose others float by a rule): a rule can't say "not this class with this title", and a title
   -- alone ("Settings") would leave out another app's window of that name.
   local seen = {}
   for _, own in ipairs(o.own_size_apps or {}) do

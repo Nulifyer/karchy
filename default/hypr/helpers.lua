@@ -316,8 +316,8 @@ o.DIALOG_TAG = "karchy-dialog"
 -- Helpers reload before workspace modes, so discard the previous config's hook.
 o.floating_apps_changed = nil
 
--- App windows that give themselves a size: karchy's own shell windows
--- (D-175). They are kept open and switched to, so on a tiling workspace they
+-- App windows that open at a size of their own: karchy's own shell windows
+-- (D-175) and Steam's main window (D-380). They are kept open and switched to, so on a tiling workspace they
 -- tile like any app window. On a floating one they open floating and centered
 -- at their own size, which workspace-modes.lua's rule for them does; its rule
 -- that sizes every other window there leaves them out. Each entry is a match
