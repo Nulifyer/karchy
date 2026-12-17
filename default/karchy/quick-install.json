@@ -12309,7 +12309,7 @@
     },
     {
       "id": "disk-usage",
-      "name": "Disk usage",
+      "name": "Disk Usage Analyzer",
       "category": "utilities",
       "group": "cleanup",
       "description": "Check folder sizes and available disk space",
@@ -14220,7 +14220,6 @@
         "gnome-disk-utility"
       ],
       "source": "arch",
-      "default": true,
       "keywords": [
         "partition",
         "format",
@@ -15186,13 +15185,17 @@
     {
       "id": "storage",
       "name": "Storage and restore points",
-      "description": "Settings › Storage: disks, cleanup, restore points and drives",
+      "description": "Settings › Storage: format and partition disks, cleanup and restore points",
       "icon": "gnome-disks",
       "open": [
         "karchy-settings",
         "storage"
       ],
       "keywords": [
+        "partition",
+        "format",
+        "disks",
+        "usb",
         "storage",
         "disk space",
         "cleanup",
@@ -15330,7 +15333,7 @@
       ]
     },
     {
-      "id": "disk-usage",
+      "id": "files-usage",
       "name": "Disk usage",
       "description": "What takes up a folder's or a drive's space, in Files",
       "icon": "karchy-files",

@@ -23,7 +23,7 @@
 #   details <warning>  In a terminal: the warning, then the disk's own report
 #                      (smartctl -a) or the scrub's (btrfs scrub status and
 #                      device stats). Both need the password.
-#   disks <warning>    Open GNOME Disks at the disk, when it is installed.
+#   disks <warning>    Open Settings › Storage, where the disk is.
 #
 # The files are root's, but they are still read as data: a device or mount
 # point from one is only passed on after it is checked to be one.
@@ -109,7 +109,7 @@ check() {
       *) continue ;;
     esac
     actions=(--action "$(karchy-i18n diskHealth.details)" karchy-launch-floating-terminal-with-presentation karchy-disk-health details)
-    if [[ $kind == smart ]] && command -v gnome-disks >/dev/null && record_device "$file" >/dev/null; then
+    if [[ $kind == smart ]] && record_device "$file" >/dev/null; then
       actions+=(--action "$(karchy-i18n diskHealth.openDisks)" karchy-disk-health disks)
     fi
     # Only a warning that was shown counts as shown.
@@ -183,15 +183,8 @@ details() {
 }
 
 disks() {
-  local file device
-  file=$(record_file "${1:-}") || exit 1
-  device=$(record_device "$file") || exit 1
-  # GNOME Disks takes a block device: an NVMe drive's first namespace.
-  if [[ -c $device ]]; then
-    [[ -b ${device}n1 ]] || exit 1
-    device=${device}n1
-  fi
-  exec karchy-launch-disks --block-device "$device"
+  record_file "${1:-}" >/dev/null || exit 1
+  exec karchy-settings storage
 }
 
 case ${1:-check} in

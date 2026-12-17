@@ -34,7 +34,7 @@ depends=(
   'karchy-files' 'tumbler' 'ffmpegthumbnailer' 'poppler-glib'
   'udisks2' 'gvfs' 'gvfs-mtp' 'gvfs-smb' 'cifs-utils'
   # Format and check USB sticks and Windows disks (exFAT, NTFS); FAT's tools
-  # come with the base system. GNOME Disks and udisks use them.
+  # come with the base system. udisks uses them, for Settings › Storage.
   'exfatprogs' 'ntfsprogs'
   # The terminal karchy's own commands open; the other apps karchy ships are
   # optdepends below, so they can be removed (D-71)
@@ -75,5 +75,4 @@ optdepends=(
   'omawrite: the notepad; plain text and Markdown files open in it'
   'imv: the image viewer'
   'mpv: the video and audio player'
-  'gnome-disk-utility: GNOME Disks, for disks and partitions'
 )
