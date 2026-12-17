@@ -107,17 +107,23 @@ hyprctl dispatch o.workspaces.focus(1)
 exit 0" "$got"
 
 # --wait still follows the apps, however many windows each has.
-sleep 0.2 &
-first=$!
-sleep 0.4 &
-second=$!
-CLIENTS="[{\"address\":\"0xabc\",\"pid\":$first},{\"address\":\"0xdef\",\"pid\":$second},{\"address\":\"0x123\",\"pid\":$first}]" \
-  timeout 3s karchy-hyprland-window-close-all --wait >/dev/null 2>&1
-status=$?
-if (( status == 0 )) && ! kill -0 "$first" 2>/dev/null && ! kill -0 "$second" 2>/dev/null; then
-  ok "--wait returns once every app has exited"
+# pidwait follows them by number (--pid), which Arch's has and an older one
+# (Ubuntu's, on a CI runner) reads as --pidfile and refuses.
+if pidwait --help 2>&1 | grep -q -- '--pid '; then
+  sleep 0.2 &
+  first=$!
+  sleep 0.4 &
+  second=$!
+  CLIENTS="[{\"address\":\"0xabc\",\"pid\":$first},{\"address\":\"0xdef\",\"pid\":$second},{\"address\":\"0x123\",\"pid\":$first}]" \
+    timeout 3s karchy-hyprland-window-close-all --wait >/dev/null 2>&1
+  status=$?
+  if (( status == 0 )) && ! kill -0 "$first" 2>/dev/null && ! kill -0 "$second" 2>/dev/null; then
+    ok "--wait returns once every app has exited"
+  else
+    bad "--wait returned $status with an app still running"
+  fi
 else
-  bad "--wait returned $status with an app still running"
+  echo "skip --wait with apps running: this pidwait has no --pid"
 fi
 wait 2>/dev/null
 timeout 3s karchy-hyprland-window-close-all --wait >/dev/null 2>&1
