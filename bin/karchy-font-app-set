@@ -2,6 +2,7 @@
 
 # karchy:summary=Set the font the shell and apps use for their text
 # karchy:args=<font-name> | monospace | reset
+# karchy:complete=karchy-font-app-list
 # karchy:examples=karchy font app set "Noto Sans" | karchy font app set monospace | karchy font app set reset
 
 # The interface font of GTK apps (Files, Disks, file choosers), which Qt apps

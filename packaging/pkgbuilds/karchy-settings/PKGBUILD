@@ -194,6 +194,8 @@ package() {
   install -Dm644 fish/karchy.fish "$pkgdir/etc/fish/conf.d/karchy.fish"
   # karchy's prompt; a fish_prompt.fish in ~/.config/fish/functions wins.
   install -Dm644 fish/functions/fish_prompt.fish "$pkgdir/usr/share/fish/vendor_functions.d/fish_prompt.fish"
+  # Tab completion for karchy; a karchy.fish in ~/.config/fish/completions wins.
+  install -Dm644 fish/completions/karchy.fish "$pkgdir/usr/share/fish/vendor_completions.d/karchy.fish"
   install -Dm644 xdg/xdg-terminals.list "$pkgdir/etc/xdg/xdg-terminals.list"
   install -Dm644 xdg/mimeapps.list "$pkgdir/etc/xdg/mimeapps.list"
   # fastfetch with karchy's mark (logo-mark.txt in /usr/lib/karchy, above)

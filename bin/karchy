@@ -22,6 +22,7 @@ declare -A COMMAND_SUMMARY
 declare -A COMMAND_USAGE
 declare -A COMMAND_ARGS
 declare -A COMMAND_SUBCOMMANDS
+declare -A COMMAND_COMPLETE
 declare -A COMMAND_EXAMPLES
 declare -A COMMAND_REQUIRES_SUDO
 declare -A COMMAND_HIDDEN
@@ -75,9 +76,8 @@ GROUP_DESCRIPTIONS[restart]="Restart Karchy components"
 GROUP_DESCRIPTIONS[setup]="Interactive setup wizards"
 GROUP_DESCRIPTIONS[shell]="karchy shell IPC helpers"
 GROUP_DESCRIPTIONS[snapshot]="System restore points"
-GROUP_DESCRIPTIONS[screensaver]="Screensaver branding and animation"
 GROUP_DESCRIPTIONS[sudo]="Sudo configuration helpers"
-GROUP_DESCRIPTIONS[system]="System status, reboot, shutdown, logout, and lock"
+GROUP_DESCRIPTIONS[system]="Lock, sign out, restart, shut down and sleep"
 GROUP_DESCRIPTIONS[theme]="Theme management"
 GROUP_DESCRIPTIONS[toggle]="Toggle Karchy features"
 GROUP_DESCRIPTIONS[update]="System and karchy package updates"
@@ -165,6 +165,7 @@ register_command() {
   local usage=""
   local args=""
   local subcommands=""
+  local complete=""
   local examples=""
   local aliases=""
   local requires_sudo=""
@@ -221,6 +222,12 @@ register_command() {
         else
           metadata_errors=$(append_pipe_value "$metadata_errors" "subcommand must be '<arguments> — <summary>'")
         fi
+        ;;
+      complete)
+        # The karchy command whose lines are the names the first argument
+        # takes, for tab completion: "karchy-theme-list".
+        complete="$metadata_value"
+        [[ $metadata_value == karchy-* ]] || metadata_errors=$(append_pipe_value "$metadata_errors" "complete must name a karchy- command")
         ;;
       examples)
         examples="$metadata_value"
@@ -298,6 +305,7 @@ register_command() {
   COMMAND_USAGE["$key"]="$usage"
   COMMAND_ARGS["$key"]="$args"
   COMMAND_SUBCOMMANDS["$key"]="${subcommands%$'\n'}"
+  COMMAND_COMPLETE["$key"]="$complete"
   COMMAND_EXAMPLES["$key"]="$examples"
   COMMAND_REQUIRES_SUDO["$key"]="$requires_sudo"
   COMMAND_HIDDEN["$key"]="$hidden"
@@ -326,7 +334,7 @@ reset_commands() {
   COMMAND_KEYS=()
   ROUTE_COLLISIONS=()
   COMMAND_ROUTE=() COMMAND_FALLBACK_ROUTE=() COMMAND_BINARY=() COMMAND_GROUP=() COMMAND_NAME=()
-  COMMAND_SUMMARY=() COMMAND_USAGE=() COMMAND_ARGS=() COMMAND_SUBCOMMANDS=() COMMAND_EXAMPLES=() COMMAND_REQUIRES_SUDO=()
+  COMMAND_SUMMARY=() COMMAND_USAGE=() COMMAND_ARGS=() COMMAND_SUBCOMMANDS=() COMMAND_COMPLETE=() COMMAND_EXAMPLES=() COMMAND_REQUIRES_SUDO=()
   COMMAND_HIDDEN=() COMMAND_ALIASES=() COMMAND_HAS_SUMMARY=() COMMAND_METADATA_ERRORS=()
   ROUTE_TO_KEY=() ROUTE_IS_ALIAS=() BINARY_TO_KEY=()
 }
@@ -1183,6 +1191,378 @@ dispatch_or_help() {
   return 127
 }
 
+# ------------------------------------------------------------ tab completion
+# `karchy commands --complete <word>... <current>` prints what can come next
+# after the words typed behind `karchy`, one a line, as "<word>" or
+# "<word><tab><what it is>". <current> is the word under the cursor, empty
+# where a new one starts: the shell matches the answers against it, and
+# options are only among them once it starts with "-". The shell's side is
+# system/fish/completions/karchy.fish.
+#
+# What it offers: the groups and commands (never a hidden one), a command's
+# own arguments where its usage names them (its karchy:subcommand rows, or
+# the words, choices and options of its karchy:args line), and the names its
+# first argument takes where it says which command lists them
+# (karchy:complete). Nothing is offered where the usage has a placeholder,
+# so the shell completes a file there.
+COMPLETE_WORDS=()
+declare -A COMPLETE_ABOUT
+
+complete_add() {
+  local word="$1" about="${2:-}"
+
+  [[ -n $word ]] || return 0
+  if [[ -z ${COMPLETE_ABOUT[$word]+set} ]]; then
+    COMPLETE_WORDS+=("$word")
+    COMPLETE_ABOUT["$word"]="$about"
+  elif [[ -z ${COMPLETE_ABOUT[$word]} ]]; then
+    COMPLETE_ABOUT["$word"]="$about"
+  fi
+}
+
+complete_print() {
+  local current="${1:-}" word=""
+
+  for word in "${COMPLETE_WORDS[@]}"; do
+    [[ $current != -* || $word == -* ]] || continue
+    if [[ -n ${COMPLETE_ABOUT[$word]} ]]; then
+      printf '%s\t%s\n' "$word" "${COMPLETE_ABOUT[$word]}"
+    else
+      printf '%s\n' "$word"
+    fi
+  done
+}
+
+# The first word after `karchy`: every group and command that isn't hidden.
+# One grep reads the header lines that name, move or hide a command, where
+# loading every command's header takes a third of a second.
+complete_first_word() {
+  local file="" line="" stem="" word="" about="" alias="" rest=""
+  local -A hidden=() group=() summary=() aliases=() row=() only=()
+  local alias_routes=()
+
+  while IFS= read -r -d '' file && IFS= read -r line; do
+    [[ $line =~ ^[[:space:]]*#[[:space:]]*karchy:([[:alnum:]_-]+)=(.*)$ ]] || continue
+    case ${BASH_REMATCH[1]} in
+    hidden) [[ ${BASH_REMATCH[2]} != "true" ]] || hidden["$file"]=1 ;;
+    group) group["$file"]="${BASH_REMATCH[2]}" ;;
+    summary) summary["$file"]="${BASH_REMATCH[2]}" ;;
+    alias | aliases) aliases["$file"]="${BASH_REMATCH[2]}" ;;
+    subcommand)
+      rest="${BASH_REMATCH[2]}"
+      [[ $rest == ?*" — "?* ]] && word="${rest%% *}" && row["$file $word"]="${rest#* — }"
+      ;;
+    esac
+  done < <(grep -HZ -E '^[[:space:]]*#[[:space:]]*karchy:(group|alias|aliases|hidden|summary|subcommand)=' "$KARCHY_BIN_DIR"/karchy-* 2>/dev/null)
+
+  for file in "$KARCHY_BIN_DIR"/karchy-*; do
+    [[ -f $file && -x $file && -z ${hidden[$file]:-} ]] || continue
+    stem="${file##*/karchy-}"
+    for word in "${group[$file]:-}" "${stem%%-*}"; do
+      [[ -n $word ]] || continue
+      # The one command a word leads to says what the word is for
+      # (`karchy quick` is karchy quick install); a second one unsays it.
+      if [[ -z ${only[$word]+set} ]]; then only["$word"]="${summary[$file]:-}"; else only["$word"]=""; fi
+      complete_add "$word" "${GROUP_DESCRIPTIONS[$word]:-}"
+    done
+
+    IFS='|' read -ra alias_routes <<<"${aliases[$file]:-}"
+    for alias in "${alias_routes[@]}"; do
+      read -r alias rest <<<"$alias"
+      [[ $alias == "karchy" && -n $rest ]] || continue
+      word="${rest%% *}"
+      about="${GROUP_DESCRIPTIONS[$word]:-}"
+      # `karchy logout` is karchy system's logout: that row's words.
+      [[ -n $about || $rest != "$word" ]] || about="${row[$file $word]:-${summary[$file]:-}}"
+      complete_add "$word" "$about"
+    done
+  done
+
+  for word in "${COMPLETE_WORDS[@]}"; do
+    [[ -n ${COMPLETE_ABOUT[$word]} ]] || COMPLETE_ABOUT["$word"]="${only[$word]:-}"
+  done
+  complete_add commands "List every command"
+}
+
+# Whether a word of a usage line is one to type as it stands: "status",
+# "--json", "firmware-setup". A placeholder isn't: "<name>", "FILE", "N".
+complete_literal() {
+  [[ $1 =~ ^-{0,2}[[:alnum:]][[:alnum:]._:=-]*$ && ! $1 =~ ^[A-Z][A-Z0-9_-]*$ ]]
+}
+
+# Splits $1 at each $2 (" | " or "|") that is outside brackets, into the
+# array named $3, each part trimmed.
+complete_split() {
+  local text="$1" at="$2"
+  local -n complete_parts_ref="$3"
+  local part="" char="" depth=0 i=0
+
+  complete_parts_ref=()
+  for ((i = 0; i < ${#text}; i++)); do
+    char=${text:i:1}
+    if ((depth == 0)) && [[ ${text:i:${#at}} == "$at" ]]; then
+      complete_parts_ref+=("$part")
+      part=""
+      ((i += ${#at} - 1))
+      continue
+    fi
+    [[ $char == "[" || $char == "(" || $char == "<" ]] && ((++depth))
+    [[ $char == "]" || $char == ")" || $char == ">" ]] && ((depth > 0)) && ((--depth))
+    part+=$char
+  done
+  complete_parts_ref+=("$part")
+  for ((i = 0; i < ${#complete_parts_ref[@]}; i++)); do
+    read -r part <<<"${complete_parts_ref[i]}" || true
+    complete_parts_ref[i]=$part
+  done
+}
+
+# Whether $1 is one group in the brackets $2 and $3 from end to end, as
+# "[a | b]" is and "[a] [b]" is not.
+complete_one_group() {
+  local text="$1" open="$2" close="$3" char="" depth=0 i=0
+
+  [[ $text == "$open"*"$close" ]] || return 1
+  for ((i = 0; i < ${#text}; i++)); do
+    char=${text:i:1}
+    [[ $char == "$open" ]] && ((++depth))
+    [[ $char == "$close" ]] && ((--depth))
+    ((depth > 0 || i == ${#text} - 1)) || return 1
+  done
+  ((depth == 0))
+}
+
+# One form of a usage line ("set <id> <key> [--json] [placement]") as its
+# words in order (FORM_WORDS) and the options of its "[--…]" groups
+# (FORM_OPTIONS: how many of the words come before each; with a value where
+# one is to follow: FORM_OPTION_VALUE).
+FORM_WORDS=()
+declare -A FORM_OPTIONS
+declare -A FORM_OPTION_VALUE
+
+complete_read_form() {
+  local form="$1" token="" char="" depth=0 i=0 option="" value=""
+  local options=()
+
+  FORM_WORDS=()
+  FORM_OPTIONS=()
+  FORM_OPTION_VALUE=()
+  form+=" "
+  for ((i = 0; i < ${#form}; i++)); do
+    char=${form:i:1}
+    if ((depth == 0)) && [[ $char == " " ]]; then
+      if [[ $token == "[-"*"]" ]] && complete_one_group "$token" "[" "]"; then
+        complete_split "${token:1:${#token}-2}" "|" options
+        for option in "${options[@]}"; do
+          read -r option value <<<"$option" || true
+          option="${option%%=*}"
+          [[ $option == -* ]] || continue
+          FORM_OPTIONS["$option"]=${#FORM_WORDS[@]}
+          [[ -z $value ]] || FORM_OPTION_VALUE["$option"]=1
+        done
+      elif [[ -n $token ]]; then
+        FORM_WORDS+=("$token")
+      fi
+      token=""
+      continue
+    fi
+    [[ $char == "[" || $char == "(" || $char == "<" ]] && ((++depth))
+    [[ $char == "]" || $char == ")" || $char == ">" ]] && ((depth > 0)) && ((--depth))
+    token+=$char
+  done
+}
+
+# What can be typed for one word of a form, into the array named $2: each
+# choice of "<a|b>", "[a|b]", "a|b" or "[a | b]", or the word itself. Empty
+# for a placeholder, which takes anything.
+complete_choices() {
+  local token="${1%...}"
+  local -n complete_choices_ref="$2"
+  local pieces=() piece=""
+
+  complete_choices_ref=()
+  if complete_one_group "$token" "[" "]" || complete_one_group "$token" "(" ")"; then
+    token="${token:1:${#token}-2}"
+    # "[name]" takes anything; "[up|down]" is a choice.
+    [[ $token == *"|"* ]] || return 0
+  elif complete_one_group "$token" "<" ">"; then
+    [[ $token == *"|"* ]] || return 0
+    token="${token:1:${#token}-2}"
+  fi
+  complete_split "$token" "|" pieces
+  for piece in "${pieces[@]}"; do
+    # "mount <device>" inside a group: the word to type first.
+    piece="${piece%% *}"
+    ! complete_literal "$piece" || complete_choices_ref+=("$piece")
+  done
+}
+
+# Whether a typed word fits a word of a form: one of its choices, or
+# anything where it has a placeholder.
+complete_fits() {
+  local token="$1" typed="$2" choice=""
+  local choices=()
+
+  complete_choices "$token" choices
+  for choice in "${choices[@]}"; do
+    [[ $choice != "$typed" ]] || return 0
+  done
+  [[ $token == *"<"* || ${#choices[@]} -eq 0 ]]
+}
+
+# Offers what one form takes after the arguments typed: its next word's
+# choices, and its options once the current word starts with "-". $2 says
+# what the form's first word does.
+complete_form() {
+  local form="$1" about="$2" current="$3"
+  shift 3
+  local typed=("$@")
+  local position=0 i=0 word="" choice=""
+  local choices=()
+
+  complete_read_form "$form"
+  for ((i = 0; i < ${#typed[@]}; i++)); do
+    word="${typed[i]}"
+    if [[ -n ${FORM_OPTIONS[$word]:-} ]] && ((FORM_OPTIONS[$word] <= position)); then
+      if [[ -n ${FORM_OPTION_VALUE[$word]:-} ]]; then
+        # Its value is the word being typed.
+        ((i + 1 < ${#typed[@]})) || return 0
+        ((++i))
+      fi
+      continue
+    fi
+    ((position < ${#FORM_WORDS[@]})) || return 0
+    complete_fits "${FORM_WORDS[position]}" "$word" || return 0
+    [[ ${FORM_WORDS[position]} == *"..." ]] || ((++position))
+  done
+
+  if [[ $current == -* ]]; then
+    for word in "${!FORM_OPTIONS[@]}"; do
+      ((FORM_OPTIONS[$word] > position)) || complete_add "$word"
+    done
+  fi
+  ((position < ${#FORM_WORDS[@]})) || return 0
+  complete_choices "${FORM_WORDS[position]}" choices
+  for choice in "${choices[@]}"; do
+    [[ $choice != -* || $current == -* ]] || continue
+    if ((position == 0)); then complete_add "$choice" "$about"; else complete_add "$choice"; fi
+  done
+}
+
+# A command's own arguments, after the ones typed.
+complete_arguments() {
+  local key="$1" current="$2"
+  shift 2
+  local typed=("$@")
+  local usage="${COMMAND_ARGS[$key]}" form="" about="" word="" names=1
+  local forms=() lister=()
+
+  # The names its first argument takes, from the command that lists them.
+  for word in "${typed[@]}"; do
+    [[ $word == -* ]] || names=0
+  done
+  if ((names)) && [[ $current != -* && -n ${COMMAND_COMPLETE[$key]} ]]; then
+    read -ra lister <<<"${COMMAND_COMPLETE[$key]}"
+    if [[ ${lister[0]} == karchy-* && -x $KARCHY_BIN_DIR/${lister[0]} ]]; then
+      while IFS=$'\t' read -r word about; do
+        complete_add "$word" "$about"
+      done < <("$KARCHY_BIN_DIR/${lister[0]}" "${lister[@]:1}" 2>/dev/null </dev/null)
+    fi
+  fi
+
+  if [[ -n ${COMMAND_SUBCOMMANDS[$key]} ]]; then
+    while IFS=$'\t' read -r form about; do
+      complete_form "$form" "$about" "$current" "${typed[@]}"
+    done <<<"${COMMAND_SUBCOMMANDS[$key]}"
+    return 0
+  fi
+
+  [[ -n $usage ]] || return 0
+  # "[status | set <value>]" is its forms, each optional.
+  ! complete_one_group "$usage" "[" "]" || usage="${usage:1:${#usage}-2}"
+  complete_split "$usage" " | " forms
+  for form in "${forms[@]}"; do
+    complete_form "$form" "" "$current" "${typed[@]}"
+  done
+}
+
+complete_words() {
+  local current="" typed=() first="" key="" route="" word=""
+  local count=0 children=0 i=0
+  local routes=() words=()
+
+  if (($# > 0)); then
+    current="${*: -1}"
+    typed=("${@:1:$#-1}")
+  fi
+  count=${#typed[@]}
+
+  if ((count == 0)); then
+    complete_first_word
+    complete_print "$current"
+    return 0
+  fi
+
+  first="${typed[0]}"
+  case "$first" in
+  commands)
+    complete_add --all "Include commands marked hidden"
+    complete_add --json "Print a machine-readable list"
+    complete_add --markdown "Print a Markdown table"
+    complete_add --check "Check every command's metadata and routes"
+    complete_print
+    return 0
+    ;;
+  logout | reboot | shutdown)
+    # karchy system's actions under a name of their own: nothing follows.
+    return 0
+    ;;
+  settings)
+    # `karchy settings <section>` opens the window there (main, below), so
+    # the arguments of a karchy-settings-<section> command don't follow it.
+    if ((count >= 2)) && settings_section "${typed[1]}"; then
+      return 0
+    fi
+    ;;
+  esac
+  [[ $first =~ ^[[:alnum:]][[:alnum:]_-]*$ ]] || return 0
+
+  load_route_candidates "$first" || true
+  [[ -n ${BINARY_TO_KEY[karchy-$first]:-} ]] || load_command_by_binary "karchy-$first" || true
+
+  # The commands whose route goes on from the words typed.
+  for key in "${COMMAND_KEYS[@]}"; do
+    [[ ${COMMAND_HIDDEN[$key]} != "true" ]] || continue
+    # As a group's help lists it: under the route its metadata gives, and
+    # under its file name's where that is another group.
+    route="${COMMAND_ROUTE[$key]}|${COMMAND_ALIASES[$key]:-}"
+    [[ $(fallback_group_for_key "$key") == "${COMMAND_GROUP[$key]}" ]] || route+="|${COMMAND_FALLBACK_ROUTE[$key]}"
+    IFS='|' read -ra routes <<<"$route"
+    for route in "${routes[@]}"; do
+      read -ra words <<<"$route"
+      ((${#words[@]} - 1 > count)) || continue
+      for ((i = 0; i < count; i++)); do
+        [[ ${words[i + 1]} == "${typed[i]}" ]] || continue 2
+      done
+      word=""
+      ((${#words[@]} - 1 > count + 1)) || word="${COMMAND_SUMMARY[$key]}"
+      complete_add "${words[count + 1]}" "$word"
+      children=1
+    done
+  done
+
+  # The command the words typed name, and its arguments: beside its
+  # subcommands for its first argument, and alone after that.
+  if resolve_route "$count" "${typed[@]}"; then
+    typed=("${typed[@]:RESOLVED_COUNT}")
+    if ((${#typed[@]} == 0 || children == 0)); then
+      complete_arguments "$RESOLVED_KEY" "$current" "${typed[@]}"
+    fi
+  fi
+
+  complete_print "$current"
+}
+
 # Whether $1 is a section of the Settings window. karchy-settings owns the list.
 settings_section() {
   "$KARCHY_BIN_DIR/karchy-settings" --sections 2>/dev/null | grep -qxF -- "$1"
@@ -1202,6 +1582,10 @@ main() {
     dispatch_fast_or_help system "$@"
     ;;
   commands)
+    if [[ ${2:-} == "--complete" ]]; then
+      complete_words "${@:3}"
+      return 0
+    fi
     load_commands
     parse_commands_args "$@"
     ;;

@@ -101,5 +101,102 @@ for f in "$root"/bin/karchy-system "$root"/bin/karchy-system-*; do ln -s "$f" "$
 check "karchy system: a row for each action" "$("$tmp/karchy" system --help | sed -n '2,8p' | awk '{ print $3 }' | paste -sd' ' -)" "logout reboot firmware-setup shutdown sleep suspend hibernate"
 check "karchy system: hibernate says what it does" "$("$tmp/karchy" system | grep 'karchy system hibernate' | sed 's/  */ /g')" " karchy system hibernate Hibernate to disk"
 
+# ---------------------------------------------------------- tab completion
+# karchy commands --complete <word>... <current> prints what can follow the
+# words typed, one a line, with what it is after a tab. A made-up set of
+# commands first: a group with a command of its own, a hidden one, one moved
+# in from another file name, an alias, options, and names from a lister.
+c=$tmp/complete
+mkdir -p "$c"
+cp "$root/bin/karchy" "$c/karchy"
+for f in "$root"/bin/karchy-i18n*; do ln -s "$f" "$c/${f##*/}"; done
+command_file() {
+  { printf '#!/bin/bash\n'; printf '# karchy:%s\n' "${@:2}"; printf 'echo "ran $*"\n'; } >"$c/karchy-$1"
+  chmod +x "$c/karchy-$1"
+}
+command_file pet 'summary=Look after the pet' 'args=[status | feed <dry|wet> [--quiet] | name <name>]'
+command_file pet-walk 'summary=Walk the pet' 'args=[--far] [--lead <length>] <park|street> [minutes]' 'aliases=karchy walk'
+command_file pet-secret 'summary=Not for people' 'hidden=true'
+command_file moved 'summary=Groom the pet' 'group=pet' 'name=groom' 'args=brush | wash SOAP'
+command_file paint-set 'summary=Set the colour' 'args=[--dry] <colour-name> | reset' 'complete=karchy-paint-list'
+command_file tool 'summary=Use a tool' 'subcommand=cut <length> — Cut to a length' 'subcommand=glue [fast|slow] — Glue it' 'subcommand=-l|--list — List the tools'
+printf '#!/bin/bash\n# karchy:summary=List the colours\nprintf "%%s\\n" "Deep Blue" Red\n' >"$c/karchy-paint-list"
+chmod +x "$c/karchy-paint-list"
+offered() { "$c/karchy" commands --complete "$@" | cut -f1 | paste -sd'|' -; }
+check "complete: the first word is every group and command, hidden ones left out" "$(offered "" | tr '|' '\n' | sort | paste -sd' ' -)" "commands moved paint pet tool walk"
+check "complete: a group's commands, then its own arguments" "$(offered pet "")" "groom|walk|status|feed|name"
+check "complete: with what each does" "$("$c/karchy" commands --complete pet "" | grep -e groom -e walk)" "groom	Groom the pet
+walk	Walk the pet"
+check "complete: a command says what it does at the first word too" "$("$c/karchy" commands --complete "" | grep -e '^tool' -e '^walk' -e '^commands' | sort)" "commands	List every command
+tool	Use a tool
+walk	Walk the pet"
+check "complete: a choice after a word" "$(offered pet feed "")" "dry|wet"
+check "complete: an option where the usage has it" "$(offered pet feed dry -)" "--quiet"
+check "complete: and not before" "$(offered pet feed -)" ""
+check "complete: a placeholder offers nothing" "$(offered pet name "")" ""
+check "complete: past optional options" "$(offered pet walk "")" "park|street"
+check "complete: an option typed is passed over" "$(offered pet walk --far "")" "park|street"
+check "complete: an option's value is the person's to type" "$(offered pet walk --lead "")" ""
+check "complete: the words go on after an option's value" "$(offered pet walk --lead 3m "")" "park|street"
+check "complete: options once the word starts with a dash" "$(offered pet walk - | tr '|' '\n' | sort | paste -sd'|' -)" "--far|--lead"
+check "complete: an alias takes its command's arguments" "$(offered walk "")" "park|street"
+check "complete: a moved command under its group" "$(offered pet groom "")" "brush|wash"
+check "complete: and under its file's name" "$(offered moved "")" "brush|wash"
+check "complete: a placeholder in capitals is not a word" "$(offered moved wash "")" ""
+check "complete: names from the command that lists them, beside the usage's words" "$(offered paint set "")" "Deep Blue|Red|reset"
+check "complete: names after an option" "$(offered paint set --dry "")" "Deep Blue|Red"
+check "complete: names for the first argument only" "$(offered paint set Red "")" ""
+check "complete: subcommand rows are the arguments, with what each does" "$("$c/karchy" commands --complete tool "")" "cut	Cut to a length
+glue	Glue it"
+check "complete: a row's options" "$(offered tool -)" "-l|--list"
+check "complete: a row's choices" "$(offered tool glue "")" "fast|slow"
+check "complete: karchy commands' own options" "$(offered commands "")" "--all|--json|--markdown|--check"
+check "complete: a word no command starts with" "$(offered nosuch "")" ""
+sed -i 's/^# karchy:complete=.*/# karchy:complete=paint-list/' "$c/karchy-paint-set"
+check "complete: a lister that is no karchy command fails the check" "$("$c/karchy" commands --check 2>&1 | grep -F paint-set)" "Invalid metadata in karchy-paint-set: complete must name a karchy- command"
+
+# The real commands. Every word of every visible command's route is offered
+# after the words before it, so no command is out of Tab's reach.
+export PATH=$root/bin:$PATH
+unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE DISPLAY
+real() { "$root/bin/karchy" commands --complete "$@" | cut -f1; }
+json=$("$root/bin/karchy" commands --json)
+check "complete: the real first words are the visible commands' first words" "$(real "" | sort)" \
+  "$({ jq -r '.commands[] | select(.hidden | not) | .routes[] | split(" ")[1]' <<<"$json"; echo commands; } | sort -u)"
+missing=""
+while IFS=$'\t' read -r before words; do
+  read -ra prefix <<<"$before"
+  got=$(real "${prefix[@]}" "")
+  for word in $words; do
+    grep -qxF -- "$word" <<<"$got" || missing+="karchy $before $word"$'\n'
+  done
+done < <(jq -r '[.commands[] | select(.hidden | not) | (.route, (.aliases[])) | split(" ")[1:] | select(length > 1)
+  | range(1; length) as $i | {before: (.[:$i] | join(" ")), word: .[$i]}]
+  | group_by(.before)[] | [.[0].before, (map(.word) | unique | join(" "))] | @tsv' <<<"$json")
+check "complete: every visible command is reached word by word" "$missing" ""
+check "complete: no advertised group is empty" "$(comm -23 <("$root/bin/karchy" --help | sed -n '/^Groups:/,/^$/p' | awk 'NR > 1 && NF { print $1 }' | sort) \
+  <(jq -r '.commands[] | select(.hidden | not) | .binary | sub("^karchy-"; "") | (., split("-")[0])' <<<"$json" | sort -u))" ""
+got=$(real system "")
+check "complete: karchy system has its actions and its commands" "$(for word in lock hibernate suspend sleep reboot; do grep -qx "$word" <<<"$got" || echo "$word"; done)" ""
+check "complete: an action under its own name takes nothing more" "$(real reboot "")" ""
+check "complete: karchy settings offers the sections" "$(real settings "" | grep -c -x -e storage -e displays -e search)" 3
+check "complete: a section's own command is not what follows it" "$(real settings storage "")" ""
+check "complete: theme names" "$(real theme set "" | grep -c -x -e 'Tokyo Night' -e 'Catppuccin Latte')" 2
+check "complete: icon names" "$(real icon "" | grep -c -x -e system.lock -e brand.karchy)" 2
+check "complete: font names come from karchy font list" "$(sed -n 's/^# karchy:complete=//p' "$root/bin/karchy-font-set" "$root/bin/karchy-font-app-set" | paste -sd' ' -)" "karchy-font-list karchy-font-app-list"
+
+# fish, where it is installed: the file karchy ships asks the command above.
+if command -v fish >/dev/null; then
+  mkdir -p "$tmp/folder2"
+  touch "$tmp/folder2/picture.png"
+  in_fish() { (cd "$tmp/folder2" && HOME=$tmp/home XDG_CONFIG_HOME=$tmp/home/.config XDG_DATA_HOME=$tmp/home/.local/share fish --no-config -c "source $root/system/fish/completions/karchy.fish; complete -C '$1'" 2>&1); }
+  check "fish: a theme's name, spaces and all" "$(in_fish 'karchy theme set To')" "Tokyo Night"
+  check "fish: a name after an opening quote" "$(in_fish 'karchy theme set "Catppuccin L')" "Catppuccin Latte"
+  check "fish: a command with what it does" "$(in_fish 'karchy system hib')" "hibernate	Hibernate to disk"
+  check "fish: a file where the word is free text" "$(in_fish 'karchy theme bg set ')" "picture.png"
+else
+  echo "skip: no fish here for the completion file"
+fi
+
 echo "karchy-dispatch: $pass passed, $failures failed"
 ((failures == 0))

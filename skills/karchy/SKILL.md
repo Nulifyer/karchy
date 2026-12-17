@@ -16,7 +16,7 @@ Change a setting through the command that owns it. Edit a file by hand only when
 - `karchy` lists the command groups. `karchy <group> --help` lists a group. `karchy <group> <command> --help` shows usage, arguments and examples.
 - `karchy commands` lists every public command with its summary. Add `--all` for the hidden ones, such as the `karchy-settings-*` commands that the Settings window calls. Add `--json` for a machine-readable list.
 - `karchy theme set <name>` and `karchy-theme-set <name>` are the same program. The router maps words to the dashes of the file name.
-- Each command is a script in `/usr/share/karchy/bin`. Its `# karchy:summary=` and `# karchy:args=` header lines say what it does; a command with subcommands has a `# karchy:subcommand=<arguments> — <what it does>` line for each instead, and `--help` shows each on a row of its own. The comment block under them explains what it writes and why. Read that block before you run a command that you do not know.
+- Each command is a script in `/usr/share/karchy/bin`. Its `# karchy:summary=` and `# karchy:args=` header lines say what it does; a command with subcommands has a `# karchy:subcommand=<arguments> — <what it does>` line for each instead, and `--help` shows each on a row of its own. `karchy commands --complete <word>... ""` prints what can follow the words given, one a line with what it is after a tab: it is what Tab shows in fish, and it lists the names a command takes (`karchy commands --complete theme set ""`). The comment block under them explains what it writes and why. Read that block before you run a command that you do not know.
 
 ## Match the care to the change
 

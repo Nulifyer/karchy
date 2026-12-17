@@ -2,6 +2,7 @@
 
 # karchy:summary=Print the glyph for a karchy icon name
 # karchy:args=<name>... | --list
+# karchy:complete=karchy-icon --list
 # karchy:examples=karchy icon system.lock
 # karchy:hidden=true
 

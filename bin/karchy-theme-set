@@ -2,6 +2,7 @@
 
 # karchy:summary=Apply an Karchy theme
 # karchy:args=<theme-name>
+# karchy:complete=karchy-theme-list
 # karchy:examples=karchy theme list | karchy theme set "Tokyo Night"
 
 # karchy-i18n prints the string without a line end.
