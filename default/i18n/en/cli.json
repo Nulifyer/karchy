@@ -1089,6 +1089,7 @@
   "sshd.karchySetupSecuritySshd": "karchy-setup-security-sshd: --gh-keys needs a GitHub username.",
   "sshd.setsUpOpensshServer": "Sets up the OpenSSH server, opens the SSH port in the UFW firewall,\nand authorizes an SSH key (from GitHub, pasted, or passed via --key).",
   "sshd.passingKeyGhKeys": "Passing --key or --gh-keys skips the prompts, so the command can run\nunattended from a script or a fresh machine's first login.",
+  "sshd.notGithubUsername": "Not a GitHub username: %1",
   "sshd.karchySetupSecuritySshd2": "karchy-setup-security-sshd: unknown option '%1'. Try --help.",
   "sshd.karchySetupSecuritySshd3": "karchy-setup-security-sshd: pass either --key or --gh-keys, not both.",
   "sshd.installingOpensshServer": "Installing the OpenSSH server...",

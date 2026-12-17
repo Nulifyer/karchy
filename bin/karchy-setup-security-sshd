@@ -17,6 +17,15 @@ AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
 KEY=""
 GITHUB_USER=""
 
+# A GitHub username as GitHub allows them: letters, digits and single
+# hyphens inside, 39 at most. The name becomes part of the address the keys
+# are fetched from, so anything else (a slash, a dot, a question mark) would
+# fetch some other page's text as keys.
+valid_github_user() {
+  local LC_ALL=C
+  [[ $1 =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,37}[A-Za-z0-9])?$ ]]
+}
+
 # Checked while parsing, before anything is installed or opened: an empty or
 # option-shaped username otherwise falls through to the interactive menu having
 # already changed the machine, and `--gh-keys --help` would take --help as the
@@ -24,6 +33,10 @@ GITHUB_USER=""
 require_github_user() {
   if [[ -z $1 || $1 == -* ]]; then
     say sshd.karchySetupSecuritySshd >&2
+    exit 2
+  fi
+  if ! valid_github_user "$1"; then
+    say sshd.notGithubUsername "$1" >&2
     exit 2
   fi
 }
@@ -93,29 +106,36 @@ valid_key() {
   ssh-keygen -lf /dev/stdin <<<"$1" >/dev/null 2>&1
 }
 
+# One key is one line: a second line would be a second entry in
+# authorized_keys that was never looked at. The file is made private from the
+# start, not a moment after.
 authorize_key() {
-  local key="$1"
+  local key="${1%$'\r'}"
 
-  if ! valid_key "$key"; then
+  if [[ $key == *$'\n'* ]] || ! valid_key "$key"; then
     printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.notValidSshPublic "$key")" >&2
     return 1
   fi
 
-  mkdir -p "$HOME/.ssh"
-  chmod 700 "$HOME/.ssh"
-  touch "$AUTHORIZED_KEYS"
+  install -d -m 700 "$HOME/.ssh"
+  (umask 077 && touch "$AUTHORIZED_KEYS")
   chmod 600 "$AUTHORIZED_KEYS"
 
-  if grep -qxF "$key" "$AUTHORIZED_KEYS"; then
+  if grep -qxF -- "$key" "$AUTHORIZED_KEYS"; then
     echo "Key already authorized: $(ssh-keygen -lf /dev/stdin <<<"$key")"
   else
-    echo "$key" >>"$AUTHORIZED_KEYS"
+    printf '%s\n' "$key" >>"$AUTHORIZED_KEYS"
     echo "Authorized key: $(ssh-keygen -lf /dev/stdin <<<"$key")"
   fi
 }
 
 authorize_keys_from_github() {
   local username="$1" keys added=0
+
+  if ! valid_github_user "$username"; then
+    printf '\e[31m%s\e[0m\n' "$(karchy-i18n sshd.notGithubUsername "$username")" >&2
+    return 1
+  fi
 
   say sshd.fetchingKeysFromHttps "$username"
   if ! keys=$(curl -fsSL "https://github.com/$username.keys") || [[ -z $keys ]]; then
@@ -124,8 +144,11 @@ authorize_keys_from_github() {
   fi
 
   while IFS= read -r key; do
+    key=${key%$'\r'}
     [[ -z $key ]] && continue
-    authorize_key "$key" && added=$((added + 1))
+    if authorize_key "$key"; then
+      added=$((added + 1))
+    fi
   done <<<"$keys"
 
   if (( added == 0 )); then

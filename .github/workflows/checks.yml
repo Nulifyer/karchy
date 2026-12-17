@@ -282,6 +282,8 @@ jobs:
         run: tests/private-files.sh
       - name: Removing a web app or a launcher entry takes a name, never a path
         run: tests/remove-names.sh
+      - name: SSH set-up takes keys from a real GitHub username only, a key a line
+        run: tests/setup-sshd.sh
 
   installer:
     runs-on: ubuntu-latest
