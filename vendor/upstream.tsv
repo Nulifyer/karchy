@@ -359,6 +359,7 @@ shell/plugins/bar/widgets/Workspaces.manifest.json	shell/plugins/bar/widgets/Wor
 shell/plugins/bar/widgets/Workspaces.qml	shell/plugins/bar/widgets/Workspaces.qml	d1892541bca9f74d60371264f1696de2dda31b4e
 shell/plugins/clipboard/Clipboard.qml	shell/plugins/clipboard/Clipboard.qml	bb2b4c0fd1f3debcfd72b9770f34214e1c3e046f
 shell/plugins/clipboard/ClipboardHistory.js	shell/plugins/clipboard/ClipboardHistory.js	1267666544dc55738d28a7f1ad76ba294968fd06
+shell/plugins/clipboard/PickerCard.qml	shell/plugins/clipboard/Clipboard.qml	bb2b4c0fd1f3debcfd72b9770f34214e1c3e046f
 shell/plugins/clipboard/capture.sh	shell/plugins/clipboard/capture.sh	fee496584585dcce1cc79fe3793f6c0354fd332d
 shell/plugins/clipboard/manifest.json	shell/plugins/clipboard/manifest.json	ba366b8fcadbfa2adda7c742c69bb778626c8067
 shell/plugins/image-picker/ImagePicker.qml	shell/plugins/image-picker/ImagePicker.qml	583deb2bf9b16d0520777412fe12351fd7920c5c

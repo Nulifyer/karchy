@@ -220,7 +220,7 @@ assert.strictEqual(shown(list), "f x b a y e")
 assert.ok(!list.asked.includes("clear"))
 // The picker changes its list in place when the history changes under it,
 // and starts from the top when it opens or the search changes.
-const pickerQml = require("fs").readFileSync(root + "/shell/plugins/clipboard/Clipboard.qml", "utf8")
+const pickerQml = require("fs").readFileSync(root + "/shell/plugins/clipboard/PickerCard.qml", "utf8")
 const rebuilds = pickerQml.match(/root\.rebuildDisplay\([^)]*\)/g)
 assert.deepStrictEqual(rebuilds, ['root.rebuildDisplay("")', 'root.rebuildDisplay(current ? current.entryId : "", true)', 'root.rebuildDisplay("")', 'root.rebuildDisplay("")'])
 assert.ok(/if \(!inPlace\) displayModel\.clear\(\)\n\s+ClipboardHistory\.syncModel\(displayModel, items\)/.test(pickerQml))
