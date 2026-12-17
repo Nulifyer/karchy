@@ -9,7 +9,9 @@
 #      each package with old -> new version, the download size, and whether a
 #      restart will be needed
 #   2. asks once, then asks for the password once and keeps it for the whole
-#      run (-y skips the question)
+#      run (-y skips the question). Where sudo's approval runs out all the
+#      same, the next step that needs it asks again, and a notification says
+#      the update is waiting
 #   3. one restore point before the first change (D-223): an important
 #      snapshot named "Before update: …", which the boot menu and the
 #      update history offer to go back to. The run's own pacman and paru
@@ -839,23 +841,90 @@ fi
 
 # The password once. Its prompt closed (Ctrl+C, or Enter on an empty
 # password) is a cancel; sudo's own three wrong tries are a failure.
+# 0 given, 130 closed, 1 wrong three times.
+ask_password() {
+  local errors status=0
+  errors=$(mktemp)
+  { LC_MESSAGES=C sudo -v || status=130; } 2> >(tee "$errors" >&2)
+  # Once tee has written every line: it is this shell's own child here.
+  wait "$!" 2>/dev/null || true
+  if ((status != 0)) && grep -q "incorrect password attempt" "$errors"; then status=1; fi
+  rm -f "$errors"
+  return "$status"
+}
+# Keep the password for the rest of the run (pacman, paru, hooks, the
+# computer's migrations): sudo's approval is renewed every 50 seconds, well
+# inside the 10 minutes it lasts. The run's lock and its hold on restarts
+# are closed for it, so the sleep it leaves behind holds neither.
+keep_approval() {
+  [[ -z $keepalive ]] || kill "$keepalive" 2>/dev/null || true
+  (
+    exec {lock_fd}>&-
+    [[ -z ${inhibit_fd:-} ]] || exec {inhibit_fd}>&-
+    while sleep 50; do kill -0 $$ 2>/dev/null || exit 0; sudo -n -v 2>/dev/null || exit 0; done
+  ) &
+  keepalive=$!
+}
+# The approval can run out all the same: one renewal that fails ends the
+# renewing, and `sudo -K` takes the approval away at once. pacman and paru
+# would then ask in the middle of their work, with nobody told, and the
+# computer's migrations, which only run on an approval that is there
+# (karchy-migrate), would wait for the next update without a word. So each
+# step that needs it looks first: when it is gone, the update says so here,
+# in the Updates window (its password step) and in a notification, since an
+# update is left to run, and asks again. A renewing that ended starts again.
+# The same answers as ask_password.
+approve_again() {
+  local step_id=$run_step_id status=0 title
+  if sudo -n -v 2>/dev/null; then
+    kill -0 "$keepalive" 2>/dev/null || keep_approval
+    return 0
+  fi
+  step_state password
+  warn "$(karchy-i18n update.passwordAgain)"
+  title=$(karchy-i18n update.passwordAgainTitle)
+  karchy-notification-send -u critical -g update --transient "$title" "$(karchy-i18n update.passwordAgainBody)" \
+    --exec karchy-update --focus {inhibit_fd}>&- >/dev/null 2>&1 || true
+  ask_password || status=$?
+  # By its title, as it was sent.
+  karchy-shell -q notifications withdraw "$title" {inhibit_fd}>&- >/dev/null 2>&1 || true
+  step_state "$step_id"
+  ((status == 0)) || return "$status"
+  keep_approval
+}
+# The computer's migrations run as root on the approval the update holds,
+# so it is asked for again only when one is pending. Without the password
+# they stay pending and the next update runs them; this person's own run
+# either way.
+approve_migrations() {
+  grep -q '^pending ' <<<"$(karchy-migrate status --machine 2>/dev/null || true)" || return 0
+  approve_again || warn "$(karchy-i18n update.changesToFinish) $(karchy-i18n update.changesWait)"
+}
+# For a step the update can't go on without.
+need_approval() {
+  local status=0
+  approve_again || status=$?
+  ((status != 0)) || return 0
+  if ((status == 1)); then
+    run_result=failed run_message=$(karchy-i18n update.passwordWrongStopped)
+    fail "$run_message"
+    exit 1
+  fi
+  note "$(karchy-i18n update.passwordNotGiven)"
+  exit 130
+}
 step_state password
-sudo_errors=$(mktemp)
-if ! LC_MESSAGES=C sudo -v 2> >(tee "$sudo_errors" >&2); then
-  wait 2>/dev/null || true
+password_status=0
+ask_password || password_status=$?
+if ((password_status != 0)); then
   note "$(karchy-i18n update.nothingChanged)"
-  if grep -q "incorrect password attempt" "$sudo_errors"; then
-    rm -f "$sudo_errors"
+  if ((password_status == 1)); then
     run_result=failed run_message=$(karchy-i18n update.passwordWrong)
     exit 1
   fi
-  rm -f "$sudo_errors"
   exit 130
 fi
-rm -f "$sudo_errors"
-# Keep the password for the rest of the run (pacman, paru, hooks).
-( while sleep 50; do kill -0 $$ 2>/dev/null || exit 0; sudo -n -v 2>/dev/null || exit 0; done ) &
-keepalive=$!
+keep_approval
 
 # An install that started while the question was open goes first.
 wait_for_installs
@@ -963,6 +1032,7 @@ fi
 step 3 "$(karchy-i18n update.step.packages)"
 step_state packages
 if [[ -n $repo_updates ]]; then
+  need_approval
   # The check read a copy of the package lists from before the password, and
   # mirrors publish all day. The computer's own lists are read now (the
   # keyrings' step just did), and pacman installs from them: Arch keeps no
@@ -1010,7 +1080,7 @@ removed=()
 for _round in 1 2 3 4 5 6 7 8; do
   mapfile -t removable < <(karchy-package-retire removable 2>/dev/null || true)
   ((${#removable[@]} > 0)) || break
-  if sudo env "${snap_skip[@]}" pacman --color auto -Rn --noconfirm -- "${removable[@]}"; then
+  if approve_again && sudo env "${snap_skip[@]}" pacman --color auto -Rn --noconfirm -- "${removable[@]}"; then
     removed+=("${removable[@]}")
   else
     warn "$(karchy-i18n update.couldntRemove "${removable[*]}")"
@@ -1037,6 +1107,12 @@ fi
 aur_failed=false
 update_aur() {
   local unattended=()
+  # paru asks sudo for each install; without the password, none is tried.
+  if ! approve_again; then
+    aur_failed=true
+    warn "$(karchy-i18n update.aurNotUpdated)"
+    return 0
+  fi
   if [[ $assume_yes == "true" ]]; then
     unattended=(--noconfirm --skipreview)
   else
@@ -1082,6 +1158,7 @@ fi
 
 step 6 "$(karchy-i18n update.step.desktop)"
 step_state desktop
+approve_migrations
 run_migrations
 notify_failed_migrations {inhibit_fd}>&-
 # Agent skills (karchy-agent-skills): a feature package this update added or
