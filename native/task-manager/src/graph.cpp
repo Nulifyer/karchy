@@ -1,10 +1,12 @@
 #include "graph.h"
 
 #include "sampler.h"
+#include "stroke.h"
 
 #include <QSGFlatColorMaterial>
 #include <QQuickWindow>
 #include <QSGGeometryNode>
+#include <QSGVertexColorMaterial>
 #include <cmath>
 
 Graph::Graph(QQuickItem *parent) : QQuickItem(parent) {
@@ -116,6 +118,18 @@ QSGGeometryNode *makeNode(QSGGeometry::DrawingMode mode) {
   return node;
 }
 
+// The line's node: each corner has a colour of its own, so its edges can fade.
+QSGGeometryNode *makeLineNode() {
+  auto *node = new QSGGeometryNode;
+  auto *geometry = new QSGGeometry(QSGGeometry::defaultAttributes_ColoredPoint2D(), 0, 0, QSGGeometry::UnsignedShortType);
+  geometry->setDrawingMode(QSGGeometry::DrawTriangles);
+  node->setGeometry(geometry);
+  node->setFlag(QSGNode::OwnsGeometry);
+  node->setMaterial(new QSGVertexColorMaterial);
+  node->setFlag(QSGNode::OwnsMaterial);
+  return node;
+}
+
 void paintColor(QSGGeometryNode *node, QColor c, qreal opacity) {
   c.setAlphaF(float(c.alphaF() * opacity));
   auto *m = static_cast<QSGFlatColorMaterial *>(node->material());
@@ -125,48 +139,52 @@ void paintColor(QSGGeometryNode *node, QColor c, qreal opacity) {
   }
 }
 
-// The line as a strip of quads (a line wider than one pixel isn't drawn by
-// every scene graph backend), and the area under it.
-void fill(QSGGeometryNode *line, QSGGeometryNode *area, const QVector<QPointF> &pts, qreal width, qreal bottom, bool withArea) {
-  const int n = int(pts.size());
-  QSGGeometry *lg = line->geometry();
-  lg->allocate(n >= 2 ? n * 2 : 0);
-  QSGGeometry *ag = area->geometry();
-  ag->allocate(n >= 2 && withArea ? n * 2 : 0);
-  if (n < 2) {
-    line->markDirty(QSGNode::DirtyGeometry);
-    area->markDirty(QSGNode::DirtyGeometry);
-    return;
-  }
-  auto *lv = lg->vertexDataAsPoint2D();
-  const qreal half = width / 2;
-  for (int i = 0; i < n; i++) {
-    // The normal at a point: the average of its two segments', so joins
-    // keep their width; capped where a spike would make the miter long.
-    QPointF d1 = i > 0 ? pts[i] - pts[i - 1] : pts[1] - pts[0];
-    QPointF d2 = i < n - 1 ? pts[i + 1] - pts[i] : d1;
-    const auto unit = [](QPointF p) {
-      const qreal l = std::hypot(p.x(), p.y());
-      return l > 0 ? p / l : QPointF(1, 0);
+// The line: between every two cuts across it three bands, the middle one in
+// full and one at each edge that fades out over a device pixel. The window
+// isn't multisampled, so nothing else smooths a steep line.
+void drawLine(QSGGeometryNode *node, const QVector<QPointF> &pts, qreal width, qreal pixel, const QColor &color) {
+  const QVector<Stroke::Cut> cuts = Stroke::cuts(pts);
+  const int n = int(cuts.size());
+  QSGGeometry *g = node->geometry();
+  g->allocate(n * 4, n >= 2 ? (n - 1) * 18 : 0);
+  const Stroke::Edge edge = Stroke::edge(width, pixel);
+  // Premultiplied, as the material reads it.
+  const float alpha = color.alphaF();
+  const auto part = [alpha](float v) { return uchar(std::lround(v * alpha * 255)); };
+  const uchar r = part(color.redF()), gr = part(color.greenF()), b = part(color.blueF()), a = part(1);
+  auto *v = g->vertexDataAsColoredPoint2D();
+  for (const Stroke::Cut &cut : cuts) {
+    const auto put = [&](qreal far, bool full) {
+      const QPointF p = cut.at + cut.across * far;
+      if (full) v++->set(float(p.x()), float(p.y()), r, gr, b, a);
+      else v++->set(float(p.x()), float(p.y()), 0, 0, 0, 0);
     };
-    d1 = unit(d1);
-    d2 = unit(d2);
-    QPointF t = unit(d1 + d2);
-    QPointF normal(-t.y(), t.x());
-    const qreal dot = normal.x() * -d1.y() + normal.y() * d1.x();
-    const qreal miter = half / std::max(0.35, dot);
-    lv[i * 2].set(float(pts[i].x() + normal.x() * miter), float(pts[i].y() + normal.y() * miter));
-    lv[i * 2 + 1].set(float(pts[i].x() - normal.x() * miter), float(pts[i].y() - normal.y() * miter));
+    put(edge.gone, false);
+    put(edge.full, true);
+    put(-edge.full, true);
+    put(-edge.gone, false);
   }
-  if (withArea) {
-    auto *av = ag->vertexDataAsPoint2D();
+  quint16 *index = g->indexDataAsUShort();
+  for (int i = 0; i + 1 < n; i++)
+    for (int band = 0; band < 3; band++) {
+      const quint16 here = quint16(i * 4 + band), next = quint16(here + 4);
+      for (const quint16 corner : {here, quint16(here + 1), next, next, quint16(here + 1), quint16(next + 1)}) *index++ = corner;
+    }
+  node->markDirty(QSGNode::DirtyGeometry);
+}
+
+// The area under the line.
+void drawArea(QSGGeometryNode *node, const QVector<QPointF> &pts, qreal bottom) {
+  const int n = int(pts.size());
+  node->geometry()->allocate(n >= 2 ? n * 2 : 0);
+  if (n >= 2) {
+    auto *v = node->geometry()->vertexDataAsPoint2D();
     for (int i = 0; i < n; i++) {
-      av[i * 2].set(float(pts[i].x()), float(pts[i].y()));
-      av[i * 2 + 1].set(float(pts[i].x()), float(bottom));
+      v[i * 2].set(float(pts[i].x()), float(pts[i].y()));
+      v[i * 2 + 1].set(float(pts[i].x()), float(bottom));
     }
   }
-  line->markDirty(QSGNode::DirtyGeometry);
-  area->markDirty(QSGNode::DirtyGeometry);
+  node->markDirty(QSGNode::DirtyGeometry);
 }
 
 } // namespace
@@ -177,9 +195,9 @@ QSGNode *Graph::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
     root = new QSGNode;
     root->appendChildNode(makeNode(QSGGeometry::DrawLines));         // grid
     root->appendChildNode(makeNode(QSGGeometry::DrawTriangleStrip)); // area 1
-    root->appendChildNode(makeNode(QSGGeometry::DrawTriangleStrip)); // line 1
+    root->appendChildNode(makeLineNode());                           // line 1
     root->appendChildNode(makeNode(QSGGeometry::DrawTriangleStrip)); // area 2
-    root->appendChildNode(makeNode(QSGGeometry::DrawTriangleStrip)); // line 2
+    root->appendChildNode(makeLineNode());                           // line 2
   }
   const qreal w = width(), h = height();
   const Sampler *sampler = m_sampler;
@@ -212,12 +230,12 @@ QSGNode *Graph::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
   paintColor(grid, m_gridColor, 1);
 
   const qreal step = w / (Sampler::kHistory - 1);
+  const qreal dpr = window() ? window()->effectiveDevicePixelRatio() : 1;
   // How far the newest point still is beyond the edge, in whole device
   // pixels: a move smaller than a pixel shows nothing, so the next frame
   // is asked for when the next pixel is due.
   qreal ahead = (1 - frac) * step;
   if (moving) {
-    const qreal dpr = window() ? window()->effectiveDevicePixelRatio() : 1;
     const qreal stepPx = step * dpr;
     const qreal leftPx = (1 - frac) * stepPx;
     const qreal shownPx = std::ceil(leftPx);
@@ -236,17 +254,19 @@ QSGNode *Graph::updatePaintNode(QSGNode *old, UpdatePaintNodeData *) {
       const int fromNewest = s->count - 1 - i;
       const qreal x = w + ahead - fromNewest * step;
       const qreal v = std::clamp(s->at(i) / top, 0.0, 1.0);
-      pts << QPointF(x, h - v * (h - m_lineWidth / 2) - m_lineWidth / 4);
+      // Inside by half the line, so nothing and the ceiling both show it whole.
+      pts << QPointF(x, h - v * (h - m_lineWidth) - m_lineWidth / 2);
     }
     return pts;
   };
-  const bool area = m_fillOpacity > 0;
-  fill(child(root, 2), child(root, 1), points(s1), m_lineWidth, h, area);
-  fill(child(root, 4), child(root, 3), points(s2), m_lineWidth, h, area);
-  paintColor(child(root, 1), m_color, m_fillOpacity);
-  paintColor(child(root, 2), m_color, 1);
-  paintColor(child(root, 3), m_color2, m_fillOpacity);
-  paintColor(child(root, 4), m_color2, 1);
+  const auto draw = [&](int area, int line, const Sampler::Series *s, const QColor &color) {
+    const QVector<QPointF> pts = points(s);
+    drawArea(child(root, area), m_fillOpacity > 0 ? pts : QVector<QPointF>(), h);
+    paintColor(child(root, area), color, m_fillOpacity);
+    drawLine(child(root, line), pts, m_lineWidth, 1 / dpr, color);
+  };
+  draw(1, 2, s1, m_color);
+  draw(3, 4, s2, m_color2);
 
   return root;
 }

@@ -36,6 +36,7 @@ qt_add_qml_module(karchytaskmanager
     src/unitmodel.h src/unitmodel.cpp
     src/devicemodel.h src/devicemodel.cpp
     src/sampler.h src/sampler.cpp
+    src/stroke.h
     src/graph.h src/graph.cpp
     src/servicelist.h src/servicelist.cpp
 )

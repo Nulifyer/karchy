@@ -34,6 +34,14 @@ c++ -std=c++20 -fPIC -g -O1 -Wall "${san[@]}" -I"$repo/native/task-manager/src" 
 rows=$(LD_PRELOAD=$asan QT_FORCE_STDERR_LOGGING=1 "$t/keyedrows" 2>&1 | grep -E "PASS|FAIL|ERROR|runtime error" || true)
 echo "$rows"
 [[ $rows == *"ALL PASS"* && $rows != *"FAIL"* && $rows != *"ERROR"* && $rows != *"runtime error"* ]]
+
+# The graphs' line (tests/task-manager-native/stroke.cpp): as wide on a steep
+# stretch and at a spike's peak as on a level one.
+read -ra core <<<"$(pkg-config --cflags --libs Qt6Core)"
+c++ -std=c++20 -fPIC -O1 -Wall -I"$repo/native/task-manager/src" \
+  "$repo/tests/task-manager-native/stroke.cpp" "${core[@]}" -o "$t/stroke"
+"$t/stroke"
+
 python3 "$repo/tests/task-manager-native/roots.py" "$t" "$(id -u)"
 # A process this person can't read: its files taken away (git keeps no
 # such modes, so it is done here).
