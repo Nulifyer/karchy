@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stand-in for tools/shell-render: the network panel's commands change nothing
+# on this computer.
+exit 0

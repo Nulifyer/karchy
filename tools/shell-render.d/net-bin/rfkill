@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stand-in for tools/shell-render: no radio is blocked. `rfkill event` waits,
+# as the real one does between events.
+[[ ${1:-} == event ]] && exec sleep infinity
+exit 0

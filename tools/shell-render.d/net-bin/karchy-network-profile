@@ -1,0 +1,5 @@
+#!/bin/bash
+# Stand-in for tools/shell-render: networks are saved for everyone, and a
+# join is answered without joining anything.
+[[ ${1:-} == owner ]] && echo everyone
+exit 0

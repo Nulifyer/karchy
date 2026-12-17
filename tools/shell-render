@@ -140,6 +140,13 @@
 #                        connected headphones, a paired keyboard, and nearby
 #                        a speaker, a watch and three lights with one name.
 #                        Connecting, pairing and searching change nothing
+#   NetworkManager       with RENDER_NM=1 a Wi-Fi adapter that is on and
+#                        not connected, on the same kind of bus (fake-nm.py),
+#                        with four made-up networks around it: one with a
+#                        password, a company's, a WPA3 one and an open one.
+#                        The panel's commands (nmcli, rfkill, karchy-airplane,
+#                        karchy-network-profile…) have stand-ins that change
+#                        nothing (shell-render.d/net-bin)
 #   hyprctl              answers nothing: there is no compositor
 #   wl-copy              takes what is copied and leaves this desktop's clipboard
 #                        alone
@@ -256,11 +263,11 @@ for dir in "${extra[@]}"; do path=$dir:$path; done
 # window is given no display to reach (below).
 path=$here/guard:$path
 
-# A stand-in UPower or BlueZ on a bus of this window's own (RENDER_UPOWER,
-# RENDER_BLUEZ), which stands in for the system bus.
+# A stand-in UPower, BlueZ or NetworkManager on a bus of this window's own
+# (RENDER_UPOWER, RENDER_BLUEZ, RENDER_NM), which stands in for the system bus.
 buses=()
-if [[ -n ${RENDER_UPOWER:-}${RENDER_BLUEZ:-} ]]; then
-  command -v dbus-daemon >/dev/null || { echo "shell-render: RENDER_UPOWER and RENDER_BLUEZ need dbus-daemon" >&2; exit 2; }
+if [[ -n ${RENDER_UPOWER:-}${RENDER_BLUEZ:-}${RENDER_NM:-} ]]; then
+  command -v dbus-daemon >/dev/null || { echo "shell-render: RENDER_UPOWER, RENDER_BLUEZ and RENDER_NM need dbus-daemon" >&2; exit 2; }
   socket=$work/system_bus_socket
   dbus-daemon --session --nofork --nopidfile --address="unix:path=$socket" &
   bus=$!
@@ -274,6 +281,11 @@ if [[ -n ${RENDER_UPOWER:-}${RENDER_BLUEZ:-} ]]; then
   if [[ -n ${RENDER_BLUEZ:-} ]]; then
     python3 "$here/fake-bluez.py" "unix:path=$socket" &
     bus="$bus $!"
+  fi
+  if [[ -n ${RENDER_NM:-} ]]; then
+    python3 "$here/fake-nm.py" "unix:path=$socket" &
+    bus="$bus $!"
+    path=$here/net-bin:$path
   fi
   sleep 0.5
 fi

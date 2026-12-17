@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stand-in for tools/shell-render: networking is on, and nothing is changed.
+[[ $* == "-t networking" ]] && echo enabled
+exit 0
