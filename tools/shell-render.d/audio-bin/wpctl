@@ -1,0 +1,4 @@
+#!/bin/bash
+# Stand-in for tools/shell-render with RENDER_PIPEWIRE: nothing is set on this
+# computer's sound.
+exit 0

@@ -147,6 +147,14 @@
 #                        The panel's commands (nmcli, rfkill, karchy-airplane,
 #                        karchy-network-profile…) have stand-ins that change
 #                        nothing (shell-render.d/net-bin)
+#   PipeWire             with RENDER_PIPEWIRE=speakers (or =headphones) a
+#                        server of the window's own (fake-pipewire.conf):
+#                        a built-in card playing through its speakers or its
+#                        headphones, an HDMI display, a USB headset and a
+#                        microphone, with a pactl that gives their ports
+#                        (shell-render.d/audio-bin). Without it the window
+#                        reads this computer's sound, so the audio panel is
+#                        opened only with it
 #   hyprctl              answers nothing: there is no compositor
 #   wl-copy              takes what is copied and leaves this desktop's clipboard
 #                        alone
@@ -256,12 +264,6 @@ for dir in "${ui[@]}"; do ln -sf "$dir"/*.qml "$work/config/Ui/"; done
 
 path=$repo/bin:$PATH
 (( real )) || path=$here/bin:$path
-for dir in "${extra[@]}"; do path=$dir:$path; done
-# Whatever is drawn and whichever step is played, nothing opens on the
-# desktop this runs on: the commands that start a terminal, an app or a
-# notification are stand-ins that only say so (also with --real), and the
-# window is given no display to reach (below).
-path=$here/guard:$path
 
 # A stand-in UPower, BlueZ or NetworkManager on a bus of this window's own
 # (RENDER_UPOWER, RENDER_BLUEZ, RENDER_NM), which stands in for the system bus.
@@ -318,6 +320,31 @@ BUS
   buses+=(DBUS_SESSION_BUS_ADDRESS="unix:path=$session")
 fi
 
+# A stand-in PipeWire of this window's own (RENDER_PIPEWIRE): made-up devices
+# and no sound card, with a pactl that gives their ports.
+sounds=()
+if [[ -n ${RENDER_PIPEWIRE:-} ]]; then
+  command -v pipewire >/dev/null || { echo "shell-render: RENDER_PIPEWIRE needs pipewire" >&2; exit 2; }
+  mkdir "$work/pw"
+  env -u PIPEWIRE_REMOTE PIPEWIRE_RUNTIME_DIR="$work/pw" pipewire -c "$here/fake-pipewire.conf" >"$work/pw/log" 2>&1 &
+  bus="${bus:-} $!"
+  for _ in $(seq 50); do [[ -S $work/pw/pipewire-0 ]] && break; sleep 0.1; done
+  sounds=(PIPEWIRE_REMOTE="$work/pw/pipewire-0" RENDER_PIPEWIRE="$RENDER_PIPEWIRE")
+  for key in sink:alsa_output source:alsa_input; do
+    env "${sounds[@]}" timeout 5 pw-metadata -n default 0 "default.audio.${key%%:*}" \
+      "{\"name\":\"${key#*:}.pci-0000_00_1f.3.analog-stereo\"}" Spa:String:JSON >/dev/null 2>&1
+  done
+  path=$here/audio-bin:$path
+fi
+
+# --bin last, so it comes before every stand-in.
+for dir in "${extra[@]}"; do path=$dir:$path; done
+# Whatever is drawn and whichever step is played, nothing opens on the
+# desktop this runs on: the commands that start a terminal, an app or a
+# notification are stand-ins that only say so (also with --real), and the
+# window is given no display to reach (below).
+path=$here/guard:$path
+
 shots=$(printf '%s\n' "$@")
 homes=()
 [[ -n $home ]] && homes=(HOME="$home")
@@ -328,7 +355,7 @@ set -m
 # as on a runner.
 env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME \
   PATH="$path" KARCHY_PATH="$repo" KARCHY_THEME_DIR="$repo/themes/$theme" \
-  XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$xdg_config" "${homes[@]}" "${buses[@]}" \
+  XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$xdg_config" "${homes[@]}" "${buses[@]}" "${sounds[@]}" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   RENDER_PLUGIN="file://$repo/shell/$plugin" RENDER_PAYLOAD="$payload" RENDER_SHOTS="$shots" \
   RENDER_OUT="$out" RENDER_WAIT="$wait" RENDER_STATE="$work/state" RENDER_MACHINE="${RENDER_MACHINE:-laptop}" \

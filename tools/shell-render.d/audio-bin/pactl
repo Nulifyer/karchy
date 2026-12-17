@@ -1,0 +1,23 @@
+#!/bin/bash
+# Stand-in for tools/shell-render with RENDER_PIPEWIRE: PulseAudio's side of
+# the made-up devices of fake-pipewire.conf. The built-in card plays through
+# its speakers, or through its headphones with RENDER_PIPEWIRE=headphones;
+# nothing is set anywhere.
+port=analog-output-speaker
+[[ ${RENDER_PIPEWIRE:-} == headphones ]] && port=analog-output-headphones
+
+case "$*" in
+  subscribe) exec sleep infinity ;;
+  "--format=json list sinks")
+    jq -cn --arg port "$port" '[
+      { name: "alsa_output.pci-0000_00_1f.3.analog-stereo", active_port: $port, ports: [
+          { name: "analog-output-speaker", description: "Speakers", type: "Speaker", availability: "availability unknown" },
+          { name: "analog-output-headphones", description: "Headphones", type: "Headphones", availability: "available" } ] },
+      { name: "alsa_output.pci-0000_01_00.1.hdmi-stereo", active_port: "hdmi-output-0", ports: [
+          { name: "hdmi-output-0", description: "HDMI / DisplayPort", type: "HDMI", availability: "available" } ] },
+      { name: "alsa_output.usb-Jabra_Evolve2_65-00.analog-stereo", active_port: "analog-output", ports: [
+          { name: "analog-output", description: "Analog Output", type: "Analog", availability: "availability unknown" } ] }
+    ]'
+    ;;
+esac
+exit 0
