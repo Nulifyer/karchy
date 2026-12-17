@@ -12331,14 +12331,13 @@
       "name": "Disktree",
       "category": "utilities",
       "group": "cleanup",
-      "description": "See what fills a disk as a treemap, mark what should go and move it to the trash; karchy's disk usage tool",
+      "description": "See what fills a disk as a treemap, mark what should go and move it to the trash",
       "kind": "window",
       "icon": "",
       "packages": [
         "disktree-bin"
       ],
       "source": "omarchy",
-      "default": true,
       "keywords": [
         "disk usage",
         "disk space",
@@ -12346,9 +12345,6 @@
         "cleanup",
         "du"
       ],
-      "setup": {
-        "note": "Right-click a folder in Files and choose Open in Disktree."
-      },
       "popularity": 0.04
     },
     {
@@ -15331,6 +15327,23 @@
         "explorer",
         "finder",
         "browse files"
+      ]
+    },
+    {
+      "id": "disk-usage",
+      "name": "Disk usage",
+      "description": "What takes up a folder's or a drive's space, in Files",
+      "icon": "karchy-files",
+      "open": [
+        "karchy-files",
+        "--usage"
+      ],
+      "keywords": [
+        "disk usage",
+        "disk space",
+        "treemap",
+        "folder size",
+        "large files"
       ]
     },
     {

@@ -73,7 +73,6 @@ optdepends=(
   'localsend-bin: send files to nearby devices'
   'omacalc: the calculator'
   'omawrite: the notepad; plain text and Markdown files open in it'
-  'disktree-bin: see what fills a disk (Open in Disktree on folders)'
   'imv: the image viewer'
   'mpv: the video and audio player'
   'gnome-disk-utility: GNOME Disks, for disks and partitions'
