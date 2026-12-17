@@ -17,13 +17,27 @@ ask_lock() {
   [[ $reply == ok ]]
 }
 
+# A lock file of this script's, in this person's private folder. Fails when
+# there is no such folder, or the name there is a link or not a plain file:
+# opening it would write through to wherever it leads. The caller then goes on
+# without the lock, as locking the screen matters more than doing it once.
+lock_file() {
+  local dir path
+  dir=$(karchy-runtime-dir) || return 1
+  path=$dir/$1
+  [[ ! -L $path && ( ! -e $path || -f $path ) ]] || return 1
+  printf '%s\n' "$path"
+}
+
 # One restart at a time: the sleep lock and the lid close can both find the
 # shell down. Whoever waited asks first, as the other's restart may have fixed it.
 restart_and_ask() {
-  exec 9>"${XDG_RUNTIME_DIR:-/tmp}/karchy-lock-restart.lock"
-  if ! flock -n 9; then
-    flock -w 120 9 || return 1
-    ask_lock && return 0
+  local lock
+  if lock=$(lock_file karchy-lock-restart.lock) && { exec 9>>"$lock"; } 2>/dev/null; then
+    if ! flock -n 9; then
+      flock -w 120 9 || return 1
+      ask_lock && return 0
+    fi
   fi
 
   timeout --kill-after=2s 100s karchy-restart-shell >/dev/null 2>&1 || true
@@ -59,9 +73,11 @@ hyprctl switchxkblayout all 0 > /dev/null 2>&1
 # otherwise leave a full Electron helper tree running after each lock.
 if pgrep -x "1password" >/dev/null && karchy-cmd-present 1password; then
   (
-    flock -n 9 || exit 0
+    if lock=$(lock_file karchy-1password-lock.lock) && { exec 9>>"$lock"; } 2>/dev/null; then
+      flock -n 9 || exit 0
+    fi
     timeout --kill-after=1s 3s 1password --lock >/dev/null 2>&1 || true
-  ) 9>"${XDG_RUNTIME_DIR:-/tmp}/karchy-1password-lock.lock" &
+  ) &
 fi
 
 # A screensaver showing goes on, on the lock screen: the shell draws both

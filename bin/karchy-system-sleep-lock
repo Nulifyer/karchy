@@ -96,8 +96,13 @@ restart_shell() {
 
   restarted=1
   (( seconds >= 2 )) || return 0
-  flock -w "$seconds" "${XDG_RUNTIME_DIR:-/tmp}/karchy-lock-restart.lock" \
+  local lock_dir
+  if lock_dir=$(karchy-runtime-dir); then
+    flock -w "$seconds" "$lock_dir/karchy-lock-restart.lock" \
+      timeout --kill-after=0.5s "${seconds}s" karchy-restart-shell >/dev/null 2>&1 || true
+  else
     timeout --kill-after=0.5s "${seconds}s" karchy-restart-shell >/dev/null 2>&1 || true
+  fi
   request_lock
 }
 

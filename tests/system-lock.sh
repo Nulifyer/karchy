@@ -127,6 +127,52 @@ check "no lock screen configured: exit 1" 1 "$status"
 check "no lock screen configured: says so" "No lock screen is set up." "$out"
 check "no lock screen configured: no restart" 0 "$(calls restart)"
 
+# --- the lock files: a link where one goes is not written through ---
+# The runtime folder is the person's own, as a session's is.
+chmod 700 "$work/run"
+echo precious >"$work/victim"
+ln -sf "$work/victim" "$work/run/karchy-lock-restart.lock"
+scenario down up
+karchy-system-lock >/dev/null 2>&1; status=$?
+check "a link where the restart lock goes: still locks" "0 1" "$status $(calls restart)"
+check "a link where the restart lock goes: the file it leads to is untouched" precious "$(cat "$work/victim")"
+rm "$work/run/karchy-lock-restart.lock"
+
+# 1Password is running: it is locked too, once at a time.
+# shellcheck disable=SC2016 # the quoted scripts are for the stand-ins
+printf '#!/bin/bash\n[[ $* == "-x 1password" ]]\n' >"$work/bin/pgrep"
+# shellcheck disable=SC2016
+printf '#!/bin/bash\necho "1password $*" >>"$STATE/log"\n' >"$work/bin/1password"
+chmod 755 "$work/bin/pgrep" "$work/bin/1password"
+wait_for_1password() {
+  local i
+  for (( i = 0; i < 50; i++ )); do
+    grep -q '^1password' "$STATE/log" && return
+    sleep 0.1
+  done
+}
+scenario up up
+karchy-system-lock >/dev/null 2>&1
+wait_for_1password
+check "1Password is locked with the screen" 1 "$(calls "1password --lock")"
+
+ln -sf "$work/victim" "$work/run/karchy-1password-lock.lock"
+scenario up up
+karchy-system-lock >/dev/null 2>&1
+wait_for_1password
+check "a link where 1Password's lock goes: 1Password is still locked" 1 "$(calls "1password --lock")"
+check "a link where 1Password's lock goes: the file it leads to is untouched" precious "$(cat "$work/victim")"
+rm "$work/run/karchy-1password-lock.lock"
+
+# No runtime folder at all: the locks go to a folder of the person's own.
+scenario down up
+env -u XDG_RUNTIME_DIR TMPDIR="$work" karchy-system-lock >/dev/null 2>&1; status=$?
+wait_for_1password
+check "no runtime folder: still locks" "0 1" "$status $(calls restart)"
+check "no runtime folder: the locks are in the person's own folder" "karchy-1password-lock.lock karchy-lock-restart.lock" "$(find "$work/karchy-$EUID" -type f -printf '%f\n' 2>/dev/null | sort | xargs)"
+check "no runtime folder: none in the shared temp folder" 0 "$(find "$work" -maxdepth 1 -name '*.lock' | wc -l)"
+rm -f "$work/bin/pgrep" "$work/bin/1password"
+
 # --- karchy-system-lid-close ---
 printf '#!/bin/bash\nexit 0\n' >"$work/bin/karchy-hw-laptop-closed"
 printf '#!/bin/bash\nexit 1\n' >"$work/bin/karchy-hw-external-monitors"

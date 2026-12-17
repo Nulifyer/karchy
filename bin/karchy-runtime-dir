@@ -1,0 +1,20 @@
+#!/bin/bash
+
+# karchy:summary=Print this person's private folder for lock and state files that last until logout
+
+# The session's runtime folder, or a folder of this person's own in the temp
+# folder when the session has none. The temp folder itself is shared: a lock
+# file opened there by a fixed name could be somebody else's link to a file
+# this person can write. Prints nothing and fails when the folder is not this
+# person's alone.
+dir=${XDG_RUNTIME_DIR:-}
+if [[ -z $dir ]]; then
+  dir=${TMPDIR:-/tmp}/karchy-$EUID
+  mkdir -m 700 -- "$dir" 2>/dev/null || true
+fi
+
+[[ -d $dir && ! -L $dir && -O $dir ]] || exit 1
+mode=$(stat -c %a -- "$dir" 2>/dev/null) || exit 1
+(( (8#$mode & 8#022) == 0 )) || exit 1
+
+printf '%s\n' "$dir"

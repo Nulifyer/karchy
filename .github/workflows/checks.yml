@@ -278,6 +278,8 @@ jobs:
         run: tests/restart-shell.sh
       - name: A launched command's words reach the program as they are
         run: tests/launch-words.sh
+      - name: Lock files are opened in a folder of the person's own, never through a link
+        run: tests/private-files.sh
 
   installer:
     runs-on: ubuntu-latest
