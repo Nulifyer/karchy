@@ -256,6 +256,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Restart and shut down ask while someone else is signed in (D-201)
         run: tests/system-signed-in.sh
+      - name: A restart closes every window in one call to Hyprland and looks up a message only to show it
+        run: tests/system-exit.sh
       - name: A standard user's theme change asks for no administrator (D-201)
         run: tests/theme-browser-policy.sh
       - name: Who a joined Wi-Fi network is saved for (D-202)

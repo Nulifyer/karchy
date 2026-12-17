@@ -33,10 +33,28 @@ if [[ ${1:-} == "--wait" ]]; then
   fi
 fi
 
-jq -r ".[].address" <<<"$clients" | \
-  while read -r addr; do
-    hyprctl dispatch "hl.dsp.window.close({ window = \"address:$addr\" })" >/dev/null
+# Every window is asked in one call to Hyprland, so twenty windows cost one
+# hyprctl and not twenty. Hyprland answers "ok" for each; on any other
+# answer the windows still open are asked one at a time, as before.
+mapfile -t addresses < <(jq -r '.[].address | select(type == "string" and test("^0x[0-9a-fA-F]+$"))' <<<"$clients")
+close_one() {
+  hyprctl dispatch "hl.dsp.window.close({ window = \"address:$1\" })" >/dev/null
+}
+if (( ${#addresses[@]} == 1 )); then
+  close_one "${addresses[0]}"
+elif (( ${#addresses[@]} > 1 )); then
+  batch=""
+  for addr in "${addresses[@]}"; do
+    batch+="${batch:+ ; }dispatch hl.dsp.window.close({ window = \"address:$addr\" })"
   done
+  reply=$(hyprctl --batch "$batch" 2>/dev/null) || reply=failed
+  if [[ -n ${reply//[$'ok \n\t']/} ]]; then
+    still=$(hyprctl clients -j 2>/dev/null | jq -r '.[].address' 2>/dev/null)
+    for addr in "${addresses[@]}"; do
+      grep -qxF -- "$addr" <<<"$still" && close_one "$addr"
+    done
+  fi
+fi
 
 # Move to the focused monitor's first workspace
 hyprctl dispatch 'o.workspaces.focus(1)' >/dev/null 2>&1 || hyprctl dispatch workspace 1

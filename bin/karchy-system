@@ -68,27 +68,39 @@ case $action in
 esac
 
 # Each action has whole sentences of its own, so a translation can inflect it.
-case $action in
-  logout)
-    message=$(karchy-i18n system.loggingOut)
-    failed_title=$(karchy-i18n system.logoutFailed)
-    failed_body=$(karchy-i18n system.logoutRetry)
-    ;;
-  reboot | firmware-setup)
-    message=$(karchy-i18n system.rebooting)
-    failed_title=$(karchy-i18n system.rebootFailed)
-    failed_body=$(karchy-i18n system.rebootRetry)
-    ;;
-  shutdown)
-    message=$(karchy-i18n system.shuttingDown)
-    failed_title=$(karchy-i18n system.shutdownFailed)
-    failed_body=$(karchy-i18n system.shutdownRetry)
-    ;;
-  suspend | sleep | hibernate)
-    failed_title=$(karchy-i18n "system.${words}Failed")
-    failed_body=$(karchy-i18n system.sleepRetry)
-    ;;
-esac
+# They are looked up when they are shown: this script runs two or three times
+# for one restart (the question, the detached run, shut down's inhibitor), and
+# only one of those shows the message, and none the failure when all is well.
+exit_message() {
+  case $action in
+    logout) karchy-i18n system.loggingOut ;;
+    reboot | firmware-setup) karchy-i18n system.rebooting ;;
+    shutdown) karchy-i18n system.shuttingDown ;;
+  esac
+}
+
+notify_failure() {
+  local title body
+  case $action in
+    logout)
+      title=$(karchy-i18n system.logoutFailed)
+      body=$(karchy-i18n system.logoutRetry)
+      ;;
+    reboot | firmware-setup)
+      title=$(karchy-i18n system.rebootFailed)
+      body=$(karchy-i18n system.rebootRetry)
+      ;;
+    shutdown)
+      title=$(karchy-i18n system.shutdownFailed)
+      body=$(karchy-i18n system.shutdownRetry)
+      ;;
+    suspend | sleep | hibernate)
+      title=$(karchy-i18n "system.${words}Failed")
+      body=$(karchy-i18n system.sleepRetry)
+      ;;
+  esac
+  karchy-notification-send -g system.power -u critical "$title" "$body"
+}
 
 exit_session() {
   # Sleep keeps the session and its windows.
@@ -101,7 +113,7 @@ exit_session() {
     return
   fi
   close_windows || return 130
-  karchy-osd -i "$words" -m "$message" -d 5000
+  karchy-osd -i "$words" -m "$(exit_message)" -d 5000
   if [[ $action != "logout" ]]; then
     karchy-state clear re*-required
   fi
@@ -152,7 +164,7 @@ anyway_session() {
     return 130
   fi
   karchy-state clear re*-required
-  karchy-osd -i "$words" -m "$message" -d 5000
+  karchy-osd -i "$words" -m "$(exit_message)" -d 5000
   echo go >&"$to"
   wait "$pid"
 }
@@ -301,7 +313,7 @@ case ${2:-} in
     # Now anyway that failed is the password prompt closed, and 130 is Cancel
     # with apps still open: nothing to say.
     if (( status != 0 && status != 130 )) && [[ $anyway != "true" ]]; then
-      karchy-notification-send -g system.power -u critical "$failed_title" "$failed_body"
+      notify_failure
       exit "$status"
     fi
     ;;
