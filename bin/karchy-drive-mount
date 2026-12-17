@@ -21,8 +21,8 @@
 # disk mounted (its password or key file opened it when the computer started).
 #
 # The system's own volumes (/, /boot, swap) are never offered and never
-# unmounted. Exit status: 0 done, or it already was; 130 nothing chosen;
-# 1 failed.
+# unmounted. Exit status: 0 done, or it was mounted already; 130 nothing
+# chosen; 1 failed, or there was nothing to unmount, as umount has it.
 
 set -euo pipefail
 
