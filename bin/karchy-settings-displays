@@ -203,11 +203,195 @@ write_files() {
   hyprctl reload >/dev/null 2>&1 || true
 }
 
+# The monitors with a place of their own in the arrangement: on, showing their
+# own picture, at a position that was chosen (a saved XxY). [{key, x, y, w, h}]
+# in the layout's logical pixels (a mode divided by its scale, turned with its
+# rotation): the place as <config> has it, the size as Hyprland has it now.
+placed() {
+  monitors | jq -c --argjson c "$1" '
+    [.[] | select(.enabled and .mirrorOf == "none")
+      | (($c.monitors[.key].position // "") | capture("^(?<x>-?[0-9]+)x(?<y>-?[0-9]+)$")? // null) as $p
+      | select($p != null)
+      | (if .scale > 0 then .scale else 1 end) as $s
+      | ([.width / $s, .height / $s] | map(round)) as $size
+      | {key, x: ($p.x | tonumber), y: ($p.y | tonumber),
+         w: $size[.transform % 2], h: $size[1 - .transform % 2]}]'
+}
+
+# Where the placed monitors go when one has changed size, been turned off or
+# on, or left for a place Hyprland chooses (D-378): [{key, position}]. A
+# chosen position stays where it is in Hyprland whatever happens to the sizes,
+# so a monitor that grew would lie over its neighbour and one that shrank
+# would leave a gap the pointer can't cross. As in Windows, neighbours stay
+# neighbours instead: starting at the monitor that changed, each monitor
+# goes against the same side of the neighbour it touched, lined up with it as
+# it was (the same end, or the middle, or as far along its edge), and moves
+# further out when that place is taken. One turned off gives its room up to
+# its neighbours, and keeps where it was from one of them, so turning it on
+# again puts it back between them; an arrangement in one piece stays in one
+# piece. The top-left corner is 0,0, as an arrangement made on the page has it.
+#   <before> <after>   placed() before the change and after it
+#   <changed>          the key of the monitor that changed
+repack() {
+  jq -n -c --argjson before "$1" --argjson after "$2" --arg changed "$3" '
+    # How much two stretches share: more than 0 when they overlap.
+    def lap($a; $al; $b; $bl): ([$a + $al, $b + $bl] | min) - ([$a, $b] | max);
+    def real: .w > 0 and .h > 0;
+    def over($a; $b):
+      ($a | real) and ($b | real) and lap($a.x; $a.w; $b.x; $b.w) > 0 and lap($a.y; $a.h; $b.y; $b.h) > 0;
+    def touching($a; $b):
+      (lap($a.y; $a.h; $b.y; $b.h) > 0 and ($a.x + $a.w == $b.x or $b.x + $b.w == $a.x))
+      or (lap($a.x; $a.w; $b.x; $b.w) > 0 and ($a.y + $a.h == $b.y or $b.y + $b.h == $a.y));
+
+    # The side of $p that $c was on: against one of its edges, or, lying over
+    # it, the side it sticks out furthest on. One that sticks out nowhere goes
+    # the way the arrangement runs: down when $tall, else right.
+    def side($p; $c; $tall):
+      lap($p.x; $p.w; $c.x; $c.w) as $ox | lap($p.y; $p.h; $c.y; $c.h) as $oy
+      | if $oy > 0 and $c.x == $p.x + $p.w then "right"
+        elif $oy > 0 and $c.x + $c.w == $p.x then "left"
+        elif $ox > 0 and $c.y == $p.y + $p.h then "down"
+        elif $ox > 0 and $c.y + $c.h == $p.y then "up"
+        elif $ox > 0 and $oy > 0 then
+          ([["right", $c.x + $c.w - $p.x - $p.w], ["left", $p.x - $c.x],
+            ["down", $c.y + $c.h - $p.y - $p.h], ["up", $p.y - $c.y]]
+           | map(select(.[1] > 0)) | max_by(.[1]) | .[0])
+          // (if $tall then "down" else "right" end)
+        else null end;
+
+    # Where a monitor starts along the edge of its neighbour. Before, the
+    # neighbour ran from $p for $pl and the monitor from $c for $cl; now the
+    # neighbour runs from $np for $npl and the monitor is $ncl long. Lined up
+    # as it was, and sharing an eighth of the shorter edge at least, as an
+    # arrangement made on the page does.
+    def along($p; $pl; $c; $cl; $np; $npl; $ncl):
+      if $pl == $npl and $cl == $ncl then $np + $c - $p
+      else
+        (if $c == $p then $np
+         elif $c + $cl == $p + $pl then $np + $npl - $ncl
+         elif ((2 * ($c - $p) + $cl - $pl) | fabs) <= 1 then $np + (($npl - $ncl) / 2 | round)
+         else ($np + ($c + $cl / 2 - $p) / $pl * $npl - $ncl / 2 | round) end) as $v
+        | (if $npl > 0 and $ncl > 0 then [1, ([$npl, $ncl] | min / 8 | round)] | max else 0 end) as $share
+        | [[$v, $np - $ncl + $share] | max, $np + $npl - $share] | min
+      end;
+
+    def against($bp; $bc; $np; $size; $s):
+      (if $s == "right" then {x: ($np.x + $np.w), y: along($bp.y; $bp.h; $bc.y; $bc.h; $np.y; $np.h; $size.h)}
+       elif $s == "left" then {x: ($np.x - $size.w), y: along($bp.y; $bp.h; $bc.y; $bc.h; $np.y; $np.h; $size.h)}
+       elif $s == "down" then {x: along($bp.x; $bp.w; $bc.x; $bc.w; $np.x; $np.w; $size.w), y: ($np.y + $np.h)}
+       else {x: along($bp.x; $bp.w; $bc.x; $bc.w; $np.x; $np.w; $size.w), y: ($np.y - $size.h)} end)
+      + $size;
+
+    # A monitor (the input) on its way out along $s until it lies on none of $others.
+    def clear($s; $others):
+      . as $r
+      | [$others[] | select(over($r; .))] as $hit
+      | if ($hit | length) == 0 then .
+        else (if $s == "right" then .x = ($hit | map(.x + .w) | max)
+              elif $s == "left" then .x = ($hit | map(.x) | min) - $r.w
+              elif $s == "down" then .y = ($hit | map(.y + .h) | max)
+              else .y = ($hit | map(.y) | min) - $r.h end)
+             | clear($s; $others)
+        end;
+
+    # The keys in one piece with $seed: touching, and with $lying also those
+    # lying over one another.
+    def piece($rects; $seed; $lying):
+      {seen: [$seed], queue: [$seed]}
+      | until(.queue | length == 0;
+          .queue[0] as $k | .seen as $seen | .queue |= .[1:]
+          | [$rects | to_entries[]
+              | select((.key | IN($seen[]) | not)
+                  and (touching($rects[$k]; .value) or ($lying and over($rects[$k]; .value))))
+              | .key] as $new
+          | .seen += $new | .queue += $new)
+      | .seen;
+
+    ($after | map({key, value: .}) | from_entries) as $a
+    # Each monitor as it was; one that has just come into the arrangement
+    # where it is saved, at the size it has.
+    | ($before | map({key, value: .}) | from_entries) as $b0
+    | ($b0 + ($a | with_entries(select($b0[.key] == null)))) as $b
+    | [$b[]] as $all
+    | (([$all[] | .y + .h] | max) - ([$all[].y] | min)
+       > ([$all[] | .x + .w] | max) - ([$all[].x] | min)) as $tall
+    # Neighbours are taken a row at a time, so of two that would meet, the
+    # one in the upper row keeps its place.
+    | ($all | sort_by(.y, .x, .key) | map(.key)) as $order
+    # A monitor that has left keeps its place in the arrangement without
+    # taking room, so its neighbours close on it.
+    | def size($k): ($a[$k] // {w: 0, h: 0}) | {w, h};
+      def spread:
+        until(.queue | length == 0;
+          .queue[0] as $p | .queue |= .[1:]
+          | reduce $order[] as $c (.;
+              side($b[$p]; $b[$c]; $tall) as $s
+              | if .at[$c] != null or $s == null then .
+                else ([.at[] | select(real)]) as $others
+                  | .at[$c] = (against($b[$p]; $b[$c]; .at[$p]; size($c); $s) | clear($s; $others))
+                  | .queue += [$c]
+                end));
+    reduce (([$changed] | map(select($b[.] != null))) + $order)[] as $start ({at: {}, queue: []};
+        if .at[$start] != null then .
+        else ([.at[] | select(real)]) as $others
+          | ({x: $b[$start].x, y: $b[$start].y} + size($start)) as $r
+          # Apart from the rest before: where it is, or beside them all when
+          # that place is taken.
+          | .at[$start] = (if any($others[]; over($r; .))
+              then ($others | max_by(.x + .w)) as $edge | $r + {x: ($edge.x + $edge.w), y: $edge.y}
+              else $r end)
+          | .queue = [$start] | spread
+        end)
+    | (.at | with_entries(select(.value | real))) as $now
+    # In one piece before, in one piece after: a monitor left apart, or one
+    # turned on apart from the rest, goes beside them.
+    | (if ($b0 | length) > 0 and ((piece($b0; ($b0 | keys_unsorted)[0]; true) | length) == ($b0 | length)) and ($now | length) > 1
+       then ([$order[] | select($now[.] != null)][0]) as $anchor
+         | $now | until((piece(.; $anchor; false) | length) == length;
+             . as $rects | piece(.; $anchor; false) as $in
+             | ([$order[] | select($rects[.] != null and (IN($in[]) | not))][0]) as $stray
+             | ([$rects[$in[]]] | max_by(.x + .w)) as $edge
+             | .[$stray] += {x: ($edge.x + $edge.w), y: $edge.y})
+       else $now end)
+    | ([.[].x] | min // 0) as $left | ([.[].y] | min // 0) as $top
+    | map_values(.x -= $left | .y -= $top)
+    # The monitor that changed, when it has left: where it was from a
+    # neighbour, for the day it is turned on again.
+    | (if $b[$changed] != null and $a[$changed] == null
+       then . as $now
+         | ([$order[] | select($now[.] != null and side($b[$changed]; $b[.]; $tall) != null)][0]) as $near
+         | if $near then .[$changed] = {x: ($now[$near].x + $b[$changed].x - $b[$near].x),
+                                        y: ($now[$near].y + $b[$changed].y - $b[$near].y)}
+           else . end
+       else . end)
+    | [to_entries[] | {key, position: "\(.value.x)x\(.value.y)"}]'
+}
+
+# After a change that can alter the room a monitor takes: the arrangement laid
+# out again for it, when that moves a monitor. Hyprland has applied the
+# change by the time its reload answers.
+#   <placed before> <config> <changed key>
+keep_touching() {
+  local before="$1" config="$2" key="$3" after moved
+  after=$(placed "$config")
+  [[ $(jq -c 'map({key, w, h}) | sort_by(.key)' <<<"$after") != $(jq -c 'map({key, w, h}) | sort_by(.key)' <<<"$before") ]] || return 0
+  (($(jq 'length' <<<"$after") > 1)) || return 0
+  moved=$(jq -c --argjson to "$(repack "$before" "$after" "$key")" '
+    reduce $to[] as $t (.;
+      if (.monitors[$t.key].position // "") | test("^-?[0-9]+x-?[0-9]+$")
+      then .monitors[$t.key].position = $t.position else . end)' <<<"$config")
+  [[ $moved == "$config" ]] || write_files "$moved"
+}
+
 set_value() {
-  local monitor="${1:-}" setting="${2:-}" value="${3:-}" key config modes
+  local monitor="${1:-}" setting="${2:-}" value="${3:-}" key config modes before=""
   [[ -n $monitor && -n $setting ]] || usage
   key=$(resolve_key "$monitor")
   config=$(saved)
+  case "$setting" in
+    mode | scale | transform | enabled | mirror) before=$(placed "$config") ;;
+    position) [[ $value != auto* ]] || before=$(placed "$config") ;;
+  esac
 
   case "$setting" in
     mode)
@@ -288,13 +472,15 @@ set_value() {
   esac
 
   write_files "$config"
+  [[ -z $before ]] || keep_touching "$before" "$(saved)" "$key"
   status
 }
 
 forget() {
-  local key config
+  local key config before
   key=$(resolve_key "${1:-}")
   config=$(saved)
+  before=$(placed "$config")
   # Hyprland 0.57 applies the change when a monitor's rule is dropped on a
   # reload but doesn't tell the clients, so the bar and the wallpaper keep the
   # old scale. A rule with the defaults first makes the change itself; dropping
@@ -304,6 +490,7 @@ forget() {
   fi
   config=$(jq -c --arg k "$key" 'del(.monitors[$k]) | if .main == $k then del(.main) else . end' <<<"$config")
   write_files "$config"
+  keep_touching "$before" "$(saved)" "$key"
   status
 }
 

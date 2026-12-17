@@ -1,6 +1,7 @@
 #!/bin/bash
 # The compositor karchy-settings-displays asks under tools/shell-render: the
-# made-up monitors, where the saved positions, modes and color put them.
+# made-up monitors, as the saved positions, modes, scales, rotations and color
+# leave them.
 [[ ${1:-} == monitors ]] || exit 0
 saved="$XDG_CONFIG_HOME/karchy/displays.json"
 [[ -f $saved ]] || saved=/dev/null
@@ -21,6 +22,12 @@ elif [[ ${RENDER_DISPLAYS:-} == twin-alone ]]; then
   monitors='[{"name":"Virtual-1","description":"Red Hat Inc. QEMU Monitor","make":"Red Hat Inc.","model":"QEMU Monitor","serial":"",
     "width":1280,"height":800,"refreshRate":75,"x":0,"y":0,"scale":1,"transform":0,"disabled":false,
     "currentFormat":"XRGB8888","colorManagementPreset":"srgb","availableModes":["1280x800@75.00Hz","1024x768@75.00Hz"]}]'
+elif [[ ${RENDER_DISPLAYS:-} == row ]]; then
+  # Three alike in a row, each with a serial of its own.
+  monitors=$(jq -n -c '[range(3) | {name: "DP-\(. + 5)", description: "Dell Inc. DELL U2419H SN\(. + 1)",
+    make: "Dell Inc.", model: "DELL U2419H", serial: "SN\(. + 1)", width: 1920, height: 1080, refreshRate: 60,
+    x: (. * 1920), y: 0, scale: 1, transform: 0, disabled: false, currentFormat: "XRGB8888",
+    colorManagementPreset: "srgb", availableModes: ["1920x1080@60.00Hz", "2560x1440@60.00Hz", "1280x720@60.00Hz"]}]')
 else
   monitors='[{"name":"DP-1","description":"LG Electronics LG HDR WQHD 0x000691FD","make":"LG Electronics","model":"LG HDR WQHD","serial":"0x000691FD",
     "width":3440,"height":1440,"refreshRate":59.973,"x":0,"y":0,"scale":1,"transform":0,"disabled":false,
@@ -37,7 +44,12 @@ jq -c --slurpfile saved <(cat "$saved" 2>/dev/null || echo '{}') '
         x: (if ($c.position // "") | test("^-?[0-9]+x") then ($c.position | split("x")[0] | tonumber) else .x end),
         y: (if ($c.position // "") | test("^-?[0-9]+x") then ($c.position | split("x")[1] | tonumber) else .y end),
         disabled: ($c.enabled == false),
+        width: (if ($c.mode // "") | test("^[0-9]+x[0-9]+") then ($c.mode | split("@")[0] | split("x")[0] | tonumber) else .width end),
+        height: (if ($c.mode // "") | test("^[0-9]+x[0-9]+") then ($c.mode | split("@")[0] | split("x")[1] | tonumber) else .height end),
+        scale: (if ($c.scale | type) == "number" then $c.scale else .scale end),
+        transform: ($c.transform // .transform),
+        mirrorOf: (if ($c.mirror // "none") != "none" then "0" else "none" end),
         currentFormat: (if $c.bitdepth == 10 then "XBGR2101010" else .currentFormat end),
         colorManagementPreset: ($c.cm // .colorManagementPreset),
-        refreshRate: (if $c.mode then ($c.mode | split("@")[1] | tonumber) else .refreshRate end)
+        refreshRate: (if ($c.mode // "") | test("@") then ($c.mode | split("@")[1] | tonumber) else .refreshRate end)
       })' <<<"$monitors"

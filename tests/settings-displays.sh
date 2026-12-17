@@ -3,7 +3,8 @@
 # display and the arrangement, on the two monitors of tools/shell-render's
 # stand-in compositor (a 34" above a 38"). What `set … main`, `arrange` and
 # `forget` save, what they refuse, what `status` reports and the Hyprland
-# file they write.
+# file they write; and that neighbours stay touching when a monitor's size
+# changes, on those two and on three in a row.
 # Usage: tests/settings-displays.sh
 #
 # Changes nothing on the machine: a made-up home and the stand-in hyprctl.
@@ -152,6 +153,108 @@ check "the twins' port rules are back" grep -qF 'port_rule("Virtual-1"' "$lua_fi
 check "the main twin is handed over by its port again" grep -qxF "if o and o.workspaces then o.workspaces.set_main(\"$qemu (Virtual-1)\", \"Virtual-1\") end" "$lua_file"
 check "the bare description's settings have no rule while both twins are here" bash -c "! grep -q 'desc:' '$lua_file'"
 check "and are kept" jq -e --arg q "$qemu" '.monitors[$q].position == "0x0"' "$json"
+unset RENDER_DISPLAYS
+
+# Neighbours stay touching (D-378). A chosen position stays where it is in
+# Hyprland, so the command lays the arrangement out again when a monitor's
+# size changes: where each monitor is after a change, and that no monitor
+# lies on another or apart from the rest.
+places() { "$displays" status | jq -c '[.monitors[] | select(.enabled) | "\(.name)=\(.x)x\(.y)"]'; }
+sound() {
+  "$displays" status | jq -e '
+    [.monitors[] | select(.enabled and .mirrorOf == "none")
+      | ([.width / .scale, .height / .scale] | map(round)) as $s
+      | {x, y, w: $s[.transform % 2], h: $s[1 - .transform % 2]}] as $r
+    | def lap($a; $al; $b; $bl): ([$a + $al, $b + $bl] | min) - ([$a, $b] | max);
+      def over($a; $b): lap($a.x; $a.w; $b.x; $b.w) > 0 and lap($a.y; $a.h; $b.y; $b.h) > 0;
+      def touching($a; $b):
+        (lap($a.y; $a.h; $b.y; $b.h) > 0 and ($a.x + $a.w == $b.x or $b.x + $b.w == $a.x))
+        or (lap($a.x; $a.w; $b.x; $b.w) > 0 and ($a.y + $a.h == $b.y or $b.y + $b.h == $a.y));
+    ([range($r | length) as $i | range($i + 1; $r | length) as $j | over($r[$i]; $r[$j])] | any | not)
+    and ({seen: [0], queue: [0]}
+         | until(.queue | length == 0;
+             .queue[0] as $k | .seen as $seen | .queue |= .[1:]
+             | [range($r | length) | select((IN($seen[]) | not) and touching($r[$k]; $r[.]))] as $new
+             | .seen += $new | .queue += $new)
+         | (.seen | length) == ($r | length))' >/dev/null
+}
+after() { # after <what> <places expected> <command>...
+  local what=$1 want=$2
+  shift 2
+  "$displays" "$@" >/dev/null 2>&1
+  local got
+  got=$(places)
+  [[ $got == "$want" ]] || { echo "FAIL: $what: $got, not $want"; failed=1; }
+  sound || { echo "FAIL: $what: a monitor lies on another or apart"; failed=1; }
+}
+
+# One above the other, the 34" centred over the 38".
+rm -f "$json"
+"$displays" arrange DP-1=200x0 DP-3=0x1440 >/dev/null
+after "a smaller mode above: the one below comes up, still centred" '["DP-1=640x0","DP-3=0x1080"]' set DP-1 mode 2560x1080@60.00
+check "the positions are saved" jq -e --arg s "$small" --arg l "$large" '.monitors[$s].position == "640x0" and .monitors[$l].position == "0x1080"' "$json"
+check "and written for Hyprland" grep -qF 'position = "0x1080"' "$lua_file"
+after "the larger mode again: back where they were" '["DP-1=200x0","DP-3=0x1440"]' set DP-1 mode 3440x1440@59.97
+after "another refresh rate moves nothing" '["DP-1=200x0","DP-3=0x1440"]' set DP-1 mode 3440x1440@49.99
+after "a larger scale below: the one above stays centred over it" '["DP-1=0x0","DP-3=760x1440"]' set DP-3 scale 2
+after "the scale back" '["DP-1=200x0","DP-3=0x1440"]' set DP-3 scale 1
+after "turned on its side: the one below goes under its new foot" '["DP-1=1200x0","DP-3=0x3440"]' set DP-1 transform 1
+after "upright again" '["DP-1=200x0","DP-3=0x1440"]' set DP-1 transform 0
+after "upside down takes the same room" '["DP-1=200x0","DP-3=0x1440"]' set DP-1 transform 2
+"$displays" set DP-1 transform 0 >/dev/null
+
+# One of two turned off: the other is alone and stays put, so turning the
+# first on again finds the arrangement as it was.
+"$displays" set DP-1 enabled false >/dev/null
+check "the one left on keeps its place" test "$(places)" = '["DP-3=0x1440"]'
+after "on again: as it was" '["DP-1=200x0","DP-3=0x1440"]' set DP-1 enabled true
+
+# Placed by hand with a gap, sizes unchanged: nothing moves.
+"$displays" arrange DP-1=5000x0 DP-3=0x0 >/dev/null
+"$displays" set DP-3 vrr 1 >/dev/null
+"$displays" set DP-3 cm srgb >/dev/null
+check "a setting that changes no size leaves an arrangement alone" test "$(places)" = '["DP-1=5000x0","DP-3=0x0"]'
+
+# No place chosen: Hyprland keeps such monitors together itself, and no
+# position is saved for them.
+rm -f "$json"
+"$displays" set DP-1 scale 2 >/dev/null
+check "a monitor nobody placed gets no position" jq -e --arg s "$small" '.monitors[$s] | has("position") | not' "$json"
+"$displays" set DP-3 position 0x1440 >/dev/null
+"$displays" set DP-1 scale 1 >/dev/null
+check "one placed monitor beside one Hyprland places stays where it was put" jq -e --arg s "$small" --arg l "$large" \
+  '(.monitors[$s] | has("position") | not) and .monitors[$l].position == "0x1440"' "$json"
+
+# Three in a row.
+rm -f "$json"
+export RENDER_DISPLAYS=row
+"$displays" arrange DP-5=0x0 DP-6=1920x0 DP-7=3840x0 >/dev/null
+after "the middle one grows: the one after it moves out" '["DP-5=0x0","DP-6=1920x0","DP-7=4480x0"]' set DP-6 mode 2560x1440@60.00
+after "the first one shrinks: both others close up" '["DP-5=0x0","DP-6=1280x0","DP-7=3840x0"]' set DP-5 mode 1280x720@60.00
+after "the middle one off: its neighbours meet" '["DP-5=0x0","DP-7=1280x0"]' set DP-6 enabled false
+check "the one off keeps where it was from its neighbour" jq -e '.monitors["Dell Inc. DELL U2419H SN2"].position == "1280x0"' "$json"
+after "the middle one on: back between them" '["DP-5=0x0","DP-6=1280x0","DP-7=3840x0"]' set DP-6 enabled true
+after "the middle one shows another's picture: its neighbours meet" '["DP-5=0x0","DP-6=1280x0","DP-7=1280x0"]' set DP-6 mirror DP-5
+after "its own picture again: back between them" '["DP-5=0x0","DP-6=1280x0","DP-7=3840x0"]' set DP-6 mirror none
+after "the last one at twice the scale stays against the middle one" '["DP-5=0x0","DP-6=1280x0","DP-7=3840x0"]' set DP-7 scale 2
+after "the first one on its side: the row starts after it" '["DP-5=0x0","DP-6=720x0","DP-7=3280x0"]' set DP-5 transform 1
+"$displays" forget DP-6 >/dev/null
+check "the middle one back to automatic: the others meet" jq -e \
+  '.monitors["Dell Inc. DELL U2419H SN1"].position == "0x0" and .monitors["Dell Inc. DELL U2419H SN3"].position == "720x0"' "$json"
+check "the forgotten one has no settings" jq -e '.monitors["Dell Inc. DELL U2419H SN2"] == null' "$json"
+
+# Around a corner: the first with one beside it and a wider one below both.
+# The first shrinks, and the one below can't follow it up under the second.
+rm -f "$json"
+"$displays" set DP-7 mode 2560x1440@60.00 >/dev/null
+"$displays" arrange DP-5=0x0 DP-6=1920x0 DP-7=0x1080 >/dev/null
+after "the one below stops under the monitor beside" '["DP-5=0x0","DP-6=1280x0","DP-7=0x1080"]' set DP-5 mode 1280x720@60.00
+
+# One on top of another, as a size change left them before karchy moved the
+# neighbours: the next change puts them side by side.
+rm -f "$json"
+"$displays" arrange DP-5=0x0 DP-6=1280x0 DP-7=3200x0 >/dev/null
+after "monitors lying on one another are set apart" '["DP-5=0x0","DP-6=1536x0","DP-7=3456x0"]' set DP-5 scale 1.25
 unset RENDER_DISPLAYS
 
 if ((failed)); then exit 1; fi
