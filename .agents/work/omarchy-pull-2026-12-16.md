@@ -12,11 +12,11 @@ karchy has Omarchy's security and bug fixes since v4.5.0 where karchy still had 
 
 ## Acceptance checks
 
-- [ ] Phase 1: the security and bug fixes are on main, `tools/checks` passes, nightly has published them
+- [ ] Phase 1: the security and bug fixes are on main, `tools/checks` passes, nightly has published them (on main and checked; GitHub's VM jobs and the nightly release for `cc0d84e9` still to be seen)
 - [x] Phase 1: what no harness reaches is checked in a VM (list under Risks and unknowns)
 - [ ] Phase 2: the features the user picked are on main, each tested
-- [ ] Phase 3: the four reports the user asked for (session without uwsm, qtengine, titlebars 0.7.4, the Display page compared)
-- [ ] The user has seen a test toast before "short toasts fit their text" is ported
+- [x] Phase 3: the four reports the user asked for (session without uwsm, qtengine, titlebars 0.7.4, the Display page compared)
+- [x] The user has seen a test toast before "short toasts fit their text" is ported (shown 2026-12-16; their answer decides the port)
 
 ## Scope
 
@@ -80,15 +80,25 @@ Coordinator's own calls, to be reported: `o.bind_hold` is unused and stays; abor
 
 ## Current state
 
-Phase 1, checking before it lands. Everything is on the branch `integrate` in the worktree `/home/kyle/Projects/karchy-upstream`, replayed onto local main: the coordinator's security group (9 commits), the six workers' branches (58 commits) and the coordinator's follow-ups (4 commits).
+Phase 1 is on main (`cc0d84e9`, pushed 2026-12-16): the coordinator's security group (9 commits), the six workers' branches (58 commits) and the coordinator's follow-ups (8 commits), with all 26 `tools/checks` jobs passing and the VM checks under Risks and unknowns.
 
 The security group: launch commands take a command's words as they are; the browser's `--private` as an argument only; lock files in a folder of the person's own (`karchy-runtime-dir`); the menu pickers' answer files in a folder of the run's own; web app and launcher removal by name only; SSH set-up's GitHub username and one key a line; the disk speed test's nameless scratch files; the shell's watchers ending with the shell; a bar widget switched off while it loads.
 
 From Omarchy's plugin registry work only the bar widget's in-flight load applies. Not ported, since karchy loads plugins from root-owned folders only and trusts them alike (D-111): the manifest stream's framing against a planted header, the id and entry-point checks, a local plugin reloading on its own bytecode, and bar-widget entries on enable with a lingering `plugins[]` record (karchy keeps `disabledPlugins[]`). A service's load is synchronous for a local file, so its pending-load guard is not taken either.
 
-The workers' branches (worktrees under `/home/kyle/.t3/worktrees/karchy/`, to remove once this is on main): `t3/port-omarchy-lock-sleep-fixes`, `t3/port-battery-hibernate-memory-fixes`, `t3/port-network-bluetooth-audio-fixes`, `t3/port-omarchy-display-capture-fixes`, `t3/port-shell-ui-mouse-tray-clock-fixes`, `t3/port-notification-clipboard-fixes`.
+The workers' branches and worktrees are removed.
 
-Next action: `tools/checks` on the replayed branch, local main and push; then the test toast for the user and Phase 2.
+Phase 2 started 2026-12-16 from `cc0d84e9`: four delegated workers on the power panel, lock and keys and the power menu, the menu and tray, and the clipboard and password card. The second four (network, Bluetooth and audio; Hyprland, apps and capture; commands and update; hardware and memory) follow. The coordinator integrates on `integrate` in `/home/kyle/Projects/karchy-upstream` and runs the VM checks each worker lists.
+
+The user has the picture of one-line notifications fitted to their text (the prototype is uncommitted in `/home/kyle/Projects/karchy-toast`, branch `toast-fit`) and has not answered.
+
+Overlays after a monitor replug (Omarchy `1298c0e27`): not reproduced. In a two-screen VM on `cc0d84e9` the menu opened on Hyprland's focused monitor in 48 of 48 opens over 14 unplugs and plugs, opened at once after the second screen left and at once after it came back, with and without a focus change first. Not ported, by the user's "Reproduce first". A real monitor's hotplug timing was not tried.
+
+Which app is ended when memory runs out, before the hardware and memory group's change (VM with 3.9 GB of memory and 4 GB of swap, karchy at `cc0d84e9`): an idle app holding 2.2 GB and a runaway app adding 100 MB every 0.3 s, both units in `app.slice`. systemd-oomd ended the idle app first, at 90% of swap used ("top candidates": the idle unit, 1.9G of swap), and the runaway app ten seconds later. The shell and Hyprland stayed. So `ManagedOOMSwap=kill` in `default/systemd/user/app.slice.d/10-oomd.conf` takes the wrong app first, as Omarchy found; the same run is to be repeated on the group's change.
+
+Phase 3's four reports are written (delegated research, read by the coordinator, relayed to the user 2026-12-16): a session without uwsm (reading: wait; a `karchy-launch-app` wrapper is the cheap first step), qtengine (reading: leave Qt theming as it is), titlebars 0.7.4 (reading: take it; the patch needs five small hand fixes and a VM check of the start-up order), and the Display page (reading: adopt almost nothing; check whether neighbours overlap after a resize, and the facts line with pixel density is small). The user decides on each.
+
+Next action: integrate the first four workers' branches as they return, start the second four, then the VM checks and the push.
 
 ## Risks and unknowns
 
