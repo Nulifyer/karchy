@@ -7,6 +7,7 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import "../panels/power" as PowerPanel
+import "../panels/power/Model.js" as BatteryModel
 
 // Settings › Power: on a laptop the battery's charge and time first, then
 // the power mode, the screen and sleep times, the lid and the power button,
@@ -86,6 +87,22 @@ ColumnLayout {
   readonly property var batteryService: root.settings && root.settings.shell
     ? root.settings.shell.serviceFor("karchy.battery") : null
   readonly property string liveProfile: batteryService ? String(batteryService.activePowerProfile || "") : ""
+  // The battery's last 24 hours, from the same service's hourly tallies, as
+  // the bar's power panel draws them: read up to now when the page opens,
+  // and drawn again whenever they change.
+  property var usage: BatteryModel.usageChart(null, 0)
+  function refreshUsage() {
+    usage = BatteryModel.usageChart(batteryService ? batteryService.usage : null, Math.floor(Date.now() / 1000))
+  }
+  onBatteryServiceChanged: {
+    if (batteryService) batteryService.recordUsage(false)
+    refreshUsage()
+  }
+  Connections {
+    target: root.batteryService
+    ignoreUnknownSignals: true
+    function onUsageChanged() { root.refreshUsage() }
+  }
   onLiveProfileChanged: refresh()
   readonly property string runningProfile: liveProfile !== "" ? liveProfile : profile
   readonly property string sourceNow: root.battery && root.runsOnBattery ? "battery" : "ac"
@@ -891,6 +908,83 @@ ColumnLayout {
     Note {
       visible: root.battery && root.criticalNote !== ""
       text: root.criticalNote
+    }
+  }
+
+  // What the battery did and how it is, as Windows' Power & battery has
+  // "Battery usage": the level over the last 24 hours with the time on
+  // external power under it, the screen-on time and the battery used, what
+  // the last sleep on battery drew and how long the charge now would last
+  // asleep at that (karchy-laptop's sleep hook measures it), and the
+  // battery's health, cycles and size. The bar's power panel has the same
+  // chart and figures; the cycles are here.
+  Section {
+    visible: root.battery && batteryNow.present
+    title: Commons.I18n.t("power.batteryUsage")
+    contentSpacing: Style.spacing.lg
+
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: Style.spacing.md
+
+      Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        text: Commons.I18n.t("power.last24Hours")
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+        elide: Text.ElideRight
+      }
+
+      // What the strip under the bars is.
+      Rectangle {
+        Layout.alignment: Qt.AlignVCenter
+        implicitWidth: Style.size(12)
+        implicitHeight: Style.size(3)
+        color: Commons.Color.accentMark
+      }
+      Text {
+        textFormat: Text.PlainText
+        text: Commons.I18n.t("power.pluggedIn")
+        color: Commons.Color.textSecondary
+        font.family: Style.font.family
+        font.pixelSize: Style.font.bodySmall
+      }
+    }
+
+    PowerPanel.BatteryHistory {
+      Layout.fillWidth: true
+      usage: root.usage
+      label: Commons.I18n.t("power.last24Hours")
+      axis: true
+      levelHeight: Style.size(64)
+    }
+
+    KeyValueGrid {
+      Layout.fillWidth: true
+      Layout.topMargin: Style.spacing.sm
+      valueColumn: Style.spacing.formControlColumn
+      rows: [
+        { label: Commons.I18n.t("power.screenOn"), value: BatteryModel.duration(root.usage.screen, Commons.I18n.t, Commons.I18n.formatNumber) },
+        { label: Commons.I18n.t("power.batteryUsed"), value: Commons.I18n.formatNumber(Math.round(root.usage.used)) + "%" },
+        {
+          label: Commons.I18n.t("power.sleepDrain"),
+          value: BatteryModel.sleepDrain(batteryNow.info, Commons.I18n.t, Commons.I18n.formatNumber),
+          tooltip: BatteryModel.sleepDetails(batteryNow.info, Commons.I18n.t, Commons.I18n.formatNumber)
+        },
+        { label: Commons.I18n.t("power.standbyTime"), value: batteryNow.info.sleep_standby || "" },
+        { label: Commons.I18n.t("power.batteryHealth"), value: batteryNow.reading(batteryNow.info.health) },
+        { label: Commons.I18n.t("power.chargeCycles"), value: batteryNow.reading(batteryNow.info.cycles) },
+        { label: Commons.I18n.t("power.batterySize"), value: batteryNow.reading(batteryNow.info.size) }
+      ]
+    }
+
+    // A sleep that stayed shallow used more than it had to.
+    InlineMessage {
+      visible: BatteryModel.sleepShallow(batteryNow.info)
+      kind: "warning"
+      text: Commons.I18n.t("power.sleepShallow").arg(batteryNow.reading(batteryNow.info.sleep_hardware))
     }
   }
 

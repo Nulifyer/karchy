@@ -19,7 +19,45 @@ ShellRoot {
   property string karchyPath: Quickshell.env("KARCHY_PATH")
   function hide(id) {}
   function summon(id, payload) { console.log("RENDER summon", id, payload); return true }
-  function serviceFor(id) { return null }
+  function serviceFor(id) { return id === "karchy.battery" && batteryService.usage ? batteryService : null }
+  // The battery service's part for the power panel and Settings › Power,
+  // with RENDER_UPOWER: the hourly tallies of a made-up day that ends at the
+  // stand-in battery's charge. A morning on the charger, a few hours of
+  // work, a sleep on battery, a top-up and the hours since. RENDER_USAGE=new
+  // is a first hour with nothing behind it.
+  QtObject {
+    id: batteryService
+    readonly property string activePowerProfile: ""
+    readonly property var usage: {
+      var spec = (Quickshell.env("RENDER_UPOWER") || "").split(":")
+      if (spec.length < 2) return null
+      var percent = Number(spec[1])
+      var current = Math.floor(Date.now() / 3600000) * 3600
+      var hours = {}
+      if (Quickshell.env("RENDER_USAGE") === "new") {
+        hours[current] = { screen: 540, plugged: 0, used: 1, level: percent }
+        return hours
+      }
+      // Each hour back from now: how far its level is from the charge now,
+      // the screen-on and plugged-in seconds, the percent used. No level
+      // while asleep.
+      var day = [
+        [0, 1500, 0, 4], [6, 3600, 0, 8], [14, 3600, 0, 9], [23, 2700, 0, 6], [29, 3600, 3600, 0],
+        [8, 1800, 2400, 2], [2, 3300, 0, 7], [9, 3600, 0, 5], [null, 0, 0, 0], [null, 0, 0, 0],
+        [null, 0, 0, 0], [15, 900, 0, 6], [21, 3600, 0, 8], [29, 3600, 0, 7], [36, 3000, 0, 5],
+        [36, 3600, 3600, 0], [36, 0, 3600, 0], [36, 0, 3600, 0], [36, 0, 3600, 0], [36, 0, 3600, 0],
+        [36, 1200, 3600, 0], [30, 3600, 3600, 0], [12, 3600, 2000, 3], [15, 3600, 0, 9]
+      ]
+      for (var i = 0; i < day.length; i++) {
+        var hour = { screen: day[i][1], plugged: day[i][2], used: day[i][3] }
+        if (day[i][0] !== null) hour.level = Math.max(1, Math.min(100, percent + day[i][0]))
+        hours[current - i * 3600] = hour
+      }
+      return hours
+    }
+    function recordUsage(save) {}
+    function currentUsage() { return usage }
+  }
   // The made-up home's shell.json as it is on disk (the real shell merges it
   // over karchy's defaults; pages fall back to those themselves).
   property var shellConfig: {

@@ -1,0 +1,6 @@
+#!/bin/bash
+# shell-render's power modes for the bar's power panel on the stand-in
+# battery (RENDER_UPOWER): the three, Balanced in use. Any other call is the
+# real command.
+[[ -n ${RENDER_UPOWER:-} && ${1:-} == --active-state ]] || exec "$KARCHY_PATH/bin/karchy-powerprofiles-list" "$@"
+printf 'power-saver\t0\nbalanced\t1\nperformance\t0\n'

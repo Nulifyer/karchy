@@ -60,7 +60,7 @@ df -h; sudo btrfs filesystem usage /
 
 ## Power and battery
 
-`karchy-battery-status` prints the charge and the power draw. `karchy-powerprofiles-list` lists the power profiles on a laptop with `karchy-laptop`. Sleep problems: `journalctl -b -1 -k | grep -i -E 'PM:|suspend|hibernat'` for the boot that slept. `karchy-hibernation-available` exits 0 when the machine supports hibernation.
+`karchy-battery-status` prints the charge and the power draw. `karchy-powerprofiles-list` lists the power profiles on a laptop with `karchy-laptop`. Sleep problems: `journalctl -b -1 -k | grep -i -E 'PM:|suspend|hibernat'` for the boot that slept. A battery that drains asleep: `karchy-battery-status --shell` prints `health` (what a full charge holds of what it held when new) and, after a sleep on battery of five minutes or more, `sleep_rate` (the watts it drew), `sleep_standby` (how long the charge lasts asleep at that rate) and `sleep_hardware` (the share of an s2idle sleep spent in the hardware's low-power state; under 80% something kept the computer from sleeping fully). `/var/lib/karchy/sleep-history.tsv` holds the last 50 sleeps, a line each: when it woke, the mode, seconds, 1 if on the charger, percent used, Wh used, percent an hour, watts, low-power share. The power panel and Settings › Power show the same figures. `karchy-hibernation-available` exits 0 when the machine supports hibernation.
 
 ## Firmware and Secure Boot
 

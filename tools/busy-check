@@ -51,7 +51,7 @@ BUSY_GLYPH = re.compile(r'"nf"\s*:\s*"md-loading"')
 # Animations that never end, and what each one is. None of them says "busy".
 ENDLESS = {
     SPINNER: "the spinner",
-    "shell/plugins/panels/power/Panel.qml": "the battery bar's pulse while charging",
+    "shell/plugins/panels/power/PanelView.qml": "the battery bar's pulse while charging",
     "shell/plugins/services/media/BarWidget.qml": "a long track title scrolling while it plays",
 }
 BUSY_CURSOR = re.compile(r"\bQt\.(?:BusyCursor|WaitCursor)\b")

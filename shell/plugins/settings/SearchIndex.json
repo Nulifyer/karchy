@@ -121,6 +121,7 @@
   {"page": "power", "label": "Critical battery level", "when": "battery", "words": ["critical battery", "battery empty"]},
   {"page": "power", "label": "Critical battery action", "when": "battery", "words": ["battery shut down", "battery hibernate"]},
   {"page": "power", "label": "Automatic Power saver", "when": ["battery", "powerSaver"], "words": ["battery saver", "power saver"]},
+  {"page": "power", "label": "Battery usage", "when": "battery", "words": ["battery history", "battery health", "battery capacity", "charge cycles", "screen time", "screen on time", "sleep drain", "standby time"]},
 
   {"page": "storage", "label": "Cleanup recommendations", "words": ["cleanup", "clean up", "disk cleanup", "free up space", "temporary files", "package cache", "trash", "storage sense"]},
   {"page": "storage", "label": "Restore points", "words": ["restore point", "snapshot", "snapshots", "system restore", "system protection", "snapper", "rollback", "backup"]},

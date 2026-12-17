@@ -1,7 +1,7 @@
 #!/bin/bash
 # shell-render's battery (RENDER_UPOWER=<state>:<percent>[:<minutes>], the
-# stand-in UPower's), as karchy-battery-status --shell reads it; without one,
-# the real command.
+# stand-in UPower's), as karchy-battery-status --shell reads it, with its
+# health and what its last sleep used; without one, the real command.
 [[ -n ${RENDER_UPOWER:-} ]] || exec "$KARCHY_PATH/bin/karchy-battery-status" "$@"
 IFS=: read -r state percent minutes <<<"$RENDER_UPOWER"
 percent=${percent%.*} minutes=${minutes:-135}
@@ -15,6 +15,13 @@ time=""
 if [[ $state == charging || $state == discharging ]]; then
   if (( minutes >= 60 )); then time="$(( minutes / 60 ))h $(( minutes % 60 ))m"; else time="${minutes}m"; fi
 fi
-printf 'percentage\t%s%%\nstate\t%s\nrate\t9.6W\nsize\t55Wh\ntime\t%s\ncycles\t214\n' "$percent" "$shown" "$time"
+printf 'percentage\t%s%%\nstate\t%s\nrate\t9.6W\nsize\t55Wh\ntime\t%s\ncycles\t214\nhealth\t90%%\n' "$percent" "$shown" "$time"
 [[ $state == holding ]] && printf 'threshold\t%s%%\n' "$percent"
+# The last sleep on battery: RENDER_SLEEP=none before one was measured,
+# shallow for one that hardly reached the low-power state.
+case ${RENDER_SLEEP:-} in
+  none) ;;
+  shallow) printf 'sleep_duration\t3h 4m\nsleep_used\t9.8%%\nsleep_per_hour\t3.2%%\nsleep_rate\t1.8W\nsleep_hardware\t43%%\nsleep_standby\t%sh\n' "$(( percent * 55 / 180 ))" ;;
+  *) printf 'sleep_duration\t3h 4m\nsleep_used\t1.7%%\nsleep_per_hour\t0.56%%\nsleep_rate\t0.31W\nsleep_hardware\t96%%\nsleep_standby\t%sd %sh\n' "$(( percent * 55 / 31 / 24 ))" "$(( percent * 55 / 31 % 24 ))" ;;
+esac
 exit 0

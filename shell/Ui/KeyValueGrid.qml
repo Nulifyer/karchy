@@ -11,11 +11,14 @@ import qs.Commons as Commons
 //     rows: [
 //       { label: "Ping", value: "12 ms" },
 //       { label: "IP address", value: ip, copyable: true, tooltip: "Copy IP address" },
-//       { label: "Packet loss", value: "2%", color: Commons.Color.status.warning }
+//       { label: "Packet loss", value: "2%", color: Commons.Color.status.warning },
+//       { label: "Sleep drain", value: "0.4W", tooltip: "Last sleep: 7h 12m" }
 //     ]
 //     onCopyRequested: function(value) { root.copy(value) }
 //   }
 //
+// A `tooltip` shows over the value: what a click copies on a `copyable` row,
+// or more about a value that isn't.
 // Values use tabular figures, so numbers that update in place don't jiggle.
 // `columns` pairs sit side by side. `justify` (the panels' narrow form) pushes
 // each value to the end of its pair; otherwise labels share one width and the
@@ -48,6 +51,11 @@ GridLayout {
   // A value too long for its line wraps instead of losing its middle: for a
   // list of addresses, where every one counts.
   property bool wrapValues: false
+  // Side-by-side pairs each get the same share of the grid's width, so two
+  // grids one under the other keep their columns in line (the power panel's).
+  // For a grid whose width its parent sets.
+  property bool uniformColumns: false
+  readonly property real pairWidth: Math.floor((width - (columns - 1) * columnSpacing) / Math.max(1, columns))
   // One label width for the whole grid, so the values line up.
   readonly property real labelWidth: {
     var w = 0
@@ -73,7 +81,8 @@ GridLayout {
       required property var modelData
       readonly property string value: modelData.value === undefined || modelData.value === null || modelData.value === ""
         ? root.placeholder : String(modelData.value)
-      Layout.fillWidth: true
+      Layout.fillWidth: !root.uniformColumns
+      Layout.preferredWidth: root.uniformColumns ? root.pairWidth : -1
       columns: root.stacked ? 1 : 2
       columnSpacing: Style.spacing.lg
       rowSpacing: 0
@@ -109,10 +118,12 @@ GridLayout {
 
         MouseArea {
           id: valueMouse
+          readonly property bool copies: pair.modelData.copyable === true && pair.value !== root.placeholder
           anchors.fill: parent
-          enabled: pair.modelData.copyable === true && pair.value !== root.placeholder
+          enabled: copies || !!pair.modelData.tooltip
           hoverEnabled: enabled
-          cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+          acceptedButtons: copies ? Qt.LeftButton : Qt.NoButton
+          cursorShape: copies ? Qt.PointingHandCursor : Qt.ArrowCursor
           onClicked: root.copyRequested(pair.value)
         }
 
