@@ -270,6 +270,8 @@ jobs:
         run: tests/browser-memory-policy.sh
       - name: Who a joined Wi-Fi network is saved for (D-202)
         run: tests/network-join.sh
+      - name: A Wi-Fi sign-in page opens in a browser profile of its own, deleted when the sign-in ends
+        run: tests/network-captive-portal.sh
       - name: Commands read other programs the same in a German session (D-343)
         run: tests/locale-parsing.sh
       - name: Commands' refusals read from the catalog, in its English

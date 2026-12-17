@@ -50,7 +50,7 @@ Changing DNS settings (`karchy-network-dns set key=value...`) or trust (`karchy-
 
 ## Sign-in pages
 
-The network panel's "Sign in to network" runs `karchy-network-captive-portal <url>`, which opens the page in a floating window and closes it once the internet is reachable. With the VPN connecting, failed or paused, it also runs the VPN's sign-in pause. If the page does not load under `fallback=no`, the network's DNS is blocked by the user's own "encrypted only" choice.
+The network panel's "Sign in to network" runs `karchy-network-captive-portal <url>`, which opens the page in a floating window and closes it once the internet is reachable. The window's browser runs on a profile of its own (`$XDG_RUNTIME_DIR/karchy-captive-portal`, deleted when the sign-in ends), without the person's extensions, proxy or HTTPS-only upgrades, so a sign-in page that fails in their browser can still load here. With the VPN connecting, failed or paused, it also runs the VPN's sign-in pause. If the page does not load under `fallback=no`, the network's DNS is blocked by the user's own "encrypted only" choice.
 
 ## Incoming connections and local discovery
 

@@ -1,41 +1,69 @@
 #!/bin/bash
 
-# karchy:summary=Open a captive portal's sign-in window and close it once online
+# karchy:summary=Open a captive portal's sign-in window in a browser profile of its own and close it once online
 # karchy:group=network
 # karchy:args=<url>
 
 set -euo pipefail
 
 url=${1:?Usage: karchy-network-captive-portal <url>}
-lock=${XDG_RUNTIME_DIR:-/run/user/$UID}/karchy-network-captive-portal.lock
+runtime_dir=$(karchy-runtime-dir)
+lock=$runtime_dir/karchy-network-captive-portal.lock
+turn_lock=$runtime_dir/karchy-network-captive-portal.turn.lock
+# The sign-in browser's own data folder, there for as long as a sign-in lasts.
+profile=$runtime_dir/karchy-captive-portal
 
 # The portal signs in inside a floating web app window (see
 # default/hypr/apps/captive-portal.lua), named by the browser after the URL's
-# host, which closes once the internet is reachable. Launched in the
-# background: with no browser running to take the handoff, the launcher stays
-# in the foreground until the browser exits, and the wait for the sign-in
-# must start right away. Not under setsid: that would make the launcher a
-# session leader, so its own `setsid uwsm-app` would fork the browser off and
-# report success before the browser had even started.
+# host, which closes once the internet is reachable. Its browser runs on a
+# profile of its own, apart from the person's: the portal's cookies and the
+# addresses it redirects through stay out of their browser, and their
+# extensions, proxy and HTTPS-only upgrades stay out of the sign-in, which a
+# portal has to be able to intercept over plain HTTP at every hop. No private
+# window: Chromium upgrades to HTTPS there by a setting of its own, and the
+# profile is deleted when the sign-in ends anyway.
+#
+# Launched in the background: with a data folder of its own the launcher is
+# the browser and stays until it exits, and the wait for the sign-in must
+# start right away. Not under setsid: that would make the launcher a session
+# leader, so its own `setsid uwsm-app` would fork the browser off and report
+# success before the browser had even started.
 launcher=0
+launcher_status=0
+launched_at=0
 
 open_portal_window() {
-  karchy-launch-webapp "$url" 9>&- >/dev/null 2>&1 &
+  [[ -d $profile ]] || mkdir -m 700 "$profile"
+  karchy-launch-webapp "$url" \
+    "--user-data-dir=$profile" \
+    --no-proxy-server \
+    --disable-extensions \
+    --no-first-run \
+    --no-default-browser-check \
+    --password-store=basic \
+    --disable-features=HttpsUpgrades,HttpsFirstBalancedMode,HttpsFirstModeV2,HttpsFirstModeV2ForEngagedSites,HttpsFirstModeV2ForTypicallySecureUsers \
+    8>&- 9>&- >/dev/null 2>&1 &
   launcher=$!
+  launched_at=$SECONDS
 }
 
-# A launcher that failed means there is no window to sign in with, so stop
-# instead of waiting for a sign-in that can't come. One that exited cleanly
-# handed the window to a running browser; one still running is that browser.
-portal_window_failed() {
-  if (( launcher )) && ! kill -0 "$launcher" 2>/dev/null; then
-    local status=0
-    wait "$launcher" || status=$?
+# The sign-in browser and whatever it started, by the data folder on their
+# command lines: one that a later click started counts too.
+portal_browser_pids() {
+  pgrep -f -- "--user-data-dir=$profile( |\$)" 2>/dev/null || true
+}
+
+# True while a sign-in window is open. The launcher is the browser for as long
+# as it runs; one that ended leaves its exit status in launcher_status.
+portal_open() {
+  if (( launcher )); then
+    if kill -0 "$launcher" 2>/dev/null; then
+      return 0
+    fi
+    wait "$launcher" || launcher_status=$?
     launcher=0
-    (( status != 0 ))
-  else
-    false
   fi
+  [[ -n $(portal_browser_pids) ]]
 }
 
 close_portal_window() {
@@ -45,13 +73,23 @@ close_portal_window() {
   # [.] rather than \. so the pattern survives both jq and the Lua string.
   local class="^.+-${host//./[.]}__.*$"
   local seen=0
+  local pids clients address
+  local -a addresses
 
-  # The browser handoff can return before the window maps, so an online
-  # check that wins the race still waits a moment for it to appear.
+  # The sign-in page's window, and any other window of the sign-in browser (a
+  # link the portal opened in a window of its own). A window can map after
+  # the sign-in completed, so an online check that wins the race still waits
+  # a moment for it to appear.
   for (( i = 0; i < 20; i++ )); do
-    if hyprctl clients -j | jq -e --arg class "$class" 'any(.[]; .class | test($class))' >/dev/null; then
+    pids=$(portal_browser_pids | jq -s .)
+    clients=$(hyprctl clients -j 2>/dev/null) || clients="[]"
+    mapfile -t addresses < <(jq -r --arg class "$class" --argjson pids "$pids" \
+      '.[] | select((.class | test($class)) or (.pid as $pid | $pids | index($pid) != null)) | .address' <<<"$clients" 2>/dev/null)
+    if (( ${#addresses[@]} )); then
       seen=1
-      hyprctl dispatch "hl.dsp.window.close({ window = \"class:$class\" })" >/dev/null
+      for address in "${addresses[@]}"; do
+        hyprctl dispatch "hl.dsp.window.close({ window = \"address:$address\" })" >/dev/null || true
+      done
     elif (( seen )); then
       break
     fi
@@ -62,14 +100,24 @@ close_portal_window() {
 # Nothing on the machine changes when the sign-in completes, so ask
 # NetworkManager to re-check: often while a sign-in is likely, then gently
 # until it is done. Its connectivity state updates as it does, which is what
-# the panel shows. Joining any other working network ends the wait too.
+# the panel shows. Joining any other working network ends the wait too, and
+# so does closing the sign-in window: the wait then ends with status 1.
 wait_until_online() {
   local fast_until=$(( SECONDS + 300 ))
+  local seen=0
 
   # nmcli translates its answer, so read it in the C locale.
   until [[ $(LC_ALL=C timeout 5 nmcli networking connectivity check 2>/dev/null) == "full" ]]; do
-    if portal_window_failed; then
+    if portal_open; then
+      seen=1
+    elif (( launcher_status != 0 )); then
+      # A launcher that failed means there is no window to sign in with, so
+      # stop instead of waiting for a sign-in that can't come.
       exit 1
+    elif (( seen || SECONDS - launched_at >= 10 )) && window_stays_closed; then
+      # A browser handed to the session to start may not be running yet, so
+      # one never seen gets ten seconds before it counts as closed.
+      return 1
     fi
     if (( SECONDS < fast_until )); then
       sleep 2
@@ -77,6 +125,28 @@ wait_until_online() {
       sleep 15
     fi
   done
+}
+
+# A click that arrives while this one finishes waits its turn (the turn
+# lock), so it never opens a window in a profile that is being deleted. True
+# when no window came back in the meantime; the turn is then kept to the end.
+window_stays_closed() {
+  flock 8
+  if portal_open; then
+    flock -u 8
+    return 1
+  fi
+}
+
+# Never from under a browser that still has it open: a profile left behind
+# goes when the next sign-in starts, or with the session.
+remove_profile() {
+  flock 8 2>/dev/null || true
+  for (( i = 0; i < 50; i++ )); do
+    portal_open || break
+    sleep 0.1
+  done
+  portal_open || rm -rf "$profile"
 }
 
 # The VPN's block while it connects also stops the sign-in page (and
@@ -89,15 +159,29 @@ pause_vpn() {
   karchy-vpn portal-pause >/dev/null 2>&1 || true
 }
 
+exec 8>"$turn_lock"
+flock 8
 exec 9>"$lock"
 if flock -n 9; then
+  trap remove_profile EXIT
   pause_vpn
+  # What an earlier sign-in couldn't delete.
+  [[ -n $(portal_browser_pids) ]] || rm -rf "$profile"
   open_portal_window
-  wait_until_online
-  close_portal_window
+  flock -u 8
+  if wait_until_online; then
+    close_portal_window
+  fi
 else
   # An earlier click is already watching for the sign-in, so this one only
-  # brings the portal back up (and a pause that ran out starts again).
+  # brings the portal back up, in the same browser (and a pause that ran out
+  # starts again). It keeps its turn until its window's browser is there for
+  # the watcher to see, or the running one has taken the window over.
   pause_vpn
   open_portal_window
+  for (( i = 0; i < 40; i++ )); do
+    kill -0 "$launcher" 2>/dev/null || break
+    [[ -z $(portal_browser_pids) ]] || break
+    sleep 0.05
+  done
 fi

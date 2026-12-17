@@ -74,7 +74,7 @@ With karchy's VPN connected, every name goes to the VPN's DNS server, whatever t
 
 ## Sign-in pages
 
-karchy detects a captive portal and opens a sign-in window (`karchy-network-captive-portal <url>`). While a portal waits, the connection uses the network's DNS. This is expected. Do not change DNS settings to "fix" it.
+karchy detects a captive portal and opens a sign-in window (`karchy-network-captive-portal <url>`), in a browser profile of its own that is deleted when the sign-in ends: nothing of the sign-in reaches the person's browser. While a portal waits, the connection uses the network's DNS. This is expected. Do not change DNS settings to "fix" it.
 
 ## VPN
 
