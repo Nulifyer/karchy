@@ -294,6 +294,8 @@ jobs:
         run: tests/shell-watchers.sh
       - name: The camera key shows Camera off or on from the camera's own privacy switch, and nothing without one
         run: tests/camera-privacy.sh
+      - name: A docked laptop hears the lid from logind's signals and wakes on nothing else
+        run: tests/monitor-watch.sh
       - name: A terminal outlives a process in it that runs out of memory
         run: tests/terminal-oom.sh
       - name: bees stops on battery and starts on AC, whichever supply the charger is

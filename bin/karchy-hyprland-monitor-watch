@@ -1,6 +1,7 @@
 #!/bin/bash
 
-# karchy:summary=Watch Hyprland monitor events and recover monitor toggles when a monitor is removed
+# karchy:summary=Watch Hyprland monitor events and logind's lid events, and keep the clamshell display state in step
+# karchy:args=[--lid-events]
 
 SOCKET="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
 LOCK="${XDG_RUNTIME_DIR:-/tmp}/karchy-monitor-clamshell.lock"
@@ -61,30 +62,94 @@ recover_modeless() {
   ) 9>"$MODELESS_LOCK" &
 }
 
-poll_clamshell_state() {
-  while true; do
-    sleep 2
-    sync_clamshell
-  done
+# After a lid change or a wake that logind announced. Hyprland's lid binds
+# act the moment the switch moves (karchy-system-lid-close and -open), so
+# this leaves them their turn and then puts right what they missed: a lid
+# moved while the computer slept, or displays that settle after a wake.
+resync_clamshell() {
+  (
+    for delay in 1 3 7; do
+      sleep "$delay"
+      sync_clamshell
+    done
+  ) &
+}
+
+# The lid and a wake as logind says them, one line a signal:
+#   /org/freedesktop/login1: org.freedesktop.DBus.Properties.PropertiesChanged ('org.freedesktop.login1.Manager', {'LidClosed': <true>}, @as [])
+#   /org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForSleep (false,)
+#   The name org.freedesktop.login1 is owned by :1.7
+# A logind that started again (a new owner of the name) may have missed the
+# lid moving, so that asks too. Nothing here wakes on a clock. The read ends,
+# and so does this, when the system bus goes away.
+#
+# It is this script again, started with --lid-events, so that it and its
+# gdbus end with what started them, also when that is killed (setpriv
+# --pdeathsig).
+watch_lid() {
+  local line owner=""
+  while IFS= read -r line; do
+    case $line in
+      *"org.freedesktop.DBus.Properties.PropertiesChanged"*"'LidClosed'"* | *"Manager.PrepareForSleep (false,)"*)
+        resync_clamshell
+        ;;
+      "The name org.freedesktop.login1 is owned by "*)
+        [[ -n $owner && ${line##* } != "$owner" ]] && resync_clamshell
+        owner=${line##* }
+        ;;
+    esac
+  done < <(exec setpriv --pdeathsig TERM gdbus monitor --system --dest org.freedesktop.login1 --object-path /org/freedesktop/login1 2>/dev/null)
 }
 
 # The internal panel is only ever disabled while a laptop is docked (lid shut
-# with an external monitor active), so the reconciliation poll only has anything
-# to reconcile in that window. Run it while docked, stop it when undocked, and
-# never on a machine without a lid. Lid open/close itself is handled by the
-# Hyprland "switch:*:Lid Switch" binds; this poll is the recovery backstop for
-# drift those binds can miss (e.g. across suspend/resume).
-poll_pid=""
-sync_poll_state() {
-  if karchy-hw-laptop && karchy-hyprland-monitor-external-active; then
-    if [[ -z $poll_pid ]] || ! kill -0 "$poll_pid" 2>/dev/null; then
-      poll_clamshell_state &
-      poll_pid=$!
-    fi
-  elif [[ -n $poll_pid ]]; then
-    kill "$poll_pid" 2>/dev/null
-    poll_pid=""
+# with an external monitor active), so only then is there anything to
+# reconcile. logind is watched while docked, the watcher ends when Hyprland
+# says no external display is active, and a machine without a lid never has
+# one. Lid open/close itself is handled by the Hyprland "switch:*:Lid Switch"
+# binds; the watcher is the recovery backstop for what those binds can miss
+# (e.g. across suspend/resume).
+#
+# When Hyprland cannot say (in the middle of a reload), a running watcher
+# stays, one is started if a display is plugged in at all, and the reload's
+# own event asks again.
+lid_watch_pid=""
+lid_watch_unsure=0
+
+lid_watch_running() {
+  [[ -n $lid_watch_pid ]] && kill -0 "$lid_watch_pid" 2>/dev/null
+}
+
+start_lid_watch() {
+  if ! lid_watch_running; then
+    setpriv --pdeathsig TERM "$0" --lid-events &
+    lid_watch_pid=$!
   fi
+}
+
+stop_lid_watch() {
+  if [[ -n $lid_watch_pid ]]; then
+    kill "$lid_watch_pid" 2>/dev/null
+    wait "$lid_watch_pid" 2>/dev/null
+    lid_watch_pid=""
+  fi
+}
+
+sync_lid_watch() {
+  local state=1
+  lid_watch_unsure=0
+  if karchy-hw-laptop; then
+    karchy-hyprland-monitor-external-active
+    state=$?
+  fi
+
+  case $state in
+    0) start_lid_watch ;;
+    1) stop_lid_watch ;;
+    *)
+      lid_watch_unsure=1
+      karchy-hw-external-monitors && start_lid_watch
+      ;;
+  esac
 }
 
 # X11's primary monitor follows the main display (D-236), which a monitor
@@ -93,24 +158,33 @@ sync_main() {
   karchy-hyprland-monitor-main >/dev/null 2>&1 || true
 }
 
+if [[ ${1:-} == "--lid-events" ]]; then
+  watch_lid
+  exit
+fi
+
+# The lid watcher ends with this script, however it ends.
+trap 'stop_lid_watch' EXIT
+trap 'exit 0' TERM INT
+
 sync_clamshell_after_monitor_change
-sync_poll_state
+sync_lid_watch
 recover_modeless
 sync_main
 
 # Process substitution (not a pipe) keeps this loop in the main shell, so
-# sync_poll_state can start and stop the background poll as monitors come and go.
+# sync_lid_watch can start and stop the lid watcher as monitors come and go.
 while read -r event; do
   case "$event" in
     monitoradded\>\>*|monitoraddedv2\>\>*)
       sync_clamshell_after_monitor_change
-      sync_poll_state
+      sync_lid_watch
       recover_modeless
       sync_main
       ;;
     monitorremoved\>\>*|monitorremovedv2\>\>*)
       sync_clamshell_after_monitor_change
-      sync_poll_state
+      sync_lid_watch
       recover_modeless
       sync_main
       ;;
@@ -120,6 +194,7 @@ while read -r event; do
     configreloaded\>\>*)
       recover_modeless
       sync_main
+      (( lid_watch_unsure )) && sync_lid_watch
       ;;
   esac
 done < <(socat -U - "UNIX-CONNECT:$SOCKET")
