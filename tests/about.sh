@@ -20,7 +20,8 @@ check() {
 sys=$work/sys proc=$work/proc
 mkdir -p "$sys/class/power_supply/BAT1" "$proc"
 export KARCHY_ABOUT_SYS=$sys KARCHY_ABOUT_PROC=$proc KARCHY_ABOUT_RELEASE=$work/release \
-  KARCHY_ABOUT_SERVER=$work/server KARCHY_ABOUT_THEME=$work/theme.name KARCHY_ABOUT_DF=$work/df
+  KARCHY_ABOUT_SERVER=$work/server KARCHY_ABOUT_THEME=$work/theme.name KARCHY_ABOUT_DF=$work/df \
+  KARCHY_SURFACE_BATTERY_DIR=$work/surface
 
 # Memory: what the kernel has, in binary units written GB (D-197).
 printf 'MemTotal:       32188244 kB\nMemFree:  1 kB\n' >"$proc/meminfo"
@@ -44,6 +45,16 @@ check "battery one cycle" "92% of its original capacity, 1 cycle" "$(karchy-abou
 # A battery that doesn't count its cycles says 0.
 echo 0 >"$bat/cycle_count"
 check "battery no cycles" "92% of its original capacity" "$(karchy-about battery)"
+# The Surface Pro 11's embedded controller counts for a battery that says 0;
+# a count of the battery's own stands, and a file that is no number is ignored.
+mkdir -p "$KARCHY_SURFACE_BATTERY_DIR"
+echo 148 >"$KARCHY_SURFACE_BATTERY_DIR/cycle-count"
+check "battery cycles from the Surface's controller" "92% of its original capacity, 148 cycles" "$(karchy-about battery)"
+echo 214 >"$bat/cycle_count"
+check "the battery's own count stands" "92% of its original capacity, 214 cycles" "$(karchy-about battery)"
+echo 0 >"$bat/cycle_count"; echo unknown >"$KARCHY_SURFACE_BATTERY_DIR/cycle-count"
+check "a Surface count that is no number" "92% of its original capacity" "$(karchy-about battery)"
+rm -r "$KARCHY_SURFACE_BATTERY_DIR"
 # One that reports charge, not energy.
 rm "$bat/energy_full" "$bat/energy_full_design"
 echo 4000000 >"$bat/charge_full"; echo 4000000 >"$bat/charge_full_design"; echo 12 >"$bat/cycle_count"

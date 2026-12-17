@@ -3,6 +3,9 @@
 # Each runs for real against a made-up computer: USB ids, DMI names, sysfs
 # trees and stand-ins for the commands that would touch the kernel.
 #   a FocalTech match-on-chip fingerprint reader is found (karchy-hw-fingerprint)
+#   the Surface Pro 11's cycle count comes from its embedded controller's
+#     file when the battery says 0 (karchy-battery-status; karchy-about's
+#     share is in tests/about.sh)
 # Not covered: the hardware itself. No reader, battery, keyboard or Mac was
 # there; what the kernel and the devices then do is theirs.
 # Usage: tests/hardware.sh [checkout]   (default: this checkout)
@@ -43,5 +46,43 @@ usb 2808 "FocalTech Touchpad" usbhid
 check "a FocalTech touch device, which the kernel drives, is no reader" none "$(reader)"
 usb 2809 "Some FT9365 ESS"
 check "another maker's device with the same words is no reader" none "$(reader)"
+
+# ------------------------------------------- the Surface Pro 11's cycle count
+
+power=$work/power surface=$work/surface
+mkdir -p "$power/BAT1" "$surface"
+stub upower <<'STUB'
+#!/bin/bash
+case $1 in
+  -e) echo /org/freedesktop/UPower/devices/battery_BAT1 ;;
+  -i)
+    cat <<EOF
+  native-path:          BAT1
+  power supply:         yes
+  battery
+    state:               discharging
+    energy:              30.5 Wh
+    energy-full:         61.0 Wh
+    energy-rate:         12.2 W
+    percentage:          50%
+EOF
+    ;;
+esac
+STUB
+cycles() {
+  KARCHY_POWER_SUPPLY_PATH=$power KARCHY_CHARGE_LIMIT_RECORD=$work/none KARCHY_SURFACE_BATTERY_DIR=$surface \
+    karchy-battery-status --shell | sed -n 's/^cycles\t//p'
+}
+echo 0 >"$power/BAT1/cycle_count"
+check "a battery that says 0 cycles, and no Surface: 0" 0 "$(cycles)"
+echo 148 >"$surface/cycle-count"
+check "the Surface's embedded controller counts for a battery that says 0" 148 "$(cycles)"
+rm "$power/BAT1/cycle_count"
+check "…and for one that says nothing" 148 "$(cycles)"
+echo 212 >"$power/BAT1/cycle_count"
+check "a count of the battery's own stands" 212 "$(cycles)"
+echo 0 >"$power/BAT1/cycle_count"
+echo unknown >"$surface/cycle-count"
+check "a Surface count that is no number is left out" 0 "$(cycles)"
 
 exit $fails

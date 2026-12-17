@@ -29,6 +29,7 @@ CONFIG=$KARCHY/default/fastfetch/config.jsonc
 # Where the facts are read from; a test points these at made-up ones.
 SYS=${KARCHY_ABOUT_SYS:-/sys}
 PROC=${KARCHY_ABOUT_PROC:-/proc}
+SURFACE_BATTERY=${KARCHY_SURFACE_BATTERY_DIR:-/run/surface-pro-11-battery}
 RELEASE=${KARCHY_ABOUT_RELEASE:-/usr/share/karchy/release}
 SERVER=${KARCHY_ABOUT_SERVER:-/etc/pacman.d/karchy-server}
 THEME_NAME=${KARCHY_ABOUT_THEME:-$HOME/.local/state/karchy/current/theme.name}
@@ -59,7 +60,12 @@ battery() {
     if [[ $full =~ ^[0-9]+$ && $design =~ ^[0-9]+$ ]] && (( design > 0 )); then
       text="$(( (full * 100 + design / 2) / design ))% of its original capacity"
     fi
-    # 0 is what a battery that doesn't count reports.
+    # 0 is what a battery that doesn't count reports. The Surface Pro 11's
+    # is one; its embedded controller counts, and the Surface's support
+    # package writes that count to a file.
+    if ! [[ $cycles =~ ^[0-9]+$ ]] || (( cycles == 0 )); then
+      cycles=$(cat "$SURFACE_BATTERY/cycle-count" 2>/dev/null) || cycles=""
+    fi
     if [[ $cycles =~ ^[0-9]+$ ]] && (( cycles > 0 )); then
       if (( cycles == 1 )); then text+="${text:+, }1 cycle"; else text+="${text:+, }$cycles cycles"; fi
     fi

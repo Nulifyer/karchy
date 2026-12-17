@@ -9,6 +9,7 @@ charge_record="${KARCHY_CHARGE_LIMIT_RECORD:-/etc/karchy/charge-limit}"
 # What karchy-laptop's sleep hook (karchy-sleep-stats) wrote about the sleeps.
 sleep_run_dir="${KARCHY_SLEEP_RUN_DIR:-/run/karchy}"
 sleep_state_dir="${KARCHY_SLEEP_STATE_DIR:-/var/lib/karchy}"
+surface_battery_dir="${KARCHY_SURFACE_BATTERY_DIR:-/run/surface-pro-11-battery}"
 
 case "${1:-}" in
   "")
@@ -298,6 +299,13 @@ if [[ $shell_output == "true" ]]; then
   cycles=""
   [[ ! -r $battery_path/cycle_count ]] || cycles=$(<"$battery_path/cycle_count")
   [[ -n $cycles ]] || cycles=$(cat "$power_supply_path"/BAT*/cycle_count 2>/dev/null | head -1)
+  # The Surface Pro 11's battery firmware keeps no count and reads 0. Its
+  # embedded controller has one, which the Surface's support package writes
+  # to this file. A count of the battery's own stands.
+  if [[ -z $cycles || $cycles == "0" ]]; then
+    surface_cycles=$(read_sysfs_number "$surface_battery_dir/cycle-count" || true)
+    [[ -z $surface_cycles ]] || cycles=$surface_cycles
+  fi
 
   [[ -n $cycles ]] && printf 'cycles\t%s\n' "$cycles"
 
