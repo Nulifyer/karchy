@@ -19,6 +19,9 @@ import "../../shell/plugins/lock"
 //    "wallpaper": "<image>", the lock's background
 //    "failure": "…"}         what the last try said
 //
+// On the lock screen a password typed and Return is a wrong password: the
+// field says so and shakes (text=abc Return, then wait=80 for a shot mid-shake).
+//
 //   tools/shell-render --payload '{"screen":"greeter","people":3,"layouts":2}' \
 //     ../tools/shell-render.d/SignInGallery.qml shot:1280x800
 //
@@ -32,6 +35,9 @@ Item {
   property var request: ({})
   property int userIndex: 0
   property int activeLayout: 0
+  property int failedAttempts: 0
+  property string lockFailure: ""
+  property string lockPassword: ""
 
   readonly property var names: ["Ada Example", "Sam Rivera", "Kid", "Pat O'Neill", "Lee"]
   readonly property var allLayouts: [
@@ -83,7 +89,12 @@ Item {
         backgroundPath: root.request.wallpaper || ""
         showClock: true
         now: new Date(2026, 11, 3, 9, 41)
-        failureMessage: root.request.failure || ""
+        failureMessage: root.lockFailure || root.request.failure || ""
+        failedAttempts: root.failedAttempts
+        passwordText: root.lockPassword
+        onPasswordTextEdited: function(password) { root.lockPassword = password }
+        onSubmitPassword: { root.lockFailure = Commons.I18n.t("password.wrong"); root.failedAttempts += 1 }
+        onClearFailureRequested: root.lockFailure = ""
         picturePath: root.request.picture || ""
         layouts: root.request.layouts > 1 ? root.layouts : []
         activeLayout: root.activeLayout

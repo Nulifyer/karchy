@@ -1,7 +1,8 @@
 // The lock screen's service (shell/plugins/lock/Service.qml): what it decides
 // when a password attempt ends, when the computer wakes, and when keys it
-// never sees light the screen. Its own functions and handlers run here
-// against stand-ins for PAM, the timers and the commands (tests/lib/qml-handlers.js).
+// never sees light the screen, and when its view (LockView.qml) shakes the
+// field. Their own functions and handlers run here against stand-ins for PAM,
+// the timers and the commands (tests/lib/qml-handlers.js).
 // Usage: bun tests/lock-service.js "$PWD"
 const assert = require("assert")
 const root = process.argv[2] || "."
@@ -204,5 +205,40 @@ lock.runBlank()
 lock.sleepWatchTimer.running = true
 lock.wake()
 eq([lock.sleepWatchTimer.running, lock.resumedAtMs, lock.idleBlankTimer.interval], [true, 0, 5000], "a wake with no sleep behind it is no resume")
+
+// ---- The view (LockView.qml): a wrong password shakes the field.
+const view = read(root + "/shell/plugins/lock/LockView.qml")
+function lockView(properties) {
+  const state = Object.assign({
+    viewReady: true, failedAttempts: 0, Style: { reduceMotion: false },
+    shakeAnimation: { restarts: 0, stops: 0, restart() { this.restarts++ }, stop() { this.stops++ } },
+    shakeTransform: { x: 0 }
+  }, properties)
+  const changed = view.handler(state, "root", "onFailedAttemptsChanged")
+  state.attempts = n => { state.failedAttempts = n; changed() }
+  return state
+}
+
+let field = lockView()
+field.attempts(1)
+field.attempts(2)
+eq(field.shakeAnimation.restarts, 2, "each wrong password shakes the field")
+
+// A new lock starts the count at 0: no shake, and a field caught mid-shake
+// goes back to its place.
+field.shakeTransform.x = -8
+field.attempts(0)
+eq([field.shakeAnimation.restarts, field.shakeAnimation.stops, field.shakeTransform.x], [2, 1, 0], "the count back at 0 shakes nothing and centres the field")
+
+// A view made while the count is above 0 (a screen plugged in while locked).
+field = lockView({ viewReady: false })
+field.attempts(3)
+eq(field.shakeAnimation.restarts, 0, "a view still being built does not shake")
+
+// Animations off in Settings › Accessibility.
+field = lockView({ Style: { reduceMotion: true } })
+field.attempts(1)
+eq([field.shakeAnimation.restarts, field.shakeTransform.x], [0, 0], "with animations off the field stays still")
+eq(/duration: (?!Style\.duration\()/.test(view.source.slice(view.source.indexOf("id: shakeAnimation"), view.source.indexOf("PasswordInput {"))), false, "every step of the shake takes its time through Style.duration")
 
 console.log("lock-service: ALL PASS")

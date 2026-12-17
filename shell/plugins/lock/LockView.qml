@@ -21,6 +21,9 @@ Item {
   property bool loadBackground: true
   property string passwordText: ""
   property bool syncingPasswordText: false
+  // The view is built: a count that is already above 0 then (a screen plugged
+  // in while locked) is no new wrong password.
+  property bool viewReady: false
   property bool showClock: true
   property bool clockTwelveHour: false
   property date now: new Date()
@@ -84,6 +87,18 @@ Item {
   }
 
   onPasswordTextChanged: syncPasswordText()
+  // A wrong password shakes the field, as macOS' does. Not with animations
+  // off (Settings › Accessibility), and a new lock, which starts the count
+  // at 0 again, puts a field caught mid-shake back in its place.
+  onFailedAttemptsChanged: {
+    if (!viewReady) return
+    if (failedAttempts > 0 && !Style.reduceMotion) {
+      shakeAnimation.restart()
+    } else {
+      shakeAnimation.stop()
+      shakeTransform.x = 0
+    }
+  }
   onInputEnabledChanged: {
     if (inputEnabled) Qt.callLater(forcePasswordFocus)
   }
@@ -93,6 +108,7 @@ Item {
   // when the keyboard returns, so typing went nowhere until the field was clicked.
   Window.onActiveFocusItemChanged: Qt.callLater(restorePasswordFocus)
   Component.onCompleted: {
+    viewReady = true
     syncPasswordText()
     if (inputEnabled) Qt.callLater(forcePasswordFocus)
   }
@@ -204,6 +220,7 @@ Item {
 
     BorderSurface {
       id: inputField
+      objectName: "lockField"
       width: root.fieldWidth
       height: root.fieldHeight
       anchors.centerIn: parent
@@ -211,6 +228,24 @@ Item {
       borderSpec: root.inputBorderSpec
       radius: Style.cornerRadius
       clip: true
+
+      // The shake moves the field alone: the clock, the picture and the
+      // lines under it are placed by its anchors, which a transform leaves
+      // where they are.
+      transform: Translate {
+        id: shakeTransform
+
+        // A head shaking no: four swings that die down, 250 ms in all.
+        SequentialAnimation on x {
+          id: shakeAnimation
+          running: false
+          NumberAnimation { to: -14; duration: Style.duration(45); easing.type: Easing.OutQuad }
+          NumberAnimation { to: 12; duration: Style.duration(65); easing.type: Easing.InOutSine }
+          NumberAnimation { to: -8; duration: Style.duration(55); easing.type: Easing.InOutSine }
+          NumberAnimation { to: 4; duration: Style.duration(45); easing.type: Easing.InOutSine }
+          NumberAnimation { to: 0; duration: Style.duration(40); easing.type: Easing.OutQuad }
+        }
+      }
 
       // The entry itself is the shared one (Ui/PasswordInput), as on the
       // sign-in screen.
