@@ -280,6 +280,8 @@ jobs:
         run: tests/launch-words.sh
       - name: Lock files are opened in a folder of the person's own, never through a link
         run: tests/private-files.sh
+      - name: Removing a web app or a launcher entry takes a name, never a path
+        run: tests/remove-names.sh
 
   installer:
     runs-on: ubuntu-latest
