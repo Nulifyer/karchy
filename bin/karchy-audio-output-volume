@@ -133,4 +133,4 @@ else
   icon="volume-high"
 fi
 
-karchy-osd -i "$icon" -p "${percent:-0}" -x "$top"
+karchy-osd -i "$icon" -p "${percent:-0}" -x "$top" --audio-sink "$sink"

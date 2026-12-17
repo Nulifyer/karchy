@@ -472,14 +472,41 @@ Singleton {
     }
   }
 
-  // The output icon's name in default/karchy/icons.json.
+  // The output icon's name in default/karchy/icons.json. Headphones or
+  // speakers is said by the output whose loudness this is (volumeSink) and
+  // the port it plays through, so a sound card with both shows the one in use.
   function outputIconName(volume) {
-    return Model.outputIconName(!!sink && !!sink.audio, Model.isHeadphones(sink), outputMuted,
+    return Model.outputIconName(!!sink && !!sink.audio, isHeadphones(volumeSink), outputMuted,
       volume === undefined ? outputVolume : volume)
+  }
+
+  function isHeadphones(node) {
+    return Model.isHeadphones(node, PulseAudio.portFor(node))
+  }
+
+  // The same for an output by its name, as karchy-osd names the one whose
+  // volume it shows.
+  function isHeadphonesSink(name) {
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i]
+      if (n && n.isSink && !n.isStream && String(n.name || "") === name) return isHeadphones(n)
+    }
+    var port = PulseAudio.ports[name]
+    return !!port && port.headphones === true
   }
 
   function nodeLabel(node) {
     return Model.nodeLabel(node, I18n.t)
+  }
+
+  // An output's name with the port it plays through, "Headphones (Analog
+  // Stereo)", where it has more than one.
+  function sinkLabel(node) {
+    return Model.sinkLabel(node, PulseAudio.portFor(node), I18n.t)
+  }
+
+  function portFor(node) {
+    return PulseAudio.portFor(node)
   }
 
   PwObjectTracker { objects: root.candidateSinks }

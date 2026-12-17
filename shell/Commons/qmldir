@@ -12,6 +12,7 @@ singleton I18n 1.0 I18n.qml
 singleton Icons 1.0 Icons.qml
 singleton InputMode 1.0 InputMode.qml
 singleton PopupGuard 1.0 PopupGuard.qml
+singleton PulseAudio 1.0 PulseAudio.qml
 singleton InputDevices 1.0 InputDevices.qml
 singleton IpcRegistry 1.0 IpcRegistry.qml
 singleton Style 1.0 Style.qml

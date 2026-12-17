@@ -32,11 +32,6 @@ Singleton {
   property var pendingVolume: null
   property var pendingMute: null
 
-  // pactl subscribe is started again when it ends, unless it keeps ending at
-  // once (no pipewire-pulse), which would only respawn it forever.
-  property real subscribedAt: 0
-  property int quickExits: 0
-
   onNodeIdChanged: reset()
   Component.onCompleted: reset()
 
@@ -45,8 +40,7 @@ Singleton {
     known = false
     pendingVolume = null
     pendingMute = null
-    quickExits = 0
-    events.running = nodeId >= 0
+    if (nodeId >= 0) PulseAudio.retry()
     refresh()
   }
 
@@ -123,31 +117,10 @@ Singleton {
     }
   }
 
-  // The volume keys, the mute key and other apps change the node too. pactl
-  // translates its events, so they are read in the C locale. setpriv has the
-  // kernel end it with a shell that crashes or is killed.
-  Process {
-    id: events
-    command: ["setpriv", "--pdeathsig", "TERM", "pactl", "subscribe"]
-    environment: ({ LC_ALL: "C" })
-    onRunningChanged: if (running) root.subscribedAt = Date.now()
-    onExited: {
-      root.quickExits = Date.now() - root.subscribedAt < 1000 ? root.quickExits + 1 : 0
-      if (root.nodeId >= 0 && root.quickExits < 5) resubscribe.start()
-    }
-    stdout: SplitParser {
-      onRead: function(line) {
-        if (String(line).indexOf(" on source #") !== -1) root.refresh()
-      }
-    }
-  }
-
-  Timer {
-    id: resubscribe
-    interval: 2000
-    onTriggered: if (root.nodeId >= 0 && !events.running) {
-      events.running = true
-      root.refresh()
-    }
+  // The volume keys, the mute key and other apps change the node too:
+  // PulseAudio's subscription, the shell's one, says when an input changed.
+  Connections {
+    target: PulseAudio
+    function onSourceChanged() { root.refresh() }
   }
 }

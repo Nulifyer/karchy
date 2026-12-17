@@ -86,11 +86,51 @@ function parseWpctlVolume(text) {
   return { volume: parseFloat(match[1]), muted: !!match[2] }
 }
 
+// The port each output is playing through, from `pactl --format=json list
+// sinks`, by the sink's name. One sound card can be headphones or speakers
+// under the same name ("Analog Stereo"), and only its active port says which.
+//   headphones: true for a headphone or headset port, false for speakers or a
+//     line out, undefined where the port does not say (HDMI, S/PDIF), so the
+//     device's name decides
+//   label: the port's name ("Headphones") where the output has more than one
+//     port to play through, else "": a lone port tells nothing the device's
+//     name does not
+function parseSinkPorts(text) {
+  var ports = {}
+  var sinks
+  try {
+    sinks = JSON.parse(text)
+  } catch (e) {
+    return ports
+  }
+  if (!Array.isArray(sinks)) return ports
+
+  for (var i = 0; i < sinks.length; i++) {
+    var sink = sinks[i]
+    if (!sink || typeof sink.name !== "string" || !sink.active_port || !Array.isArray(sink.ports)) continue
+    var port = null
+    for (var j = 0; j < sink.ports.length; j++) {
+      if (sink.ports[j] && sink.ports[j].name === sink.active_port) { port = sink.ports[j]; break }
+    }
+    if (!port) continue
+    var type = String(port.type || "").toLowerCase()
+    var kind = type + " " + String(port.name || "").toLowerCase()
+    var headphones = /headphone|headset/.test(kind)
+    var speakers = /speaker|line[- ]?out/.test(kind) || type === "line"
+    ports[sink.name] = {
+      headphones: headphones || speakers ? headphones : undefined,
+      label: sink.ports.length > 1 ? String(port.description || "") : ""
+    }
+  }
+  return ports
+}
+
 if (typeof module !== "undefined") {
   module.exports = {
     isShellLevelMeter: isShellLevelMeter,
     parsePlatformAudio: parsePlatformAudio,
     platformHidesNode: platformHidesNode,
-    parseWpctlVolume: parseWpctlVolume
+    parseWpctlVolume: parseWpctlVolume,
+    parseSinkPorts: parseSinkPorts
   }
 }

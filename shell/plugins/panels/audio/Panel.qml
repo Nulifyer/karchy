@@ -314,15 +314,21 @@ Panel {
     return AudioControl.nodeLabel(node)
   }
 
-  // A device row's name, told apart from a same-named one in its list.
-  function rowLabel(node, rows) {
+  // The output's name with the port it plays through, where it has several.
+  function sinkLabel(node) {
+    return AudioControl.sinkLabel(node)
+  }
+
+  // A device row's name, told apart from a same-named one in its list; an
+  // output's (`outputs`) with its port.
+  function rowLabel(node, rows, outputs) {
     var nodes = []
     for (var i = 0; i < rows.length; i++) nodes.push(nodeFor(rows[i]))
-    return Model.distinctLabel(node, nodes, Commons.I18n.t)
+    return Model.distinctLabel(node, nodes, Commons.I18n.t, outputs ? AudioControl.portFor : null)
   }
 
   function sinkGlyph(node) {
-    return Icons.glyph(Model.sinkGlyph(node))
+    return Icons.glyph(Model.sinkGlyph(node, AudioControl.portFor(node)))
   }
 
   function sourceGlyph(node) {
@@ -350,7 +356,7 @@ Panel {
     text: root.outputIcon()
     // The device and its level, as Windows' speaker says it: "Generic Analog: 35%".
     tooltipText: root.hasOutput
-      ? Commons.I18n.t("audio.deviceLevel").arg(root.sink ? root.nodeLabel(root.sink) : Commons.I18n.t("audio.title")).arg(root.outputVolumeText(root.outputVolume, root.outputMuted))
+      ? Commons.I18n.t("audio.deviceLevel").arg(root.sink ? root.sinkLabel(root.sink) : Commons.I18n.t("audio.title")).arg(root.outputVolumeText(root.outputVolume, root.outputMuted))
       : Commons.I18n.t("audio.title")
     onPressed: function(b) {
       if (b === Qt.RightButton) root.toggleAllMuted()
@@ -443,7 +449,7 @@ Panel {
             title: Commons.I18n.t("audio.title")
             // What is playing to, as the network panel names its network;
             // the level is beside OUTPUT below.
-            meta: root.outputMuted ? Commons.I18n.t("audio.level.muted") : (root.sink ? root.nodeLabel(root.sink) : "")
+            meta: root.outputMuted ? Commons.I18n.t("audio.level.muted") : (root.sink ? root.sinkLabel(root.sink) : "")
             fontFamily: root.bar.fontFamily
             trailingControl: Component {
               Row {
@@ -772,7 +778,7 @@ Panel {
 
       Text {
         textFormat: Text.PlainText
-        text: root.rowLabel(sinkRow.node, root.displayAudioSinks)
+        text: root.rowLabel(sinkRow.node, root.displayAudioSinks, true)
         color: root.panelText
         font.family: root.bar.fontFamily
         font.pixelSize: Style.font.body

@@ -62,10 +62,13 @@ Item {
     return Icons.resolve(OsdModel.iconFor(name, percent))
   }
 
-  function show(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration) {
+  // audioSink: for a volume, the name of the output it belongs to, which
+  // says whether that is headphones.
+  function show(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, audioSink) {
     // A keyboard brightness key: the display panel's slider follows it.
     if (iconName === "keyboard") Commons.KeyboardBrightness.changedElsewhere()
-    var next = OsdModel.stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, Commons.I18n.formatNumber)
+    var headphones = !!audioSink && Commons.AudioControl.isHeadphonesSink(String(audioSink))
+    var next = OsdModel.stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, Commons.I18n.formatNumber, headphones)
     // Update before opening so a fresh OSD starts at its new value; only
     // subsequent updates while it remains open animate the progress bar.
     iconKey = next.iconKey
@@ -84,7 +87,7 @@ Item {
   function open(payloadJson) {
     try {
       var p = JSON.parse(payloadJson || "{}")
-      show(p.icon || "", p.message || "", p.value === undefined ? "" : String(p.value), p.max === undefined ? "100" : String(p.max), p.progressText || "", p.duration === undefined ? "1200" : String(p.duration))
+      show(p.icon || "", p.message || "", p.value === undefined ? "" : String(p.value), p.max === undefined ? "100" : String(p.max), p.progressText || "", p.duration === undefined ? "1200" : String(p.duration), p.audioSink || "")
     } catch (e) {}
   }
 

@@ -472,7 +472,8 @@ Item {
       value: String(step.percent),
       progressText: I18n.formatNumber(step.percent) + "%",
       max: String(top),
-      duration: ""
+      duration: "",
+      audioSink: String(volumeSink.name)
     }))
     return true
   }

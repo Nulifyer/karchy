@@ -9,9 +9,12 @@ function clamp(value, min, max) {
 // column to it so the bar keeps its place as the icon changes.
 var widestIcon = "audio.volume.high"
 
-function iconFor(name, percent) {
+// `headphones`: the output whose volume this is plays through headphones
+// (the payload's audioSink), so an audible level shows them, as the bar does.
+function iconFor(name, percent, headphones) {
   var n = String(name || "").toLowerCase()
   if (n === "volume-muted" || n === "volume-mute" || n === "muted" || n === "mute") return "audio.volume.muted"
+  if (headphones && (n === "volume-low" || n === "volume-medium" || n === "volume-high" || n === "volume")) return "audio.headphones"
   if (n === "volume-low") return "audio.volume.low"
   if (n === "volume-medium") return "audio.volume.medium"
   if (n === "volume-high" || n === "volume") return "audio.volume.high"
@@ -56,7 +59,7 @@ function isMuted(iconName) {
 
 // fmt(value) writes the percentage in the display language; QML passes
 // I18n.formatNumber, and without it the digits stay as they are.
-function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, fmt) {
+function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, rawDuration, fmt, headphones) {
   var number = typeof fmt === "function" ? fmt : function(v) { return String(v) }
   var maxValue = Math.max(1, parseInt(rawMax || "100", 10))
   var parsedValue = parseInt(rawValue || "0", 10)
@@ -72,7 +75,7 @@ function stateForShow(iconName, rawMessage, rawValue, rawMax, rawProgressText, r
     value: value,
     muted: hasProgress && isMuted(iconName),
     message: String(rawMessage || (hasProgress ? (rawProgressText || number(percent) + "%") : "")),
-    icon: iconFor(iconName, percent),
+    icon: iconFor(iconName, percent, headphones),
     duration: isNaN(parsedDuration) ? 1200 : Math.max(0, parsedDuration)
   }
 }

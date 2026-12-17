@@ -6,7 +6,8 @@
 # Usage: tests/audio-volume.sh
 #
 # Changes nothing on the machine: a stand-in pactl that keeps one sink's
-# channels in a file, and stand-ins for the sink lookup and the OSD.
+# channels in a file, and stand-ins for the sink lookup, the OSD and the
+# shell's command.
 set -u
 root=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -71,6 +72,7 @@ printf 'front-left %s\nfront-right %s\n' "$(pct 50)" "$(pct 50)" >"$state"
 check "raise steps 5" volume raise
 check "both channels at 55%" test "$(channels)" = "55 55 "
 check "the OSD says 55" grep -q -- '-p 55' "$osd"
+check "the OSD is told whose volume it is" grep -q -- '--audio-sink alsa_output.test$' "$osd"
 
 # The right side at 60% of the left: Balance toward the left.
 printf 'front-left %s\nfront-right %s\n' "$(pct 50)" "$(pct 30)" >"$state"
@@ -147,6 +149,16 @@ check "the shell caps when the setting turns off, wherever it is changed" \
   grep -q 'onOverAmplificationChanged: if (!overAmplification) Qt.callLater(capLevels)' "$root/shell/Commons/AudioControl.qml"
 check "Settings' switch leaves the capping to the shell" \
   bash -c '! grep -q capLevels "$1"' _ "$root/shell/plugins/settings/SoundSection.qml"
+
+# karchy-osd hands the output's name on to the shell, which shows headphones
+# for an output that plays through them (tests/audio-ports.js).
+printf '#!/bin/bash\nprintf "%%s\\n" "$@" >%q\n' "$sandbox/shell-args" >"$sandbox/bin/karchy-shell"
+chmod +x "$sandbox/bin/karchy-shell"
+check "karchy-osd takes --audio-sink" "$root/bin/karchy-osd" -i volume-high -p 40 --audio-sink alsa_output.test
+check "and the shell gets the output's name" \
+  test "$(tail -n 1 "$sandbox/shell-args" 2>/dev/null | jq -r '.audioSink + " " + .icon + " " + .value')" = "alsa_output.test volume-high 40"
+check "karchy-osd without it" "$root/bin/karchy-osd" -i brightness -p 50
+check "names no output" test "$(tail -n 1 "$sandbox/shell-args" 2>/dev/null | jq -r '.audioSink')" = ""
 
 ((failed)) && exit 1
 echo "audio-volume: ok"

@@ -92,20 +92,41 @@ function nodeLabel(node, tr) {
   return friendlyDeviceLabel(node.description || p["node.description"] || node.name || t("audio.unknownDevice", "Unknown"))
 }
 
+// An output's name with the port it plays through, as Windows names an
+// output: "Headphones (Analog Stereo)", "Line Out (Analog Stereo)". `port` is
+// the output's entry of AudioNodesModel.parseSinkPorts, which has a label
+// only where the output has more than one port; a name that says it already
+// ("USB Headphones") stays as it is.
+function withPort(label, port) {
+  var name = String(port && port.label || "").trim()
+  if (!name || String(label).toLowerCase().indexOf(name.toLowerCase()) !== -1) return label
+  return name + " (" + label + ")"
+}
+
+function sinkLabel(node, port, tr) {
+  var label = nodeLabel(node, tr)
+  return node ? withPort(label, port) : label
+}
+
 // A device's name where another in `nodes` has the same one, as Windows
 // writes it: "USB (Jabra Link 380)", from the first fact that tells them
 // apart (its full name, the product, the sound card, the profile), else its
-// place among them, "USB (2)". Alone, it is just the name.
-function distinctLabel(node, nodes, tr) {
+// place among them, "USB (2)". Alone, it is just the name. `portOf(node)`,
+// for outputs, gives the port a device plays through (see withPort): the
+// port then leads and the fact stands for the device, "Headphones (Jabra
+// Link 380)", or its place does, "Headphones (USB 2)".
+function distinctLabel(node, nodes, tr, portOf) {
   var label = nodeLabel(node, tr)
   if (!node) return label
+  var port = typeof portOf === "function" ? portOf(node) : null
+  var ported = withPort(label, port) !== label
   var list = Array.isArray(nodes) ? nodes : []
   var group = []
   for (var i = 0; i < list.length; i++) {
     var other = list[i]
     if (other && nodeLabel(other, tr) === label) group.push(other)
   }
-  if (group.length < 2) return label
+  if (group.length < 2) return withPort(label, port)
   var facts = [
     function(n) { return friendlyDeviceLabel(n.description || nodeProps(n)["node.description"] || "") },
     function(n) { return String(nodeProps(n)["device.product.name"] || "") },
@@ -120,17 +141,21 @@ function distinctLabel(node, nodes, tr) {
       if (group[g] === node || (group[g].id !== undefined && group[g].id === node.id)) continue
       if (facts[f](group[g]).trim() === mine) { unique = false; break }
     }
-    if (unique) return label + " (" + mine + ")"
+    if (unique) return ported ? withPort(mine, port) : label + " (" + mine + ")"
   }
   var place = 1
   for (var k = 0; k < group.length; k++) {
     if (group[k] === node || (group[k].id !== undefined && group[k].id === node.id)) { place = k + 1; break }
   }
-  return label + " (" + place + ")"
+  return ported ? withPort(label + " " + place, port) : label + " (" + place + ")"
 }
 
-function isHeadphones(node) {
+// `port`: the output's active port (AudioNodesModel.parseSinkPorts). It
+// decides where it says headphones or speakers, since a sound card keeps one
+// name for both; elsewhere the device's name does.
+function isHeadphones(node, port) {
   if (!node) return false
+  if (port && port.headphones !== undefined) return port.headphones
   var p = nodeProps(node)
   var blob = String([
     node.name, node.description, node.nickname,
@@ -148,12 +173,11 @@ function isHeadphones(node) {
 
 // The output's icon in the bar, the panel and the OSD, from
 // default/karchy/icons.json. `present`: there is an output; `level`: 0 to 1
-// and above. Headphones at zero show the silent icon, as speakers do and as
-// the volume keys' OSD does.
+// and above. Muted headphones and headphones at zero show the silent icon,
+// as speakers do and as the volume keys' OSD does.
 function outputIconName(present, headphones, muted, level) {
-  if (!present) return "audio.volume.muted"
+  if (!present || muted) return "audio.volume.muted"
   if (headphones && level > 0) return "audio.headphones"
-  if (muted) return "audio.volume.muted"
   if (level >= 0.67) return "audio.volume.high"
   if (level >= 0.34) return "audio.volume.medium"
   if (level > 0) return "audio.volume.low"
@@ -161,9 +185,9 @@ function outputIconName(present, headphones, muted, level) {
 }
 
 // Icon names from default/karchy/icons.json; the QML draws them with Icons.glyph.
-function sinkGlyph(node) {
+function sinkGlyph(node, port) {
   if (!node) return "audio.speaker"
-  if (isHeadphones(node)) return "audio.headphones"
+  if (isHeadphones(node, port)) return "audio.headphones"
   var p = nodeProps(node)
   var blob = String([
     node.name, node.description, node.nickname,
@@ -485,6 +509,8 @@ if (typeof module !== "undefined") {
     friendlyDeviceLabel: friendlyDeviceLabel,
     nodeProps: nodeProps,
     nodeLabel: nodeLabel,
+    withPort: withPort,
+    sinkLabel: sinkLabel,
     distinctLabel: distinctLabel,
     isHeadphones: isHeadphones,
     outputIconName: outputIconName,
