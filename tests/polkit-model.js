@@ -8,6 +8,12 @@ eq(M.authorizationLabel("Authentication is needed to run `/usr/bin/id' as the su
 eq(M.authorizationLabel("Authentication is required to run '/usr/bin/true' as root"), "Authorize running '/usr/bin/true'")
 eq(M.authorizationLabel("Change which DNS servers this computer uses"), "Change which DNS servers this computer uses")
 eq(M.authorizationLabel(""), "")
+// udisks names the drive in its message ("$(device.name)" filled in by
+// polkit); the card shows the message whole, so it says which drive a format
+// is for.
+const format = "Authentication is required to format Crucial X10 Pro (/dev/sda)"
+eq(M.authorizationLabel(format), format)
+eq(M.breakable(format).replace(/\u200B/g, ""), format)
 
 // Whose password: a person's account name; nothing for a group or a bare id.
 eq(M.identityName({ string: "unix-user:tester", isGroup: false }), "tester")
