@@ -336,6 +336,7 @@ BarWidget {
 
         bar: root.bar
         text: slot === root.slots ? "0" : String(slot)
+        accessibleName: Commons.I18n.t("overview.workspace").arg(text)
         tooltipText: shown ? root.modeText(root.activeMode) : ""
         active: urgent
         // An empty workspace's number is quieter than a used one's and still

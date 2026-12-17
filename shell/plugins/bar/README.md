@@ -96,6 +96,8 @@ Custom text bounds include text alignment and padding. The bar applies each shap
 
 `WidgetButton` also uses the shared renderer for a single icon glyph. This covers custom command widgets and existing plugins that use `WidgetButton` with a different `fontSize`. Text labels retain their text size. Custom widgets must use `WidgetButton` or `BarIconButton` for this icon contract.
 
+A screen reader names a bar button by what it shows: a text label is its name, and an icon's name is the first line of its `tooltipText`, with the other lines as its description. Give every icon a tooltip. Set `accessibleName` where neither says what the button is.
+
 ## Custom user modules
 
 The schema accepts arbitrary module ids that you provide. Set `type` to `command` for shell-driven output or `qml` for a custom QML widget. Both still go under `bar.layout.<section>` in `shell.json`.

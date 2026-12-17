@@ -30,6 +30,8 @@ Item {
   property bool hasVisualContent: text !== ""
   property var revealHost: bar
   property string tooltipText: ""
+  // What a screen reader calls it, when that isn't what the button shows.
+  property string accessibleName: ""
   property var registeredBar: null
   // Set by the bar while its own press handler, laid over the widget for
   // dragging, holds this button down; mouseArea never sees that press.
@@ -60,7 +62,11 @@ Item {
   onVisibleChanged: if (!visible) hideOwnTooltip()
   onInteractiveChanged: if (!interactive) hideOwnTooltip()
   onConcealedChanged: if (concealed) hideOwnTooltip()
-  Component.onCompleted: syncClickRegistration()
+  onTooltipTextChanged: if (tooltipText !== "") spokenTooltip = tooltipText
+  Component.onCompleted: {
+    spokenTooltip = tooltipText
+    syncClickRegistration()
+  }
   Component.onDestruction: if (registeredBar && registeredBar.unregisterClickTarget) registeredBar.unregisterClickTarget(root)
 
   readonly property bool vertical: bar ? bar.vertical : false
@@ -78,6 +84,26 @@ Item {
     ? iconLoader.x + iconLoader.item.paintedCenterX - width / 2 : 0
   readonly property real iconCenterErrorY: iconLabel && iconLoader.item
     ? iconLoader.y + iconLoader.item.paintedCenterY - height / 2 : 0
+
+  // For a screen reader, nothing of it drawn. A label that is read (the
+  // clock, a workspace's number) is its name and the tooltip describes it.
+  // An icon's name is its tooltip, as PanelActionButton's is and as Windows
+  // names the icons of its notification area: the first line, and the lines
+  // after it describe it. A widget empties its tooltip while its panel is
+  // open; the icon keeps the name it had.
+  property string spokenTooltip: ""
+  readonly property bool spokenByLabel: text !== "" && !isIconGlyph(text)
+  readonly property string spokenName: accessibleName !== "" ? accessibleName
+    : (spokenByLabel ? text.replace(/\n/g, " ") : spokenTooltip.split("\n")[0])
+  readonly property string spokenDescription: accessibleName !== "" || spokenByLabel
+    ? tooltipText.replace(/\n/g, ", ")
+    : tooltipText.split("\n").slice(1).join(", ")
+
+  Accessible.role: pressable ? Accessible.Button : Accessible.StaticText
+  Accessible.name: spokenName
+  Accessible.description: spokenDescription
+  Accessible.ignored: concealed || !hasVisualContent || spokenName === ""
+  Accessible.onPressAction: if (interactive && pressable) triggerPress(Qt.LeftButton)
 
   function isIconGlyph(value) {
     var text = String(value || "")
