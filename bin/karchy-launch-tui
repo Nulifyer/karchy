@@ -10,6 +10,35 @@ else
   APP_ID="org.karchy.$(basename -- "$1")"
 fi
 
+# The window is named after the program it runs ("btop"), which the bar, the
+# titlebar and the window switcher show, and not after the terminal. Behind
+# `env` and its settings, the program is the first word that is neither.
+TITLE=${1:-}
+if [[ $TITLE == "env" ]]; then
+  skip=0
+  for arg in "${@:2}"; do
+    if ((skip)); then
+      skip=0
+      continue
+    fi
+    if [[ $arg == "-u" ]]; then
+      skip=1
+      continue
+    fi
+    if [[ $arg != -* && $arg != *=* ]]; then
+      TITLE=$arg
+      break
+    fi
+  done
+fi
+TITLE=$(basename -- "$TITLE")
+
+# The name is set from inside the terminal (OSC 2), not with --title: the
+# title the window opens with stays the terminal's own, which the touchpad's
+# scrolling rules know a TUI's terminal by (default/hypr/input.lua), and a
+# program that names its window itself still can.
+#
 # OOMPolicy=continue: a process the kernel's out-of-memory killer takes ends
 # alone, the program that started it stays open (karchy-launch-terminal).
-exec setsid uwsm-app -p OOMPolicy=continue -- xdg-terminal-exec --app-id="$APP_ID" -e "$1" "${@:2}"
+exec setsid uwsm-app -p OOMPolicy=continue -- xdg-terminal-exec --app-id="$APP_ID" -e \
+  sh -c 'printf "\033]2;%s\007" "$1"; shift; exec "$@"' _ "$TITLE" "$@"
