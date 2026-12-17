@@ -6,6 +6,7 @@ import qs.Ui
 import "../../shell/plugins/notifications"
 import "../../shell/plugins/notifications/Store.js" as Store
 import "../../shell/plugins/notifications/Delivery.js" as Delivery
+import "../../shell/plugins/notifications/Layout.js" as Layout
 
 // The bell's panel (shell/plugins/notifications/PanelView.qml) and the popup
 // cards (Toast.qml) in a window, since their real places are layer-shell
@@ -21,9 +22,18 @@ import "../../shell/plugins/notifications/Delivery.js" as Delivery
 // three from one app, a critical one, a sign-in code, an ongoing one, a
 // Silent section); "history" (the mixed scene's answered ones); "toasts"
 // (the popup cards one under another: buttons, critical, karchy's own one
-// line, a sign-in code, a site's with a picture, a long one).
-// `"dnd": true` draws Do not disturb on. App icons come from this host's icon
-// theme (QS_ICON_THEME names another), so a picture has the icons it finds.
+// line, a one-word one, an app's one line, a line too long for one, a
+// sign-in code, a site's with a picture, a long one); "deck" (popup cards
+// as the service stacks them, placed by Layout.js: an app's three shut
+// behind a one-line card, a one-line toast, an app's two behind a wide
+// card; `"open": "signal"` or "mail" opens that app's).
+// `"dnd": true` draws Do not disturb on. For the popup scenes `"side":
+// "left"` hangs the cards from the left side and `"rtl": true` lays them
+// out right to left; each card's place is printed ("RENDER card <key> <x>
+// <y> <width> <height>"), and for "deck" each strip that takes the pointer
+// ("RENDER reach <x> <y> <width> <height>"). App icons come from this
+// host's icon theme (QS_ICON_THEME names another), so a picture has the
+// icons it finds.
 Item {
   id: root
 
@@ -32,6 +42,10 @@ Item {
   property string karchyPath: ""
   property bool opened: false
   property string scene: "mixed"
+  readonly property bool popups: scene === "toasts" || scene === "deck"
+  property bool fromLeft: false
+  property bool rtl: false
+  property string openDeck: ""
 
   readonly property real now: Date.now() / 1000
   readonly property string picture: Qt.resolvedUrl("notification-picture.svg").toString().replace(/^file:\/\//, "")
@@ -40,9 +54,33 @@ Item {
     var asked = {}
     try { asked = typeof payload === "string" ? JSON.parse(payload || "{}") : (payload || {}) } catch (e) {}
     scene = String(asked.scene || "mixed")
+    fromLeft = asked.side === "left"
+    rtl = asked.rtl === true
+    openDeck = asked.open ? "app:" + String(asked.open) : ""
     service.doNotDisturb = asked.dnd === true
-    service.load(scene === "empty" || scene === "toasts" ? [] : root.arrivals())
+    service.load(scene === "empty" || popups ? [] : root.arrivals())
     opened = true
+    if (popups) places.start()
+  }
+
+  // Where each popup card is drawn, once they have been measured and placed.
+  Timer {
+    id: places
+    interval: 600
+    onTriggered: {
+      var cards = scene === "deck" ? stack.children : deck.children
+      for (var i = 0; i < cards.length; i++) {
+        var card = cards[i]
+        if (!card.row || !card.row.key) continue
+        var at = card.mapToItem(card.parent, 0, 0)
+        console.log("RENDER card", card.row.key, Math.round(at.x), Math.round(card.y), Math.round(card.width), Math.round(card.height))
+      }
+      if (scene !== "deck") return
+      var reach = stackScene.layout.reach
+      for (var r = 0; r < reach.length; r++)
+        console.log("RENDER reach", Math.round(root.fromLeft ? 0 : stack.width - reach[r].width), Math.round(reach[r].y),
+                    Math.round(reach[r].width), Math.round(reach[r].height))
+    }
   }
 
   // What arrived, newest last: a row as a sender would hand it over, how long
@@ -75,12 +113,32 @@ Item {
       actions: [{ id: "reply", text: "Reply" }, { id: "read", text: "Mark as read" }] },
     { row: { app: "karchy-storage", summary: "Disk almost full", body: "System has 310 MB free.", urgency: 2 } },
     { row: { app: "karchy-action", summary: "Screenshot copied", glyph: Icons.glyph("ui.check") } },
+    { row: { app: "karchy-action", summary: "Copied" } },
+    { row: { app: "Signal", appIcon: "signal-desktop", summary: "Ana is calling" } },
+    { row: { app: "karchy-action", summary: "The recording was saved to Videos as screenrecording-2026-12-16_21-40-02.mp4" } },
     { row: { app: "Bank", appIcon: "bank", summary: "Your sign-in code", body: "Use 482913 to sign in. It expires in 10 minutes.", code: "482913", codes: "482913" } },
     { row: { app: "Brave Origin", appIcon: "brave-origin", summary: "Mira in #design",
              body: "<a href=\"https://discord.com/\">discord.com</a>\n\nThe new shade looks good. Can you check the stacked group on the light theme before we merge?",
              image: root.picture }, ago: 400 },
     { row: { app: "notify-send", summary: "Backup finished", body: "42 GB written to the external drive in 18 minutes." } }
   ]
+
+  // The same cards as they arrive, newest first: Layout.js groups them by app.
+  readonly property var deckRows: [
+    { row: { app: "Signal", appIcon: "signal-desktop", summary: "Ana is calling" } },
+    { row: { app: "Signal", appIcon: "signal-desktop", summary: "Jonas", body: "The build is green again. I rebased the branch on main and pushed." } },
+    { row: { app: "Signal", appIcon: "signal-desktop", summary: "Ana", body: "ok, 9 then" } },
+    { row: { app: "karchy-action", summary: "Screenshot copied", glyph: Icons.glyph("ui.check") } },
+    { row: { app: "Mail", appIcon: "thunderbird", summary: "Invoice 2026-118", body: "Your invoice for November is attached." } },
+    { row: { app: "Mail", appIcon: "thunderbird", summary: "Welcome" } }
+  ]
+
+  // One of the popup rows as a card takes it: it stays (no time to run out).
+  function popup(item, index) {
+    var row = root.taken(item.row, "t" + index, root.now - (item.ago || 0))
+    row.duration = 0
+    return row
+  }
 
   // A sender's row as the service would have taken it in.
   function taken(row, key, ts) {
@@ -156,6 +214,41 @@ Item {
     function showAppSettings(groupKey) { console.log("RENDER settings", groupKey) }
   }
 
+  // Service.qml's part for the "deck" scene: the sizes the cards report and
+  // Layout.js's places for them. Nothing moves: every card is where it is
+  // going.
+  QtObject {
+    id: stackScene
+    property var shell: null
+    property bool jumping: false
+    property var heights: ({})
+    property var widths: ({})
+    property int revision: 0
+    readonly property var rows: root.scene === "deck"
+      ? root.deckRows.map(function(item, index) { return root.popup(item, index) }) : []
+    readonly property var layout: {
+      revision
+      return Layout.compute(rows, {
+        expanded: root.openDeck !== "", openDeck: root.openDeck,
+        gap: Style.spacing.md, deckGap: Style.spacing.xxl,
+        heightOf: function(key) { return stackScene.heights[key] || Style.size(58) },
+        widthOf: function(key) { return stackScene.widths[key] || Style.spacing.panelWidth }
+      })
+    }
+    readonly property real deckHeight: layout.height
+    function at(key, what) {
+      var place = layout.placements[key]
+      return place ? place[what] : 0
+    }
+    // Not from inside the card's own measuring: the places depend on it.
+    function note(key, width, height) {
+      widths[key] = width
+      heights[key] = height
+      Qt.callLater(moved)
+    }
+    function moved() { revision += 1 }
+  }
+
   // Panel.qml's part: what the panel asks of the bar widget that holds it.
   QtObject {
     id: host
@@ -168,13 +261,14 @@ Item {
     visible: root.opened
     title: "Notifications"
     color: Commons.Color.background
-    implicitWidth: (root.scene === "toasts" ? deck.width : card.width) + Style.spacing.lg3 * 2
-    implicitHeight: (root.scene === "toasts" ? deck.height : card.height) + Style.spacing.lg3 * 2
+    implicitWidth: (root.popups ? deck.width : card.width) + Style.spacing.lg3 * 2
+    implicitHeight: (root.scene === "toasts" ? deck.height : root.scene === "deck" ? stack.height : card.height)
+                    + Style.spacing.lg3 * 2
 
     // The popup's card, as KeyboardPanel draws it.
     BorderSurface {
       id: card
-      visible: root.scene !== "toasts"
+      visible: !root.popups
       x: Style.spacing.lg3
       y: Style.spacing.lg3
       width: Style.spacing.panelWidth + (Style.spacing.popupPadding + borderLeft) * 2
@@ -190,7 +284,7 @@ Item {
         focus: true
         host: host
         service: service
-        opened: root.opened && root.scene !== "toasts"
+        opened: root.opened && !root.popups
         startInHistory: root.scene === "history"
       }
     }
@@ -208,14 +302,44 @@ Item {
         Toast {
           required property var modelData
           required property int index
-          row: {
-            var taken = root.taken(modelData.row, "t" + index, root.now - (modelData.ago || 0))
-            taken.duration = 0
-            return taken
-          }
+          row: root.popup(modelData, index)
           actions: modelData.actions || []
           cardWidth: deck.width
+          hangsLeft: root.fromLeft
+          x: root.fromLeft ? 0 : deck.width - width
           place: ({ y: 0, scale: 1, opacity: 1, z: 1, front: true, hidden: false })
+          LayoutMirroring.enabled: root.rtl || Commons.I18n.rightToLeft
+        }
+      }
+    }
+
+    // The cards as the service's deck holds them.
+    Item {
+      id: stack
+      visible: root.scene === "deck"
+      x: Style.spacing.lg3
+      y: Style.spacing.lg3
+      width: Style.spacing.panelWidth
+      height: stackScene.deckHeight
+
+      Repeater {
+        model: stackScene.rows
+        Toast {
+          required property var modelData
+          row: modelData
+          scene: stackScene
+          cardWidth: stack.width
+          hangsLeft: root.fromLeft
+          x: root.fromLeft ? 0 : stack.width - width
+          place: stackScene.layout.placements[modelData.key]
+                 || ({ y: 0, scale: 1, opacity: 0, z: 1, front: false, hidden: true })
+          expanded: root.openDeck !== "" && root.openDeck === Layout.groupKeyFor(modelData)
+          drawnHeight: stackScene.at(modelData.key, "height")
+          drawnWidth: stackScene.at(modelData.key, "width")
+          onTargetHeightChanged: stackScene.note(modelData.key, targetWidth, targetHeight)
+          onTargetWidthChanged: stackScene.note(modelData.key, targetWidth, targetHeight)
+          Component.onCompleted: stackScene.note(modelData.key, targetWidth, targetHeight)
+          LayoutMirroring.enabled: root.rtl || Commons.I18n.rightToLeft
         }
       }
     }

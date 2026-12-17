@@ -49,10 +49,12 @@ Item {
 
   // For the bar, whose tooltips open where the deck hangs: how far in from
   // the screen's side (deckSide) popups are on that screen now, 0 with none.
+  // That is as far as the widest card drawn, so less for a one-line card
+  // alone.
   // A tooltip there would draw over them (a popup is above every layer).
   function deckReach(name) {
     if (toasts.count === 0 || !showsOn(name)) return 0
-    return notificationWidth + marginsFor(name)[deckSide]
+    return (layout.width || notificationWidth) + marginsFor(name)[deckSide]
   }
 
   // ------------------------------------------------------------- quiet
@@ -120,6 +122,9 @@ Item {
   function marginsFor(screenName) {
     return Delivery.deckMargins(barPosition, Delivery.barThickness(barRef, screenName, defaultBarSize), Style.gapsOut)
   }
+  // The widest a card is. One that is a single line is as wide as its words
+  // (Layout.cardWidth), and keeps to the side of the screen the deck hangs
+  // from.
   readonly property int notificationWidth: Style.spacing.panelWidth
   // A bar panel open on the deck's display may cover the cards: their time
   // waits until it closes, so a toast doesn't run out unseen behind it.
@@ -275,6 +280,7 @@ Item {
   property real hoverY: -1
 
   property var heights: ({})       // key -> measured card height
+  property var widths: ({})        // key -> the width the card takes
   property int layoutRevision: 0
   // Cards that arrived since the deck last opened or closed. Once still, they
   // settle into their measured height at once (a late icon, a re-wrap) instead
@@ -488,43 +494,61 @@ Item {
     return true
   }
 
-  // Fed target heights, never mid-animation ones, so layout moves on events.
-  function noteHeight(key, h) {
-    if (Math.abs((heights[key] || 0) - h) < 0.5) return
+  // Fed target sizes, never mid-animation ones, so layout moves on events.
+  function noteHeight(key, h) { noteSize(heights, pendingHeights, key, h) }
+  function noteWidth(key, w) { noteSize(widths, pendingWidths, key, w) }
+
+  function noteSize(known, pending, key, size) {
+    if (Math.abs((known[key] || 0) - size) < 0.5) return
     // Measured while it is being inserted: the arrival's own move follows.
     if (key === arriving) {
-      heights[key] = h
+      known[key] = size
       return
     }
     // A card's height can change because its placement did (the front card
     // shows its buttons), so this is often called while `placements` is still
     // being evaluated. Moving the layout from in there re-enters that binding
     // ("Binding loop detected for property placements"); the move waits until
-    // the evaluation has finished, and takes every height noted meanwhile.
-    pendingHeights[key] = h
-    Qt.callLater(applyHeights)
+    // the evaluation has finished, and takes every size noted meanwhile.
+    pending[key] = size
+    Qt.callLater(applySizes)
   }
 
   property var pendingHeights: ({})
-  function applyHeights() {
-    var noted = pendingHeights
+  property var pendingWidths: ({})
+  function applySizes() {
+    var tall = pendingHeights, wide = pendingWidths
     pendingHeights = ({})
+    pendingWidths = ({})
+    var noted = {}
+    for (var t in tall) noted[t] = true
+    for (var w in wide) noted[w] = true
     for (var key in noted) {
-      var h = noted[key]
-      // Closed, or measured again at the same height, since it was noted.
-      if (rowIndexFor(key) < 0 || Math.abs((heights[key] || 0) - h) < 0.5) continue
+      // Closed since it was noted.
+      if (rowIndexFor(key) < 0) continue
+      // One move for a card whose height and width changed together; a size
+      // measured again as it was is none.
+      var size = {}
+      if (tall[key] !== undefined && Math.abs((heights[key] || 0) - tall[key]) >= 0.5) size.height = tall[key]
+      if (wide[key] !== undefined && Math.abs((widths[key] || 0) - wide[key]) >= 0.5) size.width = wide[key]
+      if (size.height === undefined && size.width === undefined) continue
       if (fresh[key] && !expanded && !sceneRun.running) {
-        heights[key] = h
+        setSize(key, size)
         land()
       } else {
-        commitHeight(key, h)
+        commitSize(key, size)
       }
       if (key === keyboardKey) keepSelectionInReach()
     }
   }
 
-  function commitHeight(key, h) {
-    commit(function() { service.heights[key] = h })
+  function setSize(key, size) {
+    if (size.height !== undefined) heights[key] = size.height
+    if (size.width !== undefined) widths[key] = size.width
+  }
+
+  function commitSize(key, size) {
+    commit(function() { service.setSize(key, size) })
   }
 
   // ------------------------------------------------------- the scene clock
@@ -577,8 +601,8 @@ Item {
   function snapshot() {
     var snap = {}
     for (var key in placements)
-      snap[key] = { y: at(key, "y"), scale: at(key, "scale"),
-                    opacity: at(key, "opacity"), height: at(key, "height") }
+      snap[key] = { y: at(key, "y"), scale: at(key, "scale"), opacity: at(key, "opacity"),
+                    height: at(key, "height"), width: at(key, "width") }
     return snap
   }
 
@@ -629,7 +653,8 @@ Item {
       openDeck: deckKey,
       gap: gap,
       deckGap: Style.spacing.xxl,
-      heightOf: function(key) { return service.heights[key] || Style.size(58) }
+      heightOf: function(key) { return service.heights[key] || Style.size(58) },
+      widthOf: function(key) { return service.widths[key] || service.notificationWidth }
     })
   }
 
@@ -843,11 +868,14 @@ Item {
         toasts.insert(0, row)
         service.arriving = ""
         // It drops in from just above where it lands, from under the bar for
-        // the top card, and fades in on the way.
+        // the top card, and fades in on the way. At the width it measured as
+        // it was built: the newest card is the front of its deck, so that is
+        // the width it lands at, and it never arrives wide and narrows.
         var landing = service.layout.placements[key]
         snap[key] = { y: (landing ? landing.y : 0) - service.travel,
                       scale: landing ? landing.scale : 1, opacity: 0,
-                      height: landing ? landing.height : 0 }
+                      height: landing ? landing.height : 0,
+                      width: service.widths[key] || (landing ? landing.width : service.notificationWidth) }
         service.retarget(snap, deckNow, service.arriveDuration)
       }
     })
@@ -914,7 +942,7 @@ Item {
       // the way up. Its text goes first, or it would read through them; the
       // last card keeps its words, with nothing to cover it.
       gone[keys[j]] = { y: from.y - travel, scale: from.scale, opacity: 0, height: from.height,
-                        z: 0, front: staying === 0, hidden: place ? place.hidden === true : true,
+                        width: from.width, z: 0, front: staying === 0, hidden: place ? place.hidden === true : true,
                         leaving: true, until: Date.now() + Style.duration(leaveDuration) }
     }
     departures = gone
@@ -966,6 +994,7 @@ Item {
     else release(key, reason)
     if (at >= 0) toasts.remove(at)
     delete heights[key]
+    delete widths[key]
     delete fresh[key]
     // A placeholder (the empty-history notice) was never recorded.
     if (key.indexOf("placeholder") !== 0) storeClose(key, reason)
@@ -1961,9 +1990,10 @@ Item {
   // ------------------------------------------------------------- surface
   //
   // One fixed-size layer per output, so the compositor never scales a stale
-  // buffer; the mask makes everything outside the deck click-through. It stays
-  // mapped while idle (remapping re-evaluates focus and drags a scrolling
-  // layout's viewport), except where it steps aside for a fullscreen window.
+  // buffer; the mask makes everything outside the cards click-through. It
+  // stays mapped while idle (remapping re-evaluates focus and drags a
+  // scrolling layout's viewport), except where it steps aside for a
+  // fullscreen window.
   Variants {
     id: surfaceVariants
     model: Quickshell.screens
@@ -1989,7 +2019,52 @@ Item {
       anchors { top: true; bottom: true; right: service.deckSide === "right"; left: service.deckSide === "left" }
       implicitWidth: clipper.width + Style.spacing.xl
 
-      mask: Region { item: surface.showingNotifications ? deck : null }
+      // What takes the pointer: Layout's reach, the strip of each deck as
+      // wide as its cards, so a click beside a one-line card lands on the
+      // window under it. The strips are where the cards are going, not where
+      // they are drawn on the way, so the region changes once for a change of
+      // the layout and not on every frame of the move.
+      mask: Region { id: reachMask }
+
+      readonly property var reachRects: {
+        if (!surface.showingNotifications) return []
+        var out = [], strips = service.layout.reach
+        var left = clipper.x + deck.x
+        for (var i = 0; i < strips.length; i++) {
+          var strip = strips[i]
+          var x = clipper.fromLeft ? left : left + deck.width - strip.width
+          var y = clipper.fromBottom ? clipper.parent.height - surface.margins.bottom - strip.y - strip.height
+                                     : surface.margins.top + strip.y
+          out.push({ x: Math.floor(x), y: Math.floor(y),
+                     width: Math.ceil(x + strip.width) - Math.floor(x),
+                     height: Math.ceil(y + strip.height) - Math.floor(y) })
+        }
+        return out
+      }
+      onReachRectsChanged: applyReach()
+      Component.onCompleted: applyReach()
+
+      // One Region for each strip, kept for the surface's life and emptied
+      // when there are fewer strips, so the mask never holds a Region that
+      // has been destroyed.
+      property var reachRegions: []
+      Component { id: reachRegion; Region {} }
+      function applyReach() {
+        var rects = reachRects, pool = reachRegions
+        if (rects.length > pool.length) {
+          pool = pool.slice()
+          while (pool.length < rects.length) pool.push(reachRegion.createObject(surface))
+          reachRegions = pool
+          reachMask.regions = pool
+        }
+        for (var i = 0; i < pool.length; i++) {
+          var rect = rects[i] || { x: 0, y: 0, width: 0, height: 0 }
+          pool[i].x = rect.x
+          pool[i].y = rect.y
+          pool[i].width = rect.width
+          pool[i].height = rect.height
+        }
+      }
 
       Item {
         focus: surface.takesKeyboard
@@ -2020,6 +2095,8 @@ Item {
           // In a bottom corner the deck grows upwards: the layout's y, which
           // runs down from the corner, is measured up from the deck's foot.
           function layoutY(y) { return clipper.fromBottom ? height - y : y }
+          // And its x runs in from the side of the screen the deck hangs from.
+          function layoutX(x) { return clipper.fromLeft ? x : width - x }
 
           // One hover region over the whole deck, so crossing between cards does
           // not flicker it shut. It accepts no buttons; clicks reach the cards.
@@ -2045,16 +2122,7 @@ Item {
             function hoverAt(x, y) {
               service.hoverX = x
               service.hoverY = y
-              var places = service.placements
-              var found = ""
-              var ly = deck.layoutY(y)
-              for (var key in places) {
-                var pl = places[key]
-                if (pl.hidden || pl.leaving) continue
-                var h = pl.height || Style.size(58)
-                if (ly >= pl.y && ly <= pl.y + h) { found = key; break }
-              }
-              service.hoverKey = found
+              service.hoverKey = Layout.cardAt(service.placements, deck.layoutX(x), deck.layoutY(y), Style.size(58))
             }
 
             // Cards move under a still pointer after a dismissal: re-hit-test
@@ -2109,7 +2177,9 @@ Item {
               row: model
               scene: service
               fromBottom: clipper.fromBottom
+              hangsLeft: clipper.fromLeft
               cardWidth: deck.width
+              x: clipper.fromLeft ? 0 : deck.width - width
               place: service.placements[model.key]
                      || ({ y: 0, scale: 1, opacity: 0, z: 1, front: false, hidden: true })
               hovered: service.keyboardMode ? service.keyboardKey === model.key : service.hoverKey === model.key
@@ -2132,10 +2202,16 @@ Item {
               paused: service.expanded || service.panelOverDeck
 
               drawnHeight: service.at(model.key, "height")
+              drawnWidth: service.at(model.key, "width")
               // A hidden output collapses child visibility; its measurements
-              // must not overwrite the visible deck's heights.
+              // must not overwrite the visible deck's sizes.
               onTargetHeightChanged: if (surface.showingNotifications) service.noteHeight(model.key, targetHeight)
-              Component.onCompleted: if (surface.showingNotifications) service.noteHeight(model.key, targetHeight)
+              onTargetWidthChanged: if (surface.showingNotifications) service.noteWidth(model.key, targetWidth)
+              Component.onCompleted: {
+                if (!surface.showingNotifications) return
+                service.noteWidth(model.key, targetWidth)
+                service.noteHeight(model.key, targetHeight)
+              }
 
               onExpired: service.closeToast(model.key, "expired")
               onActivated: { service.stopKeyboard(); service.activate(model.key) }
