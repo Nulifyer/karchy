@@ -104,4 +104,12 @@ idle = idleStretch({ idledThisCycle: false, screensaverStartedThisCycle: false }
 idle.hold(true)
 eq([idle.screensaver.ended, idle.wakeProcess.running], [[], false], "held with no idle stretch running: nothing happens")
 
+// ---- Locked by hand, then idle: the lock screen turned the screen off. The
+// monitor reports activity for a window that opens behind the lock (the
+// compositor looks at its inhibitors again), with no input at all.
+idle = idleStretch({ screensaverStartedThisCycle: false, screensaverShown: false, sessionLocked: () => true })
+idle.screensaverLaunchGraceTimer.running = false
+idle.active()
+eq([idle.idledThisCycle, idle.wakeProcess.running], [false, false], "activity while locked ends the idle stretch and leaves the screen to the lock screen")
+
 console.log("idle-service: ALL PASS")

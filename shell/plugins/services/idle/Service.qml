@@ -420,7 +420,11 @@ Item {
     screensaverLaunchGraceTimer.stop()
     endIdleStretch()
 
-    if (root.idledThisCycle) runProcess(wakeProcess, "wake", "karchy-system-wake")
+    // Locked, the lock screen lights the screen itself, for input only. The
+    // idle monitor also reports activity when the compositor looks at its
+    // inhibitors again, which a window opening behind the lock makes it do:
+    // that must not light a lock screen gone dark.
+    if (root.idledThisCycle && !root.sessionLocked()) runProcess(wakeProcess, "wake", "karchy-system-wake")
 
     root.idledThisCycle = false
     root.screensaverStartedThisCycle = false
