@@ -242,6 +242,35 @@ ColumnLayout {
     root.inTerminal(["karchy-settings-storage", "bees", "log"])
   }
 
+  // What changes a volume or a disk (D-376): the window's dialog asks, and
+  // carries it out.
+  readonly property var dialog: settings ? settings.volumeDialog : null
+  // The device being changed, for the button that spins; "" when none.
+  readonly property string changing: dialog && dialog.running && dialog.target ? dialog.target.path : ""
+  // A menu or the dialog is open: the button under it keeps its tip to itself.
+  readonly property bool asking: menu.opened || (dialog !== null && dialog.opened)
+  Connections {
+    target: root.dialog
+    function onFinished() { statusQuery.request() }
+  }
+
+  function volumeMenuAt(button, volume, disk) {
+    menu.openAt(button, 0, button.height, Util.menuEntries(Model.volumeMenu(volume, disk, root.administrator), function(entry) {
+      return { label: entry.label, destructive: entry.destructive === true,
+        run: function() { root.dialog.ask(entry.id, Model.volumeTarget(volume, disk, volume.uuid ? root.usage[volume.uuid] : null), button) } }
+    }))
+  }
+
+  function diskMenuAt(button, disk) {
+    menu.openAt(button, 0, button.height, Util.menuEntries(Model.diskMenu(disk, root.administrator), function(entry) {
+      return { label: entry.label, destructive: entry.destructive === true, run: function() { root.dialog.ask(entry.id, Model.diskTarget(disk, root.usage), button) } }
+    }))
+  }
+
+  function createVolume(button, space, disk) { root.dialog.ask("create", Model.volumeTarget(space, disk, null), button) }
+
+  ContextMenu { id: menu; parent: root.Window.contentItem }
+
   function volumeAction(action, volume, disk) {
     var name = Model.volumeName(volume)
     switch (action) {
@@ -430,15 +459,15 @@ ColumnLayout {
     readonly property var health: Model.health({ health: Model.healthFor(disk, root.healthList) })
     // Replaced only when the volumes change, as the lists of disks are.
     property var volumePaths: []
+    readonly property var rows: Model.diskRows(disk)
     function syncVolumes() {
-      var next = (disk.volumes || []).map(function(volume) { return volume.path })
+      var next = rows.map(function(volume) { return volume.path })
       if (next.join(" ") !== volumePaths.join(" ")) volumePaths = next
     }
-    onDiskChanged: syncVolumes()
+    onRowsChanged: syncVolumes()
     Component.onCompleted: syncVolumes()
     function volumeAt(path) {
-      var list = disk.volumes || []
-      for (var i = 0; i < list.length; i++) if (list[i].path === path) return list[i]
+      for (var i = 0; i < rows.length; i++) if (rows[i].path === path) return rows[i]
       return {}
     }
 
@@ -449,16 +478,30 @@ ColumnLayout {
       : health.state === "asleep" ? (health.facts !== "" ? Commons.I18n.t("storage.diskAsleepFacts").arg(Model.diskKind(disk)).arg(health.facts) : Commons.I18n.t("storage.diskAsleep").arg(Model.diskKind(disk)))
       : (health.facts !== "" ? Commons.I18n.t("storage.diskHealthFacts").arg(Model.diskKind(disk)).arg(health.text).arg(health.facts) : Commons.I18n.t("storage.diskHealth").arg(Model.diskKind(disk)).arg(health.text))
 
-    trailing: Button {
-      visible: card.disk.removable === true
-      focusable: true
-      bordered: true
-      text: Commons.I18n.t("storage.eject")
-      accessibleName: Commons.I18n.t("storage.ejectNamed").arg(card.title)
-      enabled: root.acting === "" || busy
-      busy: root.acting === "eject " + card.disk.path
-      onClicked: root.act("eject " + card.disk.path, card.disk.path, ["eject", card.disk.path])
-    }
+    trailing: [
+      Button {
+        visible: card.disk.removable === true
+        focusable: true
+        bordered: true
+        text: Commons.I18n.t("storage.eject")
+        accessibleName: Commons.I18n.t("storage.ejectNamed").arg(card.title)
+        enabled: root.acting === "" || busy
+        busy: root.acting === "eject " + card.disk.path
+        onClicked: root.act("eject " + card.disk.path, card.disk.path, ["eject", card.disk.path])
+      },
+      Button {
+        id: more
+        visible: Model.diskMenu(card.disk, root.administrator).length > 0
+        focusable: true
+        bordered: true
+        iconText: Icons.glyph("ui.more")
+        tooltipText: root.asking ? "" : Commons.I18n.t("storage.more")
+        accessibleName: Commons.I18n.t("storage.moreNamed").arg(card.title)
+        enabled: root.changing === "" || busy
+        busy: root.changing === card.disk.path
+        onClicked: root.diskMenuAt(more, card.disk)
+      }
+    ]
 
     InlineMessage {
       Layout.fillWidth: true
@@ -491,6 +534,8 @@ ColumnLayout {
       visible: card.volumePaths.length === 0
       text: Commons.I18n.t("storage.nothingMountable")
     }
+
+    StorageLayout { parts: Model.diskLayout(card.disk) }
 
     Repeater {
       model: card.volumePaths

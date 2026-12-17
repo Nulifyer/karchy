@@ -12,6 +12,8 @@ license=('MIT')
 depends=('sudo' 'pam' 'systemd' 'acl' 'rate-mirrors' 'pacman-contrib' 'iw' 'wireless-regdb' 'eza' 'karchy-bees>=0.11_karchy4'
   # The root helpers read and write JSON (storage, packages, the VPN).
   'jq'
+  # Settings › Storage's volumes (disk-manage): udisks makes them, through GIO.
+  'udisks2' 'python-gobject'
   # The VPN (docs/vpn.md): wg reads a tunnel's handshake and data
   # (wireguard-tools, a few hundred kB); the kill switch is an nftables table.
   'wireguard-tools' 'nftables' 'iproute2' 'polkit' 'python' 'networkmanager'
@@ -308,6 +310,12 @@ package() {
   install -Dm755 storage/kept-storage "$pkgdir/usr/lib/karchy/kept-storage"
   install -Dm644 polkit/actions/org.karchy.kept-storage.policy \
     "$pkgdir/usr/share/polkit-1/actions/org.karchy.kept-storage.policy"
+  # Creating, formatting, resizing and deleting volumes (D-376): the helper
+  # over udisks, with its polkit action for an internal disk (an
+  # administrator's password).
+  install -Dm755 storage/disk-manage "$pkgdir/usr/lib/karchy/disk-manage"
+  install -Dm644 polkit/actions/org.karchy.disk-manage.policy \
+    "$pkgdir/usr/share/polkit-1/actions/org.karchy.disk-manage.policy"
   # Quick install's root side (D-109): installs and removes catalog apps by
   # id, always with an administrator's password.
   install -Dm755 packages/app-packages "$pkgdir/usr/lib/karchy/app-packages"

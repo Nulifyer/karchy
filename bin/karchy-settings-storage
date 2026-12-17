@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # karchy:summary=Show disks, mounted storage and how full it is (Settings › Storage)
-# karchy:args=[status | usage | health | snapshots | shares | bees [on|off|log] | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | disk-access <device> everyone|me | share-access <kept mount folder> me|everyone | check <mount point> | watch]
+# karchy:args=[status | usage | health | snapshots | shares | bees [on|off|log] | mount <device> | unmount <device> | eject <disk> | unlock <device> | keep <device> | disk-access <device> everyone|me | share-access <kept mount folder> me|everyone | check <mount point> | sizes <volume> | format <volume> <fs> <name> [encrypt] | create <disk> <offset> <size> <fs> <name> [encrypt] | resize <volume> <bytes> [password] | rename <volume> <name> | delete <volume> | erase <disk> <fs> <name> [encrypt] | watch]
 # karchy:examples=karchy settings storage | karchy-settings-storage status | karchy-settings-storage bees off
 # karchy:hidden=true
 
@@ -9,6 +9,9 @@
 # root goes through /usr/lib/karchy/storage-settings (pkexec, no password for
 # the person at the computer; see the helper), /usr/lib/karchy/kept-storage
 # (pkexec, an administrator's password: who can use a kept disk or share),
+# /usr/lib/karchy/disk-manage (the volumes themselves: pkexec and an
+# administrator's password for an internal disk, as the person for a
+# removable one),
 # udisks (which asks through polkit by itself) or, where a password has to be
 # typed, a terminal.
 #
@@ -66,6 +69,12 @@
 #                      password
 #   check <mount point>  In a terminal: check a btrfs filesystem for errors
 #                      (the monthly scrub, now), and say what it found
+#   sizes <volume>     JSON: how small and how large the volume can be made
+#   format, create, resize, rename, delete, erase
+#                      Change a volume or a whole disk (D-376). <fs> is
+#                      btrfs, ext4, exfat, ntfs or fat32; a password is the
+#                      first line of stdin. Nothing here asks "are you
+#                      sure": Settings and Files do
 #   watch              Print a line whenever disks, mounts, /etc/fstab or the
 #                      disk warnings change, so the page reads again without
 #                      polling
@@ -80,6 +89,7 @@ say() {
 
 ROOT_HELPER=/usr/lib/karchy/storage-settings
 KEPT_HELPER=/usr/lib/karchy/kept-storage
+MANAGE_HELPER=/usr/lib/karchy/disk-manage
 BTRFS_SYSFS=${KARCHY_BTRFS_SYSFS:-/sys/fs/btrfs}
 HEALTH_DIR=${KARCHY_DISK_HEALTH_DIR:-/var/lib/karchy/disk-health}
 FSTAB=${KARCHY_FSTAB:-/etc/fstab}
@@ -256,6 +266,10 @@ STATUS_FILTER='
             removable: (.rm == true or .hotplug == true or .tran == "usb"),
             warnings: ($warnings | map(select(.kind == "smart" and ((.device | sub("^/dev/"; "")) as $d
               | $d == $disk.name or ($d != "" and ($disk.name | startswith($d + "n"))))))),
+            # How it is divided, start to end, and what can be done with each
+            # part (disk-manage list); empty where that could not be read.
+            parts: ($layout | map(select(.path == $disk.path)) | first | .parts // []),
+            erase: ($layout | map(select(.path == $disk.path)) | first | .erase // false),
             volumes: [
               volumes(false; null)
               | . as $volume
@@ -283,7 +297,7 @@ STATUS_FILTER='
     }'
 
 status() {
-  local devices kept keepable writable administrator=false mount
+  local devices kept keepable writable layout administrator=false mount
   # lsblk asks each mounted filesystem on a block device for its space; none
   # of those is a network share, but a failing disk shouldn't hold the page.
   devices=$(timeout 10 lsblk -J -b -o NAME,PATH,TYPE,SIZE,MODEL,SERIAL,TRAN,ROTA,RM,HOTPLUG,FSTYPE,LABEL,UUID,PARTTYPE,MOUNTPOINTS,FSSIZE,FSUSED,FSAVAIL) ||
@@ -298,7 +312,9 @@ status() {
       if [[ -d $mount && -w $mount ]]; then printf '%s\n' "$mount"; fi
     done | jq -R -s -c 'split("\n") | map(select(. != ""))')
 
-  jq -c --argjson warnings "$(warnings)" --argjson kept "$kept" --argjson keepable "$keepable" \
+  layout=$(timeout 10 "$MANAGE_HELPER" list 2>/dev/null | jq -c 'if type == "array" then . else [] end' 2>/dev/null | grep . || echo '[]')
+
+  jq -c --argjson layout "$layout" --argjson warnings "$(warnings)" --argjson kept "$kept" --argjson keepable "$keepable" \
     --argjson writable "$writable" --argjson administrator "$administrator" --argjson btrfs "$(btrfs_on_disk)" "$STATUS_FILTER" <<<"$devices"
 }
 
@@ -599,6 +615,46 @@ share_access() {
   kept_change share-access "$1" "$2"
 }
 
+# A change of a volume or a disk: as the person for a removable drive, through
+# pkexec for an internal disk. The helper's line on stderr is a word and its
+# detail; the words are said here. Exit 130 when the password was not given.
+manage() {
+  local verb=$1 device out code=0 word detail
+  local -a as=()
+  device=$(device_arg "${2:-}")
+  shift 2
+  [[ -x $MANAGE_HELPER ]] || fail "$(karchy-i18n settingsStorage.missingUpdateKarchySettings "$MANAGE_HELPER")"
+  [[ $verb == sizes || $("$MANAGE_HELPER" admin "$device" 2>/dev/null) == no ]] || as=(pkexec)
+  if [[ $verb == sizes ]]; then
+    "$MANAGE_HELPER" sizes "$device" 2>/dev/null || fail "$(karchy-i18n settingsStorage.manage.cannot)"
+    return
+  fi
+  out=$("${as[@]}" "$MANAGE_HELPER" "$verb" "$device" "$@" 2>&1 >/dev/null) || code=$?
+  case $code in
+    0) return ;;
+    126) exit 130 ;;
+    127) fail "$(karchy-i18n settingsStorage.notChangedPasswordPrompt)" ;;
+    64) usage ;;
+  esac
+  IFS=$'\t' read -r word detail < <(tail -n 1 <<<"$out") || true
+  case $word in
+    dismissed) exit 130 ;;
+    busy) fail "$(karchy-i18n settingsStorage.manage.busy)" ;;
+    inUse) fail "$(karchy-i18n settingsStorage.manage.inUse)" ;;
+    byHand) fail "$(karchy-i18n settingsStorage.manage.byHand "$detail")" ;;
+    gone | changed) fail "$(karchy-i18n settingsStorage.manage.changed)" ;;
+    cannot) fail "$(karchy-i18n settingsStorage.manage.cannot)" ;;
+    full) fail "$(karchy-i18n settingsStorage.manage.full)" ;;
+    damaged) fail "$(karchy-i18n settingsStorage.manage.damaged)" ;;
+    name) fail "$(karchy-i18n settingsStorage.manage.name)" ;;
+    nameLong) fail "$(karchy-i18n settingsStorage.manage.nameLong "$detail")" ;;
+    nameCharacters) fail "$(karchy-i18n settingsStorage.manage.nameCharacters)" ;;
+    password | wrongPassword) fail "$(karchy-i18n settingsStorage.manage.wrongPassword)" ;;
+    notMounted) fail "$(karchy-i18n settingsStorage.manage.notMounted)" ;;
+    *) fail "$(karchy-i18n settingsStorage.manage.failed "${detail:-$out}")" ;;
+  esac
+}
+
 # Keep an internal data disk mounted. karchy-disk-keep takes one that is not
 # mounted, so one the file manager mounted is unmounted first.
 keep() {
@@ -674,6 +730,11 @@ case "${1:-}" in
   disk-access) (( $# == 3 )) || usage; disk_access "$2" "$3" ;;
   share-access) (( $# == 3 )) || usage; share_access "$2" "$3" ;;
   check) (( $# == 2 )) || usage; check "$2" ;;
+  sizes | delete) (( $# == 2 )) || usage; manage "$@" ;;
+  rename) (( $# == 3 )) || usage; manage "$@" ;;
+  resize) (( $# == 3 || $# == 4 )) || usage; manage "$@" ;;
+  format | erase) (( $# == 4 || $# == 5 )) || usage; manage "$@" ;;
+  create) (( $# == 6 || $# == 7 )) || usage; manage "$@" ;;
   watch) (( $# == 1 )) || usage; watch ;;
   *) usage ;;
 esac

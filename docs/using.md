@@ -61,6 +61,8 @@ Its pages:
 
 When the disk runs low on space, a notification says how much is left, and again when it is almost full. **Storage settings** on it opens Settings › Storage, where **Clean up** frees the package cache, temporary files, the Trash and packages nothing needs.
 
+**Settings › Storage** also sets up disks and drives. Each disk shows how it is divided. Use **Create volume…** on its unallocated space, and **…** on a volume to rename it, change its size, format it or delete it. **…** on a disk erases all of it. In Files, right-click a drive for **Format…**.
+
 The bar has quick panels for the things you change often: sound, network, Bluetooth, brightness and power. Click an icon to open its panel. A click on the microphone mutes or unmutes it, and a middle click opens the sound panel, which has the microphone's level and device. The arrow beside the tray opens a drawer with more, the clipboard among them.
 
 Settings › SSH & Git lists your SSH keys. **Delete** on a key removes it from this computer for good, after a question that names it: servers and Git hosts that trust that key stop accepting this computer.

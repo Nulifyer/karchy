@@ -290,4 +290,76 @@ eq(M.restorePointOutcome(65, "", "Use a description of one line.\n"), { state: "
 eq(M.restorePointOutcome(1, "", "Creating a restore point: \"Before x\". An administrator's password is asked for.\nThe password wasn't accepted: no restore point was made.\n"),
   { state: "failed", text: "The password wasn't accepted: no restore point was made." })
 eq(M.restorePointOutcome(1, "", ""), { state: "failed", text: "No restore point was made." })
+
+// Changing volumes (D-376). A disk's rows: its volumes with what can be done
+// with each, partitions with nothing known on them, and unallocated space.
+{
+  const all = ["rename", "resize", "format", "delete"]
+  const disk = { path: "/dev/sdb", model: "WD", size: 2000 * GB, removable: false, erase: true,
+    volumes: [
+      { path: "/dev/mapper/luks-1", partition: "/dev/sdb2", label: "Games", fstype: "btrfs", role: "data", size: 900 * GB, uuid: "g", encrypted: true, mounts: ["/mnt/games"], fsSize: 900 * GB, fsUsed: 300 * GB, fsAvail: 600 * GB },
+      { path: "/dev/sdb3", partition: "/dev/sdb3", label: "", fstype: "ntfs", role: "data", size: 1 * GB, mounts: [] }],
+    parts: [
+      { kind: "volume", path: "/dev/sdb1", partition: "/dev/sdb1", offset: 1, size: 16 * MB, known: false, type: "reserved", can: ["format", "delete"] },
+      { kind: "volume", path: "/dev/mapper/luks-1", partition: "/dev/sdb2", offset: 2, size: 900 * GB, known: true, type: "", can: all },
+      { kind: "volume", path: "/dev/sdb3", partition: "/dev/sdb3", offset: 3, size: 1 * GB, known: true, type: "recovery", can: all },
+      { kind: "free", offset: 4, size: 1000 * GB, create: true }] }
+  const rows = M.diskRows(disk)
+  eq(rows.map(M.volumeName), ["Games", "Recovery", "Reserved", "Unallocated"])
+  eq(rows.map(r => r.role), ["data", "data", "other", "free"])
+  eq(rows[0].can, all); eq(rows[3].offset, 4); eq(rows[3].create, true)
+  eq(rows.map(r => M.deviceText(r)), ["/dev/sdb2", "/dev/sdb3", "/dev/sdb1", ""])
+  eq(M.volumeActions(rows[2], disk, true), []); eq(M.volumeActions(rows[3], disk, true), [])
+  eq(M.diskLayout(disk).map(p => [p.name, p.free]), [["Reserved", false], ["Games", false], ["Recovery", false], ["Unallocated", true]])
+  // One volume that fills its disk needs no strip; a blank disk has one.
+  eq(M.diskLayout({ volumes: [], parts: [disk.parts[1]] }), []); eq(M.diskLayout({ parts: [disk.parts[3]] }).length, 1)
+  // Nothing from the helper: the rows are the volumes, and nothing is offered.
+  eq(M.diskRows({ volumes: disk.volumes })[0].can, []); eq(M.volumeMenu(M.diskRows({ volumes: disk.volumes })[0], disk, true), [])
+  // An LVM partition's volumes stand in for it: no row of its own, and the strip says it is in use.
+  const lvm = { volumes: [{ path: "/dev/vg/home", partition: "/dev/sdc1", role: "data", label: "home", mounts: [] }, { path: "/dev/vg/x", partition: "/dev/sdc1", role: "data", label: "x", mounts: [] }],
+    parts: [{ kind: "volume", path: "/dev/sdc1", partition: "/dev/sdc1", size: 5, known: true, can: [] }, { kind: "free", offset: 9, size: 5 }] }
+  eq(M.diskRows(lvm).map(M.volumeName), ["home", "x", "Unallocated"])
+
+  const ids = groups => groups.map(g => g.map(e => e.id + (e.enabled === false ? "-" : "")))
+  eq(ids(M.volumeMenu(rows[0], disk, true)), [["rename", "resize"], ["format", "delete"]])
+  eq(M.volumeMenu(rows[0], disk, false), [])
+  const stick = { removable: true, erase: true, path: "/dev/sdc", volumes: [] }
+  eq(ids(M.volumeMenu({ fstype: "exfat", can: ["rename", "format", "delete"] }, stick, false)), [["rename", "resize-"], ["format", "delete"]])
+  eq(M.volumeMenu({ fstype: "exfat", can: ["rename", "format", "delete"] }, stick, false)[0][1].label, "Change size (not with exFAT)")
+  eq(ids(M.volumeMenu({ locked: true, can: ["format", "delete"] }, stick, false)), [[], ["format", "delete"]])
+  eq(M.diskMenu(disk, false), []); eq(M.diskMenu({ erase: false }, true), []); eq(M.diskMenu(stick, false)[0][0].id, "erase")
+
+  // What a new volume starts as.
+  eq(M.defaultFs(null, stick), "exfat"); eq(M.defaultFs(null, disk), "btrfs"); eq(M.defaultFs({ fstype: "vfat" }, disk), "fat32"); eq(M.defaultFs({ fstype: "xfs" }, disk), "btrfs")
+  eq(M.fileSystems(3e12).some(f => f.value === "fat32"), false); eq(M.fileSystems(64 * GB).length, 5)
+
+  // What is said before something is lost.
+  const games = M.volumeTarget(rows[0], disk, null)
+  eq(games.used, 300 * GB); eq(M.askWarning("format", games), "This erases everything on Games (300 GB).")
+  eq(M.askWarning("rename", games), ""); eq(M.askWarning("resize", games), ""); eq(M.askWarning("create", games), "")
+  eq(M.askWarning("erase", M.diskTarget(disk, {})), "This erases everything on Games, Recovery (300 GB).")
+  eq(M.askWarning("erase", M.diskTarget(stick, {})), "This erases everything on Disk undefined.".replace("Disk undefined", M.diskTitle(stick)))
+  assert(M.askWarning("delete", Object.assign({}, games, { starts: true })).endsWith("Another system on this computer may not start without it."))
+
+  // Names, as disk-manage judges them.
+  eq(M.nameError("Games", "btrfs"), ""); eq(M.nameError("  ", "btrfs"), "Enter a name.")
+  assert(M.nameError("TWELVE CHARS", "fat32").includes("11")); assert(M.nameError("ä".repeat(9), "ext4").includes("16")); eq(M.nameError("ä".repeat(8), "ext4"), "")
+  assert(M.nameError("a/b", "exfat").includes("/")); assert(M.nameError("a+b", "fat32").includes("+")); eq(M.nameError("a+b", "exfat"), ""); assert(M.nameError("ä", "fat32") !== "")
+
+  // Sizes: typed in either way of writing them, never past the limits, and the ends exact.
+  eq(M.typedSize("1200"), 1200 * GB); eq(M.typedSize("1,5"), 1.5 * GB); eq(M.typedSize("1.5 GB"), 1.5 * GB); assert(isNaN(M.typedSize("x"))); assert(isNaN(M.typedSize("")))
+  const limits = { now: 1200 * GB, min: 893456789012, max: 1500123456789, mounted: true, shrinks: true }
+  eq(M.sizeText(limits.max), "1500.1"); eq(M.askedSize("1500.1", limits), limits.max); eq(M.askedSize(M.sizeText(limits.min), limits), limits.min)
+  eq(M.sizeError("1000", limits), ""); eq(M.sizeError("9999", limits), "There is room for 1.5 TB."); eq(M.sizeError("5", limits), "It needs at least 893 GB."); eq(M.sizeError("", limits), "Enter a size in GB.")
+  eq(M.sizeHint("resize", limits), "893 GB to 1.5 TB")
+  eq(M.sizeHint("resize", Object.assign({}, limits, { mounted: false, min: limits.now })), "1.2 TB to 1.5 TB. Mount it first to make it smaller.")
+  eq(M.sizeHint("resize", { now: 5, min: 5, max: 5, mounted: false, shrinks: true }), "Mount it first to make it smaller.")
+
+  // The commands.
+  const answer = { name: "Data", fs: "btrfs", size: 5 * GB, password: true }
+  eq(M.askArgs("create", M.volumeTarget(rows[3], disk, null), answer), ["create", "/dev/sdb", "4", "5000000000", "btrfs", "Data", "encrypt"])
+  eq(M.askArgs("format", games, Object.assign({}, answer, { password: false })), ["format", "/dev/mapper/luks-1", "btrfs", "Data"])
+  eq(M.askArgs("resize", games, answer), ["resize", "/dev/mapper/luks-1", "5000000000", "password"])
+  eq(M.askArgs("delete", games, answer), ["delete", "/dev/mapper/luks-1"]); eq(M.askArgs("erase", M.diskTarget(disk, {}), answer), ["erase", "/dev/sdb", "btrfs", "Data", "encrypt"])
+}
 console.log("storage model ok")

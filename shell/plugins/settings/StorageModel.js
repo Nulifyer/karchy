@@ -87,6 +87,7 @@ function mainMount(volume) {
 
 function volumeName(volume) {
   if (!volume) return ""
+  if (volume.role === "free") return Words.t("storage.unallocated", "Unallocated")
   if (volume.role === "system") return Words.t("storage.system", "System")
   if (volume.role === "boot") return Words.t("storage.boot", "Boot")
   if (volume.role === "swap") return Words.t("storage.swap", "Swap")
@@ -97,12 +98,16 @@ function volumeName(volume) {
   var mount = mainMount(volume)
   if (mount) return mount.split("/").pop() || mount
   if (volume.locked) return Words.t("storage.encryptedVolume", "Encrypted volume")
+  if (volume.partType === "recovery") return Words.t("storage.partRecovery", "Recovery")
+  if (volume.partType === "reserved") return Words.t("storage.partReserved", "Reserved")
+  if (volume.partType === "efi") return Words.t("storage.partEfi", "Startup files")
   return Words.fill(Words.t("storage.sizedVolume", "%1 volume"), [bytes(volume.size)])
 }
 
 // "btrfs, encrypted · / and /home", "ext4 · not mounted", "locked".
 function volumeDetail(volume) {
-  if (!volume) return ""
+  if (!volume || volume.role === "free") return ""
+  if (volume.role === "other") return Words.t("storage.unknownContent", "no file system")
   if (volume.locked) return Words.t("storage.encryptedLocked", "encrypted, locked")
   var kind = volume.encrypted ? Words.fill(Words.t("storage.fsEncrypted", "%1, encrypted"), [fsName(volume.fstype)]) : fsName(volume.fstype)
   if (volume.role === "swap") return kind
@@ -291,7 +296,7 @@ function accessLabel(choice) {
 // unkeep out, as Windows shows a standard user no drive letter controls.
 function volumeActions(volume, disk, administrator) {
   var out = []
-  if (!volume || volume.role === "swap") return out
+  if (!volume || ["swap", "free", "other"].indexOf(volume.role) !== -1) return out
   if (volume.locked) return ["unlock"]
   var mounted = (volume.mounts || []).length > 0
   var system = volume.role === "system" || volume.role === "boot"
@@ -324,7 +329,7 @@ function isDataPartition(volume) {
 // also for the system inside LUKS), or the volume's own device where it
 // fills a disk.
 function deviceText(volume) {
-  if (!volume) return ""
+  if (!volume || volume.role === "free") return ""
   return String(volume.partition || volume.path || "")
 }
 
@@ -409,6 +414,215 @@ function split(disks) {
   var internal = [], removable = []
   ;(disks || []).forEach(function(disk) { (disk.removable ? removable : internal).push(disk) })
   return { internal: internal, removable: removable }
+}
+
+// ------------------------------------------------- changing volumes (D-376)
+
+// A disk's rows: its volumes, each with what `disk-manage list` says of its
+// partition (`can`, `partType`), then the partitions with nothing known on
+// them (role "other") and the unallocated space (role "free"), as they lie
+// on the disk. Volumes keep their own order, the system first.
+function diskRows(disk) {
+  var parts = (disk && disk.parts) || []
+  var volumes = ((disk && disk.volumes) || []).map(function(volume) {
+    var part = partOf(volume, parts)
+    var out = {}
+    for (var key in volume) out[key] = volume[key]
+    out.can = part ? part.can || [] : []
+    out.partType = part ? part.type || "" : ""
+    return out
+  })
+  var others = parts.filter(function(part) { return part.kind === "free" || (!part.known && !volumes.some(function(v) { return partOf(v, [part]) })) })
+  return volumes.concat(others.map(function(part) {
+    if (part.kind === "free")
+      return { path: "free:" + part.offset, role: "free", size: part.size, offset: part.offset, create: part.create !== false, mounts: [], can: [] }
+    return { path: part.partition, partition: part.partition, role: "other", size: part.size, mounts: [], can: part.can || [], partType: part.type || "" }
+  }))
+}
+
+function partOf(volume, parts) {
+  for (var i = 0; i < parts.length; i++)
+    if (parts[i].kind === "volume" && (parts[i].path === volume.path || parts[i].partition === (volume.partition || volume.path))) return parts[i]
+  return null
+}
+
+// The strip over a disk's rows: { name, size, free } for each part, as they
+// lie on the disk. Empty for a disk that is one volume.
+function diskLayout(disk) {
+  var parts = (disk && disk.parts) || []
+  if (parts.length < 2 && !(parts.length === 1 && parts[0].kind === "free")) return []
+  var rows = diskRows(disk)
+  return parts.map(function(part) {
+    if (part.kind === "free") return { name: volumeName({ role: "free" }), size: part.size, free: true }
+    var row = null
+    rows.forEach(function(r) { if (!row && r.role !== "free" && partOf(r, [part])) row = r })
+    return { name: row ? volumeName(row) : Words.t("storage.partInUse", "In use"), size: part.size, free: false }
+  })
+}
+
+// The file systems a volume can be made with, and what each is for.
+function fileSystems(bytes) {
+  var list = [
+    { value: "btrfs", label: "btrfs", detail: Words.t("storage.fs.btrfs", "For this computer. Compresses files to save space.") },
+    { value: "ext4", label: "ext4", detail: Words.t("storage.fs.ext4", "For this computer and other Linux systems.") },
+    { value: "exfat", label: "exFAT", detail: Words.t("storage.fs.exfat", "Opens on Windows, macOS and Linux.") },
+    { value: "ntfs", label: "NTFS", detail: Words.t("storage.fs.ntfs", "For Windows.") },
+    { value: "fat32", label: "FAT32", detail: Words.t("storage.fs.fat32", "For cameras, consoles and firmware. Files up to 4 GB.") }
+  ]
+  // FAT32 ends at 2 TB.
+  return list.filter(function(fs) { return fs.value !== "fat32" || !(Number(bytes) > 2e12) })
+}
+
+function canEncrypt(fs) { return fs === "btrfs" || fs === "ext4" }
+
+// What a new volume starts as: what it is now, else exFAT on a drive that
+// goes to other computers and btrfs on a disk that stays in this one.
+function defaultFs(volume, disk) {
+  var now = { btrfs: "btrfs", ext4: "ext4", exfat: "exfat", ntfs: "ntfs", ntfs3: "ntfs", vfat: "fat32" }[volume && volume.fstype]
+  return now || (disk && disk.removable ? "exfat" : "btrfs")
+}
+
+// The menu of a volume and of a disk, as groups for Util.menuEntries:
+// { id, label, enabled, destructive }. An internal disk is an
+// administrator's to change. None where nothing can be done.
+function volumeMenu(volume, disk, administrator) {
+  var can = (volume && volume.can) || []
+  if (!can.length || !(disk && (disk.removable || administrator === true))) return []
+  var first = [], second = []
+  if (can.indexOf("rename") !== -1) {
+    first.push({ id: "rename", label: Words.t("storage.renameMore", "Rename…") })
+    if (can.indexOf("resize") !== -1) first.push({ id: "resize", label: Words.t("storage.resizeMore", "Change size…") })
+    else if (can.indexOf("delete") !== -1)
+      first.push({ id: "resize", enabled: false, label: Words.fill(Words.t("storage.resizeNot", "Change size (not with %1)"), [fsName(volume.fstype)]) })
+  }
+  if (can.indexOf("format") !== -1) second.push({ id: "format", label: Words.t("storage.formatMore", "Format…") })
+  if (can.indexOf("delete") !== -1) second.push({ id: "delete", label: Words.t("storage.deleteMore", "Delete…"), destructive: true })
+  return [first, second]
+}
+
+function diskMenu(disk, administrator) {
+  if (!disk || disk.erase !== true || !(disk.removable || administrator === true)) return []
+  return [[{ id: "erase", label: Words.t("storage.eraseMore", "Erase disk…"), destructive: true }]]
+}
+
+// What the dialog is asked about (StorageVolumeDialog): a volume, a stretch
+// of unallocated space or a whole disk.
+function volumeTarget(volume, disk, space) {
+  var figures = live(volume, space)
+  return { path: volume.path, name: volumeName(volume), label: String(volume.label || ""), size: Number(volume.size) || 0,
+    used: figures ? figures.used : 0, fs: defaultFs(volume, disk), starts: volume.partType === "efi", offset: volume.offset || 0,
+    disk: disk ? disk.path : "", removable: !!disk && disk.removable === true }
+}
+
+function diskTarget(disk, usage) {
+  var used = 0, names = []
+  diskRows(disk).forEach(function(volume) {
+    if (volume.role === "free" || volume.role === "other") return
+    var figures = live(volume, usage && volume.uuid ? usage[volume.uuid] : null)
+    if (figures) used += figures.used
+    names.push(volumeName(volume))
+  })
+  return { path: disk.path, name: diskTitle(disk), label: "", size: Number(disk.size) || 0, used: used, names: names,
+    fs: defaultFs(null, disk), offset: 0, disk: disk.path, removable: disk.removable === true }
+}
+
+function askTitle(mode, target) {
+  var name = [target ? target.name : ""]
+  switch (mode) {
+    case "create": return Words.t("storage.createTitle", "Create volume")
+    case "erase": return Words.fill(Words.t("storage.eraseTitle", "Erase %1"), name)
+    case "rename": return Words.fill(Words.t("storage.renameTitle", "Rename %1"), name)
+    case "resize": return Words.fill(Words.t("storage.resizeTitle", "Change size of %1"), name)
+    case "delete": return Words.fill(Words.t("storage.deleteTitle", "Delete %1"), name)
+    default: return Words.fill(Words.t("storage.formatTitle", "Format %1"), name)
+  }
+}
+
+// What is lost, said before it is: the files there now, and for a disk the
+// volumes by name.
+function askWarning(mode, target) {
+  if (!target || ["format", "erase", "delete"].indexOf(mode) === -1) return ""
+  var what = mode === "erase" && target.names && target.names.length > 0 ? Words.list(target.names) : target.name
+  var lost = target.used > 0
+    ? Words.fill(Words.t("storage.losesUsed", "This erases everything on %1 (%2)."), [what, bytes(target.used)])
+    : Words.fill(Words.t("storage.loses", "This erases everything on %1."), [what])
+  return target.starts ? lost + " " + Words.t("storage.losesStart", "Another system on this computer may not start without it.") : lost
+}
+
+function askButton(mode) {
+  return { create: Words.t("storage.create", "Create"), erase: Words.t("storage.erase", "Erase"), rename: Words.t("storage.rename", "Rename"),
+    resize: Words.t("storage.resize", "Change size"), "delete": Words.t("common.delete", "Delete") }[mode] || Words.t("storage.format", "Format")
+}
+
+// Why a name can't be used with a file system ("" when it can), as
+// disk-manage judges it. FAT32 keeps names in capitals.
+function nameError(name, fs) {
+  var text = String(name || "")
+  if (text.trim() === "") return Words.t("storage.nameEmpty", "Enter a name.")
+  var longest = { btrfs: 255, ext4: 16, exfat: 11, ntfs: 32, fat32: 11, vfat: 11 }[fs] || 255
+  var fat = fs === "fat32" || fs === "vfat"
+  var length = fs === "btrfs" || fs === "ext4" ? unescape(encodeURIComponent(text.trim())).length : text.trim().length
+  if (length > longest) return Words.fill(Words.t("storage.nameLong", "Use a shorter name. This file system takes up to %1 characters."), [longest])
+  var not = fat ? /["*\/:<>?\\|+,.;=\[\]]|[^\x20-\x7e]/ : fs === "exfat" || fs === "ntfs" ? /["*\/:<>?\\|]/ : fs === "btrfs" ? /\// : null
+  var bad = not ? not.exec(text) : null
+  return bad ? Words.fill(Words.t("storage.nameCharacter", "This file system doesn't allow %1 in a name."), [bad[0]]) : ""
+}
+
+// A size typed as GB, in this language's or the plain way: bytes, or NaN.
+function typedSize(text) {
+  var plain = String(text || "").replace(/[\s\u00a0\u202f]/g, "").replace(/GB$/i, "")
+  if (/^\d{1,3}([.,]\d{3})+$/.test(plain) && Number(plain.replace(/[.,]/g, "")) >= 1000 && plain.split(/[.,]/).length > 2) plain = plain.replace(/[.,]/g, "")
+  plain = plain.replace(",", ".")
+  return /^\d+(\.\d+)?$/.test(plain) ? Number(plain) * 1e9 : NaN
+}
+
+// Bytes as the size field shows them, in GB without grouping: never more
+// than there is, so the largest size reads as one that can be typed back.
+function sizeText(value) {
+  var gb = Number(value) / 1e9
+  var places = gb < 100 ? 2 : 1
+  var factor = Math.pow(10, places)
+  return String(Math.floor(gb * factor + 1e-6) / factor)
+}
+
+// The size to ask for: what was typed, kept to the limits it was shown as.
+function askedSize(text, limits) {
+  if (sizeText(limits.max) === String(text).trim()) return limits.max
+  if (sizeText(limits.min) === String(text).trim()) return limits.min
+  return Math.round(typedSize(text))
+}
+
+function sizeError(text, limits) {
+  var size = askedSize(text, limits)
+  if (isNaN(size)) return Words.t("storage.sizeNumber", "Enter a size in GB.")
+  if (size < limits.min) return Words.fill(Words.t("storage.sizeSmall", "It needs at least %1."), [bytes(limits.min)])
+  if (size > limits.max) return Words.fill(Words.t("storage.sizeLarge", "There is room for %1."), [bytes(limits.max)])
+  return ""
+}
+
+// The line under the size: the range, or why one end of it is where it is.
+function sizeHint(mode, limits) {
+  if (!limits) return ""
+  if (mode === "create") return Words.fill(Words.t("storage.sizeUpTo", "Up to %1"), [bytes(limits.max)])
+  var range = Words.fill(Words.t("storage.sizeRange", "%1 to %2"), [bytes(limits.min), bytes(limits.max)])
+  if (limits.shrinks && !limits.mounted)
+    return (limits.max > limits.min ? range + ". " : "") + Words.t("storage.sizeMountFirst", "Mount it first to make it smaller.")
+  if (limits.max <= limits.min) return Words.t("storage.sizeFixed", "Its files need all of it, and there is no unallocated space right after it.")
+  return range
+}
+
+// The command of an answer: karchy-settings-storage's arguments.
+function askArgs(mode, target, answer) {
+  var secret = answer.password ? [mode === "resize" ? "password" : "encrypt"] : []
+  switch (mode) {
+    case "create": return ["create", target.disk, String(target.offset), String(answer.size), answer.fs, answer.name].concat(secret)
+    case "erase": return ["erase", target.path, answer.fs, answer.name].concat(secret)
+    case "format": return ["format", target.path, answer.fs, answer.name].concat(secret)
+    case "rename": return ["rename", target.path, answer.name]
+    case "resize": return ["resize", target.path, String(answer.size)].concat(secret)
+    case "delete": return ["delete", target.path]
+  }
+  return []
 }
 
 // --------------------------------------------------- cleanup recommendations
@@ -693,6 +907,10 @@ if (typeof module !== "undefined") {
     beesLine: beesLine, shareName: shareName, shareState: shareState,
     diskAccess: diskAccess, shareAccess: shareAccess, accessLabel: accessLabel,
     volumeActions: volumeActions, split: split, deviceText: deviceText,
+    diskRows: diskRows, diskLayout: diskLayout, fileSystems: fileSystems, canEncrypt: canEncrypt, defaultFs: defaultFs,
+    volumeMenu: volumeMenu, diskMenu: diskMenu, volumeTarget: volumeTarget, diskTarget: diskTarget,
+    askTitle: askTitle, askWarning: askWarning, askButton: askButton, nameError: nameError, typedSize: typedSize,
+    sizeText: sizeText, askedSize: askedSize, sizeError: sizeError, sizeHint: sizeHint, askArgs: askArgs,
     opensAsPlace: opensAsPlace, places: places, placeAction: placeAction,
     cleanupItems: cleanupItems, cleanupRows: cleanupRows, cleanupTotal: cleanupTotal, cleanupLabel: cleanupLabel,
     cleanupArgs: cleanupArgs, cleanupQuestion: cleanupQuestion, cleanupOutcome: cleanupOutcome,

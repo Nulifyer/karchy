@@ -57,7 +57,7 @@ list() {
     grep -q "UUID=$uuid" "$FSTAB" && continue
     mount="/mnt/$(mount_name "$label" "$uuid")"
     # A second disk with the same label gets part of its UUID added.
-    if printf '%s\n' "${used[@]}" | grep -qxF "$mount"; then
+    if grep -qxF -- "$mount" < <(printf '%s\n' "${used[@]}"); then
       mount="$mount-${uuid:0:8}"
     fi
     used+=("$mount")
@@ -110,7 +110,7 @@ line() {
   label=$(lsblk -dno LABEL "$device" 2>/dev/null || true)
   if [[ -n $name ]]; then
     mount="/mnt/$(mount_name "$name" "$uuid")"
-    if awk '!/^#/ { print $2 }' "$FSTAB" | grep -qxF "$mount"; then
+    if grep -qxF -- "$mount" < <(awk '!/^#/ { print $2 }' "$FSTAB"); then
       mount="$mount-${uuid:0:8}"
     fi
   fi

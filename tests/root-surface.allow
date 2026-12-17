@@ -59,6 +59,7 @@ action org.karchy.app-access auth_admin/auth_admin/auth_admin -- an installed ap
 action org.karchy.app-access-full-control auth_admin/auth_admin/auth_admin -- a group that amounts to root, for any account; the prompt says so, every time (D-200)
 action org.karchy.auto-timezone auth_admin/auth_admin/auth_admin_keep -- "Set time zone automatically" (D-219), as the time zone asks
 action org.karchy.computer-name auth_admin/auth_admin/auth_admin -- the computer's network name (D-196)
+action org.karchy.disk-manage auth_admin/auth_admin/auth_admin -- volumes and partition tables of internal disks, through udisks (D-376)
 action org.karchy.kept-storage auth_admin/auth_admin/auth_admin -- /etc/fstab lines for kept shares and data disks (D-203)
 action org.karchy.restore-point auth_admin/auth_admin/auth_admin -- an important snapshot that counts against update ones (D-223)
 action org.karchy.storage-cleanup auth_admin/auth_admin/auth_admin_keep -- removes cached and unneeded packages (D-199)
@@ -178,7 +179,9 @@ root /usr/lib/karchy/app-access helper,pkexec no-errexit env:KARCHY_APP_ACCESS_F
 root /usr/lib/karchy/app-access-full-control pkexec -- sets that variable and runs one of the two (its own prompt warns the administrator)
 root /usr/lib/karchy/restore-point helper,pkexec no-errexit -- one snapper snapshot (administrator every time)
 root /usr/lib/karchy/storage-cleanup pkexec no-errexit -- pacman's cache and orphans (administrator)
-root /usr/lib/karchy/kept-storage pkexec no-errexit -- fstab lines for kept shares and disks (administrator every time); KARCHY_KEPT_FSTAB only when not root
+root /usr/lib/karchy/kept-storage helper,pkexec no-errexit -- fstab lines for kept shares and disks (administrator every time); KARCHY_KEPT_FSTAB only when not root
+root /usr/lib/karchy/disk-manage pkexec env:PKEXEC_UID -- formats, resizes, renames and deletes volumes of internal disks (administrator every time); refuses what the running system uses; PKEXEC_UID is whose a new volume is, set by pkexec itself
+root /usr/share/karchy/bin/karchy-disk-fstab helper env:KARCHY_FSTAB env:KARCHY_CRYPTTAB -- prints one fstab line and writes nothing; only the installer sets the two, for the system it installs, and disk-manage starts it with an environment of its own
 root /usr/lib/karchy/kept-shares helper -- mounts and unmounts kept shares by reachability
 root /usr/lib/karchy/computer-name pkexec no-errexit -- the host name (administrator every time)
 root /usr/lib/karchy/auto-timezone pkexec,systemd no-errexit -- the switch (administrator) and the lookup (its unit)

@@ -23,6 +23,8 @@ ColumnLayout {
   // Now: size, bytes on the disk, room left. null when not mounted.
   readonly property var live: mounted ? Model.live(volume, page && volume.uuid ? page.usage[volume.uuid] : null) : null
   readonly property string name: Model.volumeName(volume)
+  // Unallocated space that a volume can be made in.
+  readonly property bool canCreate: volume.role === "free" && volume.create === true && (disk.removable === true || administrator)
   // Replaced only when the set of actions changes, so a refresh doesn't
   // rebuild the buttons (and take the keyboard out of them).
   property var actions: []
@@ -212,7 +214,7 @@ ColumnLayout {
 
   Flow {
     id: buttons
-    visible: root.actions.length > 0
+    visible: root.actions.length > 0 || root.canCreate || more.visible
     Layout.fillWidth: true
     spacing: Style.spacing.md
 
@@ -229,6 +231,30 @@ ColumnLayout {
         busy: !!root.page && root.page.acting === modelData + " " + root.volume.path
         onClicked: root.page.volumeAction(modelData, root.volume, root.disk)
       }
+    }
+
+    Button {
+      id: createButton
+      visible: root.canCreate
+      focusable: true
+      bordered: true
+      text: Commons.I18n.t("storage.createMore")
+      enabled: !!root.page && root.page.changing === ""
+      onClicked: root.page.createVolume(createButton, root.volume, root.disk)
+    }
+
+    // Rename, change size, format, delete (D-376).
+    Button {
+      id: more
+      visible: Model.volumeMenu(root.volume, root.disk, root.administrator).length > 0
+      focusable: true
+      bordered: true
+      iconText: Icons.glyph("ui.more")
+      tooltipText: root.page && root.page.asking ? "" : Commons.I18n.t("storage.more")
+      accessibleName: Commons.I18n.t("storage.moreNamed").arg(root.name)
+      enabled: !!root.page && ((root.page.acting === "" && root.page.changing === "") || busy)
+      busy: !!root.page && root.page.changing === root.volume.path
+      onClicked: root.page.volumeMenuAt(more, root.volume, root.disk)
     }
   }
 }

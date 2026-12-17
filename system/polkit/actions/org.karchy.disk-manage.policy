@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<!--
+  Creating, formatting, resizing, renaming and deleting a volume of an
+  internal disk, and erasing one (D-376). karchy-settings-storage runs
+  /usr/lib/karchy/disk-manage through pkexec, which picks this action by the
+  exec.path below. An administrator's password every time; no rule waives it.
+  A removable drive doesn't come through here: udisks lets the person at the
+  computer change it.
+-->
+<policyconfig>
+  <vendor>karchy</vendor>
+  <vendor_url>https://github.com/Nulifyer/karchy</vendor_url>
+
+  <action id="org.karchy.disk-manage">
+    <description>Change the volumes of an internal disk</description>
+    <message>Change a volume on one of this computer's disks: create, format, resize, rename or delete it, or erase the disk.</message>
+    <icon_name>drive-harddisk</icon_name>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/karchy/disk-manage</annotate>
+  </action>
+</policyconfig>

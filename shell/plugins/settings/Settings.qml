@@ -70,6 +70,7 @@ Item {
     // A question belongs to the page that asked it: leaving the page counts
     // as Cancel, as closing the window does (a display change goes back).
     if (confirmDialog.opened) confirmDialog.canceled()
+    volumeDialog.opened = false
     // The keyboard was in the page list, on another page's row: it goes with
     // the page, however that was opened.
     if (root.navHasKeyboard()) root.focusSection(root.currentSectionIndex())
@@ -189,6 +190,7 @@ Item {
     // Closing counts as Cancel, and while a change waits to be kept as "Go
     // back", as the timer would.
     if (confirmDialog.opened) confirmDialog.canceled()
+    volumeDialog.opened = false
     root.opened = false
     root.textFields = []
     root.query = ""
@@ -250,6 +252,9 @@ Item {
     if (root.opened) root.close()
     else root.open("{}")
   }
+
+  // The question for a change of a volume or a disk (Storage's).
+  property alias volumeDialog: volumeDialogItem
 
   // Sections ask before an action that removes or resets something, or
   // changes what gets installed, through this. The dialog opens on Cancel
@@ -625,13 +630,15 @@ Item {
     // the navigation pane opened at its box.
     Shortcut {
       sequence: "Ctrl+F"
-      enabled: root.opened && !confirmDialog.opened
+      enabled: root.opened && !confirmDialog.opened && !volumeDialog.opened
       onActivated: root.narrow ? switcher.openSearch() : sidebarSearch.takeFocus()
     }
 
     GridLayout {
       id: frame
       anchors.fill: parent
+      // Tab stays in the dialog.
+      enabled: !volumeDialog.opened
       // The page list beside the page, or over it in a narrow window.
       columns: root.narrow ? 1 : 2
       columnSpacing: 0
@@ -913,6 +920,14 @@ Item {
           }
         }
       }
+    }
+
+    // Storage's question for a volume or a disk (D-376). It is the window's,
+    // so it lies over the page list too, and a change goes on when the page
+    // is left.
+    StorageVolumeDialog {
+      id: volumeDialogItem
+      anchors.fill: parent
     }
 
     ConfirmDialog {

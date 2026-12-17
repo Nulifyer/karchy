@@ -68,6 +68,28 @@ bees deduplicates the system disk as `karchy-bees.service`, with limits set by t
 - `on` is refused while the packaged default is `ENABLED=no`. karchy ships that when a kernel release is unsafe with bees. Do not work around it.
 - Do not delete bees' state (`.beeshome`). A VM disk image or database is safe: karchy's options keep preallocated space and never rewrite read-only snapshots.
 
+## Volumes: create, format, resize, rename, delete, erase
+
+Settings › Storage does all of these: "Create volume…" on a disk's unallocated space, "…" on a volume (Rename, Change size, Format, Delete) and on a disk (Erase disk). Files has "Format…" on a drive. Prefer sending the user there: it says what is lost before anything is.
+
+These commands do the same and ask nothing. `format`, `delete` and `erase` destroy data at once, so run one only after the user has named that exact volume or disk in this conversation.
+
+| Need | Command |
+| --- | --- |
+| What can be done with each volume, and the unallocated space (`parts`, `can`, `erase`) | `karchy-settings-storage status` |
+| How small and how large a volume can be made | `karchy-settings-storage sizes <volume>` |
+| Create | `karchy-settings-storage create <disk> <offset> <bytes> <fs> <name> [encrypt]` |
+| Format | `karchy-settings-storage format <volume> <fs> <name> [encrypt]` |
+| Change size | `karchy-settings-storage resize <volume> <bytes> [password]` |
+| Rename, delete | `karchy-settings-storage rename <volume> <name>`, `delete <volume>` |
+| Erase a disk and make one volume on it | `karchy-settings-storage erase <disk> <fs> <name> [encrypt]` |
+
+- `<fs>` is `btrfs`, `ext4`, `exfat`, `ntfs` or `fat32`. With `encrypt` (btrfs and ext4) or `password` the password is the first line of stdin.
+- An internal disk asks for an administrator's password in the desktop's dialog; a removable drive asks nothing. Exit 130 means the password wasn't given and nothing was changed.
+- A volume made on an internal disk is kept mounted at `/mnt/<name>` for everyone, unless it is encrypted. An encrypted or removable one is mounted for the user.
+- A volume the running system uses, swap in use, and a member of an LVM group, a RAID or a btrfs filesystem over several devices are refused. So is a volume `/etc/fstab` names in a line karchy didn't write.
+- exFAT can't change size. Making a volume smaller needs it mounted.
+
 ## Mounting
 
 | Need | Command |

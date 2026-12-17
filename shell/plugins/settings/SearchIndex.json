@@ -125,7 +125,7 @@
   {"page": "storage", "label": "Cleanup recommendations", "words": ["cleanup", "clean up", "disk cleanup", "free up space", "temporary files", "package cache", "trash", "storage sense"]},
   {"page": "storage", "label": "Restore points", "words": ["restore point", "snapshot", "snapshots", "system restore", "system protection", "snapper", "rollback", "backup"]},
   {"page": "storage", "label": "Update history", "words": ["installed updates", "pacman log"]},
-  {"page": "storage", "label": "Disks", "words": ["disk health", "smart", "drives", "partitions", "mount", "unmount", "format a drive", "speed test", "deduplication", "bees"]},
+  {"page": "storage", "label": "Disks", "words": ["disk health", "smart", "drives", "partitions", "partition", "volumes", "mount", "unmount", "format a drive", "format", "erase disk", "create volume", "shrink volume", "extend volume", "resize", "encrypt a drive", "disk management", "speed test", "deduplication", "bees"]},
   {"page": "storage", "label": "Network shares", "words": ["nas", "smb", "samba", "map network drive", "shares"]},
   {"page": "storage", "label": "USB drives", "words": ["usb stick", "flash drive", "eject", "removable"]},
 

@@ -1,0 +1,795 @@
+#!/usr/bin/python3 -I
+"""karchy (D-376): create, format, resize, rename and delete volumes, and erase
+a disk, for Settings > Storage and Files. Installed as
+/usr/lib/karchy/disk-manage.
+
+karchy-settings-storage runs it as the person for a removable drive, where
+udisks lets the person at the computer do all of this, and through pkexec for
+an internal disk (polkit action org.karchy.disk-manage: an administrator's
+password, once for the whole change; udisks by itself asks for each step).
+
+  list                            JSON: every disk with its volumes and its
+                                  unallocated space in the order they lie on
+                                  it, and what can be done with each
+  admin <device>                  Print "yes" when changing it is an
+                                  administrator's, else "no"
+  sizes <device>                  JSON: how small and how large the volume can
+                                  be made, and whether its password is needed
+  format <volume> <fs> <name> [encrypt]
+  create <disk> <offset> <size> <fs> <name> [encrypt]
+  resize <volume> <size> [password]
+  rename <volume> <name>
+  delete <volume>
+  erase <disk> <fs> <name> [encrypt]
+
+<fs> is btrfs, ext4, exfat, ntfs or fat32. With "encrypt" or "password" the
+password is the first line of stdin.
+
+Exit status: 0 done; 64 not a request this takes; 1 refused or failed, with
+one line on stderr: a word for what happened, then a tab and its detail (the
+words are karchy-settings-storage's to say: settingsStorage.manage.*).
+
+Threat reasoning. polkit asks for an administrator's password for every
+change of an internal disk (auth_admin; no rule waives it). Assume the caller
+is any program in a person's session, approved by an administrator who saw
+the action's message.
+- What an approved caller can reach: the disks themselves, as any approved
+  disk tool can. What the running system needs is refused whatever was
+  approved: a volume mounted anywhere but /mnt, /media or /run/media, swap in
+  use, a member of an LVM group, a RAID or a pool, and the whole disk one of
+  those is on.
+- Input is argv and one line of stdin. A device has to be one udisks knows; it
+  is looked up, never opened by this program. Sizes are whole numbers inside
+  what the disk has. A name has no control character and fits the file system.
+  Names and the password reach mkfs through udisks as arguments, not a shell.
+- /etc/fstab: only lines ending in karchy's marker are changed, found by the
+  volume's own UUID, through a temporary file and a rename. A volume another
+  line names is refused. New lines come from karchy-disk-fstab.
+- Who is asking is PKEXEC_UID. Nothing else of the environment is read, and
+  only packaged programs run, by absolute path.
+"""
+
+import json
+import os
+import re
+import stat
+import subprocess
+import sys
+import tempfile
+
+from gi.repository import Gio, GLib
+
+UDISKS = "org.freedesktop.UDisks2"
+FSTAB = "/etc/fstab"
+MARKER = "# karchy-data-disk"
+KEYS = "/etc/cryptsetup-keys.d/"
+MIB = 1 << 20
+# Unallocated space smaller than this is the gap partition tools leave.
+LEAST_FREE = 100 * MIB
+LEAST_VOLUME = 64 * MIB
+OWN_MOUNTS = ("/mnt/", "/media/", "/run/media/")
+MEMBERS = ("LVM2_member", "zfs_member", "bcache", "drbd", "ceph_bluestore")
+# By udisks' own names: the longest name in characters (bytes for the two that
+# count them), and whether it can be changed while mounted.
+NAMES = {"btrfs": (255, True, True), "ext4": (16, True, True), "exfat": (11, False, False),
+         "ntfs": (32, False, False), "vfat": (11, False, False)}
+SYSTEMS = {"btrfs": "btrfs", "ext4": "ext4", "exfat": "exfat", "ntfs": "ntfs", "fat32": "vfat"}
+# What udisks' CanResize says in its flags.
+OFFLINE_SHRINK, OFFLINE_GROW, ONLINE_SHRINK, ONLINE_GROW = 2, 4, 8, 16
+PARTITION_NAMES = {"e3c9e316-0b5c-4db8-817d-f92df00215ae": "reserved", "de94bba4-06d1-4d40-a16a-bfd50179d6ac": "recovery",
+                   "c12a7328-f81f-11d2-ba4b-00a0c93ec93b": "efi", "21686148-6449-6e6f-744e-656564454649": "biosboot",
+                   "0x27": "recovery", "0xef": "efi"}
+
+
+class Refused(Exception):
+    def __init__(self, word, detail=""):
+        super().__init__(word)
+        self.word, self.detail = word, detail
+
+
+def usage():
+    print("usage: disk-manage list | admin <device> | sizes <device> | format|create|resize|rename|delete|erase ...", file=sys.stderr)
+    sys.exit(64)
+
+
+def text(value):
+    return bytes(value).rstrip(b"\0").decode("utf-8", "replace")
+
+
+class Disks:
+    def __init__(self):
+        self.bus = Gio.bus_get_sync(Gio.BusType.SYSTEM)
+        self.read()
+
+    def read(self):
+        reply = self.bus.call_sync(UDISKS, "/org/freedesktop/UDisks2", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects",
+                                   None, None, Gio.DBusCallFlags.NONE, 30000, None)
+        self.objects = {}
+        for path, interfaces in reply.unpack()[0].items():
+            self.objects[path] = {name[len(UDISKS) + 1:]: values for name, values in interfaces.items() if name.startswith(UDISKS + ".")}
+        self.blocks = {p: o for p, o in self.objects.items() if "Block" in o}
+
+    def call(self, path, interface, method, signature, *args):
+        """One udisks method, for as long as it takes."""
+        try:
+            reply = self.bus.call_sync(UDISKS, path, f"{UDISKS}.{interface}", method, GLib.Variant(signature, args), None,
+                                       Gio.DBusCallFlags.ALLOW_INTERACTIVE_AUTHORIZATION, 2**31 - 1, None)
+        except GLib.Error as error:
+            name = Gio.DBusError.get_remote_error(error) or ""
+            Gio.DBusError.strip_remote_error(error)
+            detail = " ".join(error.message.split())
+            if name.endswith(("NotAuthorizedDismissed", "NotAuthorizedCanObtain", "NotAuthorized")):
+                raise Refused("dismissed") from None
+            if name.endswith("DeviceBusy") or "target is busy" in detail or "device is busy" in detail.lower() or "in use" in detail:
+                raise Refused("busy") from None
+            raise Refused("failed", detail[:300]) from None
+        return reply.unpack()
+
+    def get(self, path, interface, name, default=None):
+        return self.objects.get(path, {}).get(interface, {}).get(name, default)
+
+    def block(self, path, name, default=None):
+        return self.get(path, "Block", name, default)
+
+    def device(self, path):
+        return text(self.block(path, "PreferredDevice")) or text(self.block(path, "Device"))
+
+    def name(self, path):
+        return os.path.basename(text(self.block(path, "Device")))
+
+    def find(self, device):
+        """The block device named, by any of its names."""
+        if not re.fullmatch(r"/dev/[A-Za-z0-9._/+-]+", device) or ".." in device:
+            raise Refused("gone", device)
+        real = os.path.realpath(device)
+        for path in self.blocks:
+            if text(self.block(path, "Device")) == real:
+                return path
+        raise Refused("gone", device)
+
+    def outer(self, path):
+        """The partition (or disk) an opened encrypted volume is in."""
+        while self.block(path, "CryptoBackingDevice", "/") not in ("/", None):
+            path = self.block(path, "CryptoBackingDevice")
+        return path
+
+    def inner(self, path):
+        """What is inside an opened encrypted volume, else the volume."""
+        if "Encrypted" in self.objects[path]:
+            for other in self.blocks:
+                if self.block(other, "CryptoBackingDevice") == path:
+                    return other
+        return path
+
+    def disk_of(self, path):
+        path = self.outer(path)
+        return self.get(path, "Partition", "Table", path)
+
+    def parts(self, disk):
+        """The partitions of a disk as they lie on it, or the disk itself where it holds a volume without any."""
+        found = [p for p in self.blocks if self.get(p, "Partition", "Table") == disk]
+        if found or "PartitionTable" in self.objects[disk]:
+            return sorted(found, key=lambda p: self.get(p, "Partition", "Offset"))
+        return [disk] if self.block(disk, "IdType") else []
+
+    def disks(self):
+        for path in sorted(self.blocks, key=self.name):
+            drive = self.block(path, "Drive", "/")
+            if drive == "/" or "Partition" in self.objects[path] or not self.block(path, "Size"):
+                continue
+            if self.get(drive, "Drive", "Optical") or (self.get(drive, "Drive", "MediaCompatibility") or [""])[0].startswith("optical"):
+                continue
+            yield path
+
+    def mounts(self, path):
+        return [text(m) for m in self.get(self.inner(path), "Filesystem", "MountPoints", [])]
+
+    def in_use(self, path):
+        """Whether the running system needs this volume, so nothing here may change it."""
+        inside = self.inner(path)
+        for mount in self.mounts(path):
+            if not (mount + "/").startswith(OWN_MOUNTS) or mount + "/" in OWN_MOUNTS:
+                return True
+        if self.get(inside, "Swapspace", "Active"):
+            return True
+        for part in {path, inside}:
+            kind = self.block(part, "IdType", "")
+            if self.block(part, "IdUsage") == "raid" or kind in MEMBERS or kind.endswith("_raid_member"):
+                return True
+            try:
+                holders = os.listdir(f"/sys/class/block/{self.name(part)}/holders")
+            except OSError:
+                holders = []
+            if [h for h in holders if inside == part or h != self.name(inside)]:
+                return True
+        return self.in_pool(inside)
+
+    def in_pool(self, path):
+        """A btrfs filesystem over more than one device: the same filesystem, another member number. A copy has both the same."""
+        uuid = self.block(path, "IdUUID")
+        if self.block(path, "IdType") != "btrfs" or not uuid:
+            return False
+        same = [p for p in self.blocks if self.block(p, "IdUUID") == uuid]
+        if len(same) < 2:
+            return False
+        members = set()
+        for part in same:
+            out = subprocess.run(["/usr/bin/udevadm", "info", "-q", "property", "--property=ID_FS_UUID_SUB", "--value", "-n",
+                                  text(self.block(part, "Device"))], capture_output=True, text=True, check=False).stdout
+            members.add(out.strip())
+        return len(members) > 1
+
+    def resize_flags(self, kind):
+        try:
+            able, flags, _ = self.bus.call_sync(UDISKS, "/org/freedesktop/UDisks2/Manager", f"{UDISKS}.Manager", "CanResize",
+                                                GLib.Variant("(s)", (kind,)), None, Gio.DBusCallFlags.NONE, 30000, None).unpack()[0]
+            return flags if able else 0
+        except (GLib.Error, ValueError):
+            return 0
+
+    def is_volume(self, path):
+        """A partition that holds something, or a disk that is one volume. Never a disk with partitions or the extended partition around
+        others: those are more than one volume, and what uses them doesn't show on them. Nor anything that is no disk's, such as a logical
+        volume or a loop device."""
+        disk = self.disk_of(path)
+        return disk in self.disks() and path in self.parts(disk) and not self.get(path, "Partition", "IsContainer")
+
+    def disk_in_use(self, disk):
+        """Whether the running system needs the disk or any volume on it."""
+        return any(self.in_use(path) for path in {disk, *self.parts(disk)})
+
+    def can(self, path):
+        """What may be done with a volume, in the menu's order."""
+        if not self.is_volume(path) or self.block(path, "ReadOnly") or self.in_use(path):
+            return []
+        inside = self.inner(path)
+        partition = "Partition" in self.objects[path]
+        locked = "Encrypted" in self.objects[path] and inside == path
+        kind = self.block(inside, "IdType", "")
+        out = []
+        if not locked and kind in NAMES:
+            out.append("rename")
+            if partition and self.resize_flags(kind):
+                out.append("resize")
+        out.append("format")
+        if partition:
+            out.append("delete")
+        return out
+
+    def free(self, disk):
+        """The unallocated stretches: {offset, size, create}. create is false where a partition table of the old kind is full."""
+        size = self.block(disk, "Size")
+        parts = self.parts(disk)
+        if parts == [disk]:
+            return []
+        table = self.get(disk, "PartitionTable", "Type", "")
+        end = size - MIB
+        if table == "dos":
+            end = min(end, (1 << 32) * 512)
+        place = lambda p: (self.get(p, "Partition", "Offset"), self.get(p, "Partition", "Size"))
+        outer = [p for p in parts if not self.get(p, "Partition", "IsContained")]
+        full = table == "dos" and len(outer) >= 4
+        out = []
+
+        def gaps(start, stop, taken, inside):
+            at = start
+            for offset, length in [place(p) for p in taken] + [(stop, 0)]:
+                begin = (at + MIB - 1) // MIB * MIB + (MIB if inside else 0)
+                room = offset // MIB * MIB - begin
+                if room >= LEAST_FREE:
+                    out.append({"offset": begin, "size": room, "create": inside or not full})
+                at = max(at, offset + length)
+
+        gaps(MIB, end, outer, False)
+        for container in (p for p in parts if self.get(p, "Partition", "IsContainer")):
+            offset, length = place(container)
+            gaps(offset, offset + length, [p for p in parts if self.get(p, "Partition", "IsContained")], True)
+        return out
+
+    def list(self):
+        out = []
+        for disk in self.disks():
+            volumes = []
+            parts = self.parts(disk)
+            for path in parts:
+                if self.get(path, "Partition", "IsContainer"):
+                    continue
+                inside = self.inner(path)
+                volumes.append({
+                    "kind": "volume", "path": self.device(inside), "partition": self.device(path),
+                    "offset": self.get(path, "Partition", "Offset", 0), "size": self.block(path, "Size"),
+                    "known": bool(self.block(path, "IdType")),
+                    "type": PARTITION_NAMES.get(self.get(path, "Partition", "Type", ""), ""),
+                    "can": self.can(path)})
+            for gap in self.free(disk):
+                volumes.append({"kind": "free", **gap})
+            volumes.sort(key=lambda v: v["offset"])
+            read_only = self.block(disk, "ReadOnly")
+            out.append({"path": self.device(disk), "size": self.block(disk, "Size"), "readOnly": read_only,
+                        "erase": not read_only and not self.disk_in_use(disk),
+                        "parts": volumes})
+        return out
+
+
+class Work:
+    """The changes. Each one refuses before it touches anything, and takes down what uses the volume before it changes it."""
+
+    def __init__(self, disks):
+        self.disks = disks
+        self.root = os.geteuid() == 0
+        self.uid = os.getuid()
+        if self.root:
+            asked = os.environ.get("PKEXEC_UID", "")
+            if not asked.isdigit() or int(asked) == 0:
+                raise Refused("failed", "run through pkexec")
+            self.uid = int(asked)
+        import pwd
+        self.person = pwd.getpwuid(self.uid)
+
+    def volume(self, device, verb):
+        path = self.disks.outer(self.disks.find(device))
+        if verb not in self.disks.can(path):
+            raise Refused("inUse" if self.disks.in_use(path) or self.disks.disk_in_use(self.disks.disk_of(path)) else "cannot")
+        if self.root:
+            self.by_hand(path)
+        return path
+
+    # ------------------------------------------------------------ /etc/fstab
+
+    def uuids(self, path):
+        """Every name /etc/fstab could call it by."""
+        out = set()
+        for part in {path, self.disks.inner(path)}:
+            for what, key in (("IdUUID", "UUID"), ("IdLabel", "LABEL")):
+                if self.disks.block(part, what):
+                    out.add(f"{key}={self.disks.block(part, what)}")
+            if self.disks.get(part, "Partition", "UUID"):
+                out.add("PARTUUID=" + self.disks.get(part, "Partition", "UUID"))
+            out.add(text(self.disks.block(part, "Device")))
+            out.add(self.disks.device(part))
+            out.update(text(link) for link in self.disks.block(part, "Symlinks", []))
+        return out
+
+    @staticmethod
+    def fstab():
+        with open(FSTAB, encoding="utf-8", errors="surrogateescape") as file:
+            return file.read().splitlines(keepends=True)
+
+    def kept(self, path):
+        """karchy's line for the volume, or None."""
+        names = self.uuids(path)
+        for line in self.fstab():
+            if line.rstrip().endswith(MARKER) and not line.lstrip().startswith("#") and line.split()[0] in names:
+                return line
+        return None
+
+    def by_hand(self, path):
+        names = self.uuids(path)
+        for line in self.fstab():
+            fields = line.split()
+            if fields and not fields[0].startswith("#") and fields[0].replace('"', "") in names and not line.rstrip().endswith(MARKER):
+                raise Refused("byHand", fields[1] if len(fields) > 1 else "")
+
+    def write_fstab(self, lines):
+        now = os.lstat(FSTAB)
+        if not stat.S_ISREG(now.st_mode) or now.st_uid != 0:
+            raise Refused("failed", "/etc/fstab is not a regular file of root's")
+        handle, temporary = tempfile.mkstemp(prefix=".fstab.", dir="/etc")
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8", errors="surrogateescape") as file:
+                file.write("".join(lines))
+                file.flush()
+                os.fsync(file.fileno())
+            os.chmod(temporary, stat.S_IMODE(now.st_mode))
+            os.rename(temporary, FSTAB)
+        except OSError:
+            os.unlink(temporary)
+            raise
+        self.run("/usr/bin/systemctl", "daemon-reload")
+
+    @staticmethod
+    def run(*command, env=None):
+        return subprocess.run(command, capture_output=True, text=True, check=False, stdin=subprocess.DEVNULL,
+                              env={"PATH": "/usr/bin", "LC_ALL": "C.UTF-8", **(env or {})})
+
+    @staticmethod
+    def unit(mount):
+        name = subprocess.run(["/usr/bin/systemd-escape", "-p", mount], capture_output=True, text=True, check=True).stdout.strip()
+        return f"btrfs-scrub@{name}.timer"
+
+    def forget(self, line):
+        """The volume karchy kept is gone: its line, its monthly check and its empty folder go."""
+        mount = line.split()[1]
+        self.write_fstab([other for other in self.fstab() if other != line])
+        if line.split()[2] == "btrfs":
+            self.run("/usr/bin/systemctl", "disable", "--now", self.unit(mount))
+        try:
+            os.rmdir(mount)
+        except OSError:
+            pass
+
+    def keep(self, path, name, access):
+        """Mounted at /mnt/<name> from now on, as Windows gives a new internal volume a letter. False where that isn't done."""
+        device = self.disks.device(path)
+        made = self.run("/usr/bin/karchy-disk-fstab", "line", device, str(self.uid), str(self.person.pw_gid), access, name, "new")
+        line = made.stdout.strip()
+        if made.returncode != 0 or not line.endswith(MARKER) or "\n" in line:
+            return False
+        fields = line.split()
+        lines = self.fstab()
+        if lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        os.makedirs(fields[1], mode=0o755, exist_ok=True)
+        self.write_fstab(lines + [line + "\n"])
+        if self.run("/usr/bin/mount", fields[1]).returncode != 0:
+            self.forget(line + "\n")
+            return False
+        if fields[2] == "btrfs":
+            self.run("/usr/bin/systemctl", "enable", "--now", self.unit(fields[1]))
+        if fields[2] in ("btrfs", "ext4"):
+            self.run("/usr/lib/karchy/kept-storage", "disk-access", fields[1], access, env={"PKEXEC_UID": str(self.uid)})
+        return True
+
+    # --------------------------------------------------------------- mounting
+
+    def mount(self, path, own=False):
+        """Mounted for the person asking; `own` gives them a new filesystem's top folder."""
+        inside = self.disks.inner(path)
+        options = {"as-user": GLib.Variant("s", self.person.pw_name)} if self.root else {}
+        where = self.disks.call(inside, "Filesystem", "Mount", "(a{sv})", options)[0]
+        if own and self.root:
+            handle = os.open(where, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                os.fchown(handle, self.uid, self.person.pw_gid)
+            finally:
+                os.close(handle)
+
+    def unmount(self, path):
+        for _ in range(64):
+            if not self.disks.mounts(path):
+                return
+            self.disks.call(self.disks.inner(path), "Filesystem", "Unmount", "(a{sv})", {})
+            self.disks.read()
+        raise Refused("busy")
+
+    def take_down(self, path):
+        """Nothing uses the volume any more and nothing of the computer's settings names it."""
+        self.unmount(path)
+        secrets = []
+        if "Encrypted" in self.disks.objects[path]:
+            for kind, values in self.disks.block(path, "Configuration", []):
+                if kind == "crypttab":
+                    secrets.append(os.path.normpath(text(values.get("passphrase-path", b""))))
+            if self.disks.inner(path) != path:
+                self.disks.call(path, "Encrypted", "Lock", "(a{sv})", {})
+        line = self.kept(path) if self.root else None
+        if line:
+            self.forget(line)
+        self.disks.read()
+        return [s for s in secrets if s.startswith(KEYS)]
+
+    def burn(self, secrets):
+        for secret in secrets if self.root else []:
+            try:
+                os.unlink(secret)
+            except OSError:
+                pass
+
+    # ---------------------------------------------------------------- changes
+
+    def options(self, kind, name, password):
+        out = {"label": GLib.Variant("s", name), "update-partition-type": GLib.Variant("b", True)}
+        if not self.root:
+            out["take-ownership"] = GLib.Variant("b", True)
+        # udisks takes arguments for mkfs from root alone. Without it, a small stick (under 512 MB) gets FAT16, which the same devices read.
+        if kind == "vfat" and self.root:
+            out["mkfs-args"] = GLib.Variant("as", ["-F", "32"])
+        if password is not None:
+            out["encrypt.passphrase"] = GLib.Variant("s", password)
+            out["encrypt.type"] = GLib.Variant("s", "luks2")
+        return out
+
+    def made(self, path, name, access, password):
+        """A new volume is there to use at once. The volume is made either way, so what fails here doesn't undo that."""
+        self.run("/usr/bin/udevadm", "settle", "--timeout=10")
+        self.disks.read()
+        internal = self.disks.block(path, "HintSystem")
+        if self.root and internal and password is None and self.keep(path, name, access):
+            return
+        try:
+            self.mount(path, own=True)
+        except (Refused, OSError):
+            raise Refused("notMounted") from None
+
+    def access(self, line):
+        """Who could use a kept volume, for the one that takes its place: it stays theirs alone if it was."""
+        try:
+            return "me" if os.stat(line.split()[1]).st_mode & 0o077 == 0 else "everyone"
+        except OSError:
+            return "everyone"
+
+    def format(self, device, kind, name, password):
+        path = self.volume(device, "format")
+        line = self.kept(path) if self.root else None
+        access = self.access(line) if line else "everyone"
+        secrets = self.take_down(path)
+        options = self.options(kind, name, password)
+        if self.root:
+            options["tear-down"] = GLib.Variant("b", True)
+        self.disks.call(path, "Block", "Format", "(sa{sv})", kind, options)
+        self.burn(secrets)
+        self.made(path, name, access, password)
+
+    def table(self, disk, kind):
+        """GPT, and the older kind for a stick other devices read: cameras and consoles look for it."""
+        older = not self.disks.block(disk, "HintSystem") and kind in ("exfat", "vfat") and self.disks.block(disk, "Size") < (1 << 32) * 512
+        self.disks.call(disk, "Block", "Format", "(sa{sv})", "dos" if older else "gpt", {})
+        self.run("/usr/bin/udevadm", "settle", "--timeout=10")
+        self.disks.read()
+
+    def create(self, device, offset, size, kind, name, password):
+        disk = self.disks.find(device)
+        if disk not in list(self.disks.disks()) or self.disks.block(disk, "ReadOnly"):
+            raise Refused("cannot")
+        gap = next((g for g in self.disks.free(disk) if g["offset"] <= offset and offset + size <= g["offset"] + g["size"]), None)
+        if gap is None or size < LEAST_VOLUME:
+            raise Refused("changed")
+        if not gap["create"]:
+            raise Refused("full")
+        if "PartitionTable" not in self.disks.objects[disk]:
+            if self.disks.in_use(disk):
+                raise Refused("inUse")
+            self.table(disk, kind)
+        path = self.disks.call(disk, "PartitionTable", "CreatePartitionAndFormat", "(ttssa{sv}sa{sv})", offset, size, "", "", {},
+                               kind, self.options(kind, name, password))[0]
+        self.made(path, name, "everyone", password)
+
+    def delete(self, device):
+        path = self.volume(device, "delete")
+        secrets = self.take_down(path)
+        self.disks.call(path, "Partition", "Delete", "(a{sv})", {"tear-down": GLib.Variant("b", True)} if self.root else {})
+        self.burn(secrets)
+
+    def erase(self, device, kind, name, password):
+        disk = self.disks.find(device)
+        if disk not in list(self.disks.disks()) or self.disks.block(disk, "ReadOnly"):
+            raise Refused("cannot")
+        parts = self.disks.parts(disk)
+        if self.disks.disk_in_use(disk):
+            raise Refused("inUse")
+        if self.root:
+            for path in parts:
+                self.by_hand(path)
+        secrets = []
+        for path in parts:
+            self.unmount(path)
+        for path in parts:
+            secrets += self.take_down(path)
+            if self.root and "Encrypted" in self.disks.objects[path]:
+                # Its line in /etc/crypttab goes with it.
+                self.disks.call(path, "Block", "Format", "(sa{sv})", "empty", {"tear-down": GLib.Variant("b", True)})
+                self.disks.read()
+        self.table(disk, kind)
+        self.burn(secrets)
+        path = self.disks.call(disk, "PartitionTable", "CreatePartitionAndFormat", "(ttssa{sv}sa{sv})", MIB, 0, "", "", {},
+                               kind, self.options(kind, name, password))[0]
+        self.made(path, name, "everyone", password)
+
+    def rename(self, device, name):
+        path = self.volume(device, "rename")
+        inside = self.disks.inner(path)
+        kind = self.disks.block(inside, "IdType")
+        if kind == "vfat":
+            name = name.upper()
+        check_name(kind, name)
+        mounted = bool(self.disks.mounts(path))
+        away = mounted and not NAMES[kind][2]
+        if away:
+            self.unmount(path)
+        try:
+            self.disks.call(inside, "Filesystem", "SetLabel", "(sa{sv})", name, {})
+        finally:
+            if away:
+                self.disks.read()
+                self.mount(path)
+        line = self.kept(path) if self.root else None
+        if line:
+            # Files and Settings show a kept volume by the name in its line; its folder stays where it is.
+            encoded = "".join(c if re.match(r"[A-Za-z0-9._-]", c) else "".join(f"%{b:02X}" for b in c.encode()) for c in name)
+            fields = line.split(None, 4)
+            options = [o for o in fields[3].split(",") if not o.startswith("x-gvfs-name=")] + ["x-gvfs-name=" + encoded]
+            new = " ".join(fields[:3] + [",".join(options), fields[4]])
+            self.write_fstab([new if other == line else other for other in self.fstab()])
+
+    # ----------------------------------------------------------------- resize
+
+    def sizes(self, device):
+        disks = self.disks
+        path = disks.outer(disks.find(device))
+        if "resize" not in disks.can(path):
+            raise Refused("cannot")
+        inside = disks.inner(path)
+        kind = disks.block(inside, "IdType")
+        flags = disks.resize_flags(kind)
+        offset, now = disks.get(path, "Partition", "Offset"), disks.get(path, "Partition", "Size")
+        end = offset + now
+        after = next((g for g in disks.free(disks.disk_of(path)) if 0 <= g["offset"] - end <= 2 * MIB), None)
+        out = {"now": now, "min": now, "max": now, "mounted": bool(disks.mounts(path)), "shrinks": bool(flags & (OFFLINE_SHRINK | ONLINE_SHRINK)),
+               "password": path != inside and not self.key(path)}
+        if after and flags & (OFFLINE_GROW | ONLINE_GROW):
+            out["max"] = after["offset"] + after["size"] - offset
+        if out["mounted"] and out["shrinks"]:
+            space = os.statvfs(disks.mounts(path)[0])
+            used = (space.f_blocks - space.f_bfree) * space.f_frsize
+            spare = {"btrfs": 1024, "ext4": 256, "ntfs": 128, "vfat": 64}.get(kind, 1024) * MIB
+            least = (int(used * 1.1) + spare + now - disks.block(inside, "Size") + MIB - 1) // MIB * MIB
+            out["min"] = min(now, least)
+        return out
+
+    def key(self, path):
+        """The key /etc/crypttab opens the volume with, which only root can read."""
+        for kind, values in self.disks.block(path, "Configuration", []):
+            secret = os.path.normpath(text(values.get("passphrase-path", b""))) if kind == "crypttab" else ""
+            if secret.startswith(KEYS):
+                return secret
+        return None
+
+    def resize(self, device, size, password):
+        path = self.volume(device, "resize")
+        limits = self.sizes(device)
+        size = size // MIB * MIB
+        if size == limits["now"] // MIB * MIB:
+            return
+        if not limits["min"] <= size <= limits["max"]:
+            raise Refused("changed")
+        disks = self.disks
+        inside = disks.inner(path)
+        flags = disks.resize_flags(disks.block(inside, "IdType"))
+        smaller = size < limits["now"]
+        online, offline = (ONLINE_SHRINK, OFFLINE_SHRINK) if smaller else (ONLINE_GROW, OFFLINE_GROW)
+        mounted = bool(disks.mounts(path))
+        opened = {}
+        if path != inside:
+            secret = self.key(path) if self.root else None
+            if secret:
+                with open(secret, "rb") as file:
+                    opened = {"keyfile_contents": GLib.Variant("ay", file.read())}
+            elif password is not None:
+                opened = {"passphrase": GLib.Variant("s", password)}
+            else:
+                raise Refused("password")
+        header = limits["now"] - disks.block(inside, "Size")
+        want = mounted if mounted and flags & online else not flags & offline
+        if want != mounted:
+            if want:
+                self.mount(path)
+            else:
+                self.unmount(path)
+            disks.read()
+        try:
+            if not want:
+                self.repair(inside)
+            if smaller:
+                disks.call(inside, "Filesystem", "Resize", "(ta{sv})", size - header, {})
+                if path != inside:
+                    self.locked(disks.call, path, "Encrypted", "Resize", "(ta{sv})", size - header, opened)
+                disks.call(path, "Partition", "Resize", "(ta{sv})", size, {})
+            else:
+                disks.call(path, "Partition", "Resize", "(ta{sv})", size if size < limits["max"] else 0, {})
+                if path != inside:
+                    self.locked(disks.call, path, "Encrypted", "Resize", "(ta{sv})", 0, opened)
+                disks.call(inside, "Filesystem", "Resize", "(ta{sv})", 0, {})
+            if not want:
+                # ntfsresize leaves the volume marked for a check, and one so marked doesn't mount.
+                self.repair(inside)
+        finally:
+            if want != mounted:
+                disks.read()
+                if mounted:
+                    self.mount(path)
+                else:
+                    self.unmount(path)
+
+    def repair(self, inside):
+        """The full check resize2fs and ntfsresize ask for first; it mends what it can."""
+        if not self.disks.call(inside, "Filesystem", "Repair", "(a{sv})", {})[0]:
+            raise Refused("damaged")
+
+    @staticmethod
+    def locked(call, *args):
+        try:
+            call(*args)
+        except Refused as refused:
+            if refused.word == "failed" and re.search(r"passphrase|keyslot|key available|Operation not permitted", refused.detail):
+                raise Refused("wrongPassword") from None
+            raise
+
+
+def check_name(kind, name):
+    length, in_bytes, _ = NAMES[kind]
+    if not name.strip() or name != name.strip() or re.search(r"[\x00-\x1f\x7f]", name):
+        raise Refused("name")
+    if kind in ("vfat", "exfat", "ntfs") and re.search(r'["*/:<>?\\|]' if kind != "vfat" else r'["*/:<>?\\|+,.;=\[\]]', name):
+        raise Refused("nameCharacters")
+    if kind == "vfat" and not name.isascii():
+        raise Refused("nameCharacters")
+    if (len(name.encode()) if in_bytes else len(name.encode("utf-16-le")) // 2) > length:
+        raise Refused("nameLong", str(length))
+    if kind == "btrfs" and "/" in name:
+        raise Refused("nameCharacters")
+
+
+def number(value):
+    if not re.fullmatch(r"[0-9]{1,19}", value):
+        usage()
+    return int(value)
+
+
+def main(argv):
+    if not argv:
+        usage()
+    verb, args = argv[0], argv[1:]
+    secret = None
+    if args and args[-1] in ("encrypt", "password") and len(args) > {"format": 3, "create": 5, "resize": 2, "erase": 3}.get(verb, 99):
+        if (args[-1] == "password") != (verb == "resize"):
+            usage()
+        args = args[:-1]
+        secret = sys.stdin.buffer.readline(4096).rstrip(b"\n").decode("utf-8", "strict")
+        if not secret:
+            raise Refused("password")
+    wanted = {"list": 0, "admin": 1, "sizes": 1, "format": 3, "create": 5, "resize": 2, "rename": 2, "delete": 1, "erase": 3}
+    if wanted.get(verb) != len(args):
+        usage()
+    kind = name = None
+    if verb in ("format", "create", "erase"):
+        kind, name = SYSTEMS.get(args[-2]), args[-1]
+        if kind is None:
+            usage()
+        if kind == "vfat":
+            name = name.upper()
+        check_name(kind, name)
+        if secret is not None and kind not in ("btrfs", "ext4"):
+            usage()
+    if verb == "create":
+        offset, size = number(args[1]), number(args[2])
+    if verb == "resize":
+        size = number(args[1])
+
+    disks = Disks()
+    if verb == "list":
+        print(json.dumps(disks.list(), ensure_ascii=False, separators=(",", ":")))
+        return
+    if verb == "admin":
+        print("yes" if disks.block(disks.disk_of(disks.find(args[0])), "HintSystem") else "no")
+        return
+    work = Work(disks)
+    if verb == "sizes":
+        print(json.dumps(work.sizes(args[0])))
+    elif verb == "format":
+        work.format(args[0], kind, name, secret)
+    elif verb == "create":
+        work.create(args[0], offset, size, kind, name, secret)
+    elif verb == "resize":
+        work.resize(args[0], size, secret)
+    elif verb == "rename":
+        work.rename(args[0], args[1])
+    elif verb == "delete":
+        work.delete(args[0])
+    elif verb == "erase":
+        work.erase(args[0], kind, name, secret)
+
+
+# A caller's umask never decides who can read fstab.
+os.umask(0o022)
+
+try:
+    main(sys.argv[1:])
+except Refused as refused:
+    print(f"{refused.word}\t{refused.detail}", file=sys.stderr)
+    sys.exit(1)
+except GLib.Error as error:
+    print(f"failed\t{' '.join(error.message.split())[:300]}", file=sys.stderr)
+    sys.exit(1)
+except OSError as error:
+    print(f"failed\t{error.strerror}", file=sys.stderr)
+    sys.exit(1)
