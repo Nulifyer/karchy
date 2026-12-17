@@ -6,7 +6,8 @@
 # once NetworkManager says the internet is reachable, and the profile is
 # deleted when the sign-in ends: after a sign-in, after the person closed the
 # window, after a browser that didn't start. A second click opens in the same
-# browser and never in a profile that is being deleted.
+# browser and never in a profile that is being deleted. The person's answer to
+# Brave Origin's question of a new profile is carried into it.
 # The stand-in browser is a script that stays for as long as its window would,
 # found by pgrep as a real one is, by the data folder on its command line.
 #   tests/network-captive-portal.sh [path to karchy-network-captive-portal]
@@ -27,6 +28,7 @@ printf '%s\n' "$*" >>"$LOG/webapp"
 echo $$ >>"$LOG/browser-pids"
 for arg in "$@"; do
   [[ $arg == --user-data-dir=* && -e ${arg#--user-data-dir=}/left-behind ]] && echo stale >>"$LOG/webapp"
+  [[ $arg == --user-data-dir=* && -e "${arg#--user-data-dir=}/Local State" ]] && cp "${arg#--user-data-dir=}/Local State" "$LOG/local-state"
 done
 [[ -n ${BROWSER_STATUS:-} ]] && exit "$BROWSER_STATUS"
 if [[ -n ${BROWSER_HOLD:-} ]]; then
@@ -69,7 +71,7 @@ profile=$T/run/karchy-captive-portal
 
 # portal [VAR=value...]: one click on "Sign in", with a fresh log.
 portal() {
-  env "$@" LOG="$T/log" XDG_RUNTIME_DIR="$T/run" LC_ALL=C.UTF-8 PATH="$T/bin:$bindir:$PATH" \
+  env "$@" LOG="$T/log" XDG_RUNTIME_DIR="$T/run" XDG_CONFIG_HOME="$T/config" LC_ALL=C.UTF-8 PATH="$T/bin:$bindir:$PATH" \
     timeout 30 "$P" http://neverssl.com
 }
 fresh() { rm -rf "$T/log"; mkdir "$T/log"; }
@@ -91,6 +93,26 @@ t "the sign-in page's window is closed" grep -q 'window = "address:0xa1"' "$T/lo
 t "a window the portal opened in the sign-in browser is closed too" grep -q 'window = "address:0xa2"' "$T/log/hyprctl"
 t "nobody else's window is closed" test "$(grep -c 0xa3 "$T/log/hyprctl")" = 0
 t "the profile is deleted when the sign-in ends" test ! -e "$profile"
+t "a profile that starts empty where the person never answered Brave Origin's question" test ! -e "$T/log/local-state"
+
+# Brave Origin's question of a new profile (buy it, or use it for free): the
+# person's own answer goes with the sign-in profile, and only a yes.
+origin=$T/config/BraveSoftware/Brave-Origin
+mkdir -p "$origin"
+fresh
+printf '%s\n' '{"brave":{"origin":{"free_tier_accepted":true},"referral":{"promo_code":"BRV001"}}}' >"$origin/Local State"
+portal
+t "the person's answer to Brave Origin's question starts the sign-in profile" \
+  test "$(jq -c . "$T/log/local-state" 2>/dev/null)" = '{"brave":{"origin":{"free_tier_accepted":true}}}'
+fresh
+printf '%s\n' '{"brave":{"origin":{"free_tier_accepted":false}}}' >"$origin/Local State"
+portal
+t "an answer that isn't a yes is not carried" test ! -e "$T/log/local-state"
+fresh
+printf '%s\n' 'not json' >"$origin/Local State"
+portal
+t "a file that can't be read still opens the page" grep -q "^http://neverssl.com " "$T/log/webapp"
+rm -rf "$T/config"
 
 # The person closes the window: the wait ends there, nothing is closed.
 fresh

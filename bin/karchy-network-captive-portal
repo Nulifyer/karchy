@@ -32,8 +32,21 @@ launcher=0
 launcher_status=0
 launched_at=0
 
+# Brave Origin asks on a new profile whether to buy it or use it for free,
+# in a window where the sign-in page would be. Someone who answered that in
+# their own profile isn't asked again: the sign-in profile starts with their
+# answer. Another browser has no use for the file and ignores it.
+carry_origin_answer() {
+  local own="${XDG_CONFIG_HOME:-$HOME/.config}/BraveSoftware/Brave-Origin/Local State"
+  [[ $(jq -r '.brave.origin.free_tier_accepted // false' "$own" 2>/dev/null) == "true" ]] || return 0
+  printf '%s\n' '{"brave":{"origin":{"free_tier_accepted":true}}}' >"$profile/Local State"
+}
+
 open_portal_window() {
-  [[ -d $profile ]] || mkdir -m 700 "$profile"
+  if [[ ! -d $profile ]]; then
+    mkdir -m 700 "$profile"
+    carry_origin_answer
+  fi
   karchy-launch-webapp "$url" \
     "--user-data-dir=$profile" \
     --no-proxy-server \
