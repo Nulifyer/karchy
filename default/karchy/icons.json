@@ -228,7 +228,7 @@
   "system.reboot": {"cp": "f0709", "nf": "md-restart"},
   "system.suspend": {"cp": "f04b2", "nf": "md-sleep"},
   "task.end": {"cp": "f015c", "nf": "md-close_octagon"},
-  "task.manager": {"cp": "f0a07", "nf": "md-monitor_dashboard"},
+  "task.manager": {"cp": "100005", "nf": "karchy-task-manager"},
   "task.performance": {"cp": "f0127", "nf": "md-chart_areaspline"},
   "task.processes": {"cp": "f0279", "nf": "md-format_list_bulleted"},
   "task.services": {"cp": "f08bb", "nf": "md-cog_outline"},
