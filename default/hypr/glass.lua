@@ -1,5 +1,8 @@
 -- Frosted glass from the glassy Starship (#14726), shared by Glassy windows and
--- the Glassy bar: whatever is behind a see-through surface is blurred.
+-- the Glassy bar: whatever is behind a see-through surface is blurred. The
+-- workspace under an open special workspace (the scratchpad, the console) is
+-- left sharp, as Hyprland has it: blurring it is a pass over the whole screen
+-- at every frame the workspace underneath redraws.
 return function()
   hl.config({
     decoration = {
@@ -15,7 +18,6 @@ return function()
         vibrancy = 0.35,
         vibrancy_darkness = 0.35,
         popups = true,
-        special = true,
       },
     },
   })

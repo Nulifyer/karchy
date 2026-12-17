@@ -1,11 +1,13 @@
--- What karchy's look tells Hyprland: its real default/hypr/looknfeel.lua under
--- a stand-in for Hyprland's `hl` that keeps every option, curve and animation
--- it is given.
+-- What karchy's look tells Hyprland: its real default/hypr/looknfeel.lua and
+-- glass.lua under a stand-in for Hyprland's `hl` that keeps every option,
+-- curve and animation it is given.
 --
 --   - every animation runs a fifth quicker than Omarchy 4.5's
 --   - variable refresh and direct scanout are left as Hyprland has them, off:
 --     a display follows its own choice in Settings › Displays, and no
 --     fullscreen window is handed to the screen directly
+--   - Glassy blurs what is behind a see-through surface, and leaves the
+--     workspace under an open special workspace sharp
 --
 --   lua tests/hyprland-look.lua        (from the checkout)
 
@@ -88,6 +90,13 @@ check("no fullscreen window is scanned out directly", options["render.direct_sca
 check("no tearing", options["general.allow_tearing"], false)
 check("an HDR display follows fullscreen HDR content", options["render.cm_auto_hdr"], 1)
 check("no blur without Glassy", options["decoration.blur.enabled"], false)
+
+-- ---- glass.lua, as the Glassy toggles call it
+
+dofile(repo .. "/default/hypr/glass.lua")()
+check("Glassy blurs", options["decoration.blur.enabled"], true)
+check("Glassy blurs behind menus", options["decoration.blur.popups"], true)
+check("the workspace under a special workspace is not blurred", options["decoration.blur.special"], nil)
 
 if failed then os.exit(1) end
 print("hyprland-look: ok")
