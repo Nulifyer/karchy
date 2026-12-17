@@ -668,6 +668,7 @@
   "media.playPause": "Play/pause",
   "media.previous": "Previous",
   "media.source": "Source",
+  "menu.back": "Back (Backspace)",
   "menu.inputPrompt": "Input",
   "menu.nothingHere": "Nothing to show",
   "menu.searchQuickInstall": "Search Quick install for “%1”",
@@ -679,6 +680,7 @@
     "one": "%1 selected",
     "other": "%1 selected"
   },
+  "menu.uninstall": "Uninstall (Delete)",
   "monitor.brightness": "Brightness",
   "monitor.brightnessLevel": "Brightness: %1%",
   "monitor.display": "Display",

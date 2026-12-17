@@ -41,6 +41,8 @@ At your first sign-in a welcome lets you choose tiled or overlapping windows and
 | Reload | Restart one part of the desktop: shell, Hyprland, audio, Wi-Fi, Bluetooth, trackpad |
 | Power | Lock, sleep, hibernate, sign out, restart, shut down |
 
+In a row's list, the arrow beside its name goes back, as `Backspace` and the mouse's back button do. To uninstall an app, point at it under Apps and click the bin at the end of its row, or press `Delete`; the menu asks first.
+
 ## Settings
 
 Settings is one window. Open it from the menu, or type what you look for in the menu's search ("wifi", "monitor", "timezone").

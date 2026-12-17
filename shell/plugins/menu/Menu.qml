@@ -149,6 +149,8 @@ Item {
   property int rowPeek: Math.round(baseRowHeight * 0.55)
   property int rowSpacing: Style.spacing.xs
   property int dividerHeight: Style.size(17)
+  // The column a row's icon stands in, centered.
+  readonly property int iconColumnWidth: Style.size(36)
   property bool searchDivider: false
   property int layoutSerial: 0
   // One width for every level, so the card doesn't jump as you go deeper;
@@ -1469,6 +1471,12 @@ Item {
     Rectangle {
       anchors.fill: parent
       color: root.scrim
+
+      // The mouse's back button goes back a level, wherever the pointer is.
+      TapHandler {
+        acceptedButtons: Qt.BackButton
+        onTapped: if (!root.deleteConfirmOpen) root.goBack()
+      }
     }
 
     MouseArea {
@@ -1585,9 +1593,28 @@ Item {
           radius: root.cornerRadius
           color: "transparent"
 
+          // Back, in a submenu: in the rows' icon column, with the search
+          // line (which names the submenu) in their label column.
+          PanelActionButton {
+            id: backButton
+            visible: root.activeMenu !== "root"
+            enabled: !root.deleteConfirmOpen
+            anchors.left: parent.left
+            anchors.leftMargin: root.rowReservedBorderLeft + Style.spacing.lg + Math.round((root.iconColumnWidth - width) / 2)
+            anchors.verticalCenter: parent.verticalCenter
+            // Back points against the reading direction.
+            iconText: Icons.glyph(Commons.I18n.rightToLeft ? "ui.arrow.right" : "ui.arrow.left")
+            tooltipText: Commons.I18n.t("menu.back")
+            foreground: Commons.Color.secondaryText(root.foreground, root.background)
+            hoverColor: root.foreground
+            fontFamily: root.fontFamily
+            onClicked: root.goBack()
+          }
+
           FilterInput {
             id: filterInput
             anchors.left: parent.left
+            anchors.leftMargin: backButton.visible ? root.rowReservedBorderLeft + Style.spacing.lg + root.iconColumnWidth + Style.spacing.md : 0
             anchors.right: parent.right
             anchors.verticalCenter: parent.verticalCenter
             keyHandler: keyCatcher
@@ -1707,7 +1734,7 @@ Item {
                 color: row.hasCursor ? root.selectedText : root.foreground
                 font.family: Icons.family
                 font.pixelSize: Style.font.iconLarge
-                width: Style.size(36)
+                width: root.iconColumnWidth
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 anchors.left: parent.left
@@ -1728,7 +1755,7 @@ Item {
                 source: row.isApp && root.appLibrary ? root.appLibrary.iconSource(row.appIcon) : ""
                 asynchronous: true
                 anchors.left: parent.left
-                anchors.leftMargin: root.rowReservedBorderLeft + Style.spacing.lg + (Style.size(36) - width) / 2
+                anchors.leftMargin: root.rowReservedBorderLeft + Style.spacing.lg + (root.iconColumnWidth - width) / 2
                 y: contentColumn.y + labelText.y + (labelText.height - height) / 2
               }
 
@@ -1736,7 +1763,9 @@ Item {
                 id: contentColumn
                 anchors.left: row.hasIcon ? iconText.right : parent.left
                 anchors.leftMargin: row.hasIcon ? Style.spacing.md : root.rowReservedBorderLeft + Style.spacing.huge
-                anchors.right: trail.left
+                // An app's name ends where its Uninstall button stands,
+                // also while the button is hidden, so it never moves.
+                anchors.right: row.isApp ? uninstallButton.left : trail.left
                 anchors.rightMargin: Style.spacing.md
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: Style.spacing.xs
@@ -1850,6 +1879,22 @@ Item {
                   root.selectedIndex = row.index
                   root.activateIndex(row.index, mouseArea.mapToItem(null, mouse.x, mouse.y))
                 }
+              }
+
+              // Uninstall, on the app the cursor is on (Delete does the same).
+              PanelActionButton {
+                id: uninstallButton
+                // Gone while the question is asked, and its tooltip with it.
+                visible: row.isApp && row.hasCursor && !row.disabled && !root.deleteConfirmOpen
+                anchors.right: parent.right
+                anchors.rightMargin: root.rowReservedBorderRight + Style.spacing.lg
+                anchors.verticalCenter: parent.verticalCenter
+                iconText: Icons.glyph("ui.delete")
+                tooltipText: Commons.I18n.t("menu.uninstall")
+                foreground: Commons.Color.secondaryText(root.selectedText, root.selectedSurface)
+                hoverColor: Commons.Color.status.error
+                fontFamily: root.fontFamily
+                onClicked: root.requestDeleteSelected()
               }
             }
           }

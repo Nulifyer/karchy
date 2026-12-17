@@ -155,10 +155,10 @@ ShellRoot {
     if (step.indexOf("text=") === 0) {
       var text = step.slice(5)
       for (var i = 0; i < text.length; i++) events.keyClickChar(text[i], Qt.NoModifier, 0)
-    } else if (step.indexOf("click=") === 0 || step.indexOf("right=") === 0) {
+    } else if (step.indexOf("click=") === 0 || step.indexOf("right=") === 0 || step.indexOf("back=") === 0) {
       var at = step.slice(step.indexOf("=") + 1).split(",")
       events.mouseClick(shell.wrapper, Number(at[0]), Number(at[1]),
-        step.charAt(0) === "r" ? Qt.RightButton : Qt.LeftButton, Qt.NoModifier, 0)
+        step.charAt(0) === "r" ? Qt.RightButton : step.charAt(0) === "b" ? Qt.BackButton : Qt.LeftButton, Qt.NoModifier, 0)
     } else if (step.indexOf("drag=") === 0) {
       // Pressed at the first point, moved there in ten steps, let go.
       var d = step.slice(5).split(",").map(Number)

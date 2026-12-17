@@ -33,6 +33,7 @@
 #                                                          (drag: pressed at the
 #                                                          first point, let go at
 #                                                          the second)
+#                back=120,48                               the mouse's back button
 #                wheel=120,48,-120                         a mouse wheel at a
 #                                                          point: notches of 120,
 #                                                          negative down the page
