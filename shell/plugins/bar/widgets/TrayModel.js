@@ -58,6 +58,11 @@ function activatesOnDoubleClick(item) {
   return !!item && !item.onlyMenu && String(item.id || "").indexOf("wine-") === 0
 }
 
+// Which buttons on the tray's arrow open the card that pins and hides icons.
+function arrowOpensManage(button, leftButton, rightButton) {
+  return button === leftButton || button === rightButton
+}
+
 // The stretch of the tray section, from `start` and `length` long along the
 // bar, that the drawer's clip, from `clipStart` and `clipLength` long, shows:
 // { start, length }, or null while it shows none of it. An empty section
@@ -80,6 +85,7 @@ if (typeof module !== "undefined") {
     entryId: entryId,
     layoutHasWidget: layoutHasWidget,
     ownedByKarchy: ownedByKarchy,
-    activatesOnDoubleClick: activatesOnDoubleClick
+    activatesOnDoubleClick: activatesOnDoubleClick,
+    arrowOpensManage: arrowOpensManage
   }
 }

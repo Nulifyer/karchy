@@ -298,8 +298,11 @@ BarWidget {
           height: implicitHeight
           x: root.fixedAtStart ? 0 : root.revealExtent
           text: Icons.glyph(root.fixedAtStart ? "ui.chevron.right" : "ui.chevron.left")
+          // Pointing at it opens the drawer; a click opens the card that
+          // pins and hides icons.
+          accessibleName: Commons.I18n.t("tray.title")
           onPressed: function(button) {
-            if (button === Qt.RightButton) root.managePopupOpen = !root.managePopupOpen
+            if (TrayModel.arrowOpensManage(button, Qt.LeftButton, Qt.RightButton)) root.managePopupOpen = !root.managePopupOpen
           }
         }
 
@@ -389,8 +392,11 @@ BarWidget {
           y: root.fixedAtStart ? 0 : root.revealExtent
           text: Icons.glyph(root.fixedAtStart ? "ui.chevron.right" : "ui.chevron.left")
           textRotation: 90
+          // Pointing at it opens the drawer; a click opens the card that
+          // pins and hides icons.
+          accessibleName: Commons.I18n.t("tray.title")
           onPressed: function(button) {
-            if (button === Qt.RightButton) root.managePopupOpen = !root.managePopupOpen
+            if (TrayModel.arrowOpensManage(button, Qt.LeftButton, Qt.RightButton)) root.managePopupOpen = !root.managePopupOpen
           }
         }
 

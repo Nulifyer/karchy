@@ -121,6 +121,14 @@
 #                        reached the low-power state, none for no sleep yet).
 #                        The rest of the system bus (NetworkManager, BlueZ,
 #                        logind) is then not there
+#   the tray's icons     with RENDER_TRAY="<id>[:menu] ..." those apps' icons,
+#                        on a session bus of the window's own (fake-tray.py):
+#                        one named with :menu publishes a D-Bus menu, one
+#                        without draws its own, as a Windows app under Wine
+#                        does. What the items are asked is written to
+#                        <out>/tray-calls.txt, "<id> ContextMenu 0 0". The
+#                        rest of this desktop's session bus is then not
+#                        there (TrayGallery.qml)
 #   hyprctl              answers nothing: there is no compositor
 #   wl-copy              takes what is copied and leaves this desktop's clipboard
 #                        alone
@@ -246,6 +254,34 @@ if [[ -n ${RENDER_UPOWER:-} ]]; then
   bus="$bus $!"
   sleep 0.5
   buses=(DBUS_SYSTEM_BUS_ADDRESS="unix:path=$socket" RENDER_UPOWER="$RENDER_UPOWER")
+fi
+
+# Stand-in tray icons on a session bus of this window's own (RENDER_TRAY).
+if [[ -n ${RENDER_TRAY:-} ]]; then
+  command -v dbus-daemon >/dev/null || { echo "shell-render: RENDER_TRAY needs dbus-daemon" >&2; exit 2; }
+  session=$work/session_bus_socket
+  # A bus that starts no service of this computer's.
+  cat >"$work/session-bus.conf" <<BUS
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:path=$session</listen>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+BUS
+  dbus-daemon --config-file="$work/session-bus.conf" --nofork --nopidfile &
+  bus="$bus $!"
+  for _ in $(seq 50); do [[ -S $session ]] && break; sleep 0.1; done
+  : >"$out/tray-calls.txt"
+  # shellcheck disable=SC2086 # one item a word
+  python3 "$here/fake-tray.py" "unix:path=$session" "$out/tray-calls.txt" $RENDER_TRAY &
+  bus="$bus $!"
+  buses+=(DBUS_SESSION_BUS_ADDRESS="unix:path=$session")
 fi
 
 shots=$(printf '%s\n' "$@")
