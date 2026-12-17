@@ -4,7 +4,8 @@
 # picture larger than 4K is capped, so the recorder stays on H.264: a region by
 # its real pixels on the monitors it lies on, a monitor by its own size as it
 # is turned, the picked monitor and not the focused one. A region within 4K
-# is recorded at its own pixels. And the webcam list its overlay picks from.
+# is recorded at its own pixels. What a stopped recording is saved with: its
+# index at the front (faststart). And the webcam list its overlay picks from.
 # Usage: tests/screenrecording.sh [repo root]
 set -uo pipefail
 root=$(realpath "${1:-.}")
@@ -80,6 +81,51 @@ check "--resolution wins over the cap" "$(recorded chosen "2000,100 2560x1408" -
 check "a picked 6K monitor that hasn't the focus: 4K" "$(recorded picked "monitor:DP-2")" "3840x2160"
 check "a picked 5K monitor turned upright: 4K upright" "$(recorded turned "monitor:DP-3")" "2160x3840"
 check "the focused 1080p monitor: its own size" "$(recorded focused "" --fullscreen)" "0x0"
+
+# Stopping a recording: the pass that trims and saves it. The recorder is a
+# stand-in that counts as running until it is told to stop, ffprobe finds
+# sound or none, and ffmpeg writes down what it is asked and makes its file.
+cat >"$tmp/bin/ffmpeg" <<'FAKE'
+#!/bin/bash
+printf '%s\n' "$*" >>"$TEST_FFMPEG"
+for arg in "$@"; do
+  [[ $arg == *-processed.mp4 ]] && echo saved >"$arg"
+done
+exit 0
+FAKE
+cat >"$tmp/bin/ffprobe" <<'FAKE'
+#!/bin/bash
+[[ $* == *"-select_streams a "* && -n $TEST_SOUND ]] && echo audio
+exit 0
+FAKE
+cat >"$tmp/stopping" <<'FAKE'
+#!/bin/bash
+[[ $* == *"--signal INT"* ]] && touch "$TEST_STOPPED"
+[[ ! -e $TEST_STOPPED || $* == *"--signal INT"* ]]
+FAKE
+chmod +x "$tmp/bin/ffmpeg" "$tmp/bin/ffprobe" "$tmp/stopping"
+
+# stopped NAME [SOUND]: what ffmpeg was asked to save the recording with.
+stopped() {
+  local run=$tmp/$1
+  mkdir -p "$run/videos" "$run/home" "$run/bin"
+  cp "$tmp/stopping" "$run/bin/karchy-capture-screenrecording-process"
+  echo raw >"$run/videos/recording.mp4"
+  echo "$run/videos/recording.mp4" >"$run/karchy-screenrecord-filename"
+  echo $$ >"$run/karchy-screenrecord-pid"
+  env -u KARCHY_SCREENRECORD_USE_PORTAL -u KARCHY_SCREENRECORD_DEBUG \
+    PATH="$run/bin:$tmp/bin:$root/bin:$PATH" KARCHY_PATH="$root" HOME="$run/home" XDG_RUNTIME_DIR="$run" \
+    KARCHY_SCREENRECORD_DIR="$run/videos" TEST_FFMPEG="$run/ffmpeg" TEST_STOPPED="$run/stopped" TEST_SOUND="${2:-}" \
+    LANG=C LC_ALL=C "$root/bin/karchy-capture-screenrecording" --stop-recording >/dev/null 2>&1
+  grep -- '-processed.mp4' "$run/ffmpeg" 2>/dev/null || echo "not saved"
+}
+
+saved=$(stopped silent)
+check "a stopped recording is trimmed without being encoded again" "${saved%% -movflags*}" "-y -ss 0.1 -i $tmp/silent/videos/recording.mp4 -c:v copy"
+check "its index is at the front, so it plays while it downloads" "${saved#*-c:v copy }" "-movflags +faststart $tmp/silent/videos/recording-processed.mp4 -loglevel quiet"
+check "the saved file takes the recording's place" "$(cat "$tmp/silent/videos/recording.mp4") $(find "$tmp/silent/videos" -type f | wc -l)" "saved 1"
+saved=$(stopped sound yes)
+check "one with sound keeps the index at the front" "$(grep -c -- ' -movflags +faststart -ar 48000 -af ' <<<"$saved")" "1"
 
 # The webcam list (karchy-capture-webcam-list), whose first line is the camera
 # the overlay opens: one node for each camera, the one that captures; not an

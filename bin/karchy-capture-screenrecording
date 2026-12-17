@@ -625,8 +625,10 @@ finalize_recording() {
     video_codec=(-c:v libx264 -preset veryfast -crf 20)
   fi
 
-  # Trim the first frame, and normalize audio to -14 LUFS if present, in a single pass
-  local args=(-y -ss 0.1 -i "$latest" "${video_codec[@]}")
+  # Trim the first frame, normalize audio to -14 LUFS if present, and put the
+  # MP4's index at the front, so a browser or a chat app plays the video
+  # while it is still downloading, in a single pass.
+  local args=(-y -ss 0.1 -i "$latest" "${video_codec[@]}" -movflags +faststart)
   if ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 "$latest" 2>/dev/null | grep -q audio; then
     # Hard-mute the first 400ms to drop the PipeWire capture-open pop (a near-clipping
     # transient around 130-200ms that a gentle fade-in can't attenuate enough), then a
