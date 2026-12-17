@@ -1,0 +1,279 @@
+#!/bin/bash
+
+# karchy-laptop: what each sleep took from the battery. Before the computer
+# sleeps or hibernates this notes the battery's energy; after the wake it
+# works out how long the sleep lasted, how much it used and at what rate,
+# and on s2idle how much of it the hardware spent in its low-power state.
+# The last sleep is /run/karchy/last-sleep, the last 50 are
+# /var/lib/karchy/sleep-history.tsv; karchy-battery-status reads them for the
+# power panel and Settings › Power.
+# Installed as /usr/lib/systemd/system-sleep/karchy-sleep-stats.
+
+set -euo pipefail
+
+action=${1:-}
+sleep_type=${2:-suspend}
+
+power_supply_path=/sys/class/power_supply
+run_dir=/run/karchy
+state_dir=/var/lib/karchy
+suspend_stats_path=/sys/power/suspend_stats
+cpuidle_path=/sys/devices/system/cpu/cpuidle
+mem_sleep_path=/sys/power/mem_sleep
+uptime_path=/proc/uptime
+pmc_debug_path=/sys/kernel/debug/pmc_core
+amd_pmc_debug_path=/sys/kernel/debug/amd_pmc
+# A test (tests/sleep-stats.sh), running as itself, reads a made-up battery
+# and writes into a folder of its own; root reads the computer's and writes
+# to the system's, whatever its environment says (D-337).
+if ((EUID != 0)); then
+  power_supply_path=${KARCHY_POWER_SUPPLY_PATH:-$power_supply_path}
+  run_dir=${KARCHY_SLEEP_RUN_DIR:-$run_dir}
+  state_dir=${KARCHY_SLEEP_STATE_DIR:-$state_dir}
+  suspend_stats_path=${KARCHY_SUSPEND_STATS_PATH:-$suspend_stats_path}
+  cpuidle_path=${KARCHY_CPUIDLE_PATH:-$cpuidle_path}
+  mem_sleep_path=${KARCHY_MEM_SLEEP_PATH:-$mem_sleep_path}
+  uptime_path=${KARCHY_UPTIME_PATH:-$uptime_path}
+  pmc_debug_path=${KARCHY_PMC_DEBUG_PATH:-$pmc_debug_path}
+  amd_pmc_debug_path=${KARCHY_AMD_PMC_DEBUG_PATH:-$amd_pmc_debug_path}
+fi
+
+before_file=$run_dir/sleep-pre
+last_file=$run_dir/last-sleep
+history_file=$state_dir/sleep-history.tsv
+
+# A sysfs reading as a whole number, or nothing: some firmware leaves the
+# file in place and fails every read of it.
+read_int() {
+  local value
+  { value=$(<"$1"); } 2>/dev/null || return 1
+  [[ $value =~ ^-?[0-9]+$ ]] || return 1
+  echo "$value"
+}
+
+# Microseconds since boot, sleep included.
+read_uptime_us() {
+  local seconds
+  { read -r seconds _ <"$uptime_path"; } 2>/dev/null || return 1
+  awk -v t="$seconds" 'BEGIN { if (t + 0 <= 0) exit 1; printf "%.0f\n", t * 1000000 }'
+}
+
+# A battery of the computer's own, not a mouse's or a keyboard's.
+system_battery() {
+  [[ -r $1/type && $(<"$1/type") == "Battery" ]] || return 1
+  [[ ! -r $1/present || $(<"$1/present") != "0" ]] || return 1
+  [[ ! -r $1/scope || $(<"$1/scope") != "Device" ]]
+}
+
+# 1 while a charger feeds the computer. A barrel charger is Mains. Some
+# firmware reports a USB-C charger as a USB supply and leaves Mains offline
+# (a USB-PD charger on a programmable supply reads online as 2): that and a
+# wireless supply count while no battery of the computer's is running down.
+charger_online() {
+  local supply online discharging=false other=false
+  for supply in "$power_supply_path"/*; do
+    [[ -r $supply/type ]] || continue
+    case $(<"$supply/type") in
+      Battery)
+        system_battery "$supply" && [[ -r $supply/status ]] || continue
+        case $(<"$supply/status") in
+          Charging) echo 1; return ;;
+          Discharging) discharging=true ;;
+        esac
+        ;;
+      Mains)
+        if [[ -r $supply/online && $(<"$supply/online") == "1" ]]; then
+          echo 1
+          return
+        fi
+        ;;
+      USB | USB_* | Wireless)
+        [[ -r $supply/online ]] || continue
+        [[ ! -r $supply/scope || $(<"$supply/scope") != "Device" ]] || continue
+        online=$(<"$supply/online")
+        if [[ $online == "1" ]] || [[ $online == "2" && $(<"$supply/type") != "Wireless" ]]; then
+          other=true
+        fi
+        ;;
+    esac
+  done
+  if [[ $other == "true" && $discharging == "false" ]]; then echo 1; else echo 0; fi
+}
+
+# How the computer sleeps: hibernation by its name, a suspend by the kernel's
+# mode (s2idle or deep).
+sleep_mode() {
+  local mode=""
+  if [[ $sleep_type != "hibernate" && $sleep_type != "hybrid-sleep" && -r $mem_sleep_path ]]; then
+    mode=$(sed -n 's/.*\[\([^]]*\)\].*/\1/p' "$mem_sleep_path")
+  fi
+  echo "${mode:-$sleep_type}"
+}
+
+# The energy in every battery of the computer's and what they hold when
+# full, in µWh. A battery that counts charge (µAh) is worked out at its
+# design voltage: the voltage right now recovers while the computer sleeps,
+# which would make a sleep look as if it charged the battery.
+battery_energy() {
+  local supply now=0 full=0 found=0 e_now e_full c_now c_full volts
+  for supply in "$power_supply_path"/*; do
+    system_battery "$supply" || continue
+    if e_now=$(read_int "$supply/energy_now") && e_full=$(read_int "$supply/energy_full") && (( e_full > 0 )); then
+      (( now += e_now, full += e_full, found += 1 ))
+    elif c_now=$(read_int "$supply/charge_now") && c_full=$(read_int "$supply/charge_full") && (( c_full > 0 )); then
+      volts=$(read_int "$supply/voltage_min_design" || read_int "$supply/voltage_now" || true)
+      if [[ -z $volts ]] || (( volts <= 0 )); then continue; fi
+      (( now += c_now * volts / 1000000, full += c_full * volts / 1000000, found += 1 ))
+    fi
+  done
+  (( found > 0 && full > 0 )) || return 1
+  printf '%s\t%s\n' "$now" "$full"
+}
+
+# The processor's counters of time in its low-power state (S0ix), in µs:
+# the kernel's 64-bit one, and the platform controller's where debugfs has it.
+lpi_us() {
+  read_int "$cpuidle_path/low_power_idle_system_residency_us" || true
+}
+
+pmc_us() {
+  if [[ -r $pmc_debug_path/slp_s0_residency_usec ]]; then
+    read_int "$pmc_debug_path/slp_s0_residency_usec" || true
+  elif [[ -r $amd_pmc_debug_path/s0ix_stats ]]; then
+    awk '/Residency Time:/ { print $3; exit }' "$amd_pmc_debug_path/s0ix_stats" 2>/dev/null || true
+  fi
+}
+
+# Whole or not at all: the readers never see half a file.
+write_file() {
+  local target=$1 dir tmp
+  dir=$(dirname "$target")
+  mkdir -p "$dir" || return 1
+  tmp=$(mktemp "$dir/.sleep-stats.XXXXXX") || return 1
+  cat >"$tmp"
+  chmod 0644 "$tmp"
+  mv -fT "$tmp" "$target"
+}
+
+within() {
+  awk -v part="$1" -v whole="$2" 'BEGIN { exit !(part >= 0 && part <= whole * 1.05) }'
+}
+
+case $action in
+  pre)
+    energy=$(battery_energy) || exit 0
+    IFS=$'\t' read -r now_uwh full_uwh <<<"$energy"
+    uptime_us=$(read_uptime_us) || exit 0
+    write_file "$before_file" <<EOF
+uptime_us	$uptime_us
+now_uwh	$now_uwh
+full_uwh	$full_uwh
+charger	$(charger_online)
+mode	$(sleep_mode)
+lpi_us	$(lpi_us)
+pmc_us	$(pmc_us)
+EOF
+    ;;
+  post)
+    [[ -r $before_file ]] || exit 0
+    before_uptime="" before_now="" before_full="" before_charger=0 before_mode="" before_lpi="" before_pmc=""
+    while IFS=$'\t' read -r key value; do
+      case $key in
+        uptime_us) before_uptime=$value ;;
+        now_uwh) before_now=$value ;;
+        full_uwh) before_full=$value ;;
+        charger) before_charger=$value ;;
+        mode) before_mode=$value ;;
+        lpi_us) before_lpi=$value ;;
+        pmc_us) before_pmc=$value ;;
+      esac
+    done <"$before_file"
+    rm -f "$before_file"
+    [[ $before_uptime =~ ^[0-9]+$ && $before_now =~ ^[0-9]+$ && $before_full =~ ^[0-9]+$ ]] || exit 0
+
+    energy=$(battery_energy) || exit 0
+    IFS=$'\t' read -r after_now _ <<<"$energy"
+    after_uptime=$(read_uptime_us) || exit 0
+    slept_us=$(( after_uptime - before_uptime ))
+    duration=$(( (slept_us + 500000) / 1000000 ))
+    (( slept_us > 0 && duration > 0 )) || exit 0
+
+    # On the charger at either end, or more in the battery than before: the
+    # sleep didn't run on the battery, so it has no drain to report.
+    used_uwh=$(( before_now - after_now ))
+    charger=0
+    if [[ $before_charger == "1" || $(charger_online) == "1" ]] || (( used_uwh < 0 )); then
+      charger=1
+    fi
+
+    # The share of an s2idle sleep the hardware spent in its low-power state.
+    # last_hw_sleep and the platform controller's counter come from a 32-bit
+    # register of microseconds that starts again every 71.6 minutes, so a
+    # longer sleep can read far too low: such a reading is dropped where the
+    # kernel's 64-bit counter shows the sleep outlasted the register, and that
+    # counter is used.
+    hardware_share=""
+    if [[ $before_mode == "s2idle" ]]; then
+      register=4294967296
+      after_lpi=$(lpi_us)
+      after_pmc=$(pmc_us)
+      lpi_delta="" pmc_delta=""
+      [[ $before_lpi =~ ^[0-9]+$ && $after_lpi =~ ^[0-9]+$ ]] && lpi_delta=$(( after_lpi - before_lpi ))
+      [[ $before_pmc =~ ^[0-9]+$ && $after_pmc =~ ^[0-9]+$ ]] && pmc_delta=$(( after_pmc - before_pmc ))
+      [[ $lpi_delta =~ ^[0-9]+$ ]] && within "$lpi_delta" "$slept_us" || lpi_delta=""
+
+      hardware_us=""
+      for reading in "$(read_int "$suspend_stats_path/last_hw_sleep" || true)" "$pmc_delta"; do
+        [[ $reading =~ ^[0-9]+$ ]] || continue
+        if (( reading > 0 && reading < register )) && [[ -n $lpi_delta ]] && (( lpi_delta > register )) \
+          && within "$(( reading + register ))" "$slept_us"; then
+          continue
+        fi
+        if within "$reading" "$slept_us"; then
+          hardware_us=$reading
+          break
+        fi
+      done
+      [[ -n $hardware_us ]] || hardware_us=$lpi_delta
+      if [[ -n $hardware_us ]]; then
+        hardware_share=$(awk -v part="$hardware_us" -v whole="$slept_us" 'BEGIN {
+          share = part / whole * 100
+          printf "%.0f", (share > 100 ? 100 : share)
+        }')
+      fi
+    fi
+
+    # A rate needs a sleep long enough to measure: five minutes.
+    read -r used_percent used_wh percent_per_hour watts < <(awk \
+      -v used="$used_uwh" -v full="$before_full" -v seconds="$duration" -v charger="$charger" 'BEGIN {
+        if (charger == 1 || full <= 0) { print "0 0 - -"; exit }
+        percent = used / full * 100
+        wh = used / 1000000
+        if (seconds >= 300) printf "%.1f %.2f %.2f %.2f\n", percent, wh, percent * 3600 / seconds, wh * 3600 / seconds
+        else printf "%.1f %.2f - -\n", percent, wh
+      }')
+    [[ $percent_per_hour != "-" ]] || percent_per_hour=""
+    [[ $watts != "-" ]] || watts=""
+
+    woke=$(date +%s)
+    write_file "$last_file" <<EOF
+timestamp	$woke
+mode	$before_mode
+duration_s	$duration
+ac_plugged	$charger
+delta_pct	$used_percent
+delta_wh	$used_wh
+drain_pct_hr	$percent_per_hour
+drain_w	$watts
+s0ix_pct	$hardware_share
+EOF
+
+    {
+      [[ ! -r $history_file ]] || tail -n 49 "$history_file"
+      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' \
+        "$woke" "$before_mode" "$duration" "$charger" \
+        "$used_percent" "$used_wh" "$percent_per_hour" "$watts" "$hardware_share"
+    } | write_file "$history_file"
+    ;;
+esac
+exit 0

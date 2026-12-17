@@ -300,6 +300,8 @@ jobs:
         run: tests/terminal-oom.sh
       - name: bees stops on battery and starts on AC, whichever supply the charger is
         run: tests/bees-power.sh
+      - name: What a sleep used, the battery's health and the standby time, from a made-up battery
+        run: tests/sleep-stats.sh
       - name: An update does not reload a Hyprland whose binary it replaced
         run: tests/restart-hyprctl.sh
 

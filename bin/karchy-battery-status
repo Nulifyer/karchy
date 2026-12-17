@@ -6,6 +6,9 @@
 shell_output=false
 power_supply_path="${KARCHY_POWER_SUPPLY_PATH:-/sys/class/power_supply}"
 charge_record="${KARCHY_CHARGE_LIMIT_RECORD:-/etc/karchy/charge-limit}"
+# What karchy-laptop's sleep hook (karchy-sleep-stats) wrote about the sleeps.
+sleep_run_dir="${KARCHY_SLEEP_RUN_DIR:-/run/karchy}"
+sleep_state_dir="${KARCHY_SLEEP_STATE_DIR:-/var/lib/karchy}"
 
 case "${1:-}" in
   "")
@@ -59,6 +62,8 @@ percentage=$(awk '/percentage/ { print int($2); exit }' <<<"$battery_info")
 capacity=$(awk '/energy-full:/ { printf "%d", $2; exit }' <<<"$battery_info")
 energy=$(awk '/^ *energy:/ { print $2; exit }' <<<"$battery_info")
 energy_full=$(awk '/energy-full:/ { print $2; exit }' <<<"$battery_info")
+energy_full_design=$(awk '/energy-full-design:/ { print $2; exit }' <<<"$battery_info")
+upower_capacity=$(awk '/^ *capacity:/ { gsub(/%/, "", $2); print $2; exit }' <<<"$battery_info")
 upower_hours=$(awk '/time to (empty|full)/ { print ($5 ~ /^minute/ ? $4 / 60 : $4); exit }' <<<"$battery_info")
 power_rate_raw=$(awk '/energy-rate/ { print $2; exit }' <<<"$battery_info")
 native_path=$(awk '/native-path/ { print $2; exit }' <<<"$battery_info")
@@ -184,6 +189,101 @@ if [[ $ac_online == "true" && -n $threshold_end ]]; then
   fi
 fi
 
+# What a full charge holds of what it held when new, in percent: from the two
+# energies, or the figure given instead.
+battery_health() {
+  awk -v full="$1" -v design="$2" -v given="$3" 'BEGIN {
+    health = 0
+    if (full + 0 > 0 && design + 0 > 0) health = full / design * 100
+    else if (given + 0 > 0) health = given + 0
+    if (health <= 0) exit
+    printf "%d", int((health > 100 ? 100 : health) + 0.5)
+  }'
+}
+
+# A small reading with the figures that tell it from the next: one decimal
+# from 1 up, two under it, no trailing zeros ("1.2", "0.45", "0.4").
+format_small() {
+  awk -v value="$1" 'BEGIN {
+    text = sprintf((value + 0 >= 1 ? "%.1f" : "%.2f"), value)
+    sub(/0+$/, "", text)
+    sub(/\.$/, "", text)
+    print text
+  }'
+}
+
+# How long the battery lasts asleep, in days and hours past a day.
+format_standby() {
+  local hours=$1
+  if (( hours < 24 )); then
+    karchy-i18n battery.durationHours "$hours"
+  elif (( hours % 24 == 0 )); then
+    karchy-i18n battery.durationDays "$(( hours / 24 ))"
+  else
+    karchy-i18n battery.durationDaysHours "$(( hours / 24 ))" "$(( hours % 24 ))"
+  fi
+}
+
+# The last sleep on battery long enough to measure (five minutes), as
+# karchy-sleep-stats recorded it: the newest one, or the newest such in the
+# last seven days of its history (after a restart, a short nap or a sleep on
+# the charger). Sets the sleep_* variables; false when there is none.
+read_last_sleep() {
+  local key value
+  sleep_mode="" sleep_seconds="" sleep_charger=0 sleep_used="" sleep_per_hour="" sleep_watts="" sleep_hardware=""
+  while IFS=$'\t' read -r key value; do
+    case $key in
+      mode) sleep_mode=$value ;;
+      duration_s) sleep_seconds=$value ;;
+      ac_plugged) sleep_charger=$value ;;
+      delta_pct) sleep_used=$value ;;
+      drain_pct_hr) sleep_per_hour=$value ;;
+      drain_w) sleep_watts=$value ;;
+      s0ix_pct) sleep_hardware=$value ;;
+    esac
+  done
+  [[ $sleep_charger == "0" && $sleep_seconds =~ ^[0-9]+$ ]] && (( sleep_seconds >= 300 ))
+}
+
+last_sleep() {
+  local last=$sleep_run_dir/last-sleep history=$sleep_state_dir/sleep-history.tsv
+  if [[ -r $last ]] && read_last_sleep <"$last"; then
+    return 0
+  fi
+  [[ -r $history ]] || return 1
+  # timestamp, mode, seconds, charger, percent used, Wh used, percent an hour,
+  # watts, share in the hardware's low-power state.
+  read_last_sleep < <(awk -F'\t' -v since="$(( $(date +%s) - 7 * 86400 ))" '
+    $1 ~ /^[0-9]+$/ && $1 + 0 >= since && $4 == "0" && $3 ~ /^[0-9]+$/ && $3 + 0 >= 300 { line = $0 }
+    END {
+      if (line == "") exit
+      split(line, f, "\t")
+      printf "mode\t%s\nduration_s\t%s\nac_plugged\t%s\ndelta_pct\t%s\ndrain_pct_hr\t%s\ndrain_w\t%s\ns0ix_pct\t%s\n", f[2], f[3], f[4], f[5], f[7], f[8], f[9]
+    }' "$history")
+}
+
+# The energy in every battery of the computer's, in Wh, when each one gives
+# it: a second battery counts towards how long the computer lasts asleep.
+batteries_energy() {
+  local supply microwatthours=0 present=0 read=0 energy_now charge_now volts
+  for supply in "$power_supply_path"/*; do
+    [[ -r $supply/type && $(<"$supply/type") == "Battery" ]] || continue
+    [[ ! -r $supply/present || $(<"$supply/present") != "0" ]] || continue
+    [[ ! -r $supply/scope || $(<"$supply/scope") != "Device" ]] || continue
+    (( present += 1 ))
+    if energy_now=$(read_sysfs_number "$supply/energy_now"); then
+      (( microwatthours += energy_now, read += 1 ))
+    elif charge_now=$(read_sysfs_number "$supply/charge_now"); then
+      volts=$(read_sysfs_number "$supply/voltage_min_design" || read_sysfs_number "$supply/voltage_now" || true)
+      if [[ -n $volts ]] && (( volts > 0 )); then
+        (( microwatthours += charge_now * volts / 1000000, read += 1 ))
+      fi
+    fi
+  done
+  (( present > 0 && read == present && microwatthours > 0 )) || return 1
+  awk -v microwatthours="$microwatthours" 'BEGIN { print microwatthours / 1000000 }'
+}
+
 if [[ $shell_output == "true" ]]; then
   printf 'percentage\t%s\n' "${percentage}%"
   if [[ $charge_holding == "true" ]]; then
@@ -201,11 +301,46 @@ if [[ $shell_output == "true" ]]; then
 
   [[ -n $cycles ]] && printf 'cycles\t%s\n' "$cycles"
 
+  # Battery health: what a full charge holds now of what it held when new,
+  # from UPower's energies, its own figure, or the battery's sysfs files.
+  health=$(battery_health "$energy_full" "$energy_full_design" "$upower_capacity")
+  if [[ -z $health ]]; then
+    sysfs_full=$(read_sysfs_number "$battery_path/energy_full" || read_sysfs_number "$battery_path/charge_full" || true)
+    sysfs_design=$(read_sysfs_number "$battery_path/energy_full_design" || read_sysfs_number "$battery_path/charge_full_design" || true)
+    health=$(battery_health "$sysfs_full" "$sysfs_design" "")
+  fi
+  [[ -n $health ]] && printf 'health\t%s\n' "${health}%"
+
   if [[ -n $threshold_end ]]; then
     if [[ -n $threshold_start && $threshold_start != "$threshold_end" ]]; then
       printf 'threshold\t%s-%s%%\n' "$threshold_start" "$threshold_end"
     else
       printf 'threshold\t%s%%\n' "$threshold_end"
+    fi
+  fi
+
+  # What the last sleep on battery used, and how long the battery would last
+  # asleep at that rate from the charge it has now.
+  if last_sleep && sleep_time=$(format_duration "$(( (sleep_seconds + 30) / 60 ))") && [[ -n $sleep_time ]]; then
+    printf 'sleep_duration\t%s\n' "$sleep_time"
+    [[ -n $sleep_used ]] && printf 'sleep_used\t%s%%\n' "$sleep_used"
+    [[ -n $sleep_per_hour ]] && printf 'sleep_per_hour\t%s%%\n' "$(format_small "$sleep_per_hour")"
+    [[ -n $sleep_watts ]] && printf 'sleep_rate\t%sW\n' "$(format_small "$sleep_watts")"
+    # Only an s2idle sleep has a low-power state to reach or miss.
+    [[ $sleep_mode == "s2idle" && -n $sleep_hardware ]] && printf 'sleep_hardware\t%s%%\n' "$sleep_hardware"
+
+    energy_left=$(batteries_energy || echo "$energy")
+    standby_hours=$(awk \
+      -v energy="$energy_left" -v full="$energy_full" -v percent="$percentage" \
+      -v watts="$sleep_watts" -v per_hour="$sleep_per_hour" 'BEGIN {
+      if (energy + 0 <= 0 && full + 0 > 0) energy = full * percent / 100
+      if (energy + 0 > 0 && watts + 0 > 0) hours = energy / watts
+      else if (percent + 0 > 0 && per_hour + 0 > 0) hours = percent / per_hour
+      else exit
+      printf "%d", int(hours + 0.5)
+    }')
+    if [[ -n $standby_hours ]] && (( standby_hours > 0 )); then
+      printf 'sleep_standby\t%s\n' "$(format_standby "$standby_hours")"
     fi
   fi
 

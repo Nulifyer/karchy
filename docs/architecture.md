@@ -40,7 +40,7 @@ The PKGBUILDs live in `packaging/pkgbuilds/`, next to the code they package, so 
 | `karchy-settings` | `/etc` defaults, user and system unit drop-ins, lock-screen PAM, `/etc/skel` starter configs (no `shell.json`: a user's file holds only differences, D-92) | `system/ config/ default/systemd/user` |
 | `karchy-themes` | `/usr/share/karchy/themes` | `themes/` |
 | `karchy-desktop` | meta: the packages above plus the session, services, fonts and apps | — |
-| `karchy-laptop` | meta: power-profiles-daemon, bolt (USB4 docks), sof-firmware; lid and sleep drop-ins | `system/laptop` |
+| `karchy-laptop` | meta: power-profiles-daemon, bolt (USB4 docks), sof-firmware; lid and sleep drop-ins; `karchy-sleep-stats`, the sleep hook that records what each sleep used | `system/laptop` |
 | `karchy-nvidia` | meta: NVIDIA modules for both kernels, utils, VA-API | — |
 | `karchy-nvidia-580xx` | meta: the same for Maxwell, Pascal and Volta, with NVIDIA's 580xx driver; provides and conflicts with `karchy-nvidia` | — |
 | `karchy-podman` | optional (Quick install › System › Podman): rootless Podman with `podman-docker` and `docker-compose`, Podman's user socket enabled for all, DOCKER_HOST, compose and docker-notice settings; replaces `karchy-containers` (D-164) | `packaging/pkgbuilds/karchy-podman` |

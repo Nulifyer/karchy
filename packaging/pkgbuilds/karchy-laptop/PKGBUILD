@@ -40,6 +40,9 @@ package() {
   ln -s ../karchy-charge-limit.service "$pkgdir/usr/lib/systemd/system/multi-user.target.wants/karchy-charge-limit.service"
   install -Dm644 91-karchy-charge-limit.rules "$pkgdir/usr/lib/udev/rules.d/91-karchy-charge-limit.rules"
   install -Dm755 charge-limit-wake "$pkgdir/usr/lib/systemd/system-sleep/karchy-charge-limit"
+  # What each sleep took from the battery, for the power panel and
+  # Settings › Power (/run/karchy/last-sleep, /var/lib/karchy/sleep-history.tsv).
+  install -Dm755 sleep-stats "$pkgdir/usr/lib/systemd/system-sleep/karchy-sleep-stats"
   cd "$srcdir/karchy/system/polkit"
   install -Dm644 actions/org.karchy.charge-limit.policy "$pkgdir/usr/share/polkit-1/actions/org.karchy.charge-limit.policy"
   install -Dm644 rules.d/50-karchy-charge-limit.rules "$pkgdir/usr/share/polkit-1/rules.d/50-karchy-charge-limit.rules"

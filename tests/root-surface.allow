@@ -207,6 +207,7 @@ root /usr/lib/NetworkManager/dispatcher.d/92-karchy-auto-timezone dispatcher pos
 root /usr/lib/NetworkManager/dispatcher.d/95-karchy-dns dispatcher posix-sh -- network change: karchy's DNS
 root /usr/lib/systemd/system-sleep/fprintd-resume sleep -- restarts fprintd after a wake
 root /usr/lib/systemd/system-sleep/karchy-charge-limit sleep -- the charge limit again after a wake
+root /usr/lib/systemd/system-sleep/karchy-sleep-stats sleep -- what each sleep took from the battery, from sysfs to /run/karchy/last-sleep and /var/lib/karchy/sleep-history.tsv (test paths only when not root)
 root /usr/share/karchy/bin/karchy-hyprland-reload-guard pacman-hook -- talks to each session's Hyprland as its owner; every name and value from there checked
 root /usr/share/karchy/bin/karchy-hibernation-available helper -- reads /sys/power, /proc/swaps and the kernel line (test paths only when not root)
 root /usr/share/karchy/bin/karchy-localsend-firewall helper,systemd -- ufw rules for LocalSend's port

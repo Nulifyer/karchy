@@ -66,6 +66,8 @@
   "battery.criticalBodyHibernate": "Battery is down to %1%. Plug in now, or the computer will hibernate shortly.",
   "battery.criticalBodyPowerOff": "Battery is down to %1%. Plug in now or save your work: the computer will shut down shortly.",
   "battery.criticalTitle": "Battery almost empty",
+  "battery.durationDays": "%1d",
+  "battery.durationDaysHours": "%1d %2h",
   "battery.durationHours": "%1h",
   "battery.durationHoursMinutes": "%1h %2m",
   "battery.durationMinutes": "%1m",
