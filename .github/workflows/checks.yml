@@ -191,6 +191,8 @@ jobs:
       - run: sudo apt-get install -y lua5.4 && sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua
       - name: Which window is in front, Alt+Tab and a floating workspace's halves (D-159, D-165)
         run: lua tests/window-stacking.lua
+      - name: Which windows tile and which float (D-380)
+        run: python3 tests/window-rules.py
       - name: The look karchy hands Hyprland, its animation speeds, variable refresh and direct scanout left off, and Glassy's blur
         run: lua tests/hyprland-look.lua
       - name: karchy desktop, window and app answer in karchy's workspace numbers, pick windows and apps, and take screenshots without an overlay (D-352)
