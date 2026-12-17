@@ -52,6 +52,7 @@ assert.match(M.runMessage({ state: "running", step: "Warten", stepId: "password"
 assert.strictEqual(M.stepId({ step: "Checking for updates" }), "check")
 assert.strictEqual(M.stepId({ step: "Checking for updates", stepId: "check" }), "check")
 assert.strictEqual(M.runMessage({ state: "done", message: "Installiert, aber 1 Migration schlug fehl.", messageId: "migrationsFailed", finished: ago(1) }, now).kind, "warning")
+assert.strictEqual(M.runMessage({ state: "done", message: "Installiert, aber nicht jedes AUR-Paket.", messageId: "aurNotUpdated", finished: ago(1) }, now).kind, "warning")
 assert.strictEqual(M.runMessage({ state: "done", message: "Installed, but this is a hold's line", messageId: "", finished: ago(1) }, now), null)
 
 // Update history (karchy-update-history, D-199).

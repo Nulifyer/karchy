@@ -1394,6 +1394,8 @@
   "update.stillNeeded": "%1 stays: another installed package still needs it",
   "update.paruReview": "paru shows what changed in each AUR package's build files; review it before you continue",
   "update.aurUpdated": "AUR packages updated",
+  "update.aurNotUpdated": "Not every AUR package was updated; the next update tries them again.",
+  "update.installedAurNotUpdated": "Installed, but not every AUR package was updated; the next update tries them again.",
   "update.pacnewWait": {
     "one": "%1 updated config file waits beside your changed one:",
     "other": "%1 updated config files wait beside your changed ones:"

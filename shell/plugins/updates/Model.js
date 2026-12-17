@@ -227,9 +227,10 @@ function runMessage(run, now) {
   if (run.state === "done" && run.restart)
     return { kind: "warning", text: Words.t("updates.restartToFinish", "Restart to finish installing the updates."), action: "restart" }
   if (!recent) return null
-  // Installed, but a migration failed: by its id, or by its English words
-  // in a file written before messageId.
-  if (run.state === "done" && run.message && (run.messageId !== undefined ? run.messageId === "migrationsFailed" : run.message.indexOf("Installed, but") === 0))
+  // Installed, but a migration failed or an AUR package wasn't updated: by
+  // its id, or by its English words in a file written before messageId.
+  if (run.state === "done" && run.message && (run.messageId !== undefined
+      ? run.messageId === "migrationsFailed" || run.messageId === "aurNotUpdated" : run.message.indexOf("Installed, but") === 0))
     return { kind: "warning", text: run.message, action: "" }
   if (run.state === "done" && run.before && run.after && run.before !== run.after) {
     var pair = versionPair(run.before, run.after)

@@ -27,7 +27,9 @@
 #      versions are held back (--ignore, karchy-update-hold, D-227) and the
 #      rest is updated; the check and the Updates window say so in one line,
 #      and from 3 days on for how long (karchy-update-notices hold, D-232)
-#   5. AUR packages (paru)
+#   5. AUR packages (paru). One that fails to build doesn't stop the
+#      update: the step and the summary say the AUR packages were not all
+#      updated, and the rest runs
 #   6. config files left as .pacnew, then karchy migrations (the computer's
 #      part as root, then the person's own; D-198), the agent skills
 #      of the installed packages, with an agent's own skills folder brought
@@ -1026,18 +1028,33 @@ if ((${#retire_remove[@]} > 0)); then
 fi
 
 # ------------------------------------------------------------- 5. AUR packages
-step 4 "$(karchy-i18n update.step.aur)"
-step_state aur
-if [[ -n $aur_updates ]]; then
+# paru builds each AUR package here, from build files its own maintainer
+# changes: one that doesn't build, a download its source site refuses or a
+# review answered with no is that package's matter. The system packages are
+# installed by now, so the update goes on to what they need (migrations, the
+# desktop, the restart question) and says which step was left: paru's own
+# lines say why, and the next update finds the same packages again.
+aur_failed=false
+update_aur() {
+  local unattended=()
   if [[ $assume_yes == "true" ]]; then
-    env "${snap_skip[@]}" paru "${paru_skip[@]}" --color auto -Sua --noconfirm --skipreview
+    unattended=(--noconfirm --skipreview)
   else
     # paru shows each changed build script before building it with your
     # rights; read it before you continue (Arch Wiki, AUR).
     note "$(karchy-i18n update.paruReview)"
-    env "${snap_skip[@]}" paru "${paru_skip[@]}" --color auto -Sua
   fi
-  good "$(karchy-i18n update.aurUpdated)"
+  if env "${snap_skip[@]}" paru "${paru_skip[@]}" --color auto -Sua "${unattended[@]}"; then
+    good "$(karchy-i18n update.aurUpdated)"
+  else
+    aur_failed=true
+    warn "$(karchy-i18n update.aurNotUpdated)"
+  fi
+}
+step 4 "$(karchy-i18n update.step.aur)"
+step_state aur
+if [[ -n $aur_updates ]]; then
+  update_aur
 else
   good "Nothing to update"
 fi
@@ -1110,6 +1127,7 @@ else
   printf '%s✓ %s%s\n' "$green$bold" "$(karchy-i18n update.complete)" "$reset"
 fi
 [[ -z $held_line ]] || printf '  %s\n' "$held_line"
+[[ $aur_failed != "true" ]] || printf '  %s!%s %s %s%s%s\n' "$yellow" "$reset" "$(karchy-i18n update.aurNotUpdated)" "$dim" "$(karchy-i18n update.detailsAbove)" "$reset"
 if [[ -n $after && $after != "$before" ]]; then
   printf '  karchy %s → %s\n' "$before" "$after"
   notes=$(notes_url "$after")
@@ -1130,6 +1148,10 @@ if [[ ! -d /usr/lib/modules/$(uname -r) ]] || [[ $needs_restart == "true" ]]; th
 fi
 run_result="done"
 [[ -z $held_line ]] || run_message=$held_line
+if [[ $aur_failed == "true" ]]; then
+  run_message=$(karchy-i18n update.installedAurNotUpdated)
+  run_message_id=aurNotUpdated
+fi
 if ((${#failed_migrations[@]} > 0)); then
   run_message=$(karchy-i18n --count "${#failed_migrations[@]}" update.installedMigrationsFailed "${#failed_migrations[@]}")
   run_message_id=migrationsFailed
