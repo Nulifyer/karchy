@@ -2,7 +2,9 @@
 # karchy-network-band against stand-in nmcli, iw and busctl: a band is pinned
 # and taken off through wpa_supplicant, and refused, with nothing written,
 # while iwd holds the connection or when that can't be read. Automatic is
-# never refused, so a pin saved earlier can be taken off.
+# never refused, so a pin saved earlier can be taken off. The same for a saved
+# network that is not in use (karchy-network-profile set <uuid> band), where
+# NetworkManager's own setting says whether iwd will run it.
 #   tests/network-band.sh [path to karchy-network-band]
 set -u
 P=$(realpath "${1:-$(dirname "$0")/../bin/karchy-network-band}")
@@ -94,4 +96,45 @@ out=$(IWD=unreadable band 5 2>&1); rc=$?
 t "iwd runs and can't be read: refused, nothing written" \
   test "$rc:$(wc -c <"$T/log")" = "1:0"
 t "the refusal says the band is unchanged" grep -q "the band is unchanged" <<<"$out"
+
+# --- a saved network that is not in use (karchy-network-profile) ---
+# Nothing live to ask, so NetworkManager's setting says who will run it:
+# BACKEND is what its configuration has for wifi.backend.
+uuid=11111111-2222-3333-4444-555555555555
+cat >"$T/bin/nmcli" <<S
+#!/bin/bash
+log=$T/log
+S
+cat >>"$T/bin/nmcli" <<'S'
+case " $* " in
+  *" connection.type connection show uuid "*) echo "802-11-wireless" ;;
+  *" UUID,DEVICE connection show --active "*) ;;
+  " connection modify uuid "*) echo "$*" >>"$log" ;;
+esac
+exit 0
+S
+cat >"$T/bin/NetworkManager" <<'S'
+#!/bin/bash
+printf '[main]\nconfigure-and-quit=no\n\n[device]\n'
+if [[ -n ${BACKEND:-} ]]; then echo "wifi.backend=$BACKEND"; else echo "# wifi.backend=wpa_supplicant"; fi
+printf '\n[connection]\nwifi.powersave=2\n'
+S
+chmod +x "$T/bin/"*
+profile() { "$(dirname "$P")/karchy-network-profile" set "$uuid" band "$@"; }
+
+: >"$T/log"
+profile 5 2>"$T/err"; rc=$?
+t "a saved network, wpa_supplicant: a band is pinned" \
+  test "$rc:$(cat "$T/log")" = "0:connection modify uuid $uuid 802-11-wireless.band a"
+
+: >"$T/log"
+out=$(BACKEND=iwd profile 5 2>&1); rc=$?
+t "a saved network, NetworkManager set to iwd: a pin is refused" test "$rc" = 1
+t "the refusal says iwd chooses the band" grep -q "iwd runs it and chooses the band itself" <<<"$out"
+t "nothing is written" test ! -s "$T/log"
+
+: >"$T/log"
+BACKEND=iwd profile auto 2>"$T/err"; rc=$?
+t "a saved network, iwd: Automatic still takes a saved pin off" \
+  test "$rc:$(cat "$T/log")" = "0:connection modify uuid $uuid 802-11-wireless.band "
 exit "$fails"
