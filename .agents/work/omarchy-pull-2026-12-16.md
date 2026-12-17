@@ -1,6 +1,6 @@
 # Omarchy changes since v4.5.0, pulled in by hand, 2026-12-16
 
-Status: in progress
+Status: Phase 1 and Phase 2 on main; four decisions wait for the user
 Owner: Fable session of 2026-12-16 (coordinator); the user owns every decision on what to take
 Repository: /home/kyle/Projects/karchy
 Base: main `a1b24a3d`; Omarchy base `ac2690cd7` (v4.5.0), head `308f72900` (2026-12-15, newest tag v4.6.1)
@@ -12,9 +12,9 @@ karchy has Omarchy's security and bug fixes since v4.5.0 where karchy still had 
 
 ## Acceptance checks
 
-- [ ] Phase 1: the security and bug fixes are on main, `tools/checks` passes, nightly has published them (on main and checked; GitHub's VM jobs and the nightly release for `cc0d84e9` still to be seen)
+- [x] Phase 1: the security and bug fixes are on main, `tools/checks` passes, nightly has published them (`cc0d84e9`: GitHub's checks with both VM jobs passed, nightly released)
 - [x] Phase 1: what no harness reaches is checked in a VM (list under Risks and unknowns)
-- [ ] Phase 2: the features the user picked are on main, each tested
+- [x] Phase 2: the features the user picked are on main, each tested (all but "short toasts fit their text", which waits for the user's answer, and Firefox's updater, which has no home in karchy: D-377 (3))
 - [x] Phase 3: the four reports the user asked for (session without uwsm, qtengine, titlebars 0.7.4, the Display page compared)
 - [x] The user has seen a test toast before "short toasts fit their text" is ported (shown 2026-12-16; their answer decides the port)
 
@@ -88,17 +88,29 @@ From Omarchy's plugin registry work only the bar widget's in-flight load applies
 
 The workers' branches and worktrees are removed.
 
-Phase 2 started 2026-12-16 from `cc0d84e9`: four delegated workers on the power panel, lock and keys and the power menu, the menu and tray, and the clipboard and password card. The second four (network, Bluetooth and audio; Hyprland, apps and capture; commands and update; hardware and memory) follow. The coordinator integrates on `integrate` in `/home/kyle/Projects/karchy-upstream` and runs the VM checks each worker lists.
+Phase 2 is built (D-377 has the choices to keep): eight delegated workers, each in a worktree of its own, on the clipboard and password card; lock, keys and the power menu; the power panel; hardware and memory; the menu and tray; commands and update; Hyprland, apps and capture; network, Bluetooth and audio. The coordinator integrated them, ran each group's checks in a VM (under Risks and unknowns) and fixed what the VM found. The workers' branches and worktrees are removed.
 
-The user has the picture of one-line notifications fitted to their text (the prototype is uncommitted in `/home/kyle/Projects/karchy-toast`, branch `toast-fit`) and has not answered.
+Found by the VM after the workers' own checks passed, and fixed:
+
+- The Wi-Fi sign-in window on Brave Origin, karchy's default browser. A new profile there opens Brave Origin's buy-or-use-free question in a full-size window, and the sign-in page only after an answer. The sign-in profile now starts with the person's own answer (`brave.origin.free_tier_accepted` in `Local State`; `docs/maintenance.md` item 34). The stand-in browser of `tests/network-captive-portal.sh` could not have shown this.
+- Settings › Accessibility showed Animation effects on while a desktop drawn on the processor had them off: `karchy-settings-accessibility` read Hyprland's `false` as no answer. The same fault was on main for a line of the person's own.
+
+Not built: Firefox's own updater off (#20003). karchy ships no Firefox policy file to put it in; adding one (`policies.json` with `DisableAppUpdate`) is the user's to decide.
+
+Open with the user:
+
+- One-line notifications fitted to their text (#20532): the picture was shown 2026-12-16 (the prototype is uncommitted in `/home/kyle/Projects/karchy-toast`, branch `toast-fit`); a port also needs the notification service's layout and tests brought into line.
+- Titlebars 0.7.4 (report's reading: take it; the patch needs five small hand fixes and a VM check of the start-up order).
+- A session without uwsm (reading: wait) and qtengine (reading: leave Qt theming as it is).
+- The Display page (reading: adopt almost nothing; the facts line with pixel density is small). Whether neighbouring screens overlap after a scale or resolution change is still to be checked in a two-screen VM.
 
 Overlays after a monitor replug (Omarchy `1298c0e27`): not reproduced. In a two-screen VM on `cc0d84e9` the menu opened on Hyprland's focused monitor in 48 of 48 opens over 14 unplugs and plugs, opened at once after the second screen left and at once after it came back, with and without a focus change first. Not ported, by the user's "Reproduce first". A real monitor's hotplug timing was not tried.
 
-Which app is ended when memory runs out, before the hardware and memory group's change (VM with 3.9 GB of memory and 4 GB of swap, karchy at `cc0d84e9`): an idle app holding 2.2 GB and a runaway app adding 100 MB every 0.3 s, both units in `app.slice`. systemd-oomd ended the idle app first, at 90% of swap used ("top candidates": the idle unit, 1.9G of swap), and the runaway app ten seconds later. The shell and Hyprland stayed. So `ManagedOOMSwap=kill` in `default/systemd/user/app.slice.d/10-oomd.conf` takes the wrong app first, as Omarchy found; the same run is to be repeated on the group's change.
+Which app is ended when memory runs out (VM with 3.9 GB of memory and 4 GB of swap; an idle app holding 2.2 GB and a runaway app adding 100 MB every 0.3 s, both units in `app.slice`). Before, at `cc0d84e9`: systemd-oomd ended the idle app first, at 90% of swap used, and the runaway app ten seconds later. After: the runaway app is ended first, by the kernel's out-of-memory killer, the idle app is still running a minute later, the shell and Hyprland stay, and the notification reads "Out of memory / test-runaway was closed to free memory."
 
-Phase 3's four reports are written (delegated research, read by the coordinator, relayed to the user 2026-12-16): a session without uwsm (reading: wait; a `karchy-launch-app` wrapper is the cheap first step), qtengine (reading: leave Qt theming as it is), titlebars 0.7.4 (reading: take it; the patch needs five small hand fixes and a VM check of the start-up order), and the Display page (reading: adopt almost nothing; check whether neighbours overlap after a resize, and the facts line with pixel density is small). The user decides on each.
+Next action: the user's four decisions above; the overlap check in a two-screen VM; then the start-up and speed work as its own piece, and icon sets once the other session's icon work is on main.
 
-Next action: integrate the first four workers' branches as they return, start the second four, then the VM checks and the push.
+The host on 2026-12-16, 23:35: with a game running on the NVIDIA card, a second test VM with 3D was started while a first was installing. The NVIDIA driver logged that it could not map more graphics memory (`NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node`, then assertions in `gpu_vaspace.c`), the game crashed, and its last thread kept the driver's lock, which froze Hyprland and both VMs. So: on a desktop someone is using, test VMs run one at a time and without 3D (`KARCHY_VM_GL=0`) unless the 3D path is what is tested, and never beside a game.
 
 ## Risks and unknowns
 
@@ -116,3 +128,17 @@ Checked in a VM on 2026-12-16 (VM `upstream-check`: nightly as published, update
 Not reached in a VM: a lid (none there; `karchy-system-lid-open` was run by hand), and a suspend with the lock on.
 
 Not measured anywhere: real hardware for the battery, Bluetooth, Wi-Fi and audio fixes; they ran against stand-ins.
+
+Phase 2, checked in the same VM on the combined builds (updated with `karchy update` each time: exit 0, each new migration run once, no `.pacnew`, the shell logging no ERROR). Then `tests/vm-smoke.sh --update` in a new VM without 3D, on the commit that was pushed: 22 of 22 (nightly installed, updated to this build, both new migrations run once, no `.pacnew`, a second update finds nothing). It needs `tools/vm repo` running; without it `karchy update` ends with "Couldn't reach the package repositories".
+
+- Memory: the rules are live without a restart (`MemoryMin` 1 GB on `session.slice` and above, `ManagedOOMSwap` no longer set); `karchy-memory-watch.service` starts at the next sign-in; the out-of-memory run above.
+- Windows closed for a restart in one batch (three of three); the menu's Alt stand-in "Restart into firmware settings", its Back button, the mouse's back button.
+- The administrator's password card: a right password and Esc both close it within 0.4 s. The clipboard picker: the preview scrolls, Copy copies and closes, Clear all asks first. A wrong password on the lock screen says so (the shake itself was not caught in a picture).
+- Update: with an AUR helper that fails, the update says which part was left and finishes ("Update complete", exit 0, `aurNotUpdated`); with the approval dropped mid-way it asks for the password again and completes.
+- Hyprland: the animation speeds, no blur under a special workspace, `misc:vrr` 0; btop's window titled "btop"; a recording with `moov` before `mdat`; the Memory Saver policy written for Brave (the VM has 3.9 GB).
+- Without 3D (`KARCHY_VM_GL=0`): the session is marked, `animations:enabled` is false, the warning shows; Animation effects on brings them back and reset turns them off again.
+- `karchy drive mount` and `unmount` on a USB stick plugged in through QMP: by device, by folder, twice over, the system's volume refused, a name that is no drive.
+- The Wi-Fi sign-in window with NetworkManager's answer stood in ("portal", then "full"): a floating 900 by 760 window on the page, in a profile with mode 700, closed once online, the profile gone. Through the guest agent `nmcli networking connectivity check` is refused ("Not authorized"), so the command has to run in the person's own services (`systemd-run --user`).
+- The tray arrow's card on a click; the volume display and the sound panel on the VM's one-port sound card (no port named, as meant for a lone port).
+
+Not reached anywhere, Phase 2: a real battery and sleep for the power panel (the user's Framework: an hour on battery, a ten-minute sleep); a docked lid; a camera key; a headphone jack's port names; a Razer laptop, a MacBookPro12,1, a FocalTech reader, a Surface Pro 11; a Wine app's tray icon; a real captive portal; two Bluetooth devices of one name; an encrypted drive from `karchy drive mount`; the Uninstall button's whole flow by mouse.
