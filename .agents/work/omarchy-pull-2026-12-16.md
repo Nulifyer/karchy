@@ -13,7 +13,7 @@ karchy has Omarchy's security and bug fixes since v4.5.0 where karchy still had 
 ## Acceptance checks
 
 - [ ] Phase 1: the security and bug fixes are on main, `tools/checks` passes, nightly has published them
-- [ ] Phase 1: what no harness reaches is checked in a VM (list under Risks and unknowns)
+- [x] Phase 1: what no harness reaches is checked in a VM (list under Risks and unknowns)
 - [ ] Phase 2: the features the user picked are on main, each tested
 - [ ] Phase 3: the four reports the user asked for (session without uwsm, qtengine, titlebars 0.7.4, the Display page compared)
 - [ ] The user has seen a test toast before "short toasts fit their text" is ported
@@ -88,18 +88,21 @@ From Omarchy's plugin registry work only the bar widget's in-flight load applies
 
 The workers' branches (worktrees under `/home/kyle/.t3/worktrees/karchy/`, to remove once this is on main): `t3/port-omarchy-lock-sleep-fixes`, `t3/port-battery-hibernate-memory-fixes`, `t3/port-network-bluetooth-audio-fixes`, `t3/port-omarchy-display-capture-fixes`, `t3/port-shell-ui-mouse-tray-clock-fixes`, `t3/port-notification-clipboard-fixes`.
 
-Next action: `tools/checks` on `integrate`, the VM checks below, then local main and push; then the test toast for the user and Phase 2.
+Next action: `tools/checks` on the replayed branch, local main and push; then the test toast for the user and Phase 2.
 
 ## Risks and unknowns
 
-To check in a VM before or right after Phase 1 lands (no harness reaches them):
+Checked in a VM on 2026-12-16 (VM `upstream-check`: nightly as published, updated to this branch's build with `tests/vm-smoke.sh --update`, 22 of 22; then by hand through `tools/vm exec`, keys and `hyprctl`):
 
-- The screensaver ending when somebody is back: showing its overlay must not count as activity, or every screensaver ends after 3 s (short `screensaver.ac`, hands off, no `idle-monitor: active` in the 3 s after `process-start: screensaver`).
-- Input while the lock screen is dark wakes it: a window opening behind the lock must not light it.
-- The lock's idle monitor still reports idle, so the lock screen rests on its own.
-- Lid open after a "do nothing" lid close and after a suspend.
-- A real update that replaces Hyprland, with the reload guarded (`karchy-restart-hyprctl`).
-- The clock's resync timer units on a wake and a clock change.
-- Terminals after an out-of-memory kill in foot's server.
+- The screensaver with `screensaver.ac` 10 and hands off: it starts and stays; no `idle-monitor: active` follows `process-start: screensaver`.
+- Locked: the lock screen turns the screen off after 5 quiet seconds, a key turns it on, and it goes off again 5 seconds later. `karchy-system-lid-open` turns it on, and it goes off again.
+- A window opening behind a dark lock. Hyprland reports activity to an idle monitor that obeys inhibitors whenever it looks at its inhibitors again, which a window opening does; the lock's own monitor (`respectInhibitors: false`) does not see it. Locked by hand, the idle service then ran `karchy-system-wake` and the screen stayed on until the screen-off time. This was on nightly before these fixes. Fixed here: locked, the idle service leaves the screen to the lock screen (`tests/idle-service.js`). In the VM afterwards the screen stays off and a key turns it on.
+- The reload guard: a Hyprland whose binary was reinstalled (`/proc/<pid>/exe` ends in "(deleted)") gets no `configreloaded` from `KARCHY_RELOAD_SKIP_REPLACED=1 karchy-restart-hyprctl` and one without the variable; an untouched Hyprland gets one either way.
+- `karchy-clock-resync.timer` is active, and `timedatectl set-time` runs its service once, exit 0.
+- A terminal after an out-of-memory kill: `foot-server.service` capped at 250M, `tail /dev/zero` in the terminal is killed by the kernel, the terminal and its shell stay, the unit stays active.
+- The shell killed with SIGKILL: the plugin folder watcher ended with it, but the font watch (`gsettings monitor`) and `karchy-system-idle-inhibit watch` stayed, one more of each per kill. Fixed here: every long-running watcher starts through `setpriv --pdeathsig` (`tests/shell-watchers.sh` reads all of them). In the VM afterwards nothing the shell started outlives it.
+- `karchy-menu-select` through the real shell returns the chosen row and leaves nothing in `/tmp`; `karchy-launch-or-focus-tui btop` opens btop; the shell logged no ERROR.
+
+Not reached in a VM: a lid (none there; `karchy-system-lid-open` was run by hand), and a suspend with the lock on.
 
 Not measured anywhere: real hardware for the battery, Bluetooth, Wi-Fi and audio fixes; they ran against stand-ins.
