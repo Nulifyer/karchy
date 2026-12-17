@@ -176,7 +176,7 @@ eq(M.openAction({ mime: "application/x-shellscript", executable: true }), "open"
 // The app rows of a file's menu follow what is installed.
 const all = () => true, none = () => false
 const labels = (e, paths, has) => M.appActions(e, paths, "/d", has).map(a => a.label)
-eq(labels({ isDir: true }, ["/d/a"], all), ["Open in VS Code", "Open in Disktree", "Send with LocalSend"])
+eq(labels({ isDir: true }, ["/d/a"], all), ["Open in VS Code", "Send with LocalSend"])
 eq(labels({ isDir: true }, ["/d/a", "/d/b"], all), ["Open in VS Code", "Send with LocalSend"])
 eq(labels({ isDir: true }, ["/d/a"], none), [])
 eq(labels({ kind: "image" }, ["/d/p.png"], none), ["Set as background"])
@@ -186,6 +186,17 @@ eq(labels({ kind: "archive" }, ["/d/a.zip"], p => p === "xarchiver"), [])
 eq(M.appActions({ isDir: true }, ["/d/a", "/d/b"], "/d", all)[0].argv, ["code", "/d/a", "/d/b"])
 // A file with no local path (a server's share list) gets no app rows.
 eq(labels({ isDir: true }, [""], all), [])
+
+// Disk usage: a folder with a path, and what its map and status line say.
+eq([home, "/", "smb://nas/media", "trash:///", "drives", ""].map(M.canMeasure), [true, true, false, false, false, false])
+eq(M.usageText(12, 48.2e9), "12 items, 48.2 GB"); eq(M.usageText(1, 0), "1 item, 0 B")
+eq(M.measuredText(1234567, 2e9), "1,234,567 files, 2 GB")
+eq(M.moreText(1), "1 smaller item"); eq(M.unreadableText(2), "2 folders can't be opened")
+eq(M.usageTip({ path: "Projects/karchy", bytes: 2e9, more: 0 }, 8e9, "Home"), "Projects › karchy\n2 GB, 25% of Home")
+// The block for what is too small to draw, in a folder and in the one shown.
+eq(M.usageTip({ path: "Projects", bytes: 1e6, more: 30 }, 8e9, "Home"), "Projects › 30 smaller items\n1 MB, < 1% of Home")
+eq(M.usageTip({ path: "", bytes: 8e9, more: 3 }, 8e9, "Home"), "3 smaller items\n8 GB, 100% of Home")
+eq(M.usageTip({ path: "a", bytes: 0, more: 0 }, 0, "Home"), "a\n0 B, 0% of Home")
 
 // Properties' permissions: one class changed, the others kept.
 eq(M.accessOf(0o644, 6), "write"); eq(M.accessOf(0o644, 3), "read"); eq(M.accessOf(0o640, 0), "none")

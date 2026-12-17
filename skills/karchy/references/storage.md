@@ -28,6 +28,7 @@ btrfs shares and compresses data, so `du` and `df` disagree.
 
 - For how full a disk is, use `karchy-settings-storage usage`. `onDisk.data + onDisk.metadata` is what btrfs has written to the disk (the "Used" of `btrfs filesystem usage`), snapshots included, and `fsAvail` is the room left, an estimate. These are btrfs's own running totals, so they are always current.
 - What the files add up to, and what sharing, compression and snapshots account for, btrfs keeps no total of, and Settings › Storage doesn't show it (D-248). When the user asks, `sudo compsize -x <folder>` counts it from every file's metadata (`pacman -S compsize`; karchy doesn't install it). It takes from half a minute to many minutes on a full disk: ask first.
+- What takes up the space of a folder or a drive: `karchy-files --usage <folder>` opens it for the user in Files' Disk usage view (the home folder when none is named). Its sizes are what `du` counts: before compression, with shared blocks counted each time, snapshots and other drives left out. To read the figures yourself, use `du -xh --max-depth=1 <folder> | sort -h`.
 - When the disk is full, look at the snapshots before you delete user files. Read `snapshots.md` to remove snapshots.
 
 ## Freeing space

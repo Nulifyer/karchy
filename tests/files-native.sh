@@ -14,7 +14,7 @@ cmake --build "$build" -j"$(nproc)" >/dev/null
 
 mkdir -p "$repo/out"
 t=$(mktemp -d "$repo/out/files-native.XXXXXX")
-trap 'rm -rf "$t"' EXIT
+trap 'chmod -f 755 "$t/Closed" "$t/usage/closed" || true; rm -rf "$t"' EXIT
 mkdir -p "$t/A/Photos" "$t/B/Photos" "$t/X" "$t/Y" "$t/Real/sub" "$t/Templates" "$t/data/Trash/files" "$t/data/Trash/info"
 echo new > "$t/A/Photos/a.txt"
 echo old > "$t/B/Photos/old.txt"
@@ -117,6 +117,35 @@ check_content "$a/into/Z/.hidden" "old-h" "extract all: kept both, the old one s
 check_content "$a/into/Z/.hidden (2)" "h" "extract all: kept both, the new one numbered"
 echo "$arch"
 [[ $arch == *"ALL PASS"* && $arch != *"FAIL"* ]]
+
+# Disk usage: tests/files-native/disk-usage.qml on a folder made here, whose
+# size is counted on its own with find: every inode once, its blocks. In the
+# mount namespace it has another drive in it (a tmpfs), which isn't counted.
+u="$t/usage"
+mkdir -p "$u/big/sub" "$u/small" "$u/links" "$u/.hidden" "$u/closed" "$u/other" "$u/name with spaces"
+head -c 8M /dev/urandom >"$u/big/a.bin"
+head -c 4M /dev/urandom >"$u/big/sub/b.bin"
+head -c 2M /dev/urandom >"$u/.hidden/c.bin"
+head -c 3M /dev/urandom >"$u/name with spaces/d e.bin"
+for i in {1..40}; do head -c 16K /dev/urandom >"$u/small/$i.txt"; done
+truncate -s 1G "$u/sparse.img"
+ln "$u/big/a.bin" "$u/links/a.bin"
+ln -s big "$u/link"
+chmod 000 "$u/closed"
+sync -f "$u"
+blocks=$({ find "$u" ! -type d -printf '%i %b\n' 2>/dev/null || true; } | sort -u | awk '{ n += $2 } END { printf "%d", n * 512 }')
+# shellcheck disable=SC2016 # $1 to $5 are the inner shell's
+run_usage=(bash -c '[[ -z $5 ]] || { mount -t tmpfs none "$1/other" && head -c 5M /dev/zero >"$1/other/elsewhere.bin"; } && exec "${@:6}" qml6 "$2" -- "$3" "$4" "$1"' _ "$u")
+if unshare -rm true 2>/dev/null; then
+  usage=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$build/qml" timeout 60 unshare -rm "${run_usage[@]}" \
+    "$repo/tests/files-native/disk-usage.qml" "$blocks" drive mount unshare --user --map-user="$uid" --map-group="$(id -g)" 2>&1 | grep -E "PASS|FAIL|TIMEOUT|rror" | sed 's/^qml: //')
+else
+  usage=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$build/qml" timeout 60 "${run_usage[@]}" \
+    "$repo/tests/files-native/disk-usage.qml" "$blocks" alone "" env 2>&1 | grep -E "PASS|FAIL|TIMEOUT|rror" | sed 's/^qml: //')
+fi
+chmod 755 "$u/closed"
+echo "$usage"
+[[ $usage == *"ALL PASS"* && $usage != *"FAIL"* ]]
 
 # FilePicker, the shell's side of Files as other apps' dialog (D-207), on a
 # private session bus: picker.qml holds it, picker-call.py calls it as

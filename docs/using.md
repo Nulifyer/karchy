@@ -77,6 +77,8 @@ A USB stick opens by itself when you plug it in, and a notification says so. **E
 
 Each folder keeps its own view and sort. Downloads lists the newest files first, so what you just downloaded is at the top; sort it another way and Downloads keeps that sort.
 
+**Disk usage**, on a folder's or drive's right-click menu and under **View**, shows what takes up its space: a list sorted by size, and a map where each item is as large as the room it takes. Double-click a folder to look inside it, and move what you don't need to the Trash right there.
+
 When an app asks you to open or save a file, the dialog is Files too: the same pane, address bar and search, with the file name and the app's file types at the bottom.
 
 ![GNOME Text Editor's Open dialog, which is Files: the folders on the left, the project's files in the middle, and File name, the file type, Open and Cancel at the bottom](screenshots/open-dialog.png)

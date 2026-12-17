@@ -2320,7 +2320,26 @@
   "files.folderLabel": "Folder:",
   "files.fileNameLabel": "File name:",
   "files.openVsCode": "Open in VS Code",
-  "files.openDisktree": "Open in Disktree",
+  "files.usage": "Disk usage",
+  "files.usageMeasuring": "Measuring %1…",
+  "files.usageNone": "Nothing here takes up space",
+  "files.usageMeasured": {
+    "one": "%1 file, %2",
+    "other": "%1 files, %2"
+  },
+  "files.usageMore": {
+    "one": "%1 smaller item",
+    "other": "%1 smaller items"
+  },
+  "files.usageHolds": {
+    "one": "%1 item, %2",
+    "other": "%1 items, %2"
+  },
+  "files.usageUnreadable": {
+    "one": "%1 folder can't be opened",
+    "other": "%1 folders can't be opened"
+  },
+  "files.usageShare": "%1, %2% of %3",
   "files.setBackground": "Set as background",
   "files.sendLocalSend": "Send with LocalSend",
   "files.accessCreateDelete": "Create and delete files",

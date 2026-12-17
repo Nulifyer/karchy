@@ -35,6 +35,7 @@ qt_add_qml_module(karchyfiles
     src/thumbnails.h src/thumbnails.cpp
     src/apps.h src/apps.cpp
     src/fileinfo.h src/fileinfo.cpp
+    src/diskusage.h src/diskusage.cpp
     src/filemanagerbus.h src/filemanagerbus.cpp
     src/filepicker.h src/filepicker.cpp
     src/automount.h src/automount.cpp

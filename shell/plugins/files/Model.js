@@ -383,8 +383,9 @@ function windowTitle(location, home) {
 }
 
 // The apps a file's menu offers beyond the window's own: karchy's file
-// actions (D-36, D-76: VS Code and Disktree on folders, the background on
-// an image, LocalSend). Archives are Files' own (Explorer.qml, D-208). `paths` are the selected files' local paths, `e` the one
+// actions (D-36, D-76: VS Code on folders, the background on an image,
+// LocalSend). Archives and Disk usage are Files' own (Explorer.qml, D-208,
+// D-374). `paths` are the selected files' local paths, `e` the one
 // right-clicked, `folder` where they are; `has(program)` whether an
 // optional app is installed. Each { label, icon, argv }.
 function appActions(e, paths, folder, has) {
@@ -392,11 +393,48 @@ function appActions(e, paths, folder, has) {
   if (!e || !paths.length || paths.some(function(p) { return !p })) return out
   var single = paths.length === 1
   if (e.isDir && has("code")) out.push({ label: Words.t("files.openVsCode", "Open in VS Code"), icon: "files.code", argv: ["code"].concat(paths) })
-  if (e.isDir && single && has("disktree")) out.push({ label: Words.t("files.openDisktree", "Open in Disktree"), icon: "files.drives", argv: ["disktree", paths[0]] })
   // A background is a picture the desktop draws (karchy-theme-bg-set's).
   if (e.kind === "image" && single && /\.(jpe?g|png|webp|bmp|gif)$/i.test(String(paths[0]))) out.push({ label: Words.t("files.setBackground", "Set as background"), icon: "files.image", argv: ["karchy-file-action", "wallpaper", paths[0]] })
   if (has("localsend")) out.push({ label: Words.t("files.sendLocalSend", "Send with LocalSend"), icon: "files.send", argv: ["localsend", "--headless", "send"].concat(paths) })
   return out
+}
+
+// ------------------------------------------------------------ Disk usage
+
+// Whether Disk usage can measure a place: a folder with a path of its own,
+// not a server's address, the Trash or the list of drives.
+function canMeasure(location) {
+  return String(location || "").charAt(0) === "/"
+}
+
+// How far a measurement is: "245,112 files, 48 GB".
+function measuredText(files, bytes) {
+  return Words.fill(Words.tn("files.usageMeasured", files, "%1 file, %2", "%1 files, %2"), [number(files), Words.bytes(bytes)])
+}
+
+// The block that stands for what is too small to draw.
+function moreText(count) {
+  return Words.fill(Words.tn("files.usageMore", count, "%1 smaller item", "%1 smaller items"), [number(count)])
+}
+
+// A folder's status line in Disk usage: "12 items, 48 GB".
+function usageText(count, bytes) {
+  return Words.fill(Words.tn("files.usageHolds", count, "%1 item, %2", "%1 items, %2"), [number(count), Words.bytes(bytes)])
+}
+
+function unreadableText(count) {
+  return Words.fill(Words.tn("files.usageUnreadable", count, "%1 folder can't be opened", "%1 folders can't be opened"), [number(count)])
+}
+
+// What hovering a block says: where it is, its size, and how much of the
+// folder shown that is.
+function usageTip(block, total, place) {
+  var name = block.more > 0 ? moreText(block.more) : ""
+  var where = String(block.path || "").split("/").filter(function(p) { return p !== "" }).join(" › ")
+  var first = name === "" ? where : where === "" ? name : where + " › " + name
+  var share = total > 0 ? block.bytes / total * 100 : 0
+  return first + "\n" + Words.fill(Words.t("files.usageShare", "%1, %2% of %3"),
+    [Words.bytes(block.bytes), share > 0 && share < 1 ? "< 1" : number(Math.round(share)), place])
 }
 
 // Properties: who may do what, from the permission bits. `shift` is 6 for
@@ -541,6 +579,8 @@ if (typeof module !== "undefined") {
     pickerTarget: pickerTarget, pickerFilterOptions: pickerFilterOptions,
     driveNotice: driveNotice, ejectNotice: ejectNotice, noticeArgv: noticeArgv, unlockWords: unlockWords,
     appActions: appActions, accessOf: accessOf, accessOptions: accessOptions, withAccess: withAccess,
+    canMeasure: canMeasure, measuredText: measuredText, moreText: moreText, usageText: usageText,
+    unreadableText: unreadableText, usageTip: usageTip,
     withRun: withRun, totalsText: totalsText, containsText: containsText, typeLine: typeLine, openAction: openAction
   }
 }

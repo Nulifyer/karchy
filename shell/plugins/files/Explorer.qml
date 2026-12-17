@@ -57,6 +57,11 @@ Item {
   property double nowMs: Date.now()
   // The folder's own view: Details or Icons, and how it sorts.
   property string layout: "details"
+  // Disk usage: the folder as a map of what takes up its space, beside its
+  // list sorted by size (UsageMap). It stays on from folder to folder until
+  // Details or Icons is chosen, and is no folder's own view.
+  property bool usage: false
+  readonly property bool usageShown: root.usage && folder.search === ""
   // What a toast says, and what its button undoes.
   property string toastText: ""
   property bool toastUndo: false
@@ -270,9 +275,10 @@ Item {
 
   // ------------------------------------------------------------ open, go
 
-  // { location, select: [locations], properties }: a folder, a file (its
+  // { location, select: [locations], properties, usage }: a folder, a file (its
   // folder with the file selected: "Show in folder"), or files in one
-  // folder to select; `properties` opens their Properties too.
+  // folder to select; `properties` opens their Properties too, `usage` shows
+  // the folder in Disk usage.
   function open(payload) {
     payload = payload || {}
     if (payload.picker) { root.startPicker(payload.picker); return }
@@ -286,7 +292,8 @@ Item {
       root.go(FileOps.parentOf(items[0]))
     }
     root.nowMs = Date.now()
-    if (asked === Model.drives || asked === Model.trash || Model.isRemote(asked)) root.go(asked)
+    if (payload.usage === true && Model.canMeasure(asked)) root.showUsage(asked)
+    else if (asked === Model.drives || asked === Model.trash || Model.isRemote(asked)) root.go(asked)
     else if (select.length > 0) show(select)
     else if (asked !== "") {
       // A file shows its folder with it selected; whether it is one is
@@ -321,6 +328,7 @@ Item {
       root.forwardStack = []
     }
     root.saveView()
+    if (root.usage && !Model.canMeasure(target)) root.endUsage()
     folder.search = ""
     if (view.renaming >= 0) view.endRename()
     root.connecting = false
@@ -332,6 +340,7 @@ Item {
     addressBar.stopEditing()
     root.loadView()
     if (target !== Model.drives) folder.location = target
+    root.applyUsage()
     drives.active = root.opened
     if (target === Model.drives) drives.refresh()
     // The keyboard follows into the page when it was in the page.
@@ -406,6 +415,7 @@ Item {
   property var viewState: ({})
   readonly property string downloads: FileOps.userDir("DOWNLOAD")
   function loadView() {
+    if (root.usage) return
     let v = root.viewState.folders ? root.viewState.folders[root.location] : null
     const d = Model.defaultSort(root.location, root.downloads, root.home)
     root.layout = v && v.layout ? v.layout : (root.location === Model.trash ? "details" : (root.viewState.layout || "details"))
@@ -414,7 +424,7 @@ Item {
     folder.showHidden = !!root.viewState.showHidden
   }
   function saveView() {
-    if (root.location === "" || root.atDrives) return
+    if (root.location === "" || root.atDrives || root.usage) return
     const next = JSON.parse(JSON.stringify(root.viewState || {}))
     next.folders = next.folders || {}
     const mine = { layout: root.layout, sort: folder.sortKey, desc: folder.sortDescending }
@@ -430,9 +440,44 @@ Item {
     viewsFile.setText(text)
   }
   function setLayout(name) {
+    if (root.usage) root.endUsage()
     root.layout = name
     root.saveView()
   }
+
+  // ------------------------------------------------------------ Disk usage
+
+  // Measures `location` (this folder when none is given) and shows it. Hidden
+  // items show too: they are often what takes the space.
+  function showUsage(location) {
+    if (location && location !== root.location) root.go(location)
+    if (root.usage || root.picking || !Model.canMeasure(root.location)) return
+    root.usage = true
+    folder.showHidden = true
+    folder.sortKey = "size"
+    folder.sortDescending = true
+    root.applyUsage()
+  }
+  function endUsage() {
+    root.usage = false
+    disk.clear()
+    folder.used = ({})
+    root.loadView()
+  }
+  // A folder under the one measured shows at once; any other is measured.
+  function applyUsage() {
+    if (!root.usage) return
+    if (!disk.covers(root.location)) { disk.measure(root.location); return }
+    folder.used = disk.measuring ? ({}) : disk.sizes(root.location)
+  }
+  DiskUsage {
+    id: disk
+    onChanged: root.applyUsage()
+    // What changed here while it was measured.
+    onMeasuringChanged: if (!measuring && root.usage) refresh(root.location)
+  }
+  // What goes to the Trash still takes its space, there.
+  readonly property string trashFiles: (Quickshell.env("XDG_DATA_HOME") || root.home + "/.local/share") + "/Trash/files"
 
   FileView {
     id: viewsFile
@@ -720,6 +765,9 @@ Item {
         root.revealMore = landed.map(function(l) { return FileOps.nameOf(l) })
       }
       if (touched.indexOf(root.location) !== -1 || touched.indexOf(folder.location) !== -1) folder.reload()
+      if (root.usage) touched.concat([root.trashFiles]).forEach(function(t) {
+        disk.refresh(t, (result && result.landed || []).filter(function(l) { return FileOps.parentOf(l) === t }).map(function(l) { return FileOps.nameOf(l) }))
+      })
       drives.refresh()
       root.readSpace()
       // The window that ran the job asks whether the disk is now low
@@ -781,6 +829,8 @@ Item {
           root.renameRevealed = false
         } else if (fresh) { root.reveal = ""; root.revealMore = [] }
       } else if (fresh) view.setCurrent(0, "")
+      // Something came, went or changed since this folder was measured.
+      if (root.usage && search === "") disk.refresh(root.location)
     }
     onCountChanged: root.spaceReads++
     onStatusChanged: {
@@ -917,6 +967,7 @@ Item {
           : e.isDir ? { label: Commons.I18n.t("files.openNewWindow"), icon: "files.window.new", enabled: !many, run: function() { root.host.newWindow({ location: e.location }) } }
           : { label: Commons.I18n.t("files.openWith"), icon: "files.openwith", enabled: !many, run: function() { root.openWith(e) } },
         e.isDir && !root.picking ? { label: Commons.I18n.t("files.openTerminal"), icon: "files.terminal", enabled: !many && e.path !== "", run: function() { root.openTerminal(e.location) } } : null,
+        e.isDir && !root.picking && !root.usageShown ? { label: Commons.I18n.t("files.usage"), icon: "disk", enabled: !many && Model.canMeasure(e.location), run: function() { root.showUsage(e.location) } } : null,
         // A search result: the folder it is in, with it selected.
         folder.search !== "" && !many ? { label: e.isDir ? Commons.I18n.t("files.openFolderLocation") : Commons.I18n.t("files.openFileLocation"), icon: "files.folder", run: function() { root.openLocation(e) } } : null,
       ].concat(apps).concat(root.archiveRows(e, paths, many)).concat([
@@ -940,7 +991,7 @@ Item {
       list = [
         { label: Commons.I18n.t("files.new"), icon: "files.file.new", enabled: root.canWrite, more: root.newItems },
         { label: Commons.I18n.t("files.sortBy"), icon: "files.sort", more: root.sortItems },
-        { label: Commons.I18n.t("files.view"), icon: root.layout === "icons" ? "files.view.grid" : "files.view.list", more: root.viewItems },
+        { label: Commons.I18n.t("files.view"), icon: root.usage ? "disk" : root.layout === "icons" ? "files.view.grid" : "files.view.list", more: root.viewItems },
         { separator: true },
         { label: Commons.I18n.t("common.paste"), icon: "files.paste", keys: "Ctrl+V", enabled: FileOps.clipboardHasFiles && root.canWrite, run: function() { root.paste() } },
         root.picking ? null : { label: Commons.I18n.t("files.openTerminal"), icon: "files.terminal", enabled: folder.isLocal, run: function() { root.openTerminal(root.location) } },
@@ -995,6 +1046,7 @@ Item {
   function placeItems(place) {
     const list = []
     if (place.state !== "open") list.push({ label: place.state === "unlock" ? Commons.I18n.t("files.unlockMore") : Commons.I18n.t("files.mount"), icon: "files.open", run: function() { drives.open(place) } })
+    if (place.state === "open" && Model.canMeasure(place.target)) list.push({ label: Commons.I18n.t("files.usage"), icon: "disk", run: function() { root.showUsage(place.target) } })
     if (place.state === "open" && (place.kind === "usb" || place.kind === "phone" || (place.gio && place.canEject)))
       list.push({ label: Commons.I18n.t("files.eject"), icon: "files.eject", run: function() { drives.eject(place) } })
     else if (place.gio && place.state === "open")
@@ -1023,10 +1075,13 @@ Item {
 
   function viewItems() {
     return [
-      { label: Commons.I18n.t("common.details"), icon: "files.view.list", checked: root.layout === "details", keys: "Ctrl+1", run: function() { root.setLayout("details") } },
-      { label: Commons.I18n.t("files.icons"), icon: "files.view.grid", checked: root.layout === "icons", keys: "Ctrl+2", run: function() { root.setLayout("icons") } },
-      { separator: true },
-      { label: Commons.I18n.t("files.hiddenItems"), checked: folder.showHidden, keys: "Ctrl+H", run: root.toggleHidden }
+      { label: Commons.I18n.t("common.details"), icon: "files.view.list", checked: !root.usage && root.layout === "details", keys: "Ctrl+1", run: function() { root.setLayout("details") } },
+      { label: Commons.I18n.t("files.icons"), icon: "files.view.grid", checked: !root.usage && root.layout === "icons", keys: "Ctrl+2", run: function() { root.setLayout("icons") } },
+      root.picking || !Model.canMeasure(root.location) ? null
+        : { label: Commons.I18n.t("files.usage"), icon: "disk", checked: root.usage, run: function() { root.showUsage() } },
+      // Disk usage always has them.
+      root.usage ? null : { separator: true },
+      root.usage ? null : { label: Commons.I18n.t("files.hiddenItems"), checked: folder.showHidden, keys: "Ctrl+H", run: root.toggleHidden }
     ]
   }
 
@@ -1088,7 +1143,7 @@ Item {
     Key { sequence: "Alt+Left"; always: true; onActivated: root.back() }
     Key { sequence: "Alt+Right"; always: true; onActivated: root.forward() }
     Key { sequences: ["Alt+Up", "Backspace"]; onActivated: root.up() }
-    Key { sequence: "F5"; always: true; onActivated: { folder.reload(); drives.refresh() } }
+    Key { sequence: "F5"; always: true; onActivated: { folder.reload(); drives.refresh(); if (root.usage) disk.measure(root.location) } }
     Key { sequence: "Ctrl+X"; onActivated: root.cut() }
     Key { sequence: "Ctrl+C"; onActivated: root.copy() }
     Key { sequence: "Ctrl+V"; onActivated: root.paste() }
@@ -1097,7 +1152,7 @@ Item {
     Key { sequence: "Delete"; onActivated: root.trashSelection() }
     Key { sequence: "Shift+Delete"; onActivated: root.askDelete() }
     Key { sequence: "Ctrl+Shift+N"; onActivated: root.newFolder() }
-    Key { sequence: "Ctrl+H"; onActivated: root.toggleHidden() }
+    Key { sequence: "Ctrl+H"; enabled: root.opened && !window.modal && !window.typing && !root.usage; onActivated: root.toggleHidden() }
     Key { sequence: "Ctrl+1"; onActivated: root.setLayout("details") }
     Key { sequence: "Ctrl+2"; onActivated: root.setLayout("icons") }
     Key { sequence: "Ctrl+Z"; onActivated: FileOps.undo() }
@@ -1269,7 +1324,7 @@ Item {
             id: viewButton
             text: root.narrow ? "" : Commons.I18n.t("files.view")
             tooltipText: root.narrow ? Commons.I18n.t("files.view") : ""
-            iconText: Icons.glyph(root.layout === "icons" ? "files.view.grid" : "files.view.list")
+            iconText: Icons.glyph(root.usage ? "disk" : root.layout === "icons" ? "files.view.grid" : "files.view.list")
             onClicked: menu.openAt(viewButton, 0, viewButton.height, root.viewItems())
           }
         }
@@ -1278,8 +1333,15 @@ Item {
 
         // The folder, Drives, or why neither can be shown.
         Item {
+          id: page
           Layout.fillWidth: true
           Layout.fillHeight: true
+          // Disk usage's map: beside the list, over it where the page is too
+          // narrow for both, and left out where it is too low as well.
+          readonly property bool mapped: root.usageShown && view.visible && (!stacked || height >= Style.size(320))
+          readonly property bool stacked: width < Style.size(600)
+          readonly property real listWidth: mapped && !stacked ? Math.round(Math.max(Style.size(260), Math.min(Style.size(380), width * 0.36))) : width
+          readonly property real mapHeight: mapped && stacked ? Math.round(height * 0.5) : 0
 
           DrivesView {
             id: drivesView
@@ -1293,10 +1355,12 @@ Item {
 
           FolderView {
             id: view
-            anchors.fill: parent
+            y: page.mapHeight
+            width: page.listWidth
+            height: parent.height - page.mapHeight
             visible: !root.atDrives && folder.status === FolderModel.Ready && folder.count > 0
             model: folder
-            layout: root.layout
+            layout: root.usage ? "details" : root.layout
             nowMs: root.nowMs
             activeFocusOnTab: visible
             onActivated: function(row) { root.openRow(row) }
@@ -1305,6 +1369,26 @@ Item {
             onDropRequested: function(locations, target, mods) { root.dropFiles(locations, target, mods) }
             onRenameCommitted: function(row, name) { root.commitRename(row, name) }
             onRenameCanceled: view.endRename()
+          }
+
+          UsageMap {
+            x: page.stacked ? 0 : page.listWidth
+            width: page.stacked ? parent.width : parent.width - page.listWidth
+            height: page.stacked ? page.mapHeight : parent.height
+            visible: page.mapped
+            usage: disk
+            model: folder
+            view: view
+            location: root.location
+            placeName: Model.placeName(root.location, root.home)
+          }
+          Rectangle {
+            visible: page.mapped
+            x: page.stacked ? 0 : page.listWidth
+            y: page.mapHeight
+            width: page.stacked ? parent.width : Style.spacing.hairline
+            height: page.stacked ? Style.spacing.hairline : parent.height
+            color: Util.alpha(Commons.Color.foreground, Style.opacity.quiet)
           }
 
           // An empty folder still takes a right-click and a drop.
@@ -1492,6 +1576,8 @@ Item {
         RowLayout {
           id: statusLine
           visible: !root.atDrives && !root.picking
+          // What Disk usage measured here.
+          readonly property var held: { disk.revision; return root.usageShown ? disk.totals(root.location) : ({}) }
           Layout.fillWidth: true
           Layout.leftMargin: Style.spacing.lg
           Layout.rightMargin: Style.spacing.lg
@@ -1504,6 +1590,7 @@ Item {
               // Of the items the folder shows: hidden ones count only when shown.
               : root.filter !== "" ? (folder.count > 0 ? Commons.I18n.t("files.filteredEnter") : Commons.I18n.t("files.filtered"))
                   .arg(Model.number(folder.count)).arg(Model.countText(folder.totalCount - (folder.showHidden ? 0 : folder.hiddenCount)))
+              : statusLine.held.bytes !== undefined ? Model.usageText(folder.count, statusLine.held.bytes)
               : Model.countText(folder.count)
             color: Commons.Color.textSecondary
             font.family: Style.font.family
@@ -1519,6 +1606,15 @@ Item {
             font.pixelSize: Style.font.bodySmall
             font.features: { "tnum": 1 }
             elide: Text.ElideRight
+          }
+          // Folders Disk usage couldn't look in aren't in its sizes.
+          Text {
+            visible: statusLine.held.unreadable > 0
+            textFormat: Text.PlainText
+            text: visible ? Model.unreadableText(statusLine.held.unreadable) : ""
+            color: Commons.Color.textSecondary
+            font.family: Style.font.family
+            font.pixelSize: Style.font.bodySmall
           }
           // Why New, Paste and the rest are off here.
           Text {

@@ -27,6 +27,9 @@ struct Entry {
   QString origPath;
   qint64 deleted = 0;
   qint64 size = 0;
+  // What it takes on the disk, a folder's whole contents included, where Disk
+  // usage has measured it; -1 where not.
+  qint64 used = -1;
   qint64 modified = 0;  // ms since the epoch
   bool isDir = false;
   bool isLink = false;

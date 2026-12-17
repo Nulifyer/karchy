@@ -55,8 +55,14 @@ struct TypeFilter {
   }
 };
 
+// An entry's size as shown: measured, or listed; -1 for a folder that has
+// neither.
+qint64 sizeOf(const Entry &e) { return e.used >= 0 ? e.used : e.isDir ? -1 : e.size; }
+
 // Folders first, then the chosen key; names compare as people read them
-// ("file2" before "file10", case ignored), as Explorer and Thunar do.
+// ("file2" before "file10", case ignored), as Explorer and Thunar do. Sorted
+// by the sizes Disk usage measured, a folder stands among the files by its
+// own, and one without a size comes after them.
 QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hidden) {
   QVector<Entry> rows;
   rows.reserve(all.size());
@@ -69,6 +75,7 @@ QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hid
     if (!e.isDir && !types.empty() && !types.matches(e)) continue;
     if (!o.filter.isEmpty() && !e.name.contains(o.filter, Qt::CaseInsensitive)) continue;
     rows.push_back(e);
+    if (!o.used.isEmpty() && e.rel.isEmpty()) rows.back().used = o.used.value(e.name, -1);
   }
   if (hidden) *hidden = h;
 
@@ -84,8 +91,13 @@ QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hid
   auto byName = [&](int a, int b) { return keys[a].compare(keys[b]) < 0; };
   auto cmp = [&](int a, int b) {
     const Entry &x = rows[a], &y = rows[b];
-    if (x.isDir != y.isDir) return x.isDir;
     int c = 0;
+    if (!o.used.isEmpty() && o.key == "size") {
+      const qint64 p = sizeOf(x), q = sizeOf(y);
+      if (p != q) return o.desc ? p > q : p < q;
+      return byName(a, b);
+    }
+    if (x.isDir != y.isDir) return x.isDir;
     if (o.key == "modified") c = x.modified < y.modified ? -1 : x.modified > y.modified ? 1 : 0;
     else if (o.key == "size" && !x.isDir) c = x.size < y.size ? -1 : x.size > y.size ? 1 : 0;
     else if (o.key == "type") c = QString::compare(x.mime, y.mime);
@@ -104,7 +116,7 @@ QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hid
 
 // The parts of an entry the view shows; a change in any of them is a change.
 bool same(const Entry &a, const Entry &b) {
-  return a.size == b.size && a.modified == b.modified && a.mime == b.mime && a.isDir == b.isDir
+  return a.size == b.size && a.used == b.used && a.modified == b.modified && a.mime == b.mime && a.isDir == b.isDir
     && a.hidden == b.hidden && a.broken == b.broken && a.isLink == b.isLink;
 }
 
@@ -134,7 +146,7 @@ QHash<int, QByteArray> FolderModel::roleNames() const {
     {IsLinkRole, "isLink"}, {BrokenRole, "broken"}, {HiddenRole, "hidden"}, {SizeRole, "size"},
     {ModifiedRole, "modified"}, {MimeRole, "mime"}, {KindRole, "kind"}, {TypeNameRole, "typeName"},
     {SelectedRole, "selected"}, {OrigPathRole, "origPath"}, {DeletedRole, "deleted"},
-    {MountableRole, "mountable"}, {FolderRole, "folder"}, {ExecutableRole, "executable"}, {KeyRole, "key"},
+    {MountableRole, "mountable"}, {FolderRole, "folder"}, {ExecutableRole, "executable"}, {KeyRole, "key"}, {SizedRole, "sized"},
   };
 }
 
@@ -170,7 +182,8 @@ QVariant FolderModel::data(const QModelIndex &index, int role) const {
     case IsLinkRole: return e.isLink;
     case BrokenRole: return e.broken;
     case HiddenRole: return e.hidden;
-    case SizeRole: return double(e.size);
+    case SizeRole: return double(e.used >= 0 ? e.used : e.size);
+    case SizedRole: return sizeOf(e) >= 0;
     case ModifiedRole: return double(e.modified);
     case MimeRole: return e.mime;
     case KindRole: return Kind::of(e);
@@ -438,7 +451,7 @@ void FolderModel::applyDiff(QVector<Entry> rows) {
       if (!remove) {
         const Entry &n = rows[*it];
         const bool keyChanged = (m_sortKey == "modified" && n.modified != m_rows[i].modified)
-          || (m_sortKey == "size" && n.size != m_rows[i].size) || (m_sortKey == "type" && n.mime != m_rows[i].mime)
+          || (m_sortKey == "size" && (n.size != m_rows[i].size || n.used != m_rows[i].used)) || (m_sortKey == "type" && n.mime != m_rows[i].mime)
           || n.isDir != m_rows[i].isDir;
         remove = keyChanged;
       }
@@ -516,7 +529,7 @@ void FolderModel::setSortDescending(bool v) {
 }
 
 Options FolderModel::options() const {
-  return Options{m_showHidden, m_sortKey, m_desc, m_filter, isTrash(), m_types, m_dirsOnly};
+  return Options{m_showHidden, m_sortKey, m_desc, m_filter, isTrash(), m_types, m_dirsOnly, m_used};
 }
 
 void FolderModel::setTypes(const QVariantList &v) {
@@ -531,6 +544,32 @@ void FolderModel::setDirsOnly(bool v) {
   m_dirsOnly = v;
   Q_EMIT arrangeChanged();
   arrange();
+}
+
+QVariantMap FolderModel::used() const {
+  QVariantMap out;
+  for (auto it = m_used.begin(); it != m_used.end(); ++it) out.insert(it.key(), double(it.value()));
+  return out;
+}
+
+void FolderModel::setUsed(const QVariantMap &v) {
+  QHash<QString, qint64> next;
+  next.reserve(v.size());
+  for (auto it = v.begin(); it != v.end(); ++it) next.insert(it.key(), qint64(it.value().toDouble()));
+  if (next == m_used) return;
+  // Sizes measured again move only the rows that changed; the first ones,
+  // and their end, put the whole list in another order.
+  const bool again = !next.isEmpty() && !m_used.isEmpty();
+  m_used = next;
+  Q_EMIT usedChanged();
+  if (!again || !m_all) arrange();
+  else {
+    ++m_arrangeGeneration;
+    int hidden = 0;
+    applyDiff(arrangeRows(*m_all, options(), &hidden));
+  }
+  // What is selected has another size now.
+  if (!m_selected.isEmpty()) Q_EMIT selectionChanged();
 }
 
 void FolderModel::setFilter(const QString &v) {
@@ -564,7 +603,7 @@ qint64 FolderModel::selectedSize() const {
   qint64 total = 0;
   for (const auto &n : m_selected) {
     const int i = m_rowOf.value(n, -1);
-    if (i >= 0 && !m_rows[i].isDir) total += m_rows[i].size;
+    if (i >= 0) total += qMax(qint64(0), sizeOf(m_rows[i]));
   }
   return total;
 }
@@ -573,7 +612,7 @@ int FolderModel::selectedFolders() const {
   int total = 0;
   for (const auto &n : m_selected) {
     const int i = m_rowOf.value(n, -1);
-    if (i >= 0 && m_rows[i].isDir) ++total;
+    if (i >= 0 && sizeOf(m_rows[i]) < 0) ++total;
   }
   return total;
 }

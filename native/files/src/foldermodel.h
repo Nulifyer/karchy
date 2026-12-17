@@ -35,6 +35,10 @@ class FolderModel : public QAbstractListModel {
   Q_PROPERTY(QVariantList types READ types WRITE setTypes NOTIFY arrangeChanged)
   // Folders only (a picker choosing a folder).
   Q_PROPERTY(bool dirsOnly READ dirsOnly WRITE setDirsOnly NOTIFY arrangeChanged)
+  // What Disk usage measured: each item's size on the disk by name, folders
+  // included. Those sizes then stand for the listed ones, and the rows sort
+  // by size with folders among the files. Empty: the sizes listed.
+  Q_PROPERTY(QVariantMap used READ used WRITE setUsed NOTIFY usedChanged)
   // Not "" while the rows are the files under the folder whose names have
   // this in them, rather than the folder itself.
   Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
@@ -65,6 +69,7 @@ public:
     // every file) and its folder-only mode.
     QVariantList types;
     bool dirsOnly = false;
+    QHash<QString, qint64> used;
     bool operator==(const ArrangeOptions &) const = default;
   };
 
@@ -74,7 +79,7 @@ public:
   enum Role {
     NameRole = Qt::UserRole + 1, PathRole, UriRole, OpenRole, IsDirRole, IsLinkRole, BrokenRole, HiddenRole,
     SizeRole, ModifiedRole, MimeRole, KindRole, TypeNameRole, SelectedRole, OrigPathRole, DeletedRole,
-    MountableRole, FolderRole, ExecutableRole, KeyRole
+    MountableRole, FolderRole, ExecutableRole, KeyRole, SizedRole
   };
 
   explicit FolderModel(QObject *parent = nullptr);
@@ -102,6 +107,8 @@ public:
   void setTypes(const QVariantList &v);
   bool dirsOnly() const { return m_dirsOnly; }
   void setDirsOnly(bool v);
+  QVariantMap used() const;
+  void setUsed(const QVariantMap &v);
   QString search() const { return m_search; }
   void setSearch(const QString &v);
   bool searching() const { return m_searching; }
@@ -149,6 +156,7 @@ Q_SIGNALS:
   void writableChanged();
   void countChanged();
   void arrangeChanged();
+  void usedChanged();
   void searchChanged();
   void selectionChanged();
   // A read finished; `fresh` when it was a new location, not a refresh.
@@ -178,6 +186,7 @@ private:
   QString m_filter;
   QVariantList m_types;
   bool m_dirsOnly = false;
+  QHash<QString, qint64> m_used;
   QString m_search;
   bool m_searching = false;
   bool m_searchLimited = false;

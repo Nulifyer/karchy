@@ -288,6 +288,7 @@ FocusScope {
       required property bool selected
       required property bool hidden
       required property double size
+      required property bool sized
       required property double modified
       required property string origPath
       required property double deleted
@@ -377,7 +378,7 @@ FocusScope {
         horizontalAlignment: Text.AlignRight
         anchors.verticalCenter: parent.verticalCenter
         textFormat: Text.PlainText
-        text: Model.sizeText(row.isDir, row.size)
+        text: Model.sizeText(!row.sized, row.size)
         color: Commons.Color.textSecondary
         font.family: Style.font.family
         font.pixelSize: Style.font.bodySmall

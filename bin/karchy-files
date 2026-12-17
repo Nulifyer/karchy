@@ -1,15 +1,16 @@
 #!/bin/bash
 
 # karchy:summary=Open Files, karchy's file explorer, at a folder, a file or a network share
-# karchy:args=[folder | file | archive | smb://server/share | drives | trash]...
-# karchy:examples=karchy-files | karchy-files ~/Downloads | karchy-files smb://nas/media | karchy-files drives
+# karchy:args=[--usage] [folder | file | archive | smb://server/share | drives | trash]...
+# karchy:examples=karchy-files | karchy-files ~/Downloads | karchy-files smb://nas/media | karchy-files drives | karchy-files --usage ~
 
 # Files is a shell window (shell/plugins/files) in a process of its own
 # (shell/files.qml, karchy-files.service, D-211) on the Karchy.Files module,
 # which the karchy-files package builds from native/files. Each folder given
 # opens in a window of its own, as Explorer and Thunar do; a file opens its
 # folder with the file selected, and an archive (Files is the archive app,
-# D-208) opens Extract All for it too. karchy-desktop depends on that package; a
+# D-208) opens Extract All for it too. --usage opens the folders in Disk usage
+# (D-374), the home folder when none is given. karchy-desktop depends on that package; a
 # checkout's shell can name a module built elsewhere in QML_IMPORT_PATH.
 
 set -euo pipefail
@@ -59,6 +60,7 @@ send() {
 
 open_one() {
   local target=$1
+  [[ -n $usage && -z $target ]] && target=$HOME
   case $target in
     # A share by its Windows address (\\nas\media) is Files' to read.
     "" | drives | *://* | \\\\*) ;;
@@ -69,9 +71,15 @@ open_one() {
     send "$(jq -cn --arg l "$target" '{select: [$l], extract: $l}')"
     return
   fi
-  send "$(jq -cn --arg l "$target" 'if $l == "" then {} else {location: $l} end')"
+  send "$(jq -cn --arg l "$target" --arg usage "$usage" \
+    '(if $l == "" then {} else {location: $l} end) + (if $usage == "" then {} else {usage: true} end)')"
 }
 
+usage=
+if [[ ${1:-} == --usage ]]; then
+  usage=1
+  shift
+fi
 if (($# == 0)); then
   open_one ""
 else
