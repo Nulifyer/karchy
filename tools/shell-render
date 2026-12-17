@@ -121,6 +121,14 @@
 #   hyprctl              answers nothing: there is no compositor
 #   wl-copy              takes what is copied and leaves this desktop's clipboard
 #                        alone
+#   xdg-terminal-exec, uwsm-app, systemd-run, foot, footclient, gtk-launch,
+#   xdg-open, notify-send, karchy-shell
+#                        start nothing (shell-render.d/guard, also with
+#                        --real): a step that lands on a button or a menu row
+#                        opens no terminal, app, notification or shell window
+#                        on this desktop, and the window has no display to
+#                        reach (WAYLAND_DISPLAY, DISPLAY and
+#                        HYPRLAND_INSTANCE_SIGNATURE are taken away)
 # Everything else a page reads is this host's own: Settings › Network, Users,
 # Storage and Sound show the real network, accounts and disks. Keep those
 # pictures out of anything shared.
@@ -210,6 +218,11 @@ for module in Commons Ui plugins services; do ln -s "$repo/shell/$module" "$work
 path=$repo/bin:$PATH
 (( real )) || path=$here/bin:$path
 for dir in "${extra[@]}"; do path=$dir:$path; done
+# Whatever is drawn and whichever step is played, nothing opens on the
+# desktop this runs on: the commands that start a terminal, an app or a
+# notification are stand-ins that only say so (also with --real), and the
+# window is given no display to reach (below).
+path=$here/guard:$path
 
 # A stand-in UPower on a bus of this window's own (RENDER_UPOWER).
 buses=()
@@ -231,7 +244,10 @@ homes=()
 xdg_config=$work/xdg-config
 [[ -n $home ]] && xdg_config=$home/.config
 set -m
-env PATH="$path" KARCHY_PATH="$repo" KARCHY_THEME_DIR="$repo/themes/$theme" \
+# Without a display GTK's platform theme can't start, so Qt's own is used,
+# as on a runner.
+env -u WAYLAND_DISPLAY -u DISPLAY -u HYPRLAND_INSTANCE_SIGNATURE -u QT_QPA_PLATFORMTHEME \
+  PATH="$path" KARCHY_PATH="$repo" KARCHY_THEME_DIR="$repo/themes/$theme" \
   XDG_STATE_HOME="$work/state" XDG_CONFIG_HOME="$xdg_config" "${homes[@]}" "${buses[@]}" \
   QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software \
   RENDER_PLUGIN="file://$repo/shell/$plugin" RENDER_PAYLOAD="$payload" RENDER_SHOTS="$shots" \

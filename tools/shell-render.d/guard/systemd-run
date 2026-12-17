@@ -1,0 +1,4 @@
+#!/bin/bash
+# tools/shell-render starts nothing on the desktop it runs on: what a window
+# would open (a terminal, an app, a notification) is named in the log instead.
+echo "RENDER not started: ${0##*/} $*" >&2
