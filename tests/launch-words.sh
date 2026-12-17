@@ -108,16 +108,16 @@ check "an open window starts nothing" "" "$(started)"
 file='$(touch $STATE/ran).txt'
 fresh
 karchy-launch-or-focus-tui nvim "$file" >/dev/null 2>&1
-check "a TUI's arguments reach it as they are" "uwsm-app|--|xdg-terminal-exec|--app-id=org.karchy.nvim|-e|nvim|$file" "$(started)"
+check "a TUI's arguments reach it as they are" "uwsm-app|-p|OOMPolicy=continue|--|xdg-terminal-exec|--app-id=org.karchy.nvim|-e|nvim|$file" "$(started)"
 check "a TUI's arguments run nothing" no "$(ran)"
 
 fresh
 karchy-launch-or-focus-tui --app-id=org.example.files yazi "two words" >/dev/null 2>&1
-check "a TUI's own app id is kept" "uwsm-app|--|xdg-terminal-exec|--app-id=org.example.files|-e|yazi|two words" "$(started)"
+check "a TUI's own app id is kept" "uwsm-app|-p|OOMPolicy=continue|--|xdg-terminal-exec|--app-id=org.example.files|-e|yazi|two words" "$(started)"
 
 fresh
 karchy-launch-or-focus-tui "lazydocker --all" >/dev/null 2>&1
-check "a TUI given as one string is read as a command line" "uwsm-app|--|xdg-terminal-exec|--app-id=org.karchy.lazydocker|-e|lazydocker|--all" "$(started)"
+check "a TUI given as one string is read as a command line" "uwsm-app|-p|OOMPolicy=continue|--|xdg-terminal-exec|--app-id=org.karchy.lazydocker|-e|lazydocker|--all" "$(started)"
 
 fresh
 karchy-launch-or-focus-tui >/dev/null 2>&1; status=$?
@@ -125,7 +125,7 @@ check "a TUI with no command is refused" 1 "$status"
 
 fresh
 karchy-launch-tui -n one >/dev/null 2>&1
-check "a command that looks like an option still names its window" "uwsm-app|--|xdg-terminal-exec|--app-id=org.karchy.-n|-e|-n|one" "$(started)"
+check "a command that looks like an option still names its window" "uwsm-app|-p|OOMPolicy=continue|--|xdg-terminal-exec|--app-id=org.karchy.-n|-e|-n|one" "$(started)"
 
 # --- karchy-launch-browser ---
 fresh
