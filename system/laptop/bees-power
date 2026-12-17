@@ -1,12 +1,16 @@
 #!/bin/bash
 # karchy-laptop (D-86): start or stop bees for the charger udev rule, when
-# its service is enabled.
+# its service is enabled. `sync` starts it on AC power and stops it on
+# battery, as systemd reads the power supplies (systemd-ac-power).
 
 set -uo pipefail
 
 action="${1:-}"
-[[ $action == "start" || $action == "stop" ]] || exit 1
+[[ $action == "start" || $action == "stop" || $action == "sync" ]] || exit 1
 
 systemctl --quiet is-enabled karchy-bees.service || exit 0
+if [[ $action == "sync" ]]; then
+  if systemd-ac-power; then action=start; else action=stop; fi
+fi
 systemctl --no-block "$action" karchy-bees.service
 exit 0
