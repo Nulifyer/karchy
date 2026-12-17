@@ -3,12 +3,31 @@
 # karchy:summary=Launch a TUI or focus an existing terminal window for it
 # karchy:args=[--app-id=<app-id>] <command> [args...]
 
-if [[ ${1:-} == --app-id=* ]]; then
+usage() {
+  echo "Usage: karchy-launch-or-focus-tui [--app-id=<app-id>] <command> [args...]" >&2
+  exit 1
+}
+
+(($# > 0)) || usage
+
+APP_ID=""
+APP_ID_ARGS=()
+if [[ $1 == --app-id=* ]]; then
   APP_ID="${1#--app-id=}"
-else
-  APP_ID="org.karchy.$(basename "$1")"
+  APP_ID_ARGS=("$1")
+  shift
 fi
 
-LAUNCH_COMMAND="karchy-launch-tui $*"
+(($# > 0)) || usage
 
-exec karchy-launch-or-focus "$APP_ID" "$LAUNCH_COMMAND"
+# A command given as one string with its arguments (a keybinding's
+# `tui = "lazydocker --all"`) is read by the shell, so its quoting and ~ keep
+# working. Words are passed on as they are.
+if (($# == 1)) && [[ $1 == *[[:space:]]* && ! -x $1 ]]; then
+  read -r first _ <<<"$1"
+  [[ -n $APP_ID ]] || APP_ID="org.karchy.$(basename -- "${first:-$1}")"
+  exec karchy-launch-or-focus "$APP_ID" "karchy-launch-tui ${APP_ID_ARGS[0]:+${APP_ID_ARGS[0]@Q} }$1"
+fi
+
+[[ -n $APP_ID ]] || APP_ID="org.karchy.$(basename -- "$1")"
+exec karchy-launch-or-focus "$APP_ID" -- karchy-launch-tui "${APP_ID_ARGS[@]}" "$@"

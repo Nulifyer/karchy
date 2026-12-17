@@ -10,6 +10,7 @@ fi
 
 WINDOW_PATTERN="$1"
 shift
-LAUNCH_COMMAND="karchy-launch-webapp $*"
 
-exec karchy-launch-or-focus "$WINDOW_PATTERN" "$LAUNCH_COMMAND"
+# The address and flags go on as words: an address is full of characters a
+# shell would act on (&, ;, $).
+exec karchy-launch-or-focus "$WINDOW_PATTERN" -- karchy-launch-webapp "$@"
