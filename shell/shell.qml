@@ -811,18 +811,22 @@ ShellRoot {
       loadPluginWidget(registryKey, url, meta)
     }
 
-    // Drop registrations for plugins that are no longer present or enabled.
-    var allIds = shell.barWidgetRegistry.availableIds()
-    for (var i = 0; i < allIds.length; i++) {
-      var id = allIds[i]
-      if (!pluginWidgetComponents[id]) continue
-      if (!seen[id]) {
-        shell.barWidgetRegistry.unregister(id)
-        var next = ({})
-        for (var k in pluginWidgetComponents) if (k !== id) next[k] = pluginWidgetComponents[k]
-        pluginWidgetComponents = next
+    // Drop registrations for plugins that are no longer present or enabled,
+    // and the claims of loads still in flight for them: such a load finds its
+    // claim gone when it finishes, and registers nothing.
+    var trackedIds = Object.keys(pluginWidgetComponents)
+    var next = null
+    for (var i = 0; i < trackedIds.length; i++) {
+      var id = trackedIds[i]
+      if (seen[id]) continue
+      if (shell.barWidgetRegistry.has(id)) shell.barWidgetRegistry.unregister(id)
+      if (!next) {
+        next = ({})
+        for (var k in pluginWidgetComponents) next[k] = pluginWidgetComponents[k]
       }
+      delete next[id]
     }
+    if (next) pluginWidgetComponents = next
   }
 
   function unloadPluginWidgets() {
@@ -883,10 +887,24 @@ ShellRoot {
     // asynchronous and syncPluginWidgets runs several times while the shell
     // starts, so without a marker the later passes cannot tell a load in
     // flight from one that never happened.
-    setPluginWidgetComponent(registryKey, { url: url, component: null })
+    var claim = { url: url, component: null }
+    setPluginWidgetComponent(registryKey, claim)
 
     var comp = Qt.createComponent(url, Component.Asynchronous)
     function finalize() {
+      if (comp.status === Component.Loading) return
+      // The load can finish after its widget was switched off or removed, or
+      // after the plugins began to reload. Registering it then would bring
+      // the widget back, and after a reload as the code from before it.
+      var current = shell.pluginRegistry.installedPlugins[registryKey]
+      var wanted = shell.pluginRegistry.hasKind(current, "bar-widget")
+        && shell.pluginRegistry.isEnabled(registryKey)
+        && shell.pluginRegistry.entryPointUrl(current, "barWidget") === url
+      if (pluginWidgetComponents[registryKey] !== claim || !wanted || shell.pluginReloading) {
+        if (pluginWidgetComponents[registryKey] === claim) shell.setPluginWidgetComponent(registryKey, null)
+        comp.destroy()
+        return
+      }
       if (comp.status === Component.Ready) {
         shell.barWidgetRegistry.register(registryKey, comp, meta)
         shell.setPluginWidgetComponent(registryKey, { url: url, component: comp })
@@ -895,6 +913,7 @@ ShellRoot {
         // Drop the claim so a later rescan can retry.
         shell.setPluginWidgetComponent(registryKey, null)
         shell.pluginRegistry.pluginLoadFailed(registryKey, comp.errorString())
+        comp.destroy()
       }
     }
     if (comp.status === Component.Loading) {
