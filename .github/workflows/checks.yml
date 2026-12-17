@@ -304,6 +304,8 @@ jobs:
         run: tests/sleep-stats.sh
       - name: An update does not reload a Hyprland whose binary it replaced
         run: tests/restart-hyprctl.sh
+      - name: What karchy does for one kind of hardware happens there and nowhere else
+        run: tests/hardware.sh
 
   installer:
     runs-on: ubuntu-latest
