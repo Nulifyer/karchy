@@ -99,9 +99,10 @@ function deviceRow(d) {
   }
 }
 
-// A device's identity in the lists: its address, whatever its case.
+// A row's identity in the lists: a device's address, whatever its case, or
+// the name of a group of nearby devices (discoveryRows).
 function rowKey(row) {
-  return row ? String(row.address || "").toLowerCase() : ""
+  return row ? (row.groupKey || String(row.address || "").toLowerCase()) : ""
 }
 
 // One row for each address. A computer with two controllers has a record of
@@ -141,6 +142,59 @@ function deviceLists(devices) {
     known: sortedByLabel(known),
     discovered: sortedByLabel(discovered)
   }
+}
+
+// The nearby devices as rows. Several that give the same name (lights,
+// trackers, a shop's speakers) are one row that opens: a name is what a
+// person reads, not which device it is, so open it lists each device with
+// its address (showAddress), in address order, and each can be chosen.
+//
+// `expanded` holds the keys of the groups the person opened. A group is also
+// open while the cursor (`selectedKey`) is on one of its devices, so a device
+// the scan finds a namesake for stays in view under the cursor, and a group
+// the cursor is on stays a group when its devices leave until one is left.
+function discoveryRows(devices, expanded, selectedKey) {
+  var values = toArray(devices)
+  var open = expanded || {}
+  var order = []
+  var groups = {}
+  for (var i = 0; i < values.length; i++) {
+    var row = deviceRow(values[i])
+    if (!row) continue
+    var label = deviceLabel(row)
+    if (!groups[label]) {
+      groups[label] = []
+      order.push(label)
+    }
+    groups[label].push(row)
+  }
+
+  var rows = []
+  for (var g = 0; g < order.length; g++) {
+    var members = groups[order[g]]
+    var key = "group:" + order[g]
+    if (members.length === 1 && !open[key] && selectedKey !== key) {
+      rows.push(members[0])
+      continue
+    }
+    var shown = !!open[key]
+    for (var m = 0; m < members.length && !shown; m++) shown = rowKey(members[m]) === selectedKey
+    rows.push({ groupKey: key, name: order[g], groupCount: members.length, expanded: shown })
+    if (!shown) continue
+    members.sort(function(a, b) { return a.address < b.address ? -1 : a.address > b.address ? 1 : 0 })
+    for (var s = 0; s < members.length; s++) {
+      members[s].showAddress = true
+      rows.push(members[s])
+    }
+  }
+  return rows
+}
+
+// Where the row with `key` is in `rows`, or -1.
+function sectionRowIndex(rows, key) {
+  for (var i = 0; i < (rows ? rows.length : 0); i++)
+    if (rowKey(rows[i]) === key) return i
+  return -1
 }
 
 // Brings a ListModel of { deviceKey } rows to `keys`, in their order, by
@@ -268,6 +322,8 @@ if (typeof module !== "undefined") {
     deviceRow: deviceRow,
     rowKey: rowKey,
     deviceLists: deviceLists,
+    discoveryRows: discoveryRows,
+    sectionRowIndex: sectionRowIndex,
     syncKeyModel: syncKeyModel,
     cloneMap: cloneMap,
     pendingAction: pendingAction,

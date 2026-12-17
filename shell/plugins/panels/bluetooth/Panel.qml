@@ -109,10 +109,30 @@ Panel {
   property bool actionFocused: false
   property bool cursorActive: false
 
-  // Stable identity for the focused device. Devices move between sections as
-  // they connect, disconnect, pair, or get forgotten, so follow the BlueZ
-  // address across section changes instead of preserving a stale row index.
-  property string focusedDeviceAddress: ""
+  // Stable identity for the focused row (Model.rowKey). Devices move between
+  // sections as they connect, disconnect, pair, or get forgotten, so follow
+  // the BlueZ address across section changes instead of preserving a stale
+  // row index; a group of nearby devices is followed by its name.
+  property string focusedDeviceKey: ""
+
+  // Nearby devices that give the same name are one row, which opens to each
+  // of them (Model.discoveryRows). The groups the person opened, by key;
+  // every panel visit starts with them closed.
+  property var expandedGroups: ({})
+  readonly property var discoveredRows: Model.discoveryRows(discoveredDevices, expandedGroups, focusedDeviceKey)
+
+  function toggleGroup(row) {
+    var next = Model.cloneMap(expandedGroups)
+    if (row.expanded) delete next[row.groupKey]
+    else next[row.groupKey] = true
+    // Closing a group the cursor is inside puts the cursor on the group, or
+    // it would stay open for the device under the cursor.
+    if (row.expanded && focusSection === "discovered") {
+      var at = Model.sectionRowIndex(discoveredRows, row.groupKey)
+      if (at >= 0) selectedIndex = at
+    }
+    expandedGroups = next
+  }
 
   // "header" is a virtual section for the hero Bluetooth on/off toggle; it
   // sits above the device sections so the adapter can be toggled by keyboard
@@ -130,7 +150,7 @@ Panel {
   function sectionCount(section) {
     if (section === "connected") return connectedDevices.length
     if (section === "known") return knownDevices.length
-    if (section === "discovered") return discoveredDevices.length
+    if (section === "discovered") return discoveredRows.length
     if (section === "settings") return 1
     return 0
   }
@@ -147,8 +167,10 @@ Panel {
     return Model.visibleSections(deviceGroups, adapter && adapter.discovering).concat(["settings"])
   }
 
-  function devicesForSection(section) {
-    return Model.sectionDevices(deviceGroups, section)
+  // A section's rows: the devices themselves, or for the nearby ones their
+  // rows, a group among them standing for several.
+  function rowsForSection(section) {
+    return section === "discovered" ? discoveredRows : Model.sectionDevices(deviceGroups, section)
   }
 
   // The scrollable half of the panel — remembered devices, then whatever the
@@ -160,8 +182,8 @@ Panel {
     for (var k = 0; k < knownDevices.length; k++)
       rows.push({ dev: Model.deviceRow(knownDevices[k]), section: "known", indexInSection: k })
     if (sectionVisible("discovered"))
-      for (var d = 0; d < discoveredDevices.length; d++)
-        rows.push({ dev: Model.deviceRow(discoveredDevices[d]), section: "discovered", indexInSection: d })
+      for (var d = 0; d < discoveredRows.length; d++)
+        rows.push({ dev: discoveredRows[d], section: "discovered", indexInSection: d })
     return rows
   }
 
@@ -188,8 +210,9 @@ Panel {
   // resolve the backend object here rather than holding a wrapper that can
   // dangle mid-incubation. It is looked up in the lists, which hold one record
   // for each address (Model.deviceLists), so a row acts on the record it shows.
+  // A group's row is no device.
   function deviceFor(row) {
-    var key = row && row.dev ? Model.rowKey(row.dev) : ""
+    var key = row && row.dev && !row.dev.groupKey ? Model.rowKey(row.dev) : ""
     if (key === "") return null
     var lists = [connectedDevices, knownDevices, discoveredDevices]
     for (var s = 0; s < lists.length; s++) {
@@ -217,9 +240,16 @@ Panel {
     return rows[index].section === "known" ? Commons.I18n.t("bluetooth.paired") : Commons.I18n.t("bluetooth.available")
   }
 
-  function deviceAt(section, index) {
-    var list = devicesForSection(section)
+  function rowAt(section, index) {
+    var list = rowsForSection(section)
     return index >= 0 && index < list.length ? list[index] : null
+  }
+
+  // The device a row stands for; none for a group's row.
+  function deviceAt(section, index) {
+    var entry = rowAt(section, index)
+    if (!entry || section !== "discovered") return entry
+    return deviceFor({ dev: entry })
   }
 
   function pendingAction(address) { return BluetoothControl.pendingAction(address) }
@@ -319,7 +349,12 @@ Panel {
       return
     }
     if (focusSection === "discovered") {
-      var d = discoveredDevices[selectedIndex]
+      var entry = rowAt("discovered", selectedIndex)
+      if (entry && entry.groupKey) {
+        toggleGroup(entry)
+        return
+      }
+      var d = deviceAt("discovered", selectedIndex)
       if (!d) return
       connectDevice(d)
     }
@@ -343,6 +378,7 @@ Panel {
     }
     BluetoothControl.scan(viewKey)
     BluetoothControl.attend(viewKey)
+    expandedGroups = ({})
     lastPointerPosition = Qt.point(-1, -1)
     if (connectedDevices.length > 0) { focusSection = "connected"; selectedIndex = 0 }
     else if (knownDevices.length > 0) { focusSection = "known"; selectedIndex = 0 }
@@ -352,15 +388,14 @@ Panel {
     cursorActive = false
   }
 
-  function updateFocusedAddress() {
-    var d = deviceAt(focusSection, selectedIndex)
-    focusedDeviceAddress = d ? (d.address || "") : ""
+  function updateFocusedKey() {
+    focusedDeviceKey = Model.rowKey(rowAt(focusSection, selectedIndex))
   }
 
   // Puts the cursor back on the device it was on, wherever the lists have
   // it now; false when that device is gone.
   function reselectFocusedDevice() {
-    if (focusedDeviceAddress === "") {
+    if (focusedDeviceKey === "") {
       clampCursor()
       return true
     }
@@ -369,9 +404,9 @@ Panel {
     for (var s = 0; s < sections.length; s++) {
       var section = sections[s]
       if (!sectionVisible(section)) continue
-      var list = devicesForSection(section)
+      var list = rowsForSection(section)
       for (var i = 0; i < list.length; i++) {
-        if (list[i] && list[i].address === focusedDeviceAddress) {
+        if (Model.rowKey(list[i]) === focusedDeviceKey) {
           focusSection = section
           selectedIndex = i
           clampCursor()
@@ -386,15 +421,16 @@ Panel {
     cursorActive = false
     actionFocused = false
     clampCursor()
-    updateFocusedAddress()
+    updateFocusedKey()
     return false
   }
 
-  onSelectedIndexChanged: updateFocusedAddress()
-  onFocusSectionChanged: updateFocusedAddress()
+  onSelectedIndexChanged: updateFocusedKey()
+  onFocusSectionChanged: updateFocusedKey()
   onConnectedDevicesChanged: reselectFocusedDevice()
   onKnownDevicesChanged: reselectFocusedDevice()
-  onDiscoveredDevicesChanged: reselectFocusedDevice()
+  // The rows, not the devices: a group opening or closing moves them too.
+  onDiscoveredRowsChanged: reselectFocusedDevice()
   // Not only a clamp: when the scan stops, its section goes with the lists
   // unchanged, and a cursor that stood there must go quiet as well.
   onVisibleSectionsChanged: reselectFocusedDevice()
@@ -805,11 +841,14 @@ Panel {
     required property string sectionName
     required property bool isDiscovered
 
+    // Several nearby devices under one name (Model.discoveryRows): the row
+    // opens and closes them, and is none of them.
+    readonly property bool isGroup: !!(dev && dev.groupKey)
     readonly property bool isConnected: !!(dev && dev.connected)
     readonly property int devState: dev && dev.state !== undefined ? dev.state : -1
     readonly property string action: root.pendingAction(dev ? dev.address : "")
     readonly property string actionTooltip: {
-      if (!dev) return ""
+      if (!dev || isGroup) return ""
       if (isConnected) return Commons.I18n.t("bluetooth.disconnect")
       if (isDiscovered) return Commons.I18n.t("bluetooth.pair")
       return Commons.I18n.t("bluetooth.connect")
@@ -834,6 +873,7 @@ Panel {
 
     readonly property string statusText: {
       if (!dev) return ""
+      if (isGroup) return Commons.I18n.tn("bluetooth.deviceCount", dev.groupCount).arg(Commons.I18n.formatNumber(dev.groupCount))
       if (isPairing) return root.pairingPaired ? Commons.I18n.t("bluetooth.connecting") : Commons.I18n.t("bluetooth.pairing")
       if (pairFailed && !isConnected) return root.pairFailureText
       if (action === "forgetting") return Commons.I18n.t("bluetooth.forgetting")
@@ -843,7 +883,6 @@ Panel {
         return sectionName === "connected" ? "" : Commons.I18n.t("bluetooth.connectedStatus")
       }
       if (action === "connecting" || devState === 3 || dev.pairing === true) return Commons.I18n.t("bluetooth.connecting")
-      if (isDiscovered) return ""
       return ""
     }
 
@@ -869,6 +908,14 @@ Panel {
       }
 
       onClicked: function(mouse) {
+        if (row.isGroup) {
+          root.cursorActive = true
+          root.focusSection = row.sectionName
+          root.selectedIndex = row.rowIndex
+          root.actionFocused = false
+          if (mouse.button === Qt.LeftButton) root.toggleGroup(row.dev)
+          return
+        }
         var dev = root.deviceFor(row)
         if (!dev) return
         root.cursorActive = true
@@ -896,14 +943,17 @@ Panel {
       anchors.left: parent.left
       anchors.right: parent.right
       anchors.verticalCenter: parent.verticalCenter
-      anchors.leftMargin: Style.spacing.xl
+      // A group's devices sit a step in, under its name.
+      anchors.leftMargin: Style.spacing.xl + (row.dev && row.dev.showAddress ? Style.spacing.xl : 0)
       anchors.rightMargin: Style.spacing.xl
       implicitHeight: Math.max(deviceIcon.implicitHeight, info.implicitHeight, forgetBtn.implicitHeight)
 
       Text {
         id: deviceIcon
         textFormat: Text.PlainText
-        text: Icons.glyph(row.isConnected ? "bluetooth.connected" : "bluetooth")
+        // A group's chevron points the way it moves, as an ExpanderRow's.
+        text: Icons.glyph(row.isGroup ? (row.dev.expanded ? "ui.chevron.up" : "ui.chevron.down")
+          : row.isConnected ? "bluetooth.connected" : "bluetooth")
         color: row.statusColor
         font.family: Icons.family
         font.pixelSize: Style.font.icon
@@ -922,7 +972,9 @@ Panel {
 
         Text {
           textFormat: Text.PlainText
-          text: root.deviceLabel(row.dev) || Commons.I18n.t("bluetooth.device")
+          // Under its group's name, the address is what tells a device apart.
+          text: row.dev && row.dev.showAddress ? row.dev.address
+            : root.deviceLabel(row.dev) || Commons.I18n.t("bluetooth.device")
           color: root.panelText
           font.family: root.bar.fontFamily
           font.pixelSize: Style.font.body

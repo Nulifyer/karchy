@@ -33,7 +33,10 @@ ColumnLayout {
   // (BluetoothModel.deviceRow says why).
   readonly property var pairedRows: BluetoothControl.connectedDevices.concat(BluetoothControl.knownDevices)
     .map(function(d) { return root.row(d) })
-  readonly property var nearbyRows: BluetoothControl.discoveredDevices.map(function(d) { return root.row(d) })
+  // Nearby devices that give the same name are one row, which opens to each
+  // of them by address (BluetoothModel.discoveryRows), as in the panel.
+  property var openGroups: ({})
+  readonly property var nearbyRows: BluetoothModel.discoveryRows(BluetoothControl.discoveredDevices, openGroups, "")
   // "Add device" is open: the scan runs and nearby devices are listed.
   property bool adding: false
   readonly property var question: BluetoothControl.pairingQuestion
@@ -64,8 +67,16 @@ ColumnLayout {
       : Commons.I18n.t("bluetooth.connectedStatus")
   }
 
+  function toggleGroup(row) {
+    var next = BluetoothModel.cloneMap(openGroups)
+    if (row.expanded) delete next[row.groupKey]
+    else next[row.groupKey] = true
+    openGroups = next
+  }
+
   function setAdding(value) {
     root.adding = value
+    if (!value) root.openGroups = ({})
     if (value) BluetoothControl.scan("settings-bluetooth")
     else BluetoothControl.stopScan("settings-bluetooth")
   }
@@ -311,24 +322,54 @@ ColumnLayout {
 
     Repeater {
       model: root.nearbyRows
-      delegate: Card {
-        id: nearbyCard
+      delegate: ColumnLayout {
+        id: nearbyRow
         required property var modelData
-        readonly property bool pairingThis: BluetoothControl.pairingAddress === modelData.address
+        readonly property bool isGroup: !!modelData.groupKey
+        readonly property bool pairingThis: !isGroup && BluetoothControl.pairingAddress === modelData.address
         Layout.fillWidth: true
-        iconName: "bluetooth"
-        title: modelData.label
-        subtitle: pairingThis ? Commons.I18n.t("bluetooth.pairing")
-          : BluetoothControl.pairFailureAddress === modelData.address ? BluetoothControl.pairFailureText : ""
-        trailing: Button {
-          focusable: true
-          bordered: true
-          // One pairing at a time.
-          enabled: BluetoothControl.pairingAddress === "" || busy
-          busy: nearbyCard.pairingThis
-          text: Commons.I18n.t("bluetooth.pair")
-          accessibleName: text + " " + nearbyCard.modelData.label
-          onClicked: BluetoothControl.connectDevice(root.deviceFor(nearbyCard.modelData))
+        // A group's devices sit a step in, under its name.
+        Layout.leftMargin: modelData.showAddress ? Style.spacing.xxl : 0
+        spacing: 0
+
+        ExpanderRow {
+          visible: nearbyRow.isGroup
+          name: nearbyRow.isGroup ? nearbyRow.modelData.name : ""
+          detail: nearbyRow.isGroup
+            ? Commons.I18n.tn("bluetooth.deviceCount", nearbyRow.modelData.groupCount).arg(Commons.I18n.formatNumber(nearbyRow.modelData.groupCount))
+            : ""
+          open: nearbyRow.isGroup && nearbyRow.modelData.expanded
+          onToggled: root.toggleGroup(nearbyRow.modelData)
+          leading: Text {
+            textFormat: Text.PlainText
+            text: Icons.glyph("bluetooth")
+            color: Commons.Color.textSecondary
+            font.family: Icons.family
+            font.pixelSize: Style.font.iconLarge
+          }
+        }
+
+        Card {
+          visible: !nearbyRow.isGroup
+          Layout.fillWidth: true
+          iconName: "bluetooth"
+          // Under its group's name, the address is what tells a device apart.
+          title: nearbyRow.isGroup ? "" : nearbyRow.modelData.showAddress ? nearbyRow.modelData.address
+            : BluetoothModel.deviceLabel(nearbyRow.modelData)
+          subtitle: nearbyRow.pairingThis ? Commons.I18n.t("bluetooth.pairing")
+            : !nearbyRow.isGroup && BluetoothControl.pairFailureAddress === nearbyRow.modelData.address ? BluetoothControl.pairFailureText : ""
+          trailing: Button {
+            focusable: true
+            bordered: true
+            // One pairing at a time.
+            enabled: BluetoothControl.pairingAddress === "" || busy
+            busy: nearbyRow.pairingThis
+            text: Commons.I18n.t("bluetooth.pair")
+            // A grouped device is named in full for a screen reader.
+            accessibleName: text + " " + BluetoothModel.deviceLabel(nearbyRow.modelData)
+              + (nearbyRow.modelData.showAddress ? " " + nearbyRow.modelData.address : "")
+            onClicked: BluetoothControl.connectDevice(root.deviceFor(nearbyRow.modelData))
+          }
         }
       }
     }

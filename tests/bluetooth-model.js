@@ -30,6 +30,33 @@ eq(M.deviceLists([{ name: "One" }, { name: "Two" }]).discovered.length, 2)
 eq(M.rowKey(trackpadSeenAgain), M.rowKey(trackpad))
 eq(M.rowKey(null), "")
 
+// Nearby devices that give the same name are one row, which opens to each
+// device with its address; a name alone on the list stays a device's row.
+const lightB = { name: "Govee H6159", address: "C8:2B:96:0E:74:B1" }
+const lightA = { name: "Govee H6159", address: "C8:2B:96:0E:71:3A" }
+const speaker = { name: "Kitchen speaker", address: "F0:13:C3:44:8A:5D" }
+const nearby = [lightB, lightA, speaker]
+let rows = M.discoveryRows(nearby, {}, "")
+eq(rows.length, 2, "the two lights are one row")
+eq([rows[0].groupKey, rows[0].name, rows[0].groupCount, rows[0].expanded], ["group:Govee H6159", "Govee H6159", 2, false])
+eq([rows[1].address, rows[1].groupKey, rows[1].showAddress], [speaker.address, undefined, undefined], "a name of its own is the device")
+const lights = M.rowKey(rows[0])
+eq(lights, "group:Govee H6159")
+rows = M.discoveryRows(nearby, { [lights]: true }, "")
+eq(rows.map(r => r.groupKey || r.address), [lights, lightA.address, lightB.address, speaker.address], "opened, each device by address")
+eq(rows.filter(r => r.showAddress).length, 2, "and only those show their address")
+eq(rows[0].expanded, true)
+eq(M.rowKey(rows[1]), lightA.address.toLowerCase(), "a device in a group keeps its own identity")
+// The cursor on a device whose namesake the scan then finds: it stays in view.
+rows = M.discoveryRows(nearby, {}, M.rowKey(lightB))
+eq(rows.map(r => r.groupKey || r.address), [lights, lightA.address, lightB.address, speaker.address])
+// The cursor on a group whose devices leave: it stays a group of one.
+rows = M.discoveryRows([lightA, speaker], {}, lights)
+eq([rows[0].groupKey, rows[0].groupCount, rows.length], [lights, 1, 2])
+eq(M.discoveryRows([lightA, speaker], {}, "").map(r => r.address), [lightA.address, speaker.address], "left alone, it is a device again")
+eq(M.discoveryRows([], {}, ""), [])
+eq(M.discoveryRows({ 0: lightA, 1: lightB, length: 2 }, {}, "").length, 1, "a list model's values are read too")
+
 // A stand-in ListModel that counts what is done to it.
 const listModel = keys => {
   const rows = keys.map(k => ({ deviceKey: k }))
