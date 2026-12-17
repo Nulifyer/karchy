@@ -14,7 +14,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" alt="karchy in use: the menu finds and opens Files, a terminal tiles beside it and runs fastfetch, the theme picker turns the whole desktop to Catppuccin Latte, and the workspace overview shows both windows">
+  <img src="docs/screenshots/demo.webp" alt="A tour of karchy in about a minute: the menu opens Files and a terminal tiles beside it; the menu finds the Night light setting; Quick install is searched for an app; Task manager shows processes and performance; Containers lists a Compose project, and Virtual machines tiles beside it; the theme picker turns every app to Everforest and then Tokyo Night; and the workspace overview shows all five workspaces">
 </p>
 
 <p align="center">
@@ -29,24 +29,38 @@ system is updated, never reinstalled.
 
 ## What's in it
 
-- **The desktop.** A bar, a menu that searches apps and settings with
-  `Super` + `Space`, a notifications panel, and 26 themes that recolor
-  everything at once.
+- **The desktop.** A bar with quick panels for sound, network and power, a
+  menu that searches apps and settings with `Super` + `Space`, notifications,
+  a clipboard history on `Super` + `V`, and 26 themes that recolor everything
+  at once.
+- **Windows.** Workspaces tile, or float as on Windows, with title bars and
+  halves and quarters on `Super` + arrows. `Alt` + `Tab` switches windows, and
+  `Super` + `Tab` shows every window and workspace.
+- **Its own apps.** Files, which is also every app's Open and Save dialog.
+  Task manager on `Ctrl` + `Shift` + `Esc`, with processes, performance and
+  services. Containers, for Podman or Docker, and Virtual machines, on QEMU
+  and KVM, are in Quick install.
 - **Settings.** One window for network, displays, input, keybindings,
-  appearance, power, storage, users and more. Your own config files still win.
+  appearance, power, storage, users and more, with a search that finds a
+  single setting. Your own config files still win.
 - **Keybindings.** Every binding is listed with its keys, and you can change,
   add or reset them in Settings.
-- **Quick install.** About 550 apps, fonts and optional features, installed
+- **Quick install.** About 720 apps, fonts and optional features, installed
   from one window.
 - **Updates.** One command or one button updates the whole system, with a
-  snapshot before and after. Packages are signed, and you pick the stable or
-  nightly channel.
+  snapshot before and after, and a history of past updates to go back to.
+  Packages are signed, and you pick the stable or nightly channel.
+- **Accessibility.** High-contrast themes, dark and light, and a magnifier
+  that enlarges the screen around the pointer.
 - **The system.** btrfs with snapshots you can boot from the boot menu. Disk
   encryption and a firewall are on by default, and Secure Boot is supported.
 - **The installer.** A short form, a clear summary of what gets erased, and the
   right drivers for laptops and NVIDIA GPUs.
-- **Agent skills.** AI coding agents learn how karchy works, so they can help
-  you customize or troubleshoot it.
+- **AI agents.** Skills teach coding agents how karchy works, so they can help
+  you customize or troubleshoot it. Agent screens give each agent an invisible
+  screen of its own to open and test apps on, while you keep using yours.
+- **Commands.** Everything in Settings and the menu is also a `karchy`
+  command, for a terminal, a script or an agent.
 
 ## Get it
 
