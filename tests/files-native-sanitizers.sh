@@ -62,21 +62,40 @@ run() {  # name, then the command; its output in $t/<name>.log
   fi
 }
 
+# broadwayd listens on a port of the whole computer (8080 + its display
+# number), so a display number written here would be taken while another run
+# of this test has it, in another checkout say: its windows would then go to
+# that run's server, which ends under them. Each server gets a number that is
+# free: broadwayd ends at once on one that is taken.
+# shellcheck disable=SC2016 # for the inner shells
+start_broadway='
+start_broadway() {
+  local n
+  for n in $(shuf -i 100-900 -n 20); do
+    broadwayd ":$n" >/dev/null 2>&1 & bp=$!
+    sleep 0.5
+    if kill -0 "$bp" 2>/dev/null; then
+      export BROADWAY_DISPLAY=":$n"
+      return 0
+    fi
+  done
+  echo "FAIL no free broadway display"
+  return 1
+}'
+
 name=karchy-file-chooser
 # shellcheck disable=SC2016 # $1 to $4 are the inner shell's
-run "$name" dbus-run-session -- bash -c '
-  broadwayd :57 >/dev/null 2>&1 & bp=$!
-  sleep 0.5
-  GDK_BACKEND=broadway BROADWAY_DISPLAY=:57 GTK3_MODULES="$1/libkarchy-file-chooser.so" \
+run "$name" dbus-run-session -- bash -c "$start_broadway"'
+  start_broadway || exit 1
+  GDK_BACKEND=broadway GTK3_MODULES="$1/libkarchy-file-chooser.so" \
     env "${@:4}" "$2/tests/files-native/gtk3-dialogs.py" "$2/tests/files-native/gtk3-picker-stub.py" "$3"
   kill "$bp"' _ "$modules" "$repo" "$t/picker.log" "${san[@]}"
 
 name=karchy-message-dialog
 # shellcheck disable=SC2016 # $1 and $2 are the inner shell's
-run "$name" env XDG_RUNTIME_DIR="$run_dir" bash -c '
-  broadwayd :58 >/dev/null 2>&1 & bp=$!
-  sleep 0.5
-  GDK_BACKEND=broadway BROADWAY_DISPLAY=:58 GTK3_MODULES="$1/libkarchy-message-dialog.so" \
+run "$name" env XDG_RUNTIME_DIR="$run_dir" bash -c "$start_broadway"'
+  start_broadway || exit 1
+  GDK_BACKEND=broadway GTK3_MODULES="$1/libkarchy-message-dialog.so" \
     env "${@:3}" "$2/tests/prompts/gtk3-messages.py"
   kill "$bp"' _ "$modules" "$repo" "${san[@]}"
 exit "$status"

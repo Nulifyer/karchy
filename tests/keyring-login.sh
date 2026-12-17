@@ -117,7 +117,7 @@ case $command in
     IFS= read -rs -p "Keyring Secret: " old </dev/tty; echo
     IFS= read -rs -p "Type the new secret: " new </dev/tty; echo
     [[ ! -e /run/t/change-fails ]] || exit 1
-    [[ ! -e /run/t/change-hangs ]] || { touch /run/t/hung; exec -a karchy-test-hung sleep 600; }
+    [[ ! -e /run/t/change-hangs ]] || { echo "$$" >/run/t/hung; exec -a karchy-test-hung sleep 600; }
     [[ ! -e /run/t/change-lies ]] || exit 0
     [[ $old == "$have" ]] || { echo "Error: wrong secret" >&2; exit 1; }
     { printf '%s\n' "$new"; tail -n +2 "$file"; } >"$file.new" && mv "$file.new" "$file"
@@ -315,7 +315,7 @@ rm -f /run/t/change-lies
 touch /run/t/change-hangs; started=$SECONDS
 t "oo7-cli hangs: the login goes on at the time limit, and the key stays (0)" test "$(login ada 'pw ada 1')" = 0; t "...and nothing changed" unchanged
 t "...within the limits" test $((SECONDS - started)) -lt 30
-t "...and what hung is not left running" bash -c 'test -e /run/t/hung && ! grep -qs "^[k]archy-test-hung" /proc/[0-9]*/cmdline'
+t "...and what hung is not left running" bash -c 'test -s /run/t/hung && ! grep -qs "^karchy-test-hung" "/proc/$(</run/t/hung)/cmdline"'
 rm -f /run/t/change-hangs
 echo $'pw\x03ada' >/run/t/password.ada
 t "a password with a control character: the key stays (0)" test "$(login ada $'pw\x03ada')" = 0; t "...and nothing changed" unchanged
