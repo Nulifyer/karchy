@@ -110,6 +110,9 @@
   "system.reboot": {
     "label": "Restart"
   },
+  "system.firmware": {
+    "label": "Restart into firmware settings"
+  },
   "system.shutdown": {
     "label": "Shut down"
   },

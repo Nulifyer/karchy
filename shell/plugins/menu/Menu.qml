@@ -103,6 +103,11 @@ Item {
   // Going back puts the cursor on the submenu just left.
   property string cursorToId: ""
   property bool cursorActive: false
+  // Alt is down: a row with an `alt:` stand-in shows and runs that instead
+  // (Power › Restart becomes Restart into firmware settings). Followed from
+  // the keys and clicks the menu gets, so an Alt already down when the menu
+  // opens counts from the next key or click.
+  property bool altHeld: false
   property int requestSerial: 0
   property int applySerial: 0
   property var items: ({})
@@ -775,6 +780,9 @@ Item {
     var rows = []
     var query = root.filterText.trim()
     root.searchDivider = false
+    // A stand-in shows in place of its row while Alt is held, never as a
+    // row of its own.
+    var standIns = MenuModel.altVariantIds(root.items, root.itemOrder)
 
     if (query) {
       var currentRows = []
@@ -784,6 +792,7 @@ Item {
         var entry = root.item(root.itemOrder[i])
         if (!entry || entry.id === "root") continue
         if (!root.isDescendantOf(entry.id, active)) continue
+        if (standIns[entry.id]) continue
         if (!root.matchesQuery(entry, query)) continue
 
         // A result from a submenu reads as its path, "Power › Restart": the
@@ -819,7 +828,7 @@ Item {
       for (var j = 0; j < root.itemOrder.length; j++) {
         var child = root.item(root.itemOrder[j])
         if (!child || child.parent !== active) continue
-        if (child.searchOnly || !root.isVisible(child)) continue
+        if (child.searchOnly || standIns[child.id] || !root.isVisible(child)) continue
         rows.push(root.displayRow(child, child.description, child.order))
       }
 
@@ -973,8 +982,15 @@ Item {
       filterText = ""
       if (root.appLibrary) root.appLibrary.launch(appId, label)
     } else {
-      root.applySelected(row.itemId, row.action)
+      var variant = root.altHeld ? root.altVariantFor(row.itemId) : null
+      if (variant) root.applySelected(variant.id, variant.action)
+      else root.applySelected(row.itemId, row.action)
     }
+  }
+
+  // The entry that stands in for the row `id` while Alt is held, or null.
+  function altVariantFor(id) {
+    return MenuModel.altVariant(root.items, root.whenResults, root.disabledResults, root.item(id))
   }
 
   function requestDeleteSelected() {
@@ -1040,9 +1056,11 @@ Item {
     if (root.dmenuActive) root.finishRequest(null)
     opened = false
     filterText = ""
+    altHeld = false
   }
 
   function openExistingMenu(initialMenu) {
+    altHeld = false
     requestSerial += 1
     mode = "menu"
     requestActive = false
@@ -1478,8 +1496,13 @@ Item {
         z: root.deleteConfirmOpen ? 20 : 0
 
         // Focus is on filterInput, which forwards every key here first.
+        Keys.onReleased: function(event) {
+          if (event.key === Qt.Key_Alt) root.altHeld = false
+        }
+
         Keys.onPressed: function(event) {
           InputMode.keyPressed()
+          root.altHeld = event.key === Qt.Key_Alt || (event.modifiers & Qt.AltModifier) !== 0
           if (root.deleteConfirmOpen) {
             // Swallow the rest too, or it would type into the search line behind the dialog.
             deleteConfirm.handleKey(event)
@@ -1650,6 +1673,8 @@ Item {
               readonly property bool hasCursor: root.cursorActive && row.index === root.selectedIndex
               readonly property bool isApp: row.kind === "app"
               readonly property bool hasIcon: row.icon.length > 0 || row.iconName.length > 0 || row.isApp
+              // The entry standing in for this row while Alt is held.
+              readonly property var altVariant: root.altHeld && row.kind === "action" ? root.altVariantFor(row.itemId) : null
 
               width: ListView.view.width
               height: root.rowHeightForDetail(row.detail)
@@ -1678,7 +1703,8 @@ Item {
                 id: iconText
                 textFormat: Text.PlainText
                 visible: row.hasIcon && !row.isApp
-                text: row.icon.length > 0 ? Icons.resolve(row.icon) : Icons.glyph(row.iconName)
+                text: row.altVariant ? (row.altVariant.icon.length > 0 ? Icons.resolve(row.altVariant.icon) : Icons.glyph(row.altVariant.iconName))
+                  : (row.icon.length > 0 ? Icons.resolve(row.icon) : Icons.glyph(row.iconName))
                 color: row.hasCursor ? root.selectedText : root.foreground
                 font.family: Icons.family
                 font.pixelSize: Style.font.iconLarge
@@ -1740,7 +1766,7 @@ Item {
                     id: labelText
                     textFormat: Text.PlainText
                     width: parent.width - (prefixText.visible ? prefixText.width : 0)
-                    text: row.label
+                    text: row.altVariant ? root.labelFor(row.altVariant) : row.label
                     color: row.hasCursor ? root.selectedText : root.foreground
                     font.family: root.fontFamily
                     font.pixelSize: Style.font.heading
@@ -1820,6 +1846,7 @@ Item {
                 }
                 onClicked: function(mouse) {
                   if (row.disabled) return
+                  root.altHeld = (mouse.modifiers & Qt.AltModifier) !== 0
                   root.cursorActive = true
                   root.selectedIndex = row.index
                   root.activateIndex(row.index, mouseArea.mapToItem(null, mouse.x, mouse.y))

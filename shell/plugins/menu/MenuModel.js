@@ -46,7 +46,10 @@ function normalizeItem(id, raw) {
     // Found by search, never listed: a quick-open row kept out of the tree
     // (Theme, Background). The children of a row that runs an action are
     // search-only without it, as nothing ever lists them.
-    searchOnly: value.searchOnly === true
+    searchOnly: value.searchOnly === true,
+    // The id of another action entry that stands in for this row while Alt
+    // is held (altVariant).
+    alt: value.alt || ""
   }
 }
 
@@ -284,6 +287,36 @@ function childCount(items, itemOrder, id) {
     if (entry && entry.parent === id) count += 1
   }
   return count
+}
+
+// `alt:` names another action entry that stands in for this row while Alt is
+// held: Power › Restart becomes Restart into firmware settings. The stand-in
+// is an entry like any other, with its own label, icon, guards and
+// translation, but it is never a row of its own: nothing lists it and no
+// search finds it (altVariantIds). It stands in only once its `when:` has
+// answered yes, so a guard still running, one that fails, or a `disabled:`
+// that succeeds leaves the row as it is.
+function altVariant(items, whenResults, disabledResults, entry) {
+  if (!entry || !entry.alt) return null
+  var variant = item(items, entry.alt)
+  if (!variant || variant.kind !== "action") return null
+  if (variant.when && !(whenResults && whenResults[variant.id] === true)) return null
+  if (isDisabled(disabledResults, variant)) return null
+  return variant
+}
+
+// The ids that are stand-ins, so the menu leaves them out of its rows. Only
+// an action can stand in: an `alt:` that names a submenu or a missing id
+// hides nothing.
+function altVariantIds(items, itemOrder) {
+  var ids = {}
+  var order = Array.isArray(itemOrder) ? itemOrder : []
+  for (var i = 0; i < order.length; i++) {
+    var entry = item(items, order[i])
+    var variant = entry && entry.alt ? item(items, entry.alt) : null
+    if (variant && variant.kind === "action") ids[variant.id] = true
+  }
+  return ids
 }
 
 function isVisible(items, itemOrder, whenResults, entry, depth) {
@@ -820,6 +853,8 @@ if (typeof module !== "undefined") {
     isDescendantOf: isDescendantOf,
     childCount: childCount,
     isVisible: isVisible,
+    altVariant: altVariant,
+    altVariantIds: altVariantIds,
     isDisabled: isDisabled,
     labelFor: labelFor,
     isMarked: isMarked,

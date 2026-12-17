@@ -58,7 +58,10 @@
   "system.suspend": {"iconName":"system.suspend","aliases":["suspend"],"label":"Sleep","when":"! karchy-toggle-enabled suspend-off && ! karchy-sleep-disabled","action":"karchy-system sleep"},
   "system.hibernate": {"iconName":"system.hibernate","label":"Hibernate","when":"karchy-hibernation-available && ! karchy-sleep-disabled","action":"karchy-system hibernate"},
   "system.logout": {"iconName":"system.logout","label":"Sign out","aliases":["logout","log out"],"action":"karchy-system logout"},
-  "system.reboot": {"iconName":"system.reboot","label":"Restart","aliases":["reboot"],"action":"karchy-system reboot"},
+  "system.reboot": {"iconName":"system.reboot","label":"Restart","aliases":["reboot"],"alt":"system.firmware","action":"karchy-system reboot"},
+  // Stands in for Restart while Alt is held, where a restart can open the
+  // firmware's settings; never a row of its own (Settings › Security has the button).
+  "system.firmware": {"iconName":"firmware","label":"Restart into firmware settings","when":"karchy-system firmware-setup --available","action":"karchy-system firmware-setup"},
   "system.shutdown": {"iconName":"system.power","label":"Shut down","aliases":["shutdown","power off"],"action":"karchy-system shutdown"},
 
   // Recording (user 2026-11-14): pick the audio, then a region, window or

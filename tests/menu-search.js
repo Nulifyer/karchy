@@ -20,9 +20,10 @@ const items = M.addSettingsWords(merged.items, settingsWords(hardware)), order =
 // result reads as its path.
 function search(query) {
   const current = [], deeper = []
+  const standIns = M.altVariantIds(items, order)
   for (const id of order) {
     const entry = items[id]
-    if (id === "root" || !M.matchesQuery(entry, query, true, M.parentPathFor(items, id))) continue
+    if (id === "root" || standIns[id] || !M.matchesQuery(entry, query, true, M.parentPathFor(items, id))) continue
     const row = { id: id, reads: M.pathFor(items, id), score: M.searchScore(items, entry, query), path: M.pathFor(items, id) }
     ;(entry.parent === "root" ? current : deeper).push(row)
   }
@@ -36,7 +37,7 @@ const top = (query, n) => search(query).slice(0, n).map(r => r.reads)
 
 // The root as it lists: eight rows, Power last. Theme and Background are
 // found, not listed.
-const listed = parent => order.filter(id => items[id].parent === parent && !items[id].searchOnly).map(id => items[id].label)
+const listed = parent => order.filter(id => items[id].parent === parent && !items[id].searchOnly && !M.altVariantIds(items, order)[id]).map(id => items[id].label)
 assert.deepStrictEqual(listed("root"), ["Apps", "Packages", "Recording", "Keybindings", "Updates", "Settings", "Reload", "Power"])
 assert.deepStrictEqual(listed("packages"), ["Quick install", "Install package", "Remove package", "Install web app", "Remove web app"])
 assert.deepStrictEqual(listed("reload"), ["Shell", "Hyprland", "Audio", "Wi-Fi", "Bluetooth", "Trackpad"])
@@ -174,7 +175,7 @@ function searchAll(query) {
   const rows = []
   for (const id of withApps.itemOrder) {
     const entry = withApps.items[id]
-    if (id === "root" || !M.matchesQuery(entry, query, true, M.parentPathFor(withApps.items, id))) continue
+    if (id === "root" || M.altVariantIds(withApps.items, withApps.itemOrder)[id] || !M.matchesQuery(entry, query, true, M.parentPathFor(withApps.items, id))) continue
     rows.push({ reads: M.pathFor(withApps.items, id), score: M.searchScore(withApps.items, entry, query) })
   }
   return rows.sort((a, b) => a.score - b.score || a.reads.localeCompare(b.reads)).map(r => r.reads)
@@ -216,6 +217,78 @@ assert.deepStrictEqual(searchAll("ernet"), [])
 assert.strictEqual(searchAll("manager file")[0], "Apps › Thunar File Manager")
 assert.ok(found("wi fi", "Reload › Wi-Fi") && found("wi-fi", "Settings › Network"))
 assert.ok(found("quick-install", "Packages › Quick install") && found("screen record", "Recording"))
+
+// Power › Restart with Alt held is the restart into the firmware's settings
+// (altVariant): an entry of its own that is never a row of its own.
+const firmware = items["system.firmware"]
+assert.deepStrictEqual([items["system.reboot"].alt, firmware.kind, firmware.action], ["system.firmware", "action", "karchy-system firmware-setup"])
+assert.deepStrictEqual(M.altVariantIds(items, order), { "system.firmware": true }, "the one stand-in")
+assert.strictEqual(M.altVariant(items, { "system.firmware": true }, {}, items["system.reboot"]), firmware, "it stands in where a restart can open the firmware's settings")
+assert.strictEqual(M.altVariant(items, { "system.firmware": false }, {}, items["system.reboot"]), null, "the row stays Restart where it cannot")
+assert.strictEqual(M.altVariant(items, {}, {}, items["system.reboot"]), null, "…and until the guard has answered")
+assert.strictEqual(M.altVariant(items, { "system.firmware": true }, {}, items["system.shutdown"]), null, "a row without a stand-in stays as it is")
+assert.ok(!search("firmware").some(r => r.id === "system.firmware") && !found("firmware", "Power › Restart into firmware settings"), "no search finds the stand-in")
+assert.strictEqual(first("firmware"), "Updates › Firmware")
+assert.strictEqual(first("restart"), "Power › Restart")
+// A made-up menu: a stand-in that is disabled leaves the row alone, and an
+// `alt:` that names a submenu or nothing hides no row.
+const alts = M.mergeMenuSources(M.parseMenuJsonc(`{
+  "a": {"label":"A","alt":"a2","action":"true"}, "a2": {"label":"A two","disabled":"true","action":"true"},
+  "b": {"label":"B","alt":"sub","action":"true"}, "sub": {"label":"Sub"}, "sub.x": {"label":"X","action":"true"},
+  "c": {"label":"C","alt":"gone","action":"true"}, "d": {"label":"D","alt":"d2","action":"true"}, "d2": {"label":"D two","action":"true"}
+}`), [], "Search")
+assert.deepStrictEqual(M.altVariantIds(alts.items, alts.itemOrder), { a2: true, d2: true })
+assert.strictEqual(M.altVariant(alts.items, {}, { a2: true }, alts.items.a), null, "a disabled stand-in")
+assert.strictEqual(M.altVariant(alts.items, {}, {}, alts.items.a), alts.items.a2, "the same one once it is not")
+assert.strictEqual(M.altVariant(alts.items, {}, {}, alts.items.b), null, "a submenu never stands in")
+assert.strictEqual(M.altVariant(alts.items, {}, {}, alts.items.c), null, "nor an id the menu lacks")
+assert.strictEqual(M.altVariant(alts.items, {}, {}, alts.items.d), alts.items.d2, "a stand-in without a guard stands in at once")
+// Menu.qml's own row building and activation, run against stand-ins for the
+// list and the commands (tests/lib/qml-handlers.js): the Power submenu and a
+// search list no stand-in, and Enter runs the stand-in while Alt is held.
+const qml = require("./lib/qml-handlers.js").read(root + "/shell/plugins/menu/Menu.qml")
+function menu(properties) {
+  const state = Object.assign({
+    MenuModel: M, Math, Infinity, Qt: { callLater() {}, Key_Alt: 0x01000023 },
+    items, itemOrder: order, rowsLoaded: true, dmenuActive: false, deleteConfirmOpen: false,
+    activeMenu: "system", filterText: "", searchDivider: false, layoutSerial: 0,
+    altHeld: false, whenResults: { "system.firmware": true }, disabledResults: {}, rows: [], ran: [],
+    displayModel: { clear() { state.rows = [] }, append(row) { state.rows.push(row) }, get: i => state.rows[i], get count() { return state.rows.length } },
+    item: id => M.item(items, id),
+    isDescendantOf: (id, ancestor) => M.isDescendantOf(items, id, ancestor),
+    isVisible: entry => M.isVisible(items, order, state.whenResults, entry),
+    matchesQuery: (entry, query) => M.matchesQuery(entry, query, true, M.parentPathFor(items, entry.id)),
+    searchScore: (entry, query) => M.searchScore(items, entry, query),
+    displayRow: (entry, detail, score, section) => M.displayRow(items, order, {}, {}, entry, detail, score, section),
+    withSetting() {}, settleCursor() {}, revealCursor() {}, rowSelectable: () => true,
+    applySelected: (id, action) => { state.ran.push(id + " = " + action) }
+  }, properties)
+  qml.define(state, ["rebuildDisplay", "activateIndex", "altVariantFor"])
+  state.released = qml.handler(state, "keyCatcher", "Keys.onReleased")
+  return state
+}
+let power = menu()
+power.rebuildDisplay()
+assert.deepStrictEqual(power.rows.map(r => r.label), ["Lock", "Sleep", "Hibernate", "Sign out", "Restart", "Shut down"], "the Power menu has no row for the stand-in")
+const restart = power.rows.findIndex(r => r.itemId === "system.reboot")
+power.activateIndex(restart)
+power.altHeld = true
+power.activateIndex(restart)
+power.activateIndex(power.rows.findIndex(r => r.itemId === "system.shutdown"))
+assert.deepStrictEqual(power.ran, ["system.reboot = karchy-system reboot", "system.firmware = karchy-system firmware-setup", "system.shutdown = karchy-system shutdown"], "Enter on Restart runs the stand-in only while Alt is held")
+power.released({ key: power.Qt.Key_Alt })
+assert.strictEqual(power.altHeld, false, "letting go of Alt puts the row back")
+// Where a restart cannot open the firmware's settings, Alt changes nothing.
+power = menu({ whenResults: { "system.firmware": false }, altHeld: true })
+power.rebuildDisplay()
+power.activateIndex(power.rows.findIndex(r => r.itemId === "system.reboot"))
+assert.deepStrictEqual(power.ran, ["system.reboot = karchy-system reboot"], "Alt on a computer without the firmware screen is a plain restart")
+// A search from the root, and one inside Power.
+for (const [activeMenu, filterText] of [["root", "firmware"], ["root", "restart"], ["system", "firm"]]) {
+  const found = menu({ activeMenu, filterText })
+  found.rebuildDisplay()
+  assert.ok(!found.rows.some(r => r.itemId === "system.firmware"), "searching " + filterText + " in " + activeMenu + " finds no stand-in")
+}
 
 // The English catalog names every row as the menu does.
 const catalog = JSON.parse(fs.readFileSync(root + "/default/i18n/en/menu.json", "utf8"))
