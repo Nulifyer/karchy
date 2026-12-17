@@ -40,6 +40,7 @@ Item {
       console.log("RENDER answer", id, line.trim())
       root.requests = root.requests.filter(function(e) { return e.id !== id })
     }
+    function cancel(id, line) { answer(id, line) }
   }
 
   FloatingWindow {

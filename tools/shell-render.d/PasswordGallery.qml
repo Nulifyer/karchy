@@ -8,8 +8,8 @@ import "../../shell/plugins/prompts/PromptModel.js" as Model
 // The prompts' password card (shell/plugins/prompts/PasswordCard.qml,
 // D-246) in a window, since its real place is an overlay that needs a
 // layer-shell compositor. The payload is the request as a program sends
-// it; OK and Cancel print the answer line and the card waits, busy, as it
-// does for a program that hasn't spoken again yet.
+// it; OK prints the answer line and the card waits, busy, as it does for a
+// program that hasn't spoken again yet. Cancel prints it and closes the card.
 //
 //   tools/shell-render --payload '{"kind":"password","text":"Unlock"}' \
 //     ../tools/shell-render.d/PasswordGallery.qml card:0x0
@@ -34,6 +34,10 @@ Item {
       root.requests = root.requests.map(function(e) {
         return { id: e.id, request: e.request, connection: null, busy: true }
       })
+    }
+    function cancel(id, line) {
+      console.log("RENDER answer", line.trim())
+      root.requests = []
     }
   }
 

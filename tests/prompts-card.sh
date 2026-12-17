@@ -6,9 +6,17 @@
 # way to something else), that a request arriving while the
 # person types waits instead of taking the card, and that the card says in
 # the shell's words that an app is asking, never the administrator card's.
-# Needs quickshell; about 15 s.
+# Then the same card on the real prompt service (tests/prompts/
+# ServiceHarness.qml) with a program on its socket (tests/prompts/asker.py):
+# Escape closes the card at once, while the program still holds its
+# connection, and the program's next question on that connection is a card
+# of its own.
+# Needs quickshell and python3; about 30 s.
 # Usage: tests/prompts-card.sh
 set -uo pipefail
+# Drawn offscreen only: nothing here reaches a running desktop. Qt's GTK
+# platform theme would look for one.
+unset WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE DISPLAY QT_QPA_PLATFORMTHEME
 repo=$(cd "$(dirname "$0")/.." && pwd)
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
@@ -58,5 +66,27 @@ words=$(cut -f5 "$out/words/card.txt")
 check "words: the shell's heading" "$(sed -n 2p <<<"$words")" "An app is asking for a password"
 check "words: the app's words under it" "$(sed -n 3p <<<"$words")" "Do you want to allow this change?"
 check "words: no Allow button" "$(grep -c '^Allow$' <<<"$words")" 0
+
+# Cancel on the real service. The program reads its answer and holds the
+# connection for 2.5 s before it asks again: the picture half a second after
+# Escape has no card. A socket's path has room for 107 bytes: a short folder
+# in the runtime dir, which is also the run's own, so no running shell's
+# socket is touched.
+run=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/kp.XXXXXX")
+trap 'rm -rf "$out" "$run"' EXIT
+timeout 40 python3 "$repo/tests/prompts/asker.py" "$run" 2.5 >"$out/asker.out" 2>&1 &
+asker=$!
+XDG_RUNTIME_DIR=$run "$repo/tools/shell-render" --wait 2000 --timeout 30 --out "$out/cancel" \
+  ../tests/prompts/ServiceHarness.qml "asked:0x0" "cancelled:0x0:Escape" "again:0x0:wait=2600" \
+  "answered:0x0:text=pw Return wait=400" >"$out/cancel.render" 2>&1
+wait "$asker"
+shown_in() { cut -f5 "$out/cancel/$1.txt" 2>/dev/null | grep -c "$2"; }
+check "cancel: the card is asked" "$(shown_in asked '^Unlock the Login keyring$')" 1
+check "cancel: Escape closes the card at once, the program still connected" \
+  "$(shown_in cancelled 'Unlock the Login keyring\|An app is asking for a password')" 0
+check "cancel: the program's next question is a card of its own" "$(shown_in again '^Unlock the SSH key$')" 1
+check "cancel: answered, the card is gone when the program lets go" "$(shown_in answered 'An app is asking for a password')" 0
+check "cancel: the program got both answers on one connection" "$(cat "$out/asker.out")" \
+  "$(printf '%s\n' 'ANSWER {"cancel":true,"checks":{}}' 'ANSWER {"password":"pw","choice":false}')"
 
 if ((failures == 0)); then echo "ALL PASS"; else echo "$failures FAILED"; exit 1; fi

@@ -17,7 +17,8 @@ import "PromptModel.js" as Model
 // card ignores typing for its first moment (Model.settleMs), so a key on
 // its way to something else is not taken. After OK the card waits, busy, until the program asks
 // again (the password was wrong: the card shakes and says so) or is done
-// with it. PasswordPrompt puts it over the dimmed screen.
+// with it; cancelled, it is gone at once. PasswordPrompt puts it over the
+// dimmed screen.
 BorderSurface {
   id: root
 
@@ -103,7 +104,7 @@ BorderSurface {
 
   function cancel() {
     if (!shown) return
-    service.answer(shown.id, Model.cancelAnswer([]))
+    service.cancel(shown.id, Model.cancelAnswer([]))
   }
 
   Timer {

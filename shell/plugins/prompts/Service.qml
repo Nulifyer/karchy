@@ -13,7 +13,8 @@ import "PromptModel.js" as Model
 // A message is answered and the connection closed. A password, or a
 // message marked `keep`, leaves the connection open: the card waits, busy,
 // for the program's next question on it (the same password asked again,
-// with `wrong`) or for the program to close it.
+// with `wrong`) or for the program to close it. A cancelled password's
+// card doesn't wait: it is gone the moment Cancel or Escape is pressed.
 //
 // Programs that ask here: karchy-message-dialog, the GTK 3 module that hands
 // GTK 3 apps' message dialogs over (VS Code's "Save changes?"); karchy-
@@ -71,6 +72,23 @@ Item {
     }
     asked = asked.filter(function(e) { return e !== entry })
     if (open) entry.connection.connected = false
+  }
+
+  // The person cancelled: the answer is sent and the question is gone at
+  // once, whatever the program does next. A connection the program keeps
+  // stays open, for its next question or for it to close.
+  function cancel(id, line) {
+    var entry = null
+    for (var i = 0; i < asked.length; i++)
+      if (asked[i].id === id) entry = asked[i]
+    if (!entry || entry.busy) return
+    var open = !!entry.connection && entry.connection.connected
+    if (open) {
+      entry.connection.write(line)
+      entry.connection.flush()
+    }
+    asked = asked.filter(function(e) { return e !== entry })
+    if (open && !entry.request.keep) entry.connection.connected = false
   }
 
   // The program took its question back, or went away.
