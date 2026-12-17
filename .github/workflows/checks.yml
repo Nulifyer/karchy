@@ -205,6 +205,8 @@ jobs:
         run: tests/ports.sh
       - name: Settings › Accessibility saves and applies, the magnifier steps and the pointer size is handed over once (D-341)
         run: tests/settings-accessibility.sh
+      - name: A session drawn on the processor runs without animations until Settings turns them on
+        run: tests/software-rendering.sh
       - name: The plugin ABI string is Hyprland's own, in any format (D-217)
         run: tests/plugin-abi.sh
       - name: The titlebars build on the machine keeps a plugin only where it loads, and never fails pacman (D-227)

@@ -44,6 +44,10 @@ require("default.hypr.pop")
 
 require_optional.module("karchy.current.theme.hyprland")
 
+-- No animations in a session drawn on the processor, over the theme's and
+-- under the Settings window's and the person's own.
+require("default.hypr.software-rendering")
+
 -- Settings window choices (D-27), generated into ~/.local/state/karchy/hypr by
 -- the karchy-settings-* commands. They load here, after karchy's defaults and
 -- before the user's ~/.config/hypr files, so a hand-written rule always wins.

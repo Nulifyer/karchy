@@ -17,14 +17,28 @@
 #   (no args)      renderer and whether it's software, for people
 #   --json         the same for Settings › About: renderer, vendor, software,
 #                  reason, fix, warn (whether the login warning is on)
-#   check          at sign-in: notify once per session when drawing in software,
-#                  unless the warning was turned off
+#   check          at sign-in, when drawing in software: animations go off for
+#                  the session (below), and one notification says so, unless
+#                  the warning was turned off
 #   stop-warning   "Don't show again"
 #   warn-again     turn the login warning back on
+
+#
+# An animation is a frame drawn sixty times a second, and on the processor
+# that stutters and keeps a core busy. Hyprland knows what it draws with only
+# once it runs, after it read its config, so `check` marks a session that
+# draws in software and reloads Hyprland, and
+# default/hypr/software-rendering.lua then turns the animations off. That is
+# karchy's default for such a session only: Settings › Accessibility ›
+# Animation effects turns them on again, there and in later sessions, and a
+# line of your own in ~/.config/hypr wins as ever. The mark is in the running
+# Hyprland's own runtime folder, so every session looks again and a computer
+# whose driver is back animates again.
 
 set -uo pipefail
 
 FLAG="$HOME/.local/state/karchy/toggles/renderer-warning-off"
+ACCESSIBILITY="${XDG_CONFIG_HOME:-$HOME/.config}/karchy/accessibility.json"
 
 renderer="" vendor=""
 probe() {
@@ -72,6 +86,24 @@ diagnose() {
   fi
 }
 
+# Marks this session as drawn in software and has Hyprland read its config
+# again, once a session. Nothing outside a Hyprland session.
+mark_session() {
+  local dir="${XDG_RUNTIME_DIR:-}/hypr/${HYPRLAND_INSTANCE_SIGNATURE:-}"
+  [[ -n ${XDG_RUNTIME_DIR:-} && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} && -d $dir ]] || return 0
+  [[ ! -e $dir/karchy-software-rendering ]] || return 0
+  # The renderer's name is there for whoever looks into it.
+  printf '%s\n' "$renderer" >"$dir/karchy-software-rendering" || return 0
+  karchy-restart-hyprctl
+}
+
+# Whether the animations are off because of it: off in Hyprland, and not by
+# the person's own choice in Settings › Accessibility.
+animations_off_by_default() {
+  [[ $(hyprctl -j getoption animations:enabled 2>/dev/null | jq -r '.bool' 2>/dev/null) == "false" ]] || return 1
+  [[ $(jq -r '.settings.animations' "$ACCESSIBILITY" 2>/dev/null) != "false" ]]
+}
+
 case "${1:-}" in
   stop-warning)
     mkdir -p "${FLAG%/*}" && touch "$FLAG"
@@ -82,18 +114,25 @@ case "${1:-}" in
     exit 0
     ;;
   check)
+    # Asked as the session starts; where that is too early for an answer, the
+    # shell being up (it serves the notifications) means one can be had.
+    probe || { karchy-notifications-wait && probe; } || exit 0
+    is_software || exit 0
+    mark_session
     [[ -f $FLAG ]] && exit 0
     karchy-notifications-wait || exit 0
-    probe || exit 0
-    is_software || exit 0
     diagnose
+    body=$(karchy-i18n renderer.slow "$reason")
+    if animations_off_by_default; then
+      body+=$'\n'$(karchy-i18n renderer.animationsOff)
+    fi
     # Stays until acted on or closed: it has a choice to make. One card,
     # however many logins it is left unanswered: this one replaces the last.
     title="The desktop is drawing on the processor"
     karchy-shell -q notifications dismiss "$title" >/dev/null 2>&1 || true
     karchy-notification-send -u normal -t 0 -g display \
       "$title" \
-      "$(karchy-i18n renderer.slow "$reason")" \
+      "$body" \
       --action "$(karchy-i18n renderer.openSettings)" karchy-settings about \
       --action "$(karchy-i18n renderer.dontShowAgain)" karchy-hw-renderer stop-warning
     exit 0

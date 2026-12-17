@@ -9,7 +9,7 @@ karchy-hw-renderer             # which GPU draws the desktop, and whether it is 
 karchy-hw-renderer --json      # adds reason and fix
 ```
 
-A software renderer (llvmpipe) makes everything work but feel slow. The `reason` names the cause: a virtual machine without 3D graphics, a kernel update whose modules load only after a restart, or an NVIDIA card whose driver is not loaded or is too old for NVIDIA's current drivers. After a kernel update, compare `uname -r` with `pacman -Q linux-cachyos`. A mismatch means a restart is pending.
+A software renderer (llvmpipe) makes everything work but feel slow. karchy turns animations off in such a session (the mark is `$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/karchy-software-rendering`); `karchy-settings-accessibility set animations true` turns them on. The `reason` names the cause: a virtual machine without 3D graphics, a kernel update whose modules load only after a restart, or an NVIDIA card whose driver is not loaded or is too old for NVIDIA's current drivers. After a kernel update, compare `uname -r` with `pacman -Q linux-cachyos`. A mismatch means a restart is pending.
 
 | Command | Answer |
 | --- | --- |

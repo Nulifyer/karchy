@@ -97,6 +97,24 @@ for bad in yes 1 "" on; do
   check "set animations '$bad' is refused" refused set animations "$bad"
 done
 
+# A session drawn on the processor, as karchy-hw-renderer marks it: off is
+# karchy's default there (default/hypr/software-rendering.lua), so on is the
+# person's choice and is saved.
+export HYPRLAND_INSTANCE_SIGNATURE=drawn-on-the-processor
+mkdir -p "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"
+: >"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/karchy-software-rendering"
+check "drawn on the processor: set animations true is taken" "$a11y" set animations true
+check "there on is saved" jq -e '.settings.animations == true' "$json"
+check "and written, to win over karchy's default for the session" grep -qx 'hl.config({ animations = { enabled = true } })' "$lua_file"
+check "set animations false is saved as ever" bash -c "'$a11y' set animations false >/dev/null && jq -e '.settings.animations == false' '$json' && grep -qx 'hl.config({ animations = { enabled = false } })' '$lua_file'"
+"$a11y" set animations true >/dev/null
+check "reset animations goes back to karchy's default" bash -c "'$a11y' reset animations >/dev/null && jq -e '.settings | has(\"animations\") | not' '$json' && ! grep -q animations '$lua_file'"
+"$a11y" set animations true >/dev/null
+rm "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/karchy-software-rendering"
+check "a saved on holds in a session drawn on the graphics card" grep -qx 'hl.config({ animations = { enabled = true } })' "$lua_file"
+check "where turning them on again saves nothing" bash -c "'$a11y' set animations true >/dev/null && jq -e '.settings | has(\"animations\") | not' '$json' && ! grep -q animations '$lua_file'"
+unset HYPRLAND_INSTANCE_SIGNATURE
+
 before=$(asked reload)
 check "set zoomLevel 250 is taken" "$a11y" set zoomLevel 250
 check "set zoomIncrement 50 is taken" "$a11y" set zoomIncrement 50
