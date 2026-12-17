@@ -7,6 +7,8 @@ import qs.Commons
 import qs.Commons as Commons
 import qs.Ui
 import Karchy.Files
+import "../settings" as Settings
+import "../settings/StorageModel.js" as StorageModel
 import "Model.js" as Model
 
 // One Files window (Window.qml holds them all). Explorer's arrangement,
@@ -853,7 +855,8 @@ Item {
       const was = root.onDrive
       if (Model.driveGone(was, root.location, drives.devices)) {
         root.onDrive = null
-        root.toast(Commons.I18n.t("files.notConnected").arg(was.name), false)
+        // A volume being formatted goes and comes back; nothing was unplugged.
+        if (!volumeDialog.running) root.toast(Commons.I18n.t("files.notConnected").arg(was.name), false)
         root.go(Model.drives)
         return
       }
@@ -1051,6 +1054,10 @@ Item {
       list.push({ label: Commons.I18n.t("files.eject"), icon: "files.eject", run: function() { drives.eject(place) } })
     else if (place.gio && place.state === "open")
       list.push({ label: Commons.I18n.t("files.disconnect"), icon: "files.eject", run: function() { drives.eject(place) } })
+    // Format, as Explorer has it on a drive; the rest is Settings' (D-376).
+    const volume = drives.volumeOf(place)
+    if (volume && StorageModel.volumeMenu(volume.row, volume.disk, drives.administrator).some(function(group) { return group.some(function(e) { return e.id === "format" }) }))
+      list.push({ label: Commons.I18n.t("storage.formatMore"), icon: "disk", enabled: !volumeDialog.running, run: function() { volumeDialog.ask("format", StorageModel.volumeTarget(volume.row, volume.disk, volume.space)) } })
     if (place.state === "open" && place.target) list.push({ label: Commons.I18n.t("files.copyPath"), icon: "files.copy.path", run: function() { FileOps.copyText(place.target); root.toast(Commons.I18n.t("files.pathCopied"), false) } })
     return list
   }
@@ -1126,7 +1133,7 @@ Item {
       return !!f && f.visible && f.cursorPosition !== undefined
     }
     readonly property bool dialogOpen: confirmDialog.opened || conflictDialog.opened || passwordDialog.opened || locationDialog.opened
-      || propertiesDialog.opened || openWithDialog.opened || questionDialog.opened || extractDialog.opened || archivePasswordDialog.opened
+      || propertiesDialog.opened || openWithDialog.opened || questionDialog.opened || extractDialog.opened || archivePasswordDialog.opened || volumeDialog.opened
     readonly property bool modal: dialogOpen || menu.opened
     // The keyboard comes back to the folder when a dialog closes.
     onDialogOpenChanged: if (!dialogOpen) Qt.callLater(root.focusPage)
@@ -1870,6 +1877,14 @@ Item {
         Button { text: Commons.I18n.t("common.cancel"); focusable: true; bordered: true; onClicked: passwordDialog.cancel() },
         Button { visible: passwordDialog.q.anonymousAllowed === true; text: Commons.I18n.t("files.connectGuest"); focusable: true; bordered: true; onClicked: passwordDialog.reply(true) }
       ]
+    }
+
+    // Format a drive: Settings › Storage's own question (D-376).
+    Settings.StorageVolumeDialog {
+      id: volumeDialog
+      anchors.fill: parent
+      onOpenedChanged: if (!opened) Qt.callLater(root.focusPage)
+      onFinished: drives.refresh()
     }
 
     PropertiesDialog {

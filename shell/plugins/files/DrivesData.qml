@@ -19,6 +19,8 @@ QtObject {
   property var shares: []
   property var usage: ({})
   property bool loaded: false
+  // Whether you are an administrator: who may change an internal disk.
+  property bool administrator: false
   property string error: ""
   // The device being mounted ("/dev/sdb1"), so its tile can say so.
   property string mounting: ""
@@ -87,6 +89,13 @@ QtObject {
     return null
   }
 
+  // A place's volume, as Settings › Storage has it: { row, disk, space }, or null for a share or a phone.
+  function volumeOf(place) {
+    const disk = place && !place.gio && place.kind !== "share" ? root.diskOf(place.path) : null
+    const row = disk ? StorageModel.diskRows(disk).filter(function(v) { return v.path === place.path })[0] : null
+    return row ? { row: row, disk: disk, space: root.usage[row.uuid] } : null
+  }
+
   function eject(place) {
     if (place.gio) { Mounts.disconnect(place.path, place.canEject); return }
     const disk = root.diskOf(place.path)
@@ -139,6 +148,7 @@ QtObject {
     onResult: function(text) {
       try {
         const s = JSON.parse(text)
+        root.administrator = s.administrator === true
         root.disks = s.disks || []
         root.loaded = true
         root.error = ""
