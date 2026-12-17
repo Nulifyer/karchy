@@ -1,0 +1,4 @@
+#!/bin/bash
+# tools/shell-render: Bluetooth is made up here (fake-bluez.py), so nothing is
+# connected, paired, forgotten or switched.
+exit 0

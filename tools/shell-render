@@ -20,6 +20,9 @@
 #              (--payload '{"scene":"mixed"}'; its header lists the scenes)
 #              ../tools/shell-render.d/PowerPanelGallery.qml is the bar's
 #              power panel on the stand-in battery (RENDER_UPOWER)
+#              ../tools/shell-render.d/PanelGallery.qml is a bar panel's
+#              card (--ui tools/shell-render.d/panel --payload
+#              '{"panel":"bluetooth"}'; its header says what it can be given)
 #   <shot>     name:WIDTHxHEIGHT[:steps]   one picture; 0x0 keeps the size the
 #              window gives itself. The steps are played first, in order,
 #              separated by spaces:
@@ -50,6 +53,9 @@
 #                      (repeatable): a made-up `karchy-update --plan`, an
 #                      engine that fails, a command that sleeps to hold a
 #                      busy state for the picture
+#   --ui <dir>         QML files that stand in for the shared components of
+#                      the same name (shell/Ui): shell-render.d/panel has a
+#                      KeyboardPanel that is a window, for PanelGallery.qml
 #   --real             no stand-ins: the checkout's own commands on this host
 #   --home <dir>       a made-up home folder for the window: HOME, and its
 #                      .config as XDG_CONFIG_HOME (Files' folders, pins and
@@ -129,6 +135,11 @@
 #                        <out>/tray-calls.txt, "<id> ContextMenu 0 0". The
 #                        rest of this desktop's session bus is then not
 #                        there (TrayGallery.qml)
+#   BlueZ                with RENDER_BLUEZ=1 an adapter that is on and
+#                        searching, on the same kind of bus (fake-bluez.py):
+#                        connected headphones, a paired keyboard, and nearby
+#                        a speaker, a watch and three lights with one name.
+#                        Connecting, pairing and searching change nothing
 #   hyprctl              answers nothing: there is no compositor
 #   wl-copy              takes what is copied and leaves this desktop's clipboard
 #                        alone
@@ -171,13 +182,14 @@ here=$root/tools/shell-render.d
 usage() { sed -n '3,/^# Needs/s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 
 repo=$root theme=tokyo-night out="" payload='{}' wait=2500 limit=60 log=0 real=0 home=""
-extra=()
+extra=() ui=()
 while (( $# > 0 )); do
   case "$1" in
     --payload) payload=${2:?}; shift 2 ;;
     --theme) theme=${2:?}; shift 2 ;;
     --out) out=${2:?}; shift 2 ;;
     --bin) extra+=("$(realpath "${2:?}")"); shift 2 ;;
+    --ui) ui+=("$(realpath "${2:?}")"); shift 2 ;;
     --real) real=1; shift ;;
     --home) home=$(realpath "${2:?}"); shift 2 ;;
     --repo) repo=$(realpath "${2:?}"); shift 2 ;;
@@ -228,10 +240,12 @@ mkdir -p "$work/config" "$work/state" "$work/xdg-config"
 ln -s "$here/shell.qml" "$work/config/shell.qml"
 for module in Commons plugins services; do ln -s "$repo/shell/$module" "$work/config/$module"; done
 # Ui file by file, so that a stand-in of this tool's takes a file's place
-# (shell-render.d/Ui: the overlay window, which needs a compositor).
+# (shell-render.d/Ui: the overlay window, which needs a compositor), and the
+# stand-ins of --ui take theirs after it.
 mkdir "$work/config/Ui"
 ln -s "$repo"/shell/Ui/* "$work/config/Ui/"
 ln -sf "$here"/Ui/* "$work/config/Ui/"
+for dir in "${ui[@]}"; do ln -sf "$dir"/*.qml "$work/config/Ui/"; done
 
 path=$repo/bin:$PATH
 (( real )) || path=$here/bin:$path
@@ -242,18 +256,26 @@ for dir in "${extra[@]}"; do path=$dir:$path; done
 # window is given no display to reach (below).
 path=$here/guard:$path
 
-# A stand-in UPower on a bus of this window's own (RENDER_UPOWER).
+# A stand-in UPower or BlueZ on a bus of this window's own (RENDER_UPOWER,
+# RENDER_BLUEZ), which stands in for the system bus.
 buses=()
-if [[ -n ${RENDER_UPOWER:-} ]]; then
-  command -v dbus-daemon >/dev/null || { echo "shell-render: RENDER_UPOWER needs dbus-daemon" >&2; exit 2; }
+if [[ -n ${RENDER_UPOWER:-}${RENDER_BLUEZ:-} ]]; then
+  command -v dbus-daemon >/dev/null || { echo "shell-render: RENDER_UPOWER and RENDER_BLUEZ need dbus-daemon" >&2; exit 2; }
   socket=$work/system_bus_socket
   dbus-daemon --session --nofork --nopidfile --address="unix:path=$socket" &
   bus=$!
   for _ in $(seq 50); do [[ -S $socket ]] && break; sleep 0.1; done
-  python3 "$here/fake-upower.py" "unix:path=$socket" "$RENDER_UPOWER" &
-  bus="$bus $!"
+  buses=(DBUS_SYSTEM_BUS_ADDRESS="unix:path=$socket")
+  if [[ -n ${RENDER_UPOWER:-} ]]; then
+    python3 "$here/fake-upower.py" "unix:path=$socket" "$RENDER_UPOWER" &
+    bus="$bus $!"
+    buses+=(RENDER_UPOWER="$RENDER_UPOWER")
+  fi
+  if [[ -n ${RENDER_BLUEZ:-} ]]; then
+    python3 "$here/fake-bluez.py" "unix:path=$socket" &
+    bus="$bus $!"
+  fi
   sleep 0.5
-  buses=(DBUS_SYSTEM_BUS_ADDRESS="unix:path=$socket" RENDER_UPOWER="$RENDER_UPOWER")
 fi
 
 # Stand-in tray icons on a session bus of this window's own (RENDER_TRAY).
