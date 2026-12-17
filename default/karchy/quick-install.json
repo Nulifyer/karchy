@@ -14573,6 +14573,9 @@
       ],
       "source": "arch",
       "setup": {
+        "groups": [
+          "openrazer"
+        ],
         "note": "The kernel headers for both of karchy's kernels come with it, so its kernel module is built now and rebuilt at each kernel update."
       },
       "keywords": [

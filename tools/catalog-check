@@ -93,8 +93,9 @@ UA = {'User-Agent': 'karchy-catalog-check'}
 # read from the root helper, the one owner of that list; the ordinary ones
 # were each looked at: gamemode (ask the daemon for its CPU and GPU tuning),
 # wireshark (capture packets on this computer's interfaces), nordvpn (talk
-# to its daemon).
-ORDINARY_GROUPS = {'gamemode', 'wireshark', 'nordvpn'}
+# to its daemon), openrazer (write the settings OpenRazer's drivers show in
+# sysfs for Razer devices: lighting, DPI, macros).
+ORDINARY_GROUPS = {'gamemode', 'wireshark', 'nordvpn', 'openrazer'}
 with open(os.path.join(ROOT, 'system/packages/app-access')) as _f:
     FULL_CONTROL_GROUPS = set(re.search(r'^FULL_CONTROL=\(([^)]*)\)', _f.read(), re.M).group(1).split())
 

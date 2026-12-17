@@ -1,0 +1,27 @@
+#!/bin/bash
+
+# karchy:summary=Apply the current theme keyboard color to a Razer laptop's keyboard
+# karchy:hidden=true
+
+RAZER_THEME=$HOME/.local/state/karchy/current/theme/keyboard.rgb
+# The keyboards OpenRazer's driver (razerkbd) runs, one folder each.
+razer_keyboards="${KARCHY_RAZER_KEYBOARDS_PATH:-/sys/bus/hid/drivers/razerkbd}"
+
+# Only on a Razer laptop: a Razer keyboard plugged into another computer
+# keeps the lighting its owner gave it.
+karchy-hw-razer || exit 0
+[[ -f $RAZER_THEME ]] || exit 0
+
+hex=$(<"$RAZER_THEME")
+hex=${hex#\#}
+[[ $hex =~ ^[0-9A-Fa-f]{6}$ ]] || exit 0
+
+# The driver takes the color as three raw bytes: red, green, blue. Only the
+# openrazer group may write it; Quick install's OpenRazer gives the group, and
+# it counts from the person's next sign-in.
+for effect in "$razer_keyboards"/*/matrix_effect_static; do
+  if [[ -w $effect ]]; then
+    printf '%b' "\\x${hex:0:2}\\x${hex:2:2}\\x${hex:4:2}" >"$effect"
+  fi
+done
+exit 0

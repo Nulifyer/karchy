@@ -1,0 +1,11 @@
+#!/bin/bash
+
+# karchy:summary=Returns true when the computer is a Razer laptop
+# karchy:hidden=true
+
+# The computer's maker, as its firmware names it.
+dmi_vendor="${KARCHY_DMI_SYS_VENDOR_PATH:-/sys/class/dmi/id/sys_vendor}"
+
+vendor=""
+{ read -r vendor <"$dmi_vendor"; } 2>/dev/null
+[[ $vendor == "Razer" ]]

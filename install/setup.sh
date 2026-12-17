@@ -26,6 +26,14 @@ setup_packages() {
   if [[ $(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) == Framework ]]; then
     packages+=(framework-system)
   fi
+  # Razer laptops: OpenRazer, whose driver lets the keyboard follow the
+  # theme's color (karchy-theme-set-keyboard-razer). It is Quick install's
+  # OpenRazer entry, so it is the person's own app from then on.
+  local razer=""
+  if [[ $(cat /sys/class/dmi/id/sys_vendor 2>/dev/null) == Razer ]]; then
+    razer=yes
+    packages+=(karchy-app-openrazer)
+  fi
   if systemd-detect-virt --quiet --vm; then
     packages+=(karchy-vm)
   fi
@@ -44,6 +52,12 @@ setup_packages() {
   # -Syu, never -Sy alone: a refresh without the upgrade is a partial upgrade.
   with_mirrors in_target_pacman -Syu --needed --noconfirm --asdeps pipewire-jack qt6-multimedia-ffmpeg tesseract-data-eng
   with_mirrors in_target_pacman -S --needed --noconfirm "${packages[@]}"
+  # Only the openrazer group may write the keyboard's lighting, as Quick
+  # install gives it to whoever installs OpenRazer there (setup.groups).
+  if [[ -n $razer ]]; then
+    in_target usermod --append --groups openrazer -- "$KARCHY_USER" ||
+      log "The keyboard's lighting doesn't follow the theme: $KARCHY_USER couldn't be added to the openrazer group. Quick install › OpenRazer › Set up for me adds it."
+  fi
   # The apps karchy ships, installed as the user's own (explicitly), so each
   # can be removed in Quick install (D-71). The list is the installed
   # catalog's default entries; the ones karchy needs are dependencies above.
