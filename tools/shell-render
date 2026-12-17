@@ -13,6 +13,8 @@
 #              of a plugin's QML under shell/ (plugins/settings/Settings.qml).
 #              ../tools/shell-render.d/BusyGallery.qml is every shared
 #              control idle, busy and disabled on one page
+#              ../tools/shell-render.d/MenuGallery.qml is the menu with
+#              made-up apps (--payload '{"menu":"apps"}' opens it in Apps)
 #              ../tools/shell-render.d/NotificationGallery.qml is the
 #              bell's panel and the popup cards with made-up notifications
 #              (--payload '{"scene":"mixed"}'; its header lists the scenes)
@@ -136,10 +138,12 @@
 # What it cannot show:
 #   - anything Hyprland does: tiling, floating, focus between windows,
 #     window rules, blur, borders, the real size a tile gets
-#   - the bar, panels and overlays (layer-shell surfaces), and a window as
+#   - the bar and the panels (layer-shell surfaces), and a window as
 #     the running shell holds it, with its services: serviceFor() is null
 #     here but for the stand-in battery's tallies, so Settings › Power reads
-#     the profile from the command only
+#     the profile from the command only.
+#     An overlay (the menu) is drawn in a plain 1280x800 window that stands
+#     in for the screen (shell-render.d/Ui/OverlayWindow.qml)
 #   - "On battery" as the source in use: that comes from this host's UPower,
 #     or with RENDER_UPOWER from the stand-in
 #   - the GPU renderer: this is Qt's software renderer, so no blur or shader
@@ -213,7 +217,12 @@ trap cleanup EXIT
 # A Quickshell config: this tool's shell.qml beside the checkout's modules.
 mkdir -p "$work/config" "$work/state" "$work/xdg-config"
 ln -s "$here/shell.qml" "$work/config/shell.qml"
-for module in Commons Ui plugins services; do ln -s "$repo/shell/$module" "$work/config/$module"; done
+for module in Commons plugins services; do ln -s "$repo/shell/$module" "$work/config/$module"; done
+# Ui file by file, so that a stand-in of this tool's takes a file's place
+# (shell-render.d/Ui: the overlay window, which needs a compositor).
+mkdir "$work/config/Ui"
+ln -s "$repo"/shell/Ui/* "$work/config/Ui/"
+ln -sf "$here"/Ui/* "$work/config/Ui/"
 
 path=$repo/bin:$PATH
 (( real )) || path=$here/bin:$path

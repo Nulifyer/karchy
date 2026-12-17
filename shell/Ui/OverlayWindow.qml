@@ -14,6 +14,10 @@ PanelWindow {
   property bool shown: false
   property int shownLayer: WlrLayer.Overlay
   property int shownKeyboardFocus: WlrKeyboardFocus.Exclusive
+  // The layer's name, which Hyprland's rules go by (default/hypr/apps/
+  // karchy-shell.lua). Named here and not as WlrLayershell.namespace, so the
+  // overlay's QML also loads where there is no layer shell (tools/shell-render).
+  property string layerNamespace: "quickshell"
 
   // Open on the main display (D-251) instead of the focused one.
   property bool onMainDisplay: false
@@ -80,6 +84,7 @@ PanelWindow {
   anchors { top: true; left: true; bottom: true; right: true }
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
+  WlrLayershell.namespace: layerNamespace
   WlrLayershell.layer: shownLayer
   WlrLayershell.keyboardFocus: shownKeyboardFocus
 
