@@ -29,8 +29,9 @@
 # keys that start it:
 #
 #   1  the empty desktop on the default theme; the menu (Super+Space) finds
-#      Files and opens it; a terminal (Super+Return) tiles beside it and
-#      runs fastfetch
+#      Files and opens it; Files goes to the System drive and its Disk usage
+#      view maps what fills it; a terminal (Super+Return) tiles beside it
+#      and runs fastfetch
 #   2  the menu finds a setting by a word for it ("night"), and Settings
 #      opens on Displays at Night light
 #   3  the menu opens Quick install, which is searched for "code"
@@ -69,7 +70,15 @@
 # was afterwards. The bar's Containers icon is found by its name too
 # (CONTAINERS_ICON). A karchy whose bar tells no names has it clicked at a
 # fixed place of the screen (CLICK_CONTAINERS_ICON), and the still
-# containers-panel shows where that click landed.
+# containers-panel shows where that click landed. The rows of a menu tell no
+# names: Disk usage is chosen in Files' View menu with the arrow keys
+# (USAGE_ROW), and a rehearsal before the recording stops the run when that
+# no longer ends in Disk usage.
+#
+# The VM draws on the processor, where karchy leaves animations off (Settings
+# › Accessibility › Animation effects). The recording has them on, as a
+# computer with a graphics card does, and the setting is as it was
+# afterwards.
 #
 # This reads tools/readme-shots for the VM handling, the made-up home
 # (computer "karchy", project tidewatch), the generic processor and model.
@@ -107,6 +116,10 @@ DEMO_VMS=(
 # the screen, for a karchy whose bar tells no names.
 CONTAINERS_ICON="*containers running"
 CLICK_CONTAINERS_ICON="1267 17"
+# Disk usage in Files: the sidebar's row it is opened on, and its place in
+# the View menu, counted from the top.
+USAGE_PLACE=System
+USAGE_ROW=3
 # The container whose page the tour opens.
 DEMO_CONTAINER=tidewatch-db-1
 # The reader of agent screens, in the guest.
@@ -307,6 +320,45 @@ accessibility() {
   esac
 }
 
+# Animation effects (Settings › Accessibility): what is saved ("" when the
+# setting was never changed), and a value to save.
+animations() {
+  case "$1" in
+    saved) session "karchy-settings-accessibility status | jq -r 'if .saved.animations == null then \"\" else .saved.animations end'" ;;
+    "") session "karchy-settings-accessibility reset animations >/dev/null" ;;
+    *) session "karchy-settings-accessibility set animations $1 >/dev/null" ;;
+  esac
+}
+
+# Files' window $1 to Disk usage, from its View menu.
+disk_usage() {
+  local row
+  click_item "$1" button "View"
+  sleep 0.6
+  for ((row = 0; row < USAGE_ROW; row++)); do
+    press down
+    sleep 0.15
+  done
+  sleep 0.3
+  press ret
+}
+
+# Disk usage has no Date modified column. Run before the recording, this
+# also has the drive measured once, so the map is drawn at once in the tour.
+rehearse_disk_usage() {
+  menu_open files
+  wait_window '^karchy-shell .* – Files$' >/dev/null
+  sleep 1.5
+  click_item "Home – Files" row "$USAGE_PLACE"
+  sleep 1.5
+  disk_usage "$USAGE_PLACE – Files"
+  sleep 12
+  item_place "$USAGE_PLACE – Files" header "Sort by Size" >/dev/null &&
+    ! item_place "$USAGE_PLACE – Files" header "Sort by Date modified" >/dev/null ||
+    die "row $USAGE_ROW of Files' View menu did not open Disk usage on $USAGE_PLACE (USAGE_ROW)"
+  clear_desktop
+}
+
 # The menu, a search, and its first row.
 menu_open() {
   press meta_l-spc
@@ -348,7 +400,7 @@ theme_change() {
   until [[ $(session "cat ~/.local/state/karchy/current/theme.name") == "$theme" ]] || ((SECONDS - start > 20)); do
     sleep 0.2
   done
-  sleep 1.8
+  sleep 1.5
   mark "theme-$theme"
 }
 
@@ -361,13 +413,19 @@ scenes() {
   mark desktop
   menu_open files menu
   wait_window '^karchy-shell .* – Files$' >/dev/null
-  sleep 0.6
+  sleep 0.8
+  caption "" "Files: Disk usage maps what fills a drive"
+  click_item "Home – Files" row "$USAGE_PLACE"
+  sleep 0.8
+  disk_usage "$USAGE_PLACE – Files"
+  sleep 2.5
+  mark disk-usage
   caption "Super+Return" "Windows tile side by side"
   press meta_l-ret
   sleep 1.2
   typed fastfetch
   press ret
-  sleep 2
+  sleep 1.7
   mark tiled
 
   # Workspace 2: the menu finds a setting.
@@ -376,7 +434,7 @@ scenes() {
   caption "Super+Space" "It finds any setting by a word for it"
   menu_open night menu-setting
   wait_window '^karchy-shell Settings$' >/dev/null
-  sleep 2
+  sleep 1.6
   mark settings
 
   # Workspace 3: Quick install, searched.
@@ -385,9 +443,9 @@ scenes() {
   caption "" "Quick install: apps, fonts and features in one window"
   menu_open quick
   wait_window '^karchy-shell Quick install$' >/dev/null
-  sleep 1.4
+  sleep 1.2
   typed code
-  sleep 2
+  sleep 1.7
   mark quick-install
 
   # Workspace 4: Task manager.
@@ -399,7 +457,7 @@ scenes() {
   sleep 1.1
   mark task-manager
   click_item "Task manager" button "Performance"
-  sleep 2.2
+  sleep 1.9
   mark performance
 
   # Workspace 5: Containers from the bar, and Virtual machines beside it.
@@ -420,14 +478,14 @@ scenes() {
   # Nothing more is looked for, and the theme picker is slow while programs
   # report to the accessibility service.
   accessibility false
-  sleep 1.5
+  sleep 1.3
   mark containers
   caption "" "Virtual machines, on QEMU and KVM"
   menu_open virtual
   wait_window '^karchy-shell Virtual machines$' >/dev/null
   # Out of the way: where it is, it would point at a row on each workspace.
   pointer $((SCREEN_WIDTH - 1)) $((SCREEN_HEIGHT - 1))
-  sleep 2
+  sleep 1.7
   mark virtual-machines
 
   # A theme for everything at once, and every workspace in it.
@@ -450,7 +508,7 @@ scenes() {
   # The workspace overview.
   caption "Super+Tab" "Every window, on every workspace"
   press meta_l-tab
-  sleep 2.8
+  sleep 2.5
   mark overview
   press esc
   sleep 1
@@ -685,7 +743,9 @@ clear_desktop
 pin_screen
 ACCESSIBILITY=$(accessibility is)
 accessibility true
-trap 'unpin_screen; accessibility "${ACCESSIBILITY:-false}"' EXIT
+ANIMATIONS=$(animations saved)
+animations true
+trap 'unpin_screen; accessibility "${ACCESSIBILITY:-false}"; animations "$ANIMATIONS"' EXIT
 # Task manager draws the last minute and reads nothing while its window is
 # closed, so it is open from here until the desktop is cleared: Performance
 # then has a graph to show.
@@ -704,6 +764,7 @@ else
 fi
 set_screen
 clear_desktop
+rehearse_disk_usage
 session "karchy-shell -q notifications dismissAll"
 
 # The way along the picker's colour wheel, worked out before the recording.

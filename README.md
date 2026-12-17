@@ -14,7 +14,7 @@
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/demo.webp" alt="A tour of karchy in about a minute: the menu opens Files and a terminal tiles beside it; the menu finds the Night light setting; Quick install is searched for an app; Task manager shows processes and performance; Containers lists a Compose project, and Virtual machines tiles beside it; the theme picker turns every app to Everforest and then Tokyo Night; and the workspace overview shows all five workspaces">
+  <img src="docs/screenshots/demo.webp" alt="A tour of karchy in about a minute: the menu opens Files, where Disk usage maps what fills the drive, and a terminal tiles beside it; the menu finds the Night light setting; Quick install is searched for an app; Task manager shows processes and performance; Containers lists a Compose project, and Virtual machines tiles beside it; the theme picker turns every app to Everforest and then Tokyo Night; and the workspace overview shows all five workspaces">
 </p>
 
 <p align="center">
