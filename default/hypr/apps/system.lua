@@ -9,7 +9,7 @@ o.window({ tag = "floating-window" }, { size = { 875, 600 } })
 -- tile on a tiling workspace (D-165, D-175). A floating window there would
 -- sit in front of every tiled one.
 o.window(
-  "(org.karchy.btop|org.karchy.terminal|org.karchy.bash|org.codeberg.dnkl.foot|org.gnome.NautilusPreviewer|Karchy|About|TUI.float)",
+  "(org.karchy.btop|org.karchy.terminal|TUI.float)",
   {
     tag = "+floating-window",
   }
