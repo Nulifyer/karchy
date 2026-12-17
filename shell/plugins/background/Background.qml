@@ -264,7 +264,7 @@ Item {
   // logind's PrepareForSleep (false): the computer woke.
   Process {
     id: sleepWatch
-    command: ["gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
+    command: ["setpriv", "--pdeathsig", "TERM", "gdbus", "monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"]
     stdout: SplitParser {
       onRead: function(line) {
         if (String(line).indexOf(".PrepareForSleep (false") !== -1) root.armSlideTimer()

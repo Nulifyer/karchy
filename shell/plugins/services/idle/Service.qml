@@ -699,7 +699,7 @@ Item {
   // starts their service when it is missing. No line means none are known.
   Process {
     id: inhibitWatchProcess
-    command: ["karchy-system-idle-inhibit", "watch"]
+    command: ["setpriv", "--pdeathsig", "TERM", "karchy-system-idle-inhibit", "watch"]
     running: true
     stdout: SplitParser {
       onRead: function(line) {

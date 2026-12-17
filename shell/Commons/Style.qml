@@ -705,7 +705,7 @@ QtObject {
   }
 
   property Process interfaceFontWatch: Process {
-    command: ["gsettings", "monitor", "org.gnome.desktop.interface", "font-name"]
+    command: ["setpriv", "--pdeathsig", "TERM", "gsettings", "monitor", "org.gnome.desktop.interface", "font-name"]
     running: true
     stdout: SplitParser { onRead: function(line) { interfaceFontProc.running = true } }
   }

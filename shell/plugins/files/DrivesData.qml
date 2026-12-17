@@ -158,7 +158,7 @@ QtObject {
   }
   property Process watch: Process {
     running: root.active
-    command: ["karchy-settings-storage", "watch"]
+    command: ["setpriv", "--pdeathsig", "TERM", "karchy-settings-storage", "watch"]
     stdout: SplitParser { onRead: function(line) { root.refresh() } }
   }
   property Process mountProc: Process {

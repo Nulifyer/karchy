@@ -585,8 +585,8 @@ FocusScope {
     property bool denied: false
     readonly property string unit: page.details ? page.selectedUnit : ""
     command: page.window.servicesScope === "user"
-      ? ["journalctl", "--user", "-u", unit, "-n", "200", "-f", "-q", "--no-pager", "-o", "short"]
-      : ["journalctl", "-u", unit, "-n", "200", "-f", "-q", "--no-pager", "-o", "short"]
+      ? ["setpriv", "--pdeathsig", "TERM", "journalctl", "--user", "-u", unit, "-n", "200", "-f", "-q", "--no-pager", "-o", "short"]
+      : ["setpriv", "--pdeathsig", "TERM", "journalctl", "-u", unit, "-n", "200", "-f", "-q", "--no-pager", "-o", "short"]
     running: unit !== "" && page.window.opened
     onUnitChanged: { lines = []; denied = false }
     stdout: SplitParser {

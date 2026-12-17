@@ -528,7 +528,7 @@ Item {
 
   Process {
     id: watchProc
-    command: ["karchy-containers", "watch"]
+    command: ["setpriv", "--pdeathsig", "TERM", "karchy-containers", "watch"]
     stdout: SplitParser { onRead: function(line) { if (line !== "ready") eventSettle.restart() } }
   }
   Timer { id: eventSettle; interval: 400; onTriggered: root.refresh() }
@@ -678,7 +678,7 @@ Item {
       root.logsText = ""
       if (root.logsKey === "") return
       var c = root.current
-      command = ["karchy-containers", "logs", c.id, "300"].concat(Model.isRunning(c) ? ["--follow"] : [])
+      command = ["setpriv", "--pdeathsig", "TERM", "karchy-containers", "logs", c.id, "300"].concat(Model.isRunning(c) ? ["--follow"] : [])
       running = true
     }
 

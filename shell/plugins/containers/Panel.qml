@@ -248,7 +248,7 @@ Panel {
   // Streams one line per container event; "ready" first.
   Process {
     id: watchProc
-    command: ["karchy-containers", "watch"]
+    command: ["setpriv", "--pdeathsig", "TERM", "karchy-containers", "watch"]
     running: true
     stdout: SplitParser {
       onRead: function(line) {

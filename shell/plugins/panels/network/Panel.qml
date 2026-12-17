@@ -555,7 +555,7 @@ Panel {
   Process {
     id: rfkillWatch
     running: true
-    command: ["rfkill", "event"]
+    command: ["setpriv", "--pdeathsig", "TERM", "rfkill", "event"]
     stdout: SplitParser { onRead: function(line) { root.radios = Model.applyRfkillEvent(root.radios, line); airplaneFile.reload() } }
     // Gone (rfkill missing, or the module unloaded): forget the radios rather
     // than show a stale airplane mode.

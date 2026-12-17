@@ -40,7 +40,7 @@ ColumnLayout {
   // Every radio once when it starts, then each change; nothing polls.
   Process {
     running: root.page ? root.page.visible : true
-    command: ["rfkill", "event"]
+    command: ["setpriv", "--pdeathsig", "TERM", "rfkill", "event"]
     stdout: SplitParser { onRead: function(line) { root.radios = NetModel.applyRfkillEvent(root.radios, line); stateFile.reload() } }
     onRunningChanged: if (!running) root.radios = ({})
   }

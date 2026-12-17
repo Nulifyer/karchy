@@ -511,7 +511,7 @@ Item {
   Process {
     id: watchProc
     running: root.opened && root.installed
-    command: ["karchy-vm", "watch"]
+    command: ["setpriv", "--pdeathsig", "TERM", "karchy-vm", "watch"]
     stdout: SplitParser { onRead: function(line) { if (line !== "ready") eventSettle.restart() } }
   }
   Timer {

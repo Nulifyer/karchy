@@ -3,8 +3,9 @@
 # each watcher it keeps running for as long as it lives starts through
 # setpriv --pdeathsig, which has the kernel end the watcher with the shell.
 # This reads the shell's QML for every such watcher (inotifywait, pactl
-# subscribe, wl-paste --watch) and checks its command line, and checks on this
-# machine that a program started that way ends with a killed parent.
+# subscribe, wl-paste --watch, the monitor, watch and event commands, the log
+# followers) and checks its command line, and checks on this machine that a
+# program started that way ends with a killed parent.
 # Needs setpriv (util-linux).
 # Usage: tests/shell-watchers.sh [checkout]   (default: this checkout)
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
@@ -25,10 +26,10 @@ while IFS=: read -r file number line; do
   else
     bad "$where starts a watcher that outlives a killed shell: ${line#"${line%%[![:space:]]*}"}"
   fi
-done < <(grep -rnE '"inotifywait"|exec inotifywait|"pactl", *"subscribe"|wl-paste --watch' "$root/shell" --include='*.qml' \
+done < <(grep -rnE '"inotifywait"|exec inotifywait|"pactl", *"subscribe"|wl-paste --watch|"(gsettings|gdbus|nmcli)", *"monitor"|"rfkill", *"event"|"karchy-[a-z-]+", *"watch"|"journalctl", .*"-f"|"logs", .*"--follow"' "$root/shell" --include='*.qml' \
   | grep -vE '^[^:]+:[0-9]+:[[:space:]]*(//|\*)' | grep -v 'pkill -f' | grep -v 'pgrep -f')
-if (( found < 4 )); then
-  bad "found $found watchers in the shell, expected the four there are at least"
+if (( found < 16 )); then
+  bad "found $found watchers in the shell, expected the sixteen there are at least"
 fi
 
 # The kernel's part, as the shell uses it: the parent is killed, the watcher ends.

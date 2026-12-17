@@ -162,7 +162,7 @@ ColumnLayout {
   // events (a connection coming up) is read once, a moment after.
   Process {
     running: root.visible
-    command: ["nmcli", "monitor"]
+    command: ["setpriv", "--pdeathsig", "TERM", "nmcli", "monitor"]
     stdout: SplitParser { onRead: function(line) { changes.restart() } }
   }
   Timer { id: changes; interval: 700; onTriggered: root.refreshConnections() }

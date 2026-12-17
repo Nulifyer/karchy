@@ -387,7 +387,7 @@ ColumnLayout {
   // events (a drive being plugged in) is read once, a moment after.
   Process {
     running: root.visible
-    command: ["karchy-settings-storage", "watch"]
+    command: ["setpriv", "--pdeathsig", "TERM", "karchy-settings-storage", "watch"]
     stdout: SplitParser { onRead: function(line) { changes.restart() } }
   }
   Timer {
