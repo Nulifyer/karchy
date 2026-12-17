@@ -308,6 +308,8 @@ jobs:
         run: tests/hardware.sh
       - name: Out of memory, the app that was closed is named, and the desktop keeps 1 GB
         run: tests/out-of-memory.sh
+      - name: A tray icon's app is asked for its own menu at the pointer, and never the wrong app
+        run: tests/tray-context-menu.sh
 
   installer:
     runs-on: ubuntu-latest

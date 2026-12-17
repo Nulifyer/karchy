@@ -10,8 +10,7 @@
 # its outputs after the connectors. karchy-hyprland-monitor-watch runs this at
 # the start of the session and after every monitor change and reload.
 #
-# xrandr is not a karchy dependency: Steam's and Lutris's packages bring it
-# (D-236).
+# xrandr is xorg-xrandr's, which karchy depends on.
 
 command -v xrandr >/dev/null || exit 0
 [[ -n ${DISPLAY:-} ]] || exit 0

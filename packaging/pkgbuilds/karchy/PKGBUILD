@@ -22,6 +22,10 @@ depends=(
   'pipewire' 'pipewire-pulse' 'wireplumber' 'brightnessctl' 'ddcutil' 'bluez-utils' 'networkmanager' 'iw' 'libsecret'
   'fastfetch' 'btop' 'qrencode' 'ttfx' 'omarchy-speedtest'
   'karchy-settings' 'karchy-themes'
+  # xrandr, for where Xwayland has each monitor: karchy-tray-context-menu opens
+  # a Wine app's tray menu at the pointer with it, and
+  # karchy-hyprland-monitor-main makes the main display X11's primary one.
+  'xorg-xrandr'
   # The login screen (D-130) is greetd's greeter; its launcher falls back to
   # greetd's own text greeter (agreety).
   'greetd'

@@ -58,6 +58,14 @@ function activatesOnDoubleClick(item) {
   return !!item && !item.onlyMenu && String(item.id || "").indexOf("wine-") === 0
 }
 
+// Whether the app draws its menu itself: an item that publishes none over
+// D-Bus, as a Windows app under Wine. The shell can only show a published
+// menu, so a right click asks such an app for its own
+// (karchy-tray-context-menu).
+function drawsOwnMenu(item) {
+  return !!item && item.hasMenu === false
+}
+
 // Which buttons on the tray's arrow open the card that pins and hides icons.
 function arrowOpensManage(button, leftButton, rightButton) {
   return button === leftButton || button === rightButton
@@ -86,6 +94,7 @@ if (typeof module !== "undefined") {
     layoutHasWidget: layoutHasWidget,
     ownedByKarchy: ownedByKarchy,
     activatesOnDoubleClick: activatesOnDoubleClick,
+    drawsOwnMenu: drawsOwnMenu,
     arrowOpensManage: arrowOpensManage
   }
 }

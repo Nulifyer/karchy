@@ -1,0 +1,107 @@
+#!/bin/bash
+
+# karchy:summary=Ask a tray icon's app to open its own menu at the pointer
+# karchy:args=<item-id>
+# karchy:examples=karchy tray context menu wine-0x200d4-0
+# karchy:hidden=true
+
+# The bar runs this for a right click on a tray icon that publishes no menu
+# over D-Bus, as a Windows app under Wine does: such an app draws its menu
+# itself, and StatusNotifierItem's ContextMenu asks it to. The shell can only
+# show a menu an app publishes.
+#
+# Exits 1, with one line for the shell's log, when the item can't be told
+# apart from another, and 2 on a wrong call.
+
+(( $# == 1 )) && [[ -n $1 ]] || { echo "Usage: karchy-tray-context-menu <item-id>" >&2; exit 2; }
+want=$1
+
+answers=$(mktemp -d)
+trap 'rm -rf "$answers"' EXIT
+
+# The tray's items as the watcher lists them: a bus name, with the object's
+# path after it unless that is /StatusNotifierItem.
+items=()
+while IFS= read -r item; do
+  if [[ $item == */* ]]; then
+    items+=("${item%%/*} /${item#*/}")
+  else
+    items+=("$item /StatusNotifierItem")
+  fi
+done < <(busctl --user --timeout=1 --json=short get-property org.kde.StatusNotifierWatcher /StatusNotifierWatcher \
+  org.kde.StatusNotifierWatcher RegisteredStatusNotifierItems 2>/dev/null | jq -r '.data[]?')
+
+# Each item is asked for its Id, all at once and for a second at most, so an
+# app that has stopped answering holds the menu up for one second, not one
+# second for each such app.
+for i in "${!items[@]}"; do
+  read -r service path <<<"${items[i]}"
+  busctl --user --timeout=1 --json=short call "$service" "$path" \
+    org.freedesktop.DBus.Properties GetAll s org.kde.StatusNotifierItem >"$answers/$i" 2>/dev/null &
+done
+wait
+
+# Wine makes an Id from a window handle, so two apps in two prefixes can have
+# the same one, and the shell knows an item by its Id alone. Nothing is opened
+# when two items answer to the Id, or when an item that didn't answer could be
+# another Wine app with it: one that runs Wine's loader, or an emulator
+# running it, whatever the Windows program is called. An app that didn't
+# answer and runs something else can't have a Wine Id, and is left out.
+matches=()
+silent_wine=0
+for i in "${!items[@]}"; do
+  read -r service path <<<"${items[i]}"
+  if [[ -s $answers/$i ]]; then
+    if [[ $(jq -r '.data[0].Id.data // empty' "$answers/$i") == "$want" ]]; then
+      matches+=("$service $path")
+    fi
+  elif [[ $want == wine-* ]]; then
+    pid=$(busctl --user --timeout=1 call org.freedesktop.DBus /org/freedesktop/DBus \
+      org.freedesktop.DBus GetConnectionUnixProcessID s "$service" 2>/dev/null | awk '{ print $2 }')
+    exe=""
+    if [[ -n $pid ]]; then
+      exe=$(readlink "/proc/$pid/exe" 2>/dev/null)
+    fi
+    # A program an update replaced while it ran reads "... (deleted)".
+    exe=${exe% (deleted)}
+    case ${exe##*/} in
+      "" | wine | wine64 | wine-preloader | wine64-preloader | FEX* | box64 | box86)
+        silent_wine=$(( silent_wine + 1 ))
+        ;;
+    esac
+  fi
+done
+
+if (( ${#matches[@]} != 1 || silent_wine > 0 )); then
+  echo "karchy-tray-context-menu: ${#matches[@]} tray items have the id $want, and $silent_wine that may be Wine's did not answer" >&2
+  exit 1
+fi
+read -r service path <<<"${matches[0]}"
+
+# Wine opens the menu at the point it is given, in the X server's own
+# coordinates. The pointer is in Hyprland's layout, so it is carried over to
+# where Xwayland has the monitor it is on; a monitor Xwayland doesn't list
+# leaves the menu at the X screen's corner.
+x=0 y=0
+read -r cx cy < <(hyprctl cursorpos -j 2>/dev/null | jq -r '"\(.x) \(.y)"' 2>/dev/null)
+if [[ $cx =~ ^-?[0-9]+(\.[0-9]+)?$ && $cy =~ ^-?[0-9]+(\.[0-9]+)?$ ]]; then
+  # Hyprland gives a mode's size before rotation: turned a quarter (an odd
+  # transform), a monitor is as wide as its mode is tall.
+  monitor=$(hyprctl monitors -j 2>/dev/null | jq -c --argjson cx "$cx" --argjson cy "$cy" '
+    first(.[]
+      | (if .transform % 2 == 1 then [.height, .width] else [.width, .height] end) as [$w, $h]
+      | .w = $w / .scale | .h = $h / .scale
+      | select($cx >= .x and $cy >= .y and $cx < .x + .w and $cy < .y + .h))' 2>/dev/null)
+  if [[ -n $monitor ]]; then
+    read -r name mx my mw <<<"$(jq -r '"\(.name) \(.x) \(.y) \(.w)"' <<<"$monitor")"
+    # xrandr lists a monitor as " 0: +NAME 1920/530x1080/300+0+0  NAME".
+    geometry=$(xrandr --listmonitors 2>/dev/null | awk -v n="$name" '$NF == n { print $3 }')
+    if [[ $geometry =~ ^([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)$ ]]; then
+      read -r x y < <(awk -v cx="$cx" -v cy="$cy" -v mx="$mx" -v my="$my" -v mw="$mw" \
+        -v xw="${BASH_REMATCH[1]}" -v xx="${BASH_REMATCH[3]}" -v xy="${BASH_REMATCH[4]}" \
+        'BEGIN { s = xw / mw; printf "%d %d\n", xx + (cx - mx) * s, xy + (cy - my) * s }')
+    fi
+  fi
+fi
+
+busctl --user --timeout=1 call "$service" "$path" org.kde.StatusNotifierItem ContextMenu ii "$x" "$y"

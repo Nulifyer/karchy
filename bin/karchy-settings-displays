@@ -32,8 +32,8 @@
 #   forget <monitor>               Drop the saved settings for a monitor
 #
 # The main display (D-236) gets workspaces 1-10 and the focus when the session
-# starts (default/hypr/monitor-workspaces.lua) and, where xrandr is installed,
-# is X11's primary output, where games open (karchy-hyprland-monitor-main). Without one chosen, a laptop's own
+# starts (default/hypr/monitor-workspaces.lua) and is X11's primary output,
+# where games open (karchy-hyprland-monitor-main). Without one chosen, a laptop's own
 # panel is the main one, else the monitor Hyprland found first.
 
 set -euo pipefail

@@ -144,7 +144,16 @@ BarWidget {
   }
 
   function openTrayMenu(item, anchorItem, mouse) {
-    if (!item || !item.menu) {
+    if (!item) return
+
+    // An app that draws its own menu (a Windows app under Wine) is asked to
+    // open it at the pointer.
+    if (TrayModel.drawsOwnMenu(item)) {
+      Util.execArgv(["karchy-tray-context-menu", String(item.id || "")])
+      return
+    }
+
+    if (!item.menu) {
       var point = anchorItem.QsWindow.contentItem.mapFromItem(anchorItem, mouse.x, mouse.y)
       item.display(anchorItem.QsWindow.window, point.x, point.y)
       return

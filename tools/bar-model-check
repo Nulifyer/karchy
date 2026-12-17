@@ -125,6 +125,14 @@ check("tray: a native item is activated once, and a menu-only one never twice", 
   assert.equal(TrayModel.activatesOnDoubleClick(null), false)
 })
 
+check("tray: an item with no menu over D-Bus draws its own, which a right click asks it for", () => {
+  assert.equal(TrayModel.drawsOwnMenu({ id: "wine-0x200d4-0", hasMenu: false }), true)
+  assert.equal(TrayModel.drawsOwnMenu({ id: "nm-applet", hasMenu: true }), false)
+  // A shell that doesn't say leaves the item to its published menu.
+  assert.equal(TrayModel.drawsOwnMenu({ id: "nm-applet" }), false)
+  assert.equal(TrayModel.drawsOwnMenu(null), false)
+})
+
 check("tray: the arrow opens the card that pins and hides icons on a left or a right click", () => {
   const LEFT = 1, RIGHT = 2, MIDDLE = 4
   assert.equal(TrayModel.arrowOpensManage(LEFT, LEFT, RIGHT), true)
