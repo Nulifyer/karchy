@@ -1,7 +1,13 @@
 #!/bin/bash
 
 # karchy:summary=Sign out, restart, shut down or sleep, asking first while an update or install runs or someone else is signed in
-# karchy:args=<logout|reboot|firmware-setup|shutdown|suspend|sleep|hibernate>
+# karchy:subcommand=logout — Sign out, closing every window first
+# karchy:subcommand=reboot — Restart, closing every window first
+# karchy:subcommand=firmware-setup — Restart into the firmware's settings (the UEFI setup screen)
+# karchy:subcommand=shutdown — Shut down, closing every window first
+# karchy:subcommand=sleep — Sleep as the power menu does, hibernating after a while where hibernation is set up
+# karchy:subcommand=suspend — Suspend to memory, never hibernating
+# karchy:subcommand=hibernate — Hibernate to disk
 # karchy:examples=karchy system logout | karchy system reboot | karchy system firmware-setup | karchy system shutdown | karchy system sleep
 # karchy:aliases=karchy logout | karchy reboot | karchy shutdown
 

@@ -1,7 +1,12 @@
 #!/bin/bash
 
 # karchy:summary=Set and show lightweight desktop notification reminders
-# karchy:args=-i|--interactive | <minutes> [message] | show [-j|--json] | snooze <message> | cancel <unit> | clear
+# karchy:subcommand=<minutes> [message] — Remind after that many minutes
+# karchy:subcommand=-i|--interactive — Ask for the minutes and the message
+# karchy:subcommand=show [-j|--json] — Show the reminders that are waiting
+# karchy:subcommand=snooze <message> — Remind again in 5 minutes, as a reminder's Snooze button does
+# karchy:subcommand=cancel <unit> — Cancel one waiting reminder, named as show --json names it
+# karchy:subcommand=clear — Cancel every waiting reminder
 # karchy:examples=karchy reminder -i | karchy reminder 5 | karchy reminder 30 "Check the oven" | karchy reminder show | karchy reminder show --json | karchy reminder cancel karchy-reminder-30m-1764700000-4242 | karchy reminder clear
 
 set -euo pipefail

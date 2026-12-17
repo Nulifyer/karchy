@@ -2,7 +2,15 @@
 
 # karchy:summary=Configure the bar and its widget layout
 # karchy:group=bar
-# karchy:args=defaults | position [top|bottom|left|right] | background [opaque|glassy|none|cycle] | style [auto|floating|docked|cycle] | size [small|large] | put <id> [placement] | move <id> [placement] | set <id> <key> <value> [--json] [placement] | get <id> <key>
+# karchy:subcommand=defaults — Restore the default bar and service widgets
+# karchy:subcommand=position [top|bottom|left|right] — Set the bar's position, or print it when given none
+# karchy:subcommand=background [opaque|glassy|none|cycle] — Set the bar's background, or print it when given none
+# karchy:subcommand=style [auto|floating|docked|cycle] — Set whether the bar floats or docks, or print it when given none
+# karchy:subcommand=size [small|large] — Set the bar's size, or print it when given none
+# karchy:subcommand=put <id> [placement] — Put a widget on the bar, leaving one that is already there where it is
+# karchy:subcommand=move <id> [placement] — Move a widget within or between sections
+# karchy:subcommand=set <id> <key> <value> [--json] [placement] — Set a per-widget option
+# karchy:subcommand=get <id> <key> — Print a per-widget option
 # karchy:examples=karchy bar put karchy.microphone --after karchy.audio | karchy bar move karchy.media --section centerBegin --index 0 | karchy bar set karchy.clock format HH:mm
 
 set -euo pipefail

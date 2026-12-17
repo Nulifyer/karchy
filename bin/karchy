@@ -21,6 +21,7 @@ declare -A COMMAND_NAME
 declare -A COMMAND_SUMMARY
 declare -A COMMAND_USAGE
 declare -A COMMAND_ARGS
+declare -A COMMAND_SUBCOMMANDS
 declare -A COMMAND_EXAMPLES
 declare -A COMMAND_REQUIRES_SUDO
 declare -A COMMAND_HIDDEN
@@ -163,6 +164,7 @@ register_command() {
   local summary=""
   local usage=""
   local args=""
+  local subcommands=""
   local examples=""
   local aliases=""
   local requires_sudo=""
@@ -212,6 +214,14 @@ register_command() {
       args)
         args="$metadata_value"
         ;;
+      subcommand)
+        # One row of the command's help: "<arguments> — <what they do>".
+        if [[ $metadata_value == ?*" — "?* ]]; then
+          subcommands+="${metadata_value%% — *}"$'\t'"${metadata_value#* — }"$'\n'
+        else
+          metadata_errors=$(append_pipe_value "$metadata_errors" "subcommand must be '<arguments> — <summary>'")
+        fi
+        ;;
       examples)
         examples="$metadata_value"
         ;;
@@ -260,6 +270,15 @@ register_command() {
     route+=" $name"
   fi
 
+  # A command that lists its subcommands takes them as its arguments, each a
+  # form of its own: "use <id> | reset | ...".
+  if [[ -z $args && -n $subcommands ]]; then
+    local subcommand_args=""
+    while IFS=$'\t' read -r subcommand_args _; do
+      args+="${args:+ | }$subcommand_args"
+    done <<<"${subcommands%$'\n'}"
+  fi
+
   usage="$route"
   if [[ -n $args ]]; then
     usage+=" $args"
@@ -278,6 +297,7 @@ register_command() {
   COMMAND_SUMMARY["$key"]="$summary"
   COMMAND_USAGE["$key"]="$usage"
   COMMAND_ARGS["$key"]="$args"
+  COMMAND_SUBCOMMANDS["$key"]="${subcommands%$'\n'}"
   COMMAND_EXAMPLES["$key"]="$examples"
   COMMAND_REQUIRES_SUDO["$key"]="$requires_sudo"
   COMMAND_HIDDEN["$key"]="$hidden"
@@ -306,7 +326,7 @@ reset_commands() {
   COMMAND_KEYS=()
   ROUTE_COLLISIONS=()
   COMMAND_ROUTE=() COMMAND_FALLBACK_ROUTE=() COMMAND_BINARY=() COMMAND_GROUP=() COMMAND_NAME=()
-  COMMAND_SUMMARY=() COMMAND_USAGE=() COMMAND_ARGS=() COMMAND_EXAMPLES=() COMMAND_REQUIRES_SUDO=()
+  COMMAND_SUMMARY=() COMMAND_USAGE=() COMMAND_ARGS=() COMMAND_SUBCOMMANDS=() COMMAND_EXAMPLES=() COMMAND_REQUIRES_SUDO=()
   COMMAND_HIDDEN=() COMMAND_ALIASES=() COMMAND_HAS_SUMMARY=() COMMAND_METADATA_ERRORS=()
   ROUTE_TO_KEY=() ROUTE_IS_ALIAS=() BINARY_TO_KEY=()
 }
@@ -501,17 +521,24 @@ command_route_for_group() {
   fi
 }
 
-command_usage_for_group() {
-  local key="$1"
-  local group="$2"
-  local route=""
+# Appends a command's rows of a help table, under the given route, to the
+# named variable: one row for each subcommand it lists, with that
+# subcommand's own summary, or one row with its whole usage. In place, so a
+# full listing starts no process per command.
+append_command_rows() {
+  local -n command_rows_ref="$1"
+  local key="$2"
+  local route="$3"
+  local subcommand_args=""
+  local subcommand_summary=""
 
-  route=$(command_route_for_group "$key" "$group")
-  if [[ -n ${COMMAND_ARGS[$key]} ]]; then
-    route+=" ${COMMAND_ARGS[$key]}"
+  if [[ -n ${COMMAND_SUBCOMMANDS[$key]} ]]; then
+    while IFS=$'\t' read -r subcommand_args subcommand_summary; do
+      command_rows_ref+="$route $subcommand_args"$'\t'"$subcommand_summary"$'\n'
+    done <<<"${COMMAND_SUBCOMMANDS[$key]}"
+  else
+    command_rows_ref+="$route${COMMAND_ARGS[$key]:+ ${COMMAND_ARGS[$key]}}"$'\t'"${COMMAND_SUMMARY[$key]}"$'\n'
   fi
-
-  printf '%s' "$route"
 }
 
 sorted_group_keys() {
@@ -637,7 +664,6 @@ show_commands() {
   local include_all="$1"
   local key=""
   local route=""
-  local usage=""
   local rows=""
   local alias_rows=""
 
@@ -649,8 +675,7 @@ show_commands() {
 
   while IFS= read -r key; do
     [[ -n $key ]] || continue
-    usage="${COMMAND_USAGE[$key]}"
-    rows+="$usage"$'\t'"${COMMAND_SUMMARY[$key]}"$'\n'
+    append_command_rows rows "$key" "${COMMAND_ROUTE[$key]}"
   done < <(sorted_keys "$include_all")
 
   print_command_table "$rows"
@@ -679,16 +704,23 @@ markdown_escape() {
 show_commands_markdown() {
   local include_all="$1"
   local key=""
+  local rows=""
+  local usage=""
+  local summary=""
 
   echo "| Command | Binary | Summary |"
   echo "| --- | --- | --- |"
 
   while IFS= read -r key; do
     [[ -n $key ]] || continue
-    printf '| `%s` | `%s` | %s |\n' \
-      "$(markdown_escape "${COMMAND_USAGE[$key]}")" \
-      "$(markdown_escape "${COMMAND_BINARY[$key]}")" \
-      "$(markdown_escape "${COMMAND_SUMMARY[$key]}")"
+    rows=""
+    append_command_rows rows "$key" "${COMMAND_ROUTE[$key]}"
+    while IFS=$'\t' read -r usage summary; do
+      printf '| `%s` | `%s` | %s |\n' \
+        "$(markdown_escape "$usage")" \
+        "$(markdown_escape "${COMMAND_BINARY[$key]}")" \
+        "$(markdown_escape "$summary")"
+    done <<<"${rows%$'\n'}"
   done < <(sorted_keys "$include_all")
 }
 
@@ -862,7 +894,7 @@ show_group_help() {
 
   while IFS= read -r key; do
     [[ -n $key ]] || continue
-    rows+="$(command_usage_for_group "$key" "$group")"$'\t'$'\t'"${COMMAND_SUMMARY[$key]}"$'\n'
+    append_command_rows rows "$key" "$(command_route_for_group "$key" "$group")"
   done < <(sorted_group_keys "$group" "$include_all")
 
   if [[ -n $rows ]]; then
@@ -881,7 +913,7 @@ show_prefix_help() {
   while IFS= read -r key; do
     [[ -n $key ]] || continue
     if [[ ${COMMAND_USAGE[$key]} == "$prefix_with_space"* ]]; then
-      rows+="${COMMAND_USAGE[$key]}"$'\t'$'\t'"${COMMAND_SUMMARY[$key]}"$'\n'
+      append_command_rows rows "$key" "${COMMAND_ROUTE[$key]}"
     fi
   done < <(sorted_keys false)
 
@@ -901,7 +933,7 @@ show_related_commands() {
 
   while IFS= read -r child_key; do
     [[ -n $child_key && $child_key != "$key" ]] || continue
-    rows+="$(command_usage_for_group "$child_key" "$group")"$'\t'$'\t'"${COMMAND_SUMMARY[$child_key]}"$'\n'
+    append_command_rows rows "$child_key" "$(command_route_for_group "$child_key" "$group")"
   done < <(sorted_group_keys "$group" false)
 
   if [[ -n $rows ]]; then
@@ -918,13 +950,19 @@ show_command_help() {
   local arg_help="${COMMAND_ARGS[$key]}"
   local example=""
   local alias=""
+  local rows=""
 
   echo "Usage:"
-  echo "  ${COMMAND_USAGE[$key]}"
+  if [[ -n ${COMMAND_SUBCOMMANDS[$key]} ]]; then
+    append_command_rows rows "$key" "${COMMAND_ROUTE[$key]}"
+    print_command_table "$rows"
+  else
+    echo "  ${COMMAND_USAGE[$key]}"
+  fi
   echo ""
   echo "${COMMAND_SUMMARY[$key]}"
 
-  if [[ -n $arg_help ]]; then
+  if [[ -z ${COMMAND_SUBCOMMANDS[$key]} && -n $arg_help ]]; then
     echo ""
     echo "Arguments:"
     echo "  $arg_help"
