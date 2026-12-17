@@ -16,6 +16,7 @@
   "app.terminal": {"cp": "f018d", "nf": "md-console"},
   "app.utility": {"cp": "f09ac", "nf": "md-toolbox"},
   "audio.camera": {"cp": "f05a0", "nf": "md-webcam"},
+  "audio.camera.off": {"cp": "f1737", "nf": "md-webcam_off"},
   "audio.headphones": {"cp": "f02cb", "nf": "md-headphones"},
   "audio.mic": {"cp": "f036c", "nf": "md-microphone"},
   "audio.mic.muted": {"cp": "f036d", "nf": "md-microphone_off"},

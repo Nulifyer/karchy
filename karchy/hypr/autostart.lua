@@ -32,6 +32,9 @@ hl.on("hyprland.start", function()
   -- Warn when the desktop draws on the processor (no usable GPU driver).
   hl.exec_cmd("karchy-hw-renderer check")
   hl.exec_cmd("karchy-powerprofiles-init")
+  -- A camera switched off before sign-in: the camera key's light says so.
+  -- Does nothing on a keyboard without that light.
+  hl.exec_cmd("karchy-camera-privacy sync")
   hl.exec_cmd(o.launch("karchy-hyprland-monitor-watch"))
   -- USB drives are opened by the shell's Files service (D-208).
 end)

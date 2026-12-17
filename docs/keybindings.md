@@ -123,6 +123,7 @@ This is Omarchy's full set [O]:
 - **Screen brightness:** ±5% (Alt: ±1%, Shift: max/min).
 - **Keyboard backlight:** up, down, cycle.
 - **Touchpad:** toggle.
+- **Camera privacy switch** (the camera key, `XF86WebCam` or `XF86CameraAccessToggle`): the key cuts the camera off in the laptop itself; `karchy-camera-privacy` reads what the switch did from the camera (V4L2's privacy control), shows "Camera off" or "Camera on" on screen, as Windows does, and sets the key's light where the keyboard has one (`asus::camera`, `platform::camera`), also at the start of the session. A USB webcam's shutter is shown when the laptop has no camera of its own. On a keyboard whose camera has no such switch the key shows nothing, and it stays the apps' key as well [New].
 - **Eject.**
 - **Airplane mode** (the airplane key, `XF86RFKill`): every radio off or on, with an on-screen message [New]. The kernel switches the radios for this key (`CONFIG_RFKILL_INPUT`), also at the login prompt; the binding runs `karchy-airplane key`, which shows the result and toggles only on a kernel without that handler, so the two never undo each other. Approved by the user (D-68, N-5).
 

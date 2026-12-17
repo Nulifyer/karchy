@@ -17,6 +17,8 @@ function iconFor(name, percent) {
   if (n === "volume-high" || n === "volume") return "audio.volume.high"
   if (n === "microphone-muted" || n === "microphone-off" || n === "mic-muted" || n === "mic-off") return "audio.mic.muted"
   if (n === "microphone" || n === "mic") return "audio.mic"
+  if (n === "camera-off") return "audio.camera.off"
+  if (n === "camera" || n === "webcam") return "audio.camera"
   if (n === "keyboard") return "input.keyboard"
   if (n === "brightness" || n === "display") return "display"
   if (n === "touchpad") return "input.trackpad"

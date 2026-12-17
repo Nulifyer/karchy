@@ -1,0 +1,195 @@
+#!/bin/bash
+
+# karchy:summary=Show whether a laptop's camera privacy switch has the camera on or off, and set the keyboard's camera light to match
+# karchy:args=[osd|sync|status]
+# karchy:examples=karchy camera privacy status
+
+# A laptop's camera key cuts the camera off in hardware; the computer only
+# hears that the key was pressed. Hyprland's binding for the key runs this
+# (osd, the default): it reads what the switch did from the camera itself
+# (V4L2's privacy control), shows "Camera off" or "Camera on" on screen, as
+# Windows does, and sets the key's light where the keyboard has one.
+#
+#   osd     read the switch, set the light and show the result on screen.
+#           Says so and exits 1 where no camera has a privacy switch.
+#   sync    set the light alone, at the start of the session, so a camera
+#           switched off before sign-in shows as off. Does nothing on a
+#           keyboard without the light.
+#   status  print on, off or unsupported.
+#
+# Nothing here turns a camera on or off: the switch is the hardware's.
+
+set -euo pipefail
+
+action="${1:-osd}"
+if (( $# > 1 )) || [[ $action != "osd" && $action != "sync" && $action != "status" ]]; then
+  echo "Usage: karchy-camera-privacy [osd|sync|status]" >&2
+  exit 2
+fi
+
+video_glob="${KARCHY_VIDEO_GLOB:-/dev/video*}"
+v4l_class_dir="${KARCHY_V4L_CLASS_DIR:-/sys/class/video4linux}"
+leds_dir="${KARCHY_LEDS_DIR:-/sys/class/leds}"
+
+# Prints which cameras answered (internal, external or none) and on, off or
+# unsupported. The laptop's own cameras decide when it has any: a USB webcam
+# with its shutter closed says nothing about the camera in the lid. A camera
+# is off only when every capture node of its group says so; one that is busy
+# or cannot be read may still be capturing, so it keeps the answer at on, or
+# at unsupported when none of the group could be read.
+read_privacy_state() {
+  python3 - "$video_glob" "$v4l_class_dir" <<'PY'
+import fcntl, glob, os, re, struct, sys
+
+VIDIOC_QUERYCAP = 0x80685600
+VIDIOC_G_CTRL = 0xC008561B
+V4L2_CID_PRIVACY = 0x009A0910
+V4L2_CAP_VIDEO_CAPTURE = 0x00000001
+V4L2_CAP_VIDEO_CAPTURE_MPLANE = 0x00001000
+V4L2_CAP_DEVICE_CAPS = 0x80000000
+
+def sort_key(path):
+  m = re.search(r"(\d+)$", path)
+  return (0, int(m.group(1)), path) if m else (1, 0, path)
+
+def classify_camera(dev_path, v4l_class_dir):
+  """internal, external, or None for a virtual camera, which has no device behind it."""
+  dev_dir = os.path.join(v4l_class_dir, os.path.basename(dev_path), "device")
+  if not os.path.exists(dev_dir):
+    return None
+  try:
+    cur = os.path.realpath(dev_dir)
+  except OSError:
+    return None
+
+  # A webcam fixed inside a monitor or dock that is itself plugged in is
+  # external: any removable port on the way up makes it so.
+  while True:
+    rem = os.path.join(cur, "removable")
+    if os.path.isfile(rem):
+      try:
+        with open(rem, encoding="utf-8") as fh:
+          if fh.read().strip() == "removable":
+            return "external"
+      except OSError:
+        pass
+    parent = os.path.dirname(cur)
+    if parent == cur:
+      break
+    cur = parent
+  return "internal"
+
+internal_values = []
+external_values = []
+
+for path in sorted(glob.glob(sys.argv[1]), key=sort_key):
+  kind = classify_camera(path, sys.argv[2])
+  if kind is None:
+    continue
+  fd = None
+  try:
+    fd = os.open(path, os.O_RDWR | os.O_NONBLOCK)
+    cap = bytearray(104)
+    fcntl.ioctl(fd, VIDIOC_QUERYCAP, cap)
+    caps, dev_caps = struct.unpack_from("II", cap, 84)
+    effective_caps = dev_caps if (caps & V4L2_CAP_DEVICE_CAPS) else caps
+    # A camera's metadata node captures no picture and has no switch.
+    if not (effective_caps & (V4L2_CAP_VIDEO_CAPTURE | V4L2_CAP_VIDEO_CAPTURE_MPLANE)):
+      continue
+
+    buf = bytearray(struct.pack("Ii", V4L2_CID_PRIVACY, 0))
+    fcntl.ioctl(fd, VIDIOC_G_CTRL, buf)
+    _, val = struct.unpack("Ii", buf)
+    priv = val != 0
+  except OSError:
+    priv = None
+  finally:
+    if fd is not None:
+      os.close(fd)
+
+  if kind == "external":
+    external_values.append(priv)
+  else:
+    internal_values.append(priv)
+
+if internal_values:
+  if any(v is not None for v in internal_values):
+    print("internal", "off" if all(v is True for v in internal_values) else "on")
+  else:
+    print("none", "unsupported")
+elif external_values and any(v is not None for v in external_values):
+  print("external", "off" if all(v is True for v in external_values) else "on")
+else:
+  print("none", "unsupported")
+PY
+}
+
+# The camera key's own light. A light that shows the camera in use (such as
+# white:camera-indicator) is the camera's to drive and is never touched.
+find_privacy_led() {
+  local name
+  for name in asus::camera platform::camera; do
+    if [[ -e $leds_dir/$name/brightness ]]; then
+      printf '%s\n' "$name"
+      return 0
+    fi
+  done
+  return 1
+}
+
+set_privacy_led() {
+  local value=$1 led
+  if led=$(find_privacy_led); then
+    brightnessctl --device="$led" set "$value" >/dev/null
+  fi
+}
+
+if [[ $action == "status" ]]; then
+  read -r _ state < <(read_privacy_state)
+  printf '%s\n' "${state:-unsupported}"
+  exit 0
+fi
+
+# Without the light there is nothing to set, and no camera is opened.
+if [[ $action == "sync" ]] && ! find_privacy_led >/dev/null; then
+  exit 0
+fi
+
+# One at a time, in a folder of the person's own: a key pressed twice in a
+# row must not let the older reading set the light or the message after the
+# newer one.
+if lock_dir=$(karchy-runtime-dir); then
+  exec 9>"$lock_dir/karchy-camera-privacy.lock"
+  flock 9
+fi
+
+source="none" state="unsupported"
+read -r source state < <(read_privacy_state) || true
+
+if [[ $state == "unsupported" ]]; then
+  [[ $action == "sync" ]] && exit 0
+  karchy-i18n camera.noPrivacySwitch >&2
+  echo >&2
+  exit 1
+fi
+
+# The light is on while the camera is off, as the mute keys' lights are. Only
+# the laptop's own camera has it: a USB webcam's shutter leaves it alone.
+led=0
+[[ $state == "off" ]] && led=1
+if [[ $source == "internal" ]]; then
+  if [[ $action == "sync" ]]; then
+    set_privacy_led "$led"
+  else
+    # The message still shows where the light cannot be set.
+    set_privacy_led "$led" 2>/dev/null || true
+  fi
+fi
+
+if [[ $action == "osd" ]]; then
+  if [[ $state == "off" ]]; then
+    karchy-osd -i camera-off -m "$(karchy-i18n camera.off)"
+  else
+    karchy-osd -i camera -m "$(karchy-i18n camera.on)"
+  fi
+fi

@@ -4,6 +4,11 @@ o.bind("XF86AudioRaiseVolume", "Volume up", { audio = "raise" }, { locked = true
 o.bind("XF86AudioLowerVolume", "Volume down", { audio = "lower" }, { locked = true, repeating = true })
 o.bind("XF86AudioMute", "Mute", { audio = "mute-toggle" }, { locked = true })
 o.bind("XF86AudioMicMute", "Mute microphone", "karchy-audio-input-mute", { locked = true })
+-- A laptop's camera key cuts the camera off in hardware. The key is left to
+-- apps as well; karchy-camera-privacy shows what the switch did and sets the
+-- key's light, and says nothing on a keyboard whose camera has no switch.
+o.bind("XF86WebCam", "Camera privacy switch", "karchy-camera-privacy", { locked = true, non_consuming = true })
+o.bind("XF86CameraAccessToggle", "Camera privacy switch", "karchy-camera-privacy", { locked = true, non_consuming = true })
 o.bind("XF86MonBrightnessUp", "Brightness up", { brightness = "raise" }, { locked = true, repeating = true })
 o.bind("XF86MonBrightnessDown", "Brightness down", { brightness = "lower" }, { locked = true, repeating = true })
 o.bind("SHIFT + XF86MonBrightnessUp", "Brightness maximum", "karchy-brightness-display 100%", { locked = true, repeating = true })
