@@ -12,8 +12,8 @@
 # limits out of range, languages karchy doesn't have or whose table names a
 # path. Each such call must exit non-zero, change no file and
 # run nothing that acts. Then root's programs with a test's environment
-# (titlebars' build, the Hyprland reload guard, hibernation, snapshot boot)
-# must ignore it, and the reload guard must trust nothing a session's
+# (titlebars' build, the Hyprland reload guard, hibernation, snapshot boot,
+# the browsers' memory policy) must ignore it, and the reload guard must trust nothing a session's
 # compositor answers.
 #
 # Runs as an ordinary user and changes nothing on the machine: the helpers
@@ -51,6 +51,7 @@ helper system/vm/mount-folder lib.up/karchy-vm/mount-folder
 helper default/vm/mount-point.sh lib.up/karchy-vm/mount-point.sh 644
 helper packaging/pkgbuilds/karchy-hyprland-titlebars/titlebars-build lib.up/karchy-hyprland-titlebars/build
 helper packaging/pkgbuilds/karchy-hyprland-titlebars/hyprland-abi.sh lib.up/karchy-hyprland-titlebars/hyprland-abi.sh 644
+helper system/browser/browser-memory-policy lib.up/karchy/browser-memory-policy
 for program in karchy-theme-set-browser-policy karchy-hyprland-reload-guard karchy-hibernation-available karchy-snapshot-boot; do
   helper "bin/$program" "bin.up/$program"
 done
@@ -519,6 +520,12 @@ if ! grep -q 'subvol=[^ ]*/[0-9]*/snapshot' /proc/cmdline; then
   env -i PATH=/usr/bin KARCHY_SNAPSHOT_BOOT_CMDLINE=/run/t/fake-cmdline /usr/bin/karchy-snapshot-boot record
   is "snapshot boot as root: the environment's kernel line is ignored" "$(acted)" ""
 fi
+mkdir -p /run/t/fake-etc/etc/brave/policies/managed
+printf 'MemTotal:        4000000 kB\n' >/run/t/fake-meminfo
+env -i PATH=/usr/bin KARCHY_BROWSER_MEMINFO=/run/t/fake-meminfo KARCHY_BROWSER_POLICY_ROOT=/run/t/fake-etc \
+  /usr/lib/karchy/browser-memory-policy >/dev/null 2>&1
+is "browsers' memory policy as root: the environment's memory size and folders are ignored" \
+  "$? $(find /run/t/fake-etc -type f | wc -l)" "0 0"
 is "nothing the environment named ran" "$([[ -e /run/t/pwned ]] && echo ran || echo none)" "none"
 
 exit $fails

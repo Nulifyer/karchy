@@ -1,0 +1,15 @@
+# karchy: on a computer with 8 GB of memory or less, Chromium-family browsers
+# run with Memory Saver (/usr/lib/karchy/browser-memory-policy). It is looked
+# at again whenever karchy-settings is installed or updated: a new computer
+# has it from its install, and one whose memory was changed follows with its
+# next update.
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Type = Package
+Target = karchy-settings
+
+[Action]
+Description = Matching the browsers' Memory Saver to this computer's memory...
+When = PostTransaction
+Exec = /usr/lib/karchy/browser-memory-policy

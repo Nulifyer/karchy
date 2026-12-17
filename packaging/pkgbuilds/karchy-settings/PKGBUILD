@@ -217,6 +217,10 @@ package() {
   # Brave reads its theme color from here; karchy-theme-set-browser writes
   # color.json only into policy folders that exist.
   install -d -m 755 "$pkgdir/etc/brave/policies/managed"
+  # Memory Saver for the browsers on a computer with 8 GB of memory or less,
+  # written there by the 20-karchy-browser-memory hook (with the other
+  # settings hooks) at each install and update of this package.
+  install -Dm755 browser/browser-memory-policy "$pkgdir/usr/lib/karchy/browser-memory-policy"
   # foot entries that tell xdg-terminal-exec how to pass --app-id and friends.
   install -Dm644 -t "$pkgdir/usr/share/applications" applications/karchy-*.desktop
   install -Dm644 pam.d/karchy-lock-password "$pkgdir/etc/pam.d/karchy-lock-password"

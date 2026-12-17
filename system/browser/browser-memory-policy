@@ -1,0 +1,86 @@
+#!/bin/bash
+
+# karchy: Memory Saver in Chromium-family browsers on a computer with 8 GB of
+# memory or less.
+# Installed as /usr/lib/karchy/browser-memory-policy; pacman runs it as root
+# whenever karchy-settings is installed or updated
+# (20-karchy-browser-memory.hook), so a new computer has it from its install
+# and a computer whose memory was changed follows with its next update.
+#
+# With 8 GB or less, a browser with many tabs open is what fills the memory.
+# Memory Saver sets aside the tabs not looked at for a while and loads one
+# again when it is opened. The browsers take it as a managed policy only (it
+# has no "recommended" form), here in its balanced mode; which sites are never
+# set aside stays the person's to choose in the browser's settings. Edge has
+# its own sleeping tabs and does not read these two settings.
+#
+# The policy goes into each browser's managed-policy folder that exists, as
+# the theme's colour does (karchy-theme-set-browser-policy): making one would
+# hand a browser a policy root it does not otherwise have. With more memory
+# the file is removed and the choice is the person's again.
+#
+# It never fails: where the memory can't be read nothing is changed, a file
+# that can't be written leaves that browser as it was, and pacman's
+# transaction is done either way.
+
+set -euo pipefail
+
+meminfo=/proc/meminfo
+root=""
+if ((EUID == 0)); then
+  PATH=/usr/bin
+  umask 022
+else
+  # A test, running as itself, gives a made-up computer; root reads its own.
+  meminfo=${KARCHY_BROWSER_MEMINFO:-$meminfo}
+  root=${KARCHY_BROWSER_POLICY_ROOT:-}
+fi
+
+POLICY_DIRS=(
+  /etc/chromium/policies/managed
+  /etc/opt/chrome/policies/managed
+  /etc/brave/policies/managed
+)
+NAME=karchy-low-memory.json
+# 9 GiB in KiB: a computer sold with 8 GB reports 7.3 to 7.9 GiB, and one
+# with 12 GB or more is left to its person.
+LOW_MEMORY_KIB=9437184
+POLICY='{
+  "HighEfficiencyModeEnabled": true,
+  "MemorySaverModeSavings": 1
+}'
+
+total=$(awk '$1 == "MemTotal:" { print $2; exit }' "$meminfo" 2>/dev/null) || total=""
+[[ $total =~ ^[0-9]{1,15}$ ]] || exit 0
+total=$((10#$total))
+((total > 0)) || exit 0
+
+for dir in "${POLICY_DIRS[@]}"; do
+  dir=$root$dir
+  [[ -d $dir && ! -L $dir ]] || continue
+  dest=$dir/$NAME
+
+  if ((total > LOW_MEMORY_KIB)); then
+    if [[ -f $dest || -L $dest ]]; then
+      rm -f -- "$dest" || echo "browser-memory-policy: $dest stays; it could not be removed" >&2
+    fi
+    continue
+  fi
+
+  if [[ -f $dest && ! -L $dest && $(<"$dest") == "$POLICY" ]]; then
+    continue
+  fi
+  # Written beside it and moved into place, so a browser never reads half a
+  # file, and a link left under the name is replaced, not followed.
+  staged=$(mktemp "$dir/.$NAME.XXXXXX") || {
+    echo "browser-memory-policy: $dir can't be written to" >&2
+    continue
+  }
+  if printf '%s\n' "$POLICY" >"$staged" && chmod 644 "$staged" && mv -fT -- "$staged" "$dest"; then
+    continue
+  fi
+  rm -f -- "$staged"
+  echo "browser-memory-policy: $dest could not be written" >&2
+done
+
+exit 0

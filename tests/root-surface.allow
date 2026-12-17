@@ -103,6 +103,7 @@ scriptlet karchy-printing/karchy-printing.install sha:bfb24763c1fdeb7f -- on rem
 hook 10-karchy-hyprland-reload-pause.hook -- pauses each session's Hyprland config reload while karchy's files are replaced
 hook 90-karchy-hyprland-reload-resume.hook -- and resumes it
 hook 20-karchy-locale-time-names.hook -- rebuilds the regional formats' twins with their languages' month and day names after a glibc upgrade (D-287, D-339)
+hook 20-karchy-browser-memory.hook -- at each install and update of karchy-settings, matches the browsers' Memory Saver policy to the computer's memory
 hook 95-karchy-nethogs.hook inline-shell -- nethogs for wheel only (root:wheel 0750) with the two capabilities its per-app network column needs, so Mission Center reads it without root
 hook karchy-hyprland-titlebars.hook -- builds the titlebars plugin for the installed Hyprland (D-227); the compiler runs as nobody
 hook karchy-hyprland-titlebars-remove.hook -- removes what that build made
@@ -201,6 +202,7 @@ root /usr/lib/initcpio/install/sd-karchy-banner initcpio -- mkinitcpio's install
 root /etc/boot/hooks/post.d/95-karchy-limine-fallback boot no-errexit -- keeps a fallback boot entry after a kernel install
 root /usr/lib/karchy/wifi-hibernate migration -- on a MacBookPro12,1 with BCM43602 Wi-Fi only: writes a fixed drop-in for the three sleep units that write a hibernation image, which then run it to unload brcmfmac before the sleep and load it after; the notice goes out as each person at a seat (setpriv); stand-in paths and PATH only when not root
 root /usr/lib/karchy/limine-brand migration -- Limine's colours and font in limine.conf (D-121, D-271); KARCHY_DRM_DIR only when not root
+root /usr/lib/karchy/browser-memory-policy migration,pacman-hook env:KARCHY_BROWSER_* -- on 8 GB or less writes one fixed two-setting policy file into the browsers' managed-policy folders that exist, and removes it with more memory; takes no arguments, reads only /proc/meminfo; the variables are a test's and are read only when not root; never fails pacman
 root /usr/lib/karchy-vm/mount-folder systemd no-errexit -- (VM guest) mounts a host share where the host's rule allows (D-335); never fails the boot
 root /usr/lib/karchy-hyprland-titlebars/build pacman-hook no-errexit env:KARCHY_TITLEBARS_* env:PACMAN env:TMPDIR -- builds the plugin as nobody; the variables are a test's and ignored as root; never fails pacman
 root /usr/lib/NetworkManager/dispatcher.d/90-karchy-kept-shares dispatcher posix-sh -- network change: starts kept-shares
@@ -248,3 +250,4 @@ migration 1796353787-locale-english-names.sh -- builds the English twins of the 
 migration 1796674064-mission-center-own-app.sh -- keeps Mission Center as the person's own app (marked explicitly installed) and removes the empty karchy-app-mission-center package (D-351)
 migration 1797429914-karchy-repo-before-omarchy.sh -- moves [karchy] above [omarchy] in /etc/pacman.conf, so no [omarchy] package takes a karchy package's name; checked with pacman-conf, replaced in one rename
 migration 1797477191-macbook-wifi-hibernate.sh -- runs wifi-hibernate setup: the sleep-unit drop-ins on a MacBookPro12,1, nothing on any other computer
+migration 1797479239-browser-memory-saver.sh -- runs browser-memory-policy once for a computer whose update brought it
