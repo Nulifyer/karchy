@@ -6,8 +6,14 @@
 # by the kernel's out-of-memory killer), a stand-in systemctl and a stand-in
 # notification command; made-up desktop entries name the apps.
 #
-# Not covered: a real kill, which is never run on a computer someone is
-# using.
+# The rules: the drop-ins are read as the package installs them, and by
+# systemd-analyze where it is installed. Apps are ended on memory pressure
+# and not for the swap they hold; up to 1 GB of the desktop's memory is never
+# reclaimed, on its slice and on every slice above it.
+#
+# Not covered: a real kill. Which app is ended when memory and swap fill, and
+# that the desktop stays usable meanwhile, is a VM check (.agents/TESTING.md,
+# "Out of memory"); it is never run on a computer someone is using.
 # Usage: tests/out-of-memory.sh [checkout]   (default: this checkout)
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 fails=0
@@ -133,13 +139,44 @@ check "the session's unit runs it, in the desktop's slice, and again if it ends"
 check "every session starts it" "../karchy-memory-watch.service" \
   "$(readlink "$root/default/systemd/user/graphical-session.target.wants/karchy-memory-watch.service")"
 
+# ------------------------------------------------------------------- the rules
+
+# A drop-in's settings: the lines of its one section, sorted.
+settings() { grep -v '^#' "$1" 2>/dev/null | grep -v '^$' | sort | tr '\n' ' '; }
+user=$root/default/systemd/user system=$root/system/systemd/system
+check "apps are ended on memory pressure, and not for the swap they hold" "ManagedOOMMemoryPressure=kill [Slice] " \
+  "$(settings "$user/app.slice.d/10-oomd.conf")"
+check "the desktop: no swap, 1 GB never reclaimed, more of the processor, out of the kills" \
+  "CPUWeight=500 ManagedOOMPreference=omit MemoryMin=1G MemorySwapMax=0 [Slice] " \
+  "$(settings "$user/session.slice.d/10-karchy-desktop.conf")"
+check "the same floor on the slice of everyone signed in" "MemoryMin=1G [Slice] " "$(settings "$system/user.slice.d/10-karchy-memory.conf")"
+check "…on each person's slice" "MemoryMin=1G [Slice] " "$(settings "$system/user-.slice.d/10-karchy-memory.conf")"
+check "…and on their user manager" "MemoryMin=1G [Service] " "$(settings "$system/user@.service.d/10-karchy-memory.conf")"
+pkgbuild=$root/packaging/pkgbuilds/karchy-settings/PKGBUILD
+for dir in user.slice.d user-.slice.d user@.service.d; do
+  check "the package installs $dir/10-karchy-memory.conf for systemd" 1 \
+    "$(grep -c "\"\$pkgdir/usr/lib/systemd/system/$dir/10-karchy-memory.conf\"" "$pkgbuild")"
+done
 if command -v systemd-analyze >/dev/null; then
   units=$work/units
-  mkdir -p "$units" "$work/run"
+  mkdir -p "$units"
+  cp -R "$system/user.slice.d" "$system/user-.slice.d" "$system/user@.service.d" "$user/app.slice.d" "$user/session.slice.d" "$units/"
+  # Only karchy's memory drop-in of the user manager's: the others name units that aren't here.
+  find "$units/user@.service.d" -type f ! -name 10-karchy-memory.conf -delete
+  printf '[Unit]\nDescription=stand-in\n' | tee "$units/user.slice" "$units/user-1000.slice" "$units/app.slice" "$units/session.slice" >/dev/null
+  printf '[Service]\nExecStart=/usr/bin/true\n' >"$units/user@.service"
+  mkdir -p "$work/run"
+  complaints() {
+    SYSTEMD_UNIT_PATH=$units XDG_RUNTIME_DIR=$work/run systemd-analyze "$@" --man=no 2>&1 |
+      grep -i 'Memory\|ManagedOOM\|CPUWeight\|karchy\|Failed to'
+  }
+  check "systemd reads the system's three without a complaint" "" \
+    "$(complaints verify "$units/user.slice" "$units/user-1000.slice" "$units/user@.service")"
+  check "…and the user manager's two" "" "$(complaints --user verify "$units/app.slice" "$units/session.slice")"
   cp "$unit" "$units/"
   # Only what systemd says of the file's own lines: the program and the
   # targets it names aren't here.
-  check "systemd reads the unit without a complaint" "" \
+  check "…and the notification's unit" "" \
     "$(SYSTEMD_UNIT_PATH=$units XDG_RUNTIME_DIR=$work/run systemd-analyze --user verify --man=no "$units/karchy-memory-watch.service" 2>&1 |
       grep -E 'karchy-memory-watch\.service:[0-9]+:')"
 fi

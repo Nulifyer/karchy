@@ -117,7 +117,7 @@ tests/shell-watchers.sh             # every watcher the shell keeps running (ino
 tests/bees-power.sh                 # system/laptop/bees-power against stand-ins for systemctl and systemd-ac-power: sync starts bees on AC and stops it on battery, nothing while deduplication is off; and the udev rule acts on Mains, USB and wireless supplies
 tests/restart-hyprctl.sh            # karchy-restart-hyprctl with a stand-in hyprctl, /proc and runtime folder: the session's Hyprland, the running one from outside it, none running; an update's reloads (karchy-theme-refresh, karchy-reload-desktop) leave a Hyprland whose binary was replaced, every other caller still reloads it
 tests/hardware.sh                   # karchy's hardware-specific parts against made-up USB ids, DMI names and sysfs trees: a FocalTech match-on-chip fingerprint reader is found by its maker's USB id, and a FocalTech touch device the kernel drives is not; the Surface Pro 11's cycle count from its embedded controller's file stands in for a battery's 0 and never for a count of the battery's own; a Razer laptop's keyboard takes the theme's color as three bytes and a Razer keyboard on another maker's computer is left alone; /usr/lib/karchy/wifi-hibernate writes its sleep-unit drop-ins on a MacBookPro12,1 with the BCM43602 only, unloads the Wi-Fi driver before and loads it after, and a driver that won't unload fails the unit and tells the person at a seat. Not covered: the hardware itself (none was there)
-tests/out-of-memory.sh              # karchy-memory-watch against a stand-in journal, systemctl and notification command, with made-up desktop entries: a kill by systemd-oomd or by the kernel is told once, with the app's name from its unit (uwsm's, GLib's and autostart's unit names, an id with a dash, an entry with a longer name), a terminal that goes on reads "A process in … was ended", slices and records that are no kill are passed over, a kill while the shell restarts is told at its next record. Not covered: a real kill
+tests/out-of-memory.sh              # karchy-memory-watch against a stand-in journal, systemctl and notification command, with made-up desktop entries: a kill by systemd-oomd or by the kernel is told once, with the app's name from its unit (uwsm's, GLib's and autostart's unit names, an id with a dash, an entry with a longer name), a terminal that goes on reads "A process in … was ended", slices and records that are no kill are passed over, a kill while the shell restarts is told at its next record. And the rules as the package installs them, read by systemd-analyze where installed: app.slice is ended on memory pressure only, session.slice and the three slices above it keep 1 GB. Not covered: a real kill (Full checks › Out of memory, a VM)
 tests/prompts-prompter.sh           # karchy-prompter (D-246) on a private bus between gcr's client and a stand-in prompt socket: the password and choice through gcr's secret exchange, a second password on the same connection marked wrong, close, cancel, a new password, a confirmation, no shell; and oo7-daemon's own prompt making a keyring
 tests/prompts-pinentry.sh           # karchy-pinentry (D-246): the Assuan conversation (GETPIN, asked again after SETERROR on one connection, SETREPEAT, cancel, CONFIRM's three buttons, MESSAGE, escapes), gpg signing through gpg-agent with the passphrase from the card, and the usual pinentry without the shell
 tests/account-picture.sh            # an account picture (D-290) shows in a window that draws it after another already has, as the lock after Settings › Users (Qt then sends no imageLoaded); two of them drawn offscreen by tools/shell-render
@@ -232,6 +232,27 @@ tests/vm-smoke.sh [--update]         # with tools/vm repo serving out/: install 
 Inside the live ISO: `mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy` (not under `/mnt`, which the installer mounts over), then `/root/karchy/install/karchy-install --config /root/karchy/tests/vm-install.conf`. Build the packages first with `packaging/build`.
 
 Dev mode in a test VM (D-55), to try shell and command changes without rebuilding packages: the guest's `karchy-vm` package mounts the checkout at `/mnt/karchy` at boot (`tools/vm` shares it there, D-335; a guest with an older package needs `share /mnt/karchy 9p trans=virtio,version=9p2000.L,ro,nofail 0 0` in its fstab, and guests set up before D-327 name the tag `karchy`), so add `KARCHY_PATH=/mnt/karchy` to `/etc/karchy.conf`, reboot, then `karchy-restart-shell` after each change. System files still come from the packages.
+
+### Out of memory (a VM only, never a computer someone is using)
+
+Which app is ended when memory and swap fill, and that the desktop stays usable. `tests/out-of-memory.sh` reads the rules and runs the notification against stand-ins; the kill itself is checked here. VM: about 4 GB of memory and 4 GB of swap, updated to the build under test, signed in.
+
+1. The rules are loaded, with no restart after the update (pacman's systemd hooks reload both managers):
+   - `systemctl show user.slice user-$(id -u).slice user@$(id -u).service -p MemoryMin` prints `MemoryMin=1073741824` three times.
+   - `systemctl --user show session.slice -p MemoryMin -p MemorySwapMax -p ManagedOOMPreference` prints `1073741824`, `0`, `omit`.
+   - `systemctl --user show app.slice -p ManagedOOMMemoryPressure -p ManagedOOMSwap` prints `kill` and `auto`.
+   - `oomctl` lists `app.slice` under the memory pressure monitored cgroups and nothing under the swap monitored ones.
+   - `cat /sys/fs/cgroup/user.slice/user-$(id -u).slice/user@$(id -u).service/session.slice/memory.min` prints `1073741824`.
+   - `systemctl --user is-active karchy-memory-watch.service` prints `active` (from the first sign-in after the update).
+2. An idle app holding 2.2 GB, then a runaway app adding 100 MB every 0.3 s, both as units in `app.slice`:
+   - `systemd-run --user --unit=test-idle --slice=app.slice python3 -c 'import time; x = b"x" * (2200 << 20); time.sleep(3600)'`
+   - five seconds later: `systemd-run --user --unit=test-runaway --slice=app.slice python3 -c $'import time\nx = []\nwhile True:\n    x.append(b"x" * (100 << 20)); time.sleep(0.3)'`
+3. What must hold:
+   - `test-runaway.service` is the unit ended, and the first one: `journalctl -b -u systemd-oomd` says it was killed for memory pressure, or `journalctl --user -b -u test-runaway` says "The kernel OOM killer killed some processes in this unit" (systemd 262's words). `systemctl --user is-active test-idle.service` still prints `active` a minute later.
+   - systemd-oomd's log has no line "… and swap used … being more than 90.00%".
+   - One notification: "Out of memory", "test-runaway was closed to free memory.", which stays until dismissed.
+   - The desktop stays: `systemctl --user is-active 'wayland-wm@hyprland.desktop.service'` prints `active`, the shell's process is the same one as before, the pointer and the menu answer while memory fills, and `memory.swap.current` of `session.slice` stays 0. Note `memory.current` of `session.slice` before and at the fullest moment: it doesn't fall below what it was before, or below 1 GB when it was more.
+4. Afterwards: `systemctl --user stop test-idle.service`.
 
 ## Environment
 

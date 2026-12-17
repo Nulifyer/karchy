@@ -145,6 +145,9 @@ unit plymouth-poweroff.service.d/20-karchy-shutdown-no-pango.conf -- the same
 unit plymouth-reboot.service.d/20-karchy-shutdown-no-pango.conf -- the same
 unit systemd-backlight@.service.d/10-karchy-dim.conf -- binds karchy-backlight-dim@ to each backlight
 unit tmp.mount.d/karchy.conf -- /tmp's size
+unit user.slice.d/10-karchy-memory.conf -- up to 1 GB of the desktop's memory is never reclaimed (MemoryMin, one line)
+unit user-.slice.d/10-karchy-memory.conf -- the same floor on each person's slice
+unit user@.service.d/10-karchy-memory.conf -- and on their user manager
 unit user@.service.d/karchy-keyring.conf -- each user manager waits for its keyring key
 unit user@.service.d/karchy-snapshot-boot.conf -- and for the snapshot-boot note
 

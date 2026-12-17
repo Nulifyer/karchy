@@ -378,6 +378,15 @@ package() {
   install -Dm644 systemd/system/karchy-snapshot-boot.service "$pkgdir/usr/lib/systemd/system/karchy-snapshot-boot.service"
   install -Dm644 systemd/system/user@.service.d/karchy-snapshot-boot.conf \
     "$pkgdir/usr/lib/systemd/system/user@.service.d/karchy-snapshot-boot.conf"
+  # Up to 1 GB of the desktop's memory is never reclaimed: the floor is set on
+  # session.slice (default/systemd/user) and on every slice above it, since a
+  # slice is protected only as far as the ones above it are.
+  install -Dm644 systemd/system/user.slice.d/10-karchy-memory.conf \
+    "$pkgdir/usr/lib/systemd/system/user.slice.d/10-karchy-memory.conf"
+  install -Dm644 systemd/system/user-.slice.d/10-karchy-memory.conf \
+    "$pkgdir/usr/lib/systemd/system/user-.slice.d/10-karchy-memory.conf"
+  install -Dm644 systemd/system/user@.service.d/10-karchy-memory.conf \
+    "$pkgdir/usr/lib/systemd/system/user@.service.d/10-karchy-memory.conf"
 
   # Disk-health warnings reach the desktop: root's helper records what smartd
   # (through /etc/smartd.conf, which the installer points at it) and each
