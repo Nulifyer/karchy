@@ -1,6 +1,6 @@
 # Omarchy changes since v4.5.0, pulled in by hand, 2026-12-16
 
-Status: Phase 1 and Phase 2 on main; four decisions wait for the user
+Status: Phase 1 and Phase 2 on main, with one-line notifications (D-379) and displays that stay touching (D-378); three decisions wait for the user
 Owner: Fable session of 2026-12-16 (coordinator); the user owns every decision on what to take
 Repository: /home/kyle/Projects/karchy
 Base: main `a1b24a3d`; Omarchy base `ac2690cd7` (v4.5.0), head `308f72900` (2026-12-15, newest tag v4.6.1)
@@ -14,9 +14,9 @@ karchy has Omarchy's security and bug fixes since v4.5.0 where karchy still had 
 
 - [x] Phase 1: the security and bug fixes are on main, `tools/checks` passes, nightly has published them (`cc0d84e9`: GitHub's checks with both VM jobs passed, nightly released)
 - [x] Phase 1: what no harness reaches is checked in a VM (list under Risks and unknowns)
-- [x] Phase 2: the features the user picked are on main, each tested (all but "short toasts fit their text", which waits for the user's answer, and Firefox's updater, which has no home in karchy: D-377 (3))
+- [x] Phase 2: the features the user picked are on main, each tested (all but Firefox's updater, which has no home in karchy: D-377 (3); "short toasts fit their text" followed on 2026-12-17, D-379)
 - [x] Phase 3: the four reports the user asked for (session without uwsm, qtengine, titlebars 0.7.4, the Display page compared)
-- [x] The user has seen a test toast before "short toasts fit their text" is ported (shown 2026-12-16; their answer decides the port)
+- [x] The user has seen a test toast before "short toasts fit their text" is ported (shown 2026-12-16; the user's answer on 2026-12-17: "Finish and include it")
 
 ## Scope
 
@@ -99,16 +99,23 @@ Not built: Firefox's own updater off (#20003). karchy ships no Firefox policy fi
 
 Open with the user:
 
-- One-line notifications fitted to their text (#20532): the picture was shown 2026-12-16 (the prototype is uncommitted in `/home/kyle/Projects/karchy-toast`, branch `toast-fit`); a port also needs the notification service's layout and tests brought into line.
 - Titlebars 0.7.4 (report's reading: take it; the patch needs five small hand fixes and a VM check of the start-up order).
 - A session without uwsm (reading: wait) and qtengine (reading: leave Qt theming as it is).
-- The Display page (reading: adopt almost nothing; the facts line with pixel density is small). Whether neighbouring screens overlap after a scale or resolution change is still to be checked in a two-screen VM.
+- The Display page (reading: adopt almost nothing; the facts line with pixel density is small).
 
 Overlays after a monitor replug (Omarchy `1298c0e27`): not reproduced. In a two-screen VM on `cc0d84e9` the menu opened on Hyprland's focused monitor in 48 of 48 opens over 14 unplugs and plugs, opened at once after the second screen left and at once after it came back, with and without a focus change first. Not ported, by the user's "Reproduce first". A real monitor's hotplug timing was not tried.
 
 Which app is ended when memory runs out (VM with 3.9 GB of memory and 4 GB of swap; an idle app holding 2.2 GB and a runaway app adding 100 MB every 0.3 s, both units in `app.slice`). Before, at `cc0d84e9`: systemd-oomd ended the idle app first, at 90% of swap used, and the runaway app ten seconds later. After: the runaway app is ended first, by the kernel's out-of-memory killer, the idle app is still running a minute later, the shell and Hyprland stay, and the notification reads "Out of memory / test-runaway was closed to free memory."
 
-Next action: the user's four decisions above; the overlap check in a two-screen VM; then the start-up and speed work as its own piece, and icon sets once the other session's icon work is on main.
+After Phase 2 landed (2026-12-17):
+
+- GitHub's runner differs from this machine in two ways that failed `multi-user` on the first pushes, both fixed in the tests: Ubuntu's `pidwait` (procps-ng 4.0.4) has no `--pid`, and systemd 255's `systemd-analyze verify` wants `DefaultDependencies=no` on a stand-in template unit. The GTK 3 dialog test (`tests/files-native/gtk3-dialogs.py`) waited fixed times and failed under load; it waits for what it checks now (3 of 3 passes pinned to one busy core, 0 of 3 before). The steps of `multi-user` can be run before a push in an Ubuntu 24.04 container (`podman run --init`, a system D-Bus started by hand, the tree copied in and run as a plain user); `tests/settings-search-cli.sh` is not faithful there (the container's jq 1.7 reports a syntax error that GitHub's runner does not).
+- One-line notifications (D-379), built by a delegated worker from the prototype and checked in the VM on Hyprland without 3D: a bare `notify-send "Copied"` and an app's one-liner are narrow at the deck's side; a click beside either reaches the window under it (the focus moves to that window); a stack with a one-liner in front is narrow while shut and opens to each card's own width; beside the narrow front card of the open stack a click reaches nothing and closes nothing; the shell logged no error. Not seen: the width moving as a card arrives (stills only), a bottom corner, a right-to-left language.
+- Neighbouring displays (D-378). The two-screen VM check found the fault: with positions chosen on the page, a larger mode laid one screen over the other and a larger scale left a gap. Fixed in `karchy-settings-displays` (`repack`), with `tests/settings-displays.sh` covering a smaller and larger mode, scale, rotation, off and on, mirror, forget, one above another and three in a row, and 1,800 made-up arrangements run through `repack` by a scratch script (no monitor on another, none apart, the corner at 0,0, nothing moved when no size changed). The VM again, on the build with the fix: side by side and one above the other, through modes, scales 1.25, 1.5 and 2, rotations 1 and 3, off, on, mirror and back, the two screens touched after every step (read from `hyprctl monitors`).
+- Turning a display off did nothing before this: the rule was written as on (`false // true`). Fixed with the above; in the VM `hyprctl monitors all` now shows the display disabled.
+- Seen in the VM without 3D, not fixed: the shell's memory piles up when display changes come back to back. One change at a time, the shell stays near 1 GB there (drawn on the processor, it starts at 0.9 GB). Four scale changes with no pause took it from 1.0 to 1.7 GB for some seconds, and two dozen changes within ten seconds took it past 2.7 GB, where the kernel ended it and the session closed (twice, in a VM with 3.9 GB; the first time on the build before these changes). A person changes one setting at a time, and a desktop on a graphics card keeps its pictures there, so this may never show outside such a VM; what the shell rebuilds on each change (the bar, the backgrounds, the notification layers) is where to look.
+
+Next action: the user's three decisions above; then the start-up and speed work as its own piece, and icon sets once the other session's icon work is on main. The real-hardware checks listed under Risks and unknowns are the user's to do on the Framework.
 
 The host on 2026-12-16, 23:35: with a game running on the NVIDIA card, a second test VM with 3D was started while a first was installing. The NVIDIA driver logged that it could not map more graphics memory (`NVRM: intermapRegisterDmaMapping: Failed to insert new mapping node`, then assertions in `gpu_vaspace.c`), the game crashed, and its last thread kept the driver's lock, which froze Hyprland and both VMs. So: on a desktop someone is using, test VMs run one at a time and without 3D (`KARCHY_VM_GL=0`) unless the 3D path is what is tested, and never beside a game.
 
