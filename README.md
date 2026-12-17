@@ -36,7 +36,8 @@ system is updated, never reinstalled.
 - **Windows.** Workspaces tile, or float as on Windows, with title bars and
   halves and quarters on `Super` + arrows. `Alt` + `Tab` switches windows, and
   `Super` + `Tab` shows every window and workspace.
-- **Its own apps.** Files, which is also every app's Open and Save dialog.
+- **Its own apps.** Files, which is also every app's Open and Save dialog and
+  maps what fills a folder or drive.
   Task manager on `Ctrl` + `Shift` + `Esc`, with processes, performance and
   services. Containers, for Podman or Docker, and Virtual machines, on QEMU
   and KVM, are in Quick install.
@@ -45,7 +46,7 @@ system is updated, never reinstalled.
   single setting. Your own config files still win.
 - **Keybindings.** Every binding is listed with its keys, and you can change,
   add or reset them in Settings.
-- **Quick install.** About 720 apps, fonts and optional features, installed
+- **Quick install.** About 730 apps, fonts and optional features, installed
   from one window.
 - **Updates.** One command or one button updates the whole system, with a
   snapshot before and after, and a history of past updates to go back to.
@@ -55,7 +56,8 @@ system is updated, never reinstalled.
 - **The system.** btrfs with snapshots you can boot from the boot menu. Disk
   encryption and a firewall are on by default, and Secure Boot is supported.
 - **The installer.** A short form, a clear summary of what gets erased, and the
-  right drivers for laptops and NVIDIA GPUs.
+  right drivers for laptops and NVIDIA GPUs. A welcome at the first sign-in
+  chooses the window layout and the theme.
 - **AI agents.** Skills teach coding agents how karchy works, so they can help
   you customize or troubleshoot it. Agent screens give each agent an invisible
   screen of its own to open and test apps on, while you keep using yours.
