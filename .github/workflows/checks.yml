@@ -268,6 +268,8 @@ jobs:
         run: tests/cli-messages.sh
       - name: Commands run bare when their arguments are optional
         run: tests/karchy-dispatch.sh
+      - name: karchy drive mount and unmount end in Settings › Storage's own actions
+        run: tests/drive-mount.sh
       - name: karchy settings search finds what the docs say
         run: tests/settings-search-cli.sh
       - name: Who can use kept shares and data disks (D-203)

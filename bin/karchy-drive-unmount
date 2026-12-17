@@ -1,0 +1,8 @@
+#!/bin/bash
+
+# karchy:summary=Unmount a drive, locking it when it is encrypted
+# karchy:args=[device | folder]
+# karchy:examples=karchy drive unmount | karchy drive unmount sdb1 | karchy drive unmount /run/media/you/PHOTOS
+
+# Unmounting is karchy-drive-mount's other direction; it says what both do.
+exec karchy-drive-mount --unmount "$@"

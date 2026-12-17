@@ -1,0 +1,195 @@
+#!/bin/bash
+
+# karchy:summary=Mount a drive, unlocking it first when it is encrypted
+# karchy:args=[device]
+# karchy:examples=karchy drive mount | karchy drive mount sdb1 | karchy drive mount /dev/sdb
+
+# The terminal's way to what Settings › Storage and Files do with a click.
+# Which volumes there are and how each stands is the page's own reading
+# (karchy-settings-storage status), and so is each action: its mount for a
+# volume, its unlock (udisks' password prompt, then the mount) for an
+# encrypted one that is locked, its unmount.
+#
+#   (nothing)   choose among the volumes that are not mounted
+#   <device>    a volume (/dev/sdb1 or sdb1), an encrypted partition, or a
+#               whole disk: its one volume that is not mounted, or a choice
+#               among several
+#
+# karchy-drive-unmount is this command with --unmount, which takes the
+# folder a volume is mounted at as well, chooses among the mounted ones, and
+# locks an encrypted volume once it is unmounted, unless karchy keeps that
+# disk mounted (its password or key file opened it when the computer started).
+#
+# The system's own volumes (/, /boot, swap) are never offered and never
+# unmounted. Exit status: 0 done, or it already was; 130 nothing chosen;
+# 1 failed.
+
+set -euo pipefail
+
+# karchy-i18n prints the string without a line end.
+say() {
+  karchy-i18n "$@"
+  echo
+}
+
+fail() {
+  echo "$*" >&2
+  exit 1
+}
+
+unmount=false name=karchy-drive-mount takes="[device]"
+if [[ ${1:-} == "--unmount" ]]; then
+  unmount=true name=karchy-drive-unmount takes="[device | folder]"
+  shift
+fi
+if (($# > 1)) || [[ ${1:-} == -* ]]; then
+  echo "Usage: $name $takes" >&2
+  exit 2
+fi
+
+status=$(karchy-settings-storage status) || exit 1
+
+# One line a volume: its device, the partition it lies on, its disk, how it
+# stands ("system", "locked", "mounted" or "free"), the folders it is mounted
+# at (a line break between them, written \n), whether it is encrypted, the
+# folder karchy keeps it mounted at, and what the list shows of it: name,
+# file system, size, the disk's model. A unit separator between the fields:
+# tabs are whitespace to read, and an empty field would vanish.
+volumes=$(jq -r '
+  .disks[] | . as $disk | .volumes[]
+  | select(.role != "swap")
+  | [ .path, (.partition // ""), $disk.path,
+      (if .role != "data" then "system" elif .locked then "locked" elif (.mounts | length) > 0 then "mounted" else "free" end),
+      (.mounts | sort_by(length) | join("\\n")), (.encrypted | tostring), (.kept // ""),
+      ((.keptName // "") as $kept | if $kept != "" then $kept else (.label // "") end),
+      (.fstype // ""), (.size | tostring), ($disk.model // "") ]
+  | join("\u001f")' <<<"$status")
+
+# What the list shows of a volume: where it is mounted when it is, then its
+# device, name, file system, size and the disk's model.
+described() {
+  local path=$1 state=$2 mounts=$3 label=$4 fstype=$5 size=$6 model=$7 line
+  line=$path
+  [[ -z $label ]] || line+="  $label"
+  if [[ $state == "locked" ]]; then line+="  $(karchy-i18n drive.encrypted)"; elif [[ -n $fstype ]]; then line+="  $fstype"; fi
+  [[ ! $size =~ ^[0-9]+$ ]] || line+="  $(karchy-format-size "$size")"
+  [[ $state != "mounted" ]] || line+="  ${mounts%%\\n*}"
+  [[ -z $model ]] || line+="  ($model)"
+  printf '%s\n' "$line"
+}
+
+# The volumes this command can act on now, of one disk or volume ($1) or of
+# every disk: the device and the list's line.
+candidates() {
+  local want=${1:-} path partition disk state mounts label fstype size model
+  while IFS=$'\x1f' read -r path partition disk state mounts _ _ label fstype size model; do
+    if [[ $unmount == "true" ]]; then
+      [[ $state == "mounted" ]] || continue
+    else
+      [[ $state == "free" || $state == "locked" ]] || continue
+    fi
+    [[ -z $want || $path == "$want" || $partition == "$want" || $disk == "$want" ]] || continue
+    printf '%s\x1f%s\n' "$path" "$(described "$path" "$state" "$mounts" "$label" "$fstype" "$size" "$model")"
+  done <<<"$volumes"
+}
+
+# One field of a volume's line, by its device.
+field() {
+  awk -F$'\x1f' -v device="$1" -v n="$2" '$1 == device { print $n; exit }' <<<"$volumes"
+}
+
+# Whether status knows the device: as a volume, the partition of one, or a
+# disk.
+known() {
+  awk -F$'\x1f' -v device="$1" '$1 == device || $2 == device || $3 == device { found = 1 } END { exit !found }' <<<"$volumes"
+}
+
+# The volume a folder is the mount point of.
+mounted_at() {
+  awk -F$'\x1f' -v folder="$1" '{ n = split($5, at, "\\\\n"); for (i = 1; i <= n; i++) if (at[i] == folder) { print $1; exit } }' <<<"$volumes"
+}
+
+# Esc, or nothing picked, changes nothing.
+choose() {
+  local header=$1 list=$2 picked
+  picked=$(cut -d$'\x1f' -f2 <<<"$list" | karchy-gum choose --header "$header") || exit 130
+  [[ -n $picked ]] || exit 130
+  device=${picked%% *}
+}
+
+device=""
+if (($# == 0)); then
+  list=$(candidates)
+  if [[ $unmount == "true" ]]; then
+    [[ -n $list ]] || fail "$(karchy-i18n drive.nothingToUnmount)"
+    choose "$(karchy-i18n drive.chooseUnmount)" "$list"
+  else
+    [[ -n $list ]] || fail "$(karchy-i18n drive.nothingToMount)"
+    choose "$(karchy-i18n drive.chooseMount)" "$list"
+  fi
+else
+  device=$1
+  [[ $device == /* ]] || device=/dev/$device
+  # A link to a device (/dev/disk/by-label/…) names what it points at.
+  if ! known "$device" && [[ -e $device ]] && known "$(readlink -f "$device")"; then
+    device=$(readlink -f "$device")
+  fi
+  if ! known "$device"; then
+    [[ $unmount == "true" && -d $1 ]] || fail "$(karchy-i18n drive.unknown "$1")"
+    device=$(mounted_at "$(realpath -- "$1")")
+    [[ -n $device ]] || fail "$(karchy-i18n drive.notMountPoint "$1")"
+  fi
+
+  # Named itself, a volume says how it stands; a disk's volumes are looked
+  # at below.
+  while IFS=$'\x1f' read -r volume partition _ state mounts _; do
+    [[ $volume == "$device" || $partition == "$device" ]] || continue
+    if [[ $unmount == "true" ]]; then
+      [[ $state != "system" ]] || fail "$(karchy-i18n drive.systemVolume "$device")"
+      [[ $state == "mounted" ]] || fail "$(karchy-i18n drive.notMounted "$device")"
+    elif [[ $state == "system" || $state == "mounted" ]]; then
+      say drive.alreadyMounted "$device" "${mounts%%\\n*}"
+      exit 0
+    fi
+  done <<<"$volumes"
+
+  list=$(candidates "$device")
+  if [[ -z $list ]]; then
+    [[ $unmount == "true" ]] && fail "$(karchy-i18n drive.notMounted "$device")"
+    fail "$(karchy-i18n drive.nothingToMountOn "$device")"
+  elif (($(wc -l <<<"$list") == 1)); then
+    device=${list%%$'\x1f'*}
+  elif [[ $unmount == "true" ]]; then
+    choose "$(karchy-i18n drive.chooseUnmountOn "$device")" "$list"
+  else
+    choose "$(karchy-i18n drive.chooseMountOn "$device")" "$list"
+  fi
+fi
+
+if [[ $unmount == "true" ]]; then
+  mounts=$(field "$device" 5)
+  # udisks unmounts one folder at a time and can't be told which.
+  [[ $mounts != *\\n* ]] || fail "$(karchy-i18n drive.mountedSeveral "$device" "${mounts//\\n/, }")"
+  karchy-settings-storage unmount "$device" || exit 1
+  partition=$(field "$device" 2)
+  if [[ $(field "$device" 6) == "true" && -n $partition && -z $(field "$device" 7) ]]; then
+    # udisks' own words, without the D-Bus error name in front of them.
+    if ! out=$(udisksctl lock -b "$partition" 2>&1); then
+      sed -E 's/^Error [^:]*: GDBus\.Error:[^ ]* //; s/^Error [^:]*: //' <<<"$out" | head -n 3 >&2
+      fail "$(karchy-i18n drive.unmountedNotLocked "$device")"
+    fi
+    say drive.unmountedLocked "$device"
+  else
+    say drive.unmounted "$device"
+  fi
+  exit 0
+fi
+
+if [[ $(field "$device" 4) == "locked" ]]; then
+  # Its own words: the volume, udisks' password prompt, where it is mounted.
+  exec karchy-settings-storage unlock "$device"
+fi
+
+karchy-settings-storage mount "$device" || exit 1
+where=$(findmnt -n -o TARGET --source "$device" 2>/dev/null | head -n 1) || where=""
+[[ -z $where ]] || say drive.mounted "$device" "$where"

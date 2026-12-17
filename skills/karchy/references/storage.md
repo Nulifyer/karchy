@@ -94,9 +94,13 @@ These commands do the same and ask nothing. `format`, `delete` and `erase` destr
 
 | Need | Command |
 | --- | --- |
-| Mount or unmount one volume | `karchy-settings-storage mount <device>`, `unmount <device>` |
+| Mount a drive, unlocking an encrypted one first | `karchy drive mount <device>` (`sdb1`, `/dev/sdb1`, or a whole disk such as `sdb`). Without a device it asks which, so name one |
+| Unmount a drive, locking an encrypted one | `karchy drive unmount <device or folder>` (`sdb1`, or the folder it is mounted at) |
+| Mount or unmount one volume as the Storage page does, with nothing printed | `karchy-settings-storage mount <device>`, `unmount <device>` (a `/dev` path only; an unmounted encrypted volume stays unlocked) |
 | Unmount and power off a removable disk | `karchy-settings-storage eject <disk>` |
 | Unlock an encrypted volume | `karchy shell karchy.drives unlock <device>` (the shell's password prompt, then a notification; D-208). In a terminal: `karchy-settings-storage unlock <device>` |
+
+`karchy drive mount` and `karchy drive unmount` act on the volumes `karchy-settings-storage status` lists, through the page's own `mount`, `unlock` and `unmount`. They never touch the system's volumes (`/`, `/boot`, swap). An encrypted volume's password is asked in the terminal, so the user runs the mount. `karchy drive unmount` leaves an encrypted disk karchy keeps mounted unlocked, and refuses a volume mounted at several folders. Exit status 130 means nothing was chosen.
 
 USB drives mount by themselves: the shell's Files service (`karchy-files`, D-208) mounts each drive udisks says to mount automatically when it is plugged in, says so in a notification ("“PHOTOS” is connected", with Open in Files and Eject), and asks for an encrypted one's password in its own prompt. Only the person whose session is on screen gets it mounted. udiskie is not used. Do not add fstab lines for removable drives.
 
