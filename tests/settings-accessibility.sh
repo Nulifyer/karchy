@@ -103,6 +103,9 @@ done
 export HYPRLAND_INSTANCE_SIGNATURE=drawn-on-the-processor
 mkdir -p "$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE"
 : >"$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/karchy-software-rendering"
+echo 'animations:enabled {"bool": false}' >"$sandbox/options"
+check "drawn on the processor: status says off, with nothing saved" test "$(value animations)" = false
+rm -f "$sandbox/options"
 check "drawn on the processor: set animations true is taken" "$a11y" set animations true
 check "there on is saved" jq -e '.settings.animations == true' "$json"
 check "and written, to win over karchy's default for the session" grep -qx 'hl.config({ animations = { enabled = true } })' "$lua_file"

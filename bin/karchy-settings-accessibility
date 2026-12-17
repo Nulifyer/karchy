@@ -82,9 +82,10 @@ saved() {
   fi
 }
 
-# Hyprland's own value of an option, or nothing without a session.
+# Hyprland's own value of an option, or nothing without a session. A false
+# is a value: only a missing one is nothing.
 option() {
-  hyprctl -j getoption "$1" 2>/dev/null | jq -r --arg t "$2" '.[$t] // empty' 2>/dev/null || true
+  hyprctl -j getoption "$1" 2>/dev/null | jq -r --arg t "$2" '.[$t] | values' 2>/dev/null || true
 }
 
 # Whether karchy-hw-renderer marked this session as drawn on the processor.
