@@ -540,6 +540,7 @@ def items():
         def said(what, got, want):
             check(f"{toolkit}: {what}", got, want)
         said("the states", [listed(n).get("states") for n in ("Never this", "Remember it")], [["disabled"], []])
+        first = listed("Press main").get("number")
         said("a button", use("Press main"), ["main"])
         said("a search in --json", [i["name"] for i in data("items", form.name, "press", "main")["items"]], ["Press main"])
         said("a small icon", use("Tiny icon"), ["icon"])
@@ -560,6 +561,8 @@ def items():
         time.sleep(0.5)
         form.again()
         said("a checkbox's state", listed("Remember it").get("states"), ["checked"])
+        said("an item keeps its number in every list", listed("Press main").get("number"), first)
+        said("a number no list had", "No list" in run("click", form.name, 999).said, True)
         said("a field's value", listed("Name field").get("value"), "abc")
         said("50 clicks on one item", len(use("Press main", "--times", 50)), 50)
         ok("stop", form.name)

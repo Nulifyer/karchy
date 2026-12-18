@@ -64,7 +64,7 @@ Without a file name, pictures are deleted 7 days later. `karchy agent screen cle
 
 Click by number when you can. `click <screen> <number>` finds the item again first, so it works when the window moved or changed a little, and it refuses when a click could land on something else. It then prints why: the item is gone, disabled, scrolled out of view, or under a dialog or menu. Do what it says, and list the items again.
 
-- Numbers belong to the last list, and a screenshot makes a new list too: click by the numbers of the list you read last. After a menu or dialog opens, list the items again.
+- An item keeps its number while the screen runs, so a number from an earlier list still means that item, and `click` refuses it once it is gone. After a menu or dialog opens, list the items again to see its new items.
 - `?` as the place means that it is not certain where the item is. `click` presses it through the app itself. If the app has no such way, it says so: take a screenshot and click the position.
 - Items with the role `text` were read from the picture, because the app did not report them: the entries of a Qt menu, everything in a Java window. They may be misspelled, and small text may be missing.
 - Several items may have the same name, such as a `Delete` per row. Tell them apart by their place.

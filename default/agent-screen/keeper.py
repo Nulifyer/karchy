@@ -141,7 +141,8 @@ class Screen:
         self.recording = None   # the one `record start` began
         self.recorded = None    # the last one: its facts, and where time 0 is
         self.count = 0
-        self.listed = []        # what the last list of items held, by number
+        self.numbers = {}       # an item's number, by what makes it that item
+        self.listed = {}        # each numbered item as a list last saw it
         self.reason = None
         self.enter = []         # what puts a command into the copy of the settings
 
@@ -653,8 +654,9 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         # What can't be clicked now, in words to search, so a search can say it is there.
         away = [f"{i['role']} {i['name']} {i['value']}" for i in found
                 if i["role"] != "text" and items.hidden(i) is not None and (only is None or i["window"] == only)]
-        self.listed = seen
-        return {"items": [self.shown_item(n, i, texts) for n, i in enumerate(seen, 1)], "hidden": len(away), "hiddenWords": away,
+        for item in seen:
+            self.listed[self.number(item)] = item
+        return {"items": [self.shown_item(self.number(i), i, texts) for i in seen], "hidden": len(away), "hiddenWords": away,
                 "partial": partial, "problem": error,
                 "texts": [i["name"] for i in found if i["role"] == "text" and i["source"] == "app" and not items.hidden(i) and (only is None or i["window"] == only)],
                 "windows": [self.shown(w) for w in windows]}
@@ -666,12 +668,21 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
                 "box": item["box"] if item["sure"] else None, "window": item["window"], "windowTitle": windows[item["window"]]["title"],
                 "from": "picture" if item["source"] == "picture" else "measured" if item.get("measured") else "app"}
 
+    def number(self, item):
+        """An item keeps its number while the screen runs, so a number read
+        from any list means that item. One the app can't name again (no
+        key) is that item where it was, by the 16-pixel square of its middle."""
+        key = item["key"]
+        where = (tuple(key) if isinstance(key, list) else key) or (tuple(v // 16 for v in items.middle(item["box"])) if item["box"] else None)
+        identity = (item["window"], item["role"], item["name"], item["source"], where)
+        return self.numbers.setdefault(identity, len(self.numbers) + 1)
+
     def item(self, number):
         if not self.listed:
             raise Refused("agentScreen.noListYet", self.name)
-        if not 1 <= number <= len(self.listed):
-            raise Refused("agentScreen.noSuchItem", number, len(self.listed))
-        return self.listed[number - 1]
+        if number not in self.listed:
+            raise Refused("agentScreen.noSuchItem", number)
+        return self.listed[number]
 
     def find_again(self, item, again=True):
         """The item of an earlier list as it is now, or Refused with why it
