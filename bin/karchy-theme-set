@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Apply an Karchy theme
+# karchy:summary=Apply a Karchy theme
 # karchy:args=<theme-name>
 # karchy:complete=karchy-theme-list
 # karchy:examples=karchy theme list | karchy theme set "Tokyo Night"
@@ -49,7 +49,7 @@ IGNORED_THEME_FILES=()
 
 FAILED_THEME_COMMANDS=()
 
-# Each command is an Karchy command on the PATH this one already has, so it
+# Each command is a Karchy command on the PATH this one already has, so it
 # runs directly rather than through a login shell that rereads the profile.
 # A background command would otherwise get /dev/null as stdin, and the browser
 # policy asks for a sudo password on stdin when it is a terminal.

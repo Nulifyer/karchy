@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Resolve semantic colors from an Karchy theme colors.toml
+# karchy:summary=Resolve semantic colors from a Karchy theme colors.toml
 # karchy:args=[--file <colors.toml>] (--all | --raw | <key> [fallback])
 # karchy:hidden=true
 

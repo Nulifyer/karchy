@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# karchy:summary=Send an Karchy desktop notification
+# karchy:summary=Send a Karchy desktop notification
 # karchy:args=[--app-name <app-name>] [-g <icon>] [-u <low|normal|critical>] [-i <icon>] [-t <ms>] [-r <id>] [-p] [--transient] [--click-closes] [--image <path-or-uri>] <headline> [description] [--exec <program> [args...] | --action <label> <program> [words...]... [--with <args...>]]
 # karchy:examples=karchy notification send "Reminder" "5 minutes are up" -g reminder
 

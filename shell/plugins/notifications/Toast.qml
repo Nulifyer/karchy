@@ -125,7 +125,7 @@ Item {
     return out
   }
 
-  // Buttons an Karchy sender asked for (--action), as commands the shell runs.
+  // Buttons a Karchy sender asked for (--action), as commands the shell runs.
   readonly property var execActions: Security.parseExecActions(row.execActions) || []
 
   // Every button, in Delivery.deeds' order, with the code labels translated.

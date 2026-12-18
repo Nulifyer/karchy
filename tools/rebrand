@@ -43,6 +43,7 @@ REPLACE = [
     (re.compile(r"/usr/bin/omarchy-"), "/usr/bin/karchy-"),
     (re.compile(r"/usr/share/omarchy\b"), "/usr/share/karchy"),
     (re.compile(r"OMARCHY"), "KARCHY"),
+    (re.compile(r"\b([Aa])n Omarchy\b"), r"\1 Karchy"),
     (re.compile(r"Omarchy"), "Karchy"),
     (re.compile(r"omarchy"), "karchy"),
 ]
