@@ -668,6 +668,11 @@ def report(reply, options, *lines):
         print(t("agentScreen.opened", describe(window)))
     for window in reply.get("closed", []):
         print(t("agentScreen.closed", describe(window)))
+    for window in reply.get("retitled", []):
+        print(t("agentScreen.retitled", describe(window)))
+    if "changed" in reply:
+        box = reply["changed"]
+        print(t("agentScreen.changedAt", *box) if box else t("agentScreen.nothingChanged", reply["settle"]))
     if "recording" in reply:
         print_recording(reply)
 

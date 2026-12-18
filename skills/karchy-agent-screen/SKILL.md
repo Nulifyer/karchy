@@ -98,4 +98,4 @@ The next recording replaces this one, and it goes when the screen closes. The sh
 - `type <screen> [--enter] -- <text>` types any text, accents and other scripts included, into what has the keyboard. Click the field first.
 - `key <screen> ctrl+s` presses a combination; several in a row are pressed one after another. `key <screen> shift --hold` keeps it down until `--release`.
 
-Each prints the windows it opened or closed. That a command succeeded means the input was sent, not that the app did what you wanted: look before you say it worked.
+Each prints the windows it opened, closed or retitled, and the part of the screen that changed within a quarter of a second, or that nothing did: then the click missed or the app is slow, so look. That a command succeeded means the input was sent, not that the app did what you wanted: look before you say it worked.

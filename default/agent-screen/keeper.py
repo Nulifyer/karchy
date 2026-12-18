@@ -386,8 +386,12 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         return found[0]
 
     def after(self, action, settle=SETTLE):
-        """Run an action; say which windows opened and closed."""
+        """Run an action; say which windows opened, closed or changed their
+        title, and where the screen changed, so a click that did nothing
+        shows without a picture."""
         before = {w["id"]: w for w in self.sway.windows()}
+        self.capture.frame()
+        pixels = bytes(self.capture.bytes())
         result = action() or {}
         end = time.monotonic() + settle
         with self.changed:
@@ -396,6 +400,10 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         now = {w["id"]: w for w in self.sway.windows()}
         result["opened"] = [self.shown(w) for i, w in now.items() if i not in before]
         result["closed"] = [self.shown(w) for i, w in before.items() if i not in now]
+        result["retitled"] = [self.shown(w) for i, w in now.items() if i in before and w["title"] != before[i]["title"]]
+        self.capture.frame()
+        result["changed"] = picture.changed(pixels, bytes(self.capture.bytes()), WIDTH, HEIGHT)
+        result["settle"] = settle
         return result
 
     @staticmethod
