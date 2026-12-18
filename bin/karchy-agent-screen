@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # karchy:summary=Invisible screens for AI agents: open apps, look, click and type out of your way
-# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open [<screen>] <app> [file...] | open [<screen>] -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--timeout SEC] | wait <screen> --exit [program] [--timeout SEC] [--lines N] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <item>|<x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N]
+# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open [<screen>] <app> [file...] | open [<screen>] -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--timeout SEC] | wait <screen> --exit [program] [--timeout SEC] [--lines N] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <item>|<x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N] | click|drag|scroll|mouse|type|key|focus|close|open <screen> ... --look
 # karchy:examples=karchy agent screen start | karchy agent screen open screen-k7m2xq firefox | karchy agent screen screenshot screen-k7m2xq | karchy agent screen items screen-k7m2xq | karchy agent screen click screen-k7m2xq 3 | karchy agent screen click screen-k7m2xq 640 360 | karchy agent screen stop screen-k7m2xq
 """Screens for AI agents (D-367): sway with no monitor, so an agent can open a
 window, look at it, click and type while the person uses the computer.
@@ -561,6 +561,12 @@ def emit(value):
 # ---- Recording
 
 RECORD, RECORD_VALUES = ("--record",), ("--for", "--repeat", "--save", "--slow")
+LOOK = ("--look",)
+
+
+def looks(options):
+    """--look: the keeper takes a screenshot once the action's changes end."""
+    return {"look": True} if "--look" in options else {}
 
 
 def video_file(options):
@@ -675,6 +681,17 @@ def report(reply, options, *lines):
         print(t("agentScreen.changedAt", *box) if box else t("agentScreen.nothingChanged", reply["settle"]))
     if "recording" in reply:
         print_recording(reply)
+    if "look" in reply:
+        print_look(reply["look"])
+
+
+def print_look(look):
+    if not look["still"]:
+        print(t("agentScreen.lookStillChanging", look["most"]))
+    print(look["file"])
+    if look.get("windows"):
+        print_windows(look["windows"])
+    print_items(look["items"], most=60)
 
 
 def print_programs(programs):
@@ -794,7 +811,7 @@ def open_app(name, args):
         args, name = [name, *args], None  # no screen named: one of its own, once the app is found
     if "--" in args:
         cut = args.index("--")
-        options, rest = take(args[:cut], flags=("--no-wait", *RECORD), values=("--timeout", *RECORD_VALUES))
+        options, rest = take(args[:cut], flags=("--no-wait", *RECORD, *LOOK), values=("--timeout", *RECORD_VALUES))
         argv = args[cut + 1:]
         if rest or not argv:
             raise usage()
@@ -802,7 +819,7 @@ def open_app(name, args):
         label, cwd = os.path.basename(argv[program]), os.getcwd()
         env = dict(os.environ)
     else:
-        options, rest = take(args, flags=("--no-wait", *RECORD), values=("--timeout", *RECORD_VALUES))
+        options, rest = take(args, flags=("--no-wait", *RECORD, *LOOK), values=("--timeout", *RECORD_VALUES))
         if not rest:
             raise usage()
         module = desktop_apps()
@@ -831,7 +848,7 @@ def open_app(name, args):
         name = new_screen({})[0]
         if "--json" not in options:
             print(t("agentScreen.startedFor", name))
-    reply = ask(name, "open", **how, argv=argv, label=label, cwd=cwd, env=env, wait="--no-wait" not in options, seconds=timeout)
+    reply = ask(name, "open", **how, **looks(options), argv=argv, label=label, cwd=cwd, env=env, wait="--no-wait" not in options, seconds=timeout)
     if "--json" in options:
         return emit({"screen": name, **reply})
     if reply["window"]:
@@ -846,6 +863,8 @@ def open_app(name, args):
         print(t("agentScreen.startedNoWait", label, reply["log"]))
     if "recording" in reply:
         print_recording(reply)
+    if "look" in reply:
+        print_look(reply["look"])
 
 
 def writable(path):
@@ -887,11 +906,11 @@ def screenshot(name, args):
 
 
 def click(name, args):
-    options, rest = take(args, flags=("--double", "--right", "--middle", *RECORD), values=("--times", "--with", *RECORD_VALUES))
+    options, rest = take(args, flags=("--double", "--right", "--middle", *RECORD, *LOOK), values=("--times", "--with", *RECORD_VALUES))
     place = {"number": points(rest, 1)[0]} if len(rest) == 1 else dict(zip("xy", points(rest, 2)))
     if "--right" in options and "--middle" in options:
         raise usage()
-    reply = ask(name, "click" if "x" in place else "clickItem", **place, **wish(options, 1, 10), double="--double" in options, times=number(options, "--times", 1, 1, 1000),
+    reply = ask(name, "click" if "x" in place else "clickItem", **place, **wish(options, 1, 10), **looks(options), double="--double" in options, times=number(options, "--times", 1, 1, 1000),
                 button="right" if "--right" in options else "middle" if "--middle" in options else "left",
                 **({"with": options["--with"].split("+")} if "--with" in options else {}))
     if "number" in place:
@@ -922,10 +941,10 @@ def on_screen(verb, name, args):
             return emit(reply["windows"])
         return print_windows(reply["windows"]) if reply["windows"] else print(t("agentScreen.noWindows", name))
     if verb in ("focus", "close"):
-        options, rest = take(args)
+        options, rest = take(args, flags=LOOK)
         if not rest:
             raise usage()
-        reply = ask(name, verb, window=" ".join(rest))
+        reply = ask(name, verb, window=" ".join(rest), **looks(options))
         if verb == "focus":
             return report(reply, options, describe(reply["window"]))
         return report(reply, options, *([t("agentScreen.stillOpen", describe(reply["window"]))] if reply["stillOpen"] else []))
@@ -950,35 +969,35 @@ def on_screen(verb, name, args):
         reply = ask(name, "arrange", windows=rest[1:])
         return emit(reply["windows"]) if "--json" in options else print_windows(reply["windows"])
     if verb == "drag":
-        options, rest = take(args, flags=RECORD, values=RECORD_VALUES)
+        options, rest = take(args, flags=(*RECORD, *LOOK), values=RECORD_VALUES)
         start = {"number": points(rest[:1], 1)[0]} if len(rest) == 3 else dict(zip(("x1", "y1"), points(rest[:2], 2)))
         x2, y2 = points(rest[-2:], 2) if len(rest) in (3, 4) else points(rest, 4)
-        reply = ask(name, "drag", **start, x2=x2, y2=y2, **wish(options, 1, 10))
+        reply = ask(name, "drag", **start, x2=x2, y2=y2, **wish(options, 1, 10), **looks(options))
         return report(reply, options, t("agentScreen.dragged", reply["x1"], reply["y1"], x2, y2))
     if verb == "scroll":
-        options, rest = take(args, flags=RECORD, values=RECORD_VALUES)
+        options, rest = take(args, flags=(*RECORD, *LOOK), values=RECORD_VALUES)
         if len(rest) not in (3, 4) or rest[2] not in ("up", "down", "left", "right"):
             raise usage()
         x, y, steps = points([rest[0], rest[1], *(rest[3:] or ["3"])], 3)
-        return report(ask(name, "scroll", x=x, y=y, way=rest[2], steps=min(steps, 100), **wish(options, 1, 10)), options)
+        return report(ask(name, "scroll", x=x, y=y, way=rest[2], steps=min(steps, 100), **wish(options, 1, 10), **looks(options)), options)
     if verb == "mouse":
-        options, rest = take(args, flags=("--right", "--middle"))
+        options, rest = take(args, flags=("--right", "--middle", *LOOK))
         if not rest or rest[0] not in ("down", "up", "move") or len(rest) not in ((3,) if rest[0] == "move" else (1, 3)):
             raise usage()
         place = dict(zip("xy", points(rest[1:], 2))) if rest[1:] else {}
         button = "right" if "--right" in options else "middle" if "--middle" in options else "left"
-        return report(ask(name, "mouse", action=rest[0], button=button, **place), options)
+        return report(ask(name, "mouse", action=rest[0], button=button, **place, **looks(options)), options)
     if verb == "type":
-        options, rest = take(args, flags=("--enter", *RECORD), values=RECORD_VALUES)
+        options, rest = take(args, flags=("--enter", *RECORD, *LOOK), values=RECORD_VALUES)
         if not rest and "--enter" not in options:
             raise usage()
-        return report(ask(name, "type", **{"timeout": 600, **wish(options, 1, 10)}, text=" ".join(rest), enter="--enter" in options), options)
+        return report(ask(name, "type", **{"timeout": 600, **wish(options, 1, 10)}, **looks(options), text=" ".join(rest), enter="--enter" in options), options)
     if verb == "key":
-        options, rest = take(args, flags=("--hold", "--release", *RECORD), values=RECORD_VALUES)
+        options, rest = take(args, flags=("--hold", "--release", *RECORD, *LOOK), values=RECORD_VALUES)
         if not rest or {"--hold", "--release"} <= set(options):
             raise usage()
         mode = "hold" if "--hold" in options else "release" if "--release" in options else "tap"
-        return report(ask(name, "key", combos=rest, mode=mode, **wish(options, 1, 10)), options)
+        return report(ask(name, "key", combos=rest, mode=mode, **wish(options, 1, 10), **looks(options)), options)
     if verb == "logs":
         options, rest = take(args, values=("--lines",))
         reply = ask(name, "logs", app=" ".join(rest), lines=number(options, "--lines", 40, 1, 5000))

@@ -99,3 +99,5 @@ The next recording replaces this one, and it goes when the screen closes. The sh
 - `key <screen> ctrl+s` presses a combination; several in a row are pressed one after another. `key <screen> shift --hold` keeps it down until `--release`.
 
 Each prints the windows it opened, closed or retitled, and the part of the screen that changed within a quarter of a second, or that nothing did: then the click missed or the app is slow, so look. That a command succeeded means the input was sent, not that the app did what you wanted: look before you say it worked.
+
+`--look` on any of these, and on `open`, `focus` and `close`, waits until the screen has been still for 0.75 seconds (5 at most) and then prints what `screenshot` prints: act and look in one command. Use it when you will need the next list or picture anyway, such as after opening a menu or a dialog.

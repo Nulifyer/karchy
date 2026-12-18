@@ -550,7 +550,8 @@ def items():
         use("Name field")
         said("typing says where the screen changed", bool(data("type", form.name, "abc")["changed"]), True)
         said("a field", form.hits()[-1], "text abc")
-        use("Choices")
+        look = data("click", form.name, listed("Choices")["number"], "--look")["look"]
+        said("--look lists what the click opened", (Path(look["file"]).exists(), "Second item" in [i["name"] for i in look["items"]["items"]]), (True, True))
         form.again()
         said("a menu", use("Second item"), ["menu"])
         use("Open dialog")

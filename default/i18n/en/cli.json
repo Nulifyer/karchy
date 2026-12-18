@@ -712,6 +712,7 @@
   "agentScreen.closed": "Closed: %1",
   "agentScreen.retitled": "Its title changed: %1",
   "agentScreen.changedAt": "The screen changed at %1,%2, %3x%4.",
+  "agentScreen.lookStillChanging": "The screen was still changing %1 seconds later: this picture may be out of date.",
   "agentScreen.nothingChanged": "Nothing on the screen changed within %1 seconds.",
   "agentScreen.stillOpen": "Still open: %1. It may be asking something first.",
   "agentScreen.orACommand": "To run a program that isn't an installed app: karchy agent screen open %1 -- <command>",
