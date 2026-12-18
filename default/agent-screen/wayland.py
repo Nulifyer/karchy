@@ -22,7 +22,18 @@ SHIFT, CTRL, ALT, SUPER = 1, 4, 8, 64
 # Keys a US keyboard doesn't have but Chromium knows, for other characters: it
 # drops what comes from a code it has no name for.
 SPARE = [86, 89, 90, 91, 92, 93, 94, 122, 123, 124, *range(183, 195)]
-XRGB = 1  # wl_shm formats: 0 is ARGB8888, 1 is XRGB8888
+# The pixel formats a copy of the screen comes in, as wl_shm names them: the
+# compositor picks the one its renderer reads back fastest. That is 4-byte
+# XRGB8888 when sway draws without the graphics card, and 3-byte BGR888 with
+# NVIDIA's GL. Each is the byte order in memory, as (blue, green, red, size).
+FORMATS = {
+    0: (0, 1, 2, 4),           # ARGB8888
+    1: (0, 1, 2, 4),           # XRGB8888
+    0x34324241: (2, 1, 0, 4),  # ABGR8888
+    0x34324258: (2, 1, 0, 4),  # XBGR8888
+    0x34324742: (2, 1, 0, 3),  # BGR888
+    0x34324752: (0, 1, 2, 3),  # RGB888
+}
 
 
 class WaylandError(Exception):
@@ -380,6 +391,8 @@ class Capture:
     def prepare(self, form, width, height, stride):
         if self.size == (form, width, height, stride):
             return
+        if form not in FORMATS or stride < width * FORMATS[form][3]:
+            raise WaylandError(f"the screen comes in pixel format {form:#x}, which isn't read here")
         self.size = (form, width, height, stride)
         fd = os.memfd_create("karchy-agent-screen", os.MFD_CLOEXEC)
         os.ftruncate(fd, stride * height)
@@ -390,7 +403,7 @@ class Capture:
         self.buffer = self.c.new()
         self.c.send(pool, 0, "niiiiu", self.buffer, 0, width, height, stride, form)
         self.c.send(pool, 1)
-        self.width, self.height, self.stride = width, height, stride
+        self.width, self.height, self.stride, self.form = width, height, stride, form
 
     def frame(self, damaged=False, timeout=5, cursor=False):
         """Copy the screen; with `damaged`, wait for a change first. Returns
@@ -423,8 +436,15 @@ class Capture:
         return (state["ready"], state["damage"]) if "ready" in state else None
 
     def bytes(self):
-        """The picture's rows without padding."""
-        row = self.width * 4
+        """The picture's rows without padding, 4 bytes a pixel, blue first."""
+        blue, green, red, size = FORMATS[self.form]
+        row = self.width * size
         if self.stride == row:
-            return self.pixels[:]
-        return b"".join(self.pixels[y * self.stride:y * self.stride + row] for y in range(self.height))
+            rows = self.pixels[:]
+        else:
+            rows = b"".join(self.pixels[y * self.stride:y * self.stride + row] for y in range(self.height))
+        if (blue, green, red, size) == (0, 1, 2, 4):
+            return rows
+        pixels = bytearray(b"\xff" * (self.width * self.height * 4))
+        pixels[0::4], pixels[1::4], pixels[2::4] = rows[blue::size], rows[green::size], rows[red::size]
+        return bytes(pixels)

@@ -450,6 +450,46 @@ static const struct wl_registry_listener registry_events = { global, global_gone
 
 static struct { struct wl_buffer *buffer; uint32_t *px; } buffers[BUFFERS];
 static uint32_t format, stride_bytes;
+static int blue, green, red, pixel_size;   // where each colour is in a pixel of the copy, and its bytes
+static uint32_t *as_read;                  // a copy in another format, made into 4-byte pixels
+
+// The compositor copies the screen in the format its renderer reads back
+// fastest: 4-byte XRGB8888 when sway draws without the graphics card, 3-byte
+// BGR888 with NVIDIA's GL. The pixels are worked with as 4 bytes, blue first.
+static bool know_format(uint32_t form) {
+  static const struct { uint32_t form; int blue, green, red, size; } known[] = {
+    { 0, 0, 1, 2, 4 },            // ARGB8888
+    { 1, 0, 1, 2, 4 },            // XRGB8888
+    { 0x34324241, 2, 1, 0, 4 },   // ABGR8888
+    { 0x34324258, 2, 1, 0, 4 },   // XBGR8888
+    { 0x34324742, 2, 1, 0, 3 },   // BGR888
+    { 0x34324752, 0, 1, 2, 3 },   // RGB888
+  };
+  for (size_t n = 0; n < sizeof known / sizeof *known; n++)
+    if (known[n].form == form) {
+      blue = known[n].blue, green = known[n].green, red = known[n].red, pixel_size = known[n].size;
+      return true;
+    }
+  return false;
+}
+
+// A copy's pixels as 4 bytes, blue first, and how many there are to a row.
+static const uint32_t *readable(const uint32_t *px, int *stride) {
+  if (blue == 0 && green == 1 && red == 2 && pixel_size == 4) {
+    *stride = stride_bytes / 4;
+    return px;
+  }
+  if (!as_read) as_read = need(malloc((size_t)W * H * 4));
+  for (int y = 0; y < H; y++) {
+    const unsigned char *from = (const unsigned char *)px + (size_t)y * stride_bytes;
+    uint32_t *to = as_read + (size_t)y * W;
+    for (int x = 0; x < W; x++, from += pixel_size)
+      to[x] = 0xff000000u | (uint32_t)from[red] << 16 | (uint32_t)from[green] << 8 | from[blue];
+  }
+  *stride = W;
+  return as_read;
+}
+
 static int in_use;          // the buffer the pending copy goes to
 static int with_pointer;
 static bool ready, failed, first = true;
@@ -462,6 +502,7 @@ static void on_buffer(void *data, struct zwlr_screencopy_frame_v1 *frame, uint32
     failed = true;
     return;
   }
+  if (!W && !know_format(form)) die("the screen comes in a pixel format that isn't read here");
   format = form;
   W = width;
   H = height;
@@ -485,7 +526,7 @@ static void on_listed(void *data, struct zwlr_screencopy_frame_v1 *frame) {
   (void)data;
   if (failed) return;
   if (!buffers[0].buffer) {
-    if ((int64_t)W * H > 64 << 20 || stride_bytes < (uint32_t)W * 4) die("an unexpected picture size");
+    if ((int64_t)W * H > 64 << 20 || stride_bytes < (uint32_t)W * pixel_size) die("an unexpected picture size");
     size_t size = (size_t)stride_bytes * H;
     int file = memfd_create("karchy-agent-screen", MFD_CLOEXEC);
     if (file < 0 || ftruncate(file, size * BUFFERS)) die("no memory for the pictures");
@@ -527,8 +568,9 @@ static int *count_colours(const uint32_t *px) {
   return counts;
 }
 
-static void take(const uint32_t *px, double at) {
-  int stride = stride_bytes / 4;
+static void take(const uint32_t *copy, double at) {
+  int stride;
+  const uint32_t *px = readable(copy, &stride);
   Entry entry = { .at = at };
   if (!current) {
     across = (W + TILE - 1) / TILE;
@@ -808,8 +850,10 @@ static int watch(void) {
       zwlr_screencopy_frame_v1_destroy(frame);
       frame = NULL;
       if (!file[turn]) file[turn] = picture_file(path[turn]);
+      int stride;
+      const uint32_t *px = readable(buffers[0].px, &stride);
       for (int y = 0; y < H; y++)
-        memcpy(file[turn] + (size_t)y * W * 4, (char *)buffers[0].px + (size_t)y * stride_bytes, (size_t)W * 4);
+        memcpy(file[turn] + (size_t)y * W * 4, px + (size_t)y * stride, (size_t)W * 4);
       seen = false;
       if (puts(path[turn]) < 0 || fflush(stdout)) return 0;
       turn = !turn;

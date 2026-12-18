@@ -18,7 +18,8 @@
   recording flashes of another colour of one brightness, in things that move
             and on a busy computer; none reported where there are none; a text
             cursor is no change; when it stops; runs compared; parts; videos
-  pictures  whole, one window, a part, half size, every window, the last few
+  pictures  whole, one window, a part, half size, every window, the last few;
+            a copy in 3-byte pixels, as a --gpu screen gives on NVIDIA
   watching  the live view: a picture on a change only, the pointer in it, the
             newest one first, the screen's time untouched, nothing left behind
 
@@ -465,7 +466,24 @@ def size(path):
     return tuple(map(int, subprocess.run(["magick", "identify", "-format", "%w %h", path], capture_output=True, text=True).stdout.split()))
 
 
+def formats():
+    """A copy in the formats sway reads back in, as on a --gpu screen with
+    NVIDIA's GL (BGR888), made into 4-byte pixels, blue first, without padding."""
+    sys.path.insert(0, str(HERE.parents[1] / "default/agent-screen"))
+    from wayland import Capture
+    pixels = [(10, 20, 30), (40, 50, 60)]    # (red, green, blue) of a 2x1 screen
+    want = b"".join(bytes((b, g, r, 255)) for r, g, b in pixels)
+    for name, form, order in (("BGR888", 0x34324742, "rgb"), ("RGB888", 0x34324752, "bgr"), ("XBGR8888", 0x34324258, "rgbx")):
+        capture = Capture.__new__(Capture)
+        capture.width, capture.height, capture.form = 2, 1, form
+        row = b"".join(bytes({"r": r, "g": g, "b": b, "x": 255}[c] for c in order) for r, g, b in pixels)
+        capture.stride = len(row) + 4
+        capture.pixels = row + b"\0" * 4
+        check(f"a copy in {name} reads as 4-byte pixels", capture.bytes(), want)
+
+
 def pictures():
+    formats()
     name = start()
     out = Path("/tmp/pictures")
     shutil.rmtree(out, ignore_errors=True)
