@@ -279,6 +279,9 @@ def screens():
           ["--skip-welcome", f"--extensions-dir={profiles}/code/extensions"])
     argv = apps.prepare(["code", "--user-data-dir=/x", "."], {"PATH": "/nowhere"}, profiles)[0]
     check("but not in a profile of the caller's", [a for a in argv if a.startswith(("--skip", "--ext"))], [])
+    apps.prepare(["brave-origin"], {"PATH": "/nowhere"}, profiles)
+    check("Brave Origin's first-run question is answered in its new profile",
+          json.loads((profiles / "brave-origin/Local State").read_text())["brave"]["origin"], {"free_tier_accepted": True})
     shutil.rmtree(profiles)
 
 

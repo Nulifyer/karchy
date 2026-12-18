@@ -2,6 +2,7 @@
 knows this screen only, and, where a program hands its window to a copy that
 is already open, with a profile of its own."""
 
+import json
 import os
 import re
 import shlex
@@ -27,6 +28,12 @@ FIREFOX = {"firefox", "firefox-developer-edition", "firefox-esr", "librewolf", "
            "thunderbird", "icecat", "mullvad-browser"}
 OFFICE = {"libreoffice", "soffice", "localc", "lowriter", "limpress", "lodraw", "lobase", "lomath", "loffice"}
 EDITORS = {"code", "codium", "vscodium", "code-oss", "code-insiders", "cursor", "windsurf", "positron"}
+# What a program asks on its first run, answered in the new profile before it
+# starts, so the window opens to the program and not to a question. Found by
+# comparing a profile before and after the question was answered.
+SEEDS = {
+    "brave-origin": {"Local State": {"brave": {"origin": {"free_tier_accepted": True}}}},  # its "purchase Origin" page
+}
 
 
 def environment(base, own):
@@ -93,6 +100,7 @@ def prepare(argv, env, profiles):
         extra = ["--force-renderer-accessibility"]
         if not any(a.startswith("--user-data-dir") for a in rest):
             folder.mkdir(parents=True, exist_ok=True)
+            seed(folder, os.path.basename(path))
             extra += [f"--user-data-dir={folder}", "--password-store=basic"]
             if os.path.basename(path) not in EDITORS:
                 extra += ["--no-first-run", "--no-default-browser-check"]
@@ -117,6 +125,15 @@ def prepare(argv, env, profiles):
     if not any(a.startswith("-env:UserInstallation") for a in rest):
         return [*head, f"-env:UserInstallation=file://{folder}", *rest], kind
     return [*head, *rest], kind
+
+
+def seed(folder, program):
+    """Write a program's first-run answers into its new profile."""
+    for name, values in SEEDS.get(program, {}).items():
+        file = Path(folder) / name
+        if not file.exists():
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(json.dumps(values))
 
 
 FIELDS = re.compile(r"%[fFuUdDnNickvm]")
