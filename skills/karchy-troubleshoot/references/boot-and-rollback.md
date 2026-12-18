@@ -32,6 +32,8 @@ The full procedures are in `/usr/share/doc/karchy/recovery.md` (the recovery gui
 
 ## Boot a snapshot
 
+While the desktop still works, the user's own way back from an update is the Updates window › Update history › Go back… on that update: it names the restore point and restarts the computer; steps 1 to 3 then follow.
+
 1. In the boot menu, open `Snapshots`.
 2. Open the newest restore point older than the fault. Each shows its date and description, such as `2026-12-01 18:30:56│Before update: karchy 0.1.0rc22`. `karchy-update-history` gives each update's restore point (`snapshot.date`, `snapshot.description`); `karchy snapshot list` lists them all with their numbers.
 3. Boot `linux-cachyos` inside it and type the disk password.

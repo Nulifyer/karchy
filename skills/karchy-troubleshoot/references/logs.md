@@ -5,7 +5,7 @@
 | Part | Command |
 | --- | --- |
 | The shell (Quickshell: bar, panels, menu, lock, notifications) | `journalctl -t karchy-shell -b` |
-| Files (its windows, other apps' Open and Save dialog, plugged-in drives; a Quickshell process of its own) | `journalctl --user -b -u karchy-files.service` |
+| Files (its windows, other apps' Open and Save dialog, plugged-in drives; a Quickshell process of its own) | `journalctl --user -b -u karchy-files.service`; other apps' requests come through `karchy-files-portal.service` (`journalctl --user -b -u karchy-files-portal`), which hands them to GTK's dialog while Files isn't running |
 | Task manager (a Quickshell process of its own) | `journalctl --user -b -u karchy-task-manager.service` |
 | Hyprland and what it starts | `journalctl --user -b -u 'wayland-wm@hyprland.desktop.service'` |
 | A karchy user unit | `journalctl --user -b -u <unit>` |
@@ -34,7 +34,7 @@ All are under `~/.local/state/karchy/`.
 | `quick-install.log` | The last Quick install action from the window, with pacman's errors. |
 | `last-update` | Unix time of the last finished `karchy update`. |
 
-`karchy update` writes no log file of its own. Its package steps are in `/var/log/pacman.log`, and a failed migration is named in the update's summary and retried at the next update (a user's also at the next login: `journalctl --user -u karchy-migrate`). `karchy-migrate status` prints `done` or `pending` per migration, the computer's as `machine/<name>`.
+`karchy update` writes no log file of its own. `karchy-update --status` prints the last run's step and result (done, failed or cancelled) until the computer restarts, `karchy-update-history` each update with the packages it changed and its restore point, and the package steps are in `/var/log/pacman.log`; and a failed migration is named in the update's summary and retried at the next update (a user's also at the next login: `journalctl --user -u karchy-migrate`). `karchy-migrate status` prints `done` or `pending` per migration, the computer's as `machine/<name>`.
 
 ## Hyprland
 

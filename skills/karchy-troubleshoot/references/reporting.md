@@ -11,8 +11,7 @@ Bugs go to https://github.com/Nulifyer/karchy/issues. The repository is public, 
 
 ## What to collect
 
-- `karchy version`. It prints the release and channel.
-- `pacman -Q` for the karchy packages involved, for example `pacman -Q karchy karchy-settings hyprland quickshell`.
+- `karchy version`. It prints the release, the channel and karchy's packages. Add `pacman -Q` for others involved, for example `pacman -Q hyprland quickshell`.
 - The steps, what was expected, and what happened.
 - The log excerpt: only the lines around the fault, from the source in [logs.md](logs.md), with the command that produced them.
 - Hardware only where it matters: GPU vendor and `karchy-hw-renderer` for drawing faults, laptop or desktop for power faults.
