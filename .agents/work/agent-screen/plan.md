@@ -172,3 +172,20 @@ If one of these fails, I will show you the result before I change the plan. The 
 4. Each finished step goes to `main` once all checks pass. It reaches nightly then, and stable after 7 quiet days, unless a release hold is open. One is open now, issue #30.
 
 Left out: controlling apps you already have open, and taking over from the agent in the live view.
+
+## Feedback round, 2026-12-18
+
+Another agent's report from using screens in git-graphity, and the user's asks that followed: improve most apps, not only VS Code; let the commands set up the screen so the agent can focus on the work; give programs a copy of the user's settings.
+
+Done and on `main`: `items` on an empty screen; `items --json` keeps to the search words; VS Code skips its first-run sign-in and keeps extensions of its own; `open` returns once the window has stopped changing; a web page's modal dialog covers the rest; splitters are items and `drag` starts from one; `wait --exit`; Brave Origin's purchase page is answered in its new profile; Electron apps started by launcher scripts get a profile; `open` finds a window handed to a copy already open; web apps open in the screen's browser.
+
+Done, to push with the next checks: `open` without a screen starts one and says its name (068c9c86); programs change a copy of the settings, `default/agent-screen/layer.py` (2be2e7be). The copy is the settings as they were when the screen started: an overlay does not show later changes reliably.
+
+Waiting for the user:
+- Screenshots leaving the computer: `karchy/references/desktop.md` allows it with the user's OK, `karchy-where-to-run` says never.
+- `karchy-restart-bluetooth` only runs `rfkill unblock`: make it restart `bluetooth.service` too, or correct the troubleshoot skill.
+- T3 Code on a screen: its `~/.t3` is now a copy, but a second server would compete for its port.
+- Actions: a change summary after every action; item numbers that stay the same across lists; `--look` for a screenshot after the action; `wait --item/--text/--gone`; `type --into <item>`; no batch command.
+- Detect app families by their files rather than names, keep first-run seeds as the only app-specific knowledge (with a `docs/maintenance.md` row), and replace the skill's VS Code line with a general rule: answer first-run pages through their items, never with keys pressed blind.
+
+Next after those: the 53 findings of the skill reviews (karchy, karchy-vms, karchy-containers, karchy-podman, karchy-troubleshoot, karchy-where-to-run), each verified first, one commit per skill, the `karchy-vms` split into references its own commit.
