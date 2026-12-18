@@ -46,10 +46,13 @@ PATH=/usr/bin
 export LC_ALL=C
 umask 022
 IFS=$' \t\n'
-# pkexec hands on the caller's resource limits. A file-size limit would cut
-# /etc/locale.gen and the compiled locales short, so it is lifted; where it
-# can't be, the writes below are checked.
-ulimit -f unlimited 2>/dev/null || true
+# pkexec hands on the caller's resource limits, and a low one would stop the
+# change halfway (/etc/locale.gen or a compiled locale cut short): CPU time,
+# file size, memory and open files are lifted. Where one can't be, the writes
+# below are checked.
+for limit in t f d v; do ulimit -"$limit" unlimited || ulimit -S"$limit" "$(ulimit -H"$limit")"; done 2>/dev/null
+(( $(ulimit -Hn) >= 1024 )) || ulimit -Hn 1024 2>/dev/null || true
+(( $(ulimit -Sn) >= 1024 )) || ulimit -Sn "$(ulimit -Hn)"
 
 SUPPORTED=/usr/share/i18n/SUPPORTED
 LOCALE_GEN=/etc/locale.gen

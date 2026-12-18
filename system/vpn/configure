@@ -11,6 +11,7 @@ the policy applies the configuration.
 import ipaddress
 import os
 import re
+import resource
 import shlex
 import socket
 import subprocess
@@ -120,9 +121,30 @@ def write(path, text, mode):
     os.replace(stream.name, path)
 
 
+def lift_limits():
+    """pkexec hands on the caller's resource limits, and a low one would stop a change halfway (the configuration written and the services not started): CPU time,
+    file size, memory and open files are lifted, as far as this process may."""
+    for limit in (resource.RLIMIT_CPU, resource.RLIMIT_FSIZE, resource.RLIMIT_DATA, resource.RLIMIT_AS):
+        try:
+            resource.setrlimit(limit, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+        except (ValueError, OSError):
+            hard = resource.getrlimit(limit)[1]
+            resource.setrlimit(limit, (hard, hard))
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if hard != resource.RLIM_INFINITY and hard < 1024:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (soft, 1024))
+            hard = 1024
+        except (ValueError, OSError):
+            pass
+    if soft != resource.RLIM_INFINITY and soft < 1024:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
+
+
 def main():
     if os.geteuid() != 0:
         fail("run it as root: karchy-vpn setup")
+    lift_limits()
     os.environ["PATH"] = "/usr/bin"
     config = parse(sys.stdin.read(65536))
     validate(config)

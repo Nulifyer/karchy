@@ -145,6 +145,19 @@ check("a whole request reaches the bus", request(["format", V, "btrfs", "Data"])
 check("list reaches the bus", request(["list"])[0], "bus")
 
 
+# A caller's low limits (pkexec hands them on) are lifted before anything is done.
+import resource  # noqa: E402
+for limit, low in ((resource.RLIMIT_CPU, 30), (resource.RLIMIT_FSIZE, 4096), (resource.RLIMIT_DATA, 1 << 32),
+                   (resource.RLIMIT_AS, 1 << 33), (resource.RLIMIT_NOFILE, 64)):
+    resource.setrlimit(limit, (low, resource.getrlimit(limit)[1]))
+dm.lift_limits()
+check("the caller's low limits are lifted",
+      [resource.getrlimit(limit)[0] == resource.getrlimit(limit)[1] for limit in
+       (resource.RLIMIT_CPU, resource.RLIMIT_FSIZE, resource.RLIMIT_DATA, resource.RLIMIT_AS, resource.RLIMIT_NOFILE)], [True] * 5)
+check("…and what has no ceiling is unlimited", resource.getrlimit(resource.RLIMIT_CPU)[1] != resource.RLIM_INFINITY
+      or resource.getrlimit(resource.RLIMIT_CPU)[0] == resource.RLIM_INFINITY, True)
+
+
 # ------------------------------------------------------------- volumes
 
 def text_bytes(value):

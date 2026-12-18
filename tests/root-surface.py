@@ -33,7 +33,9 @@ git's file modes), then reads what was installed:
                     environment unread (a test override only on a line
                     that checks EUID or in an if ((EUID != 0)) block); where a caller starts it (pkexec,
                     sudo, PAM, a pacman hook) PATH set to the system's and
-                    a umask before it writes; "--" before a file command's
+                    a umask before it writes; started by pkexec and writing,
+                    the caller's resource limits lifted (CPU time, file size,
+                    memory, open files); "--" before a file command's
                     argument from the command line
   machine migrations listed and shellcheck clean
   installed files   none setuid or setgid, none writable by group or others
@@ -737,6 +739,8 @@ def check_script(rel, contexts, entry):
         for bad in (r"os\.system\(", r"shell\s*=\s*True", r"\beval\(", r"\bexec\(", r"os\.popen\("):
             if re.search(bad, text):
                 problem(f"{label}: {bad.replace(chr(92), '')} in a program root runs")
+        if "pkexec" in contexts and not re.search(r"resource\.setrlimit\(\s*limit,\s*\(resource\.RLIM_INFINITY", text):
+            problem(f"{label}: started by pkexec but keeps the caller's resource limits (lift_limits(), as disk-manage has)")
         for var in re.findall(r"environ(?:\.get\(\s*[\"'](\w+)|\[\s*[\"'](\w+)[\"']\](?!\s*=[^=]))", text):
             var = "".join(var)
             if f"env:{var}" not in flags:
@@ -793,6 +797,11 @@ def check_script(rel, contexts, entry):
                            re.M)
         if writes and not re.search(r"^\s*umask\s+0?[0-7]{3}", included, re.M):
             problem(f"{label}: started by a caller, writes files, but keeps the caller's umask")
+        lifted = {letter for found in re.findall(r'^\s*for limit in ([a-z ]+); do ulimit -"\$limit" unlimited', included, re.M)
+                  for letter in found.split()}
+        if "pkexec" in contexts and writes and not {"t", "f", "d", "v"} <= lifted:
+            problem(f"{label}: started by pkexec, writes, but keeps the caller's resource limits; lift them after the umask "
+                    "as the other helpers do (for limit in t f d v; do ulimit -\"$limit\" unlimited ...)")
         for line in top_level(lines):
             if re.search(FILE_COMMANDS + r'[^|;&]*\s"?\$(\{?[1-9@*]|\{@)', line) and " -- " not in line:
                 problem(f"{label}: a command line argument reaches a file command without --: {line.strip()}")

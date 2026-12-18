@@ -18,6 +18,12 @@ readonly NV_PROBE_MARK=20054
 
 export PATH=/usr/bin
 umask 022
+# pkexec hands on the caller's resource limits, and a low one would stop the
+# change halfway (a file cut short, pacman killed mid-transaction): CPU time,
+# file size, memory and open files are lifted.
+for limit in t f d v; do ulimit -"$limit" unlimited || ulimit -S"$limit" "$(ulimit -H"$limit")"; done 2>/dev/null
+(( $(ulimit -Hn) >= 1024 )) || ulimit -Hn 1024 2>/dev/null || true
+(( $(ulimit -Sn) >= 1024 )) || ulimit -Sn "$(ulimit -Hn)"
 
 nv_require_root() {
   (( EUID == 0 )) || { printf 'This command must run as root.\n' >&2; exit 1; }

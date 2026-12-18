@@ -54,6 +54,7 @@ the action's message.
 import json
 import os
 import re
+import resource
 import stat
 import subprocess
 import sys
@@ -795,9 +796,30 @@ def main(argv):
         work.erase(args[0], kind, name, secret)
 
 
+def lift_limits():
+    """pkexec hands on the caller's resource limits, and a low one would stop a change halfway (a volume made and its fstab line not written, a file cut short): CPU time,
+    file size, memory and open files are lifted, as far as this process may."""
+    for limit in (resource.RLIMIT_CPU, resource.RLIMIT_FSIZE, resource.RLIMIT_DATA, resource.RLIMIT_AS):
+        try:
+            resource.setrlimit(limit, (resource.RLIM_INFINITY, resource.RLIM_INFINITY))
+        except (ValueError, OSError):
+            hard = resource.getrlimit(limit)[1]
+            resource.setrlimit(limit, (hard, hard))
+    soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE)
+    if hard != resource.RLIM_INFINITY and hard < 1024:
+        try:
+            resource.setrlimit(resource.RLIMIT_NOFILE, (soft, 1024))
+            hard = 1024
+        except (ValueError, OSError):
+            pass
+    if soft != resource.RLIM_INFINITY and soft < 1024:
+        resource.setrlimit(resource.RLIMIT_NOFILE, (hard, hard))
+
+
 def run():
     # A caller's umask never decides who can read fstab.
     os.umask(0o022)
+    lift_limits()
     try:
         main(sys.argv[1:])
     except Refused as refused:

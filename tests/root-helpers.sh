@@ -11,7 +11,8 @@
 # number, a missing or forged PKEXEC_UID, locales glibc doesn't list, charge
 # limits out of range, languages karchy doesn't have or whose table names a
 # path. Each such call must exit non-zero, change no file and
-# run nothing that acts. Then root's programs with a test's environment
+# run nothing that acts. A caller's low resource limits must not reach what
+# a helper runs (pacman, systemctl, locale-gen). Then root's programs with a test's environment
 # (titlebars' build, the Hyprland reload guard, hibernation, snapshot boot,
 # the browsers' memory policy) must ignore it, and the reload guard must trust nothing a session's
 # compositor answers.
@@ -52,6 +53,8 @@ helper default/vm/mount-point.sh lib.up/karchy-vm/mount-point.sh 644
 helper packaging/pkgbuilds/karchy-hyprland-titlebars/titlebars-build lib.up/karchy-hyprland-titlebars/build
 helper packaging/pkgbuilds/karchy-hyprland-titlebars/hyprland-abi.sh lib.up/karchy-hyprland-titlebars/hyprland-abi.sh 644
 helper system/browser/browser-memory-policy lib.up/karchy/browser-memory-policy
+helper system/packages/app-packages lib.up/karchy/app-packages
+helper default/karchy/quick-install.json share.up/karchy/default/karchy/quick-install.json 644
 for program in karchy-theme-set-browser-policy karchy-hyprland-reload-guard karchy-hibernation-available karchy-snapshot-boot; do
   helper "bin/$program" "bin.up/$program"
 done
@@ -83,16 +86,26 @@ echo 100 >"$S/power_supply/BAT0/charge_control_end_threshold"
 # ---------------------------------------- made-up programs where one acts
 
 stub() { cat >"$S/bin.up/$1" && chmod 755 "$S/bin.up/$1"; }
-# Programs that act only say what they were asked, in /run/t/log.
+# Programs that act only say what they were asked, in /run/t/log, and the
+# resource limits they were started with (CPU time, file size, data,
+# address space, open files), in /run/t/limits.
+limits='echo "${0##*/} $(ulimit -St) $(ulimit -Sf) $(ulimit -Sd) $(ulimit -Sv) $(ulimit -Sn)" >>/run/t/limits'
 for program in locale-gen systemctl nmcli findfs framework_tool logger umount hyprctl setpriv; do
-  stub "$program" <<'STUB'
+  stub "$program" <<STUB
 #!/bin/bash
-echo "${0##*/} $*" >>/run/t/log
+echo "\${0##*/} \$*" >>/run/t/log
+$limits
 STUB
 done
-stub pacman <<'STUB'
+stub pacman <<STUB
 #!/bin/bash
-printf 'pacman %s\n' "$*" >>/run/t/log
+printf 'pacman %s\n' "\$*" >>/run/t/log
+$limits
+exit 1
+STUB
+# Quick install's restore point before a change: none here.
+install -Dm755 /dev/stdin "$S/lib.up/karchy/restore-point" <<'STUB'
+#!/bin/bash
 exit 1
 STUB
 # locale: what locale-gen "compiled" (the stand-in below) is UTF-8.
@@ -409,6 +422,29 @@ refused "storage-settings: bees.conf is a link" $none pk 1000 $St bees=off
 rm /etc/karchy/bees.conf
 pk 1000 $St bees=off >/dev/null 2>&1
 is "storage-settings: bees off" "$(cat /etc/karchy/bees.conf) $(acted | grep -c 'systemctl disable')" "ENABLED=no 1"
+
+# ------------------------------------------- the caller's resource limits
+# pkexec hands a helper the caller's limits, and a low one would stop a
+# change halfway: pacman killed mid-transaction, a file cut short. Each
+# helper lifts them before it acts, so what it runs has none. Only soft
+# limits are lowered here: root in this namespace can't raise a hard one.
+limited() { (ulimit -S -t 30 -f 100 -d 4000000 -v 8000000 -n 256; "$@") >/dev/null 2>&1; }
+lifted() { # <program>: its limits when a helper ran it, as "lifted" or what they were
+  awk -v p="$1" '$1 == p { print }' /run/t/limits 2>/dev/null | tail -n 1 |
+    awk '{ print ($2 $3 $4 $5 == "unlimitedunlimitedunlimitedunlimited" && $6 >= 1024) ? "lifted" : $0 }'
+}
+app=$(jq -r '[.apps[] | select(.source == "arch" and (.feature | not) and (.multilib | not) and (.setup.gpu32 | not)
+  and (.conflicts | not))][0].id' /usr/share/karchy/default/karchy/quick-install.json)
+rm -f /run/t/limits
+limited pk 1000 /usr/lib/karchy/app-packages install "$app"
+is "app-packages: pacman runs without the caller's low limits" "$(lifted pacman)" lifted
+rm -f /run/t/limits
+limited pk 1000 $St bees=on
+is "storage-settings: systemctl runs without the caller's low limits" "$(lifted systemctl)" lifted
+rm -f /run/t/limits
+limited pk 1000 $L fr_FR.UTF-8 $en
+is "locale-generate: locale-gen runs without the caller's low limits" "$(lifted locale-gen)" lifted
+rm -f /run/t/limits /run/t/log
 
 # ------------------------------------------------------- the VPN's control
 V=/usr/lib/karchy-vpn/control
