@@ -171,6 +171,7 @@ class Table:
         self.objects = {}
         self.holders_of = {}
         self.members = {}
+        self.calls = []
 
     def drive(self, name, optical=False):
         path = f"/org/freedesktop/UDisks2/drives/{name}"
@@ -219,6 +220,10 @@ class Table:
 
             def resize_flags(self, kind):
                 return dm.OFFLINE_GROW | dm.ONLINE_GROW if kind in ("btrfs", "ext4") else 0
+
+            def call(self, path, interface, method, signature, *args):
+                table.calls.append((self.name(path), interface, method))
+                return ()
 
         return Fake()
 
@@ -313,8 +318,21 @@ scratch = tempfile.mkdtemp(prefix="disk-manage-rules-")
 dm.FSTAB = os.path.join(scratch, "fstab")
 
 
+class Work(dm.Work):
+    """disk-manage's Work as root, with the programs it runs recorded and /etc/fstab's ownership not asked of a test's file."""
+
+    def run(self, *command, env=None):
+        self.ran.append(" ".join(command))
+        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+    def write_fstab(self, lines):
+        with open(dm.FSTAB, "w") as file:
+            file.write("".join(lines))
+
+
 def work_on(table):
-    work = dm.Work.__new__(dm.Work)
+    work = Work.__new__(Work)
+    work.ran = []
     work.disks, work.root, work.uid = table.disks(), True, os.getuid()
     work.person = types.SimpleNamespace(pw_name="ada", pw_gid=os.getgid())
     return work
@@ -361,5 +379,41 @@ for line, path, want in (
 fstab("UUID=root / btrfs defaults 0 0", "UUID=1A2B /mnt/Games ext4 nofail 0 2 # karchy-data-disk")
 check("kept: karchy's line, whatever case its UUID is in", (work.kept(games) or "").split()[:2], ["UUID=1A2B", "/mnt/Games"])
 check("kept: not another volume's", work.kept(other), None)
+
+# A copy of a volume (dd: the same UUID on another device) keeps what it
+# shares when the volume is formatted or deleted: the fstab line, its
+# monthly check, the key file and udisks' tear-down of its crypttab line.
+c = Table()
+cdisk = c.block("vdb", drive=c.drive("one"), size=500 * G, ptable=True)
+copy_disk = c.block("vdc", drive=c.drive("two"), size=500 * G, ptable=True)
+key = [("crypttab", {"name": b"luks-lk", "passphrase-path": b"/etc/cryptsetup-keys.d/luks-lk.key"})]
+lone_key = [("crypttab", {"name": b"luks-solo", "passphrase-path": b"/etc/cryptsetup-keys.d/luks-solo.key"})]
+original = c.block("vdb1", table=cdisk, offset=1 << 20, size=100 * G, kind="btrfs", uuid="dup")
+c.block("vdc1", table=copy_disk, offset=1 << 20, size=100 * G, kind="btrfs", uuid="dup")
+c.members.update(vdb1="d1", vdc1="d1")
+locked_original = c.block("vdb2", table=cdisk, offset=101 * G, size=100 * G, kind="crypto_LUKS", usage="crypto", uuid="lk",
+                          encrypted=True, configuration=key)
+c.block("vdc2", table=copy_disk, offset=101 * G, size=100 * G, kind="crypto_LUKS", usage="crypto", uuid="lk",
+        encrypted=True, configuration=key)
+lone = c.block("vdb3", table=cdisk, offset=201 * G, size=100 * G, kind="btrfs", uuid="solo")
+lone_locked = c.block("vdb4", table=cdisk, offset=301 * G, size=100 * G, kind="crypto_LUKS", usage="crypto", uuid="solo-luks",
+                      encrypted=True, configuration=lone_key)
+work = work_on(c)
+check("twins: a dd copy", [work.disks.name(p) for p in work.disks.twins(original)], ["vdc1"])
+check("twins: none", work.disks.twins(lone), [])
+lines = ["UUID=root / btrfs defaults 0 0\n", "UUID=dup /mnt/Data btrfs nofail 0 0 # karchy-data-disk\n",
+         "UUID=solo /mnt/Solo btrfs nofail 0 0 # karchy-data-disk\n"]
+fstab(*[line.rstrip("\n") for line in lines])
+check("a copy: no tear-down", work.tear_down(original), {})
+check("a copy: its key isn't burnt", work.take_down(locked_original), [])
+work.take_down(original)
+check("a copy: its fstab line stays", open(dm.FSTAB).readlines(), lines)
+check("a copy: its monthly check stays", [r for r in work.ran if "btrfs-scrub" in r], [])
+check("no copy: udisks tears down", list(work.tear_down(lone)), ["tear-down"])
+check("no copy: its key is burnt", work.take_down(lone_locked), ["/etc/cryptsetup-keys.d/luks-solo.key"])
+work.take_down(lone)
+check("no copy: its fstab line goes", open(dm.FSTAB).readlines(), lines[:2])
+check("no copy: its monthly check goes", [r for r in work.ran if "btrfs-scrub" in r],
+      ["/usr/bin/systemctl disable --now btrfs-scrub@mnt-Solo.timer"])
 
 sys.exit(fails)

@@ -48,7 +48,9 @@ the action's message.
   volume's own UUID, through a temporary file and a rename. A volume another
   line names by any name (UUID, LABEL, PARTUUID, PARTLABEL, a /dev path or
   link, the /dev/mapper name /etc/crypttab opens it as) is refused. New lines
-  come from karchy-disk-fstab.
+  come from karchy-disk-fstab. Where another device has the volume's UUID (a
+  copy), its line, crypttab line, monthly check and key file stay: they are
+  the copy's too.
 - Who is asking is PKEXEC_UID. Nothing else of the environment is read, and
   only packaged programs run, by absolute path.
 """
@@ -228,6 +230,13 @@ class Disks:
         if len(same) < 2:
             return False
         return len({self.member(part) for part in same}) > 1
+
+    def twins(self, path):
+        """Other block devices with the volume's UUID, or the UUID of what is inside it: a copy made with dd. Its fstab and crypttab
+        lines, monthly check and key file are the copy's too."""
+        mine = {path, self.inner(path)}
+        uuids = {self.block(p, "IdUUID") for p in mine} - {"", None}
+        return [p for p in self.blocks if p not in mine and self.block(p, "IdUUID") in uuids]
 
     def resize_flags(self, kind):
         try:
@@ -487,7 +496,9 @@ class Work:
         raise Refused("busy")
 
     def take_down(self, path):
-        """Nothing uses the volume any more and nothing of the computer's settings names it."""
+        """Nothing uses the volume any more and nothing of the computer's settings names it. A copy of it (twins) keeps the fstab
+        line, monthly check and key file it shares, as it keeps them from udisks' tear-down (tear_down)."""
+        shared = bool(self.disks.twins(path))
         self.unmount(path)
         secrets = []
         if "Encrypted" in self.disks.objects[path]:
@@ -496,11 +507,15 @@ class Work:
                     secrets.append(os.path.normpath(text(values.get("passphrase-path", b""))))
             if self.disks.inner(path) != path:
                 self.disks.call(path, "Encrypted", "Lock", "(a{sv})", {})
-        line = self.kept(path) if self.root else None
+        line = self.kept(path) if self.root and not shared else None
         if line:
             self.forget(line)
         self.disks.read()
-        return [s for s in secrets if s.startswith(KEYS)]
+        return [] if shared else [s for s in secrets if s.startswith(KEYS)]
+
+    def tear_down(self, path):
+        """udisks' options that drop the volume's fstab and crypttab lines with it, which it finds by UUID: none for a copy."""
+        return {"tear-down": GLib.Variant("b", True)} if self.root and not self.disks.twins(path) else {}
 
     def burn(self, secrets):
         for secret in secrets if self.root else []:
@@ -546,10 +561,8 @@ class Work:
         path = self.volume(device, "format")
         line = self.kept(path) if self.root else None
         access = self.access(line) if line else "everyone"
+        options = {**self.options(kind, name, password), **self.tear_down(path)}
         secrets = self.take_down(path)
-        options = self.options(kind, name, password)
-        if self.root:
-            options["tear-down"] = GLib.Variant("b", True)
         self.disks.call(path, "Block", "Format", "(sa{sv})", kind, options)
         self.burn(secrets)
         self.made(path, name, access, password)
@@ -580,8 +593,9 @@ class Work:
 
     def delete(self, device):
         path = self.volume(device, "delete")
+        options = self.tear_down(path)
         secrets = self.take_down(path)
-        self.disks.call(path, "Partition", "Delete", "(a{sv})", {"tear-down": GLib.Variant("b", True)} if self.root else {})
+        self.disks.call(path, "Partition", "Delete", "(a{sv})", options)
         self.burn(secrets)
 
     def erase(self, device, kind, name, password):
@@ -598,10 +612,11 @@ class Work:
         for path in parts:
             self.unmount(path)
         for path in parts:
+            options = self.tear_down(path)
             secrets += self.take_down(path)
-            if self.root and "Encrypted" in self.disks.objects[path]:
+            if options and "Encrypted" in self.disks.objects[path]:
                 # Its line in /etc/crypttab goes with it.
-                self.disks.call(path, "Block", "Format", "(sa{sv})", "empty", {"tear-down": GLib.Variant("b", True)})
+                self.disks.call(path, "Block", "Format", "(sa{sv})", "empty", options)
                 self.disks.read()
         self.table(disk, kind)
         self.burn(secrets)
