@@ -238,6 +238,10 @@ def screens():
     ok("open", name, "--no-wait", "--", "sleep", "20")
     check("and says when it runs on", run("wait", name, "--exit", "sleep", "--timeout", 1).returncode, 1)
     check("a program that isn't there", run("open", name, "--", "no-such-program").returncode, 1)
+    # A shell stands in for the program the chat runs in: it has no chat id.
+    host = subprocess.run(["sh", "-c", f'T3CODE_THREAD_ID=chat-one karchy-agent-screen open {name} -- sh -c "sleep 1"; true'],
+                          capture_output=True, text=True, env={k: v for k, v in os.environ.items() if k != "T3CODE_THREAD_ID"})
+    check("the program this chat runs in is refused", "runs this chat" in host.stderr, True)
     second = data("open", name, "--", *PROBE, "two")["window"]
     check("two windows side by side", sorted(w["width"] for w in data("arrange", name, "side-by-side")), [640, 640])
     check("words of both windows are refused", run("focus", name, "probe").returncode, 1)

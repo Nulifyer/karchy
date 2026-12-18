@@ -769,6 +769,21 @@ def launching():
     return apps
 
 
+def chat_host():
+    """The program this chat runs in, such as T3 Code: the first of this
+    command's parents that the chat didn't start, which has no chat id."""
+    chat = os.environ.get("T3CODE_THREAD_ID")
+    pid = os.getppid()
+    while chat and pid > 1:
+        try:
+            if f"T3CODE_THREAD_ID={chat}".encode() not in Path(f"/proc/{pid}/environ").read_bytes().split(b"\0"):
+                return os.path.realpath(f"/proc/{pid}/exe")
+            pid = int(Path(f"/proc/{pid}/stat").read_text().rpartition(")")[2].split()[1])
+        except (OSError, ValueError, IndexError):
+            return None
+    return None
+
+
 def open_app(name, args):
     if not NAME.match(name):
         args, name = [name, *args], None  # no screen named: one of its own, once the app is found
@@ -800,6 +815,11 @@ def open_app(name, args):
         if app["terminal"]:
             argv = ["foot", *argv]
         label, cwd, env = app["id"], entry.get("Path") or None, dict(os.environ)
+    apps, host = launching(), chat_host()
+    program = argv[apps.program_of(argv)]
+    path = os.path.join(cwd or os.getcwd(), program) if "/" in program else shutil.which(program) or program
+    if host and host in apps.reaches(path):
+        raise Failure(t("agentScreen.runsThisChat", os.path.basename(program)))
     timeout = number(options, "--timeout", 30, 1, 300)
     how = {"timeout": timeout + 30, **wish(options, 3, 30)}
     if name is None:

@@ -71,25 +71,37 @@ def family(folder):
     return None
 
 
-def kind_of(path, depth=0):
-    """The family of a program, or of what its launcher script starts."""
+def reaches(path, depth=0):
+    """A program and what it starts, if it is a launcher script: the paths
+    it names and the commands it hands itself to, three deep. Real paths,
+    the program first."""
     if not path:
-        return None
-    real = Path(os.path.realpath(path))
-    kind = family(real if real.is_dir() else real.parent)
-    if kind or depth > 2 or not real.is_file():
-        return kind
+        return []
+    real = os.path.realpath(path)
+    found = [real]
+    if depth > 2 or not os.path.isfile(real):
+        return found
     try:
         with open(real, "rb") as handle:
             head = handle.read(8192)
     except OSError:
-        return None
+        return found
     if not head.startswith(b"#!"):
-        return None
-    # The paths it names, and the commands it hands itself to.
+        return found
     named = [os.fsdecode(p) for p in re.findall(rb"(?<![\w$}])/[^\s\"'$;|&()<>]+", head[2:])]
     named += [shutil.which(os.fsdecode(w)) for w in re.findall(rb"\bexec\s+(?:-\S+\s+)*([A-Za-z0-9_.+-]+)", head)]
-    return next((k for k in (kind_of(n, depth + 1) for n in dict.fromkeys(named) if n) if k), None)
+    for other in dict.fromkeys(n for n in named if n and os.path.exists(n)):
+        found += [r for r in reaches(other, depth + 1) if r not in found]
+    return found
+
+
+def kind_of(path):
+    """The family of a program, or of what its launcher script starts."""
+    for real in reaches(path):
+        kind = family(Path(real) if os.path.isdir(real) else Path(real).parent)
+        if kind:
+            return kind
+    return None
 
 
 def prepare(argv, env, profiles):
