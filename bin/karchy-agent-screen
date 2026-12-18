@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # karchy:summary=Invisible screens for AI agents: open apps, look, click and type out of your way
-# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open <screen> <app> [file...] | open <screen> -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--timeout SEC] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N]
+# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open <screen> <app> [file...] | open <screen> -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--timeout SEC] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <item>|<x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N]
 # karchy:examples=karchy agent screen start | karchy agent screen open screen-k7m2xq firefox | karchy agent screen screenshot screen-k7m2xq | karchy agent screen items screen-k7m2xq | karchy agent screen click screen-k7m2xq 3 | karchy agent screen click screen-k7m2xq 640 360 | karchy agent screen stop screen-k7m2xq
 """Screens for AI agents (D-367): sway with no monitor, so an agent can open a
 window, look at it, click and type while the person uses the computer.
@@ -171,6 +171,7 @@ def translate(reply):
         "agentScreen.itemCovered": lambda: t("agentScreen.itemCovered", *args),
         "agentScreen.itemCoveredBy": lambda: t("agentScreen.itemCoveredBy", *args),
         "agentScreen.itemUnsure": lambda: t("agentScreen.itemUnsure", *args),
+        "agentScreen.dragUnsure": lambda: t("agentScreen.dragUnsure", *args),
         "agentScreen.alreadyRecording": lambda: t("agentScreen.alreadyRecording", *args),
         "agentScreen.noRecorder": lambda: t("agentScreen.noRecorder"),
         "agentScreen.notRecording": lambda: t("agentScreen.notRecording", *args),
@@ -873,8 +874,10 @@ def on_screen(verb, name, args):
         return emit(reply["windows"]) if "--json" in options else print_windows(reply["windows"])
     if verb == "drag":
         options, rest = take(args, flags=RECORD, values=RECORD_VALUES)
-        x1, y1, x2, y2 = points(rest, 4)
-        return report(ask(name, "drag", x1=x1, y1=y1, x2=x2, y2=y2, **wish(options, 1, 10)), options, t("agentScreen.dragged", x1, y1, x2, y2))
+        start = {"number": points(rest[:1], 1)[0]} if len(rest) == 3 else dict(zip(("x1", "y1"), points(rest[:2], 2)))
+        x2, y2 = points(rest[-2:], 2) if len(rest) in (3, 4) else points(rest, 4)
+        reply = ask(name, "drag", **start, x2=x2, y2=y2, **wish(options, 1, 10))
+        return report(reply, options, t("agentScreen.dragged", reply["x1"], reply["y1"], x2, y2))
     if verb == "scroll":
         options, rest = take(args, flags=RECORD, values=RECORD_VALUES)
         if len(rest) not in (3, 4) or rest[2] not in ("up", "down", "left", "right"):

@@ -172,7 +172,8 @@ def place(items, top, window, lines):
         for part in ("box", "seen"):
             if item[part]:
                 item[part] = [item[part][0] + x, item[part][1] + y, item[part][2], item[part][3]]
-        item["sure"] = exact and not floats(item, top) and item["box"][2] > 1 and item["box"][3] > 1
+        thin = 0 if item["role"] == "splitter" else 1
+        item["sure"] = exact and not floats(item, top) and item["box"][2] > thin and item["box"][3] > thin
     if lines is not None:
         regroup([i for i in items if not i["sure"]], top, lines, [i["box"] for i in items if i["sure"]], window)
 

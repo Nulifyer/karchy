@@ -93,7 +93,7 @@ The next recording replaces this one, and it goes when the screen closes. The sh
 ## Click and type
 
 - `click <screen> <number>` or `click <screen> X Y`, with `--double`, `--right`, `--middle`, `--with ctrl+shift`, or `--times 50` (up to 1,000). A repeat stops when a window opens or closes or the item moves, goes away or is disabled, and the command says how many clicks it sent.
-- `drag <screen> X1 Y1 X2 Y2` also does drag and drop. For a path of your own use `mouse <screen> down X Y`, `mouse <screen> move X Y` and `mouse <screen> up`.
+- `drag <screen> X1 Y1 X2 Y2` also does drag and drop. `drag <screen> <number> X2 Y2` starts from an item, such as a `splitter` between two panes, which may be a line too thin to hit by eye. For a path of your own use `mouse <screen> down X Y`, `mouse <screen> move X Y` and `mouse <screen> up`.
 - `scroll <screen> X Y down 5`. An X11 app built with GTK 3 ignores the first step after the pointer enters it.
 - `type <screen> [--enter] -- <text>` types any text, accents and other scripts included, into what has the keyboard. Click the field first.
 - `key <screen> ctrl+s` presses a combination; several in a row are pressed one after another. `key <screen> shift --hold` keeps it down until `--release`.

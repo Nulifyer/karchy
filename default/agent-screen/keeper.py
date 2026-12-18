@@ -725,6 +725,12 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         return {"x": x, "y": y, "clicks": sent, "stopped": stopped}
 
     def do_drag(self, request):
+        if "number" in request:
+            # From an item, such as a splitter two pixels thin.
+            now, what = self.find_again(self.item(request["number"]))
+            if not now["sure"]:
+                raise Refused("agentScreen.dragUnsure", what)
+            request["x1"], request["y1"] = items.middle(now["box"])
         (x1, y1), (x2, y2) = self.point(request, "x1", "y1", "x2", "y2")
 
         def act():
@@ -738,7 +744,7 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
                 time.sleep(0.15)
             finally:
                 self.input.button(LEFT, False)
-        return self.after(act)
+        return {**self.after(act), "x1": x1, "y1": y1}
 
     def do_scroll(self, request):
         (x, y), = self.point(request, "x", "y")

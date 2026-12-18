@@ -1,6 +1,6 @@
 // What makes a thing hard to point at: names that repeat, names in other
 // scripts, rows scrolled away under buttons that matter, buttons that leave
-// while they are clicked.
+// while they are clicked, a splitter two pixels thin.
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -28,6 +28,16 @@ ApplicationWindow {
       Repeater {
         model: ["Übernehmen", "Größe ändern", "Настройки", "設定"]
         Button { required property string modelData; text: modelData; onClicked: hit(modelData) }
+      }
+      Rectangle {
+        Layout.preferredWidth: 200; Layout.preferredHeight: 2; Layout.topMargin: 20
+        color: "#888888"
+        Accessible.role: Accessible.Separator; Accessible.name: "Pane split"; Accessible.focusable: true
+        MouseArea {
+          anchors.fill: parent
+          preventStealing: true
+          onReleased: (mouse) => hit(mouse.y > 40 ? "split dragged" : "split short")
+        }
       }
     }
     ColumnLayout {

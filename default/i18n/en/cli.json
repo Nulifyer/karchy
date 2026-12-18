@@ -773,6 +773,7 @@
   "agentScreen.itemScrolled": "Not clicked: %1 is scrolled out of view. Scroll to it, then list the items again.",
   "agentScreen.itemCovered": "Not clicked: something covers %1. Close it first, or take a screenshot to see it.",
   "agentScreen.itemCoveredBy": "Not clicked: the window “%2” covers %1.",
+  "agentScreen.dragUnsure": "Not dragged: where %1 is on the screen isn't certain. Take a screenshot and drag from its position.",
   "agentScreen.itemUnsure": "Not clicked: where %1 is on the screen isn't certain. Take a screenshot and click its position.",
   "agentScreen.alreadyRecording": "%1 is being recorded already. Stop that first: karchy agent screen record %1 stop.",
   "agentScreen.notRecording": "%1 is not being recorded.",

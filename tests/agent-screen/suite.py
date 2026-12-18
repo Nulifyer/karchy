@@ -513,6 +513,10 @@ def items():
 def hard():
     for size, scale in (("", ()), (", 1.5 times the size", ("QT_SCALE_FACTOR=1.5",))):
         form = Form("env", "QT_FORCE_STDERR_LOGGING=1", *scale, "/usr/lib/qt6/bin/qml", HERE / "hard.qml")
+        split = form.listed.get("Pane split", {})
+        check(f"a splitter two pixels thin is an item{size}", split.get("role"), "splitter")
+        ok("drag", form.name, split.get("number"), split.get("x"), split.get("y", 0) + 80)
+        check(f"and drags from its number{size}", form.hits()[-1:], ["split dragged"])
         for label in ("Übernehmen", "Größe ändern", "Настройки", "設定"):
             check(f"another script{size}: {label}", form.use(label), [label])
         check(f"the same name three times{size}", [form.use(i) for i in form.list if i["name"] == "Delete"],

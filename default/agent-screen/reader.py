@@ -110,7 +110,7 @@ def value_of(node, role, states):
     if role in ("field", "terminal"):
         text = text_of(node) or ""
         return shorten(text[-300:] if role == "terminal" else text)
-    if role in ("number", "slider") or safe(node.get_role_name) in ("progress bar", "level bar"):
+    if role in ("number", "slider", "splitter") or safe(node.get_role_name) in ("progress bar", "level bar"):
         face = safe(node.get_value_iface)
         number = face and safe(Atspi.Value.get_current_value, face)
         return f"{number:g}" if number is not None else shorten(text_of(node))
@@ -145,6 +145,8 @@ def describe(node, toolkit, texts=False):
     face = None
     if role == "field" and not states.contains(S.EDITABLE):
         role = None if not states.contains(S.FOCUSABLE) or name_of_role != "entry" else role
+    if name_of_role == "separator" and states.contains(S.FOCUSABLE):
+        role = "splitter"  # a line between two panes that drags to resize them
     if role in ("icon", "cell", "row", "header") and not (name or states.contains(S.FOCUSABLE) or states.contains(S.SELECTABLE)):
         role = None if role == "icon" else role
     if role is None and states.contains(S.FOCUSABLE) and name_of_role in ("label", "panel", "section", "static", "image", "unknown", "filler", "grouping"):
