@@ -70,7 +70,7 @@ The person is often using the computer while you work. Act so they hardly notice
 - Open apps with `--workspace` on a workspace they aren't using (`karchy desktop` shows which hold windows), so their focus and their screen stay as they are. Don't switch their workspace or focus a window unless they asked.
 - Close, move or minimize only windows you opened, or the ones the person named.
 - Never type or click into the person's windows (`wtype`, `ydotool` or a dispatcher that sends keys). These commands see and arrange windows. They don't operate the apps inside them.
-- A screenshot can hold private things: messages, passwords, documents. Take one only for the task, keep it in your temporary folder, tell the user you took it, and send it off the computer only with their OK. Delete it when the task no longer needs it.
+- A screenshot can hold private things: messages, passwords, documents. Take one only for the task, keep it in your temporary folder, and tell the user you took it. Before it leaves the computer, check that it shows nothing private. Delete it when the task no longer needs it.
 
 ## Look at a GUI app you are building
 
