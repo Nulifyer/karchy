@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # karchy:summary=Invisible screens for AI agents: open apps, look, click and type out of your way
-# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open [<screen>] <app> [file...] | open [<screen>] -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--timeout SEC] | wait <screen> --exit [program] [--timeout SEC] [--lines N] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <item>|<x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N] | click|drag|scroll|mouse|type|key|focus|close|open <screen> ... --look
+# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open [<screen>] <app> [file...] | open [<screen>] -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--gone] [--timeout SEC] | wait <screen> --exit [program] [--timeout SEC] [--lines N] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <item>|<x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N] | click|drag|scroll|mouse|type|key|focus|close|open <screen> ... --look
 # karchy:examples=karchy agent screen start | karchy agent screen open screen-k7m2xq firefox | karchy agent screen screenshot screen-k7m2xq | karchy agent screen items screen-k7m2xq | karchy agent screen click screen-k7m2xq 3 | karchy agent screen click screen-k7m2xq 640 360 | karchy agent screen stop screen-k7m2xq
 """Screens for AI agents (D-367): sway with no monitor, so an agent can open a
 window, look at it, click and type while the person uses the computer.
@@ -150,6 +150,7 @@ def translate(reply):
         "agentScreen.windowsMatch": lambda: t("agentScreen.windowsMatch", *args),
         "agentScreen.arrangeTwo": lambda: t("agentScreen.arrangeTwo", *args),
         "agentScreen.waitedInVain": lambda: t("agentScreen.waitedInVain", *args),
+        "agentScreen.stillThere": lambda: t("agentScreen.stillThere", *args),
         "agentScreen.cantRun": lambda: t("agentScreen.cantRun", *args),
         "agentScreen.noWindowOpened": lambda: t("agentScreen.noWindowOpened", *args),
         "agentScreen.noSuchProgram": lambda: t("agentScreen.noSuchProgram", *args),
@@ -956,12 +957,14 @@ def on_screen(verb, name, args):
             return emit(reply["program"])
         return print_programs([reply["program"]])
     if verb == "wait":
-        options, rest = take(args, values=("--timeout",))
+        options, rest = take(args, flags=("--gone",), values=("--timeout",))
         timeout = number(options, "--timeout", 30, 1, 300)
         if not rest:
             raise usage()
-        reply = ask(name, "wait", timeout=timeout + 15, words=" ".join(rest), seconds=timeout)
-        return report(reply, options, describe(reply["window"]))
+        reply = ask(name, "wait", timeout=timeout + 15, words=" ".join(rest), seconds=timeout, gone="--gone" in options)
+        item = reply["item"]
+        return report(reply, options, t("agentScreen.isGone", " ".join(rest)) if reply["gone"] else describe(reply["window"]) if reply["window"]
+                      else f"{item['number']}  {item['role']}  {item['name']}  " + (f"{item['x']},{item['y']}" if item["x"] is not None else "?") if item else reply["text"])
     if verb == "arrange":
         options, rest = take(args)
         if rest[:1] != ["side-by-side"] or len(rest) not in (1, 3):

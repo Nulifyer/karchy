@@ -549,6 +549,7 @@ def items():
         said("a disabled button", "disabled" in use("Never this"), True)
         use("Name field")
         said("typing says where the screen changed", bool(data("type", form.name, "abc")["changed"]), True)
+        said("wait finds an item by its words", (data("wait", form.name, "abc", "--timeout", 5)["item"] or {}).get("name"), "Name field")
         said("a field", form.hits()[-1], "text abc")
         look = data("click", form.name, listed("Choices")["number"], "--look")["look"]
         said("--look lists what the click opened", (Path(look["file"]).exists(), "Second item" in [i["name"] for i in look["items"]["items"]]), (True, True))
@@ -560,6 +561,7 @@ def items():
         said("what a dialog covers isn't used", blocked == [] or "covers" in blocked or "covered" in blocked or "isn't certain" in blocked, True)
         form.again()
         said("a button in a dialog", use("Confirm here"), ["dialog"])
+        said("wait --gone returns once the dialog has closed", run("wait", form.name, "Confirm here", "--gone", "--timeout", 5).returncode, 0)
         time.sleep(0.5)
         form.again()
         said("a checkbox's state", listed("Remember it").get("states"), ["checked"])

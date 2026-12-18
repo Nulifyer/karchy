@@ -483,11 +483,28 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
             sway.close()
 
     def do_wait(self, request):
+        """Until a window, an item or a text with these words is on the
+        screen, or with `gone` until none is. It looks again each time the
+        screen is drawn anew, and each second for a title."""
         wanted = request["words"].lower().split()
-        found = self.wait_windows(lambda ws: [w for w in ws if all(x in f"{w['app']} {w['title']}".lower() for x in wanted)], request["seconds"])
-        if not found:
-            raise Refused("agentScreen.waitedInVain", request["words"], request["seconds"])
-        return {"window": self.shown(found[0])}
+        gone = bool(request.get("gone"))
+        end = time.monotonic() + request["seconds"]
+
+        def fits(text):
+            return all(w in text.lower() for w in wanted)
+        while True:
+            window = next((w for w in self.sway.windows() if fits(f"{w['app']} {w['title']}")), None)
+            item = text = None
+            if not window:
+                listed = self.list_items()
+                item = next((i for i in listed["items"] if fits(f"{i['role']} {i['name']} {i['value'] or ''}")), None)
+                text = None if item else next((x for x in listed["texts"] if fits(x)), None)
+            if bool(window or item or text) != gone:
+                return {"window": window and self.shown(window), "item": item, "text": text, "gone": gone}
+            left = end - time.monotonic()
+            if left <= 0:
+                raise Refused("agentScreen.stillThere" if gone else "agentScreen.waitedInVain", request["words"], request["seconds"])
+            self.capture.frame(damaged=True, timeout=min(left, 1))
 
     def do_open(self, request):
         """Start a program and wait for its window on this screen."""
