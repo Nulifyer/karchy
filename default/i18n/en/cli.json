@@ -1080,6 +1080,7 @@
   "settingsStorage.manage.name": "It needs a name.",
   "settingsStorage.manage.nameLong": "The name can have %1 characters at most with this file system.",
   "settingsStorage.manage.nameCharacters": "The name has a character this file system doesn't allow.",
+  "settingsStorage.manage.nameStart": "The name can't start with a hyphen (-).",
   "settingsStorage.manage.wrongPassword": "That isn't the volume's password.",
   "settingsStorage.manage.notMounted": "It is ready, but it couldn't be mounted.",
   "settingsStorage.manage.failed": "It didn't work: %1",

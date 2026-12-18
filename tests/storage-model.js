@@ -344,6 +344,7 @@ eq(M.restorePointOutcome(1, "", ""), { state: "failed", text: "No restore point 
   // Names, as disk-manage judges them.
   eq(M.nameError("Games", "btrfs"), ""); eq(M.nameError("  ", "btrfs"), "Enter a name.")
   assert(M.nameError("TWELVE CHARS", "fat32").includes("11")); assert(M.nameError("ä".repeat(9), "ext4").includes("16")); eq(M.nameError("ä".repeat(8), "ext4"), "")
+  eq(M.nameError("--new-serial", "ntfs"), "A name can't start with a hyphen (-)."); eq(M.nameError("-x", "btrfs"), M.nameError("-", "ext4")); eq(M.nameError("a-b", "ntfs"), "")
   assert(M.nameError("a/b", "exfat").includes("/")); assert(M.nameError("a+b", "fat32").includes("+")); eq(M.nameError("a+b", "exfat"), ""); assert(M.nameError("ä", "fat32") !== "")
 
   // Sizes: typed in either way of writing them, never past the limits, and the ends exact.

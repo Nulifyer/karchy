@@ -124,10 +124,21 @@ for kind, name, word in (("btrfs", "", "name"), ("btrfs", " ", "name"), ("btrfs"
                          ("btrfs", "a\x7fb", "name"), ("btrfs", "a/b", "nameCharacters"), ("ext4", "a" * 17, "nameLong"),
                          ("ext4", "ä" * 9, "nameLong"), ("exfat", "a" * 12, "nameLong"), ("fat32", "TWELVE CHARS", "nameLong"),
                          ("fat32", "a+b", "nameCharacters"), ("fat32", "ä", "nameCharacters"), ("ntfs", "a:b", "nameCharacters"),
-                         ("exfat", "a*b", "nameCharacters"), ("btrfs", long, "nameLong")):
+                         ("exfat", "a*b", "nameCharacters"), ("btrfs", long, "nameLong"), ("ntfs", "--new-serial", "nameStart"),
+                         ("btrfs", "-", "nameStart"), ("ext4", "-L", "nameStart"), ("exfat", "--help", "nameStart"),
+                         ("fat32", "-X", "nameStart")):
     for verb in (["format", V], ["erase", D], ["create", D, "1048576", "1048576"]):
         code, said = request([*verb, kind, name])
         check(f"{verb[0]} named {name[:20]!r} on {kind}", (code, said.split("\t")[0]), (1, word))
+
+check("a hyphen inside a name", dm.check_name("ntfs", "a-b"), None)
+# A rename is judged once the volume's file system is known.
+for kind in ("btrfs", "ext4", "exfat", "ntfs", "vfat"):
+    try:
+        dm.check_name(kind, "--new-serial")
+        check(f"rename on {kind} to --new-serial", "taken", "nameStart")
+    except dm.Refused as refused:
+        check(f"rename on {kind} to --new-serial", refused.word, "nameStart")
 
 # What passes the request is looked up on the bus, and only then.
 check("a whole request reaches the bus", request(["format", V, "btrfs", "Data"])[0], "bus")

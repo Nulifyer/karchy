@@ -85,6 +85,7 @@ These commands do the same and ask nothing. `format`, `delete` and `erase` destr
 | Erase a disk and make one volume on it | `karchy-settings-storage erase <disk> <fs> <name> [encrypt]` |
 
 - `<fs>` is `btrfs`, `ext4`, `exfat`, `ntfs` or `fat32`. With `encrypt` (btrfs and ext4) or `password` the password is the first line of stdin.
+- `<name>` can't start with `-`, has no control characters, and fits the file system (ext4 16 bytes, exFAT and FAT32 11 characters, NTFS 32); FAT32 names are in capitals.
 - An internal disk asks for an administrator's password in the desktop's dialog; a removable drive asks nothing. Exit 130 means the password wasn't given and nothing was changed.
 - A volume made on an internal disk is kept mounted at `/mnt/<name>` for everyone, unless it is encrypted. An encrypted or removable one is mounted for the user.
 - A volume the running system uses, swap in use, and a member of an LVM group, a RAID or a btrfs filesystem over several devices are refused. So is a volume `/etc/fstab` names in a line karchy didn't write.

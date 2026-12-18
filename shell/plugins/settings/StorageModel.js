@@ -559,6 +559,8 @@ function askButton(mode) {
 function nameError(name, fs) {
   var text = String(name || "")
   if (text.trim() === "") return Words.t("storage.nameEmpty", "Enter a name.")
+  // The label tools would take it for an option.
+  if (text.trim().charAt(0) === "-") return Words.t("storage.nameStart", "A name can't start with a hyphen (-).")
   var longest = { btrfs: 255, ext4: 16, exfat: 11, ntfs: 32, fat32: 11, vfat: 11 }[fs] || 255
   var fat = fs === "fat32" || fs === "vfat"
   var length = fs === "btrfs" || fs === "ext4" ? unescape(encodeURIComponent(text.trim())).length : text.trim().length

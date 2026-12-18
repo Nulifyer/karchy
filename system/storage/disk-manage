@@ -42,7 +42,8 @@ the action's message.
   (tests/disk-manage-rules.py). A device is a /dev name, and has to be one
   udisks knows; it is looked up, never opened by this program. Sizes are whole numbers inside
   what the disk has. A name has no control character and fits the file system.
-  Names and the password reach mkfs through udisks as arguments, not a shell.
+  Names and the password reach mkfs through udisks as arguments, not a shell,
+  and a name never starts with "-", so no label tool takes it for an option.
 - /etc/fstab: only lines ending in karchy's marker are changed, found by the
   volume's own UUID, through a temporary file and a rename. A volume another
   line names is refused. New lines come from karchy-disk-fstab.
@@ -715,6 +716,9 @@ def check_name(kind, name):
     length, in_bytes, _ = NAMES[kind]
     if not name.strip() or name != name.strip() or re.search(r"[\x00-\x1f\x7f]", name):
         raise Refused("name")
+    # The label tools read a name that starts with "-" as an option (ntfslabel --new-serial changes the volume's UUID).
+    if name.startswith("-"):
+        raise Refused("nameStart")
     if kind in ("vfat", "exfat", "ntfs") and re.search(r'["*/:<>?\\|]' if kind != "vfat" else r'["*/:<>?\\|+,.;=\[\]]', name):
         raise Refused("nameCharacters")
     if kind == "vfat" and not name.isascii():

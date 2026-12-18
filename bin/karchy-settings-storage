@@ -619,10 +619,17 @@ share_access() {
 # pkexec for an internal disk. The helper's line on stderr is a word and its
 # detail; the words are said here. Exit 130 when the password was not given.
 manage() {
-  local verb=$1 device out code=0 word detail
+  local verb=$1 device out code=0 word detail name=""
   local -a as=()
   device=$(device_arg "${2:-}")
   shift 2
+  # The helper's rule for a name, said before a password is asked.
+  case $verb in
+    rename) name=${1:-} ;;
+    format | erase) name=${2:-} ;;
+    create) name=${4:-} ;;
+  esac
+  [[ $name != -* ]] || fail "$(karchy-i18n settingsStorage.manage.nameStart)"
   [[ -x $MANAGE_HELPER ]] || fail "$(karchy-i18n settingsStorage.missingUpdateKarchySettings "$MANAGE_HELPER")"
   [[ $verb == sizes || $("$MANAGE_HELPER" admin "$device" 2>/dev/null) == no ]] || as=(pkexec)
   if [[ $verb == sizes ]]; then
@@ -649,6 +656,7 @@ manage() {
     name) fail "$(karchy-i18n settingsStorage.manage.name)" ;;
     nameLong) fail "$(karchy-i18n settingsStorage.manage.nameLong "$detail")" ;;
     nameCharacters) fail "$(karchy-i18n settingsStorage.manage.nameCharacters)" ;;
+    nameStart) fail "$(karchy-i18n settingsStorage.manage.nameStart)" ;;
     password | wrongPassword) fail "$(karchy-i18n settingsStorage.manage.wrongPassword)" ;;
     notMounted) fail "$(karchy-i18n settingsStorage.manage.notMounted)" ;;
     *) fail "$(karchy-i18n settingsStorage.manage.failed "${detail:-$out}")" ;;

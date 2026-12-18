@@ -3063,6 +3063,7 @@
   "storage.nameEmpty": "Enter a name.",
   "storage.nameLong": "Use a shorter name. This file system takes up to %1 characters.",
   "storage.nameCharacter": "This file system doesn't allow %1 in a name.",
+  "storage.nameStart": "A name can't start with a hyphen (-).",
   "storage.sizeNumber": "Enter a size in GB.",
   "storage.sizeSmall": "It needs at least %1.",
   "storage.sizeLarge": "There is room for %1.",
