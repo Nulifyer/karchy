@@ -474,9 +474,14 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         started = time.monotonic()
         end = started + request["seconds"]
         gone = None
+
+        def handed(window):
+            """A window of the copy this program passed itself to, once it ended well."""
+            return gone is not None and kind and not process.returncode and any(
+                p["kind"] == kind and started_by(window["pid"], p["process"].pid) for p in self.programs[:-1])
         while True:
             now = time.monotonic()
-            found = self.wait_windows(lambda ws: [w for w in ws if w["id"] not in before and self.opened_by(w, program, now - started > 2)],
+            found = self.wait_windows(lambda ws: [w for w in ws if w["id"] not in before and (self.opened_by(w, program, now - started > 2) or handed(w))],
                                       min(0.5, max(0, end - now)))
             if found:
                 time.sleep(SETTLE)
@@ -489,7 +494,7 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
             if gone and kind and not process.returncode:
                 # The program passed it to its copy already open here.
                 again = [p for p in self.programs[:-1] if p["kind"] == kind and p["name"] == label and p["window"]]
-                window = again and next((w for w in self.sway.windows() if w["pid"] == again[-1]["window"]["pid"]), None)
+                window = again and next((w for w in self.sway.windows() if w["pid"] == again[-1]["window"]["pid"] and w["id"] in before), None)
                 if window:
                     self.sway.command(f"[con_id={window['id']}] focus")
                     program["window"] = window
