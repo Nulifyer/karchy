@@ -12,6 +12,9 @@ the folder $XDG_RUNTIME_DIR/karchy-agent-screen/<screen>:
   control     the socket the commands come through
   rt/         the XDG_RUNTIME_DIR of the screen's programs (Wayland, bus)
   tmp         their TMPDIR, a link into the cache folder
+  settings    copied: the programs have a copy of the person's settings
+              (layer.py); own: a home of their own, as asked; fresh: one of
+              their own, since this computer can't make the copy
 
 Pictures, logs and profiles are in ~/.cache/karchy-agent-screens/<screen>.
 """
@@ -19,6 +22,7 @@ Pictures, logs and profiles are in ~/.cache/karchy-agent-screens/<screen>.
 import json
 import os
 import re
+import select
 import shutil
 import signal
 import socket
@@ -139,6 +143,7 @@ class Screen:
         self.count = 0
         self.listed = []        # what the last list of items held, by number
         self.reason = None
+        self.enter = []         # what puts a command into the copy of the settings
 
     # ---- starting
 
@@ -160,6 +165,9 @@ class Screen:
             "MOZ_ENABLE_WAYLAND": "1", "_JAVA_AWT_WM_NONREPARENTING": "1", "BREAKPAD_DUMP_LOCATION": str(self.files / "tmp"), "XCURSOR_SIZE": "24",
             "XDG_DATA_DIRS": f"{self.folder}/data:" + (self.base.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"),
         }
+        settings = "own" if self.info.get("tempHome") else "copied" if self.copy_settings(home) else "fresh"
+        (self.folder / "settings").write_text(settings)
+        self.info["tempHome"] = settings != "copied"
         if self.info.get("tempHome"):
             temp = self.files / "home"
             temp.mkdir()
@@ -191,6 +199,32 @@ class Screen:
         self.reader = items.Reader(self.env, sys.executable, self.files / "logs/reader.log")
         self.sway = Sway(self.env["SWAYSOCK"])
         threading.Thread(target=events, args=(self.env["SWAYSOCK"], self.window_event), daemon=True).start()
+
+    def copy_settings(self, home):
+        """Start layer.py: whether it made the copy. Where a computer doesn't
+        let a person make a namespace of their own, it can't."""
+        log = open(self.files / "logs/layer.log", "ab")
+        cache = Path(self.base.get("XDG_CACHE_HOME") or f"{home}/.cache")
+        try:
+            holder = subprocess.Popen([sys.executable, str(HERE / "layer.py"), home, str(self.files / "layer"), str(cache),
+                                       str(self.files), f"{home}/.local/share/containers"],
+                                      stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, cwd="/")
+        except OSError:
+            return False
+        finally:
+            log.close()
+        said = holder.stdout.readline() if select.select([holder.stdout], [], [], 10)[0] else b""
+        if said.strip() != b"ready":
+            holder.kill()
+            holder.wait()
+            return False
+        self.children.append(("layer", holder))
+        self.enter = ["nsenter", f"--target={holder.pid}", "--user", "--mount", "--preserve-credentials"]
+        return True
+
+    def entered(self, argv, cwd):
+        """argv as it runs in the copy of the settings, from cwd there."""
+        return [*self.enter, f"--wd={cwd}", "--", *argv] if self.enter else argv
 
     def write_dconf(self, home):
         """The person's settings under a layer of this screen's own: two
@@ -228,7 +262,9 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
             env["WLR_RENDERER"] = "pixman"
         # sway refuses to start where NVIDIA's own driver is loaded, whether it
         # draws with it or not, unless it is told to.
-        self.spawn("sway", ["sway", "--unsupported-gpu", "-c", str(config)], env)
+        # Outside the copy of the settings: wlroots wants /tmp/.X11-unix owned
+        # by root or the person, and in there root is no one.
+        self.spawn("sway", ["sway", "--unsupported-gpu", "-c", str(config)], env, copy=False)
         if not self.wait_until(ready.exists, 15):
             raise Refused("agentScreen.didNotStart", self.tail("sway"))
         display, wayland = ready.read_text().split("\n")[:2]
@@ -266,9 +302,9 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
                         "org.freedesktop.DBus.Properties.Set", "org.a11y.Status", "IsEnabled", "<true>"],
                        env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
 
-    def spawn(self, what, argv, env):
+    def spawn(self, what, argv, env, copy=True):
         with open(self.files / f"logs/{what}.log", "ab") as log:
-            process = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd="/")
+            process = subprocess.Popen(self.entered(argv, "/") if copy else argv, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd="/")
         self.children.append((what, process))
         return process
 
@@ -460,10 +496,16 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         if request["wait"]:
             # An empty workspace, so the window opens at its full size.
             self.sway.command(f"workspace {self.free_workspace(windows)}")
+        cwd = request.get("cwd") or env["HOME"]
         try:
+            if self.enter:
+                # nsenter would start, and the program not.
+                program = argv[apps.program_of(argv)]
+                if not shutil.which(os.path.join(cwd, program) if "/" in program else program, path=env.get("PATH")):
+                    raise FileNotFoundError(2, os.strerror(2))
             with open(log, "wb") as out:
-                process = subprocess.Popen(argv, env=env, cwd=request.get("cwd") or env["HOME"], stdin=subprocess.DEVNULL,
-                                           stdout=out, stderr=out, start_new_session=True)
+                process = subprocess.Popen(self.entered(argv, cwd), env=env, cwd="/" if self.enter else cwd,
+                                           stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
         except OSError as error:
             self.show_something()
             raise Refused("agentScreen.cantRun", argv[apps.program_of(argv)], error.strerror)

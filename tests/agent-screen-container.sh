@@ -33,11 +33,13 @@ if ! podman image exists "$image"; then
 fi
 
 name=karchy-agent-screen-test-$$
-cleanup() { [[ -n $keep ]] && echo "left running: podman exec -it $name bash" || podman rm --force --time 0 "$name" >/dev/null 2>&1 || true; }
+cleanup() { [[ -n $keep ]] && echo "left running: podman exec -it $name bash" || podman rm --force --volumes --time 0 "$name" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 # sway's binary carries cap_sys_nice, and the document portal mounts with fuse.
+# The home is a volume: a screen's copy of the settings is an overlay, which
+# can't keep its changes on the container's own.
 podman run --quiet --detach --name "$name" --systemd=always --pids-limit=-1 --cap-add sys_nice,sys_admin --device /dev/fuse \
-  --shm-size 1g --volume "$root:/repo:ro" "$image" >/dev/null
+  --shm-size 1g --volume "$root:/repo:ro" --volume /home/u "$image" >/dev/null
 for _ in {1..100}; do
   podman exec "$name" test -S /run/user/1000/bus 2>/dev/null && break
   sleep 0.2

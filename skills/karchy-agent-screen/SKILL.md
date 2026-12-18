@@ -9,7 +9,7 @@ An agent screen is an invisible desktop of 1280 by 720 pixels, with its own poin
 
 To test something, check first that a screen is the right place: the `karchy-where-to-run` skill decides. It also holds the rules for cleaning up.
 
-**A screen is not a sandbox.** Its programs run as the user, with the user's files, network and local servers. Deleting a file there deletes the user's file.
+**A screen is not a sandbox.** Its programs run as the user, with the user's files, network and local servers. Deleting a file there deletes the user's file. Only the user's settings are a copy, below.
 
 ## Start, work, stop
 
@@ -40,11 +40,10 @@ What a program gets there:
 
 | Program | What differs |
 | --- | --- |
-| Most | Nothing: they read and write the settings and data in the user's home |
-| GNOME apps | They start with the user's dconf settings. Changes stay on the screen and go when it closes |
+| Every program | A copy of the user's settings, the hidden files and folders of their home, as they were when the screen started. What a program changes there stays on the screen and goes when it closes. The rest of the home, such as projects, and `~/.cache` are the user's own |
 | Browsers, Electron apps, VS Code, LibreOffice | A new profile for this screen, without the user's logins, history or extensions. It is deleted when the screen closes. VS Code starts without its welcome and sign-in |
 
-- `start --temp-home` gives a throwaway home folder, for a program whose settings you must not change or a first run. Java programs ignore it.
+- `start --temp-home` gives an empty home folder, for a program's first run. Java programs ignore it.
 - `start --gpu` draws with the graphics card, for a program that needs OpenGL or Vulkan. `start --sound` lets the user hear it.
 - Password windows for administrator rights and the user's saved passwords do not work on a screen. A test that needs them belongs in a VM.
 

@@ -716,6 +716,7 @@
   "agentScreen.karchysOwn": "%1 is part of karchy's desktop and can't open on an agent's screen.",
   "agentScreen.already": "It was open here already, and opened this in the same window.",
   "agentScreen.startedFor": "Started %1 for it: name it in the next commands, and stop it when you are done.",
+  "agentScreen.freshSettings": "Programs on this screen start with fresh settings: this computer doesn't let it copy the user's.",
   "agentScreen.ownProfile": "It runs with a new profile of its own, without the person's logins.",
   "agentScreen.stillDrawing": "The window was still changing 8 seconds later: take a screenshot before you use it.",
   "agentScreen.startedNoWait": "Started %1. Its output: %2",

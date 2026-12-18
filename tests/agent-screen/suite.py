@@ -208,6 +208,9 @@ def left():
 
 
 def screens():
+    # A screen copies the user's settings as they are when it starts.
+    subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "font-name", "Mine 11"], check=True)
+    time.sleep(0.3)
     name = start()
     check("a screen's name", bool(re.fullmatch(r"screen-[a-z0-9]{6}", name)))
     check("it is listed for its chat", [(s["name"], s["mine"]) for s in data("list")], [(name, True)])
@@ -250,8 +253,6 @@ def screens():
     ok("click", name, 640, 300)
     check("a file picker opens on the screen", data("wait", name, "pick", "one", "--timeout", 15)["window"]["kind"], "dialog")
 
-    subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "font-name", "Mine 11"], check=True)
-    time.sleep(0.3)
     read = "gsettings get org.gnome.desktop.interface font-name"
     check("the user's dconf settings are read", shell(name, read), "'Mine 11'")
     shell(name, "gsettings set org.gnome.desktop.interface font-name Theirs")
@@ -260,11 +261,23 @@ def screens():
     check("the user's saved passwords are out of reach", "NameHasNoOwner" in shell(
         name, "gdbus call --session --dest org.freedesktop.secrets --object-path / --method org.freedesktop.DBus.Peer.Ping 2>&1; echo NameHasNoOwner"))
     check("its runtime folder is its own", shell(name, "echo $XDG_RUNTIME_DIR"), str(RUN / name / "rt"))
+    home = Path.home()
+    (home / ".config").mkdir(exist_ok=True)
+    (home / ".config/agent-mine").write_text("mine\n")
+    (home / "work").mkdir(exist_ok=True)
+    copied = start()
+    check("its programs read the user's settings", shell(copied, "cat ~/.config/agent-mine"), "mine")
+    said = shell(copied, "echo theirs > ~/.config/agent-mine; echo new > ~/.agent-new; echo made > ~/work/made; cat ~/.config/agent-mine ~/.agent-new")
+    check("and change a copy of them", (said, (home / ".config/agent-mine").read_text(), (home / ".agent-new").exists()), ("theirs\nnew", "mine\n", False))
+    check("the files outside hidden folders are the user's own", (home / "work/made").read_text(), "made\n")
     other = start("--shared", "--temp-home")
     check("a shared screen is open to another chat", run("windows", other, chat="chat-two").returncode, 0)
     check("a home of its own", shell(other, "echo $HOME; touch ~/made"), str(FILES / other / "home"))
     check("leaves the user's alone", (Path.home() / "made").exists(), False)
-    ok("stop", other, name)
+    ok("stop", other, name, copied)
+    check("the copy of the settings goes", (FILES / copied).exists(), False)
+    shutil.rmtree(home / "work")
+    (home / ".config/agent-mine").unlink()
     check("every program has ended", ours(), [])
     check("no folder in the runtime folder", left(), [])
     check("a stopped screen says so", "is closed" in run("windows", name).said)
