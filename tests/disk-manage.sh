@@ -2,8 +2,9 @@
 # /usr/lib/karchy/disk-manage on real (virtual) disks: every change it makes,
 # and what it refuses. It ERASES disks, so it runs only as root in a virtual
 # machine, and only on disks whose serials are SPAREA, SPAREB (internal) and
-# STICK (removable). Each needs 8 GB or more; tests/disk-manage.sh in the
-# guest, with the checkout shared at /mnt/karchy:
+# STICK (removable). Each needs 24 GB (the volumes it makes take 16 GB of
+# SPAREA); tests/disk-manage.sh in the guest, with the checkout shared at
+# /mnt/karchy:
 #
 #   tools/vm --name <vm> exec '/mnt/karchy/tests/disk-manage.sh <person>'
 #
