@@ -13,10 +13,10 @@ case "$1" in
 J
   ;;
   images) cat <<'J'
-[{"id":"111111111111","name":"docker.io/library/nginx:1.29-alpine","tags":1,"size":"52 MB","created":1795049964,"containers":1},
-{"id":"222222222222","name":"docker.io/library/postgres:18","tags":2,"size":"438 MB","created":1794749964,"containers":1},
-{"id":"333333333333","name":"docker.io/jellyfin/jellyfin:latest","tags":1,"size":"1.2 GB","created":1793549964,"containers":1},
-{"id":"444444444444","name":"ghcr.io/example/some-service:2026.11","tags":1,"size":"210 MB","created":1792549964,"containers":0}]
+[{"id":"111111111111","name":"docker.io/library/nginx:1.29-alpine","tags":1,"size":52000000,"created":1795049964,"containers":1},
+{"id":"222222222222","name":"docker.io/library/postgres:18","tags":2,"size":438000000,"created":1794749964,"containers":1},
+{"id":"333333333333","name":"docker.io/jellyfin/jellyfin:latest","tags":1,"size":1200000000,"created":1793549964,"containers":1},
+{"id":"444444444444","name":"ghcr.io/example/some-service:2026.11","tags":1,"size":210000000,"created":1792549964,"containers":0}]
 J
   ;;
   logs) for i in $(seq 1 40); do echo "2026/11/24 12:00:$(printf %02d "$i") [notice] 1#1: worker process $i started and is serving requests on 0.0.0.0:80"; done ;;
