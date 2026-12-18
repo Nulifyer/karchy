@@ -715,6 +715,7 @@
   "agentScreen.karchysOwn": "%1 is part of karchy's desktop and can't open on an agent's screen.",
   "agentScreen.already": "It was open here already, and opened this in the same window.",
   "agentScreen.ownProfile": "It runs with a new profile of its own, without the person's logins.",
+  "agentScreen.stillDrawing": "The window was still changing 8 seconds later: take a screenshot before you use it.",
   "agentScreen.startedNoWait": "Started %1. Its output: %2",
   "agentScreen.noFolder": "There is no folder %1.",
   "agentScreen.cantWrite": "%1 can't be written.",

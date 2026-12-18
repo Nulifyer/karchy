@@ -43,6 +43,7 @@ HERE = Path(__file__).resolve().parent
 WIDTH, HEIGHT = 1280, 720
 X11_DIR = Path("/tmp/.X11-unix")
 SETTLE = 0.25           # seconds a window gets to open or close after an action
+STILL, DRAWING = 1.5, 8  # a new window is drawn once still this long; it gets this long at most
 MAX_CLICKS = 1000
 BUTTONS = {"left": LEFT, "right": RIGHT, "middle": MIDDLE}
 # Services that would answer for the person's desktop or write to their home
@@ -498,8 +499,31 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
                 raise Refused("agentScreen.noWindowOpened", label, self.log_text(log) or "-", str(log),
                               status=1)
         window = program["window"] = found[0]
+        drawn = self.drawn()
         return {"log": str(log), "pid": process.pid, "window": self.shown(window),
-                "profile": kind is not None}
+                "profile": kind is not None, "drawn": drawn}
+
+    def drawn(self):
+        """Wait until nothing on the screen has changed for STILL seconds: an
+        app may draw a dialog into its window seconds after the window came.
+        A blinking text cursor or a spinner doesn't count. Whether it got
+        still within DRAWING seconds."""
+        end = time.monotonic() + DRAWING
+        quiet = time.monotonic()
+        self.capture.frame()
+        before = bytes(self.capture.bytes())
+        while True:
+            now = time.monotonic()
+            if now >= quiet + STILL:
+                return True
+            if now >= end:
+                return False
+            if self.capture.frame(damaged=True, timeout=min(quiet + STILL, end) - now):
+                pixels = bytes(self.capture.bytes())
+                box = picture.changed(before, pixels, WIDTH, HEIGHT)
+                before = pixels
+                if box and (box[2] * box[3] > 640 or max(box[2], box[3]) > 48):
+                    quiet = time.monotonic()
 
     def opened_by(self, window, program, late):
         """Whether a new window is this program's. One that nothing on the

@@ -36,6 +36,21 @@ def next_path(screen, ending="webp"):
     return folder / f"{time.strftime('%H%M%S')}-{time.time_ns() // 1_000_000 % 1000:03d}.{ending}"
 
 
+def changed(before, after, width, height):
+    """Where two pictures of the screen differ, as (x, y, width, height), or None."""
+    row = width * 4
+    rows = [y for y in range(height) if before[y * row:(y + 1) * row] != after[y * row:(y + 1) * row]]
+    if not rows:
+        return None
+    left, right = width, 0
+    for y in rows:
+        # The differing bits as one number: its lowest and highest set bits are
+        # the first and last pixel that differ.
+        bits = int.from_bytes(before[y * row:(y + 1) * row], "little") ^ int.from_bytes(after[y * row:(y + 1) * row], "little")
+        left, right = min(left, ((bits & -bits).bit_length() - 1) // 32), max(right, (bits.bit_length() - 1) // 32)
+    return left, rows[0], right - left + 1, rows[-1] - rows[0] + 1
+
+
 def clip(x, y, width, height, screen_width, screen_height):
     left, top = max(0, x), max(0, y)
     return left, top, min(screen_width, x + width) - left, min(screen_height, y + height) - top

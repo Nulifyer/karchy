@@ -405,7 +405,7 @@ class Capture:
                 state["ready"] = (high << 32 | low) * 1000 + nano / 1e6
             elif opcode == 3:
                 state["failed"] = True
-            elif opcode == 5:
+            elif opcode == 4:
                 state["damage"].append(struct.unpack("=IIII", data))
             elif opcode == 6:
                 state["listed"] = True

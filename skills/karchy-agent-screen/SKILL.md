@@ -32,7 +32,7 @@ A screen closes after 30 minutes without a command (`start --idle 60` makes it 6
 ## Open apps
 
 - `open <screen> <app>` takes an installed app by the names of `karchy app list`, then files or addresses. `open <screen> -- <command>` runs any command, in your working folder and environment.
-- `open` returns when the window is there and prints its id. If none opens it fails and prints what the program wrote. `logs <screen> [app]` shows that output later. A server or another program without a window takes `--no-wait`.
+- `open` returns once the window is there and has stopped changing for 1.5 seconds, so a dialog an app draws into its window after it opened is there too, and prints the window's id. If none opens it fails and prints what the program wrote. `logs <screen> [app]` shows that output later. A server or another program without a window takes `--no-wait`.
 - `wait <screen> <words>` returns when a window whose app or title has those words is open, also a dialog or a changed title.
 - `windows`, `focus` and `close` work as in `karchy window`. A window is its id or words from its app and title. A main window fills the screen; a dialog keeps its size. `arrange <screen> side-by-side` puts two windows next to each other, to drag between them.
 

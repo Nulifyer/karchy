@@ -765,6 +765,8 @@ def open_app(name, args):
         return emit(reply)
     if reply["window"]:
         print(describe(reply["window"]))
+        if reply.get("drawn") is False:
+            print(t("agentScreen.stillDrawing"))
         if reply.get("already"):
             print(t("agentScreen.already"))
         elif reply.get("profile"):

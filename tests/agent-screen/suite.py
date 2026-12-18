@@ -162,12 +162,17 @@ def recording():
     check("the faults are found while every processor is busy", [near(a, b) for a, b in zip(flickers(facts), [panel, label])], [True, True])
 
     name = start()
+    began = time.monotonic()
     ok("open", name, "--", *MOTION, "caret")
+    check("a blinking text cursor doesn't keep open waiting", time.monotonic() - began < 6)
     time.sleep(1)
     check("a blinking text cursor is no change", data("record", name, "--for", 3)["recording"]["changes"], 0)
     ok("stop", name)
 
     name = start()
+    ok("open", name, "--", *MOTION, "load")
+    check("open returns once the window has drawn what it loads", "Line 0 of the page" in [i["name"] for i in data("items", name)["items"]])
+    ok("close", name, "motion")
     reply = data("open", name, "--record", "--repeat", 2, "--", *MOTION, "load")
     facts = reply["recording"]
     check("an app that loads: two changes and the pause between", (facts["changes"], 550 < facts["longestPause"][1] - facts["longestPause"][0] < 1000), (2, True))
@@ -183,7 +188,9 @@ def recording():
     ok("stop", name)
 
     name = start()
-    ok("open", name, "--", *MOTION, "now-scroll")
+    # Not waited for: open would wait until the scrolling has stopped.
+    ok("open", name, "--no-wait", "--", *MOTION, "now-scroll")
+    until(lambda: data("windows", name))
     said = shell(name, "mkdir /tmp/small; mkfifo /tmp/end; sleep 20 >/tmp/end & /usr/lib/karchy-agent-screen/recorder record /tmp/small 20 300000 </tmp/end | tail -1; du -b /tmp/small/pictures")
     told = json.loads(said.splitlines()[0])
     check("it stops at its size", (told["stopped"], int(said.splitlines()[1].split()[0]) <= 300000), ("full", True))
