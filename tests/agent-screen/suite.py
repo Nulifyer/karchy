@@ -547,8 +547,7 @@ def items():
         said("a small icon", use("Tiny icon"), ["icon"])
         said("a checkbox", use("Remember it"), ["check"])
         said("a disabled button", "disabled" in use("Never this"), True)
-        use("Name field")
-        said("typing says where the screen changed", bool(data("type", form.name, "abc")["changed"]), True)
+        said("typing says where the screen changed", bool(data("type", form.name, "--into", listed("Name field")["number"], "abc")["changed"]), True)
         said("wait finds an item by its words", (data("wait", form.name, "abc", "--timeout", 5)["item"] or {}).get("name"), "Name field")
         said("a field", form.hits()[-1], "text abc")
         look = data("click", form.name, listed("Choices")["number"], "--look")["look"]
