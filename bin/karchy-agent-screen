@@ -668,10 +668,22 @@ def print_windows(windows):
     table(rows)
 
 
+def matching(reply, words):
+    """An items reply with only what has these words in its role, name or
+    value; the numbers stay those of the whole list."""
+    wanted = words.lower().split()
+
+    def fits(text):
+        return all(w in text.lower() for w in wanted)
+    away = reply.pop("hiddenWords", [])
+    return {**reply, "items": [i for i in reply["items"] if fits(f"{i['role']} {i['name']} {i['value']}")],
+            "hidden": sum(map(fits, away)) if wanted else reply["hidden"]}
+
+
 def print_items(reply, words="", most=None):
     """The list an agent clicks from by number."""
-    wanted = words.lower().split()
-    shown = [i for i in reply["items"] if all(w in f"{i['role']} {i['name']} {i['value']}".lower() for w in wanted)]
+    reply = matching(reply, words)
+    shown = reply["items"]
     several = len({i["window"] for i in shown}) > 1
     rows = [("#", t("agentScreen.columnRole"), t("agentScreen.columnName"), t("agentScreen.columnState"), t("agentScreen.columnValue"),
              t("agentScreen.columnAt"), t("agentScreen.columnWindow") if several else "")]
@@ -698,7 +710,7 @@ def list_items(name, args):
     options, rest = take(args, flags=("--text",), values=("--window",))
     reply = ask(name, "items", window=options.get("--window"))
     if "--json" in options:
-        return emit(reply)
+        return emit(matching(reply, " ".join(rest)))
     print_items(reply, " ".join(rest))
     if "--text" in options:
         for text in dict.fromkeys(reply["texts"]):

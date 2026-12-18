@@ -27,7 +27,7 @@ The screen's name comes right after the verb. Use the name `start` printed, and 
 
 A screen closes after 30 minutes without a command (`start --idle 60` makes it 60) and after 8 hours in any case. `karchy agent screen list` shows how long each has left. Closing it ends every program on it. Stop it yourself when you are done. If the user closed it from the panel, ask before you start another. The user can watch a screen live: a click on its row in the bar's panel opens a view of it. Watching changes nothing for you and doesn't extend the time.
 
-`karchy agent screen` with no arguments prints every command and option. Each takes `--json`. A command exits 0 when it is done, 1 when it could not be done and 2 on a wrong argument, and the message says what to do.
+`karchy agent screen` with no arguments prints every command and option. Each takes `--json`: `list`, `windows` and `logs` give a list, `items` an object whose `items` is the list, and the others an object. A command exits 0 when it is done, 1 when it could not be done and 2 on a wrong argument, and the message says what to do.
 
 ## Open apps
 

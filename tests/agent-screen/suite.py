@@ -469,6 +469,7 @@ def items():
             check(f"{toolkit}: {what}", got, want)
         said("the states", [listed(n).get("states") for n in ("Never this", "Remember it")], [["disabled"], []])
         said("a button", use("Press main"), ["main"])
+        said("a search in --json", [i["name"] for i in data("items", form.name, "press", "main")["items"]], ["Press main"])
         said("a small icon", use("Tiny icon"), ["icon"])
         said("a checkbox", use("Remember it"), ["check"])
         said("a disabled button", "disabled" in use("Never this"), True)
@@ -522,6 +523,8 @@ def hard():
     windows = {w["title"]: w["id"] for w in data("windows", form.name)}
     form.again("--window", windows["First"])
     check("a button under a dialog isn't listed", "Refresh" in form.listed, False)
+    check("a search for it says it is covered", ok("items", form.name, "refresh", "--window", windows["First"]).split("\n")[-1],
+          "One more item is covered or scrolled out of view.")
     form.again("--window", windows["First's dialog"])
     check("a button in the dialog", form.use("Format disk"), ["FORMAT"])
     form.again("--window", windows["Second"])

@@ -559,13 +559,16 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
     def list_items(self, only=None):
         windows = [w for w in self.sway.windows() if w["visible"]]
         if not windows:
-            return {"items": [], "hidden": 0, "partial": False, "problem": None, "texts": [], "windows": []}
+            return {"items": [], "hidden": 0, "hiddenWords": [], "partial": False, "problem": None, "texts": [], "windows": []}
         found, partial, error = items.collect(self, windows)
         texts = {w["id"]: w for w in windows}
         seen = [i for i in found if not items.hidden(i) and (i["role"] != "text" or i["source"] == "picture") and (only is None or i["window"] == only)]
-        away = sum(i["role"] != "text" and items.hidden(i) is not None and (only is None or i["window"] == only) for i in found)
+        # What can't be clicked now, in words to search, so a search can say it is there.
+        away = [f"{i['role']} {i['name']} {i['value']}" for i in found
+                if i["role"] != "text" and items.hidden(i) is not None and (only is None or i["window"] == only)]
         self.listed = seen
-        return {"items": [self.shown_item(n, i, texts) for n, i in enumerate(seen, 1)], "hidden": away, "partial": partial, "problem": error,
+        return {"items": [self.shown_item(n, i, texts) for n, i in enumerate(seen, 1)], "hidden": len(away), "hiddenWords": away,
+                "partial": partial, "problem": error,
                 "texts": [i["name"] for i in found if i["role"] == "text" and i["source"] == "app" and not items.hidden(i) and (only is None or i["window"] == only)],
                 "windows": [self.shown(w) for w in windows]}
 
