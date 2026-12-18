@@ -178,7 +178,10 @@ check "details: unknown" "$code:$err" "1:Error: no such container gone"
 : >"$log"
 podman logs web 50 >/dev/null
 podman logs web 300 --follow >/dev/null
-check "logs, then follow" "$(cat "$log")" $'podman logs --tail 50 web\npodman logs --follow --tail 300 web'
+podman logs web --follow >/dev/null
+check "logs, then follow" "$(cat "$log")" $'podman logs --tail 50 web\npodman logs --follow --tail 300 web\npodman logs --follow --tail 300 web'
+podman logs web --follow 20 >/dev/null 2>&1
+check "logs: --follow takes no number after it" "$?" 2
 podman logs web 300 --tail >/dev/null 2>&1
 check "logs: an unknown option" "$?" 2
 

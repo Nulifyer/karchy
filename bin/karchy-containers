@@ -46,9 +46,9 @@
 #             and one sentence saying what to install
 #   one       that one. `docker` from podman-docker (karchy's Podman setup,
 #             karchy-podman) is Podman, not a second engine
-#   one that  list, summary and images fail with exit 4 and one sentence
-#   doesn't   saying why: Docker without its service, or before the docker
-#   answer    group applies to this session (the next sign-in)
+#   one that  list, summary, images, volumes and disk fail with exit 4 and
+#   doesn't   one sentence saying why: Docker without its service, or before
+#   answer    the docker group applies to this session (the next sign-in)
 #   both      Podman, because it runs as you with no service to start and no
 #             group to join, so it answers on every machine that has it.
 #             `also` is then "docker", and Docker's containers are not shown
@@ -214,7 +214,7 @@ remembered_projects() {
   fi
 }
 
-# The folder and files a running container's labels name, kept only where
+# The folder and files a container's labels name (stopped ones too), kept only where
 # they are real: the label is the image's word, not the person's. Prints a
 # JSON array of "d:<folder>" and "f:<file>" for the ones that pass, which
 # list trusts.
@@ -591,13 +591,19 @@ case "${1:-}" in
   prune) run "$ENGINE" system prune --force ;;
   # --follow: then each new line as the container writes it, until it
   # stops or the reader stops this (the engine is this process).
+  # The number of lines may be left out before --follow.
   logs)
     (($# >= 2 && $# <= 4)) || usage
-    if [[ ${4:-} == --follow ]]; then
-      exec "$ENGINE" logs --follow --tail "${3:-300}" "$2" 2>&1
+    tail=${3:-300} follow=${4:-}
+    if [[ $tail == --follow ]]; then
+      (($# == 3)) || usage
+      tail=300 follow=--follow
     fi
-    [[ -z ${4:-} ]] || usage
-    "$ENGINE" logs --tail "${3:-300}" "$2" 2>&1
+    if [[ $follow == --follow ]]; then
+      exec "$ENGINE" logs --follow --tail "$tail" "$2" 2>&1
+    fi
+    [[ -z $follow ]] || usage
+    "$ENGINE" logs --tail "$tail" "$2" 2>&1
     ;;
   follow) (($# == 2)) || usage; follow "$2" ;;
   compose) (($# == 3)) || usage; compose "$2" "$3" ;;
