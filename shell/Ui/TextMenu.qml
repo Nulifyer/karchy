@@ -66,6 +66,21 @@ Item {
     function onActiveFocusChanged() { if (root.opened && !root.field.activeFocus) root.menu.close() }
   }
 
+  // Whether a press at x lands on the selection. positionAt gives the caret
+  // place nearest the press, so a press on the last half of the last selected
+  // character gives the selection's end, as one past it does: the edge of
+  // that character tells them apart. positionToRectangle leaves out the
+  // field's padding, which positionAt takes off.
+  function onSelection(at, x) {
+    const field = root.field
+    if (field.selectionStart === field.selectionEnd) return false
+    if (at > field.selectionStart && at < field.selectionEnd) return true
+    const textX = x - (field.leftPadding || 0)
+    if (at === field.selectionEnd) return textX <= field.positionToRectangle(at).x
+    if (at === field.selectionStart) return textX >= field.positionToRectangle(at).x
+    return false
+  }
+
   // The right button puts the caret where it is pressed, except on what is
   // already selected.
   MouseArea {
@@ -76,7 +91,7 @@ Item {
       const field = root.field
       if (!field.activeFocus) field.forceActiveFocus(Qt.MouseFocusReason)
       const at = field.positionAt(mouse.x, mouse.y)
-      if (!field.readOnly && (at < field.selectionStart || at >= field.selectionEnd)) {
+      if (!field.readOnly && !root.onSelection(at, mouse.x)) {
         field.deselect()
         field.cursorPosition = at
       }
