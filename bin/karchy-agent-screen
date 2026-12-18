@@ -736,6 +736,22 @@ def desktop_apps():
     return module
 
 
+def web_app(args, module):
+    """A web app as karchy-launch-webapp opens it: its address in a window of
+    the default browser, when that one is Chromium-based, else Chromium."""
+    try:
+        desktop = subprocess.run([str(BIN / "karchy-cmd-default-browser")], capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        desktop = ""
+    if not re.match(r"(google-chrome|brave|microsoft-edge|opera|vivaldi|helium)", desktop):
+        desktop = "chromium.desktop"
+    browser = next((a for a in module.load_apps() if Path(a["file"]).name == desktop), None)
+    if not browser:
+        raise Failure(t("browser.webappNeedsChromium"))
+    command = launching().entry_command(module.read_entry(Path(browser["file"])).get("Exec", ""), [])
+    return [command[0], f"--app={args[0]}", *args[1:]]
+
+
 def launching():
     sys.path.insert(0, str(LIB))
     import apps
@@ -762,10 +778,12 @@ def open_app(name, args):
         except module.Failure as failure:
             raise Failure(str(failure) + "\n" + t("agentScreen.orACommand", name))
         entry = module.read_entry(Path(app["file"]))
-        if (app["program"] or "").startswith("karchy-"):
-            raise Failure(t("agentScreen.karchysOwn", app["name"]))
         files = [os.path.abspath(f) if os.path.exists(f) else f for f in rest[1:]]
         argv = launching().entry_command(entry.get("Exec", ""), files, app["name"])
+        if app["program"] == "karchy-launch-webapp" and len(argv) > 1:
+            argv = web_app(argv[1:], module)
+        elif (app["program"] or "").startswith("karchy-"):
+            raise Failure(t("agentScreen.karchysOwn", app["name"]))
         if app["terminal"]:
             argv = ["foot", *argv]
         label, cwd, env = app["id"], entry.get("Path") or None, dict(os.environ)
