@@ -59,7 +59,7 @@ action org.karchy.app-access auth_admin/auth_admin/auth_admin -- an installed ap
 action org.karchy.app-access-full-control auth_admin/auth_admin/auth_admin -- a group that amounts to root, for any account; the prompt says so, every time (D-200)
 action org.karchy.auto-timezone auth_admin/auth_admin/auth_admin_keep -- "Set time zone automatically" (D-219), as the time zone asks
 action org.karchy.computer-name auth_admin/auth_admin/auth_admin -- the computer's network name (D-196)
-action org.karchy.disk-manage auth_admin/auth_admin/auth_admin -- volumes and partition tables of internal disks, through udisks (D-376)
+action org.karchy.disk-manage auth_admin/auth_admin/auth_admin -- creates, formats, resizes, renames and deletes volumes and erases disks, on any disk udisks knows (Settings › Storage sends only internal ones here), with their /etc/fstab lines and key files (D-376)
 action org.karchy.kept-storage auth_admin/auth_admin/auth_admin -- /etc/fstab lines for kept shares and data disks (D-203)
 action org.karchy.restore-point auth_admin/auth_admin/auth_admin -- an important snapshot that counts against update ones (D-223)
 action org.karchy.storage-cleanup auth_admin/auth_admin/auth_admin_keep -- removes cached and unneeded packages (D-199)
@@ -184,7 +184,7 @@ root /usr/lib/karchy/app-access-full-control pkexec -- sets that variable and ru
 root /usr/lib/karchy/restore-point helper,pkexec no-errexit -- one snapper snapshot (administrator every time)
 root /usr/lib/karchy/storage-cleanup pkexec no-errexit -- pacman's cache and orphans (administrator)
 root /usr/lib/karchy/kept-storage pkexec no-errexit -- fstab lines for kept shares and disks (administrator every time); KARCHY_KEPT_FSTAB only when not root
-root /usr/lib/karchy/disk-manage pkexec env:PKEXEC_UID -- formats, resizes, renames and deletes volumes of internal disks (administrator every time); refuses what the running system uses; PKEXEC_UID is whose a new volume is, set by pkexec itself
+root /usr/lib/karchy/disk-manage pkexec env:PKEXEC_UID -- creates, formats, resizes, renames and deletes volumes and erases disks, through udisks, on any disk udisks knows (administrator every time; Settings › Storage sends only internal disks here); refuses what the running system uses and a volume another fstab line names; rewrites its own karchy-data-disk lines in /etc/fstab under kept-storage's lock, with the volume's folder under /mnt and its scrub timer; deletes a removed volume's key file under /etc/cryptsetup-keys.d; gives a new volume's top folder to PKEXEC_UID, which pkexec itself sets
 root /usr/share/karchy/bin/karchy-disk-fstab helper env:KARCHY_FSTAB env:KARCHY_CRYPTTAB -- prints one fstab line and writes nothing; only the installer sets the two, for the system it installs, and disk-manage starts it with an environment of its own
 root /usr/lib/karchy/kept-shares helper -- mounts and unmounts kept shares by reachability
 root /usr/lib/karchy/computer-name pkexec no-errexit -- the host name (administrator every time)
@@ -200,7 +200,7 @@ root /usr/lib/karchy/boot-banner helper,systemd no-errexit no-pipefail no-nounse
 root /usr/lib/karchy/prompt-fallback helper,systemd no-errexit no-pipefail no-nounset -- gives the disk password back to the console when Plymouth dies; must reach its end
 root /usr/lib/initcpio/install/sd-karchy-banner initcpio -- mkinitcpio's install hook for the boot banner (sourced by mkinitcpio)
 root /etc/boot/hooks/post.d/95-karchy-limine-fallback boot no-errexit -- keeps a fallback boot entry after a kernel install
-root /usr/lib/karchy/wifi-hibernate migration -- on a MacBookPro12,1 with BCM43602 Wi-Fi only: writes a fixed drop-in for the three sleep units that write a hibernation image, which then run it to unload brcmfmac before the sleep and load it after; the notice goes out as each person at a seat (setpriv); stand-in paths and PATH only when not root
+root /usr/lib/karchy/wifi-hibernate migration -- on a MacBookPro12,1 with BCM43602 Wi-Fi only. `setup` (the installer, and migration 1797477191-macbook-wifi-hibernate.sh) writes a fixed drop-in for the three sleep units that write a hibernation image (systemd-hibernate, -hybrid-sleep, -suspend-then-hibernate); through it systemd runs `pre` as root before each such sleep (unloads brcmfmac, notes it in /run/karchy-wifi-hibernate, and fails the unit when it won't unload, which cancels the sleep) and `post` after it (loads brcmfmac again only when `pre` unloaded it); one fixed word of argv; the notice goes out as each person at a seat (setpriv); stand-in paths and PATH only when not root
 root /usr/lib/karchy/limine-brand migration -- Limine's colours and font in limine.conf (D-121, D-271); KARCHY_DRM_DIR only when not root
 root /usr/lib/karchy/browser-memory-policy migration,pacman-hook env:KARCHY_BROWSER_* -- on 8 GB or less writes one fixed two-setting policy file into the browsers' managed-policy folders that exist, and removes it with more memory; takes no arguments, reads only /proc/meminfo; the variables are a test's and are read only when not root; never fails pacman
 root /usr/lib/karchy-vm/mount-folder systemd no-errexit -- (VM guest) mounts a host share where the host's rule allows (D-335); never fails the boot
@@ -213,7 +213,7 @@ root /usr/lib/NetworkManager/dispatcher.d/92-karchy-auto-timezone dispatcher pos
 root /usr/lib/NetworkManager/dispatcher.d/95-karchy-dns dispatcher posix-sh -- network change: karchy's DNS
 root /usr/lib/systemd/system-sleep/fprintd-resume sleep -- restarts fprintd after a wake
 root /usr/lib/systemd/system-sleep/karchy-charge-limit sleep -- the charge limit again after a wake
-root /usr/lib/systemd/system-sleep/karchy-sleep-stats sleep -- what each sleep took from the battery, from sysfs to /run/karchy/last-sleep and /var/lib/karchy/sleep-history.tsv (test paths only when not root)
+root /usr/lib/systemd/system-sleep/karchy-sleep-stats sleep -- what each sleep took from the battery: reads the batteries and sleep counters in sysfs, /proc/uptime and the platform controller's residency in debugfs (pmc_core, amd_pmc); before the sleep writes /run/karchy/sleep-pre, after it /run/karchy/last-sleep and /var/lib/karchy/sleep-history.tsv (test paths only when not root)
 root /usr/share/karchy/bin/karchy-hyprland-reload-guard pacman-hook -- talks to each session's Hyprland as its owner; every name and value from there checked
 root /usr/share/karchy/bin/karchy-hibernation-available helper -- reads /sys/power, /proc/swaps and the kernel line (test paths only when not root)
 root /usr/share/karchy/bin/karchy-localsend-firewall helper,systemd -- ufw rules for LocalSend's port
