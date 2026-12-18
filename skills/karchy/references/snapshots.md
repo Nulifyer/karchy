@@ -17,7 +17,7 @@ A restore point is a snapshot taken before a change, to go back to. The boot men
 
 - `karchy update` takes one before its first change, important, named `Before update: karchy <release>` or `Before update: <n> packages`. Its own pacman and paru runs skip snap-pac (`SNAP_PAC_SKIP=y`).
 - Quick install takes one before each batch, plain, named `Before installing <apps>` or `Before removing <apps>`. Its pacman runs skip snap-pac too.
-- pacman or paru run by hand (`sudo pacman -S`, `karchy-pkg-add`, an agent's install) gets snap-pac's pre and post pair. The pre is in the boot menu, named by pacman's command line; the post is not. A transaction that changes the kernel, limine, systemd, mkinitcpio, `karchy` or `karchy-settings`, or a command typed exactly `pacman -Syu`, is marked important (`/etc/snap-pac.ini`).
+- pacman or paru run by hand (`sudo pacman -S`, `karchy-pkg-add`, an agent's install) gets snap-pac's pre and post pair. The pre is in the boot menu, named by pacman's command line; the post is not. A transaction that changes the kernel, limine, systemd, mkinitcpio, `karchy` or `karchy-settings`, or a command typed exactly `pacman -Syu` or `pacman -Syu --noconfirm`, is marked important (`/etc/snap-pac.ini`).
 - There is no timeline. Nothing takes snapshots on a schedule.
 - What snapper keeps (`/etc/snapper/configs/root`, cleaned hourly by `snapper-cleanup.timer`): the newest 5 important snapshots and the newest 4 of all kinds at least; up to 10 of each while more than 20% of the disk is free (`FREE_LIMIT`, which needs no btrfs quotas); nothing younger than 30 minutes is removed. An update's restore point therefore stays through any number of app installs.
 - `karchy-update-history` gives each update's restore point (`snapshot.number`, `date`, `description`), whether it is still there (`exists`), and when it is gone, why (`gone`: `limit`, `space`, `deleted`, or `earlier` for snap-pac's pre).
@@ -54,19 +54,7 @@ The files of a snapshot are readable as root under `/.snapshots/<number>/snapsho
 
 ## Roll back the whole system
 
-A rollback returns `/` to the snapshot. Packages and `/etc` go back. The home folder stays as it is. Do it only with the user's agreement, and follow these steps in order.
-
-1. Restart. In the Limine boot menu, open `Snapshots`, open the restore point, and boot `linux-cachyos` inside it. The menu shows each restore point's date and description, newest first.
-2. Check that the system works. The snapshot runs on a writable layer in memory. Every change outside the home folder is lost at the next boot until you restore.
-3. A notification names the running snapshot and offers "Restore this snapshot" (`karchy-snapshot-boot check` at sign-in). The button runs `karchy-snapshot-boot restore` in a terminal. By hand, run `sudo limine-snapper-restore`.
-4. In `limine-snapper-restore`, check the number and date, press `r`, and type a description for the backup. The system being replaced is kept as a new snapshot under that description.
-5. Restart. The normal entry now boots the restored system.
-
-- Run `limine-snapper-restore` only from a booted snapshot. It decides what to restore from the kernel command line.
-- If the restored system is worse, boot the backup snapshot from `Snapshots` and restore it the same way.
-- A snapshot boot reports `systemd-remount-fs.service` as failed. This is expected.
-- Do not use `snapper rollback` or `snapper undochange` on the running system. karchy's rollback path is the boot menu and `limine-snapper-restore`.
-- An agent cannot drive the boot menu. Give the user steps 1 to 5 with the restore point's date and description before the restart.
+A rollback returns `/` to a restore point: packages and `/etc` go back, the home folder stays as it is. Do it only with the user's agreement. The steps are in the `karchy-troubleshoot` skill › Boot a snapshot and Restore a snapshot: boot the restore point from the boot menu's `Snapshots`, check that it works, then "Restore this snapshot" in its notification (`sudo limine-snapper-restore` by hand) and restart. An agent cannot drive the boot menu, so give the user those steps with the restore point's date and description before the restart. Do not use `snapper rollback` or `snapper undochange` on the running system.
 
 ## A kernel problem is not a snapshot problem
 

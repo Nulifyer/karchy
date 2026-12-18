@@ -8,7 +8,7 @@ Don't read raw `hyprctl clients` or `hyprctl workspaces` to answer the user. Hyp
 
 - Every monitor has its own workspaces 1-10, as the bar shows them. Hyprland numbers them globally in blocks of ten: its workspace 11 is the second monitor's workspace 1. A workspace from an unplugged monitor's block that sits on another monitor is a guest there, listed after the monitor's own.
 - A minimized window waits on `special:minimized`, tagged with the workspace it came from.
-- karchy's own windows (Settings, Quick install, Updates, Task manager, Virtual machines, Containers, Files) share the class `karchy-shell` and differ by title. Agent terminals share `org.karchy.agent` and keep the terminal's name in their first title.
+- karchy's own windows (Settings, Quick install, Updates, Task manager, Virtual machines, Containers, Agent screens, Files, Welcome) share the class `karchy-shell` and differ by title. Agent terminals share `org.karchy.agent` and keep the terminal's name in their first title.
 
 The commands below answer in karchy's terms: `monitor · workspace`, `minimized (from …)`, and each window's app by its name.
 

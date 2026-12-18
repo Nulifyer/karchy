@@ -59,7 +59,7 @@ Do not edit these files. Find the command that writes them.
 | `~/.local/state/karchy/current/theme`, `theme.name`, `background` | `karchy theme set`, `karchy theme bg set` |
 | `~/.local/state/karchy/fontconfig/font.conf` | `karchy font set`: the monospace font, included by `/etc/fonts/conf.d/50-karchy.conf`; the user's own rules go in `~/.config/fontconfig/fonts.conf` |
 | `~/.local/state/karchy/terminal/{foot.ini,kitty.conf,ghostty.conf,alacritty.toml}` | `karchy display text size`: the terminals' font size, included by their starter configs |
-| `~/.local/state/karchy/hypr/{displays,input,power}.lua` | `karchy-settings-displays`, `-input`, `-power` |
+| `~/.local/state/karchy/hypr/{displays,input,power,accessibility,keybindings}.lua` | `karchy-settings-displays`, `-input`, `-power`, `-accessibility`, `-keybindings` (from `~/.config/karchy/keybindings.json`) |
 | `~/.local/state/karchy/toggles/` | `karchy toggle`, `karchy hyprland toggle` |
 | `~/.local/state/karchy/migrations/` | `karchy-migrate`: one mark for each of the user's migrations done, and a `.log` for each that failed. The computer's are in `/var/lib/karchy/migrations/` |
 | `~/.local/state/karchy/clipboard/` | the clipboard history's pinned entries (`pinned.json` and one file each). Pin, unpin and delete them in the history (Super+V) or the bar's clipboard panel. The entries that are not pinned are in memory, in `$XDG_RUNTIME_DIR/karchy/clipboard`, and are gone at logout |
@@ -77,7 +77,7 @@ karchy calls these names: `theme-set <theme>`, `font-set <font>`, `battery-low <
 - A shell or bar value goes in `~/.config/karchy/shell.json`, through `karchy bar` or `karchy plugin` where they cover it.
 - Write only the keys that differ from the defaults. In `shell.json`, objects merge key by key, and an array or plain value replaces the default whole.
 - A hand-written value in `~/.config/hypr` wins over what Settings saved. If a Settings change has no effect, look for an override there.
-- Nothing loads shell plugins from the home folder. Plugins come from packages only.
+- Nothing loads shell plugins from the home folder. Plugins come from packages only. A bar widget of the user's own is an entry in `shell.json` with its command or its QML file in `~/.config/karchy/bar/` ([hyprland.md](hyprland.md)).
 
 ## Dev mode
 
