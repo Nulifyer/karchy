@@ -217,7 +217,7 @@ Those five are required. The optional ones:
 | `KARCHY_SECUREBOOT` | `auto` sets it up when the firmware is in Setup Mode; `yes`; `no` | `auto` |
 | `KARCHY_BEES` | `yes` or `no` | `yes` |
 | `KARCHY_CACHYOS_LEVEL` | `generic` skips CachyOS's CPU-tuned packages; otherwise the installer picks `v3`, `v4` or `znver4` from the CPU | from the CPU |
-| `KARCHY_KEYRING_KEY_FILE` | a key saved with `karchy keyring-key export`, so a home folder restored from a backup opens its saved passwords. Not with `KARCHY_ENCRYPT=login` | none |
+| `KARCHY_KEYRING_KEY_FILE` | a key saved with `karchy keyring key export`, so a home folder restored from a backup opens its saved passwords. Not with `KARCHY_ENCRYPT=login` | none |
 | `KARCHY_CONSOLE_FONT` | `karchy-10x20`, `karchy-12x24` or `karchy-16x32` | from the screen's height |
 | `KARCHY_REPO_SERVER`, `KARCHY_REPO_SIGLEVEL` | another `[karchy]` package repository | karchy's own |
 

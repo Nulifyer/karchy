@@ -53,7 +53,7 @@ Its pages:
 
 - Network, Bluetooth, Printers, Displays, Sound, Input, Keybindings
 - Appearance, Fonts, Notifications, Default apps, Startup apps
-- Power, Storage, Date & time, Language & region
+- Power, Storage, Date & time, Language & region, Accessibility
 - Users, Security, SSH & Git
 - About
 
@@ -117,7 +117,7 @@ The history is kept in memory and is empty again after a restart or after you si
 
 ## Install and remove apps
 
-**Quick install** (menu › Packages › Quick install) lists about 720 apps, fonts and optional features by category. In a category the apps sit under headings that say what they are for, such as Coding agents or Read and write email. Select what you want and press Install; installed apps show as installed, and you remove them the same way.
+**Quick install** (menu › Packages › Quick install) lists about 730 apps, fonts and optional features by category. In a category the apps sit under headings that say what they are for, such as Coding agents or Read and write email. Select what you want and press Install; installed apps show as installed, and you remove them the same way.
 
 ![The Quick install window: the categories on the left with how many apps each has, a search box, and the apps as rows with Install, or Installed and Open](screenshots/quick-install.png)
 
