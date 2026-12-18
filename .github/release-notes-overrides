@@ -85,3 +85,14 @@ dda710705c09dac3de3fe27096f9390e236dba0b fix(updates): checking for updates is q
 19f28c2b006ce7505469866cf10fa056f66c6855 fix(updates): one spinner while the window checks, on Check now
 748160e3f308934dcbccd0744e3091b2f293c641 -
 b20b12ad34a9602bf2501df58eef25be260973c6 fix(update): karchy update typed with no arguments installs updates again
+d437b269fec15ca633740009bdcb1573e3a13c76 -
+3a9b47136d29db51743ac580906865c0ff9a79bf -
+a1b24a3d2f4103bd84628d4e43b4cf80853361ed -
+0eaa47ec207fc7da979f74faff180a5b333079da -
+d25d3b962c9be52db93681f9a5137a70e498465a -
+5c4d88dae0c60fae328f197114b803c5059dc304 -
+358ad545b98ea2164df7a9f1278d568cdde15706 -
+466474a6d454048f09146db9401756c019046404 fix(displays): neighbouring displays stay touching when one changes size
+5af29c694c001a1afe6e83b3fcd0d0b18d228221 feat(commands): a command's subcommands each have a help row of their own
+cc74d9bedeb38712ba0ee59c344a993ff827bfe4 feat(commands): Tab completes karchy's commands, their arguments and theme, font and icon names
+88f6339f25e40932b29de175f98c95b6d25469c2 fix(commands): a command's arguments mean the same whatever files the folder holds
