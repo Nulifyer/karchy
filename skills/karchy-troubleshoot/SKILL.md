@@ -51,7 +51,7 @@ Use one of these when the log shows a hung component, not as a substitute for re
 | `karchy-restart-hyprctl` | Reloads Hyprland's configuration. |
 | `karchy-reload-desktop` | Reloads Hyprland, then restarts the shell. `karchy update` ends with it. A Hyprland that the update itself upgraded keeps its configuration until the user signs out. |
 | `karchy-restart-audio` | Restarts the audio services and recovers stuck USB audio devices. |
-| `karchy-restart-bluetooth` | Unblocks and restarts Bluetooth. |
+| `karchy-restart-bluetooth` | Unblocks Bluetooth, starts its service when it has stopped, and turns the adapter off and on, which disconnects devices for a moment. |
 | `karchy-restart-wifi` | Unblocks and restarts Wi-Fi. |
 | `karchy-restart-trackpad` | Unbinds and rebinds the trackpad's driver. |
 | `karchy-restart-terminal` | Reloads supported terminals after a config change. |

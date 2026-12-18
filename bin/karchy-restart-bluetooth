@@ -1,7 +1,26 @@
 #!/bin/bash
 
-# karchy:summary=Unblock and restart the bluetooth service.
+# karchy:summary=Unblock Bluetooth, start its service and turn the adapter off and on.
+
+# Stopped bluetoothd: starting it asks for an administrator's password.
+if ! systemctl is-active --quiet bluetooth.service; then
+  printf '%s\n\n' "$(karchy-i18n restartBluetooth.startingService)"
+  systemctl start bluetooth.service || exit $?
+fi
 
 printf '%s\n\n' "$(karchy-i18n restartBluetooth.unblockingBluetooth)"
 rfkill unblock bluetooth
-rfkill list bluetooth
+
+# Off and on resets an adapter that stopped finding or keeping devices, and
+# needs no password. Connected devices connect again by themselves.
+printf '%s\n\n' "$(karchy-i18n restartBluetooth.restartingAdapter)"
+bluetoothctl power off >/dev/null
+bluetoothctl power on >/dev/null
+rfkill list bluetooth || exit $?
+
+# rfkill translates the column; read it in the C locale.
+hard_blocks=$(LC_ALL=C rfkill --raw --noheadings --output HARD list bluetooth) || exit $?
+if grep -qx "blocked" <<<"$hard_blocks"; then
+  printf '\n%s\n' "$(karchy-i18n restartBluetooth.stillHardwareBlocked)" >&2
+  exit 1
+fi

@@ -35,7 +35,7 @@ A laptop with a black internal screen after undocking: run `karchy-hw-recover-in
 ## Audio, Bluetooth, input
 
 - Audio: `wpctl status` shows devices and the defaults. `journalctl --user -b -u pipewire -u wireplumber`. `karchy-restart-audio` restarts the services and recovers stuck USB audio devices.
-- Bluetooth: `rfkill list`, `bluetoothctl show`, `journalctl -b -u bluetooth`. `karchy-restart-bluetooth` unblocks and restarts it.
+- Bluetooth: `rfkill list`, `bluetoothctl show`, `journalctl -b -u bluetooth`. `karchy-restart-bluetooth` unblocks it, starts the service when it has stopped, and turns the adapter off and on.
 - Trackpad: `hyprctl devices`. `karchy-restart-trackpad` rebinds the driver.
 - Fingerprint: `karchy-hw-fingerprint` exits 0 when a reader is present.
 
