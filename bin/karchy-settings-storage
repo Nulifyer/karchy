@@ -647,6 +647,7 @@ manage() {
   case $word in
     dismissed) exit 130 ;;
     busy) fail "$(karchy-i18n settingsStorage.manage.busy)" ;;
+    storageBusy) fail "$(karchy-i18n settingsStorage.manage.storageBusy)" ;;
     inUse) fail "$(karchy-i18n settingsStorage.manage.inUse)" ;;
     byHand) fail "$(karchy-i18n settingsStorage.manage.byHand "$detail")" ;;
     gone | changed) fail "$(karchy-i18n settingsStorage.manage.changed)" ;;

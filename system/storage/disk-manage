@@ -47,18 +47,22 @@ the action's message.
 - /etc/fstab: only lines ending in karchy's marker are changed, found by the
   volume's own UUID, through a temporary file and a rename. A volume another
   line names by any name (UUID, LABEL, PARTUUID, PARTLABEL, a /dev path or
-  link, the /dev/mapper name /etc/crypttab opens it as) is refused. New lines
-  come from karchy-disk-fstab. Where another device has the volume's UUID (a
-  copy), its line, crypttab line, monthly check and key file stay: they are
-  the copy's too.
+  link, the /dev/mapper name /etc/crypttab opens it as) is refused. Each
+  change holds kept-storage's lock (/run/lock/karchy-kept-storage) from the
+  read to the rename. New lines come from karchy-disk-fstab. Where another
+  device has the volume's UUID (a copy), its line, crypttab line, monthly
+  check and key file stay: they are the copy's too.
 - Who is asking is PKEXEC_UID. Nothing else of the environment is read, and
   only packaged programs run, by absolute path.
 """
 
+import contextlib
+import fcntl
 import json
 import os
 import re
 import resource
+import signal
 import stat
 import subprocess
 import sys
@@ -68,6 +72,9 @@ from gi.repository import Gio, GLib
 
 UDISKS = "org.freedesktop.UDisks2"
 FSTAB = "/etc/fstab"
+# kept-storage's: one change of /etc/fstab at a time, waited for this long.
+LOCK = "/run/lock/karchy-kept-storage"
+LOCK_WAIT = 30
 MARKER = "# karchy-data-disk"
 KEYS = "/etc/cryptsetup-keys.d/"
 MIB = 1 << 20
@@ -413,6 +420,35 @@ class Work:
             if self.source(line) in names and not line.rstrip().endswith(MARKER):
                 raise Refused("byHand", fields[1] if len(fields) > 1 else "")
 
+    @staticmethod
+    @contextlib.contextmanager
+    def fstab_lock():
+        """kept-storage's lock, held while /etc/fstab is read and written again, so neither drops the other's line."""
+        handle = os.open(LOCK, os.O_WRONLY | os.O_CREAT | os.O_APPEND | os.O_NOFOLLOW | os.O_CLOEXEC, 0o644)
+
+        def late(*_):
+            raise Refused("storageBusy")
+
+        before = signal.signal(signal.SIGALRM, late)
+        try:
+            signal.alarm(LOCK_WAIT)
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX)
+            finally:
+                signal.alarm(0)
+            yield
+        finally:
+            signal.signal(signal.SIGALRM, before)
+            os.close(handle)
+
+    def change_fstab(self, change):
+        """/etc/fstab's lines replaced with change(lines), under the lock."""
+        with self.fstab_lock():
+            lines = self.fstab()
+            new = change(list(lines))
+            if new != lines:
+                self.write_fstab(new)
+
     def write_fstab(self, lines):
         now = os.lstat(FSTAB)
         if not stat.S_ISREG(now.st_mode) or now.st_uid != 0:
@@ -443,7 +479,7 @@ class Work:
     def forget(self, line):
         """The volume karchy kept is gone: its line, its monthly check and its empty folder go."""
         mount = line.split()[1]
-        self.write_fstab([other for other in self.fstab() if other != line])
+        self.change_fstab(lambda lines: [other for other in lines if other != line])
         if line.split()[2] == "btrfs":
             self.run("/usr/bin/systemctl", "disable", "--now", self.unit(mount))
         try:
@@ -454,16 +490,24 @@ class Work:
     def keep(self, path, name, access):
         """Mounted at /mnt/<name> from now on, as Windows gives a new internal volume a letter. False where that isn't done."""
         device = self.disks.device(path)
-        made = self.run("/usr/bin/karchy-disk-fstab", "line", device, str(self.uid), str(self.person.pw_gid), access, name, "new")
-        line = made.stdout.strip()
-        if made.returncode != 0 or not line.endswith(MARKER) or "\n" in line:
+        try:
+            # The folder karchy-disk-fstab picks is one no line uses, so the line goes in under the same lock.
+            with self.fstab_lock():
+                made = self.run("/usr/bin/karchy-disk-fstab", "line", device, str(self.uid), str(self.person.pw_gid), access, name, "new")
+                line = made.stdout.strip()
+                if made.returncode != 0 or not line.endswith(MARKER) or "\n" in line:
+                    return False
+                fields = line.split()
+                lines = self.fstab()
+                if lines and not lines[-1].endswith("\n"):
+                    lines[-1] += "\n"
+                os.makedirs(fields[1], mode=0o755, exist_ok=True)
+                self.write_fstab(lines + [line + "\n"])
+        except Refused as refused:
+            # Another change of kept storage is running: the volume is mounted for the person instead.
+            if refused.word != "storageBusy":
+                raise
             return False
-        fields = line.split()
-        lines = self.fstab()
-        if lines and not lines[-1].endswith("\n"):
-            lines[-1] += "\n"
-        os.makedirs(fields[1], mode=0o755, exist_ok=True)
-        self.write_fstab(lines + [line + "\n"])
         if self.run("/usr/bin/mount", fields[1]).returncode != 0:
             self.forget(line + "\n")
             return False
@@ -648,7 +692,7 @@ class Work:
             fields = line.split(None, 4)
             options = [o for o in fields[3].split(",") if not o.startswith("x-gvfs-name=")] + ["x-gvfs-name=" + encoded]
             new = " ".join(fields[:3] + [",".join(options), fields[4]])
-            self.write_fstab([new if other == line else other for other in self.fstab()])
+            self.change_fstab(lambda lines: [new if other == line else other for other in lines])
 
     # ----------------------------------------------------------------- resize
 

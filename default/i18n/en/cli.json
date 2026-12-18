@@ -1071,6 +1071,7 @@
   "settingsStorage.notMountedBtrfsFilesystem": "%1 is not a mounted btrfs filesystem; only those can be checked while in use.",
   "settingsStorage.inUseNotEjected": "%1 is in use, so the disk was not ejected. Close what has it open and try again.",
   "settingsStorage.manage.busy": "It is in use. Close what has it open and try again.",
+  "settingsStorage.manage.storageBusy": "Another change to this computer's storage is running. Try again when it has finished.",
   "settingsStorage.manage.inUse": "karchy is using it, so it can't be changed here.",
   "settingsStorage.manage.byHand": "/etc/fstab has its own line for it, at %1. Remove that line first.",
   "settingsStorage.manage.changed": "The disk changed in the meantime. Look at it again and start over.",

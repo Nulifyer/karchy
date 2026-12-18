@@ -15,12 +15,15 @@ tests/disk-manage.sh proves the changes themselves on a VM's disks.
 Run: python3 tests/disk-manage-rules.py [repository]
 """
 import contextlib
+import fcntl
 import importlib.machinery
 import importlib.util
 import io
 import os
 import sys
 import tempfile
+import threading
+import time
 import types
 
 REPO = os.path.realpath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), ".."))
@@ -316,6 +319,7 @@ with contextlib.suppress(dm.Refused):
 
 scratch = tempfile.mkdtemp(prefix="disk-manage-rules-")
 dm.FSTAB = os.path.join(scratch, "fstab")
+dm.LOCK = os.path.join(scratch, "lock")
 
 
 class Work(dm.Work):
@@ -415,5 +419,47 @@ work.take_down(lone)
 check("no copy: its fstab line goes", open(dm.FSTAB).readlines(), lines[:2])
 check("no copy: its monthly check goes", [r for r in work.ran if "btrfs-scrub" in r],
       ["/usr/bin/systemctl disable --now btrfs-scrub@mnt-Solo.timer"])
+
+# kept-storage's lock is held from the read of /etc/fstab to its rename, so a
+# line kept-storage writes meanwhile stays.
+fstab("UUID=root / btrfs defaults 0 0")
+held, release = threading.Event(), threading.Event()
+
+
+def kept_storage():
+    with open(dm.LOCK, "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        held.set()
+        release.wait()
+        with open(dm.FSTAB, "a") as file:
+            file.write("//nas/share /mnt/share cifs nofail 0 0 # karchy-kept-mount\n")
+
+
+other_change = threading.Thread(target=kept_storage)
+other_change.start()
+held.wait()
+threading.Timer(0.3, release.set).start()
+started = time.monotonic()
+work.change_fstab(lambda lines: lines + ["UUID=new /mnt/New btrfs nofail 0 0 # karchy-data-disk\n"])
+other_change.join()
+check("the lock: disk-manage waits for kept-storage's change", time.monotonic() - started >= 0.25, True)
+check("the lock: and keeps the line written meanwhile", [line.split()[1] for line in open(dm.FSTAB)], ["/", "/mnt/share", "/mnt/New"])
+dm.LOCK_WAIT = 1
+with open(dm.LOCK, "a") as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    try:
+        work.change_fstab(lambda lines: [])
+        check("the lock: held too long", "changed", "storageBusy")
+    except dm.Refused as refused:
+        check("the lock: held too long", refused.word, "storageBusy")
+check("the lock: …and nothing changed", len(open(dm.FSTAB).readlines()), 3)
+os.symlink(os.path.join(scratch, "elsewhere"), os.path.join(scratch, "link"))
+dm.LOCK = os.path.join(scratch, "link")
+try:
+    work.change_fstab(lambda lines: [])
+    check("the lock: a link in its place isn't followed", "followed", "refused")
+except OSError:
+    check("the lock: a link in its place isn't followed", os.path.exists(os.path.join(scratch, "elsewhere")), False)
+dm.LOCK = os.path.join(scratch, "lock")
 
 sys.exit(fails)
