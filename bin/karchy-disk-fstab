@@ -27,7 +27,8 @@
 # have no owners of their own: the mount gives every file the user as owner
 # and a mode, umask=000 for everyone or umask=077 for only them. Linux
 # filesystems keep their own ownership; who can use one is set on its top
-# folder once it is mounted (/usr/lib/karchy/kept-storage disk-access). The
+# folder once it is mounted (/usr/lib/karchy/kept-storage disk-access, and
+# /usr/lib/karchy/disk-manage for a volume it makes). The
 # installer's own btrfs disks (new, or without that word an encrypted
 # volume crypttab opens) also get compress=zstd:1, as the system disk has.
 

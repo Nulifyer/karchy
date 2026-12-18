@@ -183,7 +183,7 @@ root /usr/lib/karchy/app-access helper,pkexec no-errexit env:KARCHY_APP_ACCESS_F
 root /usr/lib/karchy/app-access-full-control pkexec -- sets that variable and runs one of the two (its own prompt warns the administrator)
 root /usr/lib/karchy/restore-point helper,pkexec no-errexit -- one snapper snapshot (administrator every time)
 root /usr/lib/karchy/storage-cleanup pkexec no-errexit -- pacman's cache and orphans (administrator)
-root /usr/lib/karchy/kept-storage helper,pkexec no-errexit -- fstab lines for kept shares and disks (administrator every time); KARCHY_KEPT_FSTAB only when not root
+root /usr/lib/karchy/kept-storage pkexec no-errexit -- fstab lines for kept shares and disks (administrator every time); KARCHY_KEPT_FSTAB only when not root
 root /usr/lib/karchy/disk-manage pkexec env:PKEXEC_UID -- formats, resizes, renames and deletes volumes of internal disks (administrator every time); refuses what the running system uses; PKEXEC_UID is whose a new volume is, set by pkexec itself
 root /usr/share/karchy/bin/karchy-disk-fstab helper env:KARCHY_FSTAB env:KARCHY_CRYPTTAB -- prints one fstab line and writes nothing; only the installer sets the two, for the system it installs, and disk-manage starts it with an environment of its own
 root /usr/lib/karchy/kept-shares helper -- mounts and unmounts kept shares by reachability

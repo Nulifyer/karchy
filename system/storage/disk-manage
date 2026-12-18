@@ -52,8 +52,9 @@ the action's message.
   read to the rename. New lines come from karchy-disk-fstab. Where another
   device has the volume's UUID (a copy), its line, crypttab line, monthly
   check and key file stay: they are the copy's too.
-- Who is asking is PKEXEC_UID. Nothing else of the environment is read, and
-  only packaged programs run, by absolute path.
+- Who is asking is PKEXEC_UID; a new volume's top folder is theirs. Nothing
+  else of the environment is read, and only packaged programs run, by
+  absolute path.
 """
 
 import contextlib
@@ -64,6 +65,7 @@ import re
 import resource
 import signal
 import stat
+import struct
 import subprocess
 import sys
 import tempfile
@@ -84,6 +86,9 @@ DEVICE = re.compile(r"/dev/[A-Za-z0-9._/+-]{1,250}")
 LEAST_FREE = 100 * MIB
 LEAST_VOLUME = 64 * MIB
 OWN_MOUNTS = ("/mnt/", "/media/", "/run/media/")
+# A default ACL of rwx for the owner, the group and others (system.posix_acl_default as the kernel reads it): what anyone makes in a
+# volume for everyone stays everyone's whatever their umask, as kept-storage's disk-access sets it.
+EVERYONE_ACL = struct.pack("<I", 2) + b"".join(struct.pack("<HHI", tag, 7, 0xFFFFFFFF) for tag in (0x01, 0x04, 0x20))
 MEMBERS = ("LVM2_member", "zfs_member", "bcache", "drbd", "ceph_bluestore")
 # By udisks' own names: the longest name in characters (bytes for the two that
 # count them), and whether it can be changed while mounted.
@@ -514,7 +519,7 @@ class Work:
         if fields[2] == "btrfs":
             self.run("/usr/bin/systemctl", "enable", "--now", self.unit(fields[1]))
         if fields[2] in ("btrfs", "ext4"):
-            self.run("/usr/lib/karchy/kept-storage", "disk-access", fields[1], access, env={"PKEXEC_UID": str(self.uid)})
+            self.give_top(fields[1], access)
         return True
 
     # --------------------------------------------------------------- mounting
@@ -525,11 +530,22 @@ class Work:
         options = {"as-user": GLib.Variant("s", self.person.pw_name)} if self.root else {}
         where = self.disks.call(inside, "Filesystem", "Mount", "(a{sv})", options)[0]
         if own and self.root:
-            handle = os.open(where, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            try:
-                os.fchown(handle, self.uid, self.person.pw_gid)
-            finally:
-                os.close(handle)
+            self.give_top(where)
+
+    def give_top(self, where, access=None):
+        """A new filesystem's top folder (root's, 0755) is the person's who made it, standard user or administrator. With access, who
+        else may use it, as kept-storage's disk-access sets it: "me" theirs alone, "everyone" 0777 with a default ACL that passes rwx
+        on. Opened without following a link, and changed through that handle."""
+        handle = os.open(where, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            os.fchown(handle, self.uid, self.person.pw_gid)
+            if access == "me":
+                os.fchmod(handle, 0o700)
+            elif access == "everyone":
+                os.fchmod(handle, 0o777)
+                os.setxattr(handle, "system.posix_acl_default", EVERYONE_ACL)
+        finally:
+            os.close(handle)
 
     def unmount(self, path):
         for _ in range(64):

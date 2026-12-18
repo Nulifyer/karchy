@@ -325,9 +325,11 @@ dm.LOCK = os.path.join(scratch, "lock")
 class Work(dm.Work):
     """disk-manage's Work as root, with the programs it runs recorded and /etc/fstab's ownership not asked of a test's file."""
 
+    answers = {}
+
     def run(self, *command, env=None):
         self.ran.append(" ".join(command))
-        return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+        return types.SimpleNamespace(returncode=0, stdout=self.answers.get(command[0], ""), stderr="")
 
     def write_fstab(self, lines):
         with open(dm.FSTAB, "w") as file:
@@ -461,5 +463,43 @@ try:
 except OSError:
     check("the lock: a link in its place isn't followed", os.path.exists(os.path.join(scratch, "elsewhere")), False)
 dm.LOCK = os.path.join(scratch, "lock")
+
+# A new internal volume karchy keeps: its top folder is the person's who made
+# it, a standard user too (kept-storage's disk-access is an administrator's),
+# and as open as asked. The mount here is a folder of the test's.
+def acl(path):
+    try:
+        return os.getxattr(path, "system.posix_acl_default")
+    except OSError:
+        return None
+
+
+for access, mode, default in (("everyone", 0o777, dm.EVERYONE_ACL), ("me", 0o700, None)):
+    top = os.path.join(scratch, f"mnt-{access}")
+    Work.answers = {"/usr/bin/karchy-disk-fstab": f"UUID=new{access} {top} btrfs nofail 0 0 # karchy-data-disk\n"}
+    work.ran = []
+    fstab("UUID=root / btrfs defaults 0 0")
+    os.mkdir(top, 0o755)
+    try:
+        os.setxattr(top, "system.posix_acl_default", dm.EVERYONE_ACL)
+        os.removexattr(top, "system.posix_acl_default")
+    except OSError:
+        print(f"skip keep() for {access}: this file system has no ACLs")
+        continue
+    kept_it = work.keep(original, "Data", access)
+    info = os.stat(top)
+    check(f"keep for {access}: kept, its top folder the person's", (kept_it, info.st_uid, info.st_gid),
+          (True, os.getuid(), os.getgid()))
+    check(f"keep for {access}: its mode", oct(info.st_mode & 0o7777), oct(mode))
+    check(f"keep for {access}: its default ACL", acl(top), default)
+    check(f"keep for {access}: kept-storage isn't asked", [r for r in work.ran if "kept-storage" in r], [])
+Work.answers = {}
+link = os.path.join(scratch, "top-link")
+os.symlink(scratch, link)
+try:
+    work.give_top(link, "everyone")
+    check("give_top: a link where the folder was isn't followed", "followed", "refused")
+except OSError:
+    check("give_top: a link where the folder was isn't followed", oct(os.stat(scratch).st_mode & 0o777) != "0o777", True)
 
 sys.exit(fails)
