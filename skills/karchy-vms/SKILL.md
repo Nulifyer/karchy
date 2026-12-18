@@ -5,17 +5,15 @@ description: Use on a karchy system for virtual machines run by `karchy vm`, to 
 
 # karchy virtual machines
 
-To test or isolate something, check first that a VM is the right place: the `karchy-where-to-run` skill decides.
-
 karchy runs QEMU/KVM directly, as the user, with no libvirt. Do not reach for `virsh`, `virt-install` or libvirt XML. Every operation goes through `karchy vm` (the same program as `karchy-vm`). The VMs panel and window call the same command, so a change made here shows there.
 
-Run `karchy vm` with a wrong argument to print the full usage. The header of `/usr/share/karchy/bin/karchy-vm` is the reference.
+`karchy vm` lists the VMs and `karchy vm --help` prints the usage; `karchy-vm-drive --help` gives the details of `type`, `key`, the pointer and `exec`. The header of `/usr/share/karchy/bin/karchy-vm` is the reference.
 
 ## Change rules
 
 Follow the change rules in the `karchy` skill. Creating, starting, stopping and `set` on a VM the user asked for are small changes: do them, then say what changed. Ask before you create or clone one for a test of your own: it takes disk space and time. These count as large, so describe them and get the user's agreement first:
 
-- `karchy vm delete` and `karchy vm snapshot restore|delete`. Delete removes the folder and the disk and cannot be undone.
+- `karchy vm delete` and `karchy vm snapshot restore|delete`. Delete removes the folder and the disk and cannot be undone. Once the user agrees: `karchy vm delete <name> --yes`, with the VM stopped (without a terminal it refuses to run without `--yes`).
 - `karchy vm kill`, which forces the VM off.
 - Adding or removing the feature, and anything else that needs `sudo`.
 - Editing or replacing `disk.qcow2`, `vars.fd` or `tpm/` by hand.
@@ -41,24 +39,16 @@ A VM name starts with a letter or digit and uses letters, digits, `.`, `_` and `
 
 ## Check the feature first
 
-Virtual machines is one of karchy's own apps, installed from Quick install, and QEMU comes with it. Check before anything else:
+`karchy-feature-vms status` says `installed` or `available`. While it is `available`, the user adds Virtual machines from Quick install › karchy (`karchy quick-install install vms` in a terminal). Removing it refuses while a VM runs and keeps `~/VMs`.
 
-```bash
-karchy-feature-vms status     # installed | available
-ls -l /dev/kvm
-```
-
-If the status is `available`, the user adds it from Quick install › karchy › Virtual machines (`karchy quick-install window @karchy`), or with `karchy quick-install install vms` in a terminal. It installs `qemu-desktop`, `edk2-ovmf`, `swtpm` and `spice-gtk` with `sudo`, and `passt` where it is missing. Removing it (`karchy quick-install remove vms`) refuses while a VM runs and keeps `~/VMs`.
-
-`karchy vm start` needs a writable `/dev/kvm`. If the device is missing, virtualization (Intel VT-x or AMD-V) is off in the firmware settings, and only the user can turn it on. If the device exists but is not writable, the feature's install step adds the user to the `kvm` group, which takes effect at the next sign-in. Another person on the same computer gets the group from "Set up for me" on Virtual machines in Quick install (`karchy quick-install apply setup vms` in their desktop session, with an administrator's password).
+`karchy vm start` needs a writable `/dev/kvm` (`ls -l /dev/kvm`). With no device, virtualization (Intel VT-x or AMD-V) is off in the firmware settings, which only the user can change. A device that isn't writable means the user isn't in the `kvm` group yet: the feature's install adds the person who installed it, from their next sign-in, and anyone else gets it from "Set up for me" on Virtual machines in Quick install (`karchy quick-install apply setup vms` in their desktop session, with an administrator's password).
 
 ## Create and run
 
 ```bash
-karchy vm create <name> --iso <file> [--os linux|windows] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot]
-karchy vm create <name> --from <image> [--os linux|windows] [--disk 64G] [--ram 4G] [--cpus N]
+karchy vm create <name> [--iso <file> | --from <image>] [--os linux|windows] [--disk 64G] [--ram 4G] [--cpus N] [--tpm] [--secureboot]
 karchy vm start <name> [--iso <file>]
-karchy vm open <name>            # the screen, in spicy
+karchy vm open <name>            # the screen, in spicy, on the user's desktop
 karchy vm stop <name> [--timeout SEC]
 karchy vm restart <name> [--timeout SEC]
 karchy vm clone <name> <new-name>
@@ -68,17 +58,17 @@ karchy vm status <name> [--json]
 
 - The disk boots first. While the disk is empty, the firmware falls through to the ISO saved in `vm.conf`. `start --iso <file>` boots that ISO first, for one boot only.
 - `create --from <image>` makes the VM from a disk that already holds a system, in place of an empty one: a qcow2, raw (`.img`), VMDK, VDI, VHDX or VHD file, from QEMU, VMware, VirtualBox or Hyper-V. The image is copied into the VM's folder as `disk.qcow2`, converted where needed, and stays as it was. The copy keeps the image's disk size; `--disk` grows it and can't be smaller. The copy of a large disk takes minutes; a terminal shows how far it is, and a copy that fails or is stopped leaves no VM.
-- The image's partitions pick the settings it most likely boots with: the Windows profile when they are Windows' (`--os` decides otherwise), BIOS (`uefi=no`) when the disk has no EFI system partition, and a SATA disk for a Linux image in another program's format, whose system may have no VirtIO driver at boot. `create` prints the firmware and disk it chose, and the two commands that switch them. An imported VM that doesn't boot usually needs the other one: `karchy vm set <name> uefi yes|no` or `karchy vm set <name> disk_bus virtio|sata`. A UEFI system that still stops at the firmware has no boot entry in the VM's new `vars.fd` and no `\EFI\BOOT\BOOTX64.EFI`; start its boot loader from the firmware's menu (Boot Maintenance Manager › Boot From File) once, then install the fallback path from inside the guest.
+- The image's partitions pick the settings it most likely boots with: the Windows profile when they are Windows' (`--os` decides otherwise), BIOS (`uefi=no`) when an MBR disk has no EFI partition or a GPT disk has a BIOS boot partition and no EFI system partition, and a SATA disk for a Linux image in another program's format, whose system may have no VirtIO driver at boot. `create` prints the firmware and disk it chose, and the two commands that switch them. An imported VM that doesn't boot usually needs the other one: `karchy vm set <name> uefi yes|no` or `karchy vm set <name> disk_bus virtio|sata`. A UEFI system that still stops at the firmware has no boot entry in the VM's new `vars.fd` and no `\EFI\BOOT\BOOTX64.EFI`; start its boot loader from the firmware's menu (Boot Maintenance Manager › Boot From File) once, then install the fallback path from inside the guest.
 - `create --from` refuses (exit 5) a file that is not such a disk image, an installer ISO (that is `--iso`), an encrypted image, and an image that reads another file: one with a backing file or data file, or a VMDK whose parts are not `.vmdk` files beside it. Such an image could put any file the user can read on the guest's disk. Merge it into one whole image with the tool that made it first; do not work around the refusal.
 - A cloud image (one made for cloud-init) imports and boots, but karchy gives a VM no cloud-init data, so the image gets no user or password from it. Use an image whose login is known, or an installer ISO.
 - A VM runs headless and keeps running when its window closes, when the shell restarts and after `open` exits. Closing `spicy` does not stop it.
-- `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command exits 4; `status --json` then has `"shutdown_ignored": true`, which the panel and window show as "Didn't shut down", until the VM stops, a shutdown is asked for again or `open` shows its screen. A karchy guest shuts down from its login screen; signed in, the power button opens its power menu, so it stays up. Only then consider `kill`, with the user's agreement.
+- `stop` sends an ACPI power-off over QMP and waits, 90 seconds by default. A guest that ignores the power button stays up and the command exits 4; `status --json` then has `"shutdown_ignored": true`, which the panel and window show as "Didn't shut down", until the VM stops, a shutdown is asked for again or `open` shows its screen. Run without a terminal, as an agent runs it, a `stop` that gives up also sends the user a notification, "<name> didn't shut down", so tell them what it was. A karchy guest shuts down from its login screen; signed in, the power button opens its power menu, so it stays up. Only then consider `kill`, with the user's agreement.
 - `restart` is `stop` then `start`, and exits as `stop` does when the guest stays up.
 - `clone` copies a stopped VM's whole folder under a new name: settings, disk with its snapshots, UEFI variables, TPM state and shared folders. On btrfs the copy shares the disk's blocks until either VM writes them. The copy is the same installed system, so give a Windows or Linux guest its own computer name inside it when both run on a network.
 - `start` fails with QEMU's own message when a setting is wrong, for example a missing ISO or more memory than the host has.
 - Use `--json` output when you need state. The `state` field is `running`, `starting`, `stopping` or `stopped`. `busy` is `{"action", "since"}` while a `karchy vm` command changes the VM (whoever ran it: the panel, the window, a terminal), else null; `failed` is `{"action", "at", "message"}` after one that failed, until the next change. Actions are `create`, `start`, `stop`, `restart`, `kill`, `clone`, `set:<key>`, `share`, `snapshot-create`, `snapshot-restore`, `snapshot-delete` and `delete`.
 - A VM takes one change at a time: another command on it while one runs fails with "is busy with another change". `kill` is the exception, so a shutdown that is still waiting can be forced.
-- `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` and `karchy vm choose-disk` open the desktop's Open dialog (Files, D-207), for an installer ISO or a disk image, and print the path. All three need the desktop session.
+- `karchy vm manage [name]` opens the VMs window. `karchy vm choose-iso` and `karchy vm choose-disk` open the desktop's Open dialog (Files, D-207), for an installer ISO or a disk image, and print the path. All three need the desktop session, and like `open` they put a window on the user's desktop: ask first. To see a VM yourself, use `screenshot`.
 
 ## Work inside a running VM
 
@@ -97,7 +87,7 @@ karchy vm exec <name> [--user] [--timeout SEC] [--] <command>
 - `exec` is the surest way to set something up or read a result. Use the pointer and keys for what only a person at the screen does: a dialog, a sign-in screen, the boot menu, an installer.
 - `exec` runs a shell command as root in a Linux guest and needs `qemu-guest-agent` running there (a karchy guest has it). It prints the command's output when it ends and exits with its status: 124 when `--timeout` stopped it, 125 when it could not be run. `exec <name> -` reads a script from standard input. `--user` runs it as who is signed in to a karchy guest's desktop, in their session, for `karchy`, `hyprctl` or opening an app.
 - To leave a program running in the guest, use `setsid -f <program> >/dev/null 2>&1 </dev/null`. A command that keeps its output open keeps `exec` waiting.
-- Keys and pointer work without anything in the guest, also at the firmware, the disk password and an installer. `type` types as a US keyboard does, so the guest needs the US layout for symbols. It presses Enter only with `--enter`.
+- Keys and pointer work without anything in the guest, also at the firmware, the disk password and an installer. `type` types as a US keyboard does, so the guest needs the US layout for symbols, and refuses a character a US keyboard can't type. A newline in the text is Enter and a tab is Tab; `--enter` adds an Enter at the end.
 - Take a screenshot before and after a click. The command says it sent the click, not what it hit.
 - With two screens, `--screen 2` on `screenshot`, `click`, `drag` and `scroll` means the second one, which has to be turned on in the guest.
 
@@ -130,7 +120,7 @@ karchy vm set <name> <key> <value>
 - `net=user`, the default, is QEMU's user-mode network. It shares this computer's connection, through its VPN when one is on. Out of the guest it reaches everything this computer reaches: the internet, the local network and its router, and this computer's own servers, including ones that listen only on `127.0.0.1` (the guest finds them at `10.0.2.2`). Nothing on this computer or the local network reaches into the guest.
 - `net=passt` ("Outside only" in the window) runs the guest's network through `passt`, which QEMU starts and stops with the VM. It shares this computer's connection and routing in the same way, VPN included, and reaches the internet, the local network and its router. It leaves this computer out: no address in the guest stands for it, so servers that listen only on `127.0.0.1` are out of reach, `10.0.2.2` included, and the guest carries this computer's own network address, so nothing of this computer answers there either. A server here that listens on every address can still be reached at another address this computer has, such as a VPN's or a container network's. Names resolve through this computer's resolver. Nothing reaches into the guest.
 - `net=none` gives the guest no network at all.
-- For code you do not trust, set `net=none`. When that code needs the network, ask the user first, then use `net=passt` and say that it still reaches the internet and the local network. `karchy vm` has no port forwarding and no bridge. Say so instead of inventing one.
+- `karchy vm` has no port forwarding and no bridge. Say so instead of inventing one. Which network untrusted code gets is the `karchy-where-to-run` skill's rule.
 - `gl=yes` applies to `display=virtio` only. The guest's 3D runs on the host's GPU (virgl), and QEMU reads each frame back for the viewer and for `screenshot`. It needs a render node in `/dev/dri`.
 - `screens=2` gives the guest a second display output; `open` shows each in its own spicy window.
 - Changing `disk_bus` or `uefi` on an installed guest can stop it from booting. Take a snapshot first.
@@ -151,8 +141,7 @@ karchy vm share list <name> [--json]
 - A karchy guest mounts every shared folder at boot by itself (see karchy as a guest). Any other Linux guest mounts each by hand: `share list --json` gives each folder's `mount_command`, for example `sudo mkdir -p /mnt/docs && sudo mount -t 9p -o trans=virtio,version=9p2000.L,ro docs /mnt/docs`.
 - Files the guest writes there belong to the user on the host. `--read-only` keeps the guest from changing anything in it.
 - `add`, `set` and `remove` need the VM stopped.
-- In `vm.conf` each one is a line `folder=<share>|<rw|ro>|<guest path or empty>|<host folder>`. A VM made before several folders existed may still have `share=` and `share_readonly=`: it reads as the share `share`, and the next change writes the new line.
-- Windows has no 9p driver, so the window offers shared folders for Linux guests only.
+- In `vm.conf` each one is a line `folder=<share>|<rw|ro>|<guest path or empty>|<host folder>`.
 
 ## Snapshots
 
@@ -179,14 +168,14 @@ karchy vm create win11 --os windows --iso ~/Downloads/Win11.iso
 
 ```bash
 karchy vm logs <name>                                  # last 100 journal lines of the unit
-journalctl --user -u karchy-vm-<name>.service -b       # the full log; the first line is the QEMU command
+journalctl --user -u karchy-vm-<name>.service -b       # the full log; each start's line `Starting: …` is the QEMU command
 systemctl --user status karchy-vm-<name>.service
 karchy vm screenshot <name> <file.png> [--screen 2]    # what the screen shows, without opening a window
 ```
 
 - "`<command>` is missing" from `karchy vm` means the feature is not installed.
 - "the VM has a TPM but swtpm is missing" means the same, or `swtpm` was removed.
-- "net=passt needs passt, which is not installed" means `passt` was removed, or Virtual machines was added before karchy used it. `sudo pacman -S passt` adds it.
+- "net=passt needs passt, which is not installed": `sudo pacman -S passt` adds it.
 - `open` reports "no display socket" when the VM is not fully up. Check `status` and the log.
 - `karchy vm` exits 1 on an error, 2 when it was called wrongly, 3 when the ISO given to `create`, `start --iso` or `set <name> iso` is missing, 4 when `stop` gave up on a guest that ignored the shutdown, and 5 when the disk image given to `create --from` can't be a VM's disk. Its messages are in the person's language; the exit status is the same in every language.
 - `screenshot` of a VM with 3D on reads the first screen through the viewer's socket (`spicy-screenshot`); `--screen 2` is refused there.
