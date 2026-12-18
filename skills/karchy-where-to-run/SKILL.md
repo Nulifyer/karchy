@@ -1,6 +1,6 @@
 ---
 name: karchy-where-to-run
-description: Use on a karchy system to decide where to run, try or test software before you start it, whether on this computer, in your browser, on an agent screen, on the user's desktop, in a container or in a VM. Load it when the work has a window or a web page, needs root, another distro or toolchain, a database or other throwaway service, a system service or a driver, or when the code is untrusted or destructive. It also holds the rules for what you start, which are names, ports, cleanup and saved files. Not for changing this computer's own settings or packages (use karchy), and not needed for a project's ordinary build or unit tests.
+description: Use on a karchy system to choose where to run, try or test software before you start it. Load it when the work opens a window or a web page, needs root, another distro or toolchain, a throwaway service such as a database, a system service or a driver, or runs untrusted or destructive code, and for the names, ports, cleanup and saved files of what you start. Not for changing this computer's settings or packages (use karchy), nor for a project's ordinary build or tests that open no window.
 ---
 
 # Where to run and test software
@@ -15,7 +15,7 @@ Answer two questions: where it runs, and how you look at it. Answer them for eac
 
 1. **A VM** (`karchy-vms`) when you are checking the kernel, boot, disks, a driver, the firewall, sign-in or a system service (systemd, polkit, the system D-Bus), when it needs another operating system, or when you do not trust the code.
 2. **A container** (`karchy-podman`, where karchy's Podman setup is installed) when it needs root, packages or a toolchain this computer does not have, another distro, an old library, a throwaway service such as a database, or several machines that talk to each other, or when it could delete files outside its own folder.
-3. **This computer**, as the user, for everything else. Give a program that would write to the settings of an app the user uses its own profile folder.
+3. **This computer**, as the user, for everything else. Give a program that would write to the settings of an app the user uses its own profile folder; on an agent screen every program already writes to a copy of the user's settings.
 
 **How you look at it.** Take the first that fits.
 
@@ -32,10 +32,11 @@ Examples:
 | Job | Where |
 | --- | --- |
 | Unit tests, a command-line tool | This computer, terminal |
+| Tests that open windows (GTK or Qt widget tests, headed Electron or Playwright) | This computer, on an agent screen: `karchy agent screen open --no-wait -- <command>`, then `wait <screen> --exit` |
 | A web app that needs Postgres | The app here, Postgres in a container, your browser |
 | A change in a GTK, Qt or Electron app | The app here, an agent screen |
 | "Does it build on Ubuntu 22.04?" | A container |
-| An install script the user found online | A VM with `net none`. If the script needs the network, ask first, then use `net passt`, which keeps this computer's own servers out of its reach |
+| An install script the user found online | A VM with `net none`. If the script needs the network, ask first, then use `net passt`, which keeps out this computer's servers that listen only on `127.0.0.1` |
 | A package's systemd unit that starts at boot | A VM |
 | CUDA or other GPU compute | This computer, or a container with the GPU. A VM has no real GPU |
 
@@ -47,9 +48,9 @@ Use a heavier place only for something the lighter one lacks, and be able to nam
 | --- | --- | --- |
 | This computer | Anything: the program has the user's files, keys and network | Use root unless the user types a password |
 | Its own profile or `HOME` | Programs that ignore `HOME` (Java reads the home folder from the account), dconf settings, the keyring, user services | |
-| An agent screen | Anything: it is this computer. The program has the user's files, keys and network, and a copy of their settings | Ask for a password, show a notification or tray icon, show how karchy's own desktop behaves, or run the app this chat runs in |
+| An agent screen | The user's files, network and servers: programs run as the user, on this computer. Their settings are a copy that goes with the screen, and the keyring, notifications and karchy's portal are out of their reach | Ask for a password, show a notification or tray icon, show how karchy's own desktop behaves, or run the app this chat runs in |
 | A container | Folders you mount into it, the internet and the local network, and servers on this computer that listen on every address. One that listens only on `127.0.0.1` is out of its reach unless you use the host's network | Load kernel modules, boot, or publish a port below 1024 |
-| A VM | Folders you share into it. With `net=user`, the default, everything this computer's connection reaches: the internet, the VPN, the local network, and servers on this computer, even ones on `127.0.0.1`. With `net=passt`, the same without the servers that listen only on this computer. For code you do not trust, turn it off: `karchy vm set <name> net none`. Ask the user before you give that code the network | Use real hardware or the real GPU, be reached from this computer or from another VM. You can see its screen, click, type and run commands in it (`karchy-vms`), only in a VM you created or cloned or one the user named |
+| A VM | Folders you share into it. With `net=user`, the default, everything this computer's connection reaches: the internet, the VPN, the local network, and servers on this computer, even ones on `127.0.0.1`. With `net=passt`, the same without the servers that listen only on this computer. For code you do not trust, turn it off: `karchy vm set <name> net none`. Ask the user before you give that code the network | Use real hardware or the real GPU, be reached from this computer or from another VM |
 
 ## When the place is missing
 
@@ -57,7 +58,7 @@ Ask the user. Never step down to a lighter place because the right one is not th
 
 - Containers: `karchy containers engine` fails when there is no engine. Which one to install is the user's choice.
 - Agent screens: `karchy agent screen start` says when they are not installed. The user adds them from Quick install › karchy › Agent screens (`karchy quick-install window @karchy`).
-- VMs: `karchy-feature-vms status` prints `available` when the feature is not installed. `karchy vm list` shows the VMs there are. A new VM needs an ISO and an installation.
+- VMs: `karchy-feature-vms status` prints `available` when the feature is not installed. `karchy vm list` shows the VMs there are. A new VM needs an ISO and an installation, or a disk image that already holds a system (`karchy vm create <name> --from <image>`).
 
 Also ask before you create or clone a VM, before you use a real server, and when nothing above fits (a driver for this computer's own hardware, a public address, a network between VMs).
 
