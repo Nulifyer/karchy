@@ -96,6 +96,12 @@ def prepare(argv, env, profiles):
             extra += [f"--user-data-dir={folder}", "--password-store=basic"]
             if os.path.basename(path) not in EDITORS:
                 extra += ["--no-first-run", "--no-default-browser-check"]
+            else:
+                # A new profile is a first run: without this a sign-in dialog
+                # covers the window. And the person's extensions stay theirs.
+                extra.append("--skip-welcome")
+                if not any(a.startswith("--extensions-dir") for a in rest):
+                    extra.append(f"--extensions-dir={folder / 'extensions'}")
         if not any(a.startswith("--ozone-platform") for a in rest):
             extra.append("--ozone-platform=wayland")
         return [*head, *extra, *rest], kind

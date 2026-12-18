@@ -260,6 +260,16 @@ def screens():
         check(f"wrong arguments: {args}", run(*args).returncode, 2)
     check("a screen that isn't there", run("windows", "screen-zzzzzz").returncode, 1)
 
+    sys.path.insert(0, str(HERE.parents[1] / "default/agent-screen"))
+    import apps
+    profiles = FILES / "profiles-test"
+    argv = apps.prepare(["code", "."], {"PATH": "/nowhere"}, profiles)[0]
+    check("an editor skips its first run, with extensions of its own", [a for a in argv if a.startswith(("--skip", "--ext"))],
+          ["--skip-welcome", f"--extensions-dir={profiles}/code/extensions"])
+    argv = apps.prepare(["code", "--user-data-dir=/x", "."], {"PATH": "/nowhere"}, profiles)[0]
+    check("but not in a profile of the caller's", [a for a in argv if a.startswith(("--skip", "--ext"))], [])
+    shutil.rmtree(profiles)
+
 
 def ends():
     for what, how in (("keeper", ["pkill", "-9", "-f", "[k]eeper.py"]), ("sway", ["pkill", "-9", "-x", "sway"])):

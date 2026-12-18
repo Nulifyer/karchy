@@ -42,7 +42,7 @@ What a program gets there:
 | --- | --- |
 | Most | Nothing: they read and write the settings and data in the user's home |
 | GNOME apps | They start with the user's dconf settings. Changes stay on the screen and go when it closes |
-| Browsers, Electron apps, VS Code, LibreOffice | A new profile for this screen, without the user's logins, history or extensions. It is deleted when the screen closes |
+| Browsers, Electron apps, VS Code, LibreOffice | A new profile for this screen, without the user's logins, history or extensions. It is deleted when the screen closes. VS Code starts without its welcome and sign-in |
 
 - `start --temp-home` gives a throwaway home folder, for a program whose settings you must not change or a first run. Java programs ignore it.
 - `start --gpu` draws with the graphics card, for a program that needs OpenGL or Vulkan. `start --sound` lets the user hear it.
