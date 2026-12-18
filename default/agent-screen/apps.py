@@ -71,8 +71,8 @@ def kind_of(path):
             return kind
     real = Path(os.path.realpath(path))
     # An Electron app: its own copy of Chromium beside it, or a script that
-    # starts the system's Electron.
-    if any((real.parent / n).exists() for n in ("chrome_100_percent.pak", "resources/app.asar", "chrome-sandbox")):
+    # starts the system's Electron or a program that has one beside it.
+    if electron(real):
         return "chromium"
     try:
         with open(real, "rb") as handle:
@@ -82,7 +82,13 @@ def kind_of(path):
     if head.startswith(b"#!"):
         if re.search(rb"\belectron[0-9]*\b|/opt/[^\s\"']*/(chrome|brave)", head):
             return "chromium"
+        if any(electron(Path(os.fsdecode(p))) for p in re.findall(rb"(?<![\w$}])/[^\s\"'$;|&()<>]+", head)):
+            return "chromium"
     return None
+
+
+def electron(program):
+    return any((program.parent / n).exists() for n in ("chrome_100_percent.pak", "resources/app.asar", "chrome-sandbox"))
 
 
 def prepare(argv, env, profiles):

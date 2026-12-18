@@ -279,6 +279,11 @@ def screens():
           ["--skip-welcome", f"--extensions-dir={profiles}/code/extensions"])
     argv = apps.prepare(["code", "--user-data-dir=/x", "."], {"PATH": "/nowhere"}, profiles)[0]
     check("but not in a profile of the caller's", [a for a in argv if a.startswith(("--skip", "--ext"))], [])
+    app = profiles / "lib/electron-app"
+    app.mkdir(parents=True)
+    (app / "chrome_100_percent.pak").touch()
+    (profiles / "launcher").write_text(f'#!/bin/bash\nexec {app}/electron-app --flag "$@"\n')
+    check("an Electron app that a script starts is one", apps.kind_of(str(profiles / "launcher")), "chromium")
     apps.prepare(["brave-origin"], {"PATH": "/nowhere"}, profiles)
     check("Brave Origin's first-run question is answered in its new profile",
           json.loads((profiles / "brave-origin/Local State").read_text())["brave"]["origin"], {"free_tier_accepted": True})
