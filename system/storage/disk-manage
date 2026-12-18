@@ -46,7 +46,9 @@ the action's message.
   and a name never starts with "-", so no label tool takes it for an option.
 - /etc/fstab: only lines ending in karchy's marker are changed, found by the
   volume's own UUID, through a temporary file and a rename. A volume another
-  line names is refused. New lines come from karchy-disk-fstab.
+  line names by any name (UUID, LABEL, PARTUUID, PARTLABEL, a /dev path or
+  link, the /dev/mapper name /etc/crypttab opens it as) is refused. New lines
+  come from karchy-disk-fstab.
 - Who is asking is PKEXEC_UID. Nothing else of the environment is read, and
   only packaged programs run, by absolute path.
 """
@@ -345,18 +347,42 @@ class Work:
     # ------------------------------------------------------------ /etc/fstab
 
     def uuids(self, path):
-        """Every name /etc/fstab could call it by."""
+        """Every name /etc/fstab could call it by, as source() reads a line's."""
         out = set()
         for part in {path, self.disks.inner(path)}:
             for what, key in (("IdUUID", "UUID"), ("IdLabel", "LABEL")):
                 if self.disks.block(part, what):
                     out.add(f"{key}={self.disks.block(part, what)}")
-            if self.disks.get(part, "Partition", "UUID"):
-                out.add("PARTUUID=" + self.disks.get(part, "Partition", "UUID"))
+            for what, key in (("UUID", "PARTUUID"), ("Name", "PARTLABEL")):
+                if self.disks.get(part, "Partition", what):
+                    out.add(f"{key}={self.disks.get(part, 'Partition', what)}")
             out.add(text(self.disks.block(part, "Device")))
             out.add(self.disks.device(part))
             out.update(text(link) for link in self.disks.block(part, "Symlinks", []))
-        return out
+            # A locked encrypted volume is still named by what /etc/crypttab opens it as.
+            for kind, values in self.disks.block(part, "Configuration", []):
+                mapped = text(values.get("name", b"")) if kind == "crypttab" else ""
+                if mapped and "/" not in mapped:
+                    out.update({f"/dev/mapper/{mapped}", f"/dev/disk/by-id/dm-name-{mapped}"})
+        return {self.normal(name) for name in out}
+
+    @staticmethod
+    def normal(name):
+        """UUIDs in one case: fstab may write one in capitals."""
+        key, _, value = name.partition("=")
+        return f"{key}={value.lower()}" if key in ("UUID", "PARTUUID") else name
+
+    @classmethod
+    def source(cls, line):
+        """The device a line of fstab names, as written there with its quotes and octal escapes (\\040 for a space) read."""
+        fields = line.split()
+        if not fields or fields[0].startswith("#"):
+            return None
+        name = fields[0]
+        key, _, value = name.partition("=")
+        if _ and len(value) > 1 and value[0] == value[-1] and value[0] in "\"'":
+            name = f"{key}={value[1:-1]}"
+        return cls.normal(re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), name))
 
     @staticmethod
     def fstab():
@@ -367,7 +393,7 @@ class Work:
         """karchy's line for the volume, or None."""
         names = self.uuids(path)
         for line in self.fstab():
-            if line.rstrip().endswith(MARKER) and not line.lstrip().startswith("#") and line.split()[0] in names:
+            if line.rstrip().endswith(MARKER) and self.source(line) in names:
                 return line
         return None
 
@@ -375,7 +401,7 @@ class Work:
         names = self.uuids(path)
         for line in self.fstab():
             fields = line.split()
-            if fields and not fields[0].startswith("#") and fields[0].replace('"', "") in names and not line.rstrip().endswith(MARKER):
+            if self.source(line) in names and not line.rstrip().endswith(MARKER):
                 raise Refused("byHand", fields[1] if len(fields) > 1 else "")
 
     def write_fstab(self, lines):

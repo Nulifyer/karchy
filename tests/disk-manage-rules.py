@@ -306,4 +306,60 @@ with contextlib.suppress(dm.Refused):
     disks.find("/dev/nothing")
     check("find: a device udisks doesn't know", "found", "refused")
 
+
+# ---------------------------------------------------------- /etc/fstab
+
+scratch = tempfile.mkdtemp(prefix="disk-manage-rules-")
+dm.FSTAB = os.path.join(scratch, "fstab")
+
+
+def work_on(table):
+    work = dm.Work.__new__(dm.Work)
+    work.disks, work.root, work.uid = table.disks(), True, os.getuid()
+    work.person = types.SimpleNamespace(pw_name="ada", pw_gid=os.getgid())
+    return work
+
+
+def fstab(*lines):
+    with open(dm.FSTAB, "w") as file:
+        file.write("".join(line + "\n" for line in lines))
+
+
+def by_hand(work, path):
+    try:
+        work.by_hand(path)
+        return "kept to"
+    except dm.Refused as refused:
+        return f"{refused.word} {refused.detail}"
+
+
+f = Table()
+fdisk = f.block("vdb", drive=f.drive("spare"), size=500 * G, ptable=True)
+games = f.block("vdb1", table=fdisk, offset=1 << 20, size=100 * G, kind="ext4", uuid="1a2b", label="My Disk",
+                part_uuid="9f8e", part_name="Games")
+vault = f.block("vdb2", table=fdisk, offset=101 * G, size=100 * G, kind="crypto_LUKS", usage="crypto", uuid="c0de",
+                encrypted=True, configuration=[("crypttab", {"name": b"vault", "device": b"UUID=c0de",
+                                                             "passphrase-path": b"/etc/cryptsetup-keys.d/luks-c0de.key"})])
+other = f.block("vdb3", table=fdisk, offset=201 * G, size=100 * G, kind="btrfs", uuid="0th3r", label="Other")
+work = work_on(f)
+for line, path, want in (
+        ("PARTLABEL=Games /srv/games ext4 defaults 0 2", games, "byHand /srv/games"),
+        ("PARTUUID=9F8E /srv/games ext4 defaults 0 2", games, "byHand /srv/games"),
+        ("LABEL=My\\040Disk /srv/my ext4 defaults 0 2", games, "byHand /srv/my"),
+        ('LABEL="My\\040Disk" /srv/my ext4 defaults 0 2', games, "byHand /srv/my"),
+        ('UUID="1A2B" /srv/u ext4 defaults 0 2', games, "byHand /srv/u"),
+        ("/dev/vdb1 /srv/d ext4 defaults 0 2", games, "byHand /srv/d"),
+        ("/dev/mapper/vault /srv/vault ext4 defaults 0 2", vault, "byHand /srv/vault"),
+        ("/dev/disk/by-id/dm-name-vault /srv/vault ext4 defaults 0 2", vault, "byHand /srv/vault"),
+        ("# PARTLABEL=Games /srv/games ext4 defaults 0 2", games, "kept to"),
+        ("PARTLABEL=Games /srv/games ext4 defaults 0 2", other, "kept to"),
+        ("/dev/mapper/vault /srv/vault ext4 defaults 0 2", games, "kept to"),
+        ("LABEL=My\\040Disk /srv/my ext4 defaults 0 2", other, "kept to"),
+        ("UUID=1a2b /mnt/Games ext4 nofail,x-gvfs-show 0 2 # karchy-data-disk", games, "kept to")):
+    fstab("UUID=root / btrfs defaults 0 0", line)
+    check(f"by_hand: {line[:48]!r} for {f.objects[path]['Block']['Device'][:-1].decode()}", by_hand(work, path), want)
+fstab("UUID=root / btrfs defaults 0 0", "UUID=1A2B /mnt/Games ext4 nofail 0 2 # karchy-data-disk")
+check("kept: karchy's line, whatever case its UUID is in", (work.kept(games) or "").split()[:2], ["UUID=1A2B", "/mnt/Games"])
+check("kept: not another volume's", work.kept(other), None)
+
 sys.exit(fails)
