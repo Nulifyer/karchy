@@ -5,15 +5,13 @@ description: Use on a karchy system with karchy's Podman setup when running, bui
 
 # karchy's Podman setup
 
-To test or isolate something, check first that a container is the right place: the `karchy-where-to-run` skill decides.
-
 karchy's Podman setup is rootless Podman. The `docker` command is Podman (`podman-docker`), and Compose is `docker-compose` talking to the user's Podman socket. There is no Docker daemon, no `docker` group and no `sudo` in everyday use. Write commands as the user would for Docker, and expect Podman's behavior where the two differ.
 
 This skill is installed with the setup (package `karchy-podman`). The Containers window is a separate app, `karchy-containers-app`, with its own skill, `karchy-containers`. Neither needs the other. A machine can also have Docker instead of this setup, or Podman installed by hand without it; then this skill is absent and its details do not apply.
 
 ## Change rules
 
-Follow the change rules in the `karchy` skill. Running, starting, stopping and restarting a container, pulling an image and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first. What you created for a test in this chat is the exception; `karchy-where-to-run` says when you may remove it without asking.
+Follow "Match the care to the change" in the `karchy` skill, but a restore point doesn't cover container data in `~/.local/share/containers`. Running, starting, stopping and restarting a container, pulling an image and `compose up` are small changes: do them, then say what changed. These count as large, so describe them and get the user's agreement first. What you created for a test in this chat is the exception; `karchy-where-to-run` says when you may remove it without asking.
 
 - Removing volumes, for example `podman volume rm`, `compose down -v` or `podman system reset`.
 - Pruning, for example `podman system prune`.
@@ -43,18 +41,17 @@ Removing it (`karchy quick-install remove podman`) stops running containers, the
 | The Podman API socket, enabled for every user | `/usr/lib/systemd/user/sockets.target.wants/podman.socket` |
 | Compose banner off | `/usr/share/containers/containers.conf.d/50-karchy.conf` |
 | podman-docker's "Emulate Docker CLI" notice off | `/etc/containers/nodocker` |
-| What the install added for this user | `/var/lib/karchy/feature-podman` |
 
 These files belong to the package. Do not edit them. Put the user's own Podman settings in `~/.config/containers/`.
 
-The install step also gives the user subordinate ID ranges in `/etc/subuid` and `/etc/subgid` when they have none, then runs `podman system migrate`.
+The install records what it added (ID ranges, GPU packages) in `/var/lib/karchy/feature-podman`, which remove reads. Do not edit it.
 
 ## Traps
 
-- A terminal that was already open when the setup was installed has no `DOCKER_HOST` until the user signs in again. Compose then fails to reach a Docker daemon. Set it for one command: `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock docker compose up -d`.
+- A terminal that was already open when the setup was installed has no `DOCKER_HOST`, so Compose fails to reach a Docker daemon there. Open a new terminal, or set it for one command: `DOCKER_HOST=unix://$XDG_RUNTIME_DIR/podman/podman.sock docker compose up -d`.
 - The socket starts Podman's service only when something connects. If it is not listening, run `systemctl --user start podman.socket`. Do not enable or start a system-wide `podman.socket` or `docker.service`.
 - Use full image names, such as `docker.io/library/nginx`. karchy adds no registry settings, so a short name resolves only if the stock Podman configuration knows it. The setup's own test command is `docker run --rm docker.io/library/hello-world`.
-- A rootless container cannot publish a host port below 1024. Publish a high port, for example `-p 8080:80`. Changing `net.ipv4.ip_unprivileged_port_start` is a system change under the large-change rule.
+- A rootless container cannot publish a host port below 1024. Publish a high port, for example `-p 127.0.0.1:8080:80`. Changing `net.ipv4.ip_unprivileged_port_start` is a system change under the large-change rule.
 - A published port is open on the host, but the firewall (ufw) denies incoming connections by default. Reaching it from another machine needs a firewall rule, which is a large change.
 - If a container reports "newuidmap" or "not enough IDs" errors, check that the user has a line in both `/etc/subuid` and `/etc/subgid`. After any change to them, run `podman system migrate`.
 - Files a container writes to a bind mount belong to a subordinate ID on the host. Use `podman unshare` to inspect or fix them, or run the container with `--userns=keep-id`. Do not `sudo chown` the folder as a first step.
@@ -74,4 +71,4 @@ podman run --rm --device nvidia.com/gpu=all <image> nvidia-smi
 
 ## Seeing what runs
 
-`podman ps -a` and `docker ps -a` list the same containers. With the Containers app installed, `karchy containers list` gives them as JSON and the window and bar panel show them; see the `karchy-containers` skill.
+`podman ps -a` and `docker ps -a` list the same containers. `karchy containers list` gives them as JSON and the bar panel shows them; both are part of karchy. The Containers app adds the window's launcher entry and the `karchy-containers` skill.
