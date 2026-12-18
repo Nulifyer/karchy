@@ -559,7 +559,7 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
     def list_items(self, only=None):
         windows = [w for w in self.sway.windows() if w["visible"]]
         if not windows:
-            return {"items": [], "hidden": 0, "partial": False, "windows": []}
+            return {"items": [], "hidden": 0, "partial": False, "problem": None, "texts": [], "windows": []}
         found, partial, error = items.collect(self, windows)
         texts = {w["id"]: w for w in windows}
         seen = [i for i in found if not items.hidden(i) and (i["role"] != "text" or i["source"] == "picture") and (only is None or i["window"] == only)]

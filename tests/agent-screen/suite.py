@@ -205,6 +205,7 @@ def screens():
     check("a screen's name", bool(re.fullmatch(r"screen-[a-z0-9]{6}", name)))
     check("it is listed for its chat", [(s["name"], s["mine"]) for s in data("list")], [(name, True)])
     check("30 minutes are left", 1780 < data("list")[0]["secondsLeft"] <= 1800)
+    check("items without a window", (run("items", name).returncode, data("items", name)["items"]), (0, []))
     check("another chat doesn't see it", data("list", chat="chat-two"), [])
     check("but with --all", [(s["name"], s["mine"]) for s in data("list", "--all", chat="chat-two")], [(name, False)])
     for verb in (["windows", name], ["stop", name], ["click", name, 5, 5]):
