@@ -96,3 +96,9 @@ d25d3b962c9be52db93681f9a5137a70e498465a -
 5af29c694c001a1afe6e83b3fcd0d0b18d228221 feat(commands): a command's subcommands each have a help row of their own
 cc74d9bedeb38712ba0ee59c344a993ff827bfe4 feat(commands): Tab completes karchy's commands, their arguments and theme, font and icon names
 88f6339f25e40932b29de175f98c95b6d25469c2 fix(commands): a command's arguments mean the same whatever files the folder holds
+47f05c134ce94b17637a7d1a561ee4f4b3931225 fix(storage): a volume's name can't start with a hyphen
+b12de656f56153525fff340c7a566441d664daae fix(storage): a volume that /etc/fstab names in any way can't be formatted or deleted
+7fd75650089b96111561952b0814e2e2a67c91a5 fix(storage): formatting one of two copied disks keeps what the other needs to mount
+f922ea165c2948b8c2de0947141f206239a7bf1e fix(storage): a volume change and a kept share never overwrite each other's /etc/fstab lines
+2b569dc98e2fe6ae3ddf2bc2e7cc6923b708161e fix(storage): a standard user can write to the new kept volume they made
+d778732f4ca87a0d4cea7d183655d9231e4065e1 fix(security): a program in the session can't cut short an administrator's change by lowering its limits
