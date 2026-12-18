@@ -41,10 +41,11 @@ What a program gets there:
 | Program | What differs |
 | --- | --- |
 | Every program | A copy of the user's settings, the hidden files and folders of their home, as they were when the screen started. What a program changes there stays on the screen and goes when it closes. The rest of the home, such as projects, and `~/.cache` are the user's own |
-| Browsers, Electron apps, VS Code, LibreOffice | A new profile for this screen, without the user's logins, history or extensions. It is deleted when the screen closes. VS Code starts without its welcome and sign-in |
+| Browsers, Electron apps, VS Code and its forks, Firefox, LibreOffice | A new profile for this screen, without the user's logins, history or extensions, and with first-run pages skipped where karchy knows them. It is deleted when the screen closes |
 
 - `start --temp-home` gives an empty home folder, for a program's first run. Java programs ignore it.
 - `start --gpu` draws with the graphics card, for a program that needs OpenGL or Vulkan. `start --sound` lets the user hear it.
+- A first-run page, sign-in or welcome dialog that is still there: answer it through its items, as the user would. Never press Enter or Escape on a window you haven't looked at.
 - Password windows for administrator rights and the user's saved passwords do not work on a screen. A test that needs them belongs in a VM.
 
 ## Look

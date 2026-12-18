@@ -21,13 +21,6 @@ DROP = re.compile(r"^(WAYLAND_.*|DISPLAY|XAUTHORITY|HYPRLAND_.*|SWAYSOCK|I3SOCK|
 
 OURS = re.compile(r"/karchy-agent-screen/screen-[a-z0-9]{6}/bin/?$")
 
-CHROMIUM = {"chromium", "google-chrome", "google-chrome-stable", "google-chrome-beta", "google-chrome-unstable", "brave",
-            "brave-browser", "brave-browser-stable", "brave-origin", "vivaldi", "vivaldi-stable", "microsoft-edge",
-            "microsoft-edge-stable", "opera", "thorium-browser", "ungoogled-chromium", "helium-browser", "helium"}
-FIREFOX = {"firefox", "firefox-developer-edition", "firefox-esr", "librewolf", "waterfox", "zen-browser", "zen", "floorp",
-           "thunderbird", "icecat", "mullvad-browser"}
-OFFICE = {"libreoffice", "soffice", "localc", "lowriter", "limpress", "lodraw", "lobase", "lomath", "loffice"}
-EDITORS = {"code", "codium", "vscodium", "code-oss", "code-insiders", "cursor", "windsurf", "positron"}
 # What a program asks on its first run, answered in the new profile before it
 # starts, so the window opens to the program and not to a question. Found by
 # comparing a profile before and after the question was answered.
@@ -62,33 +55,41 @@ def program_of(argv):
     return index
 
 
-def kind_of(path):
-    """chromium, firefox, office or None."""
-    names = {os.path.basename(path), os.path.basename(os.path.realpath(path))}
-    names |= {re.sub(r"(\.sh|-bin|\.bin)$", "", n) for n in names}
-    for kind, known in (("chromium", CHROMIUM | EDITORS), ("firefox", FIREFOX), ("office", OFFICE)):
-        if names & known:
-            return kind
+def family(folder):
+    """What a program's folder holds: chromium (a Chromium browser or an
+    Electron app), editor (VS Code or one made from it), firefox (a Gecko
+    program), office (LibreOffice) or None. By the files these leave beside
+    the program, so a new browser or fork needs no list of names."""
+    def has(*names):
+        return all((folder / name).exists() for name in names)
+    if has("omni.ja", "application.ini"):
+        return "firefox"
+    if has("program/bootstraprc") or has("bootstraprc"):
+        return "office"
+    if has("resources.pak") or has("chrome_100_percent.pak") or has("resources/app.asar"):
+        return "editor" if has("resources/app/product.json") else "chromium"
+    return None
+
+
+def kind_of(path, depth=0):
+    """The family of a program, or of what its launcher script starts."""
+    if not path:
+        return None
     real = Path(os.path.realpath(path))
-    # An Electron app: its own copy of Chromium beside it, or a script that
-    # starts the system's Electron or a program that has one beside it.
-    if electron(real):
-        return "chromium"
+    kind = family(real if real.is_dir() else real.parent)
+    if kind or depth > 2 or not real.is_file():
+        return kind
     try:
         with open(real, "rb") as handle:
             head = handle.read(8192)
     except OSError:
         return None
-    if head.startswith(b"#!"):
-        if re.search(rb"\belectron[0-9]*\b|/opt/[^\s\"']*/(chrome|brave)", head):
-            return "chromium"
-        if any(electron(Path(os.fsdecode(p))) for p in re.findall(rb"(?<![\w$}])/[^\s\"'$;|&()<>]+", head)):
-            return "chromium"
-    return None
-
-
-def electron(program):
-    return any((program.parent / n).exists() for n in ("chrome_100_percent.pak", "resources/app.asar", "chrome-sandbox"))
+    if not head.startswith(b"#!"):
+        return None
+    # The paths it names, and the commands it hands itself to.
+    named = [os.fsdecode(p) for p in re.findall(rb"(?<![\w$}])/[^\s\"'$;|&()<>]+", head[2:])]
+    named += [shutil.which(os.fsdecode(w)) for w in re.findall(rb"\bexec\s+(?:-\S+\s+)*([A-Za-z0-9_.+-]+)", head)]
+    return next((k for k in (kind_of(n, depth + 1) for n in dict.fromkeys(named) if n) if k), None)
 
 
 def prepare(argv, env, profiles):
@@ -102,13 +103,13 @@ def prepare(argv, env, profiles):
     name = re.sub(r"[^A-Za-z0-9._-]", "-", os.path.basename(path)) or "app"
     folder = Path(profiles) / name
     head, rest = [*argv[:index], path], argv[index + 1:]
-    if kind == "chromium":
+    if kind in ("chromium", "editor"):
         extra = ["--force-renderer-accessibility"]
         if not any(a.startswith("--user-data-dir") for a in rest):
             folder.mkdir(parents=True, exist_ok=True)
             seed(folder, os.path.basename(path))
             extra += [f"--user-data-dir={folder}", "--password-store=basic"]
-            if os.path.basename(path) not in EDITORS:
+            if kind == "chromium":
                 extra += ["--no-first-run", "--no-default-browser-check"]
             else:
                 # A new profile is a first run: without this a sign-in dialog
@@ -164,25 +165,15 @@ def entry_command(exec_line, files, name=""):
     return argv
 
 
-def commands(folder, runner, path):
-    """A command for each of the programs above that is installed, so one
+def overrides(folder, commands, runner, path):
+    """For each installed app of the families above: a desktop entry that
+    starts it through `runner`, so a link clicked in an app opens on this
+    screen and not in the open browser, and a command of its name, so one
     started by name (`code .` in a terminal, a test that opens the browser)
     gets this screen's profile too."""
-    folder = Path(folder)
+    folder, commands = Path(folder), Path(commands)
     folder.mkdir(parents=True, exist_ok=True)
-    for name in sorted(CHROMIUM | EDITORS | FIREFOX | OFFICE):
-        program = shutil.which(name, path=path)
-        if program:
-            command = folder / name
-            command.write_text(f'#!/bin/sh\nexec {runner} {shlex.quote(program)} "$@"\n')
-            command.chmod(0o700)
-
-
-def overrides(folder, runner):
-    """Desktop entries for the programs above that start through `runner`, so a
-    link clicked in an app opens on this screen, not in the open browser."""
-    folder = Path(folder)
-    folder.mkdir(parents=True, exist_ok=True)
+    commands.mkdir(parents=True, exist_ok=True)
     for base in ("/usr/local/share/applications", "/usr/share/applications"):
         for entry in sorted(Path(base).glob("*.desktop")):
             target = folder / entry.name
@@ -194,6 +185,13 @@ def overrides(folder, runner):
                 argv = shlex.split(first[1]) if first else []
             except (OSError, ValueError):
                 continue
-            if argv and kind_of(shutil.which(argv[program_of(argv)]) or argv[program_of(argv)]):
-                target.write_text(re.sub(r"^Exec=", f"Exec={runner} ", text, flags=re.M)
-                                  .replace("\nDBusActivatable=true", "\nDBusActivatable=false"))
+            name = argv and argv[program_of(argv)]
+            program = name and (name if "/" in name else shutil.which(name, path=path))
+            if not program or not kind_of(program):
+                continue
+            target.write_text(re.sub(r"^Exec=", f"Exec={runner} ", text, flags=re.M)
+                              .replace("\nDBusActivatable=true", "\nDBusActivatable=false"))
+            command = commands / os.path.basename(name)
+            if not command.exists():
+                command.write_text(f'#!/bin/sh\nexec {runner} {shlex.quote(program)} "$@"\n')
+                command.chmod(0o700)

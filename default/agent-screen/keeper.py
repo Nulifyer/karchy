@@ -191,8 +191,7 @@ class Screen:
         self.start_sway()
         self.start_bus()
         runner = f"{sys.executable} {HERE / 'run.py'}"
-        apps.overrides(self.folder / "data/applications", runner)
-        apps.commands(self.folder / "bin", runner, apps.environment(self.base, {})["PATH"])
+        apps.overrides(self.folder / "data/applications", self.folder / "bin", runner, apps.environment(self.base, {})["PATH"])
         self.connection = Connection(str(self.runtime / self.env["WAYLAND_DISPLAY"]))
         self.input = Input(self.connection, WIDTH, HEIGHT)
         self.capture = Capture(self.connection)

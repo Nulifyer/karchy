@@ -754,13 +754,13 @@ def web_app(args, module):
         desktop = subprocess.run([str(BIN / "karchy-cmd-default-browser")], capture_output=True, text=True, timeout=10).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         desktop = ""
-    if not re.match(r"(google-chrome|brave|microsoft-edge|opera|vivaldi|helium)", desktop):
-        desktop = "chromium.desktop"
-    browser = next((a for a in module.load_apps() if Path(a["file"]).name == desktop), None)
-    if not browser:
-        raise Failure(t("browser.webappNeedsChromium"))
-    command = launching().entry_command(module.read_entry(Path(browser["file"])).get("Exec", ""), [])
-    return [command[0], f"--app={args[0]}", *args[1:]]
+    apps = launching()
+    for name in dict.fromkeys((desktop, "chromium.desktop")):
+        browser = next((a for a in module.load_apps() if Path(a["file"]).name == name), None)
+        command = browser and apps.entry_command(module.read_entry(Path(browser["file"])).get("Exec", ""), [])
+        if command and apps.kind_of(shutil.which(command[0]) or command[0]) == "chromium":
+            return [command[0], f"--app={args[0]}", *args[1:]]
+    raise Failure(t("browser.webappNeedsChromium"))
 
 
 def launching():

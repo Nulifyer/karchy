@@ -290,21 +290,43 @@ def screens():
 
     sys.path.insert(0, str(HERE.parents[1] / "default/agent-screen"))
     import apps
-    profiles = FILES / "profiles-test"
-    argv = apps.prepare(["code", "."], {"PATH": "/nowhere"}, profiles)[0]
-    check("an editor skips its first run, with extensions of its own", [a for a in argv if a.startswith(("--skip", "--ext"))],
-          ["--skip-welcome", f"--extensions-dir={profiles}/code/extensions"])
-    argv = apps.prepare(["code", "--user-data-dir=/x", "."], {"PATH": "/nowhere"}, profiles)[0]
+    profiles, fake = FILES / "profiles-test", FILES / "apps-test"
+
+    def program(path, *files):
+        path = fake / path
+        for file in (path, *(path.parent / f for f in files)):
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text("#!/bin/sh\n")
+        path.chmod(0o755)
+        return str(path)
+    browser = program("browser/browser", "resources.pak")
+    editor = program("editor/editor", "resources.pak", "resources/app/product.json")
+    gecko = program("gecko/gecko", "omni.ja", "application.ini")
+    office = program("office/program/soffice", "bootstraprc")
+    check("a program's family is found by the files beside it", [apps.kind_of(p) for p in (browser, editor, gecko, office, "/bin/sh")],
+          ["chromium", "editor", "firefox", "office", None])
+    launcher = program("bin/launcher")
+    Path(launcher).write_text(f'#!/bin/bash\nexec {editor} --flag "$@"\n')
+    check("a script that starts one is of its family", apps.kind_of(launcher), "editor")
+    Path(launcher).write_text(f'#!/bin/sh\nAPP={fake}/editor\nexec "$APP/editor" "$@"\n')
+    check("also through the folder it names", apps.kind_of(launcher), "editor")
+    Path(launcher).write_text('#!/bin/sh\nexec browser /usr/lib/app/app.asar "$@"\n')
+    path = os.environ["PATH"]
+    os.environ["PATH"] = f"{fake}/browser:{path}"
+    check("or through the command it hands itself to", apps.kind_of(launcher), "chromium")
+    os.environ["PATH"] = path
+    argv = apps.prepare([editor, "."], {"PATH": "/nowhere"}, profiles)[0]
+    check("an editor skips its first run, with extensions of its own", [a for a in argv if a.startswith(("--skip", "--ext", "--no-first"))],
+          ["--skip-welcome", f"--extensions-dir={profiles}/editor/extensions"])
+    argv = apps.prepare([editor, "--user-data-dir=/x", "."], {"PATH": "/nowhere"}, profiles)[0]
     check("but not in a profile of the caller's", [a for a in argv if a.startswith(("--skip", "--ext"))], [])
-    app = profiles / "lib/electron-app"
-    app.mkdir(parents=True)
-    (app / "chrome_100_percent.pak").touch()
-    (profiles / "launcher").write_text(f'#!/bin/bash\nexec {app}/electron-app --flag "$@"\n')
-    check("an Electron app that a script starts is one", apps.kind_of(str(profiles / "launcher")), "chromium")
-    apps.prepare(["brave-origin"], {"PATH": "/nowhere"}, profiles)
+    argv = apps.prepare([browser], {"PATH": "/nowhere"}, profiles)[0]
+    check("a browser skips its first run", [a for a in argv if a.startswith(("--skip", "--ext", "--no-first"))], ["--no-first-run"])
+    apps.prepare([program("brave-origin/brave-origin", "resources.pak")], {"PATH": "/nowhere"}, profiles)
     check("Brave Origin's first-run question is answered in its new profile",
           json.loads((profiles / "brave-origin/Local State").read_text())["brave"]["origin"], {"free_tier_accepted": True})
     shutil.rmtree(profiles)
+    shutil.rmtree(fake)
 
 
 def ends():
