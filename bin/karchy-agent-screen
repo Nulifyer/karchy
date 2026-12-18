@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # karchy:summary=Invisible screens for AI agents: open apps, look, click and type out of your way
-# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open <screen> <app> [file...] | open <screen> -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--timeout SEC] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <item>|<x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N]
+# karchy:args=start [--idle MIN] [--shared] [--temp-home] [--gpu] [--sound] | list [--all] [--json] | stop <screen>... | clean [--all] | open <screen> <app> [file...] | open <screen> -- <command...> | windows <screen> | focus|close <screen> <window> | wait <screen> <words> [--timeout SEC] | wait <screen> --exit [program] [--timeout SEC] [--lines N] | arrange <screen> side-by-side [<window> <window>] | items <screen> [words] [--window W] [--text] | screenshot <screen> [file] [--window W] [--around <item>|X,Y] [--all] [--last N] [--small] | click <screen> <item>|<x> <y> [--double] [--right|--middle] [--times N] [--with KEY] | drag <screen> <item>|<x1> <y1> <x2> <y2> | scroll <screen> <x> <y> up|down|left|right [steps] | mouse <screen> down|up|move [x y] | type <screen> [--enter] [--] <text> | key <screen> <combo>... [--hold|--release] | logs <screen> [app] [--lines N] | record <screen> start|stop | record <screen> show [FROM-TO] [--save FILE] [--slow N] | record <screen> --for SEC | click|drag|scroll|type|key|open <screen> ... --record [--for SEC] [--repeat N] [--save FILE] [--slow N]
 # karchy:examples=karchy agent screen start | karchy agent screen open screen-k7m2xq firefox | karchy agent screen screenshot screen-k7m2xq | karchy agent screen items screen-k7m2xq | karchy agent screen click screen-k7m2xq 3 | karchy agent screen click screen-k7m2xq 640 360 | karchy agent screen stop screen-k7m2xq
 """Screens for AI agents (D-367): sway with no monitor, so an agent can open a
 window, look at it, click and type while the person uses the computer.
@@ -153,6 +153,8 @@ def translate(reply):
         "agentScreen.cantRun": lambda: t("agentScreen.cantRun", *args),
         "agentScreen.noWindowOpened": lambda: t("agentScreen.noWindowOpened", *args),
         "agentScreen.noSuchProgram": lambda: t("agentScreen.noSuchProgram", *args),
+        "agentScreen.noPrograms": lambda: t("agentScreen.noPrograms", *args),
+        "agentScreen.stillRunsAfter": lambda: t("agentScreen.stillRunsAfter", *args),
         "agentScreen.outside": lambda: t("agentScreen.outside", *args),
         "agentScreen.cantType": lambda: t("agentScreen.cantType", *args),
         "agentScreen.notAKey": lambda: t("agentScreen.notAKey", *args),
@@ -659,6 +661,14 @@ def report(reply, options, *lines):
         print_recording(reply)
 
 
+def print_programs(programs):
+    for p in programs:
+        state = t("agentScreen.stillRuns") if p["running"] else t("agentScreen.ended", p["exitCode"])
+        print(f"== {p['name']}  ({state})  {p['log']}")
+        if p["text"]:
+            print(p["text"])
+
+
 def print_windows(windows):
     rows = [(t("agentScreen.columnId"), t("agentScreen.columnApp"), t("agentScreen.columnTitle"), t("agentScreen.columnKind"),
              t("agentScreen.columnPlace"), "")]
@@ -859,6 +869,13 @@ def on_screen(verb, name, args):
         if verb == "focus":
             return report(reply, options, describe(reply["window"]))
         return report(reply, options, *([t("agentScreen.stillOpen", describe(reply["window"]))] if reply["stillOpen"] else []))
+    if verb == "wait" and "--exit" in args:
+        options, rest = take(args, flags=("--exit",), values=("--timeout", "--lines"))
+        timeout = number(options, "--timeout", 300, 1, 7200)
+        reply = ask(name, "waitExit", timeout=timeout + 15, app=" ".join(rest), seconds=timeout, lines=number(options, "--lines", 40, 1, 5000))
+        if "--json" in options:
+            return emit(reply["program"])
+        return print_programs([reply["program"]])
     if verb == "wait":
         options, rest = take(args, values=("--timeout",))
         timeout = number(options, "--timeout", 30, 1, 300)
@@ -909,12 +926,7 @@ def on_screen(verb, name, args):
             return emit(reply["programs"])
         if not reply["programs"]:
             print(t("agentScreen.noPrograms", name))
-        for p in reply["programs"]:
-            state = t("agentScreen.stillRuns") if p["running"] else t("agentScreen.ended", p["exitCode"])
-            print(f"== {p['name']}  ({state})  {p['log']}")
-            if p["text"]:
-                print(p["text"])
-        return None
+        return print_programs(reply["programs"])
     raise usage()
 
 

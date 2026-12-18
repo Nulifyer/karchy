@@ -738,6 +738,7 @@
   "agentScreen.cantRun": "%1 could not be run: %2",
   "agentScreen.noWindowOpened": "%1 opened no window on this screen. Its output:\n%2\n(all of it: %3)",
   "agentScreen.noSuchProgram": "%1 was not opened on %2.",
+  "agentScreen.stillRunsAfter": "%1 still runs after %2 seconds. Wait again, or see its output with karchy agent screen logs %3.",
   "agentScreen.outside": "%1,%2 is outside the screen (%3x%4).",
   "agentScreen.cantType": "That text can't be typed: %1",
   "agentScreen.notAKey": "%1 is not a key. Join key names with +, such as ctrl+shift+t.",

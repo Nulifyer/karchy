@@ -226,6 +226,10 @@ def screens():
     done = run("open", name, "--", "sh", "-c", "echo broken >&2; exit 3")
     check("a program without a window fails with its output", (done.returncode, "broken" in done.said), (1, True))
     check("and is in the logs", [p["exitCode"] for p in data("logs", name)], [None, 3])
+    ok("open", name, "--no-wait", "--", "sh", "-c", "sleep 1; echo finished; exit 4")
+    check("wait --exit gives the end of the last one of that name", [data("wait", name, "--exit", "sh")[k] for k in ("exitCode", "text")], [4, "finished"])
+    ok("open", name, "--no-wait", "--", "sleep", "20")
+    check("and says when it runs on", run("wait", name, "--exit", "sleep", "--timeout", 1).returncode, 1)
     check("a program that isn't there", run("open", name, "--", "no-such-program").returncode, 1)
     second = data("open", name, "--", *PROBE, "two")["window"]
     check("two windows side by side", sorted(w["width"] for w in data("arrange", name, "side-by-side")), [640, 640])

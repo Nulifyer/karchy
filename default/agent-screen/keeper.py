@@ -543,16 +543,33 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
             return ""
 
     def do_logs(self, request):
-        listed = []
-        for program in self.programs:
-            code = program["process"].poll()
-            listed.append({"name": program["name"], "log": program["log"], "running": code is None, "exitCode": code,
-                           "text": self.log_text(program["log"], request["lines"])})
-        if request.get("app"):
-            listed = [p for p in listed if request["app"].lower() in p["name"].lower()]
-            if not listed:
-                raise Refused("agentScreen.noSuchProgram", request["app"], self.name)
-        return {"programs": listed}
+        return {"programs": [self.state_of(p, request["lines"]) for p in self.named(request.get("app"))]}
+
+    def named(self, words):
+        """What `open` started, or what of it has these words in its name."""
+        if not words:
+            return list(self.programs)
+        found = [p for p in self.programs if words.lower() in p["name"].lower()]
+        if not found:
+            raise Refused("agentScreen.noSuchProgram", words, self.name)
+        return found
+
+    def state_of(self, program, lines):
+        code = program["process"].poll()
+        return {"name": program["name"], "log": program["log"], "running": code is None, "exitCode": code,
+                "text": self.log_text(program["log"], lines)}
+
+    def do_waitExit(self, request):
+        """Wait for a program to end, the last one `open` started with these
+        words. Other commands go on meanwhile, and the screen stays open."""
+        if not self.programs:
+            raise Refused("agentScreen.noPrograms", self.name)
+        program = self.named(request.get("app"))[-1]
+        try:
+            program["process"].wait(request["seconds"])
+        except subprocess.TimeoutExpired:
+            raise Refused("agentScreen.stillRunsAfter", program["name"], request["seconds"], self.name)
+        return {"program": self.state_of(program, request["lines"])}
 
     # ---- looking
 
@@ -935,6 +952,8 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
                 self.allow(request)
                 if command == "status":
                     reply = handler(request)
+                elif command == "waitExit":
+                    reply = self.meanwhile(handler, request)
                 else:
                     reply = self.work(handler, request)
             except Refused as refused:
@@ -957,6 +976,16 @@ exec sh -c 'printf "%s\\n%s\\n" "$DISPLAY" "$WAYLAND_DISPLAY" > "{ready}.new" &&
         chat, owner = request.get("chat"), self.info.get("chat")
         if chat and owner and chat != owner and not self.info.get("shared") and request["command"] != "status":
             raise Refused("agentScreen.notYours", self.name, self.info.get("chatTitle") or owner)
+
+    def meanwhile(self, handler, request):
+        """Run a command beside the others: one that only waits."""
+        self.busy += 1
+        try:
+            return handler(request)
+        finally:
+            self.busy -= 1
+            self.used = time.monotonic()
+            self.write_state()
 
     def work(self, handler, request):
         self.busy += 1
