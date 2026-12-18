@@ -171,6 +171,7 @@ def describe(node, toolkit, texts=False):
 
 known = {}     # what the last list held: key → the live object
 holders = {}   # the same key → the page or window it is asked about
+modal = {}     # the same key → the page's modal dialog it is in, drawn over all else there
 
 
 class Full(Exception):
@@ -188,8 +189,9 @@ def same_thing(outer, inner):
 def read(pids, texts):
     """The top-level windows of these programs and the items in each."""
     end, looked, windows, partial = time.monotonic() + LONGEST, 0, [], False
+    dialogs_of = {}   # an item's key → its page's key, and the dialogs it is in
 
-    def walk(node, window, clip, depth, within, parent, outer, page):
+    def walk(node, window, clip, depth, within, parent, outer, page, dialogs=()):
         nonlocal looked
         looked += 1
         if looked > MOST or time.monotonic() > end:
@@ -213,6 +215,7 @@ def read(pids, texts):
                 item["within"] = within
             item["parent"], item["page"] = parent, page is not None
             known[tuple(item["key"])] = node
+            dialogs_of[tuple(item["key"])] = (page and tuple(key(page)), dialogs)
             if not (item["within"] and (item["within"][0] not in ("dialog", "alert") or window["toolkit"] == "Qt")) and window["toolkit"] != "GTK":
                 holders[tuple(item["key"])] = page or known[tuple(window["key"])]
             if outer and item["role"] != "text" and outer["role"] != "field" and same_thing(outer, item):
@@ -239,16 +242,22 @@ def read(pids, texts):
         if depth and role in POPUPS:
             within = [role, *key(node)]
             clip = None  # nothing around it cuts it off
+        if depth and role in ("dialog", "alert"):
+            dialogs = (*dialogs, tuple(key(node)))
+            if page is not None and states.contains(S.MODAL):
+                # A page's own modal dialog, drawn over the page.
+                window["modals"].append((tuple(key(page)), tuple(key(node))))
         count = safe(node.get_child_count, default=0)
         if item and item["role"] in ("dropdown",) and not states.contains(S.EXPANDED):
             return
         for i in range(min(count, 2000)):
             child = safe(node.get_child_at_index, i)
             if child is not None:
-                walk(child, window, clip, depth + 1, within, key(node), outer, page)
+                walk(child, window, clip, depth + 1, within, key(node), outer, page, dialogs)
 
     known.clear()
     holders.clear()
+    modal.clear()
     desktop = Atspi.get_desktop(0)
     for i in range(safe(desktop.get_child_count, default=0)):
         app = safe(desktop.get_child_at_index, i)
@@ -261,7 +270,7 @@ def read(pids, texts):
             if not states or not (states.contains(S.SHOWING) or states.contains(S.VISIBLE)):
                 continue
             window = {"key": key(top), "pid": app.get_process_id(), "toolkit": toolkit, "title": safe(top.get_name) or "", "role": safe(top.get_role_name),
-                      "box": extents(top), "active": states.contains(S.ACTIVE), "items": [], "over": []}
+                      "box": extents(top), "active": states.contains(S.ACTIVE), "items": [], "over": [], "modals": []}
             windows.append(window)
             known[tuple(window["key"])] = top
             try:
@@ -271,12 +280,21 @@ def read(pids, texts):
                 break
     end = time.monotonic() + 2
     for window in windows:
+        modals = window.pop("modals")
         for item in window["items"]:
+            page, dialogs = dialogs_of.get(tuple(item["key"]), (None, ()))
+            # Under a page's modal dialog, outside it: its backdrop takes the click.
+            below = bool(page) and any(p == page and d not in dialogs for p, d in modals)
+            over = [d for p, d in modals if p == page and d in dialogs]
+            if over:
+                modal[tuple(item["key"])] = over[-1]
             if item["role"] != "text" and not item["clipped"] and item["box"] and time.monotonic() < end:
                 x, y = item["box"][0] + item["box"][2] // 2, item["box"][1] + item["box"][3] // 2
                 holder = holders.get(tuple(item["key"]))
                 item["covered"] = covered(item["key"], item["box"], 0.004 if window["toolkit"] == "Chromium" else 0) or holder is not None and any(
                     b[0] <= x < b[0] + b[2] and b[1] <= y < b[1] + b[3] and extents(holder) != b for b in window["over"])
+            if below:
+                item["covered"] = True
     return {"windows": windows, "partial": partial, "looked": looked}
 
 
@@ -307,15 +325,24 @@ def covered(wanted, box, wait):
         return False
     if safe(found.get_role_name) == "panel" and not safe(found.get_name) and not safe(found.get_child_count, default=0):
         return False
-    for start, other in ((found, wanted), (node, under)):
-        up = safe(start.get_parent)
-        for _ in range(60):
-            if up is None:
-                break
-            if key(up) == other:
-                return False
-            up = safe(up.get_parent)
-    return True
+    if within(found, wanted) or within(node, under):
+        return False
+    # In a page's modal dialog only the dialog can be over it. Chromium says
+    # for a moment that what slides in under the dialog is there.
+    dialog = modal.get(tuple(wanted))
+    return dialog is None or within(found, list(dialog))
+
+
+def within(node, outer):
+    """Whether the thing with the key outer contains this node."""
+    up = safe(node.get_parent)
+    for _ in range(60):
+        if up is None:
+            return False
+        if key(up) == outer:
+            return True
+        up = safe(up.get_parent)
+    return False
 
 
 def look(wanted, under):
