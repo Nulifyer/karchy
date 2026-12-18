@@ -38,8 +38,9 @@ the action's message.
   approved: a volume mounted anywhere but /mnt, /media or /run/media, swap in
   use, a member of an LVM group, a RAID or a pool, and the whole disk one of
   those is on.
-- Input is argv and one line of stdin. A device has to be one udisks knows; it
-  is looked up, never opened by this program. Sizes are whole numbers inside
+- Input is argv and one line of stdin, judged whole before the bus is reached
+  (tests/disk-manage-rules.py). A device is a /dev name, and has to be one
+  udisks knows; it is looked up, never opened by this program. Sizes are whole numbers inside
   what the disk has. A name has no control character and fits the file system.
   Names and the password reach mkfs through udisks as arguments, not a shell.
 - /etc/fstab: only lines ending in karchy's marker are changed, found by the
@@ -64,6 +65,8 @@ FSTAB = "/etc/fstab"
 MARKER = "# karchy-data-disk"
 KEYS = "/etc/cryptsetup-keys.d/"
 MIB = 1 << 20
+# A device as udisks names it.
+DEVICE = re.compile(r"/dev/[A-Za-z0-9._/+-]{1,250}")
 # Unallocated space smaller than this is the gap partition tools leave.
 LEAST_FREE = 100 * MIB
 LEAST_VOLUME = 64 * MIB
@@ -139,7 +142,7 @@ class Disks:
 
     def find(self, device):
         """The block device named, by any of its names."""
-        if not re.fullmatch(r"/dev/[A-Za-z0-9._/+-]+", device) or ".." in device:
+        if not DEVICE.fullmatch(device) or ".." in device:
             raise Refused("gone", device)
         real = os.path.realpath(device)
         for path in self.blocks:
@@ -196,13 +199,21 @@ class Disks:
             kind = self.block(part, "IdType", "")
             if self.block(part, "IdUsage") == "raid" or kind in MEMBERS or kind.endswith("_raid_member"):
                 return True
-            try:
-                holders = os.listdir(f"/sys/class/block/{self.name(part)}/holders")
-            except OSError:
-                holders = []
-            if [h for h in holders if inside == part or h != self.name(inside)]:
+            if [h for h in self.holders(part) if inside == part or h != self.name(inside)]:
                 return True
         return self.in_pool(inside)
+
+    def holders(self, path):
+        """What the kernel has built on the device: an LVM volume, a RAID, an opened encrypted volume."""
+        try:
+            return os.listdir(f"/sys/class/block/{self.name(path)}/holders")
+        except OSError:
+            return []
+
+    def member(self, path):
+        """Which device of its filesystem this one is (btrfs counts them)."""
+        return subprocess.run(["/usr/bin/udevadm", "info", "-q", "property", "--property=ID_FS_UUID_SUB", "--value", "-n",
+                               text(self.block(path, "Device"))], capture_output=True, text=True, check=False).stdout.strip()
 
     def in_pool(self, path):
         """A btrfs filesystem over more than one device: the same filesystem, another member number. A copy has both the same."""
@@ -212,12 +223,7 @@ class Disks:
         same = [p for p in self.blocks if self.block(p, "IdUUID") == uuid]
         if len(same) < 2:
             return False
-        members = set()
-        for part in same:
-            out = subprocess.run(["/usr/bin/udevadm", "info", "-q", "property", "--property=ID_FS_UUID_SUB", "--value", "-n",
-                                  text(self.block(part, "Device"))], capture_output=True, text=True, check=False).stdout
-            members.add(out.strip())
-        return len(members) > 1
+        return len({self.member(part) for part in same}) > 1
 
     def resize_flags(self, kind):
         try:
@@ -729,12 +735,18 @@ def main(argv):
     if not argv:
         usage()
     verb, args = argv[0], argv[1:]
+    # The device is named as udisks names it, or the request is none this takes; looked up only once the request is whole.
+    if verb != "list" and (not args or not DEVICE.fullmatch(args[0]) or ".." in args[0]):
+        usage()
     secret = None
     if args and args[-1] in ("encrypt", "password") and len(args) > {"format": 3, "create": 5, "resize": 2, "erase": 3}.get(verb, 99):
         if (args[-1] == "password") != (verb == "resize"):
             usage()
         args = args[:-1]
-        secret = sys.stdin.buffer.readline(4096).rstrip(b"\n").decode("utf-8", "strict")
+        try:
+            secret = sys.stdin.buffer.readline(4096).rstrip(b"\n").decode("utf-8", "strict")
+        except UnicodeDecodeError:
+            usage()
         if not secret:
             raise Refused("password")
     wanted = {"list": 0, "admin": 1, "sizes": 1, "format": 3, "create": 5, "resize": 2, "rename": 2, "delete": 1, "erase": 3}
@@ -779,17 +791,22 @@ def main(argv):
         work.erase(args[0], kind, name, secret)
 
 
-# A caller's umask never decides who can read fstab.
-os.umask(0o022)
+def run():
+    # A caller's umask never decides who can read fstab.
+    os.umask(0o022)
+    try:
+        main(sys.argv[1:])
+    except Refused as refused:
+        print(f"{refused.word}\t{refused.detail}", file=sys.stderr)
+        sys.exit(1)
+    except GLib.Error as error:
+        print(f"failed\t{' '.join(error.message.split())[:300]}", file=sys.stderr)
+        sys.exit(1)
+    except OSError as error:
+        print(f"failed\t{error.strerror}", file=sys.stderr)
+        sys.exit(1)
 
-try:
-    main(sys.argv[1:])
-except Refused as refused:
-    print(f"{refused.word}\t{refused.detail}", file=sys.stderr)
-    sys.exit(1)
-except GLib.Error as error:
-    print(f"failed\t{' '.join(error.message.split())[:300]}", file=sys.stderr)
-    sys.exit(1)
-except OSError as error:
-    print(f"failed\t{error.strerror}", file=sys.stderr)
-    sys.exit(1)
+
+# tests/disk-manage-rules.py loads the rules above without running them.
+if __name__ == "__main__":
+    run()

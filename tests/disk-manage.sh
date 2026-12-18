@@ -69,7 +69,7 @@ done
 as_root erase "$system_disk" btrfs x; refused "erase the system disk" inUse
 untouched "the system's volumes and disk"
 as_root format /dev/nothing btrfs x; refused "a disk that isn't there" gone
-as_root format /etc/fstab btrfs x; refused "a file" gone
+as_root format /etc/fstab btrfs x; is "a file" $code 64
 as_root format "$A" zfs x; is "an unknown file system" $code 64
 as_root create "$A" 0x10 $G btrfs x; is "an offset that is no number" $code 64
 as_root erase "$A" fat32 "TWELVE CHARS"; refused "a long FAT name" nameLong

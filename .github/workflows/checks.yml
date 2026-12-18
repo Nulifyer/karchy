@@ -504,6 +504,8 @@ jobs:
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The root helpers refuse what a hostile caller sends, and root ignores a test's environment
         run: tests/root-helpers.sh
+      - name: disk-manage refuses a hostile request before the bus, and judges which volumes the system uses (D-376)
+        run: python3 tests/disk-manage-rules.py
       - name: Only the full-control prompt adds anyone, administrators too, to docker or libvirt (D-200)
         run: tests/app-access-groups.sh
       - name: UEFI firmware where Arch's edk2-ovmf puts it, for karchy vm
