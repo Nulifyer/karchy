@@ -183,4 +183,6 @@ Also on `main` since: `open` without a screen starts one; programs change a copy
 
 The user's answers (2026-12-18): screenshots may leave the computer; Bluetooth and the action design were left to the agent; T3 Code stays off screens; no matching apps by name where files can tell.
 
-Next: the 53 findings of the skill reviews (karchy, karchy-vms, karchy-containers, karchy-podman, karchy-troubleshoot, karchy-where-to-run), each verified first, one commit per skill, the `karchy-vms` split into references its own commit.
+The skill reviews (karchy, karchy-vms, karchy-containers, karchy-podman, karchy-troubleshoot, karchy-where-to-run) are on `main` too, each finding checked against the code first. `karchy` SKILL.md ~3,480 → ~2,980 tokens; `karchy-vms` ~7,970 → ~4,990, its occasional parts in `references/`; where-to-run's description ~207 → ~156 (estimates, no API key). One code fix came of it: `karchy containers logs <c> --follow` without a line count.
+
+Left as they are, on purpose: `karchy/references/power.md` and `settings.md` keep their tables (references load only when needed, and the tables save reading every header); references that link to sibling references stay, since SKILL.md links every one of them directly.
