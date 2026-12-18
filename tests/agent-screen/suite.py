@@ -220,6 +220,10 @@ def screens():
         check(f"another chat may not {verb[0]}", (done.returncode, "belongs to another chat" in done.said), (1, True))
     check("a terminal outside any chat may", run("windows", name, chat=None).returncode, 0)
 
+    alone = data("open", "--", *PROBE)
+    check("open without a screen starts one for the app", (alone["screen"] != name, alone["window"]["title"]), (True, "Probe main"))
+    check("in this chat", alone["screen"] in [s["name"] for s in data("list")], True)
+    ok("stop", alone["screen"])
     window = data("open", name, "--", *PROBE)["window"]
     check("open gives the window, filling the screen", [window[k] for k in ("title", "kind", "x", "y", "width", "height")],
           ["Probe main", "window", 0, 0, 1280, 720])

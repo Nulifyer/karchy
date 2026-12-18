@@ -14,8 +14,7 @@ To test something, check first that a screen is the right place: the `karchy-whe
 ## Start, work, stop
 
 ```bash
-karchy agent screen start                          # prints the screen's name, such as screen-k7m2xq
-karchy agent screen open screen-k7m2xq -- ./build/myapp --debug
+karchy agent screen open -- ./build/myapp --debug  # starts a screen and says its name, such as screen-k7m2xq
 karchy agent screen screenshot screen-k7m2xq       # a picture, and a numbered list of what can be clicked
 karchy agent screen click screen-k7m2xq 4          # item 4 of that list
 karchy agent screen click screen-k7m2xq 412 230    # or a pixel of the picture
@@ -23,7 +22,7 @@ karchy agent screen type screen-k7m2xq "Hello"
 karchy agent screen stop screen-k7m2xq
 ```
 
-The screen's name comes right after the verb. Use the name `start` printed, and never a name from `list --all` that is not yours. A screen belongs to the chat that started it; your subagents in the same chat can use it.
+`open` without a screen's name starts a screen for the app and says its name. After that the name comes right after the verb. `start` starts an empty screen with options, below. Use the names you were given, and never a name from `list --all` that is not yours. A screen belongs to the chat that started it; your subagents in the same chat can use it.
 
 A screen closes after 30 minutes without a command (`start --idle 60` makes it 60) and after 8 hours in any case. `karchy agent screen list` shows how long each has left. Closing it ends every program on it. Stop it yourself when you are done. If the user closed it from the panel, ask before you start another. The user can watch a screen live: a click on its row in the bar's panel opens a view of it. Watching changes nothing for you and doesn't extend the time.
 
@@ -31,7 +30,7 @@ A screen closes after 30 minutes without a command (`start --idle 60` makes it 6
 
 ## Open apps
 
-- `open <screen> <app>` takes an installed app by the names of `karchy app list`, then files or addresses. A web app opens in a window of the screen's browser. `open <screen> -- <command>` runs any command, in your working folder and environment.
+- `open [<screen>] <app>` takes an installed app by the names of `karchy app list`, then files or addresses. A web app opens in a window of the screen's browser. `open [<screen>] -- <command>` runs any command, in your working folder and environment.
 - `open` returns once the window is there and has stopped changing for 1.5 seconds, so a dialog an app draws into its window after it opened is there too, and prints the window's id. If none opens it fails and prints what the program wrote. `logs <screen> [app]` shows that output later, with the exit code once the program has ended. A server or another program without a window takes `--no-wait`.
 - `wait <screen> --exit [app]` waits until a program `open --no-wait` started ends, such as a test suite, and prints its exit code and the end of its output. Other commands work meanwhile.
 - `wait <screen> <words>` returns when a window whose app or title has those words is open, also a dialog or a changed title.
