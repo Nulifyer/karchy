@@ -23,7 +23,8 @@
 #
 # Exits 0 when there is none, 1 when there is one (its report, written to be
 # read in the upkeep issue, is all it prints), 2 when it couldn't check.
-# Needs bsdtar; for the live repositories, podman (rootless) and the network.
+# Needs bsdtar with --sync; for the live repositories, podman (rootless) and
+# the network.
 
 set -euo pipefail
 
@@ -86,17 +87,22 @@ report() {
   return 1
 }
 
-command -v bsdtar >/dev/null || { echo "repo-collisions-check: missing bsdtar (pacman -S libarchive)" >&2; exit 2; }
+# The databases are read with bsdtar: here with --sync, in the container
+# otherwise (pacman's libarchive brings it there).
+need_bsdtar() {
+  command -v bsdtar >/dev/null || { echo "repo-collisions-check: missing bsdtar (pacman -S libarchive)" >&2; exit 2; }
+}
 
 case ${1:-} in
   --sync)
     [[ -n ${2:-} ]] || { echo "Usage: tools/repo-collisions-check [--sync DIR]" >&2; exit 2; }
+    need_bsdtar
     lines=$(collisions "$2") || exit 2
     report <<<"$lines" || exit 1
     echo "repo-collisions-check: no other repository has a package in place of karchy's"
     exit 0
     ;;
-  --inside) ;;
+  --inside) need_bsdtar ;;
   "")
     command -v podman >/dev/null || { echo "repo-collisions-check: missing podman (pacman -S podman)" >&2; exit 2; }
     image=$(sed -n 's/^FROM //p' "$ROOT/packaging/container/Containerfile")
