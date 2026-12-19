@@ -127,6 +127,12 @@ check "inside 100 columns" "$(show_summary all | awk '{ n = length($0); if (n > 
 check "inside 80 columns" "$(COLUMNS=80 show_summary | grep -E 'C library|Linux kernel ')" \
 "        Linux kernel            7.3.10-1    ↻  linux-cachyos
         C library (glibc)       2.43+r12+g0a1b2c3d4e5f-1  ↻  glibc"
+# With no terminal and no COLUMNS (karchy update started by the Updates
+# window, or in CI's VM), under karchy-update's own set -e: the same summary at
+# 100 columns, and the script goes on.
+check "no terminal" "$(setsid -w env -u COLUMNS bash -c 'set -euo pipefail; eval "$1"; show_summary; echo finished' _ \
+  "$(declare -f; declare -p classified collapsed karchy_count app_count system_count system_rows needs_restart retire_remove retire_keep size latest held_line before bold dim reset blue yellow green red 2>/dev/null)" 2>&1 </dev/null)" \
+  "$(show_summary; echo finished)"
 check "what needs a restart" "$(for p in linux linux-lts linux-cachyos linux-cachyos-lts-nvidia-open nvidia-utils lib32-nvidia-utils nvidia-open-dkms nvidia-580xx-utils mesa glibc systemd amd-ucode hyprland linux-firmware linux-firmware-nvidia; do restart_rank "$p"; done | paste -sd' ' -)" \
   "1 1 1 2 2 2 2 2 3 4 5 6 7 8 8"
 check "what needs none" "$(for p in linux-headers linux-cachyos-headers linux-api-headers nvidia-settings nvidia-container-toolkit libva-nvidia-driver zsh; do restart_rank "$p"; done | paste -sd' ' -)" \

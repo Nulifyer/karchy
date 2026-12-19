@@ -813,8 +813,11 @@ show_summary() {
   local -A old_width=() new_width=() restart_in=()
   new_word=$(karchy-i18n update.new)
   # The terminal's own width: the output may go through a pipe (a log),
-  # where tput would answer 80.
-  columns=${COLUMNS:-$(stty size </dev/tty 2>/dev/null | cut -d' ' -f2)}
+  # where tput would answer 80. With no terminal at all (the Updates window,
+  # CI) /dev/tty can't be opened: 2>/dev/null comes first so that error is
+  # quiet, and || true so set -e doesn't end the update.
+  columns=${COLUMNS:-}
+  [[ -n $columns ]] || columns=$(stty size 2>/dev/null </dev/tty | cut -d' ' -f2) || true
   [[ $columns =~ ^[0-9]+$ ]] && ((columns >= 40)) || columns=100
   rows=$classified
   [[ -n $all ]] || rows=$(grep -v $'^system\x1f' <<<"$classified" || true)$'\n'$collapsed
