@@ -27,8 +27,17 @@ class FolderModel : public QAbstractListModel {
   Q_PROPERTY(int totalCount READ totalCount NOTIFY countChanged)
   Q_PROPERTY(int hiddenCount READ hiddenCount NOTIFY countChanged)
   Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY arrangeChanged)
+  // How the rows are sorted. While a search shows, its own sort, which
+  // starts at "relevance" (best match first, SearchQuery::score) and
+  // follows a column chosen during it; the folder's own sort comes back
+  // when it ends.
   Q_PROPERTY(QString sortKey READ sortKey WRITE setSortKey NOTIFY arrangeChanged)
   Q_PROPERTY(bool sortDescending READ sortDescending WRITE setSortDescending NOTIFY arrangeChanged)
+  // The folder's own sort, the one kept for it, during a search too.
+  Q_PROPERTY(QString folderSortKey READ folderSortKey NOTIFY arrangeChanged)
+  Q_PROPERTY(bool folderSortDescending READ folderSortDescending NOTIFY arrangeChanged)
+  // What the search box has, read as SearchQuery reads it: the rows shown
+  // are those it matches.
   Q_PROPERTY(QString filter READ filter WRITE setFilter NOTIFY arrangeChanged)
   // A picker's file type: [{ type: 0 glob | 1 MIME type, pattern }]; files
   // that match none are left out (folders stay). Empty: every file.
@@ -39,8 +48,11 @@ class FolderModel : public QAbstractListModel {
   // included. Those sizes then stand for the listed ones, and the rows sort
   // by size with folders among the files. Empty: the sizes listed.
   Q_PROPERTY(QVariantMap used READ used WRITE setUsed NOTIFY usedChanged)
-  // Not "" while the rows are the files under the folder whose names have
-  // this in them, rather than the folder itself.
+  // Not "" while the rows are the files under the folder that match this
+  // (SearchQuery), rather than the folder itself. Changed during a search,
+  // the rows that still match stay: one that only narrows it (a word made
+  // longer, a word added) needs no new search, any other starts one once
+  // typing pauses.
   Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY searchChanged)
   // The search is still looking.
   Q_PROPERTY(bool searching READ searching NOTIFY searchChanged)
@@ -97,10 +109,12 @@ public:
   int hiddenCount() const { return m_hiddenCount; }
   bool showHidden() const { return m_showHidden; }
   void setShowHidden(bool v);
-  QString sortKey() const { return m_sortKey; }
+  QString sortKey() const { return m_search.isEmpty() ? m_sortKey : m_searchKey; }
   void setSortKey(const QString &v);
-  bool sortDescending() const { return m_desc; }
+  bool sortDescending() const { return m_search.isEmpty() ? m_desc : m_searchDesc; }
   void setSortDescending(bool v);
+  QString folderSortKey() const { return m_sortKey; }
+  bool folderSortDescending() const { return m_desc; }
   QString filter() const { return m_filter; }
   void setFilter(const QString &v);
   QVariantList types() const { return m_types; }
@@ -122,6 +136,9 @@ public:
   bool writable() const { return m_writable; }
 
   Q_INVOKABLE void reload();
+  // The folder's own sort, the one kept for it, also during a search (where
+  // sortKey is the search's).
+  Q_INVOKABLE void setFolderSort(const QString &key, bool desc);
   Q_INVOKABLE QVariantMap get(int row) const;
   Q_INVOKABLE int indexOfName(const QString &name) const;
   // Type-to-find: the next row from `from` whose name starts with `prefix`.
@@ -165,7 +182,10 @@ Q_SIGNALS:
 private:
   struct Arranged;
   void startRead(bool fresh);
-  void startSearch();
+  // `keep`: the rows shown that match the search stay while it looks.
+  void startSearch(bool keep);
+  // The rows that match the search as it is now, the others gone.
+  void narrow();
   ArrangeOptions options() const;
   void arrange();
   void applyReset(QVector<Entry> rows, quint64 generation);
@@ -188,6 +208,15 @@ private:
   bool m_dirsOnly = false;
   QHash<QString, qint64> m_used;
   QString m_search;
+  SearchQuery::Query m_query;
+  QString m_searchKey = QStringLiteral("relevance");
+  bool m_searchDesc = false;
+  // The next result's place, and what this search has found so far.
+  int m_seq = 0;
+  QSet<QString> m_searchSeen;
+  // The rows are search results, in their order, not the folder's.
+  bool m_resultsShown = false;
+  QTimer m_searchDelay;
   bool m_searching = false;
   bool m_searchLimited = false;
   int m_hiddenCount = 0;

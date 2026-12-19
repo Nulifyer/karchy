@@ -6,11 +6,20 @@
 # Usage: tests/files-native.sh
 set -euo pipefail
 repo=$(cd "$(dirname "$0")/.." && pwd)
+# karchy's session asks Qt for GTK's theme, which needs a display: these run
+# offscreen, also with no display at all.
+unset QT_QPA_PLATFORMTHEME
 build=$repo/native/files/build
 if [[ ! -f $build/qml/Karchy/Files/qmldir ]]; then
   cmake -S "$repo/native/files" -B "$build" -DCMAKE_BUILD_TYPE=Release >/dev/null
 fi
 cmake --build "$build" -j"$(nproc)" >/dev/null
+
+# What the search box matches and how it ranks, on names alone.
+cmake --build "$build" --target files-search-check >/dev/null
+words=$("$build/files-search-check")
+echo "$words"
+[[ $words == *"ALL PASS"* && $words != *"FAIL"* ]]
 
 mkdir -p "$repo/out"
 t=$(mktemp -d "$repo/out/files-native.XXXXXX")
@@ -146,6 +155,39 @@ fi
 chmod 755 "$u/closed"
 echo "$usage"
 [[ $usage == *"ALL PASS"* && $usage != *"FAIL"* ]]
+
+# Search on real folders: tests/files-native/search.qml. In the mount
+# namespace other/ is a tmpfs (another drive, left out) and bound/ a bind
+# mount from the same drive (searched, as /home is from /).
+s="$t/search"
+mkdir -p "$s/Docs/Old/a/b/c" "$s/src/a" "$s/lib" "$s/target" "$s/node_modules" "$s/media" "$s/bad-tag" \
+  "$s/.hidden-dir" "$s/other" "$s/bound" "$t/bound-source"
+touch "$s/notes.txt" "$s/footnotes.md" "$s/Docs/notes-2024.txt" "$s/Docs/Old/a/b/c/notes.txt" \
+  "$s/2024 Tax Return.pdf" "$s/Résumé.pdf" "$s/report.pdf" "$s/report.pdf.bak" \
+  "$s/src/a/x.cpp" "$s/src/y.cpp" "$s/lib/z.cpp" "$s/target/notes-cache.txt" "$s/node_modules/notes-mod.txt" \
+  "$s/media/.nomedia" "$s/media/notes-media.txt" "$s/bad-tag/notes-badtag.txt" "$s/.hidden-dir/notes.txt" \
+  "$t/bound-source/notes-bound.txt"
+printf 'Signature: 8a477f597d28d172789f06886806bc55\n# a cache\n' >"$s/target/CACHEDIR.TAG"
+printf 'Signature: not this one\n' >"$s/bad-tag/CACHEDIR.TAG"
+# On btrfs, a subvolume of its own in the folder: another device number,
+# the same drive.
+flags=alone
+if [[ $(stat -f -c %T "$s") == btrfs ]] && command -v btrfs >/dev/null && btrfs subvolume create "$s/subvol" >/dev/null 2>&1; then
+  touch "$s/subvol/notes-subvol.txt"
+  flags=btrfs
+fi
+if unshare -rm true 2>/dev/null; then
+  # shellcheck disable=SC2016 # $1 to $4 are the inner shell's
+  found=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$build/qml" timeout 60 unshare -rm bash -c '
+    mount -t tmpfs none "$1/other" && touch "$1/other/notes-elsewhere.txt" && mount --bind "$2" "$1/bound" &&
+      exec unshare --user --map-user="$3" --map-group="$4" qml6 "$5" -- "$1" "$6,mounts"' \
+    _ "$s" "$t/bound-source" "$uid" "$(id -g)" "$repo/tests/files-native/search.qml" "$flags" 2>&1 | grep -E "PASS|FAIL|TIMEOUT|rror" | sed 's/^qml: //')
+else
+  found=$(QT_FORCE_STDERR_LOGGING=1 QT_QPA_PLATFORM=offscreen QML_IMPORT_PATH="$build/qml" timeout 60 \
+    qml6 "$repo/tests/files-native/search.qml" -- "$s" "$flags" 2>&1 | grep -E "PASS|FAIL|TIMEOUT|rror" | sed 's/^qml: //')
+fi
+echo "$found"
+[[ $found == *"ALL PASS"* && $found != *"FAIL"* ]]
 
 # FilePicker, the shell's side of Files as other apps' dialog (D-207), on a
 # private session bus: picker.qml holds it, picker-call.py calls it as

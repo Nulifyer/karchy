@@ -1,5 +1,7 @@
 #pragma once
 
+#include "searchquery.h"
+
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -31,6 +33,12 @@ struct Entry {
   // usage has measured it; -1 where not.
   qint64 used = -1;
   qint64 modified = 0;  // ms since the epoch
+  // A search result: how well it fits (SearchQuery::score), and its place
+  // in the results while they are shown in that order.
+  int score = 0;
+  int seq = 0;
+  // Found in a folder looked in last (a cache): it ranks after the rest.
+  bool late = false;
   bool isDir = false;
   bool isLink = false;
   bool broken = false;
@@ -99,12 +107,13 @@ TrashInfo readTrashInfo(const QString &infoFile, const QString &root, const QStr
 // bytes. Returns name -> mime for those that turned out to be something.
 QVector<QPair<QString, QString>> sniff(const QVector<Entry> &entries, const std::atomic<bool> &cancel);
 
-// Files and folders under `root` whose name has `text` in it, case
-// ignored: breadth first, on root's filesystem only, at most `limit`. Found
-// entries go to `batch` as they come (every 150 ms or so), the last call
-// with `done`. Returns why the search couldn't start, or "".
-QString search(const QString &root, const QString &text, bool showHidden, int limit, const std::atomic<bool> &cancel,
-               const std::function<void(QVector<Entry>, bool)> &batch);
+// Files and folders under `root` that match `query` (SearchQuery): breadth
+// first, on root's own drive only (Drive), at most `limit`, each with its
+// score. Found entries go to `batch` as they come (every 150 ms or so), the
+// last call with `done`, and `limited` when it stopped at the limit.
+// Returns why the search couldn't start, or "".
+QString search(const QString &root, const SearchQuery::Query &query, bool showHidden, int limit, qint64 nowMs,
+               const std::atomic<bool> &cancel, const std::function<void(QVector<Entry>, bool done, bool limited)> &batch);
 
 bool isLocal(const QString &location);
 QString trashLocation();

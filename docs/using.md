@@ -79,6 +79,8 @@ Airplane mode turns off Wi-Fi and Bluetooth together: it is the airplane button 
 
 A USB stick opens by itself when you plug it in, and a notification says so. **Eject** in the notification, or on the drive in Files, makes it safe to pull out.
 
+Type in the search box (`Ctrl` + `F`) to filter the folder, and press `Enter` to search its subfolders too. Every word you type must be in the name, in any order, and a word without accents finds names with them. `*.pdf` finds PDF files, and a word with a `/` looks at folders: `photos/2024` or `src/**/*.cpp`. The best matches come first; keep typing to narrow the results.
+
 Each folder keeps its own view and sort. Downloads lists the newest files first, so what you just downloaded is at the top; sort it another way and Downloads keeps that sort.
 
 **Disk usage**, on a folder's or drive's right-click menu and under **View**, shows what takes up its space: a list sorted by size, and a map where each item is as large as the room it takes. Double-click a folder to look inside it, and move what you don't need to the Trash right there.

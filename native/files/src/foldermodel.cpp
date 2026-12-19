@@ -1,6 +1,7 @@
 #include "foldermodel.h"
 
 #include <QCollator>
+#include <QDateTime>
 #include <QMimeDatabase>
 #include <QRegularExpression>
 #include <QCoreApplication>
@@ -68,12 +69,13 @@ QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hid
   rows.reserve(all.size());
   int h = 0;
   TypeFilter types(o.types);
+  const SearchQuery::Query filter = SearchQuery::parse(o.filter);
   for (const auto &e : all) {
     if (e.hidden) ++h;
     if (e.hidden && !o.showHidden) continue;
     if (o.dirsOnly && !e.isDir) continue;
     if (!e.isDir && !types.empty() && !types.matches(e)) continue;
-    if (!o.filter.isEmpty() && !e.name.contains(o.filter, Qt::CaseInsensitive)) continue;
+    if (!filter.isEmpty() && !SearchQuery::matches(filter, SearchQuery::Subject(e.name, e.rel))) continue;
     rows.push_back(e);
     if (!o.used.isEmpty() && e.rel.isEmpty()) rows.back().used = o.used.value(e.name, -1);
   }
@@ -91,6 +93,8 @@ QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hid
   auto byName = [&](int a, int b) { return keys[a].compare(keys[b]) < 0; };
   auto cmp = [&](int a, int b) {
     const Entry &x = rows[a], &y = rows[b];
+    // Search results best first: the order they were given (rank()).
+    if (o.key == "relevance") return x.seq < y.seq;
     int c = 0;
     if (!o.used.isEmpty() && o.key == "size") {
       const qint64 p = sizeOf(x), q = sizeOf(y);
@@ -114,6 +118,19 @@ QVector<Entry> arrangeRows(const QVector<Entry> &all, const Options &o, int *hid
   return out;
 }
 
+// Search results best first (SearchQuery::score), names as they read for
+// those that fit as well, each then numbered in that order.
+void rank(QVector<Entry> &all) {
+  QCollator collator;
+  collator.setNumericMode(true);
+  collator.setCaseSensitivity(Qt::CaseInsensitive);
+  std::stable_sort(all.begin(), all.end(), [&](const Entry &x, const Entry &y) {
+    if (x.score != y.score) return x.score > y.score;
+    return collator.compare(x.name, y.name) < 0;
+  });
+  for (int i = 0; i < all.size(); ++i) all[i].seq = i;
+}
+
 // The parts of an entry the view shows; a change in any of them is a change.
 bool same(const Entry &a, const Entry &b) {
   return a.size == b.size && a.used == b.used && a.modified == b.modified && a.mime == b.mime && a.isDir == b.isDir
@@ -132,6 +149,10 @@ FolderModel::FolderModel(QObject *parent) : QAbstractListModel(parent) {
     if (m_burst.elapsed() < 1000) m_changed.start();
   });
   connect(&m_changed, &QTimer::timeout, this, [this] { startRead(false); });
+  // A search changed by typing looks again once the typing pauses.
+  m_searchDelay.setSingleShot(true);
+  m_searchDelay.setInterval(250);
+  connect(&m_searchDelay, &QTimer::timeout, this, [this] { if (!m_search.isEmpty()) startSearch(true); });
 }
 
 FolderModel::~FolderModel() {
@@ -227,7 +248,8 @@ void FolderModel::watch() {
 
 void FolderModel::startRead(bool fresh) {
   if (m_location.isEmpty()) return;
-  if (!m_search.isEmpty()) { startSearch(); return; }
+  if (!m_search.isEmpty()) { startSearch(!fresh); return; }
+  m_resultsShown = false;
   if (m_cancel) m_cancel->store(true);
   auto cancel = std::make_shared<std::atomic<bool>>(false);
   m_cancel = cancel;
@@ -308,40 +330,109 @@ static const int SearchLimit = 5000;
 
 void FolderModel::setSearch(const QString &v) {
   if (v == m_search) return;
-  const bool was = !m_search.isEmpty();
+  // Only quotes, nothing to look for yet: the search stays as it was.
+  if (!v.isEmpty() && SearchQuery::parse(v).isEmpty()) {
+    if (m_search.isEmpty()) return;
+    m_search = v;
+    Q_EMIT searchChanged();
+    return;
+  }
+  const QString before = m_search;
   m_search = v;
-  if (v.isEmpty()) { m_searching = false; m_searchLimited = false; }
+  if (v.isEmpty()) {
+    m_searchDelay.stop();
+    m_searching = false;
+    m_searchLimited = false;
+    m_searchKey = QStringLiteral("relevance");
+    m_searchDesc = false;
+    Q_EMIT searchChanged();
+    Q_EMIT arrangeChanged();
+    startRead(true);
+    return;
+  }
+  m_query = SearchQuery::parse(v);
+  if (before.isEmpty()) {
+    m_searchKey = QStringLiteral("relevance");
+    m_searchDesc = false;
+    Q_EMIT arrangeChanged();
+    // The folder's own items that match are the first results.
+    startSearch(true);
+    return;
+  }
+  if (!m_searching && !m_searchLimited && m_all && SearchQuery::refines(before, v)) {
+    narrow();
+    Q_EMIT searchChanged();
+    return;
+  }
+  // What the last search was still sending is for words no longer asked.
+  if (m_cancel) m_cancel->store(true);
+  ++m_generation;
+  narrow();
+  m_searching = true;
+  m_searchLimited = false;
   Q_EMIT searchChanged();
-  if (was || !v.isEmpty()) startRead(true);
+  m_searchDelay.start();
 }
 
-void FolderModel::startSearch() {
+void FolderModel::narrow() {
+  if (!m_all) return;
+  const qint64 now = QDateTime::currentMSecsSinceEpoch();
+  auto all = std::make_shared<QVector<Entry>>();
+  for (const auto &e : *m_all) {
+    const SearchQuery::Subject s(e.name, e.rel);
+    if (!SearchQuery::matches(m_query, s)) continue;
+    all->push_back(e);
+    all->back().score = SearchQuery::score(m_query, s, e.modified, now) - (e.late ? SearchQuery::Late : 0);
+  }
+  // Nothing selected: the rows take the new order at once. Otherwise they
+  // stay where they are, so the selection doesn't move away.
+  if (!m_resultsShown || m_selected.isEmpty()) rank(*all);
+  m_seq = std::max(m_seq, int(all->size()));
+  m_all = all;
+  m_resultsShown = true;
+  int hidden = 0;
+  QVector<Entry> rows = arrangeRows(*all, options(), &hidden);
+  m_hiddenCount = hidden;
+  applyDiff(std::move(rows));
+}
+
+void FolderModel::startSearch(bool keep) {
+  m_searchDelay.stop();
   if (m_cancel) m_cancel->store(true);
   auto cancel = std::make_shared<std::atomic<bool>>(false);
   m_cancel = cancel;
   const quint64 generation = ++m_generation;
   if (!m_watcher.directories().isEmpty()) m_watcher.removePaths(m_watcher.directories());
-  beginResetModel();
-  m_rows.clear();
-  m_rowOf.clear();
-  m_all = std::make_shared<QVector<Entry>>();
-  endResetModel();
-  if (!m_selected.isEmpty()) { m_selected.clear(); Q_EMIT selectionChanged(); }
+  // m_query is setSearch's: a box with only quotes keeps the last one.
+  m_searchSeen.clear();
+  if (keep && m_all) {
+    narrow();
+  } else {
+    beginResetModel();
+    m_rows.clear();
+    m_rowOf.clear();
+    m_all = std::make_shared<QVector<Entry>>();
+    endResetModel();
+    m_seq = 0;
+    m_resultsShown = true;
+    if (!m_selected.isEmpty()) { m_selected.clear(); Q_EMIT selectionChanged(); }
+  }
   Q_EMIT countChanged();
   m_searching = true;
   m_searchLimited = false;
   Q_EMIT searchChanged();
-  setStatus(Loading);
+  setStatus(m_all->isEmpty() ? Loading : Ready);
 
   const QString location = m_location;
   const bool local = isLocal(), trash = isTrash();
-  const QString text = m_search;
+  const SearchQuery::Query query = m_query;
   const bool showHidden = m_showHidden;
   // On a share each result also gets its address, so a folder found opens
   // at smb://nas/media/Films and not at gvfs's folder for it.
   const QString uriBase = isLocal() ? QString() : (m_location.endsWith('/') ? m_location.chopped(1) : m_location);
+  const qint64 now = QDateTime::currentMSecsSinceEpoch();
   QPointer<FolderModel> self(this);
-  QThreadPool::globalInstance()->start([self, location, local, trash, text, showHidden, cancel, generation, uriBase] {
+  QThreadPool::globalInstance()->start([self, location, local, trash, query, showHidden, cancel, generation, uriBase, now] {
     // A share is searched through gvfs's folder for it, which is slow but
     // works; a place with no folder (a server's list of shares) can't be.
     // gvfs gives that folder here, off the GUI thread: it can wait.
@@ -355,8 +446,8 @@ void FolderModel::startSearch() {
     }
     const QString error = root.isEmpty()
       ? QStringLiteral("This place can't be searched. Open one of its folders and search there.")
-      : Listing::search(root, text, showHidden, SearchLimit, *cancel,
-      [&](QVector<Entry> found, bool done) {
+      : Listing::search(root, query, showHidden, SearchLimit, now, *cancel,
+      [&](QVector<Entry> found, bool done, bool limited) {
         if (!uriBase.isEmpty()) {
           for (auto &e : found) {
             QString uri = uriBase;
@@ -364,21 +455,50 @@ void FolderModel::startSearch() {
             e.uri = uri;
           }
         }
-        QMetaObject::invokeMethod(qApp, [self, found = std::move(found), done, generation]() mutable {
+        // The best of each batch first; each comes after what is shown, so
+        // nothing moves while it looks.
+        std::stable_sort(found.begin(), found.end(), [](const Entry &x, const Entry &y) { return x.score > y.score; });
+        QMetaObject::invokeMethod(qApp, [self, found = std::move(found), done, limited, generation]() mutable {
           if (!self || generation != self->m_generation) return;
           auto all = std::make_shared<QVector<Entry>>(*self->m_all);
-          all->append(found);
+          QHash<QString, int> at;
+          at.reserve(all->size());
+          for (int i = 0; i < all->size(); ++i) at.insert(keyOf((*all)[i]), i);
+          for (auto &e : found) {
+            const QString key = keyOf(e);
+            self->m_searchSeen.insert(key);
+            auto it = at.constFind(key);
+            if (it != at.constEnd()) {
+              // Shown already (it matched before): it keeps its place.
+              e.seq = (*all)[*it].seq;
+              (*all)[*it] = std::move(e);
+            } else {
+              e.seq = self->m_seq++;
+              at.insert(key, all->size());
+              all->push_back(std::move(e));
+            }
+          }
+          if (done) {
+            // What was shown and wasn't found again is gone, unless the
+            // search stopped before it could find it.
+            if (!limited)
+              all->erase(std::remove_if(all->begin(), all->end(), [&](const Entry &e) { return !self->m_searchSeen.contains(keyOf(e)); }), all->end());
+            // Once it is done the rows take their order, best first, unless
+            // something is selected: then they stay where they are.
+            if (self->m_selected.isEmpty()) rank(*all);
+          }
           self->m_all = all;
-          Options o = self->options();
-          o.trash = false;
           int hidden = 0;
-          self->applyDiff(arrangeRows(*all, o, &hidden));
+          QVector<Entry> rows = arrangeRows(*all, self->options(), &hidden);
+          self->m_hiddenCount = hidden;
+          self->applyDiff(std::move(rows));
           self->setStatus(Ready);
           if (done) {
             self->m_searching = false;
-            self->m_searchLimited = all->size() >= SearchLimit;
+            self->m_searchLimited = limited;
             Q_EMIT self->searchChanged();
-            Q_EMIT self->loaded(true);
+            // Unless what was told of it started something else.
+            if (self && generation == self->m_generation) Q_EMIT self->loaded(true);
           }
         }, Qt::QueuedConnection);
       });
@@ -443,6 +563,7 @@ void FolderModel::applyDiff(QVector<Entry> rows) {
   for (int i = 0; i < rows.size(); ++i) next.insert(keyOf(rows[i]), i);
 
   bool selectionLost = false;
+  const QString key = sortKey();
   // Rows that must go: gone, or their place in the order changed.
   {
     for (int i = m_rows.size() - 1; i >= 0; --i) {
@@ -450,9 +571,9 @@ void FolderModel::applyDiff(QVector<Entry> rows) {
       bool remove = it == next.constEnd();
       if (!remove) {
         const Entry &n = rows[*it];
-        const bool keyChanged = (m_sortKey == "modified" && n.modified != m_rows[i].modified)
-          || (m_sortKey == "size" && (n.size != m_rows[i].size || n.used != m_rows[i].used)) || (m_sortKey == "type" && n.mime != m_rows[i].mime)
-          || n.isDir != m_rows[i].isDir;
+        const bool keyChanged = (key == "modified" && n.modified != m_rows[i].modified)
+          || (key == "size" && (n.size != m_rows[i].size || n.used != m_rows[i].used)) || (key == "type" && n.mime != m_rows[i].mime)
+          || (key == "relevance" && n.seq != m_rows[i].seq) || n.isDir != m_rows[i].isDir;
         remove = keyChanged;
       }
       if (!remove) continue;
@@ -515,21 +636,31 @@ void FolderModel::setShowHidden(bool v) {
 }
 
 void FolderModel::setSortKey(const QString &v) {
-  if (v == m_sortKey) return;
-  m_sortKey = v;
+  QString &key = m_search.isEmpty() ? m_sortKey : m_searchKey;
+  if (v == key) return;
+  key = v;
   Q_EMIT arrangeChanged();
   arrange();
 }
 
+void FolderModel::setFolderSort(const QString &key, bool desc) {
+  if (key == m_sortKey && desc == m_desc) return;
+  m_sortKey = key;
+  m_desc = desc;
+  Q_EMIT arrangeChanged();
+  if (m_search.isEmpty()) arrange();
+}
+
 void FolderModel::setSortDescending(bool v) {
-  if (v == m_desc) return;
-  m_desc = v;
+  bool &desc = m_search.isEmpty() ? m_desc : m_searchDesc;
+  if (v == desc) return;
+  desc = v;
   Q_EMIT arrangeChanged();
   arrange();
 }
 
 Options FolderModel::options() const {
-  return Options{m_showHidden, m_sortKey, m_desc, m_filter, isTrash(), m_types, m_dirsOnly, m_used};
+  return Options{m_showHidden, sortKey(), sortDescending(), m_filter, isTrash(), m_types, m_dirsOnly, m_used};
 }
 
 void FolderModel::setTypes(const QVariantList &v) {

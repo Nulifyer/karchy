@@ -1,4 +1,5 @@
 #include "entry.h"
+#include "drive.h"
 
 #include <QDateTime>
 #include <QElapsedTimer>
@@ -13,6 +14,9 @@
 #include <gio/gio.h>
 
 #include <cerrno>
+#include <cstring>
+#include <deque>
+#include <set>
 #include <dirent.h>
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -72,15 +76,12 @@ struct MimeCache {
 };
 
 // One entry of the folder open as `fd`, by its stat. False when it can't be
-// read (it went away meanwhile). `dev` is the device it is on, for a walk
-// that stays on one filesystem.
-bool fill(int fd, const char *n, const QString &base, MimeCache &mimes, const QSet<QString> &hidden, Entry &e,
-          dev_t *dev = nullptr) {
+// read (it went away meanwhile).
+bool fill(int fd, const char *n, const QString &base, MimeCache &mimes, const QSet<QString> &hidden, Entry &e) {
   e.name = QFile::decodeName(n);
   e.path = base + e.name;
   struct stat st;
   if (fstatat(fd, n, &st, AT_SYMLINK_NOFOLLOW) != 0) return false;
-  if (dev) *dev = st.st_dev;
   if (S_ISLNK(st.st_mode)) {
     e.isLink = true;
     struct stat target;
@@ -431,62 +432,131 @@ QVector<QPair<QString, QString>> Listing::sniff(const QVector<Entry> &entries, c
   return out;
 }
 
-QString Listing::search(const QString &root, const QString &text, bool showHidden, int limit,
-                        const std::atomic<bool> &cancel, const std::function<void(QVector<Entry>, bool)> &batch) {
+namespace {
+
+// A cache directory tag (bford.info/cachedir): a file that starts with this.
+bool cacheTag(int fd) {
+  static const char sig[] = "Signature: 8a477f597d28d172789f06886806bc55";
+  const int tag = ::openat(fd, "CACHEDIR.TAG", O_RDONLY | O_NOFOLLOW | O_CLOEXEC | O_NONBLOCK);
+  if (tag < 0) return false;
+  char head[sizeof sig - 1];
+  const ssize_t got = ::read(tag, head, sizeof head);
+  ::close(tag);
+  return got == ssize_t(sizeof head) && memcmp(head, sig, sizeof head) == 0;
+}
+
+}
+
+QString Listing::search(const QString &root, const SearchQuery::Query &query, bool showHidden, int limit, qint64 nowMs,
+                        const std::atomic<bool> &cancel, const std::function<void(QVector<Entry>, bool, bool)> &batch) {
   const QByteArray native = QFile::encodeName(root);
   struct stat top;
   if (::stat(native.constData(), &top) != 0) return openError(errno);
   if (!S_ISDIR(top.st_mode)) return openError(ENOTDIR);
+  // The mount table names real folders: the one searched may be a link.
+  QByteArray real = native;
+  if (char *rp = ::realpath(native.constData(), nullptr)) { real = rp; free(rp); }
+  const Drive::Mounts mounts = Drive::mountsFor(real);
+  const QByteArray realBase = real.endsWith('/') ? real : real + '/';
 
   MimeCache mimes;
   QVector<Entry> found;
   int total = 0;
   QElapsedTimer clock;
   clock.start();
-  // Breadth first, so what is near the folder comes first.
-  QStringList queue{QString()};
+  struct Folder {
+    QString rel;
+    dev_t parentDev;
+    bool late;
+  };
+  // Breadth first, so what is near the folder comes first. A folder marked
+  // as a cache (CACHEDIR.TAG, as Cargo's target/ and uv's cache have), one
+  // with a .nomedia, and node_modules are looked in after everything else:
+  // their thousands of files don't fill the results before the person's own.
+  std::deque<Folder> queue{{QString(), top.st_dev, false}}, later;
+  bool lateNow = false;
+  std::set<std::pair<dev_t, ino_t>> seen;
   const QString base = root.endsWith('/') ? root : root + '/';
-  while (!queue.isEmpty() && total < limit) {
+  while (total < limit) {
     if (cancel.load(std::memory_order_relaxed)) return {};
-    const QString rel = queue.takeFirst();
+    if (queue.empty()) {
+      if (later.empty()) break;
+      std::swap(queue, later);
+      lateNow = true;
+    }
+    const Folder folder = queue.front();
+    queue.pop_front();
+    const QString &rel = folder.rel;
     const QString dir = rel.isEmpty() ? root : base + rel;
+    // Another drive, a share, /proc: not opened (an automount would wait).
+    if (!rel.isEmpty() && mounts.others.contains(realBase + QFile::encodeName(rel))) continue;
     // The folder searched may itself be a link; the ones found in it are
     // never followed.
-    int fd = ::open(QFile::encodeName(dir).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | (rel.isEmpty() ? 0 : O_NOFOLLOW));
+    int fd = ::open(QFile::encodeName(dir).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC | O_NONBLOCK | (rel.isEmpty() ? 0 : O_NOFOLLOW));
     if (fd < 0) continue;
+    struct stat st;
+    // A snapshot holds copies of what is found where it is now; a folder
+    // seen already (a bind mount) isn't searched twice.
+    if (fstat(fd, &st) != 0 || (!rel.isEmpty() && st.st_dev != folder.parentDev && Drive::isSnapshot(fd))
+        || seen.count({st.st_dev, st.st_ino})) { ::close(fd); continue; }
     DIR *d = fdopendir(fd);
     if (!d) { ::close(fd); continue; }
-    const QSet<QString> hidden = hiddenList(dir);
-    const QString prefix = dir.endsWith('/') ? dir : dir + '/';
+    std::vector<std::pair<QByteArray, unsigned char>> names;
+    bool marked = false;
     while (struct dirent *de = readdir(d)) {
-      if (cancel.load(std::memory_order_relaxed)) break;
       const char *n = de->d_name;
       if (n[0] == '.' && (n[1] == 0 || (n[1] == '.' && n[2] == 0))) continue;
+      if (!rel.isEmpty() && !folder.late && !lateNow && (strcmp(n, ".nomedia") == 0 || (strcmp(n, "CACHEDIR.TAG") == 0 && cacheTag(fd)))) marked = true;
+      names.push_back({QByteArray(n), de->d_type});
+    }
+    // The folder searched is never put off: it is what was asked for.
+    if (marked) {
+      later.push_back({rel, folder.parentDev, true});
+      closedir(d);
+      continue;
+    }
+    seen.insert({st.st_dev, st.st_ino});
+    const QSet<QString> hidden = hiddenList(dir);
+    const QString prefix = dir.endsWith('/') ? dir : dir + '/';
+    const bool late = folder.late || lateNow;
+    auto look = [&](const QString &name) {
+      const QString sub = rel.isEmpty() ? name : rel + '/' + name;
+      const bool wait = !late && name == QLatin1String("node_modules");
+      (wait ? later : queue).push_back({sub, st.st_dev, late || wait});
+    };
+    for (const auto &[bytes, type] : names) {
+      if (cancel.load(std::memory_order_relaxed)) break;
+      const char *n = bytes.constData();
       if (n[0] == '.' && !showHidden) continue;
       const QString name = QFile::decodeName(n);
-      const bool match = name.contains(text, Qt::CaseInsensitive);
-      // A folder is looked into unless it is hidden, a link, or another
-      // filesystem mounted inside this one (a drive, a share).
-      const bool maybeDir = de->d_type == DT_DIR || de->d_type == DT_UNKNOWN;
-      if (!match && !maybeDir) continue;
+      const SearchQuery::Subject subject(name, rel);
+      const bool match = SearchQuery::matches(query, subject);
+      // A folder is looked into unless it is hidden or a link. One that
+      // isn't a result needs no stat: open() above refuses a link.
+      if (!match && type == DT_DIR) {
+        if (showHidden || !(name.endsWith('~') || hidden.contains(name))) look(name);
+        continue;
+      }
+      if (!match && type != DT_UNKNOWN) continue;
       Entry e;
-      dev_t dev = 0;
-      if (!fill(fd, n, prefix, mimes, hidden, e, &dev)) continue;
-      if (e.isDir && !e.isLink && dev == top.st_dev && (showHidden || !e.hidden))
-        queue << (rel.isEmpty() ? e.name : rel + '/' + e.name);
+      if (!fill(fd, n, prefix, mimes, hidden, e)) continue;
+      if (e.isDir && !e.isLink && (showHidden || !e.hidden)) look(name);
       if (!match || (e.hidden && !showHidden)) continue;
       e.rel = rel;
+      // What waited for the rest comes after it in the order too.
+      e.late = late;
+      e.score = SearchQuery::score(query, subject, e.modified, nowMs) - (late ? SearchQuery::Late : 0);
       found.push_back(std::move(e));
       if (++total >= limit) break;
     }
     closedir(d);
     if (!found.isEmpty() && clock.elapsed() > 150) {
-      batch(std::move(found), false);
+      batch(std::move(found), false, false);
       found.clear();
       clock.restart();
     }
   }
   if (cancel.load()) return {};
-  batch(std::move(found), true);
+  batch(std::move(found), true, total >= limit);
   return {};
 }

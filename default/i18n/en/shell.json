@@ -2272,6 +2272,7 @@
   "files.colSize": "Size",
   "files.colModified": "Date modified",
   "files.colType": "Type",
+  "files.colRelevance": "Relevance",
   "files.ascending": "Ascending",
   "files.descending": "Descending",
   "files.icons": "Icons",

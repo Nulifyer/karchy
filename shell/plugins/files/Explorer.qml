@@ -421,15 +421,15 @@ Item {
     let v = root.viewState.folders ? root.viewState.folders[root.location] : null
     const d = Model.defaultSort(root.location, root.downloads, root.home)
     root.layout = v && v.layout ? v.layout : (root.location === Model.trash ? "details" : (root.viewState.layout || "details"))
-    folder.sortKey = v && v.sort ? v.sort : d.sort
-    folder.sortDescending = v && v.sort ? !!v.desc : d.desc
+    folder.setFolderSort(v && v.sort ? v.sort : d.sort, v && v.sort ? !!v.desc : d.desc)
     folder.showHidden = !!root.viewState.showHidden
   }
   function saveView() {
     if (root.location === "" || root.atDrives || root.usage) return
     const next = JSON.parse(JSON.stringify(root.viewState || {}))
     next.folders = next.folders || {}
-    const mine = { layout: root.layout, sort: folder.sortKey, desc: folder.sortDescending }
+    // The folder's own sort: a search's isn't kept.
+    const mine = { layout: root.layout, sort: folder.folderSortKey, desc: folder.folderSortDescending }
     const d = Model.defaultSort(root.location, root.downloads, root.home)
     const plain = mine.layout === (root.atTrash ? "details" : (next.layout || "details")) && mine.sort === d.sort && mine.desc === d.desc
     if (plain) delete next.folders[root.location]
@@ -456,8 +456,7 @@ Item {
     if (root.usage || root.picking || !Model.canMeasure(root.location)) return
     root.usage = true
     folder.showHidden = true
-    folder.sortKey = "size"
-    folder.sortDescending = true
+    folder.setFolderSort("size", true)
     root.applyUsage()
   }
   function endUsage() {
@@ -1071,9 +1070,12 @@ Item {
     const keys = root.atTrash
       ? [["name", Commons.I18n.t("files.colName")], ["origin", Commons.I18n.t("files.colOrigin")], ["deleted", Commons.I18n.t("files.colDeleted")], ["size", Commons.I18n.t("files.colSize")]]
       : [["name", Commons.I18n.t("files.colName")], ["modified", Commons.I18n.t("files.colModified")], ["type", Commons.I18n.t("files.colType")], ["size", Commons.I18n.t("files.colSize")]]
+    // Search results come best match first until a column is chosen.
+    if (folder.search !== "") keys.unshift(["relevance", Commons.I18n.t("files.colRelevance")])
     return keys.map(function(k) {
       return { label: k[1], checked: folder.sortKey === k[0], run: function() { folder.sortKey = k[0]; root.saveView() } }
-    }).concat([
+    }).concat(folder.sortKey === "relevance" ? [] : [
+      // Relevance has no direction to choose.
       { separator: true },
       { label: Commons.I18n.t("files.ascending"), checked: !folder.sortDescending, run: function() { folder.sortDescending = false; root.saveView() } },
       { label: Commons.I18n.t("files.descending"), checked: folder.sortDescending, run: function() { folder.sortDescending = true; root.saveView() } }
@@ -1257,10 +1259,12 @@ Item {
             Layout.leftMargin: Style.spacing.sm
             placeholderText: root.atTrash ? Commons.I18n.t("files.filterPlaceholder") : Commons.I18n.t("files.searchPlaceholder")
             // Typing filters the folder at once; Enter searches its
-            // subfolders too, as Explorer's search box does.
+            // subfolders too, as Explorer's search box does. Typing during a
+            // search changes it (FolderModel.search), and emptying the box
+            // ends it.
             onTextChanged: {
               root.filter = text
-              if (folder.search !== "" && text !== folder.search) folder.search = ""
+              if (folder.search !== "") folder.search = text.trim()
             }
             Keys.onEscapePressed: function(event) {
               if (text !== "") text = ""
