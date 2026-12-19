@@ -439,7 +439,7 @@ rm -f /run/t/limits
 limited pk 1000 /usr/lib/karchy/app-packages install "$app"
 is "app-packages: pacman runs without the caller's low limits" "$(lifted pacman)" lifted
 rm -f /run/t/limits
-limited pk 1000 $St bees=on
+limited pk 1000 $St bees=off
 is "storage-settings: systemctl runs without the caller's low limits" "$(lifted systemctl)" lifted
 rm -f /run/t/limits
 limited pk 1000 $L fr_FR.UTF-8 $en
