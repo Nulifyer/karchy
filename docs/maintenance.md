@@ -88,9 +88,9 @@ The same workflow's `titlebars` job builds karchy's window titlebars against Arc
 
 Its `popularity` job refreshes how popular each Quick install app is on the 2nd and 16th of each month (`packaging/ci/popularity --push`, D-338; item 9). It runs `tools/catalog-popularity` and keeps the result only when popularity alone changed (`tools/catalog-popularity --changes`: no app added, removed, moved or edited) and the list passes `tools/catalog-popularity --check` and `tools/quick-install-search-check`. Then it commits the list on main ("chore(quick-install): app popularity follows Arch's pkgstats to <month>", its body naming what moved most) and starts checks there, so nightly takes it once they pass, as the titlebars' range moves. Anything else (pkgstats or a mirror down, a check failing, main changing the list meanwhile) opens "Quick install popularity didn't refresh" with the reason and leaves main as it was; the next refresh that lands closes it. The numbers only order apps, so a missed refresh breaks nothing. Actions › upkeep › Run workflow with "Refresh Quick install popularity" runs it alone, now.
 
-## Releases (D-228, D-231)
+## Releases (D-228, D-231, D-381)
 
-Every change reaches nightly with its push, once its `checks` workflow passes. Stable takes nightly by itself once nightly has gone 7 days without a change: nobody tags a routine release. A push restarts the 7 days, so a fix for something found on nightly reaches stable with the change it fixes. What is checked before a release, for nightly and for stable, is `docs/releasing.md` (D-347): a stable release waits for its release pass, in an issue labelled `release-hold`.
+Every change reaches nightly with its push, once its `checks` workflow passes. Stable takes nightly when the maintainer says it is ready ("Promote now"), or by itself once nightly has gone 7 days without a change. A push restarts the 7 days, so a fix for something found on nightly reaches stable with the change it fixes. What a change is checked for before it ships is `docs/releasing.md` (D-381): every check happens before nightly, and a release has no pass or issue of its own.
 
 | Channel | Gets | When |
 | --- | --- | --- |
@@ -178,6 +178,5 @@ The issues the automation opens, each with the same four lines (what happened, w
 | Hyprland X.Y needs a change for karchy's titlebars | Computers keep their Hyprland; nothing is broken | Fix `karchy.patch`, move the range, push | When the maintainer closes it |
 | Hyprland X.Y is ready for karchy's titlebars | Computers keep their Hyprland until the change is released | Make the change in the issue and push | When the maintainer closes it |
 | Quick install popularity didn't refresh | Nothing is broken | Nothing; the next refresh tries again | By itself, when a refresh lands |
-| Stable release after vX.Y.Z (opened by a person or an agent, labelled `release-hold`) | Stable does not change while it is open | Read its Result line; close it to release | When the maintainer closes it |
 
-- **Before a promotion:** the week on nightly is the only soak, so keep a machine or VM on nightly and use it. Something wrong that must not reach stable: open an issue for it with the label `release-hold`.
+- **Before a promotion:** nightly is the soak, so keep a machine or VM on nightly and use it. Something wrong that must not reach stable: open an issue for it with the label `release-hold`.
