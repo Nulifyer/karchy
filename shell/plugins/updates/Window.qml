@@ -20,8 +20,8 @@ import "Model.js" as Model
 // question. A list more than a minute old (the window left open) is checked
 // again first: the same list installs, a changed one stands on the page with
 // a line saying so, for Install again. The window stays open and follows the run through
-// $XDG_RUNTIME_DIR/karchy/update.json, whoever started it (the notification,
-// the menu, a terminal): while it runs there is no Install or Check, a line
+// $XDG_RUNTIME_DIR/karchy/update.json, whoever started it (this window, or
+// `karchy update` in a terminal): while it runs there is no Install or Check, a line
 // says what it is doing with a way to its terminal, and at the end it says
 // how it went (a restart to finish, a failure) and checks again. A failed
 // check keeps the list it had. Switching channel runs `karchy channel set`
@@ -35,10 +35,17 @@ import "Model.js" as Model
 // The history waits for the list, so it never stands where the list comes.
 //
 // Page: a PageHeader with the release, channel and check time, Check now and
-// the one primary action; then Arch news (read before updating), karchy,
-// apps, system components (the ones that need a restart first) and AUR
-// packages, each a Section; then the update history, firmware (run by itself
-// in a terminal) and the channel last.
+// the one primary action; then Arch news (read before updating) and the
+// update in three groups, each a Section with its count and an (i) that says
+// what it holds: karchy (its versions as the release is written, without
+// the package release), Apps and System. System shows what needs a restart,
+// the packages of one name at one version as one row with their count
+// ("Device firmware  15 packages"), and "Show all" lists every package. Every package is in one of them, and `karchy update` in a terminal
+// lists the same groups with the same names in the same order
+// (karchy-update's classify_changes decides both). An AUR package is an app
+// or a system package like any other; its row says AUR. Then what karchy no
+// longer uses, the update history, firmware (run by itself in a terminal)
+// and the channel last.
 //
 // Update history (D-199, as Windows Update has it): the updates this
 // computer installed, from `karchy-update-history` (pacman's log), newest
@@ -51,7 +58,9 @@ import "Model.js" as Model
 // Narrow (a tile beside other windows): less padding at the sides, the
 // header's buttons under the title, and a row keeps the name and the new
 // version; the version it replaces and the package behind a friendly name
-// are what a narrow row leaves out.
+// are what a narrow row leaves out (the package stays, whole, where two rows
+// of a group have one name). In between, a row whose names don't fit beside
+// both versions drops the old one before anything is cut short.
 Item {
   id: root
 
@@ -83,9 +92,8 @@ Item {
   property double now: Date.now()
   // Channels with a release, from `karchy channel available`.
   property var channels: []
+  // System shows what needs a restart (Model.collapsed) until "Show all".
   property bool showAllSystem: false
-  // System rows shown before "Show all".
-  readonly property int systemShown: 8
   property var pendingConfirm: null
   // Update history: the updates installed, which one is open (its time; 0
   // for none), and how many show before "Show all".
@@ -97,16 +105,27 @@ Item {
   readonly property string channel: plan && plan.channel ? plan.channel : ""
   readonly property bool hasError: checkError !== null
   readonly property int total: Model.count(plan)
-  readonly property var karchyChanges: Model.ofKind(plan, "karchy")
-  readonly property var appChanges: Model.apps(plan)
-  readonly property var systemChanges: Model.system(plan)
-  readonly property var aurChanges: Model.ofKind(plan, "aur")
+  readonly property var karchyChanges: Model.karchyRows(plan)
+  readonly property var appChanges: Model.ofKind(plan, "app")
+  readonly property var systemChanges: Model.ofKind(plan, "system")
+  // Names that more than one row of a group has (Model.repeated).
+  readonly property var appRepeats: Model.repeated(appChanges)
+  readonly property var systemShort: Model.collapsed(plan)
+  readonly property var systemRows: showAllSystem ? systemChanges : systemShort
+  readonly property var systemRepeats: Model.repeated(systemRows)
+  readonly property bool hasAur: plan !== null && plan.changes.some(function(c) { return c.source === "aur" })
   // Each list's version columns; System's from all its rows, so Show all
   // doesn't move them.
   readonly property var karchyColumns: versionColumns(karchyChanges)
   readonly property var appColumns: versionColumns(appChanges)
   readonly property var systemColumns: versionColumns(systemChanges)
-  readonly property var aurColumns: versionColumns(aurChanges)
+  // Each list's widest name with what stands beside it; System's from its
+  // rows folded and not, so Show all doesn't change whether old versions show.
+  readonly property real karchyLabel: labelColumn(karchyChanges, function(c) { return [c.name, "", ""] })
+  readonly property real appLabel: labelColumn(appChanges, function(c) { return [c.label, Model.secondary(c), c.source === "aur" ? "AUR" : ""] })
+  readonly property real systemLabel: labelColumn(systemChanges.concat(systemShort), function(c) {
+    return [c.label, c.count > 1 ? Model.packagesText(c.count) : Model.secondary(c), c.source === "aur" ? "AUR" : ""]
+  })
   // The firmware updates fwupd knows of (karchy-update-firmware-list, D-300),
   // as rows of the same columns.
   property var firmware: []
@@ -373,8 +392,8 @@ Item {
     onTriggered: root.now = Date.now()
   }
 
-  // One row of a list: the name (and, quieter, the package behind a friendly
-  // name), then old → new (or `detail`, such as a news post's date) and a
+  // One row of a list: the name (and, quieter, the package behind a name
+  // that isn't its own, then AUR for one built here), then old → new (or `detail`, such as a news post's date) and a
   // restart note. The versions stand in the list's columns (`columns`, from
   // root.versionColumns), so a list's arrows and Restart notes line up as a
   // table's columns do.
@@ -382,6 +401,11 @@ Item {
     id: row
     property string name: ""
     property string secondary: ""
+    // The row's name is another row's too: the package's name stays in a
+    // narrow row, where it is all that tells them apart.
+    property bool keepSecondary: false
+    // Where the package comes from when that isn't the repositories: "AUR".
+    property string tag: ""
     property string oldVersion: ""
     property string newVersion: ""
     property string detail: ""
@@ -389,6 +413,10 @@ Item {
     // The list's columns ({ old, next, restart }); without them the row
     // sizes its own.
     property var columns: null
+    // The list's widest name with its package and source (root.labelColumn):
+    // where that one doesn't fit beside both versions, no row of the list
+    // shows its old version, so the list keeps one shape. 0: the row's own.
+    property real labelColumn: 0
     // How far the list stands in from the page's edge (an update's packages
     // in the history).
     property real inset: 0
@@ -410,8 +438,19 @@ Item {
     // What the row's end takes; the name has the rest.
     readonly property real tail: (restartColumn > 0 ? restartColumn + spacing : 0)
       + (!hasVersions ? Math.ceil(detailText.implicitWidth)
-        : compact ? newColumn
+        : brief ? newColumn
         : oldColumn + arrow.implicitWidth + newColumn + 2 * versions.spacing)
+    // The package's name beside the row's, where it shows.
+    readonly property real secondaryRoom: secondary !== "" && (!compact || keepSecondary) ? Math.ceil(secondaryText.implicitWidth) + spacing : 0
+    // The name, the package and the source don't fit beside both versions:
+    // the old version goes before any of them is cut short. The new one
+    // keeps its column, so the list's rows still line up.
+    readonly property bool tight: hasVersions && !compact
+      && Math.max(labelColumn, Math.ceil(nameText.implicitWidth) + secondaryRoom + tagRoom) + spacing
+        + (restartColumn > 0 ? restartColumn + spacing : 0) + oldColumn + arrow.implicitWidth + newColumn + 2 * versions.spacing > room
+    // The new version alone.
+    readonly property bool brief: compact || tight
+    readonly property real tagRoom: tag !== "" ? Math.ceil(tagText.implicitWidth) + spacing : 0
     Layout.fillWidth: true
     spacing: Style.spacing.lg
     Text {
@@ -421,17 +460,31 @@ Item {
       font.family: Style.font.family
       font.pixelSize: Style.font.body
       elide: Text.ElideRight
-      Layout.maximumWidth: Math.max(0, row.room - row.tail - row.spacing)
+      Layout.maximumWidth: Math.max(0, row.room - row.tail - row.spacing - row.tagRoom - (row.keepSecondary ? row.secondaryRoom : 0))
     }
-    // Gives way first: it has what the name leaves.
+    // Gives way first: it has what the name leaves. Not where it is what
+    // tells two rows of one name apart: there it is never cut short.
     Text {
-      visible: row.secondary !== "" && !row.compact
+      id: secondaryText
+      visible: row.secondary !== "" && (!row.compact || row.keepSecondary)
       text: row.secondary
       color: Commons.Color.textSecondary
       font.family: Style.font.family
       font.pixelSize: Style.font.body
-      elide: Text.ElideRight
-      Layout.maximumWidth: Math.max(0, row.room - row.tail - Math.ceil(nameText.implicitWidth) - 3 * row.spacing)
+      elide: row.keepSecondary ? Text.ElideNone : Text.ElideRight
+      Layout.maximumWidth: row.keepSecondary ? Math.ceil(implicitWidth)
+        : Math.max(0, row.room - row.tail - Math.ceil(nameText.implicitWidth) - 3 * row.spacing - row.tagRoom)
+    }
+    // Short, so it stays in a narrow row too.
+    Text {
+      id: tagText
+      visible: row.tag !== ""
+      textFormat: Text.PlainText
+      text: row.tag
+      color: Commons.Color.textSecondary
+      font.family: Style.font.family
+      font.pixelSize: Style.font.caption
+      font.letterSpacing: Style.size(0.5)
     }
     Item { Layout.fillWidth: true }
     // A news post's date, or anything else that isn't a pair of versions.
@@ -454,7 +507,7 @@ Item {
       spacing: Style.spacing.md
       Text {
         id: oldText
-        visible: !row.compact
+        visible: !row.brief
         text: row.pair.old !== "" ? row.pair.old : "new"
         color: Commons.Color.textSecondary
         font: versionMetrics.font
@@ -465,7 +518,7 @@ Item {
       }
       Text {
         id: arrow
-        visible: !row.compact
+        visible: !row.brief
         textFormat: Text.PlainText
         text: Icons.glyph("ui.arrow.right")
         color: Commons.Color.textSecondary
@@ -507,6 +560,27 @@ Item {
     text: Commons.I18n.t("updates.needsRestart")
     font.family: Style.font.family
     font.pixelSize: Style.font.body
+  }
+  // The names' font, which measures a list's widest name (the source,
+  // smaller, measures a little wide).
+  FontMetrics {
+    id: labelMetrics
+    font.family: Style.font.family
+    font.pixelSize: Style.font.body
+  }
+  // A list's widest row name (root.karchyLabel and the others): the name,
+  // then the package and the source each after a gap, as ChangeRow sets
+  // them. `parts` gives a row's [name, package, source].
+  function labelColumn(rows, parts) {
+    var font = labelMetrics.font
+    var gap = Style.spacing.lg
+    return (rows || []).reduce(function(widest, c) {
+      var p = parts(c)
+      var w = Math.ceil(labelMetrics.advanceWidth(p[0]))
+      if (p[1]) w += gap + Math.ceil(labelMetrics.advanceWidth(p[1]))
+      if (p[2]) w += gap + Math.ceil(labelMetrics.advanceWidth(p[2]))
+      return Math.max(widest, w)
+    }, 0)
   }
   // A list's version columns (Model.versionColumns), measured in the
   // versions' font.
@@ -582,6 +656,7 @@ Item {
           else if (root.hasError) parts.push(Commons.I18n.t("updates.header.couldntCheck"))
           else {
             if (root.total > 0 && root.plan && root.plan.size) parts.push(Commons.I18n.t("updates.header.toDownload").arg(root.plan.size))
+            if (root.total > 0 && root.plan && root.plan.restart === true) parts.push(Commons.I18n.t("updates.header.restart"))
             if (root.plan && root.plan.checked) parts.push(Commons.I18n.t("updates.header.checked").arg(Model.ago(root.plan.checked, root.now, Commons.I18n.shortDate)))
           }
           return Model.statusLine(parts)
@@ -687,7 +762,7 @@ Item {
           Text {
             Layout.fillWidth: true
             visible: primaryButton.visible && !root.updating
-            text: Commons.I18n.t("updates.installNote")
+            text: Commons.I18n.t("updates.installNote") + (root.hasAur ? " " + Commons.I18n.t("updates.installNoteAur") : "")
             wrapMode: Text.Wrap
             color: Commons.Color.textSecondary
             font.family: Style.font.family
@@ -741,10 +816,11 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.karchyChanges.length > 0
-            // The versions as written, beside the heading's capitals.
-            title: "karchy"
+            title: Model.groupTitle("karchy", root.karchyChanges.length)
+            info: Commons.I18n.t("updates.karchyInfo")
+            // The release, where karchy's own package isn't a row to say it.
             subtitle: {
-              if (!root.plan || !root.plan.release.available) return ""
+              if (!root.plan || !root.plan.release.available || Model.hasReleaseRow(root.karchyChanges)) return ""
               var pair = Model.versionPair(root.plan.release.installed, root.plan.release.available)
               return Commons.I18n.t("updates.versionChange").arg(pair.old).arg(pair.next)
             }
@@ -763,6 +839,7 @@ Item {
                 oldVersion: modelData.old
                 newVersion: modelData.new
                 columns: root.karchyColumns
+                labelColumn: root.karchyLabel
               }
             }
           }
@@ -770,15 +847,20 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.appChanges.length > 0
-            title: Commons.I18n.t("updates.apps")
+            title: Model.groupTitle(Commons.I18n.t("updates.apps"), root.appChanges.length)
+            info: Commons.I18n.t("updates.appsInfo")
             Repeater {
               model: root.appChanges
               delegate: ChangeRow {
                 required property var modelData
-                name: modelData.app
+                name: modelData.label
+                secondary: Model.secondary(modelData)
+                keepSecondary: root.appRepeats[modelData.label] === true
+                tag: modelData.source === "aur" ? "AUR" : ""
                 oldVersion: modelData.old
                 newVersion: modelData.new
                 columns: root.appColumns
+                labelColumn: root.appLabel
               }
             }
           }
@@ -787,41 +869,28 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.systemChanges.length > 0
-            title: Commons.I18n.t("updates.system")
+            title: Model.groupTitle(Commons.I18n.t("updates.system"), root.systemChanges.length)
+            info: Commons.I18n.t("updates.systemInfo")
             trailing: Button {
               focusable: true
               bordered: true
-              visible: root.systemChanges.length > root.systemShown
+              visible: root.systemChanges.length !== root.systemShort.length
               text: root.showAllSystem ? Commons.I18n.t("updates.showFewer") : Commons.I18n.t("updates.showAll").arg(Commons.I18n.formatNumber(root.systemChanges.length))
               onClicked: root.showAllSystem = !root.showAllSystem
             }
             Repeater {
-              model: root.showAllSystem ? root.systemChanges : root.systemChanges.slice(0, root.systemShown)
+              model: root.systemRows
               delegate: ChangeRow {
                 required property var modelData
                 name: modelData.label
-                secondary: modelData.label !== modelData.name ? modelData.name : ""
+                secondary: modelData.count > 1 ? Model.packagesText(modelData.count) : Model.secondary(modelData)
+                keepSecondary: modelData.count > 1 || root.systemRepeats[modelData.label] === true
+                tag: modelData.source === "aur" ? "AUR" : ""
                 oldVersion: modelData.old
                 newVersion: modelData.new
                 restart: modelData.restart
                 columns: root.systemColumns
-              }
-            }
-          }
-
-          Section {
-            Layout.fillWidth: true
-            visible: root.aurChanges.length > 0
-            title: "AUR"
-            info: Commons.I18n.t("updates.aurInfo")
-            Repeater {
-              model: root.aurChanges
-              delegate: ChangeRow {
-                required property var modelData
-                name: modelData.name
-                oldVersion: modelData.old
-                newVersion: modelData.new
-                columns: root.aurColumns
+                labelColumn: root.systemLabel
               }
             }
           }
@@ -831,7 +900,7 @@ Item {
           Section {
             Layout.fillWidth: true
             visible: root.retiredRemove.length + root.retiredKeep.length > 0
-            title: Commons.I18n.t("updates.retired")
+            title: Model.retiredTitle(Commons.I18n.t("updates.retired"), root.plan)
             info: Commons.I18n.t("updates.retiredInfo")
             Repeater {
               model: root.retiredRemove

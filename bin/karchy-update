@@ -5,9 +5,9 @@
 
 # karchy is delivered as pacman packages (D-51, D-61). An update:
 #   1. checks without root (a copy of pacman's databases, paru for AUR, the
-#      channel's release file) and shows what will change: the karchy release,
-#      each package with old -> new version, the download size, and whether a
-#      restart will be needed
+#      channel's release file) and shows what will change, as the Updates
+#      window lists it: karchy, Apps and System, each package with old -> new
+#      version, then the download size and whether a restart will be needed
 #   2. asks once, then asks for the password once and keeps it for the whole
 #      run (-y skips the question). Where sudo's approval runs out all the
 #      same, the next step that needs it asks again, and a notification says
@@ -46,8 +46,11 @@
 #
 # --plan runs step 1 only and prints what it found as JSON, for the Updates
 # window (shell plugin karchy.updates): the channel, the installed and
-# available karchy release, every change with its kind (karchy, app, system,
-# aur) and whether it needs a restart, the download size, and Arch news since
+# available karchy release, every change with its kind (karchy, app or
+# system: classify_changes), its source ("aur" or nothing) and whether it
+# needs a restart, in the order to show them, the short System list
+# ("collapsed": what needs a restart, packages of one name and version as
+# one row with their count), the download size, and Arch news since
 # the last update, a channel that has published nothing for 14 days and a
 # hold that has lasted 3 (karchy-update-notices, D-232). It installs nothing
 # and takes no lock. When the
@@ -62,10 +65,11 @@
 #
 # --confirmed <checked> is Install in the Updates window (D-194): the person
 # has read that plan (its "checked" time) and chosen Install, so the update
-# doesn't ask again. It checks once more against the window's copy of the
+# doesn't ask again: the terminal lists the update as a run by hand does and
+# goes on. It checks once more against the window's copy of the
 # databases (only what changed since is fetched) and, when the plan is the
-# same, goes on to the password; when it changed, it says what changed and
-# asks. paru's review of AUR build files and the restart question stay.
+# same, goes on to the password; when it changed, it says what changed,
+# lists the update as it is now and asks. paru's review of AUR build files and the restart question stay.
 #
 # While it runs, $XDG_RUNTIME_DIR/karchy/update.json says so, for the Updates
 # window: the step, the terminal it runs in, and at the end the result
@@ -346,27 +350,12 @@ notes_url() {
   printf 'https://github.com/Nulifyer/karchy/releases/tag/v%s\n' "$version"
 }
 
-# --plan's output. Globals: before, latest, channel, size, changes (name, new,
-# old), news_tsv (date, title), and the classifiers below.
+# --plan's output. Globals: before, latest, channel, size, classified (the
+# update's rows, classify_changes), news_tsv (date, title).
 emit_plan() {
   local error=${1:-} details=${2:-} items
-  items=$(
-    while IFS=$'\t' read -r name new old; do
-      [[ -n $name ]] || continue
-      local kind=system app="" restart=0
-      if [[ -n ${aur_names[$name]:-} ]]; then
-        kind=aur
-      elif is_karchy "$name"; then
-        kind=karchy
-      elif [[ -n ${app_name[$name]:-} ]]; then
-        kind=app app=${app_name[$name]}
-      fi
-      [[ $kind != aur && $name =~ $restart_pattern ]] && restart=1
-      printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$name" "$new" "$old" "$kind" "$app" "$restart" "$(friendly "$name")"
-    done <<<"${changes:-}" |
-      jq -Rn '[inputs | split("\t") | {name: .[0], new: .[1], old: .[2], kind: .[3], app: .[4],
-        restart: (.[5] == "1"), label: .[6]}]'
-  )
+  items=$(jq -Rn '[inputs | select(length > 0) | split("\u001f") | {name: .[2], new: .[4], old: .[3], kind: .[0],
+    app: (if .[0] == "app" then .[1] else "" end), restart: (.[5] == "1"), label: .[1], source: .[6]}]' <<<"${classified:-}")
   jq -n --arg channel "$channel" --arg installed "$before" --arg available "$latest" \
     --arg notes "$(notes_url "$latest")" --arg size "${size:-}" --arg error "$error" --arg details "$details" \
     --arg checked "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson changes "${items:-[]}" \
@@ -374,9 +363,11 @@ emit_plan() {
     --argjson retire "$(jq -n '$ARGS.positional' --args "${retire_remove[@]}")" \
     --argjson keep "$(jq -n '$ARGS.positional' --args "${retire_keep[@]}")" \
     --argjson held "$(jq -n '$ARGS.positional' --args "${held[@]}")" --arg held_message "$held_line" \
+    --argjson collapsed "$(jq -Rn '[inputs | select(length > 0) | split("\u001f") | {label: .[1], name: .[2], old: .[3],
+      new: .[4], restart: true, source: .[6], count: (.[7] | tonumber)}]' <<<"${collapsed:-}")" \
     --argjson hold "${hold_json:-null}" --argjson quiet "${quiet_json:-null}" \
     '{checked: $checked, channel: $channel, release: {installed: $installed, available: $available, notes: $notes},
-      size: $size, error: $error, details: $details, changes: $changes, news: $news,
+      size: $size, error: $error, details: $details, changes: $changes, collapsed: $collapsed, news: $news,
       retired: {remove: $retire, keep: $keep},
       held: {packages: $held, message: $held_message, since: ($hold.since // ""), days: ($hold.days // 0),
         long: ($hold.long // false)},
@@ -396,7 +387,7 @@ db="${TMPDIR:-/tmp}/karchy-update-db-$UID"
 # Updates window reads that same copy: it is minutes old at most, so the sync
 # fetches only what changed since.
 [[ $plan_only == "true" || -n $confirmed ]] && db+="-plan"
-latest="" size="" changes="" news_tsv=""
+latest="" size="" changes="" news_tsv="" classified="" collapsed=""
 held=() hold_args=() held_line="" hold_json=null quiet_json=null quiet_line=""
 
 # Another install (Quick install, pacman in a terminal) holds pacman's lock:
@@ -565,8 +556,6 @@ fi
 
 if [[ -z $repo_updates && -z $aur_updates && ${#retire_remove[@]} -eq 0 ]]; then
   if [[ $plan_only == "true" ]]; then
-    is_karchy() { return 1; }
-    friendly() { echo "$1"; }
     emit_plan
     # The bar's indicator learns too; the window has its answer already.
     exec 3>&-
@@ -626,30 +615,96 @@ fi
 mapfile -t karchy_names < <(pacman -Slq --dbpath "$db" karchy 2>/dev/null)
 is_karchy() { printf '%s\n' "${karchy_names[@]:-}" | grep -qxF "$1"; }
 
-# Apps are packages that own a launcher entry you'd see (a .desktop file not
-# hidden, and not on karchy's launcher hide list); everything else is a system
-# component. The names come from the entries themselves, so nothing here needs
-# a list of apps to maintain.
-declare -A app_name=()
-hides="$KARCHY_PATH/default/karchy/launcher.hides"
-while IFS= read -r line; do
-  file=${line%% is owned by *}
-  owner=${line##* is owned by }
-  owner=${owner%% *}
-  [[ -n ${app_name[$owner]:-} ]] && continue
-  grep -qiE '^(NoDisplay|Hidden)=true' "$file" && continue
-  id=$(basename "$file" .desktop)
-  [[ -f $hides ]] && grep -qxF "$id" "$hides" && continue
-  name=$(sed -n 's/^Name=//p' "$file" | head -n 1)
-  [[ -n $name ]] && app_name[$owner]=$name
-done < <(pacman -Qo /usr/share/applications/*.desktop 2>/dev/null)
+# One grouping for both screens (the Updates window and the summary below):
+# every package of the update is in exactly one group.
+#   karchy   a package of the [karchy] repository that isn't an app below
+#   app      a program you open or run: a package you installed yourself
+#            (pacman's install reason) that is one of the packages of a
+#            Quick Install window or terminal app, or a package that owns a
+#            launcher entry you'd see (a .desktop file not hidden, and not on
+#            karchy's launcher hide list)
+#   system   everything else: the kernel, drivers, libraries, and what came
+#            along as a dependency
+# A package that needs a restart (restart_rank) is always system. Where a
+# package comes from is not a group: an AUR one is an app or a system package
+# like any other, and its row says "AUR".
 
-# Updates that only take effect after a restart, with the names people know.
-restart_pattern='^(linux|linux-[a-z0-9-]+|nvidia.*|lib32-nvidia.*|mesa|lib32-mesa|systemd|glibc|linux-firmware.*|amd-ucode|intel-ucode|hyprland)$'
+# An app's name, by package (app_name), and which of them the catalog names
+# (catalog_app: an app even when [karchy] carries it, as guget and sqlgo).
+# The catalog's name first, for every package of the entry; then the launcher
+# entry named as the package is ("thunar.desktop", "org.gnome.Loupe.desktop"
+# for loupe); then the package's first entry you'd see. The catalog's
+# "system" entries (fonts, drivers, services) are not apps.
+# Stdin: `pacman -Qo` lines for the launcher entries, "<file> is owned by
+# <package> <version>". From: hides, catalog (files), explicit.
+declare -A app_name=() catalog_app=() explicit=()
+name_apps() {
+  local line file owner id name title
+  local -A first=() match=()
+  while IFS= read -r line; do
+    file=${line%% is owned by *}
+    owner=${line##* is owned by }
+    owner=${owner%% *}
+    [[ -n ${match[$owner]:-} ]] && continue
+    grep -qiE '^(NoDisplay|Hidden)=true' "$file" && continue
+    id=$(basename "$file" .desktop)
+    [[ -f $hides ]] && grep -qxF "$id" "$hides" && continue
+    name=$(sed -n 's/^Name=//p' "$file" | head -n 1)
+    [[ -n $name ]] || continue
+    [[ -n ${first[$owner]:-} ]] || first[$owner]=$name
+    if [[ ${id,,} == "${owner,,}" || ${id,,} == *".${owner,,}" ]]; then match[$owner]=$name; fi
+  done
+  app_name=() catalog_app=()
+  for owner in "${!first[@]}"; do app_name[$owner]=${match[$owner]:-${first[$owner]}}; done
+  # An entry's own package (its first) before the ones it brings, so a
+  # package two entries list is named by the one it is the app of. The ones
+  # it brings keep their own name (a launcher's, else the package's): two
+  # rows named after one entry couldn't be told apart.
+  local key
+  while IFS=$'\t' read -r key name title; do
+    [[ -n $name && -n ${explicit[$name]:-} && -z ${catalog_app[$name]:-} ]] || continue
+    ((key == 0)) || title=${app_name[$name]:-$name}
+    app_name[$name]=$title catalog_app[$name]=1
+  done < <(jq -r '.apps[] | select(.kind == "window" or .kind == "terminal") | .name as $title
+    | .packages | to_entries[] | [.key, .value, $title] | @tsv' "$catalog" 2>/dev/null | sort -s -n -k1,1 || true)
+}
+hides="$KARCHY_PATH/default/karchy/launcher.hides"
+catalog="$KARCHY_PATH/default/karchy/quick-install.json"
+while read -r name; do [[ -n $name ]] && explicit[$name]=1; done < <(pacman -Qqe 2>/dev/null || true)
+name_apps < <(pacman -Qo /usr/share/applications/*.desktop 2>/dev/null)
+
+# Updates that only take effect after a restart: 0 for a package that needs
+# none, else its place among them, the kernel first. They are the System rows
+# both screens show before "Show all". The NVIDIA driver is its packages by
+# name: other nvidia-* packages (nvidia-settings, nvidia-container-toolkit)
+# are tools.
+restart_rank() {
+  case "$1" in
+    linux-firmware | linux-firmware-*) echo 8 ;;
+    linux-headers | linux-*-headers) echo 0 ;;
+    linux-*-nvidia*) echo 2 ;;
+    linux | linux-[a-z]*) echo 1 ;;
+    nvidia | nvidia-lts | nvidia-dkms | nvidia-open | nvidia-open-lts | nvidia-open-dkms | nvidia-utils | lib32-nvidia-utils) echo 2 ;;
+    nvidia-[0-9]*xx-dkms | nvidia-[0-9]*xx-utils | lib32-nvidia-[0-9]*xx-utils) echo 2 ;;
+    mesa | lib32-mesa) echo 3 ;;
+    glibc) echo 4 ;;
+    systemd) echo 5 ;;
+    amd-ucode | intel-ucode) echo 6 ;;
+    hyprland) echo 7 ;;
+    *) echo 0 ;;
+  esac
+}
+# The names people know. Packages that are one thing to a person have one
+# name (the firmware and its split packages, the driver and its 32-bit
+# libraries): the short System list shows them as one row. The kernel's
+# headers have a name of their own and need no restart.
 friendly() {
   case "$1" in
-    linux | linux-*-headers | linux-[a-z]*) [[ $1 == linux-firmware* ]] && say update.friendly.firmware || say update.friendly.kernel ;;
-    nvidia* | lib32-nvidia*) say update.friendly.nvidia ;;
+    linux-firmware | linux-firmware-*) say update.friendly.firmware ;;
+    linux-api-headers) echo "$1" ;;
+    linux-headers | linux-*-headers) say update.friendly.kernelHeaders ;;
+    linux | linux-[a-z]*) if [[ $(restart_rank "$1") == 2 ]]; then say update.friendly.nvidia; else say update.friendly.kernel; fi ;;
+    nvidia* | lib32-nvidia*) if [[ $(restart_rank "$1") == 2 ]]; then say update.friendly.nvidia; else echo "$1"; fi ;;
     mesa | lib32-mesa) say update.friendly.mesa ;;
     amd-ucode | intel-ucode) say update.friendly.microcode ;;
     systemd) echo "systemd" ;;
@@ -658,10 +713,6 @@ friendly() {
     *) echo "$1" ;;
   esac
 }
-needs_restart=false
-apps=()
-system=0
-declare -A notable=()
 # Every planned change: name, new version, old version (or empty when new).
 # The installed versions in one pacman call, by exact name.
 declare -A installed_version=()
@@ -680,88 +731,193 @@ changes=$(
     while read -r name old _ new; do printf '%s\t%s\t%s\n' "$name" "$new" "$old"; done <<<"$aur_updates"
   fi
 )
-karchy_count=0
-while IFS=$'\t' read -r name new old; do
-  [[ -n $name ]] || continue
-  if is_karchy "$name"; then
-    karchy_count=$((karchy_count + 1))
-    continue
-  fi
-  if [[ $name =~ $restart_pattern ]]; then
-    needs_restart=true
-    notable[$(friendly "$name")]=1
-  fi
-  if [[ -n ${app_name[$name]:-} ]]; then
-    apps+=("${app_name[$name]}	${old:-new}	$new")
-  else
-    system=$((system + 1))
-  fi
-done <<<"$changes"
 
+# The update's rows, classified once and in the order both screens show
+# them: group, name shown, package, old version, new version, restart (1 or
+# 0), source ("aur" or nothing), with the unit separator between them (a
+# field can be empty, which a tab would lose). karchy's own package first in
+# its group, apps by name, system with what needs a restart first, in
+# restart_rank's order. A package friendly() names is system by that name;
+# any other is an app where it has an app's name.
+# From: changes, aur_names, app_name, catalog_app, is_karchy, restart_rank,
+# friendly.
+classify_changes() {
+  local name new old kind label restart source order rank
+  classified=$(
+    while IFS=$'\t' read -r name new old; do
+      [[ -n $name ]] || continue
+      kind=system label="" restart=0 source="" order=3 rank=$(restart_rank "$name")
+      [[ -z ${aur_names[$name]:-} ]] || source=aur
+      if is_karchy "$name" && [[ -z ${catalog_app[$name]:-} ]]; then
+        kind=karchy label=$name order=1 rank=1
+        [[ $name != karchy ]] || rank=0
+      elif ((rank > 0)); then
+        restart=1 label=$(friendly "$name")
+      elif [[ -n ${app_name[$name]:-} && $(friendly "$name") == "$name" ]]; then
+        kind=app label=${app_name[$name]} order=2
+      else
+        # The kernel's headers too, which an app's entry can bring along
+        # (DroidCam's): a part of the system by a name of its own.
+        label=$(friendly "$name") rank=50
+      fi
+      printf '%s\t%s\t%s\t%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "$order" "$rank" "${label,,} $name" \
+        "$kind" "$label" "$name" "$old" "$new" "$restart" "$source"
+    done <<<"${changes:-}" | LC_ALL=C sort -t $'\t' -k1,1n -k2,2n -k3,3 | cut -f4-
+  )
+  karchy_count=$(grep -c $'^karchy\x1f' <<<"$classified" || true)
+  app_count=$(grep -c $'^app\x1f' <<<"$classified" || true)
+  system_count=$(grep -c $'^system\x1f' <<<"$classified" || true)
+  needs_restart=false
+  ! grep -q $'\x1f1\x1f[a-z]*$' <<<"$classified" || needs_restart=true
+  # System before "Show all": only what needs a restart, and the rows of
+  # one name at one new version as one row. The same fields, then how many
+  # packages the row stands for; a row of several has no package.
+  collapsed=$(awk -v FS=$'\x1f' -v OFS=$'\x1f' '$1 == "system" && $6 == 1 {
+      key = $2 FS $5
+      if (!(key in count)) { order[++rows] = key; first[key] = $0 }
+      count[key]++
+    }
+    END {
+      for (i = 1; i <= rows; i++) {
+        $0 = first[order[i]]
+        if (count[order[i]] > 1) $3 = ""
+        print $0, count[order[i]]
+      }
+    }' <<<"$classified")
+  system_rows=$(grep -c . <<<"$collapsed" || true)
+}
+karchy_count=0 app_count=0 system_count=0 needs_restart=false collapsed="" system_rows=0
+classify_changes
+
+# How many updates: every package, and each one the update removes (the
+# number on the window's Install button).
+update_total() {
+  echo $((karchy_count + app_count + system_count + ${#retire_remove[@]}))
+}
+
+# What the update installs, as the Updates window lists it: the same groups
+# with the same names and counts, in the same order. A row is the name,
+# old → new, then the package behind a name that isn't its own (or how many
+# packages the row stands for), AUR for a package built here, and ↻ for what
+# needs a restart (the last line says what it means). karchy's own packages
+# show their versions as the release is written, without the package
+# release ("0.3.0", not "0.3.0-1").
+# System shows what needs a restart, one row for the packages of one name at
+# one version (`collapsed`); `show_summary all` lists every System package.
+# A group's versions stand in columns; a version longer than 22 characters
+# (glibc's) stands out of its column rather than widening it for every row.
+# A row is kept inside the terminal's width (100 where it isn't known) by
+# leaving the package's name out.
 show_summary() {
-  if [[ -n $latest ]]; then
-    printf '\n      %skarchy %s → %s%s\n' "$bold" "$before" "$latest" "$reset"
-  elif ((karchy_count > 0)); then
-    # Parts of the installed release (karchy-settings, karchy-themes…).
-    printf '\n      %skarchy%s: %s\n' "$bold" "$reset" "$(karchy-i18n --count "$karchy_count" update.karchyPackages "$karchy_count")"
-  fi
-  if ((${#apps[@]} > 0)); then
-    printf '\n      %s%s%s\n' "$bold" "$(karchy-i18n update.apps)" "$reset"
-    printf '%s\n' "${apps[@]}" | sort -f | while IFS=$'\t' read -r name old new; do
-      printf '        %-28s %s%s%s → %s\n' "$name" "$dim" "$old" "$reset" "$new"
-    done
-  fi
-  if ((system > 0)); then
-    local line
-    if ((${#notable[@]} > 0)); then
-      line=$(karchy-i18n --count "$system" update.systemIncluding "$system" "$(printf '%s\n' "${!notable[@]}" | sort | paste -sd, - | sed 's/,/, /g')")
+  local all=${1:-} last="" kind label name old new restart source count title total tags plain new_word columns rows width brief="" label_width=0
+  local -A old_width=() new_width=() restart_in=()
+  new_word=$(karchy-i18n update.new)
+  # The terminal's own width: the output may go through a pipe (a log),
+  # where tput would answer 80.
+  columns=${COLUMNS:-$(stty size </dev/tty 2>/dev/null | cut -d' ' -f2)}
+  [[ $columns =~ ^[0-9]+$ ]] && ((columns >= 40)) || columns=100
+  rows=$classified
+  [[ -n $all ]] || rows=$(grep -v $'^system\x1f' <<<"$classified" || true)$'\n'$collapsed
+  # The rows as shown: karchy's versions without the package release.
+  rows=$(
+    while IFS=$'\x1f' read -r kind label name old new restart source count; do
+      [[ -n $kind ]] || continue
+      [[ $kind != karchy ]] || old=${old%-*} new=${new%-*}
+      printf '%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\x1f%s\n' "$kind" "$label" "$name" "${old:-$new_word}" "$new" "$restart" "$source" "${count:-1}"
+    done <<<"$rows"
+  )
+  while IFS=$'\x1f' read -r kind label name old new restart source count; do
+    [[ -n $kind ]] || continue
+    ((${#old} <= ${old_width[$kind]:-0} || ${#old} > 22)) || old_width[$kind]=${#old}
+    ((${#new} <= ${new_width[$kind]:-0} || ${#new} > 22)) || new_width[$kind]=${#new}
+    ((${#label} <= label_width || ${#label} > 28)) || label_width=${#label}
+  done <<<"$rows"
+  # Every row with its old version, or none: where one row doesn't fit the
+  # terminal beside both versions, the new ones stand alone, so the list
+  # keeps one shape.
+  while IFS=$'\x1f' read -r kind label name old new restart source count; do
+    [[ -n $kind ]] || continue
+    width=$((8 + label_width + 1 + (${#old} > ${old_width[$kind]:-0} ? ${#old} : ${old_width[$kind]:-0}) + 3 + ${#new}))
+    [[ $source != aur ]] || width=$((width + 5))
+    [[ $restart != 1 ]] || { width=$((width + 3)); restart_in[$kind]=1; }
+    ((width <= columns)) || brief=1
+  done <<<"$rows"
+  # A group's heading: its name and how many packages it holds.
+  heading() {
+    case $1 in
+      karchy) title=karchy total=$karchy_count ;;
+      app) title=$(karchy-i18n update.apps) total=$app_count ;;
+      *) title=$(karchy-i18n update.system) total=$system_count ;;
+    esac
+    printf '\n      %s%s%s\n' "$bold" "$(karchy-i18n update.groupCount "$title" "$total")" "$reset"
+  }
+  while IFS=$'\x1f' read -r kind label name old new restart source count; do
+    [[ -n $kind ]] || continue
+    [[ $kind == "$last" ]] || heading "$kind"
+    last=$kind
+    if [[ -n $brief ]]; then
+      printf -v plain '        %-*s %-*s' "$label_width" "$label" "${new_width[$kind]:-0}" "$new"
     else
-      line=$(karchy-i18n --count "$system" update.systemComponents "$system")
+      printf -v plain '        %-*s %*s → %-*s' "$label_width" "$label" "${old_width[$kind]:-0}" "$old" "${new_width[$kind]:-0}" "$new"
     fi
-    printf '\n      %s%s%s  %s\n' "$bold" "$(karchy-i18n update.system)" "$reset" "$line"
-  fi
-  if ((${#retire_remove[@]} > 0)); then
-    printf '\n      %s%s%s  %s %s%s%s\n' "$bold" "$(karchy-i18n update.removedByKarchy)" "$reset" "${retire_remove[*]}" "$dim" "$(karchy-i18n update.noLongerPart)" "$reset"
-  fi
-  if ((${#retire_keep[@]} > 0)); then
-    printf '\n      %s%s%s  %s %s%s%s\n' "$bold" "$(karchy-i18n update.kept)" "$reset" "${retire_keep[*]}" "$dim" "$(karchy-i18n update.keptYours)" "$reset"
+    tags=""
+    [[ $source != aur ]] || { tags+="  ${dim}AUR$reset"; plain+="  AUR"; }
+    [[ $restart != 1 ]] || plain+="  ↻"
+    if ((count > 1)); then
+      tags="  $dim$(karchy-i18n --count "$count" update.packagesCount "$count")$reset$tags"
+    elif [[ ${label,,} != "${name,,}" ]] && ((${#plain} + 2 + ${#name} <= columns)); then
+      # The package behind a name that isn't its own ("Linux kernel"),
+      # where the row has the room.
+      tags="  $dim$name$reset$tags"
+    fi
+    # Its own column, straight after the versions, on every row of a group
+    # that has one, so the marks stand in a line.
+    if [[ $restart == 1 ]]; then
+      tags="  $yellow↻$reset$tags"
+    elif [[ -n ${restart_in[$kind]:-} && -n $tags ]]; then
+      tags="   $tags"
+    fi
+    [[ -z $tags ]] || printf -v new '%-*s' "${new_width[$kind]:-0}" "$new"
+    if [[ -n $brief ]]; then
+      printf '        %-*s %s%s\n' "$label_width" "$label" "$new" "$tags"
+    else
+      printf '        %-*s %s%*s%s → %s%s\n' "$label_width" "$label" "$dim" "${old_width[$kind]:-0}" "$old" "$reset" "$new" "$tags"
+    fi
+  done <<<"$rows"
+  # Nothing in System needs a restart: its heading and count alone.
+  [[ $last == system ]] || ((system_count == 0)) || heading system
+  if ((${#retire_remove[@]} + ${#retire_keep[@]} > 0)); then
+    # The count is what the update removes, which the total counts; what
+    # stays is listed without one.
+    title=$(karchy-i18n update.retired)
+    ((${#retire_remove[@]} == 0)) || title=$(karchy-i18n update.groupCount "$title" "${#retire_remove[@]}")
+    printf '\n      %s%s%s\n' "$bold" "$title" "$reset"
+    for name in "${retire_remove[@]}"; do printf '        %-*s %s\n' "$label_width" "$name" "$(karchy-i18n update.removed)"; done
+    for name in "${retire_keep[@]}"; do printf '        %-*s %s\n' "$label_width" "$name" "$(karchy-i18n update.kept)"; done
   fi
   if [[ -n $held_line ]]; then
     printf '\n      %s!%s %s\n' "$yellow" "$reset" "$held_line"
   fi
-  [[ -n $size ]] && printf '\n      %s%s%s\n' "$dim" "$(karchy-i18n update.toDownload "$size")" "$reset"
+  show_totals
+}
+
+# The update in one line, and whether a restart finishes it.
+show_totals() {
+  local total line
+  total=$(update_total)
+  line=$(karchy-i18n --count "$total" update.total "$total")
+  [[ -z $size ]] || line=$(karchy-i18n update.totalDownload "$line" "$size")
+  printf '\n      %s%s%s\n' "$dim" "$line" "$reset"
   if [[ $needs_restart == "true" ]]; then
     printf '      %s↻ %s%s\n' "$yellow" "$(karchy-i18n update.restartFinishes)" "$reset"
   fi
 }
-
-# Every package, for anyone who wants to see them all.
-show_details() {
-  local new_word
-  new_word=$(karchy-i18n update.new)
-  printf '\n      %s%s%s\n' "$bold" "$(karchy-i18n update.everyPackage)" "$reset"
-  while IFS=$'\t' read -r name new old; do
-    [[ -n $name ]] || continue
-    marker=" "
-    is_karchy "$name" && marker="${blue}k${reset}"
-    [[ $name =~ $restart_pattern ]] && marker="${yellow}↻${reset}"
-    printf '      %s %-28s %s%s%s → %s\n' "$marker" "$name" "$dim" "${old:-$new_word}" "$reset" "$new"
-  done <<<"$changes"
-  printf '\n      %sk%s karchy   %s↻%s %s\n' "$blue" "$reset" "$yellow" "$reset" "$(karchy-i18n update.needsRestart)"
-}
-
-show_summary
 
 # Arch's news (fetch_news, read since the check began).
 read_into news_tsv news
 if [[ $plan_only == "true" ]]; then
   emit_plan
   exit 0
-fi
-# The window showed the news already.
-if [[ -n $news_tsv && -z $confirmed ]]; then
-  printf '\n      %s%s%s %s\n' "$yellow$bold" "$(karchy-i18n update.archNews)" "$reset" "$(karchy-i18n update.archNewsRead)"
-  while IFS=$'\t' read -r date title; do printf '        %s  %s\n' "$date" "$title"; done <<<"$news_tsv"
 fi
 
 # What differs from the plan the Updates window showed (--confirmed): one
@@ -810,11 +966,23 @@ late_lines() {
     done
 }
 
+# What the terminal says before it starts: the list, however it was started.
+# Run by hand, the question follows; from Install in the Updates window it
+# goes on to the password, unless the list changed since (then what changed,
+# and the question).
+difference=""
+[[ -z $confirmed ]] || difference=$(plan_difference)
+show_summary
+# The window showed the news already.
+if [[ -n $news_tsv && -z $confirmed ]]; then
+  printf '\n      %s%s%s %s\n' "$yellow$bold" "$(karchy-i18n update.archNews)" "$reset" "$(karchy-i18n update.archNewsRead)"
+  while IFS=$'\t' read -r date title; do printf '        %s  %s\n' "$date" "$title"; done <<<"$news_tsv"
+fi
+
 # --------------------------------------------------- 2. approve, password once
 ask=true
 [[ $assume_yes == "true" ]] && ask=false
 if [[ -n $confirmed ]]; then
-  difference=$(plan_difference)
   if [[ -z $difference ]]; then
     ask=false
   else
@@ -826,15 +994,18 @@ fi
 if [[ $ask == "true" ]]; then
   step_state answer
   source karchy-restart-gum 2>/dev/null || true
+  # "Show all" is offered while the list above leaves System packages out.
+  show_all=""
+  ((system_count == system_rows)) || show_all=$(karchy-i18n update.showAll "$system_count")
   while :; do
     echo
     choice=$(karchy-gum choose --header "$(karchy-i18n update.installAsk)" \
-      "$(karchy-i18n update.update)" "$(karchy-i18n update.showDetails)" "$(karchy-i18n update.notNow)") || choice=""
+      "$(karchy-i18n update.update)" ${show_all:+"$show_all"} "$(karchy-i18n update.notNow)") || choice=""
     case "$choice" in
       "$(karchy-i18n update.update)") break ;;
-      "$(karchy-i18n update.showDetails)") show_details ;;
       # Declined or Esc: the window closes (130, AGENTS.md).
-      *) note "$(karchy-i18n update.nothingChanged)"; exit 130 ;;
+      "" | "$(karchy-i18n update.notNow)") note "$(karchy-i18n update.nothingChanged)"; exit 130 ;;
+      *) show_summary all; show_all="" ;;
     esac
   done
 fi

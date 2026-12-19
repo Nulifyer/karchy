@@ -4,14 +4,18 @@
 // The Updates window's reading of `karchy-update --plan` (bin/karchy-update):
 // { checked, channel, release: { installed, available, notes }, size, error,
 //   restart, news: [{ date, title }],
-//   changes: [{ name, old, new, kind, app, restart, label }] }
-// kind is "karchy", "app", "system" or "aur".
+//   changes: [{ name, old, new, kind, label, source, restart }] }
+// kind is "karchy", "app" or "system": every package is in one group, which
+// karchy-update decides (classify_changes) and its terminal summary lists the
+// same way. `label` is the name shown (an app's name, "Linux kernel"),
+// `source` is "aur" for a package built on this computer, and the changes
+// come in the order to show them.
 
 function parse(text) {
   try {
     var plan = JSON.parse(text)
     if (!plan || typeof plan !== "object") throw new Error("not an object")
-    plan.changes = Array.isArray(plan.changes) ? plan.changes : []
+    plan.changes = (Array.isArray(plan.changes) ? plan.changes : []).map(normal)
     plan.news = Array.isArray(plan.news) ? plan.news : []
     plan.release = plan.release || {}
     return plan
@@ -20,28 +24,94 @@ function parse(text) {
   }
 }
 
+// A change as the page reads it. A list kept from before AUR became a
+// row's source (kind "aur") reads the same way.
+function normal(c) {
+  c = c || {}
+  if (c.kind === "aur") { c.kind = c.app ? "app" : "system"; c.source = "aur" }
+  if (c.kind !== "karchy" && c.kind !== "app") c.kind = "system"
+  c.label = c.kind === "app" && c.app ? c.app : c.label || c.name || ""
+  c.source = c.source === "aur" ? "aur" : ""
+  return c
+}
+
+// A group's rows, in the plan's order.
 function ofKind(plan, kind) {
   if (!plan) return []
   return plan.changes.filter(function(c) { return c.kind === kind })
 }
 
-// Apps by their launcher name; one package can be one app.
-function apps(plan) {
-  var seen = {}
-  return ofKind(plan, "app").filter(function(c) {
-    if (seen[c.app]) return false
-    seen[c.app] = true
-    return true
-  }).sort(function(a, b) { return a.app.toLowerCase() < b.app.toLowerCase() ? -1 : 1 })
+// The package behind a row's name, where the name isn't the package's own
+// ("Linux kernel", "Visual Studio Code"): what pacman calls it in the
+// terminal.
+function secondary(change) {
+  var label = String(change.label || ""), name = String(change.name || "")
+  return label.toLowerCase() === name.toLowerCase() ? "" : name
 }
 
-// System components: the ones that need a restart first, by the names people
-// know ("Linux kernel"), then the rest by package name.
-function system(plan) {
-  return ofKind(plan, "system").sort(function(a, b) {
-    if (a.restart !== b.restart) return a.restart ? -1 : 1
-    return a.name < b.name ? -1 : 1
+// A group's heading with how many it holds, "Apps (3)", as Windows Update's
+// history counts its groups. The counts add up to the Install button's.
+function groupTitle(title, count) {
+  return Words.fill(Words.t("updates.groupCount", "%1 (%2)"), [title, Words.number(count)])
+}
+
+// karchy's own rows, their versions as the release is written everywhere
+// else (the header, the notification): without the package release, "0.3.0"
+// for the package's "0.3.0-1". The plan keeps the package's versions.
+function release(version) {
+  return String(version || "").replace(/-[0-9.]+$/, "")
+}
+function karchyRows(plan) {
+  return ofKind(plan, "karchy").map(function(c) {
+    var row = {}
+    for (var k in c) row[k] = c[k]
+    row.old = release(c.old)
+    row.new = release(c.new)
+    return row
   })
+}
+
+// System before "Show all": what needs a restart, the packages of one name
+// at one new version as one row with their `count` (karchy-update's
+// "collapsed"). A plan without it shows each restart row.
+function collapsed(plan) {
+  if (!plan) return []
+  if (Array.isArray(plan.collapsed)) return plan.collapsed.map(function(c) {
+    c.count = c.count > 1 ? c.count : 1
+    c.restart = true
+    return c
+  })
+  return ofKind(plan, "system").filter(function(c) { return c.restart === true })
+}
+
+// "15 packages": what a row of several stands for.
+function packagesText(count) {
+  return Words.fill(Words.tn("updates.packages", count, "%1 package", "%1 packages"), [Words.number(count)])
+}
+
+// The names more than one row of a group has ("NVIDIA driver" for the
+// driver and its 32-bit libraries, an app's name for each of its packages):
+// those rows keep their package's name where a narrow row would drop it.
+function repeated(changes) {
+  var seen = {}, twice = {}
+  ;(changes || []).forEach(function(c) {
+    if (seen[c.label]) twice[c.label] = true
+    seen[c.label] = true
+  })
+  return twice
+}
+
+// "No longer part of karchy" with how many the update removes, which the
+// Install button counts; what is kept is listed without a count.
+function retiredTitle(title, plan) {
+  var n = retired(plan, "remove").length
+  return n > 0 ? groupTitle(title, n) : title
+}
+
+// Whether karchy's own package is among the rows: its versions are the
+// release's, so the heading doesn't say them again.
+function hasReleaseRow(changes) {
+  return (changes || []).some(function(c) { return c.name === "karchy" })
 }
 
 // Core packages karchy retired (karchy-package-retire): ones the update

@@ -12,7 +12,7 @@ const src = fs.readFileSync(root + "/shell/plugins/updates/Model.js", "utf8").re
 const Words = require("./lib/qml-js.js").load(root + "/shell/Commons/Words.js")
 const M = new Function("Words", src + "\nreturn { parseRun: parseRun, runMessage: runMessage, parseHistory: parseHistory,"
   + " historyDate: historyDate, historyRelease: historyRelease, historySummary: historySummary,"
-  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, stepId: stepId, quiet: quiet, count: count, samePlan: samePlan, channelOptions: channelOptions, versionColumns: versionColumns }")(Words)
+  + " historyPackages: historyPackages, goBackState: goBackState, goBackLine: goBackLine, goBackMessage: goBackMessage, menuDate: menuDate, held: held, stepId: stepId, quiet: quiet, count: count, samePlan: samePlan, channelOptions: channelOptions, versionColumns: versionColumns, parse: parse, ofKind: ofKind, secondary: secondary, groupTitle: groupTitle, hasReleaseRow: hasReleaseRow, installLabel: installLabel, repeated: repeated, retiredTitle: retiredTitle, release: release, karchyRows: karchyRows, collapsed: collapsed, packagesText: packagesText }")(Words)
 // The Updates window's reading of a run (karchy-update's update.json, D-194).
 const now = Date.parse("2026-11-25T12:00:00Z")
 const ago = minutes => new Date(now - minutes * 60000).toISOString()
@@ -162,3 +162,55 @@ assert.deepStrictEqual(M.versionColumns([{ name: "a", old: "", next: "", detail:
   { old: "1-1", next: "2-1", detail: "" }], measure), { old: 3, next: 3, restart: false })
 assert.deepStrictEqual(M.versionColumns([], measure), { old: 0, next: 0, restart: false })
 console.log("updates model ok")
+
+// The update's groups (D-81): karchy-update decides them and their order
+// (classify_changes), and the window keeps both. Every change is in one of
+// karchy, app and system; AUR is where a package comes from, not a group.
+const grouped = M.parse(JSON.stringify({ changes: [
+  { name: "karchy", kind: "karchy", label: "karchy", source: "", old: "0.2.0-1", new: "0.3.0-1" },
+  { name: "karchy-settings", kind: "karchy", label: "karchy-settings", source: "" },
+  { name: "claude-code", kind: "app", app: "Claude Code", label: "Claude Code", source: "" },
+  { name: "firefox", kind: "app", app: "Firefox", label: "Firefox", source: "" },
+  { name: "t3code-bin", kind: "app", app: "T3 Code", label: "T3 Code", source: "aur" },
+  { name: "linux-cachyos", kind: "system", label: "Linux kernel", restart: true, source: "" },
+  { name: "zsh", kind: "system", label: "zsh", source: "" }
+], retired: { remove: ["wofi"], keep: ["alacritty"] } }))
+const names = kind => M.ofKind(grouped, kind).map(c => c.label)
+assert.deepStrictEqual(names("karchy"), ["karchy", "karchy-settings"])
+assert.deepStrictEqual(names("app"), ["Claude Code", "Firefox", "T3 Code"])
+assert.deepStrictEqual(names("system"), ["Linux kernel", "zsh"])
+// The groups' counts and the removal add up to the button's.
+assert.strictEqual(M.ofKind(grouped, "karchy").length + M.ofKind(grouped, "app").length + M.ofKind(grouped, "system").length + 1, M.count(grouped))
+assert.strictEqual(M.installLabel(grouped), "Install 8 updates")
+assert.strictEqual(M.groupTitle("Apps", 3), "Apps (3)")
+// The package behind a name that isn't its own.
+assert.deepStrictEqual(grouped.changes.map(M.secondary), ["", "", "claude-code", "", "t3code-bin", "linux-cachyos", ""])
+assert.strictEqual(grouped.changes[4].source, "aur")
+// karchy's own row says the release, so the heading doesn't.
+assert.strictEqual(M.hasReleaseRow(M.ofKind(grouped, "karchy")), true)
+assert.strictEqual(M.hasReleaseRow(M.ofKind(grouped, "app")), false)
+// A list kept from before AUR was a row's source.
+const before = M.parse(JSON.stringify({ changes: [
+  { name: "localsend-bin", kind: "aur", app: "", label: "localsend-bin" },
+  { name: "firefox", kind: "app", app: "Firefox", label: "firefox" }] }))
+assert.deepStrictEqual(before.changes.map(c => [c.kind, c.label, c.source]), [["system", "localsend-bin", "aur"], ["app", "Firefox", ""]])
+// Rows of one group with one name keep their package's name in a narrow row.
+assert.deepStrictEqual(M.repeated([{ label: "NVIDIA driver" }, { label: "Linux kernel" }, { label: "NVIDIA driver" }]), { "NVIDIA driver": true })
+assert.deepStrictEqual(M.repeated(M.ofKind(grouped, "app")), {})
+// What the update removes is counted, as the Install button counts it.
+assert.strictEqual(M.retiredTitle("No longer part of karchy", grouped), "No longer part of karchy (1)")
+assert.strictEqual(M.retiredTitle("No longer part of karchy", { retired: { remove: [], keep: ["alacritty"] } }), "No longer part of karchy")
+// karchy's rows show the release's version, as the header and the
+// notification write it; the plan keeps the package's, which Install compares.
+assert.deepStrictEqual(["0.3.0.r3.gc2ab4027-1", "20261203.223152-1", "0.1.1-1.1", "0.1.1", ""].map(M.release), ["0.3.0.r3.gc2ab4027", "20261203.223152", "0.1.1", "0.1.1", ""])
+assert.deepStrictEqual(M.karchyRows(grouped).map(c => [c.name, c.old, c.new]), [["karchy", "0.2.0", "0.3.0"], ["karchy-settings", "", ""]])
+assert.strictEqual(grouped.changes[0].new, "0.3.0-1")
+// System before "Show all": karchy-update's short list, a row of several
+// packages with its count. A plan without one shows the restart rows.
+const short = M.parse(JSON.stringify({ changes: grouped.changes, collapsed: [
+  { label: "Linux kernel", name: "linux-cachyos", old: "7.3.8-1", new: "7.3.9-1", count: 1, source: "" },
+  { label: "Device firmware", name: "", old: "1-1", new: "2-1", count: 15, source: "" }] }))
+assert.deepStrictEqual(M.collapsed(short).map(c => [c.label, c.count, c.restart]), [["Linux kernel", 1, true], ["Device firmware", 15, true]])
+assert.strictEqual(M.packagesText(15), "15 packages")
+assert.deepStrictEqual(M.collapsed(grouped).map(c => c.name), ["linux-cachyos"])
+assert.deepStrictEqual(M.collapsed({ changes: [{ kind: "system", label: "zsh" }] }), [])
