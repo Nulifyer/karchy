@@ -65,7 +65,7 @@
 set -euo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-VM_ROOT=${KARCHY_VM_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy-vm}
+VM_ROOT=${KARCHY_VM_DIR:-$HOME/VMs}
 
 VM_NAME="default"
 OUT_DIR="$ROOT/docs/screenshots"
@@ -277,7 +277,8 @@ compress() {
 # tools/readme-demo's recorder, so keys and the pointer don't wait for it.
 cmd_run() {
   local bin="$VM_ROOT/$VM_NAME/readme-shots-bin"
-  [[ -f $VM_ROOT/$VM_NAME/disk.qcow2 ]] || die "no VM '$VM_NAME'"
+  # tools/vm finds the test VM (and moves one from the folder used before).
+  vm snapshots >/dev/null
   mkdir -p "$bin"
   cat >"$bin/qemu-system-x86_64" <<QEMU
 #!/bin/bash

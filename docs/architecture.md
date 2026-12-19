@@ -502,7 +502,7 @@ Last, after Secure Boot (which still downloads sbctl), the installer empties the
 
 ## VM (`tools/vm`)
 
-Test VMs are `karchy vm`'s own (D-327): `tools/vm` runs the checkout's `bin/karchy-vm` with `KARCHY_VM_ROOT=~/.local/state/karchy-vm`, so they are made, started, stopped and snapshotted as the Virtual machines window's VMs are, and adds only what testing needs.
+Test VMs are `karchy vm`'s own (D-327, D-384): `tools/vm` runs the checkout's `bin/karchy-vm` on `~/VMs`, so they are made, started, stopped and snapshotted as the Virtual machines window's VMs are, the window and the panel show them, and `tools/vm` adds only what testing needs. It marks each VM it makes with a `.tools-vm` file and works only on those.
 
 - `tools/vm fetch` downloads the current Arch ISO and checks its signature.
 - `tools/vm new` is `karchy vm create` (40 GiB, 4 CPUs, 4 GiB, `--secureboot`, `--tpm`), with the checkout as the VM's read-only shared folder.

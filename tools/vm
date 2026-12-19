@@ -57,14 +57,16 @@
 #                               default dir: out, where packaging/build writes
 #                               repo-<channel>)
 #
-# Every command takes --name <vm> (default: default). The VMs live in
-# ${KARCHY_VM_DIR:-$XDG_STATE_HOME/karchy-vm}/<vm>, karchy vm's layout
-# (vm.conf, disk.qcow2, vars.fd, tpm/); karchy vm runs with KARCHY_VM_ROOT set
-# to that folder, so the VMs panel and window, which read ~/VMs, don't list
-# them, and their units and sockets don't meet a VM of the same name there.
-# `KARCHY_VM_ROOT=<that folder> bin/karchy-vm ...` reaches one directly. A
-# folder made by an older tools/vm (OVMF_VARS.4m.fd, its own vm.conf) is
-# taken over at its first use, its files kept. The ISO cache is shared.
+# Every command takes --name <vm> (default: default). The VMs are in ~/VMs
+# (${KARCHY_VM_DIR:-~/VMs}/<vm>) with everyone else's, so the VMs panel and
+# window show them, running or not, and `karchy vm` reaches them (D-384).
+# tools/vm marks the VMs it makes with a .tools-vm file and works only on
+# those: a VM of the user's never gets replaced, driven or deleted by it, and
+# a name a VM of theirs has is refused. A test VM in the folder used before,
+# ~/.local/state/karchy-vm/<vm>, moves to ~/VMs at its first use. A folder
+# made by an older tools/vm (OVMF_VARS.4m.fd, its own vm.conf) is taken over
+# at its first use, its files kept. The ISO cache and the Proxmox key stay in
+# ~/.local/state/karchy-vm.
 #
 # The machine is karchy vm's Linux profile: q35, KVM, the host's CPU, UEFI
 # (the Secure Boot firmware with --secureboot, in Setup Mode), virtio disk,
@@ -122,8 +124,10 @@ set -euo pipefail
 REPO_ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 # The checkout shared into the guest; defaults to the one this script is in.
 SHARE_ROOT=${KARCHY_VM_SHARE:-$REPO_ROOT}
-VM_ROOT=${KARCHY_VM_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy-vm}
-ISO_DIR="$VM_ROOT/iso"
+VM_ROOT=${KARCHY_VM_DIR:-$HOME/VMs}
+# The ISO cache and the Proxmox key; the test VMs were kept here before D-384.
+STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/karchy-vm
+ISO_DIR="$STATE_DIR/iso"
 ISO_MIRROR=${KARCHY_ISO_MIRROR:-https://geo.mirror.pkgbuild.com/iso/latest}
 ISO_NAME="archlinux-x86_64.iso"
 # What `run --iso` boots: the fetched Arch ISO, or another one.
@@ -133,7 +137,7 @@ ARCH_KEYRING=/usr/share/pacman/keyrings/archlinux.gpg
 PVE_HOST=${KARCHY_VM_PVE:-}
 PVE_VMID=""
 PVE_ISO_STORAGE=local
-PVE_GUEST_KEY="$VM_ROOT/pve/guest_ed25519"
+PVE_GUEST_KEY="$STATE_DIR/pve/guest_ed25519"
 PVE_GUEST_SSH=()
 REPO_PORT=${KARCHY_VM_REPO_PORT:-8090}
 REPO_SERVER_PID=""
@@ -260,7 +264,7 @@ if mode == "shutdown":
     time.sleep(0.5)
 '
 
-# karchy vm of this checkout, on tools/vm's folder of VMs.
+# karchy vm of this checkout, on the folder of VMs.
 KARCHY_VM_CMD=${KARCHY_VM_CMD:-$REPO_ROOT/bin/karchy-vm}
 kvm() {
   KARCHY_VM_ROOT=$VM_ROOT "$KARCHY_VM_CMD" "$@"
@@ -310,8 +314,37 @@ require_stopped() {
 }
 
 require_vm() {
+  bring_over
   [[ -f "$(vm_dir)/disk.qcow2" ]] || die "no VM '$VM_NAME'; create it with: tools/vm new --name $VM_NAME"
+  require_test_vm
   adopt
+}
+
+# tools/vm works on its own test VMs only, which carry .tools-vm.
+require_test_vm() {
+  [[ -e "$(vm_dir)/.tools-vm" ]] ||
+    die "'$VM_NAME' in $VM_ROOT is not a test VM made by tools/vm; use karchy vm for it, or another --name"
+}
+
+# A test VM left in the folder used before D-384 moves to $VM_ROOT, marked as
+# a test VM. Not while it runs, and not over a VM of the same name.
+bring_over() {
+  local old="$STATE_DIR/$VM_NAME" dir
+  dir=$(vm_dir)
+  [[ $old != "$dir" && -f $old/disk.qcow2 && ! -e $dir ]] || return 0
+  pgrep -u "$(id -u)" -f -- "file=$old/disk.qcow2" >/dev/null &&
+    die "VM '$VM_NAME' runs from $old; stop it (KARCHY_VM_ROOT=$STATE_DIR bin/karchy-vm stop $VM_NAME), then run tools/vm again"
+  make_root
+  mv "$old" "$dir"
+  touch "$dir/.tools-vm"
+  info "moved VM '$VM_NAME' to $dir"
+}
+
+# The folder of VMs, made as karchy vm makes it: no copy-on-write on btrfs.
+make_root() {
+  [[ -d $VM_ROOT ]] && return 0
+  mkdir -p "$VM_ROOT"
+  [[ $(stat -f -c %T "$VM_ROOT") != btrfs ]] || chattr +C "$VM_ROOT" 2>/dev/null || true
 }
 
 # A folder an older tools/vm made (its own vm.conf with code=, or none, and
@@ -426,14 +459,17 @@ cmd_new() {
   done
 
   need jq
-  if [[ -e "$(vm_dir)/disk.qcow2" ]]; then
+  bring_over
+  if [[ -e "$(vm_dir)" ]]; then
+    require_test_vm
     [[ $force == "true" ]] || die "VM '$VM_NAME' already exists (use --force to replace it)"
     require_vm
     require_stopped
     kvm delete "$VM_NAME" --yes >/dev/null
   fi
-  mkdir -p "$VM_ROOT"
+  make_root
   kvm create "$VM_NAME" --disk "$size" --ram "${KARCHY_VM_MEMORY:-4}G" --cpus "${KARCHY_VM_CPUS:-4}" "${opts[@]}"
+  touch "$(vm_dir)/.tools-vm"
   share_checkout
 }
 
@@ -813,6 +849,7 @@ cmd_snapshots() {
 }
 
 cmd_status() {
+  bring_over
   if [[ ! -f "$(vm_dir)/disk.qcow2" ]]; then
     echo "vm:       $VM_NAME (not created)"
   else
@@ -873,9 +910,9 @@ pve_ssh() {
 }
 
 pve_ssh_in() {
-  mkdir -p "$VM_ROOT"
+  mkdir -p "$STATE_DIR"
   ssh -o BatchMode=yes -o ControlMaster=auto -o ControlPersist=60 \
-    -o "ControlPath=$VM_ROOT/.pve-ssh-%C" "$PVE_HOST" "$@"
+    -o "ControlPath=$STATE_DIR/.pve-ssh-%C" "$PVE_HOST" "$@"
 }
 
 # Capture the screen through the VM's VNC socket, as Proxmox's console does.

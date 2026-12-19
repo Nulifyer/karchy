@@ -20,7 +20,8 @@
 #              when this build is promoted: every migration since stable, by
 #              stable's updater
 #   --name     the VM (default ci-smoke, or ci-update, ci-update-stable with
-#              --update); one of that name is replaced
+#              --update); a test VM of that name is replaced, a VM of the
+#              user's of that name stops the test
 #   --out      where the results go (default out/vm-smoke/<name>): the
 #              install log, checks.txt, the journals, screenshots, and for
 #              an install that fails or runs out of time its detailed log
@@ -77,7 +78,7 @@ out=$(realpath -m "${out:-$root/out/vm-smoke/$name}")
 port=${KARCHY_VM_REPO_PORT:-8090}
 password=karchy-test
 install_limit=${KARCHY_SMOKE_INSTALL_MINUTES:-45}
-vm_root=${KARCHY_VM_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/karchy-vm}
+vm_root=${KARCHY_VM_DIR:-$HOME/VMs}
 
 rm -rf "$out"
 mkdir -p "$out"
@@ -104,7 +105,8 @@ finish() {
   fi
   v screenshot "$out/last.png" >/dev/null 2>&1
   v stop --force >/dev/null 2>&1
-  if [[ $keep == false ]]; then
+  # Only the test VM tools/vm made (.tools-vm), never a VM of the same name.
+  if [[ $keep == false && -e $vm_root/$name/.tools-vm ]]; then
     KARCHY_VM_ROOT=$vm_root "$root/bin/karchy-vm" delete "$name" --yes >/dev/null 2>&1
   fi
   echo "vm-smoke: $(grep -c '^ok' "$out/checks.txt") passed, $failures failed; results in $out"

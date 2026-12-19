@@ -31,7 +31,7 @@ Follow the change rules in the `karchy` skill. Creating, starting, stopping and 
 | The running VM | user unit `karchy-vm-<name>.service` |
 | Sockets while it runs | `$XDG_RUNTIME_DIR/karchy-vm/<name>/` (`status --json` gives it as `run`): `qmp.sock`, `spice.sock`, `qga.sock` (the guest agent), and `swtpm.sock` with a TPM |
 
-`KARCHY_VM_ROOT=<folder>` keeps VMs in another folder, as karchy's development tool `tools/vm` does; their unit names carry 8 hex digits of that folder (`karchy-vm-1a2b3c4d-<name>.service`), the VMs window doesn't list them, and every command on them needs the same `KARCHY_VM_ROOT`.
+`KARCHY_VM_ROOT=<folder>` keeps VMs in another folder; their unit names carry 8 hex digits of that folder (`karchy-vm-1a2b3c4d-<name>.service`), the VMs window doesn't list them, and every command on them needs the same `KARCHY_VM_ROOT`. Make a VM there only for a test that deletes it when it ends: every VM that stays belongs in `~/VMs`, where the user sees it in the window and the panel. karchy's development tool `tools/vm` keeps its test VMs in `~/VMs` too, each marked by a `.tools-vm` file.
 
 A VM name starts with a letter or digit and uses letters, digits, `.`, `_` and `-`, up to 40 characters. Snapshot names follow the same rule.
 

@@ -18,11 +18,11 @@
 # (fw_cfg), which a karchy guest's karchy-vm package reads to mount them at
 # boot; other guests mount them by hand (`share list` gives the command).
 #
-# KARCHY_VM_ROOT puts the VMs in another folder (karchy's tools/vm keeps its
-# test VMs in ~/.local/state/karchy-vm). Their units and sockets then carry
-# the folder's own prefix, so a VM there never mixes with one of the same
-# name in ~/VMs, and the VMs panel and window, which read ~/VMs, don't list
-# them.
+# KARCHY_VM_ROOT puts the VMs in another folder (karchy's tests make theirs in
+# a temporary one). Their units and sockets then carry the folder's own
+# prefix, so a VM there never mixes with one of the same name in ~/VMs, and
+# the VMs panel and window, which read ~/VMs, don't list them. karchy's
+# tools/vm keeps its test VMs in ~/VMs, where the window shows them (D-384).
 #
 # The VMs panel and window follow events, never a timer: every command that
 # changes a VM tells the shell (`karchy-shell karchy.vms refresh`), and so
