@@ -70,14 +70,14 @@ jobs:
 
   # karchy installed in a VM from this commit's packages and started
   # (tests/vm-smoke.sh), before nightly publishes the commit: on a push to
-  # main, a bot's dispatch on main and Actions › checks › Run workflow. Two
-  # runs side by side: a fresh install, and nightly as published updated to
-  # this build with karchy update, the path karchy machines take. A newer
-  # push cancels an older one's runs, so nightly takes the newest commit.
-  # The commit installed in a VM, and nightly as published updated to it,
-  # each signed in to the desktop (tests/vm-smoke.sh). On main, so nightly
-  # publishes only what started; a newer push cancels the older run, which
-  # neither publishes nor opens "Checks failed on main".
+  # main, a bot's dispatch on main and Actions › checks › Run workflow.
+  # Three runs side by side, each signed in to the desktop: a fresh install;
+  # nightly as published updated to this build with karchy update, the path
+  # nightly's machines take; and stable as published, installed by stable's
+  # own installer, updated the same way, the path stable's machines take
+  # when this commit is promoted (D-381). A newer push cancels an older
+  # one's runs, which neither publish nor open "Checks failed on main", so
+  # nightly takes the newest commit.
   vm:
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
@@ -85,7 +85,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        path: [install, update]
+        path: [install, update, update-stable]
     concurrency:
       group: vm-${{ github.ref }}-${{ matrix.path }}
       cancel-in-progress: true
@@ -117,7 +117,7 @@ jobs:
           KARCHY_VM_GL: "0"
           # karchy vm says what it does through karchy-i18n, from this checkout.
           KARCHY_PATH: ${{ github.workspace }}
-          PATH_ARG: ${{ matrix.path == 'update' && '--update' || '' }}
+          PATH_ARG: ${{ matrix.path == 'update' && '--update' || matrix.path == 'update-stable' && '--update --from stable' || '' }}
         run: |
           export PATH="$PWD/bin:$PATH"
           tools/vm repo >"$RUNNER_TEMP/repo.log" 2>&1 &

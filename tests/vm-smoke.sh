@@ -4,7 +4,7 @@
 # runs it on every push to main before nightly publishes; it runs the same
 # way by hand.
 #
-# Usage: tests/vm-smoke.sh [--name NAME] [--out DIR] [--update] [--keep]
+# Usage: tests/vm-smoke.sh [--name NAME] [--out DIR] [--update [--from stable]] [--keep]
 #
 #   (default)  install from out/repo-dev (packaging/ci/dev-repo builds it),
 #              then start the machine and check it
@@ -13,8 +13,14 @@
 #              would, restart and check it: the path karchy machines take.
 #              The update installs no .pacnew, runs each new migration once,
 #              and a second update finds nothing to do
-#   --name     the VM (default ci-smoke, or ci-update with --update); one of
-#              that name is replaced
+#   --from stable
+#              with --update: the machine is stable as published instead,
+#              installed by stable's own installer (the tree of the tag
+#              repo-stable), so the update is the one stable's machines take
+#              when this build is promoted: every migration since stable, by
+#              stable's updater
+#   --name     the VM (default ci-smoke, or ci-update, ci-update-stable with
+#              --update); one of that name is replaced
 #   --out      where the results go (default out/vm-smoke/<name>): the
 #              install log, checks.txt, the journals, screenshots, and for
 #              an install that fails or runs out of time its detailed log
@@ -40,19 +46,33 @@
 set -uo pipefail
 
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-name="" out="" update=false keep=false
+name="" out="" update=false keep=false from=nightly
 while (($#)); do
   case $1 in
     --name) name=${2:?}; shift ;;
     --out) out=${2:?}; shift ;;
     --update) update=true ;;
+    --from)
+      from=${2:?}
+      [[ $from == nightly || $from == stable ]] || { echo "vm-smoke: --from takes nightly or stable" >&2; exit 2; }
+      shift
+      ;;
     --keep) keep=true ;;
     -h | --help) sed -n '2,/^$/s/^# \{0,1\}//p' "$0"; exit 0 ;;
     *) echo "vm-smoke: unknown option $1" >&2; exit 2 ;;
   esac
   shift
 done
-[[ -n $name ]] || { [[ $update == true ]] && name=ci-update || name=ci-smoke; }
+[[ $from == nightly || $update == true ]] || { echo "vm-smoke: --from goes with --update" >&2; exit 2; }
+if [[ -z $name ]]; then
+  if [[ $update == false ]]; then
+    name=ci-smoke
+  elif [[ $from == stable ]]; then
+    name=ci-update-stable
+  else
+    name=ci-update
+  fi
+fi
 out=$(realpath -m "${out:-$root/out/vm-smoke/$name}")
 port=${KARCHY_VM_REPO_PORT:-8090}
 password=karchy-test
@@ -97,7 +117,7 @@ trap finish EXIT
 # that is noted and the update path is left unchecked.
 stop_here() {
   fail "$1"
-  [[ $strict == true ]] || echo "note the update from nightly can't be checked when nightly doesn't start" | tee -a "$out/checks.txt"
+  [[ $strict == true ]] || echo "note the update from $from can't be checked when $from doesn't start" | tee -a "$out/checks.txt"
   exit 1
 }
 
@@ -122,12 +142,19 @@ keep_install_log() {
 
 # The install, unattended, in the live ISO; its log is printed as it grows.
 install() {
-  local conf=$out/install.conf
+  local conf=$out/install.conf tree=$root
+  if [[ $from == stable ]]; then
+    # Stable's own installer and answers, from the tree stable was built from.
+    tree=$out/stable-tree
+    mkdir -p "$tree"
+    git -C "$root" archive repo-stable | tar -x -C "$tree" ||
+      stop_here "the tree of repo-stable could not be read (fetch the tags: git fetch --tags --force)"
+  fi
   if [[ $update == true ]]; then
-    # nightly from GitHub, signed: the published channel's own settings.
+    # The published channel from GitHub, signed: its own settings.
     grep -v -e '^KARCHY_REPO_SERVER=' -e '^KARCHY_REPO_SIGLEVEL=' -e '^KARCHY_CHANNEL=' \
-      "$root/tests/vm-install.conf" >"$conf"
-    echo "KARCHY_CHANNEL=nightly" >>"$conf"
+      "$tree/tests/vm-install.conf" >"$conf"
+    echo "KARCHY_CHANNEL=$from" >>"$conf"
   else
     sed "s|^KARCHY_REPO_SERVER=.*|KARCHY_REPO_SERVER=http://10.0.2.2:$port|" \
       "$root/tests/vm-install.conf" >"$conf"
@@ -136,7 +163,7 @@ install() {
     "$root"/*) ;;
     *) stop_here "the results folder must be inside the checkout, which the guest reads: $out" ;;
   esac
-  local in_guest=/root/karchy/${conf#"$root"/}
+  local in_guest=/root/karchy/${conf#"$root"/} installer=/root/karchy${tree#"$root"}/install/karchy-install
 
   say "creating $name and booting the Arch ISO"
   v new --force >/dev/null || stop_here "tools/vm new failed"
@@ -144,7 +171,7 @@ install() {
   wait_agent 300 || stop_here "the live ISO's guest agent never answered"
   say "installing ($(grep -h '^KARCHY_CHANNEL=' "$conf"))"
   guest "mkdir -p /root/karchy && mount -t 9p -o trans=virtio,version=9p2000.L,ro share /root/karchy &&
-    setsid -f bash -c 'KARCHY_UI=plain /root/karchy/install/karchy-install --config $in_guest >/root/install.log 2>&1; echo \$? >/root/install.status' </dev/null >/dev/null 2>&1" ||
+    setsid -f bash -c 'KARCHY_UI=plain $installer --config $in_guest >/root/install.log 2>&1; echo \$? >/root/install.status' </dev/null >/dev/null 2>&1" ||
     stop_here "the install did not start"
   local until=$((SECONDS + install_limit * 60)) size=0 status=""
   : >"$out/install.log"
@@ -231,7 +258,7 @@ check() {
 update_to_build() {
   say "pointing the machine at this build and updating"
   guest "printf '%s\n' '# karchy release channel (D-61), set by tests/vm-smoke.sh to the build under test' \
-      '# channel=nightly' 'Server = http://10.0.2.2:$port/repo-dev' >/etc/pacman.d/karchy-server &&
+      '# channel=$from' 'Server = http://10.0.2.2:$port/repo-dev' >/etc/pacman.d/karchy-server &&
     sed -i '/^\[karchy\]/,/^\[/ s/^SigLevel = .*/SigLevel = Optional TrustAll/' /etc/pacman.conf &&
     rm -f /var/lib/pacman/sync/karchy.db.sig /var/lib/pacman/sync/karchy.files.sig &&
     printf '%s\n' 'Defaults:tester !authenticate' >/etc/sudoers.d/zz-vm-smoke && chmod 440 /etc/sudoers.d/zz-vm-smoke" ||
@@ -277,8 +304,8 @@ update_to_build() {
 if [[ $update == true ]]; then
   install
   strict=false
-  start "nightly as published"
-  check "nightly as published" nightly
+  start "$from as published"
+  check "$from as published" "$from"
   strict=true
   update_to_build
   start "after the update"
