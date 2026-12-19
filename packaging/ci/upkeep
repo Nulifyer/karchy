@@ -13,6 +13,8 @@
 #                         their oo7 (D-142)
 #   tests/agent-screen-container.sh  an agent's screen still works with their
 #                         sway and toolkits (D-367)
+#   tools/runner-check    GitHub's runner still has what tools/checks' runner
+#                         image has (reported at once)
 #
 # Usage: packaging/ci/upkeep [--now]
 #
@@ -73,6 +75,7 @@ check tools/repo-collisions-check report
 check tools/catalog-check
 check tools/keyring-check
 check tests/agent-screen-container.sh
+check tools/runner-check report
 
 # By author too: anyone can open an issue with this title in a public repository.
 issue=$(gh issue list --state open --author "${KARCHY_ISSUE_AUTHOR:-github-actions[bot]}" --limit 200 --json number,title |

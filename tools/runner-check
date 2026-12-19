@@ -1,0 +1,100 @@
+#!/bin/bash
+
+# Does tools/checks' runner image still have only what GitHub's ubuntu-latest
+# runner has? tools/checks runs checks.yml's ubuntu-latest jobs in an image
+# made from tools/checks.d/ubuntu-packages, the runner's Debian packages; this
+# runs on the runner itself, daily (packaging/ci/upkeep), so a runner image
+# that moved to another Ubuntu, dropped a package, or changed its user,
+# PowerShell or node is reported before a check passes here and fails there.
+#
+# Usage: tools/runner-check            on a runner: compare it with the list
+#        tools/runner-check --refresh  write the list from the newest runner
+#                                      image's SBOM (needs gh, python3, unzip)
+#
+# The list comes from the SBOM GitHub publishes with every runner image
+# (actions/runner-images, the release's sbom.ubuntu-<version>.json.zip): all
+# the image's Debian packages. Its header names the image, the Ubuntu version
+# and the runner's user and groups; tools/checks.d/ubuntu.Containerfile reads
+# them, and pins node and PowerShell to the runner's major versions.
+# Exits 1 on any difference, naming it and what to do.
+
+set -euo pipefail
+
+ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+LIST=$ROOT/tools/checks.d/ubuntu-packages
+RECIPE=$ROOT/tools/checks.d/ubuntu.Containerfile
+
+header() { sed -n "s/^# $1: //p" "$LIST"; }
+
+if [[ ${1:-} == --refresh ]]; then
+  for needed in gh python3 unzip; do
+    command -v "$needed" >/dev/null || { echo "runner-check: --refresh needs $needed" >&2; exit 1; }
+  done
+  os=${2:-$(header ubuntu)}
+  series=ubuntu${os%%.*}
+  tag=$(gh release list -R actions/runner-images --limit 100 --json tagName,publishedAt \
+    --jq "[.[] | select(.tagName | startswith(\"$series/\"))] | sort_by(.publishedAt) | last | .tagName")
+  [[ -n $tag ]] || { echo "runner-check: actions/runner-images has no $series release" >&2; exit 1; }
+  tmp=$(mktemp -d)
+  trap 'rm -rf "$tmp"' EXIT
+  echo "runner-check: the SBOM of $tag"
+  gh release download "$tag" -R actions/runner-images -p "sbom.ubuntu-$os.json.zip" -D "$tmp"
+  unzip -q -d "$tmp" "$tmp/sbom.ubuntu-$os.json.zip"
+  user=$(header user)
+  {
+    echo "# The Debian packages on GitHub's ubuntu-latest runner, from the SBOM of"
+    echo "# its image (tools/runner-check --refresh). tools/checks.d/ubuntu.Containerfile"
+    echo "# installs these, but the names in ubuntu-leave-out, and nothing else;"
+    echo "# tools/runner-check compares a runner with them every day."
+    echo "# image: $tag"
+    echo "# ubuntu: $os"
+    echo "# user: $user"
+    python3 -I -c '
+import json, sys
+names = set()
+for p in json.load(open(sys.argv[1]))["packages"]:
+    for ref in p.get("externalRefs", []):
+        if ref.get("referenceLocator", "").startswith("pkg:deb/"):
+            names.add(p["name"])
+print("\n".join(sorted(names)))' "$tmp"/*.json
+  } >"$LIST.new"
+  mv "$LIST.new" "$LIST"
+  echo "runner-check: $(grep -vc '^#' "$LIST") packages in tools/checks.d/ubuntu-packages; the image there is made again at the next tools/checks"
+  exit 0
+fi
+
+failed=0
+fail() { echo "FAIL $*"; failed=1; }
+
+os=$(. /etc/os-release && echo "$VERSION_ID")
+[[ $os == "$(header ubuntu)" ]] ||
+  fail "ubuntu-latest is Ubuntu $os, and tools/checks.d/ubuntu-packages is $(header ubuntu)'s: run tools/runner-check --refresh $os and change the Containerfile's FROM"
+
+mapfile -t gone < <(comm -23 <(grep -v '^#' "$LIST" | LC_ALL=C sort) \
+  <(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" {print $2}' | LC_ALL=C sort))
+((${#gone[@]} == 0)) ||
+  fail "on the list and not on this runner (${#gone[@]}): ${gone[*]}; run tools/runner-check --refresh"
+
+read -r name uid groups <<<"$(header user)"
+have="$(id -un) $(id -u) $(id -Gn | tr ' ' '\n' | LC_ALL=C sort | tr '\n' ' ')"
+want="$name $uid $(tr ' ' '\n' <<<"$groups" | LC_ALL=C sort | tr '\n' ' ')"
+[[ $have == "$want" ]] || fail "the runner's user is [$have], the list's [$want]: change its user line"
+
+# node's major version and PowerShell's minor one: what the runner image's
+# toolset fixes.
+for tool in node:'[0-9]+' pwsh:'[0-9]+\.[0-9]+'; do
+  pattern=${tool#*:} tool=${tool%%:*}
+  pinned=$(sed -n "s/^ARG ${tool^^}=//p" "$RECIPE" | grep -oE "^$pattern" || true)
+  version=$("$tool" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9.]+' | head -n 1 | grep -oE "^$pattern" || true)
+  [[ -n $pinned && $version == "$pinned" ]] ||
+    fail "$tool here is ${version:-missing}, the Containerfile's ${pinned:-missing}: move its pin (docs/maintenance.md)"
+done
+
+# What tools/checks.d/sysctl stands in for: until a step turns AppArmor's
+# switch off, a user namespace gives its maker nothing.
+if unshare -r true 2>/dev/null; then
+  fail "a user namespace works here without kernel.apparmor_restrict_unprivileged_userns=0; tools/checks.d/init refuses them"
+fi
+
+((failed == 0)) && echo "runner-check: this runner has what tools/checks' runner image has"
+exit "$failed"

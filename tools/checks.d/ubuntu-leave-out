@@ -1,0 +1,89 @@
+# The runner's packages that tools/checks' runner image leaves out (patterns,
+# as bash matches them; install-packages also leaves out what Ubuntu's archive
+# doesn't carry: Docker, the browsers, the clouds' CLIs, Java). Each is
+# something a container can't use or no check of karchy's runs. A check that
+# needs one fails here, or says it skipped: move it off this list.
+
+# The kernel, firmware and boot: a container runs on this computer's kernel.
+linux-*
+grub*
+shim-signed
+secureboot-db
+sbsigntool
+mokutil
+efibootmgr
+os-prober
+initramfs-tools*
+dracut*
+busybox-initramfs
+cloud-initramfs-*
+klibc-utils
+finalrd
+plymouth*
+overlayroot
+friendly-recovery
+zerofree
+
+# The cloud's and the VM's agents and services, which nothing starts here.
+cloud-init*
+cloud-guest-utils
+walinuxagent
+azure-vm-utils
+open-vm-tools
+lxd-agent-loader
+lxd-installer
+snapd
+landscape-common
+ubuntu-pro-client*
+ubuntu-release-upgrader-core
+update-manager-core
+update-notifier-common
+python3-update-manager
+python3-distupgrade
+modemmanager
+multipath-tools
+open-iscsi
+fwupd*
+chrony
+rsyslog
+cron
+needrestart
+
+# Databases, web servers and PHP, for other projects' tests.
+mysql-*
+libmysqlclient-dev
+postgresql-*
+libpq-dev
+php*
+apache2*
+nginx*
+firebird*
+
+# Compilers past the default gcc, and Java's ant (it would pull Ubuntu's Java;
+# the runner's is Temurin's).
+clang-*
+llvm-*
+lld-*
+lldb-*
+libllvm*
+libclang*
+liblldb-*
+python3-lldb-*
+gcc-13*
+gcc-14*
+g++-13*
+g++-14*
+cpp-13*
+cpp-14*
+libgcc-13-dev
+libgcc-14-dev
+libstdc++-13-dev
+libstdc++-14-dev
+gfortran*
+libgfortran-1*-dev
+ant
+ant-optional
+
+# Ubuntu's firefox is a snap.
+firefox
+xul-ext-ubufox

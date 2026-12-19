@@ -1,0 +1,35 @@
+#!/bin/bash
+
+# sysctl in a runner container of tools/checks, ahead of the real one in
+# PATH (/usr/local/sbin). kernel.apparmor_restrict_unprivileged_userns, which a job sets
+# on GitHub's runner to allow user namespaces, sets the container's
+# user.max_user_namespaces instead (tools/checks.d/init); everything else
+# goes to the real sysctl.
+
+set -euo pipefail
+
+switch=kernel.apparmor_restrict_unprivileged_userns
+limit=/proc/sys/user/max_user_namespaces
+rest=() named=0
+for arg in "$@"; do
+  case $arg in
+    "$switch"=0)
+      cat /run/karchy-checks-userns >"$limit"
+      echo "$switch = 0"
+      ;;
+    "$switch"=1)
+      echo 0 >"$limit"
+      echo "$switch = 1"
+      ;;
+    "$switch")
+      if (($(cat "$limit") == 0)); then echo "$switch = 1"; else echo "$switch = 0"; fi
+      ;;
+    -*) rest+=("$arg") ;;
+    *)
+      rest+=("$arg")
+      named=1
+      ;;
+  esac
+done
+((named == 0 && $# > ${#rest[@]})) && exit 0
+exec /usr/sbin/sysctl "${rest[@]}"

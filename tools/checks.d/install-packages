@@ -1,0 +1,43 @@
+#!/bin/bash
+
+# Run by ubuntu.Containerfile: installs the runner's packages
+# (ubuntu-packages) but the names ubuntu-leave-out matches and those Ubuntu's
+# archive doesn't carry, makes the runner's user (the list's user line), and
+# fails on anything installed that the runner doesn't have.
+
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+mapfile -t patterns < <(sed 's/#.*//; /^[[:space:]]*$/d' "$here/ubuntu-leave-out")
+mapfile -t runner < <(grep -v '^#' "$here/ubuntu-packages")
+declare -A archive=()
+while read -r name; do archive[$name]=1; done < <(apt-cache pkgnames)
+
+want=() elsewhere=()
+for package in "${runner[@]}"; do
+  for pattern in "${patterns[@]}"; do
+    # shellcheck disable=SC2053 # the leave-out lines are patterns
+    [[ $package == $pattern ]] && continue 2
+  done
+  if [[ -n ${archive[$package]:-} ]]; then want+=("$package"); else elsewhere+=("$package"); fi
+done
+echo "install-packages: ${#want[@]} of the runner's ${#runner[@]} packages; not in Ubuntu's archive: ${elsewhere[*]}"
+apt-get install -y --no-install-recommends "${want[@]}"
+
+mapfile -t extra < <(comm -13 <(printf '%s\n' "${runner[@]}" | LC_ALL=C sort) \
+  <(dpkg-query -W -f '${db:Status-Abbrev} ${Package}\n' | awk '$1 == "ii" {print $2}' | LC_ALL=C sort))
+if ((${#extra[@]})); then
+  echo "install-packages: installed and not on the runner: ${extra[*]}" >&2
+  exit 1
+fi
+
+# The runner's user, with sudo that asks nothing. Ubuntu's image has a user of
+# its own, which a runner hasn't.
+read -r name uid groups <<<"$(sed -n 's/^# user: //p' "$here/ubuntu-packages")"
+userdel --remove ubuntu 2>/dev/null || true
+primary=${groups%% *}
+groupadd --gid "$uid" "$primary"
+for group in $groups; do getent group "$group" >/dev/null || groupadd "$group"; done
+useradd --create-home --uid "$uid" --gid "$primary" --groups "${groups// /,}" --shell /bin/bash "$name"
+echo "$name ALL=(ALL) NOPASSWD:ALL" >"/etc/sudoers.d/$name"
+chmod 440 "/etc/sudoers.d/$name"

@@ -1,0 +1,30 @@
+#!/bin/bash
+
+# What makes a runner container of tools/checks a runner, as root early in
+# its boot (karchy-checks.service), before a job's steps run.
+
+set -euo pipefail
+
+# podman's /etc/hosts, /etc/hostname and /etc/resolv.conf are mounts of
+# their own, where a runner's are plain files: in a test's user namespace a
+# mount under /etc is locked, and overlayfs then refuses /etc as a lower
+# folder.
+for file in /etc/hosts /etc/hostname /etc/resolv.conf; do
+  if mountpoint -q "$file"; then
+    content=$(cat "$file")
+    umount "$file"
+    rm -f "$file"
+    printf '%s\n' "$content" >"$file"
+  fi
+done
+
+# udev runs on a runner, and its folder is there; a container has no udevd.
+mkdir -p /run/udev
+
+# GitHub's Ubuntu runner refuses unprivileged user namespaces (AppArmor's
+# kernel.apparmor_restrict_unprivileged_userns) until a step turns that off.
+# This kernel's switch, if it has one, is this computer's, so the
+# container's own user.max_user_namespaces stands in for it: 0 until sysctl
+# (tools/checks.d/sysctl) is asked to turn the restriction off.
+cat /proc/sys/user/max_user_namespaces >/run/karchy-checks-userns
+echo 0 >/proc/sys/user/max_user_namespaces

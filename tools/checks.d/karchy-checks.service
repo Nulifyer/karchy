@@ -1,0 +1,12 @@
+[Unit]
+Description=Make this container a runner for tools/checks
+DefaultDependencies=no
+Before=sysinit.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/karchy-checks-init
+
+[Install]
+WantedBy=sysinit.target
