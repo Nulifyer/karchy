@@ -1,4 +1,5 @@
 #include "diskusage.h"
+#include "drive.h"
 
 #include <QCoreApplication>
 #include <QFile>
@@ -22,9 +23,7 @@
 
 #include <dirent.h>
 #include <fcntl.h>
-#include <linux/btrfs.h>
 #include <linux/magic.h>
-#include <sys/ioctl.h>
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/statfs.h>
@@ -70,56 +69,6 @@ struct Node {
   quint32 unreadable = 0;
   qint64 bytes = 0;
 };
-
-// The mounts that aren't the measured folder's own drive, by folder: those
-// aren't opened at all, as opening one can wait for a server (an automount).
-struct Mounts {
-  QSet<QByteArray> others;
-};
-
-QByteArray unescaped(const QByteArray &s) {
-  QByteArray out;
-  for (int i = 0; i < s.size(); ++i) {
-    if (s[i] == '\\' && i + 3 < s.size()) {
-      bool ok = false;
-      const int c = s.mid(i + 1, 3).toInt(&ok, 8);
-      if (ok) { out += char(c); i += 3; continue; }
-    }
-    out += s[i];
-  }
-  return out;
-}
-
-bool under(const QByteArray &path, const QByteArray &folder) {
-  return path == folder || folder == "/" || (path.startsWith(folder) && path.size() > folder.size() && path[folder.size()] == '/');
-}
-
-Mounts mountsFor(const QByteArray &root) {
-  Mounts m;
-  QFile f(QStringLiteral("/proc/self/mountinfo"));
-  if (!f.open(QIODevice::ReadOnly)) return m;
-  // The last mount on a folder is the one seen there.
-  QHash<QByteArray, QByteArray> device;
-  QByteArray own;
-  int longest = -1;
-  for (const auto &line : f.readAll().split('\n')) {
-    const auto parts = line.split(' ');
-    if (parts.size() < 5) continue;
-    const QByteArray point = unescaped(parts[4]);
-    device.insert(point, parts[2]);
-    if (under(root, point) && point.size() >= longest) { longest = point.size(); own = parts[2]; }
-  }
-  for (auto it = device.begin(); it != device.end(); ++it)
-    if (it.value() != own) m.others.insert(it.key());
-  return m;
-}
-
-// A read-only btrfs subvolume: a snapshot. Its files are the ones already
-// counted where they are now.
-bool isSnapshot(int fd) {
-  __u64 flags = 0;
-  return ioctl(fd, BTRFS_IOC_SUBVOL_GETFLAGS, &flags) == 0 && (flags & BTRFS_SUBVOL_RDONLY);
-}
 
 struct Kid {
   std::string name;
@@ -218,7 +167,7 @@ struct DiskUsage::Scan {
   std::set<FileId> seenLinks;
   std::set<FileId> seenFolders;
 
-  Mounts mounts;
+  Drive::Mounts mounts;
   bool apparent = false;  // a filesystem that doesn't say what files take
 
   // What `fd` holds (it is closed here).
@@ -266,7 +215,7 @@ struct DiskUsage::Scan {
           std::lock_guard<std::mutex> hold(lock);
           again = !seenFolders.insert({st.st_dev, st.st_ino}).second;
         }
-        if (again || (!top && st.st_dev != dev && isSnapshot(fd))) { ::close(fd); flag = Elsewhere; }
+        if (again || (!top && st.st_dev != dev && Drive::isSnapshot(fd))) { ::close(fd); flag = Elsewhere; }
         else { dev = st.st_dev; listed = list(fd); }
       }
     }
@@ -288,7 +237,7 @@ struct DiskUsage::Scan {
 
   // Sets the folder to measure, its real path.
   void begin(const std::string &path) {
-    mounts = mountsFor(QByteArray::fromStdString(path));
+    mounts = Drive::mountsFor(QByteArray::fromStdString(path));
     struct statfs fs;
     apparent = statfs(path.c_str(), &fs) == 0 && fs.f_type == FUSE_SUPER_MAGIC;
     tree->add(None, "", 0, Dir);
@@ -516,7 +465,7 @@ void DiskUsage::clear() {
 int DiskUsage::find(const QString &location) const {
   if (!m_tree || m_location.isEmpty() || !location.startsWith('/')) return -1;
   const QByteArray root = QFile::encodeName(m_location), path = QFile::encodeName(location);
-  if (!under(path, root)) return -1;
+  if (!Drive::under(path, root)) return -1;
   quint32 at = 0;
   for (const auto &part : path.mid(root.size()).split('/')) {
     if (part.isEmpty()) continue;
@@ -531,7 +480,7 @@ int DiskUsage::find(const QString &location) const {
 }
 
 bool DiskUsage::covers(const QString &location) const {
-  if (m_scan) return under(QFile::encodeName(location), QFile::encodeName(m_location));
+  if (m_scan) return Drive::under(QFile::encodeName(location), QFile::encodeName(m_location));
   return find(location) >= 0;
 }
 
@@ -590,7 +539,7 @@ void DiskUsage::refresh(const QString &folder, const QStringList &again) {
       here.apparent = fstatfs(fd, &fs) == 0 && fs.f_type == FUSE_SUPER_MAGIC;
       fresh->listed = here.list(fd);
       fresh->read = true;
-      const Mounts mounts = mountsFor(QByteArray::fromStdString(path));
+      const Drive::Mounts mounts = Drive::mountsFor(QByteArray::fromStdString(path));
       for (const auto &kid : fresh->listed.kids) {
         if (!kid.dir || known.contains(QByteArray::fromRawData(kid.name.data(), int(kid.name.size())))) continue;
         const std::string sub = path + (path.back() == '/' ? "" : "/") + kid.name;

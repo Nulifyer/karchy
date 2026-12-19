@@ -29,6 +29,7 @@ qt_add_qml_module(karchyfiles
   SOURCES
     src/plugin.cpp
     src/entry.h src/entry.cpp
+    src/drive.h src/drive.cpp
     src/foldermodel.h src/foldermodel.cpp
     src/fileops.h src/fileops.cpp
     src/mounts.h src/mounts.cpp
