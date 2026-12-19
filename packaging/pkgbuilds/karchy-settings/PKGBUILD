@@ -429,6 +429,10 @@ package() {
   install -d "$pkgdir/etc/skel/.config/karchy/themes"
   cp -a config/. "$pkgdir/etc/skel/.config/"
   # The terminals' text-size files those configs include (D-117), written by
-  # the command that owns them so the two can't drift.
-  HOME="$pkgdir/etc/skel" XDG_STATE_HOME="$pkgdir/etc/skel/.local/state" bash bin/karchy-display-text-size sync
+  # the command that owns them so the two can't drift. GSettings from memory:
+  # with dconf and GNOME's schemas in the build container (a native package
+  # built before this one brings them), dconf would leave .cache/dconf/user in
+  # skel, and the package would differ from one build of a commit to the next.
+  GSETTINGS_BACKEND=memory HOME="$pkgdir/etc/skel" XDG_STATE_HOME="$pkgdir/etc/skel/.local/state" \
+    bash bin/karchy-display-text-size sync
 }
