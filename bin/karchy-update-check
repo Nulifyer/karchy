@@ -10,8 +10,8 @@
 #   - paru -Qua lists AUR updates
 #   - the channel's "release" file names the newest karchy release
 # The result goes to ~/.local/state/karchy/updates.json for the bar's updates
-# indicator. A new karchy release is announced once, with an Update button
-# (--quiet skips the announcement), and the announcement is taken back once
+# indicator. A new karchy release is announced once, with Open Updates, which
+# opens the Updates window (--quiet skips the announcement), and the announcement is taken back once
 # that release is installed. When a repository can't be reached the previous
 # result stays.
 # Two things are announced once each the same way, and taken back once they
@@ -108,7 +108,7 @@ tmp=$(mktemp "$state.XXXXXX")
 trap 'rm -f "$tmp"' EXIT
 
 # The announcement of a release that is installed now, or that a newer one
-# replaces, is taken back (D-194): its "Update now" has nothing left to do.
+# replaces, is taken back (D-194): its "Open Updates" has nothing left to show.
 if [[ -n $previous_notified && $available != "$previous_notified" ]] &&
   { [[ -z $available ]] || [[ $quiet == "false" ]]; }; then
   # By its title, as it was sent: in the person's language.
@@ -118,7 +118,7 @@ fi
 
 if [[ -n $available && $available != "$previous_notified" && $quiet == "false" ]]; then
   karchy-notification-send -g update -u normal "$(karchy-i18n update.available "$available")" \
-    --action "$(karchy-i18n update.updateNow)" karchy-launch-floating-terminal-with-presentation karchy-update || true
+    --action "$(karchy-i18n update.openUpdates)" karchy-updates || true
   notified=$available
 fi
 

@@ -94,14 +94,14 @@ run $((t1 + 5 * day)) >/dev/null
 check "hold taken back" "$(log)" "withdraw Hyprland's update is held back"
 check "record gone" "$([[ -e $XDG_STATE_HOME/karchy/update-hold ]] && echo kept || echo none)|$(state .held)" "none|null"
 
-# A new release: announced once with Update now. It times out as a normal
+# A new release: announced once, with the way to the Updates window. It times out as a normal
 # notification does, which leaves it waiting in the panel with its button.
 published 2027-01-01T00:00:00Z
 sed -i 's/^VERSION=.*/VERSION=0.1.4/' "$FAKE/release"
 : >"$FAKE/options"
 run $((t1 + 6 * day)) >/dev/null
 check "release announced" "$(log)" "send karchy 0.1.4 is available|
-action Update now|karchy-launch-floating-terminal-with-presentation karchy-update"
+action Open Updates|karchy-updates"
 check "release times out and waits" "$(cat "$FAKE/options")" "karchy 0.1.4 is available|-u normal"
 
 echo "update-check: $pass passed, $failures failed"

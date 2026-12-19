@@ -1322,7 +1322,6 @@
   "update.showDetails": "Show details",
   "update.skipVersion": "Skip this version",
   "update.update": "Update",
-  "update.updateNow": "Update now",
   "update.migration": "migration %1",
   "update.migrationFailed": "migration %1 failed; it runs again at the next update (log: %2)",
   "update.networkGone": "The network went away. Nothing was changed. Run karchy update again when you're back online.",
