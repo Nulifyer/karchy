@@ -4,6 +4,17 @@ For people who change karchy: running it from a checkout, building its packages 
 
 Related pages: [Architecture](architecture.md) for how the repository, the packages and the shell fit together, [Packaging](../packaging/README.md) for how the packages are built and published, and [Maintenance](maintenance.md) for what keeps an installed machine current.
 
+## A new clone
+
+Two settings, once per clone:
+
+```sh
+git config core.hooksPath .githooks                                    # checks run before each push
+git config --add remote.origin.fetch '+refs/tags/repo-*:refs/tags/repo-*'  # repo-nightly and repo-stable follow GitHub
+```
+
+`repo-nightly` and `repo-stable` are tags that move to each channel's commit every time it publishes. A plain `git fetch` never moves a tag it already has, so without the second line the history shows them where they were when the clone was made.
+
 ## Dev mode
 
 To try changes on one machine without building packages, clone karchy and point `KARCHY_PATH` at it in `/etc/karchy.conf`:
