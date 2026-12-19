@@ -29,7 +29,7 @@ jobs:
   history:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - name: The history, origin/main and what isn't committed
         run: |
@@ -42,7 +42,7 @@ jobs:
       FROM_JOB: job
       FROM_GITHUB: x${{ github.sha }}y
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Prepare the runner
         run: sudo true && echo "prepared yes"
       - name: A copy of the tree, with its files listed by git

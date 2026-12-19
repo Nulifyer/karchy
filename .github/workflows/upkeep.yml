@@ -60,11 +60,11 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # The day the current failures began (.upkeep/failing-since), from the
       # run before this one.
       - name: Earlier result
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .upkeep
           key: upkeep-${{ github.run_id }}
@@ -72,7 +72,7 @@ jobs:
       - name: Check
         run: packaging/ci/upkeep ${{ inputs.now && '--now' || '' }}
       - name: Keep the result
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: .upkeep
           key: upkeep-${{ github.run_id }}
@@ -88,7 +88,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0, ref: main }
       - name: The titlebars build against Arch's Hyprland, and a newer series that builds is taken on main
         run: packaging/ci/titlebars daily --push
@@ -104,10 +104,10 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0, ref: main }
       # CachyOS's database is zstd, which Python's tarfile reads from 3.14.
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with: { python-version: "3.14" }
       - name: Popularity from Arch's pkgstats, committed on main when only it changed and the checks pass
         run: packaging/ci/popularity --push

@@ -32,7 +32,7 @@ jobs:
   commit-subjects:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       - name: Commit subjects are release notes (type(scope) and sentence, nothing unfinished)
         run: tools/commit-subjects "$(tools/push-range)"
@@ -62,7 +62,7 @@ jobs:
           tar -xJf /tmp/shellcheck.tar.xz -C /tmp
           install -m755 /tmp/shellcheck-v0.11.0/shellcheck /usr/local/bin/shellcheck
           shellcheck --version
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Every script passes shellcheck, and every config file its validator (tools/lint)
         run: tools/lint
       - name: The lint tool itself, on a made-up tree
@@ -90,7 +90,7 @@ jobs:
       group: vm-${{ github.ref }}-${{ matrix.path }}
       cancel-in-progress: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         # The build's version counts the commits since the last tag.
         with: { fetch-depth: 0 }
       - name: KVM for the runner's user; QEMU, and UEFI firmware where karchy vm looks
@@ -125,7 +125,7 @@ jobs:
           tests/vm-smoke.sh $PATH_ARG --out "out/vm-smoke/${{ matrix.path }}"
       - name: Keep the install log, journals and screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: vm-${{ matrix.path }}
           path: out/vm-smoke/
@@ -134,7 +134,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Release notes from commit subjects
         run: tests/release-notes.sh
       - name: stable takes nightly after 7 unchanged days, its gate and the veto, and a tag's gate (D-228)
@@ -145,7 +145,7 @@ jobs:
   icons:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Icons come from the icon map (D-64)
         run: tools/icon-check
       - name: Busy is shown the one way (D-181)
@@ -156,7 +156,7 @@ jobs:
   i18n:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Interface text goes through the translation catalogs, and every key is in English's (D-342)
         run: tools/i18n-check
       - name: The check itself, on made-up trees
@@ -171,14 +171,14 @@ jobs:
   nvidia-generation:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: NVIDIA GPU generations map to the right driver
         run: tools/nvidia-generation-check
 
   agent-skills:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Agent skills are linked safely and each one is packaged once (D-115)
         run: tests/agent-skills.sh
       - name: Every command has its metadata and its file (karchy commands --check)
@@ -187,7 +187,7 @@ jobs:
   hyprland:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - run: sudo apt-get install -y lua5.4 && sudo ln -sf /usr/bin/lua5.4 /usr/local/bin/lua
       - name: Which window is in front, Alt+Tab and a floating workspace's halves (D-159, D-165)
         run: lua tests/window-stacking.lua
@@ -229,7 +229,7 @@ jobs:
   mirrors:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Mirrors that fail a download go last, and nothing else is touched (D-124)
         run: tests/mirrors-demote.sh
 
@@ -238,7 +238,7 @@ jobs:
     runs-on: ubuntu-latest
     container: archlinux:latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: An update moves [karchy] above [omarchy] in pacman.conf, and leaves a file it doesn't know as it is
         run: tests/repo-order-migration.sh
       - name: A package elsewhere named as karchy's, or providing or replacing one, is reported
@@ -247,21 +247,21 @@ jobs:
   polkit-pam:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: A cancelled password dialog is not a failed login (D-163)
         run: tests/polkit-pam.sh
 
   login-session-type:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The login screen's sessions open as Wayland sessions, so polkit finds the desktop's prompt (D-205)
         run: tests/login-session-type.sh
 
   multi-user:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Restart and shut down ask while someone else is signed in (D-201)
         run: tests/system-signed-in.sh
       - name: A restart closes every window in one call to Hyprland and looks up a message only to show it
@@ -330,7 +330,7 @@ jobs:
   installer:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The installer's Wi-Fi list, and the network before the keyring (D-152)
         run: tests/installer-network.sh
       - name: The boot menu's font is doubled only on a dense laptop panel (D-271)
@@ -346,21 +346,21 @@ jobs:
     steps:
       - name: The compiler, GTK 3, json-glib, PyGObject and a session bus, from Arch
         run: pacman -Syu --noconfirm --needed gcc pkgconf gtk3 json-glib python-gobject dbus
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: The GTK 3 modules under ASan and UBSan, fed answers the shell never sends (D-209, D-245)
         run: tests/files-native-sanitizers.sh
 
   fonts:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Font rules, commands and the listed fonts' pictures (D-120)
         run: tests/fonts.sh
 
   theme-git:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: A theme from a git repo ships colours only, and karchy makes the rest (D-161, D-166)
         run: tests/theme-git-denied.sh
       - name: Settings installs a theme without asking anything, and says why it won't
@@ -371,7 +371,7 @@ jobs:
   share-themes:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: bsdtar, which makes the zip files
         run: sudo apt-get install -y --no-install-recommends libarchive-tools
       - name: Every theme builds for every app, and the Linux and Windows scripts put it in, update it and take it out
@@ -380,21 +380,21 @@ jobs:
   ssh-keys:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Settings deletes only a key pair it lists, and the agent forgets it
         run: tests/settings-ssh.sh
 
   fingerprints:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Settings lists the fingers with a print, and sets up and removes one finger
         run: tests/settings-security.sh
 
   apps-follow:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Vesktop follows the theme (D-161)
         run: tests/vesktop-theme.sh
       - name: T3 Code follows the theme (D-171)
@@ -417,7 +417,7 @@ jobs:
   quick-install:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         # What the push changed in the list (tools/push-range).
         with: { fetch-depth: 0 }
       - name: Every Quick install app the push changes comes from a signed repo or a well-kept AUR package (D-70; all of them daily, upkeep.yml)
@@ -440,7 +440,7 @@ jobs:
   keyring:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         # Whether the push changed the keyring's code (tools/push-range).
         with: { fetch-depth: 0 }
       - name: The login keyring changes its lock with the oo7 the repositories carry (D-142; daily too, upkeep.yml)
@@ -455,7 +455,7 @@ jobs:
   agent-screen:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         # Whether the push changed the screens' code (tools/push-range).
         with: { fetch-depth: 0 }
       - name: An agent's screen opens apps, clicks and types in them, and leaves the desktop's X11 and the user's files alone (D-367)
@@ -470,7 +470,7 @@ jobs:
   users:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Allow the user namespace these tests work in (Ubuntu's AppArmor refuses it)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - name: The login keyring follows how its owner gets in (D-142)
@@ -489,7 +489,7 @@ jobs:
   root:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Install shellcheck 0.11.0 (the version karchy's root code is checked with)
         run: |
           curl -fsSL -o /tmp/shellcheck.tar.xz \

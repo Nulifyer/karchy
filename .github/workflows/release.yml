@@ -100,7 +100,7 @@ jobs:
     env:
       WHAT: nightly ${{ github.event_name == 'schedule' && '--native-only' || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         # The commit whose checks passed, not main's tip when this starts.
         with: { fetch-depth: 0, ref: "${{ github.event.workflow_run.head_sha || github.sha }}" }
       - name: Fetch nightly's repository
@@ -129,7 +129,7 @@ jobs:
     outputs:
       reason: ${{ steps.gate.outputs.reason }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       # main's gate, not the tagged commit's own copy of it. What it refuses
       # is said in the "Release failed" issue.
@@ -175,7 +175,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions: { contents: write }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { fetch-depth: 0 }
       # .github/release-notes.md (install and update steps for this version),
       # then the changes since the release before, from commit subjects
@@ -218,7 +218,7 @@ jobs:
       NEEDS: ${{ toJSON(needs) }}
       KARCHY_MAINTAINER: ${{ vars.KARCHY_MAINTAINER || github.repository_owner }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { sparse-checkout: packaging/ci }
       - name: Open or close the failure issue
         run: |
@@ -274,7 +274,7 @@ jobs:
       CHECKS_RUN_ID: ${{ github.event.workflow_run.id }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with: { sparse-checkout: packaging/ci }
       - name: Open or close "Checks failed on main"
         run: |
