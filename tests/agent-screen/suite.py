@@ -627,8 +627,11 @@ def hard():
           "One more item is covered or scrolled out of view.")
     form.again("--window", windows["First's dialog"])
     check("a button in the dialog", form.use("Format disk"), ["FORMAT"])
-    form.again("--window", windows["Second"])
-    second = form.listed["Open second"]
+    # The second window's items, once it has drawn them: on a busy computer
+    # its first frame can come after the dialog's.
+    until(lambda: form.again("--window", windows["Second"]) or "Open second" in form.listed, 15)
+    check("the second window's button is listed", "Open second" in form.listed, True)
+    second = form.listed.get("Open second", {})
     ok("focus", form.name, windows["First"])
     check("a window behind comes to the front for its item", form.use(second), ["second"])
     form.again("--window", windows["First's dialog"])
