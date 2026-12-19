@@ -1,6 +1,6 @@
 # Working on karchy
 
-For people who change karchy: running it from a checkout, building its packages and its ISO, and testing an install in a virtual machine. To install or use karchy, see [Installing karchy](installing.md) and [Using karchy](using.md).
+For people who change karchy: running it from a checkout, checking a change before a push, building its packages and its ISO, and testing an install in a virtual machine. To install or use karchy, see [Installing karchy](installing.md) and [Using karchy](using.md).
 
 Related pages: [Architecture](architecture.md) for how the repository, the packages and the shell fit together, [Packaging](../packaging/README.md) for how the packages are built and published, and [Maintenance](maintenance.md) for what keeps an installed machine current.
 
@@ -24,6 +24,23 @@ KARCHY_PATH=/home/you/Projects/karchy
 ```
 
 The session then runs the shell, Hyprland layer and commands from the checkout after the next sign-in. Anything root runs still uses the packaged copy in `/usr/share/karchy` (D-55).
+
+## The checks before a push
+
+`tools/checks` runs `.github/workflows/checks.yml` on this computer, every job but the VM one, and the pre-push hook runs it on each commit you push (turn the hook on once per clone with `git config core.hooksPath .githooks`). A push goes out only when the checks pass.
+
+Each job runs in a container of what GitHub runs it on, with rootless podman, so a check that passes here passes on GitHub:
+
+- A `runs-on: ubuntu-latest` job runs in an image of GitHub's Ubuntu runner (`tools/checks.d/ubuntu.Containerfile`). The image is Ubuntu's own with the runner's Debian packages, from the list GitHub publishes for each runner image, plus the runner's node and PowerShell, its `runner` user with sudo, and its environment, `CI=true` included. It has nothing the runner lacks, so a test that needs a program only this computer has fails here too. Unprivileged user namespaces are refused until a step turns off AppArmor's restriction, as on the runner.
+- A job with `container:` runs in that image, pulled again for each run, as root.
+- The steps that prepare a runner (`apt-get install`, `pacman -S`, the pinned shellcheck's download) run as written.
+- A container that a job starts itself (`tools/keyring-check`, the agent screens) runs through a podman service on this computer.
+
+The Ubuntu image is made the first time, in about 3 minutes, and again once a week or when its files change. It takes about 3 GB. The images and the packages the steps download are kept in `~/.cache/karchy-checks`, which every checkout and worktree shares.
+
+`tools/checks --list` names each job with its image and steps, and what stays with GitHub (the VM job, and `uses:` steps such as the caches). `tools/checks JOB...` runs only those jobs, and `--commit REV` checks a commit instead of the working tree. A failed step prints its last 60 lines; each job's log is in `out/checks/<job>.log`. What a test skipped is listed after the results under "not checked here".
+
+`tools/runner-check` runs on GitHub every day (the upkeep workflow) and reports when the runner no longer matches the image: another Ubuntu version, a dropped package, a different user, node or PowerShell. `tools/runner-check --refresh` writes the package list again from the newest runner image (`docs/maintenance.md`, item 35).
 
 ## Building the packages
 

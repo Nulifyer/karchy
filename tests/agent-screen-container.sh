@@ -12,8 +12,6 @@
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 command -v podman >/dev/null || { echo "agent-screen-container: missing podman (pacman -S podman)" >&2; exit 1; }
-# tools/checks gives each job a new home folder; the image is kept outside it.
-[[ -z ${CHECKS_IMAGES:-} ]] || podman() { command podman --root "$CHECKS_IMAGES" --runroot "/tmp/karchy-checks-podman-$UID" "$@"; }
 keep=
 if [[ ${1:-} == --keep ]]; then keep=1; shift; fi
 
