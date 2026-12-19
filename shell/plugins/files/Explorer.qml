@@ -204,7 +204,9 @@ Item {
       return
     }
     if (typed === "") { root.pickerError = Commons.I18n.t("files.typeName"); return }
-    const target = FileOps.normalize(Model.pickerTarget(root.location, typed))
+    // A file a search found is saved over where it is, as in Windows' dialogs.
+    const found = folder.selectedEntries().filter(function(e) { return !e.isDir && e.folder !== "" && e.name === typed })
+    const target = FileOps.normalize(found.length === 1 ? found[0].location : Model.pickerTarget(root.location, typed))
     if (target === "") { root.pickerError = Commons.I18n.t("files.badName").arg(typed); return }
     root.whenAnswered(FileOps.lookup(target), function(r) {
       if (r.isDir) { root.go(target); nameField.text = ""; return }
