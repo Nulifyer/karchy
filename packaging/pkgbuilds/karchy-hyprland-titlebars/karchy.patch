@@ -12,7 +12,7 @@ index b47ec76..aab06cb 100644
  # Built as titlebars.so (no lib prefix). Omarchy loads it from the fixed path
  # /usr/lib/omarchy-hyprland-titlebars/titlebars.so. The Hyprland-facing plugin
 diff --git a/barDeco.cpp b/barDeco.cpp
-index 27ecb4f..299fe43 100644
+index 8fcfd85..d7611fc 100644
 --- a/barDeco.cpp
 +++ b/barDeco.cpp
 @@ -1,6 +1,8 @@
@@ -81,7 +81,7 @@ index 27ecb4f..299fe43 100644
  }
  
  COmarchyFloatingHyprBar::~COmarchyFloatingHyprBar() {
-@@ -553,7 +605,7 @@ SP<Render::ITexture> COmarchyFloatingHyprBar::iconTexture(const float scale) {
+@@ -572,7 +624,7 @@ SP<Render::ITexture> COmarchyFloatingHyprBar::iconTexture(const float scale) {
  // baseline or a stroke. Drawn, they all sit in one frame with one stroke, laid
  // out in whole physical pixels: a tenth of the button for the stroke, half of
  // it for the frame.
@@ -90,7 +90,7 @@ index 27ecb4f..299fe43 100644
    const bool MINIMIZE = shape == "minimize", MAXIMIZE = shape == "maximize", TILE = shape == "tile", CLOSE = shape == "close";
    if (!MINIMIZE && !MAXIMIZE && !TILE && !CLOSE)
      return nullptr;
-@@ -586,6 +638,17 @@ static SP<Render::ITexture> drawButtonShape(const std::string &shape, const CHyp
+@@ -605,6 +657,17 @@ static SP<Render::ITexture> drawButtonShape(const std::string &shape, const CHyp
      cairo_move_to(CAIRO, TO, FROM);
      cairo_line_to(CAIRO, FROM, TO);
      cairo_stroke(CAIRO);
@@ -108,8 +108,8 @@ index 27ecb4f..299fe43 100644
    } else {
      cairo_rectangle(CAIRO, ORIGIN + STROKE / 2.0, ORIGIN + STROKE / 2.0, frame - STROKE, frame - STROKE);
      cairo_stroke(CAIRO);
-@@ -704,12 +767,13 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
-     bool hovering = VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size + BARBUTTONPADDING, currentPos.y + button.size);
+@@ -726,12 +789,13 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
+     bool hovering = HOVERVALID && VECINRECT(COORDS, currentPos.x, currentPos.y, currentPos.x + button.size, currentPos.y + button.size);
      noScaleOffset += BARBUTTONPADDING + button.size;
  
 -    auto &iconTex = button.iconTex[static_cast<int>(std::round(scale * 100))];
@@ -121,10 +121,10 @@ index 27ecb4f..299fe43 100644
  
 -      iconTex = drawButtonShape(button.shape, fgcol, button.size, scale);
 +      iconTex = drawButtonShape(button.shape, fgcol, button.size, scale, RESTORE);
-       if (!iconTex && !button.icon.empty())
-         iconTex = g_pHyprRenderer->renderText(button.icon, fgcol, std::round(button.size * 0.62 * scale), false, "sans", scaledButtonSize);
-     }
-@@ -737,6 +801,11 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
+       const int iconFontSize = static_cast<int>(std::round(button.size * 0.62 * scale));
+       if (!iconTex && !button.icon.empty() && iconFontSize >= 1 && scaledButtonSize >= 1)
+         iconTex = g_pHyprRenderer->renderText(button.icon, fgcol, iconFontSize, false, "sans", static_cast<int>(std::round(scaledButtonSize)));
+@@ -761,6 +825,11 @@ void COmarchyFloatingHyprBar::renderBarButtonsText(Render::CRenderContext &ctx,
  }
  
  void COmarchyFloatingHyprBar::draw(Render::CRenderContext &ctx, PHLMONITOR pMonitor, const float &a, const Render::SWindowRenderPresentation &presentation) {
@@ -136,7 +136,7 @@ index 27ecb4f..299fe43 100644
    const auto ENABLED = g_pOmarchyFloatingGlobalState->config.enabled->value();
  
    if (m_bLastEnabledState != ENABLED) {
-@@ -1020,12 +1089,31 @@ void COmarchyFloatingHyprBar::updateRules() {
+@@ -1100,12 +1169,31 @@ void COmarchyFloatingHyprBar::updateRules() {
  
    // no_bar hides the bar outright, or with "csd" only while the window draws
    // its own decorations, so one that asks to be decorated gets a bar.
@@ -170,7 +170,7 @@ index 27ecb4f..299fe43 100644
    const auto workspaceTag = g_pOmarchyFloatingGlobalState->config.workspaceTag->value();
    if (!workspaceTag.empty())
 diff --git a/barDeco.hpp b/barDeco.hpp
-index e8046b5..149fa1d 100644
+index 78d52a1..b9ef0d1 100644
 --- a/barDeco.hpp
 +++ b/barDeco.hpp
 @@ -12,6 +12,7 @@
@@ -181,7 +181,7 @@ index e8046b5..149fa1d 100644
  #include "globals.hpp"
  
  #define private public
-@@ -51,6 +52,8 @@ public:
+@@ -50,6 +51,8 @@ public:
  
    void updateRules();
    void onConfigReloaded();
@@ -190,7 +190,7 @@ index e8046b5..149fa1d 100644
  
    WP<COmarchyFloatingHyprBar> m_self;
  
-@@ -75,6 +78,9 @@ private:
+@@ -74,6 +77,9 @@ private:
    // The no_bar rule is "csd": no bar while the window decorates itself.
    bool m_bFollowsDecorationMode = false;
    bool m_bWantsServerDecorations = false;
@@ -200,7 +200,7 @@ index e8046b5..149fa1d 100644
    bool m_bTitleColorChanged = false;
    bool m_bLastEnabledState = false;
    bool m_bWindowHasFocus = false;
-@@ -96,6 +102,11 @@ private:
+@@ -95,6 +101,11 @@ private:
    void renderBarButtonsText(Render::CRenderContext &ctx, CBox *barBox, const float scale, const float a);
    void damageOnButtonHover();
  
@@ -212,7 +212,7 @@ index e8046b5..149fa1d 100644
    bool inputIsValid();
    void onMouseButton(Event::SCallbackInfo &info, IPointer::SButtonEvent e);
    void onTouchDown(Event::SCallbackInfo &info, ITouch::SDownEvent e);
-@@ -121,6 +132,7 @@ private:
+@@ -120,6 +131,7 @@ private:
  
    CHyprSignalListener m_pTouchMoveCallback;
    CHyprSignalListener m_pMouseMoveCallback;
@@ -523,21 +523,29 @@ index 0000000..40f2daa
 +  bool advertiseMinimize(PHLWINDOW window);
 +}
 diff --git a/decorationMode.cpp b/decorationMode.cpp
-index 0b6d7fe..c00c712 100644
+index 452e7e5..c00c712 100644
 --- a/decorationMode.cpp
 +++ b/decorationMode.cpp
-@@ -1,25 +1,8 @@
+@@ -1,55 +1,8 @@
  #include "decorationMode.hpp"
 +#include "clientDecoration.hpp"
  
+-#include <hyprland/src/desktop/view/window/Window.hpp>
+-#include <hyprland/src/protocols/core/Compositor.hpp>
 -#include <hyprland/src/protocols/WaylandProtocol.hpp>
--#include <hyprland/src/protocols/XDGShell.hpp>
+-#include <hyprland/src/protocols/types/SurfaceRole.hpp>
+-#include <hyprland/src/helpers/math/Math.hpp>
+-#include <hyprland/src/helpers/signal/Signal.hpp>
+-#include <hyprland/protocols/xdg-shell.hpp>
 -#include <hyprland/protocols/xdg-decoration-unstable-v1.hpp>
+-#include <hyprutils/math/Edges.hpp>
 -
--// Hyprland keeps each toplevel's decoration request to itself, so its table of
--// them is read through the same door barDeco.hpp opens for the input manager.
--// Everything that header includes is in already, so only it is opened.
+-// Hyprland keeps each toplevel's decoration request and raw wl_resource to
+-// itself, so those two headers are read through the same door barDeco.hpp opens
+-// for the input manager. Everything they include is in already, so only they
+-// are opened.
 -#define private public
+-#include <hyprland/src/protocols/XDGShell.hpp>
 -#include <hyprland/src/protocols/XDGDecoration.hpp>
 -#undef private
 -
@@ -547,20 +555,42 @@ index 0b6d7fe..c00c712 100644
 -  if (!window || !PROTO::xdgDecoration)
 -    return false;
 -
--  for (const auto& [resource, decoration] : PROTO::xdgDecoration->m_decorations) {
--    const auto toplevel = CXDGToplevelResource::fromResource(resource);
--    if (toplevel && toplevel->m_window == window)
--      return decoration->mostRecentlyRequested == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
--  }
+-  const auto surface = window->resource();
+-  if (!surface || !surface->m_role || surface->m_role->role() != SURFACE_ROLE_XDG_SHELL)
+-    return false;
 -
--  return false;
+-  const auto xdgSurface = static_cast<CXDGSurfaceRole*>(surface->m_role.get())->m_xdgSurface.lock();
+-  if (!xdgSurface)
+-    return false;
+-
+-  const auto toplevel = xdgSurface->m_toplevel.lock();
+-  if (!toplevel || !toplevel->m_resource)
+-    return false;
+-
+-  wl_resource* const resource = toplevel->m_resource->resource();
+-  if (!resource)
+-    return false;
+-
+-  // Look up by this window's live wl_resource* instead of iterating
+-  // m_decorations and calling CXDGToplevelResource::fromResource(): during
+-  // wl_client_destroy, an xdg_toplevel resource can be destroyed before its
+-  // zxdg_toplevel_decoration_v1, leaving a dangling key in m_decorations.
+-  const auto it = PROTO::xdgDecoration->m_decorations.find(resource);
+-  if (it == PROTO::xdgDecoration->m_decorations.end() || !it->second || !it->second->m_resource)
+-    return false;
+-
+-  wl_resource* const decoResource = it->second->m_resource->resource();
+-  if (!decoResource || wl_resource_get_client(decoResource) != wl_resource_get_client(resource))
+-    return false;
+-
+-  return it->second->mostRecentlyRequested == ZXDG_TOPLEVEL_DECORATION_V1_MODE_SERVER_SIDE;
 +  return KarchyClientDecoration::asksForServerSide(window);
  }
 diff --git a/globals.hpp b/globals.hpp
-index b28987f..99274d2 100644
+index 0a8e70c..f14a90f 100644
 --- a/globals.hpp
 +++ b/globals.hpp
-@@ -21,8 +21,9 @@ struct SOmarchyFloatingHyprButton {
+@@ -22,8 +22,9 @@ struct SOmarchyFloatingHyprButton {
    std::string icon = "";
    // Names an icon the plugin draws itself, in place of the icon text.
    std::string shape = "";
@@ -572,7 +602,7 @@ index b28987f..99274d2 100644
    std::map<int, SP<Render::ITexture>> iconTex;
  };
  
-@@ -48,7 +49,11 @@ struct SOmarchyFloatingGlobalState {
+@@ -51,7 +52,11 @@ struct SOmarchyFloatingGlobalState {
      SP<Config::Values::CIntValue> buttonRounding;
      SP<Config::Values::CIntValue> buttonBorderSize;
      SP<Config::Values::CBoolValue> barBlur, barTitleEnabled, barAppIcon, barPartOfWindow, barPrecedenceOverBorder, enabled, iconOnHover;
@@ -583,14 +613,14 @@ index b28987f..99274d2 100644
 +    SP<Config::Values::CColorValue> snapFillColor, snapBorderColor;
 +    SP<Config::Values::CIntValue> snapBorderSize;
    } config;
- };
  
+   // Declared last so listeners disconnect before state tears down.
 diff --git a/karchySnap.cpp b/karchySnap.cpp
 new file mode 100644
-index 0000000..237c46b
+index 0000000..b31dfb1
 --- /dev/null
 +++ b/karchySnap.cpp
-@@ -0,0 +1,490 @@
+@@ -0,0 +1,493 @@
 +#include "karchySnap.hpp"
 +
 +#include <algorithm>
@@ -678,7 +708,7 @@ index 0000000..237c46b
 +  }
 +
 +  void damagePreview() {
-+    if (g_drag.preview)
++    if (g_drag.preview && g_pHyprRenderer)
 +      g_pHyprRenderer->damageBox(g_drag.preview->copy().expand(4));
 +  }
 +
@@ -1080,6 +1110,9 @@ index 0000000..237c46b
 +  unhook(g_assignHook);
 +  unhook(g_moveHook);
 +  unhook(g_snapHook);
++  // A preview still waiting to be drawn is this plugin's code.
++  if (g_pHyprRenderer)
++    g_pHyprRenderer->context().m_pass.removeAllOfType("KarchySnapPreviewPassElement");
 +}
 diff --git a/karchySnap.hpp b/karchySnap.hpp
 new file mode 100644
@@ -1130,7 +1163,7 @@ index 0000000..7b578a2
 +  std::string zoneAt(double x, double y, double w, double h);
 +}
 diff --git a/main.cpp b/main.cpp
-index 2678274..4e73700 100644
+index b1de3c0..d0e644f 100644
 --- a/main.cpp
 +++ b/main.cpp
 @@ -22,6 +22,9 @@
@@ -1143,7 +1176,7 @@ index 2678274..4e73700 100644
  #include "globals.hpp"
  #include <hyprland/src/pointer/cursor/CursorShapeOverrideController.hpp>
  
-@@ -40,9 +43,28 @@ static void onNewWindow(PHLWINDOW window) {
+@@ -45,9 +48,30 @@ static void onNewWindow(PHLWINDOW window) {
    auto bar = makeShared<COmarchyFloatingHyprBar>(window);
    g_pOmarchyFloatingGlobalState->bars.emplace_back(bar);
    bar->m_self = bar;
@@ -1162,63 +1195,71 @@ index 2678274..4e73700 100644
 +  g_karchyDecorationCheckQueued = true;
 +  g_pEventLoopManager->doLater([] {
 +    g_karchyDecorationCheckQueued = false;
++    if (!g_pOmarchyFloatingGlobalState)
++      return;
 +    for (auto &b : g_pOmarchyFloatingGlobalState->bars) {
-+      if (b)
-+        b->onClientDecorationChanged();
++      if (const auto bar = b.lock())
++        bar->onClientDecorationChanged();
 +    }
 +  });
 +}
 +
  static void onPreConfigReload() {
-   g_pOmarchyFloatingGlobalState->buttons.clear();
-   omarchyAppCacheInvalidate();
-@@ -218,6 +240,29 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
-   g_pOmarchyFloatingGlobalState->config.workspaceTag =
+   if (!g_pOmarchyFloatingGlobalState)
+     return;
+@@ -240,6 +264,22 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+   state->config.workspaceTag =
        makeShared<Config::Values::CStringValue>("plugin:hyprbars:workspace_tag", "Restrict bars to windows with this tag", "");
  
-+  g_pOmarchyFloatingGlobalState->config.ownTitlebarTag = makeShared<Config::Values::CStringValue>(
++  state->config.ownTitlebarTag = makeShared<Config::Values::CStringValue>(
 +      "plugin:hyprbars:own_titlebar_tag", "Tag given to windows that draw their own title bar and so get no bar", "");
-+  g_pOmarchyFloatingGlobalState->config.onClientMinimize = makeShared<Config::Values::CStringValue>(
++  state->config.onClientMinimize = makeShared<Config::Values::CStringValue>(
 +      "plugin:hyprbars:on_client_minimize", "Action to execute when a window that draws its own title bar asks to be minimized", "");
-+  g_pOmarchyFloatingGlobalState->config.onClientMaximize = makeShared<Config::Values::CStringValue>(
++  state->config.onClientMaximize = makeShared<Config::Values::CStringValue>(
 +      "plugin:hyprbars:on_client_maximize", "Action to execute when a window that draws its own title bar asks to be maximized or restored", "");
 +
-+  g_pOmarchyFloatingGlobalState->config.snapHandler = makeShared<Config::Values::CStringValue>(
++  state->config.snapHandler = makeShared<Config::Values::CStringValue>(
 +      "plugin:hyprbars:snap_handler", "Lua function asked where a window dragged to a screen edge goes, and to snap it there; empty: no snapping", "");
-+  g_pOmarchyFloatingGlobalState->config.snapFillColor =
++  state->config.snapFillColor =
 +      makeShared<Config::Values::CColorValue>("plugin:hyprbars:snap_fill_color", "Fill of the place a dragged window will snap to", 0x40888888);
-+  g_pOmarchyFloatingGlobalState->config.snapBorderColor =
++  state->config.snapBorderColor =
 +      makeShared<Config::Values::CColorValue>("plugin:hyprbars:snap_border_color", "Outline of the place a dragged window will snap to", 0xff888888);
-+  g_pOmarchyFloatingGlobalState->config.snapBorderSize =
++  state->config.snapBorderSize =
 +      makeShared<Config::Values::CIntValue>("plugin:hyprbars:snap_border_size", "Width of that outline", 2);
 +
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapHandler);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapFillColor);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapBorderColor);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.snapBorderSize);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.ownTitlebarTag);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMinimize);
-+  HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.onClientMaximize);
-   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.barColor);
-   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.textColor);
-   HyprlandAPI::addConfigValueV2(OMARCHY_FLOATING_PHANDLE, g_pOmarchyFloatingGlobalState->config.inactiveBarColor);
-@@ -247,6 +292,9 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
-   static auto P4 = Event::bus()->m_events.config.preReload.listen([&] { onPreConfigReload(); });
-   static auto P5 = Event::bus()->m_events.config.reloaded.listen([&] { onConfigReloaded(); });
+   const SP<Config::Values::IValue> configValues[] = {
+       state->config.barColor,
+       state->config.textColor,
+@@ -265,6 +305,13 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+       state->config.workspaceTag,
+       state->config.iconOnHover,
+       state->config.onDoubleClick,
++      state->config.ownTitlebarTag,
++      state->config.onClientMinimize,
++      state->config.onClientMaximize,
++      state->config.snapHandler,
++      state->config.snapFillColor,
++      state->config.snapBorderColor,
++      state->config.snapBorderSize,
+   };
+ 
+   for (const auto &value : configValues) {
+@@ -285,6 +332,9 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
+   g_pOmarchyFloatingGlobalState->listeners.preConfigReload = Event::bus()->m_events.config.preReload.listen([] { onPreConfigReload(); });
+   g_pOmarchyFloatingGlobalState->listeners.configReloaded = Event::bus()->m_events.config.reloaded.listen([] { onConfigReloaded(); });
  
 +  KarchyClientDecoration::start(onClientDecorationChanged);
 +  KarchySnap::start();
 +
    // add deco to existing windows
    for (auto &w : Desktop::windowState()->windows()) {
-     if (w->isHidden() || !validMapped(w))
-@@ -261,6 +309,9 @@ static PLUGIN_DESCRIPTION_INFO initializeOmarchyFloating(HANDLE handle) {
- }
+     if (!validMapped(w))
+@@ -301,6 +351,8 @@ static void exitOmarchyFloating() {
+     return;
  
- static void exitOmarchyFloating() {
+   g_pOmarchyFloatingGlobalState->listeners = {};
 +  KarchyClientDecoration::stop();
 +  KarchySnap::stop();
-+
+ 
    if (g_pOmarchyFloatingGlobalState->topEdgeCursorOwner) {
      g_pOmarchyFloatingGlobalState->topEdgeCursorOwner = nullptr;
-     Pointer::Cursor::overrideController->unsetOverride(Pointer::Cursor::CURSOR_OVERRIDE_UNKNOWN);

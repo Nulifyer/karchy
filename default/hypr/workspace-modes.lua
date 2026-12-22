@@ -733,9 +733,9 @@ local function theme_colors()
 end
 
 -- Titlebars come from karchy-hyprland-titlebars (D-60), loaded as the session
--- starts and kept: Hyprland unloads a plugin the config stops asking for. The
--- plugin reloads the config once it is in, which is the pass that finds its
--- options here. It draws a bar only on windows tagged as on a floating
+-- starts and kept: Hyprland unloads a plugin the config stops asking for.
+-- Hyprland reloads the config once a plugin is in, which is the pass that finds
+-- its options here. It draws a bar only on windows tagged as on a floating
 -- workspace.
 --
 -- A Hyprland plugin loads only into the Hyprland build it was made for: the
