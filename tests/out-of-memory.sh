@@ -12,8 +12,9 @@
 # reclaimed, on its slice and on every slice above it.
 #
 # Not covered: a real kill. Which app is ended when memory and swap fill, and
-# that the desktop stays usable meanwhile, is a VM check (.agents/TESTING.md,
-# "Out of memory"); it is never run on a computer someone is using.
+# that the desktop stays usable meanwhile, is a VM check
+# (.agents/reference/testing-by-area.md, "Out of memory"); it is never run on
+# a computer someone is using.
 # Usage: tests/out-of-memory.sh [checkout]   (default: this checkout)
 root=${1:-$(cd "$(dirname "$0")/.." && pwd)}
 fails=0

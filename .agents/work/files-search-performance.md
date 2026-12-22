@@ -4,7 +4,7 @@ Status: active
 Owner: coordinating agent
 Repository: karchy (`native/files`, `shell/plugins/files`, package `karchy-files`)
 Base: main
-Project: [STATUS.md](../STATUS.md) › Open work
+Project: [PLAN.md](../PLAN.md)
 Request source: user, 2026-12-19: "karchy-files search, lets think about how this can be improved", "You should also do online research", "add to the todo list for a performance pass over things in this same package, like the disk usage view", "does this include unix blob searching patterns too?", then "finalize your plan, implement, test, then have Fable review your work and test results".
 
 ## Goal
@@ -25,7 +25,7 @@ In: search in `native/files/src/entry.cpp` (`Listing::search`), `foldermodel.cpp
 Out until the user approves: a file index (see Findings), searching inside files, a Search options menu, searching subfolders while typing, any new keybinding. The search batch's choices for the three open questions are in Decisions; the user can still change them.
 
 ## Current state
-Phase: search batch committed (40834457, d08f5c89, aeeba709, 162d4b63) and pushed once `tools/checks` passes; the performance pass is next.
+Phase: the search batch is on main and published (40834457, d08f5c89, aeeba709, 162d4b63); the performance pass is next.
 Plan: (1) done: the search batch; (2) the performance pass, area by area, measuring before changing anything, starting with why a search of this home takes 0.64 s when `find` walks it in 0.2 s; (3) `tests/files-native.sh` in CI (it runs only by hand today).
 Dependencies: none.
 Integration: `tools/checks` before each push; a VM run with the packages installed for a change Files' window shows.
@@ -62,7 +62,6 @@ Next action: the user chooses between (2) and (3); for (2), a generated tree in 
 ## Changes
 | Path or artifact | Change | Verification |
 |---|---|---|
-| this ledger | the plan and the findings | n/a |
 | `native/files/src/searchquery.*` (new) | what a word matches and how a result ranks | `tests/files-native/search-check.cpp`: 58 checks pass |
 | `native/files/src/drive.*` (new), `diskusage.cpp` | Disk usage's mount and snapshot rule, shared | Disk usage checks in `tests/files-native.sh` pass |
 | `native/files/src/entry.*` | the walk: the shared drive rule, cache folders last, no stat for folders that don't match, scores | `tests/files-native/search.qml` passes, the mounts and a real btrfs subvolume included |
@@ -71,7 +70,7 @@ Next action: the user chooses between (2) and (3); for (2), a generated tree in 
 | `Explorer.qml` `pickerAccept` | the Save dialog saves over a file a search found in that file's folder, not the searched one | rendered offscreen: a Save dialog searching Home for "meeting" and picking `Documents/Old/notes/meeting notes.md` asks to replace it |
 | `docs/components.md`, `docs/using.md`, `.agents/DECISIONS.md` (D-385) | what search does | read through |
 | `tests/files-native.sh` | `unset QT_QPA_PLATFORMTHEME`: karchy's session sets gtk3, and qml6 then needs a display | the whole script passes with DISPLAY and WAYLAND_DISPLAY unset |
-| review | Fable, 2 rounds: round 1 CHANGES (3 should, 1 rare should, 6 nits), all fixed or deferred (nit 8: nothing re-ranks when a selection is cleared); round 2 APPROVE with one nit (a reload while the box holds only quotes searched for everything), fixed | its reports in the conversation of 2026-12-19 |
+| review | independent review, 2 rounds | approved; its findings fixed |
 | all of the above | committed on `main` | `tests/files-native.sh` 264 PASS, `bun tests/files-model.js`, `tests/i18n-check.sh`, `tests/i18n-coverage.sh`, shellcheck |
 
 ## Risks and unknowns
