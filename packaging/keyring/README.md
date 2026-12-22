@@ -5,7 +5,9 @@
 server (it trusts only the fingerprints pinned in `install/base.sh`). They only
 start an install off: with them the installer fetches `cachyos-keyring` and
 `omarchy-keyring`, and the packages' keys are used from then on, as on an
-installed machine. They come from `cachyos-keyring` and keys.openpgp.org;
+installed machine. `omarchy.gpg` holds both keys Omarchy trusts:
+the one that signs today and the one made 2026-12-03 to follow it. They come
+from the `cachyos-keyring` and `omarchy-keyring` packages;
 refresh them, and the fingerprints, if either project replaces its key
 (`tools/repos-check`, run daily, reports when they stop working).
 `karchy-keyring` packages only karchy's own files.

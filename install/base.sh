@@ -2,7 +2,9 @@
 # Base system: repositories, pacstrap and system configuration in the target.
 # Sourced by install/karchy-install.
 
-KARCHY_OMARCHY_KEY="40DFB630FF42BCFFB047046CF0134EE680CAC571"
+# Omarchy signs with the first; its keyring package has the second, made
+# 2026-12-03, for when it changes over.
+KARCHY_OMARCHY_KEYS=("40DFB630FF42BCFFB047046CF0134EE680CAC571" "0C370F6E842C95CE724A651F8421F6BC798B6132")
 KARCHY_CACHYOS_KEY="882DCFE48E2051D48E2562ABF3B607488DB35A47"
 # karchy's own packages (D-51): one repository per release channel (D-61),
 # at $KARCHY_REPO_SERVER/repo-<channel>. A VM test points this at a local
@@ -74,7 +76,7 @@ base_repos_live() {
   # server being down can't stop the install; it is only the fallback.
   # --lsign-key trusts exactly the fingerprints above, whatever the file holds.
   local keyfile key
-  for keyfile in omarchy:"$KARCHY_OMARCHY_KEY":hkps://keys.openpgp.org cachyos:"$KARCHY_CACHYOS_KEY":hkps://keyserver.ubuntu.com; do
+  for keyfile in "${KARCHY_OMARCHY_KEYS[@]/#/omarchy:}" cachyos:"$KARCHY_CACHYOS_KEY":hkps://keyserver.ubuntu.com; do
     key=${keyfile#*:}
     key=${key%%:*}
     if [[ -f $KARCHY_SRC/packaging/keyring/${keyfile%%:*}.gpg ]]; then
