@@ -1,4 +1,3 @@
-//@ pragma KarchyLoadPatch
 // The shell's windows are karchy's, not the app "Quickshell": with
 // Quickshell's own app id every one of them is claimed by Quickshell's
 // desktop entry, and a floating window's titlebar, which shows the name of
