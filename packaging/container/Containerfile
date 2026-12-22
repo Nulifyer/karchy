@@ -8,8 +8,8 @@
 # then put the new digest (podman image inspect --format '{{.Digest}}') and
 # its version label here. The tools are installed when the image is built,
 # and kept until this file changes or `packaging/container/run --refresh`.
-FROM docker.io/archlinux/archlinux:base-devel@sha256:957559197e198f84888c8539fa9d6143d59a07c741873a60fa53af0e67dce6f8
-# base-devel 20261113.0.624902
+FROM docker.io/archlinux/archlinux:base-devel@sha256:0513d06a791d551eac3018beb9f0973ab7597c7d0af8bb9bb802e8292292586e
+# base-devel 20261220.0.641360
 
 # Arch's keyring first: the pinned base only knows the packagers of its day,
 # and today's packages may be signed by newer ones.

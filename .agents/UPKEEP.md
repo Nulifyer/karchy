@@ -4,7 +4,7 @@ karchy has no package manifest: run `tools/repos-check nightly` and `packaging/c
 | --- | --- | --- | --- | --- | --- |
 | Titlebars plugin | packaging/pkgbuilds/karchy-hyprland-titlebars/ | 0.7.4 | 2026-12-21 | Omarchy's hyprbars fork, tags | Register 2: `karchy.patch` is made again by hand |
 | bees fork | packaging/pkgbuilds/karchy-bees/ | v0.11_karchy4 | 2026-12-21 | Zygo/bees master | Register 4 |
-| Build container image | packaging/container/Containerfile | base-devel 20261113.0.624902 | 2026-12-21 | Docker Hub, archlinux tags | behind: 20261220.0.641360; every build updates it first, so it can wait |
+| Build container image | packaging/container/Containerfile | base-devel 20261220.0.641360 | 2026-12-22 | Docker Hub, archlinux tags | every build updates it first, so it can wait |
 | Omarchy's keys | packaging/keyring/omarchy.gpg, install/base.sh | 40DFB630 and 0C370F6E | 2026-12-21 | the `omarchy-keyring` package | Register 8 |
 | CachyOS key and mirror list | packaging/keyring/cachyos.gpg, install/cachyos-mirrorlist | as shipped | 2026-12-21 | `cachyos-keyring`, `cachyos-mirrorlist` | Register 8 |
 | guget and sqlgo | packaging/pkgbuilds/guget/, packaging/pkgbuilds/sqlgo/ | 1.12.0 and 0.10.0 | 2026-12-21 | their GitHub releases | Register 18; guget 2.0.0 is a prerelease |
