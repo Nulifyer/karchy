@@ -40,7 +40,7 @@ Next action: measure karchy's start-up, from sign-in to the bar being drawn, bef
 |---|---|---|
 | Titlebar buttons take clicks on the visible 20 px only; before, also on the 8 px gap to their left, which now drags the window | 0.7.4's button hit test | upstream's change, kept |
 | 0.7.4 no longer reloads Hyprland's config from the plugin; Hyprland queues a reload itself after loading one | Hyprland 0.57.2 `loadPluginInternal` | one reload in place of two |
-| A config reload puts a snapped floating window back to the place and size it had before the snap; the published 0.7.2 does the same, so it is karchy's own (`default/hypr/workspace-modes.lua` places floated windows again on each load) | seen in a VM with both versions, 2026-12-21 | open, not fixed |
+| The Settings window, and only it, lost a snap on every config reload: it sized and centered itself again on each one, since a new display scale arrives as a reload. Other snapped windows stay | `shell/plugins/settings/Settings.qml`, seen in a VM, 2026-12-21 | fixed: it does so only when a monitor changed or left (`tests/settings-refit.js`) |
 | The shell's memory piles up when display changes come back to back in a VM without 3D (24 changes in 10 s ended the session at 3.9 GB) | `../archive/omarchy-pull-2026-12-16.md` | open; may never show on a graphics card |
 
 ## Changes

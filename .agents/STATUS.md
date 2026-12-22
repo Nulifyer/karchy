@@ -23,8 +23,8 @@ The coordinator measures karchy's start-up (the Omarchy task's next step), unles
 
 ## Blockers
 
-- The user: questions in the UI review, security, Omarchy and Files tasks, the signing key's move into the `release` environment, and the hardware checks on the laptop and the desktop.
-- GitHub leftovers for the user: the `probe` workflow, active with no file in the repository, and the `ci-clock` stack on the Portainer server (D-227; not checked from here).
+- The user: questions in the UI review, security, Omarchy and Files tasks, putting the signing key in the `release` environment (needs the backup on the NAS), and the hardware checks on the laptop and the desktop.
+- A leftover for the user: the `ci-clock` stack on the Portainer server (D-227; not checked from here).
 
 ## Verification
 
