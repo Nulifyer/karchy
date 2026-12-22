@@ -28,9 +28,16 @@ chmod 700 "$tmp/gpg-make" "$tmp/gpg-run"
 cat >"$tmp/bin/gh" <<'GH'
 #!/bin/bash
 echo "$*" >>"$FAKE/calls"
+# $FAKE/down: how many calls GitHub doesn't answer from here on.
+down=$(cat "$FAKE/down" 2>/dev/null || echo 0)
+if ((down > 0)); then
+  echo $((down - 1)) >"$FAKE/down"
+  echo 'Post "https://api.github.com/graphql": connect: connection refused' >&2
+  exit 1
+fi
 case "$1 $2" in
   "release view")
-    [[ -d $FAKE/assets/$3 ]] || exit 1
+    [[ -d $FAKE/assets/$3 ]] || { echo "release not found" >&2; exit 1; }
     case "$*" in
       *"length"*) find "$FAKE/assets/$3" -type f | wc -l ;;
       *".assets[].name"*) ls "$FAKE/assets/$3" ;;
@@ -52,6 +59,7 @@ case "$1 $2" in
 esac
 exit 0
 GH
+printf '#!/bin/bash\n' >"$tmp/bin/sleep"
 command -v vercmp >/dev/null || cat >"$tmp/bin/vercmp" <<'V'
 #!/bin/bash
 [[ $1 == "$2" ]] && { echo 0; exit; }
@@ -140,6 +148,19 @@ check "packages go up before the database" "$(grep -n -m1 -x 'a-1-any.pkg.tar.zs
 has "the channel's tag moves to the commit" "$(cat "$FAKE/tags")" "refs/tags/repo-nightly -f sha=$c1"
 has "nightly's history names it" "$(cat out/repo-nightly/history)" "$c1"
 hasnt "the key is in no file of the repository" "$(cat out/repo-nightly/* 2>/dev/null | tr -d '\0')" "PRIVATE KEY"
+
+# --- GitHub doesn't answer ----------------------------------------------------
+: >"$FAKE/calls"
+echo 2 >"$FAKE/down"
+out=$(stage fetch nightly); status=$?
+check "a dropped connection is tried again" "$status" 0
+check "and the channel's packages are there" "$([[ -f $a ]] && echo yes)" yes
+echo 9 >"$FAKE/down"
+out=$(stage fetch nightly); status=$?
+echo 0 >"$FAKE/down"
+check "a GitHub that stays away fails the job" "$status" 1
+has "and it says so" "$out" "repo-nightly couldn't be read from GitHub, 4 tries"
+hasnt "an unanswered question never makes a release" "$(cat "$FAKE/calls")" "release create"
 
 # --- A second commit: only what changed -----------------------------------------
 echo two >file && git add -A && git commit -q -m two

@@ -99,13 +99,23 @@ fetch() {
   # first run that failed before uploading). A pre-release, so GitHub never
   # shows it as the latest release (--latest=false alone doesn't stop that
   # while it is the only full release); its download URLs are the same.
-  if ! gh release view "$release" >/dev/null 2>&1; then
-    gh release create "$release" --title "[karchy] $channel repository" --prerelease \
-      --notes "pacman repository for the $channel channel. Use it through karchy, not directly." --latest=false
-  fi
-  if [[ $(gh release view "$release" --json assets --jq '.assets | length') -gt 0 ]]; then
-    gh release download "$release" --dir "$repo" --clobber
-  fi
+  # Only GitHub's own "release not found" means there is none: a connection
+  # that dropped must not pass for an empty channel, which would be built
+  # and published from nothing. It is tried again, and then fails the job.
+  local assets try
+  for try in 1 2 3 4; do
+    if assets=$(gh release view "$release" --json assets --jq '.assets | length' 2>"$state/error"); then
+      ((assets == 0)) || gh release download "$release" --dir "$repo" --clobber && break
+    elif grep -qi 'release not found' "$state/error"; then
+      gh release create "$release" --title "[karchy] $channel repository" --prerelease \
+        --notes "pacman repository for the $channel channel. Use it through karchy, not directly." --latest=false && break
+    else
+      cat "$state/error" >&2
+    fi
+    ((try < 4)) || { echo "publish: $release couldn't be read from GitHub, 4 tries" >&2; exit 1; }
+    echo "publish: GitHub didn't answer; trying again in $((try * 15)) s" >&2
+    sleep $((try * 15))
+  done
   # Uploaded copies of the database replace repo-add's symlinks; put them back.
   local db
   for db in karchy.db karchy.files; do
