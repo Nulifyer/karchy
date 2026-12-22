@@ -8,7 +8,6 @@ karchy has no package manifest: run `tools/repos-check nightly` and `packaging/c
 | Omarchy's keys | packaging/keyring/omarchy.gpg, install/base.sh | 40DFB630 and 0C370F6E | 2026-12-21 | the `omarchy-keyring` package | Register 8 |
 | CachyOS key and mirror list | packaging/keyring/cachyos.gpg, install/cachyos-mirrorlist | as shipped | 2026-12-21 | `cachyos-keyring`, `cachyos-mirrorlist` | Register 8 |
 | guget and sqlgo | packaging/pkgbuilds/guget/, packaging/pkgbuilds/sqlgo/ | 1.12.0 and 0.10.0 | 2026-12-21 | their GitHub releases | Register 18; guget 2.0.0 is a prerelease |
-| ShellCheck | .github/workflows/checks.yml | 0.11.0 | 2026-12-21 | koalaman/shellcheck releases | behind: 0.12.0, whose new warnings need fixes in several scripts; pinned in two jobs |
 | Check runner image | tools/checks.d/ubuntu.Containerfile | Node 24.24.0, PowerShell 7.6.11 | 2026-12-21 | GitHub's runner image release | Register 35 |
 | Discord colour map | default/themed/vesktop.css.tpl | 484 variables | 2026-12-21 | Discord's stylesheet | Register 19 |
 | OpenCode and Codex themes | default/themed/opencode.json.tpl, default/themed/codex.tmTheme.tpl | OpenCode 2.6.7, Codex 0.179.0 | 2026-12-21 | their sources | Register 30 |

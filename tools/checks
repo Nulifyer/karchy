@@ -43,17 +43,17 @@ it but the tree):
     (tools/checks.d/init). Its /tmp is a folder of this computer's
     (out/checks/<job>.tmp), on a disk as a runner's is.
   - `container: IMAGE`: that image, pulled again each run, as root.
-  - the steps that prepare the runner (apt-get, pacman -S, the pinned
-    shellcheck's download) run as written; what they download is kept for
-    the next run in ~/.cache/karchy-checks, with the images.
+  - the steps that prepare the runner (apt-get, pacman -S) run as
+    written; what they download is kept for the next run in
+    ~/.cache/karchy-checks, with the images.
   - a container a job starts (tools/keyring-check, the agent screens) is
     started through a podman service of this run's, on this computer.
 
 Where tools/checks itself runs on a runner (GitHub, or a runner container
 of its own: tests/checks-local.sh in the commit-subjects job), it runs each
 job's steps directly instead, the steps that prepare the runner left out,
-with a clean environment, a home folder of its own (out/checks/<job>.home),
-checks.yml's pinned shellcheck and no installed karchy command in PATH.
+with a clean environment, a home folder of its own (out/checks/<job>.home)
+and no installed karchy command in PATH.
 
 What a test skipped (a program the runner lacks, a sandbox it refuses) is
 listed after the results: a pass is only for what ran.
@@ -82,7 +82,7 @@ SETUP = re.compile(r"(^|[\s;&|(])(sudo|apt-get|curl)\s|pacman\s+-S")
 EXPRESSION = re.compile(r"\$\{\{.*?\}\}")
 TAIL = 60
 # Shared by every checkout of this computer (worktrees too): the images, the
-# packages the steps download and the pinned shellcheck.
+# packages the steps download and the node stand-in.
 CACHE = os.path.join(os.environ.get("XDG_CACHE_HOME") or os.path.expanduser("~/.cache"), "karchy-checks")
 TOOLS = os.path.join(CACHE, "tools")
 PODMAN = ["podman", "--root", os.path.join(CACHE, "storage"), "--runroot", f"/tmp/karchy-checks-podman-{os.getuid()}"]
@@ -90,11 +90,9 @@ RUNNER_IMAGE = "localhost/karchy-checks-ubuntu"
 RUNNER_AGE = 7 * 24 * 3600
 # On a runner: what its environment carries over from this one.
 KEEP = ("PATH", "USER", "LOGNAME", "TERM", "TZ")
-SHELLCHECK = re.compile(r"(https://\S*shellcheck-v([0-9.]+)\.linux\.x86_64\.tar\.xz)")
 # A test's own word for what it didn't check here ("skip ...", "Skipped
 # ...", "skip: ..."; not pacman's "Skipped: Current root is not booted").
 SKIPPED = re.compile(r"^([\w-]+: )?((?i:skip(ped)?) |skip: )")
-SHA256 = re.compile(r"\b([0-9a-f]{64})\b")
 # The lock on the output folder, kept open for the whole run.
 HELD = []
 
@@ -168,30 +166,10 @@ def plan(workflow, direct):
     return jobs, left
 
 
-def runner_tools(workflow):
-    """On a runner: a bin folder with checks.yml's pinned shellcheck, which
-    a step that is left out would install, and node as bun where node is
-    missing."""
+def runner_tools():
+    """On a runner: a bin folder with node as bun where node is missing."""
     bin_dir = os.path.join(TOOLS, "bin")
     os.makedirs(bin_dir, exist_ok=True)
-    scripts = [step.get("run", "") for job in workflow["jobs"].values() for step in job.get("steps") or []]
-    pin = next(((m.group(1), m.group(2), SHA256.search(script)) for script in scripts
-                for m in [SHELLCHECK.search(script)] if m), None)
-    if pin and pin[2]:
-        url, version, sha = pin[0], pin[1], pin[2].group(1)
-        target = os.path.join(bin_dir, "shellcheck")
-        have = subprocess.run([target, "--version"], capture_output=True, text=True).stdout if os.path.exists(target) else ""
-        if f"version: {version}" not in have:
-            print(f"checks: getting shellcheck {version}, the version checks.yml pins")
-            with tempfile.TemporaryDirectory() as tmp:
-                archive = os.path.join(tmp, "shellcheck.tar.xz")
-                subprocess.run(["curl", "-fsSL", "--retry", "3", "-o", archive, url], check=True)
-                got = subprocess.run(["sha256sum", archive], check=True, capture_output=True, text=True).stdout.split()[0]
-                if got != sha:
-                    sys.exit(f"checks: shellcheck {version} doesn't match the checksum in checks.yml")
-                subprocess.run(["tar", "-xJf", archive, "-C", tmp], check=True)
-                shutil.copy(os.path.join(tmp, f"shellcheck-v{version}", "shellcheck"), target)
-                os.chmod(target, 0o755)
     node = os.path.join(bin_dir, "node")
     # A node of this computer's, not the stand-in this folder already has.
     elsewhere = os.pathsep.join(d for d in os.environ.get("PATH", "").split(os.pathsep)
@@ -556,7 +534,7 @@ def main():
             # the programs must still be found inside them.
             shm = "/dev/shm" if os.access("/dev/shm", os.W_OK) else None
             links = tempfile.mkdtemp(prefix="karchy-checks-path-", dir=shm)
-            path = runner_tools(workflow) + os.pathsep + runner_path(links)
+            path = runner_tools() + os.pathsep + runner_path(links)
 
             def start(job):
                 return run_job_here(job, tree, out, path)

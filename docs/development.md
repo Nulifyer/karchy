@@ -33,7 +33,7 @@ Each job runs in a container of what GitHub runs it on, with rootless podman, so
 
 - A `runs-on: ubuntu-latest` job runs in an image of GitHub's Ubuntu runner (`tools/checks.d/ubuntu.Containerfile`). The image is Ubuntu's own with the runner's Debian packages, from the list GitHub publishes for each runner image, plus the runner's node and PowerShell, its `runner` user with sudo, and its environment, `CI=true` included. It has nothing the runner lacks, so a test that needs a program only this computer has fails here too. Unprivileged user namespaces are refused until a step turns off AppArmor's restriction, as on the runner.
 - A job with `container:` runs in that image, pulled again for each run, as root.
-- The steps that prepare a runner (`apt-get install`, `pacman -S`, the pinned shellcheck's download) run as written.
+- The steps that prepare a runner (`apt-get install`, `pacman -S`) run as written.
 - A container that a job starts itself (`tools/keyring-check`, the agent screens) runs through a podman service on this computer.
 
 The Ubuntu image is made the first time, in about 3 minutes, and again once a week or when its files change. It takes about 3 GB. The images and the packages the steps download are kept in `~/.cache/karchy-checks`, which every checkout and worktree shares.
