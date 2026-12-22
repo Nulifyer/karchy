@@ -8,6 +8,12 @@
 // (default/hypr/apps). Not org.karchy.<name>: that is the class of karchy's
 // terminal windows, which the rules treat as terminals.
 //@ pragma AppId karchy-shell
+// Without GTK_USE_PORTAL=1, which is for apps (default/hypr/envs.lua): in the
+// shell it makes GTK, which Qt's theme starts, wait for the desktop portal,
+// and that starts only after the session, so the bar came later at sign-in.
+// Quickshell sets this for itself alone; what the shell opens gets the
+// desktop's environment.
+//@ pragma Env GTK_USE_PORTAL = 0
 import QtQuick
 import QtQml.Models
 import Quickshell
